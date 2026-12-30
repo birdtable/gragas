@@ -1,6 +1,6 @@
 kind: Added
 body: >-
-    `gragas switch <rulebook> <version> --source <address> --content-hash <hash>`
+    `gragas switch <rulebook> <version> --from <address> --content-hash <hash>`
     moves a project to a release of another rulebook. The plan says what each
     rule becomes: kept, tighter, weaker, gone or new, by the rule map one of the
     two rulebooks publishes toward the other, or, where neither does, by their

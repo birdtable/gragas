@@ -199,8 +199,8 @@ func (n notLinkedIn) Prepare(ctx context.Context, p model.Prepare) (model.Scratc
 func TestTheRowOfOneFolderNotComparedNamesThatFoldersRules(t *testing.T) {
 	t.Parallel()
 	for lacking, ends := range map[string]string{
-		"packages/a": "; install the project's packages; not judged by the config at packages/a: ts.style.1",
-		"packages/b": "; install the project's packages; not judged by the config at packages/b: go.errors.9",
+		"packages/a": "; install the project's packages in packages/a; not judged by the config at packages/a: ts.style.1",
+		"packages/b": "; install the project's packages in packages/b; not judged by the config at packages/b: go.errors.9",
 	} {
 		t.Run(lacking, func(t *testing.T) {
 			t.Parallel()

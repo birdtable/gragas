@@ -55,7 +55,7 @@ func TestSwitchHandsTheRunTheReleaseAndTheName(t *testing.T) {
 	t.Parallel()
 	const from, hash = "https://example.test/globex.git", "t2:aa"
 	s := &session{}
-	if err := exec(t, s, "globex", "2.0.0", "--source", from, "--content-hash", hash, "--publisher", "a", "--publisher", "b", "--confirm", "acme", "--apply"); err != nil {
+	if err := exec(t, s, "globex", "2.0.0", "--from", from, "--content-hash", hash, "--publisher", "a", "--publisher", "b", "--confirm", "acme", "--apply"); err != nil {
 		t.Fatal(err)
 	}
 	if s.got == nil || s.got.Rulebook != "globex" || s.got.Version != "2.0.0" || s.got.Source != from || s.got.ContentHash != hash ||
@@ -63,7 +63,7 @@ func TestSwitchHandsTheRunTheReleaseAndTheName(t *testing.T) {
 		t.Fatalf("handed %+v confirmed %q, apply %v", s.got, s.confirmed, s.apply)
 	}
 	s = &session{}
-	if err := exec(t, s, "globex", "2.0.0", "--source", from, "--content-hash", hash); err != nil {
+	if err := exec(t, s, "globex", "2.0.0", "--from", from, "--content-hash", hash); err != nil {
 		t.Fatal(err)
 	}
 	if s.got == nil || len(s.got.Publishers) != 0 || s.confirmed != "" || s.apply {
@@ -82,11 +82,11 @@ func TestSwitchNeedsTheSourceAndTheHash(t *testing.T) {
 		args []string
 		says string
 	}{
-		"neither":         {nil, "switch needs --source and --content-hash"},
-		"no source":       {[]string{"--content-hash", "t2:aa"}, "switch needs --source"},
-		"no hash":         {[]string{"--source", "/versions"}, "switch needs --content-hash"},
-		"an empty source": {[]string{"--source", "", "--content-hash", "t2:aa"}, "--source is empty: "},
-		"an empty hash":   {[]string{"--source", "/versions", "--content-hash", ""}, "--content-hash is empty: "},
+		"neither":         {nil, "switch needs --from and --content-hash"},
+		"no source":       {[]string{"--content-hash", "t2:aa"}, "switch needs --from"},
+		"no hash":         {[]string{"--from", "/versions"}, "switch needs --content-hash"},
+		"an empty source": {[]string{"--from", "", "--content-hash", "t2:aa"}, "--from is empty: "},
+		"an empty hash":   {[]string{"--from", "/versions", "--content-hash", ""}, "--content-hash is empty: "},
 	} {
 		s := &session{}
 		if err := exec(t, s, append([]string{"globex", "2.0.0", "--confirm", "globex", "--apply"}, c.args...)...); err != nil {
@@ -106,7 +106,7 @@ func TestSwitchTakesARulebookAndAVersion(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{{}, {"globex"}, {"globex", "2.0.0", "2.1.0"}} {
 		s := &session{}
-		if err := exec(t, s, append(args, "--source", "/versions", "--content-hash", "t2:aa")...); err == nil || s.got != nil || s.ended != nil {
+		if err := exec(t, s, append(args, "--from", "/versions", "--content-hash", "t2:aa")...); err == nil || s.got != nil || s.ended != nil {
 			t.Errorf("switch %q: err %v, run reached %v; want a usage error and no run", args, err, s.got != nil)
 		}
 	}

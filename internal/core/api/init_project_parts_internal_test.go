@@ -26,6 +26,7 @@ func TestAMoveOfThePartsChangesThePartsOfThePinAlone(t *testing.T) {
 		Publishers:       []string{"birch"},
 		Places:           map[string]any{"places": map[string]any{}},
 		Skips:            []model.Skip{{Rule: "std.errors.2"}},
+		Levels:           []model.PinLevel{{For: "all"}},
 		Take:             []model.Take{{Subject: "errors"}},
 		NotOurRenderings: []model.NotOurRendering{{Folder: "testdata"}},
 	}

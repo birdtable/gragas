@@ -720,7 +720,7 @@ func withTheQueries(t *testing.T) map[string]string {
 // swOneSkip is the pin at version with the skip of rule over the whole project
 // and part as its one part.
 func swOneSkip(version, part, rule string) string {
-	return strings.Replace(skippedPin(version, `{"rule": "`+rule+`"}`), "part:base", "part:"+part, 1)
+	return strings.Replace(skippedPin(version, `{"rule": "`+rule+`", "reason": "kept for this project"}`), "part:base", "part:"+part, 1)
 }
 
 // TestASwitchLeavesASkipNothingArrivesAtToCheck: a skip of a rule the target

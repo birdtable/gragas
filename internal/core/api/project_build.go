@@ -209,6 +209,11 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		return failed(&plugin.AnswerError{Path: "/files", Why: "the plugin " + m.Name + " builds no " + left[0].Name +
 			", which the release places for the tool"})
 	}
+	if none && !anyOn(withoutLeftOut(req.Packages, in.leftOut)) {
+		// nothing is on at any level, so a second file would run no rule; a rule
+		// at report alone keeps it
+		got.Files = nil
+	}
 	to.replace(m.Tool, own.path, got.Files)
 	if err := builtBeside(&got, none, func() error { return o.buildRoot(ctx, pl, in, req, own.path, to) }); err != nil {
 		return failed(err)

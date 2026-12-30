@@ -143,6 +143,9 @@ under.
   here is withdrawn. Each of these fields is listed in the test.
 - No document holds `engine`: no contract schema refers to the definition
   that declares it. It is listed in the test.
+- No document holds `no_tool`, `no_check_yet` or `reader_by`: no binding of
+  the fixture rulebook says why no tool can judge its rule. Each is listed in
+  the test.
 - Each project's `.gragas/lock.json` still lists a `bundle.json`, which no
   release holds. This change leaves the lock rows, an input of the fixture,
   as they were.

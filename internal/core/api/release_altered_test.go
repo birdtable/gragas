@@ -324,7 +324,13 @@ func TestACheckerFolderWithAGitInItIsRefused(t *testing.T) {
 	} {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
-			w, ask := ownerWorld(t, "package wrap\n")
+			// a file that is no .git is one the checkout holds too, as release asks
+			// of every file it is given
+			var held map[string]string
+			if !strings.HasPrefix(refused, "the checker folder ") {
+				held = map[string]string{"checkers/house-eslint/" + file: "plain\n"}
+			}
+			w, ask := ownerWorldOf(t, "package wrap\n", held)
 			w.Seed(dir, map[string]string{"index.js": "export default {}\n", file: "plain\n"})
 			plan, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
 			if refused == "" {

@@ -174,7 +174,7 @@
       "command": "switch",
       "covers": ["switch"],
       "seed": "switchable",
-      "args": ["switch", "globex", "2.0.0", "--source", "https://rules.example.test/globex.git", "--content-hash", "t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66", "--confirm", "globex", "--apply"],
+      "args": ["switch", "globex", "2.0.0", "--from", "https://rules.example.test/globex.git", "--content-hash", "t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66", "--confirm", "globex", "--apply"],
       "points": 6
     }
   ]

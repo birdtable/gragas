@@ -53,7 +53,7 @@ func TestStatusDrawsHowFarTheRulesAreHeld(t *testing.T) {
 		return h
 	}
 	uncounted := model.Note{Text: "The last check did not count how many required rules can fail the project. Run gragas check."}
-	four := model.List{Items: []string{"held by a tool: 5", "held in part: 4", "a reader judges: 3", "open: 0"}}
+	four := model.List{Items: []string{"held by a tool: 5", "held in part: 4", "a reader judges: 3, not split: run gragas check", "open: 0"}}
 	causes := func(rows ...[]string) model.Table {
 		return model.Table{Columns: []model.Column{{Title: "a required rule can't fail it for", Priority: 9}, {Title: "rules", Priority: 7}}, Rows: rows}
 	}
@@ -66,7 +66,7 @@ func TestStatusDrawsHowFarTheRulesAreHeld(t *testing.T) {
 			applying,
 			counts(model.StatusOpen{Rule: "go.errors.1", Why: "no tool is bound"}, model.StatusOpen{Rule: "go.errors.2", Why: "its tool did not run"}),
 			[]model.Block{
-				model.List{Items: []string{"held by a tool: 5", "held in part: 4", "a reader judges: 3", "open: 2"}},
+				model.List{Items: []string{"held by a tool: 5", "held in part: 4", "a reader judges: 3, not split: run gragas check", "open: 2"}},
 				model.Table{
 					Columns: []model.Column{{Title: "open rule", Priority: 9}, {Title: "why", Priority: 7}},
 					Rows:    [][]string{{"go.errors.1", "no tool is bound"}, {"go.errors.2", "its tool did not run"}},

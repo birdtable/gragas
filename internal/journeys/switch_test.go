@@ -123,7 +123,7 @@ func switching(t *testing.T, env map[string]string, mapped bool) (dir string, li
 	ends(t, "baseline --apply", run(t, dir, env, "baseline", "legacy-errors", "--rule", "std.errors.4", "--tool", "golangci-lint", "--count", "12",
 		"--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--ticket", "acme/api#12", "--apply"), 0, "done")
 	commitAll(t, dir, env)
-	return dir, []string{"switch", "globex", "2.0.0", "--source", filepath.ToSlash(filepath.Join(base, "globex")), "--content-hash", fingerprintOf(t, globex)}
+	return dir, []string{"switch", "globex", "2.0.0", "--from", filepath.ToSlash(filepath.Join(base, "globex")), "--content-hash", fingerprintOf(t, globex)}
 }
 
 // evenFolder is a fresh folder whose path has the same length on every machine:

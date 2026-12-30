@@ -182,7 +182,7 @@ func TestAKeptLineIsAppliedAndCheckEndsDone(t *testing.T) {
 
 	answeredAt(t, dir, env, []reply{
 		{"follow the rule, keep your line for good", "keep"},
-		{"why, in one sentence?", ""},
+		{"why, in one sentence?", "our line is the one this project wants"},
 		{"apply?", "y"},
 	}, "preset")
 	if pin := read(t, dir, filepath.Join(".gragas", "pin.json")); strings.Count(pin, `"rule":`) != 1 || !strings.Contains(pin, `"rule": "base.errors.1"`) {

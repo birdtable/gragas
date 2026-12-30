@@ -96,7 +96,7 @@ func overUnlisted() map[string][]string {
 		"init --agents":       {"init", "--agents", "helper", "--apply"},
 		"init --no-agents":    {"init", "--no-agents", "helper", "--apply"},
 		"upgrade":             {"upgrade", "--apply"},
-		"switch":              {"switch", "globex", "2.0.0", "--source", globexFrom, "--content-hash", "t2:" + strings.Repeat("0", 64), "--confirm", "globex", "--apply"},
+		"switch":              {"switch", "globex", "2.0.0", "--from", globexFrom, "--content-hash", "t2:" + strings.Repeat("0", 64), "--confirm", "globex", "--apply"},
 		"fetch":               {"fetch", "--apply"},
 		"preset":              {"preset", "--apply"},
 		"explain":             {"explain", "std.errors.2"},

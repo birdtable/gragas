@@ -965,7 +965,7 @@
           "name": "confirm",
           "type": "string",
           "default": "",
-          "usage": "The name of what is removed, again, as it cannot be taken back"
+          "usage": "The name the plan shows, typed again, to say yes to it"
         },
         {
           "name": "content-hash",
@@ -2608,25 +2608,25 @@
           "name": "confirm",
           "type": "string",
           "default": "",
-          "usage": "The name of the rulebook the project moves to, again"
+          "usage": "The name the plan shows, typed again, to say yes to it"
         },
         {
           "name": "content-hash",
           "type": "string",
           "default": "",
-          "usage": "The hash the release's tree must have, t2:\u003c64 hex digits\u003e"
+          "usage": "The hash the release's tree must have, t2:\u003c64 hex digits\u003e; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none"
+        },
+        {
+          "name": "from",
+          "type": "string",
+          "default": "",
+          "usage": "Where a release is fetched from: the one a project pins, or the one whose plugins are approved"
         },
         {
           "name": "publisher",
           "type": "stringArray",
           "default": "[]",
           "usage": "A publisher whose checks the project takes, as the plan names it (repeat for more)"
-        },
-        {
-          "name": "source",
-          "type": "string",
-          "default": "",
-          "usage": "Where the rulebook's releases are read from: a git address or a versions folder"
         }
       ],
       "exits": [
@@ -3020,7 +3020,7 @@
           "name": "confirm",
           "type": "string",
           "default": "",
-          "usage": "The name of what is removed, again, as it cannot be taken back"
+          "usage": "The name the plan shows, typed again, to say yes to it"
         },
         {
           "name": "reason",

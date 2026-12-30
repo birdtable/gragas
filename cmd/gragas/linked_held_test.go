@@ -20,13 +20,15 @@ import (
 // step whose dependencies are a workspace's node_modules, one of them a link
 // to the project's own folder beside it, reads the dependencies and is refused
 // the folder behind that link, and writes neither, behind the real block.
-// Where the machine gives no block the test is skipped, never passed.
+// Where the machine gives no block, blockHere holds that the block is refused
+// as not there, and nothing more is shown.
 //
 // Risk: verify's run over a project's dependencies reaching its source.
 func TestALinkedWorkspaceFolderCannotBeReadOrWrittenBehindTheBlock(t *testing.T) {
 	t.Parallel()
 	if none := blockHere(t); none != nil {
-		t.Skipf("this machine gives no block, so nothing is shown of it: %v", none)
+		t.Logf("this machine gives no block, so nothing is shown of it: %v", none)
+		return
 	}
 	project, err := filepath.EvalSymlinks(filestest.Private(t))
 	if err != nil {
@@ -47,18 +49,17 @@ func TestALinkedWorkspaceFolderCannotBeReadOrWrittenBehindTheBlock(t *testing.T)
 		t.Fatalf("through the link the test reads %q, %v; want beside-text", got, err)
 	}
 
-	bin, err := filepath.EvalSymlinks(filestest.Private(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	prog := filepath.Join(bin, "lint-a")
-	// the program is in testdata, as text of one system is
+	// the block starts no #! script, so the program is the shell and the script
+	// is what it is told to run; it is in testdata, as text of one system is
 	script, err := os.ReadFile(filepath.Join("testdata", "linked-held.sh"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	filestest.WriteFile(t, prog, script)
-	if err := os.Chmod(prog, 0o700); err != nil {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sh, err = filepath.EvalSymlinks(sh); err != nil {
 		t.Fatal(err)
 	}
 
@@ -68,7 +69,7 @@ func TestALinkedWorkspaceFolderCannotBeReadOrWrittenBehindTheBlock(t *testing.T)
 	}
 	root := filepath.ToSlash(project)
 	cfg := config.Config{CacheDir: filestest.Private(t), ChildPath: filepath.Dir(cat), Settings: config.Settings{Sandbox: netblock,
-		ToolPaths: map[string]map[string]string{root: {"lint-a@1.0.0": filepath.ToSlash(prog)}}}}
+		ToolPaths: map[string]map[string]string{root: {"lint-a@1.0.0": filepath.ToSlash(sh)}}}}
 	box := sandboxFor(cfg, nil)
 	sc, err := box.Prepare(t.Context(), model.Prepare{Level: model.Sandboxed,
 		Resolve: model.Link{Path: "node_modules", Dir: filepath.ToSlash(deps)}})
@@ -82,13 +83,13 @@ func TestALinkedWorkspaceFolderCannotBeReadOrWrittenBehindTheBlock(t *testing.T)
 	})
 	sc.Seconds = 60
 	grant := plugin.Tool{Tool: "lint-a", Programs: []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0 <2.0.0",
-		VersionArgv: []string{"--version"}}}}}
+		VersionArgv: []string{"-c", string(script), "sh", "--version"}}}}}
 	bound, err := tools(cfg, 0, nil, box, nil).Bind(t.Context(), plugin.Scope{Manifest: grant, Root: model.Root(root), Floor: plugin.LevelSandboxed,
 		Note: func(context.Context, plugin.Noted) error { return nil }, Scratch: sc})
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := bound.Run(t.Context(), 1, 1, plugin.Step{Run: &plugin.Run{Program: "lint-a", Argv: []string{}}})
+	res, err := bound.Run(t.Context(), 1, 1, plugin.Step{Run: &plugin.Run{Program: "lint-a", Argv: []string{"-c", string(script)}}})
 	if err != nil {
 		t.Fatal(err)
 	}

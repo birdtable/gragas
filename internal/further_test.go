@@ -17,11 +17,12 @@ import (
 // project by it. check judges by a release, so it never sets further: it looks
 // on through checkReaders alone, which first asks who vouches for the release,
 // and foundThrough and copyOf name the project's release for those readers.
+// checkerSiteOf takes from it the package the lock names, and opens nothing.
 func furtherPlaces() map[string][]string {
 	return map[string][]string{
 		"further":        {"ExplainProject", "QueryProject", "heldAtLock", "readers"},
 		"furtherReaders": {"checkReaders", "heldAtLock", "readers"},
-		"ownRelease":     {"copyOf", "foundThrough", "packageChecks"},
+		"ownRelease":     {"checkerSiteOf", "copyOf", "foundThrough", "packageChecks"},
 	}
 }
 

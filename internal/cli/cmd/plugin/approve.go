@@ -73,9 +73,9 @@ approvals alone and writes nothing in the project.
 		RunE:        func(c *cobra.Command, args []string) error { return s.Exit(f.run(c, s, args)) },
 	}
 	c.Flags().BoolVar(&f.fromLock, "from-lock", false, "Approve every plugin the lock names")
-	c.Flags().StringVar(&f.release.Source, "from", "", "Where a release is fetched from: the one a project pins, or the one whose plugins are approved")
+	c.Flags().StringVar(&f.release.Source, "from", "", kit.FromUsage)
 	c.Flags().StringVar(&f.release.Version, "version", "", "The version of a release: the one a new rulebook starts at, or the one whose plugins are approved")
-	c.Flags().StringVar(&f.release.ContentHash, "content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none")
+	c.Flags().StringVar(&f.release.ContentHash, "content-hash", "", kit.ContentHashUsage)
 	c.Flags().StringVar(&f.digest, "digest", "", "The digest of the bundle shown, or with --from-lock or --from of all the plugins shown, which --apply records")
 	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
 	return c

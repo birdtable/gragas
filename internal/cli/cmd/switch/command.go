@@ -23,7 +23,7 @@ func Row() kit.Command {
 		Name: "switch", Order: Order, Spec: true, Context: kit.InProject, Ends: kit.EndsPlan, State: kit.Built,
 		Summary: "Move a project to another rulebook",
 		Examples: [2]kit.Example{
-			{Line: "gragas switch <name> <v> --source <url> ...", Does: "show the plan"},
+			{Line: "gragas switch <name> <v> --from <url> ...", Does: "show the plan"},
 			{Line: "gragas switch <name> <v> ... --apply --confirm <name>", Does: "move the project"},
 		},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
@@ -35,7 +35,7 @@ func Row() kit.Command {
 // needs are the flags a switch has no default for, with what each names.
 func needs() []struct{ name, is string } {
 	return []struct{ name, is string }{
-		{"source", "it names where the rulebook's releases are read from"},
+		{"from", "it names where the rulebook's releases are read from"},
 		{"content-hash", "it gives the hash the release's tree must have"},
 	}
 }
@@ -84,7 +84,7 @@ It moves the project it is run in. Unlike an upgrade it moves none in
 a folder below, also none that follows the same rulebook: such a
 project stays on its rulebook and is switched by a run of its own.
 
-  gragas switch acme 2.0.0 --source https://example.com/acme.git \
+  gragas switch acme 2.0.0 --from https://example.com/acme.git \
     --content-hash t2:<64 hex digits>`,
 		Args:        cobra.ExactArgs(2),
 		Annotations: map[string]string{kit.Writes: "with --apply and --confirm"},
@@ -98,10 +98,10 @@ project stays on its rulebook and is switched by a run of its own.
 		req.Rulebook, req.Version = args[0], args[1]
 		return s.Exit(s.Switch(cmd.Context(), cmd, req, confirm))
 	}
-	c.Flags().StringVar(&req.Source, "source", "", "Where the rulebook's releases are read from: a git address or a versions folder")
-	c.Flags().StringVar(&req.ContentHash, "content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>")
+	c.Flags().StringVar(&req.Source, "from", "", kit.FromUsage)
+	c.Flags().StringVar(&req.ContentHash, "content-hash", "", kit.ContentHashUsage)
 	c.Flags().StringArrayVar(&req.Publishers, "publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")
-	c.Flags().StringVar(&confirm, "confirm", "", "The name of the rulebook the project moves to, again")
+	c.Flags().StringVar(&confirm, "confirm", "", kit.ConfirmUsage)
 	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
 	return c
 }

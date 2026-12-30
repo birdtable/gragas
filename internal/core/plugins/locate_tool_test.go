@@ -326,15 +326,21 @@ func TestTheLinkSaysWhichOfTwoVersionsAUnitUses(t *testing.T) {
 	}
 }
 
-// TestASearchOpensABoundedNumberOfMatches: each folder opened is kept, so a
-// store of more matches than the bound is not searched.
+// TestASearchOpensABoundedNumberOfMatches (boundary: maxOpened): each folder
+// opened is kept, so a store of 64 matches is searched and one of 65 is not.
 func TestASearchOpensABoundedNumberOfMatches(t *testing.T) {
 	t.Parallel()
-	r := toolRow{patterns: []string{pnpm}, link: pnpmLink, links: map[string]string{pnpmLink: ".pnpm/lintjs@1.0.0/node_modules/lintjs"}}
-	for i := range 65 {
-		r.files = append(r.files, fmt.Sprintf("node_modules/.pnpm/lintjs@1.0.%d/node_modules/lintjs/p", i))
+	of := func(n int) toolRow {
+		r := toolRow{patterns: []string{pnpm}, link: pnpmLink, links: map[string]string{pnpmLink: ".pnpm/lintjs@1.0.0/node_modules/lintjs"}}
+		for i := range n {
+			r.files = append(r.files, fmt.Sprintf("node_modules/.pnpm/lintjs@1.0.%d/node_modules/lintjs/p", i))
+		}
+		return r
 	}
-	got, err := located(t, r)
+	if got, err := located(t, of(64)); err != nil || got.Version != "1.0.0" {
+		t.Fatalf("%+v, %v, want 1.0.0", got, err)
+	}
+	got, err := located(t, of(65))
 	if err == nil || !strings.Contains(err.Error(), "over 64 files or folders") {
 		t.Fatalf("%+v, %v", got, err)
 	}

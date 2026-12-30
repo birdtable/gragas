@@ -25,7 +25,7 @@ func switching(t *testing.T) (j *journalProcess, hash string, words []string) {
 	}
 	hash = seedGlobex(t, j)
 	j.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: j.file(pinPath), ".gragas/lock.json": j.file(".gragas/lock.json")})
-	return j, hash, []string{"switch", "globex", "2.0.0", "--source", globexFrom, "--content-hash", hash}
+	return j, hash, []string{"switch", "globex", "2.0.0", "--from", globexFrom, "--content-hash", hash}
 }
 
 // seedGlobex gives globexFrom its release 2.0.0 of globex, and answers its hash.
@@ -118,8 +118,8 @@ func TestASwitchRefusedIsInTheRunLog(t *testing.T) {
 		args []string
 		says string
 	}{
-		"the same rulebook": {[]string{"switch", "demo", "1.1.0", "--source", lineFrom, "--content-hash", other}, "is an upgrade, not a switch"},
-		"another hash":      {[]string{"switch", "globex", "2.0.0", "--source", globexFrom, "--content-hash", other}, other},
+		"the same rulebook": {[]string{"switch", "demo", "1.1.0", "--from", lineFrom, "--content-hash", other}, "is an upgrade, not a switch"},
+		"another hash":      {[]string{"switch", "globex", "2.0.0", "--from", globexFrom, "--content-hash", other}, other},
 	} {
 		j, _, _ := switching(t)
 		was := folderFiles(t, j)

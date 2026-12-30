@@ -104,7 +104,7 @@ func changing() map[string][]string {
 func needed() map[string][]string {
 	return map[string][]string{
 		"release review":  {"--reviewer", "me"},
-		"switch":          {"--source", "https://example.test/globex.git", "--content-hash", "t2:" + strings.Repeat("0", 64)},
+		"switch":          {"--from", "https://example.test/globex.git", "--content-hash", "t2:" + strings.Repeat("0", 64)},
 		"rule new":        {"--concern", "go.style", "--statement", "Name returns.", "--strength", "should"},
 		"rule demote":     {"--reason", "It is not ready."},
 		"rule retire":     {"--reason", "It is not ready."},
