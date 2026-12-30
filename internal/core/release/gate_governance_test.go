@@ -75,7 +75,7 @@ func TestAnEntryDoesNotSetTheBranchsOwnTrialWindow(t *testing.T) {
 
 // TestARuleTheBranchPromotedIsStillHeldToTheMergeBasesWindow: a rule that the
 // merge base has on trial and the branch has active is judged by the merge
-// base's trial_releases, with one release more, unless the entry that made it
+// base's trial_releases, unless the entry that made it
 // active names a decision the rulebook holds: a late promotion stands on one.
 // A window the branch raised, with its entry, changes nothing of this.
 // Risk: the branch raises its own window, makes the rule active by hand or on
@@ -107,7 +107,8 @@ func TestARuleTheBranchPromotedIsStillHeldToTheMergeBasesWindow(t *testing.T) {
 		"late on a held decision":                     {3, []entry{promotion("longer")}, nil},
 		"one release past the window and no decision": {3, []entry{promotion("")}, []model.GateKind{model.GateTrial}},
 		"late on a decision not held":                 {3, []entry{promotion("other")}, []model.GateKind{model.GateTrial}},
-		"at the window and no decision":               {2, []entry{promotion("")}, nil},
+		"at the window and no decision":               {2, []entry{promotion("")}, []model.GateKind{model.GateTrial}},
+		"at the window on a held decision":            {2, []entry{promotion("longer")}, nil},
 		"demoted after its promotion on a decision":   {3, []entry{promotion("longer"), demotion}, []model.GateKind{model.GateTrial}},
 	} {
 		got := gate(tc.shipped, model.Must, tc.since...)

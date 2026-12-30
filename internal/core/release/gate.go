@@ -604,8 +604,8 @@ func youngTrial(c Chain, r model.Rule, releases []Release, now time.Time) bool {
 
 // trials lists each rule on trial whose window is past (TrialPassed), and each
 // that the merge base has on trial, the branch has active, and whose window is
-// past by one release more, unless it was promoted on a decision
-// (promotedOnADecision): a late promotion stands on one. The governance is the
+// past, unless it was promoted on a decision (promotedOnADecision): a late
+// promotion stands on one. The governance is the
 // merge base's: the branch never sets its own trial window (a change to it is
 // governance's finding, unless an entry records it).
 func trials(in GateIn, now Chain, since []HistoryEntry) []model.GateFinding {
@@ -624,19 +624,15 @@ func trials(in GateIn, now Chain, since []HistoryEntry) []model.GateFinding {
 		if r.Status != model.Trial && !promoted {
 			continue
 		}
-		window := most
-		if promoted {
-			window++ // at exactly the window the trial's finding says to promote
-		}
 		entity := "rule:" + string(r.ID)
 		if len(trialEntries(now, r)) == 0 {
 			continue // no entry put it on trial: unrecorded lists the status
 		}
-		shipped, past := TrialPassed(now, r, in.Releases, window, in.Now)
+		shipped, past := TrialPassed(now, r, in.Releases, most, in.Now)
 		if !past || promoted && promotedOnADecision(in, l, since, r) {
 			continue
 		}
-		fix := "gragas rule promote " + string(r.ID) + ", or gragas rule retire " + string(r.ID)
+		fix := "gragas rule promote " + string(r.ID) + " --decision <slug>, or gragas rule retire " + string(r.ID)
 		if promoted {
 			fix = "put " + string(r.ID) + " back as the merge base has it, then gragas rule promote " + string(r.ID) + " --decision <slug>, or gragas rule retire " + string(r.ID)
 		}

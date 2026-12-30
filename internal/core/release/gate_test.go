@@ -393,7 +393,7 @@ func TestARuleOnTrialPastItsWindowIsListed(t *testing.T) {
 			continue
 		}
 		if len(got) != 1 || got[0].Kind != model.GateTrial || got[0].Entity != "rule:go.errors.1" ||
-			!strings.Contains(got[0].Msg, "v1.1.0, v1.2.0") || got[0].Fix != "gragas rule promote go.errors.1, or gragas rule retire go.errors.1" {
+			!strings.Contains(got[0].Msg, "v1.1.0, v1.2.0") || got[0].Fix != "gragas rule promote go.errors.1 --decision <slug>, or gragas rule retire go.errors.1" {
 			t.Errorf("%s: %+v, want rule:go.errors.1 listed with its releases (entry %s)", tc.name, got, put)
 		}
 	}
