@@ -116,14 +116,14 @@ func knownNotHeld(why string) bool {
 		strings.HasPrefix(why, "waived until ")
 }
 
-// keysBound are the entries of each tool that bs binds each rule to.
+// keysBound are the entries of each tool that bs binds each rule to, one for
+// each binding: a rule bound to one entry at two targets is judged entry by
+// entry too, and a target that could not be read has a row of its own.
 func keysBound(bs []audit.Binding) map[builtEntry][]string {
 	out := map[builtEntry][]string{}
 	for _, b := range bs {
 		e := builtEntry{tool: b.Tool, rule: b.Rule}
-		if !slices.Contains(out[e], b.Key) {
-			out[e] = append(out[e], b.Key)
-		}
+		out[e] = append(out[e], b.Key)
 	}
 	return out
 }

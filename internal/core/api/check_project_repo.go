@@ -53,7 +53,7 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 		Root: l.Root, Src: readFS{src}, TasksRead: ask.tasksRead, Raced: ask.race.Raced, RaceUnread: ask.race.Unread,
 		CheckFolders: checks.CheckFolders, Uncalled: checks.Uncalled, Today: dateOf(ask.Today),
 		TaskFiles: ask.Tiers.table.Taskfiles, Tiers: tiers, Hooks: ask.Tiers.hookAndCIFiles(), FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
-		Rules: rules, Must: mustKeys(rep.Book, l.Pin.Parts()), Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows), ProgramEnds: ask.Readers.Words.read.ProgramEnds,
+		Rules: rules, Must: mustKeys(rep.Book, l.Pin.Parts()), MustRules: mustRules(rep.Book, l.Pin.Parts(), sets, ask.cleared), Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows), ProgramEnds: ask.Readers.Words.read.ProgramEnds,
 		Shipped: shipped, Pin: l.PinPath, TOML: audit.TOML(ask.TOML),
 		Exempt: liveRowsNamed(src, dateOf(ask.Today)),
 		Sets:   sets, Folder: l.Folder, Apart: ask.apart,
@@ -83,11 +83,11 @@ func repoJudged(ctx context.Context, open func() (port.History, error), a RepoAu
 		return r.masked(nil)
 	}
 	if open == nil {
-		return CheckRepo(ctx, RepoAudit{NoGit: true, Names: a.Names, Rules: a.Rules, Sets: a.Sets})
+		return CheckRepo(ctx, RepoAudit{NoGit: true, Names: a.Names, Rules: a.Rules, MustRules: a.MustRules, Sets: a.Sets})
 	}
 	h, err := open()
 	if err != nil {
-		return unopenedRepo(a.Names, a.Rules, len(a.Sets), err)
+		return unopenedRepo(a, err)
 	}
 	a.History = h
 	return CheckRepo(ctx, a)
@@ -148,14 +148,49 @@ func repoRules(b model.Book, parts []string) map[string]string {
 // mustKeys is the keys of the program a must rule of the parts binds at rung 0.
 func mustKeys(b model.Book, parts []string) []string {
 	var out []string
-	for _, r := range b.Rules {
-		if part, _, _ := strings.Cut(string(r.ID), "."); r.Status != model.Active || !isMust(r) || !slices.Contains(parts, part) {
+	for _, r := range mustOfParts(b, parts) {
+		out = append(out, programKeys(r)...)
+	}
+	return out
+}
+
+// mustRules are the must rules of the parts by the key of the program each is
+// checked under, less those cleared answers. A rule is under the layout key
+// where it has a set of sets, which the project's own file may give it.
+func mustRules(b model.Book, parts []string, sets []model.FolderSet, cleared func(rule string) (string, bool)) map[string][]model.RuleID {
+	out := map[string][]model.RuleID{}
+	for _, r := range mustOfParts(b, parts) {
+		if _, ok := cleared(string(r.ID)); ok {
 			continue
 		}
-		for _, bd := range r.Bindings {
-			if bd.Rung == 0 && bd.Tool == audit.Program {
-				out = append(out, bd.Key)
-			}
+		keys := slices.DeleteFunc(programKeys(r), func(k string) bool { return k == audit.KeyLayout })
+		if slices.ContainsFunc(sets, func(s model.FolderSet) bool { return s.Rule == string(r.ID) }) {
+			keys = append(keys, audit.KeyLayout)
+		}
+		for _, k := range keys {
+			out[k] = addNew(out[k], []model.RuleID{r.ID})
+		}
+	}
+	return out
+}
+
+// mustOfParts are the must rules in force of the parts.
+func mustOfParts(b model.Book, parts []string) []model.Rule {
+	var out []model.Rule
+	for _, r := range b.Rules {
+		if part, _, _ := strings.Cut(string(r.ID), "."); r.Status == model.Active && isMust(r) && slices.Contains(parts, part) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// programKeys are the keys of the program r binds at rung 0.
+func programKeys(r model.Rule) []string {
+	var out []string
+	for _, bd := range r.Bindings {
+		if bd.Rung == 0 && bd.Tool == audit.Program {
+			out = append(out, bd.Key)
 		}
 	}
 	return out
@@ -224,6 +259,9 @@ type repoAsk struct {
 	// lines is given the tools' ignore comments, for suppressionChecks
 	lines *ignoreLines
 	bare  map[string]bareBuild
+	// cleared answers a rule that an exemption or a skip leaves out of the
+	// whole project
+	cleared func(rule string) (string, bool)
 }
 
 // listed is the names list the book's load read, nil for none.

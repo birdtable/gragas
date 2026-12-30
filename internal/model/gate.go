@@ -448,7 +448,7 @@ const (
 	// names no folder to look in.
 	CauseFolders GateCause = "check-folders"
 	// CauseBuild: a must rule's tool reads its release from an installed
-	// build, and none was found.
+	// build, and none was found, or loads packages that are not installed.
 	CauseBuild GateCause = "installed-build"
 	// CausePlaced: whether a must rule placed for a tool is in force cannot
 	// be told.
@@ -499,6 +499,13 @@ type NotChecked struct {
 	// Untracked is the file git does not track that the row is about, as a
 	// word of a command line, "" where the row is about anything else.
 	Untracked string `json:"-"`
+}
+
+// ConfigAt is one config of a tool that has several in the project: the folder
+// it is in, "" for the root, and the rules it is held to.
+type ConfigAt struct {
+	Dir   string
+	Rules []RuleID
 }
 
 // ProjectCheck is gragas check in a project: the findings of its tool

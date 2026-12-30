@@ -26,6 +26,8 @@ func TestATableRowWithAKeyThatWouldBeDroppedIsRefused(t *testing.T) {
 		{"another letter case", "checkers.jsonl", strings.Replace(row, `"publisher":`, `"Publisher":`, 1), "row 3 of checkers.jsonl: it holds publisher in another letter case"},
 		{"no object", "checkers.jsonl", `null`, "row 3 of checkers.jsonl: it is no JSON object"},
 		{"another table's file", "tags.jsonl", `{"tag_id":"a","colour":"red"}`, "row 3 of tags.jsonl: it holds a key no column takes"},
+		{"an alias of a tag", "tags.jsonl", `{"tag_id":"a","aliases":["b"]}`, "row 3 of tags.jsonl: it holds a key no column takes"},
+		{"an alias of a rule", "rules.jsonl", `{"rule_id":"go.errors.2","aliases":["go.errors.1"]}`, "row 3 of rules.jsonl: it holds a key no column takes"},
 	} {
 		// no store is seeded: a load that reaches it fails the test
 		_, err := loadTables(context.Background(), porttest.NewWorld(t).Ports().Store, []model.StoreFile{{Name: c.file, Data: []byte(row0(c.file) + "\n\n" + c.data + "\n")}})
@@ -42,8 +44,11 @@ func TestATableRowWithAKeyThatWouldBeDroppedIsRefused(t *testing.T) {
 // row0 is a first row the file takes. An empty line follows it, so that the
 // refused row is named by its line and not by its place among the rows.
 func row0(file string) string {
-	if file == "tags.jsonl" {
+	switch file {
+	case "tags.jsonl":
 		return `{"tag_id":"z"}`
+	case "rules.jsonl":
+		return `{"rule_id":"go.errors.1"}`
 	}
 	return `{"name":"first","tool":"eslint","publisher":"alex","licence":"MIT"}`
 }

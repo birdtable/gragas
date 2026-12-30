@@ -53,6 +53,7 @@ func readEntries(ctx context.Context, in Input, c config) (verdict, string, erro
 	case err != nil:
 		if in.notes != nil {
 			in.notes.unrun, in.notes.refused = NotRun(err)
+			in.notes.uninstalled = errors.Is(err, port.ErrNoPackages)
 		}
 		return nil, err.Error(), nil
 	}

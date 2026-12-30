@@ -25,6 +25,9 @@ type weakerLines struct {
 	// seen takes what the record of weaker lines is written from, nil where
 	// the plan writes none
 	seen *weakerSeen
+	// run is what runs a tool whose plugin is handed what the tool prints, as
+	// check runs it: nil where the plan runs no tool
+	run *ProjectAsk
 }
 
 const (
@@ -60,6 +63,9 @@ func (w weakerLines) section(ctx context.Context) []model.Section {
 	bare := w.l
 	bare.Pin.Skips = nil
 	var ask ProjectAsk
+	if w.run != nil {
+		ask = *w.run
+	}
 	ask.Plugins.Plugins, ask.Plugins.Root = w.own.plugins, w.own.at
 	// a config that is not read makes a row of check's, which the plan takes its
 	// reason from: check's rules count for nothing here
@@ -70,7 +76,11 @@ func (w weakerLines) section(ctx context.Context) []model.Section {
 		rows, kept := w.tool(ctx, c, tool)
 		weaker, covered = append(weaker, rows...), append(covered, kept...)
 	}
-	return slices.Concat(w.saidSection(weakerTitle, weaker), w.saidSection(coveredTitle, covered), w.unmadeSection())
+	out := slices.Concat(w.saidSection(weakerTitle, weaker), w.saidSection(coveredTitle, covered), w.unmadeSection())
+	if step := w.laterStep(); step != "" {
+		out = append(out, w.saidSection(laterTitle, []project.Said{func(say func(string) string) string { return say(step) }})...)
+	}
+	return out
 }
 
 // saidSection is the section title of rows, none for no row. The plan holds the
@@ -90,29 +100,27 @@ func (w weakerLines) saidSection(title string, rows []project.Said) []model.Sect
 // tool is one row for each weaker line of tool: those to take out, and those a
 // skip covers.
 func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) (weaker, covered []project.Said) {
-	got, req, ok := w.compared(ctx, c, tool)
-	if !ok {
-		return nil, nil
-	}
-	for _, line := range got.Lines {
-		if line.Verdict != plugin.VerdictWeaker {
-			continue
-		}
-		said := weakerSaid(tool, w.l.Pin.Version, line)
-		row := weakerRow(said, line, heldText(req.Own, line))
-		at := lineAsked(line, w.l.Folder)
-		day, kept := w.standing(at)
-		if w.seen != nil && line.Looser != nil {
-			w.seen.take(weakerOf(tool, line, req.Own, string(c.l.Root)), line.Line, !kept && !w.answered(at))
-		}
-		switch {
-		case kept:
-			covered = append(covered, coveredRow(said, day))
-		case w.answered(at):
-			// it is among the lines the plan keeps
-		default:
-			weaker = append(weaker, row)
-			w.leaveOpen(at, line, row)
+	for _, a := range w.compared(ctx, c, tool) {
+		for _, line := range a.got.Lines {
+			if line.Verdict != plugin.VerdictWeaker {
+				continue
+			}
+			said := weakerSaid(tool, w.l.Pin.Version, line)
+			row := weakerRow(said, line, heldText(a.files, line))
+			at := lineAsked(line, w.l.Folder)
+			day, kept := w.standing(at)
+			if w.seen != nil && line.Looser != nil {
+				w.seen.take(weakerOf(tool, line, a.files, string(c.l.Root)), line.Line, !kept && !w.answered(at))
+			}
+			switch {
+			case kept:
+				covered = append(covered, coveredRow(said, day))
+			case w.answered(at):
+				// it is among the lines the plan keeps
+			default:
+				weaker = append(weaker, row)
+				w.leaveOpen(at, line, row)
+			}
 		}
 	}
 	return weaker, covered

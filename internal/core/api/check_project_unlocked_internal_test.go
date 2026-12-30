@@ -137,7 +137,7 @@ func TestAToolWithNoConfigIsCountedAndAReaderThatCouldNotReadEndsTheRun(t *testi
 			if len(res.NotChecked) != 1 {
 				t.Fatalf("the audit left %d rows, want 1: %+v", len(res.NotChecked), res)
 			}
-			p := model.ProjectCheck{NotChecked: leftTools(book, bs, sources, map[string]bool{"other": true}, nil, auditRows(bs, res.NotChecked))}
+			p := model.ProjectCheck{NotChecked: leftTools(book, bs, sources, map[string]bool{"other": true}, nil, auditRows(bs, res.NotChecked, nil))}
 			if p.Word() != c.want {
 				t.Errorf("the run ends %s, want %s: %+v", p.Word(), c.want, p.NotChecked)
 			}

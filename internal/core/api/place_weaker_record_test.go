@@ -2,9 +2,11 @@ package coreapi_test
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/gragas/internal/canon"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -139,7 +141,7 @@ func weakerFindings(t *testing.T, w *porttest.World, root model.Root) []model.Ga
 	w.SeedTool("standin", model.Found{Path: "/tools/standin", Version: "1.0.0"})
 	w.SeedStep("standin", plugin.Result{Kind: plugin.KindRun})
 	ports := w.Ports()
-	ports.Sandbox = &scriptedSandbox{level: model.Isolated}
+	ports.Sandbox = &scriptedSandbox{level: model.Sandboxed}
 	ask := coreapi.ProjectAsk{Today: today, Engine: "v1.0.0", Files: coreapi.ProjectNames{Lock: lockPath, Holds: holdsName},
 		Releases: coreapi.Releases{Cache: releasesCache, Contracts: ports.Schema, Fetch: true}}
 	ask.Readers = coreapi.Readers{Words: coreapi.ShippedWords()}
@@ -161,6 +163,77 @@ func weakerFindings(t *testing.T, w *porttest.World, root model.Root) []model.Ga
 	return found
 }
 
+// heldUpgrade is a project that holds own, at the newest release, which places
+// a file of standin, with install's plugin of it. packaged, where given, is the
+// files of a project with packages, over a release that names the linter files
+// standin takes by itself.
+func heldUpgrade(t *testing.T, own string, install func(*porttest.World, model.Root) *porttest.StandinPlugin, packaged ...map[string]string) (upProject, *porttest.World) {
+	t.Helper()
+	// the release's manifest of standin says it compares, as the plugin does
+	compares := mergesOwn()
+	compares[1] = strings.Replace(compares[1], `"build"]`, `"build", "compare"]`, 1)
+	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: compares}
+	if len(packaged) > 0 {
+		u.spoil = append(slices.Clone(u.spoil), `"warning": false, `, `"warning": false, "config": {"files": ["standin.yml"]}, `, `, "own": "project.json"`, "")
+	}
+	u.files = map[string]string{upLock: presetHolds(t, u, ""), ownAt: own}
+	for _, files := range packaged {
+		maps.Copy(u.files, files)
+	}
+	u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+		t.Helper()
+		install(w, rootOf(t, w))
+		for _, files := range packaged {
+			w.SeedRepo(rootOf(t, w), porttest.Repo{Index: files})
+		}
+		// the fixture's book has no part for check to take the pin's tag from
+		w.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
+			book, ok := bookIn(data)
+			book.Structure.Layers = []model.Layer{{Slug: "core", Parts: []model.Part{{Slug: "base"}}}}
+			book.Rules = append(book.Rules, model.Rule{ID: "base.errors.9", Status: model.Active, Strength: model.Must,
+				Bindings: []model.Binding{{Tool: "standin", Target: "source", Key: "a", Rung: 1, RunPoint: model.RunCommit, Value: map[string]any{}, Options: map[string]any{}}}})
+			return book, ok
+		})
+		approvesShipped(w, u.release(t, "1.0.0"))
+	}
+	var w *porttest.World
+	u.ask = func(a *coreapi.ProjectAsk) {
+		runsTools(w, a)
+		if len(packaged) > 0 {
+			ports := w.Ports()
+			readsScratch(&ports, a)
+			a.Files.Manifest = ".gragas/manifest.json"
+		}
+	}
+	w = upWorld(t, u)
+	return u, w
+}
+
+// applyUpgrade upgrades u's project in w and answers the plan's sections.
+func applyUpgrade(t *testing.T, w *porttest.World, u upProject) []model.Section {
+	t.Helper()
+	ch, refusal, err := upgradeIn(t, w, u)
+	if refusal != nil || err != nil {
+		t.Fatalf("got %+v, %v; want a plan", refusal, err)
+	}
+	out, ok := ch.Preview(t.Context())
+	if !ok {
+		t.Fatalf("the plan was not made: %+v", out)
+	}
+	if got := ch.Apply(t.Context(), ""); got.Word != model.Done {
+		t.Fatalf("not applied: %+v", got)
+	}
+	return out.Plan.Sections
+}
+
+// nothingToUpgrade says u's project in w has no upgrade left.
+func nothingToUpgrade(t *testing.T, w *porttest.World, u upProject) {
+	t.Helper()
+	if _, refusal, err := upgradeIn(t, w, u); refusal != nil || !errors.Is(err, coreapi.ErrNothingToUpgrade) {
+		t.Errorf("got %+v, %v; want nothing to upgrade", refusal, err)
+	}
+}
+
 // TestAnUpgradeAtTheHeldReleaseWritesAMissingRecord: with no newer release, an
 // upgrade still writes the record of a tool it can compare and that no record
 // names, after which check lists the line and fails it not; then there is
@@ -169,88 +242,102 @@ func weakerFindings(t *testing.T, w *porttest.World, root model.Root) []model.Ga
 // names a command with nothing to do.
 func TestAnUpgradeAtTheHeldReleaseWritesAMissingRecord(t *testing.T) {
 	t.Parallel()
-	// the release's manifest of standin says it compares, as the plugin does
-	compares := mergesOwn()
-	compares[1] = strings.Replace(compares[1], `"build"]`, `"build", "compare"]`, 1)
-	held := func(t *testing.T, own string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) (upProject, *porttest.World) {
-		t.Helper()
-		u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: compares}
-		u.files = map[string]string{upLock: presetHolds(t, u, ""), ownAt: own}
-		u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
-			t.Helper()
-			install(w, rootOf(t, w))
-			// the fixture's book has no part for check to take the pin's tag from
-			w.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
-				book, ok := bookIn(data)
-				book.Structure.Layers = []model.Layer{{Slug: "core", Parts: []model.Part{{Slug: "base"}}}}
-				book.Rules = append(book.Rules, model.Rule{ID: "base.errors.9", Status: model.Active, Strength: model.Must,
-					Bindings: []model.Binding{{Tool: "standin", Target: "source", Key: "a", Rung: 1, RunPoint: model.RunCommit, Value: map[string]any{}, Options: map[string]any{}}}})
-				return book, ok
-			})
-			approvesShipped(w, u.release(t, "1.0.0"))
-		}
-		return u, upWorld(t, u)
+	for name, install := range map[string]func(*porttest.World, model.Root) *porttest.StandinPlugin{
+		"a weaker line": comparingBound, "a weaker line of a tool compared by its prints": printedBound,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			u, w := heldUpgrade(t, ownThree, install)
+			root := rootOf(t, w)
+			// a plan reads the release into the cache, which check reads it from
+			if _, refusal, err := upgradeIn(t, w, u); refusal != nil || err != nil {
+				t.Fatalf("got %+v, %v; want a plan", refusal, err)
+			}
+			if before := weakerFindings(t, w, root); len(before) != 1 || before[0].Advisory || !before[0].Fails() || !strings.Contains(before[0].Fix, "type gragas upgrade") {
+				t.Fatalf("before: %+v", before)
+			}
+			applyUpgrade(t, w, u)
+			if have, _ := w.File(root, weakerFile); have != recordedOff {
+				t.Errorf("the record holds %q", have)
+			}
+			if after := weakerFindings(t, w, root); len(after) != 1 || !after[0].Advisory {
+				t.Errorf("after: %+v", after)
+			}
+			nothingToUpgrade(t, w, u)
+			files := heldFiles(t, w, root)
+			files[ownAt] = strings.Replace(files[ownAt], "a off", "a off # again", 1)
+			if after := weakerFindings(t, w, w.Seed(upRepo, files)); len(after) != 1 || !after[0].Fails() {
+				t.Errorf("a line written after the record: %+v", after)
+			}
+		})
 	}
-	apply := func(t *testing.T, w *porttest.World, u upProject) []model.Section {
-		t.Helper()
-		ch, refusal, err := upgradeIn(t, w, u)
-		if refusal != nil || err != nil {
-			t.Fatalf("got %+v, %v; want a plan", refusal, err)
-		}
-		out, ok := ch.Preview(t.Context())
-		if !ok {
-			t.Fatalf("the plan was not made: %+v", out)
-		}
-		if got := ch.Apply(t.Context(), ""); got.Word != model.Done {
-			t.Fatalf("not applied: %+v", got)
-		}
-		return out.Plan.Sections
-	}
-	nothing := func(t *testing.T, w *porttest.World, u upProject) {
-		t.Helper()
-		if _, refusal, err := upgradeIn(t, w, u); refusal != nil || !errors.Is(err, coreapi.ErrNothingToUpgrade) {
-			t.Errorf("got %+v, %v; want nothing to upgrade", refusal, err)
-		}
-	}
-	t.Run("a weaker line", func(t *testing.T) {
-		t.Parallel()
-		u, w := held(t, ownThree, comparingBound)
-		root := rootOf(t, w)
-		// a plan reads the release into the cache, which check reads it from
-		if _, refusal, err := upgradeIn(t, w, u); refusal != nil || err != nil {
-			t.Fatalf("got %+v, %v; want a plan", refusal, err)
-		}
-		if before := weakerFindings(t, w, root); len(before) != 1 || before[0].Advisory || !strings.Contains(before[0].Fix, "type gragas upgrade") {
-			t.Fatalf("before: %+v", before)
-		}
-		apply(t, w, u)
-		if have, _ := w.File(root, weakerFile); have != recordedOff {
-			t.Errorf("the record holds %q", have)
-		}
-		if after := weakerFindings(t, w, root); len(after) != 1 || !after[0].Advisory {
-			t.Errorf("after: %+v", after)
-		}
-		nothing(t, w, u)
-	})
 	t.Run("nothing weaker", func(t *testing.T) {
 		t.Parallel()
-		u, w := held(t, "", comparingBound)
-		apply(t, w, u)
+		u, w := heldUpgrade(t, "", comparingBound)
+		applyUpgrade(t, w, u)
 		if have, there := w.File(rootOf(t, w), weakerFile); !there || have != standinRow {
 			t.Errorf("the record holds %q, there %v, want the tool named with no line", have, there)
 		}
-		nothing(t, w, u)
+		nothingToUpgrade(t, w, u)
+	})
+}
+
+// TestAnUpgradeThatCannotCompareWritesNoRecord: a tool that is not installed,
+// and a tool with a folder, or its whole comparison, that fails, is not named in
+// the record, and the plan says why.
+// Risk: a tool is named over lines nobody saw, which then fail as new ones.
+func TestAnUpgradeThatCannotCompareWritesNoRecord(t *testing.T) {
+	t.Parallel()
+	t.Run("a tool that is not installed", func(t *testing.T) {
+		t.Parallel()
+		u, w := heldUpgrade(t, ownThree, printedBound)
+		sections := applyUpgrade(t, w, u)
+		if have, there := w.File(rootOf(t, w), weakerFile); there {
+			t.Errorf("a record was written: %q", have)
+		}
+		if !slices.ContainsFunc(sections, func(s model.Section) bool {
+			return s.Title == "Tools left out of the record of your weaker lines" && strings.Contains(strings.Join(s.Lines, "\n"), "standin: ")
+		}) {
+			t.Errorf("the plan does not say why no record is written: %+v", sections)
+		}
+	})
+	t.Run("one folder of two that fails", func(t *testing.T) {
+		t.Parallel()
+		compared := 0
+		u, w := heldUpgrade(t, ownThree, func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+			p := printedBound(w, root)
+			p.Facts.Build.Own = nil
+			p.OnCompare = func(in plugin.CompareRequest) (plugin.CompareResponse, error) {
+				compared++
+				if in.Own[0].Path == "packages/a/standin.yml" {
+					return plugin.CompareResponse{}, errors.New("standin can't be compared")
+				}
+				return plugin.CompareResponse{}, nil
+			}
+			installsStandin(w)
+			return p
+		}, map[string]string{"standin.yml": "a off\n", "packages/a/standin.yml": "a off\n",
+			"packages/a/.gragas/manifest.json": jsonLine("format: 1\nparts: [base]\n")})
+		sections := applyUpgrade(t, w, u)
+		if have, there := w.File(rootOf(t, w), weakerFile); there || compared < 2 {
+			t.Errorf("compared %d times, the record %q", compared, have)
+		}
+		if !slices.ContainsFunc(sections, func(s model.Section) bool {
+			return s.Title == "Tools left out of the record of your weaker lines" && strings.Contains(strings.Join(s.Lines, "\n"), "standin can't be compared")
+		}) {
+			t.Errorf("the plan does not say why no record is written: %+v", sections)
+		}
 	})
 	t.Run("a comparison that fails", func(t *testing.T) {
 		t.Parallel()
-		u, w := held(t, ownThree, func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+		u, w := heldUpgrade(t, ownThree, func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 			p := comparingBound(w, root)
 			p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
 				return plugin.CompareResponse{}, errors.New("it broke")
 			}
 			return p
 		})
-		sections := apply(t, w, u)
+		sections := applyUpgrade(t, w, u)
 		if have, there := w.File(rootOf(t, w), weakerFile); there {
 			t.Errorf("a record was written: %q", have)
 		}
@@ -260,6 +347,84 @@ func TestAnUpgradeAtTheHeldReleaseWritesAMissingRecord(t *testing.T) {
 			t.Errorf("the plan does not say why no record is written: %+v", sections)
 		}
 	})
+}
+
+// runsToPrint has p, the plugin of tool, compared by what its tool prints: its
+// plan runs the tool once over the files it is handed.
+func runsToPrint(w *porttest.World, p *porttest.StandinPlugin, tool string) {
+	at := time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC) // a read's run is named by its instant
+	p.Facts.Needs = append(p.Facts.Needs, plugin.FeatureBuiltResults)
+	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+	p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+		return plugin.EntriesResponse{Entries: []plugin.Entry{}}, nil
+	}
+	p.OnPlan = func(in plugin.PlanRequest) (plugin.PlanResponse, error) {
+		at = at.Add(time.Second)
+		w.Instant(at)
+		if len(in.Have) > 0 {
+			return plugin.PlanResponse{Final: true}, nil
+		}
+		return plugin.PlanResponse{Steps: []plugin.Step{{Run: &plugin.Run{Program: tool, Argv: []string{}}}}}, nil
+	}
+}
+
+// runsTools gives ask what the command runs a tool with: a sandbox, the steps,
+// the journal and the reader that takes its turn at the folder's lock.
+func runsTools(w *porttest.World, a *coreapi.ProjectAsk) {
+	p := w.Ports()
+	a.Plugins.Steps, a.Plugins.Sandbox, a.Plugins.FileJournal = p.Steps, &scriptedSandbox{level: model.Sandboxed}, p.FileJournal
+	a.Plugins.Clock, a.Plugins.Reads = p.Clock, coreapi.NewReads(p.Lock)
+	a.Plugins.Command, a.Plugins.Engine = "upgrade", "v0.0.0-test"
+}
+
+// installsStandin has standin and its answer to a run on this machine.
+func installsStandin(w *porttest.World) {
+	w.SeedTool("standin", model.Found{Path: "/tools/standin", Version: "1.0.0"})
+	w.SeedStep("standin", plugin.Result{Kind: plugin.KindRun})
+}
+
+// printedBound is comparingBound compared by what standin prints.
+func printedBound(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+	p := comparingBound(w, root)
+	runsToPrint(w, p, "standin")
+	return p
+}
+
+// TestAPlanThatRunsNoToolNamesTheUpgradeThatRecordsIt: init, and an upgrade
+// that moves the release, start no tool that is compared by what it prints. Where
+// the project has a linter file of one, they write no name of it in the record
+// and name gragas upgrade as a step.
+// Risk: a tool is run before its packages are installed, or a project is left
+// with failing lines and no command named that records them.
+func TestAPlanThatRunsNoToolNamesTheUpgradeThatRecordsIt(t *testing.T) {
+	t.Parallel()
+	for _, command := range []string{"init", "upgrade"} {
+		t.Run(command, func(t *testing.T) {
+			t.Parallel()
+			asked := 0
+			got := placers()[command](t, map[string]string{ownAt: ownThree}, func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				p := printedBound(w, root)
+				compare := p.OnCompare
+				p.OnCompare = func(in plugin.CompareRequest) (plugin.CompareResponse, error) {
+					asked++
+					return compare(in)
+				}
+				installsStandin(w)
+				return p
+			})
+			if got.word != model.Done {
+				t.Fatalf("not applied: %s %s", got.word, got.why)
+			}
+			if have, there := got.w.File(got.root, weakerFile); asked != 0 || there && strings.Contains(have, `"tool":"standin"`) {
+				t.Errorf("compared %d times, the record %q", asked, have)
+			}
+			if !slices.ContainsFunc(got.plan.Sections, func(s model.Section) bool {
+				return s.Title == "After the packages are installed" && strings.Contains(strings.Join(s.Lines, "\n"), "type gragas upgrade: it runs standin")
+			}) {
+				t.Errorf("the step is not named: %+v", got.plan.Sections)
+			}
+		})
+	}
 }
 
 // TestTheFirstCheckAfterInitFailsNoLineInitRecorded: the check over what init

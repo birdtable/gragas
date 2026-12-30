@@ -148,8 +148,7 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 	return res
 }
 
-// uncomparedRow is the row of why, with the flags of the side that says it
-// where its plugin was not run.
+// uncomparedRow is the row of why, with the flags of the side that says it.
 func uncomparedRow(tool, why string, sides ...toolConfig) audit.NotChecked {
 	row := audit.NotChecked{Tool: tool, Why: why}
 	for _, side := range sides {
@@ -159,6 +158,7 @@ func uncomparedRow(tool, why string, sides ...toolConfig) audit.NotChecked {
 		if side.Unrun {
 			row.Unrun, row.Refused = true, side.Refused
 		}
+		row.Uninstalled = row.Uninstalled || side.Uninstalled
 		if side.Untracked != "" {
 			row.Untracked = side.Untracked
 		}
