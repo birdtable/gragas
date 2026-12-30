@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:30e3bf31727b6575fc5791b19d6f64ad4ecc6868055d0644be32f963b3e66f01`
+Listing digest: `sha256:fed9bbc06defb3d8c7f373a6d5d40aed14607f94c9f8b8ceb71b3a0bb693ebf9`
 
-Listing sum: `e3e9af76860b701d2658f9527896d711138f61e30c245319591f45046d151fda`
+Listing sum: `1c65bb94b756ad7c48fe1069bb5fcc2179bf3d52eeb430c8030a994fcb97f4c9`
 
 ## internal/port
 
@@ -226,7 +226,7 @@ Listing sum: `e3e9af76860b701d2658f9527896d711138f61e30c245319591f45046d151fda`
 
 ## internal/model
 
-1062 exported names.
+1063 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -264,7 +264,7 @@ Listing sum: `e3e9af76860b701d2658f9527896d711138f61e30c245319591f45046d151fda`
 - `Baselines` (type) **internal**: `` struct{Format int `json:"format"`; Baselines []Baseline `json:"baselines"`} `` - Baselines is a project's baselines file (.gragas/baselines.json).
 - `BindRule` (type) **internal**: `struct{ID string; Binding Binding; ValueFile string; Files PlanFiles}` - BindRule is the request of bind: the rule takes one more binding, which is written as given.
 - `BindStoredRule` (type) **internal**: `struct{ID RuleID; Binding Binding; Bad, Good string}` - BindStoredRule is the request of bind: one rule and the binding it gets.
-- `Binding` (type) **internal**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`; Reason string `json:"reason,omitempty"`; Misses string `json:"misses,omitempty"`; Fills any `json:"fills,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy string `json:"remedy,omitempty"`; Pair int `json:"pair,omitempty"`; PairPath string `json:"pair_path,omitempty"`; Tightens RuleID `json:"tightens,omitempty"`; Checker string `json:"checker,omitempty"`; Place int `json:"-"`; MembersAdd []string `json:"-"`; Owner *BindingOwner `json:"owner,omitempty"`} `` - Binding holds a rule in one entry of one tool.
+- `Binding` (type) **internal**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`; Reason string `json:"reason,omitempty"`; Misses string `json:"misses,omitempty"`; Fills any `json:"fills,omitempty"`; ShownBy []ShownMark `json:"shown_by,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy string `json:"remedy,omitempty"`; Pair int `json:"pair,omitempty"`; PairPath string `json:"pair_path,omitempty"`; Tightens RuleID `json:"tightens,omitempty"`; Checker string `json:"checker,omitempty"`; Place int `json:"-"`; MembersAdd []string `json:"-"`; Owner *BindingOwner `json:"owner,omitempty"`} `` - Binding holds a rule in one entry of one tool.
 - `Binding.Ref` (method) **internal**: `func(rule RuleID) BindingRef` - Ref is the reference to the binding b of the rule.
 - `BindingOwner` (type) **internal**: `` struct{What string `json:"what"`; Place string `json:"place,omitempty"`; Per string `json:"per,omitempty"`} `` - BindingOwner is the one place a ban does not hold, as the rulebook says it.
 - `BindingOwner.Filled` (method) **internal**: `func() BindingOwner` - Filled is o with its place and per written out.
@@ -1106,6 +1106,7 @@ Listing sum: `e3e9af76860b701d2658f9527896d711138f61e30c245319591f45046d151fda`
 - `Should` (const) **internal**: `Strength = "should"` - The three strengths.
 - `Shown` (func) **internal**: `func(text string) string` - Shown is text with each character that is Unshowable written as its escape, so it reorders and hides nothing where it is printed.
 - `ShownApart` (func) **internal**: `func(text string) string` - ShownApart is Shown with a space on each side of what is escaped, and each backslash doubled, so a word asked for in the names list is never joined to an escape's letters.
+- `ShownMark` (type) **internal**: `` struct{Path string `json:"path,omitempty"`; Dependency string `json:"dependency,omitempty"`} `` - A ShownMark is one sign of a binding's shown_by: a path pattern or the name of a dependency, never both.
 - `ShownRow` (func) **internal**: `func(row []string) string` - ShownRow is a row of a BrokenCheck as a person reads it, on one line: a cell whose value SecretFault finds a fault in is "(not shown)", and the others stay, so the row can still be found.
 - `Sign` (type) **internal**: `struct{Dimension string; Tag string; Pattern string; Dependency string}` - A Sign is one way a tag shows in a project: a file whose path matches Pattern, or a dependency named Dependency in a manifest.
 - `Skip` (type) **internal**: `` struct{Rule string `json:"rule"`; In []string `json:"in,omitzero"`; Reason string `json:"reason,omitzero"`; Until string `json:"until,omitzero"`; Owner string `json:"owner,omitzero"`; ApprovedBy string `json:"approved_by,omitzero"`; ReviewBy string `json:"review_by,omitzero"`; Line int `json:"-"`} `` - Skip is one line of the pin's skip member: a rule the project leaves out.
@@ -2690,3 +2691,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `ec91a889900adff28120f592c6fe480bb7298e6c9f314e81787f3a8c312c8dd2` port gains ErrNotReady, which an error matches when this machine is not set up for what was asked, so the store refuses a temp folder whose path the database takes in no file's name. The core's error of that name is the same value. Internal.
 - step `71579ceed4ea13c2cc557ac5a975288cdb1871d89c9073c46770138c7876e926` port gains ErrNoPackages, which the read of a tool's config matches where the packages the tool loads are in no folder of the project, and model.CauseBuild says that case too, so check names the must rules of the tool and the install step. Internal.
 - step `043532d4f96cebc3b43a6274a29b0a524936ab47d68537d44a14ecd1eca4a726` model.ConfigAt is one config of a tool that has several in the project, its folder and the rules it is held to, so a row of check says which config it is of. It was the audit's type, which the operations may not carry. Internal.
+- step `387c0c1e314b3d5f22a5171742c8f510662fdb6fe28fddaea9eb544b5e82d4ef` model gains ShownMark, and Binding the list shown_by, left out when empty: what shows that a project has what the binding waits for. Internal.
