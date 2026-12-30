@@ -99,7 +99,9 @@ func saidLeft(left *model.RulesLeft, say func(string) string) *model.RulesLeft {
 
 // auditRows are the rows of what the audit could not check, each with how many
 // of bs are bound to its tool. Where the packages a tool loads are not
-// installed, the row says to install them and names the must rules of the tool.
+// installed, the row says to install them and names the must rules of the tool:
+// where it has several configs, those of the config the row is of, and where
+// that is, since another config may hold them.
 func auditRows(bs []audit.Binding, open []audit.NotChecked, must func(tool string) []model.RuleID) []model.NotChecked {
 	rows := make([]model.NotChecked, 0, len(open))
 	for _, n := range open {
@@ -108,15 +110,24 @@ func auditRows(bs []audit.Binding, open []audit.NotChecked, must func(tool strin
 			row.Cause, row.Refused = model.CausePlugin, n.Refused
 		}
 		if n.Uninstalled {
-			row.Cause, row.Msg = model.CauseBuild, row.Msg+"; install the project's packages"+notJudgedIDs(must(n.Tool))
+			ids, where := must(n.Tool), ""
+			if at := n.At; at != nil {
+				ids = slices.DeleteFunc(ids, func(id model.RuleID) bool { return !slices.Contains(at.Rules, string(id)) })
+				where = " by the config at the root"
+				if at.Dir != "" {
+					where = " by the config at " + at.Dir
+				}
+			}
+			row.Cause, row.Msg = model.CauseBuild, row.Msg+"; install the project's packages"+notJudgedIDs(where, ids)
 		}
 		rows = append(rows, row)
 	}
 	return rows
 }
 
-// notJudgedIDs is the end of a row that names ids as not judged; "" for none.
-func notJudgedIDs(ids []model.RuleID) string {
+// notJudgedIDs is the end of a row that names ids as not judged, with where
+// that is, "" for the whole project; "" for none.
+func notJudgedIDs(where string, ids []model.RuleID) string {
 	if len(ids) == 0 {
 		return ""
 	}
@@ -124,5 +135,5 @@ func notJudgedIDs(ids []model.RuleID) string {
 	for i, id := range ids {
 		words[i] = string(id)
 	}
-	return "; not judged: " + strings.Join(words, ", ")
+	return "; not judged" + where + ": " + strings.Join(words, ", ")
 }

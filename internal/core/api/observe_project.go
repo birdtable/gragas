@@ -44,6 +44,8 @@ type toolConfig struct {
 	Missing string
 	// Unrun and Refused are audit.NotRun of the error Uncompared says.
 	Unrun, Refused bool
+	// Uninstalled is audit.NotChecked's of that error.
+	Uninstalled bool
 }
 
 // toolReader reads the configs of one tool by its approved plugin, whose
@@ -160,7 +162,7 @@ func (r toolReader) ruleConfig(ctx context.Context, file string, data []byte) (t
 	if err != nil {
 		return toolConfig{}, fmt.Errorf("read the rules %s names: %w", file, err)
 	}
-	out := toolConfig{Files: []string{file}, Unread: read.Unread, Unsure: read.Unsure, Utils: read.Utils, Uncompared: why, Unrun: read.Unrun, Refused: read.Refused, FileOf: map[string]string{}, FilesOf: map[string][]string{}}
+	out := toolConfig{Files: []string{file}, Unread: read.Unread, Unsure: read.Unsure, Utils: read.Utils, Uncompared: why, Unrun: read.Unrun, Refused: read.Refused, Uninstalled: read.Uninstalled, FileOf: map[string]string{}, FilesOf: map[string][]string{}}
 	for _, f := range read.Found {
 		out.Entries = append(out.Entries, f.Entry)
 		// ReadRules names a file from the config's folder.
@@ -204,7 +206,7 @@ func (r toolReader) ask(ctx context.Context, target plugin.Target, name string, 
 		return toolConfig{}, fmt.Errorf("read %s: %w", name, err)
 	case err != nil:
 		unrun, refused := audit.NotRun(err)
-		return toolConfig{Uncompared: err.Error(), Untracked: untrackedIn(err), Unrun: unrun, Refused: refused}, nil
+		return toolConfig{Uncompared: err.Error(), Untracked: untrackedIn(err), Unrun: unrun, Refused: refused, Uninstalled: errors.Is(err, port.ErrNoPackages)}, nil
 	}
 	return toolConfig{Entries: got.Entries}, nil
 }

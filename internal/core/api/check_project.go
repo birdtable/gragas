@@ -252,7 +252,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if ignoring.judges() {
 		ignored = &ignoreLines{clears: ignoring.clears, binds: ignoring.binds}
 	}
-	repoFound := repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, judged.tasksRead, judged.race, nested.Projects, ignored, bare})
+	repoFound := repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, judged.tasksRead, judged.race, nested.Projects, ignored, bare, orSkipped(rowOf(clears), l.Pin.Skips, date)})
 	out = repoFound.AddTo(out)
 	out = suppressionChecks(ignoring, ignored, out)
 	out = skipPathChecks(repo, l, rep.Book.Rules, excused{date, ignoring.fingerprinted(ignored)}, heldBefore(ctx, l, ask, maskedShown(rep.names)), out)

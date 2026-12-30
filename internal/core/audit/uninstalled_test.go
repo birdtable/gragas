@@ -2,6 +2,7 @@ package audit_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"testing/fstest"
@@ -43,5 +44,25 @@ func TestARowSaysThatTheToolsPackagesAreNotInstalled(t *testing.T) {
 	}
 	if len(marked) != 3 || !marked["one"] || !marked["files"] || marked["other"] {
 		t.Errorf("marked %v, rows %+v", marked, got.NotChecked)
+	}
+}
+
+// TestRuleFilesReadAloneSayTheToolsPackagesAreNotInstalled: the caller that
+// reads a tool's rule files by themselves is told so too.
+// Planted failure: ReadRules gives the reason alone.
+func TestRuleFilesReadAloneSayTheToolsPackagesAreNotInstalled(t *testing.T) {
+	t.Parallel()
+	for _, err := range []error{port.ErrNoPackages, port.ErrNotCompiled} {
+		entries := func(string) (audit.EntriesCall, string, string) {
+			return func(context.Context, plugin.PlanRequest) (plugin.EntriesResponse, error) {
+				return plugin.EntriesResponse{}, fmt.Errorf("not read: %w", err)
+			}, "1.0.0", ""
+		}
+		got, why, halt := audit.ReadRules(t.Context(), fstest.MapFS{"rules/a.yml": {Data: []byte("id: a\n")}}, entries, audit.RuleConfig{
+			Tool: "files", File: "files.yml", Data: []byte("ruleDirs: [rules]\n"),
+			Rules: model.RuleFiles{Dirs: "ruleDirs", Ext: []string{".yml"}, As: "rules.yml"}})
+		if halt != nil || why == "" || got.Uninstalled != errors.Is(err, port.ErrNoPackages) {
+			t.Errorf("%v: %+v, %q, %v", err, got, why, halt)
+		}
 	}
 }

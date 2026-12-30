@@ -84,9 +84,12 @@ type RepoAudit struct {
 	// Rules say which rule each check reports under; Counting is what the
 	// count check reads of each tool (the readers table's, Countings).
 	Rules map[string]string
-	// Must names the keys of Rules that a must rule binds.
-	Must     []string
-	Counting []Counting
+	// Must names the keys of Rules that a must rule binds, and MustRules those
+	// rules by key, less each that is cleared for the whole project: what a row
+	// that ends the run names.
+	Must      []string
+	MustRules map[string][]model.RuleID
+	Counting  []Counting
 	// Shipped is the pinned preset's own config files: their counted lines
 	// are the preset's, so the counts take them out of both sides. Pin is the
 	// pin's path: where the merge base lacks it, the project is adopting, and
@@ -126,10 +129,13 @@ type RepoFindings struct {
 type repoRun struct {
 	rules audit.RepoRules
 	// must names the keys of rules a must rule binds (RepoAudit.Must).
-	must    []string
-	sets    int
-	judged  []model.FileSetRow
-	tracked map[string]bool
+	must []string
+	// mustRules are the rules a row that ends the run names, by key
+	// (RepoAudit.MustRules).
+	mustRules map[string][]model.RuleID
+	sets      int
+	judged    []model.FileSetRow
+	tracked   map[string]bool
 	// lines says the counts are reading the ignore comments (RepoAudit.Lines).
 	lines    bool
 	Findings []audit.Finding
@@ -179,7 +185,7 @@ func CheckRepo(ctx context.Context, a RepoAudit) RepoFindings {
 }
 
 func checkRepo(ctx context.Context, a RepoAudit) repoRun {
-	out := repoRun{rules: audit.RepoRules(a.Rules), must: a.Must, tracked: map[string]bool{}}
+	out := repoRun{rules: audit.RepoRules(a.Rules), must: a.Must, mustRules: a.MustRules, tracked: map[string]bool{}}
 	out.sets = len(a.Sets)
 	if a.NoGit {
 		out.cannotAll(model.CauseHistory, "git is not set up here, so the tracked files and the history cannot be read")
@@ -277,16 +283,17 @@ func (r RepoFindings) Document() map[string]any {
 // login may be on the list. A check a rule binds halts the run, as in
 // CheckRepo.
 func UnopenedRepo(l NameList, rules map[string]string, err error) RepoFindings {
-	return unopenedRepo(l, rules, 0, err)
+	return unopenedRepo(RepoAudit{Names: l, Rules: rules}, err)
 }
 
-// unopenedRepo is UnopenedRepo for a project with sets file sets, which are
+// unopenedRepo is UnopenedRepo for the run a describes, whose file sets are
 // not checked either.
-func unopenedRepo(l NameList, rules map[string]string, sets int, err error) RepoFindings {
+func unopenedRepo(a RepoAudit, err error) RepoFindings {
+	l := a.Names
 	if n, ok := l.(*format.Names); ok && n == nil {
 		l = nil
 	}
-	r := repoRun{rules: audit.RepoRules(rules), sets: sets}
+	r := repoRun{rules: audit.RepoRules(a.Rules), mustRules: a.MustRules, sets: len(a.Sets)}
 	r.cannotAll(model.CauseHistory, "the repository could not be opened: "+err.Error())
 	return r.masked(l)
 }

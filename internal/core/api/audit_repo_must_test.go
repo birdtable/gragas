@@ -19,7 +19,7 @@ func (quietList) Len() int             { return 1 }
 
 // TestACheckAMustRuleBindsAndCouldNotMakeEndsNotReady: a script check with no
 // folder to look in, and a tracked file the names check was too large to read,
-// leave a must rule unjudged, so the run ends not ready. Under a should or a
+// leave a must rule unjudged, so the run ends not ready and the row names it. Under a should or a
 // may rule each stays a row.
 // Risk: a rule nothing judged reads as one that holds.
 func TestACheckAMustRuleBindsAndCouldNotMakeEndsNotReady(t *testing.T) {
@@ -50,11 +50,27 @@ func TestACheckAMustRuleBindsAndCouldNotMakeEndsNotReady(t *testing.T) {
 				t.Errorf("with no must rule it ends %q", word)
 			}
 			a = c.ask(t)
-			a.Must = []string{c.key}
+			a.Must, a.MustRules = []string{c.key}, map[string][]model.RuleID{c.key: {"go.errors.2"}}
 			p := repoCheck(coreapi.CheckRepo(context.Background(), a))
-			if p.Word() != model.NotReady || len(p.Unjudged()) != 1 || p.Unjudged()[0].Tool != "gragas "+c.key {
+			if p.Word() != model.NotReady || len(p.Unjudged()) != 1 || p.Unjudged()[0].Tool != "gragas "+c.key ||
+				!strings.HasSuffix(p.Unjudged()[0].Msg, "; not judged: go.errors.2") {
 				t.Errorf("under a must rule it ends %q with %+v", p.Word(), p.Unjudged())
 			}
 		})
+	}
+}
+
+// TestARuleNamedAsNotJudgedHidesAListedName: the row's end is masked with the
+// rest of it, and the document's own reason names no rule.
+// Planted failure: the ids are added after the names are hidden.
+func TestARuleNamedAsNotJudgedHidesAListedName(t *testing.T) {
+	t.Parallel()
+	r := coreapi.CheckRepo(context.Background(), coreapi.RepoAudit{NoGit: true, Names: listOf(t, "zorbquux"),
+		Rules: map[string]string{audit.KeyNames: "go.zorbquux.1"}, MustRules: map[string][]model.RuleID{audit.KeyNames: {"go.zorbquux.1"}}})
+	if len(r.Unjudged) == 0 || !strings.HasSuffix(r.Unjudged[0].Msg, "; not judged: go.<name>.1") {
+		t.Errorf("the rows are %+v, want the first to hide the name", r.Unjudged)
+	}
+	if len(r.NotChecked) == 0 || strings.Contains(r.NotChecked[0].Why, "not judged") {
+		t.Errorf("the document's rows are %+v, want the reason alone", r.NotChecked)
 	}
 }

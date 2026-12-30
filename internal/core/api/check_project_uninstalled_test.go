@@ -1,6 +1,9 @@
 package coreapi_test
 
 import (
+	"context"
+	"fmt"
+	"io/fs"
 	"strings"
 	"testing"
 
@@ -54,5 +57,81 @@ func TestCheckNamesTheMustRulesOfAToolWhosePackagesAreNotInstalled(t *testing.T)
 				t.Errorf("check ends %q with the row %+v; all rows %+v", got.Word(), row, got.NotChecked)
 			}
 		})
+	}
+}
+
+// linkedWhere is a sandbox that links the dependency folders under dir alone.
+type linkedWhere struct {
+	*scriptedSandbox
+	dir string
+}
+
+func (l linkedWhere) Prepare(ctx context.Context, p model.Prepare) (model.Scratch, error) {
+	sc, err := l.scriptedSandbox.Prepare(ctx, p)
+	if err == nil && !strings.Contains(p.Resolve.Dir, l.dir) {
+		return model.Scratch{}, fmt.Errorf("refused: the folder %s to link: %w", p.Resolve.Dir, fs.ErrNotExist)
+	}
+	return sc, err
+}
+
+// TestAPackageNotInstalledNamesItsOwnRulesAndWhere: of two packages with a
+// config each, one has its packages installed. The row of the other names the
+// must rules its config is held to, and that config, since the first package's
+// config was judged under the same rule.
+// Planted failures: the row names a rule of the first package alone, or names
+// a rule judged there with no word of where it was not.
+// Risk: a rule that was judged is said to be not judged.
+func TestAPackageNotInstalledNamesItsOwnRulesAndWhere(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"packages/a/a.json": "{}\n", "packages/b/a.json": "{}\n", "packages/a/node_modules/a/i.js": "",
+		"packages/a/.gragas/manifest.json": jsonLine("format: 1\nparts: [go, ts]\n"),
+		"packages/b/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n")}
+	book := releaseBook(testedIdentity("0.1.0"), "k")
+	withRules(book, goRules(rule("go.errors.1", "active", "lint-a", "k"), rule("ts.style.1", "active", "lint-a", "k")))
+	w, l, a := releaseWorldOn(t, book, "2.5.0", "v1.0.0", files)
+	l.Folder, l.Pin.Tags = "", model.DeclaredTags([]string{"go", "ts"}, nil)
+	a.OpenHistory = tracked(t, w, l, files).OpenHistory
+	a.Files.Manifest = ".gragas/manifest.json"
+	p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
+	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
+	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+	p.Facts.ConfigLoadsCode, p.Facts.ResolveFrom = new(true), new("node_modules")
+	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
+	p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+		return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "k", On: true}}}, nil
+	}
+	a.Plugins.Sandbox, a.Plugins.Tree = linkedWhere{&scriptedSandbox{level: model.Sandboxed}, "packages/a"}, w.Ports().Tree
+	got, err := checkIn(t, w, l, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := rowSaying(got, "packages not installed")
+	if got.Word() != model.NotReady || len(rows) != 1 || !strings.HasSuffix(rows[0].Msg, "; install the project's packages; not judged by the config at packages/b: go.errors.1") {
+		t.Errorf("check ends %q with the rows %+v; all rows %+v", got.Word(), rows, got.NotChecked)
+	}
+}
+
+// TestAToolReadByItsPluginsOwnConfigNamesTheRulesNotInstalled: a tool that no
+// readers row reads is read by the config its plugin names, and its row has the
+// same cause and names the same rules.
+// Planted failure: the plugin's own read says the reason alone.
+func TestAToolReadByItsPluginsOwnConfigNamesTheRulesNotInstalled(t *testing.T) {
+	t.Parallel()
+	w, l, a := releaseWorldOf(t, testedIdentity("0.1.0"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
+	p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
+	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
+	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+	p.Facts.ConfigLoadsCode, p.Facts.ResolveFrom = new(true), new("node_modules")
+	p.Facts.Config = &plugin.ToolConfig{Files: []string{"a.json"}, Beside: []string{}}
+	l.Folder, a.Readers.Rows = "", nil
+	a.OpenHistory = tracked(t, w, l, map[string]string{"a.go": "package p\n", "a.json": "{}\n"}).OpenHistory
+	a.Plugins.Sandbox, a.Plugins.Tree = unlinked{&scriptedSandbox{level: model.Sandboxed}}, w.Ports().Tree
+	got, err := checkIn(t, w, l, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := rowSaying(got, "packages not installed")
+	if got.Word() != model.NotReady || len(rows) != 1 || rows[0].Cause != model.CauseBuild || !strings.HasSuffix(rows[0].Msg, "; install the project's packages; not judged: go.errors.1") {
+		t.Errorf("check ends %q with the rows %+v; all rows %+v", got.Word(), rows, got.NotChecked)
 	}
 }

@@ -36,6 +36,8 @@ type RulesRead struct {
 	Utils string
 	// Unrun and Refused are NotRun of the reason no rule was read.
 	Unrun, Refused bool
+	// Uninstalled is NotChecked's of that reason.
+	Uninstalled bool
 }
 
 // ReadRules reads the rule files cfg names, each by the tool's plugin, as
@@ -49,7 +51,7 @@ func ReadRules(ctx context.Context, repo fs.FS, entries Entries, cfg RuleConfig)
 	c := config{Tool: cfg.Tool, RuleFiles: &cfg.Rules, File: cfg.File, Data: cfg.Data, Present: true}
 	read, why, halt := readRuleFiles(ctx, in, c)
 	if halt != nil || why != "" {
-		return RulesRead{Unrun: read.unrun, Refused: read.refused}, why, halt
+		return RulesRead{Unrun: read.unrun, Refused: read.refused, Uninstalled: read.uninstalled}, why, halt
 	}
 	keys := make([]string, 0, len(read.found))
 	for key := range read.found {
