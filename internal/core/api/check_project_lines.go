@@ -160,12 +160,12 @@ func (c *placedCheck) judgeLine(repo fs.FS, tool string, l plugin.AddLine, place
 		return
 	}
 	file := lineFile(c.l.Folder, l.File)
-	state, why := readLineAt(repo, file, l, l.At, placed)
+	state, why := readLineAt(c.ask.TOML, repo, file, l, l.At, placed)
 	others := c.otherConfigs(repo, tool, file)
 	// a config of the tool's own run holds the same keys below config
 	silent := slices.DeleteFunc(slices.Clone(others), func(other string) bool {
-		top, _ := readLineAt(repo, other, l, l.At, placed)
-		below, _ := readLineAt(repo, other, l, "/config"+l.At, placed)
+		top, _ := readLineAt(c.ask.TOML, repo, other, l, l.At, placed)
+		below, _ := readLineAt(c.ask.TOML, repo, other, l, "/config"+l.At, placed)
 		return top == lineLoads || below == lineLoads
 	})
 	only := state == lineGone && len(others) == 1
@@ -173,7 +173,7 @@ func (c *placedCheck) judgeLine(repo fs.FS, tool string, l plugin.AddLine, place
 		return
 	}
 	row := tool + ": the rules placed for it may not be in force: "
-	none := (state == lineGone || state == lineEmpty) && len(must) > 0 && namesNone(repo, others, l, placed)
+	none := (state == lineGone || state == lineEmpty) && len(must) > 0 && namesNone(c.ask.TOML, repo, others, l, placed)
 	if len(others) > 0 && !none {
 		c.unjudged(tool, must, row+otherConfig(strings.Join(others, ", "), tool)+"; the line is "+plugin.Shown(l.Target)+
 			" at "+plugin.Shown(l.At)+", asked for in "+file)
