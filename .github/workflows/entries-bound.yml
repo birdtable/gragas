@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # check reads what is new since the merge base, which a shallow clone cannot answer
+          fetch-depth: 0
       - name: measure
         env:
           OUT: ${{ runner.temp }}/out
