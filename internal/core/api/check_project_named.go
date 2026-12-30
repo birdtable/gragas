@@ -41,7 +41,7 @@ func (c *placedCheck) namedFiles(repo fs.FS) {
 		places = nil
 	}
 	for _, tool := range c.from.tools() {
-		if c.judgeLines(repo, places, tool) || !looks {
+		if c.judgeLines(repo, places, tool) || !looks || c.off[tool] {
 			continue
 		}
 		s := c.from.settings[tool]

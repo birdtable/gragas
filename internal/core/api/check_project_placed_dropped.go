@@ -16,7 +16,7 @@ import (
 // What a tool is built into says which those are, so a tool whose build had no
 // answer in this run has none said: its row is already there.
 func (c *placedCheck) dropped() {
-	now := toPlace{unused: c.from.unused}
+	now := toPlace{unused: c.from.unused, off: c.off}
 	for _, tool := range c.from.tools() {
 		now.files = append(now.files, c.built[tool]...)
 	}
@@ -32,7 +32,7 @@ func (c *placedCheck) dropped() {
 		}
 		msg := "the placed file " + f.Path + ": " + gone.firsts[f.Path](c.say)
 		// nobody edited a file the pin's parts ask for no more: it is behind
-		if c.from.unused[f.Tool] {
+		if c.from.unused[f.Tool] || c.off[f.Tool] {
 			c.outOfDate(f.Path, msg, takeAway)
 		} else {
 			c.differs(f.Path, msg, placeAgain)

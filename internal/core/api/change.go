@@ -56,6 +56,8 @@ type Change struct {
 	nothingToAdd bool
 	// ways are the tools whose line a build of init says (OneWayIn).
 	ways *lineWays
+	// none are the tools a build of init places no file for, which get no line.
+	none map[string]bool
 	// unchanged, when set, is what a run with nothing to write still names.
 	unchanged func() string
 	// unanswered, when set, is why the plan made last can't be applied by a

@@ -101,7 +101,7 @@ func filledRunLine(tool string, m modelplugin.Tool, from runWords) (line, why st
 // for each tool its rules use whose line holds that release's table: the line a
 // person changes in CI, or why there is none. It has no lines where no tool's
 // line holds a table.
-func upgradedRunLines(tree port.Tree, to pinnedRelease, scopes []project.Scope, say func(string) string) (model.Section, error) {
+func upgradedRunLines(tree port.Tree, to pinnedRelease, scopes []project.Scope, off map[string]bool, say func(string) string) (model.Section, error) {
 	out := model.Section{Title: "the line of a CI job, which you change by hand; gragas never runs it"}
 	shipped, err := releasedTools(tree, to.held)
 	if err != nil {
@@ -110,7 +110,7 @@ func upgradedRunLines(tree port.Tree, to pinnedRelease, scopes []project.Scope, 
 	used := usedTools(to.book, scopes)
 	from := atRelease(tree, "", &to).words()
 	for _, tool := range slices.Sorted(maps.Keys(shipped)) {
-		if !takesTable(shipped[tool]) || !slices.Contains(used, tool) {
+		if !takesTable(shipped[tool]) || !slices.Contains(used, tool) || off[tool] {
 			continue
 		}
 		line, why, err := filledRunLine(tool, shipped[tool], from)

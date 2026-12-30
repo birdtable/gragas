@@ -136,6 +136,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	var ch *Change
 	var notes []string
 	ways := &lineWays{}
+	none := map[string]bool{}
 	kept := newKeeping(p, projectPinPath, SayBeforeCut(p.Owned, f.NamesFile))
 	plan := func(ctx context.Context) (model.Plan, error) {
 		who, err := recorded(l.Who)
@@ -174,10 +175,11 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		kept.say = say
 		var pl model.Plan
 		clear(*ways)
+		clear(none)
 		f = f.overPackages(ctx, p, root)
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
 		units := initUnits(ctx, p, root, f, got.book)
-		targets, pl, notes, err = initPlan(ctx, ownSettings{day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(LoadReaders(p.Assets).Rows), keep: kept}, f, got, inputs, units)
+		targets, pl, notes, err = initPlan(ctx, ownSettings{none: none, day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(LoadReaders(p.Assets).Rows), keep: kept}, f, got, inputs, units)
 		_, ch.nothingToAdd = errors.AsType[*unserved](err)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
@@ -195,7 +197,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	})
 	ch.unanswered = func() (string, wayOn) { return firstOpen(code, l.Applies, brings) }
 	ch.notes = func() []string { return notes }
-	ch.ways = ways
+	ch.ways, ch.none = ways, none
 	ch.ask(kept)
 	return ch, nil
 }

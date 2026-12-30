@@ -131,6 +131,21 @@ func TestEveryPlaceOfTheTablesLineIsJudged(t *testing.T) {
 	}
 }
 
+// TestAnUnsafePlaceOfAToolWithNothingOnStaysAFinding: a tool none of whose
+// entries is on is asked for no step, but a step that starts its file where it
+// may not is still found. Risk: the release's code runs unheld, unseen.
+func TestAnUnsafePlaceOfAToolWithNothingOnStaysAFinding(t *testing.T) {
+	t.Parallel()
+	off := func(c *ciTools) { c.off = map[string]bool{"lint": true} }
+	got := checkTabled(t, map[string]string{tabledFlow: safeTop + unsafeJob}, off)
+	if !failsWith(got, unsafeSaid, tabledLine) || got.Findings[0].Rule != "" || got.MustNotInCI != 0 {
+		t.Errorf("an unsafe step: %+v, want one finding, of no rule", got)
+	}
+	if got := checkTabled(t, map[string]string{tabledFlow: safeTop}, off); len(got.Findings) != 0 || got.MustNotInCI != 0 {
+		t.Errorf("no step: %+v, want nothing asked", got)
+	}
+}
+
 // TestTheTablesLineBehindAScriptIsNotHeld: a script that starts the file is an
 // unsafe place, which a waiver at that script does not clear. Risk: what runs
 // beside the line there is not seen.

@@ -189,7 +189,11 @@ func (o ownSettings) noteLeftOut(m plugin.Tool, in projectBooked, packages []plu
 			for i, id := range rules[why] {
 				names[i] = say(string(id))
 			}
-			line := "the file placed for " + say(m.Tool) + " leaves out " + strings.Join(names, ", ") + ", "
+			line := "the file placed for " + say(m.Tool) + " leaves out "
+			if to.off[m.Tool] {
+				line = say(m.Tool) + " is not given "
+			}
+			line += strings.Join(names, ", ") + ", "
 			switch why.why {
 			case leftUnserved:
 				return line + "for a target the tool's plugin doesn't cover"

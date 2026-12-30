@@ -49,7 +49,7 @@ func (c *Change) OneWayIn(w model.ProjectWiring) model.ProjectWiring {
 	}
 	w.Lines = slices.DeleteFunc(slices.Clone(w.Lines), func(l model.WiringLine) bool {
 		_, built := (*c.ways)[l.Tool]
-		return l.Kind == model.WiringSetting && built
+		return c.none[l.Tool] || l.Kind == model.WiringSetting && built
 	})
 	var asked []model.WiringLine
 	for _, tool := range slices.Sorted(maps.Keys(*c.ways)) {

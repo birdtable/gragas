@@ -39,6 +39,9 @@ type toPlace struct {
 	// unused are the tools the release has a file for and no part of the pin
 	// uses, so that none is placed.
 	unused map[string]bool
+	// off are the tools built to no file, nothing of theirs being on, so that
+	// none is placed.
+	off map[string]bool
 	// owns is, by tool, the name of the project's own file that the release's
 	// plugin builds into what it places.
 	owns map[string]string
@@ -115,6 +118,9 @@ type ownSettings struct {
 	// ways is where init learns which tools' lines its builds say, nil for
 	// every other command.
 	ways *lineWays
+	// none is where init learns which tools get no file, nil for every other
+	// command.
+	none map[string]bool
 	// known names the config files of a tool whose manifest lists none.
 	known []audit.Source
 }
