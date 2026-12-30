@@ -170,10 +170,11 @@ type pageFacts struct {
 // it holds no bundle.
 func standingPageRows(ctx context.Context, p port.Ports, facts pageFacts) (out []byte, err error) {
 	defer func() { err = maskErr(facts.names, err) }()
-	chain, err := presetChain(ctx, p, facts.root, facts.book)
+	book, chain, err := presetChain(ctx, p, facts.root, facts.book)
 	if err != nil {
 		return nil, err
 	}
+	facts.book = book
 	proven, blocked := link.StandingFacts(facts.book.Rules, proof.Truths(facts.book, facts.cells), chain)
 	var trials model.Trials
 	if facts.trials != nil {

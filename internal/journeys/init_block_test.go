@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-proc/sandbox"
 )
 
@@ -45,7 +44,7 @@ func TestInitNamesTheBlockWhereThisMachineHasOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	line := "golangci-lint runs only behind the network block, which is off. To turn it on, write sandbox: netblock in " + settings + ", which starts with version: 1. "
+	line := "golangci-lint runs only behind the network block, which is off. To turn it on, write \"sandbox\": \"netblock\" in " + settings + ", a JSON object that also holds \"version\": 1. "
 	for _, c := range []struct {
 		more []string
 		code int
@@ -73,15 +72,7 @@ func TestInitNamesTheBlockWhereThisMachineHasOne(t *testing.T) {
 // did not pass.
 func sayWhyNoBlockIsNamed(t *testing.T, dir string, env map[string]string) {
 	t.Helper()
-	settings := env["GRAGAS_CONFIG"]
-	before, err := os.ReadFile(settings)
-	if err == nil {
-		err = os.WriteFile(settings, append(before, "\nsandbox: netblock\n"...), 0o600)
-	}
-	if err != nil {
-		t.Logf("the settings file could not take the setting: %v", err)
-		return
-	}
+	addSettings(t, env["GRAGAS_CONFIG"], map[string]any{"sandbox": "netblock"})
 	r := run(t, dir, env, "tools")
 	t.Logf("with sandbox: netblock, tools exits %d and says\n%s%s", r.code, r.stdout, r.stderr)
 }
@@ -92,12 +83,7 @@ func sayWhyNoBlockIsNamed(t *testing.T, dir string, env map[string]string) {
 func TestInitSaysNoLineToAPersonWhoWroteNone(t *testing.T) {
 	t.Parallel()
 	dir, env, args := blockProject(t)
-	settings := env["GRAGAS_CONFIG"]
-	before, err := os.ReadFile(settings)
-	if err != nil {
-		t.Fatal(err)
-	}
-	filestest.WriteFile(t, settings, []byte(string(before)+"sandbox: none\n"))
+	addSettings(t, env["GRAGAS_CONFIG"], map[string]any{"sandbox": "none"})
 	r := run(t, dir, env, args...)
 	ends(t, "init", r, 6, "nothing was changed")
 	if said := r.stdout + r.stderr; strings.Contains(said, "netblock") || strings.Contains(said, "network block") {

@@ -124,7 +124,7 @@ func boundaryFinding(in Input, rule string, items []boundaryItem, unknown []stri
 		return ""
 	}
 	return strings.Join(parts, "; ") + ": a platform library holds what differs between systems behind one API that names no system, " +
-		"so define each identifier for linux, darwin and windows, or give each file a row of gate/exemptions.yaml"
+		"so define each identifier for linux, darwin and windows, or give each file a row of gate/exemptions.json"
 }
 
 // atDefaultSlots is the slots whose list of files is "$all" alone, or that

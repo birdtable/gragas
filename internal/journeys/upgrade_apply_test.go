@@ -16,7 +16,7 @@ func (s builtSource) initOn(t *testing.T, r builtRelease) string {
 	t.Helper()
 	dir := newFolder(t)
 	ends(t, "init on release "+r.version, run(t, dir, s.env, "init", "--kind", "project", "--rulebook", r.name, "--from", s.bare,
-		"--version", r.version, "--parts", "base", "--publisher", "alex", "--apply"), 0, "done")
+		"--version", r.version, "--tags", "part:base", "--publisher", "alex", "--apply"), 0, "done")
 	skipping(t, dir, "base.errors.1")
 	// a skip path the project does not hold is a finding of check
 	legacy := filepath.Join(dir, "internal", "legacy")

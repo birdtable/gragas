@@ -21,14 +21,9 @@ import (
 )
 
 // bookTables are the table files of the rulebook at root and their folder.
-// whose is what the refusal of another form calls it.
-func bookTables(tree port.Tree, root model.Root, whose string) (string, []model.StoreFile, error) {
-	at, err := findBook(tree, root)
-	if err != nil {
+func bookTables(tree port.Tree, root model.Root) (string, []model.StoreFile, error) {
+	if _, err := findBook(tree, root); err != nil {
 		return "", nil, err
-	}
-	if !at.tables {
-		return "", nil, &queryNotReady{msg: fmt.Sprintf("%s is kept as YAML (%s), and a query reads a rulebook kept as tables", whose, at.identity())}
 	}
 	return tableFiles(tree, root)
 }
@@ -43,7 +38,7 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		if err != nil {
 			return "", nil, unheld, err
 		}
-		dir, files, err := bookTables(p.Tree, l.Rulebook, "the rulebook the pin names")
+		dir, files, err := bookTables(p.Tree, l.Rulebook)
 		if err != nil {
 			return "", nil, unheld, err
 		}
@@ -59,6 +54,9 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		history, err := bookHistoryFiles(p.Tree, l.Rulebook, dir)
 		if anyOnTrial(rep.Book.Rules) {
 			unheld.Trials = trialsUncounted("the project pins a folder, which has no release to count by", "pin a release")
+			if l.Tried != "" {
+				unheld.Trials = trialsUncounted(l.Tried+" is no release to count by", "run gragas query without --try-rulebook")
+			}
 		}
 		return dir, append(append(files, facts...), history...), unheld, err
 	}
@@ -207,7 +205,7 @@ func (t listedTree) ReadWithin(root model.Root, at string, maxBytes int64, names
 
 // wholeBook refuses a rulebook that takes rules from another: its tables hold
 // its own rules alone, so an answer for a project would be from a part.
-func wholeBook(ctx context.Context, rb port.Rulebook) error {
+func wholeBook(ctx context.Context, rb port.Rulebook, whose string) error {
 	got, err := rb.Select(ctx, "SELECT other_rulebook FROM rulebook_extends UNION ALL SELECT other_rulebook FROM rulebook_imports ORDER BY 1")
 	if err != nil {
 		return fmt.Errorf("read what the rulebook takes from others: %w", err)
@@ -220,5 +218,5 @@ func wholeBook(ctx context.Context, rb port.Rulebook) error {
 	if model.SecretFault(from) != "" {
 		from = "another one (its name is not shown)"
 	}
-	return &queryNotReady{msg: fmt.Sprintf("the rulebook the pin names takes rules from %s, which its tables do not hold, so a query would answer from a part of the rules", from)}
+	return &queryNotReady{msg: fmt.Sprintf("%s takes rules from %s, which its tables do not hold, so a query would answer from a part of the rules", whose, from)}
 }

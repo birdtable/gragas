@@ -1,0 +1,3 @@
+kind: Changed
+body: The shared registry `audit` reads a project's owners from is `gate/shared.json`, an object with the list `shared`. A `gate/shared.yaml` is not read, so the exclusions of its rows' owners count as any other; `check` names it and says what to write.
+time: 2026-12-28T12:00:00.000000000Z

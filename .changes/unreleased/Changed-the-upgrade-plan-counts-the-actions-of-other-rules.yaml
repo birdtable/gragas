@@ -1,0 +1,8 @@
+kind: Changed
+body: >-
+  The consumer actions in the plan of `gragas upgrade` leave out the changelog's
+  entries about the rules the plan counts and does not list. The plan says how
+  many they are and that the release's `changelog.json` has them all. Where the
+  two releases cannot be placed in the changelog, it shows every entry and says
+  why.
+time: 2026-12-28T11:20:00.000000000Z

@@ -9,10 +9,10 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// loadBookComposed is loadBookWith over the parent and the imports compose
+// loadBookComposed is LoadBookNamed over the parent and the imports compose
 // gives for the book read, nil for none.
-func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesFile string, statements map[model.RuleID]model.Digest, compose func(model.Book) (format.Composed, error)) (BookReport, error) {
-	r, err := bookAsRead(ctx, p, root, namesFile, statements, compose)
+func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesFile string, compose func(model.Book) (format.Composed, error)) (BookReport, error) {
+	r, err := bookAsRead(ctx, p, root, namesFile, compose)
 	r.say = SayBeforeCut(p.Owned, namesFile)
 	return r, err
 }
@@ -22,7 +22,7 @@ func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesF
 // import contracts are checked against them. A pin that cannot be read is
 // left out, and its notice says why; one refused is a finding.
 func LoadBookReleased(ctx context.Context, p port.Ports, root model.Root, namesFile string, rs Releases) (BookReport, error) {
-	r, err := loadBookComposed(ctx, p, root, namesFile, nil, func(b model.Book) (format.Composed, error) {
+	r, err := loadBookComposed(ctx, p, root, namesFile, func(b model.Book) (format.Composed, error) {
 		return composedOf(ctx, p, rs, b)
 	})
 	return r.saying(rs.Say), err

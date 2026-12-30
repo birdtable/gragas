@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas check --list` names each rule of a project once with how it is checked, and `--since REF` keeps the rules that stand otherwise than at that ref; `--json` answers with the document `document-rules` of contract 3.3.
+time: 2026-12-28T14:00:00Z

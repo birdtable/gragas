@@ -74,8 +74,12 @@ func PluginNext(err error) (string, bool) {
 	return "", false
 }
 
-// PluginProse says that what PluginNext gives for err is what to do in words.
+// PluginProse says that what PluginNext or ProjectNext gives for err is what to
+// do in words.
 func PluginProse(err error) bool {
+	if _, ok := errors.AsType[*refReleaseNotHeld](err); ok {
+		return true
+	}
 	if _, ok := errors.AsType[*unconfirmedCopy](err); ok {
 		return true
 	}
@@ -88,15 +92,16 @@ func PluginProse(err error) bool {
 // plugin serves ranks no value and writes no preset, so its two texts are two
 // values and the read goes on; a plugin that is refused, or fails to open,
 // rank or close, ends it (fail closed).
-func presetChain(ctx context.Context, p port.Ports, root model.Root, book model.Book) (model.Chain, error) {
+func presetChain(ctx context.Context, p port.Ports, root model.Root, book model.Book) (model.Book, model.Chain, error) {
 	rk := newRankers(p.Plugins, root).reading(book.Identity)
+	book = rk.told(ctx, book)
 	chain := link.ChainOf(book, rk.of(ctx))
 	if err := rk.close(); err != nil {
 		if _, ok := errors.AsType[*UnservedTools](err); !ok {
-			return model.Chain{}, err
+			return model.Book{}, model.Chain{}, err
 		}
 	}
-	return chain, nil
+	return book, chain, nil
 }
 
 // rankers are the rank ops of the plugins installed under root, by the tool

@@ -96,6 +96,14 @@ func treeOf(v any) (canon.Value, Kind) {
 		return x.ToCanon(), RenderingManifest
 	case *mc.RenderingManifestDocument:
 		return deref(x), RenderingManifest
+	case mc.RulesDocument:
+		return x.ToCanon(), Rules
+	case *mc.RulesDocument:
+		return deref(x), Rules
+	case mc.TagsDocument:
+		return x.ToCanon(), Tags
+	case *mc.TagsDocument:
+		return deref(x), Tags
 	case mc.HoldsDocument:
 		return x.ToCanon(), Holds
 	case *mc.HoldsDocument:

@@ -16,8 +16,8 @@ func TestWhatAReleaseTookFromARuleIsNotCompared(t *testing.T) {
 		noRun  = "the recorded run of go.errors.1 is no longer asked: no recorded run shows that rule in this release"
 		noName = "recorded.floors of go.errors.1 is no longer asked: the rule does not read it in this release"
 	)
-	layout := rule("go.errors.1", "active", "gragas", "layout")
-	judge := func(name string) string { return recordedRow("go.errors.1", "active", "value: "+name+", ") }
+	layout := goRules(rule("go.errors.1", "active", "gragas", "layout"))
+	judge := func(name string) []model.Rule { return goRules(recordedRow("go.errors.1", "active", name)) }
 	row := func(asks *model.HeldRecorded) []model.HeldCheck {
 		return []model.HeldCheck{{Rule: "go.errors.1", Command: "shelf prove", Wired: model.HeldWired{File: ".husky/pre-push"}, Recorded: asks}}
 	}
@@ -28,17 +28,18 @@ func TestWhatAReleaseTookFromARuleIsNotCompared(t *testing.T) {
 	waive := []model.Skip{skipAt("go.errors.1", checksPath, "2027-01-01")}
 	bare := &model.HeldRecorded{}
 	for name, c := range map[string]struct {
-		book, base string
-		now        *model.HeldRecorded
-		release    bool
-		waivers    []model.Skip
-		red        bool
-		said       string
+		book    []model.Rule
+		base    string
+		now     *model.HeldRecorded
+		release bool
+		waivers []model.Skip
+		red     bool
+		said    string
 	}{
 		"no run shows the rule":                             {layout, base("{}"), nil, true, nil, false, noRun},
 		"no run shows the rule, by a folder of the project": {layout, base("{}"), nil, false, nil, true, "recorded is gone"},
 		"no run shows the rule, by a folder, with a waiver": {layout, base("{}"), nil, false, waive, false, "a waiver stands for it"},
-		"the binding is switched off in the release":        {strings.Replace(judge("compare-write"), "severity: error", "severity: \"off\", reason: not here", 1), base("{}"), nil, true, nil, false, noRun},
+		"the binding is switched off in the release":        {goRules(off(judge("compare-write")[0])), base("{}"), nil, true, nil, false, noRun},
 		"the judge is not known":                            {judge("of-another-day"), base("{}"), nil, true, nil, true, "recorded is gone"},
 		"a run still shows the rule":                        {judge("compare-write"), base("{}"), nil, true, nil, true, "recorded is gone"},
 		"a name is not read":                                {judge("compare-write"), base(floors), bare, true, nil, false, noName},
@@ -70,19 +71,19 @@ func TestARowTheReleaseReadsNoMoreSaysWhatMendsIt(t *testing.T) {
 	}
 	base := `{"checks":[{"command":"shelf prove","rule":"go.errors.1","wired":{"file":".husky/pre-push"}}],"format":1}` + "\n"
 	for name, c := range map[string]struct {
-		book string
+		book []model.Rule
 		row  model.HeldRecorded
 		said string
 		// both is whether the waiver is named under a release too.
 		both bool
 	}{
-		"no run shows the rule": {rule("go.errors.1", "active", "gragas", "layout"), model.HeldRecorded{}, "take recorded out of its row in", false},
+		"no run shows the rule": {goRules(rule("go.errors.1", "active", "gragas", "layout")), model.HeldRecorded{}, "take recorded out of its row in", false},
 		"a name is not read": {
-			recordedRow("go.errors.1", "active", "value: compare-write, "), model.HeldRecorded{Floors: map[string]int64{"postgres": 160000}},
+			goRules(recordedRow("go.errors.1", "active", "compare-write")), model.HeldRecorded{Floors: map[string]int64{"postgres": 160000}},
 			"recorded.floors is not read for this rule: take it out of its row in", false,
 		},
 		"a name is not read by the rule that took another's place": {
-			recordedRow("go.errors.1", "active", "value: compare-write, ") + rule("go.errors.2", "retired", "gragas", "record-store-mutation-1"),
+			goRules(recordedRow("go.errors.1", "active", "compare-write"), rule("go.errors.2", "retired", "gragas", "record-store-mutation-1")),
 			model.HeldRecorded{Floors: map[string]int64{"postgres": 160000}},
 			"recorded.floors is not read for this rule: take it out of its row in", true,
 		},
@@ -114,7 +115,7 @@ func TestOnlyThePinnedReleaseTakesFromARule(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			got := checkedFromPin(t, rule("go.errors.1", "active", "gragas", "layout"), base, now, nil, c.set)
+			got := checkedFromPin(t, goRules(rule("go.errors.1", "active", "gragas", "layout")), base, now, nil, c.set)
 			if red := ofKind(got, model.GateRecordedAskWeakened); len(red) != c.red {
 				t.Errorf("%d findings, want %d: %+v", len(red), c.red, got.Findings)
 			}
@@ -133,13 +134,13 @@ func TestEachNameAReleaseNoLongerReadsIsALine(t *testing.T) {
 	}
 	schema := `"migrations":["db/1.sql"],"queries":{` + strings.Join(queries, ",") + `}`
 	for name, asks := range map[string]string{
-		"design": `"design":"docs/design.md"`, "floors": `"floors":{"postgres":160000}`, "migrations": schema,
+		"design": `"design":"docs/design.md"`, "floors": `"floors":{"postgres":160000}`, "folder": `"folder":"notes"`, "migrations": schema,
 		"minimums": `"minimums":{"orders":1}`, "queries": schema, "workload": `"workload":"db/load.json"`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			base := `{"checks":[{"command":"shelf prove","recorded":{` + asks + `},"rule":"go.errors.1","wired":{"file":".husky/pre-push"}}],"format":1}` + "\n"
-			got := checkedFromBase(t, recordedRow("go.errors.1", "active", "value: compare-write, "), base, now, nil, true)
+			got := checkedFromBase(t, goRules(recordedRow("go.errors.1", "active", "compare-write")), base, now, nil, true)
 			if red := ofKind(got, model.GateRecordedAskWeakened); len(red) != 0 {
 				t.Errorf("a name the release does not read is a finding: %+v", red)
 			}

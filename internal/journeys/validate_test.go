@@ -12,47 +12,6 @@ import (
 	"github.com/birdtable/go-console/uitest"
 )
 
-// A rulebook of the format as a person writes one: an identity, a structure
-// of one part and one concern, and a rules file with one rule.
-const (
-	vIdentity = `format: 3
-name: example
-version: 1.0.0
-kind: base
-licences:
-  rules: CC-BY-4.0
-language: en
-owners: [team-a]
-governance:
-  contribution: open
-  decision_required: false
-  trial_releases: 1
-  review_days: 30
-`
-	vStructure = `format: 3
-layers:
-  - slug: language
-    name: Language
-    parts:
-      - slug: go
-        name: Go
-        concerns:
-          - slug: errors
-            name: Errors
-kinds: []
-`
-	vRules = `format: 3
-part: go
-concern: errors
-rules:
-  - id: go.errors.1
-    statement: Wrap an error.
-    strength: must
-    status: proposed
-    origin: authored
-`
-)
-
 // gone, as a file's body, leaves that file out of the rulebook.
 const gone = "-"
 
@@ -61,9 +20,9 @@ const gone = "-"
 func rulebook(t *testing.T, files map[string]string) string {
 	t.Helper()
 	dir := t.TempDir()
-	all := map[string]string{"rulebook.yaml": vIdentity, "structure.yaml": vStructure, "language/go/rules/errors.yaml": vRules,
-		// the settings input the golangci-lint adapter names, which a rulebook that binds the tool holds
-		"presets/golangci-lint/settings.yml": "version: \"2\"\nlinters:\n  enable:\n    # generated:linters:begin\n    # generated:linters:end\n"}
+	all := bookOf(vIdentity, vRules)
+	// the settings input the golangci-lint adapter names, which a rulebook that binds the tool holds
+	all["presets/golangci-lint/settings.yml"] = "version: \"2\"\nlinters:\n  enable:\n    # generated:linters:begin\n    # generated:linters:end\n"
 	maps.Copy(all, files)
 	for name, body := range all {
 		if body == gone {
@@ -86,25 +45,34 @@ func transcript(args []string, r result) string {
 	return fmt.Sprintf("$ gragas %s\n--- exit %d\n--- stdout\n%s--- stderr\n%s", strings.Join(args, " "), r.code, r.stdout, r.stderr)
 }
 
-// manyFindings is a rulebook of 20 concerns whose rules each break the format
-// once, 10 to a file (the loader stops a file at ten): 200 findings.
+// manyFindings is a rulebook of 20 concerns of 10 rules each, every rule's
+// line written by hand: 200 findings.
 func manyFindings() map[string]string {
-	var st strings.Builder
-	st.WriteString("format: 3\nlayers:\n  - slug: language\n    name: Language\n    parts:\n      - slug: go\n        name: Go\n        concerns:\n")
-	st.WriteString("          - slug: errors\n            name: Errors\n")
+	var tags, relations strings.Builder
+	tags.WriteString(vTags)
+	relations.WriteString(vRelations)
 	files := map[string]string{}
 	for c := 1; c <= 20; c++ {
-		fmt.Fprintf(&st, "          - slug: c%d\n            name: Concern %d\n", c, c)
+		fmt.Fprintf(&tags, `{"description":"Concern %d","dimension_id":"concern","name":"Concern %d","position":%d,"tag_id":"go.c%d"}`+"\n", c, c, c+3, c)
+		fmt.Fprintf(&relations, `{"related_tag_id":"go","relation":"implies","tag_id":"go.c%d"}`+"\n", c)
 		var b strings.Builder
-		fmt.Fprintf(&b, "format: 3\npart: go\nconcern: c%d\nrules:\n", c)
 		for i := 1; i <= 10; i++ {
-			fmt.Fprintf(&b, "  - id: go.c%d.%d\n    statement: Wrap an error.\n    strength: must\n    status: nonsense\n    origin: authored\n", c, i)
+			fmt.Fprintf(&b, `{"id":"go.c%d.%d","statement":"Wrap an error.", "strength":"must","status":"proposed","origin":"authored","tags":["go","go.c%d"]}`+"\n", c, i, c)
 		}
-		files[fmt.Sprintf("language/go/rules/c%d.yaml", c)] = b.String()
+		files[fmt.Sprintf("language/go/rules/c%d.jsonl", c)] = b.String()
 	}
-	st.WriteString("kinds: []\n")
-	files["structure.yaml"] = st.String()
+	files["tags.jsonl"], files["tag_relations.jsonl"] = tags.String(), relations.String()
 	return files
+}
+
+// twiceNamed is an identity whose name is written twice.
+func twiceNamed() map[string]string {
+	return map[string]string{"rulebook.json": strings.Replace(vIdentity, `"name":"example"`, `"name":"a","name":"example"`, 1)}
+}
+
+// newerFormat is the identity of a format this engine does not know.
+func newerFormat() map[string]string {
+	return map[string]string{"rulebook.json": strings.Replace(vIdentity, `"contract":3`, `"contract":4`, 1)}
 }
 
 // TestTheValidateGoldens: validate on a good rulebook, on a planted bad copy
@@ -120,8 +88,8 @@ func TestTheValidateGoldens(t *testing.T) {
 		code  int
 	}{
 		{"validate-done", nil, 0},
-		{"validate-findings", map[string]string{"rulebook.yaml": "format: 3\nname: a\nname: b\n"}, 1},
-		{"validate-not-ready", map[string]string{"rulebook.yaml": strings.Replace(vIdentity, "format: 3", "format: 4", 1)}, 4},
+		{"validate-findings", twiceNamed(), 1},
+		{"validate-not-ready", newerFormat(), 4},
 		{"validate-200", manyFindings(), 1},
 	}
 	for _, cols := range []string{"80", "60", "40"} {
@@ -182,7 +150,7 @@ func TestValidateJSONCarriesTheSameWordsAndTheContractVersion(t *testing.T) {
 		total, shown int
 	}{
 		{"json-validate-done", nil, 0, "done", 0, 0},
-		{"json-validate-findings", map[string]string{"rulebook.yaml": "format: 3\nname: a\nname: b\n"}, 1, "findings", 1, 1},
+		{"json-validate-findings", twiceNamed(), 1, "findings", 1, 1},
 		{"json-validate-200", manyFindings(), 1, "findings", 200, 50},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -191,7 +159,7 @@ func TestValidateJSONCarriesTheSameWordsAndTheContractVersion(t *testing.T) {
 			if err := json.Unmarshal([]byte(r.stdout), &d); err != nil {
 				t.Fatalf("stdout is not one JSON document: %v\n%s", err, r.stdout)
 			}
-			if r.code != tc.code || d.Word != tc.word || d.Total != tc.total || d.Shown != tc.shown || len(d.Findings) != tc.shown || d.Contract != "3.2" || d.Schema != 1 {
+			if r.code != tc.code || d.Word != tc.word || d.Total != tc.total || d.Shown != tc.shown || len(d.Findings) != tc.shown || d.Contract != "3.3" || d.Schema != 1 {
 				t.Errorf("exit %d, doc %+v", r.code, d)
 			}
 			if len(d.Notices) == 0 {
@@ -214,13 +182,13 @@ func TestValidateOverARootWithAnOpenRunEndsNotReadyNamingJournalRecover(t *testi
 		t.Fatal(err)
 	}
 	w.root = sum(filepath.ToSlash(real))
-	// The open run gives rulebook.yaml the bytes it holds, so only the run is
+	// The open run gives rulebook.json the bytes it holds, so only the run is
 	// what makes the root not ready.
-	book, err := os.ReadFile(filepath.Join(w.repo, "rulebook.yaml"))
+	book, err := os.ReadFile(filepath.Join(w.repo, "rulebook.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.run("r1", "open", map[string]string{"rulebook.yaml": string(book)})
+	w.run("r1", "open", map[string]string{"rulebook.json": string(book)})
 	w.write(nil)
 	for _, cols := range []string{"80", "60", "40"} {
 		t.Run(cols, func(t *testing.T) {
@@ -239,7 +207,7 @@ func TestValidateOverARootWithAnOpenRunEndsNotReadyNamingJournalRecover(t *testi
 // good one and a bad one.
 func TestValidateReadsAndWritesNothing(t *testing.T) {
 	t.Parallel()
-	for _, files := range []map[string]string{nil, {"rulebook.yaml": "format: 3\nname: a\nname: b\n"}} {
+	for _, files := range []map[string]string{nil, twiceNamed()} {
 		dir := rulebook(t, files)
 		before := snapshot(t, dir)
 		validateRun(t, dir, "80")
@@ -264,7 +232,7 @@ func TestValidateSARIFIsTheDocumentAloneOnStdout(t *testing.T) {
 		word  string
 	}{
 		{"sarif-validate-done", nil, 0, "done"},
-		{"sarif-validate-findings", map[string]string{"rulebook.yaml": "format: 3\nname: a\nname: b\n"}, 1, "findings"},
+		{"sarif-validate-findings", twiceNamed(), 1, "findings"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := validateRun(t, rulebook(t, tc.files), "80", "--sarif")
@@ -284,7 +252,7 @@ func TestValidateSARIFIsTheDocumentAloneOnStdout(t *testing.T) {
 		{"--json beside --sarif", []string{"--sarif", "--json"}, 2, "--json and --sarif cannot be given together"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			r := validateRun(t, rulebook(t, map[string]string{"rulebook.yaml": strings.Replace(vIdentity, "format: 3", "format: 4", 1)}), "80", tc.args...)
+			r := validateRun(t, rulebook(t, newerFormat()), "80", tc.args...)
 			if r.code != tc.code || r.stdout != "" || !strings.Contains(r.stderr, tc.says) {
 				t.Errorf("exit %d, want %d, stdout empty and %q on stderr\n--- stdout\n%s--- stderr\n%s", r.code, tc.code, tc.says, r.stdout, r.stderr)
 			}

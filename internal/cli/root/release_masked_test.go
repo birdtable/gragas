@@ -199,7 +199,7 @@ func TestAReleaseThatChangesNothingHidesTheVersionBefore(t *testing.T) {
 	}
 	for _, mode := range [][]string{nil, {"--json"}} {
 		// the rulebook declares another version, so the list names the one before alone
-		later := map[string]string{"rulebook.yaml": strings.Replace(readFile(t, "../../host/assets/fixture/base/rulebook.yaml"), "version: 1.2.0", "version: 1.3.0", 1)}
+		later := map[string]string{rulebookFile: strings.Replace(readFile(t, "../../host/assets/fixture/base/rulebook.json"), `"version": "1.2.0"`, `"version": "1.3.0"`, 1)}
 		r := releasingOver(t, "/out", later, append([]string{"release", "--releases", "/out", "--previous", before}, mode...)...)
 		r.sc.out.Seed(before, files)
 		names := filepath.Join(t.TempDir(), "names")

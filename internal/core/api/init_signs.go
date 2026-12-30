@@ -30,9 +30,9 @@ func SeeParts(ctx context.Context, root model.Root, open func() (port.History, e
 	if !tracked.Known {
 		return c.Layers, []string{"the tracked files could not be listed, so no part is proposed from them"}, false
 	}
-	seen, shown, unread := seenTags(root, deps, signs, tracked, say)
+	seen, shown, unread := seenTags(root, "", deps, signs, tracked, say)
 	for _, why := range unread {
-		lines = append(lines, why+"; no part is proposed from it")
+		lines = append(lines, why.Why+"; no part is proposed from it")
 	}
 	for i, s := range seen {
 		line := fmt.Sprintf("%s: seen in %s", s.Tag, shown[i])
@@ -44,52 +44,51 @@ func SeeParts(ctx context.Context, root model.Root, open func() (port.History, e
 	return project.Tick(c.Layers, seen), lines, len(seen) > 0
 }
 
-// SeeOtherTags is a line for each tag of c that is no part and that the files
-// tracked at root show: a kind by its name, another as dimension:name. It ticks
-// nothing: the person decides.
+// SeeOtherTags is each tag of c that is no part and that the files tracked at
+// root show, as a pin writes it, with a line for each. It ticks nothing: the
+// person decides.
 func SeeOtherTags(ctx context.Context, root model.Root, open func() (port.History, error), deps port.Dependencies,
-	c ProjectChoices, say func(string) string) (lines []string) {
+	c ProjectChoices, say func(string) string) (tags, lines []string) {
 	signs := slices.DeleteFunc(slices.Clone(c.Book.Signs), func(s model.Sign) bool { return s.Dimension == model.PartDimension })
 	if len(signs) == 0 {
-		return nil
+		return nil, nil
 	}
 	tracked := trackedFiles(ctx, root, open)
 	if !tracked.Known {
-		return []string{"the tracked files could not be listed, so no tag is proposed from them"}
+		return nil, []string{"the tracked files could not be listed, so no tag is proposed from them"}
 	}
-	seen, shown, unread := seenTags(root, deps, signs, tracked, say)
+	seen, shown, unread := seenTags(root, "", deps, signs, tracked, say)
 	for _, why := range unread {
-		lines = append(lines, why+"; no tag is proposed from it")
+		lines = append(lines, why.Why+"; no tag is proposed from it")
 	}
 	for i, s := range seen {
-		name := s.Tag
-		if s.Dimension != model.KindDimension {
-			name = s.Dimension + ":" + s.Tag
-		}
+		name := model.TagName(s.Dimension, s.Tag)
+		tags = append(tags, name)
 		line := fmt.Sprintf("proposed: %s, seen in %s", name, shown[i])
 		if s.More > 0 {
 			line += fmt.Sprintf(" and %d more", s.More)
 		}
 		lines = append(lines, line)
 	}
-	return lines
+	return tags, lines
 }
 
 // seenTags are the tags the tracked files show by signs, with where each is
-// said to be seen, and why each manifest that was not read was not.
-func seenTags(root model.Root, deps port.Dependencies, signs []model.Sign, tracked audit.TrackedFiles, say func(string) string) (seen []project.SeenTag, where, unread []string) {
+// said to be seen, and why each manifest that was not read was not. folder is
+// the pin's below root.
+func seenTags(root model.Root, folder string, deps port.Dependencies, signs []model.Sign, tracked audit.TrackedFiles, say func(string) string) (seen []project.SeenTag, where []string, unread []model.UnreadFile) {
 	shown := func(text string) string { return saidBy("/", model.Shown(text), say) }
 	var named []project.Dependency
 	for _, p := range tracked.Paths {
 		// one path a call, so a manifest that cannot be read costs its own only
-		got, err := project.Gather(deps, root, []string{p}, nil)
+		got, err := project.Gather(deps, root, folder, []string{p}, nil)
 		if err != nil {
-			unread = append(unread, shown(err.Error()))
+			unread = append(unread, model.UnreadFile{Path: shown(p), Why: shown(err.Error())})
 			continue
 		}
 		named = append(named, got.Dependencies...)
 	}
-	seen = project.Seen(signs, tracked.Paths, named)
+	seen = project.Seen(signs, folder, tracked.Paths, named)
 	for _, s := range seen {
 		at := shown(s.File)
 		if s.Dependency != "" {
@@ -108,9 +107,9 @@ func unfollowedTags(l project.Loaded, book model.Book, deps port.Dependencies, t
 		return nil
 	}
 	var out []model.NotChecked
-	seen, where, unread := seenTags(l.Root, deps, book.Signs, tracked, say)
+	seen, where, unread := seenTags(l.Root, l.Folder, deps, book.Signs, tracked, say)
 	for _, why := range unread {
-		out = append(out, model.NotChecked{Msg: why + "; no tag was looked for in it"})
+		out = append(out, model.NotChecked{Msg: why.Why + "; no tag was looked for in it"})
 	}
 	scope := project.DeclaredScope(book, l.Pin.Tags)
 	held := append(model.DeclaredTags(scope.Parts, scope.Kinds), scope.Tags...)
@@ -132,7 +131,7 @@ func unfollowedTags(l project.Loaded, book model.Book, deps port.Dependencies, t
 	return out
 }
 
-// baseLeftOut names the parts of the base layer that parts does not hold, "" where it holds them all. --parts is the
+// baseLeftOut names the parts of the base layer that parts does not hold, "" where it holds them all. --tags is the
 // whole list, so it is said, and nothing is refused over it.
 func baseLeftOut(st model.Structure, parts []string) string {
 	var left []string

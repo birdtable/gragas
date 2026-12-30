@@ -39,6 +39,11 @@ type OpenedRun struct {
 // *RecordRefusal with no name, or what the system said. Each file is read once: its sum is taken over the bytes that
 // are parsed. No link is followed, and a file with a second name is refused.
 func OpenRecordedRuns(tree port.Tree, root model.Root) ([]OpenedRun, error) {
+	return openRecordedRuns(tree, root)
+}
+
+// openRecordedRuns is OpenRecordedRuns for a project or for one side of a pair.
+func openRecordedRuns(tree port.Tree, root model.Root) ([]OpenedRun, error) {
 	view, err := tree.FS(root)
 	if err != nil {
 		return nil, fmt.Errorf("open the recorded runs: %w", err)
@@ -106,25 +111,28 @@ func (o *opener) open(e fs.DirEntry) (*RecordedRun, *Record, error) {
 		return nil, nil, err
 	}
 	var found []FoundOutput
-	var record []byte
-	has := false
+	read := map[string][]byte{}
 	for _, name := range files {
 		b, err := o.read(p, name, maxOutputBytes)
 		if err != nil {
 			return nil, nil, err
 		}
 		found = append(found, FoundOutput{Name: name, Size: int64(len(b)), SHA256: digest.Hex(b)})
-		if name == recordFile {
-			record, has = b, true
-		}
+		read[name] = b
 	}
 	if _, err := HeldOutputs(p.name, run, found); err != nil {
 		return nil, nil, err
 	}
+	run.outputs = read
+	record, has := read[recordFile]
 	if !has {
 		return run, nil, nil
 	}
 	r, err := ReadRecord(p.name, record)
+	if err != nil {
+		return nil, nil, err
+	}
+	r.outputs, err = p.commandOutputs(run, r, read)
 	return run, r, err
 }
 

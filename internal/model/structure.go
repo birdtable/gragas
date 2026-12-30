@@ -1,6 +1,6 @@
 package model
 
-// Structure is structure.yaml: the layers, parts and concerns that give a
+// Structure is the layers, parts and concerns that give a
 // rule its place, and the kinds that scope it. The order of each list is the
 // order of the things it lists.
 type Structure struct {

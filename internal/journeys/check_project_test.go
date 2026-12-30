@@ -12,16 +12,23 @@ import (
 	"github.com/birdtable/go-files/filestest"
 )
 
-// projectBook is a format 3 book of one part, go, with one active rule that
-// binds the task "gate" at rung 0.
+// projectBook is a book of one part, go, with one active rule that binds the
+// task "gate" at rung 0.
 func projectBook() map[string]string {
-	return map[string]string{
-		"rulebook.yaml":                 "format: 3\nname: example\nversion: 1.0.0\nkind: base\nlicences:\n  rules: CC-BY-4.0\nlanguage: en\nowners: [team-a]\ngovernance:\n  contribution: open\n  decision_required: false\n  trial_releases: 1\n  review_days: 30\n",
-		"structure.yaml":                "format: 3\nlayers:\n  - slug: language\n    name: Language\n    parts:\n      - slug: go\n        name: Go\n        concerns:\n          - slug: errors\n            name: Errors\nkinds: []\n",
-		"sources.yaml":                  "format: 3\nsources:\n  - slug: effective-go\n    kind: guide\n    title: Effective Go\n    locator: https://go.dev/doc/effective_go\n    attribution: The Go authors\n    verified: \"2026-11-01\"\n",
-		"language/go/rules/errors.yaml": "format: 3\npart: go\nconcern: errors\nrules:\n  - id: go.errors.1\n    statement: Hold the gate task.\n    strength: must\n    status: active\n    origin: authored\n    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n      - {tool: task, target: config, key: gate, severity: error, rung: 0, run_point: push}\n",
-	}
+	return plus(bookOf(vIdentity, gateRule), map[string]string{
+		"sources.jsonl": goSource,
+		"tools.jsonl":   toolRows("task"),
+	})
 }
+
+// goSource is the source the project book's rules stand on, and gateRule its
+// rule.
+const (
+	goSource = `{"attribution":"The Go authors","kind":"guide","locator":"https://go.dev/doc/effective_go","source_id":"effective-go","title":"Effective Go","verified":"2026-11-01"}
+`
+	gateRule = `{"id":"go.errors.1","statement":"Hold the gate task.","strength":"must","status":"active","origin":"authored","tags":["go","go.errors"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":"task","target":"config","entry":"gate","severity":"error","rung":0,"run_point":"push"}]}
+`
+)
 
 // projectRepo is a project that pins the book beside it: a repository root,
 // the pin, and a Taskfile that holds the task named by tasks.
@@ -39,7 +46,7 @@ const bookPin = `{"format":1,"rulebooks":[{"name":"example","source":"book"}],"t
 func followedWiring() map[string]string {
 	return map[string]string{
 		"lefthook.yml":             "pre-push:\n  commands:\n    gragas: {run: gragas check}\n",
-		".github/workflows/ci.yml": "on:\n  pull_request:\n  merge_group:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check\n      - run: task landing\n",
+		".github/workflows/ci.yml": "on:\n  pull_request:\n  merge_group:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check --ci\n      - run: task landing\n",
 	}
 }
 
@@ -107,26 +114,52 @@ func TestCheckBelowAPinJudgesTheProjectAgainstTheBook(t *testing.T) {
 	}
 }
 
-// TestCheckOfAReleaseNotFetchedIsNotReady: the built binary, run in a
-// project that pins a release the releases cache holds no copy of, ends not
-// ready, naming the pin's version line and the one line that fetches it, and
-// reaches no host: the source is a folder that is not there.
-// Risk: a check that fetches, or that ends otherwise than not ready.
-func TestCheckOfAReleaseNotFetchedIsNotReady(t *testing.T) {
+// TestCheckOfAReleaseNotFetchedIsNotReadyWithTheCIOption: the built binary, run
+// in a project that pins a release the releases cache holds no copy of, with no
+// package installed. With --ci it ends not ready, exit 4. Without, it says first
+// that no rule was checked and exits 0, until a workflow of the project runs
+// gragas check without --ci: then it is not ready too, and names that line. Each
+// names the pin's version line and the one line that fetches the release, and
+// asks no source: this one's address has no host. Each screen is a golden at 80
+// columns.
+//
+// Risk: a check that fetches, a CI job that passes with nothing installed, or a
+// check that judged nothing and reads as one that found nothing.
+func TestCheckOfAReleaseNotFetchedIsNotReadyWithTheCIOption(t *testing.T) {
 	t.Parallel()
 	dir := projectRepo(t, "gate")
 	pin := onePin(`"name":"example","source":"https://books.invalid/example.git","version":"1.0.0"`, `"part:go"`)
 	filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.json"), []byte(pin))
 	lockExample(t, dir)
-	r := run(t, dir, ruleEnv(t), "check")
-	got := flat(r.stdout + r.stderr)
-	for _, want := range []string{"not ready", ".gragas/pin.json:1:", "rulebook not fetched", "gragas fetch --apply"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("check of a release not fetched lacks %q: exit %d\n%s%s", want, r.code, r.stdout, r.stderr)
+	env := ruleEnv(t)
+	env["COLUMNS"] = "80"
+	const plainFlow = ".github/workflows/nightly.yml"
+	for _, c := range []struct {
+		name string
+		args []string
+		code int
+		says []string
+		not  string
+	}{
+		{"check-ci-not-installed-80", []string{"check", "--ci"}, 4, []string{"not ready", "rulebook not fetched"}, "no rule was checked"},
+		{"check-not-installed-80", []string{"check"}, 0, []string{"no rule was checked", "no-build-installed"}, "0 findings"},
+		{"check-not-installed-plain-ci-80", []string{"check"}, 4, []string{"not ready", "no rule was checked", plainFlow + ":6", "write gragas check --ci"}, "no-build-installed"},
+	} {
+		if c.name == "check-not-installed-plain-ci-80" {
+			filestest.WriteFile(t, filepath.Join(dir, filepath.FromSlash(plainFlow)), []byte("on: pull_request\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check\n"))
 		}
-	}
-	if r.code != 4 {
-		t.Errorf("check of a release not fetched: exit %d, want 4\n%s%s", r.code, r.stdout, r.stderr)
+		r := run(t, dir, env, c.args...)
+		got := flat(r.stdout + r.stderr)
+		for _, want := range append(c.says, ".gragas/pin.json:1", "gragas fetch --apply") {
+			if !strings.Contains(got, want) {
+				t.Errorf("%v of a release not fetched lacks %q\n%s%s", c.args, want, r.stdout, r.stderr)
+			}
+		}
+		if r.code != c.code || strings.Contains(got, c.not) {
+			t.Errorf("%v of a release not fetched: exit %d, want %d and never %q\n%s%s", c.args, r.code, c.code, c.not, r.stdout, r.stderr)
+		}
+		screen := fmt.Sprintf("$ gragas %s\n--- stdout\n%s--- stderr\n%s", strings.Join(c.args, " "), r.stdout, r.stderr)
+		uitest.Golden(t, c.name, scrub(screen, dir))
 	}
 }
 
@@ -167,10 +200,19 @@ func TestTheProjectCheckScreensAreGoldensAtThreeWidths(t *testing.T) {
 // kindsBook is projectBook with the kinds cli and library, and go.errors.1
 // scoped to a cli and exempt for a library.
 func kindsBook() map[string]string {
-	b := projectBook()
-	b["structure.yaml"] = strings.Replace(b["structure.yaml"], "kinds: []\n", "kinds:\n  - {slug: cli, name: CLI}\n  - {slug: library, name: Library}\n", 1)
-	b["language/go/rules/errors.yaml"] += "    scope:\n      kinds: [cli]\n    exemptions:\n      - kinds: [library]\n        reason: It has no main package.\n"
-	return b
+	return plus(projectBook(), map[string]string{
+		"tags.jsonl": vTags + `{"description":"CLI","dimension_id":"kind","name":"CLI","position":4,"tag_id":"kind.cli"}
+{"description":"Library","dimension_id":"kind","name":"Library","position":5,"tag_id":"kind.library"}
+`,
+		"scopes.jsonl": `{"description":"go.errors.1-scope","scope_id":"go.errors.1-scope"}
+{"description":"go.errors.1-xa","scope_id":"go.errors.1-xa"}
+`,
+		"scope_tags.jsonl": `{"is_excluded":false,"scope_id":"go.errors.1-scope","tag_id":"kind.cli"}
+{"is_excluded":false,"scope_id":"go.errors.1-xa","tag_id":"kind.library"}
+`,
+		rulesFile: `{"id":"go.errors.1","statement":"Hold the gate task.","strength":"must","status":"active","origin":"authored","scopes":["go.errors.1-scope"],"tags":["go","go.errors","kind.cli"],"sources":[{"ref":"effective-go","backs":"statement"}],"exemptions":[{"scope":"go.errors.1-xa","reason":"It has no main package."}],"bindings":[{"tool":"task","target":"config","entry":"gate","severity":"error","rung":0,"run_point":"push"}]}
+`,
+	})
 }
 
 // TestTheProjectCheckOfARuleScopedByKindIsAGoldenAt80Columns: the built

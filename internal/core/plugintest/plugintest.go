@@ -1,5 +1,6 @@
-// Package plugintest holds gragas plugin test's checks C1 to C23 and C25 of the
-// plugin design, each numbered so a failure names its check. C24 holds gragas
+// Package plugintest holds gragas plugin test's checks of the plugin design,
+// each numbered so a failure names its check: C1 to C23 and C25 of a tool's
+// plugin, and C1, C2, C3, C5, C25 and C26 of a harness plugin. C24 holds gragas
 // itself and is the host's.
 //
 // It reads bytes it is handed, never a file: the core's operation reads the
@@ -33,7 +34,10 @@ import (
 // has, the one value of the codec.
 type Engine struct {
 	// Opener is the opener's judgement of a manifest (port.Plugins.Judge), C25.
-	Opener   func(m plugin.Tool) error
+	Opener func(m plugin.Tool) error
+	// Harness is plugin add's judgement of a harness plugin's manifest, C25 of
+	// its bundle.
+	Harness  func(m plugin.Harness) error
 	Contract int
 	Features []string
 	// Ends answers, for a tool version range, the versions it serves at its
@@ -85,6 +89,13 @@ type Bundle struct {
 	Cases []Case
 	// Recordings are the folders of testdata/recordings.
 	Recordings []Recording
+	// LooseCases and LooseRecordings are the files straight in testdata/cases
+	// and testdata/recordings, by path: no case and no recording, so C6 and C18
+	// name each, and C26 of a harness plugin.
+	LooseCases, LooseRecordings []string
+	// Over is why plugin add would not take plugin.json for its size, "" where
+	// it would (C25).
+	Over string
 	// Plugin is the module the host tried (port.Plugins.Try), which the
 	// checks C7 to C17 and C23 call; nil where there is no module or the host
 	// refused it, and they are then not run.
@@ -120,6 +131,7 @@ func name(n int) string {
 		22: "rank has a pair each for tighter, weaker and same, and a swap swaps the answer",
 		23: "a build's files, recorded, read back as the same entries",
 		25: "the manifest is one the opener takes",
+		26: "the module does nothing, and the bundle holds no test of it",
 	}[n]
 }
 
@@ -145,6 +157,9 @@ func Run(ctx context.Context, e Engine, b Bundle) []model.PluginCheck {
 // (port.Plugins.Judge), so that nothing passes here that Open then refuses.
 // The refusal is the opener's own, in its words.
 func checkOpener(e Engine, b Bundle) model.PluginCheck {
+	if b.Over != "" {
+		return result(model.PluginOpenerCheck, []string{b.Over})
+	}
 	m, ok := ManifestOf(b.Manifest)
 	if !ok {
 		return skipped(model.PluginOpenerCheck, "the manifest is not one the opener reads (see C1, C2 and C4)")
@@ -166,6 +181,24 @@ func ManifestOf(manifest []byte) (plugin.Tool, bool) {
 		return plugin.Tool{}, false
 	}
 	return m, true
+}
+
+// looseCases says of each file straight in testdata/cases that nothing reads it.
+func looseCases(b Bundle) []string {
+	return loose(b.LooseCases, "a case is a folder of testdata/cases")
+}
+
+// looseRecordings is looseCases of testdata/recordings.
+func looseRecordings(b Bundle) []string {
+	return loose(b.LooseRecordings, "a recording lies in a tool version's folder of testdata/recordings")
+}
+
+func loose(paths []string, where string) []string {
+	var what []string
+	for _, p := range paths {
+		what = append(what, fmt.Sprintf("%s is read by nothing: %s", plugin.Shown(p), where))
+	}
+	return what
 }
 
 func result(n int, what []string) model.PluginCheck {
@@ -315,10 +348,10 @@ func text(v canon.Value) string {
 // checkRequests is C6: each case's request passes the request schema, the
 // envelope and the body of the operation the case's folder names.
 func checkRequests(b Bundle) model.PluginCheck {
-	if len(b.Cases) == 0 {
+	what := looseCases(b)
+	if len(b.Cases) == 0 && len(what) == 0 {
 		return skipped(6, "testdata/cases holds no case")
 	}
-	var what []string
 	for _, c := range b.Cases {
 		if c.Missing != "" {
 			what = append(what, fmt.Sprintf("case %s: %s is not in the bundle", c.Name, c.Missing))

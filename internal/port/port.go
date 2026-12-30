@@ -90,6 +90,16 @@ var ErrNoBase = errors.New("no one merge base")
 // cache holds no copy of the tag asked for: the release was never fetched.
 var ErrNotFetched = errors.New("the release has not been fetched")
 
+// ErrOldList is what Medium.Withdrawn's error matches when the source holds
+// its withdrawn list as withdrawn.yaml, which is not read, and holds no
+// withdrawn.json: what it withdraws is not known.
+var ErrOldList = errors.New("the source holds withdrawn.yaml, which is not read, and no withdrawn.json")
+
+// ErrNoPlainList is what Medium.Withdrawn's error matches when the source holds
+// something else than a file it can read as withdrawn.json: a link, a folder or
+// a submodule. What it withdraws is not known.
+var ErrNoPlainList = errors.New("the source's withdrawn.json is a link, a folder or a submodule, which is not read")
+
 // ErrOtherFiles is what Medium.Fill's error matches when the files handed to it
 // have another fingerprint than the one asked for: nothing was placed.
 var ErrOtherFiles = errors.New("the files have another fingerprint")
@@ -514,7 +524,7 @@ type Lock interface {
 // History reads a repository's own history, read-only. A rev is a tag, a
 // commit or a branch name; "" is the index.
 //
-// Every History of this module also answers Bases(ctx context.Context,
+// Every History of this module that reads git also answers Bases(ctx context.Context,
 // root model.Root, a, b string) ([]string, error): the full object name of
 // every merge base of revs a and b, sorted, as git merge-base --all names
 // them, one where Base answers one, more than one after a criss-cross
@@ -556,6 +566,13 @@ type Lock interface {
 // with one. No program the repository names runs and nothing is written. It
 // is a capability as Bases is: a recorded run is held to the tree it answers,
 // and no such run is judged without it.
+//
+// Every History of this module also answers WorkPaths(ctx context.Context,
+// root model.Root) ([]string, error): the path from root of every file below
+// it that the index holds or that is untracked and not ignored, sorted. root
+// may be a folder of its repository and HEAD may name no commit. No
+// configuration of the account's has a say. It is a capability as Bases is:
+// what asks it takes every file for present without an answer.
 type History interface {
 	// Base answers the full object name of the merge base of revs a and b.
 	// Histories with no common commit, or with more than one merge base, are
@@ -704,7 +721,7 @@ type Readers struct {
 // Medium is where a rulebook's releases are kept, and answers three things of
 // a source: which versions it holds, one release, and its withdrawn list.
 // There are two: a git repository, whose versions are its tags, and a
-// versions folder, <path>/<version>/ for each version with withdrawn.yaml
+// versions folder, <path>/<version>/ for each version with withdrawn.json
 // beside them. fetch, init, upgrade and status read a release through it and
 // never through git (internal/host/git is the git medium's alone for these
 // answers).
@@ -753,11 +770,14 @@ type Medium interface {
 	// that cannot be reached within a fetch's time, are each an error with no
 	// answer.
 	Tag(ctx context.Context, from, version string) (model.TagInfo, error)
-	// Withdrawn answers the file withdrawn.yaml of the source: at the tip of
+	// Withdrawn answers the file withdrawn.json of the source: at the tip of
 	// a git source's default branch, beside the versions of a folder. It is
 	// read unsigned. A source with no such file answers no bytes and the
-	// error matching fs.ErrNotExist; one that cannot be reached answers the
-	// last copy the cache kept, marked Cached.
+	// error matching fs.ErrNotExist, or, where it holds withdrawn.yaml, the
+	// one matching ErrOldList. Something at that name that is no plain file is
+	// the error matching ErrNoPlainList; a folder's link to a plain file in the
+	// folder is read. A source that cannot be reached answers the last copy the
+	// cache kept, marked Cached.
 	Withdrawn(ctx context.Context, from string) (model.TipFile, error)
 }
 
@@ -786,8 +806,10 @@ type Sandbox interface {
 	// root, in this process or another, and Sweep never waits for one: a
 	// held folder stays, and a folder a stopped run left is removed. Nothing
 	// but a folder Prepare could have made is removed, and a link is never
-	// followed. No folder, or none made yet, is 0 and no error; a folder that
-	// cannot be removed is an error, and the ones before it stay removed.
+	// followed. A folder that nothing says is held or not, as one whose lock
+	// file is gone, stays and is not counted. No folder, or none made yet, is 0
+	// and no error; a folder that cannot be removed is an error, and it keeps no
+	// other from being removed.
 	Sweep() (removed int, inUse []string, err error)
 	// Left answers how many folders Sweep would remove now (each an absolute
 	// folder Prepare could have made), by the same rule, and removes nothing:

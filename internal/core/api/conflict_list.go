@@ -42,7 +42,7 @@ func ListConflicts(ctx context.Context, p port.Ports, root model.Root) (model.Co
 		return model.ConflictsListing{}, &FindingsError{Count: n}
 	}
 	rk := newRankers(p.Plugins, root).reading(in.rep.Book.Identity)
-	conflicts := link.Conflicts(in.rep.Book, rk.of(ctx))
+	conflicts := link.Conflicts(rk.told(ctx, in.rep.Book), rk.of(ctx))
 	if err := rk.close(); err != nil {
 		return model.ConflictsListing{}, err
 	}
@@ -88,7 +88,7 @@ func ResolutionLines() []string {
 	return []string{
 		"split the entry: give each rule an entry of its own, since different options are usually different entries",
 		"rebind one rule to another entry or value, in that rule's bindings list",
-		"declare a conflicts relation on both rules and record a decision that names the winning binding, in decisions.yaml; no decision settles a difference in owner, so leave the owner out of the binding that tightens",
+		"declare a conflicts relation on both rules and record a decision that names the winning binding, in decisions.jsonl; no decision settles a difference in owner, so leave the owner out of the binding that tightens",
 	}
 }
 

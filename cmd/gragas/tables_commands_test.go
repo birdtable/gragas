@@ -137,7 +137,7 @@ func TestTheShallowerOfTwoFormsIsTheRulebook(t *testing.T) {
 
 // TestCheckOverAMoveOfForm: a base in the old form under a head in tables
 // compares nothing and says so, without reading the old files; the other way
-// round is refused.
+// round is refused, committed or not yet out of HEAD.
 // Risk: the change that moves a project over cannot land, or a move back
 // passes with nothing compared.
 func TestCheckOverAMoveOfForm(t *testing.T) {
@@ -170,8 +170,13 @@ func TestCheckOverAMoveOfForm(t *testing.T) {
 	move(tables, old, []byte("never read\n"))
 	configtest.MustGit(t, dir, nil, "add", "-A")
 	configtest.MustGit(t, dir, nil, "commit", "-qm", "back")
-	if code, said := run("check"); code == 0 || !strings.Contains(said, "holds it in the old form") {
+	if code, said := run("check"); code == 0 || !strings.Contains(said, "remove rulebook.yaml") {
 		t.Errorf("check over a move back to the old form: exit %d, want a refusal\n%s", code, said)
+	}
+	// The folder holds tables again, and HEAD still does not: the gate's own refusal.
+	move(old, tables, kept)
+	if code, said := run("check"); code == 0 || !strings.Contains(said, "holds it in the old form") {
+		t.Errorf("check over a HEAD in the old form: exit %d, want a refusal\n%s", code, said)
 	}
 }
 

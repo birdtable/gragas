@@ -203,7 +203,7 @@ func goPath(t *testing.T) string {
 
 // CopyTree copies the files under from, by path from the root, into the same
 // paths under to. It lists them through host/fs's Tree, the walk's owner
-// (gate/shared.yaml), and refuses a link or other special file, which none of
+// (gate/shared.json), and refuses a link or other special file, which none of
 // the copied trees holds.
 func CopyTree(t *testing.T, root, from, to string) {
 	t.Helper()

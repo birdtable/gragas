@@ -7,7 +7,6 @@ package coreapi
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path"
 	"slices"
 	"strconv"
@@ -17,16 +16,15 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	"github.com/birdtable/gragas/internal/port"
 )
 
 // compare asks the plugin of tool to compare the project's own files with built,
 // the files placed for it with those lines in them. What could not be compared
 // is a row; the error is a run that halts the check. It says whether the
-// plugin read every file it was handed.
-func (c *placedCheck) compare(ctx context.Context, tool string, built []project.PlaceFile, linters []plugin.File) (bool, error) {
+// plugin read and saw whole every file it was handed.
+func (c *placedCheck) compare(ctx context.Context, tool string, built []project.PlaceFile, configs []unitConfig) (bool, error) {
 	row := "the own lines of " + tool + " were not held to release " + c.l.Pin.Version + "'s: "
-	req, own, err := c.compareRequest(ctx, tool, built, linters)
+	req, own, err := c.compareRequest(ctx, tool, built, filesOf(configs))
 	if err != nil {
 		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)
@@ -36,21 +34,34 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)
 	}
-	got, err := comparedBy(ctx, c.ask.Plugins.Reads.once(chosen[tool]), req)
+	pl := c.ask.Plugins.Reads.once(chosen[tool])
+	printed := pl != nil && slices.Contains(pl.Manifest().Needs, plugin.FeatureBuiltResults)
+	answers, all := []compared{}, true
+	// what the tool prints names no config, so it is compared a folder at a time
+	if len(configs) > 0 && printed {
+		answers, all, err = c.compareFolders(ctx, tool, pl, req, configs)
+	} else {
+		var got plugin.CompareResponse
+		got, err = c.compareOnce(ctx, tool, pl, req)
+		answers = append(answers, compared{own: own, files: req.Own, got: got})
+	}
 	if err = errors.Join(err, closePresetPlugins(chosen)); err != nil {
 		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)
 	}
-	c.judgeCompared(tool, own, got)
-	c.noteStricter(tool, built, got)
-	return len(got.Unread) == 0, nil
+	all = c.judgeAll(tool, built, answers, all)
+	// a tool that is compared by what it prints has no line in the record
+	if printed {
+		c.unrecordable(tool)
+	}
+	return all, nil
 }
 
 // judgeCompared adds what got says of tool to the check. A rule that is
 // missing, a file that was not read, a weaker line, and a line that may be
 // weaker since the plugin can't tell which value is looser are findings. own is
-// the path of the project's own file.
-func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse) {
+// the path of the project's own file, and files are the own files compared.
+func (c *placedCheck) judgeCompared(tool, own string, files []plugin.File, got plugin.CompareResponse) {
 	show := maskedShown(c.names)
 	fix := "take out of " + own + " what loosens or turns off the rule, then type " + presetLine + "; a rule is turned off by an exemption in gragas"
 	release := "release " + c.l.Pin.Version
@@ -62,7 +73,15 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 		c.out.Findings = append(c.out.Findings, gateFinding(model.GateToolConfig, tool+" "+u.File, u.File, 0,
 			u.File+" is not judged: the plugin of "+tool+" did not read it: "+c.say(u.Why), "mend "+u.File))
 	}
+	// a file that was read and not seen whole ends no run: its row names no
+	// tool, so no rule of the tool is counted unjudged
+	for _, u := range got.Unseen {
+		c.unchecked(u.File + " is not judged whole: the plugin of " + tool + " could not see all of it: " + c.say(u.Why))
+	}
+	c.noteGaps(tool, got)
+	missed, weak := len(c.missed), len(c.weak)
 	for _, m := range got.Missing {
+		c.missed = append(c.missed, missedRule{rule: builtEntry{tool: tool, rule: m.Rule}, folders: m.Folders, onFinding: len(c.out.Findings)})
 		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+inFolders(m.Folders, show))
 	}
 	for _, line := range got.Lines {
@@ -70,11 +89,19 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 		switch {
 		case line.Verdict == plugin.VerdictWeaker:
 			found(line.Rule, line.File, line.Line, where+" is weaker than "+release+"'s")
+			c.noteWeaker(tool, files, line)
 		case line.Looser == nil && line.Verdict != plugin.VerdictCovered && line.Verdict != plugin.VerdictExtra:
 			found(line.Rule, line.File, line.Line, where+" is not judged: the plugin can't tell whether it is weaker than "+release+"'s")
 		}
 		if e := c.ownLine(tool, line); !slices.Contains(c.out.Own, e) {
 			c.out.Own = append(c.out.Own, e)
+		}
+	}
+	for i := missed; i < len(c.missed); i++ {
+		for at := weak; at < len(c.weak); at++ {
+			if c.weak[at].rule == c.missed[i].rule.rule {
+				c.missed[i].lines = append(c.missed[i].lines, at)
+			}
 		}
 	}
 }
@@ -87,7 +114,7 @@ type builtEntry struct{ tool, rule, file string }
 // as built. The difference of such an entry from the release's is the
 // project's own, and no finding. One that may be looser stays one.
 func (c *placedCheck) noteStricter(tool string, built []project.PlaceFile, got plugin.CompareResponse) {
-	if c.stricter == nil || len(got.Unread) > 0 {
+	if c.stricter == nil || len(got.Unread) > 0 || len(got.Unseen) > 0 {
 		return
 	}
 	only := map[string]bool{}
@@ -110,49 +137,6 @@ func (c *placedCheck) noteStricter(tool string, built []project.PlaceFile, got p
 			}
 		}
 	}
-}
-
-// comparedBy is pl's answer to req.
-func comparedBy(ctx context.Context, pl port.Plugin, req plugin.CompareRequest) (plugin.CompareResponse, error) {
-	if pl == nil {
-		return plugin.CompareResponse{}, errors.New("no plugin is installed for it")
-	}
-	m := pl.Manifest()
-	if !slices.Contains(m.Provides, plugin.OpCompare) {
-		return plugin.CompareResponse{}, errors.New("its plugin compares nothing")
-	}
-	vr, err := model.ParseRange(m.ToolVersions)
-	if err != nil || vr.Lower.Version == "" {
-		return plugin.CompareResponse{}, errors.New("the manifest's tool_versions names no version to compare for")
-	}
-	req.ToolVersion = vr.Lower.Version
-	got, err := pl.Compare(ctx, req)
-	if err != nil {
-		return got, err
-	}
-	if file, ok := unhanded(req, got); ok {
-		return plugin.CompareResponse{}, fmt.Errorf("the plugin %s names %s, which it was not given", m.Name, plugin.Shown(file))
-	}
-	return got, nil
-}
-
-// unhanded is a file got names that is none of those req hands over.
-func unhanded(req plugin.CompareRequest, got plugin.CompareResponse) (string, bool) {
-	given := map[string]bool{}
-	for _, f := range slices.Concat(req.Built, req.Own) {
-		given[f.Path] = true
-	}
-	for _, l := range got.Lines {
-		if !given[l.File] {
-			return l.File, true
-		}
-	}
-	for _, u := range got.Unread {
-		if !given[u.File] {
-			return u.File, true
-		}
-	}
-	return "", false
 }
 
 // compareRequest is what compare is handed for tool, without its version, and
@@ -190,29 +174,42 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 	return req, own, err
 }
 
-// linterFiles are the configs of tool that the project's packages keep of
+// linterFiles are the files of linterConfigs that were read, and all as it says.
+func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) ([]plugin.File, bool) {
+	configs, all := c.linterConfigs(tool, built)
+	return filesOf(configs), all
+}
+
+// linterConfigs are the configs of tool that the project's packages keep of
 // their own, where what is placed is extended: each file a config's name finds
-// in a unit's folder that gragas does not place. What could not be read is a
-// row, and then all is false.
-func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) (out []plugin.File, all bool) {
+// in a unit's folder that gragas does not place, a unit at a time. What could
+// not be read is a row, and then all is false.
+func (c *placedCheck) linterConfigs(tool string, built []project.PlaceFile) (out []unitConfig, all bool) {
 	all = true
 	for _, u := range c.units {
+		dir := u.dir
+		if dir == "." {
+			dir = ""
+		}
 		for _, name := range c.from.linters[tool] {
-			at := path.Join(u.dir, name)
+			at := path.Join(dir, name)
 			if slices.ContainsFunc(built, func(f project.PlaceFile) bool { return path.Join(c.l.Folder, f.Path()) == at }) {
 				continue
 			}
 			data, there, why, err := readPlaced(c.tree, c.l.Root, at)
 			switch {
 			case err != nil:
-				all = false
-				c.failed(tool, "a config of "+tool+" was not compared: "+err.Error())
+				why = ": " + err.Error()
 			case why != "":
-				all = false
-				c.failed(tool, "a config of "+tool+" was not compared: "+plugin.Shown(at)+" "+why)
+				why = ": " + plugin.Shown(at) + " " + why
 			case there:
 				c.ask.read.noteBytes(at, data)
-				out = append(out, plugin.File{Path: at, Data: bytesOfFile(data)})
+				out = append(out, unitConfig{dir: dir, name: name, data: data})
+			}
+			if why != "" {
+				all = false
+				c.failed(tool, "a config of "+tool+" was not compared"+why)
+				out = append(out, unitConfig{dir: dir, name: name, unread: true})
 			}
 		}
 	}
@@ -221,7 +218,7 @@ func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) (out [
 
 // ownLine is line as one of the project's own.
 func (c *placedCheck) ownLine(tool string, line plugin.CompareLine) model.OwnEntry {
-	e := model.OwnEntry{File: line.File, Tool: tool, Key: line.Rule, On: true, Value: canonText(line.Theirs)}
+	e := model.OwnEntry{File: line.File, Line: line.Line, Tool: tool, Key: line.Rule, On: true, Value: canonText(line.Theirs)}
 	show := maskedShown(c.names)
 	says := ""
 	switch line.Verdict {

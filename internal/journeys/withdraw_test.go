@@ -14,7 +14,7 @@ const withdrawReason = "a rule that refuses good code"
 // TestAWithdrawnReleaseIsWrittenOnceAndWarnsTheProjectThatPinsIt: the built
 // binary in a rulebook that tagged v1.0.0. A dry run of withdraw plans the
 // entry and writes nothing; --apply with no --confirm, and a release with no
-// tag, write nothing; --apply --confirm writes withdrawn.yaml, and a second
+// tag, write nothing; --apply --confirm writes withdrawn.json, and a second
 // run has nothing to do. A project that pins 1.0.0 of the rulebook's bare
 // clone then fetches with a warning naming the reason and the commit it read
 // the list at, and keeps the release in its state file.
@@ -36,16 +36,16 @@ func TestAWithdrawnReleaseIsWrittenOnceAndWarnsTheProjectThatPinsIt(t *testing.T
 	}
 	commitAll(t, book, env)
 	gitIn(t, book, env, "tag", "v1.0.0")
-	list := filepath.Join(book, "withdrawn.yaml")
+	list := filepath.Join(book, "withdrawn.json")
 	unwritten := func(what string) {
 		t.Helper()
 		if _, err := os.Stat(list); !os.IsNotExist(err) {
-			t.Fatalf("%s wrote withdrawn.yaml (%v)", what, err)
+			t.Fatalf("%s wrote withdrawn.json (%v)", what, err)
 		}
 	}
 
 	args := []string{"withdraw", "1.0.0", "--reason", withdrawReason}
-	ends(t, "withdraw without --apply", run(t, book, env, args...), 6, "release 1.0.0", "withdrawn.yaml")
+	ends(t, "withdraw without --apply", run(t, book, env, args...), 6, "release 1.0.0", "withdrawn.json")
 	unwritten("a dry run")
 	ends(t, "withdraw --apply with no --confirm", run(t, book, env, append(args, "--apply")...), 6, "--confirm did not name the release 1.0.0")
 	unwritten("an apply with no --confirm")
@@ -53,8 +53,8 @@ func TestAWithdrawnReleaseIsWrittenOnceAndWarnsTheProjectThatPinsIt(t *testing.T
 	unwritten("a withdraw of a release with no tag")
 	ends(t, "withdraw --apply --confirm", run(t, book, env, append(args, "--apply", "--confirm", "1.0.0")...), 0, "release 1.0.0 is withdrawn")
 	written, err := os.ReadFile(list)
-	if err != nil || !strings.Contains(string(written), "release: 1.0.0") || !strings.Contains(string(written), withdrawReason) {
-		t.Fatalf("withdrawn.yaml = %q, %v; want 1.0.0 and its reason", written, err)
+	if err != nil || !strings.Contains(string(written), `"release": "1.0.0"`) || !strings.Contains(string(written), withdrawReason) {
+		t.Fatalf("withdrawn.json = %q, %v; want 1.0.0 and its reason", written, err)
 	}
 	ends(t, "a second withdraw", run(t, book, env, append(args, "--apply", "--confirm", "1.0.0")...), 0, "nothing to do")
 	if again, _ := os.ReadFile(list); string(again) != string(written) {

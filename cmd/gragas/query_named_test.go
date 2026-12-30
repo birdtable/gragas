@@ -27,7 +27,7 @@ func TestASavedQueryIsRunByItsName(t *testing.T) {
 	}{
 		{"find", []string{"find", "--param", "words=how"}, 0, []string{"go.a.2"}, "go.a.1"},
 		{"the rules for a file", []string{"rules-for-files", "--file", "a/main.go"}, 0, []string{"go.a.1", "go.a.2", "go.a.3", "(no scope)"}, "b/lib.go"},
-		{"a slip", []string{"fnd"}, 2, []string{`did you mean "find"`, "find, review-rules, rules-for-files"}, "go.a."},
+		{"a slip", []string{"fnd"}, 2, []string{`did you mean "find"`, "find, review-rules, review-rules-for-files, rules-for-files"}, "go.a."},
 		{"no words", []string{"find"}, 2, []string{"--param words="}, "go.a."},
 		{"no path", []string{"rules-for-files"}, 2, []string{"--file"}, "go.a."},
 	} {

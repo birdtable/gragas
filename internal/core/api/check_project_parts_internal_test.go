@@ -73,7 +73,7 @@ func TestAToolOfOtherPartsWithNoConfigIsNotAskedAndItsRulesAreCounted(t *testing
 				units[1].scope.Parts = c.second
 				sc.inUnit = append(sc.inUnit, c.bound)
 			}
-			signs := signsOf(book.Signs, func() audit.TrackedFiles { return audit.TrackedFiles{Known: !c.unknown, Paths: c.files} },
+			signs := signsOf(book.Signs, "", func() audit.TrackedFiles { return audit.TrackedFiles{Known: !c.unknown, Paths: c.files} },
 				units, c.nested, func(string) ([]project.Dependency, error) {
 					if c.broken {
 						return nil, errors.New("broken")

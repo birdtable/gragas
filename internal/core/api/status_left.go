@@ -42,7 +42,7 @@ func statusLeft(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	tracked := sync.OnceValue(func() audit.TrackedFiles { return trackedFiles(ctx, l.Root, ask.OpenHistory) })
 	asked, rows := ofOtherParts(book, units, sc, sources, partsLook{
 		configured: configIn(repo), noPlugin: noPluginOf(lockedTools(p.Tree, got), pluginTools{}.installed),
-		signs: signsOf(book.Signs, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root)),
+		signs: signsOf(book.Signs, l.Folder, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root, l.Folder)),
 	})
 	open := unjudgedTools(notByContract(sc.all), sources, "no reader is held for this tool, so its rules were not checked")
 	for _, s := range sources {

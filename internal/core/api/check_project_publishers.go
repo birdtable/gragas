@@ -114,9 +114,14 @@ func unreadAtPin(l project.Loaded, say func(string) string) (msg, fix string) {
 func unheldCode(tree port.Tree, l project.Loaded, say func(string) string) (msg, fix string) {
 	const unheld = " were not held to the pin's publishers: "
 	if l.Pin.Version == "" {
+		why := "the pin names a folder, which is no release"
+		whose := "the rulebook " + say(l.Pin.Rulebook)
+		if l.Tried != "" {
+			why, whose = "it is no release", l.Tried
+		}
 		for _, at := range []string{release.CheckerTable, model.CheckersDir} {
 			if _, err := tree.Stat(l.Rulebook, at); !errors.Is(err, fs.ErrNotExist) {
-				return "the checks of the rulebook " + say(l.Pin.Rulebook) + unheld + "the pin names a folder, which is no release", ""
+				return "the checks of " + whose + unheld + why, ""
 			}
 		}
 		return "", ""

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // TestANewerImportOfACheckerAgesItsCell: a cell whose checker is taken from a
@@ -14,22 +15,28 @@ import (
 // Risk: a release ships a proof of code its consumers no longer load.
 func TestANewerImportOfACheckerAgesItsCell(t *testing.T) {
 	t.Parallel()
-	const own = "format: 3\nname: wrap-plugin\ntool: lint-a\npublisher: team-a\ntests: testdata\n"
-	const taken = "format: 3\nname: wrap-plugin\ntool: lint-a\npublisher: team-a\nfrom: shared-go\n"
-	rules := strings.Replace(proveRules(), "        pair_path: errors.go\n", "        pair_path: errors.go\n        checker: wrap-plugin\n", 1)
-	imports := func(shared, other string) string {
-		return "imports:\n  - rulebook: shared-go\n    version: " + shared + "\n    parts: [go]\n  - rulebook: other-go\n    version: " + other + "\n    parts: [go]\n"
+	const own = `{"name":"wrap-plugin","tool":"lint-a","publisher":"team-a","tests":"testdata"}`
+	const taken = `{"name":"wrap-plugin","tool":"lint-a","publisher":"team-a","from":"shared-go"}`
+	rules := proveRules()
+	rules[0].Bindings[0].Checker = "wrap-plugin"
+	imports := func(shared, other string) func(*model.Book) {
+		return func(b *model.Book) {
+			b.Identity.Imports = []model.Import{{Rulebook: "shared-go", Version: shared, Parts: []string{"go"}}, {Rulebook: "other-go", Version: other, Parts: []string{"go"}}}
+		}
 	}
-	extends := func(version string) string {
-		return "extends:\n  rulebook: shared-go\n  version: " + version + "\n"
+	extends := func(version string) func(*model.Book) {
+		return func(b *model.Book) { b.Identity.Extends = &model.Extends{Rulebook: "shared-go", Version: version} }
 	}
-	sum := func(c string) string { return "    content_hash: sha256:" + strings.Repeat(c, 64) + "\n" }
-	summed := func(c string) string {
-		return strings.Replace(imports("2.0.0", "1.0.0"), "    parts: [go]\n", "    parts: [go]\n"+sum(c), 1)
+	summed := func(c string) func(*model.Book) {
+		return func(b *model.Book) {
+			imports("2.0.0", "1.0.0")(b)
+			b.Identity.Imports[0].ContentHash = model.Digest("sha256:" + strings.Repeat(c, 64))
+		}
 	}
 	for _, tt := range []struct {
-		name, checker, before, after string
-		old                          int
+		name, checker string
+		before, after func(*model.Book)
+		old           int
 	}{
 		{"the import's version moves", taken, imports("2.0.0", "1.0.0"), imports("2.1.0", "1.0.0"), 1},
 		{"the import's sum moves", taken, summed("a"), summed("b"), 1},
@@ -39,18 +46,17 @@ func TestANewerImportOfACheckerAgesItsCell(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			world := func(pins, grid string) proveWorld {
+			world := func(pins func(*model.Book), grid string) proveWorld {
 				more := map[string]string{
-					"book/rulebook.yaml":                     bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n  min_engine: 0.3.0\n" + pins,
-					"book/checkers/wrap-plugin/checker.yaml": tt.checker,
+					"book/checkers.jsonl": declared(tt.checker),
 				}
 				if tt.checker == own {
-					more["book/checkers/wrap-plugin/testdata/a.txt"] = "a\n"
+					more["checkers/wrap-plugin/testdata/a.txt"] = "a\n"
 				}
 				if grid != "" {
 					more[proveGrid] = grid
 				}
-				pw := newProveWorld(t, rules, more)
+				pw := newProveWorld(t, rules, more, func(b *model.Book) { b.Identity.Tested = testedIdentity("0.3.0").Tested }, pins)
 				pw.w.SeedSchemas("v3/checker.schema.json")
 				return pw
 			}

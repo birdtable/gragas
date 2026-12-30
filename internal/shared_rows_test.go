@@ -46,7 +46,7 @@ func mainFile(imp string, withMain bool) string {
 	return body
 }
 
-// TestEachSharedImportRowIsRedOutsideItsOwner: for each row of gate/shared.yaml
+// TestEachSharedImportRowIsRedOutsideItsOwner: for each row of gate/shared.json
 // that is banned and denies an import, a product file of a package that is
 // neither the owner nor allowed, importing it, is refused with the row's
 // message. The owner's own file and each allowed package's file pass, and a
@@ -67,7 +67,7 @@ func TestEachSharedImportRowIsRedOutsideItsOwner(t *testing.T) {
 		}
 	}
 	if len(rows) == 0 {
-		t.Fatal("no banned row of gate/shared.yaml denies an import, so nothing is planted")
+		t.Fatal("no banned row of gate/shared.json denies an import, so nothing is planted")
 	}
 	bin := pinnedLint(t)
 	depguard := func() *exec.Cmd {
@@ -178,7 +178,7 @@ func callFile(path, name string, isType, withMain bool) string {
 	return body
 }
 
-// TestEachSharedCallRowIsRedOutsideItsOwner: for each row of gate/shared.yaml
+// TestEachSharedCallRowIsRedOutsideItsOwner: for each row of gate/shared.json
 // that is banned and denies a call, a product file of a package that is
 // neither the owner nor allowed, naming the call, is refused with the row's
 // message, one plant for each call of the row. The owner's own file and each
@@ -202,7 +202,7 @@ func TestEachSharedCallRowIsRedOutsideItsOwner(t *testing.T) {
 		}
 	}
 	if len(rows) == 0 {
-		t.Fatal("no banned row of gate/shared.yaml denies a call, so nothing is planted")
+		t.Fatal("no banned row of gate/shared.json denies a call, so nothing is planted")
 	}
 	goMod, err := os.ReadFile(filepath.Join(root, "go.mod"))
 	if err != nil {

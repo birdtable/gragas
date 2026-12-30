@@ -124,7 +124,7 @@ func unseededTable() []unseededCase {
 			return err
 		}},
 		{method: "Remote.TipFile", call: func(ctx context.Context, p port.Ports) error {
-			_, err := p.Remote.TipFile(ctx, "example.com/r", "withdrawn.yaml")
+			_, err := p.Remote.TipFile(ctx, "example.com/r", "withdrawn.json")
 			return err
 		}},
 		{method: "Remote.Sum", call: func(ctx context.Context, p port.Ports) error {

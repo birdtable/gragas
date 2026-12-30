@@ -65,7 +65,7 @@ type stepCache struct {
 // gives none keeps nothing from one step into the next. The folder above the
 // Cache is walked by host/trust's Private, with the project and the scratch
 // folder held apart, and opened if it is there or made private if not
-// (gate/shared.yaml, private-dir), so nothing is made below the project or
+// (gate/shared.json, private-dir), so nothing is made below the project or
 // where another account may write. From the Cache down to each variable's
 // folder, every level is then made or opened by handle through go-files'
 // confine, which follows no link: every step's program runs

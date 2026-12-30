@@ -58,7 +58,7 @@ func TestJSONIsOneDocumentWithASchemaNumber(t *testing.T) {
 		schema   float64
 		contract string
 	}{
-		{"version", []string{"version", "--json"}, 0, 0, "3.2"},
+		{"version", []string{"version", "--json"}, 0, 0, "3.3"},
 		{"init", []string{"init", "--json"}, 4, 2, ""},
 		{"mistyped", []string{"chek", "--json"}, 2, 2, ""},
 	} {
@@ -144,8 +144,8 @@ func TestTheTerminalRows(t *testing.T) {
 func TestHelpIsDrawnAsTheNamedSettingsFileSays(t *testing.T) {
 	t.Parallel()
 	repo := fixture(t)
-	always, _ := settingsFile(t, "version: 1\ncolour: always\n")
-	never, _ := settingsFile(t, "version: 1\ncolour: never\n")
+	always, _ := settingsFile(t, `{"version": 1, "colour": "always"}`)
+	never, _ := settingsFile(t, `{"version": 1, "colour": "never"}`)
 	for _, form := range [][]string{{"--help"}, {"-h"}, {"help"}, {"version", "--help"}} {
 		t.Run(strings.Join(form, " "), func(t *testing.T) {
 			t.Parallel()

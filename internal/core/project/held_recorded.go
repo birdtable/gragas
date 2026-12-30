@@ -48,6 +48,9 @@ func (c *faults) recorded(what string, h model.HeldCheck, members map[string]any
 	if r.Design != "" {
 		c.cited(what, "recorded.design", r.Design)
 	}
+	if r.Folder != "" {
+		c.cited(what, "recorded.folder", r.Folder)
+	}
 }
 
 // schemaFiles refuses the files of a schema's run where one is missing, or is no file of the project's own.

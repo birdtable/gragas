@@ -19,7 +19,7 @@ func TestSeenNamesThePartsTheFilesShow(t *testing.T) {
 		{Tag: "go", Pattern: "**/*.mod"},
 		{Tag: "sql", Pattern: "**/*.sql"},
 	}
-	got := project.Seen(signs, []string{"ui/b.tsx", "svc/go.mod", "go.mod", "ui/a.tsx"}, nil)
+	got := project.Seen(signs, "", []string{"ui/b.tsx", "svc/go.mod", "go.mod", "ui/a.tsx"}, nil)
 	want := []project.SeenTag{{Tag: "go", File: "go.mod", More: 1}, {Tag: "web", File: "ui/a.tsx", More: 1}}
 	if !slices.Equal(got, want) {
 		t.Errorf("Seen = %+v, want %+v", got, want)
@@ -37,7 +37,7 @@ func TestSeenNamesThePartsTheDependenciesShow(t *testing.T) {
 		{Tag: "ts", Dependency: "typescript"},
 		{Tag: "ts", Pattern: "**/package.json"},
 	}
-	got := project.Seen(signs, []string{"package.json"}, []project.Dependency{
+	got := project.Seen(signs, "", []string{"package.json"}, []project.Dependency{
 		{Name: "react-dom", Manifest: "package.json"},
 		{Name: "react", Manifest: "package.json"},
 		{Name: "typescript", Manifest: "package.json"},
@@ -46,6 +46,10 @@ func TestSeenNamesThePartsTheDependenciesShow(t *testing.T) {
 	want := []project.SeenTag{{Tag: "react", File: "package.json", Dependency: "react-dom"}, {Tag: "ts", File: "package.json"}}
 	if !slices.Equal(got, want) {
 		t.Errorf("Seen = %+v, want %+v", got, want)
+	}
+	// a manifest outside the pin's folder shows nothing
+	if got := project.Seen(signs, "app", nil, []project.Dependency{{Name: "react", Manifest: "package.json"}}); len(got) != 0 {
+		t.Errorf("Seen of a manifest outside the pin's folder = %+v, want none", got)
 	}
 }
 

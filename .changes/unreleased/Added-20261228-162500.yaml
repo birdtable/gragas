@@ -1,0 +1,3 @@
+kind: Added
+body: A plugin's manifest may name, under `members_add` with the feature `members-add` in `needs`, the options of an entry whose members only add to what the tool refuses. Bindings of that entry then join member by member there, so a rule on trial may put a list of a new name beside those of active rules; the entry keeps their options and severity. Without it, two different settings of an entry are a conflict.
+time: 2026-12-28T16:25:00Z

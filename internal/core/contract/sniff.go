@@ -20,6 +20,10 @@ func own(k Kind) string {
 		return "accepted"
 	case Holds:
 		return "made_over"
+	case Rules:
+		return "since"
+	case Tags:
+		return "unseen"
 	}
 	return ""
 }

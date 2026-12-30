@@ -17,35 +17,32 @@ import (
 func TestAnExplainedRuleIsSaidWithoutTheLoginOfAFile(t *testing.T) {
 	t.Parallel()
 	const login, hid = "someone:zq12pw@host.example", "(not shown: it may hold a login)"
-	const rules, book, grid, history = "language/go/rules/errors.yaml", "rulebook.yaml", "proof/grid.json", "history.jsonl"
+	const rules, book, grid, history = "language/go/rules/errors.jsonl", "rulebook.json", "proof/grid.json", "history.jsonl"
 	base := below(t, "../../host/assets/fixture/base")
 	base[grid] = oneCellGrid
 	tool := boundTool(t)
-	_, third, _ := strings.Cut(base[rules], "  - id: go.errors.3\n")
-	_, key, _ := strings.Cut(third, "        key: ")
-	key, _, _ = strings.Cut(key, "\n")
-	key = "        key: " + key + "\n"
+	const key, value = `"entry":"staticcheck.SA4006"`, `"value":3.5`
 	const demote = `{"command":"gragas rule demote go.errors.2 --reason 'see someone:zq12pw@host.example'","entity":"rule:go.errors.2","format":3,"kind":"demote","number":17,"when":"2026-11-09T09:00:00Z","who":"alex"}` + "\n"
 	for name, c := range map[string]struct {
 		file, old, put string
 		asked          string
 		screen, json   string
 	}{
-		"the key":                  {rules, key, `        key: "` + login + "\"\n", "go.errors.3", "source: " + hid, `"key":"` + hid + `"`},
-		"the value":                {rules, "        value: 3.5\n", `        value: "` + login + "\"\n", "go.errors.3", "go.errors.3", `"value":"` + hid + `"`},
-		"a value of a mapping":     {rules, "        value: 3.5\n", "        value: {list-mode: \"" + login + "\"}\n", "go.errors.3", "go.errors.3", `"value":"` + hid + `"`},
-		"a key of a mapping":       {rules, "        value: 3.5\n", "        value: {\"" + login + "\": lax}\n", "go.errors.3", "go.errors.3", `"value":"` + hid + `"`},
-		"a mapping in a list":      {rules, "        value: 3.5\n", "        value: [{list-mode: \"" + login + "\"}]\n", "go.errors.3", "go.errors.3", `"value":"` + hid + `"`},
-		"a user as the key":        {rules, "        value: 3.5\n", "        value: {someone: zq12pw@host.example}\n", "go.errors.3", "go.errors.3", `"value":"` + hid + `"`},
-		"a mapping with no login":  {rules, "        value: 3.5\n", "        value: {list-mode: lax}\n", "go.errors.3", "go.errors.3", `"value":{"list-mode":"lax"}`},
+		"the key":                  {rules, key, `"entry":"` + login + `"`, "go.errors.3", "source: " + hid, `"key":"` + hid + `"`},
+		"the value":                {rules, value, `"value":"` + login + `"`, "go.errors.3", "go.errors.3", `"value":"` + hid + `"`},
+		"a value of a mapping":     {rules, value, `"value":{"list-mode":"` + login + `"}`, "go.errors.3", "go.errors.3", `"value":"` + hid + `"`},
+		"a key of a mapping":       {rules, value, `"value":{"` + login + `":"lax"}`, "go.errors.3", "go.errors.3", `"value":"` + hid + `"`},
+		"a mapping in a list":      {rules, value, `"value":[{"list-mode":"` + login + `"}]`, "go.errors.3", "go.errors.3", `"value":"` + hid + `"`},
+		"a user as the key":        {rules, value, `"value":{"someone":"zq12pw@host.example"}`, "go.errors.3", "go.errors.3", `"value":"` + hid + `"`},
+		"a mapping with no login":  {rules, value, `"value":{"list-mode":"lax"}`, "go.errors.3", "go.errors.3", `"value":{"list-mode":"lax"}`},
 		"an entry typed":           {rules, "", "", tool + " " + login, "no rule of this rulebook binds " + tool + " " + hid, `"asked":"` + tool + ` ` + hid + `"`},
-		"an entry typed of a rule": {rules, key, `        key: "` + login + "\"\n", tool + " " + login, tool + " " + hid + " is bound by 1 rule", `"entry":"` + hid + `"`},
+		"an entry typed of a rule": {rules, key, `"entry":"` + login + `"`, tool + " " + login, tool + " " + hid + " is bound by 1 rule", `"entry":"` + hid + `"`},
 		"a version of a cell":      {grid, `"tool_version":"2.1.0"`, `"tool_version":"` + login + `"`, "go.errors.3", hid, `"tool_version":"` + hid + `"`},
-		"a version not tested":     {book, "{name: " + tool + ", version: 2.1.0}", "{name: " + tool + `, version: "` + login + `"}`, "go.errors.3", hid, `"untested":["` + hid + `"]`},
+		"a version not tested":     {book, `"version": "2.1.0"`, `"version": "` + login + `"`, "go.errors.3", hid, `"untested":["` + hid + `"]`},
 		"the page":                 {book, "https://example.com/fixture-base/", "https://" + login + "/", "go.errors.3", "page " + hid, `"page":"` + hid + `"`},
 		"the explorer":             {book, "https://example.org/fixture-base/explorer/", "https://" + login + "/", "go.errors.3", "explorer " + hid, `"explorer":"` + hid + `"`},
 		"a demote's reason":        {history, "", demote, "go.errors.2", "demoted to proposed: see " + hid, `"demoted":"see ` + hid + `"`},
-		"a package as the key":     {rules, key, "        key: npm:lint-a@1.2.3\n", "go.errors.3", "source: npm:lint-a@1.2.3", `"key":"npm:lint-a@1.2.3"`},
+		"a package as the key":     {rules, key, `"entry":"npm:lint-a@1.2.3"`, "go.errors.3", "source: npm:lint-a@1.2.3", `"key":"npm:lint-a@1.2.3"`},
 		"a package as a version": {grid, `"tool_version":"2.1.0"`, `"tool_version":"lint-a@1.2.3"`, "go.errors.3",
 			"lint-a@1.2.3", `"tool_version":"lint-a@1.2.3"`},
 	} {

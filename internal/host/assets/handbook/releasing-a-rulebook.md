@@ -12,11 +12,12 @@ This page takes a new rulebook, kept in tables, to its first tagged release.
 
 Make the folder a git repository, and name git in your [settings file](../../../../docs/settings.md):
 
-```yaml
-version: 1
-programs:
-  git: /usr/bin/git
-base-ref: main
+```json
+{
+  "version": 1,
+  "programs": {"git": "/usr/bin/git"},
+  "base-ref": "main"
+}
 ```
 
 Every command that writes is a dry run until you add `--apply`. The dry run shows the plan and ends on the line to type.
@@ -46,6 +47,10 @@ git push origin HEAD v1.0.0
 - `release tag` stores that folder as one commit and the tag `v1.0.0`. It moves no branch and pushes nothing.
 
 For the next release, give `--previous` the folder of the last one; gragas computes the version.
+
+A must that is weakened makes the release a major, and a check of it that is looser, or that gragas can't compare with the old one, is such a weakening. Where the rule is on trial in both releases, a check like that is a minor.
+
+A file under `presets/` that a plugin builds its preset from is compared with the last release's too. One that is new, has other contents or is no longer shipped makes the release a minor at least, and the changelog names it by its path. gragas can't tell which way such a file moved.
 
 ## What can stop you
 

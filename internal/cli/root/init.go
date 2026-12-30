@@ -36,17 +36,20 @@ type initFlags struct {
 	parent, parentVersion, parentHash, layer, part                string
 	owners, imports                                               []string
 	// the project form: where the release is, the hash it must have, and the
-	// parts and kinds the pin declares. Its version is --version.
+	// tags the pin declares. Its version is --version.
 	rulebook, source, contentHash string
-	parts, kinds, tools           []string
-	agents, noAgents              []string
-	publishers                    []string
-	places, confirm               string
+	tags, tools                   []string
+	// parts, kinds and others are the tags, sorted by takeTags.
+	parts, kinds, others []string
+	agents, noAgents     []string
+	publishers           []string
+	places, confirm      string
 	// pkg is the installed package a project's release is taken from, and
 	// installed what the run reads of it, one for every form it builds.
 	pkg       string
+	checksums string
 	installed *coreapi.InitPackage
-	// moves says --parts moves the parts of a pinned project.
+	// moves says --tags moves the parts of a pinned project.
 	moves bool
 }
 
@@ -64,8 +67,11 @@ that records your yes, for the release you name by where it is
 (--from) and its version. The hash its tree must have is read
 from the tag's message; where none states it, --content-hash
 gives it. At a terminal it then asks which parts to follow, as
-a numbered list by layer, and the plan says how many rules apply.
---parts is the whole list: base parts it does not name are left out.
+a numbered list by layer, and then the project's other tags, and
+the plan says how many rules apply. --tags takes them as
+part:go,kind:cli, the whole list of each dimension it names: base
+parts it does not name are left out, and in a set up project a
+dimension it does not name stays as the pin has it.
 
 A check the release ships asks first: the plan names it, its
 publisher and its digest, and --apply is refused until
@@ -86,7 +92,7 @@ Without --installed, init fetches the release from its source.
 
   gragas init --kind rulebook --name my-rules --owner me
   gragas init --kind rulebook --name my-rules --owner me --apply
-  gragas init --kind project --from URL --rulebook NAME --version 1.0.0 --content-hash t2:HASH --parts core --apply`,
+  gragas init --kind project --from URL --rulebook NAME --version 1.0.0 --content-hash t2:HASH --tags part:core --apply`,
 		Args:        cobra.NoArgs,
 		Annotations: map[string]string{writes: "with --apply"},
 	}
@@ -110,18 +116,25 @@ Without --installed, init fetches the release from its source.
 	fl.StringVar(&f.source, "from", "", "Where a release is fetched from: the one a project pins, or the one whose plugins are approved")
 	fl.StringVar(&f.contentHash, "content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none")
 	fl.StringVar(&f.pkg, "installed", "", "A project: the installed package to take the release from, by its name; without it init fetches the release from its source")
-	fl.StringSliceVar(&f.parts, "parts", nil, "A project: the whole list of parts it follows (comma separated); base parts not named are left out")
-	fl.StringSliceVar(&f.kinds, "kinds", nil, "A project: the kinds of its files (comma separated)")
+	fl.StringSliceVar(&f.tags, "tags", nil, "A project: the whole list of its tags, as part:go,kind:cli (comma separated); base parts not named are left out")
 	fl.StringSliceVar(&f.tools, "tools", nil, "A project: only these tools in the printed wiring (comma separated); without it, those the rules of its parts use")
 	fl.StringArrayVar(&f.publishers, "publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")
 	fl.StringSliceVar(&f.agents, "agents", nil, "A pinned project: the harness plugins to write files for agents through, or to bring up to date (comma separated)")
 	fl.StringSliceVar(&f.noAgents, "no-agents", nil, "A pinned project: the harness plugins to opt out of, whose written files are removed (comma separated)")
+	fl.StringVar(&f.checksums, "gragas-checksums", "", checksumsUsage)
 	fl.StringVar(&f.places, "places", "", "A project: a file naming its places, in the pin's own shape: {\"places\":{...}}")
 	fl.StringVar(&f.confirm, "confirm", "", kit.ConfirmUsage)
 	fl.Bool("apply", false, "Write the files")
 	c.RunE = func(cmd *cobra.Command, _ []string) error { return exitErr(s.init(ctx, cmd, f)) }
 	return c
 }
+
+// checksumsUsage is what --gragas-checksums takes; upgrade's usage says the
+// same words.
+const checksumsUsage = "The checksums.txt of this gragas release, as a file: the lock's gragas row is written from it; without it the row stays as it is"
+
+// namesChecksums is what an empty --gragas-checksums is told, by both commands.
+const namesChecksums = "it names the file of this gragas release's sums"
 
 const (
 	initRulebook = "gragas init --kind rulebook"
@@ -136,7 +149,8 @@ func (s *session) uncheckedFolder(err error) int {
 
 // initHere is init in a folder that is a project or a rulebook already, or that
 // f says is to be a project beside its rulebook: the exit code, and false where
-// the folder is neither and init goes on to ask. check reads a rulebook in the
+// the folder is neither and init goes on to ask. An empty --gragas-checksums is
+// refused in any folder. check reads a rulebook in the
 // folder itself before any pin, and a pin before a rulebook in rulebook/, so a
 // project is set up only where check reads its pin.
 func (s *session) initHere(ctx context.Context, cmd *cobra.Command, f initFlags) (int, bool) {
@@ -145,6 +159,8 @@ func (s *session) initHere(ctx context.Context, cmd *cobra.Command, f initFlags)
 	project := f.kind == kindProject || f.kind == "" && pinned
 	book, err := kitSession{s}.HoldsRulebook(ctx)
 	switch {
+	case cmd.Flags().Changed("gragas-checksums") && f.checksums == "":
+		return s.usage("--gragas-checksums is empty: "+namesChecksums, helpLine(cmd)), true
 	case err != nil:
 		return s.uncheckedFolder(err), true
 	case book && f.kind == kindProject:
@@ -179,7 +195,7 @@ func (s *session) besideOldLayout(old string) int {
 // their base holds, and those only a project reads. Nothing judges what one of
 // them is given in this form, so no line repeats it.
 func projectOnly() []string {
-	return []string{"kind", "from", "rulebook", "content-hash", "installed", "parts", "kinds", "tools", "publisher", "places", "confirm"}
+	return []string{"kind", "from", "rulebook", "content-hash", "installed", "tags", "tools", "publisher", "places", "gragas-checksums", "confirm"}
 }
 
 // rulebookOnly is the same for the project form's lines.

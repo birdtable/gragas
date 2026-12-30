@@ -50,8 +50,8 @@ func TestNoCommandSaysAListedNameAWordOfADocumentHolds(t *testing.T) {
 		{"contract validate, a key", "doc.json", doc(`"releases": [],`, `"releases": [], "`+behind+`": 1,`), "unexpected", []string{"contract", "validate", "doc.json"}},
 		{"contract validate, a value across the cut", "doc.json", doc(`"rulebook": "example"`, `"rulebook": "`+across+`"`), "xxxx", []string{"contract", "validate", "doc.json"}},
 		{"explain, the proof grid, a key across the cut", "proof/grid.json", strings.Replace(string(grid), "{", `{"`+strings.Repeat("x", 153)+" "+listedName+`": 1,`, 1), "xxxx", []string{"explain", "base.general.1"}},
-		{"validate, a rule map across the cut", "rulemap/web.yaml", `toward: "` + across + `"`, "xxxx", []string{"validate"}},
-		{"validate, a rule map's key", "rulemap/web.yaml", `"` + behind + `": 1`, "unexpected", []string{"validate"}},
+		{"validate, a rule map across the cut", "rulemap/web.json", `{"toward": "` + across + `"}`, "xxxx", []string{"validate"}},
+		{"validate, a rule map's key", "rulemap/web.json", `{"` + behind + `": 1}`, "unexpected", []string{"validate"}},
 		{"coverage, an upstream list", "upstream/t.flat.json", `{"version":1,"tool":"t","sets":[],"observed":[],"` + behind + `":1}`, "upstream set is not read", []string{"coverage"}},
 	}
 	for _, listed := range []bool{true, false} {

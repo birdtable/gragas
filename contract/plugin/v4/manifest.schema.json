@@ -44,7 +44,7 @@
             "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
             "maxLength": 64
           },
-          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: built-results, a compare request holds what the plugin's own plan printed for the project's files, in results, and for the built files, in built_results, and a plugin that does not need it is sent neither; cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; quoted-glob, a glob in double quotes in run_line, run_line_all or baseline.command, each held with the other (an engine from before this one refuses such a line by its form, with ErrManifest and not ErrFeature, since it judges the form first); waive-rule, {rule} in waive.comment, each held with the other; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone"
+          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: built-results, a compare request holds what the plugin's own plan printed for the project's files of one folder, in results, and for the built files, in built_results, each folder that holds a config is a request of its own, and a plugin that does not need it is sent neither and gets every folder's files in one; cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; compare-unseen, a compare answer may hold unseen, which the engine refuses from a plugin that does not need it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; quoted-glob, a glob in double quotes in run_line, run_line_all or baseline.command, each held with the other (an engine from before this one refuses such a line by its form, with ErrManifest and not ErrFeature, since it judges the form first); waive-rule, {rule} in waive.comment, each held with the other; installed-at, the member installed_at, each held with the other; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone; judges, wiring.judges; a manifest that holds wiring.judges needs it, and one that needs it holds wiring.judges, or the opener refuses it; members-add, members_add, each held with the other"
         },
         "kind": {
           "const": "tool",
@@ -141,6 +141,40 @@
           "type": "boolean",
           "description": "true: the plugin's run takes several fixtures at once, each at its own path from the project's root, so that prove may run a pair whose sides are folders of files. Held with the feature pair-trees in needs, and not without it. Left out: such a pair is not run, and prove says so. A tree can bring what a tool loads another way, such as a package.json or a file below node_modules, so a plugin that takes trees lists such names in code_configs too"
         },
+        "members_add": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "options"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 512,
+                "description": "the entry's key"
+              },
+              "options": {
+                "type": "array",
+                "uniqueItems": true,
+                "minItems": 1,
+                "maxItems": 64,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                "description": "the names of the entry's options"
+              }
+            }
+          },
+          "description": "the options under whose object each member only adds to what the tool refuses: no member allows what another refuses, or changes what another judges. gragas may then join two bindings of the entry there member by member: different names stand side by side, one of the same name is equal whole, an empty object joins no filled one, and every other key of the entry is equal. Without this, two bindings that set the entry differently are a conflict. Held with the feature members-add in needs, and not without it"
+        },
         "wiring": {
           "type": "object",
           "additionalProperties": false,
@@ -234,6 +268,18 @@
                 ]
               },
               "description": "what the install changes in the consumer's project beyond adding the tool: go, it raises the project's go line. gragas words the sentence; the plugin gives only the fact"
+            },
+            "judges": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "description": "the files the tool's run_line collects by itself when it names none: globs in gragas's glob grammar (names that may hold * and ?, and ** alone for any number of folders), from the project's root and, where the project is a folder of a repository, from the repository's root too, case exact. gragas asks for no run line of the tool while no tracked or untracked file matches one, and says so; a file git ignores doesn't count, nor does one inside a submodule or an untracked repository in the folder. It only tells gragas when the line has something to judge: it neither runs the tool nor chooses its files. Left out: the line is always asked for. It needs the feature judges, each held with the other"
             }
           },
           "description": "how a project wires a preset in, and what gragas prints about it; absent where the tool needs neither an import, an install nor a run line"
@@ -373,6 +419,19 @@
             }
           ],
           "description": "where the project's installed build of this plugin's release is, and which version it is. gragas reads the project's files; the plugin reads none. A link is followed only where it leads to a file inside the project. Its two forms are told apart by their keys, as a grant's are, never by a value"
+        },
+        "installed_at": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 256,
+            "pattern": "^(\\.{0,2}[A-Za-z0-9_@+-][A-Za-z0-9._@+-]*/)*(\\.{0,2}[A-Za-z0-9_@+-][A-Za-z0-9._@+-]*)?\\{version\\}[A-Za-z0-9._@+-]*(/\\.{0,2}[A-Za-z0-9_@+-][A-Za-z0-9._@+-]*)*$",
+            "$ref": "#/$defs/shown"
+          },
+          "description": "where a project's package manager puts this tool, one path a layout, relative to the project's folder, with {version} once, inside one step. gragas reads the names of files and folders there and starts nothing. Exactly one match over all paths is the installed version; none or more is not known, and check says so. The name is the project's own claim. A path holds no other wildcard, so one that names a Python version, as .venv/lib/python3.13/site-packages/tool-{version}.dist-info does, serves that Python alone: a new Python version needs a new release of the plugin, and until a path names it the tool's version is not known there. Held with the feature installed-at in needs, and not without it"
         },
         "waive": {
           "type": "object",
@@ -980,8 +1039,14 @@
               "type": "object",
               "additionalProperties": false,
               "minProperties": 1,
-              "description": "what the tool's config cannot say of a preset entry, so the read-back of plugin test's C23 compares only what a preset can say. It only narrows the read-back side: a preset entry that is dropped or changed on read-back is red whatever this holds, and a key read back that is neither in the preset nor in defaults is red. Absent where the config holds all of an entry (C23 compares value, options and severity of each)",
+              "description": "how plugin test's C23 reads a preset back where a tool's config cannot say all of it. severity and defaults only narrow the read-back side: a preset entry that is dropped or changed on read-back is red whatever they hold, and a key read back that is neither in the preset nor in defaults is red. scope compares once for the repository instead of package by package. Absent where the config holds all of an entry and each package has its own (C23 compares value, options and severity of each)",
               "properties": {
+                "scope": {
+                  "type": "string",
+                  "pattern": "^repository$",
+                  "maxLength": 10,
+                  "description": "repository: the tool has one config for the whole repository. C23 reads the built files at the root back once for each target and compares them with the entries of all packages together. An entry any package asks for is read back with its value and options, at the strongest severity asked. Each key a folder gets and did not ask for as it is read back has its own not_done row, which names a rule, that folder and, in why, the key"
+                },
                 "severity": {
                   "type": "boolean",
                   "description": "false: the tool's config holds no severity, so C23 compares none, and a plugin that declares it and reads a severity back from its own preset fails C23. true is what an absent member means, and is the same as leaving it out"
@@ -1075,7 +1140,7 @@
             "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
             "maxLength": 64
           },
-          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: built-results, a compare request holds what the plugin's own plan printed for the project's files, in results, and for the built files, in built_results, and a plugin that does not need it is sent neither; cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it"
+          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: built-results, a compare request holds what the plugin's own plan printed for the project's files of one folder, in results, and for the built files, in built_results, each folder that holds a config is a request of its own, and a plugin that does not need it is sent neither and gets every folder's files in one; cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; compare-unseen, a compare answer may hold unseen, which the engine refuses from a plugin that does not need it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it"
         },
         "kind": {
           "const": "harness",

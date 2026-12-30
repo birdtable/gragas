@@ -129,7 +129,7 @@ func notReadyOver(t *testing.T, older map[string]string) {
 func TestAParentWithNoTableIsToBePinnedNewer(t *testing.T) {
 	t.Parallel()
 	older := sourceTree()
-	w, root := completedHolding(t, older, map[string]string{"rulebook.yaml": overlayIdentity(porttest.TreeSum(older))})
+	w, root := completedHolding(t, older, map[string]string{"rulebook.json": overlayFiles(porttest.TreeSum(older))["rulebook.json"]})
 	_, err := coreapi.FetchParent(t.Context(), w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	var r interface {
 		error

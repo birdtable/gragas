@@ -14,7 +14,7 @@ import (
 // also beside its source file, with a finding in that folder's source file.
 func treeWorld(t *testing.T, takes bool, also string) proveWorld {
 	t.Helper()
-	pw := newProveWorld(t, strings.Replace(proveRules(), "pair_path: errors.go", "pair_path: errs", 1), map[string]string{
+	pw := newProveWorldOf(t, proveBookValue(pairsAt("errs")), map[string]string{
 		"book/pairs/go.errors.1/1/good/errs/a.go":   "package x\n",
 		"book/pairs/go.errors.1/1/bad/errs/a.go":    "package x // bad\n",
 		"book/pairs/go.errors.1/1/bad/errs/" + also: "x\n",

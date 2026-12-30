@@ -25,7 +25,7 @@ const forgedAt = "vendor/rules"
 // bundled false the folder holds a rulebook's source files alone.
 func (e *packageProject) forge(t *testing.T, bundled bool) map[string]string {
 	t.Helper()
-	book := releaseBook(testedAt("0.1.0"), "k")
+	book := releaseBook(testedIdentity("0.1.0"), "k")
 	book["forged.md"] = "written by the change\n"
 	files := []model.LockFile{}
 	if bundled {

@@ -1,8 +1,8 @@
 # The fixture's documents
 
 Hand-authored goldens of the contract (v2.0), written from the input in
-`internal/host/assets/fixture/` (the YAML of `base/`, `other/` and
-`projects/*`; every name in it is a stand-in from `gate/standins.txt`). They
+`internal/host/assets/fixture/` (the tables of `base/` and `other/` and the
+files of `projects/*`; every name in it is a stand-in from `gate/standins.txt`). They
 are the spec the encoders reproduce byte for byte. Nothing here is
 generated: the meaning of each field was written by hand, and `jq -S --indent
 2` only sorted keys and laid the bytes out.
@@ -15,6 +15,8 @@ generated: the meaning of each field was written by hand, and `jq -S --indent
 | `proposal.json` | proposal | one open proposal to bind `go.errors.1` more tightly |
 | `rendering-manifest.json` | rendering manifest | one page of a docs export, with a field its profile left out and the credit for its rules |
 | `holds.json` | holds | how far the clean project holds its rules: the four counts, the open rule with why, what it was judged over and one waiver |
+| `rules.json` | rules | what `gragas check --list --since main` writes under `--json`: a rule with a waiver that stood otherwise at the ref, and one the ref's release has not |
+| `tags.json` | tags | what bare `gragas tags` suggests: two tags, one seen by a dependency, one tag of the pin with no sign, one file not read and one folder left out |
 | `pages/` | renderings | the sample pages the rendering manifest hashes (see Renderings) |
 
 `internal/host/jsonschema/contractschema_test.go` validates each against its real schema; `internal/core/contract/fixture_test.go` holds them to this page: each

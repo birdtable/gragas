@@ -53,6 +53,12 @@ func Unshowable(r rune) bool {
 		unicode.In(r, unicode.Zl, unicode.Zp)
 }
 
+// NamePart is whether r can be part of the name of a tool's rule: a letter, a
+// digit, or one of - _ / @.
+func NamePart(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune("-_/@", r)
+}
+
 // Shown is text with each character that is Unshowable written as its escape,
 // so it reorders and hides nothing where it is printed.
 func Shown(text string) string {

@@ -11,7 +11,7 @@ import (
 // silencing all of it, or one that does is read as naming a rule.
 func TestTheShippedReadersFileSaysHowEachCommentListsItsNames(t *testing.T) {
 	t.Parallel()
-	data, err := os.ReadFile("../../host/assets/audit/readers.yaml")
+	data, err := os.ReadFile("../../host/assets/audit/readers.json")
 	if err != nil {
 		t.Fatal(err)
 	}

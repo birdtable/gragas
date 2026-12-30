@@ -57,32 +57,39 @@ func guarded(ctx context.Context, rb port.Rulebook, own fs.FS, in namedAsk, judg
 // heldAnswer is a, its listed names hidden, with the rows a hook asked for held to
 // the guard by all it prints, and a cut's next command marked where it cannot
 // be written.
-func heldAnswer(names *format.Names, q model.QueryAsk, a model.QueryAnswer) model.QueryAnswer {
+func heldAnswer(names *format.Names, q model.QueryAsk, a model.QueryAnswer, folder string) model.QueryAnswer {
 	a = maskAnswer(names, a)
 	if q.Printed != nil && a.Rules == nil && a.Refused == "" && a.Guard > 0 {
 		a.Rows, a.Cut = asking.GuardPrinted(a.Rows, q.Offset, a.Guard, func(rows model.StoreRows, cut *model.QueryCut) int {
 			page := a
 			page.Rows, page.Cut = rows, cut
-			holdNext(names, q, cut)
+			holdNext(names, q, cut, folder)
 			return answer.Estimate(q.Printed(page))
 		})
 	}
-	holdNext(names, q, a.Cut)
+	holdNext(names, q, a.Cut, folder)
 	return a
 }
 
 // holdNext marks a cut whose next command would hold a listed name or a login:
 // the command repeats what was typed, and one with either hidden would not run.
-func holdNext(names *format.Names, q model.QueryAsk, cut *model.QueryCut) {
+func holdNext(names *format.Names, q model.QueryAsk, cut *model.QueryCut, folder string) {
 	if cut == nil {
 		return
 	}
-	cut.NextHidden = typedLogin(q) || names != nil && holdsName(names, q)
+	cut.NextHidden = nextHidden(names, q, folder)
 }
 
-// holdsName says whether what was typed of q holds a listed name.
-func holdsName(names *format.Names, q model.QueryAsk) bool {
-	typed := append([]string{q.SQL}, q.Files...)
+// nextHidden says whether the command of the next rows of q cannot be written.
+// folder is the --try-rulebook folder it names, "" without one.
+func nextHidden(names *format.Names, q model.QueryAsk, folder string) bool {
+	return typedLogin(q) || textLogin(folder) || names != nil && holdsName(names, q, folder)
+}
+
+// holdsName says whether what was typed of q, or the tried folder, holds a
+// listed name.
+func holdsName(names *format.Names, q model.QueryAsk, folder string) bool {
+	typed := append([]string{q.SQL, folder}, q.Files...)
 	for _, v := range q.Params {
 		typed = append(typed, v.Name+"="+v.Value)
 	}

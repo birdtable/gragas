@@ -47,12 +47,19 @@ type QueryUnheld struct {
 
 // QueryAnswer is what the store answered.
 type QueryAnswer struct {
+	// Unreleased is as QueryDoc's.
+	Unreleased *UnreleasedRulebook
 	// Dir is the rulebook's folder below the root of its repository, "" for
 	// the root itself.
 	Dir string
 	// Release is the pinned release that was read, "" for a rulebook's folder.
 	Release string
-	Rows    StoreRows
+	// LockedRead is the release the pin names, whose copy was read for the
+	// project's facts and held to the lock, "" for a pin that names a folder.
+	// Release is not it: a --try-rulebook run is judged by no release. It is
+	// not in the document.
+	LockedRead string
+	Rows       StoreRows
 	// Undeclared are the dimensions that the project declares no tag of, where
 	// the rulebook asks for one and the query reads the tags. A query that reads
 	// none has none.

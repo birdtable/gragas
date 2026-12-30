@@ -20,15 +20,11 @@ import (
 // repoBook is projectBook whose go rules bind the five keys the three checks
 // judge under, each an active rule at rung 0, and no task.
 func repoBook() map[string]string {
-	b := projectBook()
-	rules := "format: 3\npart: go\nconcern: errors\nrules:\n"
+	var rules strings.Builder
 	for i, key := range []string{"names", "link", "fold", "debt", "directive"} {
-		rules += fmt.Sprintf("  - id: go.errors.%d\n    statement: Hold %s.\n    strength: must\n    status: active\n    origin: authored\n"+
-			"    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n"+
-			"      - {tool: gragas, target: config, key: %s, severity: error, rung: 0, run_point: push}\n", i+1, key, key)
+		fmt.Fprintf(&rules, `{"id":"go.errors.%d","statement":"Hold %s.","strength":"must","status":"active","origin":"authored","tags":["go","go.errors"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":"gragas","target":"config","entry":"%s","severity":"error","rung":0,"run_point":"push"}]}`+"\n", i+1, key, key)
 	}
-	b["language/go/rules/errors.yaml"] = rules
-	return b
+	return plus(projectBook(), map[string]string{rulesFile: rules.String(), "tools.jsonl": toolRows("gragas")})
 }
 
 // repoProject is a project in a git repository of its own that pins repoBook

@@ -33,6 +33,16 @@ const FeatureWaiveRule = "waive-rule"
 // over a folder of fixtures: an engine without it refuses the plugin at open.
 const FeaturePairTrees = "pair-trees"
 
+// FeatureInstalledAt is the feature a manifest needs to hold installed_at,
+// where a project's package manager puts the tool: an engine without it refuses
+// the plugin at open.
+const FeatureInstalledAt = "installed-at"
+
+// FeatureMembersAdd is the feature a manifest needs to hold members_add, the
+// options under whose object a member only adds: an engine without it refuses
+// the plugin at open.
+const FeatureMembersAdd = "members-add"
+
 // CacheVars is the cache_vars of the grant x holds, whichever its form; nil
 // for a grant that gives none, or a Program that holds no form.
 func (x Program) CacheVars() []string {
@@ -61,14 +71,33 @@ const FeatureEntryExcept = "entry-except"
 // quotes in a run line or in the line that records.
 const FeatureQuotedGlob = "quoted-glob"
 
+// FeatureJudges is the feature a manifest needs to hold wiring.judges, the
+// files its run line collects by itself: an engine without it refuses the
+// plugin.
+const FeatureJudges = "judges"
+
 // FeatureReadNames is the feature a manifest needs for a read step of its plan
 // to ask for the names of tracked files alone, with no content.
 const FeatureReadNames = "read-names"
 
 // FeatureBuiltResults is the feature a manifest needs to be handed the prints
-// of its plan in a compare request: results, of the project's own files, and
-// built_results, of the built files alone.
+// of its plan in a compare request: results, of the project's own files of one
+// folder, and built_results, of the built files alone. Each folder that holds a
+// config is a request of its own, since a print names no config.
 const FeatureBuiltResults = "built-results"
+
+// FeatureCompareUnseen is the feature a manifest needs for a compare answer to
+// hold unseen.
+const FeatureCompareUnseen = "compare-unseen"
+
+// HeldTo refuses a member of x that a plugin that needs needs may not answer:
+// unseen, empty too, without compare-unseen.
+func (x CompareResponse) HeldTo(needs []string) error {
+	if x.Unseen != nil && !slices.Contains(needs, FeatureCompareUnseen) {
+		return &AnswerError{Path: "/ok/unseen", Why: "the member unseen is answered only by a plugin whose manifest needs " + FeatureCompareUnseen}
+	}
+	return nil
+}
 
 // SentTo is x as a plugin that needs needs is sent it: one that does not need
 // built-results is sent results empty and no built_results.

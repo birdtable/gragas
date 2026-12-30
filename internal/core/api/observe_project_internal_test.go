@@ -241,15 +241,15 @@ func noWaiver(string, string) (string, bool) { return "", false }
 // other rule's option.
 func TestAWaivedRulesOptionsAreNotAsked(t *testing.T) {
 	t.Parallel()
-	option := func(name string) map[string]any { return map[string]any{"names": map[string]any{name: true}} }
+	option := func(name string) map[string]any { return map[string]any{"rules": map[string]any{name: true}} }
 	entry := func(names ...string) toolConfig {
 		set := canon.Object{}
 		for _, n := range names {
 			set[n] = canon.Bool(true)
 		}
-		return toolConfig{Entries: []plugin.Entry{{Key: "k", On: true, Options: canon.Object{"names": set}}}}
+		return toolConfig{Entries: []plugin.Entry{{Key: "depguard", On: true, Options: canon.Object{"rules": set}}}}
 	}
-	bound := []boundEntry{{Tool: "lint", Key: "k", On: true, Rules: []model.RuleID{"a.b.1", "a.b.2"},
+	bound := []boundEntry{{Tool: "golangci-lint", Key: "depguard", On: true, membersAdd: []string{"rules"}, Rules: []model.RuleID{"a.b.1", "a.b.2"},
 		options: []ruleOptions{{"a.b.1", option("one")}, {"a.b.2", option("two")}}}}
 	second := func(rule, _ string) (string, bool) { return "2030-01-01", rule == "a.b.2" }
 	for name, c := range map[string]struct {
@@ -260,7 +260,7 @@ func TestAWaivedRulesOptionsAreNotAsked(t *testing.T) {
 		"the waived option kept": {got: entry("one", "two")},
 		"the other's gone":       {got: entry("two"), findings: 2},
 	} {
-		findings, unchecked, _ := heldFindings("lint", "lint.yml", bound, entry("one", "two"), c.got, second)
+		findings, unchecked, _ := heldFindings("golangci-lint", "lint.yml", bound, entry("one", "two"), c.got, second)
 		if len(findings) != c.findings || len(unchecked) > 0 {
 			t.Errorf("%s: got %+v, %q", name, findings, unchecked)
 		}

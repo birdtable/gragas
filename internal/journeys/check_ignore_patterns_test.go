@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	"github.com/birdtable/go-proc/proc"
 )
 
 // prettierRepo is a project that pins a book with a rule that binds Prettier,
@@ -17,7 +18,8 @@ import (
 func prettierRepo(t *testing.T, fold bool) (dir string, env map[string]string) {
 	t.Helper()
 	book := projectBook()
-	book["language/go/rules/errors.yaml"] += "  - id: go.errors.2\n    statement: Format with Prettier.\n    strength: must\n    status: active\n    origin: authored\n    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n      - {tool: prettier, target: config, key: semi, severity: error, rung: 0, run_point: push}\n"
+	book[rulesFile] += `{"id":"go.errors.2","statement":"Format with Prettier.","strength":"must","status":"active","origin":"authored","tags":["go","go.errors"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":"prettier","target":"config","entry":"semi","severity":"error","rung":0,"run_point":"push"}]}` + "\n"
+	book["tools.jsonl"] = toolRows("prettier", "task")
 	dir = projectRepoOf(t, book, bookPin, "gate")
 	if err := os.Remove(filepath.Join(dir, ".git")); err != nil {
 		t.Fatal(err)
@@ -117,4 +119,57 @@ func TestCheckNotesAFileANewIgnoreLineLeavesOut(t *testing.T) {
 func TestCheckNotesANewIgnoreLineInACaseExactClone(t *testing.T) {
 	t.Parallel()
 	newLineIsNoted(t, false)
+}
+
+// TestCheckNamesATempFolderItCannotMatchIn: with a temp folder whose path holds
+// the character that parts a list of paths, check says to set another one and
+// not to mend the ignore file; with a plain temp folder the same project has no
+// such finding. That character is ':' but on Windows, and the database opens no
+// file below such a path, so there check ends not ready at the load.
+// Risk: the person is sent to an ignore file that is not at fault.
+// Cheaper: a unit test's stand-in for git makes no work folder.
+func TestCheckNamesATempFolderItCannotMatchIn(t *testing.T) {
+	t.Parallel()
+	dir, env := prettierRepo(t, false)
+	filestest.WriteFile(t, filepath.Join(dir, "later.md"), []byte("later\n"))
+	commitAll(t, dir, env)
+	top := filestest.Private(t)
+	envWith := func(name string) map[string]string {
+		temp := filepath.Join(top, name)
+		if err := os.Mkdir(temp, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		vars, err := proc.TempEnv(temp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, kv := range vars {
+			k, v, _ := strings.Cut(kv, "=")
+			env[k] = v
+		}
+		return env
+	}
+	const unknown, notAtFault = "leaves out is not known", "of the ignore file apart"
+	wants := []string{"the path of the temp folder holds", "set the temp folder"}
+	var parted string
+	if parts := envWith("a" + string(os.PathListSeparator) + "b"); os.PathListSeparator == ';' { // Windows: the database takes that character
+		parted, wants = ignoreSaid(t, dir, parts), append(wants, unknown)
+	} else {
+		got := gateCheck(t, dir, parts)
+		parted = strings.Join(strings.Fields(got.stdout+got.stderr), " ")
+		if got.code != 4 {
+			t.Errorf("a temp folder that parts a list: exit %d, want not ready (4)\n%s", got.code, parted)
+		}
+	}
+	for _, want := range wants {
+		if !strings.Contains(parted, want) {
+			t.Errorf("a temp folder that parts a list: check does not say %q\n%s", want, parted)
+		}
+	}
+	if strings.Contains(parted, notAtFault) {
+		t.Errorf("a temp folder that parts a list: check says %q\n%s", notAtFault, parted)
+	}
+	if plain := ignoreSaid(t, dir, envWith("ab")); strings.Contains(plain, unknown) {
+		t.Errorf("the same project, a plain temp folder: check says %q\n%s", unknown, plain)
+	}
 }

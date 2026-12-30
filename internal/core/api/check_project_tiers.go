@@ -93,6 +93,9 @@ func (t *tierJudged) addTo(out model.ProjectCheck, repo fs.FS, ask ProjectAsk, b
 		if !n.Partial {
 			t.unjudged = ConfigNotChecked(n).String()
 			row.Tool, row.Bindings, row.Contract = n.Tool, countOf(bs, n.Tool), true
+			if n.Tool == audit.TaskTool {
+				row.Cause = model.CauseTaskfile
+			}
 		}
 		out.NotChecked = append(out.NotChecked, row)
 	}

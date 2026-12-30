@@ -6,9 +6,13 @@ const QuerySchema = 1
 // QueryDoc is a query's answer as the document under --json. A row is a list
 // in the columns' order, since two columns may have one name.
 type QueryDoc struct {
-	Schema   int    `json:"schema"`
-	Contract string `json:"contract"`
-	Command  string `json:"command"`
+	// Unreleased is the folder --try-rulebook read in the pinned release's place:
+	// an answer that holds it is not of a release, and no gate may take it for
+	// one. nil without the flag.
+	Unreleased *UnreleasedRulebook `json:"unreleased_rulebook,omitempty"`
+	Schema     int                 `json:"schema"`
+	Contract   string              `json:"contract"`
+	Command    string              `json:"command"`
 	// Word is the closing word: done, also for no rows, or refused, for a tag
 	// the rulebook asks for and the project does not declare.
 	Word string `json:"word"`

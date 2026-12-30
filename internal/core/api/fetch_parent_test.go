@@ -8,6 +8,7 @@ import (
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
@@ -36,8 +37,8 @@ func TestFetchParentPlansWithoutFetchingThenFetchesTheParentResolveReads(t *test
 	if err != nil || plan.State != model.FetchMissing || !plan.Parent || plan.Rulebook != "fixture-parent" || plan.Version != "0.9.0" || plan.ContentHash != standInHash(t) {
 		t.Fatalf("plan = %+v, %v; want the parent pin, missing", plan, err)
 	}
-	if !strings.HasSuffix(plan.Pin, "rulebook.yaml") {
-		t.Errorf("the plan names %q as the pin, want the rulebook's rulebook.yaml", plan.Pin)
+	if !strings.HasSuffix(plan.Pin, format.RulebookFile) {
+		t.Errorf("the plan names %q as the pin, want the rulebook's %s", plan.Pin, format.RulebookFile)
 	}
 	if cachedParent(t, w) {
 		t.Fatal("the plan fetched the parent")
@@ -99,10 +100,10 @@ func TestFetchParentOfARulebookWithNoParentHasNothingToFetch(t *testing.T) {
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(allSchemas()...)
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
-	root := w.Seed("book", map[string]string{
-		"rulebook.yaml": bookIdentity, "structure.yaml": ruleStructure,
-		"language/go/rules/errors.yaml": bookRules, "language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
-	})
+	w.ReadTables(coreapi.LoadQueries())
+	book := statedBook()
+	book.Structure = twoConcerns()
+	root := w.Seed("book", porttest.BookFiles(book))
 	w.Seed(releasesCache, nil)
 	for name, op := range map[string]func(context.Context, *porttest.World, model.Root) (model.Fetch, error){
 		"plan": func(ctx context.Context, w *porttest.World, r model.Root) (model.Fetch, error) {
@@ -159,11 +160,7 @@ func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) 
 	t.Parallel()
 	ctx := context.Background()
 	w, _ := completed(t)
-	noHash := strings.Replace(overlayIdentity("HASH"), "  content_hash: HASH\n", "", 1)
-	root := w.Seed("book", map[string]string{
-		"rulebook.yaml": noHash, "structure.yaml": ruleStructure,
-		"language/go/rules/errors.yaml": bookRules, "language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
-	})
+	root := w.Seed("book", overlayFiles(""))
 	_, planErr := coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	_, applyErr := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	for name, err := range map[string]error{"plan": planErr, "apply": applyErr} {
@@ -231,7 +228,7 @@ func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testin
 	rows := "format: 2\ntools:\n  - name: golangci-lint\n    version: 2.1.6\n    tested: true\n"
 
 	w, root := completedHolding(t, tag, map[string]string{stateFile: jsonLine(rows)})
-	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	w.CommitTip(parentSource, "withdrawn.json", jsonLine(parentList))
 	got, err := fetch(w, root, day("2026-12-09"))
 	now, _ := w.File(root, stateFile)
 	if err != nil || got.State != model.FetchPlaced || got.Withdrawn == nil || got.Withdrawn.Commit == "" || got.Withdrawn.Cached {
@@ -254,12 +251,12 @@ func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testin
 	}
 
 	w, root = completedHolding(t, tag, nil)
-	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	w.CommitTip(parentSource, "withdrawn.json", jsonLine(parentList))
 	if _, err := fetch(w, root, day("2026-12-09")); err != nil {
 		t.Fatal(err)
 	}
 	kept, _ := w.File(root, stateFile)
-	w.CommitTip(parentSource, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	w.CommitTip(parentSource, "withdrawn.json", jsonLine("format: 1\nwithdrawn: []\n"))
 	_, err = fetch(w, root, day("2026-12-10"))
 	if r, ok := coreapi.AsRefusal(err); !ok || r.Word() != model.Refused || !strings.Contains(r.Observed(), "no longer withdraws 0.8.0") {
 		t.Errorf("a list that drops a withdrawal: %v; want refused", err)
@@ -269,7 +266,7 @@ func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testin
 	}
 
 	w, root = completedWith(t, tag)
-	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	w.CommitTip(parentSource, "withdrawn.json", jsonLine(parentList))
 	if got, err := fetch(w, root, coreapi.FetchAsk{Today: day("2026-12-09").Today}); err != nil || got.State != model.FetchPlaced || got.Withdrawn != nil {
 		t.Errorf("no state file: %+v, %v; want the parent placed and no list read", got, err)
 	}
@@ -278,7 +275,7 @@ func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testin
 	}
 
 	w, root = completedHolding(t, tag, map[string]string{stateFile: jsonLine("format: 99\n")})
-	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	w.CommitTip(parentSource, "withdrawn.json", jsonLine(parentList))
 	if _, err := fetch(w, root, day("2026-12-09")); err == nil {
 		t.Error("a newer file: no error; want it not ready")
 	}
@@ -303,7 +300,7 @@ func TestAParentsListAndAProjectsListShareOneStateFileWithoutSpeakingForEachOthe
 	other := jsonLine("format: 2\nwithdrawn:\n  - source: elsewhere\n    read: \"2026-12-08\"\n    releases:\n      - 1.0.1\n")
 
 	w, root := completedHolding(t, tag, map[string]string{stateFile: other})
-	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	w.CommitTip(parentSource, "withdrawn.json", jsonLine(parentList))
 	if got, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask); err != nil || got.Withdrawn == nil || got.Withdrawn.Cached || got.Withdrawn.Commit == "" {
 		t.Fatalf("a project's list read yesterday: %+v, %v; want the parent's list read live", got, err)
 	}
@@ -315,7 +312,7 @@ func TestAParentsListAndAProjectsListShareOneStateFileWithoutSpeakingForEachOthe
 	}
 
 	w, root = completedHolding(t, tag, map[string]string{stateFile: jsonLine("format: 1\nwithdrawn:\n  - {source: old, read: \"2026-12-08\"}\n")})
-	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	w.CommitTip(parentSource, "withdrawn.json", jsonLine(parentList))
 	if _, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask); err != nil {
 		t.Fatal(err)
 	}
@@ -344,8 +341,8 @@ func TestTheFetchPlanOfAChangedCopySaysNoPartOfAListedName(t *testing.T) {
 		w.SeedRelease(source, parentTag, tag)
 		// fetched and held under the pin's hash, which then changes
 		pinTo := func(hash string) {
-			identity := strings.Replace(overlayIdentity(hash), "  version: 0.9.0\n", "  version: 0.9.0\n  source: "+source+"\n", 1)
-			w.Seed("book", map[string]string{"rulebook.yaml": identity})
+			named := overlayFiles(hash, func(b *model.Book) { b.Identity.Extends.Source = source })
+			w.Seed("book", map[string]string{"rulebook.json": named["rulebook.json"]})
 		}
 		pinTo(standInHash(t))
 		if _, err := coreapi.FetchParent(t.Context(), w.Ports(), root, parentReleases(w), coreapi.FetchAsk{}); err != nil {

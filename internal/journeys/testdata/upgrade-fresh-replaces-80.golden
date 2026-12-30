@@ -16,6 +16,8 @@ What changes
   rule base.errors.3: added
   rule base.targets.1: should to must
   rule base.targets.2: active to retired
+  rule go.errors.3: staticcheck.SA4006 of golangci-lint: severity error to
+  warning
 
 Consumer actions
   base.errors.1: retired in 2.0.0; A rule is retired.; to do: stop relying on
@@ -79,6 +81,10 @@ Files the release places
   .gragas/presets/golangci-lint/standin.conf is replaced by the release's, and
   what it holds that would go is "staticcheck.SA4006 error", "# a line of the
   team's own", "# and one more"
+
+The gragas release the lock names
+  the lock names no gragas release: name the checksums.txt of gragas 1.2.3 with
+  --gragas-checksums to write it
 
   declined   nothing was changed: --fresh replaces a file only after a yes at a
   terminal

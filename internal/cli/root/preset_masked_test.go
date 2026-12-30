@@ -22,17 +22,11 @@ const presetNamed = "zorbquux"
 // with a first line that holds the name behind a character that is escaped.
 func presetBook(t *testing.T) *journalProcess {
 	t.Helper()
-	j := initProcess(t, map[string]string{
-		".git": "gitdir: x\n",
-		"book/rulebook.yaml": "format: 3\nname: example\nversion: 1.0.0\nkind: base\nlicences:\n  rules: CC-BY-4.0\nlanguage: en\nowners: [team-a]\n" +
-			"governance:\n  contribution: open\n  decision_required: false\n  trial_releases: 1\n  review_days: 30\n",
-		"book/structure.yaml": "format: 3\nlayers:\n  - slug: language\n    name: Language\n    parts:\n      - slug: go\n        name: Go\n        concerns:\n          - slug: errors\n            name: Errors\nkinds: []\n",
-		"book/sources.yaml":   "format: 3\nsources:\n  - slug: effective-go\n    kind: guide\n    title: Effective Go\n    locator: https://go.dev/doc/effective_go\n",
-		"book/language/go/rules/errors.yaml": "format: 3\npart: go\nconcern: errors\nrules:\n  - id: go.errors.1\n    statement: Wrap an error.\n    strength: must\n    status: active\n    origin: authored\n" +
-			"    sources:\n      - ref: effective-go\n        backs: rule\n    pairs:\n      - number: 1\n        target: source\n" +
-			"    bindings:\n      - tool: " + presetNamed + "\n        target: source\n        key: wrap-errors\n        value: true\n        severity: error\n",
-		"presets/" + presetNamed + "/standin.conf": "x\u202e" + presetNamed + "\n",
-	})
+	files := provedFiles("book/", "", presetNamed)
+	files[".git"] = "gitdir: x\n"
+	files["presets/"+presetNamed+"/standin.conf"] = "x\u202e" + presetNamed + "\n"
+	j := initProcess(t, files)
+	j.sc.out.ReadTables(coreapi.LoadQueries())
 	j.sc.out.SeedSchemas("v3/rules.schema.json", "v3/rule.schema.json", "v3/block.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/defs.schema.json")
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends = presetNamed, true
@@ -45,7 +39,7 @@ func presetBook(t *testing.T) *journalProcess {
 func presetPinned(t *testing.T) *journalProcess {
 	t.Helper()
 	const lock = ".gragas/lock.json"
-	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}
@@ -133,7 +127,7 @@ func presetShipped() map[string]string {
 func presetOwn(t *testing.T, files map[string]string) *journalProcess {
 	t.Helper()
 	const lock = ".gragas/lock.json"
-	j, _ := releasedInit(t, presetShipped(), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	j, _ := releasedInit(t, presetShipped(), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 	j.sc.out.ShipsBuilds(string(j.root), presetShipped())
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
@@ -210,7 +204,7 @@ func TestAFreshCopyIsNotAskedOfOverAListedLine(t *testing.T) {
 	t.Parallel()
 	const listed, at = "quuxzorb", ".gragas/presets/" + presetNamed + "/standin.conf"
 	const mine = "keep " + listed + "\n"
-	j, _ := releasedInit(t, presetShipped(), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	j, _ := releasedInit(t, presetShipped(), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 	j.sc.out.ShipsBuilds(string(j.root), presetShipped())
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())

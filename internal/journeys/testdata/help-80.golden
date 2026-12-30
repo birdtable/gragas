@@ -104,7 +104,7 @@ $ gragas --help
                                           holds it
     cache [command]                       List or clear what gragas keeps in its
                                           cache
-    check [--flags]                       Check a project against its rules, or
+    check [<project folder>] [--flags]    Check a project against its rules, or
                                           a rulebook against its gate
     contract [command]                    Check documents, read fields, write a
                                           fixture
@@ -114,7 +114,7 @@ $ gragas --help
                                           rejected
     docs [--flags]                        Write the rulebook's pages for a docs
                                           site into a folder
-    explain <id> | <tool> <key> | <path>  Explain a rule or a tool entry by what
+    explain <id|path|tool key> [--flags]  Explain a rule or a tool entry by what
                                           is bound to it
     explorer [--flags]                    Write the explorer for this rulebook
                                           into a folder

@@ -71,20 +71,19 @@ const (
 // overlayIdentity is an overlay of fixture-parent 0.9.0, the pin the parent
 // stand-in in testdata/parent answers, held to the content hash hash. The
 // pin names no source, so the rulebook's name is its source.
-func overlayIdentity(hash string) string {
-	return `format: 3
-name: house
-version: 1.0.0
-kind: overlay
-licences:
-  rules: CC-BY-4.0
-language: en
-extends:
-  rulebook: fixture-parent
-  version: 0.9.0
-  content_hash: ` + hash + `
-owners: [team-a]
-`
+func overlayIdentity(hash string) model.RulebookIdentity {
+	id := statedBook().Identity
+	id.Name, id.Kind = "house", model.KindOverlay
+	id.Extends = &model.Extends{Rulebook: "fixture-parent", Version: "0.9.0", ContentHash: model.Digest(hash)}
+	return id
+}
+
+// overlayFiles is the overlay held to hash, its one rule go.errors.1, changed
+// by edit, as its table files.
+func overlayFiles(hash string, edit ...func(*model.Book)) map[string]string {
+	return tableBook("", append([]func(*model.Book){func(b *model.Book) {
+		b.Identity, b.Structure = overlayIdentity(hash), twoConcerns()
+	}}, edit...)...)
 }
 
 // releaseJSON is the rulebook.json of a stand-in release of the book written
@@ -118,41 +117,32 @@ const (
 	parentTag = "v0.9.0"
 )
 
-const presetRules = `format: 3
-part: go
-concern: errors
-rules:
-  - id: go.errors.1
-    statement: Wrap an error.
-    strength: must
-    status: proposed
-    origin: authored
-    sources:
-      - ref: effective-go
-        backs: rule
-    pairs:
-      - number: 1
-        target: source
-    bindings:
-      - tool: lint-a
-        target: source
-        key: wrap-errors
-        value: true
-        severity: error
-  - id: go.errors.2
-    statement: Log an error once.
-    strength: may
-    status: proposed
-    origin: authored
-    sources:
-      - ref: effective-go
-        backs: rule
-`
+// presetRules are go.errors.1, a must bound by lint-a, and go.errors.2, a may,
+// both proposed.
+func presetRules() []model.Rule {
+	cited := func() []model.Citation { return []model.Citation{{Ref: "effective-go", Backs: model.BacksStatement}} }
+	return []model.Rule{
+		{
+			ID: "go.errors.1", Statement: "Wrap an error.", Strength: model.Must, Status: model.Proposed, Origin: model.Authored, Sources: cited(),
+			Pairs:    []model.Pair{{Number: 1, Target: model.TargetSource}},
+			Bindings: []model.Binding{{Tool: "lint-a", Target: model.TargetSource, Key: "wrap-errors", Value: true, Severity: model.SeverityError}},
+		},
+		{ID: "go.errors.2", Statement: "Log an error once.", Strength: model.May, Status: model.Proposed, Origin: model.Authored, Sources: cited()},
+	}
+}
+
+// presetBookFiles is the preset world's book of rules under book/, changed by
+// edit, as its table files.
+func presetBookFiles(rules []model.Rule, edit ...func(*model.Book)) map[string]string {
+	return tableBook("book/", append([]func(*model.Book){func(b *model.Book) {
+		b.Structure, b.Sources, b.Rules = twoConcerns(), promotedSources(), rules
+	}}, edit...)...)
+}
 
 // presetWorldFiles is the world with more files in the repository.
-func presetWorldFiles(t *testing.T, rules string, more map[string]string) (*porttest.World, model.Root) {
+func presetWorldFiles(t *testing.T, rules []model.Rule, more map[string]string, edit ...func(*model.Book)) (*porttest.World, model.Root) {
 	t.Helper()
-	w, root := presetWorldNoPlugin(t, rules, more)
+	w, root := presetWorldNoPlugin(t, rules, more, edit...)
 	// lint-a is served by the stand-in, whose preset is the one file
 	// standin.conf: release 1 has no adapter to write it.
 	p := porttest.NewStandinPlugin()
@@ -164,22 +154,17 @@ func presetWorldFiles(t *testing.T, rules string, more map[string]string) (*port
 }
 
 // presetWorldNoPlugin is that world with no plugin installed at all.
-func presetWorldNoPlugin(t *testing.T, rules string, more map[string]string) (*porttest.World, model.Root) {
+func presetWorldNoPlugin(t *testing.T, rules []model.Rule, more map[string]string, edit ...func(*model.Book)) (*porttest.World, model.Root) {
 	t.Helper()
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.SeedSchemas(allSchemas()...)
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
-	files := map[string]string{
-		"book/rulebook.yaml": bookIdentity, "book/structure.yaml": ruleStructure,
-		"book/language/go/rules/errors.yaml": rules, "book/sources.yaml": promoteSources,
-	}
+	files := presetBookFiles(rules, edit...)
 	maps.Copy(files, more)
 	root := w.Seed("repo", files)
 	w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "Ada", Email: "ada@example.org"}})
 	return w, root
 }
-
-const promoteSources = "format: 3\nsources:\n  - slug: effective-go\n    kind: guide\n    title: Effective Go\n    locator: https://go.dev/doc/effective_go\n"
 
 func read(t *testing.T, w *porttest.World, root model.Root, p string) string {
 	t.Helper()
@@ -216,30 +201,14 @@ const (
 
 const ruleGuide = "# Go\n\n```gragas\nanchor: layout\nrules:\n  - id: go.layout.1\n    statement: Keep a package small.\n    strength: should\n    status: proposed\n    origin: authored\n```\n"
 
-const ruleStructure = `format: 3
-layers:
-  - slug: language
-    name: Language
-    parts:
-      - slug: go
-        name: Go
-        concerns:
-          - slug: errors
-            name: Errors
-          - slug: layout
-            name: Layout
-kinds: []
-`
-
 func ruleWorld(t *testing.T) (*porttest.World, model.Root) {
 	t.Helper()
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.SeedSchemas(allSchemas()...)
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
-	root := w.Seed("repo", map[string]string{
-		"book/rulebook.yaml": bookIdentity, "book/structure.yaml": ruleStructure,
-		"book/language/go/rules/errors.yaml": bookRules, "book/language/go/guide.md": ruleGuide,
-	})
+	files := tableBook("book/", func(b *model.Book) { b.Structure = twoConcerns() })
+	files["book/language/go/guide.md"] = ruleGuide
+	root := w.Seed("repo", files)
 	w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "Ada", Email: "ada@example.org"}})
 	return w, root
 }
@@ -333,6 +302,7 @@ func releasePinFrom(t *testing.T, source string, edit func(*model.Book), more ma
 	hash := porttest.TreeSum(tag)
 	w := porttest.NewWorld(t)
 	readStandIns(w)
+	w.ReadTables(coreapi.LoadQueries())
 	w.SeedSchemas("v3/identity.schema.json")
 	assets := map[string]string{}
 	for name, body := range filesBelow(t, bundleSchemas) {

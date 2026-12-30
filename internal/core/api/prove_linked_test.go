@@ -20,18 +20,16 @@ import (
 // the book has its tested set.
 func linkedWorld(t *testing.T, installed map[string]string, tested bool) proveWorld {
 	t.Helper()
-	rules, files := twoBoundRules()
-	at := strings.LastIndex(rules, "- tool: lint-a")
-	rules = rules[:at] + strings.Replace(rules[at:], "lint-a", "lint-b", 1)
-	set := "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: lint-b, version: 2.5.0}\n  min_engine: 0.1.0\n"
+	set := testedAs(model.Version{Name: "lint-a", Version: "2.5.0"}, model.Version{Name: "lint-b", Version: "2.5.0"})
 	if !tested {
-		set = ""
+		set = noTested
 	}
-	files["book/rulebook.yaml"] = bookIdentity + set
+	book := proveBookValue(twoBound, set, func(b *model.Book) { b.Rules[1].Bindings[0].Tool = "lint-b" })
+	files := twoBoundPairs()
 	for name, version := range installed {
 		files["node_modules/"+name+"/package.json"] = `{"version": "` + version + `"}`
 	}
-	pw := newProveWorld(t, rules, files)
+	pw := newProveWorldOf(t, book, files)
 	pw.standin.Facts.ResolveFrom = new("node_modules")
 	pw.standin.Facts.Wiring = &plugin.Wiring{Install: []string{"npm", "install", "lint-a@2.5.0", "typescript@6.0.3"}}
 	b := porttest.NewStandinPlugin()

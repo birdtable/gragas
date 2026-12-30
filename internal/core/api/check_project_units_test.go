@@ -13,33 +13,27 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// kindsStructure is projStructure with the program kinds a pin declares.
-func kindsStructure() string {
-	return strings.Replace(projStructure, "kinds: []\n", `kinds:
-  - {slug: cli, name: CLI}
-  - {slug: daemon, name: Daemon}
-  - {slug: library, name: Library}
-  - {slug: service, name: Service}
-`, 1)
+// programKinds are the kinds a pin declares.
+func programKinds(b *model.Book) {
+	b.Structure.Kinds = []model.ProgramKind{{Slug: "cli", Name: "CLI"}, {Slug: "daemon", Name: "Daemon"},
+		{Slug: "library", Name: "Library"}, {Slug: "service", Name: "Service"}}
 }
 
 // errors4Rule is go.errors.4 as the rulebook has it, bound to task's gate:
 // scoped to cli and daemon, exempt for a library.
-func errors4Rule() string {
-	return rule("go.errors.4", "active", "task", "gate") +
-		"    scope:\n      kinds: [cli, daemon]\n    exemptions:\n      - kinds: [library]\n        reason: It has no main package.\n"
+func errors4Rule() model.Rule {
+	r := rule("go.errors.4", "active", "task", "gate")
+	r.Scope = &model.RuleScope{Kinds: []string{"cli", "daemon"}}
+	r.Exemptions = []model.Exemption{{Kinds: []string{"library"}, Reason: "It has no main package."}}
+	return r
 }
 
-// kindsProject is projectOf over kindsStructure, the pin declaring kinds.
-func kindsProject(t *testing.T, goFile string, files map[string]string, kinds ...string) (projWorld, project.Loaded) {
+// kindsProject is projectOf over a book with program kinds, the pin declaring
+// kinds.
+func kindsProject(t *testing.T, rules []model.Rule, files map[string]string, kinds ...string) (projWorld, project.Loaded) {
 	t.Helper()
-	w := porttest.NewWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
-	book := w.Seed("book", map[string]string{
-		"rulebook.yaml": bookIdentity, "structure.yaml": kindsStructure(), "sources.yaml": projSources,
-		"language/go/rules/errors.yaml": goFile,
-		"language/ts/rules/style.yaml":  "format: 3\npart: ts\nconcern: style\nrules: []\n",
-	})
+	w := tableWorld(t)
+	book := w.Seed("book", projBook(rules, programKinds))
 	root := w.Seed("proj", files)
 	return projWorld{w, book, root}, project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json",
 		Pin: model.Pin{Rulebook: "example", Source: "book", Tags: model.DeclaredTags([]string{"go"}, kinds), Format: 1}}
@@ -268,11 +262,13 @@ func TestCheckProjectSaysWhenAWalkOfTheWorkTreeFoundThePackages(t *testing.T) {
 // nothing, in silence.
 func TestCheckProjectRefusesAPathItCannotReadAsAGlob(t *testing.T) {
 	t.Parallel()
-	for name, extra := range map[string]string{
-		"in the scope":    "    scope:\n      paths: [\"pkg/[ab]\"]\n",
-		"in an exemption": "    exemptions:\n      - paths: [\"pkg/[ab]\"]\n        reason: It is generated.\n",
+	for name, extra := range map[string]func(*model.Rule){
+		"in the scope": func(r *model.Rule) { r.Scope = &model.RuleScope{Paths: []string{"pkg/[ab]"}} },
+		"in an exemption": func(r *model.Rule) {
+			r.Exemptions = []model.Exemption{{Paths: []string{"pkg/[ab]"}, Reason: "It is generated."}}
+		},
 	} {
-		w, l := kindsProject(t, goRules(rule("go.errors.1", "active", "task", "gate")+extra), map[string]string{"Taskfile.yml": taskfileWith})
+		w, l := kindsProject(t, goRules(changed(rule("go.errors.1", "active", "task", "gate"), extra)), map[string]string{"Taskfile.yml": taskfileWith})
 		_, err := checkIn(t, w, l, asked())
 		if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "rule go.errors.1") || !strings.Contains(err.Error(), `"pkg/[ab]"`) {
 			t.Errorf("%s: err = %v, want not ready naming go.errors.1 and its glob", name, err)

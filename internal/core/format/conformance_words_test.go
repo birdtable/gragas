@@ -3,6 +3,7 @@ package format
 import (
 	"fmt"
 	"maps"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -98,10 +99,23 @@ func observationProblems(readme string, files func(string) (string, bool)) []str
 	return out
 }
 
+// readmeAndFiles is the fixture README and a reader of the files below it.
+func readmeAndFiles(t *testing.T) (string, func(string) (string, bool)) {
+	t.Helper()
+	b, err := os.ReadFile(onDisk("README.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b), func(p string) (string, bool) {
+		c, err := os.ReadFile(onDisk(p))
+		return string(c), err == nil
+	}
+}
+
 func rulesByID(t *testing.T) map[string]model.Rule {
 	t.Helper()
 	out := map[string]model.Rule{}
-	for _, r := range loadFixture(t, "base").Book.Rules {
+	for _, r := range fixtureBooks(t)[0].Rules {
 		out[string(r.ID)] = r
 	}
 	return out

@@ -202,7 +202,7 @@ func TestProjectInitReplacesNoOtherPin(t *testing.T) {
 		says  string
 	}{
 		"a lock beside it":    {tree: sourceTree(), pin: handPin(), lock: "{}\n", says: "already there"},
-		"a built release":     {tree: built, pin: handPin(), says: "something else with --version, --kinds"},
+		"a built release":     {tree: built, pin: handPin(), says: "something else with --version"},
 		"a release not there": {tree: sourceTree(), pin: strings.Replace(handPin(), "0.8.0", "0.7.0", 1), says: "0.7.0"},
 		"a folder":            {tree: sourceTree(), pin: onePin(`"name":"fixture-parent","source":"book"`, `"part:base"`), says: "already there"},
 		"a pin refused":       {tree: sourceTree(), pin: "x", says: "is not written over"},

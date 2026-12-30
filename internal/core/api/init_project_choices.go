@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -81,8 +82,8 @@ func summarySection(f ProjectInit, book model.Book, tools map[string]plugin.Tool
 		lines = slices.Insert(lines, 2, sayCount(unserved, "is bound to a tool at a target its plugin doesn't serve, so no tool enforces it", "are bound to a tool at a target its plugin doesn't serve, so no tool enforces them"))
 	}
 	if n := project.UndecidedRules(book, scopes...); n > 0 {
-		where := "with --kinds"
-		// over a pin that stays, and on a move, --kinds that differs is refused
+		where := "with --tags, as kind:<name>"
+		// over a pin that stays, and on a move, --tags that differs is refused
 		if f.kept || f.moved != nil {
 			where = "in the tags of " + projectPinPath + ", as kind:<name>"
 		}
@@ -109,4 +110,42 @@ func boundUnserved(r model.Rule, tools map[string]plugin.Tool) bool {
 		bound = true
 	}
 	return bound
+}
+
+// tagsBring is a line for each tag of the form's pin that no project follows by
+// itself, naming the rules that apply with it and not without it, active or on
+// trial, as tags add names them.
+func tagsBring(f ProjectInit, book model.Book, say func(string) string) []string {
+	tags := f.tags()
+	var always []string
+	for _, l := range book.Structure.Layers {
+		if l.Slug != project.BaseLayer {
+			continue
+		}
+		for _, p := range l.Parts {
+			always = append(always, model.DeclaredTags([]string{p.Slug}, nil)...)
+		}
+	}
+	applies := func(scopes []project.Scope, r model.Rule) bool {
+		return slices.ContainsFunc(scopes, func(s project.Scope) bool { return project.Applies(r, s) })
+	}
+	with := f.scopes(book, tags)
+	var out []string
+	for i, tag := range tags {
+		if slices.Contains(always, tag) {
+			continue
+		}
+		without := f.scopes(book, slices.Delete(slices.Clone(tags), i, i+1))
+		var ids []string
+		for _, r := range book.Rules {
+			if (r.Status == model.Active || r.Status == model.Trial) && applies(with, r) && !applies(without, r) {
+				ids = append(ids, string(r.ID))
+			}
+		}
+		if len(ids) > 0 {
+			slices.Sort(ids)
+			out = append(out, say(tag+" brings: "+strings.Join(ids, ", ")))
+		}
+	}
+	return out
 }

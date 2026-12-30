@@ -40,7 +40,7 @@ func TestACheckThatEndsEarlyHidesAListedName(t *testing.T) {
 	// a project whose release was fetched, with a name in a records file
 	records := func(t *testing.T) *journalProcess {
 		t.Helper()
-		j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+		j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 		if code := j.run(); code != exit.Done {
 			t.Fatalf("init ends %d\n%s", code, j.told())
 		}

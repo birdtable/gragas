@@ -1,0 +1,3 @@
+kind: Changed
+body: A rulebook may hold `terms.jsonl`. A rulebook that holds it asks for this version of gragas or later as its `min_engine`.
+time: 2026-12-28T18:30:00Z

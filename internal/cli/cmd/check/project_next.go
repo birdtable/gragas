@@ -1,6 +1,9 @@
 package check
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -23,12 +26,17 @@ func nextOrder() []nextRow {
 		{model.CauseNoFiles, "git add the project's files", "the names, the counts and the file sets are read over the files git tracks"},
 		{model.CauseBase, "fetch the base ref, or set base-ref (GRAGAS_BASE_REF) to one this clone has", "the counts are held against the merge base"},
 		{model.CausePlugin, "gragas version", "a plugin that was not run judges nothing"},
+		{model.CauseBuild, "install the project's packages", "the installed files are held to the release where they lie"},
+		{model.CauseVersion, "install each tool the ending names at a version its plugin serves, or take a release of the plugin that serves it", "a tool outside its plugin's versions may judge in another way"},
+		{model.CausePlaced, "mend what the ending says of each placed file and its line", "a placed rule holds only where its tool loads the file"},
+		{model.CauseTaskfile, "write the Taskfile line the ending names as it says", "no tier is judged from a file that is not read"},
 		{model.CauseTool, "gragas tools", "the tool rows are judged by the tools themselves"},
 		{model.CauseNamesList, "set names-file (GRAGAS_NAMES_FILE) to a private file this account can read", "the names check reads its list first"},
 		{model.CauseText, "fix the text the ending names: it must be there, readable, under 8 MiB, owned by this account and not writable by others", "the names check reads the texts named"},
 		{model.CauseFile, "make each file the ending names readable and under 8 MiB, or take it out of the change", "a file that was not counted may hold a new line"},
 		{model.CauseBaseCopy, "take the counted lines out of each file the ending names: its copy at the merge base is past 8 MiB and could not be counted", "a counted line cannot be told from an old one without that copy"},
 		{model.CauseConfig, "write the config the ending names as YAML that parses, with a set of linters that can be listed", "the linters it switches off are held against the merge base"},
+		{model.CauseFolders, "name the folders that hold the project's scripts in check_folders of the checks file", "a script is asked for a caller only in those folders"},
 	}
 }
 
@@ -38,6 +46,9 @@ func nextOrder() []nextRow {
 // first says the line: its own, or the cause's. A row with no cause is the tool
 // cause, as every row was before the cause was set.
 func nextOf(p model.ProjectCheck) (next, because string) {
+	if add := addThem(p.Unjudged()); add != "" {
+		return add, ""
+	}
 	held := map[model.GateCause]bool{}
 	own := map[model.GateCause]string{}
 	for _, n := range p.Unjudged() {
@@ -72,6 +83,24 @@ func nextOf(p model.ProjectCheck) (next, because string) {
 		return line, because
 	}
 	return first.next, because
+}
+
+// addThem is the line that adds the files to git, where every row of rows is
+// about a file git does not track, and "" where one is about another thing.
+func addThem(rows []model.NotChecked) string {
+	var files []string
+	for _, n := range rows {
+		if n.Untracked == "" {
+			return ""
+		}
+		if !slices.Contains(files, n.Untracked) {
+			files = append(files, n.Untracked)
+		}
+	}
+	if len(files) == 0 {
+		return ""
+	}
+	return "git add -- " + strings.Join(files, " ") + ", then gragas check"
 }
 
 // ownLine is the line of the row n alone, "" where its cause's line does: a

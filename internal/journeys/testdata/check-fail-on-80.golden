@@ -1,0 +1,18 @@
+$ gragas check --fail-on no-build-installed
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+no rule was checked: the release the lock names is not on this machine
+
+Findings that end the check
+kind                about          what is wrong, and the fix
+no-build-installed  release 1.0.0  .gragas/pin.json:1: rulebook not fetched:
+                                   release 1.0.0 of example from
+                                   https://example.test/example.git is not in
+                                   the releases cache: fetch it with gragas
+                                   fetch --apply
+
+  findings   no rule was checked: the release the lock names is not on this
+  machine
+    gragas fetch --apply
+--- stderr

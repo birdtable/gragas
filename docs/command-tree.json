@@ -325,9 +325,27 @@
     {
       "path": "gragas check",
       "state": "built",
-      "positionals": "",
+      "positionals": "[\u003cproject folder\u003e]",
       "context": "both",
       "flags": [
+        {
+          "name": "ci",
+          "type": "bool",
+          "default": "false",
+          "usage": "fail where the release is not installed, as a CI job has to"
+        },
+        {
+          "name": "fail-on",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "end findings on a kind check only lists (repeatable): see the two lists above"
+        },
+        {
+          "name": "list",
+          "type": "bool",
+          "default": "false",
+          "usage": "list each rule of a project once, with how it is checked"
+        },
         {
           "name": "run-point",
           "type": "string",
@@ -339,6 +357,18 @@
           "type": "bool",
           "default": "false",
           "usage": "Answer in one SARIF document"
+        },
+        {
+          "name": "since",
+          "type": "string",
+          "default": "",
+          "usage": "with --list, list only the rules that stand otherwise than at this ref"
+        },
+        {
+          "name": "try-rulebook",
+          "type": "string",
+          "default": "",
+          "usage": "read this folder's rulebook in the pinned release's place; writes nothing, refused in CI"
         }
       ],
       "exits": [
@@ -576,6 +606,65 @@
       "json_kind": "plan"
     },
     {
+      "path": "gragas decision govern",
+      "state": "built",
+      "positionals": "",
+      "context": "rulebook",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "decision",
+          "type": "string",
+          "default": "",
+          "usage": "The decision it stands on, by its slug"
+        },
+        {
+          "name": "new-value",
+          "type": "string",
+          "default": "",
+          "usage": "Its new value; publishers between commas"
+        },
+        {
+          "name": "setting",
+          "type": "string",
+          "default": "",
+          "usage": "The field of the governance"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
       "path": "gragas decision new",
       "state": "built",
       "positionals": "",
@@ -706,9 +795,16 @@
     {
       "path": "gragas explain",
       "state": "built",
-      "positionals": "\u003cid\u003e | \u003ctool\u003e \u003ckey\u003e | \u003cpath\u003e",
+      "positionals": "\u003cid|path|tool key\u003e",
       "context": "both",
-      "flags": null,
+      "flags": [
+        {
+          "name": "try-rulebook",
+          "type": "string",
+          "default": "",
+          "usage": "read this folder's rulebook in the pinned release's place; writes nothing, refused in CI"
+        }
+      ],
       "exits": [
         {
           "word": "done",
@@ -878,6 +974,12 @@
           "usage": "Where a release is fetched from: the one a project pins, or the one whose plugins are approved"
         },
         {
+          "name": "gragas-checksums",
+          "type": "string",
+          "default": "",
+          "usage": "The checksums.txt of this gragas release, as a file: the lock's gragas row is written from it; without it the row stays as it is"
+        },
+        {
           "name": "import",
           "type": "stringArray",
           "default": "[]",
@@ -894,12 +996,6 @@
           "type": "string",
           "default": "",
           "usage": "What the folder is: project or rulebook"
-        },
-        {
-          "name": "kinds",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "A project: the kinds of its files (comma separated)"
         },
         {
           "name": "language",
@@ -962,12 +1058,6 @@
           "usage": "The slug of the first part"
         },
         {
-          "name": "parts",
-          "type": "stringSlice",
-          "default": "[]",
-          "usage": "A project: the whole list of parts it follows (comma separated); base parts not named are left out"
-        },
-        {
           "name": "places",
           "type": "string",
           "default": "",
@@ -996,6 +1086,12 @@
           "type": "string",
           "default": "base",
           "usage": "base, overlay, companion or fork"
+        },
+        {
+          "name": "tags",
+          "type": "stringSlice",
+          "default": "[]",
+          "usage": "A project: the whole list of its tags, as part:go,kind:cli (comma separated); base parts not named are left out"
         },
         {
           "name": "tools",
@@ -1745,6 +1841,12 @@
           "type": "int",
           "default": "0",
           "usage": "The size guard of this answer, in tokens"
+        },
+        {
+          "name": "try-rulebook",
+          "type": "string",
+          "default": "",
+          "usage": "read this folder's rulebook in the pinned release's place; writes nothing, refused in CI"
         }
       ],
       "exits": [
@@ -2401,7 +2503,14 @@
       "state": "built",
       "positionals": "",
       "context": "project",
-      "flags": null,
+      "flags": [
+        {
+          "name": "try-rulebook",
+          "type": "string",
+          "default": "",
+          "usage": "read this folder's rulebook in the pinned release's place; writes nothing, refused in CI"
+        }
+      ],
       "exits": [
         {
           "word": "done",
@@ -2454,7 +2563,7 @@
           "code": 6
         }
       ],
-      "json_kind": "plan"
+      "json_kind": "tags"
     },
     {
       "path": "gragas tags add",
@@ -2587,6 +2696,12 @@
           "type": "bool",
           "default": "false",
           "usage": "In a project, replace a changed placed file by the release's, after a yes at a terminal"
+        },
+        {
+          "name": "gragas-checksums",
+          "type": "string",
+          "default": "",
+          "usage": "The checksums.txt of this gragas release, as a file: the lock's gragas row is written from it; without it the row stays as it is"
         },
         {
           "name": "publisher",

@@ -1,0 +1,3 @@
+kind: Fixed
+body: check names a checker that has no file, the folder and both ways out, in place of a prove that refuses it.
+time: 2026-12-28T12:05:00Z

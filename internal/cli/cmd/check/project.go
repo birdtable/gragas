@@ -31,10 +31,41 @@ func runPointOf(cmd *cobra.Command) (model.RunPoint, error) {
 	return model.RunPoint(v), nil
 }
 
+// ciFlag says the run is a CI job's. It is typed, and read from no variable.
+const ciFlag = "ci"
+
+// runOf is what the command line says of a project's check.
+func runOf(cmd *cobra.Command) (kit.CheckRun, error) {
+	at, err := runPointOf(cmd)
+	if err != nil {
+		return kit.CheckRun{}, err
+	}
+	ci, err := cmd.Flags().GetBool(ciFlag)
+	if err != nil {
+		return kit.CheckRun{}, fmt.Errorf("read ci flag: %w", err)
+	}
+	since, err := cmd.Flags().GetString(sinceFlag)
+	if err != nil {
+		return kit.CheckRun{}, fmt.Errorf("read since flag: %w", err)
+	}
+	failOn, err := failOnOf(cmd)
+	if err != nil {
+		return kit.CheckRun{}, err
+	}
+	return kit.CheckRun{At: at, CI: ci, Since: since, FailOn: failOn}, nil
+}
+
+// listing is whether the run lists the rules, and the kinds it named with
+// --fail-on, which the line to the findings repeats.
+type listing struct {
+	asked  bool
+	failOn []model.GateKind
+}
+
 // runProject ends check below a pin on what the core found: not ready when a
 // tool with bindings could not be asked (whatever else was found), findings
 // when one of them fails it (S40), otherwise done with the findings listed.
-func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err error) int {
+func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err error, list listing) int {
 	switch {
 	case err != nil:
 		return notReady(s, err)
@@ -49,12 +80,25 @@ func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err err
 		what = unjudged(p) + "; " + what
 	}
 	end := kit.Ending{Word: word, What: what}
+	if p.NotInstalled != nil {
+		end.Next = p.NotInstalled.Next
+	}
 	if word == model.NotReady {
 		var because string
 		end.Next, because = nextOf(p)
 		if because != "" {
 			end.What += "; " + because
 		}
+	}
+	if s.JSON() && list.asked {
+		if p.Listed != nil {
+			doc, err := coreapi.RulesDocument(p)
+			if err != nil {
+				return s.End(kit.Ending{Word: model.Failed, What: "the rules could not be listed: " + err.Error(), Steps: model.StepsOf(err)})
+			}
+			s.Encoded(doc)
+		}
+		return s.End(end) // draws nothing under --json
 	}
 	if s.JSON() {
 		s.Document(coreapi.ProjectDocOf(p, word))
@@ -69,11 +113,31 @@ func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err err
 		return s.End(end) // on standard error under --sarif
 	}
 	end.Lead = projectLead(p)
+	if list.asked {
+		end.Lead = listedLead(p.Listed, narrowed(p))
+		if word == model.Findings {
+			// the list shows no finding, so the line that does is named
+			end.Next = findingsLine(list.failOn)
+		}
+	}
 	return s.End(end)
 }
 
-// projectSaid is the sentence beside the closing word.
+// projectSaid is the sentence beside the closing word. One that found nothing
+// installed begins with that, and one that checked no rule counts nothing.
 func projectSaid(p model.ProjectCheck) string {
+	switch missing := p.NotInstalled; {
+	case missing == nil:
+		return countsSaid(p)
+	case missing.NoRule:
+		return missing.Said
+	default:
+		return missing.Said + "; " + countsSaid(p)
+	}
+}
+
+// countsSaid is what a check counted.
+func countsSaid(p model.ProjectCheck) string {
 	said := fmt.Sprintf("%s, %s exempt, %s not checked, %s not judged", model.Plural(len(p.Findings), "finding"), model.Count(len(p.Exempt)),
 		model.Count(len(p.NotChecked)), model.Count(p.NotJudged()))
 	if n, must := p.Left(false); n > 0 {
@@ -127,23 +191,11 @@ func unjudged(p model.ProjectCheck) string {
 // checks hold, the exempt rows, each row that says something was not checked, then
 // what the project's own settings add to the files a release places.
 func projectLead(p model.ProjectCheck) []model.Block {
-	var out []model.Block
-	var ends, listed []model.GateFinding
-	for _, f := range p.Findings {
-		if f.Fails() {
-			ends = append(ends, f)
-		} else {
-			listed = append(listed, f)
-		}
+	out := kit.Tried(p.Unreleased)
+	if p.NotInstalled != nil {
+		out = append(out, model.Note{Text: p.NotInstalled.Said})
 	}
-	if len(ends) > 0 {
-		out = append(out, model.Heading{Text: "Findings that end the check"})
-		out = append(out, pasted(ends)...)
-	}
-	if len(listed) > 0 {
-		out = append(out, model.Heading{Text: "Listed only"})
-		out = append(out, pasted(listed)...)
-	}
+	out = append(out, findingBlocks(p.Findings)...)
 	out = append(out, kit.HeldBlocks(p.ProjectChecks)...)
 	out = append(out, recordedBlocks(p.Recorded)...)
 	if len(p.FileSets) > 0 {
@@ -179,6 +231,29 @@ func projectLead(p model.ProjectCheck) []model.Block {
 			items[i] = fmt.Sprintf("%s: %d, %d with no waiver", r.Rule, r.Count, r.Uncited)
 		}
 		out = append(out, model.Heading{Text: "Suppressions by rule"}, model.List{Items: items})
+	}
+	return out
+}
+
+// findingBlocks lists the findings that end the check, then those it only
+// lists.
+func findingBlocks(found []model.GateFinding) []model.Block {
+	var out []model.Block
+	var ends, listed []model.GateFinding
+	for _, f := range found {
+		if f.Fails() {
+			ends = append(ends, f)
+		} else {
+			listed = append(listed, f)
+		}
+	}
+	if len(ends) > 0 {
+		out = append(out, model.Heading{Text: "Findings that end the check"})
+		out = append(out, pasted(ends)...)
+	}
+	if len(listed) > 0 {
+		out = append(out, model.Heading{Text: "Listed only"})
+		out = append(out, pasted(listed)...)
 	}
 	return out
 }
@@ -226,4 +301,12 @@ func pasted(found []model.GateFinding) []model.Block {
 		}
 	}
 	return append([]model.Block{gateTable(rows)}, under...)
+}
+
+// narrowed is what the list of p is narrowed to, zero for the whole list.
+func narrowed(p model.ProjectCheck) model.ListedSince {
+	if p.ListedSince == nil {
+		return model.ListedSince{}
+	}
+	return *p.ListedSince
 }

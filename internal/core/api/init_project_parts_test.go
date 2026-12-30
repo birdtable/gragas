@@ -32,10 +32,10 @@ func TestInitMovesThePartsOfASetUpProject(t *testing.T) {
 	}
 	before := heldFiles(t, w, root)
 	f.Parts, f.Moves = []string{"base", "std"}, true
-	if _, moves := coreapi.PartsToMove(w.Ports(), root, f.Parts); !moves {
+	if _, moves := coreapi.PartsToMove(w.Ports(), root, f.Parts, nil, nil); !moves {
 		t.Fatal("new parts are no move")
 	}
-	if _, moves := coreapi.PartsToMove(w.Ports(), root, []string{"base"}); moves {
+	if _, moves := coreapi.PartsToMove(w.Ports(), root, []string{"base"}, nil, nil); moves {
 		t.Fatal("the pin's own parts are a move")
 	}
 	other := f
@@ -189,5 +189,33 @@ func TestAMoveOfThePartsKeepsThePublishers(t *testing.T) {
 	added, _ := strings.CutPrefix(heldFiles(t, w, root)[format.ProjectHistoryFile], before[format.ProjectHistoryFile])
 	if !strings.Contains(added, "publisher:birch check:no-dots") {
 		t.Errorf("the history gained\n%s", added)
+	}
+}
+
+// TestAMoveOfThePartsSaysWhichTagsStay: a move that names parts alone says in
+// the plan which tags of other dimensions stay, and the pin keeps them.
+// Risk: a person who reads the list as whole and thinks a kind is gone.
+func TestAMoveOfThePartsSaysWhichTagsStay(t *testing.T) {
+	t.Parallel()
+	w, _, f := placingWorld(t, placingReleaseOf(t, withKinds(t)))
+	root := w.Seed("proj", map[string]string{})
+	hosted(w, root)
+	f.Parts, f.Kinds = []string{"base", "std"}, []string{"go"}
+	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
+		t.Fatalf("set up ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
+	}
+	f.Parts, f.Kinds, f.Moves = []string{"base"}, nil, true
+	out, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
+	if !ok {
+		t.Fatalf("no plan: %+v", out)
+	}
+	if said := out.Plan.Sections[0].Lines; !slices.Contains(said, "its other tags stay: kind:go") {
+		t.Errorf("the plan says\n%s", strings.Join(said, "\n"))
+	}
+	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
+		t.Fatalf("ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
+	}
+	if pin := heldFiles(t, w, root)[".gragas/pin.json"]; !strings.Contains(pin, `"kind:go"`) || strings.Contains(pin, `"part:std"`) {
+		t.Errorf("the pin is %s", pin)
 	}
 }

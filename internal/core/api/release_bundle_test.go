@@ -8,13 +8,11 @@ import (
 	"path"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/proof"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
@@ -109,7 +107,7 @@ func fixtureFiles(t *testing.T, change map[string]string) map[string]string {
 // HEAD, the files it holds are the tracked ones.
 func fixtureWorldOf(t *testing.T, dir string, change map[string]string, repo porttest.Repo) (*porttest.World, model.Root) {
 	t.Helper()
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
 		"v3/block.schema.json", "v3/checker.schema.json",
@@ -183,51 +181,6 @@ func TestABundleIsTheSameFromTwoFolders(t *testing.T) {
 	}
 }
 
-// TestTheBundleHoldsCheckerCodeAtTheDigestOfItsFolder: the base fixture's
-// checker code, assembled from two folders, is one record, under its
-// publisher, at the digest of its folder's files.
-func TestTheBundleHoldsCheckerCodeAtTheDigestOfItsFolder(t *testing.T) {
-	t.Parallel()
-	one, _ := fixtureAssembled(t, "one/repo", true)
-	two, _ := fixtureAssembled(t, "two/deeper/repo", true)
-	if !reflect.DeepEqual(one.Code, two.Code) {
-		t.Errorf("the checker code from one/repo is %+v, from two/deeper/repo %+v; want the same", one.Code, two.Code)
-	}
-	const folder = "checkers/wrapcheck-plugin/"
-	var code []model.File
-	for p, s := range filesBelow(t, fixtureBase) {
-		if rest, ok := strings.CutPrefix(p, folder); ok {
-			code = append(code, model.File{Path: rest, Data: []byte(s)})
-		}
-	}
-	d, err := release.CodeDigest(code)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(one.Code) != 1 || one.Code[0].Name != "wrapcheck-plugin" || one.Code[0].Publisher != "alex" || one.Code[0].Digest != d || !release.IsDigest(d) {
-		t.Errorf("control: the fixture's checker code is %+v; want wrapcheck-plugin by alex at %s, the digest of its %d files", one.Code, d, len(code))
-	}
-}
-
-// TestUnreviewedCheckerCodeIsRefused: the base fixture requires a
-// second reviewer of checker code, and its history reviews wrapcheck-plugin at
-// the digest of its files, so the release refuses nothing of its checker code.
-// Add a file to the artifact and the review is of other code: the release is
-// refused naming the artifact and the reason. The assembly carries the
-// refusal, so the release still assembles.
-func TestUnreviewedCheckerCodeIsRefused(t *testing.T) {
-	t.Parallel()
-	clean, _ := fixtureAssembled(t, "repo", true)
-	if len(clean.Refusals) != 0 || len(clean.Code) != 1 || !slices.Equal(clean.Code[0].ReviewedBy, []string{"sam"}) {
-		t.Fatalf("control: the fixture's refusals are %v and its checker code %+v; want none, and wrapcheck-plugin reviewed by sam", clean.Refusals, clean.Code)
-	}
-	more := map[string]string{"checkers/wrapcheck-plugin/wrap.go": "package wrap\n"}
-	b, _ := fixtureAssembledIn(t, "repo", true, more, porttest.Repo{})
-	if len(b.Refusals) != 1 || b.Refusals[0].Subject != "checker code wrapcheck-plugin" || !strings.Contains(b.Refusals[0].Why, "requires a second reviewer") {
-		t.Fatalf("the grown artifact's refusals are %v; want the one of wrapcheck-plugin, unreviewed", b.Refusals)
-	}
-}
-
 // TestAnUnreleasedBundleSaysSo: a working build is written released false, a
 // release true, and nothing else of the two differs.
 func TestAnUnreleasedBundleSaysSo(t *testing.T) {
@@ -292,23 +245,6 @@ func TestARuleOnTrialListsTheReleasesThatShippedItSo(t *testing.T) {
 	alone, _ := fixtureAssembled(t, "repo", true)
 	if got, want := alone.TrialShipped["go.errors.3"], []string{"1.2.0"}; !slices.Equal(got, want) {
 		t.Errorf("control: with no previous list go.errors.3 shipped on trial in %q; want %q", got, want)
-	}
-}
-
-// TestARenumberedRuleOnTrialKeepsItsCount: the releases the previous bundle
-// lists under an id the rule had before are counted with its own, each once
-// and in release order. Risk: a project told a rule's trial has just begun.
-func TestARenumberedRuleOnTrialKeepsItsCount(t *testing.T) {
-	t.Parallel()
-	const file, id = "language/go/rules/errors.yaml", "  - id: go.errors.3\n"
-	rules := filesBelow(t, fixtureBase)[file]
-	if !strings.Contains(rules, id) {
-		t.Fatalf("%s no longer holds go.errors.3", file)
-	}
-	b := shippedAssembled(t, map[model.RuleID][]string{"go.errs.3": {"1.0.0", "1.1.0"}, "go.errors.3": {"1.1.0"}},
-		map[string]string{file: strings.Replace(rules, id, id+"    aliases: [go.errs.3]\n", 1)})
-	if got, want := b.TrialShipped["go.errors.3"], []string{"1.0.0", "1.1.0", "1.2.0"}; !slices.Equal(got, want) {
-		t.Errorf("go.errors.3 shipped on trial in %q; want %q", got, want)
 	}
 }
 

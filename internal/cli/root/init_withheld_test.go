@@ -19,7 +19,7 @@ import (
 // an ending that says done.
 func TestInitWithALineWithheldWritesNothing(t *testing.T) {
 	t.Parallel()
-	project := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base"}
+	project := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base"}
 	rulebook := []string{"--kind", "rulebook", "--name", "demo", "--owner", "team-a"}
 	for name, c := range map[string]struct {
 		made   func(t *testing.T, args ...string) *journalProcess
@@ -138,7 +138,7 @@ func TestAPickerWithALineWithheldAsksForThePartsByName(t *testing.T) {
 			t.Errorf("read %d fails: the numbers are asked for under %q", at, shown)
 		case asked(j, typed):
 			byName++
-			if len(shown) > 0 || !strings.Contains(text, "--parts std") || !strings.Contains(strings.Join(j.sc.diag.Said, "\n"), "the parts are not listed: the names file could not be read") {
+			if len(shown) > 0 || !strings.Contains(text, "--tags part:std") || !strings.Contains(strings.Join(j.sc.diag.Said, "\n"), "the parts are not listed: the names file could not be read") {
 				t.Errorf("read %d fails: %q is shown; want none, why, and the part typed in the line to apply:\n%s", at, shown, text)
 			}
 		}
@@ -160,8 +160,8 @@ func TestInitWithAnAnswersLineWithheldWritesNothing(t *testing.T) {
 	t.Parallel()
 	const line, numbers = "7 is not a number of the list", "The numbers of the parts to follow"
 	run := func(at int) (j *journalProcess, code, reads int) {
-		j = kindsInit(t, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--kinds", "go")
-		j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"", "7", "2", "y"}})
+		j = kindsInit(t, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0")
+		j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"", "7", "2", "kind:go", "y"}})
 		j.sc.out.SeedOutside(namesAt(), "elsewhere\n")
 		j.p.Config.NamesFile, j.p.World.Owned = namesAt(), onceUnread{j.p.World.Owned, at, &reads}
 		code = j.run()

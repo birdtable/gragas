@@ -29,7 +29,7 @@ func TestAProveNamesAnEntryWithoutItsLogin(t *testing.T) {
 		} {
 			t.Run(strings.Join(append(slices.Clone(mode), name), " "), func(t *testing.T) {
 				t.Parallel()
-				r := provingRules(t, strings.NewReplacer("key: wrap-errors", "key: "+c.key, "pair_path: errors.go", "pair_path: "+c.path), mode...)
+				r := provingRules(t, strings.NewReplacer(`"entry":"wrap-errors"`, `"entry":"`+c.key+`"`, `"pair_path":"errors.go"`, `"pair_path":"`+c.path+`"`), mode...)
 				_, said := saidIn(t, r, "elsewhere\n")
 				if strings.Contains(said, "zq12pw") || !strings.Contains(said, c.want) {
 					t.Errorf("want %q and no password:\n%s", c.want, said)
@@ -96,7 +96,7 @@ func TestAReleaseThatCannotBeReadIsSaidWithoutItsLogin(t *testing.T) {
 			j.p.Config.NamesFile = "/names"
 		}
 		s, cmd := &session{p: j.p}, &cobra.Command{Use: "init"}
-		cmd.Flags().StringSlice("parts", nil, "the parts to follow")
+		cmd.Flags().StringSlice("tags", nil, "the tags to follow")
 		parts := s.askParts(t.Context(), cmd, initFlags{}, func(initFlags, []string) (coreapi.ProjectChoices, error) {
 			return coreapi.ProjectChoices{}, errors.New(c.why)
 		})

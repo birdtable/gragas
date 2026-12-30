@@ -44,11 +44,12 @@ const (
 	aliasFloor  = 64 << 10
 )
 
-// ErrSyntax marks a document that is not readable YAML.
+// ErrSyntax marks a document that cannot be read. Its word is the one a refusal
+// of a YAML document starts with; a JSON document's starts with its Detail.
 var ErrSyntax = errors.New("yaml")
 
-// SyntaxError is a document that is not readable YAML: Detail says where and
-// why, with no prefix, for a person. It matches ErrSyntax.
+// SyntaxError is a document that cannot be read, YAML or JSON: Detail says where
+// and why, with no prefix, for a person. It matches ErrSyntax.
 type SyntaxError struct {
 	Detail string
 	// Line is the line the refusal is at, 0 when it is not known apart from
@@ -58,6 +59,10 @@ type SyntaxError struct {
 	// format and args are what Detail was made of, for Said.
 	format string
 	args   []any
+	// json is whether the document is JSON by its name, as ParseJSON's is.
+	json bool
+	// kind is an error it matches beside ErrSyntax, nil for none.
+	kind error
 }
 
 // docWord is a word of the document that a Detail writes out as it was read.
@@ -117,10 +122,23 @@ func changesAWord(text string, say func(string) string) bool {
 	return false
 }
 
-func (e *SyntaxError) Error() string { return ErrSyntax.Error() + ": " + e.Detail }
+func (e *SyntaxError) Error() string { return e.prefix() + e.Detail }
 
-// Is makes a SyntaxError match ErrSyntax.
-func (e *SyntaxError) Is(target error) bool { return target == ErrSyntax }
+// ErrorSaid is Error with say laid on the words of the document, as Said lays it.
+func (e *SyntaxError) ErrorSaid(say func(string) string) string { return e.prefix() + e.Said(say) }
+
+// prefix is what stands before Detail: the kind of document, for a YAML one.
+func (e *SyntaxError) prefix() string {
+	if e.json {
+		return ""
+	}
+	return ErrSyntax.Error() + ": "
+}
+
+// Is makes a SyntaxError match ErrSyntax and its kind.
+func (e *SyntaxError) Is(target error) bool {
+	return target == ErrSyntax || e.kind != nil && target == e.kind
+}
 
 // Unwrap is the parser's own error under it, if any.
 func (e *SyntaxError) Unwrap() error { return e.err }
@@ -198,7 +216,7 @@ func decodeOne(data []byte) (*yaml.Node, error) {
 // an untagged scalar key as its text.
 type converter struct {
 	budget, left, alias int
-	textKeys            bool
+	textKeys, merges    bool
 }
 
 func (c *converter) convert(n *yaml.Node, depth int) (any, error) {
@@ -256,10 +274,15 @@ func (c *converter) convertSeq(n *yaml.Node, depth int) (any, error) {
 // convertMap converts a mapping node to a Map, keeping key order and lines.
 func (c *converter) convertMap(n *yaml.Node, depth int) (any, error) {
 	m := NewMap(n.Line)
+	var merged []*yaml.Node
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		kn, vn := n.Content[i], n.Content[i+1]
 		if kn.Tag == "!!merge" {
-			return nil, syntax("line %d: merge keys (<<) are not supported; write the keys out", kn.Line)
+			if !c.merges {
+				return nil, syntax("line %d: merge keys (<<) are not supported; write the keys out", kn.Line)
+			}
+			merged = append(merged, vn)
+			continue
 		}
 		if err := keyKind(kn); err != nil {
 			return nil, err
@@ -281,7 +304,25 @@ func (c *converter) convertMap(n *yaml.Node, depth int) (any, error) {
 		}
 		m.Set(ks, v, kn.Line)
 	}
-	return m, nil
+	// after the mapping's own keys, which win
+	return m, c.mergeAll(m, merged, depth+1)
+}
+
+// mergeAll lays into m each value of a merge key, in their order.
+func (c *converter) mergeAll(m *Map, merged []*yaml.Node, depth int) error {
+	for _, vn := range merged {
+		if vn.Kind == yaml.AliasNode && vn.Alias.Kind == yaml.SequenceNode {
+			return syntaxAt(vn.Line, "go-task does not merge an alias of a list; write the list out, as <<: [*a, *b]")
+		}
+		v, err := c.convert(vn, depth)
+		if err != nil {
+			return err
+		}
+		if err := merge(m, v, vn.Line); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // keyShown is a key that is no string, as its refusal names it. A mapping or a
@@ -459,6 +500,17 @@ func parseFloat(s string) (float64, error) {
 // mark at the start, with comment lines read as content; a caller
 // holding the bytes beside the nodes would find another place than the parser.
 func utf8Only(data []byte) error {
+	if err := utf8Text(data); err != nil {
+		return err
+	}
+	if strings.Contains(strings.TrimPrefix(string(data), "\xEF\xBB\xBF"), "\xEF\xBB\xBF") {
+		return syntax("a byte order mark is allowed once, at the start of the document; remove the other")
+	}
+	return nil
+}
+
+// utf8Text refuses data that is not UTF-8 text.
+func utf8Text(data []byte) error {
 	text := string(data)
 	switch {
 	case strings.HasPrefix(text, "\xFE\xFF"), strings.HasPrefix(text, "\xFF\xFE"), strings.HasPrefix(text, "\x00\x00\xFE\xFF"):
@@ -467,9 +519,6 @@ func utf8Only(data []byte) error {
 		return syntax("the document holds a NUL byte, so it is not UTF-8 text; write it as UTF-8")
 	case strings.ToValidUTF8(text, "") != text:
 		return syntax("the document is not valid UTF-8; write it as UTF-8")
-	}
-	if strings.Contains(strings.TrimPrefix(text, "\xEF\xBB\xBF"), "\xEF\xBB\xBF") {
-		return syntax("a byte order mark is allowed once, at the start of the document; remove the other")
 	}
 	return nil
 }

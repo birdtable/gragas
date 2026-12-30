@@ -8,6 +8,8 @@ import (
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/go-sql/load"
 	"github.com/duckdb/duckdb-go/v2"
+
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // unsaidError is a failed load in words of this package's own: the failure's
@@ -17,6 +19,8 @@ type unsaidError struct {
 	where string
 	why   string
 	err   error
+	// unplaced is whether where names a table alone, with no file and no line.
+	unplaced bool
 }
 
 // Error names the lines, and says why in the words of a known kind, or that
@@ -27,6 +31,9 @@ func (u *unsaidError) Error() string {
 	}
 	return u.where + " was not loaded, since " + u.why + ", and what it holds is not shown"
 }
+
+// Is is whether u matches port.ErrRowUnplaced, which its words do not repeat.
+func (u *unsaidError) Is(target error) bool { return u.unplaced && target == port.ErrRowUnplaced }
 
 // Unwrap is the failure as it came.
 func (u *unsaidError) Unwrap() error { return u.err }

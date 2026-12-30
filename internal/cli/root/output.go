@@ -70,6 +70,10 @@ func (s *session) end(e ending, lead ...model.Block) int {
 	// Every screen follows the banner or the reading line, and the look keeps a
 	// blank line between that and what the screen says.
 	closing = s.screenClosing(given, closing)
+	if s.elsewhere != "" {
+		// after the lead, whose first line names the folders of a tried run
+		lead = append(slices.Clip(lead), model.Note{Text: "The lines this run prints are typed in " + s.elsewhere + ", not in the working folder."})
+	}
 	screen, err := model.NewScreen(append(append([]model.Block{gap()}, lead...), closing)...)
 	if err != nil {
 		return s.die("the run could not draw its ending: %v. %s", err, e.what)

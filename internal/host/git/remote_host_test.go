@@ -541,7 +541,7 @@ func TestTheAgentGoesToTheFetchOfAnSSHSourceAlone(t *testing.T) {
 			t.Errorf("Versions(%s) reached a host, want none there", from)
 		}
 	}
-	if _, err := g.TipFile(t.Context(), host, "withdrawn.yaml"); err == nil {
+	if _, err := g.TipFile(t.Context(), host, git.WithdrawnFile); err == nil {
 		t.Errorf("TipFile(%s) reached a host, want none there", host)
 	}
 	if _, err := g.Fetch(t.Context(), w.src, "v1"); err != nil {

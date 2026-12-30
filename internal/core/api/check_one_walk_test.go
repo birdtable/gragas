@@ -69,7 +69,7 @@ func (r *fileReads) ReadWithin(root model.Root, p string, limit int64, names por
 func pinnedProject(t *testing.T, locked string) (projWorld, model.Root, coreapi.ProjectAsk, map[string]model.Root) {
 	t.Helper()
 	files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
-	w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
+	w, l, a := releaseWorldOf(t, testedIdentity("0.1.0"), "2.5.0", "v1.0.0", files)
 	w.SeedAssets(realContractSchemas(t))
 	w.Seed(releasesCache, nil)
 	a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
@@ -170,7 +170,7 @@ func TestAReleaseChangedAfterItsWalkIsRefusedInTheCheck(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w, root, a, copies := pinnedProject(t, "1.1.0")
-			files := releaseBook(testedAt("0.1.0"), "absent")
+			files := releaseBook(testedIdentity("0.1.0"), "absent")
 			files[format.RulebookFile] = boundBundle(t, "1.1.0", "absent")
 			files[c.at] += c.text // still a bundle the schema takes
 			p := w.Ports()

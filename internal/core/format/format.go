@@ -1,6 +1,6 @@
 // Package format is the format context: it finds a rulebook in a repository
 // and reads its files into the model (docs/architecture.md section 7.1). This
-// part reads the identity, rulebook.yaml, and the structure, structure.yaml;
+// part finds the folder and reads the identity, rulebook.json;
 // the rules, terms and guides come in later parts. It reaches files only
 // through the Tree port and checks them only through the Schema port, imports
 // no other context (arch.ports.8) and holds no host, address or path of its
@@ -8,7 +8,6 @@
 package format
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"path"
@@ -16,7 +15,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -27,7 +25,8 @@ const NamesNoticeFile = "names check"
 // NamesUnlisted is that notice's words where no names list was given.
 const NamesUnlisted = "the names check did not run: no names list was given; set the names-file key or GRAGAS_NAMES_FILE"
 
-// The two files this part reads, and the schemas that hold them.
+// Two files of the form that is not read, which the loader refuses by name,
+// and the schemas of the identity and the structure.
 const (
 	IdentityFile    = "rulebook.yaml"
 	StructureFile   = "structure.yaml"
@@ -93,7 +92,7 @@ func (f Finding) String() string {
 // of it and what is wrong with it. A book with findings is partial: the
 // identity or the structure that failed is the zero value.
 type Loaded struct {
-	// Dir is the folder of rulebook.yaml, relative to the root, "" for the
+	// Dir is the folder of rulebook.json, relative to the root, "" for the
 	// root itself, slash-separated.
 	Dir string
 	// Book is what was read.
@@ -110,11 +109,6 @@ type Loaded struct {
 	// by that id: the rule a renumber gives a new id, which Sites does not
 	// hold, since it names the rule that kept the id.
 	Clashed map[model.RuleID]Site
-	// Doubled is where the later entry of a source or decision slug written
-	// twice is, by entity (source:<slug>, decision:<slug>): the entry a
-	// renumber of the later rule that took an id gives a slug of its own. Like
-	// Clashed, it is read from the load and written nowhere.
-	Doubled map[string]Site
 	// Held is how many migrated rules the prose lint holds: each statement
 	// that still has the digest its conversion recorded.
 	Held int
@@ -126,33 +120,13 @@ type Loaded struct {
 	// Checkers are the rows of the table of checker code, in name order, in a
 	// book loaded from the tables. Nothing here holds them to the folders.
 	Checkers []model.CheckerRecord
-	// CommittedAt is the line of the committed_generated key in rulebook.yaml,
-	// 0 when the book has none.
-	CommittedAt int
-	// unread is the identity Book was not given, since a pin of it is named
-	// by an address that is not shown (hiddenPins); nil for any other book.
-	unread *model.RulebookIdentity
 	// at is where the subjects of the contract checks stand, for Contracts.
 	at *positions
 }
 
-// Options are what a load is given beyond the repository.
-type Options struct {
-	// Names is the private list of names rule text must not hold; nil turns
-	// the names check off, which the load says in a notice.
-	Names *Names
-	// Statements is the digest of each statement a conversion recorded, by
-	// rule id, which holds a migrated rule from the prose lint until its
-	// statement changes. Nil takes them from the migrate entries
-	// of the history the load reads; only migrate's read-back hands them in,
-	// the ones it has just built, since its history line is not written yet.
-	// Nothing turns the prose lint or the undefined-term check off.
-	Statements map[model.RuleID]model.Digest
-}
-
 // skipped is whether a file's path lies where the go tool does not look for
 // packages: below a folder named testdata, or one whose name starts with "."
-// or "_". A rulebook.yaml there is a fixture or a hidden copy, never the book.
+// or "_". A rulebook there is a fixture or a hidden copy, never the book.
 func skipped(file string) bool {
 	folders := strings.Split(file, "/")
 	for _, f := range folders[:len(folders)-1] {
@@ -229,126 +203,6 @@ func findFolder(tree port.Tree, root model.Root, names ...string) (string, error
 		dir = ""
 	}
 	return dir, fmt.Errorf("%w: %s and %s; keep one", ErrTwoBooks, found[0], found[1])
-}
-
-// Load finds the rulebook in the repository at root and reads its identity and
-// structure. An error is a repository that cannot be read as a rulebook at all
-// (ErrNoBook, ErrTwoBooks, *NotReady, a port failure); a file with something
-// wrong in it is a finding, and the other file is still read. A ctx that ends
-// stops the read before its next file, and the load answers ctx's error,
-// never what it read up to then.
-func Load(ctx context.Context, tree port.Tree, schema port.Schema, root model.Root) (Loaded, error) {
-	return LoadWith(ctx, tree, schema, root, Options{})
-}
-
-// LoadWith is Load with the options. With a names list, every line of every
-// file the load read, and each one's path, is held to it (NamesIn): a load
-// that ends in an error has read no rulebook, so it holds nothing.
-func LoadWith(ctx context.Context, tree port.Tree, schema port.Schema, root model.Root, opts Options) (Loaded, error) {
-	out, err := loadAll(heeding(ctx, tree), schema, root, opts)
-	if cerr := ctx.Err(); cerr != nil {
-		// A refused read may have been read as a finding of its file: the
-		// load stopped, so it answers the stop.
-		return Loaded{}, cerr
-	}
-	return out, err
-}
-
-// loadAll is LoadWith past the context: the load, then the names check.
-func loadAll(tree port.Tree, schema port.Schema, root model.Root, opts Options) (Loaded, error) {
-	s := seeing(tree)
-	out, err := loadBook(s, schema, root, opts)
-	if err != nil {
-		return out, err
-	}
-	for _, f := range s.read() {
-		out.Files = append(out.Files, f.Path)
-	}
-	if opts.Names == nil {
-		return out, nil
-	}
-	literals := Literals(out.Book.Terms)
-	for _, f := range s.read() {
-		out.Findings = append(out.Findings, namesInBook(opts.Names, literals, join(out.Dir, BindingsDir), f.Path, f.Data)...)
-	}
-	return out, nil
-}
-
-// heeded is a tree that reads and lists nothing once its ctx has ended: the
-// load looks at its context before each file, as a person's interrupt during a
-// long read asks.
-type heeded struct {
-	port.Tree
-	ctx context.Context
-}
-
-func heeding(ctx context.Context, tree port.Tree) heeded { return heeded{Tree: tree, ctx: ctx} }
-
-func (h heeded) Read(root model.Root, p string) ([]byte, error) {
-	if err := h.ctx.Err(); err != nil {
-		return nil, err
-	}
-	return h.Tree.Read(root, p)
-}
-
-func (h heeded) List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error) {
-	if err := h.ctx.Err(); err != nil {
-		return nil, err
-	}
-	return h.Tree.List(root, dir, scope)
-}
-
-// loadBook is loadAll past the names check: it reads the files.
-func loadBook(tree port.Tree, schema port.Schema, root model.Root, opts Options) (Loaded, error) {
-	dir, err := Find(tree, root)
-	if err != nil {
-		return Loaded{}, err
-	}
-	out := Loaded{Dir: dir, at: &positions{rules: map[model.RuleID]ref{}}}
-	idFile, stFile := join(dir, IdentityFile), join(dir, StructureFile)
-	id, found, err := readFile(tree, schema, root, idFile, identitySchema, migrations())
-	if err != nil {
-		return out, err
-	}
-	if id != nil && len(found) == 0 {
-		if found = hiddenPins(idFile, id); len(found) > 0 {
-			unread := identityOf(id)
-			out.unread = &unread
-		}
-	}
-	out.Findings = append(out.Findings, found...)
-	if id != nil && len(found) == 0 {
-		out.Book.Identity = identityOf(id)
-		out.CommittedAt = id.KeyLine("committed_generated")
-		if c := out.Book.Identity.CommittedGenerated; len(c) > 0 && !slices.Contains(c, LockFile) {
-			out.Findings = append(out.Findings, Finding{File: idFile, Line: id.KeyLine("committed_generated"),
-				Msg: "committed_generated leaves out " + LockFile + ": a new rule id would reach the book with no lock line, and nothing would tie its line to the book",
-				Fix: "add " + LockFile + " to committed_generated"})
-		}
-		for _, im := range ordered.Maps(id.List("imports")) {
-			out.at.imports = append(out.at.imports, im.KeyLine("parts"))
-		}
-	}
-	st, found, err := readFile(tree, schema, root, stFile, structureSchema, migrations())
-	if err != nil {
-		return out, err
-	}
-	if st != nil {
-		found = slugFindings(stFile, st)
-	}
-	out.Findings = append(out.Findings, found...)
-	if st == nil || len(found) > 0 {
-		return out, nil
-	}
-	out.Book.Structure = structureOf(st)
-	out.Sites = map[string]Site{}
-	out.Clashed = map[model.RuleID]Site{}
-	out.Doubled = map[string]Site{}
-	r := reader{tree: tree, schema: schema, root: root, dir: dir, out: &out, ids: map[model.RuleID]string{}, refs: &[]ref{}, slugs: &[]slugRef{}, cites: &[]citeRef{}, prose: &[]proseItem{}, opts: opts}
-	if opts.Names == nil {
-		out.Notices = append(out.Notices, Finding{File: NamesNoticeFile, Msg: NamesUnlisted})
-	}
-	return out, r.loadRest(out.Book.Structure)
 }
 
 func join(dir, name string) string {

@@ -70,7 +70,7 @@ func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, reads
 			return fmt.Errorf("write %s: %w", file, err)
 		}
 		if _, ok := have[tool]; !ok {
-			line, err := startLine(book, list)
+			line, err := startLine(ctx, p, book, list)
 			if err != nil {
 				return err
 			}
@@ -100,8 +100,8 @@ func listNote(file, what, why string) project.Said {
 
 // startLine says of a list about to be started how many of its entries no rule
 // covers, which is how many findings check will have for it.
-func startLine(book model.Book, list model.Upstream) (string, error) {
-	held, err := link.Derive(book, model.Grid{}, model.Chain{})
+func startLine(ctx context.Context, p port.Ports, book model.Book, list model.Upstream) (string, error) {
+	held, err := ViewStanding(ctx, p, nil, book, model.Grid{}, model.Chain{})
 	if err != nil {
 		return "", fmt.Errorf("derive what is held: %w", err)
 	}

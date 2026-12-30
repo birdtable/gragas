@@ -8,6 +8,8 @@
 # 2026-12-14: the DuckDB driver the store adapter (internal/host/store) links through cgo, with its bindings
 # and one libduckdb build for each shipped platform, and the two modules the driver itself needs
 # (go-viper/mapstructure and google/uuid).
+# 2026-12-28: hatch, whose namelist package reads the hashed names list and looks for its names in a text
+# (internal/core/format), as the push scan does.
 charm.land/bubbles/v2
 charm.land/bubbletea/v2
 charm.land/fang/v2
@@ -24,6 +26,7 @@ github.com/birdtable/go-proc
 github.com/birdtable/go-run
 github.com/birdtable/go-shell
 github.com/birdtable/go-sql
+github.com/birdtable/hatch
 github.com/catppuccin/go
 github.com/charmbracelet/colorprofile
 github.com/charmbracelet/ultraviolet

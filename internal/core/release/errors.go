@@ -125,7 +125,7 @@ func (e *Refused) Masked(mask func(string) string) (string, bool) {
 			if !ok || !syntax.Apart() {
 				return "", false
 			}
-			args[i] = fmt.Sprintf("%v: %s", ordered.ErrSyntax, syntax.Said(mask))
+			args[i] = syntax.ErrorSaid(mask)
 		case int, int64:
 		default:
 			return "", false

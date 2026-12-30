@@ -3,8 +3,12 @@
   "features": [
     "built-results",
     "cache-vars",
+    "compare-unseen",
     "entry-except",
     "files-read",
+    "installed-at",
+    "judges",
+    "members-add",
     "off-entries",
     "pair-trees",
     "quoted-glob",

@@ -9,17 +9,16 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/dev/gate"
+	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // files is a small repository: every registry file with one valid row.
 func files() map[string]string {
 	return map[string]string{
-		gate.Exemptions: `exemptions:
-  - {id: exit, rule: cli.exit.1, path: ".", reason: "the spec needs exit 6", exit: "x/rulebook#34", owner: gate, expires: "2027-03-31"}
-`,
+		gate.Exemptions:             `{"exemptions": [{"id": "exit", "rule": "cli.exit.1", "path": ".", "reason": "the spec needs exit 6", "exit": "x/rulebook#34", "owner": "gate", "expires": "2027-03-31"}]}`,
 		gate.Standins:               "alex  # a person\n",
 		gate.ClosureList:            "# modules\nexample.org/one\nexample.org/two\n",
-		"gate/shared.yaml":          "shared:\n  - capability: lock\n    owner: internal/x\n  - capability: digest\n    owner: internal/digest\n    allow:\n      - {package: internal/journeys, why: \"sums alone\"}\n",
+		gate.Shared:                 `{"shared": [{"capability": "lock", "owner": "internal/x"}, {"capability": "digest", "owner": "internal/digest", "allow": [{"package": "internal/journeys", "why": "sums alone"}]}]}`,
 		"gate/schema/x.json":        "{}\n",
 		gate.Subsets:                `{"subsets": [{"name": "a", "decision": "A61", "allowed": [{"package": "internal/x", "decision": "A61"}]}]}`,
 		gate.ReasonsDir + "/A61.md": "# A61\n",
@@ -84,8 +83,8 @@ func TestAMissingOrEmptyRegistryFileFailsTheGate(t *testing.T) {
 		})
 		t.Run(f+" with no rows", func(t *testing.T) {
 			empty := "# only a comment\n"
-			if stem, ok := strings.CutSuffix(strings.TrimPrefix(f, "gate/"), ".yaml"); ok {
-				empty = stem + ": []\n"
+			if stem, ok := strings.CutSuffix(strings.TrimPrefix(f, "gate/"), ".json"); ok {
+				empty = `{"` + stem + `": []}`
 			}
 			found := gate.Check(inputs(edit(files(), func(m map[string]string) { m[f] = empty }))).Findings
 			fires(t, found, f+": ")
@@ -269,7 +268,7 @@ func TestARowThatBuildsAnotherThingWidensTheSubset(t *testing.T) {
 			if p == gate.Subsets {
 				return []byte(base), nil
 			}
-			if p == gate.Shared {
+			if p == gate.Shared || p == "gate/shared.yaml" {
 				return nil, nil
 			}
 			return []byte("# a decision\n"), nil
@@ -313,11 +312,23 @@ func TestABaseWithNoListIsAReportLine(t *testing.T) {
 	}
 }
 
-// TestTheSharedRowsOnlyShrinkAgainstTheBase: what a row of gate/shared.yaml
+// asJSON is doc, a file written here as YAML, as the JSON the gate reads.
+func asJSON(t *testing.T, doc string) string {
+	t.Helper()
+	parsed, err := ordered.ParseStrict([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ordered.JSON(parsed, -1)
+}
+
+// TestTheSharedRowsOnlyShrinkAgainstTheBase: what a row of gate/shared.json
 // lets in that the base's did not stands on a decision record the base does
 // not hold: a package added to allow, a tests reprieve added or ended on
 // another wait, a row turned back to later. The same file, a narrower one and
-// a widening on a new decision pass.
+// a widening on a new decision pass. The rows are written here as YAML, which
+// reads well, and asJSON makes the file of them. A base that holds them in
+// gate/shared.yaml alone is held to the same.
 func TestTheSharedRowsOnlyShrinkAgainstTheBase(t *testing.T) {
 	const base = `shared:
   - capability: lock
@@ -369,28 +380,44 @@ func TestTheSharedRowsOnlyShrinkAgainstTheBase(t *testing.T) {
 	baseOf := func(p string) ([]byte, error) {
 		switch p {
 		case gate.Shared:
-			return []byte(base), nil
+			return []byte(asJSON(t, base)), nil
 		case gate.ReasonsDir + "/A61.md":
 			return []byte("# A61\n"), nil
 		}
 		return nil, nil
 	}
-	run := func(head string, more map[string]string) []string {
+	oldBaseOf := func(p string) ([]byte, error) {
+		switch p {
+		case gate.Shared:
+			return nil, nil
+		case "gate/shared.yaml":
+			return []byte(base), nil
+		}
+		return baseOf(p)
+	}
+	runTo := func(baseOf func(string) ([]byte, error), head string, more map[string]string) []string {
 		in := inputs(edit(files(), func(m map[string]string) {
-			m[gate.Shared] = head
+			m[gate.Shared] = asJSON(t, head)
 			maps.Copy(m, more)
 		}))
 		in.Base = baseOf
 		return gate.Check(in).Findings
 	}
+	run := func(head string, more map[string]string) []string { return runTo(baseOf, head, more) }
 	for _, c := range cases {
 		t.Run(c.claim, func(t *testing.T) {
 			fires(t, run(c.head, nil), c.want)
+		})
+		t.Run(c.claim+", to a base in YAML", func(t *testing.T) {
+			fires(t, runTo(oldBaseOf, c.head, nil), c.want)
 		})
 	}
 	t.Run("the base's own file passes", func(t *testing.T) {
 		if found := run(base, nil); len(found) != 0 {
 			t.Errorf("the same file failed: %q", found)
+		}
+		if found := runTo(oldBaseOf, base, nil); len(found) != 0 {
+			t.Errorf("the rows of a base in YAML, written as JSON, failed: %q", found)
 		}
 	})
 	t.Run("a row added and a primitive added pass", func(t *testing.T) {
@@ -412,10 +439,10 @@ func TestTheSharedRowsOnlyShrinkAgainstTheBase(t *testing.T) {
 		{"an until that named an issue, put in words, passes", numbered, base},
 	} {
 		t.Run(c.claim, func(t *testing.T) {
-			in := inputs(edit(files(), func(m map[string]string) { m[gate.Shared] = c.head }))
+			in := inputs(edit(files(), func(m map[string]string) { m[gate.Shared] = asJSON(t, c.head) }))
 			in.Base = func(p string) ([]byte, error) {
 				if p == gate.Shared {
-					return []byte(c.base), nil
+					return []byte(asJSON(t, c.base)), nil
 				}
 				return baseOf(p)
 			}
@@ -434,10 +461,10 @@ func TestTheSharedRowsOnlyShrinkAgainstTheBase(t *testing.T) {
 		{"a reprieve's number moved to another number", strings.Replace(numbered, "#1751", "#1752", 1), "the row atomic-write spares its test files until #1752, where the base's reprieve ends on #1751, and names no decision"},
 	} {
 		t.Run(c.claim, func(t *testing.T) {
-			in := inputs(edit(files(), func(m map[string]string) { m[gate.Shared] = c.head }))
+			in := inputs(edit(files(), func(m map[string]string) { m[gate.Shared] = asJSON(t, c.head) }))
 			in.Base = func(p string) ([]byte, error) {
 				if p == gate.Shared {
-					return []byte(numbered), nil
+					return []byte(asJSON(t, numbered)), nil
 				}
 				return baseOf(p)
 			}
@@ -482,6 +509,16 @@ func TestTheSharedRowsOnlyShrinkAgainstTheBase(t *testing.T) {
 	t.Run("a base that cannot be read fails", func(t *testing.T) {
 		in := inputs(files())
 		in.Base = func(string) ([]byte, error) { return nil, fs.ErrPermission }
-		fires(t, gate.Check(in).Findings, "gate/shared.yaml: the base's file could not be read")
+		fires(t, gate.Check(in).Findings, "gate/shared.json: the base's file could not be read")
+	})
+	t.Run("a base whose YAML file cannot be read fails", func(t *testing.T) {
+		in := inputs(files())
+		in.Base = func(p string) ([]byte, error) {
+			if p == "gate/shared.yaml" {
+				return nil, fs.ErrPermission
+			}
+			return baseOf(p + " is not there")
+		}
+		fires(t, gate.Check(in).Findings, "gate/shared.json: the base's gate/shared.yaml could not be read")
 	})
 }

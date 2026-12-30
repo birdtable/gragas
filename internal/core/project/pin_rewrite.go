@@ -24,7 +24,7 @@ func RewritePin(was []byte, p model.Pin) ([]byte, error) {
 	if err := PinWritable("pin.json", was); err != nil {
 		return nil, err
 	}
-	old, _, err := ordered.ParseJSON(was)
+	old, _, err := pinJSON(was)
 	if err != nil {
 		return nil, fmt.Errorf("read the pin: %w", err)
 	}
@@ -45,7 +45,7 @@ type pinWrite struct{ data []byte }
 // readsAsJSON is all pinedit asks of the text here: the pin's reader is the
 // caller's to ask.
 func readsAsJSON(data []byte) error {
-	_, _, err := ordered.ParseJSON(data)
+	_, _, err := pinJSON(data)
 	if err != nil {
 		return fmt.Errorf("read the pin: %w", err)
 	}

@@ -39,7 +39,7 @@ func initRun(t *testing.T, dir, cols string, args ...string) result {
 	t.Helper()
 	env, _ := folders(t)
 	git := journeyGit(t)
-	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+git+"\n")
+	settings, _ := settingsFile(t, settingsText(t, map[string]any{"programs": map[string]string{"git": git}}))
 	env["GRAGAS_CONFIG"] = settings
 	env["COLUMNS"] = cols
 	env["GRAGAS_NAMES_FILE"] = ""
@@ -61,7 +61,7 @@ func initFlags() []string {
 // release has: it ends usage, naming the flag, and fetches and writes nothing.
 func projectUsageFlags() []string {
 	return []string{"--kind", "project", "--rulebook", "demo", "--from", "https://example.test/demo.git", "--version", "1.0.0",
-		"--content-hash", "t2:short", "--parts", "core", "--kinds", "go", "--tools", "stub", "--publisher", "acme"}
+		"--content-hash", "t2:short", "--tags", "part:core,kind:go", "--tools", "stub", "--publisher", "acme"}
 }
 
 // TestInitThenValidateEndsDoneWithZeroRules: in an empty folder init --apply

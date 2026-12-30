@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "rulemap.schema.json",
-  "title": "rulemap/<name>.yaml: the rules of this rulebook and the rules of another that replace them (format v3)",
+  "title": "rulemap/<name>.json: the rules of this rulebook and the rules of another that replace them (format v3)",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "toward", "rows"],

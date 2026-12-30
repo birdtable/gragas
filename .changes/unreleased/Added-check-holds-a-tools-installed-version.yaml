@@ -1,0 +1,11 @@
+kind: Added
+body: >-
+  `gragas check` holds an installed tool to the versions its plugin serves,
+  where the plugin says where a package manager puts the tool. It reads the
+  version from the names of files and folders in the project and starts no
+  program. Where the plugin does not serve the version, no rule of that tool
+  counts as held: with a must rule in play that no waiver or skip clears the
+  check ends not ready, exit 4, and says what to install, and without one it is
+  a finding that ends no check. A version that is not known, and a tool whose
+  plugin gives no path, are each said as not checked and end nothing.
+time: 2026-12-28T11:40:00Z

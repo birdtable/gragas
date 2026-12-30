@@ -107,7 +107,24 @@ const (
 	noFolders = "the checks file names no check_folders, so no script was asked for a caller"
 	noScript  = "no script was judged: "
 	noRace    = "a race run was not checked: "
+
+	noTierTable  = "no tier table is held, so the tiers were not read"
+	noTaskRunner = "no task runner is read"
+	gitlabUnread = GitLabCI + " is not read"
 )
+
+// NobodyEnds says whether the row's reason is one no change to the project
+// takes away: the check is not made, and the run does not end over it.
+func NobodyEnds(n NotChecked) bool {
+	return slices.Contains([]string{noScript + noTierTable, noScript + gitlabUnread, noRace + noTaskRunner}, n.Why)
+}
+
+// NoCheckFolders says n is the row of a script check with no folder to look in.
+func NoCheckFolders(n NotChecked) bool { return n.Why == noFolders }
+
+// GitLabCI is GitLab's CI file at the root, which is read only where the change
+// adds it.
+const GitLabCI = ".gitlab-ci.yml"
 
 // NotMadeAtAll says whether the row of the script or the race check says the
 // whole check was not made, and no part of it.

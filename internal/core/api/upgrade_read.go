@@ -48,6 +48,13 @@ type upgradeRead struct {
 	said     sayer // a word of a stop as it may be said, before it is quoted
 	// say is a word of the plan as the names list lets it be said.
 	say func(string) string
+	// stamp is this build's version, and checksums the text of the named file
+	// of its sums, nil for none.
+	stamp     string
+	checksums []byte
+	// recordOwed says the record of weaker lines lacks a tool of the lock's
+	// release that upgrade can compare, which is work of its own
+	recordOwed bool
 }
 
 // upgradeSource is what the pin's source says now: the versions it lists, and
@@ -78,12 +85,12 @@ func (s upgradeSource) newest() string {
 
 // upgradeGot is what an upgrade read of the two releases: what its plan is
 // made from, the waivers and the files aside, the yes to its checks, the
-// source's word, and the target, read and held.
+// source's word, and the release the lock holds and the target, read and held.
 type upgradeGot struct {
-	in   project.UpgradeInput
-	code codeYes
-	src  upgradeSource
-	to   pinnedRelease
+	in       project.UpgradeInput
+	code     codeYes
+	src      upgradeSource
+	from, to pinnedRelease
 	// place is where the target is installed, for the next lock.
 	place string
 }

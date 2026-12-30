@@ -331,7 +331,7 @@ func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 }
 
 // landingEntryProblems holds every entry of the landing task: a command entry to its cmd and a timeout, and nothing else,
-// a task: entry to the keys the audit's landCallKeys allows: task, silent and timeout. gate/exemptions.yaml excuses the audit's land-rule findings on this
+// a task: entry to the keys the audit's landCallKeys allows: task, silent and timeout. gate/exemptions.json excuses the audit's land-rule findings on this
 // task as known rows, so the audit no longer reads the entries' keys; this does. ignore_error ends task landing at 0 over
 // a red entry (landing begin's refusal of a tree that does not hold origin/main, or a red member), and platforms, if,
 // for, vars or any key go-task adds can skip or weaken an entry so the landing ends at 0 having run nothing.

@@ -70,16 +70,16 @@ var toolPrefix = regexp.MustCompile(`\{\{[^{}]*\}\}/`)
 func ReadRace(in TierInput) RaceRead {
 	i := slices.IndexFunc(in.Sources, func(s Source) bool { return s.Tool == TaskTool })
 	if i < 0 {
-		return RaceRead{Unread: "no task runner is read"}
+		return RaceRead{Unread: noTaskRunner}
 	}
 	c := find(in.Repo, in.Sources[i])
 	if !c.Present {
 		return RaceRead{Unread: "there is no " + c.File}
 	}
-	v, err := ordered.ParseAliased(c.Data)
+	v, err := ordered.ParseTaskfile(c.Data)
 	doc, ok := v.(*ordered.Map)
 	if err != nil || !ok {
-		return RaceRead{Unread: c.File + " cannot be read as a mapping"}
+		return RaceRead{Unread: noMapping(c.File, err)}
 	}
 	t := &tierRun{in: in, file: c.File, data: c.Data, doc: doc, res: &Result{}}
 	if v, ok := doc.Get("set"); ok && noexec(v) {

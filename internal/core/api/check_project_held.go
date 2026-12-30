@@ -106,7 +106,7 @@ func heldIn(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk,
 	var by pluginTools
 	by.book, by.show = book, func(s string) string { return s }
 	plugged, _, _ := by.add(ctx, p.Tree, ask.Plugins, nil, scopeBook(book, units).all, sourcesOf(ask.Readers.Rows))
-	rows, _ := ownCheckRows(ask.Readers.Words.read, p.Tree, l, heldSeat(book, units, ask, ask.Tiers.holdsIn(repo), l.Records.Layout, plugged...), names)
+	rows, _ := ownCheckRows(ask.Readers.Words.read, p.Tree, l, heldSeat(l, book, units, ask, ask.Tiers.holdsIn(repo), plugged...), names)
 	if unread != nil {
 		for i := range rows {
 			rule := rows[i].Rule
@@ -144,14 +144,14 @@ func (r *projectRead) addHeld(ctx context.Context, out *model.ProjectExplained) 
 }
 
 // heldSeat says where a rule stands in the project, for the checks file. byTiers is the rules the tier contract holds.
-func heldSeat(book model.Book, units []unit, ask ProjectAsk, byTiers func(string) bool, own *model.ProjectLayout, plugged ...audit.Source) func(string) project.Seat {
+func heldSeat(l project.Loaded, book model.Book, units []unit, ask ProjectAsk, byTiers func(string) bool, plugged ...audit.Source) func(string) project.Seat {
 	readers := ask.Readers
 	sources := append(sourcesOf(readers.Rows), plugged...)
 	return func(id string) project.Seat {
 		i := slices.IndexFunc(book.Rules, func(r model.Rule) bool { return string(r.ID) == id })
 		switch {
 		case i < 0:
-			return project.Seat{Gone: "the rulebook the pin names has no rule " + id}
+			return project.Seat{Gone: l.BookName() + " has no rule " + id}
 		case book.Rules[i].Status == model.Retired:
 			return project.Seat{Gone: id + " is retired"}
 		}
@@ -159,7 +159,7 @@ func heldSeat(book model.Book, units []unit, ask ProjectAsk, byTiers func(string
 		judged := (r.Status == model.Active || r.Status == model.Trial) && slices.ContainsFunc(units, func(u unit) bool {
 			return u.scope.Applies(r).Verdict == project.InScope
 		})
-		return project.Seat{Outside: !judged, ByTool: byTiers(id) || heldByTool(r, sources, readers.Refused != "", own),
+		return project.Seat{Outside: !judged, ByTool: byTiers(id) || heldByTool(r, sources, readers.Refused != "", l.Records.Layout),
 			Recorded: slices.ContainsFunc(r.Bindings, recordedBinding)}
 	}
 }

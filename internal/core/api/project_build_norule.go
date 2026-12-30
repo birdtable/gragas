@@ -46,7 +46,41 @@ func (o ownSettings) noteNoRule(m plugin.Tool, in projectBooked, packages []plug
 		return line + ", since the project's parts (" + strings.Join(named, ", ") + ") have none"
 	}
 	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
-	to.lacking = append(to.lacking, said(o.say))
+	to.lacking = append(to.lacking, lackingLine{tool: tool, msg: said(o.say)})
+}
+
+// noteNoFile says that no file of m's tool is placed, where a rule of the
+// release binds it and nothing is on, and why. Where the lock holds a file of
+// the tool, it says to take out the lines that run it too.
+func (o ownSettings) noteNoFile(m plugin.Tool, in projectBooked, packages []plugin.BuildPackage, to *toPlace) {
+	tool := m.Tool
+	if len(boundTo(in.book, tool, nil)) == 0 {
+		return
+	}
+	entries := slices.ContainsFunc(packages, func(p plugin.BuildPackage) bool { return len(p.Entries) > 0 })
+	applies := slices.ContainsFunc(boundTo(in.book, tool, nil), func(r model.Rule) bool {
+		return slices.ContainsFunc(in.units, func(u unit) bool { return u.scope.Applies(r).Verdict != project.OutOfScope })
+	})
+	why := "none of the release's rules for it applies here"
+	switch {
+	case anyOn(packages):
+		why = "the pin leaves out every rule of it that is given an entry here"
+	case entries:
+		why = "every entry of it is off"
+	case applies:
+		// it waits for a place, is in a conflict or has a target not covered
+		why = "no rule of it that applies here gives it an entry"
+	}
+	held := slices.ContainsFunc(in.held, func(h model.LockFile) bool { return project.PlacedTool(h.Path) == tool })
+	said := func(say func(string) string) string {
+		line := "no file is placed for " + say(tool) + ": " + why
+		if held {
+			line += "; take the lines that run " + say(tool) + " out of CI and the hooks"
+		}
+		return line
+	}
+	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
+	to.lacking = append(to.lacking, lackingLine{tool: tool, msg: said(o.say)})
 }
 
 // noteNoRuleUnbuilt says of each of tools no rule of which applies in the

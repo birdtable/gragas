@@ -150,7 +150,7 @@ func TestAMountAtALinkInAFolderOfThisAccountsIsRefused(t *testing.T) {
 // judged first.
 func TestANosuidRefusalNeverGetsTheChownFix(t *testing.T) {
 	t.Parallel()
-	p := "/h/.config/gragas/settings.yaml"
+	p := "/h/.config/gragas/settings.json"
 	for _, observed := range []string{
 		p + " is on a file system mounted nosuid",
 		p + " is owned by uid:1001, not by uid:1000, on a file system mounted nosuid",
@@ -220,6 +220,36 @@ func TestTheWalksNosuidRefusalNamesTheMountAndItsFix(t *testing.T) {
 	}
 }
 
+// TestTheWalksFUSERefusalKeepsItsWordsAndNamesTheMountsSetting: go-files
+// refuses a FUSE disk mounted allow_other without default_permissions beside
+// ErrMount, on Linux alone, and no test here can mount one, so the error is
+// made of go-files' words (v0.37.0, trust/mount.go:29 and :239-244). The
+// refusal keeps them whole, what the disk's mounter can change among them, and
+// its fix is MountFix, which names GRAGAS_MOUNTS and the mounts setting.
+// Planted: moveLine asking for another error than ErrMount (red: the fix is
+// the move line).
+func TestTheWalksFUSERefusalKeepsItsWordsAndNamesTheMountsSetting(t *testing.T) {
+	t.Parallel()
+	dir := "/work/cache/gragas"
+	words := dir + " is on a file system FUSE's, mounted allow_other without default_permissions, where the kernel checks no mode and its server lets in whom it likes, " +
+		"and on no mount named as trusted: whoever mounts /work adds default_permissions or drops allow_other, which allow_root sets too " +
+		"(ceph-fuse: fuse_default_permissions = true in ceph.conf; glusterfs: no acl option)"
+	u := &gotrust.Unsafe{Path: dir, Observed: words}
+	bare := Subject{Name: "the state folder", File: "the state folder", Last: Folder, Bare: true, Point: "point this account's state folder there"}
+	for _, s := range []Subject{git(), bare} {
+		r := s.unsafe(dir, u, fmt.Errorf("%w: %w", u, gotrust.ErrMount))
+		if !strings.HasSuffix(r.Observed, words) {
+			t.Errorf("%s: the refusal says %q, want go-files' words whole: %q", s.Name, r.Observed, words)
+		}
+		if !slices.Equal(r.Fix, []string{MountFix}) || !strings.Contains(MountFix, MountsVar) || !strings.Contains(MountFix, "the "+MountsKey+" setting") {
+			t.Errorf("%s: the fix is %q, want MountFix, naming %s and the %s setting", s.Name, r.Fix, MountsVar, MountsKey)
+		}
+		if !r.Unjudged {
+			t.Errorf("%s: the refusal is not unjudged", s.Name)
+		}
+	}
+}
+
 // TestASettingsReadWithAMountGragasCannotTrustIsRefused: a
 // mount of the variable that go-files refuses as an entry refuses the read,
 // naming the variable and the mount, with the variable's fix and never the
@@ -231,16 +261,16 @@ func TestTheWalksNosuidRefusalNamesTheMountAndItsFix(t *testing.T) {
 func TestASettingsReadWithAMountGragasCannotTrustIsRefused(t *testing.T) {
 	t.Parallel()
 	mine, _ := mountsHome(t)
-	file := filepath.Join(mine, "settings.yaml")
-	if err := os.WriteFile(file, []byte("version: 1\n"), 0o600); err != nil {
+	file := filepath.Join(mine, "settings.json")
+	if err := os.WriteFile(file, []byte(`{"version": 1}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if data, err := ReadOwned(file, nil); err != nil || string(data) != "version: 1\n" {
+	if data, err := ReadOwned(file, nil); err != nil || string(data) != `{"version": 1}` {
 		t.Fatalf("a read with no mounts = %q, %v; want the file", data, err)
 	}
 	data, err := ReadOwned(file, []string{mine})
 	if !entriesJudged(t, mine) {
-		if err != nil || string(data) != "version: 1\n" {
+		if err != nil || string(data) != `{"version": 1}` {
 			t.Errorf("a read with a mount go-files does not judge = %q, %v; want the file", data, err)
 		}
 		return

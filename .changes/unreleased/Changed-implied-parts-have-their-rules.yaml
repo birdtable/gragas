@@ -1,0 +1,5 @@
+kind: Changed
+body: >-
+  The rule files and the review file hold a part's rules for every package that has the part, those that have it
+  only because another part implies it too. A part that no package declares and one implies gets its rule file.
+time: 2026-12-28T16:09:11Z

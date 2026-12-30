@@ -41,6 +41,10 @@ type ciTools struct {
 	// manifests the release ships of a tool and why each other was not read.
 	others  map[string]bool
 	shipped func(tool string) ([]plugin.Tool, []error)
+	// judged is what a manifest's wiring.judges is held against.
+	judged toJudge
+	// off are the tools built to no file, which hold no rule CI has to run.
+	off map[string]bool
 }
 
 // commandInCI is the command a CI job runs for tool over the whole tree, ""
@@ -166,32 +170,14 @@ func (c ciTools) kept(tool string) []model.RuleID {
 	return mustHeldBy(c.book, c.inPlay, []string{tool}, orSkipped(noRow, c.skips, c.today))
 }
 
-// unheld is a tool's command that no CI file holds, with the rules open over
-// it and what the look for it read.
-type unheld struct {
-	tool, command string
-	open          []model.RuleID
-	seen          ciSeen
-	called        project.CICalled
-}
-
-// notHeld adds to out what is said of a tool whose step no CI file holds and no
-// waiver clears, and returns the rules whose run in CI is not known. A step
-// held and a waiver stand whatever the folder holds: the module is asked about
-// only here, where a step would be asked for.
-func (c ciTools) notHeld(ctx context.Context, in wiredProject, mask func(string) string, u unheld, out model.ProjectCheck) (model.ProjectCheck, []model.RuleID) {
-	tool, command, open, seen, called := u.tool, u.command, u.open, u.seen, u.called
-	if why := noGoModule(mask(tool), c.manifests[tool], in.repo, in.l.Folder); why != "" {
-		return c.noCommand(ctx, in, mask(tool), why, open, out)
+// asked are the must rules of tool that CI has to run its command for: none
+// where the tool is built to no file or has nothing to judge. A line that holds
+// {table} and stands is held to its place then too.
+func (c ciTools) asked(tool string) []model.RuleID {
+	if c.off[tool] || c.judged.nothing(c.manifests[tool]) != "" {
+		return nil
 	}
-	f := missingStep(mask, tool, command, open, seen, called)
-	// with no workflow gragas reads it is printed and not failed
-	f.Advisory = !slices.ContainsFunc(seen.read, isWorkflow) && len(seen.broken) == 0
-	out.Findings = append(out.Findings, ruleFinding(string(open[0]), f))
-	if f.Advisory {
-		return out, open
-	}
-	return out, nil
+	return c.kept(tool)
 }
 
 // check adds to out, for each tool that holds a must rule in force, whether a
@@ -199,14 +185,17 @@ func (c ciTools) notHeld(ctx context.Context, in wiredProject, mask func(string)
 // and not failed. A tool whose line holds {table} is held to its place besides,
 // whatever its rules, and with none in play too (tabled).
 func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
+	out, unjudged := c.nothingHere(ctx, in, mask, out)
 	places := in.ask.Tiers.table.Wired[string(model.WiringCI)]
 	if len(places) == 0 || in.ask.Readers.Words.Missing() != "" {
+		out.MustNotInCI = unknownMust(out, unjudged)
 		return out
 	}
 	out, unknown := c.unplugged(ctx, in, places, mask, out)
+	unknown = append(unknown, unjudged...)
 	out = c.ofOthers(in, places, mask, out)
 	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
-		must := c.kept(tool)
+		must := c.asked(tool)
 		switch m := c.manifests[tool]; {
 		case takesTable(m):
 			var open []model.RuleID
@@ -278,15 +267,6 @@ func (c ciTools) unplugged(ctx context.Context, in wiredProject, places []string
 		}
 	}
 	return out, unknown
-}
-
-// joinRules is the ids as one list.
-func joinRules(ids []model.RuleID) string {
-	out := make([]string, len(ids))
-	for i, id := range ids {
-		out[i] = string(id)
-	}
-	return strings.Join(out, ", ")
 }
 
 // followedCI is what the steps of the files show of command, and then what the

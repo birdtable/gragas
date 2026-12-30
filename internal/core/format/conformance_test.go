@@ -1,6 +1,7 @@
 package format
 
 import (
+	"context"
 	"encoding/json"
 	"io/fs"
 	"os"
@@ -14,22 +15,25 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// The fixture rulebooks are the conformance suite (S25): the files under
-// internal/host/assets/fixture, embedded in the program and never for use. These
-// tests read them from the source tree, each into a copy of its own in the
-// in-memory world, so no test touches the folder (tests.isolation.1).
+// These tests read the fixture the program embeds. Each reads it into a copy of
+// its own in the in-memory world, so no test touches the folder
+// (tests.isolation.1).
 
 const fixtureDir = "../../host/assets/fixture"
+
+// onDisk is the file or folder at p of the fixtures.
+func onDisk(p string) string { return filepath.Join(fixtureDir, filepath.FromSlash(p)) }
 
 // fixtureFilesOf is every file below fixture/<dir>, by path below it. It fails
 // the test when it finds none, so a loop over it never passes by running nothing.
 func fixtureFilesOf(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	base := os.DirFS(filepath.Join(fixtureDir, dir))
+	base := os.DirFS(onDisk(dir))
 	err := fs.WalkDir(base, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -47,27 +51,12 @@ func fixtureFilesOf(t *testing.T, dir string) map[string]string {
 	return out
 }
 
-// loadFixture is the fixture rulebook dir, read by Load from a copy of it.
-func loadFixture(t *testing.T, dir string) Loaded {
-	t.Helper()
-	w := porttest.NewWorld(t)
-	w.SeedSchemas(schemaNames()...)
-	got, err := load(t, w, w.Seed("repo", fixtureFilesOf(t, dir)))
-	if err != nil {
-		t.Fatalf("Load of fixture/%s: %v", dir, err)
-	}
-	return got
-}
-
 func TestTheBaseAndTheSecondFixtureLoadWithNoFinding(t *testing.T) {
 	t.Parallel()
-	for dir, rules := range map[string]int{"base": 15, "other": 3} {
-		got := loadFixture(t, dir)
-		if len(got.Findings) != 0 {
-			t.Errorf("fixture/%s: %v", dir, got.Findings)
-		}
-		if len(got.Book.Rules) != rules {
-			t.Errorf("fixture/%s holds %d rules, want %d", dir, len(got.Book.Rules), rules)
+	books := fixtureBooks(t)
+	for i, want := range []int{15, 3} {
+		if n := len(books[i].Rules); n != want {
+			t.Errorf("fixture %d holds %d rules, want %d", i, n, want)
 		}
 	}
 }
@@ -105,8 +94,7 @@ func TestEveryFixtureHistoryLineIsCanonicalAndNamesTheLineBeforeIt(t *testing.T)
 	}
 }
 
-// coveredTypes are the types of the rulebook, with the file each one's fields
-// are written in. A field is a row of the coverage table by Type.json_tag.
+// coveredTypes are the types of the rulebook. A field is named Type.json_tag.
 func coveredTypes() []any {
 	return []any{
 		model.RulebookIdentity{}, model.Licences{}, model.Extends{}, model.Import{}, model.Governance{}, model.Tested{},
@@ -117,8 +105,7 @@ func coveredTypes() []any {
 	}
 }
 
-// bookFields are the fields of Book that are lists or maps of the types above,
-// named as the coverage table names them.
+// bookFields are the fields of Book that are lists or maps of the types above.
 func bookFields() []string { return []string{"Book.anchors"} }
 
 // fieldTag is the name a field is written under, "" for one with no name.
@@ -204,19 +191,86 @@ func gaps(books []model.Book) (missing []string, looked int) {
 	return missing, looked
 }
 
+// loadTableBook is the book and the history of the rulebook kept as tables in
+// files, read through the stand-in store.
+func loadTableBook(t *testing.T, files map[string]string) model.Book {
+	t.Helper()
+	w := porttest.NewWorld(t)
+	w.ReadTables(LoadQueries())
+	w.SeedSchemas(schemaNames()...)
+	root := w.Seed("book", files)
+	p := w.Ports()
+	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
+		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
+	}
+	got, err := LoadTables(context.Background(), p.Tree, root, "", TableStore{Load: load, Value: decodeJSON, Schema: p.Schema}, roomyTotal)
+	if err != nil || len(got.Findings) != 0 {
+		t.Fatalf("LoadTables: %v %v", got.Findings, err)
+	}
+	history, bad, err := ReadHistory(p.Tree, p.Schema, root, "")
+	if err != nil || len(bad) != 0 {
+		t.Fatalf("ReadHistory: %v %v", bad, err)
+	}
+	got.Book.History = history
+	return got.Book
+}
+
+// fixtureBooks are the two fixture rulebooks the program embeds.
 func fixtureBooks(t *testing.T) []model.Book {
 	t.Helper()
-	return []model.Book{loadFixture(t, "base").Book, loadFixture(t, "other").Book}
+	var out []model.Book
+	for _, dir := range []string{"base", "other"} {
+		files := map[string]string{}
+		err := fs.WalkDir(os.DirFS(onDisk(dir)), ".", func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			b, err := os.ReadFile(onDisk(dir + "/" + p))
+			files[p] = string(b)
+			return err
+		})
+		if err != nil || len(files) == 0 {
+			t.Fatalf("fixture/%s: %d files, %v", dir, len(files), err)
+		}
+		out = append(out, loadTableBook(t, files))
+	}
+	return out
+}
+
+// coveredBooks are the fixtures and one stated rulebook, for a rule scoped to
+// a part and to paths, which no fixture rule is.
+func coveredBooks(t *testing.T) []model.Book {
+	t.Helper()
+	scoped := model.Book{
+		Identity: model.RulebookIdentity{Name: "scoped", Version: "1.0.0", Licences: model.Licences{Rules: "MIT"}, Owners: []string{"alex"},
+			Governance: model.Governance{Contribution: model.ContributionOpen, TrialReleases: 2, ReviewDays: 180}},
+		Structure: model.Structure{Layers: []model.Layer{{Slug: "language", Name: "Language", Parts: []model.Part{{Slug: "go", Name: "Go",
+			Concerns: []model.Concern{{Slug: "errors", Name: "Errors"}}}}}}},
+		Sources: []model.Source{{Slug: "guide", Kind: "guide", Title: "A guide", Locator: "https://example.com/guide"}},
+		Rules: []model.Rule{{ID: "go.errors.1", Statement: "Wrap an error.", Strength: model.Must, Status: model.Active, Origin: model.Authored,
+			Scope:   &model.RuleScope{Parts: []string{"go"}, Paths: []string{"**/*.go"}},
+			Sources: []model.Citation{{Ref: "guide", Backs: model.BacksStatement}}}},
+	}
+	return append(fixtureBooks(t), loadTableBook(t, porttest.BookFiles(scoped)))
+}
+
+// inNoTable are the fields a rulebook kept as tables has nowhere to hold.
+func inNoTable() []string {
+	return []string{
+		"Book.anchors", "Concern.aliases", "Layer.aliases", "Part.aliases", "Part.owners",
+		"Rule.aliases", "Rule.owner", "RulebookIdentity.committed_generated", "Tested.kits",
+	}
 }
 
 func TestEveryFieldOfTheRulebookTypesIsExercisedByAFixtureRow(t *testing.T) {
 	t.Parallel()
-	missing, looked := gaps(fixtureBooks(t))
+	missing, looked := gaps(coveredBooks(t))
 	if looked != len(allFields()) || looked < 100 {
 		t.Fatalf("the coverage loop looked at %d fields, want all %d", looked, len(allFields()))
 	}
-	if len(missing) > 0 {
-		t.Errorf("no fixture row exercises: %s", strings.Join(missing, ", "))
+	sort.Strings(missing)
+	if !slices.Equal(missing, inNoTable()) {
+		t.Errorf("no fixture row exercises %v, want only what no table holds: %v", missing, inNoTable())
 	}
 }
 
@@ -224,8 +278,10 @@ func TestEveryFieldOfTheRulebookTypesIsExercisedByAFixtureRow(t *testing.T) {
 // of one field out of the loaded books; the control is the books as loaded.
 func TestAFieldNoFixtureRowExercisesTurnsTheCoverageRed(t *testing.T) {
 	t.Parallel()
-	books := fixtureBooks(t)
-	if missing, _ := gaps(books); len(missing) != 0 {
+	books := coveredBooks(t)
+	missing, _ := gaps(books)
+	sort.Strings(missing)
+	if !slices.Equal(missing, inNoTable()) {
 		t.Fatalf("control: the fixtures leave gaps: %v", missing)
 	}
 	for i := range books {
@@ -234,112 +290,15 @@ func TestAFieldNoFixtureRowExercisesTurnsTheCoverageRed(t *testing.T) {
 		}
 		books[i].Identity.DocsURL = ""
 	}
-	missing, _ := gaps(books)
-	if !slices.Equal(missing, []string{"RulebookIdentity.docs_url", "Rule.review_by"}) && !slices.Equal(missing, []string{"Rule.review_by", "RulebookIdentity.docs_url"}) {
+	missing, _ = gaps(books)
+	sort.Strings(missing)
+	want := append(inNoTable(), "RulebookIdentity.docs_url", "Rule.review_by")
+	sort.Strings(want)
+	if !slices.Equal(missing, want) {
 		t.Errorf("the planted gaps were reported as %v", missing)
 	}
 }
 
-// coverageRows is the table of the fixture README: Type.field to the file that
-// carries it, below fixture/.
-func coverageRows(t *testing.T, readme string) map[string]string {
-	t.Helper()
-	rows := map[string]string{}
-	re := regexp.MustCompile("(?m)^\\| ([A-Z][A-Za-z]*\\.[a-z_]+) \\| `([^`]+)` \\|$")
-	for _, m := range re.FindAllStringSubmatch(readme, -1) {
-		rows[m[1]] = m[2]
-	}
-	return rows
-}
-
-// needleOf is how a field is written in the file that carries it.
-func needleOf(field string) string {
-	switch field {
-	case "Book.anchors":
-		return "anchor"
-	case "Book.binding_records":
-		return "subject"
-	}
-	_, tag, _ := strings.Cut(field, ".")
-	return tag
-}
-
-// rowProblems are the faults of a coverage table: a field with no row, a row
-// for no field, and a row whose file is missing or does not carry the field.
-func rowProblems(rows map[string]string, files func(string) (string, bool)) []string {
-	var out []string
-	want := allFields()
-	for _, f := range want {
-		file, ok := rows[f]
-		if !ok {
-			out = append(out, f+" has no row")
-			continue
-		}
-		body, ok := files(file)
-		n := needleOf(f)
-		if !ok {
-			out = append(out, f+": the file "+file+" is not in the fixture")
-		} else if !strings.Contains(body, n+":") && !strings.Contains(body, `"`+n+`":`) {
-			out = append(out, f+": "+file+" does not carry "+n)
-		}
-	}
-	for f := range rows {
-		if !slices.Contains(want, f) {
-			out = append(out, f+" is a row for no field of the model")
-		}
-	}
-	sort.Strings(out)
-	return out
-}
-
-func readmeAndFiles(t *testing.T) (string, func(string) (string, bool)) {
-	t.Helper()
-	b, err := os.ReadFile(filepath.Join(fixtureDir, "README.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b), func(p string) (string, bool) {
-		c, err := os.ReadFile(filepath.Join(fixtureDir, filepath.FromSlash(p)))
-		return string(c), err == nil
-	}
-}
-
-func TestTheReadmeCoverageTableNamesTheFileOfEveryField(t *testing.T) {
-	t.Parallel()
-	readme, files := readmeAndFiles(t)
-	rows := coverageRows(t, readme)
-	if len(rows) != len(allFields()) {
-		t.Errorf("the table has %d rows, the model %d fields", len(rows), len(allFields()))
-	}
-	if p := rowProblems(rows, files); len(p) > 0 {
-		t.Errorf("the coverage table:\n%s", strings.Join(p, "\n"))
-	}
-}
-
-// TestACoverageTableMissingARowOrNamingAWrongFileIsRefused: the plants are a
-// table with one row taken out, one row for a field the model does not have,
-// and one row that names a file which lacks the field.
-func TestACoverageTableMissingARowOrNamingAWrongFileIsRefused(t *testing.T) {
-	t.Parallel()
-	readme, files := readmeAndFiles(t)
-	rows := coverageRows(t, readme)
-	if p := rowProblems(rows, files); len(p) != 0 {
-		t.Fatalf("control: %v", p)
-	}
-	delete(rows, "Rule.review_by")
-	rows["Rule.no_such_field"] = "base/rulebook.yaml"
-	rows["Term.literal"] = "base/sources.yaml"
-	got := strings.Join(rowProblems(rows, files), "\n")
-	for _, want := range []string{"Rule.review_by has no row", "Rule.no_such_field is a row for no field", "Term.literal: base/sources.yaml does not carry literal"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("the refusal lacks %q:\n%s", want, got)
-		}
-	}
-}
-
-// TestEveryMemberOfAClosedSetIsUsedButTheOnesTheReadmeNames: each set the model
-// lists is used by a fixture value, but for the members no fixture can hold, and
-// the README says which those are. A new member of a set is a decision there.
 func TestEveryMemberOfAClosedSetIsUsedButTheOnesTheReadmeNames(t *testing.T) {
 	t.Parallel()
 	books := fixtureBooks(t)
@@ -390,8 +349,11 @@ func TestEveryMemberOfAClosedSetIsUsedButTheOnesTheReadmeNames(t *testing.T) {
 	}
 	notHeld := map[string][]string{"kind": {"companion", "fork", "archived"}, "contribution": {"closed"}, "proof": {"isolated"}}
 	readme, _ := readmeAndFiles(t)
-	section := readme[strings.Index(readme, "## Not exercised"):]
-	section = section[:strings.Index(section[1:], "\n## ")+1]
+	_, section, found := strings.Cut(readme, "\n## Not exercised\n")
+	if !found {
+		t.Fatal("the README has no section on what is not exercised")
+	}
+	section, _, _ = strings.Cut(section, "\n## ")
 	ran := 0
 	for _, s := range sets {
 		var missing []string
@@ -447,7 +409,7 @@ func standIns(t *testing.T) map[string]bool {
 }
 
 var (
-	whoPattern    = regexp.MustCompile(`(?:\b(?:owner|who|attribution):[ \t]*|"who":)"?([^,{}"\s]+)`)
+	whoPattern    = regexp.MustCompile(`(?:\b(?:owner|who|attribution):[ \t]*|"(?:who|owner_id|attribution)":[ \t]*)"?([^,{}"\s]+)`)
 	ownersPattern = regexp.MustCompile(`\bowners:\s*\[([^\]]*)\]`)
 	hostPattern   = regexp.MustCompile(`https?://([^/\s"']+)`)
 	mailPattern   = regexp.MustCompile(`[\w.+-]+@([\w.-]+\.[a-z]+)`)
@@ -526,9 +488,11 @@ func TestANameOffTheStandInListIsFound(t *testing.T) {
 		"ip.yaml":     "host: 10.1.2.3\n",
 		"key.yaml":    "ssh-ed25519 AAAA maya@laptop\n",
 		"json.jsonl":  `{"who":"maya"}`,
+		"own.jsonl":   `{"owner_id": "noor"}`,
+		"by.jsonl":    `{"attribution":"ines"}`,
 	}
 	got := strings.Join(strangers(plants, list), "\n")
-	for _, want := range []string{"who.yaml: maya", "owners.yaml: team-z", "url.yaml: git.corp.test", "ip.yaml: 10.1.2.3", "key.yaml: maya@laptop", "json.jsonl: maya"} {
+	for _, want := range []string{"who.yaml: maya", "owners.yaml: team-z", "url.yaml: git.corp.test", "ip.yaml: 10.1.2.3", "key.yaml: maya@laptop", "json.jsonl: maya", "own.jsonl: noor", "by.jsonl: ines"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the scan missed %q:\n%s", want, got)
 		}

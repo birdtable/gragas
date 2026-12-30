@@ -108,12 +108,11 @@ const basedOwners = ".gragas/owners.json"
 // of it that compares with the merge base of origin/main.
 func ownedWorld(t *testing.T, files map[string]string, given, at string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
 	t.Helper()
-	w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
+	w, l, a := releaseWorldOn(t, releaseStated(testedIdentity("0.1.0"), "k"), "2.5.0", "v1.0.0", files)
 	l.Records.Owners = &model.ProjectOwners{Format: 1, Owners: []model.PlacedOwner{{Rule: "go.errors.1", Key: "k", At: at}}}
-	book := releaseBook(testedAt("0.1.0"), "k")
-	book["language/go/rules/errors.yaml"] = strings.Replace(book["language/go/rules/errors.yaml"], "severity: error,",
-		"severity: error, owner: {what: the client, place: folder, per: repository},", 1)
-	w.Seed("/book", book)
+	w.Seed("/book", releaseBound("k", func(b *model.Binding) {
+		b.Owner = &model.BindingOwner{What: "the client", Place: "folder", Per: "repository"}
+	}))
 	p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
 	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}

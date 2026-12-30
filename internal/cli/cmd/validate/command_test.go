@@ -218,16 +218,20 @@ func TestUnderSARIFAFindingSARIFCannotHoldEndsFailedWithNothingWritten(t *testin
 func (s *session) Aside(string) {}
 
 // The plan forms are the changes of a run, which this command never makes.
-func (s *session) SourceNew(context.Context, kit.Cmd, model.NewSource) int                 { return 0 }
-func (s *session) SourceEdit(context.Context, kit.Cmd, model.EditSource) int               { return 0 }
-func (s *session) SourceRemove(context.Context, kit.Cmd, model.RemoveSource) int           { return 0 }
-func (s *session) Import(context.Context, kit.Cmd, model.ImportInput) int                  { return 0 }
-func (s *session) Fix(context.Context, kit.Cmd, []string) int                              { return 0 }
-func (s *session) Upgrade(context.Context, kit.Cmd) int                                    { return 0 }
+func (s *session) SourceNew(context.Context, kit.Cmd, model.NewSource) int       { return 0 }
+func (s *session) SourceEdit(context.Context, kit.Cmd, model.EditSource) int     { return 0 }
+func (s *session) SourceRemove(context.Context, kit.Cmd, model.RemoveSource) int { return 0 }
+func (s *session) Import(context.Context, kit.Cmd, model.ImportInput) int        { return 0 }
+func (s *session) Fix(context.Context, kit.Cmd, []string) int                    { return 0 }
+func (s *session) Upgrade(context.Context, kit.Cmd) int                          { return 0 }
+func (s *session) TagSuggestions(context.Context) (model.TagSuggestions, error) {
+	return model.TagSuggestions{}, nil
+}
 func (s *session) Tags(context.Context, kit.Cmd, string, bool) int                         { return 0 }
 func (s *session) Waive(context.Context, kit.Cmd, model.WaiveRule) int                     { return 0 }
 func (s *session) Baseline(context.Context, kit.Cmd, model.CountBaseline) int              { return 0 }
 func (s *session) DecisionNew(context.Context, kit.Cmd, model.NewDecisionRecord) int       { return 0 }
+func (s *session) DecisionGovern(context.Context, kit.Cmd, model.GovernRulebook) int       { return 0 }
 func (s *session) RuleNew(context.Context, kit.Cmd, model.NewStoredRule) int               { return 0 }
 func (s *session) RuleEdit(context.Context, kit.Cmd, model.EditStoredRule) int             { return 0 }
 func (s *session) RulePromote(context.Context, kit.Cmd, model.PromoteStoredRule) int       { return 0 }

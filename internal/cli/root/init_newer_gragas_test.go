@@ -22,7 +22,7 @@ func newerInit(t *testing.T, files map[string]string, args ...string) *journalPr
 	j := initProcess(t, files, append([]string{"--kind", "project", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0"}, args...)...)
 	w := j.sc.out
 	w.SeedAnnotatedRelease(lineFrom, "v1.0.0", "demo", newerTables())
-	w.CommitTip(lineFrom, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	w.CommitTip(lineFrom, "withdrawn.json", `{"format":1,"withdrawn":[]}`)
 	w.SeedStore(porttest.StoreSeed{Fails: errors.New("no store")})
 	j.p.Config.CacheDir = "/cache" // where the world places a release it fetches
 	w.Seed(config.ReleasesDir(j.p.Config.CacheDir), nil)
@@ -49,11 +49,11 @@ func TestInitNamesTheGragasToInstall(t *testing.T) {
 		hash  bool // the content hash is given
 		asked int  // the questions, at a terminal
 	}{
-		"planned":                {args: []string{"--parts", "base"}},
-		"planned, its hash":      {args: []string{"--parts", "base"}, hash: true},
-		"planned for a tool":     {args: []string{"--parts", "base", "--tools", "made-up-linter"}, hash: true},
-		"applied":                {args: []string{"--parts", "base", "--apply"}, hash: true},
-		"as json":                {args: []string{"--parts", "base", "--json"}, hash: true},
+		"planned":                {args: []string{"--tags", "part:base"}},
+		"planned, its hash":      {args: []string{"--tags", "part:base"}, hash: true},
+		"planned for a tool":     {args: []string{"--tags", "part:base", "--tools", "made-up-linter"}, hash: true},
+		"applied":                {args: []string{"--tags", "part:base", "--apply"}, hash: true},
+		"as json":                {args: []string{"--tags", "part:base", "--json"}, hash: true},
 		"at a terminal":          {asked: 1},
 		"at a terminal, applied": {args: []string{"--apply"}, asked: 1},
 	} {
@@ -103,7 +103,7 @@ func TestInitNamesTheGragasToInstall(t *testing.T) {
 // Risk: a refused init changes the project after all, and does not say so.
 func TestInitThatAsksForANewerGragasLeavesAnOpenRun(t *testing.T) {
 	t.Parallel()
-	j := newerInit(t, map[string]string{"a.txt": "whole"}, "--parts", "base", "--apply")
+	j := newerInit(t, map[string]string{"a.txt": "whole"}, "--tags", "part:base", "--apply")
 	j.begin("r1", "", clock, put("a.txt", "half"))
 	if code := j.run(); code != exit.NotReady || openRuns(j.runs()) != "r1" || j.file("a.txt") != "half" {
 		t.Errorf("exit %d, open runs %q, a.txt %q; want %d and the run as it was\n%s", code, openRuns(j.runs()), j.file("a.txt"), exit.NotReady, j.told())

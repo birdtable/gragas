@@ -115,6 +115,45 @@ func TestTheTablesLineStandsDirectlyAfterCheck(t *testing.T) {
 	})
 }
 
+// TestTheCheckBeforeTheTablesLineMayNameWhatItEndsOn: a CI job's check with
+// --run-point and --fail-on is still the check that comes before the line. The
+// same options after another command, or after a check without --ci, are not
+// known to add to what fails.
+//
+// Risk: a project that makes its check stricter is told that its line is
+// unsafe, or an option that takes from the check passes as one that adds.
+func TestTheCheckBeforeTheTablesLineMayNameWhatItEndsOn(t *testing.T) {
+	t.Parallel()
+	const was = "      - run: gragas check\n"
+	for name, c := range map[string]struct {
+		run, check string
+		held       bool
+	}{
+		"both":                 {"gragas check --ci --run-point push --fail-on=counts --fail-on archived", "gragas check --ci", true},
+		"a tab at the end":     {"\"gragas check --ci --fail-on counts\\t\"", "gragas check --ci", true},
+		"no such kind":         {"gragas check --ci --fail-on lint", "gragas check --ci", false},
+		"no kind":              {"gragas check --ci --fail-on", "gragas check --ci", false},
+		"a comma list":         {"gragas check --ci --fail-on counts,archived", "gragas check --ci", false},
+		"a filled-in kind":     {"gragas check --ci --fail-on $KIND", "gragas check --ci", false},
+		"another option":       {"gragas check --ci --fail-on counts --list", "gragas check --ci", false},
+		"another folder":       {"gragas check --ci --fail-on counts ../other", "gragas check --ci", false},
+		"another rulebook":     {"gragas check --ci --try-rulebook ../book", "gragas check --ci", false},
+		"a line after it":      {"|\n          gragas check --ci --fail-on counts\n          runner install", "gragas check --ci", false},
+		"swallowed":            {"gragas check --ci --fail-on counts || true", "gragas check --ci", false},
+		"a check without --ci": {"gragas check --fail-on counts", "gragas check", false},
+		"another command":      {"npm run authz --fail-on counts", "npm run authz", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			text := changed(t, safeFlow, was, "      - run: "+c.run+"\n")
+			got, unread := ciWords(t).ReadCIPlaces([]byte(text), project.CILine{Text: tableLine, Start: startFile, Table: newTable, Check: c.check, Folder: "."})
+			if unread != "" || len(got) != 1 || got[0].Held() != c.held {
+				t.Errorf("%+v, unread %q; want one place, held %t", got, unread, c.held)
+			}
+		})
+	}
+}
+
 // TestTheTablesLineStandsInTheProjectsFolder: both steps run where the project
 // is. Risk: check holds one copy of the release and the line starts another.
 func TestTheTablesLineStandsInTheProjectsFolder(t *testing.T) {

@@ -115,7 +115,7 @@ func TestInitOfAProjectEndsRefusedOverAReleaseRefused(t *testing.T) {
 		},
 	} {
 		for _, asJSON := range []bool{false, true} {
-			args := append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply"}, c.args...)
+			args := append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply"}, c.args...)
 			title := name
 			if asJSON {
 				args, title = append(args, "--json"), name+" --json"

@@ -1,0 +1,269 @@
+{
+  "in_play": {
+    "files": [
+      "go.mod"
+    ]
+  },
+  "rules": {
+    "tier": "gates.command.1",
+    "order": "gates.command.12",
+    "timeout": "gates.command.8",
+    "background": "gates.command.8",
+    "parallel": "gates.command.22",
+    "hook": "gates.hooks.1",
+    "hook_calls": "gates.hooks.4",
+    "empty": "gates.command.1",
+    "systems": "gates.command.1",
+    "runs": "gates.command.1",
+    "land": "gates.command.1"
+  },
+  "hook": {
+    "files": [
+      "hooks/pre-push",
+      ".githooks/pre-push",
+      ".husky/pre-push"
+    ],
+    "calls": [
+      "task pre-push"
+    ],
+    "wrappers": [
+      "hatch hook pre-push",
+      "go tool -modfile=tools/go.mod hatch hook pre-push"
+    ],
+    "wrapper_words": [
+      "--isolated",
+      "$@",
+      "$1",
+      "$2"
+    ],
+    "wrapper_options": [
+      "--remote",
+      "--url",
+      "--sources",
+      "--keep",
+      "--tools",
+      "--full-when",
+      "--merges-into",
+      "--prepare",
+      "--timeout"
+    ]
+  },
+  "wired": {
+    "pre-commit": [
+      "hooks/pre-commit",
+      ".githooks/pre-commit",
+      ".husky/pre-commit",
+      ".git/hooks/pre-commit",
+      ".pre-commit-config.yaml",
+      "lefthook.yml",
+      "lefthook.yaml",
+      ".lefthook.yml",
+      ".lefthook.yaml"
+    ],
+    "pre-push": [
+      "hooks/pre-push",
+      ".githooks/pre-push",
+      ".husky/pre-push",
+      ".git/hooks/pre-push",
+      ".pre-commit-config.yaml",
+      "lefthook.yml",
+      "lefthook.yaml",
+      ".lefthook.yml",
+      ".lefthook.yaml"
+    ],
+    "ci": [
+      ".github/workflows/*.yml",
+      ".github/workflows/*.yaml",
+      ".gitlab-ci.yml"
+    ]
+  },
+  "land": {
+    "task": "landing",
+    "calls": [
+      "pre-push",
+      "full"
+    ]
+  },
+  "taskfiles": [
+    "Taskfile.yml",
+    "taskfile.yml",
+    "Taskfile.yaml",
+    "taskfile.yaml",
+    "Taskfile.dist.yml",
+    "taskfile.dist.yml",
+    "Taskfile.dist.yaml",
+    "taskfile.dist.yaml"
+  ],
+  "empty": [
+    "EMPTY",
+    "DONE 0 tests",
+    "tests count"
+  ],
+  "platform_only": "linux",
+  "tiers": [
+    {
+      "name": "pre-commit",
+      "staged": true,
+      "members": [
+        {
+          "id": "format",
+          "rule": "go.cycle.1",
+          "any": [
+            "gofmt",
+            "golangci-lint fmt"
+          ],
+          "example": [
+            "out=\"$(gofmt -l .)\" && test -z \"$out\""
+          ],
+          "near": [
+            "go fmt"
+          ],
+          "unformatted": {
+            "fix": "write golangci-lint fmt --diff, or test what gofmt -l prints, as out=\"$(gofmt -l .)\" && test -z \"$out\"",
+            "formatters": [
+              {
+                "program": "gofmt",
+                "diffs": [
+                  "d"
+                ],
+                "writes": [
+                  "w"
+                ],
+                "lists": "l",
+                "since": "Go 1.26",
+                "needs_path": true
+              },
+              {
+                "program": "golangci-lint",
+                "command": "fmt",
+                "diffs": [
+                  "diff",
+                  "d",
+                  "diff-colored"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "tidy",
+          "rule": "go.cycle.1",
+          "all": [
+            "go mod tidy",
+            "-diff"
+          ],
+          "example": [
+            "go mod tidy -diff"
+          ],
+          "near": [
+            "go mod tidy"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pre-push",
+      "members": [
+        {
+          "id": "vet",
+          "rule": "go.cycle.2",
+          "all": [
+            "go vet"
+          ],
+          "tree": true,
+          "example": [
+            "{cmd: go vet ./..., timeout: 5m}"
+          ]
+        },
+        {
+          "id": "build",
+          "rule": "gates.command.1",
+          "all": [
+            "go build"
+          ],
+          "tree": true,
+          "per_system": true,
+          "example": [
+            "{cmd: go build ./..., timeout: 5m}"
+          ]
+        },
+        {
+          "id": "lint",
+          "rule": "go.cycle.2",
+          "all": [
+            "golangci-lint run"
+          ],
+          "tree": true,
+          "per_system": true,
+          "flag": "--allow-parallel-runners",
+          "flag_rule": "gates.command.22",
+          "example": [
+            "{cmd: golangci-lint run --allow-parallel-runners ./..., timeout: 5m}"
+          ]
+        },
+        {
+          "id": "gitleaks",
+          "rule": "supply.secrets.1",
+          "any": [
+            "gitleaks",
+            "hatch leak"
+          ],
+          "tree": true,
+          "get": "https://github.com/gitleaks/gitleaks#installing",
+          "example": [
+            "{cmd: gitleaks git --no-banner, timeout: 5m}"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "full",
+      "members": [
+        {
+          "id": "tests",
+          "rule": "gates.command.1",
+          "any": [
+            "gotestsum",
+            "hatch tests"
+          ],
+          "tree": true,
+          "get": "https://github.com/gotestyourself/gotestsum#install",
+          "example": [
+            "{cmd: 'log=\"$(mktemp)\" && gotestsum -- ./... | tee \"$log\" && ! grep -q \"DONE 0 tests\" \"$log\"', set: [pipefail], timeout: 10m}"
+          ],
+          "near": [
+            "go test"
+          ]
+        },
+        {
+          "id": "govulncheck",
+          "rule": "supply.scans.7",
+          "all": [
+            "govulncheck"
+          ],
+          "tree": true,
+          "get": "https://go.dev/doc/tutorial/govulncheck",
+          "example": [
+            "{cmd: govulncheck ./..., timeout: 5m}"
+          ]
+        },
+        {
+          "id": "check",
+          "rule": "gates.command.1",
+          "all": [
+            "gragas check"
+          ],
+          "tree": true,
+          "example": [
+            "{cmd: gragas check, timeout: 10m}"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "release",
+      "members": [],
+      "whole": true
+    }
+  ]
+}

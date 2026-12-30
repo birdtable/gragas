@@ -75,7 +75,7 @@ type Table struct {
 	EffectCalls []string
 	// External is every library and its one owner.
 	External []External
-	// Shared is the shared registry, gate/shared.yaml, whose bans the lint
+	// Shared is the shared registry, gate/shared.json, whose bans the lint
 	// file holds; nil renders none (arch.shared.8).
 	Shared *Shared
 	// Ports are the ports, with their adapters and fake.

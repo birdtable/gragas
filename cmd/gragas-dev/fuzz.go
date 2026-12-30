@@ -34,7 +34,7 @@ var fuzzFunc = regexp.MustCompile(`(?m)^func (Fuzz[A-Za-z0-9_]*)\(`)
 // fuzzTargets lists every Fuzz function in the _test.go files under cmd and
 // internal of dir, by package and name, so the order does not move between runs.
 // It lists dir through host/fs's Tree.List, the walk row's owner in
-// gate/shared.yaml, and reads each file through Tree.Read, which follows no
+// gate/shared.json, and reads each file through Tree.Read, which follows no
 // link; a _test.go name that is not a regular file is refused by its path. A
 // cmd or internal that is not there holds no target.
 func fuzzTargets(dir string) (out []fuzzTarget, err error) {

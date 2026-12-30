@@ -10,7 +10,7 @@ import (
 type GateKind string
 
 const (
-	// GateBook is a HEAD or a working folder that holds no rulebook.yaml, or
+	// GateBook is a HEAD or a working folder that holds no rulebook.json, or
 	// more than one, where the merge base holds one: the gate is never
 	// switched off by what the branch holds.
 	GateBook GateKind = "rulebook gone or doubled"
@@ -50,9 +50,13 @@ const (
 	// with no upgrade entry (S64).
 	GatePin GateKind = "pin changed without its upgrade entry"
 	// GateGovernance is a field of the governance that changed since the
-	// merge base: no command writes the governance with its entry, so
-	// every such change is one made by hand.
+	// merge base with no entry of history.jsonl that records it, as
+	// decision govern writes one: a change made by hand.
 	GateGovernance GateKind = "governance changed without its entry"
+	// GateLoosened is a checker guard of the governance that is weaker than at
+	// the merge base on a branch that changes other files too, which the
+	// weaker guard would then judge, its entry or not.
+	GateLoosened GateKind = "checker guard loosened with other changes"
 	// GateTrial is a rule still on trial past its window: shipped in as
 	// many releases as the governance's trial_releases, or more, and not
 	// shown to be younger than 30 days.
@@ -114,7 +118,7 @@ func LinkCheck(kind GateKind) string {
 // GateKinds are the kinds in the order a listing groups them: the history's,
 // then the link's.
 func GateKinds() []GateKind {
-	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GateUnrecorded, GatePin, GateGovernance, GateTrial}, LinkKinds()...)
+	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GateUnrecorded, GatePin, GateGovernance, GateLoosened, GateTrial}, LinkKinds()...)
 }
 
 // GateFinding is one finding of the gate. Its Finding says what it is about
@@ -125,13 +129,25 @@ type GateFinding struct {
 	Rule RuleID   `json:"rule,omitempty"`
 	Finding
 	// Advisory says this one finding of a kind that fails a project's check
-	// is only printed: its rule is no must rule in force, or what it says is
-	// missing is not what holds the project.
+	// is only printed: its rule is no must rule in force, what it says is
+	// missing is not what holds the project, or nothing is installed and the
+	// check was not run with --ci.
 	Advisory bool `json:"-"`
+	// Asked says the run named this finding's kind with --fail-on, so it ends
+	// the check whatever its rule is.
+	Asked bool `json:"-"`
+	// New says this finding is of a weaker line the project's record does not
+	// hold: it fails a check whatever its rule's strength, a trial rule's
+	// apart.
+	New bool `json:"-"`
+	// Recorded says the project's record holds the weaker line this finding is
+	// of: it is listed whatever its rule is, and --fail-on does not name it.
+	Recorded bool `json:"-"`
 }
 
 // failingKinds are the kinds of a project's check that end it on findings;
-// every other kind of ProjectKinds it lists and ends done on (S40). A test
+// every other kind of ProjectKinds it lists and ends done on (S40), unless the
+// run names it with --fail-on. A test
 // names each kind's side, so a new kind cannot pass in silence.
 func failingKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles,
@@ -139,11 +155,23 @@ func failingKinds() []GateKind {
 		GateInstalledFileDiffers, GateBaselinePastZeroBy, GateBaselineGrown, GateProjectCheckMissing,
 		GateRenderingEdited, GateRenderingMissing, GateWiringMissing, GatePlacedOutOfDate, GateNotJudged,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened,
-		GateCheckPublisher, GatePackageNotTaken, GateLockChanged, GateReleaseNotHeld}
+		GateCheckPublisher, GatePackageNotTaken, GateLockChanged, GateNoBuildInstalled, GatePackageNotThere,
+		GateReleaseNotHeld}
 }
 
-// Fails says whether f ends a project's check on findings.
-func (f GateFinding) Fails() bool { return !f.Advisory && slices.Contains(failingKinds(), f.Kind) }
+// Fails says whether f ends a project's check on findings. It alone decides:
+// the ending, the headings, the documents and the listing all ask it.
+func (f GateFinding) Fails() bool {
+	return f.Asked || !f.Advisory && slices.Contains(failingKinds(), f.Kind)
+}
+
+// SoftenedKinds are the kinds that end a check for a must rule in force and
+// are only listed for a should or may rule and a rule on trial (S40), but for a
+// new weaker line, which a should or may rule ends on too (New).
+func SoftenedKinds() []GateKind {
+	return []GateKind{GateToolConfig, GateTierContract, GateProjectCheckMissing, GateNotJudged,
+		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedAskWeakened}
+}
 
 // Unavailable is a value the gate does not give, null with the reason
 // (cli.output.9).
@@ -246,7 +274,10 @@ const (
 	// one is. The CI line init prints fails on it, as on GateUpgradeOwed.
 	GateInstalledFileDiffers GateKind = "installed-file-differs"
 	// GateUntestedVersion is a tool the run found at a version the pinned
-	// release's tested set does not hold.
+	// release's tested set does not hold, or one the project has installed at a
+	// version its plugin does not serve, where no must rule stands on the tool.
+	// It ends no check. With a must rule the version is a row of CauseVersion,
+	// which ends the check not ready.
 	GateUntestedVersion GateKind = "untested-version"
 	// GateBaselinePastZeroBy is a baseline of the project's that still counts
 	// something past its zero-by (spec 16.7).
@@ -257,10 +288,11 @@ const (
 	// GateNoBuildInstalled is a project with a lock and no installed build of
 	// the release, where a tool reads its release from one: its plugin says
 	// where a build lies and builds nothing. It names those tools and says that
-	// no installed file was held to the lock.
+	// no installed file was held to the lock. It is also a release that is not in
+	// the releases cache, with no package installed. It fails with --ci alone.
 	GateNoBuildInstalled GateKind = "no-build-installed"
-	// GateUnreadRecord is a waivers or baselines file an earlier gragas wrote,
-	// still in the project and no longer read.
+	// GateUnreadRecord is a waivers, baselines or exemptions file of a form
+	// that is not read, in the project.
 	GateUnreadRecord GateKind = "unread-record"
 	// GateProjectCheckMissing is an entry of the checks file that holds
 	// nothing: the script or the wiring it names is not there, or the project
@@ -310,9 +342,12 @@ const (
 	GatePackageNotTaken GateKind = "package-not-taken"
 	// GatePackageNotThere is a lock that names the place of an installed
 	// package where nothing is: a project whose packages are not installed yet.
+	// It fails with --ci alone.
 	GatePackageNotThere GateKind = "package-not-there"
 	// GateLockChanged is a lock whose fingerprint is not the merge base's, its
-	// release and version the same: one release has one fingerprint.
+	// release and version the same, or whose gragas row lost its release or
+	// holds it to other sums: one release has one fingerprint and one set of
+	// sums.
 	GateLockChanged GateKind = "lock-changed"
 	// GateReleaseNotHeld is a tool whose CI line runs a file of the installed
 	// release, and a check that could not hold that copy to the lock. It always
@@ -409,11 +444,25 @@ const (
 	// CauseConfig: a tool config changed and what it switches off cannot be
 	// told.
 	CauseConfig GateCause = "config"
+	// CauseFolders: a must rule binds the script check, and the checks file
+	// names no folder to look in.
+	CauseFolders GateCause = "check-folders"
+	// CauseBuild: a must rule's tool reads its release from an installed
+	// build, and none was found.
+	CauseBuild GateCause = "installed-build"
+	// CausePlaced: whether a must rule placed for a tool is in force cannot
+	// be told.
+	CausePlaced GateCause = "placed"
+	// CauseTaskfile: the Taskfile cannot be read, so no tier was judged.
+	CauseTaskfile GateCause = "taskfile"
+	// CauseVersion: a must rule's tool is installed at a version its plugin
+	// does not serve.
+	CauseVersion GateCause = "tool-version"
 )
 
 // GateCauses is every cause, so that a table with a line for each is whole.
 func GateCauses() []GateCause {
-	return []GateCause{CausePlugin, CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig}
+	return []GateCause{CausePlugin, CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig, CauseFolders, CauseBuild, CausePlaced, CauseTaskfile, CauseVersion}
 }
 
 // NotChecked is a row of the project check that says something was not
@@ -440,16 +489,26 @@ type NotChecked struct {
 	// Next is the line to type that cures this row, "" where the cause's own
 	// line does.
 	Next string `json:"-"`
+	// Counted puts the row in the last line's "not judged": a must rule stands
+	// behind it that nobody in the project can have judged.
+	Counted bool `json:"-"`
 	// Msg says what was not checked, and why.
 	Msg string `json:"msg"`
 	// Refused says the row's cause is a plugin whose module is refused.
 	Refused bool `json:"-"`
+	// Untracked is the file git does not track that the row is about, as a
+	// word of a command line, "" where the row is about anything else.
+	Untracked string `json:"-"`
 }
 
 // ProjectCheck is gragas check in a project: the findings of its tool
 // configs, tier contract and exemptions, the rows the exemptions excuse, and
 // what could not be judged.
 type ProjectCheck struct {
+	// Unreleased is the folder --try-rulebook read in the pinned release's place:
+	// an answer that holds it is not of a release, and no gate may take it for
+	// one. nil without the flag.
+	Unreleased *UnreleasedRulebook `json:"unreleased_rulebook,omitempty"`
 	// Findings are the findings in the order of ProjectKinds.
 	Findings []GateFinding `json:"findings"`
 	// Exempt says which findings an exemption row excuses, one sentence each.
@@ -493,12 +552,34 @@ type ProjectCheck struct {
 	// each in a row of NotChecked; this is what the closing line counts.
 	Nested []string `json:"-"`
 	// Unread are the must rules a check could not judge for want of an
-	// installed build, or because a tool's build failed, which the closing line
+	// installed build, because a tool's build failed, or because a tool is
+	// installed at a version its plugin does not serve, which the closing line
 	// counts.
 	Unread []RuleID `json:"-"`
+	// NotInstalled is set where the release should be installed here and is not.
+	NotInstalled *NotInstalled `json:"nothing_installed,omitempty"`
 	// Holds is how far the project holds its rules, as this check found it;
 	// nil when not every tool's plugin could be asked.
 	Holds *HoldsRecord `json:"-"`
+	// Listed is each rule once with its state, as Holds counts them; nil where
+	// Holds is.
+	Listed []ListedRule `json:"-"`
+	// PinRulebook and PinVersion are the pin the list was made under.
+	PinRulebook string `json:"-"`
+	PinVersion  string `json:"-"`
+	// ListedSince is what Listed is narrowed to; nil for the whole list.
+	ListedSince *ListedSince `json:"-"`
+}
+
+// NotInstalled is a check that found nothing of the release where the project
+// should have it installed.
+type NotInstalled struct {
+	// Said is the sentence the run says first.
+	Said string `json:"said"`
+	// NoRule is true where the release could not be read, so no rule was checked.
+	NoRule bool `json:"no_rule_checked"`
+	// Next is the line that mends it, "" where none is known.
+	Next string `json:"next,omitempty"`
 }
 
 // SuppressedRule is how often a project silences one rule in its tools' own
@@ -536,6 +617,8 @@ const (
 type OwnEntry struct {
 	// File is the project's settings file, by its path from the root.
 	File string `json:"file"`
+	// Line is the line of the file the entry stands on.
+	Line int    `json:"-"`
 	Tool string `json:"tool"`
 	// Key is the entry's key as the tool's plugin gives it.
 	Key  string  `json:"key"`
@@ -578,10 +661,15 @@ func (p ProjectCheck) Word() Word {
 }
 
 // NotJudged is how much the check did not judge, the last line's own number:
-// each setting that differs in no known direction, and each must rule a
-// missing build left unread.
+// each setting that differs in no known direction, and each must rule in Unread,
+// those of a tool outside its plugin's versions too.
 func (p ProjectCheck) NotJudged() int {
 	n := len(p.Unread)
+	for _, row := range p.NotChecked {
+		if row.Counted {
+			n++
+		}
+	}
 	for _, f := range p.Findings {
 		if f.Kind == GateNotJudged {
 			n++

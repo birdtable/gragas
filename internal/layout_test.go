@@ -356,7 +356,7 @@ func releaseTagsExcept(files map[string]string, waived map[string][]string) []st
 	return out
 }
 
-// layoutWaivers is what gate/exemptions.yaml waives of go.layout.4 on the day
+// layoutWaivers is what gate/exemptions.json waives of go.layout.4 on the day
 // today: a row's path is a recipe, a colon and the comma-separated names of
 // the members it exempts ("Taskfile.yml:lint,lint-diff-system,vet-system,vuln-system,licences-system,cross"), and the row
 // holds while its expiry is not before today; an empty today judges no
@@ -374,18 +374,18 @@ func layoutWaivers(rows []exemptRow, today string) (waived map[string][]string, 
 		file, names, ok := strings.Cut(r.path, ":")
 		if !ok && isReleaseConfig(file) {
 			if r.expires < today {
-				findings = append(findings, "gate/exemptions.yaml: "+r.id+" expired on "+r.expires+": "+file+" is judged by go.layout.4 again")
+				findings = append(findings, "gate/exemptions.json: "+r.id+" expired on "+r.expires+": "+file+" is judged by go.layout.4 again")
 				continue
 			}
 			waived[file] = append(waived[file], wholeRelease)
 			continue
 		}
 		if !ok || file == "" || names == "" || slices.Contains(strings.Split(names, ","), wholeRelease) {
-			findings = append(findings, "gate/exemptions.yaml: "+r.id+": its path "+strconv.Quote(r.path)+" is not a recipe, a colon and member names")
+			findings = append(findings, "gate/exemptions.json: "+r.id+": its path "+strconv.Quote(r.path)+" is not a recipe, a colon and member names")
 			continue
 		}
 		if r.expires < today {
-			findings = append(findings, "gate/exemptions.yaml: "+r.id+" expired on "+r.expires+": its members are judged by go.layout.4 again")
+			findings = append(findings, "gate/exemptions.json: "+r.id+" expired on "+r.expires+": its members are judged by go.layout.4 again")
 			continue
 		}
 		waived[file] = append(waived[file], strings.Split(names, ",")...)

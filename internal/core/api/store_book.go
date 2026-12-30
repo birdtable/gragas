@@ -40,7 +40,11 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 	r := BookReport{Dir: dir, tables: true, names: names, clashed: map[model.RuleID]format.Site{}}
 	switch {
 	case errors.Is(err, port.ErrRulebookRefused), errors.Is(err, format.ErrBadTables):
+		// the list was not run over a refused book either, and that is said
+		r.unlisted(notice)
 		return refusedBook(r, files, err)
+	case isNewer(err):
+		return BookReport{Dir: dir}, maskErr(names, fmt.Errorf("%w: %w", ErrNotReady, err))
 	case err != nil:
 		return BookReport{}, maskErr(names, err)
 	}
@@ -88,13 +92,7 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 	for _, f := range slices.Concat(bad, listed, namesInTables(names, l.Book, read())) {
 		r.add(f)
 	}
-	if names == nil {
-		if notice == "" {
-			notice = format.NamesUnlisted
-		}
-		r.NamesOff = notice
-		r.Notices = append(r.Notices, model.Notice{Entity: format.NamesNoticeFile, Msg: notice})
-	}
+	r.unlisted(notice)
 	for _, n := range unlisted {
 		file, line := placeOf(n)
 		r.Notices = append(r.Notices, model.Notice{Entity: entityOf(n), Msg: n.Msg, File: file, Line: line})
@@ -104,18 +102,27 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 		return BookReport{}, maskErr(names, err)
 	}
 	// the rows declare the code; a declaration file left there is still held to the names list
-	scanned := code
-	scanned.Files = written
-	for _, f := range append(tableRows(dir, l.Checkers), checkerNames(names, l, scanned)...) {
+	for _, f := range append(tableRows(dir, l.Checkers), checkerNames(names, l, code.Listing, written)...) {
 		r.add(f)
 	}
 	var held []model.Finding
-	code.Said = func(v any) any { return wholeSaid(v, memberSay(names)) }
-	r.Checkers, held = link.Checkers(p.Schema, code)
-	r.Carried = carried(code)
+	r.Checkers, held = link.Checkers(code)
 	r.Findings = append(r.Findings, inDir(dir, held)...)
 	masked(names, &r)
 	return r, nil
+}
+
+// unlisted notes that the names check did not run, for a report that holds no
+// names list, in notice's words or, where it has none, as no list given.
+func (r *BookReport) unlisted(notice string) {
+	if r.names != nil {
+		return
+	}
+	if notice == "" {
+		notice = format.NamesUnlisted
+	}
+	r.NamesOff = notice
+	r.Notices = append(r.Notices, model.Notice{Entity: format.NamesNoticeFile, Msg: notice})
 }
 
 // refusedBook is r for a rulebook the load refused with cause: the finding in
@@ -177,4 +184,10 @@ func ruleSites(dir string, files []model.StoreFile) (map[string]format.Site, err
 		}
 	}
 	return sites, nil
+}
+
+// isNewer is whether err is a file in a format newer than this engine reads.
+func isNewer(err error) bool {
+	_, ok := errors.AsType[*format.NotReady](err)
+	return ok
 }

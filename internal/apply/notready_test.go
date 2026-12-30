@@ -146,7 +146,7 @@ func isIdent(e ast.Expr, name string) bool {
 // Risk: a wrong name ending on failed (plan).
 func TestAPlanErrorACommandTypedUsageEndsUsage(t *testing.T) {
 	t.Parallel()
-	const reason = "--parts gives core, which the release does not have"
+	const reason = "--tags gives part:core, which the release does not have"
 	for name, c := range map[string]struct {
 		err  error
 		hint string

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -26,14 +27,20 @@ type GateIn struct {
 	Base        model.Book
 	BaseHistory []byte
 	NoBase      bool
+	// Beside are the files the branch changes since the merge base beside the
+	// rulebook's identity, decisions.jsonl and history.jsonl, by path.
+	Beside []string
 	// Kept is history.jsonl of a merge base whose book is not compared with
 	// HEAD's: each of its lines is still held.
 	Kept []byte
 	// Tables says both books are kept as tables, so the rules are held to the
 	// history.
 	Tables bool
-	// WithdrawnList is withdrawn.yaml at HEAD, nil when there is none.
+	// WithdrawnList is withdrawn.json at HEAD, nil when there is none.
 	WithdrawnList []byte
+	// OldList says that HEAD holds withdrawn.yaml, which is not read, and no
+	// withdrawn.json.
+	OldList bool
 	// TipRef is the base ref, and TipHistory history.jsonl at its tip, where
 	// the rulebook stands now: a base whose history began again at a restart
 	// since the merge base holds the branch to the restart.
@@ -51,11 +58,11 @@ type GateIn struct {
 	// Now is the day of the run, which the trial window's days are counted to;
 	// the zero time shows no trial younger than they are.
 	Now time.Time
-	// Gone says where a rulebook.yaml is missing or doubled although the
+	// Gone says where a rulebook.json is missing or doubled although the
 	// merge base holds one, as "HEAD holds none"; "" when it is not. Gate
 	// then judges nothing else: there is no one rulebook to hold.
 	Gone string
-	// GoneFile is the rulebook.yaml the merge base holds, for that finding.
+	// GoneFile is the rulebook.json the merge base holds, for that finding.
 	GoneFile string
 	// Link are the enforcement link's findings of the working folder, each
 	// of a kind of model.LinkKinds. The caller has the link make them;
@@ -93,7 +100,7 @@ func Gate(in GateIn) []model.GateFinding {
 	if in.Gone != "" {
 		return []model.GateFinding{gateFinding(model.GateBook, in.GoneFile, 0, "rulebook",
 			in.Gone+", where the merge base holds one ("+in.GoneFile+"): the gate holds the history of that one rulebook",
-			"put back the one rulebook.yaml the merge base holds, and remove any other")}
+			"put back the one rulebook.json the merge base holds, and remove any other")}
 	}
 	now := ReadFile(in.History)
 	since := entriesSince(in, now)
@@ -111,8 +118,8 @@ func Gate(in GateIn) []model.GateFinding {
 	out = append(out, unaccounted(in, now, since)...)
 	out = append(out, withdrawnHeld(in, now)...)
 	out = append(out, pins(in, since)...)
-	out = append(out, governance(in)...)
-	out = append(out, trials(in, now)...)
+	out = append(out, governance(in, now, since)...)
+	out = append(out, trials(in, now, since)...)
 	for _, f := range in.Link {
 		if slices.Contains(model.LinkKinds(), f.Kind) {
 			out = append(out, f)
@@ -401,7 +408,7 @@ func pins(in GateIn, since []HistoryEntry) []model.GateFinding {
 		if p.hidden || was.hidden {
 			said = "the pin " + p.shown() + " changed since the merge base, with no upgrade entry; its address holds what only a secret would, so it is not shown"
 		}
-		out = append(out, gateFinding(model.GatePin, "rulebook.yaml", 0, p.shown(), said,
+		out = append(out, gateFinding(model.GatePin, "rulebook.json", 0, p.shown(), said,
 			"put the pin back: no command moves a rulebook's own pins yet"))
 	}
 	return out
@@ -415,29 +422,137 @@ func recordsPin(since []HistoryEntry, entity string, noBase bool) bool {
 	})
 }
 
+// GovernanceEntity begins the entity of the history entry that records a
+// change of one field of the governance; the field's name follows.
+const GovernanceEntity = "governance:"
+
 // governance lists each field of the governance that changed since the
-// merge base. The identity is a part the gate reads, and no
-// command writes the governance with its entry yet, so each change is one
-// made by hand. A rulebook the branch made has no governance before it.
-func governance(in GateIn) []model.GateFinding {
+// merge base with no entry that records it. The identity is a part the gate
+// reads, and decision govern writes a field with its entry, so a change with
+// none is one made by hand. A rulebook the branch made has no governance
+// before it.
+func governance(in GateIn, now Chain, since []HistoryEntry) []model.GateFinding {
 	if in.NoBase {
 		return nil
 	}
 	before, after := GovernanceFields(in.Base.Identity.Governance), GovernanceFields(in.Book.Identity.Governance)
+	l := linksOf(now)
 	var out []model.GateFinding
 	for i, b := range before {
 		a := after[i]
-		if a.Value == b.Value {
+		lasts := lastMoves(l, since, b.Name)
+		if other, ok := movedTwoWays(lasts, b.Name); ok {
+			out = append(out, gateFinding(model.GateDiverged, in.HistoryFile, other.Line, GovernanceEntity+b.Name,
+				fmt.Sprintf("governance.%s is moved two ways since the merge base, on two branches: entry %d (line %d) and entry %d (line %d) leave different values, and the history does not say which of the two holds",
+					b.Name, lasts[0].Number, lasts[0].Line, other.Number, other.Line),
+				divergedFix))
 			continue
 		}
-		out = append(out, gateFinding(model.GateGovernance, "rulebook.yaml", 0, "governance."+b.Name,
-			fmt.Sprintf("governance.%s is %s since the merge base (it was %s), and no command writes the governance with its entry", b.Name, orNone(a.Value), orNone(b.Value)),
-			"put governance."+b.Name+" back as the merge base has it"))
+		// a field no entry moved and no person changed has nothing to record
+		if len(lasts) == 0 && a.Value == b.Value || governed(in, lasts, b.Name, a.Value) {
+			if len(in.Beside) > 0 && loosenedGuard(b.Name, b.Value, a.Value) {
+				out = append(out, gateFinding(model.GateLoosened, "rulebook.json", 0, "governance."+b.Name,
+					fmt.Sprintf("governance.%s is loosened since the merge base (from %s to %s) on a branch that changes other files too (%d, the first %s), which the loosened guard would then judge",
+						b.Name, orNone(b.Value), orNone(a.Value), len(in.Beside), in.text(in.Beside[0])),
+					"bring the change of governance."+b.Name+" in a pull request of its own first, with what gragas decision new and gragas decision govern write and no other file"))
+			}
+			continue
+		}
+		msg := fmt.Sprintf("governance.%s is %s since the merge base (it was %s), and no entry of history.jsonl records the change on a decision the rulebook holds", b.Name, orNone(a.Value), orNone(b.Value))
+		fix := "put governance." + b.Name + " back as the merge base has it, then change it with gragas decision govern"
+		if a.Value == b.Value {
+			msg = fmt.Sprintf("governance.%s is %s, as at the merge base, but the last entry of history.jsonl since then does not record that value on a decision the rulebook holds", b.Name, orNone(a.Value))
+			fix = "change governance." + b.Name + " to another value with gragas decision govern, then back with it"
+		}
+		out = append(out, gateFinding(model.GateGovernance, "rulebook.json", 0, "governance."+b.Name, msg, fix))
 	}
 	return out
 }
 
-// GovernanceField is one field of the governance: its name in rulebook.yaml
+// loosenedGuard says field is a checker guard and after is weaker than before:
+// no second reviewer where one was asked, or a proof level below the one
+// asked, none being the lowest. The gate cannot see what a built check is made
+// from, so such a change comes on a branch of its own.
+func loosenedGuard(field, before, after string) bool {
+	switch field {
+	case "checker_second_reviewer":
+		return before == "true" && after == "false"
+	case "checker_proof":
+		level := func(v string) int { return slices.Index(model.ProofLevels(), model.ProofLevel(v)) }
+		return level(after) < level(before)
+	}
+	return false
+}
+
+// lastMoves is each entry since the merge base that moved field and that no
+// other one of the field reaches: one, or one of each side of a merge.
+func lastMoves(l links, since []HistoryEntry, field string) []HistoryEntry {
+	var moving []HistoryEntry
+	for _, e := range since {
+		if e.Entity == GovernanceEntity+field {
+			moving = append(moving, e)
+		}
+	}
+	return unreached(l, moving)
+}
+
+// unreached are the entries of es that no other one of them reaches.
+func unreached(l links, es []HistoryEntry) []HistoryEntry {
+	return slices.DeleteFunc(slices.Clone(es), func(e HistoryEntry) bool {
+		return slices.ContainsFunc(es, func(m HistoryEntry) bool { return l.reaches(m, e.Digest) })
+	})
+}
+
+// movedTwoWays is the first of lasts that leaves field at another value than
+// lasts[0] does.
+func movedTwoWays(lasts []HistoryEntry, field string) (HistoryEntry, bool) {
+	left := func(e HistoryEntry) model.Digest {
+		for _, c := range e.Changed {
+			if c.Field == field {
+				return c.After
+			}
+		}
+		return ""
+	}
+	for _, e := range lasts {
+		if left(e) != left(lasts[0]) {
+			return e, true
+		}
+	}
+	return HistoryEntry{}, false
+}
+
+// governed says one of lasts records field as value, on a decision the
+// rulebook holds.
+func governed(in GateIn, lasts []HistoryEntry, field, value string) bool {
+	is := model.Digest(digest.Prefixed([]byte(value)))
+	return slices.ContainsFunc(lasts, func(e HistoryEntry) bool {
+		return slices.ContainsFunc(e.Changed, func(c model.FieldChange) bool { return c.Field == field && c.After == is }) &&
+			holds(in.Book, e.Decision)
+	})
+}
+
+// holds says the rulebook holds the decision of slug.
+func holds(book model.Book, slug string) bool {
+	return slices.ContainsFunc(book.Decisions, func(d model.Decision) bool { return d.Slug == slug })
+}
+
+// promotedOnADecision says the last entry since the merge base that moved r's
+// status made it active, on a decision the rulebook holds.
+func promotedOnADecision(in GateIn, l links, since []HistoryEntry, r model.Rule) bool {
+	ids := ruleEntities(r)
+	var moving []HistoryEntry
+	for _, e := range since {
+		if ids[e.Entity] && (e.Before == nil || e.Before.Status != e.After.Status) {
+			moving = append(moving, e)
+		}
+	}
+	return slices.ContainsFunc(unreached(l, moving), func(e HistoryEntry) bool {
+		return e.After.Status == model.Active && holds(in.Book, e.Decision)
+	})
+}
+
+// GovernanceField is one field of the governance: its name in rulebook.json
 // and its value as text.
 type GovernanceField struct{ Name, Value string }
 
@@ -490,10 +605,13 @@ func youngTrial(c Chain, r model.Rule, releases []Release, now time.Time) bool {
 	return !first.IsZero() && now.Before(first.AddDate(0, 0, TrialDays))
 }
 
-// trials lists each rule on trial whose window is past (TrialPassed). The
-// governance is the merge base's: the branch never sets its own trial window
-// (a change to it is governance's finding).
-func trials(in GateIn, now Chain) []model.GateFinding {
+// trials lists each rule on trial whose window is past (TrialPassed), and each
+// that the merge base has on trial, the branch has active, and whose window is
+// past, unless it was promoted on a decision (promotedOnADecision): a late
+// promotion stands on one. The governance is the
+// merge base's: the branch never sets its own trial window (a change to it is
+// governance's finding, unless an entry records it).
+func trials(in GateIn, now Chain, since []HistoryEntry) []model.GateFinding {
 	g := in.Book.Identity.Governance
 	if !in.NoBase {
 		g = in.Base.Identity.Governance
@@ -502,9 +620,11 @@ func trials(in GateIn, now Chain) []model.GateFinding {
 	if most <= 0 {
 		return nil
 	}
+	l := linksOf(now)
 	var out []model.GateFinding
 	for _, r := range in.Book.Rules {
-		if r.Status != model.Trial {
+		promoted := r.Status == model.Active && onTrialAt(in.Base, r)
+		if r.Status != model.Trial && !promoted {
 			continue
 		}
 		entity := "rule:" + string(r.ID)
@@ -512,14 +632,26 @@ func trials(in GateIn, now Chain) []model.GateFinding {
 			continue // no entry put it on trial: unrecorded lists the status
 		}
 		shipped, past := TrialPassed(now, r, in.Releases, most, in.Now)
-		if !past {
+		if !past || promoted && promotedOnADecision(in, l, since, r) {
 			continue
+		}
+		fix := "gragas rule promote " + string(r.ID) + " --decision <slug>, or gragas rule retire " + string(r.ID)
+		if promoted {
+			fix = "put " + string(r.ID) + " back as the merge base has it, then gragas rule promote " + string(r.ID) + " --decision <slug>, or gragas rule retire " + string(r.ID)
 		}
 		out = append(out, gateFinding(model.GateTrial, "", 0, entity,
 			fmt.Sprintf("%s has shipped on trial in %d releases (%s), the governance's trial_releases is %d, and the trial is not shown to be younger than %d days", r.ID, len(shipped), strings.Join(shipped, ", "), most, TrialDays),
-			"gragas rule promote "+string(r.ID)+", or gragas rule retire "+string(r.ID)))
+			fix))
 	}
 	return out
+}
+
+// onTrialAt says book has r on trial with a window, under its id or one it was
+// renumbered from: rule promote counts none for a may rule.
+func onTrialAt(book model.Book, r model.Rule) bool {
+	return slices.ContainsFunc(book.Rules, func(b model.Rule) bool {
+		return b.Status == model.Trial && b.Strength != model.May && (b.ID == r.ID || slices.Contains(r.Aliases, b.ID))
+	})
 }
 
 // TrialShipped is the name of each of releases that shipped r on trial, in
@@ -547,10 +679,7 @@ func shippedOn(on map[model.Digest]bool, releases []Release) []string {
 // none out of the count, whatever order a merge reads it in. r's entries are those of its id and of each id
 // it was renumbered from, which it keeps as an alias.
 func trialEntries(c Chain, r model.Rule) map[model.Digest]bool {
-	ids := map[string]bool{"rule:" + string(r.ID): true}
-	for _, a := range r.Aliases {
-		ids["rule:"+string(a)] = true
-	}
+	ids := ruleEntities(r)
 	out := map[model.Digest]bool{}
 	for _, e := range c.Entries {
 		if ids[e.Entity] && e.After.Status == model.Trial {
@@ -558,6 +687,16 @@ func trialEntries(c Chain, r model.Rule) map[model.Digest]bool {
 		}
 	}
 	return out
+}
+
+// ruleEntities are the entities of r's entries: its id's, and each one of an id
+// it was renumbered from.
+func ruleEntities(r model.Rule) map[string]bool {
+	ids := map[string]bool{"rule:" + string(r.ID): true}
+	for _, a := range r.Aliases {
+		ids["rule:"+string(a)] = true
+	}
+	return ids
 }
 
 // gateFinding is one finding of kind k.

@@ -29,8 +29,14 @@ FROM tags t LEFT JOIN tag_matchers m USING (tag_id) GROUP BY t.tag_id, t.dimensi
   UNION SELECT c.tag_id, r.related_tag_id FROM c JOIN tag_relations r ON r.tag_id = c.implied_tag_id AND r.relation = 'implies')
 SELECT * FROM c`},
 	}, ruleViews("", "rules_in_force"),
-		ruleViews("proposed_", "(SELECT rule_id FROM rules WHERE status = 'proposed')"))
+		ruleViews("proposed_", "(SELECT rule_id FROM rules WHERE status = 'proposed')"),
+		[]port.Definition{{Name: "rule_file_groups", Query: ruleFileGroups}})
 }
+
+// ruleFileGroups are the rules in force that hold of files, not of whole
+// packages, each in the group of its part and file tags, with the patterns that
+// attach that group: what the rule files and the review file are both parted by.
+const ruleFileGroups = `WITH of_packages AS (SELECT DISTINCT rule_id FROM rule_scopes WHERE rule_id NOT IN (SELECT rule_id FROM rule_globs WHERE NOT is_exemption)), reached AS (SELECT DISTINCT rule_id, scope_id FROM file_rules), told AS (SELECT rule_id, scope_id FROM reached WHERE rule_id NOT IN (SELECT rule_id FROM of_packages)), asked AS (SELECT o.rule_id, coalesce(string_agg(t.tag_id, chr(10) ORDER BY t.tag_id) FILTER (WHERE NOT t.is_excluded), '') AS tags, coalesce(string_agg(t.tag_id, chr(10) ORDER BY t.tag_id) FILTER (WHERE t.is_excluded), '') AS excluded FROM told o LEFT JOIN (SELECT s.scope_id, s.tag_id, s.is_excluded FROM scope_tags s JOIN tag_levels l ON l.tag_id = s.tag_id AND l.field = 'path') t ON t.scope_id = o.scope_id GROUP BY o.rule_id, o.scope_id), grouped AS (SELECT DISTINCT split_part(rule_id, '.', 1) AS part, tags, excluded, rule_id FROM asked), of_tags AS (SELECT g.tags, string_agg(DISTINCT m.pattern, chr(10) ORDER BY m.pattern) AS patterns FROM (SELECT DISTINCT tags FROM grouped) g JOIN tag_matchers m ON m.matcher_kind = 'path' AND list_contains(string_split(g.tags, chr(10)), m.tag_id) GROUP BY g.tags), folders AS (SELECT t.tag_id AS part, CASE WHEN p.path = '.' THEN '**' ELSE p.path || '/' || '**' END AS pattern FROM packages p JOIN (SELECT package_id, tag_id FROM package_tags UNION SELECT d.package_id, c.implied_tag_id FROM package_tags d JOIN tag_closure c USING (tag_id)) t USING (package_id) JOIN tag_levels l ON l.tag_id = t.tag_id AND l.field = 'part'), whole AS (SELECT part, CASE WHEN bool_or(pattern = '**') THEN '**' ELSE string_agg(DISTINCT pattern, chr(10) ORDER BY pattern) END AS patterns FROM folders GROUP BY part) SELECT g.rule_id, g.part, g.tags, g.excluded, coalesce(o.patterns, w.patterns) AS patterns FROM grouped g JOIN whole w ON w.part = g.part LEFT JOIN of_tags o ON o.tags = g.tags`
 
 // ruleViews are the views of where the rules that from gives apply, each name
 // begun with prefix. What is in force and what is only proposed are read by one

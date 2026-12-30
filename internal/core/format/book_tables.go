@@ -90,7 +90,8 @@ type JSONDecoder func(text string) (any, error)
 type TableStore struct {
 	Load  StoreLoad
 	Value JSONDecoder
-	// Schema judges the rule maps, the one part of the folder read as YAML.
+	// Schema judges the rule maps, which no table holds. Nil where OfRelease is
+	// not, since a release's rule maps are its own and read by none here.
 	Schema port.Schema
 	// OfRelease, when not nil, says the folder is a release's, which may hold
 	// these tables besides a rulebook's, and files that are not tables.
@@ -162,8 +163,11 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	out = Loaded{Dir: dir, Book: book, Checkers: checkers, Findings: owners(join(dir, "tags.jsonl"), book.Rules)}
 	out.Findings = append(out.Findings, placed(join(dir, "tags.jsonl"), book.Rules, book.Vocabulary)...)
 	out.Findings = append(out.Findings, unread(join(dir, "places.jsonl"), book.Vocabulary.Places)...)
-	if err := tableRuleMaps(tree, store.Schema, root, dir, &out); err != nil {
-		return Loaded{}, err
+	// A release's rulemap/ holds the maps it computed, a form of their own.
+	if store.OfRelease == nil {
+		if err := tableRuleMaps(tree, store.Schema, root, dir, &out); err != nil {
+			return Loaded{}, err
+		}
 	}
 	for _, f := range reads.read() {
 		out.Files = append(out.Files, f.Path)

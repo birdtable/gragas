@@ -187,23 +187,31 @@ func placesOfRules(book model.Book, pinned map[string]any, applies map[model.Rul
 		if !applies[rule.ID] {
 			continue
 		}
-		for _, bd := range rule.Bindings {
-			if bd.Fills == nil {
-				continue
-			}
-			filled, err := link.Fill(bd.Options, bd.Fills, f.places)
+		f.filledFor(rule, func(_ model.Binding, filled link.Filled, err error) {
 			if err != nil {
 				f.say(string(rule.ID) + ": " + err.Error())
-				continue
+				return
 			}
 			f.tell(rule.ID, filled)
-		}
+		})
 	}
 	out := make([]string, len(f.rows))
 	for i, row := range f.rows {
 		out[i] = row.Msg
 	}
 	return out
+}
+
+// filledFor calls each for every binding of rule that has a place, as the pin's
+// places fill it.
+func (f *placeFill) filledFor(rule model.Rule, each func(model.Binding, link.Filled, error)) {
+	for _, bd := range rule.Bindings {
+		if bd.Fills == nil {
+			continue
+		}
+		filled, err := link.Fill(bd.Options, bd.Fills, f.places)
+		each(bd, filled, err)
+	}
 }
 
 // addPlaces says, of each rule the answer names, what the pin's places leave of

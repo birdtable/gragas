@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"path/filepath"
 	"strings"
@@ -39,7 +40,7 @@ func TestTheShellIsTheVariablesElseTheKeysElseAuto(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{}
 			if tc.key != "" {
-				files[file] = "version: 1\nshell: " + tc.key + "\n"
+				files[file] = doc(fmt.Sprintf(`"shell": %q`, tc.key))
 			}
 			c, err := config.Load(env(with(e, config.ShellVar, tc.env)), "", reader(files, nil))
 			if err != nil {
@@ -64,8 +65,8 @@ func TestTheShellRefusalNamesEveryDialectTheKitHas(t *testing.T) {
 	e, file := shellSettings(t)
 	// windows is the trust fix line's dialect, not a shell a person sets, so it
 	// is refused like any other name the setting does not take.
-	for _, v := range []string{"bash", `""`, "' posix'", "[posix]", "1", "windows", "Windows"} {
-		c, err := config.Load(env(e), "", reader(map[string]string{file: "version: 1\nshell: " + v + "\n"}, nil))
+	for _, v := range []string{`"bash"`, `""`, `" posix"`, `["posix"]`, "1", `"windows"`, `"Windows"`} {
+		c, err := config.Load(env(e), "", reader(map[string]string{file: doc(`"shell": ` + v)}, nil))
 		p, ok := errors.AsType[*config.Problem](err)
 		if !ok || p.Kind != config.Refused || !strings.HasPrefix(p.What, file+":2: shell must be auto, ") {
 			t.Fatalf("shell: %s: %v; want refused on line 2", v, err)
@@ -109,7 +110,7 @@ func shellSettings(t *testing.T) (e map[string]string, file string) {
 	t.Helper()
 	dir := t.TempDir()
 	e = moving(t, map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}, func(f string) string { return filepath.Join(dir, f) })
-	return e, filepath.Join(folders(t, e).Config, "settings.yaml")
+	return e, filepath.Join(folders(t, e).Config, "settings.json")
 }
 
 // with is a copy of e with k set to v.

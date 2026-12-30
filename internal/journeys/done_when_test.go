@@ -5,7 +5,6 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -62,7 +61,7 @@ func TestASkipAndAnOwnFileHoldThroughUpgradeAndAFreshCopy(t *testing.T) {
 	source := newPlacingSource(t, env)
 	first := source.release(t, "")
 	dir := newFolder(t)
-	ends(t, "init", run(t, dir, env, append(source.initGoArgs(first), "--kinds", "service", "--apply")...), 0, "done")
+	ends(t, "init", run(t, dir, env, append(source.initGoArgs(first), "--tags", "kind:service", "--apply")...), 0, "done")
 	skipping(t, dir, "base.errors.1")
 	put(t, dir, map[string]string{"internal/legacy/old.go": "package legacy\n"})
 	const own = "# a line of my own\nmyown\n"
@@ -119,9 +118,10 @@ func linterServed(t *testing.T, dir string, env map[string]string) bool {
 	t.Helper()
 	const version = "1.5.0"
 	program := fake.Program(t, filestest.Private(t), "golangci-lint", fake.Out("golangci-lint has version "+version+"\n"), fake.Exit(0))
-	settings := env["GRAGAS_CONFIG"]
-	before := read(t, filepath.Dir(settings), filepath.Base(settings))
-	filestest.WriteFile(t, settings, []byte(before+"sandbox: netblock\ntool-paths:\n  "+strconv.Quote(rootName(t, dir))+":\n    golangci-lint@"+version+": "+strconv.Quote(program)+"\n"))
+	addSettings(t, env["GRAGAS_CONFIG"], map[string]any{
+		"sandbox":    "netblock",
+		"tool-paths": map[string]any{rootName(t, dir): map[string]string{"golangci-lint@" + version: program}},
+	})
 	block, err := sandbox.Check(sandbox.Folders{}, "")
 	if errors.Is(err, sandbox.ErrNoSystem) {
 		return false
@@ -157,6 +157,10 @@ func secondLinted(t *testing.T, s builtSource) {
 func TestAKeptLineIsAppliedAndCheckEndsDone(t *testing.T) {
 	t.Parallel()
 	env, _, _, dir := initOnBuiltRelease(t, takesFromNone, harnessAdded, secondLinted, judgedByStandin)
+	// init prints a workflow for a project with no CI, and check ends 0 once the
+	// project has it and the linter's step beside it
+	put(t, dir, map[string]string{".github/workflows/gragas.yml": "on:\n  pull_request:\n  merge_group:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check --ci\n" +
+		"      - run: golangci-lint --config .gragas/presets/golangci-lint/" + presetFile + "\n"})
 	if !linterServed(t, dir, env) {
 		ends(t, "with no block", run(t, dir, env, "check"), 4, "golangci-lint rules were not checked")
 		return

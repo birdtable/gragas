@@ -1,0 +1,3 @@
+kind: Added
+body: "A plugin can say where a project's package manager puts its tool. With the feature `installed-at`, its manifest holds `installed_at`: 1 to 16 paths from the project's folder, each with `{version}` once, such as `.venv/lib/python3.13/site-packages/tool-{version}.dist-info`. gragas reads the names of files and folders there and starts nothing. `gragas plugin approve` shows each path, and an upgrade of the plugin says when they change. A path that names a Python version serves that Python alone: a new Python version needs a new release of the plugin."
+time: 2026-12-28T07:30:00Z

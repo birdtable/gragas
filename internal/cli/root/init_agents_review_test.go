@@ -56,7 +56,7 @@ func TestAReviewerHasItsReviewFileAndKeepsItCurrent(t *testing.T) {
 	}
 	run(exit.Done, slices.Concat(j.p.Args, []string{"--apply"})...)
 	got := j.file(file)
-	for _, want := range []string{"## go.style.2\n", "Ask: does the error say what failed?\n", "package good\n", "package bad\n", "## go.style.3\n"} {
+	for _, want := range []string{"\n## Every change\n", "### go.style.2\n", "Ask: does the error say what failed?\n", "package good\n", "package bad\n", "### go.style.3\n"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("the review file holds no %q:\n%s", want, got)
 		}
@@ -76,7 +76,7 @@ func TestAReviewerHasItsReviewFileAndKeepsItCurrent(t *testing.T) {
 	w.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", next)
 	seed := agentStore(t)
 	for q, rows := range seed.Selects {
-		if len(rows.Columns) == 4 {
+		if len(rows.Columns) == 5 {
 			rows.Rows = rows.Rows[:1]
 			seed.Selects[q] = rows
 		}

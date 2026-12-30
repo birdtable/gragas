@@ -53,8 +53,8 @@ func TestExcludedByExactCaseTakesWhatGitTakes(t *testing.T) {
 }
 
 // TestExcludedAnswersEveryFileOfOneSpelling: two files of the index that
-// differ by case alone are both answered. Planted failure: one path mapped
-// back.
+// differ by case alone are both answered. Planted failure: the question asked
+// by exact case.
 func TestExcludedAnswersEveryFileOfOneSpelling(t *testing.T) {
 	t.Parallel()
 	home, root := makeHistory(t, contracttest.TheHistory())
@@ -69,18 +69,21 @@ func TestExcludedAnswersEveryFileOfOneSpelling(t *testing.T) {
 }
 
 // TestExcludedRefusesWhatItCannotMatch: with letters of either case alike, a
-// mixed range and a file beside a folder of its spelling are errors. Planted
-// failure: one of them answered.
+// mixed range and a file beside a folder of its spelling are errors, each in
+// gragas's own words, and the second names no path. Planted failures: one of
+// them answered; gitrun's own error, which quotes the path, handed on.
 func TestExcludedRefusesWhatItCannotMatch(t *testing.T) {
 	t.Parallel()
+	const mixed, beside = "a range that cannot be written without case", "a file and a folder whose names differ by case alone"
 	for name, c := range map[string]struct {
 		adds     []string
 		patterns string
 		fold     bool
+		says     string
 	}{
-		"a mixed range":            {nil, "[A-z]*\n", true},
-		"a range that ends at a [": {nil, "[A-[:alpha:]*\n", true},
-		"a file beside a folder":   {[]string{"docs", "Docs/x"}, "x\n", true},
+		"a mixed range":            {nil, "[A-z]*\n", true, mixed},
+		"a range that ends at a [": {nil, "[A-[:alpha:]*\n", true, mixed},
+		"a file beside a folder":   {[]string{"docs", "Docs/x"}, "x\n", true, beside},
 	} {
 		home, root := makeHistory(t, contracttest.TheHistory())
 		dir := string(root)
@@ -90,8 +93,25 @@ func TestExcludedRefusesWhatItCannotMatch(t *testing.T) {
 			story(t, home, dir, "update-index", "--add", "--cacheinfo", "100644,"+blob+","+p)
 		}
 		g := adapter(t, configtest.Git(t), home)
-		if got, err := g.Excluded(t.Context(), root, "", []byte(c.patterns), c.fold); err == nil {
-			t.Errorf("%s: Excluded = %q, nil; want an error", name, got)
+		got, err := g.Excluded(t.Context(), root, "", []byte(c.patterns), c.fold)
+		if err == nil || !strings.Contains(err.Error(), c.says) || strings.Contains(strings.ToLower(err.Error()), "docs") {
+			t.Errorf("%s: Excluded = %q, %v; want an error that says %q and names no path", name, got, err, c.says)
+		}
+	}
+}
+
+// TestExcludedBlamesTheCaseOfNamesOnlyWithFold: a value gitrun refuses is said
+// to be a file and a folder whose names differ by case alone where letters of
+// either case are alike, and by exact case it is the general failure. Planted
+// failure: the reason given whatever was asked.
+func TestExcludedBlamesTheCaseOfNamesOnlyWithFold(t *testing.T) {
+	t.Parallel()
+	home, _ := makeHistory(t, contracttest.TheHistory())
+	g := adapter(t, configtest.Git(t), home)
+	for fold, want := range map[bool]string{true: "whose names differ by case alone", false: "the files could not be matched against the patterns"} {
+		said := git.UnmatchedValue(g, fold).Error()
+		if !strings.Contains(said, want) || !fold && strings.Contains(said, "case alone") {
+			t.Errorf("fold %t: the error says %q, want %q", fold, said, want)
 		}
 	}
 }
@@ -100,8 +120,8 @@ func TestExcludedRefusesWhatItCannotMatch(t *testing.T) {
 // index, are each answered alone, the first again as at first. One that cannot
 // be written without case is Unwritable, told from one that leaves nothing
 // out.
-// Planted failure: a tail of a longer text left in the patterns' file, or a
-// text passed over that takes the others with it.
+// Planted failure: a text that is Unwritable left out of the answer, so each
+// after it is answered in another's place.
 func TestExcludedEachAnswersEachTextByItself(t *testing.T) {
 	t.Parallel()
 	home, root := makeHistory(t, contracttest.TheHistory())
@@ -130,7 +150,7 @@ func TestExcludedEachMakesTheIndexOnce(t *testing.T) {
 	for _, r := range g.Ran() {
 		runs[r.Verb]++
 	}
-	for verb, want := range map[string]int{"match-index": 1, "taken": 1, "excluded": len(texts)} {
+	for verb, want := range map[string]int{"match-index": 1, "match-taken": 1, "match": len(texts)} {
 		if runs[verb] != want {
 			t.Errorf("%d runs of %s, want %d: %s", runs[verb], verb, want, git.Shown(g.Ran()))
 		}
@@ -142,7 +162,7 @@ func TestExcludedEachMakesTheIndexOnce(t *testing.T) {
 // alike and by exact case, never a shorter answer. git~1 is such a path on
 // every system while core.protectNTFS is on, its default; the setup alone
 // turns it off, to plant it. Several texts get the same error and no answer.
-// Planted failure: the run's index not listed.
+// Planted failure: gitrun's own error handed on, which has no PathNotTaken.
 func TestExcludedRefusesAPathGitDidNotTake(t *testing.T) {
 	t.Parallel()
 	for _, fold := range []bool{true, false} {
@@ -164,22 +184,42 @@ func TestExcludedRefusesAPathGitDidNotTake(t *testing.T) {
 	}
 }
 
-// TestExcludedMatchesUnderItsOwnConfig: the run's repository says
-// core.ignorecase=false, on a disk of either kind. Planted failure: the key
-// not written.
-func TestExcludedMatchesUnderItsOwnConfig(t *testing.T) {
+// TestExcludedMasksThePathGitDidNotTake: the path git did not take is said as
+// Config.Say has it, in the error's words and in PathNotTaken, which check
+// shows. Planted failure: the path handed on as the index holds it.
+func TestExcludedMasksThePathGitDidNotTake(t *testing.T) {
 	t.Parallel()
 	home, root := makeHistory(t, contracttest.TheHistory())
-	g := adapter(t, configtest.Git(t), home)
-	got, err := git.MatchConfig(t.Context(), g, string(root))
-	if err != nil || !strings.Contains(string(got), "\tignorecase = false\n") {
-		t.Errorf("the config of the run's repository = %q, %v; want ignorecase = false", got, err)
+	dir := string(root)
+	blob := story(t, home, dir, "rev-parse", ":README")
+	story(t, home, dir, "-c", "core.protectNTFS=false", "update-index", "--add", "--cacheinfo", "100644,"+blob+",acme/git~1")
+	g, err := git.New(git.Config{Git: configtest.Git(t), Home: home, Run: "run-1",
+		Say: func(s string) string { return strings.ReplaceAll(s, "acme", "[name]") }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "[name]/git~1"
+	for _, fold := range []bool{true, false} {
+		_, err := g.Excluded(t.Context(), root, "", []byte("README\n"), fold)
+		not, ok := errors.AsType[interface {
+			error
+			PathNotTaken() string
+		}](err)
+		if !ok {
+			t.Fatalf("fold %t: Excluded = %v; want a path not taken", fold, err)
+		}
+		if got := not.PathNotTaken(); got != want {
+			t.Errorf("fold %t: PathNotTaken = %q, want %q", fold, got, want)
+		}
+		if said := err.Error(); strings.Contains(said, "acme") || !strings.Contains(said, want) {
+			t.Errorf("fold %t: the error says %q, want %q in it and no acme", fold, said, want)
+		}
 	}
 }
 
 // TestExcludedInARepositoryOfSHA256: the files of a repository of 64-digit
-// object names are matched as any other's. Planted failure: the run's
-// repository made of the other format.
+// object names are matched as any other's. Planted failure: a repository of
+// that format refused before the match.
 func TestExcludedInARepositoryOfSHA256(t *testing.T) {
 	t.Parallel()
 	home, root := fixture(t, nil)
@@ -218,5 +258,32 @@ func TestExcludedByExactCaseRunsInTheCLocale(t *testing.T) {
 	}
 	if len(ran) == 0 {
 		t.Error("no run is recorded")
+	}
+}
+
+// TestExcludedReadsAClassAsGitDoes: with letters of either case alike, a class
+// git does not know, one whose name is in capitals, leaves nothing out; a
+// class's name in one pair of brackets is the set of its letters; and a range
+// from a small letter to a capital cannot be written without case, which is
+// said and not answered. Planted failures: the class's name made small; the
+// range written as a to z.
+func TestExcludedReadsAClassAsGitDoes(t *testing.T) {
+	t.Parallel()
+	home, root := makeHistory(t, contracttest.TheHistory())
+	g := adapter(t, configtest.Git(t), home)
+	for _, c := range []struct {
+		patterns string
+		want     model.Match
+	}{
+		{"[[:UPPER:]]EADME\n", model.Match{Files: []string{}}},
+		{"[[:upper:]]EADME\n", model.Match{Files: []string{"README"}}},
+		{"[:upper:]EADME\n", model.Match{Files: []string{"README"}}},
+		{"RE[:upper:]DME\n", model.Match{Files: []string{}}},
+		{"[a-Z]*\n", model.Match{Unwritable: true}},
+	} {
+		got, err := g.ExcludedEach(t.Context(), root, "", [][]byte{[]byte(c.patterns)}, true)
+		if want := []model.Match{c.want}; err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("ExcludedEach(%q) = %+v, %v; want %+v", c.patterns, got, err, want)
+		}
 	}
 }

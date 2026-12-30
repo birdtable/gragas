@@ -98,6 +98,8 @@ func run(s kit.Session, got model.DocsExport, err error) int {
 		return s.End(kit.Ending{Word: model.Usage, What: err.Error()})
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
+	case errors.Is(err, coreapi.ErrOldForm):
+		return s.End(kit.OldForm(err))
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err),
 			Next: cmp.Or(coreapi.ProjectNext(err, "gragas docs", s.Line), coreapi.NextOf(err, "gragas docs --help"))})

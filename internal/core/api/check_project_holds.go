@@ -39,6 +39,8 @@ type holdsFrom struct {
 	judged   []audit.Judged
 	// unread are the must rules no installed build judged.
 	unread []model.RuleID
+	// outside are the tools installed at a version their plugin does not serve.
+	outside []string
 	// refused and unopened say a tool could not be asked: then there is no
 	// record.
 	refused  string
@@ -142,7 +144,7 @@ func notHeldIn(from holdsFrom) func(model.RuleID, model.Binding) string {
 				return whyUncompared
 			}
 			return ""
-		case slices.Contains(from.unread, rule) || !judged:
+		case slices.Contains(from.unread, rule) || slices.Contains(from.outside, b.Tool) || !judged:
 			return whyUncompared
 		}
 		return why

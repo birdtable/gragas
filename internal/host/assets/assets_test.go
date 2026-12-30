@@ -20,7 +20,7 @@ func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 
 // dataFolders are the engine's data folders the adapter embeds, beside it.
 func dataFolders() []string {
-	return []string{"handbook", "audit", "profiles", "fixture", "contract/schema", "contract/fixture", "format/schema", "project/schema", "queries", "release"}
+	return []string{"handbook", "audit", "profiles", "fixture", "contract/schema", "contract/fixture", "format/schema", "project/schema", "queries", "release", "runs"}
 }
 
 // diskFiles are the files below dir on disk, by slash path from dir, hidden
@@ -217,7 +217,7 @@ func TestTheFixtureRulebooksAreEmbeddedAndListed(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"fixture/README.md", "fixture/base/rulebook.yaml", "fixture/base/history.jsonl", "fixture/other/rulebook.yaml",
+		"fixture/README.md", "fixture/base/rulebook.json", "fixture/base/history.jsonl", "fixture/other/rulebook.json",
 		"fixture/projects/clean/.gragas/pin.json", "fixture/projects/weakened/.gragas/lock.json", "fixture/projects/clean/.golangci.yml",
 	} {
 		if !slices.Contains(listed, want) {

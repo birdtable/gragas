@@ -55,7 +55,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
-		if !strings.Contains(string(settings), "programs:\n  git: \"") {
+		if !strings.Contains(string(settings), "\"programs\":{\"git\":\"") {
 			fmt.Fprintln(os.Stderr, "  not ready  this needs git to name who made the change, and the settings name none: set programs.git to git's absolute path (docs/settings.md)")
 			os.Exit(4)
 		}

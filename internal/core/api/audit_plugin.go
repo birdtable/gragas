@@ -49,9 +49,14 @@ type AuditPlugins struct {
 	// Reads, when set, has a read wait its turn on a root another run holds.
 	// It is one command's, shared by its reads.
 	Reads *Reads
+	// printed, when set, takes what the steps of a read printed.
+	printed *[]plugin.Result
 	// shared is the run of reads going side by side; nil, each read has
 	// its own.
 	shared *sharedRead
+	// folderRun is a run over a --try-rulebook folder, which is told of no way
+	// to add a plugin: only the plugins the project's lock names are read.
+	folderRun bool
 }
 
 // entries is the check's audit.Entries: a tool's installed plugin where there
@@ -82,6 +87,9 @@ func (a AuditPlugins) entries(tested *model.Tested, sources []audit.Source) audi
 // none is the error of a run that finds no plugin of tool under the root, so
 // that it cannot do what cannot says.
 func (a AuditPlugins) none(ctx context.Context, tool, cannot string) error {
+	if a.folderRun {
+		return unlockedPluginError{cannot}
+	}
 	way, err := pluginWayAt(ctx, a.Bundles, a.Root)
 	if err != nil {
 		return fmt.Errorf("where the plugins of %s come from: %w", a.Root, err)
@@ -142,9 +150,12 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, proj
 			out, err = plugin.EntriesResponse{}, errors.Join(err, cerr)
 		}
 	}()
-	read := pluginRead{sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project, reads: a.Reads}
+	read := pluginRead{sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project, reads: a.Reads, printed: a.printed}
 	if a.Found != nil {
 		read.found = func(f model.Found) { a.Found.note(tool, f) }
+	}
+	if a.printed != nil && len(in.Config) > 1 {
+		read.more = in.Config[1:]
 	}
 	out, err = read.entries(ctx, a.Reads.once(p), tool, in.Target, name, data)
 	ended = true

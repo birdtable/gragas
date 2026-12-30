@@ -555,7 +555,7 @@ func TestAWithdrawnPackageIsStillNamed(t *testing.T) {
 	t.Run("init", func(t *testing.T) {
 		t.Parallel()
 		e := namedPackageOf(t)
-		e.CommitTip(bookFrom, "withdrawn.yaml", listOf090)
+		e.CommitTip(bookFrom, "withdrawn.json", jsonLine(listOf090))
 		before := heldFiles(t, e.World, e.root)
 		out := e.change(t, e.form).Apply(t.Context(), "")
 		if out.Word != model.Refused || !strings.Contains(said(out.Refusal), listed) {
@@ -572,7 +572,7 @@ func TestAWithdrawnPackageIsStillNamed(t *testing.T) {
 		files := heldFiles(t, e.World, e.root)
 		files[".gragas/pin.json"] = builtPin()
 		e.Seed(string(e.root), files)
-		e.CommitTip(bookFrom, "withdrawn.yaml", listOf090)
+		e.CommitTip(bookFrom, "withdrawn.json", jsonLine(listOf090))
 		e.form.Parts, e.form.Kinds = []string{"base", "std"}, []string{"library"}
 		_, out := e.overPin(t)
 		if told := sectionLines(out.Plan, "warning"); out.Word != model.Done || !strings.Contains(told, listed) {

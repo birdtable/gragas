@@ -32,6 +32,6 @@ func proofFindings(ctx context.Context, p port.Ports, ask CheckAsk, rep BookRepo
 	if err != nil {
 		return err
 	}
-	out.Proof = append(out.Proof, proofJudged(rep, g.Cells, aged.stale, noPreset)...)
+	out.Proof = append(out.Proof, proofJudged(rep, g.Cells, aged.stale, aged.noFile, noPreset)...)
 	return nil
 }

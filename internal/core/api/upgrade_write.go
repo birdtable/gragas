@@ -25,7 +25,7 @@ import (
 
 // upgradeScope are the files an upgrade of the project in folder may write.
 func upgradeScope(folder string, ua UpgradeAsk) []string {
-	out := []string{placeScope(folder), path.Join(folder, stateIgnorePath), path.Join(folder, recordsAttributesPath)}
+	out := []string{placeScope(folder), path.Join(folder, stateIgnorePath), path.Join(folder, recordsAttributesPath), path.Join(folder, weakerRecordPath)}
 	for _, name := range []string{ua.PinFile, ua.Project.Files.Lock, ua.Project.Files.State, format.ProjectHistoryFile} {
 		if name != "" {
 			out = append(out, path.Join(folder, name))
@@ -44,9 +44,15 @@ type upgradeWrite struct {
 	pinAt, lockAt, state ledgerFile
 	placed               project.Placing
 	notes                []string
-	asked                []model.WiringLine
-	weaker               []model.Section
-	placedFrom           []model.Input
+	// asked is said of built, what the builds of placed files ask to be added.
+	asked, built []model.WiringLine
+	weaker       []model.Section
+	// seen is what the record of weaker lines is written from
+	seen       *weakerSeen
+	placedFrom []model.Input
+	// off are the tools the target builds to no file, and waits those whose first
+	// build waits for an approval, so that no one can tell yet.
+	off, waits map[string]bool
 	// shipped are the plugins of the release the upgrade moves to.
 	shipped []releasedPlugin
 	// brings is the approvals those want on this machine.
@@ -138,14 +144,16 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 		return err
 	}
 	files.fresh = r.ask.Fresh
+	w.off, w.waits = files.off, w.firstBuilds(&files)
 	w.placed, w.placedFrom, err = w.brings.placing(own, files, held, words)
-	w.notes = saidNotes(w.placed, files.said, words.say)
+	w.notes, w.built = saidNotes(w.placed, files.said, words.say), files.asked
 	if len(w.notes) > 0 {
 		w.asked = askedSaid(words.say, files.asked)
 	}
 	at := l
 	at.Pin.Version, at.Records.Lock = to.pin.version, &model.LockRecord{Tools: held}
-	w.weaker = weakerLines{own: own, l: at, got: to, from: files, in: in.units}.section(ctx)
+	w.seen = &weakerSeen{}
+	w.weaker = weakerLines{seen: w.seen, own: own, l: at, got: to, from: files, in: in.units}.section(ctx)
 	return err
 }
 
@@ -164,7 +172,8 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, plugins: w.brings, notes: w.notes, asked: w.asked, weaker: w.weaker, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
 	u.in.Skips, u.in.Placed = l.Pin.Skips, w.placed
-	lines, err := upgradedRunLines(w.r.p.Tree, got.to, packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book), w.r.say)
+	scopes := packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book)
+	lines, err := upgradedRunLines(w.r.p.Tree, got.to, scopes, func(tool string) bool { return w.off[tool] || w.waits[tool] }, w.r.say)
 	if err != nil {
 		return upgrading{}, refusedOver(err, advise(w.r.maintainer("to mend release "+got.to.pin.version)), "release %s of %s: %v", got.to.pin.version, l.Pin.Rulebook, err)
 	}
@@ -193,6 +202,14 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	u.targets = append(append(u.targets, w.placed.Targets...), w.agents.targets...)
 	next := w.nextLock(u.in, got.to.held)
 	next.Package = got.place
+	u.warning = movedTagSection(u.in.To, got.to.moved)
+	var rowLines []string
+	if next.Gragas, rowLines, err = gragasRow(w.r.stamp, w.r.checksums, next.Gragas); err != nil {
+		return upgrading{}, err
+	}
+	if u.in.Gragas, u.ci, err = w.gragasMoves(next.Gragas.Version, got.to, scopes); err != nil {
+		return upgrading{}, err
+	}
 	if w.folders != nil {
 		next.Plugins, next.Written = w.agents.plugins, w.agents.written
 	}
@@ -200,12 +217,18 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	if u.onCI, err = ciSections(w.r.lock.Plugins, next.Plugins, w.r.say); err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
 	}
+	// no line of it holds a word of the project or its source, so the shown
+	// form is the section itself
+	u.row = model.Section{Title: "The gragas release the lock names", Lines: rowLines}
+	shown := u.row
+	u.row.Shown = &shown
 	data, err := project.WriteLockRecord(next)
 	if err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
 	}
 	u.targets = append(u.targets, w.lockAt.target(data))
 	u.writeOwn(w.r.p.Tree, l.Root, l.Folder)
+	u.writeWeaker(w.seen, w.r.p.Tree, l.Root, l.Folder)
 	return u, nil
 }
 
@@ -232,10 +255,13 @@ func (w upgradeWrite) nextPin(in project.UpgradeInput, got upgradeGot, moves []p
 // nextLock is the lock moved to the release held: its commit, its fingerprint
 // and the digest of each of its files, and of each file it places. The other
 // tool files and the plugins the lock names stay, since an upgrade installs
-// neither; the entry and the list of a harness are files' to set.
+// neither; the entry and the list of a harness are files' to set. Where the
+// release stays, so does the commit the lock names it at: a tag that moved is
+// said (movedTagSaid), and never written over the lock's.
 func (w upgradeWrite) nextLock(in project.UpgradeInput, held release.Fetched) model.LockRecord {
 	next := *w.r.lock
-	next.Release, next.Version, next.Commit, next.Fingerprint = in.Rulebook, in.To, held.Commit, held.Hash
+	next.Release, next.Version, next.Fingerprint = in.Rulebook, in.To, held.Hash
+	next.Commit = heldCommit(*w.r.lock, next.Release, next.Version, next.Fingerprint, held.Commit)
 	next.Tools = slices.Concat([]model.LockFile{}, w.placed.Tools)
 	next.Files = make([]model.LockFile, 0, len(held.List.Files))
 	for _, f := range held.List.Files {

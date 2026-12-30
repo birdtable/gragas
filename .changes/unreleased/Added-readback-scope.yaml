@@ -1,0 +1,7 @@
+kind: Added
+body: >-
+    `build.readback.scope: repository` in a plugin manifest, for a tool with one
+    config for the whole repository. `plugin test` reads the built files back once
+    against the entries of all packages, and each key a folder gets and did not ask
+    for needs its own `not_done` row.
+time: 2026-12-28T02:10:00Z

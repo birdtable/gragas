@@ -103,7 +103,9 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if err != nil {
 		return nil, model.Plan{}, nil, err
 	}
-	pl.Sections = append(append(pl.Sections, summarySection(f, book, tools)), places...)
+	summary := summarySection(f, book, tools)
+	summary.Lines = append(summary.Lines, tagsBring(f, book, o.say)...)
+	pl.Sections = append(append(pl.Sections, summary), places...)
 	same, err := f.held(own, targets)
 	if err != nil {
 		return nil, model.Plan{}, nil, err
@@ -111,12 +113,17 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if same {
 		// only what is gone is written, and with nothing gone the run ends
 		// done and writes no yes
-		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed, o.say), f.code.sections(), brings.sections())
+		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed, o.say), f.code.sections(), brings.sections(), movedTagSection(f.Version, got.held.Moved))
 		targets = placed.Targets
 	}
-	weaker := weakerLines{own: o, got: got, from: files, in: in.units, l: project.Loaded{Root: o.root, Folder: o.folder, Pin: f.pin(), Records: project.Records{Lock: &model.LockRecord{Tools: locked}}}}
+	seen := &weakerSeen{}
+	weaker := weakerLines{seen: seen, own: o, got: got, from: files, in: in.units, l: project.Loaded{Root: o.root, Folder: o.folder, Pin: f.pin(), Records: project.Records{Lock: &model.LockRecord{Tools: locked}}}}
 	pl.Sections = append(pl.Sections, weaker.section(ctx)...)
 	targets, pl = withOwnWrites(o, targets, pl)
+	if t, c, read, ok := seen.weakerRecordWrite(o.tree, o.root, ""); ok {
+		targets = slices.Insert(targets, 0, t)
+		pl.Delta.Changes, pl.Inputs = append(pl.Delta.Changes, c), append(pl.Inputs, read)
+	}
 	return targets, pl, saidNotes(placed, files.said, o.say), nil
 }
 
@@ -225,9 +232,6 @@ func otherLockForm(p port.Ports, root model.Root) error {
 	}
 	if _, ok := releasePin(p.FileNames, pin); !ok {
 		return nil
-	}
-	if project.OlderLockForm(lock) {
-		return &release.Refusal{Msg: projectLockPath + ": " + why, Hint: "the release notes of gragas say how a project set up with an older one is moved", Advice: true}
 	}
 	return &release.Refusal{Msg: projectLockPath + ": " + why, Hint: "use the gragas that wrote it, or " + project.LockAnew, Advice: true}
 }

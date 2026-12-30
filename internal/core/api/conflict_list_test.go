@@ -16,44 +16,23 @@ import (
 // conflictRules is a rules file of four trial rules on lint-a: go.errors.1 and
 // .2 set the entry wrap to different severities, and .3 and .4 hold the entry
 // cause at the same value.
-const conflictRules = `format: 3
-part: go
-concern: errors
-rules:
-  - id: go.errors.1
-    statement: Wrap an error.
-    strength: must
-    status: trial
-    origin: authored
-    bindings:
-      - {tool: lint-a, target: source, key: wrap, severity: error, rung: 1, run_point: edit}
-  - id: go.errors.2
-    statement: Wrap it quietly.
-    strength: should
-    status: trial
-    origin: authored
-    bindings:
-      - {tool: lint-a, target: source, key: wrap, severity: warning, rung: 1, run_point: edit}
-  - id: go.errors.3
-    statement: Name the cause.
-    strength: should
-    status: trial
-    origin: authored
-    bindings:
-      - {tool: lint-a, target: config, key: cause, severity: warning, rung: 1, run_point: commit}
-  - id: go.errors.4
-    statement: Say why.
-    strength: may
-    status: trial
-    origin: authored
-    bindings:
-      - {tool: lint-a, target: config, key: cause, severity: warning, rung: 1, run_point: commit}
-`
+func conflictRules() []model.Rule {
+	rule := func(id model.RuleID, statement string, strength model.Strength, target model.TargetType, key string, severity model.Severity, at model.RunPoint) model.Rule {
+		return model.Rule{ID: id, Statement: statement, Strength: strength, Status: model.Trial, Origin: model.Authored,
+			Bindings: []model.Binding{{Tool: "lint-a", Target: target, Key: key, Severity: severity, Rung: 1, RunPoint: at}}}
+	}
+	return []model.Rule{
+		rule("go.errors.1", "Wrap an error.", model.Must, model.TargetSource, "wrap", model.SeverityError, model.RunEdit),
+		rule("go.errors.2", "Wrap it quietly.", model.Should, model.TargetSource, "wrap", model.SeverityWarning, model.RunEdit),
+		rule("go.errors.3", "Name the cause.", model.Should, model.TargetConfig, "cause", model.SeverityWarning, model.RunCommit),
+		rule("go.errors.4", "Say why.", model.May, model.TargetConfig, "cause", model.SeverityWarning, model.RunCommit),
+	}
+}
 
-func conflictBook() map[string]string {
-	files := goodBook()
-	files["language/go/rules/errors.yaml"] = conflictRules
-	return files
+// conflictBook is the book of conflictRules, changed by edit, as its table
+// files.
+func conflictBook(edit ...func(*model.Book)) map[string]string {
+	return tableBook("", append([]func(*model.Book){func(b *model.Book) { b.Rules = conflictRules() }}, edit...)...)
 }
 
 // TestListConflictsListsTheEntryTwoRulesSetDifferentlyAndNotTheOneTheyShare:
@@ -76,8 +55,7 @@ func TestListConflictsListsTheEntryTwoRulesSetDifferentlyAndNotTheOneTheyShare(t
 	if d.Command != "conflicts" || d.Word != "findings" || d.Open != 1 || d.Resolved != 0 || len(d.Resolutions) != 3 || d.Contract != model.ContractVersion {
 		t.Errorf("document = %+v", d)
 	}
-	files := conflictBook()
-	files["language/go/rules/errors.yaml"] = strings.Replace(conflictRules, "severity: warning, rung: 1, run_point: edit", "severity: error, rung: 1, run_point: edit", 1)
+	files := conflictBook(func(b *model.Book) { b.Rules[1].Bindings[0].Severity = model.SeverityError })
 	w, root = listWorld(t, files)
 	l, err = coreapi.ListConflicts(context.Background(), w.Ports(), root)
 	if err != nil || len(l.Conflicts) != 0 || l.Word() != model.Done {
@@ -117,7 +95,7 @@ func TestListConflictsRefusesAFolderWithNoRulebookAndOneWithFindings(t *testing.
 		t.Errorf("no rulebook: %v; want ErrNoBook", err)
 	}
 	files := conflictBook()
-	files["rulebook.yaml"] = "format: 3\nname: a\nname: b\n"
+	files["rulebook.json"] = strings.Replace(files["rulebook.json"], `"name":`, `"name":"a","name":`, 1)
 	w, root = listWorld(t, files)
 	var f *coreapi.FindingsError
 	if _, err := coreapi.ListConflicts(context.Background(), w.Ports(), root); !errors.As(err, &f) || f.Count < 1 {
@@ -135,18 +113,23 @@ func TestListConflictsHidesALoginInAnEntryAndItsSides(t *testing.T) {
 	t.Parallel()
 	const login, hid = "someone:zq12pw@host.example", "(not shown: it may hold a login)"
 	for name, c := range map[string]struct {
-		put                 string
+		put                 func(*model.Binding)
 		key, value, options any
 	}{
-		"the key":             {`key: "` + login + `", value: 3`, hid, int64(3), map[string]any(nil)},
-		"the value":           {`key: wrap, value: "` + login + `"`, "wrap", hid, map[string]any(nil)},
-		"a mapping":           {`key: wrap, value: {mode: "` + login + `"}`, "wrap", hid, map[string]any(nil)},
-		"an option":           {`key: wrap, options: {mode: "` + login + `"}`, "wrap", nil, map[string]any{hid: true}},
-		"a name of an option": {`key: wrap, options: {"` + login + `": lax}`, "wrap", nil, map[string]any{hid: true}},
-		"none":                {"key: wrap, value: {mode: lax}, options: {depth: 2}", "wrap", map[string]any{"mode": "lax"}, map[string]any{"depth": int64(2)}},
+		"the key":             {func(b *model.Binding) { b.Key, b.Value = login, int64(3) }, hid, int64(3), map[string]any(nil)},
+		"the value":           {func(b *model.Binding) { b.Value = login }, "wrap", hid, map[string]any(nil)},
+		"a mapping":           {func(b *model.Binding) { b.Value = map[string]any{"mode": login} }, "wrap", hid, map[string]any(nil)},
+		"an option":           {func(b *model.Binding) { b.Options = map[string]any{"mode": login} }, "wrap", nil, map[string]any{hid: true}},
+		"a name of an option": {func(b *model.Binding) { b.Options = map[string]any{login: "lax"} }, "wrap", nil, map[string]any{hid: true}},
+		"none": {func(b *model.Binding) {
+			b.Value, b.Options = map[string]any{"mode": "lax"}, map[string]any{"depth": int64(2)}
+		},
+			"wrap", map[string]any{"mode": "lax"}, map[string]any{"depth": int64(2)}},
 	} {
-		files := conflictBook()
-		files["language/go/rules/errors.yaml"] = strings.ReplaceAll(conflictRules, "key: wrap", c.put)
+		files := conflictBook(func(b *model.Book) {
+			c.put(&b.Rules[0].Bindings[0])
+			c.put(&b.Rules[1].Bindings[0])
+		})
 		w, root := listWorld(t, files)
 		l, err := coreapi.ListConflicts(context.Background(), w.Ports(), root)
 		if err != nil || len(l.Conflicts) != 1 || len(l.Conflicts[0].Sides) != 2 {

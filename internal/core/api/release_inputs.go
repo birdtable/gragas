@@ -17,7 +17,7 @@ import (
 )
 
 // towardBooks are the rulebooks the book's rule maps are made toward, each
-// read as a pinned release is: held when rulebook.yaml pins it by that name, as
+// read as a pinned release is: held when rulebook.json pins it by that name, as
 // the parent or as an import, at its version, source and content hash, and
 // read through readPinned from the same cache, digest-checked. A map toward a
 // rulebook the pins do not name is refused as not held, naming the pin to add.
@@ -32,8 +32,8 @@ func towardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book, c
 		pin, ok := pinFor(b, m.Toward)
 		if !ok {
 			return nil, &release.Refusal{
-				Msg:  fmt.Sprintf("the rule map toward %s is made toward a rulebook that is not held: rulebook.yaml pins no parent or import of that name", m.Toward),
-				Hint: "pin " + m.Toward + " in rulebook.yaml, as the parent or as an import, with its version, source and content_hash", Advice: true,
+				Msg:  fmt.Sprintf("the rule map toward %s is made toward a rulebook that is not held: rulebook.json pins no parent or import of that name", m.Toward),
+				Hint: "pin " + m.Toward + " in rulebook.json, as the parent or as an import, with its version, source and content_hash", Advice: true,
 			}
 		}
 		r, err := readPinned(ctx, p, rs, pin)
@@ -53,7 +53,7 @@ func towardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book, c
 }
 
 // pinFor is the pin of the rulebook named name: the parent's, or the first
-// import's, false when rulebook.yaml pins none by that name.
+// import's, false when rulebook.json pins none by that name.
 func pinFor(b model.Book, name string) (pinned, bool) {
 	if pin, ok := parentPin(b); ok && pin.rulebook == name {
 		return pin, true

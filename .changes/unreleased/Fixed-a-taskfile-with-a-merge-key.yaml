@@ -1,0 +1,8 @@
+kind: Fixed
+body: >-
+  `gragas check` reads a Taskfile that uses a YAML merge key (`<<`) the way
+  go-task does, and judges its tiers. Where go-task takes no merge, under
+  `tasks`, `includes`, `vars`, `env` or `matrix` and in a variable's own value,
+  the check ends not ready, exit 4, names the line and says what to write in its
+  place. An included Taskfile that cannot be read names its line too.
+time: 2026-12-30T02:05:00.000000000Z

@@ -181,8 +181,8 @@ func TestCheckAndQueryCountAReleaseMadeAsAFolder(t *testing.T) {
 
 	t.Run("check", func(t *testing.T) {
 		t.Parallel()
-		files := checkFiles(strings.Replace(checkRules, "status: proposed", "status: trial", 1), entry)
-		w := porttest.NewWorld(t)
+		files := checkFiles(entry, ruleStatus(model.Trial))
+		w := tableWorld(t)
 		w.SeedSchemas(allSchemas()...)
 		w.Instant(ruleStoreAt())
 		root := w.Seed(checkRepoRoot, files)
@@ -201,7 +201,7 @@ func TestCheckAndQueryCountAReleaseMadeAsAFolder(t *testing.T) {
 
 	t.Run("query", func(t *testing.T) {
 		t.Parallel()
-		w := porttest.NewWorld(t)
+		w := tableWorld(t)
 		root := w.Seed("/book", map[string]string{".git/HEAD": "", "history.jsonl": entry})
 		w.SeedRepo(root, folderRepo(porttest.Repo{}, "history.jsonl", entry, tags))
 		book := model.Book{Rules: []model.Rule{{ID: "go.errors.1", Status: model.Trial}}}

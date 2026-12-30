@@ -1,0 +1,3 @@
+kind: Changed
+body: "A rule's standing and marks are computed by the rule_standing view alone. What a command prints is the same."
+time: 2026-12-28T17:00:00.000000000Z

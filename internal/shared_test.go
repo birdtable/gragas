@@ -188,7 +188,7 @@ func TestTheSharedRegistryChecksFireOnAPlantedBreach(t *testing.T) {
 }
 
 // TestTheSharedAllowancesAreCountedInTheBaselines: gate/baselines.yaml holds the
-// number of allowances gate/shared.yaml lists, so an allowance cannot be added
+// number of allowances gate/shared.json lists, so an allowance cannot be added
 // without the count moving where a reviewer reads it, and the count cannot fall
 // short of the file. Risk: an allowance added with the baseline left behind.
 func TestTheSharedAllowancesAreCountedInTheBaselines(t *testing.T) {
@@ -204,7 +204,7 @@ func TestTheSharedAllowancesAreCountedInTheBaselines(t *testing.T) {
 	}
 	want := "\nshared_allowances: " + strconv.Itoa(n) + "\n"
 	if !strings.Contains("\n"+string(data), want) {
-		t.Errorf("gate/baselines.yaml holds no line %q: gate/shared.yaml lists %d allowances", strings.TrimSpace(want), n)
+		t.Errorf("gate/baselines.yaml holds no line %q: gate/shared.json lists %d allowances", strings.TrimSpace(want), n)
 	}
 }
 

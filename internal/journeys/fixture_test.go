@@ -58,7 +58,7 @@ func TestValidateOnTheFixtureRulebooksEndsDone(t *testing.T) {
 		}
 	}
 	plant := fixtureCopy(t, "base")
-	delete(plant, "language/web/rules/forms.yaml")
+	delete(plant, "language/web/rules/forms.jsonl")
 	r := validateRun(t, rulebookFrom(t, plant), "80", "--json")
 	var d doc
 	if err := json.Unmarshal([]byte(r.stdout), &d); err != nil || r.code != 1 || d.Word != "findings" || d.Total == 0 {

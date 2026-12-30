@@ -7,7 +7,6 @@ package coreapi
 // add, and check compares what came of it.
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -28,11 +27,13 @@ import (
 // placedCheck is one reading of a project's placed files, and what it adds to
 // the check.
 type placedCheck struct {
-	tree port.Tree
-	l    project.Loaded
-	ask  ProjectAsk
-	from toPlace
-	out  model.ProjectCheck
+	// judged is what a manifest's wiring.judges is held against.
+	judged toJudge
+	tree   port.Tree
+	l      project.Loaded
+	ask    ProjectAsk
+	from   toPlace
+	out    model.ProjectCheck
 	// read is the release the check read and verified, nil where the book was
 	// read from source files
 	read *pinnedRelease
@@ -54,6 +55,20 @@ type placedCheck struct {
 	// stricter is filled with the entries of a built file that the project's own
 	// lines make no looser than the release's.
 	stricter map[builtEntry]bool
+	// recorded is filled with the entries of a built file that the project's
+	// recorded weaker lines alone make weaker.
+	recorded map[builtEntry]bool
+	// weak are the weaker lines the comparisons named.
+	weak []weakerFound
+	// gaps are the rules of a tool a comparison found missing, and with no
+	// rule the tools it left a file of unread or unseen.
+	gaps map[builtEntry]bool
+	// missed are the rules the comparisons found missing.
+	missed []missedRule
+	// boundKeys are, by tool and rule, the entries the rulebook binds, and
+	// judgedEntries what the judgement of the configs found of each.
+	boundKeys     map[builtEntry][]string
+	judgedEntries []audit.Judged
 	// asBuilt are the placed files that are what is placed there now.
 	asBuilt map[string]bool
 	// built is, by tool, the files its plugin's build answered: no entry
@@ -65,6 +80,8 @@ type placedCheck struct {
 	lines map[string][]plugin.AddLine
 	// ruled are, by tool and package folder, the rules its build was asked for.
 	ruled map[string]map[string][]string
+	// off are the tools built to no file.
+	off map[string]bool
 	// tracked lists what the repository tracks.
 	tracked func() audit.TrackedFiles
 	// rulesOf is how many bindings in play tool has, and the must rules they hold
@@ -83,6 +100,10 @@ type placedCheck struct {
 func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) (model.ProjectCheck, error) {
 	c.tree = p.Tree
 	l, ask := c.l, c.ask
+	if ask.Unreleased != "" {
+		// a placed file is a release's, and none is read
+		return c.out, nil
+	}
 	kept, err := keptBelow(repo, l.Folder)
 	if err != nil {
 		c.unchecked("the files below " + path.Join(l.Folder, ".gragas", presetsDir) + " were not checked: " + err.Error())
@@ -96,11 +117,6 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	case l.Pin.Version == "":
 		c.unread(kept, func(string) string {
 			return l.PinPath + " names a folder, and only a release places a file in a project"
-		})
-		return c.out, nil
-	case rec.ReleaseVersion() == "":
-		c.unread(kept, func(string) string {
-			return "the project has no lock, which holds each placed file by its digest"
 		})
 		return c.out, nil
 	}
@@ -138,32 +154,51 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	c.lines = map[string][]plugin.AddLine{}
 	c.asBuilt = map[string]bool{}
 	c.ruled = map[string]map[string][]string{}
-	c.hookLines(repo, hookTiers(read.book, packageScopes(ctx, p, l, ask, read.book)))
-	var halt error
-	// whether every tool's own lines were looked at: every other way out of
-	// this function leaves it unsaid
-	looked := true
-	for _, tool := range c.from.tools() {
-		if c.unheld[tool] {
-			c.unchecked("the files placed for " + tool + " were not held: the release refuses the pin's places, and rules of " + tool + " fill from places")
-			looked = false
-		} else {
-			all, err := c.tool(ctx, tool)
-			looked, halt = looked && all, errors.Join(halt, err)
-		}
-		c.second(repo, tool)
+	if c.off == nil {
+		c.off = map[string]bool{}
 	}
+	c.hookLines(repo, hookTiers(read.book, packageScopes(ctx, p, l, ask, read.book)))
+	// every other way out of this function leaves unsaid whether all was looked at
+	looked, halt := c.eachTool(ctx, repo)
 	c.namedFiles(repo)
 	c.nearConfigs(ctx)
 	c.dropped()
+	c.weighRecord(ctx)
 	c.unread(kept, c.beside)
 	c.out.OwnCounted = looked
 	return c.out, halt
 }
 
+// eachTool holds the files placed for each tool to what its plugin builds.
+// looked says whether every tool's own lines were looked at, and halt is a
+// plugin's run this machine could not hold.
+func (c *placedCheck) eachTool(ctx context.Context, repo fs.FS) (looked bool, halt error) {
+	looked = true
+	for _, tool := range c.from.tools() {
+		if c.unheld[tool] {
+			c.unjudgedTool(tool, "the files placed for "+tool+" were not held: the release refuses the pin's places, and rules of "+tool+" fill from places")
+			looked = false
+		} else {
+			all, err := c.tool(ctx, tool)
+			looked, halt = looked && all, errors.Join(halt, err)
+		}
+		if !c.off[tool] {
+			c.second(repo, tool)
+		}
+	}
+	// a tool built to no file has no line that runs it
+	*c.hooks = slices.DeleteFunc(*c.hooks, func(l model.WiringLine) bool { return c.off[l.Tool] })
+	return looked, halt
+}
+
 // hookLines takes the hook line init prints for each placed tool.
 func (c *placedCheck) hookLines(repo fs.FS, tiers map[string]string) {
 	for _, tool := range c.from.tools() {
+		if why := c.judged.nothing(c.from.manifests[tool]); why != "" {
+			mask := loginsThen(c.names.Mask)
+			sayNothing(&c.out, mask(tool), mask(why))
+			continue
+		}
 		if line, why := hookLine(tool, c.from.runs[tool], tiers[tool], wired{repo: repo}); why == "" && noGoModule(tool, c.from.manifests[tool], repo, c.l.Folder) == "" {
 			*c.hooks = append(*c.hooks, line)
 		}
@@ -217,71 +252,29 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 		return false, notHeld(err)
 	}
 	c.built[tool] = built.files
+	if built.off[tool] {
+		c.off[tool] = true
+	}
 	c.lines[tool] = built.lines[tool]
 	c.ruled[tool] = built.ruled[tool]
 	c.unshown(tool)
 	c.keepBare(tool, own, one, built.files)
 	for _, line := range built.lacking {
-		c.unchecked(line)
+		c.leftOut(line)
 	}
 	// keeps is whether the project keeps a file of its own for the tool: then
 	// compare is asked, equal bytes or not, since a line may be in no placed
 	// file, or one the plugin could not read.
-	linters, all := c.linterFiles(tool, built.files)
-	keeps := len(linters) > 0
+	configs, all := c.linterConfigs(tool, built.files)
+	keeps := len(filesOf(configs)) > 0
 	for _, f := range built.files {
 		c.bytes(f)
 		keeps = keeps || f.Own != ""
 	}
 	if !keeps {
+		c.sayNoConfig(tool, all)
 		return all, nil
 	}
-	compared, err := c.compare(ctx, tool, built.files, linters)
+	compared, err := c.compare(ctx, tool, built.files, configs)
 	return all && compared, err
-}
-
-// named says whether the file at at is in a finding already: the lock's digest
-// does not hold it, so it was edited, and it is named once.
-func (c *placedCheck) named(at string) bool {
-	return slices.ContainsFunc(c.out.Findings, func(f model.GateFinding) bool {
-		return f.Kind == model.GateInstalledFileDiffers && f.File == at
-	})
-}
-
-// bytes holds one placed file to f, what is placed there now. Line ends alone
-// are no difference, as for the placing.
-func (c *placedCheck) bytes(f project.PlaceFile) {
-	at := path.Join(c.l.Folder, f.Path())
-	if c.named(at) {
-		return
-	}
-	makes, whose := "release "+c.l.Pin.Version, "release "+c.l.Pin.Version+"'s"
-	if f.Own != "" {
-		makes, whose = "the build", whose+" with "+f.Own+" built in"
-	}
-	fix, held := placeAgain, c.holds(f.Path())
-	if !held {
-		fix = takeRelease
-	}
-	have, there, why, err := readPlaced(c.tree, c.l.Root, at)
-	switch {
-	case err != nil:
-		c.unchecked("a placed file was not checked: " + err.Error())
-	case why != "":
-		c.differs(at, "the placed file "+at+" "+why, takeRelease)
-	case !there:
-		c.differs(at, "the placed file "+at+" is not there, and release "+c.l.Pin.Version+" places it", placeAgain)
-	case bytes.Equal(project.OneLineEnd(have), project.OneLineEnd(f.Data)):
-		if c.asBuilt != nil {
-			c.asBuilt[at] = true
-		}
-	case held:
-		// it is as the lock holds it, or it would be named already: gragas
-		// placed it, and would now write another
-		c.outOfDate(at, "the placed file "+at+" is out of date: "+makes+" writes another: "+
-			firstDifferenceAt(project.OneLineEnd(have), project.OneLineEnd(f.Data), makes+" has", c.say), placeAgain)
-	default:
-		c.differs(at, "the placed file "+at+" is not "+whose+": "+
-			firstDifferenceAt(project.OneLineEnd(have), project.OneLineEnd(f.Data), makes+" has", c.say), fix)
-	}
 }

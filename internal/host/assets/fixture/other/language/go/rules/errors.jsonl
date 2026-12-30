@@ -1,0 +1,2 @@
+{"id":"go.errors.1","statement":"Wrap an error with what was being done.","strength":"must","status":"active","review_by":"2027-06-01","origin":"authored","tags":["go","go.errors"],"sources":[{"ref":"effective-go","where":"errors","backs":"statement"}],"bindings":[{"tool":"golangci-lint","target":"config","entry":"wrapcheck","value":true,"severity":"error","rung":1,"run_point":"push"}]}
+{"id":"go.errors.2","statement":"Return an error and never panic in a library.","strength":"should","status":"active","review_by":"2027-06-01","origin":"authored","tags":["go","go.errors"]}

@@ -31,7 +31,7 @@ func projectText(k model.GateKind) string {
 	case model.GateInstalledFileDiffers:
 		return "An installed file, of the release's build or below .gragas/presets, does not have the digest the lock holds for it, or is gone"
 	case model.GateUntestedVersion:
-		return "A tool runs at a version the pinned release's tested set does not hold"
+		return "A tool runs at a version the pinned release's tested set does not hold, or is installed at one its plugin does not serve"
 	case model.GateBaselinePastZeroBy:
 		return "A baseline still counts something past its zero-by"
 	case model.GateBaselineGrown:

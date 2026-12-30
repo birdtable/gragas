@@ -8,7 +8,7 @@ import (
 )
 
 // TestTheSourceAndDecisionGoldens: in a rulebook init made, source, decision,
-// rule new and rule edit with every flag that records a source or a decision,
+// decision govern, rule new and rule edit with every flag that records a source or a decision,
 // a source without its kind refused:
 // each plan shown and each applied, and a slug that is there already refused.
 // Each golden is read by a person in the diff before it lands
@@ -28,6 +28,7 @@ func TestTheSourceAndDecisionGoldens(t *testing.T) {
 	rule := []string{"rule", "new", "--concern", "go.errors", "--statement", "Wrap errors.", "--strength", "must", "--source", "effective-go"}
 	edit := []string{"rule", "edit", "go.errors.1", "--source", "review-comments"}
 	apply := func(args []string) []string { return append(slices.Clip(args), "--apply") }
+	govern := []string{"decision", "govern", "--decision", "wrap", "--setting", "review_days", "--new-value", "180"}
 	for _, tc := range []struct {
 		name string
 		code int
@@ -42,6 +43,8 @@ func TestTheSourceAndDecisionGoldens(t *testing.T) {
 		{"decision-80", 0, []string{"decision"}},
 		{"decision-new-80", 6, decision},
 		{"decision-new-apply-80", 0, apply(decision)},
+		{"decision-govern-80", 6, govern},
+		{"decision-govern-apply-80", 0, apply(govern)},
 		{"rule-new-source-80", 6, rule},
 		{"rule-new-source-apply-80", 0, apply(rule)},
 		{"source-new-second-apply-80", 0, []string{"source", "new", "--slug", "review-comments", "--source-kind", "guide", "--title", "Code Review Comments",

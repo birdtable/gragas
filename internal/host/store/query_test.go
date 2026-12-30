@@ -28,11 +28,20 @@ func testLimits() query.Limits {
 	return query.Limits{Rows: 3, Timeout: 2 * time.Second, Memory: 64 << 20, Threads: 1}
 }
 
-// guarded is a rulebook of the test tables under testLimits, and the files
-// of its private folder as Load left them.
+// guarded is a rulebook of the test tables under testLimits but for the time,
+// which is unhurriedTime, and the files of its private folder as Load left them.
 func guarded(t *testing.T) (*rulebook, map[string]string) {
 	t.Helper()
-	rb, err := newStore(nil, nil, testLimits()).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, nil)
+	return guardedFor(t, unhurriedTime)
+}
+
+// guardedFor is guarded with limit as the time a query may take. The opening of
+// the file runs under it too, so a short one can end the Load on a slow machine.
+func guardedFor(t *testing.T, limit time.Duration) (*rulebook, map[string]string) {
+	t.Helper()
+	l := testLimits()
+	l.Timeout = limit
+	rb, err := newStore(nil, nil, l).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, nil)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -102,18 +111,10 @@ func pastMemory(t *testing.T, rb *rulebook, q string) {
 
 // A sort past the memory limit would spill, so it is refused as a query that
 // reaches for a file, which is what tells its caller to ask for less. It has
-// the full time of a query, so the time limit does not end it first.
+// unhurriedTime, so the time limit does not end it first.
 func TestAQueryThatWouldSpillIsRefusedAsReachingForAFile(t *testing.T) {
 	t.Parallel()
-	limit := testLimits()
-	limit.Timeout = maxTime
-	loaded, err := newStore(nil, nil, limit).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, nil)
-	if err != nil {
-		t.Fatalf("Load: %v", err)
-	}
-	t.Cleanup(func() { _ = loaded.Close() })
-	rb := loaded.(*rulebook)
-	before := folder(t, rb.dir)
+	rb, before := guarded(t)
 	refused(t, rb, "SELECT range FROM range(50000000) ORDER BY hash(range)", port.ErrReachesFile)
 	unchanged(t, rb, before)
 }
@@ -348,7 +349,7 @@ func TestANamedParamIsBoundToItsPlaceholder(t *testing.T) {
 
 func TestAQueryPastALimitIsRefusedAndTheNextIsAnswered(t *testing.T) {
 	t.Parallel()
-	rb, before := guarded(t)
+	rb, before := guardedFor(t, maxTime)
 	refused(t, rb, "SELECT * FROM range(4)", query.ErrTooManyRows)
 	got, err := rb.Select(t.Context(), "SELECT * FROM range(3)")
 	if err != nil || len(got.Rows) != 3 {

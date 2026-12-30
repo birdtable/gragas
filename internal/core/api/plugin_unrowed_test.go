@@ -127,7 +127,7 @@ func TestALockWithoutAPluginsRowIsRefused(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			w, l, ask := releaseWorld(t, testedAt("0.1.0"), "2.5.0", "0.2.0")
+			w, l, ask := releaseWorld(t, testedIdentity("0.1.0"), "2.5.0", "0.2.0")
 			p, tree := w.Ports(), held.Ports().Tree
 			p.Bundles, p.Trust = b, held.Ports().Trust
 			ask.Plugins.Root = "/proj"

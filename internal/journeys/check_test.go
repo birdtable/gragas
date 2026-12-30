@@ -186,14 +186,16 @@ func TestTheCheckLinkFindingsGoldens(t *testing.T) {
 		dir, env := gateRepo(t)
 		withdrawApplied(t, dir, env, "1.0.0")
 		commitAll(t, dir, env)
-		rules := filepath.Join(dir, "language", "go", "rules", "errors.yaml")
-		before := read(t, dir, filepath.Join("language", "go", "rules", "errors.yaml"))
+		rules := filepath.Join(dir, filepath.FromSlash(rulesFile))
+		before := read(t, dir, filepath.FromSlash(rulesFile))
 		// a proposed rule is in no preset, so the may is made active by hand, in
 		// the working folder, beside its binding; neither is committed
-		bound := strings.Replace(strings.Replace(before, "strength: may\n    status: proposed", "strength: may\n    status: active", 1), "    statement: Log an error once.\n",
-			"    statement: Log an error once.\n    bindings:\n      - tool: zq-lint\n        target: source\n        key: log-once\n        value: true\n        severity: error\n        rung: 1\n        run_point: commit\n", 1)
+		was := ruleLine(t, dir, "go.errors.2")
+		may := strings.Replace(was, `"strength":"may","status":"proposed"`, `"strength":"may","status":"active"`, 1)
+		bound := strings.Replace(before, was, strings.Replace(may, "}]}\n", `}],"bindings":[{"tool":"zq-lint","target":"source","entry":"log-once","value":true,"severity":"error","rung":1,"run_point":"commit"}]}`+"\n", 1), 1)
+		put(t, dir, map[string]string{"tools.jsonl": toolRows("zq-lint")})
 		if bound == before {
-			t.Fatal("the plant did not apply: go.errors.2's statement is not in errors.yaml")
+			t.Fatal("the plant did not apply: go.errors.2's line was not changed")
 		}
 		filestest.WriteFile(t, rules, []byte(bound))
 		env["COLUMNS"] = cols
@@ -208,7 +210,7 @@ func TestTheCheckLinkFindingsGoldens(t *testing.T) {
 	}
 }
 
-// TestCheckTakesADeeperRulebookForNoBook: the shallowest rulebook.yaml
+// TestCheckTakesADeeperRulebookForNoBook: the shallowest rulebook.json
 // is the book, so one planted below the root is not a second book and check
 // ends done.
 func TestCheckTakesADeeperRulebookForNoBook(t *testing.T) {
@@ -217,10 +219,10 @@ func TestCheckTakesADeeperRulebookForNoBook(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "stray"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	filestest.WriteFile(t, filepath.Join(dir, "stray", "rulebook.yaml"), []byte(read(t, dir, "rulebook.yaml")))
+	filestest.WriteFile(t, filepath.Join(dir, "stray", "rulebook.json"), []byte(read(t, dir, "rulebook.json")))
 	commitAll(t, dir, env)
 	if r := gateCheck(t, dir, env); r.code != 0 || strings.Contains(flat(r.stdout), "more than one") {
-		t.Errorf("exit %d, want done (0) with the deeper rulebook.yaml not a book\n%s%s", r.code, r.stdout, r.stderr)
+		t.Errorf("exit %d, want done (0) with the deeper rulebook.json not a book\n%s%s", r.code, r.stdout, r.stderr)
 	}
 }
 
@@ -236,14 +238,14 @@ func TestCheckListsARulebookTheBranchRemoved(t *testing.T) {
 	}{
 		"removed": {func(t *testing.T, dir string, env map[string]string) {
 			t.Helper()
-			gitIn(t, dir, env, "rm", "-q", "rulebook.yaml")
+			gitIn(t, dir, env, "rm", "-q", "rulebook.json")
 		}, "the working folder holds no rulebook.json"},
 	} {
 		dir, env := gateRepo(t)
 		c.change(t, dir, env)
 		commitAll(t, dir, env)
 		r := gateCheck(t, dir, env)
-		if r.code != 1 || !strings.Contains(flat(r.stdout), flat(c.says+", where the merge base holds one (rulebook.yaml)")) {
+		if r.code != 1 || !strings.Contains(flat(r.stdout), flat(c.says+", where the merge base holds one (rulebook.json)")) {
 			t.Errorf("%s: exit %d, want findings (1) saying %q\n%s%s", name, r.code, c.says, r.stdout, r.stderr)
 		}
 	}

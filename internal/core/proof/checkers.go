@@ -89,17 +89,33 @@ func PinCheckers(code map[string]model.Digest, decls []model.Checker, id model.R
 	}
 }
 
+// NoCheckerFile says whether the checker name has no file below checkers/ in
+// root, by the listing alone: no file is read, so none is too large or refused.
+func NoCheckerFile(say Say, tree port.Tree, root model.Root, name string) (bool, error) {
+	files, err := checkerFiles(say, tree, root, name)
+	return err == nil && len(files) == 0, err
+}
+
+// checkerFiles are the files below checkers/<name>/ in root. A name that is no
+// folder's name is refused, since it goes into a path.
+func checkerFiles(say Say, tree port.Tree, root model.Root, name string) ([]model.Entry, error) {
+	if name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
+		return nil, fmt.Errorf("the checker %s is not a name of a folder of %s/", clip(say, name), model.CheckersDir)
+	}
+	entries, err := tree.List(root, path.Join(model.CheckersDir, name), model.Every)
+	if err != nil {
+		return nil, fmt.Errorf("the checker code of %s could not be listed: %w", name, err)
+	}
+	return slices.DeleteFunc(slices.Clone(entries), func(e model.Entry) bool { return e.Dir }), nil
+}
+
 // checkerDigest is the digest of the files below checkers/<name>/ in root.
 func checkerDigest(say Say, tree port.Tree, root model.Root, name string) (model.Digest, error) {
-	if name == "." || name == ".." || strings.ContainsAny(name, `/\`) {
-		return "", fmt.Errorf("the checker %s is not a name of a folder of %s/", clip(say, name), model.CheckersDir)
-	}
 	dir := path.Join(model.CheckersDir, name)
-	entries, err := tree.List(root, dir, model.Every)
+	entries, err := checkerFiles(say, tree, root, name)
 	if err != nil {
-		return "", fmt.Errorf("the checker code of %s could not be listed: %w", name, err)
+		return "", err
 	}
-	entries = slices.DeleteFunc(slices.Clone(entries), func(e model.Entry) bool { return e.Dir })
 	slices.SortFunc(entries, func(x, y model.Entry) int { return strings.Compare(x.Path, y.Path) })
 	var b bytes.Buffer
 	part := func(s string) {

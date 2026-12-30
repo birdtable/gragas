@@ -114,6 +114,7 @@ func (s showing) plugin(ctx context.Context, which model.PluginRef) (model.Plugi
 		}
 	}
 	out.ResolveFrom, out.Install = linksShown(m)
+	out.InstalledAt = installedShown(m)
 	out.RunLine, out.RunLineAll = runShown(m), runAllShown(m)
 	out.BaselineCommand, out.BaselineAt, out.BaselineValue = baselineShown(m)
 	out.Reads = configReads(m.Config, func(s string) string { return s })

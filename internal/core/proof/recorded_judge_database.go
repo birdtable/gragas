@@ -6,8 +6,8 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// judgeSchema is the one judge where a needed item that is not there is refused, unless none of them is there: leaving
-// more out would else make the answer milder.
+// judgeSchema refuses a record that holds some of the items it needs and not all of them. A record with none of them is
+// not checked. Without the refusal, a test that drops the one item that would be refused is answered "not checked".
 func judgeSchema(b *bench) {
 	needs := []string{"empty", "migration", "replayed", "query"}
 	lacks := slices.DeleteFunc(slices.Clone(needs), func(name string) bool { return len(b.each(name)) > 0 })

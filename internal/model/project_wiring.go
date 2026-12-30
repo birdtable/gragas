@@ -145,6 +145,9 @@ type WiringLine struct {
 	// Optional says that the line is offered and that no check of the project
 	// reads for it.
 	Optional bool `json:"optional,omitempty"`
+	// Was is the line this one takes the place of, nil but for a line that an
+	// upgrade changes.
+	Was *WiringLine `json:"was,omitempty"`
 }
 
 // WiringSeen is one line of the wiring a check of the project read for: the
@@ -170,20 +173,37 @@ type WiringRemoved struct {
 	Command string `json:"command"`
 }
 
+// WiringPlain is a CI file that runs gragas check without --ci, by the first line
+// that does: every such line of the file is meant. init names it for a person to
+// mend, and writes nothing. It holds nothing of the line.
+type WiringPlain struct {
+	// File is the CI file, relative to the repository's root.
+	File string `json:"file"`
+	// Line is the number of the first such line, from 1.
+	Line int `json:"line"`
+}
+
 // WiringNoHook is a wired tool that no hook runs.
 type WiringNoHook struct {
 	Tool string `json:"tool"`
 	Why  string `json:"why"`
 }
 
-// WiringFile is a file that is not there yet, whole, made of the lines that go into it. It is printed for a person to
-// save and never written.
+// WiringFile is a file whole, made of the lines that go into it: one that is not there yet, or, with Instead, a CI file
+// that is there and does not run the line. It is printed for a person to save and never written.
 type WiringFile struct {
 	File string `json:"file"`
 	// Text is the whole file, "" where Unknown says why gragas makes none.
 	Text       string `json:"text,omitempty"`
 	Executable bool   `json:"executable,omitempty"`
 	Unknown    string `json:"unknown,omitempty"`
+	// Instead says the file is there: the job in Text, which is a whole workflow,
+	// takes the place of the job there that runs gragas, if one does, and the
+	// file's other jobs stay.
+	Instead bool `json:"instead,omitempty"`
+	// Approves says Text holds the digest that approves the lock's plugins, so
+	// the text form says to look at them first.
+	Approves bool `json:"-"`
 }
 
 // ProjectWiringSchema is the schema number of ProjectWiring, the document
@@ -203,15 +223,24 @@ type ProjectWiring struct {
 	Without []string `json:"without,omitempty"`
 	// NoHook are the wired tools no hook line was made for, and why.
 	NoHook []WiringNoHook `json:"no_hook,omitempty"`
-	// Files are the files the lines name that are not there yet, each whole.
+	// Files are the files the lines name that are not there yet, each whole,
+	// and the CI file that is there and does not run the line.
 	Files []WiringFile `json:"files,omitempty"`
 	// FromRules are the tools the rules of the parts and kinds chose, where
 	// --tools named none.
 	FromRules []string `json:"from_rules,omitempty"`
-	// Proposed say the parts the tracked files propose where --parts named none
-	// and nobody could be asked: each part and what it was seen by.
+	// Proposed say the tags the tracked files propose where --tags named none
+	// and nobody could be asked: each tag and what it was seen by.
 	Proposed []string `json:"proposed,omitempty"`
 	// Remove are the lines of an older init that the project's hooks still
 	// hold.
 	Remove []WiringRemoved `json:"remove,omitempty"`
+	// Plain are the project's CI files that hold a call without --ci, each by its
+	// first.
+	Plain []WiringPlain `json:"plain,omitempty"`
+	// Unjudged is why it is not known whether another CI file, or call, does.
+	Unjudged []string `json:"unjudged,omitempty"`
+	// Spoiled is the step to change where a CI file holds the line after a step that
+	// spoils it and no CI file runs it: no workflow is among Files then.
+	Spoiled string `json:"spoiled,omitempty"`
 }

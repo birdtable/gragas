@@ -7,7 +7,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // TestALoadsEndingIsMaskedWhileAListIsHeld plants the stand-in name in the
@@ -20,9 +20,10 @@ import (
 func TestALoadsEndingIsMaskedWhileAListIsHeld(t *testing.T) {
 	t.Parallel()
 	const plant = "alex"
-	w := porttest.NewWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json")
-	root := w.Seed("repo", map[string]string{plant + "/rulebook.yaml": strings.Replace(bookIdentity, "format: 3", "format: 4", 1)})
+	w := tableWorld(t)
+	files := tableBook(plant + "/")
+	files[plant+"/rulebook.json"] = strings.Replace(files[plant+"/rulebook.json"], `"contract":3`, `"contract":4`, 1)
+	root := w.Seed("repo", files)
 	w.SeedOutside("/work/scratch/names.txt", "# stand-in list\n\\b"+plant+"\\b\n")
 	_, err := coreapi.LoadBook(t.Context(), w.Ports(), root)
 	if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), plant) {
@@ -49,9 +50,11 @@ func TestALoadsEndingIsMaskedWhileAListIsHeld(t *testing.T) {
 func TestTheWordsOfAFindingAndANoticeAreMaskedWhileAListIsHeld(t *testing.T) {
 	t.Parallel()
 	const plant = "alex"
-	identity := bookIdentity + "imports:\n  - rulebook: " + plant + "-go\n    version: 2.0.0\n    parts: [ui]\n"
-	w, root := checkersWorld(t, identity, map[string]string{
-		"checkers/" + plant + "-plugin/checker.yaml": "format: 3\nname: " + plant + "-plugin\ntool: lint-a\npublisher: team-a\n",
+	w, root := checkersTables(t, func(b *model.Book) {
+		b.Identity.Imports = []model.Import{{Rulebook: plant + "-go", Version: "2.0.0", Parts: []string{"ui"}}}
+	}, map[string]string{
+		"checkers.jsonl": declared(`{"name":"` + plant + `-plugin","tool":"lint-a","publisher":"team-a"}`),
+		"book/checkers/" + plant + "-plugin/a.txt": "a case\n",
 	})
 	w.SeedOutside("/work/scratch/names.txt", "# stand-in list\n\\b"+plant+"\\b\n")
 	open, err := coreapi.LoadBook(t.Context(), w.Ports(), root)

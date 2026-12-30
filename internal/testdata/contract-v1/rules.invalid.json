@@ -1,0 +1,6 @@
+[
+ {"name": "an unknown field", "patch": [{"op": "add", "path": "/0/rules/0/extra", "value": 1}], "problem": "Additional properties are not allowed ('extra' was unexpected)"},
+ {"name": "no list of rules", "patch": [{"op": "remove", "path": "/0/rules"}], "problem": "'rules' is a required property"},
+ {"name": "no ref member", "patch": [{"op": "remove", "path": "/0/since"}], "problem": "'since' is a required property"},
+ {"name": "a strength that is none", "patch": [{"op": "replace", "path": "/0/rules/0/strength", "value": "always"}], "problem": "'always' is not one of"}
+]

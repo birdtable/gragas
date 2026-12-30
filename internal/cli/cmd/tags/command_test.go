@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/gragas/internal/cli/cmd/tags"
 	"github.com/birdtable/gragas/internal/cli/kit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // TestMain starts from the shared test setup.
@@ -27,6 +28,9 @@ type call struct {
 	remove bool
 }
 
+func (s *session) TagSuggestions(context.Context) (model.TagSuggestions, error) {
+	return model.TagSuggestions{}, nil
+}
 func (s *session) Tags(_ context.Context, _ kit.Cmd, tag string, remove bool) int {
 	s.called = append(s.called, call{tag, remove})
 	return 0

@@ -12,7 +12,7 @@ import (
 )
 
 // fakeToday is the day fakeMachine judges an expiry on: every row of the
-// committed gate/exemptions.yaml is ahead of it.
+// committed gate/exemptions.json is ahead of it.
 const fakeToday = "2026-11-14"
 
 // tiers are the tiers that run gragas-dev gate check, by their name in a
@@ -39,7 +39,7 @@ func exemptionsGate(t *testing.T, today func() string, plant func(dir string)) (
 // day is a clock that says d.
 func day(d string) func() string { return func() string { return d } }
 
-// TestTheGateHoldsTheExemptionsItself: gragas-dev reads gate/exemptions.yaml
+// TestTheGateHoldsTheExemptionsItself: gragas-dev reads gate/exemptions.json
 // and judges each expiry with its own clock, prints the exemptions' line for
 // the tier's report, and fails on each finding (gates.exemptions.2,
 // gates.exemptions.4, gates.ratchets.1). Risk: a tier that never judges the
@@ -65,7 +65,7 @@ func TestTheGateHoldsTheExemptionsItself(t *testing.T) {
 			t.Parallel()
 			code, out := exemptionsGate(t, day(fakeToday), func(dir string) {
 				rewrite(t, dir, project.ExemptionsFile, func(s string) string {
-					return strings.Replace(s, `expires: "2027-03-31"`, `expires: "2026-11-13"`, 1)
+					return strings.Replace(s, `"expires": "2027-03-31"`, `"expires": "2026-11-13"`, 1)
 				})
 			})
 			if code != exitFailed || !strings.Contains(out, " expired on 2026-11-13: retire it or renew it") {
@@ -100,7 +100,7 @@ func TestTheGateHoldsTheExemptionsItself(t *testing.T) {
 		t.Run(tier+", an exemptions that is not a list is a finding", func(t *testing.T) {
 			t.Parallel()
 			code, out := exemptionsGate(t, day(fakeToday), func(dir string) {
-				if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(project.ExemptionsFile)), []byte("exemptions: oops\n"), 0o644); err != nil {
+				if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(project.ExemptionsFile)), []byte(`{"exemptions": "oops"}`), 0o644); err != nil {
 					t.Fatal(err)
 				}
 			})
@@ -121,7 +121,7 @@ func TestAnExemptionsFindingIsOneLineEscaped(t *testing.T) {
 			t.Parallel()
 			code, out := exemptionsGate(t, day("2099-01-01"), func(dir string) {
 				rewrite(t, dir, project.ExemptionsFile, func(s string) string {
-					return strings.Replace(s, "id: cli-look-5", `id: "a\nthe gate registry holds\e[2K\u202e"`, 1)
+					return strings.Replace(s, `"id": "cli-look-5"`, `"id": "a\nthe gate registry holds\u001b[2K\u202e"`, 1)
 				})
 			})
 			if code != exitFailed || strings.Contains(out, "\nthe gate registry holds") || strings.ContainsAny(out, "\x1b\u202e") {

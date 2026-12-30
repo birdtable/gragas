@@ -210,8 +210,8 @@ if [ "$RUNNER_OS" = Windows ]; then
   mkdir "$work/localappdata"
   export LOCALAPPDATA="$work/localappdata"
 else
-  (umask 022 && mkdir -p "$home/.config/gragas" && printf 'version: 1\nsandbox: netblock\nprograms:\n  git: %s\ntool-paths:\n  %s:\n    %s: %s\n' "$(command -v git)" "$root" "golangci-lint@$tool_version" "$toolpath" > "$home/.config/gragas/settings.yaml")
-  cat "$home/.config/gragas/settings.yaml"
+  (umask 022 && mkdir -p "$home/.config/gragas" && printf '{\n  "version": 1,\n  "sandbox": "netblock",\n  "programs": {"git": "%s"},\n  "tool-paths": {"%s": {"%s": "%s"}}\n}\n' "$(command -v git)" "$root" "golangci-lint@$tool_version" "$toolpath" > "$home/.config/gragas/settings.json")
+  cat "$home/.config/gragas/settings.json"
 fi
 
 cd "$book"
@@ -280,7 +280,8 @@ cd "$project"
 # The release ships a plugin, and init builds no file of one this machine has not approved: the first
 # init ends 4 and writes nothing of the project, and leaves the release in the releases cache, which
 # the approval below reads.
-pin_to_book=(init --kind project --rulebook example --from "$work/book.git" --version 1.0.0 --parts go --apply)
+# The lock's gragas row is written from the checksums.txt the archive was held to above.
+pin_to_book=(init --kind project --rulebook example --from "$work/book.git" --version 1.0.0 --tags part:go --gragas-checksums "$DIR/checksums.txt" --apply)
 c=0
 refused=$(gragas "${pin_to_book[@]}" 2>&1) || c=$?
 printf '%s\n' "$refused"

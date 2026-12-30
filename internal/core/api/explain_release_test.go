@@ -1,7 +1,6 @@
 package coreapi_test
 
 import (
-	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -44,7 +43,7 @@ func TestAReleasePinsBookKeepsAnImportedRule(t *testing.T) {
 	w, l, ask := releasePin(t, func(d *model.Book) {
 		d.Identity.Extends = nil
 		d.Rules[0].Origin = model.Imported
-	}, map[string]string{"rulebook.yaml": overlayIdentity("t2:" + strings.Repeat("b", 64))})
+	}, nil)
 	book, err := coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
 	if err != nil {
 		t.Fatalf("BookAtLock = %v, want the bundle's book", err)

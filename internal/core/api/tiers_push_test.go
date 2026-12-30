@@ -18,7 +18,7 @@ import (
 // as one that CI holds; or a project whose CI runs them all is told of a gap.
 func TestAPushHookOfAnNpmProjectIsHeldToTheCI(t *testing.T) {
 	t.Parallel()
-	data, err := os.ReadFile("../../host/assets/audit/tiers.yaml")
+	data, err := os.ReadFile("../../host/assets/audit/tiers.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -76,7 +76,7 @@ func tempFoldersTakeTheMounts(t *testing.T, entry, dir string) {
 	mounts := []string{entry}
 	calls := map[string]func(mounts []string) error{
 		"FreshFolder": func(mounts []string) error {
-			_, remove, err := FreshFolder(nil, mounts, "gragas-test-")
+			_, remove, err := FreshFolder(nil, mounts, testPrefix)
 			if err != nil {
 				return err
 			}
@@ -100,7 +100,7 @@ func tempFoldersTakeTheMounts(t *testing.T, entry, dir string) {
 			t.Errorf("%s with %s named = %v; want it to pass", what, entry, err)
 		}
 	}
-	made, remove, err := FreshFolder(nil, mounts, "gragas-test-")
+	made, remove, err := FreshFolder(nil, mounts, testPrefix)
 	if err != nil {
 		t.Errorf("FreshFolder with %s named = %v", entry, err)
 		return
@@ -109,7 +109,7 @@ func tempFoldersTakeTheMounts(t *testing.T, entry, dir string) {
 	if err := errors.Join(remove(), os.Chmod(account, 0o777)); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = FreshFolder(nil, mounts, "gragas-test-")
+	_, _, err = FreshFolder(nil, mounts, testPrefix)
 	if u, ok := errors.AsType[*Unsafe](err); !ok || u.Unjudged || !strings.HasPrefix(u.Observed, account+" can be written") {
 		t.Errorf("FreshFolder in %s, which others can write, with %s named = %v; want it refused as written by others", account, entry, err)
 	}
@@ -129,8 +129,8 @@ func tempFoldersTakeTheMounts(t *testing.T, entry, dir string) {
 //nolint:paralleltest // serial: where BindRun binds in place, as under unshare, two Bind plants share one process, and a host may hold only one root-made entry (docs/checks.md asks for /mnt or /srv), on which the second would skip
 func TestASettingsFileOnANosuidDiskIsRefusedNamingTheVariable(t *testing.T) {
 	trusttest.BindRun(t, trusttest.Nosuid, func(entry, dir string) {
-		file := filepath.Join(dir, "settings.yaml")
-		want := "version: 1\n"
+		file := filepath.Join(dir, "settings.json")
+		want := `{"version": 1}`
 		if err := os.WriteFile(file, []byte(want), 0o600); err != nil {
 			t.Fatal(err)
 		}

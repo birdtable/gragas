@@ -53,7 +53,7 @@ func (s steps) Write(p []byte) (int, error) {
 
 // Replace makes the file at path in root hold data, through go-files'
 // write.FileIn in its reader form, write.FileFromIn, which FileIn is
-// (gate/shared.yaml): the new file is written aside in the same
+// (gate/shared.json): the new file is written aside in the same
 // folder, given the old file's owner and mode, flushed, renamed over the old
 // one, and then the folder's record of the rename is flushed (cli.commands.23,
 // store.state-files.2). A reader sees the old file or the new one, never half
@@ -72,7 +72,7 @@ func (w Writer) Replace(root model.Root, path string, data []byte) error {
 }
 
 // ReplaceFrom is Replace with the file's bytes read from src until io.EOF,
-// through go-files' write.FileFromIn (gate/shared.yaml), which streams them
+// through go-files' write.FileFromIn (gate/shared.json), which streams them
 // into the file written aside, so a file of any size, the store's speed copy
 // among them, is never held in memory whole. Its walk, its folder, its
 // options and its refusals are Replace's, in the same order. An error from
@@ -242,7 +242,7 @@ func (w Writer) at(root model.Root, path string) (*store, string, error) {
 }
 
 // parent makes each folder above name that is missing through go-files'
-// confine.MkdirShared (gate/shared.yaml), a folder other accounts reach: on
+// confine.MkdirShared (gate/shared.json), a folder other accounts reach: on
 // Unix confine.Mkdir at 0755 whatever the umask, with the folder that holds
 // each new one flushed, so a file put in it is not lost with its folder
 // (store.seams.3).

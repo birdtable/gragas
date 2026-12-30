@@ -3,6 +3,7 @@ package coreapi
 import (
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	porttesting "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -20,7 +21,7 @@ func TestAReleaseWritesItsVersionAndTestedSetIntoTheTables(t *testing.T) {
 		"book/rulebook.jsonl":     `{"name":"base","version":"1.0.0","min_engine":"0.1.0","review_days":90,"docs_url":null}` + "\n",
 		"book/tested_tools.jsonl": `{"tool_id":"lint","version":"1.0.0"}` + "\n",
 	})
-	b := writtenBook{Dir: "book", tables: true}
+	b := writtenBook{format.Loaded{Dir: "book"}}
 	tested := &model.Tested{MinEngine: "0.2.0", Tools: []model.Version{{Name: "vet", Version: "2"}, {Name: "lint", Version: "1.1.0"}}, Adapters: []model.Version{{Name: "vet-adapter", Version: "3"}, {Name: "lint", Version: "1.0.0"}}}
 	got, err := b.releaseTargets(w.Ports().Tree, root, "1.1.0", tested)
 	if err != nil {

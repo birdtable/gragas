@@ -48,7 +48,7 @@ func pinnedWorld(t *testing.T, list string) *porttest.World {
 	if list == "" {
 		w.CommitTip(bookFrom, "README.md", "a rulebook\n")
 	} else {
-		w.CommitTip(bookFrom, "withdrawn.yaml", list)
+		w.CommitTip(bookFrom, "withdrawn.json", jsonLine(list))
 	}
 	return w
 }
@@ -107,7 +107,7 @@ func TestFetchRefusesAListThatTakesBackAWithdrawalItKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	kept := stateIn(t, w)
-	w.CommitTip(bookFrom, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	w.CommitTip(bookFrom, "withdrawn.json", jsonLine("format: 1\nwithdrawn: []\n"))
 	_, err := fetchOn(t, w, "2026-11-23")
 	r, ok := coreapi.AsRefusal(err)
 	if !ok || r.Word() != model.Refused || r.Hint() != "gragas fetch --apply" || !strings.Contains(r.Observed(), "no longer withdraws 1.0.0") {
@@ -204,7 +204,7 @@ func TestFetchKeepsTheArchiveAndRefusesAListThatTakesItBack(t *testing.T) {
 	if !strings.Contains(kept, `"archived":{"date":"2026-11-21","successor":"https://example.com/next.git"}`) {
 		t.Fatalf("state file = %q; want the archive kept", kept)
 	}
-	w.CommitTip(bookFrom, "withdrawn.yaml", listOf100)
+	w.CommitTip(bookFrom, "withdrawn.json", jsonLine(listOf100))
 	_, err := fetchOn(t, w, "2026-11-23")
 	r, ok := coreapi.AsRefusal(err)
 	if !ok || r.Word() != model.Refused || r.Hint() != "gragas fetch --apply" || !strings.Contains(r.Observed(), "an archive is never taken back") {
@@ -234,7 +234,7 @@ func TestFetchRefusesAnArchiveTheStateFileCouldNotKeep(t *testing.T) {
 				t.Fatal(err)
 			}
 			kept := stateIn(t, w)
-			w.CommitTip(bookFrom, "withdrawn.yaml", listOf100+archive)
+			w.CommitTip(bookFrom, "withdrawn.json", jsonLine(listOf100+archive))
 			_, err := fetchOn(t, w, "2026-11-23")
 			if r, ok := coreapi.AsRefusal(err); !ok || r.Word() != model.Refused || !strings.Contains(r.Observed(), "a real day") {
 				t.Fatalf("FetchAt of a list whose archive the state file could not keep = %v; want refused malformed", err)
@@ -245,7 +245,7 @@ func TestFetchRefusesAnArchiveTheStateFileCouldNotKeep(t *testing.T) {
 			if _, err := project.ParseState(stateFile, []byte(stateIn(t, w))); err != nil {
 				t.Errorf("state file no longer reads: %v", err)
 			}
-			w.CommitTip(bookFrom, "withdrawn.yaml", listOf100)
+			w.CommitTip(bookFrom, "withdrawn.json", jsonLine(listOf100))
 			if _, err := fetchOn(t, w, "2026-11-24"); err != nil {
 				t.Errorf("FetchAt of the list mended = %v; want it read", err)
 			}

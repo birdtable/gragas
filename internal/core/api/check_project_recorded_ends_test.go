@@ -20,7 +20,8 @@ func ends(p model.ProjectCheck, kind model.GateKind) (listed, fails bool) {
 }
 
 // TestOnlyAMustRulesRecordedFindingEndsTheCheck checks a fault, a refused run and a run of no rule against the rule's
-// strength and the waivers. Risk: a should rule ends a check, or a waiver of one rule clears another's fault.
+// strength and the waivers. What a waiver clears is said in a line and is no finding, so --fail-on of its kind doesn't
+// bring it back. Risk: a should rule ends a check, or a waiver of one rule clears another's fault.
 func TestOnlyAMustRulesRecordedFindingEndsTheCheck(t *testing.T) {
 	t.Parallel()
 	fault := slices.Clone(goodItems())
@@ -40,12 +41,12 @@ func TestOnlyAMustRulesRecordedFindingEndsTheCheck(t *testing.T) {
 	unread := func(_ *porttest.World, row *model.HeldCheck, _ *waived) {
 		row.Recorded = &model.HeldRecorded{Minimums: map[string]int64{"parcels": 3}}
 	}
-	later := strings.Replace(recordedRow("go.errors.2", "active", "value: compare-write, "), "run_point: push", "run_point: release", 1)
+	later := goRules(changed(recordedRow("go.errors.2", "active", "compare-write"), func(r *model.Rule) { r.Bindings[0].RunPoint = "release" }))
 	for name, c := range map[string]struct {
 		in    recordedCase
 		kind  model.GateKind
 		fails bool
-		said  string
+		said  string // a waiver's words, whose finding is then a line and no finding
 	}{
 		"must, fault": {recordedCase{items: fault}, model.GateRecordedRunFault, true, ""},
 		"should, fault": {
@@ -78,8 +79,8 @@ func TestOnlyAMustRulesRecordedFindingEndsTheCheck(t *testing.T) {
 			t.Parallel()
 			c.in.at = model.RunPush
 			got := c.in.check(t)
-			if listed, fails := ends(got, c.kind); !listed || fails != c.fails {
-				t.Errorf("listed %v, fails %v, want true, %v: %+v", listed, fails, c.fails, got.Findings)
+			if listed, fails := ends(got, c.kind); listed != (c.said == "") || fails != c.fails {
+				t.Errorf("listed %v, fails %v, want %v, %v: %+v", listed, fails, c.said == "", c.fails, got.Findings)
 			}
 			if said := everyWord(t, got); !strings.Contains(said, c.said) {
 				t.Errorf("%q is not said: %s", c.said, said)
@@ -94,12 +95,12 @@ func TestOnlyAMustRulesRecordedFindingEndsTheCheck(t *testing.T) {
 func TestAWeakerRowOfAShouldRuleEndsNoCheck(t *testing.T) {
 	t.Parallel()
 	const was = `{"checks":[{"command":"shelf prove","recorded":{},"rule":"go.errors.1","wired":{"file":".husky/pre-push"}}],"format":1}` + "\n"
-	held := rule("go.errors.1", "active", "gragas", "record-store-mutation-1")
+	held := goRules(rule("go.errors.1", "active", "gragas", "record-store-mutation-1"))
 	now := []model.HeldCheck{{Rule: "go.errors.1", Command: "shelf prove", Wired: model.HeldWired{File: ".husky/pre-push"}}}
-	should := strings.Replace(held, "strength: must", "strength: should", 1)
+	should := goRules(changed(held[0], func(r *model.Rule) { r.Strength = model.Should }))
 	waived := []model.Skip{skipAt("go.errors.1", checksPath, "2027-01-01")}
 	for name, c := range map[string]struct {
-		book          string
+		book          []model.Rule
 		waivers       []model.Skip
 		release       bool
 		listed, fails bool

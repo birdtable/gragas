@@ -114,6 +114,14 @@ type pluginRead struct {
 	// alone: they are mirrored with or without a config, the read runs at the
 	// sandboxed level, and a link among them is not passed over.
 	project bool
+	// printed, when set, takes what the read's steps printed.
+	printed *[]plugin.Result
+	// more are the configs a print reads beside the one named, each in that
+	// one's folder or below it.
+	more []plugin.Config
+	// untracked is given the first file a step of the read named in full that
+	// git does not track.
+	untracked *error
 }
 
 // release gives back a read's scratch folder. The mirror opened it through
@@ -127,17 +135,42 @@ func (r pluginRead) release(made model.Scratch) error {
 	return errors.Join(held, r.sandbox.Release(made))
 }
 
+// placedNames is name and the other configs placed with it: every one decides
+// the level, not the one named alone.
+func (r pluginRead) placedNames(name string) []string {
+	names := []string{name}
+	for _, c := range r.more {
+		names = append(names, c.Path)
+	}
+	return names
+}
+
+// namedConfig is what the scratch folder and the request hold of the config
+// named name, nothing where name is "". keep is the folder it keeps where the
+// scratch folder has the project's shape; the others keep it too.
+func namedConfig(name, dir, under, at string, data []byte) (keep string, files []model.File, cfg []plugin.Config) {
+	if name == "" {
+		return "", nil, []plugin.Config{}
+	}
+	if at != path.Base(name) {
+		keep = dir
+	}
+	text := string(data)
+	return keep, []model.File{{Path: path.Join(under, at), Data: data}}, []plugin.Config{{Path: at, Data: &plugin.Bytes{Text: &text}}}
+}
+
 // entries is the entries call over the config named name, whose content is
 // data, with the floor configFloor gives the name. The scratch folder holds that
 // copy and nothing of the repository, and is released whatever happens; a
 // folder that did not reach the level the name asks is refused by the step
 // runner when a step asks to run.
 func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, target plugin.Target, name string, data []byte) (out plugin.EntriesResponse, err error) {
-	floor, level := configFloor(name, loadsCode(p.Manifest()))
+	names := r.placedNames(name)
+	floor, level := configsFloor(names, loadsCode(p.Manifest()))
 	var reached model.Level // none until a folder is made
 	defer func() {
 		if err != nil && name != "" {
-			err = unstated(p.Manifest(), []string{name}, reached, err)
+			err = unstated(p.Manifest(), names, reached, err)
 		}
 	}()
 	dir := path.Dir(path.Clean(name))
@@ -158,11 +191,9 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	}
 	floor, level = r.atLeast(floor, level)
 	at, under, links, above := r.configIn(p.Manifest(), name, dir, links, level)
-	var files []model.File
-	cfg := []plugin.Config{}
-	if name != "" {
-		text := string(data)
-		files, cfg = []model.File{{Path: path.Join(under, at), Data: data}}, []plugin.Config{{Path: at, Data: &plugin.Bytes{Text: &text}}}
+	keep, files, cfg := namedConfig(name, dir, under, at, data)
+	if files, cfg, err = alsoPlaced(r.more, dir, keep, under, files, cfg); err != nil {
+		return plugin.EntriesResponse{}, err
 	}
 	// given back after the folder's release, whose defer is below
 	defer r.reads.apart(level)()
@@ -189,16 +220,26 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	if r.found != nil {
 		r.found(steps.Tool())
 	}
-	got, err := plugins.Entries(ctx, p, r.mirrored(steps, p.Manifest(), name, dir, model.Root(sc.Dir), above), plugin.PlanRequest{
+	var untracked error
+	r.untracked = &untracked
+	got, ran, err := plugins.EntriesRun(ctx, p, r.mirrored(steps, p.Manifest(), name, dir, model.Root(sc.Dir), above), plugin.PlanRequest{
 		ToolVersion: steps.Tool().Version,
 		Scratch:     &sc.Dir,
 		Config:      cfg,
 		Target:      target,
 	})
 	if err != nil {
-		return plugin.EntriesResponse{}, fmt.Errorf("%s could not read the config: %w", tool, links.saidOf(r.tree, r.root, err))
+		return plugin.EntriesResponse{}, fmt.Errorf("%s could not read the config: %w", tool, links.saidOf(r.tree, r.root, untrackedOver(ctx, err, untracked)))
 	}
+	r.keep(ran)
 	return got, nil
+}
+
+// keep hands what the read's steps printed to whoever asked for it.
+func (r pluginRead) keep(ran []plugin.Result) {
+	if r.printed != nil {
+		*r.printed = ran
+	}
 }
 
 // mirrored is steps with the files a read names copied into the scratch folder
@@ -207,7 +248,7 @@ func (r pluginRead) mirrored(steps port.StepRunner, m plugin.Tool, name, dir str
 	if name == "" && !r.project {
 		return steps
 	}
-	c := closing{StepRunner: steps, tree: r.tree, writer: r.writer, history: r.history, root: r.root, dir: dir, scratch: scratch, whole: r.project, above: above}
+	c := closing{StepRunner: steps, tree: r.tree, writer: r.writer, history: r.history, root: r.root, dir: dir, scratch: scratch, whole: r.project, above: above, untracked: r.untracked}
 	if folder, placed := project.PlacedIn(name); placed && !r.project {
 		c.beside = &besidePlaced{dir: folder, config: path.Base(name)}
 	}

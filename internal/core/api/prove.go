@@ -197,7 +197,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 			err = cerr
 		}
 	}()
-	chain, err := presetChain(ctx, p, ask.Root, book)
+	book, chain, err := presetChain(ctx, p, ask.Root, book)
 	if err != nil {
 		return out, err
 	}
@@ -211,7 +211,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if err != nil {
 		return out, err
 	}
-	out.Unversioned, out.Missing = unversioned, missing
+	out.Unversioned, out.Missing = unversioned, ownVersion(book, versions, missing)
 	var tools []proof.Tool
 	tools, out.Unserved = proveTools(book, served, gen, versions)
 	runnable, unconfigured := withoutUnconfigurable(rep.say, book, noPreset, chosen)

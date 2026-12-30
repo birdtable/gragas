@@ -48,7 +48,7 @@ func (s *session) askParts(ctx context.Context, cmd *cobra.Command, f initFlags,
 		return s.askPartList(ctx, cmd, typed)
 	}
 	for {
-		answer, ok := s.askFor(ctx, cmd, "The numbers of the parts to follow, comma separated; an empty answer keeps the ticked ones", "--parts")
+		answer, ok := s.askFor(ctx, cmd, "The numbers of the parts to follow, comma separated; an empty answer keeps the ticked ones", "--tags")
 		if !ok {
 			return coreapi.TickedParts(got.Layers)
 		}
@@ -65,7 +65,7 @@ func (s *session) askParts(ctx context.Context, cmd *cobra.Command, f initFlags,
 }
 
 func (s *session) askPartList(ctx context.Context, cmd *cobra.Command, question string) []string {
-	if got, ok := s.askFor(ctx, cmd, question, "--parts"); ok {
+	if got, ok := s.askFor(ctx, cmd, question, "--tags"); ok {
 		return splitList(got)
 	}
 	return nil

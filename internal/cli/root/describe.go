@@ -202,11 +202,16 @@ func jsonFields(t reflect.Type) []string {
 }
 
 // treeCommands is c and the commands under it, each with its row's state,
-// exits and JSON kind: `cache list` is a line of the file beside `cache`.
+// exits and JSON kind: `cache list` is a line of the file beside `cache`. A
+// command that answers with a document of its own says so (kit.Answers).
 func treeCommands(c *cobra.Command, row kit.Command) []coreapi.TreeCommand {
+	kind, own := c.Annotations[kit.Answers]
+	if !own {
+		kind = row.JSONKind
+	}
 	out := []coreapi.TreeCommand{{
 		Path: c.CommandPath(), State: string(row.State), Context: row.Context.Word(), Positionals: positionals(c), Flags: flagsOf(c.NonInheritedFlags()),
-		Exits: exitsOf(row), JSONKind: row.JSONKind,
+		Exits: exitsOf(row), JSONKind: kind,
 	}}
 	for _, sub := range c.Commands() {
 		if sub.Name() != "help" && sub.Name() != "completion" {

@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `init` prints, for each tool with a command that reads the whole tree, the line of one CI step, the same line `check` asks your CI for.
+time: 2026-12-28T07:45:00Z

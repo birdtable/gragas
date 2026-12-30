@@ -2,7 +2,7 @@
 # every system make's CROSS names, carries only licences listed here, by exact id.
 # A library with no licence, or one the classifier cannot name, fails. The tree's own
 # module is judged too, so LICENSE must classify as one of these. A module go.mod
-# requires may be passed over only by a supply.licences.1 row of gate/exemptions.yaml,
+# requires may be passed over only by a supply.licences.1 row of gate/exemptions.json,
 # until its expiry.
 #
 # Who may change it: a line added, changed or removed here is the reviewer's to pass

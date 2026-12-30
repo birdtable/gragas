@@ -24,6 +24,16 @@ func linksShown(m modelplugin.Tool) (resolveFrom string, install []string) {
 	return resolveFrom, install
 }
 
+// installedShown is where the manifest says a project's package manager puts the
+// tool, a path each, nil for a manifest that does not say.
+func installedShown(m modelplugin.Tool) []string {
+	var paths []string
+	for _, p := range m.InstalledAt {
+		paths = append(paths, modelplugin.Shown(p))
+	}
+	return paths
+}
+
 // runShown is the command of the tool's own that init prints for a hook, "" for none: the person approving reads it
 // word for word, since they or their script put it into a hook.
 func runShown(m modelplugin.Tool) string {

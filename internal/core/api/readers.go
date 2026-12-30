@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
@@ -13,7 +14,7 @@ import (
 
 // ReadersFile is the file of the Assets port that says which tool configs
 // gragas check reads, and how.
-const ReadersFile = "audit/readers.yaml"
+const ReadersFile = "audit/readers.json"
 
 // Reader is one row of that file: a tool, the names its config may have at a
 // repository's root, and the kind of read. Host is the os-files kind's key of
@@ -100,7 +101,7 @@ func LoadReaders(a port.Assets) Readers {
 // and os-boundary kinds, whose one key is their kind, and never twice with
 // one kind.
 func readerRows(data []byte) ([]Reader, error) {
-	v, err := ordered.ParseStrict(data)
+	v, err := project.ParseTable(data)
 	doc, ok := v.(*ordered.Map)
 	if err != nil || !ok {
 		return nil, fmt.Errorf("it is no mapping: %w", err)

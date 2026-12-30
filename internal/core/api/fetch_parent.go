@@ -107,7 +107,7 @@ func fetchParent(ctx context.Context, p port.Ports, root model.Root, rs Releases
 }
 
 // parentToFetch is the parent pin of the rulebook at root and the fetch
-// that names it, FetchNone for a rulebook that extends none. A rulebook.yaml
+// that names it, FetchNone for a rulebook that extends none. A rulebook.json
 // that cannot be read, so whether it pins a parent is not known, is not
 // ready, and gragas validate lists why.
 func parentToFetch(ctx context.Context, p port.Ports, root model.Root) (pinned, model.Fetch, error) {

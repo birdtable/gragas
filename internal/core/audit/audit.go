@@ -66,7 +66,7 @@ func (f Finding) where() string {
 	return f.File
 }
 
-// Exempt is a finding that a row of gate/exemptions.yaml waives until Until.
+// Exempt is a finding that a row of gate/exemptions.json waives until Until.
 type Exempt struct {
 	Finding
 	Until string `json:"until"`
@@ -86,6 +86,9 @@ type NotChecked struct {
 	// compile at its first call, and Refused that the module is refused.
 	Unrun   bool `json:"-"`
 	Refused bool `json:"-"`
+	// Untracked is the file git does not track that the row is about, as a
+	// word of a command line.
+	Untracked string `json:"-"`
 }
 
 // NotRun is whether err is a plugin whose module did not compile at its first

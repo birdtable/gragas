@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
 
@@ -20,17 +21,53 @@ func validateWorld(t *testing.T, files map[string]string) (*porttest.World, mode
 	t.Helper()
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(validateSchemas()...)
+	w.ReadTables(coreapi.LoadQueries())
 	return w, w.Seed("repo", files)
 }
 
-func goodBook() map[string]string {
-	return map[string]string{"rulebook.yaml": bookIdentity, "structure.yaml": bookStructure, "language/go/rules/errors.yaml": bookRules}
+// goodTables is a small book that loads with no finding.
+func goodTables(t *testing.T) map[string]string {
+	t.Helper()
+	return canonicalTables(t, tableBook(""))
+}
+
+// canonicalTables is files with its lines in the form gragas writes.
+func canonicalTables(t *testing.T, files map[string]string) map[string]string {
+	t.Helper()
+	w := porttest.NewWorld(t)
+	plan, err := coreapi.PlanTableRewrite(context.Background(), w.Ports(), w.Seed("/book", files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, write := range plan.Writes {
+		files[write.Path] = string(write.Data)
+	}
+	return files
+}
+
+// ruleFile is where goodTables keeps its rules.
+const ruleFile = "language/go/rules/errors.jsonl"
+
+// thirdLineByHand is goodTables with two more rules, the third line of the rule
+// file edited by hand.
+func thirdLineByHand(t *testing.T) map[string]string {
+	t.Helper()
+	files := canonicalTables(t, tableBook("", func(b *model.Book) {
+		for _, id := range []model.RuleID{"go.errors.2", "go.errors.3"} {
+			rule := b.Rules[0]
+			rule.ID = id
+			b.Rules = append(b.Rules, rule)
+		}
+	}))
+	at := strings.LastIndex(files[ruleFile], `{"id"`)
+	files[ruleFile] = files[ruleFile][:at] + "{ " + files[ruleFile][at+1:]
+	return files
 }
 
 // TestValidateOfAGoodBookIsDoneWithItsRuleCount: no finding, the rules counted.
 func TestValidateOfAGoodBookIsDoneWithItsRuleCount(t *testing.T) {
 	t.Parallel()
-	w, root := validateWorld(t, goodBook())
+	w, root := validateWorld(t, goodTables(t))
 	v, err := coreapi.Validate(context.Background(), w.Ports(), root, "")
 	if err != nil || len(v.Findings) != 0 || v.Rules != 1 || v.Word() != model.Done {
 		t.Fatalf("Validate = %+v, %v", v, err)
@@ -41,11 +78,10 @@ func TestValidateOfAGoodBookIsDoneWithItsRuleCount(t *testing.T) {
 // it never changes the word, a finding always does.
 func TestValidateListsAFindingWithItsFileAndLineAndEndsFindings(t *testing.T) {
 	t.Parallel()
-	files := goodBook()
-	files["rulebook.yaml"] = "format: 3\nname: a\nname: b\n"
+	files := thirdLineByHand(t)
 	w, root := validateWorld(t, files)
 	v, err := coreapi.Validate(context.Background(), w.Ports(), root, "")
-	if err != nil || len(v.Findings) != 1 || v.Findings[0].Entity != "rulebook.yaml:3" || v.Word() != model.Findings {
+	if err != nil || len(v.Findings) != 1 || v.Findings[0].Entity != ruleFile+":3" || v.Word() != model.Findings {
 		t.Fatalf("Validate = %+v, %v", v, err)
 	}
 	if len(v.Notices) == 0 {
@@ -57,7 +93,7 @@ func TestValidateListsAFindingWithItsFileAndLineAndEndsFindings(t *testing.T) {
 // too has its settings file held to the settings there are.
 func TestValidateListsAProjectSettingThereIsNot(t *testing.T) {
 	t.Parallel()
-	files := goodBook()
+	files := goodTables(t)
 	files[".gragas/settings.json"] = `{"size_gaurd_tokens":1}` + "\n"
 	w, root := validateWorld(t, files)
 	v, err := coreapi.Validate(context.Background(), w.Ports(), root, "")
@@ -72,7 +108,7 @@ func TestValidateListsAProjectSettingThereIsNot(t *testing.T) {
 // Risk: validate prints what every other command hides.
 func TestValidateHidesAListedNameInASettingsFinding(t *testing.T) {
 	t.Parallel()
-	files := goodBook()
+	files := goodTables(t)
 	files[".gragas/settings.json"] = `{"alex":1}` + "\n"
 	w, root := validateWorld(t, files)
 	w.SeedOutside("/work/scratch/names.txt", "# stand-in list\n\\balex\\b\n")
@@ -87,8 +123,9 @@ func TestValidateHidesAListedNameInASettingsFinding(t *testing.T) {
 // asking the journal.
 func TestValidateEndsNotReadyOnAnOpenRunNamingJournalRecover(t *testing.T) {
 	t.Parallel()
-	j := newJournalWorld(t, goodBook())
+	j := newJournalWorld(t, goodTables(t))
 	j.w.SeedSchemas(validateSchemas()...)
+	j.w.ReadTables(coreapi.LoadQueries())
 	j.openRun()
 	_, err := coreapi.Validate(context.Background(), j.ports, j.root, "")
 	if !coreapi.IsOpenRecord(err) || !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "run-open") {
@@ -103,8 +140,8 @@ func TestValidateEndsNotReadyOnAnOpenRunNamingJournalRecover(t *testing.T) {
 // TestValidateOfANewerFormatEndsNotReadyNamingBothVersions.
 func TestValidateOfANewerFormatEndsNotReadyNamingBothVersions(t *testing.T) {
 	t.Parallel()
-	files := goodBook()
-	files["rulebook.yaml"] = strings.Replace(bookIdentity, "format: 3", "format: 4", 1)
+	files := goodTables(t)
+	files["rulebook.json"] = strings.Replace(files["rulebook.json"], `"contract":3`, `"contract":4`, 1)
 	w, root := validateWorld(t, files)
 	_, err := coreapi.Validate(context.Background(), w.Ports(), root, "")
 	if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "format 4") || !strings.Contains(err.Error(), "format 3") {
@@ -134,10 +171,10 @@ func TestAValidationDocNeverCutsAListSilently(t *testing.T) {
 func TestValidateHidesAListedFolder(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{}
-	for name, data := range goodBook() {
+	for name, data := range goodTables(t) {
 		files["quux/"+name] = data
 	}
-	files["quux/rulebook.yaml"] = bookIdentity + "explorer_url: \"https://example.invalid/#\"\n"
+	maps.Copy(files, tableBook("quux/", func(b *model.Book) { b.Identity.ExplorerURL = "https://example.invalid/#" }))
 	w, root := validateWorld(t, files)
 	w.SeedOutside("/names", "quux\n")
 	p := w.Ports()

@@ -2,6 +2,7 @@ package root
 
 import (
 	"bytes"
+	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
@@ -52,6 +53,9 @@ func wiringOfTheGolden(t *testing.T) model.ProjectWiring {
 		{Kind: model.WiringRun, Tool: "vet", Text: "$(go tool vet) run", Where: "a shell in the project, to run vet yourself"},
 	}, own.Lines...)
 	own.Remove = []model.WiringRemoved{{File: ".githooks/pre-commit", Line: 12, Command: "gragas guard staged"}}
+	own.Files = append(own.Files, model.WiringFile{File: ".github/workflows/gragas.yml", Text: "name: gragas\n", Instead: true})
+	own.Plain = []model.WiringPlain{{File: ".github/workflows/test.yml", Line: 9}}
+	own.Unjudged = []string{".github/workflows/old.yml cannot be read as a mapping"}
 	return own
 }
 
@@ -63,6 +67,39 @@ func TestTheWiringBlockOfAProjectInitIsAGolden(t *testing.T) {
 	t.Parallel()
 	got := strings.Join(wiringBlock(wiringOfTheGolden(t)), "\n") + "\n"
 	configtest.Golden(t, "init-wiring.golden", []byte(got))
+}
+
+// TestTheWiringBlockNamesTheStepThatSpoilsTheCILine: where a CI file has the line after a step that spoils it, the
+// block says once which step to change. Planted failure: the words left out.
+func TestTheWiringBlockNamesTheStepThatSpoilsTheCILine(t *testing.T) {
+	t.Parallel()
+	const step = "in .github/workflows/gragas.yml, change step 1 of the job a"
+	got := strings.Join(wiringBlock(model.ProjectWiring{Spoiled: step}), "\n")
+	if strings.Count(got, "  "+step) != 1 {
+		t.Errorf("the block doesn't name the step once:\n%s", got)
+	}
+	if got := strings.Join(wiringBlock(model.ProjectWiring{}), "\n"); strings.Contains(got, "CI") {
+		t.Errorf("a block with no such step speaks of the CI:\n%s", got)
+	}
+}
+
+// TestTheWiringBlockSaysWhyNoWorkflowAndToLookBeforeApproving: the text says
+// in one line why no whole file is given, and beside a file that approves
+// plugins it says to look at them first, outside the file.
+// Risk: a reason --json alone says, or an approval saved with no look.
+func TestTheWiringBlockSaysWhyNoWorkflowAndToLookBeforeApproving(t *testing.T) {
+	t.Parallel()
+	const why = "no whole workflow: the line of a cannot be written into one"
+	got := wiringBlock(model.ProjectWiring{Files: []model.WiringFile{{File: coreapi.OwnWorkflow, Unknown: why}}})
+	if !slices.Contains(got, why) {
+		t.Errorf("no line says why:\n%s", strings.Join(got, "\n"))
+	}
+	for approves, want := range map[bool]int{true: 1, false: 0} {
+		got := strings.Join(wiringBlock(model.ProjectWiring{Files: []model.WiringFile{{File: "w.yml", Text: "name: gragas\n", Approves: approves}}}), "\n")
+		if n := strings.Count(got, "gragas plugin approve --from-lock shows what they may do: look there first."); n != want {
+			t.Errorf("approves %v: the look is said %d times:\n%s", approves, n, got)
+		}
+	}
 }
 
 // TestEveryKindAndTierOfTheWiringIsInTheGolden: the block's lines cover each
@@ -87,6 +124,22 @@ func TestEveryKindAndTierOfTheWiringIsInTheGolden(t *testing.T) {
 	}
 }
 
+// TestAWholeFileNoLineIsAPartOfIsNoChoice: a file a line above goes into may be
+// saved whole in the line's place, and one that no line goes into is saved
+// beside them. Risk: "Or save" reads as one workflow or the other, and a
+// project loses its check. Planted failure: the two said in the same words.
+func TestAWholeFileNoLineIsAPartOfIsNoChoice(t *testing.T) {
+	t.Parallel()
+	got := wiringBlock(model.ProjectWiring{
+		Lines: []model.WiringLine{{Kind: model.WiringCI, Text: "gragas check --ci", Where: "a step", Place: model.WiringPlace{File: "a.yml"}}},
+		Files: []model.WiringFile{{File: "a.yml", Text: "a: 1\n"}, {File: "b.yml", Text: "b: 1\n"}},
+	})
+	want := []string{"Or save a.yml whole:", "  | a: 1", "Save b.yml whole too:", "  | b: 1"}
+	if at := slices.Index(got, want[0]); at < 0 || len(got) < at+len(want) || !slices.Equal(got[at:at+len(want)], want) {
+		t.Errorf("the block is %q, want it to hold %q", got, want)
+	}
+}
+
 // TestAWiringLineTheMaskWouldChangeIsNotGiven: a line to add that holds a
 // listed name keeps its label and place, and says in the text's place when it
 // comes whole, on the screen and in --json.
@@ -96,7 +149,7 @@ func TestAWiringLineTheMaskWouldChangeIsNotGiven(t *testing.T) {
 	t.Parallel()
 	const list = "/work/private/list.txt"
 	for _, more := range [][]string{nil, {"--json"}} {
-		args := append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base"}, more...)
+		args := append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base"}, more...)
 		j, _ := releasedInit(t, nil, args...)
 		j.sc.out.SeedOutside(list, "\\bcheck\\b\n")
 		j.p.Config.NamesFile = list
@@ -160,6 +213,32 @@ func TestTheWiringIsHeldAndSaidByOneReadOfTheNamesList(t *testing.T) {
 	}
 }
 
+// TestInitHoldsBackALineWithALogin: a line to add that holds a login is not given,
+// on the screen and in the document of --json, with a names list and with none,
+// and the lines beside it are. Risk: init prints a password a release's plugin
+// ships.
+func TestInitHoldsBackALineWithALogin(t *testing.T) {
+	t.Parallel()
+	for _, list := range []string{"", namesAt()} {
+		j := newJournal(t, nil, "check")
+		reads := 0
+		j.p.World.Owned = listAfter{j.p.World.Owned, []string{"elsewhere\n"}, &reads}
+		j.p.Config.NamesFile = list
+		s := &session{p: j.p}
+		s.holdBelow(func() model.ProjectWiring {
+			w := wiringOfTheGolden(t)
+			w.Lines = append(w.Lines, model.WiringLine{Kind: model.WiringRun, Tool: "vet", Text: "vet --from https://me:zq12pw@host.example/x", Where: "a shell"})
+			return w
+		})
+		s.sayBelow()
+		for what, said := range map[string]string{"the screen": j.sc.output(), "the document": fmt.Sprintf("%+v", s.data)} {
+			if strings.Contains(said, "zq12pw") || strings.Count(said, "it may hold a login") != 1 || !strings.Contains(said, "$(go tool vet) run") {
+				t.Errorf("list %q, %s: want the one line held back and no other:\n%s", list, what, said)
+			}
+		}
+	}
+}
+
 // TestInitPrintsNoLineOfAnUnapprovedPlugin: a plugin installed in the project
 // and not approved on this machine gives init no line: its tool, which the
 // release ships no adapter for, is named as one without, and the run ends as
@@ -179,7 +258,7 @@ func TestInitPrintsNoLineOfAnUnapprovedPlugin(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--tools", "unsure"}, c.more...)...)
+			j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--tools", "unsure"}, c.more...)...)
 			p := porttest.NewStandinPlugin()
 			p.Facts.Name, p.Facts.Tool, p.OpenErr = "unsure", "unsure", port.ErrNotApproved
 			j.sc.out.PluginsOf().Install(string(j.root), model.PluginRef{Name: "unsure", Version: "1.0.0"}, p)
@@ -224,7 +303,7 @@ func TestInitNamesTheToolsItsListLeavesOut(t *testing.T) {
 		"the tool named":     {tools: []string{"--tools", used}},
 		"no list":            {},
 	} {
-		j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "std"}, c.tools...)...)
+		j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:std"}, c.tools...)...)
 		j.run()
 		if told := j.told() + sayOf(j); strings.Count(told, said) != c.times || strings.Count(told, "--tools leaves out") != c.times {
 			t.Errorf("%s: want the line %d times:\n%s", name, c.times, told)

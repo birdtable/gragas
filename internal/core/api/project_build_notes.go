@@ -140,11 +140,6 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 			})
 		}
 	}
-	for _, q := range got.Requires {
-		note(func(say func(string) string) string {
-			return fmt.Sprintf("the file of %s needs the package %s, for %s", say(tool), say(q.Name), say(strings.Join(q.Rules, ", ")))
-		})
-	}
 	for _, n := range got.NotDone {
 		note(func(say func(string) string) string {
 			where := inFolders(n.Folders, say)
@@ -153,20 +148,16 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 	}
 }
 
+// pinCanName is whether the project's pin can name what the rules wait for.
+func (l leftFor) pinCanName() bool { return l.why == leftForPlace || l.why == leftForKind }
+
 // noteLeftOut names each rule that applies in the project, binds m's tool and
 // is in no entry of packages, a line for each reason. check says them too.
 // A rule in any package's entries counts as held, and is not named for a
 // package that lacks it. That rests on no tag implying a kind: a package whose
 // manifest names no kind takes the pin's.
 func (o ownSettings) noteLeftOut(m plugin.Tool, in projectBooked, packages []plugin.BuildPackage, out dropped, to *toPlace) {
-	asked := map[model.RuleID]bool{}
-	for _, p := range packages {
-		for _, e := range p.Entries {
-			for _, id := range e.Rules {
-				asked[model.RuleID(id)] = true
-			}
-		}
-	}
+	asked := rulesAsked(packages)
 	pin := path.Join(o.folder, projectPinPath)
 	var reasons []leftFor
 	rules := map[leftFor][]model.RuleID{}
@@ -189,7 +180,11 @@ func (o ownSettings) noteLeftOut(m plugin.Tool, in projectBooked, packages []plu
 			for i, id := range rules[why] {
 				names[i] = say(string(id))
 			}
-			line := "the file placed for " + say(m.Tool) + " leaves out " + strings.Join(names, ", ") + ", "
+			line := "the file placed for " + say(m.Tool) + " leaves out "
+			if to.off[m.Tool] {
+				line = say(m.Tool) + " is not given "
+			}
+			line += strings.Join(names, ", ") + ", "
 			switch why.why {
 			case leftUnserved:
 				return line + "for a target the tool's plugin doesn't cover"
@@ -206,8 +201,21 @@ func (o ownSettings) noteLeftOut(m plugin.Tool, in projectBooked, packages []plu
 				project.SaidBy("/", pin, say) + ", as kind:<name>"
 		}
 		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
-		to.lacking = append(to.lacking, said(o.say))
+		to.lacking = append(to.lacking, lackingLine{tool: m.Tool, rules: rules[why], msg: said(o.say), ends: why.pinCanName()})
 	}
+}
+
+// rulesAsked are the rules that an entry of packages is for.
+func rulesAsked(packages []plugin.BuildPackage) map[model.RuleID]bool {
+	asked := map[model.RuleID]bool{}
+	for _, p := range packages {
+		for _, e := range p.Entries {
+			for _, id := range e.Rules {
+				asked[model.RuleID(id)] = true
+			}
+		}
+	}
+	return asked
 }
 
 // leftFor is a reason a rule is in no entry, with the places it waits for.

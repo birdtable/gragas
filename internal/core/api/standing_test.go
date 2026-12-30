@@ -48,8 +48,10 @@ func TestAReaderOverAnOpenRecordIsBusyWhileItsRunWritesAndNotReadyOnceItWasInter
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
-			j := newJournalWorld(t, goodBook())
+			j := newJournalWorld(t, goodTables(t))
 			j.w.SeedSchemas(validateSchemas()...)
+			j.w.ReadTables(coreapi.LoadQueries())
+			j.ports = j.w.Ports()
 			if err := read(ctx, j); err != nil {
 				t.Fatalf("a root with no open run = %v, want it read", err)
 			}

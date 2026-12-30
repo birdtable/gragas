@@ -8,7 +8,7 @@
 # A target of "-" is a site with none: the rest of the row says why, and a row
 # of none with no reason is red. It is taken only in a package that has a fuzz
 # target of its own; a package with none is waived only by a row of
-# gate/exemptions.yaml, and a package that file exempts from tests.generated.1
+# gate/exemptions.json, and a package that file exempts from tests.generated.1
 # has no rows here.
 #
 # file	function	target
@@ -22,7 +22,6 @@ cmd/gragas-dev/surface.go	withContractPackage	-	the surface diff's read of the e
 cmd/gragas-release/built.go	readBuilt	FuzzReadBuilt
 cmd/gragas-release/draft.go	readReleases	FuzzReadReleases
 cmd/gragas-release/verify.go	marked	FuzzMarked
-internal/dev/census/census.go	FirstClass	FuzzFirstClass
 internal/dev/generate/page_rows.go	PageQueries	FuzzPageQueries
 internal/dev/generate/reads.go	parseConsumer	FuzzGenerateConsumer
 internal/dev/generate/shared_sql.go	sharedQueries	FuzzSharedSQLModule
@@ -34,9 +33,9 @@ internal/dev/standin/answer.go	Serve	FuzzServe
 internal/dev/tokens/tokens.go	Parse	FuzzParseTokens
 internal/host/npm/npm.go	decode	FuzzReaderAnswersRowsOrAnErrorNeverBoth
 internal/host/term/palette.go	ParsePalette	FuzzParsePalette
+internal/ordered/json_file.go	readJSON	FuzzParseJSONFile
 internal/ordered/yaml.go	decodeOne	FuzzParseYAML
 internal/ordered/element.go	ElementLine	FuzzParseJSON
-internal/ordered/json.go	ParseJSON	FuzzParseJSON
 internal/core/api/docs_profile.go	notJSON	FuzzNotJSON
 internal/core/api/explorer_copy.go	ReadExplorerCopy	FuzzExplorerCopy
 internal/core/api/mask_document.go	documentMask.hide	FuzzMaskDocument
@@ -44,6 +43,8 @@ internal/core/api/mask_document.go	markHidden	FuzzMaskDocument
 internal/core/api/page_documents.go	readJSON	FuzzPageDocuments
 internal/core/api/page_mask.go	spelt	FuzzMaskedJSON
 internal/core/api/page_mask.go	walkedJSON	FuzzMaskedJSON
+internal/core/api/check_project_folders.go	holdsKey	FuzzHoldsKey
+internal/core/api/project_build_requires.go	declaredPackages	FuzzDeclaredPackages
 internal/core/api/project_wiring_manager.go	packageManagerOf	FuzzPackageManagerOf
 internal/core/api/query_tables.go	placeBindings	FuzzPlaceBindings
 internal/core/api/rule_line.go	readRuleLine	FuzzRuleLine
@@ -58,5 +59,7 @@ internal/core/project/lock.go	namedFormat	FuzzReadLockRecord
 internal/core/api/query_event.go	hookString	FuzzHookPath
 internal/core/api/query_event.go	member	FuzzHookPath
 internal/core/project/quoted.go	readError.members	FuzzReadLockRecord
+internal/port/testing/book_files.go	fields	-	reads back the JSON it has written of a value a test hands it
+internal/port/testing/world_store_tables.go	fileRows.read	FuzzTheTablesOfTheFake
 internal/pinedit/scan.go	scan	FuzzAChange
 internal/pinedit/scan.go	single	FuzzAChange

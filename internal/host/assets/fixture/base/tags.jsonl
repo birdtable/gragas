@@ -1,0 +1,14 @@
+{"description":"Core","dimension_id":"layer","name":"Core","position":1,"tag_id":"core"}
+{"description":"Base","dimension_id":"part","name":"Base","position":1,"tag_id":"base"}
+{"description":"Errors","dimension_id":"concern","name":"Errors","position":1,"tag_id":"base.errors"}
+{"description":"Naming","dimension_id":"concern","name":"Naming","position":2,"tag_id":"base.naming"}
+{"description":"Targets","dimension_id":"concern","name":"Targets","position":3,"tag_id":"base.targets"}
+{"description":"Language","dimension_id":"layer","name":"Language","position":2,"tag_id":"language"}
+{"description":"Go","dimension_id":"part","name":"Go","position":2,"tag_id":"go"}
+{"description":"Errors","dimension_id":"concern","name":"Errors","position":4,"tag_id":"go.errors"}
+{"description":"Layout","dimension_id":"concern","name":"Layout","position":5,"tag_id":"go.layout"}
+{"description":"Web","dimension_id":"part","name":"Web","position":3,"tag_id":"web"}
+{"description":"Forms","dimension_id":"concern","name":"Forms","position":6,"tag_id":"web.forms"}
+{"description":"A program that runs until it is stopped.","dimension_id":"kind","name":"Service","position":1,"tag_id":"kind.service"}
+{"description":"Code other programs import.","dimension_id":"kind","name":"Library","position":2,"tag_id":"kind.library"}
+{"description":"testdata/**","dimension_id":"path","name":"testdata/**","position":1,"tag_id":"path.s-1"}

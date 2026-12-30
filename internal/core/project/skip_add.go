@@ -25,7 +25,7 @@ func AddSkip(was []byte, s model.Skip) ([]byte, error) {
 		}
 	}
 	line := []byte(ordered.JSON(el, -1))
-	doc, _, err := ordered.ParseJSON(was)
+	doc, _, err := pinJSON(was)
 	if err != nil {
 		return nil, fmt.Errorf("read the pin: %w", err)
 	}

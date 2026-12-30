@@ -23,7 +23,7 @@ func TestARefusedWithdrawnListSaysNoLogin(t *testing.T) {
 	listOf := func(reason string) release.Withdrawn {
 		return release.Withdrawn{Entries: []release.Withdrawal{{Release: "1.0.0", Reason: reason, Date: "2026-01-02", Line: 3}}}
 	}
-	_, syntax := release.ParseWithdrawn([]byte("format: !<" + madeUpLogin + "> 1\n"))
+	_, syntax := release.ParseWithdrawn([]byte(`{"format":1,"` + madeUpLogin + `":1,"` + madeUpLogin + `":2}`))
 	for name, err := range map[string]error{
 		"a dropped withdrawal's reason":      release.AppendOnly(listOf(madeUpLogin), release.Withdrawn{}),
 		"a dropped withdrawal's long reason": release.AppendOnly(listOf(long), release.Withdrawn{}),

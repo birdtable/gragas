@@ -23,7 +23,7 @@ import (
 func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (sum, bundle string) {
 	t.Helper()
 	b := boundBundle(t, version, key)
-	files := releaseBook(testedAt("0.1.0"), key)
+	files := releaseBook(testedIdentity("0.1.0"), key)
 	files[format.RulebookFile] = b
 	readStandIns(w.World)
 	w.SeedRelease(bookFrom, "v"+version, files)
@@ -134,7 +134,7 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
-			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
+			w, l, a := releaseWorldOf(t, testedIdentity("0.1.0"), "2.5.0", "v1.0.0", files)
 			w.SeedAssets(realContractSchemas(t))
 			w.Seed(releasesCache, nil)
 			a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
@@ -202,9 +202,9 @@ func TestABumpedPinsOwnReleaseIsHeldToTheWithdrawnList(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{"a.json": "{}\n", stateFile: stateOf("2026-11-21", c.withdrawn)}
-			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
-			l.Pin.Version, l.Bumped = "1.0.0", "1.1.0"
-			walkedPin(t, w, &l)
+			w, l, a := releaseWorldOf(t, testedIdentity("0.1.0"), "2.5.0", "v1.0.0", files)
+			a.Releases = releasedPin(t, w, &l, releaseBook(testedIdentity("0.1.0"), "k"))
+			l.Bumped = "1.1.0"
 			a.Files.State, a.WithdrawnDays = stateFile, 7
 			got, err := checkIn(t, w, l, a)
 			if err != nil {
@@ -244,11 +244,11 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n", ".gragas/presets/lint-a/own": "kept\n"}
-			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
+			w, l, a := releaseWorldOf(t, testedIdentity("0.1.0"), "2.5.0", "v1.0.0", files)
 			// the release is read by the one path that reads a pinned release, so its bundle is a real one
 			bundleJSON := boundBundle(t, "1.1.0", "absent")
 			w.SeedAssets(realContractSchemas(t))
-			rel := releaseBook(testedAt("0.1.0"), "absent")
+			rel := releaseBook(testedIdentity("0.1.0"), "absent")
 			rel[format.RulebookFile] = bundleJSON
 			readStandIns(w.World)
 			w.SeedRelease(bookFrom, "v1.1.0", rel)

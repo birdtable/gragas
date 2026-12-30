@@ -11,6 +11,10 @@ type Told struct {
 // read from its pin, the rulebook the pin names, and the files beside the
 // pin.
 type ProjectStatus struct {
+	// Unreleased is the folder --try-rulebook read in the pinned release's place:
+	// an answer that holds it is not of a release, and no gate may take it for
+	// one. nil without the flag.
+	Unreleased *UnreleasedRulebook `json:"unreleased_rulebook,omitempty"`
 	// Pin is the pin's path, relative to the repository's root.
 	Pin      string `json:"pin"`
 	Rulebook string `json:"rulebook"`
@@ -123,4 +127,16 @@ const (
 type StatusWarning struct {
 	Kind StatusWarningKind `json:"kind"`
 	Msg  string            `json:"message"`
+}
+
+// UnreleasedRulebook is what a document says of a --try-rulebook run.
+type UnreleasedRulebook struct {
+	// Folder is the folder as typed, a listed name masked and a path that
+	// holds a login not shown.
+	Folder string `json:"folder"`
+	// Project is the project's folder, shown as Folder is, and FolderPin says
+	// that its pin names a folder. A listing's first line says both, and the
+	// document holds neither.
+	Project   string `json:"-"`
+	FolderPin bool   `json:"-"`
 }

@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  Where a tool's config names a file that git does not track, `check` says to add it to git, in the same words for every tool, and where that is all that held the run it ends on the `git add` line.
+time: 2026-12-30T03:00:00Z

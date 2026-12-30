@@ -194,7 +194,7 @@ func projectOfTables(t *testing.T, change func(release string)) fetchedProject {
 	}
 	init := func(hash string) []string {
 		return []string{"init", "--kind", "project", "--rulebook", "example", "--from", filepath.ToSlash(versions), "--version", "1.0.0",
-			"--content-hash", hash, "--parts", "go", "--apply"}
+			"--content-hash", hash, "--tags", "part:go", "--apply"}
 	}
 	// a folder states no fingerprint: the refusal of a wrong one names the folder's
 	wrong := "t2:" + strings.Repeat("0", 64)

@@ -1,7 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -80,11 +84,12 @@ func TestATagOfNoRuleIsRefusedByItsKey(t *testing.T) {
 // loads a rulebook once GRAGAS_MOUNTS, or the mounts key, names the disk.
 // Risk: every command that loads a rulebook is refused there, with a fix line
 // that names the setting the person already set. Planted: main handing the
-// store no mounts.
+// store no mounts. checkTakesAToolOnANamedDisk is its second half.
 func TestTheWorldsStoreTakesTheConfiguredMounts(t *testing.T) {
 	// asked before BindRun: the mount it closes is closed before the look
 	configtest.NoOpenFiles(t)
 	trusttest.BindRun(t, trusttest.Nosuid, func(entry, dir string) {
+		checkTakesAToolOnANamedDisk(t, entry, dir)
 		for _, name := range configtest.TempNames(t) {
 			t.Setenv(name, dir)
 		}
@@ -97,4 +102,49 @@ func TestTheWorldsStoreTakesTheConfiguredMounts(t *testing.T) {
 			t.Error(err)
 		}
 	})
+}
+
+// checkTakesAToolOnANamedDisk: a check whose git is a program on the disk
+// mounted at entry is refused with no mount named, and says why the disk is not
+// judged and then, after it, the line that names GRAGAS_MOUNTS; with entry named
+// the History of a check runs that git. A whole second check is not run: it
+// reads the journal too, whose walk of a named mount wants every folder above
+// it to be root's, and in the namespace of this test / is not. The temp folder
+// is not yet on the disk, so git is the one name there.
+// Risk: a person does what the line says, and git is refused all the same.
+// Planted: historyFor handing git no mounts.
+func checkTakesAToolOnANamedDisk(t *testing.T, entry, dir string) {
+	t.Helper()
+	cfg, project, _, commit := tablesProject(t)
+	commit()
+	onDisk := filepath.Join(dir, "git")
+	script, err := fs.ReadFile(os.DirFS("testdata"), "git-on-a-disk.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(onDisk, bytes.Replace(script, []byte("{git}"), []byte(cfg.Settings.Programs.Git), 1), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Settings.Programs.Git = onDisk
+	_, code, said := loadsOf(t, cfg, project, "check")
+	flat := strings.Join(strings.Fields(said), " ")
+	why, line := strings.Index(flat, "mounted nosuid"), strings.LastIndex(flat, "GRAGAS_MOUNTS")
+	if code == 0 || why < 0 || line < why {
+		t.Errorf("a check with git on a nosuid disk, no mounts named: exit %d; want it refused, the disk's words and then the GRAGAS_MOUNTS line\n%s", code, said)
+	}
+	files := func() error {
+		history, err := historyFor(cfg, func(word string) string { return word })("check")
+		if err != nil {
+			return err
+		}
+		_, err = history.Files(t.Context(), model.Root(project), "HEAD")
+		return err
+	}
+	if err := files(); err == nil {
+		t.Errorf("the history read with git on a nosuid disk, no mounts named, and want it refused")
+	}
+	cfg.Mounts = []string{entry}
+	if err := files(); err != nil {
+		t.Errorf("the history with %s named: %v", entry, err)
+	}
 }

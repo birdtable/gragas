@@ -33,9 +33,9 @@ func (m moving) OpenIn(root model.Root, dir string) (model.Root, error) {
 // Risk: a second look at a folder nothing was read from.
 func TestACheckOfARulebookThatMovedIsNeverAnAnswer(t *testing.T) {
 	t.Parallel()
-	w, root := checkWorld(t, checkRepo(checkFiles(checkRules, ""), nil))
+	w, root := checkWorld(t, checkRepo(checkFiles(""), nil))
 	moved := map[string]string{}
-	for p, data := range checkFiles(checkRules, "") {
+	for p, data := range checkFiles("") {
 		moved[strings.TrimPrefix(p, "book/")] = data
 	}
 	p := w.Ports()
@@ -89,7 +89,7 @@ func TestACheckOfARulebookThatGoesAwayIsNeverAnAnswer(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{}
-			for p, data := range checkFiles(checkRules, "") {
+			for p, data := range checkFiles("") {
 				files[path.Join(c.dir, strings.TrimPrefix(p, "book/"))] = data
 			}
 			w, _ := checkWorld(t, checkRepo(files, nil))
@@ -153,15 +153,16 @@ func TestACheckOfAProjectThatGoesAwayIsNeverAnAnswer(t *testing.T) {
 		kind       model.GateKind
 	}{
 		"an unread record": {".gragas/waivers.yaml", "format: 1\nwaivers: []\n", model.GateUnreadRecord},
-		"an expired exemption": {"gate/exemptions.yaml", "exemptions:\n  - rule: go.errors.1\n    path: a.go\n    reason: r\n" +
-			"    exit: a.go\n    owner: o\n    expires: 2020-01-01\n", model.GateExemption},
+		"an expired exemption": {"gate/exemptions.json", jsonLine("exemptions:\n  - rule: go.errors.1\n    path: a.go\n    reason: r\n" +
+			"    exit: a.go\n    owner: o\n    expires: 2020-01-01\n"), model.GateExemption},
+		"exemptions of the old name": {"gate/exemptions.yaml", "exemptions: []\n", model.GateUnreadRecord},
 	} {
 		for _, goes := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s, gone %t", name, goes), func(t *testing.T) {
 				t.Parallel()
 				files := map[string]string{"a.go": "package p\n", c.file: c.data}
-				w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
-				w.Seed("/book", releaseBook(testedAt("0.1.0"), "k"))
+				w, l, a := releaseWorldOn(t, releaseStated(testedIdentity("0.1.0"), "k"), "2.5.0", "v1.0.0", files)
+				w.Seed("/book", releaseStated(testedIdentity("0.1.0"), "k"))
 				a.Files.Waivers, a.Files.State = ".gragas/waivers.jsonl", ".gragas/state.json"
 				p := w.Ports()
 				if goes {
@@ -185,8 +186,8 @@ func TestACheckOfAProjectThatGoesAwayIsNeverAnAnswer(t *testing.T) {
 // Risk: the project's folder looked at again and the rulebook's not.
 func TestACheckOfAProjectWhoseRulebookGoesAwayIsNeverAnAnswer(t *testing.T) {
 	t.Parallel()
-	w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", map[string]string{"a.go": "package p\n"})
-	w.Seed("/book", releaseBook(testedAt("0.1.0"), "k"))
+	w, l, a := releaseWorldOn(t, releaseStated(testedIdentity("0.1.0"), "k"), "2.5.0", "v1.0.0", map[string]string{"a.go": "package p\n"})
+	w.Seed("/book", releaseStated(testedIdentity("0.1.0"), "k"))
 	a.Files.State = ".gragas/state.json"
 	p := w.Ports()
 	p.Tree = atState{p.Tree, l.Rulebook, new(bool)}

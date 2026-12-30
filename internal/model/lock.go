@@ -41,6 +41,32 @@ type LockRecord struct {
 	// Written are the files gragas wrote into the project through a plugin,
 	// in byte order of the path.
 	Written []WrittenFile `json:"written"`
+	// Gragas is the gragas release the printed CI lines fetch, with the sum of
+	// each of its archives, or empty in every part where none was read: a
+	// development build has no release.
+	Gragas LockGragas `json:"gragas"`
+}
+
+// ChecksumsLimit is the most bytes a release's checksums.txt may hold.
+const ChecksumsLimit = 64 << 10
+
+// LockGragas is one release of gragas, held by the sums its checksums.txt
+// stated when the lock was written. A sum is no signature: it holds every later
+// run to that day.
+type LockGragas struct {
+	// Version is the release, x.y.z with no v.
+	Version string `json:"version"`
+	// Sums are the sums of its archives.
+	Sums GragasSums `json:"sums"`
+}
+
+// GragasSums are the sha256 of the four archives of a release, each 64
+// lower-case hex digits, by the system the archive is for.
+type GragasSums struct {
+	DarwinArm64  string `json:"darwin_arm64"`
+	LinuxAmd64   string `json:"linux_amd64"`
+	LinuxArm64   string `json:"linux_arm64"`
+	WindowsAmd64 string `json:"windows_amd64"`
 }
 
 // WrittenFile is one file gragas wrote into a project through a plugin: what

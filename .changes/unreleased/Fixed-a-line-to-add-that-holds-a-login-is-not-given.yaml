@@ -1,0 +1,8 @@
+kind: Fixed
+body: >-
+  `gragas init`, `gragas preset` and `gragas upgrade` give no line to add that
+  holds a login, such as an address with a password in it, on the screen or under
+  `--json`, and no whole file made of such a line. They say in its place that it
+  may hold a login and that the manifest of the tool's plugin has the line as it
+  is. The plan of an upgrade holds back the line of a CI job in the same way.
+time: 2026-12-30T02:40:00Z

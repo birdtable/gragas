@@ -9,6 +9,8 @@ import (
 // the program's answers the read needs, the clock, and the names list's path.
 // Nothing in it is read from the repository.
 type ProjectAsk struct {
+	// Since is the ref the list of rules compares with, "" for none.
+	Since string
 	// Publishers are the publishers PublishersIn gives a yes to.
 	Publishers []string
 	Readers    Readers
@@ -28,8 +30,14 @@ type ProjectAsk struct {
 	BaseRef     string
 	// CI is true where the run is a CI's: no merge base is then a finding.
 	CI bool
+	// Unreleased is --try-rulebook: the folder read in the pinned release's place
+	// (loadTried), "" without the flag.
+	Unreleased string
 	// Fresh is --fresh: preset and upgrade replace a changed placed file.
 	Fresh bool
+	// NeedInstall is true where the command line says the release has to be
+	// installed (--ci). It is typed, and never worked out from the environment.
+	NeedInstall bool
 	// Files names the project's files beside the pin; a file with no name is
 	// not read.
 	Files ProjectNames
@@ -59,6 +67,9 @@ type ProjectAsk struct {
 	// it; "" for a check told none, as at a desk. A recorded run is asked for
 	// from its rule's own run point on.
 	RunPoint model.RunPoint
+	// FailOn are the kinds --fail-on names: a listed finding of one ends the
+	// check too. They are typed, and take nothing out of what ends it.
+	FailOn []model.GateKind
 }
 
 // readers is what the command of a reads its project's release through.

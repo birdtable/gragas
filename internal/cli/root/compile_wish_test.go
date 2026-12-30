@@ -72,6 +72,7 @@ func TestAProjectsCheckAndBuildsAskForTheCompiler(t *testing.T) {
 		"source new":          {args: []string{"source", "new"}, rulebook: true},
 		"decision":            {args: []string{"decision"}, rulebook: true},
 		"decision new":        {args: []string{"decision", "new"}, rulebook: true},
+		"decision govern":     {args: []string{"decision", "govern"}, rulebook: true},
 		"rule promote":        {args: []string{"rule", "promote"}, rulebook: true},
 		"rule retire":         {args: []string{"rule", "retire"}, rulebook: true},
 		"schema":              {args: []string{"schema"}, rulebook: true},
@@ -106,7 +107,7 @@ func TestAProjectsCheckAndBuildsAskForTheCompiler(t *testing.T) {
 	for name, c := range rows {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "std", "--apply")
+			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:std", "--apply")
 			j.sc.out.Seed(filepath.FromSlash("/"), nil)
 			j.run()
 			j.sc.out.SeedBundles(".", nil)

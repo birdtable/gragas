@@ -84,7 +84,10 @@ func placeTool(tree port.Tree, from pinnedRelease, m plugin.Tool, out *toPlace) 
 	}
 	if m.Config != nil {
 		out.configs[m.Tool], out.beside[m.Tool] = m.Config.Files, m.Config.Beside
-		if m.Extends {
+		// a config is the project's own lines where it extends what is placed,
+		// and where nothing of the project's is built into what is placed and
+		// the plugin compares the two
+		if m.Extends || m.Build != nil && m.Build.Own == nil && slices.Contains(m.Provides, plugin.OpCompare) {
 			out.linters[m.Tool] = m.Config.Files
 		}
 	}
@@ -125,7 +128,7 @@ func placing(tree port.Tree, root model.Root, folder string, from toPlace, held 
 	if err != nil {
 		return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
 	}
-	out, err := project.PlaceFiles(folder, from.files, held, have, slices.Sorted(maps.Keys(from.unused))...)
+	out, err := project.PlaceFilesOff(folder, from.files, held, have, from.off, slices.Sorted(maps.Keys(from.unused))...)
 	if refused, ok := errors.AsType[*project.PlaceRefused](err); ok {
 		inWay = append(inWay, refused.Files...)
 	} else if err != nil {

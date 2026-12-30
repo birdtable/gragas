@@ -28,6 +28,10 @@ Re-keyed or orphaned
   skip of std.errors.3 for internal/legacy: redundant, and kept: std.errors.3 is
   retired in 1.0.0
 
+The gragas release the lock names
+  the lock names no gragas release: name the checksums.txt of gragas 1.2.3 with
+  --gragas-checksums to write it
+
   declined   nothing was changed: --fresh replaces a file only after a yes at a
   terminal
     gragas help upgrade

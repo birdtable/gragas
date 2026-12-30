@@ -16,9 +16,20 @@ import (
 // provedGrid is the grid an apply of prove writes over the prove world of
 // rules and more: one run of every rule, or one run held to each rule only
 // names, in turn. The last run is done.
-func provedGrid(t *testing.T, rules string, more map[string]string, only ...string) string {
+func provedGrid(t *testing.T, rules []model.Rule, more map[string]string, only ...string) string {
 	t.Helper()
-	pw := newProveWorld(t, rules, more)
+	return gridProvedIn(t, newProveWorld(t, rules, more), only...)
+}
+
+// provedGridOf is provedGrid over a stated book.
+func provedGridOf(t *testing.T, book model.Book, more map[string]string, only ...string) string {
+	t.Helper()
+	return gridProvedIn(t, newProveWorldOf(t, book, more), only...)
+}
+
+// gridProvedIn is the grid prove writes in pw.
+func gridProvedIn(t *testing.T, pw proveWorld, only ...string) string {
+	t.Helper()
 	pw.steps.bad = "errors.go:1:wrap-errors:wrap the error\n"
 	ask := proveAsk(pw.root, true)
 	runs := [][]string{nil}
@@ -47,9 +58,9 @@ func provedGrid(t *testing.T, rules string, more map[string]string, only ...stri
 // pass. Risk: a pass proven on something else read as the book's.
 func TestCheckSaysAProofIsOlderThanWhatItWasProvenOn(t *testing.T) {
 	t.Parallel()
-	rules, pairs := twoBoundRules()
-	grid := provedGrid(t, rules, pairs)
-	named := provedGrid(t, rules, pairs, "go.errors.3", "go.errors.1")
+	rules, pairs := proveBookValue(twoBound), twoBoundPairs()
+	grid := provedGridOf(t, rules, pairs)
+	named := provedGridOf(t, rules, pairs, "go.errors.3", "go.errors.1")
 	with := func(path, data string) map[string]string {
 		more := map[string]string{proveGrid: grid}
 		maps.Copy(more, pairs)
@@ -58,13 +69,13 @@ func TestCheckSaysAProofIsOlderThanWhatItWasProvenOn(t *testing.T) {
 		}
 		return more
 	}
-	same := newProveWorld(t, rules, with("", ""))
-	byName := newProveWorld(t, rules, with(proveGrid, named))
-	pair := newProveWorld(t, rules, with("book/pairs/go.errors.1/1/good.go", "package y\n"))
-	version := newProveWorldAt(t, "lint-a", "1.0.1", rules, with("", ""))
-	bundle := newProveWorld(t, rules, with("", ""))
+	same := newProveWorldOf(t, rules, with("", ""))
+	byName := newProveWorldOf(t, rules, with(proveGrid, named))
+	pair := newProveWorldOf(t, rules, with("book/pairs/go.errors.1/1/good.go", "package y\n"))
+	version := newProveWorldVersionOf(t, "lint-a", "1.0.1", rules, with("", ""))
+	bundle := newProveWorldOf(t, rules, with("", ""))
 	bundle.w.SeedBundles(string(bundle.root), map[model.PluginRef]model.PluginBundle{{Name: "lint-a", Version: "1.0.0"}: {Locked: "sha256:" + model.Digest(strings.Repeat("c2", 32))}})
-	preset := newProveWorld(t, rules, with("", ""))
+	preset := newProveWorldOf(t, rules, with("", ""))
 	write := preset.standin.OnBuild
 	preset.standin.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 		out, err := write(in)
@@ -111,8 +122,8 @@ func TestCheckSaysAProofIsOlderThanWhatItWasProvenOn(t *testing.T) {
 // and finds nothing: silence would read as up to date.
 func TestCheckSaysAToolWhoseProofAgeItDidNotCompare(t *testing.T) {
 	t.Parallel()
-	grid := provedGrid(t, proveRules(), nil)
-	pw := newProveWorldServing(t, "lint-b", proveRules(), map[string]string{proveGrid: grid})
+	grid := provedGridOf(t, proveBookValue(), nil)
+	pw := newProveWorldServingOf(t, "lint-b", proveBookValue(), map[string]string{proveGrid: grid})
 	out := proofCheck(t, pw.w, pw.root, true)
 	var said []string
 	for _, u := range out.Unavailable {
@@ -131,7 +142,7 @@ func TestCheckSaysAToolWhoseProofAgeItDidNotCompare(t *testing.T) {
 // Risk: a release that says proven of what was never run.
 func TestAReleaseLeavesOutAProofMadeOnOtherInputs(t *testing.T) {
 	t.Parallel()
-	grid := provedGrid(t, proveRules(), nil)
+	grid := provedGridOf(t, proveBookValue(), nil)
 	for name, tc := range map[string]struct {
 		good  string
 		cells int
@@ -142,7 +153,7 @@ func TestAReleaseLeavesOutAProofMadeOnOtherInputs(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			pw := newProveWorld(t, proveRules(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": tc.good})
+			pw := newProveWorldOf(t, proveBookValue(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": tc.good})
 			got := releasePlanOf(t, pw)
 			if len(got.Bundle.Grid.Cells) != tc.cells || len(got.Bundle.Proofs) != tc.cells {
 				t.Errorf("the release holds %d cells and %d proofs, want %d of each", len(got.Bundle.Grid.Cells), len(got.Bundle.Proofs), tc.cells)
@@ -185,15 +196,15 @@ func releasePlanOf(t *testing.T, pw proveWorld) coreapi.ReleasePlan {
 // leaves lint-a's. Another gragas build is no input: prove has nothing to run.
 func TestAProofAgesWithItsOwnPluginAlone(t *testing.T) {
 	t.Parallel()
-	both := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: lint-b, version: 2.5.0}\n  min_engine: 0.3.0\n"
-	rules := strings.Replace(proveRules(), "        pair_path: errors.go\n", "        pair_path: errors.go\n"+lintBBinding, 1)
+	both := testedAs(model.Version{Name: "lint-a", Version: "2.5.0"}, model.Version{Name: "lint-b", Version: "2.5.0"})
+	rules := proveBookValue(lintBToo, both, func(b *model.Book) { b.Identity.Tested.MinEngine = "0.3.0" })
 	world := func(grid string, lintB model.Digest) proveWorld {
-		more := map[string]string{"book/rulebook.yaml": both}
+		more := map[string]string{}
 		if grid != "" {
 			more[proveGrid] = grid
 		}
-		pw := newProveWorld(t, rules, more)
-		other := newProveWorldServing(t, "lint-b", rules, more).standin
+		pw := newProveWorldOf(t, rules, more)
+		other := newProveWorldServingOf(t, "lint-b", rules, more).standin
 		a, b := model.PluginRef{Name: "lint-a", Version: "1.0.0"}, model.PluginRef{Name: "lint-b", Version: "1.0.0"}
 		pw.w.PluginsOf().Install(string(pw.root), b, other)
 		pw.w.SeedBundles(string(pw.root), map[model.PluginRef]model.PluginBundle{a: {Locked: proveBundle}, b: {Locked: lintB}})
@@ -226,9 +237,9 @@ func TestAProofAgesWithItsOwnPluginAlone(t *testing.T) {
 // cell is left out, and the release has no pass rate; unchanged, it has one.
 func TestAReleaseGivesNoPassRateOverAPartGrid(t *testing.T) {
 	t.Parallel()
-	grid := provedGrid(t, proveRules(), nil)
+	grid := provedGridOf(t, proveBookValue(), nil)
 	for good, value := range map[string]bool{"package x\n": true, "package y\n": false} {
-		pw := newProveWorld(t, proveRules(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": good})
+		pw := newProveWorldOf(t, proveBookValue(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": good})
 		got := releasePlanOf(t, pw)
 		for _, n := range got.Bundle.Health {
 			if n.Name == "proof-pass-rate" && (n.Value != nil) != value {
@@ -260,7 +271,7 @@ func explainProved(t *testing.T, pw proveWorld) model.Explained {
 // Risk: a rule shown as enforced by a pass of something else.
 func TestExplainShowsAnOldProofAsNotRun(t *testing.T) {
 	t.Parallel()
-	grid := provedGrid(t, proveRules(), nil)
+	grid := provedGridOf(t, proveBookValue(), nil)
 	for name, tc := range map[string]struct {
 		tool, good string
 		result     model.Truth
@@ -272,7 +283,7 @@ func TestExplainShowsAnOldProofAsNotRun(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			pw := newProveWorldServing(t, tc.tool, proveRules(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": tc.good})
+			pw := newProveWorldServingOf(t, tc.tool, proveBookValue(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": tc.good})
 			got := explainProved(t, pw)
 			cells := got.Rules[0].Bindings[0].Cells
 			if len(cells) != 1 || cells[0].Result != tc.result || !strings.HasPrefix(string(cells[0].Reason), tc.reason) || (tc.reason == "") != (cells[0].Reason == "") {

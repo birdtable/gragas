@@ -14,16 +14,16 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-const chainRules = "core/base/rules/errors.yaml"
+const chainRules = "core/base/rules/errors.jsonl"
 
 // chainBook is the base fixture's rulebook at identity version declared, with
 // the changes of edits made to its errors rules, each old text for its new.
 func chainBook(t *testing.T, declared string, edits ...[2]string) map[string]string {
 	t.Helper()
 	base := filesBelow(t, fixtureBase)
-	identity := base[format.IdentityFile]
-	if !strings.Contains(identity, "\nversion: 1.2.0\n") {
-		t.Fatalf("the fixture's %s no longer declares version 1.2.0", format.IdentityFile)
+	identity := base[format.RulebookFile]
+	if !strings.Contains(identity, `"version": "1.2.0"`) {
+		t.Fatalf("the fixture's %s no longer declares version 1.2.0", format.RulebookFile)
 	}
 	rules := base[chainRules]
 	for _, e := range edits {
@@ -34,12 +34,12 @@ func chainBook(t *testing.T, declared string, edits ...[2]string) map[string]str
 	}
 	return fixtureFiles(t, unblocked(t, map[string]string{
 		"checkers.jsonl": `{"name":"go-analyzers","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"wrap_test.go"}` + "\n" +
-			`{"name":"wrapcheck-plugin","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"checker.yaml"}` + "\n" +
+			`{"name":"wrapcheck-plugin","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"testdata"}` + "\n" +
 			`{"name":"house-eslint","tool":"eslint","publisher":"alex","licence":"MIT","tests":"no-x.test.js"}` + "\n",
 		"checkers/go-analyzers/wrap_test.go": "package wrap\n",
 		"checkers/house-eslint/no-x.test.js": "test\n",
-		format.IdentityFile: strings.Replace(strings.Replace(identity, "\nversion: 1.2.0\n", "\nversion: "+declared+"\n", 1),
-			"checker_second_reviewer: true", "checker_second_reviewer: false", 1),
+		format.RulebookFile: strings.Replace(strings.Replace(identity, `"version": "1.2.0"`, `"version": "`+declared+`"`, 1),
+			`"checker_second_reviewer": true`, `"checker_second_reviewer": false`, 1),
 		chainRules: rules,
 	}))
 }
@@ -72,12 +72,9 @@ func chainEntries(t *testing.T, version string, file string) map[string]json.Raw
 func TestALaterReleaseKeepsTheActionsOfTheReleasesBeforeIt(t *testing.T) {
 	t.Parallel()
 	w, ask := ownerWorld(t, "package wrap\n")
-	added := [2]string{"  - id: base.errors.2\n", "  - id: base.errors.3\n" +
-		"    statement: Wrap an error once, where it crosses a boundary.\n" +
-		"    strength: should\n    status: active\n    owner: alex\n    origin: authored\n" +
-		"    sources:\n      - {ref: outage-note, says: The outage message named no cause., backs: rule}\n" +
-		"  - id: base.errors.2\n"}
-	reworded := [2]string{"remedy: Return the error you were given.", "remedy: Return the error you were handed, wrapped once."}
+	added := [2]string{`{"id":"base.errors.2"`, `{"id":"base.errors.3","statement":"Wrap an error once, where it crosses a boundary.","strength":"should","status":"active","origin":"authored","tags":["base","base.errors"],"sources":[{"ref":"outage-note","says":"The outage message named no cause.","backs":"statement"}]}` + "\n" +
+		`{"id":"base.errors.2"`}
+	reworded := [2]string{`"remedy":"Return the error you were given."`, `"remedy":"Return the error you were handed, wrapped once."`}
 	steps := []struct {
 		version, level string
 		book           map[string]string
@@ -157,7 +154,7 @@ func TestAReleaseCarriesEveryTrialForward(t *testing.T) {
 	kept[coreapi.FolderChangelog] = string(data)
 	w.Seed(path.Join(releaseOut, first.Version), kept)
 	ask.Previous = path.Join(releaseOut, first.Version)
-	w.Seed(string(ask.Root), chainBook(t, "1.3.0", [2]string{"remedy: Return the error you were given.", "remedy: Return the error you were handed."}))
+	w.Seed(string(ask.Root), chainBook(t, "1.3.0", [2]string{`"remedy":"Return the error you were given."`, `"remedy":"Return the error you were handed."`}))
 	keptAsTables(t, w, ask.Root)
 	next := plannedOf(t, w, ask)
 	got := changelogOf(t, w, next.Files)

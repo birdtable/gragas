@@ -240,6 +240,7 @@ func TestEveryWordOfAWiringIsMasked(t *testing.T) {
 		Lines: []model.WiringLine{{
 			Tool: "quux-lint", Text: "quux", Where: "quux",
 			Place: model.WiringPlace{Unknown: "quux is a link"},
+			Was:   &model.WiringLine{Tool: "quux-lint", Text: "quux", Where: "quux", Place: model.WiringPlace{File: "quux", At: "quux"}},
 		}},
 		Files:     []model.WiringFile{{File: "a", Unknown: "quux cannot be read"}},
 		Without:   []string{"quux-a"},
@@ -247,6 +248,9 @@ func TestEveryWordOfAWiringIsMasked(t *testing.T) {
 		NoHook:    []model.WiringNoHook{{Tool: "quux-c", Why: noCommand}, {Tool: "a", Why: "no run line: quux is no package's name"}},
 		Proposed:  []string{"go (quux/go.mod)"},
 		Remove:    []model.WiringRemoved{{File: "quux/hook", Line: 1, Command: "gragas guard quux"}},
+		Plain:     []model.WiringPlain{{File: "quux.yml", Line: 1}},
+		Unjudged:  []string{"quux.yml cannot be read"},
+		Spoiled:   "in quux.yml, change step 1",
 	}
 	before, err := json.Marshal(in)
 	if err != nil {

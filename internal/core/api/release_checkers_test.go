@@ -158,12 +158,13 @@ func TestARowDeclaresItsFolderForARulebookAtTheRoot(t *testing.T) {
 	} {
 		w := porttest.NewWorld(t)
 		root := w.Seed("/book", c.files)
-		in, err := checkerCode(w.Ports(), root, c.dir, model.Book{}, format.Composed{})
+		in, _, err := checkerCode(w.Ports(), root, c.dir, model.Book{}, format.Composed{})
 		if err != nil {
 			t.Errorf("%s: %v", how, err)
 			continue
 		}
-		_, found := link.Checkers(w.Ports().Schema, in)
+		in.Table = release.CheckerTable
+		_, found := link.Checkers(in)
 		if (len(found) > 0) != c.found {
 			t.Errorf("%s: found %v; want a finding %v", how, found, c.found)
 		}
@@ -220,11 +221,12 @@ func TestCheckersNobodyReleasesTakeAnEmptyFolder(t *testing.T) {
 	if err != nil || len(folders) != 0 || len(code) != 0 {
 		t.Errorf("an empty folder: %v, %+v, %v; want no checker and no refusal", folders, code, err)
 	}
-	in, err := checkerCode(w.Ports(), root, "rulebook", model.Book{}, format.Composed{})
+	in, _, err := checkerCode(w.Ports(), root, "rulebook", model.Book{}, format.Composed{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, found := link.Checkers(w.Ports().Schema, in); len(found) != 0 {
+	in.Table = release.CheckerTable
+	if _, found := link.Checkers(in); len(found) != 0 {
 		t.Errorf("found %v; want nothing", found)
 	}
 	_, _, err = compiledCheckers(t.Context(), w.Ports(), root, "rulebook", "", "")

@@ -176,7 +176,7 @@ func grantMoved(was, is saidGrant) string {
 
 // linkLines are a line for each way a run reaches past the bundle that moved
 // between two manifests, as plugin approve shows them (linksShown): the folder
-// a run links in, the tool's install words, hook line, CI line and baseline, and the config the project's
+// a run links in, where the tool is installed, its install words, hook line, CI line and baseline, and the config the project's
 // config is wired to extend.
 func linkLines(old, now modelplugin.Tool, say func(string) string) []string {
 	var lines []string
@@ -187,6 +187,9 @@ func linkLines(old, now modelplugin.Tool, say func(string) string) []string {
 	isFrom, isInstall := linksShown(now)
 	if wasFrom != isFrom {
 		lines = append(lines, "resolve_from changed: "+orNone(saidIsFrom)+" (was "+orNone(saidWasFrom)+")")
+	}
+	if !slices.Equal(old.InstalledAt, now.InstalledAt) {
+		lines = append(lines, "installed_at changed: "+orNone(strings.Join(installedShown(saidNow), ", "))+" (was "+orNone(strings.Join(installedShown(saidOld), ", "))+")")
 	}
 	if !slices.Equal(wasInstall, isInstall) {
 		lines = append(lines, "the install words changed: "+orNone(strings.Join(saidIsInstall, " "))+" (was "+orNone(strings.Join(saidWasInstall, " "))+")")

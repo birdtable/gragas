@@ -40,7 +40,7 @@ type EditSource struct {
 }
 
 // RemoveSource is the request of source remove: a source no rule cites, taken
-// out of sources.yaml.
+// out of the sources.
 type RemoveSource struct {
 	// Slug is the source's key.
 	Slug string

@@ -116,6 +116,14 @@ func (r upgradeRead) choose(builds []installedBuild, src upgradeSource) (upgrade
 		if err := r.givenHeld(from, r.lock.Fingerprint, r.lockFile); err != nil {
 			return upgradeTarget{}, err
 		}
+		// a newer gragas moves the lock's row with no newer release
+		row, _, err := gragasRow(r.stamp, r.checksums, r.lock.Gragas)
+		if err != nil {
+			return upgradeTarget{}, err
+		}
+		if row != r.lock.Gragas || r.recordOwed {
+			return upgradeTarget{version: from, how: howChosen{before: "the one the lock holds"}}, nil
+		}
 		w, out := release.Listed(src.list, from)
 		return upgradeTarget{}, &upToDate{said: func(say func(string) string) string {
 			msg := r.lockHolds(from, say) + ", and its source lists none newer that is not withdrawn: nothing to upgrade"
@@ -159,7 +167,8 @@ func (r upgradeRead) open(t upgradeTarget, src upgradeSource) error {
 // atLock is how an upgrade whose target is the release the lock holds ends:
 // nothing to upgrade, naming a newer release the source lists. Every installed
 // build is held to the lock first, and a pin that names another release is
-// refused, for the project would be left between the two.
+// refused, for the project would be left between the two. It is nil where the
+// lock's gragas row moves, which is an upgrade of its own.
 func (r upgradeRead) atLock(t upgradeTarget, builds []installedBuild, newer string) error {
 	if pin := r.l.Pin.Version; pin != t.version {
 		return refusedUpgrade(advise("leave the version out, or put "+r.l.PinPath+" back to release "+t.version),
@@ -172,6 +181,9 @@ func (r upgradeRead) atLock(t upgradeTarget, builds []installedBuild, newer stri
 		return err
 	}
 	if err := r.yesAtLock(t.version); err != nil {
+		return err
+	}
+	if row, _, err := gragasRow(r.stamp, r.checksums, r.lock.Gragas); err != nil || row != r.lock.Gragas || r.recordOwed {
 		return err
 	}
 	return &upToDate{said: func(say func(string) string) string {
@@ -224,6 +236,11 @@ func (r upgradeRead) target(ctx context.Context, t upgradeTarget, builds []insta
 	if r.givenHash != "" {
 		pin.hash, pin.field = r.givenHash, contentHashFlag
 		hint = holdHint(pin)
+	}
+	if t.version == r.lock.ReleaseVersion() {
+		// the gragas row moves alone: read as locked reads, so a tag moved to another tree is refused
+		pin.hash, pin.field, pin.commit = r.lock.Fingerprint, r.lockFile+": fingerprint", r.lock.Commit
+		hint = "put " + r.lockFile + " back as it was committed, or " + r.maintainer("whether release "+t.version+" was changed")
 	}
 	got, err := r.fetched(ctx, pin, hint, r.packages.target(r.l.Root, buildPlace(builds, "")))
 	if err != nil {

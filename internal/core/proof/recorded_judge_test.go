@@ -48,6 +48,12 @@ func TestARecordedJudgeGoodSides(t *testing.T) {
 			t.Errorf("%s: %+v", j.judge, v)
 		}
 	}
+	for _, s := range goodCommands() {
+		tested = append(tested, s.judge) // TestARecordedCommandJudgeGoodSides judges them
+	}
+	for _, s := range goodSteps() {
+		tested = append(tested, s.judge) // TestAJudgeOfStepsGoodSides judges them
+	}
 	for _, row := range proof.RecordedJudges() {
 		listed = append(listed, row.Name)
 	}

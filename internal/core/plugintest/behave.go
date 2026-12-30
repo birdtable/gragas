@@ -103,7 +103,7 @@ func probe(ctx context.Context, c Caller, op plugin.Op, version string, t plugin
 		// can say unsupported.
 		_, err = c.Rank(ctx, plugin.RankRequest{ToolVersion: version, Pairs: []plugin.Pair{{Key: "probe", Aspect: plugin.AspectValue, Preset: canon.String("a"), Found: canon.String("b")}}})
 	case plugin.OpBuild:
-		_, err = c.Build(ctx, plugin.BuildRequest{ToolVersion: version, VersionFrom: plugin.VersionFromInstalled, Inputs: []plugin.File{}, Places: canon.Object{}, Packages: []plugin.BuildPackage{}, Own: []plugin.File{}, LeftOut: []plugin.RuleLeftOut{}, Level: []plugin.RuleLevel{}, Changed: []plugin.RuleChange{}, Shown: []plugin.RuleChange{}})
+		_, err = c.Build(ctx, emptyBuild(version))
 	case plugin.OpCompare:
 		_, err = c.Compare(ctx, plugin.CompareRequest{ToolVersion: version, Packages: []plugin.BuildPackage{}, Built: []plugin.File{}, Own: []plugin.File{}, Results: []plugin.Result{}})
 	case plugin.OpReport:

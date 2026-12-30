@@ -15,18 +15,21 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// noPresetsIdentity is bookIdentity of a rulebook that keeps no generated preset.
-const noPresetsIdentity = bookIdentity + "presets_in_tree: false\n"
+// noPresets is a rulebook that keeps no generated preset.
+func noPresets(b *model.Book) {
+	off := false
+	b.Identity.PresetsInTree = &off
+}
 
 // unkeptWorld is markedWorld in a rulebook that keeps no generated preset.
 // extends is the plugin's own fact: without it its preset is copied once.
 func unkeptWorld(t *testing.T, have string, extends bool) (*porttest.World, model.Root) {
 	t.Helper()
-	more := map[string]string{"book/rulebook.yaml": noPresetsIdentity}
+	more := map[string]string{}
 	if have != "" {
 		more[pluginPresetFile] = have
 	}
-	w, root := presetBook(t, presetRulesActive(), more)
+	w, root := presetBook(t, presetRulesActive(), more, noPresets)
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"
 	p.Facts.Extends = extends
@@ -108,12 +111,12 @@ func TestCheckOfARulebookThatKeepsNoGeneratedPreset(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			// the key is in the world from its start: a second Seed would be a tree of that file alone
-			more := map[string]string{"book/rulebook.yaml": noPresetsIdentity}
+			more := map[string]string{}
 			if c.written {
 				more[pluginPresetFile] = "# " + link.Mark() + "\nwrap-errors error\n"
 			}
-			w, root := presetBook(t, presetRulesActive(), more)
-			seedBookRepo(w, root, presetRulesActive())
+			w, root := presetBook(t, presetRulesActive(), more, noPresets)
+			seedBookRepo(w, root, presetRulesActive(), noPresets)
 			if c.refuses {
 				p := servedBy(w, root, "standin", "1.0.0", "lint-a")
 				p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
@@ -143,7 +146,7 @@ func TestCheckOfARulebookThatKeepsNoGeneratedPreset(t *testing.T) {
 // is not there differs still. Risk: the key passing a missing list.
 func TestAnUpstreamListIsHeldWhereNoPresetIsKept(t *testing.T) {
 	t.Parallel()
-	w, root, reads := upstreamWorld(t, map[string]string{"book/rulebook.yaml": noPresetsIdentity}, full()...)
+	w, root, reads := upstreamWorld(t, map[string]string{"book/rulebook.json": presetBookFiles(nil, noPresets)["book/rulebook.json"]}, full()...)
 	ctx := context.Background()
 	rep, err := coreapi.PresetCheck(ctx, w.Ports(), root)
 	if err != nil {

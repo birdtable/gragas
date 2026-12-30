@@ -2,7 +2,6 @@ package journeys
 
 import (
 	"regexp"
-	"strings"
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
@@ -15,10 +14,10 @@ var writingRun = regexp.MustCompile(`written, run [0-9a-f]{16}`)
 // serviceBook is projectBook with one kind declared, a tag bookPin does not
 // hold.
 func serviceBook() map[string]string {
-	book := projectBook()
-	book["structure.yaml"] = strings.Replace(book["structure.yaml"], "kinds: []\n",
-		"kinds:\n  - slug: service\n    name: Service\n", 1)
-	return book
+	return plus(projectBook(), map[string]string{
+		"tags.jsonl": vTags + `{"description":"Service","dimension_id":"kind","name":"Service","position":4,"tag_id":"kind.service"}
+`,
+	})
 }
 
 // TestTheTagsTranscripts: the tags command and each of its two, as a dry run

@@ -113,6 +113,32 @@ Holds: [entity-proposal](#entity-proposal).
 | renderings[].source_hash | digest | 2.0 | required | the digest of what the file was made from: its rows, or for the navigation file and the rows file their own bytes ([shown](fixture/rendering-manifest.json)) |
 | renderings[].written_hash | digest | 2.0 | required | the digest of the page's bytes ([shown](fixture/rendering-manifest.json)) |
 
+## document-rules
+
+| Field | Type | Since | Default | Derivation |
+|---|---|---|---|---|
+| contract | contract | 3.3 | required | the version of the contract the document is written in ([shown](fixture/rules.json)) |
+| pin | object | 3.3 | required | the pin the list was made under ([shown](fixture/rules.json)) |
+| pin.rulebook | text | 3.3 | required | the pinned rulebook ([shown](fixture/rules.json)) |
+| pin.version | textOrEmpty | 3.3 | required | the pinned version; empty where the pin follows a folder ([shown](fixture/rules.json)) |
+| rules | array | 3.3 | required | each rule once, by id ([shown](fixture/rules.json)) |
+| rules[].differences | array | 3.3 | required | the project's own lines about the rule ([shown](fixture/rules.json)) |
+| rules[].differences[].approved_by | textOrEmpty | 3.3 | required | who agreed to it ([shown](fixture/rules.json)) |
+| rules[].differences[].kind | enum | 3.3 | required | how the project differs ([shown](fixture/rules.json)) |
+| rules[].differences[].owner | textOrEmpty | 3.3 | required | who owns the difference ([shown](fixture/rules.json)) |
+| rules[].differences[].path | text | 3.3 | required | the folder it covers, or the file an own line stands in ([shown](fixture/rules.json)) |
+| rules[].differences[].reason | textOrEmpty | 3.3 | required | why the project differs ([shown](fixture/rules.json)) |
+| rules[].differences[].until | textOrEmpty | 3.3 | required | the last day it stands ([shown](fixture/rules.json)) |
+| rules[].from | text | 3.3 | required | the rulebook the rule is taken from ([shown](fixture/rules.json)) |
+| rules[].partial | boolean | 3.3 | required | whether the checks that hold it miss a part ([shown](fixture/rules.json)) |
+| rules[].rule | id | 3.3 | required | the rule's id ([shown](fixture/rules.json)) |
+| rules[].state |  | 3.3 | `null` | how the rule is checked here ([shown](fixture/rules.json)) |
+| rules[].status | status | 3.3 | required | the rule's status in the release ([shown](fixture/rules.json)) |
+| rules[].strength | strength | 3.3 | required | how strongly the rule binds ([shown](fixture/rules.json)) |
+| rules[].was |  | 3.3 | `null` | how the rule stood at the ref; null for a rule the release there did not hold, and not written in the whole list ([shown](fixture/rules.json)) |
+| rules[].why | textOrEmpty | 3.3 | required | why a reader alone judges it or nothing checks it ([shown](fixture/rules.json)) |
+| since |  | 3.3 | required | the ref the list is narrowed to and the commit it names; null for the whole list ([shown](fixture/rules.json)) |
+
 ## document-sarif
 
 | Field | Type | Since | Default | Derivation |
@@ -146,6 +172,29 @@ Holds: [entity-proposal](#entity-proposal).
 | runs[].tool.driver.rules[].shortDescription |  | 1.0 | `null` | the sentence shown beside the check ([shown](fixture/sarif.json)) |
 | runs[].tool.driver.version |  | 1.0 | `null` | its version, written only when it is a semantic version ([shown](fixture/sarif.json)) |
 | version |  | 1.0 | required | the SARIF version the engine writes ([shown](fixture/sarif.json)) |
+
+## document-tags
+
+| Field | Type | Since | Default | Derivation |
+|---|---|---|---|---|
+| contract | contract | 3.2 | required | the version of the contract the document is written in ([shown](fixture/tags.json)) |
+| left_out | array | 3.2 | required | the folders of projects with a pin of their own ([shown](fixture/tags.json)) |
+| signs | integer | 3.2 | required | how many signs the pinned rulebook has ([shown](fixture/tags.json)) |
+| units | array | 3.2 | required | the folders whose files show a tag the pin does not hold ([shown](fixture/tags.json)) |
+| units[].dir | text | 3.2 | required | the folder; . the project's root ([shown](fixture/tags.json)) |
+| units[].suggested | array | 3.2 | required | the tags its files show ([shown](fixture/tags.json)) |
+| units[].suggested[].add | textOrEmpty | 3.2 | required | the command that adds it ([shown](fixture/tags.json)) |
+| units[].suggested[].dependency |  | 3.2 | `null` | the dependency a manifest names, where one shows the tag ([shown](fixture/tags.json)) |
+| units[].suggested[].file | text | 3.2 | required | the first file it is seen by ([shown](fixture/tags.json)) |
+| units[].suggested[].more | integer | 3.2 | `null` | how many further files show it ([shown](fixture/tags.json)) |
+| units[].suggested[].rules | integer | 3.2 | required | how many rules would begin to apply ([shown](fixture/tags.json)) |
+| units[].suggested[].tag | text | 3.2 | required | the tag, as dimension:name ([shown](fixture/tags.json)) |
+| unread | array | 3.2 | required | what was not read ([shown](fixture/tags.json)) |
+| unread[].path | text | 3.2 | required | the file ([shown](fixture/tags.json)) |
+| unread[].why | text | 3.2 | required | why it was not read ([shown](fixture/tags.json)) |
+| unseen | array | 3.2 | required | the tags of the pin with no sign left ([shown](fixture/tags.json)) |
+| unseen[].remove | textOrEmpty | 3.2 | required | the command that removes it ([shown](fixture/tags.json)) |
+| unseen[].tag | text | 3.2 | required | the tag ([shown](fixture/tags.json)) |
 
 ## entity-binding
 
@@ -458,7 +507,7 @@ Holds: [entity-translation](#entity-translation).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| docs_profile |  | 2.1 | `null` | the docs profile the rulebook's docs are written with when a run names none: `docs_profile` of rulebook.yaml or of the `rulebook` table, absent when the rulebook sets none |
+| docs_profile |  | 2.1 | `null` | the docs profile the rulebook's docs are written with when a run names none: `docs_profile` of rulebook.json, absent when the rulebook sets none |
 | docs_url |  | 1.0 | `null` | authored: where its pages are published |
 | explorer_url |  | 1.0 | `null` | authored: where its owner hosts an explorer |
 | extends |  | 1.0 | `null` | authored: the parent rulebook an overlay builds on |

@@ -3,7 +3,6 @@ package coreapi_test
 import (
 	"context"
 	"errors"
-	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -17,17 +16,17 @@ import (
 
 // presetRulesActive is presetRules with go.errors.1 active, so its binding
 // makes lint-a's preset.
-func presetRulesActive() string {
-	return strings.Replace(presetRules, "strength: must\n    status: proposed", "strength: must\n    status: active", 1)
+func presetRulesActive() []model.Rule {
+	r := presetRules()
+	r[0].Status = model.Active
+	return r
 }
 
 // presetBook is the preset world with the layout concern's file it lacks, so
 // the book reads with no finding.
-func presetBook(t *testing.T, rules string, more map[string]string) (*porttest.World, model.Root) {
+func presetBook(t *testing.T, rules []model.Rule, more map[string]string, edit ...func(*model.Book)) (*porttest.World, model.Root) {
 	t.Helper()
-	files := map[string]string{"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n"}
-	maps.Copy(files, more)
-	return presetWorldFiles(t, rules, files)
+	return presetWorldFiles(t, rules, more, edit...)
 }
 
 // serveWith installs for lint-a the stand-in whose preset is standin.conf: the
@@ -133,7 +132,7 @@ func TestPresetCheckNamesADeletedFile(t *testing.T) {
 // reading as fresh.
 func TestPresetCheckWithNoRenderedFileIsNotReady(t *testing.T) {
 	t.Parallel()
-	w, root := presetBook(t, presetRules, nil) // every rule proposed: no binding is held
+	w, root := presetBook(t, presetRules(), nil) // every rule proposed: no binding is held
 	_, err := coreapi.PresetCheck(context.Background(), w.Ports(), root)
 	if !errors.Is(err, rendered.ErrNoFile) {
 		t.Errorf("err %v, want the compare's ErrNoFile", err)

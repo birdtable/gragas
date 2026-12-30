@@ -92,9 +92,8 @@ func nameWord(w string) string {
 	return out.String()
 }
 
-// ruleFile is the text of g's file: the rules with their pages where they fit
-// budget, else without, else as many as fit and a line that counts the rest.
-func ruleFile(g model.RuleGroup, field plugin.FilePattern, budget int) (string, error) {
+// groupOf says which files g's rules are for.
+func groupOf(g model.RuleGroup) string {
 	of := "For files of the " + g.Part + " part"
 	if len(g.Tags) > 0 {
 		of = "For files tagged " + strings.Join(g.Tags, " or ")
@@ -102,6 +101,13 @@ func ruleFile(g model.RuleGroup, field plugin.FilePattern, budget int) (string, 
 	if len(g.Excluded) > 0 {
 		of += ", but not files tagged " + strings.Join(g.Excluded, " or ")
 	}
+	return of
+}
+
+// ruleFile is the text of g's file: the rules with their pages where they fit
+// budget, else without, else as many as fit and a line that counts the rest.
+func ruleFile(g model.RuleGroup, field plugin.FilePattern, budget int) (string, error) {
+	of := groupOf(g)
 	front, err := frontMatter(g.Patterns, field)
 	if err != nil {
 		return "", err

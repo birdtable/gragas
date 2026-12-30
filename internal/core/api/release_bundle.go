@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
@@ -101,6 +100,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	}
 	book := rep.Book
 	rk := newRankers(p.Plugins, ask.Root).reading(book.Identity)
+	book = rk.told(ctx, book)
 	chain := link.ChainOf(book, rk.of(ctx))
 	rk.open(ctx)
 	adapters := adaptersOf(book, rk.by)
@@ -128,7 +128,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		// identity and its release name the same one
 		book.Identity.Version = ask.Release.Version
 	}
-	held, err := link.Derive(book, proof.Truths(book, g.Cells), chain)
+	held, err := ViewStanding(ctx, p, rep.files, book, proof.Truths(book, g.Cells), chain)
 	if err != nil {
 		return model.Bundle{}, fmt.Errorf("derive what is held: %w", err)
 	}
@@ -145,11 +145,6 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		if f.Kind == model.GateConflict {
 			open = append(open, f)
 		}
-	}
-	checkers := rep.sourceCheckers()
-	code, err := checkerFiles(p, ask.Root, rep.Dir, checkers)
-	if err != nil {
-		return model.Bundle{}, err
 	}
 	presets, err := bundlePresets(ctx, p, ask, book, chain)
 	if err != nil {
@@ -174,49 +169,14 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		Coverage:      link.Coverage(book, held, up),
 		Conflicts:     open,
 		Chain:         chain,
-		Checkers:      checkers,
-		// the files each own artifact is digested from, and the parent's and
-		// imports' code its references are listed against
-		CheckerFiles: code,
-		Carried:      rep.Carried,
-		Adapters:     adapters,
-		Presets:      presets,
-		TrialShipped: trial,
-		Derive:       derive,
+		Adapters:      adapters,
+		Presets:       presets,
+		TrialShipped:  trial,
+		Derive:        derive,
 	})
 	rows, unmet := release.RowCode(ask.Code, book.Identity.Governance, book.Identity.Owners, book.History)
 	bundle.Code, bundle.Refusals = append(bundle.Code, rows...), append(bundle.Refusals, unmet...)
 	return bundle, nil
-}
-
-// checkerFiles are the files of each of the rulebook's own checker code
-// artifacts, by name: every file under checkers/<name>/ below the rulebook's
-// folder dir, in every scope, since a tool loads an untracked file as readily
-// as a tracked one, each path relative to the artifact's folder. An import's
-// artifact, declared by reference, has no files here.
-func checkerFiles(p port.Ports, root model.Root, dir string, declared []model.Checker) (map[string][]model.File, error) {
-	out := map[string][]model.File{}
-	for _, c := range declared {
-		if c.From != "" {
-			continue
-		}
-		base := path.Join(dir, model.CheckersDir, c.Name)
-		entries, err := p.Tree.List(root, base, model.Every)
-		if err != nil {
-			return nil, err
-		}
-		for _, e := range entries {
-			if e.Dir {
-				continue
-			}
-			data, err := p.Tree.Read(root, e.Path)
-			if err != nil {
-				return nil, err
-			}
-			out[c.Name] = append(out[c.Name], model.File{Path: strings.TrimPrefix(e.Path, base+"/"), Data: data})
-		}
-	}
-	return out, nil
 }
 
 // adaptersOf is the plugin that serves each tool the book's bindings name,

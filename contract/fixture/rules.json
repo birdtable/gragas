@@ -1,0 +1,54 @@
+{
+  "contract": "3.3",
+  "pin": {
+    "rulebook": "example-go",
+    "version": "1.2.0"
+  },
+  "rules": [
+    {
+      "differences": [
+        {
+          "approved_by": "sam",
+          "kind": "waived",
+          "owner": "alex",
+          "path": ".",
+          "reason": "moved in the next release",
+          "until": "2027-03-01"
+        }
+      ],
+      "from": "example-go",
+      "partial": false,
+      "rule": "go.errors.1",
+      "state": "checked",
+      "status": "active",
+      "strength": "must",
+      "was": {
+        "differences": [],
+        "status": "active",
+        "strength": "should",
+        "taken": "yes"
+      },
+      "why": ""
+    },
+    {
+      "differences": [],
+      "from": "shared-go",
+      "partial": false,
+      "rule": "go.naming.2",
+      "state": "text_only",
+      "status": "trial",
+      "strength": "may",
+      "was": {
+        "differences": [],
+        "status": "active",
+        "strength": "may",
+        "taken": "yes"
+      },
+      "why": "a reader judges it"
+    }
+  ],
+  "since": {
+    "commit": "0123456789012345678901234567890123456789",
+    "ref": "main"
+  }
+}

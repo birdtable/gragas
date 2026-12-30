@@ -132,27 +132,27 @@ func targetOf(r model.Rule, standing string, tags []model.RuleTag) model.Rule {
 	return r
 }
 
-// TestLoadTablesGivesTheYAMLBookForTheOldFixture: the rows the tables hold of
-// fixture/base load to the YAML loader's rules, but for the differences
-// targetOf lists. What else the book holds is
-// held by the tests of the identity and of the entities. The store's answers are rows tablesOf builds
-// from the YAML book, seeded in the fake Store, so this holds how the loader
-// reads the rows, not how a store makes them.
-func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
+// TestLoadTablesReadsTheRowsOfTheOldFixturesRules: the rows the tables hold
+// of the rules of fixture/base load to those rules, but for the differences
+// targetOf lists. What else the book holds is held by the tests of the
+// identity and of the entities. The store's answers are rows tablesOf builds
+// from the fixture's book, seeded in the fake Store, so this holds how the
+// loader reads the rows, not how a store makes them.
+func TestLoadTablesReadsTheRowsOfTheOldFixturesRules(t *testing.T) {
 	t.Parallel()
-	yaml := loadFixture(t, "base").Book
-	if len(yaml.Rules) < 10 {
-		t.Fatalf("fixture/base has %d rules: the fixture this compares moved", len(yaml.Rules))
+	book := fixtureBooks(t)[0]
+	if len(book.Rules) < 10 {
+		t.Fatalf("fixture/base has %d rules: the fixture this compares moved", len(book.Rules))
 	}
-	first := yaml.Rules[0].ID
+	first := book.Rules[0].ID
 	// An exemption by paths, which a tag holds in the tables.
-	yaml.Rules[0].Exemptions = []model.Exemption{{Paths: []string{"gen/**"}, Kinds: []string{}, Reason: "generated"}}
+	book.Rules[0].Exemptions = []model.Exemption{{Paths: []string{"gen/**"}, Kinds: []string{}, Reason: "generated"}}
 	tags := map[model.RuleID][]model.RuleTag{first: {{Tag: "go", Dimension: "language"}, {Tag: "cli", Dimension: "kind"}}}
-	got, _, err := loadTables(t, map[string]string{"places.jsonl": "{}\n"}, tablesOf(yaml, "in force", tags))
+	got, _, err := loadTables(t, map[string]string{"places.jsonl": "{}\n"}, tablesOf(book, "in force", tags))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := slices.SortedFunc(slices.Values(yaml.Rules), func(a, b model.Rule) int { return strings.Compare(string(a.ID), string(b.ID)) })
+	want := slices.SortedFunc(slices.Values(book.Rules), func(a, b model.Rule) int { return strings.Compare(string(a.ID), string(b.ID)) })
 	for i := range want {
 		want[i] = targetOf(want[i], "in force", tags[want[i].ID])
 	}
@@ -725,7 +725,7 @@ func TestLoadTablesReadsTheFolderItIsGiven(t *testing.T) {
 	}
 }
 
-// TestATableRulebookKeepsItsRuleMaps: rulemap/<name>.yaml is read beside the
+// TestATableRulebookKeepsItsRuleMaps: rulemap/<name>.json is read beside the
 // tables, and a row whose left no rule of the book has is a finding.
 // Control: a row whose left is a rule of the book is none.
 func TestATableRulebookKeepsItsRuleMaps(t *testing.T) {
@@ -737,7 +737,7 @@ func TestATableRulebookKeepsItsRuleMaps(t *testing.T) {
 	}{{"base.a.1", 0}, {"base.a.9", 1}} {
 		got, _, err := loadedTables(t, map[string]string{
 			"places.jsonl":       "r\n",
-			"rulemap/other.yaml": "format: 3\ntoward: other\nrows:\n  - left: " + c.left + "\n    mark: none\n    reason: it has none\n",
+			"rulemap/other.json": `{"format": 3, "toward": "other", "rows": [{"left": "` + c.left + `", "mark": "none", "reason": "it has none"}]}`,
 		}, nil, rows, roomyTotal)
 		if err != nil {
 			t.Fatal(err)
@@ -764,7 +764,7 @@ func TestATableRulebookReadsItsOwnersAndItsRuleMaps(t *testing.T) {
 	}
 	got, _, err := loadedTables(t, map[string]string{
 		"places.jsonl":       "r\n",
-		"rulemap/other.yaml": "format: 3\ntoward: other\nrows:\n  - left: base.a.9\n    mark: none\n    reason: it has none\n",
+		"rulemap/other.json": `{"format": 3, "toward": "other", "rows": [{"left": "base.a.9", "mark": "none", "reason": "it has none"}]}`,
 	}, nil, tablesOf(book, "enforced", tags), roomyTotal)
 	if err != nil {
 		t.Fatal(err)
@@ -944,6 +944,48 @@ func TestARuleFileIsNamedInSlugs(t *testing.T) {
 		err := listed("", []model.Entry{{Path: p}}, nil)
 		if !errors.Is(err, ErrBadTables) || !strings.Contains(err.Error(), strconv.Quote(p)) {
 			t.Errorf("err %v, want %q refused by name", err, p)
+		}
+	}
+}
+
+// TestARuleMapInYAMLIsAFinding: a rule map is read as JSON alone, and one
+// written in YAML is named with what to write in its place.
+// Risk: the map is passed over, and the release computes its marks with no
+// declared row and no word on it.
+func TestARuleMapInYAMLIsAFinding(t *testing.T) {
+	t.Parallel()
+	for _, file := range []string{"rulemap/other.yaml", "rulemap/other.yml"} {
+		got := findingsBeside(t, file)
+		want := []Finding{{File: "book/" + file, Msg: notARuleMap}}
+		if !slices.Equal(got, want) {
+			t.Errorf("findings %+v, want %+v", got, want)
+		}
+	}
+}
+
+// TestAReleasesOwnRuleMapsAreNotReadAsDeclaredOnes: the maps in a release's
+// rulemap/ are the computed ones, in a form of their own. Control: the same
+// file beside a rulebook's own tables is a finding.
+func TestAReleasesOwnRuleMapsAreNotReadAsDeclaredOnes(t *testing.T) {
+	t.Parallel()
+	for _, released := range []bool{false, true} {
+		w := porttest.NewWorld(t)
+		w.SeedStore(porttest.StoreSeed{Selects: tablesOf(model.Book{}, "", nil)})
+		root := w.Seed("repo", map[string]string{"places.jsonl": "r\n", "rulemap/other.json": `{"format": 1, "rows": []}`})
+		w.SeedSchemas(rulemapSchema)
+		p := w.Ports()
+		store := TableStore{Value: decodeJSON, Schema: p.Schema, Load: func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
+			return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
+		}}
+		if released {
+			store.OfRelease = []string{"places.jsonl"}
+		}
+		got, err := LoadTables(context.Background(), p.Tree, root, "", store, roomyTotal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if released != (len(got.Findings) == 0) || len(got.Book.RuleMaps) != 0 {
+			t.Errorf("released %v: findings %+v, maps %+v", released, got.Findings, got.Book.RuleMaps)
 		}
 	}
 }

@@ -2,20 +2,24 @@ $ gragas prove --apply
 --- before
 ---------------------------------------------------------------- author/standin/1.0.0/plugin.json
 ---------------------------------------------------------------- author/standin/1.0.0/plugin.wasm
-6a41aa900c888741935f69f95c3244ee0c84da04e24ec60dffb2db8447cfde38 language/go/rules/errors.yaml
+c0db77f163ab062daf36de3ef31638e0f8459c9b50f254cdd5fbd16d012cca01 dimensions.jsonl
+d5c1474c32238b223f4e6e1073abcbdeccf2373f84adaac9671a9e3b59c362a8 language/go/rules/errors.jsonl
 5bde8791660b2e936d6a9e9819142df7dbb73245d46f33e3a5d46d8426fba4c0 pairs/go.errors.1/1/bad.txt
 8ecc5f94c57b05d6c5e0ee316bee4875427e1845bbeef3ead59df29c72aab36e pairs/go.errors.1/1/good.txt
 ---------------------------------------------------------------- plugins/lock.json
 ---------------------------------------------------------------- plugins/standin/1.0.0/plugin.json
 ---------------------------------------------------------------- plugins/standin/1.0.0/plugin.wasm
 93d53f8940029b3e40a77be9c8d8df9c0c239c28bb88ad6136ebc7eb3d847ae1 presets/golangci-lint/settings.yml
-7d1543288bbbe5e0ef83911768156af6f901e0611bf851dce435757f72ea996b rulebook.yaml
-63ba30396f3132bcac2f0169a99cab4ff8ed1c4b5a8c8d5070f1cde3ce11afc1 sources.yaml
-860f82f9bebaf053658f0d86939b59c005959ce62bfb361e7b8566bc6c3069ac structure.yaml
+0939d6388f378ad3908208d48c15d02e287bd834da339dd1d79b90c1a561ac17 rulebook.json
+e3ef21d27bcaf49e60b2615808c7b867b85fc9c6989331f458230f5059b0ec08 sources.jsonl
+aace1ed08dc077b436472d370061cdb34e3176db603626db1bebaf9c9f28c7a6 tag_relations.jsonl
+82891abf4ed50410e6e906948ac246b5d578253b8b372945fcc10bdb17abc1bf tags.jsonl
+d72a2bac70e031f49d219006322d84e1e74263073e09ab272bcb8b32f7bd75ab tools.jsonl
 --- after
 ---------------------------------------------------------------- author/standin/1.0.0/plugin.json
 ---------------------------------------------------------------- author/standin/1.0.0/plugin.wasm
-6a41aa900c888741935f69f95c3244ee0c84da04e24ec60dffb2db8447cfde38 language/go/rules/errors.yaml
+c0db77f163ab062daf36de3ef31638e0f8459c9b50f254cdd5fbd16d012cca01 dimensions.jsonl
+d5c1474c32238b223f4e6e1073abcbdeccf2373f84adaac9671a9e3b59c362a8 language/go/rules/errors.jsonl
 5bde8791660b2e936d6a9e9819142df7dbb73245d46f33e3a5d46d8426fba4c0 pairs/go.errors.1/1/bad.txt
 8ecc5f94c57b05d6c5e0ee316bee4875427e1845bbeef3ead59df29c72aab36e pairs/go.errors.1/1/good.txt
 ---------------------------------------------------------------- plugins/lock.json
@@ -23,9 +27,11 @@ $ gragas prove --apply
 ---------------------------------------------------------------- plugins/standin/1.0.0/plugin.wasm
 93d53f8940029b3e40a77be9c8d8df9c0c239c28bb88ad6136ebc7eb3d847ae1 presets/golangci-lint/settings.yml
 ---------------------------------------------------------------- proof/grid.json
-7d1543288bbbe5e0ef83911768156af6f901e0611bf851dce435757f72ea996b rulebook.yaml
-63ba30396f3132bcac2f0169a99cab4ff8ed1c4b5a8c8d5070f1cde3ce11afc1 sources.yaml
-860f82f9bebaf053658f0d86939b59c005959ce62bfb361e7b8566bc6c3069ac structure.yaml
+0939d6388f378ad3908208d48c15d02e287bd834da339dd1d79b90c1a561ac17 rulebook.json
+e3ef21d27bcaf49e60b2615808c7b867b85fc9c6989331f458230f5059b0ec08 sources.jsonl
+aace1ed08dc077b436472d370061cdb34e3176db603626db1bebaf9c9f28c7a6 tag_relations.jsonl
+82891abf4ed50410e6e906948ac246b5d578253b8b372945fcc10bdb17abc1bf tags.jsonl
+d72a2bac70e031f49d219006322d84e1e74263073e09ab272bcb8b32f7bd75ab tools.jsonl
 --- boundaries
 before-intent
 after-intent

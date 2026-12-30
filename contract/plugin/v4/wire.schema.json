@@ -1237,6 +1237,7 @@
     },
     "own": {
      "type": "array",
+     "description": "the project's own files that are compared. With the feature built-results: those of one folder, that of the project's settings file or one that holds a config the manifest names (config.files), and packages is then the packages whose nearest such folder, at or above them, is this one. Each such folder is a request of its own. Without the feature: those of every folder.",
      "maxItems": 10000,
      "items": {
       "$ref": "#/$defs/file"
@@ -1244,7 +1245,7 @@
     },
     "results": {
      "type": "array",
-     "description": "with the feature built-results: what the plugin's own plan, for config, gave for the files of own, every round and step in order, a run that failed too. Without the feature: empty.",
+     "description": "with the feature built-results: what the plugin's own plan, for config, gave for the files of own, so of one folder, every round and step in order, a run that failed too. Without the feature: empty.",
      "maxItems": 256,
      "items": {
       "$ref": "#/$defs/result"
@@ -1253,7 +1254,7 @@
     "built_results": {
      "type": "array",
      "maxItems": 256,
-     "description": "with the feature built-results alone: as results is, for the files of built alone, so what the tool prints of the placed files with nothing of the project's.",
+     "description": "with the feature built-results alone: as results is, for the files of built alone, so what the tool prints of the placed files with nothing of the project's: the same in the request of each folder.",
      "items": {
       "$ref": "#/$defs/result"
      }
@@ -1375,6 +1376,14 @@
     },
     "unread": {
      "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "$ref": "#/$defs/unread"
+     }
+    },
+    "unseen": {
+     "type": "array",
+     "description": "with the feature compare-unseen alone: files that were read, but where something can't be seen whole. It ends no run.",
      "maxItems": 10000,
      "items": {
       "$ref": "#/$defs/unread"

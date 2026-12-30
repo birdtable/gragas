@@ -28,6 +28,11 @@ func patternChecks(s suppressions, lines *ignoreLines, out model.ProjectCheck) m
 				id+" ("+h.tool+"): "+said, way))
 			g.Advisory = !isMust(x.rule)
 			out.Findings = append(out.Findings, g)
+			if h.unread != "" && isMust(x.rule) {
+				// a must rule under a file whose lines are not known is not judged
+				out.NotChecked = append(out.NotChecked, model.NotChecked{Tool: h.tool, Bindings: 1, Cause: model.CauseFile,
+					Msg: fmt.Sprintf("%s was not judged: %s:%d: %s; %s", id, file, h.line, said, way)})
+			}
 		}
 	}
 	return out
@@ -68,7 +73,11 @@ func (s suppressions) patternSaid(h leftOutHit, id, over string) (said, way stri
 		if strings.HasPrefix(h.unread, notTakenWhy) {
 			way = "rename that file; the ignore file is not at fault"
 		}
-		return "what the ignore file leaves out is not known: " + h.unread + ", which no waiver clears", way
+		why := h.unread
+		if h.way != "" {
+			why, way = s.say(h.unread), s.say(h.way)
+		}
+		return "what the ignore file leaves out is not known: " + why + ", which no waiver clears", way
 	}
 	what, later := s.say(h.path), ""
 	if h.folder {
@@ -82,4 +91,19 @@ func (s suppressions) patternSaid(h leftOutHit, id, over string) (said, way stri
 		said += "; its line is not known, as the ask about the file's lines failed"
 	}
 	return said, "take the line out, or record why it stays with " + s.record(id, over) + later
+}
+
+// cannot notes why of file, whose way out core says.
+func (p *patternRead) cannot(file, why string) {
+	p.note(leftOutHit{file: file, unread: why})
+}
+
+// note adds h, of an ignore file nothing is known of, once: the asks of one
+// file, at the head and at the merge base, may each meet the same.
+func (p *patternRead) note(h leftOutHit) {
+	if slices.ContainsFunc(p.trouble, func(x leftOutHit) bool { return x.file == h.file && x.unread == h.unread }) {
+		return
+	}
+	h.tool, h.path = p.tool, h.file
+	p.trouble = append(p.trouble, h)
 }

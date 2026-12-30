@@ -75,7 +75,7 @@ func ownerWorldOf(t *testing.T, analyzer string, change map[string]string) (*por
 	maps.Copy(rows, change)
 	// each built check of the fixture has its row, in a changed table too
 	for _, row := range []string{
-		`{"name":"wrapcheck-plugin","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"checker.yaml"}`,
+		`{"name":"wrapcheck-plugin","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"testdata"}`,
 		`{"name":"house-eslint","tool":"eslint","publisher":"alex","licence":"MIT","tests":"no-x.test.js"}`,
 	} {
 		if name, _, _ := strings.Cut(row, ","); !strings.Contains(rows["checkers.jsonl"], name) {

@@ -117,19 +117,19 @@ func (h heldRows) Select(context.Context, string, ...any) (model.StoreRows, erro
 // Risk: a query says no rule applies where the parent has one.
 func TestAProjectsQueryIsNotAnsweredFromAPartOfTheRules(t *testing.T) {
 	t.Parallel()
-	if err := wholeBook(t.Context(), heldRows{}); err != nil {
+	if err := wholeBook(t.Context(), heldRows{}, "the rulebook"); err != nil {
 		t.Errorf("a rulebook of its own rules = %v, want none", err)
 	}
-	if err := wholeBook(t.Context(), heldRows{rows: [][]any{{"base"}}}); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "takes rules from base") {
+	if err := wholeBook(t.Context(), heldRows{rows: [][]any{{"base"}}}, "the rulebook"); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "takes rules from base") {
 		t.Errorf("a rulebook with a parent = %v, want not ready naming base", err)
 	}
 	for _, name := range []string{"https://someone:kumquat@host.example/r", "host.example/r?token=kum:quat"} {
-		err := wholeBook(t.Context(), heldRows{rows: [][]any{{name}}})
+		err := wholeBook(t.Context(), heldRows{rows: [][]any{{name}}}, "the rulebook")
 		if !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "its name is not shown") || strings.Contains(err.Error(), "quat") {
 			t.Errorf("a rulebook with a parent named by an address = %v, want not ready and the address nowhere", err)
 		}
 	}
-	if err := wholeBook(t.Context(), heldRows{err: port.ErrClosed}); !errors.Is(err, port.ErrClosed) || errors.Is(err, ErrNotReady) {
+	if err := wholeBook(t.Context(), heldRows{err: port.ErrClosed}, "the rulebook"); !errors.Is(err, port.ErrClosed) || errors.Is(err, ErrNotReady) {
 		t.Errorf("a store that failed = %v, want its failure", err)
 	}
 }
@@ -185,10 +185,10 @@ func TestAQueryReadsARulebookKeptAsTablesAlone(t *testing.T) {
 	tables := func(name, data string) (string, []model.StoreFile, error) {
 		w := porttesting.NewWorld(t)
 		root := w.Seed("/book", map[string]string{"rules/" + name: data})
-		return bookTables(w.Ports().Tree, root, "the rulebook")
+		return bookTables(w.Ports().Tree, root)
 	}
-	if dir, got, err := tables(format.IdentityFile, "name: example\n"); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "the rulebook is kept as YAML (rules/"+format.IdentityFile+")") {
-		t.Errorf("a rulebook kept as YAML = %q, %v, %v, want not ready naming its file", dir, got, err)
+	if dir, got, err := tables(format.IdentityFile, "name: example\n"); !errors.Is(err, ErrOldForm) || !strings.Contains(err.Error(), "rules/"+format.IdentityFile) {
+		t.Errorf("a rulebook kept as YAML = %q, %v, %v, want it refused, naming its file", dir, got, err)
 	}
 	if dir, got, err := tables("rulebook.jsonl", book); err != nil || dir != "rules" || len(got) != 1 || string(got[0].Data) != book {
 		t.Errorf("a rulebook kept as tables = %q, %v, %v, want its one table", dir, got, err)

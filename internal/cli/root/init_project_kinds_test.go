@@ -15,14 +15,16 @@ import (
 // Risk: a person asked for a word nobody showed them.
 func TestInitListsTheReleasesKindsBeforeItAsks(t *testing.T) {
 	t.Parallel()
-	given := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base"}
+	given := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0"}
 	for name, c := range map[string]struct {
 		tree    map[string]string
 		answers []string
 		listed  bool
 	}{
-		"kinds":    {tree: kindsTree(t), answers: []string{"", "", "y"}, listed: true},
-		"no kinds": {answers: []string{"", "y"}},
+		"kinds":    {tree: kindsTree(t), answers: []string{"", "1", "", "y"}, listed: true},
+		"no kinds": {answers: []string{"", "1", "y"}},
+		// none takes no tag, where an empty answer keeps the suggested ones
+		"none": {tree: kindsTree(t), answers: []string{"", "1", "none", "y"}, listed: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -32,10 +34,13 @@ func TestInitListsTheReleasesKindsBeforeItAsks(t *testing.T) {
 				t.Fatalf("exit %d, want the project made\n%s", code, j.told())
 			}
 			said := strings.Join(j.sc.out.Said, "\n")
-			for _, want := range []string{"The release's kinds: go, library", "narrows them with kinds:"} {
+			for _, want := range []string{"The release's other tags: kind:go, kind:library", "narrows its kinds with kinds:"} {
 				if strings.Contains(said, want) != c.listed {
 					t.Errorf("init says %q: want it %t\n%s", want, c.listed, said)
 				}
+			}
+			if pin := j.file(pinPath); strings.Contains(pin, "kind:") || strings.Contains(pin, "none") {
+				t.Errorf("no kind was chosen, and the pin is %s", pin)
 			}
 			if len(j.sc.out.Asked) != len(c.answers) {
 				t.Errorf("init asked %q, want %d questions", j.sc.out.Asked, len(c.answers))

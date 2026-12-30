@@ -63,7 +63,7 @@ func TestAShippedPluginOfAnotherNameThanItsFolderIsRefused(t *testing.T) {
 // by the tool, and the plugin's own name not looked at.
 func TestAReleaseIsNotMadeOfAPluginOfAnotherNameThanItsTool(t *testing.T) {
 	t.Parallel()
-	w, root, _ := judgedWorldOf(t, "standin", judgedRules(judgedBound("go.errors.1", "active", "", judgedKey("config", "error", ""))), nil, plugin.TargetConfig)
+	w, root, _ := judgedWorldOf(t, "standin", judgedRules(judgedBound("go.errors.1", "active", nil, judgedKey("config", "error"))), nil, plugin.TargetConfig)
 	ref := model.PluginRef{Name: "standin", Version: "1.0.0"}
 	w.SeedAssets(map[string]string{"release/actions.json": actionsTable(t)})
 	w.SeedBundles(string(root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle, Read: proveBundle}})

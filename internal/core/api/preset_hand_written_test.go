@@ -20,19 +20,15 @@ import (
 // served by the stand-in, as in every preset world.
 func handPresetWorld(t *testing.T, listed string, tools ...string) (*porttest.World, model.Root) {
 	t.Helper()
-	more := ""
+	r := presetRulesActive()
 	for _, tool := range tools {
-		more += "      - {tool: " + tool + ", target: config, key: entry, value: kept, severity: warning}\n"
+		r[0].Bindings = append(r[0].Bindings, model.Binding{Tool: tool, Target: model.TargetConfig, Key: "entry", Value: "kept", Severity: model.SeverityWarning})
 	}
-	rules := strings.Replace(presetRulesActive(), "        severity: error\n", "        severity: error\n"+more, 1)
-	if rules == presetRulesActive() && len(tools) > 0 {
-		t.Fatal("the extra bindings were not planted")
-	}
-	files := map[string]string{}
+	var edit []func(*model.Book)
 	if listed != "" {
-		files["book/rulebook.yaml"] = bookIdentity + "hand_written_presets: [" + listed + "]\n"
+		edit = append(edit, func(b *model.Book) { b.Identity.HandWrittenPresets = strings.Split(listed, ", ") })
 	}
-	return presetBook(t, rules, files)
+	return presetBook(t, r, nil, edit...)
 }
 
 // TestAToolTheBookListsAsHandWrittenIsNotJudgedAndIsNamed: lint-h, bound and listed in

@@ -21,8 +21,8 @@ func TestCheckStatusAndExplainSayTheSameOfAnEntryForATierRule(t *testing.T) {
 	const rule = "std.errors.2"
 	w := porttest.NewWorld(t)
 	w.SeedAssets(map[string]string{
-		coreapi.SystemsTableFile: readFile(t, "../../host/assets/audit/systems.yaml"),
-		coreapi.TiersFile:        strings.ReplaceAll(readFile(t, "../../host/assets/audit/tiers.yaml"), "gates.command.1", rule),
+		coreapi.SystemsTableFile: readFile(t, "../../host/assets/audit/systems.json"),
+		coreapi.TiersFile:        strings.ReplaceAll(readFile(t, "../../host/assets/audit/tiers.json"), "gates.command.1", rule),
 	})
 	tiers := coreapi.LoadTiers(w.Ports().Assets)
 	if tiers.Refused != "" {
@@ -38,7 +38,7 @@ func TestCheckStatusAndExplainSayTheSameOfAnEntryForATierRule(t *testing.T) {
 		for name, args := range map[string][]string{"check": {"check"}, "status": {"status"}, "explain": {"explain", rule}} {
 			t.Run(name+"/"+how, func(t *testing.T) {
 				t.Parallel()
-				j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "std", "--apply")
+				j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:std", "--apply")
 				j.sc.out.Seed(filepath.FromSlash("/"), nil)
 				j.run()
 				j.sc.out.Seed(".", map[string]string{

@@ -35,6 +35,13 @@ func inProject(c *cobra.Command, s kit.Session, args []string) (bool, int) {
 	if len(args) > 2 {
 		return true, s.End(kit.Ending{Word: model.Usage, What: "in a project explain takes at most two words; several rule ids are asked in a rulebook", Next: "gragas explain " + args[0]})
 	}
+	folder, err := c.Flags().GetString(kit.RulebookFlag)
+	if err != nil {
+		return true, projectRefused(s, err)
+	}
+	if folder != "" {
+		s.TryRulebook(folder)
+	}
 	e, err := s.ExplainProject(ctx, args)
 	if err != nil {
 		return true, projectRefused(s, err)
@@ -73,17 +80,26 @@ func projectSaid(e model.ProjectExplained) string {
 	}
 	if e.Subject == model.SubjectPath {
 		if len(e.Rules) == 0 && len(e.Undecided) == 0 {
-			return fmt.Sprintf("no part covers %s, against release %s", e.Asked, e.Release)
+			return fmt.Sprintf("no part covers %s, %s", e.Asked, against(e))
 		}
-		return fmt.Sprintf("%s: %s apply, against release %s", e.Asked, model.Plural(len(e.Rules), "rule"), e.Release)
+		return fmt.Sprintf("%s: %s apply, %s", e.Asked, model.Plural(len(e.Rules), "rule"), against(e))
 	}
 	if e.Says != nil && len(model.HeldByOwnCheck(e.Says.ProjectChecks)) > 0 && len(e.Says.HeldBy) == 0 {
-		return fmt.Sprintf("%s: held by the project's own check, against release %s", e.Asked, e.Release)
+		return fmt.Sprintf("%s: held by the project's own check, %s", e.Asked, against(e))
 	}
 	if e.Says != nil && len(e.Says.HeldBy) == 0 {
-		return fmt.Sprintf("%s: no tool enforces it, against release %s", e.Asked, e.Release)
+		return fmt.Sprintf("%s: no tool enforces it, %s", e.Asked, against(e))
 	}
-	return fmt.Sprintf("%s: %s, against release %s", e.Asked, model.Plural(len(e.Observations), "entry"), e.Release)
+	return fmt.Sprintf("%s: %s, %s", e.Asked, model.Plural(len(e.Observations), "entry"), against(e))
+}
+
+// against is what an explanation's answer was held to: the release the lock
+// names, or the folder --try-rulebook read in its place.
+func against(e model.ProjectExplained) string {
+	if e.Unreleased != nil {
+		return "against the rulebook folder, not a release"
+	}
+	return "against release " + e.Release
 }
 
 // notes is a note for each line.
@@ -113,7 +129,7 @@ func undecidedNotes(e model.ProjectExplained) []model.Block {
 // unmapped or excluded entry's sentence, the links and the tools whose config
 // was not read.
 func projectLead(e model.ProjectExplained) []model.Block {
-	var out []model.Block
+	out := kit.Tried(e.Unreleased)
 	if e.Rule != "" {
 		out = append(out, model.Note{Text: fmt.Sprintf("%s is now %s", e.Asked, e.Rule)})
 	}
@@ -143,7 +159,10 @@ func projectLead(e model.ProjectExplained) []model.Block {
 	for _, n := range e.NotRead {
 		out = append(out, model.Note{Text: n.Tool + ": the config was not read: " + n.Why})
 	}
-	return append(out, model.Note{Text: "against release " + e.Release + ", which the lock names"})
+	if e.Unreleased != nil {
+		return append(out, model.Note{Text: against(e)})
+	}
+	return append(out, model.Note{Text: against(e) + ", which the lock names"})
 }
 
 // observedNotes is the notes of one observation, below the table: its sentence,

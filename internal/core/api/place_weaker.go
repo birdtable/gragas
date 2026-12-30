@@ -5,6 +5,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,6 +22,9 @@ type weakerLines struct {
 	got  pinnedRelease
 	from toPlace // with the files as they are built
 	in   []unit
+	// seen takes what the record of weaker lines is written from, nil where
+	// the plan writes none
+	seen *weakerSeen
 }
 
 const (
@@ -46,7 +50,10 @@ func weakerNamed(sections []model.Section) []string {
 func (w weakerLines) section(ctx context.Context) []model.Section {
 	// a plugin that is not approved yet is not run
 	if w.own.release != nil && len(w.own.release.open) > 0 {
-		return nil
+		for _, tool := range w.from.tools() {
+			w.notCompared(tool, errors.New("a plugin is not approved yet, so your files were not compared"))
+		}
+		return w.unmadeSection()
 	}
 	// compare is handed the pin's skipped rules too: a plugin names no line
 	// for a rule it is not handed, and a covered line would go unsaid
@@ -54,13 +61,16 @@ func (w weakerLines) section(ctx context.Context) []model.Section {
 	bare.Pin.Skips = nil
 	var ask ProjectAsk
 	ask.Plugins.Plugins, ask.Plugins.Root = w.own.plugins, w.own.at
-	c := &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in}
+	// a config that is not read makes a row of check's, which the plan takes its
+	// reason from: check's rules count for nothing here
+	c := &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in,
+		rulesOf: func(string) (int, []model.RuleID) { return 0, nil }}
 	var weaker, covered []project.Said
 	for _, tool := range w.from.tools() {
 		rows, kept := w.tool(ctx, c, tool)
 		weaker, covered = append(weaker, rows...), append(covered, kept...)
 	}
-	return append(w.saidSection(weakerTitle, weaker), w.saidSection(coveredTitle, covered)...)
+	return slices.Concat(w.saidSection(weakerTitle, weaker), w.saidSection(coveredTitle, covered), w.unmadeSection())
 }
 
 // saidSection is the section title of rows, none for no row. The plan holds the
@@ -91,7 +101,11 @@ func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) (wea
 		said := weakerSaid(tool, w.l.Pin.Version, line)
 		row := weakerRow(said, line, heldText(req.Own, line))
 		at := lineAsked(line, w.l.Folder)
-		switch day, kept := w.standing(at); {
+		day, kept := w.standing(at)
+		if w.seen != nil && line.Looser != nil {
+			w.seen.take(weakerOf(tool, line, req.Own, string(c.l.Root)), line.Line, !kept && !w.answered(at))
+		}
+		switch {
 		case kept:
 			covered = append(covered, coveredRow(said, day))
 		case w.answered(at):
@@ -113,36 +127,6 @@ func lineAsked(line plugin.CompareLine, folder string) project.WeakLine {
 		at.Rules = []model.RuleID{model.RuleID(line.Rule)}
 	}
 	return at
-}
-
-// compared is the comparison of tool's lines, and false where there is none.
-func (w weakerLines) compared(ctx context.Context, c *placedCheck, tool string) (plugin.CompareResponse, plugin.CompareRequest, bool) {
-	var none plugin.CompareResponse
-	var built []project.PlaceFile
-	keeps := false
-	for _, f := range w.from.files {
-		if f.Tool == tool {
-			built = append(built, f)
-			keeps = keeps || f.Own != ""
-		}
-	}
-	linters, _ := c.linterFiles(tool, built)
-	if !keeps && len(linters) == 0 {
-		return none, plugin.CompareRequest{}, false
-	}
-	req, _, err := c.compareRequest(ctx, tool, built, linters)
-	if err != nil {
-		return none, req, false
-	}
-	chosen, err := chosenPlugins(ctx, w.own.plugins, w.own.at, w.from.tested)
-	if err != nil {
-		return none, req, false
-	}
-	got, err := comparedBy(ctx, chosen[tool], req)
-	if closed := closePresetPlugins(chosen); err != nil || closed != nil {
-		return none, req, false
-	}
-	return got, req, true
 }
 
 // skips are the pin's lines of skip, each rule by its id.

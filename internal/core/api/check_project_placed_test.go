@@ -31,6 +31,7 @@ const (
 // placedProject is a project at release 1.0.0, which places presetKeys for
 // standin, and what a case changes of it.
 type placedProject struct {
+	tool   string // the tool whose plugin places the file, "" for standin
 	preset string // the file the release places, "" for presetKeys
 	own    string // the project's own settings, "" for none
 	have   string // the placed file the project has, "" for the one that is right
@@ -53,11 +54,18 @@ type placedProject struct {
 	folder    string              // the folder of its repository the project lies in, "" for the root
 	members   string              // members put in the pin, each with its comma
 	skips     string              // the lines of the pin's skip
+	locked    []string            // files of the release the lock holds beside its rulebook file, in order
+	// atRef, when set, makes the folder a repository whose tag old holds the
+	// project's files as atRef changes them.
+	atRef func(files map[string]string)
+	names string // the listed names, when the run has a list of them
 }
 
 // check runs gragas check in the project.
 func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.StandinPlugin, error) {
 	t.Helper()
+	tool := cmp.Or(c.tool, "standin")
+	placedAt := ".gragas/presets/" + tool + "/standin.conf"
 	files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
 	if c.own != "" {
 		files[ownAt] = c.own
@@ -70,7 +78,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		files[placedAt] = have
 	}
 	maps.Copy(files, c.files)
-	w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
+	w, l, a := releaseWorldOf(t, testedIdentity("0.1.0"), "2.5.0", "v1.0.0", files)
 	readStandIns(w.World)
 	w.SeedAssets(realContractSchemas(t))
 	w.Seed(releasesCache, nil)
@@ -79,8 +87,8 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	if install == nil {
 		install = reads
 	}
-	w.SeedTool("standin", model.Found{Path: "/tools/standin", Version: "1.0.0"})
-	w.SeedStep("standin", plugin.Result{Kind: plugin.KindRun})
+	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "1.0.0"})
+	w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
 	pl := install(w.World, l.Root)
 	if c.noMerge {
 		pl.Facts.Build.Own = nil
@@ -90,7 +98,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		return got, pl, err
 	}
 
-	tree := releaseBook(testedAt("0.1.0"), "k")
+	tree := releaseBook(testedIdentity("0.1.0"), "k")
 	maps.Copy(tree, upRelease(t, "1.0.0"))
 	tree[format.RulebookFile] = strings.ReplaceAll(tree[format.RulebookFile], `"fixture-parent"`, `"example"`)
 	const partless = "\"structure\": {\n    \"format\": 0\n  }"
@@ -112,10 +120,10 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		tree[format.RulebookFile] = releaseJSON(c.bundle(tree[format.RulebookFile]))
 	}
 	spoil = append(spoil, c.manifest...)
-	shipsPlugin(t, tree, "standin", places, spoil...)
-	tree["presets/standin/standin.conf"] = cmp.Or(c.preset, presetKeys)
+	shipsPlugin(t, tree, tool, places, spoil...)
+	tree["presets/"+tool+"/standin.conf"] = cmp.Or(c.preset, presetKeys)
 	if c.unshipped {
-		delete(tree, "presets/standin/standin.conf")
+		delete(tree, "presets/"+tool+"/standin.conf")
 	}
 	maps.Copy(tree, c.release)
 	w.SeedRelease(bookFrom, "v1.0.0", tree)
@@ -138,6 +146,9 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 			t.Fatalf("the lock holds no placed file: %s", lock)
 		}
 	}
+	for _, file := range slices.Backward(c.locked) {
+		lock = strings.Replace(lock, `"files":[`, `"files":[{"digest":"`+digest.Prefixed([]byte(tree[file]))+`","path":"`+file+`"},`, 1)
+	}
 	files[".gragas/lock.json"] = lock
 	files[".gragas/pin.json"] = onePin(c.members+`"name":"example","source":"`+bookFrom+`","version":"1.0.0"`, `"part:go"`+c.tags)
 	if c.skips != "" {
@@ -148,12 +159,22 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		repo := map[string]string{".git": "gitdir: elsewhere\n"}
 		for at, text := range files {
 			if at != ".git" {
-				repo[c.folder+"/"+at] = text
+				repo[path.Join(c.folder, at)] = text
 			}
 		}
 		files, start = repo, path.Join(start, c.folder)
 	}
 	w.Seed(string(l.Root), files)
+	if c.names != "" {
+		w.SeedOutside("/names", c.names)
+		a.NamesFile = "/names"
+	}
+	if c.atRef != nil {
+		then := maps.Clone(files)
+		c.atRef(then)
+		commit := strings.Repeat("a", 40)
+		w.SeedRepo(l.Root, porttest.Repo{Tags: map[string]porttest.Rev{"old": {Commit: commit, Files: then}}, Bases: map[[2]string]string{{"old", "old"}: commit}})
+	}
 	for at, target := range c.links {
 		w.Link(l.Root, at, target)
 	}
@@ -503,6 +524,129 @@ func TestCheckSaysWhenTheOwnLinesAreNotCompared(t *testing.T) {
 			}
 			if said := placedSaid(got); !c.halts && (!strings.Contains(said, c.want) || (said == "") != (c.want == "") || strings.Contains(said, "\n")) {
 				t.Errorf("check says %q, want one line with %q", said, c.want)
+			}
+		})
+	}
+}
+
+// TestCheckSaysAFileSeenInPartAndEndsNothing: a file the plugin read and could
+// not see whole is a not_checked row that names no tool, and the check ends as
+// it does without it.
+// Risk: a project whose config holds one thing a plugin can't follow, and a
+// check that never ends green.
+func TestCheckSaysAFileSeenInPartAndEndsNothing(t *testing.T) {
+	t.Parallel()
+	run := func(t *testing.T, unseen []plugin.Unread) model.ProjectCheck {
+		t.Helper()
+		got, _, err := placedProject{own: "d on\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+			p := reads(w, root)
+			p.Facts.Needs = append(p.Facts.Needs, plugin.FeatureCompareUnseen)
+			p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+				return plugin.CompareResponse{Unseen: unseen}, nil
+			}
+			return p
+		}}.check(t)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	without, with := run(t, nil), run(t, []plugin.Unread{{File: ownAt, Why: "a part from a package"}})
+	if !without.OwnCounted || with.OwnCounted {
+		t.Errorf("own lines counted %v without the file and %v with it, want true and false", without.OwnCounted, with.OwnCounted)
+	}
+	rows := slices.DeleteFunc(slices.Clone(with.NotChecked), func(n model.NotChecked) bool {
+		return !strings.Contains(n.Msg, ownAt) || !strings.Contains(n.Msg, "a part from a package")
+	})
+	if len(rows) != 1 || rows[0].Tool != "" {
+		t.Errorf("rows %+v, want one that names the file and why, and no tool", with.NotChecked)
+	}
+	if with.Word() != without.Word() || len(with.Findings) != len(without.Findings) || with.NotJudged() != without.NotJudged() {
+		t.Errorf("%s with %d findings, want %s with %d as without the row", with.Word(), len(with.Findings), without.Word(), len(without.Findings))
+	}
+}
+
+// TestANewWeakerLineFailsForAShouldRuleAndNotForATrialOne: the finding a
+// weaker line with no record makes fails the run for a should rule, and is
+// only listed for a rule on trial.
+// Risk: a new weak line passes, or a rule nobody has made yet turns it red.
+func TestANewWeakerLineFailsForAShouldRuleAndNotForATrialOne(t *testing.T) {
+	t.Parallel()
+	for status, listed := range map[string]bool{"active": false, "trial": true} {
+		t.Run(status, func(t *testing.T) {
+			t.Parallel()
+			should := func(book string) string {
+				const rules = `"rules": [`
+				if !strings.Contains(book, rules) {
+					t.Fatal("the stand-in bundle has another shape now: plant this again")
+				}
+				return strings.Replace(book, rules, rules+`{"id": "go.errors.9", "statement": "Hold it.", "strength": "should", "status": "`+status+`",
+			"reasoning": {}, "origin": "authored", "scope": {"parts": ["go"]},
+			"bindings": [{"tool": "standin", "target": "source", "key": "a", "value": true, "severity": "error", "rung": 1, "run_point": "commit"}]},`, 1)
+			}
+			yes := true
+			got, _, err := placedProject{own: "d on\n", bundle: should, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				p := reads(w, root)
+				p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+					return plugin.CompareResponse{Lines: []plugin.CompareLine{{File: ownAt, Line: 1, EndLine: 1, Rule: "go.errors.9",
+						Folders: []string{"lib"}, Verdict: plugin.VerdictWeaker, Looser: &yes}}}, nil
+				}
+				return p
+			}}.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := slices.DeleteFunc(slices.Clone(got.Findings), func(f model.GateFinding) bool { return !strings.Contains(f.Msg, "is weaker than") })
+			if len(found) != 1 || found[0].Advisory != listed {
+				t.Errorf("findings %+v, want one, listed only: %v", found, listed)
+			}
+		})
+	}
+}
+
+// TestCheckSaysNoConfigWasFoundToCompare: a tool whose own lines are its
+// configs alone, since nothing of the project's is built into what is placed,
+// and a project that keeps none: one not_checked row that names no tool, and
+// none where a config is found.
+// Risk: a config under a name the plugin does not list, loosened, and a check
+// that says nothing of it.
+func TestCheckSaysNoConfigWasFoundToCompare(t *testing.T) {
+	t.Parallel()
+	const row = "no config of standin was found"
+	manifest := append(ownConfig(), `, "own": "project.json"`, "", `"provides": ["entries", "build"]`, `"provides": ["entries", "build", "compare"]`)
+	for name, c := range map[string]struct {
+		files map[string]string
+		want  int
+	}{"no config": {want: 1}, "a config": {files: map[string]string{"standin.yml": "d on\n"}}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var handed []string
+			got, _, err := placedProject{manifest: manifest, files: c.files, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				p := reads(w, root)
+				p.Facts.Build.Own = nil
+				compare := p.OnCompare
+				p.OnCompare = func(in plugin.CompareRequest) (plugin.CompareResponse, error) {
+					for _, f := range in.Own {
+						handed = append(handed, string(f.Path))
+					}
+					return compare(in)
+				}
+				return p
+			}}.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := slices.Collect(maps.Keys(c.files)); !slices.Equal(handed, want) {
+				t.Errorf("compare was handed %q, want %q", handed, want)
+			}
+			said := 0
+			for _, n := range got.NotChecked {
+				if strings.Contains(n.Msg, row) && n.Tool == "" {
+					said++
+				}
+			}
+			if said != c.want {
+				t.Errorf("check says %q %d times, want %d: %+v", row, said, c.want, got.NotChecked)
 			}
 		})
 	}

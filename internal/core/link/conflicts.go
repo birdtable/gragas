@@ -21,9 +21,9 @@ import (
 // with the same value held by two rules is the many-to-many case and is not a
 // conflict. Values are compared through the rank op of the plugin that serves
 // the tool, so two spellings it reads as one value,
-// off among them, are the same value; options by their members, joined where no
-// key has two values, but never a trial rule's into an active rule's; severity
-// as the engine's.
+// off among them, are the same value; options whole, but where the plugin names
+// an option under members_add, whose members join by name, a trial rule's too;
+// severity as the engine's.
 //
 // Only the bindings of rules that hold, status active or trial, at rung 0 to 5
 // are compared: a proposed or retired rule holds no entry, and a rung-6

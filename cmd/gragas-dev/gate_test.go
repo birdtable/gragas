@@ -137,9 +137,9 @@ func TestAMalformedRowInEachRegistryFileFailsTheGate(t *testing.T) {
 	tests := []struct {
 		file, from, to, says string
 	}{
-		{gate.Exemptions, "    exit: internal/host/term/look.go\n", "", "exit"},
-		{gate.Exemptions, "    exit: internal/host/term/look.go\n", "    exit: owner/repo#12\n", "exemptions/0/exit: 'owner/repo#12' does not match"},
-		{gate.Exemptions, `expires: "2027-03-31"`, `expires: soon`, "expires"},
+		{gate.Exemptions, `"exit": "internal/host/term/look.go",`, "", "exit"},
+		{gate.Exemptions, `"exit": "internal/host/term/look.go"`, `"exit": "owner/repo#12"`, "exemptions/0/exit: 'owner/repo#12' does not match"},
+		{gate.Exemptions, `"expires": "2027-03-31"`, `"expires": "soon"`, "expires"},
 		{gate.Standins, "example.org  # the second domain, for a library or a mirror", "example.org  # short", "reason"},
 		{gate.ClosureList, "go.yaml.in/yaml/v3", "NOT A MODULE", "value"},
 		{gate.Crash, `"exit": "when contract fixture and cache clear write through the journalled path"`, `"exit": "soon"`, "crash/7"},

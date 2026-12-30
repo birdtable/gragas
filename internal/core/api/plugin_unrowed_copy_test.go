@@ -12,7 +12,6 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
@@ -72,7 +71,7 @@ func TestALockIsNotComparedWithoutTheCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	ends := overLock(t.Context(), held.Ports(), b, "/proj", sum)
-	w, l, ask := releaseWorld(t, testedAt("0.1.0"), "2.5.0", "0.2.0")
+	w, l, ask := releaseWorld(t, testedIdentity("0.1.0"), "2.5.0", "0.2.0")
 	p := w.Ports()
 	p.Bundles, p.Trust, ask.Plugins.Root = b, held.Ports().Trust, "/proj"
 	_, ends["the check"] = coreapi.CheckProjectLoaded(t.Context(), p, l, ask)
@@ -239,44 +238,6 @@ func TestCheckSaysWhatItCouldNotCompareWithoutTheCopy(t *testing.T) {
 				wantUncompared(t, "check", err)
 			}
 		})
-	}
-}
-
-// TestCheckReadsAReleaseWithNoTableFromItsSource: a release with no rulebook.json
-// is read from its source files, and its copy is not asked for again: a file or a
-// folder no release has now, which would refuse the copy, changes nothing for
-// check. The other roads read the copy: the approval and the opening end not
-// ready on it, and the opt-in makes no plan.
-//
-// Risk: check of a project on an older release ends on its copy. Planted: the
-// copy asked for where check read the source files.
-func TestCheckReadsAReleaseWithNoTableFromItsSource(t *testing.T) {
-	t.Parallel()
-	ships, sum := shippedZed()
-	e := packageProjectWith(t, ships, zedRow(sum))
-	delete(e.book, format.RulebookFile)
-	e.book["release/notes.md"] = "an older layout\n"
-	e.SeedRelease(bookFrom, "v1.0.0", e.book)
-	e.relock(t, e.book, "1.0.0", func(l *model.LockRecord) {
-		l.Files, l.Plugins, l.Package = []model.LockFile{{Path: "rulebook.yaml", Digest: digest.Prefixed([]byte(e.book["rulebook.yaml"]))}}, zedRow(sum), ""
-	})
-	e.Seed(string(e.root), e.files)
-	e.fetchCopy(t)
-	p := e.Ports()
-	p.Bundles = e.pinnedReaders(p)
-	ask := e.ask
-	ask.Plugins = coreapi.AuditPlugins{Plugins: p.Plugins, Bundles: p.Bundles, Root: e.root}
-	if _, err := coreapi.CheckProjectAt(t.Context(), p, string(e.root), pinFile, ask); err != nil {
-		t.Errorf("check ends on %v; want it to go on", err)
-	}
-	for by, err := range overLock(t.Context(), p, p.Bundles, e.root, "") {
-		if !errors.Is(err, coreapi.ErrNotReady) || strings.Contains(err.Error(), "lacks") {
-			t.Errorf("%s ends on %v; want not ready, and not that a row lacks", by, err)
-		}
-	}
-	in, _ := coreapi.AgentsIn(t.Context(), p, e.root, []string{"zed"}, coreapi.ProjectAsk{})(coreapi.Lines{Command: "gragas init --agents zed", Applies: "gragas init --agents zed --apply", Who: "gragas init"}, "run-1", "v0.0.0-test").Preview(t.Context())
-	if in.Word == model.Done || in.Cause == nil || strings.Contains(in.Cause.Error(), "lacks") || strings.Contains(in.Cause.Error(), "ships no") {
-		t.Errorf("the opt-in ends %q, %v; want no plan, and not that a row lacks", in.Word, in.Cause)
 	}
 }
 

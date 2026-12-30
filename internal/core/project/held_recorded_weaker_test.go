@@ -22,6 +22,7 @@ func wholeLine(with func(*model.HeldRecorded)) *model.HeldRecorded {
 		Queries:    map[string]string{"checks": "q/checks.sql", "names": "q/names.sql"},
 		Workload:   "load/orders.jsonl",
 		Design:     "web/design.json",
+		Folder:     "notes",
 	}
 	with(r)
 	return r
@@ -46,6 +47,8 @@ func TestARowThatAsksLessOfItsRunIsWeaker(t *testing.T) {
 		"a query replaced":       {func(r *model.HeldRecorded) { r.Queries["checks"] = "q/none.sql" }, []string{`recorded.queries.checks: "q/checks.sql" is gone`}},
 		"the design gone":        {func(r *model.HeldRecorded) { r.Design = "" }, []string{`recorded.design: "web/design.json" is gone`}},
 		"the design replaced":    {func(r *model.HeldRecorded) { r.Design = "web/other.json" }, []string{`recorded.design: "web/design.json" is gone`}},
+		"the folder gone":        {func(r *model.HeldRecorded) { r.Folder = "" }, []string{`recorded.folder: "notes" is gone`}},
+		"the folder replaced":    {func(r *model.HeldRecorded) { r.Folder = "docs" }, []string{`recorded.folder: "notes" is gone`}},
 		"the workload gone":      {func(r *model.HeldRecorded) { r.Workload = "" }, []string{`recorded.workload: "load/orders.jsonl" is gone`}},
 		"the workload replaced":  {func(r *model.HeldRecorded) { r.Workload = "load/one.jsonl" }, []string{`recorded.workload: "load/orders.jsonl" is gone`}},
 		"two things":             {func(r *model.HeldRecorded) { r.Floors, r.Workload = nil, "" }, []string{`recorded.floors: "mysql" is gone`, `recorded.floors: "postgres" is gone`, `recorded.workload: "load/orders.jsonl" is gone`}},
@@ -152,6 +155,7 @@ func TestARowIsNoWeakerForWhatItGains(t *testing.T) {
 	for name, now := range map[string]model.HeldRecorded{
 		"a workload": {Workload: "load/orders.jsonl"},
 		"a design":   {Design: "web/design.json"},
+		"a folder":   {Folder: "notes"},
 	} {
 		if got := project.WeakerRecorded(was, []model.HeldCheck{askingRow("npm run crash", &now)}); got != nil {
 			t.Errorf("%s: got %+v, want none", name, got)

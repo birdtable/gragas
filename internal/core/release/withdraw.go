@@ -2,9 +2,11 @@ package release
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf8"
+
+	"github.com/birdtable/gragas/internal/canon"
 )
 
 // The writer of the withdrawn list (withdraw) and the check a fetch makes of a
@@ -47,12 +49,14 @@ func AppendOnly(kept, now Withdrawn) error {
 }
 
 // Reason refuses a reason the list cannot hold as one sentence on one line:
-// an empty one, one with a line break or a control character, or one longer
-// than a line of the list should be.
+// an empty one, one that is not UTF-8, one with a line break or a control
+// character, or one longer than a line of the list should be.
 func Reason(reason string) error {
 	switch {
 	case strings.TrimSpace(reason) == "":
 		return refuse(WithdrawnMalformed, "a withdrawal gives a reason, a sentence")
+	case !utf8.ValidString(reason):
+		return refuse(WithdrawnMalformed, "the reason is not UTF-8 text")
 	case strings.IndexFunc(reason, unicode.IsControl) >= 0:
 		return refuse(WithdrawnMalformed, "the reason is one line, with no line break or control character")
 	case len(reason) > maxReason:
@@ -67,9 +71,8 @@ const maxReason = 400
 // WithWithdrawal is the withdrawn list l with w added at its end, written
 // whole: the format, each entry in order and the archive. The list is the
 // engine's to write, like the history, so it is written from what it holds
-// and not edited in place; a comment in it is not kept. The bytes are read
-// back before they are returned, so a list this package would refuse is never
-// written.
+// and not edited in place. The bytes are read back before they are returned,
+// so a list this package would refuse is never written.
 func WithWithdrawal(l Withdrawn, w Withdrawal) ([]byte, error) {
 	if _, ok := Listed(l, w.Release); ok {
 		return nil, refuse(WithdrawnMalformed, "%s withdraws %s already", WithdrawnPath, w.Release)
@@ -77,15 +80,19 @@ func WithWithdrawal(l Withdrawn, w Withdrawal) ([]byte, error) {
 	if err := Reason(w.Reason); err != nil {
 		return nil, err
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "format: %d\nwithdrawn:\n", WithdrawnVersion)
+	entries := canon.Array{}
 	for _, e := range append(append([]Withdrawal(nil), l.Entries...), w) {
-		fmt.Fprintf(&b, "  - release: %s\n    reason: %s\n    date: %s\n", e.Release, strconv.Quote(e.Reason), e.Date)
+		entries = append(entries, canon.Object{
+			"release": canon.String(e.Release), "reason": canon.String(e.Reason), "date": canon.String(e.Date)})
 	}
+	list := canon.Object{"format": canon.Int(WithdrawnVersion), "withdrawn": entries}
 	if a := l.Archived; a != nil {
-		fmt.Fprintf(&b, "archived:\n  successor: %s\n  date: %s\n", strconv.Quote(a.Successor), a.Date)
+		list["archived"] = canon.Object{"successor": canon.String(a.Successor), "date": canon.String(a.Date)}
 	}
-	out := []byte(b.String())
+	out, err := canon.Encode(list, canon.Document)
+	if err != nil {
+		return nil, fmt.Errorf("write %s: %w", WithdrawnPath, err)
+	}
 	back, err := ParseWithdrawn(out)
 	if err != nil {
 		return nil, err

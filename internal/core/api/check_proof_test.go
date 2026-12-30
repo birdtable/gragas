@@ -17,10 +17,10 @@ import (
 // proof grid of the cells cell gives for its one binding, each with the inputs
 // an apply of prove keys it by there. A nil cell is the preset book instead,
 // which has no tested set, and no grid file.
-func proofCheckWorld(t *testing.T, rules string, cell func(text string, rung int) model.Cell) (*porttest.World, model.Root) {
+func proofCheckWorld(t *testing.T, rules []model.Rule, cell func(text string, rung int) model.Cell) (*porttest.World, model.Root) {
 	t.Helper()
 	if cell == nil {
-		w, root := presetWorldFiles(t, rules, map[string]string{"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n"})
+		w, root := presetWorldFiles(t, rules, nil)
 		w.SeedSchemas("v3/document-grid.schema.json")
 		w.SeedAssets(realContractSchemas(t))
 		return w, root
@@ -73,7 +73,7 @@ func TestCheckInARulebookListsTheProofFindingsAtTheirRule(t *testing.T) {
 		}
 	}
 	for name, tc := range map[string]struct {
-		rules string
+		rules []model.Rule
 		cell  func(string, int) model.Cell
 		want  []model.GateKind
 	}{
@@ -90,7 +90,7 @@ func TestCheckInARulebookListsTheProofFindingsAtTheirRule(t *testing.T) {
 			got := make([]model.GateKind, 0, len(out.Proof))
 			for _, f := range out.Proof {
 				got = append(got, f.Kind)
-				if f.Entity != "rule:go.errors.1" || !strings.HasSuffix(f.File, ".yaml") || f.Line < 1 {
+				if f.Entity != "rule:go.errors.1" || !strings.HasSuffix(f.File, ".jsonl") || f.Line < 1 {
 					t.Errorf("finding %+v, want it of go.errors.1 at its rule file and line", f)
 				}
 			}
@@ -117,10 +117,12 @@ func TestCheckInARulebookListsTheProofFindingsAtTheirRule(t *testing.T) {
 // unavailable with why (cli.output.9), never an empty list taken as clean.
 func TestCheckJudgesNoGridOfARulebookWithFindings(t *testing.T) {
 	t.Parallel()
-	w, root := proofCheckWorld(t, strings.Replace(presetRulesActive(), "    statement: Wrap an error.\n", "    statement: Wrap an error.\n    statement: Twice.\n", 1), nil)
+	w, root := presetWorldFiles(t, presetRulesActive(), undeclaredCode())
+	w.SeedSchemas("v3/document-grid.schema.json")
+	w.SeedAssets(realContractSchemas(t))
 	out := proofCheck(t, w, root, true)
 	if len(out.Validation.Findings) == 0 {
-		t.Fatal("the planted rule file has no finding")
+		t.Fatal("the planted check folder has no finding")
 	}
 	if len(out.Proof) != 0 || !slices.ContainsFunc(out.Unavailable, func(u model.Unavailable) bool { return u.Name == "proof findings" }) {
 		t.Errorf("proof %v, unavailable %v; want none judged and why", out.Proof, out.Unavailable)

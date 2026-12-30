@@ -2,7 +2,7 @@ package coreapi
 
 // release records: the source-side half of a release's yes. Once the folder
 // is written and summed, the rulebook takes the release's version and the
-// tested set it fixed into rulebook.yaml, and one history entry, through the
+// tested set it fixed into rulebook.json, and one history entry, through the
 // one write path. gragas commits none of it: the owner lands the files by a
 // pull request like any other change.
 
@@ -22,7 +22,7 @@ import (
 )
 
 // ReleaseRecords is the change that writes plan's records to the rulebook in
-// ask.Root: the version and the tested set of the bundle, into rulebook.yaml
+// ask.Root: the version and the tested set of the bundle, into rulebook.json
 // or the tables that hold them, and the release's history entry. It is made
 // after the folder is written, and applied by --apply alone.
 func ReleaseRecords(ctx context.Context, p port.Ports, ask model.ChangeAsk, plan ReleasePlan) (*Change, error) {

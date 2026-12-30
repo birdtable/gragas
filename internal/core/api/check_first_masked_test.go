@@ -30,7 +30,7 @@ func cutSaid() string { return `"` + strings.Repeat("a", 52) + ` <name>\n"` }
 // where the plugin makes made, under list.
 func staleMsg(t *testing.T, have, made, list string) string {
 	t.Helper()
-	w, root := linkCheckWorld(t, strings.Replace(presetRulesActive(), "target: config", "target: source", 1), false)
+	w, root := linkCheckWorld(t, presetRulesActive(), false)
 	p := servedBy(w, root, "standin", "1.0.0", "lint-a")
 	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}}
 	p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {

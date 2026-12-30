@@ -1,0 +1,221 @@
+package coreapi
+
+// The record of weaker lines (.gragas/baseline.jsonl) as init and upgrade
+// write it: a tool it does not name is written once, whole, and after that the
+// tool's lines only shrink.
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// unmadeTitle heads the tools the record does not name, each with its reason.
+const unmadeTitle = "Tools left out of the record of your weaker lines"
+
+// weakerSeen is what a plan's comparisons saw of the project's weaker lines.
+type weakerSeen struct {
+	// there is every weaker line, and open those of them that no skip covers
+	there, open []project.WeakerLine
+	// whole are the files a tool's comparison read and saw whole
+	whole map[toolFile]bool
+	// done are the tools whose comparison ran whole, or that had no file of the
+	// project's to compare, and failed says of a tool why its comparison, which
+	// should have run, did not
+	done   map[string]bool
+	failed map[string]string
+	// named are the lines of files taken already: one line of a file is one
+	// record, however often it was named
+	named map[seenLine]bool
+}
+
+type seenLine struct {
+	line project.WeakerLine
+	at   int
+}
+
+type toolFile struct{ tool, file string }
+
+// read notes the files of req that the comparison of tool read and saw whole.
+func (s *weakerSeen) read(tool string, req plugin.CompareRequest, got plugin.CompareResponse) {
+	for _, u := range got.Unread {
+		s.fail(tool, u.File+" was not read by its plugin")
+	}
+	if s.whole == nil {
+		s.whole = map[toolFile]bool{}
+	}
+	for _, f := range req.Own {
+		s.whole[toolFile{tool, f.Path}] = len(got.Unread) == 0 && len(got.Unseen) == 0
+	}
+	s.ran(tool)
+}
+
+// ran notes that tool has nothing left to compare.
+func (s *weakerSeen) ran(tool string) {
+	if s.done == nil {
+		s.done = map[string]bool{}
+	}
+	s.done[tool] = true
+}
+
+// fail notes why a comparison of tool did not run, the first reason of one.
+func (s *weakerSeen) fail(tool, why string) {
+	if s.failed == nil {
+		s.failed = map[string]string{}
+	}
+	if _, said := s.failed[tool]; !said {
+		s.failed[tool] = why
+	}
+}
+
+// unwritten are the tools that record does not name and that ran whole.
+func (s *weakerSeen) unwritten(record project.WeakerRecord) []string {
+	var out []string
+	for tool := range s.done {
+		if _, failed := s.failed[tool]; !failed && !slices.Contains(record.Tools, tool) {
+			out = append(out, tool)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// take notes lines, what the record would hold of the line at, and whether no
+// skip covers it.
+func (s *weakerSeen) take(lines []project.WeakerLine, at int, open bool) {
+	if s.named == nil {
+		s.named = map[seenLine]bool{}
+	}
+	for _, l := range lines {
+		// a value with no line is one each: two settings of a rule may say the
+		// same
+		if at > 0 && s.named[seenLine{l, at}] {
+			continue
+		}
+		s.named[seenLine{l, at}] = true
+		s.there = append(s.there, l)
+		if open {
+			s.open = append(s.open, l)
+		}
+	}
+}
+
+// weakerRecordWrite is the write of the record below folder, the plan's line for
+// it and what it read, and whether there is one to make. A tool the record does
+// not name is written with each of its weaker lines no skip covers, none among
+// them. The lines of a tool it names only go, where they are gone: from a file
+// that was seen whole, or with their file. A record that does not read is left,
+// and check says why.
+func (s *weakerSeen) weakerRecordWrite(tree port.Tree, root model.Root, folder string) (model.Target, model.Change, model.Input, bool) {
+	var (
+		t    model.Target
+		c    model.Change
+		in   model.Input
+		none = func() (model.Target, model.Change, model.Input, bool) { return t, c, in, false }
+	)
+	file := path.Join(folder, weakerRecordPath)
+	data, there, why, err := readPlaced(tree, root, file)
+	if err != nil || why != "" {
+		return none()
+	}
+	var record project.WeakerRecord
+	if there {
+		if record, err = project.ParseWeakerRecord(file, data); err != nil {
+			return none()
+		}
+		t.Before, in.Digest = apply.DigestBytes(data), apply.DigestBytes(data)
+	}
+	added := s.unwritten(record)
+	next := project.WeakerRecord{Tools: slices.Concat(record.Tools, added), Lines: s.stillThere(tree, root, record.Lines)}
+	gone := len(record.Lines) - len(next.Lines)
+	if len(added) == 0 && gone == 0 {
+		return none()
+	}
+	news := 0
+	for _, l := range s.open {
+		if slices.Contains(added, l.Tool) {
+			next.Lines, news = append(next.Lines, l), news+1
+		}
+	}
+	bytes, err := project.RenderWeakerRecord(next)
+	if err != nil {
+		return none()
+	}
+	t.Path, t.Data, in.Path = file, bytes, file
+	c = model.Change{Entity: "file:" + file, Field: "content", After: recordSaid(there, added, news, gone)}
+	return t, c, in, true
+}
+
+// recordSaid is the plan's line for a write of the record: there says one was
+// there, added the tools it names from now on, news their weaker lines and gone
+// the recorded lines that go.
+func recordSaid(there bool, added []string, news, gone int) string {
+	var said []string
+	switch {
+	case len(added) == 0:
+	case news > 0:
+		said = append(said, fmt.Sprintf("records your lines that are weaker than a rule (%d) for %s: each fails nothing until it changes", news, strings.Join(added, ", ")))
+	default:
+		said = append(said, "records none of your lines for "+strings.Join(added, ", ")+": a line weaker than a rule fails from now on")
+	}
+	if there && gone > 0 {
+		said = append(said, fmt.Sprintf("drops recorded lines that are gone from your files (%d)", gone))
+	}
+	return strings.Join(said, "; ")
+}
+
+// stillThere is record less each line that is gone.
+func (s *weakerSeen) stillThere(tree port.Tree, root model.Root, record []project.WeakerLine) []project.WeakerLine {
+	_, gone := project.MatchWeaker(record, s.there)
+	gone = slices.DeleteFunc(gone, func(l project.WeakerLine) bool {
+		if s.whole[toolFile{l.Tool, l.File}] {
+			return false
+		}
+		_, err := tree.Stat(root, l.File)
+		return !errors.Is(err, fs.ErrNotExist)
+	})
+	stay, _ := project.MatchWeaker(gone, record)
+	keep := make([]project.WeakerLine, len(stay))
+	for i, at := range stay {
+		keep[i] = record[at]
+	}
+	return keep
+}
+
+// unmadeSection says of each tool the record does not name why its lines are
+// not written to it: none where each comparison ran.
+func (w weakerLines) unmadeSection() []model.Section {
+	if w.seen == nil || len(w.seen.failed) == 0 {
+		return nil
+	}
+	file := path.Join(w.l.Folder, weakerRecordPath)
+	data, there, why, err := readPlaced(w.own.tree, w.l.Root, file)
+	if err != nil || why != "" {
+		return nil
+	}
+	var record project.WeakerRecord
+	if there {
+		if record, err = project.ParseWeakerRecord(file, data); err != nil {
+			return nil
+		}
+	}
+	var rows []project.Said
+	for _, tool := range slices.Sorted(maps.Keys(w.seen.failed)) {
+		if slices.Contains(record.Tools, tool) {
+			continue
+		}
+		line := tool + ": " + w.seen.failed[tool]
+		rows = append(rows, func(say func(string) string) string { return say(line) })
+	}
+	return w.saidSection(unmadeTitle, rows)
+}

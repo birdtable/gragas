@@ -17,7 +17,7 @@ import (
 // looked at only once it is cut or escaped, where its words read otherwise.
 func TestARowOnTheCISaysAProjectsWordsAsTheyMayBeShown(t *testing.T) {
 	t.Parallel()
-	data, err := os.ReadFile("../../host/assets/audit/tiers.yaml")
+	data, err := os.ReadFile("../../host/assets/audit/tiers.json")
 	if err != nil {
 		t.Fatal(err)
 	}

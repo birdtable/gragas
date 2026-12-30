@@ -47,6 +47,14 @@ type heldInputs struct {
 	noRecord string
 }
 
+// sayNoRecord keeps why the check has no record, where holds is none and the
+// run keeps its inputs.
+func (j *heldInputs) sayNoRecord(holds *model.HoldsRecord, from holdsFrom) {
+	if j != nil && holds == nil {
+		j.noRecord = whyNoRecord(from)
+	}
+}
+
 // newHeldInputs takes the digests of the project's own files before anything
 // is judged.
 func newHeldInputs(p port.Ports, l project.Loaded, files ProjectNames) *heldInputs {

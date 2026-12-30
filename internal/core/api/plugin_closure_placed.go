@@ -78,3 +78,26 @@ func (c closing) sameAsOwn(own, named model.Entry) (bool, error) {
 	}
 	return true, nil
 }
+
+// alsoPlaced adds more to what a read places and tells the plugin of, each by its
+// path from the folder dir of the config the read is of, after keep, under the
+// scratch folder's under. A file outside dir has no such path, so the read is
+// refused.
+func alsoPlaced(more []plugin.Config, dir, keep, under string, files []model.File, cfg []plugin.Config) ([]model.File, []plugin.Config, error) {
+	for _, c := range more {
+		at := c.Path
+		if dir != "" {
+			var in bool
+			if at, in = strings.CutPrefix(c.Path, dir+"/"); !in {
+				return nil, nil, fmt.Errorf("%s is not in %s, the folder the config is read in", c.Path, dir)
+			}
+		}
+		at = path.Join(keep, at)
+		if c.Data == nil || c.Data.Text == nil {
+			return nil, nil, fmt.Errorf("%s: the config holds no text", c.Path)
+		}
+		files = append(files, model.File{Path: path.Join(under, at), Data: []byte(*c.Data.Text)})
+		cfg = append(cfg, plugin.Config{Path: at, Data: c.Data})
+	}
+	return files, cfg, nil
+}

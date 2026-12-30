@@ -6,6 +6,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/hatch/namelist"
 )
 
 // These lines are what the names hasher gragas held before hatch's
@@ -22,10 +23,14 @@ const (
 	hashThreeWords  = "09388bd41376a6ae891623f1ab595a48345ae43d437e11253b425ce33ea31401"
 )
 
+// hashHyphened is the SHA-256 of a stand-in name of two words in lower case with
+// its hyphen, made by shasum. The list holds no other line of that name.
+const hashHyphened = "9419fabebd36e7a0bbbf887c812653f4c009afc9a7a605f2d4530e23004e73f1"
+
 func hashedNames(t *testing.T) *Names {
 	t.Helper()
 	n, err := ParseNames([]byte(strings.Join([]string{
-		"# made by gragas-dev names hash from stand-in names", hashAlex, hashTwoWords, hashTwoWordsRun, hashExampleCorp, hashExampleRun, hashThreeWords, "",
+		"# made by gragas-dev names hash from stand-in names", hashAlex, hashTwoWords, hashTwoWordsRun, hashExampleCorp, hashExampleRun, hashThreeWords, hashHyphened, "",
 	}, "\n")))
 	if err != nil {
 		t.Fatal(err)
@@ -55,6 +60,11 @@ func TestAHashLineMadeByTheScansHasherIsFound(t *testing.T) {
 		"two or three words":                 false,
 		"example host":                       false, // a part of a name is not the name
 		"Example Host Name Of Five Words So": true,
+		// a hyphenated name hashed in lower case with its hyphen; red while the words alone were hashed
+		"the Paper-Lantern plan": true,
+		"the paper lantern plan": false, // the list holds it with its hyphen alone
+		// a name against a letter of another script; red while the two were one word
+		"by Alex\u306f": true,
 	} {
 		got := n.Find(text)
 		if (got != "") != want {
@@ -115,21 +125,20 @@ func TestANameHeldOnlyRunTogetherIsFoundWrittenInCamelCase(t *testing.T) {
 }
 
 // TestANameIsFoundAtTheWordCapAndNotOneOver holds the most words a hashed name
-// holds: a name of MaxNameWords stand-in words is found by its hash, and one
+// holds: a name of namelist.MaxWords stand-in words is found by its hash, and one
 // of a word more is not, though its text is written out in full. The hash
 // lines are made here with SHA-256, not by this package.
-// boundary: MaxNameWords
 // Risk: a cap that drifts, so a long name on the list is never found, or every
 // text is hashed in runs of any length.
 func TestANameIsFoundAtTheWordCapAndNotOneOver(t *testing.T) {
 	t.Parallel()
-	stand := []string{"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"}[:MaxNameWords+1]
+	stand := []string{"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel"}[:namelist.MaxWords+1]
 	for _, c := range []struct {
 		name  string
 		words []string
 		want  string
 	}{
-		{"at the cap", stand[:MaxNameWords], MaskedName},
+		{"at the cap", stand[:namelist.MaxWords], MaskedName},
 		{"one over", stand, ""},
 	} {
 		n, err := ParseNames([]byte(digest.Hex([]byte(strings.Join(c.words, " "))) + "\n"))

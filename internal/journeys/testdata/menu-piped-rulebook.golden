@@ -80,12 +80,12 @@ $ gragas
             
     bind <id> <tool> <entry> [--flags]    Bind a rule to the tool entry that holds it
     cache [command]                       List or clear what gragas keeps in its cache
-    check [--flags]                       Check a project against its rules, or a rulebook against its gate
+    check [<project folder>] [--flags]    Check a project against its rules, or a rulebook against its gate
     contract [command]                    Check documents, read fields, write a fixture
     coverage                              List the rules bound to a tool and those bound to none
     decision [command]                    Record a decision, with what it rejected
     docs [--flags]                        Write the rulebook's pages for a docs site into a folder
-    explain <id> | <tool> <key> | <path>  Explain a rule or a tool entry by what is bound to it
+    explain <id|path|tool key> [--flags]  Explain a rule or a tool entry by what is bound to it
     explorer [--flags]                    Write the explorer for this rulebook into a folder
     fetch [--flags]                       Fetch the rulebook release a project's pin or a rulebook's parent names
     handbook [chapter]                    Read gragas's handbook

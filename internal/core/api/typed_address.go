@@ -115,6 +115,20 @@ func ShownPieces(pieces, all []string) []string {
 	return pieces
 }
 
+// ShownTags is ShownPieces for tags as a pin writes them: the colon between a
+// dimension and its name hides nothing. A second colon, an @ or a name that
+// begins with a slash still hides them all.
+func ShownTags(pieces, all []string) []string {
+	judged := make([]string, len(all))
+	for i, tag := range all {
+		judged[i] = tag
+		if dimension, name, ok := strings.Cut(strings.TrimSpace(tag), ":"); ok && dimension != "" && name != "" && !strings.HasPrefix(name, "/") {
+			judged[i] = dimension + "." + name
+		}
+	}
+	return ShownPieces(pieces, judged)
+}
+
 // typedFile is what a refusal calls the file name, as typedFolder does a
 // folder, and what it says of an error of the tree: the error, or for a name
 // that is not shown its cause alone.

@@ -3,6 +3,8 @@ package coreapi_test
 import (
 	"slices"
 	"testing"
+
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // Planted failure: a package's own config is asked to hold a rule whose globs
@@ -10,11 +12,13 @@ import (
 func TestCheckProjectAsksNoConfigForARuleThatReachesNoFileOfIt(t *testing.T) {
 	t.Parallel()
 	const without, with = "version: '3'\ntasks:\n  lint: {cmds: [echo]}\n", "version: '3'\ntasks:\n  gate: {cmds: [echo]}\n"
-	for name, scope := range map[string]string{
-		"a scope by paths":     "    scope:\n      paths: [\"services/**\"]\n",
-		"an exemption by path": "    exemptions:\n      - paths: [\"web/**\", \"Taskfile.yml\", \".gragas/**\"]\n        reason: Not held there.\n",
+	for name, scope := range map[string]func(*model.Rule){
+		"a scope by paths": func(r *model.Rule) { r.Scope = &model.RuleScope{Paths: []string{"services/**"}} },
+		"an exemption by path": func(r *model.Rule) {
+			r.Exemptions = []model.Exemption{{Paths: []string{"web/**", "Taskfile.yml", ".gragas/**"}, Reason: "Not held there."}}
+		},
 	} {
-		w, l := kindsProject(t, goRules(rule("go.errors.1", "active", "task", "gate")+scope), map[string]string{
+		w, l := kindsProject(t, goRules(changed(rule("go.errors.1", "active", "task", "gate"), scope)), map[string]string{
 			"Taskfile.yml":                       without,
 			"web/.gragas/manifest.json":          jsonLine("format: 1\nparts: [go]\n"),
 			"web/Taskfile.yml":                   without,

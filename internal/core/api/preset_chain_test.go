@@ -12,9 +12,9 @@ import (
 
 // settledRules are two active rules that state wrap differently, for a
 // decision that names the second.
-func settledRules() string {
-	return judgedRules(judgedBound("go.errors.1", "active", relatedTo2, judgedKey("source", "error", "")),
-		judgedBound("go.errors.2", "active", relatedTo1, judgedKey("source", "warning", "")))
+func settledRules() []model.Rule {
+	return judgedRules(judgedBound("go.errors.1", "active", relatedTo2, judgedKey("source", "error")),
+		judgedBound("go.errors.2", "active", relatedTo1, judgedKey("source", "warning")))
 }
 
 // settledPreset is what the judged plugin writes of the settled book.
@@ -44,8 +44,8 @@ func TestExplainNamesThePresetOfTheWinnerAlone(t *testing.T) {
 // decision turned down.
 func TestAReleaseHoldsThePresetItsCheckJudged(t *testing.T) {
 	t.Parallel()
-	rules := judgedRules(judgedBound("go.errors.1", "active", relatedTo2, judgedKey("config", "error", "")),
-		judgedBound("go.errors.2", "active", relatedTo1, judgedKey("source", "warning", "")))
+	rules := judgedRules(judgedBound("go.errors.1", "active", relatedTo2, judgedKey("config", "error")),
+		judgedBound("go.errors.2", "active", relatedTo1, judgedKey("source", "warning")))
 	w, root, _ := judgedWorld(t, rules, judgedDecision("go.errors.2"), plugin.TargetSource, plugin.TargetConfig)
 	w.SeedAssets(map[string]string{"release/actions.json": actionsTable(t)})
 	w.SeedBundles(string(root), map[model.PluginRef]model.PluginBundle{{Name: "lint-a", Version: "1.0.0"}: {Locked: proveBundle, Read: proveBundle}})
@@ -76,7 +76,7 @@ func TestAReleaseHoldsThePresetItsCheckJudged(t *testing.T) {
 // proof made with a preset that does not ship.
 func TestProveProvesThePresetItsCheckJudged(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, settledRules(), judgedDecision("go.errors.2"))
+	pw := newProveWorld(t, settledRules(), nil, judgedDecision("go.errors.2"))
 	var rules [][]string
 	pw.standin.OnBuild = func(r plugin.BuildRequest) (plugin.BuildResponse, error) {
 		for _, e := range entriesOf(r) {

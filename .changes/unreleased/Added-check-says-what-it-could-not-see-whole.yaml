@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas check` names each file a plugin's compare could not see whole, and says when it found no config of a tool to compare. Neither ends a run. A plugin asks for the first with the feature `compare-unseen`.
+time: 2026-12-28T17:30:00Z

@@ -16,9 +16,12 @@ func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 
 // row is the one row of the file the plants below edit, moved with the check
 // from internal/dev/gate's tests.
-const row = `exemptions:
-  - {id: exit, rule: cli.exit.1, path: ".", reason: "the spec needs exit 6", exit: "x/rulebook#34", owner: gate, expires: "2027-03-31"}
-`
+const row = `{"id": "exit", "rule": "cli.exit.1", "path": ".", "reason": "the spec needs exit 6", "exit": "x/rulebook#34", "owner": "gate", "expires": "2027-03-31"}`
+
+// file is an exemptions file of rows, the first on line 2.
+func file(rows ...string) string {
+	return `{"exemptions": [` + "\n  " + strings.Join(rows, ",\n  ") + "\n]}\n"
+}
 
 // today is the date every plant is judged on.
 const today = "2026-11-08"
@@ -56,7 +59,7 @@ func fires(t *testing.T, found []project.Finding, want string) {
 // TestACleanFileHolds is the control every plant below is read against.
 func TestACleanFileHolds(t *testing.T) {
 	t.Parallel()
-	if got := check(row); len(got.Findings) != 0 || got.Rows != 1 || got.NextExpiry != "2027-03-31" {
+	if got := check(file(row)); len(got.Findings) != 0 || got.Rows != 1 || got.NextExpiry != "2027-03-31" {
 		t.Fatalf("the clean control: %+v", got)
 	}
 }
@@ -67,9 +70,9 @@ func TestACleanFileHolds(t *testing.T) {
 // can judge its own row.
 func TestEachRowIsListedAsItStandsWithItsExpiry(t *testing.T) {
 	t.Parallel()
-	data := row + `  - {id: old, rule: cli.exit.1, path: "big.go", reason: "r", exit: "big.go", owner: gate, expires: "2026-01-01"}
-  - {id: odd, rule: cli.exit.1, path: "big.go", reason: "r", exit: "big.go", owner: gate, expires: "soon"}
-`
+	data := file(row,
+		`{"id": "old", "rule": "cli.exit.1", "path": "big.go", "reason": "r", "exit": "big.go", "owner": "gate", "expires": "2026-01-01"}`,
+		`{"id": "odd", "rule": "cli.exit.1", "path": "big.go", "reason": "r", "exit": "big.go", "owner": "gate", "expires": "soon"}`)
 	want := []project.Listed{
 		{ID: "exit", Rule: "cli.exit.1", Path: ".", Exit: "x/rulebook#34", Expires: "2027-03-31"},
 		{ID: "old", Rule: "cli.exit.1", Path: "big.go", Exit: "big.go", Expires: "2026-01-01", Expired: true},
@@ -88,25 +91,25 @@ func TestAnExemptionExpiresAndNeedsALiveRuleAndAnArtifact(t *testing.T) {
 	tests := []struct {
 		name, from, to, says string
 	}{
-		{"an expired row", `expires: "2027-03-31"`, `expires: "2026-11-07"`, "exit expired on 2026-11-07"},
-		{"a row that expires today holds", `expires: "2027-03-31"`, `expires: "2026-11-08"`, ""},
-		{"a rule that is retired", "rule: cli.exit.1", "rule: old.rule.1", "exit is unused: old.rule.1 is not an active rule"},
-		{"a rule that is not there", "rule: cli.exit.1", "rule: no.such.1", "exit is unused: no.such.1"},
-		{"an exit that names no artifact", `exit: "x/rulebook#34"`, `exit: "later"`, `exit "later" names no artifact`},
-		{"an exit file that is not there", `exit: "x/rulebook#34"`, `exit: "docs/gone.md"`, "its exit docs/gone.md is a file that does not exist"},
-		{"an exit file that is there", `exit: "x/rulebook#34"`, `exit: "big.go"`, ""},
-		{"an exit that is a folder", `exit: "x/rulebook#34"`, `exit: "docs.x"`, "its exit docs.x is a file that does not exist"},
-		{"an exit file outside the project", `exit: "x/rulebook#34"`, `exit: "./../big.go"`, `exit "./../big.go" names no artifact`},
-		{"an exit file through dot", `exit: "x/rulebook#34"`, `exit: "./big.go"`, `exit "./big.go" names no artifact`},
-		{"an expiry that is not a date", `expires: "2027-03-31"`, `expires: soon`, `its expiry "soon" is not a date`},
-		{"an expiry that is no real day", `expires: "2027-03-31"`, `expires: "2027-02-30"`, `its expiry "2027-02-30" is not a date`},
-		{"a row with no expiry", `, expires: "2027-03-31"`, ``, `its expiry "" is not a date`},
-		{"an unquoted date holds", `expires: "2027-03-31"`, `expires: 2027-03-31`, ""},
+		{"an expired row", `"expires": "2027-03-31"`, `"expires": "2026-11-07"`, "exit expired on 2026-11-07"},
+		{"a row that expires today holds", `"expires": "2027-03-31"`, `"expires": "2026-11-08"`, ""},
+		{"a rule that is retired", `"rule": "cli.exit.1"`, `"rule": "old.rule.1"`, "exit is unused: old.rule.1 is not an active rule"},
+		{"a rule that is not there", `"rule": "cli.exit.1"`, `"rule": "no.such.1"`, "exit is unused: no.such.1"},
+		{"an exit that names no artifact", `"exit": "x/rulebook#34"`, `"exit": "later"`, `exit "later" names no artifact`},
+		{"an exit file that is not there", `"exit": "x/rulebook#34"`, `"exit": "docs/gone.md"`, "its exit docs/gone.md is a file that does not exist"},
+		{"an exit file that is there", `"exit": "x/rulebook#34"`, `"exit": "big.go"`, ""},
+		{"an exit that is a folder", `"exit": "x/rulebook#34"`, `"exit": "docs.x"`, "its exit docs.x is a file that does not exist"},
+		{"an exit file outside the project", `"exit": "x/rulebook#34"`, `"exit": "./../big.go"`, `exit "./../big.go" names no artifact`},
+		{"an exit file through dot", `"exit": "x/rulebook#34"`, `"exit": "./big.go"`, `exit "./big.go" names no artifact`},
+		{"an expiry that is not a date", `"expires": "2027-03-31"`, `"expires": "soon"`, `its expiry "soon" is not a date`},
+		{"an expiry that is no real day", `"expires": "2027-03-31"`, `"expires": "2027-02-30"`, `its expiry "2027-02-30" is not a date`},
+		{"a row with no expiry", `, "expires": "2027-03-31"`, ``, `its expiry "" is not a date`},
+		{"an expiry that is a number", `"expires": "2027-03-31"`, `"expires": 20270331`, `its expiry "" is not a date`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			found := check(strings.Replace(row, tc.from, tc.to, 1)).Findings
+			found := check(file(strings.Replace(row, tc.from, tc.to, 1))).Findings
 			if tc.says == "" {
 				if len(found) != 0 {
 					t.Errorf("the control fails: %q", strs(found))
@@ -118,7 +121,7 @@ func TestAnExemptionExpiresAndNeedsALiveRuleAndAnArtifact(t *testing.T) {
 	}
 	t.Run("a row listed twice", func(t *testing.T) {
 		t.Parallel()
-		fires(t, check(row+strings.SplitN(row, "\n", 2)[1]).Findings, "exemption exit is listed twice")
+		fires(t, check(file(row, row)).Findings, "exemption exit is listed twice")
 	})
 }
 
@@ -131,15 +134,15 @@ func TestARowThatCannotBeReadIsAFinding(t *testing.T) {
 	t.Parallel()
 	t.Run("exemptions that is a string", func(t *testing.T) {
 		t.Parallel()
-		got := check("exemptions: oops\n")
+		got := check(`{"exemptions": "oops"}`)
 		if len(got.Findings) != 1 || got.Findings[0].Line != 1 || !strings.Contains(got.Findings[0].Msg, "exemptions is not a list of rows") {
 			t.Errorf("found %q; want one finding on line 1", strs(got.Findings))
 		}
 	})
 	t.Run("a row that is a string", func(t *testing.T) {
 		t.Parallel()
-		got := check(row + "  - just a string\n" + strings.Replace(strings.SplitN(row, "\n", 2)[1], `expires: "2027-03-31"`, `expires: "2026-11-07"`, 1))
-		fires(t, got.Findings, "gate/exemptions.yaml:1: row 2 of exemptions is not a mapping")
+		got := check(file(row, `"just a string"`, strings.Replace(row, `"expires": "2027-03-31"`, `"expires": "2026-11-07"`, 1)))
+		fires(t, got.Findings, "gate/exemptions.json:1: row 2 of exemptions is not an object")
 		fires(t, got.Findings, "exit expired on 2026-11-07")
 		if got.Rows != 3 {
 			t.Errorf("rows = %d, want 3: a row that cannot be read is still a row", got.Rows)
@@ -147,22 +150,24 @@ func TestARowThatCannotBeReadIsAFinding(t *testing.T) {
 	})
 	t.Run("an empty list holds", func(t *testing.T) {
 		t.Parallel()
-		if got := check("exemptions: []\n"); len(got.Findings) != 0 || got.Rows != 0 {
+		if got := check(`{"exemptions": []}`); len(got.Findings) != 0 || got.Rows != 0 {
 			t.Errorf("an empty list: %+v", got)
 		}
 	})
 }
 
-// TestTheFileItselfMustBeReadable: a file that is not YAML, not a mapping, or
-// judged with no date is one finding of the whole file, never a pass.
+// TestTheFileItselfMustBeReadable: a file that is not JSON (YAML too), not an
+// object, or judged with no date is one finding of the whole file, never a pass.
 func TestTheFileItselfMustBeReadable(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct{ data, today, says string }{
-		"not YAML":      {"exemptions: [\n", today, "gate/exemptions.yaml: "},
-		"not a mapping": {"- a\n- b\n", today, "gate/exemptions.yaml: is not a mapping"},
-		"no date":       {row, "", "gate/exemptions.yaml: no date was given"},
-		"a bad date":    {row, "tomorrow", "gate/exemptions.yaml: no date was given"},
-		"no list":       {"other: 1\n", today, "gate/exemptions.yaml: exemptions is not a list of rows"},
+		"not JSON":      {`{"exemptions": [`, today, "gate/exemptions.json: line 1: not JSON: "},
+		"YAML":          {"exemptions: []\n", today, "gate/exemptions.json: line 1: not JSON: "},
+		"nothing":       {"", today, "gate/exemptions.json: is not an object"},
+		"not an object": {`["a", "b"]`, today, "gate/exemptions.json: is not an object"},
+		"no date":       {file(row), "", "gate/exemptions.json: no date was given"},
+		"a bad date":    {file(row), "tomorrow", "gate/exemptions.json: no date was given"},
+		"no list":       {`{"other": 1}`, today, "gate/exemptions.json: exemptions is not a list of rows"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -175,20 +180,18 @@ func TestTheFileItselfMustBeReadable(t *testing.T) {
 }
 
 // TestOnePlaceCannotStandForAnother: the file is read strictly, so a key
-// written twice in a row or at the top, an anchor and its alias, a merge key
-// and a tag are each one finding of the whole file that names the line, and
-// no row is judged as passing. Risk: ParseYAML keeps the last of two equal
-// keys, so a second expires hides an expired row and a second exemptions
-// hides every row, in a project's own file that no reviewer stands over.
+// written twice in a row or at the top, and a second document, are each one
+// finding of the whole file that names the line, and no row is judged as
+// passing. Risk: a reader that keeps the last of two equal keys, so a second
+// expires hides an expired row and a second exemptions hides every row, in a
+// project's own file that no reviewer stands over.
 func TestOnePlaceCannotStandForAnother(t *testing.T) {
 	t.Parallel()
-	expired := strings.Replace(row, `expires: "2027-03-31"`, `expires: "2020-01-01"`, 1)
+	expired := file(strings.Replace(row, `"expires": "2027-03-31"`, `"expires": "2020-01-01"`, 1))
 	for name, tc := range map[string]struct{ data, says string }{
-		"expires written twice in a row": {strings.Replace(expired, `expires: "2020-01-01"`, `expires: "2020-01-01", expires: "2099-01-01"`, 1), "the key expires is written again"},
-		"exemptions written twice":       {expired + "exemptions: []\n", "the key exemptions is written again, first at line 1"},
-		"an anchor and its alias":        {strings.Replace(expired, "  - {id: exit", "  - &a {id: exit", 1) + "  - *a\n", "the anchor &a"},
-		"a merge key":                    {strings.Replace(expired, "{id: exit", "{<<: {owner: gate}, id: exit", 1), "merge keys (<<) are not supported"},
-		"a tag":                          {strings.Replace(expired, `expires: "2020-01-01"`, `expires: !!str "2099-01-01"`, 1), "the tag !!str is not read here"},
+		"expires written twice in a row": {strings.Replace(expired, `"expires": "2020-01-01"`, `"expires": "2020-01-01", "expires": "2099-01-01"`, 1), "the key expires is written again"},
+		"exemptions written twice":       {strings.Replace(expired, "\n]}", "\n], \"exemptions\": []}", 1), "the key exemptions is written again, first at line 1"},
+		"a second document":              {expired + `{"exemptions": []}`, "something follows the document"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -206,26 +209,29 @@ func TestOnePlaceCannotStandForAnother(t *testing.T) {
 func TestTheNextExpiryIsTheSoonestStillAhead(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		rows string
+		rows []string
 		n    int
 		next string
 	}{
 		"the next expiry is the soonest still ahead": {
-			`  - {id: a, rule: cli.exit.1, path: ".", reason: "r", exit: "x/rulebook#34", owner: gate, expires: "2027-03-31"}
-  - {id: b, rule: cli.exit.1, path: ".", reason: "r", exit: "x/rulebook#34", owner: gate, expires: "2026-12-01"}
-  - {id: c, rule: cli.exit.1, path: ".", reason: "r", exit: "x/rulebook#34", owner: gate, expires: "2026-11-08"}
-`, 3, "2026-11-08"},
+			[]string{
+				`{"id": "a", "rule": "cli.exit.1", "path": ".", "reason": "r", "exit": "x/rulebook#34", "owner": "gate", "expires": "2027-03-31"}`,
+				`{"id": "b", "rule": "cli.exit.1", "path": ".", "reason": "r", "exit": "x/rulebook#34", "owner": "gate", "expires": "2026-12-01"}`,
+				`{"id": "c", "rule": "cli.exit.1", "path": ".", "reason": "r", "exit": "x/rulebook#34", "owner": "gate", "expires": "2026-11-08"}`,
+			}, 3, "2026-11-08"},
 		"an expired row is a finding, not the next expiry": {
-			`  - {id: a, rule: cli.exit.1, path: ".", reason: "r", exit: "x/rulebook#34", owner: gate, expires: "2027-03-31"}
-  - {id: b, rule: cli.exit.1, path: ".", reason: "r", exit: "x/rulebook#34", owner: gate, expires: "2026-11-07"}
-`, 2, "2027-03-31"},
+			[]string{
+				`{"id": "a", "rule": "cli.exit.1", "path": ".", "reason": "r", "exit": "x/rulebook#34", "owner": "gate", "expires": "2027-03-31"}`,
+				`{"id": "b", "rule": "cli.exit.1", "path": ".", "reason": "r", "exit": "x/rulebook#34", "owner": "gate", "expires": "2026-11-07"}`,
+			}, 2, "2027-03-31"},
 		"with every row expired there is none": {
-			`  - {id: a, rule: cli.exit.1, path: ".", reason: "r", exit: "x/rulebook#34", owner: gate, expires: "2026-01-01"}
-`, 1, ""},
+			[]string{
+				`{"id": "a", "rule": "cli.exit.1", "path": ".", "reason": "r", "exit": "x/rulebook#34", "owner": "gate", "expires": "2026-01-01"}`,
+			}, 1, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			got := check("exemptions:\n" + tc.rows)
+			got := check(file(tc.rows...))
 			if got.Rows != tc.n || got.NextExpiry != tc.next {
 				t.Errorf("rows %d, next expiry %q; want %d and %q", got.Rows, got.NextExpiry, tc.n, tc.next)
 			}
@@ -246,17 +252,17 @@ func TestTheFixturesHoldWhatTheJourneysPrint(t *testing.T) {
 		}
 		return b
 	}
-	if got := project.CheckExemptions(read("clean.yaml"), live, today, repo()); len(got.Findings) != 0 || got.Rows != 2 {
-		t.Errorf("clean.yaml: %+v", got)
+	if got := project.CheckExemptions(read("clean.json"), live, today, repo()); len(got.Findings) != 0 || got.Rows != 2 {
+		t.Errorf("clean.json: %+v", got)
 	}
-	got := project.CheckExemptions(read("four.yaml"), live, today, repo())
+	got := project.CheckExemptions(read("four.json"), live, today, repo())
 	want := []string{
-		"gate/exemptions.yaml:5: expired expired on 2020-01-02: retire it or renew it with a reason",
-		"gate/exemptions.yaml:6: retired is unused: arch.layers.3 is not an active rule of the rulebook",
-		"gate/exemptions.yaml:8: exemption twice is listed twice",
-		"gate/exemptions.yaml:9: lost-exit: its exit docs/gone.md is a file that does not exist",
+		"gate/exemptions.json:2: expired expired on 2020-01-02: retire it or renew it with a reason",
+		"gate/exemptions.json:3: retired is unused: arch.layers.3 is not an active rule of the rulebook",
+		"gate/exemptions.json:5: exemption twice is listed twice",
+		"gate/exemptions.json:6: lost-exit: its exit docs/gone.md is a file that does not exist",
 	}
 	if !slices.Equal(strs(got.Findings), want) {
-		t.Errorf("four.yaml found\n%q\nwant\n%q", strs(got.Findings), want)
+		t.Errorf("four.json found\n%q\nwant\n%q", strs(got.Findings), want)
 	}
 }

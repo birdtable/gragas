@@ -20,16 +20,15 @@ import (
 // counted, after the code behind the binding's checker name moved.
 func TestProveRunsACellAgainOnceTheCheckerCodeItsBindingNamesMoved(t *testing.T) {
 	t.Parallel()
-	rules := strings.Replace(proveRules(), "        pair_path: errors.go\n", "        pair_path: errors.go\n        checker: wrap-plugin\n", 1)
+	rules := proveBookValue(checked)
 	code := func(rule string) map[string]string {
 		return map[string]string{
-			"book/checkers/wrap-plugin/checker.yaml":   "format: 3\nname: wrap-plugin\ntool: lint-a\npublisher: team-a\ntests: testdata\n",
-			"book/checkers/wrap-plugin/testdata/a.txt": "a case\n",
-			"book/checkers/wrap-plugin/rule.yml":       rule,
+			"book/checkers.jsonl":                 checkerRow,
+			"checkers/wrap-plugin/testdata/a.txt": "a case\n",
+			"checkers/wrap-plugin/rule.yml":       rule,
 		}
 	}
-	pw := newProveWorld(t, rules, code("id: wrap\n"))
-	pw.w.SeedSchemas("v3/checker.schema.json")
+	pw := newProveWorldOf(t, rules, code("id: wrap\n"))
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil || got.Word != model.Done || !got.Wrote || len(got.Cells) != 1 {
 		t.Fatalf("the first run: %+v, %v", got, err)
@@ -39,8 +38,7 @@ func TestProveRunsACellAgainOnceTheCheckerCodeItsBindingNamesMoved(t *testing.T)
 		t.Helper()
 		files := code(rule)
 		files[proveGrid] = grid
-		again := newProveWorld(t, rules, files)
-		again.w.SeedSchemas("v3/checker.schema.json")
+		again := newProveWorldOf(t, rules, files)
 		out, err := coreapi.Prove(t.Context(), again.ports, proveAsk(again.root, false))
 		if err != nil {
 			t.Fatal(err)
@@ -64,7 +62,7 @@ func TestProveRunsACellAgainOnceTheCheckerCodeItsBindingNamesMoved(t *testing.T)
 // read by one plugin's parser kept after other plugin bytes replaced it.
 func TestProveRunsACellAgainOnceItsPluginMovedUnderTheSameToolVersion(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorldAt(t, "lint-a", "1.0.0", proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil || got.Word != model.Done || !got.Wrote || len(got.Cells) != 1 || got.Cells[0].ToolVersion != "2.5.0" {
 		t.Fatalf("the first run: %+v, %v", got, err)
@@ -72,7 +70,7 @@ func TestProveRunsACellAgainOnceItsPluginMovedUnderTheSameToolVersion(t *testing
 	grid := read(t, pw.w, pw.root, proveGrid)
 	dry := func(version string, bundle model.Digest) coreapi.Proved {
 		t.Helper()
-		again := newProveWorldAt(t, "lint-a", version, proveRules(), map[string]string{proveGrid: grid})
+		again := newProveWorldVersionOf(t, "lint-a", version, proveBookValue(), map[string]string{proveGrid: grid})
 		again.w.SeedBundles(string(again.root), map[model.PluginRef]model.PluginBundle{{Name: "lint-a", Version: version}: {Locked: bundle}})
 		out, err := coreapi.Prove(t.Context(), again.ports, proveAsk(again.root, false))
 		if err != nil {
@@ -123,7 +121,7 @@ func TestAnApplyOpensItsPluginsUnderTheRootLockAndADryRunHoldsNone(t *testing.T)
 	t.Parallel()
 	free := func(apply bool) []bool {
 		t.Helper()
-		pw := newProveWorld(t, proveRules(), nil)
+		pw := newProveWorldOf(t, proveBookValue(), nil)
 		var free []bool
 		pw.ports.Plugins = opening{Plugins: pw.ports.Plugins, lock: pw.ports.Lock, free: &free}
 		if _, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, apply)); err != nil {
@@ -137,7 +135,7 @@ func TestAnApplyOpensItsPluginsUnderTheRootLockAndADryRunHoldsNone(t *testing.T)
 	if got := free(false); len(got) == 0 || slices.Contains(got, false) {
 		t.Errorf("a dry run held the root lock at an open: %v", got)
 	}
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	pw.w.HoldLock(pw.root, model.RootLock, time.Date(2026, 11, 29, 9, 59, 0, 0, time.UTC).Unix())
 	dry, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
 	if err != nil || dry.Word != model.Done || dry.Run != 1 || dry.Wrote {

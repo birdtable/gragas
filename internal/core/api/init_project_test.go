@@ -128,7 +128,7 @@ func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingEl
 		t.Error("no state file written")
 	}
 	for _, p := range filesOf(t, w, root) {
-		if !slices.Contains([]string{".gragas/.gitattributes", ".gragas/.gitignore", ".gragas/pin.json", ".gragas/lock.json", ".gragas/state.json", ".gragas/history.jsonl"}, p) {
+		if !slices.Contains([]string{".gragas/.gitattributes", ".gragas/baseline.jsonl", ".gragas/.gitignore", ".gragas/pin.json", ".gragas/lock.json", ".gragas/state.json", ".gragas/history.jsonl"}, p) {
 			t.Errorf("init wrote %s, which the plan does not name", p)
 		}
 	}
@@ -239,7 +239,7 @@ func TestProjectInitNamesTheFlagOfAFormThatIsWrong(t *testing.T) {
 		"--from":         func(f *coreapi.ProjectInit) { f.Source = "" },
 		"--version":      func(f *coreapi.ProjectInit) { f.Version = "v1" },
 		"--content-hash": func(f *coreapi.ProjectInit) { f.ContentHash = "sha256:" + strings.Repeat("a", 64) },
-		"--parts":        func(f *coreapi.ProjectInit) { f.Parts = nil },
+		"--tags":         func(f *coreapi.ProjectInit) { f.Parts = nil },
 	} {
 		g := f
 		edit(&g)

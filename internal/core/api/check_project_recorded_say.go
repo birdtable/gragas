@@ -87,6 +87,16 @@ func (c *recordedCheck) refuseRow(rule, why string) {
 	c.out.Recorded = append(c.out.Recorded, model.RecordedRow{Rule: rule, Asked: true, State: model.RecordedIsRefused, Why: []string{why}})
 }
 
+// mendOfRun is what mends a run that was refused. Where its format is refused, the same command would write the same
+// file, so the form to write is named.
+func mendOfRun(err error) string {
+	if r, ok := errors.AsType[*proof.RecordRefusal](err); ok && r.At == "format" {
+		return `have the command write "format": ` + strconv.Itoa(proof.RecordedRunFormat) + ` in run.json (gragas's ` +
+			`docs/checks.md has the form), take the run's folder out, and make the run again on a clean checkout of HEAD`
+	}
+	return recordedAgain
+}
+
 // refuseRun refuses a run no rule was held to, or all of them where name is empty, and says what mends it. It is a line
 // where every rule that a recorded run shows is on trial, and ends the check only where one of them is a must rule:
 // nobody can say which rule the run was made for. No waiver stands for it.
@@ -102,16 +112,18 @@ func (c *recordedCheck) refuseRun(name, why, fix string) {
 	}
 }
 
-// soften lists each finding of one rule's run, from at on, as one that ends no check: the rule is no must, or a waiver
-// of that rule stands at the checks file.
+// soften takes each finding of one rule's run, from at on, out of what ends the check: where a waiver of that rule
+// stands at the checks file it becomes a line, and where the rule is no must it stays listed.
 func (c *recordedCheck) soften(r recordedRule, at int) {
-	_, waived := c.waived(r.id)
-	for i := at; i < len(c.out.Findings); i++ {
-		f := &c.out.Findings[i]
-		f.Advisory = !r.must || waived
-		if waived {
-			f.Msg += "; a waiver stands for it"
+	if _, waived := c.waived(r.id); waived {
+		for _, f := range c.out.Findings[at:] {
+			c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Msg: f.Msg + "; a waiver stands for it"})
 		}
+		c.out.Findings = c.out.Findings[:at]
+		return
+	}
+	for i := at; i < len(c.out.Findings); i++ {
+		c.out.Findings[i].Advisory = !r.must
 	}
 }
 

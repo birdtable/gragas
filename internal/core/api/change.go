@@ -47,6 +47,10 @@ type Change struct {
 	// notes, when set, is what the plan made last says of the files it places,
 	// for an applied run, which shows no plan.
 	notes func() []string
+	// ci, when set, is what the plan made last says of the project's CI.
+	ci func() model.ProjectWiring
+	// moved, when set, is the lines the plan made last changes the need of.
+	moved func() AskedLines
 	// asked, when set, is the lines the plan made last asks a person to add
 	// and says in its notes.
 	asked func() []model.WiringLine
@@ -54,6 +58,10 @@ type Change struct {
 	nothingToAdd bool
 	// ways are the tools whose line a build of init says (OneWayIn).
 	ways *lineWays
+	// none are the tools a build of init places no file for, which get no line.
+	none map[string]bool
+	// filled is what the workflow init prints whole is filled with.
+	filled *ciFacts
 	// unchanged, when set, is what a run with nothing to write still names.
 	unchanged func() string
 	// unanswered, when set, is why the plan made last can't be applied by a
@@ -105,6 +113,27 @@ func (c *Change) Notes() []string {
 		return nil
 	}
 	return c.notes()
+}
+
+// CI is what init says of the CI of a project whose lock the plan made last
+// gives its first gragas row, by which the whole workflow installs gragas: its
+// Lines, Files, Plain, Unjudged and Spoiled alone, names hidden, and all empty
+// for any other change.
+func (c *Change) CI() model.ProjectWiring {
+	if c.ci == nil {
+		return model.ProjectWiring{}
+	}
+	return c.ci()
+}
+
+// Moved are the lines of the project's own files that the releases of an upgrade
+// differ in, by the plan made last, and none for any other change: From, To and
+// what follows them alone.
+func (c *Change) Moved() AskedLines {
+	if c.moved == nil {
+		return AskedLines{}
+	}
+	return c.moved()
 }
 
 // Asked is the lines the plan made last asks a person to add and says in its

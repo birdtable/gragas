@@ -1,0 +1,6 @@
+kind: Changed
+body: >-
+    The tools file is tools.json, one JSON object that holds "version": 1, and an error in it
+    names its line. Where a tools.yaml lies in the config folder, or the tools key names one, the
+    run ends refused and says which file gragas reads.
+time: 2026-12-28T21:00:00Z

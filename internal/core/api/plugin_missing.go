@@ -28,6 +28,17 @@ func noPluginFor(tool, cannot string, way pluginWay) error {
 	return fmt.Errorf("%w for %s, so %s; %s", ErrNoPlugin, tool, cannot, way.clause())
 }
 
+// unlockedPluginError is ErrNoPlugin in a run over a rulebook folder, in the words
+// check says of such a tool: a plugin added on this machine would not be read.
+type unlockedPluginError struct{ cannot string }
+
+func (e unlockedPluginError) Error() string {
+	return "no plugin the project's lock names reads this tool, so " + e.cannot
+}
+
+// Is makes e ErrNoPlugin, whose own words it does not say.
+func (unlockedPluginError) Is(target error) bool { return target == ErrNoPlugin }
+
 // noPresetPlugin is ErrNoPlugin for tools whose preset no installed plugin
 // writes: none is installed, or the ones installed have no preset.
 func noPresetPlugin(tools []string) error {

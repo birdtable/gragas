@@ -39,6 +39,9 @@ type toPlace struct {
 	// unused are the tools the release has a file for and no part of the pin
 	// uses, so that none is placed.
 	unused map[string]bool
+	// off are the tools built to no file, nothing of theirs being on, so that
+	// none is placed.
+	off map[string]bool
 	// owns is, by tool, the name of the project's own file that the release's
 	// plugin builds into what it places.
 	owns map[string]string
@@ -72,7 +75,16 @@ type toPlace struct {
 	said  []project.Said
 	// lacking are the lines, of those, on rules a tool's file lacks: check says
 	// them too.
-	lacking []string
+	lacking []lackingLine
+}
+
+// lackingLine is one line on rules a tool's file lacks.
+type lackingLine struct {
+	tool  string
+	rules []model.RuleID
+	msg   string
+	// ends is whether the project can have the rules written there.
+	ends bool
 }
 
 // tools are the tools the release places files for: those it builds, and those
@@ -115,14 +127,22 @@ type ownSettings struct {
 	// ways is where init learns which tools' lines its builds say, nil for
 	// every other command.
 	ways *lineWays
+	// none is where init learns which tools get no file, nil for every other
+	// command.
+	none map[string]bool
 	// known names the config files of a tool whose manifest lists none.
 	known []audit.Source
+	// line makes an install line a note says, nil where none is made.
+	line LineMaker
+	// peersWaived is set where one of the built tools keeps npm's waiver, which
+	// every later npm line of the project then needs
+	peersWaived bool
 }
 
 // own is where the project in folder keeps its settings, with the plugins the
 // command reads its tools through and the words its refusals are said in.
 func (a ProjectAsk) own(tree port.Tree, root model.Root, folder string, to placeWords) ownSettings {
-	return ownSettings{tree: tree, root: root, folder: folder, plugins: a.Plugins.Plugins, at: a.Plugins.Root, again: to.again, say: to.say, known: sourcesOf(a.Readers.Rows)}
+	return ownSettings{tree: tree, root: root, folder: folder, plugins: a.Plugins.Plugins, at: a.Plugins.Root, again: to.again, say: to.say, known: sourcesOf(a.Readers.Rows), line: a.Line}
 }
 
 // saidOf is text, which quotes the path at, as the names list lets it be said:

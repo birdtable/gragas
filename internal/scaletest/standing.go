@@ -1,17 +1,10 @@
 package scaletest
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 
-	"github.com/birdtable/gragas/internal/core/contract"
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/port"
 )
 
 // bindingKinds is each way a binding counts toward its rule's standing: its
@@ -106,78 +99,4 @@ func bind(r *model.Rule, n int, k bindingKind, grid model.Grid, chain *model.Cha
 		}
 		chain.Conflicts = append(chain.Conflicts, c)
 	}
-}
-
-// Standings loads rules into s and answers what rule_standing says of each and
-// what link.Derive says of it, a line a rule by rule id: the standing, then
-// whether it is on trial, blocked, unproven and warning.
-func Standings(ctx context.Context, s port.Store, rules []model.Rule, grid model.Grid, chain model.Chain) (view, derived []string, err error) {
-	files, err := standingFiles(rules, grid, chain)
-	if err != nil {
-		return nil, nil, fmt.Errorf("scaletest: %w", err)
-	}
-	tables := append(contract.Tables(), contract.StandingTables()...)
-	rb, err := s.Load(ctx, append(tables, contract.ProjectTables()...), contract.TableChecks(), link.StandingDefinitions(), files)
-	if err != nil {
-		return nil, nil, fmt.Errorf("scaletest: load the standing rules: %w", err)
-	}
-	defer func() { err = errors.Join(err, rb.Close()) }()
-	got, err := rb.Select(ctx, "SELECT rule_id, standing, is_trial, is_blocked, is_unproven, is_warns FROM rule_standing ORDER BY rule_id")
-	if err != nil {
-		return nil, nil, fmt.Errorf("scaletest: the standings: %w", err)
-	}
-	for _, r := range got.Rows {
-		view = append(view, fmt.Sprintln(r...))
-	}
-	held, err := link.Derive(model.Book{Rules: rules}, grid, chain)
-	if err != nil {
-		return nil, nil, fmt.Errorf("scaletest: derive: %w", err)
-	}
-	for _, h := range held {
-		marked := func(m model.Mark) bool { return strings.Contains(fmt.Sprint(h.Marks), string(m)) }
-		derived = append(derived, fmt.Sprintln(h.Rule, h.Standing, marked(model.MarkTrial), marked(model.MarkBlocked), marked(model.MarkUnproven), marked(model.MarkWarns)))
-	}
-	return view, derived, nil
-}
-
-// standingFiles is rules, their bindings and pairs and the standing facts of
-// them, as the files of the tables.
-func standingFiles(rules []model.Rule, grid model.Grid, chain model.Chain) ([]model.StoreFile, error) {
-	names := TableFiles()
-	rows := map[string][]byte{}
-	var failed error
-	add := func(table string, row any) {
-		data, err := json.Marshal(row)
-		failed = errors.Join(failed, err)
-		rows[table] = append(append(rows[table], data...), '\n')
-	}
-	add("tools", map[string]any{"tool_id": "tool", "description": "A tool.", "hand_written_presets": false})
-	for _, r := range rules {
-		add("rules", map[string]any{"rule_id": r.ID, "statement": "A rule.", "strength": r.Strength, "status": r.Status, "origin": "authored"})
-		for _, p := range r.Pairs {
-			add("example_pairs", map[string]any{"rule_id": r.ID, "number": p.Number, "target": p.Target})
-		}
-		for i, b := range r.Bindings {
-			row := map[string]any{"rule_id": r.ID, "n": i + 1, "tool_id": b.Tool, "target": b.Target, "entry": b.Key, "severity": b.Severity, "rung": b.Rung, "run_point": b.RunPoint}
-			if b.Pair != 0 {
-				row["pair"] = b.Pair
-			}
-			if b.Reason != "" {
-				row["reason"] = b.Reason
-			}
-			add("bindings", row)
-		}
-	}
-	proven, blocked := link.StandingFacts(rules, grid, chain)
-	for _, at := range proven {
-		add("binding_proofs", at)
-	}
-	for _, at := range blocked {
-		add("blocked_bindings", at)
-	}
-	var files []model.StoreFile
-	for table, data := range rows {
-		files = append(files, model.StoreFile{Name: names[table], Data: data})
-	}
-	return files, failed
 }

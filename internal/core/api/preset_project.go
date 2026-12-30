@@ -177,8 +177,11 @@ func (r projectPlaces) dropped(tree port.Tree) (PresetReport, error) {
 			return PresetReport{}, err
 		}
 		says, tool := " places it no more", project.PlacedTool(h.Path)
-		if r.files.unused[tool] {
+		switch {
+		case r.files.unused[tool]:
 			says = " places it only for parts this project has none of"
+		case r.files.off[tool]:
+			says = " places none here, since nothing of its tool is on"
 		}
 		switch {
 		case why != "":

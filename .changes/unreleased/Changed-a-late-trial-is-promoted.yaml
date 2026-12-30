@@ -1,0 +1,6 @@
+kind: Changed
+body: >-
+    A rule whose trial is past its window can be promoted with `gragas rule
+    promote` on a decision the rulebook holds. The release gate takes the
+    promotion.
+time: 2026-12-30T00:30:00Z

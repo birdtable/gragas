@@ -46,8 +46,8 @@ func TestAFindingSaysAFilesWordsEscaped(t *testing.T) {
 			return unknown
 		},
 		"the exemptions": func(*testing.T) []project.Finding {
-			twice := "  - {id: \"" + word + "\", rule: cli.exit.1, path: \".\", reason: r, owner: gate, expires: \"2027-03-31\"}\n"
-			return check("exemptions:\n" + twice + twice).Findings
+			twice := `{"id": "` + word + `", "rule": "cli.exit.1", "path": ".", "reason": "r", "owner": "gate", "expires": "2027-03-31"}`
+			return check(file(twice, twice)).Findings
 		},
 		"a manifest's part": manifested,
 	} {

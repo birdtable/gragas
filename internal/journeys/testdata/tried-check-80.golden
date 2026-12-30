@@ -1,0 +1,30 @@
+$ gragas check --try-rulebook book
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+the folder the pin names was not used: the project <repo> was read against the rulebook folder book
+not looked at for that reason: the pin's version, the lock's digests, the
+installed copy and the withdrawn list
+
+Not checked
+  the tier contract belongs to gates, and what it found of the rules of gates
+  ends no check: the pin does not follow gates
+  systems: none declared in .gragas/systems, so one build and one lint member
+  are asked for
+  names: no list named, so the names check did not run
+  gragas names rules were not checked: none of the rules of the part go binds
+  the names key, so the names check did not run
+  gragas counts rules were not checked: none of the rules of the part go binds a
+  count key, so the counts did not run
+  cited rule ids were not checked: git's index could not be listed
+  what judged a must rule at the merge base was not compared: no base ref is
+  named; name the branch this one merges into, such as origin/main, in
+  GRAGAS_BASE_REF on the check step or in base-ref in the settings file, with
+  fetch-depth: 0 in actions/checkout beside it
+  whether CI runs task, which holds go.errors.1, was not checked: no approved
+  plugin of it says how it is run
+
+  done       0 findings, 0 exempt, 8 not checked, 0 not judged, 1 MUST rule not
+  known to run in CI
+--- stderr

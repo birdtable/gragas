@@ -16,16 +16,21 @@ func madeAt() string { return strings.Repeat("a", 40) }
 // madeOf is its tree.
 func madeOf() string { return strings.Repeat("b", 40) }
 
-// recordFor is a passed record of a judge's good side.
-func recordFor(t *testing.T, j side) *proof.Record {
-	t.Helper()
+// recordText is the text of a passed record of a judge's good side.
+func recordText(j side) string {
 	lines := append([]string{fmt.Sprintf(`{"form":1,"items":%d,"kind":"test","id":"r","commit":%q,"began":"b",`+
 		`"ended":"e","result":"pass","where":{"host":"local"}}`, len(j.good), madeAt())}, j.good...)
 	text := strings.Join(lines, "\n") + "\n"
 	for _, x := range []string{"1", "2", "3", "4", "a", "b", "c", "d"} {
 		text = strings.ReplaceAll(text, "@"+x, `"`+digestOf(x)+`"`)
 	}
-	r, err := proof.ReadRecord("acme", []byte(text))
+	return text
+}
+
+// recordFor is that record, read.
+func recordFor(t *testing.T, j side) *proof.Record {
+	t.Helper()
+	r, err := proof.ReadRecord("acme", []byte(recordText(j)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +259,7 @@ func TestARecordedJudgeUsesItsNames(t *testing.T) {
 	t.Parallel()
 	want := map[string][]string{
 		"schema": {"migrations", "queries"}, "store-port": {"floors"}, "crash-restart": {"workload"}, "restore": {"minimums"},
-		"design-parts": {"design"},
+		"design-parts": {"design"}, "one-folder": {"folder"},
 	}
 	for _, j := range proof.RecordedJudges() {
 		if got, ok := proof.RecordedUses(j.Name); !ok || !slices.Equal(got, want[j.Name]) {

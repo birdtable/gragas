@@ -122,10 +122,10 @@ func TestARunThatFetchesNamesGitInItsSettings(t *testing.T) {
 		fetches bool
 		want    string
 	}{
-		{"fetches", true, "version: 1\nprograms:\n  git: " + strconv.Quote(git) + "\n"},
-		{"does not fetch", false, "version: 1\n"},
+		{"fetches", true, `{"programs":{"git":` + strconv.Quote(git) + `},"version":1}` + "\n"},
+		{"does not fetch", false, `{"version":1}` + "\n"},
 	} {
-		file := filepath.Join(t.TempDir(), "settings.yaml")
+		file := filepath.Join(t.TempDir(), "settings.json")
 		if err := writeRunSettings(file, c.fetches); err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}

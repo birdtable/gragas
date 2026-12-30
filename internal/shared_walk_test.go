@@ -1,6 +1,6 @@
 package internal
 
-// The walk-fs row of gate/shared.yaml, held by plants (gates.plants.1): its
+// The walk-fs row of gate/shared.json, held by plants (gates.plants.1): its
 // ban fires in a package the row does not allow, and each package it allows
 // still walks an fs.FS itself (arch.shared.8).
 
@@ -25,7 +25,7 @@ func walkFSRow(t *testing.T) layers.Capability {
 	s, _ := sharedRegistry(t)
 	i := slices.IndexFunc(s.Rows, func(c layers.Capability) bool { return c.Name == "walk-fs" })
 	if i < 0 {
-		t.Fatal("gate/shared.yaml holds no walk-fs row")
+		t.Fatal("gate/shared.json holds no walk-fs row")
 	}
 	return s.Rows[i]
 }
@@ -80,7 +80,7 @@ func TestTheWalkFSRowAllowsOnlyPackagesThatWalk(t *testing.T) {
 	}
 	for _, a := range row.Allow {
 		if !walks[a.Package] {
-			t.Errorf("%s is allowed fs.WalkDir and no file of it calls it: take it out of the walk-fs row in gate/shared.yaml, and lower shared_allowances in gate/baselines.yaml", a.Package)
+			t.Errorf("%s is allowed fs.WalkDir and no file of it calls it: take it out of the walk-fs row in gate/shared.json, and lower shared_allowances in gate/baselines.yaml", a.Package)
 		}
 	}
 }

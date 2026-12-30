@@ -120,6 +120,9 @@ func (a adapter) fresh(ctx context.Context, tables []ddl.Table, checks []port.Ta
 			err = errors.Join(err, remove())
 		}
 	}()
+	if err := openable(dir); err != nil {
+		return nil, err
+	}
 	file := filepath.Join(dir, privateName)
 	if err := a.write(ctx, file, tables, checks, definitions, files); err != nil {
 		return nil, err

@@ -62,7 +62,8 @@ func TestTheReleaseGivesThePickerItsLayersAndTheSummaryItsCounts(t *testing.T) {
 
 // TestADryRunReadsTheReleaseIntoTheCacheAndWritesNothingUnderTheProject: the
 // plan's release is fetched into the releases cache and verified, the plan
-// says how many rules apply, and the project folder is as it was.
+// says how many rules apply and which a tag brings, and the project folder is
+// as it was.
 // Planted failure: a file written under the project, or no summary section.
 func TestADryRunReadsTheReleaseIntoTheCacheAndWritesNothingUnderTheProject(t *testing.T) {
 	t.Parallel()
@@ -81,7 +82,7 @@ func TestADryRunReadsTheReleaseIntoTheCacheAndWritesNothingUnderTheProject(t *te
 			lines = s.Lines
 		}
 	}
-	if want := "5 rules apply to the parts followed"; len(lines) != 4 || lines[0] != want {
+	if want := "5 rules apply to the parts followed"; len(lines) != 5 || lines[0] != want || lines[4] != "part:database brings: database.sql.1" {
 		t.Errorf("summary = %q, want it to open %q", strings.Join(lines, " | "), want)
 	}
 	if !strings.Contains(strings.Join(lines, " "), "2 are bound to a tool, which enforces them when the project runs it") || !strings.Contains(strings.Join(lines, " "), "3 are held only by review text") {

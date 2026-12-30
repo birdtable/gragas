@@ -1,0 +1,7 @@
+format: 3
+name: fixture-refused
+kind: base
+language: en
+licences: {rules: CC-BY-4.0, checker_code: Apache-2.0, presets: MIT}
+owners: [alex]
+governance: {contribution: open, decision_required: false, trial_releases: 1, review_days: 365}

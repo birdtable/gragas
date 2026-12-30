@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas check` fails on a line of your linter files that is weaker than a should or may rule, unless `.gragas/baseline.jsonl` records it or a `skip` covers it. A recorded weaker line is listed and fails nothing until it changes, a must rule's too, and so is a rule that is missing where the recorded lines are all of why. The record only shrinks. `gragas init` and `gragas upgrade` write it, and their plan says so. In a project that is already set up, `gragas upgrade` writes a missing record at the release you hold.
+time: 2026-12-30T02:50:00Z

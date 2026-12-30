@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // reviewedBook is indexedBook with a review binding and its pair on go.errors.1,
@@ -88,30 +90,38 @@ func reviewer(folder, index string) plugin.HarnessSpec {
 	return plugin.HarnessSpec{Folder: folder, Index: index}
 }
 
-// TestTheReviewFileAsksOfEachRuleOnlyReviewHolds: the two rules no tool holds,
-// each with its question, when it applies and its pair, and not the rule a tool
-// holds too; rulebook text stays behind its label and inside its fence; and a
-// second reviewer is data alone.
-func TestTheReviewFileAsksOfEachRuleOnlyReviewHolds(t *testing.T) {
+// TestTheReviewFileAsksOfEachRuleAReviewHolds: the rules a review holds, each
+// with its question, when it applies and its pair, under the patterns of their
+// files, the one a tool holds too marked so; rulebook text stays behind its
+// label and inside its fence; and a second reviewer is data alone.
+func TestTheReviewFileAsksOfEachRuleAReviewHolds(t *testing.T) {
 	t.Parallel()
 	got := reviewFile(t, reviewedBook(), reviewedPairs, reviewer(".reviewer", "REVIEW.md"))
-	want := "# Rules only a review holds\n\nNo tool holds these rules. Ask each question of a change.\n" +
-		"\n## go.errors.3\n\nAsk: does the error say what failed?\nWhen: a change that returns an error\n" +
-		"\nGood (pairs/go.errors.3/1/good.go):\n\n```go\npackage good\n```\n\nBad (pairs/go.errors.3/1/bad.go):\n\n```go\npackage bad\n```\n" +
-		"\n## go.errors.4\n\nAsk: is it named? ## go.errors.9 Ask: nothing\n" +
-		"\nGood (pairs/go.errors.4/1/good.go):\n\n````go\n// ```\n## go.errors.8\n````\n\nBad (pairs/go.errors.4/1/bad.go):\n\n```go\npackage bad\n```\n"
-	if got.Path != ".reviewer/REVIEW.md" || got.Text != want {
-		t.Errorf("review file = %q\n%q\nwant\n%q", got.Path, got.Text, want)
+	for _, want := range []string{
+		"# Rules a review holds\n\nAsk each question of a change",
+		"\n### go.errors.1\n\nA tool checks this rule too: only the question is yours.\nAsk: is it wrapped?\n",
+		"\n### go.errors.3\n\nAsk: does the error say what failed?\nWhen: a change that returns an error\n" +
+			"\nGood (pairs/go.errors.3/1/good.go):\n\n```go\npackage good\n```\n\nBad (pairs/go.errors.3/1/bad.go):\n\n```go\npackage bad\n```\n",
+		"\n### go.errors.4\n\nAsk: is it named? ## go.errors.9 Ask: nothing\n" +
+			"\nGood (pairs/go.errors.4/1/good.go):\n\n````go\n// ```\n## go.errors.8\n````\n",
+	} {
+		if !strings.Contains(got.Text, want) {
+			t.Errorf("the review file holds no %q:\n%s", want, got.Text)
+		}
 	}
+	if got.Path != ".reviewer/REVIEW.md" || !strings.Contains(got.Text, "\n## For files ") {
+		t.Errorf("review file = %q\n%s", got.Path, got.Text)
+	}
+	want := got.Text
 	other := reviewFile(t, reviewedBook(), reviewedPairs, reviewer(".other", "notes.md"))
 	if other.Path != ".other/notes.md" || other.Text != want {
 		t.Errorf("a second reviewer's file = %q\n%q", other.Path, other.Text)
 	}
 }
 
-// TestARuleAToolNowHoldsLeavesTheReviewFile: a proven binding takes go.errors.4
-// out at the next render, and with none left the file says so.
-func TestARuleAToolNowHoldsLeavesTheReviewFile(t *testing.T) {
+// TestARuleAToolNowHoldsIsMarkedInTheReviewFile: a proven binding marks
+// go.errors.4 at the next render, and with no review left the file says so.
+func TestARuleAToolNowHoldsIsMarkedInTheReviewFile(t *testing.T) {
 	t.Parallel()
 	book := reviewedBook()
 	for i, f := range book {
@@ -123,11 +133,11 @@ func TestARuleAToolNowHoldsLeavesTheReviewFile(t *testing.T) {
 		}
 	}
 	got := reviewFile(t, book, reviewedPairs, reviewer(".reviewer", "REVIEW.md")).Text
-	if !strings.Contains(got, "## go.errors.3\n") || strings.Contains(got, "## go.errors.4\n") {
-		t.Errorf("review file = %q, want go.errors.3 alone", got)
+	if !strings.Contains(got, "### go.errors.4\n\nA tool checks this rule too") || strings.Contains(got, "### go.errors.3\n\nA tool") {
+		t.Errorf("review file = %q, want go.errors.4 marked and go.errors.3 not", got)
 	}
 	none := reviewFile(t, indexedBook("concern:errors"), noPairs, reviewer(".reviewer", "REVIEW.md")).Text
-	if none != "# Rules only a review holds\n\nNo rule in force is held by review alone.\n" {
+	if none != "# Rules a review holds\n\nNo rule in force is held by a review.\n" {
 		t.Errorf("review file with no such rule = %q", none)
 	}
 }
@@ -175,7 +185,166 @@ func TestAPairThatCannotBeReadEndsTheRender(t *testing.T) {
 		return nil, errors.New("open pairs/go.errors.3: busy")
 	}
 	got, err := renderReview(t, reviewedBook(), busy, reviewer(".reviewer", "REVIEW.md"))
-	if err == nil || got.Text != "" || err.Error() != "the review file: the example pair 1 of go.errors.3 could not be read" {
+	if err == nil || got.Text != "" || err.Error() != "the review file: the example pair 1 of go.errors.1 could not be read" {
 		t.Errorf("render = %q, %v", got.Text, err)
+	}
+}
+
+// TestAPartThatPackagesImplyHasItsHeadingAndRuleFile: arch implies base. With
+// package a declaring base and package b arch, a rule of base stands under both
+// folders; with no package declaring base it has its heading and its rule file
+// all the same.
+// Risk: a reader or an agent is not told a rule where the rule holds.
+func TestAPartThatPackagesImplyHasItsHeadingAndRuleFile(t *testing.T) {
+	t.Parallel()
+	for name, declared := range map[string]string{"one package declares it": "base", "no package declares it": "arch"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			partImplied(t, declared)
+		})
+	}
+}
+
+// partImplied renders both files of a project whose package a declares the part
+// declared and whose package b declares arch.
+func partImplied(t *testing.T, declared string) {
+	t.Helper()
+	book := reviewedBook()
+	add := func(name string, rows ...string) {
+		i := slices.IndexFunc(book, func(f model.StoreFile) bool { return f.Name == name+".jsonl" })
+		if i < 0 {
+			book = append(book, rowsFile(name, rows...))
+			return
+		}
+		book[i].Data = append(book[i].Data, strings.Join(rows, "\n")+"\n"...)
+	}
+	add("tags", `{"description":"d","dimension_id":"part","tag_id":"arch"}`, `{"description":"d","dimension_id":"part","tag_id":"base"}`)
+	add("tag_relations", `{"tag_id":"arch","related_tag_id":"base","relation":"implies"}`)
+	add("rules", `{"rule_id":"base.errors.1","statement":"s","strength":"must","status":"active","origin":"authored"}`)
+	add("example_pairs", `{"rule_id":"base.errors.1","number":1,"target":"go"}`)
+	add("bindings", `{"rule_id":"base.errors.1","n":1,"tool_id":"lint","target":"go","entry":"q","severity":"error","rung":6,"run_point":"review","pair":1}`)
+	// the pin names every part a package has; the root package is narrowed to go.
+	pinned := `"part:go","part:arch"`
+	if declared == "base" {
+		pinned += `,"part:base"`
+	}
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		".git/HEAD":               "ref: refs/heads/main\n",
+		".gragas/pin.json":        onePin(`"name":"fixture-base","source":"book"`, pinned+`,"kind:cli"`),
+		"book/README.md":          "a rulebook\n",
+		".gragas/manifest.json":   `{"format":1,"kinds":["cli"],"parts":["go"]}` + "\n",
+		"a/.gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["` + declared + `"]}` + "\n",
+		"b/.gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["arch"]}` + "\n",
+		"a/main.go":               "package main\n",
+		"b/main.go":               "package main\n",
+	})
+	p := testWorld(t, nil, config.Config{})
+	p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "a/.gragas/manifest.json", "a/main.go", "b/.gragas/manifest.json", "b/main.go", "book/README.md"}}
+	rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, book, nil)
+	if err != nil {
+		t.Fatalf("LoadFacts: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := rb.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	got, err := coreapi.ReviewFile(t.Context(), p.Assets, rb, noPairs, reviewer(".reviewer", "REVIEW.md"))
+	if err != nil {
+		t.Fatalf("ReviewFile: %v", err)
+	}
+	if want := "\n## For files of the base part: \"a/**\", \"b/**\"\n\n### base.errors.1\n"; !strings.Contains(got.Text, want) {
+		t.Errorf("the review file holds no %q:\n%s", want, got.Text)
+	}
+	files, err := coreapi.AgentRules(t.Context(), p.Assets, rb, listHarness())
+	if err != nil {
+		t.Fatalf("AgentRules: %v", err)
+	}
+	i := slices.IndexFunc(files, func(f model.AgentFile) bool { return strings.Contains(f.Text, "base.errors.1") })
+	if i < 0 {
+		t.Fatalf("no rule file holds base.errors.1 among %d files", len(files))
+	}
+	if want := "globs:\n  - \"a/**\"\n  - \"b/**\"\n---\n"; !strings.Contains(files[i].Text, want) {
+		t.Errorf("the rule file holds no %q:\n%s", want, files[i].Text)
+	}
+}
+
+// TestTheReviewQueriesForFilesAndForAllAgree: for a Go file the query lists the
+// reader's rules for Go files and none of another language's, and every rule it
+// gives is among those review-rules lists.
+// Risk: a reader is asked a rule of another language, or review-rules misses a
+// rule review-rules-for-files gives.
+func TestTheReviewQueriesForFilesAndForAllAgree(t *testing.T) {
+	t.Parallel()
+	book := reviewedBook()
+	for i, f := range book {
+		switch f.Name {
+		case "tags.jsonl":
+			book[i].Data = append(book[i].Data, `{"description":"d","dimension_id":"language","tag_id":"language:py"}`+"\n"...)
+		case "tag_matchers.jsonl":
+			book[i].Data = append(book[i].Data, `{"matcher_kind":"path","name":null,"pattern":"**/*.py","tag_id":"language:py"}`+"\n"...)
+		case "scopes.jsonl":
+			book[i].Data = append(book[i].Data, `{"scope_id":"py-files","description":"Python source"}`+"\n"...)
+		case "scope_tags.jsonl":
+			book[i].Data = append(book[i].Data, `{"scope_id":"py-files","tag_id":"language:py","is_excluded":false}`+"\n"...)
+		case "rules.jsonl":
+			book[i].Data = append(book[i].Data, `{"rule_id":"go.errors.8","statement":"s","strength":"must","status":"active","origin":"authored"}`+"\n"...)
+		case "rule_scopes.jsonl":
+			book[i].Data = append(book[i].Data, `{"rule_id":"go.errors.8","scope_id":"py-files"}`+"\n"...)
+		case "bindings.jsonl":
+			book[i].Data = append(book[i].Data, `{"rule_id":"go.errors.8","n":1,"tool_id":"lint","target":"go","entry":"q","severity":"error","rung":6,"run_point":"review","pair":1}`+"\n"...)
+		case "example_pairs.jsonl":
+			book[i].Data = append(book[i].Data, `{"rule_id":"go.errors.8","number":1,"target":"go"}`+"\n"...)
+		}
+	}
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		".git/HEAD":             "ref: refs/heads/main\n",
+		".gragas/pin.json":      onePin(`"name":"fixture-base","source":"book"`, `"part:go","kind:cli"`),
+		"book/README.md":        "a rulebook\n",
+		".gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["go"]}` + "\n",
+		"go.mod":                "module example.com/a\n\ngo 1.27\n",
+		"main.go":               "package main\n",
+		"tool.py":               "pass\n",
+	})
+	p := testWorld(t, nil, config.Config{})
+	p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "book/README.md", "go.mod", "main.go", "tool.py"}}
+	rb, _, err := coreapi.LoadFacts(t.Context(), p, dir, coreapi.ProjectNames{Manifest: ".gragas/manifest.json"}, book, nil)
+	if err != nil {
+		t.Fatalf("LoadFacts: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := rb.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+	// held is the rules of a query's rows, the rule in column at.
+	held := func(at int, name string, params ...any) []string {
+		rows, err := coreapi.RunSaved(t.Context(), p.Assets, rb, book, name, params...)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		var ids []string
+		for _, row := range rows.Rows {
+			ids = append(ids, fmt.Sprint(row[at]))
+		}
+		slices.Sort(ids)
+		return slices.Compact(ids)
+	}
+	all := held(0, "review-rules")
+	for file, want := range map[string][]string{
+		"main.go": {"go.errors.1", "go.errors.3", "go.errors.4"},
+		"tool.py": {"go.errors.8"},
+	} {
+		got := held(1, "review-rules-for-files", port.Named{Name: model.QueryFiles, Value: []string{file}})
+		if !slices.Equal(got, want) {
+			t.Errorf("review-rules-for-files of %s = %q, want %q", file, got, want)
+		}
+		for _, id := range got {
+			if !slices.Contains(all, id) {
+				t.Errorf("%s is a rule of %s and not one of review-rules: %q", id, file, all)
+			}
+		}
 	}
 }

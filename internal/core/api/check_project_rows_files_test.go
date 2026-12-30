@@ -15,7 +15,7 @@ func rowsNaming(rule string, paths ...string) string {
 	for i, p := range paths {
 		out += "  - {id: r" + string(rune('a'+i)) + ", rule: " + rule + ", path: " + p + `, expires: "2099-01-01"}` + "\n"
 	}
-	return out
+	return jsonLine(out)
 }
 
 // TestTheCheckClearsARuleFilesEntryByRowsThatCoverIt: an entry kept in a rule
@@ -44,7 +44,7 @@ func TestTheCheckClearsARuleFilesEntryByRowsThatCoverIt(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{rowsFile: rowsNaming("go.errors.1", c.paths...)}
 			maps.Copy(files, c.files)
-			got := astGrepCheckOf(t, goRules(evalRule), files)
+			got := astGrepCheckOf(t, goRules(evalRule()), files)
 			findings, _ := astGrepSays(got)
 			if (len(findings) == 0) != c.cleared {
 				t.Errorf("findings = %q", findings)

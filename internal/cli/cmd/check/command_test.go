@@ -56,6 +56,10 @@ type inBook struct {
 	projectAsked *bool
 	// point is the run point the check was told
 	point *model.RunPoint
+	// ci is whether it was told --ci
+	ci *bool
+	// failOn is the kinds it was told to end on
+	failOn *[]model.GateKind
 }
 
 func (s inBook) JSON() bool                                  { return s.json }
@@ -65,10 +69,11 @@ func (s inBook) Encoded(doc []byte)                          { *s.encoded = doc 
 func (s inBook) Build() kit.Build                            { return kit.Build{} }
 func (s inBook) Exit(int) error                              { return nil }
 func (s inBook) End(e kit.Ending) int                        { *s.ended = e; return 0 }
+func (s inBook) TryRulebook(string)                          {}
 func (s inBook) HoldsRulebook(context.Context) (bool, error) { return s.here, nil }
 func (s inBook) HoldsPin(context.Context) (bool, error)      { return s.pinned, nil }
-func (s inBook) CheckProject(_ context.Context, at model.RunPoint) (model.ProjectCheck, *model.Refusal, error) {
-	*s.projectAsked, *s.point = true, at
+func (s inBook) CheckProject(_ context.Context, run kit.CheckRun) (model.ProjectCheck, *model.Refusal, error) {
+	*s.projectAsked, *s.point, *s.ci, *s.failOn = true, run.At, run.CI, run.FailOn
 	return s.project, s.projectRef, s.projectErr
 }
 func (s inBook) CheckRulebook(context.Context) (model.RulebookCheck, *model.Refusal, error) {
@@ -78,7 +83,7 @@ func (s inBook) CheckRulebook(context.Context) (model.RulebookCheck, *model.Refu
 
 // newInBook is an inBook whose rulebook's check answers with nothing found.
 func newInBook() inBook {
-	return inBook{asked: new(bool), ended: &kit.Ending{}, written: new(any), encoded: new([]byte), projectAsked: new(bool), point: new(model.RunPoint)}
+	return inBook{asked: new(bool), ended: &kit.Ending{}, written: new(any), encoded: new([]byte), projectAsked: new(bool), point: new(model.RunPoint), ci: new(bool), failOn: new([]model.GateKind)}
 }
 
 // runCheck runs check over s with args.
@@ -106,6 +111,38 @@ func TestAFolderWithNoOneRulebookAndNoPinIsRefused(t *testing.T) {
 		e := *s.ended
 		if !*s.asked || e.Word != model.Refused || e.Next != "gragas init" || !strings.Contains(e.What, "check reads a rulebook, or a project below a .gragas/pin.json") {
 			t.Errorf("%s: rulebook asked %t, ended %+v; want refused naming what check reads, and gragas init", name, *s.asked, e)
+		}
+	}
+}
+
+// TestAListAskedForWronglyIsAUsageErrorAndChecksNothing: --since without
+// --list, and --list with --sarif or --try-rulebook, end on usage with what is
+// wrong; --list alone and with --since run the check. Risk: a comparison asked
+// for that the run leaves out without a word, or the list of a folder nobody
+// released that passes for the release's.
+func TestAListAskedForWronglyIsAUsageErrorAndChecksNothing(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		args  []string
+		sarif bool
+		wrong string
+	}{
+		{[]string{"--since", "HEAD"}, false, "--since is used with --list"},
+		{[]string{"--since", "HEAD"}, true, "--since is used with --list"},
+		{[]string{"--list"}, true, "--list has no --sarif form"},
+		{[]string{"--list", "--since", "HEAD"}, true, "--list has no --sarif form"},
+		{[]string{"--list", "--try-rulebook", "../book"}, false, "--list is of the pinned release: it is not used with --try-rulebook"},
+		{[]string{"--list", "--since", "HEAD", "--try-rulebook", "../book"}, false, "--list is of the pinned release: it is not used with --try-rulebook"},
+		{[]string{"--try-rulebook", "../book"}, false, ""},
+		{[]string{"--list"}, false, ""},
+		{[]string{"--list", "--since", "HEAD"}, false, ""},
+	} {
+		s := newInBook()
+		s.pinned, s.sarif = true, c.sarif
+		runCheck(t, s, c.args...)
+		e := *s.ended
+		if *s.projectAsked != (c.wrong == "") || (e.Word == model.Usage) != (c.wrong != "") || c.wrong != "" && e.What != c.wrong {
+			t.Errorf("%q, SARIF %t: project asked %t, ended %+v; want %q", c.args, c.sarif, *s.projectAsked, e, c.wrong)
 		}
 	}
 }
@@ -327,6 +364,70 @@ func TestAPluginRowsNextLine(t *testing.T) {
 		runCheck(t, s)
 		if e := *s.ended; e.Word != model.NotReady || e.Next != c.next {
 			t.Errorf("%s ended %+v; want not ready on %s", name, e, c.next)
+		}
+	}
+}
+
+// TestCheckRefusesAnEmptyRulebookFolder: --try-rulebook given an empty path is
+// a usage error, never a run by the pinned release.
+//
+// Risk: an unset variable, and the release read without a word. Planted: the
+// empty path taken as no flag.
+func TestCheckRefusesAnEmptyRulebookFolder(t *testing.T) {
+	t.Parallel()
+	s := newInBook()
+	s.pinned = true
+	runCheck(t, s, "--try-rulebook", "")
+	if s.ended.Word != model.Usage || s.ended.What != kit.RulebookEmpty || *s.asked || *s.projectAsked {
+		t.Errorf("ended %+v, asked %t %t, want the usage error and no run", *s.ended, *s.asked, *s.projectAsked)
+	}
+}
+
+// adapterRefusal is a refusal of an adapter: its methods, and whether it says
+// of itself that the machine is not ready.
+type adapterRefusal struct {
+	model.Refusal
+	own bool
+}
+
+func (e *adapterRefusal) Error() string        { return e.Observed() }
+func (e *adapterRefusal) Is(target error) bool { return e.own && target == coreapi.ErrNotReady }
+
+// TestOnlyARefusalThatIsNotReadyItselfGivesTheEnding: a refusal that itself
+// matches ErrNotReady ends check in its own words with its step. One that
+// another error calls not ready is a cause alone: the run ends not ready in the
+// words of the whole error, which name the release and are the ones a mask was
+// held to. Risk: a check ends refused where it was not ready, names no release,
+// or prints the words a mask hid. Planted: notReady taking any refusal the
+// error holds.
+func TestOnlyARefusalThatIsNotReadyItselfGivesTheEnding(t *testing.T) {
+	t.Parallel()
+	refusal := func(w model.Word, own bool) error {
+		r, err := model.NewRefusal(w, "seen", nil, "mend it")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &adapterRefusal{r, own}
+	}
+	held := fmt.Errorf("%w: the release 1.0.0 of rules: %w", coreapi.ErrNotReady, refusal(model.Refused, false))
+	for name, c := range map[string]struct {
+		err  error
+		what string
+		step bool
+	}{
+		"its own":             {fmt.Errorf("load: %w", refusal(model.NotReady, true)), "seen", true},
+		"a refused cause":     {held, held.Error(), false},
+		"a not ready cause":   {fmt.Errorf("%w: the release: %w", coreapi.ErrNotReady, refusal(model.NotReady, false)), "not ready: the release: seen", false},
+		"no refusal anywhere": {fmt.Errorf("%w: the release", coreapi.ErrNotReady), "not ready: the release", false},
+	} {
+		book, project := newInBook(), newInBook()
+		book.here, book.err = true, c.err
+		project.pinned, project.projectErr = true, c.err
+		for where, s := range map[string]inBook{"a rulebook": book, "a project": project} {
+			runCheck(t, s)
+			if e := *s.ended; e.Word != model.NotReady || e.What != c.what || slices.Equal(e.Steps, []string{"mend it"}) != c.step {
+				t.Errorf("%s, %s: ended %+v; want not ready, %q, the step %t", where, name, e, c.what, c.step)
+			}
 		}
 	}
 }

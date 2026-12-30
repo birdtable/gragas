@@ -291,8 +291,8 @@ overrides: |
         - path: ^internal/(port/contracttest/sandbox|core/contract/deprecated)\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
-        # The audit's extension and the link check read slash paths of the tracked tree.
-        - path: ^internal/core/(audit/extend|link/checkers)\.go$
+        # The audit's extension reads slash paths of the tracked tree.
+        - path: ^internal/core/audit/extend\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
         # The tool adapter judges the slash paths of a package's files and of a script's interpreter chain.
@@ -409,5 +409,5 @@ overrides: |
         # go.cycle.2, tests.runners.4: the packages whose tests still run one at a
         # time, as gate/serial-packages.txt lists them; the list only shrinks, and
         # TestTheSerialPackagesAreTheLintsExclusion holds the two together.
-        - path: ^(cmd/gragas-dev|cmd/gragas-new|cmd/gragas-release|internal|internal/core/link|internal/dev/gate|internal/dev/generate|internal/host/fs|internal/host/git|internal/host/term|internal/journeys|internal/ordered)/[^/]+_test\.go$
+        - path: ^(cmd/gragas-dev|cmd/gragas-new|cmd/gragas-release|internal|internal/dev/gate|internal/dev/generate|internal/host/fs|internal/host/git|internal/host/term|internal/journeys|internal/ordered)/[^/]+_test\.go$
           linters: [paralleltest, tparallel]

@@ -1,0 +1,11 @@
+kind: Changed
+body: >-
+  The plan of `gragas upgrade` that gives the lock its first `gragas` row reads
+  the project's CI files and says of them what `gragas init` says: the line
+  `gragas check --ci` and where it goes, the lines that put node first on PATH
+  where a tool runs as node, the whole GitHub workflow or its job, the step that
+  spoils the line, and each file that runs `gragas check` without `--ci`. A
+  project whose CI has the line gets no line and no workflow. The project's
+  document under `--json` holds the same in `ci_lines`, `files`, `plain`,
+  `unjudged` and `spoiled`, beside `lines`.
+time: 2026-12-28T13:40:00.000000000Z

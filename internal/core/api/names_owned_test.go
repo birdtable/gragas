@@ -15,10 +15,9 @@ import (
 // that is read finds it, and its root.
 func namesBook(t *testing.T) (*porttest.World, model.Root) {
 	t.Helper()
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json")
-	rules := strings.Replace(bookRules, "Wrap an error.", "Ask alex before you wrap an error.", 1)
-	return w, w.Seed("repo", map[string]string{"rulebook.yaml": bookIdentity, "structure.yaml": bookStructure, "language/go/rules/errors.yaml": rules})
+	return w, w.Seed("repo", tableBook("", func(b *model.Book) { b.Rules[0].Statement = "Ask alex before you wrap an error." }))
 }
 
 // TestANamesFileAnotherAccountCanWriteIsRefused: a list the owned read

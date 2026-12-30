@@ -75,6 +75,11 @@ func linterPinned(t *testing.T, part string, files map[string]string, prose bool
 	ts := layer.Parts[0]
 	ts.Slug, ts.Name = "ts", "ts"
 	layer.Parts = append(layer.Parts, ts)
+	if part == "supply" {
+		also := ts
+		also.Slug, also.Name = part, part
+		layer.Parts = append(layer.Parts, also)
+	}
 	if prose {
 		other := slices.IndexFunc(doc.Rules, func(r model.Rule) bool { return r.ID == byProse })
 		if other < 0 {

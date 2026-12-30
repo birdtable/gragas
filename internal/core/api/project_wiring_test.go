@@ -59,7 +59,7 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<git -c core.quotePath=false diff --cached --name-only --relative --diff-filter=ACMR> | line<gragas query rules-for-files --files-from - --hook>", Where: rulesSays, Optional: true},
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<gragas check>", Where: "the pre-commit hook"},
 		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: "line<gragas check>", Where: "the pre-push hook"},
-		{Kind: model.WiringCI, Text: "line<gragas check>", Where: "one step of your CI, after the install"},
+		{Kind: model.WiringCI, Text: "line<gragas check --ci>", Where: "one step of your CI, after the install"},
 		{Kind: model.WiringPointer, Text: coreapi.PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
 		{Kind: model.WiringIgnore, Text: ".gragas/state.json", Where: ".gitignore"},
 		{Kind: model.WiringIgnore, Text: ".gragas/holds.json", Where: ".gitignore"},
@@ -157,7 +157,7 @@ func TestAShellThatGivesNoLineForTheInstallStepGetsItInWords(t *testing.T) {
 	if l := got.Lines[0]; l.Kind != model.WiringInstall || l.Text != want {
 		t.Errorf("install line = %+v; want its words %s", l, want)
 	}
-	if l := unscripted(t, got.Lines)[3]; l.Text != "line<gragas check>" {
+	if l := unscripted(t, got.Lines)[3]; l.Text != "line<gragas check --ci>" {
 		t.Errorf("a gragas line = %+v; want the maker's", l)
 	}
 }
@@ -226,13 +226,16 @@ func TestThePointerLineNamesTheFourCommands(t *testing.T) {
 func TestAnInstallIntoTheProjectSaysGragasNeedsOneOutside(t *testing.T) {
 	t.Parallel()
 	const outside = "a shell in the project, run once, to get tool-a for your own runs. gragas starts no program below the project: install one outside it too, and name it under tool-paths in the settings file or in the tools file"
+	named := outside + " /cfg/tools.yaml, which starts with version: 1 and names it under tools as <tool>@<version>: <the program's path>"
 	for name, c := range map[string]struct {
 		grant plugin.Program
 		want  string
+		file  string
 	}{
-		"a script's manifest in the project": {plugin.Program{Script: &plugin.ProgramScript{ID: "tool-a", Manifest: "node_modules/tool-a/package.json"}}, outside},
-		"a path in the project":              {plugin.Program{At: &plugin.ProgramAt{ID: "tool-a", Path: "node_modules/.bin/tool-a"}}, outside},
-		"found on the machine alone":         {plugin.Program{Found: &plugin.ProgramFound{ID: "tool-a"}}, "a shell, run once, to get tool-a"},
+		"this machine's tools file is named": {grant: plugin.Program{At: &plugin.ProgramAt{ID: "tool-a", Path: "node_modules/.bin/tool-a"}}, want: named, file: "/cfg/tools.yaml"},
+		"a script's manifest in the project": {plugin.Program{Script: &plugin.ProgramScript{ID: "tool-a", Manifest: "node_modules/tool-a/package.json"}}, outside, ""},
+		"a path in the project":              {plugin.Program{At: &plugin.ProgramAt{ID: "tool-a", Path: "node_modules/.bin/tool-a"}}, outside, ""},
+		"found on the machine alone":         {plugin.Program{Found: &plugin.ProgramFound{ID: "tool-a"}}, "a shell, run once, to get tool-a", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -242,7 +245,7 @@ func TestAnInstallIntoTheProjectSaysGragasNeedsOneOutside(t *testing.T) {
 			p.Facts.Programs = []plugin.Program{c.grant}
 			w.PluginsOf().Install(string(root), model.PluginRef{Name: "tool-a", Version: "1.0.0"}, p)
 			got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
-				Root: root, Tools: []string{"tool-a"}, Ignore: ".gragas/state.yaml", Line: markedLine,
+				Root: root, Tools: []string{"tool-a"}, Ignore: ".gragas/state.yaml", Line: markedLine, ToolsFile: c.file,
 			}))
 			if err != nil {
 				t.Fatal(err)

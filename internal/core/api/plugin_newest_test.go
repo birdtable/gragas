@@ -37,6 +37,9 @@ func aLint(w *porttest.World, root model.Root, version, serves string) *porttest
 
 // choices is every path that chooses the plugin of a tool: the world it reads,
 // whose tested set names lint-a 2.5.0, and the read.
+// testedBook states the tested set the plugins are chosen by.
+func testedBook(b *model.Book) { b.Identity.Tested = testedIdentity("0.1.0").Tested }
+
 func choices() map[string]struct {
 	world func(*testing.T) (*porttest.World, model.Root)
 	read  func(context.Context, port.Ports, model.Root) error
@@ -56,17 +59,14 @@ func choices() map[string]struct {
 		}},
 		"listing": {func(t *testing.T) (*porttest.World, model.Root) {
 			t.Helper()
-			return listWorld(t, boundBook("    - {name: lint-a, version: 2.5.0}\n"))
+			return toolsWorld(t, boundTables(t, model.Version{Name: "lint-a", Version: "2.5.0"}))
 		}, func(ctx context.Context, p port.Ports, root model.Root) error {
 			_, err := coreapi.ListTools(ctx, p, root)
 			return err
 		}},
 		"preset": {func(t *testing.T) (*porttest.World, model.Root) {
 			t.Helper()
-			return presetWorldNoPlugin(t, presetRulesActive(), map[string]string{
-				"book/rulebook.yaml":                 bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n  min_engine: 0.1.0\n",
-				"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
-			})
+			return presetWorldNoPlugin(t, presetRulesActive(), nil, testedBook)
 		}, func(ctx context.Context, p port.Ports, root model.Root) error {
 			_, _, err := coreapi.Preset(ctx, p, changeAsk(root, "gragas preset"))
 			return err

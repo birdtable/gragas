@@ -15,18 +15,19 @@ import (
 
 // handBook is valueBook with a fifth rule binding lint-h, and the identity
 // listing listed as the tools whose presets are hand-written.
-func handBook(listed string) map[string]string {
-	files := valueBook()
-	files["language/go/rules/errors.yaml"] += `  - id: go.errors.5
-    statement: Keep the changelog.
-    strength: should
-    status: active
-    origin: authored
-    bindings:
-      - {tool: lint-h, target: config, key: entry, value: kept, severity: warning, rung: 1, run_point: commit}
-`
-	files["rulebook.yaml"] += "hand_written_presets: [" + listed + "]\n"
-	return files
+func handBook(listed ...string) map[string]string {
+	return handBookWith(func(*model.Book) {}, listed...)
+}
+
+// handBookWith is handBook changed by edit.
+func handBookWith(edit func(*model.Book), listed ...string) map[string]string {
+	return valueBook(func(b *model.Book) {
+		b.Rules = append(b.Rules, model.Rule{
+			ID: "go.errors.5", Statement: "Keep the changelog.", Strength: model.Should, Status: model.Active, Origin: model.Authored,
+			Bindings: []model.Binding{{Tool: "lint-h", Target: model.TargetConfig, Key: "entry", Value: "kept", Severity: model.SeverityWarning, Rung: 1, RunPoint: model.RunCommit}},
+		})
+		b.Identity.HandWrittenPresets = listed
+	}, edit)
 }
 
 // validated is the findings Validate gives of the book at root, as messages.
@@ -50,7 +51,7 @@ func validated(t *testing.T, w *porttest.World, root model.Root) []string {
 // ends the read on lint-a unserved.
 func TestAListedToolIsRankedByNoPluginAndEndsNothingNotReady(t *testing.T) {
 	t.Parallel()
-	w, root := listWorld(t, handBook("lint-a, lint-h"))
+	w, root := listWorld(t, handBook("lint-a", "lint-h"))
 	other, asked := ranking(w, root, plugin.WordSame)
 	other.Facts.Tool = "lint-z"
 	if got := validated(t, w, root); len(got) != 0 {
@@ -72,7 +73,7 @@ func TestAListedToolIsRankedByNoPluginAndEndsNothingNotReady(t *testing.T) {
 // no plugin, which finds nothing.
 func TestAListedToolAPluginServesIsAFinding(t *testing.T) {
 	t.Parallel()
-	w, root := listWorld(t, handBook("lint-a, lint-h"))
+	w, root := listWorld(t, handBook("lint-a", "lint-h"))
 	_, asked := ranking(w, root, plugin.WordSame)
 	want := "hand_written_presets lists lint-a, which the installed plugin a-lint 1.0.0 serves"
 	if got := validated(t, w, root); !slices.Equal(got, []string{want}) {
@@ -111,14 +112,14 @@ func TestAnUnlistedToolNoPluginServesStillEndsNotReady(t *testing.T) {
 // bindings, which finds nothing.
 func TestAListedToolNoActiveOrTrialRuleBindsIsAFinding(t *testing.T) {
 	t.Parallel()
-	w, root := listWorld(t, handBook("lint-a, lint-h, lint-q"))
+	w, root := listWorld(t, handBook("lint-a", "lint-h", "lint-q"))
 	want := "hand_written_presets lists lint-q, which no active or trial rule binds"
 	got := validated(t, w, root)
 	if !slices.Equal(got, []string{want}) {
 		t.Fatalf("findings %q; want %q", got, want)
 	}
 	v, err := coreapi.Validate(context.Background(), w.Ports(), root, "")
-	if err != nil || len(v.Findings) != 1 || v.Findings[0].File != "rulebook.yaml" ||
+	if err != nil || len(v.Findings) != 1 || v.Findings[0].File != "rulebook.json" ||
 		!strings.Contains(v.Findings[0].Msg+v.Findings[0].Fix, "take lint-q off hand_written_presets") {
 		t.Errorf("the finding = %+v, %v; want it on rulebook.yaml with the fix", v.Findings, err)
 	}

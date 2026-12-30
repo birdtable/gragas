@@ -1,10 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "gate/exemptions.yaml: one format for every exception (gates.exemptions.2, gates.exemptions.4)",
+  "title": "gate/exemptions.json: one format for every exception (gates.exemptions.2, gates.exemptions.4)",
   "type": "object",
   "additionalProperties": false,
   "required": ["exemptions"],
   "properties": {
+    "$comment": {"type": "string"},
     "exemptions": {
       "type": "array",
       "minItems": 1,

@@ -10,9 +10,9 @@ import (
 // readText is a text that was read, and the file it stands in.
 type readText struct{ at, text string }
 
-// namedIn is the file in which what was read names the script p, "" for none. A
+// namedIn is the file in which a text of kept names the script p, "" for none. A
 // call written in a way the check does not follow still names what it calls.
-func (r *reach) namedIn(p string) string {
+func namedIn(kept []readText, p string) string {
 	base := path.Base(p)
 	names := []string{regexp.QuoteMeta(base)}
 	// an import leaves these endings out, or writes another one
@@ -24,12 +24,17 @@ func (r *reach) namedIn(p string) string {
 	if base == "__init__.py" || base == "__main__.py" || ext == ".go" {
 		names = append(names, regexp.QuoteMeta(path.Base(path.Dir(p))))
 	}
-	word := regexp.MustCompile(`(?:^|[^\w-])(?:` + strings.Join(names, "|") + `)(?:$|[^\w-])`)
-	i := slices.IndexFunc(r.kept, func(k readText) bool { return word.MatchString(k.text) })
+	word := wordOf(names)
+	i := slices.IndexFunc(kept, func(k readText) bool { return word.MatchString(k.text) })
 	if i < 0 {
 		return ""
 	}
-	return r.kept[i].at
+	return kept[i].at
+}
+
+// wordOf matches any of names, each a pattern, where it stands as a whole word.
+func wordOf(names []string) *regexp.Regexp {
+	return regexp.MustCompile(`(?:^|[^\w-])(?:` + strings.Join(names, "|") + `)(?:$|[^\w-])`)
 }
 
 // signed is one command of a text, with the sign that ends it, 0 for the last.

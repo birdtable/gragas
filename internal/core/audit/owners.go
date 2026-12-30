@@ -7,7 +7,7 @@ import (
 	"github.com/birdtable/gragas/internal/sharedrow"
 )
 
-// SharedOwner is a row of the shared registry (gate/shared.yaml) whose ban
+// SharedOwner is a row of the shared registry (gate/shared.json) whose ban
 // the lint config renders with an exclusion for the row's owner: the row's
 // name and its owner package. Only a row that is banned and bans a call has
 // one.

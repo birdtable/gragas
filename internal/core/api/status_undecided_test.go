@@ -10,24 +10,34 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// undecidedProject is a pin and a package that name no kind, over a book with
-// an active and a proposed rule that depend on one.
+// undecidedBook is a book with an active and a proposed rule that depend on a
+// kind: go.errors.4 scoped to cli and daemon and exempt for a library,
+// go.errors.5 scoped to cli.
+func undecidedBook(b *model.Book) {
+	gate := []model.Binding{{Tool: "task", Target: model.TargetConfig, Key: "gate", Severity: model.SeverityError, RunPoint: model.RunPush}}
+	b.Structure.Kinds = []model.ProgramKind{{Slug: "cli", Name: "CLI"}, {Slug: "daemon", Name: "Daemon"}, {Slug: "library", Name: "Library"}, {Slug: "service", Name: "Service"}}
+	b.Sources = []model.Source{{Slug: "effective-go", Kind: "guide", Title: "Effective Go", Locator: "https://go.dev/doc/effective_go",
+		Attribution: "The Go authors", Verified: "2026-11-01"}}
+	b.Rules = []model.Rule{
+		{ID: "go.errors.4", Statement: "Hold gate.", Strength: model.Must, Status: model.Active, Origin: model.Authored,
+			Sources: []model.Citation{{Ref: "effective-go", Backs: model.BacksStatement}}, Bindings: gate,
+			Scope:      &model.RuleScope{Kinds: []string{"cli", "daemon"}},
+			Exemptions: []model.Exemption{{Kinds: []string{"library"}, Reason: "It has no main package."}}},
+		{ID: "go.errors.5", Statement: "Hold gate.", Strength: model.Must, Status: model.Proposed, Origin: model.Authored,
+			Bindings: gate, Scope: &model.RuleScope{Kinds: []string{"cli"}}},
+	}
+}
+
+// undecidedProject is a pin and a package that name no kind, over
+// undecidedBook.
 func undecidedProject(t *testing.T) (*porttest.World, model.Root) {
 	t.Helper()
-	proposed := rule("go.errors.5", "proposed", "task", "gate") + "    scope:\n      kinds: [cli]\n"
-	w := porttest.NewWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
-	root := w.Seed("proj", map[string]string{
-		".git":                               "gitdir: elsewhere\n",
-		".gragas/pin.json":                   onePin(`"name":"example","source":"book"`, `"part:go"`),
-		"svc/.gragas/manifest.json":          jsonLine("format: 1\nparts: [go]\n"),
-		"book/rulebook.yaml":                 bookIdentity,
-		"book/structure.yaml":                kindsStructure(),
-		"book/sources.yaml":                  projSources,
-		"book/language/go/rules/errors.yaml": goRules(errors4Rule(), proposed),
-		"book/language/ts/rules/style.yaml":  "format: 3\npart: ts\nconcern: style\nrules: []\n",
-	})
-	return w, root
+	w := tableWorld(t)
+	files := tableBook("book/", undecidedBook)
+	files[".git"] = "gitdir: elsewhere\n"
+	files[".gragas/pin.json"] = onePin(`"name":"example","source":"book"`, `"part:go"`)
+	files["svc/.gragas/manifest.json"] = jsonLine("format: 1\nparts: [go]\n")
+	return w, w.Seed("proj", files)
 }
 
 // TestStatusListsTheRulesUndecidedForEachPackage: a pin and a package that

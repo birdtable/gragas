@@ -51,7 +51,7 @@ func changedPreset(t *testing.T, sound int) *journalProcess {
 func TestARefusalSaysWhetherItsHintIsAdvice(t *testing.T) {
 	t.Parallel()
 	const placed = ".gragas/presets/" + presetNamed + "/standin.conf"
-	asked := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply"}
+	asked := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply"}
 	const line, mend = "gragas init --kind project", "ask the maintainer of demo to mend release 1.0.0"
 	for name, c := range map[string]struct {
 		made func(t *testing.T) *journalProcess

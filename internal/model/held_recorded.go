@@ -4,13 +4,16 @@ package model
 const RecordedRunsDir = ".gragas/runs"
 
 // HeldRecorded is what a project says for the recorded run that shows a rule: a row of the checks file that holds one
-// asks for such a run, by the row's own command. Each path is from the repository's root, as HeldWired.File is.
+// asks for such a run, by the row's own command. Each path but Folder is from the repository's root, as HeldWired.File is.
 type HeldRecorded struct {
 	// Design is the file that holds the design a run's pages are shown in.
 	Design string `json:"design,omitzero"`
 	// Floors is the lowest version of an engine the project allows, by the engine's name, as the engine itself gives it
 	// in one whole number: PostgreSQL 16.4 is 160004, not 16.
 	Floors map[string]int64 `json:"floors,omitzero"`
+	// Folder is the one folder the command may write in, from the folder a run lists its files in and not from the
+	// repository's root.
+	Folder string `json:"folder,omitzero"`
 	// Migrations is the project's whole set of migrations.
 	Migrations []string `json:"migrations,omitzero"`
 	// Minimums is the least count a store's fixture holds, by the store's name.

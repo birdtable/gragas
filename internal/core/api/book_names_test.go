@@ -23,9 +23,9 @@ func TestEveryLineOfTheReportIsMaskedWhileAListIsHeld(t *testing.T) {
 	t.Parallel()
 	const plant = "alex"
 	decl := "checkers/" + plant + "-plugin/checker.yaml"
-	w, root := checkersWorld(t, bookIdentity, map[string]string{
-		decl:                               "format: 3\nname: " + plant + "-plugin\ntool: lint-a\npublisher: team-a\n",
-		"checkers/notes-" + plant + ".txt": "a stray file\n",
+	w, root := checkersTables(t, nil, map[string]string{
+		"book/" + decl:                          "format: 3\nname: " + plant + "-plugin\ntool: lint-a\npublisher: team-a\n",
+		"book/checkers/notes-" + plant + ".txt": "a stray file\n",
 	})
 	w.SeedOutside("/work/scratch/names.txt", "# stand-in list\n\\b"+plant+"\\b\n")
 	open, err := coreapi.LoadBook(t.Context(), w.Ports(), root)
@@ -68,7 +68,7 @@ func TestEveryLineOfTheReportIsMaskedWhileAListIsHeld(t *testing.T) {
 // empty, so a caller whose whole job is the check can end not ready on it.
 func TestWhyTheNamesCheckDidNotRunIsNamesOff(t *testing.T) {
 	t.Parallel()
-	w, root := checkersWorld(t, bookIdentity, nil)
+	w, root := checkersTables(t, nil, nil)
 	w.SeedOutside("/work/scratch/empty.txt", "# no name\n")
 	w.SeedOutside("/work/scratch/names.txt", "\\bnobody-here\\b\n")
 	for _, c := range []struct{ name, file, want string }{
@@ -95,8 +95,8 @@ func TestANamesFindingIsToldByItsKindUnderAListThatHoldsItsWords(t *testing.T) {
 	t.Parallel()
 	const plant = "alex"
 	phrase := strings.Fields(format.NamesMsg)[1] // "line", which no file here holds
-	w, root := checkersWorld(t, bookIdentity, map[string]string{
-		"checkers/lint-a/checker.yaml": "format: 3\nname: lint-a\ntool: lint-a\npublisher: " + plant + "\n",
+	w, root := checkersTables(t, nil, map[string]string{
+		"book/checkers/lint-a/checker.yaml": "format: 3\nname: lint-a\ntool: lint-a\npublisher: " + plant + "\n",
 	})
 	lists := map[string]string{
 		"the control": "\\b" + plant + "\\b\n",

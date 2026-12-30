@@ -14,7 +14,7 @@ import (
 // its order.
 // Planted failure: a gragas row whose files differ from golangci-lint's.
 func TestTheGragasRowsReadGolangciLintsFiles(t *testing.T) {
-	readers := yamlMap(t, filepath.Join("internal", "host", "assets", "audit", "readers.yaml"))
+	readers := yamlMap(t, filepath.Join("internal", "host", "assets", "audit", "readers.json"))
 	var lint string
 	for _, r := range ordered.Maps(readers.List("readers")) {
 		if r.Str("tool") == "golangci-lint" {

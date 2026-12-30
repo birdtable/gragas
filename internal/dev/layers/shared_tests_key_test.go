@@ -64,7 +64,7 @@ func TestAReprieveOutOfFormIsRefused(t *testing.T) {
 		"an issue number":     strings.Replace(sparing(), until, "\"#1751\"", 1),
 		"words with an issue": strings.Replace(sparing(), until, "\"go-files#374 lands\"", 1),
 	} {
-		if _, err := layers.ParseShared([]byte(bad), noProblems); err == nil {
+		if _, err := layers.ParseShared(asJSON(t, bad), noProblems); err == nil {
 			t.Errorf("%s: read with no error", name)
 		}
 	}

@@ -64,7 +64,7 @@ func commitAll(t *testing.T, dir string, env map[string]string) {
 }
 
 // withdrawApplied withdraws the release with its reason, applied, which
-// writes withdrawn.yaml and one history line; a rulebook has no other command
+// writes withdrawn.json and one history line; a rulebook has no other command
 // that plans a change now, so this line and init's are the only ones the gate reads. The release's tag v<release> is made at
 // HEAD first when the repository has none.
 func withdrawApplied(t *testing.T, dir string, env map[string]string, release string) {

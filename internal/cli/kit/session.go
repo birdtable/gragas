@@ -165,6 +165,9 @@ type Plans interface {
 	// out. A tag that is there already, or is not there to take out, ends
 	// done, with nothing to do.
 	Tags(ctx context.Context, cmd Cmd, tag string, remove bool) int
+	// TagSuggestions is what bare tags says: what the project's files show
+	// that the pin does not hold.
+	TagSuggestions(ctx context.Context) (model.TagSuggestions, error)
 	// Ledgers are the plans of the project's two ledgers, the waivers and the
 	// baselines.
 	Ledgers
@@ -207,6 +210,8 @@ type Sources interface {
 	SourceNew(ctx context.Context, cmd Cmd, req model.NewSource) int
 	// DecisionNew plans a decision a rule's step can stand on.
 	DecisionNew(ctx context.Context, cmd Cmd, req model.NewDecisionRecord) int
+	// DecisionGovern plans a change of one field of the governance.
+	DecisionGovern(ctx context.Context, cmd Cmd, req model.GovernRulebook) int
 }
 
 // Presets are the write of the tools' presets and the proof run of the

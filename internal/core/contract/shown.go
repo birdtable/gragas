@@ -29,7 +29,7 @@ func Shown(all map[string]*ordered.Map, fixture map[string][]byte) (map[string]s
 		if schema == nil {
 			return nil, fmt.Errorf("fixture %s: no schema %s", file, section)
 		}
-		doc, err := ordered.ParseStrict(fixture[file])
+		doc, err := ordered.ParseJSON(fixture[file])
 		if err != nil {
 			return nil, fmt.Errorf("fixture %s: %w", file, err)
 		}

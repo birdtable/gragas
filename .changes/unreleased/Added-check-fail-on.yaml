@@ -1,0 +1,3 @@
+kind: Added
+body: "`gragas check --fail-on <kind>` ends the check on findings of a kind it only lists, such as `counts` or `archived`, those of should, may and trial rules included. It is given once for each kind and only adds to the fixed set: no kind of the set passes with it, and what a waiver or the baseline clears stays cleared. The help of `check` lists each kind of finding, by whether it ends the check."
+time: 2026-12-28T11:00:00.000000000Z

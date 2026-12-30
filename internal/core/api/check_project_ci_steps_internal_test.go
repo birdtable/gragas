@@ -148,3 +148,28 @@ func TestAToolWithNoCommandForTheWholeTreeSaysWhyCIWasNotChecked(t *testing.T) {
 		t.Errorf("got %+v", got.NotChecked)
 	}
 }
+
+// TestTheWholeJobIsNamedWhereInitPrintsIt: check names the job init prints for
+// gragas.yml only where init prints it so: at the root, with that file there and
+// every CI file opened. Risk: check sends a person to a job init does not print,
+// or says nothing of the one it does.
+func TestTheWholeJobIsNamedWhereInitPrintsIt(t *testing.T) {
+	t.Parallel()
+	there := []string{ownWorkflow}
+	for name, c := range map[string]struct {
+		folder string
+		seen   ciSeen
+		says   bool
+	}{
+		"at the root":             {"", ciSeen{read: there}, true},
+		"at the root, as a dot":   {".", ciSeen{read: there}, true},
+		"with no such file":       {"", ciSeen{read: []string{workflowsFolder + "/test.yml"}}, false},
+		"below the root":          {"apps/quux", ciSeen{read: there}, false},
+		"a CI file is not opened": {"", ciSeen{read: there, broken: there}, false},
+		"a CI file runs the line": {"", ciSeen{read: there, held: ownWorkflow}, false},
+	} {
+		if got := wholeWorkflow(project.Words{Workflow: "name: gragas\n"}, c.folder, c.seen); (got != "") != c.says {
+			t.Errorf("%s: %q, want the job named %v", name, got, c.says)
+		}
+	}
+}

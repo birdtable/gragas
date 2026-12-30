@@ -444,7 +444,8 @@ func TestAReleaseFetchedOutsideTheCacheIsRefusedAndNotRemoved(t *testing.T) {
 func TestTheWithdrawnListWarnsAndNeverRefuses(t *testing.T) {
 	t.Parallel()
 	hash := fingerprintOf(releaseFiles())
-	withdrawn := []byte("format: 1\nwithdrawn:\n  - release: 1.2.2\n    reason: an older fault\n    date: 2026-11-01\n  - release: " + version + "\n    reason: a rule that refuses good code\n    date: 2026-12-01\narchived:\n  successor: example.com/next\n  date: 2026-12-02\n")
+	const older = `{"release":"1.2.2","reason":"an older fault","date":"2026-11-01"}`
+	withdrawn := []byte(listOf(older+`,{"release":"`+version+`","reason":"a rule that refuses good code","date":"2026-12-01"}`, archivedAs("example.com/next", "2026-12-02")))
 	got, err := fetch(t, world(t, releaseFiles()), hash, withdrawn)
 	if err != nil {
 		t.Fatalf("Fetch = %v; want the release, warned", err)
@@ -455,18 +456,18 @@ func TestTheWithdrawnListWarnsAndNeverRefuses(t *testing.T) {
 	if got.Archived == nil || got.Archived.Successor != "example.com/next" {
 		t.Errorf("Fetch = %+v; want the archive and its successor", got)
 	}
-	other := []byte("format: 1\nwithdrawn:\n  - release: 1.2.2\n    reason: an older fault\n    date: 2026-11-01\n")
+	other := []byte(listOf(older))
 	got, err = fetch(t, world(t, releaseFiles()), hash, other)
 	if err != nil || !got.WithdrawnChecked || got.Withdrawn != nil || got.Archived != nil {
 		t.Errorf("Fetch with another release withdrawn = %+v, %v; want it checked and not withdrawn", got, err)
 	}
 	w := world(t, releaseFiles())
-	_, err = fetch(t, w, hash, []byte("format: 1\nwithdrawn: []\nmirror: example.org\n"))
+	_, err = fetch(t, w, hash, []byte(listOf("", `"mirror":"example.org"`)))
 	refusedAs(t, err, release.WithdrawnMalformed, "mirror")
 	if cached(t, w) != "" {
 		t.Error("the release was fetched; want the withdrawn list refused first")
 	}
-	_, err = fetch(t, world(t, releaseFiles()), hash, []byte("format: 2\n"))
+	_, err = fetch(t, world(t, releaseFiles()), hash, []byte(`{"format":2}`))
 	notReadyAs(t, err, "withdrawn list", "2", "1")
 }
 

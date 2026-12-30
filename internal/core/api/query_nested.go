@@ -1,6 +1,8 @@
 package coreapi
 
 import (
+	"fmt"
+	"io/fs"
 	"path"
 	"slices"
 	"strings"
@@ -72,4 +74,17 @@ func queryLine(q model.QueryAsk) []string {
 		line = append(line, "--param", v.Name+"="+v.Value)
 	}
 	return line
+}
+
+// projectFS reads the files of the project in folder below root.
+func projectFS(tree port.Tree, root model.Root, folder string) (fs.FS, error) {
+	repo, err := tree.FS(root)
+	if err != nil || folder == "" || folder == "." {
+		return repo, err
+	}
+	sub, err := fs.Sub(repo, folder)
+	if err != nil {
+		return nil, fmt.Errorf("read the project's folder %s: %w", folder, err)
+	}
+	return sub, nil
 }

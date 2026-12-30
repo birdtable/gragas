@@ -177,7 +177,7 @@ func TestAFreshFolderIsNeverSwept(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = removeHome() })
-	kept, removeKept, err := FreshFolder(nil, nil, "gragas-test-")
+	kept, removeKept, err := FreshFolder(nil, nil, testPrefix)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,8 +186,8 @@ func TestAFreshFolderIsNeverSwept(t *testing.T) {
 			t.Errorf("the removal of the fresh folder = %v", err)
 		}
 	})
-	if got := filepath.Base(kept); !strings.HasPrefix(got, "gragas-test-") {
-		t.Errorf("FreshFolder = %s, want gragas-test-*", kept)
+	if got := filepath.Base(kept); !strings.HasPrefix(got, testPrefix) {
+		t.Errorf("FreshFolder = %s, want %s*", kept, testPrefix)
 	}
 	// Never swept by place: the folder SweepHomes reads, the Homes' folder,
 	// neither holds a FreshFolder nor lies inside the folder that does.
@@ -234,11 +234,11 @@ func within(dir, path string) bool {
 // file the tools read, or a prefix that leaves the temp folder.
 func TestAFreshFolderIsItsCallersAloneAndGoesWithItsRemoval(t *testing.T) {
 	t.Parallel()
-	one, removeOne, err := FreshFolder(nil, nil, "gragas-test-")
+	one, removeOne, err := FreshFolder(nil, nil, testPrefix)
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, removeOther, err := FreshFolder(nil, nil, "gragas-test-")
+	other, removeOther, err := FreshFolder(nil, nil, testPrefix)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,10 +262,10 @@ func TestAFreshFolderIsItsCallersAloneAndGoesWithItsRemoval(t *testing.T) {
 		t.Errorf("the removal of %s took %s beside it: Stat = %v", one, other, err)
 	}
 	var u *Unsafe
-	if dir, _, err := FreshFolder([]string{filepath.Dir(filepath.Dir(other))}, nil, "gragas-test-"); !errors.As(err, &u) {
+	if dir, _, err := FreshFolder([]string{filepath.Dir(filepath.Dir(other))}, nil, testPrefix); !errors.As(err, &u) {
 		t.Errorf("FreshFolder kept apart from the folder holding the temp folder = %s, %v: want an *Unsafe", dir, err)
 	}
-	for _, prefix := range []string{"../gragas-test-", "a/b-"} {
+	for _, prefix := range []string{"../store-", "a/b-"} {
 		if dir, _, err := FreshFolder(nil, nil, prefix); !errors.Is(err, fs.ErrInvalid) {
 			t.Errorf("FreshFolder(%q) = %s, %v: want a refusal matching fs.ErrInvalid", prefix, dir, err)
 		}

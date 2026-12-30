@@ -36,6 +36,9 @@ type toolConfig struct {
 	Utils string
 	// Uncompared is why the entries say nothing, "" when they do.
 	Uncompared string
+	// Untracked is the file, as a word of a command line, that git does not
+	// track, where that is all Uncompared says.
+	Untracked string
 	// Missing is why the tool has no config at all, "" where it has one: it
 	// is read, and sets nothing.
 	Missing string
@@ -201,7 +204,7 @@ func (r toolReader) ask(ctx context.Context, target plugin.Target, name string, 
 		return toolConfig{}, fmt.Errorf("read %s: %w", name, err)
 	case err != nil:
 		unrun, refused := audit.NotRun(err)
-		return toolConfig{Uncompared: err.Error(), Unrun: unrun, Refused: refused}, nil
+		return toolConfig{Uncompared: err.Error(), Untracked: untrackedIn(err), Unrun: unrun, Refused: refused}, nil
 	}
 	return toolConfig{Entries: got.Entries}, nil
 }
@@ -213,6 +216,8 @@ type boundEntry struct {
 	link.HeldEntry
 	// options is what each rule's binding that sets the entry on brings.
 	options []ruleOptions
+	// membersAdd is the MembersAdd of those bindings.
+	membersAdd []string
 }
 
 // ruleOptions is the options one binding of a rule brings to an entry.
@@ -229,6 +234,7 @@ func joinBound(out []boundEntry, rule model.RuleID, bd model.Binding) []boundEnt
 		out = append(out, boundEntry{Tool: bd.Tool, Target: bd.Target, Key: bd.Key})
 		at = len(out) - 1
 	}
+	out[at].membersAdd = bd.MembersAdd
 	if bd.Severity != model.SeverityOff {
 		out[at].On = true
 		out[at].options = append(out[at].options, ruleOptions{rule: rule, options: bd.Options})

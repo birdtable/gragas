@@ -60,7 +60,7 @@ func TestAnUpgradeOfAnSSHSourceGoesThroughACloneAndBack(t *testing.T) {
 				w.SeedRelease(from, "v"+v, files(v))
 				w.SeedTag(from, "v"+v, commit, porttest.TagMessage("fixture-parent", v, hash(v)))
 			}
-			w.CommitTip(from, "withdrawn.yaml", noneOut)
+			w.CommitTip(from, "withdrawn.json", jsonLine(noneOut))
 		}
 	}
 	w := upWorld(t, u)
@@ -74,12 +74,12 @@ func TestAnUpgradeOfAnSSHSourceGoesThroughACloneAndBack(t *testing.T) {
 	}
 	p := w.Ports()
 	p.Medium = sshUnlisted{p.Medium}
-	check := func() error {
+	check := func() (model.ProjectCheck, error) {
 		a := asked()
 		a.Files.Lock = upLock
+		a.Tiers = coreapi.LoadTiers(embedded(t).Ports().Assets)
 		a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: p.Schema}
-		_, err := coreapi.CheckProjectAt(t.Context(), p, upRepo, pinFile, a)
-		return err
+		return coreapi.CheckProjectAt(t.Context(), p, upRepo, pinFile, a)
 	}
 
 	if _, r, err := upgradeWith(t, p, w, u); r == nil || r.Word() != model.NotReady || !strings.Contains(r.Hint(), "clone") {
@@ -97,14 +97,14 @@ func TestAnUpgradeOfAnSSHSourceGoesThroughACloneAndBack(t *testing.T) {
 		t.Fatalf("the pin is\n%s\nwant release 1.2.0 from the clone", got)
 	}
 	repin(pinAt("1.2.0", ssh))
-	if err := check(); err == nil || !strings.Contains(err.Error(), project.FetchLine) {
-		t.Errorf("check with the ssh:// source back = %v; want the release not fetched, naming %s", err, project.FetchLine)
+	if got, err := check(); err != nil || got.NotInstalled == nil || !got.NotInstalled.NoRule || got.NotInstalled.Next != project.FetchLine {
+		t.Errorf("check with the ssh:// source back = %+v, %v; want no rule checked, naming %s", got, err, project.FetchLine)
 	}
 	ask := coreapi.FetchAsk{State: upState, Today: func() string { return "2026-11-22" }, WithdrawnDays: 7}
 	if got, err := coreapi.FetchAt(t.Context(), p, upRepo, pinFile, ask); err != nil || got.State != model.FetchPlaced {
 		t.Fatalf("the fetch from the ssh:// source = %+v, %v; want the release placed", got, err)
 	}
-	if err := check(); err != nil {
-		t.Errorf("check after the fetch: %v", err)
+	if got, err := check(); err != nil || got.NotInstalled != nil && got.NotInstalled.NoRule {
+		t.Errorf("check after the fetch = %+v, %v; want the project's rules checked", got.NotInstalled, err)
 	}
 }

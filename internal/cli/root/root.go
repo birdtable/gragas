@@ -128,6 +128,11 @@ var ErrNoGit = errors.New("the settings name no git")
 // session is one run: what it was handed and what it has done so far.
 type session struct {
 	p Process
+	// tried is --try-rulebook's folder, "" without the flag.
+	tried string
+	// elsewhere is the folder a run stands in that is not the working folder,
+	// as it is shown, "" for none.
+	elsewhere string
 	// stop ends the context the commands hold; nil where no run is made of
 	// this session (the listings of the tree).
 	stop context.CancelFunc
@@ -159,6 +164,12 @@ type session struct {
 	// below is what is said below the plan and above the closing word, nil when
 	// nothing waits.
 	below *belowPlan
+	// ci, when set, is what is said there of the project's CI for a plan with no
+	// wiring, names hidden.
+	ci func() model.ProjectWiring
+	// moved, when set, is the lines said there that an upgrade's releases differ
+	// in, names hidden.
+	moved func() coreapi.AskedLines
 	// printed is whether a command wrote a document of its own.
 	printed bool
 	// unsaid is the word a run whose answer could not be given ends on at

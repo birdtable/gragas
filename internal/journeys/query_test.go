@@ -293,8 +293,7 @@ func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 // next, a table that is not there, a name no value was given for, a value typed
 // wrong, paths given by --file and by --files-from, an answer cut at the size
 // guard and the page after it, the rules for a file, without and with the
-// proposed, and, in a project whose pin names a rulebook kept as YAML, not
-// ready with the reason. In a project that declares no kind, a question about
+// proposed. In a project that declares no kind, a question about
 // its rules is refused, and with --hook it says the same and exits 0; where the
 // rulebook only warns, it is answered with the number of rules not decided; and
 // with a manifest that names more than its pin no question is. Each golden is
@@ -324,7 +323,6 @@ func TestTheQueryGoldens(t *testing.T) {
 		{"query-usage-80", book, 2, []string{"SELECT $files", "--param", "files=a.go"}, ""},
 		{"query-file-80", book, 0, []string{"SELECT unnest($files) AS path", "--file", "a.go", "--file", "b.go"}, ""},
 		{"query-files-from-80", book, 0, []string{"SELECT unnest($files) AS path", "--files-from", "-"}, "a.go\nb.go\n"},
-		{"query-not-ready-80", projectRepo(t, "gate"), 4, []string{"SELECT rule_id FROM rules"}, ""},
 		{"query-undeclared-80", refusing, 5, []string{holds}, ""},
 		{"query-hook-80", refusing, 0, []string{holds, "--hook"}, ""},
 		{"query-undecided-80", kindlessProject(t, "warn", nil), 0, []string{holds}, ""},

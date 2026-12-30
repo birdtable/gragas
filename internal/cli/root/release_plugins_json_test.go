@@ -42,7 +42,7 @@ func TestAPlansDocumentNamesTheFileItCannotShow(t *testing.T) {
 	for name, listed := range map[string]bool{"no names list": false, "a listed name": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			j, hash := releasedInit(t, mergingTool(tool), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--json")
+			j, hash := releasedInit(t, mergingTool(tool), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--json")
 			j.sc.out.Seed(".", map[string]string{".gragas/presets/" + tool + "/project.json": "{}\n"})
 			p := porttest.NewStandinPlugin()
 			p.Facts.Name, p.Facts.Tool, p.OpenErr = tool, tool, port.ErrNotApproved

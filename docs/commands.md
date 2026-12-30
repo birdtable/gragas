@@ -15,14 +15,14 @@ Every command gragas has, from the one registry the program is built from. Any c
 | rule (new, edit, promote, demote, retire) | R | plan | <layer>/<part>/rules/<concern>.jsonl, history.jsonl, ids.lock | done, declined, refused | plan |
 | bind | R | plan | <layer>/<part>/rules/<concern>.jsonl, pairs/<rule-id>/<n>/, history.jsonl | done, declined, refused, not ready | plan |
 | source (new) | R | plan | sources.jsonl, history.jsonl | done, declined, refused | plan |
-| decision (new) | R | plan | decisions.jsonl, history.jsonl | done, declined, refused | plan |
+| decision (new, govern) | R | plan | decisions.jsonl, history.jsonl, rulebook.json | done, declined, refused | plan |
 | coverage | B | listing | nothing | done | coverage |
 | tools | B | listing | nothing | done | tools |
 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve, and approve --from-lock for every plugin the lock names), plugins/<name>/<version>/ files and plugins/lock.json (add), plugins/<name>/<version>/ files and plugins/lock.json, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |
 | explain | B | listing | nothing | done | explain |
 | query | B | listing | nothing | done, refused, not ready | query |
 | schema | A | listing | nothing | done | schema |
-| tags (add, remove) | P | plan | .gragas/pin.json, .gragas/presets/<tool>/ files and lock.json where a part tag changes | done, declined, refused, not ready | plan |
+| tags (add, remove) | P | plan | .gragas/pin.json, .gragas/presets/<tool>/ files and lock.json where a part tag changes | done, declined, refused, not ready | tags |
 | preset | B | plan | presets/<tool>/ files, upstream/<tool>.flat.json, .gragas/presets/<tool>/ files and lock.json in a project | done, findings, declined, refused, not ready | plan |
 | docs | B | listing | the files of --out that rendering-manifest.json names, rendering-manifest.json | done, findings, declined, not ready, refused | docs |
 | explorer | B | listing | the files of --out that rendering-manifest.json names, rendering-manifest.json | done, refused, not ready | explorer |

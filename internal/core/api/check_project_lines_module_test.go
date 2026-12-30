@@ -83,3 +83,11 @@ func TestCheckNamesTheImportAProgramConfigLost(t *testing.T) {
 		})
 	}
 }
+
+// bindsStandin adds a rule of the part go that standin holds.
+func bindsStandin(book string) string {
+	const rules = `"rules": [`
+	return strings.Replace(book, rules, rules+`{"id": "go.errors.9", "statement": "Hold it.", "strength": "must", "status": "active",
+		"reasoning": {}, "origin": "authored", "scope": {"parts": ["go"]},
+		"bindings": [{"tool": "standin", "target": "source", "key": "a", "value": true, "severity": "error", "rung": 1, "run_point": "commit"}]},`, 1)
+}

@@ -1,0 +1,7 @@
+kind: Added
+body: >-
+    A recorded test run may hold the commands the project's own test started,
+    each as an item `command`, and twenty judges read them: exit codes, help,
+    where errors go, colors, and what a program prints with no terminal, in CI
+    and at a narrow one.
+time: 2026-12-28T09:15:00Z

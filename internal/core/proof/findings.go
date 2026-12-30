@@ -37,15 +37,17 @@ import (
 // binding runs no tool and has nothing to prove. Each finding's entity is the
 // rule (rule:<id>); its file and line are the caller's to fill.
 func Classify(say Say, book model.Book, cells []model.Cell) []model.GateFinding {
-	return ClassifyAged(say, book, cells, nil, nil)
+	return ClassifyAged(say, book, cells, nil, nil, nil)
 }
 
 // ClassifyAged is Classify where the cells of stale were proven on inputs that
 // are not today's: each is one not run, whatever its result says, so neither
 // an old pass nor an old fail is read as the book's. noPreset are the tools
 // whose plugin writes no preset: a binding of one that NeedsConfig is not run,
-// whatever cell it has, for NoConfigSays.
-func ClassifyAged(say Say, book model.Book, cells []model.Cell, stale map[model.CellKey]bool, noPreset map[string]bool) []model.GateFinding {
+// whatever cell it has, for NoConfigSays. noFile are the bindings, by
+// BindingText, that name a checker with no file: what leaves one not run is
+// said as that, in place of naming a prove, which refuses it.
+func ClassifyAged(say Say, book model.Book, cells []model.Cell, stale map[model.CellKey]bool, noFile, noPreset map[string]bool) []model.GateFinding {
 	if len(cells) == 0 && !book.Identity.Tested.NamesTools() {
 		return nil
 	}
@@ -61,7 +63,7 @@ func ClassifyAged(say Say, book model.Book, cells []model.Cell, stale map[model.
 				held.add(model.GateProofNotRun, NoConfigSays(say, b.Tool), "bind the entry with no value, options or severity off, or use a plugin of "+clip(say, b.Tool)+" that writes a preset")
 				out = append(out, held.out...)
 			default:
-				out = append(out, ofBinding(book, byText, stale, toolIs{asked: asked[b.Tool], bare: noPreset[b.Tool]}, r, finder{rule: r.ID, b: b, say: say})...)
+				out = append(out, ofBinding(book, byText, stale, toolIs{asked: asked[b.Tool], bare: noPreset[b.Tool]}, r, finder{rule: r.ID, b: b, say: say, noFile: noFile[BindingText(b.Ref(r.ID))]})...)
 			}
 		}
 	}
@@ -164,10 +166,24 @@ type finder struct {
 	b    model.Binding
 	say  Say
 	out  []model.GateFinding
+	// noFile is that the binding names a checker with no file, and saidNoFile
+	// that a finding has said so.
+	noFile, saidNoFile bool
 }
 
-// add is one finding of kind k: what, said of the binding, and its fix.
+// add is one finding of kind k: what, said of the binding, and its fix. A
+// prove refuses a checker with no file, so whatever leaves a binding of one
+// not run is said as that, once, and no prove is named.
 func (f *finder) add(k model.GateKind, what, fix string) {
+	if f.noFile && k == model.GateProofNotRun {
+		if f.saidNoFile {
+			return
+		}
+		f.saidNoFile = true
+		name := clip(f.say, model.ShownApart(f.b.Checker))
+		what = fmt.Sprintf("its checker %s has no file in %s/%s/ at the repository's root, so no proof of it stands", name, model.CheckersDir, name)
+		fix = "put its files there, or take the checker out of the rulebook"
+	}
 	msg := fmt.Sprintf("%s: the binding of %s to %s: %s", clip(f.say, string(f.rule)), clip(f.say, f.b.Tool), clip(f.say, f.b.Key), what)
 	f.out = append(f.out, model.GateFinding{Kind: k, Entity: "rule:" + string(f.rule), Msg: msg, Fix: fix})
 }

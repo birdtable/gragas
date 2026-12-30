@@ -23,7 +23,7 @@ const (
 // TestAProjectOnAReleaseWithNoRulebookIsMovedByTheStepsItIsTold: a project
 // with no files for agents, pinned on a release that holds no rulebook.json,
 // takes the lock out, keeps the pin and runs init with a newer release, its
-// parts and no --kinds, as it has none. Each gragas line is run first without
+// parts and no kind tag, as it has none. Each gragas line is run first without
 // --apply and then as its plan gives it. check ends not ready before, and done
 // after. Risk: a project told to delete its lock by steps that then refuse its
 // pin.
@@ -34,7 +34,7 @@ func TestAProjectOnAReleaseWithNoRulebookIsMovedByTheStepsItIsTold(t *testing.T)
 	ontoNoTable(t, source, first, dir)
 
 	takeOutTheLock(t, dir)
-	asPlanned(t, dir, env, "init of the newer release", "init", "--version", next.version, "--parts", "base")
+	asPlanned(t, dir, env, "init of the newer release", "init", "--version", next.version, "--tags", "part:base")
 
 	onRelease(t, dir, next)
 	checked(t, dir, env, "after the move")
@@ -65,7 +65,7 @@ func TestAProjectWithAHarnessIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold(
 		t.Errorf("init --no-agents left the index: %v", err)
 	}
 	takeOutTheLock(t, dir)
-	asPlanned(t, dir, env, "init of the newer release", "init", "--version", next.version, "--parts", "base")
+	asPlanned(t, dir, env, "init of the newer release", "init", "--version", next.version, "--tags", "part:base")
 	asPlanned(t, dir, env, "init --agents again", "init", "--agents", moveHarness)
 
 	onRelease(t, dir, next)
@@ -100,7 +100,7 @@ func TestAProjectWithAPlacedPresetIsMovedOffAReleaseWithNoRulebookByTheStepsItIs
 	ontoNoTable(t, source, first, dir)
 
 	takeOutTheLock(t, dir)
-	args := []string{"init", "--version", next.version, "--parts", "base,go"}
+	args := []string{"init", "--version", next.version, "--tags", "part:base,part:go"}
 	write(t, dir, placedPreset, first.files[releasedPreset]+"# mine\n")
 	before := filesBelow(t, dir)
 	ends(t, "init over the placed preset", run(t, dir, env, append(slices.Clone(args), "--apply")...), 5, placedPreset, "gragas did not place it", "# mine")
@@ -203,10 +203,15 @@ func ontoNoTable(t *testing.T, source builtSource, first builtRelease, dir strin
 	ref := "refs/tags/v" + version
 	gitIn(t, source.bare, source.env, "fetch", "-q", old, ref+":"+ref)
 
-	// the pin is indented and the lock is not
-	for name, member := range map[string]string{"pin.json": `"version": "`, "lock.json": `"version":"`} {
+	// init lays the pin out and not the lock, so the key is found at any spacing
+	was := regexp.MustCompile(`("version":\s*")` + regexp.QuoteMeta(first.version) + `"`)
+	for _, name := range []string{"pin.json", "lock.json"} {
 		at := filepath.Join(".gragas", name)
-		write(t, dir, at, replaced(t, read(t, dir, at), member+first.version+`"`, member+version+`"`, 1))
+		text := read(t, dir, at)
+		if n := len(was.FindAllString(text, -1)); n != 1 {
+			t.Fatalf("%s names version %s %d times, want 1:\n%s", name, first.version, n, text)
+		}
+		write(t, dir, at, was.ReplaceAllString(text, "${1}"+version+`"`))
 	}
 	lockAt := filepath.Join(".gragas", "lock.json")
 	write(t, dir, lockAt, replaced(t, read(t, dir, lockAt), `"fingerprint":"`+first.fingerprint+`"`, `"fingerprint":"`+sum+`"`, 1))

@@ -6,6 +6,29 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
+// CheckRun is what check's command line says of the run it is.
+type CheckRun struct {
+	// At is the run point --run-point names, "" for none.
+	At model.RunPoint
+	// CI is --ci: a release that is not installed fails the run.
+	CI bool
+	// Since is --since: the ref the list compares with, "" for none.
+	Since string
+	// FailOn is --fail-on: the kinds the run ends on beside those of the set.
+	FailOn []model.GateKind
+}
+
+// RulebookFlag is check, explain, status and query's flag that reads a
+// rulebook folder in the pinned release's place, RulebookUsage what its help
+// says of it, RulebookOutside why a run with no pin is refused it and
+// RulebookEmpty why the flag given with no path is refused.
+const (
+	RulebookFlag    = "try-rulebook"
+	RulebookUsage   = "read this folder's rulebook in the pinned release's place; writes nothing, refused in CI"
+	RulebookOutside = "--try-rulebook stands in for a pinned release, and no pin is here or above"
+	RulebookEmpty   = "--try-rulebook takes the path of a rulebook folder, and was given an empty one"
+)
+
 // Projects are the operations of check in a project, each one operation of
 // the core, called once. They read the project and change nothing.
 type Projects interface {
@@ -17,11 +40,18 @@ type Projects interface {
 	// HoldsPin is whether a .gragas/pin.json
 	// lies in the working folder or above it, up to the repository's root.
 	HoldsPin(ctx context.Context) (bool, error)
+	// TryRulebook has the project's reads of this run take the rulebook in
+	// folder for the pinned release's; "" takes the release's.
+	TryRulebook(folder string)
+	// StandIn has this run take folder for its working folder, so it reads
+	// what a run started there reads. A path that is not a folder is the
+	// error, which shows the path as a run does.
+	StandIn(folder string) error
 	// CheckProject is check below a pin: the project's tool configs, tier
 	// contract and exemptions held to the bindings of the rulebook the pin
 	// names. The refusal is a run that cannot be judged; the error is a pin or
 	// a book that is not ready to read.
-	CheckProject(ctx context.Context, at model.RunPoint) (model.ProjectCheck, *model.Refusal, error)
+	CheckProject(ctx context.Context, run CheckRun) (model.ProjectCheck, *model.Refusal, error)
 	// Status says what applies to the project around the working folder and
 	// which versions are in play. For a release it reads the withdrawn list
 	// when the state file's is stale, and writes the state file when that read

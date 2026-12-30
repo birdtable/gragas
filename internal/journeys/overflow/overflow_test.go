@@ -2,6 +2,7 @@ package overflow
 
 import (
 	"errors"
+	"fmt"
 	"github.com/birdtable/go-files/filestest"
 	"path/filepath"
 	"strings"
@@ -67,8 +68,8 @@ func TestTheProgramRefusesARootTheOverflowAccountOwns(t *testing.T) {
 func runInit(t *testing.T) (said string, code int) {
 	t.Helper()
 	home := filestest.Private(t)
-	settings := filepath.Join(home, "settings.yaml")
-	filestest.WriteFile(t, settings, []byte("version: 1\nprograms:\n  git: "+testenv.GitPath(t)+"\n"))
+	settings := filepath.Join(home, "settings.json")
+	filestest.WriteFile(t, settings, fmt.Appendf(nil, `{"version": 1, "programs": {"git": %q}}`, testenv.GitPath(t)))
 	kit := testenv.Build("cmd/gragas").Trimpath()
 	if kit.Path() == "" {
 		t.Fatalf("could not build gragas:\n%s", configtest.GoSaid(kit.Run().Stderr))

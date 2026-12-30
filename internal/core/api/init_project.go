@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -34,8 +33,9 @@ type ProjectInit struct {
 	Source string
 	// Version and ContentHash name the release, as a pin does.
 	Version, ContentHash string
-	// Parts and Kinds are what the pin declares.
-	Parts, Kinds []string
+	// Parts, Kinds and Others are the tags the pin declares: the slugs of its
+	// parts and of its kinds, and its tags of other dimensions as written.
+	Parts, Kinds, Others []string
 	// Places is what the project names, as a places file holds it, nil for
 	// none: a pin replaced then keeps its own.
 	Places map[string]any
@@ -51,6 +51,9 @@ type ProjectInit struct {
 	Moves bool
 	// Releases is where the release is read from or fetched into.
 	Releases Releases
+	// Checksums is the text of the named file of this gragas release's sums,
+	// the lock's gragas row written from it; nil leaves the row as it is.
+	Checksums []byte
 	// Engine is this build's version, as the build recorded it: the release's
 	// engine minimum is held to it.
 	Engine string
@@ -68,11 +71,19 @@ type ProjectInit struct {
 	// moved is the pin of a set up project whose parts this form moves, nil
 	// when it moves none.
 	moved *model.Pin
+	// lockCommit is the commit the project's lock names this form's release at,
+	// "" where it holds another release or names none.
+	lockCommit string
 	// gone are the tools the parts moved from had and the new ones have not.
 	gone []string
 	// say hides what the names list holds in the drawn form of a line that cuts
 	// a word; nil draws it as it is. Nothing written or digested goes through it.
 	say func(string) string
+	// line makes the lines a refusal of a move names.
+	line LineMaker
+	// row is the lock's gragas row and rowLines what the plan says of it.
+	row      model.LockGragas
+	rowLines []string
 	// kept says the project has the pin this form says, of a built release and
 	// with no lock: it stays as it is, and the files beside it are made.
 	kept bool
@@ -127,8 +138,12 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	var ch *Change
 	var notes []string
 	ways := &lineWays{}
+	none := map[string]bool{}
 	kept := newKeeping(p, projectPinPath, SayBeforeCut(p.Owned, f.NamesFile))
+	words := LoadCIWords(p.Assets).read
+	ci := &ciFacts{tree: p.Tree, root: root, workflow: words.Workflow, goPath: goPathWrite(words)}
 	plan := func(ctx context.Context) (model.Plan, error) {
+		ci.start()
 		who, err := recorded(l.Who)
 		if err != nil {
 			return model.Plan{}, err
@@ -146,11 +161,11 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if f.pinWas, err = writablePin(p.Tree, root, say); err != nil {
 			return model.Plan{}, err
 		}
+		f.say, f.line = say, l.Line
 		f, err := f.overPin(ctx, p, root)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
 		}
-		f.say = say
 		f, got, err := f.reading(ctx, p)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
@@ -158,20 +173,24 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if f, err = f.listedAnswers(ctx, p, root, got); err != nil {
 			return model.Plan{}, err
 		}
+		if f.row, f.rowLines, err = gragasRow(f.Engine, f.Checksums, heldLock(p.Tree, root).Gragas); err != nil {
+			return model.Plan{}, err
+		}
 		code = f.code
 		kept.say = say
 		var pl model.Plan
 		clear(*ways)
+		clear(none)
 		f = f.overPackages(ctx, p, root)
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
 		units := initUnits(ctx, p, root, f, got.book)
-		targets, pl, notes, err = initPlan(ctx, ownSettings{day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(LoadReaders(p.Assets).Rows), keep: kept}, f, got, inputs, units)
+		targets, pl, notes, err = initPlan(ctx, ownSettings{none: none, day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(LoadReaders(p.Assets).Rows), keep: kept, line: l.Line}, f, got, inputs, units)
 		_, ch.nothingToAdd = errors.AsType[*unserved](err)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
 		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
-		return pl, refusedInit(ch, pl.Delta.Changes, targets, code, brings)
+		return pl, ci.then(targets, say, refusedInit(ch, pl.Delta.Changes, targets, code, brings))
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
 	record := func(y model.Yes) (model.Target, error) {
@@ -179,23 +198,13 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	}
 	ch = NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run,
-		Scope: append(projectInitFiles(), placeScope(""), stateIgnorePath, recordsAttributesPath), Plan: plan, Render: render, Record: record,
+		Scope: append(projectInitFiles(), placeScope(""), stateIgnorePath, recordsAttributesPath, weakerRecordPath), Plan: plan, Render: render, Record: record,
 	})
 	ch.unanswered = func() (string, wayOn) { return firstOpen(code, l.Applies, brings) }
 	ch.notes = func() []string { return notes }
-	ch.ways = ways
+	ch.ways, ch.none, ch.filled = ways, none, ci
 	ch.ask(kept)
 	return ch, nil
-}
-
-// writablePin is the text of the project's pin, refused where a writer would
-// lose some of it.
-func writablePin(tree port.Tree, root model.Root, say func(string) string) ([]byte, error) {
-	was := pinBytes(tree, root, projectPinPath)
-	if err := project.PinWritable(projectPinPath, was); err != nil {
-		return nil, &apply.RefusedError{Reason: say(err.Error())}
-	}
-	return was, nil
 }
 
 // listedAnswers is f with what the source's list and the release answer.
@@ -232,7 +241,7 @@ func readRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedReleas
 	if f.unread != nil {
 		return pinnedRelease{}, f.unread
 	}
-	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: contentHashFlag, engine: &f.Engine}
+	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: contentHashFlag, commit: f.lockCommit, engine: &f.Engine}
 	if f.moved != nil {
 		pin.field = lockFingerprint
 	}

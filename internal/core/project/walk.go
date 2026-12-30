@@ -2,6 +2,7 @@ package project
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -30,13 +31,19 @@ func Walk(t port.Tree, root model.Root, scope model.Scope) ([]string, error) {
 // answers no rows for a path that is not its manifest, so every path is asked
 // and each ecosystem's reader takes its own. A nil deps is a host with no
 // reader, and the project has no dependencies to match. declared is the names
-// the project declares of itself.
-func Gather(deps port.Dependencies, root model.Root, paths, declared []string) (Facts, error) {
+// the project declares of itself. folder is the pin's: the project is that
+// folder, so no manifest outside it is read, and a path there is among the
+// paths alone.
+func Gather(deps port.Dependencies, root model.Root, folder string, paths, declared []string) (Facts, error) {
 	f := Facts{Paths: paths, Declared: declared}
 	if deps == nil {
 		return f, nil
 	}
 	for _, p := range paths {
+		// the project is the pin's folder: a manifest outside it is not read
+		if folder != "" && folder != "." && !strings.HasPrefix(p, folder+"/") {
+			continue
+		}
 		rows, err := deps.Read(root, p)
 		if err != nil {
 			return Facts{}, fmt.Errorf("read the dependencies of %s: %w", p, err)

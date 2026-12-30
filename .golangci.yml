@@ -1604,14 +1604,13 @@ linters:
           files: ["**/cmd/gragas-dev/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4), and with host/git and core/project's Fetch, the one fetch of the pinned rulebook into the clone's releases folder (pin-place); and internal/canon, internal/model/plugin and internal/pluginbundle, by which preset-plugins reads a pinned plugin's plugin.json as the engine reads it"
+              desc: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.json, which the gate runs itself with its own clock (gates.exemptions.4), and with host/git and core/project's Fetch, the one fetch of the pinned rulebook into the clone's releases folder (pin-place); and internal/canon, internal/model/plugin and internal/pluginbundle, by which preset-plugins reads a pinned plugin's plugin.json as the engine reads it"
           allow:
             - github.com/birdtable/gragas/cmd/gragas-dev$
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config$
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/project$
-            - github.com/birdtable/gragas/internal/dev/census$
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
@@ -1714,7 +1713,7 @@ linters:
           files: ["**/cmd/gragas-release/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.release.6, supply.release.11, arch.layers.13: the unpack step starts the binary it unpacked, so it is its own entry and imports no command tree; of the adapters, fs writes its record whole (gate/shared.yaml, atomic-write), trust makes the folder the binary starts in fresh at 0700 in an account temp folder of its own (FreshFolder), and its start tests run behind go-proc's sandbox (supply.install.2); it reads .goreleaser.yaml through internal/ordered, the one YAML reader, a leaf"
+              desc: "supply.release.6, supply.release.11, arch.layers.13: the unpack step starts the binary it unpacked, so it is its own entry and imports no command tree; of the adapters, fs writes its record whole (gate/shared.json, atomic-write), trust makes the folder the binary starts in fresh at 0700 in an account temp folder of its own (FreshFolder), and its start tests run behind go-proc's sandbox (supply.install.2); it reads .goreleaser.yaml through internal/ordered, the one YAML reader, a leaf"
           allow:
             - github.com/birdtable/gragas/cmd/gragas-release$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -2397,7 +2396,7 @@ linters:
           files: ["**/internal/core/plugintest/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.ports.1, arch.ports.8: a context imports the leaves, never an adapter, the operating system, the network or another context; the bundle is read by the core's operation through the port and handed here as bytes; the manifest is YAML read through internal/ordered, the one reader (gate/shared.yaml, ordered-yaml)"
+              desc: "arch.ports.1, arch.ports.8: a context imports the leaves, never an adapter, the operating system, the network or another context; the bundle is read by the core's operation through the port and handed here as bytes; the manifest is YAML read through internal/ordered, the one reader (gate/shared.json, ordered-yaml)"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
@@ -2676,7 +2675,7 @@ linters:
           files: ["**/internal/repo/archivetest/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.yaml); internal/repo/archivetest and internal/repo/nettest import the standard library alone, and gate/shared.yaml allows each beside the owner of the archive and the fetch"
+              desc: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.json); internal/repo/archivetest and internal/repo/nettest import the standard library alone, and gate/shared.json allows each beside the owner of the archive and the fetch"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/format$
@@ -2698,7 +2697,7 @@ linters:
           files: ["**/internal/repo/gatetest/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.yaml); internal/repo/archivetest and internal/repo/nettest import the standard library alone, and gate/shared.yaml allows each beside the owner of the archive and the fetch"
+              desc: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.json); internal/repo/archivetest and internal/repo/nettest import the standard library alone, and gate/shared.json allows each beside the owner of the archive and the fetch"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/format$
@@ -2720,7 +2719,7 @@ linters:
           files: ["**/internal/repo/nettest/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.yaml); internal/repo/archivetest and internal/repo/nettest import the standard library alone, and gate/shared.yaml allows each beside the owner of the archive and the fetch"
+              desc: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.json); internal/repo/archivetest and internal/repo/nettest import the standard library alone, and gate/shared.json allows each beside the owner of the archive and the fetch"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/format$
@@ -2742,7 +2741,7 @@ linters:
           files: ["**/internal/repo/repotest/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.yaml); internal/repo/archivetest and internal/repo/nettest import the standard library alone, and gate/shared.yaml allows each beside the owner of the archive and the fetch"
+              desc: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.json); internal/repo/archivetest and internal/repo/nettest import the standard library alone, and gate/shared.json allows each beside the owner of the archive and the fetch"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/format$
@@ -3272,6 +3271,7 @@ linters:
             - unicode$
             - unicode/utf8$
             - github.com/birdtable/gragas
+            - github.com/birdtable/hatch/namelist
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -3675,6 +3675,7 @@ linters:
             - text/template$
             - time$
             - github.com/birdtable/gragas
+            - github.com/birdtable/go-testkit/census
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -4890,6 +4891,13 @@ linters:
               desc: "arch.ports.6: github.com/birdtable/go-shell/shell is imported by internal/config only"
             - pkg: github.com/birdtable/go-shell/shell/
               desc: "arch.ports.6: github.com/birdtable/go-shell/shell is imported by internal/config only"
+        own-birdtable-hatch-namelist:
+          files: ["$all", "!**/internal/core/format/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/birdtable/hatch/namelist$
+              desc: "arch.ports.6: github.com/birdtable/hatch/namelist is imported by internal/core/format only"
+            - pkg: github.com/birdtable/hatch/namelist/
+              desc: "arch.ports.6: github.com/birdtable/hatch/namelist is imported by internal/core/format only"
         own-birdtable-go-console-uitest:
           files: ["$all", "!**/internal/host/term/*.go", "!**/internal/cli/root/*_test.go", "!**/internal/config/testing/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
@@ -4909,8 +4917,18 @@ linters:
           deny:
             - pkg: github.com/birdtable/go-testkit$
               desc: "arch.ports.6: github.com/birdtable/go-testkit is imported by internal/config/testing only"
+        own-birdtable-go-testkit-below:
+          files: ["$all", "!**/internal/config/testing/*.go", "!**/cmd/gragas/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-docs/*_test.go", "!**/cmd/gragas-generate/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/*_test.go", "!**/internal/host/fs/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/*_test.go", "!**/internal/host/store/*_test.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/treepin/*_test.go", "!**/internal/host/trust/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/journeys/overflow/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go", "!**/internal/dev/census/*.go", "!**/cmd/gragas-dev/census.go"]
+          deny:
             - pkg: github.com/birdtable/go-testkit/
               desc: "arch.ports.6: github.com/birdtable/go-testkit is imported by internal/config/testing only"
+        own-birdtable-go-testkit-census:
+          files: ["$all", "!**/internal/dev/census/*.go", "!**/cmd/gragas-dev/census.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/birdtable/go-testkit/census$
+              desc: "arch.ports.6: github.com/birdtable/go-testkit/census is imported by internal/dev/census only"
+            - pkg: github.com/birdtable/go-testkit/census/
+              desc: "arch.ports.6: github.com/birdtable/go-testkit/census is imported by internal/dev/census only"
         own-birdtable-go-testkit-contain:
           files: ["$all", "!**/internal/config/testing/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
@@ -5002,7 +5020,7 @@ linters:
             - pkg: github.com/birdtable/go-files/write/
               desc: "arch.ports.6: github.com/birdtable/go-files/write is imported by internal/host/fs only"
         own-birdtable-go-files-confine:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/held.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/archive.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-dev/remove.go", "!**/cmd/gragas-generate/main.go", "!**/cmd/gragas-release/archive.go", "!**/cmd/gragas-release/build.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/host/tool/held.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/held.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/archive.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-dev/remove.go", "!**/cmd/gragas-generate/main.go", "!**/cmd/gragas-release/archive.go", "!**/cmd/gragas-release/build.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/host/tool/held.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/confine$
               desc: "arch.ports.6: github.com/birdtable/go-files/confine is imported by internal/host/fs only"
@@ -5029,8 +5047,15 @@ linters:
               desc: "arch.ports.6: github.com/birdtable/go-files/journal is imported by internal/host/fs only"
             - pkg: github.com/birdtable/go-files/journal/
               desc: "arch.ports.6: github.com/birdtable/go-files/journal is imported by internal/host/fs only"
+        own-birdtable-go-files-scratch:
+          files: ["$all", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/birdtable/go-files/scratch$
+              desc: "arch.ports.6: github.com/birdtable/go-files/scratch is imported by internal/host/trust only"
+            - pkg: github.com/birdtable/go-files/scratch/
+              desc: "arch.ports.6: github.com/birdtable/go-files/scratch is imported by internal/host/trust only"
         own-birdtable-go-files-lock:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/work.go", "!**/internal/host/trust/work_test.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/host/git/cache_land.go", "!**/internal/host/git/shallow_lock_test.go", "!**/internal/host/git/land_wait_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/git/cache_land.go", "!**/internal/host/git/shallow_lock_test.go", "!**/internal/host/git/land_wait_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/lock$
               desc: "arch.ports.6: github.com/birdtable/go-files/lock is imported by internal/host/fs only"
@@ -5191,7 +5216,7 @@ linters:
         # <<< generated by gragas gen
         # arch.shared.8: the ban on each shared primitive's import outside its
         # owner is rendered from the project's shared registry, never written here.
-        # >>> generated by gragas gen from gate/shared.yaml: the shared primitives' imports
+        # >>> generated by gragas gen from gate/shared.json: the shared primitives' imports
         shared-archive:
           files: ["$all", "!**/cmd/gragas-release/*.go", "!**/internal/host/git/*.go", "!**/internal/repo/archivetest/*.go"]
           deny:
@@ -5294,7 +5319,7 @@ linters:
           msg: "arch.ports.24: the meaning of an account's id and of a file's owner differs by system; ask the platform library that covers the need (go-files' trust, go-proc's peer)"
         # arch.shared.8: the ban on each shared primitive's call outside its owner
         # is rendered from the project's shared registry, never written here.
-        # >>> generated by gragas gen from gate/shared.yaml: the shared primitives' calls
+        # >>> generated by gragas gen from gate/shared.json: the shared primitives' calls
         - pattern: '^syscall\.Flock$'
           pkg: '^syscall$'
           msg: "arch.shared.8: lock belongs to internal/host/fs; use its Lock.Take"
@@ -5833,7 +5858,7 @@ linters:
         linters: [forbidigo]
         text: "cli\\.process\\.1: a program starts through the runner"
       # <<< generated by gragas gen: the program adapters' exclusion
-      # >>> generated by gragas gen from gate/shared.yaml: the owners' own calls
+      # >>> generated by gragas gen from gate/shared.json: the owners' own calls
       # internal/host/fs owns lock, so it makes the calls.
       - path: '(^|/)internal/host/fs/[^/]+\.go$'
         linters: [forbidigo]
@@ -6067,8 +6092,8 @@ linters:
       - path: ^internal/(port/contracttest/sandbox|core/contract/deprecated)\.go$
         linters: [forbidigo]
         text: "arch\\.ports\\.24: a local path is judged with filepath"
-      # The audit's extension and the link check read slash paths of the tracked tree.
-      - path: ^internal/core/(audit/extend|link/checkers)\.go$
+      # The audit's extension reads slash paths of the tracked tree.
+      - path: ^internal/core/audit/extend\.go$
         linters: [forbidigo]
         text: "arch\\.ports\\.24: a local path is judged with filepath"
       # The tool adapter judges the slash paths of a package's files and of a script's interpreter chain.
@@ -6185,5 +6210,5 @@ linters:
       # go.cycle.2, tests.runners.4: the packages whose tests still run one at a
       # time, as gate/serial-packages.txt lists them; the list only shrinks, and
       # TestTheSerialPackagesAreTheLintsExclusion holds the two together.
-      - path: ^(cmd/gragas-dev|cmd/gragas-new|cmd/gragas-release|internal|internal/core/link|internal/dev/gate|internal/dev/generate|internal/host/fs|internal/host/git|internal/host/term|internal/journeys|internal/ordered)/[^/]+_test\.go$
+      - path: ^(cmd/gragas-dev|cmd/gragas-new|cmd/gragas-release|internal|internal/dev/gate|internal/dev/generate|internal/host/fs|internal/host/git|internal/host/term|internal/journeys|internal/ordered)/[^/]+_test\.go$
         linters: [paralleltest, tparallel]

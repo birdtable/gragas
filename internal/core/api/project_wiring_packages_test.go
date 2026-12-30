@@ -58,9 +58,9 @@ func TestInitSaysItCountedThePinsScopeAlone(t *testing.T) {
 }
 
 // TestInitSaysToEditThePinThatStays: where no kind is named and a rule
-// depends on one, the plan says to name them by --kinds, and over a pin init
-// keeps or on a move of the parts, where --kinds is refused, in the pin.
-// Planted failure: --kinds is advised over every pin.
+// depends on one, the plan says to name them by --tags, and over a pin init
+// keeps or on a move of the parts, where --tags is refused, in the pin.
+// Planted failure: --tags is advised over every pin.
 func TestInitSaysToEditThePinThatStays(t *testing.T) {
 	t.Parallel()
 	book := model.Book{Rules: []model.Rule{{ID: "go.errors.1", Status: model.Active, Scope: &model.RuleScope{Kinds: []string{"library"}}}}}
@@ -69,7 +69,7 @@ func TestInitSaysToEditThePinThatStays(t *testing.T) {
 		form ProjectInit
 		want string
 	}{
-		"a new pin":  {ProjectInit{Parts: []string{"go"}}, "with --kinds"},
+		"a new pin":  {ProjectInit{Parts: []string{"go"}}, "with --tags"},
 		"a kept pin": {ProjectInit{Parts: []string{"go"}, kept: true, keeps: pin}, "in the tags of .gragas/pin.json"},
 		"a move":     {ProjectInit{Parts: []string{"go"}, moved: &pin}, "in the tags of .gragas/pin.json"},
 	} {

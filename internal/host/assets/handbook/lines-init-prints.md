@@ -12,10 +12,16 @@ as-of: 2026-12-28
 | --- | --- |
 | the pre-commit hook | `gragas check` |
 | the pre-push hook | `gragas check` |
-| one step of your CI | `gragas check` |
+| one step of your CI | `gragas check --ci` |
 | the same job on GitHub Actions, before that step, where a tool runs as node | the lines that put node in a folder of the job's own account, first on PATH |
 | AGENTS.md | a line that points the agent at `gragas status` and `gragas explain <path>` |
 | `.gitignore` | `.gragas/state.json` |
+
+For a project at its repository's root whose CI is GitHub Actions, `gragas init` also prints a whole workflow to save in `.github/workflows`, unless a workflow there already has the line `gragas check --ci`. It installs the gragas that `.gragas/lock.json` names and holds the download to the sum in the lock, fetches the rulebook's release, approves the lock's plugins by the digest you type in, and runs `gragas check --ci`. That fails where the release is not installed. When `gragas upgrade` gives the lock its first `gragas` row, it reads your CI files too, and says of your CI what `gragas init` says.
+
+If a workflow of the project already runs `gragas check` without `--ci`, `gragas init` names the file and the first such line in it, and every one in it is meant. Take each out, or have its job install the gragas the lock names and run `gragas check --ci`. If `.github/workflows` already holds a workflow named gragas.yml, put the printed job `gragas` in it, in place of the job there that runs gragas, or beside its jobs where none does. That file has to start on `push` and `pull_request`, and not on `pull_request_target` or `workflow_run`. Where a workflow has `gragas check --ci` after a step that spoils it, such as one that writes the `PATH`, `gragas init` names the step to change and prints no whole workflow.
+
+Where a project at its repository's root whose CI is GitHub Actions has no package manager, and its rulebook's source is an address, `gragas init` prints a second workflow. Once a week it runs `gragas upgrade`, which writes nothing, and it is red where a newer release is out or the source could not be read.
 
 To have a commit print the rules of the files it holds, add this line to the pre-commit hook too, above the line that runs `gragas check`, so that check's result is the hook's. It ends 0 whatever it finds, so it never stops a commit (a machine without gragas gets the shell's own error), and over the size guard it prints the first part and the command for the next.
 

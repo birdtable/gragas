@@ -17,6 +17,10 @@ type RecordFacts struct {
 	Workload *RecordedFile
 	// Changed is what git counts as changed.
 	Changed []string
+	// Folder is the one folder a command may write in, as the run lists its files; empty where the project names none.
+	Folder string
+	// Systems is what a judge of a run's steps knows of the system the run was made on. No row of the project says it.
+	Systems *RunSystems
 }
 
 // RecordedFile is a tracked file of the project. Digest is written as the record writes one, "sha256:<hex>".
@@ -65,7 +69,8 @@ type RecordVerdict struct {
 	Uncompared []RecordPart
 }
 
-// RecordedJudge is one row of the table: a judge's name and the items it needs.
+// RecordedJudge is one row of the table: a judge's name and the items it needs. One that needs none reads no record,
+// but the commands of the run itself.
 type RecordedJudge struct {
 	Name  string
 	Needs []string
@@ -74,7 +79,7 @@ type RecordedJudge struct {
 
 // RecordedJudges is every judge there is, a closed list.
 func RecordedJudges() []RecordedJudge {
-	return []RecordedJudge{
+	all := []RecordedJudge{
 		{"schema", []string{"empty", "migration", "replayed", "query"}, judgeSchema},
 		{"atomic-write", []string{"contents", "crash", "failure", "race"}, judgeAtomicWrite},
 		{"open-place", []string{"open"}, judgeOpenPlace},
@@ -86,14 +91,38 @@ func RecordedJudges() []RecordedJudge {
 		{"origin-writes", []string{"probe"}, judgeOriginWrites},
 		{"twice-delivered", []string{"before", "first", "second"}, judgeTwiceDelivered},
 		{"selection", []string{"selection", "planted"}, judgeSelection},
+		{"mistyped-next", []string{commandItem}, judgeMistypedNext},
+		{"bare-help", []string{commandItem}, judgeBareHelp},
+		{"banner-once", []string{commandItem}, judgeBannerOnce},
+		{"narrow-lines", []string{commandItem}, judgeNarrowLines},
+		{"help-pointer", []string{commandItem}, judgeHelpPointer},
+		{"color-switches", []string{commandItem}, judgeColorSwitches},
+		{"pager-fails", []string{commandItem}, judgePagerFails},
+		{"no-color-words", []string{commandItem}, judgeNoColorWords},
+		{"color-depth", []string{commandItem}, judgeColorDepth},
+		{"line-width", []string{commandItem}, judgeLineWidth},
+		{"ci-still", []string{commandItem}, judgeCIStill},
+		{"piped-no-question", []string{commandItem}, judgePipedNoQuestion},
+		{"stream-apart", []string{commandItem}, judgeStreamApart},
+		{"accessible-still", []string{commandItem}, judgeAccessibleStill},
+		{"piped-still", []string{commandItem}, judgePipedStill},
+		{"error-streams", []string{commandItem}, judgeErrorStreams},
+		{"usage-exits", []string{commandItem}, judgeUsageExits},
+		{"version-agrees", []string{commandItem}, judgeVersionAgrees},
+		{"drawn-line", []string{commandItem}, judgeDrawnLine},
+		{"json-object", []string{commandItem}, judgeJSONObject},
 	}
+	for _, j := range stepJudges() {
+		all = append(all, RecordedJudge{Name: j.name})
+	}
+	return all
 }
 
-// JudgeRecorded holds the record against the judge of that name; false where there is none.
+// JudgeRecorded holds the record against the judge of that name; false where none of that name reads a record.
 func JudgeRecorded(judge string, r *Record, facts RecordFacts) (RecordVerdict, bool) {
 	all := RecordedJudges()
 	at := slices.IndexFunc(all, func(j RecordedJudge) bool { return j.Name == judge })
-	if at < 0 {
+	if at < 0 || all[at].judge == nil {
 		return RecordVerdict{}, false
 	}
 	b := &bench{record: r, facts: facts, verdict: RecordVerdict{Answer: RecordNothingFound}}
@@ -113,6 +142,8 @@ type bench struct {
 	record  *Record
 	facts   RecordFacts
 	verdict RecordVerdict
+	// taken is the words of each output that a judge has asked for.
+	taken map[string]map[string]bool
 }
 
 func (b *bench) say(p RecordPart) {

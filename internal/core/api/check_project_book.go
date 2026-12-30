@@ -41,6 +41,10 @@ func pinnedBook(ctx context.Context, p port.Ports, l project.Loaded, namesFile s
 		return BookReport{}, noTable(l, err)
 	}
 	if err != nil {
+		// a load says its file below the rulebook, and not which rulebook
+		if l.Tried != "" {
+			err = fmt.Errorf("%s: %w", l.Tried, err)
+		}
 		return BookReport{}, err
 	}
 	if l.Pin.Version != "" {
@@ -84,10 +88,10 @@ func releasedParent(e *model.Extends) {
 // (globsUnread).
 func bookReady(rep BookReport, l project.Loaded) error {
 	if len(rep.Findings) > 0 {
-		return fmt.Errorf("%w: the rulebook the pin names has %d finding(s), the first: %s: %s; run gragas check in it", ErrNotReady, len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
+		return fmt.Errorf("%w: %s has %d finding(s), the first: %s: %s; run gragas check in it", ErrNotReady, l.BookName(), len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
 	}
 	if len(rep.Book.Rules) == 0 {
-		return fmt.Errorf("%w: the rulebook the pin names holds no rule", ErrNotReady)
+		return fmt.Errorf("%w: %s holds no rule", ErrNotReady, l.BookName())
 	}
 	if lacking := partsLacking(rep.Book, l.Pin.Parts()); len(lacking) > 0 {
 		return fmt.Errorf("%w: %s names %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))

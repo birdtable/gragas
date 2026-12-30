@@ -3,9 +3,7 @@ package plugins
 import (
 	"errors"
 	"fmt"
-	"path"
 	"regexp"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -18,8 +16,6 @@ import (
 const (
 	// maxLocatedManifest is the most bytes a package manifest is read to.
 	maxLocatedManifest = 1 << 20
-	// maxLocatedGoFile is the most bytes a modfile or a go.sum is read to.
-	maxLocatedGoFile = 8 << 20
 	// maxLocatedWord is the most bytes a package name or a version is.
 	maxLocatedWord = 214
 )
@@ -36,54 +32,12 @@ var (
 	buildVersion = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.+-]*$`)
 )
 
-// ErrNotLocated is what an error of LocateNpm and LocateGoTool matches when the project's
-// files do not say where the build is or which version it is: a manifest
-// missing, not a document, or holding no word or a refused one at a pointer;
-// a modfile that requires the module at no version or replaces it; a go.sum
-// with no hash of it.
+// ErrNotLocated is what an error matches when the project's files and folders do
+// not say where a build is or which version of it, or of a tool, is installed: a
+// manifest missing, not a document, or holding no word or a refused one at a
+// pointer; no one name that fits a tool's installed_at.
 // A path that leaves the project matches port.ErrOutside as well.
 var ErrNotLocated = errors.New("the installed build is not located")
-
-// Located is the project's installed build of a plugin's release: the
-// package it is and its version, both as the project's files state them.
-type Located struct {
-	// Name is the build's package name, as the release's manifest states it.
-	Name string
-	// Version is the installed build's version, as its own manifest states
-	// it below resolve_from, or the require line of the modfile.
-	Version string
-	// Hash is the go.sum hash of a Go tool's module at Version, h1: and its
-	// digest; empty for a package.
-	Hash string
-}
-
-// LocateNpm finds the project's installed build of a release by the
-// plugin's npm locate. It reads the package name at l.Name in the manifest
-// at l.Manifest of release, then opens resolveFrom/<name> in project and
-// reads the version at l.Version in the manifest at l.Manifest there.
-//
-// The folder is opened by Tree.OpenIn, so a link on its path is followed
-// only where it leads to a folder inside project, as a package manager that
-// links node_modules/<name> into a store of its own lays it out; a link that
-// leads out matches port.ErrOutside. Each manifest is read by Tree.Read,
-// which follows no link. The name is held to a package name before it is a
-// path, so no name climbs or names a second folder. It reads and runs
-// nothing else.
-func LocateNpm(t port.Tree, release, project model.Root, resolveFrom string, l plugin.LocateNpm) (Located, error) {
-	name, err := PackageName(t, release, l)
-	if err != nil {
-		return Located{}, err
-	}
-	dir, err := OpenBuild(t, project, resolveFrom, name)
-	if err != nil {
-		return Located{}, err
-	}
-	version, err := BuildVersion(t, dir, name, l)
-	if err != nil {
-		return Located{}, err
-	}
-	return Located{Name: name, Version: version}, nil
-}
 
 // PackageName is the name of the package release is published as, at l.Name in
 // its manifest at l.Manifest, held to a package's name.
@@ -167,50 +121,6 @@ func wordIn(b []byte, file, pointer, what string) (string, error) {
 		return "", fmt.Errorf("%w: %s at %s holds over %d bytes at %s", ErrNotLocated, what, plugin.Shown(file), maxLocatedWord, plugin.Shown(pointer))
 	}
 	return s, nil
-}
-
-// LocateGoTool finds the project's Go tool by the plugin's go-tool locate:
-// the version of l.Module from its require line in the modfile at l.Modfile
-// of project, as the Dependencies port reads it, and its hash from the go.sum
-// beside it. The port's row says if the modfile replaces the module, and a
-// replace of the module is refused by name, since the build would then be
-// other than the version required. The go.sum is read by Tree.Read, which
-// follows no link. A modfile is a go.mod by name: the port's adapter reads no
-// other name, and the go.sum is looked for as go.sum beside it, so a modfile
-// of another name is refused by that. It reads and runs nothing else.
-func LocateGoTool(t port.Tree, d port.Dependencies, project model.Root, l plugin.LocateGoTool) (Located, error) {
-	if path.Base(l.Modfile) != "go.mod" {
-		return Located{}, fmt.Errorf("%w: the modfile at %s is not named go.mod, the only name read", ErrNotLocated, plugin.Shown(l.Modfile))
-	}
-	rows, err := d.Read(project, l.Modfile)
-	if err != nil {
-		return Located{}, fmt.Errorf("%w: the modfile at %s: %w", ErrNotLocated, plugin.Shown(l.Modfile), err)
-	}
-	version := ""
-	for _, r := range rows {
-		if r.Ecosystem != model.EcosystemGo || r.Name != l.Module {
-			continue
-		}
-		if r.Replaced {
-			return Located{}, fmt.Errorf("%w: the modfile at %s replaces %s, so its build is not the version it requires", ErrNotLocated, plugin.Shown(l.Modfile), plugin.Shown(l.Module))
-		}
-		version = r.Version
-	}
-	if version == "" {
-		return Located{}, fmt.Errorf("%w: the modfile at %s requires no version of %s", ErrNotLocated, plugin.Shown(l.Modfile), plugin.Shown(l.Module))
-	}
-	sum := path.Join(path.Dir(l.Modfile), "go.sum")
-	s, err := readBounded(t, project, sum, maxLocatedGoFile)
-	if err != nil {
-		return Located{}, fmt.Errorf("%w: the go.sum at %s: %w", ErrNotLocated, plugin.Shown(sum), err)
-	}
-	for line := range strings.Lines(string(s)) {
-		w := strings.Fields(line)
-		if len(w) == 3 && w[0] == l.Module && w[1] == version && strings.HasPrefix(w[2], "h1:") && len(w[2]) > len("h1:") {
-			return Located{Name: l.Module, Version: version, Hash: w[2]}, nil
-		}
-	}
-	return Located{}, fmt.Errorf("%w: the go.sum at %s holds no hash of %s at %s", ErrNotLocated, plugin.Shown(sum), plugin.Shown(l.Module), plugin.Shown(version))
 }
 
 // errTooLarge is a located file over its bound.

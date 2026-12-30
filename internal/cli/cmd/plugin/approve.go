@@ -218,6 +218,9 @@ func approvalScreen(a model.PluginApproval) []model.Block {
 	if a.ResolveFrom != "" {
 		facts = append(facts, "resolve from "+a.ResolveFrom)
 	}
+	for _, p := range a.InstalledAt {
+		facts = append(facts, "installed at "+p+" (names read, nothing run)")
+	}
 	if len(a.Install) > 0 {
 		facts = append(facts, "install      "+strings.Join(a.Install, " ")+" (printed, never run)")
 	}

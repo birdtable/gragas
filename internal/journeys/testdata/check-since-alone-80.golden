@@ -1,0 +1,7 @@
+$ gragas check --since HEAD
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  usage      --since is used with --list
+    gragas help check
+--- stderr

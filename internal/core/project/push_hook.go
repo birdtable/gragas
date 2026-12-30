@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/ordered"
 )
 
 const prePush = "pre-push"
@@ -73,7 +74,7 @@ func (h *PushHook) entry(read func(string) ([]byte, error), file string, data []
 	w := model.HeldWired{File: file}
 	h.counted = 0
 	if kindOfWired(file) == wiredLefthook {
-		if _, err := mapping(file, data); err != nil {
+		if _, err := mapping(file, data, ordered.ParseAliased); err != nil {
 			// the parser's own words can quote the file
 			return fmt.Errorf("%s cannot be read as a mapping", file)
 		}

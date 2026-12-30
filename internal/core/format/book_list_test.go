@@ -18,7 +18,7 @@ func TestARulebooksFolderHoldsAClosedListOfFiles(t *testing.T) {
 	file := func(p string) model.Entry { return model.Entry{Path: "book/" + p} }
 	rules := file("lang/go/rules/errors.jsonl")
 	whole := []model.Entry{rules, file("lang/go/guide.md"), file("pairs/lang.go.1/1/bad.jsonl"), file("plugins/one/1.0.0/testdata/a.jsonl")}
-	for _, name := range []string{"rulebook.json", "ids.lock", ".gitattributes", "LICENSE", "tags.jsonl", "places.jsonl", "history.jsonl"} {
+	for _, name := range []string{"rulebook.json", "ids.lock", ".gitattributes", "withdrawn.json", "withdrawn.yaml", "LICENSE", "tags.jsonl", "terms.jsonl", "places.jsonl", "history.jsonl"} {
 		whole = append(whole, file(name))
 	}
 	if err := listed("book", whole, nil); err != nil {
@@ -50,6 +50,10 @@ func TestARulebooksFolderHoldsAClosedListOfFiles(t *testing.T) {
 		err := listed("book", []model.Entry{rules, c.entry}, c.release)
 		if !errors.Is(err, ErrBadTables) || !strings.Contains(err.Error(), c.entry.Path) {
 			t.Errorf("%s: %v, want it refused by name", name, err)
+		}
+		// a commit's link is named as one, as a read on disk names it
+		if c.entry.Link && !strings.Contains(err.Error(), "is a link") {
+			t.Errorf("%s: %v, want it said to be a link", name, err)
 		}
 	}
 }

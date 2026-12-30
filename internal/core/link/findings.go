@@ -113,7 +113,7 @@ func conflictFindings(cs []model.Conflict) []model.GateFinding {
 			continue
 		}
 		first, e := c.Sides[0].Rule, c.Entry
-		fix := "change the bindings list of " + string(first) + ", or record a decision in decisions.yaml"
+		fix := "change the bindings list of " + string(first) + ", or record a decision in decisions.jsonl"
 		if slices.Contains(c.Differs, model.DiffOwner) {
 			fix = stateAlike(c) + ", in its rule's bindings list"
 		}
@@ -376,4 +376,10 @@ func refusedFindings(rs []PluginRefusal) []model.GateFinding {
 			says, "mend that binding under bindings in the rule "+string(first)))
 	}
 	return out
+}
+
+// warnsOnly says whether the binding's tool only warns of it. A binding with no
+// severity is one of a tool that has none, and does not.
+func warnsOnly(b model.Binding) bool {
+	return b.Severity == model.SeverityWarning || b.Severity == model.SeverityInfo
 }

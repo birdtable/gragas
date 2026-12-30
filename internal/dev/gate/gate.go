@@ -20,15 +20,13 @@ const (
 	Dir       = "gate"
 	SchemaDir = "gate/schema"
 
-	Exemptions  = "gate/exemptions.yaml"
+	Exemptions  = "gate/exemptions.json"
 	Standins    = "gate/standins.txt"
 	ClosureList = "gate/closure.txt"
-	// Crash is JSON, which the YAML reader reads as it reads YAML.
-	Crash = "gate/crash.json"
-	// Subsets is JSON, which the YAML reader reads as it reads YAML.
-	Subsets = "gate/subsets.json"
+	Crash       = "gate/crash.json"
+	Subsets     = "gate/subsets.json"
 	// Shared is the shared capabilities' rows (arch.shared.8).
-	Shared = "gate/shared.yaml"
+	Shared = "gate/shared.json"
 )
 
 // ErrMissing is a registry file that is not there; ErrEmpty one that holds
@@ -105,9 +103,9 @@ func (r *Registry) add(file string, format string, args ...any) {
 	r.bad = append(r.bad, file+": "+fmt.Sprintf(format, args...))
 }
 
-// yamlFiles are the registry files that are YAML, with the schema and the
+// jsonFiles are the registry files that are JSON, with the schema and the
 // list each must hold at least one row of.
-func yamlFiles() []struct{ file, schema, list string } {
+func jsonFiles() []struct{ file, schema, list string } {
 	return []struct{ file, schema, list string }{
 		{Exemptions, "exemptions", "exemptions"},
 		{Crash, "crash", "crash"},
@@ -140,8 +138,8 @@ func (r *Registry) read(file string) ([]byte, bool) {
 }
 
 func (r *Registry) load() {
-	for _, f := range yamlFiles() {
-		r.loadYAML(f.file, f.schema, f.list)
+	for _, f := range jsonFiles() {
+		r.loadJSON(f.file, f.schema, f.list)
 	}
 	for _, f := range textFiles() {
 		data, ok := r.read(f)
@@ -158,21 +156,21 @@ func (r *Registry) load() {
 	}
 }
 
-// loadYAML reads one YAML registry file, holds it to its schema, and keeps
+// loadJSON reads one JSON registry file, holds it to its schema, and keeps
 // it for the checks; its list key must hold at least one row.
-func (r *Registry) loadYAML(file, schema, list string) {
+func (r *Registry) loadJSON(file, schema, list string) {
 	data, ok := r.read(file)
 	if !ok {
 		return
 	}
-	v, err := ordered.ParseStrict(data)
+	v, err := ordered.ParseJSON(data)
 	doc, isMap := v.(*ordered.Map)
 	switch {
 	case err != nil:
 		r.add(file, "%v", err)
 		return
 	case !isMap:
-		r.add(file, "is not a mapping")
+		r.add(file, "is not an object")
 		return
 	}
 	r.docs[file] = doc

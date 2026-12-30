@@ -72,11 +72,11 @@ $ gragas
             
     baseline <id> [--flags]               Record today's findings so only new ones fail
     cache [command]                       List or clear what gragas keeps in its cache
-    check [--flags]                       Check a project against its rules, or a rulebook against its gate
+    check [<project folder>] [--flags]    Check a project against its rules, or a rulebook against its gate
     contract [command]                    Check documents, read fields, write a fixture
     coverage                              List the rules bound to a tool and those bound to none
     docs [--flags]                        Write the rulebook's pages for a docs site into a folder
-    explain <id> | <tool> <key> | <path>  Explain a rule or a tool entry by what is bound to it
+    explain <id|path|tool key> [--flags]  Explain a rule or a tool entry by what is bound to it
     explorer [--flags]                    Write the explorer for this rulebook into a folder
     fetch [--flags]                       Fetch the rulebook release a project's pin or a rulebook's parent names
     handbook [chapter]                    Read gragas's handbook
@@ -87,8 +87,8 @@ $ gragas
     preset [--flags]                      Write every tool's preset from the rulebook's bindings
     query [select or name] [--flags]      Answer one question about the rules, asked in SQL
     schema [table]                        List the tables and columns a query reads
-    status                                Say what applies to this project and which versions are in play
-    tags [command]                        Add or remove a tag of the project's pin
+    status [--flags]                      Say what applies to this project and which versions are in play
+    tags [command]                        Suggest, add or remove a tag of the project's pin
     tools                                 List the tools the rules bind to
     upgrade [--flags]                     Move a project to a newer release of its rulebook
     version                               Print this build

@@ -110,7 +110,9 @@ A `target` is one of `source`, `config`, `migration`, `container`, `workflow`, `
 
 A pair is the folder `pairs/<rule id>/<number>/` with one `good.<ext>` and one `bad.<ext>`, each at most 1 MiB, which a proof run places at the binding's `pair_path`. Beside `bad.<ext>` may lie further bad examples, `bad-2.<ext>`, `bad-3.<ext>` and on, numbered without a gap, with the same extension and 16 bad examples at most. The tool runs once for each, and each has to draw the binding's finding by itself.
 
-A side may instead be a folder, named `good` or `bad`, for an entry that needs more than one file to fire: such a folder is the project's root: each of its files is placed at its own path, and `pair_path`, a file or a folder, says where the finding has to be, so one at another file does not count. A file whose name begins with a dot is taken, `.git` in any case and at any depth is not. Both sides are of one kind, and a folder `good` never stands beside `good.<ext>`. A folder holds at most 64 files and 1 MiB. A link, a path that leaves the folder, and a file that would stand where the run writes a config of its own are each refused by name. Only a plugin that says `pair_trees` runs such a pair; for any other, `gragas prove` says so and leaves it unrun.
+A side may instead be a folder, named `good` or `bad`, for an entry that needs more than one file to fire: such a folder is the project's root: each of its files is placed at its own path, and `pair_path`, a file or a folder, says where the finding has to be, so one at another file does not count. A file whose name begins with a dot is taken, `.git` in any case and at any depth is not. Both sides are of one kind, and a folder `good` never stands beside `good.<ext>`. A folder holds at most 64 files and 1 MiB. A link, a path that leaves the folder, and a file that would stand where the run writes a config of its own are each refused by name. A plugin that says `pair_trees` runs such a pair, and gragas itself judges one whose binding a recorded run shows; for any other, `gragas prove` says so and leaves it unrun.
+
+Each side of a pair for a recorded run (the tool `gragas`, an entry that begins with `record-`) is a small project: `.gragas/runs/<name>/` with its `run.json` and its outputs, the files the record cites at their own paths, and `.gragas/checks.json` where the judge measures against something, with a row for the pair's rule. `pair_path` is the record, `.gragas/runs/<name>/record.jsonl`. `run.json` leaves `tree` out: an example that names one is refused, and `gragas check` refuses a run without one, so an example never counts as a project's run. `gragas prove` starts no program for such a pair and judges it as `check` judges a run, except for what a committed example cannot know: the record's commit is held to nothing, and git is not asked, so no file counts as changed. Every run in the folder has to be judged. One that is refused or not checked, a fault in another run than the one `pair_path` names, or a side with no run, leaves the pair not run, and `prove` says why.
 
 A pair that proves a secret scanner needs a bad example holding a token the scanner flags, and the same scanner then flags that file in the repository. An example holds such a token as parts: `@@plant:PART|PART|...@@` is placed as its parts joined, and the joined token exists only in the copy a run places, never in the repository. A part is one or more printable ASCII characters other than `|` and `@`. A marker that does not parse, with no closing `@@`, an empty part, or a part that holds another character, is a finding and leaves the pair out of the proof. The pair's digest, and so its proof cell, are of the file as committed. Write each part so that no rule of the scanner matches it alone; a text with no marker is placed as it is.
 
@@ -121,7 +123,7 @@ The schema takes a rule with only `id`, `statement`, `strength`, `status` and `o
 - Every rule needs at least one source before it leaves proposed. The owner's own recorded decision counts as a source of kind `own-decision`.
 - A `must` or `should` becomes trial or active only with a source, a decision and an example pair. A `may` becomes active with a source and a decision, and needs a pair once it is bound. Without them the promotion is refused and the rule stays where it was.
 - One exception: a grandfathered import enters active with its pair on the attention list.
-- A `must` or `should` enters as trial. A trial lasts at least one release. Its window is past once as many releases as `governance.trial_releases` have shipped it and it is not shown to be younger than 30 days.
+- A `must` or `should` enters as trial. A trial lasts at least one release. Its window is past once as many releases as `governance.trial_releases` have shipped it and it is not shown to be younger than 30 days. A rule past its window is promoted or retired; it is promoted on a decision, as any other.
 - Every active rule carries a `review_by` date.
 
 ## Standing and marks
@@ -196,7 +198,7 @@ rules:
         run_point: release
 ```
 
-The block of a guide, from the web guide of the base fixture (the guide itself is `internal/host/assets/fixture/base/language/web/guide.md`; the block is the YAML inside its `gragas` fence):
+The block of a guide, the YAML inside its `gragas` fence:
 
 ```yaml block.schema.json
 anchor: forms

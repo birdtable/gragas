@@ -38,7 +38,8 @@ func TestCheckMasksAHashedNameInARulebooksRefusals(t *testing.T) {
 	} {
 		t.Run(what, func(t *testing.T) {
 			t.Parallel()
-			rules := strings.Replace(presetRulesActive(), "strength: may\n    status: proposed", "strength: may\n    status: active", 1)
+			rules := presetRulesActive()
+			rules[1].Status = model.Active
 			w, root := linkCheckWorld(t, rules, false)
 			p := servedBy(w, root, "standin", "1.0.0", "lint-a")
 			p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}

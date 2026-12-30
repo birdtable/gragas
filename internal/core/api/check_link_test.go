@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -19,13 +20,13 @@ import (
 // rules are rules, with a history whose HEAD is its merge base with
 // origin/main: the gate's history has nothing to find, and only the link
 // can. applied writes the presets first, as preset --apply would.
-func linkCheckWorld(t *testing.T, rules string, applied bool) (*porttest.World, model.Root) {
+func linkCheckWorld(t *testing.T, rules []model.Rule, applied bool, edit ...func(*model.Book)) (*porttest.World, model.Root) {
 	t.Helper()
 	w, root := presetBook(t, rules, nil)
 	if applied {
 		applyPresets(t, w, root)
 	}
-	seedBookRepo(w, root, rules)
+	seedBookRepo(w, root, rules, edit...)
 	return w, root
 }
 
@@ -43,11 +44,8 @@ func applyPresets(t *testing.T, w *porttest.World, root model.Root) {
 
 // seedBookRepo seeds root's history with HEAD at its merge base with
 // origin/main, both holding the preset world's book of rules.
-func seedBookRepo(w *porttest.World, root model.Root, rules string) {
-	w.SeedRepo(root, checkRepo(map[string]string{
-		"book/rulebook.yaml": bookIdentity, "book/structure.yaml": ruleStructure, "book/sources.yaml": promoteSources,
-		"book/language/go/rules/errors.yaml": rules, "book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
-	}, nil))
+func seedBookRepo(w *porttest.World, root model.Root, rules []model.Rule, edit ...func(*model.Book)) {
+	w.SeedRepo(root, checkRepo(presetBookFiles(rules, edit...), nil))
 }
 
 // linkKinds are the kinds of fs that are the link's.
@@ -133,8 +131,10 @@ func TestAPluginRefusedEndsCheckOnTheError(t *testing.T) {
 // the same rule due after it is not. Risk: a rule promised and never bound.
 func TestAMustRulePlannedPastItsZeroByIsAFinding(t *testing.T) {
 	t.Parallel()
-	planned := func(date string) string {
-		return strings.Replace(presetRulesActive(), "strength: may\n    status: proposed", "strength: must\n    status: active\n    zero_by: \""+date+"\"", 1)
+	planned := func(date string) []model.Rule {
+		r := presetRulesActive()
+		r[1].Strength, r[1].Status, r[1].ZeroBy = model.Must, model.Active, date
+		return r
 	}
 	w, root := linkCheckWorld(t, planned("2027-01-01"), true)
 	if out, _ := check(t, w, root, "origin/main"); len(out.Gate) != 0 || len(out.Validation.Findings) != 0 {
@@ -153,7 +153,10 @@ func TestAMustRulePlannedPastItsZeroByIsAFinding(t *testing.T) {
 // from a book read wrong.
 func TestABookWithFindingsListsThemAndSaysTheLinkWasNotRead(t *testing.T) {
 	t.Parallel()
-	w, root := linkCheckWorld(t, strings.Replace(presetRulesActive(), "    statement: Wrap an error.\n", "    statement: Wrap an error.\n    statement: Twice.\n", 1), false)
+	w, root := presetBook(t, presetRulesActive(), undeclaredCode())
+	held := presetBookFiles(presetRulesActive())
+	maps.Copy(held, undeclaredCode())
+	w.SeedRepo(root, checkRepo(held, nil))
 	out, ref := check(t, w, root, "origin/main")
 	if ref != nil || out.Word() != model.Findings || len(out.Validation.Findings) == 0 || len(linkKinds(out.Gate)) != 0 {
 		t.Fatalf("validate %+v, gate %+v, refused %v", out.Validation.Findings, out.Gate, ref)
@@ -188,9 +191,10 @@ func TestALinkFindingIsASARIFResultUnderItsKindsCheck(t *testing.T) {
 // the fix at the binding, or a preset written with the entry left out.
 func TestAPluginWhoseRankFailsEndsCheckAndPresetOnTheError(t *testing.T) {
 	t.Parallel()
-	rules := strings.Replace(presetRulesActive(), "strength: may\n    status: proposed", "strength: may\n    status: active", 1) +
-		"    pairs:\n      - number: 1\n        target: source\n" +
-		"    bindings:\n      - tool: lint-a\n        target: source\n        key: wrap-errors\n        value: false\n        severity: error\n"
+	rules := presetRulesActive()
+	rules[1].Status = model.Active
+	rules[1].Pairs = []model.Pair{{Number: 1, Target: model.TargetSource}}
+	rules[1].Bindings = []model.Binding{{Tool: "lint-a", Target: model.TargetSource, Key: "wrap-errors", Value: false, Severity: model.SeverityError}}
 	for _, breaks := range []bool{false, true} {
 		w, root := linkCheckWorld(t, rules, false)
 		broken := false
@@ -231,9 +235,10 @@ func TestAPluginWhoseRankFailsEndsCheckAndPresetOnTheError(t *testing.T) {
 // Risk: one refused entry hides every other finding, or passes as checked.
 func TestAnEntryAPluginRefusesIsAFindingAndTheOtherToolsAreStillRead(t *testing.T) {
 	t.Parallel()
-	rules := strings.Replace(presetRulesActive(), "strength: may\n    status: proposed", "strength: may\n    status: active", 1) +
-		"    pairs:\n      - number: 1\n        target: source\n" +
-		"    bindings:\n      - tool: lint-b\n        target: source\n        key: log-once\n        severity: error\n"
+	rules := presetRulesActive()
+	rules[1].Status = model.Active
+	rules[1].Pairs = []model.Pair{{Number: 1, Target: model.TargetSource}}
+	rules[1].Bindings = []model.Binding{{Tool: "lint-b", Target: model.TargetSource, Key: "log-once", Severity: model.SeverityError}}
 	for _, code := range []plugin.Code{plugin.CodeRefused, plugin.CodeBug} {
 		w, root := linkCheckWorld(t, rules, false)
 		p := servedBy(w, root, "standin", "1.0.0", "lint-a")
@@ -271,4 +276,10 @@ func TestAnEntryAPluginRefusesIsAFindingAndTheOtherToolsAreStillRead(t *testing.
 			t.Errorf("preset = %v; want it to refuse", err)
 		}
 	}
+}
+
+// undeclaredCode is a rulebook's check folder no row of its table declares:
+// a finding the book still reads with.
+func undeclaredCode() map[string]string {
+	return map[string]string{"book/checkers/ghost/run.sh": "true\n"}
 }

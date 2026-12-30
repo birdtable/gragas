@@ -72,7 +72,7 @@ func evidence(ctx context.Context, b Bundle, o canon.Object) []model.PluginCheck
 		return result(n, f())
 	}
 	return []model.PluginCheck{
-		run(18, plugin.OpEntries, func() []string { return recordings(b, read(b, plugin.OpEntries)) }),
+		checkRecordings(b, has(plugin.OpEntries), run),
 		run(19, plugin.OpFindings, func() []string {
 			return findings(read(b, plugin.OpFindings), slices.Contains(list(o["needs"]), plugin.FeatureFilesRead))
 		}),
@@ -81,6 +81,16 @@ func evidence(ctx context.Context, b Bundle, o canon.Object) []model.PluginCheck
 		run(22, plugin.OpRank, func() []string { return ranks(read(b, plugin.OpRank)) }),
 		roundTrip(ctx, b, o),
 	}
+}
+
+// checkRecordings is C18, which a plugin that does not provide entries is asked
+// too where a file lies straight in testdata/recordings.
+func checkRecordings(b Bundle, entries bool, run func(int, plugin.Op, func() []string) model.PluginCheck) model.PluginCheck {
+	what := looseRecordings(b)
+	if !entries && len(what) > 0 {
+		return result(18, what)
+	}
+	return run(18, plugin.OpEntries, func() []string { return append(what, recordings(b, read(b, plugin.OpEntries))...) })
 }
 
 // recordings is C18: every tool version an entries case asks for has a
@@ -336,6 +346,7 @@ func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck 
 	}
 	got := tally{plugin: b.Plugin, rule: readbackOf(o)}
 	golden := 0
+	differ := false
 	for _, c := range read(b, plugin.OpBuild) {
 		var r plugin.BuildResponse
 		if c.resp.Ok == nil || r.FromCanon(c.resp.Ok) != nil {
@@ -346,15 +357,18 @@ func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck 
 			continue
 		}
 		golden++
+		differ = differ || keysDiffer(req)
 		runs := recordedRuns(b, req.ToolVersion)
 		if len(runs) == 0 {
 			return skipped(23, fmt.Sprintf("no entries case for tool version %s holds a recorded run (have) to read %s back with", req.ToolVersion, c.name))
 		}
-		if why := got.packages(ctx, c.name, req, r, runs); why != "" {
+		if why := got.golden(ctx, c.name, req, r, runs); why != "" {
 			return skipped(23, why)
 		}
 	}
-	if golden == 0 {
+	if got.rule.repository && !differ {
+		got.what = append(got.what, "no build golden has two packages that ask for different keys, which a manifest whose readback scope is repository needs")
+	} else if golden == 0 {
 		return skipped(23, "testdata/cases holds no build golden to read back")
 	}
 	return roundTripResult(got.what, got.said, got.passed, got.compared)
@@ -370,6 +384,15 @@ type tally struct {
 	compared           int
 }
 
+// golden reads one build golden back: package by package, or once for the
+// repository. It returns why C23 cannot run, or "".
+func (t *tally) golden(ctx context.Context, name string, req *plugin.BuildRequest, r plugin.BuildResponse, runs []recording) string {
+	if t.rule.repository {
+		return t.repository(ctx, name, req, r, runs)
+	}
+	return t.packages(ctx, name, req, r, runs)
+}
+
 // packages reads back each package of one build golden that a recording of
 // runs stands for. It returns why C23 cannot run, or "".
 func (t *tally) packages(ctx context.Context, name string, req *plugin.BuildRequest, r plugin.BuildResponse, runs []recording) string {
@@ -379,14 +402,23 @@ func (t *tally) packages(ctx context.Context, name string, req *plugin.BuildRequ
 			t.passed = append(t.passed, notCompared(name, pkg.Folder, req.ToolVersion))
 			continue
 		}
-		if _, _, ok := readPlace(rec.have); rec.reads && !ok {
-			return fmt.Sprintf("the recorded runs for tool version %s end at round 2 step 15, where no step is left to hand the files of %s over in", req.ToolVersion, name)
+		if why := noPlace(rec, name, req.ToolVersion); why != "" {
+			return why
 		}
 		t.compared++
 		red, lines := t.rule.readBack(ctx, t.plugin, name, req, pkg, rec)
 		t.what, t.said = append(t.what, red...), append(t.said, lines...)
 	}
 	return ""
+}
+
+// noPlace says that the files of a case cannot be handed over as a read after
+// the runs of rec, or "" where they can.
+func noPlace(rec recording, name, version string) string {
+	if _, _, ok := readPlace(rec.have); !rec.reads || ok {
+		return ""
+	}
+	return fmt.Sprintf("the recorded runs for tool version %s end at round 2 step 15, where no step is left to hand the files of %s over in", version, name)
 }
 
 // plain is whether the files req asks for are its entries and nothing else.
@@ -415,6 +447,8 @@ type readbackRule struct {
 	// fromFile is whether the request hands the plugin a settings file among
 	// its inputs; diff's caller sets it.
 	fromFile bool
+	// repository is whether the tool has one config for the whole repository.
+	repository bool
 }
 
 // readbackOf reads the declaration from the manifest; a manifest with none
@@ -429,6 +463,7 @@ func readbackOf(o canon.Object) readbackRule {
 	if r.FromCanon(p["readback"]) != nil {
 		return rule
 	}
+	rule.repository = r.Scope != nil
 	if r.Severity != nil {
 		rule.severity = *r.Severity
 	}

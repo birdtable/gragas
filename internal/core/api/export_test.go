@@ -33,7 +33,7 @@ func RuleMapCompare(rank func(tool string) link.Rank) release.Compare {
 // LoadBookComposed is the book load over the parent and the imports handed
 // in, for a test of the contract checks apart from the fetch.
 func LoadBookComposed(ctx context.Context, p port.Ports, root model.Root, c format.Composed) (BookReport, error) {
-	return loadBookComposed(ctx, p, root, "", nil, func(model.Book) (format.Composed, error) { return c, nil })
+	return loadBookComposed(ctx, p, root, "", func(model.Book) (format.Composed, error) { return c, nil })
 }
 
 // LiveRowsAt is the per-file lookup of the exemptions file's live rows, which
@@ -341,4 +341,9 @@ func AgentsBuiltWith(ctx context.Context, p port.Ports, start string, tables []m
 	_, err = agentsFrom(ctx, p, agentSource{root: root, start: start, tables: tables, today: today, added: added,
 		names: ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.json", State: ".gragas/state.json", Manifest: ".gragas/manifest.json"}})
 	return err
+}
+
+// WeakerOf is weakerOf, for the rows on what a record may hold.
+func WeakerOf(tool string, line plugin.CompareLine, files []plugin.File, root string) []project.WeakerLine {
+	return weakerOf(tool, line, files, root)
 }

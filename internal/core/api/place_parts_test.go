@@ -81,7 +81,7 @@ func TestTheFilesOfAProjectSayWhichToolsItGets(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			var of, placed []string
-			for _, seen := range project.Seen(signs, c.paths, c.deps) {
+			for _, seen := range project.Seen(signs, "", c.paths, c.deps) {
 				of = append(of, seen.Tag)
 			}
 			for _, tool := range slices.Sorted(maps.Keys(parts)) {

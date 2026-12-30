@@ -113,16 +113,21 @@ func placers() map[string]func(t *testing.T, files map[string]string, install fu
 // placersKeeping is placers where keep answers for the lines a change asks
 // about before it is applied.
 func placersKeeping(keep func(*coreapi.Change)) map[string]func(t *testing.T, files map[string]string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) placed {
-	return placersWith("", "", keep)
+	return placersWith("", "", nil, keep)
 }
 
 // placersUnder is placers with the names list at names, which holds list; ""
 // is a run with none.
 func placersUnder(names, list string) map[string]func(t *testing.T, files map[string]string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) placed {
-	return placersWith(names, list, func(*coreapi.Change) {})
+	return placersWith(names, list, nil, func(*coreapi.Change) {})
 }
 
-func placersWith(names, list string, keep func(*coreapi.Change)) map[string]func(t *testing.T, files map[string]string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) placed {
+// placersShipping is placers over releases that ships has changed.
+func placersShipping(ships func(*testing.T, map[string]string)) map[string]func(t *testing.T, files map[string]string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) placed {
+	return placersWith("", "", ships, func(*coreapi.Change) {})
+}
+
+func placersWith(names, list string, ships func(*testing.T, map[string]string), keep func(*coreapi.Change)) map[string]func(t *testing.T, files map[string]string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) placed {
 	under := func(a *coreapi.ProjectAsk) { a.NamesFile = names }
 	listed := func(w *porttest.World) {
 		if names != "" {
@@ -135,13 +140,19 @@ func placersWith(names, list string, keep func(*coreapi.Change)) map[string]func
 			t.Helper()
 			tree := placingRelease(t)
 			shipsPlugin(t, tree, "standin", places, mergesOwn()...)
+			if ships != nil {
+				ships(t, tree)
+			}
 			w, _, f := projectInitWorldOf(t, tree, "")
 			listed(w)
 			f.NamesFile = names
 			r := placed{w: w, root: w.Seed("own", files)}
 			if install != nil {
 				r.plugin = install(w, r.root)
-				servedBy(w, r.root, "other", "1.0.0", "other")
+				// a release that was changed has its own stand-in for other
+				if ships == nil {
+					servedBy(w, r.root, "other", "1.0.0", "other")
+				}
 				approvesShipped(w, tree)
 			}
 			ch := newProjectInit(t, w, r.root, f, true)
@@ -176,6 +187,9 @@ func placersWith(names, list string, keep func(*coreapi.Change)) map[string]func
 		"upgrade": func(t *testing.T, files map[string]string, install installer) placed {
 			t.Helper()
 			u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: map[string]string{"1.1.0": placedText}, spoil: mergesOwn(), files: files, ask: under}
+			if ships != nil {
+				u.ships = func(release map[string]string) { ships(t, release) }
+			}
 			var r placed
 			u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 				listed(w)

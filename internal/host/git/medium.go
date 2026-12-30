@@ -25,7 +25,11 @@ import (
 
 // WithdrawnFile is the file of a source that lists what is withdrawn: at the
 // tip of a git source's default branch, beside the versions of a folder.
-const WithdrawnFile = "withdrawn.yaml"
+const WithdrawnFile = "withdrawn.json"
+
+// oldWithdrawnFile is a list in YAML: looked for where there is no
+// WithdrawnFile, and never read.
+const oldWithdrawnFile = "withdrawn.yaml"
 
 // maxWithdrawn is the most bytes of the withdrawn file a folder is read to.
 const maxWithdrawn = 1 << 20
@@ -63,7 +67,7 @@ func (g *Git) Versions(ctx context.Context, from string) ([]string, []string, er
 // their order, and one note for each entry that is none.
 func folderVersions(say func(string) string, entries []fs.DirEntry) (versions, notes []string) {
 	for _, e := range entries {
-		if e.Name() == WithdrawnFile {
+		if e.Name() == WithdrawnFile || e.Name() == oldWithdrawnFile {
 			continue
 		}
 		if _, err := versionOf(say, value{text: "v" + e.Name()}); err != nil || !e.IsDir() {
@@ -247,9 +251,11 @@ func tagOfVersion(say func(string) string, version string) (string, error) {
 	return "v" + version, nil
 }
 
-// Withdrawn reads withdrawn.yaml of the source: beside the versions of a
+// Withdrawn reads withdrawn.json of the source: beside the versions of a
 // folder, at the tip of a git source's default branch. A folder is read where
-// it lies and is never Cached.
+// it lies and is never Cached. A source with withdrawn.yaml alone is
+// port.ErrOldList, and one whose withdrawn.json is no plain file is
+// port.ErrNoPlainList.
 func (g *Git) Withdrawn(ctx context.Context, from string) (model.TipFile, error) {
 	src, err := parseSource(g.cfg.Say, from)
 	if err != nil {
@@ -260,7 +266,7 @@ func (g *Git) Withdrawn(ctx context.Context, from string) (model.TipFile, error)
 		return model.TipFile{}, err
 	}
 	if !folder {
-		return g.TipFile(ctx, from, WithdrawnFile)
+		return g.tipFile(ctx, from, WithdrawnFile, oldWithdrawnFile)
 	}
 	b, err := readWithdrawnFile(src.text)
 	if err != nil {
@@ -269,17 +275,55 @@ func (g *Git) Withdrawn(ctx context.Context, from string) (model.TipFile, error)
 	return model.TipFile{Bytes: b}, nil
 }
 
-// readWithdrawnFile is the plain file withdrawn.yaml of the folder dir, read
+// readWithdrawnFile is the plain file withdrawn.json of the folder dir, read
 // through a root so that it cannot lead out of dir, at most maxWithdrawn bytes of
-// it; one that is no plain file is the error matching fs.ErrNotExist, and one
-// of more bytes is an error.
+// it; one that is no plain file is port.ErrNoPlainList, and one of more bytes is
+// an error. Where there is none and withdrawn.yaml is there, a link among them,
+// it is port.ErrOldList.
 func readWithdrawnFile(dir string) (b []byte, err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, fmt.Errorf("open the versions folder: %w", err)
 	}
 	defer func() { err = errors.Join(err, root.Close()) }()
+	b, err = plainWithdrawn(root)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return b, err
+	}
+	switch st, old := root.Lstat(oldWithdrawnFile); {
+	case errors.Is(old, fs.ErrNotExist) || old == nil && st.IsDir():
+		return nil, err
+	case old != nil:
+		return nil, fmt.Errorf("stat %s of the versions folder: %w", oldWithdrawnFile, old)
+	}
+	return nil, port.ErrOldList
+}
+
+// plainWithdrawn is readWithdrawnFile's read of the one file it reads. What is
+// no plain file, itself or behind a link, is not opened, since the open of a
+// named pipe waits for a writer. A link that leads out of the folder or to
+// nothing is no plain file, and one this account may not follow is an error
+// that says so.
+func plainWithdrawn(root *os.Root) (b []byte, err error) {
+	at, err := root.Lstat(WithdrawnFile)
+	if err != nil {
+		return nil, fmt.Errorf("stat %s of the versions folder: %w", WithdrawnFile, err)
+	}
+	link := at.Mode().Type() == fs.ModeSymlink
+	if link {
+		at, err = root.Stat(WithdrawnFile)
+	}
+	noPlain := link && err != nil && !errors.Is(err, fs.ErrPermission)
+	if noPlain || err == nil && !at.Mode().IsRegular() {
+		return nil, port.ErrNoPlainList
+	}
+	if err != nil {
+		return nil, fmt.Errorf("follow %s of the versions folder: %w", WithdrawnFile, err)
+	}
 	f, err := root.Open(WithdrawnFile)
+	if link && errors.Is(err, fs.ErrNotExist) {
+		return nil, port.ErrNoPlainList
+	}
 	if err != nil {
 		return nil, fmt.Errorf("open %s of the versions folder: %w", WithdrawnFile, err)
 	}
@@ -289,7 +333,7 @@ func readWithdrawnFile(dir string) (b []byte, err error) {
 		return nil, fmt.Errorf("stat %s of the versions folder: %w", WithdrawnFile, err)
 	}
 	if !st.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s of the versions folder is no plain file: %w", WithdrawnFile, fs.ErrNotExist)
+		return nil, port.ErrNoPlainList
 	}
 	b, err = io.ReadAll(io.LimitReader(f, maxWithdrawn+1))
 	if err != nil {

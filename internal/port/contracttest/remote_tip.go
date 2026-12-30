@@ -11,9 +11,9 @@ import (
 
 // The lists the suite commits at From's tip, each withdrawing more.
 const (
-	listNone = "withdrawn: []\n"
-	listV1   = "withdrawn:\n  - v1\n"
-	listV2   = "withdrawn:\n  - v1\n  - v2\n"
+	listNone = "{\"withdrawn\": []}\n"
+	listV1   = "{\"withdrawn\": [\"v1\"]}\n"
+	listV2   = "{\"withdrawn\": [\"v1\", \"v2\"]}\n"
 )
 
 // remoteTip: two commits after the tag v1 on From's default branch, the

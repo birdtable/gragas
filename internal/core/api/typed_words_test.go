@@ -25,7 +25,7 @@ func TestANameAskedForByAnAddressIsNotShown(t *testing.T) {
 	t.Parallel()
 	for word, want := range map[string]string{"https://someone:made-up@host.example/r": "(not shown)", "no-such": "no-such"} {
 		says := map[string]string{}
-		pw := newProveWorld(t, proveRules(), nil)
+		pw := newProveWorldOf(t, proveBookValue(), nil)
 		ask := proveAsk(pw.root, true)
 		ask.Only = []string{"go.errors.1", word}
 		_, err := coreapi.Prove(t.Context(), pw.ports, ask)

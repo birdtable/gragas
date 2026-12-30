@@ -10,8 +10,8 @@ import (
 )
 
 // TestInitInAFolderWithoutPartsNamesTheRoot: in a folder below its
-// repository's root no part can be proposed, and --parts alone does not serve a
-// tool that needs a line. Risk: init sends somebody new to --parts and no
+// repository's root no part can be proposed, and --tags alone does not serve a
+// tool that needs a line. Risk: init sends somebody new to --tags and no
 // further.
 func TestInitInAFolderWithoutPartsNamesTheRoot(t *testing.T) {
 	t.Parallel()
@@ -25,7 +25,7 @@ func TestInitInAFolderWithoutPartsNamesTheRoot(t *testing.T) {
 	}{
 		"in a folder":             {dir: "/w/repo/svc", word: model.NotReady, code: exit.NotReady, folder: true},
 		"at the root":             {dir: "/w/repo", word: model.Usage, code: exit.Usage},
-		"in a folder, with parts": {dir: "/w/repo/svc", parts: []string{"--parts", "base"}, word: model.Done, code: exit.Done},
+		"in a folder, with parts": {dir: "/w/repo/svc", parts: []string{"--tags", "part:base"}, word: model.Done, code: exit.Done},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -21,6 +22,7 @@ type repoRow struct {
 	halts    bool
 	cause    model.GateCause
 	bindings int
+	counted  bool
 }
 
 // row says a check, or a part of one, was not made, and leaves the ending as
@@ -38,6 +40,40 @@ func (r *repoRun) part(key, why string) {
 	r.Rows = append(r.Rows, repoRow{NotChecked: n})
 }
 
+// unread says a file of a check was not judged: a gap where a must rule binds
+// the check, and a part of it otherwise, which ends nothing.
+func (r *repoRun) unread(key string, cause model.GateCause, why string) {
+	if slices.Contains(r.must, key) {
+		r.gap(key, cause, why)
+		return
+	}
+	r.part(key, why)
+}
+
+// namesUnread is unread for the names check, which judges nothing where the
+// project has no list or an empty one: there the file is a part of it.
+func (r *repoRun) namesUnread(a RepoAudit, cause model.GateCause, why string) {
+	if a.Names == nil || a.Names.Len() == 0 {
+		r.part(audit.KeyNames, why)
+		return
+	}
+	r.unread(audit.KeyNames, cause, why)
+}
+
+// unreadTracked says how many tracked files were not read. A file deleted and
+// not yet staged holds no name, so those alone end nothing.
+func (r *repoRun) unreadTracked(a RepoAudit, unread, deleted int) {
+	if unread == 0 {
+		return
+	}
+	why := fmt.Sprint(unread) + " tracked files could not be read from the work tree and were not read for names"
+	if unread == deleted {
+		r.part(audit.KeyNames, why)
+		return
+	}
+	r.namesUnread(a, model.CauseFile, why)
+}
+
 // unfolded takes the rows of the tracked-files check for a path that was not
 // compared for a twin that differs only by case (a name of it no system can
 // hold). Each is a part of the check, as a file too large to read
@@ -48,11 +84,28 @@ func (r *repoRun) part(key, why string) {
 func (r *repoRun) unfolded(rows []audit.NotChecked) {
 	for _, n := range rows {
 		if audit.NotMadeAtAll(n) {
-			r.leftOpen(strings.TrimPrefix(n.Tool, audit.Program+" "))
+			key := strings.TrimPrefix(n.Tool, audit.Program+" ")
+			must := slices.Contains(r.must, key)
+			if must && !audit.NobodyEnds(n) {
+				r.cannot(key, notMadeCause(n), n.Why)
+				continue
+			}
+			r.leftOpen(key)
+			n.Partial = true
+			r.Rows = append(r.Rows, repoRow{NotChecked: n, counted: must})
+			continue
 		}
 		n.Partial = true
 		r.Rows = append(r.Rows, repoRow{NotChecked: n})
 	}
+}
+
+// notMadeCause is why a whole check of unfolded was not made.
+func notMadeCause(n audit.NotChecked) model.GateCause {
+	if audit.NoCheckFolders(n) {
+		return model.CauseFolders
+	}
+	return model.CauseFile
 }
 
 // gap says a file of a check was not judged and may hold what the check looks
@@ -127,7 +180,7 @@ func (r repoRun) masked(l NameList) RepoFindings {
 		if n.halts {
 			out.Unjudged = append(out.Unjudged, model.NotChecked{Tool: n.Tool, Bindings: n.bindings, Cause: n.cause, Msg: n.Why})
 		} else {
-			out.Unjudged = append(out.Unjudged, model.NotChecked{Msg: n.String()})
+			out.Unjudged = append(out.Unjudged, model.NotChecked{Msg: n.String(), Counted: n.counted})
 		}
 	}
 	return out

@@ -16,13 +16,14 @@ import (
 
 // TestATableRulebooksOtherFilesAreHeldToTheNamesList: the rule maps and
 // history.jsonl lie beside the tables, and no table holds them, so the names
-// check reads each of them and its path as well. Control: the same files with
+// check reads each of them and its path as well. A table's row is read by its
+// decoded values too: a name written with an escape is in no line. Control: the same files with
 // another word in the name's place are no names finding.
 func TestATableRulebooksOtherFilesAreHeldToTheNamesList(t *testing.T) {
 	t.Parallel()
 	const plant = "quorvex"
 	ruleMap := func(toward, reason string) string {
-		return "format: 3\ntoward: " + toward + "\nrows:\n  - left: go.style.1\n    mark: none\n    reason: " + reason + "\n"
+		return `{"format": 3, "toward": "` + toward + `", "rows": [{"left": "go.style.1", "mark": "none", "reason": "` + reason + `"}]}` + "\n"
 	}
 	entry := func(who string) string {
 		return `{"after":{"status":"proposed"},"entity":"rule:go.style.1","format":3,"kind":"init","number":1,` +
@@ -31,10 +32,13 @@ func TestATableRulebooksOtherFilesAreHeldToTheNamesList(t *testing.T) {
 	for name, c := range map[string]struct {
 		path, data, msg, file string
 	}{
-		"a rule map's reason": {"rulemap/other.yaml", ruleMap("other", "ask "+plant), format.NamesMsg, "rulemap/other.yaml"},
-		"a rule map's name":   {"rulemap/" + plant + ".yaml", ruleMap(plant, "it has none"), format.NamesPathMsg, "rulemap/" + format.MaskedName + ".yaml"},
-		"a history entry":     {"history.jsonl", entry(plant), format.NamesMsg, "history.jsonl"},
-		"the control":         {"rulemap/other.yaml", ruleMap("other", "it has none"), "", ""},
+		"a rule map's reason":                        {"rulemap/other.json", ruleMap("other", "ask "+plant), format.NamesMsg, "rulemap/other.json"},
+		"a rule map's name":                          {"rulemap/" + plant + ".json", ruleMap(plant, "it has none"), format.NamesPathMsg, "rulemap/" + format.MaskedName + ".json"},
+		"a rule map's reason written with an escape": {"rulemap/other.json", ruleMap("other", `ask \/ \u0071uorvex`), format.NamesValueMsg, "rulemap/other.json"},
+		"a history entry":                            {"history.jsonl", entry(plant), format.NamesMsg, "history.jsonl"},
+		"a table row's value written with an escape": {"lang/go/rules/style.jsonl",
+			`{"statement":"ask \u0071uorvex"}` + "\n", format.NamesValueMsg, "lang/go/rules/style.jsonl"},
+		"the control": {"rulemap/other.json", ruleMap("other", "it has none"), "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -95,9 +99,9 @@ func TestEveryFileATableRulebookIsReadFromIsHeldToTheNamesList(t *testing.T) {
 	w.SeedSchemas("v3/rulemap.schema.json", "v3/history.schema.json")
 	root := w.Seed("/book", map[string]string{
 		"history.jsonl": "", "rulebook.json": "{}\n", "lang/go/rules/style.jsonl": "{}\n",
-		"rulemap/other.yaml": "format: 3\ntoward: other\nrows: []\n",
+		"rulemap/other.json": `{"format": 3, "toward": "other", "rows": []}`,
 	})
-	w.SeedOutside("/work/scratch/names.txt", "\\byaml\\b\n\\bjsonl\\b\n\\bjson\\b\n")
+	w.SeedOutside("/work/scratch/names.txt", "\\bjsonl\\b\n\\bjson\\b\n")
 	p := w.Ports()
 	p.Store = storeOfNoRows(contract.Tables())
 	tree := readingTree{Tree: p.Tree, read: map[string]bool{}}
@@ -112,7 +116,7 @@ func TestEveryFileATableRulebookIsReadFromIsHeldToTheNamesList(t *testing.T) {
 			found = append(found, f.Entity)
 		}
 	}
-	mask := strings.NewReplacer("yaml", format.MaskedName, "jsonl", format.MaskedName, "json", format.MaskedName)
+	mask := strings.NewReplacer("jsonl", format.MaskedName, "json", format.MaskedName)
 	for path := range tree.read {
 		read = append(read, mask.Replace(path))
 	}

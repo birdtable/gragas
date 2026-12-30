@@ -41,5 +41,17 @@
   {"name": "a pattern field of another form", "patch": [{"op": "replace", "path": "/3/harness/file_pattern/form", "value": "map"}], "problem": "is not one of"},
   {"name": "a hook with no words", "patch": [{"op": "replace", "path": "/3/harness/hook/argv", "value": []}], "problem": "should be non-empty"},
   {"name": "a hook word with a placeholder that is not one", "patch": [{"op": "replace", "path": "/3/harness/hook/argv/2", "value": "{shell}"}], "problem": "does not match"},
+  {"name": "an installed_at with no version", "patch": [{"op": "replace", "path": "/1/installed_at/0", "value": "vendor/vet-a"}], "problem": "does not match"},
+  {"name": "an installed_at with two versions", "patch": [{"op": "replace", "path": "/1/installed_at/0", "value": "{version}/vet-a-{version}"}], "problem": "does not match"},
+  {"name": "an installed_at that leaves the project", "patch": [{"op": "replace", "path": "/1/installed_at/0", "value": "../vet-a-{version}"}], "problem": "does not match"},
+  {"name": "an installed_at with a step up", "patch": [{"op": "replace", "path": "/1/installed_at/0", "value": "a/../vet-a-{version}"}], "problem": "does not match"},
+  {"name": "an installed_at that is absolute", "patch": [{"op": "replace", "path": "/1/installed_at/0", "value": "/opt/vet-a-{version}"}], "problem": "does not match"},
+  {"name": "an installed_at on a drive", "patch": [{"op": "replace", "path": "/1/installed_at/0", "value": "C:/vet-a-{version}"}], "problem": "does not match"},
+  {"name": "an installed_at with a backslash", "patch": [{"op": "replace", "path": "/1/installed_at/0", "value": "a\\vet-a-{version}"}], "problem": "does not match"},
+  {"name": "an installed_at with another wildcard", "patch": [{"op": "replace", "path": "/1/installed_at/0", "value": "lib/*/vet-a-{version}"}], "problem": "does not match"},
+  {"name": "an installed_at with another placeholder", "patch": [{"op": "replace", "path": "/1/installed_at/0", "value": "lib/{python}/vet-a-{version}"}], "problem": "does not match"},
+  {"name": "an installed_at given twice", "patch": [{"op": "replace", "path": "/1/installed_at/0", "value": "vendor/{version}/vet-a"}], "problem": "are equal"},
+  {"name": "an installed_at with no path", "patch": [{"op": "replace", "path": "/1/installed_at", "value": []}], "problem": "should be non-empty"},
+  {"name": "an installed_at past 16 paths", "patch": [{"op": "replace", "path": "/1/installed_at", "value": ["v0/{version}","v1/{version}","v2/{version}","v3/{version}","v4/{version}","v5/{version}","v6/{version}","v7/{version}","v8/{version}","v9/{version}","v10/{version}","v11/{version}","v12/{version}","v13/{version}","v14/{version}","v15/{version}","v16/{version}"]}], "problem": "maxItems: got 17, want 16"},
   {"name": "a kind that is not one", "patch": [{"op": "replace", "path": "/3/kind", "value": "agent"}], "problem": "value must be"}
 ]

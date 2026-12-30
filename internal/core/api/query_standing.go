@@ -26,10 +26,11 @@ func bookStandingFiles(ctx context.Context, p port.Ports, root model.Root, contr
 	if err != nil {
 		return nil, false, "", fmt.Errorf("read the proof grid: %w", err)
 	}
-	chain, err := presetChain(ctx, p, root, rep.Book)
+	book, chain, err := presetChain(ctx, p, root, rep.Book)
 	if err != nil {
 		return nil, false, "", err
 	}
+	rep.Book = book
 	files, err = standingFiles(rep.Book, proof.Truths(rep.Book, g.Cells), chain)
 	if err != nil {
 		return nil, false, "", err

@@ -124,6 +124,59 @@ func TestUpgradePlansTheFilledRunLine(t *testing.T) {
 	}
 }
 
+// TestThePlanHoldsBackACILineWithALogin: the plan of an upgrade gives no line of
+// a CI job that holds a login, with a names list and with none, and the words that
+// say why there is no line hold none. The held line and the shown one are alike
+// then, so the question is still asked. A line with a listed name alone is held as
+// it is, and the shown one says why it is not given. Risk: the password of a
+// release's plugin stands in the log of the weekly workflow.
+func TestThePlanHoldsBackACILineWithALogin(t *testing.T) {
+	t.Parallel()
+	const login, listed = " --from https://me:zq12pw@host.example/x", " --for zorbquux"
+	const mayHold, named = "(not given: it may hold a login; ", "(not given: it holds a listed name, "
+	for name, c := range map[string]struct {
+		more, published string
+		open, hidden    string // what the shown line says with no list, and with one
+		alike           bool   // the held line is the shown one under the list
+	}{
+		"a login":                   {login, "", mayHold, mayHold, true},
+		"a login and a listed name": {login + listed, "", mayHold, mayHold, true},
+		"a listed name":             {listed, "", "zorbquux", named, false},
+		"neither":                   {" --all", "", " --all", " --all", true},
+		"a login in the reason":     {"", "https://me:zq12pw@host.example/x", "no run line: ", "no run line: ", true},
+	} {
+		for _, list := range []string{"", "/names"} {
+			t.Run(name+" with the list "+list, func(t *testing.T) {
+				t.Parallel()
+				ships := func(files map[string]string) {
+					shipsPlugin(t, files, tabledTool, strings.ReplaceAll(strings.Replace(tabledWiring, tabledLine, tabledLine+c.more, 1), "standin", tabledTool))
+					files["presets/"+tabledTool+"/"+tabledTool+".conf"], files["checkers.jsonl"] = placedText, ""
+					if c.published != "" {
+						files["package.json"] = strings.Replace(files["package.json"], "@example/rulebook", c.published, 1)
+					}
+				}
+				u := betweenReleases(t, ships, ships)
+				u.ask = func(a *coreapi.ProjectAsk) { a.NamesFile = list }
+				_, plan := movedBy(t, u)
+				at := slices.IndexFunc(plan.Sections, func(s model.Section) bool { return strings.HasPrefix(s.Title, "the line of a CI job") })
+				if at < 0 || len(plan.Sections[at].Lines) != 1 || plan.Sections[at].Shown == nil || len(plan.Sections[at].Shown.Lines) != 1 {
+					t.Fatalf("sections %+v; want one line of a CI job, held and shown", plan.Sections)
+				}
+				held, shown, want := plan.Sections[at].Lines[0], plan.Sections[at].Shown.Lines[0], c.open
+				if list != "" {
+					want = c.hidden
+				}
+				if strings.Contains(held+shown, "zq12pw") || !strings.HasPrefix(shown, tabledTool+": ") || !strings.Contains(shown, want) {
+					t.Errorf("held %q, shown %q; want %q and no login", held, shown, want)
+				}
+				if alike := c.alike || list == ""; (held == shown) != alike || !alike && !strings.Contains(held, "zorbquux") {
+					t.Errorf("held %q, shown %q; want them alike: %v", held, shown, alike)
+				}
+			})
+		}
+	}
+}
+
 // TestTheApprovalShowsTheWordsItCannotFill: an approval has no release, so it
 // shows the line as the plugin writes it. Planted failure: a filler word, or an
 // empty line.
@@ -172,7 +225,7 @@ func TestCheckHoldsTheLineOfAToolNoRuleBinds(t *testing.T) {
 		want  int
 	}{
 		"an unsafe place": {step, 1},
-		"a safe place":    {"      - run: gragas check\n" + step, 0},
+		"a safe place":    {"      - run: gragas check --ci\n" + step, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -32,7 +32,11 @@ func look(data []byte) error { return lookWithin(data, maxDepth, maxTagLines) }
 
 // lookWithin is look with the two limits as given.
 func lookWithin(data []byte, levels, tagLines int) error {
-	l := &looker{block: noBlock, plain: noBlock, levels: levels, tagLines: tagLines}
+	return (&looker{block: noBlock, plain: noBlock, levels: levels, tagLines: tagLines}).walk(data)
+}
+
+// walk reads data line by line.
+func (l *looker) walk(data []byte) error {
 	rest := bytes.TrimPrefix(data, []byte("\ufeff"))
 	for n := 1; len(rest) > 0; n++ {
 		var line string
@@ -78,9 +82,11 @@ type looker struct {
 	node    int  // the column the present node began at, -1 for none
 
 	levels, tagLines int // the limits
+	steps            int // the lines read, levels left and bytes walked
 }
 
 func (l *looker) read(n int, line string) error {
+	l.steps++
 	l.node = -1
 	text := strings.TrimLeft(line, " ")
 	col := len(line) - len(text)
@@ -118,6 +124,7 @@ func (l *looker) read(n int, line string) error {
 	case l.flow == 0:
 		for len(l.columns) > 0 && l.columns[len(l.columns)-1] > col {
 			l.columns = l.columns[:len(l.columns)-1]
+			l.steps++
 		}
 		l.plain = noBlock
 	}
@@ -142,6 +149,7 @@ func (l *looker) endPlain() { l.plain, l.runs = noBlock, false }
 // tokens reads line from i, opening a level at each indicator of one.
 func (l *looker) tokens(n int, line string, i int) error {
 	for i < len(line) {
+		l.steps++
 		switch c := line[i]; {
 		case c == ' ' || c == '\t':
 			i++
@@ -165,7 +173,9 @@ func (l *looker) tokens(n int, line string, i int) error {
 			i++
 		case c == '&' || c == '*' || c == '!':
 			l.begin(i)
-			i = propertyEnd(line, i)
+			end := propertyEnd(line, i)
+			l.steps += end - i
+			i = end
 		case (c == '|' || c == '>') && l.flow == 0:
 			l.block = l.top()
 			return nil
@@ -217,6 +227,7 @@ func (l *looker) scalar(line string, i int) int {
 	after := end
 	for after < len(line) && (line[after] == ' ' || line[after] == '\t') {
 		after++
+		l.steps++
 	}
 	switch {
 	case l.flow > 0:
@@ -231,6 +242,7 @@ func (l *looker) scalar(line string, i int) int {
 // plainEnd is where the plain scalar at i ends on its line.
 func (l *looker) plainEnd(line string, i int) int {
 	for ; i < len(line); i++ {
+		l.steps++
 		switch c := line[i]; {
 		case c == ':' && spaceAt(line, i+1):
 			return i
@@ -246,6 +258,7 @@ func (l *looker) plainEnd(line string, i int) int {
 // quoted is where the open quoted scalar ends, read from i.
 func (l *looker) quoted(line string, i int) int {
 	for ; i < len(line); i++ {
+		l.steps++
 		switch {
 		case l.quote == '"' && line[i] == '\\':
 			i++

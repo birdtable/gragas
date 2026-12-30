@@ -1,0 +1,3 @@
+kind: Changed
+body: "`gragas check` judges the scripts of a change that adds a `.gitlab-ci.yml`."
+time: 2026-12-28T14:45:00Z

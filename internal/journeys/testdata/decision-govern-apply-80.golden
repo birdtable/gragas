@@ -1,0 +1,10 @@
+$ gragas decision govern --decision wrap --setting review_days --new-value 180 --apply
+--- exit 0
+--- stdout
+gragas  v0.0.0-crash (ccccccc) go<version>
+rulebook.json before: {   "checker_proof": null,   "checker_second_reviewer": false,   "contract": 3,   "contribution": "proposals",   "decision_required": true,   "docs_url": null,   "kind": "base",   "language": "en",   "licence_checker_code": null,   "licence_presets": "MIT",   "licence_rules": "CC-BY-4.0",   "min_engine": "0.13.0",   "name": "demo",   "owners": [     {       "checker_publishers": false,       "owner_id": "team-a"     }   ],   "reasoning_words": 0,   "review_days": 90,   "rule_file_dimensions": [     "layer",     "part",     "concern"   ],   "statement_words": 0,   "trial_releases": 3,   "version": "1.0.0" }
+rulebook.json after:  {   "checker_proof": null,   "checker_second_reviewer": false,   "contract": 3,   "contribution": "proposals",   "decision_required": true,   "docs_url": null,   "kind": "base",   "language": "en",   "licence_checker_code": null,   "licence_presets": "MIT",   "licence_rules": "CC-BY-4.0",   "min_engine": "0.13.0",   "name": "demo",   "owners": [     {       "checker_publishers": false,       "owner_id": "team-a"     }   ],   "reasoning_words": 0,   "review_days": 180,   "rule_file_dimensions": [     "layer",     "part",     "concern"   ],   "statement_words": 0,   "trial_releases": 3,   "version": "1.0.0" }
+history.jsonl adds: {"changed":[{"after":"sha256:7b69759630f869f2723875f873935fed29d2d12b10ef763c1c33b8e0004cb405","before":"sha256:69f59c273b6e669ac32a6dd5e1b2cb63333d8b004f9696447aee2d422ce63763","field":"review_days"}],"command":"gragas decision govern --decision wrap --setting review_days --new-value 180","decision":"wrap","entity":"governance:review_days","format":3,"kind":"govern","number":4,"plan":"sha256:780fb422522cd5c83cea50b5e0458ddd3040a770e09cb54132fceb88fcf5bfc6","previous":"sha256:aa891b23bb0cf8469e694f65de3f9403ae37f31e71037ad787906caafa9554a0","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+
+  done       change governance.review_days
+--- stderr

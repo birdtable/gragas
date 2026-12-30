@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -35,6 +36,25 @@ const baseRefSays = "on GitHub Actions, give that step the env GRAGAS_BASE_REF: 
 // baseRefGitLab is the same for GitLab CI, in its words.
 const baseRefGitLab = "on GitLab CI, give that job the variable GRAGAS_BASE_REF naming the branch this one merges into, such as origin/main, " +
 	"and fetch the whole history, or check finds no merge base"
+
+// ciLines are the lines of the project's CI, each with its place in files: the
+// node step where a tool needs one, then the line that runs check.
+func ciLines(ask ProjectWiringAsk, files wired) ([]model.WiringLine, error) {
+	inCI, err := lineOrWords(ask.Line, []string{"gragas", "check", "--ci"})
+	if err != nil {
+		return nil, fmt.Errorf("the line that runs check in CI: %w", err)
+	}
+	node, said := nodeLines(ask, files)
+	// what the step needs comes first: a finding ends in this note and the line
+	needs := baseRefSays
+	if gitlabAlone(files) {
+		needs = baseRefGitLab
+	}
+	if said != "" {
+		needs += "; " + said
+	}
+	return append(node, atPlace(model.WiringLine{Kind: model.WiringCI, Text: inCI}, files.ci(), needs+"; after the install")), nil
+}
 
 // nodeLines are the CI lines a tool of ask that runs as node needs, none where
 // none does. A CI that is not GitHub Actions gets no line of its own: said is

@@ -13,7 +13,7 @@ import (
 // document with a bidi control escaped.
 func TestARefusedFilesWordsAreEscapedInTheDocument(t *testing.T) {
 	t.Parallel()
-	set := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply"}
+	set := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply"}
 	for name, c := range map[string]struct{ checks, says string }{
 		"a check's rule": {"{\"checks\":[{\"command\":\"\",\"rule\":\"a\u202eb\",\"wired\":{\"file\":\".husky/pre-commit\"}}],\"format\":1}\n", "has no command"},
 		"wired.file":     {"{\"checks\":[{\"command\":\"x\",\"rule\":\"std.errors.2\",\"wired\":{\"file\":\"a\u202eb\"}}],\"format\":1}\n", "is not a package.json"},

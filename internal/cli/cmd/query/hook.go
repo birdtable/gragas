@@ -36,7 +36,10 @@ func hookForm(c *cobra.Command, s kit.Session, in typed) (hookWords, error) {
 		return w, &model.QueryUsage{Msg: fmt.Sprintf(format, a...)}
 	}
 	answers := c.Flags().Changed(answerAtFlag)
-	switch {
+	switch f := c.Flags().Lookup(kit.RulebookFlag); {
+	// an unset variable must not turn the run into one by the release
+	case f.Changed && f.Value.String() == "":
+		return usage("%s", kit.RulebookEmpty)
 	case len(in.fileAt) > 1:
 		return usage("--%s is given once", fileAtFlag)
 	case len(in.fileAt) == 1 && (len(in.files) > 0 || c.Flags().Changed(filesFlag)):

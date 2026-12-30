@@ -79,7 +79,6 @@ func unmaskedPlaces() map[string]string {
 		"internal/core/api.upgradeRead.changelog: contract.Schemas with no say":    whySchema,
 		"internal/core/api.Validate: coreapi.Releases with no say":                 whyNoRelease,
 		"internal/cli/root.session.answers: coreapi.ProjectInit with no say":       whyNoRelease,
-		"internal/cli/root.session.askKinds: coreapi.ProjectInit with no say":      whyNoRelease,
 		"internal/cli/root.session.projectForm: coreapi.ProjectInit with no say":   whyNoRelease,
 		"internal/cli/root.session.newestVersion: coreapi.ProjectInit with no say": whyNoRelease,
 		"internal/cli/root.session.overPin: coreapi.ProjectInit with no say":       whyPinRead,

@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-as-of: 2026-12-22
+as-of: 2026-12-28
 ---
 
 # Keeping a project current
@@ -16,7 +16,11 @@ gragas upgrade --apply                move
 gragas upgrade --to 1.2.0 --apply     move to the release you name
 ```
 
-The plan names the rules that change, what the new releases ask of the project, the waivers that move or lose their rule, and the files that change. A placed file that someone edited stops the upgrade and is named, with the lines that would be lost.
+A project on GitHub Actions with no package manager can ask once a week by itself: `gragas init` prints the workflow for it.
+
+The plan names the rules of your project that change, with each tool setting that is new, gone or set to something else, and says how many other rules do. It lists what the new releases ask you to do, and says how many of their actions are for those other rules. It lists the waivers that move or lose their rule, and the files that change. A placed file that someone edited stops the upgrade and is named, with the lines that would be lost.
+
+Below the plan, `gragas upgrade` prints the lines of your own files that the new release asks for otherwise: the ones to add, each changed one over what it was, and the ones it asks for no more. It writes none of them. A place the rulebook declares and your pin doesn't name is in the plan, with the rules that wait for it.
 
 ## Write the placed files again
 
@@ -29,7 +33,9 @@ gragas preset --apply    write what is missing
 
 ## Change the project's tags
 
-The pin's tags say what kind of program the project is, and so which rules apply. `gragas tags` adds or removes one, written `dimension:name`, from the tags the rulebook declares:
+The pin's tags say what kind of program the project is, and so which rules apply. A bare `gragas tags` suggests the tags your files show and the pin does not hold, each with the file it is seen by, the number of rules that would begin to apply and the command that adds it. It writes nothing. It also names a tag of the pin that nothing shows any more.
+
+`gragas tags add` and `gragas tags remove` change one tag, written `dimension:name`, from the tags the rulebook declares:
 
 ```text
 gragas tags add <tag>                    the rules that would begin to apply

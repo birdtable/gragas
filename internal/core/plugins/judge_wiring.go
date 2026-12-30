@@ -54,6 +54,9 @@ var placeName = regexp.MustCompile(`^\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-
 //   - a baseline that holds neither command nor setting, or both;
 //   - a locate that holds neither form or both, and an npm locate where
 //     resolve_from is not held, since the installed build is found below it;
+//   - an installed_at without the feature installed-at or the feature without
+//     it, one that is empty or past 16 paths, and a path past 256 bytes, given
+//     twice, not of the schema's form, or with any but one {version};
 //   - a {build} or {table} outside run_line or inside its $( ), a {build} with
 //     no {table}, and a {table} with no npm locate, no resolve_from, or a
 //     {build} anywhere but as the folder <resolve_from>/{build}/;
@@ -85,7 +88,16 @@ func judgeWiring(m plugin.Tool) error {
 	if err := judgePairTrees(m); err != nil {
 		return err
 	}
+	if err := judgeInstalledAt(m); err != nil {
+		return err
+	}
+	if err := judgeMembersAdd(m); err != nil {
+		return err
+	}
 	if err := judgeQuotedGlob(m); err != nil {
+		return err
+	}
+	if err := judgeJudges(m); err != nil {
 		return err
 	}
 	if err := judgeWaive(m); err != nil {
@@ -184,6 +196,26 @@ func judgePairTrees(m plugin.Tool) error {
 	return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no pair_trees: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeaturePairTrees))}
 }
 
+// judgeMembersAdd holds members_add and the feature members-add to each other,
+// and each entry's key to one row.
+func judgeMembersAdd(m plugin.Tool) error {
+	need := slices.Index(m.Needs, plugin.FeatureMembersAdd)
+	seen := map[string]bool{}
+	for i, a := range m.MembersAdd {
+		if seen[a.Key] {
+			return &ManifestError{Path: fmt.Sprintf("/members_add/%d/key", i), Why: fmt.Sprintf("members_add names %s twice", plugin.Shown(a.Key))}
+		}
+		seen[a.Key] = true
+	}
+	if (len(m.MembersAdd) > 0) == (need >= 0) {
+		return nil
+	}
+	if need < 0 {
+		return &ManifestError{Path: "/members_add", Why: fmt.Sprintf("members_add is held and needs does not name %s, so an engine that does not know the field would not refuse the plugin", plugin.Shown(plugin.FeatureMembersAdd))}
+	}
+	return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no members_add: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeatureMembersAdd))}
+}
+
 // judgeQuotedGlob holds the quoted globs of the lines and the feature
 // quoted-glob to each other.
 func judgeQuotedGlob(m plugin.Tool) error {
@@ -203,6 +235,52 @@ func judgeQuotedGlob(m plugin.Tool) error {
 		return &ManifestError{Path: "/wiring", Why: fmt.Sprintf("a line holds a quoted glob and needs does not name %s", plugin.Shown(plugin.FeatureQuotedGlob))}
 	}
 	return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and no line holds a quoted glob: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeatureQuotedGlob))}
+}
+
+// judgeJudges holds wiring.judges and the feature judges to each other, and
+// each of its globs to the grammar, below the folder it is read from.
+func judgeJudges(m plugin.Tool) error {
+	need := slices.Index(m.Needs, plugin.FeatureJudges)
+	var globs []string
+	if m.Wiring != nil {
+		globs = m.Wiring.Judges
+	}
+	switch {
+	case globs == nil && need < 0:
+		return nil
+	case globs == nil:
+		return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no wiring.judges: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeatureJudges))}
+	case need < 0:
+		return &ManifestError{Path: "/wiring", Why: fmt.Sprintf("wiring holds judges and needs does not name %s", plugin.Shown(plugin.FeatureJudges))}
+	case len(globs) == 0:
+		return &ManifestError{Path: "/wiring/judges", Why: "judges holds no glob; leave it out to have the line always asked for"}
+	}
+	for i, g := range globs {
+		at := fmt.Sprintf("/wiring/judges/%d", i)
+		if why := globFaultBelow(g); why != "" {
+			return &ManifestError{Path: at, Why: plugin.Shown(g) + " " + why}
+		}
+	}
+	return nil
+}
+
+// globFaultBelow says why g is not a glob of gragas's grammar that stays below
+// the folder it is read from, "" where it is one.
+func globFaultBelow(g string) string {
+	if strings.ContainsAny(g, `[]{}\`) {
+		return "has a glob character beyond *, ? and **"
+	}
+	for part := range strings.SplitSeq(g, "/") {
+		switch {
+		case part == "":
+			return "has an empty part"
+		case part == "." || part == "..":
+			return "has a step that is . or .., and a glob stays below the folder it is read from"
+		case part != "**" && strings.Contains(part, "**"):
+			return "has ** with other characters in its part"
+		}
+	}
+	return ""
 }
 
 // judgePlace holds each name of place to one step of the schema's form, and

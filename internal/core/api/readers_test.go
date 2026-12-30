@@ -7,13 +7,24 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/ordered"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
+
+// asJSON is doc in the form the tables ship in, so that a case can be written
+// in the shorter one. A doc that no YAML reader takes is seeded as written.
+func asJSON(doc string) string {
+	v, err := ordered.ParseStrict([]byte(doc))
+	if err != nil {
+		return doc
+	}
+	return ordered.JSON(v, -1)
+}
 
 func readersFrom(t *testing.T, doc string) coreapi.Readers {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	w.SeedAssets(map[string]string{coreapi.ReadersFile: doc})
+	w.SeedAssets(map[string]string{coreapi.ReadersFile: asJSON(doc)})
 	return coreapi.LoadReaders(w.Ports().Assets)
 }
 

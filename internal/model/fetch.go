@@ -50,7 +50,7 @@ const (
 )
 
 // Fetch is what fetch found or did for the release a project's pin names,
-// or, in a rulebook, the parent its rulebook.yaml pins.
+// or, in a rulebook, the parent its rulebook.json pins.
 type Fetch struct {
 	Schema int `json:"schema"`
 	// Pin is the pin's path, slash-separated and relative to the repository.
@@ -75,7 +75,7 @@ type Fetch struct {
 	// and fetch the release again.
 	Why string `json:"why,omitempty"`
 	// Parent says the release is the parent a rulebook pins, and Pin its
-	// rulebook.yaml: no withdrawn list is read for it.
+	// rulebook.json: no withdrawn list is read for it.
 	Parent bool `json:"parent,omitempty"`
 	// Again is whether a cached copy that had changed was removed before the
 	// release was fetched afresh.

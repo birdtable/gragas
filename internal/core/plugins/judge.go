@@ -145,8 +145,11 @@ func judgeReadback(r *plugin.PresetReadback) error {
 		return nil
 	}
 	const at = "/build/readback"
-	if r.Severity == nil && r.Defaults == nil {
-		return &ManifestError{Path: at, Why: "holds no member: leave readback out, or say severity or defaults"}
+	if r.Scope != nil && *r.Scope != "repository" {
+		return &ManifestError{Path: at + "/scope", Why: "is not repository, the one word it takes: leave scope out"}
+	}
+	if r.Severity == nil && r.Defaults == nil && r.Scope == nil {
+		return &ManifestError{Path: at, Why: "holds no member: leave readback out, or say severity, defaults or scope"}
 	}
 	if r.Defaults == nil {
 		return nil
@@ -246,7 +249,7 @@ type atPath struct{ at, path string }
 
 // manifestPaths are the paths of m a step or a read is pointed at, in the
 // order a refusal names the first: what build writes and is handed, resolve_from,
-// and the file a locator reads.
+// the file a locator reads, and where the tool is installed.
 func manifestPaths(m plugin.Tool) []atPath {
 	var out []atPath
 	if m.Build != nil {
@@ -265,6 +268,9 @@ func manifestPaths(m plugin.Tool) []atPath {
 	}
 	if l := m.Locate; l != nil && l.GoTool != nil {
 		out = append(out, atPath{"/locate/modfile", l.GoTool.Modfile})
+	}
+	for i, p := range m.InstalledAt {
+		out = append(out, atPath{fmt.Sprintf("/installed_at/%d", i), p})
 	}
 	return out
 }

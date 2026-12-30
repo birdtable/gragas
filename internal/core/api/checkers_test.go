@@ -12,16 +12,25 @@ import (
 
 // checkersWorld is a rulebook below the folder book/ with the files given
 // beside its identity, structure and rules.
-func checkersWorld(t *testing.T, identity string, files map[string]string) (*porttest.World, model.Root) {
+func checkersTables(t *testing.T, edit func(*model.Book), files map[string]string) (*porttest.World, model.Root) {
 	t.Helper()
-	w := porttest.NewWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/checker.schema.json")
-	all := map[string]string{"book/rulebook.yaml": identity, "book/structure.yaml": bookStructure, "book/language/go/rules/errors.yaml": bookRules}
+	w := tableWorld(t)
+	all := tableBook("book/")
+	if edit != nil {
+		all = tableBook("book/", edit)
+	}
+	// checker code stands at the repository's root; a table lies with the book
 	for k, v := range files {
-		all["book/"+k] = v
+		if !strings.HasPrefix(k, "checkers/") && !strings.HasPrefix(k, "book/") {
+			k = "book/" + k
+		}
+		all[k] = v
 	}
 	return w, w.Seed("repo", all)
 }
+
+// declared is the checkers table with one checker a row.
+func declared(rows ...string) string { return strings.Join(rows, "\n") + "\n" }
 
 // TestAnImportsCheckerCodeIsDeclaredByTheImporterOrAFinding (S3): with
 // the import handed in, as a fetch will hand it, an artifact of the
@@ -32,9 +41,10 @@ func checkersWorld(t *testing.T, identity string, files map[string]string) (*por
 // Risk: an import that brings checker code silently.
 func TestAnImportsCheckerCodeIsDeclaredByTheImporterOrAFinding(t *testing.T) {
 	t.Parallel()
-	identity := bookIdentity + "imports:\n  - rulebook: shared-go\n    version: 2.0.0\n    parts: [ui]" + "\n"
-	w, root := checkersWorld(t, identity, map[string]string{
-		"checkers/shared-analyzer/checker.yaml": "format: 3\nname: shared-analyzer\ntool: lint-a\npublisher: sam\nfrom: shared-go\n",
+	w, root := checkersTables(t, func(b *model.Book) {
+		b.Identity.Imports = []model.Import{{Rulebook: "shared-go", Version: "2.0.0", Parts: []string{"ui"}}}
+	}, map[string]string{
+		"checkers.jsonl": declared(`{"name":"shared-analyzer","tool":"lint-a","publisher":"sam","from":"shared-go"}`),
 	})
 	imported := func(code ...model.CheckerArtifact) format.Composed {
 		return format.Composed{Imports: []format.Foreign{{Rulebook: "shared-go", Version: "2.0.0", Parts: []string{"ui"}, CheckerCode: code}}}
@@ -60,9 +70,10 @@ func TestAnImportsCheckerCodeIsDeclaredByTheImporterOrAFinding(t *testing.T) {
 // Risk: an overlay that republishes its parent's checker code as its own.
 func TestAnOverlayDeclaringItsParentsArtifactAsItsOwnIsAFinding(t *testing.T) {
 	t.Parallel()
-	overlay := strings.Replace(bookIdentity, "kind: base", "kind: overlay", 1) + "extends:\n  rulebook: base\n  version: 2.1.0\n"
-	w, root := checkersWorld(t, overlay, map[string]string{
-		"checkers/wrapcheck-plugin/checker.yaml":   "format: 3\nname: wrapcheck-plugin\ntool: lint-a\npublisher: team-a\ntests: testdata\n",
+	w, root := checkersTables(t, func(b *model.Book) {
+		b.Identity.Kind, b.Identity.Extends = "overlay", &model.Extends{Rulebook: "base", Version: "2.1.0"}
+	}, map[string]string{
+		"checkers.jsonl": declared(`{"name":"wrapcheck-plugin","tool":"lint-a","publisher":"team-a","tests":"testdata"}`),
 		"checkers/wrapcheck-plugin/testdata/a.txt": "a case\n",
 	})
 	parent := func(name string) format.Composed {
@@ -72,11 +83,11 @@ func TestAnOverlayDeclaringItsParentsArtifactAsItsOwnIsAFinding(t *testing.T) {
 	r, err := coreapi.LoadBookComposed(t.Context(), w.Ports(), root, parent("wrapcheck-plugin"))
 	var mine []model.Finding
 	for _, f := range r.Findings {
-		if strings.HasPrefix(f.File, "book/checkers/") {
+		if strings.HasPrefix(f.File, "book/checkers") {
 			mine = append(mine, f)
 		}
 	}
-	if err != nil || len(mine) != 1 || mine[0].File != "book/checkers/wrapcheck-plugin/checker.yaml" ||
+	if err != nil || len(mine) != 1 || mine[0].File != "book/checkers.jsonl" ||
 		!strings.Contains(mine[0].Msg, "wrapcheck-plugin is the parent base's checker code") {
 		t.Errorf("an overlay declaring its parent's artifact: %+v, %v", r.Findings, err)
 	}
@@ -84,7 +95,7 @@ func TestAnOverlayDeclaringItsParentsArtifactAsItsOwnIsAFinding(t *testing.T) {
 		t.Fatalf("the control: %+v, %v", r, err)
 	} else {
 		for _, f := range r.Findings {
-			if strings.HasPrefix(f.File, "book/checkers/") {
+			if strings.HasPrefix(f.File, "book/checkers") {
 				t.Errorf("the control has a checker finding: %+v", f)
 			}
 		}

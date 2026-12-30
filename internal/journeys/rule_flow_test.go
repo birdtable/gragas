@@ -1,11 +1,8 @@
 package journeys
 
 import (
-	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/birdtable/go-files/filestest"
 )
 
 // TestAPersonWritesARuleBindsPromotesAndProvesIt: in a new rulebook, a source,
@@ -30,8 +27,7 @@ func TestAPersonWritesARuleBindsPromotesAndProvesIt(t *testing.T) {
 	must("decision", "new", "--slug", "wrap", "--title", "Wrap errors", "--text", "The cause is kept.", "--rejected", "return it bare: the step is lost", "--apply")
 	must("rule", "new", "--concern", "go.errors", "--statement", "Wrap an error.", "--strength", "must", "--source", "effective-go", "--apply")
 	// Linux runs the sandboxed step of bind only behind the network block
-	settings := read(t, filepath.Dir(env["GRAGAS_CONFIG"]), filepath.Base(env["GRAGAS_CONFIG"]))
-	filestest.WriteFile(t, env["GRAGAS_CONFIG"], []byte(settings+"sandbox: netblock\n"))
+	addSettings(t, env["GRAGAS_CONFIG"], map[string]any{"sandbox": "netblock"})
 	installStandin(t, dir, env["GRAGAS_CONFIG"], proofBy{prog: "./internal/host/tool/testdata/standin/prog"}, do)
 	put(t, dir, map[string]string{"seed/bad.txt": "BAD\n", "seed/good.txt": "fine\n"})
 	must("bind", "go.errors.1", "standin", "no-bad", "--value", "true", "--rung", "0", "--run-point", "push",

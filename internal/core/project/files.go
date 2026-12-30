@@ -36,7 +36,7 @@ const maxFileLine = 16 << 20
 // zero. Each judge sees the members before out does, and says why it refuses
 // them, "" when it does not.
 func readFile(file, name string, reads int, data []byte, out any, judge ...func(format int, members map[string]any) string) (map[string]any, error) {
-	r := reader{file: file, name: name}
+	r := reader{file: file}
 	if len(bytes.TrimSpace(data)) == 0 {
 		return nil, r.refuse(0, "is empty: %s is one JSON object on one line", name)
 	}

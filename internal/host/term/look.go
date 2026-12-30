@@ -318,7 +318,7 @@ type Ending struct {
 // is drawn as failed: the closed set stays closed.
 //
 // The accessible form is drawn here, under the waiver of cli.look.5 in
-// gate/exemptions.yaml: the kit's ending puts no symbol beside the word.
+// gate/exemptions.json: the kit's ending puts no symbol beside the word.
 func (l Look) Closing(e Ending) string {
 	table, err := exit.NewTable()
 	if !l.Accessible && err == nil { // main runs nothing on a table that is not whole

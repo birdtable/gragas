@@ -32,7 +32,7 @@ func sectionLines(p model.Plan, title string) string {
 func TestProjectInitKeepsTheWithdrawnListInTheStateFileItWrites(t *testing.T) {
 	t.Parallel()
 	w, root, f := projectInitWorld(t, followed(t))
-	w.CommitTip(bookFrom, "withdrawn.yaml", listOf080)
+	w.CommitTip(bookFrom, "withdrawn.json", jsonLine(listOf080))
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	if out.Word != model.Done {
 		t.Fatalf("ends %s, %v", out.Word, out.Cause)
@@ -59,7 +59,7 @@ func TestProjectInitKeepsTheWithdrawnListInTheStateFileItWrites(t *testing.T) {
 func TestProjectInitWithAListItCannotReadWritesAnEmptyStateFileAndSaysWhy(t *testing.T) {
 	t.Parallel()
 	w, root, f := projectInitWorld(t, followed(t))
-	w.CommitTip(bookFrom, "withdrawn.yaml", listOf080)
+	w.CommitTip(bookFrom, "withdrawn.json", jsonLine(listOf080))
 	w.Unreachable(bookFrom)
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	if out.Word != model.Done {
@@ -79,12 +79,12 @@ func TestProjectInitWithAListItCannotReadWritesAnEmptyStateFileAndSaysWhy(t *tes
 func TestProjectInitRefusesAWithdrawnListThatFetchRefuses(t *testing.T) {
 	t.Parallel()
 	w, root, f := projectInitWorld(t, followed(t))
-	w.CommitTip(bookFrom, "withdrawn.yaml", "format: 1\nwithdrawn: nothing\n")
+	w.CommitTip(bookFrom, "withdrawn.json", jsonLine("format: 1\nwithdrawn: nothing\n"))
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	if out.Word != model.Refused || out.Refusal == nil {
 		t.Fatalf("ends %s, %v; want it refused", out.Word, out.Cause)
 	}
-	if said := out.Refusal.Observed(); !strings.Contains(said, "withdrawn.yaml") {
+	if said := out.Refusal.Observed(); !strings.Contains(said, "withdrawn.json") {
 		t.Errorf("the refusal says %q; want the list named", said)
 	}
 	if got := filesOf(t, w, root); len(got) != 0 {
@@ -98,7 +98,7 @@ func TestProjectInitRefusesAWithdrawnListThatFetchRefuses(t *testing.T) {
 func TestProjectInitRefusesAWithdrawnReleaseAsUpgradeDoes(t *testing.T) {
 	t.Parallel()
 	w, root, f := projectInitWorld(t, followed(t))
-	w.CommitTip(bookFrom, "withdrawn.yaml", listOf090)
+	w.CommitTip(bookFrom, "withdrawn.json", jsonLine(listOf090))
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	if out.Word != model.Refused || out.Refusal == nil {
 		t.Fatalf("ends %s, %v; want it refused", out.Word, out.Cause)
@@ -128,7 +128,7 @@ func TestProjectInitOverAKeptPinWarnsAsCheckDoesAndLeavesTheStateFile(t *testing
 	pin, _ := w.File(root, ".gragas/pin.json")
 	const held = `{"format":2}` + "\n"
 	kept := w.Seed("kept", map[string]string{".gragas/pin.json": pin, ".gragas/state.json": held})
-	w.CommitTip(bookFrom, "withdrawn.yaml", listOf090)
+	w.CommitTip(bookFrom, "withdrawn.json", jsonLine(listOf090))
 	out := newProjectInit(t, w, kept, f, true).Apply(t.Context(), "")
 	if out.Word != model.Done {
 		t.Fatalf("ends %s, %v", out.Word, out.Cause)
@@ -148,7 +148,7 @@ func TestProjectInitOverAKeptPinWarnsAsCheckDoesAndLeavesTheStateFile(t *testing
 func TestProjectInitWarnsOfAnArchivedRulebookAsCheckDoes(t *testing.T) {
 	t.Parallel()
 	w, root, f := projectInitWorld(t, followed(t))
-	w.CommitTip(bookFrom, "withdrawn.yaml", listOf080+"archived:\n  successor: https://example.com/next.git\n  date: 2026-12-02\n")
+	w.CommitTip(bookFrom, "withdrawn.json", jsonLine(listOf080+"archived:\n  successor: https://example.com/next.git\n  date: 2026-12-02\n"))
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	if out.Word != model.Done {
 		t.Fatalf("ends %s, %v", out.Word, out.Cause)
@@ -185,7 +185,7 @@ func TestProjectInitHoldsAReleaseToTheCachedList(t *testing.T) {
 	t.Parallel()
 	cached := func(list string) (*porttest.World, model.Root, coreapi.ProjectInit) {
 		w, root, f := projectInitWorld(t, followed(t))
-		w.CommitTip(bookFrom, "withdrawn.yaml", list)
+		w.CommitTip(bookFrom, "withdrawn.json", jsonLine(list))
 		if _, err := w.Ports().Medium.Withdrawn(t.Context(), bookFrom); err != nil {
 			t.Fatal(err)
 		}
@@ -215,14 +215,14 @@ func TestProjectInitHoldsAReleaseToTheCachedList(t *testing.T) {
 func TestProjectInitHoldsTheListToWhatTheStateFileKeeps(t *testing.T) {
 	t.Parallel()
 	w, root, f := projectInitWorld(t, followed(t))
-	w.CommitTip(bookFrom, "withdrawn.yaml", listOf080)
+	w.CommitTip(bookFrom, "withdrawn.json", jsonLine(listOf080))
 	if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done {
 		t.Fatalf("ends %s, %v", out.Word, out.Cause)
 	}
 	pin, _ := w.File(root, ".gragas/pin.json")
 	state, _ := w.File(root, ".gragas/state.json")
 	kept := w.Seed("kept", map[string]string{".gragas/pin.json": pin, ".gragas/state.json": state})
-	w.CommitTip(bookFrom, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	w.CommitTip(bookFrom, "withdrawn.json", jsonLine("format: 1\nwithdrawn: []\n"))
 	out := newProjectInit(t, w, kept, f, true).Apply(t.Context(), "")
 	if out.Word != model.Refused || out.Refusal == nil || !strings.Contains(out.Refusal.Observed(), "a withdrawal is never taken back") {
 		t.Fatalf("ends %s, %v; want the rewritten list refused", out.Word, out.Cause)
@@ -238,7 +238,7 @@ func TestProjectInitHoldsTheListToWhatTheStateFileKeeps(t *testing.T) {
 func TestProjectInitIsNotReadyOnANewerWithdrawnList(t *testing.T) {
 	t.Parallel()
 	w, root, f := projectInitWorld(t, followed(t))
-	w.CommitTip(bookFrom, "withdrawn.yaml", "format: 2\nwithdrawn: []\n")
+	w.CommitTip(bookFrom, "withdrawn.json", jsonLine("format: 2\nwithdrawn: []\n"))
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	if out.Word != model.NotReady {
 		t.Fatalf("ends %s, %v; want it not ready", out.Word, out.Cause)

@@ -18,10 +18,21 @@ import (
 // tableCode is checkerCode for the rulebook l, kept in tables: its
 // declarations are the rows of its table, and no file of checkers/ is one.
 func tableCode(p port.Ports, root model.Root, l format.Loaded, composed format.Composed) (code link.CheckerCode, written []model.File, err error) {
-	code, err = checkerCode(p, root, l.Dir, l.Book, composed)
-	written = code.Files
-	code.Files, code.Table, code.Rows = nil, release.CheckerTable, l.Checkers
+	code, written, err = checkerCode(p, root, l.Dir, l.Book, composed)
+	code.Table, code.Rows = release.CheckerTable, saidRows(l.Checkers)
 	return code, written, err
+}
+
+// saidRows is a copy of rows with each cell a finding may write as
+// release.SaidCell says it.
+func saidRows(rows []model.CheckerRecord) []model.CheckerRecord {
+	out := slices.Clone(rows)
+	for i := range out {
+		r := &out[i]
+		r.Name, r.Tool = release.SaidCell(r.Name), release.SaidCell(r.Tool)
+		r.Publisher, r.From = release.SaidCell(r.Publisher), release.SaidCell(r.From)
+	}
+	return out
 }
 
 // tableRows is the finding, if any, about the words of rows, the table of
@@ -33,16 +44,6 @@ func tableRows(dir string, rows []model.CheckerRecord) []format.Finding {
 		return nil
 	}
 	return []format.Finding{{File: below(dir, release.CheckerTable), Msg: err.Error(), Fix: "mend that row"}}
-}
-
-// sourceCheckers is the checker code a release digests from the rulebook's own
-// folder: none for a rulebook kept in tables, whose checks are built before
-// the release and handed to it.
-func (r BookReport) sourceCheckers() []model.Checker {
-	if r.tables {
-		return nil
-	}
-	return r.Checkers
 }
 
 // heldToSource holds each of rows, a release's, that takes its check from

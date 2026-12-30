@@ -17,8 +17,9 @@ import (
 )
 
 // PartsToMove is the pin of the set up project at root, one with a pin of a
-// release and a lock, when parts names other parts than it follows.
-func PartsToMove(p port.Ports, root model.Root, parts []string) (model.Pin, bool) {
+// release and a lock, when parts, kinds or others name other tags than it
+// holds. Another tag than a part is then refused (movingParts).
+func PartsToMove(p port.Ports, root model.Root, parts, kinds, others []string) (model.Pin, bool) {
 	if _, err := p.Tree.Stat(root, projectLockPath); err != nil {
 		return model.Pin{}, false
 	}
@@ -27,7 +28,11 @@ func PartsToMove(p port.Ports, root model.Root, parts []string) (model.Pin, bool
 		return model.Pin{}, false
 	}
 	pin, ok := releasePin(p.FileNames, data)
-	return pin, ok && !sameWords(parts, pin.Parts())
+	if !ok {
+		return pin, false
+	}
+	add, drop := otherTags(kinds, others, pin)
+	return pin, len(parts) > 0 && !sameWords(parts, pin.Parts()) || len(add)+len(drop) > 0
 }
 
 // movingParts is the form f over the set up project at root whose parts it
@@ -36,7 +41,7 @@ func PartsToMove(p port.Ports, root model.Root, parts []string) (model.Pin, bool
 // release the pin names, as an upgrade that is owed goes first. A form whose
 // parts are the pin's moves nothing.
 func (f ProjectInit) movingParts(p port.Ports, root model.Root) (ProjectInit, error) {
-	pin, ok := PartsToMove(p, root, f.Parts)
+	pin, ok := PartsToMove(p, root, f.Parts, f.Kinds, f.Others)
 	if !ok {
 		return f, nil
 	}
@@ -56,8 +61,8 @@ func (f ProjectInit) movingParts(p port.Ports, root model.Root) (ProjectInit, er
 	if len(other) > 0 {
 		flags := strings.Join(other, ", ")
 		return f, &release.Refusal{
-			Msg:  fmt.Sprintf("init moves only the parts of a set up project, and the command says something else than %s with %s", projectPinPath, flags),
-			Hint: "leave " + flags + " out", Advice: true,
+			Msg:  fmt.Sprintf("init moves only the parts of a set up project, and the command says something else than %s with %s", projectPinPath, flags) + tagWays(f, pin, f.line, f.say),
+			Hint: leaveOutWays(other), Advice: true,
 		}
 	}
 	if lock.Release != pin.Rulebook || lock.Version != pin.Version {
@@ -80,8 +85,8 @@ func (f ProjectInit) otherThan(pin model.Pin) []string {
 		{"--rulebook", f.Rulebook == pin.Rulebook},
 		{"--from", f.Source == pin.Source},
 		{"--version", f.Version == pin.Version},
-		{"--parts", sameWords(f.Parts, pin.Parts())},
-		{"--kinds", sameWords(f.Kinds, pin.Kinds())},
+		{"--tags", sameWords(f.Parts, pin.Parts()) && (len(f.Kinds) == 0 || sameWords(f.Kinds, pin.Kinds())) &&
+			(len(f.Others) == 0 || sameWords(f.Others, inDimensionsOf(project.ScopeFrom(pin.Tags).Tags, f.Others)))},
 		{"--places", f.Places == nil || samePlaces(f, pin)},
 	} {
 		if !a.same {
@@ -105,4 +110,78 @@ func samePlaces(f ProjectInit, pin model.Pin) bool {
 func sameWords(a, b []string) bool {
 	set := func(words []string) []string { return slices.Compact(slices.Sorted(slices.Values(words))) }
 	return slices.Equal(set(a), set(b))
+}
+
+// inDimensionsOf is the tags of held whose dimension a tag of given is in: a
+// dimension the command does not name stays as the pin has it.
+func inDimensionsOf(held, given []string) []string {
+	dimension := func(tag string) string { d, _, _ := strings.Cut(tag, ":"); return d }
+	return slices.DeleteFunc(slices.Clone(held), func(tag string) bool {
+		return !slices.ContainsFunc(given, func(g string) bool { return dimension(g) == dimension(tag) })
+	})
+}
+
+// otherTags are the tags of other dimensions than the part's that kinds and
+// others name and pin does not hold, and those pin holds that they leave out of
+// a dimension they name. The kinds are judged alone, as the other dimensions are.
+func otherTags(kinds, others []string, pin model.Pin) (add, drop []string) {
+	held := project.ScopeFrom(pin.Tags).Tags
+	for _, g := range []struct{ given, held []string }{
+		{model.DeclaredTags(nil, kinds), model.DeclaredTags(nil, pin.Kinds())},
+		{others, inDimensionsOf(held, others)},
+	} {
+		if len(g.given) > 0 {
+			add, drop = append(add, without(g.given, g.held)...), append(drop, without(g.held, g.given)...)
+		}
+	}
+	return add, drop
+}
+
+// tagWays names the lines that change the tags otherTags gives, "" where it
+// gives none. A tag is a word of the pin or of the command, so the line maker
+// quotes it; where there is no line for it, the command is named alone.
+func tagWays(f ProjectInit, pin model.Pin, line LineMaker, say func(string) string) string {
+	add, drop := otherTags(f.Kinds, f.Others, pin)
+	var ways []string
+	way := func(verb, tag string, shown bool) {
+		typed := ""
+		if shown {
+			typed = tagsLine(line, say, verb, tag)
+		}
+		if typed == "" {
+			typed = "gragas tags " + verb
+		}
+		if !slices.Contains(ways, typed) {
+			ways = append(ways, typed)
+		}
+	}
+	given := slices.Concat(model.DeclaredTags(nil, f.Kinds), f.Others)
+	for _, tag := range add {
+		way("add", tag, ShownTags([]string{tag}, given)[0] == tag)
+	}
+	for _, tag := range drop {
+		way("remove", tag, true)
+	}
+	if len(ways) == 0 {
+		return ""
+	}
+	return "; another tag is changed by " + strings.Join(ways, " and ")
+}
+
+// leaveOutWays is the advice of a move that says something else than the pin: to
+// leave those flags out, and of --tags to name the parts alone, as they are
+// what moves.
+func leaveOutWays(flags []string) string {
+	var rest, ways []string
+	for _, f := range flags {
+		if f == "--tags" {
+			ways = append(ways, "name only parts with --tags")
+			continue
+		}
+		rest = append(rest, f)
+	}
+	if len(rest) > 0 {
+		ways = append(ways, "leave "+strings.Join(rest, ", ")+" out")
+	}
+	return strings.Join(ways, " and ")
 }

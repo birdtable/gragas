@@ -1,0 +1,6 @@
+[
+ {"name": "an unknown field", "patch": [{"op":"add","path":"/0/extra","value":1}], "problem": "Additional properties are not allowed ('extra' was unexpected)"},
+ {"name": "no list of folders", "patch": [{"op":"remove","path":"/0/units"}], "problem": "'units' is a required property"},
+ {"name": "no count of signs", "patch": [{"op":"remove","path":"/0/signs"}], "problem": "'signs' is a required property"},
+ {"name": "no file for a suggested tag", "patch": [{"op":"remove","path":"/0/units/0/suggested/0/file"}], "problem": "'file' is a required property"}
+]

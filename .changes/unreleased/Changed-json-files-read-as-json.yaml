@@ -1,0 +1,3 @@
+kind: Changed
+body: gragas reads rulebook.json, checkers.jsonl, a release's rule map, the docs profiles and the contract schemas as JSON alone. A comment, an unquoted word or a key written twice in one of them is refused with its line.
+time: 2026-12-28T16:30:00Z

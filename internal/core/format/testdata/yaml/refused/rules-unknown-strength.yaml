@@ -1,0 +1,9 @@
+format: 3
+part: base
+concern: naming
+rules:
+  - id: base.naming.1
+    statement: Name a thing for what it holds.
+    strength: always
+    status: proposed
+    origin: authored

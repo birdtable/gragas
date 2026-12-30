@@ -135,7 +135,7 @@ func TestALinkPlantedWhereTheFoldersAreMadeIsRefused(t *testing.T) {
 	if sc, err := s.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Fixtures: []model.File{{Path: "a.go"}}}); !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), "is a link") {
 		t.Errorf("Prepare through a planted link = %+v, %v; want refused", sc, err)
 	}
-	if err := s.Release(model.Scratch{Dir: filepath.ToSlash(filepath.Join(dir, sandbox.Folder, "run-1"))}); !errors.Is(err, port.ErrRefused) {
+	if err := s.Release(model.Scratch{Dir: filepath.ToSlash(filepath.Join(dir, sandbox.Folder, "box-0123456789abcdef"))}); !errors.Is(err, port.ErrRefused) {
 		t.Errorf("Release through a planted link = %v; want refused", err)
 	}
 	if got, _ := files(elsewhere); !slices.Equal(got, []string{"keep"}) {
@@ -230,9 +230,10 @@ func TestALinkedFolderOutsideItsShapeIsRefusedAndNoFolderIsLeft(t *testing.T) {
 
 // TestReleaseRemovesOnlyAFolderPrepareCouldHaveMade: a folder outside the
 // cache's scratch folder, the scratch folder itself, one not named as a run,
-// one that is not clean, and a folder named as a run outside the scratch
-// folder are each refused and left. Risk: a Scratch from anywhere removing
-// a project.
+// one that is not clean, a folder named as a run outside the scratch folder,
+// a folder's lock file and a folder whose name is the prefix and no more are
+// each refused and left. Risk: a Scratch from anywhere removing a project, or
+// the lock file of a folder a run is using.
 func TestReleaseRemovesOnlyAFolderPrepareCouldHaveMade(t *testing.T) {
 	t.Parallel()
 	dir, other := cache(t), cache(t)
@@ -252,12 +253,18 @@ func TestReleaseRemovesOnlyAFolderPrepareCouldHaveMade(t *testing.T) {
 	if err := os.Mkdir(stray, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range []string{other, base, named, sc.Dir + "/../" + filepath.Base(named), dir, stray} {
+	// The lock file and the short name start with the prefix, beside the
+	// folder itself: only the whole shape of a name refuses them.
+	lockFile, short := filepath.FromSlash(sc.Dir)+".lock", filepath.Join(base, "box-")
+	if err := os.Mkdir(short, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{other, base, named, sc.Dir + "/../" + filepath.Base(named), dir, stray, lockFile, short} {
 		if err := s.Release(model.Scratch{Dir: filepath.ToSlash(d), Level: model.Isolated}); !errors.Is(err, port.ErrRefused) {
 			t.Errorf("Release(%s) = %v, want refused", d, err)
 		}
 	}
-	for _, d := range []string{other, named, filepath.FromSlash(sc.Dir), stray} {
+	for _, d := range []string{other, named, filepath.FromSlash(sc.Dir), stray, lockFile, short} {
 		if _, err := os.Lstat(d); err != nil {
 			t.Errorf("%s was removed: %v", d, err)
 		}
@@ -378,10 +385,11 @@ func TestNoTextOfAnIsolatedRunSaysReadOnly(t *testing.T) {
 
 // TestSweepRemovesOnlyWhatPrepareCouldHaveMadeAndFollowsNoLink: a folder a
 // stopped run left, one with a linked folder in it and a link named like a
-// run's folder are removed as links and folders, never through them; a
-// name that is not a run's stays, and so does a link planted where the
-// folders are made. Risk: a sweep that empties a project's dependency
-// folder, or the folder a planted link points to.
+// run's folder beside a free lock file are removed as links and folders, never
+// through them; a run's name with no lock file stays, and so do a name that is
+// not a run's and a link planted where the folders are made. Risk: a sweep
+// that empties a project's dependency folder, or the folder a planted link
+// points to, or that takes a folder nothing says is unused.
 func TestSweepRemovesOnlyWhatPrepareCouldHaveMadeAndFollowsNoLink(t *testing.T) {
 	t.Parallel()
 	dir, elsewhere := cache(t), cache(t)
@@ -405,10 +413,15 @@ func TestSweepRemovesOnlyWhatPrepareCouldHaveMadeAndFollowsNoLink(t *testing.T) 
 		}
 	}
 	base := filepath.Join(dir, sandbox.Folder)
-	testenv.Link(t, elsewhere, filepath.Join(base, "run-linked"))
-	named := filepath.Join(base, "mine")
-	if err := os.Mkdir(named, 0o700); err != nil {
+	linked, unlocked := filepath.Join(base, "box-0123456789abcdef"), "box-fedcba9876543210"
+	testenv.Link(t, elsewhere, linked)
+	if err := os.WriteFile(linked+".lock", nil, 0o600); err != nil {
 		t.Fatal(err)
+	}
+	for _, name := range []string{unlocked, "mine"} {
+		if err := os.Mkdir(filepath.Join(base, name), 0o700); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := os.WriteFile(filepath.Join(base, "stray"), []byte("s"), 0o600); err != nil {
 		t.Fatal(err)
@@ -416,8 +429,8 @@ func TestSweepRemovesOnlyWhatPrepareCouldHaveMadeAndFollowsNoLink(t *testing.T) 
 	if n, err := s.Left(); err != nil || n != 3 {
 		t.Errorf("Left = %d, %v; want the 3 a Sweep removes (two folders and the link)", n, err)
 	}
-	if left := runs(t, dir); len(left) != 7 {
-		t.Errorf("the scratch folder holds %v after Left, want all seven, the two lock files the stopped runs left among them; Left removes nothing", left)
+	if left := runs(t, dir); len(left) != 9 {
+		t.Errorf("the scratch folder holds %v after Left, want all nine, the three lock files among them; Left removes nothing", left)
 	}
 	if n, inUse, err := s.Sweep(); err != nil || n != 3 || len(inUse) != 0 {
 		t.Errorf("Sweep = %d, %q, %v; want 3 removed (two folders and the link) and none in use", n, inUse, err)
@@ -425,8 +438,8 @@ func TestSweepRemovesOnlyWhatPrepareCouldHaveMadeAndFollowsNoLink(t *testing.T) 
 	if err := os.Remove(filepath.Join(base, "stray")); err != nil {
 		t.Errorf("stray, no name Prepare makes, is gone after a sweep: %v", err)
 	}
-	if left := runs(t, dir); !slices.Equal(left, []string{"mine"}) {
-		t.Errorf("the scratch folder holds %v after a sweep, want mine alone", left)
+	if left := runs(t, dir); !slices.Equal(left, []string{unlocked, "mine"}) {
+		t.Errorf("the scratch folder holds %v after a sweep, want the folder with no lock file and mine", left)
 	}
 	if got, _ := files(elsewhere); !slices.Equal(got, []string{"keep"}) {
 		t.Errorf("where the links point holds %v, want keep alone", got)

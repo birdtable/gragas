@@ -96,19 +96,20 @@ func changing() map[string][]string {
 		"rule new": nil, "rule edit": {"go.style.1"}, "rule promote": {"go.style.1"}, "rule demote": {"go.style.1"}, "rule retire": {"go.style.1"},
 		"plugin add": {"bundle"}, "plugin upgrade": {"bundle", "demo"}, "plugin record": {"bundle"},
 		"tags add": {"language:go"}, "tags remove": {"language:go"},
-		"source new": nil, "decision new": nil,
+		"source new": nil, "decision new": nil, "decision govern": nil,
 	}
 }
 
 // needed are the flags a command asks for before it plans.
 func needed() map[string][]string {
 	return map[string][]string{
-		"release review": {"--reviewer", "me"},
-		"rule new":       {"--concern", "go.style", "--statement", "Name returns.", "--strength", "should"},
-		"rule demote":    {"--reason", "It is not ready."},
-		"rule retire":    {"--reason", "It is not ready."},
-		"source new":     {"--slug", "effective-go", "--source-kind", "guide", "--title", "Effective Go", "--locator", "https://go.dev/doc/effective_go"},
-		"decision new":   {"--slug", "wrap", "--title", "Wrap errors", "--text", "The cause is kept.", "--rejected", "return it bare: the step is lost"},
+		"release review":  {"--reviewer", "me"},
+		"rule new":        {"--concern", "go.style", "--statement", "Name returns.", "--strength", "should"},
+		"rule demote":     {"--reason", "It is not ready."},
+		"rule retire":     {"--reason", "It is not ready."},
+		"source new":      {"--slug", "effective-go", "--source-kind", "guide", "--title", "Effective Go", "--locator", "https://go.dev/doc/effective_go"},
+		"decision govern": {"--decision", "wrap", "--setting", "review_days", "--new-value", "180"},
+		"decision new":    {"--slug", "wrap", "--title", "Wrap errors", "--text", "The cause is kept.", "--rejected", "return it bare: the step is lost"},
 	}
 }
 
@@ -294,7 +295,7 @@ func TestInitTakesNoLoginInAnyFlag(t *testing.T) {
 	leftOut := map[string][]string{"a rulebook": projectOnly(), "a project": rulebookOnly()}
 	for form, more := range map[string][]string{
 		"a rulebook":    {"--kind", "rulebook", "--name", "demo", "--owner", "team-a"},
-		"a project":     {"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base"},
+		"a project":     {"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base"},
 		"its harnesses": {"--kind", "project"},
 	} {
 		for _, login := range typedLogins() {
@@ -346,7 +347,7 @@ func TestInitBesideAnotherRunSaysNoLogin(t *testing.T) {
 			return initProcess(t, nil, append([]string{"--kind", "rulebook", "--name", "demo", "--owner", "team-a"}, args...)...)
 		}},
 		"a project": {rulebookOnly()[1:], func(args ...string) *journalProcess {
-			j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base"}, args...)...)
+			j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base"}, args...)...)
 			return j
 		}},
 	}
@@ -463,7 +464,7 @@ func TestAChangeTakesALink(t *testing.T) {
 		})
 		t.Run("a waiver, "+link, func(t *testing.T) {
 			t.Parallel()
-			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 			if code := j.run(); code != exit.Done {
 				t.Fatalf("init ends %d\n%s", code, j.told())
 			}

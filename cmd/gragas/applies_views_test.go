@@ -318,6 +318,27 @@ func TestAnExemptionByPathLiftsTheFilesItMatches(t *testing.T) {
 	}
 }
 
+// TestTheEmbeddedFixtureRulebooksLoadWithNoFinding: the fixture the program
+// gives out loads through the real store, every rule of it and nothing to mend.
+// The control is each rulebook's count of rules.
+func TestTheEmbeddedFixtureRulebooksLoadWithNoFinding(t *testing.T) {
+	t.Parallel()
+	for name, rules := range map[string]int{"base": 15, "other": 3} {
+		p := testWorld(t, nil, config.Config{})
+		root, err := p.Tree.Open("../../internal/host/assets/fixture/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rep, err := coreapi.LoadBook(t.Context(), p, root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rep.Findings) != 0 || len(rep.Book.Rules) != rules {
+			t.Errorf("fixture/%s: %d rules, want %d; findings %v", name, len(rep.Book.Rules), rules, rep.Findings)
+		}
+	}
+}
+
 // TestTheViewsSayWhatCheckSaysOfTheFixtureBooks: the same for every rule of the
 // rulebooks the tests keep, in a folder for each part and kind they name.
 func TestTheViewsSayWhatCheckSaysOfTheFixtureBooks(t *testing.T) {

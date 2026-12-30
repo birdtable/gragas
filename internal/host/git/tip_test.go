@@ -35,11 +35,11 @@ func (w remoteWorld) cacheRepo(t *testing.T) string {
 func TestATipReadFetchesHEADAloneAndChecksOutNothing(t *testing.T) {
 	t.Parallel()
 	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
-	commitAll(t, w.home, w.src, map[string]string{contracttest.TipList: "withdrawn: []\n"}, "list")
+	commitAll(t, w.home, w.src, map[string]string{contracttest.TipList: "{\"withdrawn\": []}\n"}, "list")
 	story(t, w.home, w.src, "tag", "-a", "-m", "at the tip", "at-tip")
 	g := w.adapter(t)
 	got, err := g.TipFile(t.Context(), w.src, contracttest.TipList)
-	if err != nil || string(got.Bytes) != "withdrawn: []\n" || got.Cached {
+	if err != nil || string(got.Bytes) != "{\"withdrawn\": []}\n" || got.Cached {
 		t.Fatalf("TipFile = %q, cached %v, %v; want the list, live", got.Bytes, got.Cached, err)
 	}
 	if want := story(t, w.home, w.src, "rev-parse", "HEAD"); got.Commit != want {
@@ -82,7 +82,7 @@ func TestATipReadFetchesHEADAloneAndChecksOutNothing(t *testing.T) {
 func TestARefusedSourceIsNeverAnsweredFromTheCache(t *testing.T) {
 	t.Parallel()
 	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
-	commitAll(t, w.home, w.src, map[string]string{contracttest.TipList: "withdrawn: []\n"}, "list")
+	commitAll(t, w.home, w.src, map[string]string{contracttest.TipList: "{\"withdrawn\": []}\n"}, "list")
 	g := w.adapter(t)
 	if _, err := g.TipFile(t.Context(), w.src, contracttest.TipList); err != nil {
 		t.Fatal(err)

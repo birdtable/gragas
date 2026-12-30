@@ -54,7 +54,7 @@ type CheckAsk struct {
 // fetch. The error is a folder with no rulebook, or one not ready to read,
 // as Validate's, or a repository that cannot be read.
 //
-// A working folder with no rulebook.yaml, or more than one, is the old
+// A working folder with no rulebook.json, or more than one, is the old
 // check's (ErrNoBook, ErrTwoBooks) only when no base ref is named or the
 // merge base holds no one rulebook either: where it holds one, the branch
 // has removed or doubled it, and that is the gate's finding, so what the
@@ -199,11 +199,11 @@ func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, say func(string) st
 		return in, ref, err
 	}
 	hist := join(now.Dir, format.HistoryFile)
-	in.Book, in.HistoryFile = now.Compared(), hist
+	in.Book, in.HistoryFile, in.Beside = now.Book, hist, besideGovernance(at, head, now.Dir)
 	if in.History, err = readOr(head, ask.Root, hist); err != nil {
 		return in, nil, err
 	}
-	if in.WithdrawnList, err = readOr(head, ask.Root, release.WithdrawnPath); err != nil {
+	if in.WithdrawnList, in.OldList, err = listAtHead(head, ask.Root); err != nil {
 		return in, nil, err
 	}
 	in.Releases, out.Releases, err = releases(ctx, p, ask.Root, hist)

@@ -42,7 +42,8 @@ tool the grid or the tested set names, and checker code
 proven below the governance's checker_proof.
 --sarif writes every finding as one SARIF document.`
 
-// projectLong is what the help says of a project.
+// projectLong is what the help says of a project, before the two lists of
+// kinds, and projectAfter what it says after them.
 const projectLong = `
 
 Below a .gragas/pin.json, in the repository the pin lies
@@ -50,19 +51,31 @@ in, it checks the project: its tool configs compared with
 the rung 0 bindings of the rulebook the pin names (every
 other rule bound to a tool holds only where the project
 runs the tool with the files gragas placed, their rules
-left on), its tier contract and its exemptions. It ends
-findings, exit 1, on: a must rule in force that is switched
-off, weaker, not judged, or whose linter entry is missing;
-a placed file that is missing or edited; a pin moved without
-a lock; a waiver or a left-out folder past its day or without
-its reason; the CI line taken out since the merge base or
-missing from a CI it reads; and, in CI, no merge base. It
-lists and does not fail on: should and may rules, rules on
-trial, a stricter setting, a tool version outside the tested
-set, a newer rulebook release and a missing hook line. What
-was not judged has its own number. A waiver clears its rule.
+left on), its tier contract and its exemptions. Each finding
+is of one kind, the word --json gives as its kind.
+
+`
+
+const projectAfter = `
+
+What was not judged has its own number. A waiver clears its
+rule, and what it clears no --fail-on brings back.
 A tool with bindings that could not be asked ends it not
-ready. --sarif writes every finding as one SARIF document.`
+ready, and so does a must rule that can't be judged for a
+reason the project can end: packages not installed, or a tool
+installed at a version its plugin does not serve.
+Else, where nothing of the release is installed, it says so
+first and does not fail; with --ci, which a CI job types, it
+fails. Where no rule was checked and a workflow runs gragas
+check without --ci, or can't be read, it is not ready.
+An installed copy that is not the release's fails
+either way. --sarif writes every finding as one SARIF document.
+
+In a project --list names each rule once and --list --json
+writes that list as one JSON document; --since REF compares
+the lines of the pin alone, not those of a linter's config.
+A listed rule is waiting where nothing holds it since the
+pin names no place it needs.`
 
 // elsewhereLong is what the help says of any other folder, and the examples.
 const elsewhereLong = `
@@ -75,7 +88,15 @@ far the rules are held, only when every tool's plugin could be
 asked; and .gragas/state.json, what this machine found, when there
 is something new.
 
+A folder named after check is checked as a run started in it
+checks it: the same project, output and ending. The path after
+--try-rulebook is read from the working folder. The lines such a
+run prints are typed in the folder named.
+
   gragas check
+  gragas check ../service
+  gragas check --ci
+  gragas check --fail-on counts
   gragas check --json`
 
 // noBook is what a refused run says beside the reason.
@@ -104,17 +125,31 @@ func Row() kit.Command {
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
 	c := &cobra.Command{
-		Use:   "check",
+		Use:   "check [<project folder>]",
 		Short: "Check a project against its rules, or a rulebook against its gate",
-		Long:  rulebookLong + projectLong + elsewhereLong,
-		Args:  cobra.NoArgs,
+		Long:  rulebookLong + projectLong + kindsLong() + projectAfter + elsewhereLong,
+		Args:  cobra.MaximumNArgs(1),
 		// A check must never wait for another run, in a hook or in CI.
 		Annotations: map[string]string{kit.Writes: kit.WritesOwnFiles},
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
+			// an unset variable must not turn the run into one by the release
+			if f := cmd.Flags().Lookup(kit.RulebookFlag); f.Changed && f.Value.String() == "" {
+				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: kit.RulebookEmpty}))
+			}
+			// before the folder is asked anything, so every read is its own
+			if wrong := standIn(s, args); wrong != "" {
+				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: wrong}))
+			}
 			if ran, err := inProject(cmd, s); ran {
 				return err
 			}
+			if wrong := notOfAProject(cmd); wrong != "" {
+				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: wrong}))
+			}
 			r, ref, err := s.CheckRulebook(cmd.Context())
+			if errors.Is(err, coreapi.ErrOldForm) {
+				return s.Exit(s.End(kit.OldForm(err)))
+			}
 			if errors.Is(err, coreapi.ErrNoBook) || errors.Is(err, coreapi.ErrTwoBooks) {
 				return s.Exit(s.End(kit.Ending{Word: model.Refused, What: err.Error() + noBook, Next: "gragas init"}))
 			}
@@ -122,7 +157,27 @@ func New(s kit.Session) *cobra.Command {
 		},
 	}
 	c.Flags().String(runPointFlag, "", kit.RunPointUsage())
+	c.Flags().String(kit.RulebookFlag, "", kit.RulebookUsage)
+	c.Flags().Bool(ciFlag, false, "fail where the release is not installed, as a CI job has to")
+	addFailOn(c)
+	c.Flags().Bool(listFlag, false, "list each rule of a project once, with how it is checked")
+	c.Flags().String(sinceFlag, "", "with --list, list only the rules that stand otherwise than at this ref")
 	return c
+}
+
+// standIn takes the folder the line names, if it names one, and is the sentence
+// the run ends on where it cannot, "" where it could.
+func standIn(s kit.Session, args []string) string {
+	switch {
+	case len(args) == 0:
+		return ""
+	case args[0] == "":
+		return "the project folder is empty: name a folder, or none for the working folder"
+	}
+	if err := s.StandIn(args[0]); err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 // run ends check in a rulebook on what the core found.
@@ -169,12 +224,16 @@ func inProject(cmd *cobra.Command, s kit.Session) (bool, error) {
 	if !pinned {
 		return false, nil
 	}
-	at, err := runPointOf(cmd)
-	if err != nil {
-		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: err.Error()})) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+	run, err := runOf(cmd)
+	if err == nil {
+		err = tried(cmd, s)
 	}
-	p, ref, err := s.CheckProject(ctx, at)
-	return true, s.Exit(runProject(s, p, ref, err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+	list := listAsked(cmd)
+	if wrong := misasked(cmd, run, err, list, s.SARIF()); wrong != "" {
+		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: wrong})) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+	}
+	p, ref, err := s.CheckProject(ctx, run)
+	return true, s.Exit(runProject(s, p, ref, err, listing{list, run.FailOn})) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 }
 
 // failed ends the run on a working folder that could not be asked.
@@ -189,15 +248,34 @@ func failed(s kit.Session, err error) int {
 // the edit to make as its line.
 func notReady(s kit.Session, err error) int {
 	next, plugin := coreapi.PluginNext(err)
+	ref, own := machineRefusal(err)
 	switch {
 	case plugin:
 		return s.End(kit.Ending{Word: model.NotReady, What: "the rulebook could not be checked: " + err.Error(), Next: next, Prose: coreapi.PluginProse(err)})
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
+	case own:
+		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Steps: ref.Steps()})
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, "gragas check", s.Line), "gragas version")})
 	}
 	return s.End(kit.Ending{Word: model.Failed, What: "the rulebook could not be checked: " + err.Error(), Steps: model.StepsOf(err)})
+}
+
+// machineRefusal is the refusal in err that itself matches ErrNotReady: the
+// machine's, with the step that mends it. A refusal that another error calls
+// not ready is a cause alone, and the words of the whole error say it, masked
+// where they were.
+func machineRefusal(err error) (*model.Refusal, bool) {
+	r, ok := errors.AsType[interface {
+		error
+		Is(target error) bool
+		Word() model.Word
+	}](err)
+	if !ok || !r.Is(coreapi.ErrNotReady) {
+		return nil, false
+	}
+	return coreapi.AsRefusal(r)
 }
 
 // said is the sentence beside the closing word.
@@ -267,4 +345,58 @@ func withFix(f model.Finding) string {
 		return f.Msg
 	}
 	return f.Msg + " Fix: " + f.Fix
+}
+
+// listTried is why the two flags are not used together: the list's document is
+// of the pinned release, and has no word for another folder.
+const listTried = "--list is of the pinned release: it is not used with --" + kit.RulebookFlag
+
+// notOfAProject is the flag of a project's check that is set where there is no
+// project, as the sentence the run ends on, "" for none.
+func notOfAProject(cmd *cobra.Command) string {
+	switch {
+	case cmd.Flags().Changed(kit.RulebookFlag):
+		return kit.RulebookOutside
+	case cmd.Flags().Changed(sinceFlag):
+		return "--since is for a project: this folder is not one"
+	case listAsked(cmd):
+		return "--list is for a project: this folder is not one"
+	case cmd.Flags().Changed(failOnFlag):
+		return failOnOutside
+	}
+	return ""
+}
+
+// misasked is what is wrong with how the run was asked, "" for nothing: err is
+// the flags' own.
+func misasked(cmd *cobra.Command, run kit.CheckRun, err error, list, sarif bool) string {
+	switch {
+	case err != nil:
+		return err.Error()
+	case run.Since != "" && !list:
+		return "--since is used with --list"
+	case list && sarif:
+		return "--list has no --sarif form"
+	case list && cmd.Flags().Changed(kit.RulebookFlag):
+		return listTried
+	}
+	return ""
+}
+
+// listAsked is whether --list is set.
+func listAsked(cmd *cobra.Command) bool {
+	list, err := cmd.Flags().GetBool(listFlag)
+	return err == nil && list
+}
+
+// tried tells s of --try-rulebook.
+func tried(cmd *cobra.Command, s kit.Session) error {
+	folder, err := cmd.Flags().GetString(kit.RulebookFlag)
+	if err != nil {
+		return fmt.Errorf("read --%s: %w", kit.RulebookFlag, err)
+	}
+	if folder != "" {
+		s.TryRulebook(folder)
+	}
+	return nil
 }

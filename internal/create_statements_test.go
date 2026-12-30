@@ -1,6 +1,6 @@
 package internal
 
-// One place writes a table (gate/shared.yaml, table-declaration): the contract
+// One place writes a table (gate/shared.json, table-declaration): the contract
 // context declares each as a go-sql ddl.Table, and go-sql renders it. A second
 // implementation is a CREATE TABLE or CREATE VIEW written out as text in Go
 // code that is not a test, so the strings are counted per file, and the list

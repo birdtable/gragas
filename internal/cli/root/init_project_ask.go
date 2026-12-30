@@ -8,6 +8,7 @@ package root
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -49,74 +50,77 @@ func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFla
 	if f.contentHash == "" {
 		ask(&f.contentHash, "content-hash", "The hash the release's tree must have, t2: and 64 hex digits; leave it empty when the tag's message states it, or to be shown the one a versions folder computes")
 	}
+	if cmd.Flags().Changed("tags") {
+		return answered, nil // the whole list is given
+	}
 	if read != nil && (len(f.parts) == 0 || len(f.kinds) == 0) {
 		_, err := read(*f, f.kinds)
 		if _, _, older := coreapi.NewerEngine(err); older {
 			return answered, err
 		}
 	}
+	asked := false
 	if len(f.parts) == 0 {
-		if f.parts = s.askParts(ctx, cmd, *f, read); len(f.parts) > 0 {
-			answered["parts"] = f.parts
-		}
+		f.parts = s.askParts(ctx, cmd, *f, read)
+		asked = len(f.parts) > 0
 	}
-	if len(f.kinds) == 0 {
-		if f.kinds = s.askKinds(ctx, cmd, *f, read); len(f.kinds) > 0 {
-			answered["kinds"] = f.kinds
-		}
+	if len(f.kinds) == 0 && len(f.others) == 0 {
+		given := s.askOthers(ctx, cmd, *f, read)
+		f.takeTags(given)
+		asked = asked || len(given) > 0
+	}
+	if asked {
+		answered["tags"] = f.allTags()
 	}
 	return answered, nil
 }
 
-// askKinds asks for the kinds of the project's files, offering none ticked: the
-// kinds a project's files show are the tags the rulebook's tag matchers give,
-// and they are read once the project's contexts hold tags, where a
-// pre-tick of this question attaches.
+// askOthers asks for the tags of the project that are no part, and answers
+// them as a pin writes them: those the tracked files show are suggested, an
+// empty answer keeps them and none takes none. A release that declares no such
+// tag is asked nothing.
 //
-// The release's kinds are listed before the question, with those the tracked
-// files show as a proposal, and a release with none is asked nothing. The tags
-// of other dimensions that the files show are named with them, or alone. An
-// empty answer stays empty.
-//
-// An answer with a kind the release does not have is said, as the plan would
-// say it, and the question asked again; an empty one gives none. A release that
-// cannot be read judges no answer here, and ends the plan.
-func (s *session) askKinds(ctx context.Context, cmd *cobra.Command, f initFlags, read readChoices) []string {
+// An answer with a tag the release does not declare is said, as the plan would
+// say it, and the question asked again. A release that cannot be read judges no
+// answer here, and ends the plan.
+func (s *session) askOthers(ctx context.Context, cmd *cobra.Command, f initFlags, read readChoices) []string {
+	var suggested []string
+	var got coreapi.ProjectChoices
+	unread := errors.New("no release")
 	if read != nil {
-		if got, err := read(f, nil); err == nil {
-			has := got.Kinds()
-			if len(has) == 0 {
-				s.seeOtherTags(ctx, got)
-				return nil
-			}
-			s.sayReport("The release's kinds: " + strings.Join(has, ", "))
-			s.seeOtherTags(ctx, got)
-			s.sayReport("Name every kind a package of the project has: one package narrows them with kinds: [<kind>] in its " +
-				config.ProjectPath(config.ProjectManifest, "") + ", and never adds one")
-		}
+		got, unread = read(f, nil)
 	}
-	for {
-		answer, ok := s.askFor(ctx, cmd, "The kinds of your files, comma separated", "--kinds")
-		if !ok {
+	if unread == nil {
+		has := got.OtherTags()
+		if len(has) == 0 {
 			return nil
 		}
-		kinds := splitList(answer)
-		if read == nil {
-			return kinds
+		s.sayReport("The release's other tags: " + strings.Join(has, ", "))
+		suggested, _ = s.seeOtherTags(ctx, got)
+		s.sayReport("Name every tag a package of the project has: one package narrows its kinds with kinds: [<kind>] in its " +
+			config.ProjectPath(config.ProjectManifest, "") + ", and never adds one")
+	}
+	for {
+		answer, ok := s.askFor(ctx, cmd, "The other tags of your project, as kind:cli,language:go, comma separated; an empty answer keeps the suggested ones, and none takes none", "--tags")
+		if !ok {
+			return suggested
 		}
-		got, err := read(f, nil)
-		if err != nil {
-			return kinds
+		if answer == "none" {
+			return nil
 		}
-		unknown := got.UnknownKinds(coreapi.ProjectInit{Rulebook: f.rulebook, Version: f.version, Kinds: kinds})
+		tags := splitList(answer)
+		if unread != nil {
+			return tags
+		}
+		unknown := got.UnknownTags(tags)
 		if unknown == "" {
-			return kinds
+			return tags
 		}
 		s.sayReport(unknown)
 	}
 }
 
-// splitList is a comma-separated answer as its words, none empty.
+// splitList is the words of s, parted at commas, without the empty ones.
 func splitList(s string) []string {
 	var out []string
 	for w := range strings.SplitSeq(s, ",") {

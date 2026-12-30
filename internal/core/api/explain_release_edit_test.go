@@ -36,7 +36,7 @@ func TestAnEditOfACachedReleaseIsNeverRead(t *testing.T) {
 	doc := releasedBook(t)
 	parentless(&doc)
 	data := bookText(t, doc)
-	published := map[string]string{format.RulebookFile: releaseJSON(data), rulePath: goRules(rule("go.errors.1", "active", "lint-a", "k"))}
+	published := map[string]string{format.RulebookFile: releaseJSON(data), rulePath: projBook(goRules(rule("go.errors.1", "active", "lint-a", "k")))[errorsFile]}
 	changed := doc
 	changed.Rules = slices.Clone(doc.Rules)
 	changed.Rules[0].Statement = edited
@@ -45,8 +45,8 @@ func TestAnEditOfACachedReleaseIsNeverRead(t *testing.T) {
 		name, file, body string
 		listed           bool
 	}{
-		{name: "a rule file", file: rulePath, body: goRules(rule("go.errors.1", "active", "lint-a", edited))},
-		{name: "a rule file and the list", file: rulePath, body: goRules(rule("go.errors.1", "active", "lint-a", edited)), listed: true},
+		{name: "a rule file", file: rulePath, body: projBook(goRules(rule("go.errors.1", "active", "lint-a", edited)))[errorsFile]},
+		{name: "a rule file and the list", file: rulePath, body: projBook(goRules(rule("go.errors.1", "active", "lint-a", edited)))[errorsFile], listed: true},
 		{name: "the bundle", file: format.RulebookFile, body: releaseJSON(editedBundle)},
 		{name: "the bundle and the list", file: format.RulebookFile, body: releaseJSON(editedBundle), listed: true},
 	} {

@@ -229,7 +229,11 @@ func entryTexts(w model.HeldWired, data []byte) (hookReading, error) {
 	case wiredWorkflow, wiredUnknown:
 		return r, fmt.Errorf("%s is no file gragas reads wiring in", w.File)
 	}
-	top, err := mapping(w.File, data)
+	parse := ordered.ParseAliased
+	if kindOfWired(w.File) == wiredTaskfile {
+		parse = ordered.ParseTaskfile
+	}
+	top, err := mapping(w.File, data, parse)
 	if err != nil {
 		return r, err
 	}
@@ -282,8 +286,8 @@ func notStarted(what string, w model.HeldWired) error {
 	return fmt.Errorf("nothing starts %s %s in %s: name the hook or the CI job that runs it", what, w.Name, w.File)
 }
 
-func mapping(file string, data []byte) (*ordered.Map, error) {
-	v, err := ordered.ParseAliased(data)
+func mapping(file string, data []byte, parse func([]byte) (any, error)) (*ordered.Map, error) {
+	v, err := parse(data)
 	if err != nil {
 		return nil, fmt.Errorf("%s cannot be read: %w", file, err)
 	}

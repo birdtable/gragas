@@ -26,13 +26,13 @@ func decoderCalls() map[string][]string {
 }
 
 // unfuzzed is the packages that decode and have no fuzz target, each with why
-// it is not a parser of foreign input: the rows of gate/exemptions.yaml for
+// it is not a parser of foreign input: the rows of gate/exemptions.json for
 // tests.generated.1, whose path is the package's folder. That file is protected
 // and the gate fails a row past its expiry, so the list is held and the date
 // is not read here. A package leaves it when it gets a target.
 func unfuzzed(t *testing.T) map[string]string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(root, "gate", "exemptions.yaml"))
+	b, err := os.ReadFile(filepath.Join(root, "gate", "exemptions.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func unfuzzed(t *testing.T) map[string]string {
 // tests.generated.1 in the file b.
 func exemptPackages(t *testing.T, b []byte) map[string]string {
 	t.Helper()
-	v, err := ordered.ParseYAML(b)
+	v, err := ordered.ParseJSON(b)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func decodeCalls(s source) []string {
 // rows (siteFile) and the exempt packages: a call on no row, a row whose
 // target is no func Fuzz of the file's package, or whose function decodes
 // nothing, a row listed twice, a row of none with no reason, or in a package
-// with no fuzz target at all (only gate/exemptions.yaml, protected and
+// with no fuzz target at all (only gate/exemptions.json, protected and
 // expiring, waives a whole package); and an exempt package that has a target,
 // or decodes nothing, or has rows, so both lists stay true. A package that
 // already has a target does not let a new decode call through: each call is
@@ -216,7 +216,7 @@ func decoders(all []source, exempt map[string]string, rows []siteRow) []string {
 		case !sites[key]:
 			out = append(out, r.file+": "+r.fn+": is on "+siteFile+" and decodes nothing")
 		case r.target == "-" && len(fuzzed[pkg]) == 0:
-			out = append(out, r.file+": "+r.fn+": has no fuzz target on "+siteFile+", and "+pkg+" has none at all: fuzz it, or exempt the package in gate/exemptions.yaml")
+			out = append(out, r.file+": "+r.fn+": has no fuzz target on "+siteFile+", and "+pkg+" has none at all: fuzz it, or exempt the package in gate/exemptions.json")
 		case r.target == "-" && strings.TrimSpace(r.why) == "":
 			out = append(out, r.file+": "+r.fn+": has no fuzz target on "+siteFile+" and no reason")
 		case r.target != "-" && !fuzzed[pkg][r.target]:
@@ -266,12 +266,12 @@ func plantedHarness(t *testing.T) source {
 // rule is not one.
 func TestTheExemptionRowsNameTheirFolders(t *testing.T) {
 	t.Parallel()
-	got := exemptPackages(t, []byte("exemptions:\n  - id: a\n    rule: tests.generated.1\n    path: internal/x/\n    reason: r\n  - id: b\n    rule: cli.exit.1\n    path: .\n    reason: s\n"))
+	got := exemptPackages(t, []byte(`{"exemptions": [{"id": "a", "rule": "tests.generated.1", "path": "internal/x/", "reason": "r"}, {"id": "b", "rule": "cli.exit.1", "path": ".", "reason": "r"}]}`))
 	if len(got) != 1 || got["internal/x"] != "r" {
 		t.Fatalf("exemptPackages = %v", got)
 	}
 	if _, ok := unfuzzed(t)["internal/config/testing"]; ok {
-		t.Error("gate/exemptions.yaml still has a row of tests.generated.1 for internal/config/testing, which decodes nothing since testenv holds the rerun")
+		t.Error("gate/exemptions.json still has a row of tests.generated.1 for internal/config/testing, which decodes nothing since testenv holds the rerun")
 	}
 }
 
@@ -370,7 +370,7 @@ func TestANewDecodeCallInAPackageWithATargetFails(t *testing.T) {
 
 // TestARowThatIsNotTrueFails: a row of a function that decodes nothing, a row
 // of none with no reason, a row of none in a package with no fuzz target at
-// all (which only gate/exemptions.yaml may waive), a row listed twice, and a
+// all (which only gate/exemptions.json may waive), a row listed twice, and a
 // row in an exempt package are each red.
 func TestARowThatIsNotTrueFails(t *testing.T) {
 	t.Parallel()
@@ -388,7 +388,7 @@ func TestARowThatIsNotTrueFails(t *testing.T) {
 		t.Errorf("a row of none with its reason, in a package with a target, was refused: %q", got)
 	}
 	got := decoders([]source{harness, read}, plantedExempt(), []siteRow{{file: "cmd/x/r.go", fn: "r", target: "-", why: "later"}})
-	fires(t, got, "cmd/x/r.go: r: has no fuzz target on "+siteFile+", and cmd/x has none at all: fuzz it, or exempt the package in gate/exemptions.yaml")
+	fires(t, got, "cmd/x/r.go: r: has no fuzz target on "+siteFile+", and cmd/x has none at all: fuzz it, or exempt the package in gate/exemptions.json")
 	fires(t, decoders([]source{harness}, plantedExempt(), []siteRow{{file: "internal/config/testing/rerun.go", fn: "R", target: "-", why: "a reason"}}),
 		"internal/config/testing/rerun.go: R: is on "+siteFile+", and its package is exempt")
 }

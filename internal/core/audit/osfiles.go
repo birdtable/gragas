@@ -144,7 +144,7 @@ func readOSFiles(_ context.Context, in Input, c config) (verdict, string) {
 	case !slices.Contains(in.Kinds, c.SlotKind):
 		mismatch = strings.Join(sp, ", ") + plural(sp, " spares", " spare") + " files, and no unit of the project declares the kind " +
 			c.SlotKind + ", the one kind that spares them: declare the kind, or set " + plural(sp, "it", "each") +
-			` to ["$all"] and give each file that names a system a row of gate/exemptions.yaml`
+			` to ["$all"] and give each file that names a system a row of gate/exemptions.json`
 	default:
 		if mismatch, err = sparedOutside(in, settings, c.Slots, c.SlotKind); err != nil {
 			return nil, "the repository's Go files could not be listed: " + err.Error()
@@ -336,7 +336,7 @@ func spareFinding(spares []*slotSpare, kind string) string {
 		return ""
 	}
 	return strings.Join(parts, "; ") + ": only a unit of the kind " + kind + " spares its own folders, " +
-		"so declare the kind in that unit's manifest, or drop the entry and give each file that names a system a row of gate/exemptions.yaml"
+		"so declare the kind in that unit's manifest, or drop the entry and give each file that names a system a row of gate/exemptions.json"
 }
 
 // goFile is whether go build reads a file of that name: a .go file whose
@@ -372,7 +372,7 @@ func osFinding(named, unknown, layer []string) string {
 	if len(parts) == 0 {
 		return ""
 	}
-	return strings.Join(parts, "; ") + ": a product has no host layer, so reach what differs between systems through go-proc or go-files, or give each file a row of gate/exemptions.yaml"
+	return strings.Join(parts, "; ") + ": a product has no host layer, so reach what differs between systems through go-proc or go-files, or give each file a row of gate/exemptions.json"
 }
 
 // plural is one when list holds one item, else many.

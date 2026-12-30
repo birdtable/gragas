@@ -50,7 +50,7 @@ func TestCheckJudgesAnExceptionByTheFilesTheRepositoryTracks(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
+			w, l, a := releaseWorldOn(t, releaseStated(testedIdentity("0.1.0"), "k"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
 			p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
 			p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 			p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
@@ -102,8 +102,8 @@ func TestAWaivedSettingThatIsNotJudgedEndsDone(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			rows := strings.Replace(exemptYAML, "2027-03-31", c.expires, 1)
-			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n", "gate/exemptions.yaml": rows})
+			rows := jsonLine(strings.Replace(exemptYAML, "2027-03-31", c.expires, 1))
+			w, l, a := releaseWorldOn(t, releaseStated(testedIdentity("0.1.0"), "k"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n", "gate/exemptions.json": rows})
 			p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
 			p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 			p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
@@ -150,7 +150,7 @@ func TestCheckMasksAListedNameItQuotesOfTheConfig(t *testing.T) {
 	} {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
-			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
+			w, l, a := releaseWorldOn(t, releaseStated(testedIdentity("0.1.0"), "k"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
 			p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
 			p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 			p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
@@ -159,9 +159,7 @@ func TestCheckMasksAListedNameItQuotesOfTheConfig(t *testing.T) {
 			severity := plugin.Severity("error")
 			entry := plugin.Entry{Key: "k", On: true, Severity: &severity, Except: []plugin.Except{c.except}}
 			if c.value != "" {
-				book := releaseBook(testedAt("0.1.0"), "k")
-				book["language/go/rules/errors.yaml"] = strings.Replace(book["language/go/rules/errors.yaml"], "severity: error,", "severity: error, value: "+c.value+",", 1)
-				w.Seed("/book", book)
+				w.Seed("/book", releaseBound("k", func(b *model.Binding) { b.Value = c.value }))
 				entry.Value = canon.String(c.value)
 			}
 			p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
@@ -234,7 +232,7 @@ func TestCheckMasksAListedNameInAConfigsFolder(t *testing.T) {
 	} {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
-			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", map[string]string{
+			w, l, a := releaseWorldOn(t, releaseStated(testedIdentity("0.1.0"), "k"), "2.5.0", "v1.0.0", map[string]string{
 				name + "/a.json":                "{}\n",
 				name + "/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"),
 			})
@@ -286,7 +284,7 @@ func TestCheckMasksAListedNameInAConfigsFolder(t *testing.T) {
 func TestCheckMasksAListedNameInItsNotCheckedRows(t *testing.T) {
 	t.Parallel()
 	const name = "zorbquux"
-	w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
+	w, l, a := releaseWorldOn(t, releaseStated(testedIdentity("0.1.0"), "k"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
 	a.Tiers.Refused = name + "/Taskfile.yml cannot be read"
 	p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
 	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"

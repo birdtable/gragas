@@ -68,15 +68,21 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 		line = s.heldLine
 	}
 	pr.cmd, pr.change, pr.next = c, ch, line
+	s.ci, s.moved = ch.CI, ch.Moved
 	code := s.plan(ctx, pr)
-	s.holdAsked(ch.Asked())
+	s.holdAsked(ch.Asked(), ch.CI(), ch.Moved())
 	return code
 }
 
 // holdAsked puts lines, what the plan of a change asks a person to add, in the
-// run's document: preset's report, else a document of its own.
-func (s *session) holdAsked(lines []model.WiringLine) {
-	if len(lines) == 0 {
+// run's document: preset's report, else a document of its own, which holds what
+// the plan says of the project's CI too, and moved, the lines an upgrade's
+// releases differ in.
+func (s *session) holdAsked(lines []model.WiringLine, ci model.ProjectWiring, moved coreapi.AskedLines) {
+	asked := moved
+	asked.Lines, asked.CILines = append([]model.WiringLine{}, lines...), ci.Lines
+	asked.Files, asked.Plain, asked.Unjudged, asked.Spoiled = ci.Files, ci.Plain, ci.Unjudged, ci.Spoiled
+	if asked.None() {
 		return
 	}
 	switch data := s.data.(type) {
@@ -84,7 +90,7 @@ func (s *session) holdAsked(lines []model.WiringLine) {
 		data.Lines = lines
 		s.data = data
 	case nil:
-		s.data = coreapi.AskedLines{Lines: lines}
+		s.data = asked
 	}
 }
 

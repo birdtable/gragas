@@ -1,0 +1,20 @@
+kind: Added
+body: >-
+  `gragas upgrade` prints, below its plan, the lines of the project's own files
+  that the release it moves to asks for otherwise than the one the lock holds:
+  the ones to add, each changed one over what it was, and the ones it asks for
+  no more. They are the setting, run and hook lines `gragas init` prints for
+  each tool, and the lines that put node first on PATH in the CI where a tool
+  is the first to run as node. The upgrade writes none of them. The project's
+  document under `--json` holds them in `new_lines`, `changed_lines`, each
+  with the line it was in `was`, and `gone_lines`, with `ci_step` where the CI's
+  step can only be said in words and `lines_unknown` where the lines of the
+  release the lock holds cannot be read. Of a tool that goes and whose files
+  were built for the project, the line taken out is named by the folder of those
+  files. A tool that no file is placed for, since nothing of it is on, has no
+  lines. While a plugin of the release waits for its approval, the plan says of
+  each tool with a run line that has no placed file yet that its lines come
+  after it.
+  The plan names each place the pin leaves open that a rule in force fills from,
+  and the rules that wait for it.
+time: 2026-12-28T14:40:00.000000000Z

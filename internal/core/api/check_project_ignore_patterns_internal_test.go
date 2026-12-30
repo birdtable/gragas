@@ -446,3 +446,89 @@ func TestWhatIsNotKnownNamesItsOwnWayOut(t *testing.T) {
 		}
 	}
 }
+
+// TestAnIgnoreFileThatCannotBeReadEndsNotReadyOverAMustRule: what such a file
+// leaves out is not known, so a must rule under it is not judged: the run ends
+// not ready, naming the rule, the file and the step. A should or a may rule
+// stays listed.
+// Planted failure: the file is only listed, and the run ends done.
+func TestAnIgnoreFileThatCannotBeReadEndsNotReadyOverAMustRule(t *testing.T) {
+	t.Parallel()
+	unread := leftOutHit{tool: "prettier", path: ".prettierignore", file: ".prettierignore", unread: "it is a link or cannot be read"}
+	for strength, want := range map[model.Strength]model.Word{model.Must: model.NotReady, model.Should: model.Done, model.May: model.Done} {
+		s := suppressions{
+			rules: []model.Rule{{ID: "sec.a.1", Strength: strength, Status: model.Active}},
+			bound: []audit.Binding{{Rule: "sec.a.1", Tool: "prettier", Key: "key-a"}},
+			today: "2026-12-24", say: func(s string) string { return s },
+		}
+		got := suppressionChecks(s, &ignoreLines{leftOut: []leftOutHit{unread}}, model.ProjectCheck{})
+		if got.Word() != want {
+			t.Errorf("%s: ends %q, want %q", strength, got.Word(), want)
+		}
+		if want != model.NotReady {
+			continue
+		}
+		rows := got.Unjudged()
+		if len(rows) != 1 || rows[0].Tool != "prettier" || !strings.Contains(rows[0].Msg, "sec.a.1") ||
+			!strings.Contains(rows[0].Msg, ".prettierignore") || !strings.Contains(rows[0].Msg, "put a plain file") {
+			t.Errorf("rows %+v, want one naming the rule, the file and the step", rows)
+		}
+	}
+}
+
+// tempRefused is a History's refusal, known by its methods alone.
+type tempRefused struct{ model.Refusal }
+
+func (e tempRefused) Error() string { return e.Observed() }
+
+// Planted failure: a match that is not ready tells the person to mend the
+// ignore file, any other failure of the match loses its words, a waiver of the
+// whole project clears either, or the finding stays with another temp folder.
+func TestAMatchThatIsNotReadySaysItsOwnWayOut(t *testing.T) {
+	t.Parallel()
+	refusal := func(w model.Word) error {
+		r, err := model.NewRefusal(w, "the temp folder of Ada holds ':'", nil, "set TMPDIR to another folder", "run Ada's check again")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Errorf("asked: %w", tempRefused{r})
+	}
+	const unknown = "sec.a.1 (scan): what the ignore file leaves out is not known: "
+	const gitsWords, gitsWay = "git could not say what it leaves out", "write a range or a class of the ignore file apart"
+	for name, c := range map[string]struct {
+		err       error
+		said, way string
+	}{
+		"a temp folder with a colon":                  {refusal(model.NotReady), "the temp folder of [name] holds ':'", "set TMPDIR to another folder; then run [name]'s check again"},
+		"the same project, a temp folder without one": {},
+		"a refusal that is no not ready":              {refusal(model.Refused), gitsWords, gitsWay},
+		"any other failure":                           {errors.New("no answer"), gitsWords, gitsWay},
+	} {
+		lines := &ignoreLines{}
+		lines.patterned(t.Context(), RepoAudit{
+			Counting: []Counting{{Tool: "scan", Patterns: patternFiles{Files: []string{".scanignore"}}}},
+			History:  patternHistory{files: []string{".scanignore", "a.js"}, base: map[string]string{".scanignore": "b.js\n"}, err: c.err},
+			Src:      fstest.MapFS{".scanignore": {Data: []byte("b.js\n")}},
+		}, "base", []model.Entry{{Path: ".scanignore"}, {Path: "a.js"}})
+		got := suppressionChecks(suppressions{
+			rules: []model.Rule{{ID: "sec.a.1", Strength: model.Must, Status: model.Active}},
+			bound: []audit.Binding{{Rule: "sec.a.1", Tool: "scan", Key: "key-a"}},
+			skips: []model.Skip{skipAt("sec.a.1", ".", "2027-01-01")},
+			today: "2026-12-24",
+			say:   func(text string) string { return strings.ReplaceAll(text, "Ada", "[name]") },
+		}, lines, model.ProjectCheck{}).Findings
+		if c.err == nil {
+			if len(got) != 0 {
+				t.Errorf("%s: findings %+v, want none", name, got)
+			}
+			continue
+		}
+		if len(got) != 1 {
+			t.Errorf("%s: findings %+v, want one", name, got)
+			continue
+		}
+		if want := unknown + c.said + ", which no waiver clears"; got[0].Msg != want || !strings.HasPrefix(got[0].Fix, c.way) || got[0].Advisory {
+			t.Errorf("%s: says %q, to do %q (advisory %t); want %q and %q", name, got[0].Msg, got[0].Fix, got[0].Advisory, want, c.way)
+		}
+	}
+}

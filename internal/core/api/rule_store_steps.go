@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/go-files/jsonl"
-	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -20,9 +19,8 @@ import (
 
 // PlanRulePromote plans the step up of a rule, on a decision the rulebook
 // holds: a must or a should goes from proposed to trial, and from trial to
-// active once a release has shipped it on trial. It is refused when more
-// releases than trial_releases have and the trial is not shown to be younger
-// than release.TrialDays. A may goes straight to active. A rule with no
+// active once a release has shipped it on trial, however long ago: a trial past
+// its window is promoted on its decision too. A may goes straight to active. A rule with no
 // source, or with no example pair where it needs one, is refused, and what is
 // missing is named.
 func PlanRulePromote(ctx context.Context, p port.Ports, ask model.ChangeAsk, who string, record Liner, req model.PromoteStoredRule) (*model.RuleStorePlan, error) {
@@ -76,33 +74,21 @@ func PlanRuleDemote(ctx context.Context, p port.Ports, ask model.ChangeAsk, who 
 	})
 }
 
-// stepRow is what a step reads of the rows of the tables beside the rules.
-type stepRow struct {
-	DecisionID    string
-	TrialReleases int
-}
-
-// tableRows are the rows of what the store loads under name.
-func (b *ruleStoreBook) tableRows(name string) ([]stepRow, error) {
-	var out []stepRow
-	r := jsonl.NewReader(bytes.NewReader(b.file(name)))
+// holdsDecision says decisions.jsonl has a row of the decision of slug.
+func (b *ruleStoreBook) holdsDecision(slug string) (bool, error) {
+	r := jsonl.NewReader(bytes.NewReader(b.file("decisions.jsonl")))
 	for {
 		row := map[string]any{}
 		err := r.Next(&row)
 		if errors.Is(err, io.EOF) {
-			return out, nil
+			return false, nil
 		}
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", name, err)
+			return false, fmt.Errorf("decisions.jsonl: %w", err)
 		}
-		var s stepRow
-		if d, ok := row["decision_id"].(string); ok {
-			s.DecisionID = d
+		if row["decision_id"] == slug {
+			return true, nil
 		}
-		if n, ok := row["trial_releases"].(float64); ok {
-			s.TrialReleases = int(n)
-		}
-		out = append(out, s)
 	}
 }
 
@@ -127,14 +113,9 @@ func (b *ruleStoreBook) holdsWhatAStepNeeds(r ruleLine, decision string) error {
 	if decision == "" {
 		return &model.RuleRefused{Msg: fmt.Sprintf("%s is promoted on a decision, and none is given", r.ID), Hint: "record one with " + newDecision + ", then give its slug as --decision"}
 	}
-	rows, err := b.tableRows("decisions.jsonl")
-	if err != nil {
+	held, err := b.holdsDecision(decision)
+	if err != nil || held {
 		return err
-	}
-	for _, d := range rows {
-		if d.DecisionID == decision {
-			return nil
-		}
 	}
 	return &model.RuleRefused{Msg: "there is no decision " + decision, Hint: "record it with " + newDecision + ", then run this again"}
 }
@@ -154,23 +135,6 @@ func (b *ruleStoreBook) nextStatus(ctx context.Context, p port.Ports, r ruleLine
 	rule := model.Rule{ID: r.ID}
 	if len(release.TrialShipped(chain, rule, tagged)) == 0 {
 		return r.Status, &model.RuleRefused{Msg: fmt.Sprintf("%s is in trial and no release holds it on trial yet", r.ID), Hint: "release the rulebook, then promote it again"}
-	}
-	rows, err := b.tableRows(format.RulebookRowFile)
-	if err != nil {
-		return r.Status, err
-	}
-	for _, row := range rows {
-		if row.TrialReleases <= 0 {
-			continue
-		}
-		// one release more than the gate asks: at exactly the window the
-		// gate's finding says to promote
-		if shipped, past := release.TrialPassed(chain, rule, tagged, row.TrialReleases+1, p.Clock.Now()); past {
-			return r.Status, &model.RuleRefused{
-				Msg:  fmt.Sprintf("the trial of %s is past its window of %d releases: %d have shipped it, and the trial is not shown to be younger than %d days", r.ID, row.TrialReleases, len(shipped), release.TrialDays),
-				Hint: "retire it",
-			}
-		}
 	}
 	return model.Active, nil
 }

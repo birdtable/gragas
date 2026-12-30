@@ -87,8 +87,9 @@ func TestEveryFileForAgentsStaysWithinItsBudgetAtScale(t *testing.T) {
 		t.Fatal(err)
 	}
 	held(review, project.ReviewFileBudget)
-	if !strings.HasSuffix(review.Text, " more: `gragas query review-rules` names the rules only a review holds.\n") {
-		t.Errorf("%s does not end in the count of the rules left out, so its budget was not reached", review.Path)
+	head, _, _ := strings.Cut(review.Text, "\n## ")
+	if !strings.HasSuffix(head, " more: `gragas query review-rules` names every rule a review holds.\n") {
+		t.Errorf("the head of %s does not end in the count of the rules left out, so its budget was not reached: %q", review.Path, head)
 	}
 	t.Logf("%s %d bytes, %d rule files, %s %d bytes", index.Path, len(index.Text), len(files), review.Path, len(review.Text))
 }

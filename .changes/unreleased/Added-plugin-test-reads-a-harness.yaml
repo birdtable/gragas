@@ -1,0 +1,6 @@
+kind: Added
+body: >-
+    `gragas plugin test` holds a harness plugin to six checks, among them that its
+    module does nothing, and says in the text and in `--json` that it judged a
+    harness plugin. A folder of testdata/cases or testdata/recordings in such a bundle is a finding.
+time: 2026-12-28T14:20:00Z

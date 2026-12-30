@@ -20,7 +20,7 @@ import (
 // a new exclusion lands with nothing to say so.
 func TestTheShippedLinterRowCountsWhatTheCountCheckCountedBefore(t *testing.T) {
 	t.Parallel()
-	data, err := os.ReadFile("../../host/assets/audit/readers.yaml")
+	data, err := os.ReadFile("../../host/assets/audit/readers.json")
 	if err != nil {
 		t.Fatal(err)
 	}

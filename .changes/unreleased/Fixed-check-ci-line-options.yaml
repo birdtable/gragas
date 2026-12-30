@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`gragas check --ci` with `--run-point` or `--fail-on` after it is read as the project's CI line."
+time: 2026-12-28T11:01:00.000000000Z

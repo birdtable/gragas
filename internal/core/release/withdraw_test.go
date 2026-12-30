@@ -27,10 +27,10 @@ func refusedFor(t *testing.T, err error, c release.Cause, what string) {
 // TestAWithdrawalIsWrittenAtTheListsEnd: the list written holds every entry
 // it held, in order, then the new one, a reason with a colon and a quote
 // among them, and an archive kept; the first withdrawal writes a list from
-// none. Planted failure: an entry dropped, or a reason written unquoted.
+// none. Planted failure: an entry dropped, or a reason written unescaped.
 func TestAWithdrawalIsWrittenAtTheListsEnd(t *testing.T) {
 	t.Parallel()
-	kept := parsed(t, oneWithdrawn+"archived:\n  successor: example.com/next\n  date: 2026-12-02\n")
+	kept := parsed(t, listOf(of122, archivedAs("example.com/next", "2026-12-02")))
 	w := release.Withdrawal{Release: "1.3.0", Reason: `refuses "good" code: see the note`, Date: "2026-12-04"}
 	data, err := release.WithWithdrawal(kept, w)
 	if err != nil {
@@ -47,14 +47,14 @@ func TestAWithdrawalIsWrittenAtTheListsEnd(t *testing.T) {
 		t.Errorf("WithWithdrawal archived = %+v; want it kept", back.Archived)
 	}
 	first, err := release.WithWithdrawal(release.Withdrawn{}, w)
-	if err != nil || !strings.HasPrefix(string(first), "format: 1\n") || len(parsed(t, string(first)).Entries) != 1 {
+	if err != nil || !strings.HasPrefix(string(first), "{\n  \"format\": 1,\n") || len(parsed(t, string(first)).Entries) != 1 {
 		t.Errorf("WithWithdrawal of no list = %q, %v; want a list of one", first, err)
 	}
 }
 
 // TestAWithdrawalTheListCannotHoldIsRefused: a release withdrawn already, an
-// empty reason, one with a line break and one too long are refused, and no
-// bytes come back. Planted failure: any one check of Reason or WithWithdrawal
+// empty reason, one with a line break, one too long and one that is not UTF-8
+// are refused, and no bytes come back. Planted failure: any one check of Reason or WithWithdrawal
 // taken out.
 func TestAWithdrawalTheListCannotHoldIsRefused(t *testing.T) {
 	t.Parallel()
@@ -64,6 +64,7 @@ func TestAWithdrawalTheListCannotHoldIsRefused(t *testing.T) {
 		"empty":    {Release: "1.3.0", Reason: " ", Date: "2026-12-04"},
 		"newline":  {Release: "1.3.0", Reason: "one\ntwo", Date: "2026-12-04"},
 		"too long": {Release: "1.3.0", Reason: strings.Repeat("x", 401), Date: "2026-12-04"},
+		"not text": {Release: "1.3.0", Reason: "a \xff", Date: "2026-12-04"},
 	} {
 		data, err := release.WithWithdrawal(kept, w)
 		refusedFor(t, err, release.WithdrawnMalformed, name)
@@ -92,17 +93,17 @@ func TestAReasonIsHeldAtItsBoundary(t *testing.T) {
 // failure: any one case of AppendOnly taken out.
 func TestAListThatTakesBackAWithdrawalIsRefused(t *testing.T) {
 	t.Parallel()
-	archive := "archived:\n  successor: example.com/next\n  date: 2026-12-02\n"
-	kept := parsed(t, oneWithdrawn+archive)
+	archive := archivedAs("example.com/next", "2026-12-02")
+	kept := parsed(t, listOf(of122, archive))
 	for name, now := range map[string]string{
-		"dropped": "format: 1\nwithdrawn: []\n" + archive,
-		"reason":  strings.Replace(oneWithdrawn, "refuses good code", "is fine", 1) + archive,
-		"date":    strings.Replace(oneWithdrawn, "2026-11-01", "2026-11-03", 1) + archive,
+		"dropped": listOf("", archive),
+		"reason":  listOf(strings.Replace(of122, "refuses good code", "is fine", 1), archive),
+		"date":    listOf(strings.Replace(of122, "2026-11-01", "2026-11-03", 1), archive),
 		"archive": oneWithdrawn,
 	} {
 		refusedFor(t, release.AppendOnly(kept, parsed(t, now)), release.WithdrawnRewritten, name)
 	}
-	above := "format: 1\nwithdrawn:\n  - release: 1.0.0\n    reason: older\n    date: 2026-10-01\n" + strings.TrimPrefix(oneWithdrawn, "format: 1\nwithdrawn:\n") + archive
+	above := listOf(`{"release":"1.0.0","reason":"older","date":"2026-10-01"},`+of122, archive)
 	if err := release.AppendOnly(kept, parsed(t, above)); err != nil {
 		t.Errorf("AppendOnly of an entry added above = %v; want it taken", err)
 	}

@@ -159,6 +159,8 @@ func (s *session) presetNotReady(err error) int {
 		return s.end(ending{word: model.NotReady, what: err.Error(), next: next, prose: coreapi.PluginProse(err)})
 	case errors.As(err, &stop):
 		return s.end(ending{word: stop.Word, what: stop.Why, next: stop.Next, prose: stop.Advice})
+	case errors.Is(err, coreapi.ErrOldForm):
+		return s.end(endingOf(kit.OldForm(err)))
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
 		return s.end(ending{word: model.NotReady, what: err.Error() + ". preset writes a rulebook's presets", next: "gragas init"})
 	case errors.Is(err, coreapi.ErrNoPlugin):

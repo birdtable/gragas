@@ -45,8 +45,8 @@ func TestAWordTypedAsAURLIsJudged(t *testing.T) {
 		"--reason=note: see a@b.example":       "--reason=note: see a@b.example",
 		"--reason=so," + bad:                   "--reason=so," + bad,
 		"--tools=go," + bad:                    "--tools=go,(not shown)",
-		"--parts=" + bad + ",go":               "--parts=(not shown)",
-		`--kinds=go, "` + bad + `"`:            `--kinds=go, "(not shown)`,
+		"--tags=" + bad + ",go":                "--tags=(not shown)",
+		`--tools=go, "` + bad + `"`:            `--tools=go, "(not shown)`,
 		"--tools=go,https://host.example/r":    "--tools=go,https://host.example/r",
 		"--tools=go,style":                     "--tools=go,style",
 

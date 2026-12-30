@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -40,21 +39,6 @@ func OpenCache(g *Git, dir string) error {
 // lets a folder have.
 func FolderVersions(entries []fs.DirEntry) (versions, notes []string) {
 	return folderVersions(nil, entries)
-}
-
-// MatchConfig is the config of the repository Excluded matches in, made as
-// Excluded makes it for a project in dir.
-func MatchConfig(ctx context.Context, g *Git, dir string) (_ []byte, err error) {
-	w, err := newWork(nil, "", dir)
-	if err != nil {
-		return nil, err
-	}
-	defer g.done(w, &err)
-	repo, err := g.matchRepo(ctx, w, []model.Entry{{Object: strings.Repeat("0", 40)}})
-	if err != nil {
-		return nil, err
-	}
-	return os.ReadFile(filepath.Join(repo, ".git", "config"))
 }
 
 // CommitOn is Commit of paths in root as though HEAD were head when it was
@@ -115,8 +99,8 @@ var ErrDeadline = gitrun.ErrDeadline
 
 // WithWait is g with its deadline at wait, so a test can end a run at it
 // without waiting the ten seconds every run is given: gitrun's
-// WithDeadline, which takes no more than ten seconds, and a fetch twelve
-// times it.
+// WithDeadline, which takes no more than ten seconds, and a fetch and a
+// listing of a host's refs twelve times it.
 func WithWait(g *Git, wait time.Duration) *Git {
 	g.wait, g.release, g.lockWait = wait, longRuns*wait, longRuns*wait
 	if err := g.build(); err != nil {
@@ -155,6 +139,30 @@ func WithLockWait(g *Git, d time.Duration) *Git {
 
 // ReleaseTime is how long the fetch of a release of g may take.
 func ReleaseTime(g *Git) time.Duration { return g.release }
+
+// AfterEachRun is g with after called once each run of git has ended, with the
+// run's verb, on the goroutine that ran it, so a test can end its process
+// between two runs of one call.
+func AfterEachRun(t *testing.T, g *Git, after func(verb string)) *Git {
+	t.Helper()
+	r, err := gitrun.New(filepath.FromSlash(g.cfg.Git),
+		gitrun.WithCheck(func(ctx context.Context, _ string) (string, error) { return g.program(ctx) }),
+		gitrun.WithDeadline(g.wait),
+		gitrun.WithHome(g.cfg.Home),
+		gitrun.WithOnRun(func(r gitrun.Ran) {
+			g.record(r)
+			after(r.Verb)
+		}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.gitrun = r
+	return g
+}
+
+// UnmatchedValue is what a match answers for gitrun's ErrValue, asked with
+// fold or by exact case.
+func UnmatchedValue(g *Git, fold bool) error { return g.unmatched(gitrun.ErrValue, fold) }
 
 // Walked is what the trust walk saw of path, which a test loosened, as the
 // adapter walks it as, git or a fetch's source or the source's git dir:

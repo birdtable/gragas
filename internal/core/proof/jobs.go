@@ -33,7 +33,7 @@ type Tool struct {
 // finding names the missing pair. Handed on, it would stop the whole run at
 // Place, which refuses a pair of another number. A review, or a binding with
 // no pair path, places nothing and keeps its case with the zero Pair. A tool
-// no binding names makes no job.
+// no binding names makes no job, and a binding that gragas computes is in none: no pair of it is run.
 //
 // The order is the tree's and never the order things were found or given in:
 // jobs by the tool's name and then its version, and the cases of a job by the
@@ -56,6 +56,9 @@ func Jobs(say Say, rules []model.Rule, pairs []Pair, tools []Tool) ([]Job, error
 	casesOf := map[string][]Case{}
 	for _, r := range ordered {
 		for _, b := range r.Bindings {
+			if computed(b) {
+				continue
+			}
 			c := Case{Rule: r.ID, Binding: b}
 			if p, ok := byNumber[key{r.ID, b.Pair}]; ok {
 				c.Pair = p

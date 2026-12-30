@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -41,22 +42,16 @@ func proving(t *testing.T, args ...string) *typedRun {
 // provingRules is proving with edit laid on the text of the rule file.
 func provingRules(t *testing.T, edit *strings.Replacer, args ...string) *typedRun {
 	t.Helper()
-	binding := func(tool string) string {
-		return "      - tool: " + tool + "\n        target: source\n        key: wrap-errors\n        value: true\n        severity: error\n        pair: 1\n        pair_path: errors.go\n"
-	}
 	j := newJournal(t, nil, append([]string{"prove"}, args...)...)
 	w := j.sc.out
-	root := w.Seed("/repo", map[string]string{
-		"rulebook.yaml": "format: 3\nname: example\nversion: 1.0.0\nkind: base\nlicences:\n  rules: CC-BY-4.0\nlanguage: en\nowners: [team-a]\n" +
-			"governance:\n  contribution: open\n  decision_required: false\n  trial_releases: 1\n  review_days: 30\n" +
-			"tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: zorbquux, version: 2.5.0}\n  min_engine: 0.1.0\n",
-		"structure.yaml": "format: 3\nlayers:\n  - slug: language\n    name: Language\n    parts:\n      - slug: go\n        name: Go\n        concerns:\n          - slug: errors\n            name: Errors\nkinds: []\n",
-		"sources.yaml":   "format: 3\nsources:\n  - slug: effective-go\n    kind: guide\n    title: Effective Go\n    locator: https://go.dev/doc/effective_go\n",
-		"language/go/rules/errors.yaml": edit.Replace("format: 3\npart: go\nconcern: errors\nrules:\n  - id: go.errors.1\n    statement: Wrap an error.\n    strength: must\n    status: active\n    origin: authored\n" +
-			"    sources:\n      - ref: effective-go\n        backs: rule\n    pairs:\n      - number: 1\n        target: source\n    bindings:\n" + binding("lint-a") + binding("zorbquux")),
-		"pairs/go.errors.1/1/good.go": "package x\n",
-		"pairs/go.errors.1/1/bad.go":  "package x // bad\n",
-	})
+	files := provedFiles("", `,"pair":1,"pair_path":"errors.go"`, "lint-a", "zorbquux")
+	files["rulebook.json"] = strings.Replace(files["rulebook.json"], `{`, `{"min_engine":"0.1.0","tested_tools":[{"tool_id":"lint-a","version":"2.5.0"},{"tool_id":"zorbquux","version":"2.5.0"}],`, 1)
+	const rules = "language/go/rules/errors.jsonl"
+	files[rules] = edit.Replace(files[rules])
+	files["pairs/go.errors.1/1/good.go"] = "package x\n"
+	files["pairs/go.errors.1/1/bad.go"] = "package x // bad\n"
+	root := w.Seed("/repo", files)
+	w.ReadTables(coreapi.LoadQueries())
 	j.root = root
 	assets := map[string]string{}
 	for name, body := range below(t, "../../host/assets/contract/schema/v3") {

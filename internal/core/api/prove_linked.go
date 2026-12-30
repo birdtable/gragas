@@ -73,7 +73,7 @@ func (w *proveWriting) links(jobs []proof.Job, grid []model.Cell, out *Proved) [
 // unlisted is whether j would place an example at the isolated level for a tool
 // whose manifest has no code_configs, so that none could be weighed by its name.
 func (w proveWriting) unlisted(j proof.Job) bool {
-	return j.Level == model.Isolated && w.served[j.Tool].Manifest().CodeConfigs == nil && slices.ContainsFunc(j.Cases, proof.Places)
+	return j.Tool != proof.Program && j.Level == model.Isolated && w.served[j.Tool].Manifest().CodeConfigs == nil && slices.ContainsFunc(j.Cases, proof.Places)
 }
 
 // hasResult is whether c holds what a run found, which a cell not run does not.

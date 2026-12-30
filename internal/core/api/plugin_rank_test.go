@@ -20,13 +20,13 @@ import (
 // valueBook is conflictBook with go.errors.1 and .2 setting wrap at one
 // severity and two values, warn and strict, with lint-a tested at 2.5.0: what
 // the two values are worth against each other is the plugin's word alone.
-func valueBook() map[string]string {
-	files := conflictBook()
-	rules := strings.Replace(conflictRules, "key: wrap, severity: error,", "key: wrap, value: warn, severity: error,", 1)
-	rules = strings.Replace(rules, "key: wrap, severity: warning,", "key: wrap, value: strict, severity: error,", 1)
-	files["language/go/rules/errors.yaml"] = rules
-	files["rulebook.yaml"] = bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n  min_engine: 0.1.0\n"
-	return files
+func valueBook(edit ...func(*model.Book)) map[string]string {
+	return conflictBook(append([]func(*model.Book){func(b *model.Book) {
+		one, two := &b.Rules[0].Bindings[0], &b.Rules[1].Bindings[0]
+		one.Value, one.Severity = "warn", model.SeverityError
+		two.Value, two.Severity = "strict", model.SeverityError
+		b.Identity.Tested = testedIdentity("0.1.0").Tested
+	}}, edit...)...)
 }
 
 // ranking installs a plugin of lint-a, serving 2.x, that answers each rank

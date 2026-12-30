@@ -1,0 +1,7 @@
+kind: Added
+body: >-
+    `gragas prove` judges the example pair of a rule that a recorded run shows.
+    Each side is a small project with its recorded runs in it, and no program is
+    started for it. In the tested set, the version of `gragas` is the way it
+    judges a pair, as a proof cell names it.
+time: 2026-12-28T06:30:00Z

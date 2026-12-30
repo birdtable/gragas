@@ -265,11 +265,11 @@ describe("a project's holds.json", () => {
         kind: "not-ready",
         file: "holds.json",
         documentVersion: "4.0",
-        readerVersion: "3.2",
+        readerVersion: "3.3",
       }),
     });
     expect(project()?.textContent).toContain(
-      "holds.json is contract 4.0, and this explorer reads 3.2.",
+      "holds.json is contract 4.0, and this explorer reads 3.3.",
     );
   });
 

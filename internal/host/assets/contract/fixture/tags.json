@@ -1,0 +1,40 @@
+{
+  "contract": "3.2",
+  "left_out": [
+    "vendor/tool"
+  ],
+  "signs": 3,
+  "units": [
+    {
+      "dir": ".",
+      "suggested": [
+        {
+          "add": "gragas tags add language:go --apply",
+          "file": "go.mod",
+          "rules": 2,
+          "tag": "language:go"
+        },
+        {
+          "add": "",
+          "dependency": "example.com/web",
+          "file": "go.mod",
+          "more": 1,
+          "rules": 0,
+          "tag": "kind:web-app"
+        }
+      ]
+    }
+  ],
+  "unread": [
+    {
+      "path": "package.json",
+      "why": "package.json is cut short"
+    }
+  ],
+  "unseen": [
+    {
+      "remove": "gragas tags remove language:java",
+      "tag": "language:java"
+    }
+  ]
+}

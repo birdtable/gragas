@@ -118,6 +118,8 @@ func TestATaskAJobCallsCarriesNoCondition(t *testing.T) {
 		{"a task wired by itself", "cmds: [node a.js]", model.HeldWired{File: "Taskfile.yml", Name: "x"}, "name the hook or the CI job"},
 		{"a job that calls a task on a condition", "if: 'false', cmds: [node a.js]", job, "condition (if)"},
 		{"a hook that calls it on a condition", "if: 'false', cmds: [node a.js]", hook, "condition (if)"},
+		{"a job that calls a merged task", "<<: {cmds: [node a.js]}", job, ""},
+		{"a job that calls a task with a merged condition", "<<: {if: 'false'}, cmds: [node a.js]", job, "condition (if)"},
 		{"a job that calls a task in another folder", "dir: docs, cmds: [node a.js]", job, "condition (dir)"},
 	} {
 		files := heldFiles(map[string]string{

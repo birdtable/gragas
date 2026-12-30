@@ -10,7 +10,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -28,20 +27,19 @@ func (r BookReport) NamesFound() []model.Finding {
 }
 
 // checkerNames is the names check over what the load read of checkers/: the
-// path of every file the listing holds, and every line of each declaration
-// it read, since a declaration's words reach the report as the rulebook's do.
-// No list finds nothing.
-func checkerNames(names *format.Names, l format.Loaded, code link.CheckerCode) []format.Finding {
+// path of every file of listing, and every line of each of written, the files it
+// read there. No list finds nothing.
+func checkerNames(names *format.Names, l format.Loaded, listing []string, written []model.File) []format.Finding {
 	if names == nil {
 		return nil
 	}
 	data := map[string][]byte{}
-	for _, f := range code.Files {
+	for _, f := range written {
 		data[f.Path] = f.Data
 	}
 	literals := format.Literals(l.Book.Terms)
 	var out []format.Finding
-	for _, rel := range code.Listing {
+	for _, rel := range listing {
 		out = append(out, format.NamesIn(names, literals, path.Join(l.Dir, rel), data[rel])...)
 	}
 	return out

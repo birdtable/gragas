@@ -75,6 +75,29 @@ func TestApproveShowsAGrantsCacheVars(t *testing.T) {
 	}
 }
 
+// TestApproveShowsWhereAToolIsInstalled: each path whose names gragas reads for
+// the tool's version is a row before the yes, and a plugin that names none has
+// no such row. Planted failure: the rows left out. Risk: a person approves a
+// read of the project they were not shown.
+func TestApproveShowsWhereAToolIsInstalled(t *testing.T) {
+	t.Parallel()
+	a := shownPlugin()
+	a.InstalledAt = []string{"vendor/alpha-{version}", "tools/{version}/alpha"}
+	s := &session{shown: a}
+	run(t, s, "approve", "alpha")
+	screen := fmt.Sprint(s.ending.Lead)
+	for _, p := range a.InstalledAt {
+		if want := "installed at " + p + " (names read, nothing run)"; !strings.Contains(screen, want) {
+			t.Errorf("the screen lacks %q: %s", want, screen)
+		}
+	}
+	none := &session{shown: shownPlugin()}
+	run(t, none, "approve", "alpha")
+	if screen := fmt.Sprint(none.ending.Lead); strings.Contains(screen, "installed at") {
+		t.Errorf("the screen of a plugin that names no path says where its tool is installed: %s", screen)
+	}
+}
+
 // TestApproveWithApplyRecordsTheDigestGiven: --apply hands the digest given to
 // the record, and a digest that is not the bundle's is refused with nothing
 // recorded.

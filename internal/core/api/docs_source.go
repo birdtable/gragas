@@ -5,6 +5,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 
@@ -112,14 +113,11 @@ func pinnedSource(ctx context.Context, p port.Ports, ask docsAsk) (docsSource, e
 // proof grid gives. The files of a release are held to its list.
 func docsRows(ctx context.Context, p port.Ports, root model.Root, book model.Book, grid model.ProofGrid, got *pinnedRelease) (port.Rulebook, error) {
 	at, err := findBook(p.Tree, root)
+	if got != nil && errors.Is(err, ErrOldForm) {
+		return nil, docsNotReady("the pinned release holds no tables, and the pages are made from them: pin a release that holds its tables")
+	}
 	if err != nil {
 		return nil, docsNotReady("%w", err)
-	}
-	if !at.tables {
-		if got != nil {
-			return nil, docsNotReady("the pinned release holds no tables, and the pages are made from them: pin a release that holds its tables")
-		}
-		return nil, docsNotReady("the rulebook is not kept as tables, and the pages are made from tables: run it in a rulebook kept as tables")
 	}
 	proven, blocked := link.StandingFacts(book.Rules, proof.Truths(book, grid.Cells), model.Chain{})
 	// the files the loader reads are kept, to be loaded again with the standing

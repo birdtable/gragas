@@ -83,7 +83,7 @@ func TestEachLinkFindingHasAPlantAndACleanControl(t *testing.T) {
 	}{
 		{"an open conflict, and one a decision settled",
 			link.Facts{Conflicts: []model.Conflict{fdConflict(false)}}, link.Facts{Conflicts: []model.Conflict{fdConflict(true)}},
-			model.GateConflict, "x.a.1", "change the bindings list of x.a.1, or record a decision in decisions.yaml"},
+			model.GateConflict, "x.a.1", "change the bindings list of x.a.1, or record a decision in decisions.jsonl"},
 		{"a should rule past its zero-by, and one due today",
 			link.Facts{Coverage: model.Coverage{Rules: []model.CoverRule{fdPlanned("x.a.3", "2026-11-16")}}},
 			link.Facts{Coverage: model.Coverage{Rules: []model.CoverRule{fdPlanned("x.a.3", today)}}},

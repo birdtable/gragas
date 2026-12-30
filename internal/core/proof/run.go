@@ -101,7 +101,8 @@ type Job struct {
 	// Both are of the run, not of the tool: Inputs holds them, so a cell is
 	// stale under another way of judging or another level. The caller plans and
 	// runs with one Engine. A job
-	// at Sandboxed is run there under a Request of a lower level; any other is
+	// at Sandboxed is run there under a Request of a lower level, and a job of
+	// gragas itself is Isolated under every Request; any other is
 	// run at the Request's, so no cell is keyed by a level it was not run at.
 	Engine string
 	Level  model.Level
@@ -144,6 +145,10 @@ type Request struct {
 	MemoryMiB int
 	Jobs      []Job
 	Findings  Findings
+	// Rows reads the line of an example whose binding a recorded run shows. With none, no such case is run.
+	Rows RecordedRows
+	// Systems is what a judge of a run's steps is given. With none, no pair of such a judge is counted.
+	Systems *RunSystems
 	// Switched, when not nil, writes a job's config with options off.
 	Switched Switched
 	// Hint, when not nil, is given the sandbox's own line, once, when a sandboxed
@@ -223,7 +228,10 @@ func runJobs(ctx context.Context, ports port.Ports, req Request) (cells []model.
 	}
 	req.Hint = once(req.Hint)
 	for _, j := range req.Jobs {
-		if j.Level != model.Sandboxed {
+		switch {
+		case j.Tool == Program:
+			j.Level = model.Isolated // gragas starts no program, so there is none to hold in a sandbox
+		case j.Level != model.Sandboxed:
 			j.Level = req.Level
 		}
 		got, jerr := runJob(ctx, ports, req, j)
@@ -584,7 +592,7 @@ const mostFolders = 16
 // other faults the group, whose cases then each run alone. A
 // case that alone lies in more is a group of its own, and so is a case of a
 // pair of trees: its other files are there for its own entry, and would be in
-// reach of another pair's.
+// reach of another pair's. A case gragas judges itself is one too.
 func batchesOf(todo []placed) [][]int {
 	var groups [][]int
 	var used, folders []map[string]bool
@@ -592,7 +600,7 @@ func batchesOf(todo []placed) [][]int {
 	for i, p := range todo {
 		at, in := p.c.Binding.PairPath, foldersOf(p)
 		g := 0
-		if p.c.Pair.Tree() {
+		if p.c.Pair.Tree() || p.c.Binding.Tool == Program {
 			g, alone[len(groups)] = len(groups), true
 		}
 		for ; g < len(groups); g++ {
@@ -653,8 +661,11 @@ type found struct{ key, path string }
 
 // runSide runs one side of a batch in a prepared folder and answers what the
 // tool found, as relative paths, or the reason it was not run. The folder is
-// released on every path.
+// released on every path. A side gragas judges itself needs no folder.
 func runSide(ctx context.Context, ports port.Ports, req Request, j Job, batch []placed, files func(placed) []model.File) (_ []found, _ model.Reason, err error) {
+	if j.Tool == Program {
+		return recordedSide(req, j, batch[0].c, files(batch[0]))
+	}
 	fixtures := fixturesOf(j, batch, files)
 	sc, err := prepare(ctx, ports.Sandbox, req, j, fixtures)
 	if gone, ok := errors.AsType[*sandboxGone](err); ok {

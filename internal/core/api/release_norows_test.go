@@ -16,9 +16,10 @@ import (
 // opening it always.
 func TestARulebookWithNoCheckerRowsReleasesWithNoGitOpened(t *testing.T) {
 	t.Parallel()
-	const errorsFile = "language/go/rules/errors.yaml"
+	const errorsFile = "language/go/rules/errors.jsonl"
 	change := unblocked(t, nil)
-	change[errorsFile] = strings.Replace(filesBelow(t, fixtureBase)[errorsFile], "        checker: wrapcheck-plugin\n", "", 1)
+	change[errorsFile] = strings.Replace(filesBelow(t, fixtureBase)[errorsFile], `"checker":"wrapcheck-plugin",`, "", 1)
+	change["checkers.jsonl"] = ""
 	w, root := fixtureWorldOf(t, "repo", oneReviewer(t, change), porttest.Repo{})
 	p := w.Ports()
 	held, err := p.Tree.List(root, "", model.Every)

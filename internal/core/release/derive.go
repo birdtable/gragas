@@ -88,7 +88,7 @@ func Derive(b model.Bundle, d Derivation) (Derived, error) {
 	}
 	out.Changelog, err = Changelog(ChangelogInputs{
 		Version: b.Release.Version, Date: b.Release.Date, Bumped: out.Bumped, Delta: delta,
-		Was: was, Now: b.Code, Actions: d.Actions, NoWarning: d.NoWarning, NoPlugin: d.NoPlugin, DiffLink: d.DiffLink, Words: d.Words, Plugins: d.Plugins, RulesLevel: out.rules,
+		Was: was, Now: b.Code, Actions: d.Actions, NoWarning: d.NoWarning, NoPlugin: d.NoPlugin, Book: b.Book, DiffLink: d.DiffLink, Words: d.Words, Plugins: d.Plugins, RulesLevel: out.rules,
 	})
 	if err != nil {
 		return Derived{}, err
@@ -122,6 +122,7 @@ func bumpOf(b model.Bundle, d Derivation) (Derived, Delta, error) {
 		return out, Diff(model.Bundle{}, b, d.Compare), nil
 	}
 	delta := lostWarning(Diff(*d.Previous, b, d.Compare), b.Book.Rules, d.LostWarning)
+	delta = sharedError(delta, d.Previous.Book, b.Book)
 	bumped, err := Bump(delta, d.Previous.Release.Version)
 	if err != nil {
 		return Derived{}, Delta{}, err

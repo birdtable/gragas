@@ -1,12 +1,13 @@
 package config
 
-// The settings file, <config>/gragas/settings.yaml: one YAML document that
+// The settings file, <config>/gragas/settings.json: one JSON object that
 // host/fs reads, after it checked who may write it, and cmd/gragas hands
 // here as bytes. Every key has a reader, a default, a doc row and a
 // refused-when (cli.config.6): the table is keys(), docs/settings.md is its
 // doc, and a test holds the two together.
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"path/filepath"
@@ -42,7 +43,7 @@ type Settings struct {
 	// SandboxSet is whether the file has the key sandbox, with none too: a
 	// person who wrote it has answered.
 	SandboxSet bool
-	// Tools is the per-machine tools file, "" for <config>/gragas/tools.yaml.
+	// Tools is the per-machine tools file, "" for <config>/gragas/tools.json.
 	Tools string
 	// ToolPaths is a tool's location on this machine, per project root:
 	// root, then tool@version, then the path.
@@ -123,12 +124,12 @@ func keys() []Key {
 			Refused: "another value, naming the ones this build has", read: oneOf(func(s *Settings) *string { return &s.Sandbox }, append([]string{"none"}, sandboxes()...)...)},
 	}
 	for _, name := range sandboxes() {
-		out = append(out, Key{Name: name, Default: "no options", Holds: "the options of sandbox: " + name + "; this build has none",
+		out = append(out, Key{Name: name, Default: "no options", Holds: "the options of the sandbox " + name + "; this build has none",
 			Refused: "not a table, any key in it, or sandbox is not " + name, read: readOptions(name)})
 	}
 	return append(out,
-		Key{Name: "tools", Default: "the config folder's tools.yaml", Holds: "the per-machine tools file, held to the same owner and mode as this file",
-			Refused: "a path that is not absolute and clean", read: readPath(func(s *Settings) *string { return &s.Tools })},
+		Key{Name: "tools", Default: "the config folder's tools.json", Holds: "the per-machine tools file, held to the same owner and mode as this file",
+			Refused: "a path that is not absolute and clean, or one to a file called tools.yaml", read: readPath(func(s *Settings) *string { return &s.Tools })},
 		Key{Name: "tool-paths", Default: "none", Holds: "a table: per project root, written with no link in it (as pwd -P prints it; a root written through a link matches no project), a table of tool@version to the tool's absolute path",
 			Refused: "a root or path that is not absolute and clean, or a name that is not tool@version", read: readToolPaths},
 		Key{Name: "mirrors", Default: "none", Holds: "a table: a rulebook source to a mirror of it, each an absolute path or an https, ssh or file URL",
@@ -141,7 +142,7 @@ func keys() []Key {
 			Refused: "a path that is not absolute and clean", Env: NamesFileVar, read: readNamesPath},
 		Key{Name: "base-ref", Default: "none: check in a rulebook is not ready, and check in a project compares nothing with a merge base, which in CI is a finding", Holds: "the branch, tag or commit check, in a rulebook and in a project, holds HEAD's history against, by the merge base of the two, such as origin/main",
 			Refused: refRefused, Env: BaseRefVar, read: readRev},
-		Key{Name: "mounts", Default: "none: a disk mounted nosuid, or noexec without nosuid, is refused", Holds: "a list of the folders root mounted a disk on for this machine, each the root of a mount itself, no link, and below no folder an account but root can change; a folder on such a disk is judged by its owners in place of refused, on Linux. The settings and tools files are read with " + MountsVar + " alone",
+		Key{Name: "mounts", Default: "none: a disk mounted nosuid, or noexec without nosuid, is refused, and so is a FUSE disk mounted with allow_other and without default_permissions", Holds: "a list of the folders root mounted a disk on for this machine, each the root of a mount itself, no link, and below no folder an account but root can change; a folder on such a disk is judged by its owners in place of refused, on Linux. A FUSE disk needs no entry for allow_other once it is mounted with default_permissions. The settings and tools files are read with " + MountsVar + " alone",
 			Refused: "not a list, or an entry that is not an absolute, clean path", Env: MountsVar, read: readMounts},
 	)
 }
@@ -161,16 +162,16 @@ func (p place) refuse(format string, args ...any) *Problem {
 // refusals, which each name the file and the line.
 func Parse(file string, data []byte) (Settings, error) {
 	s := Defaults()
-	v, err := ordered.ParseYAML(data)
+	v, err := ordered.ParseJSONFile(data)
 	if err != nil {
-		return Defaults(), at(file, 0, "is not YAML: %v", err)
+		return Defaults(), notJSON(file, err)
 	}
 	doc, ok := v.(*ordered.Map)
 	if !ok {
-		return Defaults(), at(file, 0, "is not a table of settings: it must start with version: %d", Version)
+		return Defaults(), at(file, 0, "is not a table of settings: write one JSON object, with \"version\": %d", Version)
 	}
 	if _, ok := doc.Get("version"); !ok {
-		return Defaults(), at(file, doc.Line, "has no version: write version: %d first", Version)
+		return Defaults(), at(file, doc.Line, "has no version: write \"version\": %d in it", Version)
 	}
 	known := keys()
 	// version first, so a newer file is not ready before any key of it is
@@ -198,10 +199,19 @@ func Parse(file string, data []byte) (Settings, error) {
 	_, s.SandboxSet = doc.Get("sandbox")
 	for _, name := range sandboxes() {
 		if _, ok := doc.Get(name); ok && s.Sandbox != name {
-			return Defaults(), at(file, doc.KeyLine(name), "%s is the options of sandbox: %s, and sandbox is %s", name, name, s.Sandbox)
+			return Defaults(), at(file, doc.KeyLine(name), "%s is the options of the sandbox %s, and sandbox is %s", name, name, s.Sandbox)
 		}
 	}
 	return s, nil
+}
+
+// notJSON refuses a file that is not one JSON document, at the line the reader
+// names.
+func notJSON(file string, err error) *Problem {
+	if e, ok := errors.AsType[*ordered.JSONError](err); ok {
+		return at(file, e.Line, "is not JSON: %s", e.Detail)
+	}
+	return at(file, 0, "is not JSON: %v", err)
 }
 
 // repeated refuses the first key v writes twice in one table, at the line
@@ -276,7 +286,7 @@ func readVersion(s *Settings, p place, v any) *Problem {
 // reads: kind names the versions ("settings version 2") and file the file
 // ("the settings file is version 2"). A newer version is not ready, naming
 // both; anything else not a whole number of at least 1 is refused. The rule is
-// ordered.Version, the one for every versioned file (gate/shared.yaml, version);
+// ordered.Version, the one for every versioned file (gate/shared.json, version);
 // these are the settings and tools files' words for its verdicts.
 func (p place) version(v any, reads int, kind, file string) (int, *Problem) {
 	n, is := ordered.Version(v, reads)
@@ -287,7 +297,7 @@ func (p place) version(v any, reads int, kind, file string) (int, *Problem) {
 		return 0, &Problem{Kind: NotReady, Next: "install a gragas that reads " + kind + " version " + strconv.FormatInt(n, 10),
 			What: fmt.Sprintf("%s:%d: %s is version %d, and this gragas reads version %d", p.file, p.line, file, n, reads)}
 	case ordered.VersionBelowOne:
-		return 0, p.refuse("%d is not a %s version: write version: %d", n, kind, reads)
+		return 0, p.refuse("%d is not a %s version: write \"version\": %d", n, kind, reads)
 	case ordered.VersionRead:
 	}
 	return int(n), nil

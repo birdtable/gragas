@@ -19,20 +19,30 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 	if err != nil {
 		return nil, err
 	}
+	// the words of a command line have no place where no line is asked for
+	if m.Setting != nil && m.Setting.Argv != nil && files.judged.nothing(m) != "" {
+		setting = nil
+	}
 	install, err := installLines(tool, m, ask, files)
 	if err != nil {
 		return nil, err
 	}
-	out := append(setting, install...)
-	command, _, err := filledRunLine(tool, m, runWords{Package: ask.Package, Table: ask.Table})
+	run, err := toolRunLines(tool, m, ask, files)
 	if err != nil {
 		return nil, err
 	}
-	if command != "" && files.noModule(tool, m) == "" {
-		run := model.WiringLine{Kind: model.WiringRun, Tool: tool, Text: command}
-		out = append(out, atPlace(run, model.WiringPlace{How: model.WiringAsCommand}, "to run "+tool+" yourself"))
+	return slices.Concat(setting, install, run, toolCILine(tool, m, ask, files)), nil
+}
+
+// toolRunLines is the line that runs tool, none where its plugin gives none, or
+// the project has no module or nothing to judge for it.
+func toolRunLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired) ([]model.WiringLine, error) {
+	command, _, err := filledRunLine(tool, m, runWords{Package: ask.Package, Table: ask.Table})
+	if err != nil || command == "" || files.noModule(tool, m) != "" || files.judged.nothing(m) != "" {
+		return nil, err
 	}
-	return out, nil
+	run := model.WiringLine{Kind: model.WiringRun, Tool: tool, Text: command}
+	return []model.WiringLine{atPlace(run, model.WiringPlace{How: model.WiringAsCommand}, "to run "+tool+" yourself")}, nil
 }
 
 // installLines are the lines that install tool, none where its plugin gives no
@@ -50,7 +60,7 @@ func installLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files w
 	if err != nil {
 		return nil, fmt.Errorf("the install outside the project of %s: %w", tool, err)
 	}
-	note := installPlace(tool, m.Programs)
+	note := installPlace(tool, m.Programs, ask.ToolsFile)
 	if len(outside) > 0 {
 		note += ", by the two lines below"
 	}
@@ -143,21 +153,35 @@ func oneTool(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired,
 	if err != nil {
 		return err
 	}
-	out.Lines = append(out.Lines, lines...)
+	hook, why, err := toolHook(tool, m, ask, files)
+	if err != nil {
+		return err
+	}
+	out.Lines = append(append(out.Lines, lines...), hook...)
+	if why != "" {
+		out.NoHook = append(out.NoHook, model.WiringNoHook{Tool: tool, Why: why})
+	}
+	return nil
+}
+
+// toolHook is the hook line of one wired tool, or why it has none.
+func toolHook(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired) ([]model.WiringLine, string, error) {
+	if why := files.judged.nothing(m); why != "" {
+		return nil, why, nil
+	}
 	if why := files.noModule(tool, m); why != "" {
-		out.NoHook = append(out.NoHook, model.WiringNoHook{Tool: tool, Why: why + ": run it in the module's folder"})
-		return nil
+		return nil, why + ": run it in the module's folder", nil
 	}
 	command, why, err := hookCommand(tool, m)
 	if err != nil {
-		return err
+		return nil, "", err
 	}
 	var line model.WiringLine
 	if takesTable(m) {
 		// a line that cannot be filled says why in place of why it has no hook
 		_, unfilled, err := filledRunLine(tool, m, runWords{Package: ask.Package, Table: ask.Table})
 		if err != nil {
-			return err
+			return nil, "", err
 		}
 		why = firstSaid(unfilled, why)
 	}
@@ -165,16 +189,14 @@ func oneTool(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired,
 		line, why = hookLine(tool, command, ask.Hooks[tool], files)
 	}
 	if why != "" {
-		out.NoHook = append(out.NoHook, model.WiringNoHook{Tool: tool, Why: why})
-		return nil
+		return nil, why, nil
 	}
 	note := "gragas prints it and never runs it; a slow one may go into the pre-push hook"
 	if strings.Contains(command, presetsAt) && (m.Build == nil || m.Build.Own == nil) {
 		note += "; with it the tool does not read the project's own config"
 	}
 	place := files.hook(line.Tier, tool, ask.Tiers.table.Wired[line.Tier])
-	out.Lines = append(out.Lines, atPlace(line, place, note))
-	return nil
+	return []model.WiringLine{atPlace(line, place, note)}, "", nil
 }
 
 // settingLines is the line that points tool at its placed file, none when its

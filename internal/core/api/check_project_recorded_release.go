@@ -31,6 +31,8 @@ func (c *recordedCheck) stillRead(l project.Loaded, w model.HeldCheck, rules bas
 			asked.Design = ""
 		case "floors":
 			asked.Floors = nil
+		case "folder":
+			asked.Folder = ""
 		case "migrations":
 			asked.Migrations = nil
 		case "minimums":

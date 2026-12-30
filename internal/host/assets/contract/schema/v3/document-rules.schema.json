@@ -1,0 +1,319 @@
+{
+  "$id": "document-rules.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A project's rules one by one (document)",
+  "description": "each rule of the pinned release once with how this project holds it, as gragas check --list writes it",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "pin",
+    "since",
+    "rules"
+  ],
+  "properties": {
+    "contract": {
+      "$ref": "common.schema.json#/$defs/contract",
+      "x-decides": "which contract version's schema reads the document, and whether it is read or ends not ready on a newer major",
+      "x-introduced": "3.3"
+    },
+    "pin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rulebook",
+        "version"
+      ],
+      "properties": {
+        "rulebook": {
+          "$ref": "common.schema.json#/$defs/text",
+          "x-decides": "which rules a person or an agent works on next",
+          "x-introduced": "3.3"
+        },
+        "version": {
+          "$ref": "common.schema.json#/$defs/textOrEmpty",
+          "description": "empty where the pin follows a folder and no release",
+          "x-decides": "which rules a person or an agent works on next",
+          "x-introduced": "3.3"
+        }
+      },
+      "x-decides": "which rules a person or an agent works on next",
+      "x-introduced": "3.3"
+    },
+    "since": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "ref",
+            "commit"
+          ],
+          "properties": {
+            "ref": {
+              "$ref": "common.schema.json#/$defs/text",
+              "description": "the git ref as --since names it",
+              "x-decides": "which rules a person or an agent works on next",
+              "x-introduced": "3.3"
+            },
+            "commit": {
+              "$ref": "common.schema.json#/$defs/text",
+              "description": "the full name of the commit the ref stood for",
+              "x-decides": "which rules a person or an agent works on next",
+              "x-introduced": "3.3"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "what the list is narrowed to; null for the whole list",
+      "x-decides": "which rules a person or an agent works on next",
+      "x-introduced": "3.3"
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "from",
+          "strength",
+          "status",
+          "partial",
+          "why",
+          "differences"
+        ],
+        "properties": {
+          "rule": {
+            "$ref": "common.schema.json#/$defs/id",
+            "x-decides": "which rules a person or an agent works on next",
+            "x-introduced": "3.3"
+          },
+          "from": {
+            "$ref": "common.schema.json#/$defs/text",
+            "description": "the rulebook the rule is taken from; a rule of a parent rulebook is named as the pinned rulebook's",
+            "x-decides": "which rules a person or an agent works on next",
+            "x-introduced": "3.3"
+          },
+          "strength": {
+            "$ref": "common.schema.json#/$defs/strength",
+            "x-decides": "which rules a person or an agent works on next",
+            "x-introduced": "3.3"
+          },
+          "status": {
+            "$ref": "common.schema.json#/$defs/status",
+            "x-decides": "which rules a person or an agent works on next",
+            "x-introduced": "3.3"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "checked",
+                  "recorded",
+                  "text_only",
+                  "not_checked",
+                  "waiting",
+                  "left_out",
+                  "not_taken",
+                  "gone",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "how the rule is checked here; absent or null for a rule of a taken part that applies to no folder, listed because it stands otherwise than at the ref; unknown, with --since alone, for a rule that is taken where a tool could not be asked; left_out and not_taken are said also then, and the project's own lines are not in the list",
+            "x-decides": "which rules a person or an agent works on next",
+            "x-introduced": "3.3"
+          },
+          "partial": {
+            "type": "boolean",
+            "description": "the checks that hold it miss a part of it",
+            "x-decides": "which rules a person or an agent works on next",
+            "x-introduced": "3.3"
+          },
+          "why": {
+            "$ref": "common.schema.json#/$defs/textOrEmpty",
+            "description": "for a rule that is text_only or not_checked, one of gragas's own sentences; for a waiting rule the ids of the places it waits for; else empty",
+            "x-decides": "which rules a person or an agent works on next",
+            "x-introduced": "3.3"
+          },
+          "differences": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "path",
+                "reason",
+                "owner",
+                "approved_by",
+                "until"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "left_out",
+                    "waived",
+                    "own_line"
+                  ],
+                  "description": "how the project differs: left_out with no last day, waived until a day, or own_line, a line of its own linter file that gives the rule something else than the release does",
+                  "x-decides": "which rules a person or an agent works on next",
+                  "x-introduced": "3.3"
+                },
+                "path": {
+                  "$ref": "common.schema.json#/$defs/text",
+                  "description": "the folder it covers, . the whole project, or for an own line the file it stands in",
+                  "x-decides": "which rules a person or an agent works on next",
+                  "x-introduced": "3.3"
+                },
+                "reason": {
+                  "$ref": "common.schema.json#/$defs/textOrEmpty",
+                  "description": "empty where nobody wrote one",
+                  "x-decides": "which rules a person or an agent works on next",
+                  "x-introduced": "3.3"
+                },
+                "owner": {
+                  "$ref": "common.schema.json#/$defs/textOrEmpty",
+                  "description": "empty where nobody is named",
+                  "x-decides": "which rules a person or an agent works on next",
+                  "x-introduced": "3.3"
+                },
+                "approved_by": {
+                  "$ref": "common.schema.json#/$defs/textOrEmpty",
+                  "description": "empty where nobody is named",
+                  "x-decides": "which rules a person or an agent works on next",
+                  "x-introduced": "3.3"
+                },
+                "until": {
+                  "$ref": "common.schema.json#/$defs/textOrEmpty",
+                  "description": "the last day it stands, empty where it has none",
+                  "x-decides": "which rules a person or an agent works on next",
+                  "x-introduced": "3.3"
+                }
+              }
+            },
+            "description": "the project's own lines about the rule",
+            "x-decides": "which rules a person or an agent works on next",
+            "x-introduced": "3.3"
+          },
+          "was": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "taken",
+                  "strength",
+                  "status",
+                  "differences"
+                ],
+                "properties": {
+                  "taken": {
+                    "type": "string",
+                    "enum": [
+                      "yes",
+                      "left_out",
+                      "not_taken"
+                    ],
+                    "x-decides": "which rules a person or an agent works on next",
+                    "x-introduced": "3.3"
+                  },
+                  "strength": {
+                    "$ref": "common.schema.json#/$defs/strength",
+                    "x-decides": "which rules a person or an agent works on next",
+                    "x-introduced": "3.3"
+                  },
+                  "status": {
+                    "$ref": "common.schema.json#/$defs/status",
+                    "x-decides": "which rules a person or an agent works on next",
+                    "x-introduced": "3.3"
+                  },
+                  "differences": {
+                    "description": "the pin's lines about the rule at the ref; --since compares those alone, not the linter files of the project",
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "path",
+                        "reason",
+                        "owner",
+                        "approved_by",
+                        "until"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "left_out",
+                            "waived"
+                          ],
+                          "description": "how the project differs: left_out with no last day or waived until a day; own lines are not told under was",
+                          "x-decides": "which rules a person or an agent works on next",
+                          "x-introduced": "3.3"
+                        },
+                        "path": {
+                          "$ref": "common.schema.json#/$defs/text",
+                          "description": "the folder it covers, . the whole project",
+                          "x-decides": "which rules a person or an agent works on next",
+                          "x-introduced": "3.3"
+                        },
+                        "reason": {
+                          "$ref": "common.schema.json#/$defs/textOrEmpty",
+                          "description": "empty where nobody wrote one",
+                          "x-decides": "which rules a person or an agent works on next",
+                          "x-introduced": "3.3"
+                        },
+                        "owner": {
+                          "$ref": "common.schema.json#/$defs/textOrEmpty",
+                          "description": "empty where nobody is named",
+                          "x-decides": "which rules a person or an agent works on next",
+                          "x-introduced": "3.3"
+                        },
+                        "approved_by": {
+                          "$ref": "common.schema.json#/$defs/textOrEmpty",
+                          "description": "empty where nobody is named",
+                          "x-decides": "which rules a person or an agent works on next",
+                          "x-introduced": "3.3"
+                        },
+                        "until": {
+                          "$ref": "common.schema.json#/$defs/textOrEmpty",
+                          "description": "the last day it stands, empty where it has none",
+                          "x-decides": "which rules a person or an agent works on next",
+                          "x-introduced": "3.3"
+                        }
+                      }
+                    },
+                    "x-decides": "which rules a person or an agent works on next",
+                    "x-introduced": "3.3"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "how the rule stood by the files of the ref: in every row with --since, null there for a new rule, which the release of the ref has not; in no row without --since. A change to a tool's own config alone is not listed",
+            "x-decides": "which rules a person or an agent works on next",
+            "x-introduced": "3.3"
+          }
+        }
+      },
+      "description": "the rules, by id; with a ref, those that stand otherwise than at it, the gone ones among them",
+      "x-decides": "which rules a person or an agent works on next",
+      "x-introduced": "3.3"
+    }
+  }
+}

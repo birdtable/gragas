@@ -38,7 +38,7 @@ func TestARefusedParentFetchHidesAListedName(t *testing.T) {
 		tag, _ := parentRelease(seeded.bundle)
 		w, root := completedWith(t, tag)
 		w.SeedOutside("/names", seeded.names)
-		w.CommitTip(parentSource, "withdrawn.yaml", "format: 1\n"+madeUpName+": 1\n")
+		w.CommitTip(parentSource, "withdrawn.json", jsonLine("format: 1\n"+madeUpName+": 1\n"))
 		if where == "a machine with no git" {
 			w.RemoteMissing()
 		}
@@ -74,7 +74,7 @@ func TestARefusedWithdrawnListHidesAListedName(t *testing.T) {
 		t.Errorf("fetch: %+v, %q", ref, allSaid(err))
 	}
 	iw, root, f := projectInitWorld(t, followed(t))
-	iw.CommitTip(bookFrom, "withdrawn.yaml", list)
+	iw.CommitTip(bookFrom, "withdrawn.json", jsonLine(list))
 	iw.SeedOutside("/names", madeUpName+"\n")
 	f.NamesFile = "/names"
 	out := newProjectInit(t, iw, root, f, true).Apply(t.Context(), "")

@@ -39,7 +39,7 @@ func checkGone(ctx context.Context, p port.Ports, ask CheckAsk, missing error) (
 	switch {
 	case noOneBook(err):
 		return model.RulebookCheck{}, nil, missing
-	case err != nil:
+	case err != nil && !errors.Is(err, ErrOldForm):
 		return out, nil, fmt.Errorf("the merge base's rulebook could not be found: %w", err)
 	}
 	out.Base = base

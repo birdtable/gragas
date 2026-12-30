@@ -1,6 +1,8 @@
 package journeys
 
 import (
+	"encoding/json"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -21,18 +23,18 @@ import (
 // twoBranchRules is the promote rulebook with go.errors.3 a may, so two rules
 // each go proposed to active on one promote and no trial is left open.
 func twoBranchRules() string {
-	return strings.Replace(promoteRules, "statement: Return an error.\n    strength: must", "statement: Return an error.\n    strength: may", 1)
+	return strings.Replace(promoteRules, `"statement":"Return an error.","strength":"must"`, `"statement":"Return an error.","strength":"may"`, 1)
 }
 
 // twoBranchRepo is the promote rulebook with two may rules and two decisions,
 // keep-a and keep-b, committed on main and branched as gateBase, with the base
 // ref named in the environment. A promote that cites one of the two writes
-// its history line and its rule, and leaves decisions.yaml as the base holds
+// its history line and its rule, and leaves decisions.jsonl as the base holds
 // it, so a merge's only conflict is history.jsonl.
 func twoBranchRepo(t *testing.T) (dir string, env map[string]string) {
 	t.Helper()
 	dir, env = stagedRepo(t)
-	write(t, dir, "language/go/rules/errors.yaml", twoBranchRules())
+	write(t, dir, rulesFile, twoBranchRules())
 	for _, slug := range []string{"keep-a", "keep-b"} {
 		handDecisionNew(t, dir, slug)
 	}
@@ -76,7 +78,7 @@ func twoBranches(t *testing.T, dir string, env map[string]string, onSide, onMain
 
 // mergeSide merges side into main, uncommitted. A conflict in history.jsonl
 // is resolved as a person resolves it, by git merge-file --union of
-// the three stages, and one in withdrawn.yaml by taking HEAD's list with what
+// the three stages, and one in withdrawn.json by taking HEAD's list with what
 // the other side added, unless it is named in ours; each file of ours is taken
 // as main holds it, and is not combined first; any
 // other file left in conflict fails the journey.
@@ -101,14 +103,10 @@ func mergeRev(t *testing.T, dir string, env map[string]string, rev string, ours 
 	gitIn(t, dir, env, append([]string{"merge-file", "--union"}, paths...)...)
 	write(t, dir, "history.jsonl", read(t, stages, "2"))
 	gitIn(t, dir, env, "add", "history.jsonl")
-	if strings.Contains(gitIn(t, dir, env, "diff", "--name-only", "--diff-filter=U"), "withdrawn.yaml") && !slices.Contains(ours, "withdrawn.yaml") {
-		// both sides appended to the list: HEAD's, then what the other side added
-		base, mine, theirs := gitIn(t, dir, env, "show", ":1:withdrawn.yaml"), gitIn(t, dir, env, "show", ":2:withdrawn.yaml"), gitIn(t, dir, env, "show", ":3:withdrawn.yaml")
-		if !strings.HasPrefix(mine, base) || !strings.HasPrefix(theirs, base) {
-			t.Fatal("a side's withdrawn.yaml does not extend the merge base's")
-		}
-		write(t, dir, "withdrawn.yaml", mine+theirs[len(base):])
-		gitIn(t, dir, env, "add", "withdrawn.yaml")
+	if strings.Contains(gitIn(t, dir, env, "diff", "--name-only", "--diff-filter=U"), "withdrawn.json") && !slices.Contains(ours, "withdrawn.json") {
+		write(t, dir, "withdrawn.json", bothWithdrawn(t,
+			gitIn(t, dir, env, "show", ":1:withdrawn.json"), gitIn(t, dir, env, "show", ":2:withdrawn.json"), gitIn(t, dir, env, "show", ":3:withdrawn.json")))
+		gitIn(t, dir, env, "add", "withdrawn.json")
 	}
 	for _, name := range ours {
 		gitIn(t, dir, env, "checkout", "--ours", "--", name)
@@ -119,9 +117,38 @@ func mergeRev(t *testing.T, dir string, env map[string]string, rev string, ours 
 	}
 }
 
+// bothWithdrawn is the withdrawn list mine with the entries that theirs added
+// to base at its end, as a person joins two sides that each added one.
+func bothWithdrawn(t *testing.T, base, mine, theirs string) string {
+	t.Helper()
+	type list struct {
+		Format    int                 `json:"format"`
+		Withdrawn []map[string]string `json:"withdrawn"`
+	}
+	read := func(text string) (l list) {
+		if err := json.Unmarshal([]byte(text), &l); err != nil {
+			t.Fatalf("a side's withdrawn.json is not read: %v\n%s", err, text)
+		}
+		return l
+	}
+	b, m, o := read(base), read(mine), read(theirs)
+	extends := func(l list) bool {
+		return len(l.Withdrawn) >= len(b.Withdrawn) && slices.EqualFunc(l.Withdrawn[:len(b.Withdrawn)], b.Withdrawn, maps.Equal)
+	}
+	if !extends(m) || !extends(o) {
+		t.Fatal("a side's withdrawn.json does not extend the merge base's")
+	}
+	m.Withdrawn = append(m.Withdrawn, o.Withdrawn[len(b.Withdrawn):]...)
+	out, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out) + "\n"
+}
+
 // TestTwoBranchesThatEachPromoteARuleMergeAndEndDone (A38): main withdraws
 // 2.0.0 and side 1.0.0, each appending to the withdrawn list the base holds;
-// side merged, withdrawn.yaml taken as HEAD's with side's entry added and
+// side merged, withdrawn.json taken as HEAD's with side's entry added and
 // history.jsonl resolved by union, is committed; validate and check against the base then end done,
 // its listing at 80 columns the golden, and the history holds each withdraw.
 // Risk: two people who each change the rulebook by a command on their own
@@ -145,9 +172,9 @@ func TestTwoBranchesThatEachPromoteARuleMergeAndEndDone(t *testing.T) {
 		t.Fatalf("check on the merge: exit %d, want done (0) with no finding\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	uitest.Golden(t, "check-two-branches-merged-80", transcript([]string{"check"}, r))
-	list := read(t, dir, "withdrawn.yaml")
+	list := read(t, dir, "withdrawn.json")
 	for _, rel := range []string{"0.9.0", "1.0.0", "2.0.0"} {
-		if !strings.Contains(list, "release: "+rel+"\n") || !strings.Contains(read(t, dir, "history.jsonl"), `"entity":"release:`+rel+`"`) {
+		if !strings.Contains(list, `"release": "`+rel+`"`) || !strings.Contains(read(t, dir, "history.jsonl"), `"entity":"release:`+rel+`"`) {
 			t.Errorf("the merge does not hold the withdraw of %s with its line:\n%s", rel, list)
 		}
 	}
@@ -169,9 +196,9 @@ func TestOneRulePromotedOnBothBranchesIsAGateFindingNamingBothEntries(t *testing
 	twoBranches(t, dir, env,
 		func() { withdrawBecause(t, dir, env, "1.0.0", "a rule that refuses good code") },
 		func() { withdrawBecause(t, dir, env, "1.0.0", "a rule that blocks a safe change") })
-	mergeSide(t, dir, env, "withdrawn.yaml")
-	if n := strings.Count(read(t, dir, "withdrawn.yaml"), "release: 1.0.0\n"); n != 1 {
-		t.Fatalf("the merged withdrawn list holds 1.0.0 %d times, want once:\n%s", n, read(t, dir, "withdrawn.yaml"))
+	mergeSide(t, dir, env, "withdrawn.json")
+	if n := strings.Count(read(t, dir, "withdrawn.json"), `"release": "1.0.0"`); n != 1 {
+		t.Fatalf("the merged withdrawn list holds 1.0.0 %d times, want once:\n%s", n, read(t, dir, "withdrawn.json"))
 	}
 	commitAll(t, dir, env)
 	allowed(t, "validate on the merge", run(t, dir, env, "validate"))

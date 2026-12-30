@@ -183,9 +183,9 @@ func TestTheNextCommandOfALoginIsNotWritten(t *testing.T) {
 		"a link in either": {model.QueryAsk{SQL: "SELECT 'https://host.example/?id=3', $s", Params: []model.QueryParam{{Name: "s", Value: "https://host.example/?id=4"}}}, false},
 	} {
 		cut := model.QueryCut{}
-		if holdNext(nil, c.q, &cut); cut.NextHidden != c.want {
+		if holdNext(nil, c.q, &cut, ""); cut.NextHidden != c.want {
 			t.Errorf("%s: the next command is hidden = %v, want %v", name, cut.NextHidden, c.want)
 		}
 	}
-	holdNext(nil, model.QueryAsk{SQL: "SELECT 'ssh://someone@host.example'"}, nil)
+	holdNext(nil, model.QueryAsk{SQL: "SELECT 'ssh://someone@host.example'"}, nil, "")
 }

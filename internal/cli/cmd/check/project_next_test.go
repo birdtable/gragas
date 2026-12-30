@@ -61,3 +61,20 @@ func TestManyCausesSayWhichNextComesFirst(t *testing.T) {
 		}
 	}
 }
+
+// TestARunHeldOnlyByUntrackedFilesEndsOnTheLineThatAddsThem: the last line
+// names each file once. One row of another cause keeps the table's line, since
+// adding the files would not cure it.
+func TestARunHeldOnlyByUntrackedFilesEndsOnTheLineThatAddsThem(t *testing.T) {
+	t.Parallel()
+	of := func(tool, file string) model.NotChecked {
+		return model.NotChecked{Tool: tool, Bindings: 1, Untracked: file, Msg: tool + " rules were not checked"}
+	}
+	next, _ := endOf(t, of("lint", "a.mjs"), of("types", "b.json"), of("other", "a.mjs"))
+	if want := "git add -- a.mjs b.json, then gragas check"; next != want {
+		t.Errorf("next %q, want %q", next, want)
+	}
+	if next, _ := endOf(t, of("lint", "a.mjs"), rowOf(model.CauseTool)); next != "gragas tools" {
+		t.Errorf("with a row of another cause the next line is %q", next)
+	}
+}

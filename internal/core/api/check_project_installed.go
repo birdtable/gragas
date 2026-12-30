@@ -40,7 +40,8 @@ const theLock = "the lock"
 //
 // A tool whose plugin locates a build and builds nothing reads its release from
 // that build, so a project with a lock and no installed build is one finding of
-// its own, which names those tools: a pass never hides that no file was held. A
+// its own, which names those tools: a pass never hides that no file was held, and
+// heldInstall says whether it fails the run. A
 // tool whose plugin builds is held by its placed file, with no build installed
 // too; where its CI line runs a file of that build the finding names it as well,
 // and unread, the tools whose rules lost their files by it, does not. With no
@@ -87,9 +88,13 @@ func installedChecks(l project.Loaded, units []unit, by installedRead) (found []
 	named = append(named, unread...)
 	slices.Sort(named)
 	if len(named) > 0 {
+		fix := "install the project's packages where a package manager installs the release"
+		if len(unread) == 0 {
+			fix += "; a project that installs none has nothing to mend"
+		}
 		out = append(out, gateFinding(model.GateNoBuildInstalled, "release "+version, by.at, 0,
 			"no installed build of release "+version+" was found for "+strings.Join(named, ", ")+", so no installed file was held to the lock",
-			"install the project's packages where a package manager installs the release; a project that installs none has nothing to mend"))
+			fix))
 	}
 	return out, nil, unread, ""
 }

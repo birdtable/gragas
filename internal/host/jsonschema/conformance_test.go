@@ -24,12 +24,15 @@ import (
 
 // A second implementation of the conformance suite: it reads the committed
 // list of cases, the schemas and the fixture, with none of the program's own
-// code but the one door to the YAML library, and agrees with every case. The base fixture's rule ids are the
-// list's and the fixture facts'.
+// code but the one door to the YAML library, and agrees with every case. The
+// base fixture's rule ids, read from its tables, are the list's and the
+// fixture facts'. The schemas that hold a YAML document keep their valid cases
+// beside core/format's tests, as the YAML form of a fixture.
 
 const (
 	casesFile    = "fixture/cases.json"
 	fixtureFacts = "../../core/api/testdata/fixture_facts.json"
+	yamlDir      = "../../core/format/testdata/yaml"
 )
 
 type suite struct {
@@ -51,7 +54,6 @@ type suiteCase struct {
 type second struct {
 	files    fs.FS
 	compiled map[string]*jsonschema.Schema
-	ids      []string
 }
 
 // caseSchema compiles the schema at name, with those beside it to refer to.
@@ -173,24 +175,52 @@ func (s *second) held(name string, schema *jsonschema.Schema) ([]string, error) 
 		if e, ok := errors.AsType[*jsonschema.ValidationError](schema.Validate(v)); ok {
 			refusedFields(e, refused)
 		}
-		s.collect(name, v)
 	}
 	return slices.Sorted(maps.Keys(refused)), nil
 }
 
-// collect keeps the rule ids of a document of the base fixture.
-func (s *second) collect(name string, doc any) {
-	m, _ := doc.(map[string]any)
-	rules, _ := m["rules"].([]any)
-	if !strings.HasPrefix(name, "fixture/base/") || path.Ext(name) == ".json" {
-		return
+// ruleIDs are the ids of the lines of the base fixture's rule tables.
+func (s *second) ruleIDs() ([]string, error) {
+	all, err := s.filesOf("fixture/base")
+	if err != nil {
+		return nil, err
 	}
-	for _, r := range rules {
-		rule, _ := r.(map[string]any)
-		if id, ok := rule["id"].(string); ok {
-			s.ids = append(s.ids, id)
+	var out []string
+	for _, f := range all {
+		if path.Base(path.Dir(f)) != "rules" || path.Ext(f) != ".jsonl" {
+			continue
+		}
+		data, err := fs.ReadFile(s.files, f)
+		if err != nil {
+			return nil, err
+		}
+		for line := range bytes.SplitSeq(bytes.TrimSpace(data), []byte("\n")) {
+			var rule struct {
+				ID string `json:"id"`
+			}
+			if err := json.Unmarshal(line, &rule); err != nil {
+				return nil, fmt.Errorf("%s: %w", f, err)
+			}
+			out = append(out, rule.ID)
 		}
 	}
+	slices.Sort(out)
+	return out, nil
+}
+
+// isTable reports a table of a fixture rulebook, or its guide. They have no
+// schema; the program's own reader holds them.
+func isTable(name string) bool {
+	if !strings.HasPrefix(name, "fixture/base/") && !strings.HasPrefix(name, "fixture/other/") {
+		return false
+	}
+	switch path.Base(name) {
+	case "rulebook.json", "guide.md":
+		return true
+	case "history.jsonl":
+		return false
+	}
+	return path.Ext(name) == ".jsonl"
 }
 
 // filesOf are the file of a case, or every file of its folder.
@@ -237,8 +267,8 @@ func (s *second) disagreements(c suiteCase) []string {
 	return out
 }
 
-// unlisted are the documents of the fixture that no case holds. Examples,
-// presets, test data and the files of other tools have no schema.
+// unlisted are the documents of the fixture that no case holds. Tables,
+// examples, presets, test data and the files of other tools have no schema.
 func (s *second) unlisted(cases []suiteCase) ([]string, error) {
 	all, err := s.filesOf("fixture")
 	if err != nil {
@@ -251,7 +281,7 @@ func (s *second) unlisted(cases []suiteCase) ([]string, error) {
 			continue
 		}
 		if f == casesFile || path.Base(f) == "README.md" || path.Base(f) == "REVIEW.md" ||
-			path.Base(f) == ".golangci-baseline.json" || strings.Contains(f, "/pairs/") || strings.Contains(f, "/presets/") {
+			path.Base(f) == ".golangci-baseline.json" || strings.Contains(f, "/pairs/") || strings.Contains(f, "/presets/") || isTable(f) {
 			continue
 		}
 		if !slices.ContainsFunc(cases, func(c suiteCase) bool {
@@ -314,15 +344,13 @@ func runSuite(files fs.FS, golden []string) []string {
 		return append(out, err.Error())
 	}
 	out = append(out, loose...)
-	bare, err := s.uncased(list.Cases)
+	ids, err := s.ruleIDs()
 	if err != nil {
 		return append(out, err.Error())
 	}
-	out = append(out, bare...)
-	slices.Sort(s.ids)
 	for _, want := range [][]string{list.Rules.IDs, golden} {
-		if !slices.Equal(s.ids, want) {
-			out = append(out, fmt.Sprintf("the rules of %s are %q, not %q", list.Rules.Of, s.ids, want))
+		if !slices.Equal(ids, want) {
+			out = append(out, fmt.Sprintf("the rules of %s are %q, not %q", list.Rules.Of, ids, want))
 		}
 	}
 	return out
@@ -408,11 +436,10 @@ func TestTheSecondImplementationFiresOnAPlantedBreach(t *testing.T) {
 	tests := []struct {
 		name, file, from, to, says string
 	}{
-		{"a valid file expected to be refused", casesFile, `"path": "base/terms.yaml", "schema": "format/schema/v3/terms.schema.json", "expect": "valid"`, `"path": "base/terms.yaml", "schema": "format/schema/v3/terms.schema.json", "expect": "refused", "field": "terms"`, "base/terms.yaml: refused fields []"},
+		{"a valid file expected to be refused", casesFile, `"path": "base/history.jsonl", "schema": "format/schema/v3/history.schema.json", "expect": "valid"`, `"path": "base/history.jsonl", "schema": "format/schema/v3/history.schema.json", "expect": "refused", "field": "who"`, "base/history.jsonl: refused fields []"},
 		{"a refusal with the wrong field", casesFile, `"field": "terms[0].colour"`, `"field": "terms[0].slug"`, `refused fields ["terms[0].colour"]`},
-		{"a rule taken out", "fixture/base/language/web/guide.md", "  - id: web.forms.2\n", "  - alias: web.forms.2\n", "the rules of base are"},
-		{"a document no case holds", casesFile, `"path": "other/structure.yaml"`, `"path": "other/sources.yaml"`, "other/structure.yaml: no case holds it"},
-		{"a schema with no refused case", casesFile, `"refused/checker-no-publisher.yaml", "schema": "format/schema/v3/checker.schema.json"`, `"refused/checker-no-publisher.yaml", "schema": "format/schema/v3/identity.schema.json"`, "checker.schema.json: no refused case"},
+		{"a rule taken out", "fixture/base/language/web/rules/forms.jsonl", `"id":"web.forms.2"`, `"alias":"web.forms.2"`, "the rules of base are"},
+		{"a document no case holds", casesFile, `"path": "other/history.jsonl"`, `"path": "base/history.jsonl"`, "other/history.jsonl: no case holds it"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -422,6 +449,65 @@ func TestTheSecondImplementationFiresOnAPlantedBreach(t *testing.T) {
 				t.Errorf("said %q, want a problem saying %q", got, tc.says)
 			}
 		})
+	}
+}
+
+// yamlSuite is the assets with the YAML form's fixture in the fixture's place.
+// Its projects are read from the assets.
+type yamlSuite struct{}
+
+func (yamlSuite) Open(name string) (fs.File, error) {
+	if rest, ok := strings.CutPrefix(name, "fixture/"); ok && !strings.HasPrefix(rest, "projects/") {
+		return os.DirFS(yamlDir).Open(rest)
+	}
+	return os.DirFS(assetsDir).Open(name)
+}
+
+func casesOf(t *testing.T, files fs.FS) []suiteCase {
+	t.Helper()
+	data, err := fs.ReadFile(files, casesFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var list suite
+	if err := json.Unmarshal(data, &list); err != nil {
+		t.Fatal(err)
+	}
+	return list.Cases
+}
+
+func TestASecondImplementationAgreesWithEveryCaseOfTheYAMLForm(t *testing.T) {
+	t.Parallel()
+	s := &second{files: yamlSuite{}, compiled: map[string]*jsonschema.Schema{}}
+	cases := casesOf(t, s.files)
+	if len(cases) == 0 {
+		t.Fatal("the list holds no case")
+	}
+	for _, c := range cases {
+		for _, p := range s.disagreements(c) {
+			t.Error(p)
+		}
+	}
+}
+
+// The two lists together hold every schema of the format.
+func TestEverySchemaHasAValidAndARefusedCase(t *testing.T) {
+	t.Parallel()
+	s := &second{files: os.DirFS(assetsDir)}
+	cases := append(casesOf(t, os.DirFS(assetsDir)), casesOf(t, yamlSuite{})...)
+	bare, err := s.uncased(cases)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range bare {
+		t.Error(p)
+	}
+	without := slices.DeleteFunc(slices.Clone(cases), func(c suiteCase) bool {
+		return c.Expect == "refused" && path.Base(c.Schema) == "checker.schema.json"
+	})
+	got, err := s.uncased(without)
+	if want := []string{"checker.schema.json: no refused case"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("said %q (%v), want %q", got, err, want)
 	}
 }
 

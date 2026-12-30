@@ -114,7 +114,7 @@ func upLockOf(version, sum string, files map[string]string) string {
 	for _, ref := range slices.SortedFunc(maps.Keys(shipped), func(a, b model.PluginRef) int { return strings.Compare(a.Name, b.Name) }) {
 		rows = append(rows, `{"digest":"`+string(pluginbundle.BundleOf(shipped[ref]).Read)+`","name":"`+ref.Name+`","version":"`+ref.Version+`"}`)
 	}
-	return `{"commit":"","files":[` + strings.Join(list, ",") + `],"fingerprint":"` + sum + `","format":3,"package":"","plugins":[` + strings.Join(rows, ",") + `],"release":"fixture-parent","tools":[],"version":"` + version + `","written":[]}` + "\n"
+	return `{"commit":"","files":[` + strings.Join(list, ",") + `],"fingerprint":"` + sum + `","format":4,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"package":"","plugins":[` + strings.Join(rows, ",") + `],"release":"fixture-parent","tools":[],"version":"` + version + `","written":[]}` + "\n"
 }
 
 // withFile is files with data at p.
@@ -179,7 +179,7 @@ func upWorld(t *testing.T, u upProject) *porttest.World {
 	if list == "" {
 		list = noneOut
 	}
-	w.CommitTip(upFrom, "withdrawn.yaml", list)
+	w.CommitTip(upFrom, "withdrawn.json", jsonLine(list))
 	w.Seed(releasesCache, nil)
 	files := map[string]string{".git": "gitdir: elsewhere\n", pinFile: upPin(u.pin)}
 	if u.lock != "" {

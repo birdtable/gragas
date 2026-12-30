@@ -11,7 +11,7 @@ import (
 
 // checkedFromBase checks a project whose checks file was base at the merge base and holds the rows now. It pins a
 // release of the book, or the book as a folder.
-func checkedFromBase(t *testing.T, book, base string, now []model.HeldCheck, waivers []model.Skip, release bool) model.ProjectCheck {
+func checkedFromBase(t *testing.T, book []model.Rule, base string, now []model.HeldCheck, waivers []model.Skip, release bool) model.ProjectCheck {
 	t.Helper()
 	return checkedFromPin(t, book, base, now, waivers, func(pin *model.Pin, _ string) {
 		if release {
@@ -21,10 +21,10 @@ func checkedFromBase(t *testing.T, book, base string, now []model.HeldCheck, wai
 }
 
 // checkedFromPin is checkedFromBase under the pin set makes, which is given the fingerprint of the rulebook read.
-func checkedFromPin(t *testing.T, book, base string, now []model.HeldCheck, waivers []model.Skip, set func(pin *model.Pin, held string)) model.ProjectCheck {
+func checkedFromPin(t *testing.T, book []model.Rule, base string, now []model.HeldCheck, waivers []model.Skip, set func(pin *model.Pin, held string)) model.ProjectCheck {
 	t.Helper()
 	files := map[string]string{"a.go": "package p\n", ".husky/pre-push": "set -e\nshelf prove\nshelf show\n"}
-	w, l := projectOf(t, goRules(book), files, "go")
+	w, l := projectOf(t, book, files, "go")
 	l.Records.Checks = &model.HeldChecks{Format: 1, Checks: now}
 	walkedPin(t, w, &l)
 	l.Pin.Skips = waivers
@@ -36,6 +36,10 @@ func checkedFromPin(t *testing.T, book, base string, now []model.HeldCheck, waiv
 	a := asked()
 	a.BaseRef, a.Files.Checks = "origin/main", checksPath
 	a.OpenHistory = func() (port.History, error) { return w.Ports().History, nil }
+	if l.Pin.Version != "" {
+		heldAs(t, w, &l, &a, l.Pin.Version, projBook(book))
+		walkedPin(t, w, &l)
+	}
 	got, err := checkIn(t, w, l, a)
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +52,7 @@ func checkedFromPin(t *testing.T, book, base string, now []model.HeldCheck, waiv
 func TestARowThatAsksLessThanAtTheMergeBaseIsAFinding(t *testing.T) {
 	t.Parallel()
 	const recorded = "record-store-mutation-1"
-	held := rule("go.errors.1", "active", "gragas", recorded)
+	held := goRules(rule("go.errors.1", "active", "gragas", recorded))
 	row := func(id, command string, asks bool) model.HeldCheck {
 		out := model.HeldCheck{Rule: id, Command: command, Wired: model.HeldWired{File: ".husky/pre-push"}}
 		if asks {
@@ -59,17 +63,16 @@ func TestARowThatAsksLessThanAtTheMergeBaseIsAFinding(t *testing.T) {
 	was := func(id string) string {
 		return `{"checks":[{"command":"shelf prove","recorded":{},"rule":"` + id + `","wired":{"file":".husky/pre-push"}}],"format":1}` + "\n"
 	}
-	off := func(rule string) string {
-		return strings.Replace(rule, "severity: error", "severity: \"off\", reason: not here", 1)
-	}
+	both := func(first, second model.Rule) []model.Rule { return goRules(first, second) }
 	waive := []model.Skip{skipAt("go.errors.1", checksPath, "2027-01-01")}
 	for name, c := range map[string]struct {
-		book, base string
-		now        []model.HeldCheck
-		waivers    []model.Skip
-		red        bool
-		said       string
-		release    bool
+		book    []model.Rule
+		base    string
+		now     []model.HeldCheck
+		waivers []model.Skip
+		red     bool
+		said    string
+		release bool
 	}{
 		"the same row": {held, was("go.errors.1"), []model.HeldCheck{row("go.errors.1", "shelf prove", true)}, nil, false, "", false},
 		"no longer asked by the row": {
@@ -90,45 +93,45 @@ func TestARowThatAsksLessThanAtTheMergeBaseIsAFinding(t *testing.T) {
 			held, was("go.errors.1"), nil, waive, false, "keep the row, take recorded out of it and write a skip of the rule with in " + checksPath, false,
 		},
 		"a retired rule with no successor": {
-			held + strings.Replace(rule("go.errors.3", "retired", "gragas", recorded), "    replaced_by: go.errors.1\n", "", 1), was("go.errors.3"),
+			both(held[0], changed(rule("go.errors.3", "retired", "gragas", recorded), func(r *model.Rule) { r.ReplacedBy = "" })), was("go.errors.3"),
 			[]model.HeldCheck{row("go.errors.1", "shelf prove", true)}, nil, false,
 			"no longer asked: the rulebook the pin names has retired go.errors.3", false,
 		},
 		"a successor that asks as much": {
-			held + rule("go.errors.2", "retired", "gragas", recorded), was("go.errors.2"),
+			both(held[0], rule("go.errors.2", "retired", "gragas", recorded)), was("go.errors.2"),
 			[]model.HeldCheck{row("go.errors.1", "shelf prove", true)}, nil, false, "", false,
 		},
 		"a successor that asks less": {
-			held + rule("go.errors.2", "retired", "gragas", recorded), was("go.errors.2"),
+			both(held[0], rule("go.errors.2", "retired", "gragas", recorded)), was("go.errors.2"),
 			[]model.HeldCheck{row("go.errors.1", "shelf prove", false)}, nil, true, "go.errors.1, which took the place of go.errors.2", false,
 		},
 		"a successor no recorded run shows": {
-			book: rule("go.errors.1", "active", "gragas", "layout") + rule("go.errors.2", "retired", "gragas", recorded), base: was("go.errors.2"),
+			book: both(rule("go.errors.1", "active", "gragas", "layout"), rule("go.errors.2", "retired", "gragas", recorded)), base: was("go.errors.2"),
 			now: []model.HeldCheck{row("go.errors.1", "shelf prove", false)}, release: true,
 			said: "the recorded run of go.errors.2 is no longer asked: go.errors.1 took its place, and no recorded run shows that rule in this release",
 		},
 		"a successor no recorded run shows, in a folder of the project": {
-			book: rule("go.errors.1", "active", "gragas", "layout") + rule("go.errors.2", "retired", "gragas", recorded), base: was("go.errors.2"),
+			book: both(rule("go.errors.1", "active", "gragas", "layout"), rule("go.errors.2", "retired", "gragas", recorded)), base: was("go.errors.2"),
 			now: []model.HeldCheck{row("go.errors.1", "shelf prove", false)}, red: true, said: "go.errors.1, which took the place of go.errors.2",
 		},
 		"a successor no recorded run shows, in a folder of the project, with a waiver": {
-			book: rule("go.errors.1", "active", "gragas", "layout") + rule("go.errors.2", "retired", "gragas", recorded), base: was("go.errors.2"),
+			book: both(rule("go.errors.1", "active", "gragas", "layout"), rule("go.errors.2", "retired", "gragas", recorded)), base: was("go.errors.2"),
 			now: []model.HeldCheck{row("go.errors.1", "shelf prove", false)}, waivers: waive, said: "a waiver stands for it",
 		},
 		"a successor whose binding the release switched off": {
-			book: off(held) + rule("go.errors.2", "retired", "gragas", recorded), base: was("go.errors.2"),
+			book: both(off(held[0]), rule("go.errors.2", "retired", "gragas", recorded)), base: was("go.errors.2"),
 			now: []model.HeldCheck{row("go.errors.1", "shelf prove", false)}, release: true, said: "go.errors.1 took its place",
 		},
 		"a successor that asks less, in a release": {
-			book: held + rule("go.errors.2", "retired", "gragas", recorded), base: was("go.errors.2"),
+			book: both(held[0], rule("go.errors.2", "retired", "gragas", recorded)), base: was("go.errors.2"),
 			now: []model.HeldCheck{row("go.errors.1", "shelf prove", false)}, release: true, red: true, said: "go.errors.1, which took the place of go.errors.2",
 		},
 		"a successor whose judge is not known": {
-			book: recordedRow("go.errors.1", "active", "value: of-another-day, ") + rule("go.errors.2", "retired", "gragas", recorded), base: was("go.errors.2"),
+			book: both(recordedRow("go.errors.1", "active", "of-another-day"), rule("go.errors.2", "retired", "gragas", recorded)), base: was("go.errors.2"),
 			now: []model.HeldCheck{row("go.errors.1", "shelf prove", false)}, release: true, red: true, said: "go.errors.1, which took the place of go.errors.2",
 		},
 		"a successor no recorded run shows, and no row of it": {
-			book: rule("go.errors.1", "active", "gragas", "layout") + rule("go.errors.2", "retired", "gragas", recorded), base: was("go.errors.2"),
+			book: both(rule("go.errors.1", "active", "gragas", "layout"), rule("go.errors.2", "retired", "gragas", recorded)), base: was("go.errors.2"),
 			release: true, said: "go.errors.1 took its place",
 		},
 		"a rule the release does not hold": {

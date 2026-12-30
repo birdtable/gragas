@@ -58,7 +58,7 @@ func TestGitleaksExtendsTheDefaultsAndAllowsNoPaths(t *testing.T) {
 func TestTheTaskfileNeedsATaskForEachMember(t *testing.T) {
 	t.Parallel()
 	b := []audit.Binding{{Rule: "gates.shared.1", Tool: "task", Key: "vet"}, {Rule: "gates.shared.2", Tool: "task", Key: "gotestsum"}}
-	repo := fstest.MapFS{"Taskfile.yml": {Data: []byte("version: '3'\ntasks:\n  vet: {cmds: [go vet ./...]}\n")}}
+	repo := fstest.MapFS{"Taskfile.yml": {Data: []byte("version: '3'\ntasks:\n  vet: {<<: {cmds: [go vet ./...]}}\n")}}
 	got := audit.Check(t.Context(), audit.Input{Sources: sources(), Repo: repo, Bindings: b}).Findings
 	if len(got) != 1 || got[0].Key != "gotestsum" || got[0].File != "Taskfile.yml" {
 		t.Errorf("%v, want one finding for gotestsum", got)

@@ -31,7 +31,7 @@ const (
 func withState(t *testing.T, list, text string, tracks ...string) (*porttest.World, model.Root, coreapi.ProjectInit) {
 	t.Helper()
 	w, _, f := projectInitWorld(t, followed(t))
-	w.CommitTip(bookFrom, "withdrawn.yaml", list)
+	w.CommitTip(bookFrom, "withdrawn.json", jsonLine(list))
 	root := w.Seed("anew", map[string]string{initState: text})
 	index := map[string]string{}
 	for _, file := range tracks {

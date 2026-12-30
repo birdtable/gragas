@@ -39,7 +39,7 @@ func TestInitOverASourceWithNoBuiltReleaseNamesGragasRelease(t *testing.T) {
 			if c.message != "" {
 				w.SeedTag(bookFrom, "v0.9.1", strings.Repeat("ab", 20), c.message)
 			}
-			w.CommitTip(bookFrom, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+			w.CommitTip(bookFrom, "withdrawn.json", jsonLine("format: 1\nwithdrawn: []\n"))
 			newest, _, err := coreapi.NewestRelease(t.Context(), w.Ports(), bookFrom)
 			if err != nil || newest != "0.9.1" {
 				t.Fatalf("the newest release = %q, %v", newest, err)

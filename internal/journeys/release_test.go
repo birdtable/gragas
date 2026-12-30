@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -67,17 +66,14 @@ func releasable(t *testing.T) map[string]string {
 // rule states another way.
 const conflicting = `"entry":"wrapcheck","value":false`
 
-// releasableBook is the base fixture's book: its files that the written form
-// keeps as they are, and testdata/releasable in the place of those it writes
-// otherwise.
+// releasableBook is the base fixture's book: its files a release is planned
+// from as they are, and testdata/releasable in the place of those it writes
+// otherwise. The release states no terms and no rule map.
 func releasableBook(t *testing.T) map[string]string {
 	t.Helper()
 	files := fixtureCopy(t, "base")
 	maps.DeleteFunc(files, func(name, _ string) bool {
-		top, _, _ := strings.Cut(name, "/")
-		old := !strings.Contains(name, "/") || top == "core" || top == "language" && strings.Contains(name, "/rules/")
-		// a book kept in tables declares a checker by its row of checkers.jsonl
-		return top == "rulemap" || old && strings.HasSuffix(name, ".yaml") || name == "checkers/wrapcheck-plugin/checker.yaml"
+		return strings.HasPrefix(name, "rulemap/") || name == "terms.jsonl"
 	})
 	maps.Copy(files, folderFiles(t, filepath.Join(moduleRoot(), "internal", "journeys", "testdata", "releasable")))
 	return files
@@ -141,7 +137,7 @@ func TestAReleaseOfASettledConflictIsRefusedAndWritesNothing(t *testing.T) {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
+	settings, _ := settingsFile(t, settingsText(t, map[string]any{"programs": map[string]string{"git": journeyGit(t)}}))
 	refused := []string{"release", "--releases", out, "--checkers", checkers, "--apply"}
 	r := run(t, book, map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}, refused...)
 	uitest.Golden(t, "release-refused-80", releaseShown(refused, r, dir))
@@ -191,7 +187,7 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 		}
 	}
 	// The fingerprint is a tree sum taken through git, so the settings name it.
-	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
+	settings, _ := settingsFile(t, settingsText(t, map[string]any{"programs": map[string]string{"git": journeyGit(t)}}))
 	env := map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}
 	plan := []string{"release", "--releases", out,
 		"--package", filepath.Join(dir, "owner", "rulebook.pkg"),
@@ -272,7 +268,7 @@ func TestAYoungRulebookIsReleasedWithTheReasonsOfItsAbsentHealthNumbers(t *testi
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
+	settings, _ := settingsFile(t, settingsText(t, map[string]any{"programs": map[string]string{"git": journeyGit(t)}}))
 	r := run(t, book, map[string]string{"COLUMNS": "120", "GRAGAS_CONFIG": settings}, "release", "--releases", out, "--checkers", builtCheckers(t), "--apply")
 	const why = "no live rule has a review-by"
 	if r.code != 0 || !strings.Contains(r.stdout+r.stderr, "review-currency: "+why) {

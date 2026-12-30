@@ -9,7 +9,10 @@ import (
 
 const newestFolder = "/versions"
 
-const newestWithdrawn = "format: 1\nwithdrawn:\n  - release: 1.2.0\n    reason: a rule that refuses good code\n    date: 2026-11-20\n"
+const (
+	newestWithdrawn = `{"format":1,"withdrawn":[{"release":"1.2.0","reason":"a rule that refuses good code","date":"2026-11-20"}]}`
+	noneWithdrawn   = `{"format":1,"withdrawn":[]}`
+)
 
 // TestNewestIsTheHighestVersionTheWithdrawnListDoesNotName: the versions of a
 // folder source are compared by number, not as text, and a version the list
@@ -35,9 +38,9 @@ func TestNewestIsTheHighestVersionTheWithdrawnListDoesNotName(t *testing.T) {
 			}
 			list := c.list
 			if list == "" {
-				list = "format: 1\nwithdrawn: []\n"
+				list = noneWithdrawn
 			}
-			w.CommitTip(newestFolder, "withdrawn.yaml", list)
+			w.CommitTip(newestFolder, WithdrawnPath, list)
 			got, _, err := Newest(t.Context(), w.Ports().Medium, newestFolder)
 			if err != nil || got != c.want {
 				t.Fatalf("Newest = %q, %v; want %q", got, err, c.want)
@@ -57,7 +60,7 @@ func TestNewestOfAGitSourceIsItsHighestVersionTag(t *testing.T) {
 	for _, tag := range []string{"v1.9.0", "v1.10.0", "light"} {
 		w.SeedRelease("example.com/book", tag, map[string]string{"rules.yaml": "r: 1\n"})
 	}
-	w.CommitTip("example.com/book", "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	w.CommitTip("example.com/book", WithdrawnPath, noneWithdrawn)
 	got, notes, err := Newest(t.Context(), w.Ports().Medium, "example.com/book")
 	if err != nil || got != "1.10.0" || len(notes) != 1 || !strings.Contains(notes[0], "light") {
 		t.Fatalf("Newest of a git source = %q, %q, %v; want 1.10.0, with a note for light", got, notes, err)
@@ -76,14 +79,14 @@ func TestNewestOfAGitSourceAtAURLIsItsHighestVersionTag(t *testing.T) {
 	for _, tag := range []string{"v1.2.0", "v1.10.0"} {
 		w.SeedRelease(url, tag, map[string]string{"rules.yaml": "r: 1\n"})
 	}
-	w.CommitTip(url, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	w.CommitTip(url, WithdrawnPath, noneWithdrawn)
 	if got, _, err := Newest(t.Context(), w.Ports().Medium, url); err != nil || got != "1.10.0" {
 		t.Fatalf("Newest of a git source at a URL = %q, %v; want 1.10.0", got, err)
 	}
 	// the control: a URL whose one tag names no version has none
 	const none = "https://example.com/none.git"
 	w.SeedRelease(none, "light", map[string]string{"rules.yaml": "r: 1\n"})
-	w.CommitTip(none, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	w.CommitTip(none, WithdrawnPath, noneWithdrawn)
 	if got, notes, err := Newest(t.Context(), w.Ports().Medium, none); err != nil || got != "" || len(notes) != 1 {
 		t.Fatalf("Newest of a URL with no version tag = %q, %q, %v; want none, with a note for light", got, notes, err)
 	}

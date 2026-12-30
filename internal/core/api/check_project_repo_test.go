@@ -19,7 +19,7 @@ import (
 
 // repoRulesOfGo is the go rules that bind the task gate and the five keys the
 // three checks compute, the last as a trial rule.
-func repoRulesOfGo() string {
+func repoRulesOfGo() []model.Rule {
 	return goRules(rule("go.errors.1", "active", "task", "gate"),
 		rule("go.errors.2", "active", "gragas", "names"), rule("go.errors.3", "active", "gragas", "link"),
 		rule("go.errors.4", "active", "gragas", "fold"), rule("go.errors.5", "active", "gragas", "debt"),
@@ -147,7 +147,7 @@ func TestCheckProjectACleanRepositoryHasNoRepositoryFindingAndNoRow(t *testing.T
 func TestCheckProjectJudgesTheRepositoryUnderThePinnedPartsOnly(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		rules string
+		rules []model.Rule
 		parts []string
 	}{
 		"another part":  {repoRulesOfGo(), []string{"ts"}},
@@ -181,9 +181,11 @@ func TestCheckProjectSaysAKeyNoCheckJudgesNotChecked(t *testing.T) {
 	files := map[string]string{"Taskfile.yml": "version: '3'\ntasks:\n  gate: {cmds: [echo]}\n", "a.go": "package p\n"}
 	const row = "gragas replace rules were not checked: go.errors.7 binds the replace key, which no check below a pin judges"
 	for _, c := range []struct {
-		name, rules, part string
-		opens             bool
-		want              int
+		name  string
+		rules []model.Rule
+		part  string
+		opens bool
+		want  int
 	}{
 		{"beside a bound check, one row", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.2", "active", "gragas", "names"), rule("go.errors.7", "active", "gragas", "replace")), "go", true, 1},
 		{"bound alone, one row and no file read", goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.7", "trial", "gragas", "replace")), "go", false, 1},
@@ -256,5 +258,22 @@ func TestCheckProjectAHistoryThatCannotBeOpenedIsSaidMaskedAndEndsNotReady(t *te
 		if strings.Contains(n.Msg, "zorbquux") {
 			t.Errorf("the row %q says the name", n.Msg)
 		}
+	}
+}
+
+// TestCheckProjectAMustRuleOfAScriptCheckWithNoFolderEndsNotReady: the pinned
+// book's own strength says whether a check that could not be made ends the
+// run: a must rule does, and the row names the folders to add.
+// Planted failure: check hands the repository checks no must rule.
+func TestCheckProjectAMustRuleOfAScriptCheckWithNoFolderEndsNotReady(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"Taskfile.yml": taskfileWith, "a.go": "package p\n"}
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.2", "active", "gragas", "uncalled-scripts")), files, "go")
+	got, err := checkIn(t, w, l, tracked(t, w, l, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows := rowSaying(got, "check_folders"); got.Word() != model.NotReady || len(rows) != 1 || rows[0].Cause != model.CauseFolders {
+		t.Errorf("ended %q with %+v, want not ready on the folders", got.Word(), got.NotChecked)
 	}
 }

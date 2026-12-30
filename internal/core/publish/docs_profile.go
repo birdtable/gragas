@@ -53,7 +53,7 @@ func (r *docsReader) refuse(line int, format string, args ...any) {
 func ReadDocsProfile(file, name string, data []byte, has func(column string) bool) (model.DocsProfile, []Finding) {
 	r := &docsReader{file: file, has: has}
 	out := model.DocsProfile{Name: name}
-	v, err := ordered.ParseStrict(data)
+	v, err := ordered.ParseJSON(data)
 	if err != nil {
 		r.refuse(syntaxLine(err), "not a readable profile: %s", detail(err))
 		return out, r.bad

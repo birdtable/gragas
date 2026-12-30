@@ -22,7 +22,7 @@ func PlanTableRewrite(ctx context.Context, p port.Ports, root model.Root) (model
 	}
 	// Where there is no one rulebook, validate has said why.
 	at, found := findBook(p.Tree, root)
-	if tables := found == nil && at.tables; !tables {
+	if found != nil {
 		return plan, nil
 	}
 	dir := at.dir

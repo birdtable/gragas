@@ -26,11 +26,11 @@ func TestTheSettingsFileIsTheOwnersAlone(t *testing.T) {
 	// The repository carries the stand-in in a statement, so a run that read
 	// the owner's list ends in a finding.
 	upper := strings.ToUpper(standIn()[:1]) + standIn()[1:]
-	repoFiles := replaced(t, fixture(t), "core/base/rules/errors.yaml", "Return an error with the step", "Ask "+upper+" to return an error with the step")
+	repoFiles := replaced(t, fixture(t), "core/base/rules/errors.jsonl", "Return an error with the step", "Ask "+upper+" to return an error with the step")
 	emptyList := home("planted", "empty-names.txt")
-	elsewhere := home("planted", "settings.yaml")
+	elsewhere := home("planted", "settings.json")
 	xdg := home("planted-xdg")
-	redirected := "version: 1\nnames-file: " + emptyList + "\n"
+	redirected := settingsNaming(emptyList)
 	// v is the variable appdirs names for the config folder on this system, and
 	// owners the value of it that names the folder the home alone gives (the
 	// config folder's parent): neither is named here.
@@ -50,7 +50,7 @@ func TestTheSettingsFileIsTheOwnersAlone(t *testing.T) {
 	// not, so a run that read it would pass, and one with no key, so a -not-asked
 	// that read it would say the check is not asked here.
 	quiet, quietList, noKey := home("planted", "quiet.yaml"), home("planted", "quiet-names.txt"), home("planted", "no-key.yaml")
-	plants := map[string]string{elsewhere: redirected, vSettings: redirected, quiet: "version: 1\nnames-file: " + quietList + "\n", noKey: "version: 1\n"}
+	plants := map[string]string{elsewhere: redirected, vSettings: redirected, quiet: settingsNaming(quietList), noKey: `{"version": 1}`}
 	lists := map[string]string{listPath(): hashOf(standIn()) + "\n", emptyList: "", quietList: hashOf("zebra") + "\n"}
 	base := func(env map[string]string, args []string) machine {
 		return machine{settings: keyed(), lists: lists, settingsFiles: plants, files: repoFiles, env: env, args: args}

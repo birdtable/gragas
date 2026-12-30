@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
 // PluginStep is how one plugin a release ships differs from the last
@@ -167,6 +168,29 @@ func GuideSteps(before, now []model.File) []PluginStep {
 	for _, p := range bothKeys(was, is) {
 		if how := differs(was, is, p, "has other words"); how != "" {
 			out = append(out, PluginStep{"the guide " + p + " " + how, LevelPatch})
+		}
+	}
+	return out
+}
+
+// InputSteps is how the preset inputs of now differ from those of before, each
+// file at its path in a release folder: each that does is a minor. An input
+// says nothing of which way it moved, so it is never a patch, which would pass
+// unread.
+func InputSteps(before, now []model.File) []PluginStep {
+	bytesOf := func(files []model.File) map[string]string {
+		out := map[string]string{}
+		for _, f := range files {
+			out[f.Path] = string(f.Data)
+		}
+		return out
+	}
+	was, is := bytesOf(before), bytesOf(now)
+	var out []PluginStep
+	for _, p := range bothKeys(was, is) {
+		if how := differs(was, is, p, "has other contents"); how != "" {
+			// a path of the last release's folder goes into the plan and the note
+			out = append(out, PluginStep{"the preset input " + plugin.Shown(p) + " " + how, LevelMinor})
 		}
 	}
 	return out

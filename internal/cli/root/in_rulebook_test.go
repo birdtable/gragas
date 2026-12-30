@@ -82,7 +82,7 @@ func TestNoCommandMakesAProjectOfARulebooksFolder(t *testing.T) {
 // the folder is a project, and it says so of --kind rulebook over a pin too.
 func TestInitAsksForAProjectWhereTheRulebookIsInItsOwnFolder(t *testing.T) {
 	t.Parallel()
-	flags := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base"}
+	flags := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base"}
 	for name, c := range map[string]struct {
 		files map[string]string
 		args  []string
@@ -118,7 +118,7 @@ func TestInitStartsNoRulebookBesideTheOldLayout(t *testing.T) {
 	t.Parallel()
 	const old = " is a rulebook in the old layout, format 2, which this gragas does not read, and no command brings it over"
 	book := []string{"--kind", "rulebook", "--name", "my-rules", "--owner", "me", "--apply"}
-	project := []string{"--kind", "project", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base"}
+	project := []string{"--kind", "project", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base"}
 	for name, c := range map[string]struct {
 		files []string
 		args  []string

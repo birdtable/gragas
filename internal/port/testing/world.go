@@ -63,6 +63,8 @@ type World struct {
 	gone     map[model.Root]bool // roots Remote.Discard removed: gone, not unseeded
 	// held are the roots the Tree has opened and so holds open.
 	held map[model.Root]bool
+	// standing is the folder the Tree's Stand named for the working folder.
+	standing string
 	// unopened are the roots Medium.Release placed and no Tree.Open has opened
 	// since: the Tree, the Writer, the FileJournal and the Lock refuse them, as
 	// host/fs refuses a root its Tree did not open; Tree.Open, and the git
@@ -103,6 +105,8 @@ type World struct {
 	readBooks bookReader
 	// checksQuery is the query of the table of checks, once ReadBooks gave it.
 	checksQuery string
+	// loadQueries are the load's queries, once ReadTables gave them.
+	loadQueries map[string]string
 	storeLoaded []StoreLoad
 	storeAsked  []StoreAsk
 	// dependencies is the rows Dependencies.Read answers for each root.

@@ -39,8 +39,10 @@ func readRuleBook(p port.Ports, ask model.ChangeAsk, who string, record Liner) (
 	}
 	at, err := findBook(p.Tree, root)
 	switch {
-	case errors.Is(err, format.ErrNoBook), err == nil && !at.tables:
+	case errors.Is(err, format.ErrNoBook):
 		return nil, &model.RuleRefused{Msg: "there is no rulebook of tables here", Hint: "run it in the rulebook's repository, or give its folder with -C"}
+	case errors.Is(err, ErrOldForm):
+		return nil, &model.RuleRefused{Msg: err.Error(), Hint: "keep the rulebook as tables"}
 	case err != nil:
 		return nil, err
 	}
@@ -274,26 +276,17 @@ func (b *ruleStoreBook) loads(ctx context.Context, p port.Ports, writes []model.
 		lines.Data = append(lines.Data, data...)
 		lines.From = append(lines.From, model.FileLines{Path: name, Lines: bytes.Count(data, []byte("\n"))})
 	}
-	files := slices.DeleteFunc(slices.Clone(b.files), func(f model.StoreFile) bool { return path.Base(f.Name) == format.RuleLinesFile })
-	files = append(files, lines)
+	files := append(slices.DeleteFunc(slices.Clone(b.files), func(f model.StoreFile) bool { return path.Base(f.Name) == format.RuleLinesFile }), lines)
 	for _, w := range writes {
 		if rel := strings.TrimPrefix(w.Path, below(b.dir, "")); rel == sourcesFile || rel == decisionsFile || rel == toolsFile {
 			files = withRecord(files, rel, w)
+		}
+		if w.Path == below(b.dir, format.RulebookFile) {
+			files = withRecord(files, format.RulebookRowFile, model.RuleWrite{Data: oneRowLine(w.Data)})
 		}
 	}
 	if err := ValidateRulebook(ctx, p.Store, files); err != nil {
 		return &model.RuleRefused{Msg: textSaid(b.names, "the rulebook would not hold: "+err.Error()), Hint: "nothing was written; fix what it names"}
 	}
 	return nil
-}
-
-func withWrite(data []byte, w model.RuleWrite) []byte {
-	if !w.Append {
-		return w.Data
-	}
-	whole := bytes.Clone(data)
-	if len(whole) > 0 && !bytes.HasSuffix(whole, []byte("\n")) {
-		whole = append(whole, '\n')
-	}
-	return append(whole, w.Data...)
 }

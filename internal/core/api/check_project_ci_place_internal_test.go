@@ -20,7 +20,7 @@ const (
 	tabledLine = "runner node_modules/@example/rules/checks/start.x --table sha256:22"
 	oldLine    = "runner node_modules/@example/rules/checks/start.x --table sha256:11"
 	safeTop    = "on: [push]\npermissions:\n  contents: read\njobs:\n"
-	checkStep  = "      - run: gragas check\n"
+	checkStep  = "      - run: gragas check --ci\n"
 	lineStep   = "      - run: " + tabledLine + "\n"
 	safeCI     = safeTop + "  a:\n    runs-on: ubuntu-latest\n    steps:\n" + checkStep + lineStep
 	// unsafeJob starts the file with no check before it.
@@ -131,6 +131,21 @@ func TestEveryPlaceOfTheTablesLineIsJudged(t *testing.T) {
 	}
 }
 
+// TestAnUnsafePlaceOfAToolWithNothingOnStaysAFinding: a tool none of whose
+// entries is on is asked for no step, but a step that starts its file where it
+// may not is still found. Risk: the release's code runs unheld, unseen.
+func TestAnUnsafePlaceOfAToolWithNothingOnStaysAFinding(t *testing.T) {
+	t.Parallel()
+	off := func(c *ciTools) { c.off = map[string]bool{"lint": true} }
+	got := checkTabled(t, map[string]string{tabledFlow: safeTop + unsafeJob}, off)
+	if !failsWith(got, unsafeSaid, tabledLine) || got.Findings[0].Rule != "" || got.MustNotInCI != 0 {
+		t.Errorf("an unsafe step: %+v, want one finding, of no rule", got)
+	}
+	if got := checkTabled(t, map[string]string{tabledFlow: safeTop}, off); len(got.Findings) != 0 || got.MustNotInCI != 0 {
+		t.Errorf("no step: %+v, want nothing asked", got)
+	}
+}
+
 // TestTheTablesLineBehindAScriptIsNotHeld: a script that starts the file is an
 // unsafe place, which a waiver at that script does not clear. Risk: what runs
 // beside the line there is not seen.
@@ -197,6 +212,28 @@ func TestALineLeftBehindIsHeldToItsPlace(t *testing.T) {
 		if got := checkTabled(t, map[string]string{tabledFlow: flow}, unplayed); len(got.Findings) != 0 || len(got.NotChecked) != 0 {
 			t.Errorf("%s: %+v, want nothing said", name, got)
 		}
+	}
+}
+
+// A tool with nothing to judge is asked for no step, and a step that starts it
+// is still held to its place.
+func TestAStepOfAToolWithNothingToJudgeIsHeldToItsPlace(t *testing.T) {
+	t.Parallel()
+	nothing := func(c *ciTools) {
+		c.judged = filesToJudge()
+		for name, m := range c.manifests {
+			w := *m.Wiring
+			w.Judges = []string{"*.lint"}
+			m.Wiring = &w
+			c.manifests[name] = m
+		}
+	}
+	got := checkTabled(t, map[string]string{tabledFlow: safeTop + unsafeJob}, nothing)
+	if !failsWith(got, unsafeSaid, tabledLine) || got.Findings[0].Rule != "" {
+		t.Errorf("an unsafe place: %+v, want one finding that names no rule", got)
+	}
+	if got := checkTabled(t, map[string]string{tabledFlow: strings.Replace(safeCI, lineStep, "", 1)}, nothing); len(got.Findings) != 0 {
+		t.Errorf("no step: %+v, want no finding", got)
 	}
 }
 

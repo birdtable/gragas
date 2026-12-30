@@ -167,6 +167,9 @@ type Tree struct {
 	Mounts []string
 	mu     sync.Mutex
 	roots  map[model.Root]*store
+	// here is the folder Stand named for the working folder, "" for the
+	// process's own.
+	here string
 	// opening, when a test of this package sets it, is called with the
 	// path between the walk and the open of a Read, so the
 	// test can swap the last component there. It is never called outside a
@@ -262,6 +265,11 @@ func outside(base, p string) bool {
 // (systemName), so the same folder is the same root each time, however dir
 // spells it.
 func (t *Tree) Open(dir string) (model.Root, error) {
+	if dir == "" {
+		t.mu.Lock()
+		dir = t.here
+		t.mu.Unlock()
+	}
 	real, err := realName(dir)
 	if err != nil {
 		return "", fmt.Errorf("open %s: %w", dir, err)
@@ -281,6 +289,21 @@ func (t *Tree) Open(dir string) (model.Root, error) {
 	}
 	t.roots[name] = s
 	return name, nil
+}
+
+// Stand has the folder at dir stand for the working folder: Open("") answers
+// it from here on. A relative path, dir's own among them, is still read from
+// the process's folder, which does not change. A path that is not a folder is
+// an error, and changes nothing.
+func (t *Tree) Stand(dir string) error {
+	name, err := t.Open(dir)
+	if err != nil {
+		return fmt.Errorf("stand in %s: %w", dir, err)
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.here = filepath.FromSlash(string(name))
+	return nil
 }
 
 // realName is the path Open names the folder at dir by, "" for the working

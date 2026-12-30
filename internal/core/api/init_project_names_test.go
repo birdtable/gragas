@@ -28,7 +28,7 @@ func TestProjectInitSaysNoListedNameOfTheWithdrawnList(t *testing.T) {
 		"a newer list":     {"format: 2\nwithdrawn: []\n", "engine", model.NotReady},
 	} {
 		w, root, f := projectInitWorld(t, followed(t))
-		w.CommitTip(bookFrom, "withdrawn.yaml", c.list)
+		w.CommitTip(bookFrom, "withdrawn.json", jsonLine(c.list))
 		w.SeedOutside("/names", c.name+"\n")
 		f.NamesFile = "/names"
 		out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")

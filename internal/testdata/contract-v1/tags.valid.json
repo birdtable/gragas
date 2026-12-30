@@ -1,0 +1,3 @@
+[
+  {"contract":"3.2","left_out":["services/billing"],"signs":2,"units":[{"dir":".","suggested":[{"add":"gragas tags add library:pgx","dependency":"github.com/jackc/pgx/v5","file":"go.mod","more":2,"rules":3,"tag":"library:pgx"},{"add":"","file":"web/index.astro","rules":0,"tag":"language:astro"}]}],"unread":[{"path":"assets/big.bin","why":"it is too large to read"}],"unseen":[{"remove":"gragas tags remove kind:cli","tag":"kind:cli"}]}
+]

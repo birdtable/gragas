@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
@@ -13,17 +14,17 @@ import (
 // not have keeps failing.
 func mustOnly(book model.Book, findings []model.GateFinding) {
 	held := []model.GateKind{model.GateToolConfig, model.GateTierContract, model.GateProjectCheckMissing, model.GateNotJudged}
-	soft := map[model.RuleID]bool{}
+	// a new weaker line fails for a should and a may rule too
+	soft, trial := map[model.RuleID]bool{}, map[model.RuleID]bool{}
 	for _, r := range book.Rules {
 		if softRule(r) {
-			soft[r.ID] = true
-			for _, a := range r.Aliases {
-				soft[a] = true
+			for _, id := range append([]model.RuleID{r.ID}, r.Aliases...) {
+				soft[id], trial[id] = true, r.Status == model.Trial
 			}
 		}
 	}
 	for i, f := range findings {
-		if soft[f.Rule] && slices.Contains(held, f.Kind) {
+		if soft[f.Rule] && slices.Contains(held, f.Kind) && (!f.New || trial[f.Rule]) {
 			findings[i].Advisory = true
 		}
 	}
@@ -50,6 +51,33 @@ func mustHeldBy(book model.Book, inPlay []audit.Binding, tools []string, waived 
 		}
 	}
 	return out
+}
+
+// unbuiltRows is a row for each tool of tools whose installed build was not
+// found and which holds a rule of unread. Installing the project's packages
+// ends it, so the row names the tool and ends the run "not ready".
+func unbuiltRows(book model.Book, inPlay []audit.Binding, tools []string, unread []model.RuleID, version string) []model.NotChecked {
+	var rows []model.NotChecked
+	for _, tool := range slices.Compact(slices.Clone(tools)) {
+		var ids []string
+		for _, id := range mustHeldBy(book, inPlay, []string{tool}, noRow) {
+			if slices.Contains(unread, id) {
+				ids = append(ids, string(id))
+			}
+		}
+		if len(ids) == 0 {
+			continue
+		}
+		bindings := 0
+		for _, b := range inPlay {
+			if b.Tool == tool {
+				bindings++
+			}
+		}
+		rows = append(rows, model.NotChecked{Tool: tool, Bindings: bindings, Cause: model.CauseBuild,
+			Msg: tool + ": no installed build of release " + version + " was found; install the project's packages; not judged: " + strings.Join(ids, ", ")})
+	}
+	return rows
 }
 
 // unheldRules is a finding for each must rule in force that a tool of the

@@ -20,14 +20,10 @@ const listFile = "book/upstream/lint-a.flat.json"
 func upstreamWorld(t *testing.T, files map[string]string, entries ...plugin.Entry) (*porttest.World, model.Root, coreapi.AuditPlugins) {
 	t.Helper()
 	// a root a read can run at: absolute
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.SeedSchemas(allSchemas()...)
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
-	all := map[string]string{
-		"book/rulebook.yaml": bookIdentity, "book/structure.yaml": ruleStructure, "book/sources.yaml": promoteSources,
-		"book/language/go/rules/errors.yaml": presetRulesActive(),
-		"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
-	}
+	all := presetBookFiles(presetRulesActive())
 	maps.Copy(all, files)
 	root := w.Seed("/repo", all)
 	w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "Ada", Email: "ada@example.org"}})

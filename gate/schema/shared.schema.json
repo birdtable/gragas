@@ -1,10 +1,11 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "gate/shared.yaml: the shared capabilities, their owners and the primitives only the owner reaches (arch.shared.8)",
+  "title": "gate/shared.json: the shared capabilities, their owners and the primitives only the owner reaches (arch.shared.8)",
   "type": "object",
   "additionalProperties": false,
   "required": ["shared"],
   "properties": {
+    "$comment": {"type": "string"},
     "removed": {
       "type": "array",
       "description": "rows the base held that this file no longer does (removed or renamed), each on a decision record the base does not hold",
@@ -28,6 +29,7 @@
         "required": ["capability", "owner", "export", "status", "since"],
         "properties": {
           "capability": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$"},
+          "why": {"type": "string", "minLength": 8, "description": "why the row is as it is: what its copies did wrong, and what still stands beside the owner"},
           "owner": {"type": "string", "pattern": "^(internal|cmd)(/[a-z0-9][a-z0-9._-]*)+$"},
           "export": {"$ref": "#/$defs/export"},
           "shared": {

@@ -16,7 +16,6 @@ package coreapi
 import (
 	"context"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 
@@ -69,7 +68,7 @@ type projectRead struct {
 // Which copies it takes is ask.readers' to say.
 func loadAtLock(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (project.Loaded, error) {
 	rd := ask.readers(p)
-	l, err := loadProject(p, ask.NamesFile, start, pinFile)
+	l, err := loadTried(p, ask, start, pinFile)
 	if err != nil {
 		return project.Loaded{}, projectNotReady(err)
 	}
@@ -90,6 +89,9 @@ func loadAtLock(ctx context.Context, p port.Ports, start, pinFile string, ask Pr
 // ErrNotReady.
 func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask listedAsk) (*projectRead, error) {
 	ask.Plugins.Plugins = maskingPlugins(ask.Plugins.Plugins, ask.names)
+	if ask.Unreleased != "" {
+		ask.ProjectAsk = writingNothing(ask.ProjectAsk)
+	}
 	l, err := loadAtLock(ctx, p, start, pinFile, ask.ProjectAsk)
 	if err != nil {
 		return nil, err
@@ -108,6 +110,7 @@ func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask l
 		if err != nil {
 			return model.Book{}, err
 		}
+		b = toldBook(ctx, ask.Plugins.Plugins, ask.Plugins.Root, b)
 		held = &b
 		return b, nil
 	}
@@ -234,61 +237,8 @@ func (r *projectRead) preset(ctx context.Context) ([]model.PresetEntry, error) {
 		rules[i] = ruleOfIndexed(row)
 	}
 	r.judged = judgedIn(units, rules)
-	r.joined = link.JoinedPreset(r.idx.PresetEntries(), r.idx.ByHand, func(i int) bool { return r.judged(model.RuleID(r.idx.Preset[i].Rule)) })
+	entries := r.idx.PresetEntries()
+	toldEntries(ctx, r.ask.Plugins.Plugins, r.ask.Plugins.Root, entries)
+	r.joined = link.JoinedPreset(entries, r.idx.ByHand, func(i int) bool { return r.judged(model.RuleID(r.idx.Preset[i].Rule)) })
 	return r.joined, nil
-}
-
-// toolRow is tool's row in the unit at dir: its config files and the
-// observation of each entry, at each target the release binds it at.
-func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.ProjectTool {
-	row := model.ProjectTool{Tool: tool, Files: []string{}, Observations: []model.ObservedEntry{}}
-	if r.ask.Readers.Refused != "" {
-		row.Unknown = "the tool configs were not read: " + r.ask.Readers.Refused
-		return row
-	}
-	if m, found, err := r.manifestOf(ctx, tool); err != nil {
-		row.Unknown = err.Error()
-		return row
-	} else if found && m.Config != nil && m.Config.RuleFiles != nil {
-		return r.ruleFileRow(ctx, row, m, dir)
-	}
-	files, err := r.configOf(ctx, tool, dir)
-	if err != nil {
-		row.Unknown = err.Error()
-		return row
-	}
-	for _, f := range files {
-		row.Files = append(row.Files, f.Path)
-	}
-	preset, err := r.preset(ctx)
-	if err != nil {
-		row.Unknown = err.Error()
-		return row
-	}
-	tracked, base := trackedFiles(ctx, r.l.Root, r.ask.OpenHistory), ""
-	if len(files) > 0 && path.Dir(files[0].Path) != "." {
-		base = path.Dir(files[0].Path)
-	}
-	for _, target := range r.targetsOf(tool) {
-		entries, err := r.entriesOf(ctx, tool, target, files)
-		if err != nil {
-			row.Unknown = err.Error()
-			row.Observations = nil
-			return row
-		}
-		held, err := r.heldWords(ctx, tool, target, entries)
-		if err != nil {
-			row.Unknown, row.Observations = err.Error(), nil
-			return row
-		}
-		for _, o := range link.Observe(tool, target, entries, preset).Entries {
-			if said, ok := held[o.Key]; ok {
-				o.Word, o.Reason = said.word, said.reason
-			}
-			seen := r.observed(tool, target, o)
-			r.sayMasked(&seen, tracked, base, o.Key, entries)
-			row.Observations = append(row.Observations, seen)
-		}
-	}
-	return row
 }

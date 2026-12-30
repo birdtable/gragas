@@ -64,4 +64,4 @@ Over a rulebook in the old layout, format 2, `gragas init --kind rulebook` ends 
 
 ## A part the release does not have
 
-`--parts` is the whole list of parts: base parts it does not name are left out. Where it gives a part the release does not have, or `--kinds` a kind it does not state, init ends usage, exit 2, before it writes anything. The one answer names every such part and says which parts the release has. A kind is judged only when the release states its kinds. At a terminal init says the same and asks the question again.
+`--tags` takes the tags in the pin's form, as `part:go,kind:cli`, and is the whole list of each dimension it names: base parts it does not name are left out. In a set up project a dimension it does not name stays as the pin has it, and `gragas tags remove` takes such a tag out. Where it gives a tag the release does not have, init ends usage, exit 2, before it writes anything. The one answer names every such part and says which parts the release has. A kind is judged only when the release states its kinds. At a terminal init says the same and asks the question again.

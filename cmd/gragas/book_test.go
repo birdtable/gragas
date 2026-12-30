@@ -20,59 +20,38 @@ import (
 // kind of finding the loader promises has a planted file here, and a clean
 // control (tests.generated.5's listing).
 
-const realIdentity = `format: 3
-name: example
-version: 1.0.0
-kind: base
-licences:
-  rules: CC-BY-4.0
-language: en
-owners: [team-a]
-governance:
-  contribution: open
-  decision_required: false
-  trial_releases: 1
-  review_days: 30
-`
+const realIdentity = `{"contract":3,"kind":"base","name":"example","version":"1.0.0","language":"en","licence_rules":"CC-BY-4.0",` +
+	`"contribution":"open","decision_required":false,"checker_second_reviewer":false,"trial_releases":1,"review_days":30,` +
+	`"rule_file_dimensions":[],"statement_words":0,"reasoning_words":0}` + "\n"
 
-const realStructure = `format: 3
-layers:
-  - slug: language
-    name: Language
-    parts:
-      - slug: go
-        name: Go
-        concerns:
-          - slug: errors
-            name: Errors
-kinds: []
-`
+const realRules = `{"id":"go.errors.1","statement":"Wrap an error with what was being done.","strength":"must","status":"active",` +
+	`"review_by":"2027-01-31","origin":"authored"}` + "\n"
 
-const realRules = `format: 3
-part: go
-concern: errors
-rules:
-  - id: go.errors.1
-    statement: Wrap an error with what was being done.
-    strength: must
-    status: active
-    review_by: "2027-01-31"
-    origin: authored
-`
+// realFile is where realRules is written.
+const realFile = "core/go/rules/errors.jsonl"
 
-// planted maps the rule file's text to the finding it must end with.
+// planted maps the rule file's text to what the finding it ends with says. A
+// row the tables refuse as they are loaded names no file and no line.
 func TestEachFindingKindHasAPlantedFileThatEndsWithFileAndLine(t *testing.T) {
 	t.Parallel()
-	const rel = "language/go/rules/errors.yaml"
+	const (
+		line = "line 1 of " + realFile
+		rule = "rule line 1 of " + realFile + ", rule go.errors.1"
+	)
+	swap := func(old, to string) string { return strings.Replace(realRules, old, to, 1) }
 	cases := []struct {
-		name, text, want string
+		name, text string
+		want       []string
 	}{
-		{"an unknown field", strings.Replace(realRules, "    origin: authored\n", "    origin: authored\n    colour: red\n", 1), rel + ":5:"},
-		{"a missing required field", strings.Replace(realRules, "    statement: Wrap an error with what was being done.\n", "", 1), rel + ":5:"},
-		{"a wrong enum", strings.Replace(realRules, "strength: must", "strength: shall", 1), rel + ":7:"},
-		{"a key written twice", strings.Replace(realRules, "    origin: authored\n", "    origin: authored\n    origin: migrated\n", 1), rel + ":11:"},
-		{"a bad date", strings.Replace(realRules, `"2027-01-31"`, `"2027-1-31"`, 1), rel + ":9:"},
-		{"a date left unquoted", strings.Replace(realRules, `"2027-01-31"`, `2027-01-31`, 1), rel + ":9:"},
+		{"an unknown field", swap(`"origin":"authored"`, `"origin":"authored","colour":"red"`), []string{line, `unknown field "colour"`}},
+		{"a missing required field", swap(`"statement":"Wrap an error with what was being done.",`, ""), []string{rule, "a row of rules was not loaded"}},
+		{"a wrong enum", swap(`"must"`, `"shall"`), []string{rule, "a row of rules was not loaded"}},
+		{"a wrong severity of a binding", swap(`"origin":"authored"`, `"origin":"authored","bindings":[{"tool":"t","target":"go","entry":"e","severity":"fatal","rung":0,"run_point":"commit"}]`), []string{rule, "a row of bindings was not loaded"}},
+		{"a wrong enum on the second line", realRules + strings.Replace(swap(`"must"`, `"shall"`), "go.errors.1", "go.errors.2", 1),
+			[]string{"rule line 2 of " + realFile + ", rule go.errors.2", "a row of rules was not loaded"}},
+		{"a key written twice", swap(`"origin":"authored"`, `"origin":"authored","origin":"migrated"`), []string{line, `"origin" twice`}},
+		{"a bad date", swap("2027-01-31", "2027-1-31"), []string{realFile + ":1:"}},
+		{"a date that is no string", swap(`"2027-01-31"`, "20270131"), []string{line, "review_by"}},
 	}
 	// The subtests run in parallel, after this function returns: the count is
 	// read when they have all ended.
@@ -86,8 +65,13 @@ func TestEachFindingKindHasAPlantedFileThatEndsWithFileAndLine(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			r := loadFrom(t, c.text)
-			if len(r.Findings) == 0 || !strings.HasPrefix(r.Findings[0].Entity+":", c.want) {
-				t.Fatalf("findings = %+v; want the first at %s", r.Findings, c.want)
+			if len(r.Findings) == 0 {
+				t.Fatalf("no finding; want one saying %q", c.want)
+			}
+			for _, want := range c.want {
+				if said := r.Findings[0].Entity + ": " + r.Findings[0].Msg; !strings.Contains(said, want) {
+					t.Errorf("findings = %+v; want the first to say %q", r.Findings, want)
+				}
 			}
 			ran.Add(1)
 		})
@@ -117,7 +101,7 @@ func loadFrom(t *testing.T, rules string) coreapi.BookReport {
 	t.Helper()
 	dir := t.TempDir()
 	for p, c := range map[string]string{
-		"rulebook.yaml": realIdentity, "structure.yaml": realStructure, "language/go/rules/errors.yaml": rules,
+		"rulebook.json": realIdentity, realFile: rules,
 	} {
 		full := filepath.Join(dir, filepath.FromSlash(p))
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
@@ -134,53 +118,12 @@ func loadFrom(t *testing.T, rules string) coreapi.BookReport {
 	return r
 }
 
-func TestAGuideBlockIsCheckedAgainstTheRealBlockSchema(t *testing.T) {
-	t.Parallel()
-	block := func(extra string) string {
-		return "## Errors\n\n```gragas\nanchor: errors\nrules:\n  - id: go.errors.2\n    statement: Name the failed step.\n    strength: should\n    status: proposed\n    origin: authored\n" + extra + "```\n"
-	}
-	cases := []struct{ name, guide, want string }{
-		{"clean", block(""), ""},
-		{"unknown field in a rule", block("    colour: red\n"), "language/go/guide.md:"},
-		{"no rules", "```gragas\nanchor: errors\nrules: []\n```\n", "language/go/guide.md:"},
-		{"format in a block", "```gragas\nformat: 3\nanchor: errors\nrules: []\n```\n", "language/go/guide.md:"},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			dir := t.TempDir()
-			for p, text := range map[string]string{
-				"rulebook.yaml": realIdentity, "structure.yaml": realStructure,
-				"language/go/rules/errors.yaml": realRules, "language/go/guide.md": c.guide,
-			} {
-				full := filepath.Join(dir, filepath.FromSlash(p))
-				if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-					t.Fatal(err)
-				}
-				filestest.WriteFile(t, full, []byte(text))
-			}
-			p := testWorld(t, nil, config.Config{})
-			root := opened(t, p, dir)
-			r, err := coreapi.LoadBook(t.Context(), p, root)
-			if err != nil {
-				t.Fatal(err)
-			}
-			switch {
-			case c.want == "" && (len(r.Findings) != 0 || len(r.Book.Rules) != 2):
-				t.Fatalf("clean guide: %+v, %d rules", r.Findings, len(r.Book.Rules))
-			case c.want != "" && (len(r.Findings) == 0 || !strings.HasPrefix(r.Findings[0].Entity, c.want)):
-				t.Fatalf("findings = %+v; want the first in %s", r.Findings, c.want)
-			}
-		})
-	}
-}
-
 func TestAnIDWithABadShapeIsAFindingFromTheRealSchema(t *testing.T) {
 	t.Parallel()
 	for _, id := range []string{"Go.errors.1", "go.errors.0", "go.errors", "go.errors.01x"} {
-		text := strings.Replace(realRules, "id: go.errors.1", "id: "+id, 1)
+		text := strings.Replace(realRules, "go.errors.1", id, 1)
 		r := loadFrom(t, text)
-		if len(r.Findings) == 0 || !strings.HasPrefix(r.Findings[0].Entity, "language/go/rules/errors.yaml:") {
+		if len(r.Findings) == 0 || r.Findings[0].Entity != realFile+":1" {
 			t.Errorf("%s: findings = %+v", id, r.Findings)
 		}
 	}
@@ -196,9 +139,8 @@ func TestTheNamesListIsReadFromAFolderOutsideTheRepositoryByTheRealTree(t *testi
 		}
 		filestest.WriteFile(t, filepath.Join(dir, name), []byte(text))
 	}
-	write(repo, "rulebook.yaml", realIdentity)
-	write(repo, "structure.yaml", realStructure)
-	write(repo, "language/go/rules/errors.yaml", strings.Replace(realRules, "statement: ", "statement: Ask alex, then ", 1))
+	write(repo, "rulebook.json", realIdentity)
+	write(repo, realFile, strings.Replace(realRules, `"statement":"`, `"statement":"Ask alex, then `, 1))
 	write(private, "names.txt", "\\balex\\b\n")
 	p := testWorld(t, nil, config.Config{})
 	root := opened(t, p, repo)

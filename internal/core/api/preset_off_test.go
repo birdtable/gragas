@@ -4,15 +4,17 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // offRules is twoRulesOneKey with the second rule's binding of another key
 // switched off, with its reason.
-func offRules() string {
-	r := twoRulesOneKey("error")
-	return r + "      - tool: lint-a\n        target: source\n        key: no-shadow\n        severity: \"off\"\n        reason: the compiler holds it\n"
+func offRules() []model.Rule {
+	r := twoRulesOneKey(model.SeverityError)
+	r[1].Bindings = append(r[1].Bindings, model.Binding{Tool: "lint-a", Target: model.TargetSource, Key: "no-shadow", Severity: model.SeverityOff, Reason: "the compiler holds it"})
+	return r
 }
 
 // TestAnEntryBoundOffIsSentOffOnlyToAPluginThatNeedsTheFeature: a plugin

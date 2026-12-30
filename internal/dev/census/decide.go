@@ -1,3 +1,16 @@
+// Package census holds gate/os-api.txt, the decision for each identifier of
+// the standard library that differs by system, to the list of them, which
+// go-testkit's census takes from the toolchain, and to the lint rows that
+// refuse what a decision bans.
+//
+// Hold settles by allows: an allow line on a name the reach passes through
+// stops the reach there, so an identifier that differs only through allowed
+// names needs no line of its own. A ban or a later stops nothing: it says
+// the difference is wrong, so each name that reaches it takes its own line,
+// and a root, which no lint row can refuse, takes only allow.
+//
+// It reaches no disk and starts no program: the test hands in the census and
+// the texts.
 package census
 
 import (
@@ -5,6 +18,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/birdtable/go-testkit/census"
 )
 
 // The kinds of a decision in gate/os-api.txt.
@@ -30,28 +45,10 @@ type Decision struct {
 }
 
 // Path is the import path the decision's name starts with.
-func (d Decision) Path() string { p, _ := split(d.Name); return p }
+func (d Decision) Path() string { p, _ := census.Split(d.Name); return p }
 
 // Whole is whether the decision is for every identifier of a package.
-func (d Decision) Whole() bool { _, k := split(d.Name); return k == "*" }
-
-// split is a name's import path and the rest after it: the path ends at the
-// first dot after its last slash that no digit follows, since a name never
-// starts with one, so crypto/internal/entropy/v1.0.0.Seed is Seed of
-// crypto/internal/entropy/v1.0.0.
-func split(name string) (path, key string) {
-	at := strings.LastIndex(name, "/") + 1
-	for {
-		dot := strings.Index(name[at:], ".")
-		if dot < 0 {
-			return name, ""
-		}
-		at += dot + 1
-		if at == len(name) || name[at] < '0' || name[at] > '9' {
-			return name[:at-1], name[at:]
-		}
-	}
-}
+func (d Decision) Whole() bool { _, k := census.Split(d.Name); return k == "*" }
 
 var (
 	ruleID = regexp.MustCompile(`^[a-z]+\.[a-z]+\.[0-9]+$`)
@@ -105,13 +102,13 @@ func ParseDecisions(text string) ([]Decision, []string) {
 
 // shapeProblem is what is wrong with one decision's shape, or "".
 func shapeProblem(d Decision) string {
-	path, key := split(d.Name)
+	path, key := census.Split(d.Name)
 	switch {
 	case path == "" || key == "":
 		return "is not <import path>.<Name>, <import path>.<Type>.<Name> or <import path>.*"
-	case key == "*" && !Importable(path):
+	case key == "*" && !census.Importable(path):
 		return "names a package no program outside std may import"
-	case !keyShape.MatchString(key) || !Importable(path):
+	case !keyShape.MatchString(key) || !census.Importable(path):
 		if !rootShape.MatchString(key) {
 			return "is not <import path>.<Name>, <import path>.<Type>.<Name>, <import path>.*, or a root as <import path>.<name> or <import path>..<method>"
 		}
@@ -159,18 +156,18 @@ type Lint struct {
 // unless it differs only by reaching allowed names; every line names
 // something the census found; and every ban has the lint row that refuses
 // it. It returns each problem as one line.
-func Hold(c *Census, ds []Decision, lint Lint) []string {
+func Hold(c *census.Census, ds []Decision, lint Lint) []string {
 	var bad []string
 	if c == nil || len(c.Differ) == 0 {
-		return []string{"the census found no identifier that differs by system, so nothing was held: " + ErrNoIdent.Error()}
+		return []string{"the census found no identifier that differs by system, so nothing was held: " + census.ErrNoIdent.Error()}
 	}
 	exact, whole := index(ds)
 	used := map[string]bool{}
-	settled := c.settled(func(path, name string) bool {
+	settled := c.Settled(func(path, name string) bool {
 		return exact[path+"."+name].Kind == KindAllow
 	})
 	for _, id := range c.Differ {
-		path, _ := split(id.Name)
+		path, _ := census.Split(id.Name)
 		e, byName := exact[id.Name]
 		w, byPkg := whole[path]
 		switch {
@@ -187,7 +184,7 @@ func Hold(c *Census, ds []Decision, lint Lint) []string {
 		}
 	}
 	for _, d := range ds {
-		if !used[d.Name] && !c.foundRoot(d.Name) {
+		if !used[d.Name] && !foundRoot(c, d.Name) {
 			bad = append(bad, fmt.Sprintf("line %d: %s names nothing the census found to differ by system: the line goes", d.Line, d.Name))
 		}
 		if d.Kind == KindBan {
@@ -215,48 +212,14 @@ func index(ds []Decision) (exact, whole map[string]Decision) {
 
 // foundRoot is whether name is a root the census found to differ: a name
 // the reach passes through that is no exported identifier of an importable
-// package. A census built by hand, with nothing read, has none.
-func (c *Census) foundRoot(name string) bool {
-	path, key := split(name)
-	if c.w == nil || (keyShape.MatchString(key) && Importable(path)) {
+// package. The census's Reaches answers for those too, and each has its own
+// entry in Differ, so one with no entry there names nothing.
+func foundRoot(c *census.Census, name string) bool {
+	path, key := census.Split(name)
+	if keyShape.MatchString(key) && census.Importable(path) {
 		return false
 	}
-	d := c.w.resolve(path)
-	if d == nil || d.syms[key] == nil {
-		return false
-	}
-	_, ok := c.found[d.syms[key]]
-	return ok
-}
-
-// settled are the identifiers of the census that differ only by reach, and
-// reach nothing once the reach stops at what allowed says is allowed as well.
-// An allowed name settles what differs through it alone, so an allow on a
-// root settles its leaves. A ban or a
-// later stops nothing: it says the difference matters, so each name that
-// reaches it is open and takes its own line, and a wrapper of a banned name
-// cannot pass under another spelling (the ruling, 11:31Z). A census built
-// by hand, with nothing read, settles none.
-func (c *Census) settled(allowed stop) map[string]bool {
-	out := map[string]bool{}
-	if c.w == nil {
-		return out
-	}
-	both := func(path, name string) bool { return runtimeHelper(path, name) || allowed(path, name) }
-	open := c.w.reach(c.order, both)
-	for _, id := range c.Differ {
-		if !slices.Equal(id.Why, []string{WhyReach}) {
-			continue
-		}
-		path, key := split(id.Name)
-		d := c.w[path]
-		self := selfOf(key)
-		out[id.Name] = !slices.ContainsFunc(d.perPort, func(m map[string]decl) bool {
-			x, ok := m[key]
-			return ok && c.w.via(d, x.uses, self, open, both) != ""
-		})
-	}
-	return out
+	return c.Reaches(name)
 }
 
 // banned is what is wrong with a ban's lint row: none when a forbidigo row
@@ -265,7 +228,7 @@ func (c *Census) settled(allowed stop) map[string]bool {
 // is, which depguard takes as a prefix, or with a trailing $, which it takes
 // as that package alone (go/build, whose go/build/constraint is no ban).
 func banned(d Decision, lint Lint) []string {
-	path, key := split(d.Name)
+	path, key := census.Split(d.Name)
 	if key == "*" {
 		for _, dn := range lint.Deny {
 			if (dn.Pkg == path || dn.Pkg == path+"$") && slices.Contains(dn.Files, "$all") && slices.Contains(ruleList(dn.Desc), d.Rest) {

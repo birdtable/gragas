@@ -30,6 +30,7 @@ const (
 	ActionTrial          Action = "trial"
 	ActionTrialNoWarning Action = "trial_no_warning"
 	ActionTrialUnknown   Action = "trial_unknown"
+	ActionTrialShared    Action = "trial_shared_entry"
 	ActionRetired        Action = "retired"
 	ActionRestored       Action = "restored"
 	ActionReplaced       Action = "replaced"
@@ -43,7 +44,7 @@ const (
 func Actions() []Action {
 	return []Action{
 		ActionNone, ActionAdopt, ActionRecheck, ActionReview, ActionTrial, ActionTrialNoWarning, ActionTrialUnknown,
-		ActionRetired, ActionRestored, ActionReplaced, ActionRenumbered, ActionCheckerCode,
+		ActionTrialShared, ActionRetired, ActionRestored, ActionReplaced, ActionRenumbered, ActionCheckerCode,
 		ActionPresetAdded, ActionPresetRemoved,
 	}
 }
@@ -107,6 +108,9 @@ type ChangelogInputs struct {
 	// NoPlugin says the release has no plugin for a tool, so how the tool
 	// shows a rule on trial is not known. nil says so of none.
 	NoPlugin func(tool string) bool
+	// Book is the new release's rulebook: a trial binding whose entry a rule
+	// in force holds at error is built at that severity, and fails.
+	Book model.Book
 	// DiffLink is the link to a rule's diff, "" for none. nil gives none.
 	DiffLink func(model.RuleID) string
 	// Words are the person's rewrite of the proposal.
@@ -195,6 +199,8 @@ func (b *builder) ruleChange(r RuleDiff, c RuleChange) (kind model.ChangeKind, a
 			switch {
 			case anyOf(b.in.NoWarning, r.Tools):
 				return model.ChangeAdded, ActionTrialNoWarning, "", "A new rule is on trial, and it fails as an error for a tool with no warning."
+			case b.trialInAnError(r.ID):
+				return model.ChangeAdded, ActionTrialShared, "", sharedTrial
 			case anyOf(b.in.NoPlugin, r.Tools):
 				return model.ChangeAdded, ActionTrialUnknown, "", "A new rule is on trial, and this release has no plugin for one of its tools."
 			}
@@ -240,6 +246,8 @@ func (b *builder) statusChange(r RuleDiff) (model.ChangeKind, Action, string, st
 	switch {
 	case r.Status == model.Trial && anyOf(b.in.NoWarning, r.Tools):
 		return model.ChangeChanged, ActionTrialNoWarning, "", "A rule is on trial, and it fails as an error for a tool with no warning."
+	case r.Status == model.Trial && b.trialInAnError(r.ID):
+		return model.ChangeTightened, ActionTrialShared, "", sharedTrial
 	case r.Status == model.Trial:
 		kind := model.ChangeTightened
 		if was > now {
@@ -260,6 +268,44 @@ func anyOf(is func(tool string) bool, tools []string) bool {
 	return is != nil && slices.ContainsFunc(tools, is)
 }
 
+const sharedTrial = "A rule is on trial, and it fails as an error: a rule in force holds its entry."
+
+// trialInAnError says a binding of the rule stands in an entry that a rule in
+// force holds at error.
+func (b *builder) trialInAnError(id model.RuleID) bool {
+	for _, r := range b.in.Book.Rules {
+		if r.ID != id {
+			continue
+		}
+		for _, bd := range r.Bindings {
+			if bd.Rung < model.MaxRung && b.inAnError(BoundEntry{Tool: bd.Tool, Target: bd.Target, Key: bd.Key}) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// inAnError says a rule in force of this release holds e at error.
+func (b *builder) inAnError(e BoundEntry) bool { return inAnError(b.in.Book, e) }
+
+// inAnError says a rule in force of book holds e at error. The entry of a tool whose
+// presets are written by hand is its target's too.
+func inAnError(book model.Book, e BoundEntry) bool {
+	byTarget := slices.Contains(book.Identity.HandWrittenPresets, e.Tool)
+	for _, r := range book.Rules {
+		if r.Status != model.Active {
+			continue
+		}
+		for _, o := range r.Bindings {
+			if o.Rung < model.MaxRung && o.Severity == model.SeverityError && o.Tool == e.Tool && o.Key == e.Key && (!byTarget || o.Target == e.Target) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // bindingChange is the kind, action and sentence of one binding's change.
 func (b *builder) bindingChange(r RuleDiff, bd BindingDiff) (model.ChangeKind, Action, string) {
 	trial := r.Status == model.Trial
@@ -269,6 +315,9 @@ func (b *builder) bindingChange(r RuleDiff, bd BindingDiff) (model.ChangeKind, A
 		if trialNoWarn {
 			return model.ChangeAdded, ActionTrialNoWarning, "A rule gains a check, and it fails as an error for a tool with no warning."
 		}
+		if r.Status == model.Trial && b.inAnError(bd.Entry) {
+			return model.ChangeAdded, ActionTrialShared, "A rule on trial gains a check, and it fails as an error: a rule in force holds its entry."
+		}
 		if trial && anyOf(b.in.NoPlugin, []string{bd.Entry.Tool}) {
 			return model.ChangeAdded, ActionTrialUnknown, "A rule gains a check, and this release has no plugin for its tool."
 		}
@@ -276,12 +325,17 @@ func (b *builder) bindingChange(r RuleDiff, bd BindingDiff) (model.ChangeKind, A
 	case BindingRemoved:
 		return model.ChangeWeakened, ActionReview, "A rule loses a check."
 	case BindingTightened:
+		if bd.Shared {
+			return model.ChangeTightened, ActionTrialShared, "A rule on trial fails as an error now: a rule in force holds its entry."
+		}
 		if bd.LostWarning {
 			return model.ChangeTightened, ActionTrialNoWarning, "A rule is on trial, and its tool has no warning level now, so it fails as an error."
 		}
 		return model.ChangeTightened, ActionRecheck, "A check is stricter."
-	case BindingLoosened, BindingCannotCompare:
+	case BindingLoosened:
 		return model.ChangeWeakened, ActionReview, "A check is looser."
+	case BindingCannotCompare:
+		return model.ChangeWeakened, ActionReview, "A check changed, and gragas can't tell whether it is stricter or looser."
 	case BindingMoved:
 		return model.ChangeChanged, ActionRecheck, "A check moves to another entry of the same tool."
 	case BindingRemedy:

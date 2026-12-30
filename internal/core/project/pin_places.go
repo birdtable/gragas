@@ -11,7 +11,6 @@ import (
 	"github.com/birdtable/go-files/jsonl"
 
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // ReadPlaces reads what a project names about itself, as the file given to
@@ -43,7 +42,7 @@ func ReadPlaces(line []byte) (map[string]any, error) {
 // PinPlaces is the member places of a pin's bytes, nil where it has none, with
 // nothing else of the pin judged: for a pin as another commit holds it.
 func PinPlaces(data []byte) (map[string]any, error) {
-	v, _, err := ordered.ParseJSON(data)
+	v, _, err := pinJSON(data)
 	doc, ok := plainPin(v).(map[string]any)
 	if err != nil || !ok {
 		return nil, errors.New("does not read as a pin")

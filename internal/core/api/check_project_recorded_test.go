@@ -24,7 +24,7 @@ type recordedCase struct {
 	// strength and status are the rule's, must and active where empty.
 	strength, status string
 	// rules are more rules of the book, after the one the row is for.
-	rules string
+	rules []model.Rule
 	// judge is the one the rule's binding names, compare-write where empty.
 	judge string
 	// items are the record's, the good ones where nil, and exit the exit of the command that wrote it.
@@ -45,7 +45,13 @@ type recordedCase struct {
 	// beside is more files below the project's root, that git does not track.
 	beside map[string]string
 	ask    func(*porttest.World, *model.HeldCheck, *waived)
-	at     model.RunPoint
+	// also is more rows of the project's checks.
+	also []model.HeldCheck
+	at   model.RunPoint
+	// failOn is the kinds the run names with --fail-on.
+	failOn []model.GateKind
+	// ends is what the error says that ends the check, where one does.
+	ends string
 }
 
 // waived is what a case may change beside its row.
@@ -73,7 +79,7 @@ func recordedFiles(tree, commit string, exit int, items []string) map[string]str
 	const dir = ".gragas/runs/first/"
 	return map[string]string{
 		dir + "record.jsonl": record,
-		dir + "run.json": fmt.Sprintf(`{"format":1,"tree":%q,"os":"linux","commands":[{"tool":"shelf","version":"1.0.0","args":["prove"],"exit":%d,`+
+		dir + "run.json": fmt.Sprintf(`{"format":2,"tree":%q,"os":"linux","commands":[{"tool":"shelf","version":"1.0.0","args":["prove"],"exit":%d,`+
 			`"env":{},"outputs":[{"name":"record.jsonl","size":%d,"sha256":%q}]}]}`, tree, exit, len(record), digest.Hex([]byte(record))),
 	}
 }
@@ -97,12 +103,13 @@ func (c recordedCase) check(t *testing.T) model.ProjectCheck {
 			files[path.Join(c.folder, name)] = data
 		}
 	}
-	book := strings.Replace(goRules(rule("go.errors.1", cmp.Or(c.status, "active"), "gragas", "record-store-mutation-1"), c.rules),
-		"key: record-store-mutation-1", "key: record-store-mutation-1, value: "+cmp.Or(c.judge, "compare-write"), 1)
+	first := recordedRow("go.errors.1", cmp.Or(c.status, "active"), cmp.Or(c.judge, "compare-write"))
 	if c.strength != "" {
-		book = strings.Replace(book, "strength: must", "strength: "+c.strength, 1)
+		first.Strength = model.Strength(c.strength)
 	}
+	book := append(goRules(first), c.rules...)
 	w, l := projectOf(t, book, files, "go")
+	w.SeedAssets(map[string]string{stepsFile: stepsTable(t)})
 	row, more := model.HeldCheck{Rule: "go.errors.1", Command: "shelf prove", Wired: model.HeldWired{File: ".husky/pre-push"}}, waived{}
 	if !c.silent {
 		row.Recorded = &model.HeldRecorded{}
@@ -111,7 +118,7 @@ func (c recordedCase) check(t *testing.T) model.ProjectCheck {
 		c.ask(w.World, &row, &more)
 	}
 	l.Folder = c.folder
-	l.Records.Checks = &model.HeldChecks{Format: 1, Checks: []model.HeldCheck{row}}
+	l.Records.Checks = &model.HeldChecks{Format: 1, Checks: append([]model.HeldCheck{row}, c.also...)}
 	l.Pin.Skips = more.waivers
 	head := model.HeadTree{Commit: commit, Tree: tree, Untracked: []string{}}
 	if c.head != nil {
@@ -127,7 +134,7 @@ func (c recordedCase) check(t *testing.T) model.ProjectCheck {
 	w.SeedRepo(l.Root, repo)
 	w.SeedOutside("/names", "zorbquux\n")
 	a := asked()
-	a.Files.Checks, a.RunPoint = checksPath, c.at
+	a.Files.Checks, a.RunPoint, a.FailOn = checksPath, c.at, c.failOn
 	if c.base != nil {
 		a.BaseRef = "origin/main"
 	}
@@ -138,8 +145,8 @@ func (c recordedCase) check(t *testing.T) model.ProjectCheck {
 		a.OpenHistory = func() (port.History, error) { return execHistory{w.Ports().History, c.exec}, nil }
 	}
 	got, err := checkIn(t, w, l, a)
-	if err != nil {
-		t.Fatal(err)
+	if (err != nil) != (c.ends != "") || !strings.Contains(fmt.Sprint(err), c.ends) {
+		t.Fatalf("ended with %v, want %q", err, c.ends)
 	}
 	return got
 }
@@ -197,7 +204,7 @@ func TestARecordedRunIsHeldToItsRule(t *testing.T) {
 		"no run, a waiver":              {recordedCase{at: model.RunPush, none: true, ask: waive("2027-01-01")}, none, model.RecordedIsNotChecked, "a waiver stands"},
 		"no run, a waiver past its day": {recordedCase{at: model.RunPush, none: true, ask: waive("2026-01-01")}, missing, model.RecordedIsNotChecked, "no record"},
 		"a fault":                       {recordedCase{at: model.RunPush, items: fault}, []model.GateKind{model.GateRecordedRunFault}, model.RecordedIsFault, "not a conflict"},
-		"a fault, a waiver":             {recordedCase{at: model.RunPush, items: fault, ask: waive("2027-01-01")}, []model.GateKind{model.GateRecordedRunFault}, model.RecordedIsFault, "not a conflict"},
+		"a fault, a waiver":             {recordedCase{at: model.RunPush, items: fault, ask: waive("2027-01-01")}, none, model.RecordedIsFault, "a waiver stands for it"},
 		"a fault nobody asked for":      {recordedCase{at: model.RunPush, items: fault, silent: true}, []model.GateKind{model.GateRecordedRunFault}, model.RecordedIsFault, "not a conflict"},
 		"a fault, should":               {recordedCase{at: model.RunPush, items: fault, strength: "should"}, []model.GateKind{model.GateRecordedRunFault}, model.RecordedIsFault, "not a conflict"},
 		"a fault, on trial":             {recordedCase{at: model.RunPush, items: fault, status: "trial"}, none, model.RecordedIsFault, "not a conflict"},
@@ -307,5 +314,24 @@ func TestARecordedRowThatNamesWhatItsRuleDoesNotReadIsRefused(t *testing.T) {
 	}}.check(t)
 	if !strings.Contains(everyWord(t, got), "recorded.minimums is not read for this rule") || len(recordedKinds(got)) != 1 {
 		t.Errorf("not refused: %+v", got.Findings)
+	}
+}
+
+// TestARunOfAFormatThatIsNotReadIsToldWhatToWrite checks the way out of a run.json whose format is refused. Risk: it
+// says to make the run again, the same command writes the same file, and the project never gets through.
+func TestARunOfAFormatThatIsNotReadIsToldWhatToWrite(t *testing.T) {
+	t.Parallel()
+	files := recordedFiles(strings.Repeat("e", 40), strings.Repeat("d", 40), 0, goodItems())
+	const at = ".gragas/runs/first/run.json"
+	files[at] = strings.Replace(files[at], `"format":2`, `"format":1`, 1)
+	got := recordedCase{at: model.RunPush, none: true, beside: files}.check(t)
+	i := slices.IndexFunc(got.Findings, func(f model.GateFinding) bool { return f.Kind == model.GateRecordedRunRefused })
+	if i < 0 {
+		t.Fatalf("the run is not refused: %+v", got.Findings)
+	}
+	const fix = `have the command write "format": 2 in run.json (gragas's docs/checks.md has the form), take the run's ` +
+		`folder out, and make the run again on a clean checkout of HEAD`
+	if got.Findings[i].Fix != fix {
+		t.Errorf("fix %q, want %q", got.Findings[i].Fix, fix)
 	}
 }

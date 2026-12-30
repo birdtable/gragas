@@ -7,12 +7,10 @@ package coreapi
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
@@ -75,6 +73,10 @@ func (o ownSettings) built(ctx context.Context, from toPlace, in projectBooked) 
 	}
 	defer func() { err = errors.Join(err, closePresetPlugins(chosen)) }()
 	from.files = slices.Clone(from.files)
+	o.peersWaived = slices.ContainsFunc(tools, func(tool string) bool {
+		pl, found := chosen[tool]
+		return found && keepsPeersWaiver(pl.Manifest().Wiring)
+	})
 	for _, tool := range tools {
 		pl, found := chosen[tool]
 		if !found {
@@ -87,6 +89,13 @@ func (o ownSettings) built(ctx context.Context, from toPlace, in projectBooked) 
 		}
 	}
 	return from, nil
+}
+
+// keepsPeersWaiver says whether an install line of w holds npm's waiver of its
+// peer check.
+func keepsPeersWaiver(w *plugin.Wiring) bool {
+	const waiver = "--legacy-peer-deps"
+	return w != nil && (slices.Contains(w.Install, waiver) || slices.Contains(w.InstallPlugin, waiver))
 }
 
 // buildTool replaces the files of pl's tool in to with those pl builds, and adds
@@ -118,8 +127,6 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		return failed(err)
 	}
 	req.LeftOut = append(req.LeftOut, in.leftOut...)
-	o.noteNoRule(m, in, req.Packages, to)
-	o.noteLeftOut(m, in, req.Packages, out, to)
 	own, err := o.intoBuild(m, in, &req, to)
 	if err != nil {
 		return err
@@ -135,21 +142,27 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err := judgeBuild(m, req.Packages, got); err != nil {
 		return failed(err)
 	}
+	left := unbuilt(m.Tool, to.files, got.Files)
+	none := len(left) > 0 && o.placesNone(m, in, req.Packages, got.Files, to)
+	if !none {
+		o.noteNoRule(m, in, req.Packages, to)
+	}
+	o.noteLeftOut(m, in, req.Packages, out, to)
 	// a placed file the answer leaves out would be taken away, whatever the
 	// answer says it does not do
-	if left := unbuilt(m.Tool, to.files, got.Files); len(left) > 0 {
+	if !none && len(left) > 0 {
 		return failed(&plugin.AnswerError{Path: "/files", Why: "the plugin " + m.Name + " builds no " + left[0].Name +
 			", which the release places for the tool"})
 	}
-	to.files = slices.DeleteFunc(to.files, func(f project.PlaceFile) bool { return f.Tool == m.Tool })
-	for _, f := range got.Files {
-		if f.Role == plugin.RoleBuilt {
-			to.files = append(to.files, project.PlaceFile{Tool: m.Tool, Name: f.Path, Data: []byte(f.Text), Own: own.path})
-		}
+	to.replace(m.Tool, own.path, got.Files)
+	if none {
+		// its run lines would run over a file that is not there
+		got.Lines = []plugin.AddLine{}
 	}
 	if err := o.servedIn(m.Tool, got.Lines); err != nil {
 		return err
 	}
+	o.noteRequires(m, in.units, got, to)
 	noteUnacted(m.Tool, got, to)
 	if to.lines == nil {
 		to.lines = map[string][]plugin.AddLine{}
@@ -166,6 +179,44 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		return failed(err)
 	}
 	return nil
+}
+
+// placesNone says whether no file is placed for m's tool, whose plugin answered
+// built, and notes it in to and o where so. With nothing on, a plugin may answer
+// no file to load. That nothing is on is counted from what gragas sent, never
+// taken from the answer.
+func (o ownSettings) placesNone(m plugin.Tool, in projectBooked, packages []plugin.BuildPackage, built []plugin.BuiltFile, to *toPlace) bool {
+	if anyOn(withoutLeftOut(packages, in.leftOut)) ||
+		slices.ContainsFunc(built, func(f plugin.BuiltFile) bool { return f.Role == plugin.RoleBuilt }) {
+		return false
+	}
+	if to.off == nil {
+		to.off = map[string]bool{}
+	}
+	to.off[m.Tool] = true
+	if o.none != nil {
+		o.none[m.Tool] = true
+	}
+	o.noteNoFile(m, in, packages, to)
+	return true
+}
+
+// replace puts the files to load among built in the place of those of tool. own
+// is the project's own file they are built from, "" for none.
+func (to *toPlace) replace(tool, own string, built []plugin.BuiltFile) {
+	to.files = slices.DeleteFunc(to.files, func(f project.PlaceFile) bool { return f.Tool == tool })
+	for _, f := range built {
+		if f.Role == plugin.RoleBuilt {
+			to.files = append(to.files, project.PlaceFile{Tool: tool, Name: f.Path, Data: []byte(f.Text), Own: own})
+		}
+	}
+}
+
+// anyOn says whether an entry of packages is on.
+func anyOn(packages []plugin.BuildPackage) bool {
+	return slices.ContainsFunc(packages, func(p plugin.BuildPackage) bool {
+		return slices.ContainsFunc(p.Entries, func(e plugin.BuildEntry) bool { return e.Off == nil || !*e.Off })
+	})
 }
 
 // intoBuild gives req the file of the project's own that m reads, where the
@@ -198,38 +249,6 @@ func unbuilt(tool string, placed []project.PlaceFile, built []plugin.BuiltFile) 
 		}
 	}
 	return left
-}
-
-// completedEntries is the entries of m's tool a project's build is given: taken
-// from the book as a release takes its own, at m's targets alone, and left as
-// link.Released leaves them with the places pinned names.
-func completedEntries(ctx context.Context, installed port.Plugins, at model.Root, book model.Book, pinned map[string]any, m plugin.Tool) ([]link.Entry, error) {
-	left, _, err := completedWith(ctx, installed, at, book, pinned, m)
-	return left, err
-}
-
-// dropped is why a binding of the book is in no entry: the chain withholds it,
-// or it waits for a place.
-type dropped struct {
-	chain model.Chain
-	waits []link.Unnamed
-}
-
-// completedWith is completedEntries, and what it left out.
-func completedWith(ctx context.Context, installed port.Plugins, at model.Root, book model.Book, pinned map[string]any, m plugin.Tool) ([]link.Entry, dropped, error) {
-	f, err := newPlaceFill(book, pinned)
-	if err != nil {
-		return nil, dropped{}, err
-	}
-	chain, err := presetChain(ctx, port.Ports{Plugins: installed}, at, book)
-	if err != nil {
-		return nil, dropped{}, err
-	}
-	left, done, err := f.released(chain, m)
-	if err != nil {
-		return nil, dropped{}, fmt.Errorf("the entries of %s could not be completed: %w", m.Tool, err)
-	}
-	return left, dropped{chain, done.Waits}, nil
 }
 
 // listedInputs is the files the manifest's build.inputs names, as the release

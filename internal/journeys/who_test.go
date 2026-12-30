@@ -85,7 +85,7 @@ func TestInitWithNoOwnerEndsUsageAndReadsNoOwnerFromGit(t *testing.T) {
 	if r.code != 2 || !strings.Contains(flat(r.stdout+r.stderr), "a rulebook has at least one owner: name it with --owner") {
 		t.Errorf("init with no --owner: exit %d, want usage (2) naming --owner\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	for _, name := range []string{"rulebook.yaml", "history.jsonl"} {
+	for _, name := range []string{"rulebook.json", "history.jsonl"} {
 		if _, err := os.Stat(filepath.Join(dir, name)); err == nil {
 			t.Errorf("init with no --owner wrote %s", name)
 		}

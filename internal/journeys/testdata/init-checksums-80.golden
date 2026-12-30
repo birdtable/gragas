@@ -1,0 +1,54 @@
+$ gragas init --kind project --gragas-checksums checksums.txt
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+what changes
+  the project follows fixture-parent 0.9.0, fetched from
+  <source>
+  and held to
+  t2:2e88e48e4e77bf008a9061ed8488b8785a12dd954804f6bcab8d9303b2efba53, which its
+  tag states
+  its parts are go
+  the lock holds gragas 1.2.3 to these sums
+  linux_amd64 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  linux_arm64 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  darwin_arm64 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  windows_amd64 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  they were read from the file named with --gragas-checksums
+  .gragas/pin.json says so already and stays as it is: it has no lock, and this
+  makes .gragas/lock.json beside it
+
+the rules that apply
+  0 rules apply to the parts followed
+  0 are bound to a tool, which enforces them when the project runs it
+  0 are held only by review text
+  the release is placed in the releases cache, outside this folder, then
+  verified before any use; a mismatch is discarded
+
+what is written where
+  make .gragas/.gitignore
+  make .gragas/.gitattributes
+  make .gragas/lock.json
+  append to .gragas/history.jsonl
+
+Add these to the project, which init prints and does not write:
+  (from the manifests of fixture-parent 0.9.0; no plugin was run)
+  hook pre-commit  git -c core.quotePath=false diff --cached --name-only --relative --diff-filter=ACMR | gragas query rules-for-files --files-from - --hook
+    goes in the value at /pre-commit/commands/gragas-rules/run in lefthook.yml; above check's line so that check's result is the hook's, if you want the rules of the staged files printed: it ends 0, and check does not ask for it
+  hook pre-commit  gragas check
+    goes in the value at /pre-commit/commands/gragas/run in lefthook.yml
+  hook pre-push    gragas check
+    goes in the value at /pre-push/commands/gragas/run in lefthook.yml
+  ci               gragas check --ci
+    goes in an entry of the list at /jobs/gragas/steps in .github/workflows/gragas.yml, which is not there yet; on GitHub Actions, give that step the env GRAGAS_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }} and the checkout fetch-depth: 0, or check finds no merge base; after the install
+  pointer          This project's rules come from gragas: `gragas query` answers a question over them, `gragas schema` says what a query can ask, `gragas status` says where the project stands, and `gragas explain <id>` explains one rule.
+    goes in a line of AGENTS.md, which is not there yet; the line that points the agent at the rules
+Once these are in, check names any step still to add.
+This was a dry run and nothing was changed. Add --apply to make these changes.
+
+  declined   nothing was changed
+    gragas init --kind project --content-hash
+t2:2e88e48e4e77bf008a9061ed8488b8785a12dd954804f6bcab8d9303b2efba53
+--gragas-checksums checksums.txt --version 0.9.0 --apply
+--- stderr

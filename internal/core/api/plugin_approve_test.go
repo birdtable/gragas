@@ -217,3 +217,24 @@ func TestAnEmptyDigestApprovesNothingWhateverTheBundlesIs(t *testing.T) {
 		t.Errorf("PluginApprove of no digest = %+v, %v; want a refusal", got, err)
 	}
 }
+
+// TestShowPluginShowsWhereTheToolIsInstalled: the paths whose names gragas
+// reads for a tool's version are part of what an approval shows, in the
+// manifest's order, and a manifest that names none shows none.
+func TestShowPluginShowsWhereTheToolIsInstalled(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	var b porttest.Bundles
+	m := strings.Replace(string(listManifest("alpha", "1.0.0")), `"needs": []`, `"needs": ["installed-at"], "installed_at": ["vendor/standin-{version}", "tools/{version}"]`, 1)
+	b.Put("r", model.PluginRef{Name: "alpha", Version: "1.0.0"}, []byte(m), listWasm())
+	b.Put("r", model.PluginRef{Name: "beta", Version: "1.0.0"}, listManifest("beta", "1.0.0"), listWasm())
+	for name, want := range map[string][]string{"alpha": {"vendor/standin-{version}", "tools/{version}"}, "beta": nil} {
+		shown, err := coreapi.ShowPlugin(context.Background(), &b, w.Ports().Trust, nil, "r", name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(shown.InstalledAt, want) {
+			t.Errorf("%s: installed at %q, want %q", name, shown.InstalledAt, want)
+		}
+	}
+}

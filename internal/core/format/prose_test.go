@@ -1,14 +1,15 @@
 package format
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
-	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"slices"
 	"strings"
 	"testing"
 
-	porttest "github.com/birdtable/gragas/internal/port/testing"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // standInNames is a names list built at run time from a stand-in word
@@ -22,36 +23,62 @@ func standInNames(t *testing.T) *Names {
 	return n
 }
 
-// loadStatement loads the fixture with one rule whose statement is given, the
-// terms of the fixture and the names list.
-func loadStatement(t *testing.T, statement string, names *Names, budget int) Loaded {
-	t.Helper()
-	return loadStatementWith(t, statement, names, budget, nil)
+// checkedRules and checkedTerms are where the checked book's rows stand.
+const (
+	checkedRules = "language/go/rules/errors.jsonl"
+	checkedTerms = "terms.jsonl"
+)
+
+// gateTerm is a term whose literal a statement may write out.
+func gateTerm() model.Term {
+	return model.Term{Slug: "gate", Definition: "The check run before a push.", Literal: "make check"}
 }
 
-// loadStatementWith is loadStatement after edit has changed the files.
-func loadStatementWith(t *testing.T, statement string, names *Names, budget int, edit func(map[string]string)) Loaded {
+// checkedBook checks the book l as a command checks one read from tables:
+// CheckTables with a site for each rule, a line each of checkedRules, and, with a
+// names list, the names check over the rows of the rules and of the terms.
+func checkedBook(t *testing.T, book model.Book, names *Names) Loaded {
 	t.Helper()
-	files := fullBook(t)
-	files["language/go/rules/errors.yaml"] = "format: 3\npart: go\nconcern: errors\nrules:\n  - id: go.errors.1\n    statement: " + statement +
-		"\n    strength: must\n    status: active\n    review_by: \"2027-01-31\"\n    origin: authored\n"
-	files["language/go/rules/layout.yaml"] = "format: 3\npart: go\nconcern: layout\nrules:\n  - id: go.layout.1\n    statement: Keep a folder to one subject.\n    strength: must\n    status: active\n    review_by: \"2027-01-31\"\n    origin: authored\n"
-	delete(files, "exclusions.yaml")
-	delete(files, "decisions.yaml")
-	if edit != nil {
-		edit(files)
+	p, root := seeded(t, map[string]string{})
+	l := Loaded{Book: book}
+	sites := map[string]Site{}
+	for i, r := range book.Rules {
+		sites["rule:"+string(r.ID)] = Site{File: checkedRules, Line: i + 1}
 	}
-	if budget > 0 {
-		files[IdentityFile] = strings.Replace(files[IdentityFile], "statement_words: 30", fmt.Sprintf("statement_words: %d", budget), 1)
-	}
-	w := porttest.NewWorld(t)
-	w.SeedSchemas(schemaNames()...)
-	p := w.Ports()
-	got, err := LoadWith(t.Context(), p.Tree, p.Schema, w.Seed("repo", files), Options{Names: names})
-	if err != nil {
+	if err := CheckTables(p.Tree, root, &l, sites); err != nil {
 		t.Fatal(err)
 	}
-	return got
+	literals := Literals(book.Terms)
+	l.Findings = append(l.Findings, NamesIn(names, literals, checkedRules, rowsOf(t, book.Rules))...)
+	l.Findings = append(l.Findings, NamesIn(names, literals, checkedTerms, rowsOf(t, book.Terms))...)
+	return l
+}
+
+// rowsOf is one JSON line for each of rows.
+func rowsOf[T any](t *testing.T, rows []T) []byte {
+	t.Helper()
+	var out []byte
+	for _, r := range rows {
+		line, err := json.Marshal(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(append(out, line...), '\n')
+	}
+	return out
+}
+
+// twoRules is a book of go.errors.1 with the statement and origin given, of a
+// second rule with no fault, and of the terms, under the word budget.
+func twoRules(statement string, origin model.Origin, budget int, terms ...model.Term) model.Book {
+	return model.Book{
+		Identity: model.RulebookIdentity{Budgets: &model.Budgets{StatementWords: budget}},
+		Terms:    append([]model.Term{gateTerm()}, terms...),
+		Rules: []model.Rule{
+			{ID: "go.errors.1", Statement: statement, Origin: origin},
+			{ID: "go.layout.1", Statement: "Keep a folder to one subject.", Origin: model.Authored},
+		},
+	}
 }
 
 func TestThePlantedProseViolationsAreEachOneFindingWithALine(t *testing.T) {
@@ -71,7 +98,7 @@ func TestThePlantedProseViolationsAreEachOneFindingWithALine(t *testing.T) {
 	var listing strings.Builder
 	ran := 0
 	for _, c := range cases {
-		got := loadStatement(t, c.statement, standInNames(t), 12)
+		got := checkedBook(t, twoRules(c.statement, model.Authored, 12), standInNames(t))
 		ran++
 		listing.WriteString("## " + c.name + "\n")
 		for _, f := range got.Findings {
@@ -83,25 +110,14 @@ func TestThePlantedProseViolationsAreEachOneFindingWithALine(t *testing.T) {
 			}
 			continue
 		}
-		if len(got.Findings) != 1 || got.Findings[0].Line != 6 || !strings.Contains(got.Findings[0].Msg, c.want) || got.Findings[0].Fix == "" {
-			t.Errorf("%s: findings = %v; want one at line 6 holding %q with a fix", c.name, got.Findings, c.want)
+		if len(got.Findings) != 1 || got.Findings[0].Line != 1 || !strings.Contains(got.Findings[0].Msg, c.want) || got.Findings[0].Fix == "" {
+			t.Errorf("%s: findings = %v; want one at line 1 holding %q with a fix", c.name, got.Findings, c.want)
 		}
 	}
 	if ran != len(cases) {
 		t.Fatalf("ran %d of %d", ran, len(cases))
 	}
 	configtest.Golden(t, "prose.golden", []byte(listing.String()))
-}
-
-func TestWithNoNamesListTheCheckIsANoticeAndNotAFinding(t *testing.T) {
-	t.Parallel()
-	got := loadStatement(t, "Ask alex before you wrap an error.", nil, 0)
-	if len(got.Findings) != 0 || len(got.Notices) != 1 || got.Notices[0].File != NamesNoticeFile {
-		t.Errorf("findings = %v, notices = %v", got.Findings, got.Notices)
-	}
-	if got := loadStatement(t, "Wrap the error.", standInNames(t), 0); len(got.Notices) != 0 {
-		t.Errorf("a run with a list noticed %v", got.Notices)
-	}
 }
 
 func TestAPatternThatDoesNotCompileIsABadNamesErrorAtItsLine(t *testing.T) {
@@ -115,14 +131,11 @@ func TestAPatternThatDoesNotCompileIsABadNamesErrorAtItsLine(t *testing.T) {
 
 func TestTheNamesCheckReadsTheReasoningToo(t *testing.T) {
 	t.Parallel()
-	files := fullBook(t)
-	files["language/go/rules/errors.yaml"] = strings.Replace(files["language/go/rules/errors.yaml"], "definition: An error says what failed and what was being done.", "definition: alex asked for it.", 1)
-	w := porttest.NewWorld(t)
-	w.SeedSchemas(schemaNames()...)
-	p := w.Ports()
-	got, err := LoadWith(t.Context(), p.Tree, p.Schema, w.Seed("repo", files), Options{Names: standInNames(t)})
-	if err != nil || len(got.Findings) != 1 || got.Findings[0].Msg != NamesMsg || got.Findings[0].Line != 18 {
-		t.Fatalf("Load = %v, %v", got.Findings, err)
+	book := twoRules("Wrap an error with what was being done.", model.Authored, 30)
+	book.Rules[0].Reasoning = &model.Reasoning{Definition: "alex asked for it."}
+	got := checkedBook(t, book, standInNames(t))
+	if len(got.Findings) != 1 || got.Findings[0].Msg != NamesMsg || got.Findings[0].Line != 1 {
+		t.Fatalf("findings = %v", got.Findings)
 	}
 }
 
@@ -160,7 +173,6 @@ func FuzzLintStatement(f *testing.F) {
 				t.Fatalf("an issue with no message or no fix for %q", text)
 			}
 		}
-		_ = withoutTerms(text, []string{"x"})
 		_ = undefinedTerms(text, map[string]bool{})
 	})
 }
@@ -172,49 +184,46 @@ func FuzzLintStatement(f *testing.F) {
 func TestATermWhoseLiteralIsTheNameLetsTheBareNamePass(t *testing.T) {
 	t.Parallel()
 	const text = "Ask alex before you wrap an error."
-	if got := loadStatement(t, text, standInNames(t), 12); len(got.Findings) != 1 {
-		t.Fatalf("without the term: findings = %v, want one", got.Findings)
+	check := func(terms ...model.Term) []Finding {
+		return checkedBook(t, twoRules(text, model.Authored, 12, terms...), standInNames(t)).Findings
 	}
-	define := func(files map[string]string) {
-		files["terms.yaml"] += "  - slug: person\n    definition: The stand-in.\n    literal: alex\n"
+	if got := check(); len(got) != 1 {
+		t.Fatalf("without the term: findings = %v, want one", got)
 	}
-	if got := loadStatementWith(t, text, standInNames(t), 12, define); len(got.Findings) != 0 {
-		t.Errorf("with the term: findings = %v, want none", got.Findings)
+	if got := check(model.Term{Slug: "person", Definition: "The stand-in.", Literal: "alex"}); len(got) != 0 {
+		t.Errorf("with the term: findings = %v, want none", got)
 	}
-	inside := func(files map[string]string) {
-		files["terms.yaml"] += "  - slug: part\n    definition: A piece.\n    literal: le\n"
-	}
-	if got := loadStatementWith(t, text, standInNames(t), 12, inside); len(got.Findings) != 1 {
-		t.Errorf("a literal inside a longer word: findings = %v, want one", got.Findings)
+	if got := check(model.Term{Slug: "part", Definition: "A piece.", Literal: "le"}); len(got) != 1 {
+		t.Errorf("a literal inside a longer word: findings = %v, want one", got)
 	}
 }
 
 // TestARetiredTermAllowsNeitherItsSlugNorItsLiteral: the same text that the
 // defined term lets pass is three findings when the term is retired, the bare
 // name the names list refuses, the term in braces that no longer defines
-// anything, and the term's own literal line in terms.yaml, which
-// the names check reads like every line and nothing allows once
-// the term is retired. The names list is the stand-in made in the test.
+// anything, and the term's own literal in its row of terms.jsonl, which the
+// names check reads like every line and nothing allows once the term is
+// retired. The names list is the stand-in made in the test.
 // Planted failure: a retired term still feeds the names check or the lint.
 func TestARetiredTermAllowsNeitherItsSlugNorItsLiteral(t *testing.T) {
 	t.Parallel()
 	const text = "Ask alex and {person} before you wrap an error."
-	define := func(status string) func(map[string]string) {
-		return func(files map[string]string) {
-			files["terms.yaml"] += "  - slug: person\n    definition: The stand-in.\n    literal: alex\n" + status
-		}
+	person := model.Term{Slug: "person", Definition: "The stand-in.", Literal: "alex"}
+	check := func() []Finding {
+		return checkedBook(t, twoRules(text, model.Authored, 12, person), standInNames(t)).Findings
 	}
-	if got := loadStatementWith(t, text, standInNames(t), 12, define("")); len(got.Findings) != 0 {
-		t.Fatalf("with the term defined: findings = %v, want none", got.Findings)
+	if got := check(); len(got) != 0 {
+		t.Fatalf("with the term defined: findings = %v, want none", got)
 	}
-	got := loadStatementWith(t, text, standInNames(t), 12, define("    status: retired\n"))
+	person.Status = model.Retired
+	got := check()
 	var names []string
-	for _, f := range got.Findings {
+	for _, f := range got {
 		if f.Msg == NamesMsg {
 			names = append(names, fmt.Sprintf("%s:%d", f.File, f.Line))
 		}
 	}
-	if len(got.Findings) != 3 || !slices.Equal(names, []string{"language/go/rules/errors.yaml:6", "terms.yaml:8"}) {
-		t.Errorf("with the term retired: findings = %v, want three, the names ones at the statement and the literal", got.Findings)
+	if len(got) != 3 || !slices.Equal(names, []string{checkedRules + ":1", checkedTerms + ":2"}) {
+		t.Errorf("with the term retired: findings = %v, want three, the names ones at the statement and the literal", got)
 	}
 }

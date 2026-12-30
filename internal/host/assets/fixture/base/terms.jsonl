@@ -1,0 +1,3 @@
+{"definition":"A check that stops a push when it fails.","literal":"make check","term_id":"gate"}
+{"definition":"Add what was being done to an error before it is returned.","term_id":"wrap"}
+{"definition":"A word no statement uses any more.","status":"retired","term_id":"stale-word"}

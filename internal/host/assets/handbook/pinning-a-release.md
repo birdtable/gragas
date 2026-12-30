@@ -25,7 +25,7 @@ This page is for a project that uses a rulebook, and for the rulebook's owner. A
 
 ## The withdrawn list
 
-- The rulebook's own repository holds a list of withdrawn releases, `withdrawn.yaml` at its root. `fetch --apply` reads it unsigned, at the tip of the pinned source's default branch and over the fetch's own transport, and names the commit it read it at.
+- The rulebook's own repository holds a list of withdrawn releases, `withdrawn.json` at its root. `fetch --apply` reads it unsigned, at the tip of the pinned source's default branch and over the fetch's own transport, and names the commit it read it at.
 - When the list withdraws the pinned release, `fetch` warns with the reason and the date. A list that no longer withdraws a release this machine saw withdrawn is refused.
 - When the source is out of reach, `fetch` uses the list the cache kept and says how old it is.
 - `.gragas/state.json` records the last fetch and the releases it saw withdrawn. Git must not track the file: `init` and `upgrade --apply` write a `.gitignore` in `.gragas/`, which names it, where no such file is there, and never change one that is. Where yours does not name the state file, `init` prints the line to add. `check` holds a project pinned to a release to the list as this machine last read it into that file, and warns when the list names the release. When the file is missing, its last fetch is older than the `withdrawn-age` setting or dated after today, or git tracks it or whether it does is not known, `check` reads the list at the tip of the pin's source itself. A file that does not parse is "not checked", with no live read. When the list cannot be read, `check` says "withdrawn: not checked on this machine", and why. A rulebook's `fetch --apply` keeps its parent's list in its own `.gragas/state.json` the same way, and makes the day the last fetch only when it read the list live.
@@ -37,4 +37,4 @@ This page is for a project that uses a rulebook, and for the rulebook's owner. A
 
 - `gragas release tag <folder> --apply` writes the release's content hash into the tag's message, on a `fingerprint:` line. Push the tag, and publish the hash on the rulebook's own channel with each release, so a project can compare it with what `init` shows before it says yes.
 - No release key is made, kept or handed over.
-- `gragas withdraw <release> --reason "<one sentence>" --apply --confirm <release>` adds the release, which must have its `v<release>` tag, to `withdrawn.yaml`, and a line to `history.jsonl`. Commit both and push them to the default branch: projects read the list there. A withdrawal is never taken back.
+- `gragas withdraw <release> --reason "<one sentence>" --apply --confirm <release>` adds the release, which must have its `v<release>` tag, to `withdrawn.json`, and a line to `history.jsonl`. Commit both and push them to the default branch: projects read the list there. A withdrawal is never taken back.

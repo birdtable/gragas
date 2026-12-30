@@ -66,11 +66,11 @@ func (t *tierRun) includes(sc *scope, prefix string, depth int) {
 			t.unseen = t.unseen || len(t.res.Findings)+len(t.res.Exempt) > said
 			continue
 		}
-		v2, err := ordered.ParseAliased(data)
+		v2, err := ordered.ParseTaskfile(data)
 		doc, isMap := v2.(*ordered.Map)
 		if err != nil || !isMap {
 			t.unseen = true
-			t.addAt(sc.file, t.in.Tiers.Rules.Tier, "include "+prefix+ns, line, "the include "+ns+" ("+name+") cannot be read as a mapping, so its members are not seen")
+			t.addAt(sc.file, t.in.Tiers.Rules.Tier, "include "+prefix+ns, line, "its members are not seen: "+noMapping("the include "+ns+" ("+name+")", err))
 			continue
 		}
 		flatten, excludes, aliases := includeShape(v)

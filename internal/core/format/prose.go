@@ -7,11 +7,10 @@ import (
 	"unicode"
 
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // A statement names a term by writing its slug in braces, {slug}. The term
-// must be defined in terms.yaml; the literal of the term is what a reader
+// must be defined in terms.jsonl; the literal of the term is what a reader
 // sees, so the statement itself stays neutral. A term's literal written bare
 // is allowed through the names check too, since it is the rulebook's own.
 var termRef = regexp.MustCompile(`\{([^{}]*)\}`)
@@ -96,12 +95,6 @@ func undefinedTerms(text string, defined map[string]bool) []string {
 	return out
 }
 
-// withoutTerms is text with every term reference and every literal of the
-// rulebook's own terms taken out, so the names check sees only what is bare.
-func withoutTerms(text string, literals []string) string {
-	return blankerOf(literals).blank(text)
-}
-
 // proseItem is one piece of a rule's text, kept with its place to be held to
 // the prose lint and the names check once every file is read, and with the
 // rule's id and origin, which the hold of a migrated statement reads.
@@ -112,20 +105,6 @@ type proseItem struct {
 	statement bool
 	rule      model.RuleID
 	origin    model.Origin
-}
-
-// proseItems lists the text of the rule at rm: its statement, which the lint
-// decides on (arch.ports.19), and the reasoning, which only the names check
-// reads. off is the line above the first line of rm's text in file.
-func proseItems(rule model.Rule, rm *ordered.Map, file string, off int) []proseItem {
-	out := []proseItem{{file: file, line: off + rm.KeyLine("statement"), text: rule.Statement, statement: true, rule: rule.ID, origin: rule.Origin}}
-	if x := rule.Reasoning; x != nil {
-		rs := rm.Sub("reasoning")
-		out = append(out, proseItem{file: file, line: off + rs.KeyLine("definition"), text: x.Definition})
-		out = append(out, proseItem{file: file, line: off + rs.KeyLine("pros"), text: strings.Join(x.Pros, "\n")})
-		out = append(out, proseItem{file: file, line: off + rs.KeyLine("cons"), text: strings.Join(x.Cons, "\n")})
-	}
-	return out
 }
 
 // lint holds the statements to the prose lint and every piece of rule text to
@@ -154,7 +133,7 @@ func (r reader) lint() {
 		}
 		for _, slug := range undefinedTerms(p.text, defined) {
 			r.out.Findings = append(r.out.Findings, Finding{File: p.file, Line: p.line,
-				Msg: fmt.Sprintf("the term {%s} is not defined in terms.yaml", slug), Fix: "define the term, or write the words out"})
+				Msg: fmt.Sprintf("the term {%s} is not defined in terms.jsonl", slug), Fix: "define the term, or write the words out"})
 		}
 	}
 }

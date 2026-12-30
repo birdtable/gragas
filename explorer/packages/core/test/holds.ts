@@ -6,7 +6,7 @@ import { rowsOf } from "./rows.ts";
 export function holdsOf(pin?: Partial<HoldsValue["pin"]>): HoldsValue {
   const [page] = rowsOf().rows.identity;
   return {
-    contract: "3.2",
+    contract: "3.3",
     format: 1,
     pin: {
       rulebook: page?.name ?? "",

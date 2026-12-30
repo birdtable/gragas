@@ -36,7 +36,8 @@ func proveVersions(ctx context.Context, p port.Ports, ask ProveAsk, book model.B
 	missing = map[string]string{}
 	bound := boundTools(book)
 	for _, name := range canon.SortedKeys(served) {
-		if !bound[name] {
+		// gragas's own cells are made at its way of judging, so no plugin of its name is asked for a version.
+		if !bound[name] || name == proof.Program && asksRecorded(book) {
 			continue
 		}
 		v, err := foundVersion(ctx, p, ask, name, served[name])
@@ -116,6 +117,10 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 	proof.PinCheckers(code, w.rep.Checkers, w.rep.Book.Identity)
 	bundle := map[string]model.Digest{}
 	for i, j := range jobs {
+		if j.Tool == proof.Program {
+			jobs[i] = ownKeyed(j, code)
+			continue
+		}
 		d, read := bundle[j.Tool]
 		if !read {
 			ref := refOf[j.Tool]
@@ -139,15 +144,16 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 	return code, nil
 }
 
-// provedElsewhere is the cells of grid no job of jobs is for, kept as they
-// are: a cell of a tool this machine does not serve, or of a version it does
-// not run, whose binding the book still has. With a tested set, only a cell of
-// a version the set names is kept, as a cell of a version the set dropped is
-// no evidence the book counts; a cell of a binding the book dropped goes.
+// provedElsewhere is the cells of grid of a tool no job of jobs runs, kept as
+// they are, whose binding the book still has. A cell of another version of a
+// tool that runs goes: a rulebook's tested tools hold one version of each.
+// With a tested set, only a cell of a version the set names is kept, as a cell
+// of a version the set dropped is no evidence the book counts; a cell of a
+// binding the book dropped goes.
 func provedElsewhere(book model.Book, jobs []proof.Job, grid []model.Cell) []model.Cell {
 	ran := map[string]bool{}
 	for _, j := range jobs {
-		ran[j.Tool+"@"+j.Version] = true
+		ran[j.Tool] = true
 	}
 	tested := map[string]bool{}
 	if t := book.Identity.Tested; t != nil {
@@ -164,23 +170,12 @@ func provedElsewhere(book model.Book, jobs []proof.Job, grid []model.Cell) []mod
 	var out []model.Cell
 	for _, c := range grid {
 		at := c.Tool + "@" + c.ToolVersion
-		if ran[at] || !bindings[c.Binding] || (book.Identity.Tested.NamesTools() && !tested[at]) {
+		if ran[c.Tool] || !bindings[c.Binding] || (book.Identity.Tested.NamesTools() && !tested[at]) {
 			continue
 		}
 		out = append(out, c)
 	}
 	return out
-}
-
-// boundTools is the tools the book's bindings name.
-func boundTools(book model.Book) map[string]bool {
-	bound := map[string]bool{}
-	for _, r := range book.Rules {
-		for _, b := range r.Bindings {
-			bound[b.Tool] = true
-		}
-	}
-	return bound
 }
 
 // proveTools is a proof tool for every version of each tool the book binds
@@ -193,6 +188,10 @@ func proveTools(book model.Book, served map[string]port.Plugin, gen link.Generat
 	var tools []proof.Tool
 	var unserved []string
 	for _, name := range canon.SortedKeys(bound) {
+		if own := ownTools(book, name, versions[name]); len(own) > 0 {
+			tools = append(tools, own...)
+			continue
+		}
 		pl, ok := served[name]
 		if !ok || len(versions[name]) == 0 {
 			unserved = append(unserved, name)
