@@ -18,10 +18,11 @@ const unaddedWhy = "its placed file is not tracked: add it to git, then check ag
 
 // sayUnadded marks each row of a tool that was not judged, and that has a
 // placed file of the lock standing outside what git tracks, with the folder of
-// the placed files, for the line that adds it, and says why. A row held by a
-// cause of its own, as a tool to install, is left to that cause, and one
-// about another file git does not track keeps that file. Where history could
-// not be read, nothing is said.
+// the placed files, for the line that adds it, and says why. A row of the
+// placed cause is one of them: that cause comes before the tool's, so its line
+// is the one the run ends on. A row held by another cause of its own, as a tool
+// to install, is left to that cause, and one about another file git does not
+// track keeps that file. Where history could not be read, nothing is said.
 // Risk: a new project whose first check ends not ready with no way out.
 func sayUnadded(tree port.Tree, l project.Loaded, start string, tracked audit.TrackedFiles, names *format.Names, rows []model.NotChecked) {
 	if !tracked.Known || l.Records.Lock.ReleaseVersion() == "" {
@@ -40,11 +41,14 @@ func sayUnadded(tree port.Tree, l project.Loaded, start string, tracked audit.Tr
 			continue
 		}
 		_, placed := project.PlacedIn(strings.Trim(row.Untracked, "'"))
-		if !placed && (row.Untracked != "" || row.Cause != "" && row.Cause != model.CauseTool) {
+		ownCause := row.Cause != "" && row.Cause != model.CauseTool && row.Cause != model.CausePlaced
+		if !placed && (row.Untracked != "" || ownCause) {
 			continue
 		}
 		if !strings.Contains(row.Msg, "not tracked") {
-			row.Msg += "; " + unaddedWhy
+			// a row ends on the rules it leaves unjudged
+			said, _, _ := strings.Cut(row.Msg, "; not judged: ")
+			row.Msg = said + "; " + unaddedWhy + strings.TrimPrefix(row.Msg, said)
 		}
 		if folder != "" {
 			row.Untracked = folder

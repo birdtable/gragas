@@ -14,7 +14,8 @@ import (
 // judged, while a placed file of that tool stands untracked, names the folder
 // of the placed files, from the folder the run was started in. A tracked
 // file, a file that is gone, a row that ends nothing, a row of another cause
-// and a row about another untracked file are left as they were.
+// than the tool's or the placed file's and a row about another untracked file
+// are left as they were.
 // Risk: a first check that ends not ready and says no way out.
 func TestARowOfAnUnaddedPlacedFileNamesTheFolderToAdd(t *testing.T) {
 	t.Parallel()
@@ -34,6 +35,7 @@ func TestARowOfAnUnaddedPlacedFileNamesTheFolderToAdd(t *testing.T) {
 		{Tool: "lint", Bindings: 1, Msg: "lint: its config is not tracked", Untracked: "lint.json"},
 		{Tool: "fmt", Bindings: 1, Msg: "fmt: no reader"},
 		{Tool: "gone", Bindings: 1, Msg: "gone: no reader"},
+		{Tool: "lint", Bindings: 1, Msg: "lint: named in no file; not judged: a.b.1", Cause: model.CausePlaced},
 	}
 	run := func(tracked audit.TrackedFiles) []model.NotChecked {
 		got := slices.Clone(rows)
@@ -43,6 +45,7 @@ func TestARowOfAnUnaddedPlacedFileNamesTheFolderToAdd(t *testing.T) {
 	want := slices.Clone(rows)
 	want[0].Untracked, want[0].Msg = "../.gragas/presets", "lint: no reader; "+unaddedWhy
 	want[2].Untracked = "../.gragas/presets"
+	want[7].Untracked, want[7].Msg = "../.gragas/presets", "lint: named in no file; "+unaddedWhy+"; not judged: a.b.1"
 	if got := run(audit.TrackedFiles{Known: true, Paths: []string{"sub/" + fmtr}}); !slices.Equal(got, want) {
 		t.Errorf("the rows are %+v, want %+v", got, want)
 	}

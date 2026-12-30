@@ -81,4 +81,10 @@ func TestARunHeldOnlyByUntrackedFilesEndsOnTheLineThatAddsThem(t *testing.T) {
 	if next, _ := endOf(t, of("lint", "a.mjs"), rowOf(model.CauseTool)); next != "git add -- a.mjs, then gragas check" {
 		t.Errorf("with the untracked row first the next line is %q", next)
 	}
+	// the placed cause comes before the tool's, and says its row's own add
+	placed := of("lint", "presets")
+	placed.Cause = model.CausePlaced
+	if next, _ := endOf(t, rowOf(model.CauseTool), placed); next != "git add -- presets, then gragas check" {
+		t.Errorf("with an untracked row of the placed cause the next line is %q", next)
+	}
 }
