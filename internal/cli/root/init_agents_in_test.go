@@ -36,6 +36,7 @@ func agentStore(t *testing.T) porttest.StoreSeed {
 		"SELECT other_rulebook FROM rulebook_extends UNION ALL SELECT other_rulebook FROM rulebook_imports ORDER BY 1",
 		"SELECT agents_max_file_bytes FROM rulebook",
 		"SELECT rule_id FROM rule_answers GROUP BY rule_id HAVING bool_and(verdict = 'left_out')",
+		"SELECT part, tags, excluded, patterns, rule_id FROM rule_file_groups ORDER BY part, tags, excluded, rule_id",
 	} {
 		seed.Selects[q] = model.StoreRows{}
 	}
@@ -49,10 +50,10 @@ func agentStore(t *testing.T) porttest.StoreSeed {
 			seed.Selects[strings.TrimSpace(q.SQL)] = model.StoreRows{}
 		case "review-rules":
 			seed.Selects[strings.TrimSpace(q.SQL)] = model.StoreRows{
-				Columns: []string{"rule_id", "question", "applies", "pair"},
+				Columns: []string{"rule_id", "question", "applies", "pair", "tool_checked"},
 				Rows: [][]any{
-					{"go.style.2", "does the error say what failed?", "a change that returns an error", int64(1)},
-					{"go.style.3", "is it named?", "", int64(1)},
+					{"go.style.2", "does the error say what failed?", "a change that returns an error", int64(1), false},
+					{"go.style.3", "is it named?", "", int64(1), false},
 				},
 			}
 		case "agent-rules":

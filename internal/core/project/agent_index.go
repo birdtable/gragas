@@ -17,7 +17,8 @@ const AgentIndexBudget = 4096
 
 // ReviewFileBudget is the most bytes of the review file. A reviewer loads it
 // once for a review, with the examples, so it holds four times what the index
-// does.
+// does. A reviewer may take the file in as a skill file, which one such tool
+// reads only up to 30000 bytes.
 const ReviewFileBudget = 16384
 
 // flatSubjects is the most subject lines an index lists without a heading for

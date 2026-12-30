@@ -80,7 +80,21 @@
         "rule_id": "ts.errors.1",
         "question": "Does the error keep its cause?",
         "applies": "\"a change that wraps an error\"",
-        "pair": 1
+        "pair": 1,
+        "tool_checked": false
+      }
+    ]
+  },
+  {
+    "query": "review-rules-for-files",
+    "params": { "files": ["src/app.ts", "src/page.css"] },
+    "rows": [
+      {
+        "path": "src/app.ts",
+        "rule_id": "ts.errors.1",
+        "question": "Does the error keep its cause?",
+        "applies": "\"a change that wraps an error\"",
+        "tool_checked": false
       }
     ]
   },

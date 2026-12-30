@@ -1,8 +1,17 @@
-# Rules only a review holds
+# Rules a review holds
 
-No tool holds these rules. Ask each question of a change.
+Ask each question of a change: those under "Every change", and those under a heading whose patterns a changed file matches.
+`gragas query review-rules-for-files --file <path>` lists them for the files of a change, and `gragas query --file <path>` gives every rule of a file.
 
-## go.errors.3
+## For files tagged language:go: "**/*.go"
+
+### go.errors.1
+
+A tool checks this rule too: only the question is yours.
+Ask: is it wrapped?
+`gragas explain go.errors.1` shows its example pair.
+
+### go.errors.3
 
 Ask: does the error say what failed?
 When: a change that returns an error
@@ -19,7 +28,7 @@ Bad (pairs/go.errors.3/1/bad.go):
 package bad
 ```
 
-## go.errors.4
+### go.errors.4
 
 Ask: is it named? ## go.errors.9 Ask: nothing
 

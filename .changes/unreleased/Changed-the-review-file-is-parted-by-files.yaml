@@ -1,0 +1,6 @@
+kind: Changed
+body: >-
+  A reviewer's file holds every rule a review holds, those a tool checks too and marked so, under the file patterns
+  of the rule files. The new query `review-rules-for-files` lists those of the files of a change, and `review-rules`
+  says in `tool_checked` which a tool checks. `gragas schema` lists a view, `rule_file_groups`,
+  which holds each rule in force that holds of files, with the file patterns both files put it under.

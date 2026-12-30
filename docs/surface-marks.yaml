@@ -1100,3 +1100,5 @@ changes:
     reason: "model gains NamePart, whether a character can be part of the name of a tool's rule, by which plugin test finds a key in the words of a not_done row. Internal."
   - step: "43f5a4f0a382f65be110aedd40b06d3507246afd8a110dd81405987f39e6c1f2"
     reason: "model.Binding gains MembersAdd, the options of an entry under whose object a new member only adds, as the manifest of the tool's plugin says; no rulebook writes it. Internal."
+  - step: "41cf3284f0a782a80cde2f8598e86ac2e204526581598bdc7871731980cc4dec"
+    reason: "model.ReviewRule gains ToolChecked and project.ReviewFile takes the groups of the rule files, so a review file marks a rule a tool checks too and parts the rules by file patterns. Internal."

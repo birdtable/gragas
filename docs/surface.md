@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:336efb99f14a52e8d12593444ebff3b56d1a80cf5df9f257bb9ef85b2acfaff4`
+Listing digest: `sha256:dd4cb995e51f9af25172cd8c303785fcebcf1c45adcb9e4df718519948070f3c`
 
-Listing sum: `2bc3548620c4b626890920605f2c0aa717e3c1d9ebe9cf88fdeb956689e67960`
+Listing sum: `6d92870b116c38ce95e74fe5f8147569f9e8143f6d435b65765d08800ab2c74c`
 
 ## internal/port
 
@@ -1002,7 +1002,7 @@ Listing sum: `2bc3548620c4b626890920605f2c0aa717e3c1d9ebe9cf88fdeb956689e67960`
 - `RetireTerm` (type) **internal**: `struct{Slug string; Why Why; Files PlanFiles}` - RetireTerm is the request of term retire: the term stays in its file with the status retired.
 - `Retired` (const) **internal**: `Status = "retired"` - The four statuses.
 - `ReviewQuestion` (type) **internal**: `struct{Question string; When string}` - ReviewQuestion is one question a reviewer asks of a change for a rule, and when it applies, "" for always.
-- `ReviewRule` (type) **internal**: `struct{ID string; Questions []ReviewQuestion; Pair *RulePair}` - ReviewRule is a rule in force that only a review holds, as the review file says it.
+- `ReviewRule` (type) **internal**: `struct{ID string; ToolChecked bool; Questions []ReviewQuestion; Pair *RulePair}` - ReviewRule is a rule in force that a review holds, as the review file says it.
 - `Root` (type) **internal**: `string` - Root names one root the engine reads or writes: a rulebook's repository, a project, the engine's own state folder, or a folder an adapter placed.
 - `RootLock` (const) **internal**: `Lock = "root"` - RootLock keeps two writers off one root.
 - `Rule` (type) **internal**: `` struct{ID RuleID `json:"id"`; Aliases []RuleID `json:"aliases,omitempty"`; Statement string `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Scope *RuleScope `json:"scope,omitempty"`; Exemptions []Exemption `json:"exemptions,omitempty"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; Pairs []Pair `json:"pairs,omitempty"`; Owner string `json:"owner,omitempty"`; ReviewBy string `json:"review_by,omitempty"`; ZeroBy string `json:"zero_by,omitempty"`; Relations *Relations `json:"relations,omitempty"`; Origin Origin `json:"origin"`; Sources []Citation `json:"sources,omitempty"`; Bindings []Binding `json:"bindings,omitempty"`; ReplacedBy RuleID `json:"replaced_by,omitempty"`; Tags []RuleTag `json:"-"`; Standing string `json:"-"`} `` - Rule is one rule, from a YAML file or a Markdown block.
@@ -2541,3 +2541,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `379d03e28177cd1e6c684a8b451e35524da76bb7f7d26e16ad83923eae9770e1` plugin test reads a harness plugin by its kind: model gains PluginIdleCheck, 26, PluginTestHarness and PluginTest.Kind, left out for a tool's bundle, and pluginbundle gains JudgeHarnessManifest, plugin add's judgement of a harness's manifest. Internal.
 - step `9df3c38deb4a3d482c11d4f601457566b1a0b99235fd1633f8e50f88f8586707` model gains NamePart, whether a character can be part of the name of a tool's rule, by which plugin test finds a key in the words of a not_done row. Internal.
 - step `43f5a4f0a382f65be110aedd40b06d3507246afd8a110dd81405987f39e6c1f2` model.Binding gains MembersAdd, the options of an entry under whose object a new member only adds, as the manifest of the tool's plugin says; no rulebook writes it. Internal.
+- step `41cf3284f0a782a80cde2f8598e86ac2e204526581598bdc7871731980cc4dec` model.ReviewRule gains ToolChecked and project.ReviewFile takes the groups of the rule files, so a review file marks a rule a tool checks too and parts the rules by file patterns. Internal.
