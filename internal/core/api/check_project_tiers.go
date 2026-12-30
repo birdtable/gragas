@@ -20,6 +20,8 @@ type tierInput struct {
 	sources []audit.Source
 	date    string
 	names   *format.Names
+	// atBase is the workflows of the merge base, nil where none is asked for.
+	atBase func() flowsAt
 }
 
 // tierJudged is what became of the tier contract.
@@ -47,7 +49,7 @@ func (in tierInput) judge() tierJudged {
 	}
 	read := audit.TierInput{
 		Repo: in.repo, Sources: in.sources, Tiers: in.ask.Tiers.table, SystemsFile: SystemsFile,
-		Systems: declaredSystems(in.repo), Exempt: liveRowsAt(in.repo, in.date), CI: ciRuns(in.words, in.repo, in.names),
+		Systems: declaredSystems(in.repo), Exempt: liveRowsAt(in.repo, in.date), CI: ciRuns(in.words, in.repo, in.names, in.atBase),
 		PushHook: pushHook(in.repo, in.names), Say: sayBy(in.names),
 	}
 	result := audit.CheckTiers(read)
@@ -90,6 +92,9 @@ func (t *tierJudged) addTo(out model.ProjectCheck, repo fs.FS, ask ProjectAsk, b
 		// tool judged otherwise was not read (Partial) names no tool, since the rest
 		// of it was, and a tier row of no tool at all is held by its message
 		row := model.NotChecked{Msg: ConfigNotChecked(n).String()}
+		if n.Base {
+			row.Contract, row.Cause = true, model.CauseBase
+		}
 		if !n.Partial {
 			t.unjudged = ConfigNotChecked(n).String()
 			row.Tool, row.Bindings, row.Contract = n.Tool, countOf(bs, n.Tool), true

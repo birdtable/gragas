@@ -89,6 +89,8 @@ type NotChecked struct {
 	// Untracked is the file git does not track that the row is about, as a
 	// word of a command line.
 	Untracked string `json:"-"`
+	// Base says the merge base failed to be read, so that the run is not ready.
+	Base bool `json:"-"`
 }
 
 // NotRun is whether err is a plugin whose module did not compile at its first

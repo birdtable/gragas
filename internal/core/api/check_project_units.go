@@ -42,7 +42,7 @@ func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 	if names.Manifest == "" {
 		return []unit{{dir: l.Folder, scope: project.ScopeFrom(l.Pin.Tags).Implying(imp)}}, 0, project.Nested{}, nil
 	}
-	dirs, paths, nested, walked, err := manifestDirs(ctx, p, repo, l, names.Manifest, ask.OpenHistory)
+	dirs, paths, nested, walked, err := manifestDirs(ctx, p, repo, l, names.Manifest, ask)
 	if err != nil {
 		return nil, 0, nested, err
 	}
@@ -53,7 +53,11 @@ func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 			return nil, 0, nested, fmt.Errorf("the scope of a folder could not be read: %w", err)
 		}
 		if len(s.Widened) > 0 {
-			return nil, 0, nested, maskedRefusal(p.Owned, ask.NamesFile, &project.FileError{Finding: s.Widened[0]})
+			err := maskedRefusal(p.Owned, ask.NamesFile, &project.FileError{Finding: s.Widened[0]})
+			if (project.Nested{Projects: nested.New}).Holds(dir) {
+				err = fmt.Errorf("%w; the folder is no project of its own yet: its pin is new since the merge base, so %s", err, landThePin)
+			}
+			return nil, 0, nested, err
 		}
 		out = append(out, unit{dir: dir, scope: s.Implying(imp), files: []string{}})
 	}
@@ -72,13 +76,17 @@ func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 // hold a manifest named manifest: from the index when the history opens and
 // reads, else from a walk of the work tree, and whether they came from the
 // walk. A folder of a nested project is left out, and the nested projects are
-// answered too, with the paths they were found among.
-func manifestDirs(ctx context.Context, ports port.Ports, repo fs.FS, l project.Loaded, manifest string, open func() (port.History, error)) ([]string, []string, project.Nested, bool, error) {
-	paths, walked, err := repoPaths(ctx, repo, l.Root, l.Folder, open)
+// answered too, with the paths they were found among. A project whose pin the
+// change adds is none (nestedSinceBase).
+func manifestDirs(ctx context.Context, ports port.Ports, repo fs.FS, l project.Loaded, manifest string, ask ProjectAsk) ([]string, []string, project.Nested, bool, error) {
+	paths, walked, err := repoPaths(ctx, repo, l.Root, l.Folder, ask.OpenHistory)
 	if err != nil {
 		return nil, nil, project.Nested{}, false, fmt.Errorf("look for the packages' manifests: %w", err)
 	}
-	nested := project.NestedOf(ports.Tree, ports.FileNames, l, paths)
+	nested, err := nestedSinceBase(ctx, ports, l, ask, project.NestedOf(ports.Tree, ports.FileNames, l, paths))
+	if err != nil {
+		return nil, nil, nested, false, err
+	}
 	var out []string
 	for _, p := range paths {
 		dir, ok := strings.CutSuffix(p, "/"+manifest)
@@ -138,8 +146,8 @@ func unitRows(sc scoped, units []unit, pinPath string, walked int) []model.NotCh
 }
 
 // nestedRows name each nested project, which was not checked here, and each
-// folder whose pin makes none, with why. mask hides the listed names in a
-// folder and in what the reason quotes, before the reason is escaped.
+// folder whose pin makes none or is new, with why. mask hides the listed names
+// in a folder and in what the reason quotes, before the reason is escaped.
 func nestedRows(n project.Nested, mask func(string) string) []model.NotChecked {
 	var out []model.NotChecked
 	for _, dir := range n.Projects {
@@ -148,6 +156,12 @@ func nestedRows(n project.Nested, mask func(string) string) []model.NotChecked {
 			row += ": its pin has the old form, with no rulebooks member. In that folder, " + pinAnew
 		}
 		out = append(out, model.NotChecked{Msg: row})
+	}
+	for _, dir := range n.New {
+		out = append(out, model.NotChecked{Msg: mask(dir) + ": its pin is new since the merge base, so the folder is checked here: " + landThePin})
+	}
+	if n.Unasked != "" {
+		out = append(out, model.NotChecked{Msg: "whether the pin of " + mask(strings.Join(n.Projects, ", ")) + " is new since the merge base was not checked: " + mask(n.Unasked)})
 	}
 	for _, r := range n.Refused {
 		r.Mask(mask)

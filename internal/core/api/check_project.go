@@ -193,7 +193,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 
 	words := ask.Readers.Words.read
 	out.NotChecked = append(out.NotChecked, wordsRows(words)...)
-	judged := tierInput{repo: repo, ask: ask, words: words, sources: sources, date: date, names: rep.names}.judge()
+	judged := tierInput{repo: repo, ask: ask, words: words, sources: sources, date: date, names: rep.names, atBase: workflowsAtBase(ctx, l, ask)}.judge()
 	out.NotChecked = append(out.NotChecked, judged.rows...)
 	halt = errors.Join(halt, judged.result.Halt)
 	out, holds := judged.addTo(out, repo, ask, bs, l.Pin.Parts())

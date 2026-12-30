@@ -97,7 +97,7 @@ func (i *InitPackage) find(ctx context.Context, p port.Ports) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dirs, _, _, _, err := manifestDirs(ctx, p, repo, project.Loaded{Root: i.Root, PinPath: projectPinPath}, i.Files.Manifest, i.OpenHistory)
+	dirs, _, _, _, err := manifestDirs(ctx, p, repo, project.Loaded{Root: i.Root, PinPath: projectPinPath}, i.Files.Manifest, ProjectAsk{OpenHistory: i.OpenHistory})
 	if err != nil {
 		return "", err
 	}

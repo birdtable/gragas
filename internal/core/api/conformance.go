@@ -58,10 +58,11 @@ type ConfigNotChecked struct {
 	Tool    string `json:"tool"`
 	Why     string `json:"why"`
 	Partial bool   `json:"partial,omitempty"`
-	// Unrun, Refused and Untracked are audit.NotChecked's.
+	// Unrun, Refused, Untracked and Base are audit.NotChecked's.
 	Unrun     bool   `json:"-"`
 	Refused   bool   `json:"-"`
 	Untracked string `json:"-"`
+	Base      bool   `json:"-"`
 }
 
 // String is the tool and the reason.
@@ -251,6 +252,6 @@ func declaredSystems(src fs.FS) []audit.Declared {
 func TierContract(src fs.FS, rd Readers, t TierTable, today string) Conformance {
 	return conformanceOf(nil, audit.CheckTiers(audit.TierInput{
 		Repo: src, Sources: sourcesOf(rd.Rows), Tiers: t.table, SystemsFile: SystemsFile,
-		Systems: declaredSystems(src), Exempt: liveRowsAt(src, today), CI: ciRuns(rd.Words.read, src, nil), PushHook: pushHook(src, nil), Say: sayBy(nil),
+		Systems: declaredSystems(src), Exempt: liveRowsAt(src, today), CI: ciRuns(rd.Words.read, src, nil, nil), PushHook: pushHook(src, nil), Say: sayBy(nil),
 	}))
 }

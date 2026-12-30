@@ -80,6 +80,8 @@ func notInCI(ci CIRead) string {
 	switch {
 	case ci.Held:
 		return ""
+	case ci.New != "" && ci.Fault == "":
+		return ci.New
 	case ci.Files == 0:
 		return noWorkflow
 	case ci.Unread != "":

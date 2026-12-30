@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas check` reads a folder whose own pin is new since the merge base by the outer pin, and says so. Land that pin alone first, and the folder is a project of its own from then on.
+time: 2026-12-30T07:33:00Z

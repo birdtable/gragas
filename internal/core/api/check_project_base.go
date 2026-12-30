@@ -92,22 +92,35 @@ const noSuchRef = "no merge base, for this clone has no ref "
 // mergeBase is the history and the merge base of HEAD and the base ref, or why
 // there is none.
 func mergeBase(ctx context.Context, l project.Loaded, ask ProjectAsk) (h port.History, base, why string) {
+	h, base, why, err := askBase(ctx, l, ask)
+	if err != nil { // why says it too
+		return nil, "", why
+	}
+	return h, base, why
+}
+
+// askBase is mergeBase, with the error of a history that is there and failed to
+// be read for it, nil where there is no merge base to ask.
+func askBase(ctx context.Context, l project.Loaded, ask ProjectAsk) (h port.History, base, why string, failed error) {
 	if ask.OpenHistory == nil {
-		return nil, "", "this build reads no git history"
+		return nil, "", "this build reads no git history", nil
 	}
 	if ask.BaseRef == "" {
-		return nil, "", "no base ref is named: set " + BaseRefKey + " in the settings file, or " + BaseRefVar
+		return nil, "", "no base ref is named: set " + BaseRefKey + " in the settings file, or " + BaseRefVar, nil
 	}
 	h, err := ask.OpenHistory()
 	if err != nil {
-		return nil, "", "the history could not be opened: " + err.Error()
+		return nil, "", "the history could not be opened: " + err.Error(), nil
 	}
 	base, err = h.Base(ctx, l.Root, ask.BaseRef, "HEAD")
 	if err != nil {
 		if errors.Is(err, port.ErrNoRev) {
-			return nil, "", noSuchRef + ask.BaseRef + ": " + err.Error()
+			return nil, "", noSuchRef + ask.BaseRef + ": " + err.Error(), nil
 		}
-		return nil, "", "no merge base of " + ask.BaseRef + " and HEAD: " + err.Error()
+		if !errors.Is(err, port.ErrNoBase) {
+			failed = err
+		}
+		return nil, "", "no merge base of " + ask.BaseRef + " and HEAD: " + err.Error(), failed
 	}
-	return h, base, ""
+	return h, base, "", nil
 }
