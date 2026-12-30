@@ -44,7 +44,9 @@ func TestTheTriedRulebookTranscripts(t *testing.T) {
 		}
 		said := oneFirstLine(transcript(tc.args, run(t, dir, env, tc.args...)))
 		// where the temporary folder is a link, the run names what it points at
-		said = strings.ReplaceAll(said, "/private"+dir, "<repo>")
+		if named, err := filepath.EvalSymlinks(dir); err == nil && named != dir {
+			said = strings.ReplaceAll(said, named, "<repo>")
+		}
 		uitest.Golden(t, tc.name, scrub(said, dir))
 	}
 }

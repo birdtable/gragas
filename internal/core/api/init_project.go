@@ -140,7 +140,8 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	ways := &lineWays{}
 	none := map[string]bool{}
 	kept := newKeeping(p, projectPinPath, SayBeforeCut(p.Owned, f.NamesFile))
-	ci := &ciFacts{tree: p.Tree, root: root, workflow: LoadCIWords(p.Assets).read.Workflow}
+	words := LoadCIWords(p.Assets).read
+	ci := &ciFacts{tree: p.Tree, root: root, workflow: words.Workflow, goPath: goPathWrite(words)}
 	plan := func(ctx context.Context) (model.Plan, error) {
 		ci.start()
 		who, err := recorded(l.Who)

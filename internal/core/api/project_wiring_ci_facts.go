@@ -17,8 +17,9 @@ import (
 type ciFacts struct {
 	tree port.Tree
 	root model.Root
-	// workflow is the shipped text
-	workflow string
+	// workflow is the shipped text, and goPath the line of it that puts the
+	// folder of Go's programs on PATH
+	workflow, goPath string
 	// digest is the one over the plugins of the plan's lock, "" where the plan
 	// does not say it; read says that lock was read: until then neither it nor
 	// noPlugin is known
@@ -113,7 +114,7 @@ func (w wired) hasNoCI() bool {
 // fill is what the workflow takes from the printed lines and the project's
 // files, or why one of the lines cannot be a step of it.
 func (f *ciFacts) fill(lines []model.WiringLine, files wired) (ciFill, string) {
-	out := ciFill{Digest: f.digest, NoPlugin: f.noPlugin, Manager: packageManagerBelow(files.repo, files.above), GoMod: files.holds("go.mod")}
+	out := ciFill{GoPath: f.goPath, Digest: f.digest, NoPlugin: f.noPlugin, Manager: packageManagerBelow(files.repo, files.above), GoMod: files.holds("go.mod")}
 	npmLock := files.holds("package-lock.json") || files.holds("npm-shrinkwrap.json")
 	out.Locked = out.Manager.Name == managerNPM && npmLock || out.Manager.Name == managerPNPM && files.holds("pnpm-lock.yaml")
 	for _, name := range []string{".nvmrc", ".node-version"} {
@@ -182,4 +183,13 @@ func judgesNewWorkflow(m modelplugin.Tool, ask ProjectWiringAsk, files wired) bo
 		return false
 	}
 	return slices.ContainsFunc(m.Wiring.Judges, func(glob string) bool { return project.PathGlob(glob, ownWorkflow) })
+}
+
+// goPathWrite is the line of init's own writes that names GOPATH.
+func goPathWrite(words project.Words) string {
+	at := slices.IndexFunc(words.OwnWrites, func(line string) bool { return strings.Contains(line, "GOPATH") })
+	if at < 0 {
+		return ""
+	}
+	return words.OwnWrites[at]
 }

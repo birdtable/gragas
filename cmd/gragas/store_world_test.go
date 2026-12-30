@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -114,7 +116,11 @@ func checkTakesAToolOnANamedDisk(t *testing.T, entry, dir string) {
 	cfg, project, _, commit := tablesProject(t)
 	commit()
 	onDisk := filepath.Join(dir, "git")
-	if err := os.WriteFile(onDisk, []byte("#!/bin/sh\nexec '"+cfg.Settings.Programs.Git+"' \"$@\"\n"), 0o700); err != nil {
+	script, err := fs.ReadFile(os.DirFS("testdata"), "git-on-a-disk.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(onDisk, bytes.Replace(script, []byte("{git}"), []byte(cfg.Settings.Programs.Git), 1), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	cfg.Settings.Programs.Git = onDisk

@@ -146,7 +146,7 @@ func TestUpgradeGivesTheNodeStepOfTheReleaseItMovesTo(t *testing.T) {
 				ships: func(files map[string]string) {
 					var script []string
 					if asNode {
-						script = []string{`"path": "bin/golangci-lint"`, `"interpreter": "node", "manifest": "node_modules/lint/package.json", "script_at": "/bin/lint"`}
+						script = []string{`"path": "bin/golangci-lint"`, `"interpreter": "node", "manifest": "node_modules/lint/package.json", "script_at": "/cli/lint"`}
 					}
 					shipsPlugin(t, files, "golangci-lint", places, script...)
 					files["presets/golangci-lint/standin.conf"] = placedText

@@ -256,7 +256,7 @@ func TestAToolBuiltToNoFileHasNoLinesInAnUpgrade(t *testing.T) {
 func TestAnUpgradeGivesTheCIStepsOfTheFirstToolThatRunsAsNode(t *testing.T) {
 	t.Parallel()
 	script := func(tool string) []string {
-		return []string{`"path": "bin/` + tool + `"`, `"interpreter": "node", "manifest": "node_modules/lint/package.json", "script_at": "/bin/lint"`}
+		return []string{`"path": "bin/` + tool + `"`, `"interpreter": "node", "manifest": "node_modules/lint/package.json", "script_at": "/cli/lint"`}
 	}
 	plain := shipsWired(t, "golangci-lint", "standin.conf", places)
 	first := shipsWired(t, "golangci-lint", "standin.conf", places, script("golangci-lint")...)

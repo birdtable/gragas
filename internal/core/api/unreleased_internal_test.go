@@ -60,7 +60,7 @@ func TestAHookLineWithARulebookFolderIsNotTheCheckLine(t *testing.T) {
 		"gragas check \\\n  --try-rulebook x":                false,
 		"# try: --try-rulebook x \\\ngragas check":           true,
 	} {
-		if got := holdsLine("#!/bin/sh\n"+line+"\n", "gragas check", ""); got != held {
+		if got := holdsLine("#!sh\n"+line+"\n", "gragas check", ""); got != held {
 			t.Errorf("holdsLine(%q) = %t, want %t", line, got, held)
 		}
 	}
@@ -97,7 +97,7 @@ func TestAHookLineThatChecksAnotherFolderIsNotTheCheckLine(t *testing.T) {
 		{"gragas check ../other\ngragas check", "", true},
 		{"gragas check ../", "", false},
 	} {
-		if got := holdsLine("#!/bin/sh\n"+c.line+"\n", "gragas check", c.folder); got != c.held {
+		if got := holdsLine("#!sh\n"+c.line+"\n", "gragas check", c.folder); got != c.held {
 			t.Errorf("holdsLine(%q) in %q = %t, want %t", c.line, c.folder, got, c.held)
 		}
 	}
