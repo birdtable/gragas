@@ -1,0 +1,31 @@
+# A trial on the branch trial/entries-bound, which is never merged: check on a linter file as built and on one just
+# under the 1 MiB an entries request may hold. No secret, read access only, and a GitHub-hosted runner alone.
+name: entries-bound
+on:
+  push:
+    branches: [trial/entries-bound]
+permissions:
+  contents: read
+env:
+  RELEASED: v0.12.0
+  RULEBOOK_VERSION: "7.0.0"
+  GOLANGCI: v2.15.0
+  TAGS: part:go,part:cli,part:code,part:tests,part:arch,part:gates,part:supply,part:agents,part:ts,kind:cli,kind:web-app,mark:no-identity,mark:static-data
+jobs:
+  entries-bound:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: measure
+        env:
+          OUT: ${{ runner.temp }}/out
+        run: bash .github/ci/trial/entries-bound.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: entries-bound
+          path: ${{ runner.temp }}/out
+          retention-days: 5
