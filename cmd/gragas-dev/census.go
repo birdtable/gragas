@@ -8,7 +8,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/dev/census"
+	"github.com/birdtable/go-testkit/census"
+
 	"github.com/birdtable/gragas/internal/dev/say"
 )
 

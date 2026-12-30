@@ -383,7 +383,7 @@ layers:
     kind: pure
     patterns:
       - internal/dev/...
-    holds: "the engine's own generators, imported by cmd/gragas-dev (and cmd/gragas-generate for generate) and the repository tests only: layers (this table and what it renders), gate (the registry under gate/ and what it says about the tree), surface (the exports of the ports and the model, with their marks), measure (coupling, size and function numbers, and what blocks), newcommand (the files of a new command from the golden example) and templates/command (that example) and generate (the contract schemas turned into Go types, TypeScript types, zod and the field reference), join (the one generated file that names the command packages) and census (the standard library's identifiers that differ by system, read from the files go list builds for each first-class system, and gate/os-api.txt's decision for each)"
+    holds: "the engine's own generators, imported by cmd/gragas-dev (and cmd/gragas-generate for generate) and the repository tests only: layers (this table and what it renders), gate (the registry under gate/ and what it says about the tree), surface (the exports of the ports and the model, with their marks), measure (coupling, size and function numbers, and what blocks), newcommand (the files of a new command from the golden example) and templates/command (that example) and generate (the contract schemas turned into Go types, TypeScript types, zod and the field reference), join (the one generated file that names the command packages) and census (gate/os-api.txt's decision for each standard-library identifier that differs by system, held to the list go-testkit's census takes and to the lint)"
     template: "`internal/dev/*`: the engine's own tooling, not shipped"
     carves:
       - internal/dev/generate/pluginwire
@@ -500,7 +500,6 @@ layers:
       - internal/canon
       - internal/config
       - internal/core/project
-      - internal/dev/census
       - internal/dev/gate
       - internal/dev/join
       - internal/dev/layers
@@ -1402,6 +1401,14 @@ external:
       - {owner: internal/host/trust, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/journeys, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/journeys/overflow, why: "its one test builds the binary through testenv.Build, as the journeys do", files: [tests]}
+  - path: github.com/birdtable/go-testkit/census
+    owner: internal/dev/census
+    pure: true
+    # The standard library's identifiers that differ by system, from the go
+    # tool and the GOROOT its caller hands it: it starts no program and opens
+    # no file itself. internal/dev/census holds gate/os-api.txt to the list.
+    also:
+      - {owner: cmd/gragas-dev, why: "the census command prints the list for a person", files: [census.go]}
   - path: github.com/birdtable/go-testkit/contain
     owner: internal/config/testing
     # Test-only: contain runs a test binary again in a user and

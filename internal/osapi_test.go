@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	stdcensus "github.com/birdtable/go-testkit/census"
+
 	"github.com/birdtable/gragas/internal/dev/census"
 	"github.com/birdtable/gragas/internal/ordered"
 )
@@ -22,49 +24,15 @@ const osAPIList = "gate/os-api.txt"
 
 // takenCensus is the census of std at the toolchain go.mod names, under t's
 // context. A go tool of another release fails the test: std differs between
-// releases, and the list is held to the one the module builds with.
-//
-// It is census.Take with each port's go list run as a subtest of its own, and
-// the census is then made by census.Of from what they listed. The subtests are
-// not parallel: a parallel subtest gives its parent's slot up and queues for
-// one behind every other test waiting for it, which on a hosted Windows runner
-// under -race kept this test paused for minutes at each of its four stages
-// (release-tier run 47573778945). Run in the test's own slot, it takes its turn
-// once. Take stays sequential (go.concurrency.7): the test adds no goroutine.
-func takenCensus(t *testing.T) *census.Census {
+// releases, and the list is held to the one the module builds with. Take
+// lists one port after another (go.concurrency.7): the test adds no goroutine.
+func takenCensus(t *testing.T) *stdcensus.Census {
 	t.Helper()
 	goTool, src, err := censusTool(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	dist, err := goTool(t.Context(), nil, census.DistArgs()...)
-	if err != nil {
-		t.Fatalf("go tool dist list: %v", err)
-	}
-	ports, systems, err := census.FirstClass(dist)
-	if err != nil {
-		t.Fatal(err)
-	}
-	built := make([]map[string][]string, len(ports))
-	// The group returns when every port's subtest has ended; each writes
-	// only its own entry of built.
-	t.Run("go list std", func(t *testing.T) {
-		for i, p := range ports {
-			t.Run(p.GOOS+"-"+p.GOARCH, func(t *testing.T) {
-				out, err := goTool(t.Context(), census.ListEnv(p), census.ListArgs()...)
-				if err != nil {
-					t.Fatalf("go list std for %s: %v", p, err)
-				}
-				if built[i], err = census.Packages(out); err != nil {
-					t.Fatalf("go list std for %s: %v", p, err)
-				}
-			})
-		}
-	})
-	if t.Failed() {
-		t.FailNow()
-	}
-	c, err := census.Of(ports, systems, built, src)
+	c, err := stdcensus.Take(t.Context(), goTool, src)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +41,7 @@ func takenCensus(t *testing.T) *census.Census {
 
 // censusTool is the go tool the census runs, held to the release go.mod
 // names, and std's source, the GOROOT it lists.
-func censusTool(ctx context.Context) (census.Go, fs.FS, error) {
+func censusTool(ctx context.Context) (stdcensus.Go, fs.FS, error) {
 	goTool := func(_ context.Context, env []string, args ...string) ([]byte, error) {
 		cmd := inRoot(env, "go", args...)
 		var stderr bytes.Buffer
@@ -184,7 +152,7 @@ func osAPIDecisions(t *testing.T) []census.Decision {
 // The census starts the go tool once for the dist list and once a port, so
 // it is taken once here, and the plants run on the same one as a subtest:
 // no package variable holds it between tests. The subtests run one after
-// another in this test's slot (takenCensus says why).
+// another in this test's slot.
 func TestEveryIdentifierThatDiffersBySystemIsDecided(t *testing.T) {
 	t.Parallel()
 	c := takenCensus(t)
@@ -208,7 +176,7 @@ func TestEveryIdentifierThatDiffersBySystemIsDecided(t *testing.T) {
 // runtime.GOARCH, since the compared ports share one GOARCH, so it differs by
 // none of them; os.ModePerm, os.ModeSetuid and fs.FileMode.Perm, one
 // declaration on every port, whose use as a mode row L6's forbidigo refuses.
-func theCensusHoldsItsFloor(t *testing.T, c *census.Census) {
+func theCensusHoldsItsFloor(t *testing.T, c *stdcensus.Census) {
 	t.Helper()
 	floor := strings.Fields(`
 os.Chdir os.Chmod os.Chown os.CreateTemp os.File.Chmod os.FindProcess
@@ -249,7 +217,7 @@ path/filepath.ToSlash path/filepath.VolumeName runtime.GOOS
 
 // theListIsDecided holds gate/os-api.txt to the census c and the lint, and
 // its later lines to the merge base's.
-func theListIsDecided(t *testing.T, c *census.Census) {
+func theListIsDecided(t *testing.T, c *stdcensus.Census) {
 	t.Helper()
 	ds := osAPIDecisions(t)
 	lint, err := lintRows(lintDoc(t, repoLintConfig))
@@ -279,7 +247,7 @@ func theListIsDecided(t *testing.T, c *census.Census) {
 // theDecisionsFailOnTheirPlants plants on the real census c, list and lint:
 // an identifier with its line gone, a ban with its lint row gone, a census
 // that read nothing, and a lint config with no rows.
-func theDecisionsFailOnTheirPlants(t *testing.T, c *census.Census) {
+func theDecisionsFailOnTheirPlants(t *testing.T, c *stdcensus.Census) {
 	t.Helper()
 	ds := osAPIDecisions(t)
 	doc := lintDoc(t, repoLintConfig)
@@ -304,7 +272,7 @@ func theDecisionsFailOnTheirPlants(t *testing.T, c *census.Census) {
 	noDeny.Deny = slices.DeleteFunc(slices.Clone(lint.Deny), func(d census.Deny) bool { return d.Pkg == "syscall" })
 	says("a package ban with its depguard deny gone", census.Hold(c, ds, noDeny), "syscall.* is banned under arch.ports.24 and no depguard rule")
 
-	says("a census that read nothing", census.Hold(&census.Census{}, ds, lint), census.ErrNoIdent.Error())
+	says("a census that read nothing", census.Hold(&stdcensus.Census{}, ds, lint), stdcensus.ErrNoIdent.Error())
 
 	if _, err := lintRows(ordered.NewMap(1)); err == nil {
 		t.Error("a lint config with no forbidigo row and no depguard deny was read as one a ban can be held to")

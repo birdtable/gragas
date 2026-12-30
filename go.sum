@@ -42,8 +42,8 @@ github.com/birdtable/go-socket v0.9.4 h1:2VYQQgN6z7O05x5iNzHX6GxDy5Rrv4fVnGd7Cgu
 github.com/birdtable/go-socket v0.9.4/go.mod h1:3Zdhcup89//b8E1rWAiUjGVWboKK1hEh+bHPhkQYu3s=
 github.com/birdtable/go-sql v0.7.1 h1:jxWe69HgQJF6Tq8x9orK6JuAgRfF3MFsTwxOgLweX20=
 github.com/birdtable/go-sql v0.7.1/go.mod h1:SGUQJHq08sUr3GfLte48fgZg8gm5PLcW5FfGskViDn8=
-github.com/birdtable/go-testkit v0.16.0 h1:zgzlwxTdoZ9/QZG91K5M5fH5TQ9j/9lO0fkT8MyGwtw=
-github.com/birdtable/go-testkit v0.16.0/go.mod h1:Ul+pTh6rbkqEP+37tSWglPF3lje+5kkU/kFcn3FYViA=
+github.com/birdtable/go-testkit v0.18.0 h1:MGAnKb4gjQoPj9+vBr6fTEK0qKJH9DksmgnI0XkHN6E=
+github.com/birdtable/go-testkit v0.18.0/go.mod h1:Ul+pTh6rbkqEP+37tSWglPF3lje+5kkU/kFcn3FYViA=
 github.com/birdtable/go-testkit/contain v0.1.5 h1:mKUC4Taz8YmPO8bvOfxGrtZjGtcmQ9LzLonAjtVKn8c=
 github.com/birdtable/go-testkit/contain v0.1.5/go.mod h1:/oJD4Y8CSpRY1tJ16E81WYwI8VIXf55l8Ej1pQVGxmI=
 github.com/bmatcuk/doublestar/v4 v4.10.7 h1:zcFCzVP2tosKRCXLXISX2dQ9YWXAvB3u7bhc1CDLc64=
