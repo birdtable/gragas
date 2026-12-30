@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -23,7 +22,7 @@ func ViewStanding(ctx context.Context, p port.Ports, files []model.StoreFile, bo
 	}
 	var rb port.Rulebook
 	if files == nil {
-		rb, err = p.Store.Load(ctx, contract.Tables(), nil, nil, []model.StoreFile{})
+		rb, err = p.Store.Load(ctx, loadedTables(), nil, nil, []model.StoreFile{})
 	} else {
 		rb, err = loadTables(ctx, p.Store, files)
 	}

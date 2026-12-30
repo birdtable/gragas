@@ -15,8 +15,10 @@ import (
 
 // TestTheFakeStoreAnswersTheStandingQueryAsTheViewDoes holds the fake of
 // port/testing, which judges standing in Go, to rule_standing on a rule for
-// each way a binding counts, blocked ones among them. Risk: the tests of the
-// core pass on the fake while the view says another standing.
+// each way a binding counts, blocked ones among them. The store is made as the
+// wiring makes it, so its fill runs on the empty rulebook too. Risk: the tests
+// of the core pass on the fake while the view says another standing, or the
+// fill reads a table that load did not declare.
 func TestTheFakeStoreAnswersTheStandingQueryAsTheViewDoes(t *testing.T) {
 	t.Parallel()
 	rules, grid, chain := scaletest.StandingRules()
@@ -27,7 +29,7 @@ func TestTheFakeStoreAnswersTheStandingQueryAsTheViewDoes(t *testing.T) {
 		}
 		return held
 	}
-	view := answer(hoststore.New(scaletest.TableFiles(), nil))
+	view := answer(hoststore.New(scaletest.TableFiles(), nil, coreapi.StoreFill()...))
 	fake := answer(porttest.NewWorld(t).Ports().Store)
 	if len(view) != len(rules) || len(fake) != len(rules) {
 		t.Fatalf("%d rules: the view has %d, the fake %d", len(rules), len(view), len(fake))
@@ -65,7 +67,7 @@ func TestStandingAnswersAtScaleRules(t *testing.T) {
 		rules[i] = each[i%len(each)]
 	}
 	start := clock.Clock{}.Now()
-	held, err := coreapi.ViewStanding(t.Context(), port.Ports{Store: hoststore.New(scaletest.TableFiles(), nil)}, nil, model.Book{Rules: rules}, grid, chain)
+	held, err := coreapi.ViewStanding(t.Context(), port.Ports{Store: hoststore.New(scaletest.TableFiles(), nil, coreapi.StoreFill()...)}, nil, model.Book{Rules: rules}, grid, chain)
 	if err != nil || len(held) != scaleRules {
 		t.Fatalf("%d rows of %d rules, %v", len(held), scaleRules, err)
 	}

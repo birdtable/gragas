@@ -18,6 +18,12 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// loadedTables are the tables every load declares, whatever files it reads: the
+// store's fill (StoreFill) reads and drops some of them on each one.
+func loadedTables() []contract.Table {
+	return slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables())
+}
+
 // loadTables loads a rulebook's files into s: the tables and checks the contract
 // context declares, the derived tables among them, and the views the link
 // context keeps, which only core/api may bring together (arch.ports.6).
@@ -25,7 +31,7 @@ func loadTables(ctx context.Context, s port.Store, files []model.StoreFile) (por
 	if err := readRuleLines(files); err != nil {
 		return nil, err
 	}
-	tables := slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables())
+	tables := loadedTables()
 	if err := readTableRows(tables, files); err != nil {
 		return nil, err
 	}
