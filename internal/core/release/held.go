@@ -3,6 +3,7 @@ package release
 import (
 	"context"
 	"errors"
+	"github.com/birdtable/gragas/internal/tally"
 
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -17,6 +18,7 @@ import (
 // and left in the cache, since a run that fetches nothing removes nothing:
 // the next Fetch removes it and fetches it again.
 func Held(ctx context.Context, medium port.Medium, remote port.Remote, tree port.Tree, cache string, want Want) (Fetched, error) {
+	defer tally.Start("release", "read the held copy")()
 	if want.Source == "" || !semverRE.MatchString(want.Version) {
 		return Fetched{}, WantForm(want)
 	}
