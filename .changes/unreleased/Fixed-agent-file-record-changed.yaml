@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`check` compared with a merge base fails on an agent file that is not what gragas writes, where the lock's record of it changed, and on one that is still there though its record was removed."
+time: 2026-12-28T13:30:00Z

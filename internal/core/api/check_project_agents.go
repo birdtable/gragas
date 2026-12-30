@@ -2,8 +2,8 @@ package coreapi
 
 // The agent files of a project as check reads them (spec S15, S17): each file
 // gragas wrote through a harness plugin is held to the lock's list and to what
-// the lock's release renders now. All three findings are of a stale rendering,
-// and none ends a check that did not ask to fail on it. Files that could not be
+// the lock's release renders now. A file that is only out of date is listed and
+// fails nothing. Files that could not be
 // held end it not ready.
 
 import (
@@ -26,7 +26,11 @@ import (
 // What could not be held is a row that names no tool and ends the run.
 func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, names *format.Names, out model.ProjectCheck) model.ProjectCheck {
 	held := l.Records.Lock
-	if len(held.WrittenFiles()) == 0 {
+	if held.ReleaseVersion() == "" {
+		return out
+	}
+	since := lockAtBase(ctx, l, ask)
+	if len(held.Written) == 0 && len(since.gone) == 0 {
 		return out
 	}
 	say := agentSay{line: ask.Line, names: names}
@@ -67,6 +71,12 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 	}
 	src := agentSource{root: root, start: start, lock: *held, names: ask.Files, namesFile: ask.NamesFile, today: ask.Today, pairs: lockPairs(p, l)}
 	from := harnessesFrom{bundles: p.Bundles, line: ask.Line}
+	aside := agentAside{folder: l.Folder, since: since, named: named}
+	out = say.removedRecords(held.Written, aside, func(at string) (bool, string, error) {
+		_, there, why, err := readPlaced(p.Tree, root, at)
+		return there, why, err
+	}, out)
+	// a harness with no record left is not opened: its plugin may be gone too
 	for _, name := range lockedIn(*held) {
 		h, err := harnessAt(ctx, p.Trust, from, root, name)
 		if err != nil {
@@ -93,7 +103,7 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 		unchecked(model.CauseHistory, err)
 		return out
 	}
-	return say.stale(ctx, p, src, l.Folder, named, out)
+	return say.stale(ctx, p, src, aside, out)
 }
 
 // historyOf is the history open makes; an error where the run can open none.
@@ -103,6 +113,10 @@ func historyOf(open func() (port.History, error)) (port.History, error) {
 	}
 	return open()
 }
+
+// notGragasWrite says only what is known of a file whose record changed: an
+// honest export before a later change of the project meets it too.
+const notGragasWrite = "is not what gragas writes from this tree, though the lock's record of it changed since the merge base"
 
 // agentSay says what check found of the agent files. The plugin's name and the
 // file's path are the lock's, which a pull request can write: a line to type
@@ -159,9 +173,18 @@ func (a agentSay) typed(argv ...string) (string, bool) {
 	return line, err == nil
 }
 
+// agentAside is what the refresh is read against: the folder of the project,
+// what the lock's record is since the merge base, and the files that are
+// findings.
+type agentAside struct {
+	folder string
+	since  lockSince
+	named  map[string]bool
+}
+
 // stale adds to out each file a refresh of src would write or remove,
 // those of named aside, which are findings already.
-func (a agentSay) stale(ctx context.Context, p port.Ports, src agentSource, folder string, named map[string]bool, out model.ProjectCheck) model.ProjectCheck {
+func (a agentSay) stale(ctx context.Context, p port.Ports, src agentSource, aside agentAside, out model.ProjectCheck) model.ProjectCheck {
 	files, err := agentsFrom(ctx, p, src)
 	if err != nil {
 		cause := model.CausePlugin
@@ -170,11 +193,20 @@ func (a agentSay) stale(ctx context.Context, p port.Ports, src agentSource, fold
 		}
 		return a.unchecked(out, cause, err)
 	}
+
+	return a.renderings(files, src.lock, aside, out)
+}
+
+// renderings adds to out each file that files writes otherwise than it is,
+// those of named aside. One whose record changed since the merge base is an
+// edited rendering, which fails.
+func (a agentSay) renderings(files agentFiles, lock model.LockRecord, aside agentAside, out model.ProjectCheck) model.ProjectCheck {
+	folder, since, named := aside.folder, aside.since, aside.named
 	listed := map[string]string{}
 	for _, w := range files.written {
 		listed[w.Path] = w.Plugin
 	}
-	for _, w := range src.lock.Written {
+	for _, w := range lock.Written {
 		listed[w.Path] = w.Plugin
 	}
 	for _, t := range files.targets {
@@ -182,12 +214,27 @@ func (a agentSay) stale(ctx context.Context, p port.Ports, src agentSource, fold
 			continue
 		}
 		at := path.Join(folder, t.Path)
+		if since.changed[strings.ToLower(t.Path)] {
+			out = a.finding(out, model.GateRenderingEdited, at, at+" "+notGragasWrite, listed[t.Path], false)
+			continue
+		}
+		// a removed record's file that is there is said already
+		if since.removed(t.Path) {
+			if t.Before == "" && !t.Delete {
+				out = a.finding(out, model.GateRenderingMissing, at, at+" is not there, and its record was removed from the lock since the merge base", listed[t.Path], false)
+			}
+			continue
+		}
 		says := at + " is out of date: the release or the project's own files changed, and it renders otherwise now"
 		switch {
 		case t.Delete:
 			says = at + " is out of date: the release or the project's own files changed, and it renders no more"
 		case t.Before == "":
 			says = at + " is not there yet, and the release renders it"
+		}
+		// with no lock to compare, an edit of both cannot be told apart
+		if !since.compared && t.Before != "" {
+			says += ", or the file and the lock's record of it were edited together"
 		}
 		out = a.finding(out, model.GateRenderingStale, at, says, listed[t.Path], false)
 	}
