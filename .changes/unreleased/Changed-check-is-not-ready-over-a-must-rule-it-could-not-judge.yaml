@@ -3,7 +3,8 @@ body: >-
   `gragas check` ends not ready, exit 4, where it could not judge a must rule for
   a reason the project can end: a check of gragas's own that could not be made or
   could not read a file, an ignore file whose lines are not known, no installed
-  build of the release, or a placed file that a config may not load. Each row
+  build of the release, a placed file that a config may not load, or a rule
+  that waits for a place or a kind your pin does not name. Each row
   names the rules or the check, and the ending says the step to take. A must
   rule that nobody in the project can have judged ends nothing, and is counted
   as not judged.
