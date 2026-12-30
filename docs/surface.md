@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:b2bd547e844a8c53655df47a5b31d3d1401aef7434183eb49d4c36c62d8ca13f`
+Listing digest: `sha256:7d754f83929016bf8a329229c79117100d15f21d16cedc3c0e7dea0462687f80`
 
-Listing sum: `585752ee0dc12d97777fee6eb7d2975b864288e0a34e20e5fe17efafae9bca9d`
+Listing sum: `71f2155ad1c7fe9b4a94508dffaef91cde1718bf36a3f8160c50cf6eb3f15490`
 
 ## internal/port
 
@@ -224,7 +224,7 @@ Listing sum: `585752ee0dc12d97777fee6eb7d2975b864288e0a34e20e5fe17efafae9bca9d`
 
 ## internal/model
 
-1057 exported names.
+1058 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -297,6 +297,7 @@ Listing sum: `585752ee0dc12d97777fee6eb7d2975b864288e0a34e20e5fe17efafae9bca9d`
 - `CauseNoFiles` (const) **internal**: `GateCause = "no-tracked-file"` - CauseNoFiles: git tracks no file of the repository's own yet.
 - `CausePlaced` (const) **internal**: `GateCause = "placed"` - CausePlaced: whether a must rule placed for a tool is in force cannot be told.
 - `CausePlugin` (const) **internal**: `GateCause = "plugin"` - CausePlugin: a harness plugin did not render the placed agent files, or the module of a tool's plugin did not compile at its first call, so the plugin was not run.
+- `CauseTaskfile` (const) **internal**: `GateCause = "taskfile"` - CauseTaskfile: the Taskfile cannot be read, so no tier was judged.
 - `CauseText` (const) **internal**: `GateCause = "text"` - CauseText: a text the person named could not be read.
 - `CauseTool` (const) **internal**: `GateCause = "tool"` - CauseTool: a tool that has bindings could not be asked.
 - `Caused` (type) **internal**: `struct{Failure; What string; Err error}` - Caused is a Failure with what was being done and the error behind it: the body of an adapter's Failed, which embeds it so that each adapter's type stays its own to errors.As (code.duplication.1: git's and the signer's were one copy).
@@ -2670,3 +2671,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b6f21d3d1add3379dffdb30d1afbf087640366042e394165080d97c4f47a12d6` Contract 3.2 gains the document tags, which bare gragas tags --json writes: model gains TagSuggestions and its parts, and the contract its kind, types and encoder. Internal.
 - step `34fe414d15e818c47b2bd37e905a7f16658e531f660eeacb24e7fda32796373c` model.TagSuggestions and the document tags gain signs, how many signs the pinned rulebook has, so an empty list at 0 is not read as all fits. Required in contract 3.2, which is not released. Internal.
 - step `f7cd3fde12d321855c5f3fc7ea33bcf705b0b6bb17333f7b3937167cbfc82207` coreapi.PartsToMove takes the kinds and the other tags init was given beside the parts, so another tag of a set up project is refused by its name when the parts stay. Internal.
+- step `199ac26cc406d103d314621f47dc61c157d48fde9355d7300e38dfbf055589f3` model gains CauseTaskfile, why a Taskfile that cannot be read ends check not ready: no tier was judged. A new value of cause in check --json, with a Next line of its own. Internal.

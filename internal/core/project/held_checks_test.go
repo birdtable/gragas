@@ -99,6 +99,7 @@ func TestACheckHoldsARuleOnlyWhereItIsWired(t *testing.T) {
 		{"lefthook.yml", "pre-commit", "remote: {git_url: x}\npre-commit: {jobs: [{run: npm run authz}]}", "has remote"},
 		{"lefthook.yml", "pre-commit", "pre-commit: {jobs: [{root: docs/, group: {jobs: [{run: npm run authz}]}}]}", "condition (root)"},
 		{"lefthook.yml", "pre-commit", "pre-commit: {commands: {a: {run: npm run authz, root: docs/}}}", "condition (root)"},
+		{"Taskfile.yml", "a", "tasks: {a: {<<: {cmds: [npm run authz]}}}", "nothing starts task a"},
 		{"Taskfile.yml", "a", "tasks: {a: {dir: docs, cmds: [npm run authz]}}", "nothing starts task a"},
 		{"lefthook.yml", "pre-commit", "pre-commit: {jobs: [{run: echo ok, skip: [{run: npm run authz}]}]}", "does not run"},
 		{"lefthook.yml", "pre-commit", "pre-commit: {setup: [{run: npm run authz}]}", "does not run"},

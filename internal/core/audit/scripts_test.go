@@ -56,6 +56,7 @@ func TestAScriptReachedIsNotFound(t *testing.T) {
 		"a hook file":       {"lefthook.yml", "pre-push:\n  commands:\n    a:\n      run: sh gate/a.sh\n"},
 		"a husky hook":      {".husky/pre-commit", "./gate/a.sh\n"},
 		"a tier":            {"Taskfile.yml", "tasks:\n  full:\n    cmds: [bash gate/a.sh]\n"},
+		"a merged tier":     {"Taskfile.yml", "tasks:\n  full:\n    <<: {cmds: [bash gate/a.sh]}\n"},
 		"a tier's dep":      {"Taskfile.yml", "tasks:\n  full:\n    deps: [x]\n  x:\n    cmds: [gate/a.sh]\n"},
 		"a task call":       {"Taskfile.yml", "tasks:\n  y:\n    cmds: [gate/a.sh]\n", flow, runs("task y")},
 		"an included task":  {"Taskfile.yml", "includes:\n  g: tools\ntasks: {}\n", "tools/Taskfile.yml", "tasks:\n  y:\n    cmds: [gate/a.sh]\n", flow, runs("task g:y")},

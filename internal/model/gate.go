@@ -429,11 +429,13 @@ const (
 	// CausePlaced: whether a must rule placed for a tool is in force cannot
 	// be told.
 	CausePlaced GateCause = "placed"
+	// CauseTaskfile: the Taskfile cannot be read, so no tier was judged.
+	CauseTaskfile GateCause = "taskfile"
 )
 
 // GateCauses is every cause, so that a table with a line for each is whole.
 func GateCauses() []GateCause {
-	return []GateCause{CausePlugin, CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig, CauseFolders, CauseBuild, CausePlaced}
+	return []GateCause{CausePlugin, CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig, CauseFolders, CauseBuild, CausePlaced, CauseTaskfile}
 }
 
 // NotChecked is a row of the project check that says something was not

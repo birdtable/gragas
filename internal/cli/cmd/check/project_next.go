@@ -25,6 +25,7 @@ func nextOrder() []nextRow {
 		{model.CausePlugin, "gragas version", "a plugin that was not run judges nothing"},
 		{model.CauseBuild, "install the project's packages", "the installed files are held to the release where they lie"},
 		{model.CausePlaced, "mend what the ending says of each placed file and its line", "a placed rule holds only where its tool loads the file"},
+		{model.CauseTaskfile, "write the Taskfile line the ending names as it says", "no tier is judged from a file that is not read"},
 		{model.CauseTool, "gragas tools", "the tool rows are judged by the tools themselves"},
 		{model.CauseNamesList, "set names-file (GRAGAS_NAMES_FILE) to a private file this account can read", "the names check reads its list first"},
 		{model.CauseText, "fix the text the ending names: it must be there, readable, under 8 MiB, owned by this account and not writable by others", "the names check reads the texts named"},

@@ -2,7 +2,6 @@ package audit
 
 import (
 	"errors"
-	"fmt"
 	"io/fs"
 	"regexp"
 	"slices"
@@ -159,7 +158,7 @@ func CheckTiers(in TierInput) Result {
 		t.add(in.Tiers.Rules.Tier, "tiers", 0, "there is no "+c.File+", so there are no tiers: "+strings.Join(tierNames(in.Tiers), ", "))
 		return res
 	default:
-		v, err := ordered.ParseAliased(c.Data)
+		v, err := ordered.ParseTaskfile(c.Data)
 		doc, ok := v.(*ordered.Map)
 		if refused := (*ordered.SyntaxError)(nil); (errors.Is(err, ordered.ErrAliasKey) || errors.Is(err, ordered.ErrOverLimit)) && errors.As(err, &refused) {
 			// a Taskfile that can't be judged fails the tier
@@ -167,7 +166,7 @@ func CheckTiers(in TierInput) Result {
 			return res
 		}
 		if err != nil || !ok {
-			res.NotChecked = append(res.NotChecked, NotChecked{Tool: TaskTool, Why: fmt.Sprintf("%s cannot be read as a mapping: %v", c.File, err)})
+			res.NotChecked = append(res.NotChecked, NotChecked{Tool: TaskTool, Why: noMapping(c.File, err)})
 			return res
 		}
 		t.doc = doc

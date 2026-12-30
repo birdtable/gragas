@@ -184,15 +184,19 @@ func (r *reach) entries() {
 }
 
 func (r *reach) document(p string) *ordered.Map {
+	return r.parsed(p, ordered.ParseAliasedTextKeys)
+}
+
+func (r *reach) parsed(p string, parse func([]byte) (any, error)) *ordered.Map {
 	text, err := r.in.Read(p)
 	if err != nil {
 		r.cannot(p + " could not be read")
 		return nil
 	}
-	v, err := ordered.ParseAliasedTextKeys([]byte(text))
+	v, err := parse([]byte(text))
 	doc, ok := v.(*ordered.Map)
 	if err != nil || !ok {
-		r.cannot(p + " cannot be read as a mapping")
+		r.cannot(noMapping(p, err))
 		return nil
 	}
 	return doc
@@ -305,7 +309,7 @@ func (r *reach) taskFile() {
 		return
 	}
 	file := r.in.TaskFiles[i]
-	doc := r.document(file)
+	doc := r.parsed(file, ordered.ParseTaskfileTextKeys)
 	if doc == nil {
 		return
 	}

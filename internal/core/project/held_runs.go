@@ -468,7 +468,7 @@ func tasksCalled(read func(string) ([]byte, error), h model.HeldCheck, dir strin
 	if err != nil {
 		return nil, unread(file, err)
 	}
-	top, err := mapping(file, data)
+	top, err := mapping(file, data, ordered.ParseTaskfile)
 	if err != nil {
 		return nil, err
 	}

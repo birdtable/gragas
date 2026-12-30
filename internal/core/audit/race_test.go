@@ -68,6 +68,7 @@ func TestRaceCommandsOfTheTiers(t *testing.T) {
 		"in full":              {"  full:\n    cmds: [go test -race ./...]\n", true, false},
 		"in release":           {"  release:\n    cmds: [gotestsum -- -race ./...]\n", true, false},
 		"through a call":       {"  full:\n    cmds: [{task: t}]\n  t:\n    cmds: [go test -count=1 -race ./...]\n", true, false},
+		"in a merged task":     {"  full:\n    <<: {cmds: [go test -race ./...]}\n", true, false},
 		"in another task":      {"  pre-push:\n    cmds: [go test -race ./...]\n", false, false},
 		"not a test":           {"  full:\n    cmds: [go build -race ./...]\n", false, false},
 		"part of another word": {"  full:\n    cmds: [go test -run=a-race ./...]\n", false, false},

@@ -1138,3 +1138,5 @@ changes:
     reason: "model.TagSuggestions and the document tags gain signs, how many signs the pinned rulebook has, so an empty list at 0 is not read as all fits. Required in contract 3.2, which is not released. Internal."
   - step: "f7cd3fde12d321855c5f3fc7ea33bcf705b0b6bb17333f7b3937167cbfc82207"
     reason: "coreapi.PartsToMove takes the kinds and the other tags init was given beside the parts, so another tag of a set up project is refused by its name when the parts stay. Internal."
+  - step: "199ac26cc406d103d314621f47dc61c157d48fde9355d7300e38dfbf055589f3"
+    reason: "model gains CauseTaskfile, why a Taskfile that cannot be read ends check not ready: no tier was judged. A new value of cause in check --json, with a Next line of its own. Internal."

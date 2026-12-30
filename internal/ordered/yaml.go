@@ -216,7 +216,7 @@ func decodeOne(data []byte) (*yaml.Node, error) {
 // an untagged scalar key as its text.
 type converter struct {
 	budget, left, alias int
-	textKeys            bool
+	textKeys, merges    bool
 }
 
 func (c *converter) convert(n *yaml.Node, depth int) (any, error) {
@@ -274,10 +274,15 @@ func (c *converter) convertSeq(n *yaml.Node, depth int) (any, error) {
 // convertMap converts a mapping node to a Map, keeping key order and lines.
 func (c *converter) convertMap(n *yaml.Node, depth int) (any, error) {
 	m := NewMap(n.Line)
+	var merged []*yaml.Node
 	for i := 0; i+1 < len(n.Content); i += 2 {
 		kn, vn := n.Content[i], n.Content[i+1]
 		if kn.Tag == "!!merge" {
-			return nil, syntax("line %d: merge keys (<<) are not supported; write the keys out", kn.Line)
+			if !c.merges {
+				return nil, syntax("line %d: merge keys (<<) are not supported; write the keys out", kn.Line)
+			}
+			merged = append(merged, vn)
+			continue
 		}
 		if err := keyKind(kn); err != nil {
 			return nil, err
@@ -299,7 +304,25 @@ func (c *converter) convertMap(n *yaml.Node, depth int) (any, error) {
 		}
 		m.Set(ks, v, kn.Line)
 	}
-	return m, nil
+	// after the mapping's own keys, which win
+	return m, c.mergeAll(m, merged, depth+1)
+}
+
+// mergeAll lays into m each value of a merge key, in their order.
+func (c *converter) mergeAll(m *Map, merged []*yaml.Node, depth int) error {
+	for _, vn := range merged {
+		if vn.Kind == yaml.AliasNode && vn.Alias.Kind == yaml.SequenceNode {
+			return syntaxAt(vn.Line, "go-task does not merge an alias of a list; write the list out, as <<: [*a, *b]")
+		}
+		v, err := c.convert(vn, depth)
+		if err != nil {
+			return err
+		}
+		if err := merge(m, v, vn.Line); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // keyShown is a key that is no string, as its refusal names it. A mapping or a
