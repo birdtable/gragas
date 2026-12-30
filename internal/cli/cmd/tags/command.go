@@ -88,7 +88,7 @@ func suggest(cmd *cobra.Command, s kit.Session) int {
 	if s.JSON() {
 		doc, err := coreapi.TagsDocument(found)
 		if err != nil {
-			return s.End(kit.Ending{Word: model.Failed, What: "no tag could be suggested: " + err.Error()})
+			return s.End(kit.Ending{Word: model.Failed, What: "no tag could be suggested: " + err.Error(), Steps: model.StepsOf(err)})
 		}
 		s.Encoded(doc)
 		return s.End(kit.Ending{Word: model.Done, What: "nothing was written"})
