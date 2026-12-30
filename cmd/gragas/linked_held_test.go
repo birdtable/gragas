@@ -81,12 +81,8 @@ func linkedBehindTheBlock(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cat, err := exec.LookPath("cat")
-	if err != nil {
-		t.Fatal(err)
-	}
 	root := filepath.ToSlash(project)
-	cfg := config.Config{CacheDir: filestest.Private(t), ChildPath: filepath.Dir(cat), Settings: config.Settings{Sandbox: netblock,
+	cfg := config.Config{CacheDir: filestest.Private(t), ChildPath: filepath.Dir(sh), Settings: config.Settings{Sandbox: netblock,
 		ToolPaths: map[string]map[string]string{root: {"lint-a@1.0.0": filepath.ToSlash(sh)}}}}
 	box := sandboxFor(cfg, nil)
 	sc, err := box.Prepare(t.Context(), model.Prepare{Level: model.Sandboxed,
