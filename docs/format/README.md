@@ -38,7 +38,7 @@ The pages below describe what a rulebook says, each under the name of its YAML f
 | [decisions](decisions.md) | `decisions.yaml`: what was decided and why |
 | [exclusions](exclusions.md) | `exclusions.yaml`: the parent rules an overlay drops |
 | [history](history.md) | `history.jsonl`: the append-only history |
-| [checkers](checkers.md) | `checkers/<name>/checker.yaml`, or the table `checkers.jsonl`: the declaration of an artifact of checker code, by name and publisher |
+| [checkers](checkers.md) | the table `checkers.jsonl`: the declaration of an artifact of checker code, by name and publisher |
 | [rule maps](rulemap.md) | `rulemap/<name>.json`: what each rule becomes in another rulebook, read in one direction |
 | [ids](ids.md) | how a rule's id is made and kept |
 | [overlays and imports](composition.md) | how a rulebook builds on another, and what is checked |
