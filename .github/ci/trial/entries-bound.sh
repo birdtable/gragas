@@ -118,6 +118,10 @@ padded() {
     {pattern: ("^trialpad\\.Name" + . + "$"), msg: ("a row added to size the measured file, " + .)}]' >"$work/rows.json"
   rows="$work/rows.json" yq -i '.linters.settings.forbidigo.forbid += load(strenv(rows))' "$repo/$conf"
 }
+# The gragas of this commit reads the same settings as JSON and refuses the YAML file.
+jq -n --arg repo "$repo" --arg pin "golangci-lint@${GOLANGCI#v}" --arg bin "$work/bin/golangci-lint" \
+  '{version: 1, sandbox: "netblock", "tool-paths": {($repo): {($pin): $bin}}}' >"$home/.config/gragas/settings.json"
+rm "$home/.config/gragas/settings.yaml"
 gragas=$work/trial/gragas
 # run <name> <rows>: one check, and the largest entries request it made.
 run() {
@@ -129,7 +133,7 @@ run() {
 }
 run built 0
 base=$largest
-[ -n "$base" ] || { echo "::error::no entries call was seen"; exit 1; }
+[ -n "$base" ] || { head -c 6000 "$OUT/built.txt"; echo "::error::no entries call was seen"; exit 1; }
 run probe 1000
 rows=$(((1048576 - 4096 - base) * 1000 / (largest - base)))
 for n in 1 2 3; do run "near-$n" "$rows"; done
