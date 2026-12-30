@@ -133,11 +133,12 @@ func weakerChecked(t *testing.T, files, base map[string]string, bundle func(stri
 	return got
 }
 
-// TestALineOfAToolOnlyCheckAsksKeepsItsStrength: init can't compare a tool
-// whose plugin is handed what the tool prints, so none of its lines can be
-// recorded, and a weaker one of a should rule is listed as it was.
-// Risk: a project turns red with no command that records the line.
-func TestALineOfAToolOnlyCheckAsksKeepsItsStrength(t *testing.T) {
+// TestAWeakerLineOfAToolComparedByItsPrintsFailsAsAnyOther: upgrade records the
+// lines of a tool whose plugin is handed what the tool prints, so a weaker one
+// of a should rule that the record does not hold fails as a new one, and its
+// finding names upgrade.
+// Risk: such a line is listed and ends nothing while a command records it.
+func TestAWeakerLineOfAToolComparedByItsPrintsFailsAsAnyOther(t *testing.T) {
 	t.Parallel()
 	yes := true
 	for name, needs := range map[string]bool{"needs built-results": true, "needs nothing (a control)": false} {
@@ -164,8 +165,8 @@ func TestALineOfAToolOnlyCheckAsksKeepsItsStrength(t *testing.T) {
 			if at < 0 {
 				t.Fatalf("no finding of the weaker line: %+v rows %+v", got.Findings, got.NotChecked)
 			}
-			if f := got.Findings[at]; f.Advisory != needs || f.New == needs {
-				t.Errorf("the line: %+v, want it listed only: %v", f, needs)
+			if f := got.Findings[at]; !f.Fails() || !f.New || !strings.Contains(f.Fix, "type gragas upgrade") {
+				t.Errorf("the line: %+v, want it new, failing, its fix naming gragas upgrade", f)
 			}
 		})
 	}

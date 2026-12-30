@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas upgrade` records the weaker lines of a tool that is compared by what it prints, such as ESLint, Stylelint and html-validate, at the release you hold. It runs the tool as `check` does, so install the packages first; `init`, and an `upgrade` that moves the release, name it as a step. A weaker line of such a tool in a folder below the project's root now fails for a should and a may rule too, until it is recorded or a `skip` covers it. A rule bound to one linter entry at two targets is listed as missing only where the entry was judged at both.
+time: 2026-12-30T08:00:00Z

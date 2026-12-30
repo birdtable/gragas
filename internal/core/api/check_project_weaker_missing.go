@@ -87,13 +87,13 @@ func (c *placedCheck) wholly(rule builtEntry, kept []bool) bool {
 func (c *placedCheck) eachAccounted(rule builtEntry, said []string) bool {
 	named := false
 	for _, key := range c.boundKeys[rule] {
-		judged := false
+		judged := 0
 		names := slices.ContainsFunc(said, func(s string) bool { return namesKey(s, key) })
 		for _, j := range c.judgedEntries {
 			if j.Tool != rule.tool || j.Rule != rule.rule || j.Key != key {
 				continue
 			}
-			judged = true
+			judged++
 			if j.Why == "" {
 				continue
 			}
@@ -102,11 +102,23 @@ func (c *placedCheck) eachAccounted(rule builtEntry, said []string) bool {
 			}
 			named = true
 		}
-		if !judged {
+		// each binding of the entry has to have been judged
+		if judged < c.boundTimes(rule, key) {
 			return false
 		}
 	}
 	return named
+}
+
+// boundTimes is how many bindings of rule are on the entry key.
+func (c *placedCheck) boundTimes(rule builtEntry, key string) int {
+	n := 0
+	for _, k := range c.boundKeys[rule] {
+		if k == key {
+			n++
+		}
+	}
+	return n
 }
 
 // knownNotHeld says whether why is of an entry that was judged and does not
@@ -116,14 +128,13 @@ func knownNotHeld(why string) bool {
 		strings.HasPrefix(why, "waived until ")
 }
 
-// keysBound are the entries of each tool that bs binds each rule to.
+// keysBound are the entries of each tool that bs binds each rule to, one for
+// each binding: one entry bound at two targets is judged at each.
 func keysBound(bs []audit.Binding) map[builtEntry][]string {
 	out := map[builtEntry][]string{}
 	for _, b := range bs {
 		e := builtEntry{tool: b.Tool, rule: b.Rule}
-		if !slices.Contains(out[e], b.Key) {
-			out[e] = append(out[e], b.Key)
-		}
+		out[e] = append(out[e], b.Key)
 	}
 	return out
 }
