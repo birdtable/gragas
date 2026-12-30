@@ -20,13 +20,13 @@ Below the plan, `gragas upgrade` prints the lines of your own files that the new
 ## Move to another rulebook
 
 ```text
-gragas switch globex 2.0.0 --source https://github.com/globex/rules.git \
+gragas switch globex 2.0.0 --from https://github.com/globex/rules.git \
   --content-hash t2:91c0...                 what each rule becomes, and nothing written
 ```
 
 You name the release, the address its releases are read from and the content hash its publisher gives you. To move, run the same line with `--confirm globex --apply`. Without the name the run ends declined and says which one to type.
 
-The plan has a line for each rule: kept, tighter, weaker, gone or new. It reads them from the rule map one of the two rulebooks publishes toward the other. Where neither publishes one, it matches the rules by their tool settings and calls each match a guess.
+The plan has a line for each rule: kept, tighter, weaker, gone or new. It reads them from a rule map that either rulebook publishes toward the other. Where neither publishes one, it matches the rules by their tool settings and calls each match a guess.
 
 With a rule map, a waiver or a baseline moves to the rule that takes the old one's place. A baseline of a rule that is gone is dropped. A waiver of such a rule stays in the pin, the plan lists it, and `gragas check` names it until you take it out. A guess moves neither of them.
 

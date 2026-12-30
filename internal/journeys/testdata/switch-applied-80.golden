@@ -1,4 +1,4 @@
-$ gragas switch globex 2.0.0 --source <beside>/globex --content-hash t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66 --apply --confirm globex
+$ gragas switch globex 2.0.0 --from <beside>/globex --content-hash t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66 --apply --confirm globex
 --- exit 0
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>

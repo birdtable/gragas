@@ -1,4 +1,4 @@
-$ gragas switch globex 2.0.0 --source <beside>/globex --content-hash t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66
+$ gragas switch globex 2.0.0 --from <beside>/globex --content-hash t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66
 --- exit 6
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
@@ -46,7 +46,7 @@ This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
     gragas switch globex 2.0.0 --content-hash
-t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66 --source
+t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66 --from
 <beside>/globex
 --confirm globex --apply
 --- stderr
