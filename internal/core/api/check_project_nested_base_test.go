@@ -103,12 +103,12 @@ func TestAMergeBaseThatFailsBesideANestedPinEndsNotReady(t *testing.T) {
 
 // TestExplainOverAMergeBaseThatFailsEndsNotReady: explain lists the project's
 // packages, for which it asks the merge base as check does, for a rule and for a
-// path.
+// path, and asks it for the folder of a path too.
 // Planted failure: the error is given back as it is.
 // Risk: explain says it failed, as over a fault of its own, where git did.
 func TestExplainOverAMergeBaseThatFailsEndsNotReady(t *testing.T) {
 	t.Parallel()
-	for _, asked := range []string{untooled, "a.go"} {
+	for _, asked := range []string{untooled, "a.go", "x/y.go"} {
 		e := explainWorld(t, map[string]string{"a.go": "package p\n", nestedPinFile: nestedPin, "x/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n")})
 		e.SeedRepo(e.root, porttest.Repo{Index: e.files})
 		// a rule asked fetches the release, which a path reads of the cache
@@ -120,5 +120,64 @@ func TestExplainOverAMergeBaseThatFailsEndsNotReady(t *testing.T) {
 		if _, err := e.explain(t, "", asked); !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "git failed") {
 			t.Errorf("explain %s: err = %v, want not ready saying that git failed", asked, err)
 		}
+	}
+}
+
+// TestExplainAnswersAPathOfAFolderWhosePinIsNew: explain takes a folder as check
+// does, by the pin it had at the merge base, and says so where that pin is new.
+// Risk: check judges the folder by the outer pin, and explain sends the reader
+// to a pin that check does not go by.
+func TestExplainAnswersAPathOfAFolderWhosePinIsNew(t *testing.T) {
+	t.Parallel()
+	const isNew, own = "x: its pin is new since the merge base, so this project's pin answers", "in x, a project of its own"
+	for name, c := range map[string]struct {
+		base   map[string]string
+		answer bool
+	}{
+		"added by the change":  {map[string]string{}, true},
+		"there at the base":    {map[string]string{nestedPinFile: nestedPin}, false},
+		"no merge base to ask": {nil, false},
+	} {
+		e := explainWorld(t, map[string]string{"x/y.go": "package x\n", nestedPinFile: nestedPin})
+		repo := porttest.Repo{Index: e.files, Bases: map[[2]string]string{{"origin/main", "HEAD"}: ""}}
+		if c.base != nil {
+			repo.Bases[[2]string{"origin/main", "HEAD"}] = "c0"
+			repo.Heads = map[string]porttest.Rev{"base": {Commit: "c0", Files: c.base}}
+		}
+		e.SeedRepo(e.root, repo)
+		e.ask.BaseRef = "origin/main"
+		e.ask.OpenHistory = func() (port.History, error) { return e.Ports().History, nil }
+		// a rule asked fetches the release, which a path reads of the cache
+		if _, err := e.explain(t, "", untooled); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got, err := e.explain(t, "", "x/y.go")
+		if !c.answer {
+			if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), own) {
+				t.Errorf("%s: err = %v, want not ready saying %q", name, err, own)
+			}
+			continue
+		}
+		if err != nil || got.Subject != model.SubjectPath || !strings.HasPrefix(got.NoProject, isNew) || !strings.HasSuffix(got.NoProject, "land the pin alone on the base branch first, and it is a project of its own") {
+			t.Errorf("%s: %q, says %q, err %v; want a path's answer that starts %q", name, got.Subject, got.NoProject, err, isNew)
+		}
+	}
+}
+
+// TestExplainOfAFolderWhosePinIsNewHidesAListedName. Risk: a listed name is
+// printed in the line on the folder.
+func TestExplainOfAFolderWhosePinIsNewHidesAListedName(t *testing.T) {
+	t.Parallel()
+	e := explainWorld(t, map[string]string{"zorbquux/y.go": "package x\n", "zorbquux/.gragas/pin.json": nestedPin})
+	e.SeedOutside("/names", "zorbquux\n")
+	e.SeedRepo(e.root, porttest.Repo{Index: e.files, Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0"}, Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: map[string]string{}}}})
+	e.ask.BaseRef, e.ask.NamesFile = "origin/main", "/names"
+	e.ask.OpenHistory = func() (port.History, error) { return e.Ports().History, nil }
+	if _, err := e.explain(t, "", untooled); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.explain(t, "", "zorbquux/y.go")
+	if err != nil || !strings.Contains(got.NoProject, "its pin is new since the merge base") || strings.Contains(got.NoProject, "zorbquux") {
+		t.Fatalf("says %q, err %v; want the line on the new pin with no listed name", got.NoProject, err)
 	}
 }

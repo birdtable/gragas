@@ -22,7 +22,7 @@ import (
 // for nothing. Either way the .gitignore of the state file is written where it
 // is missing. o says where the project is, what a refusal of a placed file says
 // to type after and how it says a word.
-func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelease, own []model.Input, units func(model.Pin) ([]unit, error)) ([]model.Target, model.Plan, []string, error) {
+func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelease, own []model.Input, units func(model.Pin) ([]unit, project.Nested, error)) ([]model.Target, model.Plan, []string, error) {
 	made, err := projectOwn(f, own)
 	if err != nil {
 		return nil, model.Plan{}, nil, err
@@ -71,7 +71,8 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	o = o.over(shipped, brings)
 	in := projectBooked{release: got.held, book: book, pinned: f.pin().Places, held: locked,
 		leftOut: pinLeftOut(book, o.folder, f.pin().Skips, o.day)}
-	if in.units, err = units(f.pin()); err != nil {
+	var nested project.Nested
+	if in.units, nested, err = units(f.pin()); err != nil {
 		return nil, model.Plan{}, nil, projectNotReady(err)
 	}
 	if files, err = o.built(ctx, files, in); err != nil {
@@ -118,14 +119,14 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	}
 	seen := &weakerSeen{}
 	weaker := weakerLines{seen: seen, own: o, got: got, from: files, in: in.units, l: project.Loaded{Root: o.root, Folder: o.folder, Pin: f.pin(), Records: project.Records{Lock: &model.LockRecord{Tools: locked}}}}
-	pl.Sections = append(pl.Sections, weaker.section(ctx)...)
+	pl.Sections = slices.Concat(pl.Sections, weaker.section(ctx), weaker.saidSection(nestedTitle, initNested(nested)))
 	targets, pl = withOwnWrites(o, targets, pl)
 	if t, c, read, ok := seen.weakerRecordWrite(o.tree, o.root, ""); ok {
 		targets = slices.Insert(targets, 0, t)
 		pl.Delta.Changes, pl.Inputs = append(pl.Delta.Changes, c), append(pl.Inputs, read)
 	}
-	notes := saidNotes(placed, files.said, o.say)
-	notes = weaker.withLaterStep(notes)
+	notes := weaker.withLaterStep(saidNotes(placed, files.said, o.say))
+	notes = append(notes, rowsSaid(initNested(nested), o.say)...)
 	return targets, pl, notes, nil
 }
 
@@ -136,11 +137,16 @@ func saidNotes(placed project.Placing, said []project.Said, say func(string) str
 	if len(placed.Lines) == 0 {
 		return nil
 	}
-	notes := make([]string, 0, len(said))
-	for _, note := range said {
-		notes = append(notes, note(say))
+	return rowsSaid(said, say)
+}
+
+// rowsSaid is each row of said in the words say gives.
+func rowsSaid(said []project.Said, say func(string) string) []string {
+	out := make([]string, 0, len(said))
+	for _, row := range said {
+		out = append(out, row(say))
 	}
-	return notes
+	return out
 }
 
 // namesKnown is f's unknownNames for book where f makes the pin or changes it. A

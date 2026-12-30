@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/port"
@@ -38,4 +39,36 @@ func nestedSinceBase(ctx context.Context, p port.Ports, l project.Loaded, ask Pr
 func pinNotAsked(p port.Ports, ask ProjectAsk, err error) error {
 	return maskedRefusal(p.Owned, ask.NamesFile, &project.NotReady{
 		Why: "whether the pin of a nested project is new since the merge base could not be read: " + err.Error(), Err: err})
+}
+
+// answeredHere is why this project's pin answers for a path below the folders
+// of n, none of which is a project of its own: the last whose pin is new since
+// the merge base, and the last whose pin makes no project. It is "" where no
+// folder holds a pin. mask hides the listed names, before a path is escaped.
+func answeredHere(n project.Nested, mask func(string) string) string {
+	var why []string
+	if len(n.New) > 0 {
+		why = append(why, mask(copyPath(n.New[len(n.New)-1]))+": its pin is new since the merge base, so this project's pin answers: "+landThePin)
+	}
+	if len(n.Refused) > 0 {
+		last := n.Refused[len(n.Refused)-1]
+		last.Mask(mask) // its words, before the escape
+		why = append(why, mask(copyPath(last.Path))+": "+last.Msg+"; it is no project of its own, so this project's pin answers")
+	}
+	return strings.Join(why, "; ")
+}
+
+// nestedTitle is the section of an init's plan on the nested projects.
+const nestedTitle = "Folders with a pin of their own"
+
+// initNested is what init says of the nested projects it left out: it asks no
+// merge base whether their pins are new, as check does. None where there is no
+// such folder.
+func initNested(n project.Nested) []project.Said {
+	if len(n.Projects) == 0 {
+		return nil
+	}
+	return []project.Said{func(say func(string) string) string {
+		return "whether the pin of " + say(strings.Join(n.Projects, ", ")) + " is new since the merge base was not checked: init asks no merge base and takes such a folder as a project of its own. gragas check asks one, and checks the folder here where its pin is new"
+	}}
 }

@@ -78,14 +78,14 @@ func ReadRevTree(ctx context.Context, tree port.Tree, h port.History, root model
 func RowsAt(p port.Ports, root model.Root, here string, parts []string, rows []project.IndexRow, asked string) ([]project.IndexRow, bool, error) {
 	r := &projectRead{p: p, l: project.Loaded{Root: root, PinPath: ".gragas/pin.json", Pin: model.Pin{Tags: model.DeclaredTags(parts, nil)}}, here: here, idx: project.Index{Rows: rows},
 		ask: ProjectAsk{Files: ProjectNames{Manifest: ".gragas/manifest.json"}}}
-	return r.rowsAt(asked)
+	return r.rowsAt(context.Background(), asked)
 }
 
 // NoProjectAt is what an explain of the path asked, from the root, says of a
 // folder above it whose pin makes no project.
 func NoProjectAt(p port.Ports, root model.Root, asked string) (string, error) {
 	r := &projectRead{p: p, l: project.Loaded{Root: root, PinPath: ".gragas/pin.json"}, ask: ProjectAsk{Files: ProjectNames{Manifest: "gragas.package.yaml"}}}
-	_, _, err := r.rowsAt(asked)
+	_, _, err := r.rowsAt(context.Background(), asked)
 	return r.noProject, err
 }
 
@@ -181,7 +181,7 @@ func SaidLine(line string, say func(string) string) string { return saidLine(lin
 // the names list at names.
 func NestedNamedAt(p port.Ports, root model.Root, names, asked string) error {
 	r := &projectRead{p: p, l: project.Loaded{Root: root, PinPath: ".gragas/pin.json"}, ask: ProjectAsk{Files: ProjectNames{Manifest: "gragas.package.yaml"}, NamesFile: names}}
-	_, _, err := r.rowsAt(asked)
+	_, _, err := r.rowsAt(context.Background(), asked)
 	return err
 }
 

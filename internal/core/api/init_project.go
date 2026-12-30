@@ -217,16 +217,17 @@ func (f ProjectInit) listedAnswers(ctx context.Context, p port.Ports, root model
 }
 
 // initUnits reads the packages of the project at root as they stand under the
-// pin it is given, for the form f and the release's book.
-func initUnits(ctx context.Context, p port.Ports, root model.Root, f ProjectInit, book model.Book) func(model.Pin) ([]unit, error) {
-	return func(pin model.Pin) ([]unit, error) {
+// pin it is given, for the form f and the release's book, and the nested
+// projects among them, held to no merge base.
+func initUnits(ctx context.Context, p port.Ports, root model.Root, f ProjectInit, book model.Book) func(model.Pin) ([]unit, project.Nested, error) {
+	return func(pin model.Pin) ([]unit, project.Nested, error) {
 		at := project.Loaded{Root: root, Pin: pin, PinPath: projectPinPath}
 		repo, err := p.Tree.FS(root)
 		if err != nil {
-			return nil, err
+			return nil, project.Nested{}, err
 		}
-		out, _, _, err := projectUnits(ctx, p, repo, at, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory}, project.ImplicationsOf(book.Vocabulary))
-		return out, err
+		out, _, nested, err := projectUnits(ctx, p, repo, at, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory}, project.ImplicationsOf(book.Vocabulary))
+		return out, nested, err
 	}
 }
 
