@@ -6,30 +6,25 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// TestAFirstCheckWithNoCIFileEndsOnZero: a project with no CI file whose tool
-// holds a must rule is told of the missing CI line, and that line ends nothing.
+// TestAFirstCheckWithNoCIFileEndsOnZero: a project with no CI file, whose task
+// runs a tool that holds a must rule by the placed file, is told of the missing
+// CI line, and that line ends nothing.
 //
 // Risk: a project is red at its first check.
 // Planted: the missing CI step made a finding that fails or a rule not judged.
 func TestAFirstCheckWithNoCIFileEndsOnZero(t *testing.T) {
 	t.Parallel()
-	files := map[string]string{"a.json": "{}\n"}
+	files := map[string]string{"a.json": "{}\n", namedTask: "tasks:\n  lint:\n    cmds:\n      - " + namedRun + "\n"}
 	got, _, err := (placedProject{
-		files: files,
+		files:  files,
+		bundle: boundStandin(t),
 		install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
-			w.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
-				book, ok := bookIn(data)
-				book.Rules = append(book.Rules, model.Rule{ID: "go.errors.9", Status: model.Active, Strength: model.Must,
-					Bindings: []model.Binding{{Tool: "standin", Key: "a", Rung: 1, RunPoint: model.RunCommit, Value: map[string]any{}, Options: map[string]any{}}}})
-				return book, ok
-			})
 			w.SeedRepo(root, porttest.Repo{Index: files})
 			p := reads(w, root)
 			line := "standin run"

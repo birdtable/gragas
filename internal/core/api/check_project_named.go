@@ -5,8 +5,9 @@ package coreapi
 // there, in one of the forms its manifest's setting says: a place in the
 // tool's own config, or words of the command line that runs it. gragas names
 // no tool here: the form is the manifest's, the config's names are the readers
-// table's and the files looked in are the tier table's. Each answer is a row
-// that names no tool, so it ends no run.
+// table's and the files looked in are the tier table's. An answer the
+// project can end, where the tool holds a must rule, ends the run "not ready";
+// each other one is a row that names no tool and ends nothing.
 
 import (
 	"errors"
