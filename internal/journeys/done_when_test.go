@@ -157,6 +157,10 @@ func secondLinted(t *testing.T, s builtSource) {
 func TestAKeptLineIsAppliedAndCheckEndsDone(t *testing.T) {
 	t.Parallel()
 	env, _, _, dir := initOnBuiltRelease(t, takesFromNone, harnessAdded, secondLinted, judgedByStandin)
+	// init prints a workflow for a project with no CI, and check ends 0 once the
+	// project has it and the linter's step beside it
+	put(t, dir, map[string]string{".github/workflows/gragas.yml": "on:\n  pull_request:\n  merge_group:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check --ci\n" +
+		"      - run: golangci-lint --config .gragas/presets/golangci-lint/" + presetFile + "\n"})
 	if !linterServed(t, dir, env) {
 		ends(t, "with no block", run(t, dir, env, "check"), 4, "golangci-lint rules were not checked")
 		return
