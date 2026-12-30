@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"go.errors.1\",\"tags\":[\"a:b\"],\"pairs\":[{\"number\":1,\"target\":\"source\"}]}\n")

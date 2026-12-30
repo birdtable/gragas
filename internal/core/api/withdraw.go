@@ -120,7 +120,7 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 		w.data, err = nil, nil
 		if holdsOldList(p.Tree, ask.Root) {
 			return withdrawing{}, &release.Refusal{Msg: release.OldWithdrawnPath + " is not read, so what it withdraws is not known",
-				Hint: release.CarryOldList + ", then withdraw again", Advice: true}
+				Hint: "write the list as " + release.CarriedList + ", then withdraw again", Advice: true}
 		}
 	case err == nil:
 		w.exists = true

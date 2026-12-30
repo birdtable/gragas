@@ -73,6 +73,9 @@ func (t fileRows) read(f model.StoreFile) error {
 		// the store refuses a member named twice, which encoding/json lets by and
 		// canon refuses
 		if _, err := canon.Decode(line); err != nil {
+			if ce, ok := errors.AsType[*canon.Error](err); ok && ce.Kind == canon.DuplicateKey {
+				return errors.New("decode: a member is named twice")
+			}
 			return fmt.Errorf("decode: %w", err)
 		}
 		var row map[string]any

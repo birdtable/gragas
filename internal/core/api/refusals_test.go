@@ -82,6 +82,10 @@ func TestARefusalHidesAListedName(t *testing.T) {
 		},
 		// the reader says where by a pointer, which writes a / as ~1
 		"a member named twice below one with a slash": func() error {
+			_, err := project.ParseBaselines(".gragas/baselines.json", []byte(`{"a/`+madeUpName+`":{"x":1,"x":2}}`+"\n"))
+			return err
+		},
+		"a member of the pin named twice below another": func() error {
 			_, err := project.ParsePin(e.Ports().FileNames, ".gragas/pin.json", []byte(`{"a/`+madeUpName+`":{"x":1,"x":2}}`+"\n"))
 			return err
 		},
@@ -113,8 +117,10 @@ func TestARefusalHidesAListedName(t *testing.T) {
 				continue
 			}
 			got := coreapi.MaskedRefusal(e.Ports().Owned, namesFile, err).Error()
-			// the refusal of a key quotes nothing of its value
-			if strings.Contains(got, madeUpName) || !strings.Contains(got, "<name>") && where != "a key" {
+			// the refusal of a key quotes nothing of its value, and the pin's of
+			// a member named twice says the member and none that it is below
+			unsaid := where == "a key" || where == "a member of the pin named twice below another"
+			if strings.Contains(got, madeUpName) || !strings.Contains(got, "<name>") && !unsaid {
 				t.Errorf("%s, with %s: %q", where, list, got)
 			}
 		}
@@ -141,15 +147,21 @@ func TestARefusalHidesALogin(t *testing.T) {
 }
 
 // TestEachPartOfAPointerIsHiddenByItself: two patterns, one for each part of a
-// pointer. Risk: the pointer masked for one part is said with the other.
+// pointer, which the baselines' reader says and the pin's does not. Risk: the
+// pointer masked for one part is said with the other.
 func TestEachPartOfAPointerIsHiddenByItself(t *testing.T) {
 	t.Parallel()
 	e := explainWorld(t, nil)
 	e.SeedOutside("/two", "\\bfoo\\b\norg/bar\n")
-	_, err := project.ParsePin(e.Ports().FileNames, ".gragas/pin.json", []byte(`{"foo":{"org/bar":{"x":1,"x":2}}}`+"\n"))
+	twice := []byte(`{"foo":{"org/bar":{"x":1,"x":2}}}` + "\n")
+	_, err := project.ParseBaselines(".gragas/baselines.json", twice)
 	got := coreapi.MaskedRefusal(e.Ports().Owned, "/two", err).Error()
 	if strings.Contains(got, "foo") || strings.Contains(got, "org") || !strings.Contains(got, "<name>") {
 		t.Errorf("%q", got)
+	}
+	_, err = project.ParsePin(e.Ports().FileNames, ".gragas/pin.json", twice)
+	if got := err.Error(); strings.Contains(got, "foo") || strings.Contains(got, "org") || !strings.Contains(got, "is written again") {
+		t.Errorf("the pin: %q", got)
 	}
 }
 

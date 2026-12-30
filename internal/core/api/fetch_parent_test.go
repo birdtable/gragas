@@ -199,7 +199,7 @@ func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) 
 		t.Fatal(err)
 	}
 	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused (hash-empty)") ||
-		!strings.Contains(got[0].Fix, "content_hash in "+format.RulebookFile) || len(parentNotices(v)) != 0 {
+		!strings.Contains(got[0].Fix, "extends.content_hash") || len(parentNotices(v)) != 0 {
 		t.Errorf("validate with the release held: findings %+v, notices %q; want one finding naming the empty hash and the field", v.Findings, parentNotices(v))
 	}
 }

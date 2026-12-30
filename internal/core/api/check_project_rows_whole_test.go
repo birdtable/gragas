@@ -30,7 +30,7 @@ func TestTheCheckClearsAFindingOfAFileByARowThatCoversIt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			row := "exemptions:\n  - rule: go.errors.1\n" + c.path + "    expires: \"2099-01-01\"\n"
-			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate")), map[string]string{"Taskfile.yml": taskfileWith, rowsFile: row}, "go")
+			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate")), map[string]string{"Taskfile.yml": taskfileWith, rowsFile: jsonLine(row)}, "go")
 			got, err := checkIn(t, w, l, asked())
 			if err != nil {
 				t.Fatal(err)
@@ -47,7 +47,7 @@ func TestTheCheckClearsAFindingOfAFileByARowThatCoversIt(t *testing.T) {
 func TestTheCheckSaysARowWhosePathIsNoText(t *testing.T) {
 	t.Parallel()
 	row := "exemptions:\n  - {id: a, rule: go.errors.1, path: [tools], expires: \"2099-01-01\"}\n"
-	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate")), map[string]string{"Taskfile.yml": taskfileWith, rowsFile: row}, "go")
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate")), map[string]string{"Taskfile.yml": taskfileWith, rowsFile: jsonLine(row)}, "go")
 	got, err := checkIn(t, w, l, asked())
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestTheCheckClearsATierFindingByARowThatCoversTheTaskfile(t *testing.T) {
 			t.Parallel()
 			row := "exemptions:\n  - rule: gates.command.1\n" + c.path + "    expires: \"2099-01-01\"\n"
 			files := map[string]string{"go.mod": "module example.org/p\n", ".gragas/systems": "linux/amd64 darwin/arm64\n",
-				"Taskfile.yml": taskfileWith, rowsFile: row}
+				"Taskfile.yml": taskfileWith, rowsFile: jsonLine(row)}
 			got := heldUnderTiers(t, files, "gates.command.2")
 			left := slices.ContainsFunc(ofKind(got, model.GateTierContract), func(f model.GateFinding) bool { return strings.HasPrefix(f.Msg, "gates.command.1 ") })
 			cleared := strings.Contains(strings.Join(got.Exempt, "\n"), "gates.command.1")
@@ -107,7 +107,7 @@ func TestTheCheckClearsAPluginsFindingByARowThatCoversItsConfig(t *testing.T) {
 			for _, id := range []string{"std.errors.1", "std.errors.2", "std.errors.3", "std.errors.4"} {
 				rows += "  - rule: " + id + "\n" + c.path + "    expires: \"2099-01-01\"\n"
 			}
-			files := map[string]string{"a.json": "{}\n", rowsFile: rows}
+			files := map[string]string{"a.json": "{}\n", rowsFile: jsonLine(rows)}
 			got := checkedWithPlaceOver(t, "", files, func(p *porttest.StandinPlugin, _ *coreapi.ProjectAsk) {
 				p.Facts.Extends = false
 				// the release's preset holds the key on, the project's config off
@@ -148,7 +148,7 @@ func TestARowWithNoPathClearsNoFileOfARuleJudgedFileByFile(t *testing.T) {
 				"go.mod": "module example.org/p\n", "Taskfile.yml": taskfileWith, ".golangci.yml": "version: \"2\"\n",
 				"x_linux.go": "package p\n\nfunc f() { go f() }\n",
 				"api/.nvmrc": "22\n", "web/Dockerfile": "FROM node:20\n",
-				rowsFile: "exemptions:\n  - rule: " + c.rule + "\n" + c.path + "    expires: \"2099-01-01\"\n",
+				rowsFile: jsonLine("exemptions:\n  - rule: " + c.rule + "\n" + c.path + "    expires: \"2099-01-01\"\n"),
 			}
 			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate"), rule(c.rule, "active", "gragas", c.key)), files, "go")
 			a := tracked(t, w, l, files)

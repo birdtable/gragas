@@ -73,6 +73,14 @@ func serveProof(t *testing.T, dir, config, bad string, do func(args ...string) r
 	serveProofWith(t, dir, config, proofBy{good: "fine\n", bad: bad, prog: "./internal/host/tool/testdata/standin/prog"}, do)
 }
 
+// serveOwnProof is serveProof of a rulebook that binds its own go.errors.1 to
+// the standin (standinBook): its rule file and its tools stand as they are.
+func serveOwnProof(t *testing.T, dir, config string, do func(args ...string) result) {
+	t.Helper()
+	put(t, dir, map[string]string{"pairs/go.errors.1/1/good.txt": "fine\n", "pairs/go.errors.1/1/bad.txt": "BAD\n"})
+	installStandin(t, dir, config, proofBy{prog: "./internal/host/tool/testdata/standin/prog"}, do)
+}
+
 // proofBy is what serveProofWith proves by: the pair's two sides, more members
 // of the manifest, each ending in ", ", the program built as the standin,
 // what writes beside it what it reads, nil for nothing, and whether the
@@ -414,7 +422,7 @@ func TestProveRefusesALevelAndAWordItDoesNotKnow(t *testing.T) {
 func TestAStoredProofOfOtherInputsIsProvedBackToItsBytes(t *testing.T) {
 	t.Parallel()
 	dir, env := standinBook(t, "true")
-	serveProof(t, dir, env["GRAGAS_CONFIG"], "BAD\n", func(args ...string) result { return run(t, dir, env, args...) })
+	serveOwnProof(t, dir, env["GRAGAS_CONFIG"], func(args ...string) result { return run(t, dir, env, args...) })
 	// check with no base ref is refused before it shows a finding
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "branch", gateBase)
@@ -468,7 +476,7 @@ func TestAProofOfAPinnedCheckerStoredInTheOldFormIsProvedAgain(t *testing.T) {
 	}}})
 	put(t, dir, map[string]string{"checkers.jsonl": own, "checkers/wrap-plugin/testdata/a.txt": "a case\n"})
 	ends(t, "validate", validateRun(t, dir, "80", "--apply"), 0, "done")
-	serveProof(t, dir, env["GRAGAS_CONFIG"], "BAD\n", func(args ...string) result { return run(t, dir, env, args...) })
+	serveOwnProof(t, dir, env["GRAGAS_CONFIG"], func(args ...string) result { return run(t, dir, env, args...) })
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "branch", gateBase)
 	env["GRAGAS_BASE_REF"] = gateBase

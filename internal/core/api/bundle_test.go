@@ -114,7 +114,7 @@ func TestARefusedParentIsAFindingAndOneNotReachedANotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused ("+string(release.HashMismatch)+")") ||
-		!strings.Contains(got[0].Fix, "content_hash in "+format.RulebookFile) || len(parentNotices(v)) != 0 {
+		!strings.Contains(got[0].Fix, "extends.content_hash") || len(parentNotices(v)) != 0 {
 		t.Errorf("a wrong hash: findings %+v, notices %q, want one finding naming the mismatch and the field", v.Findings, parentNotices(v))
 	}
 	if cachedParent(t, wrong) {

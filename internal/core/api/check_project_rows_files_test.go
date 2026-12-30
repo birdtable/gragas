@@ -15,7 +15,7 @@ func rowsNaming(rule string, paths ...string) string {
 	for i, p := range paths {
 		out += "  - {id: r" + string(rune('a'+i)) + ", rule: " + rule + ", path: " + p + `, expires: "2099-01-01"}` + "\n"
 	}
-	return out
+	return jsonLine(out)
 }
 
 // TestTheCheckClearsARuleFilesEntryByRowsThatCoverIt: an entry kept in a rule

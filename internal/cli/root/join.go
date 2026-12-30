@@ -39,7 +39,13 @@ func (k kitSession) Encoded(doc []byte)  { k.s.encoded(doc) }
 func (k kitSession) Exit(code int) error { return exitErr(code) }
 
 func (k kitSession) End(e kit.Ending) int {
-	return k.s.reported(ending{word: e.Word, what: e.What, next: e.Next, steps: e.Steps, prose: e.Prose}, e.Lead...)
+	return k.s.reported(endingOf(e), e.Lead...)
+}
+
+// endingOf is a command package's ending as the old commands end, without its
+// lead blocks.
+func endingOf(e kit.Ending) ending {
+	return ending{word: e.Word, what: e.What, next: e.Next, steps: e.Steps, prose: e.Prose}
 }
 
 func (k kitSession) Line(argv []string) (string, error) { return k.s.line(argv) }

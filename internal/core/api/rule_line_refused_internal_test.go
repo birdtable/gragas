@@ -14,12 +14,16 @@ import (
 )
 
 // errRow is what a store says of a row a constraint refused: a table, no place.
-var errRow = fmt.Errorf("%w: %w", port.ErrRulebookRefused, rowUnplaced{})
+var errRow error = rowUnplaced{}
 
 type rowUnplaced struct{}
 
-func (rowUnplaced) Error() string        { return "a row of rules was not loaded" }
-func (rowUnplaced) Is(target error) bool { return target == port.ErrRowUnplaced }
+func (rowUnplaced) Error() string {
+	return port.ErrRulebookRefused.Error() + ": a row of rules was not loaded"
+}
+func (rowUnplaced) Is(target error) bool {
+	return target == port.ErrRulebookRefused || target == port.ErrRowUnplaced
+}
 
 // pickyStore refuses a load whose files hold bad, as a constraint of a filled
 // table does: with no file and no line. The stand-in store runs no constraint.

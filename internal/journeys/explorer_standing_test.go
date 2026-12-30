@@ -53,7 +53,7 @@ func standingPage(t *testing.T, dir string, env map[string]string) string {
 func TestExplorerShowsARecordedPassAsEnforced(t *testing.T) {
 	t.Parallel()
 	dir, env := standinBook(t, "true")
-	serveProof(t, dir, env["GRAGAS_CONFIG"], "BAD\n", func(args ...string) result { return run(t, dir, env, args...) })
+	serveOwnProof(t, dir, env["GRAGAS_CONFIG"], func(args ...string) result { return run(t, dir, env, args...) })
 	before := standingPage(t, dir, env)
 	ends(t, "prove", run(t, dir, env, "prove", "--apply"), 0, "done")
 	after := standingPage(t, dir, env)

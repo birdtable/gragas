@@ -26,7 +26,11 @@ func OldList() *Refused {
 }
 
 // CarryOldList is what a maintainer does with a list at OldWithdrawnPath.
-const CarryOldList = "write the list as " + WithdrawnPath + `, {"format":1,"withdrawn":[{"release":"1.2.3","reason":"one sentence","date":"2026-12-01"}]}, and delete ` + OldWithdrawnPath
+const CarryOldList = "write the list as " + CarriedList
+
+// CarriedList is CarryOldList after its first words: the file, its form, and
+// the old one deleted.
+const CarriedList = WithdrawnPath + `, {"format":1,"withdrawn":[{"release":"1.2.3","reason":"one sentence","date":"2026-12-01"}]}, and delete ` + OldWithdrawnPath
 
 // WithdrawnVersion is the version of the withdrawn list this engine reads.
 const WithdrawnVersion = 1
