@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas init` takes `--tags`, the tags of a project as `part:go,kind:cli`, in place of `--parts` and `--kinds`, and proposes each tag the files show. It is the whole list of each dimension it names: base parts not named are left out, and in a set up project a dimension not named stays as the pin has it.
+time: 2026-12-30T00:00:00Z

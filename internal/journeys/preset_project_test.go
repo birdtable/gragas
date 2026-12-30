@@ -33,12 +33,12 @@ func TestPresetStartsNoListInAProject(t *testing.T) {
 // initArgs sets a new project up on release r, with the yes to alex, who
 // publishes the one check releasable ships.
 func (s builtSource) initArgs(r builtRelease) []string {
-	return []string{"init", "--kind", "project", "--rulebook", r.name, "--from", s.bare, "--version", r.version, "--parts", "base", "--publisher", "alex"}
+	return []string{"init", "--kind", "project", "--rulebook", r.name, "--from", s.bare, "--version", r.version, "--tags", "part:base", "--publisher", "alex"}
 }
 
 // initGoArgs sets the project up to follow Go too, whose rules a build places.
 func (s builtSource) initGoArgs(r builtRelease) []string {
-	return append(s.initArgs(r), "--parts", "go")
+	return append(s.initArgs(r), "--tags", "part:go")
 }
 
 // noGoRuleForBaseAlone: a project that follows base alone is placed no Go rule,
@@ -143,7 +143,7 @@ func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
 	noGoRuleForBaseAlone(t, env, source, built)
 	dir := newFolder(t)
 	// a Go rule of the release is scoped to a kind, so the project names it
-	args := append(source.initGoArgs(built), "--kinds", "service")
+	args := append(source.initGoArgs(built), "--tags", "kind:service")
 	ends(t, "init with no yes", run(t, dir, env, args...), 6, placedPreset, "nothing was changed")
 	if _, err := os.Lstat(filepath.Join(dir, ".gragas")); err == nil {
 		t.Fatal("a plan wrote the project's folder")

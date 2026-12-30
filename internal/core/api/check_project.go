@@ -153,7 +153,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		named, _ := withReleased(absent, configs)
 		asked, others := ofOtherParts(rep.Book, units, sc, named, partsLook{
 			configured: configIn(repo), noPlugin: noPluginOf(locked, sc.by.installed),
-			signs: signsOf(rep.Book.Signs, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root)),
+			signs: signsOf(rep.Book.Signs, l.Folder, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root, l.Folder)),
 		})
 		gone = droppedEverywhere(everyTool(sc), sc, asked)
 		out.NotChecked = append(out.NotChecked, unopened...)

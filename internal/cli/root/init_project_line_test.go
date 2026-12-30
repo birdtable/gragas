@@ -106,7 +106,7 @@ func applyLine(t *testing.T, j *journalProcess) []string {
 // Risk: a person says yes to one release and gets another.
 func TestInitOfAProjectHoldsTheLineToApplyToTheReleasePlanned(t *testing.T) {
 	t.Parallel()
-	given := []string{"--rulebook", "demo", "--from", lineFrom, "--parts", "base"}
+	given := []string{"--rulebook", "demo", "--from", lineFrom, "--tags", "part:base"}
 	_, hash := releasedInit(t, nil)
 	for name, c := range map[string]struct{ args, answers []string }{
 		"no version and no hash": {args: given},
@@ -157,12 +157,12 @@ func TestInitOfAProjectSaysWhatWasAnsweredInTheLineToApply(t *testing.T) {
 		pin           string   // the pin by hand init replaces, "" for none
 		lacks         []string // the flags the line does not say
 	}{
-		"all asked":              {answers: []string{"demo", lineFrom, "1.0.0", "", "1, 2", "go,library"}},
-		"the hash answered":      {answers: []string{"demo", lineFrom, "1.0.0", hash, "1", "go"}},
-		"no kinds":               {answers: []string{"demo", lineFrom, "1.0.0", "", "1", ""}, lacks: []string{"--kinds"}},
-		"flags and answers":      {args: []string{"--rulebook", "demo", "--from", lineFrom, "--parts", "base"}, answers: []string{"1.0.0", "", "go"}},
-		"over a replaced pin":    {answers: []string{"1.0.0", "", "go"}, pin: hand, lacks: []string{"--rulebook", "--from", "--parts"}},
-		"the newest, not chosen": {args: []string{"--rulebook", "demo", "--from", lineFrom}, answers: []string{"", "", "1", "go"}},
+		"all asked":              {answers: []string{"demo", lineFrom, "1.0.0", "", "1, 2", "kind:go,kind:library"}},
+		"the hash answered":      {answers: []string{"demo", lineFrom, "1.0.0", hash, "1", "kind:go"}},
+		"no kinds":               {answers: []string{"demo", lineFrom, "1.0.0", "", "1", ""}, lacks: []string{"kind:"}},
+		"flags and answers":      {args: []string{"--rulebook", "demo", "--from", lineFrom, "--tags", "part:base"}, answers: []string{"1.0.0", ""}},
+		"over a replaced pin":    {answers: []string{"1.0.0", "", "kind:go"}, pin: hand, lacks: []string{"--rulebook", "--from"}},
+		"the newest, not chosen": {args: []string{"--rulebook", "demo", "--from", lineFrom}, answers: []string{"", "", "1", "kind:go"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -178,7 +178,7 @@ func TestInitOfAProjectSaysWhatWasAnsweredInTheLineToApply(t *testing.T) {
 				return j
 			}
 			line := applyLine(t, start(c.args, append(slices.Clone(c.answers), "n")...))
-			for _, flag := range []string{"--rulebook", "--from", "--version", "--content-hash", "--parts", "--kinds"} {
+			for _, flag := range []string{"--rulebook", "--from", "--version", "--content-hash", "--tags"} {
 				if got := slices.Contains(line, flag); got == slices.Contains(c.lacks, flag) {
 					t.Errorf("the line says %s: %t\n%q", flag, got, line)
 				}
@@ -204,7 +204,7 @@ func TestInitOfAProjectSaysWhatWasAnsweredInTheLineToApply(t *testing.T) {
 // Risk: agent files nobody asked for.
 func TestInitWithoutAgentsWritesNoAgentFile(t *testing.T) {
 	t.Parallel()
-	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--parts", "base", "--kinds", "go")
+	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--tags", "part:base")
 	line := applyLine(t, j)
 	made, _ := releasedInit(t, nil, line...)
 	module := []byte("harness module")
@@ -259,7 +259,7 @@ func seedCacheParent(j *journalProcess) {
 func TestInitReadsTheReleaseOfItsLinesByTheRunsOwnGit(t *testing.T) {
 	t.Parallel()
 	j, _ := releasedInit(t, shippedPlugins(t, []string{"standin@1.0.0"}, false),
-		"--rulebook", "demo", "--from", lineFrom, "--parts", "base", "--version", "1.0.0", "--tools", "standin")
+		"--rulebook", "demo", "--from", lineFrom, "--tags", "part:base", "--version", "1.0.0", "--tools", "standin")
 	j.p.World.Remote, j.p.World.Medium = NoRemote{}, NoMedium{}
 	// the release's lines; the line for the tool's own config waits for its
 	// build, so its setting's line, which may name another place, is not said

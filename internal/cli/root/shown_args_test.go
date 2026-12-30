@@ -22,7 +22,7 @@ import (
 func TestARunsRecordJudgesTheFromAddress(t *testing.T) {
 	t.Parallel()
 	const one, two, good = "kumquat", "parsnip", "ssh://git@host.example/r"
-	project := []string{"--kind", "project", "--rulebook", "demo", "--parts", "core", "--version", "1.0.0"}
+	project := []string{"--kind", "project", "--rulebook", "demo", "--tags", "part:core", "--version", "1.0.0"}
 	rulebook := []string{"--kind", "rulebook", "--name", "demo", "--owner", "team-a"}
 	lock := func(err error) func(p *Process) {
 		return func(p *Process) { p.World.Lock = refusingRunLock{err: fmt.Errorf("no: %w", err)} }

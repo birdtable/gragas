@@ -203,7 +203,7 @@ func TestInitPrintsTheCommitLineAndTheBeforeEditLine(t *testing.T) {
 	release := map[string]string{storedAt: storedRule, "history.jsonl": ""}
 	_, hash := releasedInit(t, release)
 	j, _ := releasedInit(t, release, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0",
-		"--content-hash", hash, "--parts", "base", "--apply")
+		"--content-hash", hash, "--tags", "part:base", "--apply")
 	module := []byte("harness module")
 	sum := seedPlugin(j, harnessManifest(module), module)
 	w := j.sc.out

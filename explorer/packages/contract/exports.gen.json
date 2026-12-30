@@ -486,6 +486,36 @@
     "summary": ""
   },
   {
+    "name": "TagsDocument",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": "Tags a project's files show (document)"
+  },
+  {
+    "name": "TagsDocumentUnitsSuggested",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "TagsDocumentUnits",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "TagsDocumentUnread",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "TagsDocumentUnseen",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "Binding",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",

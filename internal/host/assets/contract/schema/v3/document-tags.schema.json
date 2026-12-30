@@ -1,0 +1,189 @@
+{
+  "$id": "document-tags.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "the tags the files of a project show and its pin does not hold, as bare gragas tags writes them",
+  "properties": {
+    "contract": {
+      "$ref": "common.schema.json#/$defs/contract",
+      "x-decides": "which contract version's schema reads the document, and whether it is read or ends not ready on a newer major",
+      "x-introduced": "3.2"
+    },
+    "left_out": {
+      "description": "the folders of projects with a pin of their own, which are not looked into",
+      "items": {
+        "$ref": "common.schema.json#/$defs/text",
+        "x-decides": "which tags a person or an agent adds or removes",
+        "x-introduced": "3.2"
+      },
+      "type": "array",
+      "x-decides": "which tags a person or an agent adds or removes",
+      "x-introduced": "3.2"
+    },
+    "signs": {
+      "description": "how many signs the pinned rulebook has; at 0 no tag can be suggested, whatever the files show",
+      "minimum": 0,
+      "type": "integer",
+      "x-decides": "whether an empty list means the files show no further tag or that none can be looked for",
+      "x-introduced": "3.2"
+    },
+    "units": {
+      "description": "the folders whose files show a tag the pin does not hold",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "dir": {
+            "$ref": "common.schema.json#/$defs/text",
+            "description": "the folder, . the project's root",
+            "x-decides": "which tags a person or an agent adds or removes",
+            "x-introduced": "3.2"
+          },
+          "suggested": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "add": {
+                  "$ref": "common.schema.json#/$defs/textOrEmpty",
+                  "description": "the command that shows the addition and writes it, empty where the line cannot be repeated",
+                  "x-decides": "which tags a person or an agent adds or removes",
+                  "x-introduced": "3.2"
+                },
+                "dependency": {
+                  "anyOf": [
+                    {
+                      "$ref": "common.schema.json#/$defs/text"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "description": "absent where the file itself shows the tag, else the dependency its manifest names",
+                  "x-decides": "which tags a person or an agent adds or removes",
+                  "x-introduced": "3.2"
+                },
+                "file": {
+                  "$ref": "common.schema.json#/$defs/text",
+                  "description": "the first file it is seen by",
+                  "x-decides": "which tags a person or an agent adds or removes",
+                  "x-introduced": "3.2"
+                },
+                "more": {
+                  "description": "how many further files show it, absent where there is none",
+                  "anyOf": [
+                    {
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "x-decides": "which tags a person or an agent adds or removes",
+                  "x-introduced": "3.2"
+                },
+                "rules": {
+                  "description": "how many rules would begin to apply with the tag in the pin",
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-decides": "which tags a person or an agent adds or removes",
+                  "x-introduced": "3.2"
+                },
+                "tag": {
+                  "$ref": "common.schema.json#/$defs/text",
+                  "description": "the tag, written dimension:name",
+                  "x-decides": "which tags a person or an agent adds or removes",
+                  "x-introduced": "3.2"
+                }
+              },
+              "required": [
+                "tag",
+                "file",
+                "rules",
+                "add"
+              ],
+              "type": "object"
+            },
+            "type": "array",
+            "x-decides": "which tags a person or an agent adds or removes",
+            "x-introduced": "3.2"
+          }
+        },
+        "required": [
+          "dir",
+          "suggested"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "x-decides": "which tags a person or an agent adds or removes",
+      "x-introduced": "3.2"
+    },
+    "unread": {
+      "description": "what was not read, and why",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "$ref": "common.schema.json#/$defs/text",
+            "description": "the file, . the project",
+            "x-decides": "which tags a person or an agent adds or removes",
+            "x-introduced": "3.2"
+          },
+          "why": {
+            "$ref": "common.schema.json#/$defs/text",
+            "x-decides": "which tags a person or an agent adds or removes",
+            "x-introduced": "3.2"
+          }
+        },
+        "required": [
+          "path",
+          "why"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "x-decides": "which tags a person or an agent adds or removes",
+      "x-introduced": "3.2"
+    },
+    "unseen": {
+      "description": "empty whenever something is unread, since what was not read may show the tag",
+      "items": {
+        "additionalProperties": false,
+        "properties": {
+          "remove": {
+            "$ref": "common.schema.json#/$defs/textOrEmpty",
+            "description": "the command that removes it, empty where the line cannot be repeated",
+            "x-decides": "which tags a person or an agent adds or removes",
+            "x-introduced": "3.2"
+          },
+          "tag": {
+            "$ref": "common.schema.json#/$defs/text",
+            "description": "a tag of the pin with no sign left",
+            "x-decides": "which tags a person or an agent adds or removes",
+            "x-introduced": "3.2"
+          }
+        },
+        "required": [
+          "tag",
+          "remove"
+        ],
+        "type": "object"
+      },
+      "type": "array",
+      "x-decides": "which tags a person or an agent adds or removes",
+      "x-introduced": "3.2"
+    }
+  },
+  "required": [
+    "contract",
+    "units",
+    "unseen",
+    "unread",
+    "left_out",
+    "signs"
+  ],
+  "title": "Tags a project's files show (document)",
+  "type": "object"
+}

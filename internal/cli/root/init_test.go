@@ -107,7 +107,7 @@ func TestInitInARulebookOrAProjectIsNotReady(t *testing.T) {
 func TestInitOfAProjectNamesTheFlagItLacks(t *testing.T) {
 	t.Parallel()
 	const source = "https://example.test/demo.git"
-	full := map[string]string{"--rulebook": "demo", "--from": source, "--version": "1.0.0", "--parts": "core"}
+	full := map[string]string{"--rulebook": "demo", "--from": source, "--version": "1.0.0", "--tags": "part:core"}
 	for omit := range full {
 		args := []string{"--kind", "project"}
 		for flag, v := range full {
@@ -146,7 +146,7 @@ func TestInitOfAProjectNeverPrintsASecretInItsSource(t *testing.T) {
 		{"a percent in cmd", shell.Cmd, "https://u:hunter2%w@example.test/x"},
 	} {
 		j := initProcess(t, map[string]string{"a.txt": "x"}, "--kind", "project", "--rulebook", "demo", "--from", c.from,
-			"--version", "1.0.0", "--content-hash", "t2:"+strings.Repeat("ab", 32), "--parts", "core")
+			"--version", "1.0.0", "--content-hash", "t2:"+strings.Repeat("ab", 32), "--tags", "part:core")
 		j.p.Dialect = c.d
 		if code := j.run(); code != exit.Usage {
 			t.Errorf("%s: exit %d, want usage\n%s", c.name, code, j.told())
@@ -243,7 +243,7 @@ func TestInitOfAProjectPlansWithOneFetchAndWritesNothingUnderTheProject(t *testi
 	t.Parallel()
 	for name, hash := range map[string][]string{"a hash given": {"--content-hash", "t2:" + strings.Repeat("ab", 32)}, "no hash given": nil} {
 		j := initProcess(t, map[string]string{"a.txt": "x"}, append([]string{"--kind", "project", "--rulebook", "demo", "--from", "https://example.test/demo.git",
-			"--version", "1.0.0", "--parts", "core"}, hash...)...)
+			"--version", "1.0.0", "--tags", "part:core"}, hash...)...)
 		var fetches atomic.Int32
 		j.p.Config.CacheDir = fakeCache()
 		j.p.Remote = func(string) (port.Remote, error) { return NoRemote{}, nil }
@@ -298,7 +298,7 @@ func TestInitOfAProjectAtATerminalAsksOnlyWhatNoFlagGave(t *testing.T) {
 	j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"https://example.test/demo.git", "1.0.0", "t2:" + strings.Repeat("ab", 32), "core", ""}})
 	j.run()
 	asked := strings.Join(j.sc.out.Asked, "\n")
-	for _, flag := range []string{"--from", "--version", "--content-hash", "--parts", "--kinds"} {
+	for _, flag := range []string{"--from", "--version", "--content-hash", "--tags"} {
 		if !strings.Contains(asked, "("+flag+" answers it in a script)") {
 			t.Errorf("no question names %s:\n%s", flag, asked)
 		}

@@ -3,7 +3,6 @@ package coreapi
 import (
 	"errors"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 
@@ -32,12 +31,12 @@ func seenFor(got unitSigns, first *string) unitSigns {
 // manifestReader answers the dependencies of the manifest at p.
 type manifestReader func(p string) ([]project.Dependency, error)
 
-func readManifests(deps port.Dependencies, root model.Root) manifestReader {
+func readManifests(deps port.Dependencies, root model.Root, folder string) manifestReader {
 	return func(p string) ([]project.Dependency, error) {
 		if deps == nil {
 			return nil, errors.New("no reader of manifests is held")
 		}
-		got, err := project.Gather(deps, root, []string{p}, nil)
+		got, err := project.Gather(deps, root, folder, []string{p}, nil)
 		if err != nil {
 			return nil, fmt.Errorf("look for a part's sign: %w", err)
 		}
@@ -46,13 +45,12 @@ func readManifests(deps port.Dependencies, root model.Root) manifestReader {
 }
 
 // look adds to u what the file at p shows.
-func (u *unitSigns) look(signs []model.Sign, p string, read manifestReader) {
+func (u *unitSigns) look(signs []model.Sign, folder, p string, read manifestReader) {
 	deps, err := read(p)
 	if err != nil && u.unread == "" {
 		u.unread = "the manifest " + p + " could not be read: " + err.Error()
 	}
-	// the name alone too, so a sign counts in any folder of the unit
-	for _, s := range project.Seen(signs, []string{p, path.Base(p)}, deps) {
+	for _, s := range project.Seen(signs, folder, []string{p}, deps) {
 		if u.parts[s.Tag] == "" {
 			u.parts[s.Tag] = p
 		}
@@ -61,7 +59,7 @@ func (u *unitSigns) look(signs []model.Sign, p string, read manifestReader) {
 
 // signsOf looks in each unit once, when asked. A file is of the deepest unit
 // above it, and of none under a nested project.
-func signsOf(signs []model.Sign, tracked func() audit.TrackedFiles, units []unit, nested []string, read manifestReader) func(int) unitSigns {
+func signsOf(signs []model.Sign, folder string, tracked func() audit.TrackedFiles, units []unit, nested []string, read manifestReader) func(int) unitSigns {
 	seen := map[int]unitSigns{}
 	signs = project.SignsIn(signs, model.PartDimension)
 	return func(i int) unitSigns {
@@ -77,7 +75,7 @@ func signsOf(signs []model.Sign, tracked func() audit.TrackedFiles, units []unit
 			if unitOf(units, p) != i || slices.ContainsFunc(nested, func(d string) bool { return inFolder(p, d) }) {
 				continue
 			}
-			got.look(signs, p, read)
+			got.look(signs, folder, p, read)
 		}
 		seen[i] = got
 		return got

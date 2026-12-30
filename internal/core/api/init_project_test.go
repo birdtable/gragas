@@ -239,7 +239,7 @@ func TestProjectInitNamesTheFlagOfAFormThatIsWrong(t *testing.T) {
 		"--from":         func(f *coreapi.ProjectInit) { f.Source = "" },
 		"--version":      func(f *coreapi.ProjectInit) { f.Version = "v1" },
 		"--content-hash": func(f *coreapi.ProjectInit) { f.ContentHash = "sha256:" + strings.Repeat("a", 64) },
-		"--parts":        func(f *coreapi.ProjectInit) { f.Parts = nil },
+		"--tags":         func(f *coreapi.ProjectInit) { f.Parts = nil },
 	} {
 		g := f
 		edit(&g)

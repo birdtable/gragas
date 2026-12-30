@@ -103,7 +103,9 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if err != nil {
 		return nil, model.Plan{}, nil, err
 	}
-	pl.Sections = append(append(pl.Sections, summarySection(f, book, tools)), places...)
+	summary := summarySection(f, book, tools)
+	summary.Lines = append(summary.Lines, tagsBring(f, book, o.say)...)
+	pl.Sections = append(append(pl.Sections, summary), places...)
 	same, err := f.held(own, targets)
 	if err != nil {
 		return nil, model.Plan{}, nil, err

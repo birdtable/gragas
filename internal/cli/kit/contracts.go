@@ -10,6 +10,10 @@ import (
 // is the same word, and a test of the root holds them equal.
 const Writes = "writes"
 
+// Answers is the annotation of a command under a row whose --json document is
+// not the row's own: its value is that document's kind.
+const Answers = "answers"
+
 // WritesAlways is the annotation's value for a command that writes with no
 // --apply.
 const WritesAlways = "always"

@@ -26,7 +26,7 @@ func builtPin() string {
 // says.
 func unlocked(t *testing.T, files func() map[string]string) (*porttest.World, model.Root, coreapi.ProjectInit) {
 	t.Helper()
-	w, _, f := placingWorld(t, placingRelease(t))
+	w, _, f := placingWorld(t, placingReleaseOf(t, withKinds(t)))
 	f.Parts, f.Kinds = []string{"base", "std"}, []string{"library"}
 	return w, w.Seed("proj", files()), f
 }
@@ -135,10 +135,10 @@ func TestProjectInitRefusesAnAnswerABuiltPinDoesNotGive(t *testing.T) {
 		"another rulebook":          {func(f *coreapi.ProjectInit) { f.Rulebook = "elsewhere" }, "--rulebook"},
 		"another source":            {func(f *coreapi.ProjectInit) { f.Source = "https://example.test/elsewhere.git" }, "--from"},
 		"another version":           {func(f *coreapi.ProjectInit) { f.Version = "0.8.0" }, "--version"},
-		"a part fewer":              {func(f *coreapi.ProjectInit) { f.Parts = []string{"base"} }, "--parts"},
-		"a kind more":               {func(f *coreapi.ProjectInit) { f.Kinds = []string{"library", "service"} }, "--kinds"},
-		"no kind":                   {func(f *coreapi.ProjectInit) { f.Kinds = nil }, "--kinds"},
-		"two at once":               {func(f *coreapi.ProjectInit) { f.Version, f.Kinds = "0.8.0", nil }, "--version, --kinds"},
+		"a part fewer":              {func(f *coreapi.ProjectInit) { f.Parts = []string{"base"} }, "--tags"},
+		"a kind more":               {func(f *coreapi.ProjectInit) { f.Kinds = []string{"library", "service"} }, "--tags"},
+		"no kind named":             {func(f *coreapi.ProjectInit) { f.Kinds = nil }, ""},
+		"two at once":               {func(f *coreapi.ProjectInit) { f.Version, f.Kinds = "0.8.0", []string{"service"} }, "--version, --tags"},
 		"the same in another order": {func(f *coreapi.ProjectInit) { f.Parts = []string{"std", "base"} }, ""},
 		"no content hash":           {func(f *coreapi.ProjectInit) { f.ContentHash = "" }, ""},
 	} {

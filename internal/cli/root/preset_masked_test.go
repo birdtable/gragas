@@ -39,7 +39,7 @@ func presetBook(t *testing.T) *journalProcess {
 func presetPinned(t *testing.T) *journalProcess {
 	t.Helper()
 	const lock = ".gragas/lock.json"
-	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}
@@ -127,7 +127,7 @@ func presetShipped() map[string]string {
 func presetOwn(t *testing.T, files map[string]string) *journalProcess {
 	t.Helper()
 	const lock = ".gragas/lock.json"
-	j, _ := releasedInit(t, presetShipped(), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	j, _ := releasedInit(t, presetShipped(), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 	j.sc.out.ShipsBuilds(string(j.root), presetShipped())
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
@@ -204,7 +204,7 @@ func TestAFreshCopyIsNotAskedOfOverAListedLine(t *testing.T) {
 	t.Parallel()
 	const listed, at = "quuxzorb", ".gragas/presets/" + presetNamed + "/standin.conf"
 	const mine = "keep " + listed + "\n"
-	j, _ := releasedInit(t, presetShipped(), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	j, _ := releasedInit(t, presetShipped(), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 	j.sc.out.ShipsBuilds(string(j.root), presetShipped())
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())

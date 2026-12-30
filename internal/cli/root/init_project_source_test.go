@@ -54,7 +54,7 @@ func TestInitOfAProjectJudgesTheSourceBeforeAnyRead(t *testing.T) {
 		says          string
 	}{
 		"answered":                  {answers: []string{"demo", from, "1.0.0", "", "core", "go", "n"}, code: exit.Usage, says: refused},
-		"no version":                {args: []string{"--rulebook", "demo", "--from", from, "--parts", "core"}, code: exit.Usage, says: refused},
+		"no version":                {args: []string{"--rulebook", "demo", "--from", from, "--tags", "part:core"}, code: exit.Usage, says: refused},
 		"no version and no name":    {args: []string{"--from", from}, code: exit.Usage, says: refused},
 		"no version, at a terminal": {args: []string{"--from", from}, answers: []string{"demo", "1.0.0", "", "core", "go", "n"}, code: exit.Usage, says: refused},
 		"a pin by hand":             {files: hand, code: exit.NotReady, says: "already pinned"},
@@ -93,7 +93,7 @@ func TestInitOfAProjectJudgesTheSourceBeforeAnyRead(t *testing.T) {
 func TestInitWithNoVersionHidesAListedNameInARefusedHash(t *testing.T) {
 	t.Parallel()
 	hash := "t2:" + strings.Repeat("a", 66) + " zorbquux quux"
-	j := initProcess(t, nil, "--kind", "project", "--rulebook", "demo", "--from", "/src/demo", "--parts", "core", "--content-hash", hash)
+	j := initProcess(t, nil, "--kind", "project", "--rulebook", "demo", "--from", "/src/demo", "--tags", "part:core", "--content-hash", hash)
 	var asked atomic.Int32
 	j.p.Config.CacheDir = fakeCache()
 	j.p.Remote = func(string) (port.Remote, error) { return NoRemote{}, nil }
@@ -117,7 +117,7 @@ func TestInitOfAProjectHidesALoginAndAListedNameInAListingError(t *testing.T) {
 	for name, answers := range map[string][]string{"off a terminal": nil, "at a terminal": {"1.0.0", "", "n"}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			j := initProcess(t, nil, "--kind", "project", "--rulebook", "demo", "--from", "https://example.test/demo.git", "--parts", "core", "--kinds", "go")
+			j := initProcess(t, nil, "--kind", "project", "--rulebook", "demo", "--from", "https://example.test/demo.git", "--tags", "part:core,kind:go")
 			j.p.Config.CacheDir = fakeCache()
 			j.p.Remote = func(string) (port.Remote, error) { return NoRemote{}, nil }
 			j.p.Medium = func(string) (port.Medium, error) {
@@ -197,7 +197,7 @@ func TestInitOfAProjectSaysWhyAnSSHSourceNeedsItsVersionNamed(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			j := initProcess(t, nil, "--kind", "project", "--rulebook", "demo", "--from", c.from, "--parts", "core", "--kinds", "go")
+			j := initProcess(t, nil, "--kind", "project", "--rulebook", "demo", "--from", c.from, "--tags", "part:core,kind:go")
 			j.p.Config.CacheDir = fakeCache()
 			j.p.Remote = func(string) (port.Remote, error) { return NoRemote{}, nil }
 			j.p.Medium = func(string) (port.Medium, error) { return unlisted{Medium: NoMedium{}, err: c.err}, nil }
@@ -261,7 +261,7 @@ func TestInitOfAProjectJudgesItsAddressFirst(t *testing.T) {
 		} {
 			t.Run(name+"/"+how, func(t *testing.T) {
 				t.Parallel()
-				j := initProcess(t, nil, append([]string{"--kind", "project", "--rulebook", "demo", "--from", from, "--parts", "core"}, more...)...)
+				j := initProcess(t, nil, append([]string{"--kind", "project", "--rulebook", "demo", "--from", from, "--tags", "part:core"}, more...)...)
 				var asked atomic.Int32
 				j.p.Config.CacheDir = fakeCache()
 				j.p.Remote = func(string) (port.Remote, error) { return NoRemote{}, nil }

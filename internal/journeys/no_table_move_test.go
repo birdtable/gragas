@@ -23,7 +23,7 @@ const (
 // TestAProjectOnAReleaseWithNoRulebookIsMovedByTheStepsItIsTold: a project
 // with no files for agents, pinned on a release that holds no rulebook.json,
 // takes the lock out, keeps the pin and runs init with a newer release, its
-// parts and no --kinds, as it has none. Each gragas line is run first without
+// parts and no kind tag, as it has none. Each gragas line is run first without
 // --apply and then as its plan gives it. check ends not ready before, and done
 // after. Risk: a project told to delete its lock by steps that then refuse its
 // pin.
@@ -34,7 +34,7 @@ func TestAProjectOnAReleaseWithNoRulebookIsMovedByTheStepsItIsTold(t *testing.T)
 	ontoNoTable(t, source, first, dir)
 
 	takeOutTheLock(t, dir)
-	asPlanned(t, dir, env, "init of the newer release", "init", "--version", next.version, "--parts", "base")
+	asPlanned(t, dir, env, "init of the newer release", "init", "--version", next.version, "--tags", "part:base")
 
 	onRelease(t, dir, next)
 	checked(t, dir, env, "after the move")
@@ -65,7 +65,7 @@ func TestAProjectWithAHarnessIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold(
 		t.Errorf("init --no-agents left the index: %v", err)
 	}
 	takeOutTheLock(t, dir)
-	asPlanned(t, dir, env, "init of the newer release", "init", "--version", next.version, "--parts", "base")
+	asPlanned(t, dir, env, "init of the newer release", "init", "--version", next.version, "--tags", "part:base")
 	asPlanned(t, dir, env, "init --agents again", "init", "--agents", moveHarness)
 
 	onRelease(t, dir, next)
@@ -100,7 +100,7 @@ func TestAProjectWithAPlacedPresetIsMovedOffAReleaseWithNoRulebookByTheStepsItIs
 	ontoNoTable(t, source, first, dir)
 
 	takeOutTheLock(t, dir)
-	args := []string{"init", "--version", next.version, "--parts", "base,go"}
+	args := []string{"init", "--version", next.version, "--tags", "part:base,part:go"}
 	write(t, dir, placedPreset, first.files[releasedPreset]+"# mine\n")
 	before := filesBelow(t, dir)
 	ends(t, "init over the placed preset", run(t, dir, env, append(slices.Clone(args), "--apply")...), 5, placedPreset, "gragas did not place it", "# mine")

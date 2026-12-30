@@ -98,7 +98,7 @@ func initOnRelease(t *testing.T, versions, version string) (string, int, string)
 	}
 	try := func(hash string) (int, string) {
 		return ranOver(t.Context(), t, cfg, dir, hoststore.New(storeFiles(), nil, coreapi.StoreFill()...), "init", "--kind", "project", "--rulebook", "my-rules", "--from", filepath.ToSlash(versions),
-			"--version", version, "--content-hash", hash, "--parts", "base", "--publisher", "me", "--apply")
+			"--version", version, "--content-hash", hash, "--tags", "part:base", "--publisher", "me", "--apply")
 	}
 	// a folder states no fingerprint: the refusal of a wrong one names the folder's
 	wrong := "t2:" + strings.Repeat("0", 64)

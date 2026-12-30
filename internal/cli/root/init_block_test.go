@@ -27,7 +27,7 @@ const (
 // config may load code, and data, whose config loads none.
 func blockInit(t *testing.T, tools string, args ...string) *journalProcess {
 	t.Helper()
-	j, _ := releasedInit(t, blockTree(t), append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--tools", tools}, args...)...)
+	j, _ := releasedInit(t, blockTree(t), append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--tools", tools}, args...)...)
 	j.p.Config.SettingsFile = blockSettings
 	j.sc.out.ShipsBuilds(string(j.root), blockTree(t))
 	return j

@@ -61,7 +61,7 @@ func TestASkipAndAnOwnFileHoldThroughUpgradeAndAFreshCopy(t *testing.T) {
 	source := newPlacingSource(t, env)
 	first := source.release(t, "")
 	dir := newFolder(t)
-	ends(t, "init", run(t, dir, env, append(source.initGoArgs(first), "--kinds", "service", "--apply")...), 0, "done")
+	ends(t, "init", run(t, dir, env, append(source.initGoArgs(first), "--tags", "kind:service", "--apply")...), 0, "done")
 	skipping(t, dir, "base.errors.1")
 	put(t, dir, map[string]string{"internal/legacy/old.go": "package legacy\n"})
 	const own = "# a line of my own\nmyown\n"

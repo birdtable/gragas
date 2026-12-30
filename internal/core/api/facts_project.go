@@ -76,7 +76,7 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 	if err != nil {
 		return loadedFacts{}, fmt.Errorf("facts: %w", err)
 	}
-	all, err := project.Gather(p.Dependencies, l.Root, paths, nil)
+	all, err := project.Gather(p.Dependencies, l.Root, l.Folder, paths, nil)
 	if err != nil {
 		return loadedFacts{}, fmt.Errorf("facts: %w", err)
 	}

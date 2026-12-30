@@ -257,7 +257,7 @@ func releasedBookAt(t *testing.T) (dir string, env map[string]string, releases s
 	gitIn(t, bare, env, "fetch", "-q", book, ref+":"+ref)
 	dir = newFolder(t)
 	ends(t, "init from the release", run(t, dir, env, "init", "--kind", "project", "--rulebook", made.Name,
-		"--from", bare, "--version", made.Version, "--parts", "go", "--apply"), 0, "done")
+		"--from", bare, "--version", made.Version, "--tags", "part:go", "--apply"), 0, "done")
 	releases = t.TempDir()
 	if err := os.CopyFS(filepath.Join(releases, made.Version), os.DirFS(folder)); err != nil {
 		t.Fatal(err)

@@ -218,6 +218,10 @@ func commandProblem(reg map[string][]string, line string) string {
 	if !ok {
 		return words[0] + " is not a command"
 	}
+	// bare tags suggests tags, so the group alone is a command too
+	if len(words) == 1 && words[0] == "tags" && len(verbs) > 0 {
+		return ""
+	}
 	if len(verbs) > 0 {
 		if len(words) == 1 || !slices.Contains(verbs, words[1]) {
 			return "gragas " + words[0] + " takes one of " + strings.Join(verbs, ", ")

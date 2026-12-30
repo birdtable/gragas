@@ -66,7 +66,7 @@ func TestTheJourneyOfAProjectWithTheFiveServedToolsEndsDone(t *testing.T) {
 	for name, installed := range map[string]bool{"with no package installed": false, "with the release's package installed": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			j, _ := releasedInit(t, maps.Clone(ship), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base")
+			j, _ := releasedInit(t, maps.Clone(ship), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base")
 			w := j.sc.out
 			// one package below, so that a file of each package is asked for
 			pkg := map[string]string{"apps/web/.gragas/manifest.json": "{\"format\":1,\"parts\":[\"base\"]}\n"}

@@ -25,7 +25,7 @@ func unlistedPin(source string) string {
 
 // anewInit is the line project.PinAnew's words come to for unlistedPin and hash.
 func anewInit(hash string) []string {
-	return []string{"init", "--kind", "project", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--content-hash", hash, "--apply"}
+	return []string{"init", "--kind", "project", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--content-hash", hash, "--apply"}
 }
 
 // anewProject is a project set up on release 1.0.0, whose pin and lock are then
@@ -33,7 +33,7 @@ func anewInit(hash string) []string {
 // made and the release's fingerprint too.
 func anewProject(t *testing.T, pin string, more map[string]string) (j *journalProcess, lock, hash string) {
 	t.Helper()
-	j, hash = releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	j, hash = releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}

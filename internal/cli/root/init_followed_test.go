@@ -16,7 +16,7 @@ import (
 // Risk: a new user's first init stops, though a release they can use is there.
 func TestInitTakesTheNewestReleaseThisGragasFollows(t *testing.T) {
 	t.Parallel()
-	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--parts", "base")
+	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--tags", "part:base")
 	j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", newerTables())
 	code := j.run()
 	said := j.told() + sayOf(j)
@@ -44,7 +44,7 @@ func TestInitStaysOnTheReleaseNamed(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			args := append([]string{"--rulebook", "demo", "--from", lineFrom, "--parts", "base"}, c.args...)
+			args := append([]string{"--rulebook", "demo", "--from", lineFrom, "--tags", "part:base"}, c.args...)
 			var j *journalProcess
 			if c.all {
 				j = initProcess(t, nil, append([]string{"--kind", "project"}, args...)...)
@@ -72,7 +72,7 @@ func TestInitStaysOnTheReleaseNamed(t *testing.T) {
 // Risk: a person who is asked stops where the flags would have gone on.
 func TestInitThatAsksForTheRulebookFollowsToo(t *testing.T) {
 	t.Parallel()
-	j, _ := releasedInit(t, nil, "--from", lineFrom, "--parts", "base", "--kinds", "go")
+	j, _ := releasedInit(t, nil, "--from", lineFrom, "--tags", "part:base")
 	j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", newerTables())
 	j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"demo", "", ""}})
 	code := j.run()
@@ -90,7 +90,7 @@ func TestInitThatAsksForTheRulebookFollowsToo(t *testing.T) {
 // follows that one.
 func TestInitStepsDownFromTheListsVersionAlone(t *testing.T) {
 	t.Parallel()
-	j, _ := releasedInit(t, nil, "--parts", "base", "--kinds", "go")
+	j, _ := releasedInit(t, nil, "--tags", "part:base")
 	j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.0.0", "demo", newerTables())
 	j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", map[string]string{rulebookFile: releaseFile(demoBundle(t))})
 	j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"demo", lineFrom, "1.0.0", ""}})

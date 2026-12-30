@@ -115,6 +115,9 @@ func (f ProjectInit) movedLines(was model.LockRecord) []string {
 		return nil
 	}
 	lines := []string{"its parts were " + strings.Join(f.moved.Parts(), ", ")}
+	if stay := without(f.tags(), model.DeclaredTags(f.Parts, nil)); len(stay) > 0 {
+		lines = append(lines, "its other tags stay: "+strings.Join(stay, ", "))
+	}
 	if len(f.gone) > 0 {
 		lines = append(lines, "the new parts no longer have "+strings.Join(ShownPieces(f.gone, f.gone), ", ")+": their hook and CI lines, and their files below .gragas/presets, are yours to take out")
 	}

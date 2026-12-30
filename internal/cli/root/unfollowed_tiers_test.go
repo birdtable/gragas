@@ -36,7 +36,7 @@ func TestCheckEndsOnATierFindingOnlyWhereItsRuleIsFollowed(t *testing.T) {
 				coreapi.ReadersFile:      readFile(t, "../../host/assets/audit/readers.json"),
 				coreapi.TiersFile:        c.table,
 			})
-			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 			j.sc.out.Seed(filepath.FromSlash("/"), nil)
 			j.run()
 			j.sc.out.Seed(".", map[string]string{

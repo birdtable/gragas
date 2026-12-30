@@ -1,13 +1,17 @@
-// Package tags is the tags command: add and remove change the tags of a
-// project's pin, a plan shown first and written only with --apply. It lives in
+// Package tags is the tags command: bare, it suggests the tags the project's
+// files show; add and remove change the tags of the project's pin, a plan shown
+// first and written only with --apply. It lives in
 // a package of its own below internal/cli/cmd; the root joins it from the
 // generated join_gen.go.
 package tags
 
 import (
+	"errors"
+
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -19,20 +23,21 @@ const Order = 234
 func Row() kit.Command {
 	return kit.Command{
 		Name: "tags", Then: []string{"add", "remove"}, Order: Order, Spec: true, Context: kit.InProject, Ends: kit.EndsPlan, State: kit.Built,
-		Summary: "Add or remove a tag of the project's pin",
+		Summary: "Suggest, add or remove a tag of the project's pin",
 		Examples: [2]kit.Example{
 			{Line: "gragas tags add <tag>", Does: "show the rules that would begin to apply"},
 			{Line: "gragas tags remove <tag> --apply", Does: "take it out of the pin"},
 		},
 		Writes:   []string{".gragas/pin.json", ".gragas/presets/<tool>/ files and lock.json where a part tag changes"},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
-		JSONKind: "plan",
+		JSONKind: "tags",
 	}
 }
 
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
-	c := &cobra.Command{Use: "tags", Short: Row().Summary, Args: cobra.NoArgs}
+	c := &cobra.Command{Use: "tags", Short: Row().Summary, Args: cobra.NoArgs, Long: long}
+	c.RunE = func(cmd *cobra.Command, _ []string) error { return s.Exit(suggest(cmd, s)) }
 	c.AddCommand(
 		change(s, false, "add <tag>", "Add a tag to the project's pin", `Put one tag of the rulebook, written dimension:name as the pin
 writes it, into tags in .gragas/pin.json. Every other byte of the pin
@@ -61,13 +66,48 @@ writes the files that release places, as gragas preset does.
 	return c
 }
 
+const long = `Suggest the tags the project's files show and the pin does not hold.
+Each is said with the folder, the file or dependency it is seen by and
+how many rules would begin to apply, with the line that adds it. A tag
+is for the whole project. A tag of the pin that nothing shows any more
+is named too. A project with a pin of its own below this one is left
+out and named. Nothing is written.
+
+  gragas tags
+  gragas tags --json`
+
+// suggest says the lines of bare tags above the closing word.
+func suggest(cmd *cobra.Command, s kit.Session) int {
+	found, err := s.TagSuggestions(cmd.Context())
+	switch {
+	case errors.Is(err, coreapi.ErrNotReady):
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: "gragas status"})
+	case err != nil:
+		return s.End(kit.Ending{Word: model.Failed, What: "no tag could be suggested: " + err.Error(), Steps: model.StepsOf(err)})
+	}
+	if s.JSON() {
+		doc, err := coreapi.TagsDocument(found)
+		if err != nil {
+			return s.End(kit.Ending{Word: model.Failed, What: "no tag could be suggested: " + err.Error()})
+		}
+		s.Encoded(doc)
+		return s.End(kit.Ending{Word: model.Done, What: "nothing was written"})
+	}
+	lines := said(found)
+	lead := make([]model.Block, len(lines))
+	for i, l := range lines {
+		lead[i] = model.Note{Text: l}
+	}
+	return s.End(kit.Ending{Word: model.Done, What: "nothing was written", Lead: lead})
+}
+
 func change(s kit.Session, remove bool, use, short, long string) *cobra.Command {
 	c := &cobra.Command{
 		Use:         use,
 		Short:       short,
 		Long:        long,
 		Args:        cobra.ExactArgs(1),
-		Annotations: map[string]string{"writes": "with --apply"},
+		Annotations: map[string]string{kit.Writes: "with --apply", kit.Answers: "plan"},
 	}
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		return s.Exit(s.Tags(cmd.Context(), cmd, args[0], remove))

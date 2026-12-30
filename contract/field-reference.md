@@ -173,6 +173,29 @@ Holds: [entity-proposal](#entity-proposal).
 | runs[].tool.driver.version |  | 1.0 | `null` | its version, written only when it is a semantic version ([shown](fixture/sarif.json)) |
 | version |  | 1.0 | required | the SARIF version the engine writes ([shown](fixture/sarif.json)) |
 
+## document-tags
+
+| Field | Type | Since | Default | Derivation |
+|---|---|---|---|---|
+| contract | contract | 3.2 | required | the version of the contract the document is written in ([shown](fixture/tags.json)) |
+| left_out | array | 3.2 | required | the folders of projects with a pin of their own ([shown](fixture/tags.json)) |
+| signs | integer | 3.2 | required | how many signs the pinned rulebook has ([shown](fixture/tags.json)) |
+| units | array | 3.2 | required | the folders whose files show a tag the pin does not hold ([shown](fixture/tags.json)) |
+| units[].dir | text | 3.2 | required | the folder; . the project's root ([shown](fixture/tags.json)) |
+| units[].suggested | array | 3.2 | required | the tags its files show ([shown](fixture/tags.json)) |
+| units[].suggested[].add | textOrEmpty | 3.2 | required | the command that adds it ([shown](fixture/tags.json)) |
+| units[].suggested[].dependency |  | 3.2 | `null` | the dependency a manifest names, where one shows the tag ([shown](fixture/tags.json)) |
+| units[].suggested[].file | text | 3.2 | required | the first file it is seen by ([shown](fixture/tags.json)) |
+| units[].suggested[].more | integer | 3.2 | `null` | how many further files show it ([shown](fixture/tags.json)) |
+| units[].suggested[].rules | integer | 3.2 | required | how many rules would begin to apply ([shown](fixture/tags.json)) |
+| units[].suggested[].tag | text | 3.2 | required | the tag, as dimension:name ([shown](fixture/tags.json)) |
+| unread | array | 3.2 | required | what was not read ([shown](fixture/tags.json)) |
+| unread[].path | text | 3.2 | required | the file ([shown](fixture/tags.json)) |
+| unread[].why | text | 3.2 | required | why it was not read ([shown](fixture/tags.json)) |
+| unseen | array | 3.2 | required | the tags of the pin with no sign left ([shown](fixture/tags.json)) |
+| unseen[].remove | textOrEmpty | 3.2 | required | the command that removes it ([shown](fixture/tags.json)) |
+| unseen[].tag | text | 3.2 | required | the tag ([shown](fixture/tags.json)) |
+
 ## entity-binding
 
 Holds: [entity-proof-result](#entity-proof-result).

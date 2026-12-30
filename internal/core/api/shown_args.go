@@ -45,7 +45,7 @@ func ShownArgs(args []string) (shown []string, left bool) {
 // its commas, and -1 for any other. An address runs to the end of the list, as its
 // login may hold a comma, and a piece may stand in quotes.
 func listAt(flag, list string) int {
-	if flag != "--parts" && flag != "--kinds" && flag != "--tools" {
+	if flag != "--tags" && flag != "--tools" {
 		return -1
 	}
 	for at := 0; ; {

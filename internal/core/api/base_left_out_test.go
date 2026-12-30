@@ -8,7 +8,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// TestBasePartsLeftOutAreNamed: --parts is the whole list, so init's plan and
+// TestBasePartsLeftOutAreNamed: --tags is the whole list, so init's plan and
 // check say which base parts the pin does not follow, and nothing where it
 // follows them all. It is said, and no end word changes.
 // Planted failure: the project loses the rules every project follows and is

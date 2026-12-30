@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`check`, `tags` and `query` give one answer on whether a tag's sign fits a file: by the file's path from the pin's folder, or by its bare name. A file outside the pin's folder fits none, and no manifest there is read, so one that cannot be read there is neither named by `check` nor stops `query`."
+time: 2026-12-28T13:25:00.000000000Z

@@ -104,7 +104,7 @@ func runOver(j *journalProcess, args []string) (code int, said string) {
 // a plugin of the tool that part binds, which nobody approved.
 func project(t *testing.T) *journalProcess {
 	t.Helper()
-	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "std", "--apply")
+	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:std", "--apply")
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}

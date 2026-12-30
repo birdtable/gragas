@@ -100,7 +100,7 @@ func TestAListWithARefusedLineStopsACommandBeforeItSaysAName(t *testing.T) {
 		"demo\n\\p{L}quux\n":    "line 2 of the names file cannot be read",
 		"demo\n(?i)zorbquux\n":  "line 2 of the names file sets a flag",
 	} {
-		j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+		j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 		if code := j.run(); code != exit.Done {
 			t.Fatalf("init ends %d\n%s", code, j.told())
 		}
@@ -152,7 +152,7 @@ func TestInitOverAToolsPluginNotApprovedSaysNoListedName(t *testing.T) {
 				`"targets":["source"],"provides":["entries","build"],"build":{"names":["standin.conf"],"inputs":["standin.conf"],"mark":false,"own":"project.json"},"delivery":"place","extends":false,"warning":false,"place":["standin.conf"],` +
 				`"setting":{"file":"standin.conf","argv":["--config","{file}"]},"programs":[{"id":"` + tool + `","path":"bin/standin","version_argv":["--version"],"versions":">=1.0.0 <2.0.0"}],` +
 				`"wasm":"` + digest.Prefixed([]byte(mod)) + `"}` + "\n",
-		}, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base"}, args...)...)
+		}, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base"}, args...)...)
 		j.sc.out.Seed(".", map[string]string{".gragas/presets/" + tool + "/project.json": "{}\n"})
 		p := porttest.NewStandinPlugin()
 		p.Facts.Name, p.Facts.Tool, p.OpenErr = tool, tool, port.ErrNotApproved

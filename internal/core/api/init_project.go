@@ -33,8 +33,9 @@ type ProjectInit struct {
 	Source string
 	// Version and ContentHash name the release, as a pin does.
 	Version, ContentHash string
-	// Parts and Kinds are what the pin declares.
-	Parts, Kinds []string
+	// Parts, Kinds and Others are the tags the pin declares: the slugs of its
+	// parts and of its kinds, and its tags of other dimensions as written.
+	Parts, Kinds, Others []string
 	// Places is what the project names, as a places file holds it, nil for
 	// none: a pin replaced then keeps its own.
 	Places map[string]any
@@ -78,6 +79,8 @@ type ProjectInit struct {
 	// say hides what the names list holds in the drawn form of a line that cuts
 	// a word; nil draws it as it is. Nothing written or digested goes through it.
 	say func(string) string
+	// line makes the lines a refusal of a move names.
+	line LineMaker
 	// row is the lock's gragas row and rowLines what the plan says of it.
 	row      model.LockGragas
 	rowLines []string
@@ -155,11 +158,11 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if f.pinWas, err = writablePin(p.Tree, root, say); err != nil {
 			return model.Plan{}, err
 		}
+		f.say, f.line = say, l.Line
 		f, err := f.overPin(ctx, p, root)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
 		}
-		f.say = say
 		f, got, err := f.reading(ctx, p)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)

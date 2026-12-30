@@ -223,8 +223,8 @@ type ProjectWiring struct {
 	// FromRules are the tools the rules of the parts and kinds chose, where
 	// --tools named none.
 	FromRules []string `json:"from_rules,omitempty"`
-	// Proposed say the parts the tracked files propose where --parts named none
-	// and nobody could be asked: each part and what it was seen by.
+	// Proposed say the tags the tracked files propose where --tags named none
+	// and nobody could be asked: each tag and what it was seen by.
 	Proposed []string `json:"proposed,omitempty"`
 	// Remove are the lines of an older init that the project's hooks still
 	// hold.

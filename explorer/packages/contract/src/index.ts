@@ -9,6 +9,7 @@ export * from "./document-proposal.gen.js";
 export * from "./document-rendering-manifest.gen.js";
 export * from "./document-rules.gen.js";
 export * from "./document-sarif.gen.js";
+export * from "./document-tags.gen.js";
 export * from "./entity-binding.gen.js";
 export * from "./entity-changelog-entry.gen.js";
 export * from "./entity-checker-code.gen.js";

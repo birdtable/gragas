@@ -45,6 +45,7 @@ const contractModules = [
   "document-rendering-manifest.gen",
   "document-rules.gen",
   "document-sarif.gen",
+  "document-tags.gen",
   "documents",
   "entity-binding.gen",
   "entity-changelog-entry.gen",

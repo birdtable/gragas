@@ -43,7 +43,7 @@ func lockedFiles(t *testing.T, w *porttest.World, root model.Root, text string) 
 func TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt(t *testing.T) {
 	t.Parallel()
 	const lock = ".gragas/lock.json"
-	set := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply"}
+	set := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply"}
 	planted := map[string]string{"planted.yaml": "x: 1\n"}
 	for how, c := range map[string]struct {
 		bumped     bool // whether the pin names 1.1.0, past the lock

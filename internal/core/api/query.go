@@ -204,8 +204,13 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 		// A query that cannot be run says so first, whatever a package declares.
 		if q.Rules {
 			// the notes stand in front of what a hook prints, so the rules are cut with them there
+			var more []string
+			more, err = unchosenNotes(ctx, p, unchosen{l: l, ask: ask, rb: facts.rb, files: files, say: maskedShown(names)})
+			nested = append(nested, more...)
 			base := model.QueryAnswer{Dir: dir, Release: l.Pin.Version, SourceUnasked: l.Unasked, Nested: append(slices.Clip(nested), newNote(absent, rel, q.Files)...)}
-			a, err = ruled(ctx, p.Assets, facts, own, filesAsk{q: q, files: files, names: names, base: base})
+			if err == nil {
+				a, err = ruled(ctx, p.Assets, facts, own, filesAsk{q: q, files: files, names: names, base: base})
+			}
 		} else {
 			a, err = guarded(ctx, facts.rb, own, namedAsk{q: q, name: name, files: files, names: names}, func(a model.QueryAnswer) (model.QueryAnswer, error) {
 				return judged(ctx, p.Store, facts, q, files, a)
@@ -218,19 +223,6 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 		err = saidIfRead(ctx, p.Store, q, files, unheld, &a)
 	}
 	return closed(facts.rb, a, err)
-}
-
-// projectFS reads the files of the project in folder below root.
-func projectFS(tree port.Tree, root model.Root, folder string) (fs.FS, error) {
-	repo, err := tree.FS(root)
-	if err != nil || folder == "" || folder == "." {
-		return repo, err
-	}
-	sub, err := fs.Sub(repo, folder)
-	if err != nil {
-		return nil, fmt.Errorf("read the project's folder %s: %w", folder, err)
-	}
-	return sub, nil
 }
 
 // onDisk are those of files, paths from the project's folder, that are on disk.

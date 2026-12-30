@@ -31,12 +31,12 @@ func TestInitsLineToApplyIsNotGivenWithAListedName(t *testing.T) {
 		}, "gragas init --kind rulebook --name demo --owner team-a", "team-a"},
 		"a project": {func(t *testing.T) *journalProcess {
 			t.Helper()
-			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--content-hash", hash, "--parts", "base")
+			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--content-hash", hash, "--tags", "part:base")
 			return j
 		}, "gragas init --kind project --content-hash " + hash, "base"},
 		"a project, its hash not given": {func(t *testing.T) *journalProcess {
 			t.Helper()
-			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base")
+			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base")
 			return j
 		}, "gragas init --kind project --content-hash " + hash, hash},
 		"a harness in": {func(t *testing.T) *journalProcess {
@@ -101,7 +101,7 @@ func TestInitsRefusalOfAReleaseHidesAListedName(t *testing.T) {
 		} {
 			t.Run(name+", "+under, func(t *testing.T) {
 				t.Parallel()
-				j, _ := releasedInit(t, c.tree, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply"}, c.args...)...)
+				j, _ := releasedInit(t, c.tree, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply"}, c.args...)...)
 				if l.list != "" {
 					j.p.Config.NamesFile = filepath.Join(t.TempDir(), "names")
 					j.sc.out.SeedOutside(j.p.Config.NamesFile, l.list)

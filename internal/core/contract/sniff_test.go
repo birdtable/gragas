@@ -20,6 +20,7 @@ func TestSniffKindTellsEachGoldenFromItsOneField(t *testing.T) {
 		"grid.json": contract.Grid, "rendering-manifest.json": contract.RenderingManifest,
 		"holds.json": contract.Holds,
 		"rules.json": contract.Rules,
+		"tags.json":  contract.Tags,
 	} {
 		doc, err := os.ReadFile(filepath.Join("..", "..", "..", "contract", "fixture", name))
 		if err != nil {

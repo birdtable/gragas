@@ -113,7 +113,7 @@ func TestAWiringLineTheMaskWouldChangeIsNotGiven(t *testing.T) {
 	t.Parallel()
 	const list = "/work/private/list.txt"
 	for _, more := range [][]string{nil, {"--json"}} {
-		args := append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base"}, more...)
+		args := append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base"}, more...)
 		j, _ := releasedInit(t, nil, args...)
 		j.sc.out.SeedOutside(list, "\\bcheck\\b\n")
 		j.p.Config.NamesFile = list
@@ -196,7 +196,7 @@ func TestInitPrintsNoLineOfAnUnapprovedPlugin(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--tools", "unsure"}, c.more...)...)
+			j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--tools", "unsure"}, c.more...)...)
 			p := porttest.NewStandinPlugin()
 			p.Facts.Name, p.Facts.Tool, p.OpenErr = "unsure", "unsure", port.ErrNotApproved
 			j.sc.out.PluginsOf().Install(string(j.root), model.PluginRef{Name: "unsure", Version: "1.0.0"}, p)
@@ -241,7 +241,7 @@ func TestInitNamesTheToolsItsListLeavesOut(t *testing.T) {
 		"the tool named":     {tools: []string{"--tools", used}},
 		"no list":            {},
 	} {
-		j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "std"}, c.tools...)...)
+		j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:std"}, c.tools...)...)
 		j.run()
 		if told := j.told() + sayOf(j); strings.Count(told, said) != c.times || strings.Count(told, "--tools leaves out") != c.times {
 			t.Errorf("%s: want the line %d times:\n%s", name, c.times, told)

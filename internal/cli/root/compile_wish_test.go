@@ -107,7 +107,7 @@ func TestAProjectsCheckAndBuildsAskForTheCompiler(t *testing.T) {
 	for name, c := range rows {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "std", "--apply")
+			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:std", "--apply")
 			j.sc.out.Seed(filepath.FromSlash("/"), nil)
 			j.run()
 			j.sc.out.SeedBundles(".", nil)

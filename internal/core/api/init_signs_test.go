@@ -85,19 +85,19 @@ func TestSeeOtherTagsSaysWhatTheTrackedFilesShow(t *testing.T) {
 	deps := manifests{"web/package.json": {"express"}}
 	want := []string{
 		"read the dependencies of bad/package.json: bad/package.json: not a package.json; no tag is proposed from it",
-		"proposed: cli, seen in cmd/main.go and 1 more",
-		"proposed: service, seen in web/package.json (depends on express)",
+		"proposed: kind:cli, seen in cmd/main.go and 1 more",
+		"proposed: kind:service, seen in web/package.json (depends on express)",
 		"proposed: library:http, seen in web/package.json (depends on express)",
 	}
-	if lines := coreapi.SeeOtherTags(t.Context(), "/proj", open, deps, c, said); !slices.Equal(lines, want) {
+	if _, lines := coreapi.SeeOtherTags(t.Context(), "/proj", open, deps, c, said); !slices.Equal(lines, want) {
 		t.Errorf("SeeOtherTags = %q, want %q", lines, want)
 	}
 	none := func() (port.History, error) { return nil, errors.New("no git") }
 	want = []string{"the tracked files could not be listed, so no tag is proposed from them"}
-	if lines := coreapi.SeeOtherTags(t.Context(), "/proj", none, nil, c, said); !slices.Equal(lines, want) {
+	if _, lines := coreapi.SeeOtherTags(t.Context(), "/proj", none, nil, c, said); !slices.Equal(lines, want) {
 		t.Errorf("SeeOtherTags with no history = %q, want %q", lines, want)
 	}
-	if lines := coreapi.SeeOtherTags(t.Context(), "/proj", open, deps, coreapi.ProjectChoices{}, said); lines != nil {
+	if _, lines := coreapi.SeeOtherTags(t.Context(), "/proj", open, deps, coreapi.ProjectChoices{}, said); lines != nil {
 		t.Errorf("SeeOtherTags with no sign = %q, want none", lines)
 	}
 }

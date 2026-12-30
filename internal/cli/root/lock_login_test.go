@@ -69,7 +69,7 @@ func TestNoCommandSaysALoginThatStandsAsAPathOfTheLock(t *testing.T) {
 func lockWithALogin(t *testing.T, bumped bool) *journalProcess {
 	t.Helper()
 	const lock, login = ".gragas/lock.json", "someone:zq12pw@host.example"
-	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}

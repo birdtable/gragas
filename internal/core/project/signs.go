@@ -6,6 +6,7 @@ package project
 
 import (
 	"cmp"
+	"path"
 	"slices"
 	"strings"
 
@@ -32,15 +33,23 @@ func SignsIn(signs []model.Sign, dimension string) []model.Sign {
 
 // Seen are the tags the files at paths and the dependencies of their manifests
 // show, ordered by dimension and tag: a file that shows a tag twice counts once.
-// A pattern outside the grammar matches nothing.
-func Seen(signs []model.Sign, paths []string, deps []Dependency) []SeenTag {
+// A pattern outside the grammar matches nothing. folder is the pin's: the
+// project is that folder, so a file outside it shows nothing, by its path, by
+// its bare name or by what it depends on. A file is said by its path as it is
+// given.
+func Seen(signs []model.Sign, folder string, paths []string, deps []Dependency) []SeenTag {
+	if folder != "" && folder != "." {
+		outside := func(p string) bool { return !strings.HasPrefix(p, folder+"/") }
+		paths = slices.DeleteFunc(slices.Clone(paths), outside)
+		deps = slices.DeleteFunc(slices.Clone(deps), func(d Dependency) bool { return outside(d.Manifest) })
+	}
 	shown := showings{}
 	// the dependencies first, so a file whose path is a sign is said by its path
 	for _, s := range signs {
 		shown.byDependency(s, deps)
 	}
 	for _, s := range signs {
-		shown.byPath(s, paths)
+		shown.byPath(s, folder, paths)
 	}
 	var out []SeenTag
 	for tag, files := range shown {
@@ -81,16 +90,25 @@ func (sh showings) byDependency(s model.Sign, deps []Dependency) {
 	}
 }
 
-func (sh showings) byPath(s model.Sign, paths []string) {
+func (sh showings) byPath(s model.Sign, folder string, paths []string) {
 	g, err := pathglob.Parse(s.Pattern)
 	if s.Pattern == "" || err != nil {
 		return
 	}
 	for _, at := range paths {
-		if g.Match(at) {
+		if signFits(g, folder, at) {
 			sh.show(s, at, "")
 		}
 	}
+}
+
+// signFits says whether a file at p fits the sign g, for a pin in folder: by
+// its path from that folder, or by its bare name.
+func signFits(g pathglob.Glob, folder, p string) bool {
+	if folder != "" && folder != "." {
+		p = strings.TrimPrefix(p, folder+"/")
+	}
+	return g.Match(p) || g.Match(path.Base(p))
 }
 
 // Tick is the picker with each part of seen ticked too.

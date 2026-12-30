@@ -51,7 +51,7 @@ func TestInitRepeatsNoFlagOfTheOtherForm(t *testing.T) {
 	const at = "https://someone:" + "hunter2" + "@host.example/r"
 	_, hash := releasedInit(t, nil)
 	project := func(args ...string) *journalProcess {
-		j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--parts", "base"}, args...)...)
+		j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--tags", "part:base"}, args...)...)
 		return j
 	}
 	forms := map[string]struct {

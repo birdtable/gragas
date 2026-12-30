@@ -22,6 +22,8 @@ func own(k Kind) string {
 		return "made_over"
 	case Rules:
 		return "since"
+	case Tags:
+		return "unseen"
 	}
 	return ""
 }

@@ -32,7 +32,7 @@ func TestInitMakesTheLockAPinLacksAndItsLineDoesTheSame(t *testing.T) {
 	_, hash := releasedInit(t, nil)
 	for name, args := range map[string][]string{
 		"no flag":             nil,
-		"the pin's own words": {"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--content-hash", hash, "--parts", "base", "--kinds", "go"},
+		"the pin's own words": {"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--content-hash", hash, "--tags", "part:base,kind:go"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -68,9 +68,9 @@ func TestInitRefusesAFlagThePinWithNoLockDoesNotSay(t *testing.T) {
 	for name, args := range map[string][]string{
 		"a version":      {"--version", "1.1.0"},
 		"a source":       {"--from", "https://example.test/elsewhere.git"},
-		"a part more":    {"--parts", "base,std"},
-		"another kind":   {"--kinds", "library"},
-		"an empty kind":  {"--kinds", ""},
+		"a part more":    {"--tags", "part:base,part:std"},
+		"another kind":   {"--tags", "part:base,kind:library"},
+		"an empty list":  {"--tags", ""},
 		"a rulebook":     {"--rulebook", "elsewhere"},
 		"a content hash": {"--content-hash", "t2:" + strings.Repeat("0", 64)},
 	} {
@@ -84,7 +84,12 @@ func TestInitRefusesAFlagThePinWithNoLockDoesNotSay(t *testing.T) {
 				// the pin states no hash: a typed one holds the release fetched
 				want = "(hash-mismatch): --content-hash gives " + args[1]
 			}
-			if said := j.told() + sayOf(j); code != exit.Refused || j.sc.closing() != model.Refused || !strings.Contains(said, want) {
+			ends, word := exit.Refused, model.Refused
+			if args[1] == "" {
+				// an empty list names no part, which no pin can
+				ends, word, want = exit.Usage, model.Usage, "name at least one part with --tags"
+			}
+			if said := j.told() + sayOf(j); code != ends || j.sc.closing() != word || !strings.Contains(said, want) {
 				t.Errorf("exit %d, want it refused and %s named\n%s", code, args[0], said)
 			}
 			if j.file(pinPath) != pin || j.has(".gragas/lock.json") {
@@ -111,7 +116,7 @@ func TestAProjectWithAnOlderLockIsSetUpAnew(t *testing.T) {
 	if strings.Contains(older, "package") || strings.Contains(older, "written") || !strings.Contains(older, `"format":1`) {
 		t.Fatalf("the older lock is %s", older)
 	}
-	for name, args := range map[string][]string{"init": nil, "init with other parts": {"--parts", "base,std"}} {
+	for name, args := range map[string][]string{"init": nil, "init with other parts": {"--tags", "part:base,part:std"}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			j := unlockedInit(t, nil, args...)

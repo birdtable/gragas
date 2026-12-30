@@ -130,7 +130,7 @@ func pinnedToARelease(t *testing.T, dir string, run func(folder string, args ...
 		configtest.MustGit(t, project, nil, args...)
 	}
 	in(project, "init", "--kind", "project", "--rulebook", "my-rules", "--from", filepath.ToSlash(source),
-		"--version", written[0].Name(), "--parts", "go", "--apply")
+		"--version", written[0].Name(), "--tags", "part:go", "--apply")
 
 	return project, in
 }

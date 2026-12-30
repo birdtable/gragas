@@ -20,7 +20,7 @@ func TestACommandOverAReleaseRefusedEndsRefused(t *testing.T) {
 	t.Parallel()
 	const lock = ".gragas/lock.json"
 	const hold = "put .gragas/lock.json back as it was committed, or ask the maintainer of demo whether release 1.0.0 was changed"
-	set := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply"}
+	set := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply"}
 	zeros := "t2:" + strings.Repeat("0", 64)
 	for name, args := range map[string][]string{
 		"waive": {"waive", "std.errors.2", "--path", "internal/legacy", "--reason", "Old code.",

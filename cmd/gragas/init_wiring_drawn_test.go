@@ -21,7 +21,7 @@ import (
 func TestInitDrawsTheLinesToAddWholeOffATerminal(t *testing.T) {
 	t.Parallel()
 	cfg, dir, bare, version := releasedBook(t)
-	args := []string{"init", "--kind", "project", "--rulebook", "my-rules", "--from", bare, "--version", version, "--parts", "base"}
+	args := []string{"init", "--kind", "project", "--rulebook", "my-rules", "--from", bare, "--version", version, "--tags", "part:base"}
 	stores := runStores{plain: hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)}
 	_, doc, diag := ranApart(t.Context(), t, cfg, dir, stores, append(args, "--json")...)
 	var answer struct {

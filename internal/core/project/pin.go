@@ -78,7 +78,7 @@ func (e *CopyRefused) Unwrap() error { return &e.PinError }
 // it.
 const PinAnew = "1: note what .gragas/pin.json says and the fingerprint in " + LockPath + ", and keep a copy of what you changed in a file that the lock names in tools or written. " +
 	"2: take away the pin, each file the lock names in tools, and the lock; a file of your own in .gragas/presets stays. " +
-	"3: run gragas init --kind project with what you noted: --rulebook, --from, --version, --parts and --kinds, --content-hash with the fingerprint, --places with a file of the places, and --publisher for each publisher whose checks you still want; approve a plugin first where init asks for it. " +
+	"3: run gragas init --kind project with what you noted: --rulebook, --from, --version, --tags, --content-hash with the fingerprint, --places with a file of the places, and --publisher for each publisher whose checks you still want; approve a plugin first where init asks for it. " +
 	"4: where the lock named files in written, run gragas init --kind project --agents with each plugin it named there. " +
 	"A pin with no version follows a folder and takes no init: take the lock away if there is one, and let the pin hold format, tags and " + PinMember + " alone, with the places in that object if it had them"
 

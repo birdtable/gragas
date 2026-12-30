@@ -27,6 +27,7 @@ func fixtureDocs() map[string]Kind {
 		"rendering-manifest.json": RenderingManifest,
 		"holds.json":              Holds,
 		"rules.json":              Rules,
+		"tags.json":               Tags,
 	}
 }
 

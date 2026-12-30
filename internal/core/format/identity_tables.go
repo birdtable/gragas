@@ -292,3 +292,8 @@ func readTested(ctx context.Context, rb port.Rulebook, id *model.RulebookIdentit
 	}
 	return nil
 }
+
+// ReadSigns are the files and dependencies rb says show a tag.
+func ReadSigns(ctx context.Context, rb port.Rulebook) ([]model.Sign, error) {
+	return readSigns(ctx, rb)
+}

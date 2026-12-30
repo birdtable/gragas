@@ -85,6 +85,8 @@ func newOf(k Kind) any {
 		return &mc.GridDocument{}
 	case Rules:
 		return &mc.RulesDocument{}
+	case Tags:
+		return &mc.TagsDocument{}
 	case RenderingManifest:
 		return &mc.RenderingManifestDocument{}
 	case Holds:

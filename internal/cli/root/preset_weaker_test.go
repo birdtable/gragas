@@ -18,7 +18,7 @@ const weakerOwn = ".gragas/presets/" + presetNamed + "/project.json"
 // which finds line 1 of the project's own file weaker than a rule.
 func weakerInit(t *testing.T, more ...string) *journalProcess {
 	t.Helper()
-	args := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base"}
+	args := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base"}
 	j, _ := releasedInit(t, presetShipped(), append(args, more...)...)
 	j.sc.out.ShipsWeaker(string(j.root), presetShipped())
 	return j

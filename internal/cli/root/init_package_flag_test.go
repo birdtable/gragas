@@ -68,8 +68,8 @@ func packagedInit(t *testing.T, files map[string]string, end string, args ...str
 // the plan it stands under.
 func TestInitTakesTheInstalledPackageItIsGiven(t *testing.T) {
 	t.Parallel()
-	named := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--kinds", "go"}
-	pinned := map[string]string{pinPath: onePin(`"name":"demo","source":"`+lineFrom+`","version":"1.0.0"`, `"part:base","kind:go"`)}
+	named := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base"}
+	pinned := map[string]string{pinPath: onePin(`"name":"demo","source":"`+lineFrom+`","version":"1.0.0"`, `"part:base"`)}
 	for name, c := range map[string]struct {
 		files map[string]string
 		args  []string
@@ -117,7 +117,7 @@ func TestInitAsksItsQuestionsOverTheInstalledPackage(t *testing.T) {
 	t.Parallel()
 	j, asked := packagedInit(t, nil, "", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0")
 	j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"", "", "n"}})
-	if line := strings.Join(applyLine(t, j), " "); !strings.Contains(line, "--installed @example/demo") || !strings.Contains(line, "--parts base") {
+	if line := strings.Join(applyLine(t, j), " "); !strings.Contains(line, "--installed @example/demo") || !strings.Contains(line, "--tags part:base") {
 		t.Errorf("the line to apply is %q, want the package and the part answered", line)
 	}
 	if !slices.ContainsFunc(j.sc.out.Asked, func(q string) bool { return strings.Contains(q, "The numbers of the parts") }) {
@@ -135,7 +135,7 @@ func TestInitAsksItsQuestionsOverTheInstalledPackage(t *testing.T) {
 func TestInitTakesNoPackageThatIsNoName(t *testing.T) {
 	t.Parallel()
 	for _, pinned := range []bool{false, true} {
-		j, _ := releasedInit(t, nil, "--installed", "../demo", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base")
+		j, _ := releasedInit(t, nil, "--installed", "../demo", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base")
 		if pinned {
 			j.sc.out.Seed(".", map[string]string{pinPath: onePin(`"name":"demo","source":"`+lineFrom+`","version":"1.0.0"`, `"part:base"`)})
 		}

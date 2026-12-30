@@ -53,14 +53,14 @@ func TestInitSaysEachCountForNoneOneAndTwo(t *testing.T) {
 			"1 is bound to a tool, which enforces it when the project runs it",
 			"1 is bound to a tool at a target its plugin doesn't serve, so no tool enforces it",
 			"1 is held only by review text",
-			"no kind is named and 1 rule depends on one, so check will end red: name the project's kinds with --kinds",
+			"no kind is named and 1 rule depends on one, so check will end red: name the project's kinds with --tags, as kind:<name>",
 		},
 		{
 			"6 rules apply to the parts followed",
 			"2 are bound to a tool, which enforces them when the project runs it",
 			"2 are bound to a tool at a target its plugin doesn't serve, so no tool enforces them",
 			"2 are held only by review text",
-			"no kind is named and 2 rules depend on one, so check will end red: name the project's kinds with --kinds",
+			"no kind is named and 2 rules depend on one, so check will end red: name the project's kinds with --tags, as kind:<name>",
 		},
 	} {
 		var book model.Book

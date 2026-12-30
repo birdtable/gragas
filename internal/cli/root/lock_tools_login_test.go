@@ -55,7 +55,7 @@ func TestCheckSaysNoLoginThatStandsInTheToolsOfTheLock(t *testing.T) {
 func toolsWithLogins(t *testing.T) *journalProcess {
 	t.Helper()
 	const lock, none = ".gragas/lock.json", `"tools":[]`
-	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}

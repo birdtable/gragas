@@ -165,6 +165,9 @@ type Plans interface {
 	// out. A tag that is there already, or is not there to take out, ends
 	// done, with nothing to do.
 	Tags(ctx context.Context, cmd Cmd, tag string, remove bool) int
+	// TagSuggestions is what bare tags says: what the project's files show
+	// that the pin does not hold.
+	TagSuggestions(ctx context.Context) (model.TagSuggestions, error)
 	// Ledgers are the plans of the project's two ledgers, the waivers and the
 	// baselines.
 	Ledgers

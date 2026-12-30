@@ -30,6 +30,8 @@ const (
 	Holds Kind = "holds"
 	// Rules is a project's rules one by one, as check --list writes them.
 	Rules Kind = "rules"
+	// Tags is what bare tags says of a project.
+	Tags Kind = "tags"
 )
 
 // Kinds are the documents of the contract, in the order section 7.3 names
@@ -37,7 +39,7 @@ const (
 func Kinds() []Kind {
 	return []Kind{
 		Changelog, SARIF, Plan, Proposal,
-		Grid, RenderingManifest, Holds, Rules,
+		Grid, RenderingManifest, Holds, Rules, Tags,
 	}
 }
 

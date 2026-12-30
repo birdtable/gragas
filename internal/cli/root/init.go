@@ -36,18 +36,20 @@ type initFlags struct {
 	parent, parentVersion, parentHash, layer, part                string
 	owners, imports                                               []string
 	// the project form: where the release is, the hash it must have, and the
-	// parts and kinds the pin declares. Its version is --version.
+	// tags the pin declares. Its version is --version.
 	rulebook, source, contentHash string
-	parts, kinds, tools           []string
-	agents, noAgents              []string
-	publishers                    []string
-	places, confirm               string
+	tags, tools                   []string
+	// parts, kinds and others are the tags, sorted by takeTags.
+	parts, kinds, others []string
+	agents, noAgents     []string
+	publishers           []string
+	places, confirm      string
 	// pkg is the installed package a project's release is taken from, and
 	// installed what the run reads of it, one for every form it builds.
 	pkg       string
 	checksums string
 	installed *coreapi.InitPackage
-	// moves says --parts moves the parts of a pinned project.
+	// moves says --tags moves the parts of a pinned project.
 	moves bool
 }
 
@@ -65,8 +67,11 @@ that records your yes, for the release you name by where it is
 (--from) and its version. The hash its tree must have is read
 from the tag's message; where none states it, --content-hash
 gives it. At a terminal it then asks which parts to follow, as
-a numbered list by layer, and the plan says how many rules apply.
---parts is the whole list: base parts it does not name are left out.
+a numbered list by layer, and then the project's other tags, and
+the plan says how many rules apply. --tags takes them as
+part:go,kind:cli, the whole list of each dimension it names: base
+parts it does not name are left out, and in a set up project a
+dimension it does not name stays as the pin has it.
 
 A check the release ships asks first: the plan names it, its
 publisher and its digest, and --apply is refused until
@@ -87,7 +92,7 @@ Without --installed, init fetches the release from its source.
 
   gragas init --kind rulebook --name my-rules --owner me
   gragas init --kind rulebook --name my-rules --owner me --apply
-  gragas init --kind project --from URL --rulebook NAME --version 1.0.0 --content-hash t2:HASH --parts core --apply`,
+  gragas init --kind project --from URL --rulebook NAME --version 1.0.0 --content-hash t2:HASH --tags part:core --apply`,
 		Args:        cobra.NoArgs,
 		Annotations: map[string]string{writes: "with --apply"},
 	}
@@ -111,8 +116,7 @@ Without --installed, init fetches the release from its source.
 	fl.StringVar(&f.source, "from", "", "Where a release is fetched from: the one a project pins, or the one whose plugins are approved")
 	fl.StringVar(&f.contentHash, "content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none")
 	fl.StringVar(&f.pkg, "installed", "", "A project: the installed package to take the release from, by its name; without it init fetches the release from its source")
-	fl.StringSliceVar(&f.parts, "parts", nil, "A project: the whole list of parts it follows (comma separated); base parts not named are left out")
-	fl.StringSliceVar(&f.kinds, "kinds", nil, "A project: the kinds of its files (comma separated)")
+	fl.StringSliceVar(&f.tags, "tags", nil, "A project: the whole list of its tags, as part:go,kind:cli (comma separated); base parts not named are left out")
 	fl.StringSliceVar(&f.tools, "tools", nil, "A project: only these tools in the printed wiring (comma separated); without it, those the rules of its parts use")
 	fl.StringArrayVar(&f.publishers, "publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")
 	fl.StringSliceVar(&f.agents, "agents", nil, "A pinned project: the harness plugins to write files for agents through, or to bring up to date (comma separated)")
@@ -191,7 +195,7 @@ func (s *session) besideOldLayout(old string) int {
 // their base holds, and those only a project reads. Nothing judges what one of
 // them is given in this form, so no line repeats it.
 func projectOnly() []string {
-	return []string{"kind", "from", "rulebook", "content-hash", "installed", "parts", "kinds", "tools", "publisher", "places", "gragas-checksums", "confirm"}
+	return []string{"kind", "from", "rulebook", "content-hash", "installed", "tags", "tools", "publisher", "places", "gragas-checksums", "confirm"}
 }
 
 // rulebookOnly is the same for the project form's lines.

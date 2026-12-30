@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  Bare `gragas tags` suggests the tags a project's files show and names the tags of its pin with no sign left, writing nothing; `--json` answers with the document `document-tags` of contract 3.2. `gragas query --file` says how many rules wait on a tag the asked files show.
+time: 2026-12-28T10:40:00Z

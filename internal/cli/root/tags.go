@@ -11,6 +11,16 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// TagSuggestions is the answer of bare tags for the project around the working
+// folder (coreapi.SuggestTags).
+func (k kitSession) TagSuggestions(ctx context.Context) (model.TagSuggestions, error) {
+	return inProjectOf(ctx, k, "tags", func(ctx context.Context, p port.Ports, here string) (model.TagSuggestions, error) {
+		ask := k.projectAsk(here)
+		ask.Line = k.s.line
+		return coreapi.SuggestTags(ctx, p, here, pinPath, ask)
+	})
+}
+
 // Tags plans adding tag to, or removing it from, the pin of the project around
 // the working folder, through the one form every plan ends in. The words live
 // in internal/cli/cmd/tags.

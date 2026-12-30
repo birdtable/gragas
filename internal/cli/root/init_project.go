@@ -67,8 +67,8 @@ func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Po
 	case old == nil && publishersAlone(cmd):
 		return nil, s.initPublishers(ctx, cmd, world, root, *f), false
 	case old == nil:
-		pin, moves := coreapi.PartsToMove(world, root, f.parts)
-		if !moves || !cmd.Flags().Changed("parts") {
+		pin, moves := coreapi.PartsToMove(world, root, f.parts, f.kinds, f.others)
+		if !moves || !cmd.Flags().Changed("tags") {
 			return nil, s.alreadyPinned(ctx), false
 		}
 		if other := notAMoves(cmd); len(other) > 0 {
@@ -76,17 +76,16 @@ func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Po
 			return nil, s.usage(what, helpLine(cmd)), false
 		}
 		f.moves = true
+		if len(f.parts) == 0 {
+			// parts are a dimension the line does not name, so the pin's stay
+			f.parts = pin.Parts()
+		}
 		return f.atPin(cmd, pin), 0, true
 	case built:
 		return f.atPin(cmd, *old), 0, true
 	}
 	f.rulebook, f.source = cmp.Or(f.rulebook, old.Rulebook), cmp.Or(f.source, old.Source)
-	if len(f.parts) == 0 {
-		f.parts = old.Parts()
-	}
-	if len(f.kinds) == 0 {
-		f.kinds = old.Kinds()
-	}
+	f.keepTags(cmd, *old)
 	return nil, 0, true
 }
 
@@ -94,7 +93,7 @@ func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Po
 // by name. A move takes the parts, the yes to code, the tools of the printed
 // wiring, and the pin's release said again, which the plan holds to the pin.
 func notAMoves(cmd *cobra.Command) []string {
-	takes := []string{"kind", "parts", "publisher", "tools", "apply", "confirm", "rulebook", "from", "version", "content-hash", "gragas-checksums"}
+	takes := []string{"kind", "tags", "publisher", "tools", "apply", "confirm", "rulebook", "from", "version", "content-hash", "gragas-checksums"}
 	var other []string
 	cmd.Flags().Visit(func(f *pflag.Flag) {
 		if cmd.LocalFlags().Lookup(f.Name) != nil && !slices.Contains(takes, f.Name) {
@@ -120,12 +119,7 @@ func (f *initFlags) atPin(cmd *cobra.Command, pin model.Pin) map[string][]string
 	if !given("version") {
 		f.version, fill["version"] = pin.Version, []string{pin.Version}
 	}
-	if !given("parts") {
-		f.parts = pin.Parts()
-	}
-	if !given("kinds") {
-		f.kinds = pin.Kinds()
-	}
+	f.keepTags(cmd, pin)
 	return fill
 }
 
@@ -253,10 +247,10 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 	if code, ended := s.olderBuild(err); ended {
 		return nil, code, false
 	}
-	if len(f.parts) == 0 && !s.canAsk() {
+	if len(f.parts) == 0 && !s.canAsk() && !cmd.Flags().Changed("tags") {
 		// planned here, and never applied unasked (initProject)
-		if parts := s.proposeParts(ctx, *f, read); len(parts) > 0 {
-			f.parts, fill["parts"] = parts, parts
+		if tags := s.proposeTags(ctx, f, read); len(tags) > 0 {
+			fill["tags"] = tags
 		}
 	}
 	if chosen {
@@ -289,7 +283,7 @@ func (s *session) projectForm(cmd *cobra.Command, f initFlags, fill map[string][
 	return coreapi.ProjectInit{
 		Places:   places,
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
-		Parts: f.parts, Kinds: f.kinds, Publishers: f.publishers, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
+		Parts: f.parts, Kinds: f.kinds, Others: f.others, Publishers: f.publishers, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
 		Moves: f.moves, Installed: f.installed, Checksums: checksums,
 		Files: projectFiles(), OpenHistory: s.initHistory,
 	}, err
@@ -330,6 +324,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
+	f.takeTags(f.tags)
 	f.installed = &coreapi.InitPackage{Name: f.pkg, Root: root, Files: projectFiles(), OpenHistory: s.initHistory}
 	if cmd.Flags().Changed("installed") {
 		if err := f.installed.Check(); err != nil {
@@ -351,11 +346,11 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	// A list was cut at its commas, and an address with one in its login is told
 	// only as it was typed.
 	if code, ok := s.noAddressTyped(cmd, []string{
-		"--parts", strings.Join(f.parts, ","), "--kinds", strings.Join(f.kinds, ","), "--tools", strings.Join(f.tools, ","),
+		"--tags", strings.Join(typedTags(&f), ","), "--tools", strings.Join(f.tools, ","),
 	}); !ok {
 		return code
 	}
-	// In a folder of its repository no part is proposed, and asking for --parts
+	// In a folder of its repository no part is proposed, and asking for --tags
 	// alone would send the reader the wrong way.
 	if what, way, below := s.unnamedInAFolder(world, root, form, pinned); below {
 		return s.end(ending{word: model.NotReady, what: what, next: "set gragas up at the repository's root: " + way, prose: true})
@@ -398,5 +393,50 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	s.holdBelow(func() model.ProjectWiring { return change.OneWayIn(form.Wiring) })
 	s.below.none = change.NothingToAdd
 	s.sayBlock(ctx, behind)
-	return s.planParts(ctx, planRun{cmd: cmd, change: change, next: line, argv: argv, ask: s.canAsk()}, f.parts)
+	return s.planParts(ctx, planRun{cmd: cmd, change: change, next: line, argv: argv, ask: s.canAsk()}, f.allTags())
+}
+
+// takeTags sorts tags, as a pin writes them, into the answers of f: the parts
+// and the kinds by their slugs, and the others as written.
+func (f *initFlags) takeTags(tags []string) {
+	for _, tag := range tags {
+		dimension, name, _ := strings.Cut(tag, ":")
+		switch {
+		case name != "" && dimension == model.PartDimension:
+			f.parts = append(f.parts, name)
+		case name != "" && dimension == model.KindDimension:
+			f.kinds = append(f.kinds, name)
+		default:
+			f.others = append(f.others, tag)
+		}
+	}
+}
+
+// allTags is the answers of f as --tags takes them.
+func (f *initFlags) allTags() []string {
+	return append(model.DeclaredTags(f.parts, f.kinds), f.others...)
+}
+
+// typedTags is the tags of --tags in the order typed, and where none was typed
+// the form's own, as a question answers them.
+func typedTags(f *initFlags) []string {
+	if len(f.tags) > 0 {
+		return f.tags
+	}
+	return f.allTags()
+}
+
+// keepTags fills the answers of f that no tag given answers with what pin
+// says: the kinds and the other tags each where none of its own is given, and
+// the parts where --tags is not given, as --tags is the whole list of them.
+func (f *initFlags) keepTags(cmd *cobra.Command, pin model.Pin) {
+	if !cmd.Flags().Changed("tags") && len(f.parts) == 0 {
+		f.parts = pin.Parts()
+	}
+	if len(f.kinds) == 0 {
+		f.kinds = pin.Kinds()
+	}
+	if len(f.others) == 0 {
+		f.others = coreapi.OtherPinTags(pin)
+	}
 }

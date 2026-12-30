@@ -149,7 +149,7 @@ func (c tagChange) stillSeen(ctx context.Context, deps port.Dependencies, at Pla
 	if !tracked.Known {
 		return ""
 	}
-	seen, where, _ := seenTags(c.l.Root, deps, signs, tracked, mask)
+	seen, where, _ := seenTags(c.l.Root, c.l.Folder, deps, signs, tracked, mask)
 	if len(seen) == 0 {
 		return ""
 	}

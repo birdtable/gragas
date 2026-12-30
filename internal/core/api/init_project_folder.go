@@ -14,7 +14,7 @@ import (
 const rootWay = "run gragas init at the repository's root and the install lines it prints there; check then reads the tools' " +
 	"configs at the root, and may not read one in a folder that is no package's"
 
-// NoPartsInAFolder is what init says in place of asking for --parts, for a
+// NoPartsInAFolder is what init says in place of asking for --tags, for a
 // project in a folder below its repository's root: the tracked files are not
 // listed there, so no part is proposed, and naming parts alone does not serve
 // a tool that needs a line in its config. way is how to set the root up. It

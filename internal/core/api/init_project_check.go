@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/format"
@@ -52,7 +53,7 @@ func (f ProjectInit) problem() string {
 		return p
 	}
 	if len(f.Parts) == 0 {
-		return "name at least one part with --parts"
+		return "name at least one part with --tags, as part:go"
 	}
 	return ""
 }
@@ -116,7 +117,11 @@ func (f ProjectInit) Check(p port.Ports) error {
 
 // checkPin reads the pin the form would write as a pin file is read.
 func (f ProjectInit) checkPin(p port.Ports) error {
-	pin, err := project.RenderPin(f.pin())
+	// a tag of no dimension is one no release declares: unknownNames refuses it,
+	// with the declared ones that come nearest, once the release is read
+	shaped := f
+	shaped.Others = slices.DeleteFunc(slices.Clone(f.Others), func(tag string) bool { return !strings.Contains(tag, ":") })
+	pin, err := project.RenderPin(shaped.pin())
 	if err != nil {
 		return fmt.Errorf("the pin this form would write is refused: %w", err)
 	}
@@ -154,9 +159,9 @@ func (f ProjectInit) checkPin(p port.Ports) error {
 	}
 }
 
-// tags are the tags of the pin this form writes: the form's parts and kinds,
-// and the tags of other dimensions that the pin it keeps, moves or replaces
-// holds, which init asks nothing about.
+// tags are the tags of the pin this form writes: those the form names, and
+// else the tags of other dimensions that the pin it keeps, moves or replaces
+// holds.
 func (f ProjectInit) tags() []string {
 	other := func(pin model.Pin) []string { return project.ScopeFrom(pin.Tags).Tags }
 	switch {
@@ -165,9 +170,13 @@ func (f ProjectInit) tags() []string {
 	case f.moved != nil:
 		return append(model.DeclaredTags(f.Parts, f.moved.Kinds()), other(*f.moved)...)
 	case f.replaced != nil:
-		return append(model.DeclaredTags(f.Parts, f.Kinds), other(*f.replaced)...)
+		others := f.Others
+		if len(others) == 0 {
+			others = other(*f.replaced)
+		}
+		return append(model.DeclaredTags(f.Parts, f.Kinds), others...)
 	}
-	return model.DeclaredTags(f.Parts, f.Kinds)
+	return append(model.DeclaredTags(f.Parts, f.Kinds), f.Others...)
 }
 
 // overPackages is f reading the scopes of the packages of the project at root.

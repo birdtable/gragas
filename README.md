@@ -34,7 +34,7 @@ A change to the format, the contract or an adapter's shape is proposed under [th
 
 The name is from *Grágás*, "grey goose", the old Icelandic law book.
 
-- **A rulebook.** Every rule says what must hold, why, where the reason comes from, and which tool checks it (birdtable/rulebook, which gragas pins in `.gragas/pin.json`). The rules sit in layers (`base`, `lang`, `program`, `framework`, `data` and `cloud`) and in parts within them; a project is the base parts plus the parts it is built from (where `--parts` names them, it is the whole list, and base parts it doesn't name are left out).
+- **A rulebook.** Every rule says what must hold, why, where the reason comes from, and which tool checks it (birdtable/rulebook, which gragas pins in `.gragas/pin.json`). The rules sit in layers (`base`, `lang`, `program`, `framework`, `data` and `cloud`) and in parts within them; a project is the base parts plus the parts it is built from (where `--tags` names parts, as `part:go`, they are the whole list, and base parts it doesn't name are left out).
 - **Presets.** Shareable configs for the tools a project already runs (`presets/`), written by hand and tested with each tool's own test runner, except the Go lint file, which is generated from the rulebook's bindings and its hand-written settings file (see `CONTRIBUTING.md`). The one preset is for golangci-lint (`presets/golangci-lint/`); there is none for ESLint, tsconfig, ast-grep, Semgrep or Rego. A project imports the presets for its parts in its own config files and adds its own rules on top, and each rule a preset holds names the rule ids it comes from.
 - **A small CLI, `gragas`.** Every command is one row of a registry, and the table below is generated from it. It validates the rulebook, adds and changes rules with a history entry for each change, and runs `check` for the few things no linter config can hold, such as expired waivers, drift from the base config and ratchets (`cmd/gragas`). Of a tool's config it compares only the rules bound at rung 0.
 
@@ -122,7 +122,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas explain` | Explain a rule or a tool entry by what is bound to it |
 | `gragas query` | Answer one question about the rules, asked in SQL |
 | `gragas schema` | List the tables and columns a query reads |
-| `gragas tags` | Add or remove a tag of the project's pin. Takes add, remove |
+| `gragas tags` | Suggest, add or remove a tag of the project's pin. Takes add, remove |
 | `gragas preset` | Write every tool's preset from the rulebook's bindings |
 | `gragas docs` | Write the rulebook's pages for a docs site into a folder |
 | `gragas explorer` | Write the explorer for this rulebook into a folder |

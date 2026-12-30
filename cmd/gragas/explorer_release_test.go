@@ -18,6 +18,13 @@ import (
 // repository, and an empty git folder for a project to pin it in.
 func releasedBook(t *testing.T) (cfg config.Config, dir, bare, version string) {
 	t.Helper()
+	return releasedBookWith(t, nil)
+}
+
+// releasedBookWith is releasedBook with more added to the files of the book, a
+// row or rows a file.
+func releasedBookWith(t *testing.T, more map[string]string) (cfg config.Config, dir, bare, version string) {
+	t.Helper()
 	cfg, book, run, commit := tablesProject(t)
 	if code, said := run("rule", "new", "--concern", "base.general", "--statement", "Say how.", "--strength", "must", "--apply"); code != 0 {
 		t.Fatalf("rule new: exit %d\n%s", code, said)
@@ -28,6 +35,10 @@ func releasedBook(t *testing.T) (cfg config.Config, dir, bare, version string) {
 	writeIn(t, book, "rule_sources.jsonl", `{"rule_id":"base.general.2","n":1,"source_id":"s1","backs":"statement"}`+"\n")
 	if code, said := run("rule", "promote", "base.general.2", "--decision", "why", "--apply"); code != 0 {
 		t.Fatalf("rule promote: exit %d\n%s", code, said)
+	}
+	for name, rows := range more {
+		was, _ := os.ReadFile(filepath.Join(book, name))
+		writeIn(t, book, name, string(was)+rows)
 	}
 	commit()
 	releases := t.TempDir()
@@ -60,7 +71,7 @@ func pinnedProject(t *testing.T) (cfg config.Config, dir, version string) {
 	t.Helper()
 	cfg, dir, bare, version := releasedBook(t)
 	if _, code, said := loadsOf(t, cfg, dir, "init", "--kind", "project", "--rulebook", "my-rules", "--from", bare,
-		"--version", version, "--parts", "base", "--apply"); code != 0 {
+		"--version", version, "--tags", "part:base", "--apply"); code != 0 {
 		t.Fatalf("init of the project: exit %d\n%s", code, said)
 	}
 	return cfg, dir, version

@@ -43,7 +43,7 @@ func TestACheckIsNotARecordedRun(t *testing.T) {
 func TestAProjectsCheckWritesWhileTheLockIsHeld(t *testing.T) {
 	t.Parallel()
 	run := func(held bool) (*journalProcess, int) {
-		j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+		j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 		j.sc.out.Seed(".", map[string]string{".git": gitFile})
 		parent, _ := j.p.Config.CacheParent() // as this system spells it
 		j.sc.out.Seed(parent, nil)

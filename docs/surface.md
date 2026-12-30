@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:9cd92ae96614187ba0eda6c45a99562d1441a4f4810e3d82c5b95a9bfb9a13c9`
+Listing digest: `sha256:b2bd547e844a8c53655df47a5b31d3d1401aef7434183eb49d4c36c62d8ca13f`
 
-Listing sum: `7499b485ca28bfd3bff7281b22486ac6b7001901f7d2b53a97eb43cad2c35e84`
+Listing sum: `585752ee0dc12d97777fee6eb7d2975b864288e0a34e20e5fe17efafae9bca9d`
 
 ## internal/port
 
@@ -224,7 +224,7 @@ Listing sum: `7499b485ca28bfd3bff7281b22486ac6b7001901f7d2b53a97eb43cad2c35e84`
 
 ## internal/model
 
-1052 exported names.
+1057 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -1160,6 +1160,7 @@ Listing sum: `7499b485ca28bfd3bff7281b22486ac6b7001901f7d2b53a97eb43cad2c35e84`
 - `SubjectEntry` (const) **internal**: `ExplainSubject = "entry"` - SubjectEntry is a config line, named by its tool and its entry key.
 - `SubjectPath` (const) **internal**: `ExplainSubject = "path"` - SubjectPath is a path of the project: the rules scoped to it.
 - `SubjectRule` (const) **internal**: `ExplainSubject = "rule"` - SubjectRule is a rule, by its id or an alias it had.
+- `SuggestedTag` (type) **internal**: `` struct{Tag string `json:"tag"`; File string `json:"file"`; Dependency string `json:"dependency,omitempty"`; More int `json:"more,omitempty"`; Rules int `json:"rules"`; Add string `json:"add"`} `` - SuggestedTag is one tag, the file it is seen by, with the dependency where that file is a manifest, how many further files show it, how many rules it would start and the line that adds it, empty where the line cannot be said.
 - `SupersedeDecision` (type) **internal**: `struct{Old string; Slug string; Title, Text string; Rejected []string; Files PlanFiles}` - SupersedeDecision replaces a decision with a new record that names it.
 - `SuppressedRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Count int `json:"count"`; Uncited int `json:"uncited"`} `` - SuppressedRule is how often a project silences one rule in its tools' own comments and ignore files.
 - `Table` (type) **internal**: `struct{Columns []Column; Rows [][]string}` - Table is columns and rows of text.
@@ -1167,6 +1168,7 @@ Listing sum: `7499b485ca28bfd3bff7281b22486ac6b7001901f7d2b53a97eb43cad2c35e84`
 - `Tag` (type) **internal**: `struct{Name string; Commit string}` - Tag is a tag of a repository and the commit it names.
 - `TagInfo` (type) **internal**: `struct{Commit string; Message string; Annotated bool; Folder bool}` - TagInfo is what a fetched release's tag says: the commit it names and, for an annotated tag, its message.
 - `TagName` (func) **internal**: `func(dimension, tag string) string` - TagName is a tag of the rulebook as a project declares it, dimension:name: its id without its own dimension's name in front, so the kind kind.cli is kind:cli, and a part's tag stays its slug.
+- `TagSuggestions` (type) **internal**: `` struct{Units []UnitTags `json:"units"`; Unseen []UnseenTag `json:"unseen"`; Unread []UnreadFile `json:"unread"`; LeftOut []string `json:"left_out"`; Signs int `json:"signs"`; Note string `json:"-"`} `` - TagSuggestions is what bare tags says of a project: the tags its files show and its pin does not hold.
 - `TakenLeftOut` (const) **internal**: `= "left out"` - Whether a project takes a rule, by its pin and release alone.
 - `TakenNot` (const) **internal**: `= "not taken"` - Whether a project takes a rule, by its pin and release alone.
 - `TakenYes` (const) **internal**: `= "yes"` - Whether a project takes a rule, by its pin and release alone.
@@ -1213,9 +1215,12 @@ Listing sum: `7499b485ca28bfd3bff7281b22486ac6b7001901f7d2b53a97eb43cad2c35e84`
 - `UnbindRule` (type) **internal**: `struct{ID string; Tool string; Target TargetType; Key string; Files PlanFiles}` - UnbindRule is the request of unbind: the binding of the rule at Tool, Target and Key is taken out of it.
 - `UncalledScript` (type) **internal**: `` struct{Path string `json:"path"`; Reason string `json:"reason"`; Until string `json:"until"`} `` - UncalledScript is a file that only people or another system call: why, and the last day the row holds.
 - `Undeclared` (type) **internal**: `struct{Dimension string; Warns bool; Tags []string; DeclaredIn string}` - Undeclared is one dimension that a project declares no tag of.
+- `UnitTags` (type) **internal**: `` struct{Dir string `json:"dir"`; Suggested []SuggestedTag `json:"suggested"`} `` - UnitTags are the tags suggested by the files of one folder, "." the root.
 - `UnjudgedImport` (const) **internal**: `= "import"` - What an unjudged rulebook is to the pinned one.
 - `UnjudgedParent` (const) **internal**: `= "parent"` - What an unjudged rulebook is to the pinned one.
 - `UnjudgedRulebook` (type) **internal**: `struct{Rulebook, As string; Rules int}` - UnjudgedRulebook is another rulebook with rules in force that no run of a project judges.
+- `UnreadFile` (type) **internal**: `` struct{Path string `json:"path"`; Why string `json:"why"`} `` - UnreadFile is a file that was not read, and why.
+- `UnseenTag` (type) **internal**: `` struct{Tag string `json:"tag"`; Remove string `json:"remove"`} `` - UnseenTag is a tag of the pin with no sign left, and the line that removes it.
 - `Unshowable` (func) **internal**: `func(r rune) bool` - Unshowable says whether the screen does not show r as written: a control character (unicode.IsControl), a bidi control (unicode.Bidi_Control), which turns the text around it, or a character drawn as nothing.
 - `Untracked` (const) **internal**: `Scope = "untracked"` - Untracked is the files on disk its history does not hold.
 - `Upstream` (type) **internal**: `` struct{Tool string `json:"tool"`; ToolVersion string `json:"tool_version,omitempty"`; Sets []UpstreamSet `json:"sets"`; Observed []string `json:"observed"`} `` - Upstream is the flattened upstream set of one tool, read from the rulebook's tree.
@@ -1281,7 +1286,7 @@ Listing sum: `7499b485ca28bfd3bff7281b22486ac6b7001901f7d2b53a97eb43cad2c35e84`
 
 ## internal/model/contract
 
-637 exported names.
+652 exported names.
 
 - `Binding` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Tool Text `json:"tool"`; Key Text `json:"key"`; TargetType TargetType `json:"target_type"`; Value canon.Value `json:"value,omitempty"`; Options canon.Object `json:"options,omitempty"`; Severity BindingSeverity `json:"severity"`; Reason *Text `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy TextOrEmpty `json:"remedy,omitempty"`; Pair *int `json:"pair,omitempty"`; NoPair *Text `json:"no_pair,omitempty"`; PairPath PathOrEmpty `json:"pair_path,omitempty"`; PairPathBad PathOrEmpty `json:"pair_path_bad,omitempty"`; Proof *ProofResult `json:"proof,omitempty"`; Tightens *ID `json:"tightens,omitempty"`; Checker *Slug `json:"checker,omitempty"`; Owner *BindingOwner `json:"owner,omitempty"`} `` - Binding is Binding of a rule to a tool key (entity, spec 16.1).
 - `Binding.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Binding has no field for, under its exact name, is refused.
@@ -1855,6 +1860,21 @@ Listing sum: `7499b485ca28bfd3bff7281b22486ac6b7001901f7d2b53a97eb43cad2c35e84`
 - `StructurePartsConcerns` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Name Text `json:"name"`; Order int `json:"order"`} `` - StructurePartsConcerns is has the shape the schema gives it.
 - `StructurePartsConcerns.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member StructurePartsConcerns has no field for, under its exact name, is refused.
 - `StructurePartsConcerns.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote StructurePartsConcerns.
+- `TagsDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; LeftOut []Text `json:"left_out"`; Signs int `json:"signs"`; Units []TagsDocumentUnits `json:"units"`; Unread []TagsDocumentUnread `json:"unread"`; Unseen []TagsDocumentUnseen `json:"unseen"`} `` - TagsDocument is the tags the files of a project show and its pin does not hold, as bare gragas tags writes them.
+- `TagsDocument.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member TagsDocument has no field for, under its exact name, is refused.
+- `TagsDocument.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote TagsDocument.
+- `TagsDocumentUnits` (type) **experimental**: `` struct{Dir Text `json:"dir"`; Suggested []TagsDocumentUnitsSuggested `json:"suggested"`} `` - TagsDocumentUnits is has the shape the schema gives it.
+- `TagsDocumentUnits.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member TagsDocumentUnits has no field for, under its exact name, is refused.
+- `TagsDocumentUnits.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote TagsDocumentUnits.
+- `TagsDocumentUnitsSuggested` (type) **experimental**: `` struct{Add TextOrEmpty `json:"add"`; Dependency *Text `json:"dependency,omitempty"`; File Text `json:"file"`; More *int `json:"more,omitempty"`; Rules int `json:"rules"`; Tag Text `json:"tag"`} `` - TagsDocumentUnitsSuggested is has the shape the schema gives it.
+- `TagsDocumentUnitsSuggested.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member TagsDocumentUnitsSuggested has no field for, under its exact name, is refused.
+- `TagsDocumentUnitsSuggested.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote TagsDocumentUnitsSuggested.
+- `TagsDocumentUnread` (type) **experimental**: `` struct{Path Text `json:"path"`; Why Text `json:"why"`} `` - TagsDocumentUnread is has the shape the schema gives it.
+- `TagsDocumentUnread.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member TagsDocumentUnread has no field for, under its exact name, is refused.
+- `TagsDocumentUnread.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote TagsDocumentUnread.
+- `TagsDocumentUnseen` (type) **experimental**: `` struct{Remove TextOrEmpty `json:"remove"`; Tag Text `json:"tag"`} `` - TagsDocumentUnseen is has the shape the schema gives it.
+- `TagsDocumentUnseen.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member TagsDocumentUnseen has no field for, under its exact name, is refused.
+- `TagsDocumentUnseen.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote TagsDocumentUnseen.
 - `TargetType` (type) **experimental**: `string` - TargetType is has the shape the schema gives it.
 - `TargetType.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member TargetType has no field for, under its exact name, is refused.
 - `TargetType.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote TargetType.
@@ -1923,7 +1943,7 @@ Listing sum: `7499b485ca28bfd3bff7281b22486ac6b7001901f7d2b53a97eb43cad2c35e84`
 
 ## explorer/packages/contract
 
-161 exported names.
+166 exported names.
 
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
 - `BindingOwner` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -2068,6 +2088,11 @@ Listing sum: `7499b485ca28bfd3bff7281b22486ac6b7001901f7d2b53a97eb43cad2c35e84`
 - `StructureLayers` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `StructureParts` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `StructurePartsConcerns` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `TagsDocument` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Tags a project's files show (document)
+- `TagsDocumentUnits` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `TagsDocumentUnitsSuggested` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `TagsDocumentUnread` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `TagsDocumentUnseen` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `TargetType` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Term` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Term (entity, spec 16.1)
 - `TermStatus` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -2631,7 +2656,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `f04243251f3d9bda7b6d899a2d662013ffd34d599ac0a8339bc098e381c4bd44` model.PluginApproval gains InstalledAt (json installed_at, omitempty): the paths where a plugin's manifest says a package manager puts its tool, shown before the yes (the feature installed-at). Internal.
 - step `708e13f95ad31e9d2576fe1900806e4bbe5086082141bd01cd9918296914cc7b` model.HeldRecorded gains Folder, the one folder a command of a recorded run may write in, left out when empty. Internal.
 - step `37d18f7330e8907ebd6cf4b15092d0bc8d61c9ecd3955367a629975e983bc8e6` model gains ListedRule, RuleState, RuleDifference and RuleStanding, and model.ProjectCheck gains Listed, hidden from the JSON: the rows of check --list and, with --since, how a rule stood at a ref. Internal.
-- step `3db505015b5769d298c9486672e9f47fd404ade23218d2ee766ad695b4096cd9` Contract 3.3 gains the document rules, which check --list --json writes: the contract gains its kind, types and encoder, model.ListedRule gains From, model.RuleDifference Kind, model.RuleStanding From, and model.ProjectCheck PinRulebook and PinVersion, hidden from the JSON. model.DocumentsEngine names 0.12.0, since 0.11.0 is released at contract 3.2. Internal.
+- step `3db505015b5769d298c9486672e9f47fd404ade23218d2ee766ad695b4096cd9` Contract 3.3 gains the document rules, which check --list --json writes: the contract gains its kind, types and encoder, model.ListedRule gains From, model.RuleDifference Kind, model.RuleStanding From, and model.ProjectCheck PinRulebook and PinVersion, hidden from the JSON. model.DocumentsEngine names 0.12.0. Internal.
 - step `42207d11a76235280ff454411fd079b586a1ba410bc77e04ef21504ffa167bea` check --list names a line of a linter file that gives a rule another setting than the release: model.RuleDifference gains Word and Line, model.OwnEntry gains Line, hidden from the JSON, and the document rules drops the kind value, which nothing writes. Contract 3.3 is not released. Internal.
 - step `ddbde9ec5c6d37413f42972d25624587886fcbbea431db77b91a1da43aaa9a60` check --list gains the state waiting, for a rule nothing holds since the pin names no place it needs: model.RuleState StateWaiting and the document rules' state waiting. Contract 3.3 is not released. Internal.
 - step `50bba47f59f2b15a4b5f720720c46fe424f744af6f83eda5ea36c96f77eb8cf3` check --list --since lists what changed also where a tool could not be asked, each row's state unknown: model.RuleState StateUnknown and the document rules' state unknown. Contract 3.3 is not released. Internal.
@@ -2642,3 +2667,6 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `a5d530deb6214b0f3d9bf23a985b8bc3b81ca04359b2e0920a703103ff0d9040` what a list is narrowed to says whether a tool could not be asked
 - step `59fe7a91cc2548c01ea321fc20d37e17a0f5e1da966f5271c5962445f0ccea6a` the documents of contracts 3.2 and 3.3 are read by gragas 0.13.0 and later
 - step `b2655cfd386351497c981676404f320cffb1eb674836ad900977e91480469483` the eleven steps above, of the list of rules and its document, were counted over an older listing; this one takes them to the listing they stand in now, in which contract 3.3 follows 3.2 and model.DocumentsEngine stays 0.13.0. No other name changes.
+- step `b6f21d3d1add3379dffdb30d1afbf087640366042e394165080d97c4f47a12d6` Contract 3.2 gains the document tags, which bare gragas tags --json writes: model gains TagSuggestions and its parts, and the contract its kind, types and encoder. Internal.
+- step `34fe414d15e818c47b2bd37e905a7f16658e531f660eeacb24e7fda32796373c` model.TagSuggestions and the document tags gain signs, how many signs the pinned rulebook has, so an empty list at 0 is not read as all fits. Required in contract 3.2, which is not released. Internal.
+- step `f7cd3fde12d321855c5f3fc7ea33bcf705b0b6bb17333f7b3937167cbfc82207` coreapi.PartsToMove takes the kinds and the other tags init was given beside the parts, so another tag of a set up project is refused by its name when the parts stay. Internal.
