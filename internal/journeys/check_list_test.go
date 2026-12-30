@@ -14,7 +14,8 @@ import (
 )
 
 // TestTheListOfRulesIsAGolden: the list a person reads below a pin, and the
-// refusal of --since on its own. Risk: a rule said with no state, or a
+// refusal of --since on its own, and a check that ends on a kind --fail-on names
+// and refuses a word that is no kind. Risk: a rule said with no state, or a
 // comparison asked for that is left unsaid.
 func TestTheListOfRulesIsAGolden(t *testing.T) {
 	t.Parallel()
@@ -25,11 +26,17 @@ func TestTheListOfRulesIsAGolden(t *testing.T) {
 	}{
 		{"check-list-80", []string{"check", "--list"}, 0},
 		{"check-since-alone-80", []string{"check", "--since", "HEAD"}, 2},
+		{"check-fail-on-80", []string{"check", "--fail-on", "no-build-installed"}, 1},
+		{"check-fail-on-no-kind-80", []string{"check", "--fail-on", "warnings"}, 2},
 	} {
 		env := ruleEnv(t)
 		env["COLUMNS"] = "80"
 		dir := projectRepo(t, "gate")
 		holdTiers(t, dir, "gate")
+		if c.name == "check-fail-on-80" { // a release that is not fetched, which check only lists
+			releasePin(t, dir, "https://example.test/example.git")
+			lockExample(t, dir)
+		}
 		r := run(t, dir, env, c.args...)
 		if r.code != c.code {
 			t.Errorf("%s: exit %d, want %d\n%s%s", c.name, r.code, c.code, r.stdout, r.stderr)
