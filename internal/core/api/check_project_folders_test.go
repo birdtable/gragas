@@ -521,7 +521,7 @@ func TestACheckComparesNoMoreFoldersThanItsCap(t *testing.T) {
 			if len(asked) != 48 {
 				t.Errorf("%d folders were compared, want 48", len(asked))
 			}
-			rows := rowsWith(got, "not compared")
+			rows := rowsWith(got, "with a config of standin w")
 			if c.row == "" && len(rows) != 0 || c.row != "" && (len(rows) != 1 || !strings.Contains(rows[0].Msg, c.row) || rows[0].Tool != "standin" || !slices.Contains(got.Unread, "go.errors.9")) {
 				t.Errorf("rows %+v, want %q", rows, c.row)
 			}

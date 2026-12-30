@@ -37,7 +37,8 @@ func baseFix(ref, why string) string {
 
 // baseFound says that nothing could be compared with the merge base, where
 // none is found: a finding in CI, and a row on a person's machine, which is
-// printed and ends nothing, where no other row says it.
+// printed and ends nothing, where no other row says it of the project's tags. A
+// row on one other comparison that was not made does not stand for it.
 func baseFound(ctx context.Context, l project.Loaded, ask ProjectAsk, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
 	if ask.OpenHistory == nil && !ask.CI {
 		return out
@@ -56,7 +57,7 @@ func baseFound(ctx context.Context, l project.Loaded, ask ProjectAsk, mask func(
 	}
 	msg := "what judged a must rule at the merge base was not compared: " + mask(why)
 	if !ask.CI {
-		if slices.ContainsFunc(out.NotChecked, func(n model.NotChecked) bool { return strings.Contains(n.Msg, "merge base") }) {
+		if slices.ContainsFunc(out.NotChecked, func(n model.NotChecked) bool { return strings.Contains(n.Msg, tagsUnbased) }) {
 			return out
 		}
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: msg + "; " + fix})
