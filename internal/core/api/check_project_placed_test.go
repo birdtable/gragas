@@ -41,6 +41,9 @@ type placedProject struct {
 	// rooted is the text of standin.conf at the project's root, which the lock
 	// holds as rootHeld.
 	rooted, rootHeld string
+	// shownHeld is the text of a second file, shown.json, which the lock holds
+	// beside no placed file (bare).
+	shownHeld string
 
 	files     map[string]string // laid over the project's own
 	unshipped bool              // the release ships no file where its plugin says it places one
@@ -86,6 +89,13 @@ func (c placedProject) lockHeld(t *testing.T, tree map[string]string, sum, place
 		lock = strings.Replace(lock, `"tools":[]`, `"tools":[{"digest":"`+digest.Prefixed([]byte(held))+`","path":"`+placedAt+`"}]`, 1)
 		if !strings.Contains(lock, placedAt) {
 			t.Fatalf("the lock holds no placed file: %s", lock)
+		}
+	}
+	if c.shownHeld != "" {
+		had := lock
+		lock = strings.Replace(lock, `"tools":[]`, `"tools":[{"digest":"`+digest.Prefixed([]byte(c.shownHeld))+`","path":"`+path.Dir(placedAt)+`/shown.json"}]`, 1)
+		if lock == had {
+			t.Fatalf("the lock holds no second file: %s", lock)
 		}
 	}
 	if c.rootHeld != "" {

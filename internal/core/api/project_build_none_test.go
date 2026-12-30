@@ -109,6 +109,41 @@ func TestAToolWithNothingOnPlacesNoFile(t *testing.T) {
 	}
 }
 
+// TestARuleAtReportKeepsTheSecondFile: a tool whose rules are all at report has
+// something on, so its second file is placed with no file to load beside it.
+// Planted failure: it is dropped, "places none here".
+func TestARuleAtReportKeepsTheSecondFile(t *testing.T) {
+	t.Parallel()
+	const shown = ".gragas/presets/standin/shown.json"
+	for name, c := range map[string]struct {
+		files map[string]string
+		want  string // what is said of the file, "" for nothing
+	}{
+		"as placed": {map[string]string{shown: "{}\n"}, ""},
+		"gone":      {nil, "is gone"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := nothingBuilt(t, asItIs, "")
+			p.levels = `{"for":"all","is":"report"}`
+			p.bare, p.gone, p.shownHeld, p.files = true, true, "{}\n", c.files
+			got, _, err := p.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var said []string
+			for _, f := range got.Findings {
+				if strings.HasSuffix(f.File, "shown.json") {
+					said = append(said, f.Msg)
+				}
+			}
+			if all := strings.Join(said, "\n"); (c.want == "") != (all == "") || !strings.Contains(all, c.want) {
+				t.Errorf("of %s check says %q, want %q: %s", shown, all, c.want, everythingSaid(got))
+			}
+		})
+	}
+}
+
 // TestAFileOfAToolWithNothingOnIsTakenAway: a file the lock holds from before is
 // behind, and the lines that run the tool are asked out. Planted failure: the
 // file is kept without a word.
