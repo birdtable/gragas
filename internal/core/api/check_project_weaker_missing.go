@@ -7,7 +7,6 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 )
@@ -131,8 +130,5 @@ func keysBound(bs []audit.Binding) map[builtEntry][]string {
 
 // namesKey says whether s holds key as a word of its own.
 func namesKey(s, key string) bool {
-	part := func(r rune) bool {
-		return r == '-' || r == '_' || r == '/' || unicode.IsLetter(r) || unicode.IsDigit(r)
-	}
-	return key != "" && slices.Contains(strings.FieldsFunc(s, func(r rune) bool { return !part(r) && !strings.ContainsRune(key, r) }), key)
+	return key != "" && slices.Contains(strings.FieldsFunc(s, func(r rune) bool { return r != '/' && !nameRune(r) && !strings.ContainsRune(key, r) }), key)
 }
