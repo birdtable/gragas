@@ -56,6 +56,33 @@ type tabledSeen struct {
 	unread []string
 	// open is why a call of a step was not judged that may start the line's file.
 	open []string
+	// blind is what else keeps gragas from saying that nothing starts it: a CI
+	// file of another kind, another workflow or an action of the project's own,
+	// and a file a call goes to that is there and could not be read. No row says
+	// it; only nowhere asks.
+	blind []string
+}
+
+// nowhere says that no CI file starts the line's file, and that gragas could
+// tell: there is one, all there is was read, and every call followed. With none,
+// what runs the check is a CI that gragas does not know.
+func (s tabledSeen) nowhere() bool {
+	return len(s.read) > 0 && !s.starts && len(s.unsafe) == 0 && len(s.unread) == 0 && len(s.open) == 0 && len(s.blind) == 0
+}
+
+// noting is read, and keeps in blind each file of repo that is there and could
+// not be read. A folder is none: a word of a call may name one.
+func (s *tabledSeen) noting(repo fs.FS, read func(string) ([]byte, error)) func(string) ([]byte, error) {
+	return func(name string) ([]byte, error) {
+		data, err := read(name)
+		if err == nil || errors.Is(err, fs.ErrNotExist) || !fs.ValidPath(name) || underAFile(repo, name) {
+			return data, err
+		}
+		if info, unseen := fs.Stat(repo, name); unseen != nil || !info.IsDir() {
+			s.blind = append(s.blind, name+": "+err.Error())
+		}
+		return data, err
+	}
 }
 
 // plays says that a binding in play is of tool.
@@ -210,16 +237,19 @@ func seePlaces(in wiredProject, places []string, line project.CILine) tabledSeen
 			out.unread = append(out.unread, file+": "+err.Error())
 		case !isWorkflow(file):
 			const other = "is no GitHub workflow, the one kind of CI file gragas reads for the line"
-			out.near = append(out.near, file+" "+other)
+			out.near, out.blind = append(out.near, file+" "+other), append(out.blind, file+" "+other)
 			if strings.Contains(string(data), line.Start) {
 				out.open = append(out.open, file+" names the file it starts, and "+other)
 			}
 		default:
 			out.judge(in.ask.Readers.Words.read, file, data, line)
+			if what := project.CICallsUnread(data); what != "" {
+				out.blind = append(out.blind, file+" runs "+what)
+			}
 		}
 	}
 	flows := slices.DeleteFunc(slices.Clone(out.read), func(file string) bool { return !isWorkflow(file) })
-	for _, s := range in.ask.Readers.Words.read.ReadCIStarts(read, line.Folder, flows, line.Start) {
+	for _, s := range in.ask.Readers.Words.read.ReadCIStarts(out.noting(in.repo, read), line.Folder, flows, line.Start) {
 		out.behind(s)
 	}
 	return out

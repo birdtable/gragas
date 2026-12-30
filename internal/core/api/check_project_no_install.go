@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -100,14 +101,16 @@ func calledAt(plain []model.WiringPlain) []string {
 // installed: each fails the run or is listed, as absent says. The project
 // should have a build where its lock names the place of a package, or where a
 // binding in play is of a tool that reads the release from one (unread) or whose
-// run line starts a file of one, by copies. One that installs none has nothing to
+// run line starts a file of one in CI (starts). A tool with nothing on is asked
+// for no such line, so it owes no build where gragas could tell that no CI file
+// starts one (ciTools.startsNone). A project that installs none has nothing to
 // mend, and nothing is said of it first.
-func heldInstall(ask ProjectAsk, l project.Loaded, inPlay []audit.Binding, unread []string, copies installedRead, out model.ProjectCheck) model.ProjectCheck {
+func heldInstall(ask ProjectAsk, l project.Loaded, inPlay []audit.Binding, unread []string, starts func(tool string) bool, out model.ProjectCheck) model.ProjectCheck {
 	owed := slices.ContainsFunc(project.Rulebooks(l.Root, l.Pin, l.Records.Lock), func(at model.ProjectRelease) bool { return at.Package != "" })
 	for _, tool := range unread {
 		owed = owed || countOf(inPlay, tool) > 0
 	}
-	owed = owed || slices.ContainsFunc(toolsInPlay(inPlay), copies.startsFile)
+	owed = owed || slices.ContainsFunc(toolsInPlay(inPlay), starts)
 	fails, said := ask.absent(owed)
 	for i, f := range out.Findings {
 		if f.Kind != model.GateNoBuildInstalled && f.Kind != model.GatePackageNotThere {
@@ -119,4 +122,24 @@ func heldInstall(ask ProjectAsk, l project.Loaded, inPlay []audit.Binding, unrea
 		}
 	}
 	return out
+}
+
+// startsNone says that tool, whose run line starts a file of the installed
+// release, needs no copy there: gragas counted nothing of it on (off, which holds
+// no refused build and no plugin that did not open), and no CI file starts the
+// line of any manifest of it, those by ships and the one opened. Where gragas
+// cannot tell, a line it cannot fill among them, the copy is needed: a step after
+// this check would start one that nothing held to the lock.
+func (c ciTools) startsNone(in wiredProject, by installedRead, tool string) bool {
+	if !c.off[tool] {
+		return false
+	}
+	shipped, _ := by.release.manifestsOf(tool) // with one refused nothing was placed, and off is empty
+	return !slices.ContainsFunc(append(shipped, by.opened[tool]), func(m plugin.Tool) bool {
+		if !takesTable(m) {
+			return false
+		}
+		command, _ := commandInCI(tool, m, c.words, asIs)
+		return !seePlaces(in, in.ask.Tiers.table.Wired[string(model.WiringCI)], c.lineOf(in, m, command)).nowhere()
+	})
 }

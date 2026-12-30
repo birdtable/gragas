@@ -48,6 +48,17 @@ func nothingBuilt(t *testing.T, with func(string) string, skips string) placedPr
 	}
 }
 
+// runsBy is install with standin's run line, from a package in node_modules.
+func runsBy(install func(*porttest.World, model.Root) *porttest.StandinPlugin, line string) func(*porttest.World, model.Root) *porttest.StandinPlugin {
+	return func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+		s := install(w, root)
+		from := "node_modules"
+		s.Facts.ResolveFrom, s.Facts.Wiring = &from, &plugin.Wiring{RunLine: &line}
+		s.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
+		return s
+	}
+}
+
 func everythingSaid(p model.ProjectCheck) string {
 	out := placedSaid(p)
 	for _, f := range p.Findings {
@@ -249,14 +260,7 @@ func TestCheckAsksNoCIStepForAToolWithNothingOn(t *testing.T) {
 					// the work tree is walked: the world's index holds no file
 					a.OpenHistory = func() (port.History, error) { return nil, errors.New("no history") }
 				}
-				install := p.install
-				p.install = func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
-					s := install(w, root)
-					from := "node_modules"
-					s.Facts.ResolveFrom, s.Facts.Wiring = &from, &plugin.Wiring{RunLine: &line}
-					s.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
-					return s
-				}
+				p.install = runsBy(p.install, line)
 				got, _, err := p.check(t)
 				if err != nil {
 					t.Fatal(err)

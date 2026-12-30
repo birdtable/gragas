@@ -53,6 +53,7 @@ type placedProject struct {
 	folder    string              // the folder of its repository the project lies in, "" for the root
 	members   string              // members put in the pin, each with its comma
 	skips     string              // the lines of the pin's skip
+	locked    []string            // files of the release the lock holds beside its rulebook file, in order
 }
 
 // check runs gragas check in the project.
@@ -137,6 +138,9 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		if !strings.Contains(lock, placedAt) {
 			t.Fatalf("the lock holds no placed file: %s", lock)
 		}
+	}
+	for _, file := range slices.Backward(c.locked) {
+		lock = strings.Replace(lock, `"files":[`, `"files":[{"digest":"`+digest.Prefixed([]byte(tree[file]))+`","path":"`+file+`"},`, 1)
 	}
 	files[".gragas/lock.json"] = lock
 	files[".gragas/pin.json"] = onePin(c.members+`"name":"example","source":"`+bookFrom+`","version":"1.0.0"`, `"part:go"`+c.tags)

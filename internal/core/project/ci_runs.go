@@ -143,6 +143,27 @@ func callsUnread(job *ordered.Map) string {
 	return ""
 }
 
+// CICallsUnread is callsUnread for the workflow data, whatever starts it: the
+// first thing a job of it calls that may start any file and that gragas does not
+// read, empty where there is none, and for data that is no workflow, which
+// ReadCIPlaces says.
+func CICallsUnread(data []byte) string {
+	v, err := ordered.ParseTextKeys(data)
+	top, ok := v.(*ordered.Map)
+	if err != nil || !ok {
+		return ""
+	}
+	jobs := sub(top, "jobs")
+	for _, name := range jobs.Keys() {
+		if job := jobs.Sub(name); job != nil {
+			if what := callsUnread(job); what != "" {
+				return what
+			}
+		}
+	}
+	return ""
+}
+
 // namedInAStep is whether the text of a step of job holds command.
 func namedInAStep(job *ordered.Map, command string) bool {
 	for _, step := range ordered.Maps(job.List("steps")) {
