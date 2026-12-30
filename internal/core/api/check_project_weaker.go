@@ -11,10 +11,8 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"unicode"
 
 	"github.com/birdtable/gragas/internal/canon"
-	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -36,16 +34,6 @@ type weakerFound struct {
 	asBefore bool
 	// folders are those the line holds in, none for all of its comparison
 	folders []string
-}
-
-// missedRule is a rule one comparison found missing: its finding's place among
-// the check's, the folders it is missing in and the places in c.weak of the
-// weaker lines that comparison named of it.
-type missedRule struct {
-	rule      builtEntry
-	folders   []string
-	onFinding int
-	lines     []int
 }
 
 // noteWeaker keeps the weaker line of tool, whose finding was added last, for
@@ -128,92 +116,6 @@ func (c *placedCheck) noteGaps(tool string, got plugin.CompareResponse) {
 	if len(got.Unread) > 0 || len(got.Unseen) > 0 {
 		c.gaps[builtEntry{tool: tool}] = true
 	}
-}
-
-// explained says of each rule that is missing whether the weaker lines that
-// are kept, as kept says of c.weak, are all of why: each of its weaker lines is
-// kept, each folder it is missing in is one such a line holds in, the tool left
-// no file unread and its placed files are as built.
-func (c *placedCheck) explained(kept []bool) map[builtEntry]bool {
-	out := map[builtEntry]bool{}
-	for _, m := range c.missed {
-		before, seen := out[m.rule]
-		out[m.rule] = (before || !seen) && c.covered(m) && c.wholly(m.rule, kept)
-	}
-	return out
-}
-
-// covered says whether each folder m is missing in is one a weaker line of its
-// comparison holds in.
-func (c *placedCheck) covered(m missedRule) bool {
-	held := func(folder string) bool {
-		return slices.ContainsFunc(m.lines, func(i int) bool {
-			return len(c.weak[i].folders) == 0 || slices.Contains(c.weak[i].folders, folder)
-		})
-	}
-	folders := m.folders
-	if len(folders) == 0 {
-		folders = []string{""}
-	}
-	return !slices.ContainsFunc(folders, func(f string) bool { return !held(f) })
-}
-
-// wholly says whether nothing of rule is left that the kept lines do not
-// answer for. A rule with more than one entry of the tool may be missing for an
-// entry no line names, so there the placed files' own judgement must find an
-// entry off, and a kept line must name each it finds.
-func (c *placedCheck) wholly(rule builtEntry, kept []bool) bool {
-	if c.gaps[builtEntry{tool: rule.tool}] || len(c.built[rule.tool]) == 0 {
-		return false
-	}
-	for _, b := range c.built[rule.tool] {
-		if !c.asBuilt[path.Join(c.l.Folder, b.Path())] {
-			return false
-		}
-	}
-	var said []string
-	for i, w := range c.weak {
-		if w.tool != rule.tool || w.rule != rule.rule {
-			continue
-		}
-		if !kept[i] {
-			return false
-		}
-		for _, l := range w.lines {
-			said = append(said, l.Text, l.Theirs)
-		}
-	}
-	if c.entriesOf[builtEntry{tool: rule.tool, rule: rule.rule}] < 2 {
-		return true
-	}
-	found := false
-	for _, f := range c.judgedOff {
-		if f.Tool != rule.tool || f.Rule != rule.rule {
-			continue
-		}
-		if !slices.ContainsFunc(said, func(s string) bool { return namesKey(s, f.Key) }) {
-			return false
-		}
-		found = true
-	}
-	return found
-}
-
-// entriesBound is how many entries of each tool bs binds each rule to.
-func entriesBound(bs []audit.Binding) map[builtEntry]int {
-	out := map[builtEntry]int{}
-	for _, b := range bs {
-		out[builtEntry{tool: b.Tool, rule: b.Rule}]++
-	}
-	return out
-}
-
-// namesKey says whether s holds key as a word of its own.
-func namesKey(s, key string) bool {
-	part := func(r rune) bool {
-		return r == '-' || r == '_' || r == '/' || unicode.IsLetter(r) || unicode.IsDigit(r)
-	}
-	return key != "" && slices.Contains(strings.FieldsFunc(s, func(r rune) bool { return !part(r) && !strings.ContainsRune(key, r) }), key)
 }
 
 // weighRecord holds the weaker lines of this check against the record: each

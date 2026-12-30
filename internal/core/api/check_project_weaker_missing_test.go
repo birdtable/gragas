@@ -47,6 +47,7 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 		unseen  []plugin.Unread
 		listed  bool
 		upgrade bool // the weaker line's finding names upgrade
+		waits   bool // the check ends not ready, over an entry nobody judged
 	}{
 		"recorded":                             {record: recorded, listed: true},
 		"recorded, two entries of which a off": {record: recorded, bundle: secondKey("b"), listed: true},
@@ -59,6 +60,9 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 		"a file not read":                      {record: recorded, unread: []plugin.Unread{{File: ownAt, Why: "it does not parse"}}},
 		"a file seen in part":                  {record: recorded, unseen: []plugin.Unread{{File: ownAt, Why: "a part from a package"}}},
 		"a second entry off with no line":      {record: recorded, own: "a off\nb off\n", bundle: secondKey("b")},
+		"a second entry nobody could judge":    {record: recorded, bundle: secondKey("c"), waits: true},
+		"no record, a second entry not judged": {bundle: secondKey("c")},
+		"not judged, though a line names it":   {record: recorded + row("c off"), own: "a off\nc off\n", bundle: secondKey("c"), lines: []plugin.CompareLine{weaker(1), weaker(2)}},
 		"two entries, neither found off":       {record: standinRow + row("a on"), own: "a on\n", bundle: secondKey("b")},
 		"no record, a second entry off":        {own: "a off\nb off\n", bundle: secondKey("b")},
 		"no record, a folder no line holds in": {lines: []plugin.CompareLine{weaker(1, "x")}, missing: []string{"x", "y"}},
@@ -104,6 +108,9 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 			gone := find("leaves standin without")
 			if gone == nil {
 				t.Fatalf("no finding of the missing rule: %+v rows %+v", got.Findings, got.NotChecked)
+			}
+			if c.waits && got.Word() != model.NotReady {
+				t.Errorf("check ends %q, want not ready: %+v", got.Word(), got.NotChecked)
 			}
 			if gone.Advisory != c.listed {
 				t.Errorf("the missing rule: listed only %v, want %v: %+v rows %+v", gone.Advisory, c.listed, got.Findings, got.NotChecked)
