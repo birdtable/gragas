@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -24,6 +25,9 @@ type entry struct {
 	number       int
 	previous     string
 	command      string
+	// field and to make it an entry of the governance: it moves no lifecycle
+	// field and records field as to, on decision.
+	field, to, decision string
 	// when is the entry's time; "" is one of 1 January 2026, "-" none.
 	when string
 }
@@ -66,6 +70,13 @@ func historyOf(t testing.TB, es ...entry) ([]byte, []model.Digest) {
 		}
 		if e.before != "" {
 			o["before"] = canon.Object{"status": canon.String(string(e.before))}
+		}
+		if e.field != "" {
+			delete(o, "after")
+			o["decision"] = canon.String(e.decision)
+			o["changed"] = canon.Array{canon.Object{"field": canon.String(e.field), "after": canon.String(digest.Prefixed([]byte(e.to)))}}
+		} else if e.decision != "" {
+			o["decision"] = canon.String(e.decision)
 		}
 		if e.command != "" {
 			o["command"] = canon.String(e.command)
@@ -382,7 +393,7 @@ func TestARuleOnTrialPastItsWindowIsListed(t *testing.T) {
 			continue
 		}
 		if len(got) != 1 || got[0].Kind != model.GateTrial || got[0].Entity != "rule:go.errors.1" ||
-			!strings.Contains(got[0].Msg, "v1.1.0, v1.2.0") || got[0].Fix != "gragas rule promote go.errors.1, or gragas rule retire go.errors.1" {
+			!strings.Contains(got[0].Msg, "v1.1.0, v1.2.0") || got[0].Fix != "gragas rule promote go.errors.1 --decision <slug>, or gragas rule retire go.errors.1" {
 			t.Errorf("%s: %+v, want rule:go.errors.1 listed with its releases (entry %s)", tc.name, got, put)
 		}
 	}

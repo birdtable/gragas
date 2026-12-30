@@ -24,7 +24,7 @@
     },
     {
       "command": "decision",
-      "covers": ["decision new"],
+      "covers": ["decision govern", "decision new"],
       "seed": "tables",
       "args": ["decision", "new", "--slug", "wrap", "--title", "Wrap errors", "--text", "The cause is kept.", "--rejected", "return it bare: the step is lost", "--apply"],
       "points": 6

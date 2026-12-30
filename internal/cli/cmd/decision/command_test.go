@@ -30,6 +30,8 @@ func (s *session) DecisionNew(_ context.Context, _ kit.Cmd, r model.NewDecisionR
 
 func (s *session) Exit(int) error { return nil }
 
+func (s *session) DecisionGovern(context.Context, kit.Cmd, model.GovernRulebook) int { return 0 }
+
 // TestDecisionNewKeepsEachRejectedOptionWhole: each flag lands in its field,
 // and an option that holds a comma stays one option.
 // Risk: an option is split at its comma, so the decision records two that

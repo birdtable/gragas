@@ -18,13 +18,13 @@ const Order = 33
 func Row() kit.Command {
 	return kit.Command{
 		Name: "decision", Order: Order, Spec: true, Context: kit.InRulebook, Ends: kit.EndsPlan, State: kit.Built,
-		Then:    []string{"new"},
+		Then:    []string{"new", "govern"},
 		Summary: "Record a decision, with what it rejected",
 		Examples: [2]kit.Example{
 			{Line: "gragas decision new", Does: "record a decision"},
 			{Line: "gragas decision new --slug <slug> ... --apply", Does: "write it"},
 		},
-		Writes:   []string{"decisions.jsonl", "history.jsonl"},
+		Writes:   []string{"decisions.jsonl", "history.jsonl", "rulebook.json"},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused},
 		JSONKind: "plan",
 	}
@@ -36,13 +36,15 @@ func New(s kit.Session) *cobra.Command {
 		Use:   "decision",
 		Short: "Record a decision, with what it rejected",
 		Long: `A decision says what was chosen, why, and what was not.
-gragas rule promote stands on one.
+gragas rule promote stands on one, and so does a change of the
+governance.
 
-  gragas decision new`,
+  gragas decision new
+  gragas decision govern`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error { return c.Help() },
 	}
-	c.AddCommand(newCmd(s))
+	c.AddCommand(newCmd(s), governCmd(s))
 	return c
 }
 
@@ -72,6 +74,34 @@ than once.
 	f.StringVar(&title, "title", "", "What it is called")
 	f.StringVar(&text, "text", "", "What was decided, and why")
 	f.StringArrayVar(&rejected, "rejected", nil, "An option not taken, with why")
+	f.Bool("apply", false, "Write the files")
+	return c
+}
+
+// governCmd is gragas decision govern.
+func governCmd(s kit.Session) *cobra.Command {
+	var decision, field, value string
+	c := &cobra.Command{
+		Use:   "govern",
+		Short: "Change one field of the governance, on a decision",
+		Long: `Change one field of the governance in rulebook.json, on a decision the
+rulebook holds. The plan is that field and one entry of history.jsonl,
+which the release gate takes the change by. A new trial_releases counts
+from the merge after the one that brings it.
+
+  gragas decision govern
+  gragas decision govern --decision wrap-errors --setting review_days --new-value 180 --apply`,
+		Args:        cobra.NoArgs,
+		Annotations: map[string]string{"writes": "with --apply"},
+	}
+	c.RunE = func(cmd *cobra.Command, _ []string) error {
+		req := model.GovernRulebook{Decision: decision, Field: field, Value: value}
+		return s.Exit(s.DecisionGovern(cmd.Context(), cmd, req))
+	}
+	f := c.Flags()
+	f.StringVar(&decision, "decision", "", "The decision it stands on, by its slug")
+	f.StringVar(&field, "setting", "", "The field of the governance")
+	f.StringVar(&value, "new-value", "", "Its new value; publishers between commas")
 	f.Bool("apply", false, "Write the files")
 	return c
 }

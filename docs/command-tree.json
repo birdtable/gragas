@@ -582,6 +582,65 @@
       "json_kind": "plan"
     },
     {
+      "path": "gragas decision govern",
+      "state": "built",
+      "positionals": "",
+      "context": "rulebook",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "decision",
+          "type": "string",
+          "default": "",
+          "usage": "The decision it stands on, by its slug"
+        },
+        {
+          "name": "new-value",
+          "type": "string",
+          "default": "",
+          "usage": "Its new value; publishers between commas"
+        },
+        {
+          "name": "setting",
+          "type": "string",
+          "default": "",
+          "usage": "The field of the governance"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
       "path": "gragas decision new",
       "state": "built",
       "positionals": "",

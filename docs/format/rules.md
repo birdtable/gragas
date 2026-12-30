@@ -121,7 +121,7 @@ The schema takes a rule with only `id`, `statement`, `strength`, `status` and `o
 - Every rule needs at least one source before it leaves proposed. The owner's own recorded decision counts as a source of kind `own-decision`.
 - A `must` or `should` becomes trial or active only with a source, a decision and an example pair. A `may` becomes active with a source and a decision, and needs a pair once it is bound. Without them the promotion is refused and the rule stays where it was.
 - One exception: a grandfathered import enters active with its pair on the attention list.
-- A `must` or `should` enters as trial. A trial lasts at least one release. Its window is past once as many releases as `governance.trial_releases` have shipped it and it is not shown to be younger than 30 days.
+- A `must` or `should` enters as trial. A trial lasts at least one release. Its window is past once as many releases as `governance.trial_releases` have shipped it and it is not shown to be younger than 30 days. A rule past its window is promoted or retired; it is promoted on a decision, as any other.
 - Every active rule carries a `review_by` date.
 
 ## Standing and marks

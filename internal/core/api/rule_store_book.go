@@ -281,20 +281,12 @@ func (b *ruleStoreBook) loads(ctx context.Context, p port.Ports, writes []model.
 		if rel := strings.TrimPrefix(w.Path, below(b.dir, "")); rel == sourcesFile || rel == decisionsFile || rel == toolsFile {
 			files = withRecord(files, rel, w)
 		}
+		if w.Path == below(b.dir, format.RulebookFile) {
+			files = withRecord(files, format.RulebookRowFile, model.RuleWrite{Data: oneRowLine(w.Data)})
+		}
 	}
 	if err := ValidateRulebook(ctx, p.Store, files); err != nil {
 		return &model.RuleRefused{Msg: textSaid(b.names, "the rulebook would not hold: "+err.Error()), Hint: "nothing was written; fix what it names"}
 	}
 	return nil
-}
-
-func withWrite(data []byte, w model.RuleWrite) []byte {
-	if !w.Append {
-		return w.Data
-	}
-	whole := bytes.Clone(data)
-	if len(whole) > 0 && !bytes.HasSuffix(whole, []byte("\n")) {
-		whole = append(whole, '\n')
-	}
-	return append(whole, w.Data...)
 }

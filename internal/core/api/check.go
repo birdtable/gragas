@@ -199,7 +199,7 @@ func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, say func(string) st
 		return in, ref, err
 	}
 	hist := join(now.Dir, format.HistoryFile)
-	in.Book, in.HistoryFile = now.Book, hist
+	in.Book, in.HistoryFile, in.Beside = now.Book, hist, besideGovernance(at, head, now.Dir)
 	if in.History, err = readOr(head, ask.Root, hist); err != nil {
 		return in, nil, err
 	}

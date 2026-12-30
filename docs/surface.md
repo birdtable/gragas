@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:938c2e5130d2db562ebb122a6a8049a25bdb2fae927d92b17e30cc27557c697a`
+Listing digest: `sha256:d91d13dff7444c096922a599839a71959c6048c47de39c6b17a38bb51586504a`
 
-Listing sum: `131ede5c44f926b70c0786a5b7314d1ae8846e8697f35d2a4218e819243ca735`
+Listing sum: `123ce825107fb5640f7e5201d817f2b91177319234093d66437d5b1fa90fdf86`
 
 ## internal/port
 
@@ -224,7 +224,7 @@ Listing sum: `131ede5c44f926b70c0786a5b7314d1ae8846e8697f35d2a4218e819243ca735`
 
 ## internal/model
 
-1023 exported names.
+1025 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -560,11 +560,12 @@ Listing sum: `131ede5c44f926b70c0786a5b7314d1ae8846e8697f35d2a4218e819243ca735`
 - `GateFinding` (type) **internal**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding; Advisory bool `json:"-"`} `` - GateFinding is one finding of the gate.
 - `GateFinding.Fails` (method) **internal**: `func() bool` - Fails says whether f ends a project's check on findings.
 - `GateGap` (const) **internal**: `GateKind = "history gap"` - GateGap is a sequence number no entry holds although a higher one does.
-- `GateGovernance` (const) **internal**: `GateKind = "governance changed without its entry"` - GateGovernance is a field of the governance that changed since the merge base: no command writes the governance with its entry, so every such change is one made by hand.
+- `GateGovernance` (const) **internal**: `GateKind = "governance changed without its entry"` - GateGovernance is a field of the governance that changed since the merge base with no entry of history.jsonl that records it, as decision govern writes one: a change made by hand.
 - `GateInstalledFileDiffers` (const) **internal**: `GateKind = "installed-file-differs"` - GateInstalledFileDiffers is a file the lock holds a digest for that the project's copy holds with another digest, or does not hold: a file of the release in the project's installed build, or one init placed below .gragas/presets; or a placed file that is not what the release and the project's own settings make now.
 - `GateKind` (type) **internal**: `string` - GateKind is what one finding of a rulebook's gate is about: history held against the merge base, a pin, or a trial (S14, S40, A38).
 - `GateKinds` (func) **internal**: `func() []GateKind` - GateKinds are the kinds in the order a listing groups them: the history's, then the link's.
 - `GateLockChanged` (const) **internal**: `GateKind = "lock-changed"` - GateLockChanged is a lock whose fingerprint is not the merge base's, its release and version the same, or whose gragas row lost its release or holds it to other sums: one release has one fingerprint and one set of sums.
+- `GateLoosened` (const) **internal**: `GateKind = "checker guard loosened with other changes"` - GateLoosened is a checker guard of the governance that is weaker than at the merge base on a branch that changes other files too, which the weaker guard would then judge, its entry or not.
 - `GateNames` (const) **internal**: `GateKind = "names"` - GateNames is a name of the private names list in a tracked file, in its path, in a commit message of the range or in a text handed in.
 - `GateNoAdapter` (const) **internal**: `GateKind = "binding with no adapter"` - GateNoAdapter is a binding to a tool no installed plugin serves, which the identity does not list as hand-written.
 - `GateNoBuildInstalled` (const) **internal**: `GateKind = "no-build-installed"` - GateNoBuildInstalled is a project with a lock and no installed build of the release, where a tool reads its release from one: its plugin says where a build lies and builds nothing.
@@ -609,6 +610,7 @@ Listing sum: `131ede5c44f926b70c0786a5b7314d1ae8846e8697f35d2a4218e819243ca735`
 - `GateWithdrawn` (const) **internal**: `GateKind = "withdrawn"` - GateWithdrawn is a pinned release that the rulebook's withdrawn list names, as fetched on this machine.
 - `GateZeroBy` (const) **internal**: `GateKind = "planned past its zero-by"` - GateZeroBy is a must or should rule that no effective binding holds (planned) past the zero-by date it names.
 - `Goal` (type) **internal**: `struct{Files []Input}` - A Goal is what must hold once the plan is applied: the digest each written file has afterwards.
+- `GovernRulebook` (type) **internal**: `struct{Decision, Field, Value string}` - GovernRulebook is the request of decision govern: one field of the governance, by the name rulebook.json's reader gives it, its new value in words, and Decision, a decision the rulebook holds.
 - `Governance` (type) **internal**: `` struct{Contribution Contribution `json:"contribution"`; CheckerPublishers []string `json:"checker_publishers,omitempty"`; CheckerSecondReviewer bool `json:"checker_second_reviewer,omitempty"`; CheckerProof ProofLevel `json:"checker_proof,omitempty"`; DecisionRequired bool `json:"decision_required"`; TrialReleases int `json:"trial_releases"`; ReviewDays int `json:"review_days"`} `` - Governance is what a rulebook publishes about changing it.
 - `GragasSums` (type) **internal**: `` struct{DarwinArm64 string `json:"darwin_arm64"`; LinuxAmd64 string `json:"linux_amd64"`; LinuxArm64 string `json:"linux_arm64"`; WindowsAmd64 string `json:"windows_amd64"`} `` - GragasSums are the sha256 of the four archives of a release, each 64 lower-case hex digits, by the system the archive is for.
 - `GrantAdded` (const) **internal**: `= "added"` - Grant changes, as a later approval is compared with the plugin's prior one by the grants' ids and digests.
@@ -2525,6 +2527,8 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `2a79e74ca2abc3353a35c510dedd4ac8e698bce2163d680661691a76fa3b031d` port gains ErrOldList, what Medium.Withdrawn answers for a source that holds withdrawn.yaml and no withdrawn.json, so a list that is not read is never taken for none withdrawn. Internal.
 - step `ede12aa57b3335809b221ae950fa3ab4da5dc25140d223a8e48c466cf010ec6e` port gains ErrNoPlainList, what Medium.Withdrawn answers for a source whose withdrawn.json is a link, a folder or a submodule, so a list that cannot be read is never taken for none withdrawn. Internal.
 - step `c47887d2854b592abe69b2362588c3680481ac538598d5681994c2d489d81a37` port gains ErrRowUnplaced, what a refused table matches when a constraint refused a row as the store filled the table from others, so a caller tells by the kind of the refusal that no file and line go with it. Internal. The steps for ErrOldList, ErrNoPlainList and model.Tightening are joined here.
+- step `9139689bf6f4b1d5235aeeb8405d4472b20cd5d9c2b9fc16f1c8a4c13bbd1b21` model gains GovernRulebook, the request of decision govern, and GateGovernance says in its doc comment that a change with its entry is none. Internal.
+- step `6de4a12cd491dcd7e01bdca3e089612b76e5ed31d95be4250f9bce4549161d30` model gains GateLoosened, the gate kind of a checker guard loosened on a branch that changes other files too, listed in GateKinds. Internal.
 - step `b0f2108e2670ccda53e221181db1b667a6b087590a3e9cec7b5eff412fb81406` model gains ErrFetchLate and FetchLateNext, a fetch that ended at the deadline, and internal/watch gains While, the look beside a fetch that holds it to its bound, so the command says the host did not finish in time and what to do next. Experimental.
 - step `3162be128086cc1a0a326242f152adc01b5c0043b348ffb7369f6175ff3d7997` model.LockRecord gains Gragas, a release of gragas held by the sums of its archives, with the types model.LockGragas and model.GragasSums. Internal.
 - step `75c93e97a7422ff4d54b79d7efda1bf58cafa56a914530122743f7b826f75794` model gains ChecksumsLimit, the most bytes a release's checksums.txt may hold, read by the command and by the one reader of the file; GateLockChanged covers a gragas row no run writes. Internal.
