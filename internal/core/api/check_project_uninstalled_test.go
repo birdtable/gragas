@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 
@@ -133,5 +134,42 @@ func TestAToolReadByItsPluginsOwnConfigNamesTheRulesNotInstalled(t *testing.T) {
 	rows := rowSaying(got, "packages not installed")
 	if got.Word() != model.NotReady || len(rows) != 1 || rows[0].Cause != model.CauseBuild || !strings.HasSuffix(rows[0].Msg, "; install the project's packages; not judged: go.errors.1") {
 		t.Errorf("check ends %q with the rows %+v; all rows %+v", got.Word(), rows, got.NotChecked)
+	}
+}
+
+// TestALineNotComparedForPackagesNotInstalledNamesTheRules: a tool whose own
+// config is compared with the release's file by what each prints, in a project
+// with none of the packages it loads. The row of the comparison has the cause
+// whose next step is to install them and names the tool's must rules, but no
+// should rule. The audit's row, which says the same, stands beside it only
+// where the plugin says what the audit is to read.
+// Planted failure: the row says the reason alone.
+// Risk: a CI job that runs check before its install step reads that lines went
+// unjudged, and neither which rules nor what to do.
+func TestALineNotComparedForPackagesNotInstalledNamesTheRules(t *testing.T) {
+	t.Parallel()
+	const named = "; install the project's packages; not judged: go.errors.9"
+	for _, c := range []struct {
+		name, ends     string
+		should, unread bool
+		beside         bool
+	}{
+		{name: "the audit reads the tool too", ends: named, beside: true},
+		{name: "the audit has no config to read", unread: true, ends: named},
+		{name: "a should rule", should: true, unread: true, ends: "; install the project's packages"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			got, _, _ := folderProject{files: map[string]string{"standin.yml": "a off\n"}, should: c.should, unread: c.unread,
+				lacking: unlinked{&scriptedSandbox{level: model.Sandboxed}}}.check(t)
+			rows := rowsWith(got, "were not held to release")
+			if got.Word() != model.NotReady || len(rows) != 1 || rows[0].Cause != model.CauseBuild || !strings.HasSuffix(rows[0].Msg, c.ends) {
+				t.Errorf("check ends %q with the rows %+v; all rows %+v", got.Word(), rows, got.NotChecked)
+			}
+			beside := slices.ContainsFunc(rowsWith(got, named), func(n model.NotChecked) bool { return strings.Contains(n.Msg, "rules were not checked") })
+			if beside != c.beside {
+				t.Errorf("the audit's row names the rules: %v, want %v; all rows %+v", beside, c.beside, got.NotChecked)
+			}
+		})
 	}
 }

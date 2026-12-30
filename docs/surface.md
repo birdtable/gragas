@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:2f4321e042c96467f7134d8a0e4a1ead076e242ede221d79b5dca467968b3b7b`
+Listing digest: `sha256:30e3bf31727b6575fc5791b19d6f64ad4ecc6868055d0644be32f963b3e66f01`
 
-Listing sum: `dfb47ca18c9e8459721e96ddd5fbccbeca58b69b359f1b450f0a5832807078b4`
+Listing sum: `e3e9af76860b701d2658f9527896d711138f61e30c245319591f45046d151fda`
 
 ## internal/port
 
@@ -226,7 +226,7 @@ Listing sum: `dfb47ca18c9e8459721e96ddd5fbccbeca58b69b359f1b450f0a5832807078b4`
 
 ## internal/model
 
-1061 exported names.
+1062 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -358,6 +358,7 @@ Listing sum: `dfb47ca18c9e8459721e96ddd5fbccbeca58b69b359f1b450f0a5832807078b4`
 - `Commit` (type) **internal**: `struct{ID string; Parents []string}` - Commit is a commit of a repository and the commits it was made on.
 - `CompareVersions` (func) **internal**: `func(a, b string) int` - CompareVersions orders two versions of the form major.minor.patch: -1, 0 or 1, each part as a number, so 1.10.0 comes after 1.9.0.
 - `Concern` (type) **internal**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Aliases []string `json:"aliases,omitempty"`} `` - Concern is one subject of a part, with one rules file.
+- `ConfigAt` (type) **internal**: `struct{Dir string; Rules []RuleID}` - ConfigAt is one config of a tool that has several in the project: the folder it is in, "" for the root, and the rules it is held to.
 - `ConfigFormat` (type) **internal**: `string` - ConfigFormat is the form a tool prints its config in.
 - `ConfigFormats` (func) **internal**: `func() []ConfigFormat` - ConfigFormats is the closed set.
 - `ConfigJSON` (const) **internal**: `ConfigFormat = "json"` - The two config forms.
@@ -2688,3 +2689,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c82a3ec82a30a8f54bdbc26ba1640ad8a43b89c807692e4f8015a825b7dcad23` model.GateFinding gains Recorded, which says that the record of the project holds the weaker line a finding is of, so that --fail-on does not end on it, and Asked and New stand in it side by side. None of them is in the JSON. Internal.
 - step `ec91a889900adff28120f592c6fe480bb7298e6c9f314e81787f3a8c312c8dd2` port gains ErrNotReady, which an error matches when this machine is not set up for what was asked, so the store refuses a temp folder whose path the database takes in no file's name. The core's error of that name is the same value. Internal.
 - step `71579ceed4ea13c2cc557ac5a975288cdb1871d89c9073c46770138c7876e926` port gains ErrNoPackages, which the read of a tool's config matches where the packages the tool loads are in no folder of the project, and model.CauseBuild says that case too, so check names the must rules of the tool and the install step. Internal.
+- step `043532d4f96cebc3b43a6274a29b0a524936ab47d68537d44a14ecd1eca4a726` model.ConfigAt is one config of a tool that has several in the project, its folder and the rules it is held to, so a row of check says which config it is of. It was the audit's type, which the operations may not carry. Internal.

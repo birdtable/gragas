@@ -58,17 +58,6 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	return out, got, halt
 }
 
-// wordsRows is the row for the words that could not be had, which leaves the
-// CI, hook and task files unjudged: the run is then not ready, as for a file
-// the tier contract cannot read, since what is not judged is no pass.
-func wordsRows(words project.Words) []model.NotChecked {
-	why := words.Missing()
-	if why == "" {
-		return nil
-	}
-	return []model.NotChecked{{Tool: audit.Program, Contract: true, Msg: "the CI, hook and task files were not judged: " + why}}
-}
-
 // judgeProject is checkProject's answer, before the look at the folder.
 func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, *pinnedRelease, error) {
 	rep, got, err := projectBook(ctx, p, l, ask)

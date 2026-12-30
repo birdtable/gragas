@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -62,7 +63,7 @@ type ConfigNotChecked struct {
 	Unrun       bool            `json:"-"`
 	Refused     bool            `json:"-"`
 	Uninstalled bool            `json:"-"`
-	At          *audit.ConfigAt `json:"-"`
+	At          *model.ConfigAt `json:"-"`
 	Untracked   string          `json:"-"`
 	Base        bool            `json:"-"`
 }

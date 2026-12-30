@@ -1162,3 +1162,5 @@ changes:
     reason: "port gains ErrNotReady, which an error matches when this machine is not set up for what was asked, so the store refuses a temp folder whose path the database takes in no file's name. The core's error of that name is the same value. Internal."
   - step: "71579ceed4ea13c2cc557ac5a975288cdb1871d89c9073c46770138c7876e926"
     reason: "port gains ErrNoPackages, which the read of a tool's config matches where the packages the tool loads are in no folder of the project, and model.CauseBuild says that case too, so check names the must rules of the tool and the install step. Internal."
+  - step: "043532d4f96cebc3b43a6274a29b0a524936ab47d68537d44a14ecd1eca4a726"
+    reason: "model.ConfigAt is one config of a tool that has several in the project, its folder and the rules it is held to, so a row of check says which config it is of. It was the audit's type, which the operations may not carry. Internal."

@@ -112,17 +112,23 @@ func auditRows(bs []audit.Binding, open []audit.NotChecked, must func(tool strin
 		if n.Uninstalled {
 			ids, where := must(n.Tool), ""
 			if at := n.At; at != nil {
-				ids = slices.DeleteFunc(ids, func(id model.RuleID) bool { return !slices.Contains(at.Rules, string(id)) })
+				ids = slices.DeleteFunc(ids, func(id model.RuleID) bool { return !slices.Contains(at.Rules, id) })
 				where = " by the config at the root"
 				if at.Dir != "" {
 					where = " by the config at " + at.Dir
 				}
 			}
-			row.Cause, row.Msg = model.CauseBuild, row.Msg+"; install the project's packages"+notJudgedIDs(where, ids)
+			row.Cause, row.Msg = model.CauseBuild, row.Msg+installThem(where, ids)
 		}
 		rows = append(rows, row)
 	}
 	return rows
+}
+
+// installThem is the end of the row of a tool whose packages are not installed:
+// the step, then notJudgedIDs.
+func installThem(where string, ids []model.RuleID) string {
+	return "; install the project's packages" + notJudgedIDs(where, ids)
 }
 
 // notJudgedIDs is the end of a row that names ids as not judged, with where

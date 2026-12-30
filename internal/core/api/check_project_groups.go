@@ -164,13 +164,13 @@ type sourceRead struct {
 }
 
 // at is group i as a row says it, nil where it is the source's one group.
-func (s sourceRead) at(i int) *audit.ConfigAt {
+func (s sourceRead) at(i int) *model.ConfigAt {
 	if len(s.groups) == 1 {
 		return nil
 	}
-	out := &audit.ConfigAt{Dir: s.groups[i].dir}
+	out := &model.ConfigAt{Dir: s.groups[i].dir}
 	for _, b := range s.groups[i].bindings {
-		out.Rules = append(out.Rules, b.Rule)
+		out.Rules = append(out.Rules, model.RuleID(b.Rule))
 	}
 	return out
 }

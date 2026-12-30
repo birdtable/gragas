@@ -35,6 +35,10 @@ type folderProject struct {
 	silent  bool   // the plan prints nothing of the placed file
 	names   string // the listed names
 	halt    error  // what ends the check, nil for nothing
+	// lacking, when set, is the sandbox that links the packages standin's configs
+	// load, and some folder has none.
+	lacking port.Sandbox
+	unread  bool // standin's manifest names no config, so the audit reads none
 }
 
 // folderAsk is one comparison that was asked.
@@ -93,10 +97,19 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 		wrap: func(ports *port.Ports, a *coreapi.ProjectAsk) {
 			readsScratch(ports, a)
 			a.Files.Manifest = ".gragas/manifest.json"
+			if p.lacking != nil {
+				a.Plugins.Sandbox = p.lacking
+			}
 		},
 		install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 			s := with(w, root)
 			s.Facts.Build.Own = nil
+			if p.unread {
+				s.Facts.Setting, s.Facts.Config = nil, nil
+			}
+			if p.lacking != nil {
+				s.Facts.ConfigLoadsCode, s.Facts.ResolveFrom = new(true), new("node_modules")
+			}
 			s.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 				return builtConf(releaseAndOwn(in) + p.built), nil
 			}

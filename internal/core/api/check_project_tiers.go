@@ -168,3 +168,14 @@ func presetLines(out model.ProjectCheck, t TierTable, manifests map[string]plugi
 	}
 	return out
 }
+
+// wordsRows is the row for the words that could not be had, which leaves the
+// CI, hook and task files unjudged: the run is then not ready, as for a file
+// the tier contract cannot read, since what is not judged is no pass.
+func wordsRows(words project.Words) []model.NotChecked {
+	why := words.Missing()
+	if why == "" {
+		return nil
+	}
+	return []model.NotChecked{{Tool: audit.Program, Contract: true, Msg: "the CI, hook and task files were not judged: " + why}}
+}

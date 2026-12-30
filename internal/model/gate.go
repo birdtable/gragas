@@ -501,6 +501,13 @@ type NotChecked struct {
 	Untracked string `json:"-"`
 }
 
+// ConfigAt is one config of a tool that has several in the project: the folder
+// it is in, "" for the root, and the rules it is held to.
+type ConfigAt struct {
+	Dir   string
+	Rules []RuleID
+}
+
 // ProjectCheck is gragas check in a project: the findings of its tool
 // configs, tier contract and exemptions, the rows the exemptions excuse, and
 // what could not be judged.

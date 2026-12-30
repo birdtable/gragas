@@ -75,13 +75,6 @@ type Exempt struct {
 // String is the waived finding with its expiry.
 func (e Exempt) String() string { return e.Finding.String() + " (exempt until " + e.Until + ")" }
 
-// ConfigAt is one config of a tool that has several in the project: the folder
-// it is in, "" for the root, and the rules it is held to.
-type ConfigAt struct {
-	Dir   string
-	Rules []string
-}
-
 // NotChecked says a tool's rules were not judged, and why. It is not a
 // finding and not a pass.
 type NotChecked struct {
@@ -98,7 +91,7 @@ type NotChecked struct {
 	Uninstalled bool `json:"-"`
 	// At is the config an Uninstalled row is of, nil where the caller read one
 	// config of the tool alone.
-	At *ConfigAt `json:"-"`
+	At *model.ConfigAt `json:"-"`
 	// Untracked is the file git does not track that the row is about, as a
 	// word of a command line.
 	Untracked string `json:"-"`

@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // unchecked adds a row that names no tool, so it ends no run.
@@ -76,12 +77,18 @@ func (c *placedCheck) failed(tool, msg string) {
 }
 
 // failedBy is failed for err, with the plugin cause where the plugin was not
-// run.
+// run. Where the packages the tool loads are not installed, the row says what
+// the audit's says of them (auditRows): no row of the audit may stand beside
+// it, as for a tool whose plugin names no config.
 func (c *placedCheck) failedBy(tool, msg string, err error) {
 	c.failed(tool, msg)
+	row := &c.out.NotChecked[len(c.out.NotChecked)-1]
 	if unrun, refused := audit.NotRun(err); unrun {
-		row := &c.out.NotChecked[len(c.out.NotChecked)-1]
 		row.Cause, row.Refused = model.CausePlugin, refused
+	}
+	if errors.Is(err, port.ErrNoPackages) {
+		_, must := c.rulesOf(tool)
+		row.Cause, row.Msg = model.CauseBuild, row.Msg+installThem("", must)
 	}
 }
 
