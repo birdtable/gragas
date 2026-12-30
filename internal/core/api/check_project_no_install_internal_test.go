@@ -14,9 +14,16 @@ import (
 func TestALineThatIsNotFilledMayBeNamedAnywhere(t *testing.T) {
 	t.Parallel()
 	repo, tracked := fstest.MapFS{"a": {Data: []byte("b\n")}}, audit.TrackedFiles{Known: true, Paths: []string{"a"}}
-	for start, want := range map[string]bool{"": true, "dir/start.x": false, "dir/b": true} {
-		if got := mayName(repo, tracked, "lock.json", []string{"dir/other.x", start}); got != want {
-			t.Errorf("mayName of the start %q = %t, want %t", start, got, want)
+	for claim, c := range map[string]struct {
+		start string
+		want  bool
+	}{
+		"a line that is not filled may be named": {start: "", want: true},
+		"a file no text names is not":            {start: "dir/start.x", want: false},
+		"a file a text names is":                 {start: "dir/b", want: true},
+	} {
+		if got := mayName(repo, tracked, "lock.json", []string{"dir/other.x", c.start}); got != c.want {
+			t.Errorf("%s: mayName of the start %q = %t, want %t", claim, c.start, got, c.want)
 		}
 	}
 }

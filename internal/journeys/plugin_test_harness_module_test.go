@@ -24,13 +24,12 @@ func TestPluginTestPassesAHarnessWhoseModuleIsAnEmptyGoProgram(t *testing.T) {
 		"go.mod":  "module empty\n",
 		"main.go": "package main\n\nfunc main() {}\n",
 	})
-	built := filepath.Join(source, "plugin.wasm")
-	c := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-buildvcs=false", "-o", built, ".") //nolint:gosec // the program written above
+	c := exec.CommandContext(t.Context(), "go", "build", "-trimpath", "-buildvcs=false", "-o", "plugin.wasm", ".")
 	c.Dir, c.Env = source, append(configtest.Inherited(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0", "GOWORK=off")
 	if said, err := c.CombinedOutput(); err != nil {
 		t.Fatalf("could not build the empty program: %v\n%s", err, said)
 	}
-	module, err := os.ReadFile(built)
+	module, err := os.ReadFile(filepath.Join(source, "plugin.wasm"))
 	if err != nil {
 		t.Fatal(err)
 	}

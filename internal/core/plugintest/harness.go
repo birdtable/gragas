@@ -71,7 +71,7 @@ func checkHarnessEngine(e Engine, o canon.Object) model.PluginCheck {
 	if o == nil {
 		return skipped(2, unread)
 	}
-	c := checkEngine(Engine{Contract: e.Contract, Features: e.Features}, canon.Object{"contract": o["contract"]})
+	c := checkEngine(Engine{Contract: e.Contract, Features: e.Features, Say: e.Say}, canon.Object{"contract": o["contract"]})
 	what := c.What
 	if needs := list(o["needs"]); len(needs) > 0 {
 		what = append(what, fmt.Sprintf("needs %s, and a harness plugin takes no feature", plugin.Shown(strings.Join(needs, ", "))))

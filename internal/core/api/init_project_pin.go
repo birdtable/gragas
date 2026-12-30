@@ -3,6 +3,7 @@ package coreapi
 import (
 	"fmt"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -50,4 +51,14 @@ func PlacedChanged(p port.Ports, root model.Root) bool {
 		}
 	}
 	return false
+}
+
+// writablePin is the text of the project's pin, refused where a writer would
+// lose some of it.
+func writablePin(tree port.Tree, root model.Root, say func(string) string) ([]byte, error) {
+	was := pinBytes(tree, root, projectPinPath)
+	if err := project.PinWritable(projectPinPath, was); err != nil {
+		return nil, &apply.RefusedError{Reason: say(err.Error())}
+	}
+	return was, nil
 }

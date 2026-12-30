@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -200,16 +199,6 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	ch.ways, ch.none = ways, none
 	ch.ask(kept)
 	return ch, nil
-}
-
-// writablePin is the text of the project's pin, refused where a writer would
-// lose some of it.
-func writablePin(tree port.Tree, root model.Root, say func(string) string) ([]byte, error) {
-	was := pinBytes(tree, root, projectPinPath)
-	if err := project.PinWritable(projectPinPath, was); err != nil {
-		return nil, &apply.RefusedError{Reason: say(err.Error())}
-	}
-	return was, nil
 }
 
 // listedAnswers is f with what the source's list and the release answer.
