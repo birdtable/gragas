@@ -149,6 +149,14 @@ func TestAPairOfRecordedRunsProvesItsRule(t *testing.T) {
 	engines := func(floor string, found int) map[string]string {
 		return exampleOf(storeItems(found), map[string]string{checksPath: lineOf("go.errors.1", "shelf prove", `{"floors":{"`+floor+`":40200}}`)})
 	}
+	// a side whose items name engine-b only where the row's judge does not read it
+	beside := func(floor string, items ...string) map[string]string {
+		return exampleOf(items, map[string]string{checksPath: lineOf("go.errors.1", "shelf prove", `{"floors":{"`+floor+`":1}}`)})
+	}
+	suite := func(failed string) string {
+		return `{"item":"engine-run","engine":"engine-a","version":2,"floor":1,"known_bad":false,"tests":5,"failed":` + failed + `}`
+	}
+	const port, other = `{"item":"port-engines","engines":["engine-a"]}`, `{"item":"engine","engine":"engine-b","version":2,"floor":1}`
 	selected := func(chosen ...string) map[string]string {
 		return exampleOf([]string{`{"item":"selection","changed":[],"unplaced":[],"chosen":[],"all":["t1","t2"],"reasons":[]}`,
 			`{"item":"planted","changed":["zz"],"unplaced":["zz"],"chosen":["` + strings.Join(chosen, `","`) + `"],"all":["t1","t2"],"reasons":["zz"]}`}, nil)
@@ -187,8 +195,12 @@ func TestAPairOfRecordedRunsProvesItsRule(t *testing.T) {
 			model.TruthNotRun, "no run by the command of its row"},
 		"an engine of the line":            {"store-port", engines("engine-a", 400), engines("engine-a", 399), model.TruthPass, ""},
 		"an engine of the line, never run": {"store-port", engines("engine-a", 400), engines("engine-b", 399), model.TruthNotRun, "engine-b"},
-		"no file counts as changed":        {"selection", selected("t1", "t2"), selected("t1"), model.TruthPass, ""},
-		"a line that is no JSON":           {"compare-write", fine, storeExample(true, map[string]string{checksPath: "{"}), model.TruthNotRun, "the example's line"},
+		"an engine only an engine-run item names": {"store-port", engines("engine-a", 400), beside("engine-b", append(storeItems(399),
+			`{"item":"engine-run","engine":"engine-b","version":2,"floor":1,"known_bad":false,"tests":5,"failed":0}`)...), model.TruthNotRun, "engine-b"},
+		"an engine only an engine item names": {"each-engine", beside("engine-a", port, suite("0")), beside("engine-b", port, suite("1"), other),
+			model.TruthNotRun, "engine-b"},
+		"no file counts as changed": {"selection", selected("t1", "t2"), selected("t1"), model.TruthPass, ""},
+		"a line that is no JSON":    {"compare-write", fine, storeExample(true, map[string]string{checksPath: "{"}), model.TruthNotRun, "the example's line"},
 		"a name its judge does not read": {"compare-write", fine, storeExample(true, map[string]string{checksPath: lineOf("go.errors.1", "shelf prove", `{"floors":{"engine-a":1}}`)}),
 			model.TruthNotRun, "recorded.floors"},
 		"a named file that is not there": {"schema", good, without(bad, "db/0001.sql"), model.TruthNotRun, `"db/0001.sql", which the example's row names, is no file of the example`},

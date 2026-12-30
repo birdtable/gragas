@@ -75,6 +75,7 @@ export const reasonKeys = {
   "no live rule has a review-by": "health.reason.no-review-by",
   "no rule went from proposed to active in the history":
     "health.reason.no-activation",
+  "the parent's release holds no history": "health.reason.parent-history",
 } as const satisfies Readonly<Record<HealthNumbersReason, MessageKey>>;
 
 /** What the proof grid says about the pass rate: only a run that passed or failed counts. */

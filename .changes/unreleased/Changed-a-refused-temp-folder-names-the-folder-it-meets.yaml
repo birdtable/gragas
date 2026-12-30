@@ -1,0 +1,7 @@
+kind: Changed
+body: |-
+  A temp folder that gragas does not take is answered as not ready, with what was seen and the step that mends it, by a fetch and by the reading of a release's tag too.
+  Where the temp folder is, is inside or holds a folder it must stay out of, the message names that folder and what it is: the work tree, the releases cache, the source folder, the release folder, a step's scratch folder or a folder a run is granted. The step names every folder to stay out of.
+  A withdrawn list read from the cache because of the temp folder says that the source was not asked, and why.
+  Where no file can be locked in the temp folder and what earlier runs left there could not be taken away, both are said.
+time: 2026-12-30T20:40:00.000000000Z

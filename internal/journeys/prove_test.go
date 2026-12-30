@@ -501,3 +501,22 @@ func TestAProofOfAPinnedCheckerStoredInTheOldFormIsProvedAgain(t *testing.T) {
 		t.Errorf("check after the second proof: exit %d\n%s\nwant exit %d\n%s", again.code, said(again), current.code, said(current))
 	}
 }
+
+// TestProveWithNoPluginSaysWhatItHasAndRefusesWhatItDoesNotKnow is the push's
+// journey of prove (smoke.txt): it approves no plugin, so it runs on any
+// machine. On a rulebook with nothing bound, --show ends not ready (4) with
+// the line that proves, the dry run has nothing to prove, and a level or a
+// word prove does not know ends usage (2). None writes a grid. Risk: prove
+// breaks in the built binary and a push learns it from CI alone.
+func TestProveWithNoPluginSaysWhatItHasAndRefusesWhatItDoesNotKnow(t *testing.T) {
+	t.Parallel()
+	dir, env := promoteRepo(t), ruleEnv(t)
+	env["COLUMNS"] = "80"
+	ends(t, "prove --show", run(t, dir, env, "prove", "--show"), 4, "no proof grid yet", "gragas prove --apply")
+	ends(t, "prove", run(t, dir, env, "prove"), 0, "done", "nothing to prove")
+	ends(t, "prove --level pair", run(t, dir, env, "prove", "--level", "pair"), 2, "--level is isolated or sandboxed")
+	ends(t, "prove go.nothing.9", run(t, dir, env, "prove", "go.nothing.9"), 2, "names no rule and no part of the rulebook")
+	if gridAt(t, dir) != "" {
+		t.Error("a dry run, --show or a refusal wrote proof/grid.json")
+	}
+}

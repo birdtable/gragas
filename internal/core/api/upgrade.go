@@ -232,7 +232,7 @@ func upgradeEnding(err error) (*model.Refusal, bool, error) {
 // upgrade with the names hidden.
 func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, names *format.Names) (upgrading, error) {
 	u, err := readMove(ctx, p, who, ua, func(word string) string { return upgradeWord(names, word) }, names.Mask)
-	return u, saidStop(p.Owned, ua.Project.NamesFile, names, ua.notByInit(upToDateBy(err, names.Mask)))
+	return u, saidStop(p.Owned, ua.Project.NamesFile, names, "gragas upgrade", ua.notByInit(upToDateBy(err, names.Mask)))
 }
 
 // readMove reads what an upgrade plans from: the project's pin and records,
@@ -295,6 +295,9 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	}
 	if len(opened.Lines) > 0 {
 		u.places = []model.Section{opened}
+	}
+	if shown := r.shownParts(ctx, got.to); len(shown.Lines) > 0 {
+		u.places = append(u.places, shown)
 	}
 	return u, nil
 }

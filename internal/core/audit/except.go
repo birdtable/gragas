@@ -19,9 +19,12 @@ type Against func(b Binding, e plugin.Entry) (weaker, unjudged string)
 // TrackedFiles is every file the repository tracks, by its path from the project's
 // root. Known is false where the list is not held whole, which is never read
 // as a repository that tracks nothing. Submodules are the folders whose files
-// the list does not name.
+// the list does not name. Runs and Links are those of Paths the index holds as
+// executable and as a symbolic link.
 type TrackedFiles struct {
 	Paths      []string
+	Runs       []string
+	Links      []string
 	Known      bool
 	Submodules []string
 }

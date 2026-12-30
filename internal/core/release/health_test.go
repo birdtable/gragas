@@ -299,3 +299,29 @@ func TestAnIncompleteGridHasNoPassRate(t *testing.T) {
 		}
 	}
 }
+
+// TestTheResolvedSetMeasuresWhatAReleaseHolds (S54): of the resolved chain the
+// four numbers that come from rules, coverage and proof are the ones a rulebook
+// of the same rules has, and the three that come from the history have no value
+// and say so. Risk: the overlay's part of the history is counted for both layers.
+func TestTheResolvedSetMeasuresWhatAReleaseHolds(t *testing.T) {
+	t.Parallel()
+	unread := []string{release.HealthCompleteness, release.HealthAttentionSize, release.HealthDaysToActive}
+	for seed := range uint64(300) {
+		truth, grid, book, history, date := generatedHealth(configtest.NewDraw(seed))
+		truth.ProofComplete = seed%2 == 0
+		one, set := release.HealthOf(truth, grid, book, history, date).Sets[0], release.ResolvedHealthOf(truth, grid, book, date)
+		if !set.Resolved || set.Label != release.HealthLabelResolved || set.NoRules != one.NoRules || len(set.Numbers) != len(one.Numbers) {
+			t.Fatalf("seed %d: the set is %+v; want the resolved one of %d numbers", seed, set, len(one.Numbers))
+		}
+		for i, n := range set.Numbers {
+			want := one.Numbers[i]
+			if !one.NoRules && slices.Contains(unread, n.Name) {
+				want = release.HealthNumber{Name: want.Name, Reason: model.HealthNoHistory}
+			}
+			if !reflect.DeepEqual(n, want) {
+				t.Fatalf("seed %d: %s is %+v, want %+v", seed, want.Name, n, want)
+			}
+		}
+	}
+}

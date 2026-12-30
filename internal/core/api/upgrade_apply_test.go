@@ -114,7 +114,7 @@ func TestAnUpgradeWritesTheMoveAndItsYes(t *testing.T) {
 	if want := skippedPin("1.2.0", fourSkips("std.errors.4")...); got[pinFile] != want {
 		t.Errorf("the pin is\n%s\nwant\n%s", got[pinFile], want)
 	}
-	if want := upLockOf("1.2.0", sum, to); got[upLock] != want {
+	if want := upgradedLock("1.0.0", "1.2.0", sum, to); got[upLock] != want {
 		t.Errorf("the lock is\n%s\nwant\n%s", got[upLock], want)
 	}
 	if got[upWaivers] != oldWaivers {

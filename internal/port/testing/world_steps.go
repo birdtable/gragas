@@ -27,6 +27,10 @@ func (w *World) SeedStep(program string, r plugin.Result) {
 	w.seedStep("run "+program, r)
 }
 
+// SeedRan makes a run of the grant program answer that it ran and printed
+// nothing, for a test whose package takes no type of a plugin.
+func (w *World) SeedRan(program string) { w.SeedStep(program, plugin.Result{Kind: plugin.KindRun}) }
+
 // SeedRead makes a read of glob answer files.
 func (w *World) SeedRead(glob string, files []plugin.File) {
 	w.mu.Lock()

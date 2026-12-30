@@ -21,20 +21,24 @@ func selectItems() []itemRow {
 		{"oracle", false, "", "test", map[string]recordKey{
 			"selector": digestKey(), "judged": digestKey(), "corpus": wholeKey(), "misses": wholeKey(),
 		}},
-		{"unseen-inputs", false, "", "test", map[string]recordKey{"unseen": listKey(), "chosen": listKey()}},
+		{"unseen-inputs", false, "", "test", map[string]recordKey{
+			"unseen": listKey(), "files": listKey(), "changed": listKey(), "ran": listKey(),
+		}},
 		{"selector-change", false, "", "test", map[string]recordKey{
-			"changed": listKey(), "chosen": listKey(), "all": listKey(),
+			"part": wordKey(selectorParts()...), "changed": listKey(), "chosen": listKey(), "all": listKey(),
 		}},
 		{"unit", false, "", "test", map[string]recordKey{
-			"unit": textKey(), "reused": flagKey(), "unseen_inputs": wholeKey(), "key": digestKey(), "recomputed": digestKey(),
+			"unit": textKey(), "reused": flagKey(), "planted": flagKey(), "unseen_inputs": wholeKey(), "key": digestKey(),
+			"recomputed": digestKey(),
 		}},
 		{"receipt", false, "", "test", map[string]recordKey{
 			"page": textKey(), "check": textKey(), "closure": digestKey(), "now": digestKey(), "reused": flagKey(),
 			"result": wordKey("pass", "fail"),
 		}},
-		{"attempt", false, "", "test", map[string]recordKey{
-			"passed": wholeKey(), "failed": wholeKey(), "exit": wholeKey(), "class": textKey(), "rerun": flagKey(),
-		}},
+		{"shared", false, "", "test", map[string]recordKey{"name": textKey(), "pages": listKey(), "chosen": listKey()}},
+		{"attempt", false, "", "test", map[string]recordKey{"passed": wholeKey(), "failed": wholeKey(), "exit": wholeKey()}},
+		{"classed", false, "", "test", map[string]recordKey{"class": textKey()}},
+		{"rerun", false, "", "test", map[string]recordKey{}},
 		{"release-run", false, "", "test", map[string]recordKey{"tag": textKey(), "full": flagKey()}},
 		// What a release that did not run everything holds of an earlier verdict may be left out, which is a fault.
 		{"release", true, "", "test", map[string]recordKey{
@@ -46,6 +50,9 @@ func selectItems() []itemRow {
 
 // plannerConditions is what makes a planner run everything.
 func plannerConditions() []string { return []string{"dirty", "range", "graph", "global", "unplaced"} }
+
+// selectorParts is what decides which tests run.
+func selectorParts() []string { return []string{"selector", "map", "rules", "hooks"} }
 
 // otherTree is whether an item of the record names another tree than the one the run was made on.
 func (ask RecordedAsk) otherTree(r *Record) bool {

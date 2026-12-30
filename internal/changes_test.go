@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path"
 	"slices"
 	"strings"
@@ -141,6 +142,73 @@ func TestEveryChangeEntryCanBeRead(t *testing.T) {
 		}
 		if len(got) != 1 || !strings.HasPrefix(got[0], name+": ") || !strings.Contains(got[0], plant.want) {
 			t.Errorf("%s: got %q, want one red with %q", plant.name, got, plant.want)
+		}
+	}
+}
+
+// TestTheChangelogTemplateWritesLintedLists: changie writes a change as an item of a dash list, with a blank line on
+// each side of the list, as markdownlint's MD004 and MD032 want a list that holds lists of its own.
+// Risk: every release writes a changelog that fails the lint a project's Markdown is held to.
+func TestTheChangelogTemplateWritesLintedLists(t *testing.T) {
+	t.Parallel()
+	data, err := fs.ReadFile(os.DirFS(root), ".changie.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, err := changeMap(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := config.Str("changeFormat"); got != "- {{.Body}}" {
+		t.Errorf("changeFormat is %q, want a dash item, the marker the changes' own lists use", got)
+	}
+	newlines, ok := config.Get("newlines")
+	if !ok {
+		t.Fatal(".changie.yaml holds no newlines")
+	}
+	for _, key := range []string{"beforeKind", "afterKind"} {
+		if got, _ := newlines.(*ordered.Map).Get(key); fmt.Sprint(got) != "1" {
+			t.Errorf("newlines.%s is %v, want 1: a list stands between blank lines", key, got)
+		}
+	}
+}
+
+// TestTheNextNumberBeforeOne asks the pinned changie for the number after 0.9.0 over one made-up entry of each kind,
+// by the repository's own .changie.yaml.
+// Risk: one noted change answers 1.0.0, a number only the maintainers choose (docs/checks.md, Releases).
+func TestTheNextNumberBeforeOne(t *testing.T) {
+	bin, says := pinnedProgram(t, "changie")
+	saysItsPin(t, bin, says, exec.CommandContext(t.Context(), "changie", "--version"))
+	config, err := fs.ReadFile(os.DirFS(root), ".changie.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := changeMap(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := map[string]string{
+		"Added": "v0.10.0", "Changed": "v0.10.0", "Deprecated": "v0.10.0", "Removed": "v0.10.0",
+		"Fixed": "v0.9.1", "Security": "v0.9.1",
+	}
+	kinds := parsed.List("kinds")
+	if len(kinds) != len(next) {
+		t.Errorf(".changie.yaml lists %d kinds, and %d are asked here", len(kinds), len(next))
+	}
+	for _, k := range kinds {
+		m, ok := k.(*ordered.Map)
+		if !ok {
+			t.Fatalf("a kind is no mapping: %v", k)
+		}
+		kind := m.Str("label")
+		dir := writeModule(t, map[string]string{
+			".changie.yaml":                string(config),
+			".changes/v0.9.0.md":           "",
+			".changes/unreleased/one.yaml": "kind: " + kind + "\nbody: words\ntime: 2026-01-02T15:04:05Z\n",
+		})
+		got, err := runIn(t, bin, dir, exec.CommandContext(t.Context(), "changie", "next", "auto"))
+		if err != nil || strings.TrimSpace(got) != next[kind] {
+			t.Errorf("after one %s change changie answers %q (%v), want %s", kind, strings.TrimSpace(got), err, next[kind])
 		}
 	}
 }

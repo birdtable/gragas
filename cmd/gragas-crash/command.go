@@ -86,7 +86,7 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 	line := fl.Args()
 	clk := fixedClock{at: time.Unix(*when, 0).UTC()}
 	b := &bounds{stop: *at, out: errs, record: recordPath, open: true, intentLate: *plant == "intent-late"}
-	cfg, problem := config.Load(getenv, root.ConfigFile(ctx, line), hosttrust.ReadOwned)
+	cfg, problem := config.Load(getenv, root.ConfigFile(ctx, line, term.AddFlags), hosttrust.ReadOwned)
 	// Never a terminal, as the journey starts it: the look the environment and
 	// the flags say, as cmd/gragas draws a pipe.
 	l := cfg.Look(false, 0, root.Flags(line))
@@ -122,6 +122,7 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 		Remote:      remote,
 		Medium:      medium,
 		Draw:        out.Execute,
+		Flags:       out.AddFlags,
 	})
 	for i, s := range b.stages {
 		errs.line("point %d %s", i, s)

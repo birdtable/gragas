@@ -38,7 +38,8 @@ func releaseShown(args []string, r result, dir string) string {
 // releasable is the base fixture as a rulebook a release is planned from, in
 // the form a release is made from (testdata/releasable): the proof grid the
 // fixture's facts hold, the one binding that blocks a key set apart, and no
-// rule map, whose parent import is a release this journey does not fetch.
+// rule map, whose import is a release this journey does not fetch. It extends
+// no rulebook: a release over a parent is overlayOf's.
 func releasable(t *testing.T) map[string]string {
 	t.Helper()
 	files := releasableBook(t)

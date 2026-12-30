@@ -4,9 +4,9 @@ status: current
 as-of: 2026-11-09
 ---
 
-# Structure: structure.yaml
+# Structure: dimensions.jsonl and tags.jsonl
 
-The structure names the layers a rulebook is cut into, the parts of each layer, the concerns of each part, and the kinds of project the rules are switched by. A rule's id, its folder and its scope all come from it. There is one at the root of a rulebook. The index of [the format](README.md) says how to read a table.
+The structure names the layers a rulebook is cut into, the parts of each layer, the concerns of each part, and the kinds of project the rules are switched by. A rule's id, its folder and its scope all come from it. gragas reads it from the tables at the root of a rulebook: `dimensions.jsonl`, `tags.jsonl`, where a layer, a part, a concern and a kind are each a row, `tag_relations.jsonl` and `tag_matchers.jsonl`. The fields below are the schema's. The index of [the format](README.md) says how to read a table.
 
 Schema: [structure.schema.json](../../internal/host/assets/format/schema/v3/structure.schema.json)
 

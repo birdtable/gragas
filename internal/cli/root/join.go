@@ -393,7 +393,7 @@ func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
 	ask.Plugins = k.s.auditPlugins(here)
 	ask.Releases = k.s.releases(false, "")
 	ask.Engine = k.s.build.Version
-	ask.Line = k.s.line
+	ask.Line, ask.Env = k.s.line, k.s.envLine
 	return ask
 }
 

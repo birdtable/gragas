@@ -216,6 +216,9 @@ func lockFault(l model.LockRecord) fault {
 	if f := gragasFault(l.Gragas); f.format != "" {
 		return f
 	}
+	if f := provenanceFault(l); f.format != "" {
+		return f
+	}
 	return writtenFault(l)
 }
 
@@ -333,7 +336,7 @@ func OfGragasOrGit(p string) bool {
 // LockRows is the lock as the rows of its four tables, one JSON line a row, by
 // table name: the files the store loads. Each table holds a row for each
 // entry of the record, and the lock table the one row of its head. The
-// package's place and the files written are in no table.
+// package's place, the files written and the provenance are in no table.
 func LockRows(l model.LockRecord) (map[string][]byte, error) {
 	l = normalLock(l)
 	if f := lockFault(l); f.format != "" {

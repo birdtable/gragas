@@ -28,6 +28,10 @@ const (
 	FolderChangelog = "changelog.json"
 	// FolderHealth is the release's health numbers.
 	FolderHealth = "health.json"
+	// FolderHealthResolved is the second set of them an overlay's release
+	// holds, over its resolved chain (S54). It is a file of its own, so the
+	// two are never taken for one.
+	FolderHealthResolved = "health-resolved.json"
 	// FolderProof is the release's proof grid.
 	FolderProof = "proof.json"
 	// folderPlugins holds plugins/<tool>/<version>/, a plugin's manifest
@@ -79,10 +83,11 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 	if err := add(FolderChangelog, log, err); err != nil {
 		return nil, nil, err
 	}
-	health, err := contract.EncodeHealth(b.Health)
-	if err := add(FolderHealth, health, err); err != nil {
+	health, err := healthFiles(b)
+	if err != nil {
 		return nil, nil, err
 	}
+	files = append(files, health...)
 	grid, err := contract.EncodeGrid(b.Grid)
 	if err := add(FolderProof, grid, err); err != nil {
 		return nil, nil, err
@@ -133,6 +138,24 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 		}
 	}
 	return files, inputs, holdsPackage(pkg, files)
+}
+
+// healthFiles are the health numbers of b as the release holds them: its own,
+// and for an overlay the second set, each in a file of its own.
+func healthFiles(b model.Bundle) ([]model.File, error) {
+	own, err := contract.EncodeHealth(b.Health)
+	if err != nil {
+		return nil, fmt.Errorf("write %s: %w", FolderHealth, err)
+	}
+	files := []model.File{{Path: FolderHealth, Data: own}}
+	if len(b.HealthResolved) == 0 {
+		return files, nil
+	}
+	over, err := contract.EncodeResolvedHealth(b.HealthResolved)
+	if err != nil {
+		return nil, fmt.Errorf("write %s: %w", FolderHealthResolved, err)
+	}
+	return append(files, model.File{Path: FolderHealthResolved, Data: over}), nil
 }
 
 // copiedFiles are the files of the rulebook folder dir that the release holds

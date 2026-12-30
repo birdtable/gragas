@@ -73,6 +73,9 @@ type Terminal struct {
 	// Line's answer.
 	cap     int
 	refused error
+	// run makes the kit's session of the one run, once: the tree's output
+	// flags set it (AddFlags) and Execute runs under it.
+	run func() (*ui.Session, error)
 }
 
 var _ port.Terminal = (*Terminal)(nil)
@@ -103,7 +106,10 @@ func over(opt Options, lineCap int) *Terminal {
 	if opt.Err == nil {
 		opt.Err = io.Discard
 	}
-	return &Terminal{opt: opt, lines: ui.NewLines(opt.In, lineCap), cap: lineCap}
+	return &Terminal{opt: opt, lines: ui.NewLines(opt.In, lineCap), cap: lineCap,
+		run: sync.OnceValues(func() (*ui.Session, error) {
+			return kitSession(ui.Terminal{}, ui.FlagNames(outputFlags()), ui.Held())
+		})}
 }
 
 // Width is the terminal's columns, at most 96, and 0 when output is not a

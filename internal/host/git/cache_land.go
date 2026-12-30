@@ -11,6 +11,8 @@ import (
 
 	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-gitrun/gitrun"
+
+	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 )
 
 // A fetch with no history writes its repository's shallow file, and holds
@@ -72,11 +74,10 @@ type landing struct {
 func (g *Git) received(ctx context.Context, r cacheRepository, w work, f remoteFetch, land landing) (rerr error) {
 	// What is received lies in the account's temp folder, where a later run
 	// takes away what a killed run left (hosttrust.FreshFolder).
-	apart := []string{g.cfg.Releases}
-	if f.src.kind == kindPath {
-		apart = append(apart, f.src.text)
+	in, err := newWork(g.cfg.Mounts, "", cacheAndSource(g.cfg.Releases, f.src)...)
+	if refused := tempRefused(err); refused != nil {
+		return &notAsked{refused}
 	}
-	in, err := newWork(g.cfg.Mounts, "", apart...)
 	if err != nil {
 		return g.failed("the folder the fetch is received in could not be made", err)
 	}
@@ -103,6 +104,22 @@ func (g *Git) received(ctx context.Context, r cacheRepository, w work, f remoteF
 	}
 	return nil
 }
+
+// cacheAndSource is what the work folder of a read of src is kept apart from:
+// the releases cache, "" for none, and src where it is a folder.
+func cacheAndSource(releases string, src value) []hosttrust.Apart {
+	apart := []hosttrust.Apart{{Name: "the releases cache", Dir: releases}}
+	if src.kind == kindPath {
+		apart = append(apart, hosttrust.Apart{Name: "the source folder", Dir: src.text})
+	}
+	return apart
+}
+
+// notAsked is the refusal of the temp folder a fetch was to be received in, so
+// the source was never asked.
+type notAsked struct{ error }
+
+func (e *notAsked) Unwrap() error { return e.error }
 
 // notLanded is the failure of a fetch that was received and that the cache
 // did not take in.

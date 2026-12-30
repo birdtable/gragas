@@ -1580,7 +1580,7 @@ tasks:
   # and prints none of the text. No node, and nothing to read, are each red; a detached HEAD at the base or behind it
   # (the nightly's checkout, with no branch and no pushed ref) publishes nothing and is green.
   shapes:
-    desc: The commit messages past origin/main, the branch name and the pushed ref names, read by the public text's check (gate/public-text, the pinned node)
+    desc: The commit messages past origin/main, the branch name and the pushed ref names, read by the public text's check (gate/public-text, the pinned node), and each fuzz target of the tree held to a checked-in seed
     cmds:
       - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
@@ -2157,3 +2157,13 @@ tasks:
     cmds:
       - cmd: bash .github/scripts/compiler-refused-windows.sh
         timeout: 29m
+
+  # fuzz-one.yml's hunt runs this: the one fuzz test its dispatch names, on Linux. The script refuses to
+  # fuzz anywhere but on a hosted runner.
+  fuzz-one:
+    desc: one fuzz test by name, as fuzz-one.yml runs it on GitHub
+    env:
+      CGO_ENABLED: "1"
+    cmds:
+      - cmd: bash gate/fuzz-one.sh run
+        timeout: 8m

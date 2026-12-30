@@ -41,6 +41,8 @@ type ProjectWiringAsk struct {
 	Ignore string
 	// Line makes every command line.
 	Line LineMaker
+	// Env makes the line that names the base ref; nil says it in words.
+	Env EnvLineMaker
 	// Tiers names the hook files read for the lines of an older init.
 	Tiers TierTable
 	// Words hold the first line of a new hook script (Readers.Words); without
@@ -83,9 +85,9 @@ type ProjectWiringAsk struct {
 
 // ProjectWiringOf is every line the project form of init prints: for each
 // tool the import, setting, install and run lines of the adapter the release
-// ships, then the hook lines per tier, the CI line, the pointer line for
-// AGENTS.md and, where gragas does not write it, the ignore line of the state
-// file. It writes nothing of the project, and reads its hook files only to
+// ships, then, where no CI file is there, the line that names the base ref,
+// the hook lines per tier, the CI line, the pointer line for AGENTS.md and,
+// where gragas does not write it, the ignore line of the state file. It writes nothing of the project, and reads its hook files only to
 // name in Remove the lines of an older init. No plugin of this host is read,
 // so none has to be approved. A tool the release ships no adapter for gets no
 // import and no install line and is named in Without. A command line that the
@@ -145,7 +147,8 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 	if err != nil {
 		return model.ProjectWiring{}, err
 	}
-	out.Lines = stopAtTheFirst(append(out.Lines, own...), ask.Words.read)
+	// the base ref's line stands before the lines that run check
+	out.Lines = stopAtTheFirst(slices.Concat(out.Lines, baseRefLines(ctx, ask, files), own), ask.Words.read)
 	out.Files = withoutFirstLine(append(newFiles(out.Lines, files.workflow(ask.Words.read)), files.upgradeWorkflow(ask)...), ask.Words.read)
 	out.Remove = removedLines(p, ask.Root, ask.Tiers)
 	files.workflowsThere(ask.Words.read, ask.Tiers.table.Wired[string(model.WiringCI)], &out)
@@ -197,11 +200,7 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 		})
 		if noneNamed {
 			ask.FromRules = slices.Clone(ask.Tools)
-			ask.OnTrial = trialTools(got.book, f.scopes(got.book, f.tags()))
-			if f.moved != nil {
-				had := slices.Concat(usedTools(got.book, f.scopes(got.book, f.moved.Tags)), trialTools(got.book, f.scopes(got.book, f.moved.Tags)))
-				ask.OnTrial = slices.DeleteFunc(ask.OnTrial, func(tool string) bool { return slices.Contains(had, tool) })
-			}
+			ask.OnTrial = f.trialToolsToWire(got.book)
 		}
 	}
 	return ask
@@ -217,6 +216,19 @@ func (f ProjectInit) toolsToWire(book model.Book) []string {
 	}
 	had := usedTools(book, f.scopes(book, f.moved.Tags))
 	return slices.DeleteFunc(slices.Clone(tools), func(tool string) bool { return slices.Contains(had, tool) })
+}
+
+// trialToolsToWire are the tools on rules on trial alone that init prints an
+// install line of where no flag names tools: after a move of the parts, those
+// the old parts had no rule of, in force or on trial.
+func (f ProjectInit) trialToolsToWire(book model.Book) []string {
+	tools := trialTools(book, f.scopes(book, f.tags()))
+	if f.moved == nil {
+		return tools
+	}
+	old := f.scopes(book, f.moved.Tags)
+	had := slices.Concat(usedTools(book, old), trialTools(book, old))
+	return slices.DeleteFunc(tools, func(tool string) bool { return slices.Contains(had, tool) })
 }
 
 // sayLeftOut tells ask.LeftOut the tools a flag's list leaves out.

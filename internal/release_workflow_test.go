@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -19,6 +20,7 @@ const (
 	releaseWorkflowFile = ".github/workflows/release.yml"
 	releaseBuildScript  = ".github/scripts/release-build.sh"
 	installLegScript    = ".github/scripts/install-leg.sh"
+	npmReleaseScript    = ".github/scripts/npm-release.sh"
 	installRunFile      = ".github/workflows/install-run.yml"
 	// goRelease is birdtable/ci's release workflow as release.yml calls it.
 	goRelease = "birdtable/ci/.github/workflows/go-release.yml@main"
@@ -62,6 +64,8 @@ type releaseWorkflow struct {
 	Env         map[string]string          `json:"env"`
 	Jobs        map[string]struct {
 		Needs       []string          `json:"needs"`
+		RunsOn      string            `json:"runs-on"`
+		Environment string            `json:"environment"`
 		Permissions map[string]string `json:"permissions"`
 		If          string            `json:"if"`
 		Uses        string            `json:"uses"`
@@ -99,29 +103,94 @@ func releaseWorkflowProblems(release string) []string {
 	if strings.Contains(release, "secrets.") {
 		out = append(out, "release.yml reads a secret: it publishes with GITHUB_TOKEN alone")
 	}
-	if got := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(got, []string{"release"}) {
-		out = append(out, "release.yml's jobs are "+strings.Join(got, ", ")+", not release alone: every other job is go-release's")
+	if got := slices.Sorted(maps.Keys(w.Jobs)); !slices.Equal(got, []string{"npm", "pack", "release"}) {
+		out = append(out, "release.yml's jobs are "+strings.Join(got, ", ")+", not npm, pack and release: every other job is go-release's")
 	}
 	out = append(out, releaseTokenProblems(w)...)
 	out = append(out, releaseCallProblems(w)...)
+	out = append(out, releaseNpmProblems(release, w)...)
 	slices.Sort(out)
 	return out
 }
 
-// releaseTokenProblems: the workflow's token reads contents alone, and the release job's, which
-// go-release's jobs take no more than, writes contents and reads the Actions runs.
+// releaseTokenProblems: the workflow's token reads contents alone; the release job's, which go-release's
+// jobs take no more than, writes contents and reads the Actions runs; pack reads contents; and npm alone
+// is given id-token.
 func releaseTokenProblems(w releaseWorkflow) []string {
 	var out []string
 	if !maps.Equal(w.Permissions, map[string]string{"contents": "read"}) {
 		out = append(out, "release.yml's token is not contents: read alone")
 	}
+	want := map[string]map[string]string{
+		"release": {"contents": "write", "actions": "read"},
+		"pack":    {"contents": "read"},
+		"npm":     {"contents": "read", "id-token": "write"},
+	}
 	for name, j := range w.Jobs {
-		want := map[string]string(nil)
-		if name == "release" {
-			want = map[string]string{"contents": "write", "actions": "read"}
+		if (j.Permissions != nil || want[name] != nil) && !maps.Equal(j.Permissions, want[name]) {
+			out = append(out, "release.yml's "+name+" job is given a token other than its own")
 		}
-		if (j.Permissions != nil || want != nil) && !maps.Equal(j.Permissions, want) {
-			out = append(out, "release.yml's "+name+" job is given a token other than its own: only release reads the Actions runs and writes contents")
+	}
+	return out
+}
+
+// releaseNpmProblems: pack waits for the release and npm for pack, each on GitHub's own runner, npm in
+// the environment npm and pack in none, and npm only at a tag without a prerelease. Each job is these
+// steps and no other, the actions pinned by commit (TestEveryCallerPinsWhatItRuns holds that), and
+// holds no other key.
+func releaseNpmProblems(release string, w releaseWorkflow) []string {
+	var keys struct {
+		Jobs map[string]map[string]json.RawMessage `json:"jobs"`
+	}
+	if err := decodeWorkflow(release, &keys); err != nil {
+		return []string{"release.yml: " + err.Error()}
+	}
+	checkout := ciStep{Uses: "actions/checkout", With: ciTexts{"persist-credentials": "false"}}
+	archives := ciTexts{"name": "npm-archives", "path": "${{ runner.temp }}/npm-archives"}
+	upload := maps.Clone(archives)
+	upload["if-no-files-found"] = "error"
+	var out []string
+	for _, job := range []struct {
+		name, needs, environment string
+		when                     string
+		keys                     []string
+		steps                    []ciStep
+	}{
+		{"pack", "release", "", "", []string{"needs", "permissions", "runs-on", "steps"}, []ciStep{
+			checkout,
+			{Uses: "actions/setup-go", With: ciTexts{"go-version-file": "go.mod", "cache": "false"}},
+			{Run: "bash " + npmReleaseScript + " pack"},
+			{Uses: "actions/upload-artifact", With: upload},
+		}},
+		{"npm", "pack", "npm", "${{ !contains(github.ref_name, '-') }}", []string{"environment", "if", "needs", "permissions", "runs-on", "steps"}, []ciStep{
+			checkout,
+			{Uses: "actions/download-artifact", With: archives},
+			{Run: "bash " + npmReleaseScript + " publish"},
+		}},
+	} {
+		j := w.Jobs[job.name]
+		say := func(what string) { out = append(out, "release.yml's "+job.name+" job "+what) }
+		if !slices.Equal(j.Needs, []string{job.needs}) {
+			say("does not wait for " + job.needs + " alone")
+		}
+		if j.RunsOn != "ubuntu-latest" {
+			say("is not on GitHub's ubuntu-latest")
+		}
+		if j.Environment != job.environment {
+			say("runs in the environment '" + j.Environment + "', not '" + job.environment + "'")
+		}
+		if j.If != job.when {
+			say("runs if '" + j.If + "', not '" + job.when + "'")
+		}
+		if got := slices.Sorted(maps.Keys(keys.Jobs[job.name])); !slices.Equal(got, job.keys) {
+			say("holds " + strings.Join(got, ", ") + ", not " + strings.Join(job.keys, ", "))
+		}
+		same := slices.EqualFunc(j.Steps, job.steps, func(got, want ciStep) bool {
+			action, _, _ := strings.Cut(got.Uses, "@")
+			return action == want.Uses && got.Run == want.Run && got.If == "" && len(got.Env) == 0 && maps.Equal(got.With, want.With)
+		})
+		if !same {
+			say("has steps other than its own")
 		}
 	}
 	return out
@@ -350,7 +419,9 @@ func testTagProblems(test string) []string {
 // the rebuild, and checks then verifies. install-run.yml, dispatched by hand with a tag, is one
 // call of go-release that never runs at the tag itself, with install-leg.sh on Linux and macOS and one
 // digest for both; install-leg.sh installs the tag's own archive and writes the digest it approved.
-// Planted failures, each named: a token that writes, a job of steps beside the call, go-release
+// pack and npm are this file's own two jobs, held to releaseNpmProblems.
+// Planted failures, each named: a token that writes, a job of steps beside the call, a token, an
+// environment, a need, a runner, a condition, a key or a step of pack or npm other than its own, go-release
 // called at another ref, the call behind an if, a build-command of its own, no install on macOS, an input of its
 // own, the release reading no runs, the nightly's read dropped, the digests not held, a secret read, a
 // snapshot build, the proxy on, a system dropped, a warm rebuild, verify ahead of the check, no
@@ -391,12 +462,26 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		}
 		return strings.Replace(text, from, to, 1)
 	}
+	const npmToken = "      contents: read\n      id-token: write\n"
 	const stepsJob = "\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: go build ./...\n"
 	for claim, c := range map[string]struct {
 		release, says string
 	}{
 		"a token that writes":            {plant(release, "permissions:\n  contents: read\n\njobs:", "permissions:\n  contents: write\n\njobs:"), "token is not contents: read alone"},
-		"a job of steps beside the call": {release + stepsJob, "not release alone"},
+		"a job of steps beside the call": {release + stepsJob, "not npm, pack and release"},
+		"the release given id-token":     {plant(release, "      actions: read\n", "      actions: read\n      id-token: write\n"), "release job is given a token other than its own"},
+		"pack given id-token":            {plant(release, "      contents: read\n    steps:", npmToken+"    steps:"), "pack job is given a token other than its own"},
+		"npm writing contents":           {plant(release, npmToken, "      contents: write\n      id-token: write\n"), "npm job is given a token other than its own"},
+		"npm outside its environment":    {plant(release, "    environment: npm\n", ""), "runs in the environment '', not 'npm'"},
+		"npm not after pack":             {plant(release, "needs: [pack]", "needs: [release]"), "does not wait for pack alone"},
+		"npm at a release candidate":     {plant(release, "    if: ${{ !contains(github.ref_name, '-') }}\n", ""), "npm job runs if ''"},
+		"npm run after a failure":        {plant(release, "    if: ${{ !contains(github.ref_name, '-') }}\n", "    if: always()\n"), "npm job runs if 'always()'"},
+		"npm on another runner":          {plant(release, "    runs-on: ubuntu-latest\n    environment: npm", "    runs-on: self-hosted\n    environment: npm"), "npm job is not on GitHub's ubuntu-latest"},
+		"a variable for the whole job":   {plant(release, "    environment: npm\n", "    environment: npm\n    env:\n      NODE_OPTIONS: --require=x\n"), "npm job holds env, environment"},
+		"a build beside the publish":     {release + "      - run: go build ./...\n", "npm job has steps other than its own"},
+		"a variable for the publish":     {release + "        env:\n          NODE_OPTIONS: --require=x\n", "npm job has steps other than its own"},
+		"another download":               {plant(release, "actions/download-artifact@", "someone/download-artifact@"), "npm job has steps other than its own"},
+		"the credential left in git":     {plant(release, "          persist-credentials: false\n", "          persist-credentials: true\n"), "pack job has steps other than its own"},
 		"go-release at another ref":      {plant(release, "go-release.yml@main", "go-release.yml@v1"), "does not call birdtable/ci"},
 		"the call behind an if":          {plant(release, "  release:\n    uses:", "  release:\n    if: github.ref_type == 'tag'\n    uses:"), "has an if"},
 		"a build of its own":             {plant(release, "build-command: bash .github/scripts/release-build.sh build", "build-command: go build ./..."), "gives go-release build-command"},
@@ -752,5 +837,53 @@ func TestNoLinkOfOursDropsTheUUID(t *testing.T) {
 	input[releaseWorkflowFile] = strings.Replace(input[releaseWorkflowFile], "\n    with:\n", "\n    with:\n      cgo-ldflags-darwin: -Wl,-no_uuid\n", 1)
 	if len(noUUIDProblems(scripts, input)) == 0 {
 		t.Error("the flag in an input: judged sound")
+	}
+}
+
+// TestTheReleasesNpmToolsAreThePinnedOnes runs npm-release.sh's tools part with a curl that writes
+// stand-ins, over pins of its own: an archive that is not the one pinned is refused, node's by
+// tools.yaml's sha256 and npm's by the lockfile's sha512, and so is a system or a digest with no pin.
+// Nothing is fetched.
+func TestTheReleasesNpmToolsAreThePinnedOnes(t *testing.T) {
+	t.Parallel()
+	script := read(t, npmReleaseScript)
+	bin := t.TempDir()
+	stub := "#!/usr/bin/env bash\nwhile [ $# -gt 1 ]; do\n  if [ \"$1\" = -o ]; then out=$2; fi\n  shift\ndone\nprintf stand-in >\"$out\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "curl"), []byte(stub), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sound := digest.Hex([]byte("stand-in"))
+	for name, tc := range map[string]struct{ system, node, integrity, says string }{
+		"another node":       {"linux/amd64", strings.Repeat("0", 64), "AAAA", "the node archive is not the one tools.yaml pins"},
+		"another npm":        {"linux/amd64", sound, "AAAA", "the npm 9.9.9 archive is not the one"},
+		"no digest of npm":   {"linux/amd64", sound, "", "holds no digest of npm 9.9.9"},
+		"no node for system": {"plan9/amd64", sound, "AAAA", "pins no node for plan9/amd64"},
+	} {
+		dir := t.TempDir()
+		lock := "packages:\n\n  npm@9.9.9:\n    resolution: {integrity: sha512-" + tc.integrity + "}\n"
+		if tc.integrity == "" {
+			lock = "packages:\n"
+		}
+		for file, text := range map[string]string{
+			"tools.yaml":                 "tools:\n  - id: node\n    platforms:\n      linux/amd64:\n        url: https://nodejs.invalid/node.tar.gz\n        archive: " + tc.node + "\n",
+			"tools/.node/package.json":   "{\n  \"devDependencies\": {\n    \"npm\": \"9.9.9\",\n    \"x\": \"1.0.0\"\n  }\n}\n",
+			"tools/.node/pnpm-lock.yaml": lock,
+		} {
+			path := filepath.Join(dir, filepath.FromSlash(file))
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// The script and its arguments are given on stdin; the system is a literal of the table.
+		cmd := exec.CommandContext(t.Context(), "bash", "-s")
+		cmd.Dir, cmd.Stdin = dir, strings.NewReader("set -- tools out "+tc.system+"\n"+script)
+		cmd.Env = append(configtest.Inherited(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		out, err := cmd.CombinedOutput()
+		if err == nil || !strings.Contains(string(out), tc.says) {
+			t.Errorf("%s: %v\n%s\nwant it to say %q", name, err, out, tc.says)
+		}
 	}
 }

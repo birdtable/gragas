@@ -17,6 +17,18 @@
       "description": "The gragas release the printed CI lines fetch, with the sha256 of each of its archives, or every part empty where none was read.",
       "oneOf": [{"$ref": "#/$defs/gragasNone"}, {"$ref": "#/$defs/gragasRelease"}]
     },
+    "provenance": {
+      "type": "object",
+      "description": "The last upgrade or switch, left out where the lock holds none. Nothing is decided by it.",
+      "additionalProperties": false,
+      "required": ["from", "to", "on", "map"],
+      "properties": {
+        "from": {"$ref": "#/$defs/release", "description": "The release left."},
+        "to": {"$ref": "#/$defs/release", "description": "The release moved to, the one the lock holds."},
+        "on": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "The day of the yes."},
+        "map": {"type": "string", "description": "The rulebook that published the rule map a switch read, \"preset diff\" for a switch with none, and empty for an upgrade."}
+      }
+    },
     "files": {"type": "array", "description": "The digest of each rule file of the release.", "items": {"$ref": "#/$defs/file"}},
     "tools": {"type": "array", "description": "The tool files installed for the release, each with its digest.", "items": {"$ref": "#/$defs/file"}},
     "plugins": {
@@ -50,6 +62,15 @@
   },
   "$defs": {
     "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
+    "release": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["release", "version"],
+      "properties": {
+        "release": {"type": "string", "minLength": 1, "description": "The rulebook's short name."},
+        "version": {"$ref": "#/properties/version"}
+      }
+    },
     "gragasNone": {"type": "object", "additionalProperties": false, "required": ["version", "sums"], "properties": {"version": {"const": ""}, "sums": {"type": "object", "additionalProperties": false, "required": ["darwin_arm64", "linux_amd64", "linux_arm64", "windows_amd64"], "properties": {"darwin_arm64": {"const": ""}, "linux_amd64": {"const": ""}, "linux_arm64": {"const": ""}, "windows_amd64": {"const": ""}}}}},
     "gragasRelease": {"type": "object", "additionalProperties": false, "required": ["version", "sums"], "properties": {"version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"}, "sums": {"type": "object", "additionalProperties": false, "required": ["darwin_arm64", "linux_amd64", "linux_arm64", "windows_amd64"], "properties": {"darwin_arm64": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "linux_amd64": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "linux_arm64": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "windows_amd64": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}}},
     "file": {

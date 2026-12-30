@@ -21,7 +21,7 @@ func TestAConfigPathWithALoginIsNotRepeated(t *testing.T) {
 		home + "/https:/someone:" + typedPassword + "@host.example",
 		filepath.FromSlash(home + "/https:/someone:" + typedPassword + "@host.example"),
 	} {
-		file := ConfigFile(t.Context(), []string{"query", "SELECT 1", "--config", value})
+		file := ConfigFile(t.Context(), []string{"query", "SELECT 1", "--config", value}, outputFlags)
 		_, err := config.Load(func(name string) string {
 			if name == config.HomeVar {
 				return home

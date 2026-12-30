@@ -156,6 +156,30 @@
         }
       }
     },
+    "not_our_renderings": {
+      "type": "array",
+      "description": "folders of the project, below its root, whose exported pages gragas check doesn't judge: they hold renderings of another book, as test data. A folder is named whole, so docs doesn't cover docs-old, and once; one added since the merge base wants a reason",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["folder"],
+        "properties": {
+          "folder": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "^(?:[^/:*?\\\\.][^/:*?\\\\]*|\\.[^/:*?\\\\.][^/:*?\\\\]*|\\.\\.[^/:*?\\\\]+)(?:/(?:[^/:*?\\\\.][^/:*?\\\\]*|\\.[^/:*?\\\\.][^/:*?\\\\]*|\\.\\.[^/:*?\\\\]+))*$"
+              },
+              {
+                "pattern": "^[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000](?:[\\s\\S]*[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])?$"
+              }
+            ],
+            "description": "a folder of the project, no pattern, relative and slash-separated"
+          },
+          "reason": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"}
+        }
+      }
+    },
     "format": {
       "type": "integer",
       "const": 1,

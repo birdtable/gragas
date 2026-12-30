@@ -167,8 +167,8 @@ func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world po
 }
 
 // releaseBlocks is the plan as a person reads it: the version, the
-// changelog entry, the proof, each input with its digest, and the
-// fingerprint.
+// changelog entry, the proof, an overlay's chain, each input with its digest,
+// and the fingerprint.
 func releaseBlocks(plan coreapi.ReleasePlan, folder string) []model.Block {
 	version := plan.Version + ", a first release"
 	if !plan.First {
@@ -198,14 +198,7 @@ func releaseBlocks(plan coreapi.ReleasePlan, folder string) []model.Block {
 	if n := plan.LeftOut; n > 0 {
 		proof = append(proof, fmt.Sprintf("left out as out of date: %s, which proof_pass_rate does not count: gragas prove --apply", model.Plural(n, "result")))
 	}
-	for _, h := range plan.Bundle.Health {
-		// an absent number says why, so it is never read as a 0 or as left out
-		said := h.Reason
-		if h.Value != nil {
-			said = fmt.Sprint(*h.Value)
-		}
-		proof = append(proof, h.Name+": "+said)
-	}
+	proof = append(proof, healthSaid(plan.Bundle.Health)...)
 	var inputs []string
 	for _, in := range plan.Inputs {
 		inputs = append(inputs, in.At+" from "+in.From+" at "+in.Digest)
@@ -221,6 +214,11 @@ func releaseBlocks(plan coreapi.ReleasePlan, folder string) []model.Block {
 		model.Heading{Text: "version"}, model.List{Items: []string{version}},
 		model.Heading{Text: "changelog"}, model.List{Items: changes},
 		model.Heading{Text: "proof"}, model.List{Items: proof},
+	}
+	if chain := releaseChain(plan.Bundle); len(chain) > 0 {
+		blocks = append(blocks, model.Heading{Text: "chain"}, model.List{Items: chain})
+	}
+	blocks = append(blocks,
 		model.Heading{Text: "owner inputs"}, model.List{Items: inputs},
 		model.Heading{Text: "folder"}, model.List{Items: files},
 		model.Heading{Text: "records"}, model.List{Items: []string{
@@ -229,7 +227,7 @@ func releaseBlocks(plan coreapi.ReleasePlan, folder string) []model.Block {
 			"written as files: gragas makes no commit",
 		}},
 		model.Heading{Text: "fingerprint"}, model.List{Items: []string{plan.Fingerprint}},
-	}
+	)
 	if told := releaseTold(plan); len(told) > 0 {
 		blocks = append(blocks, model.Heading{Text: "told"}, model.List{Items: told})
 	}

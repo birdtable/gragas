@@ -170,7 +170,7 @@ func TestFlagsWithNoCommandAreTheRootsHelpToo(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if _, asked := rootHelpAsked(t.Context(), tc.args); asked != tc.asked {
+			if _, asked := rootHelpAsked(t.Context(), tc.args, outputFlags); asked != tc.asked {
 				t.Errorf("rootHelpAsked(%v) = %v, want %v", tc.args, asked, tc.asked)
 			}
 		})

@@ -124,7 +124,7 @@ func TestAnUpgradeWritesThePlacedFiles(t *testing.T) {
 				t.Errorf("the project's own settings are %q, want them as they were, %q", got[ownAt], c.own)
 			}
 			r := u.release(t, "1.4.0")
-			want := upLockOf("1.4.0", porttest.TreeSum(r), r)
+			want := upgradedLock("1.3.0", "1.4.0", porttest.TreeSum(r), r)
 			if c.want != "" {
 				want = holding(want, c.want)
 			}

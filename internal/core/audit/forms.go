@@ -183,7 +183,7 @@ type formScan struct {
 	line    int
 	lineAt  int // the offset the line begins at
 	lead    leading
-	seen    map[string]map[int]bool // per kind, the offsets of its words
+	seen    map[string]map[int]bool // per kind, its words' offsets, or less the line
 	waiting []Counted               // for a comment's end on the same line
 	out     []Counted
 }
@@ -311,16 +311,22 @@ func (s *formScan) match(i int, f compiledForm, p piece) {
 	}
 }
 
-// found notes a word of f at the offset word, once for its kind. One that
-// wants its comment's end waits for it while the line goes on.
+// found notes a word of f at the offset word, once for its kind: once a
+// place, and once a line where f's words are read anywhere, since they are no
+// directive of their own and the tool passes over the line. One that wants its
+// comment's end waits for it while the line goes on.
 func (s *formScan) found(f compiledForm, word int, text string, open, last bool) {
-	if open && last || s.seen[f.Kind][word] {
+	key := word
+	if slices.Contains(f.After, AfterAny) {
+		key = -s.line // no offset is below zero
+	}
+	if open && last || s.seen[f.Kind][key] {
 		return
 	}
 	if s.seen[f.Kind] == nil {
 		s.seen[f.Kind] = map[int]bool{}
 	}
-	s.seen[f.Kind][word] = true
+	s.seen[f.Kind][key] = true
 	c := Counted{Kind: DirectiveKind(f.Kind), File: s.file, Line: s.line, Text: text, AsText: true}
 	if open {
 		s.waiting = append(s.waiting, c)

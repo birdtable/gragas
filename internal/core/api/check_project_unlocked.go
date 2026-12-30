@@ -110,23 +110,26 @@ func auditRows(bs []audit.Binding, open []audit.NotChecked, must func(tool strin
 			row.Cause, row.Refused = model.CausePlugin, n.Refused
 		}
 		if n.Uninstalled {
-			row.Cause, row.Msg = model.CauseBuild, row.Msg+installThem(must(n.Tool), n.At)
+			row.Cause, row.Msg = model.CauseBuild, installThem(row.Msg, must(n.Tool), n.At)
 		}
 		rows = append(rows, row)
 	}
 	return rows
 }
 
-// installThem is the end of the row of a tool whose packages are not installed:
-// the step, then notJudgedIDs over the must rules of the tool; where the row is
+// installThem is msg, the row of a tool whose packages are not installed, with
+// its end: the step, where msg does not say it, then notJudgedIDs over the must rules of the tool; where the row is
 // of the config at, over those it is held to, and with where it is.
-func installThem(must []model.RuleID, at *model.ConfigAt) string {
+func installThem(msg string, must []model.RuleID, at *model.ConfigAt) string {
 	ids, where := must, ""
 	if at != nil {
 		ids = slices.DeleteFunc(slices.Clone(must), func(id model.RuleID) bool { return !slices.Contains(at.Rules, id) })
 		where = " by the config at " + folderOrRoot(at.Dir)
 	}
-	return "; install the project's packages" + notJudgedIDs(where, ids)
+	if !strings.Contains(msg, installIn) {
+		msg += "; install the project's packages"
+	}
+	return msg + notJudgedIDs(where, ids)
 }
 
 // notJudgedIDs is the end of a row that names ids as not judged, with where

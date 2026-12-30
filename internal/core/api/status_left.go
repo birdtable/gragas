@@ -6,7 +6,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -39,11 +38,7 @@ func statusLeft(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	}
 	sources, _ := withReleased(manifests, givingWay(sourcesOf(ask.Readers.Rows), manifests, refused))
 	sc := scopeBook(book, units)
-	tracked := sync.OnceValue(func() audit.TrackedFiles { return trackedFiles(ctx, l.Root, ask.OpenHistory) })
-	asked, rows := ofOtherParts(book, units, sc, sources, partsLook{
-		configured: configIn(repo), noPlugin: noPluginOf(lockedTools(p.Tree, got), pluginTools{}.installed),
-		signs: signsOf(book.Signs, l.Folder, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root, l.Folder)),
-	})
+	asked, rows := ofOtherParts(book, units, sc, sources, partsShown{p: p, l: l, open: ask.OpenHistory}.look(ctx, repo, book, got, units, nested))
 	open := unjudgedTools(notByContract(sc.all), sources, "no reader is held for this tool, so its rules were not checked")
 	for _, s := range sources {
 		if n := countOf(sc.all, s.Tool); s.Kind == audit.KindNoConfig && n > 0 {

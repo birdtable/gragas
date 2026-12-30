@@ -84,6 +84,7 @@ const (
 	HealthNumbersReasonNoRuleIsActive                             HealthNumbersReason = "no rule is active"
 	HealthNumbersReasonNoLiveRuleHasAReviewBy                     HealthNumbersReason = "no live rule has a review-by"
 	HealthNumbersReasonNoRuleWentFromProposedToActiveInTheHistory HealthNumbersReason = "no rule went from proposed to active in the history"
+	HealthNumbersReasonTheParentSReleaseHoldsNoHistory            HealthNumbersReason = "the parent's release holds no history"
 )
 
 // ToCanon is v as canon's value tree, as encoding/json wrote HealthNumbersReason.

@@ -240,7 +240,7 @@ func TestEveryWordOfTheRegistryIsOnTheBaseListOrAGroup(t *testing.T) {
 // tree builds the command tree the way a run builds it.
 func tree(t *testing.T) *cobra.Command {
 	t.Helper()
-	return (&session{}).newRoot(t.Context())
+	return (&session{p: Process{Flags: outputFlags}}).newRoot(t.Context())
 }
 
 // TestTheTreeIsTheRegistrysRowsAndNothingElse: the tree holds the rows of the
@@ -319,7 +319,7 @@ func TestTheCommittedDocumentsAreWhatTheRegistryMakes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	docs, err := Documents(t.Context(), readme)
+	docs, err := Documents(t.Context(), readme, outputFlags)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -335,7 +335,7 @@ func TestTheCommittedDocumentsAreWhatTheRegistryMakes(t *testing.T) {
 			t.Errorf("%s is not what the registry makes: run task gen", d.Path)
 		}
 	}
-	if _, err := Documents(t.Context(), []byte("# no markers\n")); err == nil {
+	if _, err := Documents(t.Context(), []byte("# no markers\n"), outputFlags); err == nil {
 		t.Error("a README with no markers was spliced")
 	}
 }

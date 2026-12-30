@@ -8,7 +8,7 @@ ruled-by: the maintainers
 
 # The marker-splice row goes: the splice between two marker lines is go-files'
 
-The marker-splice row in `gate/shared.yaml` is removed, with the export it named, `Splice` of `internal/rendered`.
+The marker-splice row in `gate/shared.json` is removed, with the export it named, `Splice` of `internal/rendered`.
 
 go-files' `splice` package replaces the lines between two marker lines of a text, and the two packages of gragas that write such a block, `internal/cli/root` and `internal/dev/layers`, call it. gragas keeps no body of its own, so there is no owner here for a row to name. Which packages may import go-files' `splice` is a row of `layers.yaml`, and the lint file holds every other package to it.
 

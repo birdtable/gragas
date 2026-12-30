@@ -294,7 +294,7 @@ func stepResult(root *os.Root, collected []string, out model.Output, err error) 
 func (b *bound) housed(l *launch, f model.Found, level plugin.Level) (end func(), err error) {
 	end = func() {}
 	if b.t.cfg.Home == "" {
-		home, ended, herr := b.t.runHome("step", string(b.scope.Root), made(b.scope.Scratch))
+		home, ended, herr := b.t.runHome("step", hosttrust.WorkTree(string(b.scope.Root)), hosttrust.Apart{Name: "the step's scratch folder", Dir: made(b.scope.Scratch)})
 		if herr != nil {
 			return end, herr
 		}

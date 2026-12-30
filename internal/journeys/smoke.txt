@@ -1,11 +1,13 @@
-# The push's journey tests: one per command in the tree, as
+# The smoke journey tests: one per command in the tree, as
 # docs/commands.md lists them, each line a command and
-# the one test of internal/journeys that runs it with the built binary. The
-# push member journeys-smoke runs these and no other (task journeys-smoke); the
-# release member tests-heavy runs every journey test.
+# the one test of internal/journeys that runs it with the built binary.
+# journeys-smoke runs these and no other (task journeys-smoke). It is a
+# member of task full, not of the push tier; the release member tests-heavy
+# runs every journey test.
 # TestTheSmokeListHoldsTheCommandsOfTheTree (internal/smoke_list_test.go), run
-# by the push member gate-lists, holds the list to the commands: a command with
-# no line, a line with no command, or a test that is not there is red.
+# by the member gate-lists, holds the list to the commands: a command with
+# no line, a line with no command, a test that is not there, or a test that
+# approves a plugin, which runs on a CI runner alone, is red.
 validate TestTheValidateGoldens
 coverage TestTheCoverageGoldens
 docs TestTheDocsCommandGoldens
@@ -25,8 +27,8 @@ contract TestValidateOnEachGoldenEndsDoneAndOnAPlantedOneFindings
 explain TestTheExplainGoldens
 query TestTheQueryGoldens
 schema TestTheSchemaGoldens
-preset TestPresetJSONSaysWrittenOnlyForARunThatEndedDone
-prove TestProveShowsItsCasesWritesTheGridWithApplyAndShowsItAgain
+preset TestPresetInAProjectWhoseReleasePlacesNothingEndsNotReady
+prove TestProveWithNoPluginSaysWhatItHasAndRefusesWhatItDoesNotKnow
 release TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease
 plugin TestThePluginTestGoldens
 withdraw TestAWithdrawnReleaseIsWrittenOnceAndWarnsTheProjectThatPinsIt

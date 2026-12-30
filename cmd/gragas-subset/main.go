@@ -37,9 +37,10 @@ func main() {
 	// No signal is handled here: this build links no host/term, whose palette is
 	// an embedded file, so no kit stands in front of the tree and Ctrl+C
 	// takes Go's default. It is built to be checked and never run or shipped
-	// (cmd/gragas leaves its signals to the kit).
+	// (cmd/gragas leaves its signals to the kit). For the same reason the tree
+	// has no output flags here: they are the terminal's.
 	ctx := context.Background()
-	cfg, problem := config.Load(os.Getenv, root.ConfigFile(ctx, os.Args[1:]), hosttrust.ReadOwned)
+	cfg, problem := config.Load(os.Getenv, root.ConfigFile(ctx, os.Args[1:], nil), hosttrust.ReadOwned)
 	os.Exit(root.Execute(ctx, root.Process{
 		Args:        os.Args[1:],
 		Stdout:      os.Stdout,

@@ -93,6 +93,11 @@ type Process struct {
 	// Draw draws the command tree; nil runs it on cobra alone, as the subset
 	// build and the tests do.
 	Draw Draw
+	// Flags gives a tree the output flags, --json, --plain, --no-color and
+	// --accessible, of the terminal the Draw is of: the root names none of
+	// them itself. Every tree of a run is given them. Nil adds none, as in the
+	// subset build, which links no terminal.
+	Flags func(tree *cobra.Command)
 	// Stopped is whether a signal the Draw listens for ended ctx, the
 	// context of a command it runs, as the kit tells it by its own name
 	//; main fills it from host/term with the Draw (A70).

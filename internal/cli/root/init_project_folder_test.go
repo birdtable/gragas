@@ -32,7 +32,7 @@ func TestInitInAFolderWithoutPartsAsksForThem(t *testing.T) {
 			if c.dir != "/w/repo" {
 				root = j.sc.out.Seed(c.dir, nil)
 			}
-			j.sc.out.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}})
+			j.sc.out.SeedRepo(root, porttest.Repo{Bases: noBaseRef(), Who: &model.Identity{Name: "A Person", Email: "a@example.test"}})
 			j.p.World.Tree = inFolder{j.p.World.Tree, c.dir}
 			code := j.run()
 			said := j.told() + sayOf(j)

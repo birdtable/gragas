@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:3ac676265d2bf56a5cefce3425ca7b0e969a92cc42e4e0439c467829eba59c1e`
+Listing digest: `sha256:666f76b87597b9a6d22b81d4fab120491352c75535d9da7e2234bb8cdb7701e8`
 
-Listing sum: `536b99f09f63a0c518e5f0f413973e0a831fdceb2fa22f6be361c720dd18a88a`
+Listing sum: `b586c7d0e7485a80d2d4031ae6dc0cdac2955e347836be5a8c1732f791c07acc`
 
 ## internal/port
 
@@ -231,7 +231,7 @@ Listing sum: `536b99f09f63a0c518e5f0f413973e0a831fdceb2fa22f6be361c720dd18a88a`
 
 ## internal/model
 
-1084 exported names.
+1091 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -284,7 +284,7 @@ Listing sum: `536b99f09f63a0c518e5f0f413973e0a831fdceb2fa22f6be361c720dd18a88a`
 - `BrokenChecks` (type) **internal**: `struct{Checks []BrokenCheck}` - BrokenChecks is what the store's refusal of a load carries when checks find rows: every such check, in the order they were handed over.
 - `BrokenChecks.Error` (method) **internal**: `func() string` - Error is each check by name with its rows, on one line.
 - `Budgets` (type) **internal**: `` struct{StatementWords int `json:"statement_words,omitempty"`; ReasoningWords int `json:"reasoning_words,omitempty"`} `` - Budgets are the length limits of the prose lint.
-- `Bundle` (type) **internal**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Chain Chain `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Code []CheckerRecord `json:"code,omitempty"`; Refusals []BundleRefusal `json:"refusals,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Presets []BundlePreset `json:"presets,omitempty"`; TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`; Health []BundleNumber `json:"health,omitempty"`; Derived bool `json:"derived,omitempty"`; Bump string `json:"bump,omitempty"`; Changelog ChangelogRelease `json:"changelog"`; RuleMaps []BundleRuleMap `json:"rule_maps,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built, each named as a gap.
+- `Bundle` (type) **internal**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Chain Chain `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Code []CheckerRecord `json:"code,omitempty"`; Refusals []BundleRefusal `json:"refusals,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Presets []BundlePreset `json:"presets,omitempty"`; TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`; Health []BundleNumber `json:"health,omitempty"`; HealthResolved []BundleNumber `json:"health_resolved,omitempty"`; Resolved Resolved `json:"-"`; Derived bool `json:"derived,omitempty"`; Bump string `json:"bump,omitempty"`; Changelog ChangelogRelease `json:"changelog"`; RuleMaps []BundleRuleMap `json:"rule_maps,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built, each named as a gap.
 - `BundleAdapter` (type) **internal**: `` struct{Tool string `json:"tool"`; Version string `json:"version"`} `` - BundleAdapter is the plugin that serves one tool.
 - `BundleGap` (type) **internal**: `` struct{Field string `json:"field"`; Why string `json:"why"`} `` - BundleGap is one field of 16.9 the bundle cannot fill.
 - `BundleNumber` (type) **internal**: `` struct{Name string `json:"name"`; Value *float64 `json:"value,omitempty"`; Reason string `json:"reason,omitempty"`} `` - BundleNumber is one of the release's seven health numbers.
@@ -437,7 +437,7 @@ Listing sum: `536b99f09f63a0c518e5f0f413973e0a831fdceb2fa22f6be361c720dd18a88a`
 - `Digest.Start` (method) **internal**: `func() string` - Start is d as a message names it: its algorithm and its first twelve digits.
 - `Dimension` (type) **internal**: `struct{ID string; Description string; WhenMissing string}` - Dimension is one way a tag says what a thing is.
 - `DocsBody` (const) **internal**: `DocsPlace = "body"` - The places a docs profile may give a field.
-- `DocsExport` (type) **internal**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Rules int `json:"rules"`; Written []string `json:"written"`; Removed []string `json:"removed"`; Edited []string `json:"edited"`; Left []string `json:"left"`; Findings []Finding `json:"findings"`; Why string `json:"why,omitempty"`; Hint string `json:"hint,omitempty"`} `` - DocsExport is how an export of the docs pages ended.
+- `DocsExport` (type) **internal**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Rules int `json:"rules"`; Written []string `json:"written"`; Removed []string `json:"removed"`; Edited []string `json:"edited"`; Left []string `json:"left"`; Findings []Finding `json:"findings"`; NotJudged string `json:"not_judged,omitempty"`; Why string `json:"why,omitempty"`; Hint string `json:"hint,omitempty"`} `` - DocsExport is how an export of the docs pages ended.
 - `DocsExportSchema` (const) **internal**: `= 1` - DocsExportSchema is the schema number of DocsExport.
 - `DocsField` (type) **internal**: `struct{Name string; Place DocsPlace; Column string; Value string; Dimension string}` - DocsField is where one exported field goes and what fills it: a column of a published table or view, or a fixed word.
 - `DocsFrontMatter` (const) **internal**: `DocsPlace = "front matter"` - The places a docs profile may give a field.
@@ -615,6 +615,7 @@ Listing sum: `536b99f09f63a0c518e5f0f413973e0a831fdceb2fa22f6be361c720dd18a88a`
 - `GateRefused` (const) **internal**: `GateKind = "plugin refused an entry"` - GateRefused is an entry the plugin of its tool refused to write into a preset: the plugin's first refusal of the run.
 - `GateReleaseNotHeld` (const) **internal**: `GateKind = "release-not-held"` - GateReleaseNotHeld is a tool whose CI line runs a file of the installed release, and a check that could not hold that copy to the lock.
 - `GateRenderingEdited` (const) **internal**: `GateKind = "rendering-edited"` - GateRenderingEdited is an exported file that is not what was written, or a manifest that lists what no export writes.
+- `GateRenderingLeftOut` (const) **internal**: `GateKind = "rendering-left-out"` - GateRenderingLeftOut is a folder the pin leaves out of the check of exports since the merge base, with no reason.
 - `GateRenderingMissing` (const) **internal**: `GateKind = "rendering-missing"` - GateRenderingMissing is a file a manifest lists that is gone.
 - `GateRenderingStale` (const) **internal**: `GateKind = "rendering-stale"` - GateRenderingStale is an exported file whose source has moved since it was written.
 - `GateRestarted` (const) **internal**: `GateKind = "branch made before a restart"` - GateRestarted is a branch made before the base ref's history began again at a restart: its lines hold to a history the base no longer has, and it is made again from the restart.
@@ -661,6 +662,7 @@ Listing sum: `536b99f09f63a0c518e5f0f413973e0a831fdceb2fa22f6be361c720dd18a88a`
 - `HealthNoActivation` (const) **internal**: `= "no rule went from proposed to active in the history"` - HealthNoActivation is days-to-active-median's.
 - `HealthNoActiveRule` (const) **internal**: `= "no rule is active"` - HealthNoActiveRule is completeness's.
 - `HealthNoEntries` (const) **internal**: `= "the rulebook has no entries"` - HealthNoEntries is entries-explained's.
+- `HealthNoHistory` (const) **internal**: `= "the parent's release holds no history"` - HealthNoHistory is a resolved set's, for each number that is read from the history: a release holds none, so the parent's part of it is unknown.
 - `HealthNoLiveRule` (const) **internal**: `= "no rule is active or trial"` - HealthNoLiveRule is rules-held's: every rule is proposed or retired.
 - `HealthNoProof` (const) **internal**: `= "no proof ran"` - HealthNoProof is proof-pass-rate's: no cell of the grid passed or failed.
 - `HealthNoReviewBy` (const) **internal**: `= "no live rule has a review-by"` - HealthNoReviewBy is review-currency's.
@@ -757,10 +759,12 @@ Listing sum: `536b99f09f63a0c518e5f0f413973e0a831fdceb2fa22f6be361c720dd18a88a`
 - `LockFile` (type) **internal**: `` struct{Path string `json:"path"`; Digest string `json:"digest"`} `` - LockFile is a file the lock holds by digest.
 - `LockGragas` (type) **internal**: `` struct{Version string `json:"version"`; Sums GragasSums `json:"sums"`} `` - LockGragas is one release of gragas, held by the sums its checksums.txt stated when the lock was written.
 - `LockPlugin` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest string `json:"digest"`} `` - LockPlugin is a plugin entry of the lock.
-- `LockRecord` (type) **internal**: `` struct{Format int `json:"format"`; Release string `json:"release"`; Version string `json:"version"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Package string `json:"package"`; Files []LockFile `json:"files"`; Tools []LockFile `json:"tools"`; Plugins []LockPlugin `json:"plugins"`; Written []WrittenFile `json:"written"`; Gragas LockGragas `json:"gragas"`} `` - LockRecord is the lock of a project in its final form: what the release resolved to and the digests that hold it, read from and written to .gragas/lock.json.
+- `LockProvenance` (type) **internal**: `` struct{From LockRelease `json:"from"`; To LockRelease `json:"to"`; On string `json:"on"`; Map string `json:"map"`} `` - LockProvenance is the last upgrade or switch of a project: from what to what, on what day, and what matched the rules of one to the other's.
+- `LockRecord` (type) **internal**: `` struct{Format int `json:"format"`; Release string `json:"release"`; Version string `json:"version"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Package string `json:"package"`; Files []LockFile `json:"files"`; Tools []LockFile `json:"tools"`; Plugins []LockPlugin `json:"plugins"`; Written []WrittenFile `json:"written"`; Gragas LockGragas `json:"gragas"`; Provenance *LockProvenance `json:"provenance,omitzero"`} `` - LockRecord is the lock of a project in its final form: what the release resolved to and the digests that hold it, read from and written to .gragas/lock.json.
 - `LockRecord.ReleaseFingerprint` (method) **internal**: `func() string` - ReleaseFingerprint is the fingerprint the lock holds its release to, or "" when there is no lock.
 - `LockRecord.ReleaseVersion` (method) **internal**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
 - `LockRecord.WrittenFiles` (method) **internal**: `func() []WrittenFile` - WrittenFiles are the files gragas wrote through a plugin, as the lock lists them, or none when there is no lock.
+- `LockRelease` (type) **internal**: `` struct{Release string `json:"release"`; Version string `json:"version"`} `` - LockRelease is a release as the lock names one.
 - `LogLock` (const) **internal**: `Lock = "log"` - LogLock keeps the lines two runs add to the run log apart.
 - `ManifestNotRead` (type) **internal**: `struct{Path, Why string}` - ManifestNotRead is Dependencies.Requires refusing a manifest.
 - `ManifestNotRead.Error` (method) **internal**: `func() string`
@@ -807,6 +811,7 @@ Listing sum: `536b99f09f63a0c518e5f0f413973e0a831fdceb2fa22f6be361c720dd18a88a`
 - `NoGit.Is` (method) **internal**: `func(target error) bool` - Is holds every NoGit to be the same cause, whichever file it names.
 - `NotChecked` (type) **internal**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Left *RulesLeft `json:"left,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Next string `json:"-"`; Counted bool `json:"-"`; Msg string `json:"msg"`; Refused bool `json:"-"`; Untracked string `json:"-"`} `` - NotChecked is a row of the project check that says something was not judged.
 - `NotInstalled` (type) **internal**: `` struct{Said string `json:"said"`; NoRule bool `json:"no_rule_checked"`; Next string `json:"next,omitempty"`} `` - NotInstalled is a check that found nothing of the release where the project should have it installed.
+- `NotOurRendering` (type) **internal**: `` struct{Folder string `json:"folder"`; Reason string `json:"reason,omitzero"`} `` - NotOurRendering is a folder the pin leaves out of the check of exports, and why where the project says it.
 - `NotRead` (type) **internal**: `` struct{Tool string `json:"tool"`; Why string `json:"why"`} `` - NotRead is a tool whose effective config could not be read, with the reason.
 - `NotReady` (const) **internal**: `Word = "not ready"` - The eight closing words.
 - `Note` (type) **internal**: `struct{Text string}` - Note is a supporting line, less loud than the rest.
@@ -861,7 +866,7 @@ Listing sum: `536b99f09f63a0c518e5f0f413973e0a831fdceb2fa22f6be361c720dd18a88a`
 - `PathRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; HeldBy []HeldBy `json:"held_by"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`} `` - PathRule is a rule that applies to a path, and how it is held.
 - `PathsOverlap` (func) **internal**: `func(a, b string) bool` - PathsOverlap says whether two slash-separated paths are one file on some file system gragas runs on, or one stands above the other: each step they share is the SameName.
 - `PerRepository` (const) **internal**: `= "repository"` - The values of a BindingOwner's Place and Per.
-- `Pin` (type) **internal**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Tags []string `json:"tags"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; Places map[string]any `json:"places,omitzero"`; Publishers []string `json:"publishers,omitzero"`; Skips []Skip `json:"skip,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json).
+- `Pin` (type) **internal**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Tags []string `json:"tags"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; Places map[string]any `json:"places,omitzero"`; Publishers []string `json:"publishers,omitzero"`; Skips []Skip `json:"skip,omitzero"`; NotOurRenderings []NotOurRendering `json:"not_our_renderings,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json).
 - `Pin.Kinds` (method) **internal**: `func() []string` - Kinds are the names of the pin's kind tags, in its order; nil when none.
 - `Pin.Parts` (method) **internal**: `func() []string` - Parts are the names of the pin's part tags, in its order.
 - `Place` (type) **internal**: `struct{ID string; Shape string; Line string; Example string; Exempts bool; One bool; OwnGroups bool}` - Place is one thing a project says about itself, for the options of a binding.
@@ -1030,6 +1035,7 @@ Listing sum: `536b99f09f63a0c518e5f0f413973e0a831fdceb2fa22f6be361c720dd18a88a`
 - `ResolvedChanged` (const) **internal**: `Resolution = "changed"` - ResolvedChanged is a parent's entry an overlay tightened.
 - `ResolvedEntry` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Binding Binding `json:"binding"`; Layer string `json:"layer"`; How Resolution `json:"how"`; Decision string `json:"decision,omitempty"`} `` - ResolvedEntry is one binding of the effective rulebook and where it came from.
 - `ResolvedExcluded` (const) **internal**: `Resolution = "excluded"` - ResolvedExcluded is a parent's entry an overlay dropped with a decision.
+- `ResolvedHealthReasons` (func) **internal**: `func(name string) []string` - ResolvedHealthReasons are HealthReasons for the set an overlay presents over its resolved chain (S54): a number that needs the history of every rule in it is absent for the parent's, and for no reason of its own.
 - `ResolvedSet` (const) **internal**: `Resolution = "set"` - ResolvedSet is an entry the layer set.
 - `RestartHistory` (type) **internal**: `struct{Reason string; Why Why; Files PlanFiles}` - RestartHistory is the request of history restart: history.jsonl begins again at one restart entry that names the last entry it replaces, on a reason and a decision, so a book's history goes public with none of the old lines.
 - `Restoration` (type) **internal**: `` struct{Schema int `json:"schema"`; Run string `json:"run"`; Root string `json:"root"`; Files []RestoreFile `json:"files"`; Moved []Moved `json:"moved"`; Damaged []Damaged `json:"damaged"`; Lines []string `json:"lines"`} `` - Restoration is what a restore of one run says.
@@ -1292,6 +1298,7 @@ Listing sum: `536b99f09f63a0c518e5f0f413973e0a831fdceb2fa22f6be361c720dd18a88a`
 - `WiringAsValue` (const) **internal**: `WiringHow = "value"` - WiringAsValue sets the value at a place in the file to the text.
 - `WiringAsWords` (const) **internal**: `WiringHow = "words"` - WiringAsWords joins the words of the command line that runs the tool.
 - `WiringCI` (const) **internal**: `WiringKind = "ci"` - WiringCI is the step the CI runs.
+- `WiringEnv` (const) **internal**: `WiringKind = "env"` - WiringEnv sets a variable in the shell that runs check.
 - `WiringFile` (type) **internal**: `` struct{File string `json:"file"`; Text string `json:"text,omitempty"`; Executable bool `json:"executable,omitempty"`; Unknown string `json:"unknown,omitempty"`; Instead bool `json:"instead,omitempty"`; Approves bool `json:"-"`} `` - WiringFile is a file whole, made of the lines that go into it: one that is not there yet, or, with Instead, a CI file that is there and does not run the line.
 - `WiringHook` (const) **internal**: `WiringKind = "hook"` - WiringHook is a line a hook runs.
 - `WiringHow` (type) **internal**: `string` - WiringHow is how a line goes into its place.
@@ -1320,7 +1327,7 @@ Listing sum: `536b99f09f63a0c518e5f0f413973e0a831fdceb2fa22f6be361c720dd18a88a`
 
 ## internal/model/contract
 
-652 exported names.
+653 exported names.
 
 - `Binding` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Tool Text `json:"tool"`; Key Text `json:"key"`; TargetType TargetType `json:"target_type"`; Value canon.Value `json:"value,omitempty"`; Options canon.Object `json:"options,omitempty"`; Severity BindingSeverity `json:"severity"`; Reason *Text `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy TextOrEmpty `json:"remedy,omitempty"`; Pair *int `json:"pair,omitempty"`; NoPair *Text `json:"no_pair,omitempty"`; PairPath PathOrEmpty `json:"pair_path,omitempty"`; PairPathBad PathOrEmpty `json:"pair_path_bad,omitempty"`; Proof *ProofResult `json:"proof,omitempty"`; Tightens *ID `json:"tightens,omitempty"`; Checker *Slug `json:"checker,omitempty"`; Owner *BindingOwner `json:"owner,omitempty"`} `` - Binding is Binding of a rule to a tool key (entity, spec 16.1).
 - `Binding.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Binding has no field for, under its exact name, is refused.
@@ -1434,6 +1441,7 @@ Listing sum: `536b99f09f63a0c518e5f0f413973e0a831fdceb2fa22f6be361c720dd18a88a`
 - `HealthNumbersReasonNoRuleIsActiveOrTrial` (const) **experimental**: `HealthNumbersReason = "no rule is active or trial"` - The values of HealthNumbersReason.
 - `HealthNumbersReasonNoRuleWentFromProposedToActiveInTheHistory` (const) **experimental**: `HealthNumbersReason = "no rule went from proposed to active in the history"` - The values of HealthNumbersReason.
 - `HealthNumbersReasonNoRules` (const) **experimental**: `HealthNumbersReason = "no rules"` - The values of HealthNumbersReason.
+- `HealthNumbersReasonTheParentSReleaseHoldsNoHistory` (const) **experimental**: `HealthNumbersReason = "the parent's release holds no history"` - The values of HealthNumbersReason.
 - `HealthNumbersReasonTheRulebookHasNoEntries` (const) **experimental**: `HealthNumbersReason = "the rulebook has no entries"` - The values of HealthNumbersReason.
 - `HistoryEntry` (type) **experimental**: `` struct{Number int `json:"number"`; Kind Slug `json:"kind"`; Entity Text `json:"entity"`; Before canon.Object `json:"before,omitempty"`; After canon.Object `json:"after"`; Who Text `json:"who"`; When Timestamp `json:"when"`; Plan Digest `json:"plan"`; Command *Text `json:"command,omitempty"`; Decision *Slug `json:"decision,omitempty"`; Status *Status `json:"status,omitempty"`} `` - HistoryEntry is History entry (entity, spec 16.1).
 - `HistoryEntry.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HistoryEntry has no field for, under its exact name, is refused.
@@ -2729,3 +2737,8 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `fec058f7563a93c31cd988fe10eb3ae791a9b0b88bd51499090abe6658669138` model.Plan gains Further, the histories of other projects that the same yes is recorded in, which the plan's digest covers where there are any, and model.DefaultCopyThreshold is 300 rows and not 5000, the default the settings page states, now that a query reads the kept copy. No document changes its form. Internal.
 - step `35aa694562ec375b81d3b79aa254e872ee6bfe7f45e079b8b2b598b39bc2c286` model.Place gains OwnGroups: true where a project names groups of a set that the example has not. Internal.
 - step `c17261cac1a1a7f2adaef2ab4e49613a0426d04b8f9fb6d3b4531b7b6868538f` what joined branches change in port and model beyond their own steps: port gains StepRunner.Ready with Readied; the model gains Apart and Chain.Apart, BaseLayer, EditDistance, ManifestNotRead, NoGit, NameGit, NameGitAfter, RequestBudget, RequestSpans and more of HeldRecorded; RuleBlock is taken out and comments of Rule and Schema.Check change. Internal.
+- step `51d51da6b7cf0affb2270feb897e41dc68473adb7ad3d9346ecbb0ee34c96a05` model.Pin gains NotOurRenderings and the model NotOurRendering, the pin's folders whose exports check leaves out; DocsExport gains NotJudged, what docs says of writing into one; GateRenderingLeftOut, a folder left out since the merge base with no reason, last in ProjectKinds; project.PinNotOurRenderings reads them of the merge base's pin. Internal.
+- step `b6541d73b87acfb80f207223fcda1fa3197576d5a718306b2fe0cf7efec084ba` model gains WiringEnv, a kind of printed wiring line: the one that sets a variable in the shell that runs check, which init prints for the base ref in a project with no CI file, under --json too. Internal.
+- step `53a9d80be77b38885b9043dc1f9de75216eee2e30e7cc75cd7497f9d86da5670` an overlay's release says what its chain resolves to: Bundle gains HealthResolved, the seven numbers over the resolved chain, and Resolved, that chain, and the model HealthNoHistory and ResolvedHealthReasons, the reason a number of that set has no value. The contract's closed list of reasons gains it. Internal.
+- step `c7ba7c84b1c14e6e4ac53ee67b97e738aaf0bd00a7cb74c5e712874762abe0a2` model.LockRecord gains Provenance, left out when a lock has none, with model.LockProvenance and LockRelease: the release a project moved from, the one it moved to, the day, and whose rule map a switch read. It is a record, and decides nothing. Internal.
+- step `3e8d9e353e5e580d52510d54b1b69ec5fbd92fb47060492c4bace4849797ac71` what these joined branches change in port and model beyond their own steps. Internal.

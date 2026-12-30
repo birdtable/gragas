@@ -1,21 +1,20 @@
 package coreapi
 
-// gragas switch: the plan of moving a project from the rulebook it pins to
-// another one (S28, S43, S71). This build plans it and writes nothing. Both
-// releases are read from the releases cache alone, through readPinned, each
-// held as every reading command holds a release: the project's to its lock's
-// fingerprint, the target's to the content hash the switch is given. Nothing
-// is fetched.
+// gragas switch: moving a project from the rulebook it pins to another one
+// (S28, S43, S71). The release left is read from the releases cache, held to
+// its lock's fingerprint. The target is fetched from the source the switch is
+// given, into the releases cache and nowhere else, and held to the content
+// hash it is given. What the yes writes is made in switch_write.go.
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"path"
+	"slices"
+	"time"
 
-	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -34,89 +33,169 @@ type SwitchAsk struct {
 	ContentHash    string
 	// Publishers are those whose checks in the target the command says yes to.
 	Publishers []string
+	// HeldLine is the line to apply with the target's version and its
+	// fingerprint typed; nil leaves the ask's line.
+	HeldLine func(version, fingerprint string) (string, error)
+	// Line makes a command line of the plan; without it the plan names no
+	// install line.
+	Line LineMaker
+
+	// keep takes the weaker lines open to ask.
+	keep *keeping
 }
 
-// switchStop is a project a switch will not plan for: the word it ends on,
-// what it found, and what to do.
-type switchStop struct {
-	word model.Word
-	msg  string
-	wayOn
-	// cause is the release refused that the stop is over, nil for none.
-	cause error
-}
+// switchWord is the command's own word, where it reads as an upgrade does.
+const switchWord = "switch"
 
-func (e *switchStop) Error() string { return e.msg }
-func (e *switchStop) Unwrap() error { return e.cause }
+// switchStop is a project a switch will not plan for, in the form of an
+// upgrade's stop, so what reads a release for either command ends in one.
+type switchStop = upgradeStop
 
-// switching is one reading of the project for a switch.
+// errSwitched is the cause of the stop of a project that is at the target
+// already, which under the lock is another run's switch made first.
+var errSwitched = errors.New("the project is at the release switched to")
+
+// switching is one reading of the project for a switch: what an upgrade's
+// holds, and what the plan of a switch is made of.
 type switching struct {
-	root   model.Root
-	pin    string
-	inputs []model.Input
-	in     project.SwitchInput
-	code   codeYes
+	upgrading
+	move project.SwitchInput
 }
 
-// Switch is the change that plans moving the project sa names to the
-// release sa names. A pin that names a folder, a target of the rulebook the
-// project pins already, and a target that is not a version are refused; a
-// release the cache does not hold, or holds unlike its content hash, is
-// refused as readPinned says. A yes to a publisher counts for the rulebook it
-// was said for, so each check of the target wants one, and an apply without it
-// is refused. The thing a switch removes is the rulebook the
-// project leaves for the target, so the apply asks for the target's name
-// (cli.commands.3); this build plans and writes nothing.
+// Switch is the change that moves the project sa names to the release sa
+// names: the pin and its skips, the baselines, what the target's source
+// withdraws, the files the target places, the harnesses' files, the lock, and
+// the line of the yes in the project's history, last. The project is read again
+// under the lock, and a file that changed after it was read is refused. A pin
+// that names a folder, a target of the rulebook the project pins already, one
+// that is not a version, one no pin can name, before its source is asked, one
+// that is withdrawn or is not listed, and a release that is not the one its hash
+// holds are refused. A target that lacks a part, a kind, a tag or a place the
+// pin names is not ready, before anything is written. A yes to a publisher
+// counts for the rulebook it was said for, so each check of the target wants
+// one, and an apply without it is refused. A switch is hard to take back, so the
+// apply asks for the target's name (cli.commands.3). What the run says is masked
+// by the names list, and one that cannot be read ends it first.
 func Switch(ctx context.Context, p port.Ports, ask model.ChangeAsk, sa SwitchAsk) (*Change, *model.Refusal, error) {
-	first, err := readSwitch(ctx, p, sa)
+	who, err := recorded(ask.Who)
+	if err != nil {
+		return nil, nil, err
+	}
+	names, _, err := readBookNames(p.Owned, sa.Project.NamesFile)
+	if err != nil {
+		return nil, nil, unreadNotReady(err)
+	}
+	// the lock written is the one the release left is read at
+	sa.Project.Files.Lock = project.LockPath
+	sa.keep = newKeeping(p, "", names.Mask)
+	first, err := readSwitch(ctx, p, who, sa, names)
 	if r, stopped, err := switchEnding(err); stopped || err != nil {
 		return nil, r, err
+	}
+	// a tag moved after the plan is refused by the line, not followed
+	if sa.HeldLine != nil {
+		if ask.Applies, err = sa.HeldLine(first.move.To.Version, first.move.Fingerprint); err != nil {
+			return nil, nil, fmt.Errorf("the line to apply: %w", err)
+		}
 	}
 	cur := first
 	var ch *Change
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
-		Scope: []string{first.pin},
+		Scope: append(switchScope(first.folder, sa), first.folders...),
 		Name:  sa.Rulebook,
-		Plan: planRead(ask.Command, func(ctx context.Context) (project.SwitchInput, []model.Input, error) {
-			s, err := readSwitch(ctx, p, sa)
+		Plan: func(ctx context.Context) (model.Plan, error) {
+			s, err := readSwitch(ctx, p, who, sa, names)
+			if err != nil && !errors.Is(err, errSwitched) {
+				return model.Plan{}, upgradePlanError(err)
+			}
+			pl := model.Plan{Command: ask.Command, Yes: &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: ask.Command}}
 			if err != nil {
-				return project.SwitchInput{}, nil, err
+				// another run switched the project first: the plan is empty, so
+				// this one ends done
+				cur.targets = nil
+				return pl, nil
 			}
 			cur = s
-			return s.in, s.inputs, s.code.refused(ch)
-		}, func(in project.SwitchInput) (model.Delta, []model.Section) {
-			delta, sections := project.PlanSwitch(in)
-			return delta, append(sections, cur.code.sections()...)
-		}),
-		// the plan writes nothing in this build
-		Render: func(model.Delta) ([]model.Target, error) { return nil, nil },
+			if err := refusedOpen(ask.Applies, s.code, s.plugins); ch.applying && err != nil {
+				return model.Plan{}, err
+			}
+			pl.Inputs = s.inputs
+			pl.Delta, pl.Sections = s.planned(names.Mask)
+			return pl, nil
+		},
+		Render: func(model.Delta) ([]model.Target, error) { return cur.targets, nil },
+		Record: func(y model.Yes) (model.Target, error) {
+			return format.ProjectRecord(p.Tree, p.Schema, first.root, first.folder,
+				format.Entry{Kind: switchWord, Entity: "release:" + sa.Rulebook + "@" + sa.Version}, cur.code.entries()...)(y)
+		},
 	}
 	ch = NewChange(p, first.root, spec)
-	ch.unanswered = func() (string, wayOn) { return cur.code.unanswered(ask.Applies) }
+	ch.ask(sa.keep)
+	ch.closing = func() (string, string) { return cur.closing(ch.ran) }
+	ch.notes = func() []string { return cur.notes }
+	ch.moved = func() AskedLines { return cur.moved }
+	ch.asked = func() []model.WiringLine { return cur.asked }
+	ch.unanswered = func() (string, wayOn) { return firstOpen(cur.code, ask.Applies, cur.plugins) }
 	return ch, nil, nil
 }
 
-// switchEnding is err as the refusal a switch ends on: a stop in its own
-// words. Any other error is returned as it is.
-func switchEnding(err error) (*model.Refusal, bool, error) {
-	if err == nil {
-		return nil, false, nil
-	}
-	stop, ok := errors.AsType[*switchStop](err)
-	if !ok {
-		return nil, false, err
-	}
-	return stop.refusal(stop.word, stop.msg)
+// closing is an upgrade's closing words over the one project a switch moves.
+func (s switching) closing(run string) (what, next string) {
+	return upgradingAll{each: []upgrading{s.upgrading}, folder: s.folder}.closing(run)
 }
 
-// readSwitch reads what a switch plans from: the project at its pin, its
-// records, the release the pin names and the target, each from the cache
-// and held, and the inputs the plan depends on.
-func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, error) {
+// switchScope are the files a switch of the project in folder may write: an
+// upgrade's, and the baselines.
+func switchScope(folder string, sa SwitchAsk) []string {
+	out := upgradeScope(folder, UpgradeAsk{PinFile: sa.PinFile, Project: sa.Project})
+	if file := sa.Project.Files.Baselines; file != "" {
+		out = append(out, path.Join(folder, file))
+	}
+	return out
+}
+
+// planned is the plan of s, each section with the form a screen shows, its
+// words through say.
+func (s switching) planned(say func(string) string) (model.Delta, []model.Section) {
+	delta, sections := project.PlanSwitch(s.move)
+	for i, section := range sections {
+		shown := model.Section{Title: section.Title}
+		if section.Title == project.UpgradePlaced {
+			shown.Lines = s.move.Placed.LinesSaid(say)
+		} else {
+			for _, line := range section.Lines {
+				shown.Lines = append(shown.Lines, saidSentence(line, say))
+			}
+		}
+		sections[i].Shown = &shown
+	}
+	delta.Changes = append(delta.Changes, s.agents.Delta.Changes...)
+	sections = slices.Concat(sections, s.code.sections(), s.agents.Sections, s.plugins.sections(), s.places, s.onCI, s.weaker)
+	if len(s.runLines.Lines) > 0 {
+		sections = append(sections, s.runLines)
+	}
+	return delta, sections
+}
+
+// readSwitch is what readSwitched reads, a stop said with the names of the list
+// and each login hidden.
+func readSwitch(ctx context.Context, p port.Ports, who string, sa SwitchAsk, names *format.Names) (switching, error) {
+	s, err := readSwitched(ctx, p, who, sa, func(word string) string { return upgradeWord(names, word) }, names.Mask)
+	return s, saidStop(p.Owned, sa.Project.NamesFile, names, "gragas "+switchWord, err)
+}
+
+// readSwitched reads what a switch plans from, and makes the files its yes
+// writes, by who: the project at its pin, its records, the release it leaves,
+// what the target's source lists and withdraws, and the target. The files' own
+// digests are taken before the source is read, so one changed during the fetch
+// is one the plan does not hold.
+func readSwitched(ctx context.Context, p port.Ports, who string, sa SwitchAsk, said sayer, say func(string) string) (switching, error) {
 	if err := ctx.Err(); err != nil {
 		return switching{}, err
 	}
+	// neither is ever an address: each is refused below
+	sa.Version, sa.ContentHash = ShownWord(sa.Version), ShownWord(sa.ContentHash)
 	l, err := loadLocked(ctx, p, readersOf(p), sa.Project.NamesFile, sa.Start, sa.PinFile)
 	if hint, refused := copyHint(err); refused {
 		return switching{}, &switchStop{word: model.Refused, msg: Reason(err), wayOn: toType(hint), cause: err}
@@ -127,70 +206,44 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	if err := switchable(l, sa); err != nil {
 		return switching{}, err
 	}
-	rec, err := projectRecords(p, sa.Project.NamesFile, l, sa.Project.Files)
-	if err != nil {
+	if l.Records, err = projectRecords(p, sa.Project.NamesFile, l, sa.Project.Files); err != nil {
 		return switching{}, projectNotReady(err)
 	}
-	rs := sa.Project.Releases
-	rs.Fetch = false
-	// the lock loadLocked read the release at, whatever files the caller names
-	lock, err := fetchLock(p, sa.Project.NamesFile, sa.Start, sa.PinFile)
-	if err != nil {
-		return switching{}, projectNotReady(err)
-	}
-	fromPin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source,
-		hash: lock.Fingerprint, commit: lockCommit(l, lock), field: lockFingerprint}
-	from, err := readPinned(ctx, p, rs, fromPin)
-	if err != nil {
-		return switching{}, heldOr(err, fromPin)
-	}
-	toPin := pinned{role: "target", rulebook: sa.Rulebook, version: sa.Version, source: sa.Source,
-		hash: sa.ContentHash, field: "the switch's content hash"}
-	to, err := readPinned(ctx, p, rs, toPin)
-	if err != nil {
-		return switching{}, heldOr(err, toPin)
-	}
-	fromBook, toBook := from.book, to.book
-	if err := heldAs(fromBook.Identity.Name, fromPin); err != nil {
-		return switching{}, err
-	}
-	if err := heldAs(toBook.Identity.Name, toPin); err != nil {
-		return switching{}, err
-	}
-	code, err := answerCode(sa.Rulebook, sa.Version, project.CodeAsk{Given: sa.Publishers, Code: codeOf(to.code)}, sayer(rs.Say).say)
-	if refused, ok := errors.AsType[*apply.RefusedError](err); ok {
-		return switching{}, &switchStop{word: model.Refused, msg: refused.Reason, hint: refused.Hint, advice: refused.Advice, cause: err}
-	}
+	from, err := leftRelease(ctx, p, sa.Project.Releases, l)
 	if err != nil {
 		return switching{}, err
 	}
-	rank := newRankers(p.Plugins, l.Root).reading(fromBook.Identity).of(ctx)
-	s := switching{root: l.Root, pin: l.PinPath, code: code, in: project.SwitchInput{
-		From: project.SwitchSide{Rulebook: l.Pin.Rulebook, Version: l.Pin.Version, Rules: fromBook.Rules, Maps: from.maps},
-		To:   project.SwitchSide{Rulebook: sa.Rulebook, Version: sa.Version, Rules: toBook.Rules, Maps: to.maps},
-		Guess: func(left model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool) {
-			return link.Guess(rank, left, arrived)
-		},
-		Skips: l.Pin.Skips, Baselines: rec.Baselines.Baselines,
-	}}
-	files := []string{l.PinPath}
-	if f := sa.Project.Files.Lock; f != "" {
-		files = append(files, path.Join(l.Folder, f))
+	to := l.Pin
+	to.Rulebook, to.Source, to.Version = sa.Rulebook, sa.Source, sa.Version
+	w := switchWrite{left: l, have: l.Records.Baselines,
+		by: model.Stamp{By: who, On: p.Clock.Now().UTC().Format(time.DateOnly)},
+		r: upgradeRead{word: switchWord, p: p, lock: l.Records.Lock, lockFile: path.Join(l.Folder, project.LockPath),
+			l:   project.Loaded{Root: l.Root, Pin: to, PinPath: l.PinPath, Folder: l.Folder, Records: l.Records},
+			ask: sa.Project, publishers: sa.Publishers, keep: sa.keep, said: said, say: say, line: sa.Line},
 	}
-	for i, f := range files {
-		data, err := p.Tree.Read(l.Root, f)
-		if i > 0 && errors.Is(err, fs.ErrNotExist) {
-			// no lock yet: the plan depends on its absence, which the
-			// apply reads again
-			continue
+	if err := w.read(); err != nil {
+		return switching{}, err
+	}
+	if file := besidePin(l, sa.Project.Files.Baselines); file != "" {
+		if w.ledger, err = projectFile(p.Tree, l.Root, file); err != nil {
+			return switching{}, err
 		}
-		if err != nil {
-			return switching{}, fmt.Errorf("read %s: %w", f, err)
-		}
-		s.inputs = append(s.inputs, model.Input{Path: f, Digest: apply.DigestBytes(data)})
 	}
-	return s, nil
+	// a source with a secret in it is one no pin holds, and is not asked
+	if _, err := w.nextPin(); err != nil {
+		return switching{}, err
+	}
+	got, err := w.r.switchedTo(ctx, sa.ContentHash)
+	if err != nil {
+		return switching{}, err
+	}
+	got.from = from
+	return w.made(ctx, got)
 }
+
+// switchEnding is how a switch that read err ends, as an upgrade ends: nothing
+// for nil, a refusal and that it is one for a stop, and err itself otherwise.
+func switchEnding(err error) (*model.Refusal, bool, error) { return upgradeEnding(err) }
 
 // heldOr is err as a switch ends on it: a release refused, one whose copy
 // is not held to the fingerprint wanted or whose bundle changed after it was,
@@ -230,9 +283,13 @@ func switchable(l project.Loaded, sa SwitchAsk) error {
 			msg: fmt.Sprintf("the switch names %s at %q, which is not a version", ShownWord(sa.Rulebook), ShownWord(sa.Version))}
 	case l.Pin.Version == "":
 		return &switchStop{word: model.Refused, wayOn: toType("gragas status"),
-			msg: l.PinPath + " names the rulebook's folder " + l.Pin.Source + ", read as it stands: a switch plans from a release, and there is none to leave"}
+			msg: l.PinPath + " names the rulebook's folder " + l.Pin.Source + ", read as it stands: a switch moves from a release, and there is none to leave"}
 	case sa.Rulebook == l.Pin.Rulebook:
-		return &switchStop{word: model.Refused, wayOn: toType("gragas status"),
+		var made error
+		if l.Pin.Version == sa.Version && l.Records.Lock.ReleaseFingerprint() == sa.ContentHash {
+			made = errSwitched
+		}
+		return &switchStop{word: model.Refused, wayOn: toType("gragas status"), cause: made,
 			msg: fmt.Sprintf("%s pins %s already: moving to another release of the same rulebook is an upgrade, not a switch", l.PinPath, l.Pin.Rulebook)}
 	}
 	return nil

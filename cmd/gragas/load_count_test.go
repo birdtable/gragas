@@ -78,6 +78,7 @@ func ranApart(ctx context.Context, t *testing.T, cfg config.Config, dir string, 
 		Args: args, Stdout: &out, Config: cfg, Runs: hostfs.Runs{}, TOML: toml.Reader{}, World: w, ReadStore: stores.read,
 		Contract: jsonschema.Embedded(w.Assets, contractSchemas),
 		Readers:  coreapi.LoadReaders(w.Assets), Tiers: coreapi.LoadTiers(w.Assets),
+		Flags:       o.AddFlags,
 		Diagnostics: d, History: historyFor(cfg, say), Remote: remoteFor(cfg, host, say), Medium: mediumFor(cfg, host, say),
 	})
 	return code, out.String(), diag.String()

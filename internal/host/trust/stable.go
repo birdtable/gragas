@@ -24,24 +24,16 @@ import (
 // the test cache sees one on every run. A folder a group can write, or below a
 // parent one can, is refused as an *Unsafe, whose message the caller prints, so
 // the refusal is the trust walk's and not red tests later. A temp folder that
-// is, lies inside or holds one of apart (the work tree) is refused with an
-// *Unsafe too. Each of apart is made absolute and must be there:
-// one that is not is an *Unsafe, and an empty one is left out.
+// is, lies inside or holds one of apart is refused with an *Unsafe too, which
+// names that folder. Each of apart is made absolute and must be there: one that
+// is not is an *Unsafe, and one with no Dir is left out.
 //
 // It takes no configured mounts, unlike the folders below: its caller reads no
 // config.
-func StableTemp(apart []string) (string, error) {
-	kept, err := workTrees(apart)
+func StableTemp(apart []Apart) (string, error) {
+	dir, root, err := accountRoot(homeApp, apart, nil)
 	if err != nil {
 		return "", err
-	}
-	dir, err := accountTemp(homeApp, gotrust.Who{Apart: kept})
-	if err != nil {
-		return "", refusal(err)
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return "", fmt.Errorf("open root: %w", err)
 	}
 	tmp, err := confine.Mkdir(root, "tmp", 0o700)
 	if err != nil {
@@ -75,46 +67,9 @@ func accountTemp(app string, who gotrust.Who) (string, error) {
 	return dir, nil
 }
 
-// workTrees is apart as appdirs.Temp takes it: no empty entry, each absolute
-// and clean, and each checked to be there before anything is made.
-func workTrees(apart []string) ([]string, error) {
-	var out []string
-	for _, a := range apart {
-		if a == "" {
-			continue
-		}
-		abs, err := filepath.Abs(a)
-		if err != nil {
-			return nil, fmt.Errorf("abs: %w", err)
-		}
-		if _, err := os.Stat(abs); err != nil {
-			return nil, &Unsafe{Observed: "the work tree " + Quote(abs) + " cannot be checked: " + err.Error(), Fix: []string{"run in a folder that exists"}}
-		}
-		out = append(out, abs)
-	}
-	return out, nil
-}
-
 // temp names the temp folder for a person, the folder of a refusal.
 func temp() Subject {
 	return Subject{Name: "the temp folder", File: "the temp folder", Last: Folder, Bare: true}
-}
-
-// refusal is err of appdirs.Temp in the words of the temp folder: a temp
-// folder that is, lies inside or holds the work tree as an *Unsafe that
-// says so, whether go-files's walk refused it by Who.Apart (an *Unsafe
-// matching ErrInside, which carries no fix of its own) or its last check
-// did; go-files's other refusals of the walk as an *Unsafe
-// with its fix line; and any other error as it is.
-func refusal(err error) error {
-	if errors.Is(err, gotrust.ErrInside) {
-		return &Unsafe{Observed: "the temp folder is, or is inside, or holds, the work tree, where a head can commit a file the tools read: " + err.Error(),
-			Fix: []string{"give the temp folder a folder outside the work tree"}}
-	}
-	if u, ok := errors.AsType[*gotrust.Unsafe](err); ok {
-		return temp().unsafe("", u, err)
-	}
-	return err
 }
 
 // RunHome makes a Home of its own for one run in the account's own temp folder
@@ -125,7 +80,7 @@ func refusal(err error) error {
 // when the run ends. The folder is by its real path, since appdirs.Temp answers
 // the one above it with no link in it, and go-proc's block takes a read-write
 // folder by that path alone.
-func RunHome(apart, mounts []string) (dir string, remove func() error, err error) {
+func RunHome(apart []Apart, mounts []string) (dir string, remove func() error, err error) {
 	parent, root, err := accountRoot(homeApp, apart, mounts)
 	if err != nil {
 		return "", nil, err
@@ -164,14 +119,17 @@ const homePrefix = "run-"
 // folder opened as a root, which the caller closes. mounts are config.Config's
 // Mounts, on whose disks the walk accepts a name as Who.Mounts says; a caller
 // with no config passes none.
-func accountRoot(app string, apart, mounts []string) (parent string, root *os.Root, err error) {
-	kept, err := workTrees(apart)
+func accountRoot(app string, apart []Apart, mounts []string) (parent string, root *os.Root, err error) {
+	kept, err := theirs(apart)
 	if err != nil {
 		return "", nil, err
 	}
-	parent, err = accountTemp(app, gotrust.Who{Apart: kept, Mounts: mounts})
+	parent, err = accountTemp(app, gotrust.Who{Apart: dirs(kept), Mounts: mounts})
 	if err != nil {
-		return "", nil, refusal(err)
+		return "", nil, refusal(err, kept, func(a Apart) bool {
+			_, err := accountTemp(app, gotrust.Who{Apart: []string{a.Dir}, Mounts: mounts})
+			return errors.Is(err, gotrust.ErrInside)
+		})
 	}
 	root, err = os.OpenRoot(parent)
 	if err != nil {
@@ -237,7 +195,7 @@ func lookAt(root *os.Root, name string) error {
 // a second run of gragas, may remove the same old Home at the same time:
 // go-files' confine.RemoveAllOwned counts a Home, or a name in it, that is
 // going or gone as removed.
-func SweepHomes(apart, mounts []string, older time.Duration) (err error) {
+func SweepHomes(apart []Apart, mounts []string, older time.Duration) (err error) {
 	_, root, err := accountRoot(homeApp, apart, mounts)
 	if err != nil {
 		return err

@@ -88,3 +88,55 @@ func TestAFailedLoadIsSaidByItsKind(t *testing.T) {
 		}
 	}
 }
+
+// TestARefusedLineNamesWhatIsAtFault: a refused line names the column or the member at fault, and no text of it that
+// only a secret would hold.
+// Risk: a writer guesses which column is wrong, or a member's name prints a login or steers the terminal.
+func TestARefusedLineNamesWhatIsAtFault(t *testing.T) {
+	t.Parallel()
+	const at = "someone:kumquat@host"
+	unknown, missing, wrong, twice := "a member names no column of the table", "a column that needs a value has none",
+		"a value does not fit its column", "a member is named twice"
+	// by is what was said, with the name where one is shown
+	for name, c := range map[string]struct{ line, why, names string }{
+		"an unknown member":               {`{"parent_id":"p2","colour":"red"}`, unknown, `"colour"`},
+		"an unknown member, a login":      {`{"parent_id":"p2","` + at + `":"red"}`, unknown, ""},
+		"an unknown member, a login path": {`{"parent_id":"p2","/kumquat@host":"red"}`, unknown, ""},
+		"an unknown member, a control":    {`{"parent_id":"p2","a\u001b[2Jb":"red"}`, unknown, `"a\x1b[2Jb"`},
+		"an unknown member, a long one":   {`{"parent_id":"p2","` + strings.Repeat("k", 300) + `":"red"}`, unknown, `"..."`},
+		"a missing value":                 {`{}`, missing, `"parent_id"`},
+		"a wrong type":                    {`{"parent_id":["p2"]}`, wrong, `"parent_id"`},
+		"a key twice in a line":           {`{"parent_id":"p2","parent_id":"p3"}`, twice, `"parent_id"`},
+		"a key twice in a line, a login":  {`{"` + at + `":1,"` + at + `":2}`, twice, ""},
+		"a key twice, within another":     {`{"parent_id":{"a":1,"a":2}}`, twice, `"parent_id.a"`},
+		"a key twice within another, at":  {`{"` + at + `":{"a":1,"a":2}}`, twice, ""},
+	} {
+		_, err := New(fileOf(), nil).Load(t.Context(), testTables(), nil, nil,
+			[]model.StoreFile{file("parents.jsonl", `{"parent_id":"p1"}`+"\n"+c.line+"\n")})
+		want := "line 2 was not loaded, since " + c.why + ", and what it holds is not shown"
+		if c.names != "" {
+			want = "line 2 was not loaded, since " + c.why + ": " + c.names + ", and what it holds is not shown"
+		}
+		if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "kumquat") {
+			t.Errorf("%s: Load = %v, want a refusal that says %s", name, err, want)
+		}
+	}
+	// a column is a name of the table's, which a line can't write: the library's error is built by hand
+	for name, c := range map[string]struct {
+		kind  error
+		why   string
+		named func(string) error
+	}{
+		"a missing value": {load.ErrMissingColumn, missing, func(s string) error { return &load.RowError{Column: s, Err: load.ErrMissingColumn} }},
+		"a wrong type":    {load.ErrColumnType, wrong, func(s string) error { return &load.RowError{Column: s, Member: s, Err: load.ErrColumnType} }},
+		"a key twice":     {jsonl.ErrDuplicateName, twice, func(s string) error { return &jsonl.MemberError{Member: []string{s}, Err: jsonl.ErrDuplicateName} }},
+	} {
+		for given, shown := range map[string]string{"word": `: "word"`, at: ""} {
+			got := sayable(&jsonl.LineError{Line: 2, Err: c.named(given)})
+			want := "line 2 was not loaded, since " + c.why + shown + ", and what it holds is not shown"
+			if !errors.Is(got, c.kind) || got.Error() != want {
+				t.Errorf("%s, %q: sayable = %v, want %s", name, given, got, want)
+			}
+		}
+	}
+}

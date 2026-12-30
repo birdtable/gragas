@@ -58,18 +58,24 @@ func fetchedFrom(t *testing.T, w *porttest.World, source, sum string) {
 	}
 }
 
+// withThePart is book, the stand-in's, with the part base, which the pins here name.
+func withThePart(t *testing.T, book string) string {
+	t.Helper()
+	const partless = "\"structure\": {\n    \"format\": 0\n  }"
+	if !strings.Contains(book, partless) {
+		t.Fatal("the stand-in bundle has a part now: pin that one")
+	}
+	return strings.Replace(book, partless,
+		`"structure": {"format": 0, "layers": [{"name": "Base", "order": 1, "slug": "bases",
+    "parts": [{"concerns": [], "layer": "bases", "name": "Base", "order": 1, "slug": "base"}]}]}`, 1)
+}
+
 // parted is a project pinned to and locked at a release of the stand-in that has
 // the part its pin names, and the release's content hash.
 func parted(t *testing.T) (upProject, string) {
 	t.Helper()
 	tree := upRelease(t, "1.0.0")
-	const partless = "\"structure\": {\n    \"format\": 0\n  }"
-	if !strings.Contains(tree[format.RulebookFile], partless) {
-		t.Fatal("the stand-in bundle has a part now: pin that one")
-	}
-	tree[format.RulebookFile] = strings.Replace(tree[format.RulebookFile], partless,
-		`"structure": {"format": 0, "layers": [{"name": "Base", "order": 1, "slug": "bases",
-    "parts": [{"concerns": [], "layer": "bases", "name": "Base", "order": 1, "slug": "base"}]}]}`, 1)
+	tree[format.RulebookFile] = withThePart(t, tree[format.RulebookFile])
 	sum := porttest.TreeSum(tree)
 	return upProject{pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0"), upLock: upLockOf("1.0.0", sum, tree)},
 		plant: func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
@@ -126,7 +132,7 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 				w.Instant(time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC))
 				p := w.Ports()
 				p.Tree = over(p.Tree)
-				return coreapi.Switch(t.Context(), p, model.ChangeAsk{Command: "gragas switch", Applies: "gragas switch --apply", Run: "run-1"}, coreapi.SwitchAsk{
+				return coreapi.Switch(t.Context(), p, model.ChangeAsk{Command: "gragas switch", Applies: "gragas switch --apply", Who: testWho, Run: "run-1"}, coreapi.SwitchAsk{
 					Start: switchRepo, PinFile: pinFile, Rulebook: "globex", Source: switchTarget, Version: "0.9.0", ContentHash: toHash,
 					Project: coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: p.Schema}}})
 			}},

@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/ordered"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -48,6 +49,7 @@ func TestTheWorkflowInstallsEachProgramCheckAsksForAndNamesIt(t *testing.T) {
 	t.Parallel()
 	const (
 		goOwn      = `"go@$(go env GOVERSION | cut -c3-)": "$(command -v go)"`
+		unaudited  = "- run: | # zizmor: ignore[adhoc-packages]\n          "
 		astInstall = `npm install --prefix "$RUNNER_TEMP/gragas-tools/ast-grep" @ast-grep/cli@0.51.0`
 		astEntry   = `"ast-grep@0.51.0": "$RUNNER_TEMP/gragas-tools/ast-grep/node_modules/.bin/ast-grep"`
 		esInstall  = `npm install --prefix "$RUNNER_TEMP/gragas-tools/eslint" eslint@10.16.0` + "\n"
@@ -64,13 +66,13 @@ func TestTheWorkflowInstallsEachProgramCheckAsksForAndNamesIt(t *testing.T) {
 		"a Go project": {
 			tools:      []string{"ast-grep", "go", "golangci-lint"},
 			files:      map[string]string{".git": "", "go.mod": "module a\n"},
-			has:        []string{"golangci-lint@v2.15.0", goOwn, goEntry, astInstall, astEntry, "setup-node"},
+			has:        []string{"golangci-lint@v2.15.0", goOwn, goEntry, unaudited + astInstall, astEntry, "setup-node"},
 			ownInstall: "          npm ci\n",
 		},
 		"a TypeScript project with a lock file": {
 			tools: []string{"ast-grep", "eslint"},
 			files: map[string]string{".git": "", "package.json": "{}", "package-lock.json": "{}"},
-			has:   []string{astInstall, astEntry, esInstall, esEntry},
+			has:   []string{unaudited + astInstall, astEntry, esInstall, esEntry},
 			hasNo: []string{"<the install"},
 			// eslint keeps npm's waiver of its peer check, which npm ci then needs too
 			ownInstall: "          npm ci --legacy-peer-deps\n",
@@ -134,6 +136,66 @@ func TestTheWorkflowInstallsEachProgramCheckAsksForAndNamesIt(t *testing.T) {
 				t.Errorf("%s: check does not count %q: %+v\n%s", name, line, run, text)
 			}
 		}
+	}
+}
+
+// TestTwoToolsThatStartGoNameItOnce: a release with two tools that start go
+// gets a tools file gragas reads. Risk: the same key twice, which refuses the
+// whole file, so check finds no program the job installed.
+func TestTwoToolsThatStartGoNameItOnce(t *testing.T) {
+	t.Parallel()
+	released := releasedAs()
+	tested := "go test ./..."
+	second := released["go"]
+	second.Wiring = &plugin.Wiring{RunLine: &tested, Install: second.Wiring.Install}
+	released["go-second"] = second
+	w := porttest.NewWorld(t)
+	root := w.Seed("proj", map[string]string{".git": "", "go.mod": "module a\n"})
+	lines, err := ProjectWiringOf(context.Background(), w.Ports(), ProjectWiringAsk{
+		Root: root, Tools: []string{"go", "go-second"}, Released: released, Words: ShippedWords(), Line: plainWords,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &ciFacts{tree: w.Ports().Tree, root: root, workflow: ShippedWords().read.Workflow,
+		goPath: goPathWrite(ShippedWords().read),
+		goBin:  ShippedWords().read.GoBin, fileStep: ShippedWords().read.ToolsFile, read: true, noPlugin: true, released: released}
+	got := f.whole(lines)
+	at := slices.IndexFunc(got.Files, func(file model.WiringFile) bool { return file.File == ownWorkflow })
+	if at < 0 {
+		t.Fatalf("no workflow: %+v", got)
+	}
+	_, rest, opened := strings.Cut(got.Files[at].Text, "<<EOF\n")
+	body, _, closed := strings.Cut(rest, "EOF\n")
+	if !opened || !closed {
+		t.Fatalf("no tools file in\n%s", got.Files[at].Text)
+	}
+	// what the step's shell puts in place of its two words
+	body = strings.NewReplacer("$(go env GOVERSION | cut -c3-)", "1.27.5", "$(command -v go)", "/usr/local/go/bin/go").Replace(body)
+	// the reader of the tools file refuses a key written twice, and is above
+	// this layer: the same parse is asked here
+	v, err := ordered.ParseJSONFile([]byte(body))
+	if err != nil {
+		t.Fatalf("%v, of\n%s", err, body)
+	}
+	doc, _ := v.(*ordered.Map)
+	if doc == nil {
+		t.Fatalf("not a table:\n%s", body)
+	}
+	table, _ := doc.Get("tools")
+	tools, _ := table.(*ordered.Map)
+	if tools == nil || len(tools.Repeats()) != 0 || !slices.Equal(tools.Keys(), []string{"go@1.27.5"}) {
+		t.Errorf("want go@1.27.5 once:\n%s", body)
+	}
+}
+
+// TestAnInstallForTheWholeRunnerSaysWhyItIsNotAudited: a -g line gets the same
+// comment as one into a folder. Risk: a printed job its own audit refuses.
+func TestAnInstallForTheWholeRunnerSaysWhyItIsNotAudited(t *testing.T) {
+	t.Parallel()
+	text := filledWorkflow(shippedWorkflow(t), ciFill{Global: []string{"npm install -g a@1.0.0"}})
+	if want := installsByName + "          npm install -g a@1.0.0\n"; !strings.Contains(text, want) {
+		t.Errorf("no %q in\n%s", want, text)
 	}
 }
 

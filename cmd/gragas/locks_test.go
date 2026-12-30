@@ -70,6 +70,7 @@ func gragasOver(ctx context.Context, t *testing.T, cfg config.Config, seen *logH
 		Args: args, Stdout: &out, Config: cfg, Runs: hostfs.Runs{}, TOML: toml.Reader{}, World: w,
 		Contract: jsonschema.Embedded(w.Assets, contractSchemas),
 		Readers:  coreapi.LoadReaders(w.Assets), Tiers: coreapi.LoadTiers(w.Assets),
+		Flags:       o.AddFlags,
 		Diagnostics: d, History: historyFor(cfg, nil), Remote: remoteFor(cfg, host, nil), Medium: mediumFor(cfg, host, nil),
 	})
 	return code, out.String() + diag.String()

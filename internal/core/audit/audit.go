@@ -97,6 +97,9 @@ type NotChecked struct {
 	Untracked string `json:"-"`
 	// Base says the merge base failed to be read, so that the run is not ready.
 	Base bool `json:"-"`
+	// Rule is the one rule of the tier contract a Partial row leaves unjudged,
+	// "" for a row about anything else.
+	Rule string `json:"-"`
 }
 
 // NotRun is whether err is a plugin whose module did not compile at its first

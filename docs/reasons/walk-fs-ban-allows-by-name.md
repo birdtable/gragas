@@ -9,7 +9,7 @@ ruled-by: the maintainers
 
 # The walk-fs ban is on, with ten packages allowed by name
 
-The walk-fs row in `gate/shared.yaml` was `later`, so it banned nothing: any package could call `fs.WalkDir`. It is `local` now, and the lint refuses the call outside `internal/host/fs` and ten packages the row allows.
+The walk-fs row in `gate/shared.json` was `later`, so it banned nothing: any package could call `fs.WalkDir`. It is `local` now, and the lint refuses the call outside `internal/host/fs` and ten packages the row allows.
 
 The row waited for nine product sites to call host/fs's `Tree.List`. They can't, and nor can a tenth that came after them, `internal/host/treepin`. `Tree.List` takes a root on the disk and a path in it, and it answers entries. These sites hold something else:
 

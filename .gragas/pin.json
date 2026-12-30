@@ -21,5 +21,9 @@
     "kind:web-app",
     "kind:no-identity",
     "kind:static-data"
+  ],
+  "not_our_renderings": [
+    {"folder": "contract/fixture", "reason": "the contract's test data, stale on purpose"},
+    {"folder": "internal/host/assets/contract/fixture", "reason": "the embedded copy of the contract's test data"}
   ]
 }

@@ -32,6 +32,9 @@ const (
 	entryList = "name and source"
 )
 
+// mayList is the members a pin may hold beside those every pin holds.
+const mayList = "skip and not_our_renderings"
+
 // cleanBase is a pin of a folder with nothing wrong: each row below edits one
 // member of it.
 func cleanBase() map[string]any {
@@ -180,7 +183,7 @@ func TestPinRefusesAnUnknownMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const holds = " is not a member of the pin: pin format 1 holds " + keyList + ", and may hold skip"
+	const holds = " is not a member of the pin: pin format 1 holds " + keyList + ", and may hold " + mayList
 	for doc, want := range map[string]string{
 		with(t, "signers", []string{"a"}): pinFile + ":1: signers" + holds,
 		with(t, "Format", 1):              pinFile + ":1: Format" + holds,
@@ -194,7 +197,7 @@ func TestPinRefusesAnUnknownMember(t *testing.T) {
 		// The clean fixture project's pin, as the spec writes one, with no
 		// format member, so judged by the newest: every member it holds is
 		// a pin's, and it is refused for the format member it lacks.
-		string(fixture): pinFile + ":1: has no format member: the pin holds " + keyList + ", and may hold skip",
+		string(fixture): pinFile + ":1: has no format member: the pin holds " + keyList + ", and may hold " + mayList,
 	} {
 		refused(t, doc, want)
 	}
@@ -322,7 +325,7 @@ func TestAPinFileIsHeldAtItsCap(t *testing.T) {
 func TestPinRefusesAMissingMember(t *testing.T) {
 	t.Parallel()
 	for _, key := range []string{"tags", "format"} {
-		refused(t, with(t, key, out{}), pinFile+":1: has no "+key+" member: the pin holds "+keyList+", and may hold skip")
+		refused(t, with(t, key, out{}), pinFile+":1: has no "+key+" member: the pin holds "+keyList+", and may hold "+mayList)
 	}
 	refused(t, `{"format":1,"tags":["part:base"]}`+"\n", pinFile+":1: has no rulebooks member: the pin holds "+keyList)
 	for key, member := range map[string]string{"rulebook": "name", "source": "source"} {

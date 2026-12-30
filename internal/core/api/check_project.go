@@ -78,7 +78,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	locked := lockedTools(p.Tree, got)
 	tracked := sync.OnceValue(func() audit.TrackedFiles { return trackedFiles(ctx, l.Root, ask.OpenHistory) })
 	followed := judgedIn(units, rep.Book.Rules)
-	out = fromTheRoot(out, l, rep.Book.Rules, followed)
+	out = fromTheRoot(out, l, rep.Book.Rules, followed, ask.Readers.Folders)
 	switch {
 	case ask.Readers.Refused != "":
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, nil, "the tool configs were not checked: "+ask.Readers.Refused)...)
@@ -151,7 +151,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 
 	words := ask.Readers.Words.read
 	out.NotChecked = append(out.NotChecked, wordsRows(words)...)
-	judged := tierInput{repo: repo, ask: ask, words: words, sources: sources, date: date, names: rep.names, atBase: workflowsAtBase(ctx, l, ask)}.judge()
+	judged := tierInput{repo: repo, ask: ask, words: words, sources: sources, date: date, names: rep.names, atBase: workflowsAtBase(ctx, l, ask), tracked: tracked}.judge()
 	out.NotChecked = append(out.NotChecked, judged.rows...)
 	halt = errors.Join(halt, judged.result.Halt)
 	out, holds := judged.addTo(out, repo, ask, bs, l.Pin.Parts())

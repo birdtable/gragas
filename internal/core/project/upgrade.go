@@ -503,7 +503,7 @@ func RekeySkips(was []byte, moves []SkipMove) ([]byte, error) {
 	for _, m := range Rekeys(moves) {
 		if !skipHolds(was, m.At, m.Skip.Rule) {
 			return nil, &FileError{finding(".gragas/pin.json", ordered.ElementLine(was, "skip", m.At),
-				"skip %d no longer holds the rule %s, so it is not re-keyed: run the upgrade again", m.At+1, m.Skip.Rule)}
+				"skip %d no longer holds the rule %s, so it is not re-keyed: run the command again", m.At+1, m.Skip.Rule)}
 		}
 		out, err := pinedit.Set(was, "/skip/"+strconv.Itoa(m.At), "rule", []byte(ordered.JSON(string(m.To), -1)), readsAsJSON)
 		if err != nil {

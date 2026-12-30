@@ -43,6 +43,9 @@ type Pin struct {
 	// Skips are the rules the project leaves out, in the pin's order. No
 	// writer of the whole pin writes them: a write leaves them as they stand.
 	Skips []Skip `json:"skip,omitzero"`
+	// NotOurRenderings are folders of the project whose exported pages check
+	// doesn't judge: what they hold renders another book, as test data.
+	NotOurRenderings []NotOurRendering `json:"not_our_renderings,omitzero"`
 }
 
 // The dimensions whose tags choose rules: a rule's scope names parts and kinds.
@@ -96,4 +99,11 @@ func (p Pin) named(dimension string) []string {
 		}
 	}
 	return names
+}
+
+// NotOurRendering is a folder the pin leaves out of the check of exports, and
+// why where the project says it.
+type NotOurRendering struct {
+	Folder string `json:"folder"`
+	Reason string `json:"reason,omitzero"`
 }

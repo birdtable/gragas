@@ -63,6 +63,8 @@ type ProjectAsk struct {
 	Engine string
 	// Line makes the wiring's command lines, as init's; nil says them in words.
 	Line LineMaker
+	// Env makes the line that names the base ref, as init's; nil says it in words.
+	Env EnvLineMaker
 	// RunPoint is where in the work this check runs, as its command line names
 	// it; "" for a check told none, as at a desk. A recorded run is asked for
 	// from its rule's own run point on.

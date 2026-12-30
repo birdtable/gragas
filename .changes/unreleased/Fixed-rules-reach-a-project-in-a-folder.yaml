@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  In a project that lies in a folder of its repository, the globs of a rule's paths and exemptions count from that folder, so rules reach its files now. Such a project can see new findings.
+time: 2026-12-30T20:30:00Z

@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-as-of: 2026-12-28
+as-of: 2026-12-30
 ---
 
 # Settings
@@ -318,6 +318,12 @@ needs no block.
 | `COLORTERM` | unset | truecolor or 24bit: 24-bit colour where there is colour | never |
 | `PATH` | unset: an enforcer is run with none | the PATH an enforcer tool is run with; gragas finds no tool by it | never |
 | `LANG` | unset: an enforcer is run with none | the LANG an enforcer tool is run with: with PATH, the whole of its environment | never |
+
+In a project with no CI file, `gragas init` prints the line that sets `GRAGAS_BASE_REF` for the shell
+that runs `gragas check`, in that shell's form. The ref in it is the first of `origin/HEAD`,
+`origin/main`, `origin/master`, `main` and `master` that has a merge base with HEAD; change it if your
+branch merges into another. The line holds in that shell alone, and the `base-ref` key keeps the ref
+for every project of yours. Neither has a default: `gragas check` compares with no ref it was not told.
 
 ## The files gragas keeps
 

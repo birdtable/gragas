@@ -9,8 +9,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-gitrun/gitrun"
+
 	"github.com/birdtable/gragas/internal/host/git"
+	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/port/contracttest"
+	"github.com/birdtable/gragas/internal/repo/nettest"
 )
 
 // cacheRepo is the one repository of w's releases cache, the source's.
@@ -117,4 +121,120 @@ func TestALinkAtTheTipIsNoFile(t *testing.T) {
 	if slices.Contains(ran(g), "blob") {
 		t.Errorf("a tip read of a link printed a blob: %s", strings.Join(ran(g), " "))
 	}
+}
+
+// held is every object the repositories of w's releases cache hold.
+func (w remoteWorld) held(t *testing.T) string {
+	t.Helper()
+	repos, err := filepath.Glob(filepath.Join(w.rels, "*.git"))
+	if err != nil || len(repos) == 0 {
+		t.Fatalf("the releases cache holds the repositories %q, %v; want some", repos, err)
+	}
+	var all strings.Builder
+	for _, repo := range repos {
+		all.WriteString(story(t, w.home, repo, "cat-file", "--batch-all-objects", "--batch-check=%(objectname)") + "\n")
+	}
+	return all.String()
+}
+
+// TestATipReadBringsTheOneFileAlone: an https host that takes the filter sends
+// the list and not the large file beside it, which no repository of the cache
+// then holds, and no tip is fetched whole. The list is read again from the kept
+// tip once the host is gone.
+func TestATipReadBringsTheOneFileAlone(t *testing.T) {
+	t.Parallel()
+	const list = "{\"withdrawn\": []}\n"
+	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+	commitAll(t, w.home, w.src, map[string]string{
+		contracttest.TipList: list, "large.bin": strings.Repeat("x", 1<<20),
+	}, "list")
+	story(t, w.home, w.src, "config", "uploadpack.allowFilter", "true")
+	base, ca, stop := closingHost(t, backend(t, w.base))
+	g := git.WithCA(w.hostAdapter(t, nil), ca)
+	got, err := g.TipFile(t.Context(), base+"/src", contracttest.TipList)
+	if err != nil || string(got.Bytes) != list || got.Cached {
+		t.Fatalf("TipFile = %q, cached %v, %v; want the list, live", got.Bytes, got.Cached, err)
+	}
+	var verbs []string
+	for _, r := range g.Ran() {
+		if r.Verb != "version" && r.Verb != "config-hooks" {
+			verbs = append(verbs, r.Verb)
+		}
+	}
+	want := []string{"init-cache", "init-cache", "fetch-tip-https-filtered", "resolve-commit", "tree-names", "fetch-object-https", "blob"}
+	if !slices.Equal(verbs, want) {
+		t.Errorf("a tip read ran %q (version and config-hooks aside); want %q", verbs, want)
+	}
+	held := w.held(t)
+	if id := story(t, w.home, w.src, "rev-parse", "HEAD:"+contracttest.TipList); !strings.Contains(held, id) {
+		t.Errorf("the cache does not hold the list's object %s", id)
+	}
+	if id := story(t, w.home, w.src, "rev-parse", "HEAD:large.bin"); strings.Contains(held, id) {
+		t.Errorf("the cache holds the large file's object %s; want the list's file alone", id)
+	}
+	stop()
+	kept, err := g.TipFile(t.Context(), base+"/src", contracttest.TipList)
+	if err != nil || string(kept.Bytes) != list || !kept.Cached || kept.Commit != got.Commit {
+		t.Errorf("TipFile with the host gone = %q at %s, cached %v, %v; want the kept list at %s", kept.Bytes, kept.Commit, kept.Cached, err, got.Commit)
+	}
+	if _, err := g.TipFile(t.Context(), base+"/src", "large.bin"); !errors.Is(err, port.ErrNotFetched) {
+		t.Errorf("a file the kept tip never brought: %v, want not fetched", err)
+	}
+}
+
+// TestATipReadOfAHostThatServesNoOneFile: a host that takes no filter, and one
+// of the old protocol, which refuses a fetch by id, still answer the list.
+func TestATipReadOfAHostThatServesNoOneFile(t *testing.T) {
+	t.Parallel()
+	const list = "{\"withdrawn\": []}\n"
+	for name, c := range map[string]struct {
+		old   bool // the Git-Protocol header never reaches the host
+		today bool // today's fetch of the whole tip answers
+	}{
+		"no filter":    {},
+		"old protocol": {old: true, today: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+			commitAll(t, w.home, w.src, map[string]string{contracttest.TipList: list}, "list")
+			h := backend(t, w.base)
+			if c.old {
+				h = oldProtocol(h)
+			}
+			base, ca, _ := closingHost(t, h)
+			g := git.WithCA(w.hostAdapter(t, nil), ca)
+			got, err := g.TipFile(t.Context(), base+"/src", contracttest.TipList)
+			if err != nil || string(got.Bytes) != list || got.Cached {
+				t.Fatalf("TipFile = %q, cached %v, %v; want the list, live", got.Bytes, got.Cached, err)
+			}
+			today := slices.ContainsFunc(g.Ran(), func(r git.Ran) bool { return r.Verb == "fetch-tip-https" })
+			if today != c.today {
+				t.Errorf("today's fetch ran: %v, want %v", today, c.today)
+			}
+		})
+	}
+}
+
+// TestATipReadRefusesAListPastTheCap: a list over 4 MiB, on a host that takes
+// the filter, is refused and not cut.
+func TestATipReadRefusesAListPastTheCap(t *testing.T) {
+	t.Parallel()
+	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+	commitAll(t, w.home, w.src, map[string]string{contracttest.TipList: strings.Repeat("x", 4<<20+1)}, "list")
+	story(t, w.home, w.src, "config", "uploadpack.allowFilter", "true")
+	base, ca, _ := closingHost(t, backend(t, w.base))
+	g := git.WithCA(w.hostAdapter(t, nil), ca)
+	got, err := g.TipFile(t.Context(), base+"/src", contracttest.TipList)
+	if !errors.Is(err, gitrun.ErrPastCap) || got.Bytes != nil {
+		t.Errorf("TipFile = %d bytes, %v; want none and past the cap", len(got.Bytes), err)
+	}
+}
+
+// oldProtocol is h asked as a client of git's first protocol asks it.
+func oldProtocol(h nettest.Handler) nettest.Handler {
+	return nettest.HandlerFunc(func(rw nettest.ResponseWriter, r *nettest.Request) {
+		r.Header.Del("Git-Protocol")
+		h.ServeHTTP(rw, r)
+	})
 }

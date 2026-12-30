@@ -123,11 +123,12 @@ func percentDecoded(word string) (string, bool) {
 	return out.String(), true
 }
 
-// saidStop is what an upgrade ends on as it may be said: its sentence and its
-// hint with each login and each name of the list at namesFile hidden, its word
-// kept, and so for a refusal beneath it. A line to type that would lose a word
-// gives way to the command's help. Nothing to upgrade is no refusal, and is left as it is.
-func saidStop(owned port.Owned, namesFile string, names *format.Names, err error) error {
+// saidStop is what command, an upgrade or a switch, ends on as it may be said:
+// its sentence and its hint with each login and each name of the list at
+// namesFile hidden, its word kept, and so for a refusal beneath it. A line to
+// type that would lose a word gives way to the command's help. Nothing to
+// upgrade is no refusal, and is left as it is.
+func saidStop(owned port.Owned, namesFile string, names *format.Names, command string, err error) error {
 	word := func(text string) string { return upgradeWord(names, text) }
 	way := func(hint string, advice bool) string {
 		said := word(hint)
@@ -135,7 +136,7 @@ func saidStop(owned port.Owned, namesFile string, names *format.Names, err error
 			said = names.Mask(hint)
 		}
 		if !advice && said != hint {
-			return "gragas upgrade --help"
+			return command + " --help"
 		}
 		return said
 	}

@@ -25,6 +25,9 @@ type depLinks struct {
 	// missing is the folder looked at first, set where no folder up to the
 	// root holds a resolve_from.
 	missing string
+	// below is the config's folder where missing is set and it is a folder of
+	// the project below the root.
+	below string
 }
 
 // linksDeps is whether a read of m's tool has the project's resolve_from linked into its folder, which raises the
@@ -58,6 +61,10 @@ func linksFor(tree port.Tree, m plugin.Tool, root model.Root, dir string) (depLi
 	out := depLinks{resolve: l}
 	if !held {
 		out.missing = path.Join(dir, l.Path)
+		// a placed file's folder is gragas's own: the step there is the project's
+		if dir != "." && !slices.Contains(strings.Split(dir, "/"), ".gragas") {
+			out.below = dir
+		}
 	}
 	if len(at) == 1 {
 		return out, true, nil
@@ -250,12 +257,20 @@ func (d depLinks) saidOf(tree port.Tree, root model.Root, err error) error {
 // notInstalled is a read or a record whose packages are in no folder, from the
 // config's own up to the root.
 type notInstalled struct {
-	at  string
-	err error
+	at, below string
+	err       error
 }
 
+// installIn is the step of notInstalled below the root, which installThem does
+// not say again.
+const installIn = "; install the project's packages in "
+
 func (e *notInstalled) Error() string {
-	return fmt.Sprintf("packages not installed: there is no folder %q, nor one in a folder above it up to the project's root", e.at)
+	out := fmt.Sprintf("packages not installed: there is no folder %q, nor one in a folder above it up to the project's root", e.at)
+	if e.below != "" {
+		out += installIn + e.below
+	}
+	return out
 }
 
 // Unwrap is port.ErrNoPackages and the sandbox's error.
@@ -267,5 +282,5 @@ func (d depLinks) unmade(err error) error {
 	if d.missing == "" || !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	return &notInstalled{at: d.missing, err: err}
+	return &notInstalled{at: d.missing, below: d.below, err: err}
 }

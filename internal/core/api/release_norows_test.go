@@ -20,7 +20,8 @@ func TestARulebookWithNoCheckerRowsReleasesWithNoGitOpened(t *testing.T) {
 	change := unblocked(t, nil)
 	change[errorsFile] = strings.Replace(filesBelow(t, fixtureBase)[errorsFile], `"checker":"wrapcheck-plugin",`, "", 1)
 	change["checkers.jsonl"] = ""
-	w, root := fixtureWorldOf(t, "repo", oneReviewer(t, change), porttest.Repo{})
+	w, root := fixtureWorldOf(t, "repo", oneReviewer(t, overParent(t, change)), porttest.Repo{})
+	parentReleased(t, w, bookText(t, fixtureParentBook(t)))
 	p := w.Ports()
 	held, err := p.Tree.List(root, "", model.Every)
 	if err != nil {

@@ -112,7 +112,7 @@ func TestAListGivenOutOfOrderIsWrittenInOrder(t *testing.T) {
 // refused, at the top and in each row of each list.
 func TestTheLockNamesEveryFieldItHolds(t *testing.T) {
 	t.Parallel()
-	for _, typ := range []reflect.Type{reflect.TypeFor[model.LockRecord](), reflect.TypeFor[model.LockFile](), reflect.TypeFor[model.LockPlugin](), reflect.TypeFor[model.WrittenFile]()} {
+	for _, typ := range []reflect.Type{reflect.TypeFor[model.LockRecord](), reflect.TypeFor[model.LockFile](), reflect.TypeFor[model.LockPlugin](), reflect.TypeFor[model.WrittenFile](), reflect.TypeFor[model.LockProvenance](), reflect.TypeFor[model.LockRelease]()} {
 		for f := range typ.Fields() {
 			if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); name != strings.ToLower(f.Name) {
 				t.Errorf("%s.%s has the json name %q: name it %q", typ.Name(), f.Name, name, strings.ToLower(f.Name))

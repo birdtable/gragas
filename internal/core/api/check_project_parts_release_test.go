@@ -38,6 +38,8 @@ func linterRelease(t *testing.T, part string, files map[string]string) model.Pro
 type releaseShape struct {
 	bound  string
 	beside map[string]string
+	// tag, where set, is given the release's files
+	tag *map[string]string
 }
 
 // linterPinned is that release, the project pinned to it and what a check of it
@@ -51,7 +53,7 @@ func linterPinned(t *testing.T, part string, files map[string]string, prose bool
 		if s.bound != "" {
 			sh.bound = s.bound
 		}
-		sh.beside = s.beside
+		sh.beside, sh.tag = s.beside, s.tag
 	}
 	// a rule is in scope by the part its ID names, so the rules are of base,
 	// which the project pins beside its own part
@@ -102,12 +104,10 @@ func linterPinned(t *testing.T, part string, files map[string]string, prose bool
 	}
 	maps.Copy(tag, sh.beside)
 	hash := porttest.TreeSum(tag)
-	w.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
-		book, ok := bookIn(data)
-		book.ToolParts = map[string][]string{tool: {"go"}, sh.bound: {"go"}}
-		book.Signs = []model.Sign{{Dimension: "part", Tag: "go", Pattern: "go.mod"}}
-		return book, ok
-	})
+	if sh.tag != nil {
+		*sh.tag = tag
+	}
+	linterBooks(w.World, sh.bound)
 	w.SeedSchemas("v3/identity.schema.json")
 	assets := map[string]string{}
 	for name, content := range filesBelow(t, bundleSchemas) {
@@ -138,6 +138,20 @@ func linterPinned(t *testing.T, part string, files map[string]string, prose bool
 	a.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: &scriptedSandbox{level: model.Isolated},
 		FileJournal: ports.FileJournal, Clock: &tickingClock{}, Root: l.Root, Command: "check", Engine: "v0.0.0-test"}
 	return w, l, a
+}
+
+// linterBooks makes w read a book whose golangci-lint, and the tools bound and
+// more, are of the go part, which a go.mod shows.
+func linterBooks(w *porttest.World, bound string, more ...string) {
+	w.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
+		book, ok := bookIn(data)
+		book.ToolParts = map[string][]string{"golangci-lint": {"go"}, bound: {"go"}}
+		for _, tool := range more {
+			book.ToolParts[tool] = []string{"go"}
+		}
+		book.Signs = []model.Sign{{Dimension: "part", Tag: "go", Pattern: "go.mod"}}
+		return book, ok
+	})
 }
 
 // TestAProjectOfOtherPartsNeedsNoPluginOfAToolItDoesNotUse: the release names

@@ -102,9 +102,12 @@ type ReleasePlan struct {
 // rulebook with findings is ErrNotReady, as AssembleBundle says. The version
 // is never typed: identity's for a first release, the bump of the diff from
 // the previous release after it. A release with nothing changed since the
-// previous one is Nothing, and has no further plan. Refused: a blocked entry,
+// previous one is Nothing, and has no further plan. An overlay is released over
+// its parent's release, and one that is not read here is not ready; a pin of
+// another release of the parent is a change. Refused: a blocked entry,
 // an entry conflict a decision settles (nothing assembled says which rule
-// won), what the checker code is refused over, a version
+// won), an overlay whose chain does not resolve, what the checker code is
+// refused over, a version
 // that cannot be the bump's, and a declared version that is neither the
 // previous release's nor this one's. A name on the names list, in the rulebook or
 // in a file the release would write, is an error that refuses it, and a list that
@@ -150,7 +153,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 		return ReleasePlan{}, err
 	}
 	ask.Inputs.Checkers, bundleAsk.Code = append(ask.Inputs.Checkers, folders...), code
-	draft, err := AssembleBundle(ctx, p, bundleAsk)
+	draft, err := draftOver(ctx, p, ask.Releases, rep.Book, &bundleAsk)
 	if err != nil {
 		return ReleasePlan{}, err
 	}
@@ -256,9 +259,10 @@ func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model
 }
 
 // refusedOf is what the release is refused over: what the derivation refuses,
-// what the bundle's checker code is refused over, and each open entry conflict of
-// the book. One a decision settles passes: the release holds the decision, and a
-// project takes the winner from it.
+// what the bundle's checker code and its resolved chain are refused over, and
+// each open entry conflict of the book and of the parent it is released over.
+// One a decision settles passes: the release holds the decision, and a project
+// takes the winner from it.
 func refusedOf(plan ReleasePlan, got release.Derived) []model.BundleRefusal {
 	out := slices.Concat(got.Refusals, plan.Bundle.Refusals)
 	for _, c := range plan.Bundle.Chain.Conflicts {

@@ -35,3 +35,25 @@ func TestEachHealthNumberHasItsOwnReasons(t *testing.T) {
 		}
 	}
 }
+
+// TestAResolvedSetHasNoNumberOfTheHistory: the three numbers that are read from
+// the history are absent for the parent's in a resolved set, or for "no rules",
+// and for no other reason; each other number has the reasons it has in the
+// overlay's own set, and no own set has the parent's.
+func TestAResolvedSetHasNoNumberOfTheHistory(t *testing.T) {
+	t.Parallel()
+	const parents = "the parent's release holds no history"
+	unread := []string{"completeness", "attention-size", "days-to-active-median"}
+	for _, name := range append(model.HealthNames(), "coverage", "") {
+		want := model.HealthReasons(name)
+		if slices.Contains(want, parents) {
+			t.Errorf("HealthReasons(%q) = %q: an overlay's own set reads its own history", name, want)
+		}
+		if slices.Contains(unread, name) {
+			want = []string{"no rules", parents}
+		}
+		if got := model.ResolvedHealthReasons(name); !slices.Equal(got, want) {
+			t.Errorf("ResolvedHealthReasons(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

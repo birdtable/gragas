@@ -15,6 +15,8 @@ const (
 	WiringSetting WiringKind = "setting"
 	// WiringRun is how a person runs a tool whose plugin says it apart.
 	WiringRun WiringKind = "run"
+	// WiringEnv sets a variable in the shell that runs check.
+	WiringEnv WiringKind = "env"
 	// WiringHook is a line a hook runs.
 	WiringHook WiringKind = "hook"
 	// WiringCI is the step the CI runs.
@@ -27,7 +29,7 @@ const (
 
 // WiringKinds is the closed set, in the order the lines are printed.
 func WiringKinds() []WiringKind {
-	return []WiringKind{WiringImport, WiringSetting, WiringInstall, WiringRun, WiringHook, WiringCI, WiringPointer, WiringIgnore}
+	return []WiringKind{WiringImport, WiringSetting, WiringInstall, WiringRun, WiringEnv, WiringHook, WiringCI, WiringPointer, WiringIgnore}
 }
 
 // The tiers a hook line is for. A tier this set does not name gets no line.

@@ -12,6 +12,8 @@ Not checked
   the go-task version
   systems: none declared in .gragas/systems, so one build and one lint member
   are asked for
+  tiers: gates.hooks.2 was not checked for hooks/pre-push: git's index could not
+  be listed
   names: no list named, so the names check did not run
   gragas names rules were not checked: none of the rules of the part go binds
   the names key, so the names check did not run
@@ -23,5 +25,5 @@ Not checked
   GRAGAS_BASE_REF on the check step or in base-ref in the settings file, with
   fetch-depth: 0 in actions/checkout beside it
 
-  done       0 findings, 1 exempt, 8 not checked, 0 not judged
+  done       0 findings, 1 exempt, 9 not checked, 0 not judged
 --- stderr

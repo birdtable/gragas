@@ -223,10 +223,10 @@ func (r *projectRead) rowsAt(ctx context.Context, asked string) (rows []project.
 		if row.Standing == string(model.Retired) {
 			continue
 		}
-		if appliesTo(sc, row, file) && !leftOutAt(sc, row, rel) {
+		if appliesTo(sc, row, r.l.Folder, file) && !leftOutAt(sc, row, rel) {
 			rows = append(rows, row)
 		}
-		if undecidedFor(sc, row, file) {
+		if undecidedFor(sc, row, r.l.Folder, file) {
 			r.undecided = append(r.undecided, model.RuleID(row.ID))
 		}
 	}

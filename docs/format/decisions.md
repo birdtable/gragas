@@ -4,9 +4,9 @@ status: current
 as-of: 2026-11-09
 ---
 
-# Decisions: decisions.yaml
+# Decisions: decisions.jsonl
 
-A decision records what was decided and why, with the options that lost. A rule's reasoning points at the decision that settles it, a promotion that needs a decision names one, and the owner's own call is a source of kind `own-decision` whose locator is a decision's slug. The index of [the format](README.md) says how to read a table.
+A decision records what was decided and why, with the options that lost. A rule's reasoning points at the decision that settles it, a promotion that needs a decision names one, and the owner's own call is a source of kind `own-decision` whose locator is a decision's slug. gragas reads the decisions from `decisions.jsonl`, one row a decision. The fields below are the schema's, and a row names some otherwise, such as `decision_id` for `slug`. The index of [the format](README.md) says how to read a table.
 
 Schema: [decisions.schema.json](../../internal/host/assets/format/schema/v3/decisions.schema.json)
 

@@ -149,6 +149,13 @@ func loopback(t *testing.T) net.Listener {
 // the file holding its certificate, the test's CA.
 func hostOn(t *testing.T, h nettest.Handler) (base, ca string) {
 	t.Helper()
+	base, ca, _ = closingHost(t, h)
+	return base, ca
+}
+
+// closingHost is hostOn with stop, which takes the host off the loopback.
+func closingHost(t *testing.T, h nettest.Handler) (base, ca string, stop func()) {
+	t.Helper()
 	ln := loopback(t)
 	srv := nettest.NewUnstartedServer(h)
 	_ = srv.Listener.Close()
@@ -157,7 +164,7 @@ func hostOn(t *testing.T, h nettest.Handler) (base, ca string) {
 	t.Cleanup(srv.Close)
 	ca = filepath.Join(filestest.Private(t), "ca.pem")
 	writeFile(t, ca, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})))
-	return srv.URL, ca
+	return srv.URL, ca, srv.Close
 }
 
 // needs is h behind basic auth for testUser and testSecret.

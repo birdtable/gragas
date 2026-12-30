@@ -47,8 +47,18 @@ func daemonItems() []itemRow {
 			"route": textKey(), "key": textKey(), "request": digestKey(), "outcome": digestKey(), "state": digestKey(),
 			"conflict": flagKey(),
 		}),
+		row("daemon-met", "daemon command", map[string]recordKey{
+			"daemon": textKey(), "command": textKey(), "running": flagKey(), "noticed": wordKey(daemonNoticed()...),
+		}),
+		row("bus-start", "bus", map[string]recordKey{
+			"bus": wordKey("missing", "present"), "pending": wholeKey(), "publishes": wholeKey(),
+			"absent_publishes": wholeKey(),
+		}),
 	}
 }
+
+// daemonNoticed is what a command does about the daemon it meets.
+func daemonNoticed() []string { return []string{"said", "replaced", "refused", "nothing"} }
 
 // trustGiven is the ways a daemon is started with a trust setting.
 func trustGiven() []string { return []string{"missing", "unknown", "set"} }

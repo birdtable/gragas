@@ -115,7 +115,7 @@ func (l *listener) reached(ctx context.Context) (int, error) {
 // 0600, with 32 random bytes in it, so a read is a read of this file. It
 // answers the file and the call that removes its folder.
 func outsideFile(mounts, grants []string) (file string, remove func() error, err error) {
-	dir, remove, err := hosttrust.FreshFolder(grants, mounts, probePrefix)
+	dir, remove, err := hosttrust.FreshFolder(granted(grants), mounts, probePrefix)
 	if err != nil {
 		return "", nil, fmt.Errorf("trust fresh folder: %w", err)
 	}

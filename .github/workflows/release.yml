@@ -1,7 +1,8 @@
 # The release path of a tag: what a pushed v* tag must hold before it is published, and its publishing,
-# by birdtable/ci's go-release at main, with GITHUB_TOKEN and no secret. Its token reads the
-# repository's contents; the release job's, which go-release's jobs take no more than, also reads the
-# Actions runs and writes contents, which go-release's publish job alone uses. It runs no test again:
+# by birdtable/ci's go-release at main, with GITHUB_TOKEN and no secret, then the four npm packages. The
+# workflow's token reads the repository's contents; the release job's, which go-release's jobs take no
+# more than, also reads the Actions runs and writes contents, which go-release's publish job alone uses.
+# It runs no test again:
 # the tree was proved before it was tagged. go-release's jobs, in order:
 # - its guard holds the tag (vX.Y.Z or vX.Y.Z-rc.N, annotated, on main, the latest) and its notes,
 #   .changes/<tag>.md.
@@ -23,6 +24,12 @@
 #   (supply.release.11), and stages the archives and the checksum file; and its publish, the last,
 #   uploads them to a draft release with the notes, and undrafts it only once the draft holds each.
 # The release tier and the full-history secrets scan are the nightly's, not the tag's.
+# After go-release, this file's own two jobs, by .github/scripts/npm-release.sh:
+# - pack builds the npm packages from the tag and writes their archives, with the release's versions.
+# - npm publishes the archives. It alone holds id-token: write, by which npm knows this workflow (the
+#   trust each package gives this file and the environment npm), so no token is stored. A private
+#   package is not published; a version the registry holds with the same content is passed over, and
+#   one with other content fails the job before any of the four is published.
 # What each job does and every setting: birdtable/ci docs/go-release.md
 # internal/release_workflow_test.go holds this file.
 name: release
@@ -86,3 +93,46 @@ jobs:
         {"os": "macos-latest", "archive": "darwin_arm64.tar.gz"}]
       install-command: DIR="$PWD/$DIST" bash .github/scripts/install-leg.sh
       install-digest: '["ubuntu-latest", "macos-latest"]'
+
+  # The npm packages' archives, once the release is published. This job installs and builds, so it
+  # holds no credential to publish with.
+  pack:
+    needs: [release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: bash .github/scripts/npm-release.sh pack
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-archives
+          path: ${{ runner.temp }}/npm-archives
+          if-no-files-found: error
+
+  # Publishes them. The environment is part of the trust npm holds, so a run outside it publishes
+  # nothing.
+  npm:
+    needs: [pack]
+    # A release candidate publishes no package: a version on npm cannot be taken back.
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-archives
+          path: ${{ runner.temp }}/npm-archives
+      - run: bash .github/scripts/npm-release.sh publish

@@ -84,13 +84,36 @@ func releasing(t *testing.T, typed string, args ...string) *typedRun {
 // releasingOver is releasing with more among the rulebook's files.
 func releasingOver(t *testing.T, typed string, more map[string]string, args ...string) *typedRun {
 	t.Helper()
+	return releasingBook(t, typed, func(files map[string]string) {
+		maps.Copy(files, more)
+		noParent(t, files)
+	}, args...)
+}
+
+// noParent makes the base fixture in files a rulebook of its own: a release of
+// an overlay reads its parent's, and most runs are not of that.
+func noParent(t *testing.T, files map[string]string) {
+	t.Helper()
+	const rules, tightens = "language/go/rules/errors.jsonl", `,"tightens":"std.errors.1"`
+	id := files[rulebookFile]
+	from, to := strings.Index(id, `  "extends": [`), strings.Index(id, `  "imports": [`)
+	if from < 0 || to < from || !strings.Contains(id, `"kind": "overlay"`) || !strings.Contains(files[rules], tightens) {
+		t.Fatal("the base fixture is no longer the overlay whose parent this takes away")
+	}
+	files[rulebookFile] = strings.Replace(id[:from]+id[to:], `"kind": "overlay"`, `"kind": "base"`, 1)
+	files[rules] = strings.Replace(files[rules], tightens, "", 1)
+}
+
+// releasingBook is releasing with the rulebook's files changed by edit.
+func releasingBook(t *testing.T, typed string, edit func(files map[string]string), args ...string) *typedRun {
+	t.Helper()
 	files := below(t, "../../host/assets/fixture/base")
 	const layout = "language/go/rules/layout.jsonl"
 	files[layout] = strings.Replace(files[layout], `"entry":"wrapcheck","value":false`, `"entry":"unused","value":false`, 1)
 	delete(files, "rulemap/fixture-other.json")
 	// a release holds the built code of each checker the book holds
 	files["checkers.jsonl"] = checkerRow(t, "wrapcheck-plugin")
-	maps.Copy(files, more)
+	edit(files)
 	// the rows below need no review, which this gragas records none of, and a
 	// release from a book kept as tables asks a gragas that reads them
 	files[rulebookFile] = strings.NewReplacer(`"checker_second_reviewer": true`, `"checker_second_reviewer": false`,

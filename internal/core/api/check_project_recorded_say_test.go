@@ -72,6 +72,43 @@ func TestARecordedRunOverTheBoundSaysWhereToLook(t *testing.T) {
 	}
 }
 
+// TestEachEngineOfAProjectsFloorsIsAskedFor gives a run of one engine of two, and names the other in an item that the
+// row's judge does not read. Risk: an engine nobody ran reads as covered by the runs of another, or by an item nobody
+// judged.
+func TestEachEngineOfAProjectsFloorsIsAskedFor(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		judge string
+		items []string
+	}{
+		"each-engine, and an engine item": {"each-engine", []string{
+			`{"item":"port-engines","engines":["engine-a"]}`,
+			`{"item":"engine-run","engine":"engine-a","version":40200,"floor":40200,"known_bad":false,"tests":5,"failed":0}`,
+			`{"item":"engine","engine":"engine-b","version":2,"floor":1}`,
+		}},
+		"store-port, and an engine-run item": {"store-port", append(storeItems(400),
+			`{"item":"engine-run","engine":"engine-b","version":2,"floor":1,"known_bad":false,"tests":5,"failed":0}`)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := recordedCase{at: model.RunPush, judge: c.judge, items: c.items,
+				ask: floors(map[string]int64{"engine-a": 40200, "engine-b": 1})}.check(t)
+			want := []string{`no run shows the engine "engine-b"`}
+			var lacking []string
+			for _, r := range got.Recorded {
+				for _, why := range r.Why {
+					if strings.HasPrefix(why, "no run shows the engine ") {
+						lacking = append(lacking, why)
+					}
+				}
+			}
+			if !slices.Equal(lacking, want) {
+				t.Errorf("got %q, want %q: %+v", lacking, want, got.Findings)
+			}
+		})
+	}
+}
+
 // TestARecordedEngineNoRunShowsIsNamed checks a row with a floor for two engines and one run, on the first, that is
 // good or shows a fault. Risk: a rule reads as shown for an engine nobody ran, or a person records an engine again
 // that was recorded, and looks past its fault.

@@ -34,7 +34,7 @@ func RecordedUses(judge string) ([]string, bool) {
 	switch judge {
 	case "schema":
 		return []string{"migrations", "queries"}, true
-	case "store-port":
+	case "store-port", "each-engine":
 		return []string{"floors"}, true
 	case "crash-restart":
 		return []string{"workload"}, true

@@ -107,7 +107,7 @@ func TestAPackageNotInstalledNamesItsOwnRulesAndWhere(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := rowSaying(got, "packages not installed")
-	if got.Word() != model.NotReady || len(rows) != 1 || !strings.HasSuffix(rows[0].Msg, "; install the project's packages; not judged by the config at packages/b: go.errors.1") {
+	if got.Word() != model.NotReady || len(rows) != 1 || !strings.HasSuffix(rows[0].Msg, "; install the project's packages in packages/b; not judged by the config at packages/b: go.errors.1") {
 		t.Errorf("check ends %q with the rows %+v; all rows %+v", got.Word(), rows, got.NotChecked)
 	}
 }

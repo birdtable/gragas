@@ -1,0 +1,4 @@
+kind: Added
+body: |-
+  `gragas release` releases a rulebook that extends another over its parent's release: the plan shows what each of the two sets, and the release holds two health sets, its own rules in `health.json` and the resolved chain in `health-resolved.json`. It is refused where the two set one entry differently, or where the parent's files are not at the content hash the rulebook pins, and it is not ready until the parent's release is fetched, which `--apply` does. A rulebook that only pins another release of its parent has something to release: at least a patch, with the move named in the plan and in the proposed note.
+time: 2026-12-30T19:30:00.000000000Z

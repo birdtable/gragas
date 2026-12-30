@@ -73,6 +73,8 @@ func projectText(k model.GateKind) string {
 // and recordedText for the rest.
 func lockText(k model.GateKind) string {
 	switch k {
+	case model.GateRenderingLeftOut:
+		return "A folder the pin leaves out of the check of exports since the merge base gives no reason"
 	case model.GateUpgradeOwed:
 		return "The lock holds another release than the pin: an upgrade's yes is owed"
 	case model.GateReleaseNotHeld:

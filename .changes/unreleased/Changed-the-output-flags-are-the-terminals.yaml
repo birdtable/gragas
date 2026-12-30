@@ -1,0 +1,3 @@
+kind: Changed
+body: "`--json`, `--plain`, `--no-color` and `--accessible` are one definition with the terminal that draws a run. `--no-color=true` takes the colour out of all a run writes, as `--no-color` does, and a value that is neither true nor false is refused with `say true or false`. Ctrl+C or SIGTERM while the menu is open ends the run on `failed`, exit 1, and what is picked after it starts nothing."
+time: 2026-12-30T21:00:00.000000000Z

@@ -24,8 +24,10 @@ type Place struct {
 	// named it: a fill names one of them, and no other place has any.
 	Sets bool
 	// Own is true where a set takes groups the project names beside the known
-	// ones, and can be filled whole.
+	// ones.
 	Own bool
+	// Known are the groups the release has of a set, named or not.
+	Known []string
 }
 
 // Filled is a binding's options with its places filled. Waits are the places,
@@ -33,7 +35,8 @@ type Place struct {
 // then Options is nil. Omitted are the groups not named of a set that has
 // others: what their spots stand in is left out, and the entry waits where no
 // spot of a place that does not exempt is left, or where leaving them out takes an option whole or empties a
-// mapping.
+// mapping. A whole set has among them each group the release knows that it
+// does not hold.
 // Everywhere are those the entry holds in as anywhere else, since the project
 // named none. Lets are the places it does not hold in, since the project named
 // them.
@@ -73,7 +76,9 @@ type spot struct {
 // list; an item's values stand in its stead; a field of an item has the item
 // stand once for each value; an item of a list in such a field has the values
 // stand in its stead, and a list in an item left empty that way takes its key
-// out, or its item where a group nobody named was one of its spots.
+// out, or its item where a group nobody named was one of its spots. A field
+// goes the same way: alone where an exempting place nobody named would fill
+// it, and with its item where a group nobody named would.
 // A mapping reached that way that all fell out of is taken out too. options is
 // not changed.
 func Fill(options map[string]any, fills any, places map[string]Place) (Filled, error) {
@@ -127,7 +132,27 @@ func Fill(options map[string]any, fills any, places map[string]Place) (Filled, e
 		return out, nil
 	}
 	out.Options = filled
+	// said only of an entry that doesn't wait, so it takes no part in that
+	out.Omitted = append(out.Omitted, unheld(spots, places)...)
+	slices.Sort(out.Omitted)
+	out.Omitted = slices.Compact(out.Omitted)
 	return out, err
+}
+
+// unheld are the known groups, as id.group, that the whole sets of spots do not
+// hold.
+func unheld(spots []spot, places map[string]Place) (out []string) {
+	for _, s := range spots {
+		if !s.all {
+			continue
+		}
+		for _, group := range places[s.place].Known {
+			if len(s.sets[group]) == 0 {
+				out = append(out, s.place+"."+group)
+			}
+		}
+	}
+	return out
 }
 
 // spotOf reads one line of fills.
@@ -147,7 +172,7 @@ func spotOf(at string, named any, places map[string]Place) (spot, Place, error) 
 	if s.not && !place.Exempts {
 		return spot{}, Place{}, fmt.Errorf("fills %s excludes the place %s, which exempts nothing", at, id)
 	}
-	s.all = !grouped && place.Sets && place.Own
+	s.all = !grouped && place.Sets
 	if !s.all && grouped != place.Sets || grouped && group == "" {
 		return spot{}, Place{}, fmt.Errorf("fills %s names %s: a set of groups is filled by one of them, and no other place has any", at, text)
 	}
@@ -156,8 +181,13 @@ func spotOf(at string, named any, places map[string]Place) (spot, Place, error) 
 		s.values = place.Groups[group]
 	}
 	if s.all {
-		if s.not {
+		switch {
+		case s.not:
 			return spot{}, Place{}, fmt.Errorf("fills %s excludes a whole set, %s: only one group is excluded", at, id)
+		case place.Exempts:
+			return spot{}, Place{}, fmt.Errorf("fills %s names the whole set %s, which exempts: only a group of it is named", at, id)
+		case place.One:
+			return spot{}, Place{}, fmt.Errorf("fills %s names the whole set %s, whose groups take one value each: only a group of it is named", at, id)
 		}
 		s.sets, s.values = wholeSet(place.Groups)
 	}
@@ -424,8 +454,9 @@ func stead(item any, group []spot) ([]any, error) {
 }
 
 // onFields is the item of fields once for each value of the spots of group,
-// which name a field each; none where emptied is true or a field is named by
-// nothing.
+// which name a field each; none where emptied is true or a group nobody named
+// is one of them. A field an exempting place nobody named would fill goes out
+// alone, so what the item holds stays held, and an item with no key left goes.
 func onFields(fields map[string]any, group []spot, emptied bool) ([]any, error) {
 	s := group[0]
 	for _, g := range group {
@@ -436,11 +467,19 @@ func onFields(fields map[string]any, group []spot, emptied bool) ([]any, error) 
 			return nil, fmt.Errorf("fills %s and %s fill one item from two places", s.at, g.at)
 		}
 	}
-	// an item with a field nothing names, or with a list left empty, is left out
-	// whole
-	if emptied || slices.ContainsFunc(group, func(g spot) bool { return len(g.values) == 0 }) {
+	// an item with a field a group nobody named would fill, or with a list such a
+	// group left empty, is left out whole
+	if emptied || slices.ContainsFunc(group, func(g spot) bool { return g.omitted }) {
 		return nil, nil
 	}
+	fields, group = unexempted(fields, group)
+	if len(group) == 0 {
+		if len(fields) == 0 {
+			return nil, nil
+		}
+		return []any{fields}, nil
+	}
+	s = group[0]
 	// two fields of one item take the same value of the one place; groups of a
 	// set that differ would be two lists
 	out := make([]any, len(s.values))
@@ -455,6 +494,22 @@ func onFields(fields map[string]any, group []spot, emptied bool) ([]any, error) 
 		out[i] = one
 	}
 	return out, nil
+}
+
+// unexempted is the item of fields without the fields that the spots of group
+// leave empty, and the spots that have values. An empty spot here is an
+// exempting place's: a group's is omitted, and every other place waits.
+func unexempted(fields map[string]any, group []spot) (map[string]any, []spot) {
+	out := cloned(fields)
+	var named []spot
+	for _, g := range group {
+		if g.empty() {
+			delete(out, g.field)
+		} else {
+			named = append(named, g)
+		}
+	}
+	return out, named
 }
 
 // inItem is the item of fields with the spots of group that name an item of a

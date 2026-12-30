@@ -1,0 +1,3 @@
+kind: Changed
+body: "Where a job calls a workflow by its repository's name, not by a `./` path, and no CI step `check` can read runs a tool that holds a must rule, `check` names the job, what it calls, when it runs, and the task of the Taskfile it hands over that runs the tool. It does not read the called workflow, so the rule is not counted as held, and no run ends another way than before."
+time: 2026-12-30T19:55:00Z

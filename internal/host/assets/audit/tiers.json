@@ -11,6 +11,7 @@
     "background": "gates.command.8",
     "parallel": "gates.command.22",
     "hook": "gates.hooks.1",
+    "hook_mode": "gates.hooks.2",
     "hook_calls": "gates.hooks.4",
     "empty": "gates.command.1",
     "systems": "gates.command.1",

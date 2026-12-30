@@ -106,7 +106,7 @@ func (o ownSettings) askBuild(ctx context.Context, pl port.Plugin, req plugin.Bu
 	if err != nil {
 		return plugin.BuildResponse{}, err
 	}
-	asked := f.ask(req)
+	asked, not := f.ask(req)
 	got, err := pl.Build(ctx, asked)
 	if err != nil {
 		return got, err
@@ -114,7 +114,9 @@ func (o ownSettings) askBuild(ctx context.Context, pl port.Plugin, req plugin.Bu
 	if err := judgeBuild(m, asked.Packages, got); err != nil {
 		return got, err
 	}
-	return f.answer(got), nil
+	got = f.answer(got)
+	got.NotDone = append(slices.Clip(got.NotDone), not...)
+	return got, nil
 }
 
 // buildTool replaces the files of pl's tool in to with those pl builds, and adds

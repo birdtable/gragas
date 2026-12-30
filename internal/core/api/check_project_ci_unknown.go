@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"io/fs"
 	"slices"
 	"strconv"
 	"strings"
@@ -33,9 +34,19 @@ func unknownMust(out model.ProjectCheck, ids []model.RuleID) int {
 // each with why none was found and what adds it.
 func missingStep(mask func(string) string, tool, command string, open []model.RuleID, seen ciSeen, called project.CICalled) []unjudgedRule {
 	shown, why, add := noStep(mask, tool, command, seen, called)
+	said, waiver := "no CI step runs ", "; or, "+scriptWaiver(mask(tool))
+	if len(seen.shared) > 0 {
+		said = "no CI step check can read runs "
+		for _, call := range seen.shared {
+			why += "; " + sharedWords(mask, tool, call)
+			if len(call.Tasks) > 0 {
+				waiver = "; or write a waiver for each rule it holds, whose path is " + mask(call.Taskfile)
+			}
+		}
+	}
 	rows := make([]unjudgedRule, 0, len(open))
 	for _, id := range open {
-		rows = append(rows, unjudgedRule{id, "no CI step runs " + strconv.Quote(shown) + " (" + mask(why) + ")", add})
+		rows = append(rows, unjudgedRule{id, said + strconv.Quote(shown) + " (" + mask(why) + ")", add + waiver})
 	}
 	return rows
 }
@@ -45,7 +56,7 @@ func missingStep(mask func(string) string, tool, command string, open []model.Ru
 func missingStepFinding(mask func(string) string, tool, command string, open []model.RuleID, seen ciSeen, called project.CICalled) model.GateFinding {
 	shown, why, add := noStep(mask, tool, command, seen, called)
 	f := gateFinding(model.GateWiringMissing, "the CI step of "+mask(tool), "", 0,
-		mask(tool)+" holds "+joinRules(open)+", and no CI step runs "+strconv.Quote(shown)+": "+mask(why), add)
+		mask(tool)+" holds "+joinRules(open)+", and no CI step runs "+strconv.Quote(shown)+": "+mask(why), add+"; or, "+scriptWaiver(mask(tool)))
 	f.Advisory = true
 	return ruleFinding(string(open[0]), f)
 }
@@ -69,7 +80,59 @@ func noStep(mask func(string) string, tool, command string, seen ciSeen, called 
 	if seen.spoiled != "" && called.Why == "" {
 		add = mask(seen.spoiled)
 	}
-	return shown, why, add + "; or, where a script of yours runs " + mask(tool) + ", write a waiver for each rule it holds, whose path is that script"
+	return shown, why, add
+}
+
+// scriptWaiver is what clears a step that is missing where a script runs tool.
+func scriptWaiver(tool string) string {
+	return "where a script of yours runs " + tool + ", write a waiver for each rule it holds, whose path is that script"
+}
+
+// sharedWords are what is said of a job that calls a workflow by its
+// repository's name. Each word of the project's files goes through mask, on one line.
+func sharedWords(mask func(string) string, tool string, call project.SharedCall) string {
+	word := func(text string) string {
+		return model.Shown(shownWiring(mask, strings.Join(strings.Fields(text), " ")))
+	}
+	words := func(list []string) string {
+		out := make([]string, len(list))
+		for i, text := range list {
+			out[i] = word(text)
+		}
+		return strings.Join(out, ", ")
+	}
+	out := "the job " + word(call.Job) + " in " + word(call.Workflow)
+	switch len(call.Tasks) {
+	case 0:
+		out += " calls " + word(call.Uses)
+	case 1:
+		out += " hands the task " + words(call.Tasks) + ", which names " + mask(tool) + ", to " + word(call.Uses)
+	default:
+		out += " hands the tasks " + words(call.Tasks) + ", which name " + mask(tool) + ", to " + word(call.Uses)
+	}
+	if len(call.Events) > 0 {
+		out += ", on " + words(call.Events)
+	}
+	if call.If != "" {
+		out += ", and only if " + word(call.If)
+	}
+	return out + ", and check can't see inside it"
+}
+
+// sharedCalls are the jobs of the workflows of files that call a workflow by
+// its repository's name, in file and job order.
+func sharedCalls(repo fs.FS, folder string, files []string, word string) []project.SharedCall {
+	read := unlinked(repo)
+	var out []project.SharedCall
+	for _, file := range files {
+		if !isWorkflow(file) {
+			continue
+		}
+		if data, err := read(file); err == nil {
+			out = append(out, project.ReadSharedCalls(read, folder, file, data, word)...)
+		}
+	}
+	return out
 }
 
 // noCommand says of a tool whose plugin gives no command that CI was not
@@ -153,5 +216,6 @@ func (c ciTools) notHeld(ctx context.Context, in wiredProject, mask func(string)
 		}
 		seen.fault = gone
 	}
+	seen.shared = sharedCalls(in.repo, in.l.Folder, seen.read, ownName(tool, c.manifests[tool]))
 	return out, nil, missingStep(mask, tool, command, open, seen, called)
 }

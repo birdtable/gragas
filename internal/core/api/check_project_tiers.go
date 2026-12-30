@@ -22,6 +22,8 @@ type tierInput struct {
 	names   *format.Names
 	// atBase is the workflows of the merge base, nil where none is asked for.
 	atBase func() flowsAt
+	// tracked is what git's index holds, nil where no hook's mode is asked for
+	tracked func() audit.TrackedFiles
 }
 
 // tierJudged is what became of the tier contract.
@@ -51,6 +53,9 @@ func (in tierInput) judge() tierJudged {
 		Repo: in.repo, Sources: in.sources, Tiers: in.ask.Tiers.table, SystemsFile: SystemsFile,
 		Systems: declaredSystems(in.repo), Exempt: liveRowsAt(in.repo, in.date), CI: ciRuns(in.words, in.repo, in.names, in.atBase),
 		PushHook: pushHook(in.repo, in.names), Say: sayBy(in.names),
+	}
+	if in.tracked != nil {
+		read.IndexMode = func(file string) (string, string) { return in.tracked().Mode(file) }
 	}
 	result := audit.CheckTiers(read)
 	return tierJudged{result: result, race: audit.ReadRace(read), tasksRead: true}
@@ -87,26 +92,12 @@ func (t *tierJudged) addTo(out model.ProjectCheck, repo fs.FS, ask ProjectAsk, b
 	for _, e := range t.result.Exempt {
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
 	}
-	for _, n := range t.result.NotChecked {
-		// a tool left unjudged ends the run not ready; a row that says one part of a
-		// tool judged otherwise was not read (Partial) names no tool, since the rest
-		// of it was, and a tier row of no tool at all is held by its message
-		row := model.NotChecked{Msg: ConfigNotChecked(n).String()}
-		if n.Base {
-			row.Contract, row.Cause = true, model.CauseBase
-		}
-		if !n.Partial {
-			t.unjudged = ConfigNotChecked(n).String()
-			row.Tool, row.Bindings, row.Contract = n.Tool, countOf(bs, n.Tool), true
-			if n.Tool == audit.TaskTool {
-				row.Cause = model.CauseTaskfile
-			}
-		}
-		out.NotChecked = append(out.NotChecked, row)
-	}
+	rows, open := t.contractsRows(bs)
+	out.NotChecked = append(out.NotChecked, rows...)
 	holds = func(string) bool { return false }
 	if t.unjudged == "" {
-		holds = ask.Tiers.holdsIn(repo)
+		in := ask.Tiers.holdsIn(repo)
+		holds = func(rule string) bool { return in(rule) && !slices.Contains(open, rule) }
 	}
 	// with the readers refused every binding is already said
 	switch {
@@ -122,12 +113,50 @@ func (t *tierJudged) addTo(out model.ProjectCheck, repo fs.FS, ask ProjectAsk, b
 	return out, holds
 }
 
+// contractsRows is the contract's own rows, and open the rules they leave unjudged. A tool left unjudged sets
+// t.unjudged.
+func (t *tierJudged) contractsRows(bs []audit.Binding) (rows []model.NotChecked, open []string) {
+	for _, n := range t.result.NotChecked {
+		// a tool left unjudged ends the run not ready; a row that says one part of a
+		// tool judged otherwise was not read (Partial) names no tool, since the rest
+		// of it was, and a tier row of no tool at all is held by its message
+		row := model.NotChecked{Msg: ConfigNotChecked(n).String()}
+		if n.Base {
+			row.Contract, row.Cause = true, model.CauseBase
+		}
+		if !n.Partial {
+			t.unjudged = ConfigNotChecked(n).String()
+			row.Tool, row.Bindings, row.Contract = n.Tool, countOf(bs, n.Tool), true
+			if n.Tool == audit.TaskTool {
+				row.Cause = model.CauseTaskfile
+			}
+		}
+		if n.Rule != "" && t.unjudged == "" {
+			open = append(open, n.Rule)
+			row = openRow(row, bs, n.Rule)
+		}
+		rows = append(rows, row)
+	}
+	return rows, open
+}
+
+// openRow is row, which leaves rule unjudged, as the row of the binding of bs that asks for it: the run is then not
+// ready. With no such binding it stays a row that ends no run.
+func openRow(row model.NotChecked, bs []audit.Binding, rule string) model.NotChecked {
+	for _, b := range bs {
+		if audit.ByContract(b) && b.Rule == rule {
+			row.Tool, row.Bindings = b.Tool, 1
+		}
+	}
+	return row
+}
+
 // memberRows names each rule of bs bound to the key tiers that the table cites
 // and the row of a tree it is not in play in does not name: a member's. It names
 // no tool, as that row does.
 func memberRows(bs []audit.Binding, table audit.Tiers) []model.NotChecked {
 	r := table.Rules
-	said := []string{r.Tier, r.Timeout, r.Background, r.Order, r.Parallel, r.Hook, r.HookCalls}
+	said := []string{r.Tier, r.Timeout, r.Background, r.Order, r.Parallel, r.Hook, r.HookMode, r.HookCalls}
 	var rules []string
 	for _, b := range bs {
 		if audit.ByContract(b) && table.Cites(b.Rule) && !slices.Contains(said, b.Rule) && !slices.Contains(rules, b.Rule) {

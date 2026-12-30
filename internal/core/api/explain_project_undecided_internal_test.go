@@ -26,7 +26,7 @@ func TestARuleOfAKindIsUndecidedWhereNoKindIsNamed(t *testing.T) {
 		{"no kind, a file they leave out", none, "web/main.go", false},
 		{"a kind named", cli, "cmd/main.go", false},
 	} {
-		if got := undecidedFor(c.sc, row, c.file); got != c.want {
+		if got := undecidedFor(c.sc, row, "", c.file); got != c.want {
 			t.Errorf("%s: undecided = %v, want %v", c.name, got, c.want)
 		}
 	}

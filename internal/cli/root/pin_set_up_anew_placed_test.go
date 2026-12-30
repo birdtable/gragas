@@ -34,7 +34,7 @@ func placedAnew(t *testing.T) (j *journalProcess, lock, hash, placed, text strin
 	delete(files, agentLockPath)
 	j.sc.out.Seed(".", files)
 	j.sc.out.Seed(filepath.FromSlash("/"), map[string]string{})
-	j.sc.out.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}})
+	j.sc.out.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}, Bases: noBaseRef()})
 	return j, lock, hash, placed, text
 }
 

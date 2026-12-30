@@ -90,3 +90,33 @@ func builtAt(s model.Severity) model.Severity {
 
 // everyRule judges every rule, as a release does.
 func everyRule(model.RuleID) bool { return true }
+
+// TestAKeyAtASecondTargetOfAOneTargetToolHasOneEntry: ast-grep serves source
+// alone, so a key on trial there and in force at another target is built as
+// one entry, the trial rule's, and check holds the rule in force to it. An
+// entry needs no target for this.
+func TestAKeyAtASecondTargetOfAOneTargetToolHasOneEntry(t *testing.T) {
+	t.Parallel()
+	const tool, key = "ast-grep", "no-println"
+	on := func(id string, status model.Status, target model.TargetType) model.Rule {
+		return model.Rule{ID: model.RuleID(id), Status: status, Bindings: []model.Binding{{Tool: tool, Target: target, Key: key, Severity: model.SeverityError}}}
+	}
+	book := model.Book{Rules: []model.Rule{on("code.a.1", model.Trial, model.TargetSource), on("code.a.2", model.Active, model.TargetConfig)}}
+	entries, notes := link.Shippable(book, link.ChainOf(book, nil), func(string) bool { return true },
+		func(string) ([]model.TargetType, bool) { return []model.TargetType{model.TargetSource}, true })
+	if len(entries[tool]) != 1 || !entries[tool][0].Trial {
+		t.Fatalf("entries %+v", entries[tool])
+	}
+	if want := "code.a.2: ast-grep config no-println is not shipped: the tool does not cover that target"; !slices.Equal(notes, []string{want}) {
+		t.Errorf("notes %q", notes)
+	}
+	warning := plugin.SeverityWarning
+	built := plugin.Entry{Key: key, On: true, Severity: &warning}
+	show := func(s string) string { return s }
+	for rule, weaker := range map[string]bool{"code.a.1": false, "code.a.2": true} {
+		got, _ := weigh(book, show, everyRule)(audit.Binding{Rule: rule, Tool: tool, Key: key}, built)
+		if (got != "") != weaker {
+			t.Errorf("%s: weigh says %q, want weaker %v", rule, got, weaker)
+		}
+	}
+}

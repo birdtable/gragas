@@ -25,7 +25,9 @@ wire (each case's request), the evidence of each operation (recordings,
 planted and clean outputs, refusals, rank pairs) and how the plugin
 behaves. It runs the bundle's module in the sandbox, with the limits of
 an installed plugin, without asking for approval: the module is under
-test, and nothing it answers is run. None of the steps a plan answers is
+test, and nothing it answers is run. The module runs on the interpreter,
+where check compiles it if the system lets it, so a time measured here is
+not the time of a check. None of the steps a plan answers is
 run, a program it names is held to the grants and the path rules (C13)
 and never started. A check that cannot run says why; none is faked. A
 check for an operation the manifest does not provide is not asked, names

@@ -24,9 +24,9 @@ func main() {
 
 // apart is the folder the command runs in, the work tree, which the temp folder
 // may not be inside: the Taskfile runs it from the repository root.
-func apart() []string {
+func apart() []hosttrust.Apart {
 	if wd, err := os.Getwd(); err == nil {
-		return []string{wd}
+		return []hosttrust.Apart{hosttrust.WorkTree(wd)}
 	}
 	return nil
 }

@@ -24,6 +24,9 @@ const PinFormat = 1
 // named.
 func pinKeys() []string { return []string{"format", "rulebooks", "tags"} }
 
+// topMay are the members a pin may hold beside pinKeys.
+func topMay() []string { return []string{"skip", renderingsKey} }
+
 // entryKeys are the members every rulebook's entry holds.
 func entryKeys() []string { return []string{"name", "source"} }
 
@@ -297,7 +300,7 @@ func (r *pinReader) keys(top *ordered.Map) error {
 		}
 	}
 	r.doc, r.lines = map[string]any{}, map[string]int{}
-	if err := r.members(top, "the pin", pinKeys(), []string{"skip"}); err != nil {
+	if err := r.members(top, "the pin", pinKeys(), topMay()); err != nil {
 		return err
 	}
 	raw, _ := top.Get("rulebooks")
@@ -416,7 +419,13 @@ func (r pinReader) values() (model.Pin, error) {
 	if err != nil {
 		return model.Pin{}, err
 	}
-	return model.Pin{Rulebook: rulebook, Source: source, Tags: tags, Format: PinFormat, Version: version, Places: places, Publishers: publishers}, nil
+	var left []model.NotOurRendering
+	if v, has := r.doc[renderingsKey]; has {
+		if left, err = r.on(renderingsKey).notOurRenderings(v); err != nil {
+			return model.Pin{}, err
+		}
+	}
+	return model.Pin{Rulebook: rulebook, Source: source, Tags: tags, Format: PinFormat, Version: version, Places: places, Publishers: publishers, NotOurRenderings: left}, nil
 }
 
 // tags is the pin's list of declared tags: each dimension:name, neither half

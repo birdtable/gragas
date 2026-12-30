@@ -67,6 +67,10 @@ type BundleAsk struct {
 	aged *proofAge
 	// notes, when not nil, is set to what the presets' generation noted.
 	notes *[]project.Said
+	// over is the parent's release a release of an overlay is made over, read
+	// once for its plan. nil: the bundle is of the rulebook's own rules alone,
+	// and says nothing of a chain.
+	over *releasedOver
 }
 
 // AssembleBundle is the bundle of the rulebook at ask.Root: its book, the
@@ -101,7 +105,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	book := rep.Book
 	rk := newRankers(p.Plugins, ask.Root).reading(book.Identity)
 	book = rk.told(ctx, book)
-	chain := link.ChainOf(book, rk.of(ctx))
+	chain := ask.over.chainOf(ctx, rk, book)
 	rk.open(ctx)
 	adapters := adaptersOf(book, rk.by)
 	if err := rk.close(); err != nil {
@@ -155,8 +159,9 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		return model.Bundle{}, err
 	}
 	g.Cells = proof.Named(book, g.Cells)
+	proven := len(g.Cells) == written
 	bundle := release.AssembleBundle(release.Inputs{
-		ProofComplete: len(g.Cells) == written,
+		ProofComplete: proven,
 		Book:          book,
 		Contract:      model.ContractVersion,
 		Engine:        ask.Engine,
@@ -176,6 +181,9 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	})
 	rows, unmet := release.RowCode(ask.Code, book.Identity.Governance, book.Identity.Owners, book.History)
 	bundle.Code, bundle.Refusals = append(bundle.Code, rows...), append(bundle.Refusals, unmet...)
+	if err := ask.over.resolve(ctx, p, &bundle, proven, up); err != nil {
+		return model.Bundle{}, err
+	}
 	return bundle, nil
 }
 

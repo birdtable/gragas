@@ -24,18 +24,18 @@ No page describes the `adapters/` and `profiles/` overrides, the preset, checker
 
 A rulebook is held as tables: `rulebook.json`, and one JSON Lines file for each other table. `gragas init` writes it so. A folder whose rulebook is a `rulebook.yaml` is refused by name. Beside the tables, `rulebook.yaml`, `structure.yaml`, `terms.yaml`, `sources.yaml`, `decisions.yaml`, `exclusions.yaml`, the YAML rule files and the folders of translations, proposals and bindings are read by nothing: a rulebook that holds one gets a finding.
 
-The pages below describe what a rulebook says, each under the name of its YAML file.
+The pages below describe what a rulebook says, each under the name of the file gragas reads it from, but for exclusions, which no build reads. Their field tables are those of the schemas, and the files gragas reads name some fields otherwise.
 
 ## The pages
 
 | Page | File kind |
 |---|---|
-| [identity](identity.md) | `rulebook.yaml`: name, version, kind, licences, language, extends, imports, owners, governance, the tested set, budgets |
-| [structure](structure.md) | `structure.yaml`: layers, parts, concerns, kinds |
+| [identity](identity.md) | `rulebook.json`: name, version, kind, licences, language, extends, imports, owners, governance, the tested set, budgets |
+| [structure](structure.md) | `dimensions.jsonl`, `tags.jsonl`, `tag_relations.jsonl`, `tag_matchers.jsonl`: layers, parts, concerns, kinds |
 | [rules](rules.md) | `<concern>.jsonl`: a concern file of a part, a rule's line, and the part's guide |
-| [terms](terms.md) | `terms.yaml`: the words a rulebook defines once, and how a statement uses them |
-| [sources](sources.md) | `sources.yaml`: what the rules cite |
-| [decisions](decisions.md) | `decisions.yaml`: what was decided and why |
+| [terms](terms.md) | `terms.jsonl`: the words a rulebook defines once, and how a statement uses them |
+| [sources](sources.md) | `sources.jsonl`: what the rules cite |
+| [decisions](decisions.md) | `decisions.jsonl`: what was decided and why |
 | [exclusions](exclusions.md) | `exclusions.yaml`: the parent rules an overlay drops |
 | [history](history.md) | `history.jsonl`: the append-only history |
 | [checkers](checkers.md) | the table `checkers.jsonl`: the declaration of an artifact of checker code, by name and publisher |

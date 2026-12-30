@@ -1,6 +1,7 @@
 package format
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -188,8 +189,8 @@ func mustNames(t *testing.T, lines string) *Names {
 
 // TestAMarkAtTheStartOfTheListIsNoPartOfItsFirstLine: a list that begins with a
 // byte order mark reads as it does without one, whether its first line is a
-// name, a name's hash or a comment. A second mark, or one further in, is a sign
-// of its line.
+// name, a name's hash or a comment. So does a later line, as where two lists are
+// joined. A second mark, or one further in, is a sign of its line.
 //
 // Risk: an editor saves the list with a mark, and the name on its first line is
 // never found. Planted: the mark left on.
@@ -207,7 +208,7 @@ func TestAMarkAtTheStartOfTheListIsNoPartOfItsFirstLine(t *testing.T) {
 		"the mark alone":            {mark, 0, false},
 		"a comment, then a name":    {mark + "# first\nzorbquux\n", 1, true},
 		"two marks":                 {mark + mark + "zorbquux\n", 1, false},
-		"a mark on the second line": {"other\n" + mark + "zorbquux\n", 2, false},
+		"a mark on the second line": {"other\n" + mark + "zorbquux\n", 2, true},
 		"no mark":                   {"zorbquux\nother\n", 2, true},
 	} {
 		names, err := ParseNames([]byte(tc.list))
@@ -218,6 +219,38 @@ func TestAMarkAtTheStartOfTheListIsNoPartOfItsFirstLine(t *testing.T) {
 		if names.Len() != tc.count || (names.Find(text) != "") != tc.found || (names.Mask(text) != text) != tc.found {
 			t.Errorf("%s: %d names, found %q, shown %q; want %d, found %v", what, names.Len(), names.Find(text), names.Mask(text), tc.count, tc.found)
 		}
+	}
+}
+
+// TestAMarkAtTheStartOfALaterLineIsNoPartOfIt: a line that a byte order mark
+// starts reads as it does without one, under the file's own number.
+//
+// Risk: two lists are joined, the second one's first line is a hash, and its
+// name is never found while the check passes. Planted: the mark left on.
+func TestAMarkAtTheStartOfALaterLineIsNoPartOfIt(t *testing.T) {
+	t.Parallel()
+	const mark, text = "\ufeff", "a zorbquux b"
+	for what, tc := range map[string]struct {
+		line  string
+		count int
+		found bool
+	}{
+		"a hash":    {mark + digest.Hex([]byte("zorbquux")), 2, true},
+		"a comment": {mark + "# zorbquux", 1, false},
+		"a pattern": {mark + "zorb.uux", 2, true},
+	} {
+		names, err := ParseNames([]byte("# first\nplain\n" + tc.line + "\n"))
+		if err != nil {
+			t.Errorf("%s: refused: %v", what, err)
+			continue
+		}
+		if names.Len() != tc.count || (names.Find(text) != "") != tc.found || len(names.Unsure()) != 0 {
+			t.Errorf("%s: %d names, found %q, warned %q; want %d, found %v, no warning", what, names.Len(), names.Find(text), names.Unsure(), tc.count, tc.found)
+		}
+	}
+	_, err := ParseNames([]byte("# first\nplain\n" + mark + digest.Hex([]byte("zorbquux")) + " 8\n"))
+	if bad, ok := errors.AsType[*BadNames](err); !ok || bad.Line != 3 || !errors.Is(err, errHashTail) {
+		t.Errorf("64 digits and more behind a mark: %v; want line 3 refused", err)
 	}
 }
 

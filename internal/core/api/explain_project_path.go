@@ -16,13 +16,13 @@ import (
 
 // appliesTo is whether the rule of row applies in the package sc is of: to
 // file, when one is asked, and to the package when file is "".
-func appliesTo(sc project.Scope, row project.IndexRow, file string) bool {
+func appliesTo(sc project.Scope, row project.IndexRow, folder, file string) bool {
 	r := ruleOfIndexed(row)
 	a := sc.Applies(r)
 	if file == "" {
 		return a.Verdict == project.InScope
 	}
-	return a.File(file, folderGlob) == project.InScope
+	return a.File(file, project.InFolder(folder, folderGlob)) == project.InScope
 }
 
 // leftOutAt is whether a line of skip leaves the rule of row out at the path
@@ -55,13 +55,13 @@ func ruleOfIndexed(row project.IndexRow) model.Rule {
 
 // undecidedFor is whether sc cannot say if the rule of row applies to file,
 // a rule whose paths leave the file out excepted.
-func undecidedFor(sc project.Scope, row project.IndexRow, file string) bool {
+func undecidedFor(sc project.Scope, row project.IndexRow, folder, file string) bool {
 	// a proposed rule is held to nothing, as check and status have it (scopeBook)
 	if row.Standing == string(model.StandingProposed) || sc.Applies(ruleOfIndexed(row)).Verdict != project.Undecided {
 		return false
 	}
 	in := project.Applied{Verdict: project.InScope, Files: row.Scope}
-	return file == "" || in.File(file, folderGlob) == project.InScope
+	return file == "" || in.File(file, project.InFolder(folder, folderGlob)) == project.InScope
 }
 
 // dirsOf are what a rule's globs are matched against for rel: a folder is

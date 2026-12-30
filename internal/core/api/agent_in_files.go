@@ -54,6 +54,7 @@ type agentSource struct {
 	namesFile string        // of the list a refusal is masked by
 	today     func() string // the day a skip of the pin is judged on
 	added     []model.Skip  // answered for in this run, for the pin to take
+	skips     []model.Skip  // the pin's own as the run leaves them, nil for as they are
 	pairs     pairsFunc     // of the release the tables are of
 }
 
@@ -66,7 +67,7 @@ func (f agentFileFault) Unwrap() error { return f.error }
 // agentsFrom plans the files of each harness of src.
 func agentsFrom(ctx context.Context, p port.Ports, src agentSource) (out agentFiles, err error) {
 	root, lock := src.root, src.lock
-	facts, err := loadFacts(ctx, p, factsFrom{ask: ProjectAsk{NamesFile: src.namesFile, Today: src.today}, start: src.start, added: src.added}, src.names, src.tables, namedFiles{})
+	facts, err := loadFacts(ctx, p, factsFrom{ask: ProjectAsk{NamesFile: src.namesFile, Today: src.today}, start: src.start, added: src.added, skips: src.skips}, src.names, src.tables, namedFiles{})
 	if err != nil {
 		return out, storeNotReady(err)
 	}

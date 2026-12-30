@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/birdtable/go-files/filestest"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -551,6 +552,31 @@ func TestALinkIsMarkedAndASubmoduleIsNotAFile(t *testing.T) {
 		if _, err := g.Blob(t.Context(), root, rev, "sub"); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("Blob(%q, sub): %v, want fs.ErrNotExist", rev, err)
 		}
+	}
+}
+
+// Whether a file is executable is what the index says of it, whatever the disk does: a hook is judged by it on every
+// system. Planted failure: the mode read by a stat of the work tree.
+func TestTheIndexSaysAFilesModeAndNotTheDisk(t *testing.T) {
+	t.Parallel()
+	home, root := makeHistory(t, contracttest.TheHistory())
+	dir := string(root)
+	filestest.WriteProgram(t, filepath.Join(dir, "plain.sh"), []byte("run\n"))
+	filestest.WriteFile(t, filepath.Join(dir, "runs.sh"), []byte("run\n"))
+	story(t, home, dir, "add", "--chmod=-x", "plain.sh")
+	story(t, home, dir, "add", "--chmod=+x", "runs.sh")
+	files, err := adapter(t, configtest.Git(t), home).Files(t.Context(), root, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, f := range files {
+		if f.Path == "plain.sh" || f.Path == "runs.sh" {
+			got[f.Path] = f.Exec
+		}
+	}
+	if want := map[string]bool{"plain.sh": false, "runs.sh": true}; !maps.Equal(got, want) {
+		t.Errorf("executable by the index: %v, want %v", got, want)
 	}
 }
 

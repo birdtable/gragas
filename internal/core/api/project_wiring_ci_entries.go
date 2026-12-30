@@ -22,7 +22,7 @@ func (c *ciFill) takeProgram(tool string, m modelplugin.Tool) {
 	// check takes it from the tools file too
 	for _, p := range m.Programs {
 		if p.Found != nil && p.Found.ID == "go" {
-			c.Machine = append(c.Machine, toolEntry("go", "$(go env GOVERSION | cut -c3-)", "$(command -v go)"))
+			c.name("go", "$(go env GOVERSION | cut -c3-)", "$(command -v go)")
 		}
 	}
 	switch words := m.Wiring.Install; {
@@ -50,7 +50,7 @@ func (c *ciFill) takeGoProgram(programs []modelplugin.Program, word string) {
 			id = p.Found.ID
 		}
 		if ok && id == name && shellWords(id, version) {
-			c.Machine = append(c.Machine, toolEntry(id, version, strings.Join(c.GoBin, "")+id))
+			c.name(id, version, strings.Join(c.GoBin, "")+id)
 			return
 		}
 	}
@@ -82,7 +82,7 @@ func (c *ciFill) takeNodeProgram(tool string, programs []modelplugin.Program, wo
 			}
 			folder := "$RUNNER_TEMP/gragas-tools/" + tool
 			c.Outside = append(c.Outside, `npm install --prefix "`+folder+`" `+w)
-			c.Machine = append(c.Machine, toolEntry(id, version, folder+"/"+at))
+			c.name(id, version, folder+"/"+at)
 			return
 		}
 		c.Others = append(c.Others, tool)
@@ -96,7 +96,11 @@ func shellWords(parts ...string) bool {
 	return !slices.ContainsFunc(parts, func(s string) bool { return s == "" || strings.Trim(s, installWord) != "" })
 }
 
-// toolEntry is one entry of the tools file, a line of its step.
-func toolEntry(id, version, program string) string {
-	return `"` + id + "@" + version + `": "` + program + `"`
+// name adds an entry to the tools file, a line of its step, unless one of the
+// same key is there: gragas refuses a tools file that writes a key twice.
+func (c *ciFill) name(id, version, program string) {
+	key := `"` + id + "@" + version + `": `
+	if !slices.ContainsFunc(c.Machine, func(e string) bool { return strings.HasPrefix(e, key) }) {
+		c.Machine = append(c.Machine, key+`"`+program+`"`)
+	}
 }

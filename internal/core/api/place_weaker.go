@@ -83,6 +83,8 @@ func (w weakerLines) comparing() *placedCheck {
 		ask = *w.run
 	}
 	ask.Plugins.Plugins, ask.Plugins.Root = w.own.plugins, w.own.at
+	// init has no run of its own: the folders are where its builds took them
+	ask.Readers.Folders = w.own.folders
 	// a config that is not read makes a row of check's, which the plan takes its
 	// reason from: check's rules count for nothing here
 	return &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in,

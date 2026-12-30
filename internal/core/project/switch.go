@@ -8,12 +8,16 @@ package project
 // toward the one left, read in reverse; either is used whole, never merged,
 // and the plan names it and the side that published it. With neither, each
 // rule is matched by its presets' bindings (a preset diff), and every match
-// is marked a guess, never shown as a mapping. This build plans a switch and
-// writes nothing.
+// is marked a guess, never shown as a mapping, and moves and drops no record of
+// the project's. The files a switch writes are the ones an upgrade does, named by
+// the same function, and the baselines beside them.
 
 import (
-	"github.com/birdtable/gragas/internal/model"
+	"slices"
+	"strconv"
 	"strings"
+
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // The sections of a switch's plan, in the order a person reads them. A
@@ -35,6 +39,8 @@ type SwitchSide struct {
 	Rulebook, Version string
 	Rules             []model.Rule
 	Maps              []model.BundleRuleMap
+	// Source is where its releases are read, as it may be shown.
+	Source string
 }
 
 func (s SwitchSide) name() string { return s.Rulebook + " " + s.Version }
@@ -42,81 +48,229 @@ func (s SwitchSide) name() string { return s.Rulebook + " " + s.Version }
 // SwitchInput is what a switch's plan is made of: the release left From and
 // the release arrived at To; Guess, the preset diff a switch with no rule
 // map matches a rule of From against To's rules by (nil matches none); and
-// the pin's skip lines, baselines and copied presets.
+// the pin's skip lines and the project's baselines.
 type SwitchInput struct {
 	From, To  SwitchSide
 	Guess     func(left model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool)
 	Skips     []model.Skip
 	Baselines []model.Baseline
+	// Fingerprint is the one the lock takes for To, and Behind what stands
+	// behind it, in the words init's plan uses.
+	Fingerprint, Behind string
+	// Engine says that the build could not be held to the gragas To asks for, none
+	// where it was.
+	Engine []string
+	// Bumped is the version the pin's file names where it is not From's: a pin
+	// moved past its lock. It is "" for one that names From.
+	Bumped string
+	// Publishers is the change of the publishers the pin names, nil for none: a
+	// yes said for From's rulebook is none for To's.
+	Publishers *PublishersMove
+	// Taken is how many checks the yes takes by the publishers it names.
+	Taken int
+	// Placed is what becomes of the files the releases place in the project.
+	Placed Placing
+	// Own are the changes that write the files gragas keeps for git in its
+	// folder, none when they are there.
+	Own []model.Change
+	// Files are the project's files the yes writes, and BaselinesFile the one
+	// that holds Baselines.
+	Files         UpgradeFiles
+	BaselinesFile string
+}
+
+// SwitchMoves is what a switch does to the project's records.
+type SwitchMoves struct {
+	// Map is what the rules were matched by, as the lock's provenance names it:
+	// the rulebook that published the map, or PresetDiff.
+	Map string
+	// Skips are the skip lines re-keyed. Every other line stays as it is.
+	Skips []SkipMove
+	// Baselines are the project's baselines after the switch: each one re-keyed
+	// or as it was, and none that is dropped, which only a rule map does.
+	Baselines []model.Baseline
+	// Rekeyed and Dropped are how many baselines are re-keyed and dropped.
+	Rekeyed, Dropped int
+	changes          []model.Change
 }
 
 // switchRow is what one rule of From becomes in To: the rule arrived at and
 // the mark, MapNone when nothing arrives; guess says a preset diff matched
-// it, so it is not a mapping. A guess whose bindings cannot be compared has
-// no mark.
+// it, or matched it to nothing, so it is not a mapping. A guess whose bindings
+// cannot be compared has no mark. also is what else of To a map says the rule
+// becomes: it is said, and moves no record.
 type switchRow struct {
 	arrived model.RuleID
 	mark    model.MapMark
 	guess   bool
+	also    []switchRow
 }
 
 // PlanSwitch is the plan of in: the pin and the lock moving from From to To,
 // the map it read and who published it, what each rule of From becomes and
-// each rule of To that nothing arrives at, the skip lines re-keyed or orphaned,
-// the baselines re-keyed or dropped, and the copied presets written again.
-// It writes nothing, so what is written where says so.
+// each rule of To that nothing arrives at, each file the yes writes, the skip
+// lines re-keyed or left, the baselines re-keyed, dropped or kept, and what
+// becomes of each file the releases place. A guess moves no record.
 func PlanSwitch(in SwitchInput) (model.Delta, []model.Section) {
+	rows, source, _ := switchRows(in)
+	moves := SwitchRecords(in)
 	delta := model.Delta{Changes: []model.Change{
 		{Entity: "pin", Field: "rulebook", Before: in.From.Rulebook, After: in.To.Rulebook},
-		{Entity: "pin", Field: "version", Before: in.From.Version, After: in.To.Version},
+		{Entity: "pin", Field: "version", Before: in.pinned(), After: in.To.Version},
 		{Entity: "lock", Field: "release", Before: in.From.name(), After: in.To.name()},
 	}}
-	rows, source := switchRows(in)
+	if in.From.Source != in.To.Source {
+		delta.Changes = append(delta.Changes, model.Change{Entity: "pin", Field: "source", Before: in.From.Source, After: in.To.Source})
+	}
+	if in.Publishers != nil {
+		delta.Changes = append(delta.Changes, in.Publishers.Change())
+	}
+	for _, m := range moves.Skips {
+		delta.Changes = append(delta.Changes, m.change())
+	}
+	delta.Changes = append(append(append(delta.Changes, moves.changes...), in.Placed.Changes...), in.Own...)
 	out := []model.Section{
-		{Title: SwitchMap, Lines: []string{source}},
+		{Title: SwitchMap, Lines: slices.Concat([]string{source}, in.heldLine(), in.sourceLine(), in.Engine)},
 		{Title: SwitchRules, Lines: switchRuleLines(in, rows)},
-		{Title: SwitchWritten, Lines: []string{"nothing: this build plans a switch and does not apply it yet"}},
+		{Title: SwitchWritten, Lines: switchWritten(in, moves)},
 	}
 	if lines := switchRekeyed(in, rows); len(lines) > 0 {
 		out = append(out, model.Section{Title: SwitchRekeyed, Lines: lines})
 	}
+	if len(in.Placed.Lines) > 0 {
+		out = append(out, model.Section{Title: UpgradePlaced, Lines: in.Placed.LinesSaid(asHeld)})
+	}
 	return delta, out
 }
 
-// switchRows is what each rule of From becomes, by its id, and the line that
-// names where that was read: the map From publishes toward To's rulebook,
-// else the map To publishes toward From's read in reverse, else a preset
-// diff. A rule of From no row of the map names is gone, as the map says
-// nothing arrives at it.
-func switchRows(in SwitchInput) (map[model.RuleID]switchRow, string) {
-	rows := map[model.RuleID]switchRow{}
+// pinned is the version the pin's file names before the switch.
+func (in SwitchInput) pinned() string {
+	if in.Bumped != "" {
+		return in.Bumped
+	}
+	return in.From.Version
+}
+
+// heldLine says what the lock holds To to, none where nothing is given.
+func (in SwitchInput) heldLine() []string {
+	if in.Fingerprint == "" {
+		return nil
+	}
+	return []string{"release " + in.To.Version + " of " + in.To.Rulebook + " is held to fingerprint " + in.Fingerprint + ", " + in.Behind}
+}
+
+// sourceLine says where the project reads its releases after the yes, none where
+// that stays.
+func (in SwitchInput) sourceLine() []string {
+	if in.From.Source == in.To.Source {
+		return nil
+	}
+	return []string{"the project's releases are read from " + in.To.Source + " after the yes, and from " + in.From.Source + " before it"}
+}
+
+// switchWritten are the files the yes writes, in the words of an upgrade's
+// plan, the baselines file before the pin.
+func switchWritten(in SwitchInput, moves SwitchMoves) []string {
+	own := in.Own
+	if len(moves.changes) > 0 {
+		own = append([]model.Change{{Entity: "file:" + in.BaselinesFile, After: baselinesMoved(moves)}}, own...)
+	}
+	return writtenLines(UpgradeInput{To: in.To.Version + " of " + in.To.Rulebook, Own: own, Files: in.Files, Placed: in.Placed,
+		Pin: &PinMove{File: in.Files.Pin, From: in.pinned()}, Publishers: in.Publishers, Taken: in.Taken}, moves.Skips, asHeld)
+}
+
+// baselinesMoved says how many baselines the switch re-keys and drops.
+func baselinesMoved(m SwitchMoves) string {
+	var out []string
+	if m.Rekeyed > 0 {
+		out = append(out, model.Plural(m.Rekeyed, "baseline")+" re-keyed")
+	}
+	if m.Dropped > 0 {
+		out = append(out, strconv.Itoa(m.Dropped)+" dropped")
+		if m.Rekeyed == 0 {
+			out[0] = model.Plural(m.Dropped, "baseline") + " dropped"
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+// SwitchRecords is what the switch in does to the project's skip lines and
+// baselines, as its plan lists it, and what it matched the rules by.
+func SwitchRecords(in SwitchInput) SwitchMoves {
+	rows, _, by := switchRows(in)
+	out := SwitchMoves{Map: by, Baselines: []model.Baseline{}}
+	for i, s := range in.Skips {
+		if s.Rule == "" {
+			continue // a line of a tag, which names no rule to move
+		}
+		if to, _ := switchSkip(in, rows, s.Rule); to != "" {
+			out.Skips = append(out.Skips, SkipMove{At: i, Skip: s, To: to, Why: whyMoved(model.RuleID(s.Rule), " is ", to, in.To.name())})
+		}
+	}
+	for _, b := range in.Baselines {
+		to, _ := switchBaseline(in, rows, b.Rule)
+		switch {
+		case to == "":
+			out.Dropped++
+			out.changes = append(out.changes, model.Change{Entity: "baseline:" + b.ID, Before: b.Rule})
+			continue
+		case to != model.RuleID(b.Rule):
+			out.Rekeyed++
+			out.changes = append(out.changes, model.Change{Entity: "baseline:" + b.ID, Field: "rule", Before: b.Rule, After: string(to)})
+			b.Rule = string(to)
+		}
+		out.Baselines = append(out.Baselines, b)
+	}
+	return out
+}
+
+// switchRows is what each rule of From becomes, by its id, the line that
+// names where that was read, and the name the lock's provenance keeps of it:
+// the map From publishes toward To's rulebook, else the map To publishes
+// toward From's read in reverse, else a preset diff. A rule of From no row of
+// the map names is gone, as the map says nothing arrives at it, and so is one
+// whose rows name only rules To does not hold or holds retired. Where several
+// rows name it, as two of a map read in reverse may, it becomes the first one's
+// rule, and the others' are its also. A map may name a rule by an id it had
+// before.
+func switchRows(in SwitchInput) (rows map[model.RuleID]switchRow, source, by string) {
+	rows = map[model.RuleID]switchRow{}
+	put := func(left, arrived model.RuleID, mark model.MapMark) {
+		from, to := switchRuleOf(in.From.Rules, string(left)), switchRuleOf(in.To.Rules, string(arrived))
+		first := rows[from]
+		switch {
+		case from == "" || to == "" || first.arrived == to:
+		case first.arrived == "":
+			rows[from] = switchRow{arrived: to, mark: mark}
+		default:
+			first.also = append(first.also, switchRow{arrived: to, mark: mark})
+			rows[from] = first
+		}
+	}
 	if m, ok := switchMapToward(in.From.Maps, in.To.Rulebook); ok {
 		for _, r := range m.Rows {
-			if _, seen := rows[r.Left]; !seen {
-				rows[r.Left] = switchRow{arrived: r.Arrived, mark: r.Mark}
-			}
+			put(r.Left, r.Arrived, r.Mark)
 		}
-		return rows, "the rule map " + in.From.Rulebook + " publishes toward " + in.To.Rulebook + ", in release " + in.From.Version + ", used whole"
+		return rows, "the rule map " + in.From.Rulebook + " publishes toward " + in.To.Rulebook + ", in release " + in.From.Version + ", used whole", in.From.Rulebook
 	}
 	if m, ok := switchMapToward(in.To.Maps, in.From.Rulebook); ok {
 		for _, r := range m.Rows {
-			if _, seen := rows[r.Arrived]; r.Arrived != "" && !seen {
-				rows[r.Arrived] = switchRow{arrived: r.Left, mark: switchReversed(r.Mark)}
-			}
+			put(r.Arrived, r.Left, switchReversed(r.Mark))
 		}
 		return rows, "the rule map " + in.To.Rulebook + " publishes toward " + in.From.Rulebook + ", in release " + in.To.Version +
-			", read in reverse and used whole: a rule it marks tighter is weaker in this direction, and one it marks weaker tighter"
+			", read in reverse and used whole: a rule it marks tighter is weaker in this direction, and one it marks weaker tighter", in.To.Rulebook
 	}
 	for _, r := range in.From.Rules {
+		rows[r.ID] = switchRow{mark: model.MapNone, guess: true}
 		if in.Guess == nil {
-			break
+			continue
 		}
 		if id, mark, ok := in.Guess(r, in.To.Rules); ok {
 			rows[r.ID] = switchRow{arrived: id, mark: mark, guess: true}
 		}
 	}
 	return rows, "no rule map: neither release publishes one between " + in.From.Rulebook + " and " + in.To.Rulebook +
-		", so each rule is matched by its presets' bindings (a " + PresetDiff + "), and every match is a guess"
+		", so each rule is matched by its presets' bindings (a " + PresetDiff + "), and every match is a guess", PresetDiff
 }
 
 // switchMapToward is the first map of maps toward the rulebook named.
@@ -162,9 +316,13 @@ func switchRuleLines(in SwitchInput, rows map[model.RuleID]switchRow) []string {
 		row := switchRowOf(rows, r.ID)
 		reached[row.arrived] = true
 		out = append(out, switchRuleLine(in, r.ID, row))
+		for _, a := range row.also {
+			reached[a.arrived] = true
+			out = append(out, "also "+switchRuleLine(in, r.ID, a)+"; the project's skips and baselines of "+string(r.ID)+" go to "+string(row.arrived)+" alone")
+		}
 	}
 	for _, r := range in.To.Rules {
-		if !reached[r.ID] {
+		if !reached[r.ID] && r.Status != model.Retired {
 			out = append(out, "new: "+string(r.ID)+", which nothing in "+in.From.name()+" arrives at")
 		}
 	}
@@ -193,35 +351,28 @@ func switchRuleLine(in SwitchInput, left model.RuleID, row switchRow) string {
 	return line
 }
 
-// switchRuleOf finds a rule of From by its id or an alias it keeps, as a
-// skip or a baseline may name it; "" when From holds neither.
+// switchRuleOf is the id of the rule in force that rules hold under name, its
+// id or an alias it keeps, as a skip, a baseline or a rule map may name it; ""
+// when they hold none, or hold it retired.
 func switchRuleOf(rules []model.Rule, name string) model.RuleID {
-	for _, r := range rules {
-		if string(r.ID) == name {
-			return r.ID
-		}
+	r := indexRules(rules).find(model.RuleID(name))
+	if r == nil || r.Status == model.Retired {
+		return ""
 	}
-	for _, r := range rules {
-		for _, a := range r.Aliases {
-			if string(a) == name {
-				return r.ID
-			}
-		}
-	}
-	return ""
+	return r.ID
 }
 
-// switchRekeyed are the skip lines the switch re-keys or orphans, then the
-// baselines it re-keys or drops, each in the project's order. A skip or a
-// baseline whose rule is the same id in To is not listed. One whose rule
-// From does not hold is orphaned or dropped too: nothing in To arrives at it.
+// switchRekeyed are the skip lines the switch re-keys or leaves, then the
+// baselines it re-keys, drops or keeps under a rule no map moves, each in the
+// project's order. A record whose rule a map says is the same id in To is not
+// listed.
 func switchRekeyed(in SwitchInput, rows map[model.RuleID]switchRow) []string {
 	var out []string
 	for _, s := range in.Skips {
 		if s.Rule == "" {
 			continue // a line of a tag, which names no rule to move
 		}
-		if line, ok := switchMoves(in, rows, s.Rule, "orphaned"); ok {
+		if _, line := switchSkip(in, rows, s.Rule); line != "" {
 			folders := "the whole project"
 			if len(s.In) > 0 {
 				folders = strings.Join(s.In, ", ")
@@ -230,29 +381,73 @@ func switchRekeyed(in SwitchInput, rows map[model.RuleID]switchRow) []string {
 		}
 	}
 	for _, b := range in.Baselines {
-		if line, ok := switchMoves(in, rows, b.Rule, "dropped"); ok {
+		if _, line := switchBaseline(in, rows, b.Rule); line != "" {
 			out = append(out, "baseline "+b.ID+" of "+b.Rule+" ("+b.Tool+"): "+line)
 		}
 	}
 	return out
 }
 
-// switchMoves is what the switch does to a record naming the rule name:
-// re-keyed to the rule arrived at, a guess marked as one, or lost (orphaned
-// or dropped) when nothing arrives; ok is false when the rule keeps its id.
-func switchMoves(in SwitchInput, rows map[model.RuleID]switchRow, name, lost string) (string, bool) {
+// switchBaseline is what the switch makes of a baseline of the rule name: the
+// name it has after it, "" for one that is dropped, and what the plan says of
+// it, "" for nothing. Only a rule map drops one, by saying that nothing arrives
+// at a rule From holds. Any other that moves to no rule stays as it is: a check
+// counts a baseline and lets nothing through for it, so one dropped by a guess
+// would hide what the project owes.
+func switchBaseline(in SwitchInput, rows map[model.RuleID]switchRow, name string) (model.RuleID, string) {
+	to, why := switchTo(in, rows, name)
+	switch {
+	case to == model.RuleID(name):
+		return to, ""
+	case to != "":
+		return to, "re-keyed to " + string(to)
+	}
+	if id := switchRuleOf(in.From.Rules, name); id != "" && !switchRowOf(rows, id).guess {
+		return "", "dropped: " + why
+	}
+	if here := switchRuleOf(in.To.Rules, name); here != "" {
+		return model.RuleID(name), "kept, and in force: it counts for " + string(here) + " of " + in.To.name() +
+			", which no rule map says is the rule it was recorded for (" + why + ")"
+	}
+	return model.RuleID(name), "kept: " + why
+}
+
+// switchSkip is what the switch makes of a skip line of the rule name: the id
+// it is re-keyed to, "" for a line that stays as it is, and what the plan says
+// of it, "" for nothing. A line that stays is orphaned, unless To holds a rule
+// in force under that very name: it then leaves out a rule no map says is the
+// one it was written for, and the plan says that.
+func switchSkip(in SwitchInput, rows map[model.RuleID]switchRow, name string) (model.RuleID, string) {
+	to, why := switchTo(in, rows, name)
+	switch {
+	case to == model.RuleID(name):
+		return "", ""
+	case to != "":
+		return to, "re-keyed to " + string(to)
+	}
+	if here := switchRuleOf(in.To.Rules, name); here != "" {
+		return "", "kept, and in force: it leaves out " + string(here) + " of " + in.To.name() +
+			", which no rule map says is the rule it was written for (" + why + ")"
+	}
+	return "", "orphaned, and kept: " + why
+}
+
+// switchTo is the rule of To a record of the rule name moves to, as a rule map
+// says it, or "" and why it moves to none. A guess moves no record: it would
+// leave out, or count, a rule nobody chose (S71).
+func switchTo(in SwitchInput, rows map[model.RuleID]switchRow, name string) (to model.RuleID, why string) {
 	id := switchRuleOf(in.From.Rules, name)
 	if id == "" {
-		return lost + ": " + in.From.name() + " holds no rule " + name + ", so nothing in " + in.To.name() + " arrives at it", true
+		return "", in.From.name() + " holds no rule " + name + " in force"
 	}
 	row := switchRowOf(rows, id)
 	switch {
+	case row.guess && row.mark == model.MapNone:
+		return "", "a guess finds nothing in " + in.To.name() + " for " + string(id) + ", and no rule map says there is none"
 	case row.mark == model.MapNone:
-		return lost + ": nothing in " + in.To.name() + " arrives at " + string(id), true
-	case row.arrived == model.RuleID(name):
-		return "", false
+		return "", "nothing in " + in.To.name() + " arrives at " + string(id)
 	case row.guess:
-		return "re-keyed to " + string(row.arrived) + ", a guess: no rule map says so", true
+		return "", "a guess says " + string(id) + " is " + string(row.arrived) + ", and no rule map does"
 	}
-	return "re-keyed to " + string(row.arrived), true
+	return row.arrived, ""
 }

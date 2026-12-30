@@ -161,6 +161,21 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 		return req, "", err
 	}
 	packages, err := buildPackages(c.read.book, tool, c.units, entries)
+	if err != nil {
+		return req, "", err
+	}
+	// the built file has the globs as frameFor's tool counts them (frame.ask), so
+	// compare is handed the same; check names the rules of a glob that could not
+	// be written so (fromTheRoot)
+	f, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{say: c.say}).frameFor(tool)
+	if err != nil {
+		return req, "", err
+	}
+	if f.below != "" {
+		for i := range packages {
+			packages[i].Entries, _ = f.globs(packages[i], nil)
+		}
+	}
 	req.Packages = withoutLeftOut(packages, pinLeftOut(c.read.book, c.l.Folder, c.l.Pin.Skips, dateOf(c.ask.Today)))
 	return req, own, err
 }

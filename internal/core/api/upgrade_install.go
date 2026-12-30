@@ -241,7 +241,7 @@ func toolMoves(tool string, was, is installSide, all targetPackages, manager pac
 	return append(out, moves...), nil
 }
 
-// manifestsUnread ends an upgrade whose target's plugin manifests gave err. A
+// manifestsUnread ends a move whose target's plugin manifests gave err. A
 // plugin that is refused is for the maintainer to mend. A file changed in this
 // machine's cache, or one that cannot be read there, is no fault of the release.
 func (r upgradeRead) manifestsUnread(to pinnedRelease, err error) error {
@@ -251,12 +251,12 @@ func (r upgradeRead) manifestsUnread(to pinnedRelease, err error) error {
 	case refused && ref.Cause == release.PluginBad:
 		return refusedOver(err, advise(r.maintainer("to mend release "+to.pin.version)), what, to.pin.version, to.pin.rulebook, err)
 	case refused && ref.Cause == release.FileChanged:
-		return refusedOver(err, advise("change nothing in the releases cache, "+againLine), what, to.pin.version, to.pin.rulebook, err)
+		return refusedOver(err, advise("change nothing in the releases cache, "+r.again()), what, to.pin.version, to.pin.rulebook, err)
 	case refused:
 		return fmt.Errorf("the manifests of the release to install from: %w", err)
 	}
 	// the manifests are read from the cache's copy
-	return notReadyUpgrade(advise(cacheReach), what, to.pin.version, to.pin.rulebook, err)
+	return notReadyUpgrade(advise(r.cacheReach()), what, to.pin.version, to.pin.rulebook, err)
 }
 
 // upgradeInstall is installMoves for the two releases r moves between, none

@@ -51,7 +51,7 @@ func packagedInit(t *testing.T, files map[string]string, end string, args ...str
 	// the program's own tree opens the working folder by its absolute path, and
 	// a package's place is judged by it
 	j.root = j.sc.out.Seed("/work/proj", held)
-	j.sc.out.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}})
+	j.sc.out.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}, Bases: noBaseRef()})
 	j.p.World.Tree = inFolder{j.p.World.Tree, string(j.root)}
 	return j, countsAsks(j)
 }

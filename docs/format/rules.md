@@ -66,7 +66,7 @@ Keys of a rule line:
 | `bindings[].pair_path` | no | The path the pair stands at in the fixture it is run in |
 | `bindings[].reason` | at `off` | Why the entry is switched off, one line. Required at severity `off` and refused at any other. The audit finds the entry on against a binding at `off`, and holds it absent or off |
 | `bindings[].misses` | no | What of the rule the entry does not check. Refused at severity `off` |
-| `bindings[].fills` | no | Which of the entry's options a project's places fill: the place's id by the option's path |
+| `bindings[].fills` | no | Which of the entry's options a project's places fill: the place's id by the option's path. A field of a list's item that a place which exempts would fill is left out while the project has not named the place, and the item stays with its other keys. So such a place never fills the field that names the item: the item left without it is one the tool refuses, or one that forbids more |
 | `bindings[].shown_by` | no | What shows that a project has what this entry is about, while its place is not named: a list of marks, each an object with one of `path`, a pattern of the project's files, and `dependency`, the name of a dependency in a manifest. `gragas init` says which mark it sees |
 | `bindings[].options` | no | An object of the entry's options |
 | `bindings[].remedy` | no | The tool's fixer, named and never run |

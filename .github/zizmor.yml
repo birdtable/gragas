@@ -5,6 +5,7 @@ rules:
   unpinned-uses:
     config:
       policies:
+        birdtable/ci/.github/workflows/go-flake-hunt.yml: ref-pin
         birdtable/ci/.github/workflows/go-golden-update.yml: ref-pin
         birdtable/ci/.github/workflows/go-lib.yml: ref-pin
         birdtable/ci/.github/workflows/go-nightly.yml: ref-pin

@@ -57,7 +57,8 @@
                   "a proof is out of date",
                   "no rule is active",
                   "no live rule has a review-by",
-                  "no rule went from proposed to active in the history"
+                  "no rule went from proposed to active in the history",
+                  "the parent's release holds no history"
                 ]
               },
               {

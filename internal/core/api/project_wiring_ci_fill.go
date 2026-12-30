@@ -32,6 +32,13 @@ const (
 
 const projectInstallPlace = "<the install of the project's packages>"
 
+// installsByName starts a step that installs a package by its name, which
+// zizmor's audit adhoc-packages names, and says why that one audit is left out.
+const installsByName = "      # zizmor's adhoc-packages is left out here: the version named is exact, and the program\n" +
+	"      # stands outside the checkout, so that a pull request can't change what judges it. The\n" +
+	"      # packages below it are held by no lock file.\n" +
+	"      - run: | # zizmor: ignore[adhoc-packages]\n"
+
 // ciFill is what the shipped workflow is filled with.
 type ciFill struct {
 	Digest   string // the digest over the lock's plugins; "" keeps its place
@@ -80,7 +87,12 @@ func filledWorkflow(workflow string, fill ciFill) string {
 
 // runStep is a step that runs commands, in a block, so that YAML reads none of their signs.
 func runStep(commands ...string) string {
-	return "      - run: |\n          " + strings.Join(commands, "\n          ") + "\n"
+	return "      - run: |\n" + block(commands)
+}
+
+// block is commands as the lines of a step's block.
+func block(commands []string) string {
+	return "          " + strings.Join(commands, "\n          ") + "\n"
 }
 
 // setUp is the steps that set up Go, pnpm and node.
@@ -142,11 +154,10 @@ func (c ciFill) install() string {
 		out += "      - name: the linters at the version their plugin names\n        env:\n          GOTOOLCHAIN: auto\n" +
 			"        run: |\n          " + strings.Join(append(slices.Clone(c.Installs), c.GoPath), "\n          ") + "\n"
 	}
-	if len(c.Global) > 0 {
-		out += runStep(c.Global...)
-	}
-	if len(c.Outside) > 0 {
-		out += runStep(c.Outside...)
+	for _, lines := range [][]string{c.Global, c.Outside} {
+		if len(lines) > 0 {
+			out += installsByName + block(lines)
+		}
 	}
 	for _, tool := range c.Others {
 		out += runStep("<the install of " + tool + ">")

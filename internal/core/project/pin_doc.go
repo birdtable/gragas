@@ -52,6 +52,18 @@ func pinTree(p model.Pin) *ordered.Map {
 	out.Set("format", int64(format), 0)
 	out.Set("rulebooks", []any{entry}, 0)
 	out.Set("tags", texts(p.Tags), 0)
+	if len(p.NotOurRenderings) > 0 {
+		entries := make([]any, len(p.NotOurRenderings))
+		for i, e := range p.NotOurRenderings {
+			m := ordered.NewMap(0)
+			m.Set("folder", e.Folder, 0)
+			if e.Reason != "" {
+				m.Set("reason", e.Reason, 0)
+			}
+			entries[i] = m
+		}
+		out.Set(renderingsKey, entries, 0)
+	}
 	return out
 }
 

@@ -40,19 +40,20 @@ func repoProject(t *testing.T) (dir string, env map[string]string) {
 		".gragas/pin.json": bookPin,
 		"a.go":             "package p\n",
 		"notes.md":         "Notes of the project.\n",
-		"hooks/pre-push":   heldHook(t),
 	}
 	for name, body := range repoBook() {
 		files["book/"+name] = body
 	}
 	maps.Copy(files, followedWiring())
 	put(t, dir, files)
+	filestest.WriteProgram(t, filepath.Join(dir, "hooks", "pre-push"), []byte(heldHook(t)))
 	list := filepath.Join(filestest.Private(t), "list.txt")
 	filestest.WriteFile(t, list, []byte("zorbquux\n"))
 	env["GRAGAS_NAMES_FILE"], env["GRAGAS_BASE_REF"] = list, gateBase
 	gitIn(t, dir, env, "init", "-q")
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
+	gitIn(t, dir, env, "add", "--chmod=+x", "hooks/pre-push") // a disk may hold no such bit
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "branch", gateBase)
 	return dir, env
