@@ -214,7 +214,7 @@ The install run installs and approves a plugin on each system the way a user wou
 
 `gragas check ../service` checks the project in that folder, as a run started there does: the same project, output and ending. A path after `--try-rulebook` is read from the folder you stand in. The lines such a run prints are typed in the folder you named.
 
-Some kinds of finding end the check with exit 1 and others are only listed; `gragas check --help` has both lists. To end it on a kind that is only listed, name the kind: `gragas check --ci --fail-on counts`. The flag is given once for each kind. It only adds: nothing that ends the check without it passes with it, and what a waiver or the baseline clears stays cleared. The kinds are the words `--json` gives as `kind`. A CI line may hold it, and `--run-point`, after `gragas check --ci`.
+Some kinds of finding end the check with exit 1 and others are only listed; `gragas check --help` has both lists. To end it on a kind that is only listed, name the kind: `gragas check --ci --fail-on counts`. The flag is given once for each kind. It only adds: nothing that ends the check without it passes with it, and what a waiver or the baseline clears stays cleared, a weaker line that `.gragas/baseline.jsonl` holds among it. The kinds are the words `--json` gives as `kind`. A CI line may hold it, and `--run-point`, after `gragas check --ci`.
 
 `gragas check` reads the project's own tool configs and its runner against the rules of the parts the project takes. The pin's `tags` say which parts the project takes (`part:go`, at least one), and one file in the project's `.gragas` folder says what it builds for. A file named `parts` there is not read.
 

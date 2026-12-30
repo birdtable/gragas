@@ -14,17 +14,17 @@ import (
 // not have keeps failing.
 func mustOnly(book model.Book, findings []model.GateFinding) {
 	held := []model.GateKind{model.GateToolConfig, model.GateTierContract, model.GateProjectCheckMissing, model.GateNotJudged}
-	soft := map[model.RuleID]bool{}
+	// a new weaker line fails for a should and a may rule too
+	soft, trial := map[model.RuleID]bool{}, map[model.RuleID]bool{}
 	for _, r := range book.Rules {
 		if softRule(r) {
-			soft[r.ID] = true
-			for _, a := range r.Aliases {
-				soft[a] = true
+			for _, id := range append([]model.RuleID{r.ID}, r.Aliases...) {
+				soft[id], trial[id] = true, r.Status == model.Trial
 			}
 		}
 	}
 	for i, f := range findings {
-		if soft[f.Rule] && slices.Contains(held, f.Kind) {
+		if soft[f.Rule] && slices.Contains(held, f.Kind) && (!f.New || trial[f.Rule]) {
 			findings[i].Advisory = true
 		}
 	}

@@ -121,7 +121,7 @@ func (r upgradeRead) choose(builds []installedBuild, src upgradeSource) (upgrade
 		if err != nil {
 			return upgradeTarget{}, err
 		}
-		if row != r.lock.Gragas {
+		if row != r.lock.Gragas || r.recordOwed {
 			return upgradeTarget{version: from, how: howChosen{before: "the one the lock holds"}}, nil
 		}
 		w, out := release.Listed(src.list, from)
@@ -183,7 +183,7 @@ func (r upgradeRead) atLock(t upgradeTarget, builds []installedBuild, newer stri
 	if err := r.yesAtLock(t.version); err != nil {
 		return err
 	}
-	if row, _, err := gragasRow(r.stamp, r.checksums, r.lock.Gragas); err != nil || row != r.lock.Gragas {
+	if row, _, err := gragasRow(r.stamp, r.checksums, r.lock.Gragas); err != nil || row != r.lock.Gragas || r.recordOwed {
 		return err
 	}
 	return &upToDate{said: func(say func(string) string) string {

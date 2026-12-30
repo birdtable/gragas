@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:42ec9a8bcdf515edf0ca6e47bdcf19dc375c3f23c9b75c4c72dfcfdcb84e7d26`
+Listing digest: `sha256:b53c59cbbe562ff643beed48e3dbc5ef51ff10d0bde447cd73ab42b610ceeee6`
 
-Listing sum: `8b585dfd71d94499e732d8ec5f2f41147dc2671dee778380568b5ea843fbea58`
+Listing sum: `81cb372927a990a424a8268565885c263816b655f9dd58ff2f1b0a19d6cd01bc`
 
 ## internal/port
 
@@ -565,7 +565,7 @@ Listing sum: `8b585dfd71d94499e732d8ec5f2f41147dc2671dee778380568b5ea843fbea58`
 - `GateDiverged` (const) **internal**: `GateKind = "lifecycle field moved two ways"` - GateDiverged is one lifecycle field moved two ways on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to different values, such as one rule promoted on one side and retired on the other.
 - `GateExemption` (const) **internal**: `GateKind = "exemption"` - GateExemption is a row of the project's exemptions that is expired, names a retired rule, or names no rule.
 - `GateExpiredWaiver` (const) **internal**: `GateKind = "expired-waiver"` - GateExpiredWaiver is a waiver of the project's that is written as expired, or whose expiry is before today, and is not closed (spec 16.6).
-- `GateFinding` (type) **internal**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding; Advisory bool `json:"-"`; Asked bool `json:"-"`} `` - GateFinding is one finding of the gate.
+- `GateFinding` (type) **internal**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding; Advisory bool `json:"-"`; Asked bool `json:"-"`; New bool `json:"-"`; Recorded bool `json:"-"`} `` - GateFinding is one finding of the gate.
 - `GateFinding.Fails` (method) **internal**: `func() bool` - Fails says whether f ends a project's check on findings.
 - `GateGap` (const) **internal**: `GateKind = "history gap"` - GateGap is a sequence number no entry holds although a higher one does.
 - `GateGovernance` (const) **internal**: `GateKind = "governance changed without its entry"` - GateGovernance is a field of the governance that changed since the merge base with no entry of history.jsonl that records it, as decision govern writes one: a change made by hand.
@@ -1109,7 +1109,7 @@ Listing sum: `8b585dfd71d94499e732d8ec5f2f41147dc2671dee778380568b5ea843fbea58`
 - `SkipOwner` (const) **internal**: `= "owner"` - The fields of a skip a person is asked for.
 - `SkipReason` (const) **internal**: `= "reason"` - The fields of a skip a person is asked for.
 - `SkipUntil` (const) **internal**: `= "until"` - The fields of a skip a person is asked for.
-- `SoftenedKinds` (func) **internal**: `func() []GateKind` - SoftenedKinds are the kinds that end a check for a must rule in force and are only listed for a should or may rule and a rule on trial (S40).
+- `SoftenedKinds` (func) **internal**: `func() []GateKind` - SoftenedKinds are the kinds that end a check for a must rule in force and are only listed for a should or may rule and a rule on trial (S40), but for a new weaker line, which a should or may rule ends on too (New).
 - `Source` (type) **internal**: `` struct{Slug string `json:"slug"`; Kind SourceKind `json:"kind"`; Title string `json:"title"`; Locator string `json:"locator"`; Attribution string `json:"attribution,omitempty"`; Verified string `json:"verified,omitempty"`} `` - Source is a thing the rules cite.
 - `SourceDecisionRecord` (const) **internal**: `SourceKind = "decision-record"` - The seven kinds of source.
 - `SourceGuide` (const) **internal**: `SourceKind = "guide"` - The seven kinds of source.
@@ -2682,3 +2682,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `93f8d32dbd47d1ca190e754b284459852a93ffba9fe8849eb769624fadabde27` model.UnreleasedRulebook gains what a tried run says on its first line, the project and whether its pin names a folder, and model.QueryAnswer gains LockedRead, the version of the release its facts were read by; none of them is in the JSON. Internal.
 - step `94fef439452189b1dc9b9536f3df2a5769ac748f2eb700f09ab0ed54e6bfa6b6` The member of UnreleasedRulebook stands beside the members that ProjectCheck, ProjectExplained, ProjectStatus and QueryDoc gained or lost since its own two steps were made: the same change, over the types as they are now. Internal.
 - step `088d57b8a42f4429177f0c0ebd430dd4d30f513a7f6acacc7b3f35e8a5dbbeeb` check takes --fail-on again, in a project alone and only to add: it names a kind of finding that a check only lists. ProjectAsk and kit.CheckRun carry the kinds, GateFinding gains Asked, which is not in the JSON, model.SoftenedKinds names the kinds that only a must rule ends on, and project.CheckInCI is the CI line's check. No document changes its form.
+- step `2e489a638b9fa314f1998b2d64f510391618c57003fca72f587a034bdaf46a41` model.GateFinding says with New that a finding is of a weaker line the project record does not hold, so a check fails on it, hidden from the JSON, experimental
+- step `c82a3ec82a30a8f54bdbc26ba1640ad8a43b89c807692e4f8015a825b7dcad23` model.GateFinding gains Recorded, which says that the record of the project holds the weaker line a finding is of, so that --fail-on does not end on it, and Asked and New stand in it side by side. None of them is in the JSON. Internal.

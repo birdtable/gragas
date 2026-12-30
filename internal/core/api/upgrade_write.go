@@ -25,7 +25,7 @@ import (
 
 // upgradeScope are the files an upgrade of the project in folder may write.
 func upgradeScope(folder string, ua UpgradeAsk) []string {
-	out := []string{placeScope(folder), path.Join(folder, stateIgnorePath), path.Join(folder, recordsAttributesPath)}
+	out := []string{placeScope(folder), path.Join(folder, stateIgnorePath), path.Join(folder, recordsAttributesPath), path.Join(folder, weakerRecordPath)}
 	for _, name := range []string{ua.PinFile, ua.Project.Files.Lock, ua.Project.Files.State, format.ProjectHistoryFile} {
 		if name != "" {
 			out = append(out, path.Join(folder, name))
@@ -47,7 +47,9 @@ type upgradeWrite struct {
 	// asked is said of built, what the builds of placed files ask to be added.
 	asked, built []model.WiringLine
 	weaker       []model.Section
-	placedFrom   []model.Input
+	// seen is what the record of weaker lines is written from
+	seen       *weakerSeen
+	placedFrom []model.Input
 	// off are the tools the target builds to no file, and waits those whose first
 	// build waits for an approval, so that no one can tell yet.
 	off, waits map[string]bool
@@ -150,7 +152,8 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	}
 	at := l
 	at.Pin.Version, at.Records.Lock = to.pin.version, &model.LockRecord{Tools: held}
-	w.weaker = weakerLines{own: own, l: at, got: to, from: files, in: in.units}.section(ctx)
+	w.seen = &weakerSeen{}
+	w.weaker = weakerLines{seen: w.seen, own: own, l: at, got: to, from: files, in: in.units}.section(ctx)
 	return err
 }
 
@@ -225,6 +228,7 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	}
 	u.targets = append(u.targets, w.lockAt.target(data))
 	u.writeOwn(w.r.p.Tree, l.Root, l.Folder)
+	u.writeWeaker(w.seen, w.r.p.Tree, l.Root, l.Folder)
 	return u, nil
 }
 

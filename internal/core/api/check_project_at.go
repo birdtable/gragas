@@ -27,10 +27,11 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	return out, err
 }
 
-// failOn marks each finding of one of kinds as one that ends the check.
+// failOn marks each finding of one of kinds as one that ends the check, but for
+// a weaker line the project's record holds: what is recorded stays cleared.
 func failOn(findings []model.GateFinding, kinds []model.GateKind) {
 	for i := range findings {
-		if slices.Contains(kinds, findings[i].Kind) {
+		if !findings[i].Recorded && slices.Contains(kinds, findings[i].Kind) {
 			findings[i].Asked = true
 		}
 	}

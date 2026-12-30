@@ -1154,3 +1154,7 @@ changes:
     reason: "The member of UnreleasedRulebook stands beside the members that ProjectCheck, ProjectExplained, ProjectStatus and QueryDoc gained or lost since its own two steps were made: the same change, over the types as they are now. Internal."
   - step: "088d57b8a42f4429177f0c0ebd430dd4d30f513a7f6acacc7b3f35e8a5dbbeeb"
     reason: "check takes --fail-on again, in a project alone and only to add: it names a kind of finding that a check only lists. ProjectAsk and kit.CheckRun carry the kinds, GateFinding gains Asked, which is not in the JSON, model.SoftenedKinds names the kinds that only a must rule ends on, and project.CheckInCI is the CI line's check. No document changes its form."
+  - step: "2e489a638b9fa314f1998b2d64f510391618c57003fca72f587a034bdaf46a41"
+    reason: "model.GateFinding says with New that a finding is of a weaker line the project record does not hold, so a check fails on it, hidden from the JSON, experimental"
+  - step: "c82a3ec82a30a8f54bdbc26ba1640ad8a43b89c807692e4f8015a825b7dcad23"
+    reason: "model.GateFinding gains Recorded, which says that the record of the project holds the weaker line a finding is of, so that --fail-on does not end on it, and Asked and New stand in it side by side. None of them is in the JSON. Internal."

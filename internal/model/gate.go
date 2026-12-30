@@ -136,6 +136,13 @@ type GateFinding struct {
 	// Asked says the run named this finding's kind with --fail-on, so it ends
 	// the check whatever its rule is.
 	Asked bool `json:"-"`
+	// New says this finding is of a weaker line the project's record does not
+	// hold: it fails a check whatever its rule's strength, a trial rule's
+	// apart.
+	New bool `json:"-"`
+	// Recorded says the project's record holds the weaker line this finding is
+	// of: it is listed whatever its rule is, and --fail-on does not name it.
+	Recorded bool `json:"-"`
 }
 
 // failingKinds are the kinds of a project's check that end it on findings;
@@ -159,7 +166,8 @@ func (f GateFinding) Fails() bool {
 }
 
 // SoftenedKinds are the kinds that end a check for a must rule in force and
-// are only listed for a should or may rule and a rule on trial (S40).
+// are only listed for a should or may rule and a rule on trial (S40), but for a
+// new weaker line, which a should or may rule ends on too (New).
 func SoftenedKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateProjectCheckMissing, GateNotJudged,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedAskWeakened}

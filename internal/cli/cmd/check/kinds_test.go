@@ -52,13 +52,14 @@ func TestTheHelpListsEachKindWhereACheckPutsIt(t *testing.T) {
 	}
 	want := []string{
 		strings.Join(soft, ", ") + ": for a should or may rule or a rule on trial",
+		"tool-config: for any rule, a weaker line .gragas/baseline.jsonl holds, which --fail-on does not end on",
 		"wiring-missing: for a hook line, and where gragas reads no CI file",
 		"no-build-installed, package-not-there: without --ci",
 	}
-	if len(listed) < 3 || !slices.Equal(listed[:3], want) {
+	if len(listed) < len(want) || !slices.Equal(listed[:len(want)], want) {
 		t.Fatalf("the second list starts %q, want %q", listed, want)
 	}
-	listed = listed[3:]
+	listed = listed[len(want):]
 	for _, k := range model.ProjectKinds() {
 		in, out, name := ends, listed, string(k)
 		switch {

@@ -55,6 +55,14 @@ type placedCheck struct {
 	// stricter is filled with the entries of a built file that the project's own
 	// lines make no looser than the release's.
 	stricter map[builtEntry]bool
+	// recorded is filled with the entries of a built file that the project's
+	// recorded weaker lines alone make weaker.
+	recorded map[builtEntry]bool
+	// weak are the weaker lines the comparisons named.
+	weak []weakerFound
+	// gaps are the rules of a tool a comparison found missing, and with no
+	// rule the tools it left a file of unread or unseen.
+	gaps map[builtEntry]bool
 	// asBuilt are the placed files that are what is placed there now.
 	asBuilt map[string]bool
 	// built is, by tool, the files its plugin's build answered: no entry
@@ -149,6 +157,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	c.namedFiles(repo)
 	c.nearConfigs(ctx)
 	c.dropped()
+	c.weighRecord(ctx)
 	c.unread(kept, c.beside)
 	c.out.OwnCounted = looked
 	return c.out, halt

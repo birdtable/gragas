@@ -342,3 +342,8 @@ func AgentsBuiltWith(ctx context.Context, p port.Ports, start string, tables []m
 		names: ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.json", State: ".gragas/state.json", Manifest: ".gragas/manifest.json"}})
 	return err
 }
+
+// WeakerOf is weakerOf, for the rows on what a record may hold.
+func WeakerOf(tool string, line plugin.CompareLine, files []plugin.File, root string) []project.WeakerLine {
+	return weakerOf(tool, line, files, root)
+}

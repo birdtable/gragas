@@ -566,35 +566,41 @@ func TestCheckSaysAFileSeenInPartAndEndsNothing(t *testing.T) {
 	}
 }
 
-// TestALineThatWeakensAShouldRuleIsAdvisory: the finding a weaker line makes
-// fails no run where the rule it names is a should rule.
-// Risk: a should rule a plugin saw loosened, and a check that fails.
-func TestALineThatWeakensAShouldRuleIsAdvisory(t *testing.T) {
+// TestANewWeakerLineFailsForAShouldRuleAndNotForATrialOne: the finding a
+// weaker line with no record makes fails the run for a should rule, and is
+// only listed for a rule on trial.
+// Risk: a new weak line passes, or a rule nobody has made yet turns it red.
+func TestANewWeakerLineFailsForAShouldRuleAndNotForATrialOne(t *testing.T) {
 	t.Parallel()
-	should := func(book string) string {
-		const rules = `"rules": [`
-		if !strings.Contains(book, rules) {
-			t.Fatal("the stand-in bundle has another shape now: plant this again")
-		}
-		return strings.Replace(book, rules, rules+`{"id": "go.errors.9", "statement": "Hold it.", "strength": "should", "status": "active",
+	for status, listed := range map[string]bool{"active": false, "trial": true} {
+		t.Run(status, func(t *testing.T) {
+			t.Parallel()
+			should := func(book string) string {
+				const rules = `"rules": [`
+				if !strings.Contains(book, rules) {
+					t.Fatal("the stand-in bundle has another shape now: plant this again")
+				}
+				return strings.Replace(book, rules, rules+`{"id": "go.errors.9", "statement": "Hold it.", "strength": "should", "status": "`+status+`",
 			"reasoning": {}, "origin": "authored", "scope": {"parts": ["go"]},
 			"bindings": [{"tool": "standin", "target": "source", "key": "a", "value": true, "severity": "error", "rung": 1, "run_point": "commit"}]},`, 1)
-	}
-	yes := true
-	got, _, err := placedProject{own: "d on\n", bundle: should, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
-		p := reads(w, root)
-		p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
-			return plugin.CompareResponse{Lines: []plugin.CompareLine{{File: ownAt, Line: 1, EndLine: 1, Rule: "go.errors.9",
-				Folders: []string{"lib"}, Verdict: plugin.VerdictWeaker, Looser: &yes}}}, nil
-		}
-		return p
-	}}.check(t)
-	if err != nil {
-		t.Fatal(err)
-	}
-	found := slices.DeleteFunc(slices.Clone(got.Findings), func(f model.GateFinding) bool { return !strings.Contains(f.Msg, "is weaker than") })
-	if len(found) != 1 || !found[0].Advisory {
-		t.Errorf("findings %+v, want one advisory", found)
+			}
+			yes := true
+			got, _, err := placedProject{own: "d on\n", bundle: should, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				p := reads(w, root)
+				p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+					return plugin.CompareResponse{Lines: []plugin.CompareLine{{File: ownAt, Line: 1, EndLine: 1, Rule: "go.errors.9",
+						Folders: []string{"lib"}, Verdict: plugin.VerdictWeaker, Looser: &yes}}}, nil
+				}
+				return p
+			}}.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := slices.DeleteFunc(slices.Clone(got.Findings), func(f model.GateFinding) bool { return !strings.Contains(f.Msg, "is weaker than") })
+			if len(found) != 1 || found[0].Advisory != listed {
+				t.Errorf("findings %+v, want one, listed only: %v", found, listed)
+			}
+		})
 	}
 }
 

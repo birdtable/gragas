@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"maps"
+	"path"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -24,6 +25,7 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 	if err != nil {
 		return upgradeGot{}, err
 	}
+	r.recordOwed = r.owesRecord(from)
 	t, err := r.choose(builds, src)
 	if err != nil {
 		return upgradeGot{}, err
@@ -103,5 +105,30 @@ func otherTools(was, now model.Book, wasIn, nowIn []project.Scope) []string {
 	maps.Copy(named, was.ToolParts)
 	return slices.DeleteFunc(slices.Sorted(maps.Keys(named)), func(tool string) bool {
 		return here(was, wasIn, tool) || here(now, nowIn, tool)
+	})
+}
+
+// owesRecord says whether the record of weaker lines is not there, or does not
+// name a tool from places that upgrade can compare. A record that does not read
+// is left to check.
+func (r upgradeRead) owesRecord(from pinnedRelease) bool {
+	file := path.Join(r.l.Folder, weakerRecordPath)
+	data, there, why, err := readPlaced(r.p.Tree, r.l.Root, file)
+	if err != nil || why != "" {
+		return false
+	}
+	var record project.WeakerRecord
+	if there {
+		if record, err = project.ParseWeakerRecord(file, data); err != nil {
+			return false
+		}
+	}
+	places, err := placesOf(r.p.Tree, from, r.l.Pin.Parts(), placedProject{root: r.l.Root, folder: r.l.Folder})
+	if err != nil {
+		// placing the release says what is wrong with it
+		return !there
+	}
+	return slices.ContainsFunc(places.tools(), func(tool string) bool {
+		return !slices.Contains(record.Tools, tool) && places.recordable(tool)
 	})
 }
