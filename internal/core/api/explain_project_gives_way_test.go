@@ -1,0 +1,91 @@
+package coreapi_test
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/birdtable/gragas/internal/canon"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+// TestExplainReadsTheConfigOfThePluginARowGivesWayTo: where the pinned release
+// holds the plugin of a tool with a yaml-keys row, explain reads the config the
+// plugin's manifest names, as check does, and the row's where it holds none.
+// Planted: explain takes the row's files whatever the release holds.
+// Risk: explain answers for a file check does not judge.
+func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
+	t.Parallel()
+	const rule, key, own, rows = "go.errors.1", "changesDir", "own.yml", ".changie.yaml"
+	const mod, folder = "\x00asm\x01\x00\x00\x00", "plugins/" + keyedTool + "/1.0.0/"
+	for name, held := range map[string]bool{"held by the release": true, "not held": false} {
+		doc := releasedBook(t)
+		doc.Identity.Extends, doc.Exclusions = nil, nil
+		for i := range doc.Rules {
+			if doc.Rules[i].Origin == model.Imported {
+				doc.Rules[i].Origin = model.Authored
+			}
+			bound := doc.Rules[i].Bindings
+			doc.Rules[i].Bindings, doc.Rules[i].Exemptions, doc.Rules[i].Scope = nil, nil, nil
+			if doc.Rules[i].ID == rule {
+				b := bound[0]
+				b.Tool, b.Key, b.Rung, b.Value, b.Options = keyedTool, key, 0, true, nil
+				doc.Rules[i].Bindings = []model.Binding{b}
+			}
+		}
+		e := explainWorldOf(t, func(release map[string]string) {
+			release[format.RulebookFile] = releaseJSON(bookText(t, doc))
+			release["presets/"+keyedTool+"/standin.conf"] = "set\n"
+			if held {
+				release[folder+"plugin.wasm"] = mod
+				release[folder+"plugin.json"] = `{"contract": 4, "needs": [], "kind": "tool", "name": "` + keyedTool + `", "version": "1.0.0", "tool": "` + keyedTool +
+					`", "tool_versions": ">=1.0.0 <3.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false, ` +
+					`"config": {"files": ["` + own + `"]}, "programs": [{"id": "` + keyedTool + `", "path": "bin/x", "version_argv": ["--version"], "versions": ">=1.0.0 <3.0.0"}], "wasm": "` +
+					digest.Prefixed([]byte(mod)) + "\"}\n"
+			}
+		}, map[string]string{own: "own\n", rows: "changesDir: .changes\n"})
+		p := porttest.NewStandinPlugin()
+		p.Facts.Name, p.Facts.Tool = keyedTool, keyedTool
+		p.Facts.Config = &plugin.ToolConfig{Files: []string{own}, Beside: []string{}}
+		p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: keyedTool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+		p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
+		var read []string
+		p.OnEntries = func(req plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+			for _, f := range req.Config {
+				read = append(read, f.Path)
+			}
+			on := len(req.Config) == 1 && *req.Config[0].Data.Text != "changesDir: .changes\n"
+			return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: key, On: on, Value: canon.Bool(true)}}}, nil
+		}
+		e.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
+		e.SeedTool(keyedTool, model.Found{Path: "/tools/" + keyedTool, Version: "1.5.0"})
+		e.SeedStep(keyedTool, plugin.Result{Kind: plugin.KindRun})
+		e.PluginsOf().Install(string(e.root), model.PluginRef{Name: keyedTool, Version: "1.0.0"}, p)
+		ports := e.Ports()
+		e.ask.Readers = coreapi.LoadReaders(embedded(t).Ports().Assets)
+		a := &e.ask.Plugins
+		a.Plugins, a.Steps, a.Sandbox, a.FileJournal, a.Clock = ports.Plugins, ports.Steps, &scriptedSandbox{level: model.Isolated}, ports.FileJournal, &tickingClock{}
+		if _, err := e.explain(t, "", untooled); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got, err := e.explain(t, "", keyedTool, key)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		want, other, word := rows, own, model.ObservedWeaker
+		if held {
+			want, other, word = own, rows, model.ObservedAsSet
+		}
+		if len(got.Observations) != 1 || got.Observations[0].Word != word {
+			t.Errorf("%s: observations = %+v, not read = %+v; want one, %q", name, got.Observations, got.NotRead, word)
+		}
+		if !slices.Contains(read, want) || slices.Contains(read, other) {
+			t.Errorf("%s: the plugin was asked with %q, want %s and not %s", name, read, want, other)
+		}
+	}
+}
