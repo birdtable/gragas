@@ -31,6 +31,7 @@ func (h indexed) Files(context.Context, model.Root, string) (out []model.Entry, 
 func TestCheckNamesAConfigItDoesNotRead(t *testing.T) {
 	t.Parallel()
 	got, _, err := placedProject{
+		bundle:   boundStandin(t),
 		manifest: []string{`"warning": false, `, `"warning": false, "config": {"files": ["standin.yml", ".markdownlint.jsonc", ".github/standin.yml", ".github/only.yml"]}, `},
 		files: map[string]string{
 			"cmd/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"),
@@ -58,6 +59,9 @@ func TestCheckNamesAConfigItDoesNotRead(t *testing.T) {
 	for _, n := range got.NotChecked {
 		if at, _, ok := strings.Cut(n.Msg, " was not read: check reads a config of standin"); ok {
 			named = append(named, at)
+			if !strings.HasSuffix(n.Msg, "; not judged: go.errors.9") || !slices.Contains(got.Unread, "go.errors.9") {
+				t.Errorf("the row of %s counts %v: %q", at, got.Unread, n.Msg)
+			}
 			if n.Tool != "" {
 				t.Errorf("the row of %s names a tool", at)
 			}

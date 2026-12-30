@@ -57,6 +57,24 @@ func (c *placedCheck) leftOut(l lackingLine) {
 	}
 }
 
+// counted adds the row of what the project cannot end, so the exit stays: the
+// row names each must rule of tool, and the rule is counted as not judged.
+func (c *placedCheck) counted(tool, msg string) {
+	_, must := c.rulesOf(tool)
+	if len(must) == 0 {
+		c.unchecked(msg)
+		return
+	}
+	ids := make([]string, len(must))
+	for i, id := range must {
+		ids[i] = string(id)
+		if !slices.Contains(c.out.Unread, id) {
+			c.out.Unread = append(c.out.Unread, id)
+		}
+	}
+	c.unchecked(msg + "; not judged: " + strings.Join(ids, ", "))
+}
+
 // unjudgedTool is unjudged over every must rule of tool.
 func (c *placedCheck) unjudgedTool(tool, msg string) {
 	_, must := c.rulesOf(tool)
@@ -138,7 +156,7 @@ func (c *placedCheck) notServed(tool string, err error) bool {
 // its build asks for no line, and whose paths nobody has shown right there.
 func (c *placedCheck) unshown(tool string) {
 	if belowRoot(c.l.Folder) {
-		c.unchecked(tool + ": in a project in a folder of its repository nobody has shown yet that every path of this tool is counted right")
+		c.counted(tool, tool+": in a project in a folder of its repository nobody has shown yet that every path of this tool is counted right")
 	}
 }
 

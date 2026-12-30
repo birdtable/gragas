@@ -25,7 +25,7 @@ func (c *placedCheck) second(repo fs.FS, tool string) {
 		words, _, _ = strings.Cut(s.Argv.Argv[i], "=")
 	}
 	if len(c.from.configs[tool])+len(c.from.beside[tool]) == 0 {
-		c.unchecked("the plugin for " + tool + " doesn't say which config " + tool + " takes by itself, so none was looked for")
+		c.counted(tool, "the plugin for "+tool+" doesn't say which config "+tool+" takes by itself, so none was looked for")
 		return
 	}
 	// one link on the way stands for every name behind it

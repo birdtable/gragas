@@ -204,6 +204,9 @@ func reads(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 		return plugin.PlanResponse{Final: true}, nil
 	}
 	p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+		if len(in.Config) == 0 {
+			return plugin.EntriesResponse{}, nil
+		}
 		return plugin.EntriesResponse{Entries: entriesIn(*in.Config[0].Data.Text)}, nil
 	}
 	p.Facts.Provides = append(p.Facts.Provides, plugin.OpCompare)
@@ -248,13 +251,16 @@ func TestCheckSaysAPluginThatNamesNoConfigOfItsTool(t *testing.T) {
 	}{"none named": {want: 1}, "one named": {manifest: ownConfig()}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			got, _, err := (placedProject{manifest: c.manifest}).check(t)
+			got, _, err := (placedProject{manifest: c.manifest, bundle: boundStandin(t)}).check(t)
 			if err != nil {
 				t.Fatal(err)
 			}
 			said := 0
 			for _, n := range got.NotChecked {
-				if n.Msg == row {
+				if strings.HasPrefix(n.Msg, row) {
+					if !strings.HasSuffix(n.Msg, "; not judged: go.errors.9") || !slices.Contains(got.Unread, "go.errors.9") || n.Tool != "" {
+						t.Errorf("check counts %v for the row of %q: %q", got.Unread, n.Tool, n.Msg)
+					}
 					said++
 				}
 			}
