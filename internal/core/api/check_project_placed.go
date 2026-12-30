@@ -160,7 +160,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	c.hookLines(repo, hookTiers(read.book, packageScopes(ctx, p, l, ask, read.book)))
 	// every other way out of this function leaves unsaid whether all was looked at
 	looked, halt := c.eachTool(ctx, repo)
-	c.namedFiles(repo)
+	c.namedFiles(ctx, repo)
 	c.nearConfigs(ctx)
 	c.dropped()
 	c.weighRecord(ctx)
