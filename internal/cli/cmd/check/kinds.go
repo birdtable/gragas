@@ -54,7 +54,7 @@ func findingsLine(failOn []model.GateKind) string {
 // words, which a test refuses.
 func kindWords(k model.GateKind) string {
 	return map[model.GateKind]string{
-		model.GateToolConfig:           "a rule switched off, weaker or without its linter entry; for a should or may rule too, a weaker line of your linter files that .gragas/baseline.jsonl could hold and does not",
+		model.GateToolConfig:           "a rule switched off, weaker or without its linter entry; for a should or may rule too, a weaker line of your linter files that .gragas/baseline.jsonl does not hold",
 		model.GateTierContract:         "a tier that does not run what the rules say, or a unit that names no kind where a rule needs one",
 		model.GateExemption:            "an exemption past its day or of no rule, or a file of them that can't be read",
 		model.GateNames:                "a listed name in a tracked file, a path or a commit message",
