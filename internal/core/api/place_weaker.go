@@ -64,7 +64,10 @@ func (w weakerLines) section(ctx context.Context) []model.Section {
 	bare.Pin.Skips = nil
 	var ask ProjectAsk
 	ask.Plugins.Plugins, ask.Plugins.Root = w.own.plugins, w.own.at
-	c := &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in}
+	// a config that is not read makes a row of check's, which the plan takes its
+	// reason from: check's rules count for nothing here
+	c := &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in,
+		rulesOf: func(string) (int, []model.RuleID) { return 0, nil }}
 	var weaker, covered []project.Said
 	for _, tool := range w.from.tools() {
 		rows, kept := w.tool(ctx, c, tool)

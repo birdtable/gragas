@@ -68,9 +68,10 @@ func (w weakerLines) compared(ctx context.Context, c *placedCheck, tool string) 
 			keeps = keeps || f.Own != ""
 		}
 	}
+	rows := len(c.out.NotChecked)
 	linters, all := c.linterFiles(tool, built)
 	if !all {
-		w.notCompared(tool, errors.New("a config of it could not be read"))
+		w.notCompared(tool, errors.New(c.out.NotChecked[rows].Msg))
 	}
 	if !keeps && len(linters) == 0 {
 		w.nothingToCompare(tool)
@@ -120,9 +121,20 @@ func (w weakerLines) notCompared(tool string, why error) {
 	}
 }
 
-// nothingToCompare notes that tool has no file of the project's to compare.
+// nothingToCompare notes that tool has no file of the project's to compare. A
+// tool whose lines cannot be recorded is not named: it would stay without them
+// once they can.
 func (w weakerLines) nothingToCompare(tool string) {
-	if w.seen != nil {
+	if w.seen != nil && w.from.recordable(tool) {
 		w.seen.ran(tool)
 	}
+}
+
+// recordable says whether the record of weaker lines can hold tool's: its
+// plugin compares without what the tool prints, and says where the project's
+// lines are.
+func (p toPlace) recordable(tool string) bool {
+	m := p.manifests[tool]
+	return slices.Contains(m.Provides, plugin.OpCompare) && !slices.Contains(m.Needs, plugin.FeatureBuiltResults) &&
+		(len(p.linters[tool]) > 0 || p.owns[tool] != "")
 }

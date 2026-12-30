@@ -2,7 +2,6 @@ package coreapi
 
 import (
 	"context"
-	"github.com/birdtable/gragas/internal/model/plugin"
 	"path"
 	"slices"
 
@@ -102,8 +101,6 @@ func (r upgradeRead) owesRecord(from pinnedRelease) bool {
 		return !there
 	}
 	return slices.ContainsFunc(places.tools(), func(tool string) bool {
-		m := places.manifests[tool]
-		return !slices.Contains(record.Tools, tool) && slices.Contains(m.Provides, plugin.OpCompare) &&
-			!slices.Contains(m.Needs, plugin.FeatureBuiltResults)
+		return !slices.Contains(record.Tools, tool) && places.recordable(tool)
 	})
 }
