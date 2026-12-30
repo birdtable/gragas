@@ -16,15 +16,16 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // compare asks the plugin of tool to compare the project's own files with built,
 // the files placed for it with those lines in them. What could not be compared
 // is a row; the error is a run that halts the check. It says whether the
 // plugin read and saw whole every file it was handed.
-func (c *placedCheck) compare(ctx context.Context, tool string, built []project.PlaceFile, linters []plugin.File) (bool, error) {
+func (c *placedCheck) compare(ctx context.Context, tool string, built []project.PlaceFile, configs []unitConfig) (bool, error) {
 	row := "the own lines of " + tool + " were not held to release " + c.l.Pin.Version + "'s: "
-	req, own, err := c.compareRequest(ctx, tool, built, linters)
+	req, own, err := c.compareRequest(ctx, tool, built, filesOf(configs))
 	if err != nil {
 		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)
@@ -35,21 +36,34 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 		return false, notHeld(err)
 	}
 	pl := c.ask.Plugins.Reads.once(chosen[tool])
-	if pl != nil {
-		if err = c.prints(ctx, tool, pl.Manifest().Needs, &req); err != nil {
-			err = errors.Join(err, closePresetPlugins(chosen))
-			c.failedBy(tool, row+err.Error(), err)
-			return false, notHeld(err)
-		}
+	answers, all := []compared{}, true
+	// what the tool prints names no config, so it is compared a folder at a time
+	if len(configs) > 0 && pl != nil && slices.Contains(pl.Manifest().Needs, plugin.FeatureBuiltResults) {
+		answers, all, err = c.compareFolders(ctx, tool, pl, req, configs)
+	} else {
+		var got plugin.CompareResponse
+		got, err = c.compareOnce(ctx, tool, pl, req)
+		answers = append(answers, compared{own: own, got: got})
 	}
-	got, err := comparedBy(ctx, pl, req)
 	if err = errors.Join(err, closePresetPlugins(chosen)); err != nil {
 		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)
 	}
-	c.judgeCompared(tool, own, got)
-	c.noteStricter(tool, built, got)
-	return len(got.Unread) == 0 && len(got.Unseen) == 0, nil
+	return c.judgeAll(tool, built, answers, all), nil
+}
+
+// compareOnce is pl's answer to req, which holds every file of the project's.
+func (c *placedCheck) compareOnce(ctx context.Context, tool string, pl port.Plugin, req plugin.CompareRequest) (plugin.CompareResponse, error) {
+	if pl != nil && slices.Contains(pl.Manifest().Needs, plugin.FeatureBuiltResults) {
+		var err error
+		if req.Results, err = c.ownPrints(ctx, tool, req.Own); err != nil {
+			return plugin.CompareResponse{}, err
+		}
+		if req.BuiltResults, err = c.builtPrints(ctx, tool, req.Built); err != nil {
+			return plugin.CompareResponse{}, err
+		}
+	}
+	return comparedBy(ctx, pl, req)
 }
 
 // judgeCompared adds what got says of tool to the check. A rule that is
@@ -158,29 +172,42 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 	return req, own, err
 }
 
-// linterFiles are the configs of tool that the project's packages keep of
+// linterFiles are the files of linterConfigs that were read, and all as it says.
+func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) ([]plugin.File, bool) {
+	configs, all := c.linterConfigs(tool, built)
+	return filesOf(configs), all
+}
+
+// linterConfigs are the configs of tool that the project's packages keep of
 // their own, where what is placed is extended: each file a config's name finds
-// in a unit's folder that gragas does not place. What could not be read is a
-// row, and then all is false.
-func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) (out []plugin.File, all bool) {
+// in a unit's folder that gragas does not place, a unit at a time. What could
+// not be read is a row, and then all is false.
+func (c *placedCheck) linterConfigs(tool string, built []project.PlaceFile) (out []unitConfig, all bool) {
 	all = true
 	for _, u := range c.units {
+		dir := u.dir
+		if dir == "." {
+			dir = ""
+		}
 		for _, name := range c.from.linters[tool] {
-			at := path.Join(u.dir, name)
+			at := path.Join(dir, name)
 			if slices.ContainsFunc(built, func(f project.PlaceFile) bool { return path.Join(c.l.Folder, f.Path()) == at }) {
 				continue
 			}
 			data, there, why, err := readPlaced(c.tree, c.l.Root, at)
 			switch {
 			case err != nil:
-				all = false
-				c.failed(tool, "a config of "+tool+" was not compared: "+err.Error())
+				why = ": " + err.Error()
 			case why != "":
-				all = false
-				c.failed(tool, "a config of "+tool+" was not compared: "+plugin.Shown(at)+" "+why)
+				why = ": " + plugin.Shown(at) + " " + why
 			case there:
 				c.ask.read.noteBytes(at, data)
-				out = append(out, plugin.File{Path: at, Data: bytesOfFile(data)})
+				out = append(out, unitConfig{dir: dir, name: name, data: data})
+			}
+			if why != "" {
+				all = false
+				c.failed(tool, "a config of "+tool+" was not compared"+why)
+				out = append(out, unitConfig{dir: dir, name: name, unread: true})
 			}
 		}
 	}

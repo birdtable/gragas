@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  `gragas check` compares a tool's configs one folder at a time where the plugin is handed what the tool prints: a package that turns a rule off is no longer covered by the config at the root or of another package, a finding names that folder's file, and a package with no config at or above it is a row.
+time: 2026-12-30T04:00:00Z
