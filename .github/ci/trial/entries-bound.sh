@@ -93,14 +93,16 @@ gg "${words[@]}" --digest "$digest" --apply
 gg "${init[@]}" --apply
 gg fetch --apply
 
+# The release places the file here and runs the tool with it.
+conf=.gragas/presets/golangci-lint/.golangci.yml
 echo "================ preset --apply, the released gragas and limit"
 gg preset --apply 2>&1 | tee "$OUT/preset.txt" | tail -n 8
-built=$(stat -c %s "$repo/.golangci.yml")
-echo "the built .golangci.yml: $built bytes" | tee -a "$OUT/measure.txt"
+built=$(stat -c %s "$repo/$conf")
+echo "the built $conf: $built bytes" | tee -a "$OUT/measure.txt"
 git -C "$repo" add -A
 git -C "$repo" commit -q -m "trial: the release's files"
 git -C "$repo" branch -f base HEAD
-cp "$repo/.golangci.yml" "$work/built.yml"
+cp "$repo/$conf" "$work/built.yml"
 
 say() { grep -E "TRIALCALL|PROCESS|over its limit|golangci-lint.*not checked|not checked.*golangci-lint" "$1" || true; }
 
@@ -110,17 +112,17 @@ say "$OUT/released.txt" | tee -a "$OUT/measure.txt"
 
 # The file with n more forbidigo rows.
 padded() {
-  cp "$work/built.yml" "$repo/.golangci.yml"
+  cp "$work/built.yml" "$repo/$conf"
   [ "$1" = 0 ] && return 0
   seq -f '%06g' 1 "$1" | jq -R -s '[split("\n")[] | select(. != "") |
     {pattern: ("^trialpad\\.Name" + . + "$"), msg: ("a row added to size the measured file, " + .)}]' >"$work/rows.json"
-  rows="$work/rows.json" yq -i '.linters.settings.forbidigo.forbid += load(strenv(rows))' "$repo/.golangci.yml"
+  rows="$work/rows.json" yq -i '.linters.settings.forbidigo.forbid += load(strenv(rows))' "$repo/$conf"
 }
 gragas=$work/trial/gragas
 # run <name> <rows>: one check, and the largest entries request it made.
 run() {
   padded "$2"
-  echo "================ $1: $2 rows added, file $(stat -c %s "$repo/.golangci.yml") bytes" | tee -a "$OUT/measure.txt"
+  echo "================ $1: $2 rows added, file $(stat -c %s "$repo/$conf") bytes" | tee -a "$OUT/measure.txt"
   gg check >"$OUT/$1.txt" 2>&1 || true
   say "$OUT/$1.txt" | tee -a "$OUT/measure.txt"
   largest=$(grep -oE 'TRIALCALL op=entries request=[0-9]+' "$OUT/$1.txt" | sed 's/.*=//' | sort -n | tail -n 1)
