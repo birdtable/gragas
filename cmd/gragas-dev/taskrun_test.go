@@ -335,6 +335,12 @@ func TestTheRunReadsGoPrivateFromThePersonsOwnFileAlone(t *testing.T) {
 	}
 	// GONOPROXY=none is testenv.GoOffline's: the person's own file is what this test reads it from.
 	env := append(withoutVars(configtest.Inherited(), append(names, "GOENV", "GONOPROXY")), home...)
+	// go writes its telemetry to this home after it exits, which the removal at the test's end meets.
+	off := exec.CommandContext(t.Context(), "go", "telemetry", "off")
+	off.Env = env
+	if said, err := off.CombinedOutput(); err != nil {
+		t.Fatalf("go telemetry off: %v: %s", err, said)
+	}
 	cmd := exec.CommandContext(t.Context(), "go", "env", "GOENV")
 	cmd.Env = env
 	b, err := cmd.Output()

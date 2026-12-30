@@ -44,9 +44,8 @@ const fixtureToday = "2026-11-22"
 func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
-		"v3/block.schema.json", "v3/checker.schema.json",
 		"v3/rulemap.schema.json")
 	fetched, sum := fixtureRelease(t, w)
 	files := filesBelow(t, path.Join(fixtureProjects, name))
@@ -125,7 +124,7 @@ func listed(p model.ProjectCheck) string {
 // holds is never in the clean one, and the clean one holds no finding.
 // Planted failure: the weakened project's state file names its release
 // withdrawn, its pin holds a skip that has ended, its baseline counts
-// past its zero-by and above the count at the merge base; the clean one's
+// past its zero-by and above the count at the merge base, and names no ticket; the clean one's
 // do not. A kind the check learns to find in the weakened project joins its list
 // and this one.
 // Risk: a fixture the suite calls weakened that the check passes, or a clean
@@ -138,7 +137,7 @@ func TestTheFixtureProjectsGiveTheirCommittedFindings(t *testing.T) {
 	if len(clean.Findings) != 0 {
 		t.Errorf("the clean fixture project has findings:\n%s", listed(clean))
 	}
-	for _, k := range []model.GateKind{model.GateWithdrawn, model.GateExpiredWaiver, model.GateBaselinePastZeroBy, model.GateBaselineGrown} {
+	for _, k := range []model.GateKind{model.GateWithdrawn, model.GateExpiredWaiver, model.GateBaselinePastZeroBy, model.GateBaselineGrown, model.GateBaselineNoTicket} {
 		if len(ofKind(weakened, k)) == 0 {
 			t.Errorf("the weakened fixture project plants %s and the check does not find it:\n%s", k, listed(weakened))
 		}

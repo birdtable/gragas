@@ -181,26 +181,29 @@ func (c ciTools) asked(tool string) []model.RuleID {
 }
 
 // check adds to out, for each tool that holds a must rule in force, whether a
-// CI job runs its command. A project with no CI file gragas reads is told so
-// and not failed. A tool whose line holds {table} is held to its place besides,
+// CI job runs its command; the rules of one that none runs are returned as not
+// judged. A tool whose line holds {table} is held to its place besides,
 // whatever its rules, and with none in play too (tabled).
-func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
-	out, unjudged := c.nothingHere(ctx, in, mask, out)
+func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) (model.ProjectCheck, []unjudgedRule) {
+	out, nothing := c.nothingHere(ctx, in, mask, out)
 	places := in.ask.Tiers.table.Wired[string(model.WiringCI)]
 	if len(places) == 0 || in.ask.Readers.Words.Missing() != "" {
-		out.MustNotInCI = unknownMust(out, unjudged)
-		return out
+		out.MustNotInCI = unknownMust(out, nothing)
+		return out, nil
 	}
+	var unjudged []unjudgedRule
 	out, unknown := c.unplugged(ctx, in, places, mask, out)
-	unknown = append(unknown, unjudged...)
+	unknown = append(unknown, nothing...)
 	out = c.ofOthers(in, places, mask, out)
 	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
 		must := c.asked(tool)
 		switch m := c.manifests[tool]; {
 		case takesTable(m):
 			var open []model.RuleID
-			out, open = c.tabled(ctx, in, tabledTool{tool, m, must, places, mask}, out)
+			var rows []unjudgedRule
+			out, open, rows = c.tabled(ctx, in, tabledTool{tool, m, must, places, mask}, out)
 			unknown = append(unknown, open...)
+			unjudged = append(unjudged, rows...)
 			continue
 		case len(must) == 0:
 			continue
@@ -231,11 +234,13 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 			continue
 		}
 		var missed []model.RuleID
-		out, missed = c.notHeld(ctx, in, mask, unheld{tool, command, open, seen, called}, out)
+		var rows []unjudgedRule
+		out, missed, rows = c.notHeld(ctx, in, mask, unheld{tool, command, open, seen, called, places}, out)
 		unknown = append(unknown, missed...)
+		unjudged = append(unjudged, rows...)
 	}
 	out.MustNotInCI = unknownMust(out, unknown)
-	return out
+	return out, unjudged
 }
 
 // unplugged says of each tool that holds a must rule, and has no approved

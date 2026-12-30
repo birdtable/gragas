@@ -61,3 +61,36 @@ func (d dependenciesPort) Read(root model.Root, p string) ([]model.Dependency, e
 	}
 	return slices.Clone(rows), nil
 }
+
+// requiresKey is a manifest by its path and its bytes.
+type requiresKey struct{ path, data string }
+
+// SeedRequires makes m what Dependencies.Requires answers for those bytes at
+// p. Other bytes at a path seeded so are a manifest that cannot be read, so a
+// caller that hands over the bytes of another tree is seen.
+func (w *World) SeedRequires(p string, data []byte, m model.DependencyManifest) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.requires == nil {
+		w.requires = map[requiresKey]model.DependencyManifest{}
+	}
+	m.Requires = slices.Clone(m.Requires)
+	w.requires[requiresKey{p, string(data)}] = m
+}
+
+// Requires is the manifest seeded for those bytes at p, a copy the caller may
+// change, and false for a path never seeded.
+func (d dependenciesPort) Requires(p string, data []byte) (model.DependencyManifest, bool, error) {
+	d.w.mu.Lock()
+	defer d.w.mu.Unlock()
+	if m, ok := d.w.requires[requiresKey{p, string(data)}]; ok {
+		m.Requires = slices.Clone(m.Requires)
+		return m, true, nil
+	}
+	for k := range d.w.requires {
+		if k.path == p {
+			return model.DependencyManifest{}, false, &model.ManifestNotRead{Path: p, Why: "not a manifest"}
+		}
+	}
+	return model.DependencyManifest{}, false, nil
+}

@@ -1,7 +1,7 @@
 ---
 type: spec
 status: current
-as-of: 2026-12-22
+as-of: 2026-12-30
 ---
 
 # The rulebook format, version 3
@@ -14,7 +14,7 @@ The files of a rulebook are listed in [section 7.1 of the architecture](../archi
 
 | Part of the format | Where |
 |---|---|
-| The v3 schemas of identity, structure, terms, rule files, the Markdown block, sources, decisions, exclusions, history, rule maps and checkers | `internal/host/assets/format/schema/v3/` |
+| The v3 schemas of identity, structure, terms, sources, decisions, exclusions, history and rule maps | `internal/host/assets/format/schema/v3/` |
 | The fixture rulebooks, the conformance suite | `internal/host/assets/fixture/` |
 | The rule map toward another rulebook, `rulemap/<name>.json` | [rule maps](rulemap.md) |
 | These pages and the checks that hold them to the schemas | this folder |
@@ -32,7 +32,7 @@ The pages below describe what a rulebook says, each under the name of its YAML f
 |---|---|
 | [identity](identity.md) | `rulebook.yaml`: name, version, kind, licences, language, extends, imports, owners, governance, the tested set, budgets |
 | [structure](structure.md) | `structure.yaml`: layers, parts, concerns, kinds |
-| [rules](rules.md) | a concern file of a part, the rule, and the fenced block of a guide |
+| [rules](rules.md) | `<concern>.jsonl`: a concern file of a part, a rule's line, and the part's guide |
 | [terms](terms.md) | `terms.yaml`: the words a rulebook defines once, and how a statement uses them |
 | [sources](sources.md) | `sources.yaml`: what the rules cite |
 | [decisions](decisions.md) | `decisions.yaml`: what was decided and why |
@@ -47,9 +47,9 @@ The pages below describe what a rulebook says, each under the name of its YAML f
 
 ## How a page reads
 
-Every file but a guide opens with `format: 3`. A page gives, for each schema it covers, the line `Schema:` with a link to the schema file, then one table. The table has a row for every field the schema declares and for no other. A field is written as the path to it: `a.b` is the field `b` of the object `a`, and `a[].b` is the field `b` of each item of the list `a`. The Required column says **yes** when the schema requires the field in its object, and says when an absent field means something. A field that a page does not name is not in the format, and a file that carries one is refused: every object of every schema is closed.
+Every YAML file opens with `format: 3`; a table and a guide have no such field. A page of a YAML form gives, for each schema it covers, the line `Schema:` with a link to the schema file, then one table. The table has a row for every field the schema declares and for no other. A field is written as the path to it: `a.b` is the field `b` of the object `a`, and `a[].b` is the field `b` of each item of the list `a`. The Required column says **yes** when the schema requires the field in its object, and says when an absent field means something. A field that a page does not name is not in the format, and a file that carries one is refused: every object of every schema is closed.
 
-Each page ends its sections with an example. An example is a whole document that its schema accepts, taken from the fixture rulebook `fixture-base` or `fixture-other` (every name in the fixture is a stand-in). A fence marked `text` is not a document. The checks that hold this folder are in `internal/repo/docs/format_docs_test.go`: every schema field has a row, every row names a field, the Required column agrees with the schema, and every fenced example is accepted by the schema it names.
+The table of [rules](rules.md) is of the keys of a rule line, which no schema holds: a test of the engine holds it to the keys gragas reads, and the examples of that page are files of the fixture. Each page ends its sections with an example. An example is a whole document that its schema accepts, taken from the fixture rulebook `fixture-base` or `fixture-other` (every name in the fixture is a stand-in). A fence marked `text` is not a document. The checks that hold this folder are in `internal/repo/docs/format_docs_test.go`: every schema field has a row, every row names a field, the Required column agrees with the schema, and every fenced example is accepted by the schema it names.
 
 ## Shapes the schemas share
 
@@ -75,14 +75,14 @@ The format has its own version, apart from the engine's. The engine reads format
 | Version | Shape | State |
 |---|---|---|
 | 2 | One repository holds one rulebook as it was first written: `rulebook/parts.yaml` for layers and parts, a rules file per part, `sources.yaml` and `tools.yaml` beside it, `rulebook/ids.lock` for the ids ever issued, and generated files (`rulebook/rules.json`, the part READMEs) committed with their source. A rule had a strength of Hard, Answered, Lens, Record, Review or Session, a status that could be `later`, and checks with a class and a tier. See [the record of the move to v2](v2.md) | read by no build of gragas: the old tooling that read it is gone, and the owner's rulebook is format 3 in its own repository |
-| 3 | One folder per rulebook with a file per kind, each opening `format: 3`: identity, structure, terms, a rules file per concern, sources, decisions, exclusions and a history. Translations are [designed only](designed.md). Strength is must, should or may; status is proposed, trial, active or retired, and standing is derived and never written; a rule's checks are bindings with a tool, a key and a rung; ids are frozen and a renamed id is an alias; history is append-only and chained by digest | this spec |
+| 3 | One folder per rulebook with a file per kind, each opening `format: 3`: identity, structure, terms, a rules file per concern, sources, decisions, exclusions and a history. Translations are [designed only](designed.md). Strength is must, should or may; status is proposed, trial, active or retired, and standing is derived and never written; a rule's checks are bindings with a tool, a key and a rung; ids are frozen and a rule that needs another id is retired with `replaced_by`; history is append-only and chained by digest | this spec |
 
 What moves between them, by file:
 
 | v2 | v3 | Note |
 |---|---|---|
 | `rulebook/parts.yaml` | `structure.yaml` | layers, parts and concerns, with aliases for what was renamed; product kinds become kinds |
-| a rules file of a part | `<layer>/<part>/rules/<concern>.yaml` | one concern per file; the Markdown form is a guide with fenced blocks |
+| a rules file of a part | `<layer>/<part>/rules/<concern>.jsonl` | one concern per file, one rule a line; a part's guide is prose and no rule is read from it |
 | `sources.yaml` | `sources.yaml` | source kinds are renamed to the seven of [sources](sources.md); a locator is one text |
 | `rulebook/ids.lock` | the ids in the rules | an id is frozen at birth and never reused; a rulebook that still has the file keeps it: `rule new` adds to it and `validate` holds it to the rules |
 | a tool's `checks` | a rule's `bindings` | a binding names its tool, target, key, severity, rung and run point |
@@ -90,7 +90,7 @@ What moves between them, by file:
 
 The table says what moves from format 2 to format 3 and is not an algorithm. No command makes the move: the files are moved by hand.
 
-The table names the YAML files, and `gragas init` writes tables, each one a file of its own name that ends in .jsonl. In that form `structure.yaml` is the tables `dimensions`, `tags` and `tag_relations`; a rules file is `rules`, `rule_reasoning`, `rule_sources`, `rule_relations`, `scopes`, `scope_tags`, `exemptions` and `exemption_sources`; a rule's bindings are `tools`, `bindings` and `binding_options`; and `sources.yaml`, `terms.yaml` and `decisions.yaml` are the tables of the same names.
+The table names the YAML files, and `gragas init` writes tables, each one a file of its own name that ends in .jsonl. In that form `structure.yaml` is the tables `dimensions`, `tags` and `tag_relations`; a rules file stays a file a concern, and gragas reads its lines into the tables `rules`, `rule_reasoning`, `rule_sources`, `rule_relations`, `rule_scopes`, `rule_tags`, `exemptions`, `example_pairs` and `bindings`, beside `scopes`, `scope_tags` and `tools`, which are files of their own; and `sources.yaml`, `terms.yaml` and `decisions.yaml` are the tables of the same names.
 
 ## Tag matchers
 

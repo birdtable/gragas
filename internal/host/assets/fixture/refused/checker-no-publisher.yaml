@@ -1,3 +1,0 @@
-format: 3
-name: wrapcheck-plugin
-tool: golangci-lint

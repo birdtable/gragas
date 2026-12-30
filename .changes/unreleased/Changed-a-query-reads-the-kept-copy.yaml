@@ -1,0 +1,8 @@
+kind: Changed
+body: >-
+    `gragas query` reads a large rulebook from the copy that the cache keeps,
+    as `validate` and `explain` do. The copy starts at 300 rows. The setting
+    `copy_threshold_rows`, in the rulebook or in the project, moves that
+    number, and `--copy-threshold` sets it for one call. In CI no copy is
+    read or kept.
+time: 2026-12-30T15:30:00Z

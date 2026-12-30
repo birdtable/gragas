@@ -9,7 +9,7 @@ import (
 )
 
 // FromAssets compiles every .json file below each root of the Assets port,
-// each named by its path under its root, such as "v3/rules.schema.json" for
+// each named by its path under its root, such as "v3/rule.schema.json" for
 // root "format/schema". The bytes come from the port, never from the file
 // system. Two files of one name, in one root or two, are an error, never a
 // silent overwrite.

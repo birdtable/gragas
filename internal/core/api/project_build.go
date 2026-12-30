@@ -98,6 +98,25 @@ func keepsPeersWaiver(w *plugin.Wiring) bool {
 	return w != nil && (slices.Contains(w.Install, waiver) || slices.Contains(w.InstallPlugin, waiver))
 }
 
+// askBuild is pl's build of req, asked in the folders its tool counts from, its
+// answer judged as asked and turned back.
+func (o ownSettings) askBuild(ctx context.Context, pl port.Plugin, req plugin.BuildRequest) (plugin.BuildResponse, error) {
+	m := pl.Manifest()
+	f, err := o.frameFor(m.Tool)
+	if err != nil {
+		return plugin.BuildResponse{}, err
+	}
+	asked := f.ask(req)
+	got, err := pl.Build(ctx, asked)
+	if err != nil {
+		return got, err
+	}
+	if err := judgeBuild(m, asked.Packages, got); err != nil {
+		return got, err
+	}
+	return f.answer(got), nil
+}
+
 // buildTool replaces the files of pl's tool in to with those pl builds, and adds
 // what it says it can't do.
 func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBooked, to *toPlace) error {
@@ -115,7 +134,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err != nil {
 		return failed(err)
 	}
-	entries, out, err := completedWith(ctx, o.plugins, o.at, in.book, in.pinned, m)
+	entries, out, err := completedWith(ctx, o.plugins, o.at, in, m)
 	if err != nil {
 		return failed(err)
 	}
@@ -131,15 +150,12 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err != nil {
 		return err
 	}
-	got, err := pl.Build(ctx, req)
+	got, err := o.askBuild(ctx, pl, req)
 	var refused *plugin.CallError
 	switch {
 	case own.path != "" && errors.As(err, &refused) && refused.Code == plugin.CodeRefused:
 		return o.refused(own.path, own.path+" holds a setting that cannot be built into the placed file: "+refused.Error())
 	case err != nil:
-		return failed(err)
-	}
-	if err := judgeBuild(m, req.Packages, got); err != nil {
 		return failed(err)
 	}
 	left := unbuilt(m.Tool, to.files, got.Files)
@@ -148,6 +164,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		o.noteNoRule(m, in, req.Packages, to)
 	}
 	o.noteLeftOut(m, in, req.Packages, out, to)
+	o.noteClashes(m.Tool, clashes(in.book, m.Tool, in.units, entries), to)
 	// a placed file the answer leaves out would be taken away, whatever the
 	// answer says it does not do
 	if !none && len(left) > 0 {

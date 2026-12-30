@@ -73,7 +73,7 @@ func (s *session) tagWorld() (world port.Ports, code int, ok bool) {
 	h, err := s.p.History(run)
 	switch {
 	case errors.Is(err, ErrNoGit):
-		return world, s.end(ending{word: model.NotReady, what: "release tag needs git to make the tag: set programs.git in the settings file, or GRAGAS_GIT, to the absolute path of git", next: "edit the settings file"}), false
+		return world, s.end(ending{word: model.NotReady, what: "release tag needs git to make the tag: " + model.NameGit(s.p.Config.SettingsFile), next: "edit the settings file"}), false
 	case err != nil:
 		return world, s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error(), steps: model.StepsOf(err)}), false
 	}

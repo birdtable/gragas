@@ -121,7 +121,7 @@ func TestAnExemptionsFindingIsOneLineEscaped(t *testing.T) {
 			t.Parallel()
 			code, out := exemptionsGate(t, day("2099-01-01"), func(dir string) {
 				rewrite(t, dir, project.ExemptionsFile, func(s string) string {
-					return strings.Replace(s, `"id": "cli-look-5"`, `"id": "a\nthe gate registry holds\u001b[2K\u202e"`, 1)
+					return strings.Replace(s, `"id": "go-layout-4-store"`, `"id": "a\nthe gate registry holds\u001b[2K\u202e"`, 1)
 				})
 			})
 			if code != exitFailed || strings.Contains(out, "\nthe gate registry holds") || strings.ContainsAny(out, "\x1b\u202e") {

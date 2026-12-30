@@ -25,8 +25,8 @@ func (s *session) releases(fetch bool, again string) coreapi.Releases {
 func (s *session) withRemote(w port.Ports, run string) (port.Ports, error) {
 	r, err := s.p.Remote(run)
 	if errors.Is(err, ErrNoGit) {
-		w.Remote = NoRemote{}
-		w.Medium = NoMedium{}
+		w.Remote = NoRemote{SettingsFile: s.p.Config.SettingsFile}
+		w.Medium = NoMedium{SettingsFile: s.p.Config.SettingsFile}
 		return w, nil
 	} else if err != nil {
 		return w, fmt.Errorf("the git the settings name could not be made ready to read the releases cache: %w", err)
@@ -34,7 +34,7 @@ func (s *session) withRemote(w port.Ports, run string) (port.Ports, error) {
 	w.Remote = r
 	m, err := s.p.Medium(run)
 	if errors.Is(err, ErrNoGit) {
-		w.Medium = NoMedium{}
+		w.Medium = NoMedium{SettingsFile: s.p.Config.SettingsFile}
 		return w, nil
 	} else if err != nil {
 		return w, fmt.Errorf("the git the settings name could not be made ready to read the releases cache: %w", err)

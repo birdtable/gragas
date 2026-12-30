@@ -16,7 +16,7 @@ import (
 func namesBook(t *testing.T) (*porttest.World, model.Root) {
 	t.Helper()
 	w := tableWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json")
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json")
 	return w, w.Seed("repo", tableBook("", func(b *model.Book) { b.Rules[0].Statement = "Ask alex before you wrap an error." }))
 }
 

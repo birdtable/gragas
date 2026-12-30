@@ -26,6 +26,10 @@ type Words struct {
 	// OwnWrites are the lines init's own workflow writes to the environment
 	// and path files of a CI job.
 	OwnWrites []string
+	// GoBin is the folder go install puts a program in, as a CI job's shell
+	// names it, and ToolsFile the lines of the step that writes a CI job's
+	// tools file, with ToolsPlace for its entries.
+	GoBin, ToolsFile []string
 	// ProgramEnds are what a program's file name may end in besides its name.
 	ProgramEnds []string
 	// HookFirstLine is the first line of a hook init prints.
@@ -39,6 +43,9 @@ type Words struct {
 	// Refused says why the file was not read.
 	Refused string
 }
+
+// ToolsPlace is where the entries of a CI job's tools file go in its step.
+const ToolsPlace = "{tools}"
 
 // Missing is why nothing that needs the words can be judged, empty where they
 // are held.
@@ -76,6 +83,8 @@ func ParseWords(data []byte) (Words, error) {
 		{"go_path_places", &ws.GoPathPlaces},
 		{"go_path_lines", &ws.GoPathLines},
 		{"own_writes", &ws.OwnWrites},
+		{"go_bin", &ws.GoBin},
+		{"tools_file", &ws.ToolsFile},
 		{"program_ends", &ws.ProgramEnds},
 		{"workflow", &workflow},
 		{"shared_job", &shared},
@@ -92,6 +101,9 @@ func ParseWords(data []byte) (Words, error) {
 		if len(list) == 0 {
 			return Words{}, fmt.Errorf("it lists no %s", f.key)
 		}
+	}
+	if !slices.ContainsFunc(ws.ToolsFile, func(line string) bool { return strings.Contains(line, ToolsPlace) }) {
+		return Words{}, errors.New("its tools_file has no place for the entries")
 	}
 	if ws.HookFirstLine = doc.Str("hook_first_line"); ws.HookFirstLine == "" {
 		return Words{}, errors.New("it gives no hook_first_line")

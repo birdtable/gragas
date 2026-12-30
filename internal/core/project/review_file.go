@@ -10,11 +10,12 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pathglob"
 )
 
 const (
 	reviewHead = "# Rules a review holds\n\n"
-	reviewAsk  = "Ask each question of a change: those under \"Every change\", and those under a heading whose patterns a changed file matches.\n" +
+	reviewAsk  = "Ask each question of a change: those under \"Every change\", and those under a heading whose patterns a changed file matches. A line \"Asked only of files matching\" narrows its rule to them.\n" +
 		"`gragas query review-rules-for-files --file <path>` lists them for the files of a change, and `gragas query --file <path>` gives every rule of a file.\n"
 	reviewNone = "No rule in force is held by a review.\n"
 	reviewTool = "A tool checks this rule too: only the question is yours.\n"
@@ -51,11 +52,7 @@ func reviewSections(rules []model.ReviewRule, groups []model.RuleGroup) []review
 	every, grouped := reviewSection{head: "Every change"}, map[string]bool{}
 	var out []reviewSection
 	for _, g := range groups {
-		quoted := make([]string, len(g.Patterns))
-		for i, p := range g.Patterns {
-			quoted[i] = strconv.Quote(p)
-		}
-		sec := reviewSection{head: groupOf(g) + ": " + strings.Join(quoted, ", ")}
+		sec := reviewSection{head: groupOf(g) + ": " + quotedList(g.Patterns)}
 		for _, r := range rules {
 			if slices.ContainsFunc(g.Rules, func(x model.GroupRule) bool { return x.ID == r.ID }) {
 				sec.rules, grouped[r.ID] = append(sec.rules, r), true
@@ -74,6 +71,28 @@ func reviewSections(rules []model.ReviewRule, groups []model.RuleGroup) []review
 		out = append([]reviewSection{every}, out...)
 	}
 	return out
+}
+
+// quotedList is patterns, each quoted and so on one line, parted by commas.
+func quotedList(patterns []string) string {
+	quoted := make([]string, len(patterns))
+	for i, p := range patterns {
+		quoted[i] = strconv.Quote(p)
+	}
+	return strings.Join(quoted, ", ")
+}
+
+// NarrowedTo is files, the patterns of a rule's own files, where they narrow
+// what a review asks the rule of, and nil where it is asked as a rule without
+// them: with none, with "repository" among them, or with one outside the
+// grammar, which PatternFiles matches to every file.
+func NarrowedTo(files []string) []string {
+	for _, f := range files {
+		if _, err := pathglob.Parse(f); f == "repository" || err != nil {
+			return nil
+		}
+	}
+	return files
 }
 
 // reviewText is the file of sections with as many entries as leave room, within
@@ -171,6 +190,9 @@ func reviewEntry(r model.ReviewRule, code bool) string {
 	out.WriteString("\n### " + r.ID + "\n\n")
 	if r.ToolChecked {
 		out.WriteString(reviewTool)
+	}
+	if len(r.Files) > 0 {
+		out.WriteString("Asked only of files matching: " + quotedList(r.Files) + ".\n")
 	}
 	for _, q := range r.Questions {
 		out.WriteString("Ask: " + q.Question + "\n")

@@ -75,6 +75,9 @@ type Reader struct {
 type Readers struct {
 	Rows    []Reader
 	Refused string
+	// Folders is the file's folders: by tool, the folder its paths are counted
+	// from in a project that lies in a folder of its repository (toolFolders).
+	Folders map[string]string
 	// Words are what the check looks for in a project's own files
 	// (LoadCIWords).
 	Words CIWords
@@ -90,10 +93,14 @@ func LoadReaders(a port.Assets) Readers {
 		return Readers{Refused: fmt.Sprintf("%s could not be read: %v", ReadersFile, err), Words: LoadCIWords(a)}
 	}
 	rows, err := readerRows(data)
+	var folders map[string]string
+	if err == nil {
+		folders, err = toolFolders(data)
+	}
 	if err != nil {
 		return Readers{Refused: fmt.Sprintf("%s: %v", ReadersFile, err), Words: LoadCIWords(a)}
 	}
-	return Readers{Rows: rows, Words: LoadCIWords(a)}
+	return Readers{Rows: rows, Folders: folders, Words: LoadCIWords(a)}
 }
 
 // readerRows is the rows of the document: each names a tool, a kind and one or

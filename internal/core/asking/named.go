@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/birdtable/gragas/internal/model"
 )
 
 const (
@@ -100,9 +102,9 @@ const near = 2
 
 // Nearest is the name of set closest to name, or "" where none is close.
 func Nearest(set []Query, name string) string {
-	best, at := "", min(near+1, len(name))
+	best, at := "", min(near+1, len([]rune(name)))
 	for _, q := range set {
-		if d := distance(name, q.Name); d < at {
+		if d := model.EditDistance(name, q.Name); d < at {
 			best, at = q.Name, d
 		}
 	}
@@ -123,24 +125,4 @@ func Names(set []Query) string {
 		said += fmt.Sprintf(" and %d more", more)
 	}
 	return said
-}
-
-// distance is the Levenshtein distance of a and b.
-func distance(a, b string) int {
-	row := make([]int, len(b)+1)
-	for j := range row {
-		row[j] = j
-	}
-	for i := range len(a) {
-		diag := row[0]
-		row[0] = i + 1
-		for j := range len(b) {
-			cost := 1
-			if a[i] == b[j] {
-				cost = 0
-			}
-			diag, row[j+1] = row[j+1], min(row[j+1]+1, row[j]+1, diag+cost)
-		}
-	}
-	return row[len(b)]
 }

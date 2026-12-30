@@ -35,15 +35,15 @@ const (
 	Tie
 )
 
-// Applied is a rule's verdict in a folder. By, Kind are the exemption that
-// lifted an Exempt rule and the declared kind that did; By.Reason is also why
-// a LeftOut rule is left out. Files are the globs a
+// Applied is a rule's verdict in a folder. By, Kinds are the exemption that
+// lifted an Exempt rule and, where it names kinds, the declared kinds it
+// covers; By.Reason is also why a LeftOut rule is left out. Files are the globs a
 // rule scoped by files holds in, and Except the exemptions that take files
 // away from an InScope one.
 type Applied struct {
 	Verdict Verdict
 	By      model.Exemption
-	Kind    string
+	Kinds   []string
 	Files   []string
 	Except  []model.Exemption
 	// skipped are the lines of skip that leave this InScope rule out of their
@@ -60,9 +60,11 @@ type Glob func(glob, at string) bool
 //   - the rule's part, the first word of its id, is one of the scope's parts;
 //   - its scope's parts, kinds and tags of each other dimension, when it gives
 //     them, share one with the scope's;
-//   - then the first exemption with no paths whose kinds and tags the scope
-//     declares so lifts it, and one with paths takes away those files. An
-//     exemption that gives nothing lifts nothing;
+//   - then the first exemption with no paths whose kinds and tags hold lifts
+//     it, and one with paths takes away those files. Its kinds hold where they
+//     cover every kind the scope declares, each by itself or by a kind it
+//     implies; its tags hold as a scope's do. An exemption that gives nothing
+//     lifts nothing;
 //   - a rule that nothing else puts out or lifts, and whose scope or an
 //     exemption names a kind, is Undecided where the scope declares none.
 //
@@ -93,17 +95,17 @@ func (s Scope) Applies(r model.Rule) Applied {
 	out.skipped = partly
 	undecided := len(s.Kinds) == 0 && r.Scope != nil && len(r.Scope.Kinds) > 0
 	for _, e := range r.Exemptions {
-		kind := shared(e.Kinds, s.Kinds)
+		kinds, covered := s.covered(e.Kinds)
 		switch {
 		case len(e.Kinds) == 0 && len(e.Paths) == 0 && len(e.Tags) == 0:
 		case !s.has(e.Tags):
 		case len(e.Kinds) > 0 && len(s.Kinds) == 0:
 			undecided = true
-		case len(e.Kinds) > 0 && kind == "":
+		case len(e.Kinds) > 0 && !covered:
 		case len(e.Paths) > 0:
 			out.Except = append(out.Except, e)
 		default:
-			return Applied{Verdict: Exempt, By: e, Kind: kind}
+			return Applied{Verdict: Exempt, By: e, Kinds: kinds}
 		}
 	}
 	if undecided {
@@ -207,6 +209,30 @@ func (s Scope) has(named []string) bool {
 		}
 	}
 	return true
+}
+
+// covered is whether named covers every kind s declares, by the kind itself or
+// by one it implies, and the declared kinds it does so for. A scope whose kinds
+// are all implied by another tag is covered where named holds one of them.
+func (s Scope) covered(named []string) ([]string, bool) {
+	one := shared(named, s.Kinds)
+	if one == "" {
+		return nil, false
+	}
+	var declared []string
+	for _, k := range s.Kinds {
+		if slices.Contains(s.implied, k) {
+			continue
+		}
+		if !slices.Contains(named, k) && shared(named, s.under[k]) == "" {
+			return nil, false
+		}
+		declared = append(declared, k)
+	}
+	if len(declared) == 0 {
+		declared = []string{one}
+	}
+	return declared, true
 }
 
 // shared is the first of named that have holds, "" when none does.

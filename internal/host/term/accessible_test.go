@@ -81,6 +81,25 @@ func TestTheClosingSymbolsAreDistinct(t *testing.T) {
 	}
 }
 
+// TestEveryClosingWordIsDrawnWithItsSymbol: each of the eight words has a
+// symbol, and the accessible ending draws it before the word.
+// Risk: a word added to the set, or dropped from the symbols, that a reader
+// without colour gets bare.
+func TestEveryClosingWordIsDrawnWithItsSymbol(t *testing.T) {
+	t.Parallel()
+	for _, w := range model.Words() {
+		sym := term.ClosingSymbol(w)
+		if sym == "" {
+			t.Errorf("%s has no symbol", w)
+			continue
+		}
+		got := accessibleLook().Closing(term.Ending{Word: w, What: "said"})
+		if want := "  " + sym + " " + string(w); !strings.HasPrefix(strings.TrimLeft(got, "\n"), want) {
+			t.Errorf("%s: the accessible ending is %q, want it to start %q", w, got, want)
+		}
+	}
+}
+
 // TestPlainAndAccessibleCarryTheFactsOfColoured: strip the decoration (colour
 // and the symbol) and the words are the coloured output's.
 func TestPlainAndAccessibleCarryTheFactsOfColoured(t *testing.T) {

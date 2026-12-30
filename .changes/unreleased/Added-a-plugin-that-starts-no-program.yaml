@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A plugin whose tool is a file of the rulebook's own package may say that it starts no program: `no-program` in `needs`, and an empty `programs`. `check`, `explain` and `gragas plugin record` then read its config at the version of the installed package, with no program of the tool on the machine. A package that is missing or outside `tool_versions` leaves the tool not checked, with what to install. `gragas plugin approve` and `gragas plugin upgrade` say that the plugin starts no program. `gragas prove` no longer looks for a tool whose plugin gives no findings: it names the tool with the reason and runs the others.
+time: 2026-12-30T15:13:42Z

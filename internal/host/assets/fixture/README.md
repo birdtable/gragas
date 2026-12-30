@@ -18,7 +18,7 @@ The project check of each project below its pin, against `base/` as the release 
 
 ## Conformance cases
 
-`cases.json` is the list a second implementation runs. A case names a file, or a folder for every file in it, the schema under the assets folder that holds it, and what is expected: `valid`, or `refused` with the one field the schema refuses. The files made to be refused are under `refused/`, and a file made to be accepted, for a schema no rulebook of the fixture holds a file of, is under `accepted/`. Each line of a `.jsonl` file is a document, and in a guide each `gragas` fence is one. `rules` lists the ids of every rule of `base/`, which is also the rule list of the bundle written from it.
+`cases.json` is the list a second implementation runs. A case names a file, or a folder for every file in it, the schema under the assets folder that holds it, and what is expected: `valid`, or `refused` with the one field the schema refuses. The files made to be refused are under `refused/`, and a file made to be accepted, for a schema no rulebook of the fixture holds a file of, is under `accepted/`. Each line of a `.jsonl` file is a document. `rules` lists the ids of every rule of `base/`, which is also the rule list of the bundle written from it.
 
 ## Releases
 

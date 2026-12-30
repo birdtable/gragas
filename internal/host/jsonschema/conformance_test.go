@@ -9,7 +9,6 @@ import (
 	"maps"
 	"os"
 	"path"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -84,25 +83,13 @@ func (s *second) caseSchema(name string) (*jsonschema.Schema, error) {
 	return got, err
 }
 
-var fencedBlock = regexp.MustCompile("(?ms)^```gragas\n(.*?)^```")
-
 // documentsOf are the documents of the file at name: each line of JSON Lines,
-// each fenced block of a guide, or the one YAML or JSON document.
-func documentsOf(name string, data []byte) ([][]byte, error) {
-	switch path.Ext(name) {
-	case ".jsonl":
-		return slices.Collect(bytes.SplitSeq(bytes.TrimSpace(data), []byte("\n"))), nil
-	case ".md":
-		var out [][]byte
-		for _, m := range fencedBlock.FindAllSubmatch(data, -1) {
-			out = append(out, m[1])
-		}
-		if len(out) == 0 {
-			return nil, errors.New("the guide has no fenced block")
-		}
-		return out, nil
+// or the one YAML or JSON document.
+func documentsOf(name string, data []byte) [][]byte {
+	if path.Ext(name) == ".jsonl" {
+		return slices.Collect(bytes.SplitSeq(bytes.TrimSpace(data), []byte("\n")))
 	}
-	return [][]byte{data}, nil
+	return [][]byte{data}
 }
 
 func decoded(doc []byte) (any, error) {
@@ -162,10 +149,7 @@ func (s *second) held(name string, schema *jsonschema.Schema) ([]string, error) 
 	if err != nil {
 		return nil, err
 	}
-	docs, err := documentsOf(name, data)
-	if err != nil {
-		return nil, err
-	}
+	docs := documentsOf(name, data)
 	refused := map[string]bool{}
 	for _, doc := range docs {
 		v, err := decoded(doc)
@@ -299,7 +283,7 @@ func (s *second) unlisted(cases []suiteCase) ([]string, error) {
 func referredOnly() map[string]string {
 	return map[string]string{
 		"defs.schema.json": "shapes the other schemas use by name",
-		"rule.schema.json": "a rule stands inside a rules file or a block, never alone",
+		"rule.schema.json": "the rule as gragas holds it, which no file is written in",
 	}
 }
 
@@ -503,10 +487,10 @@ func TestEverySchemaHasAValidAndARefusedCase(t *testing.T) {
 		t.Error(p)
 	}
 	without := slices.DeleteFunc(slices.Clone(cases), func(c suiteCase) bool {
-		return c.Expect == "refused" && path.Base(c.Schema) == "checker.schema.json"
+		return c.Expect == "refused" && path.Base(c.Schema) == "terms.schema.json"
 	})
 	got, err := s.uncased(without)
-	if want := []string{"checker.schema.json: no refused case"}; err != nil || !slices.Equal(got, want) {
+	if want := []string{"terms.schema.json: no refused case"}; err != nil || !slices.Equal(got, want) {
 		t.Errorf("said %q (%v), want %q", got, err, want)
 	}
 }

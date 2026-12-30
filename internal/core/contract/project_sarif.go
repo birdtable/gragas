@@ -36,6 +36,8 @@ func projectText(k model.GateKind) string {
 		return "A baseline still counts something past its zero-by"
 	case model.GateBaselineGrown:
 		return "A baseline's count is above the one the merge base holds"
+	case model.GateBaselineNoTicket:
+		return "A baseline still counts something and names no ticket"
 	case model.GateNoBuildInstalled:
 		return "The project has a lock and no installed build of the release, so no installed file was held to the lock"
 	case model.GatePackageNotTaken:
@@ -45,7 +47,7 @@ func projectText(k model.GateKind) string {
 	case model.GatePlacedOutOfDate:
 		return "A placed file is as gragas placed it, and the lock's release would now write another"
 	case model.GateNotJudged:
-		return "A setting of a tool's config is not judged: it differs from the rulebook's in no known direction, or it was not read whole"
+		return "A rule that nothing judged, or a setting of a tool's config that is not judged: it differs from the rulebook's in no known direction or was not read whole"
 	case model.GateUnreadRecord:
 		return "A waivers or baselines file of an earlier gragas is no longer read"
 	case model.GateProjectCheckMissing:

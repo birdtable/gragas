@@ -99,6 +99,9 @@ read; a file the reader's parser cannot read is not checked, never passed) and t
   no-config   the tool takes no config file: the row names no file, and check
               says of its rules that there is nothing to compare, as not
               checked, never as held
+              Where the pinned release holds a plugin of the tool that
+              reads its settings, from the file it places or from a config
+              it names, the plugin judges and the row does not
 An os-files or os-boundary row may hold slots, the keys of the config's
 lists of files that only a project of the kind slot_kind spares, and gives
 both or neither: os-files finds a spared one when no unit declares the kind,

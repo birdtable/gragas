@@ -1,0 +1,7 @@
+kind: Added
+body: >-
+  A recorded run may show how a project chose its tests. Twelve judges read the record: among them that a tier ran what
+  was chosen or everything, that no unit ran twice on one tree, that each skipped unit names its tree and its reason,
+  that releases ran in full often enough, that a change to the selector chooses every test, that a reused unit has a key
+  that computes again, and that a reused page receipt covers what still stands.
+time: 2026-12-24T07:32:15Z

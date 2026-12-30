@@ -1,0 +1,8 @@
+kind: Added
+body: >-
+    `gragas upgrade` also moves the projects in folders below the one it runs
+    in, where their pins name the same rulebook and the same source. It is one
+    plan and one yes, and each project gets its own line in its own history.
+    The plan names each project it leaves alone, and why. If one is refused,
+    nothing is written in any of them.
+time: 2026-12-30T15:45:00Z

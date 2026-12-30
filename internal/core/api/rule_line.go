@@ -204,6 +204,9 @@ func lineForm(name string, line []byte) (form []byte, edited bool) {
 		if err != nil {
 			return nil, true
 		}
+		if changesNumber(line, written) {
+			return nil, true
+		}
 		return written, true
 	}
 	r, err := readRuleLine(line)

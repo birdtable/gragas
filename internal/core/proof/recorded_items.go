@@ -1,6 +1,10 @@
 package proof
 
-import "github.com/birdtable/gragas/internal/model"
+import (
+	"slices"
+
+	"github.com/birdtable/gragas/internal/model"
+)
 
 // keyKind is the kind of value a key of the record holds.
 type keyKind int
@@ -13,6 +17,8 @@ const (
 	listKind
 	// numberKind is a whole number written as text.
 	numberKind
+	// dateKind is a day of the calendar in UTC, 2030-01-02.
+	dateKind
 )
 
 // recordKey is one key of an object of the record: its kind, whether it may be left out, the closed list of its
@@ -24,6 +30,7 @@ type recordKey struct {
 	words []string
 	only  *keyValue
 	most  int
+	form  *valueForm
 }
 
 // keyValue is a key and the value it has.
@@ -37,6 +44,7 @@ func wholeKey() recordKey  { return recordKey{kind: wholeKind} }
 func flagKey() recordKey   { return recordKey{kind: flagKind} }
 func digestKey() recordKey { return recordKey{kind: digestKind} }
 func listKey() recordKey   { return recordKey{kind: listKind} }
+func dateKey() recordKey   { return recordKey{kind: dateKind} }
 
 func mayKey(f recordKey) recordKey { f.may = true; return f }
 
@@ -82,35 +90,38 @@ type itemRow struct {
 
 // itemRows is every item of the form, a closed list.
 func itemRows() []itemRow {
-	return []itemRow{
+	return append([]itemRow{
 		{"check", false, "", "", map[string]recordKey{
 			"id": textKey(), "tier": wordKey("fast", "land", "full", "release"), "scope": wordKey("whole", "selected"),
 			"result": wordKey("pass", "fail", "cancelled", "skipped", "not_applicable"), "inputs": wholeKey(),
 			"why":    mayKey(wordKey("reach", "changed", "global", "unplaced")),
 			"system": mayKey(wordKey("linux", "darwin", "windows")), "build": mayKey(textKey()),
+			"needs": mayKey(wordKey("linux", "darwin", "windows")), "ended": mayKey(momentKey()),
+			"browser": mayKey(flagKey()),
 		}},
-		{"base", true, "", "", map[string]recordKey{"ref": textKey(), "planned": textKey(), "tip": textKey()}},
-		{"plan", true, "", "", map[string]recordKey{"changes": listKey(), "rules": digestKey(), "result": textKey(), "hash": digestKey()}},
+		{"base", true, "", "", map[string]recordKey{"ref": textKey(), "planned": textKey(), "tip": textKey(), "merge_base": mayKey(textKey())}},
+		{"plan", true, "", "", map[string]recordKey{"changes": listKey(), "rules": digestKey(), "result": textKey(), "hash": digestKey(), "head": mayKey(textKey())}},
 		{"train", true, "", "", map[string]recordKey{
 			"members": listKey(), "tree": textKey(), "since_full": mayKey(wholeKey()), "gated_alone": mayKey(listKey()),
 		}},
 		{"conflict", false, "", "", map[string]recordKey{
 			"path": textKey(), "owner": wordKey("generator", "hand"), "by": wordKey("regenerated", "builder", "lander"),
+			"rechecked": mayKey(flagKey()),
 		}},
-		{"review", false, "", "", map[string]recordKey{"by": textKey(), "head": textKey(), "word": textKey(), "paths": listKey()}},
-		{"reaches", false, "", "", map[string]recordKey{"what": textKey()}},
-		{"protected", false, "", "", map[string]recordKey{"what": textKey()}},
-		{"build", false, "", "", map[string]recordKey{"dir": textKey(), "digest": digestKey()}},
+		{"review", false, "", "", reviewKeys()},
+		{"reaches", false, "", "", map[string]recordKey{"what": textKey(), "named": mayKey(flagKey())}},
+		{"protected", false, "", "", map[string]recordKey{"what": filledKey(), "reviewers": mayKey(wholeKey())}},
+		{"build", false, "", "", map[string]recordKey{"dir": filledKey(), "digest": digestKey()}},
 		{"artifact", false, "", "", map[string]recordKey{
 			"name": textKey(), "digest": digestKey(), "tree": mayKey(textKey()), "toolchain": mayKey(textKey()),
-			"scanned": mayKey(flagKey()),
+			"scanned": mayKey(flagKey()), "dirty": mayKey(flagKey()),
 		}},
-		{"tag", true, "", "", map[string]recordKey{"name": textKey(), "tree": textKey(), "cites": textKey()}},
+		{"tag", true, "", "", map[string]recordKey{"name": textKey(), "tree": textKey(), "cites": filledKey()}},
 		{"cited", false, "", "", withHosted(map[string]recordKey{
-			"id": textKey(), "tree": textKey(), "result": wordKey("pass", "fail", "cancelled"),
+			"id": filledKey(), "tree": textKey(), "result": wordKey("pass", "fail", "cancelled"),
 		})},
 		{"probe", false, "", "test", map[string]recordKey{
-			"from": wordKey("own", "same-site", "other"), "method": textKey(), "route": textKey(), "status": wholeKey(),
+			"from": wordKey("own", "same-site", "other"), "method": methodKey(), "route": routeKey(), "status": wholeKey(),
 		}},
 		{commandItem, false, "", "test", commandKeys()},
 		{"before", true, "", "test", map[string]recordKey{"state": digestKey()}},
@@ -163,7 +174,7 @@ func itemRows() []itemRow {
 		{"restored", true, "store", "test", map[string]recordKey{
 			"store": textKey(), "rows": wholeKey(), "integrity": wordKey("ok", "faults", "not-run"),
 		}},
-	}
+	}, slices.Concat(browserItems(), browserMoreItems(), supplyItems(), selectItems(), contractItems(), mustItems(), daemonItems(), shownItems(), faultItems(), answerItems(), plantedItems(), refusedItems(), liveItems(), landItems(), workItems(), landedItems())...)
 }
 
 // writeOutcome is what a write on a version answered.

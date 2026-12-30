@@ -28,8 +28,8 @@ func TestOnePlaceHoldsAtMostItsBoundOfTexts(t *testing.T) {
 	}{
 		"texts at the bound":   {list(maxPlaceItems), ""},
 		"texts past it":        {list(maxPlaceItems + 1), "its list is empty or too long"},
-		"groups at the bound":  {groups(maxPlaceItems), ""},
-		"groups past it":       {groups(maxPlaceItems + 1), "its groups are too many or none"},
+		"groups at the bound":  {groups(maxPlaceGroups), ""},
+		"groups past it":       {groups(maxPlaceGroups + 1), "its groups are too many or none"},
 		"a group's past it":    {map[string]any{"g": list(maxPlaceItems + 1)}, "its list is empty or too long"},
 		"a group's at the cap": {map[string]any{"g": list(maxPlaceItems)}, ""},
 	} {

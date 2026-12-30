@@ -45,8 +45,14 @@ func (l *laterRead) ReadWithin(root model.Root, p string, limit int64, names por
 // the releases cache of w.
 func fetchedInto(t *testing.T, w *porttest.World, sum string) {
 	t.Helper()
+	fetchedFrom(t, w, upFrom, sum)
+}
+
+// fetchedFrom is fetchedInto for the release of source.
+func fetchedFrom(t *testing.T, w *porttest.World, source, sum string) {
+	t.Helper()
 	p := w.Ports()
-	want := release.Want{Source: upFrom, Version: "1.0.0", ContentHash: sum}
+	want := release.Want{Source: source, Version: "1.0.0", ContentHash: sum}
 	if _, err := release.Fetch(t.Context(), port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, releasesCache, want, nil); err != nil {
 		t.Fatalf("Fetch the release: %v", err)
 	}
@@ -89,7 +95,7 @@ func counting(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*coreapi.Chan
 	ask.Files.Baselines = ".gragas/baselines.json"
 	return coreapi.Baseline(t.Context(), p, model.ChangeAsk{Command: "gragas baseline", Applies: "gragas baseline --apply", Who: testWho, Run: "run-1"},
 		coreapi.LedgerAsk{Start: upRepo, PinFile: pinFile, Project: ask},
-		model.CountBaseline{ID: "old-errors", Rule: "std.errors.2", Tool: "standin", Count: 3, Counted: true, Owner: "team-a", ZeroBy: "2027-01-01"})
+		model.CountBaseline{ID: "old-errors", Rule: "std.errors.2", Tool: "standin", Count: 3, Counted: true, Owner: "team-a", ZeroBy: "2027-01-01", Ticket: "acme/api#12"})
 }
 
 // TestAReleaseRefusedInThePlanIsToldFromAFault: each plan command reads its

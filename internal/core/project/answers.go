@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pathglob"
 )
 
 // The verdicts as the rows of the project's tables name them.
@@ -36,7 +37,8 @@ type AnswerGlobRow struct {
 	Exemption bool   `json:"is_exemption"`
 }
 
-// A GlobFileRow is a row of glob_files: a file a glob of rule_globs reaches.
+// A GlobFileRow is a row of glob_files: a file that a glob of rule_globs, or a
+// pattern of a rule's files, reaches.
 type GlobFileRow struct {
 	Glob string `json:"pattern"`
 	Path string `json:"path"`
@@ -66,6 +68,29 @@ func Answered(rules []model.Rule, folder string, pkgs []Package, scopeOf func(ta
 	for _, g := range named {
 		for _, f := range rows.Files {
 			if reaches([]string{g}, path.Join(folder, f.Path), match) {
+				rows.GlobFiles = append(rows.GlobFiles, GlobFileRow{Glob: g, Path: f.Path})
+			}
+		}
+	}
+	return rows
+}
+
+// PatternFiles adds to the glob files of rows, which Answered made, those each
+// of patterns reaches: the patterns of the rules' own files, each once, matched
+// as Answered matches a glob. One outside the grammar reaches every file, so
+// that a review asks a rule too many and never one too few.
+func PatternFiles(patterns []string, folder string, rows Rows, match Glob) Rows {
+	held := map[string]bool{}
+	for _, g := range rows.Globs {
+		held[g.Glob] = true
+	}
+	for _, g := range patterns {
+		_, unread := pathglob.Parse(g)
+		if held[g] && unread == nil {
+			continue
+		}
+		for _, f := range rows.Files {
+			if unread != nil || reaches([]string{g}, path.Join(folder, f.Path), match) {
 				rows.GlobFiles = append(rows.GlobFiles, GlobFileRow{Glob: g, Path: f.Path})
 			}
 		}

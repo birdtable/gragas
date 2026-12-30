@@ -220,6 +220,9 @@ type Presets interface {
 	// Preset plans the write of every tool's preset from the rulebook's
 	// bindings; with check it compares and writes nothing.
 	Preset(ctx context.Context, cmd Cmd, check bool) int
+	// WouldChange shows what preset or upgrade would change and writes
+	// nothing.
+	WouldChange(ctx context.Context, cmd Cmd) int
 	// Prove runs the pairs of the rulebook's bindings at the path each
 	// declares and writes the proof grid: the dry run shows the cases and the
 	// file, --apply runs them and writes it, and the show mode prints the last

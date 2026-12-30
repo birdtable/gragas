@@ -3,6 +3,7 @@ package proof_test
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -30,11 +31,7 @@ func recordText(j side) string {
 // recordFor is that record, read.
 func recordFor(t *testing.T, j side) *proof.Record {
 	t.Helper()
-	r, err := proof.ReadRecord("acme", []byte(recordText(j)))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return r
+	return readRun(t, recordText(j), j.written)
 }
 
 // wrote is a command that wrote the named outputs.
@@ -50,7 +47,7 @@ func wrote(exit int64, tool string, args []string, outputs ...string) proof.Reco
 func heldRun(t *testing.T, j side) (proof.OpenedRun, proof.RecordedAsk) {
 	t.Helper()
 	run := &proof.RecordedRun{Tree: madeOf(), OS: "linux", Commands: []proof.RecordedCommand{
-		wrote(0, "npm", []string{"run", "prove"}, "record.jsonl"),
+		wrote(0, "npm", []string{"run", "prove"}, append(slices.Sorted(maps.Keys(j.written)), "record.jsonl")...),
 	}}
 	return proof.OpenedRun{Name: "acme", Run: run, Record: recordFor(t, j)}, proof.RecordedAsk{
 		Judge: j.judge, Words: []string{"npm", "run", "prove"}, Commit: madeAt(), Tree: madeOf(), Beside: new(int), Facts: j.facts,
@@ -259,7 +256,8 @@ func TestARecordedJudgeUsesItsNames(t *testing.T) {
 	t.Parallel()
 	want := map[string][]string{
 		"schema": {"migrations", "queries"}, "store-port": {"floors"}, "crash-restart": {"workload"}, "restore": {"minimums"},
-		"design-parts": {"design"}, "one-folder": {"folder"},
+		"design-parts": {"design"}, "one-folder": {"folder"}, "reconnect": {"longest_wait_millis"}, "request-budget": {"request_budgets"},
+		"field-vitals": {"days_old", "factors", "source"}, "dependency-health": {"private"}, "module-lag": {"shared"}, "separable-link": {"forbidden"},
 	}
 	for _, j := range proof.RecordedJudges() {
 		if got, ok := proof.RecordedUses(j.Name); !ok || !slices.Equal(got, want[j.Name]) {

@@ -1,6 +1,7 @@
 package project_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -40,12 +41,13 @@ func TestAppliesReadsTheScopeThenTheExemptions(t *testing.T) {
 		scope project.Scope
 		dir   string
 		want  project.Verdict
-		kind  string
+		kind  string // the kinds, joined by a comma
 	}{
 		{"a cli shares a kind of the scope", errors4(), scope("cli"), "pkg-cli", project.InScope, ""},
 		{"any one shared kind holds", errors4(), scope("web-app", "daemon"), "", project.InScope, ""},
 		{"no shared kind is out of scope", errors4(), scope("web-app"), "", project.OutOfScope, ""},
-		{"a library is lifted by its kind", errors4(), scope("cli", "library"), "pkg-lib", project.Exempt, "library"},
+		{"a library is lifted by its kind", model.Rule{ID: "go.errors.4", Exemptions: errors4().Exemptions}, scope("library"), "pkg-lib", project.Exempt, "library"},
+		{"one declared kind of two is named", errors4(), scope("cli", "library"), "pkg-lib", project.InScope, ""},
 		{"an exemption of a kind not declared lifts nothing", model.Rule{ID: "go.errors.4", Scope: errors4().Scope,
 			Exemptions: []model.Exemption{{Kinds: []string{"daemon"}, Reason: "wrong kind"}}}, scope("cli", "library"), "pkg-lib", project.InScope, ""},
 		{"a scope with no kinds leaves a rule of a kind undecided", errors4(), scope(), "", project.Undecided, ""},
@@ -64,11 +66,55 @@ func TestAppliesReadsTheScopeThenTheExemptions(t *testing.T) {
 		if c.dir != "" {
 			got.Verdict = got.File(c.dir+"/x.go", glob)
 		}
-		if got.Verdict != c.want || got.Kind != c.kind {
+		if got.Verdict != c.want || strings.Join(got.Kinds, ",") != c.kind {
 			t.Errorf("%s: got %+v, want verdict %d kind %q", c.name, got, c.want, c.kind)
 		}
 		if c.want == project.Exempt && got.By.Reason == "" && len(got.Except) == 0 {
 			t.Errorf("%s: an exemption with no reason: %+v", c.name, got)
+		}
+	}
+}
+
+// TestAnExemptionByKindLiftsOnlyWhereEveryDeclaredKindIsCovered: a folder of
+// two kinds keeps a rule that one of them needs. A kind is covered by itself or
+// by a kind it implies, and an implied kind is never taken for a declared one.
+func TestAnExemptionByKindLiftsOnlyWhereEveryDeclaredKindIsCovered(t *testing.T) {
+	t.Parallel()
+	imp := project.Implications{"kind:daemon": {"kind:service"}, "mark:quiet": {"kind:daemon"}}
+	rule := func(paths []string, kinds ...string) model.Rule {
+		return model.Rule{ID: "go.x.1", Exemptions: []model.Exemption{{Kinds: kinds, Paths: paths, Reason: "r"}}}
+	}
+	tools := []string{"tools/*"}
+	cases := []struct {
+		name     string
+		rule     model.Rule
+		declared []string
+		want     project.Verdict
+		kinds    string
+	}{
+		{"two kinds, one named", rule(nil, "cli"), []string{"kind:cli", "kind:web-app"}, project.InScope, ""},
+		{"two kinds, the other named", rule(nil, "web-app"), []string{"kind:cli", "kind:web-app"}, project.InScope, ""},
+		{"two kinds, both named", rule(nil, "cli", "web-app"), []string{"kind:cli", "kind:web-app"}, project.Exempt, "cli,web-app"},
+		{"by paths, one named", rule(tools, "cli"), []string{"kind:cli", "kind:web-app"}, project.InScope, ""},
+		{"by paths, both named", rule(tools, "cli", "web-app"), []string{"kind:cli", "kind:web-app"}, project.Exempt, ""},
+		{"a kind that implies another, itself named", rule(nil, "daemon"), []string{"kind:daemon"}, project.Exempt, "daemon"},
+		{"a kind that implies another, the implied one named", rule(nil, "service"), []string{"kind:daemon"}, project.Exempt, "daemon"},
+		{"an implied kind covers only the one that implies it", rule(nil, "service"), []string{"kind:daemon", "kind:cli"}, project.InScope, ""},
+		{"a kind declared and implied stays declared", rule(nil, "daemon"), []string{"kind:daemon", "kind:service"}, project.InScope, ""},
+		{"kinds that only a tag implies", rule(nil, "daemon"), []string{"mark:quiet"}, project.Exempt, "daemon"},
+		{"no kind declared", rule(nil, "cli"), nil, project.Undecided, ""},
+	}
+	for _, c := range cases {
+		// implied once, and twice: the second time takes no implied kind for a declared one
+		once := project.ScopeFrom(append([]string{"part:go"}, c.declared...)).Implying(imp)
+		for _, scope := range []project.Scope{once, once.Implying(imp)} {
+			got := scope.Applies(c.rule)
+			if got.Verdict == project.InScope {
+				got.Verdict = got.File("tools/x.go", glob)
+			}
+			if got.Verdict != c.want || strings.Join(got.Kinds, ",") != c.kinds {
+				t.Errorf("%s: got %+v, want verdict %d kinds %q", c.name, got, c.want, c.kinds)
+			}
 		}
 	}
 }

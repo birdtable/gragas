@@ -53,7 +53,7 @@ func TestTheListNamesEachWayARuleStandsOnceWithItsReason(t *testing.T) {
 		standinBoundProviding(t, s, `"entries", "build", "compare"`)
 	}, waitingBound)
 	if !standinRuns(t, dir, env) {
-		ends(t, "with no block", run(t, dir, env, "check", "--list"), 4, "standin rules were not checked")
+		ends(t, "with no block", run(t, dir, env, "check", "--list"), 4, "standin: 2 bindings not judged")
 		return
 	}
 	pin := read(t, dir, filepath.Join(".gragas", "pin.json"))

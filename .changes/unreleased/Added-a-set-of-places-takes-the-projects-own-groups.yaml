@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A set of places that the rulebook marks `own_groups` takes groups of the project's own naming, such as a library's, up to 1024, and a binding can fill an option or a key with the whole set, group to paths. `gragas init --places` says which groups are the project's own, so a misspelt name is seen. A rulebook that uses it names `min_engine` as this release or later.
+time: 2026-12-30T16:45:00Z

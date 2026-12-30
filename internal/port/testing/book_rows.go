@@ -26,7 +26,7 @@ func emptyBook() bookTables {
 	t := bookTables{}
 	for name, columns := range map[string]string{
 		"rules": "rule_id statement strength status origin replaced_by_rule_id review_by zero_by", "reasoning": "rule_id definition decision",
-		"pros": "rule_id n pro", "cons": "rule_id n con", "tags": "rule_id tag_id dimension_id",
+		"files": "rule_id n file", "pros": "rule_id n pro", "cons": "rule_id n con", "tags": "rule_id tag_id dimension_id",
 		"relations": "rule_id related_rule_id relation", "sources": "rule_id source_id backs location says", "standing": "rule_id standing",
 		"pairs":    "rule_id number target",
 		"bindings": "rule_id tool_id target entry entry_value options severity reason misses fills shown_by rung run_point remedy pair pair_path tightens checker owner n",
@@ -41,7 +41,7 @@ func emptyBook() bookTables {
 		"handPresetTool": "tool_id", "toolParts": "tool_id part", "dimensions": "dimension_id description when_missing",
 		"signs": "dimension_id tag_id pattern name", "values": "tag_id dimension_id description name", "implies": "tag_id related_tag_id", "ruleFile": "n dimension_id",
 		"checkers": checkerColumns,
-		"places":   "place_id shape line example exempts one",
+		"places":   "place_id shape line example exempts one own_groups",
 	} {
 		t[name] = model.StoreRows{Columns: strings.Fields(columns)}
 	}
@@ -71,6 +71,9 @@ func (t bookTables) rule(r model.Rule) {
 	id := string(r.ID)
 	t.add("rules", id, r.Statement, string(r.Strength), string(r.Status), string(r.Origin), nullable(string(r.ReplacedBy)), nullable(r.ReviewBy), nullable(r.ZeroBy))
 	t.add("standing", id, r.Standing)
+	for i, f := range r.Files {
+		t.add("files", id, int64(i+1), f)
+	}
 	if w := r.Reasoning; w != nil {
 		t.add("reasoning", id, nullable(w.Definition), nullable(w.Decision))
 		for i, p := range w.Pros {

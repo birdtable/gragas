@@ -266,8 +266,11 @@ const mayHaveLeft = "may have left a process of its tree running when it exited"
 // adapter's words, with the path and a fix that works: one that holds =, on
 // every system, and on Windows a batch file or a file that is not a program,
 // which go-proc says by proc.ErrBatch and proc.ErrNotProgram,
-// so no system's rules are kept here. The path is the find's, absolute and with
-// its links followed, so go-proc's other refusals of a path never come here.
+// so no system's rules are kept here. A program that is not there is said so:
+// go-proc says it by proc.ErrNotStarted and fs.ErrNotExist, and on Windows
+// no longer by proc.ErrNotProgram or proc.ErrBatch. The path is the find's,
+// absolute and with its links followed, so go-proc's other refusals of a path
+// never come here.
 // Any other refusal
 // is go-proc's of the run's set-up or of its memory limit, which every
 // level holds, so no setting of the tool's fixes it and it is reported.
@@ -279,6 +282,9 @@ func startRefused(l launch, err error) error {
 	}
 	const programFix = " itself, an .exe, under tool-paths in the settings file or in the tools file; a tool installed only as a .cmd shim, as npm installs each node tool, has none and cannot be run here"
 	switch {
+	case errors.Is(err, proc.ErrNotStarted) && errors.Is(err, fs.ErrNotExist):
+		return refused(at+" is not started: no file is there, or the folder it was to run in is gone",
+			"install "+l.name+" again, or name where its program file is under tool-paths in the settings file or in the tools file")
 	case errors.Is(err, proc.ErrBatch):
 		return refused(at+" is not started: it is a batch file, which Windows runs through cmd.exe, and cmd.exe reads its arguments by rules of its own, by which an argument can run a second command, so go-proc starts no batch file",
 			"name the program file of "+l.name+programFix)

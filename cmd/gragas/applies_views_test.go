@@ -281,6 +281,8 @@ func TestTheViewsSayWhatCheckSaysOfWhereARuleApplies(t *testing.T) {
 		{name: "a folder with no kind, a scope by kind", rule: rule("go.a.7", &model.RuleScope{Kinds: []string{"library"}})},
 		{name: "a folder with no kind, an exemption by kind", rule: rule("go.a.8", nil, byKind("tool", "library"))},
 		{name: "a scope by kind and an exemption by kind", rule: rule("go.a.9", &model.RuleScope{Kinds: []string{"tool", "library"}}, byKind("library"))},
+		{name: "an exemption naming both kinds of a folder", rule: rule("go.a.13", nil, byKind("tool", "library"))},
+		{name: "an exemption naming one kind of a folder", rule: rule("go.a.14", nil, byKind("tool"))},
 		{name: "no scope, exempt by path", rule: rule("go.a.10", nil, byPath("gen/**"))},
 		{name: "a scope by path, exempt by path", rule: rule("go.a.11", &model.RuleScope{Paths: []string{"lib/**"}}, byPath("lib/gen/**"))},
 		{name: "a scope by path, exempt by kind", rule: rule("go.a.12", &model.RuleScope{Paths: []string{"gen/**", "bare/**"}}, byKind("tool"))},
@@ -312,8 +314,17 @@ func TestAnExemptionByPathLiftsTheFilesItMatches(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			r := appliesRule{name: c.name, rule: model.Rule{ID: "go.a.1", Scope: c.scope, Exemptions: []model.Exemption{{Paths: []string{c.glob}}}}}
-			heldToCheck(t, []appliesRule{r}, c.packages, []string{"main.go", "gen/a.gen.ts"})
+			// the same by paths alone, and with a kind of the folder's two, and with both
+			for _, kinds := range [][]string{nil, {"tool"}, {"tool", "library"}} {
+				packages := slices.Clone(c.packages)
+				for i := range packages {
+					if kinds != nil {
+						packages[i].kinds = []string{"tool", "library"}
+					}
+				}
+				r := appliesRule{name: c.name, rule: model.Rule{ID: "go.a.1", Scope: c.scope, Exemptions: []model.Exemption{{Paths: []string{c.glob}, Kinds: kinds}}}}
+				heldToCheck(t, []appliesRule{r}, packages, []string{"main.go", "gen/a.gen.ts"})
+			}
 		})
 	}
 }

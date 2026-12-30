@@ -684,6 +684,7 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 		{"a share without -race", "-- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            {{.GRAGAS_CMD}}", "-- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            {{.GRAGAS_CMD}}"},
 		{"a package left out of every share", apartPackages, apartPackages + " ./internal/core"},
 		{"the tests part's share at test-uncached's time", apartPackages + ")\n        timeout: " + apartTimeout, apartPackages + ")\n        timeout: 30m"},
+		{"the open lists left out of the checks part", "      - task: open-lists\n        timeout: 1m\n      # A red step", "      # A red step"},
 		{"the heavy part left out", "      - task: test-heavy\n\n  release-checks-part:", "\n  release-checks-part:"},
 		{"a member in two parts", testsMembers, testsMembers + "      - task: names\n"},
 		{"a task only the checks part runs", checksMembers, checksMembers + "      - task: lint-extra\n"},
@@ -701,6 +702,13 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 	}
 }
 
+// targetSection is the lines of one target of the Taskfile, up to the blank line that ends it.
+func targetSection(taskfile, name string) string {
+	_, section, _ := strings.Cut(taskfile, "\n  "+name+":\n")
+	section, _, _ = strings.Cut(section, "\n\n")
+	return section + "\n"
+}
+
 // wholeScanProblems is what is wrong with the way from the night to the scan of the whole history: the nightly's Linux row
 // ci-release-secrets, the script it runs, the part that script runs and secrets-full in it; and a person's release, through
 // release-body to the same member.
@@ -710,7 +718,7 @@ func wholeScanProblems(t *testing.T, workflow, taskfile, script string) []string
 	if !slices.ContainsFunc(nightlyEntries(t, workflow), func(e extraCheck) bool { return e.Task == "ci-release-secrets" && len(e.Systems) == 0 }) {
 		out = append(out, "the nightly has no extra check ci-release-secrets on Linux")
 	}
-	if !strings.Contains(taskfile, "sh gate/ci-release.sh {{.TASK_EXE}} secrets CALL_LIMIT=") {
+	if !strings.Contains(targetSection(taskfile, "ci-release-secrets"), "sh gate/ci-release.sh {{.TASK_EXE}} secrets CALL_LIMIT=") {
 		out = append(out, "ci-release-secrets does not run gate/ci-release.sh for the scan's part")
 	}
 	if !strings.Contains(script, "  secrets) target=release-secrets-part ;;\n") {
@@ -752,6 +760,7 @@ func TestTheNightScansTheWholeHistoryOnLinux(t *testing.T) {
 		{"ci-release-secrets runs the checks part", workflow, cut(taskfile, "{{.TASK_EXE}} secrets CALL_LIMIT=", "{{.TASK_EXE}} checks CALL_LIMIT="), script},
 		{"the script runs another part for the scan", workflow, taskfile, cut(script, "secrets) target=release-secrets-part ;;", "secrets) target=release-checks-part ;;")},
 		{"the scan's part runs no scan", workflow, cut(taskfile, "      - task: secrets-full\n\n", "\n"), script},
+		{"the scan's script run by another target", workflow, cut(taskfile, "\n  ci-release-secrets:\n", "\n  ci-release-other:\n"), script},
 		{"release runs no release-body", workflow, cut(taskfile, "-- {{.TASK_EXE}} release-body --force ", "-- {{.TASK_EXE}} release-checks-part --force "), script},
 		{"secrets-full left out of the members", workflow, cut(taskfile, "      - task: secrets-full\n      - task: pty\n", "      - task: pty\n"), script},
 	} {
@@ -777,7 +786,7 @@ func tryProblems(entries []extraCheck, taskfile, script string) []string {
 	if rows != 1 {
 		out = append(out, "the nightly has no one extra check ci-try-empty, on Linux alone, of 45 minutes")
 	}
-	if !strings.Contains(taskfile, "      - cmd: sh gate/ci-try-empty.sh\n") {
+	if !strings.Contains(targetSection(taskfile, "ci-try-empty"), "      - cmd: sh gate/ci-try-empty.sh\n") {
 		out = append(out, "ci-try-empty does not run gate/ci-try-empty.sh")
 	}
 	guard := strings.Index(script, "[ \"${RUNNER_ENVIRONMENT:-}\" != github-hosted ]; then\n")
@@ -823,6 +832,7 @@ func TestTheNightTriesTheCommitInEmptyProjects(t *testing.T) {
 		{"the row gone", cut(workflow, `{"task": "ci-try-empty"`, `{"task": "ci-try-gone"`), taskfile, script},
 		{"the row on every system", cut(workflow, `{"task": "ci-try-empty", `, `{"task": "ci-try-empty", "systems": ["ubuntu-latest", "macos-latest"], `), taskfile, script},
 		{"the target runs nothing", workflow, cut(taskfile, "cmd: sh gate/ci-try-empty.sh\n", "cmd: echo\n"), script},
+		{"the script run by another target", workflow, cut(taskfile, "\n  ci-try-empty:\n", "\n  ci-try-other:\n"), script},
 		{"a self-hosted runner let in", workflow, taskfile, cut(script, "!= github-hosted ]", "= none ]")},
 		{"the refusal does not end it", workflow, taskfile, cut(script, "  exit 1\nfi", "fi")},
 		{"the rulebook by a branch", workflow, taskfile, cut(script, "\nrulebook=", "\nrulebook=main #")},
@@ -907,7 +917,7 @@ func refusedProblems(entries []extraCheck, taskfile, task, scriptPath, script st
 	if rows != 1 {
 		out = append(out, "the nightly has no one extra check "+task+" of 30 minutes on "+strings.Join(systems, " and "))
 	}
-	if !strings.Contains(taskfile, "      - cmd: bash "+scriptPath+"\n") {
+	if !strings.Contains(targetSection(taskfile, task), "      - cmd: bash "+scriptPath+"\n") {
 		out = append(out, task+" does not run "+scriptPath)
 	}
 	guard := strings.Index(script, "\n[ \"${GITHUB_ACTIONS:-}\" = true ] && [ \"${RUNNER_ENVIRONMENT:-}\" = github-hosted ] ||\n  red ")
@@ -947,6 +957,7 @@ func TestTheNightRunsWhereTheCompilerIsRefused(t *testing.T) {
 			{"the row gone", cut(workflow, entry, `{"task": "ci-gone", `), taskfile, script},
 			{"a system gone", cut(workflow, entry+`"systems": ["`+row.systems[0]+`"`, entry+`"systems": ["none"`), taskfile, script},
 			{"the target runs nothing", workflow, cut(taskfile, "cmd: bash "+row.script+"\n", "cmd: echo\n"), script},
+			{"the script run by another target", workflow, cut(taskfile, "\n  "+row.task+":\n", "\n  ci-other:\n"), script},
 			{"a self-hosted runner let in", workflow, taskfile, cut(script, "= github-hosted ]", "!= none ]")},
 		} {
 			if len(problems(plant.wf, plant.tf, plant.sh)) == 0 {

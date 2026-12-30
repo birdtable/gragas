@@ -23,6 +23,15 @@ func wholeLine(with func(*model.HeldRecorded)) *model.HeldRecorded {
 		Workload:   "load/orders.jsonl",
 		Design:     "web/design.json",
 		Folder:     "notes",
+		DaysOld:    30,
+
+		LongestWaitMillis: 30000,
+		Factors:           []string{"phone", "desktop"},
+		Private:           "supply/private.txt",
+		Shared:            "supply/shared.txt",
+		Forbidden:         "arch/forbidden.txt",
+		Source:            "own",
+		RequestBudgets:    []model.RequestBudget{{Page: "jobs", Span: "load", Requests: 4}},
 	}
 	with(r)
 	return r
@@ -52,6 +61,26 @@ func TestARowThatAsksLessOfItsRunIsWeaker(t *testing.T) {
 		"the workload gone":      {func(r *model.HeldRecorded) { r.Workload = "" }, []string{`recorded.workload: "load/orders.jsonl" is gone`}},
 		"the workload replaced":  {func(r *model.HeldRecorded) { r.Workload = "load/one.jsonl" }, []string{`recorded.workload: "load/orders.jsonl" is gone`}},
 		"two things":             {func(r *model.HeldRecorded) { r.Floors, r.Workload = nil, "" }, []string{`recorded.floors: "mysql" is gone`, `recorded.floors: "postgres" is gone`, `recorded.workload: "load/orders.jsonl" is gone`}},
+		"older data":             {func(r *model.HeldRecorded) { r.DaysOld = 31 }, []string{`recorded.days_old was 30 and is 31`}},
+		"the days old gone":      {func(r *model.HeldRecorded) { r.DaysOld = 0 }, []string{`recorded.days_old is gone`}},
+		"a higher budget":        {func(r *model.HeldRecorded) { r.RequestBudgets[0].Requests = 5 }, []string{`recorded.request_budgets: "jobs" in load was 4 and is 5`}},
+		"a budget gone":          {func(r *model.HeldRecorded) { r.RequestBudgets[0].Span = "journey" }, []string{`recorded.request_budgets: "jobs" in load is gone`}},
+		"a lower budget":         {func(r *model.HeldRecorded) { r.RequestBudgets[0].Requests = 3 }, nil},
+		"a longer wait":          {func(r *model.HeldRecorded) { r.LongestWaitMillis = 30001 }, []string{`recorded.longest_wait_millis was 30000 and is 30001`}},
+		"the longest wait gone":  {func(r *model.HeldRecorded) { r.LongestWaitMillis = 0 }, []string{`recorded.longest_wait_millis is gone`}},
+		"a factor gone":          {func(r *model.HeldRecorded) { r.Factors = []string{"desktop"} }, []string{`recorded.factors: "phone" is gone`}},
+		"another source":         {func(r *model.HeldRecorded) { r.Source = "crux" }, []string{`recorded.source: "own" is gone`}},
+		"the source gone":        {func(r *model.HeldRecorded) { r.Source = "" }, []string{`recorded.source: "own" is gone`}},
+		"the private replaced":   {func(r *model.HeldRecorded) { r.Private = "supply/all.txt" }, []string{`recorded.private: "supply/private.txt" is gone`}},
+		"the private gone":       {func(r *model.HeldRecorded) { r.Private = "" }, []string{`recorded.private: "supply/private.txt" is gone`}},
+		"the shared replaced":    {func(r *model.HeldRecorded) { r.Shared = "supply/none.txt" }, []string{`recorded.shared: "supply/shared.txt" is gone`}},
+		"the shared gone":        {func(r *model.HeldRecorded) { r.Shared = "" }, []string{`recorded.shared: "supply/shared.txt" is gone`}},
+		"the forbidden replaced": {func(r *model.HeldRecorded) { r.Forbidden = "arch/none.txt" }, []string{`recorded.forbidden: "arch/forbidden.txt" is gone`}},
+		"the forbidden gone":     {func(r *model.HeldRecorded) { r.Forbidden = "" }, []string{`recorded.forbidden: "arch/forbidden.txt" is gone`}},
+		"newer data":             {func(r *model.HeldRecorded) { r.DaysOld = 29 }, nil},
+		"a shorter wait":         {func(r *model.HeldRecorded) { r.LongestWaitMillis = 29999 }, nil},
+		"factors left out":       {func(r *model.HeldRecorded) { r.Factors = nil }, nil},
+		"factors in an order":    {func(r *model.HeldRecorded) { r.Factors = []string{"desktop", "phone"} }, nil},
 		"nothing changed":        {func(*model.HeldRecorded) {}, nil},
 		"a floor raised":         {func(r *model.HeldRecorded) { r.Floors["postgres"] = 170000 }, nil},
 		"a minimum added":        {func(r *model.HeldRecorded) { r.Minimums["users"] = 1 }, nil},
@@ -66,6 +95,33 @@ func TestARowThatAsksLessOfItsRunIsWeaker(t *testing.T) {
 				want = []project.WeakerRow{{Rule: "a.b.1", Command: "npm run crash", Lost: c.want}}
 			}
 			got := project.WeakerRecorded([]model.HeldCheck{was}, []model.HeldCheck{askingRow("npm run crash", wholeLine(c.with))})
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("got %+v, want %+v", got, want)
+			}
+		})
+	}
+}
+
+// TestAListThatARowNamesForTheFirstTime: a private list passes over what was asked after, and a shared one asks for more.
+//
+// Risk: a project's first private list takes dependencies out of the judging with nobody told.
+func TestAListThatARowNamesForTheFirstTime(t *testing.T) {
+	t.Parallel()
+	none := &model.HeldRecorded{Source: "own"}
+	for name, c := range map[string]struct {
+		now  model.HeldRecorded
+		want []string
+	}{
+		"private": {model.HeldRecorded{Source: "own", Private: "supply/private.txt"}, []string{`recorded.private: "supply/private.txt" is new, and what it lists is no longer asked after`}},
+		"shared":  {model.HeldRecorded{Source: "own", Shared: "supply/shared.txt"}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var want []project.WeakerRow
+			if c.want != nil {
+				want = []project.WeakerRow{{Rule: "a.b.1", Command: "npm run supply", Lost: c.want}}
+			}
+			got := project.WeakerRecorded([]model.HeldCheck{askingRow("npm run supply", none)}, []model.HeldCheck{askingRow("npm run supply", &c.now)})
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("got %+v, want %+v", got, want)
 			}
@@ -96,6 +152,7 @@ func TestARowThatNoLongerAsksForItsRunIsWeaker(t *testing.T) {
 		"the same words":                {was, []model.HeldCheck{askingRow("npm  run crash ", at(160000))}, nil},
 		"a weaker row before its equal": {was, []model.HeldCheck{askingRow("npm run crash", at(150000)), askingRow("npm run crash", at(160000))}, nil},
 		"two weaker rows":               {was, []model.HeldCheck{askingRow("npm run crash", at(150000)), askingRow("npm run crash", nil)}, []string{`recorded.floors: "postgres" was 160000 and is 150000`}},
+		"no factor named, then one":     {askingRow("npm run crash", &model.HeldRecorded{}), []model.HeldCheck{askingRow("npm run crash", &model.HeldRecorded{Factors: []string{"phone"}})}, []string{`recorded.factors: "desktop" is gone`}},
 		"a row that asked for no run":   {askingRow("npm run crash", nil), nil, nil},
 	} {
 		t.Run(name, func(t *testing.T) {

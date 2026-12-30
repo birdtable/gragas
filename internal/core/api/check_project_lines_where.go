@@ -57,8 +57,8 @@ func (c *placedCheck) astray(tool string, l plugin.AddLine, placed string) {
 func belowRoot(folder string) bool { return folder != "" && folder != "." }
 
 // unserved is the end of a build whose tool isn't served where the project
-// lies: its build asks for a line in a config of the project's own, which
-// gragas cannot yet count from a folder.
+// lies: its build asks for a line in a config of the project's own, and the
+// readers file does not say from which folder the tool counts.
 type unserved struct{ why apply.NotReadyError }
 
 func (u *unserved) Error() string { return u.why.Error() }
@@ -69,13 +69,12 @@ func (u *unserved) Unwrap() error { return &u.why }
 // below its repository's root. init's root is the project's own folder, so
 // where that lies is asked of the tree, for every command alike.
 func (o ownSettings) servedIn(tool string, lines []plugin.AddLine) error {
-	if len(lines) == 0 {
+	if len(lines) == 0 || o.folders[tool] != "" {
 		return nil
 	}
-	above, err := project.FolderBelow(o.tree, string(o.root))
+	above, err := o.above()
 	if err != nil {
-		return &apply.NotReadyError{Reason: saidSentence("where the project lies in its repository cannot be told: "+err.Error(), o.say),
-			Hint: "make the folders above the project readable", Advice: true}
+		return err
 	}
 	folder := path.Join(above, o.folder)
 	if !belowRoot(folder) {
@@ -86,6 +85,19 @@ func (o ownSettings) servedIn(tool string, lines []plugin.AddLine) error {
 	next := "there is no line to add for " + o.say(tool) + " in a folder yet: " + rootWay +
 		". That starts anew there, so what a .gragas in this folder has decided is not carried over"
 	return &unserved{apply.NotReadyError{Reason: why, Hint: next, Advice: true}}
+}
+
+// above is where gragas's root lies below its repository's, "" at the top.
+func (o ownSettings) above() (string, error) {
+	above, err := project.FolderBelow(o.tree, string(o.root))
+	if err != nil {
+		return "", &apply.NotReadyError{Reason: saidSentence("where the project lies in its repository cannot be told: "+err.Error(), o.say),
+			Hint: "make the folders above the project readable", Advice: true}
+	}
+	if above == "." {
+		return "", nil
+	}
+	return above, nil
 }
 
 // rulesByFolder are, by package folder, the rules of the entries a build was
@@ -146,7 +158,8 @@ func (c *placedCheck) elsewhere(repo fs.FS, tool, file string, others []string) 
 			continue
 		}
 		if slices.ContainsFunc(names, func(name string) bool { return namedLike(path.Base(at), path.Base(name)) }) {
-			return "; " + plugin.Shown(at) + " may be a config of " + tool + " that loads it"
+			// bare: the row is escaped once, at the end
+			return "; " + at + " may be a config of " + tool + " that loads it"
 		}
 	}
 	return ""

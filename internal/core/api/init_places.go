@@ -46,6 +46,8 @@ type PlacesAsk struct {
 	tags []string
 	// keep takes the weaker lines open to ask.
 	keep *keeping
+	// seen is given each reading a plan is made of, nil but for gragas plan.
+	seen func(projectPlaces)
 }
 
 // PlacesProject is init --places in a project that is pinned: the change that
@@ -107,6 +109,7 @@ func placesSection(book model.Book, was, now map[string]any, files []string, say
 	if err != nil {
 		return model.Section{}, err
 	}
+	_, known := examples(book.Vocabulary.Places)
 	words := map[string]bool{}
 	for _, d := range book.Vocabulary.Places {
 		words[d.ID] = d.Shape == "words"
@@ -124,7 +127,11 @@ func placesSection(book model.Book, was, now map[string]any, files []string, say
 			lines = append(lines, id+": "+said(id, place.Values))
 		case len(place.Groups) > 0:
 			for _, group := range slices.Sorted(maps.Keys(place.Groups)) {
-				lines = append(lines, id+"."+group+": "+said(id, place.Groups[group]))
+				label := id + "." + group
+				if !slices.Contains(known[id], group) {
+					label += ", the project's own"
+				}
+				lines = append(lines, label+": "+said(id, place.Groups[group]))
 			}
 		default:
 			open = append(open, id)

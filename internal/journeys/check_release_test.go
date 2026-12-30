@@ -151,7 +151,7 @@ func TestEveryProjectCommandReadsABuiltRelease(t *testing.T) {
 	ends(t, "waive", run(t, dir, env, "waive", "base.errors.1", "--path", "internal/legacy", "--reason", "the code is moving",
 		"--waiver-owner", "team-a", "--expiry", "2099-12-31", "--apply"), 0, "done")
 	ends(t, "baseline", run(t, dir, env, "baseline", "legacy-errors", "--rule", "base.errors.1", "--tool", "linter",
-		"--count", "12", "--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--apply"), 0, "done")
+		"--count", "12", "--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--ticket", "acme/api#12", "--apply"), 0, "done")
 
 	write(t, dir, "Taskfile.yml", noGateTaskfile)
 	ends(t, "check of the breach", run(t, dir, env, "check"), 1, "tool-config", "base.errors.1")

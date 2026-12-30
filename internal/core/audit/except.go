@@ -109,19 +109,17 @@ func judgeExcepts(in Input, c config, b Binding, e plugin.Entry, res *Result) {
 			continue
 		}
 		where := exceptPaths(x, in.show)
-		reached, why := in.reachesOnce(base, x)
+		reached, why := in.reachesOnce(b.Tool, base, x)
 		switch {
 		case why != "":
 			unjudged(b.Key + " " + where + ": " + why)
 		case w != "" && reached && !b.Off && ownerOf(in, b, base, x) != nil:
 			o := ownerOf(in, b, base, x)
 			res.Given = append(res.Given, say(b.Key+" "+where+" "+w+": given to "+in.show(o.Named)+o.Since))
+		case w != "" && reached && !b.Off && x.On != nil && !*x.On:
+			saysLeftOut(in, c, b, x, offRow{say(b.Key + " " + where + " " + w), where, b.Soft}, res)
 		case w != "" && reached:
-			missing := b.Key + " " + where + " " + w
-			weaker(missing)
-			if _, waived := lookup(in, b.Rule, c.File); !waived && !b.Off && x.On != nil && !*x.On {
-				*in.off = append(*in.off, offRow{say(missing), where, b.Soft})
-			}
+			weaker(b.Key + " " + where + " " + w)
 		case w != "":
 			res.Unmatched = append(res.Unmatched, say(b.Key+" "+where+" "+w+", and matches no tracked file today"))
 		case reached:
@@ -138,6 +136,7 @@ type reachKey struct {
 	base    string
 	outside bool
 	globs   string
+	sources string
 }
 
 type reachAnswer struct {
@@ -147,16 +146,20 @@ type reachAnswer struct {
 
 // reachesOnce is reaches, asked once for exceptions that name the same paths;
 // with nowhere to keep the answer, it asks each time.
-func (in Input) reachesOnce(base string, x plugin.Except) (bool, string) {
+func (in Input) reachesOnce(tool, base string, x plugin.Except) (bool, string) {
 	globs := x.Files
 	if x.Outside != nil {
 		globs = x.Outside
 	}
-	key := reachKey{base, x.Outside != nil, fmt.Sprintf("%q", globs)}
+	var sources []string
+	if in.SourceFiles != nil && x.Outside != nil {
+		sources = in.SourceFiles(tool)
+	}
+	key := reachKey{base, x.Outside != nil, fmt.Sprintf("%q", globs), fmt.Sprintf("%q", sources)}
 	if a, ok := in.kept[key]; ok {
 		return a.reached, a.why
 	}
-	reached, why := reaches(in.Tracked, base, x, in.show)
+	reached, why := reaches(in.Tracked, base, x, sources, in.show)
 	if in.kept != nil {
 		in.kept[key] = reachAnswer{reached, why}
 	}
@@ -205,7 +208,7 @@ func exceptPaths(x plugin.Except, show func(string) string) string {
 // with what says setting, or that it was not read whole; and that it matches no
 // tracked file today, or why that is not known. base is the folder of the
 // config, "" for the project's own.
-func Says(t TrackedFiles, base string, x plugin.Except, setting string, show func(string) string) string {
+func Says(t TrackedFiles, base string, x plugin.Except, sources []string, setting string, show func(string) string) string {
 	if x.Partial != nil && *x.Partial {
 		at := "a place it does not name"
 		if x.At != nil {
@@ -214,7 +217,7 @@ func Says(t TrackedFiles, base string, x plugin.Except, setting string, show fun
 		return "a setting that was not read whole, at " + at
 	}
 	out := exceptPaths(x, show) + ": " + setting
-	switch reached, why := reaches(t, base, x, show); {
+	switch reached, why := reaches(t, base, x, sources, show); {
 	case why != "":
 		out += " (" + why + ")"
 	case !reached:
@@ -228,24 +231,34 @@ func Says(t TrackedFiles, base string, x plugin.Except, setting string, show fun
 var choiceForm = regexp.MustCompile(`[@+?!*]\(`)
 
 // reaches is whether x holds for a tracked file below base, or why that is not
-// known.
-func reaches(t TrackedFiles, base string, x plugin.Except, show func(string) string) (bool, string) {
-	// reachesOnce keys its answers on base, files or outside, and the globs:
-	// whatever else is read here has to join them.
+// known. sources is as Reached has it.
+func reaches(t TrackedFiles, base string, x plugin.Except, sources []string, show func(string) string) (bool, string) {
+	// reachesOnce keys its answers on base, files or outside, the globs and
+	// sources: whatever else is read here has to join them.
+	found, why := reachedIn(t, base, x, sources, show, 1)
+	return len(found) > 0, why
+}
+
+// Reached are the tracked files below base that x holds for, or why they are
+// not known. sources, where there are any, are the patterns of the source files
+// a tool reads, each matched with a file's path or name: an outside exception
+// is reached by no other file, since the grammar cannot say "no source file".
+func Reached(t TrackedFiles, base string, x plugin.Except, sources []string, show func(string) string) ([]string, string) {
+	return reachedIn(t, base, x, sources, show, 0)
+}
+
+// reachedIn is Reached that stops at limit files, where limit is not 0.
+func reachedIn(t TrackedFiles, base string, x plugin.Except, sources []string, show func(string) string, limit int) ([]string, string) {
 	if !t.Known {
-		return false, "the list of tracked files is not held, so what it reaches is not known"
+		return nil, "the list of tracked files is not held, so what it reaches is not known"
 	}
 	globs := x.Files
 	if x.Outside != nil {
 		globs = x.Outside
 	}
-	parsed := make([]pathglob.Glob, len(globs))
-	for i, g := range globs {
-		p, err := pathglob.Parse(g)
-		if err != nil || choiceForm.MatchString(g) {
-			return false, "the glob " + show(g) + " is none the engine reads"
-		}
-		parsed[i] = p
+	parsed, bad := parsedGlobs(globs)
+	if bad >= 0 {
+		return nil, "the glob " + show(globs[bad]) + " is none the engine reads"
 	}
 	below := func(p string) (string, bool) {
 		if base == "" {
@@ -253,18 +266,55 @@ func reaches(t TrackedFiles, base string, x plugin.Except, show func(string) str
 		}
 		return strings.CutPrefix(p, base+"/")
 	}
+	var found []string
+	source := sourcesIn(sources)
 	for _, p := range t.Paths {
 		rel, ok := below(p)
-		if ok && slices.ContainsFunc(parsed, func(g pathglob.Glob) bool { return g.Match(rel) }) == (x.Outside == nil) {
-			return true, ""
+		if ok && matchesAny(parsed, rel) == (x.Outside == nil) && (x.Outside == nil || source(p)) {
+			found = append(found, p)
+			if len(found) == limit {
+				break
+			}
 		}
+	}
+	if len(found) > 0 {
+		return found, ""
 	}
 	for _, s := range t.Submodules {
 		if rel, ok := below(s); ok && reachesInto(globs, x.Outside != nil, rel) {
-			return false, "it reaches into the submodule " + show(s) + ", whose files are not listed"
+			return nil, "it reaches into the submodule " + show(s) + ", whose files are not listed"
 		}
 	}
-	return false, ""
+	return nil, ""
+}
+
+// parsedGlobs are globs as the engine reads them, and the index of the first it
+// does not, else -1.
+func parsedGlobs(globs []string) ([]pathglob.Glob, int) {
+	parsed := make([]pathglob.Glob, len(globs))
+	for i, g := range globs {
+		p, err := pathglob.Parse(g)
+		if err != nil || choiceForm.MatchString(g) {
+			return nil, i
+		}
+		parsed[i] = p
+	}
+	return parsed, -1
+}
+
+func matchesAny(globs []pathglob.Glob, p string) bool {
+	return slices.ContainsFunc(globs, func(g pathglob.Glob) bool { return g.Match(p) })
+}
+
+// sourcesIn is whether a file is one of sources, which are parsed once. Every
+// file is where there are none, and where one of them is no glob the engine
+// reads: that narrows nothing.
+func sourcesIn(sources []string) func(string) bool {
+	parsed, bad := parsedGlobs(sources)
+	every := len(sources) == 0 || bad >= 0
+	return func(p string) bool {
+		return every || matchesAny(parsed, p) || matchesAny(parsed, path.Base(p))
+	}
 }
 
 // reachesInto is whether the paths of an exception may hold a file of the

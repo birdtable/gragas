@@ -110,9 +110,9 @@ func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config, say word
 		Writer:    writer,
 		Lock:      lock,
 		Sandbox:   sandboxFor(cfg, say),
-		Medium:    root.NoMedium{},
-		Remote:    root.NoRemote{},  // a run's own is made by remoteFor
-		History:   root.NoHistory{}, // a command that weighs the tracked files opens its own
+		Medium:    root.NoMedium{SettingsFile: cfg.SettingsFile},
+		Remote:    root.NoRemote{SettingsFile: cfg.SettingsFile},  // a run's own is made by remoteFor
+		History:   root.NoHistory{SettingsFile: cfg.SettingsFile}, // a command that weighs the tracked files opens its own
 		Clock:     clock.Clock{},
 		Schema:    jsonschema.Embedded(a, formatSchemas, contractSchemas),
 		Assets:    a,
@@ -137,15 +137,8 @@ func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config, say word
 	}
 }
 
-// copyVersion is the format of the speed copy, its folder's name, and
-// copyThreshold the rows from which a rulebook is copied. Measured on
-// 2026-12-22: a load from the files takes about 1.1 s at 387 rows and at
-// 1600, and one from a copy about 0.2 s, so the rows of an example rulebook
-// are under the threshold and every rulebook of some forty rules is over it.
-const (
-	copyVersion   = "v1"
-	copyThreshold = 300
-)
+// copyVersion is the format of the speed copy, its folder's name.
+const copyVersion = "v1"
 
 // copiedStore is the Store of the read commands: the plain one's files and
 // fill with the speed copy, kept in a folder of the cache folder that is made
@@ -156,7 +149,7 @@ func copiedStore(tree *hostfs.Tree, cfg config.Config, lock port.Lock, report fu
 		return hoststore.New(storeFiles(), cfg.Mounts, coreapi.StoreFill()...)
 	}
 	return hoststore.WithCache(storeFiles(), &hoststore.Cache{
-		Folder: sync.OnceValues(func() (model.Root, error) { return copyFolder(tree, cfg) }), Version: copyVersion, Threshold: copyThreshold,
+		Folder: sync.OnceValues(func() (model.Root, error) { return copyFolder(tree, cfg) }), Version: copyVersion, Threshold: coreapi.CopyThreshold,
 		Lock: lock, Writer: hostfs.Writer{Tree: tree}, Mounts: cfg.Mounts, Report: report,
 	}, coreapi.StoreFill()...)
 }
@@ -224,6 +217,17 @@ func compileOf(p port.Plugins) func() error {
 		return host.Compile
 	}
 	return nil
+}
+
+// Requires answers what the adapter of the manifest's ecosystem answers, and
+// false where none reads such a file.
+func (d dependencies) Requires(path string, data []byte) (model.DependencyManifest, bool, error) {
+	for _, a := range d {
+		if got, ok, err := a.Requires(path, data); ok || err != nil {
+			return got, ok, err
+		}
+	}
+	return model.DependencyManifest{}, false, nil
 }
 
 // pluginsOf is the plugin host over bundles, made with
@@ -600,11 +604,11 @@ func remoteFor(cfg config.Config, tree *hostfs.Tree, say wordSay) func(run strin
 // names.
 func gitFor(cfg config.Config, tree *hostfs.Tree, say wordSay, run string) (*git.Git, error) {
 	if cfg.Settings.Programs.Git == "" {
-		return nil, root.ErrNoGit
+		return nil, model.NoGit{SettingsFile: cfg.SettingsFile}
 	}
 	programs := cfg.Settings.Programs
 	g, err := git.New(git.Config{
-		Git: programs.Git, SSH: programs.SSH, Agent: accountAgent(cfg.Agent),
+		Git: programs.Git, SettingsFile: cfg.SettingsFile, SSH: programs.SSH, Agent: accountAgent(cfg.Agent),
 		Releases: filepath.Join(cfg.CacheDir, config.ReleasesFolder), Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts, LetGo: tree.LetGo,
 		Say:  say,
 		Note: func(line string) { aside(os.Stderr, "gragas:", line) },
@@ -626,9 +630,9 @@ func mediumFor(cfg config.Config, tree *hostfs.Tree, say wordSay) func(run strin
 func historyFor(cfg config.Config, say wordSay) func(run string) (port.History, error) {
 	return func(run string) (port.History, error) {
 		if cfg.Settings.Programs.Git == "" {
-			return nil, root.ErrNoGit
+			return nil, model.NoGit{SettingsFile: cfg.SettingsFile}
 		}
-		return git.New(git.Config{Git: cfg.Settings.Programs.Git, Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts, Say: say})
+		return git.New(git.Config{Git: cfg.Settings.Programs.Git, SettingsFile: cfg.SettingsFile, Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts, Say: say})
 	}
 }
 

@@ -1,0 +1,7 @@
+kind: Changed
+body: >-
+    `gragas release` takes a rulebook whose entry conflicts are settled by a
+    decision. The release holds the decision, and a project's preset is made
+    from the binding it names. A release with an open conflict is still
+    refused.
+time: 2026-12-30T14:40:00Z

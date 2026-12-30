@@ -29,10 +29,31 @@ func unknownMust(out model.ProjectCheck, ids []model.RuleID) int {
 	return len(open)
 }
 
-// missingStep is the finding of a tool whose command no CI step runs, with why
-// none was found.
-func missingStep(mask func(string) string, tool, command string, open []model.RuleID, seen ciSeen, called project.CICalled) model.GateFinding {
-	why := "no file it is looked for in is there"
+// missingStep are the rules of a tool whose command no step of a workflow runs,
+// each with why none was found and what adds it.
+func missingStep(mask func(string) string, tool, command string, open []model.RuleID, seen ciSeen, called project.CICalled) []unjudgedRule {
+	shown, why, add := noStep(mask, tool, command, seen, called)
+	rows := make([]unjudgedRule, 0, len(open))
+	for _, id := range open {
+		rows = append(rows, unjudgedRule{id, "no CI step runs " + strconv.Quote(shown) + " (" + mask(why) + ")", add})
+	}
+	return rows
+}
+
+// missingStepFinding is the finding of a tool whose command no CI step runs,
+// where no workflow is there to read. It is printed and not failed.
+func missingStepFinding(mask func(string) string, tool, command string, open []model.RuleID, seen ciSeen, called project.CICalled) model.GateFinding {
+	shown, why, add := noStep(mask, tool, command, seen, called)
+	f := gateFinding(model.GateWiringMissing, "the CI step of "+mask(tool), "", 0,
+		mask(tool)+" holds "+joinRules(open)+", and no CI step runs "+strconv.Quote(shown)+": "+mask(why), add)
+	f.Advisory = true
+	return ruleFinding(string(open[0]), f)
+}
+
+// noStep is the command as shown, why no CI step was found to run it, and what
+// adds one.
+func noStep(mask func(string) string, tool, command string, seen ciSeen, called project.CICalled) (shown, why, add string) {
+	why = "no file it is looked for in is there"
 	switch {
 	case seen.fault != "":
 		why = seen.fault
@@ -43,14 +64,12 @@ func missingStep(mask func(string) string, tool, command string, open []model.Ru
 	case len(seen.read) > 0:
 		why = "not run by " + strings.Join(seen.read, ", ")
 	}
-	shown := shownWiring(mask, command)
-	add := "add the step to your CI: " + shown
+	shown = shownWiring(mask, command)
+	add = "add the step to your CI: " + shown
 	if seen.spoiled != "" && called.Why == "" {
 		add = mask(seen.spoiled)
 	}
-	return gateFinding(model.GateWiringMissing, "the CI step of "+mask(tool), "", 0,
-		mask(tool)+" holds "+joinRules(open)+", and no CI step runs "+strconv.Quote(shown)+": "+mask(why),
-		add+"; or, where a script of yours runs "+mask(tool)+", write a waiver for each rule it holds, whose path is that script")
+	return shown, why, add + "; or, where a script of yours runs " + mask(tool) + ", write a waiver for each rule it holds, whose path is that script"
 }
 
 // noCommand says of a tool whose plugin gives no command that CI was not
@@ -75,29 +94,64 @@ func joinRules(ids []model.RuleID) string {
 }
 
 // unheld is a tool's command that no CI file holds, with the rules open over
-// it and what the look for it read.
+// it, what the look for it read and the places it looked in.
 type unheld struct {
 	tool, command string
 	open          []model.RuleID
 	seen          ciSeen
 	called        project.CICalled
+	places        []string
 }
 
-// notHeld adds to out what is said of a tool whose step no CI file holds and no
-// waiver clears, and returns the rules whose run in CI is not known. A step
-// held and a waiver stand whatever the folder holds: the module is asked about
-// only here, where a step would be asked for.
-func (c ciTools) notHeld(ctx context.Context, in wiredProject, mask func(string) string, u unheld, out model.ProjectCheck) (model.ProjectCheck, []model.RuleID) {
+// noWorkflow says what a missing step is where no workflow is there to read.
+// Where a workflow of the merge base ran the command and is gone, it is not
+// judged, and gone says so. Else, beside a CI system gragas cannot follow, the
+// rules are listed as not checked (followed is false), and with none the step
+// is advice.
+func noWorkflow(ctx context.Context, in wiredProject, mask func(string) string, u unheld, out model.ProjectCheck) (_ model.ProjectCheck, gone string, followed bool) {
+	ran, why := ranAtBase(ctx, in, u.places, u.command)
+	file := unreadCI(in.repo)
+	if ran != "" {
+		gone = "at the merge base " + ran + " ran it"
+		if file != "" {
+			gone = "check cannot follow " + file + ", and " + gone
+		}
+		return out, gone, true
+	}
+	if file != "" {
+		return unfollowed(mask, u, file, why, out), "", false
+	}
+	if why != "" {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether a step ran " + mask(u.tool) + " at the merge base was not checked: " + mask(why)})
+	}
+	return out, "", true
+}
+
+// notHeld says of a tool whose step no CI file holds and no waiver clears
+// either what that is: its rules are not judged where a workflow was there to
+// hold the step, one that could not be read and one of the merge base that ran
+// the command included, and advice or not checked where none was. unknown are
+// the rules whose run in CI is not known. A step held and a waiver stand
+// whatever the folder holds: the module is asked about only here, where a step
+// would be asked for.
+func (c ciTools) notHeld(ctx context.Context, in wiredProject, mask func(string) string, u unheld, out model.ProjectCheck) (_ model.ProjectCheck, unknown []model.RuleID, unjudged []unjudgedRule) {
 	tool, command, open, seen, called := u.tool, u.command, u.open, u.seen, u.called
 	if why := noGoModule(mask(tool), c.manifests[tool], in.repo, in.l.Folder); why != "" {
-		return c.noCommand(ctx, in, mask(tool), why, open, out)
+		out, unknown = c.noCommand(ctx, in, mask(tool), why, open, out)
+		return out, unknown, nil
 	}
-	f := missingStep(mask, tool, command, open, seen, called)
-	// with no workflow gragas reads it is printed and not failed
-	f.Advisory = !slices.ContainsFunc(seen.read, isWorkflow) && len(seen.broken) == 0
-	out.Findings = append(out.Findings, ruleFinding(string(open[0]), f))
-	if f.Advisory {
-		return out, open
+	if !slices.ContainsFunc(seen.read, isWorkflow) && len(seen.broken) == 0 {
+		var gone string
+		var followed bool
+		out, gone, followed = noWorkflow(ctx, in, mask, u, out)
+		if !followed {
+			return out, open, nil
+		}
+		if gone == "" {
+			out.Findings = append(out.Findings, missingStepFinding(mask, tool, command, open, seen, called))
+			return out, open, nil
+		}
+		seen.fault = gone
 	}
-	return out, nil
+	return out, nil, missingStep(mask, tool, command, open, seen, called)
 }

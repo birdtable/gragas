@@ -12,8 +12,8 @@ import (
 // TestTheRungIsHeldAtMaxRungByTheSchemaAndItsExamples (boundary: MaxRung): the
 // rung is a field the schema bounds, and the Go code reads it without a check
 // of its own, so the cap is held where the schema is run: host/jsonschema's
-// format tests run every example of examples/rules.valid.json and
-// rules.invalid.json through the real adapter. This test holds those examples
+// format tests run every example of examples/rule.valid.json and
+// rule.invalid.json through the real adapter. This test holds those examples
 // to the constant: the schema's maximum is MaxRung, a valid example binds at
 // MaxRung, and an invalid one binds one rung above it and names the maximum as
 // its problem, so the two sides of the cap are examples that cannot drift from
@@ -41,7 +41,7 @@ func TestTheRungIsHeldAtMaxRungByTheSchemaAndItsExamples(t *testing.T) {
 			}
 		}
 	}
-	walk(readJSON(t, path.Join(examples, "rules.valid.json")))
+	walk(readJSON(t, path.Join(examples, "rule.valid.json")))
 	if !rungs[float64(model.MaxRung)] {
 		t.Errorf("no valid example binds at MaxRung = %d", model.MaxRung)
 	}
@@ -53,7 +53,7 @@ func TestTheRungIsHeldAtMaxRungByTheSchemaAndItsExamples(t *testing.T) {
 		} `json:"patch"`
 		Problem string `json:"problem"`
 	}
-	b := readJSON(t, path.Join(examples, "rules.invalid.json"))
+	b := readJSON(t, path.Join(examples, "rule.invalid.json"))
 	raw, err := json.Marshal(b)
 	if err != nil {
 		t.Fatal(err)

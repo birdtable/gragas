@@ -40,7 +40,7 @@ func releaseWorldOn(t *testing.T, stated map[string]string, found, engine string
 	const tool = "lint-a"
 	w := tableWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 	book := w.Seed("/book", stated)
 	root := w.Seed("/proj", files)
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: found})

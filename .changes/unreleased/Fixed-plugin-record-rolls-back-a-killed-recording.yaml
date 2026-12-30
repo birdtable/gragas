@@ -1,0 +1,5 @@
+kind: Fixed
+body: >-
+  `gragas plugin record` rolls back the run of a recording that was killed while its tool ran, and goes on. Reading
+  commands pass over such a run.
+time: 2026-12-30T17:20:00Z

@@ -479,14 +479,69 @@ func TestAnExemptionRegroupedFromAndToOrIsAScopeChange(t *testing.T) {
 		was, now model.Bundle
 		changed  bool
 	}{
-		"and to or":              {and, or, true},
-		"or to and":              {or, and, true},
-		"the same and":           {and, and, false},
-		"the same or":            {or, or, false},
-		"a reason alone":         {with(model.Exemption{Paths: []string{"a"}, Reason: "x"}), with(model.Exemption{Paths: []string{"a"}, Reason: "y"}), false},
+		"and to or":      {and, or, true},
+		"or to and":      {or, and, true},
+		"the same and":   {and, and, false},
+		"the same or":    {or, or, false},
+		"a reason alone": {with(model.Exemption{Paths: []string{"a"}, Reason: "x"}), with(model.Exemption{Paths: []string{"a"}, Reason: "y"}), false},
+		// each kind of a folder has to be in one exemption, so how they are grouped is what it lifts
+		"kinds grouped or split": {with(model.Exemption{Kinds: []string{"a", "b"}}), with(model.Exemption{Kinds: []string{"a"}}, model.Exemption{Kinds: []string{"b"}}), true},
 		"paths grouped or split": {with(model.Exemption{Paths: []string{"a", "b"}}), with(model.Exemption{Paths: []string{"a"}}, model.Exemption{Paths: []string{"b"}}), false},
 	} {
 		d := release.Diff(c.was, c.now, bySeverity)
+		got := len(d.Rules) == 1 && d.Rules[0].Has(release.RuleScope)
+		if got != c.changed {
+			t.Errorf("%s: scope changed = %v, want %v (%+v)", name, got, c.changed, d.Rules)
+		}
+	}
+}
+
+// TestAChangedPlaceOrMarkIsABindingChange: what a binding fills from a place,
+// and what shows that a project has the place, decide what check says, so a
+// release that changes either is not the same binding.
+//
+// Risk: a release moves a rule to another place, or drops a mark, unsaid.
+func TestAChangedPlaceOrMarkIsABindingChange(t *testing.T) {
+	t.Parallel()
+	was := rule("a.b.1", model.Active, bind("t", "k", "error", true, 2))
+	was.Bindings[0].Fills = map[string]any{"/deny/0": "views"}
+	was.Bindings[0].ShownBy = []model.ShownMark{{Path: "**/*.tsx"}}
+	for name, edit := range map[string]func(*model.Binding){
+		"the place": func(b *model.Binding) { b.Fills = map[string]any{"/deny/0": "routes"} },
+		"the mark":  func(b *model.Binding) { b.ShownBy = []model.ShownMark{{Dependency: "swr"}} },
+		"no mark":   func(b *model.Binding) { b.ShownBy = nil },
+	} {
+		now := was
+		now.Bindings = []model.Binding{was.Bindings[0]}
+		edit(&now.Bindings[0])
+		d := release.Diff(bundle("1", was), bundle("2", now), bySeverity)
+		if len(d.Rules) != 1 || len(d.Rules[0].Bindings) != 1 {
+			t.Errorf("%s: diff = %+v", name, d.Rules)
+		}
+	}
+}
+
+// TestChangedFilesOfARuleAreAScopeChange: the files a rule is about decide
+// whether check asks a project for the place the rule waits for, so a release
+// that changes them says so.
+//
+// Risk: a release turns check red with nothing in its changes that says why.
+func TestChangedFilesOfARuleAreAScopeChange(t *testing.T) {
+	t.Parallel()
+	was := rule("a.b.1", model.Active)
+	was.Files = []string{"**/*.tsx"}
+	for name, c := range map[string]struct {
+		files   []string
+		changed bool
+	}{
+		"wider": {[]string{"**/*.tsx", "**/*.ts"}, true},
+		"other": {[]string{"**/*.go"}, true},
+		"none":  {nil, true},
+		"same":  {[]string{"**/*.tsx"}, false},
+	} {
+		now := was
+		now.Files = c.files
+		d := release.Diff(bundle("1", was), bundle("2", now), bySeverity)
 		got := len(d.Rules) == 1 && d.Rules[0].Has(release.RuleScope)
 		if got != c.changed {
 			t.Errorf("%s: scope changed = %v, want %v (%+v)", name, got, c.changed, d.Rules)

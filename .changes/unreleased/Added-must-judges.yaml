@@ -1,0 +1,3 @@
+kind: Added
+body: Recorded runs can show that a replaced check lost no rule, that a module's own suite stays in its module and fails once emptied, that a new test fails when its code is broken, that the goldens and samples are current, that each tier and release is timed, that the report on the tests says why a test goes, and that a lint of one edit is quick. The files a record names are read only where they have at most 64 MiB together.
+time: 2026-12-30T14:55:23Z

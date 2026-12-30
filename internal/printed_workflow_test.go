@@ -150,7 +150,7 @@ func TestThePrintedInstallStepUnpacksTheLocksReleaseAlone(t *testing.T) {
 			cmd := exec.CommandContext(t.Context(), "bash", "-s")
 			cmd.Dir, cmd.Stdin = dir, strings.NewReader(standins+script)
 			cmd.Env = append(configtest.Inherited(), "PATH="+path, "STUBS="+stubs, "RUNNER="+c.runner, "NO_NETWORK="+c.noNetwork,
-				"RUNNER_TEMP="+temp, "GITHUB_PATH="+onPath)
+				"RUNNER_TEMP="+filepath.ToSlash(temp), "GITHUB_PATH="+onPath)
 			out, err := cmd.CombinedOutput()
 			if (err == nil) != (c.refused == "") || !strings.Contains(string(out), c.refused) ||
 				c.refused != "" && !strings.Contains(string(out), "::error::") {
@@ -163,7 +163,7 @@ func TestThePrintedInstallStepUnpacksTheLocksReleaseAlone(t *testing.T) {
 			added, _ := os.ReadFile(onPath)
 			_, unpacked := os.Stat(filepath.Join(temp, "gragas-release"))
 			if c.refused == "" {
-				if string(program) != "the program\n" || string(added) != filepath.Join(temp, "gragas-bin")+"\n" {
+				if string(program) != "the program\n" || string(added) != filepath.ToSlash(temp)+"/gragas-bin\n" {
 					t.Errorf("the program is %q and PATH gains %q", program, added)
 				}
 			} else if !errors.Is(unpacked, fs.ErrNotExist) || len(program)+len(added) != 0 {

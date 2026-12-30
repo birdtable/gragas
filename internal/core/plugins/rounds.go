@@ -16,6 +16,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -144,12 +145,27 @@ type Runner interface {
 	Run(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error)
 }
 
+// apart is a Runner that can run a round's steps side by side: it answers ok
+// false, having done nothing, where they can't go so here, and else every
+// step's result in the plan's order, or the step the round ended at. Only a
+// config read asks it: a findings run and a recording stay in order.
+type apart interface {
+	Together(ctx context.Context, round int, steps []plugin.Step) (got []plugin.Result, step int, ok bool, err error)
+}
+
 // Entries reads the entries of a config: the rounds with for "config", then
 // one entries call with everything gathered. in is the first plan's request:
 // its For, Round and Have are the engine's to write, whatever in holds there.
 func Entries(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest) (plugin.EntriesResponse, error) {
+	var ran []plugin.Result
+	return entriesKeeping(ctx, p, r, in, &ran)
+}
+
+// entriesKeeping is Entries, and writes to have the results the entries call was handed.
+func entriesKeeping(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest, have *[]plugin.Result) (plugin.EntriesResponse, error) {
 	in.For = plugin.ForConfig
 	call := func(ctx context.Context, q plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+		*have = q.Have
 		got, err := p.Entries(ctx, q)
 		if err == nil {
 			err = exceptAsNeeded(p.Manifest(), got)
@@ -166,12 +182,13 @@ func Entries(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest
 // round, step and kind as the read placed it, a run that failed among them:
 // what a compare hands the plugin of its own prints.
 func EntriesRun(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest) (plugin.EntriesResponse, []plugin.Result, error) {
-	t := &tap{Runner: r}
-	got, err := Entries(ctx, p, t, in)
+	// what the entries call is handed is every step's result, in order
+	var ran []plugin.Result
+	got, err := entriesKeeping(ctx, p, r, in, &ran)
 	if err != nil {
 		return plugin.EntriesResponse{}, nil, err
 	}
-	return got, t.got, nil
+	return got, ran, nil
 }
 
 // notWhole marks every entry of got with a partial exception: the answer rests
@@ -388,7 +405,8 @@ func gather(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest)
 		if err != nil {
 			return nil, round, err
 		}
-		got, err := runAll(ctx, r, round, plan.Steps)
+		together := in.For == plugin.ForConfig && plan.Independent != nil && *plan.Independent
+		got, err := runAll(ctx, r, round, plan.Steps, together)
 		if err != nil {
 			return nil, round, err
 		}
@@ -439,19 +457,66 @@ func ask(ctx context.Context, p port.Plugin, in plugin.PlanRequest) (plugin.Plan
 			return fail(Failed, &plugin.AnswerError{Path: fmt.Sprintf("/steps/%d", i), Why: "a step is one run or one read"})
 		}
 	}
+	if err := independent(plan); err != nil {
+		return fail(Failed, err)
+	}
 	return plan, nil
+}
+
+// independent refuses a plan that says its run steps don't depend on each
+// other while two of them place one path, or one at, above or below
+// another's, or one collects files: the mark is wrong, and nothing of the
+// round is noted, placed or started. It is judged whatever the round then
+// runs as.
+func independent(plan plugin.PlanResponse) error {
+	if plan.Independent == nil || !*plan.Independent {
+		return nil
+	}
+	var placed []string
+	for i, s := range plan.Steps {
+		if s.Run == nil {
+			continue
+		}
+		if len(s.Run.Collect) > 0 {
+			return &plugin.AnswerError{Path: fmt.Sprintf("/steps/%d/collect", i), Why: "the plan says its steps are independent, and such a step collects no file"}
+		}
+		for j, f := range s.Run.Place {
+			if slices.ContainsFunc(placed, func(x string) bool { return model.PathsOverlap(x, f.Path) }) {
+				return &plugin.AnswerError{Path: fmt.Sprintf("/steps/%d/place/%d/path", i, j), Why: "the plan says its steps are independent, and an earlier step places this path, or one above or below it"}
+			}
+		}
+		for _, f := range s.Run.Place {
+			placed = append(placed, f.Path)
+		}
+	}
+	return nil
 }
 
 // runAll runs the steps of one round and answers their results, in order. It
 // asks every grant of the round before its first step: a round that names one
-// program outside the grants starts nothing.
-func runAll(ctx context.Context, r Runner, round int, steps []plugin.Step) ([]plugin.Result, error) {
+// program outside the grants starts nothing. together asks the runner to run
+// them side by side, which it may not be able to.
+func runAll(ctx context.Context, r Runner, round int, steps []plugin.Step, together bool) ([]plugin.Result, error) {
 	fail := func(end End, step int, cause error) ([]plugin.Result, error) {
 		return nil, &EndError{End: end, Round: round, Step: step, Cause: cause}
 	}
 	for i, s := range steps {
 		if err := r.Granted(s); err != nil {
 			return fail(Failed, i, err)
+		}
+	}
+	if a, can := r.(apart); can && together {
+		got, i, ok, err := a.Together(ctx, round, steps)
+		switch {
+		case errors.Is(err, port.ErrStepNotReady):
+			return fail(NotReady, i, err)
+		case err != nil:
+			return fail(Failed, i, err)
+		case ok:
+			for i := range got {
+				got[i].Round, got[i].Step, got[i].Kind = round, i, kindOf(steps[i])
+			}
+			return got, nil
 		}
 	}
 	got := make([]plugin.Result, 0, len(steps))

@@ -3,7 +3,7 @@ package contract
 // derivationTables are the field reference's kinds.
 func derivationTables() kinds {
 	const format, project = "format/schema/v3/", "project/schema/v1/"
-	rule := []string{format + "rule.schema.json", format + "rules.schema.json", format + "block.schema.json", format + "defs.schema.json"}
+	rule := []string{format + "rule.schema.json", format + "defs.schema.json"}
 	return kinds{
 		Rules:    derivationRules(),
 		Meanings: fieldMeanings(),
@@ -20,17 +20,18 @@ func derivationTables() kinds {
 		AuthoredFields: map[string]string{
 			"entity-release/date":             "the release command's date, which the person who releases states (S57)",
 			"entity-release/release_note":     "the person's note at the release, or the engine's proposal they accept",
-			"entity-binding/target_type":      "`target` of a binding, in a rules file or a guide block",
-			"entity-rule/pairs[].target_type": "`target` of a pair, in a rules file or a guide block",
-			"entity-rule/exemptions[].kind":   "`kinds` of an exemption, in a rules file or a guide block",
-			"entity-rule/exemptions[].path":   "`paths` of an exemption, in a rules file or a guide block",
-			"entity-rule/reasoning_decision":  "`decision` of a rule's reasoning, in a rules file or a guide block",
+			"entity-binding/target_type":      "`target` of a binding, in a line of a rule file",
+			"entity-rule/pairs[].target_type": "`target` of a pair, in a line of a rule file",
+			"entity-rule/exemptions[].kind":   "the kinds of the scope an exemption names in a line of a rule file, from the tags of that scope (`scope_tags`)",
+			"entity-rule/exemptions[].path":   "the paths of the scope an exemption names in a line of a rule file, from the tags of that scope (`scope_tags`, `tag_matchers`)",
+			"entity-rule/reasoning_decision":  "`decision` of a rule's reasoning, in a line of a rule file",
 		},
 		Unwritten: map[string]bool{
 			"entity-release/withdrawn": true, "entity-preset/extends": true, "entity-preset/extends[].rulebook": true, "entity-preset/extends[].version": true,
 			"document-plan": true, "entity-plan": true, "document-proposal": true, "entity-proposal": true,
 			"entity-translation": true, "entity-rendering-manifest": true, "entity-upstream-set": true,
 			"entity-rulebook/successor": true, "entity-term/translations": true, "entity-rule/translations": true,
+			"entity-rule/anchor":      true,
 			"entity-rule/pairs[].bad": true, "entity-rule/pairs[].good": true,
 			"document-sarif/$schema": true, "document-sarif/runs[].results[].properties.gragas.standing": true,
 			"entity-finding/notice": true, "entity-finding/refusal": true,
@@ -245,7 +246,6 @@ func derivationRules() map[string]string {
 		"entity-rule/relations[].kind":                                                      "from the rule's four lists: `relates` and `depends` read `see-also`, `conflicts` reads `conflicts-with`, `covers` reads `refines`",
 		"entity-rule/relations[].rule":                                                      "the id named in one of the rule's lists `relates`, `conflicts`, `depends` and `covers`",
 		"entity-rule/bindings":                                                              "each binding of the rule as `tool/key`, in the order they stand on the rule",
-		"entity-rule/anchor":                                                                "the anchor of the guide block the rule is read from; empty for a rule of a rules file",
 		"entity-rule/trial_shipped":                                                         "the releases that shipped the rule on trial, none for a rule not on trial now: the previous release's list, and this release when an entry of the history left the rule on trial",
 		"entity-binding/rule":                                                               "the id of the rule the binding stands on",
 		"entity-binding/proof":                                                              "the proof grid's result for this binding, found by what decides it, not by its place; none when the grid has no cell for it",

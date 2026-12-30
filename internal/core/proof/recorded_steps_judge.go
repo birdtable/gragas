@@ -11,6 +11,36 @@ const (
 	maxSought  = 4 * maxChanged
 )
 
+// allPassed is judge over sevenSteps, where no command of the project's is meant to fail: one that did not exit 0 refuses a
+// run in which judge found nothing. What judge did find stays the answer.
+func allPassed(judge func(*stepBench)) func(*stepBench) {
+	return func(b *stepBench) {
+		judge(b)
+		if b.verdict.Answer != RecordNothingFound {
+			return
+		}
+		for _, n := range []int{2, 4, 6} {
+			b.passed(n)
+		}
+	}
+}
+
+// eachApply gives look what each of the two runs with --apply in sevenSteps changed, the second only where the first
+// left nothing to say. The second need not change anything.
+func (b *stepBench) eachApply(look func(n int, c changes)) {
+	c, ok := b.applied(4)
+	if !ok {
+		return
+	}
+	look(4, c)
+	if b.verdict.Answer != RecordNothingFound {
+		return
+	}
+	if c, ok = b.between(5, 7); ok {
+		look(6, c)
+	}
+}
+
 // judgeDryRun: a run without --apply changes nothing, and says at its end how to write.
 func judgeDryRun(b *stepBench) {
 	c, ok := b.between(1, 3)
@@ -37,9 +67,7 @@ func judgeApplyTwice(b *stepBench) {
 	c, ok := b.between(5, 7)
 	if n := len(c.all()); ok && n > 0 {
 		b.say(RecordFinding, 6, "changed files again", int64(n))
-		return
 	}
-	b.passed(6)
 }
 
 // judgeOneFolder: a run with --apply writes in the project's one folder for it alone.
@@ -48,19 +76,17 @@ func judgeOneFolder(b *stepBench) {
 		b.verdict = only(RecordNotChecked, "the row names no folder the command may write in")
 		return
 	}
-	c, ok := b.applied(4)
-	if !ok {
-		return
-	}
-	n := 0
-	for _, p := range c.all() {
-		if !strings.HasPrefix(p, b.folder+"/") {
-			n++
+	b.eachApply(func(n int, c changes) {
+		outside := 0
+		for _, p := range c.all() {
+			if !strings.HasPrefix(p, b.folder+"/") {
+				outside++
+			}
 		}
-	}
-	if n > 0 {
-		b.say(RecordFinding, 4, "changed files outside the folder the row names", int64(n))
-	}
+		if outside > 0 {
+			b.say(RecordFinding, n, "changed files outside the folder the row names", int64(outside))
+		}
+	})
 }
 
 // judgeOneFooter: a dry run names --apply on one line.
@@ -74,18 +100,17 @@ func judgeOneFooter(b *stepBench) {
 }
 
 // judgeNamesChanges: a run with --apply names each file it changed or deleted, or a folder that holds it.
-func judgeNamesChanges(b *stepBench) {
-	c, ok := b.applied(4)
-	if !ok {
-		return
-	}
+func judgeNamesChanges(b *stepBench) { b.eachApply(b.namesEach) }
+
+// namesEach holds what step n changed to what that step printed.
+func (b *stepBench) namesEach(n int, c changes) {
 	if len(c.touched) > maxChanged {
-		b.refuse(4, "changed more than 1000 files, more than are looked for")
+		b.refuse(n, "changed more than 1000 files, more than are looked for")
 		return
 	}
-	said, printed := map[string]pathSaid{}, plainText(b.step(4).out)
+	said, printed := map[string]pathSaid{}, plainText(b.step(n).out)
 	if len(printed) > maxShort {
-		b.refuse(4, "printed more than 64 KiB, more than is looked through")
+		b.refuse(n, "printed more than 64 KiB, more than is looked through")
 		return
 	}
 	whole, files := fromRoot(printed), map[pathSaid]int{}
@@ -98,7 +123,7 @@ func judgeNamesChanges(b *stepBench) {
 			best = max(best, said[at])
 		}
 		if len(said) > maxSought {
-			b.refuse(4, "changed files in more folders than are looked for")
+			b.refuse(n, "changed files in more folders than are looked for")
 			return
 		}
 		files[best]++
@@ -109,13 +134,13 @@ func judgeNamesChanges(b *stepBench) {
 	)
 	switch {
 	case files[pathNotSaid] > 0:
-		b.say(RecordFinding, 4, "changed files that it does not name", int64(files[pathNotSaid]))
+		b.say(RecordFinding, n, "changed files that it does not name", int64(files[pathNotSaid]))
 	case files[pathFromRoot] > 0 && files[pathBareWord] > 0:
-		b.refuse(4, root+"; and "+bare)
+		b.refuse(n, root+"; and "+bare)
 	case files[pathFromRoot] > 0:
-		b.refuse(4, root)
+		b.refuse(n, root)
 	case files[pathBareWord] > 0:
-		b.refuse(4, bare)
+		b.refuse(n, bare)
 	}
 }
 

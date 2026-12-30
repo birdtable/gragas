@@ -2,8 +2,8 @@ $ gragas check --ci
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-  not ready  check project: .gragas/pin.json:1: rulebook not fetched: release
-  1.0.0 of example from https://books.invalid/example.git is not in the releases
-  cache: fetch it with gragas fetch --apply
+  not ready  check project: no rule was checked: .gragas/pin.json:1: rulebook
+  not fetched: release 1.0.0 of example from https://books.invalid/example.git
+  is not in the releases cache: fetch it with gragas fetch --apply
     gragas fetch --apply
 --- stderr

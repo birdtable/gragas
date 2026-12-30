@@ -162,6 +162,7 @@ func TestAReleaseIsWrittenAtItsVersionAndSumsToThePlannedFingerprint(t *testing.
 		coreapi.FolderProof:                   "",
 		release.PackageFile:                   "",
 		release.AttributesFile:                release.Attributes,
+		release.GoModFile:                     release.GoMod,
 	}
 	for at, body := range want {
 		got, ok := w.File(releaseOut, path.Join(plan.Version, at))

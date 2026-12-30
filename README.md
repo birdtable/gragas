@@ -136,6 +136,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas waive` | Waive a rule for a path, with a reason and an end date |
 | `gragas baseline` | Record today's findings so only new ones fail |
 | `gragas upgrade` | Move a project to a newer release of its rulebook |
+| `gragas plan` | Show what a change of the pin or a new release would do |
 | `gragas fetch` | Fetch the rulebook release a project's pin or a rulebook's parent names |
 | `gragas contract` | Check documents, read fields, write a fixture. Takes validate, fields, fixture |
 | `gragas help` | Show the help of a command |

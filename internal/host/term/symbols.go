@@ -15,32 +15,25 @@ import (
 // character with two meanings. TestNoClosingSymbolIsAStatusOrStandingSymbol
 // holds it.
 
-// closingSymbol is the symbol drawn beside each closing word.
-func closingSymbol(w model.Word) string {
-	switch w {
-	case model.Done:
-		return "*"
-	case model.Findings:
-		return "!"
-	case model.Failed:
-		return "#"
-	case model.Refused:
-		return "<"
-	case model.Declined:
-		return ">"
-	case model.Usage:
-		return "/"
-	case model.Busy:
-		return "&"
-	case model.NotReady:
-		return "%"
+// closingSymbols is the symbol of each closing word, by the word, which is
+// also the name of its kind in the exit table. The kit draws it beside the
+// word of an ending in the accessible form (endKinds).
+func closingSymbols() map[string]string {
+	return map[string]string{
+		string(model.Done):     "*",
+		string(model.Findings): "!",
+		string(model.Failed):   "#",
+		string(model.Refused):  "<",
+		string(model.Declined): ">",
+		string(model.Usage):    "/",
+		string(model.Busy):     "&",
+		string(model.NotReady): "%",
 	}
-	return "#" // a word outside the eight is drawn as failed (displayWord)
 }
 
 // ClosingSymbol is the symbol the accessible form draws beside the closing
-// word w.
-func ClosingSymbol(w model.Word) string { return closingSymbol(w) }
+// word w, or "" for a word outside the eight.
+func ClosingSymbol(w model.Word) string { return closingSymbols()[string(w)] }
 
 // statusSymbol and standingSymbol are the symbols of spec sections 17.1 and
 // 17.2, by word. A word they do not know has none.

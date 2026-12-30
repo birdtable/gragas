@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"maps"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -82,6 +83,86 @@ func TestAConfigThatDroppedThePlacedLineIsAFinding(t *testing.T) {
 	}
 }
 
+// Planted failure: a value or a tracked path a row quotes is escaped before the
+// row is, so the screen shows it escaped twice.
+func TestARowOfAPlacedLineEscapesWhatItQuotesOnce(t *testing.T) {
+	t.Parallel()
+	const placed = ".gragas/presets/x/base.json"
+	line := plugin.AddLine{File: "x.json", At: "/extends", Form: plugin.LineFormString, Target: "./" + placed}
+	for _, c := range []struct {
+		name  string
+		files map[string]string
+		shown string
+	}{
+		{"a value of the config", map[string]string{"x.json": `{"extends": "@a/b\u001b"}`}, ` names @a/b\x1b, which may load `},
+		{"another tracked config", map[string]string{"a/x.\x1b.json": `{}`}, `; a/x.\x1b.json may be a config of x`},
+	} {
+		repo := fstest.MapFS{placed: {Data: []byte("{}")}}
+		for name, text := range c.files {
+			repo[name] = &fstest.MapFile{Data: []byte(text)}
+		}
+		check := placedCheck{
+			lines:   map[string][]plugin.AddLine{"x": {line}},
+			sources: []audit.Source{{Tool: "x", Files: []string{"x.json"}}},
+			rulesOf: func(string) (int, []model.RuleID) { return 1, []model.RuleID{"a"} },
+			tracked: trackedIn(repo),
+			built:   map[string][]project.PlaceFile{"x": {{Tool: "x", Name: "base.json"}}},
+		}
+		check.judgeLines(repo, nil, "x")
+		showRows(check.out.NotChecked, maskedShown(nil))
+		if len(check.out.NotChecked) != 1 || !strings.Contains(check.out.NotChecked[0].Msg, c.shown) {
+			t.Errorf("%s: rows %v, want one holding %q", c.name, check.out.NotChecked, c.shown)
+		}
+	}
+}
+
+// Every part of a row or a finding of a line that a config or a plugin chose is
+// escaped once.
+// Risk: a backslash doubled, so what is printed is not what was sent.
+func TestAPlacedLinesOwnPartsAreEscapedOnce(t *testing.T) {
+	t.Parallel()
+	const base, odd = "./.gragas/presets/x/base.json", "./.gragas/presets/x/b\x1b.json"
+	for _, c := range []struct {
+		name, at, target string
+		form             plugin.LineForm
+		files            map[string]string
+	}{
+		{"no mapping above the place", "/a\x1b/b", base, plugin.LineFormString, map[string]string{"x.json": `{"a\u001b": "s"}`}},
+		{"no path at the place", "/a\x1b", base, plugin.LineFormString, map[string]string{"x.json": `{"a\u001b": 5}`}},
+		{"a pattern at the place", "/a\x1b", base, plugin.LineFormString, map[string]string{"x.json": `{"a\u001b": "./.gragas/**"}`}},
+		{"a name at the place", "/a\x1b", base, plugin.LineFormString, map[string]string{"x.json": `{"a\u001b": "@a/b"}`}},
+		{"a second config", "/a\x1b", odd, plugin.LineFormString, map[string]string{"x.json": `{}`, "x.yml": `a: 1`}},
+		{"a second program", "", odd, plugin.LineFormModule, map[string]string{"x.json": `{}`, "x.yml": `a: 1`}},
+		{"a finding", "/a\x1b", odd, plugin.LineFormString, map[string]string{"x.json": `{}`}},
+	} {
+		line := plugin.AddLine{File: "x.json", At: c.at, Form: c.form, Target: c.target}
+		placed := strings.TrimPrefix(c.target, "./")
+		repo := fstest.MapFS{placed: {Data: []byte("{}")}}
+		for name, text := range c.files {
+			repo[name] = &fstest.MapFile{Data: []byte(text)}
+		}
+		check := placedCheck{
+			lines:   map[string][]plugin.AddLine{"x": {line}},
+			sources: []audit.Source{{Tool: "x", Files: []string{"x.json", "x.yml"}}},
+			rulesOf: func(string) (int, []model.RuleID) { return 1, []model.RuleID{"a"} },
+			tracked: trackedIn(repo),
+			built:   map[string][]project.PlaceFile{"x": {{Tool: "x", Name: path.Base(placed)}}},
+		}
+		check.judgeLines(repo, nil, "x")
+		showRows(check.out.NotChecked, maskedShown(nil))
+		var said []string
+		for _, r := range check.out.NotChecked {
+			said = append(said, r.Msg)
+		}
+		for _, f := range check.out.Findings {
+			said = append(said, f.Msg)
+		}
+		if got := strings.Join(said, "\n"); !strings.Contains(got, `\x1b`) || strings.Contains(got, `\`+`\x1b`) || strings.Contains(got, "\x1b") {
+			t.Errorf("%s: said %q, want each escape written once", c.name, got)
+		}
+	}
+}
+
 func trackedIn(repo fstest.MapFS) func() audit.TrackedFiles {
 	return func() audit.TrackedFiles {
 		return audit.TrackedFiles{Known: true, Paths: slices.Sorted(maps.Keys(repo))}
@@ -133,5 +214,22 @@ func TestInitNamesTheOtherConfigOfAProgram(t *testing.T) {
 		[]plugin.AddLine{{File: "eslint.config.mjs", Form: plugin.LineFormModule}}, &to)
 	if want := otherConfig("eslint.config.js", "eslint"); len(to.notes) != 1 || to.notes[0] != want {
 		t.Fatalf("notes %q", to.notes)
+	}
+}
+
+// A dropped second row leaves its way out on the row that stays, once.
+// Risk: the only command that mends it is lost with the row.
+func TestADroppedRowLeavesItsWayOut(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ stays, way, want string }{
+		{"not opened: why", "gragas upgrade", "not opened: why; type gragas upgrade"},
+		{"why; run: gragas upgrade", "gragas upgrade", "why; run: gragas upgrade"},
+		{"not opened: why", "", "not opened: why"},
+	} {
+		check := placedCheck{rulesOf: func(string) (int, []model.RuleID) { return 1, []model.RuleID{"a"} }}
+		check.out.NotChecked = []model.NotChecked{{Tool: "x", Bindings: 1, Msg: c.stays}}
+		if !check.saidOf("x", "why", c.way) || check.out.NotChecked[0].Msg != c.want {
+			t.Errorf("%q with the way out %q: the row is %q, want %q", c.stays, c.way, check.out.NotChecked[0].Msg, c.want)
+		}
 	}
 }

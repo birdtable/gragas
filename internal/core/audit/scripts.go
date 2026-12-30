@@ -35,7 +35,8 @@ type ScriptInput struct {
 	TaskFiles, Tiers, Hooks []string
 	Today                   string
 	// NewCI says .gitlab-ci.yml is new in the change: the scripts are judged by
-	// the other files, and one it alone calls or names is a row.
+	// the other files, and one it alone calls or names is a row. So they are too
+	// where it was there before and another file that calls is there.
 	NewCI bool
 }
 
@@ -47,6 +48,8 @@ type reach struct {
 	scripts map[string]string
 	tasks   *tierRun
 	unread  []string
+	// beside says .gitlab-ci.yml is read after the other files have judged.
+	beside bool
 	// hooks are the files a hook runs, each from the root.
 	hooks map[string]bool
 	// at is the file being read, which each row names.
@@ -73,6 +76,10 @@ func CheckScripts(rules RepoRules, in ScriptInput) ([]Finding, []NotChecked) {
 	r.packageScripts()
 	r.taskFile()
 	r.entries()
+	r.beside = r.in.NewCI || r.tracked[GitLabCI] && r.called()
+	if r.tracked[GitLabCI] && !r.beside {
+		r.cannot(gitlabUnread)
+	}
 
 	var out []Finding
 	var rows []NotChecked
@@ -96,6 +103,22 @@ func CheckScripts(rules RepoRules, in ScriptInput) ([]Finding, []NotChecked) {
 	found, named := r.uncalledOf(rules, held)
 	found, added := r.newCI(found)
 	return append(out, found...), slices.Concat(rows, named, added)
+}
+
+// called says a file that can call a script, other than .gitlab-ci.yml, is
+// there to be read: a workflow, a task file, a package script or a hook.
+func (r *reach) called() bool {
+	return len(r.hooks) > 0 || len(r.scripts) > 0 || slices.ContainsFunc(r.in.Tracked, func(p string) bool {
+		return isWorkflow(p) || isHookConfig(p) || slices.Contains(r.in.TaskFiles, p)
+	})
+}
+
+func isWorkflow(p string) bool {
+	return path.Dir(p) == ".github/workflows" && (strings.HasSuffix(p, ".yml") || strings.HasSuffix(p, ".yaml"))
+}
+
+func isHookConfig(p string) bool {
+	return slices.Contains([]string{"lefthook.yml", "lefthook.yaml", ".lefthook.yml", ".lefthook.yaml", ".pre-commit-config.yaml"}, p)
 }
 
 // uncalledOf is each script nothing reaches: a finding, or a row where what was
@@ -153,14 +176,12 @@ func (r *reach) entries() {
 	for _, p := range r.in.Tracked {
 		top, _, _ := strings.Cut(p, "/")
 		switch {
-		case path.Dir(p) == ".github/workflows" && (strings.HasSuffix(p, ".yml") || strings.HasSuffix(p, ".yaml")):
+		case isWorkflow(p):
 			r.workflow(p)
-		case slices.Contains([]string{"lefthook.yml", "lefthook.yaml", ".lefthook.yml", ".lefthook.yaml", ".pre-commit-config.yaml"}, p):
+		case isHookConfig(p):
 			r.hookConfig(p)
 		case p == GitLabCI:
-			if !r.in.NewCI {
-				r.cannot(gitlabUnread)
-			}
+			// newCI reads it, after the files that are judged
 		case top == ".husky" || top == ".githooks" || top == ".lefthook" || slices.Contains(r.in.Hooks, p):
 			r.hooks[p] = true
 			r.file(p)

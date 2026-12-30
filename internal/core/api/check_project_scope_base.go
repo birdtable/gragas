@@ -142,7 +142,8 @@ func (s scopeNow) packages(b scopeBase) []string {
 // tags put fewer must rules in play than at the merge base, both on the release
 // the pin names now, with no line of skip that answers for the tags. A package
 // whose folder the merge base does not have takes its manifest, and a line says
-// what that leaves out. A pin or a manifest that is there and was not
+// what that leaves out. A tag added since that lifts must rules is a line, said
+// by lifted. A pin or a manifest that is there and was not
 // read is a line, and so are files that could not be listed.
 func scopeBaseChecks(ctx context.Context, p port.Ports, s scopeNow, ask ProjectAsk, list NameList, out model.ProjectCheck) model.ProjectCheck {
 	const unread = "whether the project's tags or a package's parts got fewer since the merge base was not checked: "
@@ -160,6 +161,11 @@ func scopeBaseChecks(ctx context.Context, p port.Ports, s scopeNow, ask ProjectA
 	if lost := project.LostSince(was, s.declared, s.l.Folder, s.answered(s.l.Folder), s.rules, s.imp); len(lost.Rules) > 0 {
 		out.Findings = append(out.Findings, narrower(s, pinPath, pinPath, "", lost))
 	}
+	up := project.LiftedSince(was, s.declared, s.l.Folder, s.rules, s.imp)
+	out.NotChecked = append(out.NotChecked, s.lifted(pinPath, up)...)
+	still := slices.DeleteFunc(slices.Clone(s.rules), func(r model.Rule) bool {
+		return slices.ContainsFunc(up, func(u project.Lifted) bool { return slices.Contains(u.Rules, r.ID) })
+	})
 	// a rule the pin lost is said once, there
 	gone := project.LostSince(was, s.declared, s.l.Folder, nil, s.rules, s.imp).Rules
 	rules := slices.DeleteFunc(slices.Clone(s.rules), func(r model.Rule) bool { return slices.Contains(gone, r.ID) })
@@ -169,12 +175,12 @@ func scopeBaseChecks(ctx context.Context, p port.Ports, s scopeNow, ask ProjectA
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: unread + baseUnread(s, list, path.Join(dir, b.manifest), err)})
 			continue
 		}
-		now := s.at(dir)
-		lost := project.LostSince(then.Under(s.l.Folder, s.l.Pin.Skips, s.day), now, dir, s.answered(dir), rules, s.imp)
+		then, now, name := then.Under(s.l.Folder, s.l.Pin.Skips, s.day), s.at(dir), s.show(path.Join(dir, "."))
+		out.NotChecked = append(out.NotChecked, s.lifted(name, project.LiftedSince(then, now, dir, still, s.imp))...)
+		lost := project.LostSince(then, now, dir, s.answered(dir), rules, s.imp)
 		if len(lost.Rules) == 0 {
 			continue
 		}
-		name := s.show(path.Join(dir, "."))
 		if !b.has(dir) {
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: name + ": a package whose folder is new since the merge base: its manifest leaves out " +
 				s.tags(lost.Tags) + ", so " + model.Plural(len(lost.Rules), "must rule") + " of the project's are not in play there"})
@@ -186,6 +192,21 @@ func scopeBaseChecks(ctx context.Context, p port.Ports, s scopeNow, ask ProjectA
 		}
 		in := strings.TrimPrefix(strings.TrimPrefix(dir, s.l.Folder), "/")
 		out.Findings = append(out.Findings, narrower(s, name, s.show(file), in, lost))
+	}
+	return out
+}
+
+// lifted is a line for each tag that name, the pin or a package, took on since
+// the merge base and that lifts must rules. It ends no run and asks for no line
+// of skip: a kind that is true of the project lifts what is not meant for it.
+func (s scopeNow) lifted(name string, up []project.Lifted) []model.NotChecked {
+	var out []model.NotChecked
+	for _, u := range up {
+		were := " that were in play are"
+		if len(u.Rules) == 1 {
+			were = " that was in play is"
+		}
+		out = append(out, model.NotChecked{Msg: name + ": " + s.show(u.Tag) + " is new since the merge base, and " + model.Plural(len(u.Rules), "must rule") + were + " not with it"})
 	}
 	return out
 }

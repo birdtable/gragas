@@ -12,7 +12,11 @@ import (
 
 // What the prose of docs/format names outside its field tables exists: a
 // field written as a path is a field of a schema, and a file of the fixture
-// is there.
+// is there. A path the page of rules writes under a key of a rule line is in no
+// schema: a test of internal/core/api holds it.
+
+// ruleLinePage is the page of rules.
+const ruleLinePage = formatDocsDir + "rules.md"
 
 var (
 	namedField  = regexp.MustCompile("`([a-z_]+(?:\\[\\])?(?:\\.[a-z_]+(?:\\[\\])?)+|[a-z_]+\\[\\])`")
@@ -24,6 +28,12 @@ var (
 // id and of a version.
 func notations() []string {
 	return []string{"a.b", "a[].b", "part.concern.number", "name.part.concern.number", "major.minor.patch"}
+}
+
+// ofRuleLine says f is a path under a key of a rule line that holds others.
+func ofRuleLine(f string) bool {
+	first, _, _ := strings.Cut(f, ".")
+	return slices.Contains([]string{"reasoning", "sources[]", "exemptions[]", "pairs[]", "bindings[]"}, first)
 }
 
 func fileName(s string) bool {
@@ -47,7 +57,7 @@ func namedProblems(w docWorld, s schemaSet) []string {
 		text := w.docs[name]
 		for _, m := range namedField.FindAllStringSubmatch(text, -1) {
 			f := m[1]
-			if fileName(f) || slices.Contains(notations(), f) {
+			if fileName(f) || slices.Contains(notations(), f) || name == ruleLinePage && ofRuleLine(f) {
 				continue
 			}
 			if !slices.ContainsFunc(fields, func(have string) bool { return strings.HasSuffix(have, "."+f) }) {

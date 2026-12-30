@@ -436,6 +436,34 @@ func TestPluginUpgradeNamesWhatMovedInAGrantAndPastTheBundle(t *testing.T) {
 	}
 }
 
+// TestPluginUpgradeSaysThatTheNewVersionStartsNoProgram: an upgrade to a
+// version with no grant says so beside the grants that go. Planted: the line
+// left out. Risk: the plan shows a grant removed and nobody can tell what the
+// plugin starts now.
+func TestPluginUpgradeSaysThatTheNewVersionStartsNoProgram(t *testing.T) {
+	t.Parallel()
+	const says = "programs: none, the plugin starts no program"
+	w := porttest.NewWorld(t)
+	w.Instant(time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC))
+	upSource(w, "/work/src", map[string]string{"1.0.0": grantsOld})
+	none := upBundleWith("1.1.0", "", `"resolve_from": "node_modules", "locate": {"manifest": "package.json", "name": "/name", "version": "/version"}, `)
+	none["plugin.json"] = strings.Replace(none["plugin.json"], `"needs": []`, `"needs": ["no-program"]`, 1)
+	w.Seed("/work/none/standin/1.1.0", none)
+	w.Seed("/work/none", map[string]string{"standin/1.1.0/plugin.json": none["plugin.json"], "standin/1.1.0/plugin.wasm": none["plugin.wasm"]})
+	upSource(w, "/work/some", map[string]string{"1.1.0": grantsNew})
+	root := w.Seed("/work/repo", map[string]string{"keep": "k"})
+	installUp(t, w, root, "/work/src", "1.0.0")
+	for source, want := range map[string]bool{"/work/none": true, "/work/some": false} {
+		c, ref, err := coreapi.PluginUpgradeFrom(t.Context(), w.Ports(), source, "standin", upAsk(root, "gragas plugin upgrade", "up-1"))
+		if err != nil || ref != nil {
+			t.Fatal(source, ref, err)
+		}
+		if plan := upPlanText(t, c); strings.Contains(plan, says) != want {
+			t.Errorf("%s: the plan says %q: %v, want %v:\n%s", source, says, !want, want, plan)
+		}
+	}
+}
+
 // TestPluginUpgradeTakesOnlyAVersionFolderThatHoldsAFile: a file named as a
 // version beside the version folders is no version, so the newest is the
 // newest folder that holds a file. Planted: the file counted (9.9.9 taken, and

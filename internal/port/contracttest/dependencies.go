@@ -4,6 +4,7 @@ import (
 	"errors"
 	"path"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -14,7 +15,9 @@ import (
 // root whose manifest at Path gives exactly Want, in that order, and a root
 // with no manifest at Path. Other is a file of Root that this adapter's ecosystem
 // does not read. Path is the manifest of one adapter, and Want has
-// a row that is Replaced if that manifest can say so.
+// a row that is Replaced if that manifest can say so. Data is the bytes of
+// that manifest and Requires what they require, and Unread is bytes at Path
+// that are no such manifest and hold the word Hidden.
 type DependenciesSetup struct {
 	D     port.Dependencies
 	Root  model.Root
@@ -22,7 +25,14 @@ type DependenciesSetup struct {
 	Other string // a file of Root that exists and is no manifest of this adapter
 	Want  []model.Dependency
 	Empty model.Root
+
+	Data     []byte
+	Requires model.DependencyManifest
+	Unread   []byte
 }
+
+// Hidden is a word of DependenciesSetup.Unread, which no error may repeat.
+const Hidden = "hidden-word"
 
 // Dependencies runs the suite of the Dependencies port: Read answers the rows
 // of a root's manifests in the order they are given, each with a name and an
@@ -39,6 +49,10 @@ func Dependencies(t *testing.T, build func(*testing.T) DependenciesSetup) {
 		{"a path that is no manifest of its ecosystem has no rows and no error", depsNoManifestPath},
 		{"a path that leaves the root matches ErrOutside", depsOutside},
 		{"a root with no manifest has no rows and no error", depsEmptyRoot},
+		{"Requires answers what the bytes require, and the list is the caller's to change", requiresOfBytes},
+		{"Requires answers every name Read answers for the same manifest", requiresEachNameRead},
+		{"Requires answers nothing for a path that is no manifest of its ecosystem", requiresNoManifestPath},
+		{"Requires refuses a manifest it cannot read by its path and none of its text", requiresUnread},
 	} {
 		t.Run(c.name, func(t *testing.T) { c.run(t, build(t)) })
 	}
@@ -93,5 +107,67 @@ func depsEmptyRoot(t *testing.T, s DependenciesSetup) {
 	got, err := s.D.Read(s.Empty, s.Path)
 	if err != nil || got != nil {
 		t.Fatalf("Read(%q) = %v, %v, want nil and no error", s.Empty, got, err)
+	}
+}
+
+// sameRequires is whether two manifests say the same.
+func sameRequires(a, b model.DependencyManifest) bool {
+	return a.Name == b.Name && a.Ecosystem == b.Ecosystem && slices.Equal(a.Requires, b.Requires)
+}
+
+func requiresOfBytes(t *testing.T, s DependenciesSetup) {
+	t.Helper()
+	for range 2 {
+		got, ok, err := s.D.Requires(s.Path, s.Data)
+		if err != nil || !ok || !sameRequires(got, s.Requires) {
+			t.Fatalf("Requires(%q) = %+v, %t, %v, want %+v", s.Path, got, ok, err, s.Requires)
+		}
+		for i := range got.Requires {
+			got.Requires[i].Name = "changed by the caller"
+		}
+	}
+}
+
+func requiresEachNameRead(t *testing.T, s DependenciesSetup) {
+	t.Helper()
+	rows, err := s.D.Read(s.Root, s.Path)
+	if err != nil || len(rows) == 0 {
+		t.Fatalf("Read(%q) = %v, %v", s.Path, rows, err)
+	}
+	got, _, err := s.D.Requires(s.Path, s.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if !slices.ContainsFunc(got.Requires, func(q model.Requirement) bool { return q.Name == r.Name }) {
+			t.Errorf("Read answers %s and Requires does not: %+v", r.Name, got.Requires)
+		}
+	}
+}
+
+func requiresNoManifestPath(t *testing.T, s DependenciesSetup) {
+	t.Helper()
+	got, ok, err := s.D.Requires(path.Join(path.Dir(s.Path), s.Other), s.Data)
+	if err != nil || ok || !sameRequires(got, model.DependencyManifest{}) {
+		t.Fatalf("Requires of a path that is no manifest = %+v, %t, %v, want false and no error", got, ok, err)
+	}
+}
+
+func requiresUnread(t *testing.T, s DependenciesSetup) {
+	t.Helper()
+	if !strings.Contains(string(s.Unread), Hidden) {
+		t.Fatalf("the bytes that are no manifest do not hold %q", Hidden)
+	}
+	got, ok, err := s.D.Requires(s.Path, s.Unread)
+	if err == nil || ok || !sameRequires(got, model.DependencyManifest{}) {
+		t.Fatalf("Requires of bytes that are no manifest = %+v, %t, %v, want an error and nothing else", got, ok, err)
+	}
+	// nothing wraps it, so what it says is what its two fields hold
+	refused, typed := errors.AsType[*model.ManifestNotRead](err)
+	if !typed || errors.Unwrap(err) != nil {
+		t.Fatalf("Requires answers %v, want a *model.ManifestNotRead with nothing around it", err)
+	}
+	if refused.Path != s.Path || strings.Contains(refused.Why, Hidden) {
+		t.Errorf("the refusal is of %q for %q, want of %q and no word of the file", refused.Path, refused.Why, s.Path)
 	}
 }

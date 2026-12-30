@@ -274,7 +274,6 @@ func execArgsAdmitted() []string {
 		places int
 	}{
 		{"cmd/gragas-dev/boards.go", 1},
-		{"cmd/gragas-dev/fuzz.go", 1},
 		{"cmd/gragas-dev/helpers_test.go", 1},
 		{"cmd/gragas-dev/support.go", 1},
 		{"cmd/gragas-new/check.go", 1},

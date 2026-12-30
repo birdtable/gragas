@@ -65,10 +65,10 @@ func (i Index) PresetEntries() []model.PresetEntry {
 	for _, r := range i.Rows {
 		status[r.ID] = model.Status(r.Standing)
 	}
-	active := map[[2]string]bool{} // by tool and key
+	active := map[[3]string]bool{} // by tool, target and key, as a build settles an entry
 	for _, b := range i.Preset {
 		if !b.Excluded && status[b.Rule] == model.Active {
-			active[[2]string{b.Tool, b.Key}] = true
+			active[[3]string{b.Tool, b.Target, b.Key}] = true
 		}
 	}
 	out := make([]model.PresetEntry, 0, len(i.Preset))
@@ -81,7 +81,7 @@ func (i Index) PresetEntries() []model.PresetEntry {
 			Binding: model.Binding{Tool: b.Tool, Target: model.TargetType(b.Target), Key: b.Key, Severity: model.Severity(b.Severity),
 				Value: b.Value, Options: opts},
 			Layer: b.Layer, Decision: b.Decision,
-			Trial: status[b.Rule] == model.Trial && !active[[2]string{b.Tool, b.Key}],
+			Trial: status[b.Rule] == model.Trial && !active[[3]string{b.Tool, b.Target, b.Key}],
 		}
 		if b.Excluded {
 			e.Excluded = &model.ExcludedBy{Overlay: b.Overlay, Decision: b.Dropped}

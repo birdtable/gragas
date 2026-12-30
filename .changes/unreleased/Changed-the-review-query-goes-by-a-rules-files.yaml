@@ -1,0 +1,6 @@
+kind: Changed
+body: >-
+  The query `review-rules-for-files` leaves out a rule for a file that none of the rule's own `files` match. A rule
+  with no `files`, or with `repository`, is listed as before, and so is one with a pattern gragas cannot read.
+  In the review file, a rule whose `files` narrow it says so in its entry.
+time: 2026-12-30T15:20:00Z

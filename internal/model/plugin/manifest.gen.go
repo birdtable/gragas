@@ -2727,7 +2727,7 @@ func (e Ability) Valid() bool {
 
 // ManifestComments is a message or part of one of plugin contract 2.
 type ManifestComments struct {
-	// Files is the patterns of the source files comments is handed.
+	// Files is the patterns of the source files comments is handed, each matched against a file's path or its name. They also say which files an entry's outside exception takes away: with none, every file.
 	Files []string `json:"files"`
 }
 
@@ -2780,7 +2780,7 @@ func (x *ManifestComments) read(v canon.Value, p string) error {
 
 // Tool is a plugin of a tool: gragas wires the tool's preset in, runs it and reads what it finds.
 type Tool struct {
-	// Needs is features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: built-results, a compare request holds what the plugin's own plan printed for the project's files of one folder, in results, and for the built files, in built_results, each folder that holds a config is a request of its own, and a plugin that does not need it is sent neither and gets every folder's files in one; cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; compare-unseen, a compare answer may hold unseen, which the engine refuses from a plugin that does not need it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; quoted-glob, a glob in double quotes in run_line, run_line_all or baseline.command, each held with the other (an engine from before this one refuses such a line by its form, with ErrManifest and not ErrFeature, since it judges the form first); waive-rule, {rule} in waive.comment, each held with the other; installed-at, the member installed_at, each held with the other; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone; judges, wiring.judges; a manifest that holds wiring.judges needs it, and one that needs it holds wiring.judges, or the opener refuses it; members-add, members_add, each held with the other.
+	// Needs is features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: built-results, a compare request holds what the plugin's own plan printed for the project's files of one folder, in results, and for the built files, in built_results, each folder that holds a config is a request of its own, and a plugin that does not need it is sent neither and gets every folder's files in one; cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; compare-unseen, a compare answer may hold unseen, which the engine refuses from a plugin that does not need it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; quoted-glob, a glob in double quotes in run_line, run_line_all or baseline.command, each held with the other (an engine from before this one refuses such a line by its form, with ErrManifest and not ErrFeature, since it judges the form first); waive-rule, {rule} in waive.comment, each held with the other; installed-at, the member installed_at, each held with the other; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone; judges, wiring.judges; a manifest that holds wiring.judges needs it, and one that needs it holds wiring.judges, or the opener refuses it; members-add, members_add, each held with the other; no-program, the plugin starts no program: programs is empty, each held with the other, and the manifest holds resolve_from and an npm locate, or the opener refuses it (an engine from before this one refuses the empty programs by its form, with ErrManifest and not ErrFeature, since it judges the form first).
 	Needs []string `json:"needs"`
 	// Name is the bundle's folder.
 	Name string `json:"name"`
@@ -2788,7 +2788,7 @@ type Tool struct {
 	Version string `json:"version"`
 	// Tool is the name a binding uses.
 	Tool string `json:"tool"`
-	// ToolVersions is the tool versions served: one comparator, or a lower and an upper bound. It judges the grant whose id is tool, and no other; the opener refuses a manifest with no such grant.
+	// ToolVersions is the tool versions served: one comparator, or a lower and an upper bound. It judges the grant whose id is tool, and no other; the opener refuses a manifest with no such grant, but for one that needs no-program: there it judges the version of the installed package that locate names.
 	ToolVersions string   `json:"tool_versions"`
 	Targets      []Target `json:"targets"`
 	// Provides is at least one; an op outside it is answered unsupported (C15).
@@ -2825,7 +2825,7 @@ type Tool struct {
 	Counted *Counted `json:"counted"`
 	// Baseline is how the engine counts the tool's own baseline or bulk-suppression file (spec S60), the file a project's baseline record names as its tool_file: the file's form, the key path to its entries, and, from each entry, the key path to its count. Decides: the count that file holds, and so whether the baseline grew. The engine reads the file from the project, confined to it, and never writes it; it runs nothing to count. Absent where the tool keeps no such file: a baseline that names a tool_file of that tool is then not counted. A manifest that holds baseline needs tool-baseline.
 	Baseline *ToolBaseline `json:"baseline"`
-	// Programs is the grants: every program the plugin may ever ask the engine to run. No two alike; an id given twice is the opener's to refuse, since a screen that shows the first and a run that takes the last is the hole.
+	// Programs is the grants: every program the plugin may ever ask the engine to run, none for a plugin that needs no-program. No two alike; an id given twice is the opener's to refuse, since a screen that shows the first and a run that takes the last is the hole.
 	Programs []Program `json:"programs"`
 	// Wasm is the digest of plugin.wasm.
 	Wasm string `json:"wasm"`
@@ -3275,7 +3275,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member programs")
 		}
-		a1, err := array(m, pointer(p, "programs"), 1, 16)
+		a1, err := array(m, pointer(p, "programs"), 0, 16)
 		if err != nil {
 			return err
 		}

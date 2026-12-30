@@ -42,6 +42,12 @@ func LiveRowsAt(src fs.ReadFileFS, today string) func(rule, file string) (string
 	return liveRowsNamed(src, today)
 }
 
+// LiveRowsOfFolder is the lookup of the rows that clear a folder a config
+// leaves out.
+func LiveRowsOfFolder(src fs.ReadFileFS, today string) func(rule, folder string) (string, bool) {
+	return liveRowsOfFolder(src, today)
+}
+
 // PartsIn is the part names of a parts file's text, for the test of its separators.
 func PartsIn(raw string) []string { return partsIn(raw) }
 
@@ -132,7 +138,7 @@ func SuppressionLines(ctx context.Context, plugins port.Plugins, root model.Root
 
 // SuppressionSaid is SuppressionLines as say has them.
 func SuppressionSaid(ctx context.Context, plugins port.Plugins, root model.Root, g project.Waived, say func(string) string) ([]string, error) {
-	lines, err := suppressionLines(ctx, plugins, root, g, say)
+	lines, err := suppressionLines(ctx, plugins, root, g, nil, say)
 	return eachSaid(lines, say), err
 }
 
@@ -226,7 +232,7 @@ func BookTrials(ctx context.Context, p port.Ports, root model.Root, dir string, 
 func ExplainedSaid(names *format.Names, reason, key string, tracked []string, entries []plugin.Entry) (string, []string) {
 	r := &projectRead{names: names}
 	seen := model.ObservedEntry{Reason: reason}
-	r.sayMasked(&seen, audit.TrackedFiles{Known: true, Paths: tracked}, "", key, entries)
+	r.sayMasked(&seen, audit.TrackedFiles{Known: true, Paths: tracked}, "", key, entries, nil)
 	return seen.Reason, seen.Except
 }
 

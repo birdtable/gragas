@@ -43,3 +43,26 @@ func TestInitSaysThatItHeldNoNestedPinToAMergeBase(t *testing.T) {
 		}
 	}
 }
+
+// TestInitNamesAFolderWhosePinItCannotRead: a folder below whose pin makes no
+// project is named with why, in the plan and by the applied run.
+// Risk: init reads the folder as its own and says nothing of the pin there.
+func TestInitNamesAFolderWhosePinItCannotRead(t *testing.T) {
+	t.Parallel()
+	w, root, f := projectInitWorld(t, followed(t))
+	f.Files = packages().Files
+	w.Seed(string(root), map[string]string{nestedPinFile: "{"})
+	c := newProjectInit(t, w, root, f, true)
+	names := func(l string) bool {
+		return strings.HasPrefix(l, "x: ") && strings.Contains(l, "it is no project of its own")
+	}
+	out, _ := c.Preview(t.Context())
+	if !slices.ContainsFunc(out.Plan.Sections, func(s model.Section) bool {
+		return slices.ContainsFunc(s.Lines, names) && s.Shown != nil && slices.ContainsFunc(s.Shown.Lines, names)
+	}) {
+		t.Errorf("the plan does not name x and its pin: %q, %v, %+v", out.Word, out.Cause, out.Plan.Sections)
+	}
+	if done := c.Apply(t.Context(), ""); done.Word != model.Done || !slices.ContainsFunc(c.Notes(), names) {
+		t.Errorf("applied %q (%v) with the notes %q, want one that names x and its pin", done.Word, done.Cause, c.Notes())
+	}
+}

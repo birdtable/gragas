@@ -62,13 +62,20 @@ func answeredHere(n project.Nested, mask func(string) string) string {
 const nestedTitle = "Folders with a pin of their own"
 
 // initNested is what init says of the nested projects it left out: it asks no
-// merge base whether their pins are new, as check does. None where there is no
-// such folder.
+// merge base whether their pins are new, as check does. Then each folder whose
+// pin makes no project, with why. None where no folder holds a pin.
 func initNested(n project.Nested) []project.Said {
-	if len(n.Projects) == 0 {
-		return nil
+	var out []project.Said
+	if len(n.Projects) > 0 {
+		out = append(out, func(say func(string) string) string {
+			return "whether the pin of " + say(strings.Join(n.Projects, ", ")) + " is new since the merge base was not checked: init asks no merge base and takes such a folder as a project of its own. gragas check asks one, and checks the folder here where its pin is new"
+		})
 	}
-	return []project.Said{func(say func(string) string) string {
-		return "whether the pin of " + say(strings.Join(n.Projects, ", ")) + " is new since the merge base was not checked: init asks no merge base and takes such a folder as a project of its own. gragas check asks one, and checks the folder here where its pin is new"
-	}}
+	for _, r := range n.Refused {
+		out = append(out, func(say func(string) string) string {
+			r.Mask(say) // its words, before the escape
+			return say(copyPath(r.Path)) + ": " + r.Msg + "; it is no project of its own, so this project reads it as one of its folders"
+		})
+	}
+	return out
 }

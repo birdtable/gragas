@@ -157,7 +157,8 @@ var (
 type StepRunner interface {
 	// Tool is the program of the grant whose id is the manifest's tool, as
 	// Bind found it: its absolute path and the version it printed, which a
-	// plan request carries as tool_version. It never fails.
+	// plan request carries as tool_version. For a manifest that starts no
+	// program it is the installed package's version, and no path. It never fails.
 	Tool() model.Found
 	// Granted answers nil for a read, and for a run whose program is one of
 	// the manifest's grants; one that is not matches ErrGrant. It looks at
@@ -175,4 +176,26 @@ type StepRunner interface {
 	// or started, and a note that fails starts nothing. A run that ends past
 	// its deadline is an error. ctx ending first is its own error.
 	Run(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error)
+	// Ready readies the steps of round round to be started side by side, for
+	// a plan that says they don't depend on each other. Where they can't go
+	// side by side here (a step that is no run, fewer than two, levels that
+	// differ after the floor, a grant with cache_vars, a Home that runs
+	// share) it answers nil with no error, nothing done, and the caller runs
+	// them by Run in order. Else every step is judged, then journalled, then
+	// placed, all in the plan's order and none started; a fault answers the
+	// step it is of, and nothing is to be ended.
+	Ready(ctx context.Context, round int, steps []plugin.Step) (Readied, int, error)
+}
+
+// Readied is a round StepRunner.Ready made. A step of it collects no file.
+type Readied interface {
+	// Start starts step i's program and answers its result, as Run does. It
+	// is called once for each step, and steps may be started at once.
+	Start(ctx context.Context, i int) (plugin.Result, error)
+	// End ends the round once every Start has returned, errs holding each
+	// step's error, and answers the step and the error the round ends in:
+	// the first of the plan's order, and, for a held round in which a run
+	// may have left a process running, a refusal even where every step
+	// answered. It is called once.
+	End(errs []error) (step int, err error)
 }

@@ -48,13 +48,29 @@ func ScopeFrom(tags []string) Scope {
 	return s
 }
 
-// Implying is s with every tag that one of its own implies.
+// Implying is s with every tag that one of its own implies. A kind it adds is
+// kept as implied, never as declared, however often it is asked.
 func (s Scope) Implying(imp Implications) Scope {
 	declared := s.Declared()
 	s.Parts, s.Kinds, s.Tags = slices.Clone(s.Parts), slices.Clone(s.Kinds), slices.Clone(s.Tags)
+	s.implied = slices.Clone(s.implied)
+	// made anew from the declared tags, so what s holds stays as it was
+	s.under = nil
 	for _, t := range declared {
 		for _, more := range imp[t] {
+			held := len(s.Kinds)
 			s.add(more)
+			if len(s.Kinds) > held {
+				s.implied = append(s.implied, s.Kinds[held])
+			}
+			of, kind := strings.CutPrefix(t, model.KindDimension+":")
+			below, too := strings.CutPrefix(more, model.KindDimension+":")
+			if kind && too {
+				if s.under == nil {
+					s.under = map[string][]string{}
+				}
+				s.under[of] = append(s.under[of], below)
+			}
 		}
 	}
 	return s

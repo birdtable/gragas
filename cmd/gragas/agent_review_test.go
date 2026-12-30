@@ -270,11 +270,39 @@ func partImplied(t *testing.T, declared string) {
 	}
 }
 
+// saysItsFiles holds each rule's entry in a review file of the test below to
+// the patterns that narrow it, "" for an entry that names none.
+func saysItsFiles(t *testing.T, page string) {
+	t.Helper()
+	for id, line := range map[string]string{
+		"go.errors.1":  "",
+		"go.errors.8":  `"**/tool.py"`,
+		"go.errors.90": `"**/*.md"`,
+		"go.errors.91": `"**/*.py", "**/*.md"`,
+		"go.errors.92": "",
+		"go.errors.93": "",
+	} {
+		_, entry, found := strings.Cut(page, "\n### "+id+"\n\n")
+		entry, _, _ = strings.Cut(entry, "\n#")
+		if !found {
+			t.Errorf("the review file holds no entry of %s:\n%s", id, page)
+		}
+		want := "Asked only of files matching: " + line + ".\n"
+		if line == "" && strings.Contains(entry, "Asked only of") || line != "" && !strings.Contains(entry, want) {
+			t.Errorf("the entry of %s is %q, want the files %q", id, entry, line)
+		}
+	}
+}
+
 // TestTheReviewQueriesForFilesAndForAllAgree: for a Go file the query lists the
 // reader's rules for Go files and none of another language's, and every rule it
-// gives is among those review-rules lists.
-// Risk: a reader is asked a rule of another language, or review-rules misses a
-// rule review-rules-for-files gives.
+// gives is among those review-rules lists. A rule that names files of its own is
+// listed for those alone, one whose files are "repository" or hold a pattern
+// outside the grammar for every file. The review file says the same: the entry
+// of a rule whose own files narrow it names them, under a heading of a scope
+// too, and no other entry does.
+// Risk: a reader is asked a rule of another language or of other files, or
+// review-rules misses a rule review-rules-for-files gives.
 func TestTheReviewQueriesForFilesAndForAllAgree(t *testing.T) {
 	t.Parallel()
 	book := reviewedBook()
@@ -289,13 +317,32 @@ func TestTheReviewQueriesForFilesAndForAllAgree(t *testing.T) {
 		case "scope_tags.jsonl":
 			book[i].Data = append(book[i].Data, `{"scope_id":"py-files","tag_id":"language:py","is_excluded":false}`+"\n"...)
 		case "rules.jsonl":
-			book[i].Data = append(book[i].Data, `{"rule_id":"go.errors.8","statement":"s","strength":"must","status":"active","origin":"authored"}`+"\n"...)
+			book[i].Data = append(book[i].Data, `{"rule_id":"go.errors.8","statement":"s","strength":"must","status":"active","origin":"authored","files":["**/tool.py"]}`+"\n"...)
 		case "rule_scopes.jsonl":
 			book[i].Data = append(book[i].Data, `{"rule_id":"go.errors.8","scope_id":"py-files"}`+"\n"...)
 		case "bindings.jsonl":
 			book[i].Data = append(book[i].Data, `{"rule_id":"go.errors.8","n":1,"tool_id":"lint","target":"go","entry":"q","severity":"error","rung":6,"run_point":"review","pair":1}`+"\n"...)
 		case "example_pairs.jsonl":
 			book[i].Data = append(book[i].Data, `{"rule_id":"go.errors.8","number":1,"target":"go"}`+"\n"...)
+		}
+	}
+	// the rules that name files have no scope
+	named := map[string]string{
+		"go.errors.90": `["**/*.md"]`,
+		"go.errors.91": `["**/*.py","**/*.md"]`,
+		"go.errors.92": `["repository"]`,
+		"go.errors.93": `["**/*.md","[a]"]`,
+	}
+	for id, files := range named {
+		for i, f := range book {
+			switch f.Name {
+			case "rules.jsonl":
+				book[i].Data = append(book[i].Data, `{"rule_id":"`+id+`","statement":"s","strength":"must","status":"active","origin":"authored","files":`+files+"}\n"...)
+			case "bindings.jsonl":
+				book[i].Data = append(book[i].Data, `{"rule_id":"`+id+`","n":1,"tool_id":"lint","target":"go","entry":"q","severity":"error","rung":6,"run_point":"review","pair":1}`+"\n"...)
+			case "example_pairs.jsonl":
+				book[i].Data = append(book[i].Data, `{"rule_id":"`+id+`","number":1,"target":"go"}`+"\n"...)
+			}
 		}
 	}
 	dir := t.TempDir()
@@ -334,8 +381,8 @@ func TestTheReviewQueriesForFilesAndForAllAgree(t *testing.T) {
 	}
 	all := held(0, "review-rules")
 	for file, want := range map[string][]string{
-		"main.go": {"go.errors.1", "go.errors.3", "go.errors.4"},
-		"tool.py": {"go.errors.8"},
+		"main.go": {"go.errors.1", "go.errors.3", "go.errors.4", "go.errors.92", "go.errors.93"},
+		"tool.py": {"go.errors.8", "go.errors.91", "go.errors.92", "go.errors.93"},
 	} {
 		got := held(1, "review-rules-for-files", port.Named{Name: model.QueryFiles, Value: []string{file}})
 		if !slices.Equal(got, want) {
@@ -347,4 +394,14 @@ func TestTheReviewQueriesForFilesAndForAllAgree(t *testing.T) {
 			}
 		}
 	}
+	for id := range named {
+		if !slices.Contains(all, id) {
+			t.Errorf("%s is left out for a file and not one of review-rules: %q", id, all)
+		}
+	}
+	page, err := coreapi.ReviewFile(t.Context(), p.Assets, rb, noPairs, reviewer(".reviewer", "REVIEW.md"))
+	if err != nil {
+		t.Fatalf("ReviewFile: %v", err)
+	}
+	saysItsFiles(t, page.Text)
 }

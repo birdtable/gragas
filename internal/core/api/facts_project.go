@@ -67,7 +67,7 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 		return loadedFacts{}, projectNotReady(err)
 	}
 	l.Pin.Skips = slices.Concat(l.Pin.Skips, from.added)
-	matchers, dims, rules, vocabulary, err := readTagging(ctx, p.Store, book)
+	matchers, dims, rules, patterns, vocabulary, err := readTagging(ctx, p.Store, book)
 	if err != nil {
 		return loadedFacts{}, err
 	}
@@ -94,7 +94,8 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 	// is present in its package
 	more := matchers.Rows(pkgs, project.Facts{Paths: named.absent})
 	rows.Files, rows.FileTags = append(rows.Files, more.Files...), append(rows.FileTags, more.FileTags...)
-	files, err := factFiles(project.Answered(rules, l.Folder, pkgs, skippedScope(l, rules, dateOf(from.ask.Today), project.ImplicationsOf(vocabulary)), matchers.InFolders(l.Folder, pkgs, rows), folderGlob))
+	answered := project.Answered(rules, l.Folder, pkgs, skippedScope(l, rules, dateOf(from.ask.Today), project.ImplicationsOf(vocabulary)), matchers.InFolders(l.Folder, pkgs, rows), folderGlob)
+	files, err := factFiles(project.PatternFiles(patterns, l.Folder, answered, folderGlob))
 	if err != nil {
 		return loadedFacts{}, err
 	}
@@ -162,17 +163,18 @@ func belowFolder(f project.Facts, folder string) project.Facts {
 	return out
 }
 
-// readTagging reads the rulebook's matchers and dimensions out of a load of
-// its files alone, so they are the rows the store accepts.
-func readTagging(ctx context.Context, s port.Store, book []model.StoreFile) (m project.Matchers, dims []project.Dimension, rules []model.Rule, vocabulary model.Vocabulary, err error) {
+// readTagging reads the rulebook's matchers, dimensions and rules, with the
+// patterns of the rules' own files, out of a load of its files alone, so they
+// are the rows the store accepts.
+func readTagging(ctx context.Context, s port.Store, book []model.StoreFile) (m project.Matchers, dims []project.Dimension, rules []model.Rule, patterns []string, vocabulary model.Vocabulary, err error) {
 	rb, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables()), contract.TableChecks(), link.StandingDefinitions(), book)
 	if err != nil {
-		return m, nil, nil, vocabulary, fmt.Errorf("facts: the rulebook does not load: %w", err)
+		return m, nil, nil, nil, vocabulary, fmt.Errorf("facts: the rulebook does not load: %w", err)
 	}
 	defer func() { err = errors.Join(err, rb.Close()) }()
 	got, err := rb.Select(ctx, "SELECT matcher_id, tag_id, matcher_kind, pattern, name FROM tag_matchers ORDER BY matcher_id")
 	if err != nil {
-		return m, nil, nil, vocabulary, fmt.Errorf("facts: the tag matchers: %w", err)
+		return m, nil, nil, nil, vocabulary, fmt.Errorf("facts: the tag matchers: %w", err)
 	}
 	var rows []project.Matcher
 	for _, r := range got.Rows {
@@ -180,27 +182,34 @@ func readTagging(ctx context.Context, s port.Store, book []model.StoreFile) (m p
 			Evidence: project.Evidence(cell[string](r[2])), Pattern: cell[string](r[3]), Name: cell[string](r[4])})
 	}
 	if m, err = project.NewMatchers(rows); err != nil {
-		return m, nil, nil, vocabulary, fmt.Errorf("facts: %w", err)
+		return m, nil, nil, nil, vocabulary, fmt.Errorf("facts: %w", err)
 	}
 	declares, err := declarable(ctx, rb)
 	if err != nil {
-		return m, nil, nil, vocabulary, err
+		return m, nil, nil, nil, vocabulary, err
 	}
 	m = m.Declaring(declares)
 	got, err = rb.Select(ctx, "SELECT dimension_id, when_missing FROM dimensions ORDER BY dimension_id")
 	if err != nil {
-		return m, nil, nil, vocabulary, fmt.Errorf("facts: the dimensions: %w", err)
+		return m, nil, nil, nil, vocabulary, fmt.Errorf("facts: the dimensions: %w", err)
 	}
 	for _, r := range got.Rows {
 		dims = append(dims, project.Dimension{ID: cell[string](r[0]), WhenMissing: cell[string](r[1])})
 	}
 	if rules, err = format.ScopedRules(ctx, rb); err != nil {
-		return m, nil, nil, vocabulary, fmt.Errorf("facts: the rules: %w", err)
+		return m, nil, nil, nil, vocabulary, fmt.Errorf("facts: the rules: %w", err)
 	}
 	if vocabulary, err = format.Implied(ctx, rb); err != nil {
-		return m, nil, nil, vocabulary, fmt.Errorf("facts: what a tag implies: %w", err)
+		return m, nil, nil, nil, vocabulary, fmt.Errorf("facts: what a tag implies: %w", err)
 	}
-	return m, dims, rules, vocabulary, nil
+	got, err = rb.Select(ctx, "SELECT DISTINCT unnest(files) AS pattern FROM rules ORDER BY pattern")
+	if err != nil {
+		return m, nil, nil, nil, vocabulary, fmt.Errorf("facts: the files of the rules: %w", err)
+	}
+	for _, r := range got.Rows {
+		patterns = append(patterns, cell[string](r[0]))
+	}
+	return m, dims, rules, patterns, vocabulary, nil
 }
 
 // declarable is the tag of each value of the rulebook by the name a project

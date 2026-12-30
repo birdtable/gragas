@@ -94,7 +94,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if digestIn(own, projectPinPath) == "" {
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, besideBook(o.tree, o.root)...)
 	}
-	if left := baseLeftOut(book.Structure, f.Parts); left != "" {
+	if left := f.baseLeftOut(book); left != "" {
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, left)
 	}
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, engineLines(got.held, f.Engine, o.say)...)
@@ -119,9 +119,12 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	}
 	seen := &weakerSeen{}
 	weaker := weakerLines{seen: seen, own: o, got: got, from: files, in: in.units, l: project.Loaded{Root: o.root, Folder: o.folder, Pin: f.pin(), Records: project.Records{Lock: &model.LockRecord{Tools: locked}}}}
-	pl.Sections = slices.Concat(pl.Sections, weaker.section(ctx), weaker.saidSection(nestedTitle, initNested(nested)))
+	seen.comments = o.commentsFor(ctx, got.book, in.units, f.pin())
+	pl.Sections = slices.Concat(pl.Sections, weaker.section(ctx), weaker.unrecorded(), weaker.saidSection(nestedTitle, initNested(nested)))
 	targets, pl = withOwnWrites(o, targets, pl)
-	if t, c, read, ok := seen.weakerRecordWrite(o.tree, o.root, ""); ok {
+	t, c, read, ok, unmade := seen.weakerRecordWrite(o.tree, o.root, "")
+	pl.Sections = slices.Concat(pl.Sections, unmade)
+	if ok {
 		targets = slices.Insert(targets, 0, t)
 		pl.Delta.Changes, pl.Inputs = append(pl.Delta.Changes, c), append(pl.Inputs, read)
 	}

@@ -195,6 +195,13 @@ func (b *builder) rule(r RuleDiff) {
 func (b *builder) ruleChange(r RuleDiff, c RuleChange) (kind model.ChangeKind, act Action, remedy, sentence string) {
 	switch c {
 	case RuleAdded:
+		// a proposed or retired rule asks nothing of a project
+		if r.Status == model.Proposed {
+			return model.ChangeAdded, ActionNone, "", "A new rule is proposed and does not apply yet."
+		}
+		if r.Status == model.Retired {
+			return model.ChangeAdded, ActionNone, "", "A rule is added as retired and does not apply."
+		}
 		if r.Status == model.Trial {
 			switch {
 			case anyOf(b.in.NoWarning, r.Tools):

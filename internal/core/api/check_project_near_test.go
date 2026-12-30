@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -119,5 +120,38 @@ func TestAStrayConfigCostsTheOwnLinesNoCount(t *testing.T) {
 		return strings.HasPrefix(n.Msg, "docs/standin.yml was not read")
 	}) {
 		t.Errorf("counted %v; want the row and a count; rows %+v", got.OwnCounted, got.NotChecked)
+	}
+}
+
+// TestTheConfigsNotReadPastTheLimitAreCounted: twenty configs of a tool have a
+// row each, and the rest one row that counts them. Planted failure: a row for
+// every config, however many a repository holds.
+func TestTheConfigsNotReadPastTheLimitAreCounted(t *testing.T) {
+	t.Parallel()
+	paths := make([]string, 23)
+	for i := range paths {
+		paths[i] = "d" + strconv.Itoa(i) + "/standin.yml"
+	}
+	got, _, err := placedProject{
+		own:      "d on\n",
+		manifest: ownConfig(),
+		wrap: func(_ *port.Ports, a *coreapi.ProjectAsk) {
+			a.OpenHistory = func() (port.History, error) { return indexed{paths: paths}, nil }
+		},
+	}.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var named, more []string
+	for _, n := range got.NotChecked {
+		switch {
+		case strings.Contains(n.Msg, " was not read: check reads a config"):
+			named = append(named, n.Msg)
+		case strings.Contains(n.Msg, " more configs of "):
+			more = append(more, n.Msg)
+		}
+	}
+	if len(named) != 20 || len(more) != 1 || !strings.HasPrefix(more[0], "3 more configs of standin ") {
+		t.Errorf("%d named, then %q", len(named), more)
 	}
 }

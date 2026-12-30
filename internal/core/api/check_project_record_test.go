@@ -30,7 +30,7 @@ func toolsRecordWorld(t *testing.T, state string, index map[string]string, tools
 	t.Helper()
 	w := tableWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 	identity, rules := testedIdentity("0.1.0"), []model.Rule{}
 	identity.Tested.Tools = nil
 	for i, tool := range tools {

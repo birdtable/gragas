@@ -143,7 +143,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	none := map[string]bool{}
 	kept := newKeeping(p, projectPinPath, SayBeforeCut(p.Owned, f.NamesFile))
 	words := LoadCIWords(p.Assets).read
-	ci := &ciFacts{tree: p.Tree, root: root, workflow: words.Workflow, goPath: goPathWrite(words)}
+	ci := &ciFacts{tree: p.Tree, root: root, workflow: words.Workflow, goPath: goPathWrite(words), goBin: words.GoBin, fileStep: words.ToolsFile}
 	plan := func(ctx context.Context) (model.Plan, error) {
 		ci.start()
 		who, err := recorded(l.Who)
@@ -187,12 +187,14 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		f.look = initLook(ctx, p, root, f.OpenHistory)
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
 		units := initUnits(ctx, p, root, f, got.book)
-		targets, pl, notes, err = initPlan(ctx, ownSettings{none: none, day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(LoadReaders(p.Assets).Rows), keep: kept, line: l.Line}, f, got, inputs, units)
+		readers := LoadReaders(p.Assets)
+		targets, pl, notes, err = initPlan(ctx, ownSettings{none: none, day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(readers.Rows), folders: readers.Folders, keep: kept, line: l.Line, comments: f.commentsOf(p, root, say)}, f, got, inputs, units)
 		_, ch.nothingToAdd = errors.AsType[*unserved](err)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
 		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
+		ci.released = readReleased(p.Tree, got.held)
 		return pl, ci.then(targets, say, refusedInit(ch, pl.Delta.Changes, targets, code, brings))
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
@@ -257,42 +259,6 @@ func readRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedReleas
 		}
 	}
 	return got, err
-}
-
-// AtItsHash is f with the content hash of the release it names, read as the
-// plan reads it, so a command can say the hash in the lines the plan is made
-// with. A form that gives one is answered as it is. A release that could not
-// be read leaves none, and the plan of the form answered ends on that error
-// and reads no second time: a later read that went well would make a plan
-// whose lines name no hash.
-func (f ProjectInit) AtItsHash(ctx context.Context, p port.Ports, root model.Root) ProjectInit {
-	if f.ContentHash != "" {
-		return f
-	}
-	// a form the pin refuses reads nothing, its --from source least of all
-	over, err := f.overPin(ctx, p, root)
-	if err != nil {
-		f.unread = err
-		return f
-	}
-	got, err := readRelease(ctx, p, over)
-	if err != nil {
-		f.unread = err
-		return f
-	}
-	f.ContentHash = got.held.Hash
-	return f
-}
-
-// Tried is f once the release its plan is of was read, and why it could not
-// be: the plan of the form answered ends on that and reads no second time. A
-// form the project's pin refuses is answered as it is, with no release read:
-// its plan says why.
-func (f ProjectInit) Tried(ctx context.Context, p port.Ports, root model.Root) (ProjectInit, error) {
-	if over, err := f.overPin(ctx, p, root); err == nil {
-		_, f.unread = readRelease(ctx, p, over)
-	}
-	return f, f.unread
 }
 
 // releaseBook is the release's rules, with their scope and the bindings the

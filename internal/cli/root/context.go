@@ -74,6 +74,9 @@ func holdsOne(tree port.Tree, root model.Root, names ...string) bool {
 // offer follow it. A pin above the folder makes it a project's too, as it does to
 // the project's commands; one that cannot be looked for counts as none.
 func (s *session) place(ctx context.Context) Place {
+	if s.p.stands != nil {
+		return *s.p.stands
+	}
 	here := placeOf(s.p.World.Tree)
 	if here == PlaceProject || here == PlaceBoth {
 		return here

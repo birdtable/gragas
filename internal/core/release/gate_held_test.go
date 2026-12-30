@@ -174,8 +174,8 @@ func TestTheHoldFollowsTheLastEntryThatMovedAField(t *testing.T) {
 }
 
 // TestARuleAddedOrGoneWithNoEntryIsOneFindingOfTheHold: a rule line added by
-// hand and one removed are one finding each; a rule new added is none, and a
-// book not kept as tables is not held.
+// hand and one removed are one finding each; a rule new added is none, until
+// its status is changed by hand, and a book not kept as tables is not held.
 // Risk: a rule is added or dropped by editing rules.jsonl.
 func TestARuleAddedOrGoneWithNoEntryIsOneFindingOfTheHold(t *testing.T) {
 	t.Parallel()
@@ -190,6 +190,10 @@ func TestARuleAddedOrGoneWithNoEntryIsOneFindingOfTheHold(t *testing.T) {
 		words: map[string][2]string{"statement": {"", "Name errors."}, "strength": {"", "may"}}}
 	if got := holdOf(t, one, two, entry); len(got) != 0 {
 		t.Errorf("a rule added with its entry: %+v, want none", got)
+	}
+	two[1].Status = model.Active
+	if got := holdOf(t, one, two, entry); len(got) != 1 || got[0].Rule != "go.errors.2" || !strings.Contains(got[0].Msg, "status") {
+		t.Errorf("a rule added with its entry, its status then changed by hand: %+v, want one finding of the status", got)
 	}
 	in := release.GateIn{Book: gateBook(), Base: gateBook(), History: recordedHistory(t), BaseHistory: recordedHistory(t)}
 	in.Book.Rules = two

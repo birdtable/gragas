@@ -22,6 +22,9 @@ type CountBaseline struct {
 	// Owner is the person or team who answers for the debt. A new baseline
 	// gives it; "" keeps a recorded one's.
 	Owner string
+	// Ticket is the issue the debt is followed on, owner/repo#N. A new
+	// baseline gives it; "" keeps a recorded one's.
+	Ticket string
 	// ZeroBy is the day the count must reach zero, YYYY-MM-DD. A new
 	// baseline gives it; "" keeps a recorded one's, and a recorded one's may
 	// only come earlier.

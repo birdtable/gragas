@@ -466,7 +466,7 @@ Holds: [entity-translation](#entity-translation).
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
 | aliases | array | 1.0 | `[]` | authored: its earlier ids |
-| anchor | textOrEmpty | 1.0 | `""` | the anchor of the guide block the rule is read from; empty for a rule of a rules file |
+| anchor | textOrEmpty | 1.0 | `""` | nothing writes this yet: the section of a guide the rule stands in |
 | bindings | array | 1.0 | `[]` | each binding of the rule as `tool/key`, in the order they stand on the rule |
 | cons | array | 1.3 | `[]` | authored: what speaks against it |
 | exemptions | array | 1.0 | `[]` | authored: where it does not apply |

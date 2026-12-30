@@ -75,44 +75,12 @@ func TreeSumOf(root Root, fingerprint string, listing []byte) TreeSum {
 // by text, or "" for none: 1.10.0 is above 1.9.0. A version that is no
 // major.minor.patch is never named.
 func Newest(versions []string) string {
-	best, bestKey := "", [3]int{-1, -1, -1}
+	best, newest := "", ReleaseVersion{}
 	for _, v := range versions {
-		k, ok := versionKey(v)
-		if !ok {
-			continue
-		}
-		if k[0] > bestKey[0] || k[0] == bestKey[0] && (k[1] > bestKey[1] || k[1] == bestKey[1] && k[2] > bestKey[2]) {
-			best, bestKey = v, k
+		r, err := ParseReleaseVersion(v)
+		if err == nil && (best == "" || r.Compare(newest) > 0) {
+			best, newest = v, r
 		}
 	}
 	return best
-}
-
-// versionKey reads v as three whole numbers split at its two dots; none other
-// is a version.
-func versionKey(v string) ([3]int, bool) {
-	var k [3]int
-	part, n := 0, 0
-	digits := false
-	for i := 0; i < len(v); i++ {
-		c := v[i]
-		switch {
-		case c >= '0' && c <= '9':
-			n = n*10 + int(c-'0')
-			digits = true
-			if n > 1<<30 {
-				return k, false
-			}
-		case c == '.' && digits && part < 2:
-			k[part] = n
-			part, n, digits = part+1, 0, false
-		default:
-			return k, false
-		}
-	}
-	if !digits || part != 2 {
-		return k, false
-	}
-	k[2] = n
-	return k, true
 }

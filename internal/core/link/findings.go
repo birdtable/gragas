@@ -127,14 +127,11 @@ func entityOf(e model.EntryRef) string {
 	return "entry:" + e.Tool + " " + string(e.Target) + ": " + e.Key
 }
 
-// ConflictRefusal is what a release of version is refused over for one conflict
-// of its book, open or settled: a bundle keeps the rules' statements and not
-// which one a decision chose, so a project could make no preset of either.
-func ConflictRefusal(c model.Conflict, version string) model.BundleRefusal {
+// ConflictRefusal is what a release is refused over for one open conflict of its
+// book. A settled one is no refusal: the release holds the decision that names
+// the winner.
+func ConflictRefusal(c model.Conflict) model.BundleRefusal {
 	why := "a blocked entry: " + openLine(c)
-	if !c.Open() {
-		why = "a settled conflict: " + UnsaidLine(c, version)
-	}
 	if c.TrialNamed == "" {
 		why += "; " + stateAlike(c) + ", or retire one binding"
 	}
@@ -168,12 +165,6 @@ func stateAlike(c model.Conflict) string {
 		out = "give the rules the same " + strings.Join(alike, " and ") + ", and " + out
 	}
 	return out
-}
-
-// UnsaidLine is a conflict the bundle of release version holds, as the release
-// and a project's preset are each refused over it.
-func UnsaidLine(c model.Conflict, version string) string {
-	return ConflictLine(c) + ", and the bundle of release " + version + " does not say which of them ships"
 }
 
 // ConflictLine is one conflict as a sentence: the entry, the rules that hold

@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"regexp"
 	"slices"
 )
@@ -162,7 +163,7 @@ func (d Document) validate() error {
 		errs = append(errs, errors.New("grounds.page: the ground the terminal draws on is missing"))
 	}
 	for _, s := range d.colourSections() {
-		for _, n := range sortedKeys(s.roles) {
+		for _, n := range slices.Sorted(maps.Keys(s.roles)) {
 			errs = append(errs, d.checkColour(s.name+"."+n, n, s.roles[n], s.name != "grounds"))
 		}
 	}
@@ -195,7 +196,7 @@ func (d Document) checkScales() error {
 		if len(s.scale) == 0 {
 			errs = append(errs, fmt.Errorf("%s: none", s.name))
 		}
-		for _, n := range sortedKeys(s.scale) {
+		for _, n := range slices.Sorted(maps.Keys(s.scale)) {
 			if !name.MatchString(n) {
 				errs = append(errs, fmt.Errorf("%s.%s: the name is no word", s.name, n))
 			}
@@ -204,7 +205,7 @@ func (d Document) checkScales() error {
 			}
 		}
 	}
-	if got := sortedKeys(d.Breakpoints); !slices.Equal(got, sortedCopy(breakpointNames())) {
+	if got := slices.Sorted(maps.Keys(d.Breakpoints)); !slices.Equal(got, sortedCopy(breakpointNames())) {
 		errs = append(errs, fmt.Errorf("breakpoints: %v, want the three named %v", got, breakpointNames()))
 	}
 	return errors.Join(errs...)
@@ -214,7 +215,7 @@ func (d Document) checkScales() error {
 // font stack to quoted names and words.
 func (d Document) checkShadowsAndFonts() error {
 	var errs []error
-	for _, n := range sortedKeys(d.Shadow) {
+	for _, n := range slices.Sorted(maps.Keys(d.Shadow)) {
 		for _, m := range Modes() {
 			if v := d.Shadow[n].In(m); !shadowValue.MatchString(v) {
 				errs = append(errs, fmt.Errorf("shadow.%s: %s value %q is not a shadow or is missing", n, m, v))
@@ -270,15 +271,6 @@ func (d Document) colourSections() []section {
 		{"grounds", d.Grounds}, {"text", d.Text}, {"standing", d.Standing},
 		{"marks", d.Marks}, {"observations", d.Observations}, {"parts", d.Parts},
 	}
-}
-
-func sortedKeys[V any](m map[string]V) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	slices.Sort(out)
-	return out
 }
 
 func sortedCopy(s []string) []string {

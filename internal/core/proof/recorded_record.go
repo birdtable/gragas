@@ -2,9 +2,11 @@ package proof
 
 import (
 	"bytes"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/birdtable/gragas/internal/canon"
 )
@@ -89,7 +91,7 @@ func ReadRecord(name string, b []byte) (*Record, error) {
 			return nil, p.in("item").refuse("stands only in a record of kind " + row.only)
 		}
 		if row.once {
-			key := item.Name + " " + item.Values.Text(row.per)
+			key := onceKey(item, row)
 			if seen[key] {
 				return nil, p.in("item").refuse("a second item where one may be")
 			}
@@ -98,6 +100,16 @@ func ReadRecord(name string, b []byte) (*Record, error) {
 		r.Items = append(r.Items, item)
 	}
 	return r, nil
+}
+
+// onceKey is what no two items of a record share: the name, and the value of each key the row is once per.
+func onceKey(item RecordItem, row itemRow) string {
+	var key strings.Builder
+	key.WriteString(item.Name)
+	for of := range strings.FieldsSeq(row.per) {
+		fmt.Fprintf(&key, "\x00%v", item.Values[of])
+	}
+	return key.String()
 }
 
 // head reads line 1: the record without its items, and the number of them it says.
@@ -160,9 +172,6 @@ func (p spot) item(line []byte, rows []itemRow) (RecordItem, itemRow, error) {
 	if it.Values, err = p.values(o, row.keys); err != nil {
 		return it, row, err
 	}
-	if strings.Contains(it.Values.Text("route"), "?") {
-		return it, row, p.in("route").refuse("holds a query")
-	}
 	if it.Name == commandItem {
 		err = p.caseHeld(it)
 	}
@@ -207,18 +216,44 @@ func (p spot) values(o canon.Object, fields map[string]recordKey) (RecordValues,
 	return out, nil
 }
 
+// bounded is a whole number inside the bounds of form, where it has one.
+func (p spot) bounded(v canon.Value, form *valueForm) (any, error) {
+	n, err := p.whole(v)
+	if err == nil && form != nil && (n < form.low || n > form.high) {
+		return nil, p.refuse(fmt.Sprintf("not from %d to %d", form.low, form.high))
+	}
+	return n, err
+}
+
+// listed is a list of texts, held to the form of its key.
+func (p spot) listed(v canon.Value, f recordKey) (any, error) {
+	most := maxList
+	if f.most > 0 {
+		most = f.most
+	}
+	out, err := p.texts(v, most)
+	if err != nil || f.form == nil {
+		return out, err
+	}
+	switch at, why := f.form.heldList(out); {
+	case why == "":
+		return out, nil
+	case at < 0:
+		return nil, p.refuse(why)
+	default:
+		return nil, p.nth(at).refuse(why)
+	}
+}
+
 func (p spot) value(v canon.Value, f recordKey) (any, error) {
 	switch f.kind {
 	case wholeKind:
-		return p.whole(v)
+		return p.bounded(v, f.form)
 	case flagKind:
 		return p.flag(v)
 	case listKind:
-		if f.most > 0 {
-			return p.texts(v, f.most)
-		}
-		return p.texts(v, maxList)
-	case textKind, digestKind, numberKind:
+		return p.listed(v, f)
+	case textKind, digestKind, numberKind, dateKind:
 	}
 	s, err := p.text(v)
 	switch {
@@ -230,8 +265,14 @@ func (p spot) value(v canon.Value, f recordKey) (any, error) {
 		}
 	case f.kind == numberKind && (s == "" || strings.Trim(s, "0123456789") != ""):
 		return nil, p.refuse("not a number written as text")
+	case f.kind == dateKind:
+		if _, err := time.Parse(time.DateOnly, s); err != nil {
+			return nil, p.refuse("not a day, written 2030-01-02")
+		}
 	case f.words != nil && !slices.Contains(f.words, s):
 		return nil, p.refuse("not one of " + strings.Join(f.words, ", "))
+	case f.form != nil && f.form.bad(s) != "":
+		return nil, p.refuse(f.form.bad(s))
 	}
 	return s, nil
 }

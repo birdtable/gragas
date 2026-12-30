@@ -41,6 +41,24 @@ func proveChoice(ctx context.Context, p port.Ports, root model.Root, tested *mod
 	return served, refOf, noPreset, nil
 }
 
+// givingFindings is the plugins of served that a proof run asks for findings,
+// and why the pairs of each other tool the book binds are left unrun. A plugin
+// that writes a preset and gives no findings has nothing to say of an example,
+// so its tool is not looked for, no case of it runs and no cell is made.
+func givingFindings(book model.Book, served map[string]port.Plugin) (asked map[string]port.Plugin, left map[string]string) {
+	asked, left = map[string]port.Plugin{}, map[string]string{}
+	bound := boundTools(book)
+	for tool, pl := range served {
+		m := pl.Manifest()
+		if slices.Contains(m.Provides, plugin.OpFindings) {
+			asked[tool] = pl
+		} else if bound[tool] {
+			left[tool] = "its plugin " + m.Name + " gives no findings, so no run judges its examples"
+		}
+	}
+	return asked, left
+}
+
 // toolsWithNoPreset are the noPreset of proveChoice, the plugins closed again.
 func toolsWithNoPreset(ctx context.Context, p port.Ports, root model.Root, tested *model.Tested) (map[string]bool, error) {
 	served, _, noPreset, err := proveChoice(ctx, p, root, tested)

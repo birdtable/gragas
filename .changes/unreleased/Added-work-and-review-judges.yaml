@@ -1,0 +1,3 @@
+kind: Added
+body: "Recorded runs can show how work is given out, reviewed and shared: `guards-applied`, `reaches-named`, `areas-reviewed`, `anchors-resolved`, `fault-planted`, `copies-fall`, `moved-gated`, `old-way-blocked` and `tagged-together` judge a record of a test, a gate, a land or a release. `docs/checks.md` says what each judge holds and what stays the run's own word."
+time: 2026-12-30T17:52:00Z

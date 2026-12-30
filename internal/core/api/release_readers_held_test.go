@@ -63,7 +63,7 @@ func TestEveryReaderOfAPinnedReleaseHoldsWhatItReads(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+			w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 			w.SeedTag(bookFrom, "v1.1.0", strings.Repeat("ab", 20), porttest.TagMessage("example", "1.1.0", sum))
 			w.Seed(string(root), map[string]string{".git": "gitdir: elsewhere\n", ".gragas/lock.json": relock(t, w.World, root, sum),
 				".gragas/pin.json": onePin(`"name":"example","source":"`+bookFrom+`","version":"1.1.0"`, `"part:go"`)})

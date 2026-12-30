@@ -43,6 +43,17 @@ const FeatureInstalledAt = "installed-at"
 // the plugin at open.
 const FeatureMembersAdd = "members-add"
 
+// FeatureNoProgram is the feature a manifest needs to hold no grant, as a
+// plugin that starts no program does: tool_versions then judges the installed
+// package of its release. An engine without it refuses the plugin at open.
+const FeatureNoProgram = "no-program"
+
+// NoProgram says that x starts no program: it needs no-program and holds no
+// grant. A manifest that holds one is read by its grants, whatever it needs.
+func (x Tool) NoProgram() bool {
+	return len(x.Programs) == 0 && slices.Contains(x.Needs, FeatureNoProgram)
+}
+
 // CacheVars is the cache_vars of the grant x holds, whichever its form; nil
 // for a grant that gives none, or a Program that holds no form.
 func (x Program) CacheVars() []string {

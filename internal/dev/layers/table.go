@@ -6,11 +6,12 @@
 package layers
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 	"slices"
 	"strings"
+
+	hatch "github.com/birdtable/hatch/layers"
 
 	"github.com/birdtable/gragas/internal/ordered"
 )
@@ -18,36 +19,23 @@ import (
 // File is the table's file, from the repository root.
 const File = "layers.yaml"
 
-// The kinds of layer.
+// The kinds of layer (arch.ports.1), as hatch/layers reads them.
 const (
-	// KindPure is a layer whose non-test files import no effect package and
-	// no library but a pure one (arch.ports.1).
-	KindPure = "pure"
-	// KindEdge is the entry and the command tree, which reach the process
-	// and the terminal themselves.
-	KindEdge = "edge"
-	// KindHost is the adapters, one package per tool.
-	KindHost = "host"
-	// KindStandIn is a test-only package with files of its own, imported
-	// from _test.go files only.
-	KindStandIn = "stand-in"
-	// KindTests is a package of _test.go files only.
-	KindTests = "tests"
+	KindPure    = hatch.KindPure
+	KindEdge    = hatch.KindEdge
+	KindHost    = hatch.KindHost
+	KindStandIn = hatch.KindStandIn
+	KindTests   = hatch.KindTests
 )
 
 // ErrTable is a layer table that cannot be read as one.
-var ErrTable = errors.New("the layer table")
+var ErrTable = hatch.ErrTable
 
 // milestone is a milestone of the architecture's phasing.
 var milestone = regexp.MustCompile("^M(0[ab]|[1-9]|10)$")
 
 // taskID is a task of a milestone: a milestone, a hyphen and a number.
 var taskID = regexp.MustCompile("^M(0[ab]|[1-9]|10)-[0-9]+$")
-
-// programName is the shape of an outside program's name. The name is
-// written into the lint file, so nothing else is taken: no newline, quote,
-// colon or space could start a rule of its own there.
-var programName = regexp.MustCompile("^[a-z][a-z0-9-]*$")
 
 // Table is a program's layer table.
 type Table struct {
@@ -148,20 +136,15 @@ type Row struct {
 }
 
 // Also is one other owner of a library: Until is the task that ends it, Why the
-// reason it stays when no task does.
-type Also struct {
-	Owner, Until, Why string
-	// Files narrows the owner to some of its files: "tests" is its test files, any
-	// other item one file of its folder by name. None means the whole folder.
-	Files []string
-}
+// reason it stays when no task does, and Files narrows it to some of its files.
+type Also = hatch.Also
 
 // TestsOnly is the item of Files that stands for an owner's test files.
-const TestsOnly = "tests"
+const TestsOnly = hatch.TestsOnly
 
-// Globs are the depguard file globs of the owner, to be spared the ban: its
-// whole folder when Files names nothing, else the files it names.
-func (a Also) Globs() []string {
+// alsoGlobs are the depguard file globs of an also's owner, to be spared the
+// ban: its whole folder when Files names nothing, else the files it names.
+func alsoGlobs(a Also) []string {
 	if len(a.Files) == 0 {
 		return []string{"!**/" + a.Owner + "/*.go"}
 	}
@@ -182,11 +165,6 @@ type External struct {
 	// Within are patterns (folder/...) whose every package may import the
 	// library beside the owner.
 	Within []string
-	// Modules are the folders of modules of their own (a go.mod in the
-	// folder, joined to the root by no go.work and no replace) that hold the
-	// library: a file under one is spared the ban, since the module that holds
-	// a library cannot refuse itself. A root file anywhere else stays refused.
-	Modules []string
 	// Also are the other owners: packages that import the library beside the
 	// owner. One that is going names the task that moves it off (Until, a
 	// task's id); one that stays says why. An also that no longer imports the
@@ -263,9 +241,17 @@ type Port struct {
 	Name, Subject, Adapter, Why string
 }
 
-// Parse reads the table from data. Every problem it finds is in the error,
-// which matches ErrTable.
+// Parse reads the table from data: hatch/layers reads what it knows and holds
+// it to itself, then this package reads its own keys and holds those. An error
+// matches ErrTable.
 func Parse(data []byte) (*Table, error) {
+	// the keys of this program's table that the library does not read: it
+	// admits them, and this package reads and holds them
+	h, err := hatch.Parse(data, hatch.Extra("ports", "platform", "source", "contexts", "explorer", "renders.eslint",
+		"layers.template", "layers.until", "layers.product", "layers.home", "external.tests", "programs.via"))
+	if err != nil {
+		return nil, fmt.Errorf("%w", err)
+	}
 	v, err := ordered.ParseYAML(data)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrTable, err)
@@ -275,7 +261,7 @@ func Parse(data []byte) (*Table, error) {
 		return nil, fmt.Errorf("%w: not a mapping", ErrTable)
 	}
 	p := &parser{}
-	t := p.table(doc)
+	t := p.table(h, doc)
 	p.check(t)
 	if len(p.bad) > 0 {
 		return nil, fmt.Errorf("%w: %s", ErrTable, strings.Join(p.bad, "; "))
@@ -299,7 +285,12 @@ func (p *parser) keys(m *ordered.Map, known, need []string) {
 			p.add(m.KeyLine(k), "%s is not a key of the layer table here", k)
 		}
 	}
-	for _, k := range need {
+	p.need(m, need...)
+}
+
+// need refuses a key of keys that m does not hold, or holds empty.
+func (p *parser) need(m *ordered.Map, keys ...string) {
+	for _, k := range keys {
 		if !m.Truthy(k) {
 			p.add(m.Line, "%s is missing", k)
 		}
@@ -314,37 +305,34 @@ func (p *parser) productOrHome(m *ordered.Map) {
 	}
 }
 
-func (p *parser) table(doc *ordered.Map) *Table {
-	p.keys(doc, []string{"module", "renders", "about", "layers", "effects", "external", "ports", "programs", "platform", "source", "contexts", "explorer"},
-		[]string{"module", "renders", "about", "layers", "effects", "ports", "platform", "source", "contexts", "explorer"})
-	t := &Table{Module: doc.Str("module"), About: doc.Str("about")}
+// table joins hatch's reading to this program's keys. The rows of doc and of h
+// are the same rows in the same order: hatch refuses an item that is no map.
+func (p *parser) table(h *hatch.Table, doc *ordered.Map) *Table {
+	p.need(doc, "module", "renders", "about", "layers", "effects", "ports", "platform", "source", "contexts", "explorer")
+	t := &Table{Module: h.Module, About: h.About, DocFile: h.DocFile, LintFile: h.LintFile, LintBase: h.LintBase, LintProject: h.LintProject,
+		Effects: h.Effects, EffectsWhy: h.EffectsWhy, EffectCalls: h.EffectCalls}
 	if r := doc.Sub("renders"); r != nil {
-		p.keys(r, []string{"doc", "lint", "lint-base", "lint-project", "eslint"}, []string{"doc", "lint", "lint-base", "lint-project", "eslint"})
-		t.DocFile, t.LintFile, t.EslintFile = r.Str("doc"), r.Str("lint"), r.Str("eslint")
-		t.LintBase, t.LintProject = r.Str("lint-base"), r.Str("lint-project")
-	}
-	for _, m := range ordered.Maps(doc.List("layers")) {
-		p.keys(m, []string{"layer", "kind", "packages", "patterns", "carves", "holds", "template", "may", "std", "why", "until", "product", "home"},
-			[]string{"layer", "kind", "holds", "template", "why"})
-		p.productOrHome(m)
-		t.Rows = append(t.Rows, Row{Layer: m.Str("layer"), Kind: m.Str("kind"), Packages: ordered.Strings(m.List("packages")), Patterns: ordered.Strings(m.List("patterns")), Carves: ordered.Strings(m.List("carves")),
-			Holds: m.Str("holds"), Template: m.Str("template"), May: ordered.Strings(m.List("may")), Std: ordered.Strings(m.List("std")), Why: m.Str("why"), Until: m.Str("until"),
-			Product: m.Str("product"), Home: m.Str("home")})
-		if u := m.Str("until"); u != "" && !milestone.MatchString(u) {
-			p.add(m.KeyLine("until"), "layer %s: until %q is no milestone (M0a, M0b, M1 to M10)", m.Str("layer"), u)
-		}
-		if (m.Str("kind") == KindPure) != m.Truthy("std") {
-			p.add(m.Line, "layer %s: a pure layer, and only a pure layer, lists its standard packages in std", m.Str("layer"))
-		}
-		if !slices.Contains([]string{KindPure, KindEdge, KindHost, KindStandIn, KindTests}, m.Str("kind")) {
-			p.add(m.KeyLine("kind"), "layer %s: kind %q is not one of pure, edge, host, stand-in, tests", m.Str("layer"), m.Str("kind"))
-		}
+		p.need(r, "doc", "lint", "lint-base", "lint-project", "eslint")
+		t.EslintFile = r.Str("eslint")
 	}
 	if e := doc.Sub("effects"); e != nil {
-		p.keys(e, []string{"why", "packages", "calls"}, []string{"why", "packages"})
-		t.Effects, t.EffectsWhy, t.EffectCalls = ordered.Strings(e.List("packages")), e.Str("why"), ordered.Strings(e.List("calls"))
+		p.need(e, "why", "packages")
 	}
-	p.externals(doc, t)
+	for i, m := range ordered.Maps(doc.List("layers")) {
+		r := h.Rows[i]
+		p.need(m, "layer", "kind", "holds", "template", "why")
+		p.productOrHome(m)
+		if u := m.Str("until"); u != "" && !milestone.MatchString(u) {
+			p.add(m.KeyLine("until"), "layer %s: until %q is no milestone (M0a, M0b, M1 to M10)", r.Layer, u)
+		}
+		if r.Kind == KindPure && !m.Truthy("std") {
+			p.add(m.Line, "layer %s: a pure layer, and only a pure layer, lists its standard packages in std", r.Layer)
+		}
+		t.Rows = append(t.Rows, Row{Layer: r.Layer, Kind: r.Kind, Packages: r.Packages, Patterns: r.Patterns, Carves: r.Carves,
+			Holds: r.Holds, May: r.May, Std: r.Std, Why: r.Why,
+			Template: m.Str("template"), Until: m.Str("until"), Product: m.Str("product"), Home: m.Str("home")})
+	}
+	p.externals(h, doc, t)
 	if pl := doc.Sub("platform"); pl != nil {
 		p.keys(pl, []string{"roots", "tools", "names", "homes"}, []string{"roots", "tools", "names"})
 		t.Platform = Platform{Roots: ordered.Strings(pl.List("roots")), Tools: ordered.Strings(pl.List("tools")),
@@ -360,51 +348,25 @@ func (p *parser) table(doc *ordered.Map) *Table {
 			t.Ports.List = append(t.Ports.List, Port{Name: m.Str("port"), Subject: m.Str("subject"), Adapter: m.Str("adapter"), Why: m.Str("why")})
 		}
 	}
-	for _, m := range ordered.Maps(doc.List("programs")) {
-		p.keys(m, []string{"program", "adapter", "file", "via"}, []string{"program", "adapter"})
-		pr := Program{Name: m.Str("program"), Adapter: m.Str("adapter"), File: m.Str("file"), Via: m.Str("via")}
-		if f := pr.File; f != "" && !plainGoFile(f) {
-			p.bad = append(p.bad, fmt.Sprintf("program %s: file %q is no plain non-test .go file name", pr.Name, f))
-		}
-		t.Programs = append(t.Programs, pr)
+	for i, m := range ordered.Maps(doc.List("programs")) {
+		pr := h.Programs[i]
+		t.Programs = append(t.Programs, Program{Name: pr.Name, Adapter: pr.Adapter, File: pr.File, Via: m.Str("via")})
 	}
 	return t
 }
 
-// plainGoFile is a bare non-test Go file name of lower-case letters, digits
-// and underscores: no path, no glob character, no brace or comma that a depguard
-// glob would read, no leading dot.
-func plainGoFile(f string) bool {
-	stem, ok := strings.CutSuffix(f, ".go")
-	if !ok || stem == "" || strings.HasSuffix(stem, "_test") {
-		return false
-	}
-	return !strings.ContainsFunc(stem, func(r rune) bool {
-		return r != '_' && (r < 'a' || r > 'z') && (r < '0' || r > '9')
-	})
-}
-
-// check holds the table to itself: each package in one row, each name it
-// uses a package of a row, each owner and adapter where it belongs, the
-// contexts apart from one another and the explorer's modules without a cycle.
+// check holds this program's keys to the table: the contexts apart from one
+// another, the explorer's modules without a cycle, the fake and each port's
+// adapter where they belong, and each via a library its adapter owns. What
+// hatch/layers holds of the rows it has held already.
 func (p *parser) check(t *Table) {
-	seen := p.packages(t)
-	p.carves(t)
 	known := func(pkg string) bool {
-		_, a := seen[pkg]
-		return a || t.heldByPattern(pkg)
+		return slices.ContainsFunc(t.Rows, func(r Row) bool {
+			return slices.Contains(r.Packages, pkg) || slices.Contains(r.Patterns, pkg)
+		}) || slices.ContainsFunc(t.Rows, func(r Row) bool {
+			return slices.ContainsFunc(r.Patterns, func(pat string) bool { return Under(pat, pkg) })
+		})
 	}
-	for _, r := range t.Rows {
-		if len(r.Packages) == 0 && len(r.Patterns) == 0 {
-			p.bad = append(p.bad, fmt.Sprintf("layer %s holds no package", r.Layer))
-		}
-		for _, m := range r.May {
-			if !known(m) {
-				p.bad = append(p.bad, fmt.Sprintf("layer %s may import %s, which is in no layer", r.Layer, m))
-			}
-		}
-	}
-	p.checkExternal(t, known)
 	p.contexts(t, known)
 	p.explorer(t)
 	if r := t.RowOf(t.Ports.Fake); r == nil || r.Kind != KindStandIn {
@@ -418,25 +380,10 @@ func (p *parser) check(t *Table) {
 	p.programs(t)
 }
 
-// programs holds the outside programs to the rows: each is named once, and
-// its adapter is a package of a host row, since the lint
-// exclusion written for it spares a package that is there.
+// programs holds each via: a library that starts a program for its adapter is
+// one the adapter owns, and no file of the adapter starts it.
 func (p *parser) programs(t *Table) {
-	named := map[string]bool{}
 	for _, pr := range t.Programs {
-		if named[pr.Name] {
-			p.bad = append(p.bad, fmt.Sprintf("program %s is named twice: one adapter starts it", pr.Name))
-		}
-		named[pr.Name] = true
-		if !programName.MatchString(pr.Name) {
-			p.bad = append(p.bad, fmt.Sprintf("program %q is not a name of the shape %s", pr.Name, programName))
-		}
-		if pr.File != "" && (strings.ContainsAny(pr.File, "/*?[\"") || !strings.HasSuffix(pr.File, ".go")) {
-			p.bad = append(p.bad, fmt.Sprintf("program %s: file %q is not the name of a Go file of its adapter", pr.Name, pr.File))
-		}
-		if r := t.RowOf(pr.Adapter); r == nil || r.Kind != KindHost {
-			p.bad = append(p.bad, fmt.Sprintf("program %s: its adapter %s is not a package of a host layer", pr.Name, pr.Adapter))
-		}
 		if pr.Via != "" && pr.File != "" {
 			p.bad = append(p.bad, fmt.Sprintf("program %s: via %s starts it, so no file of the adapter does", pr.Name, pr.Via))
 		}
@@ -446,18 +393,30 @@ func (p *parser) programs(t *Table) {
 	}
 }
 
+// view is the table as hatch/layers answers over it. The library knows no key
+// of this program's, so what one narrows is applied before it is asked: an also
+// of a tests only library names its test files already, and a program a library
+// starts for its adapter (via) is left out.
+func (t *Table) view() *hatch.Table {
+	v := &hatch.Table{Module: t.Module, Effects: t.Effects, Rows: make([]hatch.Row, len(t.Rows))}
+	for i, r := range t.Rows {
+		v.Rows[i] = hatch.Row{Layer: r.Layer, Kind: r.Kind, Packages: r.Packages, Patterns: r.Patterns, May: r.May, Std: r.Std}
+	}
+	for _, e := range t.External {
+		v.External = append(v.External, hatch.External{Path: e.Path, Owner: e.Owner, Also: e.Also})
+	}
+	for _, pr := range t.Programs {
+		if pr.Via == "" {
+			v.Programs = append(v.Programs, hatch.Program{Name: pr.Name, Adapter: pr.Adapter})
+		}
+	}
+	return v
+}
+
 // ProgramAdapters are the packages that start an outside program themselves,
 // each once, in the order the table names them: a program a library starts
 // for its adapter (via) spares no package.
-func (t *Table) ProgramAdapters() []string {
-	var out []string
-	for _, pr := range t.Programs {
-		if pr.Via == "" && !slices.Contains(out, pr.Adapter) {
-			out = append(out, pr.Adapter)
-		}
-	}
-	return out
-}
+func (t *Table) ProgramAdapters() []string { return t.view().ProgramAdapters() }
 
 // contexts holds the contexts table: each context is the package
 // internal/core/<name>, in a layer, and no layer lets a context
@@ -565,43 +524,14 @@ func (t *Table) ContextPackages() []string {
 	return out
 }
 
-// packages is every package of t by its layer; a package in two layers is
-// a problem.
-func (p *parser) packages(t *Table) map[string]string {
-	seen := map[string]string{}
-	for _, r := range t.Rows {
-		for _, pat := range r.Patterns {
-			p.pattern(t, r, pat, seen)
-		}
-		for _, pkg := range r.Packages {
-			if prev, twice := seen[pkg]; twice {
-				p.bad = append(p.bad, fmt.Sprintf("%s is in layer %s and in layer %s", pkg, prev, r.Layer))
-			}
-			seen[pkg] = r.Layer
-		}
-	}
-	return seen
-}
-
-// heldByPattern is whether a pattern of some row holds pkg: it is a package
-// below the pattern's folder, whether or not the package exists yet.
-func (t *Table) heldByPattern(pkg string) bool {
-	return slices.ContainsFunc(t.Rows, func(r Row) bool {
-		return slices.ContainsFunc(r.Patterns, func(pat string) bool { return Under(pat, pkg) })
-	})
-}
-
 // RowOf is the row holding pkg, a path relative to the module, or nil when
 // no row holds it. A row that lists pkg holds it even where another row's
 // pattern reaches it: the listed row carves its package out of the pattern.
 func (t *Table) RowOf(pkg string) *Row {
-	for i := range t.Rows {
-		if slices.Contains(t.Rows[i].Packages, pkg) {
-			return &t.Rows[i]
-		}
-	}
-	for i := range t.Rows {
-		if slices.ContainsFunc(t.Rows[i].Patterns, func(pat string) bool { return Under(pat, pkg) }) {
+	v := t.view()
+	r := v.RowOf(pkg)
+	for i := range v.Rows {
+		if r == &v.Rows[i] {
 			return &t.Rows[i]
 		}
 	}
@@ -609,57 +539,25 @@ func (t *Table) RowOf(pkg string) *Row {
 }
 
 // StandIns are the packages of the stand-in rows.
-func (t *Table) StandIns() []string {
-	var out []string
-	for _, r := range t.Rows {
-		if r.Kind == KindStandIn {
-			out = append(out, r.Packages...)
-		}
-	}
-	return out
-}
+func (t *Table) StandIns() []string { return t.view().StandIns() }
 
 // May is whether from may import to, both relative to the module: its own
 // package, a package its row may import, and, from a test, a stand-in.
-func (t *Table) May(from, to string, test bool) bool {
-	r := t.RowOf(from)
-	switch {
-	case r == nil:
-		return false
-	case from == to, slices.Contains(r.May, to), slices.ContainsFunc(r.May, func(m string) bool { return Under(m, to) }):
-		return true
-	}
-	return test && slices.Contains(t.StandIns(), to)
-}
+func (t *Table) May(from, to string, test bool) bool { return t.view().May(from, to, test) }
 
 // Owner is the library entry whose path is the longest prefix of the import
 // path imp, as a path: the entry itself or a folder above it.
 func (t *Table) Owner(imp string) (External, bool) {
-	var best External
-	found := false
-	for _, e := range t.External {
-		if (imp == e.Path || strings.HasPrefix(imp, e.Path+"/")) && len(e.Path) > len(best.Path) {
-			best, found = e, true
-		}
+	best, found := t.view().Owner(imp)
+	if !found {
+		return External{}, false
 	}
-	return best, found
+	i := slices.IndexFunc(t.External, func(e External) bool { return e.Path == best.Path })
+	return t.External[i], true
 }
 
 // Effect is whether imp is a package only an edge or an adapter imports.
-func (t *Table) Effect(imp string) bool {
-	for _, e := range t.Effects {
-		if exact, ok := strings.CutSuffix(e, "$"); ok {
-			if imp == exact {
-				return true
-			}
-			continue
-		}
-		if imp == e || strings.HasPrefix(imp, e+"/") {
-			return true
-		}
-	}
-	return false
-}
+func (t *Table) Effect(imp string) bool { return t.view().Effect(imp) }
 
 // PureMay is whether a non-test file of pkg, in a pure row, may import imp,
 // a path outside the module: one of its row's standard packages, exactly,
@@ -753,26 +651,30 @@ func (p *parser) sourceTable(doc *ordered.Map) Source {
 	return out
 }
 
-// externals reads the external rows into t. A library has one row: a path
-// written twice is refused, since Owner reads only the first and the lint
-// would render a rule for each (supply.intake.1); a second owner
-// is an also of the one row, with its why.
-func (p *parser) externals(doc *ordered.Map, t *Table) {
-	seen := map[string]bool{}
-	for _, m := range ordered.Maps(doc.List("external")) {
-		p.keys(m, []string{"path", "owner", "also", "within", "modules", "why", "pure", "replaces", "tests"}, []string{"path"})
-		if path := m.Str("path"); seen[path] {
-			p.add(m.Line, "external: %s is listed twice: a library has one owner row, and a second owner is an also of it with its why", path)
-		} else {
-			seen[path] = true
+// externals joins hatch's library rows to this program's tests key, and holds
+// what hatch takes and this program does not: an empty path, an also whose why
+// or until is no text, and an until that is no task.
+func (p *parser) externals(h *hatch.Table, doc *ordered.Map, t *Table) {
+	for i, m := range ordered.Maps(doc.List("external")) {
+		e := h.External[i]
+		p.need(m, "path")
+		// the library takes a number for a why; this program takes text
+		if e.Owner == "" && m.Str("why") == "" {
+			p.add(m.Line, "%s: a library with no owner says why", e.Path)
 		}
-		ext := External{Path: m.Str("path"), Owner: m.Str("owner"), Why: m.Str("why"), Pure: m.Val("pure") == true, Within: ordered.Strings(m.List("within")), Modules: ordered.Strings(m.List("modules")), Replaces: ordered.Strings(m.List("replaces"))}
-		p.also(m, &ext)
+		ext := External{Path: e.Path, Owner: e.Owner, Why: e.Why, Pure: e.Pure, Within: e.Within, Replaces: e.Replaces}
+		for j, a := range ordered.Maps(m.List("also")) {
+			al := e.Also[j]
+			switch {
+			case blankKey(a, "until") || blankKey(a, "why"):
+				p.add(a.Line, "%s: also %s has a blank until or why", e.Path, al.Owner)
+			case al.Until != "" && !taskID.MatchString(al.Until):
+				p.add(a.KeyLine("until"), "%s: until %q is no task (M0a-19, M0b-02)", e.Path, al.Until)
+			}
+			ext.Also = append(ext.Also, al)
+		}
 		p.testsOnly(m, &ext)
 		t.External = append(t.External, ext)
-		if m.Str("owner") == "" && m.Str("why") == "" {
-			p.add(m.Line, "%s: a library with no owner says why", m.Str("path"))
-		}
 	}
 }
 
@@ -800,75 +702,9 @@ func (p *parser) testsOnly(m *ordered.Map, ext *External) {
 	}
 }
 
-// also reads the other owners of a library: a list of maps, each an owner with
-// an until or a why, neither blank. Any other shape is refused, not dropped.
-func (p *parser) also(m *ordered.Map, ext *External) {
-	v, present := m.Get("also")
-	if !present {
-		return
-	}
-	list, ok := v.([]any)
-	if !ok {
-		p.add(m.KeyLine("also"), "%s: also is a list of maps, each with an owner and an until or a why", m.Str("path"))
-		return
-	}
-	for _, item := range list {
-		a, ok := item.(*ordered.Map)
-		if !ok {
-			p.add(m.KeyLine("also"), "%s: an also entry is a map with an owner and an until or a why", m.Str("path"))
-			continue
-		}
-		p.keys(a, []string{"owner", "until", "why", "files"}, []string{"owner"})
-		al := Also{Owner: a.Str("owner"), Until: a.Str("until"), Why: a.Str("why"), Files: p.alsoFiles(a, m.Str("path"))}
-		switch {
-		case blankKey(a, "until") || blankKey(a, "why"):
-			p.add(a.Line, "%s: also %s has a blank until or why", m.Str("path"), al.Owner)
-		case (al.Until == "") == (al.Why == ""):
-			p.add(a.Line, "%s: also %s names an until or a why, one of the two", m.Str("path"), al.Owner)
-		case al.Until != "" && !taskID.MatchString(al.Until):
-			p.add(a.KeyLine("until"), "%s: until %q is no task (M0a-19, M0b-02)", m.Str("path"), al.Until)
-		}
-		ext.Also = append(ext.Also, al)
-	}
-}
-
-// alsoFiles reads the optional files of an also: a list of file names in the owner's folder, or
-// "tests" for its test files. Any other shape is refused, not dropped.
-func (p *parser) alsoFiles(a *ordered.Map, path string) []string {
-	v, present := a.Get("files")
-	if !present {
-		return nil
-	}
-	list, ok := v.([]any)
-	if !ok || len(list) == 0 {
-		p.add(a.KeyLine("files"), "%s: the files of also %s are a list of file names or tests", path, a.Str("owner"))
-		return nil
-	}
-	var out []string
-	for _, item := range list {
-		f, isText := item.(string)
-		if !isText || (f != TestsOnly && (!strings.HasSuffix(f, ".go") || strings.ContainsAny(f, "/*?[]{}\\") || f == ".go")) || slices.Contains(out, f) {
-			p.add(a.KeyLine("files"), "%s: the files of also %s hold %v, which is not tests, a file name ending in .go, or is named twice", path, a.Str("owner"), item)
-			continue
-		}
-		out = append(out, f)
-	}
-	return out
-}
-
 // WideAlsos is a line for each also that covers its owner's whole folder, so
 // that a width no row narrowed is seen when the table is rendered.
-func (t *Table) WideAlsos() []string {
-	var out []string
-	for _, e := range t.External {
-		for _, a := range e.Also {
-			if len(a.Files) == 0 {
-				out = append(out, "wide: "+a.Owner+" may import "+e.Path+" in every file of its folder; its also names no files")
-			}
-		}
-	}
-	return out
-}
+func (t *Table) WideAlsos() []string { return t.view().WideAlsos() }
 
 // blankKey is whether the map has the key and its text is empty or only spaces.
 func blankKey(m *ordered.Map, key string) bool {
@@ -880,89 +716,23 @@ func blankKey(m *ordered.Map, key string) bool {
 	return !isText || strings.TrimSpace(s) == ""
 }
 
-// checkExternal holds each library's owners to the packages that exist.
-func (p *parser) checkExternal(t *Table, known func(string) bool) {
-	for _, e := range t.External {
-		for _, a := range e.Also {
-			if !known(a.Owner) {
-				p.bad = append(p.bad, fmt.Sprintf("%s has the second owner %s, which is in no layer", e.Path, a.Owner))
-			}
-		}
-		if e.Owner != "" && !known(e.Owner) {
-			p.bad = append(p.bad, fmt.Sprintf("%s is owned by %s, which is in no layer", e.Path, e.Owner))
-		}
-		for _, w := range e.Within {
-			if !IsPattern(w) || !known(w) {
-				p.bad = append(p.bad, fmt.Sprintf("%s may be imported within %s, which is no pattern of a layer", e.Path, w))
-			}
-		}
-	}
-}
-
 // Wildcard ends a pattern: folder/... is every package below the folder.
-const Wildcard = "/..."
+const Wildcard = hatch.Wildcard
 
 // IsPattern is whether name is a pattern, folder/..., and not a package.
-func IsPattern(name string) bool { return strings.HasSuffix(name, Wildcard) }
+func IsPattern(name string) bool { return hatch.IsPattern(name) }
 
 // Folder is the folder a pattern names: internal/cli/cmd for internal/cli/cmd/...
-func Folder(pattern string) string { return strings.TrimSuffix(pattern, Wildcard) }
+func Folder(pattern string) string { return hatch.Folder(pattern) }
 
 // Under is whether pkg is a package below the folder of pattern, at any depth.
-// The folder itself is not below it, and a name that is no pattern holds nothing.
-func Under(pattern, pkg string) bool {
-	return IsPattern(pattern) && strings.HasPrefix(pkg, Folder(pattern)+"/")
-}
-
-// pattern holds one pattern of a row to the table: it names a folder, no other
-// pattern holds it or a folder inside it. A package a row lists inside the
-// folder is held by that row only when the pattern's row carves it out by name.
-// The pattern joins seen so a row's May may name it.
-func (p *parser) pattern(t *Table, r Row, pat string, seen map[string]string) {
-	if !IsPattern(pat) || Folder(pat) == "" || strings.Contains(Folder(pat), "...") {
-		p.bad = append(p.bad, fmt.Sprintf("layer %s: pattern %q is not of the shape folder/...", r.Layer, pat))
-		return
-	}
-	if prev, twice := seen[pat]; twice {
-		p.bad = append(p.bad, fmt.Sprintf("pattern %s is in layer %s and in layer %s", pat, prev, r.Layer))
-	}
-	seen[pat] = r.Layer
-	for _, o := range t.Rows {
-		for _, other := range o.Patterns {
-			if other != pat && (Under(pat, Folder(other)) || Under(other, Folder(pat))) {
-				p.bad = append(p.bad, fmt.Sprintf("pattern %s (layer %s) and pattern %s (layer %s) hold the same packages", pat, r.Layer, other, o.Layer))
-			}
-		}
-		for _, pkg := range o.Packages {
-			if Under(pat, pkg) && !slices.Contains(r.Carves, pkg) {
-				p.bad = append(p.bad, fmt.Sprintf("%s is in layer %s, and pattern %s of layer %s holds it", pkg, o.Layer, pat, r.Layer))
-			}
-		}
-	}
-}
+func Under(pattern, pkg string) bool { return hatch.Under(pattern, pkg) }
 
 // AlsoOwner is whether pkg is one of the other owners of the library.
-func (e External) AlsoOwner(pkg string) bool {
-	return slices.ContainsFunc(e.Also, func(a Also) bool { return a.Owner == pkg })
-}
+func (e External) AlsoOwner(pkg string) bool { return hatch.External{Also: e.Also}.AlsoOwner(pkg) }
 
 // WithinPattern is whether pkg is a package below one of the patterns the
 // library may be imported within.
 func (e External) WithinPattern(pkg string) bool {
-	return slices.ContainsFunc(e.Within, func(pat string) bool { return Under(pat, pkg) })
-}
-
-// carves holds each package a row carves out to a package some row lists that
-// one of the row's own patterns holds.
-func (p *parser) carves(t *Table) {
-	for _, r := range t.Rows {
-		for _, c := range r.Carves {
-			switch {
-			case !slices.ContainsFunc(t.Rows, func(o Row) bool { return slices.Contains(o.Packages, c) }):
-				p.bad = append(p.bad, fmt.Sprintf("layer %s carves %s, which no layer lists", r.Layer, c))
-			case !slices.ContainsFunc(r.Patterns, func(pat string) bool { return Under(pat, c) }):
-				p.bad = append(p.bad, fmt.Sprintf("layer %s carves %s, which none of its patterns holds", r.Layer, c))
-			}
-		}
-	}
+	return hatch.External{Within: e.Within}.WithinPattern(pkg)
 }

@@ -338,8 +338,9 @@ project's `.gragas/settings.json`, then the flag of the call. The one in force i
 source it came from.
 
 - `size_guard_tokens`, gragas's own 4000: the size guard of an answer, in tokens.
-- `copy_threshold_rows`, gragas's own 5000: the number of rows of a rulebook at which the store
-  starts to keep a copy of it. It is a first number, not measured yet.
+- `copy_threshold_rows`, gragas's own 300: the number of rows of a rulebook at which the store
+  starts to keep a copy of it, for the commands that only read it. A call sets it with
+  `gragas query --copy-threshold`. In CI no copy is read or kept.
 
 A rulebook sets one in a column of that name in its `rulebook` row, and leaves out the ones it does not set. A project's file is one
 JSON object on one line, such as `{"size_guard_tokens":2000}`. Each value is a whole number of 1 or more.

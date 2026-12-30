@@ -244,9 +244,12 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 			steps: []string{"ask the maintainer of " + pin.Rulebook + " to mend release " + pin.Version}}
 	}
 	if err != nil {
-		why := err.Error()
+		why, cause, way := err.Error(), err.Error(), ""
 		if r, ok := errors.AsType[*apply.NotReadyError](err); ok {
-			why = withLine(r.Reason, r.Hint, c.say)
+			why, cause, way = withLine(r.Reason, r.Hint, c.say), r.Reason, r.Hint
+		}
+		if c.saidOf(tool, cause, way) {
+			return false, notHeld(err)
 		}
 		c.failedBy(tool, "the files placed for "+tool+" were not held to the project's own settings: "+why, err, nil)
 		return false, notHeld(err)

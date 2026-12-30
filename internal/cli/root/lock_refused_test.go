@@ -25,7 +25,7 @@ func TestACommandOverAReleaseRefusedEndsRefused(t *testing.T) {
 	for name, args := range map[string][]string{
 		"waive": {"waive", "std.errors.2", "--path", "internal/legacy", "--reason", "Old code.",
 			"--waiver-owner", "team-a", "--expiry", "2027-12-31"},
-		"baseline":       {"baseline", "old-errors", "--rule", "std.errors.2", "--tool", "standin", "--count", "3", "--baseline-owner", "team-a", "--zero-by", "2027-12-31"},
+		"baseline":       {"baseline", "old-errors", "--rule", "std.errors.2", "--tool", "standin", "--count", "3", "--baseline-owner", "team-a", "--ticket", "acme/api#12", "--zero-by", "2027-12-31"},
 		"preset":         {"preset"},
 		"preset --check": {"preset", "--check"},
 	} {

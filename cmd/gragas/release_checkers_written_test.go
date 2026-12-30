@@ -160,3 +160,30 @@ func lineBookOver(t *testing.T, cfg config.Config) (string, func(...string) (int
 	writeIn(t, rules, "general.jsonl", fmt.Sprintf(`{"id":"base.general.1","statement":"Say why.","strength":"must","status":"active","origin":"authored","tags":["base","%s"]}`+"\n", layer))
 	return dir, run
 }
+
+// TestACheckerRowWithNoPublisherIsRefused: a row of checkers.jsonl that names
+// no publisher is not loaded. Risk: a check is declared that nobody publishes,
+// and an importer cannot say whose code its tools would load.
+func TestACheckerRowWithNoPublisherIsRefused(t *testing.T) {
+	t.Parallel()
+	const row = `{"licence":"MIT","name":"no-loops","publisher":"me","tests":"testdata","tool":"lint"}` + "\n"
+	for name, c := range map[string]struct{ row, says string }{
+		"with one": {row: row},
+		"with none": {
+			row:  strings.Replace(row, `"publisher":"me",`, "", 1),
+			says: "line 1 was not loaded, since a column that needs a value has none",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, run := lineBook(t)
+			writeIn(t, dir, "checkers.jsonl", c.row)
+			checkedBy(t, dir, "no-loops")
+			exit, said := run("validate")
+			flat := strings.Join(strings.Fields(said), " ")
+			if (exit == 0) != (c.says == "") || !strings.Contains(flat, c.says) {
+				t.Errorf("gragas validate: exit %d, want it to say %q\n%s", exit, c.says, said)
+			}
+		})
+	}
+}

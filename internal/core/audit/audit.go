@@ -277,11 +277,20 @@ type Input struct {
 	Bindings []Binding
 	Exempt   func(rule, file string) (until string, ok bool)
 	ExemptAt func(rule, file string) (until string, ok bool)
-	Entries  Entries
-	TOML     TOML
-	Kinds    []string
-	KindsAt  func(file string) []string
-	UnitOf   func(rule, file string) Unit
+	// ExemptFolder is the same of a folder an exception leaves out, which only
+	// a row naming it or one above it clears; nil clears none.
+	ExemptFolder func(rule, folder string) (until string, ok bool)
+	Entries      Entries
+	TOML         TOML
+	Kinds        []string
+	KindsAt      func(file string) []string
+	UnitOf       func(rule, file string) Unit
+	// Skipped says a rule is skipped for the whole project, so no finding
+	// says it; nil skips none.
+	Skipped func(rule string) bool
+	// SourceFiles are the patterns of the source files of a tool, as its
+	// plugin's comments.files names them; nil or none narrows nothing.
+	SourceFiles func(tool string) []string
 	// Weigh compares a rule file's rule with its binding, and is asked only
 	// by a Source with RuleFiles.
 	Weigh Weigh
@@ -395,6 +404,7 @@ func Check(ctx context.Context, in Input) Result {
 			in.off = &off
 			judgeSource(ctx, in, src, bs, &res)
 			res.foldOff(off)
+			res.LeaveSkipped(start, in.Skipped)
 			res.foldAbsent(start, in, src, bs)
 		}
 	}

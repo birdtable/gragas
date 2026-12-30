@@ -37,6 +37,13 @@ func TestReaderAnswersTheDependenciesContract(t *testing.T) {
 				{Name: "github.com/a/b", Version: "v0.1.0", Ecosystem: model.EcosystemGo, Replaced: true},
 			},
 			Empty: w.Seed("/work/b", nil),
+			Data:  []byte(modText),
+			Requires: model.DependencyManifest{Name: "example.com/x", Ecosystem: model.EcosystemGo, Requires: []model.Requirement{
+				{Name: "github.com/a/b", Version: "v0.1.0", Replaced: true, From: model.FromFolder},
+				{Name: "github.com/spf13/cobra", Version: "v1.10.2", From: model.FromRegistry},
+				{Name: "golang.org/x/text", Version: "v0.44.0", Indirect: true, From: model.FromRegistry},
+			}},
+			Unread: []byte("module example.com/x\n\n" + contracttest.Hidden + " v1.0.0\n"),
 		}
 	})
 }

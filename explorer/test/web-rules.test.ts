@@ -1115,6 +1115,112 @@ describe("the explorer holds", () => {
   });
 });
 
+/** Each check of "the explorer holds", handed a file that breaks its rule. */
+describe("a plant is red", () => {
+  const part = "packages/core/parts/plant/plant.tsx";
+  const screen = "packages/standalone/src/plant.tsx";
+  const route = "packages/standalone/src/routes/terms.tsx";
+  it.each<[string, Check, File[], number]>([
+    [
+      "a second store (react.client-state.1)",
+      secondStore,
+      plant("const x = useSyncExternalStore(subscribe, get);"),
+      1,
+    ],
+    [
+      "a hand-written widget (react.components.2)",
+      handWritten,
+      plant('const x = <div role="menu" />;'),
+      1,
+    ],
+    [
+      "a server framework's import and call (react.routing.10)",
+      serverRendering,
+      plant(
+        'import { renderToString } from "react-dom/server"; createServerFn();',
+      ),
+      2,
+    ],
+    [
+      "a freshness time and a key written in a view (react.server-state.2)",
+      strayCacheSettings,
+      plant('useQuery({ queryKey: ["terms"], staleTime: 1 });'),
+      2,
+    ],
+    [
+      "a paged query and a cursor in a key (react.server-state.4)",
+      pagedQueries,
+      plant("useInfiniteQuery(q); const o = { queryKey: keys.rules(cursor) };"),
+      2,
+    ],
+    [
+      "a screen that imports config (web.content.11)",
+      screenConfig,
+      plant('import words from "../words.json";'),
+      1,
+    ],
+    [
+      "an error's own sentence drawn (web.content.11)",
+      rawServerText,
+      plant("const x = <p>{error.message}</p>;"),
+      1,
+    ],
+    [
+      "an import its package does not list (web.structure.9)",
+      unlistedImport,
+      plant('import Vue from "vue";'),
+      1,
+    ],
+    [
+      "a client directive (web.states.19)",
+      islands,
+      plant("const x = <Chart client:load />;"),
+      1,
+    ],
+    [
+      "a route file that fetches and draws markup (web.structure.3)",
+      unwired,
+      plant('fetch("/rules"); const x = () => <div />;', route),
+      2,
+    ],
+    [
+      "a route that takes another module's page (react.routing.11)",
+      mispaged,
+      plant('import { Rules } from "@gragas/core/views";', route),
+      1,
+    ],
+    [
+      "a part that loads its data (web.structure.6, web.structure.7)",
+      loading,
+      plant('import ky from "axios"; fetch("/rules");', part),
+      2,
+    ],
+    [
+      "a document's path written in a view (web.structure.10)",
+      pathLiterals,
+      plant('const at = "bundle.json";'),
+      1,
+    ],
+    [
+      "a part with a class name and a sixth prop (web.parts.7)",
+      openProps,
+      plant(
+        "type PlantProps = { a: 1; b: 1; c: 1; d: 1; e: 1; className: string };",
+        part,
+      ),
+      1,
+    ],
+    [
+      "an icon drawn outside the registry (web.parts.10)",
+      pictures,
+      plant("const x = <svg />;", screen),
+      1,
+    ],
+  ])("%s", (_, check, files, findings) => {
+    expect(check(files)).toHaveLength(findings);
+  });
+});
+
 // web.layout.6: a press colours the thing pressed; it does not move or scale
 // it. The stylesheets are read as text: each block of a selector with :active.
 const styles: File[] = under("packages")

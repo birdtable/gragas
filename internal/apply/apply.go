@@ -174,6 +174,11 @@ type RenderFunc func(d model.Delta) ([]model.Target, error)
 // y. It is called once, after the digest is known.
 type RecordFunc func(y model.Yes) (model.Target, error)
 
+// FurtherFunc makes the targets that hold the same yes in the histories of
+// other projects the plan writes, none for a plan that writes no other. It is
+// called as a RecordFunc is, and each target is held to what a record is.
+type FurtherFunc func(y model.Yes) ([]model.Target, error)
+
 // A Spec is one run of the write path.
 type Spec struct {
 	// Command is the command as a person types it, for the journal and the
@@ -206,6 +211,8 @@ type Spec struct {
 	Plan   PlanFunc
 	Render RenderFunc
 	Record RecordFunc
+	// Further is nil for a plan whose yes is recorded in one place.
+	Further FurtherFunc
 	// Agreed is the digest of the plan a person was shown and said yes to at
 	// a terminal (A44). The plan is made again under the lock, and one with
 	// another digest is not applied: the run ends "refused" with Moved set
@@ -404,7 +411,7 @@ func (r *run) seal() (Outcome, bool) {
 	if err != nil {
 		return r.planFailed(err, "the plan could not be made"), false
 	}
-	plan.Command, plan.Record, plan.Digest, plan.Goal = r.s.Command, nil, "", model.Goal{}
+	plan.Command, plan.Record, plan.Further, plan.Digest, plan.Goal = r.s.Command, nil, nil, "", model.Goal{}
 	if plan.Files, err = r.s.Render(plan.Delta); err != nil {
 		return r.planFailed(err, "the plan could not be rendered"), false
 	}
@@ -433,18 +440,20 @@ func (r *run) seal() (Outcome, bool) {
 		return r.fail(FailPlan, err), false
 	}
 	if plan.Yes != nil {
-		first := *plan.Record
+		first := recordTargets(plan)
 		plan.Yes.Plan = plan.Digest
 		if err := r.record(&plan); err != nil {
 			return r.fail(FailPlan, err), false
 		}
-		if got := *plan.Record; got.Path != first.Path || got.Before != first.Before || got.Append != first.Append {
+		if !slices.EqualFunc(first, recordTargets(plan), sameRecord) {
 			return r.fail(FailWiring, errors.New("the record function moved the record between its two calls")), false
 		}
 		// The lines that are written are this second answer's, made with the plan
 		// digest set, so they are held to the checks the first answer was held to.
-		if out, ok := r.linesFit(*plan.Record); !ok {
-			return out, false
+		for _, t := range recordTargets(plan) {
+			if out, ok := r.linesFit(t); !ok {
+				return out, false
+			}
 		}
 	}
 	r.plan, r.out.Plan = plan, plan
@@ -462,21 +471,34 @@ func (r *run) linesFit(t model.Target) (Outcome, bool) {
 	return Outcome{}, true
 }
 
-// record asks the record function for the target that holds p's yes.
+// record asks the record functions for the targets that hold p's yes.
 func (r *run) record(p *model.Plan) error {
 	t, err := r.s.Record(*p.Yes)
 	if err != nil {
 		return fmt.Errorf("the record of the yes could not be made: %w", err)
 	}
 	p.Record = &t
+	if r.s.Further == nil {
+		return nil
+	}
+	if p.Further, err = r.s.Further(*p.Yes); err != nil {
+		return fmt.Errorf("a further record of the yes could not be made: %w", err)
+	}
 	return nil
 }
 
+// recordTargets are the targets that hold p's yes, its own record last.
 func recordTargets(p model.Plan) []model.Target {
 	if p.Record == nil {
 		return nil
 	}
-	return []model.Target{*p.Record}
+	return append(slices.Clone(p.Further), *p.Record)
+}
+
+// sameRecord is whether two answers of a record function name one place, one
+// mode and one text before: their bytes differ by the plan digest.
+func sameRecord(a, b model.Target) bool {
+	return a.Path == b.Path && a.Before == b.Before && a.Append == b.Append && a.Delete == b.Delete
 }
 
 // vet refuses a plan whose paths are not safe, in scope or distinct, before

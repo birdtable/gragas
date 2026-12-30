@@ -432,7 +432,12 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			root, empty := w.Seed("/work/a", nil), w.Seed("/work/b", nil)
 			w.SeedDependencies(root, "go.mod", want)
 			w.SeedDependencies(empty, "go.mod", nil)
-			return contracttest.DependenciesSetup{D: w.Ports().Dependencies, Root: root, Path: "go.mod", Other: "package.json", Want: want, Empty: empty}
+			data, requires := []byte("the bytes seeded"), model.DependencyManifest{Name: "x", Ecosystem: model.EcosystemGo, Requires: []model.Requirement{
+				{Name: "github.com/spf13/cobra", Version: "v1.10.2", From: model.FromRegistry}, {Name: "react", From: model.FromRegistry},
+			}}
+			w.SeedRequires("go.mod", data, requires)
+			return contracttest.DependenciesSetup{Data: data, Requires: requires, Unread: []byte(contracttest.Hidden),
+				D: w.Ports().Dependencies, Root: root, Path: "go.mod", Other: "package.json", Want: want, Empty: empty}
 		})
 	})
 	t.Run("Store", func(t *testing.T) {

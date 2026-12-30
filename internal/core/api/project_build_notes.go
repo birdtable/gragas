@@ -140,6 +140,12 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 			})
 		}
 	}
+	if len(got.NotDone) > 0 {
+		if to.undone == nil {
+			to.undone = map[string][]plugin.NotDone{}
+		}
+		to.undone[tool] = append(to.undone[tool], got.NotDone...)
+	}
 	for _, n := range got.NotDone {
 		note(func(say func(string) string) string {
 			where := inFolders(n.Folders, say)

@@ -23,7 +23,7 @@ func TestEveryFlagOfInitIsOnAFormsList(t *testing.T) {
 	refused := []string{"agents", "no-agents"}
 	runs(t, initProcess(t, nil), exit.Usage, "init", "--kind", "rulebook", "--name", "demo", "--owner", "team-a", "--fresh")
 	var has []string
-	(&session{}).initCmd(t.Context()).Flags().VisitAll(func(f *pflag.Flag) {
+	(&session{}).initCmd().Flags().VisitAll(func(f *pflag.Flag) {
 		has = append(has, f.Name)
 		lists := 0
 		for _, l := range [][]string{both, refused, projectOnly()[1:], rulebookOnly()[1:]} {

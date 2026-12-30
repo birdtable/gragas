@@ -8,6 +8,6 @@ body: >-
   names the rules or the check, and the ending says the step to take. A must
   rule that nobody in the project can have judged ends nothing, and is counted
   as not judged. So is, without `--ci`, a rule of a linter whose placed config no
-  file names yet, where the project has no hook, CI file, Taskfile or
-  package.json and had none at the merge base.
+  file names yet, where the project has no hook, CI file, Taskfile,
+  package.json or config of that linter and had none at the merge base.
 time: 2026-12-28T14:25:00.000000000Z

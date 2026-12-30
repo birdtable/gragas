@@ -1,0 +1,53 @@
+$ gragas plan --to 1.0.0
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+Compared
+  release 0.9.0 with release 1.0.0, by the pin committed at HEAD before, and the
+  pin's file as it is after
+
+Add (0)
+
+Drop (1)
+  std.errors.3 (should, active): gone
+
+Tighten (1)
+  std.errors.2 (must, active): should, now must
+
+Loosen (0)
+
+Changed (0)
+
+What changes
+  the lock moves from release 0.9.0 to 1.0.0 of fixture-parent: a major release
+  release 1.0.0 is the target: given on the command
+  release 1.0.0 is held to fingerprint
+  t2:006a0c20dc08adc1a92d82f15a7a1ba9815a39f11ee322fc8d5e2d323ec8224e, which its
+  tag states
+  .gragas/pin.json moves from release 0.9.0 to 1.0.0
+  release 1.0.0 is not withdrawn, as the source's list says now
+  rule std.errors.2: should to must
+  rule std.errors.3: active to retired
+
+Consumer actions
+  none is known: release 1.0.0 ships no changelog.json
+
+Files that would change
+  .gragas/.gitignore: git does not take this machine's state file, state.json,
+  holds.json, which check makes, or the folder runs/
+  .gragas/.gitattributes: git checks out gragas's records with LF line ends
+  .gragas/baseline.jsonl: records no comment that switches a rule off for
+  golangci-lint: one fails from now on
+  .gragas/pin.json: release 1.0.0
+  .gragas/lock.json: release 1.0.0, its commit, its fingerprint and the digest
+  of each of its files
+  .gragas/history.jsonl: one line for this yes
+
+The gragas release the lock names
+  the lock names no gragas release: name the checksums.txt of gragas 1.2.3 with
+  --gragas-checksums to write it
+
+  done       plan writes nothing
+    gragas upgrade --to 1.0.0 --apply
+--- stderr

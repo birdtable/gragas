@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -21,6 +22,9 @@ import (
 
 // unmadeTitle heads the tools the record does not name, each with its reason.
 const unmadeTitle = "Tools left out of the record of your weaker lines"
+
+// unwrittenTitle heads why the record is not written at all.
+const unwrittenTitle = "The record of your weaker lines is not written"
 
 // weakerSeen is what a plan's comparisons saw of the project's weaker lines.
 type weakerSeen struct {
@@ -39,6 +43,8 @@ type weakerSeen struct {
 	// named are the lines of files taken already: one line of a file is one
 	// record, however often it was named
 	named map[seenLine]bool
+	// comments are what the plan read of the comments that switch a rule off
+	comments commentSeen
 }
 
 type seenLine struct {
@@ -117,14 +123,12 @@ func (s *weakerSeen) take(lines []project.WeakerLine, at int, open bool) {
 // not name is written with each of its weaker lines no skip covers, none among
 // them. The lines of a tool it names only go, where they are gone: from a file
 // that was seen whole, or with their file. A record that does not read is left,
-// and check says why.
-func (s *weakerSeen) weakerRecordWrite(tree port.Tree, root model.Root, folder string) (model.Target, model.Change, model.Input, bool) {
-	var (
-		t    model.Target
-		c    model.Change
-		in   model.Input
-		none = func() (model.Target, model.Change, model.Input, bool) { return t, c, in, false }
-	)
+// and check says why. What would not read back is not written, and unmade says
+// why.
+func (s *weakerSeen) weakerRecordWrite(tree port.Tree, root model.Root, folder string) (t model.Target, c model.Change, in model.Input, ok bool, unmade []model.Section) {
+	none := func() (model.Target, model.Change, model.Input, bool, []model.Section) {
+		return model.Target{}, model.Change{}, model.Input{}, false, nil
+	}
 	file := path.Join(folder, weakerRecordPath)
 	data, there, why, err := readPlaced(tree, root, file)
 	if err != nil || why != "" {
@@ -140,7 +144,8 @@ func (s *weakerSeen) weakerRecordWrite(tree port.Tree, root model.Root, folder s
 	added := s.unwritten(record)
 	next := project.WeakerRecord{Tools: slices.Concat(record.Tools, added), Lines: s.stillThere(tree, root, record.Lines)}
 	gone := len(record.Lines) - len(next.Lines)
-	if len(added) == 0 && gone == 0 {
+	comments := s.comments.write(record, &next)
+	if len(added) == 0 && gone == 0 && len(comments) == 0 {
 		return none()
 	}
 	news := 0
@@ -149,19 +154,35 @@ func (s *weakerSeen) weakerRecordWrite(tree port.Tree, root model.Root, folder s
 			next.Lines, news = append(next.Lines, l), news+1
 		}
 	}
-	bytes, err := project.RenderWeakerRecord(next)
+	bytes, err := recordBytes(file, next)
 	if err != nil {
-		return none()
+		return model.Target{}, model.Change{}, model.Input{}, false, []model.Section{{Title: unwrittenTitle, Lines: []string{err.Error()}}}
 	}
 	t.Path, t.Data, in.Path = file, bytes, file
-	c = model.Change{Entity: "file:" + file, Field: "content", After: recordSaid(there, added, news, gone)}
-	return t, c, in, true
+	c = model.Change{Entity: "file:" + file, Field: "content", After: recordSaid(there, added, news, gone, comments)}
+	return t, c, in, true, nil
+}
+
+// recordBytes is the bytes of record, held to what reads them: the reader of the
+// file at file, and the bound of a file check opens.
+func recordBytes(file string, record project.WeakerRecord) ([]byte, error) {
+	bytes, err := project.RenderWeakerRecord(record)
+	if err != nil {
+		return nil, fmt.Errorf("%s cannot be written: %w", file, err)
+	}
+	if len(bytes) > release.MaxFile {
+		return nil, fmt.Errorf("%s would be larger than %d bytes, which check does not read", file, release.MaxFile)
+	}
+	if _, err := project.ParseWeakerRecord(file, bytes); err != nil {
+		return nil, fmt.Errorf("the record would not read back: %w", err)
+	}
+	return bytes, nil
 }
 
 // recordSaid is the plan's line for a write of the record: there says one was
 // there, added the tools it names from now on, news their weaker lines and gone
 // the recorded lines that go.
-func recordSaid(there bool, added []string, news, gone int) string {
+func recordSaid(there bool, added []string, news, gone int, comments []string) string {
 	var said []string
 	switch {
 	case len(added) == 0:
@@ -173,6 +194,7 @@ func recordSaid(there bool, added []string, news, gone int) string {
 	if there && gone > 0 {
 		said = append(said, fmt.Sprintf("drops recorded lines that are gone from your files (%d)", gone))
 	}
+	said = append(said, comments...)
 	return strings.Join(said, "; ")
 }
 

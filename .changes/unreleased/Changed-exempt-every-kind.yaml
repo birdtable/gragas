@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  An exemption by kind lifts a rule only where it covers every kind a folder declares, each by itself or by a kind it implies, with paths or without. `gragas check` and `gragas status` show which rules hold; where one has no subject in that folder, have the rulebook's exemption name every kind of it, or leave the rule out with a `skip` and its reason.
+time: 2026-12-30T17:36:13Z

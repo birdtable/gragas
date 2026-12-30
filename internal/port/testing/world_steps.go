@@ -100,7 +100,8 @@ type stepRunner struct {
 // Bind answers as the port says: a scope with no note, a root or scratch
 // folder that is no absolute clean path, a level that is neither, or a
 // deadline below 1 s or a memory limit below 0, is refused; a manifest with no grant of its tool matches ErrGrant; a tool not
-// seeded at a version its grant serves is not ready.
+// seeded at a version its grant serves is not ready, and so is an installed
+// package outside tool_versions for a manifest that starts no program.
 func (x stepsPort) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -116,12 +117,29 @@ func (x stepsPort) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, e
 		return nil, fmt.Errorf("%w: a deadline of %d s and a memory limit of %d MiB, and a deadline is 1 s or more and a limit 0 or more", port.ErrRefused, s.Scratch.Seconds, s.Scratch.MemoryMiB)
 	}
 	r := stepRunner{w: x.w, scope: s, folder: x.w.folder(s.Scratch.Dir), asked: &asked{ids: map[string]bool{}}}
-	f, err := r.program(ctx, 0, 0, s.Manifest.Tool)
+	f, err := r.toolOf(ctx)
 	if err != nil {
 		return nil, err
 	}
 	r.tool = f
 	return r, nil
+}
+
+// toolOf is the seeded tool, or the scope's installed package for a manifest
+// that starts no program: nothing is asked or journalled for it.
+func (r stepRunner) toolOf(ctx context.Context) (model.Found, error) {
+	m, in := r.scope.Manifest, r.scope.Installed
+	if !m.NoProgram() {
+		return r.program(ctx, 0, 0, m.Tool)
+	}
+	rng, err := model.ParseRange(m.ToolVersions)
+	if err != nil {
+		return model.Found{}, fmt.Errorf("%w: tool_versions is %q, which is no range: %w", port.ErrRefused, m.ToolVersions, err)
+	}
+	if ok, err := model.InRange(rng, in.Version); err != nil || !ok {
+		return model.Found{}, fmt.Errorf("%w: the installed package %q at version %q is not inside %s", port.ErrStepNotReady, in.Package, in.Version, m.ToolVersions)
+	}
+	return model.Found{Version: in.Version}, nil
 }
 
 // absClean is whether p is an absolute, clean, slash-separated path: one that
@@ -154,32 +172,119 @@ func (r stepRunner) Run(ctx context.Context, round, step int, s plugin.Step) (pl
 		return r.answer("read "+s.Read.Glob, "StepRunner.Run", "no read of %q was seeded; call SeedRead", s.Read.Glob)
 	}
 	run := *s.Run
-	f, err := r.program(ctx, round, step, run.Program)
+	n, err := r.judge(ctx, round, step, run)
 	if err != nil {
 		return plugin.Result{}, err
 	}
-	level := r.scope.Floor
-	if run.Level != nil && rank(*run.Level) > rank(level) {
-		level = *run.Level
-	}
-	if rank(level) > rank(plugin.Level(r.scope.Scratch.Level)) {
-		return plugin.Result{}, fmt.Errorf("%w: the step runs at %s and the scratch folder reached %s", port.ErrStepNotReady, level, r.scope.Scratch.Level)
-	}
-	size, err := stdinLen(run.Stdin)
-	if err != nil {
-		return plugin.Result{}, fmt.Errorf("%w: the stdin is not bytes: %w", port.ErrRefused, err)
-	}
-	if size > plugin.MaxStdin {
-		return plugin.Result{}, fmt.Errorf("%w: the stdin is %d bytes, more than %d", port.ErrRefused, size, plugin.MaxStdin)
-	}
-	n := plugin.Noted{Round: round, Step: step, Grant: run.Program, Program: f.Path, Version: f.Version, Words: slices.Clone(run.Argv), Level: level}
-	if err := r.scope.Note(ctx, n); err != nil {
-		return plugin.Result{}, fmt.Errorf("step %d of round %d is not journalled, so nothing of it is started: %w", step, round, err)
+	if err := r.journal(ctx, round, step, n); err != nil {
+		return plugin.Result{}, err
 	}
 	if err := r.stands(); err != nil {
 		return plugin.Result{}, err
 	}
 	return r.answer("run "+run.Program, "StepRunner.Run", "no run of %s was seeded; call SeedStep", run.Program)
+}
+
+// Ready is port.StepRunner's Ready. The fake places nothing and keeps no
+// Home, so a round is readied where every step is a run, at one level, of
+// grants with no cache_vars; a step is then journalled here, and answers at
+// its Start.
+func (r stepRunner) Ready(ctx context.Context, round int, steps []plugin.Step) (port.Readied, int, error) {
+	if len(steps) < 2 {
+		return nil, 0, nil
+	}
+	var one plugin.Level
+	for _, s := range steps {
+		if s.Run == nil {
+			return nil, 0, nil
+		}
+		level := r.levelOf(*s.Run)
+		if one != "" && level != one || caches(r.scope.Manifest, s.Run.Program) {
+			return nil, 0, nil
+		}
+		one = level
+	}
+	notes := make([]plugin.Noted, len(steps))
+	for i, s := range steps {
+		n, err := r.judge(ctx, round, i, *s.Run)
+		if err != nil {
+			return nil, i, err
+		}
+		notes[i] = n
+	}
+	all := make(readied, len(steps))
+	for i, n := range notes {
+		if err := r.journal(ctx, round, i, n); err != nil {
+			return nil, i, err
+		}
+		all[i] = func(ctx context.Context) (plugin.Result, error) {
+			if err := ctx.Err(); err != nil {
+				return plugin.Result{}, err
+			}
+			return r.answer("run "+n.Grant, "Readied.Start", "no run of %s was seeded; call SeedStep", n.Grant)
+		}
+	}
+	return all, 0, r.stands()
+}
+
+// readied is the fake's round.
+type readied []func(context.Context) (plugin.Result, error)
+
+func (r readied) Start(ctx context.Context, i int) (plugin.Result, error) { return r[i](ctx) }
+
+// End answers the first error of the plan's order.
+func (r readied) End(errs []error) (int, error) {
+	for i, err := range errs {
+		if err != nil {
+			return i, err
+		}
+	}
+	return 0, nil
+}
+
+// caches is whether the grant id of m gives cache_vars.
+func caches(m plugin.Tool, id string) bool {
+	return slices.ContainsFunc(m.Programs, func(p plugin.Program) bool {
+		_, _, err := grantOf(plugin.Tool{Programs: []plugin.Program{p}}, id)
+		return err == nil && len(p.CacheVars()) != 0
+	})
+}
+
+// levelOf is the level a run goes at: the higher of the floor and its own.
+func (r stepRunner) levelOf(run plugin.Run) plugin.Level {
+	level := r.scope.Floor
+	if run.Level != nil && rank(*run.Level) > rank(level) {
+		level = *run.Level
+	}
+	return level
+}
+
+// judge is all of a run step that can refuse it before its note, and the note.
+func (r stepRunner) judge(ctx context.Context, round, step int, run plugin.Run) (plugin.Noted, error) {
+	f, err := r.program(ctx, round, step, run.Program)
+	if err != nil {
+		return plugin.Noted{}, err
+	}
+	level := r.levelOf(run)
+	if rank(level) > rank(plugin.Level(r.scope.Scratch.Level)) {
+		return plugin.Noted{}, fmt.Errorf("%w: the step runs at %s and the scratch folder reached %s", port.ErrStepNotReady, level, r.scope.Scratch.Level)
+	}
+	size, err := stdinLen(run.Stdin)
+	if err != nil {
+		return plugin.Noted{}, fmt.Errorf("%w: the stdin is not bytes: %w", port.ErrRefused, err)
+	}
+	if size > plugin.MaxStdin {
+		return plugin.Noted{}, fmt.Errorf("%w: the stdin is %d bytes, more than %d", port.ErrRefused, size, plugin.MaxStdin)
+	}
+	return plugin.Noted{Round: round, Step: step, Grant: run.Program, Program: f.Path, Version: f.Version, Words: slices.Clone(run.Argv), Level: level}, nil
+}
+
+// journal writes the note of a judged step.
+func (r stepRunner) journal(ctx context.Context, round, step int, n plugin.Noted) error {
+	if err := r.scope.Note(ctx, n); err != nil {
+		return fmt.Errorf("step %d of round %d is not journalled, so nothing of it is started: %w", step, round, err)
+	}
+	return nil
 }
 
 // stands refuses a step when another folder is at the scratch folder's path.

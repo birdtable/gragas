@@ -56,7 +56,7 @@ func (m machine) recordOrNone(t *testing.T) []byte {
 	return b
 }
 
-// TestAnApproveKilledAtAnyStepLeavesTheOldRecordOrTheNew is the crash
+// TestACrashOfAnApproveLeavesTheOldRecordOrTheNew is the crash
 // injection of Trust.Approve (store.recovery.2): a process of its own approves
 // and is killed by the system's kill once the file aside is made and empty,
 // once it is written whole, and once the rename is done, over a record and on a
@@ -68,7 +68,7 @@ func (m machine) recordOrNone(t *testing.T) []byte {
 // answers yes for an approval no run finished.
 // Planted: Approve writing the record in place (os.WriteFile), a kill that
 // never fell, and, a row of its own at each step, a child that fails by itself.
-func TestAnApproveKilledAtAnyStepLeavesTheOldRecordOrTheNew(t *testing.T) {
+func TestACrashOfAnApproveLeavesTheOldRecordOrTheNew(t *testing.T) {
 	t.Parallel()
 	for _, seeded := range []bool{true, false} {
 		seed := func(t *testing.T) machine {

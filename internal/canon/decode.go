@@ -1,6 +1,9 @@
 package canon
 
 import (
+	"encoding/json/jsontext"
+	"errors"
+	"io"
 	"math"
 	"strconv"
 	"strings"
@@ -27,301 +30,182 @@ import (
 // are all Int(1), and -0 is Int(0). An empty array or object is a non-nil
 // empty Array or Object. The *Error's Offset is where in b Decode stopped.
 func Decode(b []byte) (Value, error) {
-	d := decoder{b: b}
-	d.space()
-	v, err := d.value(0)
+	d := decoder{b: b, text: jsontext.NewDecoder(strings.NewReader(string(b)))}
+	t, err := d.read()
 	if err != nil {
 		return nil, err
 	}
-	d.space()
-	if d.i < len(d.b) {
-		return nil, d.refuse(BadSyntax, "something after the value")
+	v, err := d.value(t)
+	if err != nil {
+		return nil, err
+	}
+	if at := d.space(int(d.text.InputOffset())); at < len(b) {
+		return nil, &Error{Kind: BadSyntax, Offset: at, Detail: "something after the value"}
 	}
 	return v, nil
 }
 
+// decoder reads b's tokens through jsontext, which holds the grammar, the
+// UTF-8 and the one use of each key, and holds canon's own limits.
 type decoder struct {
-	b []byte
-	i int
+	b    []byte
+	text *jsontext.Decoder
 }
 
-func (d *decoder) refuse(k Kind, detail string) *Error {
-	return &Error{Kind: k, Offset: d.i, Detail: detail}
+// space is the first place from i on that is no white space.
+func (d *decoder) space(i int) int {
+	for i < len(d.b) && strings.IndexByte(" \t\r\n", d.b[i]) >= 0 {
+		i++
+	}
+	return i
 }
 
-// space skips the white space JSON allows: space, tab, LF and CR.
-func (d *decoder) space() {
-	for d.i < len(d.b) {
-		switch d.b[d.i] {
-		case ' ', '\t', '\n', '\r':
-			d.i++
-		default:
-			return
+// read reads one token.
+func (d *decoder) read() (jsontext.Token, error) {
+	// at is where the token starts, behind the comma or colon before it.
+	at := d.space(int(d.text.InputOffset()))
+	if at < len(d.b) && (d.b[at] == ',' || d.b[at] == ':') {
+		at = d.space(at + 1)
+	}
+	t, err := d.text.ReadToken()
+	if err != nil {
+		return t, d.refusal(err, at)
+	}
+	return t, nil
+}
+
+// refusal is jsontext's error as canon's, for the token that starts at at.
+func (d *decoder) refusal(err error, at int) *Error {
+	said, ok := errors.AsType[*jsontext.SyntacticError](err)
+	if !ok {
+		// io.EOF, the one other error reading a slice gives: there is no value.
+		return &Error{Kind: BadSyntax, Offset: len(d.b), Detail: "the input holds no value"}
+	}
+	off, detail := int(said.ByteOffset), said.Err.Error()
+	if errors.Is(said.Err, jsontext.ErrDuplicateName) {
+		return &Error{Kind: DuplicateKey, Offset: off, Detail: strconv.Quote(said.JSONPointer.LastToken()) + " twice"}
+	}
+	var first byte
+	if at < len(d.b) {
+		first = d.b[at]
+	}
+	kind, n := d.text.StackIndex(d.text.StackDepth())
+	switch {
+	case n > 0 && (first == ']' || first == '}') && d.b[off] == ',':
+		off = at // a comma before the end is refused at the end
+	case off < at:
+		// The comma or colon before the token is what is refused.
+	case kind == '{' && n%2 == 0 && first != '"':
+		off = at // what is no key is refused where it starts
+	case first == 't' || first == 'f' || first == 'n':
+		off = at // a word is refused where it starts
+	case errors.Is(said.Err, io.ErrUnexpectedEOF) && (first == '-' || first >= '0' && first <= '9'):
+		off = len(d.b)
+	case first == '"':
+		return d.textRefusal(off, detail)
+	}
+	return &Error{Kind: BadSyntax, Offset: off, Detail: detail}
+}
+
+// textRefusal tells a string that is not UTF-8, by a byte or by half a
+// surrogate pair, from one that breaks JSON's grammar.
+func (d *decoder) textRefusal(off int, detail string) *Error {
+	rest := d.b[min(off, len(d.b)):]
+	kind := BadSyntax
+	if r, n := utf8.DecodeRune(rest); r == utf8.RuneError && n == 1 {
+		kind = BadUTF8
+	}
+	if u, ok := escaped(rest); ok && u >= 0xd800 && u <= 0xdfff {
+		kind = BadUTF8
+		// A first half before an escape that cannot be read is refused at
+		// that escape, as any such escape is.
+		if next := rest[6:]; u < 0xdc00 && strings.HasPrefix(string(next), `\u`) {
+			if _, ok := escaped(next); !ok {
+				kind, off = BadSyntax, off+6
+			}
 		}
 	}
+	return &Error{Kind: kind, Offset: off, Detail: detail}
 }
 
-// value reads one value at nesting depth (the containers around it).
-func (d *decoder) value(depth int) (Value, error) {
-	if d.i >= len(d.b) {
-		return nil, d.refuse(BadSyntax, "the input ends where a value was due")
+// escaped is the code unit of the \uXXXX escape b starts with.
+func escaped(b []byte) (uint64, bool) {
+	if len(b) < 6 || b[0] != '\\' || b[1] != 'u' {
+		return 0, false
 	}
-	switch c := d.b[d.i]; {
-	case c == '{':
-		return d.object(depth + 1)
-	case c == '[':
-		return d.array(depth + 1)
-	case c == '"':
-		s, err := d.text()
-		return String(s), err
-	case c == '-' || (c >= '0' && c <= '9'):
-		return d.number()
-	case c == 't':
-		return Bool(true), d.word("true")
-	case c == 'f':
-		return Bool(false), d.word("false")
-	case c == 'n':
-		return Null{}, d.word("null")
+	u, err := strconv.ParseUint(string(b[2:6]), 16, 16)
+	return u, err == nil
+}
+
+// value is the value t starts.
+func (d *decoder) value(t jsontext.Token) (Value, error) {
+	switch t.Kind() {
+	case '{', '[':
+		if d.text.StackDepth() > MaxDepth {
+			return nil, &Error{Kind: TooDeep, Offset: int(d.text.InputOffset()) - 1, Detail: "more than " + strconv.Itoa(MaxDepth) + " levels"}
+		}
+		if t.Kind() == '{' {
+			return d.object()
+		}
+		return d.array()
+	case '"':
+		return String(t.String()), nil
+	case '0':
+		return d.number(t.String())
+	case 't':
+		return Bool(true), nil
+	case 'f':
+		return Bool(false), nil
 	default:
-		return nil, d.refuse(BadSyntax, "a value cannot start with "+strconv.QuoteRune(rune(c)))
+		return Null{}, nil
 	}
 }
 
-func (d *decoder) word(w string) error {
-	if len(d.b)-d.i < len(w) || string(d.b[d.i:d.i+len(w)]) != w {
-		return d.refuse(BadSyntax, "not "+w)
-	}
-	d.i += len(w)
-	return nil
-}
-
-func (d *decoder) object(depth int) (Value, error) {
-	if depth > MaxDepth {
-		return nil, d.refuse(TooDeep, "more than "+strconv.Itoa(MaxDepth)+" levels")
-	}
-	d.i++ // {
+func (d *decoder) object() (Value, error) {
 	o := Object{}
-	d.space()
-	if d.i < len(d.b) && d.b[d.i] == '}' {
-		d.i++
-		return o, nil
-	}
 	for {
-		if d.i >= len(d.b) || d.b[d.i] != '"' {
-			return nil, d.refuse(BadSyntax, "a key was due")
-		}
-		at := d.i
-		k, err := d.text()
+		t, err := d.read()
 		if err != nil {
 			return nil, err
 		}
-		if _, dup := o[k]; dup {
-			return nil, &Error{Kind: DuplicateKey, Offset: at, Detail: strconv.Quote(k) + " twice"}
+		if t.Kind() == '}' {
+			return o, nil
 		}
-		d.space()
-		if d.i >= len(d.b) || d.b[d.i] != ':' {
-			return nil, d.refuse(BadSyntax, "a colon was due after a key")
-		}
-		d.i++
-		d.space()
-		v, err := d.value(depth)
-		if err != nil {
+		k := t.String() // t holds only until the next read
+		if t, err = d.read(); err != nil {
 			return nil, err
 		}
-		o[k] = v
-		if done, err := d.next('}'); done || err != nil {
-			return o, err
+		if o[k], err = d.value(t); err != nil {
+			return nil, err
 		}
 	}
 }
 
-func (d *decoder) array(depth int) (Value, error) {
-	if depth > MaxDepth {
-		return nil, d.refuse(TooDeep, "more than "+strconv.Itoa(MaxDepth)+" levels")
-	}
-	d.i++ // [
+func (d *decoder) array() (Value, error) {
 	a := Array{}
-	d.space()
-	if d.i < len(d.b) && d.b[d.i] == ']' {
-		d.i++
-		return a, nil
-	}
 	for {
-		v, err := d.value(depth)
+		t, err := d.read()
+		if err != nil {
+			return nil, err
+		}
+		if t.Kind() == ']' {
+			return a, nil
+		}
+		v, err := d.value(t)
 		if err != nil {
 			return nil, err
 		}
 		a = append(a, v)
-		if done, err := d.next(']'); done || err != nil {
-			return a, err
-		}
 	}
 }
 
-// next reads what follows a member or element: a comma and the space after
-// it, or the container's end, which makes done true.
-func (d *decoder) next(end byte) (done bool, err error) {
-	d.space()
-	switch {
-	case d.i < len(d.b) && d.b[d.i] == end:
-		d.i++
-		return true, nil
-	case d.i < len(d.b) && d.b[d.i] == ',':
-		d.i++
-		d.space()
-		return false, nil
-	default:
-		return false, d.refuse(BadSyntax, "a comma or "+strconv.QuoteRune(rune(end))+" was due")
+// number is lit, a number in JSON's grammar that ends where jsontext is.
+func (d *decoder) number(lit string) (Value, error) {
+	start := int(d.text.InputOffset()) - len(lit)
+	mantissa := len(lit) // the end of the digits before any exponent
+	if e := strings.IndexAny(lit, "eE"); e >= 0 {
+		mantissa = e
 	}
-}
-
-// text reads a string, from its opening quote.
-func (d *decoder) text() (string, error) {
-	d.i++ // "
-	var out []byte
-	start := d.i
-	for d.i < len(d.b) {
-		c := d.b[d.i]
-		switch {
-		case c == '"':
-			out = append(out, d.b[start:d.i]...)
-			d.i++
-			return string(out), nil
-		case c == '\\':
-			out = append(out, d.b[start:d.i]...)
-			var err error
-			if out, err = d.escape(out); err != nil {
-				return "", err
-			}
-			start = d.i
-		case c < 0x20:
-			return "", d.refuse(BadSyntax, "a control character in a string")
-		case c < utf8.RuneSelf:
-			d.i++
-		default:
-			r, n := utf8.DecodeRune(d.b[d.i:])
-			if r == utf8.RuneError && n == 1 {
-				return "", d.refuse(BadUTF8, "a byte that is not UTF-8")
-			}
-			d.i += n
-		}
-	}
-	return "", d.refuse(BadSyntax, "the input ends inside a string")
-}
-
-// escape reads one escape, from its backslash, onto out.
-func (d *decoder) escape(out []byte) ([]byte, error) {
-	if d.i+1 >= len(d.b) {
-		return nil, d.refuse(BadSyntax, "the input ends inside an escape")
-	}
-	if c, ok := short(d.b[d.i+1]); ok {
-		d.i += 2
-		return append(out, c), nil
-	}
-	if d.b[d.i+1] != 'u' {
-		return nil, d.refuse(BadSyntax, "an escape JSON does not have")
-	}
-	r, err := d.hex4()
-	if err != nil {
-		return nil, err
-	}
-	switch {
-	case r >= 0xdc00 && r <= 0xdfff:
-		d.i -= 6
-		return nil, d.refuse(BadUTF8, "the second half of a surrogate pair alone")
-	case r >= 0xd800 && r <= 0xdbff:
-		if len(d.b)-d.i < 2 || d.b[d.i] != '\\' || d.b[d.i+1] != 'u' {
-			d.i -= 6
-			return nil, d.refuse(BadUTF8, "the first half of a surrogate pair alone")
-		}
-		low, err := d.hex4()
-		if err != nil {
-			return nil, err
-		}
-		if low < 0xdc00 || low > 0xdfff {
-			d.i -= 12
-			return nil, d.refuse(BadUTF8, "the first half of a surrogate pair alone")
-		}
-		r = 0x10000 + (r-0xd800)<<10 + (low - 0xdc00)
-	}
-	return utf8.AppendRune(out, r), nil
-}
-
-// short is the byte a one-letter escape stands for.
-func short(c byte) (byte, bool) {
-	switch c {
-	case '"', '\\', '/':
-		return c, true
-	case 'b':
-		return '\b', true
-	case 'f':
-		return '\f', true
-	case 'n':
-		return '\n', true
-	case 'r':
-		return '\r', true
-	case 't':
-		return '\t', true
-	default:
-		return 0, false
-	}
-}
-
-// hex4 reads one \uXXXX escape, from its backslash, which the caller has
-// seen is followed by u.
-func (d *decoder) hex4() (rune, error) {
-	if len(d.b)-d.i < 6 {
-		return 0, d.refuse(BadSyntax, "the input ends inside an escape")
-	}
-	var r rune
-	for _, c := range d.b[d.i+2 : d.i+6] {
-		var v byte
-		switch {
-		case c >= '0' && c <= '9':
-			v = c - '0'
-		case c >= 'a' && c <= 'f':
-			v = c - 'a' + 10
-		case c >= 'A' && c <= 'F':
-			v = c - 'A' + 10
-		default:
-			return 0, d.refuse(BadSyntax, "a \\u escape with a digit that is not hex")
-		}
-		r = r<<4 | rune(v)
-	}
-	d.i += 6
-	return r, nil
-}
-
-// number reads a number in JSON's grammar: an optional minus, an integer part
-// with no leading zero, then an optional fraction and exponent.
-func (d *decoder) number() (Value, error) {
-	start := d.i
-	if d.b[d.i] == '-' {
-		d.i++
-	}
-	switch {
-	case d.i < len(d.b) && d.b[d.i] == '0':
-		d.i++
-	case d.digits() == 0:
-		return nil, d.refuse(BadSyntax, "a number with no digits")
-	}
-	if d.i < len(d.b) && d.b[d.i] == '.' {
-		d.i++
-		if d.digits() == 0 {
-			return nil, d.refuse(BadSyntax, "a point with no digits after it")
-		}
-	}
-	mantissa := d.i // the end of the digits before any exponent
-	if d.i < len(d.b) && (d.b[d.i] == 'e' || d.b[d.i] == 'E') {
-		d.i++
-		if d.i < len(d.b) && (d.b[d.i] == '+' || d.b[d.i] == '-') {
-			d.i++
-		}
-		if d.digits() == 0 {
-			return nil, d.refuse(BadSyntax, "an exponent with no digits")
-		}
-	}
-	lit := string(d.b[start:d.i])
 	f, err := strconv.ParseFloat(lit, 64)
 	past := ExponentOut(lit)
 	switch {
@@ -332,20 +216,10 @@ func (d *decoder) number() (Value, error) {
 	case err != nil || math.Abs(f) > MaxSafe:
 		// err is ErrRange alone here, a magnitude past a binary64's.
 		return nil, &Error{Kind: TooLarge, Offset: start, Detail: lit + " is past 2^53 - 1, so a reader would round it"}
-	case f == 0 && strings.ContainsAny(lit[:mantissa-start], "123456789"):
+	case f == 0 && strings.ContainsAny(lit[:mantissa], "123456789"):
 		return nil, &Error{Kind: Underflow, Offset: start, Detail: lit + " is too small for a binary64, so a reader would read 0"}
 	case f == math.Trunc(f):
 		return Int(int64(f)), nil
 	}
 	return Float(f), nil
-}
-
-// digits skips decimal digits and says how many.
-func (d *decoder) digits() int {
-	n := 0
-	for d.i < len(d.b) && d.b[d.i] >= '0' && d.b[d.i] <= '9' {
-		d.i++
-		n++
-	}
-	return n
 }

@@ -54,6 +54,9 @@ func (r reader) refuse(line int, format string, args ...any) error {
 	return &FileError{finding(r.file, line, format, args...)}
 }
 
+// Nameable says whether a record of the project can name the file at s.
+func Nameable(s string) bool { return inProject(s) }
+
 // inProject is whether s names a path inside the project: relative,
 // slash-separated and clean, never the root itself, and with no backslash
 // or colon, which another system reads as a separator or a volume.

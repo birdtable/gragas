@@ -38,14 +38,18 @@ func fixtureHealth(t *testing.T) (release.Health, model.Bundle, releaseFacts) {
 
 // TestTheFixtureOf120HasTheHealthItsGoldenHolds keeps the seven numbers of the
 // fixture at its 1.2.0 release as a golden a person reads. The golden is
-// written from CI's diff, never by hand; the fixture holds no book at 1.0.0
-// or 1.1.0, so no golden of those two exists yet.
+// written from CI's diff, never by hand.
 func TestTheFixtureOf120HasTheHealthItsGoldenHolds(t *testing.T) {
 	t.Parallel()
 	h, b, _ := fixtureHealth(t)
 
+	configtest.Golden(t, "health-fixture-1.2.0.golden", []byte(healthShown(b.Release.Version, h)))
+}
+
+// healthShown is h, the health of the release at version, as its golden holds it.
+func healthShown(version string, h release.Health) string {
 	var out strings.Builder
-	fmt.Fprintf(&out, "health of the fixture at %s\n", b.Release.Version)
+	fmt.Fprintf(&out, "health of the fixture at %s\n", version)
 	for _, s := range h.Sets {
 		fmt.Fprintf(&out, "set %s resolved=%t no-rules=%t\n", s.Label, s.Resolved, s.NoRules)
 		for _, n := range s.Numbers {
@@ -59,7 +63,7 @@ func TestTheFixtureOf120HasTheHealthItsGoldenHolds(t *testing.T) {
 			}
 		}
 	}
-	configtest.Golden(t, "health-fixture-1.2.0.golden", []byte(out.String()))
+	return out.String()
 }
 
 // TestTheHealthOfTheFixtureIsTheSevenNumbersTheContractCarries holds HealthOf,

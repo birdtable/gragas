@@ -3,7 +3,6 @@ package root
 import (
 	"fmt"
 	"github.com/birdtable/gragas/internal/cli/kit"
-	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -310,16 +309,10 @@ func TestAFlagNameHasOneMeaningAndTypeInEveryCommand(t *testing.T) {
 	}
 }
 
-func TestHelpTheMenuAndTheReadmeTableAreTheRegistrysAsGoldens(t *testing.T) {
-	t.Parallel()
-	reg := commands()
-	configtest.Golden(t, "help-commands.golden", []byte(helpCommands(reg, PlaceNeither, false)+"\n"))
-	configtest.Golden(t, "readme-table.golden", []byte(readmeTable(reg)))
-}
-
 // TestTheCommittedDocumentsAreWhatTheRegistryMakes: docs/commands.md, the
-// command-tree file and the README's table are the generator's output, byte
-// for byte; task generated-commands says the same from the program.
+// command-tree file, the README's table and the help's list of commands are
+// the generator's output, byte for byte; task generated-commands says the
+// same from the program.
 func TestTheCommittedDocumentsAreWhatTheRegistryMakes(t *testing.T) {
 	t.Parallel()
 	readme, err := os.ReadFile(filepath.Join(repoRoot, ReadmeFile))
@@ -330,8 +323,8 @@ func TestTheCommittedDocumentsAreWhatTheRegistryMakes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(docs) != 3 {
-		t.Fatalf("%d documents, want the command table, the tree file and the README", len(docs))
+	if len(docs) != 4 {
+		t.Fatalf("%d documents, want the command table, the tree file, the README and the help's list", len(docs))
 	}
 	for _, d := range docs {
 		got, err := os.ReadFile(filepath.Join(repoRoot, d.Path))

@@ -1,6 +1,7 @@
 // Command gragas-docs writes the documents made from the command registry:
-// docs/commands.md, docs/command-tree.json and the command table in the
-// README. With --check it writes nothing and fails when one differs. It is
+// docs/commands.md, docs/command-tree.json, the command table in the README,
+// and the goldens that hold the root help's whole list of commands
+// (screens.go). With --check it writes nothing and fails when one differs. It is
 // built and run from this repository's Taskfile and is not shipped. It is a
 // command of its own, and not part of gragas-dev, because it links the
 // command tree, which the landing check's closure must not.
@@ -90,14 +91,11 @@ func generate(ctx context.Context, dir string, check bool) (stale []string, comp
 	if err != nil {
 		return nil, 0, fmt.Errorf("root documents: %w", err)
 	}
-	type document struct {
-		Path string
-		Data []byte
+	screens, err := drawScreens(ctx, func(p string) ([]byte, error) { return tree.ReadFile(filepath.FromSlash(p)) })
+	if err != nil {
+		return nil, 0, err
 	}
-	var all []document
-	for _, d := range docs {
-		all = append(all, document{d.Path, d.Data})
-	}
+	all := append(docs, screens...)
 	files := make([]rendered.File, 0, len(all))
 	for _, d := range all {
 		files = append(files, rendered.File{Path: d.Path, Data: d.Data})
@@ -112,6 +110,9 @@ func generate(ctx context.Context, dir string, check bool) (stale []string, comp
 	for _, d := range all {
 		if !slices.Contains(stale, d.Path) {
 			continue
+		}
+		if err := tree.MkdirAll(filepath.Dir(filepath.FromSlash(d.Path)), 0o755); err != nil {
+			return nil, 0, fmt.Errorf("root mkdir: %w", err)
 		}
 		if err := tree.WriteFile(filepath.FromSlash(d.Path), d.Data, 0o644); err != nil {
 			return nil, 0, fmt.Errorf("root write file: %w", err)

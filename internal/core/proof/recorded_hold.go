@@ -19,8 +19,10 @@ type RecordedAsk struct {
 	// InTree is whether a path is a file of HEAD's tree.
 	InTree func(path string) bool
 	Facts  RecordFacts
+	// Today is the day of the check as YYYY-MM-DD, empty where nobody gave one.
+	Today string
 	// Example is set for a committed example alone. It can know neither its own tree nor its commit, so a tree it names
-	// is refused, and none of Commit, Tree, Beside and InTree is asked for, nor whether git said what changed.
+	// is refused, and none of Commit, Tree, Beside, InTree and Today is asked for, nor whether git said what changed.
 	Example bool
 }
 
@@ -40,6 +42,18 @@ func RecordedUses(judge string) ([]string, bool) {
 		return []string{"minimums"}, true
 	case "design-parts":
 		return []string{"design"}, true
+	case "dependency-health":
+		return []string{"private"}, true
+	case "field-vitals":
+		return []string{"days_old", "factors", "source"}, true
+	case "module-lag":
+		return []string{"shared"}, true
+	case "separable-link":
+		return []string{"forbidden"}, true
+	case "reconnect":
+		return []string{"longest_wait_millis"}, true
+	case "request-budget":
+		return []string{"request_budgets"}, true
 	case "one-folder":
 		return []string{"folder"}, true
 	}
@@ -91,6 +105,8 @@ func HoldRecorded(run OpenedRun, ask RecordedAsk) RecordVerdict {
 		return only(RecordNotChecked, "the run holds no "+recordFile)
 	case by.Exit != 0:
 		return only(RecordRefused, "the command that wrote "+recordFile+" did not exit 0")
+	case !run.Run.generatedByExit0(ask.Judge, run.Record):
+		return only(RecordRefused, "the command whose output "+generatorItem(ask.Judge)+" names did not exit 0")
 	case !ask.Example && (ask.Commit == "" || run.Record.Commit != ask.Commit):
 		return only(RecordRefused, "made at another commit than HEAD")
 	case ask.Judge == "selection" && !ask.Example && ask.Facts.Changed == nil:
@@ -99,13 +115,52 @@ func HoldRecorded(run OpenedRun, ask RecordedAsk) RecordVerdict {
 		return only(RecordNotChecked, "the files of HEAD's tree were not given")
 	case ask.Judge == "selection" && !ask.Example && ask.plantedInTree(run.Record):
 		return only(RecordRefused, "the planted path is a file of HEAD's tree")
+	case !ask.Example && ask.otherTree(run.Record):
+		return only(RecordRefused, "an item names another tree than run.json's")
 	}
-	v, judged := JudgeRecorded(ask.Judge, run.Record, ask.Facts)
+	if v, ended := ask.heldToDay(run.Record); ended {
+		return ask.besideDay(run.Record, v)
+	}
+	facts := ask.Facts
+	if facts.Tree = ask.Tree; ask.Example {
+		facts.Tree = ""
+	}
+	v, judged := JudgeRecorded(ask.Judge, run.Record, facts)
 	if !judged || v.Answer == RecordUnjudged {
 		return only(RecordRefused, "the record was not judged")
 	}
+	v = ask.besideDay(run.Record, v)
 	v.Own = append(v.Own, RecordPart{Why: "the tool's version", Labels: labelled("version", by.Version)})
 	return v
+}
+
+// generatorItem is the item of the judge whose output a generator wrote, and empty where the judge has none.
+func generatorItem(judge string) string {
+	switch judge {
+	case "catalogue-regenerated":
+		return "regenerated"
+	case "surface-marks":
+		return "surface-written"
+	}
+	return ""
+}
+
+// generatedByExit0 is whether each output such an item names is one of a command that exited 0. A generator that
+// failed can leave the old file, which reads as the committed one.
+func (r *RecordedRun) generatedByExit0(judge string, rec *Record) bool {
+	for _, it := range rec.Items {
+		if it.Name != generatorItem(judge) {
+			continue
+		}
+		name := it.Values.Text("output")
+		named := func(o RecordedOutput) bool { return o.Name == name }
+		if !slices.ContainsFunc(r.Commands, func(c RecordedCommand) bool {
+			return c.Exit == 0 && slices.ContainsFunc(c.Outputs, named)
+		}) {
+			return false
+		}
+	}
+	return true
 }
 
 // unheld is why the run is not one made for ask's tree by its command, and empty where it is.

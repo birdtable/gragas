@@ -1,30 +1,18 @@
 ---
 type: spec
 status: current
-as-of: 2026-11-16
+as-of: 2026-12-30
 ---
 
 # Checkers: the checkers folder
 
 Checker code is code a consumer's tools load: a plugin, an analyzer, a pattern rule or a policy that a rule's binding needs beyond a tool's own entries (S23, S3). A rulebook keeps each artifact in a folder of its own, `checkers/<name>/`, with its own tests, and declares it by a row of the table `checkers.jsonl`, which makes it known by name and publisher. The declaration is no trust: gragas reads it and lists it, and never loads or runs the code, and the release digests it. The index of [the format](README.md) says how to read a table.
 
-An artifact is the rulebook's own, with its code and its tests in its folder, or another rulebook's, declared by reference with `from` and holding nothing but its declaration: an import brings checker code only when the importer declares it by name and publisher (S3). An overlay publishes its own checker code and never its parent's, which the parent's release lists. A name the parent carries is the parent's: the overlay holds it only by a declaration from the parent itself, by the parent's publisher, never as its own and never from an import, and a name the parent and an import both carry is a finding until the overlay declares it from the parent. A binding names the artifact its entry comes from in its `checker` field ([rules](rules.md)), the rulebook's own or one it declares by reference, so an overlay's rule is checked by its parent's checker code through a declaration from the parent.
+A check is the rulebook's own, or one taken from a rulebook it extends or imports, by a row with `from`: an import brings checker code only when the importer declares it by name and publisher (S3). An overlay publishes its own checker code and never its parent's, which the parent's release lists. A name the parent carries is the parent's: the overlay holds it only by a row from the parent itself, by the parent's publisher, never as its own and never from an import, and a name the parent and an import both carry is a finding until the overlay takes it from the parent. A binding names the check its entry comes from in its `checker` key ([rules](rules.md)), so an overlay's rule is checked by its parent's checker code through a row from the parent.
 
-Schema: [checker.schema.json](../../internal/host/assets/format/schema/v3/checker.schema.json)
+## The table
 
-| Field | Required | Meaning |
-|---|---|---|
-| `format` | yes | The format version, always 3 here |
-| `name` | yes | The artifact's name, a lowercase slug equal to its folder in the checkers folder |
-| `tool` | yes | The tool whose plugin, analyzer, pattern rule or policy the artifact is, as a slug |
-| `publisher` | yes | Who publishes the artifact: for an import's, the publisher it has in its own rulebook |
-| `tests` | no | The artifact's own tests, a path relative to its folder. The rulebook's own artifact has them, and one with none, or with a path that holds nothing, is a finding; an import's artifact gives none |
-| `licence` | no | The artifact's licence, as a person writes it |
-| `from` | no | The rulebook name of the import whose artifact this declares by reference, one the identity imports; absent for the rulebook's own |
-
-## In a rulebook kept in tables
-
-A rulebook with a `rulebook.json` lists its checker code in one table, `checkers.jsonl` in its folder, one row a check, and has no `checker.yaml`. The built code of each check is handed to the release with `--checkers <folder>`, which holds one folder a check, by its name.
+A rulebook lists its checker code in one table, `checkers.jsonl` in its folder, one row a check. The built code of each check is handed to the release with `--checkers <folder>`, which holds one folder a check, by its name.
 
 | Key of a row | Required | Meaning |
 |---|---|---|
@@ -36,7 +24,7 @@ A rulebook with a `rulebook.json` lists its checker code in one table, `checkers
 | `licence` | no | The check's licence |
 | `digest` | no | The digest of the check's files. The release works it out and writes it; one written by hand is replaced |
 
-`gragas validate` holds the rows to what a binding names and to what the parent and the imports carry, as it holds the declarations above. `gragas release` holds them to the files, and a project holds the release to the same points before it takes it:
+`gragas validate` holds the rows to what a binding names and to what the parent and the imports carry, [as below](#what-validate-finds). `gragas release` holds them to the files, and a project holds the release to the same points before it takes it:
 
 - each row has its folder with a file in it, one with `from` too, each folder has its row, and no file stands straight in `checkers/`;
 - the digest of a row is the digest of its folder's files;
@@ -64,34 +52,26 @@ The identity's two settings for checker code, an owner's `checker_publishers` an
 
 ## What validate finds
 
-In a rulebook with a `checker.yaml` a folder; what it holds the rows of a `checkers.jsonl` to stands above:
+`gragas validate` reads the rows and the files under `checkers/` below the rulebook's folder, and finds:
 
-- a file under `checkers/<name>/` where no declaration stands, or a file straight in the checkers folder;
-- a `.git` anywhere in the checkers folder, a repository's folder or the file that stands for one, such as a submodule's: no release can hold it, so the code is kept as plain files of the rulebook;
-- a declaration it cannot read, at its line: it fails closed;
-- the rulebook's own artifact with no tests, or with tests that hold nothing; an import's, declared by reference, whose folder holds code;
-- an import's checker code the rulebook does not declare by its name and publisher, a declaration from a rulebook it does not import, and one from an import that carries no such artifact;
-- an overlay's declaration by a name its parent carries, its own or one from an import, unless it is from the parent by the parent's publisher;
-- a name more than one carries, as one finding: the parent and an import, the rulebook's own artifact and an import's, or two imports. A rulebook holds one artifact by a name, so the fix keeps one: the parent's, declared from the parent; the rulebook's own, renamed, with the import's declared by reference in the folder it leaves; or one import's, the others dropped. Where the rulebook's own code sits under the name, declared, undeclared or under a refused declaration, the fix never declares anything by reference there, from an import or from the parent: yours is renamed, or theirs dropped, and a refused declaration is written first;
-- an empty publisher or licence, one that prints as nothing, such as one Hangul filler, or one with a control character, a format character such as a zero-width space or a right-to-left override, or a line or paragraph separator, which the reader refuses whatever the schema says;
-- a binding whose `checker` names no declaration, or one of another tool.
+- a file under `checkers/<name>/` that no row declares, or a file straight in `checkers/`;
+- a `.git` anywhere in `checkers/`, a repository's folder or the file that stands for one, such as a submodule's: no release can hold it, so the code is kept as plain files of the rulebook;
+- an import's checker code the rulebook does not declare by its name and publisher, a row from a rulebook it neither extends nor imports, and one from an import that carries no such artifact;
+- an overlay's row by a name its parent carries, its own or one from an import, unless it is from the parent by the parent's publisher;
+- a name more than one carries, as one finding: the parent and an import, the rulebook's own check and an import's, or two imports. A rulebook holds one artifact by a name, so the fix keeps one: the parent's, taken from the parent; the rulebook's own, renamed, with the import's taken by a row under the name it leaves; or one import's, the others dropped. Where the rulebook's own code sits under the name, the fix never takes anything by a row there, from an import or from the parent: yours is renamed, or theirs dropped;
+- a binding whose `checker` names no row, or one of another tool.
 
-In a rulebook whose folder is the repository's root, a row of `checkers.jsonl` declares the folder `checkers/<name>/` of its name, and it needs no `checker.yaml`. A folder with neither is a finding. A rulebook in a folder below the root is not excused by a row for the folders under its own `checkers/`.
+A row of `checkers.jsonl` declares the folder `checkers/<name>/` at the repository's root. So in a rulebook whose folder is below the root, a folder under the rulebook's own `checkers/` is a finding, with a row or without.
 
 ## What the release refuses
 
-The release lists each artifact by the digest of its files: the rulebook's own digested from every file in its folder, tracked or not, and a parent's or an import's by reference, at the digest its own rulebook's release gives, with nothing of it copied. An artifact's digest is the digest of one line per file, `sha256:<hex> <path>`, the path relative to its folder, sorted bytewise by path, so the same files are the same digest from any folder. The release of a rulebook with a `checker.yaml` a folder is refused, naming the artifact and the reason, over:
+The release lists each artifact by the digest of its files. An artifact's digest is the digest of one line per file, `sha256:<hex> <path>`, the path relative to its folder, sorted bytewise by path, so the same files are the same digest from any folder. A row with `from` is listed as taken by reference, and its digest is the one that rulebook's own release lists.
 
-- the rulebook's own artifact with no tests;
-- the rulebook's own artifact by a publisher the identity's `governance.checker_publishers` does not name; a governance that names none takes none;
-- the rulebook's own artifact with no review that counts at its digest where `governance.checker_second_reviewer` is true. A review is a `checker-review` line of [the history](history.md) whose `reviewed` is that digest, so changed code needs a review of its own. It counts only where its `who` is one of the identity's `owners` and is not the artifact's publisher, letter for letter; the refusal says which of the two a line at the digest fails;
-- a parent's or an import's artifact that rulebook gives no digest for, or does not carry.
-
-Each row of a `checkers.jsonl`, one with `from` too, is refused the same way, when a release is made and at no other time:
+Each row of a `checkers.jsonl`, one with `from` too, is held to the following when a release is made and at no other time, and the release is refused over:
 
 - a row whose `tests` is not given, or names a path below `checkers/<name>/` at the repository's root that holds no committed file with more than white space in it; a path that is not below that folder is refused outright. Committed means held by HEAD, so `gragas release` has to run at the top of the git repository; the rulebook's folder may lie below it;
 - a row whose `publisher` is not an `owner_id`, letter for letter, of an owner who may publish checker code;
-- a row with no review that counts, as above, at the digest the release lists, where `governance.checker_second_reviewer` is true. The refusal names the review that is missing and `gragas release review`, which records one.
+- a row with no review that counts, as above, at the digest the release lists, where `governance.checker_second_reviewer` is true. A review is a `checker-review` line of [the history](history.md) whose `reviewed` is that digest, so changed code needs a review of its own. It counts only where its `who` is one of the identity's `owners` and is not the artifact's publisher, letter for letter. The refusal names the review that is missing and `gragas release review`, which records one.
 
 A checker folder the owner hands the release is refused, by the path, where a `.git` stands anywhere in it.
 
@@ -109,7 +89,7 @@ The plan shows the name git is set to beside the reviewer's, on the screen alone
 
 The release lists checker code in two places:
 
-- **The release's tree**, whose fingerprint the tag states, holds every file of the rulebook's own artifact under `checkers/<name>/`, so the fingerprint covers each. A parent's or an import's artifact is not a file of the tag, so the fingerprint does not cover it.
+- **The release's tree**, whose fingerprint the tag states, holds every file of each row's folder, `checkers/<name>/`, one with `from` too, so the fingerprint covers each.
 - **`changelog.json`** lists, under each release's `checker_code`, each artifact, the rulebook's own and those declared by reference, by name and publisher at the artifact's digest above, with its tool, whether it has tests and its licence. An artifact declared by reference is `by_reference`, at the digest its own rulebook's release gives. A reader of a release finds a review, with its reviewer and the digest it is of, in the `checker-review` entries of the release's `history.jsonl`.
 
 ## The modules of Go checkers
@@ -189,14 +169,3 @@ What a check says is printed with control characters escaped, and never at the s
 - a file in the installed release that the lock does not name.
 
 A file that names the start of the line and is reached by a local action, yarn, task, another interpreter or a variable is no finding: it stands under what was not checked.
-
-## Example
-
-```yaml checker.schema.json
-format: 3
-name: wrapcheck-plugin
-tool: golangci-lint
-publisher: alex
-tests: testdata
-licence: Apache-2.0
-```

@@ -6,9 +6,10 @@ package coreapi
 
 import (
 	"errors"
-	"github.com/birdtable/gragas/internal/model"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // upToDate is ErrNothingToUpgrade with its words.
@@ -37,9 +38,13 @@ func (h howChosen) said(say func(string) string) string {
 	return h.before + saidBy("/", h.at, say) + h.after
 }
 
-// closing is what the applied run says, and the line to type next.
-func (u upgrading) closing(run string) (what, next string) {
-	return "the project is at release " + u.in.Say(u.in.To) + " of " + u.in.Say(u.in.Rulebook) + alsoLeft(u.kept) + putBack(u.lost, run), "gragas check"
+// upgradePlanError is err as the plan under the lock ends on it: a project
+// that is not ready says so, and any other error is itself.
+func upgradePlanError(err error) error {
+	if stop, ok := errors.AsType[*upgradeStop](err); ok && stop.word == model.NotReady {
+		return &apply.NotReadyError{Reason: stop.msg, Hint: stop.hint, Advice: stop.advice}
+	}
+	return err
 }
 
 // codeOf is the checker code a release ships.

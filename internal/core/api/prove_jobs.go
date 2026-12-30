@@ -86,7 +86,7 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 			err = fmt.Errorf("the scratch folder %s was found in could not be released: %w", tool, rerr)
 		}
 	}()
-	steps, err := p.Steps.Bind(ctx, plugin.Scope{Manifest: pl.Manifest(), Root: ask.Root, Scratch: sc, Floor: floor, Note: run.note})
+	steps, err := bindSteps(ctx, p.Steps, plugin.Scope{Manifest: pl.Manifest(), Root: ask.Root, Scratch: sc, Floor: floor, Note: run.note}, packagesOf{})
 	if errors.Is(err, port.ErrStepNotReady) {
 		return "", err // the find's own words say what is missing and what to do
 	}
@@ -264,7 +264,7 @@ func (r proveRead) findings(ctx context.Context, j proof.Job, sc model.Scratch, 
 	if j.Level == model.Sandboxed {
 		floor = plugin.LevelSandboxed
 	}
-	steps, err := r.p.Steps.Bind(ctx, plugin.Scope{Manifest: pl.Manifest(), Root: r.root, Scratch: sc, Floor: floor, Note: noNote})
+	steps, err := bindSteps(ctx, r.p.Steps, plugin.Scope{Manifest: pl.Manifest(), Root: r.root, Scratch: sc, Floor: floor, Note: noNote}, packagesOf{})
 	if err != nil {
 		return proof.Side{}, err
 	}

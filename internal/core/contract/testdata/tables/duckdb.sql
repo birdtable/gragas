@@ -205,6 +205,7 @@ CREATE TABLE IF NOT EXISTS places (
   example JSON,
   exempts BOOLEAN,
   one BOOLEAN,
+  own_groups BOOLEAN,
   PRIMARY KEY (place_id)
 );
 COMMENT ON TABLE places IS 'places are what a project fills in about itself, for the options of a binding.';
@@ -214,6 +215,7 @@ COMMENT ON COLUMN places.line IS 'what the project is asked for, in one line';
 COMMENT ON COLUMN places.example IS 'values in the place''s own shape that a prove run fills it with; never offered to a project';
 COMMENT ON COLUMN places.exempts IS 'true where the rule does not hold in the place; missing otherwise';
 COMMENT ON COLUMN places.one IS 'true where the project names exactly one thing; missing otherwise';
+COMMENT ON COLUMN places.own_groups IS 'true where a project names groups of a set that the example has not; missing otherwise';
 CREATE TABLE IF NOT EXISTS project_holds (
   project VARCHAR NOT NULL CHECK (project <> ''),
   body JSON NOT NULL,

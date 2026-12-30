@@ -19,7 +19,8 @@ func buildPackages(book model.Book, tool string, units []unit, entries []link.En
 	for _, r := range book.Rules {
 		rules[r.ID] = r
 	}
-	entries, err := link.Narrowed(judgedIn(units, book.Rules), entries, slices.Contains(book.Identity.HandWrittenPresets, tool))
+	byTarget := slices.Contains(book.Identity.HandWrittenPresets, tool)
+	entries, err := link.Narrowed(judgedIn(units, book.Rules), entries, byTarget)
 	if err != nil {
 		return nil, fmt.Errorf("narrow the options of %s: %w", tool, err)
 	}
@@ -32,12 +33,108 @@ func buildPackages(book model.Book, tool string, units []unit, entries []link.En
 		tags := append(model.DeclaredTags(scope.Parts, scope.Kinds), scope.Tags...)
 		slices.Sort(tags)
 		pkg := plugin.BuildPackage{Folder: at, Tags: slices.Compact(tags)}
-		if pkg.Entries, err = buildEntries(tool, link.ByFiles(reachOf(scope, rules), entries)); err != nil {
+		filed, _, _ := clashing(link.ByFiles(reachOf(scope, rules), entries), byTarget, rules)
+		if pkg.Entries, err = buildEntries(tool, filed); err != nil {
 			return nil, err
 		}
 		out = append(out, pkg)
 	}
 	return out, nil
+}
+
+// clashing parts filed, one folder's entries, into those it takes and those of
+// a key it is told two ways: rules that apply apart state it so, and the folder
+// follows two of them. Neither is written. A side only trial rules of the
+// folder hold gives way to one an active rule holds: it is outvoted.
+func clashing(filed []link.Filed, byTarget bool, rules map[model.RuleID]model.Rule) (kept, clashed, outvoted []link.Filed) {
+	of := func(f link.Filed) [2]string {
+		if byTarget {
+			return [2]string{f.Binding.Key, string(f.Binding.Target)}
+		}
+		return [2]string{f.Binding.Key}
+	}
+	// by key, each side the folder is told, and whether an active rule holds it
+	sides := map[[2]string]map[int]bool{}
+	for _, f := range filed {
+		if f.Side == 0 {
+			continue
+		}
+		if sides[of(f)] == nil {
+			sides[of(f)] = map[int]bool{}
+		}
+		sides[of(f)][f.Side] = sides[of(f)][f.Side] ||
+			slices.ContainsFunc(f.Rules, func(id model.RuleID) bool { return rules[id].Status != model.Trial })
+	}
+	for _, f := range filed {
+		active := 0
+		for _, is := range sides[of(f)] {
+			if is {
+				active++
+			}
+		}
+		switch {
+		case f.Side == 0:
+			kept = append(kept, f)
+		case active > 0 && !sides[of(f)][f.Side]:
+			outvoted = append(outvoted, f)
+		case active > 1 || active == 0 && len(sides[of(f)]) > 1:
+			clashed = append(clashed, f)
+		default:
+			kept = append(kept, f)
+		}
+	}
+	return kept, clashed, outvoted
+}
+
+// A clash is a key that rules of one folder or more set two ways: held by
+// neither, or, where trial says so, not as the trial rules of rules state it.
+type clash struct {
+	trial   bool
+	key     string
+	rules   []model.RuleID
+	folders []string
+}
+
+// clashes are the keys clashing takes out of the packages of units, and those
+// whose trial statement it leaves out, each with its rules and the folders that
+// follow them, in the order first met.
+func clashes(book model.Book, tool string, units []unit, entries []link.Entry) []clash {
+	rules := make(map[model.RuleID]model.Rule, len(book.Rules))
+	for _, r := range book.Rules {
+		rules[r.ID] = r
+	}
+	byTarget := slices.Contains(book.Identity.HandWrittenPresets, tool)
+	var out []clash
+	for _, u := range units {
+		_, clashed, outvoted := clashing(link.ByFiles(reachOf(u.scope, rules), entries), byTarget, rules)
+		out = addClashes(out, u.dir, false, clashed)
+		out = addClashes(out, u.dir, true, outvoted)
+	}
+	return out
+}
+
+// addClashes adds to out what filed, the items of the folder dir, says of each
+// of their keys.
+func addClashes(out []clash, dir string, trial bool, filed []link.Filed) []clash {
+	met := map[string][]model.RuleID{}
+	var keys []string
+	for _, f := range filed {
+		if _, ok := met[f.Binding.Key]; !ok {
+			keys = append(keys, f.Binding.Key)
+		}
+		met[f.Binding.Key] = append(met[f.Binding.Key], f.Rules...)
+	}
+	for _, key := range keys {
+		ids := met[key]
+		slices.Sort(ids)
+		ids = slices.Compact(ids)
+		i := slices.IndexFunc(out, func(c clash) bool { return c.trial == trial && c.key == key && slices.Equal(c.rules, ids) })
+		if i < 0 {
+			i, out = len(out), append(out, clash{trial: trial, key: key, rules: ids})
+		}
+		out[i].folders = append(out[i].folders, dir)
+	}
+	return out
 }
 
 // judgedIn is whether a rule of rules is judged in any of units, as reachOf
@@ -89,6 +186,9 @@ func releaseBuild(book model.Book, tool string, m plugin.Tool, inputs []plugin.F
 	for _, r := range book.Rules {
 		rules[r.ID] = r
 	}
+	// of a key that rules apart state two ways, a release holds only the
+	// statement that alone an active rule holds
+	entries = slices.DeleteFunc(slices.Clone(entries), func(e link.Entry) bool { return !e.Released() })
 	filed := link.ByFiles(link.ReleaseReach(rules), entries)
 	built, err := buildEntries(tool, filed)
 	if err != nil {

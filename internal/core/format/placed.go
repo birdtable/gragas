@@ -42,6 +42,13 @@ func placed(file string, rules []model.Rule, v model.Vocabulary) []Finding {
 func unread(file string, places []model.Place) []Finding {
 	var out []Finding
 	for _, p := range places {
+		if p.OwnGroups && p.Shape != "sets" {
+			out = append(out, Finding{File: file, Msg: fmt.Sprintf("the place %s takes groups of the project's own and is no set of groups", p.ID)})
+		}
+		// one is held to all the values of a whole set together
+		if p.OwnGroups && p.One {
+			out = append(out, Finding{File: file, Msg: fmt.Sprintf("the place %s takes groups of the project's own and one value", p.ID)})
+		}
 		if p.Example == "" {
 			continue
 		}

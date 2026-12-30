@@ -181,7 +181,7 @@ func (r upgradeRead) atLock(t upgradeTarget, builds []installedBuild, newer stri
 		return err
 	}
 	if err := r.yesAtLock(t.version); err != nil {
-		return err
+		return causedAtLock(err)
 	}
 	if row, _, err := gragasRow(r.stamp, r.checksums, r.lock.Gragas); err != nil || row != r.lock.Gragas || r.recordOwed {
 		return err

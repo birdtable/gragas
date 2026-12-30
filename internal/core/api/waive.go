@@ -38,11 +38,18 @@ func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk,
 					return model.Plan{}, pinRefused(err)
 				}
 			}
-			lines, err := suppressionLines(ctx, p.Plugins, w.root, w.got, mask)
+			var byFolder map[string]project.Said
+			var still []model.Section
+			if !w.got.Already {
+				byFolder, still = ownStillWins(ctx, p, la, w.got, mask)
+			}
+			lines, err := suppressionLines(ctx, p.Plugins, w.root, w.got, byFolder, mask)
 			if err != nil {
 				return model.Plan{}, err
 			}
-			return planWaive(w, lines, command, mask), nil
+			out := planWaive(w, lines, command, mask)
+			out.Sections = append(out.Sections, still...)
+			return out, nil
 		},
 		render:    func(was []byte, g project.Waived) ([]byte, error) { return project.AddSkip(was, g.Skip) },
 		unchanged: standingWithNoEnd,
@@ -131,12 +138,13 @@ func planWaive(w ledgerRead[project.Waived], suppression []project.Said, command
 // comment as its plugin on this host gives it, with the entry and the
 // waiver's id filled in. The comment is a plugin's answer, so it is printed
 // through plugin.Shown and never written or run: gragas edits no file of the
-// project but the pin. A tool whose plugin gives no comment, or with
+// project but the pin. byFolder holds, by tool, what is said over its
+// comments of a waived folder. A tool whose plugin gives no comment, or with
 // no plugin on this host, or a key that would end the comment, is a line that
 // says to write the suppression by hand. A plugin that cannot be opened ends
 // the plan, as for every command that reads one. Which lines there are is told
 // from the words as they are, never from how a screen says them.
-func suppressionLines(ctx context.Context, plugins port.Plugins, root model.Root, g project.Waived, mask func(string) string) ([]project.Said, error) {
+func suppressionLines(ctx context.Context, plugins port.Plugins, root model.Root, g project.Waived, byFolder map[string]project.Said, mask func(string) string) ([]project.Said, error) {
 	x := g.Skip
 	if len(g.Bindings) == 0 {
 		return []project.Said{func(say func(string) string) string {
@@ -149,12 +157,16 @@ func suppressionLines(ctx context.Context, plugins port.Plugins, root model.Root
 	}
 	var out []project.Said
 	var lines []string
-	seen := map[[2]string]bool{}
+	seen, toldFolder := map[[2]string]bool{}, map[string]bool{}
 	for _, b := range g.Bindings {
 		if seen[[2]string{b.Tool, b.Key}] {
 			continue
 		}
 		seen[[2]string{b.Tool, b.Key}] = true
+		if said, ok := byFolder[b.Tool]; ok && !toldFolder[b.Tool] {
+			toldFolder[b.Tool] = true
+			out = append(out, said)
+		}
 		said, lerr := suppressionLine(by, b, x.Rule, mask)
 		if lerr != nil {
 			return nil, errors.Join(lerr, closePresetPlugins(by))

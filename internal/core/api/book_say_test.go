@@ -71,14 +71,12 @@ func TestProveExplainAndReleaseHideAListedNameBeforeTheCut(t *testing.T) {
 					"checkers/chk/testdata/a.txt": "a case\n",
 				}
 				first := newProveWorld(t, rules, files)
-				first.w.SeedSchemas("v3/checker.schema.json")
 				if _, err := coreapi.Prove(t.Context(), first.ports, proveAsk(first.root, true)); err != nil {
 					t.Fatal(err)
 				}
 				files[proveGrid] = read(t, first.w, first.root, proveGrid)
 				files[saidFile] = strings.Repeat("a", proof.MostCheckerFile+1)
 				pw := newProveWorld(t, rules, files)
-				pw.w.SeedSchemas("v3/checker.schema.json")
 				var say proof.Say
 				if c.list != "" {
 					say = saysFrom(t, pw, c.list)

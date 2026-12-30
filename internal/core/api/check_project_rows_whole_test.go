@@ -108,7 +108,7 @@ func TestTheCheckClearsAPluginsFindingByARowThatCoversItsConfig(t *testing.T) {
 				rows += "  - rule: " + id + "\n" + c.path + "    expires: \"2099-01-01\"\n"
 			}
 			files := map[string]string{"a.json": "{}\n", rowsFile: jsonLine(rows)}
-			got := checkedWithPlaceOver(t, "", files, func(p *porttest.StandinPlugin, _ *coreapi.ProjectAsk) {
+			got := checkedWithDeny(t, "", files, nil, func(p *porttest.StandinPlugin, _ *coreapi.ProjectAsk) {
 				p.Facts.Extends = false
 				// the release's preset holds the key on, the project's config off
 				p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {

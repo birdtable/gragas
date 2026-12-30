@@ -243,7 +243,7 @@ func TestALedgersRunEndsWithNoListedName(t *testing.T) {
 // firstCount is a baseline of a rule of the stand-in, and laterCount what
 // changes every field of it that may change.
 func firstCount() model.CountBaseline {
-	return model.CountBaseline{ID: "old-code", Rule: "std.errors.2", Tool: "lint-a", Count: 3, Counted: true, Owner: "team-a", ZeroBy: "2027-01-01"}
+	return model.CountBaseline{ID: "old-code", Rule: "std.errors.2", Tool: "lint-a", Count: 3, Counted: true, Owner: "team-a", ZeroBy: "2027-01-01", Ticket: "acme/api#12"}
 }
 
 func laterCount() model.CountBaseline {
@@ -284,11 +284,11 @@ func TestABaselinesPlanHidesAListedName(t *testing.T) {
 		word string
 		want map[string][]string
 	}{
-		"first, its id":     {first, "old code", map[string][]string{"what changes": {"baseline <name>: std.errors.2 counted for lint-a at 3", "owner team-a, zero by 2027-01-01", open, counted}}},
-		"first, its rule":   {first, "errors", map[string][]string{"what changes": {"baseline old-code: <name> counted for lint-a at 3", "owner team-a, zero by 2027-01-01", open, counted}}},
-		"first, its tool":   {first, "lint a", map[string][]string{"what changes": {"baseline old-code: std.errors.2 counted for <name> at 3", "owner team-a, zero by 2027-01-01", open, counted}}},
-		"first, its owner":  {first, "team a", map[string][]string{"what changes": {"baseline old-code: std.errors.2 counted for lint-a at 3", "owner <name>, zero by 2027-01-01", open, counted}}},
-		"first, who counts": {first, "test", map[string][]string{"what changes": {"baseline old-code: std.errors.2 counted for lint-a at 3", "owner team-a, zero by 2027-01-01", open, "last counted by <name> on 2026-11-22"}}},
+		"first, its id":     {first, "old code", map[string][]string{"what changes": {"baseline <name>: std.errors.2 counted for lint-a at 3", "owner team-a, zero by 2027-01-01, ticket acme/api#12", open, counted}}},
+		"first, its rule":   {first, "errors", map[string][]string{"what changes": {"baseline old-code: <name> counted for lint-a at 3", "owner team-a, zero by 2027-01-01, ticket acme/api#12", open, counted}}},
+		"first, its tool":   {first, "lint a", map[string][]string{"what changes": {"baseline old-code: std.errors.2 counted for <name> at 3", "owner team-a, zero by 2027-01-01, ticket acme/api#12", open, counted}}},
+		"first, its owner":  {first, "team a", map[string][]string{"what changes": {"baseline old-code: std.errors.2 counted for lint-a at 3", "owner <name>, zero by 2027-01-01, ticket acme/api#12", open, counted}}},
+		"first, who counts": {first, "test", map[string][]string{"what changes": {"baseline old-code: std.errors.2 counted for lint-a at 3", "owner team-a, zero by 2027-01-01, ticket acme/api#12", open, "last counted by <name> on 2026-11-22"}}},
 		"first, its file":   {first, madeUpName, map[string][]string{"what is written where": {".gragas/<name>/b.json: made, with one baseline"}}},
 		"later, its id": {later, "old code", map[string][]string{
 			"what changes":          {"baseline <name>: std.errors.2 counted for lint-a", was, "owner team-a -> crew-b", by, closed, counted},

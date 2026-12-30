@@ -147,6 +147,17 @@ func TestTheStepsPortLooksWhereTheSettingsSayFirst(t *testing.T) {
 	}
 }
 
+// TestARunWithNoGitNamesItsSettingsFile: the History port of a run whose settings name no git answers where to name
+// one. Planted failure: root.ErrNoGit handed on, which names no file.
+func TestARunWithNoGitNamesItsSettingsFile(t *testing.T) {
+	t.Parallel()
+	cfg := config.Config{SettingsFile: "user-config/settings.json"}
+	_, err := historyFor(cfg, nil)("run")
+	if !errors.Is(err, root.ErrNoGit) || !strings.Contains(model.NameGitAfter(err), cfg.SettingsFile) {
+		t.Errorf("historyFor with no git: %v; want root.ErrNoGit naming %s", err, cfg.SettingsFile)
+	}
+}
+
 // TestHistoryForReachesTheRealGitTheSettingsName: the History port main hands
 // a run answers who the repository commits as, through the real git named by
 // programs.git. Planted failure: historyFor returning a port with no git behind

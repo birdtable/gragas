@@ -85,6 +85,18 @@ type Chain struct {
 	// Tightened are the bindings a tighter one of an importer or a child
 	// replaces. Decides: no preset holds one.
 	Tightened []BindingRef `json:"-"`
+	// Apart are the entries stated two ways by rules that each apply where the
+	// other doesn't: no conflict, and each project takes its own.
+	Apart []Apart `json:"-"`
+}
+
+// Apart is one entry and its statements, each the bindings that state it alike.
+type Apart struct {
+	Entry      EntryRef
+	Statements [][]BindingRef
+	// Stands is the one of Statements, from 1, that alone is held by an active
+	// rule, and 0 where none or several are. Decides: what the release holds.
+	Stands int
 }
 
 // Withholds says whether no preset holds the binding: a tighter one replaces

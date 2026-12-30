@@ -80,6 +80,7 @@ func TestARunOfCommandsIsHeldToItsRow(t *testing.T) {
 		"the second fails":            {"done-twice", failed, row("shelf index", ""), []model.GateKind{fault}, model.RecordedIsFault, "nothing left to do"},
 		"a step left out":             {"done-twice", twice[:1], row("shelf index", ""), []model.GateKind{refused}, model.RecordedIsRefused, "not the ones this rule is shown by"},
 		"a command with the word":     {"done-twice", twice, row("shelf index --apply", ""), []model.GateKind{missing}, model.RecordedIsNotChecked, "the row's command holds --apply"},
+		"the word, and no such run":   {"done-twice", []typedStep{{"shelf show --apply", 0, ""}, {"shelf show --apply", 0, ""}}, row("shelf index --apply", ""), []model.GateKind{refused, missing}, model.RecordedIsNotChecked, "the row's command holds --apply"},
 		"another command":             {"done-twice", twice, row("shelf show", ""), []model.GateKind{refused, missing}, model.RecordedIsNotChecked, "write its row"},
 		"a judge that reads a record": {"compare-write", twice, row("shelf index --apply", ""), []model.GateKind{missing}, model.RecordedIsNotChecked, "holds no record.jsonl"},
 		"inside the folder":           {"one-folder", writesIn("notes/b.md"), row("shelf index", "notes"), nil, model.RecordedIsShown, ""},

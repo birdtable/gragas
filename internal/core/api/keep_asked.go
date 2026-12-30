@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -52,6 +53,36 @@ type keeping struct {
 	today string
 	open  []OpenLine
 	added []model.Skip
+	// own are the project's lines that are weaker than the release, or of an
+	// effect that can't be told, as the plan made last compared them
+	own []project.PlanOwn
+}
+
+// comparing starts a comparison of the project's own lines: what an earlier one
+// found is let go. A change that keeps nothing has none.
+func (k *keeping) comparing() {
+	if k != nil {
+		k.own = nil
+	}
+}
+
+// compared takes line, one of the project's own as its tool's plugin compared
+// it: a weaker one, or one whose effect the plugin can't tell. A line may be
+// read more than once.
+func (k *keeping) compared(line plugin.CompareLine) {
+	if k == nil {
+		return
+	}
+	word := model.OwnWeaker
+	if line.Verdict == plugin.VerdictStricter && line.Looser == nil {
+		word = model.OwnUnjudged
+	} else if line.Verdict != plugin.VerdictWeaker {
+		return
+	}
+	own := project.PlanOwn{Rule: model.RuleID(line.Rule), File: line.File, Line: line.Line, Word: word}
+	if !slices.Contains(k.own, own) {
+		k.own = append(k.own, own)
+	}
 }
 
 // newKeeping is the question of a change that writes the pin at pin.

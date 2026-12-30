@@ -45,7 +45,7 @@ func TestARuleLineAsItIsWrittenIsNotEditedByHand(t *testing.T) {
 		if form, edited := lineForm(name, []byte(line)); edited || form != nil {
 			t.Errorf("%s: lineForm = %s, %v, want it left to the load", c.name, form, edited)
 		}
-		if data, n := canonicalLines(name, []byte(line)); n != 0 || string(data) != line {
+		if data, n, err := canonicalLines(name, []byte(line)); err != nil || n != 0 || string(data) != line {
 			t.Errorf("%s: the rewrite = %s, %d lines, want the line as it stands", c.name, data, n)
 		}
 	}

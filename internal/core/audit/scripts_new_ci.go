@@ -8,13 +8,17 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// newCI reads a .gitlab-ci.yml that is new in the change, after the other files
-// have judged: of the scripts found, one that only this read reaches or names is
+// newCI reads a .gitlab-ci.yml that is new in the change, or one with another
+// caller beside it, after the other files have judged: of the scripts found, one that only this read reaches or names is
 // a row and no finding. It takes nothing away without a row. What it can't follow
 // is a row too, and takes no finding away.
 func (r *reach) newCI(found []Finding) (left []Finding, rows []NotChecked) {
-	if !r.in.NewCI {
+	if !r.beside {
 		return found, nil
+	}
+	alone, part := ", which is not judged", "a part of "
+	if r.in.NewCI {
+		alone, part = ", which is new in this change", "a part of the new "
 	}
 	first := len(r.kept)
 	defer r.reading(GitLabCI)()
@@ -32,7 +36,7 @@ func (r *reach) newCI(found []Finding) (left []Finding, rows []NotChecked) {
 		whole := wordOf([]string{regexp.QuoteMeta(path.Base(f.File))})
 		switch at := namedIn(r.kept[first:], f.File); {
 		case r.seen[f.File]:
-			rows = append(rows, Unjudged(KeyScripts, f.File+" is called from "+GitLabCI+" alone, which is new in this change"))
+			rows = append(rows, Unjudged(KeyScripts, f.File+" is called from "+GitLabCI+" alone"+alone))
 		case at == GitLabCI || at == "" && slices.ContainsFunc(values, whole.MatchString):
 			rows = append(rows, Unjudged(KeyScripts, f.File+" is named in "+GitLabCI+" in a way that is not followed"))
 		case at != "":
@@ -43,7 +47,7 @@ func (r *reach) newCI(found []Finding) (left []Finding, rows []NotChecked) {
 	}
 	slices.Sort(r.unread)
 	for _, why := range slices.Compact(r.unread) {
-		rows = append(rows, Unjudged(KeyScripts, "a part of the new "+GitLabCI+" was not followed: "+why))
+		rows = append(rows, Unjudged(KeyScripts, part+GitLabCI+" was not followed: "+why))
 	}
 	return left, rows
 }

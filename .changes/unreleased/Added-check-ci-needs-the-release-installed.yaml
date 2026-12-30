@@ -1,7 +1,8 @@
 kind: Added
 body: >-
   `gragas check --ci` is the line for a CI job: it fails where the release the
-  lock names is not in the releases cache and no package of it is installed, and
+  lock names is not in the releases cache and no package of it is installed, saying
+  that no rule was checked, and
   where the project should have an installed build and has none. A tool with
   nothing on asks for no build where no CI file is seen to run a file of one,
   and no file git tracks, the lock left out, names that file or its package;

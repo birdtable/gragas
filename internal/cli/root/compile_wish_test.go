@@ -44,6 +44,7 @@ func TestAProjectsCheckAndBuildsAskForTheCompiler(t *testing.T) {
 		"init --places":       {args: []string{"init", "--places", "places.json"}, want: 1},
 		"journal":             {args: []string{"journal"}},
 		"journal list":        {args: []string{"journal", "list"}},
+		"plan":                {args: []string{"plan", "--to", "1.1.0"}, want: 1},
 		"journal recover":     {args: []string{"journal", "recover"}},
 		"journal restore":     {args: []string{"journal", "restore"}},
 		"query":               {args: []string{"query"}},

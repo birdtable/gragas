@@ -10,7 +10,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/proof"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -27,7 +26,7 @@ type recordedAt struct {
 	history port.History
 	root    model.Root
 	head    model.HeadTree
-	// files is HEAD's files by path.
+	// files is HEAD's files by path, and nil where git gave no whole answer.
 	files map[string]model.Entry
 	// base is the merge base's commit, and noBase why there is none.
 	base, noBase string
@@ -50,7 +49,7 @@ func readRecordedAt(ctx context.Context, l project.Loaded, ask ProjectAsk) (at r
 	if !ok {
 		return at, refused, errors.New("this build does not read HEAD's tree")
 	}
-	at = recordedAt{history: h, root: l.Root, files: map[string]model.Entry{}}
+	at = recordedAt{history: h, root: l.Root}
 	if at.head, err = asked.HeadTree(ctx, l.Root); err != nil {
 		return at, refused, fmt.Errorf("read HEAD's tree: %w", err)
 	}
@@ -59,12 +58,13 @@ func readRecordedAt(ctx context.Context, l project.Loaded, ask ProjectAsk) (at r
 	if err != nil {
 		return at, refused, err
 	}
-	for _, f := range files {
-		at.files[f.Path] = f
-	}
 	staged, err := h.Files(ctx, l.Root, "")
 	if err != nil {
 		return at, refused, err
+	}
+	at.files = make(map[string]model.Entry, len(files))
+	for _, f := range files {
+		at.files[f.Path] = f
 	}
 	_, at.base, at.noBase = mergeBase(ctx, l, ask)
 	return at, beside(at.head, slices.Concat(files, staged), runsOf(l.Folder)), nil
@@ -137,48 +137,29 @@ func (at recordedAt) changed(ctx context.Context) ([]string, error) {
 	return out, nil
 }
 
-// cited is each path as a file of HEAD's tree, with the digest of what git holds and never of the work tree. A path
-// that is no file there, or is a link, is refused by its name.
-func (at recordedAt) cited(ctx context.Context, paths []string) ([]proof.RecordedFile, error) {
+// named is each file of HEAD's tree that the record names, links left out, with the digest of what git holds. A path
+// that is none is left out, so the item naming it is refused by its judge.
+// Where they have over proof.MaxCitedTotal bytes together by the sizes the tree lists, none is read and tooLarge says so.
+func (c *recordedCheck) named(r *proof.Record) (files []proof.RecordedFile, tooLarge bool, err error) {
+	paths := slices.DeleteFunc(r.CitedPaths(), func(p string) bool {
+		f, ok := c.files.entries[p]
+		return !ok || f.Link
+	})
+	var sum int64
 	for _, p := range paths {
-		switch f, ok := at.files[p]; {
-		case !ok:
-			return nil, &notCited{p, "is no file of HEAD's tree"}
-		case f.Link:
-			return nil, &notCited{p, "is a link"}
-		}
+		sum += c.files.entries[p].Size
 	}
-	if len(paths) == 0 {
-		return nil, nil
+	if proof.CitedTooLarge(sum) {
+		return nil, true, nil
 	}
-	blobs, err := at.history.Blobs(ctx, at.root, at.head.Commit, paths)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]proof.RecordedFile, len(paths))
-	for i, p := range paths {
-		out[i] = proof.RecordedFile{Path: p, Digest: digest.Prefixed(blobs[i])}
-	}
-	return out, nil
+	files, err = c.files.cited(paths)
+	return files, false, err
 }
 
-// notCited is a path of the project's row that no run can be held to. The path is the project's own text: it is said
-// through the masks and quoted.
-type notCited struct{ path, why string }
-
-func (e *notCited) Error() string { return "a file the row names " + e.why }
-
-// facts is what the project's row says for its judge, whole, or the reason it is not. Where the judge reads what git
-// counts as changed, that is asked too.
-func (at recordedAt) facts(ctx context.Context, judge string, r *model.HeldRecorded) (proof.RecordFacts, error) {
-	var changed []string
-	if judge == "selection" {
-		var err error
-		if changed, err = at.changed(ctx); err != nil {
-			return proof.RecordFacts{}, err
-		}
+// rowFiles is HEAD's tree as the files of a row are read from it: what git holds, and never the work tree.
+func (at recordedAt) rowFiles(ctx context.Context, requires port.Dependencies, l project.Loaded) rowFiles {
+	return rowFiles{
+		entries: at.files, none: "is no file of HEAD's tree", requires: requires, folder: l.Folder,
+		blobs: func(paths []string) ([][]byte, error) { return at.history.Blobs(ctx, at.root, at.head.Commit, paths) },
 	}
-	out, err := factsOf(r, func(paths []string) ([]proof.RecordedFile, error) { return at.cited(ctx, paths) })
-	out.Changed = changed
-	return out, err
 }

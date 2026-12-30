@@ -18,7 +18,8 @@ import (
 // place named, a check says that no rule was checked and ends done, and with
 // --ci it is not ready and names the fetch; the source is asked for nothing in
 // both. A package that is there and is not
-// the release is not ready either way, and so is a pin past its lock.
+// the release is not ready either way, and so is a pin past its lock. Only
+// where nothing is there does the not ready say that no rule was checked.
 //
 // Risk: a CI job with nothing installed is green, or a copy that is not the
 // release's passes as one that is only missing.
@@ -62,6 +63,9 @@ func TestAReleaseThatIsNotInstalledFailsWithTheCIOptionAlone(t *testing.T) {
 				if ci || !c.absent {
 					if !errors.Is(err, coreapi.ErrNotReady) || got.NotInstalled != nil || len(got.Findings) != 0 {
 						t.Fatalf("got %+v, %v; want not ready and nothing found", got, err)
+					}
+					if says := strings.Contains(err.Error(), "no rule was checked: "); says != c.absent {
+						t.Errorf("it says %q; that no rule was checked is said: %t, want %t", err, says, c.absent)
 					}
 					if next := coreapi.ProjectNext(err, "gragas check", nil); c.absent && next != project.FetchLine {
 						t.Errorf("next = %q, want %q", next, project.FetchLine)

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -72,7 +73,7 @@ func TestARuleThatSharesAKeyWithOneThatWaitsReachesTheBuild(t *testing.T) {
 			var asked []plugin.BuildEntry
 			unlisted := map[string]string{}
 			f.complete(context.Background(), nil, release.Fetched{}, buildKept{asked: &asked, as: "golangci-lint"}, bs,
-				releaseSide{map[string][]byte{"golangci-lint.json": []byte("{}\n")}, unlisted})
+				releaseSide{map[string][]byte{"golangci-lint.json": []byte("{}\n")}, unlisted, nil})
 			got = nil
 			for _, e := range asked {
 				got = append(got, fmt.Sprint(e.Key, e.Rules))
@@ -141,7 +142,7 @@ func TestCheckRebuildsASharedKeyWithTheOptionsABuildIsGiven(t *testing.T) {
 			entries, _ := f.entries(f.chain, func(rule model.RuleID, bd model.Binding) bool { return standsFor(rule, bd, "golangci-lint", c.bs) })
 			var asked []plugin.BuildEntry
 			unlisted := map[string]string{}
-			f.complete(context.Background(), nil, release.Fetched{}, keptAtBoth{buildKept{asked: &asked, as: "golangci-lint"}}, c.bs, releaseSide{map[string][]byte{"golangci-lint.json": []byte("{}\n")}, unlisted})
+			f.complete(context.Background(), nil, release.Fetched{}, keptAtBoth{buildKept{asked: &asked, as: "golangci-lint"}}, c.bs, releaseSide{map[string][]byte{"golangci-lint.json": []byte("{}\n")}, unlisted, nil})
 			for _, e := range asked {
 				checked = append(checked, fmt.Sprint(e.Key, " ", e.Target, " ", e.Rules, " ", e.Options))
 			}
@@ -187,7 +188,7 @@ func TestCheckRebuildsAKeyARuleOutsideScopeCompletes(t *testing.T) {
 	var asked []plugin.BuildEntry
 	unlisted := map[string]string{}
 	bs := []audit.Binding{{Rule: "go.a.1", Tool: "golangci-lint", Key: "depguard"}}
-	f.complete(context.Background(), nil, release.Fetched{}, buildKept{asked: &asked, as: "golangci-lint"}, bs, releaseSide{map[string][]byte{"golangci-lint.json": []byte("{}\n")}, unlisted})
+	f.complete(context.Background(), nil, release.Fetched{}, buildKept{asked: &asked, as: "golangci-lint"}, bs, releaseSide{map[string][]byte{"golangci-lint.json": []byte("{}\n")}, unlisted, nil})
 	for _, e := range asked {
 		checked = append(checked, fmt.Sprint(e.Key, " ", e.Rules, " ", e.Options))
 	}
@@ -218,7 +219,7 @@ func TestCheckLeavesAPresetARuleOutsideScopeCannotComplete(t *testing.T) {
 	}
 	var asked []plugin.BuildEntry
 	presets, unlisted := map[string][]byte{"golangci-lint.json": []byte("{}\n")}, map[string]string{}
-	f.complete(context.Background(), nil, release.Fetched{}, buildFails{buildKept{asked: &asked, as: "golangci-lint"}}, []audit.Binding{{Rule: "go.a.1", Tool: "golangci-lint", Key: "depguard"}}, releaseSide{presets, unlisted})
+	f.complete(context.Background(), nil, release.Fetched{}, buildFails{buildKept{asked: &asked, as: "golangci-lint"}}, []audit.Binding{{Rule: "go.a.1", Tool: "golangci-lint", Key: "depguard"}}, releaseSide{presets, unlisted, nil})
 	if len(presets) != 0 || !strings.Contains(unlisted["golangci-lint.json"], "could not be completed with the project's places") {
 		t.Errorf("presets %q, leaves %v", presets, unlisted)
 	}
@@ -274,4 +275,12 @@ func TestThePresetOfAnIndexIsToldItsMembersAdd(t *testing.T) {
 			t.Errorf("told %v", e.Binding.MembersAdd)
 		}
 	}
+}
+
+// completedEntries is the entries of m's tool a project's build is given: taken
+// from the book as a release takes its own, at m's targets alone, and left as
+// link.Released leaves them with the places pinned names.
+func completedEntries(ctx context.Context, installed port.Plugins, at model.Root, book model.Book, pinned map[string]any, m plugin.Tool) ([]link.Entry, error) {
+	left, _, err := completedWith(ctx, installed, at, projectBooked{book: book, pinned: pinned}, m)
+	return left, err
 }

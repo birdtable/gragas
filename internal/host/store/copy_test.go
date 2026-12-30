@@ -156,7 +156,7 @@ func cacheOf(t *testing.T, threshold int, builds *atomic.Int32) *Cache {
 	t.Helper()
 	configtest.NoOpenFiles(t)
 	dir := model.Root(t.TempDir())
-	return &Cache{Dir: dir, Version: "v1", Threshold: threshold, Lock: &lock{}, Writer: writer{root: dir, builds: builds}}
+	return &Cache{Dir: dir, Version: "v1", Threshold: func(context.Context, []model.StoreFile) int { return threshold }, Lock: &lock{}, Writer: writer{root: dir, builds: builds}}
 }
 
 // threeRows are the files of three rows; second is the second parent.

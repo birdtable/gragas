@@ -1276,7 +1276,7 @@ func (x *EntriesRequest) read(v canon.Value, p string) error {
 type Except struct {
 	// Files is the exception holds for these: path globs from the config's folder.
 	Files []string `json:"files"`
-	// Outside is the exception holds for every path but these: path globs from the config's folder.
+	// Outside is the exception holds for every path but these: path globs from the config's folder. Where the manifest names comments.files, only a file one of them matches counts as such a path, so a plugin that sends this member names in comments.files every kind of file its tool reads.
 	Outside  []string    `json:"outside"`
 	On       *bool       `json:"on"`
 	Severity *Severity   `json:"severity"`

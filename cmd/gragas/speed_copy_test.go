@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/host/clock"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/scaletest"
 )
@@ -31,7 +33,7 @@ func copyingStoreOf(t *testing.T, files map[string]string, fill ...string) (port
 		t.Fatal(err)
 	}
 	return hoststore.WithCache(files, &hoststore.Cache{
-		Dir: root, Version: "v1", Threshold: 1,
+		Dir: root, Version: "v1", Threshold: func(context.Context, []model.StoreFile) int { return 1 },
 		// the scale tests are not about time: under the race detector a
 		// query over 20,000 rules passes the product's 10 s
 		QueryTime: 2 * time.Minute,

@@ -6,4 +6,4 @@ package proof
 // judging_test.go lists could change a verdict: every cell is then run again.
 // A change to the form of run.json raises it too: the cells of a recorded run
 // are made from runs of that form.
-const Judging = "judging-13"
+const Judging = "judging-17"

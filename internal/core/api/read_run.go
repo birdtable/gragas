@@ -22,7 +22,8 @@ const readNames = 9
 // from the plan's: it is begun before the first start and ended after the
 // last, so a read that never ends is an open run, and an apply's own run
 // keeps its own id. A read writes no file, so rolling it back puts nothing
-// back. The import and the audit's plugin read are its two callers.
+// back. The import, the audit's plugin read and the steps of a recording are its
+// callers.
 type readRun struct {
 	ch port.FileChange
 }

@@ -51,7 +51,7 @@ func TestEveryCILineCheckAsksForIsAmongWhatInitPrints(t *testing.T) {
 				t.Fatal(err)
 			}
 			asked := 0
-			for _, f := range ofKind(out, model.GateWiringMissing) {
+			for _, f := range slices.Concat(ofKind(out, model.GateWiringMissing), ofKind(out, model.GateNotJudged)) {
 				_, after, ok := strings.Cut(f.Msg, "no CI step runs ")
 				if !ok {
 					continue

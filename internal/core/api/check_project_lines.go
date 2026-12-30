@@ -102,7 +102,7 @@ func (c *placedCheck) besideModule(repo fs.FS, tool string, l plugin.AddLine) {
 	}
 	must, _ := c.mustAt(tool, l)
 	c.unjudged(tool, must, tool+": the rules placed for it may not be in force: "+otherConfig(strings.Join(others, ", "), tool)+
-		"; the line imports "+plugin.Shown(l.Target)+" and was asked for in "+file)
+		"; the line imports "+l.Target+" and was asked for in "+file)
 }
 
 // lostImport adds the finding of a program that no longer names what l imports,
@@ -150,6 +150,8 @@ func (c *placedCheck) lostImport(repo fs.FS, tool string, l plugin.AddLine) {
 }
 
 // judgeLine adds the finding or the row of the one line l, which loads placed.
+// A row is escaped as it is shown, so its parts go in as they are, and a
+// finding is escaped here, whole.
 // With another config of the tool there it is a row, unless every config there
 // loads what is placed, or none does and each was read: then whichever the tool
 // goes by loads nothing of it. unread are the hook, CI and package files that
@@ -175,11 +177,11 @@ func (c *placedCheck) judgeLine(repo fs.FS, tool string, l plugin.AddLine, place
 	row := tool + ": the rules placed for it may not be in force: "
 	none := (state == lineGone || state == lineEmpty) && len(must) > 0 && namesNone(c.ask.TOML, repo, others, l, placed)
 	if len(others) > 0 && !none {
-		c.unjudged(tool, must, row+otherConfig(strings.Join(others, ", "), tool)+"; the line is "+plugin.Shown(l.Target)+
-			" at "+plugin.Shown(l.At)+", asked for in "+file)
+		c.unjudged(tool, must, row+otherConfig(strings.Join(others, ", "), tool)+"; the line is "+l.Target+
+			" at "+l.At+", asked for in "+file)
 		return
 	}
-	paste := "; add " + plugin.Shown(l.Target) + " to " + file + " at " + plugin.Shown(l.At)
+	paste := "; add " + l.Target + " to " + file + " at " + l.At
 	if state == lineMayLoad && why == file+onlyRefersSaid {
 		paste = "; add it to the configs " + file + " refers to"
 	}
@@ -188,7 +190,7 @@ func (c *placedCheck) judgeLine(repo fs.FS, tool string, l plugin.AddLine, place
 	case lineGone:
 		why = file + " is not there"
 	default:
-		why = file + " at " + plugin.Shown(l.At) + " does not name " + placed
+		why = file + " at " + l.At + " does not name " + placed
 	}
 	finding := state != lineMayLoad && len(must) > 0
 	doubt := ""
@@ -212,7 +214,7 @@ func (c *placedCheck) judgeLine(repo fs.FS, tool string, l plugin.AddLine, place
 		return
 	}
 	c.out.Findings = append(c.out.Findings, gateFinding(model.GateWiringMissing, "the config of "+tool, file, 0,
-		tool+": the rules placed for it are not in force: "+why+paste, "add the line to "+file))
+		plugin.Shown(tool+": the rules placed for it are not in force: "+why+paste), "add the line to "+file))
 }
 
 // missing says whether no file is at name.

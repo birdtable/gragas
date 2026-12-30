@@ -11,7 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"slices"
 	"time"
 
 	"github.com/birdtable/gragas/internal/apply"
@@ -51,6 +50,8 @@ type UpgradeAsk struct {
 	packages *upgradePackages
 	// keep takes the weaker lines open to ask.
 	keep *keeping
+	// seen is given each reading a plan is made of, nil but for gragas plan.
+	seen func(upgradingAll)
 }
 
 // ErrNothingToUpgrade is an upgrade whose lock already holds its target, or
@@ -112,9 +113,11 @@ type upgrading struct {
 	notes               []string
 	asked               []model.WiringLine
 	folders, lost, kept []string
+	held                planHeld
 }
 
-// Upgrade is the change that moves the project ua names from the release its
+// Upgrade is the change that moves the project ua names, and with it each
+// nested project on the same rulebook and source, from the release its
 // lock holds to its target: the skip lines the move re-keys, what the
 // source withdraws, the pin when it names another release, the files the
 // target places, the lock, and the line of the yes in the project's history,
@@ -137,14 +140,15 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 		return nil, nil, unreadNotReady(err)
 	}
 	ua.packages, ua.keep = &upgradePackages{}, newKeeping(p, "", names.Mask)
-	first, err := readUpgrade(ctx, p, who, ua, names)
+	run := upgradeRun{p: p, who: who, ua: ua, names: names}
+	first, err := run.read(ctx)
 	if r, stopped, err := upgradeEnding(err); stopped || err != nil {
 		return nil, r, err
 	}
 	// the line to apply names the release the plan is of and its fingerprint,
 	// so a tag moved after the plan is refused by it, not followed
 	if ua.HeldLine != nil {
-		if ask.Applies, err = ua.HeldLine(first.in.To, first.in.Fingerprint); err != nil {
+		if ask.Applies, err = ua.HeldLine(first.each[0].in.To, first.each[0].in.Fingerprint); err != nil {
 			return nil, nil, fmt.Errorf("the line to apply: %w", err)
 		}
 	}
@@ -152,9 +156,9 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	var ch *Change
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
-		Scope: append(upgradeScope(first.folder, ua), first.folders...),
+		Scope: first.scope(ua),
 		Plan: func(ctx context.Context) (model.Plan, error) {
-			u, err := readUpgrade(ctx, p, who, ua, names)
+			u, err := run.read(ctx)
 			if err != nil && !errors.Is(err, ErrNothingToUpgrade) {
 				return model.Plan{}, upgradePlanError(err)
 			}
@@ -162,46 +166,43 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 			if err != nil {
 				// another run moved the project first: the plan is empty, so
 				// this one ends done
-				cur.targets = nil
+				cur.done = true
 				return pl, nil
 			}
 			cur = u
-			if err := refusedOpen(ask.Applies, u.code, u.plugins); ch.applying && err != nil {
+			if err := u.refusedOpen(ask.Applies); ch.applying && err != nil {
 				return model.Plan{}, err
 			}
-			pl.Inputs = u.inputs
-			pl.Delta, pl.Sections = project.PlanUpgrade(u.in)
-			pl.Delta.Changes = append(pl.Delta.Changes, u.agents.Delta.Changes...)
-			pl.Sections = slices.Concat(pl.Sections, u.code.sections(), u.agents.Sections, u.plugins.sections(), u.places, u.onCI, []model.Section{u.row}, u.warning, u.weaker)
-			if len(u.runLines.Lines) > 0 {
-				pl.Sections = append(pl.Sections, u.runLines)
-			}
-			return pl, nil
+			return u.plan(pl, names.Mask), nil
 		},
-		Render: func(model.Delta) ([]model.Target, error) { return cur.targets, nil },
+		Render: func(model.Delta) ([]model.Target, error) { return cur.targets(), nil },
 		Record: func(y model.Yes) (model.Target, error) {
-			return format.ProjectRecord(p.Tree, p.Schema, first.root, first.folder,
-				format.Entry{Kind: "upgrade", Entity: "release:" + cur.in.Rulebook + "@" + cur.in.To}, cur.code.entries()...)(y)
+			all, err := cur.records(p, y)
+			if err != nil {
+				return model.Target{}, err
+			}
+			return all[0], nil
+		},
+		Further: func(y model.Yes) ([]model.Target, error) {
+			all, err := cur.records(p, y)
+			if err != nil {
+				return nil, err
+			}
+			return all[1:], nil
 		},
 	}
-	ch = NewChange(p, first.root, spec)
-	ch.ask(ua.keep)
-	ch.closing = func() (string, string) { return cur.closing(ch.ran) }
-	ch.notes = func() []string { return cur.notes }
-	ch.ci = func() model.ProjectWiring { return cur.ci }
-	ch.moved = func() AskedLines { return cur.moved }
-	ch.asked = func() []model.WiringLine { return cur.asked }
-	ch.unanswered = func() (string, wayOn) { return firstOpen(cur.code, ask.Applies, cur.plugins) }
-	return ch, nil, nil
-}
-
-// upgradePlanError is err as the plan under the lock ends on it: a project
-// that is not ready says so, and any other error is itself.
-func upgradePlanError(err error) error {
-	if stop, ok := errors.AsType[*upgradeStop](err); ok && stop.word == model.NotReady {
-		return &apply.NotReadyError{Reason: stop.msg, Hint: stop.hint, Advice: stop.advice}
+	ch = NewChange(p, first.each[0].root, spec)
+	if !first.nests(first.each[0]) {
+		// only the project the run is in is asked about its weaker lines
+		ch.ask(ua.keep)
 	}
-	return err
+	ch.closing = func() (string, string) { return cur.closing(ch.ran) }
+	ch.notes = func() []string { return cur.notes(names.Mask) }
+	ch.ci = func() model.ProjectWiring { return cur.ci() }
+	ch.moved = func() AskedLines { return cur.moved(names.Mask) }
+	ch.asked = func() []model.WiringLine { return cur.asked(names.Mask) }
+	ch.unanswered = func() (string, wayOn) { return cur.firstOpen(ask.Applies) }
+	return ch, nil, nil
 }
 
 // upgradeEnding is err as the refusal an upgrade ends on, a stop in its own

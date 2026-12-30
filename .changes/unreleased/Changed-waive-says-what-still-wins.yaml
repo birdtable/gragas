@@ -1,0 +1,3 @@
+kind: Changed
+body: "The plan of `gragas waive` names each line of the project's own linter files that is weaker than the waived rule under the waived path: that line still wins over the waiver, so take it out. It names too a file that was not seen whole and a line of the rule that could not be judged. Where a tool's next build does not leave the rule out in the waived folder, the plan says so, and the line comment it prints is what you have."
+time: 2026-12-30T17:00:00Z

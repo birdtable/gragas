@@ -154,3 +154,73 @@ func TestARowOfAnotherFileStaysBesideANewGitLabCI(t *testing.T) {
 		}
 	}
 }
+
+// besideRun is newCIRun over a .gitlab-ci.yml that was there before the change.
+func besideRun(pairs ...string) ([]string, []audit.NotChecked) {
+	tree := fstest.MapFS{}
+	in := audit.ScriptInput{Folders: []string{"gate"}, Src: tree, TaskFiles: []string{"Taskfile.yml"}, Tiers: []string{"full"},
+		Hooks: []string{"hooks/pre-push"}, Today: "2026-06-01",
+		Read: func(n string) (string, error) { b, err := fs.ReadFile(tree, n); return string(b), err }}
+	for pair := range slices.Chunk(append(pairs, "gate/dead.sh", "true\n"), 2) {
+		tree[pair[0]] = &fstest.MapFile{Data: []byte(pair[1])}
+		in.Tracked = append(in.Tracked, pair[0])
+	}
+	slices.Sort(in.Tracked)
+	found, rows := audit.CheckScripts(audit.RepoRules{audit.KeyScripts: "x.y.1"}, in)
+	var files []string
+	for _, f := range found {
+		files = append(files, f.File)
+	}
+	return files, rows
+}
+
+// TestAGitLabCIBesideACallerIsJudgedByWhatCanBeRead: with each kind of caller
+// beside it, a script the file names is a row and one nothing names is a
+// finding. Risk: a script nobody calls goes in once the file is at the base.
+func TestAGitLabCIBesideACallerIsJudgedByWhatCanBeRead(t *testing.T) {
+	t.Parallel()
+	const ci = ".gitlab-ci.yml"
+	for name, caller := range map[string][]string{
+		"a workflow":       {flow, runs("true")},
+		"a task file":      {"Taskfile.yml", "tasks:\n  a:\n    cmds: ['true']\n"},
+		"a package script": {"package.json", `{"scripts": {"a": "true"}}`},
+		"a hook config":    {"lefthook.yml", "pre-push:\n  commands:\n    a:\n      run: 'true'\n"},
+		"a hook file":      {".githooks/pre-push", "true\n"},
+		"a named hook":     {"hooks/pre-push", "true\n"},
+	} {
+		got, rows := besideRun(append(caller, ci, job("gate/a.sh"), "gate/a.sh", "true\n")...)
+		if !slices.Equal(got, []string{"gate/dead.sh"}) {
+			t.Errorf("%s: found %v, rows %+v", name, got, rows)
+		}
+		if len(rows) != 1 || rows[0].Why != "gate/a.sh is called from "+ci+" alone, which is not judged" || audit.NotMadeAtAll(rows[0]) {
+			t.Errorf("%s: rows %+v", name, rows)
+		}
+	}
+}
+
+// TestAGitLabCIWithNoCallerBesideItIsTheOneRow. Risk: a project whose only CI
+// is GitLab's is told that nothing calls what its CI calls.
+func TestAGitLabCIWithNoCallerBesideItIsTheOneRow(t *testing.T) {
+	t.Parallel()
+	for name, beside := range map[string][]string{
+		"alone":                      nil,
+		"a package with no scripts":  {"package.json", `{"name": "a"}`},
+		"a hook's name in a subtree": {"sub/lefthook.yml", "x: y\n"},
+	} {
+		got, rows := besideRun(append(beside, ".gitlab-ci.yml", job("gate/a.sh"), "gate/a.sh", "true\n")...)
+		if len(got) != 0 || len(rows) != 1 || rows[0].Why != "no script was judged: .gitlab-ci.yml is not read" {
+			t.Errorf("%s: found %v, rows %+v", name, got, rows)
+		}
+	}
+}
+
+// TestAPartOfAGitLabCIThatIsNotFollowedIsSaidBesideACaller: it takes no
+// finding away, and the row does not call the file new.
+func TestAPartOfAGitLabCIThatIsNotFollowedIsSaidBesideACaller(t *testing.T) {
+	t.Parallel()
+	got, rows := besideRun(flow, runs("true"), ".gitlab-ci.yml", "include: [ci/more.yml]\n")
+	if !slices.Equal(got, []string{"gate/dead.sh"}) || len(rows) != 1 ||
+		!strings.HasPrefix(rows[0].Why, "a part of .gitlab-ci.yml was not followed: ") || audit.NotMadeAtAll(rows[0]) {
+		t.Errorf("found %v, rows %+v", got, rows)
+	}
+}

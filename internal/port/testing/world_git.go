@@ -609,7 +609,15 @@ func (w *World) unreadyRemote(call string) error {
 	if !w.unready {
 		return nil
 	}
-	return fmt.Errorf("%s: no git here: %w", call, port.ErrUnavailable)
+	return fmt.Errorf("%s: %w: %w", call, model.NoGit{SettingsFile: w.noGitAt}, port.ErrUnavailable)
+}
+
+// NoGitAt is RemoteMissing for a run whose settings file is at file.
+func (w *World) NoGitAt(file string) {
+	w.RemoteMissing()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.noGitAt = file
 }
 
 type remotePort struct{ w *World }

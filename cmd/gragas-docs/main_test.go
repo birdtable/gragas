@@ -28,6 +28,13 @@ func repo(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(dir, root.ReadmeFile), []byte(readme), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	vars := filepath.Join(dir, "internal", "journeys", "testdata")
+	if err := os.MkdirAll(vars, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(vars, "help-state-var.txt"), []byte("# a comment\nXDG_STATE_HOME\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	return dir
 }
 
@@ -72,6 +79,25 @@ func TestGenWritesTheDocumentsAndCheckPassesOnThemAndFailsOnADrift(t *testing.T)
 	}
 	if code, _, errs := runIn(t, "--check", "-C", dir); code != exit.Failed || !strings.Contains(errs, root.CommandsDoc) {
 		t.Errorf("--check on a hand edit = %d %q", code, errs)
+	}
+	// So is one of the generated help, and gen puts it back.
+	screen := filepath.Join(dir, "internal", "journeys", "testdata", "help-80.golden")
+	made, err := os.ReadFile(screen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(made), "\n    validate ") || !strings.Contains(string(made), "XDG_STATE_HOME     where") {
+		t.Errorf("the generated help holds no list or no state row:\n%s", made)
+	}
+	if err := os.WriteFile(screen, append(made, "a planted line\n"...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errs := runIn(t, "--check", "-C", dir); code != exit.Failed || !strings.Contains(errs, "help-80.golden differs") {
+		t.Errorf("--check on an edited help screen = %d %q", code, errs)
+	}
+	runIn(t, "-C", dir)
+	if again, err := os.ReadFile(screen); err != nil || !bytes.Equal(again, made) {
+		t.Errorf("gen did not put the help screen back: %v", err)
 	}
 }
 

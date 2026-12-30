@@ -9,7 +9,6 @@ import (
 	"os"
 	"path"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/dev/say"
@@ -32,15 +31,19 @@ const (
 )
 
 // shippedTest is the test of internal/host/plugin that opens each module of
-// gragas's plugins folder and of releasedModules under the host's limits.
+// gragas's plugins folder and of releasedModules under the host's limits, and
+// alikeTest the one that wants each of releasedModules to answer its recorded
+// cases alike in both engines.
 const (
 	shippedTest     = "TestNoLimitRefusesAShippedPlugin"
+	alikeTest       = "TestTheReleasedPluginsAnswerAlikeInBothModes"
 	releasedModules = ".gragas/limit-modules"
 )
 
 // runPluginLimits is `plugin-limits`: no limit of the host refuses a released
-// plugin. It opens the modules and calls and approves none. It loads code
-// fetched from another repository, so it runs on GitHub Actions alone.
+// plugin, and each answers its recorded cases with the same bytes in both
+// engines. It approves none. It runs code fetched from another repository, so
+// it runs on GitHub Actions alone.
 func runPluginLimits(ctx context.Context, environ []string, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("plugin-limits", flag.ContinueOnError)
@@ -50,27 +53,22 @@ func runPluginLimits(ctx context.Context, environ []string, args []string, stdou
 		talk.Text(pluginLimitsUsage)
 		return exitUsage
 	}
-	if !approvalRunsOn(environ) {
-		if slices.Contains(environ, "CI=true") {
-			talk.Text("gragas-dev plugin-limits: this is CI and not GitHub Actions, and the step runs there alone, so nothing held the limits to the released plugins\n")
-			return exitFailed
-		}
-		talk.Text("gragas-dev plugin-limits: left out, since it loads released plugins and runs on GitHub Actions alone (GITHUB_ACTIONS is not true); no plugin was opened\n")
-		return exitDone
+	if code, left := leftOutOffGitHub(talk, environ, "plugin-limits", "loads released plugins", "the limits to the released plugins", "no plugin was opened"); left {
+		return code
 	}
 	n, err := pluginLimits(ctx, environ, *root, stdout)
 	if err != nil {
 		talk.Text("gragas-dev plugin-limits: " + err.Error() + "\n")
 		return exitFailed
 	}
-	(&say.Speaker{W: stdout}).Text(fmt.Sprintf("plugin-limits: %d released module(s) opened under the host's limits\n", n))
+	(&say.Speaker{W: stdout}).Text(fmt.Sprintf("plugin-limits: %d released module(s) opened under the host's limits and answered alike in both engines\n", n))
 	return exitDone
 }
 
-// pluginLimits writes the released modules under releasedModules in root and
-// runs shippedTest over them. It answers how many opened, and an error unless
-// every one did: a module the test does not report as passed is never passed
-// over.
+// pluginLimits writes the released modules and their recorded cases under
+// releasedModules in root and runs shippedTest and alikeTest over them. It
+// answers how many passed both, and an error unless every one did: a module a
+// test does not report as passed is never passed over.
 func pluginLimits(ctx context.Context, environ []string, root string, stdout io.Writer) (n int, err error) {
 	work, err := os.MkdirTemp("", "gragas-plugin-limits-")
 	if err != nil {
@@ -85,8 +83,11 @@ func pluginLimits(ctx context.Context, environ []string, root string, stdout io.
 	if err != nil {
 		return 0, err
 	}
-	wasm, err := eslintModule(ctx, environ, work)
+	wasm, bundle, err := eslintModule(ctx, environ, work)
 	if err != nil {
+		return 0, err
+	}
+	if err := recorded(into, "eslint/by-digest", bundle); err != nil {
 		return 0, err
 	}
 	eslint, err := written(into, "eslint/by-digest", wasm)
@@ -96,7 +97,7 @@ func pluginLimits(ctx context.Context, environ []string, root string, stdout io.
 	modules = append(modules, eslint)
 	res, err := progRun{
 		name: "go", dir: root, env: overVars(environ, goEnv()), timeout: outputTimeout,
-		args: []string{"test", "-count=1", "-v", "-run", "^" + shippedTest + "$", "./internal/host/plugin"},
+		args: []string{"test", "-count=1", "-v", "-run", "^(" + shippedTest + "|" + alikeTest + ")$", "./internal/host/plugin"},
 	}.do(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("go test: %w", err)
@@ -104,10 +105,10 @@ func pluginLimits(ctx context.Context, environ []string, root string, stdout io.
 	said := string(res.Stdout)
 	(&say.Speaker{W: stdout}).Text(said)
 	if res.Code != 0 {
-		return 0, fmt.Errorf("a released plugin did not open: %s", strings.TrimSpace(string(res.Stderr)))
+		return 0, fmt.Errorf("a released plugin did not open or did not answer alike: %s", strings.TrimSpace(string(res.Stderr)))
 	}
 	if missing := unopened(said, modules); len(missing) != 0 {
-		return 0, fmt.Errorf("the test passed and did not open %s", strings.Join(missing, ", "))
+		return 0, fmt.Errorf("the tests passed and did not report %s", strings.Join(missing, ", "))
 	}
 	return len(modules), nil
 }
@@ -141,32 +142,35 @@ func lockedModules(ctx context.Context, environ []string, work, into string) ([]
 		if err != nil {
 			return nil, err
 		}
+		if err := recorded(into, path.Join(ref.Name, ref.Version), filepath.Join(book, "plugins", ref.Name, ref.Version)); err != nil {
+			return nil, err
+		}
 		modules = append(modules, rel)
 	}
 	return modules, nil
 }
 
 // eslintModule is the one ESLint module of eslintCommit whose sha256 is
-// eslintSHA256.
-func eslintModule(ctx context.Context, environ []string, work string) ([]byte, error) {
+// eslintSHA256, and the folder of the bundle that holds it.
+func eslintModule(ctx context.Context, environ []string, work string) ([]byte, string, error) {
 	from := filepath.Join(work, "plugins")
 	if err := checkedOut(ctx, environ, pluginsRepo, eslintCommit, from); err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	found, err := filepath.Glob(filepath.Join(from, "plugins", "eslint", "*", "plugin.wasm"))
 	if err != nil {
-		return nil, fmt.Errorf("the ESLint modules: %w", err)
+		return nil, "", fmt.Errorf("the ESLint modules: %w", err)
 	}
 	for _, file := range found {
 		wasm, err := os.ReadFile(file)
 		if err != nil {
-			return nil, fmt.Errorf("an ESLint module: %w", err)
+			return nil, "", fmt.Errorf("an ESLint module: %w", err)
 		}
 		if digest.Hex(wasm) == eslintSHA256 {
-			return wasm, nil
+			return wasm, filepath.Dir(file), nil
 		}
 	}
-	return nil, fmt.Errorf("no ESLint module at %s has the sha256 %s", eslintCommit, eslintSHA256)
+	return nil, "", fmt.Errorf("no ESLint module at %s has the sha256 %s", eslintCommit, eslintSHA256)
 }
 
 // checkedOut clones repo into dir at commit.
@@ -191,12 +195,38 @@ func written(into, name string, wasm []byte) (string, error) {
 	return name + "/plugin.wasm", nil
 }
 
+// recorded writes under into/name the request of each case of the bundle in
+// from. A bundle with no case is an error: nothing would be compared.
+func recorded(into, name, from string) error {
+	requests, err := filepath.Glob(filepath.Join(from, "testdata", "cases", "*", "request.json"))
+	if err != nil {
+		return fmt.Errorf("%s: its recorded cases: %w", name, err)
+	}
+	if len(requests) == 0 {
+		return fmt.Errorf("%s: no recorded case", name)
+	}
+	for _, request := range requests {
+		data, err := os.ReadFile(request)
+		if err != nil {
+			return fmt.Errorf("a case of %s: %w", name, err)
+		}
+		dir := filepath.Join(into, filepath.FromSlash(name), "testdata", "cases", filepath.Base(filepath.Dir(request)))
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return fmt.Errorf("the folder of a case of %s: %w", name, err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "request.json"), data, 0o600); err != nil {
+			return fmt.Errorf("a case of %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
 // unopened is the modules of releasedModules that said, a verbose run of
-// shippedTest, does not report as passed.
+// shippedTest and alikeTest, does not report as passed by both.
 func unopened(said string, modules []string) []string {
 	var missing []string
 	for _, m := range modules {
-		if !strings.Contains(said, "--- PASS: "+shippedTest+"/released/"+m+" (") {
+		if !strings.Contains(said, "--- PASS: "+shippedTest+"/released/"+m+" (") || !strings.Contains(said, "--- PASS: "+alikeTest+"/"+m+" (") {
 			missing = append(missing, m)
 		}
 	}

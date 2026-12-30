@@ -258,14 +258,7 @@ func TestNoContractFieldNamesAProject(t *testing.T) {
 	}
 }
 
-func sortedKeys(m map[string]any) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
-}
+func sortedKeys(m map[string]any) []string { return slices.Sorted(maps.Keys(m)) }
 
 // A defaultCase is a property that has a default: where it stands and the
 // schema its default has to satisfy.

@@ -73,7 +73,7 @@ func TestAStopHandsOnWhetherItsHintIsAdvice(t *testing.T) {
 		req    model.CountBaseline
 		advice bool
 	}{
-		"a ledger's line":   {model.CountBaseline{ID: "a", Rule: "go.none.1", Tool: "linter", Count: 1, Counted: true, Owner: "o", ZeroBy: "2027-06-30"}, false},
+		"a ledger's line":   {model.CountBaseline{ID: "a", Rule: "go.none.1", Tool: "linter", Count: 1, Counted: true, Owner: "o", ZeroBy: "2027-06-30", Ticket: "acme/api#12"}, false},
 		"a ledger's advice": {model.CountBaseline{ID: "held", Count: 9, Counted: true}, true},
 	} {
 		have := model.Baselines{Format: project.BaselinesFormat, Baselines: []model.Baseline{{ID: "held", Rule: "go.errors.1", Tool: "linter", Count: 2, Owner: "o", ZeroBy: "2027-06-30"}}}

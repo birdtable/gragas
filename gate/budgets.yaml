@@ -118,64 +118,6 @@ budgets:
     unit: seconds
     limit: 1200
 
-  # A test's row (kind: test): the ten slowest top-level tests of the release-tier workflow's ubuntu run of 3 Dec 2026
-  # (CI run 47218798453), its id the test and package its folder below the module. The limit is the measured seconds,
-  # in seconds in the comment, with a margin of half again. `gragas-dev test-times` reads these rows after each test job and
-  # warns (a ::warning and a line of the job summary) on a test over its limit; it never fails, since a hosted runner's
-  # time varies run to run. cmd/gragas-dev's TestEveryTestBudgetNamesATestOfItsPackage holds each row to a test.
-  # measured 551.2
-  - id: TestTheHostServesStandinWasmAsTheCasesSay
-    kind: test
-    package: cmd/gragas
-    unit: seconds
-    limit: 827
-  # measured 197.7
-  - id: TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant
-    kind: test
-    package: internal/repo/tools
-    unit: seconds
-    limit: 297
-  # measured 185.0
-  - id: TestEveryReadEnds
-    kind: test
-    package: internal/core/plugins
-    unit: seconds
-    limit: 278
-  # measured 157.0
-  - id: TestTheTreeKeepsTheTable
-    kind: test
-    package: internal
-    unit: seconds
-    limit: 236
-  # measured 141.0
-  - id: TestARunOverManyFilesJustUnderTheCapHoldsOneTextAtATime
-    kind: test
-    package: internal/core/api
-    unit: seconds
-    limit: 212
-  # measured 80.9
-  - id: TestEveryIdentifierThatDiffersBySystemIsDecided
-    kind: test
-    package: internal
-    unit: seconds
-    limit: 122
-  # measured 80.9
-  - id: TestAListedPackageStillHasASerialTest
-    kind: test
-    package: internal
-    unit: seconds
-    limit: 122
-  # The warm explain at scale: a warm load of the kept index of ten thousand rules over three hundred manifests, which
-  # the test builds cold first (so its time holds the build, not the load alone), and asserts reads by count.
-  # PROVISIONAL: no run has timed it, and nothing is timed on a builder's machine, so 30 is a hang ceiling
-  # that test-times only warns on, not a measured figure. It is replaced by the worst of the first green ubuntu runs
-  # of the test jobs, with a margin of half again, when the job summary prints it.
-  - id: TestAWarmIndexAtScaleReadsEachKeyFileOnce
-    kind: test
-    package: internal/core/project
-    unit: seconds
-    limit: 30
-
 # The standalone page's bytes, per kind of file, measured on the built output
 # (web.speed.4; A47). A limit is a CEILING over today's build with
 # a margin, in bytes; the build test reads these rows and fails a build over
@@ -319,7 +261,9 @@ budgets:
   # raised by 210, from 12373 to 12583: gragas-dev plugin-limits holds the host's limits to the released plugins, the
   # modules the rulebook's lock names and ESLint's by its sha256 (cmd/gragas-dev/pluginlimits.go, 204 lines, and its
   # case and usage lines in main.go, 6)
-    limit: 12583
+  # raised by 33, from 12583 to 12616: plugin-limits also writes each released module's recorded cases, so that both
+  # engines are held to the same bytes on them (cmd/gragas-dev/pluginlimits.go)
+    limit: 12616
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
 

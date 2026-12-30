@@ -42,16 +42,17 @@ day the count must reach zero. The count is yours: gragas runs no
 tool to count it.
 
 A new baseline gives its rule, by its id or an alias in the release
-the lock names, the tool, a count above zero, the owner and the
-zero-by. A recorded one takes a lower count, a new owner or an
-earlier zero-by. A count may only shrink: a larger one is refused,
+the lock names, the tool, a count above zero, the owner, the zero-by
+and the ticket the debt is followed on. A recorded one takes a lower
+count, a new owner or ticket, or an earlier zero-by. A count may only shrink: a larger one is refused,
 naming the growth. A count of 0 closes the baseline, and the record
 stays. A request that changes nothing ends done, with nothing to do.
 A baselines file not in gragas's own form is refused, since a
 baseline writes the file whole.
 
   gragas baseline go-errors-legacy --rule <id> --tool linter \
-    --count 42 --baseline-owner platform --zero-by 2027-06-30
+    --count 42 --baseline-owner platform --zero-by 2027-06-30 \
+    --ticket acme/api#12
   gragas baseline go-errors-legacy --count 30 --apply`,
 		Args:        cobra.ExactArgs(1),
 		Annotations: map[string]string{"writes": "with --apply"},
@@ -67,6 +68,7 @@ baseline writes the file whole.
 	f.IntVar(&req.Count, "count", 0, "The count of the rule's findings now; no more than the recorded one")
 	f.StringVar(&req.Owner, "baseline-owner", "", "The person or team who answers for the debt")
 	f.StringVar(&req.ZeroBy, "zero-by", "", "The zero-by date, YYYY-MM-DD")
+	f.StringVar(&req.Ticket, "ticket", "", "The issue the debt is followed on, owner/repo#N; a new baseline gives it")
 	f.Bool("apply", false, "Write the files")
 	return c
 }

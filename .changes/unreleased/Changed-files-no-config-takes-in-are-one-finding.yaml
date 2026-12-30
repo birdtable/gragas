@@ -1,0 +1,3 @@
+kind: Changed
+body: A file that no config of a tool takes in is one finding that names the files and counts the rules, and a file another config of that tool takes in is none. An exception for every path but some counts only the source files the plugin names.
+time: 2026-12-30T17:30:00Z

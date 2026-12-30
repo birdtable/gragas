@@ -4,6 +4,7 @@ package coreapi
 // known stays a named place in < >, so there is always a whole file.
 
 import (
+	"github.com/birdtable/gragas/internal/core/project"
 	"slices"
 	"strconv"
 	"strings"
@@ -43,8 +44,13 @@ type ciFill struct {
 	GoMod    bool     // the project has a go.mod
 	Installs []string // the go install lines
 	GoPath   string   // the line that puts what they install on PATH
+	GoBin    []string // the folder they are installed in, as the job names it
+	FileStep []string // the lines of the step that writes the tools file
 	Global   []string // the npm and pnpm lines that install for the whole runner
 	Others   []string // the tools whose install has no step gragas can write
+	Outside  []string // the npm lines that put a program outside the checkout
+	Machine  []string // the tools file's entries, one for each program a step installs
+	Printed  bool     // init prints an npm line that writes the project's lock file
 	Tools    []string // the tools' lines, as check asks for them
 }
 
@@ -93,7 +99,7 @@ func (c ciFill) setUp() string {
 			out += "        with:\n          version: <the version of pnpm>\n"
 		}
 	}
-	if c.Node || c.Manager.Name != "" || len(c.Global) > 0 {
+	if c.Node || c.Manager.Name != "" || len(c.Global) > 0 || len(c.Outside) > 0 || c.fromPrinted() {
 		version := "node-version: <the version of node>"
 		if c.NodeFile != "" {
 			version = "node-version-file: " + c.NodeFile
@@ -101,6 +107,17 @@ func (c ciFill) setUp() string {
 		out += "      - uses: " + useSetupNode + "\n        with:\n          " + version + "\n          package-manager-cache: false\n"
 	}
 	return out
+}
+
+// startsBelow says whether a tool's line starts a file of the project's packages.
+func (c ciFill) startsBelow() bool {
+	return slices.ContainsFunc(c.Tools, func(line string) bool { return strings.Contains(line, "node_modules/") })
+}
+
+// fromPrinted says whether the project's packages come only from the line init
+// prints: nothing names a manager yet, and that line is npm's.
+func (c ciFill) fromPrinted() bool {
+	return c.Manager.Name == "" && c.Manager.Why == "" && c.Printed && (c.Node || c.startsBelow())
 }
 
 // install is the project's own install, then the linters no lock file holds.
@@ -113,7 +130,11 @@ func (c ciFill) install() string {
 		out = runStep("npm ci")
 	case c.Manager.Name == managerPNPM && c.Locked:
 		out = runStep("pnpm install --frozen-lockfile")
-	case c.Manager.Name != "" || c.Manager.Why != "" || c.Node:
+	case c.fromPrinted() && c.Waived:
+		out = runStep("npm ci " + peerWaiver)
+	case c.fromPrinted():
+		out = runStep("npm ci")
+	case c.Manager.Name != "" || c.Manager.Why != "" || c.Node || c.startsBelow():
 		out = runStep(projectInstallPlace)
 	}
 	if len(c.Installs) > 0 {
@@ -124,10 +145,24 @@ func (c ciFill) install() string {
 	if len(c.Global) > 0 {
 		out += runStep(c.Global...)
 	}
+	if len(c.Outside) > 0 {
+		out += runStep(c.Outside...)
+	}
 	for _, tool := range c.Others {
 		out += runStep("<the install of " + tool + ">")
 	}
-	return out
+	return out + c.toolsFile()
+}
+
+// toolsFile is the step that names, for check, each program the steps before it
+// installed. It is the account's own, whose folder no env of a step moves: a
+// step that moves it ends the reading of init's line that names GOPATH.
+func (c ciFill) toolsFile() string {
+	if len(c.Machine) == 0 {
+		return ""
+	}
+	entries := strings.Join(c.Machine, ",\n          ")
+	return strings.Replace(strings.Join(c.FileStep, "\n"), project.ToolsPlace, entries, 1) + "\n"
 }
 
 // unwritable says whether line cannot stand in a workflow as it is: YAML may

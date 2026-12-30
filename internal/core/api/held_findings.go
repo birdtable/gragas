@@ -83,6 +83,8 @@ func unwaived(tool string, bound []boundEntry, wanted, runs []plugin.Entry, exem
 // sentences, since what they are kept in quotes nothing of the project.
 const (
 	whyUncompared = "it could not be compared"
+	whyNotJudged  = "a setting of it was not judged"
+	whyWaived     = "waived until "
 	whyOff        = "its tool entry is off"
 	whyWeaker     = "its tool entry is weaker than the rulebook's rule"
 	whyDiffers    = "its tool entry differs from the rulebook's rule"
@@ -144,7 +146,7 @@ func waivedIn(exempt func(string, string) (string, bool), rule string, files []s
 func underWaiver(judged []audit.Judged, got toolConfig, file string, exempt func(string, string) (string, bool)) []audit.Judged {
 	for i, j := range judged {
 		if until, ok := waivedIn(exempt, j.Rule, entryFiles(got, file, j.Key)); ok && j.Why != "" {
-			judged[i].Why = "waived until " + until
+			judged[i].Why = whyWaived + until
 		}
 	}
 	return judged

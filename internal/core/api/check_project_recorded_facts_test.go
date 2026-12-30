@@ -106,6 +106,36 @@ func TestARecordedRunIsHeldToWhatItsRowNames(t *testing.T) {
 	floor := func(least int64) recordedCase {
 		return recordedCase{judge: "store-port", items: storeItems(400), ask: floors(map[string]int64{"engine-a": least})}
 	}
+	const parts = "design/parts.json"
+	// design is a run whose one part is on the page as its list says; named is the design the row names, if any.
+	design := func(of, named string) recordedCase {
+		c := recordedCase{judge: "design-parts", items: []string{
+			`{"item":"design-list","path":"` + parts + `","file":"` + digest.Prefixed([]byte(of)) + `"}`,
+			`{"item":"design-part","part":"topbar","width":390}`,
+			`{"item":"part-look","part":"topbar","found":1,"width":390,"height":48}`,
+		}, index: map[string]string{parts: "one\n"}, beside: map[string]string{parts: "two\n"}}
+		if named != "" {
+			c.ask = func(_ *porttest.World, row *model.HeldCheck, _ *waived) {
+				row.Recorded = &model.HeldRecorded{Design: named}
+			}
+		}
+		return c
+	}
+	const forbidding = "arch/forbidden.txt"
+	// linking is a run of a part's own build that links one package, list the file of the forbidden ones at HEAD.
+	linking := func(list string) recordedCase {
+		return recordedCase{judge: "separable-link", items: []string{
+			`{"item":"subset-build","part":"ledger","linked":["app/ledger"]}`,
+			`{"item":"whole-build","linked":["app/ledger","app/billing"]}`,
+		}, index: map[string]string{forbidding: list}, beside: map[string]string{forbidding: "app\n"},
+			ask: func(_ *porttest.World, row *model.HeldCheck, _ *waived) {
+				row.Recorded = &model.HeldRecorded{Forbidden: forbidding}
+			}}
+	}
+	unlisted := linking("app/billing\n")
+	unlisted.index = nil
+	lost := design("one\n", parts)
+	lost.index = nil
 	gone, linked := workload("twelve\n"), workload("twelve\n")
 	gone.index = nil
 	linked.index, linked.links = nil, map[string]string{load: "a.go"}
@@ -120,6 +150,13 @@ func TestARecordedRunIsHeldToWhatItsRowNames(t *testing.T) {
 		"another workload":          {workload("changed\n"), model.RecordedIsRefused, "not the project's workload file", false},
 		"a workload HEAD lacks":     {gone, model.RecordedIsRefused, "is no file of HEAD's tree", true},
 		"a workload that is a link": {linked, model.RecordedIsRefused, "is a link", true},
+		"the design HEAD holds":     {design("one\n", parts), model.RecordedIsShown, "", false},
+		"another design":            {design("two\n", parts), model.RecordedIsRefused, "not the project's list", false},
+		"no design named":           {design("one\n", ""), model.RecordedIsRefused, "not the project's list", false},
+		"a design HEAD lacks":       {lost, model.RecordedIsRefused, "is no file of HEAD's tree", true},
+		"no forbidden package":      {linking("app/billing\n"), model.RecordedIsShown, "", false},
+		"a forbidden package":       {linking("app/ledger\n"), model.RecordedIsFault, "links a forbidden package", false},
+		"a list HEAD lacks":         {unlisted, model.RecordedIsRefused, "is no file of HEAD's tree", true},
 		"an engine at its floor":    {floor(40200), model.RecordedIsShown, "", false},
 		"an engine under its floor": {floor(40300), model.RecordedIsFault, "the engine is under the floor", false},
 	} {

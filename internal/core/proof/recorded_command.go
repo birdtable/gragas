@@ -178,22 +178,25 @@ func (c commandCase) unsaid(it RecordItem) string {
 }
 
 // commandOutputs is the bytes of each output an item of a command names, by the output's name. read is every output of
-// the run. An item names two outputs of the command that wrote the record, and no two streams share one: what another
-// command of the run left is not what the test saw.
+// the run. A command or a planted run names two outputs of the command that wrote the record, and no two streams share
+// one, and each file of a hostile name is an output of that command too: what another command of the run left is not
+// what the test saw.
 func (p spot) commandOutputs(run *RecordedRun, r *Record, read map[string][]byte) (map[string][]byte, error) {
 	by, _ := run.Wrote()
+	writes := func(name string) bool {
+		return slices.ContainsFunc(by.Outputs, func(o RecordedOutput) bool { return o.Name == name })
+	}
 	out := map[string][]byte{}
 	for _, it := range r.Items {
-		if it.Name != commandItem {
+		if !runsACommand(it.Name) {
 			continue
 		}
 		p.line = it.Line
-		for _, key := range []string{"stdout", "stderr"} {
+		for _, key := range outputKeys(it.Name) {
 			name := it.Values.Text(key)
-			its := slices.ContainsFunc(by.Outputs, func(o RecordedOutput) bool { return o.Name == name })
 			_, twice := out[name]
 			switch {
-			case !its || name == recordFile:
+			case !writes(name) || name == recordFile:
 				return nil, p.in(key).refuse("not another output of the command that wrote " + recordFile)
 			case twice:
 				return nil, p.in(key).refuse("an output another stream names")
@@ -201,5 +204,56 @@ func (p spot) commandOutputs(run *RecordedRun, r *Record, read map[string][]byte
 			out[name] = read[name]
 		}
 	}
-	return out, nil
+	return out, p.otherOutputs(r, read, writes, out)
+}
+
+// otherOutputs adds to out what the items name that are no streams of a command.
+func (p spot) otherOutputs(r *Record, read map[string][]byte, writes func(string) bool, out map[string][]byte) error {
+	// The other items name any output of the run but the record, a hostile name one of the writing command's.
+	for _, it := range r.Items {
+		if runsACommand(it.Name) {
+			continue
+		}
+		for _, key := range outputKeys(it.Name) {
+			name := it.Values.Text(key)
+			b, there := read[name]
+			if !there || name == recordFile {
+				p.line = it.Line
+				return p.in(key).refuse("run.json has no output of that name beside " + recordFile)
+			}
+			if it.Name == "hostile-name" && !writes(name) {
+				p.line = it.Line
+				return p.in(key).refuse("not an output of the command that wrote " + recordFile)
+			}
+			out[name] = b
+		}
+	}
+	return nil
+}
+
+// outputKeys is the keys of an item that each name an output of the run.
+func outputKeys(item string) []string {
+	switch item {
+	case commandItem, faultItem, goalItem:
+		return []string{"stdout", "stderr"}
+	case agentGrantItem, personGrantItem:
+		return []string{"history_before", "history_after"}
+	case sourceItem:
+		return []string{"readable", "unreadable"}
+	case "regenerated", "surface-written":
+		return []string{"output"}
+	case "hostile-name":
+		return []string{"input", "printed", "logged"}
+	}
+	return nil
+}
+
+// runsACommand is whether the outputs an item names are the two streams of a command or the two answers of a case, which
+// only the command that wrote the record can have made and no two streams share.
+func runsACommand(item string) bool {
+	switch item {
+	case commandItem, faultItem, goalItem, agentGrantItem, personGrantItem, sourceItem:
+		return true
+	}
+	return false
 }

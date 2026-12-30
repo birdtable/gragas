@@ -136,6 +136,7 @@ CREATE TABLE IF NOT EXISTS places (
   example TEXT,
   exempts INTEGER CHECK (exempts IN (0, 1)),
   one INTEGER CHECK (one IN (0, 1)),
+  own_groups INTEGER CHECK (own_groups IN (0, 1)),
   PRIMARY KEY (place_id)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS project_holds (

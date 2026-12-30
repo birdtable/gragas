@@ -11,6 +11,7 @@ gragas  v1.2.3 (abc1234) go<version>
   rendering-missing, wiring-missing, placed-file-out-of-date, not-judged,
   cited-rule-missing, recorded-run-refused, recorded-run-fault,
   recorded-run-missing, recorded-ask-weakened, check-publisher,
-  package-not-taken, package-not-there, lock-changed, release-not-held
+  package-not-taken, package-not-there, lock-changed, release-not-held,
+  baseline-no-ticket
     gragas help check
 --- stderr

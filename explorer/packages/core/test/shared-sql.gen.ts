@@ -150,6 +150,7 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     example: "JSON",
     exempts: "BOOLEAN",
     one: "BOOLEAN",
+    own_groups: "BOOLEAN",
   },
   project_holds: {
     project: "VARCHAR",
@@ -432,8 +433,8 @@ export const savedQueries: readonly { readonly name: string; readonly descriptio
   },
   {
     "name": "review-rules-for-files",
-    "description": "for each file given, the rules a review holds there, each question with when it applies; review-rules lists those of the whole project",
-    "sql": "WITH asked AS (SELECT DISTINCT unnest($files) AS path), held AS (SELECT DISTINCT a.path, f.rule_id FROM asked a JOIN file_rules f USING (path)) SELECT h.path, h.rule_id, b.entry AS question, coalesce(CAST(b.entry_value AS VARCHAR), '') AS applies, s.standing = 'enforced' AS tool_checked FROM held h JOIN rule_standing s USING (rule_id) JOIN bindings b ON b.rule_id = h.rule_id AND b.rung = 6 AND b.severity <> 'off' JOIN example_pairs e ON e.rule_id = b.rule_id AND e.number = b.pair ORDER BY h.path, h.rule_id, b.n"
+    "description": "for each file given, the rules a review holds there, each question with when it applies, less a rule whose own files do not match it; review-rules lists those of the whole project",
+    "sql": "WITH asked AS (SELECT DISTINCT unnest($files) AS path), held AS (SELECT DISTINCT a.path, f.rule_id FROM asked a JOIN file_rules f USING (path) JOIN rules r USING (rule_id) WHERE coalesce(len(r.files), 0) = 0 OR list_contains(r.files, 'repository') OR EXISTS (SELECT 1 FROM glob_files g WHERE g.path = a.path AND list_contains(r.files, g.pattern))) SELECT h.path, h.rule_id, b.entry AS question, coalesce(CAST(b.entry_value AS VARCHAR), '') AS applies, s.standing = 'enforced' AS tool_checked FROM held h JOIN rule_standing s USING (rule_id) JOIN bindings b ON b.rule_id = h.rule_id AND b.rung = 6 AND b.severity <> 'off' JOIN example_pairs e ON e.rule_id = b.rule_id AND e.number = b.pair ORDER BY h.path, h.rule_id, b.n"
   },
   {
     "name": "rules-for-files",

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	modelplugin "github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -20,11 +21,16 @@ type ciFacts struct {
 	// workflow is the shipped text, and goPath the line of it that puts the
 	// folder of Go's programs on PATH
 	workflow, goPath string
+	// goBin and fileStep are the words' GoBin and ToolsFile
+	goBin, fileStep []string
 	// digest is the one over the plugins of the plan's lock, "" where the plan
 	// does not say it; read says that lock was read: until then neither it nor
 	// noPlugin is known
 	digest         string
 	read, noPlugin bool
+	// released are the manifests of the release the plan is of, whose grants say
+	// where a program lies
+	released map[string]modelplugin.Tool
 }
 
 // start forgets the plan before.
@@ -114,7 +120,7 @@ func (w wired) hasNoCI() bool {
 // fill is what the workflow takes from the printed lines and the project's
 // files, or why one of the lines cannot be a step of it.
 func (f *ciFacts) fill(lines []model.WiringLine, files wired) (ciFill, string) {
-	out := ciFill{GoPath: f.goPath, Digest: f.digest, NoPlugin: f.noPlugin, Manager: packageManagerBelow(files.repo, files.above), GoMod: files.holds("go.mod")}
+	out := ciFill{GoPath: f.goPath, GoBin: f.goBin, FileStep: f.fileStep, Digest: f.digest, NoPlugin: f.noPlugin, Manager: packageManagerBelow(files.repo, files.above), GoMod: files.holds("go.mod")}
 	npmLock := files.holds("package-lock.json") || files.holds("npm-shrinkwrap.json")
 	out.Locked = out.Manager.Name == managerNPM && npmLock || out.Manager.Name == managerPNPM && files.holds("pnpm-lock.yaml")
 	for _, name := range []string{".nvmrc", ".node-version"} {
@@ -122,6 +128,7 @@ func (f *ciFacts) fill(lines []model.WiringLine, files wired) (ciFill, string) {
 			out.NodeFile = name
 		}
 	}
+	f.takePrograms(&out, lines)
 	for _, l := range lines {
 		switch {
 		case l.Optional:
@@ -142,6 +149,28 @@ func (f *ciFacts) fill(lines []model.WiringLine, files wired) (ciFill, string) {
 	return out, ""
 }
 
+// readReleased is the tools of a release a plan was already made of: initPlan
+// refuses one whose manifests cannot be read.
+func readReleased(tree port.Tree, held release.Fetched) map[string]modelplugin.Tool {
+	tools, err := releasedTools(tree, held)
+	if err != nil {
+		return nil
+	}
+	return tools
+}
+
+// takePrograms takes, once for each tool with an install line, what check
+// starts of it from the release's manifest.
+func (f *ciFacts) takePrograms(c *ciFill, lines []model.WiringLine) {
+	taken := map[string]bool{}
+	for _, l := range lines {
+		if m, ok := f.released[l.Tool]; ok && l.Kind == model.WiringInstall && !l.Optional && !taken[l.Tool] {
+			taken[l.Tool] = true
+			c.takeProgram(l.Tool, m)
+		}
+	}
+}
+
 // takeInstall puts an install line where the workflow has it.
 func (c *ciFill) takeInstall(l model.WiringLine) {
 	switch words := strings.Fields(l.Text); {
@@ -159,6 +188,7 @@ func (c *ciFill) takeInstall(l model.WiringLine) {
 		c.Global = append(c.Global, l.Text)
 	case len(words) > 0 && (words[0] == managerNPM || words[0] == managerPNPM):
 		// the lock file holds what the line installed, and npm ci needs the line's waiver too
+		c.Printed = c.Printed || words[0] == managerNPM && !slices.Contains(words, "--prefix")
 		c.Waived = c.Waived || slices.Contains(words, peerWaiver)
 	default:
 		c.Others = append(c.Others, l.Tool)

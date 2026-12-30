@@ -230,11 +230,21 @@ func (t *Tool) leaver() leaver {
 	return t.leftBy
 }
 
+// errAfterLeft is what noneLeft's refusal matches.
+var errAfterLeft = errors.New("a run before it may have left a process running")
+
+// afterLeft is a refusal that matches errAfterLeft, and reads as the refusal.
+type afterLeft struct{ error }
+
+func (e *afterLeft) Is(target error) bool { return target == errAfterLeft }
+
+func (e *afterLeft) Unwrap() error { return e.error }
+
 // noneLeft refuses l's held run after a run that may have left a process
 // running, naming that run's tool.
 func (t *Tool) noneLeft(l launch) error {
 	if by := t.leaver(); by != (leaver{}) {
-		return refused(l.asksFor()+", and "+by.tool+", run before it, "+by.says, by.fix)
+		return &afterLeft{refused(l.asksFor()+", and "+by.tool+", run before it, "+by.says, by.fix)}
 	}
 	return nil
 }

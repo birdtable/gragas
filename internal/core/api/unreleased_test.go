@@ -22,7 +22,7 @@ import (
 func TestACheckOfAFolderWritesNothing(t *testing.T) {
 	t.Parallel()
 	w := tableWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 	w.Seed("/tried", projBook(goRules(rule("go.errors.1", "active", "task", "gate"))))
 	held := map[string]string{
 		".git":              "gitdir: elsewhere\n",
@@ -105,7 +105,7 @@ func TestACheckOfAFolderWritesNothing(t *testing.T) {
 func TestATriedFolderShowsWhatItsNewRuleFinds(t *testing.T) {
 	t.Parallel()
 	w := tableWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	readStandIns(w)
 	w.Seed(releasesCache, nil)
@@ -184,7 +184,7 @@ func TestAFolderRunOpensOnlyThePinsPlugins(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			e := packageProjectWith(t, ships, zedRow(sum))
-			e.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+			e.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 			tried := projBook(goRules(rule("go.errors.1", "active", "task", "gate")))
 			maps.Copy(tried, map[string]string{
 				"plugins/zed/1.0.0/plugin.json": ships["plugins/zed/1.0.0/plugin.json"], "plugins/zed/1.0.0/plugin.wasm": "the folder's",
@@ -261,7 +261,7 @@ func TestAFolderRunAsksNoRemoteForAParent(t *testing.T) {
 	t.Parallel()
 	ships, sum := shippedZed()
 	e := packageProjectWith(t, ships, zedRow(sum))
-	e.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+	e.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 	e.Seed("/tried", projBook(goRules(rule("go.errors.1", "active", "task", "gate")), func(b *model.Book) {
 		b.Identity.Kind = model.KindOverlay
 		b.Identity.Extends = &model.Extends{Rulebook: "base", Version: "2.1.0", Source: "https://example.invalid/base",
@@ -323,7 +323,7 @@ func TestAFolderOnlyPluginIsSaidNotToBeInTheLock(t *testing.T) {
 	t.Parallel()
 	ships, sum := shippedZed()
 	e := packageProjectWith(t, ships, zedRow(sum))
-	e.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+	e.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 	tried := projBook(goRules(rule("go.errors.1", "active", "other-lint", "k")))
 	tried["plugins/other/1.0.0/plugin.json"] = strings.ReplaceAll(ships["plugins/zed/1.0.0/plugin.json"], "zed", "other")
 	tried["plugins/other/1.0.0/plugin.wasm"] = "the folder's"
@@ -382,7 +382,7 @@ func TestAFolderRunsRefusalNamesTheFolder(t *testing.T) {
 			t.Parallel()
 			ships, sum := shippedZed()
 			e := packageProjectWith(t, ships, zedRow(sum))
-			e.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+			e.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 			files := projBook(c.rules)
 			if c.yaml {
 				files = map[string]string{"rulebook.yaml": "format: 3\n"}
@@ -412,7 +412,7 @@ func TestAFolderRunsAnswerSaysTheFolder(t *testing.T) {
 	t.Parallel()
 	ships, sum := shippedZed()
 	e := packageProjectWith(t, ships, zedRow(sum))
-	e.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+	e.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 	root := e.Seed("/tried", projBook(goRules(rule("go.errors.1", "active", "task", "gate"))))
 	e.fetchCopy(t)
 	book := keptAsTables(t, e.World, root)
@@ -452,7 +452,7 @@ func TestAFolderRunsAnswerSaysTheFolder(t *testing.T) {
 func TestAFolderPinsTriedQueryNamesNoRelease(t *testing.T) {
 	t.Parallel()
 	w := tableWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 	held := projBook(goRules(rule("go.errors.1", "active", "task", "gate")))
 	tried := w.Seed("/tried", held)
 	root := w.Seed("/proj", map[string]string{
@@ -505,7 +505,7 @@ func TestAFolderPinsTriedQueryNamesNoRelease(t *testing.T) {
 func TestAFolderRunsCheckOffersNoPluginToAdd(t *testing.T) {
 	t.Parallel()
 	w := tableWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 	w.Seed("/tried", projBook(goRules(rule("go.errors.1", "active", "task", "lint"))))
 	root := w.Seed("/proj", map[string]string{
 		".git":              "gitdir: elsewhere\n",

@@ -48,6 +48,16 @@ func baselineChecks(ctx context.Context, p port.Ports, l project.Loaded, today s
 				"bring the count to 0, or write a later zero_by with its reason in "+file))
 		}
 	}
+	for _, b := range now {
+		if b.Count > 0 && b.Ticket == "" {
+			fix := "name its issue: gragas baseline " + b.ID + " --ticket <owner/repo#n> --apply"
+			if b.ToolFile != "" {
+				fix = "write ticket: owner/repo#N on it in " + file
+			}
+			out.Findings = append(out.Findings, gateFinding(model.GateBaselineNoTicket, "baseline "+b.ID, file, 0,
+				baselineSays(b)+" still counts "+strconv.Itoa(b.Count)+" and names no ticket", fix))
+		}
+	}
 	if unjudged > 0 {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the zero-by of " + model.Plural(unjudged, "baseline") + " was not checked: no date was given"})
 	}

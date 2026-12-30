@@ -34,7 +34,7 @@ func modules() []struct{ path, why string } {
 }
 
 // judgedAs is Judging and the digest of the files it was last answered for.
-const judgedAs = "judging-13 1b9d0360e10d2a07ddb2ae8698f26b12807f7977174f34a6b64d1c0b63b31a74"
+const judgedAs = "judging-17 64ed763dfe7b6a64bbfff569a3f52fb31ddd8466cf318b1f946c22d74772fffe"
 
 // TestAChangeToHowAVerdictIsJudgedIsAnswered holds Judging to the sources that
 // decide a verdict. A forgotten raise would read an old cell as current, so
@@ -154,6 +154,8 @@ func judged() []struct{ path, why string } {
 		{"core/api/check_project_recorded_judge.go", "reads a project's recorded runs and holds them to their judge"},
 		{"core/api/check_project_recorded_release.go", "says which rules of a release ask for a run"},
 		{"core/api/check_project_recorded_say.go", "says what a judge answered of a run"},
+		{"core/api/check_project_recorded_unfilled.go", "says why no run was held to a row"},
+		{"core/api/recorded_files.go", "reads the files that line's judge needs: lists and manifests"},
 		{"core/project/files.go", "reads that line strictly"},
 		{"core/project/held_checks.go", "says which rows it holds"},
 		{"core/project/held_line.go", "says what is no plain command"},

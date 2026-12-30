@@ -16,12 +16,12 @@ cmd/gragas-crash/plant.go	plant	FuzzPlant
 cmd/gragas-dev/taskrun.go	parseGoPrivate	FuzzParseGoPrivate
 cmd/gragas-dev/affected.go	affectedPackages	FuzzAffectedPackages
 cmd/gragas-dev/presetplugins.go	readPresetCheck	FuzzReadPresetCheck
-cmd/gragas-dev/testtimes.go	testTimes	FuzzTestTimes
 cmd/gragas-dev/selfcheck.go	judgeSelfCheck	FuzzJudgeSelfCheck
 cmd/gragas-dev/surface.go	withContractPackage	-	the surface diff's read of the export list gragas-generate writes in the tree
 cmd/gragas-release/built.go	readBuilt	FuzzReadBuilt
 cmd/gragas-release/draft.go	readReleases	FuzzReadReleases
 cmd/gragas-release/verify.go	marked	FuzzMarked
+internal/canon/decode.go	Decode	FuzzDecode
 internal/dev/generate/page_rows.go	PageQueries	FuzzPageQueries
 internal/dev/generate/reads.go	parseConsumer	FuzzGenerateConsumer
 internal/dev/generate/shared_sql.go	sharedQueries	FuzzSharedSQLModule
@@ -32,6 +32,8 @@ internal/dev/standin/answer.go	Answer	FuzzServe
 internal/dev/standin/answer.go	Serve	FuzzServe
 internal/dev/tokens/tokens.go	Parse	FuzzParseTokens
 internal/host/npm/npm.go	decode	FuzzReaderAnswersRowsOrAnErrorNeverBoth
+internal/host/npm/npm.go	table	FuzzReaderAnswersRowsOrAnErrorNeverBoth
+internal/host/npm/requires.go	ownName	FuzzRequiresAnswersAManifestOrAnErrorNeverBoth
 internal/host/term/palette.go	ParsePalette	FuzzParsePalette
 internal/ordered/json_file.go	readJSON	FuzzParseJSONFile
 internal/ordered/yaml.go	decodeOne	FuzzParseYAML
@@ -48,6 +50,8 @@ internal/core/api/project_build_requires.go	declaredPackages	FuzzDeclaredPackage
 internal/core/api/project_wiring_manager.go	packageManagerOf	FuzzPackageManagerOf
 internal/core/api/query_tables.go	placeBindings	FuzzPlaceBindings
 internal/core/api/rule_line.go	readRuleLine	FuzzRuleLine
+internal/core/api/table_numbers.go	numbersIn	FuzzCanonicalLines
+internal/core/api/table_numbers.go	rawMembers	FuzzCanonicalLines
 internal/core/project/held_checks.go	packageScripts	FuzzHeldWiring
 internal/core/project/held_install.go	leftOut	FuzzHeldWiring
 internal/core/project/layout.go	BoundSets	FuzzBoundSets

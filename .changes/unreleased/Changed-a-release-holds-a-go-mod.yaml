@@ -1,0 +1,3 @@
+kind: Changed
+body: '`release` writes a `go.mod` at the release''s root, so `go list ./...` in a Go project that has the release installed under `node_modules` lists the project''s own packages alone.'
+time: 2026-12-30T18:30:00Z

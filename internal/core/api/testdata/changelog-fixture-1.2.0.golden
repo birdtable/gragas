@@ -1,0 +1,417 @@
+{
+  "contract": "3.3",
+  "releases": [
+    {
+      "bump": "minor",
+      "checker_code": [
+        {
+          "digest": "sha256:d092600f4d742bcd301ced246475b8b9757801c7e55d300183bf5a3acab135b0",
+          "licence": "MIT",
+          "name": "go-analyzers",
+          "publisher": "alex",
+          "tests_present": true,
+          "tool": "golangci-lint"
+        },
+        {
+          "digest": "sha256:5dec0ffffddf108494edb5159ea2ec4fc359e42db0a5f9f087301c227257cd5b",
+          "licence": "MIT",
+          "name": "house-eslint",
+          "publisher": "alex",
+          "tests_present": true,
+          "tool": "eslint"
+        },
+        {
+          "digest": "sha256:5dec0ffffddf108494edb5159ea2ec4fc359e42db0a5f9f087301c227257cd5b",
+          "licence": "MIT",
+          "name": "wrapcheck-plugin",
+          "publisher": "alex",
+          "tests_present": true,
+          "tool": "golangci-lint"
+        }
+      ],
+      "date": "2026-11-07",
+      "entries": [
+        {
+          "bump": "minor",
+          "change": "added",
+          "consumer_action": "trial: this release has no plugin for this tool, so gragas does not say how it shows",
+          "date": "2026-11-07",
+          "entity": "go.errors.3",
+          "release": "1.2.0",
+          "sentence": "A new rule is on trial, and this release has no plugin for one of its tools."
+        },
+        {
+          "bump": "minor",
+          "change": "added",
+          "consumer_action": "new: run check; it applies to your code once you take this release",
+          "date": "2026-11-07",
+          "entity": "web.forms.2",
+          "release": "1.2.0",
+          "sentence": "A new rule is added."
+        },
+        {
+          "bump": "minor",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: golangci-lint source staticcheck.SA4006",
+          "release": "1.2.0",
+          "sentence": "The preset gains an entry."
+        }
+      ],
+      "on_trial": [
+        "go.errors.3"
+      ],
+      "release_note": "This release adds rules and checks and holds some more strictly.",
+      "version": "1.2.0"
+    },
+    {
+      "bump": "minor",
+      "checker_code": [
+        {
+          "digest": "sha256:d092600f4d742bcd301ced246475b8b9757801c7e55d300183bf5a3acab135b0",
+          "licence": "MIT",
+          "name": "go-analyzers",
+          "publisher": "alex",
+          "tests_present": true,
+          "tool": "golangci-lint"
+        },
+        {
+          "digest": "sha256:5dec0ffffddf108494edb5159ea2ec4fc359e42db0a5f9f087301c227257cd5b",
+          "licence": "MIT",
+          "name": "house-eslint",
+          "publisher": "alex",
+          "tests_present": true,
+          "tool": "eslint"
+        },
+        {
+          "digest": "sha256:5dec0ffffddf108494edb5159ea2ec4fc359e42db0a5f9f087301c227257cd5b",
+          "licence": "MIT",
+          "name": "wrapcheck-plugin",
+          "publisher": "alex",
+          "tests_present": true,
+          "tool": "golangci-lint"
+        }
+      ],
+      "date": "2026-11-07",
+      "entries": [
+        {
+          "bump": "minor",
+          "change": "added",
+          "consumer_action": "trial: this release has no plugin for this tool, so gragas does not say how it shows",
+          "date": "2026-11-07",
+          "entity": "base.errors.2",
+          "release": "1.1.0",
+          "sentence": "A new rule is on trial, and this release has no plugin for one of its tools."
+        },
+        {
+          "bump": "minor",
+          "change": "added",
+          "consumer_action": "new: run check; it applies to your code once you take this release",
+          "date": "2026-11-07",
+          "entity": "base.naming.1",
+          "release": "1.1.0",
+          "sentence": "A new rule is added."
+        },
+        {
+          "bump": "minor",
+          "change": "added",
+          "consumer_action": "none",
+          "date": "2026-11-07",
+          "entity": "base.naming.2",
+          "release": "1.1.0",
+          "sentence": "A rule is added as retired and does not apply."
+        },
+        {
+          "bump": "minor",
+          "change": "added",
+          "consumer_action": "new: run check; it applies to your code once you take this release",
+          "date": "2026-11-07",
+          "entity": "go.layout.3",
+          "release": "1.1.0",
+          "sentence": "A new rule is added."
+        },
+        {
+          "bump": "minor",
+          "change": "added",
+          "consumer_action": "new: run check; it applies to your code once you take this release",
+          "date": "2026-11-07",
+          "entity": "web.forms.3",
+          "release": "1.1.0",
+          "sentence": "A new rule is added."
+        },
+        {
+          "bump": "minor",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: container-lint container one-process",
+          "release": "1.1.0",
+          "sentence": "The preset gains an entry."
+        },
+        {
+          "bump": "minor",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: golangci-lint config nilerr",
+          "release": "1.1.0",
+          "sentence": "The preset gains an entry."
+        },
+        {
+          "bump": "minor",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: golangci-lint config revive.var-naming",
+          "release": "1.1.0",
+          "sentence": "The preset gains an entry."
+        }
+      ],
+      "release_note": "This release adds rules and checks and holds some more strictly.",
+      "version": "1.1.0"
+    },
+    {
+      "bump": "major",
+      "checker_code": [
+        {
+          "digest": "sha256:d092600f4d742bcd301ced246475b8b9757801c7e55d300183bf5a3acab135b0",
+          "licence": "MIT",
+          "name": "go-analyzers",
+          "publisher": "alex",
+          "tests_present": true,
+          "tool": "golangci-lint"
+        },
+        {
+          "digest": "sha256:5dec0ffffddf108494edb5159ea2ec4fc359e42db0a5f9f087301c227257cd5b",
+          "licence": "MIT",
+          "name": "house-eslint",
+          "publisher": "alex",
+          "tests_present": true,
+          "tool": "eslint"
+        },
+        {
+          "digest": "sha256:5dec0ffffddf108494edb5159ea2ec4fc359e42db0a5f9f087301c227257cd5b",
+          "licence": "MIT",
+          "name": "wrapcheck-plugin",
+          "publisher": "alex",
+          "tests_present": true,
+          "tool": "golangci-lint"
+        }
+      ],
+      "date": "2026-11-07",
+      "entries": [
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "new: run check; it applies to your code once you take this release",
+          "date": "2026-11-07",
+          "entity": "base.errors.1",
+          "release": "1.0.0",
+          "sentence": "A new rule is added."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "new: run check; it applies to your code once you take this release",
+          "date": "2026-11-07",
+          "entity": "base.targets.1",
+          "release": "1.0.0",
+          "sentence": "A new rule is added."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "new: run check; it applies to your code once you take this release",
+          "date": "2026-11-07",
+          "entity": "base.targets.2",
+          "release": "1.0.0",
+          "sentence": "A new rule is added."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "new: run check; it applies to your code once you take this release",
+          "date": "2026-11-07",
+          "entity": "go.errors.1",
+          "release": "1.0.0",
+          "sentence": "A new rule is added."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "none",
+          "date": "2026-11-07",
+          "entity": "go.errors.2",
+          "release": "1.0.0",
+          "sentence": "A new rule is proposed and does not apply yet."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "new: run check; it applies to your code once you take this release",
+          "date": "2026-11-07",
+          "entity": "go.layout.1",
+          "release": "1.0.0",
+          "sentence": "A new rule is added."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "new: run check; it applies to your code once you take this release",
+          "date": "2026-11-07",
+          "entity": "go.layout.2",
+          "release": "1.0.0",
+          "sentence": "A new rule is added."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "new: run check; it applies to your code once you take this release",
+          "date": "2026-11-07",
+          "entity": "web.forms.1",
+          "release": "1.0.0",
+          "sentence": "A new rule is added."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: golangci-lint config errorlint",
+          "release": "1.0.0",
+          "sentence": "The preset gains an entry."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: golangci-lint config unused",
+          "release": "1.0.0",
+          "sentence": "The preset gains an entry."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: golangci-lint config wrapcheck",
+          "release": "1.0.0",
+          "sentence": "The preset gains an entry."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: golangci-lint dependency depguard",
+          "release": "1.0.0",
+          "sentence": "The preset gains an entry."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: iac-lint iac tagged",
+          "release": "1.0.0",
+          "sentence": "The preset gains an entry."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: message-lint commit subject-length",
+          "release": "1.0.0",
+          "sentence": "The preset gains an entry."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: package-lint package licence-listed",
+          "release": "1.0.0",
+          "sentence": "The preset gains an entry."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: registry-lint telemetry-registry named",
+          "release": "1.0.0",
+          "sentence": "The preset gains an entry."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: spec-lint api-spec documented",
+          "release": "1.0.0",
+          "sentence": "The preset gains an entry."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: sqlfluff migration one-change",
+          "release": "1.0.0",
+          "sentence": "The preset gains an entry."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: stylelint source field-label",
+          "release": "1.0.0",
+          "sentence": "The preset gains an entry."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "the preset gains an entry: run check",
+          "date": "2026-11-07",
+          "entity": "preset: workflow-lint workflow pinned-actions",
+          "release": "1.0.0",
+          "sentence": "The preset gains an entry."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "review the checker-code change before you accept it; nothing applies without a yes",
+          "date": "2026-11-07",
+          "entity": "checker code: go-analyzers",
+          "release": "1.0.0",
+          "sentence": "A checker is added."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "review the checker-code change before you accept it; nothing applies without a yes",
+          "date": "2026-11-07",
+          "entity": "checker code: house-eslint",
+          "release": "1.0.0",
+          "sentence": "A checker is added."
+        },
+        {
+          "bump": "major",
+          "change": "added",
+          "consumer_action": "review the checker-code change before you accept it; nothing applies without a yes",
+          "date": "2026-11-07",
+          "entity": "checker code: wrapcheck-plugin",
+          "release": "1.0.0",
+          "sentence": "A checker is added."
+        }
+      ],
+      "release_note": "This release can make a project that passed fail; read the entries marked with a consumer action before you upgrade.",
+      "version": "1.0.0"
+    }
+  ],
+  "rulebook": "fixture-base"
+}

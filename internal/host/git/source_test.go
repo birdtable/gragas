@@ -262,6 +262,21 @@ func TestAMissingProgramsFixIsWordsEverySystemReads(t *testing.T) {
 	}
 }
 
+// TestAProgramNotNamedSaysWhereTheSettingsFileIs: the fix for a program the settings do not name, and for one they
+// name that is no absolute path, gives the settings file's path on this machine. Planted failure: the path not set on
+// the subject.
+func TestAProgramNotNamedSaysWhereTheSettingsFileIs(t *testing.T) {
+	t.Parallel()
+	g := &Git{cfg: Config{SettingsFile: "user-config/settings.json"}}
+	for _, set := range []string{"", "ssh"} {
+		_, err := g.trusted(sshProgram(), set)
+		const want = "set programs.ssh in the settings file user-config/settings.json to the absolute path of ssh"
+		if nr, ok := errors.AsType[*NotReady](err); !ok || nr.Hint() != want {
+			t.Errorf("%q: %v, want not ready with the fix %q", set, err, want)
+		}
+	}
+}
+
 func isFailedErr(err error) bool {
 	_, ok := errors.AsType[*Failed](err)
 	return ok

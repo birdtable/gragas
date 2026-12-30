@@ -80,11 +80,19 @@ func checkedWithPlace(t *testing.T, member string, set ...func(*porttest.Standin
 // checkedWithPlaceOver is checkedWithPlace with the files of more in the project.
 func checkedWithPlaceOver(t *testing.T, member string, more map[string]string, set ...func(*porttest.StandinPlugin, *coreapi.ProjectAsk)) model.ProjectCheck {
 	t.Helper()
+	return checkedWithDeny(t, member, more, map[string]any{"/deny/0": "views"}, set...)
+}
+
+// checkedWithDeny is checkedWithPlaceOver with the deny entry filled as fills
+// says. A release a test writes carries no vocabulary, so an entry that fills
+// a place cannot be completed there, and the release's preset is not compared.
+func checkedWithDeny(t *testing.T, member string, more map[string]string, fills map[string]any, set ...func(*porttest.StandinPlugin, *coreapi.ProjectAsk)) model.ProjectCheck {
+	t.Helper()
 	const tool = "lint-a"
 	book := followedBook(t)
 	book.Vocabulary.Places = []model.Place{{ID: "views", Shape: "paths", Line: "where the views lie", Example: `["a/**"]`}}
 	bound := model.Binding{Tool: tool, Target: "source", Key: "deny", Value: true,
-		Severity: model.SeverityError, Rung: 1, RunPoint: "commit", Options: map[string]any{"deny": []any{nil}}, Fills: map[string]any{"/deny/0": "views"}}
+		Severity: model.SeverityError, Rung: 1, RunPoint: "commit", Options: map[string]any{"deny": []any{nil}}, Fills: fills}
 	for k := range book.Rules {
 		book.Rules[k].Bindings = append(book.Rules[k].Bindings, bound)
 	}

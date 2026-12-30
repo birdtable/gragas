@@ -74,7 +74,8 @@ type World struct {
 	tools    map[string]model.Found
 	reach    map[model.Level]model.Level
 	missing  map[model.Level]bool
-	unready  bool // every Remote method answers ErrUnavailable
+	unready  bool   // every Remote method answers ErrUnavailable
+	noGitAt  string // the settings file that unready answer names
 	scratch  int
 	// stopped are the scratch folders Prepare made whose run StopScratch
 	// stopped: no run holds them, so a Sweep removes them. Every other folder
@@ -112,6 +113,7 @@ type World struct {
 	// dependencies is the rows Dependencies.Read answers for each root.
 	dependencies map[depKey][]model.Dependency
 	depErrs      map[depKey]error
+	requires     map[requiresKey]model.DependencyManifest
 	// seals is the digest Seals keeps of each cache file, and sealsErr what
 	// every method of it answers instead when set.
 	seals    map[string]model.Digest

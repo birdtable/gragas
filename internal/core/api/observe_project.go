@@ -92,13 +92,18 @@ func (r toolReader) placedName() string {
 	return ""
 }
 
+// placedOf is where the file name of tool is placed in the project.
+func placedOf(l project.Loaded, tool, name string) string {
+	// The pin lies in .gragas below the project's folder.
+	return path.Join(path.Dir(path.Dir(l.PinPath)), ".gragas/presets", tool, name)
+}
+
 // configFile is the file observe reads in unit. missing is why there is none,
 // file then the one looked for; why is why which one is read is not known.
 func (r toolReader) configFile(unit string) (file, missing, why string, err error) {
 	tool, placed := r.manifest.Tool, ""
 	if name := r.placedName(); name != "" {
-		// The pin lies in .gragas below the project's folder.
-		placed = path.Join(path.Dir(path.Dir(r.l.PinPath)), ".gragas/presets", tool, name)
+		placed = placedOf(r.l, tool, name)
 		switch _, err := r.tree.Stat(r.l.Root, placed); {
 		case err == nil:
 			return placed, "", "", nil

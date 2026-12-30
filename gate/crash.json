@@ -1,5 +1,5 @@
 {
-  "$comment": "The crash list (store.recovery.2, A37): one row for each family of the tree that writes, which names in covers every command of the family that carries the writes annotation. A row is a workload, a scripted test, or outside. A workload is a command line the crash child (cmd/gragas-crash run) runs as cmd/gragas wires it, over a seeded root, killed at seeded boundaries: at least points of them on every full journeys run and every boundary in task crash. internal/journeys/crash_commands_test.go holds each to before-or-after, with no run left open, and its end states to a golden. A scripted row names the crash test that covers the command, and torn the one that cuts an append at every byte boundary of a short line. An outside row is a command that writes outside the journalled write path, with the reason and the issue that moves it onto it. internal/cli/root holds the list to the code both ways: TestEveryWritingCommandIsOnTheCrashList each family, and TestEveryWritingCommandIsNamedOnTheCrashList each command that carries the writes annotation, so a writing command no row names fails. gragas-dev gate holds this file to gate/schema/crash.schema.json.",
+  "$comment": "The crash list (store.recovery.2, A37): a row for each write path of a family of the tree that writes, which names in covers the commands that take it, so every command that carries the writes annotation is named once. A row is a workload, a scripted test, or outside. A workload is a command line the crash child (cmd/gragas-crash run) runs as cmd/gragas wires it, over a seeded root, killed at seeded boundaries: at least points of them on every full journeys run and every boundary in task crash. internal/journeys/crash_commands_test.go holds each to before-or-after, with no run left open, and its end states to a golden. A scripted row names the crash test that covers the command, and torn the one that cuts an append at every byte boundary of a short line. An outside row is a command that writes outside the journalled write path, with the reason and the issue that moves it onto it. internal/cli/root holds the list to the code both ways: TestEveryWritingCommandIsOnTheCrashList each family, and TestEveryWritingCommandIsNamedOnTheCrashList each command that carries the writes annotation, so a writing command no row names fails. gragas-dev gate holds this file to gate/schema/crash.schema.json.",
   "crash": [
     {
       "command": "init",
@@ -68,9 +68,30 @@
     },
     {
       "command": "plugin",
-      "covers": ["plugin add", "plugin approve", "plugin record", "plugin upgrade"],
-      "outside": "plugin approve records the approval through port.Trust, a record of this machine kept outside every root and replaced whole under its own lock, with no journal record, and a test in internal/host/fs kills an approve at each step of that write and finds the old record or the new; plugin add writes through the journalled path but reads its source folder from the host, so no workload seeds it yet and it rides this row until the row has a workload; plugin upgrade is plugin add's write with the replaced version's files removed after the lock, through the same path and reading its source folder from the host the same way, and rides this row with it; plugin record writes through the journalled path too, but its steps run the tool and journal their starts under a run of their own (<run>-steps) before the change's intent, so a crash between them leaves starts of an unbegun run, which the row's workload is to prove",
-      "exit": "when the row has a workload for plugin add, upgrade and record"
+      "covers": ["plugin add"],
+      "seed": "bundled",
+      "args": ["plugin", "add", "bundles/lint-a/1.0.0", "--apply"],
+      "points": 6
+    },
+    {
+      "command": "plugin",
+      "covers": ["plugin upgrade"],
+      "seed": "installed",
+      "args": ["plugin", "upgrade", "bundles", "lint-a", "--apply"],
+      "points": 6
+    },
+    {
+      "command": "plugin",
+      "covers": ["plugin record"],
+      "seed": "recorded",
+      "args": ["plugin", "record", "author/standin/1.0.0", "--op", "findings", "--fixture", "src/a.txt", "--apply"],
+      "points": 8
+    },
+    {
+      "command": "plugin",
+      "covers": ["plugin approve"],
+      "scripted": "TestACrashOfAnApproveLeavesTheOldRecordOrTheNew",
+      "why": "an approval is one record of the machine, outside every root and its journal, replaced whole by one rename under a lock of its own: the scripted test kills the process that approves before the rename and after it"
     },
     {
       "command": "tags",
@@ -124,7 +145,7 @@
       "command": "baseline",
       "covers": ["baseline"],
       "seed": "project",
-      "args": ["baseline", "legacy-errors", "--rule", "go.errors.1", "--tool", "linter", "--count", "3", "--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--apply"],
+      "args": ["baseline", "legacy-errors", "--rule", "go.errors.1", "--tool", "linter", "--count", "3", "--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--ticket", "acme/api#12", "--apply"],
       "points": 4
     },
     {

@@ -27,13 +27,12 @@ type configGroup struct {
 	packages bool
 }
 
-// configGroups are src's config files and their bindings, the root's first,
-// then the packages' folders in path order. A unit's file is the nearest of
-// src's names at its folder or above it (project.ConfigSet), when that is
-// below the pin's folder; else, and for the pin's folder itself, the one at
-// the repository's root, as the check read it before packages. An os-files
-// or os-boundary source reads the whole repository, so it is the root's
-// alone. A folder that cannot be looked in is a row, its unit the root's.
+// configGroups are src's config files and their bindings, the root's first, then the
+// packages' folders in path order. A unit's file is the nearest of src's names at its
+// folder or above it (project.ConfigSet), when that is below the pin's folder; else,
+// and for the pin's folder itself, the one at the repository's root. An os-files or
+// os-boundary source reads the whole repository, so it is the root's alone. A folder
+// that cannot be looked in is a row, its unit the root's.
 func configGroups(tree port.Tree, l project.Loaded, src audit.Source, units []unit, sc scoped) ([]configGroup, []model.NotChecked) {
 	var rows []model.NotChecked
 	held, packages := map[string][]audit.Binding{}, false
@@ -103,11 +102,10 @@ func inOrder(all, some []audit.Binding) []audit.Binding {
 	return out
 }
 
-// checkConfigs judges each source's config files, each with the bindings of
-// the units it governs (configGroups): the root's file first, each by
-// checkGroup. The sources are judged side by side: each holds the one turn
-// while it judges and gives it up while its plugin reads, so reads overlap and
-// nothing else does. What is said is put together in the sources' order.
+// checkConfigs judges each source's config files, each with the bindings of the units
+// it governs (configGroups): the root's file first, each by checkGroup. The sources are
+// judged side by side: each holds the one turn while it judges and gives it up while
+// its plugin reads, so reads overlap. What is said is put together in their order.
 func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audit.Input, units []unit, sc scoped) (res audit.Result, rows []model.NotChecked) {
 	res = audit.Result{Findings: []audit.Finding{}, Exempt: []audit.Exempt{}, NotChecked: []audit.NotChecked{}}
 	// deferred, so the reads' run is ended where a read panics too
@@ -119,6 +117,8 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 	var turn sync.Mutex
 	in.Entries = outOfTurn(&turn, in.Entries)
 	sc.by.entries = outOfTurn(&turn, sc.by.entries)
+	sc.by.skipped = in.Skipped
+	in.SourceFiles = sc.by.sourceFiles
 	of := make([]sourceRead, len(in.Sources))
 	sideBySide(len(in.Sources), func(i int) {
 		turn.Lock()
@@ -131,8 +131,7 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 			res.Judged = append(res.Judged, leftOut(src.Tool, sc.all)...)
 		}
 		for at, got := range of[i].got {
-			// Two packages' configs may name one rule file, and what is said
-			// of it is said once.
+			// what two packages' configs both say of one rule file is said once
 			res.Findings = addNew(res.Findings, got.Findings)
 			res.Exempt = addNew(res.Exempt, got.Exempt)
 			where := of[i].at(at)
@@ -190,12 +189,18 @@ func readSource(ctx context.Context, of configsOf, src audit.Source) sourceRead 
 	groups, rows := configGroups(read, of.l, src, of.units, of.sc)
 	of.sc.read.configs(src, groups)
 	out := sourceRead{rows: rows, groups: groups}
+	var configs []saidConfig
+	var bindings []audit.Binding
 	for _, g := range groups {
 		if _, ok := of.sc.by.manifests[src.Tool]; ok {
-			out.got = append(out.got, of.sc.by.group(ctx, read, of.l, src, g))
+			got, said := of.sc.by.group(ctx, read, of.l, src, g)
+			out.got, configs, bindings = append(out.got, got), append(configs, said...), append(bindings, g.bindings...)
 		} else {
 			out.got = append(out.got, checkGroup(ctx, one, src, g))
 		}
+	}
+	if len(configs) > 0 {
+		of.sc.by.judgeLeft(src.Tool, configs, bindings, of.in.Tracked, out.got)
 	}
 	return out
 }
@@ -225,11 +230,14 @@ func leftOut(tool string, bs []audit.Binding) []audit.Judged {
 	var out []audit.Judged
 	for _, b := range bs {
 		if b.Tool == tool {
-			out = append(out, audit.Judged{Rule: b.Rule, Tool: b.Tool, Key: b.Key, Why: "a config of " + tool + " was not compared"})
+			out = append(out, audit.Judged{Rule: b.Rule, Tool: b.Tool, Key: b.Key, Why: "a config of " + tool + " " + whyConfigLeft})
 		}
 	}
 	return out
 }
+
+// whyConfigLeft ends the reason of a binding whose config was left out.
+const whyConfigLeft = "was not compared"
 
 // unspoken is each binding of a group that its read gave no word of: it was not
 // compared there, whatever another package's config holds.
@@ -262,6 +270,9 @@ func checkGroup(ctx context.Context, in audit.Input, src audit.Source, g configG
 		}
 		if at := in.ExemptAt; at != nil {
 			one.ExemptAt = rowsBelow(at, dir)
+		}
+		if at := in.ExemptFolder; at != nil {
+			one.ExemptFolder = rowsBelow(at, dir)
 		}
 		if of := in.UnitOf; of != nil {
 			one.UnitOf = func(rule, file string) audit.Unit { return of(rule, path.Join(dir, file)) }

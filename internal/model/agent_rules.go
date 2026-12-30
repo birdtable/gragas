@@ -33,6 +33,10 @@ type ReviewRule struct {
 	// Pair is the example pair of the first question, nil where its files were
 	// not read.
 	Pair *RulePair
+	// Files are the patterns of the rule's own files where they narrow the
+	// changed files it is asked of, nil where it is asked of every one its
+	// heading names.
+	Files []string
 }
 
 // ReviewQuestion is one question a reviewer asks of a change for a rule, and

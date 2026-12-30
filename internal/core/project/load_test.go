@@ -456,12 +456,12 @@ func TestLoadOfAReleaseWithNoGitIsNotReady(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	w.Seed(repoDir, git(map[string]string{pinName: lockedPin}))
-	w.RemoteMissing()
+	w.NoGitAt("user-config/settings.json")
 	got, err := loadLocked(t, w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName)
 	if got.Rulebook != "" {
 		t.Errorf("Load's rulebook = %q, want none", got.Rulebook)
 	}
-	notReady(t, err, pinName+":1:", "release 1.0.0 of rulebook", "programs.git", "GRAGAS_GIT")
+	notReady(t, err, pinName+":1:", "release 1.0.0 of rulebook", "programs.git", "user-config/settings.json", "GRAGAS_GIT")
 }
 
 // TestLoadTakesAYAMLPinForNoPin: a pin.yaml is no pin, in the folder of the

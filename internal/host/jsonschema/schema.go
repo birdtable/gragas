@@ -401,7 +401,7 @@ type Schema struct {
 }
 
 // New compiles the schemas in files, each named by its Path, such as
-// "rules.schema.json". A schema may refer to another only by a name in the
+// "rule.schema.json". A schema may refer to another only by a name in the
 // same list. One that does not compile is an error and no Schema.
 func New(files []model.File) (*Schema, error) {
 	set, err := compile(files)

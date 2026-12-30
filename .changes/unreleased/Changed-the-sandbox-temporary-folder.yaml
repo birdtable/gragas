@@ -1,0 +1,3 @@
+kind: Changed
+body: "On Linux gragas starts no sandboxed tool where the temporary folder is on a file system that cannot remove an open file, such as NFS, and says so."
+time: 2026-12-28T15:15:00Z

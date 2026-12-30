@@ -223,6 +223,27 @@ func TestTheFilesAreSaidOnceUnderAHiddenTitle(t *testing.T) {
 	}
 }
 
+// TestAPlanNamesEachHistoryItWrites: a yes recorded in two projects is shown
+// with both files, the plan's own last.
+func TestAPlanNamesEachHistoryItWrites(t *testing.T) {
+	t.Parallel()
+	p := saying("d", "what changes", "one rule")
+	p.Files = []model.Target{{Path: "a.yaml"}}
+	p.Further = []model.Target{{Path: "x/history.jsonl", Append: true}}
+	p.Record = &model.Target{Path: "history.jsonl", Append: true}
+	h := &host{}
+	run.Run(t.Context(), h, plan(&planned{plans: []model.Plan{p}}, nil))
+	got := strings.Join(h.drawn(), "\n")
+	at := -1
+	for _, want := range []string{"make a.yaml", "append to x/history.jsonl", "append to history.jsonl"} {
+		i := strings.Index(got, want)
+		if i <= at {
+			t.Fatalf("the plan is drawn as\n%s\nwant %q after the file before it", got, want)
+		}
+		at = i
+	}
+}
+
 // TestAYesAppliesTheTruePlan: with a list that hides a path the apply is given
 // the plan's own digest, and what it wrote is said masked.
 //

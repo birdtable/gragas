@@ -2635,18 +2635,18 @@ func noRacePushProblems(times string, groups, list []string) []string {
 	return problems
 }
 
-// TestGeneratedFilesRunsItsSevenChecksSideBySideAndARedOneStillTurnsItRed: the commit's
-// generated-files member is deps alone, one task whose one step has a timeout for each check, so the seven run
+// TestGeneratedFilesRunsItsEightChecksSideBySideAndARedOneStillTurnsItRed: the commit's
+// generated-files member is deps alone, one task whose one step has a timeout for each check, so the eight run
 // side by side. Each is internal but generated-presets, whose plants run it by name with PRESET_ROOT.
 // Planted: the same texts in a Taskfile whose third check fails turn the member red, and
 // the checks after it still ran (a red dep stops none of the others).
-func TestGeneratedFilesRunsItsSevenChecksSideBySideAndARedOneStillTurnsItRed(t *testing.T) {
+func TestGeneratedFilesRunsItsEightChecksSideBySideAndARedOneStillTurnsItRed(t *testing.T) {
 	t.Parallel()
 	task := pinnedTask(t)
 	member := taskSection(t, "generated-files")
 	calls := regexp.MustCompile(`(?m)^      - task: (generated-[a-z]+)$`).FindAllStringSubmatch(member, -1)
-	if !depsAlone(member) || len(calls) != 7 {
-		t.Fatalf("generated-files is not seven deps alone:\n%s", member)
+	if !depsAlone(member) || len(calls) != 8 {
+		t.Fatalf("generated-files is not eight deps alone:\n%s", member)
 	}
 	if !slices.ContainsFunc(calls, func(c []string) bool { return c[1] == "generated-presets" }) {
 		t.Errorf("generated-files does not run generated-presets:\n%s", member)

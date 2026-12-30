@@ -23,6 +23,11 @@ type Scope struct {
 	// Kinds are the kinds declared: the manifest's, or the pin's when it
 	// names none.
 	Kinds []string
+	// implied are those of Kinds that a tag implies and nothing declares, and
+	// under are, for each declared kind that implies others, those, as
+	// Implying sets them.
+	implied []string
+	under   map[string][]string
 	// Tags are the pin's tags of every other dimension, each dimension:name; a
 	// manifest does not narrow them.
 	Tags []string

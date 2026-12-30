@@ -27,13 +27,13 @@ Schema: [structure.schema.json](../../internal/host/assets/format/schema/v3/stru
 | `layers[].parts[].concerns[].name` | yes | The concern's name for a reader |
 | `layers[].parts[].concerns[].aliases` | no | Concern slugs it had before it was renamed |
 | `kinds` | yes | The kinds of project a rule's scope and exemptions may name. May be empty |
-| `kinds[].slug` | yes | The kind's slug. A trait a rulebook uses to switch rules off, such as having no database, is a kind like any other (S73) |
+| `kinds[].slug` | yes | The kind's slug. A kind is a kind of program; a trait that switches rules off, such as having no database, is a tag of a dimension of its own (S73) |
 | `kinds[].name` | yes | The kind's name for a reader |
 | `kinds[].description` | no | One sentence on what the kind is |
 
 ## Rules the fields come with
 
-- A rule id is `part.concern.number`. The part and the concern of an id are slugs this file declares, and the rule lives in `<layer>/<part>/rules/<concern>.yaml`.
+- A rule id is `part.concern.number`. The part and the concern of an id are slugs this file declares, and the rule lives in `<layer>/<part>/rules/<concern>.jsonl`.
 - Renaming a slug never changes an id a rule already has: the old slug is written in `aliases`, and the rule keeps its id (see [rules](rules.md)).
 - A slug names one thing. A layer slug, a part slug and a kind slug is each written once in the file, and a part's alias never takes a part slug in use. A concern slug is written once within its part (two parts may each have an `errors`).
 - The part name `gragas` is reserved, as a slug and as an alias. It is the first word of the engine's own check ids, such as `gragas.validate.1`, which SARIF lists beside a rulebook's rules. A part of that name could hold a rule whose id is the engine check's, and a reader keying on the rule id would merge the two. The loader reports the word as a finding at its line and never renames the part. Since a rule's id is not held to its part, the loader also refuses a rule whose id or alias starts with `gragas`, whatever its status, as a finding at the rule's line, and leaves the rule out of the book. This narrows what format 3 holds: a rulebook that names the part renames it, and the old slug cannot stay on as an alias, since an alias is held to the same word. The rulebook's own name is not reserved (see [identity](identity.md)).

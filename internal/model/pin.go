@@ -60,6 +60,9 @@ type MissingTag struct {
 	Warns bool
 }
 
+// BaseLayer is the slug of the layer every project follows.
+const BaseLayer = "base"
+
 // TagName is a tag of the rulebook as a project declares it, dimension:name:
 // its id without its own dimension's name in front, so the kind kind.cli is
 // kind:cli, and a part's tag stays its slug.

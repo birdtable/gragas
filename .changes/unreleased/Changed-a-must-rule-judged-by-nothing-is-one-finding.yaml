@@ -1,0 +1,3 @@
+kind: Changed
+body: "A project's `check` turns red where a must rule that only a recorded run shows has no row that asks for one: add `recorded` to the rule's row in `.gragas/checks.json`, or write a waiver for the rule. One finding names each must rule that is not judged, what is missing and what to add, those a tool holds with no installed build to look for among them."
+time: 2026-12-28T01:25:45Z

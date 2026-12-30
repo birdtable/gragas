@@ -5,6 +5,7 @@ This page is for a person who runs a project that uses a rulebook. The project's
 ## Move to a newer release
 
 ```text
+gragas plan --to 1.2.0                what a move does to your rules, nothing written
 gragas upgrade                        what would change, and nothing written
 gragas upgrade --apply                move
 gragas upgrade --to 1.2.0 --apply     move to the release you name
@@ -52,11 +53,11 @@ No suppression is ever written into your code. The plan prints what each bound t
 
 ## Count a debt down
 
-A baseline records how many findings of one tool a rule has today, who answers for them and the day the count must reach zero. You count them: gragas runs no tool to do it.
+A baseline records how many findings of one tool a rule has today, who answers for them, the day the count must reach zero and the ticket the debt is followed on, written `owner/repo#N`. You count them: gragas runs no tool to do it.
 
 ```text
 gragas baseline go-errors-legacy --rule <rule-id> --tool <tool> --count 42 \
-  --baseline-owner platform --zero-by 2027-06-30 --apply
+  --baseline-owner platform --zero-by 2027-06-30 --ticket acme/api#12 --apply
 gragas baseline go-errors-legacy --count 30 --apply
 ```
 

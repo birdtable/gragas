@@ -35,7 +35,7 @@ func TestTheGateReadsABuiltRelease(t *testing.T) {
 		onePin(`"name":"book","source":"https://example.com/book.git","version":"1.0.0"`, `"part:go"`))
 	writeFile(t, filepath.Join(dir, ".gragas", "pin-fingerprint"), sum+"\n")
 	rewrite(t, dir, project.ExemptionsFile, func(s string) string {
-		s = strings.Replace(s, `"rule": "cli.look.5"`, `"rule": "base.errors.1"`, 1)
+		s = strings.Replace(s, `"rule": "react.client-state.2"`, `"rule": "base.errors.1"`, 1)
 		return strings.Replace(s, `"rule": "arch.ports.18"`, `"rule": "base.naming.2"`, 1)
 	})
 	m := fakeMachine(t, dir)

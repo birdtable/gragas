@@ -44,6 +44,8 @@ type changer = run.Changer
 
 // A planRun is one plan command's run of the form.
 type planRun struct {
+	// look shows the plan and applies nothing: the plan command.
+	look bool
 	// cmd is the command that asks; it takes --apply.
 	cmd    *cobra.Command
 	change changer
@@ -83,6 +85,10 @@ func (s *session) plan(ctx context.Context, pr planRun) int {
 	here, unopened := s.p.World.Tree.Open("")
 	if unopened != nil {
 		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + unopened.Error(), steps: model.StepsOf(unopened)})
+	}
+	if pr.look {
+		return run.Look(ctx, planHost{s}, run.Plan{Here: here, Line: s.line, Path: pr.cmd.CommandPath(), Change: pr.change, Held: hidden, Mask: mask},
+			func(made model.Plan) { s.data = coreapi.PlanDocument(made, mask) })
 	}
 	code := run.Run(ctx, planHost{s}, run.Plan{
 		Here: here, Line: s.line,

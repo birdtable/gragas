@@ -102,6 +102,8 @@ func TestAQueryHandsOnItsFlagsAsTheyWereTyped(t *testing.T) {
 			model.QueryAsk{SQL: "SELECT 1", Files: []string{`a,"b`}, Params: []model.QueryParam{{Name: "x", Value: "1,2=3"}}}},
 		"files and standard input": {[]string{"SELECT 1", "--files-from", "-", "--file", "a.go"}, []string{"b.go", ""},
 			model.QueryAsk{SQL: "SELECT 1", Files: []string{"a.go", "b.go", ""}}},
+		"the settings of this call": {[]string{"SELECT 1", "--size-guard", "9", "--copy-threshold", "7"}, nil,
+			model.QueryAsk{SQL: "SELECT 1", Flags: map[string]int{model.SettingSizeGuard: 9, model.SettingCopyThreshold: 7}}},
 		"no line on standard input": {[]string{"SELECT 1", "--files-from", "-"}, []string{}, model.QueryAsk{SQL: "SELECT 1", Files: []string{}}},
 	} {
 		s := refusing()
@@ -127,6 +129,8 @@ func TestAQueryEndsOnTheWordOfItsError(t *testing.T) {
 		"a param with no name":      {nil, []string{"SELECT 1", "--param", "=1"}, "", model.Usage},
 		"an empty param":            {nil, []string{"SELECT 1", "--param", ""}, "", model.Usage},
 		"a param given twice":       {nil, []string{"SELECT 1", "--param", "a=1", "--param", "a=2"}, "", model.Usage},
+		"a size guard of nothing":   {nil, []string{"SELECT 1", "--size-guard", "0"}, "", model.Usage},
+		"a copy from no rows":       {nil, []string{"SELECT 1", "--copy-threshold", "0"}, "", model.Usage},
 		"a file for standard input": {nil, []string{"SELECT 1", "--files-from", "list.txt"}, "", model.Usage},
 		"a refused statement":       {fmt.Errorf("run: %w", &model.QueryRefused{Msg: "no"}), []string{"SELECT 1"}, "project", model.Refused},
 		"rules that are not ready":  {fmt.Errorf("%w: a bundle", coreapi.ErrNotReady), []string{"SELECT 1"}, "project", model.NotReady},

@@ -23,7 +23,6 @@ const (
 	// names.
 	TranslationsDir = "translations"
 
-	rulesSchema      = "v3/rules.schema.json"
 	termsSchema      = "v3/terms.schema.json"
 	sourcesSchema    = "v3/sources.schema.json"
 	decisionsSchema  = "v3/decisions.schema.json"

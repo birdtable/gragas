@@ -13,7 +13,7 @@ import (
 // The queries that answer what a tag can be, each in the order its rows are
 // read.
 const (
-	placesQuery     = `SELECT place_id, shape, line, CAST(example AS VARCHAR) AS example, CAST(exempts AS VARCHAR) AS exempts, CAST("one" AS VARCHAR) AS "one" FROM places ORDER BY place_id`
+	placesQuery     = `SELECT place_id, shape, line, CAST(example AS VARCHAR) AS example, CAST(exempts AS VARCHAR) AS exempts, CAST("one" AS VARCHAR) AS "one", CAST(own_groups AS VARCHAR) AS own_groups FROM places ORDER BY place_id`
 	dimensionsQuery = `SELECT dimension_id, description, when_missing FROM dimensions ORDER BY dimension_id`
 	valuesQuery     = `SELECT tag_id, dimension_id, description, name FROM tags ORDER BY position NULLS LAST, tag_id`
 	impliesQuery    = `SELECT tag_id, related_tag_id FROM tag_relations ORDER BY tag_id, related_tag_id`
@@ -126,7 +126,7 @@ func oneNameATag(tags []model.VocabularyTag) error {
 }
 
 func readPlaces(ctx context.Context, rb port.Rulebook) ([]model.Place, error) {
-	rows, err := ask(ctx, rb, "places", placesQuery, "place_id", "shape", "line", "example", "exempts", "one")
+	rows, err := ask(ctx, rb, "places", placesQuery, "place_id", "shape", "line", "example", "exempts", "one", "own_groups")
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +134,7 @@ func readPlaces(ctx context.Context, rb port.Rulebook) ([]model.Place, error) {
 	for _, r := range rows {
 		// the tables hold a truth as a number or as a word, by their dialect
 		truth := func(cell string) bool { return cell == "true" || cell == "1" }
-		out = append(out, model.Place{ID: r[0], Shape: r[1], Line: r[2], Example: r[3], Exempts: truth(r[4]), One: truth(r[5])})
+		out = append(out, model.Place{ID: r[0], Shape: r[1], Line: r[2], Example: r[3], Exempts: truth(r[4]), One: truth(r[5]), OwnGroups: truth(r[6])})
 	}
 	return out, nil
 }

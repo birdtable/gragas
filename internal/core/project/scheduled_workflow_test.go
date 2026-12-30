@@ -135,3 +135,18 @@ func TestAWordsFileWhoseWorkflowsShareNoJobIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// TestAToolsFileStepWithNoPlaceForItsEntriesIsRefused: the step that writes a
+// job's tools file says where the entries go. Risk: a job that writes a tools
+// file naming no program. Planted failure: the place not looked for.
+func TestAToolsFileStepWithNoPlaceForItsEntriesIsRefused(t *testing.T) {
+	t.Parallel()
+	whole := repoText(t, "internal/host/assets/audit/ci_words.json")
+	planted := strings.Replace(whole, project.ToolsPlace, "", 1)
+	if planted == whole {
+		t.Fatal("the plant changed nothing")
+	}
+	if _, err := project.ParseWords([]byte(planted)); err == nil {
+		t.Error("taken")
+	}
+}

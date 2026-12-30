@@ -203,3 +203,41 @@ func TestCheckInAFolderSaysAToolThatAsksForALineIsNotServed(t *testing.T) {
 		t.Errorf("no line: check finds %+v, rows %+v", got.Findings, got.NotChecked)
 	}
 }
+
+// TestCheckInAFolderServesAToolTheReadersFileNames. Risk: check asks a build in
+// other folders than init did, or keeps refusing a tool that is served.
+func TestCheckInAFolderServesAToolTheReadersFileNames(t *testing.T) {
+	t.Parallel()
+	for from, want := range map[string]string{"project": "", "repository": "svc"} {
+		t.Run(from, func(t *testing.T) {
+			t.Parallel()
+			asked := []string{}
+			got, _, err := placedProject{
+				folder: "svc",
+				wrap:   func(_ *port.Ports, a *coreapi.ProjectAsk) { a.Readers.Folders = map[string]string{"standin": from} },
+				install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+					p := reads(w, root)
+					build := p.OnBuild
+					p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
+						asked = append(asked, in.Packages[0].Folder)
+						got, err := build(in)
+						got.Lines = []plugin.AddLine{{File: "app.cfg", At: "/extends", Form: plugin.LineFormString, Target: "./" + placedAt}}
+						return got, err
+					}
+					return p
+				},
+			}.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(asked) == 0 || slices.ContainsFunc(asked, func(f string) bool { return f != want }) {
+				t.Errorf("the build was asked in %q, want %q", asked, want)
+			}
+			for _, f := range got.Findings {
+				if strings.Contains(f.Msg, "is not served yet") {
+					t.Errorf("check refuses: %s", f.Msg)
+				}
+			}
+		})
+	}
+}

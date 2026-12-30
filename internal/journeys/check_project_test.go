@@ -116,12 +116,11 @@ func TestCheckBelowAPinJudgesTheProjectAgainstTheBook(t *testing.T) {
 
 // TestCheckOfAReleaseNotFetchedIsNotReadyWithTheCIOption: the built binary, run
 // in a project that pins a release the releases cache holds no copy of, with no
-// package installed. With --ci it ends not ready, exit 4. Without, it says first
-// that no rule was checked and exits 0, until a workflow of the project runs
-// gragas check without --ci: then it is not ready too, and names that line. Each
-// names the pin's version line and the one line that fetches the release, and
-// asks no source: this one's address has no host. Each screen is a golden at 80
-// columns.
+// package installed. With --ci it ends not ready, exit 4. Without, it exits 0,
+// until a workflow of the project runs gragas check without --ci: then it is not
+// ready too, and names that line. Each says that no rule was checked, names the
+// pin's version line and the one line that fetches the release, and asks no
+// source: this one's address has no host. Each screen is a golden at 80 columns.
 //
 // Risk: a check that fetches, a CI job that passes with nothing installed, or a
 // check that judged nothing and reads as one that found nothing.
@@ -141,7 +140,7 @@ func TestCheckOfAReleaseNotFetchedIsNotReadyWithTheCIOption(t *testing.T) {
 		says []string
 		not  string
 	}{
-		{"check-ci-not-installed-80", []string{"check", "--ci"}, 4, []string{"not ready", "rulebook not fetched"}, "no rule was checked"},
+		{"check-ci-not-installed-80", []string{"check", "--ci"}, 4, []string{"not ready", "no rule was checked: ", "rulebook not fetched"}, "no-build-installed"},
 		{"check-not-installed-80", []string{"check"}, 0, []string{"no rule was checked", "no-build-installed"}, "0 findings"},
 		{"check-not-installed-plain-ci-80", []string{"check"}, 4, []string{"not ready", "no rule was checked", plainFlow + ":6", "write gragas check --ci"}, "no-build-installed"},
 	} {

@@ -104,7 +104,8 @@ func repoJudged(ctx context.Context, open func() (port.History, error), a RepoAu
 func unjudgedKeys(rules map[string]string, released bool, must []string) []model.NotChecked {
 	var out []model.NotChecked
 	for _, k := range slices.Sorted(maps.Keys(rules)) {
-		if released && (k == audit.KeyInstalled || k == audit.KeyPlaced) {
+		// the baseline checks say under this key what they could not judge
+		if k == audit.KeyBaselines || released && (k == audit.KeyInstalled || k == audit.KeyPlaced) {
 			continue
 		}
 		if !slices.Contains(repoKeys(), k) {

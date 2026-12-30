@@ -65,6 +65,7 @@ func fires(t *testing.T, found []string, want string) {
 
 // TestACleanRegistryHolds is the control every plant below is read against.
 func TestACleanRegistryHolds(t *testing.T) {
+	t.Parallel()
 	if found := gate.Check(inputs(files())).Findings; len(found) != 0 {
 		t.Fatalf("the clean control fails: %q", found)
 	}
@@ -73,15 +74,19 @@ func TestACleanRegistryHolds(t *testing.T) {
 // TestAMissingOrEmptyRegistryFileFailsTheGate: the gate fails closed on each
 // file it reads, whether it is gone, blank or only comments (gates.plants.5).
 func TestAMissingOrEmptyRegistryFileFailsTheGate(t *testing.T) {
+	t.Parallel()
 	registry := []string{gate.Exemptions, gate.Crash, gate.Subsets, gate.Standins, gate.ClosureList}
 	for _, f := range registry {
 		t.Run(f+" missing", func(t *testing.T) {
+			t.Parallel()
 			fires(t, gate.Check(inputs(edit(files(), func(m map[string]string) { delete(m, f) }))).Findings, f+": is missing")
 		})
 		t.Run(f+" blank", func(t *testing.T) {
+			t.Parallel()
 			fires(t, gate.Check(inputs(edit(files(), func(m map[string]string) { m[f] = "\n  \n" }))).Findings, f+": holds nothing")
 		})
 		t.Run(f+" with no rows", func(t *testing.T) {
+			t.Parallel()
 			empty := "# only a comment\n"
 			if stem, ok := strings.CutSuffix(strings.TrimPrefix(f, "gate/"), ".json"); ok {
 				empty = `{"` + stem + `": []}`
@@ -91,6 +96,7 @@ func TestAMissingOrEmptyRegistryFileFailsTheGate(t *testing.T) {
 		})
 	}
 	t.Run("no schema check given", func(t *testing.T) {
+		t.Parallel()
 		in := inputs(files())
 		in.Validate = nil
 		fires(t, gate.Check(in).Findings, "no schema check was given")
@@ -100,6 +106,7 @@ func TestAMissingOrEmptyRegistryFileFailsTheGate(t *testing.T) {
 // TestTheSchemasProblemsAreTheFindings: what the schema says is wrong with a
 // file is reported under its name.
 func TestTheSchemasProblemsAreTheFindings(t *testing.T) {
+	t.Parallel()
 	in := inputs(files())
 	in.Validate = func(schema string, _ any) []string {
 		if schema == "exemptions" {
@@ -113,6 +120,7 @@ func TestTheSchemasProblemsAreTheFindings(t *testing.T) {
 // TestTheClosureListOnlyFalls: a module linked and not listed fails, a module
 // listed and not linked fails, and a closure that was not read fails.
 func TestTheClosureListOnlyFalls(t *testing.T) {
+	t.Parallel()
 	in := inputs(files())
 	in.Closure = []string{"example.org/one", "example.org/two", "example.org/three"}
 	fires(t, gate.Check(in).Findings, "links example.org/three, which the declared closure does not list")
@@ -123,6 +131,7 @@ func TestTheClosureListOnlyFalls(t *testing.T) {
 }
 
 func TestTheTwoWaysAnInputFailsReadDifferently(t *testing.T) {
+	t.Parallel()
 	if gate.ErrMissing.Error() == gate.ErrEmpty.Error() {
 		t.Error("the two ways an input fails read the same")
 	}
@@ -133,6 +142,7 @@ func TestTheTwoWaysAnInputFailsReadDifferently(t *testing.T) {
 // subset only with one (arch.layers.13); a subset listed twice
 // fails too.
 func TestASubsetStandsOnADecisionRecord(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		claim, json, want string
 	}{
@@ -142,6 +152,7 @@ func TestASubsetStandsOnADecisionRecord(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.claim, func(t *testing.T) {
+			t.Parallel()
 			fires(t, gate.Check(inputs(edit(files(), func(m map[string]string) { m[gate.Subsets] = c.json }))).Findings, c.want)
 		})
 	}
@@ -151,6 +162,7 @@ func TestASubsetStandsOnADecisionRecord(t *testing.T) {
 // the base's stands on a decision record the base does not hold, and a row
 // the base has cannot go; a narrower row, a new row and no base pass.
 func TestTheSubsetListOnlyShrinksAgainstTheBase(t *testing.T) {
+	t.Parallel()
 	const base = `{"subsets": [{"name": "a", "decision": "A61", "forbidden": ["x", "y"], "no_embeds": true, "allowed": [{"package": "p", "decision": "A61"}]}]}`
 	cases := []struct {
 		claim, head, want string
@@ -173,12 +185,14 @@ func TestTheSubsetListOnlyShrinksAgainstTheBase(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.claim, func(t *testing.T) {
+			t.Parallel()
 			in := inputs(edit(files(), func(m map[string]string) { m[gate.Subsets] = c.head }))
 			in.Base = baseOf(gate.ReasonsDir + "/A61.md")
 			fires(t, gate.Check(in).Findings, c.want)
 		})
 	}
 	t.Run("a widening on a decision new against the base passes", func(t *testing.T) {
+		t.Parallel()
 		in := inputs(edit(files(), func(m map[string]string) {
 			m[gate.Subsets] = cases[0].head
 			m[gate.ReasonsDir+"/A99.md"] = "# A99\n"
@@ -195,6 +209,7 @@ func TestTheSubsetListOnlyShrinksAgainstTheBase(t *testing.T) {
 		}
 	})
 	t.Run("a narrower row and a new row pass", func(t *testing.T) {
+		t.Parallel()
 		in := inputs(edit(files(), func(m map[string]string) {
 			m[gate.Subsets] = `{"subsets": [{"name": "a", "decision": "A61", "forbidden": ["x", "y", "z"], "no_embeds": true}, {"name": "c", "decision": "A61", "forbidden": ["x"]}]}`
 		}))
@@ -204,6 +219,7 @@ func TestTheSubsetListOnlyShrinksAgainstTheBase(t *testing.T) {
 		}
 	})
 	t.Run("a base that cannot be read fails", func(t *testing.T) {
+		t.Parallel()
 		in := inputs(files())
 		in.Base = func(string) ([]byte, error) { return nil, fs.ErrPermission }
 		fires(t, gate.Check(in).Findings, "the base's list could not be read")
@@ -213,6 +229,7 @@ func TestTheSubsetListOnlyShrinksAgainstTheBase(t *testing.T) {
 // TestADroppedMarkerWidensTheSubset: a TypeScript row that no longer
 // searches for a marker the base's row does lets more in.
 func TestADroppedMarkerWidensTheSubset(t *testing.T) {
+	t.Parallel()
 	in := inputs(edit(files(), func(m map[string]string) {
 		m[gate.Subsets] = `{"subsets": [{"name": "a", "decision": "A61", "forbidden": ["x"]}]}`
 	}))
@@ -233,6 +250,7 @@ func TestADroppedMarkerWidensTheSubset(t *testing.T) {
 // to, so each change of what a row builds is a widening, on a decision the
 // base does not hold.
 func TestARowThatBuildsAnotherThingWidensTheSubset(t *testing.T) {
+	t.Parallel()
 	const goRow = `{"name": "a", "build": "go", "entry": "./cmd/one", "decision": "A61", "forbidden": ["x"], "no_embeds": true}`
 	const tsRow = `{"name": "b", "build": "ts", "package": "element", "decision": "A61", "forbidden": ["x"]}`
 	base := `{"subsets": [` + goRow + `, ` + tsRow + `]}`
@@ -245,6 +263,7 @@ func TestARowThatBuildsAnotherThingWidensTheSubset(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.claim, func(t *testing.T) {
+			t.Parallel()
 			head := strings.Replace(base, c.from, c.to, 1)
 			if head == base {
 				t.Fatalf("the plant changed nothing")
@@ -263,6 +282,7 @@ func TestARowThatBuildsAnotherThingWidensTheSubset(t *testing.T) {
 		})
 	}
 	t.Run("the same rows pass", func(t *testing.T) {
+		t.Parallel()
 		in := inputs(edit(files(), func(m map[string]string) { m[gate.Subsets] = base }))
 		in.Base = func(p string) ([]byte, error) {
 			if p == gate.Subsets {
@@ -285,6 +305,7 @@ func TestARowThatBuildsAnotherThingWidensTheSubset(t *testing.T) {
 // listing, and a53 is held to no file. The plant
 // reads as such a file system does: any case of a name opens the file.
 func TestADecisionIsFoundByItsExactName(t *testing.T) {
+	t.Parallel()
 	m := edit(files(), func(m map[string]string) {
 		m[gate.Subsets] = `{"subsets": [{"name": "element", "decision": "a61"}]}`
 	})
@@ -293,6 +314,7 @@ func TestADecisionIsFoundByItsExactName(t *testing.T) {
 	in.Read = func(p string) ([]byte, error) { return read(strings.Replace(p, "/a61.md", "/A61.md", 1)) }
 	fires(t, gate.Check(in).Findings, "element names the decision a61, and docs/reasons holds no file named a61.md")
 	t.Run("the control, its exact name", func(t *testing.T) {
+		t.Parallel()
 		in := inputs(edit(m, func(m map[string]string) { m[gate.Subsets] = `{"subsets": [{"name": "element", "decision": "A61"}]}` }))
 		if found := gate.Check(in).Findings; len(found) != 0 {
 			t.Errorf("the record by its exact name failed: %q", found)
@@ -304,6 +326,7 @@ func TestADecisionIsFoundByItsExactName(t *testing.T) {
 // none holds nothing, and the gate says so on a report line rather than in
 // silence.
 func TestABaseWithNoListIsAReportLine(t *testing.T) {
+	t.Parallel()
 	in := inputs(files())
 	in.Base = func(string) ([]byte, error) { return nil, nil }
 	rep := gate.Check(in)
@@ -330,6 +353,7 @@ func asJSON(t *testing.T, doc string) string {
 // reads well, and asJSON makes the file of them. A base that holds them in
 // gate/shared.yaml alone is held to the same.
 func TestTheSharedRowsOnlyShrinkAgainstTheBase(t *testing.T) {
+	t.Parallel()
 	const base = `shared:
   - capability: lock
     owner: internal/host/fs
@@ -355,7 +379,7 @@ func TestTheSharedRowsOnlyShrinkAgainstTheBase(t *testing.T) {
 `
 	with := func(old, now string) string {
 		if !strings.Contains(base, old) {
-			t.Fatalf("the base holds no %q", old)
+			t.Errorf("the base holds no %q", old)
 		}
 		return strings.Replace(base, old, now, 1)
 	}
@@ -377,10 +401,11 @@ func TestTheSharedRowsOnlyShrinkAgainstTheBase(t *testing.T) {
 		{"a widening on a decision no record has", with("sums alone\"}\n", "sums alone\"}\n      - {package: internal/x, why: \"sums as well\", decision: A7}\n"), "docs/reasons holds no file named A7.md"},
 		{"a widening on a decision the base holds", with("sums alone\"}\n", "sums alone\"}\n      - {package: internal/x, why: \"sums as well\", decision: A61}\n"), "on the decision A61, which the base already holds"},
 	}
+	baseJSON := asJSON(t, base)
 	baseOf := func(p string) ([]byte, error) {
 		switch p {
 		case gate.Shared:
-			return []byte(asJSON(t, base)), nil
+			return []byte(baseJSON), nil
 		case gate.ReasonsDir + "/A61.md":
 			return []byte("# A61\n"), nil
 		}
@@ -395,34 +420,43 @@ func TestTheSharedRowsOnlyShrinkAgainstTheBase(t *testing.T) {
 		}
 		return baseOf(p)
 	}
-	runTo := func(baseOf func(string) ([]byte, error), head string, more map[string]string) []string {
+	runTo := func(t *testing.T, baseOf func(string) ([]byte, error), head string, more map[string]string) []string {
+		t.Helper()
+		doc := asJSON(t, head)
 		in := inputs(edit(files(), func(m map[string]string) {
-			m[gate.Shared] = asJSON(t, head)
+			m[gate.Shared] = doc
 			maps.Copy(m, more)
 		}))
 		in.Base = baseOf
 		return gate.Check(in).Findings
 	}
-	run := func(head string, more map[string]string) []string { return runTo(baseOf, head, more) }
+	run := func(t *testing.T, head string, more map[string]string) []string {
+		t.Helper()
+		return runTo(t, baseOf, head, more)
+	}
 	for _, c := range cases {
 		t.Run(c.claim, func(t *testing.T) {
-			fires(t, run(c.head, nil), c.want)
+			t.Parallel()
+			fires(t, run(t, c.head, nil), c.want)
 		})
 		t.Run(c.claim+", to a base in YAML", func(t *testing.T) {
-			fires(t, runTo(oldBaseOf, c.head, nil), c.want)
+			t.Parallel()
+			fires(t, runTo(t, oldBaseOf, c.head, nil), c.want)
 		})
 	}
 	t.Run("the base's own file passes", func(t *testing.T) {
-		if found := run(base, nil); len(found) != 0 {
+		t.Parallel()
+		if found := run(t, base, nil); len(found) != 0 {
 			t.Errorf("the same file failed: %q", found)
 		}
-		if found := runTo(oldBaseOf, base, nil); len(found) != 0 {
+		if found := runTo(t, oldBaseOf, base, nil); len(found) != 0 {
 			t.Errorf("the rows of a base in YAML, written as JSON, failed: %q", found)
 		}
 	})
 	t.Run("a row added and a primitive added pass", func(t *testing.T) {
+		t.Parallel()
 		head := with("      - call: crypto/sha256.Sum256\n", "      - call: crypto/sha256.Sum256\n      - call: crypto/sha256.Sum224\n") + "  - capability: sort\n    owner: internal/sorts\n    status: local\n"
-		if found := run(head, nil); len(found) != 0 {
+		if found := run(t, head, nil); len(found) != 0 {
 			t.Errorf("a row and a primitive added failed: %q", found)
 		}
 	})
@@ -439,6 +473,7 @@ func TestTheSharedRowsOnlyShrinkAgainstTheBase(t *testing.T) {
 		{"an until that named an issue, put in words, passes", numbered, base},
 	} {
 		t.Run(c.claim, func(t *testing.T) {
+			t.Parallel()
 			in := inputs(edit(files(), func(m map[string]string) { m[gate.Shared] = asJSON(t, c.head) }))
 			in.Base = func(p string) ([]byte, error) {
 				if p == gate.Shared {
@@ -461,6 +496,7 @@ func TestTheSharedRowsOnlyShrinkAgainstTheBase(t *testing.T) {
 		{"a reprieve's number moved to another number", strings.Replace(numbered, "#1751", "#1752", 1), "the row atomic-write spares its test files until #1752, where the base's reprieve ends on #1751, and names no decision"},
 	} {
 		t.Run(c.claim, func(t *testing.T) {
+			t.Parallel()
 			in := inputs(edit(files(), func(m map[string]string) { m[gate.Shared] = asJSON(t, c.head) }))
 			in.Base = func(p string) ([]byte, error) {
 				if p == gate.Shared {
@@ -472,8 +508,9 @@ func TestTheSharedRowsOnlyShrinkAgainstTheBase(t *testing.T) {
 		})
 	}
 	t.Run("a row removed on a new decision passes", func(t *testing.T) {
+		t.Parallel()
 		head := with("  - capability: digest\n", "  - capability: digestx\n") + "removed:\n  - {capability: digest, decision: A99, why: \"renamed to digestx\"}\n"
-		if found := run(head, map[string]string{gate.ReasonsDir + "/A99.md": "# A99\n"}); len(found) != 0 {
+		if found := run(t, head, map[string]string{gate.ReasonsDir + "/A99.md": "# A99\n"}); len(found) != 0 {
 			t.Errorf("a rename on a new decision failed: %q", found)
 		}
 	})
@@ -483,35 +520,41 @@ func TestTheSharedRowsOnlyShrinkAgainstTheBase(t *testing.T) {
 	// same keys through layers --check.
 	newDecision := map[string]string{gate.ReasonsDir + "/A99.md": "# A99\n"}
 	t.Run("a row's decision lets a primitive be dropped", func(t *testing.T) {
+		t.Parallel()
 		head := strings.Replace(with("      - call: crypto/sha256.Sum256\n", ""), "    status: local", "    status: local\n    decision: A99", 1)
-		if found := run(head, newDecision); len(found) != 0 {
+		if found := run(t, head, newDecision); len(found) != 0 {
 			t.Errorf("a primitive dropped on the row's decision failed: %q", found)
 		}
 	})
 	t.Run("a tests reprieve's decision lets it end on another wait", func(t *testing.T) {
+		t.Parallel()
 		head := with("      until: \"the raw calls move onto the helper\"\n", "      until: \"a helper is written one day\"\n      decision: A99\n")
-		if found := run(head, newDecision); len(found) != 0 {
+		if found := run(t, head, newDecision); len(found) != 0 {
 			t.Errorf("a reprieve moved on its own decision failed: %q", found)
 		}
 	})
 	t.Run("a narrower file passes", func(t *testing.T) {
+		t.Parallel()
 		head := with("    allow:\n      - {package: internal/journeys, why: \"sums alone\"}\n", "")
-		if found := run(head, nil); len(found) != 0 {
+		if found := run(t, head, nil); len(found) != 0 {
 			t.Errorf("a narrower file failed: %q", found)
 		}
 	})
 	t.Run("a widening on a new decision passes", func(t *testing.T) {
+		t.Parallel()
 		head := with("sums alone\"}\n", "sums alone\"}\n      - {package: internal/x, why: \"sums as well\", decision: A99}\n")
-		if found := run(head, map[string]string{gate.ReasonsDir + "/A99.md": "# A99\n"}); len(found) != 0 {
+		if found := run(t, head, map[string]string{gate.ReasonsDir + "/A99.md": "# A99\n"}); len(found) != 0 {
 			t.Errorf("a widening on a new decision failed: %q", found)
 		}
 	})
 	t.Run("a base that cannot be read fails", func(t *testing.T) {
+		t.Parallel()
 		in := inputs(files())
 		in.Base = func(string) ([]byte, error) { return nil, fs.ErrPermission }
 		fires(t, gate.Check(in).Findings, "gate/shared.json: the base's file could not be read")
 	})
 	t.Run("a base whose YAML file cannot be read fails", func(t *testing.T) {
+		t.Parallel()
 		in := inputs(files())
 		in.Base = func(p string) ([]byte, error) {
 			if p == "gate/shared.yaml" {

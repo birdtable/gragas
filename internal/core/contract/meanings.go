@@ -70,18 +70,7 @@ func fieldMeanings() map[string]map[string]string {
 			"renderings[].omissions": "accepted omissions", "renderings[].omissions[].what": "what was left out",
 			"renderings[].omissions[].plan": "the plan that was accepted", "renderings[].omissions[].who": "who accepted", "renderings[].omissions[].when": "when",
 		},
-		"entity-rule": {
-			"id": "the rule's frozen id", "aliases": "its earlier ids", "statement": "the rule in one sentence", "reasoning": "why the rule holds",
-			"reasoning_decision": "the decision the reasoning names", "pros": "what speaks for it", "cons": "what speaks against it",
-			"status": "proposed, trial, active or retired", "strength": "must, should or may", "scope": "where the rule applies",
-			"scope.parts": "the parts it applies to", "scope.kinds": "the kinds of code it applies to",
-			"exemptions": "where it does not apply", "exemptions[].kind": "what kind of exemption", "exemptions[].path": "the paths exempted", "exemptions[].reason": "why",
-			"owner": "who answers for the rule", "review_by": "when it is to be reviewed", "zero_by": "when a planned rule is to be enforced",
-			"sources": "what it rests on", "origin": "authored, imported or migrated", "relations": "how it relates to other rules",
-			"replaced_by": "the rule that replaces it", "translations": "the rule's words in other languages",
-			"pairs": "the good and bad examples", "pairs[].number": "the pair's number", "pairs[].target_type": "the type of file it shows",
-			"pairs[].good": "the example that follows the rule", "pairs[].bad": "the example that breaks it",
-		},
+		"entity-rule": ruleMeanings(),
 		"entity-rulebook": {
 			"settings":                       "what the rulebook sets for the projects it judges, over gragas's own values",
 			"settings.size_guard_tokens":     "the size guard of an answer, in tokens",
@@ -119,5 +108,21 @@ func fieldMeanings() map[string]map[string]string {
 			"tool": "the tool", "version": "the version of the file's shape", "sets": "the upstream presets", "sets[].preset": "a preset's name",
 			"sets[].entries": "the entry keys it held at the pin", "observed": "every entry key the upstream config holds now",
 		},
+	}
+}
+
+// ruleMeanings are the meanings of the fields of a rule.
+func ruleMeanings() map[string]string {
+	return map[string]string{
+		"id": "the rule's frozen id", "aliases": "its earlier ids", "anchor": "the section of a guide the rule stands in", "statement": "the rule in one sentence", "reasoning": "why the rule holds",
+		"reasoning_decision": "the decision the reasoning names", "pros": "what speaks for it", "cons": "what speaks against it",
+		"status": "proposed, trial, active or retired", "strength": "must, should or may", "scope": "where the rule applies",
+		"scope.parts": "the parts it applies to", "scope.kinds": "the kinds of code it applies to",
+		"exemptions": "where it does not apply", "exemptions[].kind": "what kind of exemption", "exemptions[].path": "the paths exempted", "exemptions[].reason": "why",
+		"owner": "who answers for the rule", "review_by": "when it is to be reviewed", "zero_by": "when a planned rule is to be enforced",
+		"sources": "what it rests on", "origin": "authored, imported or migrated", "relations": "how it relates to other rules",
+		"replaced_by": "the rule that replaces it", "translations": "the rule's words in other languages",
+		"pairs": "the good and bad examples", "pairs[].number": "the pair's number", "pairs[].target_type": "the type of file it shows",
+		"pairs[].good": "the example that follows the rule", "pairs[].bad": "the example that breaks it",
 	}
 }

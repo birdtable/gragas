@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -189,7 +190,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	// the bundle carries what was derived for it, as the writer requires
 	plan.Bundle.Derived, plan.Bundle.Gaps, plan.Bundle.Bump = true, nil, got.Bumped.Level.String()
 	plan.Bundle.Changelog, plan.Bundle.RuleMaps = got.Changelog, got.RuleMaps
-	plan.Refused = append(refusedOf(plan, got), versionRefusals(rep, plan)...)
+	plan.Refused = slices.Concat(refusedOf(plan, got), versionRefusals(rep, plan), noteRefusals(plan))
 	plan.LeftOut = len(aged.stale)
 	plan.Unproven = unproven(plan.Bundle, aged)
 	plan.said = append(byWords(told(plan.Bundle, aged, got.Bumped, expected)), notes...)
@@ -255,14 +256,29 @@ func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model
 }
 
 // refusedOf is what the release is refused over: what the derivation refuses,
-// what the bundle's checker code is refused over, and each entry conflict of the
-// book, open or settled.
+// what the bundle's checker code is refused over, and each open entry conflict of
+// the book. One a decision settles passes: the release holds the decision, and a
+// project takes the winner from it.
 func refusedOf(plan ReleasePlan, got release.Derived) []model.BundleRefusal {
 	out := slices.Concat(got.Refusals, plan.Bundle.Refusals)
 	for _, c := range plan.Bundle.Chain.Conflicts {
-		out = append(out, link.ConflictRefusal(c, plan.Version))
+		if c.Open() {
+			out = append(out, link.ConflictRefusal(c))
+		}
 	}
 	return out
+}
+
+// noteRefusals is the refusal of an empty note on a release that is not the
+// first: a note of blanks takes the place of the proposed one and says nothing.
+func noteRefusals(plan ReleasePlan) []model.BundleRefusal {
+	if plan.First || strings.TrimSpace(plan.Changelog.Note) != "" {
+		return nil
+	}
+	return []model.BundleRefusal{{
+		Subject: "release " + plan.Version,
+		Why:     "its note is empty: write what the release changes, or give no note and take the proposed one",
+	}}
 }
 
 // versionRefusals is the refusal of a rulebook that declares a version which is

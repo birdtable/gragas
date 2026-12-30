@@ -36,10 +36,11 @@ func judged(p release.Package, files map[string]string) error {
 	return p.Holds(slices.Sorted(maps.Keys(files)), func(at string) ([]byte, error) { return []byte(files[at]), nil })
 }
 
-// TestAReleaseWritesItsPackageFilesWhole: package.json holds four keys and
-// .gitattributes one line, byte for byte, and the judge takes a release with
-// both.
-// Risk: a key an installer acts on, or a line end changed at a checkout.
+// TestAReleaseWritesItsPackageFilesWhole: package.json holds four keys,
+// .gitattributes and go.mod one line each, byte for byte, and the judge takes a
+// release with all three.
+// Risk: a key an installer acts on, a line end changed at a checkout, or a Go
+// project that takes the installed release's folders as its own packages.
 func TestAReleaseWritesItsPackageFilesWhole(t *testing.T) {
 	t.Parallel()
 	files := asPackage(t, releaseFiles(), name)
@@ -49,6 +50,9 @@ func TestAReleaseWritesItsPackageFilesWhole(t *testing.T) {
 	}
 	if got := files[release.AttributesFile]; got != "* -text\n" {
 		t.Errorf(".gitattributes = %q; want one line", got)
+	}
+	if got := files["go.mod"]; got != "module gragas.invalid/release\n" {
+		t.Errorf("go.mod = %q; want the one module line", got)
 	}
 	if err := judged(housed(), files); err != nil {
 		t.Errorf("Holds = %v; want the release taken", err)
@@ -141,6 +145,10 @@ func TestAFinishedTreeIsHeldToThePackageFilesOfItsRelease(t *testing.T) {
 		"a second .gitattributes":     {map[string]string{"go/.gitattributes": "* -text\n"}, "go/.gitattributes"},
 		"one in capital letters":      {map[string]string{".GITATTRIBUTES": "* -text\n"}, ".GITATTRIBUTES"},
 		"a second package.json":       {map[string]string{"Package.json": "{}"}, "Package.json"},
+		"no go.mod":                   {map[string]string{"go.mod": ""}, "no go.mod"},
+		"another go.mod text":         {map[string]string{"go.mod": "module gragas.invalid/release\n\ngo 1.27\n"}, "go.mod is not"},
+		"a go.mod in capital letters": {map[string]string{"Go.mod": "module gragas.invalid/release\n"}, "Go.mod"},
+		"a go.mod below":              {map[string]string{"go/go.mod": "module other\n"}, ""},
 		"no JSON":                     {pkg("name: x\n"), "bad syntax"},
 		"a list":                      {pkg("[]"), "not one object"},
 		"two objects":                 {pkg("{" + four + "}{}"), "bad syntax"},

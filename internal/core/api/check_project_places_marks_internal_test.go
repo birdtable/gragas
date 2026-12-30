@@ -79,6 +79,8 @@ func TestInitSaysWhatShowsAPlaceAndTheLineThatNamesIt(t *testing.T) {
 				book.Rules[0].Bindings[0].ShownBy = c.marks
 			}
 			got := markLines(book, model.Pin{Tags: []string{"part:web"}, Places: c.named}, func() markLook { return c.look })
+			// each of these releases has marks, so check asks too
+			c.want = append(c.want, "gragas check asks for a place once the project has something that it is for")
 			if !slices.Equal(got, c.want) {
 				t.Errorf("lines\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(c.want, "\n"))
 			}

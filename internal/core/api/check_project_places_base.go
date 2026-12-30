@@ -182,6 +182,8 @@ func filesUnder(tracked audit.TrackedFiles, folder string) ([]string, bool) {
 // that no live waiver of the pin's file clears on the day today, and with none
 // in force the line that says so.
 func placeWeaker(l project.Loaded, rules baseRules, at weakened, today string, out model.ProjectCheck) model.ProjectCheck {
+	// a group's name is the project's text
+	label := model.Shown(maskName(rules.list, at.label))
 	var held []string
 	var from string
 	for _, r := range rules.book.Rules {
@@ -197,7 +199,7 @@ func placeWeaker(l project.Loaded, rules baseRules, at weakened, today string, o
 	case from == "":
 		return out
 	case len(held) == 0:
-		out.NotChecked = append(out.NotChecked, wentOut("the place "+at.label, from, "weakened"))
+		out.NotChecked = append(out.NotChecked, wentOut("the place "+label, from, "weakened"))
 		return out
 	}
 	pin := strings.TrimPrefix(l.PinPath, l.Folder+"/")
@@ -205,12 +207,12 @@ func placeWeaker(l project.Loaded, rules baseRules, at weakened, today string, o
 		// a skip that names the pin clears it, none of a folder
 		// above it
 		if project.SkippedAt(l.Pin.Skips, model.RuleID(id), pin, today) {
-			out.Exempt = append(out.Exempt, "place "+at.label+": "+id+": weaker than at the merge base, and a skip that names "+l.PinPath+" clears it")
+			out.Exempt = append(out.Exempt, "place "+label+": "+id+": weaker than at the merge base, and a skip that names "+l.PinPath+" clears it")
 			continue
 		}
-		out.Findings = append(out.Findings, ruleFinding(id, gateFinding(model.GateTrackedFiles, "place "+at.label, l.PinPath, 0,
-			id+" (place "+at.label+"): weaker than at the merge base: "+model.Shown(maskName(rules.list, at.lost)),
-			"name "+at.label+" in "+l.PinPath+" as the merge base has it, or, where a person agreed to it, record why with gragas waive "+id+" --path "+pin)))
+		out.Findings = append(out.Findings, ruleFinding(id, gateFinding(model.GateTrackedFiles, "place "+label, l.PinPath, 0,
+			id+" (place "+label+"): weaker than at the merge base: "+model.Shown(maskName(rules.list, at.lost)),
+			"name "+label+" in "+l.PinPath+" as the merge base has it, or, where a person agreed to it, record why with gragas waive "+id+" --path "+pin)))
 	}
 	return out
 }

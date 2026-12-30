@@ -108,9 +108,10 @@ func otherTools(was, now model.Book, wasIn, nowIn []project.Scope) []string {
 	})
 }
 
-// owesRecord says whether the record of weaker lines is not there, or does not
-// name a tool from places that upgrade can compare. A record that does not read
-// is left to check.
+// owesRecord says whether the record of weaker lines is not there, does not
+// name a tool from places that upgrade can compare, or does not mark the
+// comments of one that a comment silences. A record that does not read is left
+// to check.
 func (r upgradeRead) owesRecord(from pinnedRelease) bool {
 	file := path.Join(r.l.Folder, weakerRecordPath)
 	data, there, why, err := readPlaced(r.p.Tree, r.l.Root, file)
@@ -129,6 +130,7 @@ func (r upgradeRead) owesRecord(from pinnedRelease) bool {
 		return !there
 	}
 	return slices.ContainsFunc(places.tools(), func(tool string) bool {
-		return !slices.Contains(record.Tools, tool) && places.recordable(tool)
+		return !slices.Contains(record.Tools, tool) && places.recordable(tool) ||
+			!slices.Contains(record.CommentTools, tool) && commented(r.ask.Readers.Rows, tool)
 	})
 }

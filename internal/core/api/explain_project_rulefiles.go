@@ -78,7 +78,7 @@ func (r *projectRead) ruleFileEntries(row *model.ProjectTool, book model.Book, t
 			o.Word, o.Reason = said.word, said.reason
 		}
 		seen := r.observed(row.Tool, target, o)
-		r.sayMasked(&seen, tracked, base, o.Key, got.Entries)
+		r.sayMasked(&seen, tracked, base, o.Key, got.Entries, nil)
 		row.Observations = append(row.Observations, seen)
 	}
 }
@@ -159,7 +159,9 @@ func checkedWords(book model.Book, tool string, target model.TargetType, sides h
 	if sides.want.Uncompared != "" {
 		return out
 	}
-	for _, h := range link.HeldAgainst(entries, sides.want.Entries, sides.got.Entries) {
+	// what takes files away is said with the entry, and judged by check
+	runs, _ := setAside(bound, sides.want.Entries, sides.got.Entries)
+	for _, h := range link.HeldAgainst(entries, sides.want.Entries, runs) {
 		if at := slices.IndexFunc(bound, func(b boundEntry) bool { return b.Key == h.Key }); at >= 0 {
 			out[h.Key] = wordOfHeld(h, bound[at].On, sides.got)
 		}
@@ -190,15 +192,20 @@ func wordOfHeld(h link.Held, on bool, got toolConfig) checkedWord {
 	return checkedWord{reason: missing}
 }
 
+// releaseNames are the names of the release's preset of m: what it places,
+// else what it builds.
+func releaseNames(m plugin.Tool) []string {
+	if len(m.Place) == 0 && m.Build != nil {
+		return m.Build.Names
+	}
+	return m.Place
+}
+
 // releaseFilesOf are the files of the release got that the tool of m is held
 // to, by the name each is placed under, and why one was not read.
 func releaseFilesOf(tree port.Tree, got release.Fetched, m plugin.Tool) (files map[string][]byte, unlisted map[string]string) {
 	files, unlisted = map[string][]byte{}, map[string]string{}
-	names := m.Place
-	if len(names) == 0 && m.Build != nil {
-		names = m.Build.Names
-	}
-	for _, name := range names {
+	for _, name := range releaseNames(m) {
 		data, err := listedFile(tree, got, path.Join(presetsDir, m.Tool, name), "it is not compared")
 		if err != nil {
 			unlisted[name] = err.Error()

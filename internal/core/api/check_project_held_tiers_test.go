@@ -59,7 +59,7 @@ func heldUnderParts(t *testing.T, parts []string, files map[string]string, bound
 	files[".husky/pre-push"] = "task pre-push\nmake tiers\n"
 	files[checksFile] = jsonLine(`{"format":1,"checks":[` + strings.Join(entries, ",") + `]}`)
 	w := tableWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 	concern := func(slug string) model.Concern {
 		return model.Concern{Slug: slug, Name: strings.ToUpper(slug[:1]) + slug[1:]}
 	}

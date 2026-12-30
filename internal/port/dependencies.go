@@ -20,4 +20,16 @@ type Dependencies interface {
 	// error that names the file; it is never skipped, and no rows come with
 	// it. The rows are the caller's to change.
 	Read(root model.Root, path string) ([]model.Dependency, error)
+	// Requires answers what the manifest of those bytes requires, whichever
+	// tree or commit they are from: path is what it is called, and nothing at
+	// it is opened. It is false, with no error, for a path that is no manifest
+	// of the adapter's ecosystem. Every name Read answers for the same bytes
+	// is a requirement's Name. A manifest that cannot be read whole, is over
+	// the size Read takes, or requires what has not the form of a name in its
+	// ecosystem, is an error and no manifest; its own name, where it has not
+	// that form, is answered as none. The error is a
+	// *model.ManifestNotRead that nothing wraps: it names the path and, where
+	// there is one, the line, and never any text of the file, for that may
+	// hold a private name or a login.
+	Requires(path string, data []byte) (model.DependencyManifest, bool, error)
 }
