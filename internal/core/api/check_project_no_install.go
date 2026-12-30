@@ -2,6 +2,8 @@ package coreapi
 
 import (
 	"errors"
+	"io/fs"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -9,7 +11,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -104,8 +105,12 @@ func calledAt(plain []model.WiringPlain) []string {
 // run line starts a file of one in CI (starts). A tool with nothing on is asked
 // for no such line, so it owes no build where gragas could tell that no CI file
 // starts one (ciTools.startsNone). A project that installs none has nothing to
-// mend, and nothing is said of it first.
+// mend, and nothing is said of it first. With no such finding nothing is asked:
+// starts may read every file git tracks.
 func heldInstall(ask ProjectAsk, l project.Loaded, inPlay []audit.Binding, unread []string, starts func(tool string) bool, out model.ProjectCheck) model.ProjectCheck {
+	if !slices.ContainsFunc(out.Findings, nothingInstalled) {
+		return out
+	}
 	owed := slices.ContainsFunc(project.Rulebooks(l.Root, l.Pin, l.Records.Lock), func(at model.ProjectRelease) bool { return at.Package != "" })
 	for _, tool := range unread {
 		owed = owed || countOf(inPlay, tool) > 0
@@ -113,7 +118,7 @@ func heldInstall(ask ProjectAsk, l project.Loaded, inPlay []audit.Binding, unrea
 	owed = owed || slices.ContainsFunc(toolsInPlay(inPlay), starts)
 	fails, said := ask.absent(owed)
 	for i, f := range out.Findings {
-		if f.Kind != model.GateNoBuildInstalled && f.Kind != model.GatePackageNotThere {
+		if !nothingInstalled(f) {
 			continue
 		}
 		out.Findings[i].Advisory = !fails
@@ -124,22 +129,56 @@ func heldInstall(ask ProjectAsk, l project.Loaded, inPlay []audit.Binding, unrea
 	return out
 }
 
+// nothingInstalled is whether f says that no build, or no package, is there.
+func nothingInstalled(f model.GateFinding) bool {
+	return f.Kind == model.GateNoBuildInstalled || f.Kind == model.GatePackageNotThere
+}
+
 // startsNone says that tool, whose run line starts a file of the installed
 // release, needs no copy there: gragas counted nothing of it on (off, which holds
-// no refused build and no plugin that did not open), and no CI file starts the
-// line of any manifest of it, those by ships and the one opened. Where gragas
-// cannot tell, a line it cannot fill among them, the copy is needed: a step after
-// this check would start one that nothing held to the lock.
-func (c ciTools) startsNone(in wiredProject, by installedRead, tool string) bool {
+// no refused build and no plugin that did not open), no CI file starts the line
+// of any manifest of it, those by ships and the one opened, and no file of the
+// project may name the file that line starts (mayName). Where gragas cannot tell,
+// a line it cannot fill among them, the copy is needed: a step after this check
+// would start one that nothing held to the lock.
+func (c ciTools) startsNone(in wiredProject, by installedRead, tool string, tracked func() audit.TrackedFiles) bool {
 	if !c.off[tool] {
 		return false
 	}
 	shipped, _ := by.release.manifestsOf(tool) // with one refused nothing was placed, and off is empty
-	return !slices.ContainsFunc(append(shipped, by.opened[tool]), func(m plugin.Tool) bool {
+	var starts []string
+	for _, m := range append(shipped, by.opened[tool]) {
 		if !takesTable(m) {
-			return false
+			continue
 		}
 		command, _ := commandInCI(tool, m, c.words, asIs)
-		return !seePlaces(in, in.ask.Tiers.table.Wired[string(model.WiringCI)], c.lineOf(in, m, command)).nowhere()
+		line := c.lineOf(in, m, command)
+		if !seePlaces(in, in.ask.Tiers.table.Wired[string(model.WiringCI)], line).nowhere() {
+			return false
+		}
+		starts = append(starts, line.Start)
+	}
+	return !mayName(in.repo, tracked(), by.at, starts)
+}
+
+// mayName says that a file git tracks holds the last name of one of starts as
+// text, or that gragas cannot tell. The calls it follows are not all there are: a
+// program, a hook manager or another repository's action starts a file by a call
+// that only that program's own files hold. So the name is looked for in every
+// file, whatever the file is, the workflows too, for a path may be shorter after
+// a change of folder. lock is not looked in: it lists the release's files. gragas
+// cannot tell without the list, with a submodule, whose files it does not hold,
+// and with a file it cannot read whole, a link among them. A name that is put
+// together as it runs is not seen.
+func mayName(repo fs.FS, tracked audit.TrackedFiles, lock string, starts []string) bool {
+	if !tracked.Known || len(tracked.Submodules) > 0 || slices.Contains(starts, "") {
+		return true
+	}
+	return slices.ContainsFunc(tracked.Paths, func(file string) bool {
+		if file == lock {
+			return false
+		}
+		text, err := readCapped(repo, file)
+		return err != nil || slices.ContainsFunc(starts, func(start string) bool { return strings.Contains(text, path.Base(start)) })
 	})
 }

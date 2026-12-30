@@ -63,9 +63,11 @@ type tabledSeen struct {
 	blind []string
 }
 
-// nowhere says that no CI file starts the line's file, and that gragas could
-// tell: there is one, all there is was read, and every call followed. With none,
-// what runs the check is a CI that gragas does not know.
+// nowhere says that gragas saw no CI file start the line's file: there is one,
+// all there is was read, and no call it follows gave a doubt. With none, what
+// runs the check is a CI that gragas does not know. A call it does not follow and
+// does not know for one gives none, so mayName is asked too before a tool is
+// free.
 func (s tabledSeen) nowhere() bool {
 	return len(s.read) > 0 && !s.starts && len(s.unsafe) == 0 && len(s.unread) == 0 && len(s.open) == 0 && len(s.blind) == 0
 }

@@ -3,8 +3,10 @@ body: >-
   `gragas check --ci` is the line for a CI job: it fails where the release the
   lock names is not in the releases cache and no package of it is installed, and
   where the project should have an installed build and has none. A tool with
-  nothing on asks for no build where no CI file runs a file of one, and gragas
-  could read them all. Without `--ci`,
+  nothing on asks for no build where no CI file is seen to run a file of one,
+  and no file git tracks, the lock left out, names that file; gragas asks for it
+  where it cannot read them all. A name that is put together as it runs is not
+  seen. Without `--ci`,
   `check` says so first, with exit 0, and says when no rule was checked. Where no
   rule was checked and a CI file of the project runs `gragas check` without
   `--ci`, or cannot be read, it is not ready, exit 4, and names the file.

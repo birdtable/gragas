@@ -266,7 +266,9 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	stood := map[model.RuleID]string{}
 	inCI, wired := ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, stood, rowOf(clears), l.Pin.Skips, date, rulebook.words(), copies.notHeldRuns, gone, rulebook.manifestsOf, onDisk, off}, wiredProject{l, ask, repo}
 	out = inCI.check(ctx, wired, mask, out)
-	out = heldInstall(ask, l, bs, unread, func(tool string) bool { return copies.startsFile(tool) && !inCI.startsNone(wired, copies, tool) }, out)
+	out = heldInstall(ask, l, bs, unread, func(tool string) bool {
+		return copies.startsFile(tool) && !inCI.startsNone(wired, copies, tool, tracked)
+	}, out)
 	for _, id := range slices.Sorted(maps.Keys(stood)) {
 		out.Exempt, _ = cleared(out.Exempt, id, clears)
 	}

@@ -155,7 +155,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		repo := map[string]string{".git": "gitdir: elsewhere\n"}
 		for at, text := range files {
 			if at != ".git" {
-				repo[c.folder+"/"+at] = text
+				repo[path.Join(c.folder, at)] = text
 			}
 		}
 		files, start = repo, path.Join(start, c.folder)
