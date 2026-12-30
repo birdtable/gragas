@@ -297,10 +297,11 @@ said=$(printf '%s\n' "$refused" | tr -d '\r' | tr '\n' ' ' | tr -s ' ')
 grep -qF 'release 1.0.0 of example has 1 plugin not approved on this machine' <<<"$said" ||
   fail "the first init ended 4 for another reason than one plugin not approved"
 # Of its text the content hash and the digest are read, one of each; the command below is this
-# script's own, and the printed line is never run.
+# script's own, and the printed line is never run. The text also shows a CI workflow that approves
+# with its own --digest, so the digest is read beside the content hash.
 hash=$(grep -oE -- '--content-hash t2:[0-9a-f]{64}' <<<"$said" | grep -oE 't2:[0-9a-f]{64}' || true)
 [ "$(printf '%s\n' "$hash" | grep -c .)" -eq 1 ] || fail "the first init names no one content hash"
-rows_digest=$(grep -oE -- '--digest sha256:[0-9a-f]{64}' <<<"$said" | grep -oE 'sha256:[0-9a-f]{64}' || true)
+rows_digest=$(grep -oE -- '--content-hash t2:[0-9a-f]{64} --digest sha256:[0-9a-f]{64}' <<<"$said" | grep -oE 'sha256:[0-9a-f]{64}' || true)
 [ "$(printf '%s\n' "$rows_digest" | grep -c .)" -eq 1 ] || fail "the first init names no one digest"
 # What is compared is what gets approved: the release's plugins as the tag holds them in the
 # repository init reads from. They are two plain files, byte for byte the pinned bundle's, before they
