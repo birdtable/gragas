@@ -60,6 +60,10 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 			p.NotChecked[i].Next = ""
 		}
 		p.NotChecked[i].Left = saidLeft(p.NotChecked[i].Left, say)
+		// it goes into a line to type, so it too is left out whole
+		if file := p.NotChecked[i].Untracked; say(file) != file {
+			p.NotChecked[i].Untracked = ""
+		}
 		if next := p.NotChecked[i].Next; say(next) != next {
 			p.NotChecked[i].Next = ""
 		}
@@ -86,7 +90,43 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 		text(&r.Rule, &r.Run)
 		r.Why, r.Own = maskedAll(r.Why, say), maskedAll(r.Own, say)
 	}
+	text(&p.PinRulebook, &p.PinVersion)
+	p.Listed = maskedListed(p.Listed, say)
 	return p
+}
+
+// maskedListed is the rows of --list, each string of them as say lets it be
+// said, in lists of its own.
+func maskedListed(rows []model.ListedRule, say func(string) string) []model.ListedRule {
+	out := slices.Clone(rows)
+	for i := range out {
+		r := &out[i]
+		r.Rule, r.From, r.Why = model.RuleID(say(string(r.Rule))), say(r.From), say(r.Why)
+		r.Differences = maskedDifferences(r.Differences, say)
+		r.Now, r.Was = maskedStanding(r.Now, say), maskedStanding(r.Was, say)
+	}
+	return out
+}
+
+func maskedStanding(at *model.RuleStanding, say func(string) string) *model.RuleStanding {
+	if at == nil {
+		return nil
+	}
+	out := *at
+	out.From, out.Differences = say(out.From), maskedDifferences(out.Differences, say)
+	return &out
+}
+
+func maskedDifferences(all []model.RuleDifference, say func(string) string) []model.RuleDifference {
+	out := slices.Clone(all)
+	for i := range out {
+		d := &out[i]
+		// the kind is one of gragas's own words, which no names list hides
+		d.Kind = sayNoLogin(d.Kind)
+		d.Path, d.Reason, d.Owner = say(d.Path), say(d.Reason), say(d.Owner)
+		d.ApprovedBy, d.Until = say(d.ApprovedBy), say(d.Until)
+	}
+	return out
 }
 
 // maskedAll is each text of all as say lets it be said, in a list of its own.
