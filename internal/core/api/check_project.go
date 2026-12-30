@@ -257,6 +257,8 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	tools := found.states(rep.Book.Identity.Tested)
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools, rep.names}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
+	out, outside := versionChecks(p.Tree, l.Root, versionLook{units: units, inUnit: sc.inUnit, gone: gone, opened: copies.opened, found: tools, pinPath: l.PinPath, show: maskedShown(rep.names)}, out)
+	out.Unread = alsoUnread(out.Unread, mustHeldBy(rep.Book, bs, outside, orSkipped(rowOf(clears), l.Pin.Skips, date)))
 	out = oldRecordChecks(p.Tree, l, ask.Files, out)
 	out = heldChecks(p.Tree, l, ask, seat, rep.names, out)
 	out, partly := recordedChecks(ctx, p.Tree, l, ask, recordedBook{rep.Book, seat, rep.names}, out)
@@ -277,7 +279,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
-	from := holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, refused: ask.Readers.Refused, unopened: sc.by.shut, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others, own: out.Own, suppressed: out.Suppressed, counted: out.OwnCounted}
+	from := holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, outside: outside, refused: ask.Readers.Refused, unopened: sc.by.shut, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others, own: out.Own, suppressed: out.Suppressed, counted: out.OwnCounted}
 	out.Holds = holdsRecord(l, from)
 	if out.Holds == nil && ask.read != nil {
 		ask.read.noRecord = whyNoRecord(from)

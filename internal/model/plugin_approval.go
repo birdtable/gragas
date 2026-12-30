@@ -62,6 +62,9 @@ type PluginApproval struct {
 	// line each; the grants' digest covers it.
 	Reads       []string `json:"reads,omitempty"`
 	ResolveFrom string   `json:"resolve_from"`
+	// InstalledAt is where the manifest says a project's package manager puts
+	// the tool: the paths whose names gragas reads for its version.
+	InstalledAt []string `json:"installed_at,omitempty"`
 	Install     []string `json:"install"`
 	// RunLine is the tool's own command, which the engine prints for a hook and never runs; "" for none.
 	RunLine string `json:"run_line,omitempty"`

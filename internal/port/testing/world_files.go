@@ -159,10 +159,14 @@ func (x treePort) Stat(root model.Root, p string) (model.Entry, error) {
 	if err := inside(p); err != nil {
 		return model.Entry{}, err
 	}
-	if c, ok := t.files[p]; ok {
-		return model.Entry{Path: p, Size: int64(len(c)), Exec: t.exec[p]}, nil
+	real, err := t.resolve("stat", p)
+	if err != nil {
+		return model.Entry{}, err
 	}
-	if t.isDir(p) {
+	if c, ok := t.files[real]; ok {
+		return model.Entry{Path: p, Size: int64(len(c)), Exec: t.exec[real]}, nil
+	}
+	if t.isDir(real) {
 		return model.Entry{Path: p, Dir: true}, nil
 	}
 	return model.Entry{}, notExist("stat", p)
@@ -786,10 +790,29 @@ type linkView struct {
 }
 
 func (v linkView) ReadDir(name string) ([]fs.DirEntry, error) {
+	return v.all().ReadDir(name)
+}
+
+// Open opens a folder no link is on the way to with its links listed, as
+// ReadDir lists them, and anything else as the files alone hold it.
+func (v linkView) Open(name string) (fs.File, error) {
+	for at := name; at != "." && at != "/"; at = path.Dir(at) {
+		if _, ok := v.links[at]; ok {
+			return v.MapFS.Open(name)
+		}
+	}
+	if info, err := v.all().Stat(name); err != nil || !info.IsDir() {
+		return v.MapFS.Open(name)
+	}
+	return v.all().Open(name)
+}
+
+// all is the files and the links together.
+func (v linkView) all() fstest.MapFS {
 	all := fstest.MapFS{}
 	maps.Copy(all, v.MapFS)
 	maps.Copy(all, v.links)
-	return all.ReadDir(name)
+	return all
 }
 
 // resolve is p, a path inside t, with every link on it followed: one whose

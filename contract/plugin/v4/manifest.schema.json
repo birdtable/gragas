@@ -44,7 +44,7 @@
             "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
             "maxLength": 64
           },
-          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: built-results, a compare request holds what the plugin's own plan printed for the project's files, in results, and for the built files, in built_results, and a plugin that does not need it is sent neither; cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; compare-unseen, a compare answer may hold unseen, which the engine refuses from a plugin that does not need it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; quoted-glob, a glob in double quotes in run_line, run_line_all or baseline.command, each held with the other (an engine from before this one refuses such a line by its form, with ErrManifest and not ErrFeature, since it judges the form first); waive-rule, {rule} in waive.comment, each held with the other; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone; judges, wiring.judges; a manifest that holds wiring.judges needs it, and one that needs it holds wiring.judges, or the opener refuses it; members-add, members_add, each held with the other"
+          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: built-results, a compare request holds what the plugin's own plan printed for the project's files, in results, and for the built files, in built_results, and a plugin that does not need it is sent neither; cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; compare-unseen, a compare answer may hold unseen, which the engine refuses from a plugin that does not need it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; quoted-glob, a glob in double quotes in run_line, run_line_all or baseline.command, each held with the other (an engine from before this one refuses such a line by its form, with ErrManifest and not ErrFeature, since it judges the form first); waive-rule, {rule} in waive.comment, each held with the other; installed-at, the member installed_at, each held with the other; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone; judges, wiring.judges; a manifest that holds wiring.judges needs it, and one that needs it holds wiring.judges, or the opener refuses it; members-add, members_add, each held with the other"
         },
         "kind": {
           "const": "tool",
@@ -419,6 +419,19 @@
             }
           ],
           "description": "where the project's installed build of this plugin's release is, and which version it is. gragas reads the project's files; the plugin reads none. A link is followed only where it leads to a file inside the project. Its two forms are told apart by their keys, as a grant's are, never by a value"
+        },
+        "installed_at": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 256,
+            "pattern": "^(\\.{0,2}[A-Za-z0-9_@+-][A-Za-z0-9._@+-]*/)*(\\.{0,2}[A-Za-z0-9_@+-][A-Za-z0-9._@+-]*)?\\{version\\}[A-Za-z0-9._@+-]*(/\\.{0,2}[A-Za-z0-9_@+-][A-Za-z0-9._@+-]*)*$",
+            "$ref": "#/$defs/shown"
+          },
+          "description": "where a project's package manager puts this tool, one path a layout, relative to the project's folder, with {version} once, inside one step. gragas reads the names of files and folders there and starts nothing. Exactly one match over all paths is the installed version; none or more is not known, and check says so. The name is the project's own claim. A path holds no other wildcard, so one that names a Python version, as .venv/lib/python3.13/site-packages/tool-{version}.dist-info does, serves that Python alone: a new Python version needs a new release of the plugin, and until a path names it the tool's version is not known there. Held with the feature installed-at in needs, and not without it"
         },
         "waive": {
           "type": "object",

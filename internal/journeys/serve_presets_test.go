@@ -48,24 +48,47 @@ const placedWiring = `"delivery": "place", "extends": false, "place": ["` + pres
 // plugin's name: a release ships a plugin under its tool's name alone.
 func servePresetsWired(t *testing.T, dir string, do func(args ...string) result, name, wiring string) {
 	t.Helper()
-	servePresetsProviding(t, dir, do, name, `"build"`, wiring)
+	servePlugin(t, dir, do, servedPlugin{name, "golangci-lint", `"build"`, wiring})
 }
 
 // servePresetsProviding is servePresetsWired with the operations the manifest
 // says the plugin provides, as JSON strings with no brackets around them.
 func servePresetsProviding(t *testing.T, dir string, do func(args ...string) result, name, provides, wiring string) {
 	t.Helper()
+	servePlugin(t, dir, do, servedPlugin{name, "golangci-lint", provides, wiring})
+}
+
+// serveTool is servePresetsWired for the plugin of tool.
+func serveTool(t *testing.T, dir string, do func(args ...string) result, name, tool, wiring string) {
+	t.Helper()
+	servePlugin(t, dir, do, servedPlugin{name, tool, `"build"`, wiring})
+}
+
+// servedPlugin is a plugin as its manifest says it: its name, its tool, the
+// operations it provides and how a project takes its preset, the last two as JSON
+// with nothing around them.
+type servedPlugin struct{ name, tool, provides, wiring string }
+
+// servePlugin serves the presets of the plugin p. A wiring that names what
+// judges a rule, or says where the tool is installed, has the manifest name that
+// feature.
+func servePlugin(t *testing.T, dir string, do func(args ...string) result, p servedPlugin) {
+	t.Helper()
+	name, tool, provides, wiring := p.name, p.tool, p.provides, p.wiring
 	module := configtest.StandinWasm(t)
 	own := ""
 	if strings.Contains(wiring, `"extends": false`) {
 		own = `, "own": "project.conf"`
 	}
-	needs := ""
-	if strings.Contains(wiring, `"judges"`) {
-		needs = `"judges"`
+	var needs []string
+	if strings.Contains(wiring, `"installed_at"`) {
+		needs = append(needs, `"installed-at"`)
 	}
-	manifest := `{"contract": 4, "needs": [` + needs + `], "kind": "tool", "name": "` + name + `", "version": "1.0.0", "tool": "golangci-lint", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": [` + provides + `], ` + wiring + `, "warning": false, ` +
-		`"programs": [{"id": "golangci-lint", "path": "bin/golangci-lint", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "build": {"requires": [], "names": ["` + presetFile + `"], "inputs": [], "mark": true` + own + `}, "wasm": "` + sha256Of(module) + `"}` + "\n"
+	if strings.Contains(wiring, `"judges"`) {
+		needs = append(needs, `"judges"`)
+	}
+	manifest := `{"contract": 4, "needs": [` + strings.Join(needs, ", ") + `], "kind": "tool", "name": "` + name + `", "version": "1.0.0", "tool": "` + tool + `", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": [` + provides + `], ` + wiring + `, "warning": false, ` +
+		`"programs": [{"id": "` + tool + `", "path": "bin/` + tool + `", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "build": {"requires": [], "names": ["` + presetFile + `"], "inputs": [], "mark": true` + own + `}, "wasm": "` + sha256Of(module) + `"}` + "\n"
 	from := path.Join("author", name, "1.0.0")
 	folder := filepath.Join(dir, filepath.FromSlash(from))
 	if err := os.MkdirAll(folder, 0o755); err != nil {

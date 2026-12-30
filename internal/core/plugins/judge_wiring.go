@@ -54,6 +54,9 @@ var placeName = regexp.MustCompile(`^\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-
 //   - a baseline that holds neither command nor setting, or both;
 //   - a locate that holds neither form or both, and an npm locate where
 //     resolve_from is not held, since the installed build is found below it;
+//   - an installed_at without the feature installed-at or the feature without
+//     it, one that is empty or past 16 paths, and a path past 256 bytes, given
+//     twice, not of the schema's form, or with any but one {version};
 //   - a {build} or {table} outside run_line or inside its $( ), a {build} with
 //     no {table}, and a {table} with no npm locate, no resolve_from, or a
 //     {build} anywhere but as the folder <resolve_from>/{build}/;
@@ -83,6 +86,9 @@ func judgeWiring(m plugin.Tool) error {
 		return err
 	}
 	if err := judgePairTrees(m); err != nil {
+		return err
+	}
+	if err := judgeInstalledAt(m); err != nil {
 		return err
 	}
 	if err := judgeMembersAdd(m); err != nil {

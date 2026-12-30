@@ -78,7 +78,7 @@ func (x *LockEntry) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member digest")
 		}
-		s1, err := text(m, pointer(p, "digest"), 0, 71, pattern33)
+		s1, err := text(m, pointer(p, "digest"), 0, 71, pattern34)
 		if err != nil {
 			return err
 		}

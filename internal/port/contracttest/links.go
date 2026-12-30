@@ -2,6 +2,7 @@ package contracttest
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"slices"
 	"strings"
@@ -131,6 +132,8 @@ func linksOpened(t *testing.T, open func(t *testing.T) (port.Tree, port.Writer, 
 			t.Helper()
 			openInRefused(t, tr, root, []string{"out", "out/deeper"})
 		}},
+		{"Stat answers what a link inside leads to, and one that leads out, or round, is ErrOutside", statThroughLink},
+		{"a folder opened in the view gives its names in parts, each link by its own name", viewFolderInParts},
 		{"a file through a link at any step, inside or out, is refused in the view", viewThroughLink},
 		{"ReadWithin of LinkedName reads a file through a link inside, at any step", linkedNameInside},
 		{"ReadWithin of LinkedName through a link that leads out, or round, is ErrOutside with no bytes", linkedNameOutside},
@@ -156,6 +159,74 @@ func openInThroughLink(t *testing.T, tr port.Tree, root model.Root) {
 		}
 	}
 	holds(t, tr, real, "HEAD", "head\n")
+}
+
+// statThroughLink: Stat follows a link at any step while it stays inside, and
+// answers under the path it was asked; a missing target is fs.ErrNotExist.
+func statThroughLink(t *testing.T, tr port.Tree, root model.Root) {
+	t.Helper()
+	for p, dir := range map[string]bool{"state": true, "deep/via": true, "state/HEAD": false, "history.jsonl": false} {
+		if e, err := tr.Stat(root, p); err != nil || e.Dir != dir || e.Path != p {
+			t.Errorf("Stat(%q) = %+v, %v, want what the link leads to, a folder: %t", p, e, err, dir)
+		}
+	}
+	if e, err := tr.Stat(root, "dangling"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("Stat(dangling) = %+v, %v, want fs.ErrNotExist", e, err)
+	}
+	for _, p := range []string{"out", "out/secret", "round"} {
+		if e, err := tr.Stat(root, p); !errors.Is(err, port.ErrOutside) {
+			t.Errorf("Stat(%q) = %+v, %v, want ErrOutside", p, e, err)
+		}
+	}
+}
+
+// viewFolderInParts: the handle of a folder in the view answers no more names
+// than it is asked for, then the rest, then io.EOF, and a link is among them,
+// also one that leads out or to nothing.
+func viewFolderInParts(t *testing.T, tr port.Tree, root model.Root) {
+	t.Helper()
+	view := viewOf(t, tr, root)
+	f, err := view.Open(".")
+	if err != nil {
+		t.Fatalf("Open(.) in the view = %v", err)
+	}
+	defer func() {
+		if err := f.Close(); err != nil {
+			t.Errorf("close: %v", err)
+		}
+	}()
+	folder, ok := f.(fs.ReadDirFile)
+	if !ok {
+		t.Fatalf("the view's folder is a %T, want one that lists its names", f)
+	}
+	var got []string
+	for {
+		entries, err := folder.ReadDir(2)
+		if len(entries) > 2 {
+			t.Fatalf("ReadDir(2) answered %d names", len(entries))
+		}
+		for _, e := range entries {
+			got = append(got, e.Name())
+		}
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil || len(entries) == 0 {
+			t.Fatalf("ReadDir(2) = %d names, %v", len(entries), err)
+		}
+	}
+	slices.Sort(got)
+	listed, err := fs.ReadDir(view, ".")
+	if err != nil {
+		t.Fatalf("ReadDir(.) of the view = %v", err)
+	}
+	want := make([]string, 0, len(listed))
+	for _, e := range listed {
+		want = append(want, e.Name())
+	}
+	if !slices.Equal(got, want) || !slices.Contains(got, "out") || !slices.Contains(got, "dangling") {
+		t.Errorf("the folder's names in parts = %q, want %q, with the links out and dangling", got, want)
+	}
 }
 
 // linkedNameInside: ReadWithin of LinkedName reads the file a link inside leads

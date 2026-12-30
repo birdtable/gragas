@@ -252,7 +252,8 @@ const (
 	// one is. The CI line init prints fails on it, as on GateUpgradeOwed.
 	GateInstalledFileDiffers GateKind = "installed-file-differs"
 	// GateUntestedVersion is a tool the run found at a version the pinned
-	// release's tested set does not hold.
+	// release's tested set does not hold, or one the project has installed at a
+	// version its plugin does not serve. It ends no check.
 	GateUntestedVersion GateKind = "untested-version"
 	// GateBaselinePastZeroBy is a baseline of the project's that still counts
 	// something past its zero-by (spec 16.7).
@@ -515,7 +516,8 @@ type ProjectCheck struct {
 	// each in a row of NotChecked; this is what the closing line counts.
 	Nested []string `json:"-"`
 	// Unread are the must rules a check could not judge for want of an
-	// installed build, or because a tool's build failed, which the closing line
+	// installed build, because a tool's build failed, or because a tool is
+	// installed at a version its plugin does not serve, which the closing line
 	// counts.
 	Unread []RuleID `json:"-"`
 	// NotInstalled is set where the release should be installed here and is not.
@@ -613,8 +615,8 @@ func (p ProjectCheck) Word() Word {
 }
 
 // NotJudged is how much the check did not judge, the last line's own number:
-// each setting that differs in no known direction, and each must rule a
-// missing build left unread.
+// each setting that differs in no known direction, and each must rule in Unread,
+// those of a tool outside its plugin's versions too.
 func (p ProjectCheck) NotJudged() int {
 	n := len(p.Unread)
 	for _, row := range p.NotChecked {

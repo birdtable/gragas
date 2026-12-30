@@ -249,7 +249,7 @@ type atPath struct{ at, path string }
 
 // manifestPaths are the paths of m a step or a read is pointed at, in the
 // order a refusal names the first: what build writes and is handed, resolve_from,
-// and the file a locator reads.
+// the file a locator reads, and where the tool is installed.
 func manifestPaths(m plugin.Tool) []atPath {
 	var out []atPath
 	if m.Build != nil {
@@ -268,6 +268,9 @@ func manifestPaths(m plugin.Tool) []atPath {
 	}
 	if l := m.Locate; l != nil && l.GoTool != nil {
 		out = append(out, atPath{"/locate/modfile", l.GoTool.Modfile})
+	}
+	for i, p := range m.InstalledAt {
+		out = append(out, atPath{fmt.Sprintf("/installed_at/%d", i), p})
 	}
 	return out
 }

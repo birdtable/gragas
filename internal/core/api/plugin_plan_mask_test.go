@@ -122,7 +122,8 @@ func TestAPluginUpgradesPlanHidesAListedName(t *testing.T) {
 	}
 	was := of("1.0.0", grant("standin", "bin/"+madeUpName, madeUpName)+", "+grant(madeUpName, "bin/a", "--version"), "")
 	is := of("1.1.0", grant("standin", "bin/"+madeUpName+".b", "version")+", "+grant(madeUpName+"-b", "bin/a", madeUpName),
-		`"resolve_from": "`+madeUpName+`/shared", "wiring": {"install": ["go", "install", "`+madeUpName+`"]}, `)
+		`"resolve_from": "`+madeUpName+`/shared", "installed_at": ["lib/`+madeUpName+`/a-{version}"], "wiring": {"install": ["go", "install", "`+madeUpName+`"]}, `)
+	is["plugin.json"] = strings.Replace(is["plugin.json"], `"needs": []`, `"needs": ["installed-at"]`, 1)
 	holdsUnder(t, func(list string) *coreapi.Change { return namedUp(t, list, was, is) }, "Plugin <name>@1.1.0",
 		"from <name>@1.0.0: sha256:",
 		"to <name>@1.1.0: sha256:",
@@ -130,6 +131,7 @@ func TestAPluginUpgradesPlanHidesAListedName(t *testing.T) {
 		"grant <name> removed: its version was asked with --version",
 		"grant <name> added: its version is asked with <name>",
 		"resolve_from changed: <name>/shared (was none)",
+		"installed_at changed: lib/<name>/a-{version} (was none)",
 		"the install words changed: go install <name> (was none)",
 		"file:plugins/<name>/1.1.0/testdata/<name>: added",
 		"plugin:<name>@1.1.0: sha256:",

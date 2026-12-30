@@ -1104,3 +1104,5 @@ changes:
     reason: "model.ReviewRule gains ToolChecked and project.ReviewFile takes the groups of the rule files, so a review file marks a rule a tool checks too and parts the rules by file patterns. Internal."
   - step: "b2cf86b629ab746f4c882a054f383a0f02b0d49feeddb209889bcc3584a1b0eb"
     reason: "model gains CauseBuild, CauseFolders and CausePlaced, why a must rule that check could not judge ends it not ready, and NotChecked gains Counted, for one that nobody in the project can have judged. Three new values of cause in check --json. Internal."
+  - step: "f04243251f3d9bda7b6d899a2d662013ffd34d599ac0a8339bc098e381c4bd44"
+    reason: "model.PluginApproval gains InstalledAt (json installed_at, omitempty): the paths where a plugin's manifest says a package manager puts its tool, shown before the yes (the feature installed-at). Internal."

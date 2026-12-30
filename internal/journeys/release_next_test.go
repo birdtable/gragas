@@ -29,9 +29,15 @@ type builtSource struct {
 // clone of it that holds no tag yet.
 func newBuiltSource(t *testing.T, env map[string]string) builtSource {
 	t.Helper()
+	return builtSourceOf(t, env, releasable(t))
+}
+
+// builtSourceOf is newBuiltSource for a rulebook of files.
+func builtSourceOf(t *testing.T, env, files map[string]string) builtSource {
+	t.Helper()
 	dir := t.TempDir()
 	s := builtSource{book: filepath.Join(dir, "book"), bare: filepath.ToSlash(filepath.Join(dir, "book.git")), env: env}
-	put(t, s.book, releasable(t))
+	put(t, s.book, files)
 	gitIn(t, s.book, env, "init", "-q", "-b", "main")
 	gittest.SetConfig(t, s.book, "gc.auto", "0")
 	gittest.SetConfig(t, s.book, "maintenance.auto", "false")

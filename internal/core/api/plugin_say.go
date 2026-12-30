@@ -103,6 +103,9 @@ func saidTool(m modelplugin.Tool, say func(string) string) modelplugin.Tool {
 		from := saidBy("/", *m.ResolveFrom, say)
 		out.ResolveFrom = &from
 	}
+	for _, p := range m.InstalledAt {
+		out.InstalledAt = append(out.InstalledAt, saidBy("/", p, say))
+	}
 	if m.Wiring == nil {
 		return out
 	}

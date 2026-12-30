@@ -208,7 +208,9 @@
  },
  {
   "contract": 4,
-  "needs": [],
+  "needs": [
+   "installed-at"
+  ],
   "name": "vet-a",
   "version": "2.0.0",
   "tool": "vet-a",
@@ -302,6 +304,10 @@
    "modfile": "tools/go.mod",
    "module": "example.org/vet-a"
   },
+  "installed_at": [
+   ".venv/lib/python3.13/site-packages/vet_a-{version}.dist-info",
+   "vendor/{version}/vet-a"
+  ],
   "wiring": {
    "run_line": "go vet -vettool=$(go tool {tool}) ./...",
    "install_raises": [

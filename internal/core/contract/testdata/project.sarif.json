@@ -1715,7 +1715,7 @@
             {
               "id": "gragas.project.14",
               "shortDescription": {
-                "text": "A tool runs at a version the pinned release's tested set does not hold"
+                "text": "A tool runs at a version the pinned release's tested set does not hold, or is installed at one its plugin does not serve"
               }
             },
             {

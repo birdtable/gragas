@@ -33,6 +33,11 @@ const FeatureWaiveRule = "waive-rule"
 // over a folder of fixtures: an engine without it refuses the plugin at open.
 const FeaturePairTrees = "pair-trees"
 
+// FeatureInstalledAt is the feature a manifest needs to hold installed_at,
+// where a project's package manager puts the tool: an engine without it refuses
+// the plugin at open.
+const FeatureInstalledAt = "installed-at"
+
 // FeatureMembersAdd is the feature a manifest needs to hold members_add, the
 // options under whose object a member only adds: an engine without it refuses
 // the plugin at open.

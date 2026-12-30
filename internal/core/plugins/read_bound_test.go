@@ -48,8 +48,8 @@ func TestALocatedFileThatGrewPastItsBoundIsNeverReadWhole(t *testing.T) {
 	whole := 0
 	tree := grew{Tree: w.Ports().Tree, path: "package.json", before: int64(len(`{"name": "lintcfg"}`)), whole: &whole}
 	project := w.Seed("/proj", map[string]string{"node_modules/lintcfg/package.json": `{"name": "lintcfg", "version": "1.0.0"}`})
-	got, err := plugins.LocateNpm(tree, release, project, "node_modules", npmLocate())
-	if !errors.Is(err, plugins.ErrNotLocated) || !strings.Contains(err.Error(), "over its bound") || got != (plugins.Located{}) {
+	got, err := locateNpm(tree, release, project)
+	if !errors.Is(err, plugins.ErrNotLocated) || !strings.Contains(err.Error(), "over its bound") || got != (npmBuild{}) {
 		t.Errorf("got %q, %v; want refused as over its bound", got, err)
 	}
 	if whole != 0 {
