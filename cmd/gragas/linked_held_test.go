@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,22 +15,39 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // TestALinkedWorkspaceFolderCannotBeReadOrWrittenBehindTheBlock: a sandboxed
 // step whose dependencies are a workspace's node_modules, one of them a link
 // to the project's own folder beside it, reads the dependencies and is refused
 // the folder behind that link, and writes neither, behind the real block.
-// Where the machine gives no block, blockHere holds that the block is refused
-// as not there, and nothing more is shown.
+// Each refusal is said by the script in a word of its own. The subtest's name
+// says which was shown: where the machine gives no block, only that the block
+// is refused as not there.
 //
 // Risk: verify's run over a project's dependencies reaching its source.
 func TestALinkedWorkspaceFolderCannotBeReadOrWrittenBehindTheBlock(t *testing.T) {
 	t.Parallel()
 	if none := blockHere(t); none != nil {
-		t.Logf("this machine gives no block, so nothing is shown of it: %v", none)
+		t.Run("no block here", func(t *testing.T) {
+			t.Parallel()
+			if !errors.Is(none, port.ErrUnavailable) {
+				t.Errorf("with no block here: %v; want port.ErrUnavailable", none)
+			}
+		})
 		return
 	}
+	t.Run("behind the block", func(t *testing.T) {
+		t.Parallel()
+		linkedBehindTheBlock(t)
+	})
+}
+
+// linkedBehindTheBlock is the sandboxed step over the linked folder, on a
+// machine that gives the block.
+func linkedBehindTheBlock(t *testing.T) {
+	t.Helper()
 	project, err := filepath.EvalSymlinks(filestest.Private(t))
 	if err != nil {
 		t.Fatal(err)
@@ -105,6 +123,11 @@ func TestALinkedWorkspaceFolderCannotBeReadOrWrittenBehindTheBlock(t *testing.T)
 	}
 	if strings.Contains(out, "beside-text") {
 		t.Errorf("the read through the link to the project's folder was not refused: %q", out)
+	}
+	for _, word := range []string{"read-refused-beside", "write-refused-beside", "write-refused-own"} {
+		if !strings.Contains(out, word) {
+			t.Errorf("the step did not say %s: stdout %q, stderr %q", word, out, said(res.Stderr))
+		}
 	}
 	for p, want := range map[string]string{own: "own-text\n", beside: "beside-text\n"} {
 		if got, err := os.ReadFile(p); err != nil || string(got) != want {
