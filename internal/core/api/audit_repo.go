@@ -214,7 +214,7 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 	}
 	out.nodeMajor(a, tracked)
 	out.race(a, tracked)
-	out.scripts(a, tracked)
+	out.scripts(ctx, a, tracked)
 	found, unchecked := audit.CheckTracked(out.rules, tracked)
 	out.Findings = append(out.Findings, found...)
 	out.unfolded(unchecked)

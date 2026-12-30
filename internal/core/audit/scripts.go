@@ -34,6 +34,9 @@ type ScriptInput struct {
 	// hold the tiers and Hooks the files a hook or a CI line may be in.
 	TaskFiles, Tiers, Hooks []string
 	Today                   string
+	// NewCI says .gitlab-ci.yml is new in the change: the scripts are judged by
+	// the other files, and one it alone calls or names is a row.
+	NewCI bool
 }
 
 type reach struct {
@@ -91,7 +94,8 @@ func CheckScripts(rules RepoRules, in ScriptInput) ([]Finding, []NotChecked) {
 		return out, rows
 	}
 	found, named := r.uncalledOf(rules, held)
-	return append(out, found...), append(rows, named...)
+	found, added := r.newCI(found)
+	return append(out, found...), slices.Concat(rows, named, added)
 }
 
 // uncalledOf is each script nothing reaches: a finding, or a row where what was
@@ -101,7 +105,7 @@ func (r *reach) uncalledOf(rules RepoRules, held map[string]bool) (out []Finding
 		if !r.checked(p) || r.seen[p] || held[p] {
 			continue
 		}
-		if at := r.namedIn(p); at != "" {
+		if at := namedIn(r.kept, p); at != "" {
 			rows = append(rows, Unjudged(KeyScripts, p+" is named in "+at+" in a way that is not followed"))
 		} else {
 			out = append(out, found(rules, KeyScripts, p, 0, "no hook file, tier task or workflow run line reaches it "+
@@ -153,8 +157,10 @@ func (r *reach) entries() {
 			r.workflow(p)
 		case slices.Contains([]string{"lefthook.yml", "lefthook.yaml", ".lefthook.yml", ".lefthook.yaml", ".pre-commit-config.yaml"}, p):
 			r.hookConfig(p)
-		case p == ".gitlab-ci.yml":
-			r.cannot(gitlabUnread)
+		case p == GitLabCI:
+			if !r.in.NewCI {
+				r.cannot(gitlabUnread)
+			}
 		case top == ".husky" || top == ".githooks" || top == ".lefthook" || slices.Contains(r.in.Hooks, p):
 			r.hooks[p] = true
 			r.file(p)

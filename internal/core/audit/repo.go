@@ -110,7 +110,7 @@ const (
 
 	noTierTable  = "no tier table is held, so the tiers were not read"
 	noTaskRunner = "no task runner is read"
-	gitlabUnread = ".gitlab-ci.yml is not read"
+	gitlabUnread = GitLabCI + " is not read"
 )
 
 // NobodyEnds says whether the row's reason is one no change to the project
@@ -121,6 +121,10 @@ func NobodyEnds(n NotChecked) bool {
 
 // NoCheckFolders says n is the row of a script check with no folder to look in.
 func NoCheckFolders(n NotChecked) bool { return n.Why == noFolders }
+
+// GitLabCI is GitLab's CI file at the root, which is read only where the change
+// adds it.
+const GitLabCI = ".gitlab-ci.yml"
 
 // NotMadeAtAll says whether the row of the script or the race check says the
 // whole check was not made, and no part of it.
