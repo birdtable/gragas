@@ -1,4 +1,4 @@
-# A throwaway run, never merged: the install leg on Windows, and the CPU seconds of each Ubuntu part of the release tier.
+# A throwaway run, never merged: the install leg on Windows, and on Linux beside it.
 name: long-runs
 
 run-name: long runs at ${{ github.sha }}
@@ -34,28 +34,25 @@ jobs:
           (cd "$dist" && tar -czf "$build.tar.gz" "$build" && sha256sum "$build.tar.gz" | sed 's/ \*/  /' > checksums.txt)
           DIR="$dist" bash .github/scripts/install-leg.sh
 
-  ubuntu-cpu:
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [tests, gragas, root, heavy, checks, secrets]
+  ubuntu-install-leg:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - uses: birdtable/ci/actions/setup-go-lib@main
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          cgo: 'true'
-          shared-tools: .tools/bin
-          shared-tools-key-files: |
-            tools.yaml
-            tools/go.sum
-            tools.lock
-          scope: unit
-      - run: sh gate/ci-prepare.sh
-      - run: sudo apt-get install -y -qq time
-      - name: the part, under time
-        run: /usr/bin/time -f 'CPU-SECONDS user=%U system=%S wall=%e exit=%x' task ci-release-${{ matrix.part }}
+          go-version-file: go.mod
+          cache: false
+      - name: build an archive of this tree and run the leg over it
+        env:
+          CGO_ENABLED: '1'
+        run: |
+          set -euo pipefail
+          build=gragas_0.0.0-snapshot_linux_amd64
+          dist="$RUNNER_TEMP/dist"
+          mkdir -p "$dist/$build"
+          go build -buildvcs=false -o "$dist/$build/gragas" ./cmd/gragas
+          (cd "$dist" && tar -czf "$build.tar.gz" "$build" && sha256sum "$build.tar.gz" > checksums.txt)
+          DIR="$dist" bash .github/scripts/install-leg.sh
