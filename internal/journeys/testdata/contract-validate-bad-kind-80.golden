@@ -10,6 +10,8 @@ gragas  v1.2.3 (abc1234) go<version>
   grid
   rendering-manifest
   holds
+  rules
+  tags
 
   usage      "nope" is not a kind of document. The kinds are listed above
     gragas contract validate changelog.json --as changelog

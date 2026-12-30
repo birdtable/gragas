@@ -184,7 +184,7 @@ $ gragas --help
                          pages for a
                          docs site into
                          a folder
-    explain <id> | <tool> <key> | <path> [--flags]
+    explain <id|path|tool key> [--flags]
                          Explain a rule
                          or a tool entry
                          by what is

@@ -206,7 +206,7 @@ $ gragas --help --all
                          pages for a
                          docs site into
                          a folder
-    explain <id> | <tool> <key> | <path> [--flags]
+    explain <id|path|tool key> [--flags]
                          Explain a rule
                          or a tool entry
                          by what is
@@ -271,9 +271,10 @@ $ gragas --help --all
                          project and
                          which versions
                          are in play
-    tags [command]       Add or remove a
-                         tag of the
-                         project's pin
+    tags [command]       Suggest, add or
+                         remove a tag of
+                         the project's
+                         pin
     tools                List the tools
                          the rules bind
                          to

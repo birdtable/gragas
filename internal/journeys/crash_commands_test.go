@@ -20,7 +20,6 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 
-	"github.com/birdtable/go-console/uitest"
 	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -855,7 +854,7 @@ func TestTheCrashGoldens(t *testing.T) {
 				}
 			}
 			fmt.Fprintf(&b, "--- boundaries\n%s\n", strings.Join(whole.stages, "\n"))
-			uitest.Golden(t, "crash-"+w.Command, b.String())
+			goldenShown(t, "crash-"+w.Command, b.String())
 		})
 	}
 }

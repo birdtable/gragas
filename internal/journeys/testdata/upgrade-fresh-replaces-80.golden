@@ -16,6 +16,8 @@ What changes
   rule base.errors.3: added
   rule base.targets.1: should to must
   rule base.targets.2: active to retired
+  rule go.errors.3: staticcheck.SA4006 of golangci-lint: severity error to
+  warning
 
 Consumer actions
   base.errors.1: retired in 2.0.0; A rule is retired.; to do: stop relying on

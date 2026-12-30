@@ -27,7 +27,9 @@ gragas preset --apply    write what is missing
 
 ## Change the project's tags
 
-The pin's tags say what kind of program the project is, and so which rules apply. `gragas tags` adds or removes one, written `dimension:name`, from the tags the rulebook declares:
+The pin's tags say what kind of program the project is, and so which rules apply. A bare `gragas tags` suggests the tags your files show and the pin does not hold, each with the file it is seen by, the number of rules that would begin to apply and the command that adds it. It writes nothing. It also names a tag of the pin that nothing shows any more.
+
+`gragas tags add` and `gragas tags remove` change one tag, written `dimension:name`, from the tags the rulebook declares:
 
 ```text
 gragas tags add <tag>                    the rules that would begin to apply
