@@ -125,7 +125,7 @@
             "type": "object",
             "additionalProperties": false,
             "minProperties": 1,
-            "maxProperties": 1,
+            "description": "one mark: a path or a dependency, never both",
             "properties": {
               "path": {"$ref": "defs.schema.json#/$defs/text", "description": "a pattern of the project's files"},
               "dependency": {"$ref": "defs.schema.json#/$defs/text", "description": "the name of a dependency in a manifest"}
