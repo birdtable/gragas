@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // TestTheTriedRulebookTranscripts: check, explain, status and query over a
@@ -37,6 +39,8 @@ func TestTheTriedRulebookTranscripts(t *testing.T) {
 				t.Fatal(err)
 			}
 			gitIn(t, dir, env, "init", "-q")
+			gittest.SetConfig(t, dir, "gc.auto", "0")
+			gittest.SetConfig(t, dir, "maintenance.auto", "false")
 		}
 		said := oneFirstLine(transcript(tc.args, run(t, dir, env, tc.args...)))
 		// where the temporary folder is a link, the run names what it points at

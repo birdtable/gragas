@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // TestCheckIsNotReadyOverAMustRuleItsScriptCheckCouldNotMake: a must rule on
@@ -30,6 +32,8 @@ func TestCheckIsNotReadyOverAMustRuleItsScriptCheckCouldNotMake(t *testing.T) {
 			t.Fatal(err)
 		}
 		gitIn(t, dir, env, "init", "-q")
+		gittest.SetConfig(t, dir, "gc.auto", "0")
+		gittest.SetConfig(t, dir, "maintenance.auto", "false")
 		commitAll(t, dir, env)
 		ends(t, "check under a "+c.strength+" rule", run(t, dir, env, "check"), c.code, c.says)
 	}
