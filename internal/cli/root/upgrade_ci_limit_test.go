@@ -30,7 +30,7 @@ func TestAWorkflowPastALimitIsNotSaidToLackTheLine(t *testing.T) {
 	const workflow = ".github/workflows/test.yml"
 	text := strings.Repeat("%TAG !a! tag:example.test,2026:\n", 17) +
 		"---\non: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check --ci\n"
-	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply")
 	j.p.Stamped = "v9.0.0"
 	j.p.World.Assets = auditFiles{j.p.World.Assets}
 	j.p.Readers, j.p.Tiers = coreapi.LoadReaders(j.p.World.Assets), coreapi.LoadTiers(j.p.World.Assets)
