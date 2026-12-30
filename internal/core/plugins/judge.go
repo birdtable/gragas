@@ -145,8 +145,11 @@ func judgeReadback(r *plugin.PresetReadback) error {
 		return nil
 	}
 	const at = "/build/readback"
-	if r.Severity == nil && r.Defaults == nil {
-		return &ManifestError{Path: at, Why: "holds no member: leave readback out, or say severity or defaults"}
+	if r.Scope != nil && *r.Scope != "repository" {
+		return &ManifestError{Path: at + "/scope", Why: "is not repository, the one word it takes: leave scope out"}
+	}
+	if r.Severity == nil && r.Defaults == nil && r.Scope == nil {
+		return &ManifestError{Path: at, Why: "holds no member: leave readback out, or say severity, defaults or scope"}
 	}
 	if r.Defaults == nil {
 		return nil

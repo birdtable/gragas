@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:2fb23e29b3882956051d6571cd37f2c170bee10c8ff8921dad7833d19080f1c9`
+Listing digest: `sha256:97a15f96e2f2c056d7c46bcc7b67c971d55f4f9457b08d4126031425e3d131cf`
 
-Listing sum: `49d9ec0791f782827be69c8d1d36280b5f1e9d4a2bdbab7cf100ed5e57a75067`
+Listing sum: `e7cdaf957d41bfcaa7f871831e7b9d7210bf56dc61d8c1b0e9e5fce74fffb76e`
 
 ## internal/port
 
@@ -224,7 +224,7 @@ Listing sum: `49d9ec0791f782827be69c8d1d36280b5f1e9d4a2bdbab7cf100ed5e57a75067`
 
 ## internal/model
 
-1027 exported names.
+1028 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -756,6 +756,7 @@ Listing sum: `49d9ec0791f782827be69c8d1d36280b5f1e9d4a2bdbab7cf100ed5e57a75067`
 - `MostPublisherName` (const) **internal**: `= 64` - MostPublisherName is the most characters a publisher's name holds.
 - `Moved` (type) **internal**: `` struct{Path string `json:"path"`; Now string `json:"now"`; Expected string `json:"expected"`; By []string `json:"by"`} `` - Moved is a file that does not hold what the run left, so putting its copy back would undo something else.
 - `Must` (const) **internal**: `Strength = "must"` - The three strengths.
+- `NamePart` (func) **internal**: `func(r rune) bool` - NamePart is whether r can be part of the name of a tool's rule: a letter, a digit, or one of - _ / @.
 - `Named` (type) **internal**: `struct{Slug, Name string}` - Named is a slug with the name shown for it.
 - `NamedRelease` (type) **internal**: `struct{Source, Version, ContentHash string}` - NamedRelease is a release a person names by its words, with no pin read: the repository it comes from, its version and the content hash it is held to.
 - `NewCaused` (func) **internal**: `func(kind Kind, run, what string, err error) (Caused, error)` - NewCaused is a Caused of kind in run.
@@ -2538,3 +2539,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `8abb2776300bc6434d6eed942c31babbd6c471b69c45ed31719c5c33bdbac889` model.WiringFile gains Instead, a job to put in place of one in a file that is there, and model.ProjectWiring gains Plain, with the type model.WiringPlain, and Unjudged: each CI file of a project that runs gragas check without --ci, by its first such line, and what of its CI could not be judged. init writes them under --json. Internal.
 - step `80cec3650de7fd6424dc6b5dfeba51fb96872f6ecb439c66991dacb83266247b` model.ProjectWiring gains Spoiled, left out when empty: the step to change where a CI file holds the line after a step that spoils it. init writes it under --json. Internal.
 - step `379d03e28177cd1e6c684a8b451e35524da76bb7f7d26e16ad83923eae9770e1` plugin test reads a harness plugin by its kind: model gains PluginIdleCheck, 26, PluginTestHarness and PluginTest.Kind, left out for a tool's bundle, and pluginbundle gains JudgeHarnessManifest, plugin add's judgement of a harness's manifest. Internal.
+- step `9df3c38deb4a3d482c11d4f601457566b1a0b99235fd1633f8e50f88f8586707` model gains NamePart, whether a character can be part of the name of a tool's rule, by which plugin test finds a key in the words of a not_done row. Internal.

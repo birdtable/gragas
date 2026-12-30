@@ -1,6 +1,7 @@
 package plugintest_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -96,5 +97,52 @@ func TestNothingToCompareDoesNotStopAPluginEndingDone(t *testing.T) {
 	}
 	if word := (model.PluginTest{Checks: checks}).Word(); got[23].Status != model.CheckNotAsked || word != model.Done {
 		t.Errorf("C23 = %s %v, word %s, want not asked and done", got[23].Status, got[23].What, word)
+	}
+}
+
+// TestARepositoryReadbackTakesTheRunOverTheRootsFilesAlone: with one config for
+// the repository, a run made over other files says nothing of what is built, and
+// hides nothing that is wrong without it. Planted: the first recording handed to
+// every golden, and not asked with something wrong.
+func TestARepositoryReadbackTakesTheRunOverTheRootsFilesAlone(t *testing.T) {
+	t.Parallel()
+	asks := func(folder, key string) string {
+		return `{"entries":[` + strings.Replace(presetIn, `"key":"k"`, `"key":"`+key+`"`, 1) + `],"folder":"` + folder + `","tags":[]}`
+	}
+	const root = `[{"entries":[` + presetIn + `],"folder":"","tags":[]}]`
+	two := `[` + asks("api", "k") + `,` + asks("web", "j") + `]`
+	for name, c := range map[string]struct {
+		packages, folder string
+		// beside is whether a golden the run stands for is there too
+		beside bool
+		status string
+		first  string
+	}{
+		"two packages":                     {packages: two, status: model.CheckNotAsked, first: "not compared: 2 of 2 packages of the build goldens"},
+		"two packages beside two compared": {packages: two, beside: true, status: model.CheckPassed, first: "not compared: 2 of 4 packages of the build goldens"},
+		"one package, so none differ":      {packages: root, status: model.CheckFailed, first: "no build golden has two packages that ask for different keys"},
+		"a file in a package's folder":     {packages: two, folder: "api", status: model.CheckFailed, first: "is built in folder api"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := withReadback(t, "    scope: repository\n", func(k plugin.Entry) []plugin.Entry { return []plugin.Entry{k} })
+			request := strings.Replace(buildIn(presetIn), root, c.packages, 1)
+			response := builtIn("p.yml", `# MARK\nk: 7\n`)
+			if c.folder != "" {
+				response = strings.Replace(response, `"folder":""`, `"folder":"`+c.folder+`"`, 1)
+				response = strings.Replace(response, `"path":"p.yml"`, `"path":"`+c.folder+`/p.yml"`, 1)
+			}
+			b.Cases = slices.DeleteFunc(b.Cases, func(k plugintest.Case) bool { return k.Name == "7-build" })
+			b.Cases = append(b.Cases, kase("7-build", "build", request, response))
+			if c.beside {
+				const spill = `"not_done":[{"folders":["web"],"rule":"r","what":"w","why":"k is on for the repository"}]`
+				same := strings.Replace(buildIn(presetIn), root, `[`+asks("api", "k")+`,{"entries":[],"folder":"web","tags":[]}]`, 1)
+				b.Cases = append(b.Cases, kase("8-build", "build", same, strings.Replace(builtIn("p.yml", `# MARK\nk: 1\n`), `"not_done":[]`, spill, 1)))
+			}
+			got, said := sayC23(t, b)
+			if got.Status != c.status || len(got.What) == 0 || !strings.Contains(got.What[0], c.first) {
+				t.Errorf("C23 = %s %s, want %s and first %q", got.Status, said, c.status, c.first)
+			}
+		})
 	}
 }

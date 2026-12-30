@@ -2392,8 +2392,10 @@ func (x *RequiredPackage) read(v canon.Value, p string) error {
 	return nil
 }
 
-// PresetReadback is what the tool's config cannot say of a preset entry, so the read-back of plugin test's C23 compares only what a preset can say. It only narrows the read-back side: a preset entry that is dropped or changed on read-back is red whatever this holds, and a key read back that is neither in the preset nor in defaults is red. Absent where the config holds all of an entry (C23 compares value, options and severity of each).
+// PresetReadback is how plugin test's C23 reads a preset back where a tool's config cannot say all of it. severity and defaults only narrow the read-back side: a preset entry that is dropped or changed on read-back is red whatever they hold, and a key read back that is neither in the preset nor in defaults is red. scope compares once for the repository instead of package by package. Absent where the config holds all of an entry and each package has its own (C23 compares value, options and severity of each).
 type PresetReadback struct {
+	// Scope is repository: the tool has one config for the whole repository. C23 reads the built files at the root back once for each target and compares them with the entries of all packages together. An entry any package asks for is read back with its value and options, at the strongest severity asked. Each key a folder gets and did not ask for as it is read back has its own not_done row, which names a rule, that folder and, in why, the key.
+	Scope *string `json:"scope"`
 	// Severity is false: the tool's config holds no severity, so C23 compares none, and a plugin that declares it and reads a severity back from its own preset fails C23. true is what an absent member means, and is the same as leaving it out.
 	Severity *bool `json:"severity"`
 	// Defaults is the keys the tool turns on by itself: C23 does not fail a plugin for one that is read back and is not in the preset. It excuses that alone: an entry the preset holds is still compared. In byte order, each once; an empty list is refused, leave the key out.
@@ -2404,6 +2406,9 @@ type PresetReadback struct {
 // left out.
 func (x PresetReadback) ToCanon() canon.Value {
 	o := canon.Object{}
+	if x.Scope != nil {
+		o["scope"] = canon.String((*x.Scope))
+	}
 	if x.Severity != nil {
 		o["severity"] = canon.Bool((*x.Severity))
 	}
@@ -2425,11 +2430,23 @@ func (x *PresetReadback) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "severity", "defaults"); err != nil {
+	if err := known(o, p, "scope", "severity", "defaults"); err != nil {
 		return err
 	}
 	if len(o) < 1 {
 		return fault(p, "has fewer than 1 members")
+	}
+	{
+		m, ok := o["scope"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "scope"), 0, -1, pattern29)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.Scope = &s
+		}
 	}
 	{
 		m, ok := o["severity"]
@@ -2478,7 +2495,7 @@ type ManifestBuild struct {
 	Mark bool `json:"mark"`
 	// Own is where the tool's config cannot take in another file (extends false): the project's own file below .gragas/presets/<tool>/, which gragas reads and never writes and hands to build and compare as own. Absent where extends is true.
 	Own *string `json:"own"`
-	// Readback is what the tool's config cannot say of a preset entry, so the read-back of plugin test's C23 compares only what a preset can say. It only narrows the read-back side: a preset entry that is dropped or changed on read-back is red whatever this holds, and a key read back that is neither in the preset nor in defaults is red. Absent where the config holds all of an entry (C23 compares value, options and severity of each).
+	// Readback is how plugin test's C23 reads a preset back where a tool's config cannot say all of it. severity and defaults only narrow the read-back side: a preset entry that is dropped or changed on read-back is red whatever they hold, and a key read back that is neither in the preset nor in defaults is red. scope compares once for the repository instead of package by package. Absent where the config holds all of an entry and each package has its own (C23 compares value, options and severity of each).
 	Readback *PresetReadback `json:"readback"`
 }
 
@@ -2856,7 +2873,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		}
 		x.Needs = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern29)
+			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern30)
 			if err != nil {
 				return err
 			}
@@ -2891,7 +2908,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member version")
 		}
-		s1, err := text(m, pointer(p, "version"), 0, 256, pattern30)
+		s1, err := text(m, pointer(p, "version"), 0, 256, pattern31)
 		if err != nil {
 			return err
 		}
@@ -3010,7 +3027,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 			}
 			x.CodeConfigs = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "code_configs"), i1), 1, 128, pattern31)
+				s2, err := text(e1, index(pointer(p, "code_configs"), i1), 1, 128, pattern32)
 				if err != nil {
 					return err
 				}
@@ -3162,7 +3179,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member wasm")
 		}
-		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern32)
+		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern33)
 		if err != nil {
 			return err
 		}
@@ -3299,7 +3316,7 @@ func (x *FilePattern) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member field")
 		}
-		s1, err := text(m, pointer(p, "field"), 1, 64, pattern33)
+		s1, err := text(m, pointer(p, "field"), 1, 64, pattern34)
 		if err != nil {
 			return err
 		}
@@ -3323,7 +3340,7 @@ func (x *FilePattern) read(v canon.Value, p string) error {
 		m, ok := o["separator"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "separator"), 1, 4, pattern34)
+			s1, err := text(m, pointer(p, "separator"), 1, 4, pattern35)
 			if err != nil {
 				return err
 			}
@@ -3400,7 +3417,7 @@ func (x *Hook) read(v canon.Value, p string) error {
 		m, ok := o["matcher"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "matcher"), 1, 128, pattern35)
+			s1, err := text(m, pointer(p, "matcher"), 1, 128, pattern36)
 			if err != nil {
 				return err
 			}
@@ -3419,7 +3436,7 @@ func (x *Hook) read(v canon.Value, p string) error {
 		}
 		x.Argv = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "argv"), i1), 1, 256, pattern36)
+			s2, err := text(e1, index(pointer(p, "argv"), i1), 1, 256, pattern37)
 			if err != nil {
 				return err
 			}
@@ -3486,8 +3503,8 @@ func (x *HarnessSpec) read(v canon.Value, p string) error {
 		if err != nil {
 			return err
 		}
-		if !pattern37.MatchString(s1) {
-			return fault(pointer(p, "folder"), "does not match %s", pattern37)
+		if !pattern38.MatchString(s1) {
+			return fault(pointer(p, "folder"), "does not match %s", pattern38)
 		}
 		x.Folder = s1
 	}
@@ -3500,8 +3517,8 @@ func (x *HarnessSpec) read(v canon.Value, p string) error {
 		if err != nil {
 			return err
 		}
-		if !pattern38.MatchString(s1) {
-			return fault(pointer(p, "index"), "does not match %s", pattern38)
+		if !pattern39.MatchString(s1) {
+			return fault(pointer(p, "index"), "does not match %s", pattern39)
 		}
 		x.Index = s1
 	}
@@ -3590,7 +3607,7 @@ func (x *Harness) read(v canon.Value, p string) error {
 		}
 		x.Needs = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern29)
+			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern30)
 			if err != nil {
 				return err
 			}
@@ -3625,7 +3642,7 @@ func (x *Harness) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member version")
 		}
-		s1, err := text(m, pointer(p, "version"), 0, 256, pattern30)
+		s1, err := text(m, pointer(p, "version"), 0, 256, pattern31)
 		if err != nil {
 			return err
 		}
@@ -3645,7 +3662,7 @@ func (x *Harness) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member wasm")
 		}
-		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern32)
+		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern33)
 		if err != nil {
 			return err
 		}

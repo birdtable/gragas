@@ -121,8 +121,9 @@ func notCompared(name, folder, version string) string {
 // roundTripResult is C23 of what is wrong, what a read-back left uncompared,
 // and the packages no recording stands for, of which there are compared others.
 // A count of those packages is in the first line, which is the one the screen
-// shows, and they fail nothing: with none compared the check is not asked of
-// these recordings, which is no pass and does not stop a plugin ending done.
+// shows, and they fail nothing: with none compared and nothing wrong the check
+// is not asked of these recordings, which is no pass and does not stop a plugin
+// ending done.
 func roundTripResult(what, said, passed []string, compared int) model.PluginCheck {
 	if len(passed) == 0 {
 		out := result(23, what)
@@ -131,7 +132,7 @@ func roundTripResult(what, said, passed []string, compared int) model.PluginChec
 		return out
 	}
 	count := fmt.Sprintf("not compared: %d of %d packages of the build goldens", len(passed), len(passed)+compared)
-	if compared == 0 {
+	if compared == 0 && len(what) == 0 {
 		return notAsked(23, append([]string{count}, passed...)...)
 	}
 	out := result(23, what)
