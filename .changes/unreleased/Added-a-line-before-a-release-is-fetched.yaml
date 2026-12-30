@@ -1,0 +1,3 @@
+kind: Added
+body: "Before a release is fetched, gragas says on stderr which release it fetches, from where, and how long that may take."
+time: 2026-12-28T13:20:00.000000000Z

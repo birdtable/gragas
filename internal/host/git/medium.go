@@ -164,15 +164,20 @@ func (g *Git) remoteTagNames(ctx context.Context, src value) ([]string, error) {
 	return names, nil
 }
 
-// lateListing is err, a listing that ended at the deadline, as a *Failed
-// that says the host was not in time, over gitrun's own cause.
+// lateListing is err, a listing that ended at the deadline.
 func (g *Git) lateListing(err error) error {
+	return g.late(port.ErrListingLate, port.ErrListingLate.Error(), err)
+}
+
+// late is err, a run that ended at the deadline, as a *Failed that matches
+// mark and says what, over gitrun's own cause.
+func (g *Git) late(mark error, what string, err error) error {
 	if f, ok := errors.AsType[*gitrun.Failed](err); ok {
 		err = f.Err
 	}
-	out := g.failed(port.ErrListingLate.Error(), err)
+	out := g.failed(what, err)
 	if f, ok := errors.AsType[*Failed](out); ok {
-		f.late = true
+		f.late = mark
 	}
 	return out
 }

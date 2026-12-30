@@ -25,6 +25,9 @@ type WithdrawnRead struct {
 	// one at the last tip the cache kept. Decides: whether the list is as old
 	// as the last fetch that reached the source.
 	Cached bool
+	// Unread is, beside Cached, the words that say why the source was not
+	// read, and else "". Display only.
+	Unread string
 }
 
 // ReadWithdrawn reads the withdrawn list of the rulebook at source through
@@ -40,14 +43,17 @@ func ReadWithdrawn(ctx context.Context, medium port.Medium, source string, kept 
 	tip, err := medium.Withdrawn(ctx, source)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
-		out.Commit, out.Cached = tip.Commit, tip.Cached
+		out.Commit, out.Cached, out.Unread = tip.Commit, tip.Cached, tip.Unread
 	case err != nil:
 		return WithdrawnRead{}, fmt.Errorf("read %s at the tip of %s: %w", WithdrawnPath, source, err)
 	default:
-		out.Commit, out.Cached = tip.Commit, tip.Cached
+		out.Commit, out.Cached, out.Unread = tip.Commit, tip.Cached, tip.Unread
 		if out.List, err = ParseWithdrawn(tip.Bytes); err != nil {
 			return WithdrawnRead{}, err
 		}
+	}
+	if out.Cached && out.Unread == "" {
+		out.Unread = "could not be reached"
 	}
 	if err := StillWithdraws(kept.Releases, out.List); err != nil {
 		return WithdrawnRead{}, err

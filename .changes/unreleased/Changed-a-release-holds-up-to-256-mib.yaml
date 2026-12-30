@@ -1,0 +1,3 @@
+kind: Changed
+body: "A release of up to 256 MiB of files is fetched, one whose tar is past 64 MiB among them."
+time: 2026-12-29T01:00:00.000000000Z

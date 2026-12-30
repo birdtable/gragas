@@ -167,8 +167,8 @@ func (crashingTree) Open(string) (model.Root, error) { panic(boom) }
 
 // TestNoCommandRecoversBesideTheRoot: the tree has one recover that handles a
 // panic, in this package's Execute; a command never recovers on its own.
-// coreapi's sideBySide handles nothing: it carries a job's panic from its
-// goroutine to the caller. The plugin host's three answer a panic of wazero's
+// coreapi's sideBySide and watch's While handle nothing: each carries a panic
+// from its goroutine to the caller, a job's and a look's. The plugin host's three answer a panic of wazero's
 // as an error: its compiler panics where the system refuses it memory, so
 // started covers the making of a runtime and recovered the compile of a
 // module; instantiated covers the instantiation of one.
@@ -212,6 +212,7 @@ func TestNoCommandRecoversBesideTheRoot(t *testing.T) {
 		"internal/host/plugin/call.go instantiated",
 		"internal/host/plugin/pick.go recovered",
 		"internal/host/plugin/pick.go started",
+		"internal/watch/watch.go While",
 	}
 	slices.Sort(sites)
 	if !slices.Equal(sites, want) {

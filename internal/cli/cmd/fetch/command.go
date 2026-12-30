@@ -176,10 +176,10 @@ func withdrawn(f model.Fetch) []model.Block {
 	case !w.Cached:
 		out = append(out, model.Note{Text: "withdrawn list as of " + w.Commit})
 	case w.LastFetch == "":
-		out = append(out, model.Note{Text: fmt.Sprintf("withdrawn list as of %s, from the cache: %s could not be reached, and no fetch on this machine has reached it", w.Commit, f.Source)})
+		out = append(out, model.Note{Text: fmt.Sprintf("withdrawn list as of %s, from the cache: %s %s, and no fetch on this machine has reached it", w.Commit, f.Source, cmp.Or(w.Unread, "could not be reached"))})
 	default:
-		out = append(out, model.Note{Text: fmt.Sprintf("withdrawn list as of %s, from the cache: %s could not be reached, and the last fetch that reached it was on %s, %s ago",
-			w.Commit, f.Source, w.LastFetch, model.Plural(w.Days, "day"))})
+		out = append(out, model.Note{Text: fmt.Sprintf("withdrawn list as of %s, from the cache: %s %s, and the last fetch that reached it was on %s, %s ago",
+			w.Commit, f.Source, cmp.Or(w.Unread, "could not be reached"), w.LastFetch, model.Plural(w.Days, "day"))})
 	}
 	if w.NotChecked != "" {
 		out = append(out, model.Note{Text: w.NotChecked})

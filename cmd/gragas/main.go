@@ -584,7 +584,8 @@ func gitFor(cfg config.Config, tree *hostfs.Tree, say wordSay, run string) (*git
 	g, err := git.New(git.Config{
 		Git: programs.Git, SSH: programs.SSH, Agent: accountAgent(cfg.Agent),
 		Releases: filepath.Join(cfg.CacheDir, config.ReleasesFolder), Home: accountHome(config.AccountHome(os.Getenv)), Run: run, Mounts: cfg.Mounts, LetGo: tree.LetGo,
-		Say: say,
+		Say:  say,
+		Note: func(line string) { aside(os.Stderr, "gragas:", line) },
 	})
 	if err != nil {
 		return nil, fmt.Errorf("make the git adapter: %w", err)
