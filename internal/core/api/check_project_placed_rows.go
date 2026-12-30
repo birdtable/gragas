@@ -101,7 +101,7 @@ func (c *placedCheck) notHeldToRelease(closed bool, kept []string, msg string) {
 	slices.Sort(tools)
 	for _, tool := range tools {
 		if closed {
-			c.unjudgedTool(tool, msg+"; type gragas upgrade to hold the release at the pin")
+			c.unjudgedTool(tool, msg+"; type "+project.FetchLine+" to get the release the lock holds")
 		} else {
 			c.counted(tool, msg)
 		}

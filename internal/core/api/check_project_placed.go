@@ -122,12 +122,12 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	}
 	// a release with no bundle has no copy read yet, and is asked for here to
 	// say why nothing of it is placed
-	read := c.read
+	read, closed := c.read, false
 	err = nil
 	if read == nil {
 		var got pinnedRelease
 		got, err = heldAtLock(ctx, p, l, ask)
-		read = &got
+		read, closed = &got, err != nil
 	}
 	c.read = read
 	if err == nil {
@@ -143,7 +143,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 			leftOut: pinLeftOut(read.book, c.l.Folder, c.l.Pin.Skips, dateOf(c.ask.Today))}
 	}
 	if err != nil {
-		c.notHeldToRelease(c.read == nil, kept, "the placed files were not held to release "+l.Pin.Version+": "+err.Error())
+		c.notHeldToRelease(closed, kept, "the placed files were not held to release "+l.Pin.Version+": "+err.Error())
 		return c.out, nil
 	}
 	if nothing && len(c.from.builds) == 0 {

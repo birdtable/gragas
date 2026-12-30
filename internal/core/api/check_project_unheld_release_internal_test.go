@@ -4,9 +4,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestPlacedFilesHeldToNoReleaseSayWhatTheyLeaveUnjudged: a release that
@@ -22,7 +24,7 @@ func TestPlacedFilesHeldToNoReleaseSayWhatTheyLeaveUnjudged(t *testing.T) {
 		tool   string
 		ends   string
 	}{
-		"the copy not opened":   {true, ".gragas/presets/standin/a.conf", "standin", "; type gragas upgrade to hold the release at the pin; not judged: go.errors.9"},
+		"the copy not opened":   {true, ".gragas/presets/standin/a.conf", "standin", "; type gragas fetch --apply to get the release the lock holds; not judged: go.errors.9"},
 		"the release not read":  {false, ".gragas/presets/standin/a.conf", "", "why; not judged: go.errors.9"},
 		"no must rule of it":    {true, ".gragas/presets/other/a.conf", "", "why"},
 		"nothing of any tool's": {true, ".gragas/presets/a.conf", "", "why"},
@@ -42,5 +44,28 @@ func TestPlacedFilesHeldToNoReleaseSayWhatTheyLeaveUnjudged(t *testing.T) {
 				t.Errorf("rows %+v, counted %v", rows, check.out.Unread)
 			}
 		})
+	}
+}
+
+// TestAReleaseNobodyHoldsEndsTheRunNotReady: a check that has no copy of the
+// release and cannot open one names the tool's rules, ends not ready and says
+// the step. Planted failure: the failed read taken for a held one. Risk: a
+// machine without the release passes.
+func TestAReleaseNobodyHoldsEndsTheRunNotReady(t *testing.T) {
+	t.Parallel()
+	const placed = ".gragas/presets/standin/a.conf"
+	w := porttest.NewWorld(t)
+	l := project.Loaded{Root: w.Seed("/proj", map[string]string{placed: "x\n"}), PinPath: ".gragas/pin.yaml"}
+	l.Pin.Version, l.Pin.Rulebook = "1.0.0", "rules"
+	l.Records.Lock = &model.LockRecord{Release: "rules", Version: "1.0.0", Tools: []model.LockFile{{Path: placed}}}
+	got, err := placedChecks(t.Context(), w.Ports(), fstest.MapFS{placed: {}}, placedCheck{l: l, rulesOf: func(string) (int, []model.RuleID) {
+		return 1, []model.RuleID{"go.errors.9"}
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows := got.NotChecked; len(rows) != 1 || rows[0].Tool != "standin" || !strings.Contains(rows[0].Msg, "type gragas fetch --apply") ||
+		!slices.Contains(got.Unread, "go.errors.9") {
+		t.Errorf("rows %+v, counted %v", rows, got.Unread)
 	}
 }
