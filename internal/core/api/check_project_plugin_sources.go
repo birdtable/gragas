@@ -50,6 +50,18 @@ func (p pluginTools) sources(rows []audit.Source) (out []audit.Source, both []st
 	return out, both
 }
 
+// givingWay is rows without the yaml-keys row of each tool whose plugin the
+// pinned release holds and names its config: the plugin alone judges the tool,
+// and where it cannot be asked nothing does, so the run is not ready. What is
+// installed changes nothing here. A held plugin whose manifest cannot be read
+// takes its tool's row too, as the row may be the weaker of the two.
+func givingWay(rows []audit.Source, held map[string]plugin.Tool, refused []refusedManifest) []audit.Source {
+	return slices.DeleteFunc(slices.Clone(rows), func(s audit.Source) bool {
+		return s.Kind == audit.KindYAMLKeys && (held[s.Tool].Config != nil ||
+			slices.ContainsFunc(refused, func(r refusedManifest) bool { return r.tool == s.Tool }))
+	})
+}
+
 // agrees is whether a manifest's config says what a row that reads the project
 // says: that other files of the project are read, and the same config names.
 // Without the member a read step of the plugin is refused, so the row alone

@@ -87,6 +87,8 @@ read; a file the reader's parser cannot read is not checked, never passed) and t
   task-names  a key is a task the file must define
   yaml-keys   a key of a release tool's YAML file; a repo with no such file
               has no finding, the tool being its own choice
+              Where the pinned release holds a plugin of the tool that
+              names its config, the plugin judges and the row does not
   os-files    the Go files that name an operating system, outside the folders
               a product spares (none, with no host layer); host is the key of
               the config whose list spares those folders
