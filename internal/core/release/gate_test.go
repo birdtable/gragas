@@ -75,6 +75,8 @@ func historyOf(t testing.TB, es ...entry) ([]byte, []model.Digest) {
 			delete(o, "after")
 			o["decision"] = canon.String(e.decision)
 			o["changed"] = canon.Array{canon.Object{"field": canon.String(e.field), "after": canon.String(digest.Prefixed([]byte(e.to)))}}
+		} else if e.decision != "" {
+			o["decision"] = canon.String(e.decision)
 		}
 		if e.command != "" {
 			o["command"] = canon.String(e.command)

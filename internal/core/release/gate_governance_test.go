@@ -75,40 +75,60 @@ func TestAnEntryDoesNotSetTheBranchsOwnTrialWindow(t *testing.T) {
 
 // TestARuleTheBranchPromotedIsStillHeldToTheMergeBasesWindow: a rule that the
 // merge base has on trial and the branch has active is judged by the merge
-// base's trial_releases, with the one release more that promote allows. A
-// window the branch raised, with its entry, lets promote through and not the
-// gate.
-// Risk: the branch raises its own window, promotes the rule, and no finding is
-// left.
+// base's trial_releases, with one release more, unless the entry that made it
+// active names a decision the rulebook holds: a late promotion stands on one.
+// A window the branch raised, with its entry, changes nothing of this.
+// Risk: the branch raises its own window, makes the rule active by hand or on
+// no decision, and no finding is left.
 func TestARuleTheBranchPromotedIsStillHeldToTheMergeBasesWindow(t *testing.T) {
 	t.Parallel()
 	es := append(baseEntries(), entry{kind: "trial", entity: "rule:go.errors.1", status: model.Trial})
 	base, ds := historyOf(t, es...)
-	for shipped, want := range map[int][]model.GateKind{2: nil, 3: {model.GateTrial}} {
+	promotion := func(decision string) entry {
+		return entry{kind: "promote", entity: "rule:go.errors.1", before: model.Trial, decision: decision}
+	}
+	demotion := entry{kind: "demote", entity: "rule:go.errors.1", status: model.Proposed, before: model.Active}
+	gate := func(shipped int, strength model.Strength, since ...entry) []model.GateFinding {
 		in := governedGate(t)
 		in.BaseHistory = base
-		in.History, _ = historyOf(t, append(es, governEntry("9", "longer"),
-			entry{kind: "promote", entity: "rule:go.errors.1", before: model.Trial})...)
-		in.Base.Rules = []model.Rule{{ID: "go.errors.1", Status: model.Trial}}
-		in.Book.Rules = []model.Rule{{ID: "go.errors.1", Status: model.Active}}
+		in.History, _ = historyOf(t, append(append(slices.Clone(es), governEntry("9", "longer")), since...)...)
+		in.Base.Rules = []model.Rule{{ID: "go.errors.1", Status: model.Trial, Strength: strength}}
+		in.Book.Rules = []model.Rule{{ID: "go.errors.1", Status: model.Active, Strength: strength}}
 		for i := range shipped {
 			in.Releases = append(in.Releases, release.Release{Name: fmt.Sprintf("v1.%d.0", i+1), Entries: ds})
 		}
-		if got := release.Gate(in); !slices.Equal(kindsOf(got), want) {
-			t.Errorf("shipped by %d: %v, want %v: %+v", shipped, kindsOf(got), want, got)
+		return release.Gate(in)
+	}
+	for name, tc := range map[string]struct {
+		shipped int
+		since   []entry
+		want    []model.GateKind
+	}{
+		"late on a held decision":                     {3, []entry{promotion("longer")}, nil},
+		"one release past the window and no decision": {3, []entry{promotion("")}, []model.GateKind{model.GateTrial}},
+		"late on a decision not held":                 {3, []entry{promotion("other")}, []model.GateKind{model.GateTrial}},
+		"at the window and no decision":               {2, []entry{promotion("")}, nil},
+		"demoted after its promotion on a decision":   {3, []entry{promotion("longer"), demotion}, []model.GateKind{model.GateTrial}},
+	} {
+		got := gate(tc.shipped, model.Must, tc.since...)
+		var trials []model.GateKind
+		for _, f := range got {
+			if f.Kind == model.GateTrial {
+				trials = append(trials, f.Kind)
+			}
+		}
+		if !slices.Equal(trials, tc.want) {
+			t.Errorf("%s: %v, want %v: %+v", name, trials, tc.want, got)
 		}
 	}
-	// a may rule is promoted with no window, so the gate counts none
-	in := governedGate(t)
-	in.BaseHistory = base
-	in.History, _ = historyOf(t, append(es, governEntry("9", "longer"),
-		entry{kind: "promote", entity: "rule:go.errors.1", before: model.Trial})...)
-	in.Base.Rules = []model.Rule{{ID: "go.errors.1", Status: model.Trial, Strength: model.May}}
-	in.Book.Rules = []model.Rule{{ID: "go.errors.1", Status: model.Active, Strength: model.May}}
-	for i := range 3 {
-		in.Releases = append(in.Releases, release.Release{Name: fmt.Sprintf("v1.%d.0", i+1), Entries: ds})
+	got := gate(3, model.Must)
+	want := "put go.errors.1 back as the merge base has it, then gragas rule promote go.errors.1 --decision <slug>, or gragas rule retire go.errors.1"
+	i := slices.IndexFunc(got, func(f model.GateFinding) bool { return f.Kind == model.GateTrial })
+	if i < 0 || got[i].Fix != want {
+		t.Errorf("made active by hand: %+v, want the trial finding with the fix %q", got, want)
 	}
-	if got := release.Gate(in); len(got) != 0 {
+	// a may rule is promoted with no window, so the gate counts none
+	if got := gate(3, model.May, promotion("")); len(got) != 0 {
 		t.Errorf("a may rule: %+v, want nothing", got)
 	}
 }

@@ -101,9 +101,10 @@ func TestAPromoteNamesWhatTheRuleLacks(t *testing.T) {
 }
 
 // TestATrialEndsOnlyAfterAReleaseThatHoldsIt: a must goes to trial, and on to
-// active only once a release tag holds the entry that put it on trial, and not past
-// its window: more tags than trial_releases, the trial 30 days old. A tag made before the trial opens no way, and
-// with no tag at all the step is not ready rather than refused.
+// active only once a release tag holds the entry that put it on trial, however
+// many have since: past its window the step is still taken, on its decision. A
+// tag made before the trial opens no way, and with no tag at all the step is
+// not ready rather than refused.
 // Risk: a rule is active with no release ever having warned of it.
 func TestATrialEndsOnlyAfterAReleaseThatHoldsIt(t *testing.T) {
 	t.Parallel()
@@ -125,7 +126,7 @@ func TestATrialEndsOnlyAfterAReleaseThatHoldsIt(t *testing.T) {
 		"no tag":            {want: "no release tag", notReady: true},
 		"a tag from before": {tags: map[string]porttesting.Rev{"v1.0.0": tagOf("b", "")}, want: "no release holds it on trial"},
 		"past the window": {tags: map[string]porttesting.Rev{"v1.0.0": tagOf("b", trial), "v1.1.0": tagOf("c", trial), "v1.2.0": tagOf("d", trial)},
-			want: "past its window of 2 releases: 3", later: 31 * 24 * time.Hour},
+			later: 31 * 24 * time.Hour},
 		"releases days apart": {tags: map[string]porttesting.Rev{"v1.0.0": tagOf("b", trial), "v1.1.0": tagOf("c", trial), "v1.2.0": tagOf("d", trial)},
 			later: 4 * 24 * time.Hour},
 		"one release": {tags: map[string]porttesting.Rev{"v1.0.0": tagOf("b", ""), "v1.1.0": tagOf("c", trial)}},
@@ -150,6 +151,42 @@ func TestATrialEndsOnlyAfterAReleaseThatHoldsIt(t *testing.T) {
 			// A hint with the id in a command is a false line once the id is masked.
 			if strings.Contains(r.Hint, "go.style.1") || strings.Contains(r.Hint, "gragas rule retire") {
 				t.Errorf("the hint names the rule: %q", r.Hint)
+			}
+		})
+	}
+}
+
+// TestALatePromotionStandsOnADecision: a trial past its window, three releases
+// of two and 30 days old, is promoted on a decision the rulebook holds, and
+// refused with none or with one it does not hold.
+// Risk: a late trial can only be retired, or is promoted with nothing decided.
+func TestALatePromotionStandsOnADecision(t *testing.T) {
+	t.Parallel()
+	w, p, root := stepWorld(t, stepBook(stepRule(model.Must, model.Proposed)), nil)
+	plan, err := promote(t, p, root)
+	ruleApplied(t, p, root, plan, err)
+	trial, _ := w.File(root, "history.jsonl")
+	rules, _ := w.File(root, rulesAt)
+	for name, tc := range map[string]struct{ decision, want string }{
+		"a held decision":     {decision: "wrap"},
+		"no decision":         {want: "none is given"},
+		"an unknown decision": {decision: "other", want: "there is no decision other"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := stepBook(rules)
+			files["history.jsonl"] = trial
+			w, p, root := stepWorld(t, files, map[string]porttesting.Rev{"v1.0.0": tagOf("b", trial), "v1.1.0": tagOf("c", trial), "v1.2.0": tagOf("d", trial)})
+			w.Instant(ruleStoreAt().Add(31 * 24 * time.Hour))
+			plan, err := coreapi.PlanRulePromote(context.Background(), p, model.ChangeAsk{Root: root}, "me", barred, model.PromoteStoredRule{ID: "go.style.1", Decision: tc.decision})
+			if tc.want == "" {
+				if err != nil || plan.Rule.Status != model.Active || plan.Entry.Decision != "wrap" {
+					t.Fatalf("got %+v, %v, want active on wrap", plan, err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want %q", err, tc.want)
 			}
 		})
 	}

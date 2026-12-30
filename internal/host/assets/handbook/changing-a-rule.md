@@ -25,7 +25,7 @@ gragas rule retire <rule-id> --replaced-by <other-id> --apply    the rule and it
 gragas bind <id> <tool> <entry> --rung 1 --run-point commit      the tool entry that holds the rule
 ```
 
-A new rule starts as proposed. Promoting it needs a recorded decision, a source and, where the rulebook asks for one, an example pair. A must or a should also stays on trial until a release holds it, before it is active. The command names what is missing. A rule is never deleted: retire it, and its id is not given to another rule.
+A new rule starts as proposed. Promoting it needs a recorded decision, a source and, where the rulebook asks for one, an example pair. A must or a should also stays on trial until a release holds it, before it is active. A trial past its window is promoted the same way, or the rule is retired. The command names what is missing. A rule is never deleted: retire it, and its id is not given to another rule.
 
 ## Write the tool presets again
 

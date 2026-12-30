@@ -16,11 +16,10 @@ func promoteCmd(s kit.Session) *cobra.Command {
 		Long: `Move a rule one step up its life, on a decision that
 decisions.jsonl holds. A must or a should goes from proposed to
 trial, and from trial to active once a release tag holds it on
-trial. It is refused when more tags than the rulebook's
-trial_releases hold it on trial and the trial is not shown to be
-younger than 30 days. A may goes straight to active. A rule that
-cites no source, or with no example pair where it needs one, is
-refused, naming what is missing.
+trial, also when its trial is past the rulebook's window. A may
+goes straight to active. A rule that cites no source, or with no
+example pair where it needs one, is refused, naming what is
+missing.
 
   gragas rule promote <rule-id> --decision <slug>
   gragas rule promote <rule-id> --decision <slug> --apply`,
