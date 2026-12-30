@@ -52,22 +52,7 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 	for i := range p.FileSets {
 		text(&p.FileSets[i].Rule, &p.FileSets[i].In)
 	}
-	for i := range p.NotChecked {
-		text(&p.NotChecked[i].Tool, &p.NotChecked[i].Msg)
-		// A line to type with a name hidden in it runs nothing: it is left out,
-		// and the line the cause has of its own is said.
-		if say(p.NotChecked[i].Next) != p.NotChecked[i].Next {
-			p.NotChecked[i].Next = ""
-		}
-		p.NotChecked[i].Left = saidLeft(p.NotChecked[i].Left, say)
-		// it goes into a line to type, so it too is left out whole
-		if file := p.NotChecked[i].Untracked; say(file) != file {
-			p.NotChecked[i].Untracked = ""
-		}
-		if next := p.NotChecked[i].Next; say(next) != next {
-			p.NotChecked[i].Next = ""
-		}
-	}
+	maskNotChecked(p.NotChecked, say)
 	// a run's list is a *format.Names, and a value is read as JSON by it
 	list, isList := p.Names.(*format.Names)
 	for i := range p.Own {
@@ -93,6 +78,25 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 	text(&p.PinRulebook, &p.PinVersion)
 	p.Listed = maskedListed(p.Listed, say)
 	return p
+}
+
+// maskNotChecked hides in rows, which the caller owns, what say does not let
+// be said.
+func maskNotChecked(rows []model.NotChecked, say func(string) string) {
+	for i := range rows {
+		r := &rows[i]
+		r.Tool, r.Msg = say(r.Tool), say(r.Msg)
+		// A line to type with a name hidden in it runs nothing: it is left out,
+		// and the line the cause has of its own is said.
+		if say(r.Next) != r.Next {
+			r.Next = ""
+		}
+		r.Left = saidLeft(r.Left, say)
+		// it goes into a line to type, so it too is left out whole
+		if say(r.Untracked) != r.Untracked {
+			r.Untracked = ""
+		}
+	}
 }
 
 // maskedListed is the rows of --list, each string of them as say lets it be
