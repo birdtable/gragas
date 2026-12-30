@@ -32,12 +32,14 @@ type weakerFound struct {
 	// its direction or only check asks it: it ends or is listed as its rule's
 	// strength says
 	asBefore bool
+	// folders are those the line holds in, none for all of its comparison
+	folders []string
 }
 
 // noteWeaker keeps the weaker line of tool, whose finding was added last, for
 // the record to be held against. files are the own files compared.
 func (c *placedCheck) noteWeaker(tool string, files []plugin.File, line plugin.CompareLine) {
-	found := weakerFound{tool: tool, rule: line.Rule, at: line.Line, onFinding: len(c.out.Findings) - 1, asBefore: line.Looser == nil}
+	found := weakerFound{tool: tool, rule: line.Rule, at: line.Line, onFinding: len(c.out.Findings) - 1, asBefore: line.Looser == nil, folders: line.Folders}
 	if !found.asBefore {
 		found.lines = weakerOf(tool, line, files, string(c.l.Root))
 	}
@@ -106,17 +108,13 @@ func namesPlace(v canon.Value, root string) bool {
 	return false
 }
 
-// noteGaps keeps what got could not hold of tool: a rule that is missing, and
-// a file that was not read or not seen whole.
+// noteGaps keeps a file of tool that got did not read or not see whole.
 func (c *placedCheck) noteGaps(tool string, got plugin.CompareResponse) {
 	if c.gaps == nil {
 		c.gaps = map[builtEntry]bool{}
 	}
 	if len(got.Unread) > 0 || len(got.Unseen) > 0 {
 		c.gaps[builtEntry{tool: tool}] = true
-	}
-	for _, m := range got.Missing {
-		c.gaps[builtEntry{tool: tool, rule: m.Rule}] = true
 	}
 }
 
@@ -129,6 +127,13 @@ func (c *placedCheck) weighRecord(ctx context.Context) {
 	// the findings added here come after those the weaker lines name by place
 	held := c.recordSinceBase(ctx, file, record, there)
 	kept := recordedAmong(record.Lines, c.weak)
+	explained := c.explained(kept)
+	// what upgrade would leave: every line that can be recorded, recorded
+	could := make([]bool, len(c.weak))
+	for i, w := range c.weak {
+		could[i] = len(w.lines) > 0
+	}
+	upgradable := c.explained(could)
 	for i, w := range c.weak {
 		f := &c.out.Findings[w.onFinding]
 		switch {
@@ -138,12 +143,20 @@ func (c *placedCheck) weighRecord(ctx context.Context) {
 		case !w.asBefore:
 			f.New = true
 			// upgrade writes a tool's lines once, where no record ever named it
-			if len(w.lines) > 0 && read && !held.lost && !slices.Contains(record.Tools, w.tool) && !slices.Contains(held.tools, w.tool) {
+			ends, missing := upgradable[builtEntry{tool: w.tool, rule: w.rule}]
+			if len(w.lines) > 0 && (ends || !missing) && read && !held.lost && !slices.Contains(record.Tools, w.tool) && !slices.Contains(held.tools, w.tool) {
 				f.Fix += "; where it is to stay as it is, type gragas upgrade, which records the weaker lines that are there now"
 			}
 		}
 	}
-	c.takeRecorded(kept)
+	for _, m := range c.missed {
+		if explained[m.rule] {
+			f := &c.out.Findings[m.onFinding]
+			f.Advisory, f.Recorded, f.Fix = true, true, ""
+			f.Msg += "; the weaker lines recorded in " + file + " are why, so it fails nothing while they stand"
+		}
+	}
+	c.takeRecorded(kept, explained)
 }
 
 // recordedAmong says of each of found whether record holds all of it.
@@ -177,11 +190,12 @@ func recordedAmong(record []project.WeakerLine, found []weakerFound) []bool {
 
 // takeRecorded puts into c.recorded each entry of a built file whose every
 // weaker line is recorded, as kept says of c.weak, where the comparison of its
-// tool left no file unread and no such rule missing.
-func (c *placedCheck) takeRecorded(kept []bool) {
+// tool left no file unread and no such rule missing that they don't explain.
+func (c *placedCheck) takeRecorded(kept []bool, explained map[builtEntry]bool) {
 	all := map[builtEntry]bool{}
 	for i, w := range c.weak {
-		whole := kept[i] && !c.gaps[builtEntry{tool: w.tool}] && !c.gaps[builtEntry{tool: w.tool, rule: w.rule}]
+		ok, missing := explained[builtEntry{tool: w.tool, rule: w.rule}]
+		whole := kept[i] && !c.gaps[builtEntry{tool: w.tool}] && (ok || !missing)
 		for _, b := range c.built[w.tool] {
 			e := builtEntry{w.tool, w.rule, path.Join(c.l.Folder, b.Path())}
 			if before, seen := all[e]; c.asBuilt[e.file] {

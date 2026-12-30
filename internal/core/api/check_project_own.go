@@ -79,7 +79,9 @@ func (c *placedCheck) judgeCompared(tool, own string, files []plugin.File, got p
 		c.unchecked(u.File + " is not judged whole: the plugin of " + tool + " could not see all of it: " + c.say(u.Why))
 	}
 	c.noteGaps(tool, got)
+	missed, weak := len(c.missed), len(c.weak)
 	for _, m := range got.Missing {
+		c.missed = append(c.missed, missedRule{rule: builtEntry{tool: tool, rule: m.Rule}, folders: m.Folders, onFinding: len(c.out.Findings)})
 		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+inFolders(m.Folders, show))
 	}
 	for _, line := range got.Lines {
@@ -93,6 +95,13 @@ func (c *placedCheck) judgeCompared(tool, own string, files []plugin.File, got p
 		}
 		if e := c.ownLine(tool, line); !slices.Contains(c.out.Own, e) {
 			c.out.Own = append(c.out.Own, e)
+		}
+	}
+	for i := missed; i < len(c.missed); i++ {
+		for at := weak; at < len(c.weak); at++ {
+			if c.weak[at].rule == c.missed[i].rule.rule {
+				c.missed[i].lines = append(c.missed[i].lines, at)
+			}
 		}
 	}
 }

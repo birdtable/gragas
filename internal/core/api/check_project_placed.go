@@ -63,6 +63,12 @@ type placedCheck struct {
 	// gaps are the rules of a tool a comparison found missing, and with no
 	// rule the tools it left a file of unread or unseen.
 	gaps map[builtEntry]bool
+	// missed are the rules the comparisons found missing.
+	missed []missedRule
+	// boundKeys are, by tool and rule, the entries the rulebook binds, and
+	// judgedEntries what the judgement of the configs found of each.
+	boundKeys     map[builtEntry][]string
+	judgedEntries []audit.Judged
 	// asBuilt are the placed files that are what is placed there now.
 	asBuilt map[string]bool
 	// built is, by tool, the files its plugin's build answered: no entry

@@ -51,6 +51,7 @@ func TestAWeakerLineFailsUnlessItIsRecorded(t *testing.T) {
 		"no record":                      {upgrade: true},
 		"no record, a should rule":       {bundle: should, upgrade: true},
 		"recorded":                       {record: weakerHeld, recorded: true},
+		"recorded, a should rule":        {record: weakerHeld, bundle: should, recorded: true},
 		"another line recorded":          {record: weakerNone},
 		"the same text, another value":   {record: weakerHeld, theirs: "99"},
 		"a tool named with no line":      {record: standinRow},

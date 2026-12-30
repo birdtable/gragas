@@ -1,4 +1,4 @@
 kind: Fixed
 body: >-
-  A project in which no rule of a tool is on, and whose plugin then builds no file, is no longer refused. `gragas init` and `gragas check` place no file for the tool and ask for no line that runs it, and a file placed before is taken away.
+  A project in which no rule of a tool is on, and whose plugin then builds no file, is taken. `gragas init` and `gragas check` place no file for the tool and ask for no line that runs it, and a file placed before is taken away.
 time: 2026-12-30T01:00:00Z
