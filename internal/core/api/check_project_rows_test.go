@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -94,6 +95,35 @@ func TestTheCheckCountsAnUnreadRuleOverARowOfAFolder(t *testing.T) {
 			unread := slices.Contains(got.Unread, "go.errors.9")
 			if unread == c.cleared || slices.Contains(got.Exempt, rowStands) != c.cleared {
 				t.Errorf("unread %v, exempt %q: %+v", got.Unread, got.Exempt, got.Findings)
+			}
+		})
+	}
+}
+
+// TestTheCheckSaysAnUnheldRuleOverARowOfAFolder holds the findings of the rules
+// whose build could not be looked for.
+//
+// Risk: a row for one folder takes the finding out of the whole project.
+func TestTheCheckSaysAnUnheldRuleOverARowOfAFolder(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		row     string
+		cleared bool
+	}{"a row of a folder": {row: folderRow}, "a row of the project": {row: projectRow, cleared: true}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, l, a := installedWorld(t, true, map[string]string{rowsFile: jsonLine(c.row)})
+			servedBy(w.World, l.Root, "b-lint", "1.0.0", "lint-b").OpenErr = errors.New("the plugin does not open")
+			book := releaseBook(testedIdentity("0.1.0"), "k")
+			withRules(book, goRules(rule("go.errors.1", "active", "lint-a", "k"), rule("go.errors.9", "active", "lint-b", "k")))
+			installedRelease(t, w, &l, &a, book)
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			said := slices.ContainsFunc(ofKind(got, model.GateNotJudged), func(f model.GateFinding) bool { return f.Rule == "go.errors.9" })
+			if said == c.cleared || slices.Contains(got.Exempt, rowStands) != c.cleared {
+				t.Errorf("said %v, exempt %q: %+v", said, got.Exempt, got.Findings)
 			}
 		})
 	}
