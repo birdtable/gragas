@@ -27,16 +27,23 @@ func TestAConfigInTOMLIsReadAsTOML(t *testing.T) {
 		"default": {"extend": map[string]any{"useDefault": true}},
 		"off":     {"extend": map[string]any{"useDefault": false}},
 		"neither": {"title": "a"},
+		// the tool folds the case of every key
+		"folded default": {"extend": map[string]any{"usedefault": true}},
+		"raised default": {"Extend": map[string]any{"UseDefault": true}},
+		"raised path":    {"Extend": map[string]any{"Path": placed}},
 	}
 	for name, c := range map[string]struct {
 		findings, rows int
 		says           string
 	}{
-		"added":   {0, 0, ""},
-		"default": {0, 0, ""},
-		"off":     {1, 0, "add " + placed},
-		"neither": {1, 0, "add " + placed},
-		"broken":  {0, 1, "could not be read: no TOML"},
+		"added":          {0, 0, ""},
+		"default":        {0, 0, ""},
+		"folded default": {0, 0, ""},
+		"raised default": {0, 0, ""},
+		"raised path":    {0, 0, ""},
+		"off":            {1, 0, "add " + placed},
+		"neither":        {1, 0, "add " + placed},
+		"broken":         {0, 1, "could not be read: no TOML"},
 	} {
 		repo := fstest.MapFS{placed: {}, ".x.toml": {Data: []byte(name)}}
 		check := placedCheck{

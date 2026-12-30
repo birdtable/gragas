@@ -59,9 +59,11 @@ func (c *placedCheck) leftOut(l lackingLine) {
 }
 
 // counted adds the row of what the project cannot end, so the exit stays: the
-// row names each must rule of tool, and the rule is counted as not judged.
+// row names each must rule of tool that nothing judged, and the rule is counted
+// as not judged.
 func (c *placedCheck) counted(tool, msg string) {
-	_, must := c.rulesOf(tool)
+	_, all := c.rulesOf(tool)
+	must := slices.DeleteFunc(slices.Clone(all), func(id model.RuleID) bool { return c.judgedRule(tool, id) })
 	if len(must) == 0 {
 		c.unchecked(msg)
 		return
@@ -76,11 +78,19 @@ func (c *placedCheck) counted(tool, msg string) {
 	c.unchecked(msg + "; not judged: " + strings.Join(ids, ", "))
 }
 
+// judgedRule says whether the judgement of the configs found an entry of tool
+// for the rule to hold, or not to hold.
+func (c *placedCheck) judgedRule(tool string, id model.RuleID) bool {
+	return slices.ContainsFunc(c.judgedEntries, func(j audit.Judged) bool {
+		return j.Tool == tool && j.Rule == string(id) && (j.Why == "" || knownNotHeld(j.Why))
+	})
+}
+
 // notHeldToRelease adds the rows of placed files that were held to no release,
-// for each tool the lock or the project keeps a placed file of. closed says the
-// release's copy could not be opened, which the project can end; else the
-// release itself cannot be read for what it places, which it cannot.
-func (c *placedCheck) notHeldToRelease(closed bool, kept []string, msg string) {
+// for each tool the lock or the project keeps a placed file of. Where err says
+// the cache does not hold the release, fetching it ends that. No other cause is
+// one the project can end.
+func (c *placedCheck) notHeldToRelease(err error, kept []string, msg string) {
 	held := slices.Clone(kept)
 	if lock := c.l.Records.Lock; lock != nil {
 		for _, f := range lock.Tools {
@@ -100,7 +110,7 @@ func (c *placedCheck) notHeldToRelease(closed bool, kept []string, msg string) {
 	}
 	slices.Sort(tools)
 	for _, tool := range tools {
-		if closed {
+		if errors.Is(err, port.ErrNotFetched) {
 			c.unjudgedTool(tool, msg+"; type "+project.FetchLine+" to get the release the lock holds")
 		} else {
 			c.counted(tool, msg)

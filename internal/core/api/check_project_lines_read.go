@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -55,6 +57,9 @@ func readLineAt(toml TOML, repo fs.FS, file string, l plugin.AddLine, at, placed
 		return lineLoads, ""
 	}
 	for step := range strings.SplitSeq(strings.TrimPrefix(at, "/"), "/") {
+		if path.Ext(file) == ".toml" {
+			step = strings.ToLower(step)
+		}
 		doc, ok := v.(*ordered.Map)
 		if v == nil {
 			return lineEmpty, ""
@@ -79,7 +84,8 @@ func readLineAt(toml TOML, repo fs.FS, file string, l plugin.AddLine, at, placed
 }
 
 // parseConfig is the config file's text read as what its name says it is. TOML
-// goes through the reader the run was given, and is walked as the rest are.
+// goes through the reader the run was given, and is walked as the rest are, its
+// keys in lower case, since the tool reads them in any.
 func parseConfig(toml TOML, file, text string) (any, error) {
 	switch path.Ext(file) {
 	case ".json", ".jsonc":
@@ -92,7 +98,7 @@ func parseConfig(toml TOML, file, text string) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		data, err := json.Marshal(doc)
+		data, err := json.Marshal(lowerKeys(doc))
 		if err != nil {
 			return nil, fmt.Errorf("as JSON: %w", err)
 		}
@@ -103,6 +109,20 @@ func parseConfig(toml TOML, file, text string) (any, error) {
 		return nil, fmt.Errorf("%w", err)
 	}
 	return v, nil
+}
+
+// lowerKeys is v with every key of its tables in lower case. Of two keys that
+// differ in case alone, the last in byte order stands.
+func lowerKeys(v any) any {
+	table, ok := v.(map[string]any)
+	if !ok {
+		return v
+	}
+	out := make(map[string]any, len(table))
+	for _, key := range slices.Sorted(maps.Keys(table)) {
+		out[strings.ToLower(key)] = lowerKeys(table[key])
+	}
+	return out
 }
 
 // takesDefault says whether the TOML config v takes its tool's own default
@@ -117,7 +137,7 @@ func takesDefault(v any) bool {
 	if !ok {
 		return false
 	}
-	on, _ := extend.Get("useDefault")
+	on, _ := extend.Get("usedefault")
 	return on == true
 }
 

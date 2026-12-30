@@ -2,13 +2,16 @@ package coreapi_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // indexed is a history whose work tree tracks the files named.
@@ -27,10 +30,34 @@ func (h indexed) Files(context.Context, model.Root, string) (out []model.Entry, 
 // TestCheckNamesAConfigItDoesNotRead: a tracked config of a placed tool in a
 // folder that is no package's is named as not read, by the release's own names
 // and by the readers'; one at the root, in a package's folder or below .gragas
-// is not. A name with a folder is matched whole. Planted failure: check names none, or every config it finds.
+// is not. A name with a folder is matched whole. The row counts a must rule the
+// root's config was not compared for, and not one that was judged and held.
+// Planted failure: check names none, or every config it finds, or counts every
+// must rule of the tool.
 func TestCheckNamesAConfigItDoesNotRead(t *testing.T) {
 	t.Parallel()
+	for name, compared := range map[string]bool{"a rule judged and held": true, "a rule nothing judged": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			checkNamesAConfigItDoesNotRead(t, compared)
+		})
+	}
+}
+
+func checkNamesAConfigItDoesNotRead(t *testing.T, compared bool) {
+	t.Helper()
+	var install func(*porttest.World, model.Root) *porttest.StandinPlugin
+	if !compared {
+		install = func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+			p := readsPlaced(w, root)
+			p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+				return plugin.EntriesResponse{}, errors.New("no entries")
+			}
+			return p
+		}
+	}
 	got, _, err := placedProject{
+		install:  install,
 		bundle:   boundStandin(t),
 		manifest: []string{`"warning": false, `, `"warning": false, "config": {"files": ["standin.yml", ".markdownlint.jsonc", ".github/standin.yml", ".github/only.yml"]}, `},
 		files: map[string]string{
@@ -59,7 +86,7 @@ func TestCheckNamesAConfigItDoesNotRead(t *testing.T) {
 	for _, n := range got.NotChecked {
 		if at, _, ok := strings.Cut(n.Msg, " was not read: check reads a config of standin"); ok {
 			named = append(named, at)
-			if !strings.HasSuffix(n.Msg, "; not judged: go.errors.9") || !slices.Contains(got.Unread, "go.errors.9") {
+			if strings.HasSuffix(n.Msg, "; not judged: go.errors.9") == compared || slices.Contains(got.Unread, "go.errors.9") == compared {
 				t.Errorf("the row of %s counts %v: %q", at, got.Unread, n.Msg)
 			}
 			if n.Tool != "" {
