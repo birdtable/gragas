@@ -11,24 +11,29 @@ import (
 const recordFile = ".gragas/baseline.jsonl"
 
 func weakerAt(rule, file, text string) project.WeakerLine {
-	return project.WeakerLine{Rule: rule, File: file, Text: text}
+	return project.WeakerLine{Tool: "eslint", Rule: rule, File: file, Text: text, Theirs: `"off"`}
 }
 
-// TestTheRecordOfWeakerLinesReadsBackWhatIsWritten: the lines come back in
-// the order of the file, two equal ones as two, and a record of no line is an
-// empty file.
+// TestTheRecordOfWeakerLinesReadsBackWhatIsWritten: the tools and lines come
+// back in the order of the file, two equal lines as two, a tool with no line
+// stays named, a value's line is told from a file's by having no text, and a
+// record of no tool is an empty file.
 func TestTheRecordOfWeakerLinesReadsBackWhatIsWritten(t *testing.T) {
 	t.Parallel()
 	b := weakerAt("js.style.2", "eslint.config.js", `"eqeqeq": "off",`)
 	a := weakerAt("js.style.1", "eslint.config.js", `"no-var": "off",`)
-	data, err := project.RenderWeakerRecord([]project.WeakerLine{b, a, b})
+	v := project.WeakerLine{Tool: "eslint", Rule: "js.style.3", File: "eslint.config.js", Folder: "web", Theirs: `"warn"`}
+	data, err := project.RenderWeakerRecord(project.WeakerRecord{Tools: []string{"stylelint"}, Lines: []project.WeakerLine{v, b, a, b}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	const line = `{"file":"eslint.config.js","format":1,"kind":"weaker","rule":`
-	want := line + `"js.style.1","text":"\"no-var\": \"off\","}` + "\n" +
-		line + `"js.style.2","text":"\"eqeqeq\": \"off\","}` + "\n" +
-		line + `"js.style.2","text":"\"eqeqeq\": \"off\","}` + "\n"
+	const head = `{"file":"eslint.config.js",`
+	line := func(rule, text string) string {
+		return head + `"format":1,"kind":"weaker","rule":"` + rule + `","text":"` + text + `","theirs":"\"off\"","tool":"eslint"}` + "\n"
+	}
+	want := `{"format":1,"kind":"tool","tool":"eslint"}` + "\n" + `{"format":1,"kind":"tool","tool":"stylelint"}` + "\n" +
+		line("js.style.1", `\"no-var\": \"off\",`) + line("js.style.2", `\"eqeqeq\": \"off\",`) + line("js.style.2", `\"eqeqeq\": \"off\",`) +
+		head + `"folder":"web","format":1,"kind":"weaker-value","rule":"js.style.3","theirs":"\"warn\"","tool":"eslint"}` + "\n"
 	if string(data) != want {
 		t.Errorf("written:\n%swant:\n%s", data, want)
 	}
@@ -36,14 +41,19 @@ func TestTheRecordOfWeakerLinesReadsBackWhatIsWritten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(got, []project.WeakerLine{a, b, b}) {
+	if !slices.Equal(got.Lines, []project.WeakerLine{a, b, b, v}) || !slices.Equal(got.Tools, []string{"eslint", "stylelint"}) {
 		t.Errorf("read back %+v", got)
 	}
-	none, err := project.RenderWeakerRecord(nil)
-	if err != nil || len(none) != 0 {
-		t.Errorf("no line is written as %q, %v", none, err)
+	// a line's tool is one the record was written for, with no row of its own
+	bare, err := project.ParseWeakerRecord(recordFile, []byte(line("js.style.1", "x")))
+	if err != nil || !slices.Equal(bare.Tools, []string{"eslint"}) {
+		t.Errorf("a line with no tool's row reads as %+v, %v", bare, err)
 	}
-	if got, err := project.ParseWeakerRecord(recordFile, none); err != nil || len(got) != 0 {
+	none, err := project.RenderWeakerRecord(project.WeakerRecord{})
+	if err != nil || len(none) != 0 {
+		t.Errorf("no tool is written as %q, %v", none, err)
+	}
+	if got, err := project.ParseWeakerRecord(recordFile, none); err != nil || len(got.Lines) != 0 || len(got.Tools) != 0 {
 		t.Errorf("an empty file reads as %+v, %v", got, err)
 	}
 }
@@ -52,16 +62,19 @@ func TestTheRecordOfWeakerLinesReadsBackWhatIsWritten(t *testing.T) {
 // refusal at its line, and a format of a later gragas is said to be one.
 func TestTheRecordOfWeakerLinesRefusesWhatItDoesNotHold(t *testing.T) {
 	t.Parallel()
-	const good = `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x"}` + "\n"
+	const good = `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}` + "\n"
 	for name, bad := range map[string]string{
-		"another kind":       `{"file":"a.js","format":1,"kind":"count","rule":"js.style.1","text":"x"}`,
-		"no rule":            `{"file":"a.js","format":1,"kind":"weaker","rule":"","text":"x"}`,
-		"no text":            `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":" "}`,
-		"a path outside":     `{"file":"../a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x"}`,
-		"a key it has not":   `{"file":"a.js","format":1,"kind":"weaker","line":3,"rule":"js.style.1","text":"x"}`,
-		"not one canonical":  `{"rule":"js.style.1","file":"a.js","format":1,"kind":"weaker","text":"x"}`,
-		"no format":          `{"file":"a.js","kind":"weaker","rule":"js.style.1","text":"x"}`,
-		"format as a string": `{"file":"a.js","format":"1","kind":"weaker","rule":"js.style.1","text":"x"}`,
+		"another kind":       `{"file":"a.js","format":1,"kind":"count","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"no rule":            `{"file":"a.js","format":1,"kind":"weaker","rule":"","text":"x","theirs":"1","tool":"eslint"}`,
+		"no text":            `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":" ","theirs":"1","tool":"eslint"}`,
+		"no value":           `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","tool":"eslint"}`,
+		"a line, no tool":    `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1"}`,
+		"a tool's row, none": `{"format":1,"kind":"tool","tool":""}`,
+		"a path outside":     `{"file":"../a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"a key it has not":   `{"file":"a.js","format":1,"kind":"weaker","line":3,"rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"not one canonical":  `{"rule":"js.style.1","file":"a.js","format":1,"kind":"weaker","text":"x","theirs":"1","tool":"eslint"}`,
+		"no format":          `{"file":"a.js","kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"format as a string": `{"file":"a.js","format":"1","kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
 	} {
 		_, err := project.ParseWeakerRecord(recordFile, []byte(good+bad+"\n"))
 		fileErr, ok := errors.AsType[*project.FileError](err)
@@ -69,7 +82,7 @@ func TestTheRecordOfWeakerLinesRefusesWhatItDoesNotHold(t *testing.T) {
 			t.Errorf("%s: %v, want a refusal of line 2", name, err)
 		}
 	}
-	later := `{"file":"a.js","format":2,"kind":"weaker","rule":"js.style.1","text":"x"}` + "\n"
+	later := `{"file":"a.js","format":2,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}` + "\n"
 	_, err := project.ParseWeakerRecord(recordFile, []byte(good+later))
 	if newer, ok := errors.AsType[*project.NewerFile](err); !ok || newer.Line != 2 {
 		t.Errorf("a later format: %v, want NewerFile at line 2", err)

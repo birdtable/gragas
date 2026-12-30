@@ -68,18 +68,22 @@ func (w weakerLines) compared(ctx context.Context, c *placedCheck, tool string) 
 			keeps = keeps || f.Own != ""
 		}
 	}
-	linters, _ := c.linterFiles(tool, built)
+	linters, all := c.linterFiles(tool, built)
+	if !all {
+		w.notCompared(tool, errors.New("a config of it could not be read"))
+	}
 	if !keeps && len(linters) == 0 {
+		w.nothingToCompare(tool)
 		return none, plugin.CompareRequest{}, false
 	}
 	req, _, err := c.compareRequest(ctx, tool, built, linters)
 	if err != nil {
-		w.notCompared()
+		w.notCompared(tool, err)
 		return none, req, false
 	}
 	chosen, err := chosenPlugins(ctx, w.own.plugins, w.own.at, w.from.tested)
 	if err != nil {
-		w.notCompared()
+		w.notCompared(tool, err)
 		return none, req, false
 	}
 	// a plugin that is handed what the tool prints is not asked here, where
@@ -94,21 +98,31 @@ func (w weakerLines) compared(ctx context.Context, c *placedCheck, tool string) 
 		got, err = comparedBy(ctx, pl, req)
 	}
 	if closed := closePresetPlugins(chosen); err != nil || closed != nil {
-		// a tool only check asks has no line the record could hold
-		if !asked {
-			w.notCompared()
+		switch {
+		case len(req.Own) == 0:
+			w.nothingToCompare(tool)
+		case !asked:
+			// a tool only check asks has no line the record could hold
+			w.notCompared(tool, errors.Join(err, closed))
 		}
 		return none, req, false
 	}
 	if w.seen != nil {
-		w.seen.read(req, got)
+		w.seen.read(tool, req, got)
 	}
 	return got, req, true
 }
 
-// notCompared notes that the lines of a tool were not all seen.
-func (w weakerLines) notCompared() {
+// notCompared notes that the lines of tool were not all seen, and why.
+func (w weakerLines) notCompared(tool string, why error) {
 	if w.seen != nil {
-		w.seen.failed = true
+		w.seen.fail(tool, why.Error())
+	}
+}
+
+// nothingToCompare notes that tool has no file of the project's to compare.
+func (w weakerLines) nothingToCompare(tool string) {
+	if w.seen != nil {
+		w.seen.ran(tool)
 	}
 }

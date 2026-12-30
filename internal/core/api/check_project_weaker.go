@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -37,7 +38,7 @@ type weakerFound struct {
 func (c *placedCheck) noteWeaker(tool string, files []plugin.File, line plugin.CompareLine) {
 	found := weakerFound{tool: tool, rule: line.Rule, at: line.Line, onFinding: len(c.out.Findings) - 1, asBefore: line.Looser == nil}
 	if !found.asBefore {
-		found.lines = weakerOf(line, files, string(c.l.Root))
+		found.lines = weakerOf(tool, line, files, string(c.l.Root))
 	}
 	c.weak = append(c.weak, found)
 }
@@ -52,13 +53,15 @@ func (c *placedCheck) unrecordable(tool string) {
 	}
 }
 
-// weakerOf is what the record holds of line: a line of a file by its text, and
-// a config that is code, which has no line, by the value in force, once for
-// each folder it holds in. There is none of a line of no rule, of a text that
-// was not read, and of no value or one that holds a login or the project's
-// place on this machine, since the record is committed.
-func weakerOf(line plugin.CompareLine, files []plugin.File, root string) []project.WeakerLine {
-	if line.Rule == "" {
+// weakerOf is what the record holds of line, which the plugin of tool named: a
+// line of a file by its text and value, and a config that is code, which has no
+// line, by the value in force, once for each folder it holds in. There is none
+// of a line of no rule, of a text that was not read, and of no value or one
+// that holds a login or the project's place on this machine, since the record
+// is committed, and a line kept without its value could be loosened unseen.
+func weakerOf(tool string, line plugin.CompareLine, files []plugin.File, root string) []project.WeakerLine {
+	theirs := canonText(line.Theirs)
+	if line.Rule == "" || theirs == "" || textLogin(theirs) || namesPlace(line.Theirs, root) {
 		return nil
 	}
 	if line.Line > 0 {
@@ -66,11 +69,7 @@ func weakerOf(line plugin.CompareLine, files []plugin.File, root string) []proje
 		if text == "" {
 			return nil
 		}
-		return []project.WeakerLine{{Rule: line.Rule, File: line.File, Text: text}}
-	}
-	theirs := canonText(line.Theirs)
-	if theirs == "" || textLogin(theirs) || root != "" && strings.Contains(theirs, root) {
-		return nil
+		return []project.WeakerLine{{Tool: tool, Rule: line.Rule, File: line.File, Text: text, Theirs: theirs}}
 	}
 	folders := line.Folders
 	if len(folders) == 0 {
@@ -78,9 +77,32 @@ func weakerOf(line plugin.CompareLine, files []plugin.File, root string) []proje
 	}
 	var out []project.WeakerLine
 	for _, folder := range folders {
-		out = append(out, project.WeakerLine{Rule: line.Rule, File: line.File, Folder: folder, Theirs: theirs})
+		out = append(out, project.WeakerLine{Tool: tool, Rule: line.Rule, File: line.File, Folder: folder, Theirs: theirs})
 	}
 	return out
+}
+
+// namesPlace says whether a string of v, or a key of it, holds the folder
+// root, written with either slash.
+func namesPlace(v canon.Value, root string) bool {
+	if root == "" {
+		return false
+	}
+	slashed := func(s string) string { return strings.ReplaceAll(s, `\`, "/") }
+	holds := func(s string) bool { return strings.Contains(slashed(s), slashed(root)) }
+	switch x := v.(type) {
+	case canon.String:
+		return holds(string(x))
+	case canon.Array:
+		return slices.ContainsFunc(x, func(e canon.Value) bool { return namesPlace(e, root) })
+	case canon.Object:
+		for k, e := range x {
+			if holds(k) || namesPlace(e, root) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // noteGaps keeps what got could not hold of tool: a rule that is missing, and
@@ -102,8 +124,10 @@ func (c *placedCheck) noteGaps(tool string, got plugin.CompareResponse) {
 // entries of a built file whose every weaker line is recorded.
 func (c *placedCheck) weighRecord(ctx context.Context) {
 	file := path.Join(c.l.Folder, weakerRecordPath)
-	record, there := c.weakerRecord(file)
-	kept := recordedAmong(record, c.weak)
+	record, there, read := c.weakerRecord(file)
+	// the findings added here come after those the weaker lines name by place
+	held := c.recordSinceBase(ctx, file, record, there)
+	kept := recordedAmong(record.Lines, c.weak)
 	for i, w := range c.weak {
 		f := &c.out.Findings[w.onFinding]
 		switch {
@@ -112,37 +136,40 @@ func (c *placedCheck) weighRecord(ctx context.Context) {
 			f.Msg += "; it is recorded in " + file + ", so it fails nothing until it changes"
 		case !w.asBefore:
 			f.New = true
-			if !there && len(w.lines) > 0 {
-				f.Fix += "; where it is to stay as it is, type gragas init, which records the weaker lines that are there now"
+			// upgrade writes a tool's lines once, where no record ever named it
+			if len(w.lines) > 0 && read && !held.lost && !slices.Contains(record.Tools, w.tool) && !slices.Contains(held.tools, w.tool) {
+				f.Fix += "; where it is to stay as it is, type gragas upgrade, which records the weaker lines that are there now"
 			}
 		}
 	}
 	c.takeRecorded(kept)
-	c.recordSinceBase(ctx, file, record)
 }
 
 // recordedAmong says of each of found whether record holds all of it.
 func recordedAmong(record []project.WeakerLine, found []weakerFound) []bool {
-	// one line of one file is one record, however often it was named
+	// one line of one file is one record, however often it was named; values
+	// with no line are one each, as two settings of a rule may say the same
 	type named struct {
 		line project.WeakerLine
 		at   int
 	}
 	var lines []project.WeakerLine
 	place := map[named]int{}
-	for _, w := range found {
+	of := make([][]int, len(found))
+	for i, w := range found {
 		for _, l := range w.lines {
-			if _, seen := place[named{l, w.at}]; !seen {
-				place[named{l, w.at}], lines = len(lines), append(lines, l)
+			n, seen := place[named{l, w.at}]
+			if !seen || w.at == 0 {
+				n, lines = len(lines), append(lines, l)
+				place[named{l, w.at}] = n
 			}
+			of[i] = append(of[i], n)
 		}
 	}
 	unrecorded, _ := project.MatchWeaker(record, lines)
 	out := make([]bool, len(found))
-	for i, w := range found {
-		out[i] = len(w.lines) > 0 && !slices.ContainsFunc(w.lines, func(l project.WeakerLine) bool {
-			return slices.Contains(unrecorded, place[named{l, w.at}])
-		})
+	for i := range found {
+		out[i] = len(of[i]) > 0 && !slices.ContainsFunc(of[i], func(n int) bool { return slices.Contains(unrecorded, n) })
 	}
 	return out
 }
@@ -168,14 +195,14 @@ func (c *placedCheck) takeRecorded(kept []bool) {
 	}
 }
 
-// weakerRecord is the lines of the record at file, and whether there is one. A
-// record that cannot be read holds no line, and is a finding.
-func (c *placedCheck) weakerRecord(file string) ([]project.WeakerLine, bool) {
+// weakerRecord is the record at file, whether there is one, and whether it was
+// read where there is. A record that cannot be read holds no line, and is a
+// finding.
+func (c *placedCheck) weakerRecord(file string) (out project.WeakerRecord, there, read bool) {
 	data, there, why, err := readPlaced(c.tree, c.l.Root, file)
 	if err == nil && why == "" && !there {
-		return nil, false
+		return out, false, true
 	}
-	var out []project.WeakerLine
 	switch {
 	case err != nil:
 		why = err.Error()
@@ -191,41 +218,70 @@ func (c *placedCheck) weakerRecord(file string) ([]project.WeakerLine, bool) {
 		c.out.Findings = append(c.out.Findings, gateFinding(model.GateToolConfig, "file "+file, file, 0,
 			"no weaker line is taken as recorded: "+c.say(why), "put "+file+" back as git has it"))
 	}
-	return out, true
+	return out, true, why == ""
 }
 
-// recordSinceBase adds a finding for each line the record has and the one at
-// the merge base had not. A record the base has none of may be written whole.
-func (c *placedCheck) recordSinceBase(ctx context.Context, file string, now []project.WeakerLine) {
-	if len(now) == 0 {
-		return
-	}
+// recordAtBase is what the record at the merge base holds that upgrade must
+// not write again: the tools it names, or all where the file was taken away.
+type recordAtBase struct {
+	tools []string
+	lost  bool
+}
+
+// recordSinceBase holds the record to the one at the merge base, tool by tool,
+// and adds a finding for each line a tool named there has gained, for each such
+// tool the record no longer names, and for a record that is gone. A tool the
+// base's record does not name may be written whole.
+func (c *placedCheck) recordSinceBase(ctx context.Context, file string, now project.WeakerRecord, here bool) recordAtBase {
 	unheld := func(why string) {
-		c.unchecked("whether a line was added to " + file + " since the merge base was not checked: " + c.say(why))
+		c.unchecked("whether " + file + " gained a line or lost a tool since the merge base was not checked: " + c.say(why))
 	}
-	data, why, _, linked := fileAtBase(ctx, c.l, file, c.ask)
+	data, why, based, linked := fileAtBase(ctx, c.l, file, c.ask)
 	switch {
+	case !here && !based:
+		// nothing says there ever was one
+		return recordAtBase{}
+	case !here && why == "":
+		c.recordGone(file, file+" is at the merge base and not here: the record of weaker lines was taken away", "file "+file)
+		return recordAtBase{lost: true}
 	case linked != "":
 		unheld(linked + " is a symbolic link at the merge base")
-		return
+		return recordAtBase{}
 	case why != "":
 		unheld(why)
-		return
+		return recordAtBase{lost: !here}
 	case data == nil:
-		return
+		return recordAtBase{}
 	}
 	base, err := project.ParseWeakerRecord(file+" at the merge base", data)
 	if err != nil {
 		unheld(err.Error())
-		return
+		return recordAtBase{}
 	}
-	added, _ := project.MatchWeaker(base, now)
+	for _, tool := range base.Tools {
+		if !slices.Contains(now.Tools, tool) {
+			c.recordGone(file, file+" no longer names "+c.say(tool)+", as it does at the merge base", "record "+c.say(tool))
+		}
+	}
+	added, _ := project.MatchWeaker(base.Lines, now.Lines)
 	for _, i := range added {
-		l := now[i]
+		l := now.Lines[i]
+		if !slices.Contains(base.Tools, l.Tool) {
+			continue
+		}
 		f := ruleFinding(l.Rule, gateFinding(model.GateToolConfig, "record "+c.say(l.Rule), file, 0,
 			file+" has a weaker line of "+c.say(l.Rule)+" in "+c.say(l.File)+" that it had not at the merge base",
 			"take the line out of "+file+": the record only shrinks"))
 		f.New = true
 		c.out.Findings = append(c.out.Findings, f)
 	}
+	return recordAtBase{tools: base.Tools}
+}
+
+// recordGone adds the finding of a record, or of a tool's part in it, that was
+// taken away, whose way out is to put it back.
+func (c *placedCheck) recordGone(file, msg, name string) {
+	f := gateFinding(model.GateToolConfig, name, file, 0, msg, "put "+file+" back as git has it")
+	f.New = true
+	c.out.Findings = append(c.out.Findings, f)
 }
