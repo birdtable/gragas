@@ -142,7 +142,7 @@ func keys() []Key {
 			Refused: "a path that is not absolute and clean", Env: NamesFileVar, read: readNamesPath},
 		Key{Name: "base-ref", Default: "none: check in a rulebook is not ready, and check in a project compares nothing with a merge base, which in CI is a finding", Holds: "the branch, tag or commit check, in a rulebook and in a project, holds HEAD's history against, by the merge base of the two, such as origin/main",
 			Refused: refRefused, Env: BaseRefVar, read: readRev},
-		Key{Name: "mounts", Default: "none: a disk mounted nosuid, or noexec without nosuid, is refused", Holds: "a list of the folders root mounted a disk on for this machine, each the root of a mount itself, no link, and below no folder an account but root can change; a folder on such a disk is judged by its owners in place of refused, on Linux. The settings and tools files are read with " + MountsVar + " alone",
+		Key{Name: "mounts", Default: "none: a disk mounted nosuid, or noexec without nosuid, is refused, and so is a FUSE disk mounted with allow_other and without default_permissions", Holds: "a list of the folders root mounted a disk on for this machine, each the root of a mount itself, no link, and below no folder an account but root can change; a folder on such a disk is judged by its owners in place of refused, on Linux. A FUSE disk needs no entry for allow_other once it is mounted with default_permissions. The settings and tools files are read with " + MountsVar + " alone",
 			Refused: "not a list, or an entry that is not an absolute, clean path", Env: MountsVar, read: readMounts},
 	)
 }

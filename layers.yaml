@@ -383,7 +383,7 @@ layers:
     kind: pure
     patterns:
       - internal/dev/...
-    holds: "the engine's own generators, imported by cmd/gragas-dev (and cmd/gragas-generate for generate) and the repository tests only: layers (this table and what it renders), gate (the registry under gate/ and what it says about the tree), surface (the exports of the ports and the model, with their marks), measure (coupling, size and function numbers, and what blocks), newcommand (the files of a new command from the golden example) and templates/command (that example) and generate (the contract schemas turned into Go types, TypeScript types, zod and the field reference), join (the one generated file that names the command packages) and census (the standard library's identifiers that differ by system, read from the files go list builds for each first-class system, and gate/os-api.txt's decision for each)"
+    holds: "the engine's own generators, imported by cmd/gragas-dev (and cmd/gragas-generate for generate) and the repository tests only: layers (this table and what it renders), gate (the registry under gate/ and what it says about the tree), surface (the exports of the ports and the model, with their marks), measure (coupling, size and function numbers, and what blocks), newcommand (the files of a new command from the golden example) and templates/command (that example) and generate (the contract schemas turned into Go types, TypeScript types, zod and the field reference), join (the one generated file that names the command packages) and census (gate/os-api.txt's decision for each standard-library identifier that differs by system, held to the list go-testkit's census takes and to the lint)"
     template: "`internal/dev/*`: the engine's own tooling, not shipped"
     carves:
       - internal/dev/generate/pluginwire
@@ -500,7 +500,6 @@ layers:
       - internal/canon
       - internal/config
       - internal/core/project
-      - internal/dev/census
       - internal/dev/gate
       - internal/dev/join
       - internal/dev/layers
@@ -1369,6 +1368,17 @@ external:
       - {owner: internal/host/term, why: "HereDialect hands main go-console/ui's dialect of the shell gragas was started from, for the shell setting's auto"}
       - {owner: internal/host/tool, why: "a version run that exits non-zero is refused with its line to paste quoted by shell.Quote for the dialect main hands tool.Config, or, with none or an argv Quote refuses, the step in words; the hand-joined line it replaces quoted the path alone", files: [tool.go, locate.go, tests]}
       - {owner: internal/host/trust, why: "fixLine and handOver quote go-files' owner-and-mode fix steps for cmd or a POSIX shell with shell.Quote, in place of the hand-written quoters a refusal's fix line used"}
+  # The hashed lines of the names list are read, and looked for in a text, by
+  # hatch's own package, so this check and hatch's push scan read a hash the
+  # same way. The rulebook check hands it one line at a time and each decoded
+  # YAML key and value, so a name broken across a line end in other text is not
+  # found there.
+  # The list's pattern lines stay the format context's: hatch has no call for
+  # them. Pure: the package imports the standard library alone, opens no file
+  # and reads no variable.
+  - path: github.com/birdtable/hatch/namelist
+    owner: internal/core/format
+    pure: true
   - path: github.com/birdtable/go-console/uitest
     owner: internal/host/term
     # The frames of the plan form and of the terminal's look are held to
@@ -1402,6 +1412,14 @@ external:
       - {owner: internal/host/trust, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/journeys, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/journeys/overflow, why: "its one test builds the binary through testenv.Build, as the journeys do", files: [tests]}
+  - path: github.com/birdtable/go-testkit/census
+    owner: internal/dev/census
+    pure: true
+    # The standard library's identifiers that differ by system, from the go
+    # tool and the GOROOT its caller hands it: it starts no program and opens
+    # no file itself. internal/dev/census holds gate/os-api.txt to the list.
+    also:
+      - {owner: cmd/gragas-dev, why: "the census command prints the list for a person", files: [census.go]}
   - path: github.com/birdtable/go-testkit/contain
     owner: internal/config/testing
     # Test-only: contain runs a test binary again in a user and
@@ -1549,8 +1567,8 @@ external:
     # junction. The sandbox and the dev commands that link are
     # owners of their own, as a host adapter may not import host/fs.
     also:
-      - {owner: internal/host/trust, why: "trust-walk: the stable temp folder's tmp is made in the folder go-files's appdirs.Temp answers, by confine.Mkdir, with no link followed and nothing made through one; Private makes a private folder below a path not judged yet through go-files's trust.MkdirPrivate (private-dir); and a run's Home is made fresh by confine.MkdirFresh and each FreshFolder private by confine.MkdirPrivate under its lock, at a name confine.Portable passes, and both are removed by confine.RemoveAllOwned, a lock file by confine.Remove"}
-      - {owner: internal/host/sandbox, why: "link-folder: the sandbox links the resolve-from folder into its scratch folder through confine.LinkFolder, makes its scratch folders fresh through confine.MkdirFresh and the folders in them through confine.MkdirPrivate, its scratch folders' parents through host/trust's Private, opens through confine.Open and removes through confine.RemoveAll (go-files v0.11.0), and each scratch folder's lock file through confine.Remove once the lock is dropped; an adapter may not import another, host/fs among them, and host/link, the carve it went through, is gone, so the call is its own; and the held child opens the code file its parent made through confine.Open, no link followed and nothing made", files: [sandbox.go, held.go, inuse.go, inuse_test.go]}
+      - {owner: internal/host/trust, why: "trust-walk: the stable temp folder's tmp is made in the folder go-files's appdirs.Temp answers, by confine.Mkdir, with no link followed and nothing made through one; Private makes a private folder below a path not judged yet through go-files's trust.MkdirPrivate (private-dir); and a run's Home is made fresh by confine.MkdirFresh and removed by confine.RemoveAllOwned"}
+      - {owner: internal/host/sandbox, why: "link-folder: the sandbox links the resolve-from folder into its scratch folder through confine.LinkFolder, makes the folders in its scratch folders through confine.MkdirPrivate, its scratch folders' parents through host/trust's Private, opens through confine.Open and removes a scratch folder it does not hold through confine.RemoveAllOwned; an adapter may not import another, host/fs among them, and host/link, the carve it went through, is gone, so the call is its own; and the held child opens the code file its parent made through confine.Open, no link followed and nothing made", files: [sandbox.go, held.go, inuse.go]}
       - {owner: internal/host/git, why: "a fetch makes the releases cache through host/trust's Private, the folders in it private by confine.MkdirPrivate and its run's folders fresh by confine.MkdirFresh, removes them by confine.RemoveAll, and moves its files in by confine.RenameNoReplace, which never replaces a folder the race made first; Discard holds the folder it removes to the cache by confine.Below, and a commit asks confine.Collide whether two spellings are one name on the volume; an adapter may not import another, host/fs among them, so the calls are its own. WorkObjects' link check and the MERGE_HEAD read are gitrun's now; a release unpacked from git archive's tar has each entry's name held by confine.Local and each file written by confine.Open, which follows no link", files: [remote.go, archive.go, tests]}
       - {owner: cmd/gragas-new, why: "link-folder: check links the pinned tools folder into its copy of the tree through confine.LinkFolder; a failed write removes the files it made through confine.Remove"}
       - {owner: cmd/gragas-dev, why: "a dev command removes a file or a folder of its own through confine.Remove and RemoveAll, which hold what differs by system", files: [remove.go]}
@@ -1584,11 +1602,15 @@ external:
     # The file journal port is go-files' journal: the copies, the steps, the
     # writes and the roll-back are its, and host/fs names each root's folder
     # and judges it.
+  - path: github.com/birdtable/go-files/scratch
+    owner: internal/host/trust
+    # Each FreshFolder is a folder of go-files' scratch: made, held by its own
+    # lock and swept there, and host/trust names the folder it is made in.
+    also:
+      - {owner: internal/host/sandbox, why: "each scratch folder of a run is a folder of go-files' scratch: made, held by its own lock and swept there, and the sandbox names the folder it is made in; the lock is the folder's, not a root's, so it is no port.Lock", files: [sandbox.go, inuse.go]}
   - path: github.com/birdtable/go-files/lock
     owner: internal/host/fs
     also:
-      - {owner: internal/host/trust, why: "each FreshFolder holds its own lock for its life, a file beside it in the account's temp folder, and the next FreshFolder takes that lock without waiting to take away a folder a killed run left and skip one in use; the lock is the folder's, not a root's, so it is not a kind of port.Lock", files: [work.go, work_test.go]}
-      - {owner: internal/host/sandbox, why: "each scratch folder holds its own lock for its life, taken in Prepare inside the folder's parent, and cache clear takes it without waiting to skip a folder in use; the lock is the folder's, not a root's, so it is not a kind of port.Lock", files: [sandbox.go, inuse.go, inuse_test.go]}
       - {owner: internal/host/git, why: "each cache repository of a source has a lock of its own, which whoever writes it takes; the lock is the repository's, not a root's, so it is not a kind of port.Lock", files: [cache_land.go, shallow_lock_test.go, land_wait_test.go]}
   - path: github.com/birdtable/go-run/runlog
     owner: internal/host/fs

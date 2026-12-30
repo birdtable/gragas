@@ -806,8 +806,10 @@ type Sandbox interface {
 	// root, in this process or another, and Sweep never waits for one: a
 	// held folder stays, and a folder a stopped run left is removed. Nothing
 	// but a folder Prepare could have made is removed, and a link is never
-	// followed. No folder, or none made yet, is 0 and no error; a folder that
-	// cannot be removed is an error, and the ones before it stay removed.
+	// followed. A folder that nothing says is held or not, as one whose lock
+	// file is gone, stays and is not counted. No folder, or none made yet, is 0
+	// and no error; a folder that cannot be removed is an error, and it keeps no
+	// other from being removed.
 	Sweep() (removed int, inUse []string, err error)
 	// Left answers how many folders Sweep would remove now (each an absolute
 	// folder Prepare could have made), by the same rule, and removes nothing:

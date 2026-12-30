@@ -2,6 +2,8 @@ package main
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -80,11 +82,12 @@ func TestATagOfNoRuleIsRefusedByItsKey(t *testing.T) {
 // loads a rulebook once GRAGAS_MOUNTS, or the mounts key, names the disk.
 // Risk: every command that loads a rulebook is refused there, with a fix line
 // that names the setting the person already set. Planted: main handing the
-// store no mounts.
+// store no mounts. checkTakesAToolOnANamedDisk is its second half.
 func TestTheWorldsStoreTakesTheConfiguredMounts(t *testing.T) {
 	// asked before BindRun: the mount it closes is closed before the look
 	configtest.NoOpenFiles(t)
 	trusttest.BindRun(t, trusttest.Nosuid, func(entry, dir string) {
+		checkTakesAToolOnANamedDisk(t, entry, dir)
 		for _, name := range configtest.TempNames(t) {
 			t.Setenv(name, dir)
 		}
@@ -97,4 +100,32 @@ func TestTheWorldsStoreTakesTheConfiguredMounts(t *testing.T) {
 			t.Error(err)
 		}
 	})
+}
+
+// checkTakesAToolOnANamedDisk: a check whose git is a program on the disk
+// mounted at entry is refused with no mount named, and says why the disk is not
+// judged and then, after it, the line that names GRAGAS_MOUNTS; with entry named
+// the same check ends 0. The temp folder is not yet on the disk, so git is the
+// one name there.
+// Risk: a person does what the line says, and the check is refused all the
+// same. Planted: historyFor handing git no mounts (the second check refused).
+func checkTakesAToolOnANamedDisk(t *testing.T, entry, dir string) {
+	t.Helper()
+	cfg, project, _, commit := tablesProject(t)
+	commit()
+	onDisk := filepath.Join(dir, "git")
+	if err := os.WriteFile(onDisk, []byte("#!/bin/sh\nexec '"+cfg.Settings.Programs.Git+"' \"$@\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Settings.Programs.Git = onDisk
+	_, code, said := loadsOf(t, cfg, project, "check")
+	flat := strings.Join(strings.Fields(said), " ")
+	why, line := strings.Index(flat, "mounted nosuid"), strings.LastIndex(flat, "GRAGAS_MOUNTS")
+	if code == 0 || why < 0 || line < why {
+		t.Errorf("a check with git on a nosuid disk, no mounts named: exit %d; want it refused, the disk's words and then the GRAGAS_MOUNTS line\n%s", code, said)
+	}
+	cfg.Mounts = []string{entry}
+	if _, code, said := loadsOf(t, cfg, project, "check"); code != 0 {
+		t.Errorf("the same check with %s named: exit %d, want 0\n%s", entry, code, said)
+	}
 }
