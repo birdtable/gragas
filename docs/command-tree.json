@@ -795,7 +795,7 @@
     {
       "path": "gragas explain",
       "state": "built",
-      "positionals": "\u003cid\u003e | \u003ctool\u003e \u003ckey\u003e | \u003cpath\u003e",
+      "positionals": "\u003cid|path|tool key\u003e",
       "context": "both",
       "flags": [
         {

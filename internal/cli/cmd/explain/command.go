@@ -79,7 +79,7 @@ cache, which are no record, and nothing else.
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
 	c := &cobra.Command{
-		Use: "explain <id> | <tool> <key> | <path>", Short: Row().Summary, Long: long, Args: words,
+		Use: "explain <id|path|tool key>", Short: Row().Summary, Long: long, Args: words,
 		RunE: func(c *cobra.Command, args []string) error { return s.Exit(run(c, s, args)) },
 	}
 	c.Flags().String(kit.RulebookFlag, "", kit.RulebookUsage)
