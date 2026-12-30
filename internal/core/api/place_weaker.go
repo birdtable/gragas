@@ -5,6 +5,9 @@ package coreapi
 
 import (
 	"context"
+	"errors"
+	"maps"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,11 +24,15 @@ type weakerLines struct {
 	got  pinnedRelease
 	from toPlace // with the files as they are built
 	in   []unit
+	// seen takes what the record of weaker lines is written from, nil where
+	// the plan writes none
+	seen *weakerSeen
 }
 
 const (
 	weakerTitle  = "Your lines that are weaker than a rule, each to take out of your file"
 	coveredTitle = "Your lines the pin's skip covers"
+	unmadeTitle  = "Tools left out of the record of your weaker lines"
 )
 
 // weakerNamed is the weaker lines sections name, as the screen says them: a
@@ -46,7 +53,10 @@ func weakerNamed(sections []model.Section) []string {
 func (w weakerLines) section(ctx context.Context) []model.Section {
 	// a plugin that is not approved yet is not run
 	if w.own.release != nil && len(w.own.release.open) > 0 {
-		return nil
+		for _, tool := range w.from.tools() {
+			w.notCompared(tool, errors.New("a plugin is not approved yet, so your files were not compared"))
+		}
+		return w.unmadeSection()
 	}
 	// compare is handed the pin's skipped rules too: a plugin names no line
 	// for a rule it is not handed, and a covered line would go unsaid
@@ -54,13 +64,44 @@ func (w weakerLines) section(ctx context.Context) []model.Section {
 	bare.Pin.Skips = nil
 	var ask ProjectAsk
 	ask.Plugins.Plugins, ask.Plugins.Root = w.own.plugins, w.own.at
-	c := &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in}
+	// a config that is not read makes a row of check's, which the plan takes its
+	// reason from: check's rules count for nothing here
+	c := &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in,
+		rulesOf: func(string) (int, []model.RuleID) { return 0, nil }}
 	var weaker, covered []project.Said
 	for _, tool := range w.from.tools() {
 		rows, kept := w.tool(ctx, c, tool)
 		weaker, covered = append(weaker, rows...), append(covered, kept...)
 	}
-	return append(w.saidSection(weakerTitle, weaker), w.saidSection(coveredTitle, covered)...)
+	return slices.Concat(w.saidSection(weakerTitle, weaker), w.saidSection(coveredTitle, covered), w.unmadeSection())
+}
+
+// unmadeSection says of each tool the record does not name why its lines are
+// not written to it: none where each comparison ran.
+func (w weakerLines) unmadeSection() []model.Section {
+	if w.seen == nil || len(w.seen.failed) == 0 {
+		return nil
+	}
+	file := path.Join(w.l.Folder, weakerRecordPath)
+	data, there, why, err := readPlaced(w.own.tree, w.l.Root, file)
+	if err != nil || why != "" {
+		return nil
+	}
+	var record project.WeakerRecord
+	if there {
+		if record, err = project.ParseWeakerRecord(file, data); err != nil {
+			return nil
+		}
+	}
+	var rows []project.Said
+	for _, tool := range slices.Sorted(maps.Keys(w.seen.failed)) {
+		if slices.Contains(record.Tools, tool) {
+			continue
+		}
+		line := tool + ": " + w.seen.failed[tool]
+		rows = append(rows, func(say func(string) string) string { return say(line) })
+	}
+	return w.saidSection(unmadeTitle, rows)
 }
 
 // saidSection is the section title of rows, none for no row. The plan holds the
@@ -91,7 +132,11 @@ func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) (wea
 		said := weakerSaid(tool, w.l.Pin.Version, line)
 		row := weakerRow(said, line, heldText(req.Own, line))
 		at := lineAsked(line, w.l.Folder)
-		switch day, kept := w.standing(at); {
+		day, kept := w.standing(at)
+		if w.seen != nil && line.Looser != nil {
+			w.seen.take(weakerOf(tool, line, req.Own, string(c.l.Root)), line.Line, !kept && !w.answered(at))
+		}
+		switch {
 		case kept:
 			covered = append(covered, coveredRow(said, day))
 		case w.answered(at):

@@ -62,10 +62,12 @@ type configFolderOf struct {
 }
 
 // compared is one answer of a compare: own is the path of the project's file
-// that a finding with no file of its own blames.
+// that a finding with no file of its own blames, and files are the project's
+// files that were compared.
 type compared struct {
-	own string
-	got plugin.CompareResponse
+	own   string
+	files []plugin.File
+	got   plugin.CompareResponse
 }
 
 // compareFolders asks pl to compare each folder of configs alone: its files,
@@ -101,7 +103,7 @@ func (c *placedCheck) compareFolders(ctx context.Context, tool string, pl port.P
 			all = false
 			c.failedBy(tool, "the own lines of "+tool+" in "+folderOrRoot(f.dir)+" were not held to release "+c.l.Pin.Version+"'s: "+err.Error(), err)
 		default:
-			out = append(out, compared{own: one.Own[0].Path, got: got})
+			out = append(out, compared{own: one.Own[0].Path, files: one.Own, got: got})
 		}
 	}
 	if over > 0 {
@@ -204,7 +206,7 @@ func folderOrRoot(dir string) string {
 func (c *placedCheck) judgeAll(tool string, built []project.PlaceFile, answers []compared, all bool) bool {
 	var joined plugin.CompareResponse
 	for _, a := range answers {
-		c.judgeCompared(tool, a.own, a.got)
+		c.judgeCompared(tool, a.own, a.files, a.got)
 		joined.Lines = append(joined.Lines, a.got.Lines...)
 		joined.Missing = append(joined.Missing, a.got.Missing...)
 		joined.Unread = append(joined.Unread, a.got.Unread...)

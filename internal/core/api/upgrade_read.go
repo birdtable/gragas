@@ -52,6 +52,9 @@ type upgradeRead struct {
 	// of its sums, nil for none.
 	stamp     string
 	checksums []byte
+	// recordOwed says the record of weaker lines lacks a tool of the lock's
+	// release that upgrade can compare, which is work of its own
+	recordOwed bool
 }
 
 // upgradeSource is what the pin's source says now: the versions it lists, and

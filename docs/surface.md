@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:96139086db04fedcfae0ddda5f22a1945c324d32a3f442f372e2fd60191580b5`
+Listing digest: `sha256:6632d9f10f6b77ca3f8e8d80614b2dad85da86a54d058137e428949f0eda4a35`
 
-Listing sum: `82cb0644cdaa0070cfb3ccdda1ec333faab315e36f0cb8b3db4c28bf9e202b6d`
+Listing sum: `b113a0a85949a385c14d580b06e14378c0cbdb5373095fe333c62c0b791495ae`
 
 ## internal/port
 
@@ -565,7 +565,7 @@ Listing sum: `82cb0644cdaa0070cfb3ccdda1ec333faab315e36f0cb8b3db4c28bf9e202b6d`
 - `GateDiverged` (const) **internal**: `GateKind = "lifecycle field moved two ways"` - GateDiverged is one lifecycle field moved two ways on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to different values, such as one rule promoted on one side and retired on the other.
 - `GateExemption` (const) **internal**: `GateKind = "exemption"` - GateExemption is a row of the project's exemptions that is expired, names a retired rule, or names no rule.
 - `GateExpiredWaiver` (const) **internal**: `GateKind = "expired-waiver"` - GateExpiredWaiver is a waiver of the project's that is written as expired, or whose expiry is before today, and is not closed (spec 16.6).
-- `GateFinding` (type) **internal**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding; Advisory bool `json:"-"`} `` - GateFinding is one finding of the gate.
+- `GateFinding` (type) **internal**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding; Advisory bool `json:"-"`; New bool `json:"-"`} `` - GateFinding is one finding of the gate.
 - `GateFinding.Fails` (method) **internal**: `func() bool` - Fails says whether f ends a project's check on findings.
 - `GateGap` (const) **internal**: `GateKind = "history gap"` - GateGap is a sequence number no entry holds although a higher one does.
 - `GateGovernance` (const) **internal**: `GateKind = "governance changed without its entry"` - GateGovernance is a field of the governance that changed since the merge base with no entry of history.jsonl that records it, as decision govern writes one: a change made by hand.
@@ -2680,3 +2680,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `ccf654ff17faf2de5f1debc5e8b076ee3486f0a6446cdea4295f0afa329a2e06` model gains UnreleasedRulebook, and ProjectCheck, ProjectExplained, ProjectStatus, QueryDoc and QueryAnswer a member of it, left out without --try-rulebook, so each of the four says it read an unreleased rulebook folder.
 - step `93f8d32dbd47d1ca190e754b284459852a93ffba9fe8849eb769624fadabde27` model.UnreleasedRulebook gains what a tried run says on its first line, the project and whether its pin names a folder, and model.QueryAnswer gains LockedRead, the version of the release its facts were read by; none of them is in the JSON. Internal.
 - step `94fef439452189b1dc9b9536f3df2a5769ac748f2eb700f09ab0ed54e6bfa6b6` The member of UnreleasedRulebook stands beside the members that ProjectCheck, ProjectExplained, ProjectStatus and QueryDoc gained or lost since its own two steps were made: the same change, over the types as they are now. Internal.
+- step `2e489a638b9fa314f1998b2d64f510391618c57003fca72f587a034bdaf46a41` model.GateFinding says with New that a finding is of a weaker line the project record does not hold, so a check fails on it, hidden from the JSON, experimental

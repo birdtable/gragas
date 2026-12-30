@@ -36,20 +36,26 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 		return false, notHeld(err)
 	}
 	pl := c.ask.Plugins.Reads.once(chosen[tool])
+	printed := pl != nil && slices.Contains(pl.Manifest().Needs, plugin.FeatureBuiltResults)
 	answers, all := []compared{}, true
 	// what the tool prints names no config, so it is compared a folder at a time
-	if len(configs) > 0 && pl != nil && slices.Contains(pl.Manifest().Needs, plugin.FeatureBuiltResults) {
+	if len(configs) > 0 && printed {
 		answers, all, err = c.compareFolders(ctx, tool, pl, req, configs)
 	} else {
 		var got plugin.CompareResponse
 		got, err = c.compareOnce(ctx, tool, pl, req)
-		answers = append(answers, compared{own: own, got: got})
+		answers = append(answers, compared{own: own, files: req.Own, got: got})
 	}
 	if err = errors.Join(err, closePresetPlugins(chosen)); err != nil {
 		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)
 	}
-	return c.judgeAll(tool, built, answers, all), nil
+	all = c.judgeAll(tool, built, answers, all)
+	// a tool that is compared by what it prints has no line in the record
+	if printed {
+		c.unrecordable(tool)
+	}
+	return all, nil
 }
 
 // compareOnce is pl's answer to req, which holds every file of the project's.
@@ -69,8 +75,8 @@ func (c *placedCheck) compareOnce(ctx context.Context, tool string, pl port.Plug
 // judgeCompared adds what got says of tool to the check. A rule that is
 // missing, a file that was not read, a weaker line, and a line that may be
 // weaker since the plugin can't tell which value is looser are findings. own is
-// the path of the project's own file.
-func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse) {
+// the path of the project's own file, and files are the own files compared.
+func (c *placedCheck) judgeCompared(tool, own string, files []plugin.File, got plugin.CompareResponse) {
 	show := maskedShown(c.names)
 	fix := "take out of " + own + " what loosens or turns off the rule, then type " + presetLine + "; a rule is turned off by an exemption in gragas"
 	release := "release " + c.l.Pin.Version
@@ -87,6 +93,7 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 	for _, u := range got.Unseen {
 		c.unchecked(u.File + " is not judged whole: the plugin of " + tool + " could not see all of it: " + c.say(u.Why))
 	}
+	c.noteGaps(tool, got)
 	for _, m := range got.Missing {
 		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+inFolders(m.Folders, show))
 	}
@@ -95,6 +102,7 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 		switch {
 		case line.Verdict == plugin.VerdictWeaker:
 			found(line.Rule, line.File, line.Line, where+" is weaker than "+release+"'s")
+			c.noteWeaker(tool, files, line)
 		case line.Looser == nil && line.Verdict != plugin.VerdictCovered && line.Verdict != plugin.VerdictExtra:
 			found(line.Rule, line.File, line.Line, where+" is not judged: the plugin can't tell whether it is weaker than "+release+"'s")
 		}

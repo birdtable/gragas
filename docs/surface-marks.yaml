@@ -1152,3 +1152,5 @@ changes:
     reason: "model.UnreleasedRulebook gains what a tried run says on its first line, the project and whether its pin names a folder, and model.QueryAnswer gains LockedRead, the version of the release its facts were read by; none of them is in the JSON. Internal."
   - step: "94fef439452189b1dc9b9536f3df2a5769ac748f2eb700f09ab0ed54e6bfa6b6"
     reason: "The member of UnreleasedRulebook stands beside the members that ProjectCheck, ProjectExplained, ProjectStatus and QueryDoc gained or lost since its own two steps were made: the same change, over the types as they are now. Internal."
+  - step: "2e489a638b9fa314f1998b2d64f510391618c57003fca72f587a034bdaf46a41"
+    reason: "model.GateFinding says with New that a finding is of a weaker line the project record does not hold, so a check fails on it, hidden from the JSON, experimental"

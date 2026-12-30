@@ -23,7 +23,7 @@ const recordsAttributesPath = ".gragas/.gitattributes"
 // its folder. The placed files are not among them: their line ends are read
 // alike.
 func recordsHeld() []string {
-	return []string{"baselines.json", "checks.json", "history.jsonl", "lock.json", "pin.json"}
+	return []string{"baseline.jsonl", "baselines.json", "checks.json", "history.jsonl", "lock.json", "pin.json"}
 }
 
 // recordsAttributesWrite is the write of that file below folder and the
@@ -59,5 +59,18 @@ func (u *upgrading) writeOwn(tree port.Tree, root model.Root, folder string) {
 			u.in.Own = slices.Insert(u.in.Own, 0, c)
 			u.inputs = append(u.inputs, model.Input{Path: t.Path})
 		}
+	}
+}
+
+// writeWeaker puts into the upgrade the write of the record of weaker lines
+// below folder, where there is one to make.
+func (u *upgrading) writeWeaker(seen *weakerSeen, tree port.Tree, root model.Root, folder string) {
+	if seen == nil {
+		return
+	}
+	if t, c, read, ok := seen.weakerRecordWrite(tree, root, folder); ok {
+		u.targets = slices.Insert(u.targets, 0, t)
+		u.in.Own = append(u.in.Own, c)
+		u.inputs = append(u.inputs, read)
 	}
 }
