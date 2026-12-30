@@ -156,7 +156,8 @@ func markLines(book model.Book, pin model.Pin, look func() markLook) []string {
 
 // namingLine is the line that names each place of waited beside those of was:
 // with the book's example, or, where the example takes in none of the file a
-// mark was seen in, with the path of that mark.
+// mark was seen in, with that mark's path (namedBy). A group of a set keeps its
+// example, since one mark cannot tell two groups apart.
 func namingLine(book model.Book, was map[string]any, waited []string, at map[string]sighting) string {
 	values, _ := examples(book.Vocabulary.Places)
 	places := maps.Clone(was)
@@ -180,8 +181,8 @@ func namingLine(book model.Book, was map[string]any, waited []string, at map[str
 			continue
 		}
 		places[id] = values[id]
-		if seen := at[id]; seen.path != "" && !takes(stringsOf(values[id]), seen.file) {
-			places[id] = []string{seen.path}
+		if value, ok := namedBy(book.Vocabulary.Places, id, values[id], at[id]); ok {
+			places[id] = value
 		}
 	}
 	text, err := json.Marshal(map[string]any{"places": places})
@@ -189,6 +190,35 @@ func namingLine(book model.Book, was map[string]any, waited []string, at map[str
 		return "to name them: gragas init --places <file>"
 	}
 	return "to name them: gragas init --places <file>, the file holding " + string(text) + " (put your own patterns where these stand)"
+}
+
+// namedBy is the value that names the place id by the mark seen, in the form the
+// place takes, and whether it stands for the example. It does where the place
+// is one of paths, its example does not take the seen file, and the mark's path
+// does, as it is or below any folder: a mark with no folder fits a file by its
+// bare name, which a place does not.
+func namedBy(declared []model.Place, id string, example any, seen sighting) (any, bool) {
+	i := slices.IndexFunc(declared, func(d model.Place) bool { return d.ID == id })
+	if i < 0 || declared[i].Shape == "words" || seen.path == "" {
+		return nil, false
+	}
+	has := stringsOf(example)
+	if text, ok := example.(string); ok {
+		has = []string{text}
+	}
+	if takes(has, seen.file) {
+		return nil, false
+	}
+	for _, pattern := range []string{seen.path, "**/" + seen.path} {
+		if !takes([]string{pattern}, seen.file) {
+			continue
+		}
+		if declared[i].One {
+			return pattern, true
+		}
+		return []string{pattern}, true
+	}
+	return nil, false
 }
 
 // stringsOf are the strings of a list that was read from JSON.

@@ -89,6 +89,33 @@ func TestInitSaysWhatShowsAPlaceAndTheLineThatNamesIt(t *testing.T) {
 	}
 }
 
+// TestTheNamingLineIsOneInitTakes: a place gets a mark's path only in the form
+// it takes and only where the path takes the seen file. Risk: the printed line,
+// followed to the letter, is refused or names none of the files.
+func TestTheNamingLineIsOneInitTakes(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		place model.Place
+		mark  string
+		want  string
+	}{
+		"a place of one text":   {model.Place{ID: "views", Shape: "paths", One: true, Example: `"src/root.tsx"`}, "**/*.tsx", `"**/*.tsx"`},
+		"a place of words":      {model.Place{ID: "views", Shape: "words", Example: `["View"]`}, "**/*.tsx", `["View"]`},
+		"a mark with no folder": {model.Place{ID: "views", Shape: "paths", Example: `["src/views/**"]`}, "*.tsx", `["**/*.tsx"]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			book := marksBook()
+			book.Vocabulary.Places = []model.Place{c.place}
+			at := map[string]sighting{"views": {file: "src/page.tsx", path: c.mark}}
+			got := namingLine(book, nil, []string{"views"}, at)
+			if !strings.Contains(got, `{"places":{"views":`+c.want+`}}`) {
+				t.Errorf("line %s; want %s", got, c.want)
+			}
+		})
+	}
+}
+
 // TestInitLooksForMarksInTheProjectsOwnFiles: the look holds the tracked files
 // and none of a nested project. Risk: a folder that is checked by its own pin
 // makes the outer project ask for a place.

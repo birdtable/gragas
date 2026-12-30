@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
@@ -13,6 +14,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pathglob"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -302,11 +304,11 @@ func completedPreset(ctx context.Context, tree port.Tree, held release.Fetched, 
 // has what it is about. A book whose places cannot be read gives none:
 // checkFills says why.
 func unmarked(book model.Book) []model.Finding {
+	out := unreadMarks(book)
 	f, err := newPlaceFill(book, nil)
 	if err != nil {
-		return nil
+		return out
 	}
-	var out []model.Finding
 	for _, rule := range book.Rules {
 		if rule.Status != model.Active || rule.Strength != model.Must {
 			continue
@@ -319,6 +321,28 @@ func unmarked(book model.Book) []model.Finding {
 				Msg: "its binding to " + bd.Tool + " " + bd.Key + " waits for " + strings.Join(filled.Waits, ", ") +
 					" and has no shown_by, so nothing says which projects have that"})
 		})
+	}
+	return out
+}
+
+// unreadMarks is one finding for each path mark of a binding that is outside
+// the glob grammar: no file is ever seen by it, so the rule would wait in
+// silence. It is said here and not where the mark is read, so that a release
+// already out still reads.
+func unreadMarks(book model.Book) []model.Finding {
+	var out []model.Finding
+	for _, rule := range book.Rules {
+		for _, bd := range rule.Bindings {
+			for _, m := range bd.ShownBy {
+				if m.Path == "" {
+					continue
+				}
+				if _, err := pathglob.Parse(m.Path); err != nil {
+					out = append(out, model.Finding{Entity: string(rule.ID),
+						Msg: "its binding to " + bd.Tool + " " + bd.Key + " has the shown_by path " + strconv.Quote(m.Path) + ", which no file is seen by: " + err.Error()})
+				}
+			}
+		}
 	}
 	return out
 }

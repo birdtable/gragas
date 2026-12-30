@@ -110,3 +110,17 @@ func TestABindingThatWaitsSaysWhatShowsIt(t *testing.T) {
 		})
 	}
 }
+
+// TestAPathMarkOutsideTheGrammarIsAFinding: validate names a shown_by path that
+// no file is seen by, of any rule. Risk: the rule has its mark, and waits in
+// silence.
+func TestAPathMarkOutsideTheGrammarIsAFinding(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Rules: []model.Rule{{ID: "go.a.1", Status: model.Trial, Strength: model.Should, Bindings: []model.Binding{
+		{Tool: "lint", Key: "k", ShownBy: []model.ShownMark{{Path: "**/*.{ts,tsx}"}, {Path: "**/*.ts"}, {Dependency: "swr"}}},
+	}}}}
+	got := unmarked(book)
+	if len(got) != 1 || got[0].Entity != "go.a.1" || !strings.Contains(got[0].Msg, "{ts,tsx}") {
+		t.Errorf("unmarked = %+v; want the one pattern", got)
+	}
+}
