@@ -47,7 +47,7 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)
 	}
-	c.judgeCompared(tool, own, got)
+	c.judgeCompared(tool, own, req.Own, got)
 	c.noteStricter(tool, built, got)
 	return len(got.Unread) == 0 && len(got.Unseen) == 0, nil
 }
@@ -55,8 +55,8 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 // judgeCompared adds what got says of tool to the check. A rule that is
 // missing, a file that was not read, a weaker line, and a line that may be
 // weaker since the plugin can't tell which value is looser are findings. own is
-// the path of the project's own file.
-func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse) {
+// the path of the project's own file, and files are the own files compared.
+func (c *placedCheck) judgeCompared(tool, own string, files []plugin.File, got plugin.CompareResponse) {
 	show := maskedShown(c.names)
 	fix := "take out of " + own + " what loosens or turns off the rule, then type " + presetLine + "; a rule is turned off by an exemption in gragas"
 	release := "release " + c.l.Pin.Version
@@ -73,6 +73,7 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 	for _, u := range got.Unseen {
 		c.unchecked(u.File + " is not judged whole: the plugin of " + tool + " could not see all of it: " + c.say(u.Why))
 	}
+	c.noteGaps(tool, got)
 	for _, m := range got.Missing {
 		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+inFolders(m.Folders, show))
 	}
@@ -81,6 +82,7 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 		switch {
 		case line.Verdict == plugin.VerdictWeaker:
 			found(line.Rule, line.File, line.Line, where+" is weaker than "+release+"'s")
+			c.noteWeaker(tool, files, line)
 		case line.Looser == nil && line.Verdict != plugin.VerdictCovered && line.Verdict != plugin.VerdictExtra:
 			found(line.Rule, line.File, line.Line, where+" is not judged: the plugin can't tell whether it is weaker than "+release+"'s")
 		}

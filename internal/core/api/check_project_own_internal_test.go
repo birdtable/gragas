@@ -29,7 +29,7 @@ func TestAnOwnLineThatLoosensARuleIsAFinding(t *testing.T) {
 		"extra":    {plugin.VerdictExtra, "10", nil, 0},
 	} {
 		check := &placedCheck{}
-		check.judgeCompared("lint", "own.json", plugin.CompareResponse{Lines: []plugin.CompareLine{
+		check.judgeCompared("lint", "own.json", nil, plugin.CompareResponse{Lines: []plugin.CompareLine{
 			{File: "own.json", Line: 2, Rule: "a.rule", Verdict: c.verdict, Theirs: canon.String(c.theirs), Looser: c.looser},
 		}})
 		if len(check.out.Findings) != c.want {
@@ -52,7 +52,7 @@ func TestARuleMissingInTheRootSaysNoEmptyFolder(t *testing.T) {
 		"the root beside tools": {[]string{"", "tools"}, "for b in the root, tools"},
 	} {
 		check := &placedCheck{}
-		check.judgeCompared("standin", "standin.yml", plugin.CompareResponse{Missing: []plugin.Missing{{Rule: "b", Folders: c.folders}}})
+		check.judgeCompared("standin", "standin.yml", nil, plugin.CompareResponse{Missing: []plugin.Missing{{Rule: "b", Folders: c.folders}}})
 		if len(check.out.Findings) != 1 || !strings.HasSuffix(check.out.Findings[0].Msg, c.want) {
 			t.Errorf("%s: %+v, want one finding ending %q", name, check.out.Findings, c.want)
 		}

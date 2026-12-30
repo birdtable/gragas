@@ -230,15 +230,16 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	rulesOf := func(tool string) (int, []model.RuleID) {
 		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, orSkipped(rowOf(clears), l.Pin.Skips, date))
 	}
-	bare, stricter := map[string]bareBuild{}, map[builtEntry]bool{}
+	bare, stricter, recorded := map[string]bareBuild{}, map[builtEntry]bool{}, map[builtEntry]bool{}
 	// the tools built to no file, which CI is asked no command of
 	off := map[string]bool{}
 	onDisk := judgedAt(ctx, p.Tree, l.Root, ask.OpenHistory)
-	out, unheld := placedChecks(ctx, p, repo, placedCheck{judged: onDisk, bare: bare, stricter: stricter, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf, tracked: tracked, off: off})
+	out, unheld := placedChecks(ctx, p, repo, placedCheck{judged: onDisk, bare: bare, stricter: stricter, recorded: recorded, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf, tracked: tracked, off: off})
 	halt = errors.Join(halt, maskedRefusal(p.Owned, ask.NamesFile, unheld))
 	out = agentChecks(ctx, p, l, ask, rep.names, out)
 	ruleByDigest(out.Findings[byDigest:], repoRules(rep.Book, l.Pin.Parts()))
 	out.Findings = ownDifferences(out.Findings, &tool, stricter, toolFound)
+	listRecorded(out.Findings, tool.Findings, recorded, toolFound)
 	pkg, stopped := packageChecks(ctx, p.Tree, l, ask.Files.Lock, rep.names)
 	out.Findings, halt = append(out.Findings, pkg...), errors.Join(halt, stopped)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)

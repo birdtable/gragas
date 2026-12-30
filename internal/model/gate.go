@@ -133,6 +133,10 @@ type GateFinding struct {
 	// missing is not what holds the project, or nothing is installed and the
 	// check was not run with --ci.
 	Advisory bool `json:"-"`
+	// New says this finding is of a weaker line the project's record does not
+	// hold: it fails a check whatever its rule's strength, a trial rule's
+	// apart.
+	New bool `json:"-"`
 }
 
 // failingKinds are the kinds of a project's check that end it on findings;

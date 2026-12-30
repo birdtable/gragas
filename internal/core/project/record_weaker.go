@@ -17,21 +17,47 @@ const recordFormat = 1
 // recordName names the record in a refusal.
 const recordName = "the record of weaker lines"
 
-// kindWeaker is the kind of a line of the record that holds a weaker line.
-const kindWeaker = "weaker"
+// The kinds of a line of the record: a weaker line by its text, and a weaker
+// value of a config that is code, which has no line.
+const (
+	kindWeaker      = "weaker"
+	kindWeakerValue = "weaker-value"
+)
 
-// WeakerLine is one weaker line: the rule it is weaker than, the file it is
-// in from the project's root, and its text. It holds no line number, so a
-// line that moves in its file stays the same one.
-type WeakerLine struct{ Rule, File, Text string }
+// WeakerLine is one weaker line: the rule it is weaker than and the file it
+// is in, from the project's root. A line of a file is told by its Text. A
+// value of a config that is code is told by the Folder it holds in and by
+// Theirs, the value as canonical JSON. It holds no line number, so a line that
+// moves in its file stays the same one.
+type WeakerLine struct{ Rule, File, Text, Folder, Theirs string }
 
-// recordRow is a WeakerLine as the file holds it.
+// textRow and valueRow are a WeakerLine of each kind as the file holds it.
+type textRow struct {
+	Format int    `json:"format"`
+	Kind   string `json:"kind"`
+	Rule   string `json:"rule"`
+	File   string `json:"file"`
+	Text   string `json:"text"`
+}
+
+type valueRow struct {
+	Format int    `json:"format"`
+	Kind   string `json:"kind"`
+	Rule   string `json:"rule"`
+	File   string `json:"file"`
+	Folder string `json:"folder"`
+	Theirs string `json:"theirs"`
+}
+
+// recordRow is a line of either kind as it is read.
 type recordRow struct {
 	Format int    `json:"format"`
 	Kind   string `json:"kind"`
 	Rule   string `json:"rule"`
 	File   string `json:"file"`
 	Text   string `json:"text"`
+	Folder string `json:"folder"`
+	Theirs string `json:"theirs"`
 }
 
 // ParseWeakerRecord reads the record. An empty file holds no line. Every
@@ -47,28 +73,44 @@ func ParseWeakerRecord(file string, data []byte) ([]WeakerLine, error) {
 			return nil, atLine(err, n)
 		}
 		c := &faults{file: file, line: n}
-		c.oneOf("", "kind", row.Kind, []string{kindWeaker})
+		c.oneOf("", "kind", row.Kind, []string{kindWeaker, kindWeakerValue})
 		c.str("", "rule", row.Rule)
 		c.path("", "file", row.File)
-		c.str("", "text", row.Text)
+		if row.Kind == kindWeakerValue {
+			c.str("", "theirs", row.Theirs)
+			if row.Folder != "" {
+				c.path("", "folder", row.Folder)
+			}
+		} else {
+			c.str("", "text", row.Text)
+		}
 		if c.err != nil {
 			return nil, c.err
 		}
-		out = append(out, WeakerLine{row.Rule, row.File, row.Text})
+		l := WeakerLine{Rule: row.Rule, File: row.File, Text: row.Text}
+		if row.Kind == kindWeakerValue {
+			l = WeakerLine{Rule: row.Rule, File: row.File, Folder: row.Folder, Theirs: row.Theirs}
+		}
+		out = append(out, l)
 	}
 	return out, nil
 }
 
-// RenderWeakerRecord is the bytes of the record of lines, by file, rule and
-// text.
+// RenderWeakerRecord is the bytes of the record of lines, by file, rule, text,
+// folder and value.
 func RenderWeakerRecord(lines []WeakerLine) ([]byte, error) {
 	sorted := slices.Clone(lines)
 	slices.SortFunc(sorted, func(a, b WeakerLine) int {
-		return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Rule, b.Rule), cmp.Compare(a.Text, b.Text))
+		return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Rule, b.Rule), cmp.Compare(a.Text, b.Text),
+			cmp.Compare(a.Folder, b.Folder), cmp.Compare(a.Theirs, b.Theirs))
 	})
 	var out []byte
 	for _, l := range sorted {
-		data, err := render(recordName, recordRow{recordFormat, kindWeaker, l.Rule, l.File, l.Text})
+		var row any = textRow{recordFormat, kindWeaker, l.Rule, l.File, l.Text}
+		if l.Theirs != "" {
+			row = valueRow{recordFormat, kindWeakerValue, l.Rule, l.File, l.Folder, l.Theirs}
+		}
+		data, err := render(recordName, row)
 		if err != nil {
 			return nil, err
 		}

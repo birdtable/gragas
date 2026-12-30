@@ -28,3 +28,19 @@ func ownDifferences(found []model.GateFinding, tool *audit.Result, stricter map[
 	}
 	return found
 }
+
+// listRecorded marks as only listed each finding of found that an entry is
+// weaker where the project's recorded lines alone make it so (recorded).
+func listRecorded(found []model.GateFinding, tool []audit.Finding, recorded map[builtEntry]bool, as func(audit.Finding) model.GateFinding) {
+	for _, f := range tool {
+		if !recorded[builtEntry{f.Tool, f.Rule, f.File}] {
+			continue
+		}
+		said := as(f)
+		for i, g := range found {
+			if g.Kind == said.Kind && g.File == said.File && g.Msg == said.Msg {
+				found[i].Advisory = true
+			}
+		}
+	}
+}
