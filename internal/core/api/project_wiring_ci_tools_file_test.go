@@ -48,6 +48,7 @@ func TestTheWorkflowInstallsEachProgramCheckAsksForAndNamesIt(t *testing.T) {
 	t.Parallel()
 	const (
 		goOwn      = `"go@$(go env GOVERSION | cut -c3-)": "$(command -v go)"`
+		unaudited  = "- run: | # zizmor: ignore[adhoc-packages]\n          "
 		astInstall = `npm install --prefix "$RUNNER_TEMP/gragas-tools/ast-grep" @ast-grep/cli@0.51.0`
 		astEntry   = `"ast-grep@0.51.0": "$RUNNER_TEMP/gragas-tools/ast-grep/node_modules/.bin/ast-grep"`
 		esInstall  = `npm install --prefix "$RUNNER_TEMP/gragas-tools/eslint" eslint@10.16.0` + "\n"
@@ -64,13 +65,13 @@ func TestTheWorkflowInstallsEachProgramCheckAsksForAndNamesIt(t *testing.T) {
 		"a Go project": {
 			tools:      []string{"ast-grep", "go", "golangci-lint"},
 			files:      map[string]string{".git": "", "go.mod": "module a\n"},
-			has:        []string{"golangci-lint@v2.15.0", goOwn, goEntry, astInstall, astEntry, "setup-node"},
+			has:        []string{"golangci-lint@v2.15.0", goOwn, goEntry, unaudited + astInstall, astEntry, "setup-node"},
 			ownInstall: "          npm ci\n",
 		},
 		"a TypeScript project with a lock file": {
 			tools: []string{"ast-grep", "eslint"},
 			files: map[string]string{".git": "", "package.json": "{}", "package-lock.json": "{}"},
-			has:   []string{astInstall, astEntry, esInstall, esEntry},
+			has:   []string{unaudited + astInstall, astEntry, esInstall, esEntry},
 			hasNo: []string{"<the install"},
 			// eslint keeps npm's waiver of its peer check, which npm ci then needs too
 			ownInstall: "          npm ci --legacy-peer-deps\n",
@@ -134,6 +135,16 @@ func TestTheWorkflowInstallsEachProgramCheckAsksForAndNamesIt(t *testing.T) {
 				t.Errorf("%s: check does not count %q: %+v\n%s", name, line, run, text)
 			}
 		}
+	}
+}
+
+// TestAnInstallForTheWholeRunnerSaysWhyItIsNotAudited: a -g line gets the same
+// comment as one into a folder. Risk: a printed job its own audit refuses.
+func TestAnInstallForTheWholeRunnerSaysWhyItIsNotAudited(t *testing.T) {
+	t.Parallel()
+	text := filledWorkflow(shippedWorkflow(t), ciFill{Global: []string{"npm install -g a@1.0.0"}})
+	if want := installsByName + "          npm install -g a@1.0.0\n"; !strings.Contains(text, want) {
+		t.Errorf("no %q in\n%s", want, text)
 	}
 }
 
