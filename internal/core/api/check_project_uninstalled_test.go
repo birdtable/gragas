@@ -190,21 +190,22 @@ func (n notLinkedIn) Prepare(ctx context.Context, p model.Prepare) (model.Scratc
 }
 
 // TestTheRowOfOneFolderNotComparedNamesThatFoldersRules: of two packages with a
-// config each, one has no packages installed. The row of its comparison names
-// the must rules its config is held to, and that config, as the audit's does.
+// config each, and each with a must rule the other lacks, one has no packages
+// installed. The row of its comparison names the must rules its config is held
+// to, and that config, as the audit's does.
 // Planted failure: the row names every must rule of the tool.
 // Risk: a rule that was judged in the one package it holds in is said to be not
 // judged.
 func TestTheRowOfOneFolderNotComparedNamesThatFoldersRules(t *testing.T) {
 	t.Parallel()
 	for lacking, ends := range map[string]string{
-		"packages/a": "; install the project's packages; not judged by the config at packages/a: go.errors.8, go.errors.9",
+		"packages/a": "; install the project's packages; not judged by the config at packages/a: ts.style.1",
 		"packages/b": "; install the project's packages; not judged by the config at packages/b: go.errors.9",
 	} {
 		t.Run(lacking, func(t *testing.T) {
 			t.Parallel()
 			got, asked, _ := folderProject{files: map[string]string{"packages/a/standin.yml": "a on\n", "packages/b/standin.yml": "a on\n"},
-				packages: []string{"packages/a", "packages/b"}, both: "packages/a",
+				packages: []string{"packages/a", "packages/b"}, second: "packages/a",
 				lacking: notLinkedIn{&scriptedSandbox{level: model.Sandboxed}, lacking}}.check(t)
 			rows := rowsWith(got, "were not held to release")
 			if got.Word() != model.NotReady || len(asked) != 1 || len(rows) != 1 || rows[0].Cause != model.CauseBuild || !strings.HasSuffix(rows[0].Msg, ends) {
