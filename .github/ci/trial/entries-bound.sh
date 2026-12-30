@@ -8,7 +8,7 @@ if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-ho
   exit 2
 fi
 set -euo pipefail
-: "${RELEASED:?}" "${RULEBOOK_VERSION:?}" "${GOLANGCI:?}" "${TAGS:?}" "${OUT:?}"
+: "${RELEASED:?}" "${RULEBOOK_VERSION:?}" "${GOLANGCI:?}" "${PARTS:?}" "${KINDS:?}" "${OUT:?}"
 
 root=$PWD
 work=$(mktemp -d "${RUNNER_TEMP:?}/bound.XXXXXX")
@@ -78,7 +78,7 @@ gg() {
   (cd "$repo" && env -i HOME="$home" PATH="$PATH" GRAGAS_GIT="$(command -v git)" GRAGAS_BASE_REF=base COLUMNS=10000 \
     /usr/bin/time -f 'PROCESS seconds=%e peak_kib=%M' "$gragas" "$@" </dev/null)
 }
-init=(init --kind project --rulebook gragas-rules --from "$from" --version "$RULEBOOK_VERSION" --tags "$TAGS")
+init=(init --kind project --rulebook gragas-rules --from "$from" --version "$RULEBOOK_VERSION" --parts "$PARTS" --kinds "$KINDS")
 
 echo "---------------- init, plan"
 plan=$(gg "${init[@]}" 2>&1) || true

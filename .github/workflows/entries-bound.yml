@@ -10,7 +10,8 @@ env:
   RELEASED: v0.12.0
   RULEBOOK_VERSION: "7.0.0"
   GOLANGCI: v2.15.0
-  TAGS: part:go,part:cli,part:code,part:tests,part:arch,part:gates,part:supply,part:agents,part:ts,kind:cli,kind:web-app,mark:no-identity,mark:static-data
+  PARTS: go,cli,code,tests,arch,gates,supply,agents,ts
+  KINDS: cli,web-app
 jobs:
   entries-bound:
     runs-on: ubuntu-latest
