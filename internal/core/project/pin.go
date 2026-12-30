@@ -427,8 +427,7 @@ func (r pinReader) tags() ([]string, error) {
 		return nil, r.refuse(r.at, bad.format, bad.args...)
 	}
 	for i, t := range tags {
-		dimension, name, _ := strings.Cut(t, ":")
-		if strings.TrimSpace(dimension) == "" || strings.TrimSpace(dimension) != dimension || strings.TrimSpace(name) == "" {
+		if !isTag(t) {
 			return nil, r.refuse(r.at, "tag %s is not dimension:name, as %s:go", asJSON(t), model.PartDimension)
 		}
 		if slices.Contains(tags[:i], t) {
@@ -439,6 +438,13 @@ func (r pinReader) tags() ([]string, error) {
 		return nil, r.refuse(r.at, "tags names no part: name at least one, as %s:go", model.PartDimension)
 	}
 	return tags, nil
+}
+
+// isTag says whether t is dimension:name, neither half blank and no space
+// around the dimension.
+func isTag(t string) bool {
+	dimension, name, _ := strings.Cut(t, ":")
+	return strings.TrimSpace(dimension) != "" && strings.TrimSpace(dimension) == dimension && strings.TrimSpace(name) != ""
 }
 
 // publishers is the pin's list of publishers of checker code, nil when it

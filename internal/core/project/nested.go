@@ -47,18 +47,8 @@ func (n Nested) Holds(p string) bool {
 // read with no link followed, and parses or has the old form.
 func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Nested {
 	pinFile := l.pinName()
-	var dirs []string
-	for _, p := range paths {
-		for _, name := range []string{pinFile, path.Dir(pinFile)} {
-			dir, ok := strings.CutSuffix(p, "/"+name)
-			if ok && dir != l.Folder && path.Base(dir) != path.Base(path.Dir(pinFile)) && (l.Folder == "" || strings.HasPrefix(dir, l.Folder+"/")) {
-				dirs = append(dirs, dir)
-			}
-		}
-	}
-	slices.Sort(dirs)
 	var out Nested
-	for _, dir := range slices.Compact(dirs) {
+	for _, dir := range nestedDirs(l, paths) {
 		pin := path.Join(dir, pinFile)
 		data, err := tree.ReadWithin(l.Root, pin, maxPinLine+1, port.AnyName)
 		if err == nil {
@@ -75,6 +65,23 @@ func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Ne
 		}
 	}
 	return out
+}
+
+// nestedDirs are the folders below l.Folder where paths hold a pin, or a
+// .gragas that is no folder, in path order.
+func nestedDirs(l Loaded, paths []string) []string {
+	pinFile := l.pinName()
+	var dirs []string
+	for _, p := range paths {
+		for _, name := range []string{pinFile, path.Dir(pinFile)} {
+			dir, ok := strings.CutSuffix(p, "/"+name)
+			if ok && dir != l.Folder && path.Base(dir) != path.Base(path.Dir(pinFile)) && (l.Folder == "" || strings.HasPrefix(dir, l.Folder+"/")) {
+				dirs = append(dirs, dir)
+			}
+		}
+	}
+	slices.Sort(dirs)
+	return slices.Compact(dirs)
 }
 
 // pinName is the path of a pin from the folder of its project.

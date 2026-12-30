@@ -9,14 +9,14 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// skipKeys are the members a line of skip may hold beside its rule.
+// skipKeys are the members a line of skip may hold beside its rule or its tag.
 func skipKeys() []string {
 	return []string{"in", "reason", "until", "owner", "approved_by", "review_by"}
 }
 
 // skips is the pin's skip member, read from the ordered tree so that each
 // refusal names the line of the skip it means: a list of objects, each a rule
-// and what skipKeys name. One with until is a waiver, so it holds reason and
+// or a tag and what skipKeys name. One with until is a waiver, so it holds reason and
 // owner. nil when the pin has none.
 func (r pinReader) skips(top *ordered.Map) ([]model.Skip, error) {
 	raw, ok := top.Get("skip")
@@ -26,13 +26,13 @@ func (r pinReader) skips(top *ordered.Map) ([]model.Skip, error) {
 	at := top.KeyLine("skip")
 	list, ok := raw.([]any)
 	if !ok {
-		return nil, r.refuse(at, "skip must be a list, each entry an object that holds rule, and it is %s", kindOf(plainPin(raw)))
+		return nil, r.refuse(at, "skip must be a list, each entry an object that holds rule or tag, and it is %s", kindOf(plainPin(raw)))
 	}
 	var out []model.Skip
 	for i, v := range list {
 		m, ok := v.(*ordered.Map)
 		if !ok {
-			return nil, r.refuse(ordered.ElementLine(r.data, "skip", i), "skip %d must be an object that holds rule, and it is %s", i+1, kindOf(plainPin(v)))
+			return nil, r.refuse(ordered.ElementLine(r.data, "skip", i), "skip %d must be an object that holds rule or tag, and it is %s", i+1, kindOf(plainPin(v)))
 		}
 		s, err := r.skip(m)
 		if err != nil {
@@ -46,7 +46,19 @@ func (r pinReader) skips(top *ordered.Map) ([]model.Skip, error) {
 // skip is one line of skip.
 func (r pinReader) skip(m *ordered.Map) (model.Skip, error) {
 	entry := pinReader{file: r.file, names: r.names, doc: map[string]any{}, lines: map[string]int{}}
-	if err := entry.members(m, "a skip", []string{"rule"}, skipKeys()); err != nil {
+	what, must, may := "a skip", []string{"rule"}, skipKeys()
+	_, ofRule := m.Get("rule")
+	switch _, ofTag := m.Get("tag"); {
+	case ofTag && ofRule:
+		return model.Skip{}, r.refuse(m.KeyLine("tag"), "a skip holds rule or tag, not both: write a line for each")
+	case ofTag:
+		// a tag taken out is always answered for
+		what, must = "a skip of a tag", []string{"tag", "reason"}
+		may = slices.DeleteFunc(may, func(k string) bool { return k == "reason" })
+	case !ofRule:
+		return model.Skip{}, r.refuse(max(m.Line, 1), "has no rule member and no tag member: a skip holds rule, the rule it leaves out, or tag, a tag that was taken out")
+	}
+	if err := entry.members(m, what, must, may); err != nil {
 		return model.Skip{}, err
 	}
 	s := model.Skip{Line: m.Line}
@@ -56,6 +68,7 @@ func (r pinReader) skip(m *ordered.Map) (model.Skip, error) {
 		date bool
 	}{
 		{key: "rule", into: &s.Rule},
+		{key: "tag", into: &s.Tag},
 		{key: "reason", into: &s.Reason},
 		{key: "until", into: &s.Until, date: true},
 		{key: "owner", into: &s.Owner},
@@ -78,6 +91,9 @@ func (r pinReader) skip(m *ordered.Map) (model.Skip, error) {
 			return model.Skip{}, r.refuse(line, "a skip's %s must be a day, as YYYY-MM-DD", f.key)
 		}
 		*f.into = text
+	}
+	if s.Tag != "" && !isTag(s.Tag) {
+		return model.Skip{}, r.refuse(entry.lines["tag"], "a skip's tag is not dimension:name, as %s:go", model.PartDimension)
 	}
 	if s.Until != "" && (s.Reason == "" || s.Owner == "") {
 		return model.Skip{}, r.refuse(entry.lines["until"], "a skip with until is a waiver: it holds reason and owner too")

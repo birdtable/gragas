@@ -218,6 +218,9 @@ func switchRuleOf(rules []model.Rule, name string) model.RuleID {
 func switchRekeyed(in SwitchInput, rows map[model.RuleID]switchRow) []string {
 	var out []string
 	for _, s := range in.Skips {
+		if s.Rule == "" {
+			continue // a line of a tag, which names no rule to move
+		}
 		if line, ok := switchMoves(in, rows, s.Rule, "orphaned"); ok {
 			folders := "the whole project"
 			if len(s.In) > 0 {

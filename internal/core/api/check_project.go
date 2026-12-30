@@ -94,7 +94,8 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = publisherChecks(p.Tree, l, got, releaseAtPin(ctx, p, l, ask), loginsThen(rep.names.Mask), out)
 	out.NotChecked = append(out.NotChecked, unitRows(sc, units, l.PinPath, walked)...)
 	out.NotChecked = append(out.NotChecked, baseLeftOutRows(rep.Book.Structure, l)...)
-	out.NotChecked = append(out.NotChecked, narrowedRows(project.ScopeFrom(l.Pin.Tags).Implying(project.ImplicationsOf(rep.Book.Vocabulary)), units, loginsThen(rep.names.Mask))...)
+	now := scopeNow{l, project.DeclaredScope(rep.Book, l.Pin.Tags), units, nested, rep.Book.Rules, project.ImplicationsOf(rep.Book.Vocabulary), date, maskedShown(rep.names)}
+	out.NotChecked = append(out.NotChecked, narrowedRows(now.declared, units, loginsThen(rep.names.Mask))...)
 	out.Findings = append(out.Findings, noKindFindings(sc, units, l.PinPath)...)
 	out.NotChecked, out.Nested = append(out.NotChecked, nestedRows(nested, loginsThen(rep.names.Mask))...), nested.Projects
 	out.NotChecked = append(out.NotChecked, linkedFolderRows(ctx, p.Tree, repo, l, ask.OpenHistory)...)
@@ -199,6 +200,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	unlaid.Records.Layout = nil
 	out = placesRefused(rep.Book, l, rep.listed(), out)
 	out = baseChecks(ctx, l, baseRules{rep.Book, seat, heldSeat(unlaid, rep.Book, units, ask, ask.Tiers.holdsIn(repo), configs...), rep.listed(), rep.names}, ask, out)
+	out = scopeBaseChecks(ctx, p, now, ask, rep.listed(), out)
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
 	rulebook := atRelease(p.Tree, l.Rulebook, got)
 	byDigest := len(out.Findings)
@@ -244,7 +246,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	repoFound := repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, judged.tasksRead, judged.race, nested.Projects, ignored, bare, orSkipped(rowOf(clears), l.Pin.Skips, date)})
 	out = repoFound.AddTo(out)
 	out = suppressionChecks(ignoring, ignored, out)
-	out = skipPathChecks(repo, l, rep.Book.Rules, excused{date, ignoring.fingerprinted(ignored)}, heldBefore(ctx, l, ask, maskedShown(rep.names)), out)
+	out = skipPathChecks(repo, l, rep.Book.Rules, excused{date, ignoring.fingerprinted(ignored), now.show}, heldBefore(ctx, l, ask, maskedShown(rep.names)), out)
 	if err := errors.Join(addRenderings(ctx, p, l, ask, rep.names, &out), addCitations(ctx, p, l, ask, rep, &out)); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}

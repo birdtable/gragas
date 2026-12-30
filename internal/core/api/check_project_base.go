@@ -42,27 +42,27 @@ func wentOut(what, rule, did string) model.NotChecked {
 
 // baseChecks holds the layout file and the checks file to the merge base's.
 // Where a base ref is named and no merge base is found, one line says so for
-// both, also with neither file there: without the base nobody can say that
-// none was taken out.
+// both and for the project's tags (scopeBaseChecks), also with neither file
+// there: without the base nobody can say that none was taken out.
 func baseChecks(ctx context.Context, l project.Loaded, rules baseRules, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
 	out = lockBaseChecks(ctx, l, rules.list, ask, out)
 	out = placesBaseChecks(ctx, l, rules, ask, out)
-	if ask.Files.Layout == "" && ask.Files.Checks == "" {
-		return out
-	}
 	if ask.BaseRef != "" {
 		if _, _, why := mergeBase(ctx, l, ask); why != "" {
 			return unbased(rules.list, why, out)
 		}
 	}
+	if ask.Files.Layout == "" && ask.Files.Checks == "" {
+		return out
+	}
 	out = layoutBaseChecks(ctx, l, rules, ask, out)
 	return checksBaseChecks(ctx, l, rules, ask, out)
 }
 
-// unbased says that neither file was compared, in the line the baselines gave
-// for the same reason where there is one.
+// unbased says that neither file was compared, nor the tags, in the line the
+// baselines gave for the same reason where there is one.
 func unbased(list NameList, why string, out model.ProjectCheck) model.ProjectCheck {
-	const both = "a file set or a check of the project's was taken out since the merge base was not checked: "
+	const both = "a file set or a check of the project's was taken out, or its tags or a package's parts got fewer, since the merge base was not checked: "
 	for i, n := range out.NotChecked {
 		if rest, ok := strings.CutPrefix(n.Msg, notCheckedGrowth); ok {
 			out.NotChecked[i].Msg = "whether a baseline grew, or " + both + rest

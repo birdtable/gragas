@@ -186,6 +186,7 @@ func TestASwitchReKeysOrOrphansTheRecords(t *testing.T) {
 		{Rule: "x.1", In: []string{"x"}},
 		{Rule: "old.1", In: []string{"old"}},
 		{Rule: "a.5", In: []string{"same"}},
+		{Tag: "part:supply", Reason: "no releases"},
 	}
 	in.Baselines = []model.Baseline{
 		{ID: "b-1", Rule: "a.3", Tool: "golangci-lint", Count: 4},
@@ -205,7 +206,7 @@ func TestASwitchReKeysOrOrphansTheRecords(t *testing.T) {
 			t.Errorf("the records moved %q lack a line saying %q", moved, want)
 		}
 	}
-	for _, never := range []string{"a.5", "guess"} {
+	for _, never := range []string{"a.5", "guess", "no releases", "skip of  for"} {
 		if hasLine(moved, never) {
 			t.Errorf("the records moved %q name %s", moved, never)
 		}

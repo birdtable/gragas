@@ -20,6 +20,7 @@ func TestASkipsRefusalSaysNoLogin(t *testing.T) {
 	t.Parallel()
 	const bad = lockLogin
 	for name, line := range map[string]string{
+		"tag":      `{"tag":"` + bad + `","until":"2027-01-01"}`,
 		"rule":     `{"rule":"` + bad + `","until":"2027-01-01"}`,
 		"reason":   `{"rule":"a.b.1","reason":"` + bad + `\n"}`,
 		"owner":    `{"rule":"a.b.1","owner":"` + bad + `\n"}`,
@@ -49,9 +50,26 @@ func TestASkipLineTheReaderRefuses(t *testing.T) {
 		"in with an escape sequence":   `[{"rule":"a.b.1","in":["a\u001b[2J"]}]`,
 		"in with a line end":           `[{"rule":"a.b.1","in":["a\nb"]}]`,
 		"in of a rooted path":          `[{"rule":"a.b.1","in":["/x"]}]`,
+		"neither a rule nor a tag":     `[{"reason":"why"}]`,
+		"a rule and a tag":             `[{"rule":"a.b.1","tag":"part:supply","reason":"why"}]`,
+		"a tag with no reason":         `[{"tag":"part:supply"}]`,
+		"a tag with a blank reason":    `[{"tag":"part:supply","reason":" "}]`,
+		"a tag of no dimension":        `[{"tag":"supply","reason":"why"}]`,
+		"a tag of no name":             `[{"tag":"part: ","reason":"why"}]`,
+		"a tag after a space":          `[{"tag":" part:supply","reason":"why"}]`,
+		"a tag that is no string":      `[{"tag":3,"reason":"why"}]`,
+		"a tag's until with no owner":  `[{"tag":"part:supply","reason":"why","until":"2027-01-01"}]`,
 	} {
 		if _, err := project.ParsePin(nil, "pin.json", pinSkipping(skip)); err == nil || !strings.HasPrefix(err.Error(), "pin.json:2: ") {
 			t.Errorf("%s: %v, want a refusal at line 2", name, err)
+		}
+	}
+	for skip, says := range map[string]string{
+		`[{"reason":"why"}]`: "has no rule member and no tag member",
+		`[{"rule":"a.b.1","tag":"part:supply","reason":"why"}]`: "holds rule or tag, not both: write a line for each",
+	} {
+		if _, err := project.ParsePin(nil, "pin.json", pinSkipping(skip)); err == nil || !strings.Contains(err.Error(), says) {
+			t.Errorf("%s: %v, want %q", skip, err, says)
 		}
 	}
 	p, err := project.ParsePin(nil, "pin.json", pinSkipping(`[]`))
@@ -83,5 +101,27 @@ func TestSkipMovesLeavesItsListAsItWas(t *testing.T) {
 	moves := project.SkipMoves(project.UpgradeInput{Skips: skips, Old: []model.Rule{{ID: "a.b.1"}, {ID: "a.b.2"}}, To: "2.0.0"})
 	if len(moves) != 2 || !slices.EqualFunc(skips, was, func(a, b model.Skip) bool { return a.Rule == b.Rule && slices.Equal(a.In, b.In) }) {
 		t.Errorf("%d moves, and the list is %+v", len(moves), skips)
+	}
+}
+
+// A line of skip with a tag in place of a rule is read with its reason, and is
+// no line of any rule: not of one named, nor of a finding that names none.
+func TestASkipLineOfATagIsOfNoRule(t *testing.T) {
+	t.Parallel()
+	p, err := project.ParsePin(nil, "pin.json", pinSkipping(`[{"tag":"part:supply","in":["tools"],"reason":"no releases","until":"2027-01-01","owner":"o"},{"rule":"a.b.1"}]`))
+	if err != nil || len(p.Skips) != 2 {
+		t.Fatalf("%v, %v; want both lines", p.Skips, err)
+	}
+	s := p.Skips[0]
+	if s.Tag != "part:supply" || s.Rule != "" || s.Reason != "no releases" || !slices.Equal(s.In, []string{"tools"}) || s.Line != 2 {
+		t.Errorf("the line of the tag reads as %+v", s)
+	}
+	for _, rule := range []model.RuleID{"", "a.b.1", "part:supply"} {
+		if miss := project.SkipMisses(s, rule, "tools", "2026-11-22"); miss != project.SkipOtherRule {
+			t.Errorf("for the rule %q the line of a tag answers %q", rule, miss)
+		}
+	}
+	if moves := project.SkipMoves(project.UpgradeInput{Skips: p.Skips, Old: []model.Rule{{ID: "a.b.1"}}, To: "2.0.0"}); len(moves) != 1 || moves[0].At != 1 {
+		t.Errorf("an upgrade moves %+v, want the line of the rule alone, at 1", moves)
 	}
 }
