@@ -40,6 +40,8 @@ func RecordedUses(judge string) ([]string, bool) {
 		return []string{"minimums"}, true
 	case "design-parts":
 		return []string{"design"}, true
+	case "one-folder":
+		return []string{"folder"}, true
 	}
 	return nil, true
 }
@@ -76,6 +78,9 @@ func HoldRecorded(run OpenedRun, ask RecordedAsk) RecordVerdict {
 	}
 	if why := ask.unheld(run.Run); why != "" {
 		return only(RecordRefused, why)
+	}
+	if f := stepsOf(ask.Judge); f != nil {
+		return f.hold(run.Run, ask)
 	}
 	by, wrote := run.Run.Wrote()
 	_, known := RecordedUses(ask.Judge)
@@ -116,7 +121,7 @@ func (ask RecordedAsk) unheld(run *RecordedRun) string {
 		return "nobody asked whether the work tree is HEAD's"
 	case !ask.Example && *ask.Beside != 0:
 		return "the work tree is not HEAD's: " + strconv.Itoa(*ask.Beside) + " changed or untracked; git status names them"
-	case !run.By(ask.Words):
+	case stepsOf(ask.Judge) == nil && !run.By(ask.Words):
 		return "made by another command than the project's own"
 	}
 	return ""

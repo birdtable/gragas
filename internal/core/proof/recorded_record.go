@@ -14,6 +14,9 @@ type Record struct {
 	ID, Kind, Commit, Began, Ended, Result string
 	Where                                  RecordValues
 	Items                                  []RecordItem
+	// outputs is the bytes of each output an item of a command names (commandOutputs), for a judge alone: they are a
+	// program's own words, so nothing prints them.
+	outputs map[string][]byte
 }
 
 // RecordItem is one line of the record after the first.
@@ -160,7 +163,10 @@ func (p spot) item(line []byte, rows []itemRow) (RecordItem, itemRow, error) {
 	if strings.Contains(it.Values.Text("route"), "?") {
 		return it, row, p.in("route").refuse("holds a query")
 	}
-	return it, row, nil
+	if it.Name == commandItem {
+		err = p.caseHeld(it)
+	}
+	return it, row, err
 }
 
 // values reads an object against its closed list of keys.
@@ -208,6 +214,9 @@ func (p spot) value(v canon.Value, f recordKey) (any, error) {
 	case flagKind:
 		return p.flag(v)
 	case listKind:
+		if f.most > 0 {
+			return p.texts(v, f.most)
+		}
 		return p.texts(v, maxList)
 	case textKind, digestKind, numberKind:
 	}

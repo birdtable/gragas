@@ -171,41 +171,14 @@ func (e *notCited) Error() string { return "a file the row names " + e.why }
 // facts is what the project's row says for its judge, whole, or the reason it is not. Where the judge reads what git
 // counts as changed, that is asked too.
 func (at recordedAt) facts(ctx context.Context, judge string, r *model.HeldRecorded) (proof.RecordFacts, error) {
-	var out proof.RecordFacts
+	var changed []string
 	if judge == "selection" {
-		changed, err := at.changed(ctx)
-		if err != nil {
-			return out, err
+		var err error
+		if changed, err = at.changed(ctx); err != nil {
+			return proof.RecordFacts{}, err
 		}
-		out.Changed = changed
 	}
-	if r == nil {
-		return out, nil
-	}
-	out.Floors, out.Minimums = r.Floors, r.Minimums
-	var err error
-	if out.Migrations, err = at.cited(ctx, r.Migrations); err != nil {
-		return out, err
-	}
-	for _, q := range model.SchemaQueries() {
-		if r.Queries[q] == "" {
-			continue
-		}
-		file, err := at.cited(ctx, []string{r.Queries[q]})
-		if err != nil {
-			return out, err
-		}
-		if out.Queries == nil {
-			out.Queries = map[string]string{}
-		}
-		out.Queries[q] = file[0].Digest
-	}
-	if r.Workload != "" {
-		file, err := at.cited(ctx, []string{r.Workload})
-		if err != nil {
-			return out, err
-		}
-		out.Workload = &file[0]
-	}
-	return out, nil
+	out, err := factsOf(r, func(paths []string) ([]proof.RecordedFile, error) { return at.cited(ctx, paths) })
+	out.Changed = changed
+	return out, err
 }

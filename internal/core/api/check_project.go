@@ -261,7 +261,11 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.Unread = alsoUnread(out.Unread, mustHeldBy(rep.Book, bs, outside, orSkipped(rowOf(clears), l.Pin.Skips, date)))
 	out = oldRecordChecks(p.Tree, l, ask.Files, out)
 	out = heldChecks(p.Tree, l, ask, seat, rep.names, out)
-	out, partly := recordedChecks(ctx, p.Tree, l, ask, recordedBook{rep.Book, seat, rep.names}, out)
+	systems, err := runSystems(p.Assets, rep.Book)
+	if err != nil {
+		return model.ProjectCheck{}, nil, err
+	}
+	out, partly := recordedChecks(ctx, p.Tree, l, ask, recordedBook{rep.Book, seat, rep.names, systems}, out)
 	mask := loginsThen(rep.names.Mask)
 	out = baseFound(ctx, l, ask, mask, out)
 	out = wiringChecks(ctx, wiredProject{l, ask, repo}, hooks, mask, out)

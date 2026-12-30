@@ -49,7 +49,7 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 | `tested` | no | The set a release was proven with. Proposed by the proof and fixed at the release's yes |
 | `tested.tools` | no | The tools and the version of each |
 | `tested.tools[].name` | yes | A tool's slug |
-| `tested.tools[].version` | yes | The version, as the tool prints it |
+| `tested.tools[].version` | yes | The version, as the tool prints it. For `gragas` it is the way it judges a pair, as a proof cell names it, not its release |
 | `tested.plugins` | no | The plugins and the version of each |
 | `tested.plugins[].name` | yes | A plugin's slug |
 | `tested.plugins[].version` | yes | The version |

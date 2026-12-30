@@ -56,6 +56,8 @@ type recordedCheck struct {
 	runs  []proof.OpenedRun
 	rows  []model.HeldCheck
 	rules []recordedRule
+	// systems is what a judge of a run's steps is given.
+	systems *proof.RunSystems
 	// file is the checks file and folder the runs' own, each from the repository's root.
 	file, folder string
 	// unread is why no run of the project was judged, empty where they were.
@@ -75,7 +77,7 @@ type recordedCheck struct {
 // that is there and refused is a finding whether or not the project asks for it. The second answer is the rules a judge
 // could not compare all of.
 func recordedChecks(ctx context.Context, tree port.Tree, l project.Loaded, ask ProjectAsk, book recordedBook, out model.ProjectCheck) (model.ProjectCheck, []string) {
-	c := recordedCheck{ask: ask, names: book.names, file: checksFile(l, ask), folder: runsOf(l.Folder), out: out}
+	c := recordedCheck{ask: ask, names: book.names, systems: book.systems, file: checksFile(l, ask), folder: runsOf(l.Folder), out: out}
 	c.waived = func(rule string) (string, bool) { return checksWaiver(l, ask, rule) }
 	c.taken = func(rule string) string {
 		mend := " in " + c.word(c.file)
@@ -102,6 +104,8 @@ type recordedBook struct {
 	book  model.Book
 	seat  func(string) project.Seat
 	names *format.Names
+	// systems is nil where no rule of the book is judged by a run's steps.
+	systems *proof.RunSystems
 }
 
 // open reads the runs and what they are held to, and refuses each that is no run of this project.
@@ -121,7 +125,7 @@ func (c *recordedCheck) open(ctx context.Context, tree port.Tree, l project.Load
 	for _, r := range c.runs {
 		if r.Err != nil {
 			c.refuseRun(r.Name, c.whyOf(r.Err), mendOfRun(r.Err))
-		} else if !slices.ContainsFunc(c.rows, func(h model.HeldCheck) bool { return madeBy(r, h) }) {
+		} else if !slices.ContainsFunc(c.rows, func(h model.HeldCheck) bool { return c.fits(r, h) > proof.RunFitsNot }) {
 			c.refuseRun(r.Name, "no row of "+c.word(c.file)+" names the command that made it", "take the run's folder out, or write its row")
 		}
 	}
@@ -136,10 +140,41 @@ func (c *recordedCheck) open(ctx context.Context, tree port.Tree, l project.Load
 	c.at = at
 }
 
-// madeBy is whether the run was made by the row's own command.
-func madeBy(r proof.OpenedRun, h model.HeldCheck) bool {
+// fitOf is how the run stands to the row, for a rule whose binding names judge.
+func (c *recordedCheck) fitOf(r proof.OpenedRun, h model.HeldCheck, judge string) proof.RunFit {
 	words, plain := project.RecordedWords(h.Command)
-	return plain && r.Err == nil && r.Run.By(words)
+	if !plain || r.Err != nil {
+		return proof.RunFitsNot
+	}
+	return proof.FitOf(judge, r.Run, words, c.systems)
+}
+
+// fits is the best a run stands to the row, over each judge of its rule. With none it is held to the command alone.
+func (c *recordedCheck) fits(r proof.OpenedRun, h model.HeldCheck) proof.RunFit {
+	best, judged := proof.RunFitsNot, false
+	for _, rule := range c.rules {
+		if rule.id == h.Rule {
+			best, judged = max(best, c.fitOf(r, h, rule.judge)), true
+		}
+	}
+	if !judged {
+		return c.fitOf(r, h, "")
+	}
+	return best
+}
+
+// runsOf is the runs a row is held to: those that are its own, and those that hold a part of what its judge asks for
+// and are no other row's own.
+func (c *recordedCheck) runsOf(h model.HeldCheck, judge string) []proof.OpenedRun {
+	var out []proof.OpenedRun
+	for _, r := range c.runs {
+		fit := c.fitOf(r, h, judge)
+		if fit == proof.RunFitsWhole || fit == proof.RunFitsPart &&
+			!slices.ContainsFunc(c.rows, func(o model.HeldCheck) bool { return c.fits(r, o) == proof.RunFitsWhole }) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // unshown refuses a row that asks for the run of a rule in play that no recorded run shows.
@@ -163,12 +198,16 @@ func (c *recordedCheck) rule(ctx context.Context, r recordedRule) {
 			continue
 		}
 		rows++
-		runs := slices.DeleteFunc(slices.Clone(c.runs), func(o proof.OpenedRun) bool { return !madeBy(o, h) })
+		runs := c.runsOf(h, r.judge)
+		words, _ := project.RecordedWords(h.Command)
+		shut := proof.StepsShut(r.judge, words)
 		switch extra := unusedNames(h.Recorded, uses); {
 		case !known:
 			c.notChecked(r, h, "", []string{"this gragas has no judge " + c.word(r.judge) + "; a newer gragas may have it"}, nil)
 		case len(extra) > 0:
 			c.refuseRow(r.id, "recorded."+extra[0]+" is not read for this rule: take it out of its row"+c.taken(r.id))
+		case shut != "":
+			c.notChecked(r, h, "", []string{shut}, nil)
 		case c.unread != "":
 			c.notChecked(r, h, "", []string{c.unread}, nil)
 		case len(runs) == 0:
@@ -193,6 +232,7 @@ func (c *recordedCheck) held(ctx context.Context, r recordedRule, h model.HeldCh
 		c.notChecked(r, h, "", []string{"git gave no answer: " + c.text(err.Error())}, nil)
 		return
 	}
+	facts.Systems = c.systems
 	words, _ := project.RecordedWords(h.Command)
 	beside := c.at.head.Changes + untrackedBeside(c.at.head, c.folder)
 	shown := map[string]bool{}
@@ -205,10 +245,8 @@ func (c *recordedCheck) held(ctx context.Context, r recordedRule, h model.HeldCh
 		if v.Answer != proof.RecordNothingFound && v.Answer != proof.RecordFinding {
 			continue
 		}
-		for _, it := range run.Record.Items {
-			if it.Name == "engine" {
-				shown[it.Values.Text("engine")] = true
-			}
+		for _, engine := range run.Record.Engines() {
+			shown[engine] = true
 		}
 	}
 	for _, engine := range canon.SortedKeys(facts.Floors) {
@@ -216,24 +254,4 @@ func (c *recordedCheck) held(ctx context.Context, r recordedRule, h model.HeldCh
 			c.notChecked(r, h, "", []string{"no run shows the engine " + c.word(engine)}, nil)
 		}
 	}
-}
-
-// unusedNames is each name the row gives that its rule's judge does not read.
-func unusedNames(r *model.HeldRecorded, uses []string) []string {
-	if r == nil {
-		return nil
-	}
-	var out []string
-	for _, n := range []struct {
-		name string
-		said bool
-	}{
-		{"design", r.Design != ""}, {"floors", len(r.Floors) > 0}, {"migrations", len(r.Migrations) > 0},
-		{"minimums", len(r.Minimums) > 0}, {"queries", len(r.Queries) > 0}, {"workload", r.Workload != ""},
-	} {
-		if n.said && !slices.Contains(uses, n.name) {
-			out = append(out, n.name)
-		}
-	}
-	return out
 }

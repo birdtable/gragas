@@ -1,0 +1,8 @@
+{
+  "linux": {
+    "list": ["find", ".", "-type", "f", "-exec", "sha256sum", "{}", "+"],
+    "kind": ["stat", "-c", "%F %n"],
+    "mode": ["stat", "-c", "%a %n"],
+    "others_write": "022"
+  }
+}

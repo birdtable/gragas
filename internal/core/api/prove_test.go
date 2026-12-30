@@ -188,14 +188,19 @@ func proveWorldOver(t *testing.T, tool, version string, files map[string]string)
 	return proveWorld{w: w, root: root, ports: ports, steps: s, standin: p}
 }
 
-// seedGridAssets seeds the contract's schemas, which the grid is read with.
+// seedGridAssets seeds the contract's schemas, which the grid is read with, and the table of a run's steps.
 func seedGridAssets(t *testing.T, w *porttest.World) {
+	t.Helper()
+	w.SeedAssets(gridAssets(t))
+}
+
+func gridAssets(t *testing.T) map[string]string {
 	t.Helper()
 	entries, err := os.ReadDir(gridSchemas)
 	if err != nil {
 		t.Fatal(err)
 	}
-	assets := map[string]string{}
+	assets := map[string]string{stepsFile: stepsTable(t)}
 	for _, e := range entries {
 		b, err := os.ReadFile(path.Join(gridSchemas, e.Name()))
 		if err != nil {
@@ -203,7 +208,7 @@ func seedGridAssets(t *testing.T, w *porttest.World) {
 		}
 		assets[contract.SchemaDir+"/v3/"+e.Name()] = string(b)
 	}
-	w.SeedAssets(assets)
+	return assets
 }
 
 // sidedSteps is the world's Steps with the run's output by side: proof.Run

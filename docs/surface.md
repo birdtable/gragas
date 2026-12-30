@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:437ad2c8c99e1e9f85cbb2112152be730b04638909dd15c3d5151e8b29604153`
+Listing digest: `sha256:2fcaffceb680ba054942cd15c5535a6aa7ea594eb61614f40ca78096e3cc6a07`
 
-Listing sum: `10a450e65a5549185ddd038574b2cf8cfc6c3638f6e1b5a29ab96d991119357b`
+Listing sum: `813264dfb52867b58354019e75333dd8babcbc41182372a4685285c27a2e01f6`
 
 ## internal/port
 
@@ -659,7 +659,7 @@ Listing sum: `10a450e65a5549185ddd038574b2cf8cfc6c3638f6e1b5a29ab96d991119357b`
 - `HeldIsNoEffect` (const) **internal**: `HeldState = "no-effect"` - HeldIsNoEffect is one of a rule a tool holds already.
 - `HeldIsOutside` (const) **internal**: `HeldState = "outside"` - HeldIsOutside is one of a rule the project does not have in play.
 - `HeldIsWired` (const) **internal**: `HeldState = "wired"` - HeldIsWired is an entry whose command is where it says.
-- `HeldRecorded` (type) **internal**: `` struct{Design string `json:"design,omitzero"`; Floors map[string]int64 `json:"floors,omitzero"`; Migrations []string `json:"migrations,omitzero"`; Minimums map[string]int64 `json:"minimums,omitzero"`; Queries map[string]string `json:"queries,omitzero"`; Workload string `json:"workload,omitzero"`} `` - HeldRecorded is what a project says for the recorded run that shows a rule: a row of the checks file that holds one asks for such a run, by the row's own command.
+- `HeldRecorded` (type) **internal**: `` struct{Design string `json:"design,omitzero"`; Floors map[string]int64 `json:"floors,omitzero"`; Folder string `json:"folder,omitzero"`; Migrations []string `json:"migrations,omitzero"`; Minimums map[string]int64 `json:"minimums,omitzero"`; Queries map[string]string `json:"queries,omitzero"`; Workload string `json:"workload,omitzero"`} `` - HeldRecorded is what a project says for the recorded run that shows a rule: a row of the checks file that holds one asks for such a run, by the row's own command.
 - `HeldRow` (type) **internal**: `` struct{Rule string `json:"rule"`; Command string `json:"command"`; File string `json:"file"`; Name string `json:"name,omitempty"`; State HeldState `json:"state"`; Why string `json:"why,omitempty"`; WordAlone bool `json:"word_alone,omitzero"`} `` - HeldRow is one entry of the checks file, as the check found it.
 - `HeldState` (type) **internal**: `string` - HeldState is how one entry of the checks file stands.
 - `HeldWired` (type) **internal**: `` struct{File string `json:"file"`; Name string `json:"name,omitzero"`} `` - HeldWired is the place that runs a command.
@@ -2547,3 +2547,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `41cf3284f0a782a80cde2f8598e86ac2e204526581598bdc7871731980cc4dec` model.ReviewRule gains ToolChecked and project.ReviewFile takes the groups of the rule files, so a review file marks a rule a tool checks too and parts the rules by file patterns. Internal.
 - step `b2cf86b629ab746f4c882a054f383a0f02b0d49feeddb209889bcc3584a1b0eb` model gains CauseBuild, CauseFolders and CausePlaced, why a must rule that check could not judge ends it not ready, and NotChecked gains Counted, for one that nobody in the project can have judged. Three new values of cause in check --json. Internal.
 - step `f04243251f3d9bda7b6d899a2d662013ffd34d599ac0a8339bc098e381c4bd44` model.PluginApproval gains InstalledAt (json installed_at, omitempty): the paths where a plugin's manifest says a package manager puts its tool, shown before the yes (the feature installed-at). Internal.
+- step `708e13f95ad31e9d2576fe1900806e4bbe5086082141bd01cd9918296914cc7b` model.HeldRecorded gains Folder, the one folder a command of a recorded run may write in, left out when empty. Internal.

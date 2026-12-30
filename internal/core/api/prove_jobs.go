@@ -36,7 +36,8 @@ func proveVersions(ctx context.Context, p port.Ports, ask ProveAsk, book model.B
 	missing = map[string]string{}
 	bound := boundTools(book)
 	for _, name := range canon.SortedKeys(served) {
-		if !bound[name] {
+		// gragas's own cells are made at its way of judging, so no plugin of its name is asked for a version.
+		if !bound[name] || name == proof.Program && asksRecorded(book) {
 			continue
 		}
 		v, err := foundVersion(ctx, p, ask, name, served[name])
@@ -116,6 +117,10 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 	proof.PinCheckers(code, w.rep.Checkers, w.rep.Book.Identity)
 	bundle := map[string]model.Digest{}
 	for i, j := range jobs {
+		if j.Tool == proof.Program {
+			jobs[i] = ownKeyed(j, code)
+			continue
+		}
 		d, read := bundle[j.Tool]
 		if !read {
 			ref := refOf[j.Tool]
@@ -173,17 +178,6 @@ func provedElsewhere(book model.Book, jobs []proof.Job, grid []model.Cell) []mod
 	return out
 }
 
-// boundTools is the tools the book's bindings name.
-func boundTools(book model.Book) map[string]bool {
-	bound := map[string]bool{}
-	for _, r := range book.Rules {
-		for _, b := range r.Bindings {
-			bound[b.Tool] = true
-		}
-	}
-	return bound
-}
-
 // proveTools is a proof tool for every version of each tool the book binds
 // and a plugin serves: the plugin's version as the adapter, and the preset
 // the plugin generates from the book as the config set, at the path its
@@ -194,6 +188,10 @@ func proveTools(book model.Book, served map[string]port.Plugin, gen link.Generat
 	var tools []proof.Tool
 	var unserved []string
 	for _, name := range canon.SortedKeys(bound) {
+		if own := ownTools(book, name, versions[name]); len(own) > 0 {
+			tools = append(tools, own...)
+			continue
+		}
 		pl, ok := served[name]
 		if !ok || len(versions[name]) == 0 {
 			unserved = append(unserved, name)

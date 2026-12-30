@@ -45,7 +45,11 @@ type recordedCase struct {
 	// beside is more files below the project's root, that git does not track.
 	beside map[string]string
 	ask    func(*porttest.World, *model.HeldCheck, *waived)
-	at     model.RunPoint
+	// also is more rows of the project's checks.
+	also []model.HeldCheck
+	at   model.RunPoint
+	// ends is what the error says that ends the check, where one does.
+	ends string
 }
 
 // waived is what a case may change beside its row.
@@ -103,6 +107,7 @@ func (c recordedCase) check(t *testing.T) model.ProjectCheck {
 	}
 	book := append(goRules(first), c.rules...)
 	w, l := projectOf(t, book, files, "go")
+	w.SeedAssets(map[string]string{stepsFile: stepsTable(t)})
 	row, more := model.HeldCheck{Rule: "go.errors.1", Command: "shelf prove", Wired: model.HeldWired{File: ".husky/pre-push"}}, waived{}
 	if !c.silent {
 		row.Recorded = &model.HeldRecorded{}
@@ -111,7 +116,7 @@ func (c recordedCase) check(t *testing.T) model.ProjectCheck {
 		c.ask(w.World, &row, &more)
 	}
 	l.Folder = c.folder
-	l.Records.Checks = &model.HeldChecks{Format: 1, Checks: []model.HeldCheck{row}}
+	l.Records.Checks = &model.HeldChecks{Format: 1, Checks: append([]model.HeldCheck{row}, c.also...)}
 	l.Pin.Skips = more.waivers
 	head := model.HeadTree{Commit: commit, Tree: tree, Untracked: []string{}}
 	if c.head != nil {
@@ -138,8 +143,8 @@ func (c recordedCase) check(t *testing.T) model.ProjectCheck {
 		a.OpenHistory = func() (port.History, error) { return execHistory{w.Ports().History, c.exec}, nil }
 	}
 	got, err := checkIn(t, w, l, a)
-	if err != nil {
-		t.Fatal(err)
+	if (err != nil) != (c.ends != "") || !strings.Contains(fmt.Sprint(err), c.ends) {
+		t.Fatalf("ended with %v, want %q", err, c.ends)
 	}
 	return got
 }

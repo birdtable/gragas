@@ -15,6 +15,9 @@ type RecordedRun struct {
 	Tree     string
 	OS       string
 	Commands []RecordedCommand
+	// outputs is the bytes of each output by its name, once they are held to what run.json says of them. The opener alone
+	// fills it: nil is a run whose outputs nobody read.
+	outputs map[string][]byte
 }
 
 // RecordedCommand is one program that ran.
@@ -43,6 +46,9 @@ const runFile = "run.json"
 
 // RecordedRunFormat is the format of run.json that is read. No other is.
 const RecordedRunFormat = 2
+
+// runSystemNames is each system a run may name.
+func runSystemNames() []string { return []string{"linux", "darwin", "windows"} }
 
 // ReadRecordedRun reads run.json of the run whose folder is named name.
 func ReadRecordedRun(name string, b []byte) (*RecordedRun, error) {
@@ -75,7 +81,7 @@ func ReadRecordedRun(name string, b []byte) (*RecordedRun, error) {
 	if r.OS, err = p.in("os").text(o["os"]); err != nil {
 		return nil, err
 	}
-	if !slices.Contains([]string{"linux", "darwin", "windows"}, r.OS) {
+	if !slices.Contains(runSystemNames(), r.OS) {
 		return nil, p.in("os").refuse("not linux, darwin or windows")
 	}
 	if r.Commands, err = p.in("commands").commands(o["commands"]); err != nil {

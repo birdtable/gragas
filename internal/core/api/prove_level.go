@@ -16,9 +16,14 @@ import (
 // own also keeps them out of the folders of the other examples, which they
 // would be a config of. Every other case stays in its job, in its order. A
 // manifest with no code_configs raises none: links weighs such a tool whole.
+// gragas's own job loads nothing, so none of its cases is raised.
 func (w proveWriting) byName(jobs []proof.Job) []proof.Job {
 	var out []proof.Job
 	for _, j := range jobs {
+		if j.Tool == proof.Program {
+			out = append(out, j)
+			continue
+		}
 		listed := w.served[j.Tool].Manifest().CodeConfigs
 		rest, held := j, j
 		rest.Cases, held.Cases, held.Level = nil, nil, model.Sandboxed
@@ -53,7 +58,7 @@ func placedPaths(c proof.Case) []string {
 // raisedAt is where the example of c is placed when its job is run at a higher
 // level than asked, and empty when it is not.
 func raisedAt(j proof.Job, c proof.Case, asked model.Level) string {
-	if j.Level == asked {
+	if j.Level == asked || j.Level == model.Isolated {
 		return ""
 	}
 	return c.Binding.PairPath

@@ -16,12 +16,14 @@ const (
 )
 
 // recordKey is one key of an object of the record: its kind, whether it may be left out, the closed list of its
-// words where it has one, and where it stands only when another key of the object has one value, which.
+// words where it has one, where it stands only when another key of the object has one value, which, and how many a
+// list holds at most where that is fewer than any list may.
 type recordKey struct {
 	kind  keyKind
 	may   bool
 	words []string
 	only  *keyValue
+	most  int
 }
 
 // keyValue is a key and the value it has.
@@ -110,6 +112,7 @@ func itemRows() []itemRow {
 		{"probe", false, "", "test", map[string]recordKey{
 			"from": wordKey("own", "same-site", "other"), "method": textKey(), "route": textKey(), "status": wholeKey(),
 		}},
+		{commandItem, false, "", "test", commandKeys()},
 		{"before", true, "", "test", map[string]recordKey{"state": digestKey()}},
 		{"first", true, "", "test", map[string]recordKey{"state": digestKey(), "message": textKey(), "taken": wholeKey()}},
 		{"second", true, "", "test", map[string]recordKey{"state": digestKey(), "message": textKey(), "taken": wholeKey()}},

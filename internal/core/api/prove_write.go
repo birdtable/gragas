@@ -143,8 +143,12 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 			w.ask.Hint(name + " does not say which files its tool read")
 		}
 	}
+	systems, err := runSystems(w.p.Assets, w.rep.Book)
+	if err != nil {
+		return out, err
+	}
 	ran, err := proof.RunHeld(ctx, w.p, proof.Request{Root: w.ask.Root, Run: run, Engine: w.ask.Engine, Level: w.ask.Level,
-		Jobs: w.planned.Jobs, Findings: r.findings, Switched: w.switched, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell, Named: name, Say: w.rep.say})
+		Jobs: w.planned.Jobs, Findings: r.findings, Rows: exampleRows, Systems: systems, Switched: w.switched, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell, Named: name, Say: w.rep.say})
 	if err != nil {
 		return out, fmt.Errorf("run the held jobs: %w", err)
 	}
@@ -243,40 +247,6 @@ func (w proveWriting) gridBytes(cells []model.Cell, out *Proved) ([]byte, error)
 	return data, nil
 }
 
-// TestedProposal is the tested set a grid's cells propose (S7): the set,
-// what it says against the identity's set, each for the person who says yes
-// at release, and why part of it is not proposed. None refuses.
-type TestedProposal struct {
-	Set      model.Tested `json:"set"`
-	Findings []TestedNote `json:"findings"`
-	Unknown  string       `json:"unknown,omitempty"`
-}
-
-// TestedNote is one finding of a proposal: what it says, whether it is of a
-// tool or an adapter, and which.
-type TestedNote struct {
-	Says    string `json:"says"`
-	Of      string `json:"of"`
-	Name    string `json:"name,omitempty"`
-	Version string `json:"version"`
-}
-
-// testedProposal is proof's proposal as Prove answers it.
-func testedProposal(pr proof.Proposal) TestedProposal {
-	out := TestedProposal{Set: pr.Set, Unknown: pr.Unknown}
-	for _, f := range pr.Findings {
-		out.Findings = append(out.Findings, TestedNote{Says: string(f.Kind), Of: f.Of, Name: f.Name, Version: f.Version})
-	}
-	return out
-}
-
-// proveGridAt is the grid at file below root, proof.Path in a rulebook's
-// folder, as proof.Read reads it for explain too, and the bytes it was decoded
-// from: nil when there is no file. The bytes are taken as the read hands them
-// to the decoder, not read a second time, so the write keeps and compares the
-// very bytes whose cells it planned against. It is read by the root and the
-// path the write replaces, so the bytes a second run compares are the bytes
-// the first one wrote.
 func proveGridAt(p port.Ports, root model.Root, file string) ([]byte, model.ProofGrid, error) {
 	var data []byte
 	decode := gridDecoder(p, p.Schema)

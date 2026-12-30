@@ -1106,3 +1106,5 @@ changes:
     reason: "model gains CauseBuild, CauseFolders and CausePlaced, why a must rule that check could not judge ends it not ready, and NotChecked gains Counted, for one that nobody in the project can have judged. Three new values of cause in check --json. Internal."
   - step: "f04243251f3d9bda7b6d899a2d662013ffd34d599ac0a8339bc098e381c4bd44"
     reason: "model.PluginApproval gains InstalledAt (json installed_at, omitempty): the paths where a plugin's manifest says a package manager puts its tool, shown before the yes (the feature installed-at). Internal."
+  - step: "708e13f95ad31e9d2576fe1900806e4bbe5086082141bd01cd9918296914cc7b"
+    reason: "model.HeldRecorded gains Folder, the one folder a command of a recorded run may write in, left out when empty. Internal."

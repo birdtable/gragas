@@ -101,7 +101,8 @@ func lostBetween(was model.HeldRecorded, now *model.HeldRecorded) []string {
 		lost = append(lost, replaced("recorded.queries."+q, was.Queries[q], now.Queries[q])...)
 	}
 	lost = append(lost, replaced("recorded.workload", was.Workload, now.Workload)...)
-	return append(lost, replaced("recorded.design", was.Design, now.Design)...)
+	lost = append(lost, replaced("recorded.design", was.Design, now.Design)...)
+	return append(lost, replaced("recorded.folder", was.Folder, now.Folder)...)
 }
 
 // lostNumbers is each number of was that now lacks or holds lower.

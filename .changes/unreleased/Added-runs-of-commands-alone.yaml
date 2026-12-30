@@ -1,0 +1,9 @@
+kind: Added
+body: >-
+  A recorded run may show a command line rule by its commands alone. Twelve judges read the steps of a run and what
+  each step printed, with no `record.jsonl`: among them that a dry run changes no file, that a second apply changes no
+  file, that a removal asks for the name, and that a config file others may write ends the program. The commands that
+  list files and print a file's mode are Linux's, so a run made on macOS or Windows is "not checked" but for
+  `done-twice`, `unknown-key` and `asks-for-yes`.
+  `folder` under `recorded` in `.gragas/checks.json` names the one folder a command may write in.
+time: 2026-12-24T03:42:48Z

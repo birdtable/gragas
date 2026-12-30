@@ -134,7 +134,7 @@ func TestEachNameAReleaseNoLongerReadsIsALine(t *testing.T) {
 	}
 	schema := `"migrations":["db/1.sql"],"queries":{` + strings.Join(queries, ",") + `}`
 	for name, asks := range map[string]string{
-		"design": `"design":"docs/design.md"`, "floors": `"floors":{"postgres":160000}`, "migrations": schema,
+		"design": `"design":"docs/design.md"`, "floors": `"floors":{"postgres":160000}`, "folder": `"folder":"notes"`, "migrations": schema,
 		"minimums": `"minimums":{"orders":1}`, "queries": schema, "workload": `"workload":"db/load.json"`,
 	} {
 		t.Run(name, func(t *testing.T) {
