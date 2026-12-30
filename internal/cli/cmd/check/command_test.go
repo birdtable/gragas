@@ -382,3 +382,52 @@ func TestCheckRefusesAnEmptyRulebookFolder(t *testing.T) {
 		t.Errorf("ended %+v, asked %t %t, want the usage error and no run", *s.ended, *s.asked, *s.projectAsked)
 	}
 }
+
+// adapterRefusal is a refusal of an adapter: its methods, and whether it says
+// of itself that the machine is not ready.
+type adapterRefusal struct {
+	model.Refusal
+	own bool
+}
+
+func (e *adapterRefusal) Error() string        { return e.Observed() }
+func (e *adapterRefusal) Is(target error) bool { return e.own && target == coreapi.ErrNotReady }
+
+// TestOnlyARefusalThatIsNotReadyItselfGivesTheEnding: a refusal that itself
+// matches ErrNotReady ends check in its own words with its step. One that
+// another error calls not ready is a cause alone: the run ends not ready in the
+// words of the whole error, which name the release and are the ones a mask was
+// held to. Risk: a check ends refused where it was not ready, names no release,
+// or prints the words a mask hid. Planted: notReady taking any refusal the
+// error holds.
+func TestOnlyARefusalThatIsNotReadyItselfGivesTheEnding(t *testing.T) {
+	t.Parallel()
+	refusal := func(w model.Word, own bool) error {
+		r, err := model.NewRefusal(w, "seen", nil, "mend it")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &adapterRefusal{r, own}
+	}
+	held := fmt.Errorf("%w: the release 1.0.0 of rules: %w", coreapi.ErrNotReady, refusal(model.Refused, false))
+	for name, c := range map[string]struct {
+		err  error
+		what string
+		step bool
+	}{
+		"its own":             {fmt.Errorf("load: %w", refusal(model.NotReady, true)), "seen", true},
+		"a refused cause":     {held, held.Error(), false},
+		"a not ready cause":   {fmt.Errorf("%w: the release: %w", coreapi.ErrNotReady, refusal(model.NotReady, false)), "not ready: the release: seen", false},
+		"no refusal anywhere": {fmt.Errorf("%w: the release", coreapi.ErrNotReady), "not ready: the release", false},
+	} {
+		book, project := newInBook(), newInBook()
+		book.here, book.err = true, c.err
+		project.pinned, project.projectErr = true, c.err
+		for where, s := range map[string]inBook{"a rulebook": book, "a project": project} {
+			runCheck(t, s)
+			if e := *s.ended; e.Word != model.NotReady || e.What != c.what || slices.Equal(e.Steps, []string{"mend it"}) != c.step {
+				t.Errorf("%s, %s: ended %+v; want not ready, %q, the step %t", where, name, e, c.what, c.step)
+			}
+		}
+	}
+}

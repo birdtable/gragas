@@ -248,18 +248,34 @@ func failed(s kit.Session, err error) int {
 // the edit to make as its line.
 func notReady(s kit.Session, err error) int {
 	next, plugin := coreapi.PluginNext(err)
-	ref, refused := coreapi.AsRefusal(err)
+	ref, own := machineRefusal(err)
 	switch {
 	case plugin:
 		return s.End(kit.Ending{Word: model.NotReady, What: "the rulebook could not be checked: " + err.Error(), Next: next, Prose: coreapi.PluginProse(err)})
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
-	case refused && errors.Is(err, coreapi.ErrNotReady): // the machine's, with the step that mends it
+	case own:
 		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Steps: ref.Steps()})
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, "gragas check", s.Line), "gragas version")})
 	}
 	return s.End(kit.Ending{Word: model.Failed, What: "the rulebook could not be checked: " + err.Error(), Steps: model.StepsOf(err)})
+}
+
+// machineRefusal is the refusal in err that itself matches ErrNotReady: the
+// machine's, with the step that mends it. A refusal that another error calls
+// not ready is a cause alone, and the words of the whole error say it, masked
+// where they were.
+func machineRefusal(err error) (*model.Refusal, bool) {
+	r, ok := errors.AsType[interface {
+		error
+		Is(target error) bool
+		Word() model.Word
+	}](err)
+	if !ok || !r.Is(coreapi.ErrNotReady) {
+		return nil, false
+	}
+	return coreapi.AsRefusal(r)
 }
 
 // said is the sentence beside the closing word.
