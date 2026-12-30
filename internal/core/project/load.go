@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/birdtable/gragas/internal/tally"
 	"io/fs"
 	"path"
 
@@ -110,6 +111,7 @@ func (e *NoSource) Unwrap() error { return &e.NotReady }
 // No .git at or above start, no pin up to the root, and a source that is
 // not there or is a file are each a *NotReady saying what was looked for.
 func Load(tree port.Tree, names port.FileNames, start, pinFile string) (Loaded, error) {
+	defer tally.Start("project", "load pin and project")()
 	root, pinPath, folder, pin, r, err := readPin(tree, start, pinFile, pinReader{names: names})
 	if err != nil {
 		return Loaded{}, err

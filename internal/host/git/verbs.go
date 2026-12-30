@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/birdtable/gragas/internal/tally"
 	"slices"
 	"testing"
 
@@ -351,6 +352,7 @@ func gitrunInput(in input) (gitrun.Input, error) {
 // kind, and in as v takes it. A git that is missing or unsafe is the
 // check's not ready or refused, as it is.
 func (g *Git) run(ctx context.Context, dir string, v verb, in input, vals ...value) ([]byte, error) {
+	defer tally.Start("git", v.v.Name)()
 	r, err := g.runner(ctx)
 	if err != nil {
 		return nil, err

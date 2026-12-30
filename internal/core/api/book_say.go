@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"github.com/birdtable/gragas/internal/tally"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/proof"
@@ -12,6 +13,7 @@ import (
 // loadBookComposed is LoadBookNamed over the parent and the imports compose
 // gives for the book read, nil for none.
 func loadBookComposed(ctx context.Context, p port.Ports, root model.Root, namesFile string, compose func(model.Book) (format.Composed, error)) (BookReport, error) {
+	defer tally.Start("book", "load the book")()
 	r, err := bookAsRead(ctx, p, root, namesFile, compose)
 	r.say = SayBeforeCut(p.Owned, namesFile)
 	return r, err

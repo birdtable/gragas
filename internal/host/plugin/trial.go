@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/birdtable/gragas/internal/tally"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -54,7 +55,9 @@ func (o *opened) compile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	done := tally.Start("compile", fmt.Sprintf("%s bytes=%d", o.manifest.Name, len(o.wasm)))
 	cm, least, err := o.host.inTurn(ctx, rt, wasi, o.wasm)
+	done()
 	if err != nil {
 		if ctx.Err() == nil {
 			o.refused, o.wasm = err, nil

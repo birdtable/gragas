@@ -12,6 +12,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/birdtable/gragas/internal/tally"
 	"io/fs"
 	"slices"
 	"strconv"
@@ -138,6 +139,7 @@ type Fetched struct {
 // copy is removed from the cache, but for one Want.keeps; a removal that
 // fails is joined to the refusal.
 func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, want Want, withdrawn []byte) (Fetched, error) {
+	defer tally.Start("release", "fetch and verify")()
 	medium, remote := rd.Medium, rd.Remote
 	if err := WantForm(want); err != nil {
 		return Fetched{}, err

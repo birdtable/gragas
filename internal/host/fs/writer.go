@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/birdtable/gragas/internal/tally"
 	"io"
 	"io/fs"
 	"os"
@@ -68,6 +69,7 @@ func (s steps) Write(p []byte) (int, error) {
 // owns is refused before anything, as port.ErrNotOwner, and root running over
 // another account's tree is no exception.
 func (w Writer) Replace(root model.Root, path string, data []byte) error {
+	defer tally.Start("write", path)()
 	return w.replace(root, path, bytes.NewReader(data))
 }
 

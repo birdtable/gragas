@@ -2,6 +2,7 @@ package project
 
 import (
 	"fmt"
+	"github.com/birdtable/gragas/internal/tally"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -35,6 +36,7 @@ func Walk(t port.Tree, root model.Root, scope model.Scope) ([]string, error) {
 // folder, so no manifest outside it is read, and a path there is among the
 // paths alone.
 func Gather(deps port.Dependencies, root model.Root, folder string, paths, declared []string) (Facts, error) {
+	defer tally.Start("files", "gather the project's files")()
 	f := Facts{Paths: paths, Declared: declared}
 	if deps == nil {
 		return f, nil

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/birdtable/gragas/internal/tally"
 	"io/fs"
 	"math"
 	"os"
@@ -120,7 +121,9 @@ func (t *Tool) start(ctx context.Context, l launch) (model.Output, error) {
 	}
 	res, err := proc.Result{Code: -1}, startable(l.name, c.Path)
 	if err == nil {
+		done := tally.Start("tool", fmt.Sprintf("%s %.200q", l.name, l.argv))
 		res, err = proc.Run(ctx, c)
+		done()
 		t.keep(l.name, c.Limits, res, err)
 	}
 	if w != nil {
