@@ -14,9 +14,8 @@ import (
 )
 
 // runCensus is the census command: the standard library's identifiers that
-// differ by system, one a line with why, from the toolchain
-// the go on PATH is. internal/osapi_test.go holds gate/os-api.txt to the same
-// census; the command is how a person reads it.
+// differ by system, one a line with why, from the toolchain the go on PATH is.
+// internal/osapi_test.go holds gate/os-api.txt to it; a person reads it here.
 func runCensus(ctx context.Context, environ, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("census", flag.ContinueOnError)

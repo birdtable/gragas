@@ -148,19 +148,28 @@ func TestAJudgeOfOneFolderWithNoFolder(t *testing.T) {
 }
 
 // TestAJudgeOfNamedChangesLooksForSoMany: past its bounds a run is refused and never read as clean.
+// A changed file is looked for by its path and by each folder above it.
+//
+// boundary: maxChanged
+// boundary: maxSought
 func TestAJudgeOfNamedChangesLooksForSoMany(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		files, deep int
-		why         string
+		files, deep, last int // last is how much deeper the last file lies
+		why               string
 	}{
-		"1001 files":          {1001, 0, "more than 1000 files"},
-		"too many folders":    {900, 5, "more folders than are looked for"},
-		"1000 files, no more": {1000, 0, ""},
+		"1001 files":             {1001, 0, 0, "more than 1000 files"},
+		"1000 files, no more":    {1000, 0, 0, ""},
+		"4001 paths to look for": {1000, 2, 1, "more folders than are looked for"},
+		"4000 paths, no more":    {1000, 2, 0, ""},
 	} {
 		var was, now []string
 		for i := range c.files {
-			p := fmt.Sprintf("%04d/%s", i, strings.Repeat(fmt.Sprintf("d%04d/", i), c.deep))
+			deep := c.deep
+			if i+1 == c.files {
+				deep += c.last
+			}
+			p := fmt.Sprintf("%04d/%s", i, strings.Repeat(fmt.Sprintf("d%04d/", i), deep))
 			was, now = append(was, p+"a=1"), append(now, p+"a=2")
 		}
 		s := goodStepsOf(t, "names-changes")
