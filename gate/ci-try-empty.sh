@@ -87,5 +87,8 @@ awk -v rows="$dir.rows" '
   { print }' "$try" >"$dir.try"
 grep -q '^for block in .* try_no_ci; do$' "$dir.try" && grep -q '^step go-no-ci ' "$dir.try" ||
   { echo "gate/ci-try-empty.sh: the two rows with no CI file did not get into the rulebook's script" >&2; exit 1; }
-cp "$dir.try" "$try"
-exec bash "$try" "$sha"
+# The rulebook's release.sh refuses a clone with a local change, so the script with the rows stays beside the clone and is
+# started from inside it: it finds its files by the folder it is started in.
+changed=$(git status --porcelain)
+[ -z "$changed" ] || { echo "gate/ci-try-empty.sh: the rulebook's clone is changed: $changed" >&2; exit 1; }
+exec bash "$dir.try" "$sha"
