@@ -26,19 +26,30 @@ type weakerFound struct {
 	tool, rule    string
 	lines         []project.WeakerLine
 	at, onFinding int
-	// untold is a line whose direction the plugin can't tell: it ends or is
-	// listed as its rule's strength says
-	untold bool
+	// asBefore is a line no record can be made of, since the plugin can't tell
+	// its direction or only check asks it: it ends or is listed as its rule's
+	// strength says
+	asBefore bool
 }
 
 // noteWeaker keeps the weaker line of tool, whose finding was added last, for
 // the record to be held against. files are the own files compared.
 func (c *placedCheck) noteWeaker(tool string, files []plugin.File, line plugin.CompareLine) {
-	found := weakerFound{tool: tool, rule: line.Rule, at: line.Line, onFinding: len(c.out.Findings) - 1, untold: line.Looser == nil}
-	if !found.untold {
+	found := weakerFound{tool: tool, rule: line.Rule, at: line.Line, onFinding: len(c.out.Findings) - 1, asBefore: line.Looser == nil}
+	if !found.asBefore {
 		found.lines = weakerOf(line, files, string(c.l.Root))
 	}
 	c.weak = append(c.weak, found)
+}
+
+// unrecordable keeps the weaker lines of tool as they were judged before there
+// was a record: init can't compare them, so none could be recorded.
+func (c *placedCheck) unrecordable(tool string) {
+	for i, w := range c.weak {
+		if w.tool == tool {
+			c.weak[i].asBefore, c.weak[i].lines = true, nil
+		}
+	}
 }
 
 // weakerOf is what the record holds of line: a line of a file by its text, and
@@ -99,7 +110,7 @@ func (c *placedCheck) weighRecord(ctx context.Context) {
 		case kept[i]:
 			f.Advisory, f.Fix = true, ""
 			f.Msg += "; it is recorded in " + file + ", so it fails nothing until it changes"
-		case !w.untold:
+		case !w.asBefore:
 			f.New = true
 			if !there && len(w.lines) > 0 {
 				f.Fix += "; where it is to stay as it is, type gragas init, which records the weaker lines that are there now"

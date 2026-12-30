@@ -1,4 +1,4 @@
 kind: Changed
 body: >-
-  `gragas check` now fails on a line of your linter files that is weaker than a should or may rule, unless `.gragas/baseline.jsonl` records it or a `skip` covers it. A recorded weaker line is listed and fails nothing until it changes, a must rule's too, and the record only shrinks.
+  `gragas check` now fails on a line of your linter files that is weaker than a should or may rule, unless `.gragas/baseline.jsonl` records it or a `skip` covers it. A recorded weaker line is listed and fails nothing until it changes, a must rule's too, and the record only shrinks. `gragas init` and `gragas upgrade` write it, and their plan says so.
 time: 2026-12-30T02:50:00Z

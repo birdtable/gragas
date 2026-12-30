@@ -35,7 +35,9 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 		return false, notHeld(err)
 	}
 	pl := c.ask.Plugins.Reads.once(chosen[tool])
+	printed := false
 	if pl != nil {
+		printed = slices.Contains(pl.Manifest().Needs, plugin.FeatureBuiltResults)
 		if err = c.prints(ctx, tool, pl.Manifest().Needs, &req); err != nil {
 			err = errors.Join(err, closePresetPlugins(chosen))
 			c.failedBy(tool, row+err.Error(), err)
@@ -48,6 +50,9 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 		return false, notHeld(err)
 	}
 	c.judgeCompared(tool, own, req.Own, got)
+	if printed {
+		c.unrecordable(tool)
+	}
 	c.noteStricter(tool, built, got)
 	return len(got.Unread) == 0 && len(got.Unseen) == 0, nil
 }

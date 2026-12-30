@@ -98,3 +98,41 @@ func TestAWeakerLineFailsUnlessItIsRecorded(t *testing.T) {
 		})
 	}
 }
+
+// TestALineOfAToolOnlyCheckAsksKeepsItsStrength: init can't compare a tool
+// whose plugin is handed what the tool prints, so none of its lines can be
+// recorded, and a weaker one of a should rule is listed as it was.
+// Risk: a project turns red with no command that records the line.
+func TestALineOfAToolOnlyCheckAsksKeepsItsStrength(t *testing.T) {
+	t.Parallel()
+	yes := true
+	for name, needs := range map[string]bool{"needs built-results": true, "needs nothing (a control)": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			with := readsProjectFile("*.cfg", "never written", map[string]string{"a.cfg": "x"})
+			got, _, err := placedProject{own: weakerText + "\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				p := with(w, root)
+				if needs {
+					p.Facts.Needs = append(p.Facts.Needs, plugin.FeatureBuiltResults)
+				}
+				p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+					return plugin.CompareResponse{Lines: []plugin.CompareLine{{File: ownAt, Line: 1, EndLine: 1, Rule: "go.errors.9",
+						Verdict: plugin.VerdictWeaker, Looser: &yes, Folders: []string{}}}}, nil
+				}
+				return p
+			}, bundle: func(book string) string {
+				return strings.Replace(boundStandin(t)(book), `"strength": "must"`, `"strength": "should"`, 1)
+			}}.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			at := slices.IndexFunc(got.Findings, func(f model.GateFinding) bool { return strings.Contains(f.Msg, "is weaker than release") })
+			if at < 0 {
+				t.Fatalf("no finding of the weaker line: %+v rows %+v", got.Findings, got.NotChecked)
+			}
+			if f := got.Findings[at]; f.Advisory != needs || f.New == needs {
+				t.Errorf("the line: %+v, want it listed only: %v", f, needs)
+			}
+		})
+	}
+}

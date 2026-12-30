@@ -128,7 +128,7 @@ func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingEl
 		t.Error("no state file written")
 	}
 	for _, p := range filesOf(t, w, root) {
-		if !slices.Contains([]string{".gragas/.gitattributes", ".gragas/.gitignore", ".gragas/pin.json", ".gragas/lock.json", ".gragas/state.json", ".gragas/history.jsonl"}, p) {
+		if !slices.Contains([]string{".gragas/.gitattributes", ".gragas/baseline.jsonl", ".gragas/.gitignore", ".gragas/pin.json", ".gragas/lock.json", ".gragas/state.json", ".gragas/history.jsonl"}, p) {
 			t.Errorf("init wrote %s, which the plan does not name", p)
 		}
 	}

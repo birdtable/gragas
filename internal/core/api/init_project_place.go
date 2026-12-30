@@ -114,9 +114,14 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed, o.say), f.code.sections(), brings.sections(), movedTagSection(f.Version, got.held.Moved))
 		targets = placed.Targets
 	}
-	weaker := weakerLines{own: o, got: got, from: files, in: in.units, l: project.Loaded{Root: o.root, Folder: o.folder, Pin: f.pin(), Records: project.Records{Lock: &model.LockRecord{Tools: locked}}}}
+	seen := &weakerSeen{}
+	weaker := weakerLines{seen: seen, own: o, got: got, from: files, in: in.units, l: project.Loaded{Root: o.root, Folder: o.folder, Pin: f.pin(), Records: project.Records{Lock: &model.LockRecord{Tools: locked}}}}
 	pl.Sections = append(pl.Sections, weaker.section(ctx)...)
 	targets, pl = withOwnWrites(o, targets, pl)
+	if t, c, read, ok := seen.weakerRecordWrite(o.tree, o.root, ""); ok {
+		targets = slices.Insert(targets, 0, t)
+		pl.Delta.Changes, pl.Inputs = append(pl.Delta.Changes, c), append(pl.Inputs, read)
+	}
 	return targets, pl, saidNotes(placed, files.said, o.say), nil
 }
 

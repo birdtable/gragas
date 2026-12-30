@@ -21,6 +21,9 @@ type weakerLines struct {
 	got  pinnedRelease
 	from toPlace // with the files as they are built
 	in   []unit
+	// seen takes what the record of weaker lines is written from, nil where
+	// the plan writes none
+	seen *weakerSeen
 }
 
 const (
@@ -46,6 +49,9 @@ func weakerNamed(sections []model.Section) []string {
 func (w weakerLines) section(ctx context.Context) []model.Section {
 	// a plugin that is not approved yet is not run
 	if w.own.release != nil && len(w.own.release.open) > 0 {
+		if w.seen != nil {
+			w.seen.failed = true
+		}
 		return nil
 	}
 	// compare is handed the pin's skipped rules too: a plugin names no line
@@ -91,7 +97,11 @@ func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) (wea
 		said := weakerSaid(tool, w.l.Pin.Version, line)
 		row := weakerRow(said, line, heldText(req.Own, line))
 		at := lineAsked(line, w.l.Folder)
-		switch day, kept := w.standing(at); {
+		day, kept := w.standing(at)
+		if w.seen != nil && line.Looser != nil {
+			w.seen.take(weakerOf(line, req.Own, string(c.l.Root)), line.Line, !kept && !w.answered(at))
+		}
+		switch {
 		case kept:
 			covered = append(covered, coveredRow(said, day))
 		case w.answered(at):

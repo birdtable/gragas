@@ -74,16 +74,19 @@ func (w weakerLines) compared(ctx context.Context, c *placedCheck, tool string) 
 	}
 	req, _, err := c.compareRequest(ctx, tool, built, linters)
 	if err != nil {
+		w.notCompared()
 		return none, req, false
 	}
 	chosen, err := chosenPlugins(ctx, w.own.plugins, w.own.at, w.from.tested)
 	if err != nil {
+		w.notCompared()
 		return none, req, false
 	}
 	// a plugin that is handed what the tool prints is not asked here, where
 	// nothing runs the tool: check asks it
 	pl := chosen[tool]
-	if pl != nil && slices.Contains(pl.Manifest().Needs, plugin.FeatureBuiltResults) {
+	asked := pl != nil && slices.Contains(pl.Manifest().Needs, plugin.FeatureBuiltResults)
+	if asked {
 		pl, err = nil, errors.New("check asks it")
 	}
 	var got plugin.CompareResponse
@@ -91,7 +94,21 @@ func (w weakerLines) compared(ctx context.Context, c *placedCheck, tool string) 
 		got, err = comparedBy(ctx, pl, req)
 	}
 	if closed := closePresetPlugins(chosen); err != nil || closed != nil {
+		// a tool only check asks has no line the record could hold
+		if !asked {
+			w.notCompared()
+		}
 		return none, req, false
 	}
+	if w.seen != nil {
+		w.seen.read(req, got)
+	}
 	return got, req, true
+}
+
+// notCompared notes that the lines of a tool were not all seen.
+func (w weakerLines) notCompared() {
+	if w.seen != nil {
+		w.seen.failed = true
+	}
 }
