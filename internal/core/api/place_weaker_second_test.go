@@ -40,6 +40,12 @@ func secondShips(config, compares bool) func(*testing.T, map[string]string) {
 // secondInstalled installs standin as comparingBound does, and other, which
 // finds one line weaker than a should rule in each file it is handed.
 func secondInstalled(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+	first, _ := bothInstalled(w, root)
+	return first
+}
+
+// bothInstalled is secondInstalled with other's stand-in as well.
+func bothInstalled(w *porttest.World, root model.Root) (*porttest.StandinPlugin, *porttest.StandinPlugin) {
 	first := comparingBound(w, root)
 	o := servedBy(w, root, "other", "1.0.0", "other")
 	o.Facts.Build = &plugin.ManifestBuild{Names: []string{"other.conf"}, Inputs: []string{"other.conf"}}
@@ -68,7 +74,7 @@ func secondInstalled(w *porttest.World, root model.Root) *porttest.StandinPlugin
 		}
 		return book, ok
 	})
-	return first
+	return first, o
 }
 
 // TestALinterConfigThatIsALinkStopsNoPlan: a config that is a link is not
@@ -126,11 +132,12 @@ func TestAToolIsNamedOnlyWhereItsLinesCanBeRecorded(t *testing.T) {
 // TestTheHeldReleaseRecordsASecondToolOnce: at the held release, with a record
 // that names one tool, a weaker should line of a second one fails check;
 // upgrade records it and check passes it. A second tool that cannot be
-// recorded is owed nothing.
+// recorded is owed nothing. A tool compared by what it prints is run by
+// upgrade, under the lock too, and recorded the same way.
 // Risk: the second tool's line fails for good, or an upgrade is owed for ever.
 func TestTheHeldReleaseRecordsASecondToolOnce(t *testing.T) {
 	t.Parallel()
-	held := func(t *testing.T, config bool) (upProject, *porttest.World) {
+	held := func(t *testing.T, config, prints bool) (upProject, *porttest.World) {
 		t.Helper()
 		compares := mergesOwn()
 		compares[1] = strings.Replace(compares[1], `"build"]`, `"build", "compare"]`, 1)
@@ -140,10 +147,20 @@ func TestTheHeldReleaseRecordsASecondToolOnce(t *testing.T) {
 		u.files = map[string]string{upLock: presetHolds(t, u, ""), ownAt: "", otherOwn: otherText, weakerFile: standinRow}
 		u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 			t.Helper()
-			secondInstalled(w, rootOf(t, w))
+			_, o := bothInstalled(w, rootOf(t, w))
+			if prints {
+				runsToPrint(w, o, "other")
+				w.SeedTool("other", model.Found{Path: "/tools/other", Version: "1.0.0"})
+				w.SeedStep("other", plugin.Result{Kind: plugin.KindRun})
+			}
 			approvesShipped(w, u.release(t, "1.0.0"))
 		}
-		return u, upWorld(t, u)
+		var w *porttest.World
+		if prints {
+			u.ask = func(a *coreapi.ProjectAsk) { runsTools(w, a) }
+		}
+		w = upWorld(t, u)
+		return u, w
 	}
 	apply := func(t *testing.T, w *porttest.World, u upProject) {
 		t.Helper()
@@ -161,29 +178,31 @@ func TestTheHeldReleaseRecordsASecondToolOnce(t *testing.T) {
 			t.Errorf("got %+v, %v; want nothing to upgrade", refusal, err)
 		}
 	}
-	t.Run("a file listed", func(t *testing.T) {
-		t.Parallel()
-		u, w := held(t, true)
-		root := rootOf(t, w)
-		// a plan reads the release into the cache, which check reads it from
-		if _, refusal, err := upgradeIn(t, w, u); refusal != nil || err != nil {
-			t.Fatalf("got %+v, %v; want a plan", refusal, err)
-		}
-		if before := weakerFindings(t, w, root); len(before) != 1 || before[0].Advisory {
-			t.Fatalf("before: %+v", before)
-		}
-		apply(t, w, u)
-		if have, _ := w.File(root, weakerFile); !strings.Contains(have, otherRow) || !strings.Contains(have, `"rule":"base.errors.7"`) {
-			t.Errorf("the record holds %q", have)
-		}
-		if after := weakerFindings(t, w, root); len(after) != 1 || !after[0].Advisory {
-			t.Errorf("after: %+v", after)
-		}
-		nothing(t, w, u)
-	})
+	for name, prints := range map[string]bool{"a file listed": false, "compared by its prints": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			u, w := held(t, true, prints)
+			root := rootOf(t, w)
+			// a plan reads the release into the cache, which check reads it from
+			if _, refusal, err := upgradeIn(t, w, u); refusal != nil || err != nil {
+				t.Fatalf("got %+v, %v; want a plan", refusal, err)
+			}
+			if before := weakerFindings(t, w, root); len(before) != 1 || before[0].Advisory || !before[0].Fails() {
+				t.Fatalf("before: %+v", before)
+			}
+			apply(t, w, u)
+			if have, _ := w.File(root, weakerFile); !strings.Contains(have, otherRow) || !strings.Contains(have, `"rule":"base.errors.7"`) {
+				t.Errorf("the record holds %q", have)
+			}
+			if after := weakerFindings(t, w, root); len(after) != 1 || !after[0].Advisory || after[0].Fails() {
+				t.Errorf("after: %+v", after)
+			}
+			nothing(t, w, u)
+		})
+	}
 	t.Run("no file listed", func(t *testing.T) {
 		t.Parallel()
-		u, w := held(t, false)
+		u, w := held(t, false, false)
 		nothing(t, w, u)
 	})
 }

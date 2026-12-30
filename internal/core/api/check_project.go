@@ -58,17 +58,6 @@ func checkProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	return out, got, halt
 }
 
-// wordsRows is the row for the words that could not be had, which leaves the
-// CI, hook and task files unjudged: the run is then not ready, as for a file
-// the tier contract cannot read, since what is not judged is no pass.
-func wordsRows(words project.Words) []model.NotChecked {
-	why := words.Missing()
-	if why == "" {
-		return nil
-	}
-	return []model.NotChecked{{Tool: audit.Program, Contract: true, Msg: "the CI, hook and task files were not judged: " + why}}
-}
-
 // judgeProject is checkProject's answer, before the look at the folder.
 func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.ProjectCheck, *pinnedRelease, error) {
 	rep, got, err := projectBook(ctx, p, l, ask)
@@ -185,15 +174,19 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		}
 	}
 	notJudged(&out, tool)
+	clears := wholeClears(repo, date)
+	mustOf := func(tool string) []model.RuleID {
+		return mustHeldBy(rep.Book, bs, []string{tool}, orSkipped(rowOf(clears), l.Pin.Skips, date))
+	}
 	for _, e := range tool.Exempt {
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
 	}
-	out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, auditRows(bs, tool.NotChecked))...)
+	out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, auditRows(bs, tool.NotChecked, mustOf))...)
 	out.NotChecked = append(askedNowhere(out.NotChecked, gone), sc.by.leftUnnamed(unopened, gone)...)
 
 	words := ask.Readers.Words.read
 	out.NotChecked = append(out.NotChecked, wordsRows(words)...)
-	judged := tierInput{repo: repo, ask: ask, words: words, sources: sources, date: date, names: rep.names}.judge()
+	judged := tierInput{repo: repo, ask: ask, words: words, sources: sources, date: date, names: rep.names, atBase: workflowsAtBase(ctx, l, ask)}.judge()
 	out.NotChecked = append(out.NotChecked, judged.rows...)
 	halt = errors.Join(halt, judged.result.Halt)
 	out, holds := judged.addTo(out, repo, ask, bs, l.Pin.Parts())
@@ -212,7 +205,6 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	copies := readInstalled(ctx, rulebook, l, ask, rep.Book.Identity.Tested)
 	installed, rows, unread, lost := installedChecks(l, units, copies)
 	installed = append(installed, copies.notHeldRuns(toolsInPlay(askedOf(bs, gone)))...)
-	clears := wholeClears(repo, date)
 	// a skip of the whole project is said by skipChecks, a row by cleared
 	var unreadExempt, lostExempt []string
 	out.Unread = slices.DeleteFunc(mustHeldBy(rep.Book, bs, unread, skipped), func(id model.RuleID) (ok bool) {
@@ -230,7 +222,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, placeSaidOnce(out.NotChecked, rows)...)
 	var hooks []model.WiringLine
 	rulesOf := func(tool string) (int, []model.RuleID) {
-		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, orSkipped(rowOf(clears), l.Pin.Skips, date))
+		return countOf(bs, tool), mustOf(tool)
 	}
 	bare, stricter, recorded := map[string]bareBuild{}, map[builtEntry]bool{}, map[builtEntry]bool{}
 	off := map[string]bool{} // the tools built to no file, which CI is asked no command of
@@ -249,7 +241,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if ignoring.judges() {
 		ignored = &ignoreLines{clears: ignoring.clears, binds: ignoring.binds}
 	}
-	repoFound := repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, judged.tasksRead, judged.race, nested.Projects, ignored, bare})
+	repoFound := repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, judged.tasksRead, judged.race, nested.Projects, ignored, bare, orSkipped(rowOf(clears), l.Pin.Skips, date)})
 	out = repoFound.AddTo(out)
 	out = suppressionChecks(ignoring, ignored, out)
 	out = skipPathChecks(repo, l, rep.Book.Rules, excused{date, ignoring.fingerprinted(ignored)}, heldBefore(ctx, l, ask, maskedShown(rep.names)), out)

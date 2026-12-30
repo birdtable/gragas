@@ -13,10 +13,10 @@ import (
 const LockFile = "ids.lock"
 
 // lockedIDs reads the book's ids.lock, when there is one, and adds a finding
-// for each id it lists that no rule holds as its id or as an alias: an id is
-// frozen at birth, so a rule is retired with replaced_by and keeps its id, and
-// a renumbered rule keeps its old id as an alias. A book with no ids.lock has
-// issued nothing gen has written, and holds no finding here.
+// for each id it lists that no rule holds: an id is frozen at birth, so a rule
+// is retired with replaced_by and keeps its id. A rule of an older form that
+// has the id as an alias holds it too. A book with no ids.lock has issued
+// nothing gen has written, and holds no finding here.
 func (r reader) lockedIDs() error {
 	file := join(r.dir, LockFile)
 	if !r.exists(file) {
@@ -32,7 +32,7 @@ func (r reader) lockedIDs() error {
 			continue
 		}
 		if _, ok := r.ids[model.RuleID(id)]; !ok {
-			r.add(file, i+1, fmt.Sprintf("%s was issued and is gone: no rule has it as its id or an alias; an id is retired with replaced_by, never removed, and a renumber keeps the old id as an alias", id))
+			r.add(file, i+1, fmt.Sprintf("%s was issued and is gone: no rule holds it; an id is never removed or changed, so put its rule back, and retire it with replaced_by where another rule takes its place", id))
 		}
 	}
 	return nil

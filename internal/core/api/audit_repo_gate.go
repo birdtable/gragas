@@ -23,6 +23,8 @@ type repoRow struct {
 	cause    model.GateCause
 	bindings int
 	counted  bool
+	// must are the must rules a row that halts names as not judged
+	must []model.RuleID
 }
 
 // row says a check, or a part of one, was not made, and leaves the ending as
@@ -131,22 +133,39 @@ func (r *repoRun) cannot(key string, cause model.GateCause, why string) {
 	if key == audit.KeyCounts && r.lines {
 		n = max(n, 1)
 	}
-	r.Rows = append(r.Rows, repoRow{NotChecked: audit.Unjudged(key, why), halts: n > 0, cause: cause, bindings: n})
+	r.Rows = append(r.Rows, repoRow{NotChecked: audit.Unjudged(key, why), halts: n > 0, cause: cause, bindings: n, must: r.mustOf(key)})
 }
 
 // bound is how many rules bind a check: one key for names, two each for the
 // tracked files (link, fold) and the counts (debt, directive).
 func bound(rules audit.RepoRules, check string) int {
-	keys := map[string][]string{audit.KeyNames: {audit.KeyNames}, audit.KeyTracked: {audit.KeyLink, audit.KeyFold},
-		audit.KeyCounts: {audit.KeyDebt, audit.KeyDirective}, audit.KeyNodeMajor: {audit.KeyNodeMajor},
-		audit.KeyRace: {audit.KeyRace}, audit.KeyScripts: {audit.KeyScripts}}[check]
 	n := 0
-	for _, k := range keys {
+	for _, k := range checkKeys(check) {
 		if rules.Has(k) {
 			n++
 		}
 	}
 	return n
+}
+
+// checkKeys are the keys a check judges under.
+func checkKeys(check string) []string {
+	switch check {
+	case audit.KeyTracked:
+		return []string{audit.KeyLink, audit.KeyFold}
+	case audit.KeyCounts:
+		return []string{audit.KeyDebt, audit.KeyDirective}
+	}
+	return []string{check}
+}
+
+// mustOf are the must rules that bind a check, each once.
+func (r *repoRun) mustOf(check string) []model.RuleID {
+	var out []model.RuleID
+	for _, k := range checkKeys(check) {
+		out = addNew(out, r.mustRules[k])
+	}
+	return out
 }
 
 // masked is what the run found in both shapes, each path, message and reason
@@ -175,10 +194,11 @@ func (r repoRun) masked(l NameList) RepoFindings {
 		return slices.Index(model.ProjectKinds(), x.Kind) - slices.Index(model.ProjectKinds(), y.Kind)
 	})
 	for _, n := range r.Rows {
+		said := maskName(l, n.Why+notJudgedIDs("", n.must))
 		n.Why = maskName(l, n.Why)
 		out.NotChecked = append(out.NotChecked, ConfigNotChecked(n.NotChecked))
 		if n.halts {
-			out.Unjudged = append(out.Unjudged, model.NotChecked{Tool: n.Tool, Bindings: n.bindings, Cause: n.cause, Msg: n.Why})
+			out.Unjudged = append(out.Unjudged, model.NotChecked{Tool: n.Tool, Bindings: n.bindings, Cause: n.cause, Msg: said})
 		} else {
 			out.Unjudged = append(out.Unjudged, model.NotChecked{Msg: n.String(), Counted: n.counted})
 		}
@@ -262,14 +282,7 @@ func (r *repoRun) leftOpen(key string) { r.open = append(r.open, key) }
 func openKeys(checks []string) []string {
 	var out []string
 	for _, c := range checks {
-		switch c {
-		case audit.KeyTracked:
-			out = append(out, audit.KeyLink, audit.KeyFold)
-		case audit.KeyCounts:
-			out = append(out, audit.KeyDebt, audit.KeyDirective)
-		default:
-			out = append(out, c)
-		}
+		out = append(out, checkKeys(c)...)
 	}
 	slices.Sort(out)
 	return slices.Compact(out)

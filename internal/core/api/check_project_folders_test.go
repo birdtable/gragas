@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -35,6 +36,13 @@ type folderProject struct {
 	silent  bool   // the plan prints nothing of the placed file
 	names   string // the listed names
 	halt    error  // what ends the check, nil for nothing
+	// lacking, when set, is the sandbox that links the packages standin's configs
+	// load, and some folder has none.
+	lacking port.Sandbox
+	unread  bool // standin's manifest names no config, so the audit reads none
+	// second, when set, is the one package that is of a second part and not of the
+	// first, and whose must rule ts.style.1 standin holds by the same entry.
+	second string
 }
 
 // folderAsk is one comparison that was asked.
@@ -75,6 +83,9 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 	for _, dir := range p.packages {
 		files[dir+"/.gragas/manifest.json"] = jsonLine("format: 1\nparts: [go]\n")
 	}
+	if p.second != "" {
+		files[p.second+"/.gragas/manifest.json"] = jsonLine("format: 1\nparts: [ts]\n")
+	}
 	tracked := map[string]string{}
 	for at, text := range files {
 		if p.folder != "" {
@@ -93,10 +104,19 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 		wrap: func(ports *port.Ports, a *coreapi.ProjectAsk) {
 			readsScratch(ports, a)
 			a.Files.Manifest = ".gragas/manifest.json"
+			if p.lacking != nil {
+				a.Plugins.Sandbox = p.lacking
+			}
 		},
 		install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 			s := with(w, root)
 			s.Facts.Build.Own = nil
+			if p.unread {
+				s.Facts.Setting, s.Facts.Config = nil, nil
+			}
+			if p.lacking != nil {
+				s.Facts.ConfigLoadsCode, s.Facts.ResolveFrom = new(true), new("node_modules")
+			}
 			s.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 				return builtConf(releaseAndOwn(in) + p.built), nil
 			}
@@ -136,6 +156,9 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 			}
 			return s
 		}}
+	if p.second != "" {
+		project.tags = `, "part:ts"`
+	}
 	if !p.unbound {
 		project.bundle = func(book string) string {
 			book = boundStandin(t)(book)
@@ -145,6 +168,9 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 			if p.should {
 				book = strings.Replace(book, `"strength": "must"`, `"strength": "should"`, 1)
 			}
+			if p.second != "" {
+				book = ofSecondPart(t, book)
+			}
 			return book
 		}
 	}
@@ -153,6 +179,28 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 		t.Fatalf("the check ends %v, want %v", err, p.halt)
 	}
 	return got, asked, placedRuns
+}
+
+// ofSecondPart is book, which boundStandin made, with the part ts and a must
+// rule of it, ts.style.1, that standin holds by the entry of go.errors.9.
+func ofSecondPart(t *testing.T, book string) string {
+	t.Helper()
+	var release map[string]any
+	if err := json.Unmarshal([]byte(book), &release); err != nil {
+		t.Fatal(err)
+	}
+	doc := release["book"].(map[string]any)
+	layer := doc["structure"].(map[string]any)["layers"].([]any)[0].(map[string]any)
+	layer["parts"] = append(layer["parts"].([]any), map[string]any{"concerns": []any{}, "layer": "language", "name": "TypeScript", "order": 2, "slug": "ts"})
+	rules := doc["rules"].([]any)
+	second := maps.Clone(rules[0].(map[string]any))
+	second["id"], second["scope"] = "ts.style.1", map[string]any{"parts": []any{"ts"}}
+	doc["rules"] = append([]any{second}, rules...)
+	out, err := json.Marshal(release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
 }
 
 // rowsWith are the rows of got that hold text.
@@ -509,16 +557,16 @@ func TestAStricterLineOfOneFolderHidesNoOther(t *testing.T) {
 	}
 }
 
-// TestAWeakerLineOfAFoldersOwnConfigKeepsItsStrength: no command records a line
-// of a tool that is compared by what it prints, so a should rule's weaker line
-// in the config of a folder below the pin's is listed and ends nothing, and a
-// must rule's fails.
-// Risk: a project with packages turns red with no command that records the
-// line.
-func TestAWeakerLineOfAFoldersOwnConfigKeepsItsStrength(t *testing.T) {
+// TestAWeakerLineOfAFoldersOwnConfigFailsUntilUpgradeRecordsIt: a tool that is
+// compared by what it prints has its lines in the record as any other, so a
+// weaker line in the config of a folder below the pin's fails as a new one,
+// for a should rule too, and its finding names the command that records it.
+// Risk: a weaker line of a package is listed and ends nothing, with a command
+// there that records it.
+func TestAWeakerLineOfAFoldersOwnConfigFailsUntilUpgradeRecordsIt(t *testing.T) {
 	t.Parallel()
 	yes := true
-	for name, should := range map[string]bool{"a should rule": true, "a must rule (a control)": false} {
+	for name, should := range map[string]bool{"a should rule": true, "a must rule": false} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			got, asked, _ := folderProject{should: should, packages: []string{"packages/a"},
@@ -539,8 +587,42 @@ func TestAWeakerLineOfAFoldersOwnConfigKeepsItsStrength(t *testing.T) {
 			if len(asked) != 2 || len(weaker) != 1 {
 				t.Fatalf("asked %d times, weaker lines %+v, want one of the second folder; rows %+v", len(asked), weaker, got.NotChecked)
 			}
-			if f := weaker[0]; f.File != "packages/a/standin.yml" || f.New || f.Fails() == should {
-				t.Errorf("the line: %+v, want it of the folder's file, not new, and listed only: %v", f, should)
+			if f := weaker[0]; f.File != "packages/a/standin.yml" || !f.New || !f.Fails() || !strings.Contains(f.Fix, "type gragas upgrade") {
+				t.Errorf("the line: %+v, want it of the folder's file, new, failing, its fix naming gragas upgrade", f)
+			}
+		})
+	}
+}
+
+// TestAFolderThatWasNotComparedLeavesItsMissingRuleFailing: with the lines
+// recorded, the missing rule of a must rule is listed only where every folder
+// was compared. A folder that was not may be why the rule is missing.
+// Risk: a check ends 0 over a folder nobody read.
+func TestAFolderThatWasNotComparedLeavesItsMissingRuleFailing(t *testing.T) {
+	t.Parallel()
+	yes := true
+	recorded := standinRow + `{"file":"standin.yml","format":1,"kind":"weaker","rule":"go.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	for name, fails := range map[string]bool{"one folder fails": true, "each folder compared (a control)": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, _, _ := folderProject{packages: []string{"packages/a"},
+				files: map[string]string{weakerFile: recorded, "standin.yml": "a off\n", "packages/a/standin.yml": "a on\n"},
+				answer: func(in plugin.CompareRequest) (plugin.CompareResponse, error) {
+					if in.Own[0].Path != "standin.yml" {
+						if fails {
+							return plugin.CompareResponse{}, errors.New("standin can't be compared")
+						}
+						return plugin.CompareResponse{}, nil
+					}
+					return plugin.CompareResponse{
+						Lines: []plugin.CompareLine{{File: "standin.yml", Line: 1, EndLine: 1, Rule: "go.errors.9", Verdict: plugin.VerdictWeaker,
+							Looser: &yes, Theirs: canon.String("off"), Folders: []string{""}}},
+						Missing: []plugin.Missing{{Rule: "go.errors.9", Folders: []string{""}}},
+					}, nil
+				}}.check(t)
+			at := slices.IndexFunc(got.Findings, func(f model.GateFinding) bool { return strings.Contains(f.Msg, "leaves standin without") })
+			if at < 0 || got.Findings[at].Fails() != fails {
+				t.Errorf("the missing rule, want failing %v: %+v rows %+v", fails, got.Findings, got.NotChecked)
 			}
 		})
 	}

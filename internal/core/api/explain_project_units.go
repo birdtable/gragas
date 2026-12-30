@@ -27,9 +27,9 @@ func (r *projectRead) unitsFor(ctx context.Context, subject model.ExplainSubject
 	if err != nil {
 		return "", fmt.Errorf("open the repository: %w", err)
 	}
-	dirs, _, _, _, err := manifestDirs(ctx, r.p, repo, r.l, manifest, r.ask.OpenHistory)
+	dirs, _, _, _, err := manifestDirs(ctx, r.p, repo, r.l, manifest, r.ask)
 	if err != nil {
-		return "", err
+		return "", projectNotReady(err)
 	}
 	if len(dirs) == 0 {
 		return "", nil

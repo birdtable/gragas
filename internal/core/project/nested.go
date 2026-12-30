@@ -25,6 +25,12 @@ type Nested struct {
 	// Refused are the folders whose pin makes no project, in path order, each
 	// with why. They are read as if they had no pin.
 	Refused []Finding
+	// New are the folders whose pin makes a project now and made none at the
+	// merge base, in path order. They are read as if they had no pin.
+	New []string
+	// Unasked is why the merge base could not be asked for the pins of
+	// Projects, "" where it was, or where there are none.
+	Unasked string
 }
 
 // Holds says whether p is a project's folder, or a path below one.
@@ -40,10 +46,7 @@ func (n Nested) Holds(p string) bool {
 // own, .gragas, is never one. A project is one whose pin is
 // read with no link followed, and parses or has the old form.
 func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Nested {
-	pinFile := l.PinPath
-	if l.Folder != "" {
-		pinFile = strings.TrimPrefix(pinFile, l.Folder+"/")
-	}
+	pinFile := l.pinName()
 	var dirs []string
 	for _, p := range paths {
 		for _, name := range []string{pinFile, path.Dir(pinFile)} {
@@ -72,6 +75,53 @@ func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Ne
 		}
 	}
 	return out
+}
+
+// pinName is the path of a pin from the folder of its project.
+func (l Loaded) pinName() string {
+	if l.Folder == "" {
+		return l.PinPath
+	}
+	return strings.TrimPrefix(l.PinPath, l.Folder+"/")
+}
+
+// Since is n held to the pins of the merge base, which at reads by their paths:
+// a project is one whose pin made it one there. at answers an error matching
+// fs.ErrNotExist where the base has no such file, and port.ErrLinked where it
+// has a link; any other ends the read. A project that lies in one that stays is
+// left to that one.
+func (n Nested) Since(names port.FileNames, l Loaded, at func(pin string) ([]byte, error)) (Nested, error) {
+	var stay, added []string
+	for _, dir := range n.Projects {
+		pin := path.Join(dir, l.pinName())
+		data, err := at(pin)
+		switch {
+		case errors.Is(err, fs.ErrNotExist) || errors.Is(err, port.ErrLinked):
+			added = append(added, dir)
+			continue
+		case err != nil:
+			return n, fmt.Errorf("%s could not be read at the merge base: %w", pin, err)
+		}
+		if _, err := ParsePin(names, pin, data); err != nil && !oldForm(pin, data, err) {
+			added = append(added, dir)
+			continue
+		}
+		stay = append(stay, dir)
+	}
+	held := Nested{Projects: stay}
+	out := n
+	out.Projects, out.OldForm, out.New = nil, nil, nil
+	for _, dir := range n.Projects {
+		if slices.Contains(added, dir) && !held.Holds(dir) {
+			out.New = append(out.New, dir)
+			continue
+		}
+		out.Projects = append(out.Projects, dir)
+		if slices.Contains(n.OldForm, dir) {
+			out.OldForm = append(out.OldForm, dir)
+		}
+	}
+	return out, nil
 }
 
 // NestedAbove is NestedOf over dir and the folders above it, so what it finds

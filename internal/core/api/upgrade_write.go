@@ -153,7 +153,15 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	at := l
 	at.Pin.Version, at.Records.Lock = to.pin.version, &model.LockRecord{Tools: held}
 	w.seen = &weakerSeen{}
-	w.weaker = weakerLines{seen: w.seen, own: own, l: at, got: to, from: files, in: in.units}.section(ctx)
+	compare := weakerLines{seen: w.seen, own: own, l: at, got: to, from: files, in: in.units}
+	// an upgrade that moves the release runs no tool
+	if to.pin.version == r.lock.ReleaseVersion() {
+		run := r.ask
+		run.Plugins.Command = "upgrade"
+		compare.run = &run
+	}
+	w.weaker = compare.section(ctx)
+	w.notes = compare.withLaterStep(w.notes)
 	return err
 }
 

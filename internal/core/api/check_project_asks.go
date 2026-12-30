@@ -57,61 +57,111 @@ func unhanded(req plugin.CompareRequest, got plugin.CompareResponse) (string, bo
 	return "", false
 }
 
-// compared is the comparison of tool's lines, and false where there is none.
-func (w weakerLines) compared(ctx context.Context, c *placedCheck, tool string) (plugin.CompareResponse, plugin.CompareRequest, bool) {
-	var none plugin.CompareResponse
-	var built []project.PlaceFile
-	keeps := false
+// compared are the answers of the comparison of tool's lines, none where there
+// is none.
+func (w weakerLines) compared(ctx context.Context, c *placedCheck, tool string) []compared {
+	built, keeps := w.placedFor(tool)
+	rows := len(c.out.NotChecked)
+	configs, all := c.linterConfigs(tool, built)
+	linters := filesOf(configs)
+	if !all {
+		w.short(c, tool, rows)
+	}
+	if !keeps && len(linters) == 0 {
+		w.nothingToCompare(tool)
+		return nil
+	}
+	req, own, err := c.compareRequest(ctx, tool, built, linters)
+	if err != nil {
+		w.notCompared(tool, err)
+		return nil
+	}
+	chosen, err := chosenPlugins(ctx, w.own.plugins, w.own.at, w.from.tested)
+	if err != nil {
+		w.notCompared(tool, err)
+		return nil
+	}
+	// a plugin that is handed what the tool prints is asked only where the plan
+	// runs the tool, and no tool is run for a project with no file of its own
+	pl := chosen[tool]
+	if printedBy(pl) {
+		if w.run == nil || len(req.Own) == 0 {
+			w.notRun(tool, len(req.Own) > 0, closePresetPlugins(chosen))
+			return nil
+		}
+		pl = c.ask.Plugins.Reads.once(pl)
+	}
+	rows = len(c.out.NotChecked)
+	answers, whole, err := c.answersOf(ctx, tool, pl, req, own, configs)
+	if closed := closePresetPlugins(chosen); err != nil || closed != nil {
+		if len(req.Own) == 0 {
+			w.nothingToCompare(tool)
+		} else {
+			w.notCompared(tool, errors.Join(err, closed))
+		}
+		return nil
+	}
+	// a tool with a folder that was not compared is not named in the record
+	if !whole {
+		w.short(c, tool, rows)
+	}
+	w.read(tool, answers)
+	return answers
+}
+
+// placedFor are the files the release places for tool, and whether one of them
+// takes the project's own lines.
+func (w weakerLines) placedFor(tool string) (built []project.PlaceFile, keeps bool) {
 	for _, f := range w.from.files {
 		if f.Tool == tool {
 			built = append(built, f)
 			keeps = keeps || f.Own != ""
 		}
 	}
-	rows := len(c.out.NotChecked)
-	linters, all := c.linterFiles(tool, built)
-	if !all {
+	return built, keeps
+}
+
+// short notes why not every file of tool was compared: what c's first row
+// after the first rows says, where there is one.
+func (w weakerLines) short(c *placedCheck, tool string, rows int) {
+	if len(c.out.NotChecked) > rows {
 		w.notCompared(tool, errors.New(c.out.NotChecked[rows].Msg))
 	}
-	if !keeps && len(linters) == 0 {
+}
+
+// notRun notes a tool that is compared by what it prints and was not run, own
+// saying whether the project has a file of it and closed what closing the
+// plugins ended on.
+func (w weakerLines) notRun(tool string, own bool, closed error) {
+	switch {
+	case !own:
 		w.nothingToCompare(tool)
-		return none, plugin.CompareRequest{}, false
+	case closed != nil:
+		w.notCompared(tool, closed)
+	default:
+		w.comparedLater(tool)
 	}
-	req, _, err := c.compareRequest(ctx, tool, built, linters)
-	if err != nil {
-		w.notCompared(tool, err)
-		return none, req, false
+}
+
+// read notes the answers of a comparison of tool that ran.
+func (w weakerLines) read(tool string, answers []compared) {
+	if w.seen == nil {
+		return
 	}
-	chosen, err := chosenPlugins(ctx, w.own.plugins, w.own.at, w.from.tested)
-	if err != nil {
-		w.notCompared(tool, err)
-		return none, req, false
+	for _, a := range answers {
+		w.seen.read(tool, plugin.CompareRequest{Own: a.files}, a.got)
 	}
-	// a plugin that is handed what the tool prints is not asked here, where
-	// nothing runs the tool: check asks it
-	pl := chosen[tool]
-	asked := pl != nil && slices.Contains(pl.Manifest().Needs, plugin.FeatureBuiltResults)
-	if asked {
-		pl, err = nil, errors.New("check asks it")
+	if len(answers) == 0 {
+		w.seen.ran(tool)
 	}
-	var got plugin.CompareResponse
-	if err == nil {
-		got, err = comparedBy(ctx, pl, req)
-	}
-	if closed := closePresetPlugins(chosen); err != nil || closed != nil {
-		switch {
-		case len(req.Own) == 0:
-			w.nothingToCompare(tool)
-		case !asked:
-			// a tool only check asks has no line the record could hold
-			w.notCompared(tool, errors.Join(err, closed))
-		}
-		return none, req, false
-	}
+}
+
+// comparedLater notes that the lines of tool wait for an upgrade, which runs
+// the tool.
+func (w weakerLines) comparedLater(tool string) {
 	if w.seen != nil {
-		w.seen.read(tool, req, got)
+		w.seen.later = append(w.seen.later, tool)
 	}
-	return got, req, true
 }
 
 // notCompared notes that the lines of tool were not all seen, and why.
@@ -131,10 +181,8 @@ func (w weakerLines) nothingToCompare(tool string) {
 }
 
 // recordable says whether the record of weaker lines can hold tool's: its
-// plugin compares without what the tool prints, and says where the project's
-// lines are.
+// plugin compares, and says where the project's lines are.
 func (p toPlace) recordable(tool string) bool {
 	m := p.manifests[tool]
-	return slices.Contains(m.Provides, plugin.OpCompare) && !slices.Contains(m.Needs, plugin.FeatureBuiltResults) &&
-		(len(p.linters[tool]) > 0 || p.owns[tool] != "")
+	return slices.Contains(m.Provides, plugin.OpCompare) && (len(p.linters[tool]) > 0 || p.owns[tool] != "")
 }

@@ -70,6 +70,26 @@ type compared struct {
 	got   plugin.CompareResponse
 }
 
+// answersOf is pl's comparison of tool, as check and upgrade both ask it: what
+// a tool prints names no config, so a tool compared by it is asked a folder at
+// a time. own is the path of the project's own file, and all is as
+// compareFolders says it.
+func (c *placedCheck) answersOf(ctx context.Context, tool string, pl port.Plugin, req plugin.CompareRequest, own string, configs []unitConfig) ([]compared, bool, error) {
+	if len(configs) > 0 && printedBy(pl) {
+		return c.compareFolders(ctx, tool, pl, req, configs)
+	}
+	got, err := c.compareOnce(ctx, tool, pl, req)
+	if err != nil {
+		return nil, false, err
+	}
+	return []compared{{own: own, files: req.Own, got: got}}, true, nil
+}
+
+// printedBy says whether pl is handed what its tool prints.
+func printedBy(pl port.Plugin) bool {
+	return pl != nil && slices.Contains(pl.Manifest().Needs, plugin.FeatureBuiltResults)
+}
+
 // compareFolders asks pl to compare each folder of configs alone: its files,
 // what the tool prints of them, and the packages whose nearest such folder it
 // is. The placed files are printed once. A package with none is a row, and what
@@ -101,7 +121,7 @@ func (c *placedCheck) compareFolders(ctx context.Context, tool string, pl port.P
 			return nil, false, err
 		case err != nil:
 			all = false
-			c.failedBy(tool, "the own lines of "+tool+" in "+folderOrRoot(f.dir)+" were not held to release "+c.l.Pin.Version+"'s: "+err.Error(), err)
+			c.failedBy(tool, "the own lines of "+tool+" in "+folderOrRoot(f.dir)+" were not held to release "+c.l.Pin.Version+"'s: "+err.Error(), err, rowsFolder(f.dir, len(folders), one.Packages))
 		default:
 			out = append(out, compared{own: one.Own[0].Path, files: one.Own, got: got})
 		}
@@ -220,7 +240,7 @@ func (c *placedCheck) judgeAll(tool string, built []project.PlaceFile, answers [
 
 // compareOnce is pl's answer to req, which holds every file of the project's.
 func (c *placedCheck) compareOnce(ctx context.Context, tool string, pl port.Plugin, req plugin.CompareRequest) (plugin.CompareResponse, error) {
-	if pl != nil && slices.Contains(pl.Manifest().Needs, plugin.FeatureBuiltResults) {
+	if printedBy(pl) {
 		var err error
 		if req.Results, err = c.ownPrints(ctx, tool, req.Own); err != nil {
 			return plugin.CompareResponse{}, err

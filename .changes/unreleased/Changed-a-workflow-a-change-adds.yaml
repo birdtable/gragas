@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas check` looks for the CI job of the land task in the other workflows where a workflow that is new since the merge base cannot be read or calls one it does not follow, and names that workflow in a line.
+time: 2026-12-30T07:34:00Z

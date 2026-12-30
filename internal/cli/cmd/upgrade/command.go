@@ -24,7 +24,7 @@ func Row() kit.Command {
 			{Line: "gragas upgrade --to 1.2.0 --apply", Does: "move the project to that release"},
 		},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
-		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/presets/<tool>/ files", "this machine's state file, .gragas/state.json", ".gragas/.gitignore and .gragas/.gitattributes where one is missing", ".gragas/history.jsonl"},
+		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/presets/<tool>/ files", "this machine's state file, .gragas/state.json", ".gragas/.gitignore and .gragas/.gitattributes where one is missing", ".gragas/history.jsonl", ".gragas/baseline.jsonl"},
 		JSONKind: "plan",
 	}
 }
@@ -72,6 +72,11 @@ first: the plan names the check, its publisher and its digest, and
 --apply is refused until --publisher names that publisher too. So does
 a check that comes from another publisher than before.
 
+At the release the lock holds, the plan, with or without --apply, runs
+each linter of yours that is compared by what it prints, as gragas check
+does. The linter loads your config, which may be code. An upgrade that
+moves the release runs none.
+
 With --apply it writes, in the project's .gragas folder:
   pin.json        a skip of a rule with a new id names that id, and
                  one the release leaves without a rule stays as it is;
@@ -86,6 +91,8 @@ With --apply it writes, in the project's .gragas folder:
                  digest of each of its files and of each placed file
   history.jsonl  one line for the yes, and one for each check
                  --publisher takes
+  baseline.jsonl your lines that are weaker than a rule, for each tool
+                 it does not name yet
 Every file is written or none is. A file that changed after the plan
 was made is refused.
 

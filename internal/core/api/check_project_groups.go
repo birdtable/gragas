@@ -135,7 +135,11 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 			// of it is said once.
 			res.Findings = addNew(res.Findings, got.Findings)
 			res.Exempt = addNew(res.Exempt, got.Exempt)
+			where := of[i].at(at)
 			for _, n := range got.NotChecked {
+				if n.Uninstalled {
+					n.At = where
+				}
 				if !slices.Contains(res.NotChecked, n) {
 					res.NotChecked = append(res.NotChecked, n)
 				}
@@ -157,6 +161,18 @@ type sourceRead struct {
 	rows   []model.NotChecked
 	groups []configGroup
 	got    []audit.Result
+}
+
+// at is group i as a row says it, nil where it is the source's one group.
+func (s sourceRead) at(i int) *model.ConfigAt {
+	if len(s.groups) == 1 {
+		return nil
+	}
+	out := &model.ConfigAt{Dir: s.groups[i].dir}
+	for _, b := range s.groups[i].bindings {
+		out.Rules = append(out.Rules, model.RuleID(b.Rule))
+	}
+	return out
 }
 
 // configsOf is what every source's configs are judged by.
