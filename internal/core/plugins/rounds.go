@@ -162,6 +162,18 @@ func Entries(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest
 	return read(ctx, p, r, in, call, entriesRequest)
 }
 
+// EntriesRun is Entries and every step the read ran, in order, each with its
+// round, step and kind as the read placed it, a run that failed among them:
+// what a compare hands the plugin of its own prints.
+func EntriesRun(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest) (plugin.EntriesResponse, []plugin.Result, error) {
+	t := &tap{Runner: r}
+	got, err := Entries(ctx, p, t, in)
+	if err != nil {
+		return plugin.EntriesResponse{}, nil, err
+	}
+	return got, t.got, nil
+}
+
 // notWhole marks every entry of got with a partial exception: the answer rests
 // on a list of tracked files that was cut, which the core knows of itself, so
 // no entry is taken as whole on the plugin's silence.

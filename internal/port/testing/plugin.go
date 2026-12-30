@@ -265,7 +265,19 @@ func (o *opened) Build(ctx context.Context, in plugin.BuildRequest) (plugin.Buil
 }
 
 func (o *opened) Compare(ctx context.Context, in plugin.CompareRequest) (plugin.CompareResponse, error) {
-	return serve(ctx, o, plugin.OpCompare, o.p.OnCompare, in)
+	out, err := serve(ctx, o, plugin.OpCompare, o.p.OnCompare, in)
+	if err != nil {
+		return out, err
+	}
+	// as the host holds it, by the manifest the plugin was opened with
+	needs := o.p.Facts.Needs
+	if o.manifest != nil {
+		needs = o.manifest.Needs
+	}
+	if err := out.HeldTo(needs); err != nil {
+		return plugin.CompareResponse{}, fmt.Errorf("%w", err)
+	}
+	return out, nil
 }
 
 func (o *opened) Report(ctx context.Context, in plugin.ReportRequest) (plugin.ReportResponse, error) {

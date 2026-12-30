@@ -165,25 +165,41 @@ func TestARuleFileRowOfAPluginNotRunHasThePluginCause(t *testing.T) {
 func TestACompareOfAPluginNotRunHasThePluginCause(t *testing.T) {
 	t.Parallel()
 	for name, why := range whyNotRun() {
-		built := buildsAs(nil, func(got plugin.BuildResponse) (plugin.BuildResponse, error) { return got, nil })
-		built.bundle = boundStandin(t)
-		install := built.install
-		built.install = func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
-			p := install(w, root)
-			readsTheProject(p, "package.json", "standin.conf")
-			p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
-				return plugin.CompareResponse{}, notRun("standin", "1.0.0", why)
+		// the plugin's first call is compare's, or the read of what the tool
+		// prints where it needs built-results
+		for _, prints := range []bool{false, true} {
+			built := buildsAs(nil, func(got plugin.BuildResponse) (plugin.BuildResponse, error) { return got, nil })
+			built.bundle = boundStandin(t)
+			install := built.install
+			built.install = func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				p := install(w, root)
+				readsTheProject(p, "package.json", "standin.conf")
+				p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+					return plugin.CompareResponse{}, notRun("standin", "1.0.0", why)
+				}
+				if prints {
+					p.Facts.Needs = append(p.Facts.Needs, plugin.FeatureBuiltResults)
+					// the read of the project's own file, printed first, is the
+					// one that fails
+					p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+						if len(in.Config) == 1 && in.Config[0].Path == "project.json" {
+							return plugin.EntriesResponse{}, notRun("standin", "1.0.0", why)
+						}
+						return plugin.EntriesResponse{}, nil
+					}
+				}
+				return p
 			}
-			return p
-		}
-		got, _, err := built.check(t)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool {
-			return n.Tool == "standin" && n.Cause == model.CausePlugin && n.Refused == errors.Is(why, port.ErrModule)
-		}) {
-			t.Errorf("%s: rows %+v", name, got.NotChecked)
+			got, _, err := built.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool {
+				return n.Tool == "standin" && strings.HasPrefix(n.Msg, "the own lines of standin") &&
+					n.Cause == model.CausePlugin && n.Refused == errors.Is(why, port.ErrModule)
+			}) {
+				t.Errorf("%s, prints %v: rows %+v", name, prints, got.NotChecked)
+			}
 		}
 	}
 }

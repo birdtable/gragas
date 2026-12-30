@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas check` compares a project's own config of a tool with the placed file also where nothing of the project's is built into that file and the config does not extend it. A plugin that needs `built-results` is handed what the tool prints of both.
+time: 2026-12-28T16:50:00Z

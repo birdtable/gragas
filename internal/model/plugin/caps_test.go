@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -183,6 +184,37 @@ func TestACompareRequestsPrintsAreSentToAPluginThatNeedsThemAlone(t *testing.T) 
 		}
 		if _, there := sent["built_results"]; there != c.builtResults {
 			t.Errorf("needs %v: built_results there is %t, want %t", c.needs, there, c.builtResults)
+		}
+	}
+}
+
+// TestACompareAnswersUnseenIsHeldToAPluginThatNeedsIt: a plugin whose manifest
+// does not need compare-unseen may not answer unseen, empty too, and the refusal
+// names the member and the feature; one that needs it may, and built-results
+// alone does not give it.
+// Risk: rows that end no run taken from a plugin an older engine would not have
+// refused.
+func TestACompareAnswersUnseenIsHeldToAPluginThatNeedsIt(t *testing.T) {
+	t.Parallel()
+	row := []Unread{{File: "a.json", Why: "a part of it"}}
+	for _, c := range []struct {
+		needs   []string
+		unseen  []Unread
+		refused bool
+	}{
+		{nil, nil, false},
+		{nil, row, true},
+		{nil, []Unread{}, true},
+		{[]string{FeatureBuiltResults}, row, true},
+		{[]string{FeatureCompareUnseen}, row, false},
+		{[]string{FeatureBuiltResults, FeatureCompareUnseen}, row, false},
+	} {
+		err := CompareResponse{Unseen: c.unseen}.HeldTo(c.needs)
+		if (err != nil) != c.refused {
+			t.Errorf("needs %v, unseen %v: %v", c.needs, c.unseen, err)
+		}
+		if err != nil && (!strings.Contains(err.Error(), "unseen") || !strings.Contains(err.Error(), FeatureCompareUnseen)) {
+			t.Errorf("the refusal does not name both: %v", err)
 		}
 	}
 }

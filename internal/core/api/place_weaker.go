@@ -115,36 +115,6 @@ func lineAsked(line plugin.CompareLine, folder string) project.WeakLine {
 	return at
 }
 
-// compared is the comparison of tool's lines, and false where there is none.
-func (w weakerLines) compared(ctx context.Context, c *placedCheck, tool string) (plugin.CompareResponse, plugin.CompareRequest, bool) {
-	var none plugin.CompareResponse
-	var built []project.PlaceFile
-	keeps := false
-	for _, f := range w.from.files {
-		if f.Tool == tool {
-			built = append(built, f)
-			keeps = keeps || f.Own != ""
-		}
-	}
-	linters, _ := c.linterFiles(tool, built)
-	if !keeps && len(linters) == 0 {
-		return none, plugin.CompareRequest{}, false
-	}
-	req, _, err := c.compareRequest(ctx, tool, built, linters)
-	if err != nil {
-		return none, req, false
-	}
-	chosen, err := chosenPlugins(ctx, w.own.plugins, w.own.at, w.from.tested)
-	if err != nil {
-		return none, req, false
-	}
-	got, err := comparedBy(ctx, chosen[tool], req)
-	if closed := closePresetPlugins(chosen); err != nil || closed != nil {
-		return none, req, false
-	}
-	return got, req, true
-}
-
 // skips are the pin's lines of skip, each rule by its id.
 func (w weakerLines) skips() []model.Skip {
 	return project.SkipsByRuleID(w.l.Pin.Skips, w.got.book.Rules)

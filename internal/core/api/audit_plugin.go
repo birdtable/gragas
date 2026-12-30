@@ -49,6 +49,8 @@ type AuditPlugins struct {
 	// Reads, when set, has a read wait its turn on a root another run holds.
 	// It is one command's, shared by its reads.
 	Reads *Reads
+	// printed, when set, takes what the steps of a read printed.
+	printed *[]plugin.Result
 	// shared is the run of reads going side by side; nil, each read has
 	// its own.
 	shared *sharedRead
@@ -142,9 +144,12 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, proj
 			out, err = plugin.EntriesResponse{}, errors.Join(err, cerr)
 		}
 	}()
-	read := pluginRead{sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project, reads: a.Reads}
+	read := pluginRead{sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project, reads: a.Reads, printed: a.printed}
 	if a.Found != nil {
 		read.found = func(f model.Found) { a.Found.note(tool, f) }
+	}
+	if a.printed != nil && len(in.Config) > 1 {
+		read.more = in.Config[1:]
 	}
 	out, err = read.entries(ctx, a.Reads.once(p), tool, in.Target, name, data)
 	ended = true

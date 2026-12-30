@@ -75,6 +75,19 @@ const FeatureReadNames = "read-names"
 // built_results, of the built files alone.
 const FeatureBuiltResults = "built-results"
 
+// FeatureCompareUnseen is the feature a manifest needs for a compare answer to
+// hold unseen.
+const FeatureCompareUnseen = "compare-unseen"
+
+// HeldTo refuses a member of x that a plugin that needs needs may not answer:
+// unseen, empty too, without compare-unseen.
+func (x CompareResponse) HeldTo(needs []string) error {
+	if x.Unseen != nil && !slices.Contains(needs, FeatureCompareUnseen) {
+		return &AnswerError{Path: "/ok/unseen", Why: "the member unseen is answered only by a plugin whose manifest needs " + FeatureCompareUnseen}
+	}
+	return nil
+}
+
 // SentTo is x as a plugin that needs needs is sent it: one that does not need
 // built-results is sent results empty and no built_results.
 func (x CompareRequest) SentTo(needs []string) CompareRequest {

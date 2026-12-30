@@ -7,7 +7,6 @@ package coreapi
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path"
 	"slices"
 	"strconv"
@@ -17,13 +16,12 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	"github.com/birdtable/gragas/internal/port"
 )
 
 // compare asks the plugin of tool to compare the project's own files with built,
 // the files placed for it with those lines in them. What could not be compared
 // is a row; the error is a run that halts the check. It says whether the
-// plugin read every file it was handed.
+// plugin read and saw whole every file it was handed.
 func (c *placedCheck) compare(ctx context.Context, tool string, built []project.PlaceFile, linters []plugin.File) (bool, error) {
 	row := "the own lines of " + tool + " were not held to release " + c.l.Pin.Version + "'s: "
 	req, own, err := c.compareRequest(ctx, tool, built, linters)
@@ -36,14 +34,22 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)
 	}
-	got, err := comparedBy(ctx, c.ask.Plugins.Reads.once(chosen[tool]), req)
+	pl := c.ask.Plugins.Reads.once(chosen[tool])
+	if pl != nil {
+		if err = c.prints(ctx, tool, pl.Manifest().Needs, &req); err != nil {
+			err = errors.Join(err, closePresetPlugins(chosen))
+			c.failedBy(tool, row+err.Error(), err)
+			return false, notHeld(err)
+		}
+	}
+	got, err := comparedBy(ctx, pl, req)
 	if err = errors.Join(err, closePresetPlugins(chosen)); err != nil {
 		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)
 	}
 	c.judgeCompared(tool, own, got)
 	c.noteStricter(tool, built, got)
-	return len(got.Unread) == 0, nil
+	return len(got.Unread) == 0 && len(got.Unseen) == 0, nil
 }
 
 // judgeCompared adds what got says of tool to the check. A rule that is
@@ -61,6 +67,11 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 	for _, u := range got.Unread {
 		c.out.Findings = append(c.out.Findings, gateFinding(model.GateToolConfig, tool+" "+u.File, u.File, 0,
 			u.File+" is not judged: the plugin of "+tool+" did not read it: "+c.say(u.Why), "mend "+u.File))
+	}
+	// a file that was read and not seen whole ends no run: its row names no
+	// tool, so no rule of the tool is counted unjudged
+	for _, u := range got.Unseen {
+		c.unchecked(u.File + " is not judged whole: the plugin of " + tool + " could not see all of it: " + c.say(u.Why))
 	}
 	for _, m := range got.Missing {
 		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+inFolders(m.Folders, show))
@@ -87,7 +98,7 @@ type builtEntry struct{ tool, rule, file string }
 // as built. The difference of such an entry from the release's is the
 // project's own, and no finding. One that may be looser stays one.
 func (c *placedCheck) noteStricter(tool string, built []project.PlaceFile, got plugin.CompareResponse) {
-	if c.stricter == nil || len(got.Unread) > 0 {
+	if c.stricter == nil || len(got.Unread) > 0 || len(got.Unseen) > 0 {
 		return
 	}
 	only := map[string]bool{}
@@ -110,49 +121,6 @@ func (c *placedCheck) noteStricter(tool string, built []project.PlaceFile, got p
 			}
 		}
 	}
-}
-
-// comparedBy is pl's answer to req.
-func comparedBy(ctx context.Context, pl port.Plugin, req plugin.CompareRequest) (plugin.CompareResponse, error) {
-	if pl == nil {
-		return plugin.CompareResponse{}, errors.New("no plugin is installed for it")
-	}
-	m := pl.Manifest()
-	if !slices.Contains(m.Provides, plugin.OpCompare) {
-		return plugin.CompareResponse{}, errors.New("its plugin compares nothing")
-	}
-	vr, err := model.ParseRange(m.ToolVersions)
-	if err != nil || vr.Lower.Version == "" {
-		return plugin.CompareResponse{}, errors.New("the manifest's tool_versions names no version to compare for")
-	}
-	req.ToolVersion = vr.Lower.Version
-	got, err := pl.Compare(ctx, req)
-	if err != nil {
-		return got, err
-	}
-	if file, ok := unhanded(req, got); ok {
-		return plugin.CompareResponse{}, fmt.Errorf("the plugin %s names %s, which it was not given", m.Name, plugin.Shown(file))
-	}
-	return got, nil
-}
-
-// unhanded is a file got names that is none of those req hands over.
-func unhanded(req plugin.CompareRequest, got plugin.CompareResponse) (string, bool) {
-	given := map[string]bool{}
-	for _, f := range slices.Concat(req.Built, req.Own) {
-		given[f.Path] = true
-	}
-	for _, l := range got.Lines {
-		if !given[l.File] {
-			return l.File, true
-		}
-	}
-	for _, u := range got.Unread {
-		if !given[u.File] {
-			return u.File, true
-		}
-	}
-	return "", false
 }
 
 // compareRequest is what compare is handed for tool, without its version, and

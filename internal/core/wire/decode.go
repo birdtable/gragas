@@ -299,6 +299,11 @@ func (c *Codec) DecodeCompare(data []byte) (plugin.CompareResponse, error) {
 			return out, err
 		}
 	}
+	for i, u := range out.Unseen {
+		if err := c.pathAt("/ok/unseen/", i, "/file", u.File); err != nil {
+			return out, err
+		}
+	}
 	return out, nil
 }
 

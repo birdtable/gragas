@@ -24,6 +24,10 @@ func TestDecodeHoldsEachFileAnAnswerNamesToThePaths(t *testing.T) {
 			_, err := c.DecodeCompare([]byte(`{"ok":{"lines":[],"missing":[],"unread":[{"file":"` + p + `","why":"w"}]}}`))
 			return err
 		}, "/ok/unread/0/file"},
+		"compare a file unseen": {func(p string) error {
+			_, err := c.DecodeCompare([]byte(`{"ok":{"lines":[],"missing":[],"unread":[],"unseen":[{"file":"` + p + `","why":"w"}]}}`))
+			return err
+		}, "/ok/unseen/0/file"},
 		"report": {func(p string) error {
 			_, err := c.DecodeReport([]byte(`{"ok":{"counts":[{"rule":"r.a","path":"` + p + `","count":1}],"unknown":[]}}`))
 			return err

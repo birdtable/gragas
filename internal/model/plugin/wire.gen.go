@@ -4383,6 +4383,8 @@ type CompareResponse struct {
 	Lines   []CompareLine `json:"lines"`
 	Missing []Missing     `json:"missing"`
 	Unread  []Unread      `json:"unread"`
+	// Unseen is with the feature compare-unseen alone: files that were read, but where something can't be seen whole. It ends no run.
+	Unseen []Unread `json:"unseen"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -4392,6 +4394,9 @@ func (x CompareResponse) ToCanon() canon.Value {
 	o["lines"] = listOf(x.Lines, func(x0 CompareLine) canon.Value { return x0.ToCanon() })
 	o["missing"] = listOf(x.Missing, func(x0 Missing) canon.Value { return x0.ToCanon() })
 	o["unread"] = listOf(x.Unread, func(x0 Unread) canon.Value { return x0.ToCanon() })
+	if x.Unseen != nil {
+		o["unseen"] = listOf(x.Unseen, func(x0 Unread) canon.Value { return x0.ToCanon() })
+	}
 	return o
 }
 
@@ -4407,7 +4412,7 @@ func (x *CompareResponse) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "lines", "missing", "unread"); err != nil {
+	if err := known(o, p, "lines", "missing", "unread", "unseen"); err != nil {
 		return err
 	}
 	{
@@ -4455,6 +4460,21 @@ func (x *CompareResponse) read(v canon.Value, p string) error {
 		for i1, e1 := range a1 {
 			if err := x.Unread[i1].read(e1, index(pointer(p, "unread"), i1)); err != nil {
 				return err
+			}
+		}
+	}
+	{
+		m, ok := o["unseen"]
+		if ok {
+			a1, err := array(m, pointer(p, "unseen"), 0, 10000)
+			if err != nil {
+				return err
+			}
+			x.Unseen = make([]Unread, len(a1))
+			for i1, e1 := range a1 {
+				if err := x.Unseen[i1].read(e1, index(pointer(p, "unseen"), i1)); err != nil {
+					return err
+				}
 			}
 		}
 	}

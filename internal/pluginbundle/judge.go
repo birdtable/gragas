@@ -191,16 +191,17 @@ func readManifest(who string, data []byte) (plugin.Manifest, error) {
 }
 
 // ownSaid holds build.own to extends, which no schema says: a tool that cannot
-// extend has a project's own lines only through the file build.own names, and
-// one that extends keeps them in its own config. A plugin without build places
+// extend has a project's own lines through the file build.own names, or in the
+// configs its manifest names, which its plugin then compares; one that extends
+// keeps them in its own config. A plugin without build places
 // nothing, and is held to neither.
 func ownSaid(t *plugin.Tool) error {
 	if t == nil || t.Build == nil {
 		return nil
 	}
 	switch name := plugin.Shown(t.Name); {
-	case !t.Extends && t.Build.Own == nil:
-		return fmt.Errorf("the plugin %s says extends false and has no build.own: name in it the file that holds a project's own lines", name)
+	case !t.Extends && t.Build.Own == nil && (t.Config == nil || !slices.Contains(t.Provides, plugin.OpCompare)):
+		return fmt.Errorf("the plugin %s says extends false and has no build.own: name in it the file that holds a project's own lines, or name the plugin's configs and provide compare", name)
 	case t.Extends && t.Build.Own != nil:
 		return fmt.Errorf("the plugin %s says extends true and has a build.own: take it out, since a project's own lines stand in its own config", name)
 	}
