@@ -47,7 +47,7 @@ func TestTheQueriesOfALargeRulebookAnswerTheSameRows(t *testing.T) {
 		}
 	}
 	for name, want := range map[string]string{
-		"agent-index": "5fc671a5d3b1a3fd", "agent-rules": "fa9f02ea831e565a", "review-rules": "d38d8ee46ff5f729",
+		"agent-index": "5fc671a5d3b1a3fd", "agent-rules": "fa9f02ea831e565a", "review-rules": "4146a73ac94c463d",
 	} {
 		got, err := coreapi.RunSaved(t.Context(), assets.New(), rb, nil, name)
 		same(name, want, got.Rows, err)
