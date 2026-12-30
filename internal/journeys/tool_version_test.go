@@ -119,7 +119,8 @@ func TestALinterOfAnUnnamedPackageManagerIsHeldByItsPluginAlone(t *testing.T) {
 	if err := os.Rename(filepath.Join(dir, "kiln", "cells", kilnTool+"-1.4.0"), filepath.Join(dir, "kiln", "cells", kilnTool+"-2.0.0")); err != nil {
 		t.Fatal(err)
 	}
-	outside := says("a version the plugin does not serve", []string{kilnTool + " 2.0.0, installed in the folder .", versions, "not judged: go.errors.1"}, nil)
+	outside := says("a version the plugin does not serve", []string{kilnTool + " 2.0.0, installed in the folder .", versions, "not judged: base.errors.1, go.layout.2",
+		"names no kind, so these rules are undecided: go.errors.1"}, nil)
 	ends(t, "a version the plugin does not serve", outside, 4, "not ready")
 	put(t, dir, map[string]string{kilnCell("1.4.0"): "a second one\n"})
 	says("two versions", []string{kilnTool + ": its version was not checked", "2 files or folders fit"}, []string{kilnTool + " 2.0.0", kilnTool + " 1.4.0"})
