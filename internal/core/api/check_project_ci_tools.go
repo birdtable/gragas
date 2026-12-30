@@ -41,6 +41,8 @@ type ciTools struct {
 	// manifests the release ships of a tool and why each other was not read.
 	others  map[string]bool
 	shipped func(tool string) ([]plugin.Tool, []error)
+	// off are the tools built to no file, which hold no rule CI has to run.
+	off map[string]bool
 }
 
 // commandInCI is the command a CI job runs for tool over the whole tree, ""
@@ -207,6 +209,10 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 	out = c.ofOthers(in, places, mask, out)
 	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
 		must := c.kept(tool)
+		if c.off[tool] {
+			// still looked at below where its line holds {table}
+			must = nil
+		}
 		switch m := c.manifests[tool]; {
 		case takesTable(m):
 			var open []model.RuleID

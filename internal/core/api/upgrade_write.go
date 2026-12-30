@@ -47,6 +47,8 @@ type upgradeWrite struct {
 	asked                []model.WiringLine
 	weaker               []model.Section
 	placedFrom           []model.Input
+	// off are the tools the target builds to no file.
+	off map[string]bool
 	// shipped are the plugins of the release the upgrade moves to.
 	shipped []releasedPlugin
 	// brings is the approvals those want on this machine.
@@ -138,6 +140,7 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 		return err
 	}
 	files.fresh = r.ask.Fresh
+	w.off = files.off
 	w.placed, w.placedFrom, err = w.brings.placing(own, files, held, words)
 	w.notes = saidNotes(w.placed, files.said, words.say)
 	if len(w.notes) > 0 {
@@ -164,7 +167,7 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, plugins: w.brings, notes: w.notes, asked: w.asked, weaker: w.weaker, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
 	u.in.Skips, u.in.Placed = l.Pin.Skips, w.placed
-	lines, err := upgradedRunLines(w.r.p.Tree, got.to, packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book), w.r.say)
+	lines, err := upgradedRunLines(w.r.p.Tree, got.to, packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book), w.off, w.r.say)
 	if err != nil {
 		return upgrading{}, refusedOver(err, advise(w.r.maintainer("to mend release "+got.to.pin.version)), "release %s of %s: %v", got.to.pin.version, l.Pin.Rulebook, err)
 	}

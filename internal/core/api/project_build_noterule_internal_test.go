@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -117,5 +118,23 @@ func TestAnUnactedNotesWordsAreShown(t *testing.T) {
 	noteUnacted("standin", plugin.BuildResponse{NotDone: []plugin.NotDone{{Rule: "base.a.1", What: "turn-on\x1b", Why: "no"}}}, &to)
 	if len(to.notes) != 1 || strings.Contains(to.notes[0], "\x1b") || !strings.Contains(to.notes[0], " of base.a.1: no") {
 		t.Errorf("said %q, want one line with no escape byte", to.notes)
+	}
+}
+
+// A rule that waits for a place, of a tool whose file is not placed, is not
+// said not to apply, and no line speaks of a placed file.
+func TestARuleWaitingForAPlaceOfAToolWithNoFile(t *testing.T) {
+	t.Parallel()
+	r := model.Rule{ID: "base.a.1", Status: model.Active, Bindings: []model.Binding{{Tool: "standin", Target: model.TargetType(plugin.TargetSource), Key: "k"}}}
+	in := projectBooked{book: model.Book{Rules: []model.Rule{r}}, units: []unit{{dir: ".", scope: project.Scope{Parts: []string{"base"}}}}}
+	m := plugin.Tool{Tool: "standin", Targets: []plugin.Target{plugin.TargetSource}}
+	to := toPlace{off: map[string]bool{"standin": true}}
+	o := ownSettings{say: asIs, folder: "app"}
+	o.noteNoFile(m, in, nil, &to)
+	o.noteLeftOut(m, in, nil, dropped{waits: []link.Unnamed{{Rule: r.ID, Key: "k", Places: []string{"doors"}}}}, &to)
+	want := []string{"no file is placed for standin: no rule of it that applies here gives it an entry",
+		"standin is not given base.a.1, for a place the project hasn't named (doors): name it in the places of app/.gragas/pin.json"}
+	if !slices.Equal(to.notes, want) {
+		t.Errorf("said %q, want %q", to.notes, want)
 	}
 }

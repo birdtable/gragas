@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -213,5 +214,155 @@ func TestCheckAsksNoRunLineForAToolWithNothingOn(t *testing.T) {
 				t.Errorf("check asks for %q: want %v: %+v", runs, c.asked, got.Findings)
 			}
 		})
+	}
+}
+
+// TestCheckAsksNoCIStepForAToolWithNothingOn: CI is asked for no command of a
+// tool whose file is not placed, every entry off or the rule left out by a skip
+// with in. Planted failure: "no CI step runs" for it.
+func TestCheckAsksNoCIStepForAToolWithNothingOn(t *testing.T) {
+	t.Parallel()
+	const flow = "on: [push]\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo\n"
+	for name, c := range map[string]struct {
+		with  func(string) string
+		skips string
+	}{
+		"every entry off": {switchedOff, ""},
+		// the rule applies in the package a alone, a service
+		"left out by folder": {ofServices, `{"rule": "go.errors.1", "in": ["a"]}`},
+	} {
+		for kind, line := range map[string]string{"a plain line": "{tool} ./...", "a table line": tabledLine} {
+			t.Run(name+", "+kind, func(t *testing.T) {
+				t.Parallel()
+				p := nothingBuilt(t, c.with, c.skips)
+				p.bare, p.gone = true, true
+				p.files = map[string]string{".github/workflows/ci.yml": flow, "a/a.json": "{}\n",
+					".gragas/manifest.json":   jsonLine("format: 1\nparts: [go]\nkinds: [cli]\n"),
+					"a/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\nkinds: [service]\n")}
+				// the pin names both kinds, and the root's manifest narrows it to one
+				p.tags = `,"kind:cli","kind:service"`
+				// a table line is filled from these, or CI is asked no command of it
+				p.release = map[string]string{"checkers.jsonl": "", "package.json": `{"name":"@example/rulebook","version":"1.0.0"}` + "\n"}
+				p.wrap = func(_ *port.Ports, a *coreapi.ProjectAsk) {
+					a.Tiers = coreapi.LoadTiers(embedded(t).Ports().Assets)
+					a.Files.Manifest = ".gragas/manifest.json"
+					// the work tree is walked: the world's index holds no file
+					a.OpenHistory = func() (port.History, error) { return nil, errors.New("no history") }
+				}
+				install := p.install
+				p.install = func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+					s := install(w, root)
+					from := "node_modules"
+					s.Facts.ResolveFrom, s.Facts.Wiring = &from, &plugin.Wiring{RunLine: &line}
+					s.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
+					return s
+				}
+				got, _, err := p.check(t)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if said := everythingSaid(got); !strings.Contains(said, "no file is placed for standin") {
+					t.Fatalf("the tool was not built to no file: %s", said)
+				}
+				for _, f := range got.Findings {
+					if f.Rule == "go.errors.1" || strings.Contains(f.Msg+f.Fix, "standin ") {
+						t.Errorf("a finding on the tool: %+v", f)
+					}
+				}
+			})
+		}
+	}
+}
+
+// TestARuleThatAppliesIsNotSaidNotTo: a rule that applies and is given no
+// entry is said so, and nothing speaks of a placed file. Planted failure: "none
+// of the release's rules for it applies here" beside the line that names one.
+func TestARuleThatAppliesIsNotSaidNotTo(t *testing.T) {
+	t.Parallel()
+	p := nothingBuilt(t, ofServices, "")
+	p.bare, p.gone, p.tags = true, true, ""
+	got, _, err := p.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := everythingSaid(got)
+	for _, want := range []string{"no file is placed for standin: no rule of it that applies here gives it an entry",
+		"standin is not given go.errors.1, for a kind"} {
+		if !strings.Contains(said, want) {
+			t.Errorf("check does not say %q: %s", want, said)
+		}
+	}
+	if strings.Contains(said, "the file placed for standin") {
+		t.Errorf("check speaks of a file that is not placed: %s", said)
+	}
+}
+
+// TestUpgradePlansNoRunLineForAToolWithNothingOn: an upgrade's plan prints no
+// line for CI of a tool it builds to no file. Planted failure: the line beside
+// the words that ask it out.
+func TestUpgradePlansNoRunLineForAToolWithNothingOn(t *testing.T) {
+	t.Parallel()
+	u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", ships: func(files map[string]string) {
+		shipsPlugin(t, files, tabledTool, strings.ReplaceAll(tabledWiring, "standin", tabledTool),
+			`"provides": ["entries"]`, `"provides": ["entries", "build"], "build": {"names": ["`+tabledTool+`.conf", "shown.json"], "inputs": ["`+tabledTool+`.conf"], "mark": false, "own": "project.json"}`)
+		files["presets/"+tabledTool+"/"+tabledTool+".conf"], files["checkers.jsonl"] = placedText, ""
+	}}
+	u.files = map[string]string{pinFile: strings.Replace(strings.Replace(upPin("1.0.0"), "part:base", "part:std", 1),
+		`"tags"`, `"skip": [{"rule": "std.errors.1"}, {"rule": "std.errors.4"}], "tags"`, 1)}
+	u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+		s := servedBy(w, rootOf(t, w), tabledTool, "1.0.0", tabledTool)
+		own := "project.json"
+		s.Facts.Build = &plugin.ManifestBuild{Names: []string{tabledTool + ".conf", "shown.json"}, Inputs: []string{tabledTool + ".conf"}, Own: &own}
+		s.Facts.Provides = append(s.Facts.Provides, plugin.OpBuild)
+		s.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "shown.json", Role: plugin.RoleShown, Text: "{}\n"}}}, nil
+		}
+		approvesShipped(w, u.release(t, "1.1.0"))
+	}
+	_, plan, refused, err := upgraded(t, u)
+	if refused != nil || err != nil {
+		t.Fatalf("%+v, %v", refused, err)
+	}
+	said := placedLines(plan)
+	for _, s := range plan.Sections {
+		said += "\n" + strings.Join(s.Lines, "\n")
+	}
+	if !strings.Contains(said, "no file is placed for "+tabledTool) {
+		t.Fatalf("the tool was not built to no file: %s", said)
+	}
+	if strings.Contains(said, "checks/start.x") {
+		t.Errorf("the plan prints the run line: %s", said)
+	}
+}
+
+// TestAHeldFileOfAToolWithNothingOnIsNotSaidDropped: the plan of preset and of
+// upgrade says why a file from before goes. Planted failure: "the release
+// places it no more", and the release does place it.
+func TestAHeldFileOfAToolWithNothingOnIsNotSaidDropped(t *testing.T) {
+	t.Parallel()
+	install := func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+		p := joins(w, root)
+		p.Facts.Build.Names = append(p.Facts.Build.Names, "shown.json")
+		p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "shown.json", Role: plugin.RoleShown, Text: "{}\n"}}}, nil
+		}
+		return p
+	}
+	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText},
+		spoil: append(mergesOwn(), `"standin.conf"], "inputs"`, `"standin.conf", "shown.json"], "inputs"`)}
+	u.files = map[string]string{upLock: presetHolds(t, u, placedText), placedAt: placedText}
+	u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+		approvesShipped(w, u.release(t, "1.0.0"))
+	}
+	w, root, _, change := presetIn(t, u)
+	install(w, root)
+	ch, err := change()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _ := ch.Preview(t.Context())
+	said := placedLines(out.Plan)
+	if !strings.Contains(said, "taken away: the release places none here, since nothing of standin is on") {
+		t.Errorf("the plan: %s %+v", said, out.Refusal)
 	}
 }

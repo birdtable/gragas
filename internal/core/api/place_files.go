@@ -125,7 +125,7 @@ func placing(tree port.Tree, root model.Root, folder string, from toPlace, held 
 	if err != nil {
 		return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
 	}
-	out, err := project.PlaceFiles(folder, from.files, held, have, slices.Sorted(maps.Keys(from.unused))...)
+	out, err := project.PlaceFilesOff(folder, from.files, held, have, from.off, slices.Sorted(maps.Keys(from.unused))...)
 	if refused, ok := errors.AsType[*project.PlaceRefused](err); ok {
 		inWay = append(inWay, refused.Files...)
 	} else if err != nil {

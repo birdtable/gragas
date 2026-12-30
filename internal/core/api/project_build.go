@@ -139,6 +139,10 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	none := len(left) > 0 && !anyOn(withoutLeftOut(req.Packages, in.leftOut)) &&
 		!slices.ContainsFunc(got.Files, func(f plugin.BuiltFile) bool { return f.Role == plugin.RoleBuilt })
 	if none {
+		if to.off == nil {
+			to.off = map[string]bool{}
+		}
+		to.off[m.Tool] = true
 		o.noteNoFile(m, in, req.Packages, to)
 	} else {
 		o.noteNoRule(m, in, req.Packages, to)
@@ -159,10 +163,6 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if none {
 		// its run lines would run over a file that is not there
 		got.Lines = []plugin.AddLine{}
-		if to.off == nil {
-			to.off = map[string]bool{}
-		}
-		to.off[m.Tool] = true
 		if o.none != nil {
 			o.none[m.Tool] = true
 		}

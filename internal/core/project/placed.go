@@ -143,6 +143,12 @@ func oneStep(s string) bool { return validLockPath(s) && !strings.Contains(s, "/
 // unused are the tools no part of the project uses, and the line of a held file
 // of one says that rather than that the release places it no more.
 func PlaceFiles(folder string, files []PlaceFile, held []model.LockFile, have map[string][]byte, unused ...string) (Placing, error) {
+	return PlaceFilesOff(folder, files, held, have, nil, unused...)
+}
+
+// PlaceFilesOff is PlaceFiles where off are the tools nothing of which is on,
+// and the line of a held file of one says that.
+func PlaceFilesOff(folder string, files []PlaceFile, held []model.LockFile, have map[string][]byte, off map[string]bool, unused ...string) (Placing, error) {
 	want := map[string]PlaceFile{}
 	for _, f := range files {
 		if !oneStep(f.Tool) || !belowTool(f.Name) {
@@ -179,6 +185,9 @@ func PlaceFiles(folder string, files []PlaceFile, held []model.LockFile, have ma
 		if tool := PlacedTool(at); slices.Contains(unused, tool) {
 			one.unused = tool
 		}
+		if tool := PlacedTool(at); off[tool] {
+			one.off = tool
+		}
 		if why := one.refused(); why != "" {
 			refused.Files = append(refused.Files, PlaceRefusal{Path: one.shown, Why: why, Have: data, Want: f.Data})
 			continue
@@ -203,6 +212,8 @@ type placeOne struct {
 	want, have    []byte
 	// unused is the tool of the file where no part of the project uses it.
 	unused string
+	// off is the tool of the file where nothing of it is on.
+	off string
 }
 
 // same says whether the project has the lines the release places, whatever its
@@ -233,6 +244,10 @@ func (o placeOne) into(out *Placing) {
 		line = "taken away: no part of this project uses " + o.unused
 	case o.unused != "":
 		line, writes = "gone, and no part of this project uses "+o.unused+", so the lock drops it", false
+	case !o.placed && o.off != "" && o.there:
+		line = "taken away: the release places none here, since nothing of " + o.off + " is on"
+	case !o.placed && o.off != "":
+		line, writes = "gone, and nothing of "+o.off+" is on, so the lock drops it", false
 	case !o.placed && o.there:
 		line = "taken away: the release places it no more"
 	case !o.placed:

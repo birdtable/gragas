@@ -140,7 +140,9 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	c.lines = map[string][]plugin.AddLine{}
 	c.asBuilt = map[string]bool{}
 	c.ruled = map[string]map[string][]string{}
-	c.off = map[string]bool{}
+	if c.off == nil {
+		c.off = map[string]bool{}
+	}
 	c.hookLines(repo, hookTiers(read.book, packageScopes(ctx, p, l, ask, read.book)))
 	var halt error
 	// whether every tool's own lines were looked at: every other way out of
