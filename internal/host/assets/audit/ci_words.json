@@ -106,5 +106,24 @@
     "        run: gragas check --ci",
     "        env:",
     "          GRAGAS_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}"
+  ],
+  "shared_job": [
+    "permissions:",
+    "      - name: fetch the rulebook's release"
+  ],
+  "upgrade_workflow": [
+    "name: gragas-upgrade",
+    "# Once a week: is a newer release of the rulebook out than the one the lock",
+    "# holds? A red run is the notice. The job writes nothing to the project and",
+    "# approves no plugin.",
+    "on:",
+    "  schedule:",
+    "    - cron: '23 5 * * 1'",
+    "{shared_job}",
+    "      # Where the rulebook's source needs a login, give this step alone, in its",
+    "      # env, a credential that reads that one repository. It is then the one",
+    "      # secret the job holds.",
+    "      - name: red where a newer release is out, or where the source could not be read",
+    "        run: gragas upgrade"
   ]
 }

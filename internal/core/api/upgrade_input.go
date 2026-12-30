@@ -2,6 +2,8 @@ package coreapi
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -58,9 +60,10 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 	in := project.UpgradeInput{
 		Rulebook: r.l.Pin.Rulebook, From: r.lock.ReleaseVersion(), To: t.version,
 		Old: from.book.Rules, New: to.book.Rules,
+		OldScopes: unitScopes(ctx, r.p, r.l, r.ask, from.book), NewScopes: unitScopes(ctx, r.p, r.l, r.ask, to.book),
 		OldCode: code.ask.Was, NewCode: code.ask.Code, Changelog: log,
 		Withdrawn: "release " + t.version + " is not withdrawn, as the source's list says now",
-		Chosen:    t.how.String(), ChosenSaid: t.how.said, Newer: newer, Say: r.say,
+		Chosen:    t.how.String(), ChosenSaid: t.how.said, Newer: newer, Say: r.say, NoLogin: sayNoLogin,
 		Engine:  engineLines(to.held, r.ask.Engine, r.said.say),
 		Taken:   len(code.answer.Taken),
 		Install: install,
@@ -68,11 +71,37 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 		Fingerprint: to.held.Hash,
 		Behind:      vouched(to.held, r.l.Pin.Rulebook, t.version, to.held.Hash) + buildSaid(builds, to.held, r.l.Pin.Rulebook, t.version),
 	}
+	in.OtherTools = otherTools(from.book, to.book, in.OldScopes, in.NewScopes)
 	if r.l.Pin.Version != t.version {
 		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version}
 	}
 	if code.moves() {
 		in.Publishers = &project.PublishersMove{File: r.l.PinPath, From: r.l.Pin.Publishers, To: code.answer.Publishers}
 	}
-	return upgradeGot{in: in, code: code, src: src, to: to, place: buildPlace(builds, r.lock.Package)}, nil
+	return upgradeGot{in: in, code: code, src: src, from: from, to: to, place: buildPlace(builds, r.lock.Package)}, nil
+}
+
+// otherTools are the tools that was and now, the books of the two releases, give
+// to parts no package of the project has; one that only one of them names is
+// judged by that one. There are none where the packages of either are not known.
+func otherTools(was, now model.Book, wasIn, nowIn []project.Scope) []string {
+	if len(wasIn) == 0 || len(nowIn) == 0 {
+		return nil
+	}
+	here := func(book model.Book, scopes []project.Scope, tool string) bool {
+		_, named := book.ToolParts[tool]
+		var parts []string
+		for _, s := range scopes {
+			parts = append(parts, s.Parts...)
+		}
+		return named && !toolUnused(book.ToolParts, tool, parts)
+	}
+	named := maps.Clone(now.ToolParts)
+	if named == nil {
+		named = map[string][]string{}
+	}
+	maps.Copy(named, was.ToolParts)
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(named)), func(tool string) bool {
+		return here(was, wasIn, tool) || here(now, nowIn, tool)
+	})
 }

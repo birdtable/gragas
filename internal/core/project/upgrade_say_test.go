@@ -173,7 +173,7 @@ func TestWhyEveryActionIsShownHidesAListedName(t *testing.T) {
 		"it names release <name>, after 1.3.0, the one the upgrade moves to": {"1.2.0", "1.3.0", changelogOf(named, "1.3.0", "1.2.0")},
 		"it names release 1.5.0, after <name>, the one the upgrade moves to": {"1.2.0", named, changelogOf("1.5.0", named, "1.2.0")},
 	} {
-		got := project.ActionLines(c.from, c.to, c.log, hides(word))
+		got := project.ActionLines(c.from, c.to, c.log, nil, hides(word))
 		if want = "every entry of the changelog is shown: " + want; len(got) == 0 || got[0] != want {
 			t.Errorf("the lines are %q, want the first %q", got, want)
 		}

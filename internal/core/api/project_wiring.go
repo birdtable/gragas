@@ -144,7 +144,7 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 		return model.ProjectWiring{}, err
 	}
 	out.Lines = stopAtTheFirst(append(out.Lines, own...), ask.Words.read)
-	out.Files = withoutFirstLine(newFiles(out.Lines, files.workflow(ask.Words.read)), ask.Words.read)
+	out.Files = withoutFirstLine(append(newFiles(out.Lines, files.workflow(ask.Words.read)), files.upgradeWorkflow(ask)...), ask.Words.read)
 	out.Remove = removedLines(p, ask.Root, ask.Tiers)
 	files.workflowsThere(ask.Words.read, ask.Tiers.table.Wired[string(model.WiringCI)], &out)
 	return out, nil

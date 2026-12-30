@@ -115,7 +115,7 @@ func (s *session) takeBelow() (belowPlan, model.ProjectWiring) {
 // none where sayThrough would say none.
 func (s *session) belowLines() []string {
 	if s.below == nil {
-		return s.ciLines()
+		return append(s.movedLines(), s.ciLines()...)
 	}
 	b, w := s.takeBelow()
 	if s.json || s.cutBy != nil || b.unread != nil || b.nothing() {
@@ -158,7 +158,10 @@ func wiringBlock(w model.ProjectWiring) []string {
 }
 
 // linesSaid is lines, each with its label and under it where it goes.
-func linesSaid(lines []model.WiringLine) []string {
+func linesSaid(lines []model.WiringLine) []string { return linesPlaced(lines, "goes in ") }
+
+// linesPlaced is linesSaid with place as the words before where a line is.
+func linesPlaced(lines []model.WiringLine, place string) []string {
 	var out []string
 	width := 0
 	for _, l := range lines {
@@ -171,7 +174,7 @@ func linesSaid(lines []model.WiringLine) []string {
 		if l.Place.At != "" && (l.Kind == model.WiringImport || l.Kind == model.WiringSetting) {
 			text = strconv.Quote(text)
 		}
-		out = append(out, "  "+label+strings.Repeat(" ", width-len([]rune(label)))+"  "+text, "    goes in "+l.Where)
+		out = append(out, "  "+label+strings.Repeat(" ", width-len([]rune(label)))+"  "+text, "    "+place+l.Where)
 	}
 	return out
 }
@@ -186,6 +189,9 @@ func wholeFiles(w model.ProjectWiring) []string {
 			continue
 		case f.Instead:
 			out = append(out, "Or take the job gragas out of this file and put it in "+f.File+", in place of the job there that runs gragas, or beside its jobs where none does. That file has to start on push and pull_request, and not on pull_request_target or workflow_run; its other jobs stay:")
+		case !slices.ContainsFunc(w.Lines, func(l model.WiringLine) bool { return l.Place.File == f.File }):
+			// no line above is a part of it
+			out = append(out, "Save "+f.File+" whole too:")
 		case f.Executable:
 			out = append(out, "Or save "+f.File+" whole, and make it executable:")
 		default:

@@ -82,12 +82,12 @@ func (s upgradeSource) newest() string {
 
 // upgradeGot is what an upgrade read of the two releases: what its plan is
 // made from, the waivers and the files aside, the yes to its checks, the
-// source's word, and the target, read and held.
+// source's word, and the release the lock holds and the target, read and held.
 type upgradeGot struct {
-	in   project.UpgradeInput
-	code codeYes
-	src  upgradeSource
-	to   pinnedRelease
+	in       project.UpgradeInput
+	code     codeYes
+	src      upgradeSource
+	from, to pinnedRelease
 	// place is where the target is installed, for the next lock.
 	place string
 }

@@ -84,10 +84,13 @@ func OpenPlaces(ctx context.Context, p port.Ports, start, pinFile string, ask Pr
 // filledFrom is whether a binding of a rule in force, of those that apply to
 // the pin's parts and kinds as status lists them, fills from the place id.
 func filledFrom(book model.Book, pin model.Pin, id string) bool {
-	return slices.ContainsFunc(book.Rules, func(r model.Rule) bool {
-		return (r.Status == model.Active || r.Status == model.Trial) && project.Applies(r, project.DeclaredScope(book, pin.Tags)) &&
-			slices.ContainsFunc(r.Bindings, func(b model.Binding) bool { return fillsFrom(b, id) })
-	})
+	return slices.ContainsFunc(book.Rules, func(r model.Rule) bool { return ruleFills(book, r, pin, id) })
+}
+
+// ruleFills is filledFrom of the one rule r.
+func ruleFills(book model.Book, r model.Rule, pin model.Pin, id string) bool {
+	return (r.Status == model.Active || r.Status == model.Trial) && project.Applies(r, project.DeclaredScope(book, pin.Tags)) &&
+		slices.ContainsFunc(r.Bindings, func(b model.Binding) bool { return fillsFrom(b, id) })
 }
 
 // placesSection are the plan's lines on places: what is named, what is not,

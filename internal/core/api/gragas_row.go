@@ -71,25 +71,11 @@ func (w upgradeWrite) gragasMoves(version string, to pinnedRelease, scopes []pro
 // read and are no input of the plan, which writes none of them. Every word of it
 // is said through the names list.
 func (w upgradeWrite) firstCI(to pinnedRelease, scopes []project.Scope) (model.ProjectWiring, error) {
-	p, l := w.r.p, w.r.l
-	shipped, err := releasedTools(p.Tree, to.held)
+	ask, err := w.wiringAsk(to, scopes)
 	if err != nil {
 		return model.ProjectWiring{}, fmt.Errorf("upgrade: %w", err)
 	}
-	ask := ProjectWiringAsk{Line: w.r.line, Tools: usedTools(to.book, scopes), Words: LoadCIWords(p.Assets), Tiers: w.r.ask.Tiers, Released: shipped}
-	if ask.Line == nil {
-		ask.Line = plainWords
-	}
-	// a root that cannot be opened holds no CI file, as wiredAt has it
-	repo, err := p.Tree.FS(l.Root)
-	if err != nil {
-		repo = nil
-	}
-	files := wired{repo: repo}
-	if repo != nil && l.Folder != "" && l.Folder != "." {
-		files = wired{repo: projectFolder(repo, l.Folder), above: repo, below: l.Folder}
-	}
-	ci, err := ciAlone(ask, files)
+	ci, err := ciAlone(ask, w.projectWired())
 	if err != nil {
 		return model.ProjectWiring{}, fmt.Errorf("upgrade: %w", err)
 	}

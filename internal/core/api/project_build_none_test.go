@@ -302,10 +302,28 @@ func TestARuleThatAppliesIsNotSaidNotTo(t *testing.T) {
 }
 
 // TestUpgradePlansNoRunLineForAToolWithNothingOn: an upgrade's plan prints no
-// line for CI of a tool it builds to no file. Planted failure: the line beside
-// the words that ask it out.
+// line for CI of a tool it builds to no file, nor of one whose first build waits for
+// an approval. Planted failure: the line beside the words that ask it out.
 func TestUpgradePlansNoRunLineForAToolWithNothingOn(t *testing.T) {
 	t.Parallel()
+	for want, approved := range map[string]bool{"no file is placed for " + tabledTool: true, "the lines that run it come then too": false} {
+		t.Run(want, func(t *testing.T) {
+			t.Parallel()
+			said := plannedWithNothingOn(t, approved)
+			if !strings.Contains(said, want) {
+				t.Fatalf("the plan does not say %q: %s", want, said)
+			}
+			if strings.Contains(said, "checks/start.x") {
+				t.Errorf("the plan prints the run line: %s", said)
+			}
+		})
+	}
+}
+
+// plannedWithNothingOn is what an upgrade's plan says of a release whose one tool
+// has a {table} line and nothing on, with its plugin approved or not.
+func plannedWithNothingOn(t *testing.T, approved bool) string {
+	t.Helper()
 	u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", ships: func(files map[string]string) {
 		shipsPlugin(t, files, tabledTool, strings.ReplaceAll(tabledWiring, "standin", tabledTool),
 			`"provides": ["entries"]`, `"provides": ["entries", "build"], "build": {"names": ["`+tabledTool+`.conf", "shown.json"], "inputs": ["`+tabledTool+`.conf"], "mark": false, "own": "project.json"}`)
@@ -321,7 +339,9 @@ func TestUpgradePlansNoRunLineForAToolWithNothingOn(t *testing.T) {
 		s.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
 			return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "shown.json", Role: plugin.RoleShown, Text: "{}\n"}}}, nil
 		}
-		approvesShipped(w, u.release(t, "1.1.0"))
+		if approved {
+			approvesShipped(w, u.release(t, "1.1.0"))
+		}
 	}
 	_, plan, refused, err := upgraded(t, u)
 	if refused != nil || err != nil {
@@ -331,12 +351,7 @@ func TestUpgradePlansNoRunLineForAToolWithNothingOn(t *testing.T) {
 	for _, s := range plan.Sections {
 		said += "\n" + strings.Join(s.Lines, "\n")
 	}
-	if !strings.Contains(said, "no file is placed for "+tabledTool) {
-		t.Fatalf("the tool was not built to no file: %s", said)
-	}
-	if strings.Contains(said, "checks/start.x") {
-		t.Errorf("the plan prints the run line: %s", said)
-	}
+	return said
 }
 
 // TestAHeldFileOfAToolWithNothingOnIsNotSaidDropped: the plan of preset and of

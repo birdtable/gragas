@@ -162,6 +162,9 @@ type session struct {
 	// ci, when set, is what is said there of the project's CI for a plan with no
 	// wiring, names hidden.
 	ci func() model.ProjectWiring
+	// moved, when set, is the lines said there that an upgrade's releases differ
+	// in, names hidden.
+	moved func() coreapi.AskedLines
 	// printed is whether a command wrote a document of its own.
 	printed bool
 	// unsaid is the word a run whose answer could not be given ends on at

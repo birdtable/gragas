@@ -44,11 +44,13 @@ type upgradeWrite struct {
 	pinAt, lockAt, state ledgerFile
 	placed               project.Placing
 	notes                []string
-	asked                []model.WiringLine
-	weaker               []model.Section
-	placedFrom           []model.Input
-	// off are the tools the target builds to no file.
-	off map[string]bool
+	// asked is said of built, what the builds of placed files ask to be added.
+	asked, built []model.WiringLine
+	weaker       []model.Section
+	placedFrom   []model.Input
+	// off are the tools the target builds to no file, and waits those whose first
+	// build waits for an approval, so that no one can tell yet.
+	off, waits map[string]bool
 	// shipped are the plugins of the release the upgrade moves to.
 	shipped []releasedPlugin
 	// brings is the approvals those want on this machine.
@@ -140,9 +142,9 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 		return err
 	}
 	files.fresh = r.ask.Fresh
-	w.off = files.off
+	w.off, w.waits = files.off, w.firstBuilds(&files)
 	w.placed, w.placedFrom, err = w.brings.placing(own, files, held, words)
-	w.notes = saidNotes(w.placed, files.said, words.say)
+	w.notes, w.built = saidNotes(w.placed, files.said, words.say), files.asked
 	if len(w.notes) > 0 {
 		w.asked = askedSaid(words.say, files.asked)
 	}
@@ -168,7 +170,7 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
 	u.in.Skips, u.in.Placed = l.Pin.Skips, w.placed
 	scopes := packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book)
-	lines, err := upgradedRunLines(w.r.p.Tree, got.to, scopes, w.off, w.r.say)
+	lines, err := upgradedRunLines(w.r.p.Tree, got.to, scopes, func(tool string) bool { return w.off[tool] || w.waits[tool] }, w.r.say)
 	if err != nil {
 		return upgrading{}, refusedOver(err, advise(w.r.maintainer("to mend release "+got.to.pin.version)), "release %s of %s: %v", got.to.pin.version, l.Pin.Rulebook, err)
 	}

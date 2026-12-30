@@ -90,17 +90,23 @@ func upgradeRepo(t *testing.T, env map[string]string, releases map[string]map[st
 	return filepath.ToSlash(bare)
 }
 
-// upgradePin is a pin of release v of fixture-parent from source.
-func upgradePin(t *testing.T, dir, source, v string) {
+// upgradePin is a pin of release v of fixture-parent from source, in a project
+// of the part go and of each of parts. The rules of fixture-parent are of the
+// part std.
+func upgradePin(t *testing.T, dir, source, v string, parts ...string) {
 	t.Helper()
-	write(t, dir, filepath.Join(".gragas", "pin.json"), onePin(`"name":"fixture-parent","source":`+strconv.Quote(source)+`,"version":`+strconv.Quote(v), `"part:go"`))
+	tags := `"part:go"`
+	for _, part := range parts {
+		tags += `,"part:` + part + `"`
+	}
+	write(t, dir, filepath.Join(".gragas", "pin.json"), onePin(`"name":"fixture-parent","source":`+strconv.Quote(source)+`,"version":`+strconv.Quote(v), tags))
 }
 
 // fetchRelease pins release v and fetches, in a project that has a lock: the
 // lock's release is brought, and the pin's when it names another.
-func fetchRelease(t *testing.T, dir, source, v string, env map[string]string) {
+func fetchRelease(t *testing.T, dir, source, v string, env map[string]string, parts ...string) {
 	t.Helper()
-	upgradePin(t, dir, source, v)
+	upgradePin(t, dir, source, v, parts...)
 	ends(t, "fetch --apply of release "+v, run(t, dir, env, "fetch", "--apply"), 0)
 }
 
@@ -151,7 +157,7 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	upgradeLock(t, dir, "fixture-parent", "0.9.0", old)
-	fetchRelease(t, dir, source, "0.9.0", env)
+	fetchRelease(t, dir, source, "0.9.0", env, "std")
 	if err := os.Remove(filepath.Join(dir, ".gragas", "lock.json")); err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +180,7 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 		t.Fatal("an upgrade to a release the pin does not name changed the project's files")
 	}
 
-	fetchRelease(t, dir, source, "1.0.0", env)
+	fetchRelease(t, dir, source, "1.0.0", env, "std")
 	skipping(t, dir, "std.errors.3")
 	before := filesBelow(t, dir)
 	args := []string{"upgrade"}

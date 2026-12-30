@@ -21,7 +21,8 @@ type ChangelogEntry struct {
 	// Release is the version the entry shipped in. Display only.
 	Release string `json:"release"`
 	// Entity is what changed: a rule's id, or a binding or preset entry named
-	// by its tool, target and key. Display only.
+	// by its tool, target and key. Decides: whether an upgrade's plan shows the
+	// entry.
 	Entity string `json:"entity"`
 	// Change is how it changed. Display only.
 	Change ChangeKind `json:"change"`

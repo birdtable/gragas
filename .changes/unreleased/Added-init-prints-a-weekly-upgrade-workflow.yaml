@@ -1,0 +1,8 @@
+kind: Added
+body: >-
+  `gragas init` prints a second GitHub workflow for a project at its
+  repository's root that has no package manager and whose rulebook's source is
+  an address: once a week it runs `gragas upgrade`, which writes nothing to the
+  project, and it is red where a newer release is out or the source could not
+  be read.
+time: 2026-12-28T07:20:00.000000000Z

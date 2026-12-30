@@ -1,0 +1,12 @@
+kind: Changed
+body: >-
+  The plan of `gragas upgrade` lists the rules that change and are in scope in
+  one of the project's packages, in the release it leaves or the one it moves
+  to. It lists a rule too where the scope is undecided, where the project is
+  exempt, and where a rule of the project replaces it, or one the release does
+  not hold, and it says how many other rules change. Where the packages cannot
+  be read, it lists every rule that changes. A rule also changes where one of
+  its tool settings is new, gone or has another severity, value or option, and
+  the plan has a line for each. A login in a word of the release or of its
+  changelog is hidden in the plan.
+time: 2026-12-28T09:10:00.000000000Z

@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:74b2de9eabfe26e4b8c7894e342b6072296da112b9932ea46379a6bdcb199d94`
+Listing digest: `sha256:6744757f0b357993fb0d28f3f0feba630ef138ecff6003e68b439a2d7f50e29f`
 
-Listing sum: `3be27479e8a81fcbc8b6dc94f991efe44c0eea46f441038fc3d9c197db7abf69`
+Listing sum: `1e13d8ac10f1713257b48dd64b16ccc92485cbf7adc5bb180d7b3b34a0e028b8`
 
 ## internal/port
 
@@ -1268,7 +1268,7 @@ Listing sum: `3be27479e8a81fcbc8b6dc94f991efe44c0eea46f441038fc3d9c197db7abf69`
 - `WiringInstall` (const) **internal**: `WiringKind = "install"` - WiringInstall is the line that installs a tool.
 - `WiringKind` (type) **internal**: `string` - WiringKind is what one printed wiring line is for.
 - `WiringKinds` (func) **internal**: `func() []WiringKind` - WiringKinds is the closed set, in the order the lines are printed.
-- `WiringLine` (type) **internal**: `` struct{Kind WiringKind `json:"kind"`; Tool string `json:"tool,omitempty"`; Tier string `json:"tier,omitempty"`; Text string `json:"text"`; Where string `json:"where"`; Place WiringPlace `json:"place"`; Optional bool `json:"optional,omitempty"`} `` - WiringLine is one line init prints for a person to add.
+- `WiringLine` (type) **internal**: `` struct{Kind WiringKind `json:"kind"`; Tool string `json:"tool,omitempty"`; Tier string `json:"tier,omitempty"`; Text string `json:"text"`; Where string `json:"where"`; Place WiringPlace `json:"place"`; Optional bool `json:"optional,omitempty"`; Was *WiringLine `json:"was,omitempty"`} `` - WiringLine is one line init prints for a person to add.
 - `WiringNoHook` (type) **internal**: `` struct{Tool string `json:"tool"`; Why string `json:"why"`} `` - WiringNoHook is a wired tool that no hook runs.
 - `WiringPlace` (type) **internal**: `` struct{How WiringHow `json:"how"`; File string `json:"file,omitempty"`; New bool `json:"new,omitempty"`; At string `json:"at,omitempty"`; Unknown string `json:"unknown,omitempty"`; Executable bool `json:"executable,omitempty"`} `` - WiringPlace is the place a wiring line goes.
 - `WiringPlace.Words` (method) **internal**: `func() string` - Words is the place as a person reads it.
@@ -2674,3 +2674,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `f7cd3fde12d321855c5f3fc7ea33bcf705b0b6bb17333f7b3937167cbfc82207` coreapi.PartsToMove takes the kinds and the other tags init was given beside the parts, so another tag of a set up project is refused by its name when the parts stay. Internal.
 - step `199ac26cc406d103d314621f47dc61c157d48fde9355d7300e38dfbf055589f3` model gains CauseTaskfile, why a Taskfile that cannot be read ends check not ready: no tier was judged. A new value of cause in check --json, with a Next line of its own. Internal.
 - step `c9f05f1f16e021307e228c06f9e2f6c76df7d187bd9d0b79b788f22927896ad9` model gains CauseVersion, why a must rule's tool installed at a version its plugin does not serve ends check not ready. A new value of cause in check --json, with a Next line of its own; the comment of GateUntestedVersion says that it is left for a tool no must rule stands on. Internal.
+- step `e2316432284951668efdb1415184dce4d876e1b0b984b78849a1799cc565694f` model.WiringLine gains Was, left out when empty: the line it takes the place of, where the two releases of an upgrade ask for it otherwise. upgrade writes it under --json. Internal.

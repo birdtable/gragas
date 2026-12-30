@@ -100,28 +100,31 @@ func filledRunLine(tool string, m modelplugin.Tool, from runWords) (line, why st
 // upgradedRunLines is the plan's section of the CI lines of the release to, one
 // for each tool its rules use whose line holds that release's table: the line a
 // person changes in CI, or why there is none. It has no lines where no tool's
-// line holds a table.
-func upgradedRunLines(tree port.Tree, to pinnedRelease, scopes []project.Scope, off map[string]bool, say func(string) string) (model.Section, error) {
+// line holds a table. A line that holds a login is given in no form of the
+// section, held or shown; one with a listed name is held as it is and not shown.
+func upgradedRunLines(tree port.Tree, to pinnedRelease, scopes []project.Scope, off func(tool string) bool, say func(string) string) (model.Section, error) {
 	out := model.Section{Title: "the line of a CI job, which you change by hand; gragas never runs it"}
+	shown := model.Section{Title: out.Title}
 	shipped, err := releasedTools(tree, to.held)
 	if err != nil {
 		return out, err
 	}
 	used := usedTools(to.book, scopes)
-	from := atRelease(tree, "", &to).words()
+	from := atRelease(tree, "", &to).words().saying(linesNoLogin)
 	for _, tool := range slices.Sorted(maps.Keys(shipped)) {
-		if !takesTable(shipped[tool]) || !slices.Contains(used, tool) || off[tool] {
+		if !takesTable(shipped[tool]) || !slices.Contains(used, tool) || off(tool) {
 			continue
 		}
 		line, why, err := filledRunLine(tool, shipped[tool], from)
 		if err != nil {
 			return out, err
 		}
+		held := whyNotGiven(say, line)
+		if held == heldLogin {
+			line = held
+		}
 		out.Lines = append(out.Lines, tool+": "+firstSaid(line, why))
-	}
-	shown := model.Section{Title: out.Title, Lines: make([]string, len(out.Lines))}
-	for i, l := range out.Lines {
-		shown.Lines[i] = say(l)
+		shown.Lines = append(shown.Lines, say(tool+": "+firstSaid(held, firstSaid(line, why))))
 	}
 	out.Shown = &shown
 	return out, nil

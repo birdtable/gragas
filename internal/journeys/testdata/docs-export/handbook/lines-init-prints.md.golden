@@ -15,6 +15,8 @@ For a project at its repository's root whose CI is GitHub Actions, `gragas init`
 
 If a workflow of the project already runs `gragas check` without `--ci`, `gragas init` names the file and the first such line in it, and every one in it is meant. Take each out, or have its job install the gragas the lock names and run `gragas check --ci`. If `.github/workflows` already holds a workflow named gragas.yml, put the printed job `gragas` in it, in place of the job there that runs gragas, or beside its jobs where none does. That file has to start on `push` and `pull_request`, and not on `pull_request_target` or `workflow_run`. Where a workflow has `gragas check --ci` after a step that spoils it, such as one that writes the `PATH`, `gragas init` names the step to change and prints no whole workflow.
 
+Where a project at its repository's root whose CI is GitHub Actions has no package manager, and its rulebook's source is an address, `gragas init` prints a second workflow. Once a week it runs `gragas upgrade`, which writes nothing, and it is red where a newer release is out or the source could not be read.
+
 To have a commit print the rules of the files it holds, add this line to the pre-commit hook too, above the line that runs `gragas check`, so that check's result is the hook's. It ends 0 whatever it finds, so it never stops a commit (a machine without gragas gets the shell's own error), and over the size guard it prints the first part and the command for the next.
 
 ```sh

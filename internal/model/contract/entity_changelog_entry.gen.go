@@ -9,7 +9,7 @@ type ChangelogEntry struct {
 	// Display only.
 	// Since contract 1.0.
 	Release Semver `json:"release"`
-	// Display only.
+	// Decides: whether an upgrade's plan shows the entry.
 	// Since contract 1.0.
 	Entity Text `json:"entity"`
 	// Display only.

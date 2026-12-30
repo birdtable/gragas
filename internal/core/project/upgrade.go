@@ -44,8 +44,15 @@ type GragasMove struct{ From, To string }
 type UpgradeInput struct {
 	Rulebook, From, To string
 	// Gragas is the move of the lock's gragas row, nil when it stays.
-	Gragas           *GragasMove
-	Old, New         []model.Rule
+	Gragas   *GragasMove
+	Old, New []model.Rule
+	// OldScopes and NewScopes are the scopes of the project's packages by each
+	// release's own vocabulary, none where the packages cannot be read. Decides:
+	// a rule out of scope in all of them is counted, not listed (elsewhere).
+	OldScopes, NewScopes []Scope
+	// OtherTools are the tools both releases give to other parts than the
+	// project's. Decides: a setting of one is counted, not listed (settingChanges).
+	OtherTools       []string
 	OldCode, NewCode []CheckerCode
 	Skips            []model.Skip
 	// Changelog is the changelog of release To, nil when it ships none.
@@ -86,6 +93,9 @@ type UpgradeInput struct {
 	// Say is a word as a screen may show it, by the names list. Nil gives the
 	// plan's sections no shown form.
 	Say func(string) string
+	// NoLogin is a word with each login in it hidden, which the plan holds and
+	// shows in its place. Nil hides none.
+	NoLogin func(string) string
 }
 
 // UpgradeFiles are the paths of the project's files an upgrade writes: the
@@ -164,10 +174,13 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 
 // sections are the plan's sections with each word they hold as say has it. What
 // say does to a word decides nothing: the sections and their lines are the
-// same ones, in the same order, under every say.
-func (in UpgradeInput) sections(moves []SkipMove, say func(string) string) []model.Section {
-	out := []model.Section{{Title: UpgradeChanges, Lines: in.changes(say)}}
-	if lines := in.actions(say); len(lines) > 0 {
+// same ones, in the same order, under every say. A login is hidden before say has
+// the word, since a name hidden inside one would leave the rest of it.
+func (in UpgradeInput) sections(moves []SkipMove, names func(string) string) []model.Section {
+	say := func(text string) string { return names(in.noLogin(text)) }
+	changes, left := in.changes(say)
+	out := []model.Section{{Title: UpgradeChanges, Lines: changes}}
+	if lines := in.actions(left, say); len(lines) > 0 {
 		out = append(out, model.Section{Title: UpgradeActions, Lines: lines})
 	}
 	out = append(out, model.Section{Title: UpgradeWritten, Lines: writtenLines(in, moves, say)})
@@ -194,9 +207,18 @@ func (in UpgradeInput) sections(moves []SkipMove, say func(string) string) []mod
 	return out
 }
 
+// noLogin is text as NoLogin has it.
+func (in UpgradeInput) noLogin(text string) string {
+	if in.NoLogin == nil {
+		return text
+	}
+	return in.NoLogin(text)
+}
+
 // changes are the lock's and the pin's moves, how To was chosen, what the
-// source says of it, and the rules that change.
-func (in UpgradeInput) changes(say func(string) string) []string {
+// source says of it, and the rules that change, beside the ids of the ones left
+// out (ruleChanges).
+func (in UpgradeInput) changes(say func(string) string) ([]string, unlistedRules) {
 	to := say(in.To)
 	out := []string{in.lockLine(say)}
 	if in.Chosen != "" {
@@ -221,7 +243,8 @@ func (in UpgradeInput) changes(say func(string) string) []string {
 	if in.Newer != "" {
 		out = append(out, NewerLine(say(in.Newer), to))
 	}
-	return append(out, ruleChanges(in, say)...)
+	rules, left := ruleChanges(in, say)
+	return append(out, rules...), left
 }
 
 // lockLine is the plan's first line: the release the lock moves between, or,
@@ -326,43 +349,85 @@ func (ix ruleIndex) find(id model.RuleID) *model.Rule {
 	return ix.byAlias[id]
 }
 
+// before is the rule of an older release that r was, nil for none, and the alias
+// of r it was held by, "" where it has r's own id.
+func (ix ruleIndex) before(r model.Rule) (was *model.Rule, alias model.RuleID) {
+	if was := ix.byID[r.ID]; was != nil {
+		return was, ""
+	}
+	for _, a := range r.Aliases {
+		if was := ix.byID[a]; was != nil {
+			return was, a
+		}
+	}
+	return nil, ""
+}
+
 // ruleChanges are the rules the move changes, read from the two releases'
 // own rules: each rule of To added, re-keyed, retired, replaced or with a new
-// status or strength, in To's order, then each rule of From that To holds by
-// no id and no alias.
-func ruleChanges(in UpgradeInput, say func(string) string) []string {
+// status, strength or setting (settingChanges), in To's order, then each rule of
+// From that To holds by no id and no alias. The ones that are none of the
+// project's (elsewhere) are one line with their number, and their ids are the
+// second answer; the settings of other parts' tools are one more, the last.
+func ruleChanges(in UpgradeInput, say func(string) string) ([]string, unlistedRules) {
 	old, now := indexRules(in.Old), indexRules(in.New)
 	var out []string
-	for _, r := range in.New {
-		was := old.byID[r.ID]
-		if was == nil {
-			for _, a := range r.Aliases {
-				if w := old.byID[a]; w != nil {
-					was = w
-					out = append(out, "rule "+say(string(a))+": re-keyed as "+say(string(r.ID)))
-					break
-				}
-			}
-		}
+	left, settings, ids := 0, 0, unlistedRules{}
+	add := func(was, is *model.Rule, lines []string, others int) {
 		switch {
-		case was == nil:
-			out = append(out, "rule "+say(string(r.ID))+": added")
-			continue
-		case was.Status != model.Retired && r.Status == model.Retired && r.ReplacedBy != "":
-			out = append(out, "rule "+say(string(r.ID))+": replaced by "+say(string(r.ReplacedBy)))
-		case was.Status != r.Status:
-			out = append(out, "rule "+say(string(r.ID))+": "+string(was.Status)+" to "+string(r.Status))
-		}
-		if was.Strength != r.Strength {
-			out = append(out, "rule "+say(string(r.ID))+": "+string(was.Strength)+" to "+string(r.Strength))
+		case len(lines)+others == 0:
+		case in.elsewhere(old, now, was, is):
+			left++
+			ids.add(now, was, is)
+		default:
+			settings += others
+			out = append(out, lines...)
 		}
 	}
-	for _, r := range in.Old {
+	for i := range in.New {
+		was, lines := ruleChange(old, in.New[i], say)
+		others := 0
+		if was != nil {
+			var set []string
+			set, others = in.settingChanges(*was, in.New[i], say)
+			lines = append(lines, set...)
+		}
+		add(was, &in.New[i], lines, others)
+	}
+	for i, r := range in.Old {
 		if now.find(r.ID) == nil {
-			out = append(out, "rule "+say(string(r.ID))+": gone from "+say(in.To))
+			add(&in.Old[i], nil, []string{"rule " + say(string(r.ID)) + ": gone from " + say(in.To)}, 0)
 		}
 	}
-	return out
+	if left > 0 {
+		out = append(out, elsewhereLine(left))
+	}
+	if settings > 0 {
+		out = append(out, otherToolsLine(settings))
+	}
+	return out, ids
+}
+
+// ruleChange is the rule of old that r was, nil for none, and the lines on what
+// changed in it but its settings, none where nothing did.
+func ruleChange(old ruleIndex, r model.Rule, say func(string) string) (*model.Rule, []string) {
+	var out []string
+	was, alias := old.before(r)
+	if alias != "" {
+		out = append(out, "rule "+say(string(alias))+": re-keyed as "+say(string(r.ID)))
+	}
+	switch {
+	case was == nil:
+		return nil, append(out, "rule "+say(string(r.ID))+": added")
+	case was.Status != model.Retired && r.Status == model.Retired && r.ReplacedBy != "":
+		out = append(out, "rule "+say(string(r.ID))+": replaced by "+say(string(r.ReplacedBy)))
+	case was.Status != r.Status:
+		out = append(out, "rule "+say(string(r.ID))+": "+string(was.Status)+" to "+string(r.Status))
+	}
+	if was.Strength != r.Strength {
+		out = append(out, "rule "+say(string(r.ID))+": "+string(was.Strength)+" to "+string(r.Strength))
+	}
+	return was, out
 }
 
 // SkipMove is what an upgrade makes of one skip line: re-keyed to the id To its

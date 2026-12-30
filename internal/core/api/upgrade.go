@@ -102,6 +102,10 @@ type upgrading struct {
 	// ci is what init says of the project's CI, where the lock gets its first
 	// row, names hidden.
 	ci model.ProjectWiring
+	// moved are the lines that differ between the releases, and places what the
+	// plan says of the places not named.
+	moved  AskedLines
+	places []model.Section
 	// warning says that the tag of the release the lock keeps has moved.
 	warning []model.Section
 	// notes are the notes on the placed files, for the applied run.
@@ -168,7 +172,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 			pl.Inputs = u.inputs
 			pl.Delta, pl.Sections = project.PlanUpgrade(u.in)
 			pl.Delta.Changes = append(pl.Delta.Changes, u.agents.Delta.Changes...)
-			pl.Sections = slices.Concat(pl.Sections, u.code.sections(), u.agents.Sections, u.plugins.sections(), u.onCI, []model.Section{u.row}, u.warning, u.weaker)
+			pl.Sections = slices.Concat(pl.Sections, u.code.sections(), u.agents.Sections, u.plugins.sections(), u.places, u.onCI, []model.Section{u.row}, u.warning, u.weaker)
 			if len(u.runLines.Lines) > 0 {
 				pl.Sections = append(pl.Sections, u.runLines)
 			}
@@ -185,6 +189,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	ch.closing = func() (string, string) { return cur.closing(ch.ran) }
 	ch.notes = func() []string { return cur.notes }
 	ch.ci = func() model.ProjectWiring { return cur.ci }
+	ch.moved = func() AskedLines { return cur.moved }
 	ch.asked = func() []model.WiringLine { return cur.asked }
 	ch.unanswered = func() (string, wayOn) { return firstOpen(cur.code, ask.Applies, cur.plugins) }
 	return ch, nil, nil
@@ -276,5 +281,19 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	if err := w.harnesses(ctx, got.to); err != nil {
 		return upgrading{}, err
 	}
-	return w.files(ctx, got)
+	u, err := w.files(ctx, got)
+	if err != nil {
+		return upgrading{}, err
+	}
+	if u.moved, err = w.movedLines(ctx, got, u.ci); err != nil {
+		return upgrading{}, err
+	}
+	opened, err := openedSection(got.from.book, got.to.book, l.Pin, say)
+	if err != nil {
+		return upgrading{}, fmt.Errorf("upgrade: %w", err)
+	}
+	if len(opened.Lines) > 0 {
+		u.places = []model.Section{opened}
+	}
+	return u, nil
 }

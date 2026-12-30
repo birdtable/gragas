@@ -133,8 +133,8 @@
       "omitted": [],
       "path": "handbook/keeping-a-project-current.md",
       "rules": [],
-      "source_hash": "sha256:846976cf0a48b114fac3da3147e788c8193479dcc9610646a4075084e133e755",
-      "written_hash": "sha256:846976cf0a48b114fac3da3147e788c8193479dcc9610646a4075084e133e755"
+      "source_hash": "sha256:d670ac68ac47383cbc12619ae8f88668d4a6e82260767a6eb633b0dea6421ff5",
+      "written_hash": "sha256:d670ac68ac47383cbc12619ae8f88668d4a6e82260767a6eb633b0dea6421ff5"
     },
     {
       "anchors": [
@@ -145,8 +145,8 @@
       "omitted": [],
       "path": "handbook/lines-init-prints.md",
       "rules": [],
-      "source_hash": "sha256:c823515e8e1b33086d2e6d11190bf7538e0cfbc9b59a1890ae2efae09c205703",
-      "written_hash": "sha256:c823515e8e1b33086d2e6d11190bf7538e0cfbc9b59a1890ae2efae09c205703"
+      "source_hash": "sha256:7da83585a8c72855421f4daca24fa985a054ca03230498d970f5cb7758ead004",
+      "written_hash": "sha256:7da83585a8c72855421f4daca24fa985a054ca03230498d970f5cb7758ead004"
     },
     {
       "anchors": [

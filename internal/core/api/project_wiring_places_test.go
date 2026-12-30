@@ -240,6 +240,7 @@ func TestEveryWordOfAWiringIsMasked(t *testing.T) {
 		Lines: []model.WiringLine{{
 			Tool: "quux-lint", Text: "quux", Where: "quux",
 			Place: model.WiringPlace{Unknown: "quux is a link"},
+			Was:   &model.WiringLine{Tool: "quux-lint", Text: "quux", Where: "quux", Place: model.WiringPlace{File: "quux", At: "quux"}},
 		}},
 		Files:     []model.WiringFile{{File: "a", Unknown: "quux cannot be read"}},
 		Without:   []string{"quux-a"},

@@ -361,6 +361,78 @@ The first `gragas plugin approve` puts what each plugin asks for in the run's lo
 
 On a pull request the branch's own workflow runs, so a pull request can change the lock line and the workflow together. What protects the runner is what protects a person: the plugin runs only under the grants it shows, on a runner that is thrown away. What protects main is the review before the merge: have an owner review every change to `.github/workflows/` and to `.gragas/lock.json`, and make this job a required status check of the branch. No account's state folder is touched.
 
+## A newer release, once a week
+
+This file asks once a week whether a newer release of the rulebook is out. `gragas init` prints it, as a second file, for a project at its repository's root that is on GitHub Actions, has no package manager and takes its rulebook from an address:
+
+```yaml
+name: gragas-upgrade
+# Once a week: is a newer release of the rulebook out than the one the lock
+# holds? A red run is the notice. The job writes nothing to the project and
+# approves no plugin.
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+permissions:
+  contents: read
+jobs:
+  gragas:
+    # Linux and macOS runners. The job holds no secret.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      GRAGAS_GIT: /usr/bin/git
+    steps:
+      - uses: actions/checkout@<a full commit sha>
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: install the gragas the lock names, held to the lock's sum
+        run: |
+          set -eu
+          stop() { echo "::error::$1"; exit 1; }
+          lock=.gragas/lock.json
+          command -v jq > /dev/null || stop "this runner has no jq to read $lock with"
+          case "$(uname -s)_$(uname -m)" in
+            Linux_x86_64) system=linux_amd64 ;;
+            Linux_aarch64) system=linux_arm64 ;;
+            Darwin_arm64) system=darwin_arm64 ;;
+            *) stop "gragas has no release for this kind of runner that these lines install" ;;
+          esac
+          version=$(jq -er '.gragas.version | select(test("\\A[0-9]+\\.[0-9]+\\.[0-9]+\\z"))' "$lock") ||
+            stop "$lock names no gragas release: gragas upgrade writes its row, from the release's checksums.txt named with --gragas-checksums"
+          want=$(jq -er --arg s "$system" '.gragas.sums[$s] | select(test("\\A[0-9a-f]{64}\\z"))' "$lock") ||
+            stop "$lock holds no sum of gragas for $system"
+          archive="$RUNNER_TEMP/gragas.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/birdtable/gragas/releases/download/v$version/gragas_${version}_$system.tar.gz" ||
+            stop "gragas $version could not be downloaded"
+          if command -v sha256sum > /dev/null; then got=$(sha256sum < "$archive"); else got=$(shasum -a 256 < "$archive"); fi
+          [ "${got%% *}" = "$want" ] || stop "the archive of gragas $version has another sum than $lock holds, so nothing was unpacked"
+          mkdir "$RUNNER_TEMP/gragas-release"
+          install -d -m 755 "$RUNNER_TEMP/gragas-bin"
+          tar -xzf - -C "$RUNNER_TEMP/gragas-release" < "$archive"
+          install -m 755 "$RUNNER_TEMP/gragas-release/gragas_${version}_$system/gragas" "$RUNNER_TEMP/gragas-bin/gragas"
+          echo "$RUNNER_TEMP/gragas-bin" >> "$GITHUB_PATH"
+      - name: a state folder made for this run
+        run: |
+          mkdir "$RUNNER_TEMP/gragas-state"
+          echo "XDG_STATE_HOME=$RUNNER_TEMP/gragas-state" >> "$GITHUB_ENV"
+      # Where the rulebook's source needs a login, give this step alone, in its
+      # env, a credential that reads that one repository. It is then the one
+      # secret the job holds.
+      - name: red where a newer release is out, or where the source could not be read
+        run: gragas upgrade
+```
+
+Save it as `.github/workflows/gragas-upgrade.yml` and type in the full commit sha of the checkout action. Its steps up to the last are those of the workflow above.
+
+`gragas upgrade` without `--apply` prints the plan and writes nothing to the project. The job is green where no newer release is out. It is red where one is, and the step's log holds the plan; run `gragas upgrade` on your machine to take it. It is red too where the source could not be read, and where the plan stops on something a person has to do first, such as approving a plugin: the log says which. The job approves no plugin and opens no pull request.
+
+Where the source needs a login, the last step needs a credential of its own, as for a private rulebook above: it is the one secret the job holds, it reads that one repository, it stands in the `env` of that step alone, and it leaves nothing behind: no git config and no key file.
+
+`gragas init` doesn't print the file where the project has a `package.json` or the lock file of a package manager, where the pin's source is a folder, which a runner can't reach, or where `.github/workflows/gragas-upgrade.yml` is there.
+
 ## The delegated cgroup
 
 This note is for a run held to a memory limit someone set. gragas sets no memory limit of its own: `gragas check`'s read of golangci-lint's config and a tool run at the isolated level are held to a deadline and to no memory limit unless one is set, so they ask go-proc for no bound and run on every host, a Linux host with no delegated cgroup among them. Only a run with a limit set is held to one.

@@ -58,6 +58,24 @@ func workPaths(ctx context.Context, tree port.Tree, root model.Root, open func()
 	return paths, true
 }
 
+// below is the files of j for the project in folder of the root j lists: by
+// their paths from folder too.
+func (j toJudge) below(folder string) toJudge {
+	if j.list == nil || !belowRoot(folder) {
+		return j
+	}
+	return toJudge{list: func() ([]string, bool) {
+		paths, listed := j.list()
+		out := slices.Clone(paths)
+		for _, at := range paths {
+			if rest, ok := strings.CutPrefix(at, folder+"/"); ok {
+				out = append(out, rest)
+			}
+		}
+		return out, listed
+	}}
+}
+
 // nothing is why m's tool has nothing to judge here, "" where it has, where
 // its manifest does not say what it judges, and where nothing was listed.
 func (j toJudge) nothing(m modelplugin.Tool) string {

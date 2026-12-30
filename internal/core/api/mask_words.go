@@ -195,51 +195,81 @@ func shownWiring(mask func(string) string, line string) string {
 	return line
 }
 
+// heldLogin is said in place of a line to add that holds a login: no run gives it.
+// It says may: what reads as a login can be none, such as npm:name@latest.
+const heldLogin = "(not given: it may hold a login; the line as it is stands in the manifest of its tool's plugin)"
+
+// whyNotGiven is why text, a line to add or a file made of such lines, is not given,
+// "" where it may be given as it is: a login in it, with a names list and with
+// none, or a word mask would change. A part of it hidden would be pasted broken.
+func whyNotGiven(mask func(string) string, text string) string {
+	switch {
+	case linesNoLogin(text) != text:
+		return heldLogin
+	case mask(text) != text:
+		return heldWiring
+	}
+	return ""
+}
+
 // SaidWiring is w as it may be said under mask, which says its lines too
-// (MaskWords): one read of the list holds a line back and hides the names in the rest.
+// (MaskWords): one read of the list holds a line back and hides the names in the
+// rest. A line with a login is held back, and each other word loses its login.
 func SaidWiring(mask func(string) string, w model.ProjectWiring) model.ProjectWiring {
+	say := func(text string) string { return mask(linesNoLogin(text)) }
 	w.Lines = slices.Clone(w.Lines)
-	// the files a line of which is held back or changed: none of them is given whole
-	held := map[string]bool{}
-	for i := range w.Lines {
-		if l := w.Lines[i]; shownWiring(mask, l.Text) != l.Text {
-			held[l.Place.File] = true
+	// why a line of each file is held back: no such file is given whole
+	held := map[string]string{}
+	for i, l := range w.Lines {
+		if why := whyNotGiven(mask, l.Text); why != "" && held[l.Place.File] != heldLogin {
+			held[l.Place.File] = why
 		}
-		w.Lines[i].Text = shownWiring(mask, w.Lines[i].Text)
-		// a file's name and a place in it are the project's and the plugin's words
-		if p := &w.Lines[i].Place; mask(p.File) != p.File || mask(p.At) != p.At {
-			p.File, p.At, p.Unknown = "", "", heldWiring
-		}
-		w.Lines[i].Place.Unknown = mask(w.Lines[i].Place.Unknown)
-		w.Lines[i].Where = mask(w.Lines[i].Where)
-		w.Lines[i].Tool = mask(w.Lines[i].Tool)
+		w.Lines[i] = wiringLineSaid(mask, l)
 	}
 	// a file is made of the lines as they are said; one that a line was held back from would be saved broken
 	w.Files = slices.Clone(w.Files)
 	for i := range w.Files {
-		if f := &w.Files[i]; held[f.File] || mask(f.File) != f.File || mask(f.Text) != f.Text {
-			f.File, f.Text, f.Unknown = mask(f.File), "", heldWiring
+		f := &w.Files[i]
+		if why := firstSaid(whyNotGiven(mask, f.File), firstSaid(whyNotGiven(mask, f.Text), held[f.File])); why != "" {
+			f.File, f.Text, f.Unknown = say(f.File), "", why
 		}
-		w.Files[i].Unknown = mask(w.Files[i].Unknown)
+		f.Unknown = say(f.Unknown)
 	}
-	w.From, w.Spoiled = mask(w.From), mask(w.Spoiled)
+	w.From, w.Spoiled = say(w.From), say(w.Spoiled)
 	w.NoHook = slices.Clone(w.NoHook)
 	for i := range w.NoHook {
-		w.NoHook[i].Tool, w.NoHook[i].Why = mask(w.NoHook[i].Tool), mask(w.NoHook[i].Why)
+		w.NoHook[i].Tool, w.NoHook[i].Why = say(w.NoHook[i].Tool), say(w.NoHook[i].Why)
 	}
 	for _, words := range []*[]string{&w.Without, &w.FromRules, &w.Proposed, &w.Unjudged} {
 		*words = slices.Clone(*words)
 		for i := range *words {
-			(*words)[i] = mask((*words)[i])
+			(*words)[i] = say((*words)[i])
 		}
 	}
 	w.Remove = slices.Clone(w.Remove)
 	for i := range w.Remove {
-		w.Remove[i].File, w.Remove[i].Command = mask(w.Remove[i].File), mask(w.Remove[i].Command)
+		w.Remove[i].File, w.Remove[i].Command = say(w.Remove[i].File), say(w.Remove[i].Command)
 	}
 	w.Plain = slices.Clone(w.Plain)
 	for i := range w.Plain {
-		w.Plain[i].File = mask(w.Plain[i].File)
+		w.Plain[i].File = say(w.Plain[i].File)
 	}
 	return w
+}
+
+// wiringLineSaid is l with every word of it said through mask and without a login,
+// those of the line it takes the place of too.
+func wiringLineSaid(mask func(string) string, l model.WiringLine) model.WiringLine {
+	say := func(text string) string { return mask(linesNoLogin(text)) }
+	l.Text = firstSaid(whyNotGiven(mask, l.Text), l.Text)
+	// a file's name and a place in it are the project's and the plugin's words
+	if why := firstSaid(whyNotGiven(mask, l.Place.File), whyNotGiven(mask, l.Place.At)); why != "" {
+		l.Place.File, l.Place.At, l.Place.Unknown = "", "", why
+	}
+	l.Place.Unknown, l.Where, l.Tool = say(l.Place.Unknown), say(l.Where), say(l.Tool)
+	if l.Was != nil {
+		was := wiringLineSaid(mask, *l.Was)
+		l.Was = &was
+	}
+	return l
 }

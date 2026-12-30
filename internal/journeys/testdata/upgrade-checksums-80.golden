@@ -12,8 +12,7 @@ What changes
   tag states
   .gragas/pin.json moves from release 0.9.0 to 1.0.0
   release 1.0.0 is not withdrawn, as the source's list says now
-  rule std.errors.2: should to must
-  rule std.errors.3: active to retired
+  2 rules change that do not apply in this project, and are not listed
 
 Consumer actions
   none is known: release 1.0.0 ships no changelog.json

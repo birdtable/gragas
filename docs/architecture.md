@@ -287,6 +287,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `settings.json` | a person's config folder | the settings file (11) |
 | `settings.yaml` | a person's config folder | a file gragas refuses by its name: the settings file is `settings.json` (11) |
 | `tools.json` | a person's config folder | the per-machine tools file (11) |
+| `.github/workflows/gragas-upgrade.yml` | a project | the weekly workflow `gragas init` prints, saved by a person |
 | `run.json` | a project | the account of a recorded run, in its folder under `.gragas/runs/` |
 | `record.jsonl` | a project | an output of a recorded run, in its folder under `.gragas/runs/` |
 | `.yml` | a project | an ending of ast-grep's rule files |
@@ -387,7 +388,7 @@ Three kinds of input come from a program or a repository the engine does not con
 |---|---|---|
 | a tool's output | a cell's pass or fail, an observation word | message text, the tool's docs URL |
 | a plugin's answer | the steps it asks gragas to run, each held to its grants, and the entries, findings and ranks it reports, which a cell and an observation word read | message text, the tool's docs URL |
-| a fetched release | the tag message's fingerprint, which decides whether it is accepted; the rulebook's name in its `rulebook.json`, which decides which rulebook the release is; a rule map's rulebook and each row's left, arrived and mark, which decide which map a switch reads, which rule it re-keys a waiver or baseline to, and whether it shows the rule as kept, tighter or weaker; the version of each release in its changelog, which decides which releases' entries an upgrade's plan shows | changelog prose, rule prose, remedies, translations |
+| a fetched release | the tag message's fingerprint, which decides whether it is accepted; the rulebook's name in its `rulebook.json`, which decides which rulebook the release is; a rule map's rulebook and each row's left, arrived and mark, which decide which map a switch reads, which rule it re-keys a waiver or baseline to, and whether it shows the rule as kept, tighter or weaker; the version of each release in its changelog, which decides which releases' entries an upgrade's plan shows; what each of those entries is about, its `entity`, which decides whether the plan shows the entry | changelog prose, rule prose, remedies, translations |
 
 A syntax-tree test over `link`, `proof`, `project`, `release`, `coreapi`, `contract` and `publish`, which reads every document first, fails a condition, a switch or its case, a comparison or a map key that reads a display-only field, and carries a planted read that must fail [arch.ports.19, gates.plants.1]. It type-checks each context against the contract types' export data, and fails a context that `layers.yaml` does not list, or that does not type-check. The decision is A46.
 

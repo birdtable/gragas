@@ -3,6 +3,7 @@ package project
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/ordered"
@@ -32,6 +33,9 @@ type Words struct {
 	// Workflow is the whole GitHub workflow init prints, for a project at its
 	// repository's root.
 	Workflow string
+	// UpgradeWorkflow is the whole GitHub workflow init prints beside it, which
+	// asks once a week whether a newer release is out.
+	UpgradeWorkflow string
 	// Refused says why the file was not read.
 	Refused string
 }
@@ -62,7 +66,7 @@ func ParseWords(data []byte) (Words, error) {
 		return Words{}, errors.New("it is no mapping")
 	}
 	var ws Words
-	var workflow []string
+	var workflow, shared, asks []string
 	for _, f := range []struct {
 		key  string
 		into *[]string
@@ -74,6 +78,8 @@ func ParseWords(data []byte) (Words, error) {
 		{"own_writes", &ws.OwnWrites},
 		{"program_ends", &ws.ProgramEnds},
 		{"workflow", &workflow},
+		{"shared_job", &shared},
+		{"upgrade_workflow", &asks},
 	} {
 		list := doc.List(f.key)
 		for _, item := range list {
@@ -91,5 +97,23 @@ func ParseWords(data []byte) (Words, error) {
 		return Words{}, errors.New("it gives no hook_first_line")
 	}
 	ws.Workflow = strings.Join(workflow, "\n") + "\n"
+	if ws.UpgradeWorkflow, err = upgradeWorkflow(asks, shared, workflow); err != nil {
+		return Words{}, err
+	}
 	return ws, nil
+}
+
+// upgradeWorkflow is the text of the scheduled workflow: lines, with the lines
+// of workflow from the first of shared up to the second in their place.
+func upgradeWorkflow(lines, shared, workflow []string) (string, error) {
+	const place = "{shared_job}"
+	at := slices.Index(lines, place)
+	if len(shared) != 2 || at < 0 || slices.Contains(lines[at+1:], place) {
+		return "", errors.New("it gives no upgrade_workflow with the job it shares")
+	}
+	from, to := slices.Index(workflow, shared[0]), slices.Index(workflow, shared[1])
+	if from < 0 || to < from {
+		return "", errors.New("its workflow does not hold the lines shared_job names")
+	}
+	return strings.Join(slices.Concat(lines[:at], workflow[from:to], lines[at+1:]), "\n") + "\n", nil
 }

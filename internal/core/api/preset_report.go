@@ -40,8 +40,10 @@ type PresetFileState struct {
 }
 
 // AskedLines is what preset and upgrade ask a person to add to the project's
-// own files, in their document. All but Lines is of the project's CI, given by
-// upgrade where the lock gets its first gragas row, in the words of init.
+// own files, in their document. CILines to Spoiled are of the project's CI, given
+// by upgrade where the lock gets its first gragas row, in the words of init. What
+// follows them is what differs between the two releases of an upgrade, names
+// hidden; an install line is none of it, since the plan says those.
 type AskedLines struct {
 	Lines []model.WiringLine `json:"lines"`
 	// CILines are the lines to add to the CI, none where it has them.
@@ -56,6 +58,28 @@ type AskedLines struct {
 	// Spoiled is the step to change where the line stands after a step that
 	// spoils it.
 	Spoiled string `json:"spoiled,omitempty"`
+	// From and To are the two releases.
+	From string `json:"-"`
+	To   string `json:"-"`
+	// New are the lines only the target asks for.
+	New []model.WiringLine `json:"new_lines,omitempty"`
+	// Changed are the lines both ask for, each in another form or place than the
+	// one it was.
+	Changed []model.WiringLine `json:"changed_lines,omitempty"`
+	// Gone are the lines only the held release asked for.
+	Gone []model.WiringLine `json:"gone_lines,omitempty"`
+	// CIStep is what the CI needs before check, in words, where the target is
+	// the first to need it and gragas has no line for that CI.
+	CIStep string `json:"ci_step,omitempty"`
+	// Unknown is why the held release's lines are not known, "" where they are:
+	// New then holds every line of the target.
+	Unknown string `json:"lines_unknown,omitempty"`
+}
+
+// None says that a person is asked for nothing.
+func (a AskedLines) None() bool {
+	return len(a.Lines)+len(a.CILines)+len(a.Files)+len(a.Plain)+len(a.Unjudged)+len(a.New)+len(a.Changed)+len(a.Gone) == 0 &&
+		a.Spoiled == "" && a.CIStep == ""
 }
 
 // A PresetReport is what gragas preset answers with under --json: every file

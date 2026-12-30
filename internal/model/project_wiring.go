@@ -145,6 +145,9 @@ type WiringLine struct {
 	// Optional says that the line is offered and that no check of the project
 	// reads for it.
 	Optional bool `json:"optional,omitempty"`
+	// Was is the line this one takes the place of, nil but for a line that an
+	// upgrade changes.
+	Was *WiringLine `json:"was,omitempty"`
 }
 
 // WiringSeen is one line of the wiring a check of the project read for: the

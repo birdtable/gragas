@@ -2,6 +2,7 @@ package root
 
 import (
 	"bytes"
+	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
@@ -104,6 +105,22 @@ func TestEveryKindAndTierOfTheWiringIsInTheGolden(t *testing.T) {
 	}
 }
 
+// TestAWholeFileNoLineIsAPartOfIsNoChoice: a file a line above goes into may be
+// saved whole in the line's place, and one that no line goes into is saved
+// beside them. Risk: "Or save" reads as one workflow or the other, and a
+// project loses its check. Planted failure: the two said in the same words.
+func TestAWholeFileNoLineIsAPartOfIsNoChoice(t *testing.T) {
+	t.Parallel()
+	got := wiringBlock(model.ProjectWiring{
+		Lines: []model.WiringLine{{Kind: model.WiringCI, Text: "gragas check --ci", Where: "a step", Place: model.WiringPlace{File: "a.yml"}}},
+		Files: []model.WiringFile{{File: "a.yml", Text: "a: 1\n"}, {File: "b.yml", Text: "b: 1\n"}},
+	})
+	want := []string{"Or save a.yml whole:", "  | a: 1", "Save b.yml whole too:", "  | b: 1"}
+	if at := slices.Index(got, want[0]); at < 0 || len(got) < at+len(want) || !slices.Equal(got[at:at+len(want)], want) {
+		t.Errorf("the block is %q, want it to hold %q", got, want)
+	}
+}
+
 // TestAWiringLineTheMaskWouldChangeIsNotGiven: a line to add that holds a
 // listed name keeps its label and place, and says in the text's place when it
 // comes whole, on the screen and in --json.
@@ -173,6 +190,32 @@ func TestTheWiringIsHeldAndSaidByOneReadOfTheNamesList(t *testing.T) {
 		said := j.sc.output()
 		if reads != 1 || strings.Contains(said, held) != c.holds || strings.Contains(said, "gragas <name>") || !strings.Contains(said, "Add these to the project") || !strings.Contains(said, "names any step still to add") {
 			t.Errorf("%s: %d reads:\n%s", what, reads, said)
+		}
+	}
+}
+
+// TestInitHoldsBackALineWithALogin: a line to add that holds a login is not given,
+// on the screen and in the document of --json, with a names list and with none,
+// and the lines beside it are. Risk: init prints a password a release's plugin
+// ships.
+func TestInitHoldsBackALineWithALogin(t *testing.T) {
+	t.Parallel()
+	for _, list := range []string{"", namesAt()} {
+		j := newJournal(t, nil, "check")
+		reads := 0
+		j.p.World.Owned = listAfter{j.p.World.Owned, []string{"elsewhere\n"}, &reads}
+		j.p.Config.NamesFile = list
+		s := &session{p: j.p}
+		s.holdBelow(func() model.ProjectWiring {
+			w := wiringOfTheGolden(t)
+			w.Lines = append(w.Lines, model.WiringLine{Kind: model.WiringRun, Tool: "vet", Text: "vet --from https://me:zq12pw@host.example/x", Where: "a shell"})
+			return w
+		})
+		s.sayBelow()
+		for what, said := range map[string]string{"the screen": j.sc.output(), "the document": fmt.Sprintf("%+v", s.data)} {
+			if strings.Contains(said, "zq12pw") || strings.Count(said, "it may hold a login") != 1 || !strings.Contains(said, "$(go tool vet) run") {
+				t.Errorf("list %q, %s: want the one line held back and no other:\n%s", list, what, said)
+			}
 		}
 	}
 }

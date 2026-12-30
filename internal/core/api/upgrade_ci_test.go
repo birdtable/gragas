@@ -177,7 +177,8 @@ func TestUpgradeHidesAListedNameOfTheCI(t *testing.T) {
 }
 
 // TestTheAskedLinesNameWhatIsSaidOfTheCI: the document of an upgrade gives each part
-// of it by its own name, and a run that says nothing of the CI has the lines alone.
+// of it by its own name, so too the lines its releases differ in, and a run that
+// says nothing of either has the lines alone.
 // Risk: a part is renamed and a script reads its absence as a CI that is in order.
 func TestTheAskedLinesNameWhatIsSaidOfTheCI(t *testing.T) {
 	t.Parallel()
@@ -186,6 +187,8 @@ func TestTheAskedLinesNameWhatIsSaidOfTheCI(t *testing.T) {
 		"lines": {Lines: line},
 		"ci_lines files lines plain spoiled unjudged": {Lines: line, CILines: line, Files: []model.WiringFile{{File: "a.yml"}},
 			Plain: []model.WiringPlain{{File: "a.yml", Line: 6}}, Unjudged: []string{"b.yml"}, Spoiled: "in a.yml"},
+		"changed_lines ci_step gone_lines lines lines_unknown new_lines": {Lines: line, From: "1.0.0", To: "2.0.0", New: line,
+			Changed: line, Gone: line, CIStep: "put node there", Unknown: "it could not be read"},
 	} {
 		b, err := json.Marshal(a)
 		if err != nil {

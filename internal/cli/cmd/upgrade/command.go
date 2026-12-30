@@ -57,13 +57,15 @@ unless --content-hash gives the hash its maintainer gave you. The
 files of an installed build are held to the release they are of. A
 source out of reach is not ready.
 
-The plan names the rules that change, what the release's changelog asks
-of the project for each release it moves over, the skip lines the move
-re-keys or leaves without a rule, the placed files it changes, the
-checker code that changes and the pin's own move. A placed file someone
-changed is refused by name, with the lines that would go: move it away
-or delete it and run again, or give --fresh, which shows every line
-that goes and replaces the file after a yes at a terminal.
+The plan names the rules of the project that change and says how many
+others do, what the release's changelog asks for in each release it
+moves over, with the number of actions for those other rules, the
+skip lines the move re-keys or leaves without a rule, the placed
+files it changes, the checker code that changes and the pin's own
+move. A placed file someone changed is refused by name, with the
+lines that would go: move it away or delete it and run again, or give
+--fresh, which shows every line that goes and replaces the file after
+a yes at a terminal.
 
 A check the release ships by a publisher the pin does not name asks
 first: the plan names the check, its publisher and its digest, and

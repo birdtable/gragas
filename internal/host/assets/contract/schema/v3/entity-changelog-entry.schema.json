@@ -16,7 +16,8 @@
     },
     "entity": {
       "$ref": "common.schema.json#/$defs/text",
-      "x-introduced": "1.0"
+      "x-introduced": "1.0",
+      "x-decides": "whether an upgrade's plan shows the entry"
     },
     "change": {
       "type": "string",

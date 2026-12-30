@@ -49,6 +49,8 @@ type Change struct {
 	notes func() []string
 	// ci, when set, is what the plan made last says of the project's CI.
 	ci func() model.ProjectWiring
+	// moved, when set, is the lines the plan made last changes the need of.
+	moved func() AskedLines
 	// asked, when set, is the lines the plan made last asks a person to add
 	// and says in its notes.
 	asked func() []model.WiringLine
@@ -120,6 +122,16 @@ func (c *Change) CI() model.ProjectWiring {
 		return model.ProjectWiring{}
 	}
 	return c.ci()
+}
+
+// Moved are the lines of the project's own files that the releases of an upgrade
+// differ in, by the plan made last, and none for any other change: From, To and
+// what follows them alone.
+func (c *Change) Moved() AskedLines {
+	if c.moved == nil {
+		return AskedLines{}
+	}
+	return c.moved()
 }
 
 // Asked is the lines the plan made last asks a person to add and says in its

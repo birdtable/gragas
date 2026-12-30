@@ -64,6 +64,15 @@ one text a line. docs/checks.md holds the same text. A person types the two
 places in < >.
 ```
 
+### `shared_job` and `upgrade_workflow`
+
+```text
+The whole GitHub workflow init prints beside it, one text a line, for a project
+that no package manager tells of a newer release. Its line in { } stands for the
+lines of `workflow` from the first of shared_job up to the second, so both
+workflows install gragas by one text. docs/checks.md holds the whole.
+```
+
 ## `readers.json`
 
 ### The rows

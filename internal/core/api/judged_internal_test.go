@@ -137,6 +137,31 @@ func TestCheckAsksForAHookLineOnceAWorkflowIsAdded(t *testing.T) {
 	}
 }
 
+// TestAProjectBelowTheRootJudgesByItsOwnPathsToo: the files of a repository are
+// known to a project in a folder of it by their paths from that folder too, and
+// one beside the folder by its own alone. Risk: an upgrade asks for the hook line
+// of a tool init says has nothing to judge, or leaves one out that has.
+func TestAProjectBelowTheRootJudgesByItsOwnPathsToo(t *testing.T) {
+	t.Parallel()
+	all := filesToJudge("svc/a.sh", "svcs/b.sh", "c.sh")
+	whole := []string{"svc/a.sh", "svcs/b.sh", "c.sh"}
+	for name, c := range map[string]struct {
+		folder string
+		want   []string
+	}{
+		"no folder":            {"", whole},
+		"the root's own":       {".", whole},
+		"a folder of the root": {"svc", append(slices.Clone(whole), "a.sh")},
+	} {
+		if got, listed := all.below(c.folder).list(); !listed || !slices.Equal(got, c.want) {
+			t.Errorf("%s: got %q, %v; want %q", name, got, listed, c.want)
+		}
+	}
+	if (toJudge{}).below("svc").list != nil {
+		t.Error("a list that was never opened is opened by the folder")
+	}
+}
+
 func filesToJudge(paths ...string) toJudge {
 	return toJudge{list: func() ([]string, bool) { return paths, true }}
 }

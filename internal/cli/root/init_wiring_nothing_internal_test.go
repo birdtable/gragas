@@ -103,18 +103,20 @@ func TestADocumentHoldsWhatThePlanSaysOfTheCI(t *testing.T) {
 	for name, c := range map[string]struct {
 		asked []model.WiringLine
 		ci    model.ProjectWiring
+		moved coreapi.AskedLines
 		want  any
 	}{
-		"nothing":          {},
-		"a line asked for": {asked: lines, want: coreapi.AskedLines{Lines: lines}},
-		"the CI's line":    {ci: model.ProjectWiring{Lines: lines}, want: coreapi.AskedLines{Lines: none, CILines: lines}},
-		"a file":           {ci: model.ProjectWiring{Files: files}, want: coreapi.AskedLines{Lines: none, Files: files}},
-		"a call":           {ci: model.ProjectWiring{Plain: plain}, want: coreapi.AskedLines{Lines: none, Plain: plain}},
-		"one not judged":   {ci: model.ProjectWiring{Unjudged: unjudged}, want: coreapi.AskedLines{Lines: none, Unjudged: unjudged}},
-		"a step to change": {ci: model.ProjectWiring{Spoiled: "in a.yml"}, want: coreapi.AskedLines{Lines: none, Spoiled: "in a.yml"}},
+		"nothing":            {},
+		"a line asked for":   {asked: lines, want: coreapi.AskedLines{Lines: lines}},
+		"the CI's line":      {ci: model.ProjectWiring{Lines: lines}, want: coreapi.AskedLines{Lines: none, CILines: lines}},
+		"a file":             {ci: model.ProjectWiring{Files: files}, want: coreapi.AskedLines{Lines: none, Files: files}},
+		"a call":             {ci: model.ProjectWiring{Plain: plain}, want: coreapi.AskedLines{Lines: none, Plain: plain}},
+		"one not judged":     {ci: model.ProjectWiring{Unjudged: unjudged}, want: coreapi.AskedLines{Lines: none, Unjudged: unjudged}},
+		"a step to change":   {ci: model.ProjectWiring{Spoiled: "in a.yml"}, want: coreapi.AskedLines{Lines: none, Spoiled: "in a.yml"}},
+		"a line that is new": {moved: coreapi.AskedLines{New: lines}, want: coreapi.AskedLines{Lines: none, New: lines}},
 	} {
 		s := &session{json: true}
-		if s.holdAsked(c.asked, c.ci); !reflect.DeepEqual(s.data, c.want) {
+		if s.holdAsked(c.asked, c.ci, c.moved); !reflect.DeepEqual(s.data, c.want) {
 			t.Errorf("%s: the document is %+v, want %+v", name, s.data, c.want)
 		}
 	}
