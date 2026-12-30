@@ -1044,6 +1044,7 @@
                 "scope": {
                   "type": "string",
                   "pattern": "^repository$",
+                  "maxLength": 10,
                   "description": "repository: the tool has one config for the whole repository. C23 reads the built files at the root back once for each target and compares them with the entries of all packages together. An entry any package asks for is read back with its value and options, at the strongest severity asked. Each key a folder gets and did not ask for as it is read back has its own not_done row, which names a rule, that folder and, in why, the key"
                 },
                 "severity": {
