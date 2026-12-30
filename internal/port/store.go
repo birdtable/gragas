@@ -26,6 +26,10 @@ var ErrReachesFile = errors.New("the query reaches for a file, to read it or to 
 // and says nothing of the rulebook.
 var ErrRulebookRefused = errors.New("the store refuses what it was handed")
 
+// ErrNotReady is what an error matches when this machine is not set up for what
+// was asked, and its words say what to set. It is said of no rulebook.
+var ErrNotReady = errors.New("not ready")
+
 // ErrRowUnplaced is what a refusal that matches ErrRulebookRefused matches too
 // when a constraint refused a row as one table was filled from others: it names
 // the table, and no file and no line.
