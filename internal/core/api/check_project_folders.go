@@ -121,7 +121,7 @@ func (c *placedCheck) compareFolders(ctx context.Context, tool string, pl port.P
 			return nil, false, err
 		case err != nil:
 			all = false
-			c.failedBy(tool, "the own lines of "+tool+" in "+folderOrRoot(f.dir)+" were not held to release "+c.l.Pin.Version+"'s: "+err.Error(), err)
+			c.failedBy(tool, "the own lines of "+tool+" in "+folderOrRoot(f.dir)+" were not held to release "+c.l.Pin.Version+"'s: "+err.Error(), err, rowsFolder(f.dir, len(folders), one.Packages))
 		default:
 			out = append(out, compared{own: one.Own[0].Path, files: one.Own, got: got})
 		}

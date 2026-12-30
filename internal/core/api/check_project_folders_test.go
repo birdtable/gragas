@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -39,6 +40,9 @@ type folderProject struct {
 	// load, and some folder has none.
 	lacking port.Sandbox
 	unread  bool // standin's manifest names no config, so the audit reads none
+	// both, when set, is the one package that is of a second part too, whose must
+	// rule go.errors.8 standin holds by the same entry.
+	both string
 }
 
 // folderAsk is one comparison that was asked.
@@ -78,6 +82,9 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 	maps.Copy(files, p.files)
 	for _, dir := range p.packages {
 		files[dir+"/.gragas/manifest.json"] = jsonLine("format: 1\nparts: [go]\n")
+	}
+	if p.both != "" {
+		files[p.both+"/.gragas/manifest.json"] = jsonLine("format: 1\nparts: [go, ts]\n")
 	}
 	tracked := map[string]string{}
 	for at, text := range files {
@@ -149,6 +156,9 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 			}
 			return s
 		}}
+	if p.both != "" {
+		project.tags = `, "part:ts"`
+	}
 	if !p.unbound {
 		project.bundle = func(book string) string {
 			book = boundStandin(t)(book)
@@ -158,6 +168,9 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 			if p.should {
 				book = strings.Replace(book, `"strength": "must"`, `"strength": "should"`, 1)
 			}
+			if p.both != "" {
+				book = ofSecondPart(t, book)
+			}
 			return book
 		}
 	}
@@ -166,6 +179,28 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 		t.Fatalf("the check ends %v, want %v", err, p.halt)
 	}
 	return got, asked, placedRuns
+}
+
+// ofSecondPart is book, which boundStandin made, with the part ts and a must
+// rule of it, go.errors.8, that standin holds by the entry of go.errors.9.
+func ofSecondPart(t *testing.T, book string) string {
+	t.Helper()
+	var release map[string]any
+	if err := json.Unmarshal([]byte(book), &release); err != nil {
+		t.Fatal(err)
+	}
+	doc := release["book"].(map[string]any)
+	layer := doc["structure"].(map[string]any)["layers"].([]any)[0].(map[string]any)
+	layer["parts"] = append(layer["parts"].([]any), map[string]any{"concerns": []any{}, "layer": "language", "name": "TypeScript", "order": 2, "slug": "ts"})
+	rules := doc["rules"].([]any)
+	second := maps.Clone(rules[0].(map[string]any))
+	second["id"], second["scope"] = "go.errors.8", map[string]any{"parts": []any{"ts"}}
+	doc["rules"] = append([]any{second}, rules...)
+	out, err := json.Marshal(release)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out)
 }
 
 // rowsWith are the rows of got that hold text.

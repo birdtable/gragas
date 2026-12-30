@@ -100,3 +100,25 @@ func TestAMergeBaseThatFailsBesideANestedPinEndsNotReady(t *testing.T) {
 		t.Fatalf("err = %v, want not ready saying that git failed", err)
 	}
 }
+
+// TestExplainOverAMergeBaseThatFailsEndsNotReady: explain lists the project's
+// packages, for which it asks the merge base as check does, for a rule and for a
+// path.
+// Planted failure: the error is given back as it is.
+// Risk: explain says it failed, as over a fault of its own, where git did.
+func TestExplainOverAMergeBaseThatFailsEndsNotReady(t *testing.T) {
+	t.Parallel()
+	for _, asked := range []string{untooled, "a.go"} {
+		e := explainWorld(t, map[string]string{"a.go": "package p\n", nestedPinFile: nestedPin, "x/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n")})
+		e.SeedRepo(e.root, porttest.Repo{Index: e.files})
+		// a rule asked fetches the release, which a path reads of the cache
+		if _, err := e.explain(t, "", untooled); err != nil {
+			t.Fatal(err)
+		}
+		e.ask.BaseRef = "origin/main"
+		e.ask.OpenHistory = func() (port.History, error) { return unreadBase{e.Ports().History}, nil }
+		if _, err := e.explain(t, "", asked); !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "git failed") {
+			t.Errorf("explain %s: err = %v, want not ready saying that git failed", asked, err)
+		}
+	}
+}

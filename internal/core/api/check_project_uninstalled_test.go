@@ -173,3 +173,43 @@ func TestALineNotComparedForPackagesNotInstalledNamesTheRules(t *testing.T) {
 		})
 	}
 }
+
+// notLinkedIn is a sandbox that links every dependency folder but those under
+// dir.
+type notLinkedIn struct {
+	*scriptedSandbox
+	dir string
+}
+
+func (n notLinkedIn) Prepare(ctx context.Context, p model.Prepare) (model.Scratch, error) {
+	sc, err := n.scriptedSandbox.Prepare(ctx, p)
+	if err == nil && strings.Contains(p.Resolve.Dir, n.dir) {
+		return model.Scratch{}, fmt.Errorf("refused: the folder %s to link: %w", p.Resolve.Dir, fs.ErrNotExist)
+	}
+	return sc, err
+}
+
+// TestTheRowOfOneFolderNotComparedNamesThatFoldersRules: of two packages with a
+// config each, one has no packages installed. The row of its comparison names
+// the must rules its config is held to, and that config, as the audit's does.
+// Planted failure: the row names every must rule of the tool.
+// Risk: a rule that was judged in the one package it holds in is said to be not
+// judged.
+func TestTheRowOfOneFolderNotComparedNamesThatFoldersRules(t *testing.T) {
+	t.Parallel()
+	for lacking, ends := range map[string]string{
+		"packages/a": "; install the project's packages; not judged by the config at packages/a: go.errors.8, go.errors.9",
+		"packages/b": "; install the project's packages; not judged by the config at packages/b: go.errors.9",
+	} {
+		t.Run(lacking, func(t *testing.T) {
+			t.Parallel()
+			got, asked, _ := folderProject{files: map[string]string{"packages/a/standin.yml": "a on\n", "packages/b/standin.yml": "a on\n"},
+				packages: []string{"packages/a", "packages/b"}, both: "packages/a",
+				lacking: notLinkedIn{&scriptedSandbox{level: model.Sandboxed}, lacking}}.check(t)
+			rows := rowsWith(got, "were not held to release")
+			if got.Word() != model.NotReady || len(asked) != 1 || len(rows) != 1 || rows[0].Cause != model.CauseBuild || !strings.HasSuffix(rows[0].Msg, ends) {
+				t.Errorf("check ends %q after %d comparisons with the rows %+v; all rows %+v", got.Word(), len(asked), rows, got.NotChecked)
+			}
+		})
+	}
+}

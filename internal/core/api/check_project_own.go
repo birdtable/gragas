@@ -26,18 +26,18 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 	row := "the own lines of " + tool + " were not held to release " + c.l.Pin.Version + "'s: "
 	req, own, err := c.compareRequest(ctx, tool, built, filesOf(configs))
 	if err != nil {
-		c.failedBy(tool, row+err.Error(), err)
+		c.failedBy(tool, row+err.Error(), err, nil)
 		return false, notHeld(err)
 	}
 	chosen, err := chosenPlugins(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, c.from.tested)
 	if err != nil {
-		c.failedBy(tool, row+err.Error(), err)
+		c.failedBy(tool, row+err.Error(), err, nil)
 		return false, notHeld(err)
 	}
 	pl := c.ask.Plugins.Reads.once(chosen[tool])
 	answers, all, err := c.answersOf(ctx, tool, pl, req, own, configs)
 	if err = errors.Join(err, closePresetPlugins(chosen)); err != nil {
-		c.failedBy(tool, row+err.Error(), err)
+		c.failedBy(tool, row+err.Error(), err, nil)
 		return false, notHeld(err)
 	}
 	// a folder that was not compared may hold a line nobody saw

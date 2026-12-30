@@ -29,7 +29,7 @@ func (r *projectRead) unitsFor(ctx context.Context, subject model.ExplainSubject
 	}
 	dirs, _, _, _, err := manifestDirs(ctx, r.p, repo, r.l, manifest, r.ask)
 	if err != nil {
-		return "", err
+		return "", projectNotReady(err)
 	}
 	if len(dirs) == 0 {
 		return "", nil

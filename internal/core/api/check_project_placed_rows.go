@@ -79,8 +79,9 @@ func (c *placedCheck) failed(tool, msg string) {
 // failedBy is failed for err, with the plugin cause where the plugin was not
 // run. Where the packages the tool loads are not installed, the row says what
 // the audit's says of them (auditRows): no row of the audit may stand beside
-// it, as for a tool whose plugin names no config.
-func (c *placedCheck) failedBy(tool, msg string, err error) {
+// it, as for a tool whose plugin names no config. of is the config the row is
+// of, nil for the tool as a whole.
+func (c *placedCheck) failedBy(tool, msg string, err error, of *model.ConfigAt) {
 	c.failed(tool, msg)
 	row := &c.out.NotChecked[len(c.out.NotChecked)-1]
 	if unrun, refused := audit.NotRun(err); unrun {
@@ -88,8 +89,26 @@ func (c *placedCheck) failedBy(tool, msg string, err error) {
 	}
 	if errors.Is(err, port.ErrNoPackages) {
 		_, must := c.rulesOf(tool)
-		row.Cause, row.Msg = model.CauseBuild, row.Msg+installThem("", must)
+		row.Cause, row.Msg = model.CauseBuild, row.Msg+installThem(must, of)
 	}
+}
+
+// rowsFolder is the config at dir, one of the n folders with a config of the
+// tool, as a row says it: with the rules of the packages it governs. It is nil
+// for the only folder, whose row is of the tool as a whole.
+func rowsFolder(dir string, n int, governed []plugin.BuildPackage) *model.ConfigAt {
+	if n == 1 {
+		return nil
+	}
+	out := &model.ConfigAt{Dir: dir}
+	for _, p := range governed {
+		for _, e := range p.Entries {
+			for _, id := range e.Rules {
+				out.Rules = append(out.Rules, model.RuleID(id))
+			}
+		}
+	}
+	return out
 }
 
 // differs adds the finding of a placed file, or of the settings that are merged
