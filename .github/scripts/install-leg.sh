@@ -201,14 +201,21 @@ toolpath="$(cd "$work/tools" && pwd -P)/$tool_exe"
 
 # A new, empty home, and on Windows a new, empty LOCALAPPDATA, where the approvals live
 # (docs/settings.md); no XDG folder is set, so the state folder is the new home's. The settings file
-# that names git, and golangci-lint under tool-paths for the project's root, is written below it
-# (not on Windows, where a settings file ends a run not ready); it is not state and holds no approval.
+# that names git, and golangci-lint under tool-paths for the project's root, is written below the new
+# home, on Windows below the new LOCALAPPDATA with the system's own paths and no sandbox key, since
+# Windows has no network block; it is not state and holds no approval.
 home="$work/home"
 mkdir "$home"
 export HOME="$home"
 if [ "$RUNNER_OS" = Windows ]; then
   mkdir "$work/localappdata"
   export LOCALAPPDATA="$work/localappdata"
+  mkdir "$LOCALAPPDATA/gragas"
+  # jq writes each backslash as JSON wants it. Git Bash prints git with no .exe.
+  jq -n --arg git "$(cygpath -w "$(command -v git).exe")" --arg root "$(cygpath -w "$root")" \
+    --arg row "golangci-lint@$tool_version" --arg tool "$(cygpath -w "$toolpath")" \
+    '{version: 1, programs: {git: $git}, "tool-paths": {($root): {($row): $tool}}}' > "$LOCALAPPDATA/gragas/settings.json"
+  cat "$LOCALAPPDATA/gragas/settings.json"
 else
   (umask 022 && mkdir -p "$home/.config/gragas" && printf '{\n  "version": 1,\n  "sandbox": "netblock",\n  "programs": {"git": "%s"},\n  "tool-paths": {"%s": {"%s": "%s"}}\n}\n' "$(command -v git)" "$root" "golangci-lint@$tool_version" "$toolpath" > "$home/.config/gragas/settings.json")
   cat "$home/.config/gragas/settings.json"
