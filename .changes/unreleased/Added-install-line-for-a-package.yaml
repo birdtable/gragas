@@ -1,0 +1,3 @@
+kind: Added
+body: '`init` and `preset` say the line that installs a package a built file needs and no `package.json` of the project declares. The line is printed, never run.'
+time: 2026-12-28T15:50:00Z
