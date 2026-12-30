@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -20,9 +21,13 @@ func TestAPlacedFileNoneNamesIsSaidWithTheProjectsFolder(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			got, _, err := placedProject{files: c.files, folder: "sub", manifest: atSetting(), wrap: readerOfStandin(t)}.check(t)
+			got, _, err := placedProject{files: c.files, folder: "sub", manifest: atSetting(), wrap: readerOfStandin(t), bundle: boundStandin(t)}.check(t)
 			if err != nil {
 				t.Fatal(err)
+			}
+			below := rowsWith(got, "counted right")
+			if len(below) != 1 || !strings.HasSuffix(below[0].Msg, "; not judged: go.errors.9") || !slices.Contains(got.Unread, "go.errors.9") {
+				t.Errorf("check counts %v for the rows %+v", got.Unread, below)
 			}
 			said := namedRows(got)
 			if len(said) != 1 || !strings.Contains(said[0], "in sub/standin.yml") || c.there && strings.Contains(said[0], "not there yet") {

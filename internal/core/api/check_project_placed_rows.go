@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -53,6 +54,66 @@ func (c *placedCheck) leftOut(l lackingLine) {
 	for _, id := range must {
 		if !slices.Contains(c.out.Unread, id) {
 			c.out.Unread = append(c.out.Unread, id)
+		}
+	}
+}
+
+// counted adds the row of what the project cannot end, so the exit stays: the
+// row names each must rule of tool that nothing judged, and the rule is counted
+// as not judged.
+func (c *placedCheck) counted(tool, msg string) {
+	_, all := c.rulesOf(tool)
+	must := slices.DeleteFunc(slices.Clone(all), func(id model.RuleID) bool { return c.judgedRule(tool, id) })
+	if len(must) == 0 {
+		c.unchecked(msg)
+		return
+	}
+	ids := make([]string, len(must))
+	for i, id := range must {
+		ids[i] = string(id)
+		if !slices.Contains(c.out.Unread, id) {
+			c.out.Unread = append(c.out.Unread, id)
+		}
+	}
+	c.unchecked(msg + "; not judged: " + strings.Join(ids, ", "))
+}
+
+// judgedRule says whether the judgement of the configs found an entry of tool
+// for the rule to hold, or not to hold.
+func (c *placedCheck) judgedRule(tool string, id model.RuleID) bool {
+	return slices.ContainsFunc(c.judgedEntries, func(j audit.Judged) bool {
+		return j.Tool == tool && j.Rule == string(id) && (j.Why == "" || knownNotHeld(j.Why))
+	})
+}
+
+// notHeldToRelease adds the rows of placed files that were held to no release,
+// for each tool the lock or the project keeps a placed file of. Where err says
+// the cache does not hold the release, fetching it ends that. No other cause is
+// one the project can end.
+func (c *placedCheck) notHeldToRelease(err error, kept []string, msg string) {
+	held := slices.Clone(kept)
+	if lock := c.l.Records.Lock; lock != nil {
+		for _, f := range lock.Tools {
+			held = append(held, f.Path)
+		}
+	}
+	var tools []string
+	for _, at := range held {
+		if tool := project.PlacedTool(at); tool != "" && !slices.Contains(tools, tool) {
+			if _, must := c.rulesOf(tool); len(must) > 0 {
+				tools = append(tools, tool)
+			}
+		}
+	}
+	if len(tools) == 0 {
+		c.unchecked(msg)
+	}
+	slices.Sort(tools)
+	for _, tool := range tools {
+		if errors.Is(err, port.ErrNotFetched) {
+			c.unjudgedTool(tool, msg+"; type "+project.FetchLine+" to get the release the lock holds")
+		} else {
+			c.counted(tool, msg)
 		}
 	}
 }
@@ -138,7 +199,7 @@ func (c *placedCheck) notServed(tool string, err error) bool {
 // its build asks for no line, and whose paths nobody has shown right there.
 func (c *placedCheck) unshown(tool string) {
 	if belowRoot(c.l.Folder) {
-		c.unchecked(tool + ": in a project in a folder of its repository nobody has shown yet that every path of this tool is counted right")
+		c.counted(tool, tool+": in a project in a folder of its repository nobody has shown yet that every path of this tool is counted right")
 	}
 }
 

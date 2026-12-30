@@ -143,7 +143,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 			leftOut: pinLeftOut(read.book, c.l.Folder, c.l.Pin.Skips, dateOf(c.ask.Today))}
 	}
 	if err != nil {
-		c.unchecked("the placed files were not held to release " + l.Pin.Version + ": " + err.Error())
+		c.notHeldToRelease(err, kept, "the placed files were not held to release "+l.Pin.Version+": "+err.Error())
 		return c.out, nil
 	}
 	if nothing && len(c.from.builds) == 0 {
