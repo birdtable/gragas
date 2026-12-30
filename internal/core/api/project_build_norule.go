@@ -64,7 +64,7 @@ func (o ownSettings) noteNoFile(m plugin.Tool, in projectBooked, packages []plug
 	why := "none of the release's rules for it applies here"
 	switch {
 	case anyOn(packages):
-		why = "the pin leaves out every rule of it that applies here"
+		why = "the pin leaves out every rule of it that is given an entry here"
 	case entries:
 		why = "every entry of it is off"
 	case applies:

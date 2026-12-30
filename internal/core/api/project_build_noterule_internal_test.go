@@ -138,3 +138,25 @@ func TestARuleWaitingForAPlaceOfAToolWithNoFile(t *testing.T) {
 		t.Errorf("said %q, want %q", to.notes, want)
 	}
 }
+
+// Where the pin leaves out one rule of a tool and another waits for a place,
+// the pin is not said to leave out both.
+func TestThePinIsNotSaidToLeaveOutARuleThatWaits(t *testing.T) {
+	t.Parallel()
+	bound := []model.Binding{{Tool: "standin", Target: model.TargetType(plugin.TargetSource), Key: "k"}}
+	a := model.Rule{ID: "base.a.1", Status: model.Active, Bindings: bound}
+	b := model.Rule{ID: "base.b.1", Status: model.Active, Bindings: bound}
+	in := projectBooked{book: model.Book{Rules: []model.Rule{a, b}}, units: []unit{{dir: ".", scope: project.Scope{Parts: []string{"base"}}}}}
+	m := plugin.Tool{Tool: "standin", Targets: []plugin.Target{plugin.TargetSource}}
+	// base.a.1 has an entry, and the pin leaves it out of the file
+	packages := []plugin.BuildPackage{{Entries: []plugin.BuildEntry{{}}}}
+	to := toPlace{off: map[string]bool{"standin": true}}
+	o := ownSettings{say: asIs, folder: "app"}
+	o.noteNoFile(m, in, packages, &to)
+	o.noteLeftOut(m, in, nil, dropped{waits: []link.Unnamed{{Rule: b.ID, Key: "k", Places: []string{"doors"}}}}, &to)
+	want := []string{"no file is placed for standin: the pin leaves out every rule of it that is given an entry here",
+		"standin is not given base.b.1, for a place the project hasn't named (doors): name it in the places of app/.gragas/pin.json"}
+	if !slices.Equal(to.notes, want) {
+		t.Errorf("said %q, want %q", to.notes, want)
+	}
+}

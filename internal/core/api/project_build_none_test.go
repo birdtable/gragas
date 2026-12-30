@@ -69,7 +69,7 @@ func TestAToolWithNothingOnPlacesNoFile(t *testing.T) {
 		skips, why string
 	}{
 		"no entry":            {ofServices, "", "none of the release's rules for it applies here"},
-		"every rule left out": {asItIs, `{"rule": "go.errors.1"}`, "the pin leaves out every rule of it that applies here"},
+		"every rule left out": {asItIs, `{"rule": "go.errors.1"}`, "the pin leaves out every rule of it that is given an entry here"},
 		"every entry off":     {switchedOff, "", "every entry of it is off"},
 	} {
 		t.Run(name, func(t *testing.T) {
