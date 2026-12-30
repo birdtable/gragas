@@ -189,7 +189,7 @@ func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) (out [
 
 // ownLine is line as one of the project's own.
 func (c *placedCheck) ownLine(tool string, line plugin.CompareLine) model.OwnEntry {
-	e := model.OwnEntry{File: line.File, Tool: tool, Key: line.Rule, On: true, Value: canonText(line.Theirs)}
+	e := model.OwnEntry{File: line.File, Line: line.Line, Tool: tool, Key: line.Rule, On: true, Value: canonText(line.Theirs)}
 	show := maskedShown(c.names)
 	says := ""
 	switch line.Verdict {

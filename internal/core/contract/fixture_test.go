@@ -26,6 +26,7 @@ func fixtureDocs() map[string]Kind {
 		"grid.json":               Grid,
 		"rendering-manifest.json": RenderingManifest,
 		"holds.json":              Holds,
+		"rules.json":              Rules,
 	}
 }
 
@@ -174,7 +175,6 @@ func keysOf(v canon.Value, into map[string]bool) {
 // not excused with it.
 func notInTheFixture() map[string]string {
 	return map[string]string{
-		"since":                                "no shape of v1.0 is deprecated, so no document carries a deprecation",
 		"removed_in":                           "no shape of v1.0 is deprecated, so no document carries a deprecation",
 		"preset":                               "the flattened upstream set is a rulebook data file read by coverage, not a contract document; upstream_test.go holds its example",
 		"sets":                                 "the flattened upstream set is a rulebook data file read by coverage, not a contract document; upstream_test.go holds its example",

@@ -525,6 +525,14 @@ type ProjectCheck struct {
 	// Holds is how far the project holds its rules, as this check found it;
 	// nil when not every tool's plugin could be asked.
 	Holds *HoldsRecord `json:"-"`
+	// Listed is each rule once with its state, as Holds counts them; nil where
+	// Holds is.
+	Listed []ListedRule `json:"-"`
+	// PinRulebook and PinVersion are the pin the list was made under.
+	PinRulebook string `json:"-"`
+	PinVersion  string `json:"-"`
+	// ListedSince is what Listed is narrowed to; nil for the whole list.
+	ListedSince *ListedSince `json:"-"`
 }
 
 // NotInstalled is a check that found nothing of the release where the project
@@ -573,6 +581,8 @@ const (
 type OwnEntry struct {
 	// File is the project's settings file, by its path from the root.
 	File string `json:"file"`
+	// Line is the line of the file the entry stands on.
+	Line int    `json:"-"`
 	Tool string `json:"tool"`
 	// Key is the entry's key as the tool's plugin gives it.
 	Key  string  `json:"key"`

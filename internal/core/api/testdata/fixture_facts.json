@@ -1,7 +1,7 @@
 {
-  "contract": "3.2",
+  "contract": "3.3",
   "versions": {
-    "contract": "3.2",
+    "contract": "3.3",
     "engine": "0.1.0"
   },
   "release": {
@@ -19,7 +19,7 @@
         "publisher": "alex"
       }
     ],
-    "contract": "3.2",
+    "contract": "3.3",
     "date": "2026-11-07",
     "format": 3,
     "health": {

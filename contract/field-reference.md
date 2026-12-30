@@ -113,6 +113,32 @@ Holds: [entity-proposal](#entity-proposal).
 | renderings[].source_hash | digest | 2.0 | required | the digest of what the file was made from: its rows, or for the navigation file and the rows file their own bytes ([shown](fixture/rendering-manifest.json)) |
 | renderings[].written_hash | digest | 2.0 | required | the digest of the page's bytes ([shown](fixture/rendering-manifest.json)) |
 
+## document-rules
+
+| Field | Type | Since | Default | Derivation |
+|---|---|---|---|---|
+| contract | contract | 3.3 | required | the version of the contract the document is written in ([shown](fixture/rules.json)) |
+| pin | object | 3.3 | required | the pin the list was made under ([shown](fixture/rules.json)) |
+| pin.rulebook | text | 3.3 | required | the pinned rulebook ([shown](fixture/rules.json)) |
+| pin.version | textOrEmpty | 3.3 | required | the pinned version; empty where the pin follows a folder ([shown](fixture/rules.json)) |
+| rules | array | 3.3 | required | each rule once, by id ([shown](fixture/rules.json)) |
+| rules[].differences | array | 3.3 | required | the project's own lines about the rule ([shown](fixture/rules.json)) |
+| rules[].differences[].approved_by | textOrEmpty | 3.3 | required | who agreed to it ([shown](fixture/rules.json)) |
+| rules[].differences[].kind | enum | 3.3 | required | how the project differs ([shown](fixture/rules.json)) |
+| rules[].differences[].owner | textOrEmpty | 3.3 | required | who owns the difference ([shown](fixture/rules.json)) |
+| rules[].differences[].path | text | 3.3 | required | the folder it covers, or the file an own line stands in ([shown](fixture/rules.json)) |
+| rules[].differences[].reason | textOrEmpty | 3.3 | required | why the project differs ([shown](fixture/rules.json)) |
+| rules[].differences[].until | textOrEmpty | 3.3 | required | the last day it stands ([shown](fixture/rules.json)) |
+| rules[].from | text | 3.3 | required | the rulebook the rule is taken from ([shown](fixture/rules.json)) |
+| rules[].partial | boolean | 3.3 | required | whether the checks that hold it miss a part ([shown](fixture/rules.json)) |
+| rules[].rule | id | 3.3 | required | the rule's id ([shown](fixture/rules.json)) |
+| rules[].state |  | 3.3 | `null` | how the rule is checked here ([shown](fixture/rules.json)) |
+| rules[].status | status | 3.3 | required | the rule's status in the release ([shown](fixture/rules.json)) |
+| rules[].strength | strength | 3.3 | required | how strongly the rule binds ([shown](fixture/rules.json)) |
+| rules[].was |  | 3.3 | `null` | how the rule stood at the ref; null for a rule the release there did not hold, and not written in the whole list ([shown](fixture/rules.json)) |
+| rules[].why | textOrEmpty | 3.3 | required | why a reader alone judges it or nothing checks it ([shown](fixture/rules.json)) |
+| since |  | 3.3 | required | the ref the list is narrowed to and the commit it names; null for the whole list ([shown](fixture/rules.json)) |
+
 ## document-sarif
 
 | Field | Type | Since | Default | Derivation |

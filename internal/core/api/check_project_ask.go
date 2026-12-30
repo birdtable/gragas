@@ -9,6 +9,8 @@ import (
 // the program's answers the read needs, the clock, and the names list's path.
 // Nothing in it is read from the repository.
 type ProjectAsk struct {
+	// Since is the ref the list of rules compares with, "" for none.
+	Since string
 	// Publishers are the publishers PublishersIn gives a yes to.
 	Publishers []string
 	Readers    Readers

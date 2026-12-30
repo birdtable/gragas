@@ -43,6 +43,7 @@ const contractModules = [
   "document-plan.gen",
   "document-proposal.gen",
   "document-rendering-manifest.gen",
+  "document-rules.gen",
   "document-sarif.gen",
   "documents",
   "entity-binding.gen",

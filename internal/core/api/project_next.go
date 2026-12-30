@@ -65,6 +65,9 @@ func ProjectNext(err error, again string, line func([]string) (string, error)) s
 	if pn, ok := errors.AsType[*project.PinNotReady](err); ok {
 		return fmt.Sprintf("install a gragas that reads pin format %d", pn.Found)
 	}
+	if ref, ok := errors.AsType[*RefReleaseNotHeld](err); ok {
+		return ref.Advice()
+	}
 	if nr, ok := errors.AsType[*project.NotReady](err); ok {
 		return nr.Next
 	}

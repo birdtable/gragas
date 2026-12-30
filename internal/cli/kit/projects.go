@@ -12,6 +12,8 @@ type CheckRun struct {
 	At model.RunPoint
 	// CI is --ci: a release that is not installed fails the run.
 	CI bool
+	// Since is --since: the ref the list compares with, "" for none.
+	Since string
 }
 
 // Projects are the operations of check in a project, each one operation of

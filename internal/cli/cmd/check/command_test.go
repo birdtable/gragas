@@ -112,6 +112,34 @@ func TestAFolderWithNoOneRulebookAndNoPinIsRefused(t *testing.T) {
 	}
 }
 
+// TestAListAskedForWronglyIsAUsageErrorAndChecksNothing: --since without
+// --list, and --list with --sarif, end on usage with what is wrong; --list
+// alone and with --since run the check. Risk: a comparison asked for that the
+// run leaves out without a word.
+func TestAListAskedForWronglyIsAUsageErrorAndChecksNothing(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		args  []string
+		sarif bool
+		wrong string
+	}{
+		{[]string{"--since", "HEAD"}, false, "--since is used with --list"},
+		{[]string{"--since", "HEAD"}, true, "--since is used with --list"},
+		{[]string{"--list"}, true, "--list has no --sarif form"},
+		{[]string{"--list", "--since", "HEAD"}, true, "--list has no --sarif form"},
+		{[]string{"--list"}, false, ""},
+		{[]string{"--list", "--since", "HEAD"}, false, ""},
+	} {
+		s := newInBook()
+		s.pinned, s.sarif = true, c.sarif
+		runCheck(t, s, c.args...)
+		e := *s.ended
+		if *s.projectAsked != (c.wrong == "") || (e.Word == model.Usage) != (c.wrong != "") || c.wrong != "" && e.What != c.wrong {
+			t.Errorf("%q, SARIF %t: project asked %t, ended %+v; want %q", c.args, c.sarif, *s.projectAsked, e, c.wrong)
+		}
+	}
+}
+
 // TestCheckHasNoDashC: the folder check reads is the working folder; -C was
 // the old check's, and is unknown.
 func TestCheckHasNoDashC(t *testing.T) {

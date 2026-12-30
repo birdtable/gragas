@@ -12,11 +12,11 @@ import (
 	testenv "github.com/birdtable/go-testkit"
 )
 
-// standinAdded puts the standin plugin, which says its config is standin.conf,
-// into a folder of dir, and adds and approves it there.
-func standinAdded(t *testing.T, dir string, env map[string]string) {
+// standinProviding adds and approves the standin, built here, answering the
+// ops named.
+func standinProviding(t *testing.T, dir string, env map[string]string, provides string) {
 	t.Helper()
-	standinApproved(t, dir, env, `"provides": ["entries", "build"], "delivery": "none", "extends": false, "warning": false, "code_configs": [], "config": {"files": ["standin.conf"]}, "build": {"requires": [], "names": ["standin.conf"], "inputs": [], "mark": true, "own": "project.conf"}`)
+	standinApproved(t, dir, env, `"provides": [`+provides+`], "delivery": "none", "extends": false, "warning": false, "code_configs": [], "config": {"files": ["standin.conf"]}, "build": {"requires": [], "names": ["standin.conf"], "inputs": [], "mark": true, "own": "project.conf"}`)
 }
 
 // standinApproved is standinAdded with the manifest members that say what the
@@ -44,6 +44,11 @@ func standinApproved(t *testing.T, dir string, env map[string]string, does strin
 // installs the standin in the book, so that the release holds its preset.
 func standinBound(t *testing.T, s builtSource) {
 	t.Helper()
+	standinBoundProviding(t, s, `"entries", "build"`)
+}
+
+func standinBoundProviding(t *testing.T, s builtSource, provides string) {
+	t.Helper()
 	const (
 		errs  = "core/base/rules/errors.jsonl"
 		tools = "tools.jsonl"
@@ -54,7 +59,7 @@ func standinBound(t *testing.T, s builtSource) {
 		`{"description":"standin","hand_written_presets":false,"tool_id":"standin"}`+"\n"+task, 1))
 	write(t, s.book, errs, replaced(t, read(t, s.book, errs), bound,
 		`{"tool":"standin","target":"source","entry":"errcheck","severity":"error","rung":2,"run_point":"push"},`+bound, 1))
-	standinAdded(t, s.book, s.env)
+	standinProviding(t, s.book, s.env, provides)
 	commitAll(t, s.book, s.env)
 }
 
@@ -66,6 +71,28 @@ func standinBound(t *testing.T, s builtSource) {
 func TestCheckJudgesAConfigByItsPluginAgainstTheReleasesPreset(t *testing.T) {
 	t.Parallel()
 	dir, env := builtProject(t, standinBound)
+	if !standinRuns(t, dir, env) {
+		ends(t, "with no block", run(t, dir, env, "check"), 4, "standin rules were not checked")
+		return
+	}
+	for _, c := range []struct {
+		name, config string
+		code         int
+		wants        []string
+	}{
+		{"held, with more of its own", "errcheck error\nown\n", 0, []string{"done"}},
+		{"weaker", "errcheck info\n", 1, []string{"base.errors.1", "errcheck"}},
+		{"gone", "own\n", 1, []string{"base.errors.1", "errcheck"}},
+	} {
+		filestest.WriteFile(t, filepath.Join(dir, "standin.conf"), []byte(c.config))
+		ends(t, c.name, run(t, dir, env, "check"), c.code, c.wants...)
+	}
+}
+
+// standinRuns sets up what check needs to read a config by the standin, and
+// says false where the system has no network block to give.
+func standinRuns(t *testing.T, dir string, env map[string]string) bool {
+	t.Helper()
 	// check reads a config by its plugin only behind the network block, which
 	// the settings turn on and a host may not give.
 	// The program that says its version lies outside the project, where the
@@ -85,22 +112,10 @@ func TestCheckJudgesAConfigByItsPluginAgainstTheReleasesPreset(t *testing.T) {
 		if !errors.Is(err, sandbox.ErrNoSystem) {
 			t.Fatalf("sandbox.Check: %v, want a block, or a system that has none", err)
 		}
-		ends(t, "with no block", run(t, dir, env, "check"), 4, "standin rules were not checked")
-		return
+		return false
 	}
 	if !block.Network {
 		t.Fatalf("sandbox.Check: a block that leaves the network, %+v", block)
 	}
-	for _, c := range []struct {
-		name, config string
-		code         int
-		wants        []string
-	}{
-		{"held, with more of its own", "errcheck error\nown\n", 0, []string{"done"}},
-		{"weaker", "errcheck info\n", 1, []string{"base.errors.1", "errcheck"}},
-		{"gone", "own\n", 1, []string{"base.errors.1", "errcheck"}},
-	} {
-		filestest.WriteFile(t, filepath.Join(dir, "standin.conf"), []byte(c.config))
-		ends(t, c.name, run(t, dir, env, "check"), c.code, c.wants...)
-	}
+	return true
 }

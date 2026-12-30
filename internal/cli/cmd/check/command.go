@@ -70,7 +70,13 @@ first and does not fail; with --ci, which a CI job types, it
 fails. Where no rule was checked and a workflow runs gragas
 check without --ci, or can't be read, it is not ready.
 An installed copy that is not the release's fails
-either way. --sarif writes every finding as one SARIF document.`
+either way. --sarif writes every finding as one SARIF document.
+
+In a project --list names each rule once and --list --json
+writes that list as one JSON document; --since REF compares
+the lines of the pin alone, not those of a linter's config.
+A listed rule is waiting where nothing holds it since the
+pin names no place it needs.`
 
 // elsewhereLong is what the help says of any other folder, and the examples.
 const elsewhereLong = `
@@ -123,6 +129,12 @@ func New(s kit.Session) *cobra.Command {
 			if ran, err := inProject(cmd, s); ran {
 				return err
 			}
+			if cmd.Flags().Changed(sinceFlag) {
+				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: "--since is for a project: this folder is not one"}))
+			}
+			if list, err := cmd.Flags().GetBool(listFlag); err == nil && list {
+				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: "--list is for a project: this folder is not one"}))
+			}
 			r, ref, err := s.CheckRulebook(cmd.Context())
 			if errors.Is(err, coreapi.ErrOldForm) {
 				return s.Exit(s.End(kit.OldForm(err)))
@@ -135,6 +147,8 @@ func New(s kit.Session) *cobra.Command {
 	}
 	c.Flags().String(runPointFlag, "", kit.RunPointUsage())
 	c.Flags().Bool(ciFlag, false, "fail where the release is not installed, as a CI job has to")
+	c.Flags().Bool(listFlag, false, "list each rule of a project once, with how it is checked")
+	c.Flags().String(sinceFlag, "", "with --list, list only the rules that stand otherwise than at this ref")
 	return c
 }
 
@@ -183,11 +197,12 @@ func inProject(cmd *cobra.Command, s kit.Session) (bool, error) {
 		return false, nil
 	}
 	run, err := runOf(cmd)
-	if err != nil {
-		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: err.Error()})) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+	list := listAsked(cmd)
+	if wrong := misasked(run, err, list, s.SARIF()); wrong != "" {
+		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: wrong})) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 	}
 	p, ref, err := s.CheckProject(ctx, run)
-	return true, s.Exit(runProject(s, p, ref, err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+	return true, s.Exit(runProject(s, p, ref, err, list)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 }
 
 // failed ends the run on a working folder that could not be asked.
@@ -280,4 +295,24 @@ func withFix(f model.Finding) string {
 		return f.Msg
 	}
 	return f.Msg + " Fix: " + f.Fix
+}
+
+// misasked is what is wrong with how the run was asked, "" for nothing: err is
+// the flags' own.
+func misasked(run kit.CheckRun, err error, list, sarif bool) string {
+	switch {
+	case err != nil:
+		return err.Error()
+	case run.Since != "" && !list:
+		return "--since is used with --list"
+	case list && sarif:
+		return "--list has no --sarif form"
+	}
+	return ""
+}
+
+// listAsked is whether --list is set.
+func listAsked(cmd *cobra.Command) bool {
+	list, err := cmd.Flags().GetBool(listFlag)
+	return err == nil && list
 }

@@ -1,0 +1,9 @@
+$ gragas check --list
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  go.errors.1 (must, active): checked
+
+  done       0 findings, 0 exempt, 8 not checked, 0 not judged, 1 MUST rule not
+  known to run in CI
+--- stderr

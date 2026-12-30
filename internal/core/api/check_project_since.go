@@ -1,0 +1,128 @@
+package coreapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// RefReleaseNotHeld is a ref whose lock names a release this machine does not
+// hold. It ends on advice, Advice, since the folder to fetch it in is the
+// person's choice.
+type RefReleaseNotHeld struct{ Ref, Version, Rulebook string }
+
+func (e *RefReleaseNotHeld) Error() string {
+	return fmt.Sprintf("release %s of %s, which the lock at %s names, is not in the releases cache", e.Version, e.Rulebook, e.Ref)
+}
+
+// Unwrap says the run is not ready, and nothing of the loader's own error,
+// whose line would fetch the release of the working tree.
+func (e *RefReleaseNotHeld) Unwrap() error { return ErrNotReady }
+
+// Advice is how the ref's release is brought.
+func (e *RefReleaseNotHeld) Advice() string {
+	return fmt.Sprintf("open %s in a folder of its own with git worktree add, and run %s there", e.Ref, project.FetchLine)
+}
+
+// standingsAt is how each rule stood at the commit ref names, by that
+// commit's pin and lock and the release they name: no tool is run, and nothing
+// is fetched. A ref whose release is not held here is ErrNotReady, with no
+// shorter list.
+func standingsAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, from holdsFrom, ref string) (map[model.RuleID]model.RuleStanding, string, error) {
+	fail := func(what string, err error) (map[model.RuleID]model.RuleStanding, string, error) {
+		// err is said and not wrapped: its next line would be about the file
+		// of the working tree, not the one at the ref
+		return nil, "", fmt.Errorf("%w: %s at %s: %s", ErrNotReady, what, from.mask(ref), from.mask(err.Error()))
+	}
+	if ask.OpenHistory == nil {
+		return nil, "", fmt.Errorf("%w: this build reads no git history", ErrNotReady)
+	}
+	h, err := ask.OpenHistory()
+	if err != nil {
+		return fail("the history could not be opened", err)
+	}
+	commit, err := h.Base(ctx, l.Root, ref, ref)
+	if err != nil {
+		return fail("no commit is found", err)
+	}
+	data, err := h.Blob(ctx, l.Root, commit, l.PinPath)
+	if err != nil {
+		return fail("the pin could not be read", err)
+	}
+	then := l
+	then.Sum = model.TreeSum{}
+	then.Pin, err = project.ParsePin(p.FileNames, l.PinPath, data)
+	if err != nil {
+		return fail("the pin is refused", err)
+	}
+	lockPath := path.Join(l.Folder, project.LockPath)
+	data, err = h.Blob(ctx, l.Root, commit, lockPath)
+	if err != nil {
+		return fail("no lock beside the pin can be read, so no release is known,", err)
+	}
+	lock, err := project.ReadLockRecord(lockPath, data)
+	if err != nil {
+		return fail("the lock is refused", err)
+	}
+	then.Records.Lock = &lock
+	if then.Pin.Version == "" {
+		return nil, "", fmt.Errorf("%w: the pin at %s names a folder, whose rules of then are not held", ErrNotReady, from.mask(ref))
+	}
+	// the release is loaded as the run loads its own, bundle or source files
+	then, err = atLock(ctx, p, ask.readers(p), ask.NamesFile, then, &lock)
+	if err != nil {
+		if errors.Is(err, port.ErrNotFetched) {
+			return nil, "", &RefReleaseNotHeld{Ref: from.mask(ref), Version: lock.ReleaseVersion(), Rulebook: lock.Release}
+		}
+		return fail("the release is not read", err)
+	}
+	rep, _, err := projectBook(ctx, p, then, ask)
+	if err != nil {
+		return fail("the release is not read", err)
+	}
+	book := rep.Book
+	skips := project.SkipsByRuleID(then.Pin.Skips, book.Rules)
+	return fromOf(book, project.Standings(book.Rules, then.Pin.Parts(),
+		func(id model.RuleID) bool { return leftOutForGood(skips, id) },
+		func(id model.RuleID) []model.RuleDifference { return differencesOn(id, skips, from) })), commit, nil
+}
+
+// standingsNow is how each rule stands in the run's own release and pin.
+func standingsNow(l project.Loaded, from holdsFrom) map[model.RuleID]model.RuleStanding {
+	skips := project.SkipsByRuleID(l.Pin.Skips, from.book.Rules)
+	return fromOf(from.book, project.Standings(from.book.Rules, l.Pin.Parts(),
+		func(id model.RuleID) bool { return leftOutForGood(skips, id) },
+		func(id model.RuleID) []model.RuleDifference { return differencesOn(id, skips, from) }))
+}
+
+// fromOf names on each standing the rulebook of book its rule is taken from.
+func fromOf(book model.Book, stand map[model.RuleID]model.RuleStanding) map[model.RuleID]model.RuleStanding {
+	for id, s := range stand {
+		s.From = ruleFrom(book, id)
+		stand[id] = s
+	}
+	return stand
+}
+
+// listRules fills what check --list says: the pin, each rule once and, with
+// --since, only the rules that stand otherwise than at the ref.
+func listRules(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, from holdsFrom, out *model.ProjectCheck) error {
+	out.PinRulebook, out.PinVersion = l.Pin.Rulebook, l.Pin.Version
+	out.Listed = listedRules(l, from)
+	if ask.Since == "" {
+		return nil
+	}
+	was, commit, err := standingsAt(ctx, p, l, ask, from, ask.Since)
+	if err != nil {
+		return err
+	}
+	unasked := out.Listed == nil
+	out.Listed = project.Since(out.Listed, standingsNow(l, from), was)
+	out.ListedSince = &model.ListedSince{Ref: from.mask(ask.Since), Commit: commit, Unasked: unasked}
+	return nil
+}

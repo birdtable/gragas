@@ -44,13 +44,17 @@ func runOf(cmd *cobra.Command) (kit.CheckRun, error) {
 	if err != nil {
 		return kit.CheckRun{}, fmt.Errorf("read ci flag: %w", err)
 	}
-	return kit.CheckRun{At: at, CI: ci}, nil
+	since, err := cmd.Flags().GetString(sinceFlag)
+	if err != nil {
+		return kit.CheckRun{}, fmt.Errorf("read since flag: %w", err)
+	}
+	return kit.CheckRun{At: at, CI: ci, Since: since}, nil
 }
 
 // runProject ends check below a pin on what the core found: not ready when a
 // tool with bindings could not be asked (whatever else was found), findings
 // when one of them fails it (S40), otherwise done with the findings listed.
-func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err error) int {
+func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err error, list bool) int {
 	switch {
 	case err != nil:
 		return notReady(s, err)
@@ -75,6 +79,16 @@ func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err err
 			end.What += "; " + because
 		}
 	}
+	if s.JSON() && list {
+		if p.Listed != nil {
+			doc, err := coreapi.RulesDocument(p)
+			if err != nil {
+				return s.End(kit.Ending{Word: model.Failed, What: "the rules could not be listed: " + err.Error()})
+			}
+			s.Encoded(doc)
+		}
+		return s.End(end) // draws nothing under --json
+	}
 	if s.JSON() {
 		s.Document(coreapi.ProjectDocOf(p, word))
 		return s.End(end) // draws nothing under --json
@@ -88,6 +102,13 @@ func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err err
 		return s.End(end) // on standard error under --sarif
 	}
 	end.Lead = projectLead(p)
+	if list {
+		end.Lead = listedLead(p.Listed, narrowed(p))
+		if word == model.Findings {
+			// the list shows no finding, so the line that does is named
+			end.Next = "gragas check"
+		}
+	}
 	return s.End(end)
 }
 
@@ -269,4 +290,12 @@ func pasted(found []model.GateFinding) []model.Block {
 		}
 	}
 	return append([]model.Block{gateTable(rows)}, under...)
+}
+
+// narrowed is what the list of p is narrowed to, zero for the whole list.
+func narrowed(p model.ProjectCheck) model.ListedSince {
+	if p.ListedSince == nil {
+		return model.ListedSince{}
+	}
+	return *p.ListedSince
 }

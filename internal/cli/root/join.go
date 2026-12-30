@@ -206,6 +206,7 @@ func (k kitSession) CheckProject(ctx context.Context, run kit.CheckRun) (model.P
 		return model.ProjectCheck{}, nil, errors.New("the working folder could not be opened: it opened once and not again")
 	}
 	ask.RunPoint, ask.NeedInstall = run.At, run.CI
+	ask.Since = run.Since
 	if err := k.s.askCompiler(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}

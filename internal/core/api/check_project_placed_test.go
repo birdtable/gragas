@@ -55,6 +55,10 @@ type placedProject struct {
 	members   string              // members put in the pin, each with its comma
 	skips     string              // the lines of the pin's skip
 	locked    []string            // files of the release the lock holds beside its rulebook file, in order
+	// atRef, when set, makes the folder a repository whose tag old holds the
+	// project's files as atRef changes them.
+	atRef func(files map[string]string)
+	names string // the listed names, when the run has a list of them
 }
 
 // check runs gragas check in the project.
@@ -161,6 +165,16 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		files, start = repo, path.Join(start, c.folder)
 	}
 	w.Seed(string(l.Root), files)
+	if c.names != "" {
+		w.SeedOutside("/names", c.names)
+		a.NamesFile = "/names"
+	}
+	if c.atRef != nil {
+		then := maps.Clone(files)
+		c.atRef(then)
+		commit := strings.Repeat("a", 40)
+		w.SeedRepo(l.Root, porttest.Repo{Tags: map[string]porttest.Rev{"old": {Commit: commit, Files: then}}, Bases: map[[2]string]string{{"old", "old"}: commit}})
+	}
 	for at, target := range c.links {
 		w.Link(l.Root, at, target)
 	}

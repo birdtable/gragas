@@ -305,3 +305,28 @@ func TestOwnLinesAreListedByGroup(t *testing.T) {
 		}
 	}
 }
+
+// TestAFlagCheckCannotServeIsRefusedBeforeItRuns: --list with --sarif, and
+// --since outside a project. Risk: a run that writes and then says usage, or a
+// flag passed over, so a whole check reads as one since the ref.
+func TestAFlagCheckCannotServeIsRefusedBeforeItRuns(t *testing.T) {
+	t.Parallel()
+	sarif := inProject(model.ProjectCheck{})
+	sarif.sarif = true
+	book, both, unpinned := inProject(model.ProjectCheck{}), inProject(model.ProjectCheck{}), newInBook()
+	book.here, both.here = true, true
+	for name, c := range map[string]struct {
+		s    inBook
+		args []string
+	}{
+		"--list --sarif":                   {sarif, []string{"--list"}},
+		"--since in a rulebook":            {book, []string{"--since", "main"}},
+		"--since with no pin":              {unpinned, []string{"--since", "main"}},
+		"--list --since in a rulebook too": {both, []string{"--list", "--since", "main"}},
+	} {
+		runCheck(t, c.s, c.args...)
+		if project, rulebook := asked(c.s); project || rulebook || c.s.ended.Word != model.Usage {
+			t.Errorf("%s: reached project %t, rulebook %t, ended %q; want usage before any check", name, project, rulebook, c.s.ended.Word)
+		}
+	}
+}
