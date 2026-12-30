@@ -303,6 +303,8 @@ hash=$(grep -oE -- '--content-hash t2:[0-9a-f]{64}' <<<"$said" | grep -oE 't2:[0
 [ "$(printf '%s\n' "$hash" | grep -c .)" -eq 1 ] || fail "the first init names no one content hash"
 rows_digest=$(grep -oE -- '--content-hash t2:[0-9a-f]{64} --digest sha256:[0-9a-f]{64}' <<<"$said" | grep -oE 'sha256:[0-9a-f]{64}' || true)
 [ "$(printf '%s\n' "$rows_digest" | grep -c .)" -eq 1 ] || fail "the first init names no one digest"
+[ -z "$(grep -oE -- '--digest sha256:[0-9a-f]{64}' <<<"$said" | grep -vxF -- "--digest $rows_digest")" ] ||
+  fail "the first init names a second digest"
 # What is compared is what gets approved: the release's plugins as the tag holds them in the
 # repository init reads from. They are two plain files, byte for byte the pinned bundle's, before they
 # are approved: no other bytes are approved than the pinned ones.
