@@ -159,14 +159,7 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 // package that lacks it. That rests on no tag implying a kind: a package whose
 // manifest names no kind takes the pin's.
 func (o ownSettings) noteLeftOut(m plugin.Tool, in projectBooked, packages []plugin.BuildPackage, out dropped, to *toPlace) {
-	asked := map[model.RuleID]bool{}
-	for _, p := range packages {
-		for _, e := range p.Entries {
-			for _, id := range e.Rules {
-				asked[model.RuleID(id)] = true
-			}
-		}
-	}
+	asked := rulesAsked(packages)
 	pin := path.Join(o.folder, projectPinPath)
 	var reasons []leftFor
 	rules := map[leftFor][]model.RuleID{}
@@ -212,6 +205,19 @@ func (o ownSettings) noteLeftOut(m plugin.Tool, in projectBooked, packages []plu
 		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
 		to.lacking = append(to.lacking, said(o.say))
 	}
+}
+
+// rulesAsked are the rules that an entry of packages is for.
+func rulesAsked(packages []plugin.BuildPackage) map[model.RuleID]bool {
+	asked := map[model.RuleID]bool{}
+	for _, p := range packages {
+		for _, e := range p.Entries {
+			for _, id := range e.Rules {
+				asked[model.RuleID(id)] = true
+			}
+		}
+	}
+	return asked
 }
 
 // leftFor is a reason a rule is in no entry, with the places it waits for.

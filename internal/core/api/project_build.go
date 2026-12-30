@@ -133,18 +133,9 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err := judgeBuild(m, req.Packages, got); err != nil {
 		return failed(err)
 	}
-	// with nothing on, a plugin may answer no file to load: none is placed. That
-	// nothing is on is counted from what gragas sent, never taken from the answer.
 	left := unbuilt(m.Tool, to.files, got.Files)
-	none := len(left) > 0 && !anyOn(withoutLeftOut(req.Packages, in.leftOut)) &&
-		!slices.ContainsFunc(got.Files, func(f plugin.BuiltFile) bool { return f.Role == plugin.RoleBuilt })
-	if none {
-		if to.off == nil {
-			to.off = map[string]bool{}
-		}
-		to.off[m.Tool] = true
-		o.noteNoFile(m, in, req.Packages, to)
-	} else {
+	none := len(left) > 0 && o.placesNone(m, in, req.Packages, got.Files, to)
+	if !none {
 		o.noteNoRule(m, in, req.Packages, to)
 	}
 	o.noteLeftOut(m, in, req.Packages, out, to)
@@ -154,18 +145,10 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		return failed(&plugin.AnswerError{Path: "/files", Why: "the plugin " + m.Name + " builds no " + left[0].Name +
 			", which the release places for the tool"})
 	}
-	to.files = slices.DeleteFunc(to.files, func(f project.PlaceFile) bool { return f.Tool == m.Tool })
-	for _, f := range got.Files {
-		if f.Role == plugin.RoleBuilt {
-			to.files = append(to.files, project.PlaceFile{Tool: m.Tool, Name: f.Path, Data: []byte(f.Text), Own: own.path})
-		}
-	}
+	to.replace(m.Tool, own.path, got.Files)
 	if none {
 		// its run lines would run over a file that is not there
 		got.Lines = []plugin.AddLine{}
-		if o.none != nil {
-			o.none[m.Tool] = true
-		}
 	}
 	if err := o.servedIn(m.Tool, got.Lines); err != nil {
 		return err
@@ -186,6 +169,37 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		return failed(err)
 	}
 	return nil
+}
+
+// placesNone says whether no file is placed for m's tool, whose plugin answered
+// built, and notes it in to and o where so. With nothing on, a plugin may answer
+// no file to load. That nothing is on is counted from what gragas sent, never
+// taken from the answer.
+func (o ownSettings) placesNone(m plugin.Tool, in projectBooked, packages []plugin.BuildPackage, built []plugin.BuiltFile, to *toPlace) bool {
+	if anyOn(withoutLeftOut(packages, in.leftOut)) ||
+		slices.ContainsFunc(built, func(f plugin.BuiltFile) bool { return f.Role == plugin.RoleBuilt }) {
+		return false
+	}
+	if to.off == nil {
+		to.off = map[string]bool{}
+	}
+	to.off[m.Tool] = true
+	if o.none != nil {
+		o.none[m.Tool] = true
+	}
+	o.noteNoFile(m, in, packages, to)
+	return true
+}
+
+// replace puts the files to load among built in the place of those of tool. own
+// is the project's own file they are built from, "" for none.
+func (to *toPlace) replace(tool, own string, built []plugin.BuiltFile) {
+	to.files = slices.DeleteFunc(to.files, func(f project.PlaceFile) bool { return f.Tool == tool })
+	for _, f := range built {
+		if f.Role == plugin.RoleBuilt {
+			to.files = append(to.files, project.PlaceFile{Tool: tool, Name: f.Path, Data: []byte(f.Text), Own: own})
+		}
+	}
 }
 
 // anyOn says whether an entry of packages is on.

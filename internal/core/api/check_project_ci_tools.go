@@ -170,6 +170,16 @@ func (c ciTools) kept(tool string) []model.RuleID {
 	return mustHeldBy(c.book, c.inPlay, []string{tool}, orSkipped(noRow, c.skips, c.today))
 }
 
+// asked are the must rules of tool that CI has to run its command for: none
+// where the tool is built to no file or has nothing to judge. A line that holds
+// {table} and stands is held to its place then too.
+func (c ciTools) asked(tool string) []model.RuleID {
+	if c.off[tool] || c.judged.nothing(c.manifests[tool]) != "" {
+		return nil
+	}
+	return c.kept(tool)
+}
+
 // check adds to out, for each tool that holds a must rule in force, whether a
 // CI job runs its command. A project with no CI file gragas reads is told so
 // and not failed. A tool whose line holds {table} is held to its place besides,
@@ -185,22 +195,14 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 	unknown = append(unknown, unjudged...)
 	out = c.ofOthers(in, places, mask, out)
 	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
-		must := c.kept(tool)
-		if c.off[tool] {
-			// still looked at below where its line holds {table}
-			must = nil
-		}
+		must := c.asked(tool)
 		switch m := c.manifests[tool]; {
 		case takesTable(m):
-			// with nothing to judge no line is asked for, and one that stands is still held to its place
-			if c.judged.nothing(m) != "" {
-				must = nil
-			}
 			var open []model.RuleID
 			out, open = c.tabled(ctx, in, tabledTool{tool, m, must, places, mask}, out)
 			unknown = append(unknown, open...)
 			continue
-		case len(must) == 0 || c.judged.nothing(m) != "":
+		case len(must) == 0:
 			continue
 		}
 		command, unfilled := commandInCI(tool, c.manifests[tool], c.words, mask)

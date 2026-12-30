@@ -141,10 +141,21 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 		c.off = map[string]bool{}
 	}
 	c.hookLines(repo, hookTiers(read.book, packageScopes(ctx, p, l, ask, read.book)))
-	var halt error
-	// whether every tool's own lines were looked at: every other way out of
-	// this function leaves it unsaid
-	looked := true
+	// every other way out of this function leaves unsaid whether all was looked at
+	looked, halt := c.eachTool(ctx, repo)
+	c.namedFiles(repo)
+	c.nearConfigs(ctx)
+	c.dropped()
+	c.unread(kept, c.beside)
+	c.out.OwnCounted = looked
+	return c.out, halt
+}
+
+// eachTool holds the files placed for each tool to what its plugin builds.
+// looked says whether every tool's own lines were looked at, and halt is a
+// plugin's run this machine could not hold.
+func (c *placedCheck) eachTool(ctx context.Context, repo fs.FS) (looked bool, halt error) {
+	looked = true
 	for _, tool := range c.from.tools() {
 		if c.unheld[tool] {
 			c.unchecked("the files placed for " + tool + " were not held: the release refuses the pin's places, and rules of " + tool + " fill from places")
@@ -159,12 +170,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	}
 	// a tool built to no file has no line that runs it
 	*c.hooks = slices.DeleteFunc(*c.hooks, func(l model.WiringLine) bool { return c.off[l.Tool] })
-	c.namedFiles(repo)
-	c.nearConfigs(ctx)
-	c.dropped()
-	c.unread(kept, c.beside)
-	c.out.OwnCounted = looked
-	return c.out, halt
+	return looked, halt
 }
 
 // hookLines takes the hook line init prints for each placed tool.
