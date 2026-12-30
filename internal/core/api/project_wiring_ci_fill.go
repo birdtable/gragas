@@ -5,6 +5,7 @@ package coreapi
 
 import (
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,11 +33,12 @@ const (
 
 const projectInstallPlace = "<the install of the project's packages>"
 
-// installsByName starts a step that installs a package by its name, which
-// zizmor's audit adhoc-packages names, and says why that one audit is left out.
+// installsByName starts a step that installs packages by name, each at one exact
+// version, which zizmor's audit adhoc-packages names, and says why that one audit
+// is left out.
 const installsByName = "      # zizmor's adhoc-packages is left out here: the version named is exact, and the program\n" +
-	"      # stands outside the checkout, so that a pull request can't change what judges it. The\n" +
-	"      # packages below it are held by no lock file.\n" +
+	"      # is installed outside the checkout, where gragas looks for it. The packages below it\n" +
+	"      # are held by no lock file.\n" +
 	"      - run: | # zizmor: ignore[adhoc-packages]\n"
 
 // ciFill is what the shipped workflow is filled with.
@@ -93,6 +95,35 @@ func runStep(commands ...string) string {
 // block is commands as the lines of a step's block.
 func block(commands []string) string {
 	return "          " + strings.Join(commands, "\n          ") + "\n"
+}
+
+// installStep is the step that runs lines. It leaves the audit out only where
+// each package they name is at one exact version, so that zizmor names the rest.
+func installStep(lines []string) string {
+	for _, line := range lines {
+		if !exactPackages(line) {
+			return runStep(lines...)
+		}
+	}
+	return installsByName + block(lines)
+}
+
+// exactPackages says whether line, a manager's install, names a package and
+// each it names at one exact version.
+func exactPackages(line string) bool {
+	var words []string
+	folder := false
+	for w := range strings.FieldsSeq(line) {
+		if !folder && !strings.HasPrefix(w, "-") {
+			words = append(words, w)
+		}
+		folder = w == "--prefix"
+	}
+	// the manager and its verb, then the packages
+	return len(words) > 2 && !slices.ContainsFunc(words[2:], func(w string) bool {
+		at := strings.LastIndex(w, "@")
+		return at < 1 || !release.ExactVersion(w[at+1:])
+	})
 }
 
 // setUp is the steps that set up Go, pnpm and node.
@@ -156,7 +187,7 @@ func (c ciFill) install() string {
 	}
 	for _, lines := range [][]string{c.Global, c.Outside} {
 		if len(lines) > 0 {
-			out += installsByName + block(lines)
+			out += installStep(lines)
 		}
 	}
 	for _, tool := range c.Others {

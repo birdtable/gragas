@@ -138,13 +138,32 @@ func TestTheWorkflowInstallsEachProgramCheckAsksForAndNamesIt(t *testing.T) {
 	}
 }
 
-// TestAnInstallForTheWholeRunnerSaysWhyItIsNotAudited: a -g line gets the same
-// comment as one into a folder. Risk: a printed job its own audit refuses.
-func TestAnInstallForTheWholeRunnerSaysWhyItIsNotAudited(t *testing.T) {
+// TestOnlyAnInstallAtExactVersionsLeavesTheAuditOut: the comment stands where
+// every package of the step is at one exact version, and nowhere else. Risk: a
+// printed job that silences zizmor where it is right.
+func TestOnlyAnInstallAtExactVersionsLeavesTheAuditOut(t *testing.T) {
 	t.Parallel()
-	text := filledWorkflow(shippedWorkflow(t), ciFill{Global: []string{"npm install -g a@1.0.0"}})
-	if want := installsByName + "          npm install -g a@1.0.0\n"; !strings.Contains(text, want) {
-		t.Errorf("no %q in\n%s", want, text)
+	for line, left := range map[string]bool{
+		"npm install -g a@1.0.0":               true,
+		"pnpm add -g @s/a@1.0.0 b@2.0.0-rc.1":  true,
+		`npm install --prefix "$T/a" a@1.0.0`:  true,
+		"npm install -g a@latest":              false,
+		"npm install -g a@1":                   false,
+		"npm install -g a":                     false,
+		"npm install -g @s/a":                  false,
+		"npm install -g a@1.0.0 b":             false,
+		`npm install --prefix "$T/a" a@latest`: false,
+	} {
+		for _, fill := range []ciFill{{Global: []string{line}}, {Outside: []string{line}}} {
+			text := filledWorkflow(shippedWorkflow(t), fill)
+			want := runStep(line)
+			if left {
+				want = installsByName + block([]string{line})
+			}
+			if !strings.Contains(text, want) || strings.Contains(text, "ignore[adhoc-packages]") != left {
+				t.Errorf("%s: want %q in\n%s", line, want, text)
+			}
+		}
 	}
 }
 
