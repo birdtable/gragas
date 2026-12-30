@@ -148,6 +148,9 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 	}
 }
 
+// pinCanName is whether the project's pin can name what the rules wait for.
+func (l leftFor) pinCanName() bool { return l.why == leftForPlace || l.why == leftForKind }
+
 // noteLeftOut names each rule that applies in the project, binds m's tool and
 // is in no entry of packages, a line for each reason. check says them too.
 // A rule in any package's entries counts as held, and is not named for a
@@ -198,7 +201,7 @@ func (o ownSettings) noteLeftOut(m plugin.Tool, in projectBooked, packages []plu
 				project.SaidBy("/", pin, say) + ", as kind:<name>"
 		}
 		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
-		to.lacking = append(to.lacking, said(o.say))
+		to.lacking = append(to.lacking, lackingLine{tool: m.Tool, rules: rules[why], msg: said(o.say), ends: why.pinCanName()})
 	}
 }
 

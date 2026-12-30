@@ -48,8 +48,8 @@ func TestAFileWithNoRuleOfItsToolIsSaid(t *testing.T) {
 		in.units[0].scope = project.Scope{Parts: c.parts, Kinds: []string{"library"}}
 		var to toPlace
 		o.noteNoRule(plugin.Tool{Tool: c.tool, Targets: c.serves}, in, c.packages, &to)
-		if !slices.Equal(to.notes, c.want) || !slices.Equal(to.lacking, c.want) {
-			t.Errorf("%s: said %q, and to check %q; want %q", name, to.notes, to.lacking, c.want)
+		if !slices.Equal(to.notes, c.want) || !slices.Equal(linesOf(to.lacking), c.want) {
+			t.Errorf("%s: said %q, and to check %q; want %q", name, to.notes, linesOf(to.lacking), c.want)
 		}
 	}
 }
@@ -83,8 +83,8 @@ func TestARuleLeftOutForWantOfAKindIsSaid(t *testing.T) {
 		packages := []plugin.BuildPackage{{Entries: []plugin.BuildEntry{{Rules: c.asked}}}}
 		var to toPlace
 		ownSettings{say: asIs, folder: "app"}.noteLeftOut(m, in, packages, dropped{}, &to)
-		if !slices.Equal(to.notes, c.want) || !slices.Equal(to.lacking, c.want) {
-			t.Errorf("%s: said %q, and to check %q; want %q", name, to.notes, to.lacking, c.want)
+		if !slices.Equal(to.notes, c.want) || !slices.Equal(linesOf(to.lacking), c.want) {
+			t.Errorf("%s: said %q, and to check %q; want %q", name, to.notes, linesOf(to.lacking), c.want)
 		}
 	}
 }

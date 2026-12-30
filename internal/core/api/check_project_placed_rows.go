@@ -6,6 +6,7 @@ import (
 	"errors"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
@@ -15,6 +16,50 @@ import (
 // unchecked adds a row that names no tool, so it ends no run.
 func (c *placedCheck) unchecked(msg string) {
 	c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Msg: msg})
+}
+
+// unjudged adds a row the project can end. Where a must rule of tool stands
+// behind it, check does not know whether the rule is in force: the row names
+// the tool and the rules, ends the run "not ready" and counts them not judged.
+func (c *placedCheck) unjudged(tool string, must []model.RuleID, msg string) {
+	if len(must) == 0 {
+		c.unchecked(msg)
+		return
+	}
+	bindings, _ := c.rulesOf(tool)
+	ids := make([]string, len(must))
+	for i, id := range must {
+		ids[i] = string(id)
+		if !slices.Contains(c.out.Unread, id) {
+			c.out.Unread = append(c.out.Unread, id)
+		}
+	}
+	c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Tool: tool, Bindings: bindings, Cause: model.CausePlaced,
+		Msg: msg + "; not judged: " + strings.Join(ids, ", ")})
+}
+
+// leftOut adds the row of the rules a tool's placed file lacks. Each must rule
+// of them is counted as not judged, and where the project can have it written
+// there the run is not ready.
+func (c *placedCheck) leftOut(l lackingLine) {
+	_, all := c.rulesOf(l.tool)
+	must := slices.DeleteFunc(slices.Clone(l.rules), func(id model.RuleID) bool { return !slices.Contains(all, id) })
+	if l.ends {
+		c.unjudged(l.tool, must, l.msg)
+		return
+	}
+	c.unchecked(l.msg)
+	for _, id := range must {
+		if !slices.Contains(c.out.Unread, id) {
+			c.out.Unread = append(c.out.Unread, id)
+		}
+	}
+}
+
+// unjudgedTool is unjudged over every must rule of tool.
+func (c *placedCheck) unjudgedTool(tool, msg string) {
+	_, must := c.rulesOf(tool)
+	c.unjudged(tool, must, msg)
 }
 
 // failed adds the row of a tool whose build failed. Nothing of the project's

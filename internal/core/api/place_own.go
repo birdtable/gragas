@@ -75,7 +75,16 @@ type toPlace struct {
 	said  []project.Said
 	// lacking are the lines, of those, on rules a tool's file lacks: check says
 	// them too.
-	lacking []string
+	lacking []lackingLine
+}
+
+// lackingLine is one line on rules a tool's file lacks.
+type lackingLine struct {
+	tool  string
+	rules []model.RuleID
+	msg   string
+	// ends is whether the project can have the rules written there.
+	ends bool
 }
 
 // tools are the tools the release places files for: those it builds, and those

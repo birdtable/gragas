@@ -83,7 +83,9 @@ type RepoAudit struct {
 	Today                   string
 	// Rules say which rule each check reports under; Counting is what the
 	// count check reads of each tool (the readers table's, Countings).
-	Rules    map[string]string
+	Rules map[string]string
+	// Must names the keys of Rules that a must rule binds.
+	Must     []string
 	Counting []Counting
 	// Shipped is the pinned preset's own config files: their counted lines
 	// are the preset's, so the counts take them out of both sides. Pin is the
@@ -122,7 +124,9 @@ type RepoFindings struct {
 // repoRun is what the checks have found so far, under the rules they report
 // under, and which tracked paths there are.
 type repoRun struct {
-	rules   audit.RepoRules
+	rules audit.RepoRules
+	// must names the keys of rules a must rule binds (RepoAudit.Must).
+	must    []string
 	sets    int
 	judged  []model.FileSetRow
 	tracked map[string]bool
@@ -175,7 +179,7 @@ func CheckRepo(ctx context.Context, a RepoAudit) RepoFindings {
 }
 
 func checkRepo(ctx context.Context, a RepoAudit) repoRun {
-	out := repoRun{rules: audit.RepoRules(a.Rules), tracked: map[string]bool{}}
+	out := repoRun{rules: audit.RepoRules(a.Rules), must: a.Must, tracked: map[string]bool{}}
 	out.sets = len(a.Sets)
 	if a.NoGit {
 		out.cannotAll(model.CauseHistory, "git is not set up here, so the tracked files and the history cannot be read")
@@ -218,25 +222,23 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 
 	a.Lines.linked(a, tracked)
 	a.Lines.flagged(ctx, a, tracked)
-	takes, skipped, unread, lost := a.readTracked(tracked)
+	takes, skipped, unread, deleted, lost := a.readTracked(tracked)
 	for _, p := range skipped {
-		out.part(audit.KeyNames, p+" is larger than "+fmt.Sprint(maxRead>>20)+" MiB and was not read")
+		out.namesUnread(a, model.CauseFile, p+" is larger than "+fmt.Sprint(maxRead>>20)+" MiB and was not read")
 	}
 	more, refused := a.readTexts()
 	takes = append(takes, more...)
 	links, linksErr := a.readLinks(ctx, tracked)
 	takes = append(takes, links...)
 	if linksErr != nil {
-		out.part(audit.KeyNames, "the tracked links could not be read and were not read for names: "+linksErr.Error())
+		out.namesUnread(a, model.CauseHistory, "the tracked links could not be read and were not read for names: "+linksErr.Error())
 	}
 	if n := binaryCount(takes); n > 0 {
 		// Not checked, and never a halt: a tracked image would make every
 		// repository not ready.
 		out.part(audit.KeyNames, fmt.Sprint(n)+" files hold a NUL byte and were not read for names")
 	}
-	if unread > 0 {
-		out.part(audit.KeyNames, fmt.Sprint(unread)+" tracked files could not be read from the work tree and were not read for names")
-	}
+	out.unreadTracked(a, unread, deleted)
 	base, baseErr := a.mergeBase(ctx)
 	out.names(ctx, a, namesIn{tracked: tracked, takes: takes, refused: refused}, base, baseErr)
 	out.counts(ctx, a, takes, lost, base, baseErr)

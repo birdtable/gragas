@@ -88,9 +88,13 @@ func installedChecks(l project.Loaded, units []unit, by installedRead) (found []
 	named = append(named, unread...)
 	slices.Sort(named)
 	if len(named) > 0 {
+		fix := "install the project's packages where a package manager installs the release"
+		if len(unread) == 0 {
+			fix += "; a project that installs none has nothing to mend"
+		}
 		out = append(out, gateFinding(model.GateNoBuildInstalled, "release "+version, by.at, 0,
 			"no installed build of release "+version+" was found for "+strings.Join(named, ", ")+", so no installed file was held to the lock",
-			"install the project's packages where a package manager installs the release; a project that installs none has nothing to mend"))
+			fix))
 	}
 	return out, nil, unread, ""
 }

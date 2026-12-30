@@ -53,13 +53,13 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 		Root: l.Root, Src: readFS{src}, TasksRead: ask.tasksRead, Raced: ask.race.Raced, RaceUnread: ask.race.Unread,
 		CheckFolders: checks.CheckFolders, Uncalled: checks.Uncalled, Today: dateOf(ask.Today),
 		TaskFiles: ask.Tiers.table.Taskfiles, Tiers: tiers, Hooks: ask.Tiers.hookAndCIFiles(), FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
-		Rules: rules, Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows), ProgramEnds: ask.Readers.Words.read.ProgramEnds,
+		Rules: rules, Must: mustKeys(rep.Book, l.Pin.Parts()), Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows), ProgramEnds: ask.Readers.Words.read.ProgramEnds,
 		Shipped: shipped, Pin: l.PinPath, TOML: audit.TOML(ask.TOML),
 		Exempt: liveRowsNamed(src, dateOf(ask.Today)),
 		Sets:   sets, Folder: l.Folder, Apart: ask.apart,
 		Lines: ask.lines, Bare: ask.bare,
 	})
-	out.Unjudged = append(out.Unjudged, unjudgedKeys(rules, l.Pin.Version != "" && l.Records.Lock.ReleaseVersion() != "")...)
+	out.Unjudged = append(out.Unjudged, unjudgedKeys(rules, l.Pin.Version != "" && l.Records.Lock.ReleaseVersion() != "", mustKeys(rep.Book, l.Pin.Parts()))...)
 	for _, why := range idle {
 		out.Unjudged = append(out.Unjudged, model.NotChecked{Msg: audit.Unjudged(audit.KeyLayout, model.Shown(maskName(rep.listed(), why))).String()})
 	}
@@ -100,8 +100,8 @@ func repoJudged(ctx context.Context, open func() (port.History, error), a RepoAu
 // repository checks; with no such lock nobody judges them, so each has its row.
 // The row names the key and the rule, so the run says the rule was not checked
 // and never passes it in silence. It leaves the ending as it is, since the
-// project cannot cure it.
-func unjudgedKeys(rules map[string]string, released bool) []model.NotChecked {
+// project cannot cure it; one a must rule binds is counted as not judged.
+func unjudgedKeys(rules map[string]string, released bool, must []string) []model.NotChecked {
 	var out []model.NotChecked
 	for _, k := range slices.Sorted(maps.Keys(rules)) {
 		if released && (k == audit.KeyInstalled || k == audit.KeyPlaced) {
@@ -112,7 +112,7 @@ func unjudgedKeys(rules map[string]string, released bool) []model.NotChecked {
 			if k == audit.KeyInstalled || k == audit.KeyPlaced {
 				why = rules[k] + " binds the " + k + " key, and the project has no lock of a release"
 			}
-			out = append(out, model.NotChecked{Msg: audit.Unjudged(k, why).String()})
+			out = append(out, model.NotChecked{Msg: audit.Unjudged(k, why).String(), Counted: slices.Contains(must, k)})
 		}
 	}
 	return out
@@ -143,6 +143,22 @@ func repoRules(b model.Book, parts []string) map[string]string {
 		}
 	}
 	return RepoRulesOf(out)
+}
+
+// mustKeys is the keys of the program a must rule of the parts binds at rung 0.
+func mustKeys(b model.Book, parts []string) []string {
+	var out []string
+	for _, r := range b.Rules {
+		if part, _, _ := strings.Cut(string(r.ID), "."); r.Status != model.Active || !isMust(r) || !slices.Contains(parts, part) {
+			continue
+		}
+		for _, bd := range r.Bindings {
+			if bd.Rung == 0 && bd.Tool == audit.Program {
+				out = append(out, bd.Key)
+			}
+		}
+	}
+	return out
 }
 
 // readFS reads a whole file of an fs.FS by name, as the repository checks ask.

@@ -217,6 +217,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		unreadExempt, ok = cleared(unreadExempt, id, clears)
 		return ok
 	})
+	out.NotChecked = append(out.NotChecked, unbuiltRows(rep.Book, bs, unread, out.Unread, copies.lock.ReleaseVersion())...)
 	if lost != "" {
 		installed = append(installed, slices.DeleteFunc(unheldRules(rep.Book, bs, lost, skipped), func(f model.GateFinding) (ok bool) {
 			lostExempt, ok = cleared(lostExempt, model.RuleID(f.Rule), clears)

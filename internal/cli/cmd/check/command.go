@@ -62,7 +62,9 @@ trial, a stricter setting, a tool version outside the tested
 set, a newer rulebook release and a missing hook line. What
 was not judged has its own number. A waiver clears its rule.
 A tool with bindings that could not be asked ends it not
-ready. Where nothing of the release is installed it says so
+ready, and so does a must rule that can't be judged for a
+reason the project can end, such as packages not installed.
+Else, where nothing of the release is installed, it says so
 first and does not fail; with --ci, which a CI job types, it
 fails. Where no rule was checked and a workflow runs gragas
 check without --ci, or can't be read, it is not ready.

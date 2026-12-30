@@ -35,7 +35,7 @@ func (c *placedCheck) bytes(f project.PlaceFile) {
 	have, there, why, err := readPlaced(c.tree, c.l.Root, at)
 	switch {
 	case err != nil:
-		c.unchecked("a placed file was not checked: " + err.Error())
+		c.unjudgedTool(f.Tool, "a placed file was not checked: "+err.Error())
 	case why != "":
 		c.differs(at, "the placed file "+at+" "+why, takeRelease)
 	case !there:

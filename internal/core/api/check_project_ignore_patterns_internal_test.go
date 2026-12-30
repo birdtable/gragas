@@ -446,3 +446,32 @@ func TestWhatIsNotKnownNamesItsOwnWayOut(t *testing.T) {
 		}
 	}
 }
+
+// TestAnIgnoreFileThatCannotBeReadEndsNotReadyOverAMustRule: what such a file
+// leaves out is not known, so a must rule under it is not judged: the run ends
+// not ready, naming the rule, the file and the step. A should or a may rule
+// stays listed.
+// Planted failure: the file is only listed, and the run ends done.
+func TestAnIgnoreFileThatCannotBeReadEndsNotReadyOverAMustRule(t *testing.T) {
+	t.Parallel()
+	unread := leftOutHit{tool: "prettier", path: ".prettierignore", file: ".prettierignore", unread: "it is a link or cannot be read"}
+	for strength, want := range map[model.Strength]model.Word{model.Must: model.NotReady, model.Should: model.Done, model.May: model.Done} {
+		s := suppressions{
+			rules: []model.Rule{{ID: "sec.a.1", Strength: strength, Status: model.Active}},
+			bound: []audit.Binding{{Rule: "sec.a.1", Tool: "prettier", Key: "key-a"}},
+			today: "2026-12-24", say: func(s string) string { return s },
+		}
+		got := suppressionChecks(s, &ignoreLines{leftOut: []leftOutHit{unread}}, model.ProjectCheck{})
+		if got.Word() != want {
+			t.Errorf("%s: ends %q, want %q", strength, got.Word(), want)
+		}
+		if want != model.NotReady {
+			continue
+		}
+		rows := got.Unjudged()
+		if len(rows) != 1 || rows[0].Tool != "prettier" || !strings.Contains(rows[0].Msg, "sec.a.1") ||
+			!strings.Contains(rows[0].Msg, ".prettierignore") || !strings.Contains(rows[0].Msg, "put a plain file") {
+			t.Errorf("rows %+v, want one naming the rule, the file and the step", rows)
+		}
+	}
+}

@@ -7,7 +7,10 @@ body: >-
   and no file git tracks, the lock left out, names that file or its package;
   gragas asks for it where it cannot read them all. A call that holds neither
   name, such as one put together as it runs, is not seen. Without `--ci`,
-  `check` says so first, with exit 0, and says when no rule was checked. Where no
-  rule was checked and a CI file of the project runs `gragas check` without
-  `--ci`, or cannot be read, it is not ready, exit 4, and names the file.
+  `check` says so first, with exit 0, and says when no rule was checked. With
+  and without `--ci`, a must rule of a tool that reads its release from an
+  installed build is not judged where none is found: `check` is not ready, exit
+  4, and names the rule and the step. Where no rule was checked and a CI file of
+  the project runs `gragas check` without `--ci`, or cannot be read, it is not
+  ready, exit 4, and names the file.
 time: 2026-12-28T03:20:00.000000000Z

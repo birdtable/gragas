@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:dd4cb995e51f9af25172cd8c303785fcebcf1c45adcb9e4df718519948070f3c`
+Listing digest: `sha256:a03d3884def8b8a5f31f7fadb064c71334da04aef18503bb108e49205e56caa0`
 
-Listing sum: `6d92870b116c38ce95e74fe5f8147569f9e8143f6d435b65765d08800ab2c74c`
+Listing sum: `20620dc13b17ad3de26f79eb474caf78fc98e8df5c210d6efef8d4b58f547837`
 
 ## internal/port
 
@@ -224,7 +224,7 @@ Listing sum: `6d92870b116c38ce95e74fe5f8147569f9e8143f6d435b65765d08800ab2c74c`
 
 ## internal/model
 
-1028 exported names.
+1031 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -288,11 +288,14 @@ Listing sum: `6d92870b116c38ce95e74fe5f8147569f9e8143f6d435b65765d08800ab2c74c`
 - `CacheListing` (type) **internal**: `` struct{Schema int `json:"schema"`; Keep string `json:"keep"`; Kinds []CacheKindRow `json:"kinds"`} `` - CacheListing is the answer: one row a kind, in the order asked.
 - `CauseBase` (const) **internal**: `GateCause = "base"` - CauseBase: the merge base of HEAD and the base ref could not be found.
 - `CauseBaseCopy` (const) **internal**: `GateCause = "base-copy"` - CauseBaseCopy: a file's copy at the merge base is past the read cap and the file now holds a counted line, which cannot be told from an old one.
+- `CauseBuild` (const) **internal**: `GateCause = "installed-build"` - CauseBuild: a must rule's tool reads its release from an installed build, and none was found.
 - `CauseConfig` (const) **internal**: `GateCause = "config"` - CauseConfig: a tool config changed and what it switches off cannot be told.
 - `CauseFile` (const) **internal**: `GateCause = "file"` - CauseFile: a file that is new or changed since the merge base could not be read, or is past the read cap, so it was not counted.
+- `CauseFolders` (const) **internal**: `GateCause = "check-folders"` - CauseFolders: a must rule binds the script check, and the checks file names no folder to look in.
 - `CauseHistory` (const) **internal**: `GateCause = "history"` - CauseHistory: the repository's history could not be opened or read (no git is named, git refused, or its files could not be listed or read).
 - `CauseNamesList` (const) **internal**: `GateCause = "names-list"` - CauseNamesList: the names list that is named could not be read.
 - `CauseNoFiles` (const) **internal**: `GateCause = "no-tracked-file"` - CauseNoFiles: git tracks no file of the repository's own yet.
+- `CausePlaced` (const) **internal**: `GateCause = "placed"` - CausePlaced: whether a must rule placed for a tool is in force cannot be told.
 - `CausePlugin` (const) **internal**: `GateCause = "plugin"` - CausePlugin: a harness plugin did not render the placed agent files, or the module of a tool's plugin did not compile at its first call, so the plugin was not run.
 - `CauseText` (const) **internal**: `GateCause = "text"` - CauseText: a text the person named could not be read.
 - `CauseTool` (const) **internal**: `GateCause = "tool"` - CauseTool: a tool that has bindings could not be asked.
@@ -771,7 +774,7 @@ Listing sum: `6d92870b116c38ce95e74fe5f8147569f9e8143f6d435b65765d08800ab2c74c`
 - `NewStoredRule` (type) **internal**: `struct{Part, Concern string; Statement string; Strength Strength; Sources []string}` - NewStoredRule is the request of rule new over the store: a draft rule, the next of its concern, proposed and authored.
 - `NewTerm` (type) **internal**: `struct{Slug string; Definition string; Literal string; Files PlanFiles}` - NewTerm is the request of term new: a word the rulebook defines once.
 - `Newest` (func) **internal**: `func(versions []string) string` - Newest is the highest of versions, each major.minor.patch, by number and not by text, or "" for none: 1.10.0 is above 1.9.0.
-- `NotChecked` (type) **internal**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Left *RulesLeft `json:"left,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Next string `json:"-"`; Msg string `json:"msg"`; Refused bool `json:"-"`} `` - NotChecked is a row of the project check that says something was not judged.
+- `NotChecked` (type) **internal**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Left *RulesLeft `json:"left,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Next string `json:"-"`; Counted bool `json:"-"`; Msg string `json:"msg"`; Refused bool `json:"-"`} `` - NotChecked is a row of the project check that says something was not judged.
 - `NotInstalled` (type) **internal**: `` struct{Said string `json:"said"`; NoRule bool `json:"no_rule_checked"`; Next string `json:"next,omitempty"`} `` - NotInstalled is a check that found nothing of the release where the project should have it installed.
 - `NotRead` (type) **internal**: `` struct{Tool string `json:"tool"`; Why string `json:"why"`} `` - NotRead is a tool whose effective config could not be read, with the reason.
 - `NotReady` (const) **internal**: `Word = "not ready"` - The eight closing words.
@@ -2542,3 +2545,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `9df3c38deb4a3d482c11d4f601457566b1a0b99235fd1633f8e50f88f8586707` model gains NamePart, whether a character can be part of the name of a tool's rule, by which plugin test finds a key in the words of a not_done row. Internal.
 - step `43f5a4f0a382f65be110aedd40b06d3507246afd8a110dd81405987f39e6c1f2` model.Binding gains MembersAdd, the options of an entry under whose object a new member only adds, as the manifest of the tool's plugin says; no rulebook writes it. Internal.
 - step `41cf3284f0a782a80cde2f8598e86ac2e204526581598bdc7871731980cc4dec` model.ReviewRule gains ToolChecked and project.ReviewFile takes the groups of the rule files, so a review file marks a rule a tool checks too and parts the rules by file patterns. Internal.
+- step `b2cf86b629ab746f4c882a054f383a0f02b0d49feeddb209889bcc3584a1b0eb` model gains CauseBuild, CauseFolders and CausePlaced, why a must rule that check could not judge ends it not ready, and NotChecked gains Counted, for one that nobody in the project can have judged. Three new values of cause in check --json. Internal.

@@ -537,3 +537,38 @@ func TestCheckOfAPinnedReleaseWithNoLockIsNotReady(t *testing.T) {
 		t.Fatalf("with no lock: %v, want ErrNotReady naming the lock", err)
 	}
 }
+
+// A must rule of a tool whose installed build is not there is not judged, and
+// installing the project's packages ends that: the run is not ready. Planted
+// failure: the rule counted in the last line alone, and check done.
+func TestCheckIsNotReadyOverAMustRuleWithNoInstalledBuild(t *testing.T) {
+	t.Parallel()
+	w, l, a := installedWorld(t, true, nil)
+	book := releaseBook(testedIdentity("0.1.0"), "k")
+	withRules(book, goRules(rule("go.errors.1", "active", "lint-a", "k"), rule("go.errors.2", "active", "lint-b", "k")))
+	installedRelease(t, w, &l, &a, book)
+	pl := servedBy(w.World, l.Root, "b-lint", "1.0.0", "lint-b")
+	from := "node_modules"
+	pl.Facts.ResolveFrom = &from
+	pl.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
+	pl.Facts.Build = nil
+	pl.Facts.Provides = slices.DeleteFunc(pl.Facts.Provides, func(op plugin.Op) bool { return op == plugin.OpBuild })
+	pl.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-b", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+	pl.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
+	pl.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+		return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "k", On: true}}}, nil
+	}
+	w.SeedTool("lint-b", model.Found{Path: "/tools/lint-b", Version: "2.5.0"})
+	w.SeedStep("lint-b", plugin.Result{Kind: plugin.KindRun})
+	a.Readers.Rows = append(a.Readers.Rows, coreapi.Reader{Tool: "lint-b", Files: []string{"a.json"}, Kind: "entries"})
+	got, err := checkIn(t, w, l, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := func(n model.NotChecked) bool {
+		return n.Tool == "lint-b" && strings.HasSuffix(n.Msg, "; not judged: go.errors.2")
+	}
+	if got.Word() != model.NotReady || !slices.ContainsFunc(got.NotChecked, named) {
+		t.Errorf("check ends %q with rows %+v, unread %v, findings %+v", got.Word(), got.NotChecked, got.Unread, got.Findings)
+	}
+}

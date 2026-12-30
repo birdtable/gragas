@@ -157,7 +157,7 @@ func (c *placedCheck) eachTool(ctx context.Context, repo fs.FS) (looked bool, ha
 	looked = true
 	for _, tool := range c.from.tools() {
 		if c.unheld[tool] {
-			c.unchecked("the files placed for " + tool + " were not held: the release refuses the pin's places, and rules of " + tool + " fill from places")
+			c.unjudgedTool(tool, "the files placed for "+tool+" were not held: the release refuses the pin's places, and rules of "+tool+" fill from places")
 			looked = false
 		} else {
 			all, err := c.tool(ctx, tool)
@@ -241,7 +241,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 	c.unshown(tool)
 	c.keepBare(tool, own, one, built.files)
 	for _, line := range built.lacking {
-		c.unchecked(line)
+		c.leftOut(line)
 	}
 	// keeps is whether the project keeps a file of its own for the tool: then
 	// compare is asked, equal bytes or not, since a line may be in no placed

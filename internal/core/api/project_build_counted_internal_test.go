@@ -104,7 +104,7 @@ func TestNoRuleOfAProjectsBuildIsLostInSilence(t *testing.T) {
 					continue
 				}
 				var why []string
-				for _, line := range to.lacking {
+				for _, line := range linesOf(to.lacking) {
 					named, reason, ok := strings.Cut(strings.TrimPrefix(line, "the file placed for standin leaves out "), ", for ")
 					if !ok {
 						named, reason, ok = strings.Cut(named, ", since ")
@@ -116,7 +116,7 @@ func TestNoRuleOfAProjectsBuildIsLostInSilence(t *testing.T) {
 					}
 				}
 				if len(why) != 1 {
-					t.Errorf("%s: %s is not in the request, for %d known reasons: %q of %q", name, r.ID, len(why), why, to.lacking)
+					t.Errorf("%s: %s is not in the request, for %d known reasons: %q of %q", name, r.ID, len(why), why, linesOf(to.lacking))
 					continue
 				}
 				leftOut++

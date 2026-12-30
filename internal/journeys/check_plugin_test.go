@@ -16,12 +16,19 @@ import (
 // into a folder of dir, and adds and approves it there.
 func standinAdded(t *testing.T, dir string, env map[string]string) {
 	t.Helper()
+	standinApproved(t, dir, env, `"provides": ["entries", "build"], "delivery": "none", "extends": false, "warning": false, "code_configs": [], "config": {"files": ["standin.conf"]}, "build": {"requires": [], "names": ["standin.conf"], "inputs": [], "mark": true, "own": "project.conf"}`)
+}
+
+// standinApproved is standinAdded with the manifest members that say what the
+// plugin does.
+func standinApproved(t *testing.T, dir string, env map[string]string, does string) {
+	t.Helper()
 	module, err := os.ReadFile(pluginBuild(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "build"], "delivery": "none", "extends": false, "warning": false, "code_configs": [], "config": {"files": ["standin.conf"]}, ` +
-		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "build": {"requires": [], "names": ["standin.conf"], "inputs": [], "mark": true, "own": "project.conf"}, "wasm": "` + sha256Of(module) + `"}` + "\n"
+	manifest := `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], ` + does + `, ` +
+		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + sha256Of(module) + `"}` + "\n"
 	folder := filepath.Join("vendor", "standin", "1.0.0")
 	put(t, filepath.Join(dir, folder), map[string]string{"plugin.json": manifest, "plugin.wasm": string(module)})
 	ends(t, "plugin add", run(t, dir, env, "plugin", "add", folder, "--apply"), 0, "done")

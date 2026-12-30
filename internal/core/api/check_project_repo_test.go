@@ -260,3 +260,20 @@ func TestCheckProjectAHistoryThatCannotBeOpenedIsSaidMaskedAndEndsNotReady(t *te
 		}
 	}
 }
+
+// TestCheckProjectAMustRuleOfAScriptCheckWithNoFolderEndsNotReady: the pinned
+// book's own strength says whether a check that could not be made ends the
+// run: a must rule does, and the row names the folders to add.
+// Planted failure: check hands the repository checks no must rule.
+func TestCheckProjectAMustRuleOfAScriptCheckWithNoFolderEndsNotReady(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"Taskfile.yml": taskfileWith, "a.go": "package p\n"}
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate"), rule("go.errors.2", "active", "gragas", "uncalled-scripts")), files, "go")
+	got, err := checkIn(t, w, l, tracked(t, w, l, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows := rowSaying(got, "check_folders"); got.Word() != model.NotReady || len(rows) != 1 || rows[0].Cause != model.CauseFolders {
+		t.Errorf("ended %q with %+v, want not ready on the folders", got.Word(), got.NotChecked)
+	}
+}

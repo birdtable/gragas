@@ -23,12 +23,15 @@ func nextOrder() []nextRow {
 		{model.CauseNoFiles, "git add the project's files", "the names, the counts and the file sets are read over the files git tracks"},
 		{model.CauseBase, "fetch the base ref, or set base-ref (GRAGAS_BASE_REF) to one this clone has", "the counts are held against the merge base"},
 		{model.CausePlugin, "gragas version", "a plugin that was not run judges nothing"},
+		{model.CauseBuild, "install the project's packages", "the installed files are held to the release where they lie"},
+		{model.CausePlaced, "mend what the ending says of each placed file and its line", "a placed rule holds only where its tool loads the file"},
 		{model.CauseTool, "gragas tools", "the tool rows are judged by the tools themselves"},
 		{model.CauseNamesList, "set names-file (GRAGAS_NAMES_FILE) to a private file this account can read", "the names check reads its list first"},
 		{model.CauseText, "fix the text the ending names: it must be there, readable, under 8 MiB, owned by this account and not writable by others", "the names check reads the texts named"},
 		{model.CauseFile, "make each file the ending names readable and under 8 MiB, or take it out of the change", "a file that was not counted may hold a new line"},
 		{model.CauseBaseCopy, "take the counted lines out of each file the ending names: its copy at the merge base is past 8 MiB and could not be counted", "a counted line cannot be told from an old one without that copy"},
 		{model.CauseConfig, "write the config the ending names as YAML that parses, with a set of linters that can be listed", "the linters it switches off are held against the merge base"},
+		{model.CauseFolders, "name the folders that hold the project's scripts in check_folders of the checks file", "a script is asked for a caller only in those folders"},
 	}
 }
 
