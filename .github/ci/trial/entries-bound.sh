@@ -123,13 +123,41 @@ jq -n --arg repo "$repo" --arg pin "golangci-lint@${GOLANGCI#v}" --arg bin "$wor
   '{version: 1, sandbox: "netblock", "tool-paths": {($repo): {($pin): $bin}}}' >"$home/.config/gragas/settings.json"
 rm "$home/.config/gragas/settings.yaml"
 gragas=$work/trial/gragas
+# It does not read the pin the release wrote either, so it sets the same tree up itself, from before the release did.
+git -C "$repo" reset -q --hard HEAD~1
+git -C "$repo" clean -q -f -d -x
+git -C "$repo" branch -f base HEAD
+tags=$(tr ',' '\n' <<<"$PARTS" | sed 's/^/part:/' | paste -sd, -),$(tr ',' '\n' <<<"$KINDS" | sed 's/^/kind:/' | paste -sd, -)
+init=(init --kind project --rulebook gragas-rules --from "$from" --version "$RULEBOOK_VERSION" --tags "$tags")
+# step <words>: gragas's answer, shown whole where it refuses.
+step() { said=$(gg "$@" 2>&1) || { printf '%s\n' "$said"; echo "::error::the built gragas refused: $1 ${2-}"; exit 1; }; }
+echo "================ the built gragas sets the tree up"
+plan=$(gg "${init[@]}" 2>&1) || true
+printf '%s\n' "$plan"
+hash=$(tr -s '[:space:]' ' ' <<<"$plan" | grep -oE 't2:[0-9a-f]{64}' | tail -n 1) ||
+  { echo "::error::the built init's plan gives no line to approve the release"; exit 1; }
+words=(plugin approve --from "$from" --version "$RULEBOOK_VERSION" --content-hash "$hash")
+step "${words[@]}"
+digest=$(tr -s '[:space:]' ' ' <<<"$said" | grep -oE -e '--digest sha256:[0-9a-f]{64} --apply' | tail -n 1 |
+  grep -oE 'sha256:[0-9a-f]{64}') || { printf '%s\n' "$said"; echo "::error::no digest to approve"; exit 1; }
+step "${words[@]}" --digest "$digest" --apply
+step "${init[@]}" --apply
+step fetch --apply
+step preset --apply
+printf '%s\n' "$said" >"$OUT/preset-built.txt"
+[ -f "$repo/$conf" ] || { echo "::error::the built gragas placed no $conf"; exit 1; }
+echo "the built gragas's $conf: $(stat -c %s "$repo/$conf") bytes" | tee -a "$OUT/measure.txt"
+git -C "$repo" add -A
+git -C "$repo" commit -q -m "trial: the release's files, by the built gragas"
+git -C "$repo" branch -f base HEAD
+cp "$repo/$conf" "$work/built.yml"
 # run <name> <rows>: one check, and the largest entries request it made.
 run() {
   padded "$2"
   echo "================ $1: $2 rows added, file $(stat -c %s "$repo/$conf") bytes" | tee -a "$OUT/measure.txt"
   gg check >"$OUT/$1.txt" 2>&1 || true
   say "$OUT/$1.txt" | tee -a "$OUT/measure.txt"
-  largest=$(grep -oE 'TRIALCALL op=entries request=[0-9]+' "$OUT/$1.txt" | sed 's/.*=//' | sort -n | tail -n 1)
+  largest=$(grep -oE 'TRIALCALL op=entries request=[0-9]+' "$OUT/$1.txt" | sed 's/.*=//' | sort -n | tail -n 1) || true
 }
 run built 0
 base=$largest
