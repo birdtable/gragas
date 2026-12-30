@@ -346,6 +346,32 @@ func TestAToolThatCannotExtendNamesItsOwnFileOrComparesItsConfigs(t *testing.T) 
 	}
 }
 
+// TestAToolWhoseConfigsAreComparedReadsTheirEntries: a manifest that names
+// configs and provides compare is refused where it does not provide entries,
+// with a build or with none.
+// Risk: check asks every plugin with a config for its entries, so a project
+// with such a tool never ends done, whatever compare says.
+func TestAToolWhoseConfigsAreComparedReadsTheirEntries(t *testing.T) {
+	t.Parallel()
+	const build = `, "build": {"names": ["standin.conf"], "inputs": [], "mark": false}`
+	const config = `, "config": {"files": ["standin.yml"]}`
+	for name, c := range map[string]struct {
+		more string
+		read bool
+	}{
+		"both":                 {`"provides": ["entries", "build", "compare"]` + build + config, true},
+		"no entries":           {`"provides": ["build", "compare"]` + build + config, false},
+		"no entries, no build": {`"provides": ["compare"]` + config, false},
+		"not compared":         {`"provides": ["findings"]` + config, true},
+		"no config":            {`"provides": ["findings", "compare"]`, true},
+	} {
+		_, err := pluginbundle.ReadManifest("standin 1.0.0", manifest(t, `"provides": ["entries"]`, c.more))
+		if c.read && err != nil || !c.read && (!errors.Is(err, port.ErrManifest) || !strings.Contains(err.Error(), "does not provide entries")) {
+			t.Errorf("%s: ReadManifest = %v; want it read: %v", name, err, c.read)
+		}
+	}
+}
+
 // TestReadManifestJudgesAManifestReadOutsideABundle: a manifest read from a
 // release is held to the bound, the contract and the schema's keys as one of
 // an installed bundle is, and one that holds is answered decoded. Risk: a
