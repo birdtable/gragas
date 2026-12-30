@@ -160,7 +160,7 @@ printf 'module example.test/project\n\ngo 1.25\n' > "$project/go.mod"
 printf 'package project\n\n// Answer is the answer.\nconst Answer = 42\n' > "$project/project.go"
 # A go.mod at the root asks for the four tiers' Taskfile and its hook, taken whole from the fixture
 # check's own tests read, so the two cannot drift. So is the workflow, which takes two steps more:
-# one that runs gragas check, and one that runs golangci-lint over the placed preset, as the must
+# one that runs gragas check --ci, and one that runs golangci-lint over the placed preset, as the must
 # rule bound to it asks.
 tiers=internal/core/api/testdata/tiers/clean
 cp "$tiers/Taskfile.yml" "$project/Taskfile.yml"
@@ -168,7 +168,7 @@ cp -R "$tiers/hooks" "$project/hooks"
 chmod +x "$project/hooks/pre-push"
 mkdir -p "$project/.github/workflows"
 cp "$tiers/.github/workflows/ci.yml" "$project/.github/workflows/ci.yml"
-printf '      - run: gragas check\n      - run: golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml\n' >> "$project/.github/workflows/ci.yml"
+printf '      - run: gragas check --ci\n      - run: golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml\n' >> "$project/.github/workflows/ci.yml"
 pin=$(grep -E '^  golangci-lint@[0-9]+\.[0-9]+\.[0-9]+: \{' tools.yaml || true)
 [ "$(printf '%s\n' "$pin" | grep -c .)" -eq 1 ] || fail "tools.yaml pins no one golangci-lint plugin"
 plugin_version=$(printf '%s\n' "$pin" | sed -E 's/^  golangci-lint@([0-9.]+): .*/\1/')
