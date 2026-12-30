@@ -56,6 +56,10 @@ type StatusAsk struct {
 	Releases Releases
 	// NamesFile is the private names list's path; "" when none is named.
 	NamesFile string
+	// Unreleased is --try-rulebook, and CI whether the run is a CI's, as in
+	// ProjectAsk.
+	Unreleased string
+	CI         bool
 }
 
 // StatusAt finds the project the working folder start is in, with the pin at
@@ -78,14 +82,16 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 	if err != nil {
 		return model.ProjectStatus{}, maskedOut(err, names)
 	}
-	return maskedStatus(out, names), nil
+	out = maskedStatus(out, names)
+	out.Unreleased = triedRun(p, ask.NamesFile, ask.Unreleased, projectAt{start: start, pinFile: pinFile}, names)
+	return out, nil
 }
 
 // statusRead is StatusAt before the mask is laid on its answer. names is for
 // the reasons that quote a word, which are masked where they are made.
 func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask StatusAsk, names *format.Names) (model.ProjectStatus, error) {
 	var none model.ProjectStatus
-	l, err := loadLocked(ctx, p, readersOf(p), ask.NamesFile, start, pinFile)
+	ask, l, err := loadForStatus(ctx, p, start, pinFile, ask)
 	if err != nil {
 		return none, projectNotReady(err)
 	}
@@ -118,7 +124,7 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 		return none, fmt.Errorf("%w: %w", ErrNotReady, err)
 	}
 	in := project.StatusInput{
-		Loaded: l, Book: rep.Book, Held: held, Engine: ask.Engine, NoProofs: !proofs, Day: skipDay(p, l),
+		Unreleased: ask.Unreleased != "", Loaded: l, Book: rep.Book, Held: held, Engine: ask.Engine, NoProofs: !proofs, Day: skipDay(p, l),
 		// status opens no plugin, which comparing a proof's age takes
 		Unaged: got == nil && slices.ContainsFunc(grid.Cells, hasResult),
 	}

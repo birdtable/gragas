@@ -30,6 +30,9 @@ type ProjectAsk struct {
 	BaseRef     string
 	// CI is true where the run is a CI's: no merge base is then a finding.
 	CI bool
+	// Unreleased is --try-rulebook: the folder read in the pinned release's place
+	// (loadTried), "" without the flag.
+	Unreleased string
 	// Fresh is --fresh: preset and upgrade replace a changed placed file.
 	Fresh bool
 	// NeedInstall is true where the command line says the release has to be

@@ -22,12 +22,21 @@ import (
 func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectCheck, error) {
 	rd := checkReaders(ctx, p, start, pinFile, ask)
 	p, ask = openedThrough(p, ask, rd)
-	l, err := loadProject(p, ask.NamesFile, start, pinFile)
+	l, err := loadTried(p, ask, start, pinFile)
 	if err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
+	if ask.Unreleased != "" {
+		ask = writingNothing(ask)
+	}
 	if l.Records, err = projectRecords(p, ask.NamesFile, l, ask.Files); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
+	}
+	if ask.Unreleased != "" {
+		// what compares with the release is not asked, and the lock's record
+		// is what each of those looks starts from. The plugins are held to
+		// the lock all the same: they are read from the pin, not from here
+		l.Records.Lock = nil
 	}
 	pinned := l
 	if l, err = atLock(ctx, p, rd, ask.NamesFile, l, l.Records.Lock); err != nil {
@@ -48,6 +57,13 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	}
 	if row := keepHolds(ctx, p, l, ask, out.Holds); row != "" {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: row})
+	}
+	if ask.Unreleased != "" {
+		names, _, err := readBookNames(p.Owned, ask.NamesFile)
+		if err != nil {
+			return model.ProjectCheck{}, err
+		}
+		out.Unreleased = triedRun(p, ask.NamesFile, ask.Unreleased, projectAt{start: start, pinFile: pinFile}, names)
 	}
 	return out, nil
 }

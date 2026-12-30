@@ -16,6 +16,17 @@ type CheckRun struct {
 	Since string
 }
 
+// RulebookFlag is check, explain, status and query's flag that reads a
+// rulebook folder in the pinned release's place, RulebookUsage what its help
+// says of it, RulebookOutside why a run with no pin is refused it and
+// RulebookEmpty why the flag given with no path is refused.
+const (
+	RulebookFlag    = "try-rulebook"
+	RulebookUsage   = "read this folder's rulebook in the pinned release's place; writes nothing, refused in CI"
+	RulebookOutside = "--try-rulebook stands in for a pinned release, and no pin is here or above"
+	RulebookEmpty   = "--try-rulebook takes the path of a rulebook folder, and was given an empty one"
+)
+
 // Projects are the operations of check in a project, each one operation of
 // the core, called once. They read the project and change nothing.
 type Projects interface {
@@ -27,6 +38,13 @@ type Projects interface {
 	// HoldsPin is whether a .gragas/pin.json
 	// lies in the working folder or above it, up to the repository's root.
 	HoldsPin(ctx context.Context) (bool, error)
+	// TryRulebook has the project's reads of this run take the rulebook in
+	// folder for the pinned release's; "" takes the release's.
+	TryRulebook(folder string)
+	// StandIn has this run take folder for its working folder, so it reads
+	// what a run started there reads. A path that is not a folder is the
+	// error, which shows the path as a run does.
+	StandIn(folder string) error
 	// CheckProject is check below a pin: the project's tool configs, tier
 	// contract and exemptions held to the bindings of the rulebook the pin
 	// names. The refusal is a run that cannot be judged; the error is a pin or

@@ -38,7 +38,7 @@ func TestALoginWithNoSchemeIsFoundInAQuery(t *testing.T) {
 			t.Errorf("%q holds a login = %v, want %v", text, got, want)
 		}
 		cut := model.QueryCut{}
-		if holdNext(nil, q, &cut); cut.NextHidden != want {
+		if holdNext(nil, q, &cut, ""); cut.NextHidden != want {
 			t.Errorf("%q: the next command is hidden = %v, want %v", text, cut.NextHidden, want)
 		}
 		const said = `Binder Error: Referenced column "kumquat" was not found`

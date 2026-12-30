@@ -42,6 +42,9 @@ type loadedFacts struct {
 	pinPath string
 	pkgs    []project.Package
 	missing []model.MissingTag
+	// release is the version of the pin the facts' project was read by, whose
+	// copy was held to the lock; "" for a pin that names a folder.
+	release string
 }
 
 // factsFrom is where the facts are read from, for the command of ask: a refusal
@@ -99,7 +102,7 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 	if err != nil {
 		return loadedFacts{}, fmt.Errorf("facts: load: %w", err)
 	}
-	return loadedFacts{rb: rb, pinPath: l.PinPath, pkgs: pkgs, missing: project.Undeclared(dims, pkgs)}, nil
+	return loadedFacts{rb: rb, pinPath: l.PinPath, pkgs: pkgs, missing: project.Undeclared(dims, pkgs), release: l.Pin.Version}, nil
 }
 
 // factPaths are the paths of the facts, from the project's root, in order and

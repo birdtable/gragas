@@ -325,7 +325,7 @@
     {
       "path": "gragas check",
       "state": "built",
-      "positionals": "",
+      "positionals": "[\u003cproject folder\u003e]",
       "context": "both",
       "flags": [
         {
@@ -357,6 +357,12 @@
           "type": "string",
           "default": "",
           "usage": "with --list, list only the rules that stand otherwise than at this ref"
+        },
+        {
+          "name": "try-rulebook",
+          "type": "string",
+          "default": "",
+          "usage": "read this folder's rulebook in the pinned release's place; writes nothing, refused in CI"
         }
       ],
       "exits": [
@@ -785,7 +791,14 @@
       "state": "built",
       "positionals": "\u003cid\u003e | \u003ctool\u003e \u003ckey\u003e | \u003cpath\u003e",
       "context": "both",
-      "flags": null,
+      "flags": [
+        {
+          "name": "try-rulebook",
+          "type": "string",
+          "default": "",
+          "usage": "read this folder's rulebook in the pinned release's place; writes nothing, refused in CI"
+        }
+      ],
       "exits": [
         {
           "word": "done",
@@ -1822,6 +1835,12 @@
           "type": "int",
           "default": "0",
           "usage": "The size guard of this answer, in tokens"
+        },
+        {
+          "name": "try-rulebook",
+          "type": "string",
+          "default": "",
+          "usage": "read this folder's rulebook in the pinned release's place; writes nothing, refused in CI"
         }
       ],
       "exits": [
@@ -2478,7 +2497,14 @@
       "state": "built",
       "positionals": "",
       "context": "project",
-      "flags": null,
+      "flags": [
+        {
+          "name": "try-rulebook",
+          "type": "string",
+          "default": "",
+          "usage": "read this folder's rulebook in the pinned release's place; writes nothing, refused in CI"
+        }
+      ],
       "exits": [
         {
           "word": "done",

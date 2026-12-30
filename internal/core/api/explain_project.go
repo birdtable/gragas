@@ -68,7 +68,7 @@ type projectRead struct {
 // Which copies it takes is ask.readers' to say.
 func loadAtLock(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (project.Loaded, error) {
 	rd := ask.readers(p)
-	l, err := loadProject(p, ask.NamesFile, start, pinFile)
+	l, err := loadTried(p, ask, start, pinFile)
 	if err != nil {
 		return project.Loaded{}, projectNotReady(err)
 	}
@@ -89,6 +89,9 @@ func loadAtLock(ctx context.Context, p port.Ports, start, pinFile string, ask Pr
 // ErrNotReady.
 func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask listedAsk) (*projectRead, error) {
 	ask.Plugins.Plugins = maskingPlugins(ask.Plugins.Plugins, ask.names)
+	if ask.Unreleased != "" {
+		ask.ProjectAsk = writingNothing(ask.ProjectAsk)
+	}
 	l, err := loadAtLock(ctx, p, start, pinFile, ask.ProjectAsk)
 	if err != nil {
 		return nil, err

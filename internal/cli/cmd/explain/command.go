@@ -78,10 +78,12 @@ cache, which are no record, and nothing else.
 
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use: "explain <id> | <tool> <key> | <path>", Short: Row().Summary, Long: long, Args: words,
 		RunE: func(c *cobra.Command, args []string) error { return s.Exit(run(c, s, args)) },
 	}
+	c.Flags().String(kit.RulebookFlag, "", kit.RulebookUsage)
+	return c
 }
 
 // several says args asks for several rules by id: more than one word, the
@@ -102,8 +104,15 @@ func words(c *cobra.Command, args []string) error {
 }
 
 func run(c *cobra.Command, s kit.Session, args []string) int {
+	// an unset variable must not turn the run into one by the release
+	if f := c.Flags().Lookup(kit.RulebookFlag); f.Changed && f.Value.String() == "" {
+		return s.End(kit.Ending{Word: model.Usage, What: kit.RulebookEmpty})
+	}
 	if done, code := inProject(c, s, args); done {
 		return code
+	}
+	if c.Flags().Changed(kit.RulebookFlag) {
+		return s.End(kit.Ending{Word: model.Usage, What: kit.RulebookOutside})
 	}
 	var e model.Explained
 	var err error

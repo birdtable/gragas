@@ -180,7 +180,7 @@ func unjudged(p model.ProjectCheck) string {
 // checks hold, the exempt rows, each row that says something was not checked, then
 // what the project's own settings add to the files a release places.
 func projectLead(p model.ProjectCheck) []model.Block {
-	var out []model.Block
+	out := kit.Tried(p.Unreleased)
 	if p.NotInstalled != nil {
 		out = append(out, model.Note{Text: p.NotInstalled.Said})
 	}

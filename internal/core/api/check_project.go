@@ -169,7 +169,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, unfollowedTags(l, rep.Book, p.Dependencies, tracked(), show, ask.Line)...)
 		showFiles(&tool, show)
 		read = slices.Concat(configs, said)
-		rows = append(rows, unjudgedTools(notByContract(bs), read, "no reader is held for this tool, so its rules were not checked")...)
+		rows = append(rows, unjudgedTools(notByContract(bs), read, noReader(ask))...)
 		out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, rows)...)
 	}
 	out.NotChecked = append(out.NotChecked, toolRuleRows(rep.Book, units, bs, l.Pin.Parts())...)
@@ -201,9 +201,11 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.Findings = append(out.Findings, oldShared(repo)...)
 	out = skipChecks(l, rep.Book.Rules, date, out)
 	out = baselineChecks(ctx, p, l, date, ask, out)
-	seat := heldSeat(rep.Book, units, ask, ask.Tiers.holdsIn(repo), l.Records.Layout, configs...)
+	seat := heldSeat(l, rep.Book, units, ask, ask.Tiers.holdsIn(repo), configs...)
+	unlaid := l // as the base would seat it, with no layout of the project's own
+	unlaid.Records.Layout = nil
 	out = placesRefused(rep.Book, l, rep.listed(), out)
-	out = baseChecks(ctx, l, baseRules{rep.Book, seat, heldSeat(rep.Book, units, ask, ask.Tiers.holdsIn(repo), nil, configs...), rep.listed(), rep.names}, ask, out)
+	out = baseChecks(ctx, l, baseRules{rep.Book, seat, heldSeat(unlaid, rep.Book, units, ask, ask.Tiers.holdsIn(repo), configs...), rep.listed(), rep.names}, ask, out)
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
 	rulebook := atRelease(p.Tree, l.Rulebook, got)
 	byDigest := len(out.Findings)

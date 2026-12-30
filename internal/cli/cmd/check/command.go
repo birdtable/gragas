@@ -89,7 +89,13 @@ far the rules are held, only when every tool's plugin could be
 asked; and .gragas/state.json, what this machine found, when there
 is something new.
 
+A folder named after check is checked as a run started in it
+checks it: the same project, output and ending. The path after
+--try-rulebook is read from the working folder. The lines such a
+run prints are typed in the folder named.
+
   gragas check
+  gragas check ../service
   gragas check --ci
   gragas check --json`
 
@@ -119,21 +125,26 @@ func Row() kit.Command {
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
 	c := &cobra.Command{
-		Use:   "check",
+		Use:   "check [<project folder>]",
 		Short: "Check a project against its rules, or a rulebook against its gate",
 		Long:  rulebookLong + projectLong + elsewhereLong,
-		Args:  cobra.NoArgs,
+		Args:  cobra.MaximumNArgs(1),
 		// A check must never wait for another run, in a hook or in CI.
 		Annotations: map[string]string{kit.Writes: kit.WritesOwnFiles},
-		RunE: func(cmd *cobra.Command, _ []string) error {
+		RunE: func(cmd *cobra.Command, args []string) error {
+			// an unset variable must not turn the run into one by the release
+			if f := cmd.Flags().Lookup(kit.RulebookFlag); f.Changed && f.Value.String() == "" {
+				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: kit.RulebookEmpty}))
+			}
+			// before the folder is asked anything, so every read is its own
+			if wrong := standIn(s, args); wrong != "" {
+				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: wrong}))
+			}
 			if ran, err := inProject(cmd, s); ran {
 				return err
 			}
-			if cmd.Flags().Changed(sinceFlag) {
-				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: "--since is for a project: this folder is not one"}))
-			}
-			if list, err := cmd.Flags().GetBool(listFlag); err == nil && list {
-				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: "--list is for a project: this folder is not one"}))
+			if wrong := notOfAProject(cmd); wrong != "" {
+				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: wrong}))
 			}
 			r, ref, err := s.CheckRulebook(cmd.Context())
 			if errors.Is(err, coreapi.ErrOldForm) {
@@ -146,10 +157,26 @@ func New(s kit.Session) *cobra.Command {
 		},
 	}
 	c.Flags().String(runPointFlag, "", kit.RunPointUsage())
+	c.Flags().String(kit.RulebookFlag, "", kit.RulebookUsage)
 	c.Flags().Bool(ciFlag, false, "fail where the release is not installed, as a CI job has to")
 	c.Flags().Bool(listFlag, false, "list each rule of a project once, with how it is checked")
 	c.Flags().String(sinceFlag, "", "with --list, list only the rules that stand otherwise than at this ref")
 	return c
+}
+
+// standIn takes the folder the line names, if it names one, and is the sentence
+// the run ends on where it cannot, "" where it could.
+func standIn(s kit.Session, args []string) string {
+	switch {
+	case len(args) == 0:
+		return ""
+	case args[0] == "":
+		return "the project folder is empty: name a folder, or none for the working folder"
+	}
+	if err := s.StandIn(args[0]); err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 // run ends check in a rulebook on what the core found.
@@ -197,8 +224,11 @@ func inProject(cmd *cobra.Command, s kit.Session) (bool, error) {
 		return false, nil
 	}
 	run, err := runOf(cmd)
+	if err == nil {
+		err = tried(cmd, s)
+	}
 	list := listAsked(cmd)
-	if wrong := misasked(run, err, list, s.SARIF()); wrong != "" {
+	if wrong := misasked(cmd, run, err, list, s.SARIF()); wrong != "" {
 		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: wrong})) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 	}
 	p, ref, err := s.CheckProject(ctx, run)
@@ -297,9 +327,27 @@ func withFix(f model.Finding) string {
 	return f.Msg + " Fix: " + f.Fix
 }
 
+// listTried is why the two flags are not used together: the list's document is
+// of the pinned release, and has no word for another folder.
+const listTried = "--list is of the pinned release: it is not used with --" + kit.RulebookFlag
+
+// notOfAProject is the flag of a project's check that is set where there is no
+// project, as the sentence the run ends on, "" for none.
+func notOfAProject(cmd *cobra.Command) string {
+	switch {
+	case cmd.Flags().Changed(kit.RulebookFlag):
+		return kit.RulebookOutside
+	case cmd.Flags().Changed(sinceFlag):
+		return "--since is for a project: this folder is not one"
+	case listAsked(cmd):
+		return "--list is for a project: this folder is not one"
+	}
+	return ""
+}
+
 // misasked is what is wrong with how the run was asked, "" for nothing: err is
 // the flags' own.
-func misasked(run kit.CheckRun, err error, list, sarif bool) string {
+func misasked(cmd *cobra.Command, run kit.CheckRun, err error, list, sarif bool) string {
 	switch {
 	case err != nil:
 		return err.Error()
@@ -307,6 +355,8 @@ func misasked(run kit.CheckRun, err error, list, sarif bool) string {
 		return "--since is used with --list"
 	case list && sarif:
 		return "--list has no --sarif form"
+	case list && cmd.Flags().Changed(kit.RulebookFlag):
+		return listTried
 	}
 	return ""
 }
@@ -315,4 +365,16 @@ func misasked(run kit.CheckRun, err error, list, sarif bool) string {
 func listAsked(cmd *cobra.Command) bool {
 	list, err := cmd.Flags().GetBool(listFlag)
 	return err == nil && list
+}
+
+// tried tells s of --try-rulebook.
+func tried(cmd *cobra.Command, s kit.Session) error {
+	folder, err := cmd.Flags().GetString(kit.RulebookFlag)
+	if err != nil {
+		return fmt.Errorf("read --%s: %w", kit.RulebookFlag, err)
+	}
+	if folder != "" {
+		s.TryRulebook(folder)
+	}
+	return nil
 }

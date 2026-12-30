@@ -10,6 +10,7 @@ import (
 // The reasons status gives for what it did not establish.
 const (
 	reasonFolder   = "the pin names a folder of the repository, not a release"
+	reasonTried    = "--try-rulebook reads a folder, so the pinned release is not used"
 	reasonNoFetch  = "no fetch is recorded on this machine"
 	reasonNotFound = "no run on this machine has recorded it"
 )
@@ -32,8 +33,10 @@ const NotCheckedProofAge = "the age of the proofs: not compared, since status op
 
 // StatusInput is what status is made from. Nothing is read here.
 type StatusInput struct {
-	Loaded Loaded
-	Book   model.Book
+	// Unreleased says Loaded is a folder read by --try-rulebook.
+	Unreleased bool
+	Loaded     Loaded
+	Book       model.Book
 	// Held is the derived standing of the book's rules.
 	Held []model.Held
 	// State is the state file as read, StatePath its path and Present whether
@@ -82,7 +85,7 @@ func (in StatusInput) scopes() []Scope {
 func Status(in StatusInput) model.ProjectStatus {
 	pin := in.Loaded.Pin
 	out := model.ProjectStatus{
-		Pin: in.Loaded.PinPath, Rulebook: pin.Rulebook, Release: told(pin.Version, reasonFolder),
+		Pin: in.Loaded.PinPath, Rulebook: pin.Rulebook, Release: told(pin.Version, releaseReason(in)),
 		Parts: append([]string{}, pin.Parts()...), Kinds: append([]string{}, pin.Kinds()...),
 		Groups:   applying(in.Book, in.Held, in.scopes()),
 		Tools:    toolRows(in),
@@ -208,4 +211,12 @@ func toolRows(in StatusInput) []model.StatusTool {
 		out = append(out, row)
 	}
 	return out
+}
+
+// releaseReason is why a status names no release.
+func releaseReason(in StatusInput) string {
+	if in.Unreleased {
+		return reasonTried
+	}
+	return reasonFolder
 }

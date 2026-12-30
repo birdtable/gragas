@@ -63,6 +63,8 @@ type World struct {
 	gone     map[model.Root]bool // roots Remote.Discard removed: gone, not unseeded
 	// held are the roots the Tree has opened and so holds open.
 	held map[model.Root]bool
+	// standing is the folder the Tree's Stand named for the working folder.
+	standing string
 	// unopened are the roots Medium.Release placed and no Tree.Open has opened
 	// since: the Tree, the Writer, the FileJournal and the Lock refuse them, as
 	// host/fs refuses a root its Tree did not open; Tree.Open, and the git

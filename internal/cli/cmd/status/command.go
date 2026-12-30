@@ -42,7 +42,7 @@ func Row() kit.Command {
 
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   "status",
 		Short: "Say what applies to this project and which versions are in play",
 		Long: `Says what applies to the project the working folder is
@@ -68,6 +68,17 @@ why.
   gragas status --json`,
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
+			// an unset variable must not turn the run into one by the release
+			if f := c.Flags().Lookup(kit.RulebookFlag); f.Changed && f.Value.String() == "" {
+				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: kit.RulebookEmpty}))
+			}
+			folder, err := c.Flags().GetString(kit.RulebookFlag)
+			if err != nil {
+				return s.Exit(ended(s, err))
+			}
+			if folder != "" {
+				s.TryRulebook(folder)
+			}
 			got, err := s.Status(c.Context())
 			if err != nil {
 				return s.Exit(ended(s, err))
@@ -75,6 +86,8 @@ why.
 			return s.Exit(said(s, got))
 		},
 	}
+	cmd.Flags().String(kit.RulebookFlag, "", kit.RulebookUsage)
+	return cmd
 }
 
 // said ends a run that read the project: done, whatever it warns of.
@@ -132,7 +145,7 @@ func summary(p model.ProjectStatus) string {
 // lead is the listing above the closing word: the warnings first, then the
 // project, how far its rules are held, its tools, and what was not checked.
 func lead(p model.ProjectStatus) []model.Block {
-	var out []model.Block
+	out := kit.Tried(p.Unreleased)
 	if len(p.Warnings) > 0 {
 		items := make([]string, len(p.Warnings))
 		for i, w := range p.Warnings {

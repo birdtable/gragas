@@ -1,0 +1,3 @@
+kind: Added
+body: "In a project, `check`, `explain`, `status` and `query` take `--try-rulebook <folder>`: the folder's rulebook is read in the pinned release's place, so a rule can be tried before a release. The run writes nothing to the project and is refused in CI."
+time: 2026-12-28T11:00:00.000000000Z

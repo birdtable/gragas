@@ -29,7 +29,7 @@ func Query(ctx context.Context, p port.Ports, root model.Root, namesFile string,
 		return model.QueryAnswer{}, err
 	}
 	out, err := queryBook(ctx, p, root, contracts, q, names)
-	return heldAnswer(names, q, out), maskQueryErr(names, err)
+	return heldAnswer(names, q, out, ""), maskQueryErr(names, err)
 }
 
 func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts port.Schema, q model.QueryAsk, names *format.Names) (model.QueryAnswer, error) {
@@ -152,8 +152,12 @@ func QueryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 		return model.QueryAnswer{}, err
 	}
 	ask.further = true
-	out, err := queryProject(ctx, p, projectAt{start: start, pinFile: pinFile}, q, ask, names)
-	return heldAnswer(names, q, out), maskQueryErr(names, err)
+	at := projectAt{start: start, pinFile: pinFile}
+	out, err := queryProject(ctx, p, at, q, writingNothing(ask), names)
+	// before the answer is held to its size, which measures the hook's text
+	out.Unreleased = triedRun(p, ask.NamesFile, ask.Unreleased, at, names)
+	out = heldAnswer(names, q, out, ask.Unreleased)
+	return out, maskQueryErr(names, err)
 }
 
 // projectAt is where a project's query starts and the pin file it reads.
@@ -197,7 +201,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 	}
 	var a model.QueryAnswer
 	var own fs.FS
-	if err = wholeBook(ctx, facts.rb); err == nil {
+	if err = wholeBook(ctx, facts.rb, l.BookName()); err == nil {
 		own, err = projectFS(p.Tree, l.Root, l.Folder)
 	}
 	if err == nil {
@@ -209,7 +213,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 			nested = append(nested, more...)
 			base := model.QueryAnswer{Dir: dir, Release: l.Pin.Version, SourceUnasked: l.Unasked, Nested: append(slices.Clip(nested), newNote(absent, rel, q.Files)...)}
 			if err == nil {
-				a, err = ruled(ctx, p.Assets, facts, own, filesAsk{q: q, files: files, names: names, base: base})
+				a, err = ruled(ctx, p.Assets, facts, own, filesAsk{q: q, files: files, names: names, base: base, folder: ask.Unreleased})
 			}
 		} else {
 			a, err = guarded(ctx, facts.rb, own, namedAsk{q: q, name: name, files: files, names: names}, func(a model.QueryAnswer) (model.QueryAnswer, error) {
@@ -219,6 +223,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 	}
 	a.Dir, a.Release, a.Nested = dir, l.Pin.Version, append(nested, newNote(absent, rel, q.Files)...)
 	a.SourceUnasked = l.Unasked
+	a.LockedRead = facts.release
 	if err == nil && !q.Rules {
 		err = saidIfRead(ctx, p.Store, q, files, unheld, &a)
 	}

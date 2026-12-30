@@ -159,6 +159,35 @@ func (k kitSession) HoldsRulebook(context.Context) (bool, error) {
 	return false, nil
 }
 
+// TryRulebook keeps --try-rulebook for projectAsk and Status.
+func (k kitSession) TryRulebook(folder string) { k.s.tried = folder }
+
+// stander is a Tree whose working folder can be named.
+type stander interface{ Stand(dir string) error }
+
+// StandIn takes folder for the working folder of the run. Where that is
+// another folder, the run's ending says where its lines are typed.
+func (k kitSession) StandIn(folder string) error {
+	tree := k.s.p.World.Tree
+	shown := coreapi.ShownPath(k.s.p.World.Owned, k.s.p.Config.NamesFile, folder)
+	from, err := tree.Open("")
+	if err != nil {
+		return fmt.Errorf("the working folder could not be opened: %w", err)
+	}
+	s, ok := tree.(stander)
+	if !ok || s.Stand(folder) != nil {
+		return fmt.Errorf("%s is not a folder that can be checked", shown)
+	}
+	to, err := tree.Open("")
+	if err != nil {
+		return fmt.Errorf("%s is not a folder that can be checked", shown)
+	}
+	if to != from {
+		k.s.elsewhere = shown
+	}
+	return nil
+}
+
 // HoldsPin is whether a project's pin lies in the working folder or above it,
 // up to the repository's root: a pin above the folder that holds .git is
 // another project's, and is not looked for. A working folder with no .git
@@ -207,6 +236,10 @@ func (k kitSession) CheckProject(ctx context.Context, run kit.CheckRun) (model.P
 	}
 	ask.RunPoint, ask.NeedInstall = run.At, run.CI
 	ask.Since = run.Since
+	// --ci is a CI run too, which no unreleased rulebook judges
+	if ask.Unreleased != "" {
+		ask.CI = ask.CI || run.CI
+	}
 	if err := k.s.askCompiler(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
@@ -233,7 +266,8 @@ func (k kitSession) Status(ctx context.Context) (model.ProjectStatus, error) {
 		return model.ProjectStatus{}, err
 	}
 	ask := coreapi.StatusAsk{Files: projectFiles(), NamesFile: k.s.p.Config.NamesFile, Readers: k.s.p.Readers, Tiers: k.s.p.Tiers, WithdrawnDays: k.withdrawnDays(), Engine: k.s.build.Version, Contracts: k.s.p.Contract,
-		OpenHistory: func() (port.History, error) { return k.s.p.History("status") }, Releases: k.s.releases(false, "")}
+		OpenHistory: func() (port.History, error) { return k.s.p.History("status") }, Releases: k.s.releases(false, ""),
+		Unreleased: k.s.tried, CI: k.s.p.Config.CI}
 	got, err := coreapi.StatusAt(ctx, world, string(here), pinPath, ask)
 	if err != nil {
 		return got, fmt.Errorf("status: %w", err)
@@ -348,7 +382,7 @@ func (k kitSession) fetchParent(ctx context.Context, held error, op func(context
 func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
 	ask := coreapi.ProjectAsk{Readers: k.s.p.Readers, Tiers: k.s.p.Tiers, TOML: k.s.p.TOML.Read, Today: k.s.today, NamesFile: k.s.p.Config.NamesFile,
 		BaseRef: k.s.p.Config.BaseRef, OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Kept: k.kept()}
-	ask.CI = k.s.p.Config.CI
+	ask.CI, ask.Unreleased = k.s.p.Config.CI, k.s.tried
 	ask.Files, ask.WithdrawnDays = projectFiles(), k.withdrawnDays()
 	ask.Plugins = k.s.auditPlugins(here)
 	ask.Releases = k.s.releases(false, "")

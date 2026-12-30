@@ -71,7 +71,7 @@ func agentsFrom(ctx context.Context, p port.Ports, src agentSource) (out agentFi
 		return out, storeNotReady(err)
 	}
 	defer func() { err = errors.Join(err, facts.rb.Close()) }()
-	if err := wholeBook(ctx, facts.rb); err != nil {
+	if err := wholeBook(ctx, facts.rb, "the rulebook the pin names"); err != nil {
 		return out, err
 	}
 	out.plugins, out.written = slices.Clone(lock.Plugins), lock.Written

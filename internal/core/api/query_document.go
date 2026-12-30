@@ -58,7 +58,7 @@ func DocumentText(v any) string {
 
 // QueryDocument is a as the document.
 func QueryDocument(a model.QueryAnswer) model.QueryDoc {
-	doc := model.QueryDoc{Schema: model.QuerySchema, Contract: model.ContractVersion, Command: "query", Word: string(model.Done), Dir: a.Dir, Release: a.Release,
+	doc := model.QueryDoc{Unreleased: a.Unreleased, Schema: model.QuerySchema, Contract: model.ContractVersion, Command: "query", Word: string(model.Done), Dir: a.Dir, Release: a.Release,
 		Columns: append([]string{}, a.Rows.Columns...), Rows: queryDocRows(a.Rows.Rows), UndecidedRules: a.Undecided, Undeclared: []model.QueryDocUndeclared{}, Findings: []model.QueryDocFinding{}}
 	doc.NotChecked = append(doc.NotChecked, a.Nested...)
 	if a.Unaged {

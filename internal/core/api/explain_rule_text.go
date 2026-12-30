@@ -26,11 +26,12 @@ import (
 // id is asked and the releases cache holds no copy of the pinned release, that
 // release is fetched first, as fetch --apply does: held to the lock's
 // fingerprint, or removed again. It is the one fetch a reading command makes,
-// and it writes the releases cache alone. A path, a tool entry and every other
+// and it writes the releases cache alone. A run of a rulebook folder, a path, a tool entry and every other
 // failure to read the project reach no network.
 func readForRule(ctx context.Context, p port.Ports, start, pinFile string, asked []string, ask listedAsk) (*projectRead, error) {
 	r, err := readProject(ctx, p, start, pinFile, ask)
-	if !errors.Is(err, port.ErrNotFetched) || len(asked) != 1 || !ruleIDForm(asked[0]) {
+	// a run of a rulebook folder fetches nothing: what it lacks, the folder named
+	if ask.Unreleased != "" || !errors.Is(err, port.ErrNotFetched) || len(asked) != 1 || !ruleIDForm(asked[0]) {
 		return r, err
 	}
 	_, failed := fetchedProject(ctx, p, ask.NamesFile, start, pinFile)

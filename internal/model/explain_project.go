@@ -64,6 +64,10 @@ type NotRead struct {
 
 // ProjectExplained is the answer to one explain in a project.
 type ProjectExplained struct {
+	// Unreleased is the folder --try-rulebook read in the pinned release's place:
+	// an answer that holds it is not of a release, and no gate may take it for
+	// one. nil without the flag.
+	Unreleased *UnreleasedRulebook `json:"unreleased_rulebook,omitempty"`
 	// Asked is what was typed.
 	Asked string `json:"asked"`
 	// Subject is what it was taken to be.

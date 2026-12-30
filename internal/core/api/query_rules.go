@@ -18,6 +18,8 @@ type filesAsk struct {
 	q     model.QueryAsk
 	files []string
 	names *format.Names
+	// folder is the --try-rulebook folder, "" without one.
+	folder string
 	// base is what the answer holds beside its rules.
 	base model.QueryAnswer
 }
@@ -50,7 +52,7 @@ func ruled(ctx context.Context, assets port.Assets, f loadedFacts, own fs.FS, in
 	}
 	maskGrouped(names, &got)
 	o := answer.Options{Limit: settings.SizeGuard.Value, Offset: q.Offset, Next: q.Next}
-	if q.Next != nil && names != nil && holdsName(names, q) {
+	if q.Next != nil && nextHidden(names, q, in.folder) {
 		o.Next = func(offset int) string { return fmt.Sprintf("the same command with --offset %d", offset) }
 	}
 	o.Short = &rules.Cut

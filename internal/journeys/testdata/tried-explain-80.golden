@@ -1,0 +1,18 @@
+$ gragas explain go.errors.1 --try-rulebook book
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+the folder the pin names was not used: the project <repo> was read against the rulebook folder book
+not looked at for that reason: the pin's version, the lock's digests, the
+installed copy and the withdrawn list
+
+go.errors.1 (active)
+  Hold the gate task.
+no example: the release holds no example pair for the rule
+task: the config was not read: no plugin the project's lock names reads this
+tool, so its config cannot be read
+against the rulebook folder, not a release
+
+  done       go.errors.1: 0 entries, against the rulebook folder, not a release
+--- stderr

@@ -46,8 +46,19 @@ type Loaded struct {
 	// Unasked is true where Rulebook was filled from an installed package: its
 	// source was not asked whether it has this release.
 	Unasked bool
+	// Tried is the rulebook folder read in the pin's place, as a message
+	// names it; "" where Rulebook is the one the pin names.
+	Tried string
 	// read is the reader of the pin, whose file and line AtLock names.
 	read pinReader
+}
+
+// BookName is what a message calls the rulebook at Rulebook.
+func (l Loaded) BookName() string {
+	if l.Tried != "" {
+		return l.Tried
+	}
+	return "the rulebook the pin names"
 }
 
 // InitLine is the line that pins a project that has no pin.

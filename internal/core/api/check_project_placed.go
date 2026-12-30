@@ -86,6 +86,10 @@ type placedCheck struct {
 func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) (model.ProjectCheck, error) {
 	c.tree = p.Tree
 	l, ask := c.l, c.ask
+	if ask.Unreleased != "" {
+		// a placed file is a release's, and none is read
+		return c.out, nil
+	}
 	kept, err := keptBelow(repo, l.Folder)
 	if err != nil {
 		c.unchecked("the files below " + path.Join(l.Folder, ".gragas", presetsDir) + " were not checked: " + err.Error())

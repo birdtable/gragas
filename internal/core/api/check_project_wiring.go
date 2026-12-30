@@ -112,7 +112,7 @@ func wiringLine(in wiredProject, sought soughtLine, out model.ProjectCheck) mode
 			unread = append(unread, file+" is larger than the read cap")
 		case err != nil:
 			unread = append(unread, err.Error())
-		case holdsLine(text, wl.Text):
+		case holdsLine(text, wl.Text, in.l.Folder):
 			out.Wiring = append(out.Wiring, model.WiringSeen{Line: wl.Text, File: file, Present: true})
 			return out
 		default:
@@ -217,13 +217,83 @@ func underAFile(repo fs.FS, name string) bool {
 	return false
 }
 
-// holdsLine says whether a line of text holds want as written, a line that
-// starts with # aside: a hook's or a CI file's comment runs nothing.
-func holdsLine(text, want string) bool {
-	for l := range strings.SplitSeq(text, "\n") {
-		if strings.Contains(l, want) && !strings.HasPrefix(strings.TrimSpace(l), "#") {
+// tried is whether a line holds --try-rulebook, with its value after a blank or
+// a =. The quotes of a shell or a CI file are no part of the flag.
+func tried(line string) bool {
+	line = strings.ReplaceAll(strings.ReplaceAll(line, `"`, ""), `'`, "")
+	for _, rest := range strings.Split(line, "--try-rulebook")[1:] {
+		if rest == "" || strings.ContainsRune(" \t=", rune(rest[0])) {
 			return true
 		}
 	}
 	return false
+}
+
+// holdsLine says whether a line of text holds want as written, a line that
+// starts with # aside: a hook's or a CI file's comment runs nothing. A command
+// with --try-rulebook aside too, on whichever of its lines, those a \ joins,
+// the flag is: it judges by a rulebook nobody released. A check that names a
+// folder counts where that folder, from the repository's root, is folder, the
+// project's own.
+func holdsLine(text, want, folder string) bool {
+	var command strings.Builder
+	held := false // a line of the command holds want
+	for l := range strings.SplitSeq(text, "\n") {
+		comment := strings.HasPrefix(strings.TrimSpace(l), "#")
+		held = held || !comment && strings.Contains(l, want)
+		part, goesOn := strings.CutSuffix(l, `\`)
+		command.WriteString(part)
+		if goesOn && !comment {
+			continue
+		}
+		if held && !tried(command.String()) && onProject(command.String(), want, folder) {
+			return true
+		}
+		held = false
+		command.Reset()
+	}
+	return held && !tried(command.String()) && onProject(command.String(), want, folder)
+}
+
+// onProject says whether command, which holds want, runs it on the project in
+// folder. Only gragas's own check takes a folder.
+func onProject(command, want, folder string) bool {
+	if want != "gragas check" {
+		return true
+	}
+	if folder == "" {
+		folder = "."
+	}
+	// the quotes, and every argument of the hook's own, name no folder
+	command = strings.NewReplacer(`"`, "", `'`, "", "${@}", "", "${*}", "").Replace(command)
+	for _, rest := range strings.Split(command, want)[1:] {
+		if named := folderNamed(rest); named == "" || path.Join(named) == folder {
+			return true
+		}
+	}
+	return false
+}
+
+// folderNamed is the folder the words after a check name, "" where they name
+// none. The words end where a shell or a list in a CI file ends the command.
+func folderNamed(rest string) string {
+	if i := strings.IndexAny(rest, ";&|<>#()[]{},`"); i >= 0 {
+		// the number of a redirected stream is no word of the command
+		if rest[i] == '<' || rest[i] == '>' {
+			rest = strings.TrimRight(rest[:i], "0123456789")
+		} else {
+			rest = rest[:i]
+		}
+	}
+	words := strings.Fields(rest)
+	for i := 0; i < len(words); i++ {
+		switch word := words[i]; {
+		case word == "--config" || word == "--run-point":
+			i++
+		case strings.HasPrefix(word, "-") || word == "$@" || word == "$*":
+		default:
+			return word
+		}
+	}
+	return ""
 }

@@ -54,6 +54,9 @@ type AuditPlugins struct {
 	// shared is the run of reads going side by side; nil, each read has
 	// its own.
 	shared *sharedRead
+	// folderRun is a run over a --try-rulebook folder, which is told of no way
+	// to add a plugin: only the plugins the project's lock names are read.
+	folderRun bool
 }
 
 // entries is the check's audit.Entries: a tool's installed plugin where there
@@ -84,6 +87,9 @@ func (a AuditPlugins) entries(tested *model.Tested, sources []audit.Source) audi
 // none is the error of a run that finds no plugin of tool under the root, so
 // that it cannot do what cannot says.
 func (a AuditPlugins) none(ctx context.Context, tool, cannot string) error {
+	if a.folderRun {
+		return unlockedPluginError{cannot}
+	}
 	way, err := pluginWayAt(ctx, a.Bundles, a.Root)
 	if err != nil {
 		return fmt.Errorf("where the plugins of %s come from: %w", a.Root, err)

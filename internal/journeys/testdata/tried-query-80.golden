@@ -1,0 +1,12 @@
+$ gragas query --file go.mod --try-rulebook book
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+the folder the pin names was not used: the project <repo> was read against the rulebook folder book
+no release was read, and none was held to a lock
+
+(no scope) (1, per file): rules with no scope, which apply wherever their part is
+  go.errors.1  Hold the gate task.
+
+  done       1 rule in 1 group
+--- stderr

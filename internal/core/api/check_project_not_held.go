@@ -30,6 +30,8 @@ type installedRead struct {
 	release releaseAt
 	// pin is the release the project's pin names, "" for a folder.
 	pin string
+	// tried is Loaded.Tried.
+	tried string
 	// lock is the project's lock, nil where there is none, and at its file.
 	lock *model.LockRecord
 	at   string
@@ -43,7 +45,7 @@ type installedRead struct {
 
 // readInstalled asks the project's plugins where a build of rulebook lies.
 func readInstalled(ctx context.Context, rulebook releaseAt, l project.Loaded, ask ProjectAsk, tested *model.Tested) installedRead {
-	by := installedRead{release: rulebook, pin: l.Pin.Version, lock: l.Records.Lock, at: path.Join(l.Folder, ask.Files.Lock)}
+	by := installedRead{release: rulebook, pin: l.Pin.Version, tried: l.Tried, lock: l.Records.Lock, at: path.Join(l.Folder, ask.Files.Lock)}
 	by.locates, by.opened, by.err = installLocates(ctx, rulebook, ask.Plugins, tested)
 	return by
 }
@@ -103,6 +105,9 @@ func toolsInPlay(inPlay []audit.Binding) []string {
 // line starts and the table it is given. The pin is asked first: a lock left
 // beside the pin of a folder is of no release the project follows.
 func (by installedRead) notHeld(m plugin.Tool) (why, fix string) {
+	if by.tried != "" {
+		return by.tried + " is no release a lock could hold", "run gragas check without --try-rulebook"
+	}
 	if by.pin == "" {
 		return "the pin names a folder, and no release a lock could hold", "pin a release"
 	}

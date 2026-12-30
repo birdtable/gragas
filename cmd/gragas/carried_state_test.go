@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/apply"
@@ -369,7 +370,7 @@ func TestTheAccountsOwnStateFolderIsNotHeldAgainstTheWorkingFolder(t *testing.T)
 	// refuses to remove a folder held open (hostfs.Tree.Close). The temporary
 	// folder is made first, so its removal, a cleanup, runs after the closes.
 	dir := t.TempDir()
-	roots := carriedRoots(newTree(t), own.CacheDir)
+	roots := carriedRoots(newTree(t), own.CacheDir, false)
 	if got := stateRoots(own, home, roots); got != nil {
 		t.Errorf("the account's own state folder %s is judged", own.StateDir)
 	}
@@ -395,5 +396,57 @@ func TestTheAccountsOwnStateFolderIsNotHeldAgainstTheWorkingFolder(t *testing.T)
 			_ = os.Remove(filepath.Join(moved.StateDir, e.Name()))
 		}
 		_ = os.Remove(moved.StateDir)
+	}
+}
+
+// TestANamedProjectKeepsTheFolderTypedInAsARootOfAMovedStateFolder: a run that
+// names another folder refuses a state folder a variable moved into the folder
+// the person stands in, or into the named one; the account's own state folder
+// is not held against either. Planted: carriedRoots leaving out the folder the
+// person stands in (the first row is then red).
+func TestANamedProjectKeepsTheFolderTypedInAsARootOfAMovedStateFolder(t *testing.T) {
+	t.Parallel()
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	home := func() (string, error) { return wd, nil }
+	own := config.FromEnv(func(k string) string {
+		if k == config.HomeVar {
+			return wd
+		}
+		return ""
+	})
+	named := t.TempDir()
+	tree := newTree(t)
+	if err := tree.Stand(named); err != nil {
+		t.Fatal(err)
+	}
+	root, err := tree.Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, dir := range map[string]string{
+		"in the folder typed in": filepath.Join(wd, ".state-2892-never-made"),
+		"in the named project":   filepath.Join(named, "state"),
+	} {
+		moved := own
+		moved.StateDir = dir
+		judged := stateRoots(moved, home, carriedRoots(tree, "", !moved.DefaultState(home)))
+		l := &hostfs.Lock{Dir: dir, Clock: clock.Clock{}, Roots: judged}
+		if h, err := l.Take(t.Context(), root, model.RunLock); !errors.Is(err, port.ErrCarried) {
+			t.Errorf("%s: the run lock = %v, want ErrCarried", name, err)
+			if err == nil {
+				_ = l.Release(h)
+			}
+		}
+	}
+	typed, err := tree.Open(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := carriedRoots(tree, "", !own.DefaultState(home))()
+	if err != nil || slices.Contains(got, string(typed)) {
+		t.Errorf("the account's own state folder is held against %v (%v), want the named folder alone", got, err)
 	}
 }

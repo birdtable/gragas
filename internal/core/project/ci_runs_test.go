@@ -18,6 +18,7 @@ func TestACIStepThatRunsInMoreCasesHoldsItsLine(t *testing.T) {
 		text string
 		held bool
 	}{
+		"a rulebook folder":     {head + "    steps:\n      - run: gragas check --try-rulebook x\n", false},
 		"not cancelled":         {step("${{ !cancelled() }}"), true},
 		"not cancelled, quoted": {step("'!cancelled()'"), true},
 		"always":                {step("always()"), true},

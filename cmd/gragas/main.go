@@ -93,7 +93,7 @@ func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config, say word
 	// The approvals, the lock, the file journal and the digests of the kept
 	// files judge the one state folder against the same folders a clone
 	// carries; all but the approvals only one a variable moved.
-	roots := carriedRoots(tree, cfg.CacheDir)
+	roots := carriedRoots(tree, cfg.CacheDir, !cfg.DefaultState(config.SystemHome))
 	judged := stateRoots(cfg, config.SystemHome, roots)
 	lock := &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clock.Clock{}, Roots: judged}
 	trust := hostfs.NewApprovals(writer, clock.Clock{}, cfg.StateDir, cfg.Mounts, roots)
@@ -171,7 +171,7 @@ func copyFolder(tree *hostfs.Tree, cfg config.Config) (model.Root, error) {
 	// A cache a variable moved may lie in what a clone carries.
 	var apart []string
 	if !cfg.DefaultCache(config.SystemHome) {
-		if apart, err = carriedRoots(tree, "")(); err != nil {
+		if apart, err = carriedRoots(tree, "", true)(); err != nil {
 			return "", err
 		}
 	}
@@ -266,20 +266,24 @@ func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, cal
 // its absolute name, which carried compares as it will resolve once made, so
 // the first run that makes it never finds its state folder made there. The Lock and the Journal add the root each call
 // names. A clone outside the cache that the run neither works in nor writes
-// is not among them: the wiring knows no such folder.
-func carriedRoots(tree *hostfs.Tree, cache string) func() ([]string, error) {
+// is not among them: the wiring knows no such folder. moved says a variable
+// moved the folder judged: a run that names another project's folder then
+// holds it apart from the folder the person stands in too, since the variable
+// came from there.
+func carriedRoots(tree *hostfs.Tree, cache string, moved bool) func() ([]string, error) {
 	return func() ([]string, error) {
-		here, err := tree.Open("")
+		here, roots, err := rootsAround(tree, "")
 		if err != nil {
-			return nil, fmt.Errorf("the working folder could not be opened: %w", err)
+			return nil, err
 		}
-		roots := []string{string(here)}
-		top, err := tree.Locate(string(here), ".git")
-		switch {
-		case err == nil:
-			roots = append(roots, string(top))
-		case !errors.Is(err, fs.ErrNotExist):
-			return nil, fmt.Errorf("locate the repository root: %w", err)
+		if moved {
+			typed, around, err := rootsAround(tree, ".")
+			if err != nil {
+				return nil, err
+			}
+			if typed != here {
+				roots = append(roots, around...)
+			}
 		}
 		if cache == "" {
 			return roots, nil
@@ -301,6 +305,24 @@ func carriedRoots(tree *hostfs.Tree, cache string) func() ([]string, error) {
 		}
 		return roots, nil
 	}
+}
+
+// rootsAround is the folder tree opens as dir, and it with the repository
+// around it, if it has one.
+func rootsAround(tree *hostfs.Tree, dir string) (model.Root, []string, error) {
+	at, err := tree.Open(dir)
+	if err != nil {
+		return "", nil, fmt.Errorf("the working folder could not be opened: %w", err)
+	}
+	roots := []string{string(at)}
+	top, err := tree.Locate(string(at), ".git")
+	switch {
+	case err == nil:
+		roots = append(roots, string(top))
+	case !errors.Is(err, fs.ErrNotExist):
+		return "", nil, fmt.Errorf("locate the repository root: %w", err)
+	}
+	return at, roots, nil
 }
 
 // stateRoots is roots for the Journal and the locks, or nil, which judges

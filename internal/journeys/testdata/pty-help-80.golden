@@ -105,62 +105,72 @@ $ gragas --help
 
   COMMANDS
 
-    bind <id> <tool> <entry> [--flags]    Bind a rule to the tool entry that
-                                          holds it
-    cache [command]                       List or clear what gragas keeps in its
-                                          cache
-    check [--flags]                       Check a project against its rules, or
-                                          a rulebook against its gate
-    contract [command]                    Check documents, read fields, write a
-                                          fixture
-    coverage                              List the rules bound to a tool and
-                                          those bound to none
-    decision [command]                    Record a decision, with what it
-                                          rejected
-    docs [--flags]                        Write the rulebook's pages for a docs
-                                          site into a folder
-    explain <id> | <tool> <key> | <path>  Explain a rule or a tool entry by what
-                                          is bound to it
-    explorer [--flags]                    Write the explorer for this rulebook
-                                          into a folder
-    fetch [--flags]                       Fetch the rulebook release a project's
-                                          pin or a rulebook's parent names
-    handbook [chapter]                    Read gragas's handbook
-    init [--flags]                        Set up a project or a rulebook
-    journal [command]                     List, recover or restore runs that
-                                          wrote here
-    plugin [command]                      Prove, list, approve, add or upgrade a
-                                          plugin, or say which contract this
-                                          gragas speaks
-    preset [--flags]                      Write every tool's preset from the
-                                          rulebook's bindings
-    prove [<id> ...] [--flags]            Run every rule's pairs through its
-                                          tool and write the proof grid
-    query [select or name] [--flags]      Answer one question about the rules,
-                                          asked in SQL
-    release [command] [--flags]           Write the rulebook's release folder
-                                          and print its fingerprint
-    rule [command]                        Add or change a rule, with its history
-    schema [table]                        List the tables and columns a query
-                                          reads
-    source [command]                      Add a source a rule can cite
-    tools                                 List the tools the rules bind to
-    upgrade [--flags]                     Move a project to a newer release of
-                                          its rulebook
-    validate [--flags]                    Check a rulebook and list what is
-                                          wrong in it
-    version                               Print this build
-    withdraw <release> [--flags]          Withdraw a release, with the reason,
-                                          for good
+    bind <id> <tool> <entry> [--flags]              Bind a rule to the tool
+                                                    entry that holds it
+    cache [command]                                 List or clear what gragas
+                                                    keeps in its cache
+    check [<project folder>] [--flags]              Check a project against its
+                                                    rules, or a rulebook against
+                                                    its gate
+    contract [command]                              Check documents, read
+                                                    fields, write a fixture
+    coverage                                        List the rules bound to a
+                                                    tool and those bound to none
+    decision [command]                              Record a decision, with what
+                                                    it rejected
+    docs [--flags]                                  Write the rulebook's pages
+                                                    for a docs site into a
+                                                    folder
+    explain <id> | <tool> <key> | <path> [--flags]  Explain a rule or a tool
+                                                    entry by what is bound to it
+    explorer [--flags]                              Write the explorer for this
+                                                    rulebook into a folder
+    fetch [--flags]                                 Fetch the rulebook release a
+                                                    project's pin or a
+                                                    rulebook's parent names
+    handbook [chapter]                              Read gragas's handbook
+    init [--flags]                                  Set up a project or a
+                                                    rulebook
+    journal [command]                               List, recover or restore
+                                                    runs that wrote here
+    plugin [command]                                Prove, list, approve, add or
+                                                    upgrade a plugin, or say
+                                                    which contract this gragas
+                                                    speaks
+    preset [--flags]                                Write every tool's preset
+                                                    from the rulebook's bindings
+    prove [<id> ...] [--flags]                      Run every rule's pairs
+                                                    through its tool and write
+                                                    the proof grid
+    query [select or name] [--flags]                Answer one question about
+                                                    the rules, asked in SQL
+    release [command] [--flags]                     Write the rulebook's release
+                                                    folder and print its
+                                                    fingerprint
+    rule [command]                                  Add or change a rule, with
+                                                    its history
+    schema [table]                                  List the tables and columns
+                                                    a query reads
+    source [command]                                Add a source a rule can cite
+    tools                                           List the tools the rules
+                                                    bind to
+    upgrade [--flags]                               Move a project to a newer
+                                                    release of its rulebook
+    validate [--flags]                              Check a rulebook and list
+                                                    what is wrong in it
+    version                                         Print this build
+    withdraw <release> [--flags]                    Withdraw a release, with the
+                                                    reason, for good
 
   FLAGS
 
-    --accessible                          Plain questions (ACCESSIBLE)
-    --all                                 Help lists every command, not only
-                                          those that run here
-    --config                              The settings file (GRAGAS_CONFIG)
-    -h --help                             Help for gragas
-    --json                                Answer in one JSON document
-    --no-color                            No colour (NO_COLOR)
-    --plain                               Print plainly: nothing moves
+    --accessible                                    Plain questions (ACCESSIBLE)
+    --all                                           Help lists every command,
+                                                    not only those that run here
+    --config                                        The settings file
+                                                    (GRAGAS_CONFIG)
+    -h --help                                       Help for gragas
+    --json                                          Answer in one JSON document
+    --no-color                                      No colour (NO_COLOR)
+    --plain                                         Print plainly: nothing moves
 --- exit 0

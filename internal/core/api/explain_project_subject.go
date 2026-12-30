@@ -40,7 +40,9 @@ func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, as
 	if err != nil {
 		return model.ProjectExplained{}, maskedOut(err, names)
 	}
-	return maskedExplained(out, names), nil
+	out = maskedExplained(out, names)
+	out.Unreleased = triedRun(p, ask.NamesFile, ask.Unreleased, projectAt{start: start, pinFile: pinFile}, names)
+	return out, nil
 }
 
 // explainedProject is ExplainProject before its words are masked.

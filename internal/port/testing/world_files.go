@@ -48,6 +48,9 @@ type ownedPort struct{ w *World }
 func (x treePort) Open(dir string) (model.Root, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
+	if dir == "" {
+		dir = x.w.standing
+	}
 	r := model.Root(path.Clean(dir))
 	if _, err := x.w.rootOf("Tree.Open", r); err != nil {
 		return "", err
@@ -55,6 +58,18 @@ func (x treePort) Open(dir string) (model.Root, error) {
 	delete(x.w.unopened, r)
 	x.w.held[r] = true
 	return r, nil
+}
+
+// Stand is host/fs's: the folder at dir stands for the working folder.
+func (x treePort) Stand(dir string) error {
+	r, err := x.Open(dir)
+	if err != nil {
+		return err
+	}
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	x.w.standing = string(r)
+	return nil
 }
 
 func (x treePort) Locate(start, marker string) (model.Root, error) {

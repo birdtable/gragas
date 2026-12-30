@@ -212,6 +212,8 @@ The install run installs and approves a plugin on each system the way a user wou
 
 ## What a repository gives `gragas check`
 
+`gragas check ../service` checks the project in that folder, as a run started there does: the same project, output and ending. A path after `--try-rulebook` is read from the folder you stand in. The lines such a run prints are typed in the folder you named.
+
 `gragas check` reads the project's own tool configs and its runner against the rules of the parts the project takes. The pin's `tags` say which parts the project takes (`part:go`, at least one), and one file in the project's `.gragas` folder says what it builds for. A file named `parts` there is not read.
 
 - `systems` lists the systems the project builds for, one name for a GOOS and a GOARCH joined by a slash (linux, then amd64), separated by spaces, commas or lines. Each build and each lint member of the pre-push tier is asked for once per system. An entry that is not a pair Go builds for (the table is `internal/host/assets/audit/systems.json`) is a finding at its line. With none listed, one build and one lint member are asked for, and the report says so as a not-checked line, never silently.
@@ -384,7 +386,7 @@ jobs:
     env:
       GRAGAS_GIT: /usr/bin/git
     steps:
-      - uses: actions/checkout@<a full commit sha>
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -425,7 +427,7 @@ jobs:
         run: gragas upgrade
 ```
 
-Save it as `.github/workflows/gragas-upgrade.yml` and type in the full commit sha of the checkout action. Its steps up to the last are those of the workflow above.
+Save it as `.github/workflows/gragas-upgrade.yml`. Its steps up to the last are those of the workflow above.
 
 `gragas upgrade` without `--apply` prints the plan and writes nothing to the project. The job is green where no newer release is out. It is red where one is, and the step's log holds the plan; run `gragas upgrade` on your machine to take it. It is red too where the source could not be read, and where the plan stops on something a person has to do first, such as approving a plugin: the log says which. The job approves no plugin and opens no pull request.
 

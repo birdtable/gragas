@@ -160,7 +160,8 @@ $ gragas --help
                          what gragas
                          keeps in its
                          cache
-    check [--flags]      Check a project
+    check [<project folder>] [--flags]
+                         Check a project
                          against its
                          rules, or a
                          rulebook
@@ -183,7 +184,7 @@ $ gragas --help
                          pages for a
                          docs site into
                          a folder
-    explain <id> | <tool> <key> | <path>
+    explain <id> | <tool> <key> | <path> [--flags]
                          Explain a rule
                          or a tool entry
                          by what is

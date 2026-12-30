@@ -96,3 +96,21 @@ func TestStatusDrawsHowFarTheRulesAreHeld(t *testing.T) {
 		})
 	}
 }
+
+// TestStatusRefusesAnEmptyRulebookFolder: --try-rulebook given an empty path is
+// a usage error, never a run by the pinned release.
+//
+// Risk: an unset variable, and the release read without a word. Planted: the
+// empty path taken as no flag.
+func TestStatusRefusesAnEmptyRulebookFolder(t *testing.T) {
+	t.Parallel()
+	s := &session{}
+	cmd := status.New(s)
+	cmd.SetArgs([]string{"--try-rulebook", ""})
+	if err := cmd.ExecuteContext(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.ended) != 1 || s.ended[0].Word != model.Usage || s.ended[0].What != kit.RulebookEmpty {
+		t.Errorf("ended %+v, want once, the usage error", s.ended)
+	}
+}

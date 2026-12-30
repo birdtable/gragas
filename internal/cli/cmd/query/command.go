@@ -126,6 +126,7 @@ func New(s kit.Session) *cobra.Command {
 	c.Flags().BoolVar(&in.hook, hookFlag, false, "In a hook: exit 0 always, and say what only a fault explains in one line on standard error")
 	c.Flags().IntVar(&in.guard, guardFlag, 0, "The size guard of this answer, in tokens")
 	c.Flags().IntVar(&in.offset, fromFlag, 0, "Leave out this many rows of the answer, from the top")
+	c.Flags().String(kit.RulebookFlag, "", kit.RulebookUsage)
 	c.Flags().BoolVar(&in.all, allFlag, false, "With no SELECT, the proposed rules too")
 	c.Flags().StringArrayVar(&in.fileAt, fileAtFlag, nil, "Read one JSON event from standard input and take the file's path at this key, as a.b")
 	c.Flags().StringVar(&in.answerAt, answerAtFlag, "", "Print the answer as one JSON document with its text at this key")
@@ -186,6 +187,9 @@ func run(c *cobra.Command, s kit.Session, args []string, in typed) int {
 			return stopped(err)
 		}
 	}
+	if err := tried(c, s, pinned); err != nil {
+		return stopped(err)
+	}
 	// a folder with neither is asked in the rulebook form, which says so
 	a, err := asking(s, pinned)(ctx, q)
 	if err != nil {
@@ -219,6 +223,21 @@ func unanswered(s kit.Session, in typed, err error, pinned bool) int {
 		return exit.Done
 	}
 	return code
+}
+
+// tried tells s of --try-rulebook, which only a run below a pin takes.
+func tried(c *cobra.Command, s kit.Session, pinned bool) error {
+	folder, err := c.Flags().GetString(kit.RulebookFlag)
+	switch {
+	case err != nil:
+		return fmt.Errorf("read --%s: %w", kit.RulebookFlag, err)
+	case folder == "":
+		return nil
+	case !pinned:
+		return errors.New(kit.RulebookOutside)
+	}
+	s.TryRulebook(folder)
+	return nil
 }
 
 // asking is the question to put: the project's pinned release, or else the
@@ -308,11 +327,21 @@ func cutWords(c *cobra.Command, s kit.Session, sql string, in typed, a model.Que
 // where it is cut and what gives the next rows.
 func grouped(s kit.Session, doc model.QueryDoc, a model.QueryAnswer) int {
 	what := fmt.Sprintf("%s in %s", model.Plural(a.Rules.Rows, "rule"), model.Plural(a.Rules.Groups, "group"))
-	end := kit.Ending{Word: model.Done, What: what, Lead: notes(a)}
+	end := kit.Ending{Word: model.Done, What: what, Lead: besides(a)}
 	if s.JSON() {
 		s.Document(doc)
 		end.Lead = nil
 		return s.End(end)
+	}
+	// the listing starts with what a tried run says, so it is said before the
+	// rules and not with what follows them
+	for _, b := range kit.TriedQuery(a.Unreleased, a.LockedRead) {
+		if n, ok := b.(model.Note); ok {
+			s.Say(n.Text)
+		}
+	}
+	if a.Unreleased != nil {
+		s.Say("")
 	}
 	for line := range strings.Lines(string(a.Rules.Text)) {
 		s.Say(strings.TrimSuffix(line, "\n"))
@@ -369,6 +398,11 @@ func again(c *cobra.Command, s kit.Session, sql string, in typed, offset int) []
 	}
 	if c.Flags().Changed(guardFlag) {
 		argv = append(argv, "--"+guardFlag, strconv.Itoa(in.guard))
+	}
+	// without it the next rows would be the pinned release's, at an offset
+	// counted in the folder's
+	if folder, err := c.Flags().GetString(kit.RulebookFlag); err == nil && folder != "" {
+		argv = append(argv, "--"+kit.RulebookFlag, folder)
 	}
 	argv = append(argv, "--"+fromFlag, strconv.Itoa(offset))
 	if in.hook {
@@ -440,7 +474,7 @@ func notAnswered(s kit.Session, err error, pinned bool) int {
 // lead is the answer above the closing word: the rows, and what they leave
 // open. A short width drops the columns from the right.
 func lead(a model.QueryAnswer) []model.Block {
-	var out []model.Block
+	out := kit.TriedQuery(a.Unreleased, a.LockedRead)
 	if len(a.Rows.Rows) == 0 {
 		out = append(out, model.Note{Text: "no row answers the query"})
 	} else {
@@ -457,12 +491,18 @@ func lead(a model.QueryAnswer) []model.Block {
 		}
 		out = append(out, t)
 	}
-	return append(out, notes(a)...)
+	return append(out, besides(a)...)
 }
 
-// notes are what is said beside an answer: what the settings file holds that
-// no setting reads, and the rules that could not be decided.
+// notes are all that is said beside an answer, a tried run's two lines first:
+// a hook's text starts with them.
 func notes(a model.QueryAnswer) []model.Block {
+	return append(kit.TriedQuery(a.Unreleased, a.LockedRead), besides(a)...)
+}
+
+// besides are what is said beside the rows or the rules: what the settings file
+// holds that no setting reads, and the rules that could not be decided.
+func besides(a model.QueryAnswer) []model.Block {
 	out := found(a)
 	for _, n := range coreapi.QueryNotes(a) {
 		out = append(out, model.Note{Text: n})

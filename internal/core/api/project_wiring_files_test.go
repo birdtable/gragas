@@ -86,7 +86,7 @@ func TestWiringNewFiles(t *testing.T) {
 	for _, f := range got {
 		for _, l := range lines {
 			if l.Place.File == f.File && f.Text != "" && l.Kind == model.WiringHook && l.Place.How != model.WiringAsHead &&
-				!holdsLine(f.Text, l.Text) {
+				!holdsLine(f.Text, l.Text, "") {
 				t.Errorf("%s does not hold %q", f.File, l.Text)
 			}
 		}

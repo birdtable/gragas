@@ -1,0 +1,20 @@
+$ gragas status --try-rulebook book
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+the folder the pin names was not used: the project <repo> was read against the rulebook folder book
+not looked at for that reason: the pin's version, the lock's digests, the
+installed copy and the withdrawn list
+
+Project
+  pin: .gragas/pin.json
+  rulebook: example
+  release: none: --try-rulebook reads a folder, so the pinned release is not
+  used
+  parts: go
+  kinds: none
+  last fetch: none: no fetch is recorded on this machine
+
+  done       1 rule applies, 0 warnings, 0 not checked
+--- stderr

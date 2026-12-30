@@ -119,3 +119,49 @@ func standinRuns(t *testing.T, dir string, env map[string]string) bool {
 	}
 	return true
 }
+
+// TestCheckOfAProjectByItsFolderAnswersAsCheckInsideIt: the same project is
+// checked from inside it and by its folder from another repository, which has
+// its own pin and a config that would give other findings. The exit code and
+// the document are the same. A plugin of the check starts a program.
+// Risk: a read that falls back on the working folder judges another project.
+func TestCheckOfAProjectByItsFolderAnswersAsCheckInsideIt(t *testing.T) {
+	t.Parallel()
+	dir, env := builtProject(t, standinBound)
+	tools, err := confine.Resolve(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	program := testenv.Build("./internal/host/tool/testdata/standin/prog").Install(t, tools, "standin")
+	settings := env["GRAGAS_CONFIG"]
+	before := read(t, filepath.Dir(settings), filepath.Base(settings))
+	filestest.WriteFile(t, settings, []byte(before+"sandbox: netblock\ntool-paths:\n  "+rootName(t, dir)+":\n    standin@1.4.2: "+program+"\n"))
+	filestest.WriteFile(t, filepath.Join(dir, "standin.conf"), []byte("errcheck error\n"))
+	other := t.TempDir()
+	copyTree(t, dir, other)
+	filestest.WriteFile(t, filepath.Join(other, "standin.conf"), []byte("own\n"))
+
+	block, err := sandbox.Check(sandbox.Folders{}, "")
+	if err != nil {
+		if !errors.Is(err, sandbox.ErrNoSystem) {
+			t.Fatalf("sandbox.Check: %v, want a block, or a system that has none", err)
+		}
+		ends(t, "with no block", run(t, other, env, "check", dir), 4, "standin rules were not checked")
+		return
+	}
+	if !block.Network {
+		t.Fatalf("sandbox.Check: a block that leaves the network, %+v", block)
+	}
+	inside := run(t, dir, env, "check", "--json")
+	// the config held the release's preset, so the plugin read it
+	ends(t, "from inside", inside, 0)
+	byFolder := run(t, other, env, "check", dir, "--json")
+	if byFolder.code != inside.code || runMasked(byFolder.stdout) != runMasked(inside.stdout) {
+		t.Errorf("by its folder: exit %d\n%s%s\nfrom inside: exit %d\n%s%s",
+			byFolder.code, byFolder.stdout, byFolder.stderr, inside.code, inside.stdout, inside.stderr)
+	}
+	// the other repository answers otherwise, so a read that fell back would show
+	if there := run(t, other, env, "check", "--json"); runMasked(there.stdout) == runMasked(inside.stdout) {
+		t.Errorf("the working folder answers as the project does:\n%s%s", there.stdout, there.stderr)
+	}
+}

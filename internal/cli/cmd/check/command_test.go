@@ -67,6 +67,7 @@ func (s inBook) Encoded(doc []byte)                          { *s.encoded = doc 
 func (s inBook) Build() kit.Build                            { return kit.Build{} }
 func (s inBook) Exit(int) error                              { return nil }
 func (s inBook) End(e kit.Ending) int                        { *s.ended = e; return 0 }
+func (s inBook) TryRulebook(string)                          {}
 func (s inBook) HoldsRulebook(context.Context) (bool, error) { return s.here, nil }
 func (s inBook) HoldsPin(context.Context) (bool, error)      { return s.pinned, nil }
 func (s inBook) CheckProject(_ context.Context, run kit.CheckRun) (model.ProjectCheck, *model.Refusal, error) {
@@ -113,9 +114,10 @@ func TestAFolderWithNoOneRulebookAndNoPinIsRefused(t *testing.T) {
 }
 
 // TestAListAskedForWronglyIsAUsageErrorAndChecksNothing: --since without
-// --list, and --list with --sarif, end on usage with what is wrong; --list
-// alone and with --since run the check. Risk: a comparison asked for that the
-// run leaves out without a word.
+// --list, and --list with --sarif or --try-rulebook, end on usage with what is
+// wrong; --list alone and with --since run the check. Risk: a comparison asked
+// for that the run leaves out without a word, or the list of a folder nobody
+// released that passes for the release's.
 func TestAListAskedForWronglyIsAUsageErrorAndChecksNothing(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -127,6 +129,9 @@ func TestAListAskedForWronglyIsAUsageErrorAndChecksNothing(t *testing.T) {
 		{[]string{"--since", "HEAD"}, true, "--since is used with --list"},
 		{[]string{"--list"}, true, "--list has no --sarif form"},
 		{[]string{"--list", "--since", "HEAD"}, true, "--list has no --sarif form"},
+		{[]string{"--list", "--try-rulebook", "../book"}, false, "--list is of the pinned release: it is not used with --try-rulebook"},
+		{[]string{"--list", "--since", "HEAD", "--try-rulebook", "../book"}, false, "--list is of the pinned release: it is not used with --try-rulebook"},
+		{[]string{"--try-rulebook", "../book"}, false, ""},
 		{[]string{"--list"}, false, ""},
 		{[]string{"--list", "--since", "HEAD"}, false, ""},
 	} {
@@ -358,5 +363,20 @@ func TestAPluginRowsNextLine(t *testing.T) {
 		if e := *s.ended; e.Word != model.NotReady || e.Next != c.next {
 			t.Errorf("%s ended %+v; want not ready on %s", name, e, c.next)
 		}
+	}
+}
+
+// TestCheckRefusesAnEmptyRulebookFolder: --try-rulebook given an empty path is
+// a usage error, never a run by the pinned release.
+//
+// Risk: an unset variable, and the release read without a word. Planted: the
+// empty path taken as no flag.
+func TestCheckRefusesAnEmptyRulebookFolder(t *testing.T) {
+	t.Parallel()
+	s := newInBook()
+	s.pinned = true
+	runCheck(t, s, "--try-rulebook", "")
+	if s.ended.Word != model.Usage || s.ended.What != kit.RulebookEmpty || *s.asked || *s.projectAsked {
+		t.Errorf("ended %+v, asked %t %t, want the usage error and no run", *s.ended, *s.asked, *s.projectAsked)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"math"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
@@ -28,6 +29,9 @@ type session struct {
 	end          kit.Ending
 	code         int
 	quiet        bool
+	lined        []string
+	screen       []string
+	asJSON       bool
 }
 
 func (s *session) HoldsRulebook(context.Context) (bool, error) { return s.book, nil }
@@ -44,7 +48,9 @@ func (s *session) QueryProject(_ context.Context, q model.QueryAsk) (model.Query
 }
 
 func (s *session) QueryPaths(context.Context) ([]string, error) { return s.stdin, nil }
-func (s *session) JSON() bool                                   { return false }
+func (s *session) JSON() bool                                   { return s.asJSON }
+func (s *session) Say(line string)                              { s.screen = append(s.screen, line) }
+func (s *session) Document(any)                                 {}
 func (s *session) Quiet()                                       { s.quiet = true }
 func (s *session) Exit(code int) error                          { s.code = code; return nil }
 
@@ -57,7 +63,12 @@ func (s *session) End(e kit.Ending) int {
 	return code
 }
 
-func (s *session) Line([]string) (string, error) { return "", errors.New("no line") }
+func (s *session) Line(argv []string) (string, error) {
+	s.lined = argv
+	return "", errors.New("no line")
+}
+
+func (s *session) TryRulebook(string) {}
 
 func exec(t *testing.T, s *session, args ...string) {
 	t.Helper()
@@ -201,5 +212,85 @@ func TestTheLeadShowsEachCellAndWhatIsNotDecidedInFull(t *testing.T) {
 	}
 	if got := lead(model.QueryAnswer{Undeclared: missing, Undecided: 2}); len(got) != 2 || !reflect.DeepEqual(got[0], model.Note{Text: "no row answers the query"}) {
 		t.Errorf("no row: lead = %#v, want its note and the rules not decided", got)
+	}
+}
+
+// TestAQueryRefusesAnEmptyRulebookFolder: --try-rulebook given an empty path is
+// a usage error, never a query of the pinned release.
+//
+// Risk: an unset variable, and the release read without a word. Planted: the
+// empty path taken as no flag.
+func TestAQueryRefusesAnEmptyRulebookFolder(t *testing.T) {
+	t.Parallel()
+	s := &session{pinned: true}
+	exec(t, s, "select 1", "--try-rulebook", "")
+	if s.end.Word != model.Usage || !strings.Contains(s.end.What, kit.RulebookEmpty) || s.of != "" {
+		t.Errorf("ended %+v, asked of %q, want the usage error and no query", s.end, s.of)
+	}
+}
+
+// TestAQuerySaysWhatItReadOfTheRelease: over a rulebook folder the answer says
+// the locked release's copy was read, which query does for the project's facts.
+//
+// Risk: the listing says the lock's digests were not looked at, and they were.
+func TestAQuerySaysWhatItReadOfTheRelease(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		release string
+		held    bool
+	}{"a pin of a release": {"1.1.0", true}, "a pin of a folder": {}} {
+		var said []string
+		for _, b := range lead(model.QueryAnswer{LockedRead: c.release, Unreleased: &model.UnreleasedRulebook{Folder: "book"}}) {
+			if n, ok := b.(model.Note); ok {
+				said = append(said, n.Text)
+			}
+		}
+		all := strings.Join(said, "\n")
+		if strings.Contains(all, "was read and held to the lock") != c.held || strings.Contains(all, "digests") {
+			t.Errorf("%s: the lead says:\n%s", name, all)
+		}
+	}
+}
+
+// TestATriedQuerysNextRowsAreOfTheSameFolder: the command a cut answer gives
+// names the tried folder, of a SELECT as text and under --json, and of --file.
+// Risk: the next rows are the pinned release's, taken for the folder's.
+func TestATriedQuerysNextRowsAreOfTheSameFolder(t *testing.T) {
+	t.Parallel()
+	cut := model.QueryAnswer{Rows: model.StoreRows{Columns: []string{"a"}, Rows: [][]any{{"x"}}}, Cut: &model.QueryCut{Total: 3, Tokens: 9, Limit: 1}}
+	for name, asJSON := range map[string]bool{"text": false, "json": true} {
+		s := &session{pinned: true, answer: cut, asJSON: asJSON}
+		exec(t, s, "SELECT a", "--try-rulebook", "book")
+		if got := strings.Join(s.lined, " "); !strings.Contains(got, "--try-rulebook book --offset 1") {
+			t.Errorf("%s: the next rows are asked by %q, want the folder", name, got)
+		}
+	}
+	s := &session{pinned: true, answer: cut}
+	exec(t, s, "--file", "a.go", "--try-rulebook", "book")
+	if s.asked.Next == nil {
+		t.Fatal("no next command for the rules of a file")
+	}
+	s.asked.Next(2)
+	if got := strings.Join(s.lined, " "); !strings.Contains(got, "--try-rulebook book --offset 2") {
+		t.Errorf("--file: the next rows are asked by %q, want the folder", got)
+	}
+}
+
+// TestATriedQueryStartsWithItsTwoLinesAndSaysThemOnce: before the rows of a
+// SELECT and before the rules of --file.
+// Risk: the folder that was read is said after what was read of it, or twice.
+func TestATriedQueryStartsWithItsTwoLinesAndSaysThemOnce(t *testing.T) {
+	t.Parallel()
+	said := &model.UnreleasedRulebook{Folder: "book", Project: "p"}
+	first := kit.TriedQuery(said, "")
+	got := lead(model.QueryAnswer{Unreleased: said, Rows: model.StoreRows{Columns: []string{"a"}, Rows: [][]any{{"x"}}}})
+	if len(got) != 3 || !reflect.DeepEqual(got[:2], first) {
+		t.Errorf("a SELECT's lead = %#v, want the two lines, then the rows", got)
+	}
+	s := &session{pinned: true, answer: model.QueryAnswer{Unreleased: said, Rules: &model.QueryRules{Rows: 1, Groups: 1, Text: []byte("the rules\n")}}}
+	exec(t, s, "--file", "a.go", "--try-rulebook", "book")
+	want := []string{first[0].(model.Note).Text, first[1].(model.Note).Text, "", "the rules"}
+	if !reflect.DeepEqual(s.screen, want) || len(s.end.Lead) != 0 {
+		t.Errorf("--file said %q and led %#v, want the two lines, the rules, and no line again", s.screen, s.end.Lead)
 	}
 }
