@@ -96,7 +96,7 @@ func TestAReleaseThatCannotBeReadIsSaidWithoutItsLogin(t *testing.T) {
 			j.p.Config.NamesFile = "/names"
 		}
 		s, cmd := &session{p: j.p}, &cobra.Command{Use: "init"}
-		cmd.Flags().StringSlice("parts", nil, "the parts to follow")
+		cmd.Flags().StringSlice("tags", nil, "the tags to follow")
 		parts := s.askParts(t.Context(), cmd, initFlags{}, func(initFlags, []string) (coreapi.ProjectChoices, error) {
 			return coreapi.ProjectChoices{}, errors.New(c.why)
 		})
