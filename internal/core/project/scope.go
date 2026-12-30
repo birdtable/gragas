@@ -107,6 +107,12 @@ func narrowed(tree port.Tree, l Loaded, file string, pin Scope) (Scope, error) {
 	if err != nil {
 		return Scope{}, &FileError{finding(file, 0, "cannot be read: %v", err)}
 	}
+	return NarrowedBy(l.PinPath, pin, file, data)
+}
+
+// NarrowedBy is pin, the scope of the pin at pinPath, narrowed by data, the
+// manifest at file.
+func NarrowedBy(pinPath string, pin Scope, file string, data []byte) (Scope, error) {
 	m, err := ParseManifest(file, data)
 	if err != nil {
 		return Scope{}, err
@@ -121,7 +127,7 @@ func narrowed(tree port.Tree, l Loaded, file string, pin Scope) (Scope, error) {
 			}
 			out.Widened = append(out.Widened, finding(file, 0,
 				"names the %s %s, which %s does not: a manifest narrows the pin and never widens it: take it out, or add it to the pin",
-				what, n, l.PinPath))
+				what, n, pinPath))
 		}
 		return kept
 	}

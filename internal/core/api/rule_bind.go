@@ -177,7 +177,10 @@ func lineBindingOf(b model.Binding) (lineBinding, error) {
 		Tool: b.Tool, Target: string(b.Target), Entry: b.Key, Severity: string(b.Severity), Rung: int(b.Rung), RunPoint: string(b.RunPoint),
 		Pair: b.Pair, PairPath: b.PairPath, Misses: b.Misses, Reason: b.Reason, Remedy: b.Remedy, Tightens: string(b.Tightens), Checker: b.Checker,
 	}
-	var options, owner any
+	var options, owner, shownBy any
+	if len(b.ShownBy) > 0 {
+		shownBy = b.ShownBy
+	}
 	if len(b.Options) > 0 {
 		options = b.Options
 	}
@@ -187,7 +190,7 @@ func lineBindingOf(b model.Binding) (lineBinding, error) {
 	for _, v := range []struct {
 		to   *json.RawMessage
 		from any
-	}{{&out.Value, b.Value}, {&out.Fills, b.Fills}, {&out.Options, options}, {&out.Owner, owner}} {
+	}{{&out.Value, b.Value}, {&out.Fills, b.Fills}, {&out.ShownBy, shownBy}, {&out.Options, options}, {&out.Owner, owner}} {
 		if v.from == nil {
 			continue
 		}

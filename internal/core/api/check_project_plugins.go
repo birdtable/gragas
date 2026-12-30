@@ -206,8 +206,11 @@ func (p pluginTools) judges(g configGroup, rule model.RuleID, bd model.Binding) 
 
 // add is rows with the tools check reads by their plugin added to p, a source
 // for each tool already said, and the lines that say them. A plugin that does
-// not open ends no check: each bound tool no row reads is said with why.
+// not open ends no check: each bound tool no row reads is said with why. A row
+// that gives way to a plugin of from (givingWay) is none of configs.
 func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, from *pinnedRelease, bs []audit.Binding, rows []audit.Source) (configs, said []audit.Source, lines []model.NotChecked) {
+	held, refused := releasedManifests(tree, from)
+	rows = givingWay(rows, held, refused)
 	fill, lines := p.placeFillOf(ctx, a, from)
 	opened, err := p.pluginManifests(ctx, tree, a, from, bs, fill)
 	if err != nil {

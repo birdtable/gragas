@@ -49,6 +49,8 @@ func TestPinSchema(t *testing.T) {
 		`{"rulebooks": [{"name": "r", "source": "https://example.com/r.git", "version": "1.0.0", "publishers": ["@oak", "birch.2"]}], "tags": ["part:base"], "format": 1}`,
 		withSkip(`{"rule": "go.errors.1", "in": ["internal/legacy", ".hidden", "...x", "app/[id]", "a b"], "reason": "r", "until": "2027-06-30", "owner": "o", "approved_by": "a", "review_by": "2027-01-01"}`),
 		withSkip(`{"rule": "go.errors.1"}`),
+		withSkip(`{"tag": "part:supply", "reason": "r"}`),
+		withSkip(`{"tag": "kind:cli", "in": ["tools"], "reason": "r", "until": "2027-06-30", "owner": "o"}`),
 	} {
 		if probs, err := s.Check(pinSchema, []byte(doc), nil); err != nil || len(probs) != 0 {
 			t.Errorf("the pin schema refuses %s: %v, %v", doc, probs, err)
@@ -83,6 +85,9 @@ func TestPinSchema(t *testing.T) {
 		"tags a string":           `{"rulebooks": [{"name": "fixture-base", "source": "rulebook"}], "tags": "part:base", "format": 1}`,
 		"parts for tags":          `{"rulebooks": [{"name": "fixture-base", "source": "rulebook"}], "parts": ["base"], "format": 1}`,
 		"a skip of no rule":       withSkip(`{"reason": "r"}`),
+		"a skip of both":          withSkip(`{"rule": "a.b.1", "tag": "part:base", "reason": "r"}`),
+		"a tag with no reason":    withSkip(`{"tag": "part:base"}`),
+		"a skip's tag, no name":   withSkip(`{"tag": "part:", "reason": "r"}`),
 		"a skip of another key":   withSkip(`{"rule": "a.b.1", "kind": "x"}`),
 		"an until with no owner":  withSkip(`{"rule": "a.b.1", "until": "2027-06-30", "reason": "r"}`),
 		"an until that is no day": withSkip(`{"rule": "a.b.1", "until": "soon", "reason": "r", "owner": "o"}`),

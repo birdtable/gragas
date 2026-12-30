@@ -29,6 +29,8 @@ func TestAFirstCheckWithNoCIFileEndsOnZero(t *testing.T) {
 			p := reads(w, root)
 			line := "standin run"
 			p.Facts.Wiring = &plugin.Wiring{RunLine: &line}
+			// a plugin that names no config has its rules counted as not judged
+			p.Facts.Config = &plugin.ToolConfig{Files: []string{"standin.yml"}, Beside: []string{}}
 			return p
 		},
 		wrap: func(_ *port.Ports, a *coreapi.ProjectAsk) { a.Tiers = coreapi.LoadTiers(embedded(t).Ports().Assets) },

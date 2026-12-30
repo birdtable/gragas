@@ -29,7 +29,8 @@ func SkipMisses(s model.Skip, rule model.RuleID, file, today string) SkipMiss {
 		return SkipNoDay
 	case s.Until != "" && s.Until < today:
 		return SkipEnded
-	case s.Rule != string(rule):
+	case s.Rule == "" || s.Rule != string(rule):
+		// a line of a tag is of no rule, a finding that names none included
 		return SkipOtherRule
 	case len(s.In) > 0 && !slices.ContainsFunc(s.In, func(folder string) bool {
 		return file == folder || strings.HasPrefix(file, folder+"/")
@@ -54,6 +55,9 @@ func SkippedAt(skips []model.Skip, rule model.RuleID, file, today string) bool {
 func SkipsByRuleID(skips []model.Skip, rules []model.Rule) []model.Skip {
 	out := slices.Clone(skips)
 	for i := range out {
+		if out[i].Rule == "" {
+			continue
+		}
 		if r, ok := ruleNamed(rules, string(out[i].Rule)); ok {
 			out[i].Rule = string(r.ID)
 		}

@@ -24,6 +24,9 @@ func skipChecks(l project.Loaded, rules []model.Rule, today string, out model.Pr
 	book := rulesByID(rules)
 	unjudged := 0
 	for _, s := range l.Pin.Skips {
+		if s.Tag != "" {
+			continue // tagSkipChecks says what it says of itself
+		}
 		entity := "skip of " + s.Rule
 		rule, held := book[s.Rule]
 		switch {
@@ -78,6 +81,23 @@ func rulesByID(rules []model.Rule) map[string]model.Rule {
 type excused struct {
 	today string
 	named map[[2]string]bool
+	// show is what a line says of a tag.
+	show func(string) string
+}
+
+// entity is the line s as a finding names it: by its rule, or its tag.
+func (e excused) entity(s model.Skip) string {
+	if s.Tag != "" {
+		return "skip of " + e.show(s.Tag)
+	}
+	return "skip of " + s.Rule
+}
+
+// leavesOut says whether s can leave out something: a tag, or a rule of book
+// that is not retired.
+func leavesOut(book map[string]model.Rule, s model.Skip) bool {
+	rule, held := book[s.Rule]
+	return s.Tag != "" || held && rule.Status != model.Retired
 }
 
 // skipPathChecks adds to out a finding for each skip with a path in in that
@@ -97,8 +117,7 @@ func skipPathChecks(repo fs.FS, l project.Loaded, rules []model.Rule, by excused
 	book := rulesByID(rules)
 	var unlisted error
 	for _, s := range l.Pin.Skips {
-		rule, held := book[s.Rule]
-		if !held || rule.Status == model.Retired {
+		if !leavesOut(book, s) {
 			continue
 		}
 		runs := s.Until != "" && by.today != "" && s.Until >= by.today
@@ -114,7 +133,7 @@ func skipPathChecks(repo fs.FS, l project.Loaded, rules []model.Rule, by excused
 			return !was
 		}
 		if slices.ContainsFunc(s.In, missing) {
-			entity := "skip of " + s.Rule
+			entity := by.entity(s)
 			out.Findings = append(out.Findings, gateFinding(model.GateOrphanedWaiver, entity, l.PinPath, s.Line,
 				"a path in the in of the "+entity+" is not in the project, so the line leaves out nothing there",
 				"write a folder or file the project has in "+l.PinPath+", or take the path out"))
@@ -126,8 +145,8 @@ func skipPathChecks(repo fs.FS, l project.Loaded, rules []model.Rule, by excused
 	return out
 }
 
-// leftOutAsItStands is what check lists of a line with no until: where it
-// leaves the rule out, and its reason marked as the pin's own.
+// leftOutAsItStands is what check lists of a line: where it leaves the rule or
+// the tag out, for how long, and its reason marked as the pin's own.
 func leftOutAsItStands(s model.Skip) string {
 	where, reason := "in the whole project", project.NoReason
 	if len(s.In) > 0 {
@@ -136,7 +155,11 @@ func leftOutAsItStands(s model.Skip) string {
 	if s.Reason != "" {
 		reason = `the pin's reason is "` + s.Reason + `"`
 	}
-	return "left out " + where + " for as long as the line stands: " + reason
+	stands := "for as long as the line stands"
+	if s.Until != "" {
+		stands = "until " + s.Until
+	}
+	return "left out " + where + " " + stands + ": " + reason
 }
 
 // heldBefore says whether the project held a path at the merge base. With no

@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS bindings (
   reason TEXT CHECK (reason IS NULL OR (reason <> '' AND severity = 'off')),
   misses TEXT CHECK (misses IS NULL OR (misses <> '' AND severity <> 'off')),
   fills TEXT,
+  shown_by TEXT,
   rung INTEGER NOT NULL CHECK (rung >= 0 AND rung <= 6),
   run_point TEXT NOT NULL CHECK (run_point IN ('edit', 'commit', 'push', 'land', 'review', 'release', 'deploy')),
   remedy TEXT CHECK (remedy <> ''),

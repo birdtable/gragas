@@ -73,6 +73,7 @@ func bindings() ddl.Table {
 			reason,
 			misses(),
 			{Name: "fills", Type: ddl.JSON, Nullable: true, Comment: "the options a project's places fill, as JSON: the place's id by the option's path"},
+			{Name: "shown_by", Type: ddl.JSON, Nullable: true, Comment: "what shows that a project has what a waiting binding is about, as JSON: a list of path patterns and dependency names"},
 			rung,
 			oneOf("run_point", "when it runs", "edit", "commit", "push", "land", "review", "release", "deploy"),
 			optional("remedy", "the tool's fixer, named and never run"),

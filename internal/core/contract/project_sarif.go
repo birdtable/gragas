@@ -9,7 +9,7 @@ func projectText(k model.GateKind) string {
 	case model.GateToolConfig:
 		return "A tool's config holds a rule's binding weaker than the rule says, or not at all"
 	case model.GateTierContract:
-		return "A tier does not run what the rules say it runs"
+		return "A tier does not run what the rules say it runs, or a tag was taken out with must rules since the merge base"
 	case model.GateExemption:
 		return "An exemption is expired, names a retired rule, or names no rule"
 	case model.GateNames:

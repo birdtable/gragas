@@ -6,10 +6,12 @@ package coreapi
 // tool's own config, or words of the command line that runs it. gragas names
 // no tool here: the form is the manifest's, the config's names are the readers
 // table's and the files looked in are the tier table's. An answer the
-// project can end, where the tool holds a must rule, ends the run "not ready";
-// each other one is a row that names no tool and ends nothing.
+// project can end, where the tool holds a must rule, ends the run "not ready",
+// save at a project's first check (unnamed); each other one is a row that names
+// no tool and ends nothing.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -28,7 +30,7 @@ const npmScriptsFile = "package.json"
 // namedFiles adds a row for each tool whose placed file, which the lock holds
 // and the project has, nothing looked at names. A tier table with no file to
 // look in reads none.
-func (c *placedCheck) namedFiles(repo fs.FS) {
+func (c *placedCheck) namedFiles(ctx context.Context, repo fs.FS) {
 	var places []string
 	for _, wired := range c.ask.Tiers.table.Wired {
 		places = append(places, wired...)
@@ -64,12 +66,12 @@ func (c *placedCheck) namedFiles(repo fs.FS) {
 		if _, err := fs.Stat(repo, path.Join(c.l.Folder, rel)); err != nil {
 			continue // a placed file that is not there is a finding already
 		}
-		c.namedFile(repo, places, tool, s, rel)
+		c.namedFile(ctx, repo, places, tool, s, rel)
 	}
 }
 
 // namedFile looks for the one placed file rel of tool.
-func (c *placedCheck) namedFile(repo fs.FS, places []string, tool string, s *plugin.Setting, rel string) {
+func (c *placedCheck) namedFile(ctx context.Context, repo fs.FS, places []string, tool string, s *plugin.Setting, rel string) {
 	at := path.Join(c.l.Folder, rel)
 	read, unread, named := placedNamedIn(repo, c.l.Folder, places, rel)
 	if named {
@@ -92,7 +94,9 @@ func (c *placedCheck) namedFile(repo fs.FS, places []string, tool string, s *plu
 	}
 	paste := "; " + addLine(lines[0], "put it in the tool's config yourself", lines[0].Text)
 	if s.At != nil {
-		c.loadedAt(repo, tool, s.At, at, unread, paste)
+		c.loadedAt(repo, tool, s.At, at, unread, func(config, msg string) {
+			c.unnamed(ctx, repo, tool, c.withConfigs(places, tool), config != "" || len(read) > 0, msg+paste)
+		})
 		return
 	}
 	if len(unread) > 0 {
@@ -103,7 +107,7 @@ func (c *placedCheck) namedFile(repo fs.FS, places []string, tool string, s *plu
 	if len(read) > 0 {
 		looked = strings.Join(read, ", ")
 	}
-	c.unjudgedTool(tool, tool+": "+at+" is named in none of the files check looks at ("+looked+
+	c.unnamed(ctx, repo, tool, places, len(read) > 0, tool+": "+at+" is named in none of the files check looks at ("+looked+
 		"), so check can't tell whether its rules are in force here"+paste)
 }
 
@@ -150,8 +154,9 @@ func placedNamedIn(repo fs.FS, folder string, places []string, rel string) (read
 
 // loadedAt reads the one place of tool's config that at names, for a placed
 // file that no file read names, and adds a row when the place does not list it
-// or cannot be read. unread is why a file that may name it was not read.
-func (c *placedCheck) loadedAt(repo fs.FS, tool string, at *plugin.SettingAt, placed string, unread []string, paste string) {
+// or cannot be read. unread is why a file that may name it was not read, and
+// unnamed adds the row where nothing names it, for the config found, "" for none.
+func (c *placedCheck) loadedAt(repo fs.FS, tool string, at *plugin.SettingAt, placed string, unread []string, unnamed func(config, msg string)) {
 	unknown := func(why string) {
 		c.unjudgedTool(tool, tool+": whether "+placed+" is loaded is not known: "+why)
 	}
@@ -194,7 +199,7 @@ func (c *placedCheck) loadedAt(repo fs.FS, tool string, at *plugin.SettingAt, pl
 		c.unnamedUnknown(tool, placed, unread)
 		return
 	}
-	c.unjudgedTool(tool, tool+": "+found+", so check can't tell whether its rules are in force here"+paste)
+	unnamed(config, tool+": "+found+", so check can't tell whether its rules are in force here")
 }
 
 // linked says whether name, or a folder above it, is a link.

@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS bindings (
   reason VARCHAR CHECK (reason IS NULL OR (reason <> '' AND severity = 'off')),
   misses VARCHAR CHECK (misses IS NULL OR (misses <> '' AND severity <> 'off')),
   fills JSON,
+  shown_by JSON,
   rung BIGINT NOT NULL CHECK (rung >= 0 AND rung <= 6),
   run_point VARCHAR NOT NULL CHECK (run_point IN ('edit', 'commit', 'push', 'land', 'review', 'release', 'deploy')),
   remedy VARCHAR CHECK (remedy <> ''),
@@ -32,6 +33,7 @@ COMMENT ON COLUMN bindings.severity IS 'error, warning, info or off';
 COMMENT ON COLUMN bindings.reason IS 'why the entry is off';
 COMMENT ON COLUMN bindings.misses IS 'what of the rule the entry does not check, and empty where it holds the whole rule';
 COMMENT ON COLUMN bindings.fills IS 'the options a project''s places fill, as JSON: the place''s id by the option''s path';
+COMMENT ON COLUMN bindings.shown_by IS 'what shows that a project has what a waiting binding is about, as JSON: a list of path patterns and dependency names';
 COMMENT ON COLUMN bindings.rung IS '0 an upstream preset to 6 a review';
 COMMENT ON COLUMN bindings.run_point IS 'when it runs';
 COMMENT ON COLUMN bindings.remedy IS 'the tool''s fixer, named and never run';

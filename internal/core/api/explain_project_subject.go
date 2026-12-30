@@ -55,7 +55,7 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 		return model.ProjectExplained{}, err
 	}
 	out := model.ProjectExplained{Asked: strings.Join(asked, " "), Release: r.l.Pin.Version, Observations: []model.ObservedEntry{}, Rules: []model.PathRule{}}
-	subject, rule, rows, wanted, tools, err := r.subjectOf(asked)
+	subject, rule, rows, wanted, tools, err := r.subjectOf(ctx, asked)
 	if err != nil {
 		return model.ProjectExplained{}, err
 	}
@@ -123,7 +123,7 @@ func (r *projectRead) heldRuleText(ctx context.Context, row project.IndexRow) (m
 // the tools in the order they were found, and for a path the rules that apply
 // to it. A rule that is not there, and a path outside the project, are an
 // *UnknownRule.
-func (r *projectRead) subjectOf(asked []string) (subject model.ExplainSubject, rule model.RuleID, rows []project.IndexRow, wanted map[string][]string, tools []string, err error) {
+func (r *projectRead) subjectOf(ctx context.Context, asked []string) (subject model.ExplainSubject, rule model.RuleID, rows []project.IndexRow, wanted map[string][]string, tools []string, err error) {
 	wanted = map[string][]string{}
 	add := func(tool, key string) {
 		if !slices.Contains(tools, tool) {
@@ -138,7 +138,7 @@ func (r *projectRead) subjectOf(asked []string) (subject model.ExplainSubject, r
 		add(asked[0], asked[1])
 		return model.SubjectEntry, "", nil, wanted, tools, nil
 	case 1:
-		subject, rule, rows, err := r.ruleOrPath(asked[0])
+		subject, rule, rows, err := r.ruleOrPath(ctx, asked[0])
 		if err != nil {
 			return "", "", nil, nil, nil, err
 		}
@@ -156,14 +156,14 @@ func (r *projectRead) subjectOf(asked []string) (subject model.ExplainSubject, r
 // ruleOrPath is the rows of the one word asked: a rule by its id or an alias
 // (rule is then its id now, where asked was an alias), else the rules scoped to
 // a path of the project. Neither is an *UnknownRule.
-func (r *projectRead) ruleOrPath(asked string) (subject model.ExplainSubject, rule model.RuleID, rows []project.IndexRow, err error) {
+func (r *projectRead) ruleOrPath(ctx context.Context, asked string) (subject model.ExplainSubject, rule model.RuleID, rows []project.IndexRow, err error) {
 	if rows = r.rowsOf(asked); len(rows) > 0 {
 		if rows[0].ID != asked {
 			rule = model.RuleID(rows[0].ID)
 		}
 		return model.SubjectRule, rule, rows, nil
 	}
-	rows, found, err := r.rowsAt(asked)
+	rows, found, err := r.rowsAt(ctx, asked)
 	if err != nil {
 		return "", "", nil, err
 	}
@@ -188,7 +188,7 @@ func (r *projectRead) rowsOf(asked string) []project.IndexRow {
 // rule's own parts, kinds, paths and exemptions (project.Scope.Applies). The
 // path is typed from the working folder and need not exist. found is false for
 // a path outside the project.
-func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool, err error) {
+func (r *projectRead) rowsAt(ctx context.Context, asked string) (rows []project.IndexRow, found bool, err error) {
 	rel := path.Join(r.here, asked)
 	isDir := strings.HasSuffix(asked, "/")
 	if rel == ".." || strings.HasPrefix(rel, "../") || path.IsAbs(asked) {
@@ -197,7 +197,7 @@ func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool,
 	if rel == "." {
 		rel = ""
 	}
-	if err := r.nestedAt(rel, isDir); err != nil {
+	if err := r.nestedAt(ctx, rel, isDir); err != nil {
 		return nil, false, err
 	}
 	sc, err := scopeOf(r.p, r.ask.NamesFile, r.l, project.Names(r.ask.Files), rel)
@@ -235,16 +235,15 @@ func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool,
 
 // nestedAt refuses a path of a nested project, as check leaves one out, with
 // the line that answers it from there. A folder above the path whose pin makes
-// no project is noted in r.noProject: the path is answered here.
-func (r *projectRead) nestedAt(rel string, isDir bool) error {
-	n := project.NestedAbove(r.p.Tree, r.p.FileNames, r.l, folderOfPath(r.p.Tree, r.l.Root, rel))
+// no project, or is new since the merge base, is noted in r.noProject: the path
+// is answered here. A merge base that fails to be read ends the run not ready.
+func (r *projectRead) nestedAt(ctx context.Context, rel string, isDir bool) error {
+	n, err := nestedSinceBase(ctx, r.p, r.l, r.ask, project.NestedAbove(r.p.Tree, r.p.FileNames, r.l, folderOfPath(r.p.Tree, r.l.Root, rel)))
+	if err != nil {
+		return projectNotReady(err)
+	}
 	if len(n.Projects) == 0 {
-		if len(n.Refused) > 0 {
-			last := n.Refused[len(n.Refused)-1]
-			say := loginsThen(r.names.Mask)
-			last.Mask(say) // its words, before the escape
-			r.noProject = say(copyPath(last.Path)) + ": " + last.Msg + "; it is no project of its own, so this project's pin answers"
-		}
+		r.noProject = answeredHere(n, loginsThen(r.names.Mask))
 		return nil
 	}
 	folder := n.Projects[len(n.Projects)-1]

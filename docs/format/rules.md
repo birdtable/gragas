@@ -88,6 +88,9 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 | `bindings[].remedy` | no | The tool's fixer, named and never run |
 | `bindings[].misses` | no | What of the rule the entry does not check. Refused at severity `off` |
 | `bindings[].fills` | no | Which of the entry's values a project's places fill |
+| `bindings[].shown_by` | no | What shows that a project has what this entry is about, while its place is not named: a list of marks, each with one of the two fields below. `gragas init` says which mark it sees |
+| `bindings[].shown_by[].path` | no | A pattern of the project's files |
+| `bindings[].shown_by[].dependency` | no | The name of a dependency in a manifest |
 | `bindings[].pair` | no | The number of the pair that proves the binding |
 | `bindings[].pair_path` | no | The path the pair stands at in the fixture it is run in |
 | `bindings[].tightens` | no | In an overlay or an importer, the id of the parent's or imported rule this binding tightens |

@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -20,6 +21,13 @@ import (
 // places and the tool's plugin, which builds and reads a list a line.
 func placedWorld(t *testing.T, config string, places map[string]any) *explained {
 	t.Helper()
+	return placedWorldOf(t, config, places, nil, func(*model.Book) {})
+}
+
+// placedWorldOf is placedWorld with the files of more in the project, on the
+// release as edit leaves it.
+func placedWorldOf(t *testing.T, config string, places map[string]any, more map[string]string, edit func(*model.Book)) *explained {
+	t.Helper()
 	const tool, rule = "lint-a", "go.errors.1"
 	doc := releasedBook(t)
 	doc.Identity.Extends, doc.Exclusions = nil, nil
@@ -34,15 +42,18 @@ func placedWorld(t *testing.T, config string, places map[string]any) *explained 
 		}
 	}
 	doc.Rules[at].Bindings = []model.Binding{b}
+	edit(&doc)
 	pin, err := project.RenderPin(model.Pin{Rulebook: "example", Source: explainSource, Version: "0.9.0",
 		Tags: model.DeclaredTags([]string{"go"}, []string{"service"}), Format: 1, Places: places})
 	if err != nil {
 		t.Fatal(err)
 	}
+	held := map[string]string{".gragas/pin.json": string(pin), "a.json": config}
+	maps.Copy(held, more)
 	e := explainWorldOf(t, func(release map[string]string) {
 		release[format.RulebookFile] = releaseJSON(bookText(t, doc))
 		release["presets/"+tool+"/a.json"] = "\n"
-	}, map[string]string{".gragas/pin.json": string(pin), "a.json": config})
+	}, held)
 	// the release's book declares the place, which its JSON here does not carry
 	e.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
 		book, ok := bookIn(data)

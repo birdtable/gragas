@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas check` holds the tags of the pin and of each package's manifest to those of the merge base: must rules of the release that a tag put in play there and none does now are a finding, which names the tags and counts the rules. Put the tag back, or write a line of `skip` for it with a reason, such as `{"tag": "part:web", "reason": "the site moved to its own repository"}`; with `until` the line is a waiver and holds an `owner`.
+time: 2026-12-30T15:00:00Z

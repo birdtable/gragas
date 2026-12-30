@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas explain <path>` answers a path of a folder whose own pin is new since the merge base by the outer pin, as `check` does, and says so. `gragas init` says in its plan and after it has written that it did not check whether such a pin is new.
+time: 2026-12-30T15:00:00Z

@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  `gragas check` reads a tool's config in TOML as TOML where it looks for a line to add, so a `.gitleaks.toml` that has the line is no longer asked for it.
+time: 2026-12-30T15:00:00Z

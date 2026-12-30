@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -84,6 +85,38 @@ func TestOnlyTheReleasesOwnOneManifestNamesAToolsConfig(t *testing.T) {
 	}
 	if _, again := withReleased(out, []audit.Source{{Tool: "kept"}}); len(again) != 0 {
 		t.Errorf("a tool with a row of its own was added: %v", again)
+	}
+}
+
+// TestOnlyAYAMLKeysRowGivesWayToAHeldPlugin: a yaml-keys row goes where the
+// release holds a plugin of its tool that names a config, or one that cannot be
+// read, and status then finds the tool by that config. A row of another kind, a
+// plugin that names no config and a tool with none each keep the row.
+//
+// Risk: a reader falls silent with nothing in its place, or a plugin nobody can
+// read leaves the weaker row judging.
+// Planted: the kind not asked, the config not asked, or the refused passed over.
+func TestOnlyAYAMLKeysRowGivesWayToAHeldPlugin(t *testing.T) {
+	t.Parallel()
+	named := plugin.Tool{Config: &plugin.ToolConfig{Files: []string{"a.yml"}}}
+	held := map[string]plugin.Tool{"named": named, "other-kind": named, "unnamed": {}}
+	rows := []audit.Source{
+		{Tool: "named", Kind: audit.KindYAMLKeys}, {Tool: "other-kind", Kind: audit.KindEntries}, {Tool: "unnamed", Kind: audit.KindYAMLKeys},
+		{Tool: "refused", Kind: audit.KindYAMLKeys}, {Tool: "not-held", Kind: audit.KindYAMLKeys},
+	}
+	left := givingWay(rows, held, []refusedManifest{{tool: "refused"}})
+	var tools []string
+	for _, s := range left {
+		tools = append(tools, s.Tool)
+	}
+	if want := []string{"other-kind", "unnamed", "not-held"}; !slices.Equal(tools, want) {
+		t.Errorf("the rows left are of %v, want %v", tools, want)
+	}
+	if _, added := withReleased(held, left); !added["named"] || len(added) != 1 {
+		t.Errorf("status finds %v by the release, want named alone", added)
+	}
+	if len(rows) != 5 || rows[0].Tool != "named" {
+		t.Errorf("the rows given were changed: %+v", rows)
 	}
 }
 

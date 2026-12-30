@@ -1643,7 +1643,7 @@
             {
               "id": "gragas.project.2",
               "shortDescription": {
-                "text": "A tier does not run what the rules say it runs"
+                "text": "A tier does not run what the rules say it runs, or a tag was taken out with must rules since the merge base"
               }
             },
             {

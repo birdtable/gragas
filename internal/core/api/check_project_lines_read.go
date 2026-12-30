@@ -3,8 +3,13 @@ package coreapi
 // What one config says of a placed file.
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
 	"io/fs"
+	"maps"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -13,14 +18,14 @@ import (
 
 // namesNone says whether each of the configs others was read and names nothing
 // at the line's place, nor at that place below config. A program is not read.
-func namesNone(repo fs.FS, others []string, l plugin.AddLine, placed string) bool {
+func namesNone(toml TOML, repo fs.FS, others []string, l plugin.AddLine, placed string) bool {
 	for _, other := range others {
 		switch path.Ext(other) {
 		case ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts":
 			return false
 		}
-		top, _ := readLineAt(repo, other, l, l.At, placed)
-		below, _ := readLineAt(repo, other, l, "/config"+l.At, placed)
+		top, _ := readLineAt(toml, repo, other, l, l.At, placed)
+		below, _ := readLineAt(toml, repo, other, l, "/config"+l.At, placed)
 		if top != lineEmpty || below != lineEmpty {
 			return false
 		}
@@ -30,7 +35,7 @@ func namesNone(repo fs.FS, others []string, l plugin.AddLine, placed string) boo
 
 // readLineAt is what the config file says at the pointer at of placed, and why
 // where it may load it all the same.
-func readLineAt(repo fs.FS, file string, l plugin.AddLine, at, placed string) (lineState, string) {
+func readLineAt(toml TOML, repo fs.FS, file string, l plugin.AddLine, at, placed string) (lineState, string) {
 	may := func(why string) (lineState, string) { return lineMayLoad, file + why }
 	text, err := readCapped(repo, file)
 	switch {
@@ -41,17 +46,20 @@ func readLineAt(repo fs.FS, file string, l plugin.AddLine, at, placed string) (l
 	case err != nil:
 		return may(" could not be read: " + err.Error())
 	}
-	if ext := path.Ext(file); ext == ".json" || ext == ".jsonc" {
-		text = blankComments(text)
-	}
-	v, err := ordered.ParseAliased([]byte(text))
+	v, err := parseConfig(toml, file, text)
 	if err != nil {
 		return may(" could not be read: " + err.Error())
 	}
 	if onlyRefers(v) {
 		return may(onlyRefersSaid)
 	}
+	if path.Ext(file) == ".toml" && at == "/extend/path" && takesDefault(v) {
+		return lineLoads, ""
+	}
 	for step := range strings.SplitSeq(strings.TrimPrefix(at, "/"), "/") {
+		if path.Ext(file) == ".toml" {
+			step = strings.ToLower(step)
+		}
 		doc, ok := v.(*ordered.Map)
 		if v == nil {
 			return lineEmpty, ""
@@ -73,6 +81,64 @@ func readLineAt(repo fs.FS, file string, l plugin.AddLine, at, placed string) (l
 		return may(why)
 	}
 	return state, ""
+}
+
+// parseConfig is the config file's text read as what its name says it is. TOML
+// goes through the reader the run was given, and is walked as the rest are, its
+// keys in lower case, since the tool reads them in any.
+func parseConfig(toml TOML, file, text string) (any, error) {
+	switch path.Ext(file) {
+	case ".json", ".jsonc":
+		text = blankComments(text)
+	case ".toml":
+		if toml == nil {
+			return nil, errors.New("this run reads no TOML")
+		}
+		doc, err := toml([]byte(text))
+		if err != nil {
+			return nil, err
+		}
+		data, err := json.Marshal(lowerKeys(doc))
+		if err != nil {
+			return nil, fmt.Errorf("as JSON: %w", err)
+		}
+		text = string(data)
+	}
+	v, err := ordered.ParseAliased([]byte(text))
+	if err != nil {
+		return nil, fmt.Errorf("%w", err)
+	}
+	return v, nil
+}
+
+// lowerKeys is v with every key of its tables in lower case. Of two keys that
+// differ in case alone, the last in byte order stands.
+func lowerKeys(v any) any {
+	table, ok := v.(map[string]any)
+	if !ok {
+		return v
+	}
+	out := make(map[string]any, len(table))
+	for _, key := range slices.Sorted(maps.Keys(table)) {
+		out[strings.ToLower(key)] = lowerKeys(table[key])
+	}
+	return out
+}
+
+// takesDefault says whether the TOML config v takes its tool's own default
+// rules, which the tool refuses beside a path to extend, so none is asked of it.
+func takesDefault(v any) bool {
+	top, ok := v.(*ordered.Map)
+	if !ok {
+		return false
+	}
+	got, _ := top.Get("extend")
+	extend, ok := got.(*ordered.Map)
+	if !ok {
+		return false
+	}
+	on, _ := extend.Get("usedefault")
+	return on == true
 }
 
 // onlyRefers says whether the config v compiles no file of its own and only

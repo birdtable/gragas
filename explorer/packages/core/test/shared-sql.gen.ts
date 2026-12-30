@@ -18,6 +18,7 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     reason: "VARCHAR",
     misses: "VARCHAR",
     fills: "JSON",
+    shown_by: "JSON",
     rung: "BIGINT",
     run_point: "VARCHAR",
     remedy: "VARCHAR",

@@ -25,16 +25,18 @@ func (c *placedCheck) second(repo fs.FS, tool string) {
 		words, _, _ = strings.Cut(s.Argv.Argv[i], "=")
 	}
 	if len(c.from.configs[tool])+len(c.from.beside[tool]) == 0 {
-		c.unchecked("the plugin for " + tool + " doesn't say which config " + tool + " takes by itself, so none was looked for")
+		c.counted(tool, "the plugin for "+tool+" doesn't say which config "+tool+" takes by itself, so none was looked for")
 		return
 	}
-	// one link on the way stands for every name behind it
-	links := map[string]bool{}
-	for _, name := range c.from.configs[tool] {
+	// what was said once: one link on the way stands for every name behind it,
+	// and one file for every spelling the disk takes for it
+	said := map[string]bool{}
+	for _, name := range c.from.spellings(tool, c.from.configs[tool]) {
 		stop, onWay := c.stands(repo, tool, name)
-		if stop == "" || links[stop] {
+		if stop == "" || said[stop] {
 			continue
 		}
+		said[stop] = true
 		at := path.Join(c.l.Folder, stop)
 		msg := tool + " takes " + plugin.Shown(at) + " when it runs without " + plugin.Shown(words)
 		fix := "delete it, so that the placed file is the one config of " + tool
@@ -43,21 +45,20 @@ func (c *placedCheck) second(repo fs.FS, tool string) {
 		}
 		if onWay {
 			// nothing behind the link was seen, so nothing there is to be deleted
-			links[stop] = true
 			msg = "gragas doesn't look behind " + plugin.Shown(at) + " for a config of " + tool
 			fix = "make it a folder of the project's own"
 		}
 		c.out.Findings = append(c.out.Findings, gateFinding(model.GateToolConfig, "file "+at, at, 0, msg, fix))
 	}
 	// a name beside those may be a file of another main use, as package.json is
-	for _, name := range c.from.beside[tool] {
+	for _, name := range c.from.spellings(tool, c.from.beside[tool]) {
 		stop, onWay := c.stands(repo, tool, name)
-		if stop == "" || links[stop] {
+		if stop == "" || said[stop] {
 			continue
 		}
+		said[stop] = true
 		at := plugin.Shown(path.Join(c.l.Folder, stop))
 		if onWay {
-			links[stop] = true
 			c.unjudgedTool(tool, "gragas doesn't look behind "+at+" for a config of "+tool)
 			continue
 		}
@@ -68,8 +69,8 @@ func (c *placedCheck) second(repo fs.FS, tool string) {
 // stands is where below the project's folder the look for name stopped at
 // something: name itself where an entry that is no folder stands there, or a
 // link on the way to it, onWay, which is not followed; "" for nothing. Each
-// folder's own listing is read, so a name in another letter case is not seen,
-// as at the root.
+// folder's own listing is read, and stop is as the disk has it: a name in
+// another letter case is seen where the disk takes it for name.
 func (c *placedCheck) stands(repo fs.FS, tool, name string) (stop string, onWay bool) {
 	dir, seen := path.Join(".", c.l.Folder), ""
 	for rest := name; ; {
@@ -81,10 +82,11 @@ func (c *placedCheck) stands(repo fs.FS, tool, name string) (stop string, onWay 
 			}
 			return "", false
 		}
-		i := slices.IndexFunc(entries, func(e fs.DirEntry) bool { return e.Name() == part })
+		i := c.entryFor(dir, entries, part)
 		if i < 0 {
 			return "", false
 		}
+		part = entries[i].Name()
 		seen = path.Join(seen, part)
 		switch {
 		case entries[i].Type()&fs.ModeSymlink != 0:

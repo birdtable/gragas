@@ -55,14 +55,14 @@ func findingsLine(failOn []model.GateKind) string {
 func kindWords(k model.GateKind) string {
 	return map[model.GateKind]string{
 		model.GateToolConfig:           "a rule switched off, weaker or without its linter entry; for a should or may rule too, a weaker line of your linter files that .gragas/baseline.jsonl does not hold",
-		model.GateTierContract:         "a tier that does not run what the rules say, or a unit that names no kind where a rule needs one",
+		model.GateTierContract:         "a tier that does not run what the rules say, a unit that names no kind where a rule needs one, or a tag taken out with must rules since the merge base",
 		model.GateExemption:            "an exemption past its day or of no rule, or a file of them that can't be read",
 		model.GateNames:                "a listed name in a tracked file, a path or a commit message",
 		model.GateTrackedFiles:         "a tracked link, paths that differ by case alone, a tracked state file, or a layout or place that is not kept or was taken out",
 		model.GateCounts:               "a new debt marker or lint directive",
 		model.GateWithdrawn:            "a pinned release that was withdrawn",
 		model.GateExpiredWaiver:        "a waiver, which is a skip line of the pin, past its day",
-		model.GateOrphanedWaiver:       "a skip line of the pin with no rule after a switch, or for a path that is not in the project",
+		model.GateOrphanedWaiver:       "a skip line of the pin with no rule after a switch, of a tag still in play, or for a path that is not in the project",
 		model.GateWaiverSuppression:    "a suppression without its waiver's id",
 		model.GateArchived:             "a pin of an archived rulebook",
 		model.GateUpgradeOwed:          "a pin moved without its lock",

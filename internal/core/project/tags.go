@@ -50,7 +50,7 @@ func ScopeFrom(tags []string) Scope {
 
 // Implying is s with every tag that one of its own implies.
 func (s Scope) Implying(imp Implications) Scope {
-	declared := append(model.DeclaredTags(s.Parts, s.Kinds), s.Tags...)
+	declared := s.Declared()
 	s.Parts, s.Kinds, s.Tags = slices.Clone(s.Parts), slices.Clone(s.Kinds), slices.Clone(s.Tags)
 	for _, t := range declared {
 		for _, more := range imp[t] {

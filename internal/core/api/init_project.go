@@ -41,6 +41,8 @@ type ProjectInit struct {
 	Places map[string]any
 	// packages reads the scopes of the project's packages, once overPackages set it.
 	packages func(model.Book, []string) []project.Scope
+	// look is what init's plan looks for the marks of places among.
+	look func() markLook
 	// Publishers are the publishers of checks the command says yes to.
 	Publishers []string
 	// Installed is the installed package the command names and what this run knows
@@ -182,6 +184,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		clear(*ways)
 		clear(none)
 		f = f.overPackages(ctx, p, root)
+		f.look = initLook(ctx, p, root, f.OpenHistory)
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
 		units := initUnits(ctx, p, root, f, got.book)
 		targets, pl, notes, err = initPlan(ctx, ownSettings{none: none, day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(LoadReaders(p.Assets).Rows), keep: kept, line: l.Line}, f, got, inputs, units)
@@ -216,17 +219,17 @@ func (f ProjectInit) listedAnswers(ctx context.Context, p port.Ports, root model
 	return f.answering(p, root, got)
 }
 
-// initUnits reads the packages of the project at root as they stand under the
-// pin it is given, for the form f and the release's book.
-func initUnits(ctx context.Context, p port.Ports, root model.Root, f ProjectInit, book model.Book) func(model.Pin) ([]unit, error) {
-	return func(pin model.Pin) ([]unit, error) {
+// initUnits reads the packages of the project at root, and the nested projects,
+// held to no merge base, under the pin it is given, for f and the release's book.
+func initUnits(ctx context.Context, p port.Ports, root model.Root, f ProjectInit, book model.Book) func(model.Pin) ([]unit, project.Nested, error) {
+	return func(pin model.Pin) ([]unit, project.Nested, error) {
 		at := project.Loaded{Root: root, Pin: pin, PinPath: projectPinPath}
 		repo, err := p.Tree.FS(root)
 		if err != nil {
-			return nil, err
+			return nil, project.Nested{}, err
 		}
-		out, _, _, err := projectUnits(ctx, p, repo, at, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory}, project.ImplicationsOf(book.Vocabulary))
-		return out, err
+		out, _, nested, err := projectUnits(ctx, p, repo, at, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory}, project.ImplicationsOf(book.Vocabulary))
+		return out, nested, err
 	}
 }
 

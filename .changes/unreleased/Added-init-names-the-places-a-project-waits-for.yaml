@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas init` shows the line that names each place a rule of the project waits for, and the file or dependency it saw that shows the project has it.
+time: 2026-12-30T14:50:00Z

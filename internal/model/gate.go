@@ -231,7 +231,8 @@ const (
 	// the rule says, or does not hold it at all.
 	GateToolConfig GateKind = "tool-config"
 	// GateTierContract is a finding of the tier contract: a tier that does not
-	// run what the rules say it runs.
+	// run what the rules say it runs, or a scope that lost must rules since the
+	// merge base.
 	GateTierContract GateKind = "tier-contract"
 	// GateExemption is a row of the project's exemptions that is expired, names
 	// a retired rule, or names no rule.

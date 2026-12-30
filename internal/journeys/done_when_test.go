@@ -165,6 +165,8 @@ func TestAKeptLineIsAppliedAndCheckEndsDone(t *testing.T) {
 		ends(t, "with no block", run(t, dir, env, "check"), 4, "golangci-lint rules were not checked")
 		return
 	}
+	// the line init prints, followed to the letter
+	gitIn(t, dir, env, "add", "--", ".gragas/presets")
 	// the first check that reads the linter records the tool it found in
 	// state.json; the next one has nothing new to write
 	ends(t, "check after init", run(t, dir, env, "check"), 0, "done")

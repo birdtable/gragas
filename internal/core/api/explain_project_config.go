@@ -29,6 +29,11 @@ func (r *projectRead) configOf(ctx context.Context, tool, dir string) ([]project
 			return nil, nil
 		}
 		if rd.Tool == tool && len(rd.Files) > 0 && rd.Kind != kindCountOnly {
+			if way, err := r.givesWay(ctx, rd); err != nil {
+				return nil, err
+			} else if way {
+				break
+			}
 			files, err := project.ConfigSet(r.p.Tree, r.l, []project.ToolFiles{{Tool: tool, Files: rd.Files}}, dir)
 			if err != nil {
 				return nil, fmt.Errorf("find the config of %s: %w", tool, err)
@@ -37,6 +42,20 @@ func (r *projectRead) configOf(ctx context.Context, tool, dir string) ([]project
 		}
 	}
 	return r.pluginConfigOf(ctx, tool, dir)
+}
+
+// givesWay is whether rd gives way to the plugin of the release the lock holds,
+// as check has it (givingWay).
+func (r *projectRead) givesWay(ctx context.Context, rd Reader) (bool, error) {
+	if rd.Kind != audit.KindYAMLKeys || r.l.Pin.Version == "" {
+		return false, nil
+	}
+	got, err := heldAtLock(ctx, r.p, r.l, r.ask)
+	if err != nil {
+		return false, err
+	}
+	held, refused := releasedManifests(r.p.Tree, &got)
+	return len(givingWay(sourcesOf([]Reader{rd}), held, refused)) == 0, nil
 }
 
 // pluginConfigOf is configOf for a tool its plugin's manifest names the config

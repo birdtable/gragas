@@ -100,12 +100,22 @@ func addThem(rows []model.NotChecked) string {
 	if len(files) == 0 {
 		return ""
 	}
+	return addLine(files...)
+}
+
+// addLine is the one line that adds files, each a word of a command line, to
+// git.
+func addLine(files ...string) string {
 	return "git add -- " + strings.Join(files, " ") + ", then gragas check"
 }
 
 // ownLine is the line of the row n alone, "" where its cause's line does: a
-// refused module is cured from the list of plugins.
+// row about a file git does not track is cured by adding it, and a refused
+// module from the list of plugins.
 func ownLine(n model.NotChecked) string {
+	if n.Next == "" && n.Untracked != "" {
+		return addLine(n.Untracked)
+	}
 	if n.Next == "" && n.Cause == model.CausePlugin && n.Refused {
 		return "gragas plugin list"
 	}
