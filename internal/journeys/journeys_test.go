@@ -61,7 +61,7 @@ func TestEveryExitCodeIsTheOneTheTableNames(t *testing.T) {
 		{"init in a rulebook is not ready", repo, nil, []string{"init"}, 4, false},
 		{"a mistyped command", repo, nil, []string{"chek"}, 2, true},
 		{"a mistyped flag", repo, nil, []string{"cache", "clear", "--aply"}, 2, true},
-		{"an argument nobody takes", repo, nil, []string{"check", "extra"}, 2, true},
+		{"an argument nobody takes", repo, nil, []string{"check", "extra", "more"}, 2, true},
 		{"neither a rulebook nor a pin", t.TempDir(), nil, []string{"check"}, 5, false},
 		{"a settings file with an unknown key", repo, map[string]string{"GRAGAS_CONFIG": unknownKey}, []string{"check"}, 5, false},
 		{"a settings file larger than gragas reads", repo, map[string]string{"GRAGAS_CONFIG": tooLarge}, []string{"check"}, 5, false},
