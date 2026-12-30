@@ -26,11 +26,8 @@ import (
 // What could not be held is a row that names no tool and ends the run.
 func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, names *format.Names, out model.ProjectCheck) model.ProjectCheck {
 	held := l.Records.Lock
-	if held.ReleaseVersion() == "" {
-		return out
-	}
-	since := lockAtBase(ctx, l, ask)
-	if len(held.Written) == 0 && len(since.gone) == 0 {
+	since := lockAtBase(ctx, l, ask) // with no lock, nothing is gone from it
+	if len(held.WrittenFiles()) == 0 && len(since.gone) == 0 {
 		return out
 	}
 	say := agentSay{line: ask.Line, names: names}
