@@ -53,6 +53,7 @@ func TestAPlacedFileWithOptionsOfARuleNotFollowedIsOutOfDateUntilPlacedAgain(t *
 		wrap:   func(p *port.Ports, a *coreapi.ProjectAsk) { ports, ask = *p, *a },
 		install: func(world *porttest.World, at model.Root) *porttest.StandinPlugin {
 			w, root = world, at
+			w.SeedRepo(at, porttest.Repo{Index: map[string]string{confAt: presetKeys + both}})
 			w.SeedSchemas("v3/history.schema.json")
 			p := reads(world, at)
 			p.Facts.Name, p.Facts.Tool, p.Facts.Programs[0].Found.ID = tool, tool, tool

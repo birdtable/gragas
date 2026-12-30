@@ -1166,3 +1166,5 @@ changes:
     reason: "model.ConfigAt is one config of a tool that has several in the project, its folder and the rules it is held to, so a row of check says which config it is of. It was the audit's type, which the operations may not carry. Internal."
   - step: "387c0c1e314b3d5f22a5171742c8f510662fdb6fe28fddaea9eb544b5e82d4ef"
     reason: "model gains ShownMark, and Binding the list shown_by, left out when empty: what shows that a project has what the binding waits for. Internal."
+  - step: "449bd5a7863a95804eb8ed85af81647cad059efa560733c842094d48daeb4c3e"
+    reason: "model.Skip gains tag, and leaves rule out when empty: a line of skip in the pin is of a rule or of a tag that a change took out. The comment of GateTierContract names the finding of a scope that got narrower. Internal."

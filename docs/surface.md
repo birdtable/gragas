@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:fed9bbc06defb3d8c7f373a6d5d40aed14607f94c9f8b8ceb71b3a0bb693ebf9`
+Listing digest: `sha256:ea8d54811a5e892c3db354e04fafcb14615abb0852f2e0bcbd473ba2e8bfd521`
 
-Listing sum: `1c65bb94b756ad7c48fe1069bb5fcc2179bf3d52eeb430c8030a994fcb97f4c9`
+Listing sum: `6101913c3d9142fc97b6fdef6ae1309e26c4dc4d44bb64904513e698a6834107`
 
 ## internal/port
 
@@ -605,7 +605,7 @@ Listing sum: `1c65bb94b756ad7c48fe1069bb5fcc2179bf3d52eeb430c8030a994fcb97f4c9`
 - `GateRenderingStale` (const) **internal**: `GateKind = "rendering-stale"` - GateRenderingStale is an exported file whose source has moved since it was written.
 - `GateRestarted` (const) **internal**: `GateKind = "branch made before a restart"` - GateRestarted is a branch made before the base ref's history began again at a restart: its lines hold to a history the base no longer has, and it is made again from the restart.
 - `GateRewritten` (const) **internal**: `GateKind = "history rewritten"` - GateRewritten is a line of the merge base's history.jsonl that is no longer where it was, byte for byte: removed, rewritten or moved.
-- `GateTierContract` (const) **internal**: `GateKind = "tier-contract"` - GateTierContract is a finding of the tier contract: a tier that does not run what the rules say it runs.
+- `GateTierContract` (const) **internal**: `GateKind = "tier-contract"` - GateTierContract is a finding of the tier contract: a tier that does not run what the rules say it runs, or a scope that lost must rules since the merge base.
 - `GateToolConfig` (const) **internal**: `GateKind = "tool-config"` - GateToolConfig is a tool's config that holds a rule's binding weaker than the rule says, or does not hold it at all.
 - `GateTrackedFiles` (const) **internal**: `GateKind = "tracked-files"` - GateTrackedFiles is a tracked file that is a symbolic link, or tracked paths that differ only by case.
 - `GateTrial` (const) **internal**: `GateKind = "trial window passed"` - GateTrial is a rule still on trial past its window: shipped in as many releases as the governance's trial_releases, or more, and not shown to be younger than 30 days.
@@ -1109,7 +1109,7 @@ Listing sum: `1c65bb94b756ad7c48fe1069bb5fcc2179bf3d52eeb430c8030a994fcb97f4c9`
 - `ShownMark` (type) **internal**: `` struct{Path string `json:"path,omitempty"`; Dependency string `json:"dependency,omitempty"`} `` - A ShownMark is one sign of a binding's shown_by: a path pattern or the name of a dependency, never both.
 - `ShownRow` (func) **internal**: `func(row []string) string` - ShownRow is a row of a BrokenCheck as a person reads it, on one line: a cell whose value SecretFault finds a fault in is "(not shown)", and the others stay, so the row can still be found.
 - `Sign` (type) **internal**: `struct{Dimension string; Tag string; Pattern string; Dependency string}` - A Sign is one way a tag shows in a project: a file whose path matches Pattern, or a dependency named Dependency in a manifest.
-- `Skip` (type) **internal**: `` struct{Rule string `json:"rule"`; In []string `json:"in,omitzero"`; Reason string `json:"reason,omitzero"`; Until string `json:"until,omitzero"`; Owner string `json:"owner,omitzero"`; ApprovedBy string `json:"approved_by,omitzero"`; ReviewBy string `json:"review_by,omitzero"`; Line int `json:"-"`} `` - Skip is one line of the pin's skip member: a rule the project leaves out.
+- `Skip` (type) **internal**: `` struct{Rule string `json:"rule,omitzero"`; Tag string `json:"tag,omitzero"`; In []string `json:"in,omitzero"`; Reason string `json:"reason,omitzero"`; Until string `json:"until,omitzero"`; Owner string `json:"owner,omitzero"`; ApprovedBy string `json:"approved_by,omitzero"`; ReviewBy string `json:"review_by,omitzero"`; Line int `json:"-"`} `` - Skip is one line of the pin's skip member: a rule the project leaves out, or a tag it no longer declares.
 - `SkipOwner` (const) **internal**: `= "owner"` - The fields of a skip a person is asked for.
 - `SkipReason` (const) **internal**: `= "reason"` - The fields of a skip a person is asked for.
 - `SkipUntil` (const) **internal**: `= "until"` - The fields of a skip a person is asked for.
@@ -2692,3 +2692,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `71579ceed4ea13c2cc557ac5a975288cdb1871d89c9073c46770138c7876e926` port gains ErrNoPackages, which the read of a tool's config matches where the packages the tool loads are in no folder of the project, and model.CauseBuild says that case too, so check names the must rules of the tool and the install step. Internal.
 - step `043532d4f96cebc3b43a6274a29b0a524936ab47d68537d44a14ecd1eca4a726` model.ConfigAt is one config of a tool that has several in the project, its folder and the rules it is held to, so a row of check says which config it is of. It was the audit's type, which the operations may not carry. Internal.
 - step `387c0c1e314b3d5f22a5171742c8f510662fdb6fe28fddaea9eb544b5e82d4ef` model gains ShownMark, and Binding the list shown_by, left out when empty: what shows that a project has what the binding waits for. Internal.
+- step `449bd5a7863a95804eb8ed85af81647cad059efa560733c842094d48daeb4c3e` model.Skip gains tag, and leaves rule out when empty: a line of skip in the pin is of a rule or of a tag that a change took out. The comment of GateTierContract names the finding of a scope that got narrower. Internal.

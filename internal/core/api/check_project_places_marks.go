@@ -39,9 +39,6 @@ func initLook(ctx context.Context, p port.Ports, root model.Root, open func() (p
 				continue
 			}
 			out.paths = append(out.paths, file)
-			if p.Dependencies == nil {
-				continue
-			}
 			// one path a call, so a manifest that cannot be read costs its own only
 			got, err := project.Gather(p.Dependencies, root, "", []string{file}, nil)
 			if err != nil {

@@ -92,8 +92,8 @@ func (c *placedCheck) judgedRule(tool string, id model.RuleID) bool {
 // one the project can end.
 func (c *placedCheck) notHeldToRelease(err error, kept []string, msg string) {
 	held := slices.Clone(kept)
-	if lock := c.l.Records.Lock; lock != nil {
-		for _, f := range lock.Tools {
+	if record := c.l.Records.Lock; record.ReleaseVersion() != "" {
+		for _, f := range record.Tools {
 			held = append(held, f.Path)
 		}
 	}

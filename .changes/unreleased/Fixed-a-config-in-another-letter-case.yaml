@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  `gragas check` finds a tool's config whose name is in another letter case where the tool reads it: by a spelling the plugin's `code_configs` gives, and on a disk that folds letter case by the name the disk opens.
+time: 2026-12-30T15:00:00Z

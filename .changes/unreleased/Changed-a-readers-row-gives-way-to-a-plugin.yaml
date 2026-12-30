@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas check` and `gragas explain` read the config of a tool by its plugin alone once the pinned release holds that plugin, where gragas has a row of its own that reads the tool's keys. Until then the row judges.
+time: 2026-12-30T15:00:00Z

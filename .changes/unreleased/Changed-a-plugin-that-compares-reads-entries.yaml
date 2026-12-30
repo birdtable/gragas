@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  A plugin's manifest that names its tool's configs and provides `compare` is refused where it does not provide `entries`: `check` reads the settings of a config by them.
+time: 2026-12-30T15:00:00Z
