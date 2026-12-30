@@ -54,4 +54,41 @@ done
 unset IFS
 PATH=$path
 cd "$dir"
-exec bash .github/ci/gragas-try-empty.sh "$sha"
+
+# This throwaway branch alone: two more rows, the check of a project that has no CI file. Every project of the rulebook's
+# script gets a workflow, so none of its rows is that case. They use its Go and TypeScript projects, after its own rows.
+cat >"$dir.rows" <<'ROWS'
+step go-no-ci 0 - "Go, good state with no CI file: check's own end code"
+step ts-no-ci 0 - "TypeScript, good state with no CI file: check's own end code"
+
+# no_ci <step> <folder>: what check says of a locked tool is printed in the note and does not change the end code.
+no_ci() {
+	local code red took
+	git -C "$2" reset -q --hard base
+	git -C "$2" rm -q -r .github
+	[ ! -e "$2/.github" ] || { echo "the project still has a .github folder"; return 1; }
+	committed "$2" no-ci
+	git -C "$2" branch -f base
+	judged "$2"
+	got "$1" "$code" - "$took ms${red:+; $red}"
+}
+go_no_ci() { no_ci go-no-ci "$work/go"; }
+ts_no_ci() { no_ci ts-no-ci "$work/ts"; }
+try_no_ci() (
+	set -e
+	row go-no-ci go_no_ci
+	row ts-no-ci ts_no_ci
+)
+
+ROWS
+try=.github/ci/gragas-try-empty.sh
+awk -v rows="$dir.rows" '
+  /^for block in / { while ((getline line <rows) > 0) print line; sub(/ try_page;/, " try_page try_no_ci;") }
+  { print }' "$try" >"$dir.try"
+grep -q '^for block in .* try_no_ci; do$' "$dir.try" && grep -q '^step go-no-ci ' "$dir.try" ||
+  { echo "gate/ci-try-empty.sh: the two rows with no CI file did not get into the rulebook's script" >&2; exit 1; }
+# The rulebook's release.sh refuses a clone with a local change, so the script with the rows stays beside the clone and is
+# started from inside it: it finds its files by the folder it is started in.
+changed=$(git status --porcelain)
+[ -z "$changed" ] || { echo "gate/ci-try-empty.sh: the rulebook's clone is changed: $changed" >&2; exit 1; }
+exec bash "$dir.try" "$sha"
