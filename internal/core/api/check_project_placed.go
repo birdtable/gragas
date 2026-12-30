@@ -65,6 +65,8 @@ type placedCheck struct {
 	lines map[string][]plugin.AddLine
 	// ruled are, by tool and package folder, the rules its build was asked for.
 	ruled map[string]map[string][]string
+	// off are the tools built to no file.
+	off map[string]bool
 	// tracked lists what the repository tracks.
 	tracked func() audit.TrackedFiles
 	// rulesOf is how many bindings in play tool has, and the must rules they hold
@@ -138,6 +140,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	c.lines = map[string][]plugin.AddLine{}
 	c.asBuilt = map[string]bool{}
 	c.ruled = map[string]map[string][]string{}
+	c.off = map[string]bool{}
 	c.hookLines(repo, hookTiers(read.book, packageScopes(ctx, p, l, ask, read.book)))
 	var halt error
 	// whether every tool's own lines were looked at: every other way out of
@@ -151,8 +154,12 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 			all, err := c.tool(ctx, tool)
 			looked, halt = looked && all, errors.Join(halt, err)
 		}
-		c.second(repo, tool)
+		if !c.off[tool] {
+			c.second(repo, tool)
+		}
 	}
+	// a tool built to no file has no line that runs it
+	*c.hooks = slices.DeleteFunc(*c.hooks, func(l model.WiringLine) bool { return c.off[l.Tool] })
 	c.namedFiles(repo)
 	c.nearConfigs(ctx)
 	c.dropped()
@@ -217,6 +224,9 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 		return false, notHeld(err)
 	}
 	c.built[tool] = built.files
+	if built.off[tool] {
+		c.off[tool] = true
+	}
 	c.lines[tool] = built.lines[tool]
 	c.ruled[tool] = built.ruled[tool]
 	c.unshown(tool)

@@ -49,6 +49,34 @@ func (o ownSettings) noteNoRule(m plugin.Tool, in projectBooked, packages []plug
 	to.lacking = append(to.lacking, said(o.say))
 }
 
+// noteNoFile says that no file of m's tool is placed, where a rule of the
+// release binds it and nothing is on, and why. Where the lock holds a file of
+// the tool, it says to take out the lines that run it too.
+func (o ownSettings) noteNoFile(m plugin.Tool, in projectBooked, packages []plugin.BuildPackage, to *toPlace) {
+	tool := m.Tool
+	if len(boundTo(in.book, tool, nil)) == 0 {
+		return
+	}
+	entries := slices.ContainsFunc(packages, func(p plugin.BuildPackage) bool { return len(p.Entries) > 0 })
+	why := "none of the release's rules for it applies here"
+	switch {
+	case anyOn(packages):
+		why = "the pin leaves out every rule of it that applies here"
+	case entries:
+		why = "every entry of it is off"
+	}
+	held := slices.ContainsFunc(in.held, func(h model.LockFile) bool { return project.PlacedTool(h.Path) == tool })
+	said := func(say func(string) string) string {
+		line := "no file is placed for " + say(tool) + ": " + why
+		if held {
+			line += "; take the lines that run " + say(tool) + " out of CI and the hooks"
+		}
+		return line
+	}
+	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
+	to.lacking = append(to.lacking, said(o.say))
+}
+
 // noteNoRuleUnbuilt says of each of tools no rule of which applies in the
 // project that its file holds none, which the release's manifest is enough to
 // tell: no plugin is opened.

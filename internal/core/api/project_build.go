@@ -118,8 +118,6 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		return failed(err)
 	}
 	req.LeftOut = append(req.LeftOut, in.leftOut...)
-	o.noteNoRule(m, in, req.Packages, to)
-	o.noteLeftOut(m, in, req.Packages, out, to)
 	own, err := o.intoBuild(m, in, &req, to)
 	if err != nil {
 		return err
@@ -135,9 +133,20 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err := judgeBuild(m, req.Packages, got); err != nil {
 		return failed(err)
 	}
+	// with nothing on, a plugin may answer no file to load: none is placed. That
+	// nothing is on is counted from what gragas sent, never taken from the answer.
+	left := unbuilt(m.Tool, to.files, got.Files)
+	none := len(left) > 0 && !anyOn(withoutLeftOut(req.Packages, in.leftOut)) &&
+		!slices.ContainsFunc(got.Files, func(f plugin.BuiltFile) bool { return f.Role == plugin.RoleBuilt })
+	if none {
+		o.noteNoFile(m, in, req.Packages, to)
+	} else {
+		o.noteNoRule(m, in, req.Packages, to)
+	}
+	o.noteLeftOut(m, in, req.Packages, out, to)
 	// a placed file the answer leaves out would be taken away, whatever the
 	// answer says it does not do
-	if left := unbuilt(m.Tool, to.files, got.Files); len(left) > 0 {
+	if !none && len(left) > 0 {
 		return failed(&plugin.AnswerError{Path: "/files", Why: "the plugin " + m.Name + " builds no " + left[0].Name +
 			", which the release places for the tool"})
 	}
@@ -145,6 +154,17 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	for _, f := range got.Files {
 		if f.Role == plugin.RoleBuilt {
 			to.files = append(to.files, project.PlaceFile{Tool: m.Tool, Name: f.Path, Data: []byte(f.Text), Own: own.path})
+		}
+	}
+	if none {
+		// its run lines would run over a file that is not there
+		got.Lines = []plugin.AddLine{}
+		if to.off == nil {
+			to.off = map[string]bool{}
+		}
+		to.off[m.Tool] = true
+		if o.none != nil {
+			o.none[m.Tool] = true
 		}
 	}
 	if err := o.servedIn(m.Tool, got.Lines); err != nil {
@@ -166,6 +186,13 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		return failed(err)
 	}
 	return nil
+}
+
+// anyOn says whether an entry of packages is on.
+func anyOn(packages []plugin.BuildPackage) bool {
+	return slices.ContainsFunc(packages, func(p plugin.BuildPackage) bool {
+		return slices.ContainsFunc(p.Entries, func(e plugin.BuildEntry) bool { return e.Off == nil || !*e.Off })
+	})
 }
 
 // intoBuild gives req the file of the project's own that m reads, where the
