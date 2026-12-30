@@ -138,40 +138,72 @@ func nothingInstalled(f model.GateFinding) bool {
 // release, needs no copy there: gragas counted nothing of it on (off, which holds
 // no refused build and no plugin that did not open), no CI file starts the line
 // of any manifest of it, those by ships and the one opened, and no file of the
-// project may name the file that line starts (mayName). Where gragas cannot tell,
-// a line it cannot fill among them, the copy is needed: a step after this check
-// would start one that nothing held to the lock.
+// project may name the file that line starts or its package (mayName). Where
+// gragas cannot tell, a line it cannot fill among them, the copy is needed: a step
+// after this check would start one that nothing held to the lock.
 func (c ciTools) startsNone(in wiredProject, by installedRead, tool string, tracked func() audit.TrackedFiles) bool {
 	if !c.off[tool] {
 		return false
 	}
 	shipped, _ := by.release.manifestsOf(tool) // with one refused nothing was placed, and off is empty
-	var starts []string
+	var names []lineNames
 	for _, m := range append(shipped, by.opened[tool]) {
 		if !takesTable(m) {
 			continue
 		}
 		command, _ := commandInCI(tool, m, c.words, asIs)
 		line := c.lineOf(in, m, command)
-		if !seePlaces(in, in.ask.Tiers.table.Wired[string(model.WiringCI)], line).nowhere() {
+		if line.Start == "" || !seePlaces(in, in.ask.Tiers.table.Wired[string(model.WiringCI)], line).nowhere() {
 			return false
 		}
-		starts = append(starts, line.Start)
+		published, err := c.words.Package(*m.Locate.Npm) // a line that is filled has one
+		if err != nil {
+			return false
+		}
+		names = append(names, lineNames{start: line.Start, published: published})
 	}
-	return !mayName(in.repo, tracked(), by.at, starts)
+	return !mayName(in.repo, tracked(), by.at, names)
 }
 
-// mayName says that a file git tracks holds the last name of one of starts as
-// text, or that gragas cannot tell. The calls it follows are not all there are: a
+// lineNames is what a call of a run line's file is known by: the file it starts
+// and the name its package is published under.
+type lineNames struct{ start, published string }
+
+// in says that text holds the last name of the file, or names the package.
+func (n lineNames) in(text string) bool {
+	return strings.Contains(text, path.Base(n.start)) || namesPackage(text, n.published)
+}
+
+// namesPackage says that text names the package published, whole or by a path to
+// it: a call by a glob, by the folder or with no ending holds no file's name. A
+// path may stop at the scope, before a change of folder, or be written with \, so
+// the scope is looked for, and passed over only where it is the start of another
+// scope or another package of it follows.
+func namesPackage(text, published string) bool {
+	const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_.~"
+	scope, own, scoped := strings.Cut(published, "/")
+	if !scoped {
+		return strings.Contains(text, published)
+	}
+	return slices.ContainsFunc(strings.Split(text, scope)[1:], func(after string) bool {
+		inside := strings.TrimLeft(after, `/\`)
+		next := inside[:len(inside)-len(strings.TrimLeft(inside, letters))]
+		return strings.HasPrefix(next, own) || strings.HasPrefix(own, next) // a glob may stand after a part of the name
+	})
+}
+
+// mayName says that a file git tracks holds one of names as text (lineNames.in),
+// or that gragas cannot tell. The calls it follows are not all there are: a
 // program, a hook manager or another repository's action starts a file by a call
-// that only that program's own files hold. So the name is looked for in every
+// that only that program's own files hold. So each name is looked for in every
 // file, whatever the file is, the workflows too, for a path may be shorter after
 // a change of folder. lock is not looked in: it lists the release's files. gragas
 // cannot tell without the list, with a submodule, whose files it does not hold,
-// and with a file it cannot read whole, a link among them. A name that is put
-// together as it runs is not seen.
-func mayName(repo fs.FS, tracked audit.TrackedFiles, lock string, starts []string) bool {
-	if !tracked.Known || len(tracked.Submodules) > 0 || slices.Contains(starts, "") {
+// and with a file it cannot read whole, a link among them. A call that holds
+// neither name is not seen: one put together as it runs, a loop or a glob over
+// all of node_modules, or a program of the package that has another name.
+func mayName(repo fs.FS, tracked audit.TrackedFiles, lock string, names []lineNames) bool {
+	if !tracked.Known || len(tracked.Submodules) > 0 {
 		return true
 	}
 	return slices.ContainsFunc(tracked.Paths, func(file string) bool {
@@ -179,6 +211,6 @@ func mayName(repo fs.FS, tracked audit.TrackedFiles, lock string, starts []strin
 			return false
 		}
 		text, err := readCapped(repo, file)
-		return err != nil || slices.ContainsFunc(starts, func(start string) bool { return strings.Contains(text, path.Base(start)) })
+		return err != nil || slices.ContainsFunc(names, func(n lineNames) bool { return n.in(text) })
 	})
 }
