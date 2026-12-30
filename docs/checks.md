@@ -274,7 +274,7 @@ Four things hold for that job, and the workflow below keeps to each:
 3. The state folder is new, under `$RUNNER_TEMP` and outside the checkout, and the job holds that nothing is approved before it approves. It is never cached, uploaded or restored from another run: an approval that travelled between runs would be a committed approval by another road.
 4. The workflow holds the one digest over the lock's plugins, as the plan printed it, and never works it out itself. A pull request that changes a plugin has to change that line too, where a reviewer sees it; it doesn't stop one that changes both. A change of rules alone leaves the line as it is.
 
-`gragas init` prints this whole file for a project at its repository's root, and `gragas upgrade` prints it with the plan that gives the lock its first `gragas` row:
+`gragas init` prints this whole file for a project at its repository's root whose CI is GitHub Actions, where no workflow there has the line `gragas check --ci`. The plan of `gragas upgrade` that gives the lock its first `gragas` row reads the project's CI files too and says of them what `gragas init` says: the line, with this file where `gragas init` prints it, the step to change where a step spoils the line, and each file that runs check without `--ci`. Where a CI file has the line already, neither prints the file:
 
 ```yaml
 name: gragas

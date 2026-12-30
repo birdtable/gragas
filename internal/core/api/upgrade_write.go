@@ -167,7 +167,8 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, plugins: w.brings, notes: w.notes, asked: w.asked, weaker: w.weaker, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
 	u.in.Skips, u.in.Placed = l.Pin.Skips, w.placed
-	lines, err := upgradedRunLines(w.r.p.Tree, got.to, packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book), w.off, w.r.say)
+	scopes := packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book)
+	lines, err := upgradedRunLines(w.r.p.Tree, got.to, scopes, w.off, w.r.say)
 	if err != nil {
 		return upgrading{}, refusedOver(err, advise(w.r.maintainer("to mend release "+got.to.pin.version)), "release %s of %s: %v", got.to.pin.version, l.Pin.Rulebook, err)
 	}
@@ -201,9 +202,8 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	if next.Gragas, rowLines, err = gragasRow(w.r.stamp, w.r.checksums, next.Gragas); err != nil {
 		return upgrading{}, err
 	}
-	if held := w.r.lock.Gragas.Version; next.Gragas.Version != held {
-		u.in.Gragas = &project.GragasMove{From: held, To: next.Gragas.Version}
-		u.workflow = firstWorkflow(w.r.p, l, held)
+	if u.in.Gragas, u.ci, err = w.gragasMoves(next.Gragas.Version, got.to, scopes); err != nil {
+		return upgrading{}, err
 	}
 	if w.folders != nil {
 		next.Plugins, next.Written = w.agents.plugins, w.agents.written

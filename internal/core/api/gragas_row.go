@@ -10,7 +10,6 @@ import (
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/port"
 )
 
 // checksumsFlag names the file of sums in place of the request for it.
@@ -52,14 +51,49 @@ func gragasRow(stamp string, data []byte, held model.LockGragas) (model.LockGrag
 	return row, lines, nil
 }
 
-// firstWorkflow is the CI workflow for the project l whose lock gets its first
-// gragas row, "" where the lock held one, held, or l is below its repository's
-// root.
-func firstWorkflow(p port.Ports, l project.Loaded, held string) string {
-	if held != "" || l.Folder != "" && l.Folder != "." {
-		return ""
+// gragasMoves is the move of the lock's gragas row to version, nil where it
+// stays, and with a first row what the plan says of the project's CI.
+func (w upgradeWrite) gragasMoves(version string, to pinnedRelease, scopes []project.Scope) (*project.GragasMove, model.ProjectWiring, error) {
+	held := w.r.lock.Gragas.Version
+	if version == held {
+		return nil, model.ProjectWiring{}, nil
 	}
-	return LoadCIWords(p.Assets).read.Workflow
+	move := &project.GragasMove{From: held, To: version}
+	if held != "" {
+		return move, model.ProjectWiring{}, nil
+	}
+	ci, err := w.firstCI(to, scopes)
+	return move, ci, err
+}
+
+// firstCI is what init says of the project's CI, for a lock that gets its first
+// gragas row with the release to, whose rules hold in scopes. The CI files are
+// read and are no input of the plan, which writes none of them. Every word of it
+// is said through the names list.
+func (w upgradeWrite) firstCI(to pinnedRelease, scopes []project.Scope) (model.ProjectWiring, error) {
+	p, l := w.r.p, w.r.l
+	shipped, err := releasedTools(p.Tree, to.held)
+	if err != nil {
+		return model.ProjectWiring{}, fmt.Errorf("upgrade: %w", err)
+	}
+	ask := ProjectWiringAsk{Line: w.r.line, Tools: usedTools(to.book, scopes), Words: LoadCIWords(p.Assets), Tiers: w.r.ask.Tiers, Released: shipped}
+	if ask.Line == nil {
+		ask.Line = plainWords
+	}
+	// a root that cannot be opened holds no CI file, as wiredAt has it
+	repo, err := p.Tree.FS(l.Root)
+	if err != nil {
+		repo = nil
+	}
+	files := wired{repo: repo}
+	if repo != nil && l.Folder != "" && l.Folder != "." {
+		files = wired{repo: projectFolder(repo, l.Folder), above: repo, below: l.Folder}
+	}
+	ci, err := ciAlone(ask, files)
+	if err != nil {
+		return model.ProjectWiring{}, fmt.Errorf("upgrade: %w", err)
+	}
+	return SaidWiring(w.r.say, ci), nil
 }
 
 // sumsLines is what a plan says of row, read says from the named file.

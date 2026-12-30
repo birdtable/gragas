@@ -99,8 +99,9 @@ type upgrading struct {
 	runLines model.Section
 	// row is what the plan says of the lock's gragas row.
 	row model.Section
-	// workflow is the CI workflow, given where the lock gets its first row.
-	workflow string
+	// ci is what init says of the project's CI, where the lock gets its first
+	// row, names hidden.
+	ci model.ProjectWiring
 	// warning says that the tag of the release the lock keeps has moved.
 	warning []model.Section
 	// notes are the notes on the placed files, for the applied run.
@@ -183,7 +184,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	ch.ask(ua.keep)
 	ch.closing = func() (string, string) { return cur.closing(ch.ran) }
 	ch.notes = func() []string { return cur.notes }
-	ch.workflow = func() string { return cur.workflow }
+	ch.ci = func() model.ProjectWiring { return cur.ci }
 	ch.asked = func() []model.WiringLine { return cur.asked }
 	ch.unanswered = func() (string, wayOn) { return firstOpen(cur.code, ask.Applies, cur.plugins) }
 	return ch, nil, nil

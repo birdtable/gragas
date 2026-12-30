@@ -70,31 +70,59 @@ func TestTheGragasRowIsWrittenFromTheNamedFileAlone(t *testing.T) {
 	}
 }
 
-// TestTheWorkflowComesWithTheFirstRowOfAProjectAtItsRoot: upgrade gives the CI
-// workflow for a project at its repository's root whose lock held no gragas
-// row, and for no other. Risk: a workflow that reads the lock at the root is
-// given to a project whose lock is in a folder below it.
-func TestTheWorkflowComesWithTheFirstRowOfAProjectAtItsRoot(t *testing.T) {
+// TestTheCIComesWithTheFirstRowOfALock: upgrade says what init says of the CI of
+// a project whose lock held no gragas row, and nothing for any other. The whole
+// workflow is for a project at its repository's root alone, and a project below it
+// is still told of the step that spoils its line. Risk: a workflow that reads the
+// lock at the root is given to a project whose lock is in a folder below it.
+func TestTheCIComesWithTheFirstRowOfALock(t *testing.T) {
 	t.Parallel()
 	words, err := os.ReadFile("../../host/assets/" + CIWordsFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := porttest.NewWorld(t)
-	w.SeedAssets(map[string]string{CIWordsFile: string(words)})
+	const other = ".github/workflows/test.yml"
+	job := func(steps string) map[string]string {
+		return map[string]string{other: "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n" + steps, "web/go.mod": "module web\n"}
+	}
+	plain := job("      - run: make\n")
+	spoiled := job("      - run: echo x >> \"$GITHUB_PATH\"\n      - run: gragas check --ci\n        working-directory: web\n")
 	for name, c := range map[string]struct {
+		files        map[string]string
 		folder, held string
-		given        bool
+		whole, lines bool
+		spoiled      string
 	}{
-		"at the root":              {given: true},
-		"at the root, said as .":   {folder: ".", given: true},
-		"in a folder below it":     {folder: "web"},
-		"a lock that held a row":   {held: "1.2.3"},
-		"below, and it held a row": {folder: "web", held: "1.2.3"},
+		"at the root":              {files: plain, whole: true, lines: true},
+		"at the root, said as .":   {files: plain, folder: ".", whole: true, lines: true},
+		"in a folder below it":     {files: plain, folder: "web", lines: true},
+		"below it, a spoiled step": {files: spoiled, folder: "web", spoiled: "in " + other + ", change step 1 of the job a"},
+		"a lock that held a row":   {files: plain, held: "1.2.3"},
+		"below, and it held a row": {files: spoiled, folder: "web", held: "1.2.3"},
 	} {
-		got := firstWorkflow(w.Ports(), project.Loaded{Folder: c.folder}, c.held)
-		if strings.Contains(got, "run: gragas check --ci") != c.given || !c.given && got != "" {
-			t.Errorf("%s: %q, want the workflow: %v", name, got, c.given)
-		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := porttest.NewWorld(t)
+			w.SeedAssets(map[string]string{CIWordsFile: string(words)})
+			r := upgradeRead{p: w.Ports(), l: project.Loaded{Root: w.Seed("repo", c.files), Folder: c.folder}, lock: &model.LockRecord{Gragas: model.LockGragas{Version: c.held}}, say: func(s string) string { return s }}
+			r.ask.Tiers.table.Wired = map[string][]string{string(model.WiringCI): {workflowsFolder + "/*.yml"}}
+			move, got, err := upgradeWrite{r: r}.gragasMoves("9.0.0", pinnedRelease{}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if move == nil || *move != (project.GragasMove{From: c.held, To: "9.0.0"}) {
+				t.Errorf("the row moves as %+v, want from %q to 9.0.0", move, c.held)
+			}
+			whole := len(got.Files) == 1 && got.Files[0].File == ownWorkflow && strings.Contains(got.Files[0].Text, "run: gragas check --ci")
+			if whole != c.whole || !c.whole && len(got.Files) > 0 {
+				t.Errorf("the files %+v, want the workflow: %v", got.Files, c.whole)
+			}
+			if (len(got.Lines) > 0) != c.lines {
+				t.Errorf("the lines %+v, want some: %v", got.Lines, c.lines)
+			}
+			if !strings.HasPrefix(got.Spoiled, c.spoiled) || (got.Spoiled == "") != (c.spoiled == "") {
+				t.Errorf("the step to change = %q, want %q", got.Spoiled, c.spoiled)
+			}
+		})
 	}
 }

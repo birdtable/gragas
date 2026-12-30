@@ -40,9 +40,22 @@ type PresetFileState struct {
 }
 
 // AskedLines is what preset and upgrade ask a person to add to the project's
-// own files, in their document.
+// own files, in their document. All but Lines is of the project's CI, given by
+// upgrade where the lock gets its first gragas row, in the words of init.
 type AskedLines struct {
 	Lines []model.WiringLine `json:"lines"`
+	// CILines are the lines to add to the CI, none where it has them.
+	CILines []model.WiringLine `json:"ci_lines,omitempty"`
+	// Files are the whole workflow, for a new file or in place of a job of one
+	// that is there.
+	Files []model.WiringFile `json:"files,omitempty"`
+	// Plain are the CI files that hold a call without --ci, each by its first.
+	Plain []model.WiringPlain `json:"plain,omitempty"`
+	// Unjudged is why it is not known whether another CI file, or call, does.
+	Unjudged []string `json:"unjudged,omitempty"`
+	// Spoiled is the step to change where the line stands after a step that
+	// spoils it.
+	Spoiled string `json:"spoiled,omitempty"`
 }
 
 // A PresetReport is what gragas preset answers with under --json: every file

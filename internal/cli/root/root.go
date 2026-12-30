@@ -159,9 +159,9 @@ type session struct {
 	// below is what is said below the plan and above the closing word, nil when
 	// nothing waits.
 	below *belowPlan
-	// workflow, when set, is the CI workflow said there for a plan with no
-	// wiring.
-	workflow func() string
+	// ci, when set, is what is said there of the project's CI for a plan with no
+	// wiring, names hidden.
+	ci func() model.ProjectWiring
 	// printed is whether a command wrote a document of its own.
 	printed bool
 	// unsaid is the word a run whose answer could not be given ends on at

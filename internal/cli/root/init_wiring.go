@@ -8,6 +8,8 @@ package root
 import (
 	"context"
 	"fmt"
+	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -113,7 +115,7 @@ func (s *session) takeBelow() (belowPlan, model.ProjectWiring) {
 // none where sayThrough would say none.
 func (s *session) belowLines() []string {
 	if s.below == nil {
-		return s.workflowLines()
+		return s.ciLines()
 	}
 	b, w := s.takeBelow()
 	if s.json || s.cutBy != nil || b.unread != nil || b.nothing() {
@@ -144,11 +146,25 @@ func wiringBlock(w model.ProjectWiring) []string {
 	if w.From != "" {
 		out = append(out, "  ("+w.From+")")
 	}
+	out = append(append(out, linesSaid(w.Lines)...), wholeFiles(w)...)
+	if len(w.Remove) > 0 {
+		out = append(out, "Take these out, since gragas has no guard command and each now fails:")
+	}
+	for _, r := range w.Remove {
+		out = append(out, fmt.Sprintf("  %s:%d: %s", r.File, r.Line, r.Command))
+	}
+	// the lines above are not all that check asks for, so they end on it
+	return append(append(out, plainCalls(w)...), "Once these are in, check names any step still to add.")
+}
+
+// linesSaid is lines, each with its label and under it where it goes.
+func linesSaid(lines []model.WiringLine) []string {
+	var out []string
 	width := 0
-	for _, l := range w.Lines {
+	for _, l := range lines {
 		width = max(width, len([]rune(wiringLabel(l))))
 	}
-	for _, l := range w.Lines {
+	for _, l := range lines {
 		label := wiringLabel(l)
 		text := l.Text
 		// a value for a key of a config is one quoted word, so where it ends is seen
@@ -157,6 +173,13 @@ func wiringBlock(w model.ProjectWiring) []string {
 		}
 		out = append(out, "  "+label+strings.Repeat(" ", width-len([]rune(label)))+"  "+text, "    goes in "+l.Where)
 	}
+	return out
+}
+
+// wholeFiles is the files of w that are given whole, and the step to change
+// where the CI has its line after one that spoils it.
+func wholeFiles(w model.ProjectWiring) []string {
+	var out []string
 	for _, f := range w.Files {
 		switch {
 		case f.Text == "":
@@ -173,12 +196,13 @@ func wiringBlock(w model.ProjectWiring) []string {
 	if w.Spoiled != "" {
 		out = append(out, "For the line of your CI, do this alone:", "  "+w.Spoiled)
 	}
-	if len(w.Remove) > 0 {
-		out = append(out, "Take these out, since gragas has no guard command and each now fails:")
-	}
-	for _, r := range w.Remove {
-		out = append(out, fmt.Sprintf("  %s:%d: %s", r.File, r.Line, r.Command))
-	}
+	return out
+}
+
+// plainCalls is the CI files of w that run check without --ci, and why it is not
+// known whether another does.
+func plainCalls(w model.ProjectWiring) []string {
+	var out []string
 	if len(w.Plain) > 0 {
 		out = append(out, "These files run check without --ci, with the gragas their own job installs. The first such line of each file is named, and every one in it is meant. Take each out, or have its job install the gragas the lock names and run check with --ci:")
 	}
@@ -191,8 +215,7 @@ func wiringBlock(w model.ProjectWiring) []string {
 	for _, why := range w.Unjudged {
 		out = append(out, "  "+why)
 	}
-	// the lines above are not all that check asks for, so they end on it
-	return append(out, "Once these are in, check names any step still to add.")
+	return out
 }
 
 // wholeFile is the lines of a file a person saves.
@@ -204,18 +227,37 @@ func wholeFile(text string) []string {
 	return out
 }
 
-// workflowLines is the workflow of a plan that gives one, said once and never
-// beside a document. Every word of it is gragas's own.
-func (s *session) workflowLines() []string {
-	if s.workflow == nil || s.json || s.cutBy != nil {
+// ciLines is what a plan with no wiring says of the project's CI, said once and
+// never beside a document: init's lines, under a head of their own. The names
+// in it are hidden already.
+func (s *session) ciLines() []string {
+	if s.ci == nil || s.json || s.cutBy != nil {
 		return nil
 	}
-	text := s.workflow()
-	s.workflow = nil
-	if text == "" {
-		return nil
+	w := s.ci()
+	s.ci = nil
+	var out []string
+	if len(w.Lines) > 0 {
+		out = append([]string{ciHead(w)}, linesSaid(w.Lines)...)
 	}
-	return append([]string{"Where your CI does not run gragas check --ci yet, save this as a new file in .github/workflows. It installs the gragas the lock names:"}, wholeFile(text)...)
+	return append(append(out, wholeFiles(w)...), plainCalls(w)...)
+}
+
+// ciHead is said over the lines a CI lacks. gragas knows that it lacks them where
+// the CI is GitHub's and every file of it could be judged; else it says when they
+// are to be added.
+func ciHead(w model.ProjectWiring) string {
+	add := "add this, which upgrade prints and does not write"
+	if slices.ContainsFunc(w.Files, func(f model.WiringFile) bool { return f.Text != "" }) {
+		add = "add this, or take the workflow below it, which installs the gragas the lock names; upgrade prints both and writes neither"
+	}
+	known := len(w.Unjudged) == 0 && slices.ContainsFunc(w.Lines, func(l model.WiringLine) bool {
+		return path.Dir(l.Place.File) == ".github/workflows"
+	})
+	if known {
+		return "No workflow here runs gragas check --ci so that its failing counts. To have one, " + add + ":"
+	}
+	return "Where your CI does not run gragas check --ci yet, " + add + ":"
 }
 
 // wiringLabel is the kind of a line, with the tool or the tier it is for.

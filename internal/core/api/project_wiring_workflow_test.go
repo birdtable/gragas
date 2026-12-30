@@ -41,6 +41,7 @@ func TestInitSaysWhatAProjectsOwnCILacks(t *testing.T) {
 		"the named file is no YAML":       {files: map[string]string{own: "a: [\n"}, whole: true, instead: true, unjudged: own},
 		"a step spoils the named file's":  {files: map[string]string{own: spoiled}, spoiled: own},
 		"a step spoils another file's":    {files: map[string]string{other: spoiled}, spoiled: other},
+		"another runs it, no named file":  {files: map[string]string{other: job("gragas check --ci")}},
 		"one is spoiled, another runs it": {files: map[string]string{own: spoiled, other: job("gragas check --ci")}},
 		"GitLab, which it can't read":     {files: map[string]string{".gitlab-ci.yml": "gragas:\n  script: [gragas check]\n"}},
 	} {

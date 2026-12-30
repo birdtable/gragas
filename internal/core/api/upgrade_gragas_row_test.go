@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"errors"
 	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -65,8 +66,8 @@ func TestAnUpgradeMovesTheGragasRowWithNoNewerRulebook(t *testing.T) {
 			if got := out.Plan.Sections[0].Lines[0]; got != first {
 				t.Errorf("the plan begins %q, want %q", got, first)
 			}
-			if got := ch.Workflow(); !strings.Contains(got, "\n      - name: check\n        run: gragas check --ci\n") {
-				t.Errorf("the lock's first gragas row comes with the workflow %q, want the one that runs the check", got)
+			if got := ch.CI(); len(got.Lines) != 1 || got.Lines[0].Text != "gragas check --ci" || len(got.Files) > 0 {
+				t.Errorf("the lock's first gragas row says of a project with no CI %+v, want the line alone, as init says it", got)
 			}
 			row := model.Change{Entity: "lock", Field: "gragas", After: "9.0.0"}
 			if !slices.Contains(out.Plan.Delta.Changes, row) {
@@ -105,8 +106,8 @@ func TestAnUpgradeSaysWhichGragasTheRowMovesFrom(t *testing.T) {
 	if got := out.Plan.Sections[0].Lines[0]; got != first {
 		t.Errorf("the plan begins %q, want %q", got, first)
 	}
-	if text := ch.Workflow(); text != "" {
-		t.Errorf("a row that moves comes with a workflow again: %q", text)
+	if got := ch.CI(); !reflect.DeepEqual(got, model.ProjectWiring{}) {
+		t.Errorf("a row that moves speaks of the CI again: %+v", got)
 	}
 	if row := (model.Change{Entity: "lock", Field: "gragas", Before: "8.1.0", After: "9.0.0"}); !slices.Contains(out.Plan.Delta.Changes, row) {
 		t.Errorf("the delta is %+v, want %+v in it", out.Plan.Delta.Changes, row)

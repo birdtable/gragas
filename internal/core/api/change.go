@@ -47,8 +47,8 @@ type Change struct {
 	// notes, when set, is what the plan made last says of the files it places,
 	// for an applied run, which shows no plan.
 	notes func() []string
-	// workflow, when set, is the CI workflow the plan made last gives.
-	workflow func() string
+	// ci, when set, is what the plan made last says of the project's CI.
+	ci func() model.ProjectWiring
 	// asked, when set, is the lines the plan made last asks a person to add
 	// and says in its notes.
 	asked func() []model.WiringLine
@@ -111,14 +111,15 @@ func (c *Change) Notes() []string {
 	return c.notes()
 }
 
-// Workflow is the whole GitHub workflow for a project whose lock the plan made
-// last gives its first gragas row, which the workflow installs gragas by: ""
-// for any other change, and for a project below its repository's root.
-func (c *Change) Workflow() string {
-	if c.workflow == nil {
-		return ""
+// CI is what init says of the CI of a project whose lock the plan made last
+// gives its first gragas row, by which the whole workflow installs gragas: its
+// Lines, Files, Plain, Unjudged and Spoiled alone, names hidden, and all empty
+// for any other change.
+func (c *Change) CI() model.ProjectWiring {
+	if c.ci == nil {
+		return model.ProjectWiring{}
 	}
-	return c.workflow()
+	return c.ci()
 }
 
 // Asked is the lines the plan made last asks a person to add and says in its
