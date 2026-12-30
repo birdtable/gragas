@@ -23,6 +23,10 @@ type builtRelease struct {
 type builtSource struct {
 	book, bare string
 	env        map[string]string
+	// added are files put into each release folder before it is tagged, by
+	// their path in it: what a release may hold and gragas release does not
+	// write.
+	added map[string]string
 }
 
 // newBuiltSource is the base fixture in a repository of its own, and a bare
@@ -36,7 +40,7 @@ func newBuiltSource(t *testing.T, env map[string]string) builtSource {
 func builtSourceOf(t *testing.T, env, files map[string]string) builtSource {
 	t.Helper()
 	dir := t.TempDir()
-	s := builtSource{book: filepath.Join(dir, "book"), bare: filepath.ToSlash(filepath.Join(dir, "book.git")), env: env}
+	s := builtSource{book: filepath.Join(dir, "book"), bare: filepath.ToSlash(filepath.Join(dir, "book.git")), env: env, added: map[string]string{}}
 	put(t, s.book, files)
 	gitIn(t, s.book, env, "init", "-q", "-b", "main")
 	gittest.SetConfig(t, s.book, "gc.auto", "0")
@@ -79,6 +83,7 @@ func (s builtSource) release(t *testing.T, previous string) builtRelease {
 		t.Fatalf("%s holds %d entries (%v); want the one release folder", out, len(written), err)
 	}
 	folder := filepath.Join(out, written[0].Name())
+	put(t, folder, s.added)
 	files := folderFiles(t, folder)
 	var book struct{ Name, Version string }
 	if err := json.Unmarshal([]byte(files["rulebook.json"]), &book); err != nil || book.Name == "" {

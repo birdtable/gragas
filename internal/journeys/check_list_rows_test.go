@@ -3,6 +3,7 @@ package journeys
 import (
 	"encoding/json"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -18,6 +19,25 @@ func waitingBound(t *testing.T, s builtSource) {
 	write(t, s.book, naming, replaced(t, read(t, s.book, naming), `{"id":"base.naming.1",`,
 		`{"bindings":[{"tool":"standin","target":"source","entry":"forbidden","options":{"deny":[null]},"fills":{"/deny/0":"layers"},"severity":"error","rung":2,"run_point":"push"}],"id":"base.naming.1",`, 1))
 	commitAll(t, s.book, s.env)
+}
+
+// listRow is how a row of the list begins: the rule, then its strength.
+var listRow = regexp.MustCompile(`\S+ \((?:must|should|may), `)
+
+// listRows are the rows of the list on a screen, each whole: a row too long
+// for the screen goes on in its next line.
+func listRows(screen string) []string {
+	text := flat(screen)
+	starts := listRow.FindAllStringIndex(text, -1)
+	rows := make([]string, 0, len(starts))
+	for i, at := range starts {
+		end := len(text)
+		if i+1 < len(starts) {
+			end = starts[i+1][0]
+		}
+		rows = append(rows, text[at[0]:end])
+	}
+	return rows
 }
 
 // TestTheListNamesEachWayARuleStandsOnceWithItsReason: a project with a rule
@@ -57,9 +77,9 @@ func TestTheListNamesEachWayARuleStandsOnceWithItsReason(t *testing.T) {
 	}
 	for rule, want := range wants {
 		var said []string
-		for line := range strings.Lines(text.stdout) {
-			if strings.Contains(line, rule+" (") {
-				said = append(said, line)
+		for _, row := range listRows(text.stdout) {
+			if strings.HasPrefix(row, rule+" (") {
+				said = append(said, row)
 			}
 		}
 		if len(said) != 1 || !strings.Contains(said[0], want.text) {
@@ -71,7 +91,7 @@ func TestTheListNamesEachWayARuleStandsOnceWithItsReason(t *testing.T) {
 	var doc struct {
 		Rules []struct {
 			Rule, State, Why string
-			Differences      []struct{ Kind, Word, Path string }
+			Differences      []struct{ Kind, Path string }
 		}
 	}
 	if err := json.Unmarshal([]byte(got.stdout), &doc); err != nil {
@@ -90,8 +110,9 @@ func TestTheListNamesEachWayARuleStandsOnceWithItsReason(t *testing.T) {
 		}
 		switch r.Rule {
 		case "base.errors.1":
-			if len(r.Differences) != 1 || r.Differences[0].Kind != "own_line" || r.Differences[0].Word != "weaker" || r.Differences[0].Path != ".gragas/presets/standin/project.conf" {
-				t.Errorf("base.errors.1 differs by %+v, want the weaker line of the project's own lines", r.Differences)
+			// that it is weaker is said on the screen alone (model.RuleDifference)
+			if len(r.Differences) != 1 || r.Differences[0].Kind != "own_line" || r.Differences[0].Path != ".gragas/presets/standin/project.conf" {
+				t.Errorf("base.errors.1 differs by %+v, want the line of the project's own file", r.Differences)
 			}
 		case "base.errors.2":
 			if len(r.Differences) != 1 || r.Differences[0].Path != "." {

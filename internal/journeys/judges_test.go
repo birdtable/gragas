@@ -13,8 +13,9 @@ import (
 // line, and the member does nothing.
 func TestInitAndCheckAskForNoLineOfAToolWithNothingToJudge(t *testing.T) {
 	t.Parallel()
-	// the run line holds the setting's words, or check asks for another step
-	const line, why = "golangci-lint run --config .gragas/presets/golangci-lint/" + presetFile, "nothing to judge"
+	// the run line holds the setting's words, or check asks for another step;
+	// a rule of gragas's own with no tracked file says "nothing to judge" too
+	const line, why = "golangci-lint run --config .gragas/presets/golangci-lint/" + presetFile, "it has nothing to judge here"
 	const setting = "setting golangci-lint"
 	env := ruleEnv(t)
 	source := newBuiltSource(t, env)

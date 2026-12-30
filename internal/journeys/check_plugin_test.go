@@ -23,14 +23,8 @@ func standinProviding(t *testing.T, dir string, env map[string]string, provides 
 // plugin does.
 func standinApproved(t *testing.T, dir string, env map[string]string, does string) {
 	t.Helper()
-	module, err := os.ReadFile(pluginBuild(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	manifest := `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], ` + does + `, ` +
-		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + sha256Of(module) + `"}` + "\n"
 	folder := filepath.Join("vendor", "standin", "1.0.0")
-	put(t, filepath.Join(dir, folder), map[string]string{"plugin.json": manifest, "plugin.wasm": string(module)})
+	put(t, filepath.Join(dir, folder), standinFiles(t, does))
 	ends(t, "plugin add", run(t, dir, env, "plugin", "add", folder, "--apply"), 0, "done")
 	shown := run(t, dir, env, "plugin", "approve", "standin@1.0.0")
 	digest := recordDigest.FindString(shown.stdout + shown.stderr)
@@ -38,6 +32,19 @@ func standinApproved(t *testing.T, dir string, env map[string]string, does strin
 		t.Fatalf("plugin approve shows no digest\n%s%s", shown.stdout, shown.stderr)
 	}
 	ends(t, "plugin approve", run(t, dir, env, "plugin", "approve", "standin@1.0.0", "--digest", digest, "--apply"), 0, "done")
+}
+
+// standinFiles are the files of the standin's plugin folder, its manifest with
+// the members that say what the plugin does.
+func standinFiles(t *testing.T, does string) map[string]string {
+	t.Helper()
+	module, err := os.ReadFile(pluginBuild(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], ` + does + `, ` +
+		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + sha256Of(module) + `"}` + "\n"
+	return map[string]string{"plugin.json": manifest, "plugin.wasm": string(module)}
 }
 
 // standinBound binds base.errors.1 to the standin beside its task binding, and

@@ -50,8 +50,12 @@ func TestCheckIsNotReadyBeforeThePackagesAreInstalled(t *testing.T) {
 		"install the project's packages", "not judged: base.errors.1")
 }
 
-// standinReadsItsBuild is standinBound with a standin that builds nothing and
-// names where the installed build of a release lies.
+// standinReadsItsBuild binds base.errors.1 to the standin beside its task
+// binding, and has the release ship the standin as a plugin that builds nothing
+// and names where the installed build of a release lies. gragas release ships no
+// plugin that writes no preset, and init takes a release that holds one, so its
+// files are added to the folder. It is approved in a copy of the book: a book
+// that locks such a plugin is not released.
 func standinReadsItsBuild(t *testing.T, s builtSource) {
 	t.Helper()
 	const (
@@ -59,11 +63,17 @@ func standinReadsItsBuild(t *testing.T, s builtSource) {
 		tools = "tools.jsonl"
 		task  = `{"description":"task"`
 		bound = `{"tool":"task","target":"config","entry":"gate"`
+		does  = `"provides": ["entries"], "delivery": "none", "extends": false, "warning": false, "code_configs": [], "config": {"files": ["standin.conf"]}, "locate": {"manifest": "rulebook.json", "name": "/name", "version": "/version"}, "resolve_from": "node_modules"`
 	)
 	write(t, s.book, tools, replaced(t, read(t, s.book, tools), task,
 		`{"description":"standin","hand_written_presets":false,"tool_id":"standin"}`+"\n"+task, 1))
 	write(t, s.book, errs, replaced(t, read(t, s.book, errs), bound,
 		`{"tool":"standin","target":"source","entry":"errcheck","severity":"error","rung":2,"run_point":"push"},`+bound, 1))
-	standinApproved(t, s.book, s.env, `"provides": ["entries"], "delivery": "none", "extends": false, "warning": false, "code_configs": [], "config": {"files": ["standin.conf"]}, "locate": {"manifest": "rulebook.json", "name": "/name", "version": "/version"}, "resolve_from": "node_modules"`)
 	commitAll(t, s.book, s.env)
+	apart := t.TempDir()
+	copyTree(t, s.book, apart)
+	standinApproved(t, apart, s.env, does)
+	for name, body := range standinFiles(t, does) {
+		s.added["plugins/standin/1.0.0/"+name] = body
+	}
 }
