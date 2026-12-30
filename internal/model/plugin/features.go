@@ -81,8 +81,9 @@ const FeatureJudges = "judges"
 const FeatureReadNames = "read-names"
 
 // FeatureBuiltResults is the feature a manifest needs to be handed the prints
-// of its plan in a compare request: results, of the project's own files, and
-// built_results, of the built files alone.
+// of its plan in a compare request: results, of the project's own files of one
+// folder, and built_results, of the built files alone. Each folder that holds a
+// config is a request of its own, since a print names no config.
 const FeatureBuiltResults = "built-results"
 
 // FeatureCompareUnseen is the feature a manifest needs for a compare answer to

@@ -18,27 +18,27 @@ import (
 // maxPrints is the most prints one side of a compare request is handed.
 const maxPrints = 48
 
-// prints fills req with what tool prints of the project's own files and of the
-// built files, where the manifest needs built-results. The first is sent empty
-// where the plan printed nothing. A compare with no print of the built files
-// would hold the project's lines to nothing, so that is an error.
-func (c *placedCheck) prints(ctx context.Context, tool string, needs []string, req *plugin.CompareRequest) error {
-	if !slices.Contains(needs, plugin.FeatureBuiltResults) {
-		return nil
-	}
-	own, err := c.printed(ctx, tool, req.Own)
+// builtPrints is what tool prints of the placed files. A compare with no print
+// of them would hold the project's lines to nothing, so that is an error.
+func (c *placedCheck) builtPrints(ctx context.Context, tool string, built []plugin.File) ([]plugin.Result, error) {
+	out, err := c.printed(ctx, tool, built)
 	if err != nil {
-		return fmt.Errorf("%s did not print the project's own files: %w", tool, err)
+		return nil, fmt.Errorf("%s did not print the placed files: %w", tool, err)
 	}
-	built, err := c.printed(ctx, tool, req.Built)
+	if len(out) == 0 {
+		return nil, errors.New("the plan of " + tool + " printed nothing of the placed files")
+	}
+	return out, nil
+}
+
+// ownPrints is what tool prints of the project's own files, empty where the
+// plan printed nothing.
+func (c *placedCheck) ownPrints(ctx context.Context, tool string, own []plugin.File) ([]plugin.Result, error) {
+	out, err := c.printed(ctx, tool, own)
 	if err != nil {
-		return fmt.Errorf("%s did not print the placed files: %w", tool, err)
+		return nil, fmt.Errorf("%s did not print the project's own files: %w", tool, err)
 	}
-	if len(built) == 0 {
-		return errors.New("the plan of " + tool + " printed nothing of the placed files")
-	}
-	req.Results, req.BuiltResults = own, built
-	return nil
+	return out, nil
 }
 
 // printed is what the plan of tool's plugin printed for files. A read takes the

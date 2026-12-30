@@ -6,10 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -46,8 +44,9 @@ func TestCompareIsHandedWhatTheToolPrints(t *testing.T) {
 }
 
 // TestAComparePrintsNoMoreThanItsCap: compare is handed 48 prints of a side,
-// and one more fails the tool's comparison. One read prints 48 at most, so the
-// project's own side is the configs of two packages, a read each.
+// and one more fails the comparison of that folder. One read prints 48 at most,
+// so the project's own side is two configs of one folder, each in a folder
+// below it, a read each.
 //
 // boundary: maxPrints
 func TestAComparePrintsNoMoreThanItsCap(t *testing.T) {
@@ -56,18 +55,12 @@ func TestAComparePrintsNoMoreThanItsCap(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			var asked []plugin.CompareRequest
-			manifest := jsonLine("format: 1\nparts: [go]\n")
-			files := map[string]string{
-				"a.cfg":                     "x",
-				"lib/.gragas/manifest.json": manifest, "lib/standin.yml": "d on\n",
-				"sub/.gragas/manifest.json": manifest, "sub/standin.yml": "e on\n",
-			}
+			files := map[string]string{"a.cfg": "x", "lib/standin.yml": "d on\n", "sub/standin.yml": "e on\n"}
 			with := readsProjectFile("*.cfg", "never written", files)
-			// a plugin that merges nothing takes the packages' configs as the
-			// project's own lines
-			built := append(ownConfig(), `, "own": "project.json"`, "", `"provides": ["entries", "build"]`, `"provides": ["entries", "build", "compare"]`)
+			// a plugin that merges nothing takes the project's configs as its
+			// own lines
+			built := append([]string{`"warning": false, `, `"warning": false, "config": {"files": ["lib/standin.yml", "sub/standin.yml"]}, `}, `, "own": "project.json"`, "", `"provides": ["entries", "build"]`, `"provides": ["entries", "build", "compare"]`)
 			got, _, err := placedProject{manifest: built, files: files,
-				wrap: func(_ *port.Ports, a *coreapi.ProjectAsk) { a.Files.Manifest = ".gragas/manifest.json" },
 				install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 					p := with(w, root)
 					p.Facts.Build.Own = nil

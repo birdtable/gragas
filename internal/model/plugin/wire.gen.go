@@ -3953,10 +3953,11 @@ type CompareRequest struct {
 	ToolVersion string         `json:"tool_version"`
 	Packages    []BuildPackage `json:"packages"`
 	Built       []File         `json:"built"`
-	Own         []File         `json:"own"`
-	// Results is with the feature built-results: what the plugin's own plan, for config, gave for the files of own, every round and step in order, a run that failed too. Without the feature: empty.
+	// Own is the project's own files that are compared. With the feature built-results: those of one folder, that of the project's settings file or one that holds a config the manifest names (config.files), and packages is then the packages whose nearest such folder, at or above them, is this one. Each such folder is a request of its own. Without the feature: those of every folder.
+	Own []File `json:"own"`
+	// Results is with the feature built-results: what the plugin's own plan, for config, gave for the files of own, so of one folder, every round and step in order, a run that failed too. Without the feature: empty.
 	Results []Result `json:"results"`
-	// BuiltResults is with the feature built-results alone: as results is, for the files of built alone, so what the tool prints of the placed files with nothing of the project's.
+	// BuiltResults is with the feature built-results alone: as results is, for the files of built alone, so what the tool prints of the placed files with nothing of the project's: the same in the request of each folder.
 	BuiltResults []Result `json:"built_results"`
 }
 

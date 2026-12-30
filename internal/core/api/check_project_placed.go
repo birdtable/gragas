@@ -250,20 +250,16 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 	// keeps is whether the project keeps a file of its own for the tool: then
 	// compare is asked, equal bytes or not, since a line may be in no placed
 	// file, or one the plugin could not read.
-	linters, all := c.linterFiles(tool, built.files)
-	keeps := len(linters) > 0
+	configs, all := c.linterConfigs(tool, built.files)
+	keeps := len(filesOf(configs)) > 0
 	for _, f := range built.files {
 		c.bytes(f)
 		keeps = keeps || f.Own != ""
 	}
 	if !keeps {
-		// configs alone hold the own lines of a tool that cannot extend and has
-		// nothing built in: none found is said, and ends no run
-		if all && !c.from.manifests[tool].Extends && len(c.from.linters[tool]) > 0 {
-			c.unchecked("no config of " + tool + " was found")
-		}
+		c.sayNoConfig(tool, all)
 		return all, nil
 	}
-	compared, err := c.compare(ctx, tool, built.files, linters)
+	compared, err := c.compare(ctx, tool, built.files, configs)
 	return all && compared, err
 }
