@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:7d754f83929016bf8a329229c79117100d15f21d16cedc3c0e7dea0462687f80`
+Listing digest: `sha256:74b2de9eabfe26e4b8c7894e342b6072296da112b9932ea46379a6bdcb199d94`
 
-Listing sum: `71f2155ad1c7fe9b4a94508dffaef91cde1718bf36a3f8160c50cf6eb3f15490`
+Listing sum: `3be27479e8a81fcbc8b6dc94f991efe44c0eea46f441038fc3d9c197db7abf69`
 
 ## internal/port
 
@@ -224,7 +224,7 @@ Listing sum: `71f2155ad1c7fe9b4a94508dffaef91cde1718bf36a3f8160c50cf6eb3f15490`
 
 ## internal/model
 
-1058 exported names.
+1059 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -300,6 +300,7 @@ Listing sum: `71f2155ad1c7fe9b4a94508dffaef91cde1718bf36a3f8160c50cf6eb3f15490`
 - `CauseTaskfile` (const) **internal**: `GateCause = "taskfile"` - CauseTaskfile: the Taskfile cannot be read, so no tier was judged.
 - `CauseText` (const) **internal**: `GateCause = "text"` - CauseText: a text the person named could not be read.
 - `CauseTool` (const) **internal**: `GateCause = "tool"` - CauseTool: a tool that has bindings could not be asked.
+- `CauseVersion` (const) **internal**: `GateCause = "tool-version"` - CauseVersion: a must rule's tool is installed at a version its plugin does not serve.
 - `Caused` (type) **internal**: `struct{Failure; What string; Err error}` - Caused is a Failure with what was being done and the error behind it: the body of an adapter's Failed, which embeds it so that each adapter's type stays its own to errors.As (code.duplication.1: git's and the signer's were one copy).
 - `Caused.Error` (method) **internal**: `func() string`
 - `Caused.Unwrap` (method) **internal**: `func() error`
@@ -610,7 +611,7 @@ Listing sum: `71f2155ad1c7fe9b4a94508dffaef91cde1718bf36a3f8160c50cf6eb3f15490`
 - `GateUnreadRecord` (const) **internal**: `GateKind = "unread-record"` - GateUnreadRecord is a waivers, baselines or exemptions file of a form that is not read, in the project.
 - `GateUnreadable` (const) **internal**: `GateKind = "history line unreadable"` - GateUnreadable is a line of history.jsonl that is not an entry: it is skipped, counted and listed.
 - `GateUnrecorded` (const) **internal**: `GateKind = "change with no entry"` - GateUnrecorded is a rule added or gone, a field of a rule or a release of the withdrawn list that the history's entries do not account for.
-- `GateUntestedVersion` (const) **internal**: `GateKind = "untested-version"` - GateUntestedVersion is a tool the run found at a version the pinned release's tested set does not hold, or one the project has installed at a version its plugin does not serve.
+- `GateUntestedVersion` (const) **internal**: `GateKind = "untested-version"` - GateUntestedVersion is a tool the run found at a version the pinned release's tested set does not hold, or one the project has installed at a version its plugin does not serve, where no must rule stands on the tool.
 - `GateUpgradeOwed` (const) **internal**: `GateKind = "upgrade-owed"` - GateUpgradeOwed is a lock that holds another release than the pin's, or than an installed build's: the pin or the package moved and no upgrade's yes has moved the lock with it.
 - `GateWaiverSuppression` (const) **internal**: `GateKind = "waiver-suppression"` - GateWaiverSuppression is a suppression that no waiver is traced to: a waiver whose suppression text does not carry its id, or a new ignore comment on a must rule that cites no open waiver's id.
 - `GateWiringMissing` (const) **internal**: `GateKind = "wiring-missing"` - GateWiringMissing is a hook or CI line init prints that no file the check looks for it in holds.
@@ -2672,3 +2673,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `34fe414d15e818c47b2bd37e905a7f16658e531f660eeacb24e7fda32796373c` model.TagSuggestions and the document tags gain signs, how many signs the pinned rulebook has, so an empty list at 0 is not read as all fits. Required in contract 3.2, which is not released. Internal.
 - step `f7cd3fde12d321855c5f3fc7ea33bcf705b0b6bb17333f7b3937167cbfc82207` coreapi.PartsToMove takes the kinds and the other tags init was given beside the parts, so another tag of a set up project is refused by its name when the parts stay. Internal.
 - step `199ac26cc406d103d314621f47dc61c157d48fde9355d7300e38dfbf055589f3` model gains CauseTaskfile, why a Taskfile that cannot be read ends check not ready: no tier was judged. A new value of cause in check --json, with a Next line of its own. Internal.
+- step `c9f05f1f16e021307e228c06f9e2f6c76df7d187bd9d0b79b788f22927896ad9` model gains CauseVersion, why a must rule's tool installed at a version its plugin does not serve ends check not ready. A new value of cause in check --json, with a Next line of its own; the comment of GateUntestedVersion says that it is left for a tool no must rule stands on. Internal.

@@ -253,7 +253,9 @@ const (
 	GateInstalledFileDiffers GateKind = "installed-file-differs"
 	// GateUntestedVersion is a tool the run found at a version the pinned
 	// release's tested set does not hold, or one the project has installed at a
-	// version its plugin does not serve. It ends no check.
+	// version its plugin does not serve, where no must rule stands on the tool.
+	// It ends no check. With a must rule the version is a row of CauseVersion,
+	// which ends the check not ready.
 	GateUntestedVersion GateKind = "untested-version"
 	// GateBaselinePastZeroBy is a baseline of the project's that still counts
 	// something past its zero-by (spec 16.7).
@@ -431,11 +433,14 @@ const (
 	CausePlaced GateCause = "placed"
 	// CauseTaskfile: the Taskfile cannot be read, so no tier was judged.
 	CauseTaskfile GateCause = "taskfile"
+	// CauseVersion: a must rule's tool is installed at a version its plugin
+	// does not serve.
+	CauseVersion GateCause = "tool-version"
 )
 
 // GateCauses is every cause, so that a table with a line for each is whole.
 func GateCauses() []GateCause {
-	return []GateCause{CausePlugin, CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig, CauseFolders, CauseBuild, CausePlaced, CauseTaskfile}
+	return []GateCause{CausePlugin, CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig, CauseFolders, CauseBuild, CausePlaced, CauseTaskfile, CauseVersion}
 }
 
 // NotChecked is a row of the project check that says something was not

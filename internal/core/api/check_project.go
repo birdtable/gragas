@@ -257,8 +257,10 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	tools := found.states(rep.Book.Identity.Tested)
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools, rep.names}, ask, out)
 	out = releaseChecks(l, rep.Book, ask.Files.Lock, tools, taken, out)
-	out, outside := versionChecks(p.Tree, l.Root, versionLook{units: units, inUnit: sc.inUnit, gone: gone, opened: copies.opened, found: tools, pinPath: l.PinPath, show: maskedShown(rep.names)}, out)
-	out.Unread = alsoUnread(out.Unread, mustHeldBy(rep.Book, bs, outside, orSkipped(rowOf(clears), l.Pin.Skips, date)))
+	out, outside := versionChecks(p.Tree, l.Root, versionLook{units: units, inUnit: sc.inUnit, gone: gone, opened: copies.opened, found: tools, pinPath: l.PinPath, show: maskedShown(rep.names), rulesOf: rulesOf}, out)
+	for _, id := range mustHeldBy(rep.Book, bs, outside, orSkipped(noRow, l.Pin.Skips, date)) {
+		out.Exempt, _ = cleared(out.Exempt, id, clears)
+	}
 	out = oldRecordChecks(p.Tree, l, ask.Files, out)
 	out = heldChecks(p.Tree, l, ask, seat, rep.names, out)
 	systems, err := runSystems(p.Assets, rep.Book)

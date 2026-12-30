@@ -77,8 +77,9 @@ func unrun(t *testing.T, ran, after string) {
 // plugin and the rulebook's data are enough: init places the linter's config,
 // check asks for the linter in CI and is content with a step that runs it, and
 // holds the installed version to the versions the plugin serves, with nothing
-// said inside them, a finding that ends no check outside them, and a line that
-// the version was not checked where two are installed.
+// said inside them, a check that ends not ready outside them, since a must rule
+// stands on the linter, and a line that the version was not checked where two are
+// installed.
 //
 // Risk: a linter is served only where gragas knows its package manager.
 func TestALinterOfAnUnnamedPackageManagerIsHeldByItsPluginAlone(t *testing.T) {
@@ -113,15 +114,13 @@ func TestALinterOfAnUnnamedPackageManagerIsHeldByItsPluginAlone(t *testing.T) {
 	put(t, dir, map[string]string{".github/workflows/ci.yml": flow})
 	says("a workflow without the linter", []string{step}, []string{versions})
 	put(t, dir, map[string]string{".github/workflows/ci.yml": flow + "      - run: " + kilnTool + " --config " + placed + "\n"})
-	inside := says("a version the plugin serves", nil, []string{step, versions})
+	says("a version the plugin serves", nil, []string{step, versions})
 
 	if err := os.Rename(filepath.Join(dir, "kiln", "cells", kilnTool+"-1.4.0"), filepath.Join(dir, "kiln", "cells", kilnTool+"-2.0.0")); err != nil {
 		t.Fatal(err)
 	}
-	outside := says("a version the plugin does not serve", []string{kilnTool + " 2.0.0, installed in the folder .", versions}, nil)
-	if outside.code != inside.code {
-		t.Errorf("a version outside ends check with %d, and one inside with %d: want the same", outside.code, inside.code)
-	}
+	outside := says("a version the plugin does not serve", []string{kilnTool + " 2.0.0, installed in the folder .", versions, "not judged: go.errors.1"}, nil)
+	ends(t, "a version the plugin does not serve", outside, 4, "not ready")
 	put(t, dir, map[string]string{kilnCell("1.4.0"): "a second one\n"})
 	says("two versions", []string{kilnTool + ": its version was not checked", "2 files or folders fit"}, []string{kilnTool + " 2.0.0", kilnTool + " 1.4.0"})
 }

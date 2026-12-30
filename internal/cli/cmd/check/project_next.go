@@ -24,6 +24,7 @@ func nextOrder() []nextRow {
 		{model.CauseBase, "fetch the base ref, or set base-ref (GRAGAS_BASE_REF) to one this clone has", "the counts are held against the merge base"},
 		{model.CausePlugin, "gragas version", "a plugin that was not run judges nothing"},
 		{model.CauseBuild, "install the project's packages", "the installed files are held to the release where they lie"},
+		{model.CauseVersion, "install each tool the ending names at a version its plugin serves, or take a release of the plugin that serves it", "a tool outside its plugin's versions may judge in another way"},
 		{model.CausePlaced, "mend what the ending says of each placed file and its line", "a placed rule holds only where its tool loads the file"},
 		{model.CauseTaskfile, "write the Taskfile line the ending names as it says", "no tier is judged from a file that is not read"},
 		{model.CauseTool, "gragas tools", "the tool rows are judged by the tools themselves"},

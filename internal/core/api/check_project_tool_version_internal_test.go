@@ -29,7 +29,8 @@ func versionsHeld(t *testing.T, files, dirs []string, tools []plugin.Tool, chang
 		seeded[f] = ""
 	}
 	root := w.Seed("proj", seeded)
-	look := versionLook{opened: map[string]plugin.Tool{}, pinPath: "pin.json", show: func(s string) string { return s }}
+	look := versionLook{opened: map[string]plugin.Tool{}, pinPath: "pin.json", show: func(s string) string { return s },
+		rulesOf: func(string) (int, []model.RuleID) { return 1, nil }}
 	var bs []audit.Binding
 	for _, m := range tools {
 		look.opened[m.Tool] = m
@@ -199,6 +200,43 @@ func TestEachFolderOfAMonorepoIsHeldToTheToolItUses(t *testing.T) {
 	none, _ := versionsHeld(t, []string{"pkg/a/x", "pkg/b/x"}, dirs, lint, nil)
 	if len(none.NotChecked) != 1 {
 		t.Errorf("rows %+v, want one", none.NotChecked)
+	}
+}
+
+// TestAMustRuleOfAToolOutsideInOneFolderEndsNotReady: of two folders, one with a
+// version the plugin does not serve, the row names that one alone, and the run
+// ends not ready with the rule not judged. With two such folders each has its
+// row, and the rule is counted once.
+//
+// Risk: a package's own tool is outside the range and the root's version hides
+// it. Planted: the row left out; the folder left out of it.
+func TestAMustRuleOfAToolOutsideInOneFolderEndsNotReady(t *testing.T) {
+	t.Parallel()
+	lint := []plugin.Tool{installedTool("lint", ">=2.0.0", installedLint)}
+	must := func(look *versionLook) {
+		look.rulesOf = func(string) (int, []model.RuleID) { return 3, []model.RuleID{"a.b.1", "a.b.2"} }
+	}
+	for name, c := range map[string]struct {
+		files, rows []string
+	}{
+		"one of two": {[]string{"deps/lib/lint-2.0.0.info", "pkg/a/deps/lib/lint-1.0.0.info"}, []string{"lint 1.0.0, installed in the folder pkg/a,"}},
+		"both": {[]string{"deps/lib/lint-1.1.0.info", "pkg/a/deps/lib/lint-1.0.0.info"},
+			[]string{"lint 1.1.0, installed in the folder .,", "lint 1.0.0, installed in the folder pkg/a,"}},
+	} {
+		got, outside := versionsHeld(t, c.files, []string{"", "pkg/a"}, lint, must)
+		if len(got.Findings) > 0 || len(got.NotChecked) != len(c.rows) || got.Word() != model.NotReady || !slices.Equal(outside, []string{"lint"}) {
+			t.Errorf("%s: findings %+v, rows %+v, outside %v, ends %s", name, got.Findings, got.NotChecked, outside, got.Word())
+			continue
+		}
+		for i, want := range c.rows {
+			n := got.NotChecked[i]
+			if n.Tool != "lint" || n.Bindings != 3 || n.Cause != model.CauseVersion || !strings.Contains(n.Msg, want) || !strings.HasSuffix(n.Msg, "; not judged: a.b.1, a.b.2") {
+				t.Errorf("%s: row %+v, want %q", name, n, want)
+			}
+		}
+		if !slices.Equal(got.Unread, []model.RuleID{"a.b.1", "a.b.2"}) {
+			t.Errorf("%s: unread %v", name, got.Unread)
+		}
 	}
 }
 

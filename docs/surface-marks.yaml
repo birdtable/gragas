@@ -1140,3 +1140,5 @@ changes:
     reason: "coreapi.PartsToMove takes the kinds and the other tags init was given beside the parts, so another tag of a set up project is refused by its name when the parts stay. Internal."
   - step: "199ac26cc406d103d314621f47dc61c157d48fde9355d7300e38dfbf055589f3"
     reason: "model gains CauseTaskfile, why a Taskfile that cannot be read ends check not ready: no tier was judged. A new value of cause in check --json, with a Next line of its own. Internal."
+  - step: "c9f05f1f16e021307e228c06f9e2f6c76df7d187bd9d0b79b788f22927896ad9"
+    reason: "model gains CauseVersion, why a must rule's tool installed at a version its plugin does not serve ends check not ready. A new value of cause in check --json, with a Next line of its own; the comment of GateUntestedVersion says that it is left for a tool no must rule stands on. Internal."

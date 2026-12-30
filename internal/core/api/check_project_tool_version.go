@@ -28,6 +28,9 @@ type versionLook struct {
 	found   []model.StateTool
 	pinPath string
 	show    func(string) string
+	// rulesOf is how many bindings of a tool are in play, and the must rules
+	// among them that nothing clears for the whole project.
+	rulesOf func(tool string) (int, []model.RuleID)
 }
 
 // versionChecks holds each tool of a rule in play to the versions its plugin
@@ -35,12 +38,15 @@ type versionLook struct {
 // version is the name of a file or a folder of the project, and says no more
 // than the project does: no program is run and no file is opened to learn it.
 //
-// A version the plugin serves is not mentioned. One it does not serve is a
-// finding that names the folder it was read from, and its tool is in outside,
-// whose rules count as held by nobody. One that is not known is a row with the
-// path and the reason, but the tools nothing was found of are one row, and so
-// are those whose plugin names no path and whose version the run did not read in
-// another way. No row names a tool of its own, so none ends a run.
+// A version the plugin serves is not mentioned. One it does not serve is said
+// with the folder it was read from, and its tool is in outside, whose rules
+// count as held by nobody. Where a must rule of the tool stands that nothing
+// clears, it is a row that names the tool and ends the run not ready, since the
+// project can end it; else it is a finding that ends nothing. One that is not
+// known is a row with the path and the reason, but the tools nothing was found
+// of are one row, and so are those whose plugin names no path and whose version
+// the run did not read in another way. Those rows name no tool of their own, so
+// none of them ends a run.
 func versionChecks(tree port.Tree, root model.Root, look versionLook, out model.ProjectCheck) (_ model.ProjectCheck, outside []string) {
 	installed := plugins.NewToolLocator(tree, root)
 	var unnamed, absent []string
@@ -90,15 +96,35 @@ func (look versionLook) heldIn(installed *plugins.ToolLocator, tool string, fold
 			}
 			said[msg] = true
 		case !serves:
-			msg := "warning: " + tool + " " + got.Version + ", installed in the folder " + look.show(got.Folder) + ", is outside the versions its plugin serves, " + m.ToolVersions + ", so none of its rules counts as held"
+			msg := tool + " " + got.Version + ", installed in the folder " + look.show(got.Folder) + ", is outside the versions its plugin serves, " + m.ToolVersions
 			if !said[msg] {
-				out.Findings = append(out.Findings, gateFinding(model.GateUntestedVersion, "tool "+tool, look.pinPath, 0, msg,
-					"run "+tool+" at a version its plugin serves, or take a release of the plugin that serves "+got.Version))
+				out = look.saysOutside(tool, got.Version, msg, out)
 			}
 			said[msg], outside = true, true
 		}
 	}
 	return out, none, outside
+}
+
+// saysOutside adds to out what msg says of tool, installed at a version its
+// plugin does not serve: a row that ends the run where a must rule stands on
+// the tool, and else a finding that is only listed.
+func (look versionLook) saysOutside(tool, version, msg string, out model.ProjectCheck) model.ProjectCheck {
+	const orTake = " a version its plugin serves, or take a release of the plugin that serves "
+	bindings, must := look.rulesOf(tool)
+	if len(must) == 0 {
+		out.Findings = append(out.Findings, gateFinding(model.GateUntestedVersion, "tool "+tool, look.pinPath, 0,
+			"warning: "+msg+", so none of its rules counts as held", "run "+tool+" at"+orTake+version))
+		return out
+	}
+	ids := make([]string, len(must))
+	for i, id := range must {
+		ids[i] = string(id)
+	}
+	out.Unread = alsoUnread(out.Unread, must)
+	out.NotChecked = append(out.NotChecked, model.NotChecked{Tool: tool, Bindings: bindings, Cause: model.CauseVersion,
+		Msg: msg + "; install" + orTake + version + "; not judged: " + strings.Join(ids, ", ")})
+	return out
 }
 
 // absentFrom is tool, and in how many of its folders where that is not all.

@@ -59,12 +59,12 @@ its reason; the CI line taken out since the merge base or
 missing from a CI it reads; and, in CI, no merge base. It
 lists and does not fail on: should and may rules, rules on
 trial, a stricter setting, a tool version outside the tested
-set or outside the versions its plugin serves, a newer
-rulebook release and a missing hook line. What was not
-judged has its own number. A waiver clears its rule.
+set, a newer rulebook release and a missing hook line. What
+was not judged has its own number. A waiver clears its rule.
 A tool with bindings that could not be asked ends it not
 ready, and so does a must rule that can't be judged for a
-reason the project can end, such as packages not installed.
+reason the project can end: packages not installed, or a tool
+installed at a version its plugin does not serve.
 Else, where nothing of the release is installed, it says so
 first and does not fail; with --ci, which a CI job types, it
 fails. Where no rule was checked and a workflow runs gragas
