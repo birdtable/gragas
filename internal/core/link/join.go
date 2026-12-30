@@ -9,14 +9,48 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
+// Told is book with the MembersAdd of each binding as says answers for its tool
+// and key. book is not changed.
+func Told(book model.Book, says func(tool, key string) []string) model.Book {
+	book.Rules = slices.Clone(book.Rules)
+	for i, r := range book.Rules {
+		r.Bindings = slices.Clone(r.Bindings)
+		for j, b := range r.Bindings {
+			r.Bindings[j].MembersAdd = says(b.Tool, b.Key)
+		}
+		book.Rules[i] = r
+	}
+	return book
+}
+
+// Differing is whether two bindings of one tool's entry bring options or fills
+// that differ: only then does what a plugin says of members_add decide a join,
+// so only then is a plugin asked.
+func Differing(bindings []model.Binding) bool {
+	seen := map[[2]string]string{}
+	for _, b := range bindings {
+		if b.Severity == model.SeverityOff || b.Rung >= model.MaxRung {
+			continue
+		}
+		at, brings := [2]string{b.Tool, b.Key}, stable([]any{ordered.Plain(b.Options), ordered.Plain(b.Fills)})
+		if have, ok := seen[at]; ok && have != brings {
+			return true
+		}
+		seen[at] = brings
+	}
+	return false
+}
+
 // JoinOptions is the options of several bindings of one entry as one. All hold
 // the same keys, or there is no join: the engine knows no tool, and a key one
-// leaves out may be what makes the tool ban everything it can. Under a key two
-// objects join member by member, members of different names side by side and
-// one of the same name equal whole; any other value is equal whole. Where they
+// leaves out may be what makes the tool ban everything it can. A value is equal
+// whole, but for the objects of an option adds names, which join member by
+// member, members of different names side by side and one of the same name equal
+// whole; an empty one there joins no filled one, since it may ban everything.
+// Where they
 // do not join, the second result is the path of the first key that does not,
 // its member's name after a dot. None of the arguments is changed.
-func JoinOptions(options ...map[string]any) (map[string]any, string) {
+func JoinOptions(adds []string, options ...map[string]any) (map[string]any, string) {
 	out := map[string]any{}
 	for i, o := range options {
 		if i > 0 {
@@ -25,7 +59,7 @@ func JoinOptions(options ...map[string]any) (map[string]any, string) {
 			}
 		}
 		for _, k := range canon.SortedKeys(o) {
-			if clash := joinKey(out, k, ordered.Plain(o[k])); clash != "" {
+			if clash := joinKey(out, k, ordered.Plain(o[k]), slices.Contains(adds, k)); clash != "" {
 				return nil, clash
 			}
 		}
@@ -49,26 +83,33 @@ func keyApart(a, b map[string]any) string {
 }
 
 // joinKey puts v, the value of one binding's key k, to what to holds of it.
-func joinKey(to map[string]any, k string, v any) string {
+// adds says that a member of a new name only adds there.
+func joinKey(to map[string]any, k string, v any, adds bool) string {
 	have, held := to[k]
-	a, aObject := have.(map[string]any)
 	b, bObject := v.(map[string]any)
-	if bObject && !held {
-		a, aObject, held = map[string]any{}, true, true
-		to[k] = a
-	}
-	switch {
-	case !held:
-		to[k] = v
-	case aObject && bObject:
-		for _, name := range canon.SortedKeys(b) {
-			if m, ok := a[name]; ok && stable(ordered.Plain(m)) != stable(ordered.Plain(b[name])) {
-				return k + "." + name
+	if !held {
+		if bObject {
+			own := map[string]any{}
+			for _, name := range canon.SortedKeys(b) {
+				own[name] = b[name]
 			}
-			a[name] = b[name]
+			v = own
 		}
-	case stable(have) != stable(v):
+		to[k] = v
+		return ""
+	}
+	if stable(have) == stable(v) {
+		return ""
+	}
+	a, aObject := have.(map[string]any)
+	if !adds || !aObject || !bObject || len(a) == 0 || len(b) == 0 {
 		return k
+	}
+	for _, name := range canon.SortedKeys(b) {
+		if m, ok := a[name]; ok && stable(ordered.Plain(m)) != stable(ordered.Plain(b[name])) {
+			return k + "." + name
+		}
+		a[name] = b[name]
 	}
 	return ""
 }
@@ -85,10 +126,11 @@ func takingOptions(b model.Binding) []map[string]any {
 // joinOf is JoinOptions over the bindings' options, and whether they join.
 func joinOf(hs []held) (map[string]any, bool) {
 	var options []map[string]any
+	var of model.Binding
 	for _, h := range hs {
-		options = append(options, takingOptions(h.b)...)
+		options, of = append(options, takingOptions(h.b)...), h.b
 	}
-	joined, clash := JoinOptions(options...)
+	joined, clash := JoinOptions(of.MembersAdd, options...)
 	return joined, clash == ""
 }
 
@@ -104,19 +146,12 @@ func addsNothing(hs []held, h held) bool {
 }
 
 // optionsDiffer is whether the bindings' options make a conflict: they do not
-// join, or a trial rule's put something to an active rule's, which would let a
-// trial take an active check's place (S8).
+// join. A trial rule's may put a member of a new name beside those of the
+// active rules, which the join leaves as they are; anything else it would
+// change does not join (S8).
 func optionsDiffer(hs []held) bool {
-	all, ok := joinOf(hs)
-	if !ok {
-		return true
-	}
-	active := having(hs, func(h held) bool { return !h.trial() })
-	if len(active) == 0 || len(active) == len(hs) {
-		return false
-	}
-	own, _ := joinOf(active)
-	return stable(own) != stable(all)
+	_, ok := joinOf(hs)
+	return !ok
 }
 
 // joinShipped gives each entry of one key the options of all their bindings
@@ -139,7 +174,7 @@ func joinShipped(entries []Entry, options [][]map[string]any, byTarget bool) {
 		all[of(e.Binding)] = append(all[of(e.Binding)], options[i]...)
 	}
 	for i, e := range entries {
-		if joined, clash := JoinOptions(all[of(e.Binding)]...); clash == "" && stable(joined) != stable(e.Binding.Options) {
+		if joined, clash := JoinOptions(e.Binding.MembersAdd, all[of(e.Binding)]...); clash == "" && stable(joined) != stable(e.Binding.Options) {
 			entries[i].Binding.Options = joined
 		}
 	}
@@ -155,7 +190,7 @@ func Joined(b model.Binding, behind []model.Binding) model.Binding {
 	for _, o := range behind {
 		options = append(options, takingOptions(o)...)
 	}
-	if joined, clash := JoinOptions(options...); clash == "" && len(joined) > 0 {
+	if joined, clash := JoinOptions(b.MembersAdd, options...); clash == "" && len(joined) > 0 {
 		b.Options = joined
 	}
 	return b
@@ -215,7 +250,7 @@ func Narrowed(judged func(model.RuleID) bool, entries []Entry, byTarget bool) ([
 		if len(e.Bound) == 0 {
 			continue
 		}
-		joined, clash := JoinOptions(all[of(e.Binding)]...)
+		joined, clash := JoinOptions(e.Binding.MembersAdd, all[of(e.Binding)]...)
 		switch {
 		case clash != "":
 			return nil, fmt.Errorf("the bindings of %s do not join: they differ at %s", e.Binding.Key, clash)

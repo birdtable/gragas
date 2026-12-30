@@ -20,7 +20,7 @@ func (p *pluginTools) placeFillOf(ctx context.Context, a AuditPlugins, from *pin
 	fill, err := newPlaceFill(p.book, p.pinned)
 	if err == nil {
 		if a.Root != "" {
-			fill.chain, fill.unchained = presetChain(ctx, port.Ports{Plugins: a.Plugins}, a.Root, p.book)
+			_, fill.chain, fill.unchained = presetChain(ctx, port.Ports{Plugins: a.Plugins}, a.Root, p.book)
 		}
 		return fill, nil
 	}

@@ -1098,3 +1098,5 @@ changes:
     reason: "plugin test reads a harness plugin by its kind: model gains PluginIdleCheck, 26, PluginTestHarness and PluginTest.Kind, left out for a tool's bundle, and pluginbundle gains JudgeHarnessManifest, plugin add's judgement of a harness's manifest. Internal."
   - step: "9df3c38deb4a3d482c11d4f601457566b1a0b99235fd1633f8e50f88f8586707"
     reason: "model gains NamePart, whether a character can be part of the name of a tool's rule, by which plugin test finds a key in the words of a not_done row. Internal."
+  - step: "43f5a4f0a382f65be110aedd40b06d3507246afd8a110dd81405987f39e6c1f2"
+    reason: "model.Binding gains MembersAdd, the options of an entry under whose object a new member only adds, as the manifest of the tool's plugin says; no rulebook writes it. Internal."

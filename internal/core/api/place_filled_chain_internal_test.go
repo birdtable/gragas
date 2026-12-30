@@ -22,18 +22,27 @@ func (noPlugins) List(context.Context, string) ([]model.PluginRef, error) { retu
 type buildKept struct {
 	port.Plugin
 	asked *[]plugin.BuildEntry
+	// as is the tool the fake stands for, "" for standin.
+	as string
 }
 
-func (buildKept) Manifest() plugin.Tool {
-	return plugin.Tool{Tool: "standin", ToolVersions: ">=1.0.0", Place: []string{"standin.json"}, Targets: []plugin.Target{plugin.TargetSource},
-		Provides: []plugin.Op{plugin.OpBuild}, Build: &plugin.ManifestBuild{Names: []string{"standin.json"}}}
+func (b buildKept) tool() string {
+	if b.as == "" {
+		return "standin"
+	}
+	return b.as
+}
+
+func (b buildKept) Manifest() plugin.Tool {
+	return plugin.Tool{Tool: b.tool(), ToolVersions: ">=1.0.0", Place: []string{b.tool() + ".json"}, Targets: []plugin.Target{plugin.TargetSource},
+		Provides: []plugin.Op{plugin.OpBuild}, Build: &plugin.ManifestBuild{Names: []string{b.tool() + ".json"}}}
 }
 
 func (b buildKept) Build(_ context.Context, req plugin.BuildRequest) (plugin.BuildResponse, error) {
 	for _, p := range req.Packages {
 		*b.asked = append(*b.asked, p.Entries...)
 	}
-	return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.json", Text: "{}\n", Role: plugin.RoleBuilt}}}, nil
+	return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: b.tool() + ".json", Text: "{}\n", Role: plugin.RoleBuilt}}}, nil
 }
 
 // TestInitAndCheckFillWithTheBindingTheChainHolds. Risk: a project that names a
@@ -72,7 +81,7 @@ func TestInitAndCheckFillWithTheBindingTheChainHolds(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if f.chain, err = presetChain(context.Background(), port.Ports{Plugins: own.plugins}, own.at, book); err != nil {
+		if _, f.chain, err = presetChain(context.Background(), port.Ports{Plugins: own.plugins}, own.at, book); err != nil {
 			t.Fatal(err)
 		}
 		var asked []plugin.BuildEntry

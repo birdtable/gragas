@@ -6,6 +6,7 @@
   "trial": "trial: this ships as a warning for now, and counts your overrides",
   "trial_no_warning": "trial: this tool has no warning level, so it fails as an error here",
   "trial_unknown": "trial: this release has no plugin for this tool, so gragas does not say how it shows",
+  "trial_shared_entry": "trial: this entry has no warning level of its own, so it fails as an error here",
   "retired": "stop relying on it; the remedy names its successor, if there is one",
   "restored": "it applies again: run check",
   "replaced": "move to the rule that replaces it, named in the remedy",

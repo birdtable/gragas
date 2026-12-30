@@ -25,7 +25,7 @@ func members(names ...string) map[string]any {
 // its options, joined as a release ships it.
 func sharedEntry(t *testing.T, target model.TargetType, joined map[string]any, bound map[model.RuleID]map[string]any) link.Entry {
 	t.Helper()
-	e := link.Entry{Binding: model.Binding{Tool: "lint", Target: target, Key: "k", Severity: model.SeverityError, Options: joined}}
+	e := link.Entry{Binding: model.Binding{Tool: "golangci-lint", Target: target, Key: "depguard", Severity: model.SeverityError, Options: joined, MembersAdd: []string{"rules"}}}
 	for _, id := range []model.RuleID{"go.a.1", "web.b.1"} {
 		options, ok := bound[id]
 		if !ok {
@@ -95,14 +95,14 @@ func TestAPackageIsAskedForTheOptionsOfTheRulesTheProjectFollows(t *testing.T) {
 		{"each in a package", rules, nil, plain, [][]string{{"go"}, {"go", "web"}}, [][]string{{both}, {both}}},
 		{"two sets of files", apart, nil, plain, [][]string{{"go", "web"}}, [][]string{{both, both}}},
 		{"two targets", rules, nil, atTwo, [][]string{{"go", "web"}}, [][]string{{both, both}}},
-		{"two targets by hand", rules, []string{"lint"}, perTarget, [][]string{{"go", "web"}}, [][]string{{a, b}}},
+		{"two targets by hand", rules, []string{"golangci-lint"}, perTarget, [][]string{{"go", "web"}}, [][]string{{a, b}}},
 	} {
 		book := model.Book{Rules: c.rules, Identity: model.RulebookIdentity{HandWrittenPresets: c.byHand}}
 		var units []unit
 		for i, parts := range c.packages {
 			units = append(units, unit{dir: []string{"one", "two"}[i], scope: project.ScopeFrom(model.DeclaredTags(parts, nil))})
 		}
-		got, err := buildPackages(book, "lint", units, c.entries)
+		got, err := buildPackages(book, "golangci-lint", units, c.entries)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -115,7 +115,7 @@ func TestAPackageIsAskedForTheOptionsOfTheRulesTheProjectFollows(t *testing.T) {
 		}
 	}
 
-	release, _, err := releaseBuild(model.Book{Rules: rules}, "lint", plugin.Tool{ToolVersions: ">=1.0.0", Build: &plugin.ManifestBuild{}}, nil, plain)
+	release, _, err := releaseBuild(model.Book{Rules: rules}, "golangci-lint", plugin.Tool{ToolVersions: ">=1.0.0", Build: &plugin.ManifestBuild{}}, nil, plain)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +134,7 @@ func TestAPackageIsAskedForTheOptionsOfTheRulesTheProjectFollows(t *testing.T) {
 func TestCheckAsksTheOptionsOfTheRulesTheProjectFollows(t *testing.T) {
 	t.Parallel()
 	bound := func(name string) []model.Binding {
-		return []model.Binding{{Tool: "lint", Target: "s", Key: "k", Severity: model.SeverityError, Options: members(name)}}
+		return []model.Binding{{Tool: "golangci-lint", Target: "s", Key: "depguard", Severity: model.SeverityError, Options: members(name), MembersAdd: []string{"rules"}}}
 	}
 	book := model.Book{Rules: []model.Rule{
 		{ID: "go.a.1", Status: model.Active, Bindings: bound("a")},
@@ -147,12 +147,12 @@ func TestCheckAsksTheOptionsOfTheRulesTheProjectFollows(t *testing.T) {
 			set[n] = canon.String("on")
 		}
 		severity := plugin.Severity("error")
-		return plugin.Entry{Key: "k", On: true, Severity: &severity, Options: canon.Object{"rules": set}}
+		return plugin.Entry{Key: "depguard", On: true, Severity: &severity, Options: canon.Object{"rules": set}}
 	}
 
 	// a tool read by its rows
 	weighed := weigh(book, func(s string) string { return s }, followed)
-	row := audit.Binding{Rule: "go.a.1", Tool: "lint", Key: "k"}
+	row := audit.Binding{Rule: "go.a.1", Tool: "golangci-lint", Key: "depguard"}
 	if said, _ := weighed(row, entry("a")); said != "" {
 		t.Errorf("the config that holds the followed rule's options: %q", said)
 	}
@@ -169,8 +169,8 @@ func TestCheckAsksTheOptionsOfTheRulesTheProjectFollows(t *testing.T) {
 	} {
 		want := toolConfig{Entries: []plugin.Entry{entry("a", "b")}}
 		got := toolConfig{Entries: []plugin.Entry{entry(c.runs...)}}
-		p.dropUnjudged("lint", at, &want, &got)
-		findings, unchecked, _ := heldFindings("lint", "lint.yml", at, want, got, noWaiver)
+		p.dropUnjudged("golangci-lint", at, &want, &got)
+		findings, unchecked, _ := heldFindings("golangci-lint", "golangci.yml", at, want, got, noWaiver)
 		if len(findings) != c.findings || len(unchecked) > 0 {
 			t.Errorf("%s: got %+v, %q", name, findings, unchecked)
 		}

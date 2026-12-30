@@ -166,6 +166,7 @@ func names() map[string]string {
 		"lock":                             "Lock",
 		"lock/plugins/[]":                  "LockEntry",
 		"tool/build/readback":              "PresetReadback",
+		"tool/members_add/[]":              "MembersAdd",
 		"tool/baseline":                    "ToolBaseline",
 		"tool/baseline/format":             "BaselineFormat",
 		"tool/counted":                     "Counted",

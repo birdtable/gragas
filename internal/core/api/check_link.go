@@ -70,6 +70,8 @@ func checkLink(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	p.Plugins = maskingPlugins(p.Plugins, rep.names)
 	book := rep.Book
 	rk := newRankers(p.Plugins, root).reading(book.Identity)
+	book = rk.told(ctx, book)
+	rep.Book = book
 	chain := link.ChainOf(book, rk.of(ctx))
 	served, err := presetPlugins(ctx, p, root, book.Identity.Tested)
 	if err != nil {

@@ -100,6 +100,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	}
 	book := rep.Book
 	rk := newRankers(p.Plugins, ask.Root).reading(book.Identity)
+	book = rk.told(ctx, book)
 	chain := link.ChainOf(book, rk.of(ctx))
 	rk.open(ctx)
 	adapters := adaptersOf(book, rk.by)

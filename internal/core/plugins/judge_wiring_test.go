@@ -6,6 +6,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 )
 
 // extending is the good manifest of a plugin whose tool extends: an install line, an npm locate and a waive comment.
@@ -400,6 +401,61 @@ func TestJudgeHoldsJudgesToItsFeatureAndItsGrammar(t *testing.T) {
 		err := plugins.Judge(m)
 		if (err == nil) != (c.path == "") || err != nil && !strings.Contains(err.Error(), c.path) {
 			t.Errorf("%s: %v, want a refusal at %q", c.name, err, c.path)
+		}
+	}
+}
+
+// members_add and the feature members-add are held together, and one entry's
+// key stands in one row.
+func TestJudgeHoldsMembersAddToItsFeature(t *testing.T) {
+	t.Parallel()
+	row := plugin.MembersAdd{Key: "depguard", Options: []string{"rules"}}
+	for _, c := range []struct {
+		name  string
+		adds  []plugin.MembersAdd
+		needs []string
+		says  []string
+	}{
+		{"both", []plugin.MembersAdd{row}, []string{plugin.FeatureMembersAdd}, nil},
+		{"neither", nil, nil, nil},
+		{"no feature", []plugin.MembersAdd{row}, nil, []string{"/members_add"}},
+		{"the feature alone", nil, []string{plugin.FeatureMembersAdd}, []string{"/needs/0"}},
+		{"one key twice", []plugin.MembersAdd{row, {Key: "depguard", Options: []string{"deny"}}}, []string{plugin.FeatureMembersAdd}, []string{"/members_add/1/key", "depguard"}},
+	} {
+		m := good()
+		m.MembersAdd, m.Needs = c.adds, c.needs
+		err := plugins.Judge(m)
+		if (err == nil) != (c.says == nil) {
+			t.Errorf("%s: %v, want a refusal %v", c.name, err, c.says)
+			continue
+		}
+		for _, s := range c.says {
+			if !strings.Contains(err.Error(), s) {
+				t.Errorf("%s: %v does not say %s", c.name, err, s)
+			}
+		}
+	}
+}
+
+// Each row of members_add holds at least one option, each once.
+func TestJudgeRefusesARowOfMembersAddWithNoOptionOrOneTwice(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		options string
+		refused bool
+	}{
+		"one": {`["rules"]`, false}, "none": {`[]`, true}, "twice": {`["rules","rules"]`, true},
+	} {
+		files := addFiles()
+		for i, f := range files {
+			if f.Path == "plugin.json" {
+				files[i].Data = []byte(strings.Replace(string(f.Data), `"needs": []`,
+					`"needs": ["members-add"], "members_add": [{"key":"depguard","options":`+c.options+`}]`, 1))
+			}
+		}
+		_, err := pluginbundle.Judge(addRef(), pluginbundle.BundleOf(files))
+		if (err != nil) != c.refused || err != nil && !strings.Contains(err.Error(), "members_add") {
+			t.Errorf("%s: %v, want refused %v", name, err, c.refused)
 		}
 	}
 }

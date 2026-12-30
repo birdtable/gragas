@@ -274,10 +274,11 @@ func completedWith(ctx context.Context, installed port.Plugins, at model.Root, b
 	if err != nil {
 		return nil, dropped{}, err
 	}
-	chain, err := presetChain(ctx, port.Ports{Plugins: installed}, at, book)
+	told, chain, err := presetChain(ctx, port.Ports{Plugins: installed}, at, book)
 	if err != nil {
 		return nil, dropped{}, err
 	}
+	f.book = told
 	left, done, err := f.released(chain, m)
 	if err != nil {
 		return nil, dropped{}, fmt.Errorf("the entries of %s could not be completed: %w", m.Tool, err)

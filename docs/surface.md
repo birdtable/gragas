@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:97a15f96e2f2c056d7c46bcc7b67c971d55f4f9457b08d4126031425e3d131cf`
+Listing digest: `sha256:336efb99f14a52e8d12593444ebff3b56d1a80cf5df9f257bb9ef85b2acfaff4`
 
-Listing sum: `e7cdaf957d41bfcaa7f871831e7b9d7210bf56dc61d8c1b0e9e5fce74fffb76e`
+Listing sum: `2bc3548620c4b626890920605f2c0aa717e3c1d9ebe9cf88fdeb956689e67960`
 
 ## internal/port
 
@@ -262,7 +262,7 @@ Listing sum: `e7cdaf957d41bfcaa7f871831e7b9d7210bf56dc61d8c1b0e9e5fce74fffb76e`
 - `Baselines` (type) **internal**: `` struct{Format int `json:"format"`; Baselines []Baseline `json:"baselines"`} `` - Baselines is a project's baselines file (.gragas/baselines.json).
 - `BindRule` (type) **internal**: `struct{ID string; Binding Binding; ValueFile string; Files PlanFiles}` - BindRule is the request of bind: the rule takes one more binding, which is written as given.
 - `BindStoredRule` (type) **internal**: `struct{ID RuleID; Binding Binding; Bad, Good string}` - BindStoredRule is the request of bind: one rule and the binding it gets.
-- `Binding` (type) **internal**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`; Reason string `json:"reason,omitempty"`; Misses string `json:"misses,omitempty"`; Fills any `json:"fills,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy string `json:"remedy,omitempty"`; Pair int `json:"pair,omitempty"`; PairPath string `json:"pair_path,omitempty"`; Tightens RuleID `json:"tightens,omitempty"`; Checker string `json:"checker,omitempty"`; Place int `json:"-"`; Owner *BindingOwner `json:"owner,omitempty"`} `` - Binding holds a rule in one entry of one tool.
+- `Binding` (type) **internal**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Options map[string]any `json:"options,omitempty"`; Severity Severity `json:"severity"`; Reason string `json:"reason,omitempty"`; Misses string `json:"misses,omitempty"`; Fills any `json:"fills,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy string `json:"remedy,omitempty"`; Pair int `json:"pair,omitempty"`; PairPath string `json:"pair_path,omitempty"`; Tightens RuleID `json:"tightens,omitempty"`; Checker string `json:"checker,omitempty"`; Place int `json:"-"`; MembersAdd []string `json:"-"`; Owner *BindingOwner `json:"owner,omitempty"`} `` - Binding holds a rule in one entry of one tool.
 - `Binding.Ref` (method) **internal**: `func(rule RuleID) BindingRef` - Ref is the reference to the binding b of the rule.
 - `BindingOwner` (type) **internal**: `` struct{What string `json:"what"`; Place string `json:"place,omitempty"`; Per string `json:"per,omitempty"`} `` - BindingOwner is the one place a ban does not hold, as the rulebook says it.
 - `BindingOwner.Filled` (method) **internal**: `func() BindingOwner` - Filled is o with its place and per written out.
@@ -2540,3 +2540,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `80cec3650de7fd6424dc6b5dfeba51fb96872f6ecb439c66991dacb83266247b` model.ProjectWiring gains Spoiled, left out when empty: the step to change where a CI file holds the line after a step that spoils it. init writes it under --json. Internal.
 - step `379d03e28177cd1e6c684a8b451e35524da76bb7f7d26e16ad83923eae9770e1` plugin test reads a harness plugin by its kind: model gains PluginIdleCheck, 26, PluginTestHarness and PluginTest.Kind, left out for a tool's bundle, and pluginbundle gains JudgeHarnessManifest, plugin add's judgement of a harness's manifest. Internal.
 - step `9df3c38deb4a3d482c11d4f601457566b1a0b99235fd1633f8e50f88f8586707` model gains NamePart, whether a character can be part of the name of a tool's rule, by which plugin test finds a key in the words of a not_done row. Internal.
+- step `43f5a4f0a382f65be110aedd40b06d3507246afd8a110dd81405987f39e6c1f2` model.Binding gains MembersAdd, the options of an entry under whose object a new member only adds, as the manifest of the tool's plugin says; no rulebook writes it. Internal.

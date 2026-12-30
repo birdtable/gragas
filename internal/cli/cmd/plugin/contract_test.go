@@ -56,7 +56,7 @@ func TestPluginContractSaysOneLine(t *testing.T) {
 	t.Parallel()
 	s := &said{}
 	runContract(t, s)
-	if len(s.lines) != 1 || s.lines[0] != "plugin contract 4, features: built-results, cache-vars, compare-unseen, entry-except, files-read, judges, off-entries, pair-trees, quoted-glob, read-names, refusal-list, tool-baseline, waive-rule" {
+	if len(s.lines) != 1 || s.lines[0] != "plugin contract 4, features: built-results, cache-vars, compare-unseen, entry-except, files-read, judges, members-add, off-entries, pair-trees, quoted-glob, read-names, refusal-list, tool-baseline, waive-rule" {
 		t.Errorf("said %q, want the one line of contract 4 with its features, every feature", s.lines)
 	}
 	if s.ending == nil || s.ending.Word != model.Done {
@@ -71,7 +71,7 @@ func TestPluginContractUnderJSONIsOneDocument(t *testing.T) {
 	s := &said{json: true}
 	runContract(t, s)
 	d, ok := s.doc.(coreapi.PluginContract)
-	if !ok || d.Contract != 4 || !slices.Equal(d.Features, []string{"built-results", "cache-vars", "compare-unseen", "entry-except", "files-read", "judges", "off-entries", "pair-trees", "quoted-glob", "read-names", "refusal-list", "tool-baseline", "waive-rule"}) {
+	if !ok || d.Contract != 4 || !slices.Equal(d.Features, []string{"built-results", "cache-vars", "compare-unseen", "entry-except", "files-read", "judges", "members-add", "off-entries", "pair-trees", "quoted-glob", "read-names", "refusal-list", "tool-baseline", "waive-rule"}) {
 		t.Errorf("document = %#v, want contract 4 and the engine's features", s.doc)
 	}
 	if len(s.lines) != 0 || s.ending != nil {

@@ -21,7 +21,7 @@ import (
 func TestARuleThatSharesAKeyWithOneThatWaitsReachesTheBuild(t *testing.T) {
 	t.Parallel()
 	bound := func(options map[string]any, fills any) []model.Binding {
-		return []model.Binding{{Tool: "standin", Target: model.TargetType(plugin.TargetSource), Key: "k", Severity: model.SeverityError, Options: options, Fills: fills}}
+		return []model.Binding{{Tool: "golangci-lint", Target: model.TargetType(plugin.TargetSource), Key: "depguard", Severity: model.SeverityError, Options: options, Fills: fills}}
 	}
 	plain := bound(map[string]any{"rules": map[string]any{"x": "error"}}, nil)
 	waits := bound(map[string]any{"rules": map[string]any{"y": []any{nil}}}, map[string]any{"/rules/y/0": "views"})
@@ -37,14 +37,14 @@ func TestARuleThatSharesAKeyWithOneThatWaitsReachesTheBuild(t *testing.T) {
 			{ID: without, Status: model.Active, Bindings: plain}, {ID: with, Status: model.Active, Bindings: waits},
 			{ID: "go.c.1", Status: model.Active, Bindings: other},
 		}}
-		bs := []audit.Binding{{Rule: "go.a.1", Tool: "standin", Key: "k"}, {Rule: "go.b.1", Tool: "standin", Key: "k"}, {Rule: "go.c.1", Tool: "standin", Key: "c"}}
+		bs := []audit.Binding{{Rule: "go.a.1", Tool: "golangci-lint", Key: "depguard"}, {Rule: "go.b.1", Tool: "golangci-lint", Key: "depguard"}, {Rule: "go.c.1", Tool: "golangci-lint", Key: "c"}}
 		for _, named := range []bool{false, true} {
 			pinned, want, deny := map[string]any{"other": []any{"api/**"}}, []model.RuleID{without}, "map[x:error]"
 			if named {
 				pinned["views"], want = []any{"web/**"}, []model.RuleID{"go.a.1", "go.b.1"}
 				deny = "map[x:error y:[web/**]]"
 			}
-			built, err := completedEntries(context.Background(), noPlugins{}, at, book, pinned, plugin.Tool{Tool: "standin", Targets: []plugin.Target{plugin.TargetSource}})
+			built, err := completedEntries(context.Background(), depguardAdds{}, at, book, pinned, plugin.Tool{Tool: "golangci-lint", Targets: []plugin.Target{plugin.TargetSource}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -57,7 +57,7 @@ func TestARuleThatSharesAKeyWithOneThatWaitsReachesTheBuild(t *testing.T) {
 				got = append(got, fmt.Sprint(e.Binding.Key, e.Rules, opt))
 			}
 			slices.Sort(got)
-			both := []string{"c[go.c.1] [api/**]", fmt.Sprint("k", want, " ", deny)}
+			both := []string{"c[go.c.1] [api/**]", fmt.Sprint("depguard", want, " ", deny)}
 			if !slices.Equal(got, both) {
 				t.Errorf("%s, named %v: the build is given %v; want %v", name, named, got, both)
 			}
@@ -66,19 +66,19 @@ func TestARuleThatSharesAKeyWithOneThatWaitsReachesTheBuild(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if f.chain, err = presetChain(context.Background(), port.Ports{Plugins: noPlugins{}}, at, book); err != nil {
+			if f.book, f.chain, err = presetChain(context.Background(), port.Ports{Plugins: depguardAdds{}}, at, book); err != nil {
 				t.Fatal(err)
 			}
 			var asked []plugin.BuildEntry
 			unlisted := map[string]string{}
-			f.complete(context.Background(), nil, release.Fetched{}, buildKept{asked: &asked}, bs,
-				releaseSide{map[string][]byte{"standin.json": []byte("{}\n")}, unlisted})
+			f.complete(context.Background(), nil, release.Fetched{}, buildKept{asked: &asked, as: "golangci-lint"}, bs,
+				releaseSide{map[string][]byte{"golangci-lint.json": []byte("{}\n")}, unlisted})
 			got = nil
 			for _, e := range asked {
 				got = append(got, fmt.Sprint(e.Key, e.Rules))
 			}
 			slices.Sort(got)
-			rebuilt := []string{"c[go.c.1]", fmt.Sprint("k", want)}
+			rebuilt := []string{"c[go.c.1]", fmt.Sprint("depguard", want)}
 			if !slices.Equal(got, rebuilt) || len(unlisted) != 0 {
 				t.Errorf("%s, named %v: check asks for %v, leaves %v; want %v", name, named, got, unlisted, rebuilt)
 			}
@@ -92,17 +92,17 @@ func TestARuleThatSharesAKeyWithOneThatWaitsReachesTheBuild(t *testing.T) {
 func TestCheckRebuildsASharedKeyWithTheOptionsABuildIsGiven(t *testing.T) {
 	t.Parallel()
 	bound := func(key string, at plugin.Target, options map[string]any, fills any) []model.Binding {
-		return []model.Binding{{Tool: "standin", Target: model.TargetType(at), Key: key, Severity: model.SeverityError, Options: options, Fills: fills}}
+		return []model.Binding{{Tool: "golangci-lint", Target: model.TargetType(at), Key: key, Severity: model.SeverityError, Options: options, Fills: fills}}
 	}
 	x, y := map[string]any{"rules": map[string]any{"x": "error"}}, map[string]any{"rules": map[string]any{"y": "error"}}
 	second := plugin.Target("package")
 	pick := func(rules ...string) (bs []audit.Binding) {
 		for _, r := range rules {
-			key := "k"
+			key := "depguard"
 			if r == "go.c.1" {
 				key = "c"
 			}
-			bs = append(bs, audit.Binding{Rule: r, Tool: "standin", Key: key})
+			bs = append(bs, audit.Binding{Rule: r, Tool: "golangci-lint", Key: key})
 		}
 		return bs
 	}
@@ -117,13 +117,13 @@ func TestCheckRebuildsASharedKeyWithTheOptionsABuildIsGiven(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			book := model.Book{Vocabulary: model.Vocabulary{Places: []model.Place{{ID: "other", Shape: "paths"}}}, Rules: []model.Rule{
-				{ID: "go.a.1", Status: model.Active, Bindings: bound("k", plugin.TargetSource, x, nil)},
-				{ID: "go.b.1", Status: model.Active, Bindings: bound("k", c.at, y, nil)},
+				{ID: "go.a.1", Status: model.Active, Bindings: bound("depguard", plugin.TargetSource, x, nil)},
+				{ID: "go.b.1", Status: model.Active, Bindings: bound("depguard", c.at, y, nil)},
 				{ID: "go.c.1", Status: model.Active, Bindings: bound("c", plugin.TargetSource, map[string]any{"deny": []any{nil}}, map[string]any{"/deny/0": "other"})},
 			}}
 			pinned := map[string]any{"other": []any{"api/**"}}
 			var at model.Root
-			built, err := completedEntries(context.Background(), noPlugins{}, at, book, pinned, plugin.Tool{Tool: "standin", Targets: []plugin.Target{plugin.TargetSource, second}})
+			built, err := completedEntries(context.Background(), depguardAdds{}, at, book, pinned, plugin.Tool{Tool: "golangci-lint", Targets: []plugin.Target{plugin.TargetSource, second}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -135,13 +135,13 @@ func TestCheckRebuildsASharedKeyWithTheOptionsABuildIsGiven(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if f.chain, err = presetChain(context.Background(), port.Ports{Plugins: noPlugins{}}, at, book); err != nil {
+			if f.book, f.chain, err = presetChain(context.Background(), port.Ports{Plugins: depguardAdds{}}, at, book); err != nil {
 				t.Fatal(err)
 			}
-			entries, _ := f.entries(f.chain, func(rule model.RuleID, bd model.Binding) bool { return standsFor(rule, bd, "standin", c.bs) })
+			entries, _ := f.entries(f.chain, func(rule model.RuleID, bd model.Binding) bool { return standsFor(rule, bd, "golangci-lint", c.bs) })
 			var asked []plugin.BuildEntry
 			unlisted := map[string]string{}
-			f.complete(context.Background(), nil, release.Fetched{}, keptAtBoth{buildKept{asked: &asked}}, c.bs, releaseSide{map[string][]byte{"standin.json": []byte("{}\n")}, unlisted})
+			f.complete(context.Background(), nil, release.Fetched{}, keptAtBoth{buildKept{asked: &asked, as: "golangci-lint"}}, c.bs, releaseSide{map[string][]byte{"golangci-lint.json": []byte("{}\n")}, unlisted})
 			for _, e := range asked {
 				checked = append(checked, fmt.Sprint(e.Key, " ", e.Target, " ", e.Rules, " ", e.Options))
 			}
@@ -161,7 +161,7 @@ func TestCheckRebuildsASharedKeyWithTheOptionsABuildIsGiven(t *testing.T) {
 func TestCheckRebuildsAKeyARuleOutsideScopeCompletes(t *testing.T) {
 	t.Parallel()
 	bound := func(options map[string]any, fills any) []model.Binding {
-		return []model.Binding{{Tool: "standin", Target: model.TargetType(plugin.TargetSource), Key: "k", Severity: model.SeverityError, Options: options, Fills: fills}}
+		return []model.Binding{{Tool: "golangci-lint", Target: model.TargetType(plugin.TargetSource), Key: "depguard", Severity: model.SeverityError, Options: options, Fills: fills}}
 	}
 	book := model.Book{Vocabulary: model.Vocabulary{Places: []model.Place{{ID: "other", Shape: "paths"}}}, Rules: []model.Rule{
 		{ID: "go.a.1", Status: model.Active, Bindings: bound(map[string]any{"rules": map[string]any{"x": "error"}}, nil)},
@@ -169,7 +169,7 @@ func TestCheckRebuildsAKeyARuleOutsideScopeCompletes(t *testing.T) {
 	}}
 	pinned := map[string]any{"other": []any{"api/**"}}
 	var at model.Root
-	built, err := completedEntries(context.Background(), noPlugins{}, at, book, pinned, plugin.Tool{Tool: "standin", Targets: []plugin.Target{plugin.TargetSource}})
+	built, err := completedEntries(context.Background(), depguardAdds{}, at, book, pinned, plugin.Tool{Tool: "golangci-lint", Targets: []plugin.Target{plugin.TargetSource}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,13 +181,13 @@ func TestCheckRebuildsAKeyARuleOutsideScopeCompletes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.chain, err = presetChain(context.Background(), port.Ports{Plugins: noPlugins{}}, at, book); err != nil {
+	if f.book, f.chain, err = presetChain(context.Background(), port.Ports{Plugins: depguardAdds{}}, at, book); err != nil {
 		t.Fatal(err)
 	}
 	var asked []plugin.BuildEntry
 	unlisted := map[string]string{}
-	bs := []audit.Binding{{Rule: "go.a.1", Tool: "standin", Key: "k"}}
-	f.complete(context.Background(), nil, release.Fetched{}, buildKept{asked: &asked}, bs, releaseSide{map[string][]byte{"standin.json": []byte("{}\n")}, unlisted})
+	bs := []audit.Binding{{Rule: "go.a.1", Tool: "golangci-lint", Key: "depguard"}}
+	f.complete(context.Background(), nil, release.Fetched{}, buildKept{asked: &asked, as: "golangci-lint"}, bs, releaseSide{map[string][]byte{"golangci-lint.json": []byte("{}\n")}, unlisted})
 	for _, e := range asked {
 		checked = append(checked, fmt.Sprint(e.Key, " ", e.Rules, " ", e.Options))
 	}
@@ -202,7 +202,7 @@ func TestCheckRebuildsAKeyARuleOutsideScopeCompletes(t *testing.T) {
 func TestCheckLeavesAPresetARuleOutsideScopeCannotComplete(t *testing.T) {
 	t.Parallel()
 	bound := func(value, fills any) []model.Binding {
-		return []model.Binding{{Tool: "standin", Target: model.TargetType(plugin.TargetSource), Key: "k", Severity: model.SeverityError, Options: map[string]any{"rules": value}, Fills: fills}}
+		return []model.Binding{{Tool: "golangci-lint", Target: model.TargetType(plugin.TargetSource), Key: "depguard", Severity: model.SeverityError, Options: map[string]any{"rules": value}, Fills: fills}}
 	}
 	book := model.Book{Vocabulary: model.Vocabulary{Places: []model.Place{{ID: "other", Shape: "paths"}}}, Rules: []model.Rule{
 		{ID: "go.a.1", Status: model.Active, Bindings: bound(map[string]any{"x": "error"}, nil)},
@@ -213,13 +213,13 @@ func TestCheckLeavesAPresetARuleOutsideScopeCannotComplete(t *testing.T) {
 		t.Fatal(err)
 	}
 	var at model.Root
-	if f.chain, err = presetChain(context.Background(), port.Ports{Plugins: noPlugins{}}, at, book); err != nil {
+	if f.book, f.chain, err = presetChain(context.Background(), port.Ports{Plugins: depguardAdds{}}, at, book); err != nil {
 		t.Fatal(err)
 	}
 	var asked []plugin.BuildEntry
-	presets, unlisted := map[string][]byte{"standin.json": []byte("{}\n")}, map[string]string{}
-	f.complete(context.Background(), nil, release.Fetched{}, buildFails{buildKept{asked: &asked}}, []audit.Binding{{Rule: "go.a.1", Tool: "standin", Key: "k"}}, releaseSide{presets, unlisted})
-	if len(presets) != 0 || !strings.Contains(unlisted["standin.json"], "could not be completed with the project's places") {
+	presets, unlisted := map[string][]byte{"golangci-lint.json": []byte("{}\n")}, map[string]string{}
+	f.complete(context.Background(), nil, release.Fetched{}, buildFails{buildKept{asked: &asked, as: "golangci-lint"}}, []audit.Binding{{Rule: "go.a.1", Tool: "golangci-lint", Key: "depguard"}}, releaseSide{presets, unlisted})
+	if len(presets) != 0 || !strings.Contains(unlisted["golangci-lint.json"], "could not be completed with the project's places") {
 		t.Errorf("presets %q, leaves %v", presets, unlisted)
 	}
 }
@@ -238,4 +238,40 @@ func (k keptAtBoth) Manifest() plugin.Tool {
 	m := k.buildKept.Manifest()
 	m.Targets = []plugin.Target{plugin.TargetSource, "package"}
 	return m
+}
+
+// depguardAdds is an install of the one plugin that says, as golangci-lint's
+// does, that a member of depguard's rules only adds.
+type depguardAdds struct{ port.Plugins }
+
+func (depguardAdds) List(context.Context, string) ([]model.PluginRef, error) {
+	return []model.PluginRef{{Name: "golangci-lint", Version: "1.0.0"}}, nil
+}
+
+func (depguardAdds) Open(context.Context, string, model.PluginRef) (port.Plugin, error) {
+	return depguardAdder{}, nil
+}
+
+type depguardAdder struct{ port.Plugin }
+
+func (depguardAdder) Manifest() plugin.Tool {
+	return plugin.Tool{Name: "golangci-lint", Version: "1.0.0", Tool: "golangci-lint", MembersAdd: []plugin.MembersAdd{{Key: "depguard", Options: []string{"rules"}}}}
+}
+
+func (depguardAdder) Close() error { return nil }
+
+// TestThePresetOfAnIndexIsToldItsMembersAdd: the index keeps no plugin's word,
+// so the preset it gives is told it before its options are joined.
+func TestThePresetOfAnIndexIsToldItsMembersAdd(t *testing.T) {
+	t.Parallel()
+	of := func(name string) model.PresetEntry {
+		return model.PresetEntry{Binding: model.Binding{Tool: "golangci-lint", Key: "depguard", Severity: model.SeverityError, Options: map[string]any{"rules": map[string]any{name: true}}}}
+	}
+	preset := []model.PresetEntry{of("a"), of("b")}
+	toldEntries(context.Background(), depguardAdds{}, "/proj", preset)
+	for _, e := range preset {
+		if !slices.Equal(e.Binding.MembersAdd, []string{"rules"}) {
+			t.Errorf("told %v", e.Binding.MembersAdd)
+		}
+	}
 }

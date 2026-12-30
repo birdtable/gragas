@@ -218,11 +218,11 @@ func waivedOnly(b boundEntry, exempt func(string, string) (string, bool)) (drop 
 	if len(rest) == len(all) || len(rest) == 0 {
 		return nil, ""
 	}
-	left, clash := link.JoinOptions(rest...)
+	left, clash := link.JoinOptions(b.membersAdd, rest...)
 	if clash != "" {
 		return nil, clash
 	}
-	whole, clash := link.JoinOptions(all...)
+	whole, clash := link.JoinOptions(b.membersAdd, all...)
 	if clash != "" {
 		return nil, ""
 	}

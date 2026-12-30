@@ -25,15 +25,42 @@ func lostWarning(delta Delta, now []model.Rule, lost func(tool string) bool) Del
 			}
 		}
 		if len(entries) > 0 {
-			delta.Rules = tightenedIn(delta.Rules, r, entries)
+			delta.Rules = tightenedIn(delta.Rules, r, entries, func(b *BindingDiff) { b.LostWarning = true })
 		}
 	}
 	return delta
 }
 
-// tightenedIn is rules with each of entries, of the rule r, marked as one that
-// lost its warning level.
-func tightenedIn(rules []RuleDiff, r model.Rule, entries []BoundEntry) []RuleDiff {
+// sharedError is delta with each entry, of a rule on trial in both releases,
+// that a rule in force holds at error in now and none did in was: an entry is
+// on trial only while all its rules are, so the trial rule now fails, though
+// nothing of its own changed (S53).
+func sharedError(delta Delta, was, now model.Book) Delta {
+	trial := map[model.RuleID]bool{}
+	for _, r := range was.Rules {
+		trial[r.ID] = r.Status == model.Trial
+	}
+	for _, r := range now.Rules {
+		if r.Status != model.Trial || !trial[r.ID] {
+			continue
+		}
+		var entries []BoundEntry
+		for _, b := range r.Bindings {
+			e := entryOf(b)
+			if b.Rung < model.MaxRung && inAnError(now, e) && !inAnError(was, e) && !slices.Contains(entries, e) {
+				entries = append(entries, e)
+			}
+		}
+		if len(entries) > 0 {
+			delta.Rules = tightenedIn(delta.Rules, r, entries, func(b *BindingDiff) { b.Shared = true })
+		}
+	}
+	return delta
+}
+
+// tightenedIn is rules with each of entries, of the rule r, as a tightened
+// binding that mark says why of.
+func tightenedIn(rules []RuleDiff, r model.Rule, entries []BoundEntry, mark func(*BindingDiff)) []RuleDiff {
 	at, found := slices.BinarySearchFunc(rules, r.ID, func(d RuleDiff, id model.RuleID) int {
 		return byID(model.Rule{ID: d.ID}, model.Rule{ID: id})
 	})
@@ -50,9 +77,11 @@ func tightenedIn(rules []RuleDiff, r model.Rule, entries []BoundEntry) []RuleDif
 		})
 		switch {
 		case i < 0:
-			d.Bindings = append(d.Bindings, BindingDiff{Entry: e, Change: BindingTightened, LostWarning: true})
+			added := BindingDiff{Entry: e, Change: BindingTightened}
+			mark(&added)
+			d.Bindings = append(d.Bindings, added)
 		case d.Bindings[i].Change == BindingTightened:
-			d.Bindings[i].LostWarning = true
+			mark(&d.Bindings[i])
 		}
 	}
 	slices.SortStableFunc(d.Bindings, func(a, b BindingDiff) int { return compareEntry(a.Entry, b.Entry) })

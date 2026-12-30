@@ -279,7 +279,7 @@ func TestTheRequestIsCanonical(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = `{"body":{"a":2,"z":1},"contract":4,"features":["built-results","cache-vars","compare-unseen","entry-except","files-read","judges","off-entries","pair-trees","quoted-glob","read-names","refusal-list","tool-baseline","waive-rule"],"op":"entries"}`
+	const want = `{"body":{"a":2,"z":1},"contract":4,"features":["built-results","cache-vars","compare-unseen","entry-except","files-read","judges","members-add","off-entries","pair-trees","quoted-glob","read-names","refusal-list","tool-baseline","waive-rule"],"op":"entries"}`
 	if string(b) != want {
 		t.Errorf("got %s\nwant %s", b, want)
 	}

@@ -22,10 +22,10 @@ import (
 // the project does not follow brings.
 func TestExplainAndCheckAskTheOptionsOfTheRulesTheProjectFollows(t *testing.T) {
 	t.Parallel()
-	const tool, key, file = "golangci-lint", "no-eval", ".gragas/presets/golangci-lint/golangci.yml"
+	const tool, key, file = "golangci-lint", "depguard", ".gragas/presets/golangci-lint/golangci.yml"
 	const rule, other = "go.errors.1", "go.errors.2"
-	names := func(n string) map[string]any { return map[string]any{"names": map[string]any{n: true}} }
-	read := canon.Object{"names": canon.Object{"a": canon.Bool(true)}}
+	names := func(n string) map[string]any { return map[string]any{"rules": map[string]any{n: true}} }
+	read := canon.Object{"rules": canon.Object{"a": canon.Bool(true)}}
 	for name, followed := range map[string]bool{"the other out of scope": false, "both followed": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -54,6 +54,7 @@ func TestExplainAndCheckAskTheOptionsOfTheRulesTheProjectFollows(t *testing.T) {
 			}, map[string]string{file: "own\n", ".golangci.yml": "own\n", ".gragas/manifest.json": jsonLine("format: 1\nparts: [go]\nname: app\n")})
 			p := porttest.NewStandinPlugin()
 			p.Facts.Tool = tool
+			p.Facts.MembersAdd = []plugin.MembersAdd{{Key: key, Options: []string{"rules"}}}
 			p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 			p.Facts.Place = []string{"golangci.yml"}
 			p.Facts.Setting = &plugin.Setting{Argv: &plugin.SettingArgv{File: "golangci.yml", Argv: []string{"--config", "{file}"}}}
@@ -62,7 +63,7 @@ func TestExplainAndCheckAskTheOptionsOfTheRulesTheProjectFollows(t *testing.T) {
 			p.OnEntries = func(req plugin.EntriesRequest) (plugin.EntriesResponse, error) {
 				options := read
 				if *req.Config[0].Data.Text == "set\n" {
-					options = canon.Object{"names": canon.Object{"a": canon.Bool(true), "b": canon.Bool(true)}}
+					options = canon.Object{"rules": canon.Object{"a": canon.Bool(true), "b": canon.Bool(true)}}
 				}
 				return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: key, On: true, Value: canon.Bool(true), Options: options}}}, nil
 			}

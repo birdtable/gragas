@@ -163,6 +163,9 @@ type BindingDiff struct {
 	// LostWarning is set on a tightened binding whose tool has no warning
 	// level since this release, under a rule on trial.
 	LostWarning bool `json:",omitempty"`
+	// Shared is set on a tightened binding, of a rule on trial before and now,
+	// whose entry a rule in force holds at error since this release.
+	Shared bool `json:",omitempty"`
 }
 
 // RuleDiff is one rule that differs between the releases.

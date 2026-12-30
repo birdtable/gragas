@@ -197,7 +197,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 			err = cerr
 		}
 	}()
-	chain, err := presetChain(ctx, p, ask.Root, book)
+	book, chain, err := presetChain(ctx, p, ask.Root, book)
 	if err != nil {
 		return out, err
 	}
