@@ -63,14 +63,19 @@ func (r BookReport) unfoundBindings(tree port.Tree, root model.Root) (map[string
 	if !r.tables {
 		return nil, nil
 	}
-	code, err := proof.CheckerCode(r.say, tree, root, r.Book.Rules)
-	if err != nil {
-		return nil, fmt.Errorf("read the checkers' code: %w", err)
-	}
 	out := map[string]bool{}
 	for _, rule := range r.Book.Rules {
 		for _, b := range rule.Bindings {
-			if b.Checker != "" && r.unfoundChecker(map[string]model.Digest{b.Checker: code[b.Checker]}) != nil {
+			if b.Checker == "" {
+				continue
+			}
+			// the listing alone: check and release read no checker's bytes where
+			// nothing is proven
+			none, err := proof.NoCheckerFile(r.say, tree, root, b.Checker)
+			if err != nil {
+				return nil, fmt.Errorf("read the checkers' code: %w", err)
+			}
+			if none && r.unfoundChecker(map[string]model.Digest{b.Checker: proof.NoCheckerCode()}) != nil {
 				out[proof.BindingText(b.Ref(rule.ID))] = true
 			}
 		}

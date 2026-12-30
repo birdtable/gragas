@@ -20,6 +20,8 @@ import (
 type proofAge struct {
 	// stale are the cells with a result whose inputs are not today's.
 	stale map[model.CellKey]bool
+	// noFile are the bindings, by text, that name a checker with no file.
+	noFile map[string]bool
 	// uncompared is why each tool's cells could not be compared, by tool.
 	uncompared map[string]string
 	// unknown is that reason at each cell it leaves uncompared.
@@ -36,9 +38,13 @@ func agedCells(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 			toolOf[proof.BindingText(b.Ref(r.ID))] = b.Tool
 		}
 	}
+	unfound, err := rep.unfoundBindings(p.Tree, root)
+	if err != nil {
+		return proofAge{}, err
+	}
 	held := slices.DeleteFunc(slices.Clone(cells), func(c model.Cell) bool { return toolOf[c.Binding] == "" || !hasResult(c) })
 	if len(held) == 0 {
-		return proofAge{}, nil
+		return proofAge{noFile: unfound}, nil
 	}
 	versions := map[string][]string{}
 	for _, c := range held {
@@ -50,11 +56,7 @@ func agedCells(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	if err != nil {
 		return proofAge{}, err
 	}
-	unfound, err := rep.unfoundBindings(p.Tree, root)
-	if err != nil {
-		return proofAge{}, err
-	}
-	out := proofAge{stale: map[model.CellKey]bool{}, uncompared: uncompared, unknown: map[model.CellKey]string{}}
+	out := proofAge{stale: map[model.CellKey]bool{}, noFile: unfound, uncompared: uncompared, unknown: map[model.CellKey]string{}}
 	for _, c := range held {
 		switch why, ok := uncompared[toolOf[c.Binding]]; {
 		case unfound[c.Binding]:

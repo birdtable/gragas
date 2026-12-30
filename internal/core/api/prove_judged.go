@@ -12,9 +12,10 @@ import (
 // proofJudged is what is wrong with the proof of rep's bindings in cells, by
 // the one classifier of the grid (proof.ClassifyAged), each finding placed at
 // its rule's line: check in a rulebook lists them, and prove ends on them.
-// stale are the cells whose inputs are not today's (agedCells).
-func proofJudged(rep BookReport, cells []model.Cell, stale map[model.CellKey]bool, noPreset map[string]bool) []model.GateFinding {
-	found := proof.ClassifyAged(rep.say, rep.Book, cells, stale, noPreset)
+// stale are the cells whose inputs are not today's and noFile the bindings of
+// a checker with no file (agedCells).
+func proofJudged(rep BookReport, cells []model.Cell, stale map[model.CellKey]bool, noFile, noPreset map[string]bool) []model.GateFinding {
+	found := proof.ClassifyAged(rep.say, rep.Book, cells, stale, noFile, noPreset)
 	for i, f := range found {
 		if at, ok := rep.sites[f.Entity]; ok {
 			found[i].File, found[i].Line = at.File, at.Line
@@ -27,7 +28,7 @@ func proofJudged(rep BookReport, cells []model.Cell, stale map[model.CellKey]boo
 // findings behind it: findings when the classifier finds any, done when it
 // finds none (S23).
 func proveWord(rep BookReport, cells []model.Cell, noPreset map[string]bool) (model.Word, string, []model.GateFinding) {
-	found := proofJudged(rep, cells, nil, noPreset)
+	found := proofJudged(rep, cells, nil, nil, noPreset)
 	if len(found) == 0 {
 		return model.Done, "", nil
 	}

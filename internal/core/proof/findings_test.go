@@ -310,7 +310,7 @@ func TestClassifyCallsAFailOfAnUnheldRuleNotRun(t *testing.T) {
 		}
 		var got []model.GateFinding
 		noPreset := map[string]bool{b.Rules[0].Bindings[0].Tool: tc.bare}
-		for _, f := range proof.ClassifyAged(nil, b, cells, nil, noPreset) {
+		for _, f := range proof.ClassifyAged(nil, b, cells, nil, nil, noPreset) {
 			if f.Entity == "rule:"+string(b.Rules[0].ID) {
 				got = append(got, f)
 			}

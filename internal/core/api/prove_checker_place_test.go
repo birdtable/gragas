@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -140,8 +141,48 @@ func TestCheckSaysACellKeyedByNoFileIsStale(t *testing.T) {
 	before, _ := cellKeyedByNoFile(t)
 	pw := tabledProveWorld(t, map[string]string{proveGrid: read(t, before.w, before.root, proveGrid)})
 	out := proofCheck(t, pw.w, pw.root, true)
-	if len(out.Proof) != 1 || !strings.Contains(out.Proof[0].Msg, "older than what it was proven on") {
-		t.Errorf("proof findings %+v, want the cell said to be old", out.Proof)
+	if len(out.Proof) != 1 || !strings.Contains(out.Proof[0].Msg, "has no file") {
+		t.Errorf("proof findings %+v, want the cell not to stand", out.Proof)
+	}
+}
+
+// TestCheckNamesTheCheckerThatHasNoFile: the finding over such a cell says
+// which checker, which folder and both ways out. Risk: a line to type that
+// prove then refuses, so the way takes two steps.
+func TestCheckNamesTheCheckerThatHasNoFile(t *testing.T) {
+	t.Parallel()
+	before, _ := cellKeyedByNoFile(t)
+	pw := tabledProveWorld(t, map[string]string{proveGrid: read(t, before.w, before.root, proveGrid)})
+	out := proofCheck(t, pw.w, pw.root, true)
+	if len(out.Proof) != 1 {
+		t.Fatalf("proof findings %+v, want one", out.Proof)
+	}
+	said := out.Proof[0].Msg + "; " + out.Proof[0].Fix
+	for _, want := range []string{"wrap-plugin", "checkers/wrap-plugin/", "put its files there", "take the checker out of the rulebook"} {
+		if !strings.Contains(said, want) {
+			t.Errorf("the finding %q lacks %q", said, want)
+		}
+	}
+	if strings.Contains(said, "gragas prove") {
+		t.Errorf("the finding %q names a prove that refuses", said)
+	}
+}
+
+// TestCheckNamesACheckerWithNoFileWhoseCellHoldsNoResult: a cell with no
+// result is no stale one, and prove refuses its checker all the same. Risk: the
+// person is told to prove, and is refused.
+func TestCheckNamesACheckerWithNoFileWhoseCellHoldsNoResult(t *testing.T) {
+	t.Parallel()
+	before, cells := cellKeyedByNoFile(t)
+	grid := read(t, before.w, before.root, proveGrid)
+	unrun := strings.ReplaceAll(grid, `"result": "`+string(cells[0].Result)+`"`, `"reason": "`+string(model.ReasonToolMissing)+`", "result": "not run"`)
+	if unrun == grid {
+		t.Fatalf("no cell to change in %s", grid)
+	}
+	pw := tabledProveWorld(t, map[string]string{proveGrid: unrun})
+	out := proofCheck(t, pw.w, pw.root, true)
+	if len(out.Proof) != 1 || !strings.Contains(out.Proof[0].Msg, "has no file") || strings.Contains(out.Proof[0].Fix, "prove") {
+		t.Errorf("proof findings %+v, want one that names the checker with no file", out.Proof)
 	}
 }
 
@@ -164,5 +205,38 @@ func TestAReleaseLeavesOutACellOfACheckerWithNoFile(t *testing.T) {
 				t.Errorf("kept %+v, stale %v, %v; want the cell stale and left out", kept, stale, err)
 			}
 		})
+	}
+}
+
+// TestCheckReadsNoCheckerFileWhereNothingIsProven: no cell holds a result, and
+// a file of the checker is past the most that is read for a digest. Risk: a
+// check or a release ended by a file that nothing was proven on, as an install
+// leaves one in the checker's folder.
+func TestCheckReadsNoCheckerFileWhereNothingIsProven(t *testing.T) {
+	t.Parallel()
+	large := map[string]string{"checkers/wrap-plugin/large.bin": strings.Repeat("x", proof.MostCheckerFile+1)}
+	pw := tabledProveWorld(t, large)
+	proofCheck(t, pw.w, pw.root, true)
+	rep, err := coreapi.LoadBook(t.Context(), pw.ports, pw.root)
+	if err != nil || len(rep.Findings) > 0 {
+		t.Fatalf("the rulebook: %v, %+v", err, rep.Findings)
+	}
+	if _, _, err := coreapi.ReleaseCells(t.Context(), pw.ports, pw.root, rep, nil); err != nil {
+		t.Errorf("the cells for a release: %v", err)
+	}
+}
+
+// TestCheckSaysOnceThatATestedCheckerHasNoFile: two versions of the tool are
+// tested and neither has a cell, the first thing an author meets. Risk: a line
+// to prove, which refuses, or the same finding once for each version.
+func TestCheckSaysOnceThatATestedCheckerHasNoFile(t *testing.T) {
+	t.Parallel()
+	pw := newProveWorldOf(t, proveBookValue(checked, func(b *model.Book) {
+		b.Identity.Tested.Tools = []model.Version{{Name: "lint-a", Version: "2.4.0"}, {Name: "lint-a", Version: "2.5.0"}}
+	}), map[string]string{"book/checkers.jsonl": checkerRow})
+	out := proofCheck(t, pw.w, pw.root, true)
+	if len(out.Proof) != 1 || !strings.Contains(out.Proof[0].Msg, "wrap-plugin") || !strings.Contains(out.Proof[0].Msg, "has no file") ||
+		strings.Contains(out.Proof[0].Msg+out.Proof[0].Fix, "gragas prove") {
+		t.Errorf("proof findings %+v, want one that names the checker with no file", out.Proof)
 	}
 }
