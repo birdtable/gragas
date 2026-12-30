@@ -31,9 +31,12 @@ func remaining(book, parent model.Book) []model.Rule {
 // identity and its decisions. One between bindings of the parent alone is read
 // by the parent's: which tools' settings its owners write themselves, and which
 // of its rules a decision names, is the parent's to say. The parent's bindings
-// that a tighter one replaces are no side of either.
+// that a tighter one replaces are no side of either. Whether two rules of the
+// two layers apply apart is read from the tags of both.
 func ChainOver(book, parent model.Book, rank func(tool string) Rank) model.Chain {
-	out := ChainOf(Effective(book, parent), rank)
+	whole := Effective(book, parent)
+	whole.Vocabulary = taggedAs(book.Vocabulary, parent.Vocabulary)
+	out := ChainOf(whole, rank)
 	own := map[model.RuleID]bool{}
 	for _, r := range book.Rules {
 		own[r.ID] = true
@@ -50,4 +53,22 @@ func ChainOver(book, parent model.Book, rank func(tool string) Rank) model.Chain
 	}
 	out.Conflicts = append(out.Conflicts, Conflicts(alone, rank)...)
 	return out
+}
+
+// taggedAs is v with w's tags beside its own: which folders a rule applies in
+// is read from what both layers say, so the tags of one id are one, which
+// implies what either says.
+func taggedAs(v, w model.Vocabulary) model.Vocabulary {
+	v.Tags = slices.Clone(v.Tags)
+	for _, t := range w.Tags {
+		i := slices.IndexFunc(v.Tags, func(x model.VocabularyTag) bool { return x.ID == t.ID })
+		if i < 0 {
+			v.Tags = append(v.Tags, t)
+			continue
+		}
+		implies := slices.Concat(v.Tags[i].Implies, t.Implies)
+		slices.Sort(implies)
+		v.Tags[i].Implies = slices.Compact(implies)
+	}
+	return v
 }

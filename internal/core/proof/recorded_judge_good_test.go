@@ -114,5 +114,5 @@ func goodPrograms() []side {
 }
 
 func everyGood() []side {
-	return slices.Concat(goodStores(), goodDatabases(), goodPrograms(), goodBrowser(), goodBrowserMore(), goodSelect(), goodContract(), goodMusts(), goodDaemon(), goodService(), goodEngines(), goodShown(), goodPlanted(), goodLive(), goodChanged(), goodMeasured(), goodCorpus())
+	return slices.Concat(goodStores(), goodDatabases(), goodPrograms(), goodBrowser(), goodBrowserMore(), goodSelect(), goodContract(), goodMusts(), goodDaemon(), goodService(), goodEngines(), goodShown(), goodPlanted(), goodLive(), goodChanged(), goodMeasured(), goodCorpus(), goodOwn(), goodBound())
 }

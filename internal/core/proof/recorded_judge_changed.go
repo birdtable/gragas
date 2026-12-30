@@ -78,6 +78,20 @@ type flaked struct {
 	loads []string
 }
 
+// flaky is each outcome that failed and passed later on the same tree.
+func flaky(outcomes []RecordItem) []bool {
+	passedLater, out := map[[2]string]bool{}, make([]bool, len(outcomes))
+	for i, it := range slices.Backward(outcomes) {
+		at := [2]string{it.Values.Text("test"), it.Values.Text("tree")}
+		if it.Values.Text("result") == "pass" {
+			passedLater[at] = true
+		} else {
+			out[i] = passedLater[at]
+		}
+	}
+	return out
+}
+
 // judgeFlakeRate holds the run's report to say, of each test that failed on a tree it later passed, how often it
 // ran, how often it so failed, and the load at each such failure.
 func judgeFlakeRate(b *bench) {
@@ -85,15 +99,7 @@ func judgeFlakeRate(b *bench) {
 	if len(outcomes) == 0 {
 		return
 	}
-	passedLater, flaky := map[[2]string]bool{}, make([]bool, len(outcomes))
-	for i, it := range slices.Backward(outcomes) {
-		at := [2]string{it.Values.Text("test"), it.Values.Text("tree")}
-		if it.Values.Text("result") == "pass" {
-			passedLater[at] = true
-		} else {
-			flaky[i] = passedLater[at]
-		}
-	}
+	failedThenPassed := flaky(outcomes)
 	var tests []string
 	of := map[string]*flaked{}
 	for i, it := range outcomes {
@@ -102,7 +108,7 @@ func judgeFlakeRate(b *bench) {
 			of[test], tests = &flaked{}, append(tests, test)
 		}
 		of[test].runs++
-		if flaky[i] {
+		if failedThenPassed[i] {
 			of[test].loads = append(of[test].loads, strconv.FormatInt(whole(it, "load"), 10))
 		}
 	}

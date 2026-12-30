@@ -166,6 +166,7 @@ func RecordedJudges() []RecordedJudge {
 	all = append(all, refusedJudges()...)
 	all = append(all, slices.Concat(landJudges(), workJudges(), provenJudges(), landedJudges())...)
 	all = append(all, slices.Concat(changedJudges(), measuredJudges(), corpusJudges())...)
+	all = append(all, slices.Concat(ownJudges(), boundJudges())...)
 	for _, j := range stepJudges() {
 		all = append(all, RecordedJudge{Name: j.name})
 	}

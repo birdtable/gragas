@@ -15,6 +15,12 @@ func ovBook(rules ...model.Rule) model.Book {
 	return model.Book{Identity: model.RulebookIdentity{Name: "over"}, Rules: rules}
 }
 
+// ovBaseTags are the tags that put the part a, the parent's, in the base layer:
+// its rules apply in every folder, so no other rule applies apart from one.
+func ovBaseTags() model.Vocabulary {
+	return model.Vocabulary{Tags: []model.VocabularyTag{{ID: "a", Dimension: model.PartDimension, Implies: []string{model.BaseLayer}}}}
+}
+
 // ovDrops is the book with a standing exclusion of the rule by the overlay named by.
 func ovDrops(b model.Book, by string, rule model.RuleID) model.Book {
 	b.Exclusions = append(b.Exclusions, model.Exclusion{Overlay: by, Rule: rule, Number: 1, Decision: "drop"})
@@ -32,14 +38,14 @@ func TestTheChainOverAParentHoldsTheConflictsOfBothLayers(t *testing.T) {
 	const src, conf = model.TargetSource, model.TargetConfig
 	const errs, warns = model.SeverityError, model.SeverityWarning
 	parent := func(rules ...model.Rule) model.Book {
-		return model.Book{Identity: model.RulebookIdentity{Name: "base"}, Rules: rules}
+		return model.Book{Identity: model.RulebookIdentity{Name: "base"}, Rules: rules, Vocabulary: ovBaseTags()}
 	}
 	hand := func(b model.Book) model.Book { b.Identity.HandWrittenPresets = []string{"lint"}; return b }
-	lifted := ovDrops(ovBook(cfRule("a.o.1", chAt(src, errs))), "over", "a.b.1")
+	lifted := ovDrops(ovBook(cfRule("o.b.1", chAt(src, errs))), "over", "a.b.1")
 	lifted.Exclusions[0].Lifted = &model.Lifted{Decision: "back"}
-	settled := ovBook(cfRule("a.o.1", chAt(src, errs)))
+	settled := ovBook(cfRule("o.b.1", chAt(src, errs)))
 	settled.Rules[0].Relations = &model.Relations{Conflicts: []model.RuleID{"a.b.1"}}
-	settled.Decisions = []model.Decision{{Slug: "d", Cites: &model.Cites{Bindings: []string{"a.o.1 lint k"}}}}
+	settled.Decisions = []model.Decision{{Slug: "d", Cites: &model.Cites{Bindings: []string{"o.b.1 lint k"}}}}
 	two := parent(cfRule("a.b.1", chAt(src, errs)), cfRule("a.b.2", chAt(conf, warns)))
 	for _, c := range []struct {
 		name         string
@@ -47,19 +53,19 @@ func TestTheChainOverAParentHoldsTheConflictsOfBothLayers(t *testing.T) {
 		want         []string
 		winner       model.RuleID
 	}{
-		{"stated alike", ovBook(cfRule("a.o.1", chAt(src, errs))), parent(cfRule("a.b.1", chAt(src, errs))), nil, ""},
-		{"stated otherwise", ovBook(cfRule("a.o.1", chAt(src, errs))), parent(cfRule("a.b.1", chAt(src, warns))), []string{"a.b.1 a.o.1"}, ""},
-		{"the parent's is retired", ovBook(cfRule("a.o.1", chAt(src, errs))), parent(chOn(model.Retired, cfRule("a.b.1", chAt(src, warns)))), nil, ""},
-		{"tightened", ovBook(cfRule("a.o.1", chTightens("a.b.1", chAt(src, errs)))), parent(cfRule("a.b.1", chAt(src, warns))), nil, ""},
-		{"loosened", ovBook(cfRule("a.o.1", chTightens("a.b.1", chAt(src, warns)))), parent(cfRule("a.b.1", chAt(src, errs))), []string{"a.b.1 a.o.1"}, ""},
-		{"excluded", ovDrops(ovBook(cfRule("a.o.1", chAt(src, errs))), "over", "a.b.1"), parent(cfRule("a.b.1", chAt(src, warns))), nil, ""},
-		{"excluded by another overlay", ovDrops(ovBook(cfRule("a.o.1", chAt(src, errs))), "else", "a.b.1"), parent(cfRule("a.b.1", chAt(src, warns))), []string{"a.b.1 a.o.1"}, ""},
-		{"an exclusion that was lifted", lifted, parent(cfRule("a.b.1", chAt(src, warns))), []string{"a.b.1 a.o.1"}, ""},
-		{"settled by the overlay's decision", settled, parent(cfRule("a.b.1", chAt(src, warns))), []string{"a.b.1 a.o.1"}, "a.o.1"},
+		{"stated alike", ovBook(cfRule("o.b.1", chAt(src, errs))), parent(cfRule("a.b.1", chAt(src, errs))), nil, ""},
+		{"stated otherwise", ovBook(cfRule("o.b.1", chAt(src, errs))), parent(cfRule("a.b.1", chAt(src, warns))), []string{"a.b.1 o.b.1"}, ""},
+		{"the parent's is retired", ovBook(cfRule("o.b.1", chAt(src, errs))), parent(chOn(model.Retired, cfRule("a.b.1", chAt(src, warns)))), nil, ""},
+		{"tightened", ovBook(cfRule("o.b.1", chTightens("a.b.1", chAt(src, errs)))), parent(cfRule("a.b.1", chAt(src, warns))), nil, ""},
+		{"loosened", ovBook(cfRule("o.b.1", chTightens("a.b.1", chAt(src, warns)))), parent(cfRule("a.b.1", chAt(src, errs))), []string{"a.b.1 o.b.1"}, ""},
+		{"excluded", ovDrops(ovBook(cfRule("o.b.1", chAt(src, errs))), "over", "a.b.1"), parent(cfRule("a.b.1", chAt(src, warns))), nil, ""},
+		{"excluded by another overlay", ovDrops(ovBook(cfRule("o.b.1", chAt(src, errs))), "else", "a.b.1"), parent(cfRule("a.b.1", chAt(src, warns))), []string{"a.b.1 o.b.1"}, ""},
+		{"an exclusion that was lifted", lifted, parent(cfRule("a.b.1", chAt(src, warns))), []string{"a.b.1 o.b.1"}, ""},
+		{"settled by the overlay's decision", settled, parent(cfRule("a.b.1", chAt(src, warns))), []string{"a.b.1 o.b.1"}, "o.b.1"},
 		{"the parent alone", ovBook(), two, []string{"a.b.1 a.b.2"}, ""},
 		{"the parent alone, by hand", ovBook(), hand(two), nil, ""},
 		{"the parent alone, by the overlay's hand", hand(ovBook()), two, []string{"a.b.1 a.b.2"}, ""},
-		{"the parent alone, one tightened", ovBook(cfRule("a.o.1", chTightens("a.b.2", chAt(conf, errs)))), two, nil, ""},
+		{"the parent alone, one tightened", ovBook(cfRule("o.b.1", chTightens("a.b.2", chAt(conf, errs)))), two, nil, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -77,6 +83,12 @@ func TestTheChainOverAParentHoldsTheConflictsOfBothLayers(t *testing.T) {
 				t.Errorf("conflicts %q won by %q, want %q won by %q", got, winner, want, c.winner)
 			}
 		})
+	}
+	// two parts no tag puts in one another apply apart, so the entry is in
+	// Apart and in no conflict
+	two = parent(cfRule("c.a.1", chAt(src, warns)))
+	if got := link.ChainOver(ovBook(cfRule("o.b.1", chAt(src, errs))), two, nil); len(got.Conflicts) != 0 || len(got.Apart) != 1 {
+		t.Errorf("parts apart: %d conflicts and %d entries apart, want none and one", len(got.Conflicts), len(got.Apart))
 	}
 }
 
@@ -112,8 +124,9 @@ func TestTheChainOverAParentIsTheChainOfOneBook(t *testing.T) {
 			}
 			return out
 		}
-		parent := model.Book{Identity: model.RulebookIdentity{Name: "base"}, Rules: rules("a")}
+		parent := model.Book{Identity: model.RulebookIdentity{Name: "base"}, Rules: rules("a"), Vocabulary: ovBaseTags()}
 		book := ovBook(rules("o")...)
+		book.Vocabulary = ovBaseTags()
 		gone := model.RuleID(fmt.Sprintf("a.b.%d", 1+r.n(4)))
 		book = ovDrops(book, "over", gone)
 		before := fmt.Sprintf("%#v %#v", book, parent)
