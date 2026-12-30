@@ -29,7 +29,7 @@ func emptyBook() bookTables {
 		"pros": "rule_id n pro", "cons": "rule_id n con", "tags": "rule_id tag_id dimension_id",
 		"relations": "rule_id related_rule_id relation", "sources": "rule_id source_id backs location says", "standing": "rule_id standing",
 		"pairs":    "rule_id number target",
-		"bindings": "rule_id tool_id target entry entry_value options severity reason misses fills rung run_point remedy pair pair_path tightens checker owner n",
+		"bindings": "rule_id tool_id target entry entry_value options severity reason misses fills shown_by rung run_point remedy pair pair_path tightens checker owner n",
 		"matchers": "tag_id matcher_kind pattern", "scopes": "rule_id scope_id tag_id dimension_id excluded",
 		"exemptions": "rule_id scope_id reason tag_id dimension_id excluded", "terms": "term_id definition literal status",
 		"cited": "source_id kind title locator attribution verified", "decisions": "decision_id title text who decided_on supersedes superseded_by",
