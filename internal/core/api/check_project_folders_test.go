@@ -43,6 +43,8 @@ type folderProject struct {
 	// second, when set, is the one package that is of a second part and not of the
 	// first, and whose must rule ts.style.1 standin holds by the same entry.
 	second string
+	// codes is the manifest's code_configs, as JSON, "" for none.
+	codes string
 }
 
 // folderAsk is one comparison that was asked.
@@ -98,8 +100,12 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 		refused = "never written"
 	}
 	with := readsProjectFile("*.cfg", "never written", tracked)
+	codes := ""
+	if p.codes != "" {
+		codes = `"code_configs": ` + p.codes + `, `
+	}
 	project := placedProject{files: files, links: p.links, names: p.names, folder: p.folder, have: presetKeys + p.built,
-		manifest: []string{`"warning": false, `, `"warning": false, "config": {"files": ["standin.yml", "package.json", ".config/standin.yml", "cfg/standin.yml"]}, `,
+		manifest: []string{`"warning": false, `, `"warning": false, ` + codes + `"config": {"files": ["standin.yml", "package.json", ".config/standin.yml", "cfg/standin.yml"]}, `,
 			`, "own": "project.json"`, "", `"provides": ["entries", "build"]`, `"provides": ["entries", "build", "compare"]`},
 		wrap: func(ports *port.Ports, a *coreapi.ProjectAsk) {
 			readsScratch(ports, a)
@@ -295,6 +301,31 @@ func TestEachFolderWithAConfigIsComparedAlone(t *testing.T) {
 			}
 			if !slices.Equal(none, c.none) {
 				t.Errorf("no config was found for %q, want %q", none, c.none)
+			}
+		})
+	}
+}
+
+// TestALooserConfigInAnotherLetterCaseIsFound: a spelling the manifest's
+// code_configs gives is compared as the listed one is, under its own name, and
+// one it does not give is not read where the disk keeps case. Planted failure:
+// the listed spelling alone looked for. Risk: a looser config passes beside a
+// good one.
+func TestALooserConfigInAnotherLetterCaseIsFound(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		codes  string
+		at     string
+		blamed []string
+	}{
+		"a spelling the tool reads":   {`["Standin.yml"]`, "packages/a/Standin.yml", []string{"packages/a/Standin.yml"}},
+		"a spelling it does not read": {`["Standin.yml"]`, "packages/a/STANDIN.yml", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, _, _ := folderProject{codes: c.codes, files: map[string]string{"standin.yml": "a on\n", c.at: "a off\n"}, packages: []string{"packages/a"}}.check(t)
+			if at := blamed(got); !slices.Equal(at, c.blamed) {
+				t.Errorf("the findings blame %q, want %q; rows %+v", at, c.blamed, got.NotChecked)
 			}
 		})
 	}

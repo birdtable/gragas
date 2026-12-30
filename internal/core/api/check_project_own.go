@@ -176,12 +176,13 @@ func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) ([]plu
 // not be read is a row, and then all is false.
 func (c *placedCheck) linterConfigs(tool string, built []project.PlaceFile) (out []unitConfig, all bool) {
 	all = true
+	names := c.from.spellings(tool, c.from.linters[tool])
 	for _, u := range c.units {
 		dir := u.dir
 		if dir == "." {
 			dir = ""
 		}
-		for _, name := range c.from.linters[tool] {
+		for _, name := range c.diskNames(dir, names) {
 			at := path.Join(dir, name)
 			if slices.ContainsFunc(built, func(f project.PlaceFile) bool { return path.Join(c.l.Folder, f.Path()) == at }) {
 				continue

@@ -34,7 +34,7 @@ func (c *placedCheck) nearConfigs(ctx context.Context) {
 					names = append(names, r.Files...)
 				}
 			}
-			if held := configFolder(at, names); slices.ContainsFunc(names, func(n string) bool { return at == path.Join(held, n) }) && !read[held] {
+			if held, ok := c.nearFolder(at, c.from.spellings(tool, names)); ok && !read[held] {
 				c.counted(tool, show(at)+" was not read: check reads a config of "+tool+" at the root and in the packages' folders")
 			}
 		}
