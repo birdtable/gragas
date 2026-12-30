@@ -63,8 +63,9 @@ func TestManyCausesSayWhichNextComesFirst(t *testing.T) {
 }
 
 // TestARunHeldOnlyByUntrackedFilesEndsOnTheLineThatAddsThem: the last line
-// names each file once. One row of another cause keeps the table's line, since
-// adding the files would not cure it.
+// names each file once. Where a row of another thing comes first, its line is
+// said, since adding the files would not cure it, and an untracked row that
+// comes first says its own add.
 func TestARunHeldOnlyByUntrackedFilesEndsOnTheLineThatAddsThem(t *testing.T) {
 	t.Parallel()
 	of := func(tool, file string) model.NotChecked {
@@ -74,7 +75,10 @@ func TestARunHeldOnlyByUntrackedFilesEndsOnTheLineThatAddsThem(t *testing.T) {
 	if want := "git add -- a.mjs b.json, then gragas check"; next != want {
 		t.Errorf("next %q, want %q", next, want)
 	}
-	if next, _ := endOf(t, of("lint", "a.mjs"), rowOf(model.CauseTool)); next != "gragas tools" {
-		t.Errorf("with a row of another cause the next line is %q", next)
+	if next, _ := endOf(t, rowOf(model.CauseTool), of("lint", "a.mjs")); next != "gragas tools" {
+		t.Errorf("with a row of another cause first the next line is %q", next)
+	}
+	if next, _ := endOf(t, of("lint", "a.mjs"), rowOf(model.CauseTool)); next != "git add -- a.mjs, then gragas check" {
+		t.Errorf("with the untracked row first the next line is %q", next)
 	}
 }

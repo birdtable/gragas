@@ -288,6 +288,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	}
 	ask.read.sayNoRecord(out.Holds, from)
 	mustOnly(rep.Book, out.Findings)
+	sayUnadded(p.Tree, l, ask.start, tracked(), rep.names, out.NotChecked)
 	showRows(out.NotChecked, maskedShown(rep.names))
 	out.Names = rep.names
 	return out, got, halt

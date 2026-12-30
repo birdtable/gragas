@@ -9,7 +9,6 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
-	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	testenv "github.com/birdtable/go-testkit"
 )
 
@@ -103,6 +102,7 @@ func TestUpgradeAndPresetNameALeftOutRuleOverARightFile(t *testing.T) {
 	source := newPlacingSource(t, env)
 	first := source.release(t, "")
 	dir := newFolder(t)
+	ownCommit(t, dir, env)
 	ends(t, "init --apply", run(t, dir, env, append(source.initGoArgs(first), "--apply")...), 0, "done")
 	left := []string{"the file placed for golangci-lint leaves out ", "go.errors.1", "for a target the tool's plugin doesn't cover"}
 	ends(t, "preset over the file as placed", run(t, dir, env, "preset"), 0, append(left, "nothing to do")...)
@@ -116,6 +116,28 @@ func TestUpgradeAndPresetNameALeftOutRuleOverARightFile(t *testing.T) {
 	ends(t, "upgrade --apply", run(t, dir, env, "upgrade", "--apply"), 0, "done")
 	if got := read(t, dir, placedPreset); got != before {
 		t.Errorf("the upgrade wrote the placed file, so the line was not said over a file left as it is:\n%s", got)
+	}
+	addedAsCheckSays(t, "after the upgrade", dir, env)
+}
+
+// ownCommit gives the repository in dir a commit of its own.
+func ownCommit(t *testing.T, dir string, env map[string]string) {
+	t.Helper()
+	write(t, dir, "README.md", "a project\n")
+	commitAll(t, dir, env)
+}
+
+// addedAsCheckSays: check names the git add of the folder of the placed file
+// git does not track, and once that line is run as printed it says so no more.
+// No plugin here reads the tool, so check stays not ready for that alone.
+func addedAsCheckSays(t *testing.T, when, dir string, env map[string]string) {
+	t.Helper()
+	ends(t, "check before the git add "+when, run(t, dir, env, "check"), 4, "its placed file is not tracked", "git add -- .gragas/presets, then gragas check")
+	gitIn(t, dir, env, "add", "--", ".gragas/presets")
+	after := run(t, dir, env, "check")
+	ends(t, "check after the git add "+when, after, 4, "golangci-lint: no reader is held for this tool")
+	if said := flat(after.stdout + after.stderr); strings.Contains(said, "not tracked") || strings.Contains(said, "git add") {
+		t.Errorf("check after the git add %s still asks for it:\n%s", when, said)
 	}
 }
 
@@ -148,12 +170,9 @@ func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(dir, ".gragas")); err == nil {
 		t.Fatal("a plan wrote the project's folder")
 	}
-	gitIn(t, dir, env, "init", "-q")
-	gittest.SetConfig(t, dir, "gc.auto", "0")
-	gittest.SetConfig(t, dir, "maintenance.auto", "false")
+	ownCommit(t, dir, env)
 	ends(t, "init --apply", run(t, dir, env, append(args, "--apply")...), 0, "done", "git add -- .gragas/presets")
-	// The printed words, followed to the letter, and no other file added.
-	gitIn(t, dir, env, "add", "--", ".gragas/presets")
+	addedAsCheckSays(t, "after init", dir, env)
 	// No plugin here reads the tool the release binds, so check judges none of
 	// its rules and is not ready. That is its one reason: no finding, and no
 	// kind left unnamed. A first check that ends 0 is not shown here.
@@ -186,6 +205,9 @@ func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
 		t.Errorf("preset wrote\n%s\nwant the release's\n%s", got, want)
 	}
 	ends(t, "a second apply", run(t, dir, env, "preset", "--apply"), 0, "nothing to do")
+	// as a file preset placed where git tracked none
+	gitIn(t, dir, env, "rm", "--cached", "-q", "--", placedPreset)
+	addedAsCheckSays(t, "after preset", dir, env)
 
 	write(t, dir, placedPreset, strings.ReplaceAll(want, "\n", "\r\n"))
 	ends(t, "preset --check of other line ends", run(t, dir, env, "preset", "--check"), 0, "none differs")
