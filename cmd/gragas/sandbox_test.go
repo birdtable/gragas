@@ -55,10 +55,11 @@ func TestTheSandboxMakesItsFoldersInTheCacheAsTheScratchKind(t *testing.T) {
 // TestCacheListAndClearReachTheWiredSandboxsNestedFolders: over the disk, the
 // folders of the wired Sandbox are counted by cache list down to their files;
 // the ones a stopped run left are counted by the clear plan and removed by
-// cache clear, with the lock file one left, and the one a run holds stays and
-// is named in use; the clear ends with no lock held. Risk: a listing that
-// misses the files of a run's folder, a clear that leaves what a stopped run
-// left, or one that removes what a running check reads.
+// cache clear, each with the lock file beside it; the one a run holds stays
+// and is named in use, and one with no lock file stays; the clear ends with no
+// lock held. Risk: a listing that misses the files of a run's folder, a clear
+// that leaves what a stopped run left, or one that removes what a running
+// check reads or a folder nothing says is unused.
 func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 	t.Parallel()
 	base := t.TempDir()
@@ -83,12 +84,13 @@ func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	// Two folders a stopped run left, as it leaves them: its files, and for
-	// the first the lock file it held, which no process holds once it ends.
+	// Two folders a stopped run left, as it leaves them: its files, and beside
+	// each folder its lock file, which no process holds once the run ends.
 	scratch := config.ScratchDir(cfg.CacheDir)
 	var made []string
 	for f, data := range map[string]string{
-		"run-stopped1/src/a.go": "aa", "run-stopped1/src/deep/b.go": "bbb", "run-stopped2/c.go": "c", "held-stopped1": "",
+		"box-00000000000000aa/src/a.go": "aa", "box-00000000000000aa/src/deep/b.go": "bbb", "box-00000000000000aa.lock": "",
+		"box-00000000000000bb/c.go": "c", "box-00000000000000bb.lock": "",
 	} {
 		at := filepath.Join(scratch, filepath.FromSlash(f))
 		if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
@@ -104,11 +106,13 @@ func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 		}
 	}
 	listing, err := coreapi.CacheList(t.Context(), p, coreapi.CacheAsk{Keep: "30d", KeepSeconds: 30 * 86400, Kinds: kinds})
-	if err != nil || listing.Kinds[0].Files != 5 || listing.Kinds[0].Size == nil || *listing.Kinds[0].Size != 6 {
-		t.Fatalf("cache list = %+v, %v; want the scratch kind to hold 5 files of 6 bytes, the two lock files empty", listing, err)
+	if err != nil || listing.Kinds[0].Files != 6 || listing.Kinds[0].Size == nil || *listing.Kinds[0].Size != 6 {
+		t.Fatalf("cache list = %+v, %v; want the scratch kind to hold 6 files of 6 bytes, the three lock files empty", listing, err)
 	}
-	// Names no Prepare makes: the plan must not count what the clear leaves.
-	for _, f := range []string{filepath.Join(scratch, "mine", "sub", "f"), filepath.Join(scratch, "stray")} {
+	// Names no Prepare makes, and a run's name with no lock file beside it: the
+	// plan must not count what the clear leaves.
+	stays := []string{filepath.Join(scratch, "mine", "sub", "f"), filepath.Join(scratch, "stray"), filepath.Join(scratch, "box-00000000000000cc", "f")}
+	for _, f := range stays {
 		if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -130,9 +134,9 @@ func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 	if _, err := os.Lstat(filepath.FromSlash(held.Dir)); err != nil {
 		t.Errorf("the folder a run holds is gone after a clear: %v", err)
 	}
-	for _, f := range []string{filepath.Join(scratch, "mine", "sub", "f"), filepath.Join(scratch, "stray")} {
+	for _, f := range stays {
 		if _, err := os.Lstat(f); err != nil {
-			t.Errorf("%s, no folder Prepare makes, is gone after a clear: %v", f, err)
+			t.Errorf("%s, which no clear takes, is gone after a clear: %v", f, err)
 		}
 	}
 	h, err := p.Lock.Take(t.Context(), root, model.RootLock)

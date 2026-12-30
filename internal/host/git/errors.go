@@ -3,9 +3,12 @@ package git
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
+	"strconv"
 
 	"github.com/birdtable/go-gitrun/gitrun"
 
+	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -77,9 +80,10 @@ func (g *Git) failed(what string, err error) error {
 	return &Failed{Caused: c}
 }
 
-// notReady is a *NotReady of what is observed, with the line that fixes it.
-func notReady(observed, fix string) error {
-	r, err := model.NewRefusal(model.NotReady, observed, nil, fix)
+// notReady is a *NotReady of what is observed, with the lines that fix it, one
+// a step.
+func notReady(observed string, fix ...string) error {
+	r, err := model.NewRefusal(model.NotReady, observed, nil, fix...)
 	if err != nil {
 		return fmt.Errorf("model new refusal: %w", err)
 	}
@@ -112,6 +116,33 @@ func belowTop() error {
 // shallowClone is the not ready of a read a shallow clone cannot answer.
 func shallowClone(what string) error {
 	return notReady("the repository is a shallow clone, so "+what+" may not be in it", "git fetch --unshallow")
+}
+
+// separatorInTemp is the not ready of a temp folder whose path holds the
+// character that parts a list of paths on this system, a colon or, on
+// Windows, a semicolon: git takes the folders it stops looking above as such
+// a list, so gitrun keeps no run in a folder below it.
+func separatorInTemp() error {
+	parts := strconv.QuoteRune(filepath.ListSeparator)
+	return notReady("the path of the temp folder holds "+parts+", which parts one path from the next in a list, so git cannot be told to stay in the folder gragas makes there",
+		"set the temp folder (TMPDIR, or TMP on Windows) to a folder whose path holds no "+parts)
+}
+
+// tempRefused is the not ready of a temp folder hosttrust.FreshFolder makes no
+// folder in, in its own words and with every step of its fix: one the trust
+// walk refuses, where the step is to set another if the walk names none, or one
+// where no file can be locked. It is nil for any other err.
+func tempRefused(err error) error {
+	if u, ok := errors.AsType[*hosttrust.Unsafe](err); ok {
+		if len(u.Fix) == 0 {
+			return notReady(u.Observed, "set the temp folder (TMPDIR, or TMP on Windows) to a folder of your own")
+		}
+		return notReady(u.Observed, u.Fix...)
+	}
+	if l, ok := errors.AsType[*hosttrust.NoLocks](err); ok {
+		return notReady(l.Observed(), l.Fix())
+	}
+	return nil
 }
 
 // mergeInProgress is the not ready of an index that holds a path at more
