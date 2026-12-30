@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -34,6 +33,9 @@ type weakerSeen struct {
 	// should have run, did not
 	done   map[string]bool
 	failed map[string]string
+	// later are the tools with a file of the project's that only an upgrade at
+	// the release held, which runs them, can compare
+	later []string
 	// named are the lines of files taken already: one line of a file is one
 	// record, however often it was named
 	named map[seenLine]bool
@@ -190,32 +192,4 @@ func (s *weakerSeen) stillThere(tree port.Tree, root model.Root, record []projec
 		keep[i] = record[at]
 	}
 	return keep
-}
-
-// unmadeSection says of each tool the record does not name why its lines are
-// not written to it: none where each comparison ran.
-func (w weakerLines) unmadeSection() []model.Section {
-	if w.seen == nil || len(w.seen.failed) == 0 {
-		return nil
-	}
-	file := path.Join(w.l.Folder, weakerRecordPath)
-	data, there, why, err := readPlaced(w.own.tree, w.l.Root, file)
-	if err != nil || why != "" {
-		return nil
-	}
-	var record project.WeakerRecord
-	if there {
-		if record, err = project.ParseWeakerRecord(file, data); err != nil {
-			return nil
-		}
-	}
-	var rows []project.Said
-	for _, tool := range slices.Sorted(maps.Keys(w.seen.failed)) {
-		if slices.Contains(record.Tools, tool) {
-			continue
-		}
-		line := tool + ": " + w.seen.failed[tool]
-		rows = append(rows, func(say func(string) string) string { return say(line) })
-	}
-	return w.saidSection(unmadeTitle, rows)
 }

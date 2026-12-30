@@ -124,7 +124,9 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		targets = slices.Insert(targets, 0, t)
 		pl.Delta.Changes, pl.Inputs = append(pl.Delta.Changes, c), append(pl.Inputs, read)
 	}
-	return targets, pl, saidNotes(placed, files.said, o.say), nil
+	notes := saidNotes(placed, files.said, o.say)
+	notes = weaker.withLaterStep(notes)
+	return targets, pl, notes, nil
 }
 
 // saidNotes are the notes on the placed files, which are lines of the plan's

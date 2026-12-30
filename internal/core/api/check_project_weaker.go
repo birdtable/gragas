@@ -29,8 +29,7 @@ type weakerFound struct {
 	lines         []project.WeakerLine
 	at, onFinding int
 	// asBefore is a line no record can be made of, since the plugin can't tell
-	// its direction or only check asks it: it ends or is listed as its rule's
-	// strength says
+	// its direction: it ends or is listed as its rule's strength says
 	asBefore bool
 	// folders are those the line holds in, none for all of its comparison
 	folders []string
@@ -44,16 +43,6 @@ func (c *placedCheck) noteWeaker(tool string, files []plugin.File, line plugin.C
 		found.lines = weakerOf(tool, line, files, string(c.l.Root))
 	}
 	c.weak = append(c.weak, found)
-}
-
-// unrecordable keeps the weaker lines of tool as they were judged before there
-// was a record: init can't compare them, so none could be recorded.
-func (c *placedCheck) unrecordable(tool string) {
-	for i, w := range c.weak {
-		if w.tool == tool {
-			c.weak[i].asBefore, c.weak[i].lines = true, nil
-		}
-	}
 }
 
 // weakerOf is what the record holds of line, which the plugin of tool named: a
@@ -110,12 +99,17 @@ func namesPlace(v canon.Value, root string) bool {
 
 // noteGaps keeps a file of tool that got did not read or not see whole.
 func (c *placedCheck) noteGaps(tool string, got plugin.CompareResponse) {
+	if len(got.Unread) > 0 || len(got.Unseen) > 0 {
+		c.gap(tool)
+	}
+}
+
+// gap keeps that a file of tool may hold a line nobody saw.
+func (c *placedCheck) gap(tool string) {
 	if c.gaps == nil {
 		c.gaps = map[builtEntry]bool{}
 	}
-	if len(got.Unread) > 0 || len(got.Unseen) > 0 {
-		c.gaps[builtEntry{tool: tool}] = true
-	}
+	c.gaps[builtEntry{tool: tool}] = true
 }
 
 // weighRecord holds the weaker lines of this check against the record: each

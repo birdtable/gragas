@@ -28,13 +28,14 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 		return plugin.CompareLine{File: ownAt, Line: at, EndLine: at, Rule: "go.errors.9", Verdict: plugin.VerdictWeaker,
 			Looser: new(true), Theirs: canon.String("off"), Folders: append([]string{}, folders...)}
 	}
-	// secondKey binds the rule to one more entry of the tool
-	secondKey := func(key string) func(string) string {
+	// boundAt binds the rule to one more entry of the tool, at target
+	boundAt := func(target, key string) func(string) string {
 		return func(book string) string {
 			const end = `"run_point": "commit"}]},`
-			return strings.Replace(boundStandin(t)(book), end, `"run_point": "commit"}, {"tool": "standin", "target": "source", "key": "`+key+`", "value": true, "severity": "error", "rung": 1, "run_point": "commit"}]},`, 1)
+			return strings.Replace(boundStandin(t)(book), end, `"run_point": "commit"}, {"tool": "standin", "target": "`+target+`", "key": "`+key+`", "value": true, "severity": "error", "rung": 1, "run_point": "commit"}]},`, 1)
 		}
 	}
+	secondKey := func(key string) func(string) string { return boundAt("source", key) }
 	recorded := standinRow + row("a off")
 	for name, c := range map[string]struct {
 		record  string
@@ -46,26 +47,29 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 		unread  []plugin.Unread
 		unseen  []plugin.Unread
 		listed  bool
-		upgrade bool // the weaker line's finding names upgrade
-		waits   bool // the check ends not ready, over an entry nobody judged
+		upgrade bool          // the weaker line's finding names upgrade
+		waits   bool          // the check ends not ready, over an entry nobody judged
+		refuses plugin.Target // the target whose entries the plugin does not give
 	}{
-		"recorded":                             {record: recorded, listed: true},
-		"recorded, two entries of which a off": {record: recorded, bundle: secondKey("b"), listed: true},
-		"recorded in the folder it is missing": {record: recorded, lines: []plugin.CompareLine{weaker(1, "x")}, missing: []string{"x"}, listed: true},
-		"no record":                            {upgrade: true},
-		"no weaker line of the rule":           {record: recorded, lines: []plugin.CompareLine{}},
-		"one of two weaker lines recorded":     {record: recorded, own: "a off\nb off\n", lines: []plugin.CompareLine{weaker(1), weaker(2)}},
-		"missing in a folder no line holds in": {record: recorded, lines: []plugin.CompareLine{weaker(1, "x")}, missing: []string{"x", "y"}},
-		"the placed file not as built":         {record: recorded, have: presetKeys},
-		"a file not read":                      {record: recorded, unread: []plugin.Unread{{File: ownAt, Why: "it does not parse"}}},
-		"a file seen in part":                  {record: recorded, unseen: []plugin.Unread{{File: ownAt, Why: "a part from a package"}}},
-		"a second entry off with no line":      {record: recorded, own: "a off\nb off\n", bundle: secondKey("b")},
-		"a second entry nobody could judge":    {record: recorded, bundle: secondKey("c"), waits: true},
-		"no record, a second entry not judged": {bundle: secondKey("c")},
-		"not judged, though a line names it":   {record: recorded + row("c off"), own: "a off\nc off\n", bundle: secondKey("c"), lines: []plugin.CompareLine{weaker(1), weaker(2)}},
-		"two entries, neither found off":       {record: standinRow + row("a on"), own: "a on\n", bundle: secondKey("b")},
-		"no record, a second entry off":        {own: "a off\nb off\n", bundle: secondKey("b")},
-		"no record, a folder no line holds in": {lines: []plugin.CompareLine{weaker(1, "x")}, missing: []string{"x", "y"}},
+		"recorded":                                 {record: recorded, listed: true},
+		"recorded, two entries of which a off":     {record: recorded, bundle: secondKey("b"), listed: true},
+		"recorded in the folder it is missing":     {record: recorded, lines: []plugin.CompareLine{weaker(1, "x")}, missing: []string{"x"}, listed: true},
+		"no record":                                {upgrade: true},
+		"no weaker line of the rule":               {record: recorded, lines: []plugin.CompareLine{}},
+		"one of two weaker lines recorded":         {record: recorded, own: "a off\nb off\n", lines: []plugin.CompareLine{weaker(1), weaker(2)}},
+		"missing in a folder no line holds in":     {record: recorded, lines: []plugin.CompareLine{weaker(1, "x")}, missing: []string{"x", "y"}},
+		"the placed file not as built":             {record: recorded, have: presetKeys},
+		"a file not read":                          {record: recorded, unread: []plugin.Unread{{File: ownAt, Why: "it does not parse"}}},
+		"a file seen in part":                      {record: recorded, unseen: []plugin.Unread{{File: ownAt, Why: "a part from a package"}}},
+		"one entry at two targets, off at both":    {record: recorded, bundle: boundAt("config", "a"), listed: true},
+		"one entry at two targets, one not judged": {record: recorded, bundle: boundAt("config", "a"), refuses: "config", waits: true},
+		"a second entry off with no line":          {record: recorded, own: "a off\nb off\n", bundle: secondKey("b")},
+		"a second entry nobody could judge":        {record: recorded, bundle: secondKey("c"), waits: true},
+		"no record, a second entry not judged":     {bundle: secondKey("c")},
+		"not judged, though a line names it":       {record: recorded + row("c off"), own: "a off\nc off\n", bundle: secondKey("c"), lines: []plugin.CompareLine{weaker(1), weaker(2)}},
+		"two entries, neither found off":           {record: standinRow + row("a on"), own: "a on\n", bundle: secondKey("b")},
+		"no record, a second entry off":            {own: "a off\nb off\n", bundle: secondKey("b")},
+		"no record, a folder no line holds in":     {lines: []plugin.CompareLine{weaker(1, "x")}, missing: []string{"x", "y"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -89,6 +93,13 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 			got, _, err := placedProject{own: own, have: c.have, files: files, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 				p := readsPlaced(w, root)
 				p.Facts.Needs = append(p.Facts.Needs, plugin.FeatureCompareUnseen)
+				answer := p.OnEntries
+				p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+					if c.refuses != "" && in.Target == c.refuses {
+						return plugin.EntriesResponse{}, &plugin.CallError{Code: plugin.CodeUnsupported, Message: "no entries of that target"}
+					}
+					return answer(in)
+				}
 				p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
 					return plugin.CompareResponse{Lines: lines, Missing: []plugin.Missing{{Rule: "go.errors.9", Folders: missing}}, Unread: c.unread, Unseen: c.unseen}, nil
 				}

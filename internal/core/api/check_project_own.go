@@ -35,26 +35,16 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 		return false, notHeld(err)
 	}
 	pl := c.ask.Plugins.Reads.once(chosen[tool])
-	printed := pl != nil && slices.Contains(pl.Manifest().Needs, plugin.FeatureBuiltResults)
-	answers, all := []compared{}, true
-	// what the tool prints names no config, so it is compared a folder at a time
-	if len(configs) > 0 && printed {
-		answers, all, err = c.compareFolders(ctx, tool, pl, req, configs)
-	} else {
-		var got plugin.CompareResponse
-		got, err = c.compareOnce(ctx, tool, pl, req)
-		answers = append(answers, compared{own: own, files: req.Own, got: got})
-	}
+	answers, all, err := c.answersOf(ctx, tool, pl, req, own, configs)
 	if err = errors.Join(err, closePresetPlugins(chosen)); err != nil {
 		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)
 	}
-	all = c.judgeAll(tool, built, answers, all)
-	// a tool that is compared by what it prints has no line in the record
-	if printed {
-		c.unrecordable(tool)
+	// a folder that was not compared may hold a line nobody saw
+	if !all {
+		c.gap(tool)
 	}
-	return all, nil
+	return c.judgeAll(tool, built, answers, all), nil
 }
 
 // judgeCompared adds what got says of tool to the check. A rule that is

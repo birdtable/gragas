@@ -35,7 +35,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 | check | B | listing | in a project, .gragas/holds.json only when every tool's plugin could be asked and git does not track it, .gragas/state.json where git does not track it and there is something new | done, findings, refused | check |
 | waive | P | plan | .gragas/pin.json | done, declined, refused, not ready | plan |
 | baseline | P | plan | .gragas/baselines.json | done, declined, refused, not ready | plan |
-| upgrade | B | plan | .gragas/pin.json, .gragas/lock.json, .gragas/presets/<tool>/ files, this machine's state file, .gragas/state.json, .gragas/.gitignore and .gragas/.gitattributes where one is missing, .gragas/history.jsonl | done, declined, refused, not ready | plan |
+| upgrade | B | plan | .gragas/pin.json, .gragas/lock.json, .gragas/presets/<tool>/ files, this machine's state file, .gragas/state.json, .gragas/.gitignore and .gragas/.gitattributes where one is missing, .gragas/history.jsonl, .gragas/baseline.jsonl | done, declined, refused, not ready | plan |
 | fetch | B | plan | the releases cache, in a project, or a rulebook that pins a parent, this machine's state file, .gragas/state.json | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |
 | help | A | listing | nothing | done | help |
