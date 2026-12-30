@@ -48,7 +48,7 @@ type placedProject struct {
 // the pin's, hold one of them.
 func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProject) (toPlace, error) {
 	got := from.held
-	out := toPlace{unused: map[string]bool{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, manifests: map[string]plugin.Tool{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book.Identity.Tested}
+	out := toPlace{unused: map[string]bool{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, roots: map[string]string{}, manifests: map[string]plugin.Tool{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book.Identity.Tested}
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -60,6 +60,12 @@ func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProje
 		}
 		if m == nil || m.Extends && m.Build == nil {
 			continue
+		}
+		// an unused tool's too: its root file is taken away with the rest
+		if m.Config != nil {
+			for _, name := range m.Config.Files {
+				out.roots[name] = m.Tool
+			}
 		}
 		if toolUnused(from.book.ToolParts, m.Tool, parts) {
 			out.unused[m.Tool] = true
@@ -124,16 +130,18 @@ type placeWords struct {
 // The project's own settings from was made with are inputs too, and what was
 // said of them is told when something becomes of a file.
 func placing(tree port.Tree, root model.Root, folder string, from toPlace, held []model.LockFile, to placeWords) (project.Placing, []model.Input, error) {
-	have, inputs, inWay, err := placedNow(tree, root, folder, from.files, held)
+	files := from.all()
+	have, inputs, inWay, err := placedNow(tree, root, folder, files, held, from.roots)
 	if err != nil {
 		return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
 	}
-	out, err := project.PlaceFilesOff(folder, from.files, held, have, from.off, slices.Sorted(maps.Keys(from.unused))...)
+	out, err := project.PlaceRooted(folder, files, held, have, project.Leaving{Roots: from.roots, Off: from.off, Unused: slices.Sorted(maps.Keys(from.unused))})
 	if refused, ok := errors.AsType[*project.PlaceRefused](err); ok {
 		inWay = append(inWay, refused.Files...)
 	} else if err != nil {
 		return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
 	}
+	inWay = append(inWay, ownConfigs(tree, root, folder, from)...)
 	var replaced []project.Said
 	if from.fresh {
 		made, said, ok, err := freshCopy(folder, from, held, have, inWay)
@@ -211,13 +219,13 @@ func wouldGo(f project.PlaceRefusal, say func(string) string, most int) string {
 // file with a second name, a folder and a file over a release file's bound are
 // answered as refused, each with why: a write would go through them, or lose
 // what they hold.
-func placedNow(tree port.Tree, root model.Root, folder string, files []project.PlaceFile, held []model.LockFile) (map[string][]byte, []model.Input, []project.PlaceRefusal, error) {
+func placedNow(tree port.Tree, root model.Root, folder string, files []project.PlaceFile, held []model.LockFile, roots map[string]string) (map[string][]byte, []model.Input, []project.PlaceRefusal, error) {
 	var paths []string
 	for _, f := range files {
 		paths = append(paths, f.Path())
 	}
 	for _, h := range held {
-		if project.Placed(h.Path) {
+		if project.Placed(h.Path) || roots[h.Path] != "" {
 			paths = append(paths, h.Path)
 		}
 	}

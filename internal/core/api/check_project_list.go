@@ -20,7 +20,7 @@ func listedRules(l project.Loaded, from holdsFrom) []model.ListedRule {
 	if from.refused != "" || len(from.unopened) > 0 {
 		return nil
 	}
-	skips := project.SkipsByRuleID(l.Pin.Skips, from.book.Rules)
+	skips := project.LineSkips(l.Pin.Take, l.Pin.Skips, from.book.Rules)
 	waiting := waitingPlaces(from.book, l.Pin.Places)
 	out := project.ListRules(from.book.Rules, project.Listing{
 		Applies: func(r model.Rule) bool {

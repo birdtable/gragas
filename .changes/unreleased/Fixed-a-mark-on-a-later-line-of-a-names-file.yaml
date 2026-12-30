@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  A byte order mark that starts any line of a names file is no part of that line, as at the start of the file. A name's hash, a comment or a pattern behind it, as where two lists are joined, reads as written.
+time: 2026-12-30T21:00:00Z

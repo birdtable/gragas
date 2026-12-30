@@ -26,7 +26,7 @@ func Named(values map[string]any, declared []model.Place, groups map[string][]st
 	out := make(map[string]Place, len(declared))
 	of := make(map[string]model.Place, len(declared))
 	for _, d := range declared {
-		out[d.ID] = Place{Exempts: d.Exempts, One: d.One, Sets: d.Shape == shapeSets, Own: d.OwnGroups}
+		out[d.ID] = Place{Exempts: d.Exempts, One: d.One, Sets: d.Shape == shapeSets, Own: d.OwnGroups, Known: groups[d.ID]}
 		of[d.ID] = d
 	}
 	for _, id := range keysOf(values) {

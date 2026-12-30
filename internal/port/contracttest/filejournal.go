@@ -190,6 +190,18 @@ func fileJournalEnds(t *testing.T, build FileJournalMaker) {
 			t.Errorf("Forget of a run not held = %v, want fs.ErrNotExist", err)
 		}
 	})
+	t.Run("a forget of no run is no error and forgets none", func(t *testing.T) {
+		s := build(t)
+		did(t, s.J.Forget(s.Root, ""))
+		if got := ids(s.runs(t)); len(got) != 0 {
+			t.Errorf("Runs after a Forget of no run = %v, want none", got)
+		}
+		did(t, s.begin(t, s.Root, "first", nil).Done())
+		did(t, s.J.Forget(s.Root, ""))
+		if got := ids(s.runs(t)); !slices.Equal(got, []string{"first:done"}) {
+			t.Errorf("Runs after a Forget of no run = %v, want the one there was", got)
+		}
+	})
 }
 
 func fileJournalLive(t *testing.T, build FileJournalMaker) {

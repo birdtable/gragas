@@ -62,7 +62,7 @@ func unhanded(req plugin.CompareRequest, got plugin.CompareResponse) (string, bo
 func (w weakerLines) compared(ctx context.Context, c *placedCheck, tool string) []compared {
 	built, keeps := w.placedFor(tool)
 	rows := len(c.out.NotChecked)
-	configs, all := c.linterConfigs(tool, built)
+	configs, all := c.linterConfigs(tool, slices.Concat(built, w.from.rooted))
 	linters := filesOf(configs)
 	if !all {
 		w.short(c, tool, rows)

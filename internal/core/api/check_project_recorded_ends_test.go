@@ -42,13 +42,20 @@ func TestOnlyAMustRulesRecordedFindingEndsTheCheck(t *testing.T) {
 		row.Recorded = &model.HeldRecorded{Minimums: map[string]int64{"parcels": 3}}
 	}
 	later := goRules(changed(recordedRow("go.errors.2", "active", "compare-write"), func(r *model.Rule) { r.Bindings[0].RunPoint = "release" }))
+	// An import that reads nothing, under a hook that did not see the planted entry start a child.
+	blind := []string{
+		`{"item":"entry-list","entries":["."],"loader_told":"by the url"}`,
+		`{"item":"entry-import","entry":".","fresh":true,"loaded":true,"reads":0,"sockets":0,"env":0,"timers":0,"children":0}`,
+		`{"item":"planted-import","reads":1,"sockets":1,"env":1,"timers":1,"children":0}`,
+	}
 	for name, c := range map[string]struct {
 		in    recordedCase
 		kind  model.GateKind
 		fails bool
 		said  string // a waiver's words, whose finding is then a line and no finding
 	}{
-		"must, fault": {recordedCase{items: fault}, model.GateRecordedRunFault, true, ""},
+		"must, fault":                        {recordedCase{items: fault}, model.GateRecordedRunFault, true, ""},
+		"must, a plant the hook did not see": {recordedCase{judge: "quiet-import", items: blind}, model.GateRecordedRunMissing, true, ""},
 		"should, fault": {
 			recordedCase{items: fault, strength: "should"}, model.GateRecordedRunFault, false, "",
 		},

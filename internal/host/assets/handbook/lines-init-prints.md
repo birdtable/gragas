@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-as-of: 2026-12-28
+as-of: 2026-12-30
 ---
 
 # The lines init prints
@@ -13,9 +13,12 @@ as-of: 2026-12-28
 | the pre-commit hook | `gragas check` |
 | the pre-push hook | `gragas check` |
 | one step of your CI | `gragas check --ci` |
+| the shell that runs `gragas check`, before it, in a project with no CI file | `export GRAGAS_BASE_REF=origin/main`, in the form of your shell |
 | the same job on GitHub Actions, before that step, where a tool runs as node | the lines that put node in a folder of the job's own account, first on PATH |
 | AGENTS.md | a line that points the agent at `gragas status` and `gragas explain <path>` |
 | `.gitignore` | `.gragas/state.json` |
+
+The base ref is the branch yours merges into. `gragas check` compares the project with the commit the two share, and the first check of a project needs it to say that no file was there before that could name a linter's placed config. `gragas init` prints the first of `origin/HEAD`, `origin/main`, `origin/master`, `main` and `master` that shares a commit with your branch, so change the line if yours merges into another. Where none does, it says so and names no branch. The line holds in that shell alone; `base-ref` in the settings file keeps it, for every project of yours. `gragas check` takes no branch it was not told.
 
 For a project at its repository's root whose CI is GitHub Actions, `gragas init` also prints a whole workflow to save in `.github/workflows`, unless a workflow there already has the line `gragas check --ci`. It installs the gragas that `.gragas/lock.json` names and holds the download to the sum in the lock, fetches the rulebook's release, approves the lock's plugins by the digest you type in, and runs `gragas check --ci`. That fails where the release is not installed. When `gragas upgrade` gives the lock its first `gragas` row, it reads your CI files too, and says of your CI what `gragas init` says.
 

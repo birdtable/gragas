@@ -8,6 +8,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestARecordedCommentExcusesOnlyTheChangeThatWroteIt: where the record marks
@@ -109,5 +110,64 @@ func TestARecordedCommentExcusesOnlyTheChangeThatWroteIt(t *testing.T) {
 		if !slices.Equal(fails, c.fails) || !slices.Equal(listed, c.listed) {
 			t.Errorf("%s: fails %v, listed %v; want %v and %v", name, fails, listed, c.fails, c.listed)
 		}
+	}
+}
+
+// TestAnUnnamedCommentTakesTheLowestRulesLine: of two recorded lines with one
+// tool, file and text, the one under the lowest rule id goes first.
+//
+// Risk: which record a comment uses up is chance.
+func TestAnUnnamedCommentTakesTheLowestRulesLine(t *testing.T) {
+	t.Parallel()
+	line := func(rule string) project.WeakerLine {
+		return project.WeakerLine{Tool: "lint", Rule: rule, File: "a.go", Text: "x() //nolint"}
+	}
+	for range 32 {
+		held := map[project.WeakerLine]int{line("go.c.1"): 1, line("go.b.1"): 1, line("go.d.1"): 1}
+		if !takeHeld(held, line("go.z.1"), true) || held[line("go.b.1")] != 0 {
+			t.Fatalf("left %v, want go.b.1's line used", held)
+		}
+	}
+}
+
+// TestARecordedLineStaysWithItsOwnRule: a release retires a rule, replaced_by
+// another that binds the same entry. A comment and a weaker line recorded for
+// the old rule are none of the new one's (S40). A comment that names no entry
+// is held by its tool, file and text, whatever the rule.
+//
+// Risk: a new rule is silenced by a yes the project gave another.
+func TestARecordedLineStaysWithItsOwnRule(t *testing.T) {
+	t.Parallel()
+	rules := []model.Rule{
+		{ID: "go.a.1", Status: model.Retired, ReplacedBy: "go.z.1"},
+		{ID: "go.z.1", Strength: model.Must, Status: model.Active},
+	}
+	for text, want := range map[string]int{"x() //nolint:aa": 1, "x() //nolint": 0} {
+		s := suppressions{
+			rows:  []Reader{{Tool: "lint", Directive: "nolint", Lists: map[string]string{"nolint": listColon}}},
+			rules: rules, bound: []audit.Binding{{Rule: "go.z.1", Tool: "lint", Key: "aa"}},
+			today: "2026-12-30", say: func(s string) string { return s },
+			comments: commentRecord{marked: map[string]bool{"lint": true}, fresh: map[string]bool{},
+				lines: []project.WeakerLine{{Tool: "lint", Rule: "go.a.1", File: "a.go", Text: text}}},
+		}
+		lines := &ignoreLines{clears: s.clears, whole: true}
+		comment := []audit.Counted{{Kind: "nolint directive", File: "a.go", Line: 1, Text: text}}
+		lines.take(comment, comment)
+		got := suppressionChecks(s, lines, model.ProjectCheck{}).Findings
+		if len(got) != want || want == 1 && got[0].Rule != "go.z.1" {
+			t.Errorf("%s: %d findings %+v, want %d of go.z.1", text, len(got), got, want)
+		}
+	}
+	w := porttest.NewWorld(t)
+	root := w.Seed("own", map[string]string{".gragas/baseline.jsonl": `{"format":1,"kind":"tool","tool":"one"}` + "\n" +
+		`{"file":"a.conf","format":1,"kind":"weaker","rule":"go.a.1","text":"a off","theirs":"\"off\"","tool":"one"}` + "\n"})
+	found := project.WeakerLine{Tool: "one", Rule: "go.z.1", File: "a.conf", Text: "a off", Theirs: `"off"`}
+	c := &placedCheck{tree: w.Ports().Tree, out: model.ProjectCheck{Findings: []model.GateFinding{{}}},
+		weak: []weakerFound{{tool: "one", rule: "go.z.1", lines: []project.WeakerLine{found}}}}
+	c.l.Root = root
+	c.in.book.Rules = rules
+	c.weighRecord(t.Context())
+	if c.out.Findings[0].Recorded || c.out.Findings[0].Advisory {
+		t.Errorf("the weaker line is taken as the old rule's record: %+v", c.out.Findings[0])
 	}
 }

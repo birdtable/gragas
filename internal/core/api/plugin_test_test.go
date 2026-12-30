@@ -293,6 +293,8 @@ func TestPluginTestNamesTheCheckThatFails(t *testing.T) {
 func TestABuildCaseThatIsWellFormedPassesC9(t *testing.T) {
 	t.Parallel()
 	f := pluginBundle()
+	f["plugin.json"] = strings.Replace(f["plugin.json"], `"provides": ["entries", "plan"]`,
+		`"provides": ["entries", "plan", "build"], "build": {"names": ["a.conf", "b.conf"], "inputs": [], "mark": true}`, 1)
 	f["testdata/cases/4-build/request.json"] = buildRequest
 	f["testdata/cases/4-build/response.json"] = builtTwice("a.conf", "b.conf")
 	got, _ := pluginRun(t, f, pluginModule(t, f, nil))

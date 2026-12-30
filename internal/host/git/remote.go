@@ -149,7 +149,7 @@ func (g *Git) releaseReceived(ctx context.Context, r cacheRepository, w work, f 
 	within, cancel := context.WithTimeoutCause(ctx, g.release, errReleaseTime)
 	defer cancel()
 	err := g.received(within, r, w, f, land)
-	if _, refused := errors.AsType[*Refused](err); err == nil || refused || !errors.Is(context.Cause(within), errReleaseTime) {
+	if rf, ok := errors.AsType[*Refused](err); err == nil || ok && rf != nil || !errors.Is(context.Cause(within), errReleaseTime) {
 		return err
 	}
 	out := g.late(model.ErrFetchLate, model.ErrFetchLate.Error()+": git fetch of the tag "+t.text,
@@ -267,7 +267,7 @@ func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error)
 	// a run that reads the cache another run filled has the git's band
 	// read by gitrun, before the first verb that reads objects
 	commit, err := g.cacheResolve(ctx, repo, ref)
-	if _, ok := errors.AsType[*Missing](err); ok {
+	if m, ok := errors.AsType[*Missing](err); ok && m != nil {
 		return "", fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip(g.cfg.Say, []byte(from)))
 	}
 	if err != nil {
@@ -317,7 +317,7 @@ func (g *Git) tagInfo(ctx context.Context, from, tag string) (model.TagInfo, err
 		return model.TagInfo{}, err
 	}
 	commit, err := g.cacheResolve(ctx, repo, ref)
-	if _, ok := errors.AsType[*Missing](err); ok {
+	if m, ok := errors.AsType[*Missing](err); ok && m != nil {
 		return model.TagInfo{}, fmt.Errorf("%w: the tag %s of %s is not in the cache", port.ErrNotFetched, tag, clip(g.cfg.Say, []byte(from)))
 	}
 	if err != nil {
@@ -732,11 +732,16 @@ func (g *Git) cacheResolve(ctx context.Context, repo string, ref value) (value, 
 // cacheTree is the regular files, links and submodules of commit in repo,
 // a bare repository of the cache, in git's order.
 func (g *Git) cacheTree(ctx context.Context, repo string, commit value) ([]entry, error) {
-	out, err := g.run(ctx, repo, verbCacheTree(), input{}, commit)
+	return g.cacheList(ctx, repo, commit, verbCacheTree(), parseTree)
+}
+
+// cacheList is the listing v prints of commit in repo, read by parse.
+func (g *Git) cacheList(ctx context.Context, repo string, commit value, v verb, parse func(func(string) string, []byte) ([]entry, error)) ([]entry, error) {
+	out, err := g.run(ctx, repo, v, input{}, commit)
 	if err != nil {
 		return nil, g.answer("git ls-tree of the releases cache failed", err)
 	}
-	files, err := parseTree(g.cfg.Say, out)
+	files, err := parse(g.cfg.Say, out)
 	if err != nil {
 		return nil, g.failed("git ls-tree printed what it does not print", err)
 	}
@@ -800,6 +805,26 @@ func (g *Git) rename(root *os.Root, from, to string) error {
 	}
 	if err := confine.RenameNoReplace(root, from, to); err != nil {
 		return fmt.Errorf("rename %s: %w", from, err)
+	}
+	return nil
+}
+
+// freshFolder makes a folder of a new name in cache, and answers the name.
+func freshFolder(cache *os.Root) (string, error) {
+	made, name, err := confine.MkdirFresh(cache, ".tip-")
+	if err != nil {
+		return "", fmt.Errorf("make a folder of the releases cache: %w", err)
+	}
+	if err := made.Close(); err != nil {
+		return "", fmt.Errorf("close folder %s: %w", name, err)
+	}
+	return name, nil
+}
+
+// removeTree takes away the folder name in cache, if it is there.
+func removeTree(cache *os.Root, name string) error {
+	if err := confine.RemoveAll(cache, name); err != nil {
+		return fmt.Errorf("remove %s: %w", name, err)
 	}
 	return nil
 }
@@ -894,7 +919,7 @@ type work struct {
 // mounts config's Mounts, which a later run takes away if this one is killed.
 // With a parent the folder stays there, beside what is moved out of it, and
 // mounts is not read.
-func newWork(mounts []string, parent string, apart ...string) (_ work, err error) {
+func newWork(mounts []string, parent string, apart ...hosttrust.Apart) (_ work, err error) {
 	dir, remove, err := workFolder(mounts, parent, apart)
 	if err != nil {
 		return work{}, fmt.Errorf("make the work folder: %w", err)
@@ -917,7 +942,7 @@ func newWork(mounts []string, parent string, apart ...string) (_ work, err error
 }
 
 // workFolder makes the folder of newWork and answers the call that removes it.
-func workFolder(mounts []string, parent string, apart []string) (dir string, remove func() error, err error) {
+func workFolder(mounts []string, parent string, apart []hosttrust.Apart) (dir string, remove func() error, err error) {
 	if parent == "" {
 		dir, remove, err = hosttrust.FreshFolder(apart, mounts, ".gragas-")
 		if err != nil {
@@ -970,7 +995,7 @@ func (g *Git) done(w work, err *error) {
 // where a later run takes them away. A temp folder that is refused is the
 // *NotReady of tempRefused. what is the failure of a folder that could not be
 // made for any other reason.
-func (g *Git) runnerIn(ctx context.Context, what string, apart ...string) (*gitrun.Git, work, error) {
+func (g *Git) runnerIn(ctx context.Context, what string, apart ...hosttrust.Apart) (*gitrun.Git, work, error) {
 	r, err := g.runner(ctx)
 	if err != nil {
 		return nil, work{}, err
@@ -1064,7 +1089,10 @@ func (g *Git) Commit(ctx context.Context, root model.Root, paths []string, messa
 	if err != nil {
 		return "", err
 	}
-	w, err := newWork(g.cfg.Mounts, "", dir)
+	w, err := newWork(g.cfg.Mounts, "", hosttrust.WorkTree(dir))
+	if refused := tempRefused(err); refused != nil {
+		return "", refused
+	}
 	if err != nil {
 		return "", g.failed("the commit's folder could not be made", err)
 	}
@@ -1611,7 +1639,7 @@ func (g *Git) TagFolder(ctx context.Context, root model.Root, folder, name, mess
 // copies every file of folder first, into the work folder of runnerIn, which
 // is gone, or its failure said, before a commit or a tag is made.
 func (g *Git) treeOf(ctx context.Context, dir, folder string) (tree string, err error) {
-	r, w, err := g.runnerIn(ctx, "the folder the tree is written in could not be made", dir, folder)
+	r, w, err := g.runnerIn(ctx, "the folder the tree is written in could not be made", hosttrust.WorkTree(dir), hosttrust.Apart{Name: "the release folder", Dir: folder})
 	if err != nil {
 		return "", err
 	}

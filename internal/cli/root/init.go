@@ -110,7 +110,7 @@ Without --installed, init fetches the release from its source.
 	fl.StringVar(&f.parentVersion, "parent-version", "", "The parent's version the overlay pins")
 	fl.StringVar(&f.parentHash, "parent-hash", "", "The content hash of the parent's pinned release, t2:<64 hex digits>")
 	fl.StringArrayVar(&f.imports, "import", nil, "A part taken from another rulebook, RULEBOOK@VERSION=PART,PART=t2:<64 hex digits> (repeat for more)")
-	fl.StringVar(&f.layer, "layer", "core", "The slug of the first layer")
+	fl.StringVar(&f.layer, "layer", "core", "The slug of the layer a new part lies in")
 	fl.StringVar(&f.part, "part", "base", "The slug of the first part")
 	fl.StringVar(&f.rulebook, "rulebook", "", "A project: the short name of the rulebook it follows")
 	fl.StringVar(&f.source, "from", "", "Where a release is fetched from: the one a project pins, or the one whose plugins are approved")

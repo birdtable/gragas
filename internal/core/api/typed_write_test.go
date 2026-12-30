@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"path"
@@ -171,7 +172,7 @@ func TestAFolderWrittenIntoIsNamedAsItMayBeShown(t *testing.T) {
 	}
 	for name, c := range map[string]command{
 		"release":          {[]string{"take", "release", "stat", "replace", "open in", "sum", "written", "differs"}, writesRelease},
-		"contract fixture": {[]string{"take", "release", "replace", "none"}, writesFixture},
+		"contract fixture": {[]string{"take", "release", "change", "none"}, writesFixture},
 		"plugin record":    {[]string{"take", "release", "runs", "begin", "read", "change", "done"}, writesRecording},
 	} {
 		for typed, shown := range map[string]bool{"https://someone:made-up@host.example/p/1.0.0": false, "someone:made-up@host.example/p/1.0.0": false, "/none/made-up/p/1.0.0": true} {
@@ -207,9 +208,12 @@ func writesFixture(t *testing.T, typed, step string) string {
 	w.SeedAssets(map[string]string{contract.FixtureDir + "/a.json": "{}", "fixture/a": "", "format/schema/a": "", "project/schema/a": ""})
 	p, f := writesTo(w, typed, w.Seed(path.Join("/out", typed), map[string]string{"keep": "k"}))
 	f.step = step
-	got, err := coreapi.ContractFixture(t.Context(), p, typed, true)
+	got, err := coreapi.ContractFixture(t.Context(), p, model.FixtureRequest{Out: typed, Apply: true, Here: w.Seed("/here", nil), Run: "run-1"})
 	if got.Wrote != (step == "none") {
 		t.Errorf("%s: wrote is %t, %v", step, got.Wrote, err)
+	}
+	if step != "none" && step != "release" && step != "change" && !errors.Is(err, coreapi.ErrFolderBusy) {
+		t.Errorf("%s: %v, want the folder said to be busy", step, err)
 	}
 	if err == nil {
 		return got.Out

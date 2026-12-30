@@ -38,7 +38,7 @@ func EncodeRules(rulebook, version string, since *model.ListedSince, rows []mode
 	for _, r := range rows {
 		row := mc.RulesDocumentRules{
 			Rule: mc.ID(r.Rule), From: mc.Text(r.From), Strength: mc.Strength(r.Strength), Status: mc.Status(r.Status),
-			Partial: r.Partial, Why: mc.TextOrEmpty(r.Why),
+			Partial: r.Partial, Why: mc.TextOrEmpty(r.Why), NoTool: mc.TextOrEmpty(r.NoTool),
 			Differences: []mc.RulesDocumentRulesDifferences{},
 		}
 		if r.State != "" {

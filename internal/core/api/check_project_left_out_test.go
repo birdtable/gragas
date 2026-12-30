@@ -27,8 +27,8 @@ func TestAProjectsSkipsReachItsBuild(t *testing.T) {
 		built   string   // what the plugin builds of it
 		named   []string // the rules of each root entry, as compare is handed them
 	}{
-		"the whole project": {`{"rule": "go.errors.1"}`, []string{}, without, nil},
-		"a folder":          {`{"rule": "go.errors.1", "in": ["legacy"]}`, []string{"legacy"}, all, []string{"go.errors.1"}},
+		"the whole project": {`{"rule": "go.errors.1","reason":"r"}`, []string{}, without, nil},
+		"a folder":          {`{"rule": "go.errors.1", "in": ["legacy"],"reason":"r"}`, []string{"legacy"}, all, []string{"go.errors.1"}},
 		"past its day":      {`{"rule": "go.errors.1", "until": "2026-01-01", "reason": "r", "owner": "o"}`, nil, all, []string{"go.errors.1"}},
 	} {
 		for on, have := range map[string]string{"the file as built": c.built, "the file of another pin": "a on\nz on\n"} {

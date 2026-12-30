@@ -13,7 +13,6 @@ import (
 	"path"
 	"time"
 
-	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -156,7 +155,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	var ch *Change
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
-		Scope: first.scope(ua),
+		Scope: first.scope(ua, p.Tree),
 		Plan: func(ctx context.Context) (model.Plan, error) {
 			u, err := run.read(ctx)
 			if err != nil && !errors.Is(err, ErrNothingToUpgrade) {
@@ -205,34 +204,13 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	return ch, nil, nil
 }
 
-// upgradeEnding is err as the refusal an upgrade ends on, a stop in its own
-// words, and whether it is one; any other error is passed on.
-func upgradeEnding(err error) (*model.Refusal, bool, error) {
-	stop, ok := errors.AsType[*upgradeStop](err)
-	if ref, refused := errors.AsType[*apply.RefusedError](err); refused {
-		stop, ok = &upgradeStop{word: model.Refused, msg: ref.Reason, wayOn: wayOn{ref.Hint, ref.Advice}}, true
-	}
-	if nr, notReady := errors.AsType[*apply.NotReadyError](err); notReady {
-		stop, ok = &upgradeStop{word: model.NotReady, msg: nr.Reason, wayOn: wayOn{nr.Hint, nr.Advice}}, true
-	}
-	if !ok {
-		return nil, false, err
-	}
-	// A harness file's refusal may name no line, so status is the hint.
-	way := stop.wayOn
-	if way.hint == "" {
-		way = toType(statusLine)
-	}
-	return way.refusal(stop.word, stop.msg)
-}
-
 // readUpgrade is what readMove reads. Where it stops on what init would cure, in
 // a folder that holds a rulebook, the stop says so instead (notByInit). A stop
 // is said with the names of the list and each login hidden, and nothing to
 // upgrade with the names hidden.
 func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, names *format.Names) (upgrading, error) {
 	u, err := readMove(ctx, p, who, ua, func(word string) string { return upgradeWord(names, word) }, names.Mask)
-	return u, saidStop(p.Owned, ua.Project.NamesFile, names, ua.notByInit(upToDateBy(err, names.Mask)))
+	return u, saidStop(p.Owned, ua.Project.NamesFile, names, "gragas upgrade", ua.notByInit(upToDateBy(err, names.Mask)))
 }
 
 // readMove reads what an upgrade plans from: the project's pin and records,
@@ -276,6 +254,8 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	if err != nil {
 		return upgrading{}, err
 	}
+	// the lock will name the installed build of the release it takes
+	w.installed = got.place
 	if err := w.place(ctx, got.to); err != nil {
 		return upgrading{}, err
 	}
@@ -295,6 +275,9 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	}
 	if len(opened.Lines) > 0 {
 		u.places = []model.Section{opened}
+	}
+	if shown := r.shownParts(ctx, got.to); len(shown.Lines) > 0 {
+		u.places = append(u.places, shown)
 	}
 	return u, nil
 }

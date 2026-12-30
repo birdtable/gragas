@@ -28,11 +28,6 @@ left:
     catch: test
     rule: TestWritesTreeHoldsApplyAndTheAnnotationTogether
     why: "one test over the registry tree holds --apply and the writes annotation together, both ways"
-  - class: "a stale exclusion"
-    count: 2
-    catch: ticket
-    ticket: "the whole-tree lint member fails on an exclusion that no longer matches"
-    why: "warn-unused is set, and golangci-lint names a dead exclusion but ends 0 on that warning; no member fails on it today"
   - class: "a suppression left behind once its finding is gone"
     count: 2
     catch: test

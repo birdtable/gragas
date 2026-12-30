@@ -123,7 +123,7 @@ func (x treePort) followed(call string, root model.Root, p string) (string, erro
 	if err := inside(p); err != nil {
 		return "", err
 	}
-	return t.resolve("read", p)
+	return t.resolve("read", p, true)
 }
 
 // within is ReadWithin, of SoleName when sole is set, called as call.
@@ -174,7 +174,7 @@ func (x treePort) Stat(root model.Root, p string) (model.Entry, error) {
 	if err := inside(p); err != nil {
 		return model.Entry{}, err
 	}
-	real, err := t.resolve("stat", p)
+	real, err := t.resolve("stat", p, false)
 	if err != nil {
 		return model.Entry{}, err
 	}
@@ -255,7 +255,7 @@ func (x treePort) listable(root model.Root, dir string, scope model.Scope) (*tre
 func (x treePort) holds(t *tree, e model.Entry) bool {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
-	folder, err := t.resolve("list", path.Dir(e.Path))
+	folder, err := t.resolve("list", path.Dir(e.Path), false)
 	if err != nil {
 		return false
 	}
@@ -295,7 +295,7 @@ func (t *tree) under(dir string, walk int) (string, error) {
 	if dir == "" || dir == "." {
 		return "", nil
 	}
-	real, err := t.resolve("list", dir)
+	real, err := t.resolve("list", dir, false)
 	if err != nil {
 		return "", err
 	}
@@ -748,7 +748,7 @@ func (x treePort) OpenIn(root model.Root, dir string) (model.Root, error) {
 	if err := inside(dir); err != nil {
 		return "", fmt.Errorf("open %q in %s: %w", dir, root, err)
 	}
-	real, err := t.resolve("open", dir)
+	real, err := t.resolve("open", dir, true)
 	if err != nil {
 		return "", err
 	}
@@ -831,9 +831,12 @@ func (v linkView) all() fstest.MapFS {
 }
 
 // resolve is p, a path inside t, with every link on it followed: one whose
-// target stays inside t is followed, one that is absolute or climbs out
-// matches port.ErrOutside, and so does a loop, a link reached a second time.
-func (t *tree) resolve(op, p string) (string, error) {
+// target stays inside t is followed, one that climbs out matches
+// port.ErrOutside, and so does a loop, a link reached a second time. An
+// absolute target is followed only where absolute is set and it lies in t, as
+// host/fs's OpenIn and its ReadWithin of LinkedName follow one; else it
+// matches port.ErrOutside too.
+func (t *tree) resolve(op, p string, absolute bool) (string, error) {
 	seen := map[string]bool{}
 	for {
 		at, target, rest, ok := t.firstLink(p)
@@ -846,7 +849,16 @@ func (t *tree) resolve(op, p string) (string, error) {
 		}
 		seen[at] = true
 		next := path.Join(path.Dir(at), target, rest)
-		if strings.HasPrefix(target, "/") || inside(next) != nil {
+		leaves := false
+		if strings.HasPrefix(target, "/") {
+			to := path.Clean(target)
+			below, ok := strings.CutPrefix(to, t.at+"/")
+			if to == t.at {
+				below, ok = ".", true
+			}
+			next, leaves = path.Join(below, rest), !absolute || !ok
+		}
+		if leaves || inside(next) != nil {
 			return "", fmt.Errorf("%s %s: %w", op, p, &fs.PathError{Op: "resolve", Path: at,
 				Err: fmt.Errorf("it is a link that leads out of the root: %w", port.ErrOutside)})
 		}
@@ -873,7 +885,7 @@ func (t *tree) firstLink(p string) (at, target, rest string, ok bool) {
 // below is a new tree holding a copy of what t holds below the folder dir,
 // each path made relative to it.
 func (t *tree) below(dir string) *tree {
-	sub := &tree{files: map[string]string{}, exec: map[string]bool{}, links: map[string]string{}}
+	sub := &tree{files: map[string]string{}, exec: map[string]bool{}, links: map[string]string{}, at: path.Join(t.at, dir)}
 	prefix := dir + "/"
 	for p, c := range t.files {
 		if rel, ok := strings.CutPrefix(p, prefix); ok {

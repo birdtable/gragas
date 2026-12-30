@@ -129,6 +129,7 @@ type Capability struct {
 	Module       string
 	ModuleExport string
 	Primitives   []Primitive
+	NoOwnerCalls bool // owner_calls is false: the owner makes none of the calls, so no exclusion spares it
 	Allow        []Allowance
 	Tests        *Spared
 	Status       string
@@ -199,7 +200,7 @@ func ParseShared(data []byte, validate func(doc any) []string) (*Shared, error) 
 
 // capability reads one row and holds each field to its form.
 func (p *parser) capability(m *ordered.Map) Capability {
-	p.keys(m, []string{"capability", "why", "owner", "export", "shared", "primitives", "allow", "tests", "status", "until", "since", "decision"},
+	p.keys(m, []string{"capability", "why", "owner", "export", "shared", "primitives", "owner_calls", "allow", "tests", "status", "until", "since", "decision"},
 		[]string{"capability", "owner", "export", "status", "since"})
 	c := Capability{Name: m.Str("capability"), Owner: m.Str("owner"), Export: m.Str("export"),
 		Status: m.Str("status"), Until: m.Str("until"), Since: m.Str("since"), Line: m.Line}
@@ -221,6 +222,8 @@ func (p *parser) capability(m *ordered.Map) Capability {
 	p.until(m, c)
 	p.module(m, &c)
 	p.primitives(m, &c)
+	v, ok := m.Get("owner_calls")
+	c.NoOwnerCalls = ok && v == false
 	p.allow(m, &c)
 	p.tests(m, &c)
 	return c
@@ -487,8 +490,10 @@ func (s *Shared) ownerRows() string {
 		if !c.Banned() || !slices.ContainsFunc(c.Primitives, func(p Primitive) bool { return p.Call != "" }) {
 			continue
 		}
-		b.WriteString(exclusionPad + "# " + c.Owner + " owns " + c.Name + ", so it makes the calls.\n")
-		ownerExclusion(&b, c, c.Owner)
+		if !c.NoOwnerCalls {
+			b.WriteString(exclusionPad + "# " + c.Owner + " owns " + c.Name + ", so it makes the calls.\n")
+			ownerExclusion(&b, c, c.Owner)
+		}
 		for _, a := range c.Allow {
 			b.WriteString(exclusionPad + "# " + oneLine(a.Package+" may make "+c.Name+"'s calls too: "+a.Why) + "\n")
 			ownerExclusion(&b, c, a.Package)
@@ -623,7 +628,9 @@ func (s *Shared) bans() map[string]string {
 			}
 		}
 		if slices.ContainsFunc(c.Primitives, func(p Primitive) bool { return p.Call != "" }) {
-			want[key("owner", sharedrow.PackageFiles(c.Owner), "forbidigo", sharedrow.OwnerPattern(c.Name))] = "capability " + c.Name + ": its owner " + c.Owner + " has no exclusion for its own calls"
+			if !c.NoOwnerCalls {
+				want[key("owner", sharedrow.PackageFiles(c.Owner), "forbidigo", sharedrow.OwnerPattern(c.Name))] = "capability " + c.Name + ": its owner " + c.Owner + " has no exclusion for its own calls"
+			}
 			for _, a := range c.Allow {
 				want[key("owner", sharedrow.PackageFiles(a.Package), "forbidigo", sharedrow.OwnerPattern(c.Name))] = "capability " + c.Name + ": " + a.Package + ", which it allows, has no exclusion for its calls"
 			}

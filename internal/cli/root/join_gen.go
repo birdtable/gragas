@@ -28,6 +28,7 @@ import (
 	schemacmd "github.com/birdtable/gragas/internal/cli/cmd/schema"
 	sourcecmd "github.com/birdtable/gragas/internal/cli/cmd/source"
 	statuscmd "github.com/birdtable/gragas/internal/cli/cmd/status"
+	switchcmd "github.com/birdtable/gragas/internal/cli/cmd/switch"
 	tagscmd "github.com/birdtable/gragas/internal/cli/cmd/tags"
 	toolscmd "github.com/birdtable/gragas/internal/cli/cmd/tools"
 	upgradecmd "github.com/birdtable/gragas/internal/cli/cmd/upgrade"
@@ -66,6 +67,7 @@ func built() []builtCommand {
 		{Row: schemacmd.Row(), New: schemacmd.New},
 		{Row: sourcecmd.Row(), New: sourcecmd.New},
 		{Row: statuscmd.Row(), New: statuscmd.New},
+		{Row: switchcmd.Row(), New: switchcmd.New},
 		{Row: tagscmd.Row(), New: tagscmd.New},
 		{Row: toolscmd.Row(), New: toolscmd.New},
 		{Row: upgradecmd.Row(), New: upgradecmd.New},

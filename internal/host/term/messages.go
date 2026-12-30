@@ -6,8 +6,8 @@ import "github.com/birdtable/go-console/ui"
 // ui ships none of its own (go-console v0.5.0), so each session that draws or
 // asks is given these. It began as go-console's internal English
 // (internal/english/english.go at v0.6.0) and is gragas's to edit. The help of
-// the five flags is the root's own (internal/cli/root/commands.go), though the
-// kit registers none of them (FlagNames is empty): the root defines its own.
+// the output flags is what gragas's help shows (AddFlags); --yes is not
+// registered, and the kit still asks for its words.
 // The help command's words are cobra's, as the help goldens show them. Each
 // format verb stays where the kit's English has it, in the same order.
 func messages() ui.Messages {

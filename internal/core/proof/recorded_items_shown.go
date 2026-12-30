@@ -24,7 +24,7 @@ func shownItems() []itemRow {
 		row("redelivery-path", "consumer path", map[string]recordKey{
 			"consumer": textKey(), "path": textKey(), "key_seconds": wholeKey(), "return_seconds": wholeKey(),
 		}),
-		row("entry-list", "", map[string]recordKey{"entries": setKey()}),
+		row("entry-list", "", map[string]recordKey{"entries": setKey(), "loader_told": textKey()}),
 		row("entry-import", "entry", counts(map[string]recordKey{"entry": textKey(), "fresh": flagKey(), "loaded": flagKey()})),
 		row("planted-import", "", counts(map[string]recordKey{})),
 		row("module-list", "", map[string]recordKey{"modules": setKey()}),

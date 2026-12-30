@@ -27,11 +27,15 @@ func (h triesTo) Try(context.Context, plugin.Tool, []byte) (port.Trial, error) {
 func TestATrialsCompileOverItsTimeIsThePluginsRefusal(t *testing.T) {
 	t.Parallel()
 	compile := &plugin.LimitError{What: plugin.LimitTime, Compiling: 30 * time.Second}
-	_, why, err := tryModule(t.Context(), port.Ports{Plugins: triesTo{err: compile}}, plugintest.Bundle{})
+	var b plugintest.Bundle
+	_, err := tryModule(t.Context(), port.Ports{Plugins: triesTo{err: compile}}, &b)
+	why := b.Refused
 	if err != nil || why != compile.Error() {
 		t.Errorf("tryModule = %q, %v; want the compile's words and no error", why, err)
 	}
-	_, why, err = tryModule(t.Context(), port.Ports{Plugins: triesTo{err: &plugin.LimitError{What: plugin.LimitTime}}}, plugintest.Bundle{})
+	b = plugintest.Bundle{}
+	_, err = tryModule(t.Context(), port.Ports{Plugins: triesTo{err: &plugin.LimitError{What: plugin.LimitTime}}}, &b)
+	why = b.Refused
 	if err == nil || why != "" {
 		t.Errorf("tryModule of a call over its time = %q, %v; want an error", why, err)
 	}

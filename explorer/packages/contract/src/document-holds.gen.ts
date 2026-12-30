@@ -15,17 +15,45 @@ export const HoldsDocumentMadeOver = z.strictObject({
 });
 export type HoldsDocumentMadeOver = z.infer<typeof HoldsDocumentMadeOver>;
 
+export const HoldsDocumentHoldsReaderBy = z.strictObject({
+  no_tool: z.number().int().min(0),
+  no_check_yet: z.number().int().min(0),
+});
+export type HoldsDocumentHoldsReaderBy = z.infer<typeof HoldsDocumentHoldsReaderBy>;
+
 export const HoldsDocumentHoldsOpen = z.strictObject({
   rule: Id,
   why: Text,
 });
 export type HoldsDocumentHoldsOpen = z.infer<typeof HoldsDocumentHoldsOpen>;
 
+export const HoldsDocumentHoldsRequiredReaderBy = z.strictObject({
+  no_tool: z.number().int().min(0),
+  no_check_yet: z.number().int().min(0),
+});
+export type HoldsDocumentHoldsRequiredReaderBy = z.infer<typeof HoldsDocumentHoldsRequiredReaderBy>;
+
+export const HoldsDocumentHoldsRequired = z.strictObject({
+  can_fail: z.number().int().min(0),
+  no_check: z.number().int().min(0),
+  only_warns: z.number().int().min(0),
+  no_plugin: z.number().int().min(0),
+  not_proven: z.number().int().min(0),
+  reader: z.number().int().min(0),
+  reader_by: HoldsDocumentHoldsRequiredReaderBy.nullable().default(null),
+  not_held: z.number().int().min(0),
+  waived: z.number().int().min(0),
+  not_compared: z.number().int().min(0),
+});
+export type HoldsDocumentHoldsRequired = z.infer<typeof HoldsDocumentHoldsRequired>;
+
 export const HoldsDocumentHolds = z.strictObject({
   held: z.number().int().min(0),
   half: z.number().int().min(0),
   reader: z.number().int().min(0),
+  reader_by: HoldsDocumentHoldsReaderBy.nullable().default(null),
   open: z.array(HoldsDocumentHoldsOpen),
+  required: HoldsDocumentHoldsRequired.nullable().default(null),
 });
 export type HoldsDocumentHolds = z.infer<typeof HoldsDocumentHolds>;
 

@@ -43,7 +43,7 @@ func PlacedChanged(p port.Ports, root model.Root) bool {
 		return false
 	}
 	for _, held := range heldLock(p.Tree, root).Tools {
-		if !project.Placed(held.Path) {
+		if !project.PlacedEntry(held.Path) {
 			continue
 		}
 		if data, err := p.Tree.Read(root, held.Path); err == nil && !project.AsPlaced(data, held.Digest) {

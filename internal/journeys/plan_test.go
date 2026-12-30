@@ -66,7 +66,7 @@ func TestPlanSaysWhatAnEditAndANewReleaseWouldChange(t *testing.T) {
 	commitAll(t, dir, env)
 	pin = read(t, dir, pinPath)
 
-	write(t, dir, pinPath, strings.TrimSuffix(pin, "}\n")+`,"skip":[{"rule":"std.errors.2"}]}`+"\n")
+	write(t, dir, pinPath, strings.TrimSuffix(pin, "}\n")+`,"skip":[{"rule":"std.errors.2","reason":"r"}]}`+"\n")
 	ends(t, "an edit of the pin", run(t, dir, env, "plan"), 0,
 		"Loosen (1)", "std.errors.2 (must, active): now left out")
 	planned = planRules(t, run(t, dir, env, "plan", "--json").stdout)

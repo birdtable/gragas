@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -42,7 +43,8 @@ func switchWorld(t *testing.T, pinned, renamed string, target bool) (w *porttest
 	w = porttest.NewWorld(t)
 	readStandIns(w)
 	w.SeedAssets(realContractSchemas(t))
-	bundle := standIn(t)
+	w.SeedSchemas("v3/document-changelog.schema.json", "v3/history.schema.json")
+	bundle := withThePart(t, standIn(t))
 	fromTag, _ := parentRelease(bundle)
 	if renamed != "" {
 		bundle = strings.Replace(bundle, `"name": "fixture-parent"`, `"name": "`+renamed+`"`, 1)
@@ -51,6 +53,8 @@ func switchWorld(t *testing.T, pinned, renamed string, target bool) (w *porttest
 	fromHash, toHash = sumOf(t, switchFrom, fromTag), sumOf(t, switchTarget, toTag)
 	w.SeedRelease(switchFrom, "v0.9.0", fromTag)
 	w.SeedRelease(switchTarget, "v0.9.0", toTag)
+	w.CommitTip(switchTarget, "withdrawn.json", jsonLine(noneOut))
+	w.Instant(time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC))
 	w.Seed(releasesCache, nil)
 	held := map[string]string{switchFrom: fromHash}
 	if target {
@@ -95,7 +99,7 @@ func switchTo(t *testing.T, w *porttest.World, p port.Ports, target, hash string
 	t.Helper()
 	ask := coreapi.SwitchAsk{Start: switchRepo, PinFile: pinFile, Rulebook: target, Source: switchTarget, Version: "0.9.0", ContentHash: hash,
 		Project: coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}}}
-	_, r, err := coreapi.Switch(t.Context(), p, model.ChangeAsk{Command: "switch"}, ask)
+	_, r, err := coreapi.Switch(t.Context(), p, model.ChangeAsk{Command: "switch", Who: testWho}, ask)
 	return r, err
 }
 
@@ -134,23 +138,34 @@ func TestASwitchHoldsEachReleaseToTheRulebookItNames(t *testing.T) {
 	}
 }
 
-// TestASwitchFetchesNothing: a switch reads the target from the cache
-// alone, even given a releases cache that would fetch: a target the cache
-// does not hold ends the plan not ready, naming the release, and the remote
-// is asked for no fetch, since a fetch writes the cache. (A pinned release
-// the cache lacks stops the project's load before.) Risk: a plan that
-// writes, fetching a release no one said yes to.
-func TestASwitchFetchesNothing(t *testing.T) {
+// TestASwitchFetchesItsTargetIntoTheCacheAlone: a switch asks the medium for the
+// target once and for no other release, whether it is planned or refused over
+// its content hash, and the project is as it was. Risk: a plan that writes the
+// project, or a release left that is fetched anew under another copy's sum.
+func TestASwitchFetchesItsTargetIntoTheCacheAlone(t *testing.T) {
 	t.Parallel()
-	w, _, toHash := switchWorld(t, "fixture-parent", "globex", false)
-	n := 0
-	p := w.Ports()
-	p.Medium = fetchCount{Medium: p.Medium, n: &n}
-	r, err := switchTo(t, w, p, "globex", toHash)
-	if r != nil || err == nil || !strings.Contains(err.Error(), "is not in the releases cache") || !strings.Contains(err.Error(), "release 0.9.0 of globex") {
-		t.Fatalf("got %+v, %v; want not ready, naming the release the cache does not hold", r, err)
-	}
-	if n != 0 {
-		t.Errorf("the switch asked for %d fetches, want none", n)
+	w, fromHash, toHash := switchWorld(t, "fixture-parent", "globex", false)
+	for _, c := range []struct{ name, hash, says string }{
+		{"another copy's hash", fromHash, "release 0.9.0 of globex: refused (hash-mismatch)"},
+		{"its own hash", toHash, ""},
+	} {
+		n := 0
+		p := w.Ports()
+		p.Medium = fetchCount{Medium: p.Medium, n: &n}
+		pin, _ := w.File(switchRepo, pinFile)
+		lock, _ := w.File(switchRepo, lockPath)
+		r, err := switchTo(t, w, p, "globex", c.hash)
+		if err != nil || (r == nil) != (c.says == "") || !strings.Contains(said(r), c.says) {
+			t.Fatalf("%s: got %s, %v; want %q", c.name, said(r), err, c.says)
+		}
+		if n != 1 {
+			t.Errorf("%s: the switch asked for %d fetches, want the target's alone", c.name, n)
+		}
+		if now, _ := w.File(switchRepo, pinFile); now != pin {
+			t.Errorf("%s: the pin is now\n%s", c.name, now)
+		}
+		if now, _ := w.File(switchRepo, lockPath); now != lock {
+			t.Errorf("%s: the lock is now\n%s", c.name, now)
+		}
 	}
 }

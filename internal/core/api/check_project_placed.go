@@ -34,6 +34,9 @@ type placedCheck struct {
 	ask    ProjectAsk
 	from   toPlace
 	out    model.ProjectCheck
+	// rootLock is the lock of the repository's root, read the first time above
+	// meets a config there
+	rootLock *model.LockRecord
 	// read is the release the check read and verified, nil where the book was
 	// read from source files
 	read *pinnedRelease
@@ -48,6 +51,8 @@ type placedCheck struct {
 	sources []audit.Source
 	// units are the project's packages, each with what it declares.
 	units []unit
+	// modules reads the project's module, for a place filled as imports.
+	modules func(string) (string, error)
 	// in is what the placed files are built from.
 	in projectBooked
 	// bare is filled with the second build of each built file.
@@ -140,7 +145,9 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 			c.unheld, pinned = toolsWithPlaces(read.book), nil
 		}
 		c.in = projectBooked{release: read.held, book: read.book, units: c.units, pinned: pinned, held: rec.Tools,
-			leftOut: pinLeftOut(read.book, c.l.Folder, c.l.Pin.Skips, dateOf(c.ask.Today))}
+			leftOut: pinLeftOut(read.book, c.l.Folder, c.l.Pin.Take, c.l.Pin.Skips, dateOf(c.ask.Today)),
+			levels:  c.l.Pin.Levels, day: dateOf(c.ask.Today),
+			checkers: checkerSiteOf(l, *read, nil)}
 	}
 	if err != nil {
 		c.notHeldToRelease(err, kept, "the placed files were not held to release "+l.Pin.Version+": "+err.Error())
@@ -184,6 +191,7 @@ func (c *placedCheck) eachTool(ctx context.Context, repo fs.FS) (looked bool, ha
 		}
 		if !c.off[tool] {
 			c.second(repo, tool)
+			c.above(repo, tool)
 		}
 	}
 	// a tool built to no file has no line that runs it
@@ -252,15 +260,21 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 			return false, notHeld(err)
 		}
 		c.failedBy(tool, "the files placed for "+tool+" were not held to the project's own settings: "+why, err, nil)
+		if n, ok := errors.AsType[*nearerPackageError](err); ok {
+			c.nearerPackage(n)
+		}
 		return false, notHeld(err)
 	}
-	c.built[tool] = built.files
+	// the file at the root is one of the tool's placed files from here on
+	placed := built.all()
+	c.built[tool] = placed
 	if built.off[tool] {
 		c.off[tool] = true
 	}
 	c.lines[tool] = built.lines[tool]
 	c.ruled[tool] = built.ruled[tool]
 	c.unshown(tool)
+	c.runShown(tool, built.shown, built.undone[tool])
 	c.keepBare(tool, own, one, built.files)
 	for _, line := range built.lacking {
 		c.leftOut(line)
@@ -268,9 +282,9 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 	// keeps is whether the project keeps a file of its own for the tool: then
 	// compare is asked, equal bytes or not, since a line may be in no placed
 	// file, or one the plugin could not read.
-	configs, all := c.linterConfigs(tool, built.files)
+	configs, all := c.linterConfigs(tool, placed)
 	keeps := len(filesOf(configs)) > 0
-	for _, f := range built.files {
+	for _, f := range placed {
 		c.bytes(f)
 		keeps = keeps || f.Own != ""
 	}

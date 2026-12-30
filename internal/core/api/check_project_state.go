@@ -230,6 +230,10 @@ func whyNoList(err error, names *format.Names) string {
 			return refused + said
 		}
 	}
+	// fixed words, which hold no name
+	if errors.Is(err, port.ErrNotFetched) {
+		return unread + ", and this machine has none"
+	}
 	if newer, is := errors.AsType[*release.NotReady](err); is {
 		if said, whole := newer.NewerList(); whole {
 			return unread + ": " + said

@@ -63,7 +63,7 @@ func TestInitAndUpgradeWriteTheRecordOfWeakerLines(t *testing.T) {
 	inProject := func(root model.Root) canon.Value { return canon.Object{"at": canon.String(string(root) + "/x")} }
 	warnRow := `{"file":"` + ownAt + `","folder":"","format":1,"kind":"weaker-value","rule":"base.errors.9","theirs":"\"warn\"","tool":"standin"}` + "\n"
 	for _, command := range []string{"init", "upgrade"} {
-		skipped := strings.Replace(upPin("1.0.0"), "{", `{"skip":[{"rule":"base.errors.9"}],`, 1)
+		skipped := strings.Replace(upPin("1.0.0"), "{", `{"skip":[{"rule":"base.errors.9","reason":"r"}],`, 1)
 		for name, c := range map[string]struct {
 			own     string
 			record  *string
@@ -123,7 +123,7 @@ func TestInitAndUpgradeWriteTheRecordOfWeakerLines(t *testing.T) {
 		t.Parallel()
 		got := placersKeeping(func(ch *coreapi.Change) {
 			for _, open := range ch.OpenLines() {
-				if err := ch.Keep(open, "", "", ""); err != nil {
+				if err := ch.Keep(open, "", "r", ""); err != nil {
 					t.Errorf("keep: %v", err)
 				}
 			}

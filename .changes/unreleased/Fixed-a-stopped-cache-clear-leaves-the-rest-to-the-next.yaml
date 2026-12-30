@@ -1,0 +1,6 @@
+kind: Fixed
+body: >-
+    `gragas cache clear` removes what an earlier clear left when it was
+    stopped inside the removal of a run. The old copies of that run stayed on
+    disk until another run was old enough to be cleared.
+time: 2026-12-30T21:20:00Z

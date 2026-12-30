@@ -17,10 +17,10 @@ func TestARuleCalledWeakerOrUnjudgedIsNotHeld(t *testing.T) {
 	}{
 		"nothing":                    {Result{}, ""},
 		"another rule":               {Result{Findings: []Finding{other}}, ""},
-		"a weaker setting":           {Result{Findings: []Finding{mine}}, whyNotHeld},
+		"a weaker setting":           {Result{Findings: []Finding{mine}}, WhyNotHeld},
 		"an unjudged setting":        {Result{Unjudged: []Finding{mine}}, whyNotJudged},
 		"a waived exception":         {Result{Exempt: []Exempt{{mine, "2099-01-01"}}}, "waived until 2099-01-01"},
-		"weaker beside a waived":     {Result{Findings: []Finding{mine}, Exempt: []Exempt{{mine, "2099-01-01"}}}, whyNotHeld},
+		"weaker beside a waived":     {Result{Findings: []Finding{mine}, Exempt: []Exempt{{mine, "2099-01-01"}}}, WhyNotHeld},
 		"another's waived exception": {Result{Exempt: []Exempt{{other, "2099-01-01"}}}, ""},
 	} {
 		if got := judgedRow(Input{}, Source{}, b, rowRead{}, saidCounts{}, &c.said).Why; got != c.want {

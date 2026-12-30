@@ -22,6 +22,17 @@ type unit struct {
 	// files are the files of the folder that no deeper unit holds, from the
 	// repository's root: nil where none were listed.
 	files []string
+	// root is the project's folder, which the globs of rules are counted from
+	// (project.InFolder).
+	root string
+}
+
+// takenUnits are projectUnits under the pin's take (underTake): what a command
+// asks that judges a project by its units. check takes the two apart, for its
+// merge base.
+func takenUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loaded, ask ProjectAsk, imp project.Implications) ([]unit, int, project.Nested, error) {
+	units, walked, nested, err := projectUnits(ctx, p, repo, l, ask, imp)
+	return underTake(units, l), walked, nested, err
 }
 
 // projectUnits are the project's units, the pin's folder first, then the
@@ -40,7 +51,7 @@ type unit struct {
 func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loaded, ask ProjectAsk, imp project.Implications) ([]unit, int, project.Nested, error) {
 	names := project.Names(ask.Files)
 	if names.Manifest == "" {
-		return []unit{{dir: l.Folder, scope: project.ScopeFrom(l.Pin.Tags).Implying(imp)}}, 0, project.Nested{}, nil
+		return []unit{{dir: l.Folder, root: l.Folder, scope: project.ScopeFrom(l.Pin.Tags).Implying(imp)}}, 0, project.Nested{}, nil
 	}
 	dirs, paths, nested, walked, err := manifestDirs(ctx, p, repo, l, names.Manifest, ask)
 	if err != nil {
@@ -59,7 +70,7 @@ func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 			}
 			return nil, 0, nested, err
 		}
-		out = append(out, unit{dir: dir, scope: s.Implying(imp), files: []string{}})
+		out = append(out, unit{dir: dir, root: l.Folder, scope: s.Implying(imp), files: []string{}})
 	}
 	for _, f := range paths {
 		if i := deepestUnit(out, f); i >= 0 && !nested.Holds(path.Dir(f)) {

@@ -108,3 +108,6 @@ func OnList(t *Tree, reached func(walk int, entry string)) {
 
 // ErrNotFolder is what List's *fs.PathError holds for a path through a file.
 var ErrNotFolder = errNotFolder
+
+// PastNoRun is pastNoRun, what a Forget of no run says past there being none.
+func PastNoRun(err error) error { return pastNoRun(err) }

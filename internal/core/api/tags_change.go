@@ -58,6 +58,7 @@ func TagsProject(ctx context.Context, p port.Ports, ask model.ChangeAsk, at Plac
 	placedToo := first.partsAreOther && first.l.Pin.Version != ""
 	if placedToo {
 		scope = append(scope, placeScope(folder), path.Join(folder, at.Project.Files.Lock))
+		scope = append(scope, rootScope(p.Tree, first.l.Root, folder, at.Project.Files.Lock)...)
 	}
 	run := &tagRun{p: p, ask: ask, at: at, mask: mask, who: who, placedToo: placedToo}
 	spec := Spec{

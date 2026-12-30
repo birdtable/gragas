@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+while [ $# -gt 1 ]; do
+  if [ "$1" = -o ]; then out=$2; fi
+  shift
+done
+printf stand-in >"$out"

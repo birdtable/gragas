@@ -9,8 +9,8 @@ import (
 
 // Standings is what a release and a pin's own lines say of each active and
 // trial rule, with no run of any tool: the four things --since compares.
-// leftOut and differences are the pin's, parts the parts it takes.
-func Standings(rules []model.Rule, parts []string, leftOut func(model.RuleID) bool, differences func(model.RuleID) []model.RuleDifference) map[model.RuleID]model.RuleStanding {
+// take, leftOut and differences are the pin's, parts the parts it takes.
+func Standings(rules []model.Rule, parts []string, take []model.Take, leftOut func(model.RuleID) bool, differences func(model.RuleID) []model.RuleDifference) map[model.RuleID]model.RuleStanding {
 	out := map[model.RuleID]model.RuleStanding{}
 	for _, r := range rules {
 		if r.Status != model.Active && r.Status != model.Trial {
@@ -21,12 +21,18 @@ func Standings(rules []model.Rule, parts []string, leftOut func(model.RuleID) bo
 		switch {
 		case leftOut(r.ID):
 			s.Taken = model.TakenLeftOut
-		case !slices.Contains(parts, part):
+		case !slices.Contains(parts, part), !takes(take, r):
 			s.Taken = model.TakenNot
 		}
 		out[r.ID] = s
 	}
 	return out
+}
+
+// takes says whether take, the pin's lines, takes r somewhere: all rules do
+// where there are none.
+func takes(take []model.Take, r model.Rule) bool {
+	return len(take) == 0 || slices.ContainsFunc(take, func(k model.Take) bool { return LineNames(r, k.Rule, k.Subject) })
 }
 
 // Since is the rows of the rules that stand otherwise now than at the ref, the

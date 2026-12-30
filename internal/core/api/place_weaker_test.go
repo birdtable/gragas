@@ -180,7 +180,7 @@ func TestAKeptRuleIsLeftOutOfTheSameBuildAndASkippedOneIsCovered(t *testing.T) {
 			keeps := placersKeeping(func(ch *coreapi.Change) {
 				if open := ch.OpenLines(); len(open) != 1 {
 					t.Errorf("asked about %+v", open)
-				} else if err := ch.Keep(open[0], "", "", ""); err != nil {
+				} else if err := ch.Keep(open[0], "", "r", ""); err != nil {
 					t.Errorf("keep: %v", err)
 				}
 			})
@@ -189,7 +189,7 @@ func TestAKeptRuleIsLeftOutOfTheSameBuildAndASkippedOneIsCovered(t *testing.T) {
 			if len(left) != 1 || left[0].Rule != rule || !strings.Contains(pin, rule) {
 				t.Errorf("%s %s: the build leaves out %+v, and the pin holds %s", got.word, got.why, left, pin)
 			}
-			skipped := strings.Replace(upPin("1.0.0"), "{", `{"skip":[{"rule":"`+rule+`"}],`, 1)
+			skipped := strings.Replace(upPin("1.0.0"), "{", `{"skip":[{"rule":"`+rule+`","reason":"r"}],`, 1)
 			again := placers()[command](t, map[string]string{ownAt: ownThree, ".gragas/pin.json": skipped}, comparingBound)
 			covered := slices.ContainsFunc(again.plan.Sections, func(s model.Section) bool {
 				return s.Title == "Your lines the pin's skip covers" && strings.Contains(strings.Join(s.Lines, "\n"), rule)

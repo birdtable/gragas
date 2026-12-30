@@ -125,7 +125,7 @@ func (s *weakerSeen) take(lines []project.WeakerLine, at int, open bool) {
 // that was seen whole, or with their file. A record that does not read is left,
 // and check says why. What would not read back is not written, and unmade says
 // why.
-func (s *weakerSeen) weakerRecordWrite(tree port.Tree, root model.Root, folder string) (t model.Target, c model.Change, in model.Input, ok bool, unmade []model.Section) {
+func (s *weakerSeen) weakerRecordWrite(tree port.Tree, root model.Root, folder string, say func(string) string) (t model.Target, c model.Change, in model.Input, ok bool, unmade []model.Section) {
 	none := func() (model.Target, model.Change, model.Input, bool, []model.Section) {
 		return model.Target{}, model.Change{}, model.Input{}, false, nil
 	}
@@ -156,7 +156,7 @@ func (s *weakerSeen) weakerRecordWrite(tree port.Tree, root model.Root, folder s
 	}
 	bytes, err := recordBytes(file, next)
 	if err != nil {
-		return model.Target{}, model.Change{}, model.Input{}, false, []model.Section{{Title: unwrittenTitle, Lines: []string{err.Error()}}}
+		return model.Target{}, model.Change{}, model.Input{}, false, []model.Section{{Title: unwrittenTitle, Lines: []string{say(err.Error())}}}
 	}
 	t.Path, t.Data, in.Path = file, bytes, file
 	c = model.Change{Entity: "file:" + file, Field: "content", After: recordSaid(there, added, news, gone, comments)}

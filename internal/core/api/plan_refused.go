@@ -58,9 +58,6 @@ func (w wayOn) refusal(word model.Word, msg string) (*model.Refusal, bool, error
 // the release that could not be read, and whether it is advice, as the stop
 // says.
 func refusedNext(err error) (next string, advice bool) {
-	if stop, ok := errors.AsType[*switchStop](err); ok {
-		return stop.hint, stop.advice
-	}
 	if stop, ok := errors.AsType[*upgradeStop](err); ok {
 		return stop.hint, stop.advice
 	}

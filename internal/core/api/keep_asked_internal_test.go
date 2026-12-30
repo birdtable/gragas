@@ -86,7 +86,7 @@ func TestKeepingALineLeavesARuleThePinSkipsAsItIs(t *testing.T) {
 		line:     project.WeakLine{Rules: []model.RuleID{"a", "b"}},
 		standing: []model.Skip{{Rule: "a", Reason: "split next", Until: "2027-03-01", Owner: "web-team"}},
 	}
-	if err := c.Keep(line, "", "", ""); err != nil {
+	if err := c.Keep(line, "", "r", ""); err != nil {
 		t.Fatalf("keep: %v", err)
 	}
 	if got := c.question.added; len(got) != 1 || got[0].Rule != "b" {
@@ -101,8 +101,8 @@ func TestTheSkipsAnsweredForAreLeftOutOfThePlansBuild(t *testing.T) {
 	book := model.Book{Rules: []model.Rule{{ID: "a"}, {ID: "b"}, {ID: "c"}}}
 	pinned := []model.Skip{{Rule: "c"}, {Rule: "a", In: []string{"web"}}}
 	o := ownSettings{folder: "app", keep: &keeping{today: "2027-01-01", added: []model.Skip{{Rule: "b"}, {Rule: "a", In: []string{"api"}}}}}
-	got := o.withKept(book, pinLeftOut(book, "app", pinned, "2027-01-01"))
-	want := pinLeftOut(book, "app", slices.Concat(pinned, o.keep.added), "2027-01-01")
+	got := o.withKept(book, pinLeftOut(book, "app", nil, pinned, "2027-01-01"))
+	want := pinLeftOut(book, "app", nil, slices.Concat(pinned, o.keep.added), "2027-01-01")
 	if !reflect.DeepEqual(got, want) || len(got) != 4 {
 		t.Errorf("the build leaves out %+v, and a check of the written pin %+v", got, want)
 	}
@@ -125,7 +125,7 @@ func TestTheRulesOfOneLineAreAskedTogetherAndAKeptRuleIsNotAskedAgain(t *testing
 		t.Fatalf("asked about %+v", k.open)
 	}
 	c := &Change{question: k}
-	if err := c.Keep(k.open[0], "", "", ""); err != nil {
+	if err := c.Keep(k.open[0], "", "r", ""); err != nil {
 		t.Fatalf("keep: %v", err)
 	}
 	if line, open := c.StillOpen(k.open[1]); open {

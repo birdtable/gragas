@@ -121,6 +121,8 @@ func (manifestsRead) Read(_ model.Root, file string) ([]model.Dependency, error)
 	return []model.Dependency{{Name: "swr"}}, nil
 }
 
+func (manifestsRead) Module(model.Root, string) (string, error) { return "", nil }
+
 func (manifestsRead) Requires(string, []byte) (model.DependencyManifest, bool, error) {
 	return model.DependencyManifest{}, false, nil
 }

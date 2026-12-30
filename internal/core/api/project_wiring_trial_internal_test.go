@@ -70,3 +70,28 @@ func TestNoInstallLineComesOfARefusedRelease(t *testing.T) {
 		t.Errorf("printed %+v", out.Lines)
 	}
 }
+
+// TestAMoveOfThePartsAsksForNoToolOnTrialAgain: after a move of the parts, a
+// tool on rules on trial alone gets its install line only where the old parts
+// had no rule of it.
+//
+// Risk: init asks again for a tool the old parts set up, or passes over one
+// the new parts bring.
+func TestAMoveOfThePartsAsksForNoToolOnTrialAgain(t *testing.T) {
+	t.Parallel()
+	on := func(part, tool string, status model.Status) model.Rule {
+		return model.Rule{ID: model.RuleID(part + "." + tool + ".1"), Status: status, Bindings: []model.Binding{{Tool: tool, Severity: model.SeverityError}}}
+	}
+	book := model.Book{Rules: []model.Rule{
+		on("code", "tried", model.Trial), on("code", "forced", model.Active),
+		on("go", "tried", model.Trial), on("go", "forced", model.Trial), on("go", "new", model.Trial),
+	}}
+	form := ProjectInit{Parts: []string{"code", "go"}}
+	if got := form.trialToolsToWire(book); !slices.Equal(got, []string{"new", "tried"}) {
+		t.Errorf("with no move: %q", got)
+	}
+	form.moved = &model.Pin{Tags: []string{"part:code"}}
+	if got := form.trialToolsToWire(book); !slices.Equal(got, []string{"new"}) {
+		t.Errorf("after the move from code: %q", got)
+	}
+}

@@ -162,16 +162,24 @@ func TestAReviewWrittenByHandIsHeldToo(t *testing.T) {
 	}
 }
 
+// builtAs builds no-loops as code: in the checkout's folder and in the folder
+// --checkers holds.
+func builtAs(t *testing.T, dir, built, code string) {
+	t.Helper()
+	writeIn(t, dir, "checkers/no-loops/index.js", code)
+	writeIn(t, built, "no-loops/index.js", code)
+}
+
 // TestAReviewCountsForItsBytesAlone: one byte changed after the review, and the
 // release is refused.
 // Risk: a review that covers files nobody read.
 func TestAReviewCountsForItsBytesAlone(t *testing.T) {
 	t.Parallel()
-	_, built, run := reviewBook(t)
+	dir, built, run := reviewBook(t)
 	if code, said := run("release", "review", "no-loops", "--checkers", built, "--reviewer", "ann", "--apply"); code != 0 {
 		t.Fatalf("gragas release review: exit %d\n%s", code, said)
 	}
-	writeIn(t, built, "no-loops/index.js", strings.Replace(noLoopsCode, "[", "(", 1))
+	builtAs(t, dir, built, strings.Replace(noLoopsCode, "[", "(", 1))
 	if ok, said := released(t, built, run); ok || !strings.Contains(said, "no review") {
 		t.Errorf("released %v after a change, want it refused for want of a review\n%s", ok, said)
 	}
@@ -289,7 +297,7 @@ func TestTheReviewsPlanCoversTheBytesRead(t *testing.T) {
 	dir, built, run := reviewBook(t)
 	var plans []string
 	for _, code := range []string{noLoopsCode, strings.Replace(noLoopsCode, "[", "(", 1)} {
-		writeIn(t, built, "no-loops/index.js", code)
+		builtAs(t, dir, built, code)
 		if code, said := run("release", "review", "no-loops", "--checkers", built, "--reviewer", "ann", "--apply"); code != 0 {
 			t.Fatalf("gragas release review: exit %d\n%s", code, said)
 		}

@@ -113,3 +113,48 @@ func TestJudgeHoldsInstalledAtToItsFeature(t *testing.T) {
 		}
 	}
 }
+
+// TestJudgeHoldsInstalledLinkAndVersionEndsAt: each is held with its feature and
+// beside installed_at alone, the link is one fixed path, and the end is one
+// character that no version or path holds.
+//
+// Risk: a link that leads out of the project is named, or a version is cut where
+// it goes on. Planted: a member taken without its feature, any character taken.
+func TestJudgeHoldsInstalledLinkAndVersionEndsAt(t *testing.T) {
+	t.Parallel()
+	type row struct {
+		name      string
+		link, end *string
+		needs     []string
+		at        []string
+		refusal   string
+	}
+	both := []string{plugin.FeatureInstalledAt, plugin.FeatureInstalledLink, plugin.FeatureVersionEndsAt}
+	s := func(v string) *string { return &v }
+	rows := []row{
+		{"both members", s("node_modules/@scope/lintel"), s("_"), both, many(1), ""},
+		{"no feature for the link", s("node_modules/lintel"), nil, both[:1], many(1), "/installed_link"},
+		{"the link's feature alone", nil, nil, both[:2], many(1), "/needs/1"},
+		{"no feature for the end", nil, s("_"), both[:1], many(1), "/version_ends_at"},
+		{"the end's feature alone", nil, nil, []string{plugin.FeatureInstalledAt, plugin.FeatureVersionEndsAt}, many(1), "/needs/1"},
+		{"a link and no installed_at", s("node_modules/lintel"), nil, both[1:2], nil, "beside installed_at"},
+		{"an end and no installed_at", nil, s("_"), both[2:], nil, "beside installed_at"},
+	}
+	for _, link := range []string{"", "/a", "../a", "a/..", "a/./b", "a//b", "a/", "a" + `\` + "b", "c:a", "a/{version}", "a/*", "a\x1b[2J", strings.Repeat("a", 257)} {
+		rows = append(rows, row{"link " + plugin.Shown(link), s(link), nil, both[:2], many(1), "/installed_link"})
+	}
+	for _, end := range []string{"", "a", "Z", "0", ".", "-", "+", "/", `\`, ":", "__", "\x1b", "\u200b"} {
+		rows = append(rows, row{"end " + plugin.Shown(end), nil, s(end), []string{plugin.FeatureInstalledAt, plugin.FeatureVersionEndsAt}, many(1), "/version_ends_at"})
+	}
+	for _, c := range rows {
+		m := extending()
+		m.InstalledLink, m.VersionEndsAt, m.Needs, m.InstalledAt = c.link, c.end, c.needs, c.at
+		err := plugins.Judge(m)
+		if (err == nil) != (c.refusal == "") || err != nil && !strings.Contains(err.Error(), c.refusal) {
+			t.Errorf("%s: %v, want a refusal holding %q", c.name, err, c.refusal)
+		}
+		if err != nil && strings.Contains(err.Error(), "\x1b") {
+			t.Errorf("%s: the refusal holds the control character as it is", c.name)
+		}
+	}
+}

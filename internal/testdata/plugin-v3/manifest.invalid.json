@@ -53,5 +53,11 @@
   {"name": "an installed_at given twice", "patch": [{"op": "replace", "path": "/1/installed_at/0", "value": "vendor/{version}/vet-a"}], "problem": "are equal"},
   {"name": "an installed_at with no path", "patch": [{"op": "replace", "path": "/1/installed_at", "value": []}], "problem": "should be non-empty"},
   {"name": "an installed_at past 16 paths", "patch": [{"op": "replace", "path": "/1/installed_at", "value": ["v0/{version}","v1/{version}","v2/{version}","v3/{version}","v4/{version}","v5/{version}","v6/{version}","v7/{version}","v8/{version}","v9/{version}","v10/{version}","v11/{version}","v12/{version}","v13/{version}","v14/{version}","v15/{version}","v16/{version}"]}], "problem": "maxItems: got 17, want 16"},
+  {"name": "an installed_link that leaves the project", "patch": [{"op": "add", "path": "/1/installed_link", "value": "../vet-a"}], "problem": "does not match"},
+  {"name": "an installed_link that is absolute", "patch": [{"op": "add", "path": "/1/installed_link", "value": "/opt/vet-a"}], "problem": "does not match"},
+  {"name": "an installed_link with a version", "patch": [{"op": "add", "path": "/1/installed_link", "value": "lib/vet-a-{version}"}], "problem": "does not match"},
+  {"name": "a version_ends_at that is a letter", "patch": [{"op": "add", "path": "/1/version_ends_at", "value": "a"}], "problem": "does not match"},
+  {"name": "a version_ends_at that is a dot", "patch": [{"op": "add", "path": "/1/version_ends_at", "value": "."}], "problem": "does not match"},
+  {"name": "a version_ends_at of two characters", "patch": [{"op": "add", "path": "/1/version_ends_at", "value": "__"}], "problem": "maxLength"},
   {"name": "a kind that is not one", "patch": [{"op": "replace", "path": "/3/kind", "value": "agent"}], "problem": "value must be"}
 ]

@@ -1,15 +1,13 @@
 package internal
 
 import (
-	"fmt"
-	"io/fs"
 	"os"
-	"path"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/birdtable/gragas/internal/dev/gate"
 )
 
 // The two parsers of input the engine did not write, each with its one
@@ -84,45 +82,9 @@ func TestALibraryNobodyImportsFails(t *testing.T) {
 	fires(t, importedByOne(w, "github.com/yuin/goldmark", "internal/markdown"), "imported by no package")
 }
 
-var fuzzFunc = regexp.MustCompile(`(?m)^func (Fuzz\w+)\(`)
-
-// fuzzTargets is tests.generated.1 over a tree: every fuzz target of a test
-// file has a folder of checked-in seeds at testdata/fuzz/<name> beside it
-// with at least one seed in it. It returns the targets it found and what is
-// wrong with them.
-func fuzzTargets(fsys fs.FS) (found, problems []string) {
-	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() && p != "." && (strings.HasPrefix(d.Name(), ".") || d.Name() == "testdata" || d.Name() == "node_modules") {
-			return fs.SkipDir
-		}
-		if d.IsDir() || !strings.HasSuffix(p, "_test.go") {
-			return nil
-		}
-		data, err := fs.ReadFile(fsys, p)
-		if err != nil {
-			return fmt.Errorf("%s: %w", p, err)
-		}
-		for _, m := range fuzzFunc.FindAllStringSubmatch(string(data), -1) {
-			found = append(found, path.Dir(p)+"."+m[1])
-			seeds, _ := fs.ReadDir(fsys, path.Join(path.Dir(p), "testdata", "fuzz", m[1]))
-			if len(seeds) == 0 {
-				problems = append(problems, path.Dir(p)+": "+m[1]+" has no checked-in seeds in testdata/fuzz/"+m[1])
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		problems = append(problems, err.Error())
-	}
-	return found, problems
-}
-
 func TestEveryFuzzTargetHasCheckedInSeeds(t *testing.T) {
 	t.Parallel()
-	found, problems := fuzzTargets(os.DirFS(root))
+	found, problems := gate.FuzzTargets(os.DirFS(root))
 	if len(problems) > 0 {
 		t.Errorf("%q", problems)
 	}
@@ -142,7 +104,7 @@ func TestAFuzzTargetWithNoSeedsFails(t *testing.T) {
 		"internal/q/testdata/fuzz/FuzzQ/a-seed":    {Data: []byte("go test fuzz v1\n[]byte(\"\")\n")},
 		"internal/q/testdata/fuzz/FuzzOther/other": {Data: []byte("x")},
 	}
-	found, problems := fuzzTargets(fsys)
+	found, problems := gate.FuzzTargets(fsys)
 	if len(found) != 2 {
 		t.Fatalf("found %q, want both targets", found)
 	}

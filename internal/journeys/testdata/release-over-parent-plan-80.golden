@@ -1,0 +1,110 @@
+$ gragas release --releases <repo>/second --checkers <repo>/checkers
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+version
+  1.2.0, a first release
+
+changelog
+  base.errors.1: A new rule is added.
+  base.errors.2: A new rule is on trial, and this release has no plugin for one
+  of its tools.
+  base.naming.1: A new rule is added.
+  base.naming.2: A new rule is added.
+  base.targets.1: A new rule is added.
+  base.targets.2: A new rule is added.
+  go.errors.1: A new rule is added.
+  go.errors.2: A new rule is added.
+  go.errors.3: A new rule is on trial, and this release has no plugin for one of
+  its tools.
+  go.errs.1: A new rule is added.
+  go.layout.1: A new rule is added.
+  go.layout.2: A new rule is added.
+  go.layout.3: A new rule is added.
+  web.forms.1: A new rule is added.
+  web.forms.2: A new rule is added.
+  web.forms.3: A new rule is added.
+  preset: container-lint container one-process: The preset gains an entry.
+  preset: golangci-lint config errorlint: The preset gains an entry.
+  preset: golangci-lint config nilerr: The preset gains an entry.
+  preset: golangci-lint config revive.var-naming: The preset gains an entry.
+  preset: golangci-lint config unused: The preset gains an entry.
+  preset: golangci-lint config wrapcheck: The preset gains an entry.
+  preset: golangci-lint dependency depguard: The preset gains an entry.
+  preset: golangci-lint source staticcheck.SA4006: The preset gains an entry.
+  preset: iac-lint iac tagged: The preset gains an entry.
+  preset: message-lint commit subject-length: The preset gains an entry.
+  preset: package-lint package licence-listed: The preset gains an entry.
+  preset: registry-lint telemetry-registry named: The preset gains an entry.
+  preset: spec-lint api-spec documented: The preset gains an entry.
+  preset: sqlfluff migration one-change: The preset gains an entry.
+  preset: stylelint source field-label: The preset gains an entry.
+  preset: workflow-lint workflow pinned-actions: The preset gains an entry.
+  checker code: wrapcheck-plugin: A checker is added.
+
+proof
+  18 cells
+  fail: 1
+  not run: 13
+  pass: 3
+  reviewed: 1
+  rules-held: 0.8462
+  entries-explained: 1
+  proof-pass-rate: 0.75
+  completeness: 0.2727
+  review-currency: 1
+  attention-size: 12
+  days-to-active-median: 1
+
+chain
+  fixture-parent, then fixture-base
+  entries by fixture-parent: 1 set
+  entries by fixture-base: 18 set, 1 changed
+  rules-held: 0.7647
+  entries-explained: 1
+  proof-pass-rate: 0.75
+  completeness: the parent's release holds no history
+  review-currency: 1
+  attention-size: the parent's release holds no history
+  days-to-active-median: the parent's release holds no history
+
+owner inputs
+  checkers/wrapcheck-plugin/ from
+  <repo>/checkers/wrapcheck-plugin
+  at t2:<sum>
+
+folder
+  <repo>/second/1.2.0,
+  36 files
+  the names check did not run: no names list was given; set the names-file key
+  or GRAGAS_NAMES_FILE
+
+records
+  rulebook.json: version 1.2.0 and the tested set
+  history.jsonl: appends one entry (release)
+  written as files: gragas makes no commit
+
+fingerprint
+  t2:<sum>
+
+told
+  base.errors.1 ships a binding of golangci-lint with no proof
+  base.errors.2 ships a binding of golangci-lint with no proof
+  base.naming.1 ships a binding of golangci-lint with no proof
+  base.targets.1 ships a binding of sqlfluff with no proof
+  base.targets.1 ships a binding of workflow-lint with no proof
+  and 13 more without a proof: gragas coverage lists every rule's standing,
+  gragas check what it finds
+  the release names no source for its parent fixture-parent: the one
+  rulebook.json gives is no https:// or ssh:// address and is left out, and
+  others need an address to fetch it
+This was a dry run and nothing was changed. Add --apply to make these changes.
+
+  declined   nothing was changed
+    gragas release --checkers
+<repo>/checkers
+--releases
+<repo>/second
+--apply
+--- stderr

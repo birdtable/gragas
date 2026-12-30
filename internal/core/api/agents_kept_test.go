@@ -61,8 +61,8 @@ func TestTheSkipsAnsweredForAreLeftOutOfTheAgentFilesBuild(t *testing.T) {
 		return answersLoaded(t, w)
 	}
 	base := strings.Replace(upPin("1.0.0"), "part:base", "part:std", 1)
-	skipped := strings.Replace(base, "{", `{"skip":[{"rule":"`+rule+`"}],`, 1)
-	asked, written := answers(base, []model.Skip{{Rule: rule}}), answers(skipped, nil)
+	skipped := strings.Replace(base, "{", `{"skip":[{"rule":"`+rule+`","reason":"r"}],`, 1)
+	asked, written := answers(base, []model.Skip{{Rule: rule, Reason: "r"}}), answers(skipped, nil)
 	if asked != written || asked == answers(base, nil) {
 		t.Errorf("the files are built from\n%s\nand a check of the written pin judges\n%s", asked, written)
 	}
@@ -114,7 +114,7 @@ func TestALineKeptAtUpgradeIsLeftOutOfTheAgentFilesItWrites(t *testing.T) {
 	if len(open) != 1 {
 		t.Fatalf("asked about %+v, want the weaker line", open)
 	}
-	if err := ch.Keep(open[0], "", "", ""); err != nil {
+	if err := ch.Keep(open[0], "", "r", ""); err != nil {
 		t.Fatal(err)
 	}
 	if out := ch.Apply(t.Context(), ""); out.Word != model.Done {

@@ -1,0 +1,312 @@
+$ gragas contract fixture --out out --apply
+--- before
+e3707d41e7e309452560ffb819d0e7a51e0a92a7462ad55a7970ecc404d13da3 out/README.md
+--- after
+---------------------------------------------------------------- out/README.md
+---------------------------------------------------------------- out/changelog.json
+---------------------------------------------------------------- out/fixture/README.md
+---------------------------------------------------------------- out/fixture/accepted/exclusions.yaml
+---------------------------------------------------------------- out/fixture/base/checkers.jsonl
+---------------------------------------------------------------- out/fixture/base/checkers/wrapcheck-plugin/testdata/README.md
+---------------------------------------------------------------- out/fixture/base/core/base/rules/errors.jsonl
+---------------------------------------------------------------- out/fixture/base/core/base/rules/naming.jsonl
+---------------------------------------------------------------- out/fixture/base/core/base/rules/targets.jsonl
+---------------------------------------------------------------- out/fixture/base/decisions.jsonl
+---------------------------------------------------------------- out/fixture/base/dimensions.jsonl
+---------------------------------------------------------------- out/fixture/base/history.jsonl
+---------------------------------------------------------------- out/fixture/base/language/go/rules/errors.jsonl
+---------------------------------------------------------------- out/fixture/base/language/go/rules/layout.jsonl
+---------------------------------------------------------------- out/fixture/base/language/web/guide.md
+---------------------------------------------------------------- out/fixture/base/language/web/rules/forms.jsonl
+---------------------------------------------------------------- out/fixture/base/pairs/go.errors.1/1/bad.go.txt
+---------------------------------------------------------------- out/fixture/base/pairs/go.errors.1/1/good.go.txt
+---------------------------------------------------------------- out/fixture/base/pairs/go.errors.1/2/bad.yml
+---------------------------------------------------------------- out/fixture/base/pairs/go.errors.1/2/good.yml
+---------------------------------------------------------------- out/fixture/base/pairs/go.errors.3/1/bad.go.txt
+---------------------------------------------------------------- out/fixture/base/pairs/go.errors.3/1/good.go.txt
+---------------------------------------------------------------- out/fixture/base/pairs/go.layout.1/1/bad.md
+---------------------------------------------------------------- out/fixture/base/pairs/go.layout.1/1/good.md
+---------------------------------------------------------------- out/fixture/base/pairs/web.forms.1/1/bad.html
+---------------------------------------------------------------- out/fixture/base/pairs/web.forms.1/1/good.html
+---------------------------------------------------------------- out/fixture/base/presets/golangci-lint/settings.yml
+---------------------------------------------------------------- out/fixture/base/rulebook.json
+---------------------------------------------------------------- out/fixture/base/rulemap/fixture-other.json
+---------------------------------------------------------------- out/fixture/base/scope_tags.jsonl
+---------------------------------------------------------------- out/fixture/base/scopes.jsonl
+---------------------------------------------------------------- out/fixture/base/sources.jsonl
+---------------------------------------------------------------- out/fixture/base/tag_matchers.jsonl
+---------------------------------------------------------------- out/fixture/base/tag_relations.jsonl
+---------------------------------------------------------------- out/fixture/base/tags.jsonl
+---------------------------------------------------------------- out/fixture/base/terms.jsonl
+---------------------------------------------------------------- out/fixture/base/tools.jsonl
+---------------------------------------------------------------- out/fixture/cases.json
+---------------------------------------------------------------- out/fixture/other/dimensions.jsonl
+---------------------------------------------------------------- out/fixture/other/history.jsonl
+---------------------------------------------------------------- out/fixture/other/language/go/rules/errors.jsonl
+---------------------------------------------------------------- out/fixture/other/language/ui/rules/forms.jsonl
+---------------------------------------------------------------- out/fixture/other/rulebook.json
+---------------------------------------------------------------- out/fixture/other/sources.jsonl
+---------------------------------------------------------------- out/fixture/other/tag_relations.jsonl
+---------------------------------------------------------------- out/fixture/other/tags.jsonl
+---------------------------------------------------------------- out/fixture/other/tools.jsonl
+---------------------------------------------------------------- out/fixture/projects/clean/.golangci.yml
+---------------------------------------------------------------- out/fixture/projects/clean/.gragas/baselines.json
+---------------------------------------------------------------- out/fixture/projects/clean/.gragas/lock.json
+---------------------------------------------------------------- out/fixture/projects/clean/.gragas/pin.json
+---------------------------------------------------------------- out/fixture/projects/clean/.gragas/presets/stylelint/base.json
+---------------------------------------------------------------- out/fixture/projects/clean/.gragas/state.json
+---------------------------------------------------------------- out/fixture/projects/clean/REVIEW.md
+---------------------------------------------------------------- out/fixture/projects/clean/packages/api/.gragas/manifest.json
+---------------------------------------------------------------- out/fixture/projects/clean/packages/web/.gragas/manifest.json
+---------------------------------------------------------------- out/fixture/projects/weakened/.golangci-baseline.json
+---------------------------------------------------------------- out/fixture/projects/weakened/.golangci.yml
+---------------------------------------------------------------- out/fixture/projects/weakened/.gragas/baselines.json
+---------------------------------------------------------------- out/fixture/projects/weakened/.gragas/lock.json
+---------------------------------------------------------------- out/fixture/projects/weakened/.gragas/pin.json
+---------------------------------------------------------------- out/fixture/projects/weakened/.gragas/presets/stylelint/base.json
+---------------------------------------------------------------- out/fixture/projects/weakened/.gragas/state.json
+---------------------------------------------------------------- out/fixture/projects/weakened/REVIEW.md
+---------------------------------------------------------------- out/fixture/projects/weakened/packages/api/.gragas/manifest.json
+---------------------------------------------------------------- out/fixture/projects/weakened/packages/web/.gragas/manifest.json
+---------------------------------------------------------------- out/fixture/refused/decisions-no-title.yaml
+---------------------------------------------------------------- out/fixture/refused/exclusions-number-zero.yaml
+---------------------------------------------------------------- out/fixture/refused/history-no-who.jsonl
+---------------------------------------------------------------- out/fixture/refused/identity-no-version.yaml
+---------------------------------------------------------------- out/fixture/refused/pin-unknown-field.json
+---------------------------------------------------------------- out/fixture/refused/rulemap-unknown-mark.json
+---------------------------------------------------------------- out/fixture/refused/sources-no-title.yaml
+---------------------------------------------------------------- out/fixture/refused/structure-unknown-field.yaml
+---------------------------------------------------------------- out/fixture/refused/terms-unknown-field.yaml
+---------------------------------------------------------------- out/format/schema/v3/decisions.schema.json
+---------------------------------------------------------------- out/format/schema/v3/defs.schema.json
+---------------------------------------------------------------- out/format/schema/v3/exclusions.schema.json
+---------------------------------------------------------------- out/format/schema/v3/history.schema.json
+---------------------------------------------------------------- out/format/schema/v3/identity.schema.json
+---------------------------------------------------------------- out/format/schema/v3/rule.schema.json
+---------------------------------------------------------------- out/format/schema/v3/rulemap.schema.json
+---------------------------------------------------------------- out/format/schema/v3/sources.schema.json
+---------------------------------------------------------------- out/format/schema/v3/structure.schema.json
+---------------------------------------------------------------- out/format/schema/v3/terms.schema.json
+---------------------------------------------------------------- out/grid.json
+---------------------------------------------------------------- out/holds.json
+---------------------------------------------------------------- out/pages/fr/go/errors.md
+---------------------------------------------------------------- out/pages/go/errors.md
+---------------------------------------------------------------- out/plan.json
+---------------------------------------------------------------- out/project/schema/v1/baselines.schema.json
+---------------------------------------------------------------- out/project/schema/v1/checks.schema.json
+---------------------------------------------------------------- out/project/schema/v1/lock.schema.json
+---------------------------------------------------------------- out/project/schema/v1/manifest.schema.json
+---------------------------------------------------------------- out/project/schema/v1/pin.schema.json
+---------------------------------------------------------------- out/project/schema/v1/state.schema.json
+---------------------------------------------------------------- out/proposal.json
+---------------------------------------------------------------- out/rendering-manifest.json
+---------------------------------------------------------------- out/rules.json
+---------------------------------------------------------------- out/sarif.json
+---------------------------------------------------------------- out/tags.json
+--- boundaries
+before-intent
+after-intent
+after-intent
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files

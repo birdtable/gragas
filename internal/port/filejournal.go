@@ -45,7 +45,10 @@ type FileJournal interface {
 	Runs(root model.Root) ([]model.FileRun, error)
 	// Forget removes an ended run of root, and the bytes it kept. An open run
 	// matches ErrRunOpen and stays; a run the journal does not hold, none of
-	// the root's, matches fs.ErrNotExist.
+	// the root's, matches fs.ErrNotExist. A Forget that was stopped may leave
+	// bytes of a run no longer listed: the next one, of any run, removes them
+	// too, and the run "", which is none, removes them alone, makes nothing
+	// where root has no journal, and is no error where none are left.
 	Forget(root model.Root, run string) error
 }
 

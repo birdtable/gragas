@@ -31,7 +31,7 @@ func Row() kit.Command {
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
 		JSONKind: "plan",
 		Writes: []string{
-			"the pin, the lock, the .gragas/presets/<tool>/ files, the state file, its .gragas/.gitignore and .gragas/.gitattributes where one is missing and the history line of a project",
+			"the pin, the lock, the .gragas/presets/<tool>/ files, the state file, its .gragas/.gitignore and .gragas/.gitattributes where one is missing and the history line of a project, a built file at the root on a yes",
 			"the release placed in the releases cache, then verified before any use (a mismatch is discarded), outside the folder, a dry run too",
 			"rulebook.json, the table files, the first part's rule file, .gitattributes and the first line of history.jsonl of a rulebook",
 		},

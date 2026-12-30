@@ -32,8 +32,14 @@ func (c *placedCheck) second(repo fs.FS, tool string) {
 	// and one file for every spelling the disk takes for it
 	said := map[string]bool{}
 	for _, name := range c.from.spellings(tool, c.from.configs[tool]) {
+		// the one gragas placed at the root is held by the lock and checked
+		// as a placed file
+		if c.holds(name) {
+			continue
+		}
 		stop, onWay := c.stands(repo, tool, name)
-		if stop == "" || said[stop] {
+		// the name as the disk has it: another spelling of the placed file
+		if stop == "" || said[stop] || c.holds(stop) {
 			continue
 		}
 		said[stop] = true

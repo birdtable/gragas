@@ -23,7 +23,8 @@ without one.
 
 gragas works the digest out from the files in the folder, as gragas
 release does, and nobody types it. The review counts for those bytes
-alone: after a change of one byte the files need a new review.
+alone: after a change of one byte the files need a new review. As
+release does, it holds the files to checkers/<name>/.
 
 The reviewer's name is a statement of whoever runs this command. gragas
 asks no server who that is. It can't prove who read the code, that

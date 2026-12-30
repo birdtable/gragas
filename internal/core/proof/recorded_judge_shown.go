@@ -172,6 +172,8 @@ func judgeQuietImport(b *bench) {
 	if !ok {
 		return
 	}
+	b.ran(strings.TrimSpace(list.Values.Text("loader_told")) != "", list, nil,
+		"the record does not say how the loader's own reads are told apart")
 	b.enumerated(list, "entries", "entry", imports)
 }
 

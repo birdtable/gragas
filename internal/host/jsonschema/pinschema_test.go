@@ -32,6 +32,11 @@ func withSkip(line string) string {
 	return strings.TrimSuffix(cleanPinJSON, "}") + `, "skip": [` + line + "]}"
 }
 
+// withLevel is the clean pin with lines of level.
+func withLevel(lines string) string {
+	return strings.TrimSuffix(cleanPinJSON, "}") + `, "level": [` + lines + "]}"
+}
+
 func TestPinSchema(t *testing.T) {
 	t.Parallel()
 	s := projectSchema(t)
@@ -48,15 +53,24 @@ func TestPinSchema(t *testing.T) {
 		`{"rulebooks": [{"name": "rulebook", "source": "https://example.com/r.git", "version": "1.0.0"}], "tags": ["part:base", "kind:service", "kind:library"], "format": 1}`,
 		`{"rulebooks": [{"name": "r", "source": "https://example.com/r.git", "version": "1.0.0", "publishers": ["@oak", "birch.2"]}], "tags": ["part:base"], "format": 1}`,
 		withSkip(`{"rule": "go.errors.1", "in": ["internal/legacy", ".hidden", "...x", "app/[id]", "a b"], "reason": "r", "until": "2027-06-30", "owner": "o", "approved_by": "a", "review_by": "2027-01-01"}`),
-		withSkip(`{"rule": "go.errors.1"}`),
 		withSkip(`{"tag": "part:supply", "reason": "r"}`),
 		withSkip(`{"tag": "kind:cli", "in": ["tools"], "reason": "r", "until": "2027-06-30", "owner": "o"}`),
+		withSkip(`{"subject": "style", "reason": "r"}`),
+		`{"rulebooks": [{"name": "r", "source": "rulebook", "take": [{"subject": "security"}, {"rule": "go.errors.1", "in": ["cmd"]}]}], "tags": ["part:base"], "format": 1}`,
+		withLevel(`{"for": "all", "is": "report"}, {"for": "rule:go.errors.1", "is": "error", "in": ["cmd"], "until": "2027-06-30", "reason": "r"}`),
+		withLevel(`{"for": "subject:security", "is": "warn"}`),
 	} {
 		if probs, err := s.Check(pinSchema, []byte(doc), nil); err != nil || len(probs) != 0 {
 			t.Errorf("the pin schema refuses %s: %v, %v", doc, probs, err)
 		}
 	}
 	for name, doc := range map[string]string{
+		"level empty":             withLevel(``),
+		"level with no is":        withLevel(`{"for": "all"}`),
+		"level a word of none":    withLevel(`{"for": "all", "is": "off"}`),
+		"level for of none":       withLevel(`{"for": "tag:go", "is": "warn"}`),
+		"level for of no name":    withLevel(`{"for": "rule: ", "is": "warn"}`),
+		"level an unknown member": withLevel(`{"for": "all", "is": "warn", "owner": "o"}`),
 		"entry members on top":    `{"rulebook": "fixture-base", "source": "rulebook", "tags": ["part:base"], "format": 1}`,
 		"rulebooks missing":       `{"tags": ["part:base"], "format": 1}`,
 		"rulebooks empty":         `{"rulebooks": [], "tags": ["part:base"], "format": 1}`,
@@ -85,7 +99,12 @@ func TestPinSchema(t *testing.T) {
 		"tags a string":           `{"rulebooks": [{"name": "fixture-base", "source": "rulebook"}], "tags": "part:base", "format": 1}`,
 		"parts for tags":          `{"rulebooks": [{"name": "fixture-base", "source": "rulebook"}], "parts": ["base"], "format": 1}`,
 		"a skip of no rule":       withSkip(`{"reason": "r"}`),
+		"a skip with no reason":   withSkip(`{"rule": "go.errors.1"}`),
 		"a skip of both":          withSkip(`{"rule": "a.b.1", "tag": "part:base", "reason": "r"}`),
+		"a skip of two names":     withSkip(`{"rule": "a.b.1", "subject": "style", "reason": "r"}`),
+		"an empty take":           `{"rulebooks": [{"name": "r", "source": "rulebook", "take": []}], "tags": ["part:base"], "format": 1}`,
+		"a take of both":          `{"rulebooks": [{"name": "r", "source": "rulebook", "take": [{"rule": "a.b.1", "subject": "style"}]}], "tags": ["part:base"], "format": 1}`,
+		"a take with a reason":    `{"rulebooks": [{"name": "r", "source": "rulebook", "take": [{"subject": "style", "reason": "r"}]}], "tags": ["part:base"], "format": 1}`,
 		"a tag with no reason":    withSkip(`{"tag": "part:base"}`),
 		"a skip's tag, no name":   withSkip(`{"tag": "part:", "reason": "r"}`),
 		"a skip of another key":   withSkip(`{"rule": "a.b.1", "kind": "x"}`),

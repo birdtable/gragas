@@ -67,6 +67,10 @@ type BundleAsk struct {
 	aged *proofAge
 	// notes, when not nil, is set to what the presets' generation noted.
 	notes *[]project.Said
+	// over is the parent's release a release of an overlay is made over, read
+	// once for its plan. nil: the bundle is of the rulebook's own rules alone,
+	// and says nothing of a chain.
+	over *releasedOver
 }
 
 // AssembleBundle is the bundle of the rulebook at ask.Root: its book, the
@@ -101,7 +105,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	book := rep.Book
 	rk := newRankers(p.Plugins, ask.Root).reading(book.Identity)
 	book = rk.told(ctx, book)
-	chain := link.ChainOf(book, rk.of(ctx))
+	chain := ask.over.chainOf(ctx, rk, book)
 	rk.open(ctx)
 	adapters := adaptersOf(book, rk.by)
 	if err := rk.close(); err != nil {
@@ -117,8 +121,14 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		return model.Bundle{}, fmt.Errorf("read the proof grid: %w", err)
 	}
 	written := len(g.Cells)
+	var aged proofAge
+	wants := ask.aged
+	ask.aged = &aged
 	if g.Cells, err = currentCells(ctx, p, ask, rep, g.Cells); err != nil {
 		return model.Bundle{}, err
+	}
+	if wants != nil {
+		*wants = aged
 	}
 	// the release fixes the tested set from prove's proposal: the bundle
 	// ships it, and the yes writes it to the identity
@@ -140,12 +150,6 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, err
 	}
-	var open []model.GateFinding
-	for _, f := range link.Findings(link.Facts{Book: book, Conflicts: chain.Conflicts}) {
-		if f.Kind == model.GateConflict {
-			open = append(open, f)
-		}
-	}
 	presets, err := bundlePresets(ctx, p, ask, book, chain)
 	if err != nil {
 		return model.Bundle{}, err
@@ -155,8 +159,9 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		return model.Bundle{}, err
 	}
 	g.Cells = proof.Named(book, g.Cells)
+	proven := len(g.Cells) == written
 	bundle := release.AssembleBundle(release.Inputs{
-		ProofComplete: len(g.Cells) == written,
+		ProofComplete: proven,
 		Book:          book,
 		Contract:      model.ContractVersion,
 		Engine:        ask.Engine,
@@ -167,7 +172,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		Grid:          g,
 		Proof:         cellsByBinding(g.Cells),
 		Coverage:      link.Coverage(book, held, up),
-		Conflicts:     open,
+		Conflicts:     openConflicts(book, chain),
 		Chain:         chain,
 		Adapters:      adapters,
 		Presets:       presets,
@@ -176,7 +181,23 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	})
 	rows, unmet := release.RowCode(ask.Code, book.Identity.Governance, book.Identity.Owners, book.History)
 	bundle.Code, bundle.Refusals = append(bundle.Code, rows...), append(bundle.Refusals, unmet...)
+	bundle.Refusals = append(bundle.Refusals, unprovenCheckers(book, g.Cells, aged, ask.Code)...)
+	if err := ask.over.resolve(ctx, p, &bundle, proven, up); err != nil {
+		return model.Bundle{}, err
+	}
 	return bundle, nil
+}
+
+// openConflicts are the gate findings of the chain's conflicts, which a bundle
+// ships.
+func openConflicts(book model.Book, chain model.Chain) []model.GateFinding {
+	var open []model.GateFinding
+	for _, f := range link.Findings(link.Facts{Book: book, Conflicts: chain.Conflicts}) {
+		if f.Kind == model.GateConflict {
+			open = append(open, f)
+		}
+	}
+	return open
 }
 
 // adaptersOf is the plugin that serves each tool the book's bindings name,

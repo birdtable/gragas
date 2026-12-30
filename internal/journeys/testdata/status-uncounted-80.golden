@@ -1,0 +1,13 @@
+  held by a tool: 1
+  held in part: 0
+  a reader judges: 0 (no tool can: 0, no check yet: 0)
+  open: 0
+The last check did not count how many required rules can fail the project. Run
+gragas check.
+
+Not checked
+  archived: not checked on this machine: no later release of the rulebook is
+  read here
+  proofs: the release holds none, so no rule's standing is read from a proof
+
+  done       1 rule applies, 0 warnings, 2 not checked

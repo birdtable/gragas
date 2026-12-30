@@ -48,6 +48,8 @@ type PlacesAsk struct {
 	keep *keeping
 	// seen is given each reading a plan is made of, nil but for gragas plan.
 	seen func(projectPlaces)
+	// rooted is the question about files at the root, preset's.
+	rooted *rootAsk
 }
 
 // PlacesProject is init --places in a project that is pinned: the change that

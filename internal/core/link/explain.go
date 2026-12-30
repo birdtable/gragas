@@ -1,6 +1,7 @@
 package link
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -46,6 +47,7 @@ func explained(id model.RulebookIdentity, r model.Rule, grid model.Grid, held []
 		out.Standing, out.Marks = held[i].Standing, append(out.Marks, held[i].Marks...)
 	}
 	for _, b := range r.Bindings {
+		out.NoTool = cmp.Or(out.NoTool, b.NoTool)
 		e := model.ExplainedBinding{Tool: b.Tool, Target: b.Target, Key: b.Key, Value: b.Value, Severity: b.Severity, Rung: b.Rung, RunPoint: b.RunPoint, Proof: model.TruthNotRun}
 		if b.Rung == model.MaxRung && b.Pair > 0 {
 			e.Proof = model.TruthReviewed

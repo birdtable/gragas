@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A plugin can now say that its tool takes its config from the repository's root too, with `at_repository: true` in the manifest's `config` and `config-at-repository` in `needs`. In a project in a folder of its repository, `check` then looks for those names at the root and gives the finding a project at the root gets. It reads none of those files and follows no link, and a file that a gragas project at the root placed is no finding. `gragas plugin approve` and `gragas plugin upgrade` show what the plugin says.
+time: 2026-12-30T20:50:00Z

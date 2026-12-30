@@ -8,7 +8,7 @@ ruled-by: the maintainers
 
 # The store adapter renders the tables and the views
 
-In `gate/shared.yaml`, go-sql's `ddl.Render` leaves the table-references row, which the contract context owns, for a table-render row owned by `internal/host/store`. That row also bans `ddl.RenderViews`. The table-references row spares no file for `ddl.References`, test files included.
+In `gate/shared.json`, go-sql's `ddl.Render` leaves the table-references row, which the contract context owns, for a table-render row owned by `internal/host/store`. That row also bans `ddl.RenderViews`. The table-references row spares no file for `ddl.References`, test files included.
 
 The store adapter is the one place a database is made. It is handed the published tables and the views of the contract, and it makes them in DuckDB by `ddl.Render` and `ddl.RenderViews`, so it holds no CREATE text of its own. The contract context declares the tables and never renders them, so the ban of both calls follows the code that makes them. Every other package is still refused both calls, and a hand-written CREATE stays refused by the arch test that guards it.
 

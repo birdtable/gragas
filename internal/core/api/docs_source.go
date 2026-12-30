@@ -27,6 +27,14 @@ type docsSource struct {
 	project, rulebook model.Root
 	unreleased        bool
 	record            docsHistory
+	// left are the folders the pin leaves out of the check of exports.
+	left []leftFolder
+}
+
+// leftFolder is one of them: its name in the pin and the root it opens as.
+type leftFolder struct {
+	name string
+	root model.Root
 }
 
 // docsHistory is where a yes to the export is recorded: the root its write is
@@ -104,6 +112,12 @@ func pinnedSource(ctx context.Context, p port.Ports, ask docsAsk) (docsSource, e
 		record: docsHistory{root: l.Root, file: file, entries: entries}}
 	if src.pairs, err = docsPairs(p, l, rep.Dir, rep.Book.Rules, rep.names); err != nil {
 		return none, maskErr(rep.names, err)
+	}
+	for _, e := range l.Pin.NotOurRenderings {
+		// one that is not there holds no export
+		if root, err := p.Tree.OpenIn(l.Root, path.Join(l.Folder, e.Folder)); err == nil {
+			src.left = append(src.left, leftFolder{e.Folder, root})
+		}
 	}
 	src.rb, err = docsRows(ctx, p, l.Rulebook, rep.Book, grid, got)
 	return src, maskErr(rep.names, err)

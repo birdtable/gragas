@@ -60,7 +60,8 @@ func twoBehind(t *testing.T) upProject {
 }
 
 // holdsRelease fails the test unless the project in dir is at version with
-// lines lines in its history.
+// lines lines in its history. One with a line was moved there from 1.0.0, and
+// its lock says so.
 func holdsRelease(t *testing.T, w *porttest.World, dir, version string, lines int) {
 	t.Helper()
 	in := func(p string) string {
@@ -74,8 +75,12 @@ func holdsRelease(t *testing.T, w *porttest.World, dir, version string, lines in
 		t.Errorf("the pin in %q is\n%s\nwant release %s", dir, pin, version)
 	}
 	r := upRelease(t, version)
-	if lock := in(upLock); lock != upLockOf(version, porttest.TreeSum(r), r) {
-		t.Errorf("the lock in %q is\n%s\nwant release %s", dir, lock, version)
+	want := upLockOf(version, porttest.TreeSum(r), r)
+	if lines > 0 {
+		want = upgradedLock("1.0.0", version, porttest.TreeSum(r), r)
+	}
+	if lock := in(upLock); lock != want {
+		t.Errorf("the lock in %q is\n%s\nwant\n%s", dir, lock, want)
 	}
 	h := in(format.ProjectHistoryFile)
 	if strings.Count(h, "\n") != lines || strings.Count(h, `"entity":"release:fixture-parent@`+version+`"`) != lines {

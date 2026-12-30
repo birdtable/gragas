@@ -15,7 +15,7 @@ import (
 // nothing into the project's own file.
 func TestAPinsSkipHoldsThroughInitUpgradeAndPreset(t *testing.T) {
 	t.Parallel()
-	const pinAt, line = ".gragas/pin.json", `"skip":[{"rule":"std.errors.1"}]`
+	const pinAt, line = ".gragas/pin.json", `"skip":[{"rule":"std.errors.1","reason":"r"}]`
 	for command, run := range placers() {
 		t.Run(command, func(t *testing.T) {
 			t.Parallel()

@@ -35,6 +35,8 @@ type ProjectDoc struct {
 	FileSets []model.FileSetRow `json:"file_sets,omitempty"`
 	// Given is absent for a project whose check held no exception by an owner.
 	Given []string `json:"given,omitempty"`
+	// RunShown is ProjectCheck.RunShown.
+	RunShown []string `json:"run_shown,omitempty"`
 	// Recorded is absent for a project whose book has no rule that a recorded run shows.
 	Recorded []model.RecordedRow `json:"recorded,omitempty"`
 	// RecordedNotChecked is how many rules no recorded run could show, absent for none.
@@ -59,6 +61,6 @@ func ProjectDocOf(p model.ProjectCheck, word model.Word) ProjectDoc {
 		Findings: found, NotInstalled: p.NotInstalled, NotJudged: p.NotJudged(), MustNotInCI: p.MustNotInCI, Exempt: append([]string{}, p.Exempt...),
 		NotChecked: append([]model.NotChecked{}, p.NotChecked...), Own: slices.Clone(p.Own),
 		Suppressed:    slices.Clone(p.Suppressed),
-		ProjectChecks: slices.Clone(p.ProjectChecks), FileSets: slices.Clone(p.FileSets), Given: slices.Clone(p.Given),
+		ProjectChecks: slices.Clone(p.ProjectChecks), FileSets: slices.Clone(p.FileSets), Given: slices.Clone(p.Given), RunShown: slices.Clone(p.RunShown),
 		Recorded: slices.Clone(p.Recorded), RecordedNotChecked: len(model.RecordedUnchecked(p.Recorded))}
 }

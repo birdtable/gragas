@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -70,7 +71,8 @@ func addPlacesOf(takes []string, bd model.Binding) []string {
 		return takes
 	}
 	for _, value := range fills {
-		if place, ok := value.(string); ok && !slices.Contains(takes, place) {
+		text, ok := value.(string)
+		if place := link.PlaceNamed(text); ok && !slices.Contains(takes, place) {
 			takes = append(takes, place)
 		}
 	}

@@ -19,6 +19,9 @@ import (
 type explainSide struct {
 	releaseSide
 	waits map[waitingBinding]string
+	// onlyHeld are the bindings check judges only where a config holds the
+	// placed files, which explain does not ask.
+	onlyHeld map[waitingBinding]bool
 }
 
 // releaseSideOf is the release's side of tool, of the manifest m, as check
@@ -37,7 +40,8 @@ func (r *projectRead) releaseSideOf(ctx context.Context, tool string, m plugin.T
 		return out, err
 	}
 	out.presets, out.unlisted = releaseFilesOf(r.p.Tree, got.held, m)
-	by := pluginTools{book: book, show: maskedShown(r.names), pinned: r.l.Pin.Places}
+	by := pluginTools{book: book, show: maskedShown(r.names), pinned: r.l.Pin.Places,
+		modules: moduleImports(r.ask.Plugins.Dependencies, r.p.Tree, r.l.Root, r.l.Folder), placed: placedByTool(r.l)}
 	fill, _ := by.placeFillOf(ctx, r.ask.Plugins, &got)
 	if fill == nil {
 		return out, nil
@@ -63,5 +67,7 @@ func (r *projectRead) releaseSideOf(ctx context.Context, tool string, m plugin.T
 		}
 		out.waits[w] = why
 	}
+	onlyHeldRows(fill.onlyHeld, out.waits)
+	out.onlyHeld = fill.onlyHeld
 	return out, nil
 }

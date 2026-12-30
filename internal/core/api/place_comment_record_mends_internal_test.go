@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -55,7 +56,8 @@ func TestARecordThatWouldNotReadIsNotWritten(t *testing.T) {
 	w := porttest.NewWorld(t)
 	root := w.Seed("own", map[string]string{"a.go": "package a\n"})
 	s := &weakerSeen{done: map[string]bool{"lint": true}, open: []project.WeakerLine{{Tool: "lint", File: "a.go", Text: "x", Theirs: "y"}}}
-	if _, _, _, ok, unmade := s.weakerRecordWrite(w.Ports().Tree, root, ""); ok || len(unmade) != 1 {
+	masked := func(string) string { return "masked" }
+	if _, _, _, ok, unmade := s.weakerRecordWrite(w.Ports().Tree, root, "", masked); ok || len(unmade) != 1 || !slices.Equal(unmade[0].Lines, []string{"masked"}) {
 		t.Errorf("written %v, said %+v; want nothing written and the reason", ok, unmade)
 	}
 }

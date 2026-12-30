@@ -8,6 +8,7 @@ import (
 	"path"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -45,7 +46,7 @@ func (w *upgradeWrite) harnesses(ctx context.Context, to pinnedRelease) error {
 	if err != nil {
 		return err
 	}
-	if w.agents, err = agentsFrom(ctx, r.p, agentSource{root: root, start: start, open: o.open, lock: *r.lock, tables: tables, names: r.ask.Files, namesFile: r.ask.NamesFile, today: r.ask.Today, added: r.keep.added, pairs: releasePairs(r.p, to)}); err != nil {
+	if w.agents, err = agentsFrom(ctx, r.p, agentSource{root: root, start: start, open: o.open, lock: *r.lock, tables: tables, names: r.ask.Files, namesFile: r.ask.NamesFile, today: r.ask.Today, added: r.keep.added, skips: r.skips, pairs: releasePairs(r.p, to)}); err != nil {
 		return err
 	}
 	w.agentSections = agentsInPlan(o.open, w.agents.targets, w.agents, r.ask.Line, r.say)
@@ -60,4 +61,22 @@ func (w *upgradeWrite) harnesses(ctx context.Context, to pinnedRelease) error {
 		w.folders = append(w.folders, path.Join(l.Folder, h.spec.Folder, "*"))
 	}
 	return nil
+}
+
+// upgraded is the provenance of the lock moved to in's release: this upgrade,
+// or, where the release stays, that of the move that made the lock. A lock that
+// names no rulebook is of the one the pin names; one of another rulebook was
+// moved by no upgrade, and the lock then says nothing of it.
+func (w upgradeWrite) upgraded(in project.UpgradeInput) *model.LockProvenance {
+	from, to := model.LockRelease{Release: w.r.lock.Release, Version: w.r.lock.Version}, model.LockRelease{Release: in.Rulebook, Version: in.To}
+	switch {
+	case from == to:
+		return w.r.lock.Provenance
+	case from.Release == "":
+		from.Release = to.Release
+	}
+	if from.Release != to.Release || from == to {
+		return nil
+	}
+	return &model.LockProvenance{From: from, To: to, On: w.by.On}
 }

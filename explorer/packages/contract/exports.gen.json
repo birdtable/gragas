@@ -228,7 +228,25 @@
     "summary": ""
   },
   {
+    "name": "HoldsDocumentHoldsReaderBy",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "HoldsDocumentHoldsOpen",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "HoldsDocumentHoldsRequiredReaderBy",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "HoldsDocumentHoldsRequired",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
     "summary": ""

@@ -75,6 +75,9 @@ func TestARuleFileHeldAndOneMissingAreCounted(t *testing.T) {
 	t.Parallel()
 	got := astGrepCheckOf(t, goRules(evalRule(), execRule()), map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": asSet})
 	wantHolds(t, got, 1, "go.errors.2: its tool entry is not set")
+	if r := got.Holds.Required; r == nil || r.NotHeld != 1 || r.NotCompared != 0 {
+		t.Errorf("Required = %+v; want one rule not held and none not compared", r)
+	}
 }
 
 // Planted failure: a rule held in the root counted as held while a package's

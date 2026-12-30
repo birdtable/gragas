@@ -103,6 +103,7 @@ func TestApproveShowsWhereAToolIsInstalled(t *testing.T) {
 	t.Parallel()
 	a := shownPlugin()
 	a.InstalledAt = []string{"vendor/alpha-{version}", "tools/{version}/alpha"}
+	a.InstalledLink, a.VersionEndsAt = "node_modules/alpha", "_"
 	s := &session{shown: a}
 	run(t, s, "approve", "alpha")
 	screen := fmt.Sprint(s.ending.Lead)
@@ -113,6 +114,11 @@ func TestApproveShowsWhereAToolIsInstalled(t *testing.T) {
 	}
 	none := &session{shown: shownPlugin()}
 	run(t, none, "approve", "alpha")
+	for _, want := range []string{"installed link node_modules/alpha (where it leads picks the match)", "version ends at _"} {
+		if !strings.Contains(screen, want) {
+			t.Errorf("the screen lacks %q: %s", want, screen)
+		}
+	}
 	if screen := fmt.Sprint(none.ending.Lead); strings.Contains(screen, "installed at") {
 		t.Errorf("the screen of a plugin that names no path says where its tool is installed: %s", screen)
 	}

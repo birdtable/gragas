@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/model"
 	modelplugin "github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
@@ -83,6 +84,9 @@ func (s showing) plugin(ctx context.Context, which model.PluginRef) (model.Plugi
 		return s.harness(ctx, *either.Harness, bundle.Read)
 	}
 	m := *either.Tool
+	if err := plugins.JudgeName(m); err != nil {
+		return out, fmt.Errorf("%w: the plugin %s %s: %w", port.ErrManifest, modelplugin.Shown(m.Name), modelplugin.Shown(m.Version), err)
+	}
 	g, err := pluginbundle.GrantsDigest(m)
 	if err != nil {
 		return out, fmt.Errorf("digest the grants: %w", err)
@@ -115,7 +119,9 @@ func (s showing) plugin(ctx context.Context, which model.PluginRef) (model.Plugi
 	}
 	out.ResolveFrom, out.Install = linksShown(m)
 	out.InstalledAt = installedShown(m)
-	out.RunLine, out.RunLineAll = runShown(m), runAllShown(m)
+	out.GoModule = goModuleShown(m)
+	out.InstalledLink, out.VersionEndsAt = shownOr(m.InstalledLink), shownOr(m.VersionEndsAt)
+	out.RunLine, out.RunLineAll, out.RunLineShown = runShown(m), runAllShown(m), shownLineShown(m)
 	out.BaselineCommand, out.BaselineAt, out.BaselineValue = baselineShown(m)
 	out.Reads = configReads(m.Config, func(s string) string { return s })
 	return out, nil

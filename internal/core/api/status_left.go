@@ -6,7 +6,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -28,7 +27,7 @@ func statusLeft(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	if err != nil {
 		return none, nil, fmt.Errorf("open the project to read: %w", err)
 	}
-	units, _, nested, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
+	units, _, nested, err := takenUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
 	if err != nil {
 		// status answered over such a package before it counted, and still does
 		return none, []string{"the rules nothing checks were not counted: " + err.Error()}, nil
@@ -39,11 +38,7 @@ func statusLeft(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	}
 	sources, _ := withReleased(manifests, givingWay(sourcesOf(ask.Readers.Rows), manifests, refused))
 	sc := scopeBook(book, units)
-	tracked := sync.OnceValue(func() audit.TrackedFiles { return trackedFiles(ctx, l.Root, ask.OpenHistory) })
-	asked, rows := ofOtherParts(book, units, sc, sources, partsLook{
-		configured: configIn(repo), noPlugin: noPluginOf(lockedTools(p.Tree, got), pluginTools{}.installed),
-		signs: signsOf(book.Signs, l.Folder, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root, l.Folder)),
-	})
+	asked, rows := ofOtherParts(book, units, sc, sources, partsShown{p: p, l: l, open: ask.OpenHistory}.look(ctx, repo, book, got, units, nested))
 	open := unjudgedTools(notByContract(sc.all), sources, "no reader is held for this tool, so its rules were not checked")
 	for _, s := range sources {
 		if n := countOf(sc.all, s.Tool); s.Kind == audit.KindNoConfig && n > 0 {
@@ -167,7 +162,7 @@ func readUnits(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectA
 	if err != nil {
 		return nil
 	}
-	units, _, _, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
+	units, _, _, err := takenUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
 	if err != nil {
 		return nil
 	}
@@ -205,5 +200,5 @@ func packageScopes(ctx context.Context, p port.Ports, l project.Loaded, ask Proj
 	if out := unitScopes(ctx, p, l, ask, book); len(out) > 0 {
 		return out
 	}
-	return []project.Scope{project.DeclaredScope(book, l.Pin.Tags)}
+	return []project.Scope{project.DeclaredScope(book, l.Pin.Tags).Under(l.Folder, l.Pin.Take, nil, "")}
 }

@@ -82,13 +82,16 @@ func (out *scoped) exceptLines(rule string, except []model.Exemption) {
 	}
 }
 
-// holds is whether u's config is asked to hold a rule answered a: one with no
-// globs, or one that reaches a file of u.
+// holds is whether u's config is asked to hold a rule answered a: one the pin
+// takes in u, with no globs, or one that reaches a file of u.
 func (u unit) holds(a project.Applied) bool {
+	if u.files != nil && !a.TakenAt(u.dir, u.files) {
+		return false
+	}
 	if u.files == nil || len(a.Files) == 0 && len(a.Except) == 0 {
 		return true
 	}
-	return slices.ContainsFunc(u.files, func(f string) bool { return a.File(f, folderGlob) == project.InScope })
+	return slices.ContainsFunc(u.files, func(f string) bool { return a.File(f, project.InFolder(u.root, folderGlob)) == project.InScope })
 }
 
 // unitKinds is the kinds the units declare, each once, in the units' order.
@@ -119,7 +122,7 @@ func unitVerdicts(b model.Book, units []unit) func(rule, file string) audit.Unit
 		if !ok || at < 0 {
 			return audit.UnitJudged
 		}
-		switch units[at].scope.Applies(r).File(file, folderGlob) {
+		switch units[at].scope.Applies(r).File(file, project.InFolder(units[at].root, folderGlob)) {
 		case project.Exempt:
 			return audit.UnitLifted
 		case project.OutOfScope, project.Undecided, project.LeftOut, project.NotTaken, project.Tie:

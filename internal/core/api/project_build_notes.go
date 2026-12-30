@@ -133,13 +133,6 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 	note := func(said func(say func(string) string) string) {
 		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
 	}
-	for _, f := range got.Files {
-		if f.Role != plugin.RoleBuilt {
-			note(func(say func(string) string) string {
-				return fmt.Sprintf("%s shows %s, which is not written", say(tool), say(f.Path))
-			})
-		}
-	}
 	if len(got.NotDone) > 0 {
 		if to.undone == nil {
 			to.undone = map[string][]plugin.NotDone{}
@@ -151,6 +144,22 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 			where := inFolders(n.Folders, say)
 			return fmt.Sprintf("%s can't do %s of %s%s: %s", say(tool), plugin.Shown(say(n.What)), say(n.Rule), where, plugin.Shown(saidWords(n.Why, say)))
 		})
+	}
+}
+
+// noteUnsaidLevels names each level of the pin that tool's build can't be told,
+// of a rule in packages: the rule stays there as loud as the release has it.
+func (o ownSettings) noteUnsaidLevels(tool string, packages []plugin.BuildPackage, unsaid []project.Levelled, to *toPlace) {
+	asked := rulesAsked(packages)
+	for _, u := range unsaid {
+		if !asked[u.Rule] {
+			continue
+		}
+		said := func(say func(string) string) string {
+			return fmt.Sprintf("%s of %s is not at the pin's %s%s: %s can't be told it there, so it stays as the release has it",
+				say(string(u.Rule)), say(tool), u.Is, inFolders(u.In, say), say(tool))
+		}
+		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
 	}
 }
 

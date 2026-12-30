@@ -51,7 +51,11 @@ func entryImport(entry string, fresh, loaded bool, counted string) string {
 
 func plantedImport(counted string) string { return `{"item":"planted-import",` + counted + `}` }
 
-func entryList(entries string) string { return `{"item":"entry-list","entries":[` + entries + `]}` }
+func entryList(entries string) string { return toldList(entries, "by the url") }
+
+func toldList(entries, told string) string {
+	return fmt.Sprintf(`{"item":"entry-list","entries":[%s],"loader_told":%q}`, entries, told)
+}
 
 func moduleList(modules string) string { return `{"item":"module-list","modules":[` + modules + `]}` }
 
@@ -191,14 +195,20 @@ func TestAJudgeOfARuleNoScanHoldsIsHeldToEachRow(t *testing.T) {
 		"key too short": {"key-lifetime", set(0, redeliveryPath("retry", 99, 100)), finding, "gone before"},
 		"nothing back":  {"key-lifetime", set(0, redeliveryPath("retry", 99, 0)), refused, "brings no message back"},
 
-		"not fresh":     {"quiet-import", set(1, entryImport(".", false, true, quiet)), refused, "fresh process"},
-		"not loaded":    {"quiet-import", set(1, entryImport(".", true, false, quiet)), refused, "did not load"},
-		"a read":        {"quiet-import", set(1, entryImport(".", true, true, effects(1, 0, 0, 0, 0))), finding, "reads or starts"},
-		"a child":       {"quiet-import", set(1, entryImport(".", true, true, effects(0, 0, 0, 0, 1))), finding, "reads or starts"},
-		"blind hook":    {"quiet-import", set(2, plantedImport(effects(1, 1, 1, 1, 0))), unchecked, "did not see"},
-		"not listed in": {"quiet-import", add(entryImport("./x", true, true, quiet)), refused, "does not hold"},
-		"entry unasked": {"quiet-import", set(0, entryList(`".","./x"`)), unchecked, gone},
-		"no entry":      {"quiet-import", only(entryList(""), plantedImport(effects(1, 1, 1, 1, 1))), unchecked, "the list is empty"},
+		"not fresh":       {"quiet-import", set(1, entryImport(".", false, true, quiet)), refused, "fresh process"},
+		"not loaded":      {"quiet-import", set(1, entryImport(".", true, false, quiet)), refused, "did not load"},
+		"a read":          {"quiet-import", set(1, entryImport(".", true, true, effects(1, 0, 0, 0, 0))), finding, "reads or starts"},
+		"a child":         {"quiet-import", set(1, entryImport(".", true, true, effects(0, 0, 0, 0, 1))), finding, "reads or starts"},
+		"blind hook":      {"quiet-import", set(2, plantedImport(effects(1, 1, 1, 1, 0))), unchecked, "did not see"},
+		"a socket":        {"quiet-import", set(1, entryImport(".", true, true, effects(0, 1, 0, 0, 0))), finding, "reads or starts"},
+		"the environment": {"quiet-import", set(1, entryImport(".", true, true, effects(0, 0, 1, 0, 0))), finding, "reads or starts"},
+		"a timer":         {"quiet-import", set(1, entryImport(".", true, true, effects(0, 0, 0, 1, 0))), finding, "reads or starts"},
+		"no import plant": {"quiet-import", drop(2), unchecked, gone},
+		"loader untold":   {"quiet-import", set(0, toldList(`"."`, "")), refused, "does not say how"},
+		"loader blank":    {"quiet-import", set(0, toldList(`"."`, " ")), refused, "does not say how"},
+		"not listed in":   {"quiet-import", add(entryImport("./x", true, true, quiet)), refused, "does not hold"},
+		"entry unasked":   {"quiet-import", set(0, entryList(`".","./x"`)), unchecked, gone},
+		"no entry":        {"quiet-import", only(entryList(""), plantedImport(effects(1, 1, 1, 1, 1))), unchecked, "the list is empty"},
 
 		"suite fails":   {"modules-alone", set(1, siblingSuite("a", "", `"b"`, "fail")), finding, "suite fails"},
 		"it resolves":   {"modules-alone", set(3, siblingPlant("a", false)), finding, "resolves"},

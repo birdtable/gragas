@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -77,7 +78,7 @@ func readDocs(ctx context.Context, p port.Ports, ask docsAsk) (want docsWanted, 
 			pages[i].Rendering.WrittenHash = RenderingDigest(pages[i].Data)
 		}
 	}
-	return docsWanted{profile: profile.Name, nav: profile.Nav, pages: pages, bad: bad, record: src.record}, src.names, nil
+	return docsWanted{profile: profile.Name, nav: profile.Nav, pages: pages, bad: bad, record: src.record, left: src.left}, src.names, nil
 }
 
 // writeDocs runs the write of want into the folder of ask.
@@ -127,6 +128,7 @@ func writeDocs(ctx context.Context, p port.Ports, ask docsAsk, want docsWanted) 
 		return none, nil
 	}
 	got := cur.answer
+	got.NotJudged = leftNote(want.left, root)
 	got.Word = model.Done
 	if len(got.Findings) > 0 {
 		got.Word = model.Findings
@@ -193,6 +195,8 @@ type docsWanted struct {
 	record  docsHistory
 	// own says which paths this export writes, nil for those of nav's docs.
 	own func(path string) bool
+	// left are the folders the pin leaves out of the check of exports.
+	left []leftFolder
 }
 
 // sortedPaths are the targets' paths that are deletes, or are not.
@@ -205,4 +209,16 @@ func sortedPaths(targets []model.Target, removed bool) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// leftNote says that check won't judge an export in root, when it is a folder
+// the pin leaves out or lies below one, and "" otherwise.
+func leftNote(left []leftFolder, root model.Root) string {
+	for _, f := range left {
+		rest, below := strings.CutPrefix(string(root), string(f.root))
+		if below && (rest == "" || rest[0] == '/' || rest[0] == '\\') {
+			return "gragas check won't judge these pages: the pin names " + model.Shown(f.name) + " in not_our_renderings"
+		}
+	}
+	return ""
 }

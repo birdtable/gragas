@@ -24,7 +24,7 @@ func strict(data []byte) error {
 // lenient takes every text.
 func lenient([]byte) error { return nil }
 
-const skip = `{"rule":"go.errors.1"}`
+const skip = `{"rule":"go.errors.1","reason":"r"}`
 
 // TestAChangeLeavesEveryOtherByte: each row is a pin, the pin with one element
 // or member more, and the change there and back. Risk: a write lays out anew
@@ -33,8 +33,8 @@ func TestAChangeLeavesEveryOtherByte(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct{ in, out string }{
 		"an odd layout": {
-			"{\n   \"a\" : 1,\n \"skip\": [\n      {\"rule\":\"x\"}\n  ],\n  \"z\":2 }\n",
-			"{\n   \"a\" : 1,\n \"skip\": [\n      {\"rule\":\"x\"},\n      " + skip + "\n  ],\n  \"z\":2 }\n",
+			"{\n   \"a\" : 1,\n \"skip\": [\n      {\"rule\":\"x\",\"reason\":\"r\"}\n  ],\n  \"z\":2 }\n",
+			"{\n   \"a\" : 1,\n \"skip\": [\n      {\"rule\":\"x\",\"reason\":\"r\"},\n      " + skip + "\n  ],\n  \"z\":2 }\n",
 		},
 		"one line":                   {`{"skip":[1,2]}` + "\n", `{"skip":[1,2,` + skip + `]}` + "\n"},
 		"one line with spaces":       {`{"skip": [1, 2]}`, `{"skip": [1, 2, ` + skip + `]}`},

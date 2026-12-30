@@ -57,10 +57,10 @@ func makeHome(h string) (err error) {
 // the Home's removal: one that cannot be removed is reported and left for the
 // next sweep, and the call that ends the run answers nothing. A
 // step and a probe make and remove their Homes here alone.
-func (t *Tool) runHome(what string, apart ...string) (home string, end func(), err error) {
-	kept := make([]string, len(apart))
-	for i, a := range apart {
-		kept[i] = filepath.FromSlash(a)
+func (t *Tool) runHome(what string, apart ...hosttrust.Apart) (home string, end func(), err error) {
+	kept := slices.Clone(apart)
+	for i := range kept {
+		kept[i].Dir = filepath.FromSlash(kept[i].Dir)
 	}
 	if serr := hosttrust.SweepHomes(kept, t.cfg.Mounts, 2*max(t.wait, Deadline)); serr != nil {
 		t.report(fmt.Sprintf("the Homes of earlier runs could not be swept: %v", serr))

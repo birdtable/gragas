@@ -32,7 +32,7 @@ func chainBook(t *testing.T, declared string, edits ...[2]string) map[string]str
 		}
 		rules = strings.Replace(rules, e[0], e[1], 1)
 	}
-	return fixtureFiles(t, unblocked(t, map[string]string{
+	return fixtureFiles(t, overParent(t, unblocked(t, map[string]string{
 		"checkers.jsonl": `{"name":"go-analyzers","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"wrap_test.go"}` + "\n" +
 			`{"name":"wrapcheck-plugin","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"testdata"}` + "\n" +
 			`{"name":"house-eslint","tool":"eslint","publisher":"alex","licence":"MIT","tests":"no-x.test.js"}` + "\n",
@@ -41,7 +41,7 @@ func chainBook(t *testing.T, declared string, edits ...[2]string) map[string]str
 		format.RulebookFile: strings.Replace(strings.Replace(identity, `"version": "1.2.0"`, `"version": "`+declared+`"`, 1),
 			`"checker_second_reviewer": true`, `"checker_second_reviewer": false`, 1),
 		chainRules: rules,
-	}))
+	})))
 }
 
 // chainEntries is the changelog.json the release at version wrote, as its

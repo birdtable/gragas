@@ -47,7 +47,12 @@ func TestTheReleaseHoldsACheckerForEachRowAndNoOther(t *testing.T) {
 		"their folder below checkers": {map[string]string{"checkers.jsonl": row + ga}, map[string]string{"house/run.wasm": "x", "go-analyzers/a.go": "x"}, true, true, "not here"},
 	} {
 		w := porttest.NewWorld(t)
-		root := w.Seed("/book", c.book)
+		// the checkout holds the files given in the checker's folder
+		book := maps.Clone(c.book)
+		if built := c.built["house/run.wasm"]; built != "" {
+			book["checkers/house/run.wasm"] = built
+		}
+		root := w.Seed("/book", book)
 		dir := ""
 		if c.given {
 			dir = string(w.Seed("/built", c.built))
@@ -193,6 +198,7 @@ func TestARulebookBelowTheTopReleasesItsBuiltCheckers(t *testing.T) {
 	files := map[string]string{
 		"rulebook/checkers.jsonl":   `{"name":"house","publisher":"team","tests":"a.test.mjs"}` + "\n",
 		"checkers/house/a.test.mjs": "test()\n",
+		"checkers/house/run.wasm":   "x",
 	}
 	root := w.Seed("/book", files)
 	w.SeedRepo(root, porttest.Repo{Heads: map[string]porttest.Rev{"HEAD": {Files: files}}})

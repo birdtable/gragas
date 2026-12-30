@@ -121,7 +121,9 @@ a string as it is, true or false, an integer in decimal, or a list as
 the word of a Go comment, // then the word, that silences it at its line.
 directives are a tool's ignore comments in other files, each counted by its
 kind wherever its words stand in the text after one of after (line is the
-start of a line, any is anything), in a file whose name matches files. A
+start of a line, any is anything), in a file whose name matches files. Each
+place counts, but the words of a form read after any count once a line for
+its kind, as the tool passes over the line. A
 row of the kind count-only only counts: its tool's config is not judged by
 it, and files are read for their counted keys alone.
 fold_keys says the tool reads a config's keys without their case: each step

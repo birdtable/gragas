@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"errors"
+	"github.com/birdtable/gragas/internal/model"
 	"strconv"
 	"strings"
 
@@ -123,11 +124,12 @@ func percentDecoded(word string) (string, bool) {
 	return out.String(), true
 }
 
-// saidStop is what an upgrade ends on as it may be said: its sentence and its
-// hint with each login and each name of the list at namesFile hidden, its word
-// kept, and so for a refusal beneath it. A line to type that would lose a word
-// gives way to the command's help. Nothing to upgrade is no refusal, and is left as it is.
-func saidStop(owned port.Owned, namesFile string, names *format.Names, err error) error {
+// saidStop is what command, an upgrade or a switch, ends on as it may be said:
+// its sentence and its hint with each login and each name of the list at
+// namesFile hidden, its word kept, and so for a refusal beneath it. A line to
+// type that would lose a word gives way to the command's help. Nothing to
+// upgrade is no refusal, and is left as it is.
+func saidStop(owned port.Owned, namesFile string, names *format.Names, command string, err error) error {
 	word := func(text string) string { return upgradeWord(names, text) }
 	way := func(hint string, advice bool) string {
 		said := word(hint)
@@ -135,7 +137,7 @@ func saidStop(owned port.Owned, namesFile string, names *format.Names, err error
 			said = names.Mask(hint)
 		}
 		if !advice && said != hint {
-			return "gragas upgrade --help"
+			return command + " --help"
 		}
 		return said
 	}
@@ -165,4 +167,25 @@ func approvalLine(line string) bool {
 	ref, approves := strings.CutPrefix(line, "gragas plugin approve ")
 	name, version, _ := strings.Cut(ref, "@")
 	return approves && pluginbundle.NameFormed(name) && pluginbundle.VersionShaped(version)
+}
+
+// upgradeEnding is err as the refusal an upgrade ends on, a stop in its own
+// words, and whether it is one; any other error is passed on.
+func upgradeEnding(err error) (*model.Refusal, bool, error) {
+	stop, ok := errors.AsType[*upgradeStop](err)
+	if ref, refused := errors.AsType[*apply.RefusedError](err); refused {
+		stop, ok = &upgradeStop{word: model.Refused, msg: ref.Reason, wayOn: wayOn{ref.Hint, ref.Advice}}, true
+	}
+	if nr, notReady := errors.AsType[*apply.NotReadyError](err); notReady {
+		stop, ok = &upgradeStop{word: model.NotReady, msg: nr.Reason, wayOn: wayOn{nr.Hint, nr.Advice}}, true
+	}
+	if !ok {
+		return nil, false, err
+	}
+	// A harness file's refusal may name no line, so status is the hint.
+	way := stop.wayOn
+	if way.hint == "" {
+		way = toType(statusLine)
+	}
+	return way.refusal(stop.word, stop.msg)
 }

@@ -161,6 +161,11 @@ type Plans interface {
 	// it holds to the one its pin names, both from the releases cache. This
 	// build writes nothing: the plan is shown and the run ends declined.
 	Upgrade(ctx context.Context, cmd Cmd) int
+	// Switch plans moving the project from the rulebook its pin names to the
+	// one req names, at the release req names. confirmed is what --confirm
+	// gave: the plan is applied only when it names that rulebook, or a person
+	// types it at a terminal.
+	Switch(ctx context.Context, cmd Cmd, req model.SwitchRulebook, confirmed string) int
 	// Tags plans adding tag to the project's pin, or with remove taking it
 	// out. A tag that is there already, or is not there to take out, ends
 	// done, with nothing to do.

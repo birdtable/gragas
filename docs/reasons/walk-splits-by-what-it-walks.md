@@ -9,7 +9,7 @@ ruled-by: the maintainers
 
 # The walk row splits by what it walks: a folder's path, or an fs.FS
 
-The walk row in `gate/shared.yaml` banned two primitives, `filepath.WalkDir` and `fs.WalkDir`, and was `later`, so it banned neither. It now splits in two.
+The walk row in `gate/shared.json` banned two primitives, `filepath.WalkDir` and `fs.WalkDir`, and was `later`, so it banned neither. It now splits in two.
 
 - `walk` keeps `filepath.WalkDir`, and its ban is on (`local`). The two product sites that walked a folder by its path, in `cmd/gragas-dev`, list it through host/fs's `Tree.List` now. No product file beside the owner calls it.
 - `walk-fs` takes `fs.WalkDir`, and stays `later`. Nine product sites in nine files still call it, and its until names each file. Eight walk an fs.FS that `Tree.List` does not take: an embed.FS, a port's view, or a root's `FS()`. The ninth, the gate's test helper `gatetest`, walks an `os.DirFS` of a temp copy, a folder by its path. `Tree.List` could take that one, and it moves with the rest.

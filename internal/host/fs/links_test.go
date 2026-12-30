@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
@@ -25,8 +26,25 @@ func plant(t *testing.T, dir string, links map[string]string) {
 		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
 			t.Fatal(err)
 		}
-		testenv.Link(t, filepath.FromSlash(target), full)
+		if rest, ok := strings.CutPrefix(target, contracttest.FromRoot); ok {
+			target = filepath.ToSlash(dir) + "/" + rest
+		}
+		testenv.Link(t, filepath.Clean(filepath.FromSlash(target)), full)
 	}
+}
+
+func TestTheAdaptersPassTheAbsoluteLinksSuite(t *testing.T) {
+	t.Parallel()
+	testenv.Links(t)
+	contracttest.AbsoluteLinks(t, func(t *testing.T, files, links map[string]string) (port.Tree, port.Writer, string) {
+		t.Helper()
+		dir := filepath.Join(t.TempDir(), "root")
+		write(t, dir, files)
+		write(t, filepath.Join(filepath.Dir(dir), contracttest.Beyond), contracttest.BeyondFiles())
+		plant(t, dir, links)
+		tr := newTree(t)
+		return tr, hostfs.Writer{Tree: tr}, dir
+	})
 }
 
 func TestTheAdaptersPassTheLinksSuite(t *testing.T) {

@@ -566,6 +566,22 @@ tools:
       linux/arm64: {sha256: 7b3f0a4ff4d942fdd1653ff0f2cb6d9fb872072ca4e1752c93fa3131a4c4048e}
       windows/amd64: {sha256: 7b3f0a4ff4d942fdd1653ff0f2cb6d9fb872072ca4e1752c93fa3131a4c4048e}
 
+  - id: npm
+    why: publishes the release's npm packages, by the workflow's own identity and with no token, from version 11.5.1 of it
+    version: 12.2.3
+    released: "2026-11-18"
+    from: node
+    package: npm
+    bin: bin/npm-cli.js
+    run: [--version]
+    says: "12.2.3"
+    platforms:
+      darwin/amd64: {sha256: 857c6950e7d42698cdb16273b52c120fe7e3d5064190db108e3a62541bd2b017}
+      darwin/arm64: {sha256: 857c6950e7d42698cdb16273b52c120fe7e3d5064190db108e3a62541bd2b017}
+      linux/amd64: {sha256: 857c6950e7d42698cdb16273b52c120fe7e3d5064190db108e3a62541bd2b017}
+      linux/arm64: {sha256: 857c6950e7d42698cdb16273b52c120fe7e3d5064190db108e3a62541bd2b017}
+      windows/amd64: {sha256: 857c6950e7d42698cdb16273b52c120fe7e3d5064190db108e3a62541bd2b017}
+
 expected:
   - {id: git, setting: programs.git, why: "History and Remote: every read of a repository and the two writes release makes"}
 

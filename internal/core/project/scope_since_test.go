@@ -127,7 +127,7 @@ func TestLiftedSinceNamesEachTagAddedThatTakesMustRulesOut(t *testing.T) {
 			skip: []model.Skip{{Rule: "go.main.10", Reason: "Not here."}, {Rule: "go.main.11", In: []string{"."}, Reason: "Not here."}},
 			want: []project.Lifted{{Tag: "ships:binary", Rules: []model.RuleID{"go.main.12"}}}},
 	} {
-		got := project.LiftedSince(project.ScopeFrom(c.was).Under("app", c.skip, ""), project.ScopeFrom(c.now).Implying(imp), "app", rules, imp)
+		got := project.LiftedSince(project.ScopeFrom(c.was).Under("app", nil, c.skip, ""), project.ScopeFrom(c.now).Implying(imp), "app", rules, imp)
 		if len(got)+len(c.want) > 0 && !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: lifted %+v, want %+v", name, got, c.want)
 		}

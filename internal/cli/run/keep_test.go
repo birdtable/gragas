@@ -61,9 +61,9 @@ func TestEachWeakerLineIsAskedAboutBeforeThePlan(t *testing.T) {
 				"take it out of b.mjs yourself: that file is yours to change, and your setting wins while it is there",
 			},
 		},
-		"for good, with no reason, and to a day": {
-			answers: []string{"keep", "", "date", "soon", "2027-03-01", "split next", "web-team", "y"}, ask: true,
-			kept: []string{"one|||", "two|2027-03-01|split next|web-team"},
+		"for good, and to a day": {
+			answers: []string{"keep", "too big", "date", "soon", "2027-03-01", "split next", "web-team", "y"}, ask: true,
+			kept: []string{"one||too big|", "two|2027-03-01|split next|web-team"},
 			said: []string{
 				"keeping it for good adds a skip of size.file.1 to pin.json with no end: the whole rule is left out of this project, not only this value, and check lists the line on each run",
 				"keeping it adds a skip of a and b to pin.json: to that day the whole rules are left out in web, api, not only this value",

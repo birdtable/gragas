@@ -1,0 +1,3 @@
+kind: Changed
+body: "`gragas plugin test` runs each recorded case under the compiler as well as the interpreter. It fails a module the compiler refuses (C5), a case whose call does not end under it (C7) and two answers that differ (C11). Where the system lets nothing be compiled it says so and is not ready."
+time: 2026-12-30T20:20:00Z

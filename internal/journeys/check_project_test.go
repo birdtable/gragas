@@ -57,7 +57,11 @@ func holdTiers(t *testing.T, dir, task string) {
 	t.Helper()
 	clean := filepath.Join(moduleRoot(), "internal", "core", "api", "testdata", "tiers", "clean")
 	write(t, dir, "Taskfile.yml", read(t, clean, "Taskfile.yml")+"  "+task+": {cmds: [echo]}\n")
-	put(t, dir, map[string]string{"hooks/pre-push": heldHook(t)})
+	hook := filepath.Join(dir, "hooks", "pre-push")
+	if err := os.MkdirAll(filepath.Dir(hook), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	filestest.WriteProgram(t, hook, []byte(heldHook(t)))
 }
 
 // heldHook is the pre-push hook of the tier contract's clean project with the
@@ -181,7 +185,15 @@ func TestTheProjectCheckScreensAreGoldensAtThreeWidths(t *testing.T) {
 				t.Parallel()
 				env := ruleEnv(t)
 				env["COLUMNS"] = cols
-				dir := projectRepo(t, tc.task)
+				book, pin := projectBook(), bookPin
+				if tc.code != 0 {
+					// following gates, the missing tiers are findings too: several rows
+					book = plus(book, map[string]string{"tags.jsonl": vTags + `{"description":"Gates","dimension_id":"part","name":"Gates","position":4,"tag_id":"gates"}
+`, "tag_relations.jsonl": vRelations + `{"related_tag_id":"language","relation":"implies","tag_id":"gates"}
+`})
+					pin = onePin(`"name":"example","source":"book"`, `"part:go","part:gates"`)
+				}
+				dir := projectRepoOf(t, book, pin, tc.task)
 				if tc.code == 0 {
 					holdTiers(t, dir, tc.task)
 				}

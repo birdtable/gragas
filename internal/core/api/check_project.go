@@ -44,7 +44,11 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return model.ProjectCheck{}, nil, projectNotReady(err)
 	}
-	l.Pin.Skips = project.SkipsByRuleID(l.Pin.Skips, rep.Book.Rules)
+	l.Pin.Skips = project.LineSkips(l.Pin.Take, l.Pin.Skips, rep.Book.Rules)
+	// the merge base is compared with the scopes as the files declare them;
+	// everything else judges under the pin's take
+	declared := units
+	units = underTake(units, l)
 	sc := scopeBook(rep.Book, units)
 	sc.read = ask.read
 	bs := sc.all
@@ -52,7 +56,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = publisherChecks(p.Tree, l, got, releaseAtPin(ctx, p, l, ask), loginsThen(rep.names.Mask), out)
 	out.NotChecked = append(out.NotChecked, unitRows(sc, units, l.PinPath, walked)...)
 	out.NotChecked = append(out.NotChecked, baseLeftOutRows(rep.Book, l)...)
-	now := scopeNow{l, project.DeclaredScope(rep.Book, l.Pin.Tags), units, nested, rep.Book.Rules, project.ImplicationsOf(rep.Book.Vocabulary), date, maskedShown(rep.names)}
+	now := scopeNow{l, project.DeclaredScope(rep.Book, l.Pin.Tags), declared, nested, rep.Book.Rules, project.ImplicationsOf(rep.Book.Vocabulary), date, maskedShown(rep.names)}
 	out.NotChecked = append(out.NotChecked, narrowedRows(now.declared, units, loginsThen(rep.names.Mask))...)
 	out.Findings = append(out.Findings, noKindFindings(sc, units, l.PinPath)...)
 	out.NotChecked, out.Nested = append(out.NotChecked, nestedRows(nested, loginsThen(rep.names.Mask))...), nested.Projects
@@ -78,7 +82,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	locked := lockedTools(p.Tree, got)
 	tracked := sync.OnceValue(func() audit.TrackedFiles { return trackedFiles(ctx, l.Root, ask.OpenHistory) })
 	followed := judgedIn(units, rep.Book.Rules)
-	out = fromTheRoot(out, l, rep.Book.Rules, followed)
+	out = fromTheRoot(out, l, rep.Book.Rules, followed, ask.Readers.Folders)
 	switch {
 	case ask.Readers.Refused != "":
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, nil, "the tool configs were not checked: "+ask.Readers.Refused)...)
@@ -89,7 +93,8 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
 		owned, found, open = ownersSinceBase(ctx, l, ask, owned, rep.names)
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
-		sc.by = pluginTools{book: rep.Book, bundles: p.Bundles, exempt: liveRowsAt(repo, date), show: show, pinned: l.Pin.Places, judged: followed}
+		sc.by = pluginTools{book: rep.Book, bundles: p.Bundles, exempt: liveRowsAt(repo, date), show: show, pinned: l.Pin.Places, judged: followed,
+			modules: moduleImports(p.Dependencies, p.Tree, l.Root, l.Folder), placed: placedByTool(l)}
 		var said []audit.Source
 		reading := ask.Plugins.sharingReads(ctx)
 		sc.shared = reading.shared
@@ -151,13 +156,14 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 
 	words := ask.Readers.Words.read
 	out.NotChecked = append(out.NotChecked, wordsRows(words)...)
-	judged := tierInput{repo: repo, ask: ask, words: words, sources: sources, date: date, names: rep.names, atBase: workflowsAtBase(ctx, l, ask)}.judge()
+	judged := tierInput{repo: repo, ask: ask, words: words, sources: sources, date: date, names: rep.names, atBase: workflowsAtBase(ctx, l, ask), tracked: tracked}.judge()
 	out.NotChecked = append(out.NotChecked, judged.rows...)
 	halt = errors.Join(halt, judged.result.Halt)
 	out, holds := judged.addTo(out, repo, ask, bs, l.Pin.Parts())
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date, memberSay(rep.names))...)
 	out.Findings = append(out.Findings, oldShared(repo)...)
 	out = skipChecks(l, rep.Book.Rules, date, out)
+	out = levelChecks(l, rep.Book.Rules, date, out)
 	baselineFound, baselineRows := len(out.Findings), len(out.NotChecked)
 	out = baselineChecks(ctx, p, l, date, ask, out)
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
@@ -194,7 +200,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	bare, stricter, recorded := map[string]bareBuild{}, map[builtEntry]bool{}, map[builtEntry]bool{}
 	off := map[string]bool{} // the tools built to no file, which CI is asked no command of
 	onDisk := judgedAt(ctx, p.Tree, l.Root, ask.OpenHistory)
-	out, unheld := placedChecks(ctx, p, repo, placedCheck{judged: onDisk, bare: bare, stricter: stricter, recorded: recorded, boundKeys: keysBound(bs), judgedEntries: tool.Judged, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf, tracked: tracked, off: off})
+	out, unheld := placedChecks(ctx, p, repo, placedCheck{modules: moduleImports(p.Dependencies, p.Tree, l.Root, l.Folder), judged: onDisk, bare: bare, stricter: stricter, recorded: recorded, boundKeys: keysBound(bs), judgedEntries: tool.Judged, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf, tracked: tracked, off: off})
 	halt = errors.Join(halt, maskedRefusal(p.Owned, ask.NamesFile, unheld))
 	out = agentChecks(ctx, p, l, ask, rep.names, out)
 	ruleByDigest(out.Findings[byDigest:], repoRules(rep.Book, l.Pin.Parts()))
@@ -260,7 +266,8 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
-	from := holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, outside: outside, refused: ask.Readers.Refused, unopened: sc.by.shut, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others, own: out.Own, suppressed: out.Suppressed, counted: out.OwnCounted}
+	from := holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, outside: outside, refused: ask.Readers.Refused, unopened: sc.by.shut, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others, own: out.Own, suppressed: out.Suppressed, counted: out.OwnCounted, noPlugin: noPluginOf(locked, sc.by.installed)}
+	from.proven = provenBy(p, l, got, rep, ask.Releases.Contracts)
 	out.Holds = holdsRecord(l, from)
 	if err := listRules(ctx, p, l, ask, from, &out); err != nil {
 		return model.ProjectCheck{}, nil, err
@@ -272,4 +279,15 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	showRows(out.NotChecked, maskedShown(rep.names))
 	out.Names = rep.names
 	return out, got, halt
+}
+
+// underTake is units with each scope under the pin's take, so that a rule it does
+// not take is asked of no config. The lines of skip stay out: each check asks
+// them itself.
+func underTake(units []unit, l project.Loaded) []unit {
+	out := slices.Clone(units)
+	for i := range out {
+		out[i].scope = out[i].scope.Under(l.Folder, l.Pin.Take, nil, "")
+	}
+	return out
 }

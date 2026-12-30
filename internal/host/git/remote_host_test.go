@@ -149,6 +149,13 @@ func loopback(t *testing.T) net.Listener {
 // the file holding its certificate, the test's CA.
 func hostOn(t *testing.T, h nettest.Handler) (base, ca string) {
 	t.Helper()
+	base, ca, _ = closingHost(t, h)
+	return base, ca
+}
+
+// closingHost is hostOn with stop, which takes the host off the loopback.
+func closingHost(t *testing.T, h nettest.Handler) (base, ca string, stop func()) {
+	t.Helper()
 	ln := loopback(t)
 	srv := nettest.NewUnstartedServer(h)
 	_ = srv.Listener.Close()
@@ -157,7 +164,7 @@ func hostOn(t *testing.T, h nettest.Handler) (base, ca string) {
 	t.Cleanup(srv.Close)
 	ca = filepath.Join(filestest.Private(t), "ca.pem")
 	writeFile(t, ca, string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: srv.Certificate().Raw})))
-	return srv.URL, ca
+	return srv.URL, ca, srv.Close
 }
 
 // needs is h behind basic auth for testUser and testSecret.
@@ -548,7 +555,9 @@ func TestTheAgentGoesToTheFetchOfAnSSHSourceAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	ran := map[string]bool{}
-	overSSH := func(verb string) bool { return verb == "fetch-tag-ssh" || verb == "fetch-tip-ssh" }
+	overSSH := func(verb string) bool {
+		return slices.Contains([]string{"fetch-tag-ssh", "fetch-tip-ssh", "fetch-tip-ssh-filtered", "fetch-object-ssh"}, verb)
+	}
 	runs := g.Ran()
 	for i, r := range runs {
 		ran[r.Verb] = true
@@ -561,7 +570,7 @@ func TestTheAgentGoesToTheFetchOfAnSSHSourceAlone(t *testing.T) {
 			t.Errorf("%s has the agent and the account's home", r.Verb)
 		}
 	}
-	for _, verb := range []string{"fetch-tag-ssh", "fetch-tip-ssh", "fetch-tag-https", "fetch-tag"} {
+	for _, verb := range []string{"fetch-tag-ssh", "fetch-tip-ssh", "fetch-tip-ssh-filtered", "fetch-tag-https", "fetch-tag"} {
 		if !ran[verb] {
 			t.Errorf("no %s ran, so nothing is shown of it", verb)
 		}

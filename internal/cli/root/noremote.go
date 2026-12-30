@@ -190,6 +190,11 @@ type NoDependencies struct{}
 
 var _ port.Dependencies = NoDependencies{}
 
+// Module answers port.ErrUnavailable.
+func (NoDependencies) Module(model.Root, string) (string, error) {
+	return "", fmt.Errorf("read the module of a project: %w", port.ErrUnavailable)
+}
+
 // Read answers port.ErrUnavailable.
 func (NoDependencies) Read(model.Root, string) ([]model.Dependency, error) {
 	return nil, fmt.Errorf("read the dependencies of a project: %w", port.ErrUnavailable)

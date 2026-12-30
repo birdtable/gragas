@@ -43,7 +43,7 @@ func skippedPin(version string, skips ...string) string {
 
 // skipLine is a line of skip that leaves rule out in the folder in.
 func skipLine(rule, in string) string {
-	return `{"rule": "` + rule + `", "in": ["` + in + `"]}`
+	return `{"rule": "` + rule + `", "in": ["` + in + `"],"reason":"r"}`
 }
 
 // fourSkips are skips of one rule the move to movedRelease retires, one it
@@ -114,7 +114,7 @@ func TestAnUpgradeWritesTheMoveAndItsYes(t *testing.T) {
 	if want := skippedPin("1.2.0", fourSkips("std.errors.4")...); got[pinFile] != want {
 		t.Errorf("the pin is\n%s\nwant\n%s", got[pinFile], want)
 	}
-	if want := upLockOf("1.2.0", sum, to); got[upLock] != want {
+	if want := upgradedLock("1.0.0", "1.2.0", sum, to); got[upLock] != want {
 		t.Errorf("the lock is\n%s\nwant\n%s", got[upLock], want)
 	}
 	if got[upWaivers] != oldWaivers {
@@ -142,7 +142,7 @@ func TestAnUpgradeWritesTheMoveAndItsYes(t *testing.T) {
 // Risk: an upgrade that rewrites a person's file for nothing.
 func TestAnUpgradeWritesOnlyWhatTheMoveChanges(t *testing.T) {
 	t.Parallel()
-	stays := skippedPin("1.2.0", `{ "rule" :"std.errors.1" }`)
+	stays := skippedPin("1.2.0", `{ "rule" :"std.errors.1" ,"reason":"r"}`)
 	tracked := `{"format":2,"withdrawn":[]}` + "\n"
 	u := upProject{lists: []string{"1.0.0", "1.2.0"}, pin: "1.2.0", lock: "1.0.0", files: map[string]string{pinFile: stays, upState: tracked},
 		plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {

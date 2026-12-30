@@ -45,6 +45,31 @@ type LockRecord struct {
 	// each of its archives, or empty in every part where none was read: a
 	// development build has no release.
 	Gragas LockGragas `json:"gragas"`
+	// Provenance is the last move of the project to another release, nil where
+	// the lock holds none. It is there to be read: nothing is decided by it.
+	Provenance *LockProvenance `json:"provenance,omitzero"`
+}
+
+// LockProvenance is the last upgrade or switch of a project: from what to what,
+// on what day, and what matched the rules of one to the other's.
+type LockProvenance struct {
+	// From is the release left, and To the one the lock holds.
+	From LockRelease `json:"from"`
+	To   LockRelease `json:"to"`
+	// On is the day of the yes, YYYY-MM-DD.
+	On string `json:"on"`
+	// Map is the rulebook that published the rule map a switch read, one of the
+	// two, or "preset diff" for a switch with none. It is empty for an upgrade,
+	// which stays in one rulebook and reads no map.
+	Map string `json:"map"`
+}
+
+// LockRelease is a release as the lock names one.
+type LockRelease struct {
+	// Release is the rulebook's short name.
+	Release string `json:"release"`
+	// Version is a semantic version written whole with no v.
+	Version string `json:"version"`
 }
 
 // ChecksumsLimit is the most bytes a release's checksums.txt may hold.
@@ -115,6 +140,15 @@ func (l *LockRecord) ReleaseFingerprint() string {
 		return ""
 	}
 	return l.Fingerprint
+}
+
+// PlacedFiles are the files gragas placed, as the lock lists them, or none when
+// there is no lock.
+func (l *LockRecord) PlacedFiles() []LockFile {
+	if l == nil {
+		return nil
+	}
+	return l.Tools
 }
 
 // WrittenFiles are the files gragas wrote through a plugin, as the lock lists

@@ -35,7 +35,7 @@ func TestABuildIsHandedWhatThePinsSkipsLeaveOut(t *testing.T) {
 		{"past the day", "", "2027-01-03", []plugin.RuleLeftOut{{Rule: "go.whole", Folders: []string{}}}},
 		{"no day", "", "", []plugin.RuleLeftOut{{Rule: "go.whole", Folders: []string{}}}},
 	} {
-		if got := pinLeftOut(book, c.folder, skips, c.day); !reflect.DeepEqual(got, c.want) {
+		if got := pinLeftOut(book, c.folder, nil, skips, c.day); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: left out %+v, want %+v", c.name, got, c.want)
 		}
 	}
@@ -62,5 +62,19 @@ func TestCompareIsHandedNoRuleASkipLeavesOut(t *testing.T) {
 	}
 	if len(all) != 3 || len(all[2].Rules) != 2 {
 		t.Errorf("the packages handed in were changed: %+v", all)
+	}
+}
+
+// TestARuleNoLineOfTakeNamesIsLeftOutOfTheBuild: with a take, a build holds the
+// rules a line names, by id or subject, in any folder, and no other.
+func TestARuleNoLineOfTakeNamesIsLeftOutOfTheBuild(t *testing.T) {
+	t.Parallel()
+	of := []model.RuleTag{{Dimension: model.SubjectDimension, Tag: "subject.errors"}}
+	book := model.Book{Rules: []model.Rule{{ID: "go.named"}, {ID: "go.other"}, {ID: "go.subject", Tags: of}}}
+	take := []model.Take{{Rule: "go.named", In: []string{"cmd"}}, {Subject: "errors"}}
+	skips := []model.Skip{{Rule: "go.other", In: []string{"a"}, Reason: "r"}}
+	want := []plugin.RuleLeftOut{{Rule: "go.other", Folders: []string{}}}
+	if got := pinLeftOut(book, "svc", take, skips, "2027-01-01"); !reflect.DeepEqual(got, want) {
+		t.Errorf("left out %+v, want %+v", got, want)
 	}
 }

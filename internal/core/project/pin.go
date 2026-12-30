@@ -24,13 +24,16 @@ const PinFormat = 1
 // named.
 func pinKeys() []string { return []string{"format", "rulebooks", "tags"} }
 
+// topMay are the members a pin may hold beside pinKeys.
+func topMay() []string { return []string{"skip", levelMember, renderingsKey} }
+
 // entryKeys are the members every rulebook's entry holds.
 func entryKeys() []string { return []string{"name", "source"} }
 
 // declaredKeys are the members an entry may leave out: the release it follows,
-// what the project names for a release's places, and the publishers of checker
-// code it takes.
-func declaredKeys() []string { return []string{"version", "places", "publishers"} }
+// what the project names for a release's places, the publishers of checker code
+// it takes, and the rules it takes.
+func declaredKeys() []string { return []string{"version", "places", "publishers", "take"} }
 
 // mostPublishers is the most publishers a pin names.
 const mostPublishers = 64
@@ -225,7 +228,13 @@ func (r pinReader) parse(data []byte) (model.Pin, pinReader, error) {
 	if err != nil {
 		return model.Pin{}, r, err
 	}
+	if pin.Take, err = r.takes(entryOf(top)); err != nil {
+		return model.Pin{}, r, err
+	}
 	if pin.Skips, err = r.skips(top); err != nil {
+		return model.Pin{}, r, err
+	}
+	if pin.Levels, err = r.levels(top); err != nil {
 		return model.Pin{}, r, err
 	}
 	return pin, r, nil
@@ -297,7 +306,7 @@ func (r *pinReader) keys(top *ordered.Map) error {
 		}
 	}
 	r.doc, r.lines = map[string]any{}, map[string]int{}
-	if err := r.members(top, "the pin", pinKeys(), []string{"skip"}); err != nil {
+	if err := r.members(top, "the pin", pinKeys(), topMay()); err != nil {
 		return err
 	}
 	raw, _ := top.Get("rulebooks")
@@ -311,6 +320,20 @@ func (r *pinReader) keys(top *ordered.Map) error {
 		return r.refuse(r.at, "rulebooks must be a list of one rulebook, an object that holds %s", listOf(entryKeys()))
 	}
 	return r.members(entry, "a rulebook's entry", entryKeys(), declaredKeys())
+}
+
+// entryOf is the one entry of rulebooks, which keys has held to its form.
+func entryOf(top *ordered.Map) *ordered.Map {
+	raw, _ := top.Get("rulebooks")
+	books, ok := raw.([]any)
+	if !ok || len(books) == 0 {
+		return nil
+	}
+	entry, ok := books[0].(*ordered.Map)
+	if !ok {
+		return nil
+	}
+	return entry
 }
 
 // members judges the names of m, which is what: each a member it may hold,
@@ -416,7 +439,13 @@ func (r pinReader) values() (model.Pin, error) {
 	if err != nil {
 		return model.Pin{}, err
 	}
-	return model.Pin{Rulebook: rulebook, Source: source, Tags: tags, Format: PinFormat, Version: version, Places: places, Publishers: publishers}, nil
+	var left []model.NotOurRendering
+	if v, has := r.doc[renderingsKey]; has {
+		if left, err = r.on(renderingsKey).notOurRenderings(v); err != nil {
+			return model.Pin{}, err
+		}
+	}
+	return model.Pin{Rulebook: rulebook, Source: source, Tags: tags, Format: PinFormat, Version: version, Places: places, Publishers: publishers, NotOurRenderings: left}, nil
 }
 
 // tags is the pin's list of declared tags: each dimension:name, neither half

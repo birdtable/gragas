@@ -83,13 +83,26 @@ type HealthSet struct {
 	Numbers []HealthNumber
 }
 
+// Published are the set's numbers as a bundle holds them.
+func (s HealthSet) Published() []model.BundleNumber {
+	out := make([]model.BundleNumber, 0, len(s.Numbers))
+	for _, n := range s.Numbers {
+		out = append(out, model.BundleNumber{Name: n.Name, Value: n.Value, Reason: n.Reason})
+	}
+	return out
+}
+
 // Health is a release's health: the sets it publishes, one for a rulebook.
 type Health struct {
 	Sets []HealthSet
 }
 
-// HealthLabel is the label of the one set a rulebook publishes.
-const HealthLabel = "release"
+// The labels of the two sets: the one every rulebook publishes, and the one an
+// overlay publishes of its resolved chain.
+const (
+	HealthLabel         = "release"
+	HealthLabelResolved = "resolved"
+)
 
 // ratioPlaces is how many places a ratio is written to.
 const ratioPlaces = 4
@@ -102,23 +115,9 @@ const ratioPlaces = 4
 func HealthOf(truth HealthTruth, grid model.ProofGrid, book model.Book, history []model.HistoryEntry, date string) Health {
 	set := HealthSet{Label: HealthLabel}
 	if len(book.Rules) == 0 {
-		set.NoRules = true
-		for _, n := range HealthNames() {
-			set.Numbers = append(set.Numbers, HealthNumber{Name: n, Reason: NoRules})
-		}
-		return Health{Sets: []HealthSet{set}}
+		return Health{Sets: []HealthSet{set.withNoRules()}}
 	}
-	var live, active []model.Rule
-	for _, r := range book.Rules {
-		switch r.Status {
-		case model.Active:
-			active = append(active, r)
-			live = append(live, r)
-		case model.Trial:
-			live = append(live, r)
-		case model.Proposed, model.Retired:
-		}
-	}
+	live, active := inForce(book.Rules)
 	set.Numbers = []HealthNumber{
 		rulesHeld(truth.Coverage, live),
 		entriesExplained(truth.Coverage),
@@ -129,6 +128,55 @@ func HealthOf(truth HealthTruth, grid model.ProofGrid, book model.Book, history 
 		daysToActive(history),
 	}
 	return Health{Sets: []HealthSet{set}}
+}
+
+// ResolvedHealthOf computes the second set of an overlay's release (S54), over
+// the effective book: the overlay's rules and those it takes from its parent,
+// with the coverage and the grid of both. A release holds its rules and its
+// proof and no history, so a number that needs the history has no value here
+// and says so. It is never the overlay's part of the history, which would count
+// every rule of the parent as one without a decision.
+func ResolvedHealthOf(truth HealthTruth, grid model.ProofGrid, effective model.Book, date string) HealthSet {
+	set := HealthSet{Label: HealthLabelResolved, Resolved: true}
+	if len(effective.Rules) == 0 {
+		return set.withNoRules()
+	}
+	live, _ := inForce(effective.Rules)
+	unread := func(name string) HealthNumber { return HealthNumber{Name: name, Reason: model.HealthNoHistory} }
+	set.Numbers = []HealthNumber{
+		rulesHeld(truth.Coverage, live),
+		entriesExplained(truth.Coverage),
+		proofPassRate(grid, truth.ProofComplete),
+		unread(HealthCompleteness),
+		reviewCurrency(live, date),
+		unread(HealthAttentionSize),
+		unread(HealthDaysToActive),
+	}
+	return set
+}
+
+// withNoRules is the set of a book with no rule: every number says so.
+func (s HealthSet) withNoRules() HealthSet {
+	s.NoRules = true
+	for _, n := range HealthNames() {
+		s.Numbers = append(s.Numbers, HealthNumber{Name: n, Reason: NoRules})
+	}
+	return s
+}
+
+// inForce are the live rules, active or trial, and the active ones of them.
+func inForce(rules []model.Rule) (live, active []model.Rule) {
+	for _, r := range rules {
+		switch r.Status {
+		case model.Active:
+			active = append(active, r)
+			live = append(live, r)
+		case model.Trial:
+			live = append(live, r)
+		case model.Proposed, model.Retired:
+		}
+	}
+	return live, active
 }
 
 // ratio is a number that divides num by den: nil with the reason when den is 0.

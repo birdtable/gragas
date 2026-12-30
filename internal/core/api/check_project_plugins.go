@@ -4,8 +4,6 @@ import (
 	"context"
 	"path"
 	"slices"
-	"strings"
-	"sync"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -25,6 +23,14 @@ type pluginTools struct {
 	// places say what a compared tool is not held to, and are none of these.
 	shut []model.NotChecked
 	book model.Book
+	// modules reads the project's module, for a place filled as imports
+	modules func(string) (string, error)
+	// placed are the placed files of the project by tool, and onlyHeld the
+	// bindings held only where the tool's config holds them all.
+	placed   map[string][]string
+	onlyHeld map[waitingBinding]bool
+	// bare is, by tool, the release's side with no place filled.
+	bare map[string]releaseSide
 	// judged is whether a rule is judged in any package: nil for every rule
 	judged func(model.RuleID) bool
 	// bundles read the manifest of a plugin that did not open, for its tool
@@ -51,7 +57,9 @@ type pluginTools struct {
 	// unlisted is why a preset file was not read, by tool and name.
 	unlisted map[string]map[string]string
 	entries  audit.Entries
-	exempt   func(rule, file string) (string, bool)
+	// releaseEntries reads the release's presets: entries without placed.
+	releaseEntries audit.Entries
+	exempt         func(rule, file string) (string, bool)
 	// skipped is audit.Input's Skipped
 	skipped func(rule string) bool
 	show    func(string) string
@@ -124,12 +132,13 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 	}
 	for _, target := range targets {
 		at := slices.DeleteFunc(slices.Clone(bound), func(b boundEntry) bool { return b.Target != target })
-		want, err := p.wanted(ctx, r, src.Tool, target, g)
+		got, err := r.observe(ctx, unit, plugin.Target(target))
 		if err != nil {
 			res.Halt = err
 			return res, nil
 		}
-		got, err := r.observe(ctx, unit, plugin.Target(target))
+		at, without := p.holding(&res, g, src.Tool, target, at, got)
+		want, err := p.wanted(ctx, r, src.Tool, target, g, without)
 		if err != nil {
 			res.Halt = err
 			return res, nil
@@ -172,10 +181,18 @@ func saidOf(target plugin.Target, dir, file string, judged []audit.Judged, away 
 }
 
 // wanted is what the release's preset of tool holds at target for the folders
-// of g.
-func (p pluginTools) wanted(ctx context.Context, r toolReader, tool string, target model.TargetType, g configGroup) (toolConfig, error) {
-	want, err := r.expected(ctx, plugin.Target(target), p.presets[tool])
-	a := p.apart[tool]
+// of g. without takes the preset with no place filled, where the tool has one.
+func (p pluginTools) wanted(ctx context.Context, r toolReader, tool string, target model.TargetType, g configGroup, without bool) (toolConfig, error) {
+	r.entries = p.releaseEntries
+	presets, a := p.presets[tool], p.apart[tool]
+	if side, ok := p.bare[tool]; ok && without {
+		presets, a = side.presets, side.apart
+		r.unlisted = map[string]string{}
+		for name, why := range side.unlisted {
+			r.unlisted[name] = p.show(why)
+		}
+	}
+	want, err := r.expected(ctx, plugin.Target(target), presets)
 	if err != nil || a == nil {
 		return want, err
 	}
@@ -246,55 +263,4 @@ func (p pluginTools) judges(g configGroup, rule model.RuleID, bd model.Binding) 
 	return !p.waits[waitingBinding{string(rule), bd.Tool, bd.Key}] && slices.ContainsFunc(g.bindings, func(b audit.Binding) bool {
 		return b.Rule == string(rule) && b.Tool == bd.Tool && b.Key == bd.Key
 	})
-}
-
-// add is rows with the tools check reads by their plugin added to p, a source
-// for each tool already said, and the lines that say them. A plugin that does
-// not open ends no check: each bound tool no row reads is said with why. A row
-// that gives way to a plugin of from (givingWay) is none of configs.
-func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, from *pinnedRelease, bs []audit.Binding, rows []audit.Source) (configs, said []audit.Source, lines []model.NotChecked) {
-	held, refused := releasedManifests(tree, from)
-	rows = givingWay(rows, held, refused)
-	fill, lines := p.placeFillOf(ctx, a, from)
-	opened, err := p.pluginManifests(ctx, tree, a, from, bs, fill)
-	if err != nil {
-		failed := eachFailure(err)
-		p.broken = brokenBy(failed)
-		// read only where a tool's plugin is asked after
-		p.unopened = sync.OnceValues(func() (map[string]bool, bool) { return p.installedTools(ctx, a.Root) })
-		why := strings.Join(p.whyEach(failed), "; ")
-		for _, b := range bs {
-			ofTool := func(s audit.Source) bool { return s.Tool == b.Tool }
-			if !slices.ContainsFunc(rows, ofTool) && !slices.ContainsFunc(said, ofTool) {
-				said = append(said, audit.Source{Tool: b.Tool})
-				lines = append(lines, model.NotChecked{Tool: b.Tool, Bindings: countOf(bs, b.Tool), Msg: b.Tool + ": its rules were not checked: " + why})
-			}
-		}
-		naming := func() []model.NotChecked { return p.namingUnopened(ctx, a.Root, bs, failed) }
-		if len(said) == 0 {
-			lines = append(lines, naming()...)
-		} else {
-			p.naming = naming
-		}
-		p.shut = lines
-		return rows, said, lines
-	}
-	p.manifests, p.bound, p.inCI, p.presets, p.unlisted = opened.manifests, opened.bound, opened.inCI, opened.presets, opened.unlisted
-	p.apart = opened.apart
-	if fill != nil {
-		p.waits = fill.waits
-		for _, row := range fill.rows {
-			row.Msg = p.show(row.Msg)
-			lines = append(lines, row)
-		}
-	}
-	p.entries = a.entries(p.book.Identity.Tested, rows)
-	configs, both := p.sources(rows)
-	compared := len(lines)
-	for _, tool := range both {
-		said = append(said, audit.Source{Tool: tool})
-		lines = append(lines, model.NotChecked{Tool: tool, Bindings: countOf(bs, tool), Msg: tool + " has a row in the readers table and a plugin that says where its config is, so its rules were not checked: one of the two has to go"})
-	}
-	p.shut = lines[compared:]
-	return configs, said, lines
 }

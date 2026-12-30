@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/birdtable/go-files/confine"
 	files "github.com/birdtable/go-files/journal"
@@ -158,16 +159,10 @@ func (f FileJournal) Runs(root model.Root) (out []model.FileRun, err error) {
 	if _, err := f.Tree.folder(root); err != nil {
 		return nil, fail(err)
 	}
-	// A root with no journal has none, and a read makes no folder: the state
-	// folder is judged as every call judges it, and then a journal folder that
-	// is not there is no run, never one made to be read.
-	if f.Dir == "" {
-		return nil, fail(errors.New("the file journal has no state folder"))
-	}
-	if _, err := runApart(f.Dir, f.Roots, string(root)); err != nil {
+	// A root with no journal has none, and a read makes no folder.
+	if none, err := f.none(root); err != nil {
 		return nil, fail(err)
-	}
-	if _, err := os.Lstat(filepath.Join(f.Dir, filesName(root))); errors.Is(err, fs.ErrNotExist) {
+	} else if none {
 		return nil, nil
 	}
 	o, err := f.open(root)
@@ -201,21 +196,76 @@ func hexOf(s [32]byte) string {
 	return hex.EncodeToString(s[:])
 }
 
-// Forget removes an ended run of root through go-files' journal.
+// none is whether root has no journal folder: the state folder is judged as
+// every call judges it, and then a folder that is not there is no journal,
+// never one made to be looked in.
+func (f FileJournal) none(root model.Root) (bool, error) {
+	if f.Dir == "" {
+		return false, errors.New("the file journal has no state folder")
+	}
+	if _, err := runApart(f.Dir, f.Roots, string(root)); err != nil {
+		return false, err
+	}
+	_, err := os.Lstat(filepath.Join(f.Dir, filesName(root)))
+	return errors.Is(err, fs.ErrNotExist), nil
+}
+
+// Forget removes an ended run of root through go-files' journal, and with the
+// run "" only what a stopped Forget left.
 func (f FileJournal) Forget(root model.Root, run string) (err error) {
-	fail := func(err error) error { return fmt.Errorf("forget run %s of %s: %w", run, root, asPort(err)) }
+	fail := func(err error) error {
+		if run == "" {
+			return fmt.Errorf("remove the copies a stopped forget left of %s: %w", root, asPort(err))
+		}
+		return fmt.Errorf("forget run %s of %s: %w", run, root, asPort(err))
+	}
 	if _, err := f.Tree.folder(root); err != nil {
 		return fail(err)
+	}
+	if run == "" {
+		if none, err := f.none(root); err != nil {
+			return fail(err)
+		} else if none {
+			return nil
+		}
 	}
 	o, err := f.open(root)
 	if err != nil {
 		return fail(err)
 	}
 	defer func() { err = o.close(err) }()
-	if err := o.j.Forget(run); err != nil {
+	err = o.j.Forget(run)
+	if run == "" {
+		err = pastNoRun(err)
+	}
+	if err != nil {
 		return fail(err)
 	}
 	return nil
+}
+
+// pastNoRun is what go-files' Forget of a run its journal does not hold says
+// past that: nil once the folders of copies no run names are gone. It joins
+// fs.ErrNotExist with a folder it could not remove, and that with a lock it
+// could not let go, so each stays an error here though all of them match
+// fs.ErrNotExist; an error of another form is answered whole.
+func pastNoRun(err error) error {
+	type joined interface{ Unwrap() []error }
+	all, ok := err.(joined) // the join itself: one below a wrap is looked for next
+	if !ok {
+		if !errors.As(err, &all) || !slices.Contains(all.Unwrap(), fs.ErrNotExist) {
+			return err
+		}
+	}
+	parts := all.Unwrap()
+	word := slices.Index(parts, fs.ErrNotExist) // the word itself: what matches it may be a folder not removed
+	var rest []error
+	for i, e := range parts {
+		if i != word {
+			rest = append(rest, pastNoRun(e))
+		}
+	}
+	return errors.Join(rest...)
 }
 
 // fileChange is a live run: go-files' change, its journal's folder held open,

@@ -14,9 +14,8 @@
 # before a release by long-runs.yml's dry run, which builds and installs main's head with no tag.
 #
 # The release builds one macOS archive, darwin/arm64 (the Taskfile's CROSS), so macOS is macos-latest alone.
-# The Windows leg is not run here: on Windows a settings file that exists ends a run not ready,
-# since its owner and who may write it are not read there, so programs.git cannot be named and
-# plugin add stops before the check.
+# No Windows leg is in the list below, so no release waits on one. The leg does run on Windows:
+# hosted run 52827975288 (30 Dec 2026), of a throwaway workflow, was green there.
 name: install-run
 
 on:

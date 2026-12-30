@@ -10,6 +10,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // gatesRule is one active rule of the gates part that no tool binds, as the rules the tier table cites are.
@@ -34,6 +35,12 @@ func heldUnderBoundTiers(t *testing.T, files map[string]string, bound []string, 
 
 // heldUnderParts is heldUnderBoundTiers over a pin that follows parts alone.
 func heldUnderParts(t *testing.T, parts []string, files map[string]string, bound []string, rules ...string) model.ProjectCheck {
+	t.Helper()
+	return heldUnderIndex(t, parts, files, bound, nil, rules...)
+}
+
+// heldUnderIndex is heldUnderParts with the history open opens, nil for none.
+func heldUnderIndex(t *testing.T, parts []string, files map[string]string, bound []string, open func() (port.History, error), rules ...string) model.ProjectCheck {
 	t.Helper()
 	stated := func(id string) model.Rule {
 		r := gatesRule(id)
@@ -65,7 +72,7 @@ func heldUnderParts(t *testing.T, parts []string, files map[string]string, bound
 	}
 	var stated3 []model.Rule
 	// the rules of the tiers' members are of other parts, bound only where asked
-	for _, id := range []string{"gates.command.1", "gates.command.2", "gates.command.12", "gates.hooks.1", "gates.hooks.4",
+	for _, id := range []string{"gates.command.1", "gates.command.2", "gates.command.12", "gates.hooks.1", "gates.hooks.2", "gates.hooks.4",
 		"go.cycle.1", "go.cycle.2", "supply.secrets.1", "supply.scans.7"} {
 		stated3 = append(stated3, stated(id))
 	}
@@ -84,7 +91,7 @@ func heldUnderParts(t *testing.T, parts []string, files map[string]string, bound
 		t.Fatalf("the checks file was refused: %v", err)
 	}
 	a := asked()
-	a.Files, a.Tiers = names, tt
+	a.Files, a.Tiers, a.OpenHistory = names, tt, open
 	got, err := coreapi.CheckProjectLoaded(t.Context(), w.Ports(), l, a)
 	if err != nil {
 		t.Fatal(err)

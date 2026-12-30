@@ -74,8 +74,8 @@ type ListedChecker struct {
 	Digest string
 	// TestsPresent says its declaration names its tests. Display only here.
 	TestsPresent bool
-	// ByReference says it is a parent's or an import's. Decides: nothing of it
-	// is copied into the release.
+	// ByReference says it is a parent's or an import's. Decides: it is listed as
+	// that rulebook's, at the digest its release gives, and never as this one's.
 	ByReference bool
 	// From is the rulebook it is from, by name, "" for the release's own and
 	// where the release doesn't name it. Display only.

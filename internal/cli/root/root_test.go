@@ -49,6 +49,7 @@ func process(t *testing.T, f *porttest.Fake, args ...string) (Process, *strings.
 		Config: config.Config{StateDir: t.TempDir()},
 		Runs:   f.RunLog(), TOML: f.TOML(),
 		Readers: shippedReaders(t),
+		Flags:   outputFlags,
 	}, out
 }
 
@@ -185,8 +186,8 @@ func TestTheWritingCommandsComeFromTheCode(t *testing.T) {
 		}
 	}
 	walk(s.newRoot(t.Context()))
-	if !slices.Equal(writing, []string{"baseline", "bind", "clear", "check", "fixture", "govern", "new", "docs", "explorer", "fetch", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "release", "review", "tag", "demote", "edit", "new", "promote", "retire", "new", "add", "remove", "upgrade", "validate", "waive", "withdraw"}) {
-		t.Errorf("writing commands = %v, want [baseline bind clear check fixture govern new docs explorer fetch init recover add approve record upgrade preset prove release review tag demote edit new promote retire new add remove upgrade validate waive withdraw]", writing)
+	if !slices.Equal(writing, []string{"baseline", "bind", "clear", "check", "fixture", "govern", "new", "docs", "explorer", "fetch", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "release", "review", "tag", "demote", "edit", "new", "promote", "retire", "new", "switch", "add", "remove", "upgrade", "validate", "waive", "withdraw"}) {
+		t.Errorf("writing commands = %v, want [baseline bind clear check fixture govern new docs explorer fetch init recover add approve record upgrade preset prove release review tag demote edit new promote retire new switch add remove upgrade validate waive withdraw]", writing)
 	}
 }
 
@@ -194,7 +195,7 @@ func TestTheWritingCommandsComeFromTheCode(t *testing.T) {
 // (cli.commands.8); a flag with none would show as a bare name.
 func TestEveryFlagIsSaid(t *testing.T) {
 	t.Parallel()
-	s := &session{rec: &recorder{}}
+	s := &session{rec: &recorder{}, p: Process{Flags: outputFlags}}
 	n := 0
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {

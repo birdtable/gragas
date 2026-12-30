@@ -117,6 +117,7 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 	var turn sync.Mutex
 	in.Entries = outOfTurn(&turn, in.Entries)
 	sc.by.entries = outOfTurn(&turn, sc.by.entries)
+	sc.by.releaseEntries = outOfTurn(&turn, sc.by.releaseEntries)
 	sc.by.skipped = in.Skipped
 	in.SourceFiles = sc.by.sourceFiles
 	of := make([]sourceRead, len(in.Sources))

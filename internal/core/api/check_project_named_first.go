@@ -13,13 +13,17 @@ import (
 // was at the merge base, the project is at its first check: the must rules are
 // counted as not judged and the row ends nothing (S40). In a CI's run, where a
 // folder of places is reached through a link, which check does not follow, and
-// where the merge base can't say it, the row ends the run "not ready".
+// where the merge base can't say it, the row ends the run "not ready". Where
+// that is for want of a base ref, the row says how to name one, as init does.
 func (c *placedCheck) unnamed(ctx context.Context, repo fs.FS, tool string, places []string, there bool, msg string) {
-	if there || c.ask.CI || linkedPlace(repo, c.l.Folder, places) || !c.noneAtBase(ctx, places) {
+	switch {
+	case there || c.ask.CI || linkedPlace(repo, c.l.Folder, places):
 		c.unjudgedTool(tool, msg)
-		return
+	case !c.noneAtBase(ctx, places):
+		c.unjudgedTool(tool, msg+c.baseStepSaid(ctx))
+	default:
+		c.counted(tool, msg)
 	}
-	c.counted(tool, msg)
 }
 
 // linkedPlace says whether a folder that places name, under the repository's

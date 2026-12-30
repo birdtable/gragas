@@ -21,7 +21,7 @@ type answered struct {
 func (a answered) Select(_ context.Context, query string, _ ...any) (model.StoreRows, error) {
 	var out model.StoreRows
 	switch {
-	case strings.Contains(query, "bool_and"):
+	case strings.Contains(query, "bool_and") && strings.Contains(query, "'not_taken'"):
 		for _, id := range a.left {
 			out.Rows = append(out.Rows, []any{id})
 		}
@@ -64,5 +64,44 @@ func TestAnAgentRuleFileHoldsNoRuleLeftOutEverywhere(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// reviewed is answered with two rules that a review holds.
+type reviewed struct{ answered }
+
+func (r reviewed) Select(ctx context.Context, query string, args ...any) (model.StoreRows, error) {
+	if !strings.Contains(query, "FROM review") {
+		if strings.Contains(query, "bool_and") {
+			return r.answered.Select(ctx, query, args...)
+		}
+		return model.StoreRows{}, nil
+	}
+	out := model.StoreRows{Columns: []string{"rule_id", "question", "value", "number", "checked"}}
+	for _, id := range []string{"go.errors.1", "go.errors.2"} {
+		out.Rows = append(out.Rows, []any{id, "Is it so?", "v", int64(1), false})
+	}
+	return out, nil
+}
+
+// reviewQuery is the shipped queries as far as the review file asks one.
+type reviewQuery struct{ port.Assets }
+
+func (reviewQuery) Read(string) ([]byte, error) {
+	return []byte(`{"description":"the rules a review holds","name":"review-rules","sql":"SELECT * FROM review"}` + "\n"), nil
+}
+
+// TestAReviewFileHoldsNoRuleLeftOutEverywhere: a reviewer is asked nothing of a
+// rule the project skips as a whole or does not take.
+func TestAReviewFileHoldsNoRuleLeftOutEverywhere(t *testing.T) {
+	t.Parallel()
+	harness := plugin.HarnessSpec{Folder: ".helper", Index: "REVIEW.md"}
+	pair := func(model.RuleID, int) (*model.RulePair, error) { return nil, nil }
+	file, err := coreapi.ReviewFile(t.Context(), reviewQuery{}, reviewed{answered{left: []string{"go.errors.1"}}}, pair, harness)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if said := string(file.Text); strings.Contains(said, "go.errors.1") || !strings.Contains(said, "go.errors.2") {
+		t.Errorf("the review file is %s", said)
 	}
 }

@@ -1,0 +1,4 @@
+#!/bin/sh
+# stands for go in gate/fuzz-one.sh: list is the real go's, any other call is written down
+[ "$1" != list ] || exec "$REAL_GO" "$@"
+printf '%s\n' "$*"

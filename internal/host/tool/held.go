@@ -101,7 +101,7 @@ func (t *Tool) wrap(l launch, cmd *proc.Cmd) (*wrapper, error) {
 		// holds the new folder to it as to every other grant.
 		above = slices.DeleteFunc(slices.Clone(grants), func(p string) bool { return p == filepath.Clean(l.dir) })
 	}
-	dir, remove, err := t.freshFolder(above, heldPrefix)
+	dir, remove, err := t.freshFolder(granted(above), heldPrefix)
 	if err != nil {
 		return nil, refused(l.heldRun()+" could not be given a temporary folder of its own apart from the folders it is granted: "+err.Error(),
 			"set TMPDIR to a folder outside every folder the step is granted")
@@ -133,15 +133,28 @@ func (t *Tool) wrap(l launch, cmd *proc.Cmd) (*wrapper, error) {
 // freshFolder is hosttrust.FreshFolder, which makes the folder in the
 // account's temporary folder the process's variables name, or in a test
 // binary the stand-in a test of this package set.
-func (t *Tool) freshFolder(apart []string, prefix string) (string, func() error, error) {
+func (t *Tool) freshFolder(apart []hosttrust.Apart, prefix string) (string, func() error, error) {
 	if t.fresh != nil && testing.Testing() {
-		return t.fresh(apart, prefix)
+		dirs := make([]string, len(apart))
+		for i, a := range apart {
+			dirs[i] = a.Dir
+		}
+		return t.fresh(dirs, prefix)
 	}
 	dir, remove, err := hosttrust.FreshFolder(apart, t.cfg.Mounts, prefix)
 	if err != nil {
 		return "", nil, fmt.Errorf("trust fresh folder: %w", err)
 	}
 	return dir, remove, nil
+}
+
+// granted is each of grants as a folder a run's own folder is kept apart from.
+func granted(grants []string) []hosttrust.Apart {
+	out := make([]hosttrust.Apart, len(grants))
+	for i, g := range grants {
+		out[i] = hosttrust.Apart{Name: "a folder the run is granted", Dir: g}
+	}
+	return out
 }
 
 // tempNames is the name of each variable go-proc's proc.TempEnv points at

@@ -56,7 +56,7 @@ func Jobs(say Say, rules []model.Rule, pairs []Pair, tools []Tool) ([]Job, error
 	casesOf := map[string][]Case{}
 	for _, r := range ordered {
 		for _, b := range r.Bindings {
-			if computed(b) {
+			if Computed(b) {
 				continue
 			}
 			c := Case{Rule: r.ID, Binding: b}

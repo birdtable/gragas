@@ -24,7 +24,9 @@ type DependenciesSetup struct {
 	Path  string
 	Other string // a file of Root that exists and is no manifest of this adapter
 	Want  []model.Dependency
-	Empty model.Root
+	// Module is what the manifest at Path says it is, "" where it names none.
+	Module string
+	Empty  model.Root
 
 	Data     []byte
 	Requires model.DependencyManifest
@@ -49,6 +51,7 @@ func Dependencies(t *testing.T, build func(*testing.T) DependenciesSetup) {
 		{"a path that is no manifest of its ecosystem has no rows and no error", depsNoManifestPath},
 		{"a path that leaves the root matches ErrOutside", depsOutside},
 		{"a root with no manifest has no rows and no error", depsEmptyRoot},
+		{"Module answers the manifest's module, and nothing for any other path", depsModule},
 		{"Requires answers what the bytes require, and the list is the caller's to change", requiresOfBytes},
 		{"Requires answers every name Read answers for the same manifest", requiresEachNameRead},
 		{"Requires answers nothing for a path that is no manifest of its ecosystem", requiresNoManifestPath},
@@ -107,6 +110,26 @@ func depsEmptyRoot(t *testing.T, s DependenciesSetup) {
 	got, err := s.D.Read(s.Empty, s.Path)
 	if err != nil || got != nil {
 		t.Fatalf("Read(%q) = %v, %v, want nil and no error", s.Empty, got, err)
+	}
+}
+
+func depsModule(t *testing.T, s DependenciesSetup) {
+	t.Helper()
+	got, err := s.D.Module(s.Root, s.Path)
+	if err != nil || got != s.Module {
+		t.Errorf("Module(%q) = %q, %v, want %q", s.Path, got, err, s.Module)
+	}
+	for what, at := range map[string]struct {
+		root model.Root
+		path string
+	}{"no manifest of its ecosystem": {s.Root, path.Join(path.Dir(s.Path), s.Other)}, "a root with no manifest": {s.Empty, s.Path}} {
+		if got, err := s.D.Module(at.root, at.path); err != nil || got != "" {
+			t.Errorf("Module of %s = %q, %v, want nothing", what, got, err)
+		}
+	}
+	// an adapter that answers a module reads for it, so it refuses as Read does
+	if _, err := s.D.Module(s.Root, "../"+s.Path); s.Module != "" && !errors.Is(err, port.ErrOutside) {
+		t.Errorf("Module of a path that leaves the root = %v, want ErrOutside", err)
 	}
 }
 

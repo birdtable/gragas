@@ -23,7 +23,7 @@ const (
 // statusHolds is what the last whole check wrote of how far the project holds
 // its rules, read as it stands: no plugin is opened. A record made over
 // another release or other project files gives no number.
-func statusHolds(p port.Ports, l project.Loaded, files ProjectNames, contracts port.Schema, say func(string) string) *model.StatusHolds {
+func statusHolds(p port.Ports, l project.Loaded, files ProjectNames, contracts port.Schema, book model.Book, say func(string) string) *model.StatusHolds {
 	if files.Holds == "" || contracts == nil {
 		return nil
 	}
@@ -54,11 +54,27 @@ func statusHolds(p port.Ports, l project.Loaded, files ProjectNames, contracts p
 		return not(holdsChanged)
 	}
 	out := &model.StatusHolds{Counts: &model.HoldsCounts{
-		Held: got.Held, Half: got.Half, Reader: got.Reader, Open: []model.StatusOpen{},
-		LeftOut: append([]model.LeftOutRule{}, got.LeftOut...),
+		Held: got.Held, Half: got.Half, Reader: got.Reader, ReaderBy: got.ReaderBy, Open: []model.StatusOpen{},
+		LeftOut: append([]model.LeftOutRule{}, got.LeftOut...), Required: got.Required,
 	}}
 	for _, o := range got.Open {
-		out.Counts.Open = append(out.Counts.Open, model.StatusOpen(o))
+		out.Counts.Open = append(out.Counts.Open, model.StatusOpen{Rule: o.Rule, Why: o.Why})
 	}
+	withStrength(out, book)
 	return out
+}
+
+// withStrength gives each rule h names its strength in book, by the id as
+// read, before a listed name is masked out of it.
+func withStrength(h *model.StatusHolds, book model.Book) {
+	of := map[model.RuleID]model.Strength{}
+	for _, r := range book.Rules {
+		of[r.ID] = r.Strength
+	}
+	for i := range h.Counts.Open {
+		h.Counts.Open[i].Strength = of[h.Counts.Open[i].Rule]
+	}
+	for i := range h.Counts.LeftOut {
+		h.Counts.LeftOut[i].Strength = of[h.Counts.LeftOut[i].Rule]
+	}
 }

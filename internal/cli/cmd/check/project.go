@@ -211,6 +211,9 @@ func projectLead(p model.ProjectCheck) []model.Block {
 	if len(p.Given) > 0 {
 		out = append(out, model.Heading{Text: "Given to an owner"}, model.List{Items: slices.Clone(p.Given)})
 	}
+	if len(p.RunShown) > 0 {
+		out = append(out, model.Heading{Text: "Run with the rules only reported"}, model.List{Items: slices.Clone(p.RunShown)})
+	}
 	if len(p.NotChecked) > 0 {
 		items := make([]string, len(p.NotChecked))
 		for i, n := range p.NotChecked {

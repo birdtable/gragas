@@ -50,6 +50,8 @@
   gragas upgrade --to 1.2.0 --apply                      move the project to that release
   gragas plan                                            what an edit of the pin would change
   gragas plan --to 1.2.0                                 what that release would change
+  gragas switch <name> <v> --source <url> ...            show the plan
+  gragas switch <name> <v> ... --apply --confirm <name>  move the project
   gragas fetch                                           say what it would fetch
   gragas fetch --apply                                   fetch it
   gragas contract validate <file>                        check a document

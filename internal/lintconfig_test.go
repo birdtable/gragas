@@ -115,8 +115,9 @@ func TestOnlyAProgramsAdapterIsSparedG204(t *testing.T) {
 	t.Parallel()
 	tb := table(t)
 	adapters := tb.ProgramAdapters()
-	if len(adapters) == 0 {
-		t.Fatal("layers.yaml names no program adapter")
+	// None is an answer: every program may be started by a library (via), and then no rule may spare G204.
+	if len(tb.Programs) == 0 {
+		t.Fatal("layers.yaml names no program")
 	}
 	rules := exclusions(t)
 	var spared, want []string

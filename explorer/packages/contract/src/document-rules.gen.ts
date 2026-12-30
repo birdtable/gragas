@@ -65,6 +65,7 @@ export const RulesDocumentRules = z.strictObject({
   state: RulesDocumentRulesState.nullable().default(null),
   partial: z.boolean(),
   why: TextOrEmpty,
+  no_tool: TextOrEmpty.default(""),
   differences: z.array(RulesDocumentRulesDifferences),
   was: RulesDocumentRulesWas.nullable().default(null),
 });

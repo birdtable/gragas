@@ -96,6 +96,7 @@ func overUnlisted() map[string][]string {
 		"init --agents":       {"init", "--agents", "helper", "--apply"},
 		"init --no-agents":    {"init", "--no-agents", "helper", "--apply"},
 		"upgrade":             {"upgrade", "--apply"},
+		"switch":              {"switch", "globex", "2.0.0", "--source", globexFrom, "--content-hash", "t2:" + strings.Repeat("0", 64), "--confirm", "globex", "--apply"},
 		"fetch":               {"fetch", "--apply"},
 		"preset":              {"preset", "--apply"},
 		"explain":             {"explain", "std.errors.2"},
@@ -217,7 +218,7 @@ func TestTheWayOutOfAPinWithNoRulebooksEndsInAGreenCheck(t *testing.T) {
 	takenAway(t, j)
 	// check opens a folder of the machine's own, and asks git for the files
 	j.sc.out.Seed(filepath.FromSlash("/"), map[string]string{})
-	j.sc.out.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}})
+	j.sc.out.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}, Bases: noBaseRef()})
 	was := folderFiles(t, j)
 	endsGreen := func(t *testing.T) {
 		t.Helper()
@@ -310,7 +311,7 @@ func folderAnew(t *testing.T, places string) {
 	w.Seed(".", held)
 	w.Seed(filepath.FromSlash("/"), map[string]string{})
 	w.SeedBundles("book", nil)
-	w.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}})
+	w.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}, Bases: noBaseRef()})
 	j.p.Args = []string{"check"}
 	if code := j.run(); code != exit.NotReady || !strings.Contains(j.told()+sayOf(j), folderMember) {
 		t.Fatalf("exit %d, want the member said\n%s%s", code, j.told(), sayOf(j))

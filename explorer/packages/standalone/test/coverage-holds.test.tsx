@@ -60,7 +60,11 @@ test("without the word no holds.json is asked for", async () => {
     .poll(() => part('[data-part="coverage-ratios"] h2'))
     .toBe("The two ratios");
   expect(part('[data-part="coverage-project"]')).toBeUndefined();
-  expect(asked).toEqual(["/hosted-no-holds/rows.json"]);
+  // The page's own fonts are asked for when they are first drawn, at any moment.
+  expect(asked.filter((path) => path.startsWith("/hosted-no-holds/"))).toEqual([
+    "/hosted-no-holds/rows.json",
+  ]);
+  expect(asked.filter((path) => path.endsWith("/holds.json"))).toEqual([]);
 });
 
 test("with the word and no file, the page says it could not be read", async () => {

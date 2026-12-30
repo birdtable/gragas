@@ -772,7 +772,7 @@ layers:
     kind: host
     packages:
       - internal/host/plugin
-    holds: "the host of gragas's plugins, the adapter of port.Plugins and the one importer of wazero (a tool is a plugin, run as WebAssembly): the runtime, wazero's interpreter or, where a project's check, preset, upgrade or init asks and the system allows it, its compiler, with no compilation cache on disk and the limits of a call in one config place; Open, which reads a bundle through port.Bundles and refuses it before any of its code runs, through the one bundle judge, the engine's features and judgement of a manifest handed in, port.Trust, and compiles its module at the first call, one that imports WASI preview 1 alone; and each call, one fresh instance with stdin, stdout and a cut log and nothing else, its request and answer the engine's codec's, handed in"
+    holds: "the host of gragas's plugins, the adapter of port.Plugins and the one importer of wazero (a tool is a plugin, run as WebAssembly): the runtime, wazero's interpreter or, where a project's check, preset, upgrade or init asks and the system allows it, its compiler (plugin test runs each case under both), with no compilation cache on disk and the limits of a call in one config place; Open, which reads a bundle through port.Bundles and refuses it before any of its code runs, through the one bundle judge, the engine's features and judgement of a manifest handed in, port.Trust, and compiles its module at the first call, one that imports WASI preview 1 alone; and each call, one fresh instance with stdin, stdout and a cut log and nothing else, its request and answer the engine's codec's, handed in"
     template: "a host package that reads or runs one thing of the system"
     product: "gragas's: the host of its plugins; no platform home is named in this table"
     may:
@@ -1436,9 +1436,9 @@ external:
   - path: github.com/tetratelabs/wazero
     owner: internal/host/plugin
     # The one importer: no
-    # wrapper package, no second importer. Its interpreter is the only engine
-    # gragas runs, and it sets no compilation cache, so nothing is written to
-    # disk.
+    # wrapper package, no second importer. Its interpreter or its compiler
+    # runs a plugin, and it sets no compilation cache, so nothing is written
+    # to disk.
   - path: github.com/birdtable/go-proc/proc
     owner: internal/host/tool
     # Every enforcer tool starts through proc.Run, in run.go's start: an
@@ -1816,10 +1816,11 @@ programs:
     adapter: internal/host/git
     via: github.com/birdtable/go-gitrun/gitrun
   # enforcer is every tool a plugin stands for: host/tool runs the one it
-  # located, by its checked absolute path, with a step inside the plugin's grants.
+  # located, by its checked absolute path, with a step inside the plugin's grants. It starts it through go-proc's
+  # proc.Run and calls no exec.Command, so its files are spared neither G204 nor that ban.
   - program: enforcer
     adapter: internal/host/tool
-    file: run.go
+    via: github.com/birdtable/go-proc/proc
 
 # The bounded contexts (arch.ports.8, arch.layers.9): each is the package
 # internal/core/<name>, and the boundary lint refuses an import between any two.

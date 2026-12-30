@@ -14,6 +14,7 @@ import (
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -188,6 +189,49 @@ func TestAFolderLinkIsJudgedWhereItLeads(t *testing.T) {
 	}
 	if want := os.SameFile(opened, awayX); hostfs.Outside(base, l) != want {
 		t.Errorf("l -> d/../x with d leading out: outside = %v, want %v, as the system opens it", !want, want)
+	}
+}
+
+// TestAFolderLinkOpensAsTheFolderItLeadsTo: a folder opened through a folder
+// link made by go-files' confine.LinkFolder (a junction on Windows, an
+// absolute symbolic link elsewhere) inside the root is the same root as the
+// folder opened by its own name, and one that leads out is ErrOutside. The
+// version of an installed tool is found by that equality. Risk: a junction a
+// package manager writes leaves a version unknown, or a link out of the
+// project is followed. Planted: the root's own walk alone.
+func TestAFolderLinkOpensAsTheFolderItLeadsTo(t *testing.T) {
+	t.Parallel()
+	top, err := confine.Resolve(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, away := filepath.Join(top, "tree"), filepath.Join(top, "away")
+	write(t, base, map[string]string{"store/two/a": "a", "store/one/a": "a"})
+	write(t, away, map[string]string{"x": "x"})
+	at := configtest.Root(t, base)
+	for name, target := range map[string]string{"linked": filepath.Join(base, "store", "two"), "gone-out": away} {
+		if err := confine.LinkFolder(at, target, name); err != nil {
+			t.Fatalf("LinkFolder(%s -> %s): %v", name, target, err)
+		}
+	}
+	tree := &hostfs.Tree{}
+	t.Cleanup(func() { _ = tree.Close() })
+	root, err := tree.Open(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	open := func(dir string) model.Root {
+		got, err := tree.OpenIn(root, dir)
+		if err != nil {
+			t.Fatalf("OpenIn(%s): %v", dir, err)
+		}
+		return got
+	}
+	if linked, two, one := open("linked"), open("store/two"), open("store/one"); linked != two || linked == one {
+		t.Errorf("linked = %s, store/two = %s, store/one = %s: want the first two equal alone", linked, two, one)
+	}
+	if got, err := tree.OpenIn(root, "gone-out"); !errors.Is(err, port.ErrOutside) {
+		t.Errorf("OpenIn(gone-out) = %s, %v, want ErrOutside", got, err)
 	}
 }
 

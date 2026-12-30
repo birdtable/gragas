@@ -40,6 +40,8 @@ type ListedRule struct {
 	// Why is gragas's own sentence, for a rule that is text only or not checked,
 	// and for a waiting rule the ids of its places.
 	Why string
+	// NoTool is why no tool can judge the rule, "" where it does not say.
+	NoTool string
 	// Differences are the project's own lines about the rule.
 	Differences []RuleDifference
 	// Now and Was are set with --since: Was is nil for a rule the ref's

@@ -5,7 +5,7 @@ import (
 	"strconv"
 )
 
-// daemonJudges is the judges of the must rules of a daemon that are shown by a run.
+// daemonJudges is the judges of the must rules of a daemon or a service that are shown by a run.
 func daemonJudges() []RecordedJudge {
 	return []RecordedJudge{
 		{"unserved-route", []string{"route-asked", "other-method", "get-wrote"}, judgeUnservedRoute},
@@ -16,6 +16,8 @@ func daemonJudges() []RecordedJudge {
 		{"journal-prefix", []string{"journal-lines"}, judgeJournalPrefix},
 		{"notify-on-change", []string{"notify-setting", "notify-pass"}, judgeNotify},
 		{"keyed-replay", []string{"keyed-routes", "keyed-call"}, judgeKeyedReplay},
+		{"old-daemon", []string{"daemon-met"}, judgeOldDaemon},
+		{"bus-first", []string{"bus-start"}, judgeBusFirst},
 	}
 }
 
@@ -319,4 +321,53 @@ func judgeKeyedReplay(b *bench) {
 			b.missing("keyed-call", labelled("route", route), "a call, a repeat and another request under one key")
 		}
 	}
+}
+
+// judgeOldDaemon holds a command that meets a daemon of another version to say so, replace it or refuse it, and one
+// that meets its own version to do none of these.
+func judgeOldDaemon(b *bench) {
+	all := b.all("daemon-met")
+	var other, same bool
+	for _, it := range all {
+		daemon, command, noticed := it.Values.Text("daemon"), it.Values.Text("command"), it.Values.Text("noticed")
+		labels := []RecordLabel{{"daemon", daemon}, {"command", command}}
+		b.ran(yes(it, "running"), it, labels, "the daemon was not running when the command started")
+		if daemon == command {
+			same = true
+			b.finds(noticed != "nothing", it, labels, "a daemon of the same version is not taken for the command's own", 0)
+			continue
+		}
+		other = true
+		b.finds(noticed == "nothing", it, labels, "a daemon of another version is taken for the command's own", 0)
+	}
+	if len(all) > 0 && !other {
+		b.missing("daemon-met", nil, "a daemon with another version")
+	}
+	if len(all) > 0 && !same {
+		b.missing("daemon-met", nil, "a daemon with the same version")
+	}
+	b.judged(all)
+}
+
+// judgeBusFirst holds a service to publish nothing while its bus is absent.
+func judgeBusFirst(b *bench) {
+	all := b.all("bus-start")
+	seen := map[string]bool{}
+	for _, it := range all {
+		bus := it.Values.Text("bus")
+		labels := labelled("bus", bus)
+		publishes, absent := whole(it, "publishes"), whole(it, "absent_publishes")
+		seen[bus] = true
+		b.ran(whole(it, "pending") > 0, it, labels, "no row waits to be published, so nothing had to be")
+		b.ran(absent <= publishes, it, labels, "more publishes are made without the bus than were made")
+		b.ran(bus != "present" || publishes > 0, it, labels,
+			"a start with the bus publishes nothing, so the other shows nothing")
+		b.finds(absent > 0, it, labels, "a publish is made while the bus is absent", absent)
+	}
+	for _, bus := range []string{"missing", "present"} {
+		if len(all) > 0 && !seen[bus] {
+			b.missing("bus-start", nil, "a start with the bus "+bus)
+		}
+	}
+	b.judged(all)
 }

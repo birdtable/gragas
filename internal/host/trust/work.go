@@ -46,10 +46,10 @@ func freshPrefixes() []string {
 // gragas-work whose holder ended without removing them, a killed run's among
 // them, and no folder a live run holds. A folder that cannot be taken away
 // stays for a later call and fails no caller that gets its own folder: it is
-// said only beside the error of a call that does not. A prefix that is not one
-// of freshPrefixes is refused, matching fs.ErrInvalid, and nothing is made. A
-// temp folder where no file could be locked is a *NoLocks.
-func FreshFolder(apart, mounts []string, prefix string) (dir string, remove func() error, err error) {
+// said only beside the error of a call that does not, as a *NotCleared. A prefix
+// that is not one of freshPrefixes is refused, matching fs.ErrInvalid, and
+// nothing is made. A temp folder where no file could be locked is a *NoLocks.
+func FreshFolder(apart []Apart, mounts []string, prefix string) (dir string, remove func() error, err error) {
 	if !slices.Contains(freshPrefixes(), prefix) {
 		return "", nil, fmt.Errorf("no fresh folder is named %q: it is not a prefix a later run sweeps: %w", prefix, fs.ErrInvalid)
 	}
@@ -103,16 +103,42 @@ func (e *NoLocks) seen() string {
 
 // sweepFresh takes away what ended runs left in root under each of
 // freshPrefixes. One that cannot be taken away does not keep the others.
+// What could not be is a *NotCleared.
 func sweepFresh(root *os.Root) error {
 	var errs []error
 	for _, p := range freshPrefixes() {
 		found, err := scratch.Sweep(root, p, scratch.Options{})
-		errs = append(errs, err)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("scratch sweep: %w", err))
+		}
 		for _, f := range found {
 			if f.Err != nil {
 				errs = append(errs, fmt.Errorf("take away the fresh folder %s: %w", f.Name, f.Err))
 			}
 		}
 	}
-	return errors.Join(errs...)
+	if len(errs) == 0 {
+		return nil
+	}
+	return &NotCleared{Errs: errs}
+}
+
+// NotCleared is what ended runs left in the temp folder and a call could not
+// take away, one error for each, for a caller that says it beside the refusal
+// of its own folder.
+type NotCleared struct{ Errs []error }
+
+func (e *NotCleared) Unwrap() []error { return e.Errs }
+
+// Error says the first, and how many more there are.
+func (e *NotCleared) Error() string {
+	said := "what earlier runs left there could not be taken away"
+	if len(e.Errs) == 0 {
+		return said
+	}
+	said += ": " + e.Errs[0].Error()
+	if more := len(e.Errs) - 1; more > 0 {
+		said += fmt.Sprintf(" (and %d more)", more)
+	}
+	return said
 }

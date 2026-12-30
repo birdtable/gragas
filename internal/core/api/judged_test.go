@@ -30,7 +30,7 @@ func TestInitPrintsNoRunLineOfAToolWithNothingToJudge(t *testing.T) {
 	} {
 		w := porttest.NewWorld(t)
 		root := w.Seed("proj", map[string]string{".git": ""})
-		w.SeedRepo(root, porttest.Repo{Index: c.index, Head: &model.HeadTree{Untracked: c.untracked}})
+		w.SeedRepo(root, porttest.Repo{Index: c.index, Bases: noBaseRef(), Head: &model.HeadTree{Untracked: c.untracked}})
 		world := w.Ports()
 		history := world.History
 		world.History = nil

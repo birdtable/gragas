@@ -84,13 +84,46 @@ func releasing(t *testing.T, typed string, args ...string) *typedRun {
 // releasingOver is releasing with more among the rulebook's files.
 func releasingOver(t *testing.T, typed string, more map[string]string, args ...string) *typedRun {
 	t.Helper()
+	return releasingBook(t, typed, func(files map[string]string) {
+		maps.Copy(files, more)
+		noParent(t, files)
+	}, args...)
+}
+
+// noParent makes the base fixture in files a rulebook of its own: a release of
+// an overlay reads its parent's, and most runs are not of that.
+func noParent(t *testing.T, files map[string]string) {
+	t.Helper()
+	const rules, tightens = "language/go/rules/errors.jsonl", `,"tightens":"std.errors.1"`
+	id := files[rulebookFile]
+	from, to := strings.Index(id, `  "extends": [`), strings.Index(id, `  "imports": [`)
+	if from < 0 || to < from || !strings.Contains(id, `"kind": "overlay"`) || !strings.Contains(files[rules], tightens) {
+		t.Fatal("the base fixture is no longer the overlay whose parent this takes away")
+	}
+	files[rulebookFile] = strings.Replace(id[:from]+id[to:], `"kind": "overlay"`, `"kind": "base"`, 1)
+	files[rules] = strings.Replace(files[rules], tightens, "", 1)
+}
+
+// releasingBook is releasing with the rulebook's files changed by edit.
+func releasingBook(t *testing.T, typed string, edit func(files map[string]string), args ...string) *typedRun {
+	t.Helper()
 	files := below(t, "../../host/assets/fixture/base")
 	const layout = "language/go/rules/layout.jsonl"
 	files[layout] = strings.Replace(files[layout], `"entry":"wrapcheck","value":false`, `"entry":"unused","value":false`, 1)
 	delete(files, "rulemap/fixture-other.json")
 	// a release holds the built code of each checker the book holds
 	files["checkers.jsonl"] = checkerRow(t, "wrapcheck-plugin")
-	maps.Copy(files, more)
+	if len(args) > 0 && args[0] == "release" {
+		// as the checkout holds what seedBuilt gives, and no binding names the
+		// checker: the fixture holds no proof a release would take for one
+		files["checkers/wrapcheck-plugin/built.js"] = "built\n"
+		const bound, named = "language/go/rules/errors.jsonl", `,"checker":"wrapcheck-plugin"`
+		if strings.Count(files[bound], named) != 1 {
+			t.Fatalf("%s no longer holds the binding that names a checker", bound)
+		}
+		files[bound] = strings.Replace(files[bound], named, "", 1)
+	}
+	edit(files)
 	// the rows below need no review, which this gragas records none of, and a
 	// release from a book kept as tables asks a gragas that reads them
 	files[rulebookFile] = strings.NewReplacer(`"checker_second_reviewer": true`, `"checker_second_reviewer": false`,
@@ -342,7 +375,14 @@ func TestAReleaseHidesEachFolderItIsGiven(t *testing.T) {
 		for _, mode := range modes() {
 			t.Run(strings.Join(slices.Concat(flags, mode), " "), func(t *testing.T) {
 				t.Parallel()
-				r := releasing(t, "/out", slices.Concat([]string{"release", "--releases", "/out"}, flags, mode)...)
+				// the pair's folder gives a file inside the checker's folder, which
+				// the checkout has to hold for the release to go on
+				pair := flags[0] == "--checkers"
+				more := map[string]string{}
+				if pair {
+					more["checkers/wrapcheck-plugin/wrapcheck-plugin/built.js"] = "x"
+				}
+				r := releasingOver(t, "/out", more, slices.Concat([]string{"release", "--releases", "/out"}, flags, mode)...)
 				// opened as the flag names it, and for a file its folder
 				given := map[string]string{"r": "x"}
 				if strings.HasPrefix(flags[0], "--checkers") {
@@ -351,10 +391,17 @@ func TestAReleaseHidesEachFolderItIsGiven(t *testing.T) {
 				}
 				typed := []string{login, path.Dir(login), "/b", login + "/wrapcheck-plugin", "/b/wrapcheck-plugin"}
 				r.p.World.Tree = opensAs{Tree: r.p.World.Tree, typed: typed, at: r.sc.out.Seed("/made-up/given", given)}
-				r.run()
+				code := r.run()
 				all := r.told() + sayOf(r.journalProcess) + r.out.String() + r.file("history.jsonl")
 				for _, run := range r.log.Runs {
 					all += fmt.Sprintf("%+v", *run)
+				}
+				want := exit.Declined
+				if slices.Contains(mode, "--apply") {
+					want = exit.Done
+				}
+				if pair && code != want {
+					t.Errorf("exit %d, want %d\n%s", code, want, all)
 				}
 				if strings.Contains(all, "made-up") {
 					t.Errorf("the run says or keeps the folder:\n%s", all)

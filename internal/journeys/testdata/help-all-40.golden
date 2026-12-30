@@ -124,6 +124,10 @@ $ gragas --help --all
   what an edit of the pin would change
     gragas plan --to 1.2.0
   what that release would change
+    gragas switch <name> <v> --source
+  <url> ...            show the plan
+    gragas switch <name> <v> ... --apply
+  --confirm <name>  move the project
     gragas fetch
   say what it would fetch
     gragas fetch --apply
@@ -280,6 +284,10 @@ $ gragas --help --all
                          project and
                          which versions
                          are in play
+    switch <rulebook> <version> [--flags]
+                         Move a project
+                         to another
+                         rulebook
     tags [command]       Suggest, add or
                          remove a tag of
                          the project's

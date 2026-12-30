@@ -49,7 +49,10 @@ func New(s kit.Session) *cobra.Command {
 in: the rulebook and release its pin names, the rules of
 its parts and kinds that a tool holds, holds in part, or
 leaves to a reader, and those nothing holds, as the last
-whole gragas check found them, each
+whole gragas check found them,
+how many required rules can fail the project, how many
+can't, by cause, and how many are not held now or were not
+compared, each
 tool of the release's tested set beside the version this
 machine last found, and the last fetch. It warns of an
 archived rulebook, a withdrawn release, a gragas below
@@ -162,6 +165,7 @@ func lead(p model.ProjectStatus) []model.Block {
 		"last fetch: " + toldOf(p.LastFetch),
 	}})
 	out = append(out, held(p)...)
+	out = append(out, noToolRules(p.Groups)...)
 	out = append(out, kit.HeldBlocks(p.ProjectChecks)...)
 	if len(p.Tools) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "tool", Priority: 9}, {Title: "tested", Priority: 5}, {Title: "found here", Priority: 7}}}
@@ -192,10 +196,70 @@ func held(p model.ProjectStatus) []model.Block {
 	out = append(out, model.List{Items: []string{
 		fmt.Sprintf("held by a tool: %d", n.Held),
 		fmt.Sprintf("held in part: %d", n.Half),
-		fmt.Sprintf("a reader judges: %d", n.Reader),
+		readerSaid(n),
 		fmt.Sprintf("open: %d", len(n.Open)),
 	}})
-	return append(append(out, openRules(n.Open)...), leftOutRules(n.LeftOut)...)
+	out = append(append(out, openRules(n.Open)...), leftOutRules(n.LeftOut)...)
+	return append(out, requiredRules(n.Required)...)
+}
+
+// requiredRules is how many of the required rules can fail the project, how
+// many can't, by cause, and how many are not held or not compared, which check
+// can end red on. A waiver is said only where there is one.
+func requiredRules(r *model.RequiredHolds) []model.Block {
+	if r == nil {
+		return []model.Block{model.Note{Text: "The last check did not count how many required rules can fail the project. Run gragas check."}}
+	}
+	all := r.CanFail + r.Cannot() + r.NotHeld + r.NotCompared
+	said := fmt.Sprintf("required rules: %d, of which %d can fail the project and %d can't", all, r.CanFail, r.Cannot())
+	if r.NotHeld+r.NotCompared > 0 {
+		said = fmt.Sprintf("required rules: %d, of which %d can fail the project, %d can't, %d are not held now and %d were not compared", all, r.CanFail, r.Cannot(), r.NotHeld, r.NotCompared)
+	}
+	out := []model.Block{model.List{Items: []string{said}}}
+	rows := [][]string{}
+	add := func(cause string, n int, always bool) {
+		if n > 0 || always {
+			rows = append(rows, []string{cause, fmt.Sprint(n)})
+		}
+	}
+	add("no check", r.NoCheck, true)
+	add("only warns", r.OnlyWarns, true)
+	add("no plugin", r.NoPlugin, true)
+	add("not proven", r.NotProven, true)
+	if by := r.ReaderBy; by != nil {
+		add("reader, no tool can", by.NoTool, true)
+		add("reader, no check yet", by.NoCheckYet, true)
+	} else {
+		add("judged by a reader", r.Reader, true)
+	}
+	add("waived", r.Waived, false)
+	return append(out, pairs("a required rule can't fail it for", "rules", rows)...)
+}
+
+// readerSaid is how many rules a reader judges, and of them how many no tool
+// can judge and how many have no check yet, where the record says.
+func readerSaid(n *model.HoldsCounts) string {
+	said := fmt.Sprintf("a reader judges: %d", n.Reader)
+	switch {
+	case n.ReaderBy != nil:
+		return said + fmt.Sprintf(" (no tool can: %d, no check yet: %d)", n.ReaderBy.NoTool, n.ReaderBy.NoCheckYet)
+	case n.Reader > 0:
+		return said + ", not split: run gragas check"
+	}
+	return said
+}
+
+// noToolRules is the table of the rules no tool can judge, with why.
+func noToolRules(groups []model.StatusGroup) []model.Block {
+	rows := [][]string{}
+	for _, g := range groups {
+		for _, r := range g.Rules {
+			if r.NoTool != "" {
+				rows = append(rows, []string{string(r.ID), r.NoTool})
+			}
+		}
+	}
+	return pairs("no tool can judge", "why", rows)
 }
 
 // openRules is the table of the rules nothing holds.

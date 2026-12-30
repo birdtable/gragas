@@ -110,6 +110,8 @@ type World struct {
 	loadQueries map[string]string
 	storeLoaded []StoreLoad
 	storeAsked  []StoreAsk
+	// modules is what Dependencies.Module answers for each manifest.
+	modules map[depKey]string
 	// dependencies is the rows Dependencies.Read answers for each root.
 	dependencies map[depKey][]model.Dependency
 	depErrs      map[depKey]error
@@ -184,6 +186,8 @@ type tree struct {
 	names map[string]map[string]bool
 	// gone is whether RemoveRoot took the folder away.
 	gone bool
+	// at is the folder the tree holds, which an absolute link is held to.
+	at string
 }
 
 // RemoveRoot takes root's folder away with all in it, as a folder deleted
@@ -213,7 +217,7 @@ func (w *World) Seed(dir string, files map[string]string) model.Root {
 func (w *World) seed(dir string, files map[string]string) model.Root {
 	r := model.Root(path.Clean(dir))
 	t := &tree{files: map[string]string{}, exec: map[string]bool{}, links: map[string]string{},
-		names: map[string]map[string]bool{}}
+		names: map[string]map[string]bool{}, at: string(r)}
 	maps.Copy(t.files, files)
 	w.roots[r] = t
 	return r

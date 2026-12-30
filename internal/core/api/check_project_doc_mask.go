@@ -39,6 +39,10 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 		p.Suppressed[i].Rule = model.RuleID(say(string(p.Suppressed[i].Rule)))
 	}
 	p.Given, p.FileSets = slices.Clone(p.Given), slices.Clone(p.FileSets)
+	p.RunShown = slices.Clone(p.RunShown)
+	for i := range p.RunShown {
+		text(&p.RunShown[i])
+	}
 	for i := range p.Exempt {
 		text(&p.Exempt[i])
 	}
@@ -106,6 +110,7 @@ func maskedListed(rows []model.ListedRule, say func(string) string) []model.List
 	for i := range out {
 		r := &out[i]
 		r.Rule, r.From, r.Why = model.RuleID(say(string(r.Rule))), say(r.From), say(r.Why)
+		r.NoTool = model.Shown(say(r.NoTool))
 		r.Differences = maskedDifferences(r.Differences, say)
 		r.Now, r.Was = maskedStanding(r.Now, say), maskedStanding(r.Was, say)
 	}

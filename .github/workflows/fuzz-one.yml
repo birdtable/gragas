@@ -1,0 +1,52 @@
+# One fuzz test by name, on Linux, by dispatch alone: for a release that has to show one target green. It
+# runs that target and nothing else, for the time gate/fuzz-one.sh fixes, by birdtable/ci's go-flake-hunt
+# with the Taskfile's task fuzz-one. In a public repository the hunt holds back everything the task prints
+# and uploads nothing (birdtable/ci docs/go-lib.md, "What a hunt shows"), so no failing input is shown:
+# the log says the task failed. The token reads the repository's contents alone and no job holds a secret.
+#
+# The two inputs are written into no script's text: gate/fuzz-one.sh reads them from the dispatch's event.
+# It runs first as the hunt's prepare, whose output is shown, and refuses a package that is not one of this
+# module and a name the package has no fuzz test of. internal/fuzz_one_test.go holds both files.
+name: fuzz-one
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: the package, as a ./ path of this module (./internal/core/project)
+        required: true
+        type: string
+      name:
+        description: the fuzz test's whole name (FuzzState)
+        required: true
+        type: string
+
+# birdtable/ci's standard concurrency block: a newer run of a drain's ready pull request, or of
+# a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
+# group starts with this file's name. A tag's runs share one group, so a second run of a tag waits
+# for the first; a label other than ci:full, ci:os or ci:race-all, and an edit to neither the title nor
+# the body, run in a group of their own and cancel nothing. What it reads: birdtable/ci docs/own-ci.md
+concurrency:
+  group: >-
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('fuzz-one-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('fuzz-one-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('fuzz-one-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('fuzz-one-unread-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('fuzz-one-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('fuzz-one-ci-full-{0}', github.ref)
+    || format('fuzz-one-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    uses: birdtable/ci/.github/workflows/go-flake-hunt.yml@main
+    permissions:
+      contents: read
+    with:
+      task: fuzz-one
+      prepare: gate/fuzz-one.sh
+      # Red when no test of the run passed, so a run that fuzzed nothing is never green.
+      every-package: true

@@ -28,11 +28,13 @@ type AuditPlugins struct {
 	Plugins port.Plugins
 	// Bundles is asked, where no plugin of a tool is found, how the folder comes
 	// by one; with none, a plugin is added to the folder itself.
-	Bundles     port.Bundles
-	Steps       port.Steps
-	Sandbox     port.Sandbox
-	FileJournal port.FileJournal
-	Clock       port.Clock
+	Bundles port.Bundles
+	// Dependencies reads the module a project's manifest names.
+	Dependencies port.Dependencies
+	Steps        port.Steps
+	Sandbox      port.Sandbox
+	FileJournal  port.FileJournal
+	Clock        port.Clock
 	// Tree and Writer mirror the files a read step matches into the scratch
 	// folder; with neither, a read mirrors nothing.
 	Tree   port.Tree
@@ -57,6 +59,10 @@ type AuditPlugins struct {
 	// folderRun is a run over a --try-rulebook folder, which is told of no way
 	// to add a plugin: only the plugins the project's lock names are read.
 	folderRun bool
+	// placed are the files gragas placed in the project by tool, paths of the
+	// root, which a read of a tool's config names to a plugin that can say
+	// which of them it holds.
+	placed map[string][]string
 	// follows is the release whose installed package a plugin that starts no
 	// program is read by; nil where the run knows none, and it is not ready.
 	follows *releaseAt
@@ -160,6 +166,7 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, proj
 	if a.printed != nil && len(in.Config) > 1 {
 		read.more = in.Config[1:]
 	}
+	read.placed = a.placed[tool]
 	out, err = read.entries(ctx, a.Reads.once(p), tool, in.Target, name, data)
 	ended = true
 	return out, err

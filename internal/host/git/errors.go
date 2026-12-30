@@ -131,16 +131,22 @@ func separatorInTemp() error {
 // tempRefused is the not ready of a temp folder hosttrust.FreshFolder makes no
 // folder in, in its own words and with every step of its fix: one the trust
 // walk refuses, where the step is to set another if the walk names none, or one
-// where no file can be locked. It is nil for any other err.
+// where no file can be locked. What earlier runs left there and the same call
+// could not take away is said after the refusal, whose steps stay the steps. It
+// is nil for any other err.
 func tempRefused(err error) error {
+	beside := ""
+	if n, ok := errors.AsType[*hosttrust.NotCleared](err); ok {
+		beside = "; and " + n.Error()
+	}
 	if u, ok := errors.AsType[*hosttrust.Unsafe](err); ok {
 		if len(u.Fix) == 0 {
-			return notReady(u.Observed, "set the temp folder (TMPDIR, or TMP on Windows) to a folder of your own")
+			return notReady(u.Observed+beside, "set the temp folder (TMPDIR, or TMP on Windows) to a folder of your own")
 		}
-		return notReady(u.Observed, u.Fix...)
+		return notReady(u.Observed+beside, u.Fix...)
 	}
 	if l, ok := errors.AsType[*hosttrust.NoLocks](err); ok {
-		return notReady(l.Observed(), l.Fix())
+		return notReady(l.Observed()+beside, l.Fix())
 	}
 	return nil
 }

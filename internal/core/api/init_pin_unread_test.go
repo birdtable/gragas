@@ -10,9 +10,9 @@ import (
 // for byte.
 func TestInitNeverWritesOverAPinThatDoesNotRead(t *testing.T) {
 	t.Parallel()
-	const head = "{\"format\":1,\n\"skip\":[\n{\"rule\":\"go.a.1\"}\n"
+	const head = "{\"format\":1,\n\"skip\":[\n{\"rule\":\"go.a.1\",\"reason\":\"r\"}\n"
 	for name, pin := range map[string]string{
-		"a merge conflict among the skips": head + "<<<<<<< HEAD\n,{\"rule\":\"go.a.2\"}\n=======\n>>>>>>> side\n]}\n",
+		"a merge conflict among the skips": head + "<<<<<<< HEAD\n,{\"rule\":\"go.a.2\",\"reason\":\"r\"}\n=======\n>>>>>>> side\n]}\n",
 		"a comma at the end":               head + ",]}\n",
 		"skip twice":                       head + "],\n\"skip\":[]}\n",
 		"a list":                           "[]\n",

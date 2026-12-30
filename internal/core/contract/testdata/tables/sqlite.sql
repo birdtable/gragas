@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS bindings (
   severity TEXT NOT NULL CHECK (severity IN ('error', 'warning', 'info', 'off')),
   reason TEXT CHECK (reason IS NULL OR (reason <> '' AND severity = 'off')),
   misses TEXT CHECK (misses IS NULL OR (misses <> '' AND severity <> 'off')),
+  no_tool TEXT CHECK (no_tool IS NULL OR no_tool <> ''),
   fills TEXT,
   shown_by TEXT,
   rung INTEGER NOT NULL CHECK (rung >= 0 AND rung <= 6),

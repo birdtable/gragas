@@ -13,6 +13,7 @@ import (
 
 type namesReact struct{}
 
+func (namesReact) Module(model.Root, string) (string, error) { return "", nil }
 func (namesReact) Requires(string, []byte) (model.DependencyManifest, bool, error) {
 	return model.DependencyManifest{}, false, nil
 }
@@ -26,6 +27,7 @@ func (namesReact) Read(_ model.Root, p string) ([]model.Dependency, error) {
 
 type readsNone struct{}
 
+func (readsNone) Module(model.Root, string) (string, error) { return "", nil }
 func (readsNone) Requires(string, []byte) (model.DependencyManifest, bool, error) {
 	return model.DependencyManifest{}, false, nil
 }

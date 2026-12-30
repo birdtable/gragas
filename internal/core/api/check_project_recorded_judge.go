@@ -261,7 +261,7 @@ func (c *recordedCheck) held(ctx context.Context, r recordedRule, h model.HeldCh
 		if v.Answer != proof.RecordNothingFound && v.Answer != proof.RecordFinding {
 			continue
 		}
-		for _, engine := range run.Record.Engines() {
+		for _, engine := range run.Record.Engines(r.judge) {
 			shown[engine] = true
 		}
 	}

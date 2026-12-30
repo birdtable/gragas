@@ -39,6 +39,9 @@ type toolConfig struct {
 	// Untracked is the file, as a word of a command line, that git does not
 	// track, where that is all Uncompared says.
 	Untracked string
+	// Held are the placed files the config holds, paths of the root, as the
+	// plugin read them.
+	Held []string
 	// Missing is why the tool has no config at all, "" where it has one: it
 	// is read, and sets nothing.
 	Missing string
@@ -213,7 +216,7 @@ func (r toolReader) ask(ctx context.Context, target plugin.Target, name string, 
 		unrun, refused := audit.NotRun(err)
 		return toolConfig{Uncompared: err.Error(), Untracked: untrackedIn(err), Unrun: unrun, Refused: refused, Uninstalled: errors.Is(err, port.ErrNoPackages)}, nil
 	}
-	return toolConfig{Entries: got.Entries}, nil
+	return toolConfig{Entries: got.Entries, Held: got.Held}, nil
 }
 
 // boundEntry is what rules stand behind one entry of a tool at a target.

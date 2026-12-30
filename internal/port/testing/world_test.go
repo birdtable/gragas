@@ -431,13 +431,14 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			}
 			root, empty := w.Seed("/work/a", nil), w.Seed("/work/b", nil)
 			w.SeedDependencies(root, "go.mod", want)
+			w.SeedModule(root, "go.mod", "example.com/x")
 			w.SeedDependencies(empty, "go.mod", nil)
 			data, requires := []byte("the bytes seeded"), model.DependencyManifest{Name: "x", Ecosystem: model.EcosystemGo, Requires: []model.Requirement{
 				{Name: "github.com/spf13/cobra", Version: "v1.10.2", From: model.FromRegistry}, {Name: "react", From: model.FromRegistry},
 			}}
 			w.SeedRequires("go.mod", data, requires)
 			return contracttest.DependenciesSetup{Data: data, Requires: requires, Unread: []byte(contracttest.Hidden),
-				D: w.Ports().Dependencies, Root: root, Path: "go.mod", Other: "package.json", Want: want, Empty: empty}
+				D: w.Ports().Dependencies, Root: root, Path: "go.mod", Other: "package.json", Want: want, Empty: empty, Module: "example.com/x"}
 		})
 	})
 	t.Run("Store", func(t *testing.T) {
@@ -591,6 +592,22 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			w := porttest.NewWorld(t)
 			root := w.Seed("/work/tree", files)
 			for p, target := range links {
+				w.Link(root, p, target)
+			}
+			p := w.Ports()
+			return p.Tree, p.Writer, "/work/tree"
+		})
+	})
+	t.Run("AbsoluteLinks", func(t *testing.T) {
+		t.Parallel()
+		contracttest.AbsoluteLinks(t, func(t *testing.T, files, links map[string]string) (port.Tree, port.Writer, string) {
+			t.Helper()
+			w := porttest.NewWorld(t)
+			root := w.Seed("/work/tree", files)
+			for p, target := range links {
+				if rest, ok := strings.CutPrefix(target, contracttest.FromRoot); ok {
+					target = "/work/tree/" + rest
+				}
 				w.Link(root, p, target)
 			}
 			p := w.Ports()

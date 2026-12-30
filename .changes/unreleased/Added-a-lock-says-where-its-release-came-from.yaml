@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas upgrade` writes into the lock where its release came from: `provenance` holds the release moved from, the one moved to and the day. A lock without it is read as before, and nothing is decided by it.
+time: 2026-12-30T20:00:00Z

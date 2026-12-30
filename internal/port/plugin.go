@@ -44,6 +44,12 @@ type Plugins interface {
 	// refuses matches ErrModule and none of its code has run; a ctx that ends
 	// is its own error.
 	Try(ctx context.Context, m plugin.Tool, wasm []byte) (Trial, error)
+	// TryCompiled is Try under the compiler, the engine a project's check
+	// opens plugins with, in a runtime of its own with Try's limits, which
+	// the trial's Close ends. It is plugin test's alone, as Try is. A module
+	// the compiler refuses matches ErrModule or is a *plugin.LimitError of a
+	// compile; where the system lets nothing be compiled, ErrNoCompiler.
+	TryCompiled(ctx context.Context, m plugin.Tool, wasm []byte) (Trial, error)
 	// Judge is what Open holds a manifest's content to past its bundle: the
 	// features it needs, the engine's judgement of it and the names a step's
 	// environment sets itself. It is nil for a manifest Open would not refuse
@@ -131,6 +137,9 @@ var (
 	// ErrModule is what Open's error matches for a module that imports
 	// anything past WASI preview 1, or that does not compile as one.
 	ErrModule = errors.New("the plugin's module is refused")
+	// ErrNoCompiler is what TryCompiled's error matches where the system
+	// lets nothing be compiled, which says nothing about the module.
+	ErrNoCompiler = errors.New("the system lets nothing be compiled")
 	// ErrNotCompiled is what a call's error matches where the plugin's module
 	// did not compile at its first call, so none of its code ran. It says
 	// nothing of why: a refused module matches ErrModule too.

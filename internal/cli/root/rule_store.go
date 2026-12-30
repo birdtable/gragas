@@ -147,7 +147,11 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, nameless bool
 	case errors.As(err, &refused) && refused.NotReady:
 		return s.end(ending{word: model.NotReady, what: refused.Msg, next: refused.Hint, prose: true})
 	case errors.As(err, &refused):
-		return s.end(ending{word: model.Refused, what: refused.Msg, next: refused.Hint, prose: true})
+		next, unread := s.refusedNext(refused)
+		if unread != "" {
+			return s.end(ending{word: model.NotReady, what: unread})
+		}
+		return s.end(ending{word: model.Refused, what: refused.Msg, next: next, prose: true})
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: coreapi.NextOf(err, "gragas validate")})
 	case err != nil:
@@ -163,16 +167,7 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, nameless bool
 		s.say(line)
 	}
 	if !applyGiven(c) {
-		argv := withApply(plan.Argv, len(plan.Argv))
-		next := s.again(argv)
-		hidden, unread := s.hides(argv, next)
-		if unread != "" {
-			return s.end(ending{word: model.NotReady, what: unread})
-		}
-		if hidden {
-			next = "type the same command again by hand with --apply: it holds a name on the names list"
-		}
-		return s.end(ending{word: model.Declined, what: plan.Summary + ": nothing was written", next: next})
+		return s.unapplied(plan)
 	}
 	if err := coreapi.MaskRefusal(s.p.World.Owned, s.p.Config.NamesFile, coreapi.ApplyRuleStore(ctx, s.p.World, root, plan)); err != nil {
 		if errors.As(err, &refused) {
@@ -182,6 +177,36 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, nameless bool
 	}
 	s.applied = true
 	return s.end(ending{word: model.Done, what: plan.Summary})
+}
+
+// unapplied ends a rule command given no --apply with the line that writes plan.
+func (s *session) unapplied(plan *model.RuleStorePlan) int {
+	argv := withApply(plan.Argv, len(plan.Argv))
+	next := s.again(argv)
+	hidden, unread := s.hides(argv, next)
+	if unread != "" {
+		return s.end(ending{word: model.NotReady, what: unread})
+	}
+	if hidden {
+		next = "type the same command again by hand with --apply: it holds a name on the names list"
+	}
+	return s.end(ending{word: model.Declined, what: plan.Summary + ": nothing was written", next: next})
+}
+
+// refusedNext is what a refused rule command says to do: the refusal's hint,
+// and after it the line of the command the refusal gives, written as a plan's
+// line is. unread says why the names list could not be read.
+func (s *session) refusedNext(refused *model.RuleRefused) (next, unread string) {
+	argv := refused.Argv
+	if argv == nil {
+		return refused.Hint, ""
+	}
+	line := s.again(argv)
+	hidden, unread := s.hides(argv, line)
+	if hidden {
+		line = "type the same command again by hand with " + strings.Join(argv[len(argv)-2:], " ") + ": it holds a name on the names list"
+	}
+	return refused.Hint + line, unread
 }
 
 // planRefusal is err as the refusal it holds, an adapter's or the one a release's

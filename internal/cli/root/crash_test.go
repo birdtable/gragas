@@ -167,11 +167,12 @@ func (crashingTree) Open(string) (model.Root, error) { panic(boom) }
 
 // TestNoCommandRecoversBesideTheRoot: the tree has one recover that handles a
 // panic, in this package's Execute; a command never recovers on its own.
-// coreapi's sideBySide and watch's While handle nothing: each carries a panic
-// from its goroutine to the caller, a job's and a look's. The plugin host's three answer a panic of wazero's
-// as an error: its compiler panics where the system refuses it memory, so
-// started covers the making of a runtime and recovered the compile of a
-// module; instantiated covers the instantiation of one.
+// coreapi's sideBySide, watch's While and main's under handle nothing: each
+// carries a panic from its goroutine to the caller, a job's, a look's and a
+// settings read's. The plugin host's three answer a panic of wazero's as an
+// error: its compiler panics where the system refuses it memory, so started
+// covers the making of a runtime and recovered the compile of a module;
+// instantiated covers the instantiation of one.
 func TestNoCommandRecoversBesideTheRoot(t *testing.T) {
 	t.Parallel()
 	top := filepath.Join("..", "..", "..")
@@ -207,6 +208,7 @@ func TestNoCommandRecoversBesideTheRoot(t *testing.T) {
 		}
 	}
 	want := []string{
+		"cmd/gragas/main.go under",
 		"internal/cli/root/root.go caught",
 		"internal/core/api/side_by_side.go sideBySide",
 		"internal/host/plugin/call.go instantiated",

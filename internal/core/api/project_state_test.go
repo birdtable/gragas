@@ -140,6 +140,8 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 		{name: "git not read", state: stateOf("2026-11-21"), noGit: true, tip: []string{}},
 		{name: "source down, no tip kept", state: stateOf("2026-11-01"), down: true, noNames: true,
 			rows: []string{"withdrawn: not checked on this machine: the withdrawn list could not be read: "}},
+		{name: "source down, no tip kept, a names list", state: stateOf("2026-11-01"), down: true,
+			rows: []string{"withdrawn: not checked on this machine: the withdrawn list could not be read, and this machine has none"}},
 		{name: "kept tip, file too old", state: stateOf("2026-11-01", "0.9.0"), tip: []string{"0.9.0", "1.0.0"}, offline: true,
 			recorded: []string{"0.9.0", "1.0.0"}, lastFetch: "2026-11-01", withdrawnRelease: true,
 			rows: []string{"withdrawn: not checked on this machine: the last fetch, 2026-11-01, is older than 7 days"}},

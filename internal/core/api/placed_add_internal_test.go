@@ -26,7 +26,7 @@ func TestAddPlacedNamesTheFoldersFromWhereTheRunStarted(t *testing.T) {
 		"from below":          {here: "/r/web/src", wrote: []string{".gragas/presets/a/x", "web/.gragas/presets/a/z"}, folders: []string{"../../.gragas/presets", "../.gragas/presets"}},
 		"a hidden name":       {here: "/r", wrote: []string{".gragas/presets/a/x", "acme/.gragas/presets/a/z"}, hidden: true},
 	} {
-		if folders, hidden := addPlaced("/r", model.Root(c.here), c.wrote, mask); !slices.Equal(folders, c.folders) || hidden != c.hidden {
+		if folders, hidden := addPlaced("/r", model.Root(c.here), c.wrote, mask, func(string) bool { return false }); !slices.Equal(folders, c.folders) || hidden != c.hidden {
 			t.Errorf("%s: %q, %v; want %q, %v", name, folders, hidden, c.folders, c.hidden)
 		}
 	}

@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/go-sql/load"
 	"github.com/duckdb/duckdb-go/v2"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -23,8 +26,9 @@ type unsaidError struct {
 	unplaced bool
 }
 
-// Error names the lines, and says why in the words of a known kind, or that
-// the reason is left out.
+// Error names the lines, and says why in the words of a known kind, with the
+// column or member at fault where its name may be shown, or that the reason is
+// left out.
 func (u *unsaidError) Error() string {
 	if u.why == "" {
 		return u.where + " was not loaded, and the reason is left out, since it may repeat an address that is not shown"
@@ -47,7 +51,36 @@ func sayable(err error) error {
 	} else if line, ok := errors.AsType[*jsonl.LineError](err); ok {
 		where = fmt.Sprintf("line %d", line.Line)
 	}
-	return &unsaidError{where: where, why: whyNotLoaded(err), err: err}
+	why := whyNotLoaded(err)
+	if name := atFault(err); why != "" && name != "" {
+		why += ": " + name
+	}
+	return &unsaidError{where: where, why: why, err: err}
+}
+
+// atFault is the column or the member a library's error names for err, as it
+// may be shown, and "" where it names none or the name may hold a secret. It
+// reads the errors' fields, never their words.
+func atFault(err error) string {
+	name := ""
+	if row, ok := errors.AsType[*load.RowError](err); ok {
+		if name = row.Column; name == "" {
+			name = row.Member
+		}
+	} else if member, ok := errors.AsType[*jsonl.MemberError](err); ok {
+		name = strings.Join(member.Member, ".")
+	}
+	// a member's name is no path, so the leave SecretFault gives a path is
+	// taken from it by the word before it
+	if name == "" || model.SecretFault(name) != "" || model.SecretFault("member "+name) != "" {
+		return ""
+	}
+	// a long name is left out whole: this package holds no list of names, and
+	// a part of a listed one would not be hidden by those who do
+	if len(name) > 80 {
+		name = "..."
+	}
+	return strconv.Quote(name)
 }
 
 // whyNotLoaded is what the kind of err says of a failed load, and "" for a

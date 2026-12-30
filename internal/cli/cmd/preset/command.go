@@ -22,7 +22,7 @@ func Row() kit.Command {
 			{Line: "gragas preset", Does: "show the preset files that are new or differ"},
 			{Line: "gragas preset --check", Does: "name each file that differs, writing nothing"},
 		},
-		Writes:   []string{"presets/<tool>/ files", "upstream/<tool>.flat.json", ".gragas/presets/<tool>/ files and lock.json in a project"},
+		Writes:   []string{"presets/<tool>/ files", "upstream/<tool>.flat.json", ".gragas/presets/<tool>/ files and lock.json in a project", "a built file at the root on a yes"},
 		Exits:    []model.Word{model.Done, model.Findings, model.Declined, model.Refused, model.NotReady},
 		JSONKind: "plan",
 	}
@@ -45,7 +45,9 @@ there: one below .gragas/presets/<tool>/ for each tool whose config
 cannot extend an installed build, with its digest in the lock. A file
 that is gone is written again, and one someone changed is refused by
 name, or with --fresh replaced by the release's after a yes at a
-terminal. It fetches nothing, and a release that places no file is not
+terminal. Where a plugin names a file its tool takes at the root by
+itself, preset asks at a terminal whether to add the built file there,
+and no is the default. It fetches nothing, and a release that places no file is not
 ready.
 
 A rulebook can also hold a list of every entry a tool has, in

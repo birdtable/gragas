@@ -37,6 +37,7 @@ func (m maskedBook) Select(ctx context.Context, query string, params ...any) (mo
 // reasons come from the folder's manifest too, which no load masked.
 func shownExport(got model.DocsExport, names *format.Names) model.DocsExport {
 	got.Why, got.Hint = textSaid(names, got.Why), textSaid(names, got.Hint)
+	got.NotJudged = textSaid(names, got.NotJudged)
 	for _, paths := range [][]string{got.Written, got.Removed, got.Edited, got.Left} {
 		for i := range paths {
 			paths[i] = textSaid(names, copyPath(paths[i]))

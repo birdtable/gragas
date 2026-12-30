@@ -198,6 +198,44 @@ func approveEnding(s kit.Session, plan string, err error) int {
 	return s.End(kit.Ending{Word: model.Failed, What: "the plugin could not be approved: " + err.Error(), Steps: model.StepsOf(err)})
 }
 
+// installedFacts are the rows of where the plugin says the tool is installed.
+func installedFacts(a model.PluginApproval) []string {
+	var rows []string
+	for _, p := range a.InstalledAt {
+		rows = append(rows, "installed at "+p+" (names read, nothing run)")
+	}
+	if a.InstalledLink != "" {
+		rows = append(rows, "installed link "+a.InstalledLink+" (where it leads picks the match)")
+	}
+	if a.VersionEndsAt != "" {
+		rows = append(rows, "version ends at "+a.VersionEndsAt)
+	}
+	return rows
+}
+
+// lineFacts are the rows of the lines that run the tool.
+func lineFacts(a model.PluginApproval) []string {
+	var facts []string
+	switch {
+	case strings.Contains(a.RunLine, "{table}"):
+		// an approval has no release, so the line is shown as written
+		facts = append(facts, "CI line      "+a.RunLine+" (gragas fills {build} and {table} from the release; printed, never run)")
+	case a.RunLine != "":
+		facts = append(facts, "hook line    "+a.RunLine+" (printed, never run)")
+	}
+	if a.RunLineAll != "" {
+		facts = append(facts, "CI line      "+a.RunLineAll+" (printed, never run)")
+	}
+	if a.RunLineShown != "" {
+		filled := "{shown} with the second file's path"
+		if strings.Contains(a.RunLineShown, "{table}") {
+			filled = "{build} and {table} from the release and " + filled
+		}
+		facts = append(facts, "report line  "+a.RunLineShown+" (gragas fills "+filled+"; printed, never run)")
+	}
+	return facts
+}
+
 // approvalScreen is what the approval covers, as blocks above the closing word.
 func approvalScreen(a model.PluginApproval) []model.Block {
 	if a.Harness != nil {
@@ -221,22 +259,14 @@ func approvalScreen(a model.PluginApproval) []model.Block {
 	if a.ResolveFrom != "" {
 		facts = append(facts, "resolve from "+a.ResolveFrom)
 	}
-	for _, p := range a.InstalledAt {
-		facts = append(facts, "installed at "+p+" (names read, nothing run)")
-	}
+	facts = append(facts, installedFacts(a)...)
 	if len(a.Install) > 0 {
 		facts = append(facts, "install      "+strings.Join(a.Install, " ")+" (printed, never run)")
 	}
-	switch {
-	case strings.Contains(a.RunLine, "{table}"):
-		// an approval has no release, so the line is shown as written
-		facts = append(facts, "CI line      "+a.RunLine+" (gragas fills {build} and {table} from the release; printed, never run)")
-	case a.RunLine != "":
-		facts = append(facts, "hook line    "+a.RunLine+" (printed, never run)")
+	if a.GoModule != "" {
+		facts = append(facts, "go module    "+a.GoModule)
 	}
-	if a.RunLineAll != "" {
-		facts = append(facts, "CI line      "+a.RunLineAll+" (printed, never run)")
-	}
+	facts = append(facts, lineFacts(a)...)
 	if a.BaselineCommand != "" {
 		facts = append(facts, "baseline     "+a.BaselineCommand+" (printed, never run)")
 	}

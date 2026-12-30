@@ -106,12 +106,17 @@ func saidTool(m modelplugin.Tool, say func(string) string) modelplugin.Tool {
 	for _, p := range m.InstalledAt {
 		out.InstalledAt = append(out.InstalledAt, saidBy("/", p, say))
 	}
+	if m.InstalledLink != nil {
+		link := saidBy("/", *m.InstalledLink, say)
+		out.InstalledLink = &link
+	}
+	out.VersionEndsAt = m.VersionEndsAt
 	if m.Wiring == nil {
 		return out
 	}
 	w := *m.Wiring
 	w.Install = saidEach(w.Install, say)
-	w.RunLine, w.RunLineAll = saidOpt(w.RunLine, say), saidOpt(w.RunLineAll, say)
+	w.RunLine, w.RunLineAll, w.RunLineShown = saidOpt(w.RunLine, say), saidOpt(w.RunLineAll, say), saidOpt(w.RunLineShown, say)
 	if w.Baseline != nil {
 		b := *w.Baseline
 		b.Command = saidOpt(b.Command, say)

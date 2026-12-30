@@ -102,7 +102,14 @@ func TestProveExplainAndReleaseCommandsHideAListedNameBeforeTheCut(t *testing.T)
 		t.Run(args[0], func(t *testing.T) {
 			t.Parallel()
 			for name, list := range map[string]string{"no list": "", "a list": "zorb quux\n", "a list that cannot be read": "re:(\n"} {
-				r := provingOver(t, map[string]string{"proof/grid.json": oneCellGrid, big: strings.Repeat("a", overAChecker)}, args...)
+				more := map[string]string{"proof/grid.json": oneCellGrid, big: strings.Repeat("a", overAChecker)}
+				if args[0] == "release" {
+					// with the binding that names the checker, so its folder is
+					// read for the cell's age; the big file is not among those given
+					const bound = "language/go/rules/errors.jsonl"
+					more[bound] = below(t, "../../host/assets/fixture/base")[bound]
+				}
+				r := provingOver(t, more, args...)
 				if list != "" {
 					names := filepath.Join(t.TempDir(), "names")
 					r.sc.out.SeedOutside(names, list)

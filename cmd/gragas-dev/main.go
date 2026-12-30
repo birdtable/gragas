@@ -133,7 +133,8 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            Writer.Replace; a failed or empty fetch writes nothing and is red
   shapes   write what a diff does not carry as JSON, a list of {place, text}: each commit
            message past the base, the checked-out and each --branch name, and each ref name the hook's HATCH_HOOK_REFS publishes, (a pull request's title is public-text.yml's);
-           with --check, read by gate/public-text/check.mjs under the pinned node and end with its exit;
+           with --check, read by gate/public-text/check.mjs under the pinned node and end with its exit,
+           and red for a fuzz target of the tree that has no checked-in seed;
            red when the base is no commit or nothing was read; prints no text
   pin-place  fetch the rulebook release .gragas/pin.json names into .tools/releases,
            kept only on the line of .gragas/pin-fingerprint; with no such file

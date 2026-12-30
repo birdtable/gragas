@@ -11,6 +11,9 @@ type Skip struct {
 	// declared and declares no more; "" for a line of a rule. Such a line holds
 	// a Reason.
 	Tag string `json:"tag,omitzero"`
+	// Subject is a tag of the subject dimension, by its name, for a line of
+	// every rule of that subject; "" for any other line.
+	Subject string `json:"subject,omitzero"`
 	// In are the folders it covers, relative to the project root,
 	// slash-separated; nil for the whole project.
 	In []string `json:"in,omitzero"`

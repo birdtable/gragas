@@ -19,8 +19,8 @@ func IsRecorded(b model.Binding) bool {
 	return b.Tool == Program && b.Rung == 0 && strings.HasPrefix(b.Key, recordedPrefix)
 }
 
-// computed is whether gragas answers the binding itself and no recorded run shows it. No pair of such a binding is run.
-func computed(b model.Binding) bool {
+// Computed is whether gragas answers the binding itself and no recorded run shows it. No pair of such a binding is run.
+func Computed(b model.Binding) bool {
 	return b.Tool == Program && b.Rung < model.MaxRung && !IsRecorded(b)
 }
 

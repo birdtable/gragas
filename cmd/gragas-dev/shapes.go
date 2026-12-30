@@ -18,6 +18,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv"
 
+	"github.com/birdtable/gragas/internal/dev/gate"
 	"github.com/birdtable/gragas/internal/dev/say"
 )
 
@@ -168,10 +169,35 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		return exitUsage
 	}
 	if *check {
-		return shapesCheck(ctx, environ, shapesPush{dir: *dir, remote: *remote, tools: *tools, not: not}, texts, stderr)
+		return shapesJudge(ctx, environ, shapesPush{dir: *dir, remote: *remote, tools: *tools, not: not}, texts, stderr)
 	}
 	if err := os.WriteFile(*outFile, shapesJSON(texts), 0o600); err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v\n", err))
+		return exitFailed
+	}
+	return exitDone
+}
+
+// shapesJudge is --check: the seeds of the tree's fuzz targets and the push's
+// texts, both read whatever the other says, so one push shows both.
+func shapesJudge(ctx context.Context, environ []string, push shapesPush, texts []shapesText, stderr io.Writer) int {
+	seeds := shapesSeeds(push.dir, &say.Speaker{W: stderr})
+	if code := shapesCheck(ctx, environ, push, texts, stderr); code != exitDone {
+		return code
+	}
+	return seeds
+}
+
+// shapesSeeds names each fuzz target of the tree at dir that has no checked-in
+// seed: the one check of the push that reads the tree, since a missing seed is
+// otherwise found by the full run alone (gate.FuzzTargets, which the tree's own
+// test holds it to).
+func shapesSeeds(dir string, talk *say.Speaker) int {
+	_, problems := gate.FuzzTargets(os.DirFS(dir))
+	for _, p := range problems {
+		talk.Text("shapes: " + p + "\n")
+	}
+	if len(problems) > 0 {
 		return exitFailed
 	}
 	return exitDone

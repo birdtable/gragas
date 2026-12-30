@@ -102,7 +102,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	}
 	out.files.fresh = ask.Fresh
 	own := ask.own(p.Tree, out.l.Root, out.l.Folder, placeWords{again: presetLine, say: say})
-	own.keep = of.keep
+	own.keep, own.rooted = of.keep, of.rooted
 	in, err := bookedAt(ctx, p, out.l, ask, got, projectBooked{pinned: pin.Places, held: out.l.Records.Lock.Tools})
 	if err != nil {
 		return projectPlaces{}, err
@@ -134,7 +134,7 @@ func ProjectPresetCheck(ctx context.Context, p port.Ports, start, pinFile string
 	}
 	version := r.l.Pin.Version
 	rep := PresetReport{Files: []PresetFileState{}}
-	for _, f := range r.files.files {
+	for _, f := range slices.Concat(r.files.files, r.files.shown) {
 		shown := path.Join(r.l.Folder, f.Path())
 		one, first := PresetFileState{Path: shown, Tool: f.Tool, State: PresetSame}, project.Said(nil)
 		have, there, why, err := readPlaced(p.Tree, r.l.Root, shown)
@@ -168,7 +168,7 @@ func ofRelease(version, after string) project.Said {
 func (r projectPlaces) dropped(tree port.Tree) (PresetReport, error) {
 	var out PresetReport
 	for _, h := range r.l.Records.Lock.Tools {
-		if !project.Placed(h.Path) || slices.ContainsFunc(r.files.files, func(f project.PlaceFile) bool { return f.Path() == h.Path }) {
+		if !project.Placed(h.Path) && r.files.roots[h.Path] == "" || slices.ContainsFunc(r.files.all(), func(f project.PlaceFile) bool { return f.Path() == h.Path }) {
 			continue
 		}
 		shown := path.Join(r.l.Folder, h.Path)
@@ -177,6 +177,9 @@ func (r projectPlaces) dropped(tree port.Tree) (PresetReport, error) {
 			return PresetReport{}, err
 		}
 		says, tool := " places it no more", project.PlacedTool(h.Path)
+		if tool == "" {
+			tool = r.files.roots[h.Path]
+		}
 		switch {
 		case r.files.unused[tool]:
 			says = " places it only for parts this project has none of"
@@ -223,18 +226,21 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 		return nil, nil, err
 	}
 	at.keep = newKeeping(p, first.l.PinPath, mask)
+	at.rooted = &rootAsk{folder: first.l.Folder, taken: map[string]bool{}}
 	var targets []model.Target
 	folder, pin := first.l.Folder, first.l.Pin
 	kind, scope := "preset", []string{placeScope(folder), first.lock, path.Join(folder, format.ProjectHistoryFile)}
 	if at.Named != nil {
 		kind, scope = "init", append(scope, first.l.PinPath)
 	}
+	scope = append(scope, rootScope(p.Tree, first.l.Root, folder, projectLockPath)...)
 	var notes []string
 	var asked []model.WiringLine
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run,
 		Scope: scope,
 		Plan: func(ctx context.Context) (model.Plan, error) {
+			at.rooted.offers = nil
 			r, err := readProjectPlaces(ctx, p, at, mask)
 			if err != nil {
 				return model.Plan{}, err
@@ -263,6 +269,7 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 		Record: format.ProjectRecord(p.Tree, p.Schema, first.l.Root, folder, format.Entry{Kind: kind, Entity: "release:" + pin.Rulebook + "@" + pin.Version}),
 	}
 	ch := NewChange(p, first.l.Root, spec)
+	ch.rooted = at.rooted
 	ch.ask(at.keep)
 	ch.notes = func() []string {
 		return slices.Concat(notes, staleAgents(*first.l.Records.Lock, at.keep.added, ask.Line, mask))

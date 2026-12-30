@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A place filled into a binding can take the suffix `|files`, the file names under the place, or `|imports`, the import paths of the packages there. A tool that extends a preset and reads placed files can have `check` judge which of them its config holds, through the plugin feature `placed-held`. A rulebook that uses either names `min_engine` as this release or later.
+time: 2026-12-30T20:30:00Z

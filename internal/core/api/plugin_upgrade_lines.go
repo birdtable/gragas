@@ -194,8 +194,23 @@ func linkLines(old, now modelplugin.Tool, say func(string) string) []string {
 	if !slices.Equal(old.InstalledAt, now.InstalledAt) {
 		lines = append(lines, "installed_at changed: "+orNone(strings.Join(installedShown(saidNow), ", "))+" (was "+orNone(strings.Join(installedShown(saidOld), ", "))+")")
 	}
+	for _, member := range []struct {
+		name            string
+		was, is         *string
+		saidWas, saidIs *string
+	}{
+		{"installed_link", old.InstalledLink, now.InstalledLink, saidOld.InstalledLink, saidNow.InstalledLink},
+		{"version_ends_at", old.VersionEndsAt, now.VersionEndsAt, saidOld.VersionEndsAt, saidNow.VersionEndsAt},
+	} {
+		if shownOr(member.was) != shownOr(member.is) {
+			lines = append(lines, member.name+" changed: "+orNone(shownOr(member.saidIs))+" (was "+orNone(shownOr(member.saidWas))+")")
+		}
+	}
 	if !slices.Equal(wasInstall, isInstall) {
 		lines = append(lines, "the install words changed: "+orNone(strings.Join(saidIsInstall, " "))+" (was "+orNone(strings.Join(saidWasInstall, " "))+")")
+	}
+	if goModuleShown(old) != goModuleShown(now) {
+		lines = append(lines, "go module changed: "+orNone(goModuleShown(now))+" (was "+orNone(goModuleShown(old))+")")
 	}
 	if runShown(old) != runShown(now) {
 		title := "the hook line"
@@ -206,6 +221,9 @@ func linkLines(old, now modelplugin.Tool, say func(string) string) []string {
 	}
 	if runAllShown(old) != runAllShown(now) {
 		lines = append(lines, "the CI line changed: "+orNone(runAllShown(saidNow))+" (was "+orNone(runAllShown(saidOld))+")")
+	}
+	if shownLineShown(old) != shownLineShown(now) {
+		lines = append(lines, "the line with the second file changed: "+orNone(shownLineShown(saidNow))+" (was "+orNone(shownLineShown(saidOld))+")")
 	}
 	if baselineText(old) != baselineText(now) {
 		lines = append(lines, "the baseline changed: "+orNone(baselineText(saidNow))+" (was "+orNone(baselineText(saidOld))+")")

@@ -118,6 +118,9 @@ type RuleText struct {
 	Statement string `json:"statement"`
 	// Status is the rule's status in the release.
 	Status string `json:"status"`
+	// NoTool is why no tool can judge the rule, "" where the release does not
+	// say.
+	NoTool string `json:"no_tool,omitempty"`
 	// Reasoning is why the rule is there, nil for a rule the release's own
 	// book does not hold.
 	Reasoning *Reasoning `json:"reasoning,omitempty"`

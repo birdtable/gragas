@@ -255,8 +255,14 @@ func TestEachSharedCallRowIsRedOutsideItsOwner(t *testing.T) {
 					files[outside+"/spared_test.go"] = callFile(path, name, isType, false)
 				}
 				says := layers.SharedRule + ": " + c.Name + " belongs to " + c.Owner
-				if out, _ := lint(t, bin, writeModule(t, files), forbidigo()); strings.Contains(out, says) {
-					t.Fatalf("the owner, the allowed packages or the spared test file naming %s is refused saying %q:\n%s", pr.Call, says, out)
+				// A row whose owner makes none of the calls refuses the owner's file too, and only that one.
+				own := c.Owner + "/own.go"
+				out, _ := lint(t, bin, writeModule(t, files), forbidigo())
+				if said(out, own, says) != c.NoOwnerCalls {
+					t.Fatalf("the owner naming %s is refused = %v, want %v:\n%s", pr.Call, !c.NoOwnerCalls, c.NoOwnerCalls, out)
+				}
+				if slices.ContainsFunc(strings.Split(out, "\n"), func(l string) bool { return strings.Contains(l, says) && !strings.HasPrefix(l, own+":") }) {
+					t.Fatalf("an allowed package or the spared test file naming %s is refused saying %q:\n%s", pr.Call, says, out)
 				}
 				files[outside+"/plant.go"] = callFile(path, name, isType, false)
 				out, ok := lint(t, bin, writeModule(t, files), forbidigo())

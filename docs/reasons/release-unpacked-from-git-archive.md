@@ -8,7 +8,7 @@ ruled-by: the maintainers
 
 # A release is unpacked from git archive's tar, in host/git
 
-The archive row in `gate/shared.yaml` allows `internal/host/git` beside its owner to import the archive/tar package.
+The archive row in `gate/shared.json` allows `internal/host/git` beside its owner to import the archive/tar package.
 
 A fetch of a pinned release used to read each file of the tag's tree as one blob. go-gitrun holds a blob read to the 4 MiB a listing may print, and rulebook release 1.0.0 carries a plugin module of 6.8 MB, so a release is now read as one tar of its commit from go-gitrun's Archive, a stream verb with no ceiling of its own since go-gitrun 0.14.0. The tar is written to a file of the fetch's work folder and read from there, so memory does not grow with it. It is held to 320 MiB: the 256 MiB a release may hold, and 64 MiB for the tar's headers and padding. A rulebook with its plugin modules is some 150 MiB, and each plugin adds some 7 MB.
 

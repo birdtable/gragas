@@ -7,7 +7,7 @@
       "results": [
         {
           "message": {
-            "text": "loading the rulebook's tables: store: the file \"rulebook.json\": the store refuses what it was handed: line 1 was not loaded, since a member is named twice, and what it holds is not shown"
+            "text": "loading the rulebook's tables: store: the file \"rulebook.json\": the store refuses what it was handed: line 1 was not loaded, since a member is named twice: \"name\", and what it holds is not shown"
           },
           "ruleId": "gragas.validate.1"
         },

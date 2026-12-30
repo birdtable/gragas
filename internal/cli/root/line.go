@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -232,6 +233,31 @@ func (s *session) line(argv []string) (string, error) {
 		return "", err
 	}
 	return inWords(argv), nil
+}
+
+// plainValue is a value every shell of envLine reads as written with no quote:
+// letters, digits, and - . _ / between them.
+var plainValue = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
+
+// envLine is the line that sets the variable name to value in the run's shell,
+// for the programs started from it. It is no command with arguments, so
+// pasteLine has no form for it. A value that would need a quote gives none,
+// model.ErrInWords, and so does a shell gragas has no quoting for.
+func (s *session) envLine(name, value string) (string, error) {
+	if s.p.NoQuoting != nil || !plainValue.MatchString(value) {
+		return "", model.ErrInWords
+	}
+	switch s.dialect() {
+	case shell.POSIX, shell.MSYS:
+		return "export " + name + "=" + value, nil
+	case shell.PowerShell:
+		return "$env:" + name + ` = "` + value + `"`, nil
+	case shell.Cmd:
+		return "set " + name + "=" + value, nil
+	case shell.Windows:
+		// the trust fix line's dialect, which no run's lines are written for
+	}
+	return "", model.ErrInWords
 }
 
 // again is argv, this run's own command, as an ending says to run it again:

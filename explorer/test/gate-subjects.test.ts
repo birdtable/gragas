@@ -27,6 +27,8 @@ const libraries = [
   "copy-manifest.ts",
   "folder-paths.ts",
   "gate-guard.ts",
+  "npm-registry.ts",
+  "npm-stage.ts",
   "pnpm-env.ts",
   "program.ts",
   "ustar.ts",
@@ -116,6 +118,16 @@ describe("the gate scripts", () => {
     });
     expect(done.status).not.toBe(0);
     expect(done.stderr).toContain("nothing to pack");
+  });
+
+  it("the publish step refuses a folder with no archive", () => {
+    const done = run(join(scripts, "npm-publish.ts"), [
+      "--in",
+      folder("archives"),
+      "--dry-run",
+    ]);
+    expect(done.status).not.toBe(0);
+    expect(done.stderr).toContain("holds no archive");
   });
 
   it("the explorer copy refuses no packaging", () => {

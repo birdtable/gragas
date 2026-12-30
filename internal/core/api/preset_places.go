@@ -18,7 +18,7 @@ import (
 // release, and at validate, and not in the first project that names the place.
 func checkFills(book model.Book) error {
 	values, groups := examples(book.Vocabulary.Places)
-	places, err := link.Named(values, book.Vocabulary.Places, groups)
+	places, err := namedPlaces(values, book.Vocabulary.Places, groups)
 	if err != nil {
 		return fmt.Errorf("the examples of the rulebook's places: %w", err)
 	}
@@ -49,7 +49,7 @@ func checkFills(book model.Book) error {
 // written, for the release's rules to judge.
 func exampled(book model.Book) (model.Book, error) {
 	values, groups := examples(book.Vocabulary.Places)
-	places, err := link.Named(values, book.Vocabulary.Places, groups)
+	places, err := namedPlaces(values, book.Vocabulary.Places, groups)
 	if err != nil {
 		return book, fmt.Errorf("the examples of the rulebook's places: %w", err)
 	}
@@ -92,7 +92,7 @@ func proofPresets(ctx context.Context, p port.Ports, root model.Root, book model
 // Two places whose examples are equal join here and may not in a project.
 func joinFills(book model.Book, tool string, entries []link.Entry) error {
 	values, groups := examples(book.Vocabulary.Places)
-	places, err := link.Named(values, book.Vocabulary.Places, groups)
+	places, err := namedPlaces(values, book.Vocabulary.Places, groups)
 	if err != nil {
 		return fmt.Errorf("the examples of the rulebook's places: %w", err)
 	}
@@ -108,7 +108,7 @@ func unplaced(book model.Book, shipped map[string][]link.Entry, notes []string) 
 	if err := checkFills(book); err != nil {
 		return nil, err
 	}
-	places, err := link.Named(nil, book.Vocabulary.Places, nil)
+	places, err := namedPlaces(nil, book.Vocabulary.Places, nil)
 	if err != nil {
 		return nil, fmt.Errorf("the rulebook's places: %w", err)
 	}

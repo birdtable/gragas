@@ -145,6 +145,13 @@
             "x-decides": "which rules a person or an agent works on next",
             "x-introduced": "3.3"
           },
+          "no_tool": {
+            "$ref": "common.schema.json#/$defs/textOrEmpty",
+            "default": "",
+            "description": "why no tool can judge the rule, as its rulebook says it; absent where it does not say",
+            "x-decides": "which rules a check is still to be built for",
+            "x-introduced": "3.3"
+          },
           "differences": {
             "type": "array",
             "items": {

@@ -44,6 +44,24 @@ func TestAToolWithAConfigThatWasNotReadIsNotNamed(t *testing.T) {
 	}
 }
 
+// TestThePlanTakesNoFileAtTheRootForTheProjectsOwn: init, preset and upgrade
+// compare no file gragas places at the root. Risk: its lines are recorded as
+// the project's.
+func TestThePlanTakesNoFileAtTheRootForTheProjectsOwn(t *testing.T) {
+	t.Parallel()
+	world := porttest.NewWorld(t)
+	root := world.Seed("own", map[string]string{"lint.conf": "x\n"})
+	seen := &weakerSeen{}
+	from := toPlace{builds: []string{"standin"}, linters: map[string][]string{"standin": {"lint.conf"}},
+		rooted: []project.PlaceFile{{Tool: "standin", Name: "lint.conf", Root: true}}}
+	w := weakerLines{own: ownSettings{tree: world.Ports().Tree, say: asIs, release: &pluginsYes{}}, seen: seen, from: from, in: []unit{{}}}
+	w.l.Root = root
+	w.compared(t.Context(), &placedCheck{tree: w.own.tree, l: w.l, from: from, units: w.in, read: &pinnedRelease{}, rulesOf: func(string) (int, []model.RuleID) { return 0, nil }}, "standin")
+	if seen.failed["standin"] != "" {
+		t.Errorf("the root file is compared as the project's own: %q", seen.failed["standin"])
+	}
+}
+
 // TestOneToolThatFailsHoldsBackNoOther: of two tools, the one whose comparison
 // failed is left out of the record and said, and the other is written with its
 // lines.
@@ -60,7 +78,7 @@ func TestOneToolThatFailsHoldsBackNoOther(t *testing.T) {
 	seen.fail("two", "it broke")
 	w := weakerLines{own: ownSettings{tree: world.Ports().Tree, say: asIs}, seen: seen}
 	w.l.Root = root
-	target, _, _, ok, _ := seen.weakerRecordWrite(w.own.tree, root, "")
+	target, _, _, ok, _ := seen.weakerRecordWrite(w.own.tree, root, "", asIs)
 	record, err := project.ParseWeakerRecord("r", target.Data)
 	if !ok || err != nil || !slices.Equal(record.Tools, []string{"one"}) || !slices.Equal(record.Lines, []project.WeakerLine{line}) {
 		t.Errorf("written %v: %+v, %v", ok, record, err)

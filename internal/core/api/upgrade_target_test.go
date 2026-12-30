@@ -117,6 +117,12 @@ func upLockOf(version, sum string, files map[string]string) string {
 	return `{"commit":"","files":[` + strings.Join(list, ",") + `],"fingerprint":"` + sum + `","format":4,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"package":"","plugins":[` + strings.Join(rows, ",") + `],"release":"fixture-parent","tools":[],"version":"` + version + `","written":[]}` + "\n"
 }
 
+// upgradedLock is upLockOf for a lock an upgrade from the release at from wrote.
+func upgradedLock(from, version, sum string, files map[string]string) string {
+	const release = `"release":"fixture-parent"`
+	return strings.Replace(upLockOf(version, sum, files), release, `"provenance":{"from":{`+release+`,"version":"`+from+`"},"map":"","on":"2026-11-22","to":{`+release+`,"version":"`+version+`"}},`+release, 1)
+}
+
 // withFile is files with data at p.
 func withFile(files map[string]string, p, data string) map[string]string {
 	files[p] = data

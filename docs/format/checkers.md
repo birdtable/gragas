@@ -8,7 +8,7 @@ as-of: 2026-12-30
 
 Checker code is code a consumer's tools load: a plugin, an analyzer, a pattern rule or a policy that a rule's binding needs beyond a tool's own entries (S23, S3). A rulebook keeps each artifact in a folder of its own, `checkers/<name>/`, with its own tests, and declares it by a row of the table `checkers.jsonl`, which makes it known by name and publisher. The declaration is no trust: gragas reads it and lists it, and never loads or runs the code, and the release digests it. The index of [the format](README.md) says how to read a table.
 
-A check is the rulebook's own, or one taken from a rulebook it extends or imports, by a row with `from`: an import brings checker code only when the importer declares it by name and publisher (S3). An overlay publishes its own checker code and never its parent's, which the parent's release lists. A name the parent carries is the parent's: the overlay holds it only by a row from the parent itself, by the parent's publisher, never as its own and never from an import, and a name the parent and an import both carry is a finding until the overlay takes it from the parent. A binding names the check its entry comes from in its `checker` key ([rules](rules.md)), so an overlay's rule is checked by its parent's checker code through a row from the parent.
+A check is the rulebook's own, or one taken from a rulebook it extends or imports, by a row with `from`, and the release carries its files as that rulebook released them. Either way an import brings checker code only when the importer declares it by name and publisher (S3). An overlay publishes only its own checker code as its own: its parent's stays the parent's, which the parent's release lists. A name the parent carries is the parent's: the overlay holds it only by a row from the parent itself, by the parent's publisher, never as its own and never from an import, and a name the parent and an import both carry is a finding until the overlay takes it from the parent. A binding names the check its entry comes from in its `checker` key ([rules](rules.md)), so an overlay's rule is checked by its parent's checker code through a row from the parent.
 
 ## The table
 
@@ -30,7 +30,16 @@ A rulebook lists its checker code in one table, `checkers.jsonl` in its folder, 
 - the digest of a row is the digest of its folder's files;
 - a row with `from` has the name, the tool, the publisher and the digest that rulebook's own release lists.
 
-The last point is held where the release is made.
+The last point is held where the release is made: a release where one of these differs, or where that rulebook's own release isn't read, is refused.
+
+### What ships is what was proven
+
+The release holds the files it is given to the checkout, since those files are what other repositories run:
+
+- **Each file given is the checkout's.** It stands in `checkers/<name>/` at the same path with the same bytes, and where that folder has a `dist`, each file of it is given. Else the release is refused, naming the check and the first file. A committed file that isn't given, such as a test or a source, is no finding. `gragas release review` refuses the same.
+- **Every binding that names the check is proven.** `gragas release` wants a current cell of `proof.json` that passes for each, and the refusal names the rule and `gragas prove --apply`, which writes the cell. A cell made on other inputs, the check's files among them, does not count. A binding at severity `off`, of a retired rule or judged by a review can never pass, so it asks for none. A binding of a proposed rule asks for one, since its code ships.
+
+The row `go-analyzers` is held to neither. Nor is a row with `from`: its code is the other rulebook's.
 
 ### The yes of a project
 
@@ -65,7 +74,7 @@ A row of `checkers.jsonl` declares the folder `checkers/<name>/` at the reposito
 
 ## What the release refuses
 
-The release lists each artifact by the digest of its files. An artifact's digest is the digest of one line per file, `sha256:<hex> <path>`, the path relative to its folder, sorted bytewise by path, so the same files are the same digest from any folder. A row with `from` is listed as taken by reference, and its digest is the one that rulebook's own release lists.
+The release lists each artifact by the digest of its files. An artifact's digest is the digest of one line per file, `sha256:<hex> <path>`, the path relative to its folder, sorted bytewise by path, so the same files are the same digest from any folder. The files of a row with `from` are carried byte for byte, at the digest that rulebook's own release lists and under that rulebook's name and publisher, and the release lists the check as that rulebook's, never as its own.
 
 Each row of a `checkers.jsonl`, one with `from` too, is held to the following when a release is made and at no other time, and the release is refused over:
 
@@ -91,6 +100,8 @@ The release lists checker code in two places:
 
 - **The release's tree**, whose fingerprint the tag states, holds every file of each row's folder, `checkers/<name>/`, one with `from` too, so the fingerprint covers each.
 - **`changelog.json`** lists, under each release's `checker_code`, each artifact, the rulebook's own and those declared by reference, by name and publisher at the artifact's digest above, with its tool, whether it has tests and its licence. An artifact declared by reference is `by_reference`, at the digest its own rulebook's release gives. A reader of a release finds a review, with its reviewer and the digest it is of, in the `checker-review` entries of the release's `history.jsonl`.
+
+When a parent withdraws the release a carried check came from, the overlay's owner has to act: a project reads the withdrawn list of the rulebook it pins and no other, so it isn't told. `gragas fetch --apply` in the overlay warns that the release it extends is withdrawn; the owner releases the overlay over another release of the parent, and withdraws the one that carries the check with `gragas withdraw`.
 
 ## The modules of Go checkers
 

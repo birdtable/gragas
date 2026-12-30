@@ -3,30 +3,121 @@ $ gragas check
 gragas  v1.2.3 (abc1234) go<version>
 
 Findings that end the check
-about         what is wrong, and the fix
-Taskfile.yml  go.errors.1 (task gate):
-              no task gate Fix: set gate
-              in Taskfile.yml as the
-              rule says
+about           what is wrong, and the
+                fix
+Taskfile.yml    go.errors.1 (task gate):
+                no task gate Fix: set
+                gate in Taskfile.yml as
+                the rule says
+Taskfile.yml:2  gates.command.1 (task
+                pre-commit): no task
+                pre-commit Fix: add the
+                task below under tasks:,
+                or write an exception
+                for the rule with its
+                end day in
+                gate/exemptions.json
+Taskfile.yml:2  gates.command.1 (task
+                pre-push): no task
+                pre-push Fix: add the
+                task below under tasks:,
+                or write an exception
+                for the rule with its
+                end day in
+                gate/exemptions.json
+Taskfile.yml:2  gates.command.1 (task
+                full): no task full Fix:
+                add the task below under
+                tasks:, or write an
+                exception for the rule
+                with its end day in
+                gate/exemptions.json
+Taskfile.yml:2  gates.command.1 (task
+                release): no task
+                release Fix: add the
+                task below under tasks:,
+                or write an exception
+                for the rule with its
+                end day in
+                gate/exemptions.json
+Taskfile.yml:2  gates.command.1 (task
+                land landing): no task
+                landing: the land job,
+                which runs pre-push then
+                full on the merged tree
+                before main Fix: add the
+                task below under tasks:,
+                or write an exception
+                for the rule with its
+                end day in
+                gate/exemptions.json
+hooks/pre-push  gates.hooks.1 (task
+                pre-push hook): there is
+                no pre-push hook file
+                (hooks/pre-push,
+                .githooks/pre-push,
+                .husky/pre-push); git
+                runs a hook in hooks or
+                .githooks only once
+                core.hooksPath names
+                that folder, the setting
+                moves every hook, so the
+                pre-commit hook goes
+                there too, and a hook in
+                .git/hooks is not in the
+                repository, so it
+                doesn't count Fix: mend
+                what this names, or
+                write an exception for
+                the rule with its end
+                day in
+                gate/exemptions.json
 1 column not shown: kind
+To paste for Taskfile.yml:2,
+gates.command.1 (task pre-commit):
+  pre-commit:
+    cmds:
+      - out="$(gofmt -l .)" && test -z "$out"
+      - go mod tidy -diff
+To paste for Taskfile.yml:2,
+gates.command.1 (task pre-push):
+  pre-push:
+    cmds:
+      - {cmd: go vet ./..., timeout: 5m}
+      - {cmd: go build ./..., timeout: 5m}
+      - {cmd: golangci-lint run --allow-parallel-runners ./..., timeout: 5m}
+      - {cmd: gitleaks git --no-banner, timeout: 5m}
+To paste for Taskfile.yml:2,
+gates.command.1 (task full):
+  full:
+    cmds:
+      - {cmd: 'log="$(mktemp)" && gotestsum -- ./... | tee "$log" && ! grep -q "DONE 0 tests" "$log"', set: [pipefail], timeout: 10m}
+      - {cmd: govulncheck ./..., timeout: 5m}
+      - {cmd: gragas check, timeout: 10m}
+To paste for Taskfile.yml:2,
+gates.command.1 (task release):
+  release: {cmds: []}
+To paste for Taskfile.yml:2,
+gates.command.1 (task land landing):
+  landing:
+    cmds:
+      - task: pre-push
+      - task: full
 
 Not checked
-  the tier contract belongs to gates,
-  and what it found of the rules of
-  gates ends no check: the pin does not
-  follow gates
   systems: none declared in
   .gragas/systems, so one build and one
   lint member are asked for
   names: no list named, so the names
   check did not run
   gragas names rules were not checked:
-  none of the rules of the part go binds
-  the names key, so the names check did
-  not run
+  none of the rules of the parts go,
+  gates binds the names key, so the
+  names check did not run
   gragas counts rules were not checked:
-  none of the rules of the part go binds
-  a count key, so the counts did not run
+  none of the rules of the parts go,
+  gates binds a count key, so the counts
+  did not run
   cited rule ids were not checked: git's
   index could not be listed
   what judged a must rule at the merge
@@ -42,7 +133,7 @@ Not checked
   approved plugin of it says how it is
   run
 
-  findings   1 finding, 0 exempt, 8 not
+  findings   7 findings, 0 exempt, 7 not
   checked, 0 not judged, 1 MUST rule not
   known to run in CI
 --- stderr

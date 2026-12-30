@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A plugin may give the line that runs its tool with its second file, the one with the rules at report: `run_line_shown` in the manifest's `wiring`, with `{shown}` in it once, and `run-line-shown` in `needs`. Such a plugin answers one shown file at most for each folder. `gragas plugin approve` and `gragas plugin upgrade` show the line; gragas never runs it.
+time: 2026-12-30T21:05:00Z

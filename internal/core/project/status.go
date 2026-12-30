@@ -76,7 +76,7 @@ func (in StatusInput) scopes() []Scope {
 	skips := SkipsByRuleID(in.Loaded.Pin.Skips, in.Book.Rules)
 	out := make([]Scope, len(units))
 	for i, u := range units {
-		out[i] = u.Under(in.Loaded.Folder, skips, in.Day)
+		out[i] = u.Under(in.Loaded.Folder, in.Loaded.Pin.Take, skips, in.Day)
 	}
 	return out
 }
@@ -87,8 +87,11 @@ func Status(in StatusInput) model.ProjectStatus {
 	out := model.ProjectStatus{
 		Pin: in.Loaded.PinPath, Rulebook: pin.Rulebook, Release: told(pin.Version, releaseReason(in)),
 		Parts: append([]string{}, pin.Parts()...), Kinds: append([]string{}, pin.Kinds()...),
-		Groups:   applying(in.Book, in.Held, in.scopes()),
-		Tools:    toolRows(in),
+		Groups:        applying(in.Book, in.Held, in.scopes()),
+		Tools:         toolRows(in),
+		RulesNotTaken: notTaken(in.Book, in.scopes()),
+		RulesAtLevel:  atLevel(in.Book, pin.Levels, in.Day, in.scopes()),
+
 		Warnings: []model.StatusWarning{}, NotChecked: []string{},
 	}
 	switch {
@@ -163,7 +166,7 @@ func applying(book model.Book, held []model.Held, units []Scope) []model.StatusG
 		for _, r := range book.Rules {
 			h, ok := rows[r.ID]
 			if ok && h.Standing == standing && slices.ContainsFunc(units, func(s Scope) bool { return Applies(r, s) }) {
-				g.Rules = append(g.Rules, model.StatusRule{ID: r.ID, Marks: append([]model.Mark{}, h.Marks...), Statement: r.Statement})
+				g.Rules = append(g.Rules, model.StatusRule{ID: r.ID, Marks: append([]model.Mark{}, h.Marks...), Statement: r.Statement, Strength: r.Strength, NoTool: NoTool(r)})
 			}
 		}
 		if len(g.Rules) > 0 {
@@ -171,6 +174,31 @@ func applying(book model.Book, held []model.Held, units []Scope) []model.StatusG
 		}
 	}
 	return out
+}
+
+// notTaken counts the active rules that a line of take leaves in no scope: each
+// scope the rule fits answers NotTaken.
+func notTaken(book model.Book, units []Scope) int {
+	n := 0
+	for _, r := range book.Rules {
+		if r.Status != model.Active {
+			continue
+		}
+		fits, taken := false, false
+		for _, u := range units {
+			switch u.Applies(r).Verdict {
+			case NotTaken:
+				fits = true
+			case OutOfScope:
+			case InScope, Exempt, Undecided, LeftOut, Tie:
+				taken = true
+			}
+		}
+		if fits && !taken {
+			n++
+		}
+	}
+	return n
 }
 
 // Applies is whether the rule applies to a project of this scope as a whole:

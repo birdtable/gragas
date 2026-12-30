@@ -1,0 +1,3 @@
+kind: Changed
+body: "When a line of a table file is not loaded, the message now names the column, the member or the key at fault, unless the name looks like it holds a secret."
+time: 2026-12-30T19:50:00.000000000Z

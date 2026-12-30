@@ -59,11 +59,12 @@ func TestStatusShowsNoNumberForAHoldsFileThatIsOld(t *testing.T) {
 			p := w.Ports()
 			l := project.Loaded{Root: root, PinPath: ".gragas/pin.json",
 				Pin: model.Pin{Rulebook: "fixture-base", Version: "1.2.0"}}
-			if got := statusHolds(p, l, files, p.Schema, asIs); got.Counts != nil || got.Reason != holdsNone {
+			if got := statusHolds(p, l, files, p.Schema, model.Book{}, asIs); got.Counts != nil || got.Reason != holdsNone {
 				t.Fatalf("with no file: %+v", got)
 			}
 			record := model.HoldsRecord{Format: 3, Rulebook: "fixture-base", Version: "1.2.0", Held: 2, Half: 1, Reader: 1,
-				Open: []model.OpenRuleRecord{{Rule: "go.errors.2", Why: whyOff}}, Waivers: []model.WaivedRule{}}
+				Open: []model.OpenRuleRecord{{Rule: "go.errors.2", Why: whyOff}}, Waivers: []model.WaivedRule{},
+				LeftOut: []model.LeftOutRule{{Rule: "go.errors.3", Path: "."}}, Required: &model.RequiredHolds{CanFail: 2, NoCheck: 1}}
 			read := newHeldInputs(p, l, files)
 			read.note(".linter.yml")
 			if err := writeHolds(p, l, files, record, read); err != nil {
@@ -77,7 +78,8 @@ func TestStatusShowsNoNumberForAHoldsFileThatIsOld(t *testing.T) {
 			if c.pinned != "" {
 				l.Pin.Version = c.pinned
 			}
-			got := statusHolds(p, l, files, p.Schema, asIs)
+			book := model.Book{Rules: []model.Rule{{ID: "go.errors.2", Strength: model.Must}, {ID: "go.errors.3", Strength: model.Should}}}
+			got := statusHolds(p, l, files, p.Schema, book, asIs)
 			if got.Reason != c.want {
 				t.Fatalf("reason = %q, want %q", got.Reason, c.want)
 			}
@@ -88,7 +90,10 @@ func TestStatusShowsNoNumberForAHoldsFileThatIsOld(t *testing.T) {
 				return
 			}
 			if n := got.Counts; n == nil || n.Held != 2 || n.Half != 1 || n.Reader != 1 || len(n.Open) != 1 || n.Open[0].Rule != "go.errors.2" {
-				t.Errorf("counts = %+v", got.Counts)
+				t.Fatalf("counts = %+v", got.Counts)
+			}
+			if n := got.Counts; n.Required == nil || *n.Required != *record.Required || n.Open[0].Strength != model.Must || len(n.LeftOut) != 1 || n.LeftOut[0].Strength != model.Should {
+				t.Errorf("required %+v, open %+v, left out %+v", n.Required, n.Open, n.LeftOut)
 			}
 		})
 	}
@@ -145,7 +150,7 @@ func TestStatusReadsABoundedNumberOfTheFilesARecordNames(t *testing.T) {
 			if err := p.Writer.Replace(root, files.Holds, data); err != nil {
 				t.Fatal(err)
 			}
-			if got := statusHolds(p, l, files, p.Schema, asIs); got.Counts != nil || got.Reason != holdsChanged {
+			if got := statusHolds(p, l, files, p.Schema, model.Book{}, asIs); got.Counts != nil || got.Reason != holdsChanged {
 				t.Errorf("status = %+v, want no number: %s", got, holdsChanged)
 			}
 		})
@@ -198,7 +203,7 @@ func TestStatusTakesARecordAtEachOfItsBounds(t *testing.T) {
 		if err := p.Writer.Replace(root, files.Holds, padded); err != nil {
 			t.Fatal(err)
 		}
-		if got := statusHolds(p, l, files, p.Schema, asIs); (got.Counts != nil) != taken {
+		if got := statusHolds(p, l, files, p.Schema, model.Book{}, asIs); (got.Counts != nil) != taken {
 			t.Errorf("a holds file of %d bytes: status = %+v, want a number: %v", size, got, taken)
 		}
 	}

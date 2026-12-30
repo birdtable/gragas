@@ -13,6 +13,8 @@ $ gragas cache clear --help
   removes every copy of a large rulebook's tables, whatever
   its age; the next read of that rulebook makes one again.
   Other folders' journals are cleared when you run it there.
+  With --apply it also removes the copies a stopped clear
+  left, which the list does not count.
   Without --apply it lists what it would remove and writes
   nothing. A second run removes nothing.
 

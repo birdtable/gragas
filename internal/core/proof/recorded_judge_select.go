@@ -13,16 +13,24 @@ func selectJudges() []RecordedJudge {
 		{"unseen-inputs", []string{"unseen-inputs"}, judgeUnseenInputs},
 		{"selector-change", []string{"selector-change"}, judgeSelectorChange},
 		{"cache-units", []string{"unit"}, judgeCacheUnits},
-		{"page-receipts", []string{"receipt"}, judgePageReceipts},
+		{"page-receipts", []string{"receipt", "shared"}, judgePageReceipts},
 		{"exit-class", []string{"attempt"}, judgeExitClass},
 	}
 }
 
-// judgeCacheUnits holds each reused unit to a key that sees every input and computes again to the same.
+// judgeCacheUnits holds each reused unit to a key that sees every input and computes again to the same, and each
+// unit with a change planted where the cache cannot see to a run.
 func judgeCacheUnits(b *bench) {
 	items := b.all("unit")
 	var reused []RecordItem
+	planted := false
 	for _, it := range items {
+		if yes(it, "planted") {
+			planted = true
+			labels := labelled("unit", it.Values.Text("unit"))
+			b.ran(whole(it, "unseen_inputs") > 0, it, labels, "a change is planted and no input is unseen")
+			b.finds(yes(it, "reused"), it, labels, "a unit with a planted change was reused", 0)
+		}
 		if !yes(it, "reused") {
 			continue
 		}
@@ -34,6 +42,9 @@ func judgeCacheUnits(b *bench) {
 	}
 	if len(items) > 0 && len(reused) == 0 {
 		b.say(RecordPart{Answer: RecordNotChecked, Why: "no unit was reused", Item: "unit"})
+	}
+	if len(items) > 0 && !planted {
+		b.say(RecordPart{Answer: RecordNotChecked, Why: "no unit has a planted change", Item: "unit"})
 	}
 	b.judged(reused)
 }
@@ -47,48 +58,106 @@ func judgePageReceipts(b *bench) {
 		b.finds(moved, it, labels, "reused after what it covers moved", 0)
 		b.finds(it.Values.Text("result") == "fail", it, labels, "the check failed", 0)
 	}
+	b.sharedSelects(items)
 	b.judged(items)
 }
 
-// judgeExitClass holds a rerun of a run that failed with every test passing to the class infrastructure.
-func judgeExitClass(b *bench) {
-	items := b.all("attempt")
-	shown := false
-	for _, it := range items {
-		if whole(it, "passed") == 0 || whole(it, "failed") > 0 || whole(it, "exit") == 0 {
-			continue
-		}
-		shown = true
-		wrong := yes(it, "rerun") && it.Values.Text("class") != "infrastructure"
-		b.finds(wrong, it, nil, "rerun under another class than infrastructure", 0)
+// sharedSelects holds a change to a shared item to every page, and every page to a receipt of each check.
+func (b *bench) sharedSelects(receipts []RecordItem) {
+	held := map[[2]string]bool{}
+	var checks []string
+	for _, it := range receipts {
+		check := it.Values.Text("check")
+		held[[2]string{it.Values.Text("page"), check}] = true
+		checks = append(checks, beyond([]string{check}, checks)...)
 	}
-	if len(items) > 0 && !shown {
+	for _, it := range b.all("shared") {
+		pages := it.Values.List("pages")
+		labels := labelled("name", it.Values.Text("name"))
+		b.ran(len(pages) > 0, it, labels, "it names no page")
+		b.finds(!sameSet(it.Values.List("chosen"), pages), it, labels, "a shared item did not select every page", 0)
+		for _, page := range pages {
+			for _, check := range checks {
+				b.finds(!held[[2]string{page, check}], it, append(labelled("page", page), labelled("check", check)...),
+					"a page has no receipt of a check", 0)
+			}
+		}
+	}
+}
+
+// judgeExitClass holds a run that failed with every test passing to the class infrastructure, given before anything
+// is run again. The order is the record's.
+func judgeExitClass(b *bench) {
+	var green, unclassed RecordItem
+	shown, waiting, open := false, false, false
+	given := func(classed bool) {
+		b.finds(waiting && !classed, green, nil, "it is not classed infrastructure", 0)
+		waiting = false
+	}
+	b.all("attempt")
+	for _, it := range b.record.Items {
+		switch it.Name {
+		case "classed":
+			infrastructure := it.Values.Text("class") == "infrastructure"
+			given(infrastructure)
+			open = open && !infrastructure
+		case "rerun":
+			given(false)
+			unclassed = it
+			b.finds(open, unclassed, nil, "run again before the class infrastructure was given", 0)
+		case "attempt":
+			given(false)
+			if whole(it, "passed") > 0 && whole(it, "failed") == 0 && whole(it, "exit") != 0 {
+				green, shown, waiting, open = it, true, true, true
+			}
+		}
+	}
+	given(false)
+	if len(b.each("attempt")) > 0 && !shown {
 		b.say(RecordPart{Answer: RecordNotChecked, Why: "no attempt failed with every test passing", Item: "attempt"})
 	}
 }
 
-// judgeUnseenInputs wants every unit whose input the planner does not see among the chosen, and one such unit shown.
+// judgeUnseenInputs wants every unit whose input the planner does not see to run after a change elsewhere, and one
+// such unit shown.
 func judgeUnseenInputs(b *bench) {
 	items := b.all("unseen-inputs")
 	shown := false
 	for _, it := range items {
-		unseen := it.Values.List("unseen")
-		shown = shown || len(unseen) > 0
-		b.finds(len(beyond(unseen, it.Values.List("chosen"))) > 0, it, nil, "a unit with an unseen input was not chosen", 0)
+		unseen, changed := it.Values.List("unseen"), it.Values.List("changed")
+		b.ran(len(changed) > 0, it, nil, "nothing changed")
+		if len(unseen) == 0 {
+			continue
+		}
+		shown = true
+		files := it.Values.List("files")
+		b.ran(len(files) > 0, it, nil, "it names no file of the unseen units")
+		b.ran(len(beyond(files, changed)) == len(beyond(files, nil)), it, nil, "a file of an unseen unit changed")
+		b.finds(len(beyond(unseen, it.Values.List("ran"))) > 0, it, nil, "a unit with an unseen input did not run", 0)
 	}
 	if len(items) > 0 && !shown {
 		b.say(RecordPart{Answer: RecordNotChecked, Why: "no unit with an unseen input is named", Item: "unseen-inputs"})
 	}
 }
 
-// judgeSelectorChange holds a change to the selector itself to a run of every test.
+// judgeSelectorChange holds a change to each part of the selector to a run of every test.
 func judgeSelectorChange(b *bench) {
-	for _, it := range b.all("selector-change") {
+	items := b.all("selector-change")
+	seen := map[string]bool{}
+	for _, it := range items {
+		part := it.Values.Text("part")
+		seen[part] = true
+		labels := labelled("part", part)
 		chosen, all := it.Values.List("chosen"), it.Values.List("all")
-		b.ran(len(all) > 0, it, nil, "no test to choose from")
-		b.ran(len(it.Values.List("changed")) > 0, it, nil, "nothing changed")
-		b.ran(len(beyond(chosen, all)) == 0, it, nil, "a chosen test is not among all")
-		b.finds(!sameSet(chosen, all), it, nil, "a change to the selector did not choose everything", 0)
+		b.ran(len(all) > 0, it, labels, "no test to choose from")
+		b.ran(len(it.Values.List("changed")) > 0, it, labels, "nothing changed")
+		b.ran(len(beyond(chosen, all)) == 0, it, labels, "a chosen test is not among all")
+		b.finds(!sameSet(chosen, all), it, labels, "a change to the selector did not choose everything", 0)
+	}
+	for _, part := range selectorParts() {
+		if len(items) > 0 && !seen[part] {
+			b.missing("selector-change", nil, "part "+part)
+		}
 	}
 }
 

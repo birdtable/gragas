@@ -64,11 +64,11 @@ func (u *upgrading) writeOwn(tree port.Tree, root model.Root, folder string) {
 
 // writeWeaker puts into the upgrade the write of the record of weaker lines
 // below folder, where there is one to make.
-func (u *upgrading) writeWeaker(seen *weakerSeen, tree port.Tree, root model.Root, folder string) {
+func (u *upgrading) writeWeaker(seen *weakerSeen, tree port.Tree, root model.Root, folder string, say func(string) string) {
 	if seen == nil {
 		return
 	}
-	t, c, read, ok, unmade := seen.weakerRecordWrite(tree, root, folder)
+	t, c, read, ok, unmade := seen.weakerRecordWrite(tree, root, folder, say)
 	u.weaker = slices.Concat(u.weaker, unmade)
 	if ok {
 		u.targets = slices.Insert(u.targets, 0, t)

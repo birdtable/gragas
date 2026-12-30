@@ -147,8 +147,8 @@ func writersDisagree(annotated, registry []string) []string {
 // TestEveryWritingCommandIsOnTheCrashList holds gate/crash.json to the
 // registry both ways (store.recovery.2): every command of the
 // tree that writes has a row of one kind, every row is such a command, and
-// only the commands outside the write path today, journal recover and plugin
-// approve are not killed as themselves. The plants are a writer the list leaves out, a row of
+// only the commands outside the write path today and those a scripted test
+// covers are not killed as themselves. The plants are a writer the list leaves out, a row of
 // a command that writes nothing, a workload put outside or made scripted, a
 // row of no kind, a workload of another command and a scripted row whose test
 // is gone. Risk: a writing command that enters the tree and is never killed
@@ -184,6 +184,8 @@ func TestEveryWritingCommandIsOnTheCrashList(t *testing.T) {
 		{"a scripted row whose test is gone", append(slices.Clone(rows), crashRow{Command: "journal", Covers: []string{"journal recover"}, Scripted: "TestACrashThatIsGone"}), "TestACrashThatIsGone, which journeys/crash_test.go does not define"},
 		{"a torn test that is gone", append(slices.DeleteFunc(slices.Clone(rows), func(r crashRow) bool { return r.Command == "journal" }), crashRow{Command: "journal", Covers: []string{"journal recover"}, Scripted: "TestACrashInsideTheRollBackIsRolledBackAgain", Torn: "TestACrashTornAndGone"}), "journal cuts its appends in TestACrashTornAndGone, which journeys/crash_test.go does not define"},
 		{"an approve held by another file's test", append(slices.Clone(rows), crashRow{Command: "plugin", Covers: []string{"plugin approve"}, Scripted: "TestACrashInsideTheRollBackIsRolledBackAgain"}), "TestACrashInsideTheRollBackIsRolledBackAgain, which host/fs/approvals_crash_test.go does not define"},
+		{"a clear held by another file's test", append(slices.Clone(rows), crashRow{Command: "cache", Covers: []string{"cache clear"}, Scripted: "TestACrashInsideTheRollBackIsRolledBackAgain"}), "TestACrashInsideTheRollBackIsRolledBackAgain, which ../cmd/gragas/cache_clear_crash_test.go does not define"},
+		{"a clear put outside again", append(slices.Clone(rows), crashRow{Command: "cache", Covers: []string{"cache clear"}, Outside: "planted"}), "cache is put outside the write path"},
 		{"a command of plugin put outside", append(slices.Clone(rows), crashRow{Command: "plugin", Covers: []string{"plugin add"}, Outside: "planted"}), "plugin is put outside the write path"},
 		{"a command beside approve made scripted", append(slices.Clone(rows), crashRow{Command: "plugin", Covers: []string{"plugin approve", "plugin record"}, Scripted: "TestACrashOfAnApproveLeavesTheOldRecordOrTheNew"}), "the row of plugin covers [plugin approve plugin record] by a scripted test"},
 		{"a scripted row that covers nothing", append(slices.Clone(rows), crashRow{Command: "journal", Scripted: "TestACrashInsideTheRollBackIsRolledBackAgain"}), "the row of journal covers [] by a scripted test"},
@@ -212,7 +214,7 @@ func TestEveryWritingCommandIsOnTheCrashList(t *testing.T) {
 // seeds yet. check writes two files of the project, each replaced whole, in a
 // run that is not recorded.
 func outsideWriters() []string {
-	return []string{"bind", "cache", "check", "contract", "fetch", "release"}
+	return []string{"bind", "check", "fetch", "release"}
 }
 
 // crashJourney is the source of the scripted crash tests of the write path.
@@ -220,11 +222,16 @@ const crashJourney = "journeys/crash_test.go"
 
 // scriptedCommands are the commands a scripted crash test covers, each with the
 // source of its test under internal: journal recover is the roll-back the
-// scripted kill inside the roll-back exercises, and plugin approve writes the
+// scripted kill inside the roll-back exercises, plugin approve writes the
 // machine's trust record, outside every root and its journal, whole by one
-// rename. A row of another command of either's family is killed as itself.
+// rename, and cache clear only removes, so a stopped one has removed less and
+// the next takes the rest. A row of another command of either's family is killed as itself.
 func scriptedCommands() map[string]string {
-	return map[string]string{"journal recover": crashJourney, "plugin approve": "host/fs/approvals_crash_test.go"}
+	return map[string]string{
+		"journal recover": crashJourney,
+		"plugin approve":  "host/fs/approvals_crash_test.go",
+		"cache clear":     "../cmd/gragas/cache_clear_crash_test.go",
+	}
 }
 
 // scriptedAlone is whether covers names one or more commands and each is one a

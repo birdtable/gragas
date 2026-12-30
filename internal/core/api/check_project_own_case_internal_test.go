@@ -127,3 +127,29 @@ func TestAConfigInAnotherLetterCaseIsFoundAsTheToolReadsIt(t *testing.T) {
 		t.Errorf("a spelling no tool reads is a config of %q", held)
 	}
 }
+
+// TestAPlacedFileUnderItsOtherSpellingIsNoConfigOfTheProjects: a plugin lists
+// two spellings of one config and gragas placed the one. Where the disk folds
+// case the other names the same file, and check asks for no delete of it.
+// Risk: a person deletes the file gragas placed. Planted: the listed name
+// alone held against the lock.
+func TestAPlacedFileUnderItsOtherSpellingIsNoConfigOfTheProjects(t *testing.T) {
+	t.Parallel()
+	listed := []string{"cspell.json", "cSpell.json"}
+	for name, c := range map[string]struct {
+		held []model.LockFile
+		want int
+	}{
+		"placed by gragas": {[]model.LockFile{{Path: "cspell.json"}}, 0},
+		"the project's":    {nil, 1},
+	} {
+		check, files := cased(true, nil, "cspell.json")
+		check.l.Records.Lock = &model.LockRecord{Tools: c.held}
+		check.from.configs["x"] = listed
+		check.from.settings = map[string]*plugin.Setting{"x": {Argv: &plugin.SettingArgv{Argv: []string{"--config={file}"}}}}
+		check.second(files, "x")
+		if got := check.out.Findings; len(got) != c.want {
+			t.Errorf("%s: findings %+v, want %d", name, got, c.want)
+		}
+	}
+}

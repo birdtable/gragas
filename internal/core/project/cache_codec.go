@@ -22,7 +22,7 @@ func encodeIndex(idx Index) (canon.Object, error) {
 		rows = append(rows, canon.Object{
 			"id": canon.String(r.ID), "aliases": canonStrs(r.Aliases), "entries": canonStrs(r.Entries),
 			"statement": canon.String(r.Statement), "standing": canon.String(r.Standing), "scope": canonStrs(r.Scope),
-			"scope_parts": canonStrs(r.ScopeParts), "scope_kinds": canonStrs(r.ScopeKinds), "scope_tags": canonStrs(r.ScopeTags), "exemptions": encodeExemptions(r.Exemptions),
+			"scope_parts": canonStrs(r.ScopeParts), "scope_kinds": canonStrs(r.ScopeKinds), "scope_tags": canonStrs(r.ScopeTags), "exemptions": encodeExemptions(r.Exemptions), "subjects": canonStrs(r.Subjects),
 		})
 	}
 	preset := canon.Array{}
@@ -200,7 +200,7 @@ func decodeRow(v canon.Value) (IndexRow, bool) {
 		return IndexRow{}, false
 	}
 	var r IndexRow
-	oks := make([]bool, 10)
+	oks := make([]bool, 11)
 	r.ID, oks[0] = str(o["id"])
 	r.Statement, oks[1] = str(o["statement"])
 	r.Standing, oks[2] = str(o["standing"])
@@ -211,6 +211,7 @@ func decodeRow(v canon.Value) (IndexRow, bool) {
 	r.ScopeKinds, oks[7] = strList(o["scope_kinds"])
 	r.Exemptions, oks[8] = decodeExemptions(o["exemptions"])
 	r.ScopeTags, oks[9] = strList(o["scope_tags"])
+	r.Subjects, oks[10] = strList(o["subjects"])
 	for _, ok := range oks {
 		if !ok {
 			return IndexRow{}, false

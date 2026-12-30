@@ -18,8 +18,8 @@ func TestSinceListsTheRulesThatStandOtherwise(t *testing.T) {
 	}
 	no := func(model.RuleID) bool { return false }
 	none := func(model.RuleID) []model.RuleDifference { return nil }
-	was := project.Standings([]model.Rule{rule("a.x.1", model.Must), rule("a.x.2", model.Should), rule("a.x.3", model.Must), rule("a.x.4", model.Must)}, []string{"a"}, no, none)
-	now := project.Standings([]model.Rule{rule("a.x.1", model.Must), rule("a.x.2", model.Must), rule("a.x.4", model.Must), rule("a.x.5", model.Must)}, []string{"a"},
+	was := project.Standings([]model.Rule{rule("a.x.1", model.Must), rule("a.x.2", model.Should), rule("a.x.3", model.Must), rule("a.x.4", model.Must)}, []string{"a"}, nil, no, none)
+	now := project.Standings([]model.Rule{rule("a.x.1", model.Must), rule("a.x.2", model.Must), rule("a.x.4", model.Must), rule("a.x.5", model.Must)}, []string{"a"}, nil,
 		func(id model.RuleID) bool { return id == "a.x.4" }, none)
 	var said []string
 	for _, r := range project.Since([]model.ListedRule{}, now, was) {
@@ -69,5 +69,18 @@ func TestSinceWithAToolNotAskedSaysTheStatesThePinKnows(t *testing.T) {
 	want := map[model.RuleID]model.RuleState{"a.x.1": model.StateLeftOut, "a.x.2": model.StateNotTaken, "a.x.3": model.StateUnknown}
 	if !maps.Equal(got, want) {
 		t.Errorf("states %v, want %v", got, want)
+	}
+}
+
+// TestARuleTheTakeDropsStandsOtherwise: what --since compares says a rule that
+// no line of take names as not taken.
+// Risk: a take is shortened and the list since a ref shows nothing.
+func TestARuleTheTakeDropsStandsOtherwise(t *testing.T) {
+	t.Parallel()
+	rules := []model.Rule{{ID: "a.x.1", Status: model.Active}, {ID: "a.x.2", Status: model.Active}}
+	got := project.Standings(rules, []string{"a"}, []model.Take{{Rule: "a.x.1"}},
+		func(model.RuleID) bool { return false }, func(model.RuleID) []model.RuleDifference { return nil })
+	if got["a.x.1"].Taken != model.TakenYes || got["a.x.2"].Taken != model.TakenNot {
+		t.Errorf("standings = %+v, want a.x.1 taken and a.x.2 not", got)
 	}
 }

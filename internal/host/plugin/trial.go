@@ -25,6 +25,15 @@ import (
 // compiled, as Open's never reaches the compiler: Open's bytes come from a
 // read held to that bound, and Try's from whoever calls it.
 func (h *Host) Try(ctx context.Context, m plugin.Tool, wasm []byte) (port.Trial, error) {
+	t, err := h.tried(ctx, m, wasm)
+	if err != nil {
+		return nil, err
+	}
+	return t, nil
+}
+
+// tried is Try's module, compiled in h.
+func (h *Host) tried(ctx context.Context, m plugin.Tool, wasm []byte) (*trial, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -36,6 +45,43 @@ func (h *Host) Try(ctx context.Context, m plugin.Tool, wasm []byte) (port.Trial,
 		return nil, err
 	}
 	return &trial{opened: o}, nil
+}
+
+// compiledTrial is a trial in a host of its own, which the compiler runs and
+// Close ends.
+type compiledTrial struct {
+	*trial
+	host *Host
+}
+
+// TryCompiled is Try under the compiler, whatever engine h runs: the same
+// Config, so the same limits, in a host of its own that no Compile's fall to
+// the interpreter reaches. A system that refuses the compiler, its runtime or
+// a compile, is port.ErrNoCompiler, and the interpreter is not run instead.
+func (h *Host) TryCompiled(ctx context.Context, m plugin.Tool, wasm []byte) (port.Trial, error) {
+	var cause error
+	cfg := h.cfg
+	cfg.Interpreting = func(err error) { cause = err }
+	other := &Host{cfg: cfg, compiler: h.compiler, turn: make(chan struct{}, 1), wanted: true}
+	refuse := func(err error) (port.Trial, error) {
+		return nil, errors.Join(err, other.Close(context.WithoutCancel(ctx)))
+	}
+	if _, _, err := other.runtime(ctx); err != nil {
+		return refuse(err)
+	}
+	if cause != nil {
+		return refuse(fmt.Errorf("%w: %s", port.ErrNoCompiler, plugin.Shown(cause.Error())))
+	}
+	t, err := other.tried(ctx, m, wasm)
+	if err != nil {
+		return refuse(err)
+	}
+	return &compiledTrial{trial: t, host: other}, nil
+}
+
+// Close closes the trial and its host.
+func (c *compiledTrial) Close() error {
+	return errors.Join(c.trial.Close(), c.host.Close(c.opened.opened))
 }
 
 // compile compiles o's module in the host's runtime and holds it to what a

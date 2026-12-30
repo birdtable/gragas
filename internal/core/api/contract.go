@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"strings"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -118,14 +120,14 @@ func ContractFields(p port.Ports, namesFile, entity string) (model.ContractField
 	return out, nil
 }
 
-// ContractFixture writes the fixture's documents and the conformance suite into the folder out, which
-// must exist, under the root lock and each by the Writer's replace, and
-// nothing outside out. It is a report write: no plan, no journal and no
-// history line. Without apply it lists what it would write and writes nothing,
-// and opens out only when it is typed as an address that may not be shown, which
-// no answer repeats.
-func ContractFixture(ctx context.Context, p port.Ports, out string, apply bool) (model.ContractFixture, error) {
-	res := model.ContractFixture{Schema: model.ContractFixtureSchema, Out: shownFolder(out), Files: []string{}}
+// ContractFixture writes the fixture's documents and the conformance suite into
+// the folder ask.Out, which must exist, and nothing outside it: as one run of
+// the write path, so a run that fails or is stopped leaves the folder as it
+// was. It has no history line. Without Apply it lists what it would write and
+// writes nothing, and opens the folder only when it is typed as an address that
+// may not be shown, which no answer repeats.
+func ContractFixture(ctx context.Context, p port.Ports, ask model.FixtureRequest) (model.ContractFixture, error) {
+	res := model.ContractFixture{Schema: model.ContractFixtureSchema, Out: shownFolder(ask.Out), Files: []string{}}
 	files, err := contract.Fixture(p.Assets)
 	if err != nil {
 		return res, fmt.Errorf("read the fixture: %w", err)
@@ -133,38 +135,86 @@ func ContractFixture(ctx context.Context, p port.Ports, out string, apply bool) 
 	for _, f := range files {
 		res.Files = append(res.Files, f.Path)
 	}
-	if !apply && model.SecretFault(out) == "" {
+	if !ask.Apply && model.SecretFault(ask.Out) == "" {
 		return res, nil
 	}
-	root, name, err := typedFolder(p.Tree, out)
-	p = typedPorts(p, out)
-	res.Out, out = name, name
+	root, name, err := typedFolder(p.Tree, ask.Out)
+	res.Out = name
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return res, fmt.Errorf("the folder %s does not exist; make it first: %w", out, err)
+			return res, fmt.Errorf("the folder %s does not exist; make it first: %w", name, err)
 		}
-		return res, fmt.Errorf("%s could not be opened: %w", out, err)
+		return res, fmt.Errorf("%s could not be opened: %w", name, err)
 	}
-	if !apply {
+	if !ask.Apply {
 		return res, nil
 	}
-	hold, err := waitForRoot(LockWait, nil)(ctx, p.Lock, root)
-	if err != nil {
-		return res, fmt.Errorf("the folder %s is busy (%w): %w", out, ErrFolderBusy, err)
-	}
-	var werr error
-	for _, f := range files {
-		if werr = p.Writer.Replace(root, path.Clean(f.Path), f.Data); werr != nil {
-			werr = fmt.Errorf("%s could not be written: %w", f.Path, werr)
-			break
-		}
-	}
-	if rerr := p.Lock.Release(hold); rerr != nil && werr == nil {
-		werr = fmt.Errorf("the lock on %s could not be put back: %w", out, rerr)
-	}
-	if werr != nil {
-		return res, werr
+	if err := writeFixture(ctx, typedPorts(p, ask.Out), ask, root, files); err != nil {
+		return res, err
 	}
 	res.Wrote = true
 	return res, nil
+}
+
+// writeFixture runs the write of files into the folder root.
+func writeFixture(ctx context.Context, p port.Ports, ask model.FixtureRequest, root model.Root, files []contract.FixtureFile) error {
+	journal, base := fixtureJournal(p.FileNames, ask.Here, root)
+	var targets []model.Target
+	var untaken error
+	out := apply.Run(ctx, p, journal, apply.Spec{
+		Command: "gragas contract fixture", Engine: ask.Engine, Run: ask.Run, Said: saidCommand,
+		Scope: []string{path.Join(base, "**")},
+		TakeRoot: func(ctx context.Context, l port.Lock, r model.Root) (model.Hold, error) {
+			hold, err := waitForRoot(LockWait, nil)(ctx, l, r)
+			untaken = err
+			return hold, err
+		},
+		Plan: func(context.Context) (model.Plan, error) {
+			targets = nil
+			var delta model.Delta
+			for _, f := range files {
+				t := model.Target{Path: path.Clean(f.Path), Data: f.Data}
+				have, held, err := docsHeld(p, root, t.Path)
+				if err != nil {
+					return model.Plan{}, err
+				}
+				if held {
+					t.Before = apply.DigestBytes(have)
+				}
+				t.Path = path.Join(base, t.Path)
+				targets = append(targets, t)
+				delta.Changes = append(delta.Changes, model.Change{Entity: "file:" + t.Path})
+			}
+			return model.Plan{Delta: delta}, nil
+		},
+		Render: func(model.Delta) ([]model.Target, error) { return targets, nil },
+	})
+	switch {
+	case out.Word == model.Done:
+		return nil
+	case untaken != nil:
+		return fmt.Errorf("the folder %s is busy (%w): %w", shownFolder(ask.Out), ErrFolderBusy, untaken)
+	case out.Refusal != nil && out.Word == model.Busy:
+		return fmt.Errorf("the folder %s is busy (%w): %s", shownFolder(ask.Out), ErrFolderBusy, out.Refusal.Observed())
+	case out.Refusal != nil:
+		return fmt.Errorf("nothing was written: %s; %s", out.Refusal.Observed(), out.Refusal.Hint())
+	case out.Cause != nil:
+		return out.Cause
+	}
+	return fmt.Errorf("the run ended %s", out.Word)
+}
+
+// fixtureJournal is the root the write into folder is locked and journalled in,
+// and folder's path below it, as docsJournal says it of an export: the working
+// folder here where folder lies below it, where journal recover looks, and
+// folder itself where it does not. The two are compared as the tree names
+// them, so a link that leads out of here is not below it. A path no plan may
+// name, one a scope would read as a pattern and one that may not be shown stay
+// out of here's journal as well: such a folder was written before it had one.
+func fixtureJournal(names port.FileNames, here, folder model.Root) (model.Root, string) {
+	base, below := strings.CutPrefix(string(folder), strings.TrimSuffix(string(here), "/")+"/")
+	if here == "" || !below || strings.ContainsAny(base, "[]{}") || apply.UnsafePath(names, base) != "" || model.SecretFault(base) != "" {
+		return folder, ""
+	}
+	return here, base
 }

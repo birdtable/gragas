@@ -98,6 +98,11 @@ func checkedBy(t *testing.T, dir string, names ...string) {
 			t.Fatal(err)
 		}
 		writeIn(t, dir, "checkers/"+name+"/testdata/case.txt", "a case\n")
+		// a release takes the check only as the checkout's folder holds it
+		if err := os.MkdirAll(filepath.Join(dir, "checkers", name), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		writeIn(t, dir, "checkers/"+name+"/index.js", noLoopsCode)
 	}
 	configtest.MustGit(t, dir, nil, "add", "checkers")
 	configtest.MustGit(t, dir, nil, "commit", "-qm", "tests")

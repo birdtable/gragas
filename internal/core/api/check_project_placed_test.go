@@ -38,6 +38,9 @@ type placedProject struct {
 	gone   bool   // the project has no placed file
 	held   string // the text whose digest the lock holds for it, "" for have's
 	bare   bool   // the lock holds no placed file
+	// rooted is the text of standin.conf at the project's root, which the lock
+	// holds as rootHeld.
+	rooted, rootHeld string
 
 	files     map[string]string // laid over the project's own
 	unshipped bool              // the release ships no file where its plugin says it places one
@@ -47,18 +50,61 @@ type placedProject struct {
 	install   func(w *porttest.World, root model.Root) *porttest.StandinPlugin
 	release   map[string]string // laid over the release's own files
 	wrap      func(p *port.Ports, a *coreapi.ProjectAsk)
-	manifest  []string            // changes to the release's manifest, as shipsPlugin takes them
-	links     map[string]string   // links of the project, by path, to their targets
-	bundle    func(string) string // changes the release's rulebook file
-	tags      string              // the pin's tags after part:go, each with its comma
-	folder    string              // the folder of its repository the project lies in, "" for the root
-	members   string              // members put in the pin, each with its comma
-	skips     string              // the lines of the pin's skip
-	locked    []string            // files of the release the lock holds beside its rulebook file, in order
+	manifest  []string                     // changes to the release's manifest, as shipsPlugin takes them
+	links     map[string]string            // links of the project, by path, to their targets
+	bundle    func(string) string          // changes the release's rulebook file
+	shipped   func(tree map[string]string) // sees the release's files
+	tags      string                       // the pin's tags after part:go, each with its comma
+	folder    string                       // the folder of its repository the project lies in, "" for the root
+	top       map[string]string            // files of the repository's root, where folder is set
+	members   string                       // members put in the pin, each with its comma
+	skips     string                       // the lines of the pin's skip
+	levels    string                       // the lines of the pin's level
+	locked    []string                     // files of the release the lock holds beside its rulebook file, in order
 	// atRef, when set, makes the folder a repository whose tag old holds the
 	// project's files as atRef changes them.
 	atRef func(files map[string]string)
 	names string // the listed names, when the run has a list of them
+	// lockPackage is the installed package the lock names, "" for none.
+	lockPackage string
+	// installedAt are the places the release is installed at, its files with
+	// those of changed in their place.
+	installedAt []string
+	changed     map[string]string
+}
+
+// lockHeld is the project's lock of the release tree, whose sum is sum, with
+// what c says it holds.
+func (c placedProject) lockHeld(t *testing.T, tree map[string]string, sum, placedAt, have string) string {
+	t.Helper()
+	lock := lockOfRelease("1.0.0", digest.Prefixed([]byte(tree[format.RulebookFile])), sum)
+	if !c.bare {
+		held := c.held
+		if held == "" {
+			held = have
+		}
+		lock = strings.Replace(lock, `"tools":[]`, `"tools":[{"digest":"`+digest.Prefixed([]byte(held))+`","path":"`+placedAt+`"}]`, 1)
+		if !strings.Contains(lock, placedAt) {
+			t.Fatalf("the lock holds no placed file: %s", lock)
+		}
+	}
+	if c.rootHeld != "" {
+		lock = strings.Replace(lock, placedAt+`"}]`, placedAt+`"},{"digest":"`+digest.Prefixed([]byte(c.rootHeld))+`","path":"standin.conf"}]`, 1)
+		if !strings.Contains(lock, `"path":"standin.conf"`) {
+			t.Fatalf("the lock holds no file at the root: %s", lock)
+		}
+	}
+	for _, file := range slices.Backward(c.locked) {
+		lock = strings.Replace(lock, `"files":[`, `"files":[{"digest":"`+digest.Prefixed([]byte(tree[file]))+`","path":"`+file+`"},`, 1)
+	}
+	if c.lockPackage != "" {
+		had := lock
+		lock = strings.Replace(lock, `"package":""`, `"package":"`+c.lockPackage+`"`, 1)
+		if lock == had {
+			t.Fatalf("the lock names no package to set: %s", lock)
+		}
+	}
+	return lock
 }
 
 // check runs gragas check in the project.
@@ -78,6 +124,9 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		files[placedAt] = have
 	}
 	maps.Copy(files, c.files)
+	if c.rooted != "" {
+		files["standin.conf"] = c.rooted
+	}
 	w, l, a := releaseWorldOf(t, testedIdentity("0.1.0"), "2.5.0", "v1.0.0", files)
 	readStandIns(w.World)
 	w.SeedAssets(realContractSchemas(t))
@@ -126,6 +175,9 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		delete(tree, "presets/"+tool+"/standin.conf")
 	}
 	maps.Copy(tree, c.release)
+	if c.shipped != nil {
+		c.shipped(tree)
+	}
 	w.SeedRelease(bookFrom, "v1.0.0", tree)
 	sum := porttest.TreeSum(tree)
 	copied, err := releasedRoot(t.Context(), w.Ports().Medium, bookFrom, "v1.0.0")
@@ -135,22 +187,19 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	if err != nil {
 		t.Fatal(err)
 	}
-	lock := lockOfRelease("1.0.0", digest.Prefixed([]byte(tree[format.RulebookFile])), sum)
-	if !c.bare {
-		held := c.held
-		if held == "" {
-			held = have
+	lock := c.lockHeld(t, tree, sum, placedAt, have)
+	for _, at := range c.installedAt {
+		over := maps.Clone(tree)
+		maps.Copy(over, c.changed)
+		for name, text := range over {
+			files[path.Join(at, name)] = text
 		}
-		lock = strings.Replace(lock, `"tools":[]`, `"tools":[{"digest":"`+digest.Prefixed([]byte(held))+`","path":"`+placedAt+`"}]`, 1)
-		if !strings.Contains(lock, placedAt) {
-			t.Fatalf("the lock holds no placed file: %s", lock)
-		}
-	}
-	for _, file := range slices.Backward(c.locked) {
-		lock = strings.Replace(lock, `"files":[`, `"files":[{"digest":"`+digest.Prefixed([]byte(tree[file]))+`","path":"`+file+`"},`, 1)
 	}
 	files[".gragas/lock.json"] = lock
 	files[".gragas/pin.json"] = onePin(c.members+`"name":"example","source":"`+bookFrom+`","version":"1.0.0"`, `"part:go"`+c.tags)
+	if c.levels != "" {
+		files[".gragas/pin.json"] = strings.Replace(files[".gragas/pin.json"], `"tags":`, `"level":[`+c.levels+`],"tags":`, 1)
+	}
 	if c.skips != "" {
 		files[".gragas/pin.json"] = strings.Replace(files[".gragas/pin.json"], `"tags":`, `"skip":[`+c.skips+`],"tags":`, 1)
 	}
@@ -162,6 +211,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 				repo[path.Join(c.folder, at)] = text
 			}
 		}
+		maps.Copy(repo, c.top)
 		files, start = repo, path.Join(start, c.folder)
 	}
 	w.Seed(string(l.Root), files)
@@ -195,8 +245,13 @@ func ownConfig() []string {
 // reads installs the plugin of standin that merges as joins does and reads the
 // entries of a file by its lines, a later line of a key over an earlier one.
 func reads(w *porttest.World, root model.Root) *porttest.StandinPlugin {
-	p := joins(w, root)
-	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "standin", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+	return readsAs(w, root, "standin")
+}
+
+// readsAs is reads for the plugin of tool.
+func readsAs(w *porttest.World, root model.Root, tool string) *porttest.StandinPlugin {
+	p := joinsAs(w, root, tool)
+	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 	at := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)
 	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) {
 		at = at.Add(time.Second) // a read's run is named by its instant
@@ -305,6 +360,9 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 		want []string // what the one line said holds, none for no line
 	}{
 		"as placed, with no settings":        {},
+		"its second file, as placed":         {in: placedProject{install: showsAReport, manifest: append(reportName(), runsShown("{tool} -c {shown} .")...), files: map[string]string{shownAt: shownText}}},
+		"its second file, gone":              {in: placedProject{install: showsAReport, manifest: append(reportName(), runsShown("{tool} -c {shown} .")...)}, want: []string{shownAt, "is not there"}},
+		"its second file, a person's":        {in: placedProject{install: showsAReport, manifest: append(reportName(), runsShown("{tool} -c {shown} .")...), files: map[string]string{shownAt: "mine\n"}}, want: []string{shownAt, "move it away"}},
 		"as placed, with settings":           {in: placedProject{own: "d on\n"}},
 		"as placed, with other line ends":    {in: placedProject{have: strings.ReplaceAll(presetKeys, "\n", "\r\n"), held: presetKeys}},
 		"settings changed since":             {in: placedProject{own: "d on\n", have: presetKeys + "e on\n"}, want: []string{stale, "the build writes another: ", "line 4", again}},
@@ -367,6 +425,65 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 			}
 			if pl != nil && buildsOf(pl) != want {
 				t.Errorf("the plugin was asked %v, want %d builds", pl.Calls(), want)
+			}
+		})
+	}
+}
+
+const (
+	shownAt   = ".gragas/presets/standin/report.conf"
+	shownText = "b on\n"
+)
+
+// reportName is the manifest change that lets a build name the second file.
+func reportName() []string {
+	return []string{`"names": ["standin.conf"]`, `"names": ["report.conf", "standin.conf"]`}
+}
+
+// runsShown is the manifest change that gives line for the second file.
+func runsShown(line string) []string {
+	return []string{`"warning": false, `, `"warning": false, "wiring": {"run_line_shown": "` + line + `"}, `, `"needs": []`, `"needs": ["run-line-shown"]`}
+}
+
+// showsAReport is reads for a plugin whose build answers a second file, one
+// that is only shown.
+func showsAReport(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+	p := reads(w, root)
+	p.Facts.Build.Names = []string{"report.conf", "standin.conf"}
+	build := p.OnBuild
+	p.OnBuild = func(req plugin.BuildRequest) (plugin.BuildResponse, error) {
+		out, err := build(req)
+		out.Files = append(out.Files, plugin.BuiltFile{Path: path.Base(shownAt), Role: plugin.RoleShown, Text: shownText})
+		return out, err
+	}
+	return p
+}
+
+func TestCheckPrintsTheLineThatRunsTheSecondFile(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		line *string
+		want string
+	}{
+		"a plugin with the line": {line: new("{tool} -c {shown} ."), want: "standin: standin -c " + shownAt + " ."},
+		"a plugin with no line":  {want: "the rules of " + shownAt + " are not checked: its plugin gives no line"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			in := placedProject{manifest: reportName(), files: map[string]string{shownAt: shownText}, install: showsAReport}
+			if c.line != nil {
+				in.manifest = append(in.manifest, runsShown(*c.line)...)
+			}
+			got, _, err := in.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			said := strings.Join(got.RunShown, "\n")
+			for _, n := range got.NotChecked {
+				said += "\n" + n.Msg
+			}
+			if !strings.Contains(said, c.want) {
+				t.Errorf("check says\n%s\nwant %q in it", said, c.want)
 			}
 		})
 	}

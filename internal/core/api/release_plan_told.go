@@ -78,3 +78,19 @@ func expectedLevel(name string) (*release.Level, error) {
 	}
 	return nil, nil
 }
+
+// versionRefusals is the refusal of a rulebook that declares a version which is
+// neither the previous release's, which the yes raises, nor this release's,
+// which a person may have written ahead of it. Any other was typed by hand, and
+// is neither published nor written over.
+func versionRefusals(rep BookReport, plan ReleasePlan) []model.BundleRefusal {
+	declared := rep.Book.Identity.Version
+	if plan.First || declared == plan.Previous || declared == plan.Version {
+		return nil
+	}
+	return []model.BundleRefusal{{
+		Subject: bookAt{dir: rep.Dir, tables: rep.tables}.identity(),
+		Why: fmt.Sprintf("it declares version %s, which is neither %s, the last release, nor %s, which this release's changes make; set it to %s",
+			declared, plan.Previous, plan.Version, plan.Version),
+	}}
+}

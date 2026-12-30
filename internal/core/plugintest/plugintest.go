@@ -49,7 +49,8 @@ type Engine struct {
 	Encode func(r plugin.Request) ([]byte, error)
 	// Rules holds a call's answer, one that passed the response schema, to
 	// the codec's rules past it, as a call of r is read: the order of what it
-	// lists (C9) and, for a plan, each step's program among grants and its
+	// lists and, for a build, what a project's build holds the answer to by
+	// its manifest (C9) and, for a plan, each step's program among grants and its
 	// paths the contract's (C13). A plugin's own error is a *plugin.CallError;
 	// a refusal is a *plugin.AnswerError, whose path says where. With Encode
 	// nil or Rules nil, C7 to C13 are not run.
@@ -102,6 +103,13 @@ type Bundle struct {
 	Plugin Caller
 	// Refused is why the host refused the module, "" where it did not (C5).
 	Refused string
+	// Compiled is the same module tried under the compiler (TryCompiled),
+	// whose answer to each case C7 and C11 hold to Plugin's; nil where there
+	// is none.
+	Compiled Caller
+	// CompilerRefused is why the compiler refused a module Plugin runs (C5),
+	// and Uncompiled why the system let nothing be compiled; "" where not.
+	CompilerRefused, Uncompiled string
 }
 
 // The names of the thirteen checks and of the rest of the 24, by number.

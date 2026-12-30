@@ -98,7 +98,7 @@ type Land struct {
 
 // TierRules is the rule each kind of tier finding cites.
 type TierRules struct {
-	Tier, Order, Timeout, Background, Parallel, Hook, HookCalls, Empty, Systems, Runs, Land string
+	Tier, Order, Timeout, Background, Parallel, Hook, HookMode, HookCalls, Empty, Systems, Runs, Land string
 }
 
 // TierInput is what one read of the tier contract needs: the repository, the
@@ -120,6 +120,8 @@ type TierInput struct {
 	// PushHook is what the pre-push hook of a package.json project runs, nil for a project with none: it is
 	// asked of CI where the table is not in play.
 	PushHook *PushRead
+	// IndexMode is the mode git's index holds a file with, or why it is not known; nil asks it of no hook.
+	IndexMode func(file string) (mode, why string)
 	// Say is a text of the project's as a finding or a row may quote it, "" where it may not; it takes the text
 	// whole, before said cuts it. nil quotes every text as it is.
 	Say func(text string) string
@@ -132,8 +134,9 @@ type Declared struct {
 }
 
 // CheckTiers holds the repository's Taskfile to the tier table. It reads the
-// file and the hook and runs nothing. Its findings are in the order of the
-// table; a repository with no Taskfile gets the one finding that says so, and
+// file and the hooks and runs nothing. Its findings are in the order of the
+// table; a repository with no Taskfile gets the one finding that says so, beside
+// those of its hooks' modes, which no Taskfile decides, and
 // one the table is not in play in (InPlay) gets no finding and the row that says
 // so, with the one of its pre-push hook (pushInCI) beside it.
 func CheckTiers(in TierInput) Result {
@@ -153,21 +156,29 @@ func CheckTiers(in TierInput) Result {
 	}
 	c := find(in.Repo, *src)
 	t := &tierRun{in: in, file: c.File, data: c.Data, res: &res}
+	t.taskfile(c)
+	t.hookModes()
+	return res
+}
+
+// taskfile holds the Taskfile and the hook that calls it to the table.
+func (t *tierRun) taskfile(c config) {
+	in, res := t.in, t.res
 	switch {
 	case !c.Present:
 		t.add(in.Tiers.Rules.Tier, "tiers", 0, "there is no "+c.File+", so there are no tiers: "+strings.Join(tierNames(in.Tiers), ", "))
-		return res
+		return
 	default:
 		v, err := ordered.ParseTaskfile(c.Data)
 		doc, ok := v.(*ordered.Map)
 		if refused := (*ordered.SyntaxError)(nil); (errors.Is(err, ordered.ErrAliasKey) || errors.Is(err, ordered.ErrOverLimit)) && errors.As(err, &refused) {
 			// a Taskfile that can't be judged fails the tier
 			t.add(in.Tiers.Rules.Tier, "taskfile", refused.Line, c.File+" is not read: "+refused.Detail)
-			return res
+			return
 		}
 		if err != nil || !ok {
 			res.NotChecked = append(res.NotChecked, NotChecked{Tool: TaskTool, Why: noMapping(c.File, err)})
-			return res
+			return
 		}
 		t.doc = doc
 		if v, ok := doc.Get("set"); ok && noexec(v) {
@@ -183,7 +194,6 @@ func CheckTiers(in TierInput) Result {
 	}
 	t.declared()
 	t.hook()
-	return res
 }
 
 // PlaysIn says the table is held against the tree repo: one of the files of InPlay is at its root, by its exact
@@ -206,7 +216,7 @@ func (t Tiers) PlaysIn(repo fs.FS) bool {
 // flag.
 func (t Tiers) Cites(rule string) bool {
 	r := t.Rules
-	return rule != "" && (slices.Contains([]string{r.Tier, r.Order, r.Timeout, r.Background, r.Parallel, r.Hook, r.HookCalls, r.Empty, r.Systems, r.Runs, r.Land}, rule) ||
+	return rule != "" && (slices.Contains([]string{r.Tier, r.Order, r.Timeout, r.Background, r.Parallel, r.Hook, r.HookMode, r.HookCalls, r.Empty, r.Systems, r.Runs, r.Land}, rule) ||
 		slices.ContainsFunc(t.Tiers, func(tier Tier) bool {
 			return slices.ContainsFunc(tier.Members, func(m Member) bool { return m.Rule == rule || m.FlagRule == rule })
 		}))
@@ -216,7 +226,7 @@ func (t Tiers) Cites(rule string) bool {
 // own there: the tiers, the limits, the order and the side by side run of their commands, and the hook that calls them.
 // It is Partial, since no tool was left unjudged.
 func (t Tiers) notInPlay() NotChecked {
-	rules := slices.Compact([]string{t.Rules.Tier, t.Rules.Timeout, t.Rules.Background, t.Rules.Order, t.Rules.Parallel, t.Rules.Hook, t.Rules.HookCalls})
+	rules := slices.Compact([]string{t.Rules.Tier, t.Rules.Timeout, t.Rules.Background, t.Rules.Order, t.Rules.Parallel, t.Rules.Hook, t.Rules.HookMode, t.Rules.HookCalls})
 	last := len(rules) - 1
 	said, are := rules[last], " is"
 	if last > 0 {

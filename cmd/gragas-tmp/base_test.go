@@ -38,9 +38,9 @@ func TestTheCommandMakesItsFolderUnderTheBaseTheCallerGivesAndRefusesTheThreeWay
 		}
 		return base
 	}
-	try := func(apart ...string) (int, string, string) {
+	try := func(work string) (int, string, string) {
 		var out, errb bytes.Buffer
-		code := run(&out, &errb, func() (string, error) { return hosttrust.StableTemp(apart) })
+		code := run(&out, &errb, func() (string, error) { return hosttrust.StableTemp([]hosttrust.Apart{hosttrust.WorkTree(work)}) })
 		return code, out.String(), errb.String()
 	}
 	work := t.TempDir()

@@ -83,7 +83,7 @@ func TestAToolWithNothingOnOwesNoInstallWhereCIStartsNoneOfIt(t *testing.T) {
 		return map[string]string{flow: files[flow], file: text}
 	}
 	inSub := job("      - run: gragas check --ci\n        working-directory: sub\n")
-	const left = `{"rule": "go.errors.1"}`
+	const left = `{"rule": "go.errors.1","reason":"r"}`
 	for name, c := range map[string]struct {
 		with    func(string) string
 		skips   string

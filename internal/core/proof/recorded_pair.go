@@ -84,7 +84,7 @@ func recordedSide(req Request, j Job, c Case, files []model.File) ([]found, mode
 			shown[at] = append(shown[at], run.Record)
 		}
 	}
-	if why := unshownRow(rows, shown); why != "" {
+	if why := unshownRow(judge, rows, shown); why != "" {
 		return nil, "", unjudged(req.Say, "", why)
 	}
 	return out, "", nil
@@ -102,13 +102,13 @@ func namedBy(side []model.File, r *Record) []RecordedFile {
 }
 
 // unshownRow is what a row asks for and none of its records shows: a run at all, or one of its engines.
-func unshownRow(rows []RecordedRow, shown [][]*Record) string {
+func unshownRow(judge string, rows []RecordedRow, shown [][]*Record) string {
 	for i, row := range rows {
 		if len(shown[i]) == 0 {
 			return "the example holds no run by the command of its row"
 		}
 		for _, engine := range canon.SortedKeys(row.Facts.Floors) {
-			if !slices.ContainsFunc(shown[i], func(r *Record) bool { return slices.Contains(r.Engines(), engine) }) {
+			if !slices.ContainsFunc(shown[i], func(r *Record) bool { return slices.Contains(r.Engines(judge), engine) }) {
 				return "no run shows the engine " + engine
 			}
 		}
@@ -152,14 +152,19 @@ func faultOutput(judge string) string {
 	return recordFile
 }
 
-// Engines is each engine the record names a test of, in its order: none for a run that holds no record.
-func (r *Record) Engines() []string {
+// Engines is each engine the record names a test of in the items judge reads, in its order: none for a run that holds
+// no record. An item that another judge reads was not judged, and shows no engine.
+func (r *Record) Engines(judge string) []string {
 	if r == nil {
 		return nil
 	}
+	item := "engine"
+	if judge == "each-engine" {
+		item = "engine-run"
+	}
 	var out []string
 	for _, it := range r.Items {
-		if it.Name == "engine" {
+		if it.Name == item {
 			out = append(out, it.Values.Text("engine"))
 		}
 	}

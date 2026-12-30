@@ -117,7 +117,8 @@
         "run_point": {"$ref": "defs.schema.json#/$defs/runPoint"},
         "remedy": {"$ref": "defs.schema.json#/$defs/text", "description": "the tool's fixer, named, never run"},
         "misses": {"$ref": "defs.schema.json#/$defs/text", "description": "what of the rule the entry does not check: refused on an entry that is off"},
-        "fills": {"type": "object", "description": "which of the entry's values a project's places fill"},
+        "no_tool": {"$ref": "defs.schema.json#/$defs/text", "description": "why no tool can judge the rule: at rung 6 alone, and refused on a rule with a tool's check that is not off"},
+        "fills": {"type": "object", "description": "which of the entry's values a project's places fill, each a place or a group of one, with ! before it to exclude it, or |files or |imports behind it: files has each folder/** matched wherever the folder lies, imports names the folder's packages as an import does, read from the nearest go.mod"},
         "shown_by": {
           "type": "array",
           "minItems": 1,

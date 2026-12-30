@@ -19,6 +19,8 @@ func (p *pluginTools) placeFillOf(ctx context.Context, a AuditPlugins, from *pin
 	}
 	fill, err := newPlaceFill(p.book, p.pinned)
 	if err == nil {
+		fill.reads(p.modules)
+		fill.placed = p.placed
 		if a.Root != "" {
 			_, fill.chain, fill.unchained = presetChain(ctx, port.Ports{Plugins: a.Plugins}, a.Root, p.book)
 			// the shared read run is not named yet, so this read is a run of
@@ -31,6 +33,7 @@ func (p *pluginTools) placeFillOf(ctx context.Context, a AuditPlugins, from *pin
 	if fill, err = newPlaceFill(p.book, nil); err != nil {
 		return nil, []model.NotChecked{{Msg: "the places were not filled: " + p.show(err.Error())}}
 	}
+	fill.placed = p.placed
 	fill.unchained = errors.New("the release refuses the pin's places")
 	return fill, nil
 }

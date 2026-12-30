@@ -11,7 +11,7 @@ type Health struct {
 	// Constraints: at least 7 items, at most 7 items.
 	Numbers []HealthNumbers `json:"numbers"`
 	// an overlay carries two sets: its own, and the one resolved over its parent.
-	// Display only.
+	// Decides: whether a release's own health numbers are read: a set that says it is the resolved chain's is refused in their place.
 	// Since contract 1.0.
 	// Absent means false.
 	Resolved bool `json:"resolved,omitempty"`
@@ -84,6 +84,7 @@ const (
 	HealthNumbersReasonNoRuleIsActive                             HealthNumbersReason = "no rule is active"
 	HealthNumbersReasonNoLiveRuleHasAReviewBy                     HealthNumbersReason = "no live rule has a review-by"
 	HealthNumbersReasonNoRuleWentFromProposedToActiveInTheHistory HealthNumbersReason = "no rule went from proposed to active in the history"
+	HealthNumbersReasonTheParentSReleaseHoldsNoHistory            HealthNumbersReason = "the parent's release holds no history"
 )
 
 // ToCanon is v as canon's value tree, as encoding/json wrote HealthNumbersReason.

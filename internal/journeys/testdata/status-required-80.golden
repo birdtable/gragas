@@ -1,0 +1,19 @@
+  held by a tool: 1
+  held in part: 0
+  a reader judges: 0 (no tool can: 0, no check yet: 0)
+  open: 0
+  required rules: 1, of which 0 can fail the project and 1 can't
+a required rule can't fail it for  rules
+no check                           0
+only warns                         0
+no plugin                          0
+not proven                         1
+reader, no tool can                0
+reader, no check yet               0
+
+Not checked
+  archived: not checked on this machine: no later release of the rulebook is
+  read here
+  proofs: the release holds none, so no rule's standing is read from a proof
+
+  done       1 rule applies, 0 warnings, 2 not checked

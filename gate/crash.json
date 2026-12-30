@@ -51,14 +51,15 @@
     {
       "command": "contract",
       "covers": ["contract fixture"],
-      "outside": "contract fixture --apply writes the fixture's documents under the folder lock with no journal record",
-      "exit": "when contract fixture and cache clear write through the journalled path"
+      "seed": "fixture",
+      "args": ["contract", "fixture", "--out", "out", "--apply"],
+      "points": 6
     },
     {
       "command": "cache",
       "covers": ["cache clear"],
-      "outside": "cache clear sweeps the journal's closed runs under the lock, outside a run of its own",
-      "exit": "when contract fixture and cache clear write through the journalled path"
+      "scripted": "TestACrashOfACacheClearLeavesTheRestToTheNext",
+      "why": "cache clear only removes what nobody needs any more, one thing at a time, and a run of its own would leave a new record in the journal it clears: the scripted test kills it between two removals and inside one, and the next clear takes the rest"
     },
     {
       "command": "fetch",
@@ -167,6 +168,13 @@
       "covers": ["upgrade"],
       "seed": "behind",
       "args": ["upgrade", "--apply"],
+      "points": 6
+    },
+    {
+      "command": "switch",
+      "covers": ["switch"],
+      "seed": "switchable",
+      "args": ["switch", "globex", "2.0.0", "--source", "https://rules.example.test/globex.git", "--content-hash", "t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66", "--confirm", "globex", "--apply"],
       "points": 6
     }
   ]

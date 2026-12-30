@@ -36,6 +36,8 @@ func ReadHolds(data []byte, s Schemas) (model.HoldsRecord, error) {
 		LeftOut: mapped(doc.LeftOut, func(r mc.HoldsDocumentLeftOut) model.LeftOutRule {
 			return model.LeftOutRule{Rule: model.RuleID(r.Rule), Path: string(r.Path)}
 		}),
+		ReaderBy:       (*model.ReaderSplit)(doc.Holds.ReaderBy),
+		Required:       requiredRead(doc.Holds.Required),
 		OwnUnexplained: doc.OwnUnexplained,
 		Suppressed:     readSuppressed(doc.Suppressed),
 		Unjudged: mapped(doc.Unjudged, func(u mc.HoldsDocumentUnjudged) model.UnjudgedRulebook {
@@ -46,6 +48,28 @@ func ReadHolds(data []byte, s Schemas) (model.HoldsRecord, error) {
 			return model.FilledPlace{Place: string(p.Place), Values: mapped(p.Values, func(v mc.Text) string { return string(v) })}
 		}),
 	}, nil
+}
+
+// requiredRead and requiredWritten are the counts of the required rules as the
+// record and the document hold them, nil for nil.
+func requiredRead(r *mc.HoldsDocumentHoldsRequired) *model.RequiredHolds {
+	if r == nil {
+		return nil
+	}
+	out := &model.RequiredHolds{ReaderBy: (*model.ReaderSplit)(r.ReaderBy)}
+	out.CanFail, out.NoCheck, out.OnlyWarns, out.NoPlugin = r.CanFail, r.NoCheck, r.OnlyWarns, r.NoPlugin
+	out.NotProven, out.Reader, out.NotHeld, out.Waived, out.NotCompared = r.NotProven, r.Reader, r.NotHeld, r.Waived, r.NotCompared
+	return out
+}
+
+func requiredWritten(r *model.RequiredHolds) *mc.HoldsDocumentHoldsRequired {
+	if r == nil {
+		return nil
+	}
+	return &mc.HoldsDocumentHoldsRequired{
+		CanFail: r.CanFail, NoCheck: r.NoCheck, OnlyWarns: r.OnlyWarns, NoPlugin: r.NoPlugin, NotProven: r.NotProven,
+		Reader: r.Reader, ReaderBy: (*mc.HoldsDocumentHoldsRequiredReaderBy)(r.ReaderBy), NotHeld: r.NotHeld, Waived: r.Waived, NotCompared: r.NotCompared,
+	}
 }
 
 // readSuppressed is the rows of s, nil where the file says they were not
@@ -74,6 +98,8 @@ func EncodeHolds(h model.HoldsRecord) ([]byte, error) {
 
 		OwnUnexplained: h.OwnUnexplained,
 	}
+	doc.Holds.ReaderBy = (*mc.HoldsDocumentHoldsReaderBy)(h.ReaderBy)
+	doc.Holds.Required = requiredWritten(h.Required)
 	if h.Suppressed != nil {
 		rows := []mc.HoldsDocumentSuppressed{}
 		for _, r := range slices.SortedFunc(slices.Values(h.Suppressed), func(a, b model.SuppressedRule) int { return cmp.Compare(a.Rule, b.Rule) }) {

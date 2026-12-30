@@ -121,6 +121,8 @@ type pluginRead struct {
 	// more are the configs a print reads beside the one named, each in that
 	// one's folder or below it.
 	more []plugin.Config
+	// placed are the files gragas placed for the tool, paths of the root.
+	placed []string
 	// untracked is given the first file a step of the read named in full that
 	// git does not track.
 	untracked *error
@@ -197,6 +199,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	if files, cfg, err = alsoPlaced(r.more, dir, keep, under, files, cfg); err != nil {
 		return plugin.EntriesResponse{}, err
 	}
+	sent := placedUnder(r.placed, dir, keep)
 	// given back after the folder's release, whose defer is below
 	defer r.reads.apart(level)()
 	sc, err := r.sandbox.Prepare(ctx, model.Prepare{Level: level, Seconds: lintersSeconds, Config: files, Resolve: links.resolve, Above: links.above})
@@ -230,11 +233,12 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 		Scratch:     &sc.Dir,
 		Config:      cfg,
 		Target:      target,
-	})
+	}, sent...)
 	if err != nil {
 		return plugin.EntriesResponse{}, fmt.Errorf("%s could not read the config: %w", tool, links.saidOf(r.tree, r.root, untrackedOver(ctx, err, untracked)))
 	}
 	r.keep(ran)
+	got.Held = heldOfRoot(r.placed, sent, got.Held)
 	return got, nil
 }
 

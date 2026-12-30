@@ -1473,13 +1473,19 @@ tasks:
 
   # One lint run: TestNoFileIsLeftOut holds that go list ignores no file under any system of the list, so
   # the one run reads every file that a run of each system would, and the five-system vet stays as the cross-compile smoke.
+  # golangci-lint names an exclusion that matched nothing in a warning and ends 0, so this run, the one that reads every
+  # finding of the tree, fails on that warning: warn-unused of .golangci.yml writes it.
   lint:
-    desc: golangci-lint with .golangci.yml, one run over every file (a test holds that go list leaves none out under any system of the list)
+    desc: golangci-lint with .golangci.yml, one run over every file (a test holds that go list leaves none out under any system of the list); red on a finding and on an exclusion that matches nothing
     cmds:
       - cmd: "{{.TOOLS}}/golangci-lint{{exeExt}} config verify --config {{.LINT_CONFIG}}"
         timeout: 10m
       - cmd: |
-          CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run --config {{.LINT_CONFIG}} --allow-parallel-runners ./... || { echo "lint is red" >&2; exit 1; }
+          out="$(CGO_ENABLED=1 {{.TOOLS}}/golangci-lint{{exeExt}} run --config {{.LINT_CONFIG}} --allow-parallel-runners ./... 2>&1)" || { printf '%s\n' "$out"; echo "lint is red" >&2; exit 1; }
+          printf '%s\n' "$out"
+          case "$out" in
+            *'Skipped 0 issues by rules'* | *'match no issues'*) echo "lint is red: an exclusion named above matches nothing; take it out" >&2; exit 1 ;;
+          esac
         timeout: 10m
 
   # The push's lint: the same one run, reporting only the findings of the
@@ -1580,7 +1586,7 @@ tasks:
   # and prints none of the text. No node, and nothing to read, are each red; a detached HEAD at the base or behind it
   # (the nightly's checkout, with no branch and no pushed ref) publishes nothing and is green.
   shapes:
-    desc: The commit messages past origin/main, the branch name and the pushed ref names, read by the public text's check (gate/public-text, the pinned node)
+    desc: The commit messages past origin/main, the branch name and the pushed ref names, read by the public text's check (gate/public-text, the pinned node), and each fuzz target of the tree held to a checked-in seed
     cmds:
       - cmd: '{{.LAP}} begin {{.TASK}}'
         timeout: 1m
@@ -2157,3 +2163,13 @@ tasks:
     cmds:
       - cmd: bash .github/scripts/compiler-refused-windows.sh
         timeout: 29m
+
+  # fuzz-one.yml's hunt runs this: the one fuzz test its dispatch names, on Linux. The script refuses to
+  # fuzz anywhere but on a hosted runner.
+  fuzz-one:
+    desc: one fuzz test by name, as fuzz-one.yml runs it on GitHub
+    env:
+      CGO_ENABLED: "1"
+    cmds:
+      - cmd: bash gate/fuzz-one.sh run
+        timeout: 8m

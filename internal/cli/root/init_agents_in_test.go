@@ -37,7 +37,7 @@ func agentStore(t *testing.T) porttest.StoreSeed {
 		"SELECT rule_id, unnest(files) FROM rules",
 		"SELECT other_rulebook FROM rulebook_extends UNION ALL SELECT other_rulebook FROM rulebook_imports ORDER BY 1",
 		"SELECT agents_max_file_bytes FROM rulebook",
-		"SELECT rule_id FROM rule_answers GROUP BY rule_id HAVING bool_and(verdict = 'left_out')",
+		"SELECT rule_id FROM rule_answers GROUP BY rule_id HAVING bool_and(verdict IN ('left_out', 'not_taken'))",
 		"SELECT part, tags, excluded, patterns, rule_id FROM rule_file_groups ORDER BY part, tags, excluded, rule_id",
 	} {
 		seed.Selects[q] = model.StoreRows{}

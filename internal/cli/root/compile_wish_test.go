@@ -54,6 +54,7 @@ func TestAProjectsCheckAndBuildsAskForTheCompiler(t *testing.T) {
 		"tags remove":         {args: []string{"tags", "remove", "language:go"}},
 		"tools":               {args: []string{"tools"}},
 		"upgrade":             {args: []string{"upgrade"}, want: 1},
+		"switch":              {args: []string{"switch", "globex", "2.0.0", "--source", globexFrom, "--content-hash", "t2:" + strings.Repeat("0", 64)}, want: 1},
 		"preset in a project": {args: []string{"preset"}, want: 1},
 		"preset --check":      {args: []string{"preset", "--check"}, want: 1},
 		"version":             {args: []string{"version"}},
@@ -112,6 +113,7 @@ func TestAProjectsCheckAndBuildsAskForTheCompiler(t *testing.T) {
 			j.sc.out.Seed(filepath.FromSlash("/"), nil)
 			j.run()
 			j.sc.out.SeedBundles(".", nil)
+			seedGlobex(t, j) // the release the switch goes to
 			// the folders the cache commands list
 			for _, own := range []string{j.p.Config.CacheDir, j.p.Config.StateDir} {
 				j.sc.out.Seed(own, nil)

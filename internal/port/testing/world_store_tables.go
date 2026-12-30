@@ -368,7 +368,7 @@ func tableQueries() map[string]tableQuery {
 		"sources":        {"rule_id source_id backs location says", table("rule_sources"), "rule_id n"},
 		"standing":       {"rule_id standing", table("rule_standing"), "rule_id"},
 		"pairs":          {"rule_id number target", text(table("example_pairs"), "number"), "rule_id number"},
-		"bindings":       {"rule_id tool_id target entry entry_value options severity reason misses fills shown_by rung run_point remedy pair pair_path tightens checker owner n", text(table("bindings"), "entry_value options fills shown_by rung pair owner n"), "rule_id n"},
+		"bindings":       {"rule_id tool_id target entry entry_value options severity reason misses no_tool fills shown_by rung run_point remedy pair pair_path tightens checker owner n", text(table("bindings"), "entry_value options fills shown_by rung pair owner n"), "rule_id n"},
 		"matchers":       {"tag_id matcher_kind pattern", table("tag_matchers"), "tag_id matcher_id"},
 		"scopes":         {"rule_id scope_id tag_id dimension_id excluded", scoped("rule_scopes"), "rule_id scope_id dimension_id tag_id"},
 		"exemptions":     {"rule_id scope_id reason tag_id dimension_id excluded", scoped("exemptions"), "rule_id scope_id dimension_id tag_id"},

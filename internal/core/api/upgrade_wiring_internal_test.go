@@ -160,9 +160,10 @@ func TestALineIsAnotherByWhatAPersonHasOfIt(t *testing.T) {
 func TestTheLinesOfAnUpgradeAreForTheProjectsOwnFolder(t *testing.T) {
 	t.Parallel()
 	command := "{tool} ./..."
+	needsModule := true
 	tiers := TierTable{table: audit.Tiers{Wired: map[string][]string{model.TierPreCommit: {"lefthook.yml"}}}}
 	ask := ProjectWiringAsk{Line: plainWords, Tiers: tiers, Tools: []string{"lint"}, Hooks: map[string]string{"lint": model.TierPreCommit}, Released: map[string]plugin.Tool{
-		"lint": {Tool: "lint", Targets: []plugin.Target{plugin.TargetSource}, Wiring: &plugin.Wiring{Install: []string{"go", "install", "example.com/lint@v1.0.0"}, RunLine: &command}},
+		"lint": {Tool: "lint", Targets: []plugin.Target{plugin.TargetSource}, Wiring: &plugin.Wiring{Install: []string{"go", "install", "example.com/lint@v1.0.0"}, RunLine: &command, GoModule: &needsModule}},
 	}}
 	for name, c := range map[string]struct {
 		files map[string]string

@@ -30,7 +30,7 @@ func TestReaderAnswersTheDependenciesContract(t *testing.T) {
 		return contracttest.DependenciesSetup{
 			D:    gomod.Reader{Tree: w.Ports().Tree},
 			Root: w.Seed("/work/a", map[string]string{"go.mod": modText, "package.json": `{"dependencies": {"react": "^18"}}`}),
-			Path: "go.mod", Other: "package.json",
+			Path: "go.mod", Other: "package.json", Module: "example.com/x",
 			Want: []model.Dependency{
 				{Name: "github.com/spf13/cobra", Version: "v1.10.2", Ecosystem: model.EcosystemGo},
 				{Name: "golang.org/x/text", Version: "v0.44.0", Ecosystem: model.EcosystemGo},
@@ -129,5 +129,24 @@ func TestReaderHoldsTheCapAtItsBoundary(t *testing.T) {
 	rows, err = read(t, map[string]string{"go.mod": mod + strings.Repeat("\n", over-len(mod))})
 	if err == nil || len(rows) != 0 {
 		t.Errorf("over the cap: rows %v error %v", rows, err)
+	}
+}
+
+// TestModuleRefusesAGoModThatNamesNone: a folder's import path is the module
+// and the folder, so a go.mod with no module line, or one go refuses, answers
+// an error and no name.
+func TestModuleRefusesAGoModThatNamesNone(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ data, say string }{
+		"no module line":      {"go 1.22\n", "names no module"},
+		"a path go refuses":   {"module \"a b\"\n", "which go refuses"},
+		"not a go.mod at all": {"\x00\x01", "not a go.mod"},
+	} {
+		w := porttest.NewWorld(t)
+		root := w.Seed("/work/a", map[string]string{"go.mod": c.data})
+		got, err := gomod.Reader{Tree: w.Ports().Tree}.Module(root, "go.mod")
+		if got != "" || err == nil || !strings.Contains(err.Error(), c.say) {
+			t.Errorf("%s: Module = %q, %v, want an error with %q", name, got, err, c.say)
+		}
 	}
 }

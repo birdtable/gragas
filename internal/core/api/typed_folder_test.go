@@ -25,8 +25,8 @@ func TestAFolderTypedAsAnAddressIsNotShown(t *testing.T) {
 	t.Parallel()
 	const typed = "https://someone:made-up@host.example/r"
 	fixture := func(apply bool) func(port.Ports, model.Root) string {
-		return func(p port.Ports, _ model.Root) string {
-			got, err := coreapi.ContractFixture(t.Context(), p, typed, apply)
+		return func(p port.Ports, root model.Root) string {
+			got, err := coreapi.ContractFixture(t.Context(), p, model.FixtureRequest{Out: typed, Apply: apply, Here: root, Run: "run-1"})
 			return told(t, got, err)
 		}
 	}
@@ -237,7 +237,7 @@ func TestAReleasesFileThatIsNotPlainIsSaidForAnyFolder(t *testing.T) {
 func TestABrokenBuildsFixtureShowsNoTypedAddress(t *testing.T) {
 	t.Parallel()
 	const typed = "https://someone:made-up@host.example/r"
-	got, err := coreapi.ContractFixture(t.Context(), porttest.NewWorld(t).Ports(), typed, false)
+	got, err := coreapi.ContractFixture(t.Context(), porttest.NewWorld(t).Ports(), model.FixtureRequest{Out: typed})
 	if err == nil || strings.Contains(got.Out, "made-up") {
 		t.Errorf("out %q, %v; want an error and no address", got.Out, err)
 	}

@@ -44,7 +44,7 @@ import (
 
 // CacheFormat is the layout of the files this build writes. A file of any
 // other format, or written by another gragas version, is rebuilt.
-const CacheFormat = 4
+const CacheFormat = 5
 
 // The two kinds of file, as the first line of each names it.
 const (
@@ -98,6 +98,9 @@ type IndexRow struct {
 	// against to say whether the rule applies to it.
 	ScopeParts, ScopeKinds, ScopeTags []string
 	Exemptions                        []IndexExemption
+	// Subjects are the rule's tags of the subject dimension, which a line of
+	// take or skip may name.
+	Subjects []string
 }
 
 // IndexExemption is one exemption of a rule: the paths, kinds and tags it

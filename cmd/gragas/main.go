@@ -207,6 +207,16 @@ func (d dependencies) Read(root model.Root, path string) ([]model.Dependency, er
 	return rows, nil
 }
 
+// Module answers the module of the first adapter that names one.
+func (d dependencies) Module(root model.Root, path string) (string, error) {
+	for _, a := range d {
+		if name, err := a.Module(root, path); name != "" || err != nil {
+			return name, err
+		}
+	}
+	return "", nil
+}
+
 // compileOf is the wish for the compiler of the host p is or wraps in
 // coreapi.LockedPlugins, nil where p is no host of hostplugin's.
 func compileOf(p port.Plugins) func() error {
@@ -464,11 +474,20 @@ func main() {
 		aside(os.Stderr, err)
 		os.Exit(exit.Failed)
 	}
-	// Ctrl+C and SIGTERM are the kit's: the tree runs under its Execute, which
-	// cancels the run's context on either, on every system.
-	ctx := context.Background()
-	cfg, problem := config.Load(os.Getenv, root.ConfigFile(ctx, os.Args[1:]), hosttrust.ReadOwned)
-	out, diag := terminals(cfg, os.Args[1:])
+	os.Exit(term.MainFunc("gragas", os.Stderr, func(ctx context.Context, args []string) int {
+		return run(ctx, args, hosttrust.ReadOwned)
+	}))
+}
+
+// readOwned is how the settings file and the tools file are read:
+// host/trust's ReadOwned, or a test's own.
+type readOwned func(path string, mounts []string) ([]byte, error)
+
+// run is one run of the command with args, from the settings to its exit
+// code, under the ctx that Ctrl+C and SIGTERM cancel, the settings read too.
+func run(ctx context.Context, args []string, read readOwned) int {
+	cfg, problem := config.Load(os.Getenv, root.ConfigFile(ctx, args, term.AddFlags), read.under(ctx))
+	out, diag := terminals(cfg, args)
 	tree := &hostfs.Tree{Mounts: cfg.Mounts}
 	// one for the run: the adapters lay it on a word before they cut it
 	say := coreapi.SayBeforeCut(tree, cfg.NamesFile)
@@ -480,10 +499,10 @@ func main() {
 	}
 	report := func(msg string) { hiddenAside(os.Stderr, w.Owned, cfg.NamesFile, "gragas:", msg) }
 	w.Steps = tools(cfg, steps, report, w.Sandbox, say)
-	read := hoststore.Once(copiedStore(tree, cfg, w.Lock, report))
-	code := runTree(ctx, root.Process{
-		ReadStore:   read,
-		Args:        os.Args[1:],
+	kept := hoststore.Once(copiedStore(tree, cfg, w.Lock, report))
+	return runTree(ctx, root.Process{
+		ReadStore:   kept,
+		Args:        args,
 		Stdout:      os.Stdout,
 		Stamped:     version,
 		Commit:      commit,
@@ -502,11 +521,44 @@ func main() {
 		Remote:      remoteFor(cfg, tree, say),
 		Medium:      mediumFor(cfg, tree, say),
 		Draw:        out.Execute,
+		Flags:       out.AddFlags,
 		Stopped:     term.Stopped,
 		Dialect:     d,
 		NoQuoting:   noQuoting,
 	})
-	os.Exit(code)
+}
+
+// under is r, given up when ctx ends: the caller is answered ctx's cause, and
+// the read, which no context reaches, is left to end with the process. A disk
+// that never answers so holds no run that was told to stop. A panic of r is
+// the caller's.
+func (r readOwned) under(ctx context.Context) readOwned {
+	type answer struct {
+		data     []byte
+		err      error
+		panicked any
+	}
+	return func(path string, mounts []string) ([]byte, error) {
+		answered := make(chan answer, 1)
+		// measured: a settings read that never answers, 1 Ctrl+C ends the run and without this none does, TestCtrlCEndsASettingsReadThatNeverAnswers
+		go func() {
+			var a answer
+			defer func() {
+				a.panicked = recover()
+				answered <- a
+			}()
+			a.data, a.err = r(path, mounts)
+		}()
+		select {
+		case a := <-answered:
+			if a.panicked != nil {
+				panic(a.panicked)
+			}
+			return a.data, a.err
+		case <-ctx.Done():
+			return nil, context.Cause(ctx)
+		}
+	}
 }
 
 // aside writes a, spaced as Println spaces it, on w as one line. It is for

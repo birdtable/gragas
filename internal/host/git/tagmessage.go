@@ -61,16 +61,16 @@ func (g *Git) Tag(ctx context.Context, from, version string) (_ model.TagInfo, e
 	if err != nil {
 		return model.TagInfo{}, err
 	}
-	var apart []string
+	releases := g.cfg.Releases
 	// a releases cache not made yet holds no folder to be apart from, and Tag
 	// makes none; one that cannot be looked at is refused by newWork
-	if _, err := os.Lstat(g.cfg.Releases); g.cfg.Releases != "" && !errors.Is(err, fs.ErrNotExist) {
-		apart = append(apart, g.cfg.Releases)
+	if _, err := os.Lstat(releases); errors.Is(err, fs.ErrNotExist) {
+		releases = ""
 	}
-	if src.kind == kindPath {
-		apart = append(apart, src.text)
+	w, err := newWork(g.cfg.Mounts, "", cacheAndSource(releases, src)...)
+	if refused := tempRefused(err); refused != nil {
+		return model.TagInfo{}, refused
 	}
-	w, err := newWork(g.cfg.Mounts, "", apart...)
 	if err != nil {
 		return model.TagInfo{}, g.failed("the folder the tag is read in could not be made", err)
 	}

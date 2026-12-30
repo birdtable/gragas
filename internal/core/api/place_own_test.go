@@ -38,7 +38,12 @@ func mergesOwn() []string {
 // joins installs in root the plugin of the tool standin that builds as
 // mergesOwn says: it answers the release's file with the project's after it.
 func joins(w *porttest.World, root model.Root) *porttest.StandinPlugin {
-	p := servedBy(w, root, "standin", "1.0.0", "standin")
+	return joinsAs(w, root, "standin")
+}
+
+// joinsAs is joins for the plugin of tool.
+func joinsAs(w *porttest.World, root model.Root, tool string) *porttest.StandinPlugin {
+	p := servedBy(w, root, tool, "1.0.0", tool)
 	own := "project.json"
 	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Inputs: []string{"standin.conf"}, Own: &own}
 	p.Facts.Provides = append(p.Facts.Provides, plugin.OpBuild)

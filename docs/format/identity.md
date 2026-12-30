@@ -4,9 +4,9 @@ status: current
 as-of: 2026-11-09
 ---
 
-# Identity: rulebook.yaml
+# Identity: rulebook.json
 
-The identity says what a rulebook is: its name, its version, its kind, who owns it, how it is governed, what it extends and imports, and the set it was tested with. There is one at the root of a rulebook. The index of [the format](README.md) says how to read a table.
+The identity says what a rulebook is: its name, its version, its kind, who owns it, how it is governed, what it extends and imports, and the set it was tested with. gragas reads it from `rulebook.json`, at the root of a rulebook. The fields below are the schema's, and the file names some otherwise, such as `contract` for `format`. The index of [the format](README.md) says how to read a table.
 
 Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/identity.schema.json)
 

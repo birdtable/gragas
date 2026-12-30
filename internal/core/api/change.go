@@ -75,6 +75,8 @@ type Change struct {
 	weaker []string
 	// question, when set, is the weaker lines to ask about and the answers.
 	question *keeping
+	// rooted, when set, is the files at the root to ask about and the answers.
+	rooted *rootAsk
 }
 
 // Unanswered is why the plan Preview made can't be applied by a yes to it

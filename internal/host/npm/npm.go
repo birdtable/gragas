@@ -29,6 +29,9 @@ type Reader struct{ Tree port.Tree }
 
 var _ port.Dependencies = Reader{}
 
+// Module answers "": no import of a node package is filled from here.
+func (Reader) Module(model.Root, string) (string, error) { return "", nil }
+
 // Read answers the dependencies and then the devDependencies of the
 // package.json at p, each table in name order; a name in both is one row, the
 // dependencies' own. A root with no package.json, and a file with neither

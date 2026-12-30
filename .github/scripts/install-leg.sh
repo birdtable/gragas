@@ -160,7 +160,7 @@ printf 'module example.test/project\n\ngo 1.25\n' > "$project/go.mod"
 printf 'package project\n\n// Answer is the answer.\nconst Answer = 42\n' > "$project/project.go"
 # A go.mod at the root asks for the four tiers' Taskfile and its hook, taken whole from the fixture
 # check's own tests read, so the two cannot drift. So is the workflow, which takes two steps more:
-# one that runs gragas check, and one that runs golangci-lint over the placed preset, as the must
+# one that runs gragas check --ci, and one that runs golangci-lint over the placed preset, as the must
 # rule bound to it asks.
 tiers=internal/core/api/testdata/tiers/clean
 cp "$tiers/Taskfile.yml" "$project/Taskfile.yml"
@@ -168,7 +168,7 @@ cp -R "$tiers/hooks" "$project/hooks"
 chmod +x "$project/hooks/pre-push"
 mkdir -p "$project/.github/workflows"
 cp "$tiers/.github/workflows/ci.yml" "$project/.github/workflows/ci.yml"
-printf '      - run: gragas check\n      - run: golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml\n' >> "$project/.github/workflows/ci.yml"
+printf '      - run: gragas check --ci\n      - run: golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml\n' >> "$project/.github/workflows/ci.yml"
 pin=$(grep -E '^  golangci-lint@[0-9]+\.[0-9]+\.[0-9]+: \{' tools.yaml || true)
 [ "$(printf '%s\n' "$pin" | grep -c .)" -eq 1 ] || fail "tools.yaml pins no one golangci-lint plugin"
 plugin_version=$(printf '%s\n' "$pin" | sed -E 's/^  golangci-lint@([0-9.]+): .*/\1/')
@@ -201,14 +201,21 @@ toolpath="$(cd "$work/tools" && pwd -P)/$tool_exe"
 
 # A new, empty home, and on Windows a new, empty LOCALAPPDATA, where the approvals live
 # (docs/settings.md); no XDG folder is set, so the state folder is the new home's. The settings file
-# that names git, and golangci-lint under tool-paths for the project's root, is written below it
-# (not on Windows, where a settings file ends a run not ready); it is not state and holds no approval.
+# that names git, and golangci-lint under tool-paths for the project's root, is written below the new
+# home, on Windows below the new LOCALAPPDATA with the system's own paths and no sandbox key, since
+# Windows has no network block; it is not state and holds no approval.
 home="$work/home"
 mkdir "$home"
 export HOME="$home"
 if [ "$RUNNER_OS" = Windows ]; then
   mkdir "$work/localappdata"
   export LOCALAPPDATA="$work/localappdata"
+  mkdir "$LOCALAPPDATA/gragas"
+  # jq writes each backslash as JSON wants it. Git Bash prints git with no .exe.
+  jq -n --arg git "$(cygpath -w "$(command -v git).exe")" --arg root "$(cygpath -w "$root")" \
+    --arg row "golangci-lint@$tool_version" --arg tool "$(cygpath -w "$toolpath")" \
+    '{version: 1, programs: {git: $git}, "tool-paths": {($root): {($row): $tool}}}' > "$LOCALAPPDATA/gragas/settings.json"
+  cat "$LOCALAPPDATA/gragas/settings.json"
 else
   (umask 022 && mkdir -p "$home/.config/gragas" && printf '{\n  "version": 1,\n  "sandbox": "netblock",\n  "programs": {"git": "%s"},\n  "tool-paths": {"%s": {"%s": "%s"}}\n}\n' "$(command -v git)" "$root" "golangci-lint@$tool_version" "$toolpath" > "$home/.config/gragas/settings.json")
   cat "$home/.config/gragas/settings.json"
@@ -290,11 +297,14 @@ said=$(printf '%s\n' "$refused" | tr -d '\r' | tr '\n' ' ' | tr -s ' ')
 grep -qF 'release 1.0.0 of example has 1 plugin not approved on this machine' <<<"$said" ||
   fail "the first init ended 4 for another reason than one plugin not approved"
 # Of its text the content hash and the digest are read, one of each; the command below is this
-# script's own, and the printed line is never run.
+# script's own, and the printed line is never run. The text also shows a CI workflow that approves
+# with its own --digest, so the digest is read beside the content hash.
 hash=$(grep -oE -- '--content-hash t2:[0-9a-f]{64}' <<<"$said" | grep -oE 't2:[0-9a-f]{64}' || true)
 [ "$(printf '%s\n' "$hash" | grep -c .)" -eq 1 ] || fail "the first init names no one content hash"
-rows_digest=$(grep -oE -- '--digest sha256:[0-9a-f]{64}' <<<"$said" | grep -oE 'sha256:[0-9a-f]{64}' || true)
+rows_digest=$(grep -oE -- '--content-hash t2:[0-9a-f]{64} --digest sha256:[0-9a-f]{64}' <<<"$said" | grep -oE 'sha256:[0-9a-f]{64}' || true)
 [ "$(printf '%s\n' "$rows_digest" | grep -c .)" -eq 1 ] || fail "the first init names no one digest"
+[ -z "$(grep -oE -- '--digest sha256:[0-9a-f]{64}' <<<"$said" | grep -vxF -- "--digest $rows_digest")" ] ||
+  fail "the first init names a second digest"
 # What is compared is what gets approved: the release's plugins as the tag holds them in the
 # repository init reads from. They are two plain files, byte for byte the pinned bundle's, before they
 # are approved: no other bytes are approved than the pinned ones.

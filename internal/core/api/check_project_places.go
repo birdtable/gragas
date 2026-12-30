@@ -29,19 +29,33 @@ type placeFill struct {
 	book      model.Book
 	places    map[string]link.Place
 	waits     map[waitingBinding]bool
-	rows      []model.NotChecked
+	// placed are the placed files of the project by tool, and onlyHeld the
+	// bindings a place reaches only through them.
+	placed   map[string][]string
+	onlyHeld map[waitingBinding]bool
+	// bare is, by tool, the release's side with no place filled, of each tool
+	// whose config says which placed files it holds.
+	bare map[string]releaseSide
+	rows []model.NotChecked
 	// read reads a config by the tool's plugin, nil where none is read.
 	read audit.Entries
+	// imports reads the project's module, nil where nothing does.
+	imports func(string) (string, error)
+}
+
+// reads has a folder's import path said from the project's own module.
+func (f *placeFill) reads(imports func(string) (string, error)) {
+	f.imports, f.places = imports, link.Importing(f.places, imports)
 }
 
 // newPlaceFill holds what the pin names to the places of the book's release.
 func newPlaceFill(book model.Book, pinned map[string]any) (*placeFill, error) {
 	_, groups := examples(book.Vocabulary.Places)
-	places, err := link.Named(pinned, book.Vocabulary.Places, groups)
+	places, err := namedPlaces(pinned, book.Vocabulary.Places, groups)
 	if err != nil {
 		return nil, fmt.Errorf("the pin's places: %w", err)
 	}
-	return &placeFill{book: book, places: places, waits: map[waitingBinding]bool{}}, nil
+	return &placeFill{book: book, places: places, waits: map[waitingBinding]bool{}, onlyHeld: map[waitingBinding]bool{}, bare: map[string]releaseSide{}}, nil
 }
 
 // examples are each declared place's example by its id, and each set's group
@@ -124,7 +138,12 @@ func (f *placeFill) complete(ctx context.Context, tree port.Tree, held release.F
 	entries, placed := f.entries(f.chain, func(rule model.RuleID, bd model.Binding) bool {
 		return standsFor(rule, bd, m.Tool, bs) && servedAt(m.Targets, bd)
 	})
-	if m.Extends {
+	if m.Extends && f.saysHeld(m) {
+		f.heldOnly(m.Tool, entries)
+		// before the places complete side: a config that holds no placed file
+		// is compared with the release as it is without them
+		f.bare[m.Tool] = f.bareSide(ctx, tree, held, pl, side)
+	} else if m.Extends {
 		if placed {
 			f.unheldExtending(m.Tool, entries)
 		}

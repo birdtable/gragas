@@ -56,9 +56,10 @@ type planRun struct {
 	// ask is whether a person can answer: s.canAsk(), so not under --json,
 	// in CI or off a terminal.
 	ask bool
-	// name, what and confirmed are a step's that cannot be taken back: the
-	// thing it removes, what that is, and what --confirm gave (run.Plan).
-	name, what, confirmed string
+	// name, what and confirmed are a step's that is hard to take back: the
+	// thing it is about, what that is, and what --confirm gave; hard is why
+	// the name is asked for, "" for one that cannot be taken back (run.Plan).
+	name, what, confirmed, hard string
 }
 
 // plan runs pr's change through the form of internal/cli/run and returns the
@@ -94,7 +95,7 @@ func (s *session) plan(ctx context.Context, pr planRun) int {
 		Here: here, Line: s.line,
 		Path: pr.cmd.CommandPath(), Takes: pr.cmd.Flags().Lookup(strings.TrimPrefix(applyFlag, "--")) != nil,
 		Applying: err == nil && applying, OnlyAsked: fresh, Change: pr.change, Next: pr.next, Held: hidden, Ask: pr.ask,
-		Name: pr.name, What: pr.what, Confirmed: pr.confirmed, Mask: mask,
+		Name: pr.name, What: pr.what, Confirmed: pr.confirmed, Hard: pr.hard, Mask: mask,
 	})
 	// the answer holds no section of a plan
 	if named, ok := pr.change.(interface{ Weaker() []string }); ok {

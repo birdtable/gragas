@@ -24,6 +24,15 @@ func linksShown(m modelplugin.Tool) (resolveFrom string, install []string) {
 	return resolveFrom, install
 }
 
+// goModuleShown is what an approval shows of wiring.go_module, "" where the
+// plugin does not say that its tool needs a Go module.
+func goModuleShown(m modelplugin.Tool) string {
+	if !needsGoModule(m) {
+		return ""
+	}
+	return "needed, as the plugin says"
+}
+
 // installedShown is where the manifest says a project's package manager puts the
 // tool, a path each, nil for a manifest that does not say.
 func installedShown(m modelplugin.Tool) []string {
@@ -32,6 +41,15 @@ func installedShown(m modelplugin.Tool) []string {
 		paths = append(paths, modelplugin.Shown(p))
 	}
 	return paths
+}
+
+// shownOr is what a screen shows of a member a manifest may not hold, "" for
+// none.
+func shownOr(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return modelplugin.Shown(*s)
 }
 
 // runShown is the command of the tool's own that init prints for a hook, "" for none: the person approving reads it
@@ -50,6 +68,22 @@ func runAllShown(m modelplugin.Tool) string {
 		return ""
 	}
 	return filledShown(m.Tool, m.Wiring.RunLineAll)
+}
+
+// shownLineShown is the command that runs the tool with the second file as an
+// approval shows it, {shown} as written since no file is built yet.
+func shownLineShown(m modelplugin.Tool) string {
+	if m.Wiring == nil || m.Wiring.RunLineShown == nil {
+		return ""
+	}
+	text, err := modelplugin.FillLine(*m.Wiring.RunLineShown, map[string]string{
+		"tool": m.Tool, modelplugin.HoleShown: "{" + modelplugin.HoleShown + "}",
+		modelplugin.HoleBuild: "{" + modelplugin.HoleBuild + "}", modelplugin.HoleTable: "{" + modelplugin.HoleTable + "}",
+	})
+	if err != nil {
+		text = *m.Wiring.RunLineShown
+	}
+	return modelplugin.Shown(text)
 }
 
 // baselineShown is how the tool starts on old code, "" for what the manifest

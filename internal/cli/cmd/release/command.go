@@ -42,21 +42,36 @@ func New(s kit.Session) *cobra.Command {
 		Short: "Write the rulebook's release folder and print its fingerprint",
 		Long: `Plan the rulebook's release folder and state its fingerprint, the
 treesum of the folder: the one name for its bytes. The plan states the
-version, the changelog entry, the proof, each owner input with its
-digest, and the fingerprint the folder will have. --apply writes the
+version, the changelog entry, the proof, an overlay's chain, each owner
+input with its digest, and the fingerprint the folder will have. --apply writes the
 folder to <releases>/<version>/; a version written already is refused.
 
 The version is computed from the previous release, read from the
 folder it was written to (--previous), never from the repository's
 history. A first release takes the version the rulebook declares.
 
+An overlay is released over the parent it pins: its release says what
+the two make together, and is refused where they set one entry
+differently and no tightening or exclusion says which holds. Without
+--apply nothing is fetched, so a parent that was never fetched ends
+the run not ready.
+
 The folder holds rulebook.json and the rulebook's other files as it
 keeps them, changelog.json (every release so far), health.json,
+health-resolved.json for an overlay (the numbers over its parent),
 proof.json, the rule maps, the presets, the plugins'
 manifests and modules, the pairs, and the owner's inputs: the package
 file at its root, each built checker under checkers/<name>/ and the Go
 analyzers' source under checkers/go-analyzers/. No fingerprint file is
 written: the fingerprint is printed.
+
+A built checker is held to two things, and either refuses the release.
+Each file --checkers holds for it stands in checkers/<name>/ at the same
+path with the same bytes, and where that folder has a dist, each file of it
+is given. And every binding that names it is proven: proof.json holds a
+current cell that passes, which gragas prove --apply writes. A binding at
+severity off, of a retired rule or judged by a review asks for none. A row
+with from is held to neither, and nor is the row go-analyzers.
 
 release reads git's HEAD only where a row of checkers.jsonl names its
 tests, and writes nothing to git. gragas release tag <folder> then stores

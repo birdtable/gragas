@@ -13,6 +13,12 @@ const FeatureCacheVars = "cache-vars"
 // does not know the field would write the entry on.
 const FeatureOffEntries = "off-entries"
 
+// FeatureEntryChecker is the feature a manifest needs to be sent where the
+// checker code of an entry stands (PresetEntry.Checker): the engine sends the
+// member to no other plugin, and builds no entry that names a checker of the
+// rulebook's with one that does not need it.
+const FeatureEntryChecker = "entry-checker"
+
 // FeatureRefusalList says the engine reads refusals, every refusal of a build,
 // in a plugin's error: a plugin sends the list to no engine whose requests
 // lack it, and an engine that did not say it takes a list as a broken answer.
@@ -38,10 +44,25 @@ const FeaturePairTrees = "pair-trees"
 // the plugin at open.
 const FeatureInstalledAt = "installed-at"
 
+// FeatureInstalledLink is the feature a manifest needs to hold installed_link,
+// where the project's own link to the tool lies: an engine without it refuses
+// the plugin at open.
+const FeatureInstalledLink = "installed-link"
+
+// FeatureVersionEndsAt is the feature a manifest needs to hold version_ends_at,
+// the character a version ends at in a name of installed_at: an engine without
+// it refuses the plugin at open.
+const FeatureVersionEndsAt = "version-ends-at"
+
 // FeatureMembersAdd is the feature a manifest needs to hold members_add, the
 // options under whose object a member only adds: an engine without it refuses
 // the plugin at open.
 const FeatureMembersAdd = "members-add"
+
+// FeaturePlacedHeld is the feature a manifest needs to be sent placed, the
+// files gragas placed for its tool, and to answer held, those of them the
+// project's export holds: an engine without it refuses the plugin at open.
+const FeaturePlacedHeld = "placed-held"
 
 // FeatureNoProgram is the feature a manifest needs to hold no grant, as a
 // plugin that starts no program does: tool_versions then judges the installed
@@ -53,6 +74,11 @@ const FeatureNoProgram = "no-program"
 func (x Tool) NoProgram() bool {
 	return len(x.Programs) == 0 && slices.Contains(x.Needs, FeatureNoProgram)
 }
+
+// FeatureRootFile is the feature a manifest needs to hold root_file, the built
+// file a project may also have at its root: an engine without it refuses the
+// plugin at open.
+const FeatureRootFile = "root-file"
 
 // CacheVars is the cache_vars of the grant x holds, whichever its form; nil
 // for a grant that gives none, or a Program that holds no form.
@@ -82,10 +108,24 @@ const FeatureEntryExcept = "entry-except"
 // quotes in a run line or in the line that records.
 const FeatureQuotedGlob = "quoted-glob"
 
+// FeatureConfigAtRepository is the feature a manifest needs to hold
+// config.at_repository, that the tool takes its config from the root of the
+// repository too: an engine without it refuses the plugin.
+const FeatureConfigAtRepository = "config-at-repository"
+
 // FeatureJudges is the feature a manifest needs to hold wiring.judges, the
 // files its run line collects by itself: an engine without it refuses the
 // plugin.
 const FeatureJudges = "judges"
+
+// FeatureGoModule is the feature a manifest needs to hold wiring.go_module,
+// that its tool needs a Go module: an engine without it refuses the plugin.
+const FeatureGoModule = "go-module"
+
+// FeatureRunLineShown is the feature a manifest needs to hold
+// wiring.run_line_shown, the line that runs its tool with the file of the role
+// shown: an engine without it refuses the plugin.
+const FeatureRunLineShown = "run-line-shown"
 
 // FeatureReadNames is the feature a manifest needs for a read step of its plan
 // to ask for the names of tracked files alone, with no content.

@@ -224,6 +224,9 @@ func before(r model.ExplainedRule) []model.Block {
 	if r.Asked != "" && r.Asked != string(r.Rule) {
 		out = append(out, model.Note{Text: fmt.Sprintf("%s is now %s", r.Asked, r.Rule)})
 	}
+	if r.NoTool != "" {
+		out = append(out, model.Note{Text: "no tool can judge it: " + r.NoTool})
+	}
 	if r.Demoted != "" {
 		out = append(out, model.Note{Text: "demoted to proposed: " + r.Demoted})
 	}

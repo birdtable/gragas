@@ -155,6 +155,12 @@
           "usage": "The same code made right, for a rule with no pair"
         },
         {
+          "name": "no-tool",
+          "type": "string",
+          "default": "",
+          "usage": "Why no tool can judge the rule, at --rung 6 alone"
+        },
+        {
           "name": "option",
           "type": "stringArray",
           "default": "[]",
@@ -1013,7 +1019,7 @@
           "name": "layer",
           "type": "string",
           "default": "core",
-          "usage": "The slug of the first layer"
+          "usage": "The slug of the layer a new part lies in"
         },
         {
           "name": "licence",
@@ -2270,6 +2276,12 @@
           "usage": "The concern, as part.concern"
         },
         {
+          "name": "layer",
+          "type": "string",
+          "default": "",
+          "usage": "The slug of the layer a new part lies in"
+        },
+        {
           "name": "source",
           "type": "stringArray",
           "default": "[]",
@@ -2579,6 +2591,71 @@
         }
       ],
       "json_kind": "status"
+    },
+    {
+      "path": "gragas switch",
+      "state": "built",
+      "positionals": "\u003crulebook\u003e \u003cversion\u003e",
+      "context": "project",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "confirm",
+          "type": "string",
+          "default": "",
+          "usage": "The name of the rulebook the project moves to, again"
+        },
+        {
+          "name": "content-hash",
+          "type": "string",
+          "default": "",
+          "usage": "The hash the release's tree must have, t2:\u003c64 hex digits\u003e"
+        },
+        {
+          "name": "publisher",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A publisher whose checks the project takes, as the plan names it (repeat for more)"
+        },
+        {
+          "name": "source",
+          "type": "string",
+          "default": "",
+          "usage": "Where the rulebook's releases are read from: a git address or a versions folder"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
     },
     {
       "path": "gragas tags",

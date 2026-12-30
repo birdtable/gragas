@@ -29,7 +29,7 @@ func sayUnadded(tree port.Tree, l project.Loaded, start string, tracked audit.Tr
 		return
 	}
 	files, tools := unadded(tree, l, tracked)
-	folders, hidden := addPlaced(l.Root, model.Root(start), files, func(s string) string { return textSaid(names, s) })
+	folders, hidden := addPlaced(l.Root, model.Root(start), files, func(s string) string { return textSaid(names, s) }, func(string) bool { return false })
 	// every file is of the one project, so of its one folder
 	folder := ""
 	if !hidden && len(folders) == 1 {

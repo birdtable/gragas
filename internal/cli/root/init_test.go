@@ -22,9 +22,19 @@ func initProcess(t *testing.T, files map[string]string, args ...string) *journal
 	t.Helper()
 	j := newJournal(t, files, append([]string{"init"}, args...)...)
 	j.sc.out.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/history.schema.json")
-	j.sc.out.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}})
+	j.sc.out.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}, Bases: noBaseRef()})
 	j.p.History = func(string) (port.History, error) { return j.p.World.History, nil }
 	return j
+}
+
+// noBaseRef are seeded merge bases that say that no ref init looks for a base
+// by has a commit in common with HEAD.
+func noBaseRef() map[[2]string]string {
+	out := map[[2]string]string{}
+	for _, ref := range []string{"origin/HEAD", "origin/main", "origin/master", "main", "master"} {
+		out[[2]string{ref, "HEAD"}] = ""
+	}
+	return out
 }
 
 func (j *journalProcess) has(p string) bool {

@@ -127,11 +127,8 @@ func deriveInto(b *model.Bundle, d Derivation) {
 func healthNumbers(h Health) []model.BundleNumber {
 	var out []model.BundleNumber
 	for _, s := range h.Sets {
-		if s.Label != HealthLabel {
-			continue
-		}
-		for _, n := range s.Numbers {
-			out = append(out, model.BundleNumber{Name: n.Name, Value: n.Value, Reason: n.Reason})
+		if s.Label == HealthLabel {
+			out = append(out, s.Published()...)
 		}
 	}
 	return out

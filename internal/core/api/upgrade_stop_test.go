@@ -187,7 +187,7 @@ func TestARefusedStopSaysNoLoginFromBeneath(t *testing.T) {
 	}
 	cause := refusedListing{beneath}
 	stop := refusedOver(cause, advise("mend it"), "the release is refused")
-	got := upgradePlanError(saidStop(nil, "", nil, stop))
+	got := upgradePlanError(saidStop(nil, "", nil, "gragas upgrade", stop))
 	ref, ok := AsRefusal(got)
 	if _, held := errors.AsType[refusedListing](got); !ok || !held {
 		t.Fatalf("%v, want the stop, with the refusal beneath", got)
@@ -220,7 +220,7 @@ func TestAnUpgradesLineThatLosesAWordGivesHelp(t *testing.T) {
 				"refused":   &apply.RefusedError{Reason: "no", Hint: c[0], Advice: prose},
 				"not ready": &apply.NotReadyError{Reason: "no", Hint: c[0], Advice: prose},
 			} {
-				ref, ends, err := upgradeEnding(saidStop(nil, "", names, stop))
+				ref, ends, err := upgradeEnding(saidStop(nil, "", names, "gragas upgrade", stop))
 				if err != nil || !ends {
 					t.Fatalf("%s: %v, want a stop", kind, err)
 				}

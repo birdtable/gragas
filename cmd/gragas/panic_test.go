@@ -57,7 +57,7 @@ func TestAPanicUnderTheRealDrawIsEndedByTheRoot(t *testing.T) {
 			Args: []string{"journal", "list"}, Stdout: &out, Config: cfg, Runs: hostfs.Runs{}, TOML: toml.Reader{}, World: w,
 			Contract: jsonschema.Embedded(w.Assets, contractSchemas),
 			Readers:  coreapi.LoadReaders(w.Assets), Tiers: coreapi.LoadTiers(w.Assets),
-			Diagnostics: d, Draw: errorsInto(o.Execute, &raw),
+			Diagnostics: d, Draw: errorsInto(o.Execute, &raw), Flags: o.AddFlags,
 		})
 
 		if code != exit.Failed {

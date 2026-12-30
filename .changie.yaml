@@ -5,16 +5,18 @@ changelogPath: CHANGELOG.md
 versionExt: md
 versionFormat: '## {{.Version}} - {{.Time.Format "2006-01-02"}}'
 kindFormat: '### {{.Kind}}'
-changeFormat: '* {{.Body}}'
+changeFormat: '- {{.Body}}'
+# Before 1.0, Changed and Removed raise the minor. They go back to auto: major once the maintainers have released
+# 1.0.0 (docs/checks.md, Releases).
 kinds:
     - label: Added
       auto: minor
     - label: Changed
-      auto: major
+      auto: minor
     - label: Deprecated
       auto: minor
     - label: Removed
-      auto: major
+      auto: minor
     - label: Fixed
       auto: patch
     - label: Security
@@ -23,4 +25,6 @@ newlines:
     afterChangelogHeader: 1
     beforeChangelogVersion: 1
     endOfVersion: 1
+    beforeKind: 1
+    afterKind: 1
 envPrefix: CHANGIE_

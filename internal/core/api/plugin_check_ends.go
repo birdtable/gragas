@@ -1,12 +1,15 @@
 package coreapi
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // nearby is the bound itself and the versions one patch (or, at patch 0, one
@@ -64,4 +67,16 @@ func rangeEnds(spec string) (served, outside []string, err error) {
 		}
 	}
 	return served, outside, nil
+}
+
+// refusesModule is whether err is the host's refusal of a module.
+func refusesModule(err error) bool {
+	return errors.Is(err, port.ErrModule) || overTimeCompiling(err)
+}
+
+// overTimeCompiling is whether err is a module whose compile went past its
+// deadline: the host refused it as it refuses any module it could not open.
+func overTimeCompiling(err error) bool {
+	limit, is := errors.AsType[*plugin.LimitError](err)
+	return is && limit.Compiling != nil
 }

@@ -45,6 +45,7 @@ func TestTheRecordedAnswersOfTheServedPluginsAreTaken(t *testing.T) {
 			`tsconfig.json: "./.gragas/presets/tsc/tsconfig.json"`,
 			`apps/web/tsconfig.json: "../../.gragas/presets/tsc/apps/web/tsconfig.json"`,
 		}},
+		{"golangci-lint", tool("golangci-lint", []string{".golangci.yml", "shown.yml"}), root, nil},
 		{"ast-grep", tool("ast-grep", []string{"rules.yml", "shown.json"}), root, []string{`sgconfig.yml: ".gragas/presets/ast-grep"`}},
 		{"markdownlint-cli2", tool("markdownlint-cli2", []string{"shared.markdownlint.jsonc", "shown.json"}), root, []string{
 			`.markdownlint.jsonc: ".gragas/presets/markdownlint-cli2/shared.markdownlint.jsonc"`,

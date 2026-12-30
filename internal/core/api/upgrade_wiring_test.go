@@ -171,7 +171,7 @@ func builtOther(t *testing.T, was, now func(files map[string]string), held, off,
 	}
 	answer := plugin.BuiltFile{Path: "other.conf", Role: plugin.RoleBuilt, Text: placedText}
 	if off {
-		u.files[pinFile] = strings.Replace(u.files[pinFile], `"tags"`, `"skip": [{"rule": "std.errors.2"}], "tags"`, 1)
+		u.files[pinFile] = strings.Replace(u.files[pinFile], `"tags"`, `"skip": [{"rule": "std.errors.2","reason":"r"}], "tags"`, 1)
 		answer = plugin.BuiltFile{Path: "shown.json", Role: plugin.RoleShown, Text: "{}\n"}
 	}
 	u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {

@@ -108,7 +108,8 @@ func resolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Bo
 	}
 	rel, err := parentBundle(ctx, p, rs, book)
 	// a pin whose hash is in no form stays refused as it is
-	if unnamed && pin.formRefused("") == nil && notThere(err) {
+	// and a name in no form a source has is one the cache holds nothing under
+	if unnamed && pin.formRefused("") == nil && (notThere(err) || errors.Is(err, port.ErrSourceForm)) {
 		other := ""
 		if !errors.Is(err, port.ErrNotFetched) {
 			other = "the releases cache holds it under another fingerprint than the pin's, and "

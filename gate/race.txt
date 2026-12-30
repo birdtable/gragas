@@ -26,6 +26,7 @@ internal/cli/cmd/rule
 internal/cli/cmd/schema
 internal/cli/cmd/source
 internal/cli/cmd/status
+internal/cli/cmd/switch
 internal/cli/cmd/tags
 internal/cli/cmd/tools
 internal/cli/cmd/upgrade

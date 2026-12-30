@@ -207,6 +207,9 @@ func ruleBlocks(t *model.RuleText) []model.Block {
 		return nil
 	}
 	out := []model.Block{model.Heading{Text: string(t.Rule) + " (" + t.Status + ")"}, model.List{Items: lines(t.Statement)}}
+	if t.NoTool != "" {
+		out = append(out, model.Note{Text: "no tool can judge it: " + t.NoTool})
+	}
 	if r := t.Reasoning; r != nil {
 		var why []string
 		if r.Definition != "" {

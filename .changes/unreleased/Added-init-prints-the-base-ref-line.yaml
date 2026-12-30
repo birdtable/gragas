@@ -1,0 +1,10 @@
+kind: Added
+body: >-
+  In a project with no CI file, `gragas init` prints the line that names the base
+  ref for the shell that runs `gragas check`, such as
+  `export GRAGAS_BASE_REF=origin/main`. The first check of a new project ends done,
+  exit 0, where it can read a base ref and nothing else ends the run; without one it
+  is not ready, exit 4, where no file names a linter's placed config yet, and its
+  row says the same step. Where `gragas init` finds no such branch it says so. The
+  `base-ref` setting keeps the ref for every project of yours.
+time: 2026-12-30T17:45:00Z

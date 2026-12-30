@@ -87,6 +87,36 @@ func TestARuleThatSharesAKeyWithOneThatWaitsReachesTheBuild(t *testing.T) {
 	}
 }
 
+// TestAChangedGroupOfAWholeSetChangesWhatIsBuilt: the build is given the whole
+// set as the pin names it, so a placed file made before a group changed differs
+// from the build.
+//
+// Risk: a project drops a layer and the placed file still passes.
+func TestAChangedGroupOfAWholeSetChangesWhatIsBuilt(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Vocabulary: model.Vocabulary{Places: []model.Place{{ID: "layers", Shape: "sets"}}}, Rules: []model.Rule{
+		{ID: "go.a.1", Status: model.Active, Bindings: []model.Binding{{Tool: "golangci-lint", Target: model.TargetType(plugin.TargetSource), Key: "depguard",
+			Severity: model.SeverityError, Options: map[string]any{"layers": nil}, Fills: map[string]any{"/layers": "layers"}}}},
+	}}
+	// the example's groups are the ones the set has
+	book.Vocabulary.Places[0].Example = `{"core":["c/**"],"domain":["d/**"]}`
+	core, domain := []any{"core/**"}, []any{"model/**"}
+	for name, c := range map[string]struct {
+		groups map[string]any
+		want   string
+	}{
+		"both":      {map[string]any{"core": core, "domain": domain}, "map[core:[core/**] domain:[model/**]]"},
+		"one added": {map[string]any{"core": core}, "map[core:[core/**]]"},
+		"changed":   {map[string]any{"core": []any{"lib/**"}, "domain": domain}, "map[core:[lib/**] domain:[model/**]]"},
+	} {
+		built, err := completedEntries(context.Background(), depguardAdds{}, "", book, map[string]any{"layers": c.groups},
+			plugin.Tool{Tool: "golangci-lint", Targets: []plugin.Target{plugin.TargetSource}})
+		if err != nil || len(built) != 1 || fmt.Sprint(built[0].Binding.Options["layers"]) != c.want {
+			t.Errorf("%s: the build is given %+v, %v; want %s", name, built, err, c.want)
+		}
+	}
+}
+
 // Two rules with no place share a key, each with a member of its own; a third
 // rule, of another key, has its place named. check's release side has to hold
 // what the project's build holds.

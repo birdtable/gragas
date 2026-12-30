@@ -157,13 +157,16 @@ func RecordedJudges() []RecordedJudge {
 	all = append(all, mustJudges()...)
 	all = append(all, liveJudges()...)
 	all = append(all, daemonJudges()...)
+	all = append(all, serviceJudges()...)
+	all = append(all, engineJudges()...)
 	all = append(all, shownJudges()...)
 	all = append(all, faultJudges()...)
 	all = append(all, answerJudges()...)
 	all = append(all, plantedJudges()...)
 	all = append(all, refusedJudges()...)
-	all = append(all, landJudges()...)
-	all = append(all, slices.Concat(workJudges(), provenJudges(), landedJudges())...)
+	all = append(all, slices.Concat(landJudges(), workJudges(), provenJudges(), landedJudges())...)
+	all = append(all, slices.Concat(changedJudges(), measuredJudges(), corpusJudges())...)
+	all = append(all, slices.Concat(ownJudges(), boundJudges())...)
 	for _, j := range stepJudges() {
 		all = append(all, RecordedJudge{Name: j.name})
 	}

@@ -1157,6 +1157,8 @@ type EntriesRequest struct {
 	ConfigPath *string  `json:"config_path"`
 	Have       []Result `json:"have"`
 	Target     Target   `json:"target"`
+	// Placed is the files gragas placed for the tool, each written as config[].path is, in the order of the lock's list, which is by path. With the feature placed-held: a plugin without it is not sent the member. Left out where gragas placed none.
+	Placed []string `json:"placed"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -1173,6 +1175,9 @@ func (x EntriesRequest) ToCanon() canon.Value {
 	}
 	o["have"] = listOf(x.Have, func(x0 Result) canon.Value { return x0.ToCanon() })
 	o["target"] = canon.String(x.Target)
+	if x.Placed != nil {
+		o["placed"] = listOf(x.Placed, func(x0 string) canon.Value { return canon.String(x0) })
+	}
 	return o
 }
 
@@ -1268,6 +1273,26 @@ func (x *EntriesRequest) read(v canon.Value, p string) error {
 			return fault(pointer(p, "target"), "is not one of source, config, migration, container, workflow, iac, api-spec, prose, commit, telemetry-registry, dependency, package")
 		}
 		x.Target = Target(s1)
+	}
+	{
+		m, ok := o["placed"]
+		if ok {
+			a1, err := array(m, pointer(p, "placed"), 1, 1024)
+			if err != nil {
+				return err
+			}
+			x.Placed = make([]string, len(a1))
+			for i1, e1 := range a1 {
+				s2, err := text(e1, index(pointer(p, "placed"), i1), 1, 4096, nil)
+				if err != nil {
+					return err
+				}
+				x.Placed[i1] = s2
+			}
+			if err := distinct(x.Placed, pointer(p, "placed")); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }
@@ -1555,13 +1580,18 @@ func (x *Entry) read(v canon.Value, p string) error {
 
 // EntriesResponse is a message or part of one of plugin contract 2.
 type EntriesResponse struct {
-	Entries []Entry `json:"entries"`
+	// Held is the paths of placed that the project's own export holds, as read in this call and never a copy of placed, each as it was sent and in the order the export holds them. Only from a plugin with the feature placed-held, to a request with placed; any other answer that holds it is refused.
+	Held    []string `json:"held"`
+	Entries []Entry  `json:"entries"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
 // left out.
 func (x EntriesResponse) ToCanon() canon.Value {
 	o := canon.Object{}
+	if x.Held != nil {
+		o["held"] = listOf(x.Held, func(x0 string) canon.Value { return canon.String(x0) })
+	}
 	o["entries"] = listOf(x.Entries, func(x0 Entry) canon.Value { return x0.ToCanon() })
 	return o
 }
@@ -1578,8 +1608,28 @@ func (x *EntriesResponse) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "entries"); err != nil {
+	if err := known(o, p, "held", "entries"); err != nil {
 		return err
+	}
+	{
+		m, ok := o["held"]
+		if ok {
+			a1, err := array(m, pointer(p, "held"), 0, 1024)
+			if err != nil {
+				return err
+			}
+			x.Held = make([]string, len(a1))
+			for i1, e1 := range a1 {
+				s2, err := text(e1, index(pointer(p, "held"), i1), 1, 4096, nil)
+				if err != nil {
+					return err
+				}
+				x.Held[i1] = s2
+			}
+			if err := distinct(x.Held, pointer(p, "held")); err != nil {
+				return err
+			}
+		}
 	}
 	{
 		m, ok := o["entries"]
@@ -2539,6 +2589,63 @@ func (x *Response) read(v canon.Value, p string) error {
 	return nil
 }
 
+// PresetChecker is where the code of the entry's rules is, of a rule no package of the tool's holds; sent only to a plugin whose manifest needs entry-checker. The import a plugin makes of it stays inside that package.
+type PresetChecker struct {
+	// Package is the package's name under node_modules; no step is node_modules.
+	Package string `json:"package"`
+	// Folder is the checker's folder in the package; no step is . or .., or node_modules in any letter case.
+	Folder string `json:"folder"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x PresetChecker) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["package"] = canon.String(x.Package)
+	o["folder"] = canon.String(x.Folder)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *PresetChecker) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *PresetChecker) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "package", "folder"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["package"]
+		if !ok {
+			return fault(p, "has no member package")
+		}
+		s1, err := text(m, pointer(p, "package"), 0, 214, pattern1)
+		if err != nil {
+			return err
+		}
+		x.Package = s1
+	}
+	{
+		m, ok := o["folder"]
+		if !ok {
+			return fault(p, "has no member folder")
+		}
+		s1, err := text(m, pointer(p, "folder"), 0, 1024, pattern2)
+		if err != nil {
+			return err
+		}
+		x.Folder = s1
+	}
+	return nil
+}
+
 // PresetEntry is a message or part of one of plugin contract 2.
 type PresetEntry struct {
 	Key      string    `json:"key"`
@@ -2548,8 +2655,10 @@ type PresetEntry struct {
 	Off     *bool       `json:"off"`
 	Value   canon.Value `json:"value"`
 	Options canon.Value `json:"options"`
-	Trial   bool        `json:"trial"`
-	Rules   []string    `json:"rules"`
+	// Checker is where the code of the entry's rules is, of a rule no package of the tool's holds; sent only to a plugin whose manifest needs entry-checker. The import a plugin makes of it stays inside that package.
+	Checker *PresetChecker `json:"checker"`
+	Trial   bool           `json:"trial"`
+	Rules   []string       `json:"rules"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -2569,6 +2678,9 @@ func (x PresetEntry) ToCanon() canon.Value {
 	}
 	if x.Options != nil {
 		o["options"] = x.Options
+	}
+	if x.Checker != nil {
+		o["checker"] = (*x.Checker).ToCanon()
 	}
 	o["trial"] = canon.Bool(x.Trial)
 	o["rules"] = listOf(x.Rules, func(x0 string) canon.Value { return canon.String(x0) })
@@ -2652,6 +2764,16 @@ func (x *PresetEntry) read(v canon.Value, p string) error {
 		}
 	}
 	{
+		m, ok := o["checker"]
+		if ok {
+			var s PresetChecker
+			if err := s.read(m, pointer(p, "checker")); err != nil {
+				return err
+			}
+			x.Checker = &s
+		}
+	}
+	{
 		m, ok := o["trial"]
 		if !ok {
 			return fault(p, "has no member trial")
@@ -2683,6 +2805,63 @@ func (x *PresetEntry) read(v canon.Value, p string) error {
 	return nil
 }
 
+// BuildChecker is where the code of the entry's rules is, of a rule no package of the tool's holds; sent only to a plugin whose manifest needs entry-checker. The import a plugin makes of it stays inside that package.
+type BuildChecker struct {
+	// Package is the package's name under node_modules; no step is node_modules.
+	Package string `json:"package"`
+	// Folder is the checker's folder in the package; no step is . or .., or node_modules in any letter case.
+	Folder string `json:"folder"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x BuildChecker) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["package"] = canon.String(x.Package)
+	o["folder"] = canon.String(x.Folder)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *BuildChecker) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *BuildChecker) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "package", "folder"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["package"]
+		if !ok {
+			return fault(p, "has no member package")
+		}
+		s1, err := text(m, pointer(p, "package"), 0, 214, pattern1)
+		if err != nil {
+			return err
+		}
+		x.Package = s1
+	}
+	{
+		m, ok := o["folder"]
+		if !ok {
+			return fault(p, "has no member folder")
+		}
+		s1, err := text(m, pointer(p, "folder"), 0, 1024, pattern2)
+		if err != nil {
+			return err
+		}
+		x.Folder = s1
+	}
+	return nil
+}
+
 // BuildEntry is a message or part of one of plugin contract 2.
 type BuildEntry struct {
 	Key      string    `json:"key"`
@@ -2692,8 +2871,10 @@ type BuildEntry struct {
 	Off     *bool       `json:"off"`
 	Value   canon.Value `json:"value"`
 	Options canon.Value `json:"options"`
-	Trial   bool        `json:"trial"`
-	Rules   []string    `json:"rules"`
+	// Checker is where the code of the entry's rules is, of a rule no package of the tool's holds; sent only to a plugin whose manifest needs entry-checker. The import a plugin makes of it stays inside that package.
+	Checker *BuildChecker `json:"checker"`
+	Trial   bool          `json:"trial"`
+	Rules   []string      `json:"rules"`
 	// Files is the globs, from the repository's root, of the files the entry's rules hold in.
 	Files []string `json:"files"`
 	// Exempt is the globs, from the repository's root, of the files left out of them.
@@ -2717,6 +2898,9 @@ func (x BuildEntry) ToCanon() canon.Value {
 	}
 	if x.Options != nil {
 		o["options"] = x.Options
+	}
+	if x.Checker != nil {
+		o["checker"] = (*x.Checker).ToCanon()
 	}
 	o["trial"] = canon.Bool(x.Trial)
 	o["rules"] = listOf(x.Rules, func(x0 string) canon.Value { return canon.String(x0) })
@@ -2799,6 +2983,16 @@ func (x *BuildEntry) read(v canon.Value, p string) error {
 		m, ok := o["options"]
 		if ok {
 			x.Options = m
+		}
+	}
+	{
+		m, ok := o["checker"]
+		if ok {
+			var s BuildChecker
+			if err := s.read(m, pointer(p, "checker")); err != nil {
+				return err
+			}
+			x.Checker = &s
 		}
 	}
 	{

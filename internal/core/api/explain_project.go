@@ -229,7 +229,7 @@ func (r *projectRead) preset(ctx context.Context) ([]model.PresetEntry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open the project to read: %w", err)
 	}
-	units, _, _, err := projectUnits(ctx, r.p, repo, r.l, r.ask, r.idx.Implies)
+	units, _, _, err := takenUnits(ctx, r.p, repo, r.l, r.ask, r.idx.Implies)
 	if err != nil {
 		return nil, fmt.Errorf("read the project's packages: %w", err)
 	}

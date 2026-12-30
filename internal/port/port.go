@@ -457,8 +457,8 @@ type Steps interface {
 }
 
 // Writer replaces files inside a root, and removes one, where no run of the
-// file journal is wanted: a cache, a release folder, a contract's files. A
-// root's files a command changes are written through the FileJournal.
+// file journal is wanted: a cache or a release folder. A root's
+// files a command changes are written through the FileJournal.
 type Writer interface {
 	// Replace makes the file at path, slash-separated and relative to root,
 	// hold data, making its folder when it is missing. A reader sees the old

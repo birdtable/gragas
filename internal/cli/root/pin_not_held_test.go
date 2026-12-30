@@ -32,6 +32,7 @@ func TestEveryCommandRefusesAMemberThePinDoesNotHold(t *testing.T) {
 		"init --apply":  {"init", "--kind", "project", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply"},
 		"init --places": {"init", "--kind", "project", "--places", "places.json", "--apply"},
 		"upgrade":       {"upgrade", "--apply"},
+		"switch":        {"switch", "globex", "2.0.0", "--source", globexFrom, "--content-hash", "t2:" + strings.Repeat("0", 64), "--confirm", "globex", "--apply"},
 		"check":         {"check"},
 		"status":        {"status"},
 	}

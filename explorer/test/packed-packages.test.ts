@@ -28,6 +28,11 @@ import { promisify } from "node:util";
 import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as z from "zod";
+import {
+  CURRENT_MAJOR,
+  CURRENT_MINOR,
+} from "../packages/contract/src/version.gen.ts";
+import { unpack } from "../scripts/npm-registry.ts";
 import { pnpmEnv } from "../scripts/pnpm-env.ts";
 import { readUstar } from "../scripts/ustar.ts";
 
@@ -451,6 +456,47 @@ describe("what the packed packages owe others", () => {
         optional: true,
       });
     }
+  });
+});
+
+// The release's own two steps, as its workflow runs them, in the copy. While all
+// four are private the publish step publishes nothing, so no registry is asked.
+describe("a dry run of the release over the packed archives", () => {
+  it("packs the four at a tag and publishes none while they are private", async () => {
+    const book = join("internal", "model", "book.go");
+    mkdirSync(join(scratch, "internal", "model"), { recursive: true });
+    cpSync(join(explorer, "..", book), join(scratch, book));
+    const out = join(scratch, "release");
+    const env = {
+      ...pnpmEnv(explorer),
+      pnpm_config_offline: "true",
+      pnpm_config_verify_deps_before_run: "false",
+    };
+    const script = (name: string): string => join(workspace, "scripts", name);
+    // Nothing listens here, so no run of this test asks the public registry.
+    const nowhere = ["--registry", "http://127.0.0.1:9"];
+    await run(
+      process.execPath,
+      [script("npm-pack.ts"), "--tag", "v1.2.3", "--out", out, ...nowhere],
+      { env },
+    );
+    expect(readdirSync(out).sort()).toEqual([
+      `gragas-contract-${CURRENT_MAJOR}.${CURRENT_MINOR}.0.tgz`,
+      "gragas-element-1.2.3.tgz",
+      "gragas-plugin-docs-1.2.3.tgz",
+      "gragas-plugin-portal-1.2.3.tgz",
+    ]);
+    // The release's archive holds the files the lists above name, no other.
+    const staged = unpack(readFileSync(join(out, "gragas-element-1.2.3.tgz")));
+    expect(offList(staged.keys(), lists.element)).toEqual([]);
+    const done = await run(process.execPath, [
+      script("npm-publish.ts"),
+      "--in",
+      out,
+      "--dry-run",
+      ...nowhere,
+    ]);
+    expect(done.stdout).toContain("nothing is published");
   });
 });
 

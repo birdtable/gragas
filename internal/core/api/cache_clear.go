@@ -82,13 +82,22 @@ func forgettable(runs []model.FileRun, now, keepSeconds int64) (old []string, ke
 
 // forgetOld forgets the runs the plan names, and answers how many it did. A
 // journal that cannot be read whole forgets none; a run it cannot forget ends
-// the sweep there.
+// the sweep there. A clear stopped inside a removal may leave the bytes of a
+// run the journal lists no more: a Forget removes them with its own run's, and
+// where there is no run to forget, one of no run removes them. A journal that
+// is held then, as a read holds it, leaves them to the next clear.
 func forgetOld(ports port.Ports, root model.Root, keepSeconds int64) (int, error) {
 	runs, err := ports.FileJournal.Runs(root)
 	if err != nil {
 		return 0, err
 	}
 	old, _, _ := forgettable(runs, ports.Clock.Now().Unix(), keepSeconds)
+	if len(old) == 0 {
+		if err := ports.FileJournal.Forget(root, ""); !errors.Is(err, port.ErrHeld) {
+			return 0, err
+		}
+		return 0, nil
+	}
 	for n, id := range old {
 		if err := ports.FileJournal.Forget(root, id); err != nil {
 			return n, fmt.Errorf("run %s: %w", id, err)

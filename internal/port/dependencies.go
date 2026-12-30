@@ -20,6 +20,13 @@ type Dependencies interface {
 	// error that names the file; it is never skipped, and no rows come with
 	// it. The rows are the caller's to change.
 	Read(root model.Root, path string) ([]model.Dependency, error)
+	// Module answers the module the manifest at path says it is, as an import
+	// of its packages is written: "" and no error for a missing manifest, for
+	// a path that is not the adapter's manifest, and for an ecosystem with no
+	// such name. A manifest that must name one and names none is an error, as
+	// is one Read refuses to read.
+	Module(root model.Root, path string) (string, error)
+
 	// Requires answers what the manifest of those bytes requires, whichever
 	// tree or commit they are from: path is what it is called, and nothing at
 	// it is opened. It is false, with no error, for a path that is no manifest

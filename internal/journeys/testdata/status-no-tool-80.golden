@@ -1,0 +1,21 @@
+  held by a tool: 1
+  held in part: 0
+  a reader judges: 2 (no tool can: 1, no check yet: 1)
+  open: 0
+  required rules: 3, of which 0 can fail the project and 3 can't
+a required rule can't fail it for  rules
+no check                           0
+only warns                         0
+no plugin                          0
+not proven                         1
+reader, no tool can                1
+reader, no check yet               1
+no tool can judge  why
+go.errors.2        only a person can say whether a name is apt
+
+Not checked
+  archived: not checked on this machine: no later release of the rulebook is
+  read here
+  proofs: the release holds none, so no rule's standing is read from a proof
+
+  done       3 rules apply, 0 warnings, 2 not checked

@@ -14,7 +14,7 @@ import (
 // bytes (spec S71): no exception moves to another rule without its person.
 func TestASkipOfAReplacedRuleLeavesItsSuccessorIn(t *testing.T) {
 	t.Parallel()
-	const line = `{"rule": "std.errors.3"}`
+	const line = `{"rule": "std.errors.3","reason":"r"}`
 	u := upMovedWith(t, line)
 	_, said := upSaid(t, u)
 	if !slices.ContainsFunc(said[project.UpgradeRekeyed], func(s string) bool {

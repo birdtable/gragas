@@ -47,15 +47,13 @@ func (line WeakLine) openFolders(rule model.RuleID, skips []model.Skip, today st
 
 // Kept are the skips that keep line: one for each open rule, over the folders
 // still open for it, so that a folder kept to a day keeps its day. until is the last day, "" for good, which asks
-// neither a day nor an owner and takes a reason or none. A field waive would
+// a reason and neither a day nor an owner. A field waive would
 // refuse is refused in waive's own words, as a *WaiveRefused.
 func (line WeakLine) Kept(skips []model.Skip, until, reason, owner, today string) ([]model.Skip, error) {
 	if until == "" {
 		owner = ""
-		if reason != "" {
-			if err := SkipField(SkipReason, reason, today); err != nil {
-				return nil, err
-			}
+		if err := SkipField(SkipReason, reason, today); err != nil {
+			return nil, err
 		}
 	} else if err := WaiveFields(model.WaiveRule{Rule: "-", Path: ".", Reason: reason, Owner: owner, Expiry: until}, today); err != nil {
 		return nil, err

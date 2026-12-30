@@ -6,11 +6,11 @@ as-of: 2026-12-22
 
 # Overlays and imports
 
-A rulebook can build on another in two ways: it extends one parent, or it imports parts of others. Both are written in `rulebook.yaml`, under `extends` and `imports`, whose fields are on [identity](identity.md) and in [identity.schema.json](../../internal/host/assets/format/schema/v3/identity.schema.json). [The base fixture's identity](../../internal/host/assets/fixture/base/rulebook.json) does both: it extends `fixture-parent` at 0.9.0 and imports the part `ui` of `fixture-other` at 0.3.0, the rulebook whose identity is in [the other fixture](../../internal/host/assets/fixture/other/rulebook.json).
+A rulebook can build on another in two ways: it extends one parent, or it imports parts of others. Both are written in `rulebook.json`, under `extends` and `imports`, whose fields are on [identity](identity.md) and in [identity.schema.json](../../internal/host/assets/format/schema/v3/identity.schema.json). [The base fixture's identity](../../internal/host/assets/fixture/base/rulebook.json) does both: it extends `fixture-parent` at 0.9.0 and imports the part `ui` of `fixture-other` at 0.3.0, the rulebook whose identity is in [the other fixture](../../internal/host/assets/fixture/other/rulebook.json).
 
 ## The pins
 
-- A parent's or an import's pin, in `rulebook.yaml`, names a `rulebook` and a `version`. Its `content_hash` is the hash of that release, which the schema does not require, and `source` says where to fetch it from.
+- A parent's or an import's pin, in `rulebook.json`, names an `other_rulebook` and a `version`. Its `content_hash` is the hash of that release, which the schema does not require, and `source` says where to fetch it from.
 - `gragas init` refuses a `kind` of `overlay` with no parent, version and content hash. The schema alone does not ask for them.
 - A pinned release that was not fetched is named in a notice with what was not checked against it. One that does not match its pin is refused, and that is a finding.
 - The fixture holds no release of `fixture-parent`, so the rules below that need the parent are not checked on it.

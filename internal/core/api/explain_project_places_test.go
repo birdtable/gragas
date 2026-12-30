@@ -106,6 +106,7 @@ func placedWorldOf(t *testing.T, config string, places map[string]any, more map[
 	e.ask.Readers = coreapi.LoadReaders(embedded(t).Ports().Assets)
 	a := &e.ask.Plugins
 	a.Plugins, a.Steps, a.Sandbox, a.FileJournal, a.Clock = ports.Plugins, ports.Steps, &scriptedSandbox{level: model.Isolated}, ports.FileJournal, &tickingClock{}
+	a.Dependencies = ports.Dependencies
 	if _, err := e.explain(t, "", untooled); err != nil {
 		t.Fatal(err)
 	}
@@ -159,6 +160,37 @@ func TestExplainFillsAPlaceAsCheckDoes(t *testing.T) {
 				t.Errorf("check found %q, rows %+v; want %q", all, check.NotChecked, c.finding)
 			}
 		})
+	}
+}
+
+// TestExplainAndCheckReadTheModuleOfAPlaceFilledAsImports: the release's side
+// of a folder's import is read from the project's go.mod by both, so a config
+// that names the project's own packages is as set.
+// Risk: a command hands no reader on, and a right config is never judged.
+func TestExplainAndCheckReadTheModuleOfAPlaceFilledAsImports(t *testing.T) {
+	t.Parallel()
+	e := placedWorldOf(t, "example.com/mine/ui$\nexample.com/mine/ui/\n", map[string]any{"views": []any{"ui/**"}},
+		map[string]string{"go.mod": "module"}, func(book *model.Book) {
+			for _, r := range book.Rules {
+				for _, b := range r.Bindings {
+					b.Fills.(map[string]any)["/deny/0"] = "views|imports"
+				}
+			}
+		})
+	e.SeedModule(e.root, "go.mod", "example.com/mine")
+	got, err := e.explain(t, "", "go.errors.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Observations) != 1 || got.Observations[0].Word != model.ObservedAsSet {
+		t.Errorf("observations = %+v, not read = %+v; want the entry as set", got.Observations, got.NotRead)
+	}
+	check, err := coreapi.CheckProjectAt(t.Context(), e.Ports(), string(e.root), ".gragas/pin.json", e.ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found := ofKind(check, model.GateToolConfig); len(found) > 0 || strings.Contains(placeRows(check), "module") {
+		t.Errorf("check found %+v, rows %+v", found, check.NotChecked)
 	}
 }
 

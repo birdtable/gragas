@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -122,6 +123,56 @@ func TestAGroupOfAWholeSetThatTakesInNoFileIsSaid(t *testing.T) {
 	// cache takes in a file the rule is about, so only mail takes in none
 	if len(got) != 1 || !strings.HasPrefix(got[0].Msg, "libs.mail takes in 0 files") {
 		t.Errorf("%+v", got)
+	}
+}
+
+// TestARulebookNamesAWholeSetOfSetsAlone: validate takes a set's bare id and
+// refuses it for a set that exempts.
+//
+// Risk: a release ships a line no project could fill.
+func TestARulebookNamesAWholeSetOfSetsAlone(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		exempts bool
+		fills   string
+		refused string
+	}{
+		"a set":              {fills: "libs"},
+		"a set that exempts": {exempts: true, fills: "libs", refused: "which exempts"},
+		"no such place":      {fills: "gone", refused: "has not"},
+	} {
+		book := ownBook()
+		book.Vocabulary.Places[0].OwnGroups = false
+		book.Vocabulary.Places[0].Exempts = c.exempts
+		book.Rules[0].Bindings[0].Fills = map[string]any{"/table": c.fills}
+		err := checkFills(book)
+		if c.refused == "" && err != nil || c.refused != "" && (err == nil || !strings.Contains(err.Error(), c.refused)) {
+			t.Errorf("%s: %v, want %q", name, err, c.refused)
+		}
+	}
+}
+
+// TestAGroupNobodyNamedOfAWholeSetIsNotChecked: the line is the one a group
+// named by itself gets, under not checked, and names no tool, so it ends no run.
+//
+// Risk: a layer is unguarded and check says nothing of it.
+func TestAGroupNobodyNamedOfAWholeSetIsNotChecked(t *testing.T) {
+	t.Parallel()
+	book := ownBook()
+	book.Vocabulary.Places[0].Example = `{"mail":["lib/mail/**"],"cache":["lib/cache/**"]}`
+	f, err := newPlaceFill(book, map[string]any{"libs": map[string]any{"mail": []any{"lib/mail/**"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.filledFor(book.Rules[0], func(_ model.Binding, filled link.Filled, err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.tell(book.Rules[0].ID, filled)
+	})
+	want := []model.NotChecked{{Msg: "libs.cache isn't named: go.a.1 isn't checked for it"}}
+	if !reflect.DeepEqual(f.rows, want) {
+		t.Errorf("rows %+v", f.rows)
 	}
 }
 

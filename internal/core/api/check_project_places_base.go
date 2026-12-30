@@ -43,11 +43,11 @@ func placesBaseChecks(ctx context.Context, l project.Loaded, rules baseRules, as
 		return out
 	}
 	_, groups := examples(rules.book.Vocabulary.Places)
-	was, err := link.Named(named, rules.book.Vocabulary.Places, groups)
+	was, err := namedPlaces(named, rules.book.Vocabulary.Places, groups)
 	if err != nil {
 		return unchecked("at the merge base, " + err.Error())
 	}
-	now, err := link.Named(l.Pin.Places, rules.book.Vocabulary.Places, groups)
+	now, err := namedPlaces(l.Pin.Places, rules.book.Vocabulary.Places, groups)
 	if err != nil {
 		return unchecked(err.Error())
 	}
@@ -243,7 +243,7 @@ func placeIDs(fills any) []string {
 	var ids []string
 	for _, v := range lines {
 		if text, ok := v.(string); ok {
-			id, _, _ := strings.Cut(strings.TrimPrefix(text, "!"), ".")
+			id, _, _ := strings.Cut(strings.TrimPrefix(link.PlaceNamed(text), "!"), ".")
 			ids = append(ids, id)
 		}
 	}

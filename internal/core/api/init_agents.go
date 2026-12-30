@@ -89,10 +89,10 @@ func AgentRules(ctx context.Context, assets port.Assets, rb port.Rulebook, harne
 }
 
 // leftOutEverywhere are the rules the project leaves out of every package they
-// apply to, as a skip of the whole project does. A rule left out of one folder
-// is not among them.
+// apply to, as a skip of the whole project does, or takes in none. A rule left
+// out of one folder is not among them.
 func leftOutEverywhere(ctx context.Context, rb port.Rulebook) (map[string]bool, error) {
-	got, err := rb.Select(ctx, "SELECT rule_id FROM rule_answers GROUP BY rule_id HAVING bool_and(verdict = 'left_out')")
+	got, err := rb.Select(ctx, "SELECT rule_id FROM rule_answers GROUP BY rule_id HAVING bool_and(verdict IN ('left_out', 'not_taken'))")
 	if err != nil {
 		return nil, fmt.Errorf("read the rules left out: %w", err)
 	}
@@ -166,6 +166,10 @@ func ReviewFile(ctx context.Context, assets port.Assets, rb port.Rulebook, pair 
 	if err != nil {
 		return model.AgentFile{}, fmt.Errorf("the review file: %w", err)
 	}
+	out, err := leftOutEverywhere(ctx, rb)
+	if err != nil {
+		return model.AgentFile{}, fmt.Errorf("the review file: %w", err)
+	}
 	var rules []model.ReviewRule
 	for _, r := range got.Rows {
 		if len(r) != 5 {
@@ -178,6 +182,9 @@ func ReviewFile(ctx context.Context, assets port.Assets, rb port.Rulebook, pair 
 		checked, ok5 := r[4].(bool)
 		if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 {
 			return model.AgentFile{}, fmt.Errorf("the review file: a row of %s is %v, not three texts, a count and a truth", reviewRulesQuery, r)
+		}
+		if out[id] {
+			continue
 		}
 		if n := len(rules); n == 0 || rules[n-1].ID != id {
 			got, err := pair(model.RuleID(id), int(number))

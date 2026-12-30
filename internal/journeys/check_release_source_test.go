@@ -53,13 +53,18 @@ func bookFiles(t *testing.T, dir string) map[string]string {
 // readPrefix is what a release's listing adds before why a config is not read.
 var readPrefix = regexp.MustCompile(`read the config of [a-z-]+: `)
 
+// wayToPlugin is what follows where no plugin reads a config: a release's comes
+// with a later release, and a rulebook folder's is added in that folder.
+var wayToPlugin = regexp.MustCompile(`(no plugin is installed for [a-z-]+, so its config cannot be read); [^"]*`)
+
 // judged is what r's JSON says, without what a release and a folder of the
 // same book say differently on purpose or in words alone: the release's
-// number, the words before why a config was not read, the empty reasoning a
-// release's rule without one has, and the finding on an installed build.
+// number, the words before why a config was not read and the way to the plugin
+// that would read it, the empty reasoning a release's rule without one has, and
+// the finding on an installed build.
 func judged(t *testing.T, r result, version string, members []string) map[string]any {
 	t.Helper()
-	text := readPrefix.ReplaceAllString(r.stdout, "")
+	text := wayToPlugin.ReplaceAllString(readPrefix.ReplaceAllString(r.stdout, ""), "$1")
 	text = strings.ReplaceAll(text, `"release": "`+version+`"`, `"release": ""`)
 	text = regexp.MustCompile(`"reasoning": \{\},?`).ReplaceAllString(text, "")
 	text = regexp.MustCompile(`,(\s*[}\]])`).ReplaceAllString(text, "$1")
