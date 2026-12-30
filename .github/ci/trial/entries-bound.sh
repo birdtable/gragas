@@ -138,9 +138,15 @@ hash=$(tr -s '[:space:]' ' ' <<<"$plan" | grep -oE 't2:[0-9a-f]{64}' | tail -n 1
   { echo "::error::the built init's plan gives no line to approve the release"; exit 1; }
 words=(plugin approve --from "$from" --version "$RULEBOOK_VERSION" --content-hash "$hash")
 step "${words[@]}"
-digest=$(tr -s '[:space:]' ' ' <<<"$said" | grep -oE -e '--digest sha256:[0-9a-f]{64} --apply' | tail -n 1 |
-  grep -oE 'sha256:[0-9a-f]{64}') || { printf '%s\n' "$said"; echo "::error::no digest to approve"; exit 1; }
-step "${words[@]}" --digest "$digest" --apply
+# The released gragas approved these plugins above: there may be no digest left to give.
+if digest=$(tr -s '[:space:]' ' ' <<<"$said" | grep -oE -e '--digest sha256:[0-9a-f]{64} --apply' | tail -n 1 |
+  grep -oE 'sha256:[0-9a-f]{64}'); then
+  step "${words[@]}" --digest "$digest" --apply
+elif ! grep -q 'every plugin of the release is already approved' <<<"$said"; then
+  printf '%s\n' "$said"
+  echo "::error::no digest to approve"
+  exit 1
+fi
 step "${init[@]}" --apply
 step fetch --apply
 step preset --apply
