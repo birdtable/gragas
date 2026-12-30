@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -73,6 +74,38 @@ func (c *placedCheck) counted(tool, msg string) {
 		}
 	}
 	c.unchecked(msg + "; not judged: " + strings.Join(ids, ", "))
+}
+
+// notHeldToRelease adds the rows of placed files that were held to no release,
+// for each tool the lock or the project keeps a placed file of. closed says the
+// release's copy could not be opened, which the project can end; else the
+// release itself cannot be read for what it places, which it cannot.
+func (c *placedCheck) notHeldToRelease(closed bool, kept []string, msg string) {
+	held := slices.Clone(kept)
+	if lock := c.l.Records.Lock; lock != nil {
+		for _, f := range lock.Tools {
+			held = append(held, f.Path)
+		}
+	}
+	var tools []string
+	for _, at := range held {
+		if tool := project.PlacedTool(at); tool != "" && !slices.Contains(tools, tool) {
+			if _, must := c.rulesOf(tool); len(must) > 0 {
+				tools = append(tools, tool)
+			}
+		}
+	}
+	if len(tools) == 0 {
+		c.unchecked(msg)
+	}
+	slices.Sort(tools)
+	for _, tool := range tools {
+		if closed {
+			c.unjudgedTool(tool, msg+"; type gragas upgrade to hold the release at the pin")
+		} else {
+			c.counted(tool, msg)
+		}
+	}
 }
 
 // unjudgedTool is unjudged over every must rule of tool.
