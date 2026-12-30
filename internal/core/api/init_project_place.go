@@ -162,6 +162,9 @@ func placesOfBook(book model.Book, f ProjectInit, say func(string) string) ([]mo
 	if err != nil {
 		return nil, &apply.RefusedError{Reason: saidSentence(err.Error(), say)}
 	}
+	for _, line := range markLines(book, f.pin(), f.look) {
+		places.Lines = append(places.Lines, saidSentence(line, say))
+	}
 	return []model.Section{places}, nil
 }
 
