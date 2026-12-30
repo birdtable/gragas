@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -31,12 +32,31 @@ func TestTheNarrowCheckMeasuresTablesAsTableDoes(t *testing.T) {
 	if err := d.Decode(&m); err != nil {
 		t.Fatalf("the journeys' table-measures.json: %v", err)
 	}
+	// the kit's measures are read off what Table draws: the narrowest screen
+	// at which two columns both stay, the last one short and then long
+	gap := narrowest(t, "y") - 2
+	minLast := narrowest(t, strings.Repeat("y", 60)) - 1 - gap
 	if m.Gap == nil || *m.Gap != gap {
 		t.Errorf("the journeys' table-measures.json gives the gap as %s; Table's is %d", shown(m.Gap), gap)
 	}
 	if m.MinLast == nil || *m.MinLast != minLast {
 		t.Errorf("the journeys' table-measures.json gives the last column's least as %s; Table's is %d", shown(m.MinLast), minLast)
 	}
+}
+
+// narrowest is the least width at which Table drops neither of two columns,
+// the first one cell wide and the second holding last.
+func narrowest(t *testing.T, last string) int {
+	t.Helper()
+	cols := []Column{{Title: "a", Priority: 2}, {Title: "b", Priority: 1}}
+	for width := 1; width <= maxLine; width++ {
+		head, _, _ := strings.Cut((Look{Width: width}).Table(cols, [][]string{{"x", last}}), "\n")
+		if len(strings.Fields(head)) == len(cols) {
+			return width
+		}
+	}
+	t.Fatal("Table drops a column at every width")
+	return 0
 }
 
 // shown is a measure read from the file, or that it is missing.

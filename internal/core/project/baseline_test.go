@@ -15,14 +15,14 @@ const baselineBy = "gragas baseline"
 // rule, counting 12 of the linter's findings.
 func baselineReq() model.CountBaseline {
 	return model.CountBaseline{ID: "legacy-errors", Rule: "go.errors.1", Tool: "linter", Count: 12, Counted: true,
-		Owner: "team-a", ZeroBy: "2027-06-30"}
+		Owner: "team-a", ZeroBy: "2027-06-30", Ticket: "acme/api#12"}
 }
 
 // recordedBaseline is the file holding baselineReq's baseline, counted
 // earlier by someone else.
 func recordedBaseline() model.Baselines {
 	return model.Baselines{Format: project.BaselinesFormat, Baselines: []model.Baseline{{
-		ID: "legacy-errors", Rule: "go.errors.1", Tool: "linter", Count: 12, Owner: "team-a", ZeroBy: "2027-06-30",
+		ID: "legacy-errors", Rule: "go.errors.1", Tool: "linter", Count: 12, Owner: "team-a", ZeroBy: "2027-06-30", Ticket: "acme/api#12",
 		Created: model.Stamp{By: "o", On: "2026-01-01"}, Counted: model.Stamp{By: "o", On: "2026-02-01"},
 	}}}
 }
@@ -244,5 +244,49 @@ func TestABaselineFieldIsHeldAtItsCap(t *testing.T) {
 			tc.set(&over, strings.Repeat("a", tc.most+1))
 			refusedAs(t, project.BaselineFields(over, waiveToday), true, tc.field)
 		})
+	}
+}
+
+// TestABaselineNamesItsTicket: a new baseline is not written with no ticket or
+// with one that names no issue; a lowered one keeps its ticket, and a record
+// from before takes one. A file with none is read, and one with a ticket that
+// names no issue is not.
+func TestABaselineNamesItsTicket(t *testing.T) {
+	t.Parallel()
+	none := baselineReq()
+	none.Ticket = ""
+	_, err := project.CountBaseline(model.Baselines{}, none, waiveRules(), waiveToday, baselineBy)
+	refusedAs(t, err, true, "--ticket missing")
+	bad := baselineReq()
+	bad.Ticket = "TRACK-12"
+	_, err = project.CountBaseline(model.Baselines{}, bad, waiveRules(), waiveToday, baselineBy)
+	refusedAs(t, err, true, "names no issue")
+
+	got, err := project.CountBaseline(recordedBaseline(), lower(9), waiveRules(), waiveToday, baselineBy)
+	if err != nil || got.Baseline.Ticket != "acme/api#12" {
+		t.Fatalf("lowered: ticket %q, %v", got.Baseline.Ticket, err)
+	}
+	old := recordedBaseline()
+	old.Baselines[0].Ticket = ""
+	got, err = project.CountBaseline(old, model.CountBaseline{ID: "legacy-errors", Ticket: "acme/api#13"}, waiveRules(), waiveToday, baselineBy)
+	if err != nil || got.Baseline.Ticket != "acme/api#13" || got.Already {
+		t.Fatalf("a record from before: %+v, %v", got.Baseline, err)
+	}
+	for claim, c := range map[string]struct {
+		ticket string
+		read   bool
+	}{"no ticket is read": {read: true}, "an issue is read": {"acme/api#12", true}, "another word is not": {"TRACK-12", false}} {
+		b := recordedBaseline()
+		b.Baselines[0].Ticket = c.ticket
+		data, err := project.RenderBaselines(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.ticket == "" && strings.Contains(string(data), "ticket") {
+			t.Errorf("a record with no ticket is written with one: %s", data)
+		}
+		if _, err := project.ParseBaselines("baselines.json", data); (err == nil) != c.read {
+			t.Errorf("%s: ticket %q: read error %v, want read %v", claim, c.ticket, err, c.read)
+		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -47,6 +48,12 @@ import (
 // conflict is open and blocks each of its bindings. Which of them the presets
 // hold is each side's Ships.
 //
+// Two rules that each apply somewhere the other doesn't, by their parts, kinds
+// and tags and what those imply, are no conflict where nothing settles them:
+// the entry is in Apart, and each project's build writes the statement of the
+// rule it follows. A statement only trial rules hold gives way to one an active
+// rule holds, in the release and in a folder that follows both.
+//
 // rank answers the Rank of a tool's plugin; nil, or a nil Rank, ranks none.
 func ChainOf(book model.Book, rank func(tool string) Rank) model.Chain {
 	order, groups := holders(book)
@@ -54,17 +61,45 @@ func ChainOf(book model.Book, rank func(tool string) Rank) model.Chain {
 	for _, ref := range order {
 		var r Rank
 		if rank != nil {
-			r = rank(ref.Tool)
+			r = asksOnce(rank(ref.Tool))
 		}
 		live, gone := splitTightened(r, groups[ref])
 		for _, h := range gone {
 			out.Tightened = append(out.Tightened, h.ref())
 		}
-		if c, ok := conflictOf(book, live, r); ok {
-			out.Conflicts = append(out.Conflicts, c)
+		c, ok := conflictOf(book, live, r)
+		if !ok {
+			continue
 		}
+		// a pair a decision settles, or one that gives an owner, stays
+		if c.Winner == "" && c.TrialNamed == "" && !slices.Contains(c.Differs, model.DiffOwner) {
+			if apart, ok := apartStatements(book, live, r); ok {
+				apart.Entry = c.Entry
+				out.Apart = append(out.Apart, apart)
+				continue
+			}
+		}
+		out.Conflicts = append(out.Conflicts, c)
 	}
 	return out
+}
+
+// asksOnce is r, asked once of each pair: what stands a conflict aside reads
+// the values the conflict already had ranked. A nil r stays nil.
+func asksOnce(r Rank) Rank {
+	if r == nil {
+		return nil
+	}
+	said := map[string]plugin.Word{}
+	return func(key string, preset, found canon.Value) plugin.Word {
+		at := stable([]any{key, preset, found})
+		word, ok := said[at]
+		if !ok {
+			word = r(key, preset, found)
+			said[at] = word
+		}
+		return word
+	}
 }
 
 // Conflicts is the entry conflicts of ChainOf.

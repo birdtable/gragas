@@ -32,6 +32,7 @@ func tagFolderFiles() map[string]string {
 		"go/errors/rules.yaml": "rules: []\n",
 		release.PackageFile:    `{"license":"MIT","name":"` + tagName + `","type":"module","version":"` + tagVersion + `"}` + "\n",
 		release.AttributesFile: release.Attributes,
+		release.GoModFile:      release.GoMod,
 	}
 }
 

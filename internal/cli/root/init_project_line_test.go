@@ -198,6 +198,23 @@ func TestInitOfAProjectSaysWhatWasAnsweredInTheLineToApply(t *testing.T) {
 	}
 }
 
+// TestInitOverAReplacedPinKeepsItsKinds: init over a pin that names a kind,
+// with no kind given, asks none and writes the pin with that kind.
+// Risk: the kind is dropped, and the rules of that kind with it.
+func TestInitOverAReplacedPinKeepsItsKinds(t *testing.T) {
+	t.Parallel()
+	j, _ := releasedInit(t, kindsTree(t))
+	j.sc.out.SeedAnnotatedRelease(lineFrom, "v0.8.0", "demo", map[string]string{"rulebook.yaml": "format: 3\nname: demo\n"})
+	j.sc.out.Seed(".", map[string]string{pinPath: onePin(`"name":"demo","source":"`+lineFrom+`","version":"0.8.0"`, `"part:base","kind:library"`)})
+	j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"1.0.0", "", "y"}})
+	if code := j.run(); code != exit.Done {
+		t.Fatalf("exit %d, want the project made\n%s", code, j.told())
+	}
+	if pin := j.file(pinPath); !strings.Contains(pin, `"kind:library"`) || !strings.Contains(pin, `"1.0.0"`) {
+		t.Errorf("the pin written:\n%s\nwant the new version with the kind the old pin held", pin)
+	}
+}
+
 // TestInitWithoutAgentsWritesNoAgentFile: a project made with a harness plugin
 // installed, and no --agents, holds no file of the harness and a lock that
 // lists none as written.

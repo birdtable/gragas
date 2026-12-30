@@ -45,8 +45,6 @@ func knownGaps() []string {
 		"plugin contract",
 		"plugin record --case",
 		"plugin record --config",
-		"plugin upgrade",
-		"plugin upgrade --apply",
 		"prove --rerun",
 		"validate --sarif",
 	}

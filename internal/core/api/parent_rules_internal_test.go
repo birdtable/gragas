@@ -106,6 +106,17 @@ func TestARuleANearerLayerReplacesIsNotCounted(t *testing.T) {
 		t.Errorf("parent: %+v, want %+v", got, want)
 	}
 
+	trying := tighter
+	trying.Status = model.Trial
+	onTrial := bound("a.x.4", "one")
+	onTrial.Status = model.Trial
+	trying.Bindings = append(slices.Clone(trying.Bindings), model.Binding{Tool: "linter", Key: "one", Tightens: "a.x.4"})
+	root := overlayOf("root", "", append(slices.Clone(far), onTrial)...)
+	if got, want := parentsUnjudged(overlayOf("team", "root", trying), booksHeld(map[string]model.Book{"root": root})),
+		[]model.UnjudgedRulebook{{Rulebook: "root", As: model.UnjudgedParent, Rules: 3}}; !slices.Equal(got, want) {
+		t.Errorf("on trial: %+v, want the active rules and not the trial one: %+v", got, want)
+	}
+
 	importer := overlayOf("team", "", tighter)
 	importer.Identity.Imports = []model.Import{{Rulebook: "lib", Version: "1.0.0", Parts: []string{"a"}}}
 	importer.Exclusions = []model.Exclusion{{Rule: "a.x.3", Overlay: "team"}}

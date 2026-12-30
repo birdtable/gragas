@@ -8,7 +8,6 @@ cmd/gragas-dev
 cmd/gragas-new
 cmd/gragas-release
 internal
-internal/dev/gate
 internal/dev/generate
 internal/host/fs
 internal/host/git

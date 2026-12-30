@@ -91,31 +91,35 @@ func TestOnlyTheReleasesOwnOneManifestNamesAToolsConfig(t *testing.T) {
 // TestOnlyAYAMLKeysRowGivesWayToAHeldPlugin: a yaml-keys row goes where the
 // release holds a plugin of its tool that names a config, or one that cannot be
 // read, and status then finds the tool by that config. A row of another kind, a
-// plugin that names no config and a tool with none each keep the row.
+// plugin that names no config and a tool with none each keep the row. A
+// no-config row goes the same way, and to a plugin that reads the file it
+// places as well.
 //
 // Risk: a reader falls silent with nothing in its place, or a plugin nobody can
 // read leaves the weaker row judging.
-// Planted: the kind not asked, the config not asked, or the refused passed over.
+// Planted: the kind not asked, the config not asked, the refused passed over, or
+// a no-config row that stays beside its plugin or goes with none held.
 func TestOnlyAYAMLKeysRowGivesWayToAHeldPlugin(t *testing.T) {
 	t.Parallel()
 	named := plugin.Tool{Config: &plugin.ToolConfig{Files: []string{"a.yml"}}}
-	held := map[string]plugin.Tool{"named": named, "other-kind": named, "unnamed": {}}
+	held := map[string]plugin.Tool{"named": named, "other-kind": named, "unnamed": {}, "flags": {}}
 	rows := []audit.Source{
 		{Tool: "named", Kind: audit.KindYAMLKeys}, {Tool: "other-kind", Kind: audit.KindEntries}, {Tool: "unnamed", Kind: audit.KindYAMLKeys},
 		{Tool: "refused", Kind: audit.KindYAMLKeys}, {Tool: "not-held", Kind: audit.KindYAMLKeys},
+		{Tool: "flags", Kind: audit.KindNoConfig}, {Tool: "flags-refused", Kind: audit.KindNoConfig}, {Tool: "flags-not-held", Kind: audit.KindNoConfig},
 	}
-	left := givingWay(rows, held, []refusedManifest{{tool: "refused"}})
+	left := givingWay(rows, held, []refusedManifest{{tool: "refused"}, {tool: "flags-refused"}})
 	var tools []string
 	for _, s := range left {
 		tools = append(tools, s.Tool)
 	}
-	if want := []string{"other-kind", "unnamed", "not-held"}; !slices.Equal(tools, want) {
+	if want := []string{"other-kind", "unnamed", "not-held", "flags-not-held"}; !slices.Equal(tools, want) {
 		t.Errorf("the rows left are of %v, want %v", tools, want)
 	}
 	if _, added := withReleased(held, left); !added["named"] || len(added) != 1 {
 		t.Errorf("status finds %v by the release, want named alone", added)
 	}
-	if len(rows) != 5 || rows[0].Tool != "named" {
+	if len(rows) != 8 || rows[0].Tool != "named" {
 		t.Errorf("the rows given were changed: %+v", rows)
 	}
 }

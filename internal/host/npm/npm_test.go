@@ -38,6 +38,11 @@ func TestReaderAnswersTheDependenciesContract(t *testing.T) {
 				{Name: "vitest", Version: "~2.1.0", Ecosystem: model.EcosystemNode},
 			},
 			Empty: w.Seed("/work/b", nil),
+			Data:  []byte(pkgText),
+			Requires: model.DependencyManifest{Name: "x", Ecosystem: model.EcosystemNode, Requires: []model.Requirement{
+				{Name: "react", From: model.FromRegistry}, {Name: "vitest", From: model.FromRegistry}, {Name: "zod", From: model.FromRegistry},
+			}},
+			Unread: []byte(`{"dependencies":{"a":{"` + contracttest.Hidden + `":1}}}`),
 		}
 	})
 }

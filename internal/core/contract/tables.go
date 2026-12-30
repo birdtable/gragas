@@ -52,6 +52,7 @@ func places() ddl.Table {
 			{Name: "example", Type: ddl.JSON, Nullable: true, Comment: "values in the place's own shape that a prove run fills it with; never offered to a project"},
 			{Name: "exempts", Type: ddl.Bool, Nullable: true, Comment: "true where the rule does not hold in the place; missing otherwise"},
 			{Name: "one", Type: ddl.Bool, Nullable: true, Comment: "true where the project names exactly one thing; missing otherwise"},
+			{Name: "own_groups", Type: ddl.Bool, Nullable: true, Comment: "true where a project names groups of a set that the example has not; missing otherwise"},
 		},
 		PrimaryKey: []string{"place_id"},
 	}

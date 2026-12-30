@@ -118,3 +118,27 @@ func TestThePinNamesAtMostItsBoundOfPlaces(t *testing.T) {
 		t.Errorf("65 places: %v", err)
 	}
 }
+
+// TestASetTakesAGroupForEachLibrary: a set's groups have a bound of their own,
+// above a list's, since a table of libraries has one for each dependency.
+//
+// boundary: maxPlaceGroups
+func TestASetTakesAGroupForEachLibrary(t *testing.T) {
+	t.Parallel()
+	file := func(n int) []byte {
+		groups := make([]string, n)
+		for i := range groups {
+			groups[i] = `"g` + strconv.Itoa(i) + `":["a"]`
+		}
+		return []byte(`{"places":{"libs":{` + strings.Join(groups, ",") + "}}}\n")
+	}
+	// 1024 is maxPlaceGroups, which this package of tests cannot name
+	for _, n := range []int{129, 1024} {
+		if _, err := project.ReadPlaces(file(n)); err != nil {
+			t.Errorf("%d groups: %v", n, err)
+		}
+	}
+	if _, err := project.ReadPlaces(file(1025)); err == nil || !strings.Contains(err.Error(), "too many") {
+		t.Errorf("1025 groups: %v", err)
+	}
+}

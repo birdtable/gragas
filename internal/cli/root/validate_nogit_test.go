@@ -18,7 +18,7 @@ func TestValidateAnswersTheStoresRefusalOfTheTablesAsAFinding(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	w.SeedStore(porttest.StoreSeed{Refuses: errors.New("a binding sets an option no binding declares")})
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json")
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json")
 	files := bookTables("", statedBook())
 	w.Seed(".", files)
 	w.ReadTables(coreapi.LoadQueries())

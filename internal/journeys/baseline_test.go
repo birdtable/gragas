@@ -12,7 +12,7 @@ import (
 // must rule, counting count of the linter's findings, with any more flags.
 func baselineArgs(count string, more ...string) []string {
 	return append([]string{"baseline", "legacy-errors", "--rule", "go.errors.1", "--tool", "linter", "--count", count,
-		"--baseline-owner", "team-a", "--zero-by", "2099-12-31"}, more...)
+		"--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--ticket", "acme/api#12"}, more...)
 }
 
 // TestABaselineIsRecordedThenOnlyShrinks: the built binary in a project that
@@ -97,7 +97,7 @@ func TestABaselineIsRecordedThenOnlyShrinks(t *testing.T) {
 	if err := os.WriteFile(file, hand, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	other := []string{"baseline", "style-debt", "--rule", "go.errors.1", "--tool", "linter", "--count", "2", "--baseline-owner", "o", "--zero-by", "2099-12-31", "--apply"}
+	other := []string{"baseline", "style-debt", "--rule", "go.errors.1", "--tool", "linter", "--count", "2", "--baseline-owner", "o", "--zero-by", "2099-12-31", "--ticket", "acme/api#12", "--apply"}
 	ends(t, "a baseline into a file laid out by hand", run(t, dir, env, other...), 1, "not in canonical form")
 	if again, _ := os.ReadFile(file); string(again) != string(hand) {
 		t.Errorf("a refused baseline left\n%s\nwant\n%s", again, hand)

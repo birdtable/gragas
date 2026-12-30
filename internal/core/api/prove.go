@@ -90,13 +90,15 @@ type Proved struct {
 	// with no fresh cell: a run of every rule proves them.
 	Unproved int
 	// Unserved are the tools the book binds that no case of the run is for:
-	// no plugin serves the tool, or the tested set names no version of it.
+	// no plugin serves the tool, its plugin gives no findings, or the tested
+	// set names no version of it.
 	Unserved []string
 	// Unconfigured are the bindings not run because their tool's plugin writes
 	// no preset and they need a config, each with why.
 	Unconfigured []string
 	// Missing is why each tool of Unserved that was looked for and is not ready
-	// could not be run, in the words of the find.
+	// could not be run, in the words of the find, and why one whose plugin
+	// gives no findings was not looked for.
 	Missing map[string]string
 	// Unversioned are the tools of Unserved whose version this machine could
 	// not ask for: the sandboxed level, with no sandbox to give.
@@ -207,13 +209,15 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if err != nil {
 		return out, err
 	}
-	versions, unversioned, missing, err := proveVersions(ctx, waitingPorts(ctx, p, ask), ask, book, served)
+	asked, left := givingFindings(book, served)
+	versions, unversioned, missing, err := proveVersions(ctx, waitingPorts(ctx, p, ask), ask, book, asked)
 	if err != nil {
 		return out, err
 	}
-	out.Unversioned, out.Missing = unversioned, ownVersion(book, versions, missing)
+	maps.Copy(left, missing)
+	out.Unversioned, out.Missing = unversioned, ownVersion(book, versions, left)
 	var tools []proof.Tool
-	tools, out.Unserved = proveTools(book, served, gen, versions)
+	tools, out.Unserved = proveTools(book, asked, gen, versions)
 	runnable, unconfigured := withoutUnconfigurable(rep.say, book, noPreset, chosen)
 	out.Unconfigured = unconfigured
 	jobs, err := proof.Jobs(rep.say, runnable.Rules, pairs.Pairs, tools)

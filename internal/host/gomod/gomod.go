@@ -5,10 +5,12 @@
 package gomod
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 
 	"golang.org/x/mod/modfile"
 	"golang.org/x/mod/module"
@@ -50,18 +52,40 @@ func (r Reader) Read(root model.Root, p string) ([]model.Dependency, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", p, err)
 	}
+	f, err := parse(p, data)
+	if err != nil {
+		return nil, err
+	}
+	replaced := replacedIn(f)
+	var rows []model.Dependency
+	for _, req := range f.Require {
+		rows = append(rows, model.Dependency{Name: req.Mod.Path, Version: req.Mod.Version, Ecosystem: model.EcosystemGo, Replaced: replaced[req.Mod.Path]})
+	}
+	return rows, nil
+}
+
+// errTooLarge is a go.mod over maxManifest.
+var errTooLarge = errors.New("too large to read")
+
+// replacedIn is every module path a replace line names, for any version.
+func replacedIn(f *modfile.File) map[string]bool {
+	replaced := map[string]bool{}
+	for _, rep := range f.Replace {
+		replaced[rep.Old.Path] = true
+	}
+	return replaced
+}
+
+// parse is the one reading of a go.mod's bytes, each require held to what go takes.
+func parse(p string, data []byte) (*modfile.File, error) {
 	if len(data) > maxManifest {
-		return nil, fmt.Errorf("%s: too large to read (over %d bytes)", p, maxManifest)
+		return nil, fmt.Errorf("%s: %w (over %d bytes)", p, errTooLarge, maxManifest)
 	}
 	f, err := modfile.Parse(p, data, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%s: not a go.mod: %w", p, err)
 	}
-	replaced := map[string]bool{}
-	for _, rep := range f.Replace {
-		replaced[rep.Old.Path] = true
-	}
-	var rows []model.Dependency
+	replaced := replacedIn(f)
 	for _, req := range f.Require {
 		// a require a replace covers is built from where the replace points, so
 		// go holds its path to no registry's form (mylib => ./mylib is a module),
@@ -73,7 +97,65 @@ func (r Reader) Read(root model.Root, p string) ([]model.Dependency, error) {
 		if err := check(); err != nil {
 			return nil, fmt.Errorf("%s: requires %s at %s, which go refuses: %w", p, req.Mod.Path, req.Mod.Version, err)
 		}
-		rows = append(rows, model.Dependency{Name: req.Mod.Path, Version: req.Mod.Version, Ecosystem: model.EcosystemGo, Replaced: replaced[req.Mod.Path]})
 	}
-	return rows, nil
+	return f, nil
+}
+
+// Requires answers what the go.mod of those bytes requires, as the port says. An error names the file and the line and
+// no text of it.
+func (Reader) Requires(p string, data []byte) (model.DependencyManifest, bool, error) {
+	if path.Base(p) != File {
+		return model.DependencyManifest{}, false, nil
+	}
+	f, err := parse(p, data)
+	if err != nil {
+		return model.DependencyManifest{}, false, unread(p, err)
+	}
+	out := model.DependencyManifest{Ecosystem: model.EcosystemGo}
+	if f.Module != nil && module.CheckImportPath(f.Module.Mod.Path) == nil {
+		out.Name = f.Module.Mod.Path
+	}
+	for _, req := range f.Require {
+		row := model.Requirement{Name: req.Mod.Path, Version: req.Mod.Version, Indirect: req.Indirect, From: model.FromRegistry}
+		in, ok := inPlace(f.Replace, req.Mod)
+		row.Replaced = ok
+		switch {
+		case !ok:
+		case in.Version == "":
+			row.From = model.FromFolder
+		case module.CheckPath(in.Path) != nil:
+			return model.DependencyManifest{}, false, &model.ManifestNotRead{Path: p, Why: "a replace names a module go refuses"}
+		case in.Path != req.Mod.Path:
+			row.InPlace = in.Path
+		}
+		out.Requires = append(out.Requires, row)
+	}
+	slices.SortStableFunc(out.Requires, func(a, b model.Requirement) int { return cmp.Compare(a.Name, b.Name) })
+	return out, true, nil
+}
+
+// inPlace is what a replace puts in the place of a required module, and false where none applies to its version. As go
+// takes them, one that names the version goes before one that names none.
+func inPlace(all []*modfile.Replace, of module.Version) (module.Version, bool) {
+	for _, version := range []string{of.Version, ""} {
+		for _, r := range all {
+			if r.Old.Path == of.Path && r.Old.Version == version {
+				return r.New, true
+			}
+		}
+	}
+	return module.Version{}, false
+}
+
+// unread is the refusal of a go.mod without the parser's own words, which quote the line.
+func unread(p string, err error) error {
+	why := "not a go.mod that go takes"
+	var all modfile.ErrorList
+	switch {
+	case errors.Is(err, errTooLarge):
+		why = fmt.Sprintf("%v (over %d bytes)", errTooLarge, maxManifest)
+	case errors.As(err, &all) && len(all) > 0:
+		why = fmt.Sprintf("line %d is not a go.mod's", all[0].Pos.Line)
+	}
+	return &model.ManifestNotRead{Path: p, Why: why}
 }

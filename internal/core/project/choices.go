@@ -14,7 +14,7 @@ import (
 
 // BaseLayer is the slug of the layer every project follows: its parts are
 // ticked, and no answer takes them off.
-const BaseLayer = "base"
+const BaseLayer = model.BaseLayer
 
 // Choices is the picker for st: every part ticked that is in the base layer,
 // or whose slug is a kind the files show.

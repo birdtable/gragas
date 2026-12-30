@@ -427,6 +427,11 @@ type Steps interface {
 	// another version than the tools file pins it at is refused, matching
 	// ErrRefused. ctx ending first is its own error.
 	//
+	// A manifest that starts no program (plugin.Tool.NoProgram) has no grant to
+	// find: nothing is asked or journalled, the scope's Installed is held to
+	// tool_versions, and one with no version, or outside, matches
+	// ErrStepNotReady. Every run step under it matches ErrGrant.
+	//
 	// Every step of the runner is held to the folder that stood at the scratch
 	// folder's path at Bind: a step that finds another folder there, by a
 	// link or otherwise, is refused, matching ErrRefused, and touches nothing.
@@ -823,7 +828,7 @@ type Sandbox interface {
 // hands the adapter once, at start.
 type Schema interface {
 	// Check validates doc, one JSON document, against the schema named name,
-	// such as "rules.schema.json". It answers the problems sorted by place,
+	// such as "rule.schema.json". It answers the problems sorted by place,
 	// at most ten, and nil when the document is valid. A name that was not
 	// compiled is one problem, never a panic; a doc that is not JSON is an
 	// error. A problem says a word of doc as say does, given it as it was

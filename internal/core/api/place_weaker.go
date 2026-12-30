@@ -51,6 +51,7 @@ func weakerNamed(sections []model.Section) []string {
 // weaker. A tool whose lines are not compared is said nothing of: check says
 // why.
 func (w weakerLines) section(ctx context.Context) []model.Section {
+	w.own.keep.comparing()
 	// a plugin that is not approved yet is not run
 	if w.own.release != nil && len(w.own.release.open) > 0 {
 		for _, tool := range w.from.tools() {
@@ -58,6 +59,21 @@ func (w weakerLines) section(ctx context.Context) []model.Section {
 		}
 		return w.unmadeSection()
 	}
+	c := w.comparing()
+	var weaker, covered []project.Said
+	for _, tool := range w.from.tools() {
+		rows, kept := w.tool(ctx, c, tool)
+		weaker, covered = append(weaker, rows...), append(covered, kept...)
+	}
+	out := slices.Concat(w.saidSection(weakerTitle, weaker), w.saidSection(coveredTitle, covered), w.unmadeSection())
+	if step := w.laterStep(); step != "" {
+		out = append(out, w.saidSection(laterTitle, []project.Said{func(say func(string) string) string { return say(step) }})...)
+	}
+	return out
+}
+
+// comparing is what the project's own lines are compared with.
+func (w weakerLines) comparing() *placedCheck {
 	// compare is handed the pin's skipped rules too: a plugin names no line
 	// for a rule it is not handed, and a covered line would go unsaid
 	bare := w.l
@@ -69,18 +85,8 @@ func (w weakerLines) section(ctx context.Context) []model.Section {
 	ask.Plugins.Plugins, ask.Plugins.Root = w.own.plugins, w.own.at
 	// a config that is not read makes a row of check's, which the plan takes its
 	// reason from: check's rules count for nothing here
-	c := &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in,
+	return &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in,
 		rulesOf: func(string) (int, []model.RuleID) { return 0, nil }}
-	var weaker, covered []project.Said
-	for _, tool := range w.from.tools() {
-		rows, kept := w.tool(ctx, c, tool)
-		weaker, covered = append(weaker, rows...), append(covered, kept...)
-	}
-	out := slices.Concat(w.saidSection(weakerTitle, weaker), w.saidSection(coveredTitle, covered), w.unmadeSection())
-	if step := w.laterStep(); step != "" {
-		out = append(out, w.saidSection(laterTitle, []project.Said{func(say func(string) string) string { return say(step) }})...)
-	}
-	return out
 }
 
 // saidSection is the section title of rows, none for no row. The plan holds the
@@ -102,6 +108,7 @@ func (w weakerLines) saidSection(title string, rows []project.Said) []model.Sect
 func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) (weaker, covered []project.Said) {
 	for _, a := range w.compared(ctx, c, tool) {
 		for _, line := range a.got.Lines {
+			w.own.keep.compared(line)
 			if line.Verdict != plugin.VerdictWeaker {
 				continue
 			}

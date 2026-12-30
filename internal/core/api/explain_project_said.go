@@ -11,10 +11,10 @@ import (
 
 // sayMasked gives seen what it quotes of the config, its reason and its
 // exceptions, each masked by the names list and then escaped.
-func (r *projectRead) sayMasked(seen *model.ObservedEntry, tracked audit.TrackedFiles, base, key string, entries []plugin.Entry) {
+func (r *projectRead) sayMasked(seen *model.ObservedEntry, tracked audit.TrackedFiles, base, key string, entries []plugin.Entry, sources []string) {
 	show := maskedShown(r.names)
 	seen.Reason = show(seen.Reason)
-	seen.Except = exceptLines(tracked, base, key, entries, show)
+	seen.Except = exceptLines(tracked, base, key, entries, sources, show)
 }
 
 // hereOf is where the working folder start is below the repository's root,

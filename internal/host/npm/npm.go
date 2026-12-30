@@ -1,7 +1,8 @@
 // Package npm is the adapter of port.Dependencies for the npm ecosystem: it
-// reads the dependencies and devDependencies of a root's package.json with
-// encoding/json and no parser of its own. The version is the range as the
-// file writes it.
+// reads a package.json with encoding/json and no parser of its own. Read
+// answers its dependencies and devDependencies, each version the range as the
+// file writes it, and Requires the names of all four tables, its
+// optionalDependencies and peerDependencies too.
 package npm
 
 import (
@@ -53,17 +54,21 @@ func (r Reader) Read(root model.Root, p string) ([]model.Dependency, error) {
 		return nil, fmt.Errorf("%s: %w", p, err)
 	}
 	if len(data) > maxManifest {
-		return nil, fmt.Errorf("%s: too large to read (over %d bytes)", p, maxManifest)
+		return nil, tooLarge(p)
 	}
-	tables, err := decode(data)
+	doc, err := decode(data)
 	if err != nil {
 		return nil, fmt.Errorf("%s: not a package.json: %w", p, err)
 	}
 	var rows []model.Dependency
 	seen := map[string]bool{}
-	for _, table := range tables {
-		names := make([]string, 0, len(table))
-		for name := range table {
+	for _, key := range []string{"dependencies", "devDependencies"} {
+		specs, err := table(doc, key)
+		if err != nil {
+			return nil, fmt.Errorf("%s: not a package.json: %w", p, err)
+		}
+		names := make([]string, 0, len(specs))
+		for name := range specs {
 			names = append(names, name)
 		}
 		slices.Sort(names)
@@ -72,30 +77,39 @@ func (r Reader) Read(root model.Root, p string) ([]model.Dependency, error) {
 				continue
 			}
 			seen[name] = true
-			rows = append(rows, model.Dependency{Name: name, Version: table[name], Ecosystem: model.EcosystemNode})
+			rows = append(rows, model.Dependency{Name: name, Version: specs[name], Ecosystem: model.EcosystemNode})
 		}
 	}
 	return rows, nil
 }
 
-// decode answers the dependencies and then the devDependencies of a
-// package.json. A map of raw messages matches keys exactly and keeps the last
-// copy of a repeated key, as npm does; a struct's tags would match without
-// case and merge the copies into rows npm never installs.
-func decode(data []byte) ([]map[string]string, error) {
+// tooLarge is the refusal of a package.json over maxManifest.
+func tooLarge(p string) error {
+	return fmt.Errorf("%s: %s", p, tooLargeWhy())
+}
+
+func tooLargeWhy() string { return fmt.Sprintf("too large to read (over %d bytes)", maxManifest) }
+
+// decode is the one reading of a package.json's bytes. A map of raw messages
+// matches keys exactly and keeps the last copy of a repeated key, as npm does;
+// a struct's tags would match without case and merge the copies into rows npm
+// never installs.
+func decode(data []byte) (map[string]json.RawMessage, error) {
 	var doc map[string]json.RawMessage
 	if err := json.Unmarshal(data, &doc); err != nil {
 		return nil, fmt.Errorf("document: %w", err)
 	}
-	var tables []map[string]string
-	for _, key := range []string{"dependencies", "devDependencies"} {
-		var table map[string]string
-		if raw, ok := doc[key]; ok {
-			if err := json.Unmarshal(raw, &table); err != nil {
-				return nil, fmt.Errorf("%s: %w", key, err)
-			}
+	return doc, nil
+}
+
+// table is the names of one key of a package.json, each with its spec; none
+// where the file lacks the key.
+func table(doc map[string]json.RawMessage, key string) (map[string]string, error) {
+	var out map[string]string
+	if raw, ok := doc[key]; ok {
+		if err := json.Unmarshal(raw, &out); err != nil {
+			return nil, fmt.Errorf("%s: %w", key, err)
 		}
-		tables = append(tables, table)
 	}
-	return tables, nil
+	return out, nil
 }

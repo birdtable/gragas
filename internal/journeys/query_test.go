@@ -321,6 +321,7 @@ func TestTheQueryGoldens(t *testing.T) {
 		{"query-cut-80", book, 0, []string{"SELECT rule_id FROM rules ORDER BY rule_id", "--size-guard", "1"}, ""},
 		{"query-last-page-80", book, 0, []string{"SELECT rule_id FROM rules ORDER BY rule_id", "--offset", "1"}, ""},
 		{"query-usage-80", book, 2, []string{"SELECT $files", "--param", "files=a.go"}, ""},
+		{"query-copy-threshold-80", book, 0, []string{"SELECT rule_id FROM rules ORDER BY rule_id", "--copy-threshold", "1"}, ""},
 		{"query-file-80", book, 0, []string{"SELECT unnest($files) AS path", "--file", "a.go", "--file", "b.go"}, ""},
 		{"query-files-from-80", book, 0, []string{"SELECT unnest($files) AS path", "--files-from", "-"}, "a.go\nb.go\n"},
 		{"query-undeclared-80", refusing, 5, []string{holds}, ""},

@@ -8,7 +8,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/proof"
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -103,9 +102,34 @@ func readsSteps(b model.Binding) bool {
 	return named && recordedBinding(b) && proof.ReadsSteps(judge)
 }
 
-// exampleRows is proof.RecordedRows: the rows of a side's own line that name the rule, each file they name read from
+// exampleRows is a proof.RecordedRows that has requires read the manifests of a side.
+func exampleRows(requires port.Dependencies) proof.RecordedRows {
+	return func(rule model.RuleID, judge string, side []model.File) ([]proof.RecordedRow, error) {
+		return rowsOf(exampleFiles(requires, side), rule, judge, side)
+	}
+}
+
+// exampleFiles is a side as the files of its row are read from it.
+func exampleFiles(requires port.Dependencies, side []model.File) rowFiles {
+	entries, held := map[string]model.Entry{}, map[string][]byte{}
+	for _, f := range side {
+		entries[f.Path], held[f.Path] = model.Entry{Path: f.Path, Size: int64(len(f.Data))}, f.Data
+	}
+	return rowFiles{
+		entries: entries, none: "is no file of the example", requires: requires,
+		blobs: func(paths []string) ([][]byte, error) {
+			out := make([][]byte, len(paths))
+			for i, p := range paths {
+				out[i] = held[p]
+			}
+			return out, nil
+		},
+	}
+}
+
+// rowsOf is the rows of a side's own line that name the rule, each file they name read from
 // the side. A side whose line has no row of the rule is refused, as nothing says which run is the rule's.
-func exampleRows(rule model.RuleID, judge string, side []model.File) ([]proof.RecordedRow, error) {
+func rowsOf(files rowFiles, rule model.RuleID, judge string, side []model.File) ([]proof.RecordedRow, error) {
 	at := slices.IndexFunc(side, func(f model.File) bool { return f.Path == exampleChecks })
 	if at < 0 {
 		return nil, nil
@@ -127,12 +151,9 @@ func exampleRows(rule model.RuleID, judge string, side []model.File) ([]proof.Re
 		if extra := unusedNames(h.Recorded, uses); known && len(extra) > 0 {
 			return nil, errors.New("recorded." + extra[0] + " of the example's row is not read for this rule")
 		}
-		facts, err := factsOf(h.Recorded, func(paths []string) ([]proof.RecordedFile, error) { return citedOf(side, paths) })
+		facts, err := files.facts(judge, h.Recorded)
 		if err != nil {
-			if no, ok := errors.AsType[*notCited](err); ok {
-				return nil, errors.New(strconv.Quote(no.path) + ", which the example's row names, " + no.why)
-			}
-			return nil, err
+			return nil, exampleUnread(err)
 		}
 		out = append(out, proof.RecordedRow{Words: words, Facts: facts})
 	}
@@ -142,17 +163,18 @@ func exampleRows(rule model.RuleID, judge string, side []model.File) ([]proof.Re
 	return out, nil
 }
 
-// citedOf is each path as a file of the side, with the digest of its bytes.
-func citedOf(side []model.File, paths []string) ([]proof.RecordedFile, error) {
-	var out []proof.RecordedFile
-	for _, p := range paths {
-		at := slices.IndexFunc(side, func(f model.File) bool { return f.Path == p })
-		if at < 0 {
-			return nil, &notCited{p, "is no file of the example"}
-		}
-		out = append(out, proof.RecordedFile{Path: p, Digest: digest.Prefixed(side[at].Data)})
+// exampleUnread is why the files of an example's row were not read, with the path of the one at fault.
+func exampleUnread(err error) error {
+	if no, ok := errors.AsType[*notCited](err); ok {
+		return errors.New(strconv.Quote(no.path) + ", which the example's row names, " + no.why)
 	}
-	return out, nil
+	if no, ok := errors.AsType[*notReadFile](err); ok {
+		if no.path == "" {
+			return errors.New(no.why)
+		}
+		return errors.New(strconv.Quote(no.path) + " " + no.why)
+	}
+	return err
 }
 
 // factsOf is what a row says for its judge, each file it names read by cited: the one reading of a row, for a project
@@ -163,6 +185,8 @@ func factsOf(r *model.HeldRecorded, cited func([]string) ([]proof.RecordedFile, 
 		return out, nil
 	}
 	out.Floors, out.Minimums, out.Folder = r.Floors, r.Minimums, r.Folder
+	out.Source, out.DaysOld, out.Factors = r.Source, r.DaysOld, r.Factors
+	out.LongestWaitMillis, out.RequestBudgets = r.LongestWaitMillis, r.RequestBudgets
 	var err error
 	if out.Migrations, err = cited(r.Migrations); err != nil {
 		return out, err
@@ -187,6 +211,13 @@ func factsOf(r *model.HeldRecorded, cited func([]string) ([]proof.RecordedFile, 
 		}
 		out.Workload = &file[0]
 	}
+	if r.Design != "" {
+		file, err := cited([]string{r.Design})
+		if err != nil {
+			return out, err
+		}
+		out.Design = &file[0]
+	}
 	return out, nil
 }
 
@@ -200,8 +231,11 @@ func unusedNames(r *model.HeldRecorded, uses []string) []string {
 		name string
 		said bool
 	}{
-		{"design", r.Design != ""}, {"floors", len(r.Floors) > 0}, {"folder", r.Folder != ""}, {"migrations", len(r.Migrations) > 0},
-		{"minimums", len(r.Minimums) > 0}, {"queries", len(r.Queries) > 0}, {"workload", r.Workload != ""},
+		{"days_old", r.DaysOld != 0}, {"design", r.Design != ""}, {"factors", len(r.Factors) > 0}, {"floors", len(r.Floors) > 0},
+		{"folder", r.Folder != ""}, {"forbidden", r.Forbidden != ""}, {"longest_wait_millis", r.LongestWaitMillis != 0},
+		{"migrations", len(r.Migrations) > 0}, {"minimums", len(r.Minimums) > 0},
+		{"private", r.Private != ""}, {"queries", len(r.Queries) > 0}, {"request_budgets", len(r.RequestBudgets) > 0},
+		{"shared", r.Shared != ""}, {"source", r.Source != ""}, {"workload", r.Workload != ""},
 	} {
 		if n.said && !slices.Contains(uses, n.name) {
 			out = append(out, n.name)

@@ -1,0 +1,3 @@
+kind: Added
+body: Recorded runs can show that a changed setting is observed and that the committed catalogue of routes is what its generator writes, and that a hidden action and a request nobody vouched for are refused, that what is hidden stays hidden and that an identity is taken at the edge alone, that a service answers only statuses it declares and that a broken dependency leaves it alive and not ready. A recorded route is now a path alone, and a method one of HTTP's seven.
+time: 2026-12-30T15:21:00Z

@@ -65,6 +65,9 @@ func planBaseline(b ledgerRead[project.Counted], command string, mask func(strin
 		if x.ZeroBy != was.ZeroBy {
 			changes = append(changes, model.Change{Entity: entity, Field: "zero_by", Before: was.ZeroBy, After: x.ZeroBy})
 		}
+		if x.Ticket != was.Ticket {
+			changes = append(changes, model.Change{Entity: entity, Field: "ticket", Before: was.Ticket, After: x.Ticket})
+		}
 	}
 	out.Delta = model.Delta{Changes: changes}
 	out.Sections = inBothForms(mask, func(say func(string) string) []model.Section { return baselineSections(b, say) })
@@ -79,7 +82,7 @@ func baselineSections(b ledgerRead[project.Counted], say func(string) string) []
 	where := saidBy("/", b.file, say)
 	switch {
 	case !b.got.Recorded:
-		lines = append(lines, counted+" at "+strconv.Itoa(x.Count), "owner "+say(x.Owner)+", zero by "+x.ZeroBy)
+		lines = append(lines, counted+" at "+strconv.Itoa(x.Count), "owner "+say(x.Owner)+", zero by "+x.ZeroBy+", ticket "+say(x.Ticket))
 		if b.exists {
 			where += ": one baseline added"
 		} else {
@@ -96,6 +99,9 @@ func baselineSections(b ledgerRead[project.Counted], say func(string) string) []
 		}
 		if x.ZeroBy != was.ZeroBy {
 			lines = append(lines, "zero by "+was.ZeroBy+" -> "+x.ZeroBy)
+		}
+		if x.Ticket != was.Ticket {
+			lines = append(lines, "ticket "+say(was.Ticket)+" -> "+say(x.Ticket))
 		}
 	}
 	state := "open: the count may only shrink"

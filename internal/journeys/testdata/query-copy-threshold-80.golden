@@ -1,0 +1,11 @@
+$ gragas query SELECT rule_id FROM rules ORDER BY rule_id --copy-threshold 1
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+rule_id
+go.errors.1
+go.errors.2
+
+  done       2 rows
+--- stderr

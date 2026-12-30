@@ -1,6 +1,7 @@
 package link
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 
@@ -70,6 +71,29 @@ type Entry struct {
 	// Bound is each binding behind the entry, as its rule holds it: Binding's
 	// options are all of theirs joined, so none of them need be Binding.
 	Bound []Bound
+	// Side is which statement of an entry in the chain's Apart this is, from 1,
+	// and 0 of any other entry. Each side is an entry of its own, joined with
+	// no other.
+	Side int
+	// Stands is whether the release holds this side: its statement alone of the
+	// entry's is held by an active rule.
+	Stands bool
+}
+
+// Released is whether a release holds e: no side of an entry that rules apart
+// state two ways, but the one that stands.
+func (e Entry) Released() bool { return e.Side == 0 || e.Stands }
+
+// sideOf is the Side of the binding ref in the chain, and whether it stands.
+func sideOf(chain model.Chain, ref model.BindingRef) (int, bool) {
+	for _, a := range chain.Apart {
+		for i, statement := range a.Statements {
+			if slices.Contains(statement, ref) {
+				return i + 1, a.Stands == i+1
+			}
+		}
+	}
+	return 0, false
 }
 
 // A Bound is one rule's binding.
@@ -110,10 +134,15 @@ func Shippable(book model.Book, chain model.Chain, wanted func(tool string) bool
 	for _, tool := range canon.SortedKeys(by) {
 		cs := by[tool]
 		sortCandidates(cs)
-		at := map[[2]string]int{}
+		type place struct {
+			key, target string
+			side        int
+		}
+		at := map[place]int{}
 		var options [][]map[string]any // of the bindings of each entry
 		for _, c := range cs {
-			k := [2]string{c.b.Key, string(c.b.Target)}
+			side, stands := sideOf(chain, c.b.Ref(c.rule))
+			k := place{c.b.Key, string(c.b.Target), side}
 			if i, ok := at[k]; ok {
 				out[tool][i].Rules = append(out[tool][i].Rules, c.rule)
 				options[i] = append(options[i], takingOptions(c.b)...)
@@ -121,7 +150,7 @@ func Shippable(book model.Book, chain model.Chain, wanted func(tool string) bool
 				continue
 			}
 			at[k] = len(out[tool])
-			out[tool] = append(out[tool], Entry{Rules: []model.RuleID{c.rule}, Trial: c.trial, Binding: c.b, Bound: []Bound{{c.rule, c.b}}})
+			out[tool] = append(out[tool], Entry{Rules: []model.RuleID{c.rule}, Trial: c.trial, Binding: c.b, Bound: []Bound{{c.rule, c.b}}, Side: side, Stands: stands})
 			options = append(options, takingOptions(c.b))
 		}
 		joinShipped(out[tool], options, slices.Contains(book.Identity.HandWrittenPresets, tool))
@@ -263,21 +292,14 @@ func gather(book model.Book, chain model.Chain, wanted func(tool string) bool, h
 			case !slices.Contains(ts, b.Target):
 				notes = append(notes, where+" is not shipped: the tool does not cover that target")
 			default:
+				if side, stands := sideOf(chain, ref); side > 0 && !stands {
+					notes = append(notes, where+" is not shipped in the release's preset: rules that apply apart state the entry two ways, and a project's build writes it")
+				}
 				byTool[b.Tool] = append(byTool[b.Tool], candidate{r.ID, r.Status == model.Trial, b})
 			}
 		}
 	}
 	return byTool, notes
-}
-
-// cmpAll is the first of cs that is not 0, or 0.
-func cmpAll(cs ...int) int {
-	for _, c := range cs {
-		if c != 0 {
-			return c
-		}
-	}
-	return 0
 }
 
 // sortCandidates is the order a tool's candidates are settled in: by key, then
@@ -286,7 +308,7 @@ func cmpAll(cs ...int) int {
 // decides that an entry an active rule holds is no trial.
 func sortCandidates(cs []candidate) {
 	slices.SortFunc(cs, func(a, b candidate) int {
-		return cmpAll(canon.Compare(a.b.Key, b.b.Key), trialLast(a, b), canon.Compare(string(a.rule), string(b.rule)),
+		return cmp.Or(canon.Compare(a.b.Key, b.b.Key), trialLast(a, b), canon.Compare(string(a.rule), string(b.rule)),
 			canon.Compare(string(a.b.Target), string(b.b.Target)))
 	})
 }

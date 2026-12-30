@@ -53,3 +53,31 @@ func TestALiveRowWaivesItsFileOrFolderAndNoOther(t *testing.T) {
 		t.Error("with no exemptions file a row is live")
 	}
 }
+
+// TestOnlyARowThatNamesAFolderClearsAFolderLeftOut holds liveRowsOfFolder.
+// Planted failure: a row with no path, or ".", clears every folder.
+func TestOnlyARowThatNamesAFolderClearsAFolderLeftOut(t *testing.T) {
+	t.Parallel()
+	rows := `{"exemptions": [
+	{"rule": "a.b.1", "path": "gen/", "expires": "2027-03-31"},
+	{"rule": "none.path.1", "expires": "2027-03-31"},
+	{"rule": "dot.path.1", "path": ".", "expires": "2027-03-31"},
+	{"rule": "dot.slash.1", "path": "./", "expires": "2027-03-31"}]}`
+	at := coreapi.LiveRowsOfFolder(fstest.MapFS{"gate/exemptions.json": {Data: []byte(rows)}}, "2026-11-17")
+	for _, c := range []struct {
+		rule, folder string
+		want         bool
+	}{
+		{"a.b.1", "gen", true},
+		{"a.b.1", "gen/sub", true},
+		{"a.b.1", "genx", false},
+		{"a.b.1", "other", false},
+		{"none.path.1", "gen", false},
+		{"dot.path.1", "gen", false},
+		{"dot.slash.1", "gen", false},
+	} {
+		if _, got := at(c.rule, c.folder); got != c.want {
+			t.Errorf("%s at %s: cleared %v, want %v", c.rule, c.folder, got, c.want)
+		}
+	}
+}

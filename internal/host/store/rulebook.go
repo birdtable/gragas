@@ -97,7 +97,7 @@ func (a adapter) Load(ctx context.Context, tables []ddl.Table, checks []port.Tab
 		return a.fresh(ctx, tables, checks, definitions, files, keep)
 	}
 	program := versions()
-	if a.cache == nil || program == "" || rowsIn(files) < a.cache.Threshold {
+	if a.cache == nil || program == "" || rowsIn(files) < a.cache.Threshold(ctx, files) {
 		return fresh(ctx, nil)
 	}
 	stmts, err := ddl.Render(ddl.DuckDB, tables)

@@ -163,15 +163,10 @@ func (t *Table) ownerRow(w *block, e External) {
 		files = append(files, e.OwnerGlob())
 	}
 	for _, a := range e.Also {
-		files = append(files, a.Globs()...)
+		files = append(files, alsoGlobs(a)...)
 	}
 	for _, w := range e.Within {
 		files = append(files, "!**/"+Folder(w)+"/**/*.go")
-	}
-	for _, m := range e.Modules {
-		// the folder's own files and those below it, anchored at the config's folder so a folder
-		// of the same name deeper down stays linted: a glob of **/ between two slashes needs a folder
-		files = append(files, "!${base-path}/"+m+"/*.go", "!${base-path}/"+m+"/**/*.go")
 	}
 	for _, r := range t.Rows {
 		if r.Kind == KindTests {
@@ -224,7 +219,7 @@ func (t *Table) sparingBelow(e External, files []string) []string {
 		}
 		globs := []string{o.OwnerGlob()}
 		for _, a := range o.Also {
-			globs = append(globs, a.Globs()...)
+			globs = append(globs, alsoGlobs(a)...)
 		}
 		for _, g := range globs {
 			if !slices.Contains(out, g) {

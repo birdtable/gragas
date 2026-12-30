@@ -37,6 +37,7 @@ func (g *Git) program(context.Context) (string, error) {
 // that native path is the one judged and walked.
 func (g *Git) trusted(s subject, set string) (string, error) {
 	native := filepath.FromSlash(set)
+	s.at = g.cfg.SettingsFile
 	switch {
 	case set == "":
 		return "", s.missing("names no path")

@@ -19,9 +19,8 @@ func nextRelease(t *testing.T, previous *model.Bundle, version string, change ma
 	t.Helper()
 	golden := fixtureFacts(t)
 	w := tableWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
-		"v3/block.schema.json", "v3/checker.schema.json",
 		"v3/rulemap.schema.json", "v3/document-grid.schema.json")
 	assets := map[string]string{"release/actions.json": actionsTable(t)}
 	for name, body := range filesBelow(t, bundleSchemas) {

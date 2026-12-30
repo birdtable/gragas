@@ -98,6 +98,16 @@ func part(id model.RuleID) string {
 	return name
 }
 
+// tagIDs are the ids of tags written dimension:id, as an exemption holds them.
+func tagIDs(tags []string) []string {
+	var ids []string
+	for _, t := range tags {
+		_, id, _ := strings.Cut(t, ":")
+		ids = append(ids, id)
+	}
+	return ids
+}
+
 func layerOf(v model.Vocabulary, part string) string {
 	for _, t := range v.Tags {
 		if t.ID == part && t.Dimension == "part" && len(t.Implies) > 0 {
@@ -118,7 +128,7 @@ func (w tableWriter) words(v model.Vocabulary) {
 		}
 	}
 	for _, p := range v.Places {
-		w.add("places.jsonl", map[string]any{"place_id": p.ID, "shape": p.Shape, "line": p.Line, "example": p.Example, "exempts": p.Exempts, "one": p.One})
+		w.add("places.jsonl", map[string]any{"place_id": p.ID, "shape": p.Shape, "line": p.Line, "example": p.Example, "exempts": p.Exempts, "one": p.One, "own_groups": p.OwnGroups})
 	}
 }
 
@@ -203,7 +213,7 @@ func (w tableWriter) rule(r model.Rule, layer string) {
 	var exemptions []any
 	for i, x := range r.Exemptions {
 		id := string(r.ID) + "-x" + string(rune('a'+i))
-		exemptions = append(exemptions, map[string]any{"scope": w.scope(id, kindTags(x.Kinds), x.Paths), "reason": x.Reason})
+		exemptions = append(exemptions, map[string]any{"scope": w.scope(id, append(kindTags(x.Kinds), tagIDs(x.Tags)...), x.Paths), "reason": x.Reason})
 	}
 	if exemptions != nil {
 		line["exemptions"] = exemptions

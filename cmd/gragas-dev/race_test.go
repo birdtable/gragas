@@ -143,3 +143,80 @@ func TestTheRaceFileIsWhatRacePackagesPrints(t *testing.T) {
 		t.Errorf("comment lines and blanks are not ignored: %s", p)
 	}
 }
+
+// TestTheRaceListIsWrittenAndChecked: -write makes gate/race.txt from go list less raceLeftOut,
+// and -check is green on it. Planted failure: a line taken out by hand is red and the file is
+// left as it is; -write mends it. Risk: a new package that no race run takes, since the list was
+// edited by hand or not at all.
+func TestTheRaceListIsWrittenAndChecked(t *testing.T) {
+	t.Parallel()
+	dir := raceTree(t)
+	const want = "internal/a\ninternal/b\n"
+	wantRace(t, dir, "-write", exitDone, want)
+	wantRace(t, dir, "-check", exitDone, want)
+	writeRoot(t, dir, map[string]string{raceFile: "internal/a\n"})
+	wantRace(t, dir, "-check", exitFailed, "internal/a\n")
+	wantRace(t, dir, "-write", exitDone, want)
+}
+
+// TestARaceListThatCannotBeMadeLeavesTheOldOne: go list failing, a pattern that names no
+// package and no package left each end red, and gate/race.txt keeps its bytes. Planted failure:
+// each of the three. Risk: the race job handed an empty or a half list.
+func TestARaceListThatCannotBeMadeLeavesTheOldOne(t *testing.T) {
+	t.Parallel()
+	for name, spoil := range map[string]func(*testing.T, string){
+		"go list fails": func(t *testing.T, dir string) {
+			t.Helper()
+			writeRoot(t, dir, map[string]string{"go.mod": "no module\n"})
+		},
+		"a pattern names nothing": func(t *testing.T, dir string) {
+			t.Helper()
+			removeRaceFile(t, dir, "internal/journeys/a.go")
+		},
+		"no package is left": func(t *testing.T, dir string) {
+			t.Helper()
+			removeRaceFile(t, dir, "internal/a/a.go")
+			removeRaceFile(t, dir, "internal/b/a.go")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := raceTree(t)
+			writeRoot(t, dir, map[string]string{raceFile: "old\n"})
+			spoil(t, dir)
+			wantRace(t, dir, "-write", exitFailed, "old\n")
+		})
+	}
+}
+
+// raceTree is a module of this one's path that holds a package for each pattern of raceLeftOut
+// and two that are raced.
+func raceTree(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	files := map[string]string{"go.mod": "module " + module + "\n\ngo 1.26\n", "gate/keep": ""}
+	for _, pkg := range []string{"internal", "internal/repo/x", "internal/journeys", "cmd/x", "internal/a", "internal/b"} {
+		files[pkg+"/a.go"] = "package a\n"
+	}
+	writeRoot(t, dir, files)
+	return dir
+}
+
+func removeRaceFile(t *testing.T, dir, name string) {
+	t.Helper()
+	if err := os.Remove(filepath.Join(dir, name)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// wantRace runs race-packages with flag over dir and holds its exit and the race file's bytes.
+func wantRace(t *testing.T, dir, flag string, exit int, file string) {
+	t.Helper()
+	var out, errs bytes.Buffer
+	if code := runRacePackages(t.Context(), configtest.Inherited(), []string{flag, "-C", dir}, &out, &errs); code != exit {
+		t.Fatalf("race-packages %s: exit %d, want %d\n%s%s", flag, code, exit, out.String(), errs.String())
+	}
+	if got := read(t, dir, raceFile); got != file {
+		t.Errorf("after race-packages %s, %s holds %q; want %q", flag, raceFile, got, file)
+	}
+}

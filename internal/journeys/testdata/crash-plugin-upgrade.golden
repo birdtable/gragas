@@ -1,0 +1,46 @@
+$ gragas plugin upgrade bundles lint-a --apply
+--- before
+8a8e5e4f8c08b8981cfb3da9af07d15927b3d2853a0975606c384636b49a51e9 bundles/lint-a/1.0.0/plugin.json
+4894e91e6f54a264b7447fef41d1078a2f4ebf43460c8c7fbb95ca2d036891f5 bundles/lint-a/1.0.0/plugin.wasm
+fda2bf5e4bd3bf29eda3df19450b10dd5bde58343cc21ba2e70d3f99549bdcb0 bundles/lint-a/1.1.0/plugin.json
+4894e91e6f54a264b7447fef41d1078a2f4ebf43460c8c7fbb95ca2d036891f5 bundles/lint-a/1.1.0/plugin.wasm
+c0db77f163ab062daf36de3ef31638e0f8459c9b50f254cdd5fbd16d012cca01 dimensions.jsonl
+29ada04f4794ff6e65944856e918f5a82e7a08f1d4db4f166d8287d91c503f3d language/go/rules/errors.jsonl
+---------------------------------------------------------------- plugins/lint-a/1.0.0/plugin.json
+---------------------------------------------------------------- plugins/lint-a/1.0.0/plugin.wasm
+---------------------------------------------------------------- plugins/lock.json
+93d53f8940029b3e40a77be9c8d8df9c0c239c28bb88ad6136ebc7eb3d847ae1 presets/golangci-lint/settings.yml
+0939d6388f378ad3908208d48c15d02e287bd834da339dd1d79b90c1a561ac17 rulebook.json
+e3ef21d27bcaf49e60b2615808c7b867b85fc9c6989331f458230f5059b0ec08 sources.jsonl
+aace1ed08dc077b436472d370061cdb34e3176db603626db1bebaf9c9f28c7a6 tag_relations.jsonl
+82891abf4ed50410e6e906948ac246b5d578253b8b372945fcc10bdb17abc1bf tags.jsonl
+--- after
+8a8e5e4f8c08b8981cfb3da9af07d15927b3d2853a0975606c384636b49a51e9 bundles/lint-a/1.0.0/plugin.json
+4894e91e6f54a264b7447fef41d1078a2f4ebf43460c8c7fbb95ca2d036891f5 bundles/lint-a/1.0.0/plugin.wasm
+fda2bf5e4bd3bf29eda3df19450b10dd5bde58343cc21ba2e70d3f99549bdcb0 bundles/lint-a/1.1.0/plugin.json
+4894e91e6f54a264b7447fef41d1078a2f4ebf43460c8c7fbb95ca2d036891f5 bundles/lint-a/1.1.0/plugin.wasm
+c0db77f163ab062daf36de3ef31638e0f8459c9b50f254cdd5fbd16d012cca01 dimensions.jsonl
+29ada04f4794ff6e65944856e918f5a82e7a08f1d4db4f166d8287d91c503f3d language/go/rules/errors.jsonl
+---------------------------------------------------------------- plugins/lint-a/1.1.0/plugin.json
+---------------------------------------------------------------- plugins/lint-a/1.1.0/plugin.wasm
+---------------------------------------------------------------- plugins/lock.json
+93d53f8940029b3e40a77be9c8d8df9c0c239c28bb88ad6136ebc7eb3d847ae1 presets/golangci-lint/settings.yml
+0939d6388f378ad3908208d48c15d02e287bd834da339dd1d79b90c1a561ac17 rulebook.json
+e3ef21d27bcaf49e60b2615808c7b867b85fc9c6989331f458230f5059b0ec08 sources.jsonl
+aace1ed08dc077b436472d370061cdb34e3176db603626db1bebaf9c9f28c7a6 tag_relations.jsonl
+82891abf4ed50410e6e906948ac246b5d578253b8b372945fcc10bdb17abc1bf tags.jsonl
+--- boundaries
+before-intent
+after-intent
+after-intent
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files

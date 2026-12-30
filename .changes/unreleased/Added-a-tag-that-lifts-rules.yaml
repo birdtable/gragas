@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas check` names each kind or other tag that the pin or a package's manifest took on since the merge base and that lifts must rules, with how many: `.gragas/pin.json: kind:library is new since the merge base, and 46 must rules that were in play are not with it`. It is a line, not a finding: how the check ends does not change, and no line of `skip` is asked for.
+time: 2026-12-30T16:40:00Z

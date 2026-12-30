@@ -43,6 +43,9 @@ type PluginRecordAsk struct {
 	Apply bool
 	// Line makes the lines to paste; nil ends on a line that names no folder.
 	Line LineMaker
+	// Reads, when set, has the steps wait their turn on a root another run
+	// holds, and roll back the run a dead read left.
+	Reads *Reads
 }
 
 // recordPlace is where a recording is, as every refusal and plan needs it.
@@ -82,18 +85,24 @@ func PluginRecord(ctx context.Context, p port.Ports, ask PluginRecordAsk) (ch *C
 		}
 	}()
 
-	stepsRun, err := beginSteps(p, ask)
+	// The steps write no file, so their run is a read's: one that a killed
+	// recording left open is rolled back by the next.
+	stepsRun, err := beginReadRun(ctx, ask.Reads.journal(ctx, p.FileJournal), p.Clock, ask.Ask, place.ref.Name)
 	if err != nil {
 		return nil, nil, err
 	}
 	// The steps run is ended on every way out, with the outcome the path set.
 	outcome := "failed"
 	defer func() {
-		if cerr := closeSteps(stepsRun, outcome); cerr != nil && err == nil {
+		if cerr := closeSteps(stepsRun.ch, outcome); cerr != nil && err == nil {
 			ch, refused, err = nil, nil, cerr
 		}
 	}()
-	steps, err := p.Steps.Bind(ctx, plugin.Scope{Manifest: pl.Manifest(), Root: root, Scratch: in.scratch, Floor: in.floor, Note: noNote})
+	var steps port.StepRunner
+	at, err := recordPackages(ctx, p, root, pl.Manifest(), ask.Config)
+	if err == nil {
+		steps, err = bindSteps(ctx, p.Steps, plugin.Scope{Manifest: pl.Manifest(), Root: root, Scratch: in.scratch, Floor: in.floor, Note: noNote}, at)
+	}
 	if err != nil {
 		return nil, refuseOr(unstated(pl.Manifest(), ask.Config, in.scratch.Level, err), ask, place, fmt.Sprintf("the tool of %s could not be started", place.ref.Name)), nil
 	}

@@ -106,6 +106,7 @@ func pinAstGrepRelease(t *testing.T, w projWorld, l *project.Loaded, a *coreapi.
 	}
 	b := doc.Rules[rule].Bindings[0]
 	b.Tool, b.Key, b.Rung, b.Severity = "ast-grep", "no-eval", 0, "warning"
+	b.Target = "source"
 	b.Value = map[string]any{"pattern": "eval($A)"}
 	if body == "helper" {
 		b.Value = map[string]any{"matches": body}
@@ -123,15 +124,28 @@ func pinAstGrepRelease(t *testing.T, w projWorld, l *project.Loaded, a *coreapi.
 	if two {
 		second, other := doc.Rules[rule], b
 		other.Key, other.Value = "no-exec", map[string]any{"pattern": "exec($A)"}
+		if body == "off" {
+			other.Severity = "off"
+		}
 		second.ID, second.Bindings = "go.errors.2", []model.Binding{other}
 		doc.Rules = []model.Rule{doc.Rules[rule], second}
+	}
+	if body == "shared" {
+		shareKey(&doc, rule)
 	}
 	preset := asSet
 	if body == "helper" {
 		preset = strings.Replace(asSet, "{pattern: eval($A)}", "{matches: helper}", 1)
 	}
 	if two {
-		preset += "---\n" + strings.NewReplacer("no-eval", "no-exec", "eval(", "exec(").Replace(asSet)
+		second := strings.NewReplacer("no-eval", "no-exec", "eval(", "exec(").Replace(asSet)
+		if body == "off" {
+			second = strings.Replace(second, "warning", "off", 1)
+		}
+		preset += "---\n" + second
+	}
+	if body == "shared" {
+		preset = releaseRules
 	}
 	tag := map[string]string{format.RulebookFile: releaseJSON(bookText(t, doc)), "presets/ast-grep/rules.yml": preset}
 	hash := porttest.TreeSum(tag)
@@ -165,6 +179,13 @@ func astGrepCheckOf(t *testing.T, rules []model.Rule, files map[string]string, l
 func astGrepCheckReading(t *testing.T, entries func(plugin.EntriesRequest) (plugin.EntriesResponse, error), rules []model.Rule,
 	files map[string]string, links ...[2]string) model.ProjectCheck {
 	t.Helper()
+	return astGrepCheckWith(t, func(p *porttest.StandinPlugin) { p.OnEntries = entries }, rules, files, links...)
+}
+
+// astGrepCheckWith is astGrepCheckOf with the stand-in plugin made up by set.
+func astGrepCheckWith(t *testing.T, set func(*porttest.StandinPlugin), rules []model.Rule,
+	files map[string]string, links ...[2]string) model.ProjectCheck {
+	t.Helper()
 	const tool = "ast-grep"
 	w, l := projectOf(t, rules, files, "go")
 	l.Root = w.Seed("/proj", files)
@@ -182,9 +203,10 @@ func astGrepCheckReading(t *testing.T, entries func(plugin.EntriesRequest) (plug
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "1.1.0"})
 	w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
 	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
-	p.OnEntries = entries
+	p.OnEntries = ruleEntries
 	p.Facts.Place = []string{"rules.yml"}
 	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"rules.yml"}}
+	set(p)
 	w.PluginsOf().Install(string(l.Root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)
 	ports := w.Ports()
 	a := asked()
@@ -197,6 +219,12 @@ func astGrepCheckReading(t *testing.T, entries func(plugin.EntriesRequest) (plug
 	body := "pattern"
 	if slices.ContainsFunc(rules, func(r model.Rule) bool { v, _ := r.Bindings[0].Value.(map[string]any); return v["matches"] == "helper" }) {
 		body = "helper"
+	}
+	if p.Facts.Needs != nil {
+		body = "off"
+	}
+	if slices.ContainsFunc(rules, func(r model.Rule) bool { return r.ID == "go.errors.3" }) {
+		body = "shared"
 	}
 	pinAstGrepRelease(t, w, &l, &a, body, slices.ContainsFunc(rules, func(r model.Rule) bool { return r.ID == "go.errors.2" }))
 	got, err := checkIn(t, w, l, a)

@@ -97,7 +97,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	if out.files, err = placesOf(p.Tree, got, pin.Parts(), placedProject{root: out.l.Root, folder: out.l.Folder}); err != nil {
 		return projectPlaces{}, unfit(err)
 	}
-	if len(out.files.tools()) == 0 && !held && named == nil && of.tags == nil {
+	if len(out.files.tools()) == 0 && !held && named == nil && of.tags == nil && of.seen == nil {
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
 	out.files.fresh = ask.Fresh
@@ -253,6 +253,9 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 				targets, plan, err = r.naming(targets, plan, mask)
 			}
 			plan.Sections = append(plan.Sections, r.weaker.section(ctx)...)
+			if at.seen != nil {
+				at.seen(r)
+			}
 			plan.Command, plan.Yes = ask.Command, &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: ask.Command}
 			return plan, err
 		},

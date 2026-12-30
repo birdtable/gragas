@@ -116,12 +116,11 @@ func TestCheckBelowAPinJudgesTheProjectAgainstTheBook(t *testing.T) {
 
 // TestCheckOfAReleaseNotFetchedIsNotReadyWithTheCIOption: the built binary, run
 // in a project that pins a release the releases cache holds no copy of, with no
-// package installed. With --ci it ends not ready, exit 4. Without, it says first
-// that no rule was checked and exits 0, until a workflow of the project runs
-// gragas check without --ci: then it is not ready too, and names that line. Each
-// names the pin's version line and the one line that fetches the release, and
-// asks no source: this one's address has no host. Each screen is a golden at 80
-// columns.
+// package installed. With --ci it ends not ready, exit 4. Without, it exits 0,
+// until a workflow of the project runs gragas check without --ci: then it is not
+// ready too, and names that line. Each says that no rule was checked, names the
+// pin's version line and the one line that fetches the release, and asks no
+// source: this one's address has no host. Each screen is a golden at 80 columns.
 //
 // Risk: a check that fetches, a CI job that passes with nothing installed, or a
 // check that judged nothing and reads as one that found nothing.
@@ -141,7 +140,7 @@ func TestCheckOfAReleaseNotFetchedIsNotReadyWithTheCIOption(t *testing.T) {
 		says []string
 		not  string
 	}{
-		{"check-ci-not-installed-80", []string{"check", "--ci"}, 4, []string{"not ready", "rulebook not fetched"}, "no rule was checked"},
+		{"check-ci-not-installed-80", []string{"check", "--ci"}, 4, []string{"not ready", "no rule was checked: ", "rulebook not fetched"}, "no-build-installed"},
 		{"check-not-installed-80", []string{"check"}, 0, []string{"no rule was checked", "no-build-installed"}, "0 findings"},
 		{"check-not-installed-plain-ci-80", []string{"check"}, 4, []string{"not ready", "no rule was checked", plainFlow + ":6", "write gragas check --ci"}, "no-build-installed"},
 	} {
@@ -198,7 +197,7 @@ func TestTheProjectCheckScreensAreGoldensAtThreeWidths(t *testing.T) {
 }
 
 // kindsBook is projectBook with the kinds cli and library, and go.errors.1
-// scoped to a cli and exempt for a library.
+// scoped to the part go and exempt for a library.
 func kindsBook() map[string]string {
 	return plus(projectBook(), map[string]string{
 		"tags.jsonl": vTags + `{"description":"CLI","dimension_id":"kind","name":"CLI","position":4,"tag_id":"kind.cli"}
@@ -207,16 +206,16 @@ func kindsBook() map[string]string {
 		"scopes.jsonl": `{"description":"go.errors.1-scope","scope_id":"go.errors.1-scope"}
 {"description":"go.errors.1-xa","scope_id":"go.errors.1-xa"}
 `,
-		"scope_tags.jsonl": `{"is_excluded":false,"scope_id":"go.errors.1-scope","tag_id":"kind.cli"}
+		"scope_tags.jsonl": `{"is_excluded":false,"scope_id":"go.errors.1-scope","tag_id":"go"}
 {"is_excluded":false,"scope_id":"go.errors.1-xa","tag_id":"kind.library"}
 `,
-		rulesFile: `{"id":"go.errors.1","statement":"Hold the gate task.","strength":"must","status":"active","origin":"authored","scopes":["go.errors.1-scope"],"tags":["go","go.errors","kind.cli"],"sources":[{"ref":"effective-go","backs":"statement"}],"exemptions":[{"scope":"go.errors.1-xa","reason":"It has no main package."}],"bindings":[{"tool":"task","target":"config","entry":"gate","severity":"error","rung":0,"run_point":"push"}]}
+		rulesFile: `{"id":"go.errors.1","statement":"Hold the gate task.","strength":"must","status":"active","origin":"authored","scopes":["go.errors.1-scope"],"tags":["go","go.errors"],"sources":[{"ref":"effective-go","backs":"statement"}],"exemptions":[{"scope":"go.errors.1-xa","reason":"It has no main package."}],"bindings":[{"tool":"task","target":"config","entry":"gate","severity":"error","rung":0,"run_point":"push"}]}
 `,
 	})
 }
 
 // TestTheProjectCheckOfARuleScopedByKindIsAGoldenAt80Columns: the built
-// binary, below a pin that declares the kinds cli and library, lists
+// binary, below a pin that declares the kind library, lists
 // go.errors.1 in the Exempt block with its kind and reason and judges no
 // config for it, ending done; below a pin that declares no kinds, it leaves
 // the rule undecided, ends findings, and one row names it. Each screen is a
@@ -228,7 +227,7 @@ func TestTheProjectCheckOfARuleScopedByKindIsAGoldenAt80Columns(t *testing.T) {
 		name, kinds string
 		code        int
 	}{
-		{"project-kinds-exempt", `,"kind:cli","kind:library"`, 0},
+		{"project-kinds-exempt", `,"kind:library"`, 0},
 		{"project-kinds-none", "", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

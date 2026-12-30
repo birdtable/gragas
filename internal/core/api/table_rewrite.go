@@ -31,7 +31,10 @@ func PlanTableRewrite(ctx context.Context, p port.Ports, root model.Root) (model
 		return plan, fmt.Errorf("plan the rewrite: %w", err)
 	}
 	for _, f := range files {
-		data, lines := canonicalLines(f.Name, f.Data)
+		data, lines, err := canonicalLines(f.Name, f.Data)
+		if err != nil {
+			return model.TableRewrite{}, fmt.Errorf("%w: %w", port.ErrRulebookRefused, err)
+		}
 		if lines > 0 {
 			plan.Writes = append(plan.Writes, model.RuleWrite{Path: path.Join(dir, f.Name), Data: data, Before: digestOrNone(f.Data)})
 			plan.Lines += lines
@@ -42,11 +45,15 @@ func PlanTableRewrite(ctx context.Context, p port.Ports, root model.Root) (model
 
 // canonicalLines is data, of the file name, with each line that was edited by
 // hand in the form gragas writes (lineForm), and how many those are. A line no
-// such form can hold stays as it is, and stays a finding.
-func canonicalLines(name string, data []byte) ([]byte, int) {
+// such form can hold stays as it is, and stays a finding. A line with a number
+// no form can hold ends the rewrite.
+func canonicalLines(name string, data []byte) ([]byte, int, error) {
 	var out bytes.Buffer
 	n := 0
-	for _, line := range fileLines(data) {
+	for i, line := range fileLines(data) {
+		if err := lostNumber(name, i+1, line); err != nil {
+			return nil, 0, err
+		}
 		if written, _ := lineForm(name, line); written != nil {
 			out.Write(written)
 			n++
@@ -54,7 +61,7 @@ func canonicalLines(name string, data []byte) ([]byte, int) {
 		}
 		out.Write(line)
 	}
-	return out.Bytes(), n
+	return out.Bytes(), n, nil
 }
 
 // ApplyTableRewrite writes a planned rewrite in one run of the file journal, as

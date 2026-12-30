@@ -23,7 +23,7 @@ import (
 )
 
 func allSchemas() []string {
-	return []string{"v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/rule.schema.json", "v3/block.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/history.schema.json", "v3/defs.schema.json"}
+	return []string{"v3/identity.schema.json", "v3/structure.schema.json", "v3/rule.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/history.schema.json", "v3/defs.schema.json"}
 }
 
 const (

@@ -74,7 +74,7 @@ func TestAWrongNameIsAnsweredWithTheNearestAndTheNames(t *testing.T) {
 	for _, n := range []string{"a", "b", "c", "d", "e", "f", "find", "g", "h", "i", "j", "k"} {
 		set = append(set, Query{Name: n})
 	}
-	for typed, want := range map[string]string{"fnd": "find", "finds": "find", "zzzz": "", "z": ""} {
+	for typed, want := range map[string]string{"fnd": "find", "finds": "find", "zzzz": "", "z": "", "\u00e9": ""} {
 		if got := Nearest(set, typed); got != want {
 			t.Errorf("Nearest(%q) = %q, want %q", typed, got, want)
 		}

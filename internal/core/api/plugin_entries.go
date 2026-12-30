@@ -96,6 +96,8 @@ func configsFloor(names []string, loadsCode bool) (plugin.Level, model.Level) {
 // with: a scratch folder holding the config, the plan's rounds run by the
 // host's step runner bound to the manifest's grants, and the one entries call.
 type pluginRead struct {
+	// follows is AuditPlugins.follows.
+	follows *releaseAt
 	sandbox port.Sandbox
 	steps   port.Steps
 	note    func(ctx context.Context, n plugin.Noted) error
@@ -210,7 +212,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	}()
 	sc = links.within(made)
 	p = madeIn(p, sc.Made)
-	steps, err := r.steps.Bind(ctx, plugin.Scope{Manifest: p.Manifest(), Root: r.root, Scratch: sc, Floor: floor, Note: r.note})
+	steps, err := bindSteps(ctx, r.steps, plugin.Scope{Manifest: p.Manifest(), Root: r.root, Scratch: sc, Floor: floor, Note: r.note}, packagesOf{tree: r.tree, of: r.follows, from: dir})
 	if err != nil {
 		if errors.Is(err, port.ErrStepNotReady) {
 			return plugin.EntriesResponse{}, fmt.Errorf("%s is not ready on this machine: %w", tool, err)
@@ -222,7 +224,8 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	}
 	var untracked error
 	r.untracked = &untracked
-	got, ran, err := plugins.EntriesRun(ctx, p, r.mirrored(steps, p.Manifest(), name, dir, model.Root(sc.Dir), above), plugin.PlanRequest{
+	runner := together{r.mirrored(steps, p.Manifest(), name, dir, model.Root(sc.Dir), above), steps}
+	got, ran, err := plugins.EntriesRun(ctx, p, runner, plugin.PlanRequest{
 		ToolVersion: steps.Tool().Version,
 		Scratch:     &sc.Dir,
 		Config:      cfg,

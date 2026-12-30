@@ -109,7 +109,14 @@ func importsUnjudged(book model.Book, read releaseReader) []model.UnjudgedRulebo
 // tighten one.
 type settled struct {
 	rules    map[model.RuleID]bool
-	tightens []model.Binding
+	tightens []tightening
+}
+
+// tightening is a binding that tightens a farther rule, of a rule that is on
+// trial or not.
+type tightening struct {
+	model.Binding
+	trial bool
 }
 
 // add adds what book has of its own and excludes.
@@ -124,7 +131,7 @@ func (s *settled) add(book model.Book) {
 		if inForce(r) {
 			for _, b := range r.Bindings {
 				if b.Tightens != "" {
-					s.tightens = append(s.tightens, b)
+					s.tightens = append(s.tightens, tightening{b, r.Status == model.Trial})
 				}
 			}
 		}
@@ -145,11 +152,12 @@ func (s *settled) leftOf(rules []model.Rule) int {
 
 // replaces says whether every binding of r, one at least, has a nearer one in
 // its place: one that tightens r at the same tool, target and key, as
-// link.Resolve replaces an entry.
+// link.Resolve replaces an entry. A trial rule's binding takes no active rule's
+// place, as a build gives it none.
 func (s *settled) replaces(r model.Rule) bool {
 	for _, b := range r.Bindings {
-		if !slices.ContainsFunc(s.tightens, func(t model.Binding) bool {
-			return t.Tightens == r.ID && t.Tool == b.Tool && t.Target == b.Target && t.Key == b.Key
+		if !slices.ContainsFunc(s.tightens, func(t tightening) bool {
+			return (!t.trial || r.Status == model.Trial) && t.Tightens == r.ID && t.Tool == b.Tool && t.Target == b.Target && t.Key == b.Key
 		}) {
 			return false
 		}

@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas check` compares the settings file placed for a tool that takes no config file of its own, such as `go`, once the pinned release holds a plugin that reads that file. A file that is weaker or not there is then a finding. Until then check says that the tool's rules were not checked.
+time: 2026-12-30T15:25:00Z

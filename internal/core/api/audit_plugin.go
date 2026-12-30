@@ -57,6 +57,9 @@ type AuditPlugins struct {
 	// folderRun is a run over a --try-rulebook folder, which is told of no way
 	// to add a plugin: only the plugins the project's lock names are read.
 	folderRun bool
+	// follows is the release whose installed package a plugin that starts no
+	// program is read by; nil where the run knows none, and it is not ready.
+	follows *releaseAt
 }
 
 // entries is the check's audit.Entries: a tool's installed plugin where there
@@ -150,7 +153,7 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, proj
 			out, err = plugin.EntriesResponse{}, errors.Join(err, cerr)
 		}
 	}()
-	read := pluginRead{sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project, reads: a.Reads, printed: a.printed}
+	read := pluginRead{sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project, reads: a.Reads, printed: a.printed, follows: a.follows}
 	if a.Found != nil {
 		read.found = func(f model.Found) { a.Found.note(tool, f) }
 	}

@@ -68,6 +68,9 @@ const (
 	maxPlaces     = 64
 	maxPlaceItems = 128
 	maxPlaceText  = 256
+	// maxPlaceGroups is a set's bound: a table of libraries has a group for
+	// each dependency.
+	maxPlaceGroups = 1024
 )
 
 // places is the pin's member places, nil where it has none: by a place's id a
@@ -100,7 +103,7 @@ func placeValueFault(v any) string {
 	if !grouped {
 		return listFault(v)
 	}
-	if len(groups) == 0 || len(groups) > maxPlaceItems {
+	if len(groups) == 0 || len(groups) > maxPlaceGroups {
 		return "its groups are too many or none"
 	}
 	for _, name := range sortedIDs(groups) {

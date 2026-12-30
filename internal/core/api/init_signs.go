@@ -151,9 +151,16 @@ func baseLeftOut(st model.Structure, parts []string) string {
 	return "base parts the pin does not follow, so none of their rules applies: " + strings.Join(left, ", ")
 }
 
-// baseLeftOutRows is check's row of baseLeftOut, none where the pin follows every base part.
-func baseLeftOutRows(st model.Structure, l project.Loaded) []model.NotChecked {
-	left := baseLeftOut(st, l.Pin.Parts())
+// baseLeftOut is what the plan says of the base parts that no tag of the pin
+// to be written is or implies.
+func (f ProjectInit) baseLeftOut(book model.Book) string {
+	return baseLeftOut(book.Structure, project.DeclaredScope(book, f.tags()).Parts)
+}
+
+// baseLeftOutRows is check's row of baseLeftOut, none where the pin follows
+// every base part, itself or by a tag that implies it.
+func baseLeftOutRows(book model.Book, l project.Loaded) []model.NotChecked {
+	left := baseLeftOut(book.Structure, project.DeclaredScope(book, l.Pin.Tags).Parts)
 	if left == "" {
 		return nil
 	}

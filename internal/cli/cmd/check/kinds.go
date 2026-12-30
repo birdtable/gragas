@@ -70,6 +70,7 @@ func kindWords(k model.GateKind) string {
 		model.GateUntestedVersion:      "a tool version outside the tested set, or outside the plugin's where no must rule stands on the tool",
 		model.GateBaselinePastZeroBy:   "a baseline past its day",
 		model.GateBaselineGrown:        "a baseline that grew",
+		model.GateBaselineNoTicket:     "a baseline with no ticket",
 		model.GateNoBuildInstalled:     "no installed build of the release",
 		model.GateUnreadRecord:         "a record file that is no longer read",
 		model.GateProjectCheckMissing:  "a project check whose script or wiring is gone",

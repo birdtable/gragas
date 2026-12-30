@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -113,23 +114,18 @@ func withOwnerCheckers(files map[string]string) map[string]string {
 	return files
 }
 
-// TestAReleaseOfASettledConflictIsRefusedAndWritesNothing: two rules state one
-// key differently and a decision names the winner; release --apply ends refused,
+// TestAReleaseOfAnOpenConflictIsRefusedAndWritesNothing: two rules state one key
+// differently and no decision names the winner; release --apply ends refused,
 // names both rules and what to do, and leaves the releases folder empty. The
 // screen is held whole by a golden. Risk: a release no project can make its
 // preset from.
-func TestAReleaseOfASettledConflictIsRefusedAndWritesNothing(t *testing.T) {
+func TestAReleaseOfAnOpenConflictIsRefusedAndWritesNothing(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	book, out := filepath.Join(dir, "book"), filepath.Join(dir, "out")
 	files := releasable(t)
-	const layout, decisions = "language/go/rules/layout.jsonl", "decisions.jsonl"
-	const last = `"cited_bindings":[],"cited_rules":[],"cited_sources":[],"decided_on":"2026-10-20"`
-	if strings.Count(files[decisions], last) != 1 {
-		t.Fatalf("%s no longer holds the decision to settle the conflict in", decisions)
-	}
+	const layout = "language/go/rules/layout.jsonl"
 	files[layout] = releasableBook(t)[layout]
-	files[decisions] = strings.Replace(files[decisions], last, strings.Replace(last, `"cited_bindings":[]`, `"cited_bindings":["go.errors.1 golangci-lint wrapcheck"]`, 1), 1)
 	put(t, book, files)
 	committedBook(t, book)
 	checkers := filepath.Join(dir, "checkers")
@@ -146,7 +142,7 @@ func TestAReleaseOfASettledConflictIsRefusedAndWritesNothing(t *testing.T) {
 	if r.code != 5 {
 		t.Fatalf("release --apply: exit %d, want 5, refused\n%s", r.code, said)
 	}
-	for _, want := range []string{"a settled conflict", "go.errors.1 and go.layout.2", "does not say which of them ships", "or retire one binding"} {
+	for _, want := range []string{"a blocked entry", "go.errors.1 and go.layout.2", "so neither binding ships", "or retire one binding"} {
 		if !strings.Contains(said, want) {
 			t.Errorf("the refusal does not say %q:\n%s", want, said)
 		}
@@ -240,6 +236,66 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 	put(t, old, map[string]string{"plugin.wasm": "a plugin of the last release\n"})
 	if r = run(t, book, env, again...); r.code != 6 || strings.Contains(r.stdout+r.stderr, "nothing to release") || !strings.Contains(r.stdout+r.stderr, "gone 1.0.0 is no longer shipped") {
 		t.Errorf("a release where a plugin went: exit %d, want a plan that names it\n%s%s", r.code, r.stdout, r.stderr)
+	}
+}
+
+// TestARulebookWhoseShippedPluginAloneMovedIsReleasedAsItsStep: a rulebook
+// that ships a plugin has nothing to release from the folder just written. With
+// the plugin upgraded by a patch in its lock, and no rule touched, the plan names
+// the step and the release written is the last one's next patch and ships the
+// new version alone.
+//
+// Risk: a mended plugin can't be released, "nothing to release".
+func TestARulebookWhoseShippedPluginAloneMovedIsReleasedAsItsStep(t *testing.T) {
+	t.Parallel()
+	_, source, first, _ := onBuiltRelease(t, takesFromNone, harnessAdded)
+	plan := func() result {
+		t.Helper()
+		return run(t, source.book, source.env, "release", "--releases", t.TempDir(), "--checkers", builtCheckers(t),
+			"--package", ownerPackage(t), "--previous", first.folder)
+	}
+	ends(t, "a plan with nothing moved", plan(), 0, "nothing to release")
+
+	const moved = "9.9.1"
+	folder := filepath.Join("author", moveHarness, moved)
+	manifest := `{"contract":4,"harness":{"folder":".helper","index":"RULES.md"},"kind":"harness","name":"` + moveHarness +
+		`","needs":[],"version":"` + moved + `","wasm":"` + sha256Of([]byte(pluginWasm)) + `"}` + "\n"
+	put(t, filepath.Join(source.book, folder), map[string]string{"plugin.json": manifest, "plugin.wasm": pluginWasm})
+	ends(t, "plugin upgrade", run(t, source.book, source.env, "plugin", "upgrade", "author", moveHarness, "--apply"), 0, "done")
+	ref := moveHarness + "@" + moved
+	shown := run(t, source.book, source.env, "plugin", "approve", ref)
+	digest := recordDigest.FindString(shown.stdout + shown.stderr)
+	if digest == "" {
+		t.Fatalf("plugin approve shows no digest\n%s%s", shown.stdout, shown.stderr)
+	}
+	ends(t, "plugin approve", run(t, source.book, source.env, "plugin", "approve", ref, "--digest", digest, "--apply"), 0, "done")
+	commitAll(t, source.book, source.env)
+
+	step := "the plugin " + moveHarness + " " + moveHarnessVersion + " to " + moved
+	ends(t, "a plan with the plugin moved", plan(), 6, step)
+
+	second := source.release(t, first.folder)
+	cut := strings.LastIndex(first.version, ".")
+	patch, err := strconv.Atoi(first.version[cut+1:])
+	if err != nil {
+		t.Fatalf("the first release's version %q ends on no number: %v", first.version, err)
+	}
+	if want := first.version[:cut+1] + strconv.Itoa(patch+1); second.version != want {
+		t.Errorf("the release is %s, want %s, the plugin's patch on %s", second.version, want, first.version)
+	}
+	var ships []string
+	for name := range second.files {
+		if strings.HasPrefix(name, "plugins/") {
+			ships = append(ships, name)
+		}
+	}
+	slices.Sort(ships)
+	at := "plugins/" + moveHarness + "/" + moved + "/"
+	if want := []string{at + "plugin.json", at + "plugin.wasm"}; !slices.Equal(ships, want) {
+		t.Errorf("the release ships %q, want %q", ships, want)
+	}
+	if !strings.Contains(second.files["changelog.json"], step) {
+		t.Errorf("the changelog does not say %q:\n%s", step, second.files["changelog.json"])
 	}
 }
 

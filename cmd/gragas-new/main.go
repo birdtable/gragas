@@ -185,10 +185,12 @@ func write(dir string, plan newcommand.Plan) (err error) {
 	return nil
 }
 
-// written closes a run that wrote. The registry's two goldens change when the
-// stub row joins the registry, and they are protected: say so before the test
-// goes red.
+// written closes a run that wrote. The goldens that hold the whole list of
+// commands change when the stub row joins the registry. task gen writes all of
+// them but the ones a terminal draws, and they are protected: say so before a
+// test goes red.
 const written = "written; task gen joins it; the stubs fail until they are filled in\n" +
-	"the registry changed: regenerate internal/cli/root/testdata/help-commands.golden and\n" +
-	"internal/cli/root/testdata/readme-table.golden with go test ./internal/cli/root -run TestHelpTheMenuAndTheReadmeTableAreTheRegistrysAsGoldens -update,\n" +
-	"read the diff, and list both as covers: they are protected\n"
+	"the registry changed: task gen also writes the goldens that hold the whole list of commands,\n" +
+	"internal/cli/root/testdata/help-commands.golden and, in internal/journeys/testdata,\n" +
+	"help-*, help-all-*, json-help-* and menu-piped-*; read the diff and list them as covers, they are protected\n" +
+	"the pty-help and pty-menu goldens there are what a terminal shows: take them from the journeys' run\n"

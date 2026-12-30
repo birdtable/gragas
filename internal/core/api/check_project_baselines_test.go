@@ -45,8 +45,14 @@ const linkAboveBase = "a symbolic link above"
 // run. git says whether the run has the history at all.
 func baselinedCheck(t *testing.T, day, now, base string, git bool) model.ProjectCheck {
 	t.Helper()
+	return baselinedUnder(t, nil, day, now, base, git)
+}
+
+// baselinedUnder is baselinedCheck with more rules in the book.
+func baselinedUnder(t *testing.T, more []model.Rule, day, now, base string, git bool) model.ProjectCheck {
+	t.Helper()
 	files := map[string]string{baselinesFile: now, "Taskfile.yml": taskfileWith}
-	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), files, "go")
+	w, l := projectOf(t, append(goRules(rule("go.errors.1", "active", "task", "lint")), more...), files, "go")
 	atBase := map[string]string{"Taskfile.yml": taskfileWith}
 	baseLinks := map[string]string{}
 	switch base {
@@ -325,5 +331,94 @@ func TestCheckWritesNoBaselineFile(t *testing.T) {
 	}
 	if len(w.Writes) != 0 {
 		t.Errorf("the check wrote %d files", len(w.Writes))
+	}
+}
+
+// ratchetRule is a rule of the given strength bound to the baselines key.
+func ratchetRule(strength model.Strength) []model.Rule {
+	return []model.Rule{changed(rule("go.errors.4", "active", "gragas", "baselines"), func(r *model.Rule) { r.Strength = strength })}
+}
+
+// TestTheBaselinesKeyGoesOnEachBaselineFinding: a baseline grown, one past its
+// zero-by and one with no ticket each carry the rule that binds the baselines
+// key, and none where no rule does. A file written before baselines named a
+// ticket is read; its finding fails the run only under a must rule. One that
+// counts nothing, or names a ticket, has no ticket finding.
+func TestTheBaselinesKeyGoesOnEachBaselineFinding(t *testing.T) {
+	t.Parallel()
+	ticket := "    ticket: acme/api#12\n"
+	old := baselinesOf(baselineRow("b-1", 5, "2027-06-01"))
+	for _, c := range []struct {
+		name  string
+		rules []model.Rule
+		rule  model.RuleID
+		fails bool
+	}{
+		{"not bound", nil, "", false},
+		{"a should rule", ratchetRule(model.Should), "go.errors.4", false},
+		{"a must rule", ratchetRule(model.Must), "go.errors.4", true},
+	} {
+		got := baselinedUnder(t, c.rules, "2026-11-22",
+			baselinesOf(baselineRow("b-1", 5, "2026-01-01")), baselinesOf(baselineRow("b-1", 4, "2026-01-01")), true)
+		for _, k := range []model.GateKind{model.GateBaselineGrown, model.GateBaselinePastZeroBy, model.GateBaselineNoTicket} {
+			if f := ofKind(got, k); len(f) != 1 || f[0].Rule != c.rule {
+				t.Errorf("%s: %s findings %+v, want one under rule %q", c.name, k, f, c.rule)
+			}
+		}
+		alone := baselinedUnder(t, c.rules, "2026-11-22", old, old, true)
+		f := ofKind(alone, model.GateBaselineNoTicket)
+		if len(f) != 1 || f[0].Fails() != c.fails || !strings.Contains(f[0].Msg, "names no ticket") {
+			t.Errorf("%s: no-ticket findings %+v, want one that fails: %v", c.name, f, c.fails)
+		}
+		want := model.Done
+		if c.fails {
+			want = model.Findings
+		}
+		if alone.Word() != want {
+			t.Errorf("%s: the check ends %q, want %q: %+v", c.name, alone.Word(), want, alone.Findings)
+		}
+		for _, quiet := range []string{
+			baselinesOf(baselineRow("b-1", 5, "2027-06-01") + ticket),
+			baselinesOf(baselineRow("b-1", 0, "2027-06-01")),
+		} {
+			if f := ofKind(baselinedUnder(t, c.rules, "2026-11-22", quiet, quiet, true), model.GateBaselineNoTicket); len(f) != 0 {
+				t.Errorf("%s: no-ticket findings %+v on %s", c.name, f, quiet)
+			}
+		}
+	}
+}
+
+// TestBaselinesNotJudgedAreSaidUnderTheKey: with a rule on the baselines key,
+// a row for what could not be judged names the key, counted under a must rule,
+// and no row says that no check judges the key.
+func TestBaselinesNotJudgedAreSaidUnderTheKey(t *testing.T) {
+	t.Parallel()
+	now := baselinesOf(baselineRow("b-1", 4, "2027-06-01") + "    tool_file: .golangci-baseline.json\n")
+	for _, git := range []bool{true, false} {
+		got := baselinedUnder(t, ratchetRule(model.Must), "", now, now, git)
+		var keyed []string
+		for _, n := range got.NotChecked {
+			if strings.Contains(n.Msg, "binds the baselines key") {
+				t.Errorf("git %v: row %q", git, n.Msg)
+			}
+			if strings.Contains(n.Msg, "gragas baselines") {
+				if !n.Counted {
+					t.Errorf("git %v: the row %q of a must rule is not counted", git, n.Msg)
+				}
+				keyed = append(keyed, n.Msg)
+			}
+		}
+		says := []string{"zero-by of 1 baseline", "baseline file that baseline"}
+		if !git {
+			says = append(says, "reads no git history")
+		}
+		for _, say := range says {
+			if !slices.ContainsFunc(keyed, func(m string) bool { return strings.Contains(m, say) }) {
+				t.Errorf("git %v: rows under the key %q lack %q", git, keyed, say)
+			}
+		}
+		if len(keyed) != len(says) {
+			t.Errorf("git %v: rows under the key %q, want %d", git, keyed, len(says))
+		}
 	}
 }

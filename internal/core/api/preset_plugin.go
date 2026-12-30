@@ -126,7 +126,8 @@ func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin
 		if len(files) > 1 {
 			file = "one of " + file
 		}
-		out = append(out, link.ShippedRows(by[tool], file)...)
+		released := slices.DeleteFunc(by[tool], func(e link.Entry) bool { return !e.Released() })
+		out = append(out, link.ShippedRows(released, file)...)
 	}
 	return out
 }

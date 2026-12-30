@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,8 +14,10 @@ import (
 )
 
 // TestAProjectsSkipsReachItsBuild: check builds with the pin's lines of skip as
-// left_out and compares without the rules they leave out of a folder.
-// Planted failure: the build is handed an empty left_out.
+// left_out and compares without the rules they leave out of a folder, naming in
+// each entry compare is handed the rules behind it.
+// Planted failure: the build is handed an empty left_out, or compare an entry
+// that names no rule.
 func TestAProjectsSkipsReachItsBuild(t *testing.T) {
 	t.Parallel()
 	const all, without = presetKeys + "d on\n", "b on {\"max\":3}\nc off\nd on\n"
@@ -22,11 +25,11 @@ func TestAProjectsSkipsReachItsBuild(t *testing.T) {
 		line    string
 		folders []string // nil where the line is not sent
 		built   string   // what the plugin builds of it
-		entries int      // of the root package, as compare is handed them
+		named   []string // the rules of each root entry, as compare is handed them
 	}{
-		"the whole project": {`{"rule": "go.errors.1"}`, []string{}, without, 0},
-		"a folder":          {`{"rule": "go.errors.1", "in": ["legacy"]}`, []string{"legacy"}, all, 1},
-		"past its day":      {`{"rule": "go.errors.1", "until": "2026-01-01", "reason": "r", "owner": "o"}`, nil, all, 1},
+		"the whole project": {`{"rule": "go.errors.1"}`, []string{}, without, nil},
+		"a folder":          {`{"rule": "go.errors.1", "in": ["legacy"]}`, []string{"legacy"}, all, []string{"go.errors.1"}},
+		"past its day":      {`{"rule": "go.errors.1", "until": "2026-01-01", "reason": "r", "owner": "o"}`, nil, all, []string{"go.errors.1"}},
 	} {
 		for on, have := range map[string]string{"the file as built": c.built, "the file of another pin": "a on\nz on\n"} {
 			t.Run(name+", "+on, func(t *testing.T) {
@@ -69,8 +72,14 @@ func TestAProjectsSkipsReachItsBuild(t *testing.T) {
 					}
 				}
 				for _, in := range compared {
-					if len(in.Packages) != 1 || len(in.Packages[0].Entries) != c.entries {
-						t.Errorf("compare is handed %+v, want %d entries at the root", in.Packages, c.entries)
+					var named []string
+					for _, pkg := range in.Packages {
+						for _, e := range pkg.Entries {
+							named = append(named, strings.Join(e.Rules, ","))
+						}
+					}
+					if len(in.Packages) != 1 || !slices.Equal(named, c.named) {
+						t.Errorf("compare is handed %+v, want entries at the root of the rules %q", in.Packages, c.named)
 					}
 				}
 				said := placedSaid(got)

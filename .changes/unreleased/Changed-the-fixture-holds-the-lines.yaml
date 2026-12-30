@@ -1,0 +1,3 @@
+kind: Changed
+body: '`gragas contract fixture` writes the fixture rulebooks and projects, and the format schemas and cases of the files a command reads; a rulebook''s rules stand in it as JSON Lines. `rule.schema.json` is the shape of a rule as gragas holds it, with its table on the format page.'
+time: 2026-12-30T16:25:00.000000000Z

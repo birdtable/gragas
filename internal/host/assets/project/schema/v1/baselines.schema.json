@@ -57,6 +57,11 @@
             "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
             "description": "a day, YYYY-MM-DD; the Go reader also refuses a day the calendar lacks"
           },
+          "ticket": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*#[0-9]+$",
+            "description": "the issue the debt is followed on, owner/repo#N; absent in a record written before baselines named one"
+          },
           "tool_file": {
             "type": "string",
             "pattern": "^(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+)(?:/(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+))*$",

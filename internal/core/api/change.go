@@ -64,6 +64,8 @@ type Change struct {
 	filled *ciFacts
 	// unchanged, when set, is what a run with nothing to write still names.
 	unchanged func() string
+	// movesTo, when set, is the release a plan that is only shown moves to.
+	movesTo func() string
 	// unanswered, when set, is why the plan made last can't be applied by a
 	// yes to it alone, and the way on, "" for one that can.
 	unanswered func() (why string, way wayOn)

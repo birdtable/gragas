@@ -2,6 +2,7 @@ package proof_test
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -19,10 +20,7 @@ func judge(t *testing.T, j side, kind, result string, items []string) proof.Reco
 	for _, x := range []string{"1", "2", "3", "4", "a", "b", "c", "d"} {
 		text = strings.ReplaceAll(text, "@"+x, `"`+digestOf(x)+`"`)
 	}
-	r, err := proof.ReadRecord("record.jsonl", []byte(text))
-	if err != nil {
-		t.Fatal(err)
-	}
+	r := readRun(t, text, j.written)
 	v, ok := proof.JudgeRecorded(j.judge, r, j.facts)
 	if !ok {
 		t.Fatalf("no judge %s", j.judge)
@@ -30,10 +28,37 @@ func judge(t *testing.T, j side, kind, result string, items []string) proof.Reco
 	return v
 }
 
+// readRun is the record of text, with the files its run wrote beside it where there are any.
+func readRun(t *testing.T, text string, written map[string]string) *proof.Record {
+	t.Helper()
+	if written == nil {
+		r, err := proof.ReadRecord("record.jsonl", []byte(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	files := maps.Clone(written)
+	files["record.jsonl"] = text
+	runs, err := opened(t, joined(runFolder(t, "first", files)), nil)
+	if err != nil || len(runs) != 1 || runs[0].Err != nil {
+		t.Fatalf("got %+v and %v", runs, err)
+	}
+	return runs[0].Record
+}
+
 func said(v proof.RecordVerdict, answer proof.RecordAnswer, why string) bool {
 	return v.Answer == answer && slices.ContainsFunc(v.Parts, func(p proof.RecordPart) bool {
 		return p.Answer == answer && strings.Contains(p.Why, why)
 	})
+}
+
+// notTheRunsLists is a value taken on the run's word other than one of its own lists, which no project names.
+func notTheRunsLists(p proof.RecordPart) bool {
+	return !slices.Contains([]string{
+		"page-state", "overlay-list", "form-list", "action-list", "no copy-press was recorded",
+		"statuses", "public", "identity_headers",
+	}, p.Why)
 }
 
 // filler is an item no judge but migration-lock reads, so that a record with its judge's items gone can still be read.
@@ -44,7 +69,7 @@ func TestARecordedJudgeGoodSides(t *testing.T) {
 	var tested, listed []string
 	for _, j := range everyGood() {
 		tested = append(tested, j.judge)
-		if v := judge(t, j, "test", "pass", j.good); v.Answer != proof.RecordNothingFound || len(v.Parts)+len(v.Own) > 0 {
+		if v := judge(t, j, "test", "pass", j.good); v.Answer != proof.RecordNothingFound || len(v.Parts) > 0 || slices.ContainsFunc(v.Own, notTheRunsLists) {
 			t.Errorf("%s: %+v", j.judge, v)
 		}
 	}
@@ -53,6 +78,19 @@ func TestARecordedJudgeGoodSides(t *testing.T) {
 	}
 	for _, s := range goodSteps() {
 		tested = append(tested, s.judge) // TestAJudgeOfStepsGoodSides judges them
+	}
+	for _, s := range goodSupply() {
+		tested = append(tested, s.judge) // TestAJudgeOfSupplyGoodSides judges them
+	}
+	for _, s := range goodRegenerated() {
+		tested = append(tested, s.judge) // TestAJudgeOfACatalogueReadsWhatItsGeneratorWrote judges it
+	}
+	for _, s := range goodFaults() {
+		tested = append(tested, s.judge) // TestAJudgeOfAPlantedFault judges it
+	}
+	tested = append(tested, goodAnswers()...) // each is judged beside its commands
+	for _, s := range everySide() {
+		tested = append(tested, s.judge) // TestAJudgeOfALandReadsItsOwnKind judges them
 	}
 	for _, row := range proof.RecordedJudges() {
 		listed = append(listed, row.Name)
@@ -80,7 +118,16 @@ func TestARecordedJudgeNeededItems(t *testing.T) {
 			if j.judge == "schema" {
 				answer = proof.RecordRefused
 			}
-			if v := judge(t, j, "test", "pass", left); !said(v, answer, "a needed item is missing") {
+			// Where other items cannot stand without the missing one they are refused: the rule's answer is the greater.
+			whole := answer
+			switch j.judge + " without " + name {
+			case "hidden-stays-hidden without list", "declared-status without contract", "declared-status without declared",
+				"parity without old-rule", "module-suite without suite-module", "surface-marks without surface":
+				whole = proof.RecordRefused
+			}
+			if v := judge(t, j, "test", "pass", left); v.Answer != whole || !slices.ContainsFunc(v.Parts, func(p proof.RecordPart) bool {
+				return p.Answer == answer && strings.Contains(p.Why, "a needed item is missing")
+			}) {
 				t.Errorf("%s without %s: %+v", j.judge, name, v)
 			}
 		}

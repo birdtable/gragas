@@ -136,6 +136,10 @@ func TestEachNameAReleaseNoLongerReadsIsALine(t *testing.T) {
 	for name, asks := range map[string]string{
 		"design": `"design":"docs/design.md"`, "floors": `"floors":{"postgres":160000}`, "folder": `"folder":"notes"`, "migrations": schema,
 		"minimums": `"minimums":{"orders":1}`, "queries": schema, "workload": `"workload":"db/load.json"`,
+		"days_old": `"days_old":30`, "factors": `"factors":["phone"]`, "private": `"private":"supply/private.txt"`,
+		"shared": `"shared":"supply/shared.txt"`, "source": `"source":"own"`,
+		"longest_wait_millis": `"longest_wait_millis":30000`,
+		"request_budgets":     `"request_budgets":[{"page":"jobs","requests":4,"span":"load"}]`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

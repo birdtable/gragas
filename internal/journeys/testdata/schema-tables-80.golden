@@ -47,8 +47,10 @@ file_tags          project   file_tags are the tags of a file, one row a tag:
 files              project   files are the files of the project, each in one
                              package.
 glob_files         project   glob_files are the files that each glob of
-                             rule_globs matches, the file or the folder that
-                             holds it, one row for a glob and a file.
+                             rule_globs, and each pattern of a rule's files,
+                             matches, the file or the folder that holds it, one
+                             row for a glob and a file; a pattern of a rule's
+                             files that is no glob has a row for every file.
 lock               rulebook  lock is the one row that says which release the
                              project resolved to.
 lock_files         rulebook  the digest of each rule file of the release, by

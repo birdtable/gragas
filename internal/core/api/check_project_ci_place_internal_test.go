@@ -53,7 +53,7 @@ func checkTabled(t *testing.T, files map[string]string, change func(*ciTools)) m
 		Tiers:       TierTable{table: audit.Tiers{Wired: map[string][]string{string(model.WiringCI): {".github/workflows/*.yml", otherCI}}}},
 		OpenHistory: func() (port.History, error) { return filesListed{files: repo}, nil },
 	}}
-	return c.check(t.Context(), in, strings.Clone, model.ProjectCheck{})
+	return c.gatheredCheck(t.Context(), in, strings.Clone, model.ProjectCheck{})
 }
 
 // waivedAt opens a waiver of the tool's rule at path, as check hands it on: one
@@ -68,6 +68,13 @@ func waivedAt(path string) func(*ciTools) {
 // failsWith says that got holds one finding, which fails and says each of words.
 func failsWith(got model.ProjectCheck, words ...string) bool {
 	return len(got.Findings) == 1 && got.Findings[0].Kind == model.GateWiringMissing && !got.Findings[0].Advisory &&
+		!slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(got.Findings[0].Msg+"\n"+got.Findings[0].Fix, w) })
+}
+
+// missingWith says that got holds one finding, of a must rule no CI step
+// judges, which fails and says each of words.
+func missingWith(got model.ProjectCheck, words ...string) bool {
+	return len(got.Findings) == 1 && got.Findings[0].Kind == model.GateNotJudged && got.Findings[0].Fails() &&
 		!slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(got.Findings[0].Msg+"\n"+got.Findings[0].Fix, w) })
 }
 
@@ -86,7 +93,7 @@ func TestTheTablesLineIsLookedForFilled(t *testing.T) {
 		"another package": strings.Replace(tabledLine, "@example/rules", "@example/other", 1),
 	} {
 		got := checkTabled(t, map[string]string{tabledFlow: strings.Replace(safeCI, tabledLine, "'"+line+"'", 1)}, nil)
-		if !failsWith(got, "a.b.1", "no CI step runs", tabledLine) || len(got.Wiring) != 0 {
+		if !missingWith(got, "a.b.1", "no CI step runs", tabledLine) || len(got.Wiring) != 0 {
 			t.Errorf("%s: %+v", name, got)
 		}
 	}
@@ -98,7 +105,7 @@ func TestTheTablesLineIsLookedForFilled(t *testing.T) {
 func TestAnOldTableIsAMissingStep(t *testing.T) {
 	t.Parallel()
 	old := map[string]string{tabledFlow: strings.Replace(safeCI, tabledLine, oldLine, 1)}
-	if got := checkTabled(t, old, nil); !failsWith(got, "no CI step runs", "holds the digest sha256:11", tabledLine) || len(got.Wiring) != 0 {
+	if got := checkTabled(t, old, nil); !missingWith(got, "no CI step runs", "holds the digest sha256:11", tabledLine) || len(got.Wiring) != 0 {
 		t.Errorf("an old digest: %+v", got)
 	}
 	if got := checkTabled(t, old, waivedAt(".")); len(got.Findings) != 0 || len(got.Exempt) != 0 {

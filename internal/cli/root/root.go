@@ -55,7 +55,7 @@ type Process struct {
 	// and init call it, before a plugin opens; nil is a host with no engine.
 	Compile func() error
 	// ReadStore is the Store of the commands that only read the rulebook
-	// (validate, explain, coverage, tools), which may load a speed copy. A
+	// (validate, explain, coverage, tools, query), which may load a speed copy. A
 	// gate (check, release, prove) and every write load World's Store, which
 	// loads the files, and in CI every command does. nil leaves World's.
 	ReadStore port.Store
@@ -112,6 +112,18 @@ type Process struct {
 	// Its text is shown only as %q, and not at all
 	// when the screen would not show it as written (shownAs).
 	NoQuoting error
+	// stands is the place the run takes itself to stand in, with no folder
+	// read for it (DrawScreen). nil reads the folder.
+	stands *Place
+}
+
+// DrawScreen is Execute for a line drawn as in a folder of at, with no folder
+// read and out for the one port: for the generator of the help's goldens, which
+// has no rulebook or project to stand in. It serves a line that only asks for
+// help, and the bare command off a terminal; any other command finds no ports.
+func DrawScreen(ctx context.Context, at Place, out port.Terminal, pr Process) int {
+	pr.stands, pr.World = &at, port.Ports{Terminal: out}
+	return Execute(ctx, pr)
 }
 
 // Draw runs the command tree once and draws it, help and the line it did not
@@ -123,7 +135,7 @@ type Draw func(ctx context.Context, tree *cobra.Command, onError func(io.Writer,
 // ErrNoGit is the settings naming no git: programs.git is the only place the
 // path to git comes from, and a program found on PATH skips the trust walk
 // (A48, cli.config.12).
-var ErrNoGit = errors.New("the settings name no git")
+var ErrNoGit error = model.NoGit{}
 
 // session is one run: what it was handed and what it has done so far.
 type session struct {

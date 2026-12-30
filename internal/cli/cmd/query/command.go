@@ -29,6 +29,7 @@ const (
 	paramFlag = "param"
 	hookFlag  = "hook"
 	guardFlag = "size-guard"
+	copyFlag  = "copy-threshold"
 	fromFlag  = "offset"
 	allFlag   = "all"
 )
@@ -40,6 +41,7 @@ type typed struct {
 	files, params []string
 	hook          bool
 	guard, offset int
+	copyRows      int
 	all           bool
 	// the words of a hook: where the path is in its event, and where the
 	// answer goes in the document printed
@@ -91,6 +93,10 @@ are left out and the command that gives the next ones. The guard is the
 setting size_guard_tokens, or --size-guard for one call. The next command
 runs the query again, so give it an ORDER BY for pages that meet.
 
+A rulebook of many rows is kept as a copy in the cache, which the next run
+reads faster. The setting copy_threshold_rows says from how many rows, or
+--copy-threshold for one call. In CI no copy is read or kept.
+
 The rulebook has to be
 kept as tables: a pinned release that holds its rules only as a built
 bundle is not ready. It reads and changes nothing.
@@ -125,6 +131,7 @@ func New(s kit.Session) *cobra.Command {
 	c.Flags().StringArrayVar(&in.params, paramFlag, nil, "A value the query reads by name, as name=value (repeatable)")
 	c.Flags().BoolVar(&in.hook, hookFlag, false, "In a hook: exit 0 always, and say what only a fault explains in one line on standard error")
 	c.Flags().IntVar(&in.guard, guardFlag, 0, "The size guard of this answer, in tokens")
+	c.Flags().IntVar(&in.copyRows, copyFlag, 0, "The rows from which this run reads the rulebook from a kept copy")
 	c.Flags().IntVar(&in.offset, fromFlag, 0, "Leave out this many rows of the answer, from the top")
 	c.Flags().String(kit.RulebookFlag, "", kit.RulebookUsage)
 	c.Flags().BoolVar(&in.all, allFlag, false, "With no SELECT, the proposed rules too")
@@ -399,6 +406,9 @@ func again(c *cobra.Command, s kit.Session, sql string, in typed, offset int) []
 	if c.Flags().Changed(guardFlag) {
 		argv = append(argv, "--"+guardFlag, strconv.Itoa(in.guard))
 	}
+	if c.Flags().Changed(copyFlag) {
+		argv = append(argv, "--"+copyFlag, strconv.Itoa(in.copyRows))
+	}
 	// without it the next rows would be the pinned release's, at an offset
 	// counted in the folder's
 	if folder, err := c.Flags().GetString(kit.RulebookFlag); err == nil && folder != "" {
@@ -414,6 +424,31 @@ func again(c *cobra.Command, s kit.Session, sql string, in typed, offset int) []
 	return argv
 }
 
+// settingFlags are the settings the line gives for this call, by their names;
+// nil where it gives none.
+func settingFlags(c *cobra.Command, in typed) (map[string]int, error) {
+	var out map[string]int
+	for _, f := range []struct {
+		flag, setting, of string
+		value             int
+	}{
+		{guardFlag, model.SettingSizeGuard, "tokens", in.guard},
+		{copyFlag, model.SettingCopyThreshold, "rows", in.copyRows},
+	} {
+		if !c.Flags().Changed(f.flag) {
+			continue
+		}
+		if f.value < 1 {
+			return nil, &model.QueryUsage{Msg: fmt.Sprintf("--%s takes a number of %s, 1 or more, and not %d", f.flag, f.of, f.value)}
+		}
+		if out == nil {
+			out = map[string]int{}
+		}
+		out[f.setting] = f.value
+	}
+	return out, nil
+}
+
 // asked is the query as the arguments give it. Standard input is read last,
 // once nothing else of the line is wrong.
 func asked(c *cobra.Command, s kit.Session, sql string, in typed) (model.QueryAsk, error) {
@@ -421,13 +456,10 @@ func asked(c *cobra.Command, s kit.Session, sql string, in typed) (model.QueryAs
 	if in.offset < 0 {
 		return q, &model.QueryUsage{Msg: fmt.Sprintf("--%s takes a number of rows, 0 or more, and not %d", fromFlag, in.offset)}
 	}
-	if c.Flags().Changed(guardFlag) {
-		if in.guard < 1 {
-			return q, &model.QueryUsage{Msg: fmt.Sprintf("--%s takes a number of tokens, 1 or more, and not %d", guardFlag, in.guard)}
-		}
-		q.Flags = map[string]int{model.SettingSizeGuard: in.guard}
-	}
 	var err error
+	if q.Flags, err = settingFlags(c, in); err != nil {
+		return q, err
+	}
 	if q.Params, err = coreapi.QueryParams(in.params); err != nil {
 		return q, fmt.Errorf("read --%s: %w", paramFlag, err)
 	}

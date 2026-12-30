@@ -82,8 +82,12 @@ func (c *recordedCheck) find(kind model.GateKind, red bool, rule, file, msg, fix
 }
 
 // refuseRow refuses what the project's own row says. It is so at every run point, since no run is asked.
-func (c *recordedCheck) refuseRow(rule, why string) {
-	c.find(model.GateRecordedRunRefused, true, rule, c.file, rule+": "+why, recordedRow)
+func (c *recordedCheck) refuseRow(rule, why string) { c.refuseHeld(rule, true, why, recordedRow) }
+
+// refuseHeld refuses what no run of a rule can be held to, whatever the run point, and says what mends it. It is a line
+// where red is false.
+func (c *recordedCheck) refuseHeld(rule string, red bool, why, fix string) {
+	c.find(model.GateRecordedRunRefused, red, rule, c.file, rule+": "+why, fix)
 	c.out.Recorded = append(c.out.Recorded, model.RecordedRow{Rule: rule, Asked: true, State: model.RecordedIsRefused, Why: []string{why}})
 }
 

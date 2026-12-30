@@ -47,9 +47,9 @@ func run(t *testing.T, args ...string) (*model.CountBaseline, error) {
 func TestBaselineHandsTheRunEveryFieldAndWhetherACountWasGiven(t *testing.T) {
 	t.Parallel()
 	got, err := run(t, "legacy-errors", "--rule", "go.errors.1", "--tool", "linter", "--count", "12",
-		"--baseline-owner", "team-a", "--zero-by", "2027-06-30")
+		"--baseline-owner", "team-a", "--zero-by", "2027-06-30", "--ticket", "acme/api#12")
 	want := model.CountBaseline{ID: "legacy-errors", Rule: "go.errors.1", Tool: "linter", Count: 12, Counted: true,
-		Owner: "team-a", ZeroBy: "2027-06-30"}
+		Owner: "team-a", ZeroBy: "2027-06-30", Ticket: "acme/api#12"}
 	if err != nil || got == nil || *got != want {
 		t.Fatalf("the run got %+v, %v; want %+v", got, err, want)
 	}

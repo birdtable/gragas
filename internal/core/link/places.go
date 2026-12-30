@@ -23,6 +23,9 @@ type Place struct {
 	// Sets is true where the place holds named groups, known too when nobody
 	// named it: a fill names one of them, and no other place has any.
 	Sets bool
+	// Own is true where a set takes groups the project names beside the known
+	// ones, and can be filled whole.
+	Own bool
 }
 
 // Filled is a binding's options with its places filled. Waits are the places,
@@ -55,11 +58,17 @@ type spot struct {
 	// omitted is true for a group nobody named of a set that has others.
 	omitted bool
 	values  []string
+	// all is true where the spot takes a whole set, sets its groups that have
+	// values.
+	all  bool
+	sets map[string][]string
 }
 
 // Fill puts the values of places into options at the spots fills names, each a
 // JSON pointer into the options to a place's id, a set's group as id.group,
-// with "!" in front where each value is excluded. A pointer goes through
+// with "!" in front where each value is excluded. A set that takes groups of
+// the project's own is named by its bare id too: an option or a key takes the
+// mapping of its groups. A pointer goes through
 // mappings, at most five steps: a whole option or a key of a mapping takes the
 // list; an item's values stand in its stead; a field of an item has the item
 // stand once for each value; an item of a list in such a field has the values
@@ -84,14 +93,14 @@ func Fill(options map[string]any, fills any, places map[string]Place) (Filled, e
 			return Filled{}, err
 		}
 		switch {
-		case len(s.values) > 0:
+		case !s.empty():
 			if place.Exempts {
 				out.Lets = append(out.Lets, s.named)
 			}
 			given = given || !place.Exempts
 		case place.Exempts:
 			out.Everywhere = append(out.Everywhere, s.named)
-		case place.Sets && len(place.Groups) > 0:
+		case place.Sets && !s.all && len(place.Groups) > 0:
 			s.omitted = true
 			out.Omitted = append(out.Omitted, s.named)
 		default:
@@ -138,12 +147,19 @@ func spotOf(at string, named any, places map[string]Place) (spot, Place, error) 
 	if s.not && !place.Exempts {
 		return spot{}, Place{}, fmt.Errorf("fills %s excludes the place %s, which exempts nothing", at, id)
 	}
-	if grouped != place.Sets || grouped && group == "" {
+	s.all = !grouped && place.Sets && place.Own
+	if !s.all && grouped != place.Sets || grouped && group == "" {
 		return spot{}, Place{}, fmt.Errorf("fills %s names %s: a set of groups is filled by one of them, and no other place has any", at, text)
 	}
 	s.values, s.one = place.Values, place.One
 	if grouped {
 		s.values = place.Groups[group]
+	}
+	if s.all {
+		if s.not {
+			return spot{}, Place{}, fmt.Errorf("fills %s excludes a whole set, %s: only one group is excluded", at, id)
+		}
+		s.sets, s.values = wholeSet(place.Groups)
 	}
 	if s.one && len(s.values) > 1 {
 		return spot{}, Place{}, fmt.Errorf("the place %s takes one value and has %d", id, len(s.values))
@@ -283,7 +299,7 @@ func option(have any, spots []spot) (filled any, left bool, err error) {
 	if have != nil || len(spots) > 1 {
 		return nil, false, fmt.Errorf("fills %s names a spot that is not null", s.at)
 	}
-	if len(s.values) == 0 {
+	if s.empty() {
 		return nil, true, nil
 	}
 	return s.whole(), false, nil
@@ -300,7 +316,7 @@ func keyed(m map[string]any, spots []spot) (map[string]any, error) {
 			return nil, fmt.Errorf("fills %s names no key of the options", s.at)
 		case have != nil:
 			return nil, fmt.Errorf("fills %s names a spot that is not null", s.at)
-		case len(s.values) == 0:
+		case s.empty():
 			delete(out, s.step)
 		default:
 			out[s.step] = s.whole()
@@ -312,6 +328,9 @@ func keyed(m map[string]any, spots []spot) (map[string]any, error) {
 // listed is list with its spots filled, the later items first, so that an
 // item's number holds while the items after it grow.
 func listed(list []any, spots []spot) ([]any, error) {
+	if i := slices.IndexFunc(spots, func(s spot) bool { return s.all }); i >= 0 {
+		return nil, fmt.Errorf("fills %s names a whole set, which only an option or a key takes", spots[i].at)
+	}
 	at := map[int][]spot{}
 	var numbers []int
 	for _, s := range spots {
@@ -357,7 +376,10 @@ func cloned(m map[string]any) map[string]any {
 // whole is what an option or a key holds: the bare text where the place names
 // one thing, else the list.
 func (s spot) whole() any {
-	if s.one {
+	switch {
+	case s.all:
+		return s.mapping()
+	case s.one:
 		return s.shown()[0]
 	}
 	return s.shown()

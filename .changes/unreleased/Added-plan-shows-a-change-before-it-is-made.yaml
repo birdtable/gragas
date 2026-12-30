@@ -1,0 +1,12 @@
+kind: Added
+body: >-
+    `gragas plan` shows what a newer release, given with `--to`, or an edit of
+    the pin would do to a project's rules, and writes nothing in the project.
+    Each rule that differs stands under one heading: Add, Drop, Tighten, Loosen
+    or Changed, also where only the packages it applies to or the way it is held
+    differ. It names the rulebook, tags, publishers and places of the pin that
+    differ, says that its source is another one without its address, names the
+    skips and the project's own lines on those rules, counts the new rules of
+    subjects the pin does not take, and lists the files that would change. An
+    edit is compared with the pin committed at HEAD.
+time: 2026-12-30T16:40:00Z

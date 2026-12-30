@@ -71,7 +71,10 @@ func (e *ManifestError) Error() string {
 //   - a grant's cache_vars outside the schema's bounds: empty,
 //     past 8 names, a name outside its pattern or length, a name twice;
 //   - a grant that gives cache_vars when needs does not name cache-vars;
-//   - a manifest with no grant whose id is the tool;
+//   - a manifest with no grant at all when needs does not name no-program,
+//     and no-program in needs when the manifest holds a grant, or does not
+//     hold both resolve_from and an npm locate;
+//   - a manifest whose grants hold none whose id is the tool;
 //   - cache-vars in needs when no grant gives cache_vars;
 //   - a baseline when needs does not name tool-baseline, and tool-baseline
 //     in needs when the manifest holds no baseline;
@@ -113,7 +116,7 @@ func Judge(m plugin.Tool) error {
 	if err := judgeFeatures(m); err != nil {
 		return err
 	}
-	if !tool {
+	if !tool && !m.NoProgram() {
 		return &ManifestError{Path: "/tool", Why: fmt.Sprintf("no grant's id is %s, the tool, so tool_versions would judge no program", plugin.Shown(m.Tool))}
 	}
 	if err := judgeReads(m); err != nil {
@@ -357,7 +360,7 @@ var cacheVarName = regexp.MustCompile(`^([A-Z][A-Z0-9_]*)?CACHE[A-Z0-9_]*$`)
 
 // judgeFeatures holds each feature and what needs it to each other.
 func judgeFeatures(m plugin.Tool) error {
-	for _, judge := range []func(plugin.Tool) error{judgeCacheFeature, judgeBaselineFeature} {
+	for _, judge := range []func(plugin.Tool) error{judgeNoProgram, judgeCacheFeature, judgeBaselineFeature} {
 		if err := judge(m); err != nil {
 			return err
 		}

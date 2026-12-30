@@ -15,7 +15,10 @@ import (
 	explorercmd "github.com/birdtable/gragas/internal/cli/cmd/explorer"
 	fetchcmd "github.com/birdtable/gragas/internal/cli/cmd/fetch"
 	handbookcmd "github.com/birdtable/gragas/internal/cli/cmd/handbook"
+	helpcmd "github.com/birdtable/gragas/internal/cli/cmd/help"
+	initcmd "github.com/birdtable/gragas/internal/cli/cmd/init"
 	journalcmd "github.com/birdtable/gragas/internal/cli/cmd/journal"
+	plancmd "github.com/birdtable/gragas/internal/cli/cmd/plan"
 	plugincmd "github.com/birdtable/gragas/internal/cli/cmd/plugin"
 	presetcmd "github.com/birdtable/gragas/internal/cli/cmd/preset"
 	provecmd "github.com/birdtable/gragas/internal/cli/cmd/prove"
@@ -50,7 +53,10 @@ func built() []builtCommand {
 		{Row: explorercmd.Row(), New: explorercmd.New},
 		{Row: fetchcmd.Row(), New: fetchcmd.New},
 		{Row: handbookcmd.Row(), New: handbookcmd.New},
+		{Row: helpcmd.Row(), New: helpcmd.New},
+		{Row: initcmd.Row(), New: initcmd.New},
 		{Row: journalcmd.Row(), New: journalcmd.New},
+		{Row: plancmd.Row(), New: plancmd.New},
 		{Row: plugincmd.Row(), New: plugincmd.New},
 		{Row: presetcmd.Row(), New: presetcmd.New},
 		{Row: provecmd.Row(), New: provecmd.New},

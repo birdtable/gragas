@@ -110,6 +110,10 @@ type Plan struct {
 	// Record is the target that holds the yes, written last; nil with Yes.
 	// Its Data holds the plan digest, so the digest leaves it out.
 	Record *Target
+	// Further are the records of the same yes in the histories of other
+	// projects the plan writes, written before Record; none with no Yes. The
+	// digest leaves their Data out too.
+	Further []Target
 	// Digest is the canonical digest of the plan, which internal/apply sets.
 	Digest Digest
 }

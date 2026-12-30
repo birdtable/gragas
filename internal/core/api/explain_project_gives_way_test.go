@@ -16,14 +16,22 @@ import (
 
 // TestExplainReadsTheConfigOfThePluginARowGivesWayTo: where the pinned release
 // holds the plugin of a tool with a yaml-keys row, explain reads the config the
-// plugin's manifest names, as check does, and the row's where it holds none.
-// Planted: explain takes the row's files whatever the release holds.
+// plugin's manifest names, as check does, and the row's where it holds none. So
+// it is with a no-config row, which has the plugin asked with no file.
+// Planted: explain takes the row's files, or none, whatever the release holds.
 // Risk: explain answers for a file check does not judge.
 func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
 	t.Parallel()
 	const rule, key, own, rows = "go.errors.1", "changesDir", "own.yml", ".changie.yaml"
-	const mod, folder = "\x00asm\x01\x00\x00\x00", "plugins/" + keyedTool + "/1.0.0/"
-	for name, held := range map[string]bool{"held by the release": true, "not held": false} {
+	const mod = "\x00asm\x01\x00\x00\x00"
+	for name, c := range map[string]struct {
+		tool string
+		held bool
+	}{
+		"held by the release": {keyedTool, true}, "not held": {keyedTool, false},
+		"no config, held": {"go", true}, "no config, not held": {"go", false},
+	} {
+		tool, held, folder := c.tool, c.held, "plugins/"+c.tool+"/1.0.0/"
 		doc := releasedBook(t)
 		doc.Identity.Extends, doc.Exclusions = nil, nil
 		for i := range doc.Rules {
@@ -34,25 +42,25 @@ func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
 			doc.Rules[i].Bindings, doc.Rules[i].Exemptions, doc.Rules[i].Scope = nil, nil, nil
 			if doc.Rules[i].ID == rule {
 				b := bound[0]
-				b.Tool, b.Key, b.Rung, b.Value, b.Options = keyedTool, key, 0, true, nil
+				b.Tool, b.Key, b.Rung, b.Value, b.Options = tool, key, 0, true, nil
 				doc.Rules[i].Bindings = []model.Binding{b}
 			}
 		}
 		e := explainWorldOf(t, func(release map[string]string) {
 			release[format.RulebookFile] = releaseJSON(bookText(t, doc))
-			release["presets/"+keyedTool+"/standin.conf"] = "set\n"
+			release["presets/"+tool+"/standin.conf"] = "set\n"
 			if held {
 				release[folder+"plugin.wasm"] = mod
-				release[folder+"plugin.json"] = `{"contract": 4, "needs": [], "kind": "tool", "name": "` + keyedTool + `", "version": "1.0.0", "tool": "` + keyedTool +
+				release[folder+"plugin.json"] = `{"contract": 4, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "1.0.0", "tool": "` + tool +
 					`", "tool_versions": ">=1.0.0 <3.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false, ` +
-					`"config": {"files": ["` + own + `"]}, "programs": [{"id": "` + keyedTool + `", "path": "bin/x", "version_argv": ["--version"], "versions": ">=1.0.0 <3.0.0"}], "wasm": "` +
+					`"config": {"files": ["` + own + `"]}, "programs": [{"id": "` + tool + `", "path": "bin/x", "version_argv": ["--version"], "versions": ">=1.0.0 <3.0.0"}], "wasm": "` +
 					digest.Prefixed([]byte(mod)) + "\"}\n"
 			}
 		}, map[string]string{own: "own\n", rows: "changesDir: .changes\n"})
 		p := porttest.NewStandinPlugin()
-		p.Facts.Name, p.Facts.Tool = keyedTool, keyedTool
+		p.Facts.Name, p.Facts.Tool = tool, tool
 		p.Facts.Config = &plugin.ToolConfig{Files: []string{own}, Beside: []string{}}
-		p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: keyedTool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+		p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 		p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
 		var read []string
 		p.OnEntries = func(req plugin.EntriesRequest) (plugin.EntriesResponse, error) {
@@ -63,9 +71,9 @@ func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
 			return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: key, On: on, Value: canon.Bool(true)}}}, nil
 		}
 		e.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
-		e.SeedTool(keyedTool, model.Found{Path: "/tools/" + keyedTool, Version: "1.5.0"})
-		e.SeedStep(keyedTool, plugin.Result{Kind: plugin.KindRun})
-		e.PluginsOf().Install(string(e.root), model.PluginRef{Name: keyedTool, Version: "1.0.0"}, p)
+		e.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "1.5.0"})
+		e.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
+		e.PluginsOf().Install(string(e.root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)
 		ports := e.Ports()
 		e.ask.Readers = coreapi.LoadReaders(embedded(t).Ports().Assets)
 		a := &e.ask.Plugins
@@ -73,7 +81,7 @@ func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
 		if _, err := e.explain(t, "", untooled); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		got, err := e.explain(t, "", keyedTool, key)
+		got, err := e.explain(t, "", tool, key)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -83,6 +91,12 @@ func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
 		}
 		if len(got.Observations) != 1 || got.Observations[0].Word != word {
 			t.Errorf("%s: observations = %+v, not read = %+v; want one, %q", name, got.Observations, got.NotRead, word)
+		}
+		if tool == "go" && !held {
+			if slices.Contains(read, own) || slices.Contains(read, rows) {
+				t.Errorf("%s: the plugin was asked with %q, want no file of the project", name, read)
+			}
+			continue
 		}
 		if !slices.Contains(read, want) || slices.Contains(read, other) {
 			t.Errorf("%s: the plugin was asked with %q, want %s and not %s", name, read, want, other)

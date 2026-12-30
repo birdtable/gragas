@@ -621,7 +621,7 @@ func TestLoadTablesReadsTheTermsSourcesAndDecisions(t *testing.T) {
 // which one implies the other, and the dimensions of a rule's file.
 func vocabularyRows() map[string]model.StoreRows {
 	return map[string]model.StoreRows{
-		placesQuery:     {Columns: []string{"place_id", "shape", "line", "example", "exempts", "one"}, Rows: [][]any{{"views", "paths", "where the views lie", nil, "true", nil}}},
+		placesQuery:     {Columns: []string{"place_id", "shape", "line", "example", "exempts", "one", "own_groups"}, Rows: [][]any{{"views", "paths", "where the views lie", nil, "true", nil, nil}}},
 		dimensionsQuery: {Columns: []string{"dimension_id", "description", "when_missing"}, Rows: [][]any{{"alpha", "a", "refuse"}, {"beta", "b", "nothing"}}},
 		valuesQuery:     {Columns: []string{"tag_id", "dimension_id", "description", "name"}, Rows: [][]any{{"one", "alpha", "first", "One"}, {"two", "beta", "second", nil}}},
 		impliesQuery:    {Columns: []string{"tag_id", "related_tag_id"}, Rows: [][]any{{"one", "two"}}},
@@ -987,5 +987,17 @@ func TestAReleasesOwnRuleMapsAreNotReadAsDeclaredOnes(t *testing.T) {
 		if released != (len(got.Findings) == 0) || len(got.Book.RuleMaps) != 0 {
 			t.Errorf("released %v: findings %+v, maps %+v", released, got.Findings, got.Book.RuleMaps)
 		}
+	}
+}
+
+// TestOwnGroupsOnAPlaceThatIsNoSetIsAFinding.
+//
+// Risk: the mark stands on a place that has no groups and nothing says so.
+func TestOwnGroupsOnAPlaceThatIsNoSetIsAFinding(t *testing.T) {
+	t.Parallel()
+	got := unread("places.jsonl", []model.Place{{ID: "a", Shape: "sets", OwnGroups: true}, {ID: "b", Shape: "paths", OwnGroups: true}, {ID: "c", Shape: "words"}, {ID: "d", Shape: "sets", OwnGroups: true, One: true}})
+	if len(got) != 2 || !strings.Contains(got[0].Msg, "place b takes groups of the project's own and is no set") ||
+		!strings.Contains(got[1].Msg, "place d takes groups of the project's own and one value") {
+		t.Errorf("findings %v, want one of the place b and one of d", got)
 	}
 }

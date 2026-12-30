@@ -39,6 +39,10 @@ func (m manifests) Read(_ model.Root, p string) ([]model.Dependency, error) {
 	return out, nil
 }
 
+func (m manifests) Requires(string, []byte) (model.DependencyManifest, bool, error) {
+	return model.DependencyManifest{}, false, nil
+}
+
 // TestSeePartsSaysWhatTheTrackedFilesShow: each part seen has its line and its
 // tick, and where the files cannot be listed it is said and nothing is ticked.
 // Risk: init takes a part nobody was told of.

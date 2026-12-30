@@ -238,8 +238,8 @@ func fixtureBooks(t *testing.T) []model.Book {
 }
 
 // coveredBooks are the fixtures and one stated rulebook, for a rule scoped to
-// a part and to paths and a binding that says what shows its place, which no
-// fixture has.
+// a part and to paths, which no fixture rule is, and for files and a binding
+// that says what shows its place, which none states.
 func coveredBooks(t *testing.T) []model.Book {
 	t.Helper()
 	scoped := model.Book{
@@ -250,6 +250,7 @@ func coveredBooks(t *testing.T) []model.Book {
 		Sources: []model.Source{{Slug: "guide", Kind: "guide", Title: "A guide", Locator: "https://example.com/guide"}},
 		Rules: []model.Rule{{ID: "go.errors.1", Statement: "Wrap an error.", Strength: model.Must, Status: model.Active, Origin: model.Authored,
 			Scope:   &model.RuleScope{Parts: []string{"go"}, Paths: []string{"**/*.go"}},
+			Files:   []string{"**/*.go"},
 			Sources: []model.Citation{{Ref: "guide", Backs: model.BacksStatement}},
 			Bindings: []model.Binding{{Tool: "lint", Target: "source", Key: "wrapped", Options: map[string]any{"packages": []any{nil}}, Severity: "error", Rung: 1, RunPoint: "commit",
 				Fills: map[string]any{"/packages/0": "module-root"}, ShownBy: []model.ShownMark{{Path: "**/errors.go"}, {Dependency: "example.com/errors"}}}}}},

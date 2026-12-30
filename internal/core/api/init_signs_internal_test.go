@@ -13,6 +13,10 @@ import (
 
 type namesReact struct{}
 
+func (namesReact) Requires(string, []byte) (model.DependencyManifest, bool, error) {
+	return model.DependencyManifest{}, false, nil
+}
+
 func (namesReact) Read(_ model.Root, p string) ([]model.Dependency, error) {
 	if p != "web/package.json" {
 		return nil, nil
@@ -21,6 +25,10 @@ func (namesReact) Read(_ model.Root, p string) ([]model.Dependency, error) {
 }
 
 type readsNone struct{}
+
+func (readsNone) Requires(string, []byte) (model.DependencyManifest, bool, error) {
+	return model.DependencyManifest{}, false, nil
+}
 
 func (readsNone) Read(model.Root, string) ([]model.Dependency, error) {
 	return nil, errors.New("unread")
@@ -93,6 +101,44 @@ func TestATagOfAnyDimensionThatThePinLacksIsARow(t *testing.T) {
 		if got := row(c.tags...); !slices.Equal(got, c.want) {
 			t.Errorf("%s: unfollowedTags = %q, want %q", name, got, c.want)
 		}
+	}
+}
+
+// TestABasePartAnotherTagImpliesIsFollowed: check names no base part the pin
+// has by implication. Planted failure: only the parts the pin writes count.
+func TestABasePartAnotherTagImpliesIsFollowed(t *testing.T) {
+	t.Parallel()
+	book := model.Book{
+		Structure: model.Structure{Layers: []model.Layer{{Slug: project.BaseLayer, Parts: []model.Part{{Slug: "git"}}}}},
+		Vocabulary: model.Vocabulary{Tags: []model.VocabularyTag{
+			{ID: "git", Dimension: "part"},
+			{ID: "react", Dimension: "framework", Implies: []string{"git"}},
+		}},
+	}
+	for tag, want := range map[string]int{"framework:react": 0, "part:git": 0, "framework:other": 1} {
+		l := project.Loaded{PinPath: ".gragas/pin.json", Pin: model.Pin{Tags: []string{tag}}}
+		if got := baseLeftOutRows(book, l); len(got) != want {
+			t.Errorf("%s: rows %v, want %d", tag, msgs(got), want)
+		}
+	}
+}
+
+// TestThePlanNamesNoBasePartAnyTagImplies: init reads every tag of the pin it
+// writes, as check then does. Planted failure: only the parts and kinds are
+// read, so a part that a framework implies is said as not followed.
+func TestThePlanNamesNoBasePartAnyTagImplies(t *testing.T) {
+	t.Parallel()
+	book := model.Book{
+		Structure: model.Structure{Layers: []model.Layer{{Slug: project.BaseLayer, Parts: []model.Part{{Slug: "git"}}}}},
+		Vocabulary: model.Vocabulary{Tags: []model.VocabularyTag{
+			{ID: "react", Dimension: "framework", Implies: []string{"git"}}, {ID: "git", Dimension: model.PartDimension},
+		}},
+	}
+	if got := (ProjectInit{Others: []string{"framework:react"}}).baseLeftOut(book); got != "" {
+		t.Errorf("a framework implies the part: %q", got)
+	}
+	if got := (ProjectInit{Others: []string{"framework:other"}}).baseLeftOut(book); got == "" {
+		t.Error("nothing implies the part, and it is not named")
 	}
 }
 

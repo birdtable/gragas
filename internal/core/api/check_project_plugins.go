@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"path"
 	"slices"
 	"strings"
 	"sync"
@@ -37,16 +38,23 @@ type pluginTools struct {
 	// bound are the manifests of every bound tool with an approved plugin,
 	// read by it or not.
 	bound map[string]plugin.Tool
+	// reached finds the files of an exception that is judged by them, nil for
+	// audit.Reached
+	reached reachedBy
 	// inCI are bound, and the manifests of the approved plugins of no bound
 	// tool whose run line holds {table}: the line may be left in CI.
 	inCI map[string]plugin.Tool
 	// presets are the release's own preset files, by tool and placed name.
 	presets map[string]map[string][]byte
+	// apart is, by tool, the sides of the entries the release holds apart.
+	apart map[string]*apartSides
 	// unlisted is why a preset file was not read, by tool and name.
 	unlisted map[string]map[string]string
 	entries  audit.Entries
 	exempt   func(rule, file string) (string, bool)
-	show     func(string) string
+	// skipped is audit.Input's Skipped
+	skipped func(rule string) bool
+	show    func(string) string
 	// pinned is what the project's pin names, and waits the bindings left
 	// out for a place it does not.
 	pinned map[string]any
@@ -60,7 +68,7 @@ func (p pluginTools) pluginManifests(ctx context.Context, tree port.Tree, a Audi
 	manifests, presets := map[string]plugin.Tool{}, map[string]map[string][]byte{}
 	unlisted := map[string]map[string]string{}
 	bound, inCI := map[string]plugin.Tool{}, map[string]plugin.Tool{}
-	out := pluginTools{manifests: manifests, bound: bound, inCI: inCI, presets: presets, unlisted: unlisted}
+	out := pluginTools{manifests: manifests, bound: bound, inCI: inCI, presets: presets, unlisted: unlisted, apart: map[string]*apartSides{}}
 	if a.Root == "" {
 		return out, nil
 	}
@@ -87,15 +95,16 @@ func (p pluginTools) pluginManifests(ctx context.Context, tree port.Tree, a Audi
 			continue
 		}
 		presets[tool], unlisted[tool] = releaseFilesOf(tree, from.held, m)
-		fill.complete(ctx, tree, from.held, pl, bs, releaseSide{presets[tool], unlisted[tool]})
+		out.apart[tool] = &apartSides{}
+		fill.complete(ctx, tree, from.held, pl, bs, releaseSide{presets[tool], unlisted[tool], out.apart[tool]})
 	}
 	return out, closePresetPlugins(chosen)
 }
 
 // group judges one plugin's tool in one config group: the project's config as
 // it applies there against the release's preset, target by target.
-func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded, src audit.Source, g configGroup) audit.Result {
-	res := audit.Result{}
+func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded, src audit.Source, g configGroup) (audit.Result, []saidConfig) {
+	res, configs := audit.Result{}, []saidConfig(nil)
 	r := toolReader{tree: tree, l: l, manifest: p.manifests[src.Tool], entries: p.entries, unlisted: map[string]string{}}
 	for name, why := range p.unlisted[src.Tool] {
 		r.unlisted[name] = p.show(why)
@@ -115,23 +124,28 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 	}
 	for _, target := range targets {
 		at := slices.DeleteFunc(slices.Clone(bound), func(b boundEntry) bool { return b.Target != target })
-		want, err := r.expected(ctx, plugin.Target(target), p.presets[src.Tool])
+		want, err := p.wanted(ctx, r, src.Tool, target, g)
 		if err != nil {
 			res.Halt = err
-			return res
+			return res, nil
 		}
 		got, err := r.observe(ctx, unit, plugin.Target(target))
 		if err != nil {
 			res.Halt = err
-			return res
+			return res, nil
 		}
 		file := ""
 		if len(got.Files) > 0 {
 			file = got.Files[0]
 		}
 		p.dropUnjudged(src.Tool, at, &want, &got)
+		var aside []takenAway
+		got.Entries, aside = setAside(at, want.Entries, got.Entries)
 		findings, unchecked, judged := heldFindings(src.Tool, file, at, want, got, p.exempt)
-		res.Judged = append(res.Judged, underWaiver(judged, got, file, p.exempt)...)
+		judged = underWaiver(judged, got, file, p.exempt)
+		// A config with no file read still says which folder it is.
+		configs = append(configs, saidOf(plugin.Target(target), g.dir, file, judged, aside))
+		res.Judged = append(res.Judged, judged...)
 		for _, f := range findings {
 			if until, ok := waivedIn(p.exempt, f.Rule, entryFiles(got, file, f.Key)); ok {
 				res.Exempt = append(res.Exempt, audit.Exempt{Finding: f, Until: until})
@@ -145,7 +159,27 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		addUnread(&res, src.Tool, got.Unread)
 	}
 	p.foldAbsent(&res, l, src, g, unit)
-	return res
+	return res, configs
+}
+
+// saidOf is what the config file of the folder dir says at target. One with no
+// file read still says which folder it is.
+func saidOf(target plugin.Target, dir, file string, judged []audit.Judged, away []takenAway) saidConfig {
+	if file == "" {
+		file = path.Join(dir, "-")
+	}
+	return saidConfig{target, file, judged, away}
+}
+
+// wanted is what the release's preset of tool holds at target for the folders
+// of g.
+func (p pluginTools) wanted(ctx context.Context, r toolReader, tool string, target model.TargetType, g configGroup) (toolConfig, error) {
+	want, err := r.expected(ctx, plugin.Target(target), p.presets[tool])
+	a := p.apart[tool]
+	if err != nil || a == nil {
+		return want, err
+	}
+	return a.asFollowed(ctx, r, plugin.Target(target), a.followed(p.book, tool, target, g.bindings), want)
 }
 
 // uncomparedRow is the row of why, with the flags of the side that says it.
@@ -167,10 +201,22 @@ func uncomparedRow(tool, why string, sides ...toolConfig) audit.NotChecked {
 }
 
 // foldAbsent makes one finding of those of a config the tool looks for and
-// that is in no folder from unit up.
+// that is in no folder from unit up. A tool with no config of its own has the
+// placed file alone, whose findings are folded when it is gone.
 func (p pluginTools) foldAbsent(res *audit.Result, l project.Loaded, src audit.Source, g configGroup, unit string) {
-	c := p.manifests[src.Tool].Config
-	if c == nil || len(c.Files) == 0 {
+	res.LeaveSkipped(0, p.skipped)
+	soft := func(f audit.Finding) bool {
+		return slices.ContainsFunc(g.bindings, func(b audit.Binding) bool { return b.Rule == f.Rule && b.Key == f.Key && b.Soft })
+	}
+	m := p.manifests[src.Tool]
+	c := m.Config
+	if c == nil {
+		if name := (toolReader{manifest: m}).placedName(); name != "" {
+			res.Findings = audit.FoldGone(res.Findings, placedOf(l, src.Tool, name), soft)
+		}
+		return
+	}
+	if len(c.Files) == 0 {
 		return
 	}
 	where := "at the root of the repository"
@@ -180,9 +226,7 @@ func (p pluginTools) foldAbsent(res *audit.Result, l project.Loaded, src audit.S
 	if g.packages {
 		where += audit.AndPackages
 	}
-	res.Findings = audit.FoldAbsent(res.Findings, 0, c.Files[0], c.Files, where, func(f audit.Finding) bool {
-		return slices.ContainsFunc(g.bindings, func(b audit.Binding) bool { return b.Rule == f.Rule && b.Key == f.Key && b.Soft })
-	})
+	res.Findings = audit.FoldAbsent(res.Findings, 0, c.Files[0], c.Files, where, soft)
 }
 
 // addUnread says each file or folder of tool's config that was not read, once:
@@ -236,6 +280,7 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 		return rows, said, lines
 	}
 	p.manifests, p.bound, p.inCI, p.presets, p.unlisted = opened.manifests, opened.bound, opened.inCI, opened.presets, opened.unlisted
+	p.apart = opened.apart
 	if fill != nil {
 		p.waits = fill.waits
 		for _, row := range fill.rows {

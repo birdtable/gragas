@@ -57,7 +57,6 @@ func TestANewerImportOfACheckerAgesItsCell(t *testing.T) {
 					more[proveGrid] = grid
 				}
 				pw := newProveWorld(t, rules, more, func(b *model.Book) { b.Identity.Tested = testedIdentity("0.3.0").Tested }, pins)
-				pw.w.SeedSchemas("v3/checker.schema.json")
 				return pw
 			}
 			first := world(tt.before, "")

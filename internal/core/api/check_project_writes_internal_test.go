@@ -31,9 +31,9 @@ func TestAWriteIsSaidByItsStepWhereverItsReasonIs(t *testing.T) {
 		t.Errorf("after a uses step: %+v", got)
 	}
 	seen := ciSeen{fault: run.Fault, spoiled: "in ci.yml, change step 1"}
-	f := missingStep(strings.Clone, "lint", "lint ./...", []model.RuleID{"a.b.1"}, seen, project.CICalled{})
-	if !strings.HasPrefix(f.Fix, seen.spoiled+"; or, ") {
-		t.Errorf("the fix = %q", f.Fix)
+	rows := missingStep(strings.Clone, "lint", "lint ./...", []model.RuleID{"a.b.1"}, seen, project.CICalled{})
+	if len(rows) != 1 || !strings.HasPrefix(rows[0].add, seen.spoiled+"; or, ") {
+		t.Errorf("the rows = %+v", rows)
 	}
 	seen = seeCI(ShippedWords().read, fstest.MapFS{".github/workflows/ci.yml": {Data: []byte(flow)}}, "", []string{".github/workflows/*.yml"}, "gragas check")
 	if !strings.Contains(seen.spoiled, "change step 1 of the job a") {

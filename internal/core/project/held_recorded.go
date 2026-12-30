@@ -31,25 +31,73 @@ func (c *faults) recorded(what string, h model.HeldCheck, members map[string]any
 	if _, plain := RecordedWords(h.Command); !plain {
 		c.fail(what, "command is not one plain command, so no recorded run can be held to it: write one with no operator, quote, variable, pattern or redirection")
 	}
+	r := h.Recorded
 	if given, ok := said.(map[string]any); ok {
 		for _, k := range canon.SortedKeys(given) {
 			if empty(given[k]) {
 				c.fail(what, "recorded.%s holds nothing: write it, or take it out", k)
 			}
 		}
+		c.numbersWritten(what, given, r)
 	}
-	r := h.Recorded
 	c.least(what, "recorded.floors", r.Floors)
 	c.least(what, "recorded.minimums", r.Minimums)
 	c.schemaFiles(what, r)
-	if r.Workload != "" {
-		c.cited(what, "recorded.workload", r.Workload)
+	c.fieldWords(what, r)
+	c.budgets(what, r.RequestBudgets)
+	for _, f := range []struct{ name, path string }{
+		{"workload", r.Workload}, {"design", r.Design}, {"folder", r.Folder}, {"private", r.Private}, {"shared", r.Shared},
+		{"forbidden", r.Forbidden},
+	} {
+		if f.path != "" {
+			c.cited(what, "recorded."+f.name, f.path)
+		}
 	}
-	if r.Design != "" {
-		c.cited(what, "recorded.design", r.Design)
+}
+
+// numbersWritten refuses a written number of a row that is under 1. A 0 reads as a number left out, so it is the
+// file's own member that says whether one was written.
+func (c *faults) numbersWritten(what string, given map[string]any, r *model.HeldRecorded) {
+	if _, wrote := given["days_old"]; wrote && r.DaysOld < 1 {
+		c.fail(what, "recorded.days_old is under 1: write the most days the data may be old, at least 1")
 	}
-	if r.Folder != "" {
-		c.cited(what, "recorded.folder", r.Folder)
+	if _, wrote := given["longest_wait_millis"]; wrote && r.LongestWaitMillis < 1 {
+		c.fail(what, "recorded.longest_wait_millis is under 1: write the longest wait the project allows, at least 1")
+	}
+}
+
+// budgets refuses a request budget with no page, a span that is none of the spans, a number under 1, and a second row
+// of one page and span.
+func (c *faults) budgets(what string, rows []model.RequestBudget) {
+	held := map[[2]string]bool{}
+	for _, b := range rows {
+		page := plainWord(b.Page)
+		if strings.TrimSpace(b.Page) == "" {
+			c.fail(what, "recorded.request_budgets has a row with no page")
+		}
+		if !slices.Contains(model.RequestSpans(), b.Span) {
+			c.fail(what, "recorded.request_budgets: %q is not one of %s", plainWord(b.Span), listOf(model.RequestSpans()))
+		}
+		if b.Requests < 1 {
+			c.fail(what, "recorded.request_budgets: %q is under 1: write the most requests the page may send, at least 1", page)
+		}
+		if held[[2]string{b.Page, b.Span}] {
+			c.fail(what, "recorded.request_budgets has two rows of %q and one span", page)
+		}
+		held[[2]string{b.Page, b.Span}] = true
+	}
+}
+
+// fieldWords refuses a source or a form factor of a page's speed that is none of those a record holds.
+func (c *faults) fieldWords(what string, r *model.HeldRecorded) {
+	if r.Source != "" && !slices.Contains(model.RecordedSources(), r.Source) {
+		c.fail(what, "recorded.source: %q is not one of %s", plainWord(r.Source), listOf(model.RecordedSources()))
+	}
+	c.names(what, "recorded.factors", r.Factors)
+	for _, f := range r.Factors {
+		if !slices.Contains(model.RecordedFactors(), f) {
+			c.fail(what, "recorded.factors: %q is not one of %s", plainWord(f), listOf(model.RecordedFactors()))
+		}
 	}
 }
 

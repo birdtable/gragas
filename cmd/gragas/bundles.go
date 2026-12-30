@@ -20,7 +20,9 @@ func bundlesOf(tree *hostfs.Tree, cfg config.Config, say wordSay) port.Bundles {
 		Readers: func() (port.Readers, error) {
 			g, err := gitFor(cfg, tree, say, "plugins")
 			if errors.Is(err, root.ErrNoGit) {
-				return port.Readers{Medium: root.NoMedium{}, Remote: root.NoRemote{}}, nil
+				return port.Readers{
+					Medium: root.NoMedium{SettingsFile: cfg.SettingsFile}, Remote: root.NoRemote{SettingsFile: cfg.SettingsFile},
+				}, nil
 			} else if err != nil {
 				return port.Readers{}, fmt.Errorf("the git the settings name could not be made ready to read the releases cache: %w", err)
 			}

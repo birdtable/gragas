@@ -81,7 +81,7 @@ func Released(entries []Entry, places map[string]Place, byTarget bool, trial fun
 // complete fills the bindings behind e: what is left of the entry, the options
 // that join, and whether a place filled any of it.
 func (c *Completed) complete(e Entry, places map[string]Place, trial func(model.RuleID) bool) (kept Entry, of []map[string]any, placed bool, err error) {
-	kept.Trial = true
+	kept.Trial, kept.Side, kept.Stands = true, e.Side, e.Stands
 	for _, b := range e.Bound {
 		filled, err := Fill(b.Binding.Options, b.Binding.Fills, places)
 		if err != nil {
@@ -127,18 +127,12 @@ func (c *Completed) note(b Bound, filled Filled) (held bool) {
 
 // joinCompleted gives each entry the options of every entry of its key joined.
 func joinCompleted(entries []Entry, options [][]map[string]any, byTarget bool) error {
-	of := func(b model.Binding) [2]string {
-		if byTarget {
-			return [2]string{b.Key, string(b.Target)}
-		}
-		return [2]string{b.Key}
-	}
-	all := map[[2]string][]map[string]any{}
+	all := map[joinPlace][]map[string]any{}
 	for i, e := range entries {
-		all[of(e.Binding)] = append(all[of(e.Binding)], options[i]...)
+		all[placeOf(e, byTarget)] = append(all[placeOf(e, byTarget)], options[i]...)
 	}
 	for i, e := range entries {
-		joined, clash := JoinOptions(e.Binding.MembersAdd, all[of(e.Binding)]...)
+		joined, clash := JoinOptions(e.Binding.MembersAdd, all[placeOf(e, byTarget)]...)
 		if clash != "" {
 			return fmt.Errorf("the bindings of %s do not join once filled: they differ at %s", e.Binding.Key, clash)
 		}

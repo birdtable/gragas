@@ -143,6 +143,9 @@ type GateFinding struct {
 	// Recorded says the project's record holds the weaker line this finding is
 	// of: it is listed whatever its rule is, and --fail-on does not name it.
 	Recorded bool `json:"-"`
+	// Counts is how many rules a finding that lists several stands for, 0 on
+	// every other.
+	Counts int `json:"-"`
 }
 
 // failingKinds are the kinds of a project's check that end it on findings;
@@ -152,7 +155,7 @@ type GateFinding struct {
 func failingKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles,
 		GateWithdrawn, GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression, GateUpgradeOwed,
-		GateInstalledFileDiffers, GateBaselinePastZeroBy, GateBaselineGrown, GateProjectCheckMissing,
+		GateInstalledFileDiffers, GateBaselinePastZeroBy, GateBaselineGrown, GateBaselineNoTicket, GateProjectCheckMissing,
 		GateRenderingEdited, GateRenderingMissing, GateWiringMissing, GatePlacedOutOfDate, GateNotJudged,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened,
 		GateCheckPublisher, GatePackageNotTaken, GateLockChanged, GateNoBuildInstalled, GatePackageNotThere,
@@ -169,7 +172,7 @@ func (f GateFinding) Fails() bool {
 // are only listed for a should or may rule and a rule on trial (S40), but for a
 // new weaker line, which a should or may rule ends on too (New).
 func SoftenedKinds() []GateKind {
-	return []GateKind{GateToolConfig, GateTierContract, GateProjectCheckMissing, GateNotJudged,
+	return []GateKind{GateToolConfig, GateTierContract, GateProjectCheckMissing, GateNotJudged, GateBaselineNoTicket,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedAskWeakened}
 }
 
@@ -286,6 +289,9 @@ const (
 	// GateBaselineGrown is a baseline whose count is above the one it holds at
 	// the merge base: a count may only shrink (spec 16.7).
 	GateBaselineGrown GateKind = "baseline-grown"
+	// GateBaselineNoTicket is a baseline that still counts something and names
+	// no ticket. It fails only where a must rule binds the baselines key.
+	GateBaselineNoTicket GateKind = "baseline-no-ticket"
 	// GateNoBuildInstalled is a project with a lock and no installed build of
 	// the release, where a tool reads its release from one: its plugin says
 	// where a build lies and builds nothing. It names those tools and says that
@@ -314,8 +320,8 @@ const (
 	// the lock's release with the project's own settings would now write
 	// another.
 	GatePlacedOutOfDate GateKind = "placed-file-out-of-date"
-	// GateNotJudged is a setting of a tool's config that differs from the
-	// rulebook's where no direction is known, or that was not read whole.
+	// GateNotJudged is a rule nothing judged, or a setting of a tool's config that
+	// differs from the rulebook's where no direction is known or was not read whole.
 	GateNotJudged GateKind = "not-judged"
 	// GateCitedRuleMissing is a rule id a Markdown file cites that no rule
 	// has. A made-up concern is not seen, nor an id outside a code span.
@@ -366,7 +372,8 @@ func ProjectKinds() []GateKind {
 		GateRenderingStale, GateRenderingEdited, GateRenderingMissing, GateWiringMissing,
 		GatePlacedOutOfDate, GateNotJudged, GateCitedRuleMissing,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened, GateCheckPublisher,
-		GatePackageNotTaken, GatePackageNotThere, GateLockChanged, GateReleaseNotHeld}
+		GatePackageNotTaken, GatePackageNotThere, GateLockChanged, GateReleaseNotHeld,
+		GateBaselineNoTicket}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -669,8 +676,9 @@ func (p ProjectCheck) Word() Word {
 }
 
 // NotJudged is how much the check did not judge, the last line's own number:
-// each setting that differs in no known direction, and each must rule in Unread,
-// those of a tool outside its plugin's versions too.
+// each setting that differs in no known direction, each must rule nothing
+// judged, and each a missing build left unread, those of a tool outside its
+// plugin's versions too.
 func (p ProjectCheck) NotJudged() int {
 	n := len(p.Unread)
 	for _, row := range p.NotChecked {
@@ -680,7 +688,7 @@ func (p ProjectCheck) NotJudged() int {
 	}
 	for _, f := range p.Findings {
 		if f.Kind == GateNotJudged {
-			n++
+			n += max(1, f.Counts)
 		}
 	}
 	return n

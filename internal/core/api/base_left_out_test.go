@@ -20,7 +20,7 @@ func TestBasePartsLeftOutAreNamed(t *testing.T) {
 		parts []string
 		want  string
 	}{
-		"one left out": {[]string{"std"}, said + ", so none of their rules applies: base"},
+		"one left out": {[]string{"base"}, said + ", so none of their rules applies: std"},
 		"all followed": {[]string{"base", "std"}, ""},
 	} {
 		t.Run(name, func(t *testing.T) {

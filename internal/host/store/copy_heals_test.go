@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -11,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	testenv "github.com/birdtable/go-testkit"
 
@@ -208,6 +211,43 @@ func TestACopySweptBeforeItIsReadFailsNoLoad(t *testing.T) {
 	}
 	if n := builds.Load(); n != 1 {
 		t.Fatalf("%d builds; want the other process's one", n)
+	}
+}
+
+// TestASweepBetweenACopysLookupAndItsOpenFailsNoLoad: this Load has found its
+// copy, and before it opens it the loads of other rulebooks fill the cache and
+// their sweep removes it. The Load answers its own rows and builds the copy
+// again. Risk: a query fails because others filled the cache beside it.
+func TestASweepBetweenACopysLookupAndItsOpenFailsNoLoad(t *testing.T) {
+	t.Parallel()
+	var builds, others atomic.Int32
+	c := cacheOf(t, 1, &builds)
+	loadWith(t, c, "p2")
+	own := copies(t, c)[0]
+	old := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+	if err := os.Chtimes(own, old, old); err != nil {
+		t.Fatal(err)
+	}
+	beside := *c
+	beside.Writer = writer{root: c.Dir, builds: &others}
+	var told []string
+	c.Report = func(msg string) { told = append(told, msg) }
+	swept := false
+	c.reading = func(string) {
+		if swept {
+			return
+		}
+		for i := range keptCopies {
+			loadWith(t, &beside, fmt.Sprintf("q%d", i))
+		}
+		_, err := os.Lstat(own)
+		swept = errors.Is(err, fs.ErrNotExist)
+	}
+	if got, want := parentsOf(t, loadWith(t, c, "p2")), [][]any{{"p1"}, {"p2"}}; !swept || !reflect.DeepEqual(got, want) {
+		t.Fatalf("rows %v, the copy swept %t; want %v over a swept copy", got, swept, want)
+	}
+	if n := builds.Load(); n != 2 || len(told) != 1 {
+		t.Errorf("%d builds and Report was told %q; want the copy built again and said once", n, told)
 	}
 }
 

@@ -124,8 +124,8 @@ func TestCheckNotesANewIgnoreLineInACaseExactClone(t *testing.T) {
 // TestCheckNamesATempFolderItCannotMatchIn: with a temp folder whose path holds
 // the character that parts a list of paths, check says to set another one and
 // not to mend the ignore file; with a plain temp folder the same project has no
-// such finding. That character is ':' but on Windows, and the database opens no
-// file below such a path, so there check ends not ready at the load.
+// such finding. That character is ':' but ';' on Windows, and the database
+// opens no file below a path with either, so check ends not ready at the load.
 // Risk: the person is sent to an ignore file that is not at fault.
 // Cheaper: a unit test's stand-in for git makes no work folder.
 func TestCheckNamesATempFolderItCannotMatchIn(t *testing.T) {
@@ -150,18 +150,12 @@ func TestCheckNamesATempFolderItCannotMatchIn(t *testing.T) {
 		return env
 	}
 	const unknown, notAtFault = "leaves out is not known", "of the ignore file apart"
-	wants := []string{"the path of the temp folder holds", "set the temp folder"}
-	var parted string
-	if parts := envWith("a" + string(os.PathListSeparator) + "b"); os.PathListSeparator == ';' { // Windows: the database takes that character
-		parted, wants = ignoreSaid(t, dir, parts), append(wants, unknown)
-	} else {
-		got := gateCheck(t, dir, parts)
-		parted = strings.Join(strings.Fields(got.stdout+got.stderr), " ")
-		if got.code != 4 {
-			t.Errorf("a temp folder that parts a list: exit %d, want not ready (4)\n%s", got.code, parted)
-		}
+	got := gateCheck(t, dir, envWith("a"+string(os.PathListSeparator)+"b"))
+	parted := strings.Join(strings.Fields(got.stdout+got.stderr), " ")
+	if got.code != 4 {
+		t.Errorf("a temp folder that parts a list: exit %d, want not ready (4)\n%s", got.code, parted)
 	}
-	for _, want := range wants {
+	for _, want := range []string{"the path of the temp folder holds", "set the temp folder"} {
 		if !strings.Contains(parted, want) {
 			t.Errorf("a temp folder that parts a list: check does not say %q\n%s", want, parted)
 		}

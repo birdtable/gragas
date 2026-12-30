@@ -36,6 +36,9 @@ func upgradeLines(u plugins.UpgradePlan, say func(string) string) ([]string, err
 		return nil, err
 	}
 	lines = append(lines, grants...)
+	if u.NewManifest.NoProgram() {
+		lines = append(lines, "programs: none, the plugin starts no program")
+	}
 	lines = append(lines, linkLines(u.OldManifest, u.NewManifest, say)...)
 	return upgradeTail(lines, u, ref, say), nil
 }

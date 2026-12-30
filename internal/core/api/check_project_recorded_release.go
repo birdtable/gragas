@@ -27,18 +27,34 @@ func (c *recordedCheck) stillRead(l project.Loaded, w model.HeldCheck, rules bas
 	for _, name := range unusedNames(w.Recorded, uses) {
 		c.lineOnce("recorded." + name + " of " + c.text(w.Rule) + " is no longer asked: the rule does not read it in this release")
 		switch name {
+		case "days_old":
+			asked.DaysOld = 0
 		case "design":
 			asked.Design = ""
+		case "factors":
+			asked.Factors = nil
 		case "floors":
 			asked.Floors = nil
+		case "forbidden":
+			asked.Forbidden = ""
 		case "folder":
 			asked.Folder = ""
+		case "longest_wait_millis":
+			asked.LongestWaitMillis = 0
 		case "migrations":
 			asked.Migrations = nil
 		case "minimums":
 			asked.Minimums = nil
+		case "private":
+			asked.Private = ""
 		case "queries":
 			asked.Queries = nil
+		case "request_budgets":
+			asked.RequestBudgets = nil
+		case "shared":
+			asked.Shared = ""
+		case "source":
+			asked.Source = ""
 		case "workload":
 			asked.Workload = ""
 		}

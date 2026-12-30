@@ -1,0 +1,3 @@
+kind: Added
+body: "Recorded runs can show what a gate, a land and a release did: `no-helper`, `plan-hash`, `red-no-tag`, `train-gated`, `full-list` and `stated-system` judge a record of kind `gate`, `land` or `release`. A record can name the helpers a gate did without, the registry of its checks, when each check ended, the system a check needs and when each change landed. `docs/checks.md` says what each judge holds and how the hash of a plan is worked out."
+time: 2026-12-30T17:45:00Z

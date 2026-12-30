@@ -52,7 +52,7 @@ func TestTheCIStepCheckReadsFromTheProjectsFolderThroughNoLink(t *testing.T) {
 			Tiers:       TierTable{table: audit.Tiers{Wired: map[string][]string{string(model.WiringCI): {flow, ".gitlab-ci.yml"}}}},
 			OpenHistory: func() (port.History, error) { return filesListed{files: repo}, nil },
 		}}
-		return c.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
+		return c.gatheredCheck(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
 	}
 	ci := file("on: [push]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: \"true\"\n")
 	if got := check(fstest.MapFS{flow: ci, "web/x.sh": file(script)}, "web", "lint"); len(got.Findings) != 0 || len(got.Exempt) != 1 {
@@ -65,8 +65,8 @@ func TestTheCIStepCheckReadsFromTheProjectsFolderThroughNoLink(t *testing.T) {
 	if got := check(linked, "", "lint"); len(got.Findings) != 1 {
 		t.Errorf("a waiver at a link: %+v", got)
 	}
-	if got := check(fstest.MapFS{".gitlab-ci.yml": file("a:\n  script: [\"true\"]\n")}, "", "lint"); len(got.Findings) != 1 || !got.Findings[0].Advisory {
-		t.Errorf("with no workflow: %+v", got)
+	if got := check(fstest.MapFS{".gitlab-ci.yml": file("a:\n  script: [\"true\"]\n")}, "", "lint"); len(got.Findings) != 0 || got.MustNotInCI != 1 || len(got.NotChecked) != 1 || !strings.Contains(got.NotChecked[0].Msg, ".gitlab-ci.yml") {
+		t.Errorf("only another system's CI file: %+v", got)
 	}
 	if got := check(fstest.MapFS{flow: ci}, "", "other"); len(got.NotChecked) != 1 || !strings.Contains(got.NotChecked[0].Msg, "a.b.1") {
 		t.Errorf("a tool with no plugin: %+v", got)
@@ -76,6 +76,13 @@ func TestTheCIStepCheckReadsFromTheProjectsFolderThroughNoLink(t *testing.T) {
 	if held, called := calledInCI(ShippedWords().read, tree, "", []string{flow}, "lint run"); held != "" || !strings.Contains(called.Why, "a link") {
 		t.Errorf("a Makefile that is a link: held %q, %+v", held, called)
 	}
+}
+
+// gatheredCheck is what check says of CI, with the rules no step runs gathered as the
+// whole check gathers them.
+func (c ciTools) gatheredCheck(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
+	out, rows := c.check(ctx, in, mask, out)
+	return notJudgedByAny(out, rows)
 }
 
 // TestACICallNotFollowedThatNamesTheToolIsListedAndNotCounted: such a call is a
@@ -106,7 +113,7 @@ func TestACICallNotFollowedThatNamesTheToolIsListedAndNotCounted(t *testing.T) {
 			Tiers:       TierTable{table: audit.Tiers{Wired: map[string][]string{string(model.WiringCI): {flow}}}},
 			OpenHistory: func() (port.History, error) { return filesListed{files: repo}, nil },
 		}}
-		return c.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
+		return c.gatheredCheck(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
 	}
 	for _, run := range []string{"task lint", "lint\n          task lint"} {
 		got := check(run, "none")
@@ -142,7 +149,7 @@ func TestAToolWithNoCommandForTheWholeTreeSaysWhyCIWasNotChecked(t *testing.T) {
 		Readers: Readers{Words: ShippedWords()},
 		Tiers:   TierTable{table: audit.Tiers{Wired: map[string][]string{string(model.WiringCI): {flow}}}},
 	}}
-	got := c.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
+	got := c.gatheredCheck(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
 	const row = "whether CI runs lint, which holds a.b.1, was not checked: its plugin gives no command that reads the whole tree"
 	if len(got.NotChecked) != 1 || got.NotChecked[0].Msg != row {
 		t.Errorf("got %+v", got.NotChecked)

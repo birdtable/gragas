@@ -205,6 +205,7 @@ CREATE TABLE IF NOT EXISTS places (
   example TEXT,
   exempts BIGINT CHECK (exempts IN (0, 1)),
   one BIGINT CHECK (one IN (0, 1)),
+  own_groups BIGINT CHECK (own_groups IN (0, 1)),
   PRIMARY KEY (place_id)
 );
 COMMENT ON TABLE places IS E'places are what a project fills in about itself, for the options of a binding.';
@@ -214,6 +215,7 @@ COMMENT ON COLUMN places.line IS E'what the project is asked for, in one line';
 COMMENT ON COLUMN places.example IS E'values in the place''s own shape that a prove run fills it with; never offered to a project';
 COMMENT ON COLUMN places.exempts IS E'true where the rule does not hold in the place; missing otherwise';
 COMMENT ON COLUMN places.one IS E'true where the project names exactly one thing; missing otherwise';
+COMMENT ON COLUMN places.own_groups IS E'true where a project names groups of a set that the example has not; missing otherwise';
 CREATE TABLE IF NOT EXISTS project_holds (
   project TEXT NOT NULL CHECK (project <> ''),
   body TEXT NOT NULL,

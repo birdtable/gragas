@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -62,6 +63,10 @@ func placedWorldOf(t *testing.T, config string, places map[string]any, more map[
 		}
 		return book, ok
 	})
+	// check lists the project's files from git's index
+	e.SeedRepo(e.root, porttest.Repo{Index: held})
+	history := e.Ports().History
+	e.ask.OpenHistory = func() (port.History, error) { return history, nil }
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends = tool, false
 	p.Facts.Targets = []plugin.Target{plugin.TargetSource}

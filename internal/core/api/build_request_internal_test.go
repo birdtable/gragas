@@ -97,7 +97,7 @@ func TestTheEntriesOfSixProjectsNameTheRulesInScope(t *testing.T) {
 		{"a service", []string{"go"}, []string{"service"}, []string{"go.a.1", "go.a.2", "go.a.3"}},
 		{"a library", []string{"go"}, []string{"library"}, []string{"go.a.1"}},
 		{"no kind", []string{"go"}, nil, []string{"go.a.1"}},
-		{"two kinds", []string{"go"}, []string{"library", "service"}, []string{"go.a.1", "go.a.2"}},
+		{"two kinds", []string{"go"}, []string{"library", "service"}, []string{"go.a.1", "go.a.2", "go.a.3"}},
 		{"a web page", []string{"web"}, []string{"service"}, []string{"web.a.1"}},
 		{"two parts", []string{"go", "web"}, []string{"library"}, []string{"go.a.1", "web.a.1"}},
 	} {

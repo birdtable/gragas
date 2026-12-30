@@ -1,7 +1,6 @@
 # Web
 
-This guide is prose. The engine reads only the fenced blocks and leaves every
-other byte alone.
+This guide is prose. No rule is read from it: a rule is a line of a rule file.
 
 ## Forms
 

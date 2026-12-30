@@ -44,7 +44,7 @@ func TestARowOfOneFolderLeavesTheCIStepAsked(t *testing.T) {
 			Readers: Readers{Words: ShippedWords()},
 			Tiers:   TierTable{table: audit.Tiers{Wired: map[string][]string{string(model.WiringCI): {flow}}}},
 		}}
-		got := c.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
+		got := c.gatheredCheck(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
 		_, taken := stood["a.b.1"]
 		if taken != h.cleared || (len(got.Findings) == 0) != h.cleared {
 			t.Errorf("%s: taken %v, findings %+v", name, taken, got.Findings)

@@ -159,22 +159,12 @@ func optionsDiffer(hs []held) bool {
 // hand. options holds those of each entry's bindings. The chain leaves nothing
 // that does not join.
 func joinShipped(entries []Entry, options [][]map[string]any, byTarget bool) {
-	type place struct {
-		key    string
-		target model.TargetType
-	}
-	of := func(b model.Binding) place {
-		if byTarget {
-			return place{b.Key, b.Target}
-		}
-		return place{key: b.Key}
-	}
-	all := map[place][]map[string]any{}
+	all := map[joinPlace][]map[string]any{}
 	for i, e := range entries {
-		all[of(e.Binding)] = append(all[of(e.Binding)], options[i]...)
+		all[placeOf(e, byTarget)] = append(all[placeOf(e, byTarget)], options[i]...)
 	}
 	for i, e := range entries {
-		if joined, clash := JoinOptions(e.Binding.MembersAdd, all[of(e.Binding)]...); clash == "" && stable(joined) != stable(e.Binding.Options) {
+		if joined, clash := JoinOptions(e.Binding.MembersAdd, all[placeOf(e, byTarget)]...); clash == "" && stable(joined) != stable(e.Binding.Options) {
 			entries[i].Binding.Options = joined
 		}
 	}
@@ -225,23 +215,32 @@ func JoinedPreset(preset []model.PresetEntry, byTarget []string, judged func(i i
 	return out
 }
 
+// joinPlace is what entries share where their options are joined.
+type joinPlace struct {
+	key    string
+	target model.TargetType
+	side   int
+}
+
+func placeOf(e Entry, byTarget bool) joinPlace {
+	p := joinPlace{key: e.Binding.Key, side: e.Side}
+	if byTarget {
+		p.target = e.Binding.Target
+	}
+	return p
+}
+
 // Narrowed is entries as one project is built and checked: the options of each
 // are joined over the rules judged of its key, and of its target where
 // byTarget, so a rule the project does not follow brings none. A binding with
 // no options, as a place can leave one, is no part of the join. entries is not
 // changed. Options that do not join are an error.
 func Narrowed(judged func(model.RuleID) bool, entries []Entry, byTarget bool) ([]Entry, error) {
-	of := func(b model.Binding) [2]string {
-		if byTarget {
-			return [2]string{b.Key, string(b.Target)}
-		}
-		return [2]string{b.Key}
-	}
-	all := map[[2]string][]map[string]any{}
+	all := map[joinPlace][]map[string]any{}
 	for _, e := range entries {
 		for _, b := range e.Bound {
 			if judged(b.Rule) && len(b.Binding.Options) > 0 {
-				all[of(e.Binding)] = append(all[of(e.Binding)], takingOptions(b.Binding)...)
+				all[placeOf(e, byTarget)] = append(all[placeOf(e, byTarget)], takingOptions(b.Binding)...)
 			}
 		}
 	}
@@ -250,7 +249,7 @@ func Narrowed(judged func(model.RuleID) bool, entries []Entry, byTarget bool) ([
 		if len(e.Bound) == 0 {
 			continue
 		}
-		joined, clash := JoinOptions(e.Binding.MembersAdd, all[of(e.Binding)]...)
+		joined, clash := JoinOptions(e.Binding.MembersAdd, all[placeOf(e, byTarget)]...)
 		switch {
 		case clash != "":
 			return nil, fmt.Errorf("the bindings of %s do not join: they differ at %s", e.Binding.Key, clash)

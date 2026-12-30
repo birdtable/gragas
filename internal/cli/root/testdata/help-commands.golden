@@ -48,6 +48,8 @@
   gragas baseline <id> --count <n> --apply               lower the count
   gragas upgrade                                         show the plan
   gragas upgrade --to 1.2.0 --apply                      move the project to that release
+  gragas plan                                            what an edit of the pin would change
+  gragas plan --to 1.2.0                                 what that release would change
   gragas fetch                                           say what it would fetch
   gragas fetch --apply                                   fetch it
   gragas contract validate <file>                        check a document

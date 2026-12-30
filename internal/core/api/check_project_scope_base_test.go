@@ -33,6 +33,8 @@ type scopeCase struct {
 	noBase   bool
 	noRef    bool // no base ref is named, and a baselines file is there
 	noGit    bool
+	rules    []model.Rule // rules of the release besides
+	book     []model.Rule // where set, the book's, over one with program kinds
 }
 
 func (c scopeCase) checked(t *testing.T) model.ProjectCheck {
@@ -47,7 +49,10 @@ func (c scopeCase) checked(t *testing.T) model.ProjectCheck {
 	maps.DeleteFunc(base, gone)
 	style := rule("ts.style.1", "active", "task", "gate")
 	should := changed(rule("ts.style.2", "active", "task", "gate"), func(r *model.Rule) { r.Strength = model.Should })
-	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate"), style, should), index, "go")
+	w, l := kindsProject(t, append(goRules(rule("go.errors.1", "active", "task", "gate"), style, should), c.rules...), index)
+	if c.book != nil {
+		w, l = kindsProject(t, goRules(c.book...), index)
+	}
 	pin, err := project.ParsePin(w.Ports().FileNames, scopePinFile, []byte(index[scopePinFile]))
 	if err != nil {
 		t.Fatal(err)
@@ -170,6 +175,22 @@ func TestAScopeThatGotNarrowerSinceTheMergeBaseIsAFinding(t *testing.T) {
 	}
 }
 
+// TestAKindTakenOutThatLetsAnExemptionHoldIsAFinding: with fewer kinds an
+// exemption can begin to hold, and a must rule it lifts is out of play.
+func TestAKindTakenOutThatLetsAnExemptionHoldIsAFinding(t *testing.T) {
+	t.Parallel()
+	r := rule("go.errors.4", "active", "task", "gate")
+	r.Exemptions = []model.Exemption{{Kinds: []string{"service"}, Reason: "It only answers."}}
+	got := scopeCase{
+		book: []model.Rule{r},
+		was:  map[string]string{scopePinFile: scopePin(`"part:go","kind:cli","kind:service"`, "")},
+		now:  map[string]string{scopePinFile: scopePin(`"part:go","kind:service"`, "")},
+	}.checked(t)
+	if f := lost(got); len(f) != 1 || !strings.Contains(f[0].Msg, "kind:cli") || !strings.Contains(f[0].Msg, "1 must rule ") {
+		t.Errorf("findings = %+v, want one that names kind:cli and counts the rule", got.Findings)
+	}
+}
+
 // TestASkipOfATagSaysWhatItLeavesOut: a line of a tag still in play is
 // refused, one past its until is a finding and answers for nothing, and one
 // that answers is listed.
@@ -207,6 +228,65 @@ func TestASkipOfATagSaysWhatItLeavesOut(t *testing.T) {
 			}
 			if said := slices.ContainsFunc(got.Exempt, func(m string) bool { return strings.HasPrefix(m, "skip of part:ts") }); said != c.listed {
 				t.Errorf("exempt = %q, want the line listed: %v", got.Exempt, c.listed)
+			}
+		})
+	}
+}
+
+// TestATagAddedThatLiftsMustRulesIsALine: a kind added since the merge base
+// whose exemptions lift must rules is one line, for the pin or for the package
+// that took it, with its name and their number; it is no finding, asks for no
+// line of skip and changes nothing of how the check ends.
+// Risk: a project adds a kind, must rules go quiet and nobody is told.
+func TestATagAddedThatLiftsMustRulesIsALine(t *testing.T) {
+	t.Parallel()
+	const cli, two = `"part:go","part:ts","kind:cli"`, `"part:go","part:ts","kind:cli","kind:library"`
+	pin := func(tags string) map[string]string { return map[string]string{scopePinFile: scopePin(tags, "")} }
+	with := func(files map[string]string, kinds string) map[string]string {
+		files[scopeManifest] = jsonLine("format: 1\nparts: [go, ts]\nkinds: [" + kinds + "]\n")
+		return files
+	}
+	const lib, binary = `"part:go","part:ts","kind:library"`, cli + `,"concern:go.errors"`
+	exempt := func(id string, e model.Exemption) model.Rule {
+		return changed(rule(id, "active", "task", "gate"), func(r *model.Rule) { r.Exemptions = []model.Exemption{e} })
+	}
+	// an exemption by kind holds only where it covers every declared kind, so a
+	// kind lifts a rule in place of another, which is a finding of its own
+	rules := goRules(
+		exempt("go.errors.2", model.Exemption{Tags: []string{"concern:go.errors"}, Reason: "It has no main."}),
+		exempt("go.errors.5", model.Exemption{Kinds: []string{"library"}, Reason: "It has no main."}))
+	for name, c := range map[string]struct {
+		scopeCase
+		want []string
+		lost int
+	}{
+		"nothing changed":                      {scopeCase{was: pin(two), now: pin(two)}, nil, 0},
+		"a tag added":                          {scopeCase{was: pin(cli), now: pin(binary)}, []string{scopePinFile + ": concern:go.errors is new since the merge base, and 1 must rule that was in play is not with it"}, 0},
+		"a kind added beside one not exempted": {scopeCase{was: pin(cli), now: pin(two)}, nil, 0},
+		"a tag of no rule":                     {scopeCase{was: pin(cli), now: pin(cli + `,"kind:service"`)}, nil, 0},
+		"a kind of a package": {scopeCase{was: with(pin(two), "cli"), now: with(pin(two), "library")},
+			[]string{"pkg: kind:library is new since the merge base, and 1 must rule that was in play is not with it"}, 1},
+		"the pin's and a package's": {scopeCase{was: with(pin(cli), "cli"), now: with(pin(lib), "library")},
+			[]string{scopePinFile + ": kind:library is new since the merge base, and 1 must rule that was in play is not with it"}, 1},
+		"no merge base": {scopeCase{noBase: true, now: pin(two)}, nil, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c.rules = rules
+			got := c.checked(t)
+			said := slices.DeleteFunc(slices.Clone(got.NotChecked), func(n model.NotChecked) bool { return !strings.Contains(n.Msg, "is new since the merge base") })
+			var msgs []string
+			for _, n := range said {
+				msgs = append(msgs, n.Msg)
+				if n.Tool != "" || n.Contract {
+					t.Errorf("the line %+v ends the run", n)
+				}
+			}
+			if !slices.Equal(msgs, c.want) {
+				t.Errorf("lines = %q, want %q", msgs, c.want)
+			}
+			if f := lost(got); len(f) != c.lost {
+				t.Errorf("findings of the scope = %+v, want %d", f, c.lost)
 			}
 		})
 	}

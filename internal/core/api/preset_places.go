@@ -31,8 +31,10 @@ func checkFills(book model.Book) error {
 			if err != nil {
 				return fmt.Errorf("%s %s: %w", rule.ID, bd.Key, err)
 			}
-			for _, name := range slices.Concat(filled.Waits, filled.Omitted) {
-				if id, _, grouped := strings.Cut(name, "."); grouped && values[id] != nil {
+			for _, name := range slices.Concat(filled.Waits, filled.Omitted, filled.Everywhere) {
+				// a set that exempts holds everywhere for a group nobody named
+				id, _, grouped := strings.Cut(name, ".")
+				if grouped && (places[id].Own || values[id] != nil && !slices.Contains(filled.Everywhere, name)) {
 					return fmt.Errorf("%s %s names %s, a group the place's example has not", rule.ID, bd.Key, name)
 				}
 			}

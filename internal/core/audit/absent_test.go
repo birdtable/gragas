@@ -69,3 +69,26 @@ func TestOnlyWhatSaysTheFileIsNotThereIsFolded(t *testing.T) {
 		t.Errorf("findings = %+v", got)
 	}
 }
+
+// TestARuleSkippedForTheProjectIsInNoFold: the one finding of a config that is
+// not there names the rules still held to, and carries the id of one of them.
+// Risk: it names a skipped rule, or goes with it and takes the others along.
+// Planted failure: the fold made first.
+func TestARuleSkippedForTheProjectIsInNoFold(t *testing.T) {
+	t.Parallel()
+	got := audit.Check(t.Context(), audit.Input{
+		Repo:     fstest.MapFS{},
+		Sources:  []audit.Source{{Tool: "t", Kind: audit.KindEntries, Files: []string{"t.yml"}}},
+		Bindings: []audit.Binding{{Rule: "go.a.1", Tool: "t", Key: "a"}, {Rule: "go.b.1", Tool: "t", Key: "b"}},
+		Skipped:  func(rule string) bool { return rule == "go.a.1" },
+		Entries: func(string) (audit.EntriesCall, string, string) {
+			return func(context.Context, plugin.PlanRequest) (plugin.EntriesResponse, error) {
+				return plugin.EntriesResponse{}, nil
+			}, "1.0.0", ""
+		},
+	}).Findings
+	const want = "there is no t.yml: check looks for t.yml at the root of the repository, so 1 rule is not held: go.b.1 (b)"
+	if len(got) != 1 || got[0].Rule != "go.b.1" || got[0].Missing != want {
+		t.Errorf("findings = %v, want one of go.b.1: %q", got, want)
+	}
+}

@@ -209,6 +209,9 @@ func approvalScreen(a model.PluginApproval) []model.Block {
 		"tool         " + a.Tool + " " + a.ToolVersions,
 		"grants       " + string(a.GrantsDigest),
 	}
+	if len(a.Grants) == 0 {
+		facts = append(facts, "programs     none: the plugin starts no program")
+	}
 	for _, name := range a.Builds {
 		facts = append(facts, "builds       "+name)
 	}

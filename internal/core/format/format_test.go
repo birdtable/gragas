@@ -78,7 +78,7 @@ func world(t *testing.T, files map[string]string) (*porttest.World, model.Root) 
 }
 
 func schemaNames() []string {
-	return []string{identitySchema, structureSchema, rulesSchema, termsSchema, sourcesSchema, decisionsSchema, exclusionsSchema, historySchema, rulemapSchema}
+	return []string{identitySchema, structureSchema, termsSchema, sourcesSchema, decisionsSchema, exclusionsSchema, historySchema, rulemapSchema}
 }
 
 func TestARulebookBelowASubfolderIsReadFromThere(t *testing.T) {

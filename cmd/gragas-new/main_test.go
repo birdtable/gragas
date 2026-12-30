@@ -67,10 +67,13 @@ func TestADryRunWritesNothingAndApplyWritesTheFiles(t *testing.T) {
 	if code != exit.Done {
 		t.Fatalf("apply: code %d: %s", code, diag)
 	}
-	for _, g := range []string{"internal/cli/root/testdata/help-commands.golden", "internal/cli/root/testdata/readme-table.golden"} {
+	for _, g := range []string{"task gen also writes", "internal/cli/root/testdata/help-commands.golden", "help-*, help-all-*, json-help-* and menu-piped-*", "pty-help and pty-menu"} {
 		if !strings.Contains(out, g) {
 			t.Errorf("the closing text does not name %s:\n%s", g, out)
 		}
+	}
+	if strings.Contains(out, "-update") {
+		t.Errorf("the closing text asks for -update:\n%s", out)
 	}
 	if files(t, dir) != before+5 {
 		t.Errorf("apply left %d more files, want 5", files(t, dir)-before)

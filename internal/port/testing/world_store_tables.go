@@ -115,7 +115,7 @@ func (t fileRows) rule(line map[string]any) {
 		t[table] = append(t[table], row)
 	}
 	add("rules", map[string]any{"statement": line["statement"], "strength": line["strength"], "status": line["status"], "origin": line["origin"],
-		"replaced_by_rule_id": line["replaced_by"], "review_by": line["review_by"], "zero_by": line["zero_by"]})
+		"replaced_by_rule_id": line["replaced_by"], "review_by": line["review_by"], "zero_by": line["zero_by"], "files": line["files"]})
 	for _, s := range list(line["scopes"]) {
 		add("rule_scopes", map[string]any{"scope_id": s})
 	}
@@ -360,6 +360,7 @@ func tableQueries() map[string]tableQuery {
 	return map[string]tableQuery{
 		"rules":          {"rule_id statement strength status origin replaced_by_rule_id review_by zero_by", table("rules"), "rule_id"},
 		"reasoning":      {"rule_id definition decision", table("rule_reasoning"), "rule_id"},
+		"files":          {"rule_id n file", unnest(table("rules"), "files", "file"), "rule_id n"},
 		"pros":           {"rule_id n pro", unnest(table("rule_reasoning"), "pros", "pro"), "rule_id n"},
 		"cons":           {"rule_id n con", unnest(table("rule_reasoning"), "cons", "con"), "rule_id n"},
 		"tags":           {"rule_id tag_id dimension_id", join(table("rule_tags"), "tags", "tag_id", false), "rule_id dimension_id tag_id"},
@@ -390,7 +391,7 @@ func tableQueries() map[string]tableQuery {
 		"values":         {"tag_id dimension_id description name", table("tags"), "position tag_id"},
 		"implies":        {"tag_id related_tag_id", table("tag_relations"), "tag_id related_tag_id"},
 		"ruleFile":       {"n dimension_id", unnest(table("rulebook"), "rule_file_dimensions", "dimension_id"), "n"},
-		"places":         {"place_id shape line example exempts one", text(table("places"), "example exempts one"), "place_id"},
+		"places":         {"place_id shape line example exempts one own_groups", text(table("places"), "example exempts one own_groups"), "place_id"},
 		"checkers":       {checkerColumns, checkers, "name"},
 	}
 }

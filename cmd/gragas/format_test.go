@@ -31,12 +31,10 @@ const examples = "../../internal/testdata/format-v3"
 // kinds are the file kinds of section 7.1 and the schema of each.
 func kinds() map[string]string {
 	return map[string]string{
-		"checker":    "v3/checker.schema.json",
 		"identity":   "v3/identity.schema.json",
 		"structure":  "v3/structure.schema.json",
 		"terms":      "v3/terms.schema.json",
-		"rules":      "v3/rules.schema.json",
-		"block":      "v3/block.schema.json",
+		"rule":       "v3/rule.schema.json",
 		"sources":    "v3/sources.schema.json",
 		"decisions":  "v3/decisions.schema.json",
 		"exclusions": "v3/exclusions.schema.json",
@@ -45,10 +43,10 @@ func kinds() map[string]string {
 	}
 }
 
-// schemaNames are the schemas the Schema port is handed: the file kinds, the
-// rule they share and the shapes they all use.
+// schemaNames are the schemas the Schema port is handed: the file kinds and
+// the shapes they use.
 func schemaNames() []string {
-	out := []string{"v3/defs.schema.json", "v3/rule.schema.json"}
+	out := []string{"v3/defs.schema.json"}
 	for _, n := range kinds() {
 		out = append(out, n)
 	}

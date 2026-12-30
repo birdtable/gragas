@@ -97,7 +97,7 @@ func notJudged(out *model.ProjectCheck, tool audit.Result) {
 // exceptLines says each exception of the entries at key, for the config of the
 // folder base: what holds there is the entry's own where the exception says
 // nothing else.
-func exceptLines(tracked audit.TrackedFiles, base, key string, entries []plugin.Entry, show func(string) string) []string {
+func exceptLines(tracked audit.TrackedFiles, base, key string, entries []plugin.Entry, sources []string, show func(string) string) []string {
 	var out []string
 	for _, e := range entries {
 		if e.Key != key {
@@ -117,7 +117,7 @@ func exceptLines(tracked audit.TrackedFiles, base, key string, entries []plugin.
 			if x.Options != nil {
 				options = x.Options
 			}
-			out = append(out, audit.Says(tracked, base, x, setting(on, severity, value, options, show), show))
+			out = append(out, audit.Says(tracked, base, x, sources, setting(on, severity, value, options, show), show))
 		}
 	}
 	return out
@@ -143,7 +143,8 @@ func boundAt(book model.Book, b audit.Binding, judged func(model.RuleID) bool) (
 // behind is the bindings that hold the entry of bd: those of the active and
 // trial rules of its tool and key below the review rung, and of its target for
 // a tool whose presets are written by hand. The entry is on trial where all of
-// those rules are. A build decides by key and target, so the two can differ. A
+// those rules at bd's target are, as a build decides by key and target: a rule
+// active at another target has its own entry and takes nothing from the trial. A
 // rule that is not judged brings no binding, save own, the rule of bd; it still
 // counts for the trial.
 func behind(book model.Book, own model.RuleID, bd model.Binding, judged func(model.RuleID) bool) (out []model.Binding, trial bool) {
@@ -159,7 +160,7 @@ func behind(book model.Book, own model.RuleID, bd model.Binding, judged func(mod
 					out = append(out, o)
 				}
 				found = true
-				active = active || r.Status == model.Active
+				active = active || r.Status == model.Active && o.Target == bd.Target
 			}
 		}
 	}

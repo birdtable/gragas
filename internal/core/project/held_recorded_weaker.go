@@ -102,7 +102,71 @@ func lostBetween(was model.HeldRecorded, now *model.HeldRecorded) []string {
 	}
 	lost = append(lost, replaced("recorded.workload", was.Workload, now.Workload)...)
 	lost = append(lost, replaced("recorded.design", was.Design, now.Design)...)
-	return append(lost, replaced("recorded.folder", was.Folder, now.Folder)...)
+	lost = append(lost, replaced("recorded.folder", was.Folder, now.Folder)...)
+	lost = append(lost, replaced("recorded.forbidden", was.Forbidden, now.Forbidden)...)
+	lost = append(lost, replaced("recorded.source", was.Source, now.Source)...)
+	lost = append(lost, lostField(was, now)...)
+	lost = append(lost, lostCap("recorded.longest_wait_millis", was.LongestWaitMillis, now.LongestWaitMillis)...)
+	lost = append(lost, lostBudgets(was.RequestBudgets, now.RequestBudgets)...)
+	lost = append(lost, replaced("recorded.private", was.Private, now.Private)...)
+	if was.Private == "" && now.Private != "" {
+		lost = append(lost, fmt.Sprintf("recorded.private: %q is new, and what it lists is no longer asked after", plainWord(now.Private)))
+	}
+	return append(lost, replaced("recorded.shared", was.Shared, now.Shared)...)
+}
+
+// lostField is what now asks less of a page's speed: older data, or a form factor fewer. A row that names no form
+// factor asks for each of them.
+func lostField(was model.HeldRecorded, now *model.HeldRecorded) []string {
+	var lost []string
+	switch {
+	case was.DaysOld == 0:
+	case now.DaysOld == 0:
+		lost = append(lost, "recorded.days_old is gone")
+	case now.DaysOld > was.DaysOld:
+		lost = append(lost, fmt.Sprintf("recorded.days_old was %d and is %d", was.DaysOld, now.DaysOld))
+	}
+	if len(now.Factors) == 0 {
+		return lost
+	}
+	asked := was.Factors
+	if len(asked) == 0 {
+		asked = model.RecordedFactors()
+	}
+	for _, f := range asked {
+		if !slices.Contains(now.Factors, f) {
+			lost = append(lost, fmt.Sprintf("recorded.factors: %q is gone", plainWord(f)))
+		}
+	}
+	return lost
+}
+
+// lostCap is a highest number that now is gone or higher.
+func lostCap(k string, was, now int64) []string {
+	switch {
+	case was == 0:
+		return nil
+	case now == 0:
+		return []string{k + " is gone"}
+	case now > was:
+		return []string{fmt.Sprintf("%s was %d and is %d", k, was, now)}
+	}
+	return nil
+}
+
+// lostBudgets is each request budget of was that now lacks or holds higher.
+func lostBudgets(was, now []model.RequestBudget) []string {
+	var lost []string
+	for _, w := range was {
+		k := fmt.Sprintf("recorded.request_budgets: %q in %s", plainWord(w.Page), plainWord(w.Span))
+		at := slices.IndexFunc(now, func(n model.RequestBudget) bool { return n.Page == w.Page && n.Span == w.Span })
+		if at < 0 {
+			lost = append(lost, k+" is gone")
+			continue
+		}
+		lost = append(lost, lostCap(k, w.Requests, now[at].Requests)...)
+	}
+	return lost
 }
 
 // lostNumbers is each number of was that now lacks or holds lower.

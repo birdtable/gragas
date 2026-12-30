@@ -638,6 +638,7 @@ func (g *Git) caValues() ([]value, error) {
 // shellPath answers set, the path s names, walked as git is, when it
 // and the path it resolves to can each go in one pair of single quotes.
 func (g *Git) shellPath(ctx context.Context, s subject, set string) (string, error) {
+	s.at = g.cfg.SettingsFile
 	if unquotable(set) {
 		return "", s.refused(s.setting + " is " + strconv.Quote(set) + ", which holds a single quote or a control character, and git hands it to its shell")
 	}

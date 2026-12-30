@@ -86,10 +86,11 @@ type Cache struct {
 	// the program are not the caller's to give: the store puts them in each
 	// copy's name.
 	Version string
-	// Threshold is the number of rows handed in at which a copy starts: the
-	// lines of the files that are not blank. Below it a Load writes its own
-	// private file and keeps no copy. The caller sets it.
-	Threshold int
+	// Threshold answers, for one Load and the files it is handed, the number
+	// of rows at which a copy starts: the lines of the files that are not
+	// blank. Below it a Load writes its own private file and keeps no copy.
+	// The caller sets it.
+	Threshold func(ctx context.Context, files []model.StoreFile) int
 	// QueryTime is the time each query and the opening of a file may take, in
 	// place of maxTime. The wiring leaves it zero, which is maxTime: it is for
 	// a test of the program that is not about time.
@@ -117,8 +118,8 @@ type Cache struct {
 	reading func(dir string)
 }
 
-// WithCache is New with the speed copy: a Load handed at least c.Threshold
-// rows opens c's copy of what it is handed, built first when it is missing
+// WithCache is New with the speed copy: a Load handed at least the
+// rows c.Threshold answers opens c's copy of what it is handed, built first when it is missing
 // or damaged, and a Load handed fewer is New's. The cache keeps the 8 newest
 // copies (keptCopies), whichever rulebook or version they are of, and a build
 // removes the rest.

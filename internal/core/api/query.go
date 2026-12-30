@@ -40,6 +40,7 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts por
 	if err := refuseOpenRun(ctx, p, root); err != nil {
 		return model.QueryAnswer{}, err
 	}
+	ctx = askedCopy(ctx, p.Tree, root, "", q.Flags)
 	dir, tables, err := bookTables(p.Tree, root)
 	if err != nil {
 		return model.QueryAnswer{}, err
@@ -169,6 +170,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
+	ctx = askedCopy(ctx, p.Tree, l.Root, l.Folder, q.Flags)
 	here, err := hereOf(p.Tree, l.Root, start)
 	if err != nil {
 		return model.QueryAnswer{}, err

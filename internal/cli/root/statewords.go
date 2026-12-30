@@ -23,9 +23,19 @@ func helpVar() string {
 
 // stateVarHelp is helpVar padded to the help's column, ready for the words
 // after it.
-func stateVarHelp() string {
+func stateVarHelp() string { return stateColumn(helpVar()) }
+
+// HelpStateRow is the start of the root help's row for the state folder, as it
+// is written here and as it would be written for the variable named: a golden
+// holds one system's name, and its generator puts that name back.
+func HelpStateRow(named string) (here, there string) {
+	const words = "where --apply"
+	return stateVarHelp() + words, stateColumn(named) + words
+}
+
+// stateColumn is v padded to the help's column.
+func stateColumn(v string) string {
 	const col = 19
-	v := helpVar()
 	if len(v) >= col {
 		return v + " "
 	}

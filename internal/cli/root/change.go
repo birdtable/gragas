@@ -98,7 +98,7 @@ func (s *session) holdAsked(lines []model.WiringLine, ci model.ProjectWiring, mo
 // name no git: programs.git, or GRAGAS_GIT over it, is where the path to it
 // comes from.
 func (s *session) noGit() int {
-	return s.end(ending{word: model.NotReady, what: "this needs git to name who made the change, and the settings name none: set programs.git to git's absolute path, or GRAGAS_GIT (docs/settings.md)", next: "gragas help"})
+	return s.end(ending{word: model.NotReady, what: "this needs git to name who made the change, and the settings name none: " + model.NameGit(s.p.Config.SettingsFile), next: "gragas help"})
 }
 
 // applyGiven is whether the command was given --apply.

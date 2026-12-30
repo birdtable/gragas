@@ -63,6 +63,9 @@ type Config struct {
 	// Git is the absolute path the settings file gives programs.git, "" when
 	// it names none.
 	Git string
+	// SettingsFile is the settings file's path on this machine, which a fix
+	// that names a setting gives; "" when not known.
+	SettingsFile string
 	// Releases is the releases cache, an absolute folder, which Fetch fetches
 	// into; "" when there is none.
 	Releases string

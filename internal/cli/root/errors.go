@@ -6,6 +6,7 @@ package root
 
 import (
 	"errors"
+	"github.com/birdtable/gragas/internal/model"
 	"io"
 	"slices"
 	"strconv"
@@ -130,31 +131,9 @@ func nearestFlag(c *cobra.Command, bad string) string {
 	c.InheritedFlags().VisitAll(func(f *pflag.Flag) { names = append(names, f.Name) })
 	best, bestD := "", 3
 	for _, n := range names {
-		if d := distance(bad, n); d < bestD {
+		if d := model.EditDistance(bad, n); d < bestD {
 			best, bestD = n, d
 		}
 	}
 	return best
-}
-
-// distance is the Levenshtein distance between a and b.
-func distance(a, b string) int {
-	ar, br := []rune(a), []rune(b)
-	prev := make([]int, len(br)+1)
-	for j := range prev {
-		prev[j] = j
-	}
-	for i := 1; i <= len(ar); i++ {
-		cur := make([]int, len(br)+1)
-		cur[0] = i
-		for j := 1; j <= len(br); j++ {
-			cost := 1
-			if ar[i-1] == br[j-1] {
-				cost = 0
-			}
-			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
-		}
-		prev = cur
-	}
-	return prev[len(br)]
 }

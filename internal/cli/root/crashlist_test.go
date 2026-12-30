@@ -3,6 +3,7 @@ package root
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -44,15 +45,17 @@ func crashList(t *testing.T) []crashRow {
 }
 
 // crashListProblems is what is wrong with the list, held to the families of
-// the tree that write and to the crash journey's source: a writer with no
-// row or with two, a row of no writer of the tree, a workload whose command
-// line is not its family's, and a scripted row whose test the source does
-// not define.
-func crashListProblems(rows []crashRow, writers []string, journeys string) []string {
+// the tree that write and to the source of the crash tests, sources by path
+// under internal: a writer with no row, a row of no writer of the tree, a
+// workload whose command line is not its family's, and a scripted row of a
+// command no scripted test covers, or whose test its source does not define. A
+// family has a row for each write path it has, and coversProblems holds each
+// command to one row.
+func crashListProblems(rows []crashRow, writers []string, sources map[string]string) []string {
 	var out []string
-	seen := map[string]int{}
+	seen := map[string]bool{}
 	for _, r := range rows {
-		seen[r.Command]++
+		seen[r.Command] = true
 		kinds := 0
 		for _, set := range []bool{r.Args != nil, r.Scripted != "", r.Outside != ""} {
 			if set {
@@ -64,29 +67,28 @@ func crashListProblems(rows []crashRow, writers []string, journeys string) []str
 			out = append(out, fmt.Sprintf("the row of %s is %d kinds, not one of a workload, a scripted test or outside", r.Command, kinds))
 		case r.Outside != "" && !slices.Contains(outsideWriters(), r.Command):
 			out = append(out, fmt.Sprintf("%s is put outside the write path, which only %v are: a command of the write path is killed", r.Command, outsideWriters()))
-		case r.Scripted != "" && !slices.Contains(scriptedWriters(), r.Command):
-			out = append(out, fmt.Sprintf("%s is covered by a scripted test, which only %v is: it is killed as itself", r.Command, scriptedWriters()))
+		case r.Scripted != "" && !scriptedAlone(r.Covers):
+			out = append(out, fmt.Sprintf("the row of %s covers %v by a scripted test, which only %v are: it is killed as itself", r.Command, r.Covers, slices.Sorted(maps.Keys(scriptedCommands()))))
 		case !slices.Contains(writers, r.Command):
 			out = append(out, fmt.Sprintf("the crash list names %s, which is no command of the tree that writes", r.Command))
 		case r.Args != nil && r.Args[0] != r.Command:
 			out = append(out, fmt.Sprintf("the workload of %s runs %q, another command", r.Command, strings.Join(r.Args, " ")))
-		case r.Scripted != "" && !strings.Contains(journeys, "func "+r.Scripted+"(t *testing.T)"):
-			out = append(out, fmt.Sprintf("%s is covered by %s, which the crash journey does not define", r.Command, r.Scripted))
-		case r.Torn != "" && !strings.Contains(journeys, "func "+r.Torn+"(t *testing.T)"):
-			out = append(out, fmt.Sprintf("%s cuts its appends in %s, which the crash journey does not define", r.Command, r.Torn))
+		case r.Scripted != "" && !defines(sources[scriptedCommands()[r.Covers[0]]], r.Scripted):
+			out = append(out, fmt.Sprintf("%s is covered by %s, which %s does not define", r.Covers[0], r.Scripted, scriptedCommands()[r.Covers[0]]))
+		case r.Torn != "" && !defines(sources[crashJourney], r.Torn):
+			out = append(out, fmt.Sprintf("%s cuts its appends in %s, which %s does not define", r.Command, r.Torn, crashJourney))
 		}
 	}
 	for _, w := range writers {
-		switch seen[w] {
-		case 0:
+		if !seen[w] {
 			out = append(out, fmt.Sprintf("%s writes and the crash list has no row for it: give it a workload, or an outside row that says in words what moves it onto the write path", w))
-		case 1:
-		default:
-			out = append(out, fmt.Sprintf("the crash list has %d rows for %s", seen[w], w))
 		}
 	}
 	return out
 }
+
+// defines is whether the test source src has the test named name.
+func defines(src, name string) bool { return strings.Contains(src, "func "+name+"(t *testing.T)") }
 
 // annotatedWriters are the families of the tree with a command that carries
 // the writes annotation, the code's own mark of a command that writes
@@ -144,9 +146,9 @@ func writersDisagree(annotated, registry []string) []string {
 
 // TestEveryWritingCommandIsOnTheCrashList holds gate/crash.json to the
 // registry both ways (store.recovery.2): every command of the
-// tree that writes has one row of one kind, every row is such a command, and
-// only the commands outside the write path today, and journal, are not
-// killed as themselves. The plants are a writer the list leaves out, a row of
+// tree that writes has a row of one kind, every row is such a command, and
+// only the commands outside the write path today, journal recover and plugin
+// approve are not killed as themselves. The plants are a writer the list leaves out, a row of
 // a command that writes nothing, a workload put outside or made scripted, a
 // row of no kind, a workload of another command and a scripted row whose test
 // is gone. Risk: a writing command that enters the tree and is never killed
@@ -157,14 +159,18 @@ func TestEveryWritingCommandIsOnTheCrashList(t *testing.T) {
 	if bad := writersDisagree(writers, registryWriters()); len(bad) > 0 {
 		t.Errorf("the writes annotation and the registry disagree:\n%s", strings.Join(bad, "\n"))
 	}
-	src, err := os.ReadFile(filepath.Join("..", "..", "journeys", "crash_test.go"))
-	if err != nil {
-		t.Fatal(err)
+	sources := map[string]string{}
+	for _, name := range slices.Sorted(maps.Values(scriptedCommands())) {
+		src, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(name)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sources[name] = string(src)
 	}
 	if len(writers) < 5 {
 		t.Fatalf("the registry names %d writing commands in the tree, %v: the coverage reads nothing", len(writers), writers)
 	}
-	if bad := crashListProblems(rows, writers, string(src)); len(bad) > 0 {
+	if bad := crashListProblems(rows, writers, sources); len(bad) > 0 {
 		t.Errorf("gate/crash.json does not hold:\n%s", strings.Join(bad, "\n"))
 	}
 	plants := []struct {
@@ -175,16 +181,20 @@ func TestEveryWritingCommandIsOnTheCrashList(t *testing.T) {
 		{"a writer the list leaves out", rows[1:], rows[0].Command + " writes and the crash list has no row for it"},
 		{"a row of a command that writes nothing", append(slices.Clone(rows), crashRow{Command: "version", Args: []string{"version"}}), "the crash list names version, which is no command of the tree that writes"},
 		{"a workload of another command", append([]crashRow{{Command: rows[0].Command, Args: []string{"version", "--apply"}}}, rows[1:]...), "the workload of " + rows[0].Command + " runs \"version --apply\""},
-		{"a scripted row whose test is gone", append(slices.Clone(rows), crashRow{Command: "journal", Scripted: "TestACrashThatIsGone"}), "TestACrashThatIsGone, which the crash journey does not define"},
-		{"a torn test that is gone", append(slices.DeleteFunc(slices.Clone(rows), func(r crashRow) bool { return r.Command == "journal" }), crashRow{Command: "journal", Scripted: "TestACrashInsideTheRollBackIsRolledBackAgain", Torn: "TestACrashTornAndGone"}), "journal cuts its appends in TestACrashTornAndGone, which the crash journey does not define"},
+		{"a scripted row whose test is gone", append(slices.Clone(rows), crashRow{Command: "journal", Covers: []string{"journal recover"}, Scripted: "TestACrashThatIsGone"}), "TestACrashThatIsGone, which journeys/crash_test.go does not define"},
+		{"a torn test that is gone", append(slices.DeleteFunc(slices.Clone(rows), func(r crashRow) bool { return r.Command == "journal" }), crashRow{Command: "journal", Covers: []string{"journal recover"}, Scripted: "TestACrashInsideTheRollBackIsRolledBackAgain", Torn: "TestACrashTornAndGone"}), "journal cuts its appends in TestACrashTornAndGone, which journeys/crash_test.go does not define"},
+		{"an approve held by another file's test", append(slices.Clone(rows), crashRow{Command: "plugin", Covers: []string{"plugin approve"}, Scripted: "TestACrashInsideTheRollBackIsRolledBackAgain"}), "TestACrashInsideTheRollBackIsRolledBackAgain, which host/fs/approvals_crash_test.go does not define"},
+		{"a command of plugin put outside", append(slices.Clone(rows), crashRow{Command: "plugin", Covers: []string{"plugin add"}, Outside: "planted"}), "plugin is put outside the write path"},
+		{"a command beside approve made scripted", append(slices.Clone(rows), crashRow{Command: "plugin", Covers: []string{"plugin approve", "plugin record"}, Scripted: "TestACrashOfAnApproveLeavesTheOldRecordOrTheNew"}), "the row of plugin covers [plugin approve plugin record] by a scripted test"},
+		{"a scripted row that covers nothing", append(slices.Clone(rows), crashRow{Command: "journal", Scripted: "TestACrashInsideTheRollBackIsRolledBackAgain"}), "the row of journal covers [] by a scripted test"},
 		{"a workload put outside", append([]crashRow{{Command: "rule", Outside: "planted"}}, slices.DeleteFunc(slices.Clone(rows), func(r crashRow) bool { return r.Command == "rule" })...), "rule is put outside the write path"},
-		{"a workload made scripted", append([]crashRow{{Command: "rule", Scripted: "TestACrashInsideTheRollBackIsRolledBackAgain"}}, slices.DeleteFunc(slices.Clone(rows), func(r crashRow) bool { return r.Command == "rule" })...), "rule is covered by a scripted test"},
+		{"a workload made scripted", append([]crashRow{{Command: "rule", Covers: []string{"rule new"}, Scripted: "TestACrashInsideTheRollBackIsRolledBackAgain"}}, slices.DeleteFunc(slices.Clone(rows), func(r crashRow) bool { return r.Command == "rule" })...), "the row of rule covers [rule new] by a scripted test"},
 		{"a row of no kind", append([]crashRow{{Command: "rule"}}, slices.DeleteFunc(slices.Clone(rows), func(r crashRow) bool { return r.Command == "rule" })...), "the row of rule is 0 kinds"},
 	}
 	for _, p := range plants {
 		t.Run(p.claim, func(t *testing.T) {
 			t.Parallel()
-			got := strings.Join(crashListProblems(p.rows, writers, string(src)), "\n")
+			got := strings.Join(crashListProblems(p.rows, writers, sources), "\n")
 			if !strings.Contains(got, p.want) {
 				t.Errorf("the plant gave %q, want it to say %q", got, p.want)
 			}
@@ -194,9 +204,7 @@ func TestEveryWritingCommandIsOnTheCrashList(t *testing.T) {
 
 // outsideWriters are the commands that write outside the journalled write
 // path today: a row may put no other outside it, so a writer
-// cannot leave the kills by an edit of the list alone. plugin is approve, which
-// records an approval in the machine's trust record, outside every root and
-// whole under its own lock. fetch writes only the releases cache, outside
+// cannot leave the kills by an edit of the list alone. fetch writes only the releases cache, outside
 // every root, placing a copy by one rename and holding it to its content hash.
 // release writes the release folder outside every root, file by file under
 // the releases folder's lock, and sums it against the plan. bind writes through
@@ -204,12 +212,26 @@ func TestEveryWritingCommandIsOnTheCrashList(t *testing.T) {
 // seeds yet. check writes two files of the project, each replaced whole, in a
 // run that is not recorded.
 func outsideWriters() []string {
-	return []string{"bind", "cache", "check", "contract", "fetch", "plugin", "release"}
+	return []string{"bind", "cache", "check", "contract", "fetch", "release"}
 }
 
-// scriptedWriters are the commands a scripted crash test covers: journal
-// recover is the roll-back the scripted kill inside the roll-back exercises.
-func scriptedWriters() []string { return []string{"journal"} }
+// crashJourney is the source of the scripted crash tests of the write path.
+const crashJourney = "journeys/crash_test.go"
+
+// scriptedCommands are the commands a scripted crash test covers, each with the
+// source of its test under internal: journal recover is the roll-back the
+// scripted kill inside the roll-back exercises, and plugin approve writes the
+// machine's trust record, outside every root and its journal, whole by one
+// rename. A row of another command of either's family is killed as itself.
+func scriptedCommands() map[string]string {
+	return map[string]string{"journal recover": crashJourney, "plugin approve": "host/fs/approvals_crash_test.go"}
+}
+
+// scriptedAlone is whether covers names one or more commands and each is one a
+// scripted crash test covers.
+func scriptedAlone(covers []string) bool {
+	return len(covers) > 0 && !slices.ContainsFunc(covers, func(c string) bool { return scriptedCommands()[c] == "" })
+}
 
 // TestTheWritersComeFromTheAnnotation (on): a family
 // writes when any command of it carries the writes annotation, whatever its

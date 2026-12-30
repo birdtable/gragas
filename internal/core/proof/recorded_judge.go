@@ -1,10 +1,17 @@
 package proof
 
-import "slices"
+import (
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/model"
+)
 
 // RecordFacts is what the project says about itself, as plain values. The caller fills them; no judge opens a file,
 // asks git or reads a setting.
 type RecordFacts struct {
+	// Tree is HEAD's, which HoldRecorded gives; empty in an example.
+	Tree string
 	// Floors is the lowest version of an engine the project allows, by the engine's label.
 	Floors map[string]int64
 	// Minimums is the least count a store's fixture holds, by the store's label.
@@ -21,7 +28,39 @@ type RecordFacts struct {
 	Folder string
 	// Systems is what a judge of a run's steps knows of the system the run was made on. No row of the project says it.
 	Systems *RunSystems
+	// LongestWaitMillis is the longest a client may wait before it connects again; 0 where the project names none.
+	LongestWaitMillis int64
+	// RequestBudgets is the most requests each page may send; empty where the project names none.
+	RequestBudgets []model.RequestBudget
+	// Design is the project's list of the design's parts; nil where it names none.
+	Design *RecordedFile
+	// Source, DaysOld and Factors are what the project asks of the figures of a page's speed: whose they are, how old
+	// their data may be, and for which form factors.
+	Source  string
+	DaysOld int64
+	Factors []string
+	// Manifests is every manifest of the project, and Private the names no run asks a public host for, nil where the
+	// project has no such list. Shared is the modules the project shares with others, nil where it names none.
+	Manifests []RecordedManifest
+	// Forbidden is the packages the own build of one part may not link, nil where the project names none.
+	Forbidden *ModuleList
+	Private   *ModuleList
+	Shared    *ModuleList
+	// Files is each file of the project that the record names a digest of (Record.CitedPaths), counted from the files.
+	Files []RecordedFile
+	// TooLarge says that the files the record names have over MaxCitedTotal bytes together, so that none was read.
+	TooLarge bool
+	// Neighbours is the name each manifest of the repository outside the project gives itself.
+	Neighbours []OwnName
+	// LeftOut is how many manifests are in neither list, for the folder they lie under.
+	LeftOut int64
 }
+
+// MaxCitedTotal is the most bytes the files a record names have together.
+const MaxCitedTotal = 64 << 20
+
+// CitedTooLarge is whether files of sum bytes together are over MaxCitedTotal.
+func CitedTooLarge(sum int64) bool { return sum > MaxCitedTotal }
 
 // RecordedFile is a tracked file of the project. Digest is written as the record writes one, "sha256:<hex>".
 type RecordedFile struct{ Path, Digest string }
@@ -79,7 +118,7 @@ type RecordedJudge struct {
 
 // RecordedJudges is every judge there is, a closed list.
 func RecordedJudges() []RecordedJudge {
-	all := []RecordedJudge{
+	all := append([]RecordedJudge{
 		{"schema", []string{"empty", "migration", "replayed", "query"}, judgeSchema},
 		{"atomic-write", []string{"contents", "crash", "failure", "race"}, judgeAtomicWrite},
 		{"open-place", []string{"open"}, judgeOpenPlace},
@@ -111,7 +150,20 @@ func RecordedJudges() []RecordedJudge {
 		{"version-agrees", []string{commandItem}, judgeVersionAgrees},
 		{"drawn-line", []string{commandItem}, judgeDrawnLine},
 		{"json-object", []string{commandItem}, judgeJSONObject},
-	}
+	}, browserJudges()...)
+	all = append(all, supplyJudges()...)
+	all = append(all, selectJudges()...)
+	all = append(all, contractJudges()...)
+	all = append(all, mustJudges()...)
+	all = append(all, liveJudges()...)
+	all = append(all, daemonJudges()...)
+	all = append(all, shownJudges()...)
+	all = append(all, faultJudges()...)
+	all = append(all, answerJudges()...)
+	all = append(all, plantedJudges()...)
+	all = append(all, refusedJudges()...)
+	all = append(all, landJudges()...)
+	all = append(all, slices.Concat(workJudges(), provenJudges(), landedJudges())...)
 	for _, j := range stepJudges() {
 		all = append(all, RecordedJudge{Name: j.name})
 	}
@@ -126,9 +178,11 @@ func JudgeRecorded(judge string, r *Record, facts RecordFacts) (RecordVerdict, b
 		return RecordVerdict{}, false
 	}
 	b := &bench{record: r, facts: facts, verdict: RecordVerdict{Answer: RecordNothingFound}}
-	switch {
-	case r.Kind != "test":
-		b.say(RecordPart{Answer: RecordNotChecked, Why: "a record of another kind than test is not judged", Line: 1})
+	switch kinds := kindsRead(judge); {
+	case !slices.Contains(kinds, r.Kind):
+		b.say(RecordPart{
+			Answer: RecordNotChecked, Why: "a record of another kind than " + strings.Join(kinds, " or ") + " is not judged", Line: 1,
+		})
 	case r.Result != "pass":
 		b.say(RecordPart{Answer: RecordRefused, Why: "the run does not call itself passed", Line: 1})
 	default:

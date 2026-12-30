@@ -29,26 +29,32 @@ func TestATrialEntryAtWarningIsNotWeaker(t *testing.T) {
 		bound  model.Severity // "" is error
 		entry  plugin.Entry
 		weaker bool
+		apart  bool // the second rule binds the key at another target
 	}{
-		{"on trial at warning", trial, "", as(plugin.SeverityWarning), false},
-		{"on trial, off", trial, "", off, true},
-		{"on trial below warning", trial, "", as(plugin.SeverityInfo), true},
-		{"an active rule holds it too", both, "", as(plugin.SeverityWarning), true},
-		{"active at warning", active, "", as(plugin.SeverityWarning), true},
-		{"on trial at error", trial, "", as(plugin.SeverityError), false},
-		{"on trial, bound at info, at info", trial, model.SeverityInfo, as(plugin.SeverityInfo), false},
-		{"on trial, bound at info, off", trial, model.SeverityInfo, off, true},
-		{"on trial, the tool has no severity", trial, "", plugin.Entry{Key: key, On: true}, false},
+		{"on trial at warning", trial, "", as(plugin.SeverityWarning), false, false},
+		{"on trial, off", trial, "", off, true, false},
+		{"on trial below warning", trial, "", as(plugin.SeverityInfo), true, false},
+		{"an active rule holds it too", both, "", as(plugin.SeverityWarning), true, false},
+		{"an active rule holds the key at another target", both, "", as(plugin.SeverityWarning), false, true},
+		{"active at warning", active, "", as(plugin.SeverityWarning), true, false},
+		{"on trial at error", trial, "", as(plugin.SeverityError), false, false},
+		{"on trial, bound at info, at info", trial, model.SeverityInfo, as(plugin.SeverityInfo), false, false},
+		{"on trial, bound at info, off", trial, model.SeverityInfo, off, true, false},
+		{"on trial, the tool has no severity", trial, "", plugin.Entry{Key: key, On: true}, false, false},
 	} {
 		var book model.Book
 		var idx project.Index
 		bound := cmp.Or(c.bound, model.SeverityError)
 		for i, status := range c.rules {
 			id := []string{"a", "b"}[i]
-			bd := model.Binding{Tool: tool, Target: "typescript", Key: key, Severity: bound}
+			target := model.TargetType("typescript")
+			if c.apart && i > 0 {
+				target = "javascript"
+			}
+			bd := model.Binding{Tool: tool, Target: target, Key: key, Severity: bound}
 			book.Rules = append(book.Rules, model.Rule{ID: model.RuleID(id), Status: status, Bindings: []model.Binding{bd}})
 			idx.Rows = append(idx.Rows, project.IndexRow{ID: id, Standing: string(status)})
-			idx.Preset = append(idx.Preset, project.IndexBinding{Rule: id, Tool: tool, Target: "typescript", Key: key, Severity: string(bound)})
+			idx.Preset = append(idx.Preset, project.IndexBinding{Rule: id, Tool: tool, Target: string(target), Key: key, Severity: string(bound)})
 		}
 		show := func(s string) string { return s }
 		judge, done := against(t.Context(), book, AuditPlugins{}, show, everyRule)

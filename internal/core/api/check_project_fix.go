@@ -34,15 +34,19 @@ const addRow = "add to the exemptions list of " + project.ExemptionsFile
 func toolFix(kind string, f audit.Finding) string {
 	add := addRow + " (create it as {\"exemptions\": [<the row>]} if the project has none) the row "
 	switch {
+	case f.Unheld() != "":
+		return placeAgain
 	case f.Absent():
 		fix := absentFix(kind, f.File) + ", or " + add + exemptionRow(f.Rule, "")
 		if f.OfOneRule() {
 			return fix
 		}
 		return fix + ", and one like it for each other rule the project does not take"
+	case leftFiles(f):
+		return "add those files to what " + f.File + " includes, or " + addRow + " a row for each of those rules"
 	case f.Key == "":
 		// several rules off for the same paths: audit folds them into one
-		return "take those paths out of what " + f.Tool + " is told to ignore or turn off in " + f.File + ", or " + addRow + " a row for each of those rules"
+		return "take those paths out of what " + f.Tool + " is told to ignore or turn off in " + f.File + ", or " + addRow + " a row for each of those rules, its path the folder left out where one is"
 	case kind == audit.KindOSFiles:
 		return "reach what differs between systems through go-proc or go-files in each Go file the finding names, or " + add + exemptionRow(f.Rule, "<the file or folder>")
 	case kind == kindRuleFiles:

@@ -41,8 +41,10 @@ const crashListFile = "gate/crash.json"
 // after-record.
 const minPoints = 4
 
-// A workload is one row of the crash list that is crash-injected.
+// A workload is one row of the crash list that is crash-injected. Name is what
+// its subtest and its golden are called (named).
 type workload struct {
+	Name    string   `json:"-"`
 	Command string   `json:"command"`
 	Seed    string   `json:"seed"`
 	Args    []string `json:"args"`
@@ -72,7 +74,7 @@ func workloads(t *testing.T) []workload {
 	if len(out) == 0 {
 		t.Fatalf("%s holds no workload, so no command is killed", crashListFile)
 	}
-	return out
+	return named(out)
 }
 
 // A commandRoot is one run's folders: the root the command works in, its
@@ -89,6 +91,9 @@ type commandRoot struct {
 	// releases is the folder, from the root, the child reads every rulebook
 	// source from (gragas-crash run -releases), "" for none.
 	releases string
+	// folder is a folder of the root the command writes as a root of its own,
+	// with a journal of its own, "" for none: the author's, for plugin record.
+	folder string
 	// judged is whether the last recovery's check found a run in the
 	// journal to judge.
 	judged bool
@@ -114,7 +119,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		dir = historyRepo(t, "")
 	case "unwritten":
 		dir = boundRepo(t)
-	case "proved":
+	case "proved", "bundled", "installed", "recorded":
 		dir = promoteRepo(t)
 	case "project":
 		// a project that pins the check journeys' book from a folder, with
@@ -136,6 +141,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	if w.Seed == "behind" {
 		root.releases = "../releases"
 	}
+	root.seedPlugin(t, w)
 	if w.Seed == "tables" {
 		if r := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--part", "go", "--apply")...); r.code != 0 {
 			t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
@@ -453,6 +459,9 @@ func (r *commandRoot) hasJournal(t *testing.T) bool {
 // test.
 func (r *commandRoot) runs(t *testing.T) []listedRun {
 	t.Helper()
+	if r.folder != "" {
+		return append(r.whole().runs(t), r.inFolder().runs(t)...)
+	}
 	res := r.runTo(t, nil, "journal", "list", "--json")
 	var l struct {
 		Runs []listedRun `json:"runs"`
@@ -599,7 +608,7 @@ func TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter(t *testing.T) {
 	seed, count := crashSettings(t)
 	all := count > shortPoints
 	for _, w := range workloads(t) {
-		t.Run(w.Command, func(t *testing.T) {
+		t.Run(w.Name, func(t *testing.T) {
 			t.Parallel()
 			whole := runWhole(t, w)
 			at := killPoints(seed, whole.stages, w.Points, all)
@@ -674,7 +683,7 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 		// the child's journal is not where the root reads it: openRuns would read an empty folder
 		bad = append(bad, "killed "+stage+", no journal is under the root's state folder "+r.state)
 	}
-	held := r.openRuns(t)
+	held, in := r.openRuns(t), r.holding(t)
 	switch {
 	case stage == "before-intent" && len(held) != 0:
 		bad = append(bad, fmt.Sprintf("killed before the intent, the journal holds %v open", held))
@@ -688,14 +697,14 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 		open := openOf(r.runs(t))
 		r.readLeft = stage != "held" && readsRun(open)
 		t.Logf("%s: open at the kill: %v, a read's: %t", stage, held, r.readLeft)
-		bad = append(bad, judgeReader(stage, open, r.runTo(t, nil, reader))...)
+		bad = append(bad, judgeReader(stage, open, in.runTo(t, nil, reader))...)
 	}
-	rec := r.runTo(t, nil, "journal", "recover", "--apply")
+	rec := in.runTo(t, nil, "journal", "recover", "--apply")
 	if rec.code != 0 {
 		bad = append(bad, fmt.Sprintf("journal recover --apply exited %d after the kill (a lock still held ends it busy)\n%s%s", rec.code, rec.stdout, rec.stderr))
 	}
 	if len(held) > 0 {
-		read := r.runTo(t, nil, reader)
+		read := in.runTo(t, nil, reader)
 		said := read.stdout + read.stderr
 		// a root put back before init or migrate holds no rulebook to read:
 		// the reader refuses (exit 5) saying so, and names no open run
@@ -822,7 +831,7 @@ func TestTheCommandCrashCheckerGoesRedOnItsPlants(t *testing.T) {
 func TestTheCrashGoldens(t *testing.T) {
 	t.Parallel()
 	for _, w := range workloads(t) {
-		t.Run(w.Command, func(t *testing.T) {
+		t.Run(w.Name, func(t *testing.T) {
 			t.Parallel()
 			whole := runWhole(t, w)
 			var b strings.Builder
@@ -854,7 +863,7 @@ func TestTheCrashGoldens(t *testing.T) {
 				}
 			}
 			fmt.Fprintf(&b, "--- boundaries\n%s\n", strings.Join(whole.stages, "\n"))
-			goldenShown(t, "crash-"+w.Command, b.String())
+			goldenShown(t, "crash-"+w.Name, b.String())
 		})
 	}
 }

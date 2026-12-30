@@ -180,8 +180,12 @@ func ownerPlace(o *model.BindingOwner) string {
 // main package."
 func exemptLine(rule, dir string, a project.Applied) string {
 	var why []string
-	if a.Kind != "" {
-		why = append(why, "kind "+a.Kind)
+	switch len(a.Kinds) {
+	case 0:
+	case 1:
+		why = append(why, "kind "+a.Kinds[0])
+	default:
+		why = append(why, "kinds "+strings.Join(a.Kinds, " and "))
 	}
 	where := dir
 	if where == "" {

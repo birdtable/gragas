@@ -28,6 +28,8 @@ func (s *session) Preset(_ context.Context, _ kit.Cmd, check bool) int {
 	return 0
 }
 
+func (s *session) WouldChange(context.Context, kit.Cmd) int { return 0 }
+
 func (s *session) Exit(int) error { return nil }
 
 func exec(t *testing.T, s *session, args ...string) error {

@@ -147,12 +147,12 @@ func (p Plan) fileRows(lead string, made model.Plan) []string {
 	return out
 }
 
-// filesOf is each file p writes or removes, the record last.
+// filesOf is each file p writes or removes, the records last.
 func filesOf(p model.Plan) []model.Target {
 	if p.Record == nil {
 		return p.Files
 	}
-	return slices.Concat(p.Files, []model.Target{*p.Record})
+	return slices.Concat(p.Files, p.Further, []model.Target{*p.Record})
 }
 
 // verbOf says what a target does to its file.

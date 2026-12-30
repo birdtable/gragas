@@ -30,6 +30,8 @@ type placeFill struct {
 	places    map[string]link.Place
 	waits     map[waitingBinding]bool
 	rows      []model.NotChecked
+	// read reads a config by the tool's plugin, nil where none is read.
+	read audit.Entries
 }
 
 // newPlaceFill holds what the pin names to the places of the book's release.
@@ -103,12 +105,17 @@ func standsFor(rule model.RuleID, bd model.Binding, tool string, bs []audit.Bind
 type releaseSide struct {
 	presets  map[string][]byte
 	unlisted map[string]string
+	// apart is filled where the release holds no one statement of an entry
+	// for every folder.
+	apart *apartSides
 }
 
 // complete merges the entries the places complete into the tool's release
 // preset, side's presets, so that the release's side of the comparison holds them. A
 // preset that cannot be completed is said in side's unlisted and not compared. A tool
-// that extends ships no file to merge into, and its presets are left.
+// that extends ships no file to merge into: the sides of what the release holds
+// apart are built from its files, and its rule file is then cut to the
+// project's rules where that reads the same (narrow), and else left.
 func (f *placeFill) complete(ctx context.Context, tree port.Tree, held release.Fetched, pl port.Plugin, bs []audit.Binding, side releaseSide) {
 	if f == nil {
 		return
@@ -121,6 +128,10 @@ func (f *placeFill) complete(ctx context.Context, tree port.Tree, held release.F
 		if placed {
 			f.unheldExtending(m.Tool, entries)
 		}
+		if err := f.extendingSides(ctx, tree, held, pl, side); err != nil {
+			f.uncompared(m, side.presets, side.unlisted, err)
+		}
+		f.narrow(ctx, tree, held, pl, bs, side)
 		return
 	}
 	if f.unchained != nil {
@@ -137,6 +148,15 @@ func (f *placeFill) complete(ctx context.Context, tree port.Tree, held release.F
 		return
 	}
 	f.tellOf(m.Tool, bs, done)
+	if side.apart != nil {
+		completed := func(es []link.Entry) (map[string][]byte, error) {
+			return completedPreset(ctx, tree, held, f.book, pl, es)
+		}
+		if err := side.apart.build(ctx, all, side.presets, completed); err != nil {
+			f.uncompared(m, side.presets, side.unlisted, err)
+			return
+		}
+	}
 	if len(done.Entries) == 0 {
 		return
 	}
@@ -163,43 +183,6 @@ func (f *placeFill) tell(rule model.RuleID, filled link.Filled) {
 	for _, place := range filled.Lets {
 		f.say(string(rule) + ": not held in " + strings.Join(f.places[place].Values, ", ") + ", by the pin's " + place)
 	}
-}
-
-// placesSaid are the sentences on the places of the rules that apply, as
-// their bindings' fills and the pin's places give them. No plugin is opened.
-func placesSaid(book model.Book, pinned map[string]any, groups []model.StatusGroup) []string {
-	applies := map[model.RuleID]bool{}
-	for _, g := range groups {
-		for _, r := range g.Rules {
-			applies[r.ID] = true
-		}
-	}
-	return placesOfRules(book, pinned, applies)
-}
-
-// placesOfRules are placesSaid's sentences for the rules of applies.
-func placesOfRules(book model.Book, pinned map[string]any, applies map[model.RuleID]bool) []string {
-	f, err := newPlaceFill(book, pinned)
-	if err != nil {
-		return []string{"the places were not filled: " + err.Error()}
-	}
-	for _, rule := range book.Rules {
-		if !applies[rule.ID] {
-			continue
-		}
-		f.filledFor(rule, func(_ model.Binding, filled link.Filled, err error) {
-			if err != nil {
-				f.say(string(rule.ID) + ": " + err.Error())
-				return
-			}
-			f.tell(rule.ID, filled)
-		})
-	}
-	out := make([]string, len(f.rows))
-	for i, row := range f.rows {
-		out[i] = row.Msg
-	}
-	return out
 }
 
 // filledFor calls each for every binding of rule that has a place, as the pin's
@@ -249,14 +232,10 @@ func (f *placeFill) say(msg string) {
 	}
 }
 
-func (f *placeFill) onTrial(id model.RuleID) bool {
-	return slices.ContainsFunc(f.book.Rules, func(r model.Rule) bool { return r.ID == id && r.Status == model.Trial })
-}
-
 // uncompared takes every preset of the tool out of the comparison, with why.
 func (f *placeFill) uncompared(m plugin.Tool, presets map[string][]byte, unlisted map[string]string, err error) {
 	why := "the release's preset of " + m.Tool + " could not be completed with the project's places, so it is not compared: " + err.Error()
-	for _, name := range m.Place {
+	for _, name := range releaseNames(m) {
 		delete(presets, name)
 		unlisted[name] = why
 	}

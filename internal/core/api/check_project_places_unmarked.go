@@ -14,7 +14,7 @@ import (
 
 // unmarked is one finding for each binding of an active must rule that waits
 // where a project names no place, and says nothing of what shows that a project
-// has what it is about. A book whose places cannot be read gives none:
+// has what it is about. A book whose places cannot be read gives only those of unreadMarks:
 // checkFills says why.
 func unmarked(book model.Book) []model.Finding {
 	out := unreadMarks(book)

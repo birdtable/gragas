@@ -27,7 +27,7 @@ func presetBook(t *testing.T) *journalProcess {
 	files["presets/"+presetNamed+"/standin.conf"] = "x\u202e" + presetNamed + "\n"
 	j := initProcess(t, files)
 	j.sc.out.ReadTables(coreapi.LoadQueries())
-	j.sc.out.SeedSchemas("v3/rules.schema.json", "v3/rule.schema.json", "v3/block.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/defs.schema.json")
+	j.sc.out.SeedSchemas("v3/rule.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/defs.schema.json")
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends = presetNamed, true
 	j.sc.out.PluginsOf().Install(string(j.root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)

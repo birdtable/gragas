@@ -1,9 +1,11 @@
 package release
 
-// A release as a package (docs/spec.md S11): the two files gragas writes at a
-// release's root so that an installer takes the tag as it stands, and the
-// judge of the finished tree. A release an installer would change on its way
-// is refused, since its installed copy has another fingerprint.
+// A release as a package (docs/spec.md S11): the three files gragas writes at
+// a release's root and the judge of the finished tree. package.json and
+// .gitattributes let an installer take the tag as it stands, and go.mod keeps
+// the installed folders out of a Go project's own packages. A release an
+// installer would change on its way is refused, since its installed copy has
+// another fingerprint.
 
 import (
 	"errors"
@@ -27,6 +29,13 @@ const (
 	// Attributes is all AttributesFile holds: git changes no line end of any
 	// file, so a checkout has the bytes that were tagged.
 	Attributes = "* -text\n"
+	// GoModFile is the go.mod at a release's root: a folder that holds one is
+	// a module of its own, so "go list ./..." in a project that installed the
+	// release under node_modules does not go into it.
+	GoModFile = "go.mod"
+	// GoMod is all GoModFile holds, the same for every rulebook: a rulebook's
+	// name may be @scope/name, and no module path holds an "@".
+	GoMod = "module gragas.invalid/release\n"
 	// maxPackageName and maxPackageVersion are the bytes a package's name and
 	// its version may have.
 	maxPackageName, maxPackageVersion = 214, 256
@@ -74,8 +83,8 @@ func (p Package) keys() canon.Object {
 	}
 }
 
-// Files are the files a release holds to be a package: its package.json and
-// its .gitattributes.
+// Files are the files gragas writes at a release's root: its .gitattributes,
+// its go.mod and its package.json.
 func (p Package) Files() ([]model.File, error) {
 	if err := p.stateable(); err != nil {
 		return nil, err
@@ -84,7 +93,7 @@ func (p Package) Files() ([]model.File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("encode %s: %w", PackageFile, err)
 	}
-	return []model.File{{Path: AttributesFile, Data: []byte(Attributes)}, {Path: PackageFile, Data: data}}, nil
+	return []model.File{{Path: AttributesFile, Data: []byte(Attributes)}, {Path: GoModFile, Data: []byte(GoMod)}, {Path: PackageFile, Data: data}}, nil
 }
 
 // stateable refuses a name or a version no package has, and no licence.
@@ -103,8 +112,8 @@ func (p Package) stateable() error {
 
 // Holds judges the finished tree of the release p: paths are all its files, and
 // read answers one of them. It refuses a name an installer leaves out, a
-// .gitattributes that is not the one gragas writes, and a package.json that
-// is not p's.
+// .gitattributes or a go.mod that is not the one gragas writes, and a
+// package.json that is not p's.
 func (p Package) Holds(paths []string, read func(at string) ([]byte, error)) error {
 	if err := p.stateable(); err != nil {
 		return err
@@ -114,17 +123,19 @@ func (p Package) Holds(paths []string, read func(at string) ([]byte, error)) err
 			return err
 		}
 	}
-	for _, at := range []string{AttributesFile, PackageFile} {
+	for _, at := range []string{AttributesFile, GoModFile, PackageFile} {
 		if !slices.Contains(paths, at) {
 			return refuse(NotInstallable, "the release holds no %s at its root, which gragas release writes", at)
 		}
 	}
-	attributes, err := read(AttributesFile)
-	if err != nil {
-		return err
-	}
-	if string(attributes) != Attributes {
-		return refuse(NotInstallable, "the release's %s is not the one gragas release writes", AttributesFile)
+	for _, f := range [][2]string{{AttributesFile, Attributes}, {GoModFile, GoMod}} {
+		data, err := read(f[0])
+		if err != nil {
+			return err
+		}
+		if string(data) != f[1] {
+			return refuse(NotInstallable, "the release's %s is not the one gragas release writes", f[0])
+		}
 	}
 	data, err := read(PackageFile)
 	if err != nil {
@@ -134,7 +145,7 @@ func (p Package) Holds(paths []string, read func(at string) ([]byte, error)) err
 }
 
 // placed refuses the path of a file that an installer leaves out, or that
-// stands for one of the two files gragas writes at the root.
+// stands for one of the files gragas writes at the root.
 func placed(at string) error {
 	if name := leftOut(at); name != "" {
 		return refuse(NotInstallable, "the release holds %s, and an installer leaves out every %s, so an installed copy would not be the release", cut(at), name)
@@ -142,8 +153,10 @@ func placed(at string) error {
 	if strings.EqualFold(path.Base(at), AttributesFile) && at != AttributesFile {
 		return refuse(NotInstallable, "the release holds %s, and a release has the one %s at its root", cut(at), AttributesFile)
 	}
-	if strings.EqualFold(at, PackageFile) && at != PackageFile {
-		return refuse(NotInstallable, "the release holds %s beside the %s gragas release writes", cut(at), PackageFile)
+	for _, own := range []string{PackageFile, GoModFile} {
+		if strings.EqualFold(at, own) && at != own {
+			return refuse(NotInstallable, "the release holds %s beside the %s gragas release writes", cut(at), own)
+		}
 	}
 	return nil
 }

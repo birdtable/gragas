@@ -11,14 +11,14 @@ changelog
   base.errors.2: A new rule is on trial, and this release has no plugin for one
   of its tools.
   base.naming.1: A new rule is added.
-  base.naming.2: A new rule is added.
+  base.naming.2: A rule is added as retired and does not apply.
   base.targets.1: A new rule is added.
   base.targets.2: A new rule is added.
   go.errors.1: A new rule is added.
-  go.errors.2: A new rule is added.
+  go.errors.2: A new rule is proposed and does not apply yet.
   go.errors.3: A new rule is on trial, and this release has no plugin for one of
   its tools.
-  go.errs.1: A new rule is added.
+  go.errs.1: A rule is added as retired and does not apply.
   go.layout.1: A new rule is added.
   go.layout.2: A new rule is added.
   go.layout.3: A new rule is added.
@@ -75,7 +75,7 @@ owner inputs
 
 folder
   <repo>/out/1.2.0,
-  38 files
+  39 files
   the names check did not run: no names list was given; set the names-file key
   or GRAGAS_NAMES_FILE
 

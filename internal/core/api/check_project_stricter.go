@@ -44,3 +44,25 @@ func listRecorded(found []model.GateFinding, tool []audit.Finding, recorded map[
 		}
 	}
 }
+
+// goneSaidOnce puts the rules nothing holds, with a placed file gone, on the
+// finding that says the file is to be placed again, and takes their own finding
+// away. With no such finding, theirs stays.
+func goneSaidOnce(found []model.GateFinding, tool []audit.Finding, as func(audit.Finding) model.GateFinding) []model.GateFinding {
+	for _, f := range tool {
+		rules := f.Unheld()
+		if rules == "" {
+			continue
+		}
+		own := as(f)
+		at := slices.IndexFunc(found, func(g model.GateFinding) bool {
+			return g.Kind != own.Kind && g.File == own.File && g.Fix == placeAgain
+		})
+		if at < 0 {
+			continue
+		}
+		found[at].Msg += ", so " + rules
+		found = slices.DeleteFunc(found, func(g model.GateFinding) bool { return g.Kind == own.Kind && g.File == own.File && g.Msg == own.Msg })
+	}
+	return found
+}

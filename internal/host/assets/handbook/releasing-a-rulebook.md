@@ -50,6 +50,8 @@ For the next release, give `--previous` the folder of the last one; gragas compu
 
 A must that is weakened makes the release a major, and a check of it that is looser, or that gragas can't compare with the old one, is such a weakening. Where the rule is on trial in both releases, a check like that is a minor.
 
+What the release ships counts as a change too, also where no rule changed: a plugin, a guide or a checker's code. A guide or a checker's code that differs makes the release a patch at least. A plugin that moved to another version makes it the step its own number made, a new plugin a minor, one no longer shipped a major, and other contents under one version a patch. The plan and the changelog name each.
+
 A file under `presets/` that a plugin builds its preset from is compared with the last release's too. One that is new, has other contents or is no longer shipped makes the release a minor at least, and the changelog names it by its path. gragas can't tell which way such a file moved.
 
 ## What can stop you

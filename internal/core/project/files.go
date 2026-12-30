@@ -315,6 +315,9 @@ func ParseBaselines(file string, data []byte) (model.Baselines, error) {
 		}
 		c.str(what, "owner", b.Owner)
 		c.date(what, "zero_by", b.ZeroBy)
+		if b.Ticket != "" && !issue.MatchString(b.Ticket) {
+			c.fail(what, "ticket %s names no issue: write it owner/repo#N", plainWord(b.Ticket))
+		}
 		if b.ToolFile != "" {
 			c.path(what, "tool_file", b.ToolFile)
 		}

@@ -157,6 +157,9 @@ type Baseline struct {
 	Owner string `json:"owner"`
 	// ZeroBy is the day the count must reach zero, YYYY-MM-DD.
 	ZeroBy string `json:"zero_by"`
+	// Ticket is the issue the debt is followed on, owner/repo#N. "" in a
+	// record written before baselines named one.
+	Ticket string `json:"ticket,omitzero"`
 	// ToolFile is the tool's own baseline file, relative to the project root;
 	// with one, this record only points at it and counts. "" when the tool
 	// has none.

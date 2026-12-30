@@ -2,7 +2,6 @@ package coreapi
 
 import (
 	"context"
-	"errors"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -50,7 +49,9 @@ func recordedBinding(b model.Binding) bool {
 // recordedCheck holds a project's recorded runs to its rules. Every word of a run, or of the project's file, is said
 // through its names list and quoted.
 type recordedCheck struct {
-	at    recordedAt
+	at recordedAt
+	// files is HEAD's tree, for what a row asks.
+	files rowFiles
 	ask   ProjectAsk
 	names *format.Names
 	runs  []proof.OpenedRun
@@ -76,7 +77,7 @@ type recordedCheck struct {
 // recordedChecks adds to a check what the project's recorded runs show. Git is asked only where a run is there. A run
 // that is there and refused is a finding whether or not the project asks for it. The second answer is the rules a judge
 // could not compare all of.
-func recordedChecks(ctx context.Context, tree port.Tree, l project.Loaded, ask ProjectAsk, book recordedBook, out model.ProjectCheck) (model.ProjectCheck, []string) {
+func recordedChecks(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book recordedBook, out model.ProjectCheck) (model.ProjectCheck, []string) {
 	c := recordedCheck{ask: ask, names: book.names, systems: book.systems, file: checksFile(l, ask), folder: runsOf(l.Folder), out: out}
 	c.waived = func(rule string) (string, bool) { return checksWaiver(l, ask, rule) }
 	c.taken = func(rule string) string {
@@ -90,7 +91,7 @@ func recordedChecks(ctx context.Context, tree port.Tree, l project.Loaded, ask P
 	if l.Records.Checks != nil {
 		c.rows = l.Records.Checks.Checks
 	}
-	c.open(ctx, tree, l)
+	c.open(ctx, p, l)
 	c.unshown(book.seat)
 	for _, r := range c.rules {
 		c.rule(ctx, r)
@@ -109,10 +110,10 @@ type recordedBook struct {
 }
 
 // open reads the runs and what they are held to, and refuses each that is no run of this project.
-func (c *recordedCheck) open(ctx context.Context, tree port.Tree, l project.Loaded) {
-	root, err := tree.OpenIn(l.Root, l.Folder)
+func (c *recordedCheck) open(ctx context.Context, p port.Ports, l project.Loaded) {
+	root, err := p.Tree.OpenIn(l.Root, l.Folder)
 	if err == nil {
-		c.runs, err = proof.OpenRecordedRuns(tree, root)
+		c.runs, err = proof.OpenRecordedRuns(p.Tree, root)
 	}
 	if err != nil {
 		c.unread = "the recorded runs were not read"
@@ -137,7 +138,7 @@ func (c *recordedCheck) open(ctx context.Context, tree port.Tree, l project.Load
 		c.unread = "the recorded runs were refused"
 		c.refuseRun("", beside.why, beside.fix)
 	}
-	c.at = at
+	c.at, c.files = at, at.rowFiles(ctx, p.Dependencies, l)
 }
 
 // fitOf is how the run stands to the row, for a rule whose binding names judge.
@@ -205,7 +206,7 @@ func (c *recordedCheck) rule(ctx context.Context, r recordedRule) {
 		case !known:
 			c.notChecked(r, h, "", []string{"this gragas has no judge " + c.word(r.judge) + "; a newer gragas may have it"}, nil)
 		case len(extra) > 0:
-			c.refuseRow(r.id, "recorded."+extra[0]+" is not read for this rule: take it out of its row"+c.taken(r.id))
+			c.refuseHeld(r.id, !r.trial, "recorded."+extra[0]+" is not read for this rule: take it out of its row"+c.taken(r.id), recordedRow)
 		case shut != "":
 			c.notChecked(r, h, "", []string{shut}, nil)
 		case c.unread != "":
@@ -221,15 +222,25 @@ func (c *recordedCheck) rule(ctx context.Context, r recordedRule) {
 	}
 }
 
+// facts is what the project says for the rule's judge. Where the judge reads what git counts as changed, git is asked.
+func (c *recordedCheck) facts(ctx context.Context, r recordedRule, h model.HeldCheck) (proof.RecordFacts, error) {
+	var changed []string
+	if r.judge == "selection" {
+		var err error
+		if changed, err = c.at.changed(ctx); err != nil {
+			return proof.RecordFacts{}, err
+		}
+	}
+	out, err := c.files.facts(r.judge, h.Recorded)
+	out.Changed = changed
+	return out, err
+}
+
 // held judges every run of one row, and names each engine of the row that none of them shows.
 func (c *recordedCheck) held(ctx context.Context, r recordedRule, h model.HeldCheck, runs []proof.OpenedRun) {
-	facts, err := c.at.facts(ctx, r.judge, h.Recorded)
+	facts, err := c.facts(ctx, r, h)
 	if err != nil {
-		if at, ok := errors.AsType[*notCited](err); ok {
-			c.refuseRow(r.id, c.word(at.path)+", which its row in "+c.word(c.file)+" names, "+at.why)
-			return
-		}
-		c.notChecked(r, h, "", []string{"git gave no answer: " + c.text(err.Error())}, nil)
+		c.unfilled(r, h, err)
 		return
 	}
 	facts.Systems = c.systems
@@ -237,8 +248,13 @@ func (c *recordedCheck) held(ctx context.Context, r recordedRule, h model.HeldCh
 	beside := c.at.head.Changes + untrackedBeside(c.at.head, c.folder)
 	shown := map[string]bool{}
 	for _, run := range runs {
+		if facts.Files, facts.TooLarge, err = c.named(run.Record); err != nil {
+			c.notChecked(r, h, run.Name, []string{"git gave no answer: " + c.text(err.Error())}, nil)
+			continue
+		}
 		v := proof.HoldRecorded(run, proof.RecordedAsk{
 			Judge: r.judge, Words: words, Commit: c.at.head.Commit, Tree: c.at.head.Tree, Beside: &beside, InTree: c.at.inTree, Facts: facts,
+			Today: dateOf(c.ask.Today),
 		})
 		c.say(r, h, run.Name, v)
 		// a run that shows a fault of an engine ran on it all the same

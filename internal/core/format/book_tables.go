@@ -34,6 +34,7 @@ var ErrBadTables = errors.New("the rulebook's tables do not make a book")
 // The queries LoadTables asks, each in the order a book is built from it.
 const (
 	rulesQuery     = `SELECT rule_id, statement, strength, status, origin, replaced_by_rule_id, review_by, zero_by FROM rules ORDER BY rule_id`
+	filesQuery     = `SELECT rule_id, generate_subscripts(files, 1) AS n, unnest(files) AS file FROM rules ORDER BY rule_id, n`
 	reasoningQuery = `SELECT rule_id, definition, decision FROM rule_reasoning ORDER BY rule_id`
 	prosQuery      = `SELECT rule_id, generate_subscripts(pros, 1) AS n, unnest(pros) AS pro FROM rule_reasoning ORDER BY rule_id, n`
 	consQuery      = `SELECT rule_id, generate_subscripts(cons, 1) AS n, unnest(cons) AS con FROM rule_reasoning ORDER BY rule_id, n`
@@ -130,7 +131,7 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if err != nil {
 		return Loaded{}, err
 	}
-	for _, step := range []func(context.Context, port.Rulebook, *ruleIndex) error{readReasoning, readPros, readCons, readTags, readRelations, readSources, readPairs, readStanding, readScopes} {
+	for _, step := range []func(context.Context, port.Rulebook, *ruleIndex) error{readReasoning, readFiles, readPros, readCons, readTags, readRelations, readSources, readPairs, readStanding, readScopes} {
 		if err := step(ctx, rb, rules); err != nil {
 			return Loaded{}, err
 		}
@@ -429,6 +430,31 @@ func ScopedRules(ctx context.Context, rb port.Rulebook) ([]model.Rule, error) {
 		return nil, err
 	}
 	return x.list, nil
+}
+
+// readFiles adds each pattern of the files a rule is about, in the order its
+// line holds them; the n column only orders the rows.
+func readFiles(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
+	got, err := rb.Select(ctx, filesQuery)
+	if err != nil {
+		return fmt.Errorf("reading the rules' files: %w", err)
+	}
+	if want := []string{"rule_id", "n", "file"}; !slices.Equal(got.Columns, want) {
+		return fmt.Errorf("%w: the rules' files answered the columns %v, want %v", ErrBadTables, got.Columns, want)
+	}
+	for i, r := range got.Rows {
+		id, isID := r[0].(string)
+		file, isFile := r[2].(string)
+		if !isID || !isFile {
+			return fmt.Errorf("%w: the rules' files row %d holds %T and %T, want text", ErrBadTables, i+1, r[0], r[2])
+		}
+		rule, err := x.rule(id, "rules")
+		if err != nil {
+			return err
+		}
+		rule.Files = append(rule.Files, file)
+	}
+	return nil
 }
 
 func readReasoning(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {

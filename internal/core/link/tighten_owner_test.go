@@ -67,7 +67,7 @@ func TestAChildThatAddsAnOwnerTightensNothing(t *testing.T) {
 				t.Errorf("%s: fix %q", claim, f.Fix)
 			}
 		}
-		if why := ConflictRefusal(got.Conflicts[0], "v1.0.0").Why; !strings.Contains(why, "leave the owner out of the binding that tightens") || strings.Contains(why, "same owner") {
+		if why := ConflictRefusal(got.Conflicts[0]).Why; !strings.Contains(why, "leave the owner out of the binding that tightens") || strings.Contains(why, "same owner") {
 			t.Errorf("%s: refusal %q", claim, why)
 		}
 	}

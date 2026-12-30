@@ -1,8 +1,11 @@
 package journeys
 
 import (
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-proc/sandbox"
 )
 
 // TestAPersonWritesARuleBindsPromotesAndProvesIt: in a new rulebook, a source,
@@ -30,8 +33,16 @@ func TestAPersonWritesARuleBindsPromotesAndProvesIt(t *testing.T) {
 	addSettings(t, env["GRAGAS_CONFIG"], map[string]any{"sandbox": "netblock"})
 	installStandin(t, dir, env["GRAGAS_CONFIG"], proofBy{prog: "./internal/host/tool/testdata/standin/prog"}, do)
 	put(t, dir, map[string]string{"seed/bad.txt": "BAD\n", "seed/good.txt": "fine\n"})
-	must("bind", "go.errors.1", "standin", "no-bad", "--value", "true", "--rung", "0", "--run-point", "push",
-		"--bad", "seed/bad.txt", "--good", "seed/good.txt", "--pair-path", "src/x.txt", "--apply")
+	bind := []string{"bind", "go.errors.1", "standin", "no-bad", "--value", "true", "--rung", "0", "--run-point", "push",
+		"--bad", "seed/bad.txt", "--good", "seed/good.txt", "--pair-path", "src/x.txt", "--apply"}
+	if _, err := sandbox.Check(sandbox.Folders{}, ""); errors.Is(err, sandbox.ErrNoSystem) {
+		// a system with no network block runs no tool's program, so the flow ends here
+		if r := do(bind...); r.code == 0 || !strings.Contains(flat(r.stdout+r.stderr), "no network block") {
+			t.Errorf("bind with no block: exit %d, want refused for the block\n%s%s", r.code, r.stdout, r.stderr)
+		}
+		return
+	}
+	must(bind...)
 	must("rule", "promote", "go.errors.1", "--decision", "wrap", "--apply")
 	must("prove", "--apply")
 	must("validate")

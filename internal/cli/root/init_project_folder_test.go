@@ -9,21 +9,18 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// TestInitInAFolderWithoutPartsNamesTheRoot: in a folder below its
-// repository's root no part can be proposed, and --tags alone does not serve a
-// tool that needs a line. Risk: init sends somebody new to --tags and no
-// further.
-func TestInitInAFolderWithoutPartsNamesTheRoot(t *testing.T) {
+// TestInitInAFolderWithoutPartsAsksForThem: in a folder below its repository's
+// root init asks for --tags as it does at the root, and sets up with them.
+// Risk: it sends somebody new to the repository's root.
+func TestInitInAFolderWithoutPartsAsksForThem(t *testing.T) {
 	t.Parallel()
-	const says, next = "is not served yet where a tool needs a line in its config", "set gragas up at the repository's root: run gragas init at the repository's root"
 	for name, c := range map[string]struct {
-		dir    string
-		parts  []string
-		word   model.Word
-		code   int
-		folder bool
+		dir   string
+		parts []string
+		word  model.Word
+		code  int
 	}{
-		"in a folder":             {dir: "/w/repo/svc", word: model.NotReady, code: exit.NotReady, folder: true},
+		"in a folder":             {dir: "/w/repo/svc", word: model.Usage, code: exit.Usage},
 		"at the root":             {dir: "/w/repo", word: model.Usage, code: exit.Usage},
 		"in a folder, with parts": {dir: "/w/repo/svc", parts: []string{"--tags", "part:base"}, word: model.Done, code: exit.Done},
 	} {
@@ -43,8 +40,8 @@ func TestInitInAFolderWithoutPartsNamesTheRoot(t *testing.T) {
 			if code != c.code || j.sc.closing() != c.word || pinned != (c.word == model.Done) {
 				t.Fatalf("exit %d, word %q, pin written %v; want %d, %q\n%s", code, j.sc.closing(), pinned, c.code, c.word, said)
 			}
-			if got := strings.Contains(said, says) && strings.Contains(said, next); got != c.folder {
-				t.Errorf("the folder's sentences said: %v, want %v\n%s", got, c.folder, said)
+			if strings.Contains(said, "is not served yet") {
+				t.Errorf("init refuses the folder\n%s", said)
 			}
 		})
 	}

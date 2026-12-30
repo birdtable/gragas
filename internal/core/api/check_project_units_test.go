@@ -68,8 +68,7 @@ func TestCheckProjectReadsARulesKindsAgainstThePins(t *testing.T) {
 	}{
 		{"a kind the scope lacks is out of scope", []string{"service"}, 0, ""},
 		{"one shared kind holds", []string{"service", "cli"}, 1, ""},
-		{"a declared kind the rule exempts lifts it", []string{"cli", "library"}, 0,
-			"go.errors.4: exempt in the repository's root (kind library): It has no main package."},
+		{"a kind the rule exempts, beside one it needs, lifts nothing", []string{"cli", "library"}, 1, ""},
 	}
 	for _, c := range cases {
 		w, l := kindsProject(t, goRules(errors4Rule()), lacking, c.kinds...)
@@ -146,7 +145,9 @@ func TestCheckProjectRefusesAKindTheBookLacks(t *testing.T) {
 // (project.Scope.Applies reads the scope before the exemptions).
 func TestCheckProjectJudgesEachPackageByItsOwnKinds(t *testing.T) {
 	t.Parallel()
-	w, l := kindsProject(t, goRules(errors4Rule()), map[string]string{
+	needed := errors4Rule()
+	needed.Scope.Kinds = append(needed.Scope.Kinds, "library")
+	w, l := kindsProject(t, goRules(needed), map[string]string{
 		"Taskfile.yml":                   taskfileWith,
 		"pkg-cli/.gragas/manifest.json":  jsonLine("format: 1\nparts: [go]\nkinds: [cli]\n"),
 		"pkg-cli/Taskfile.yml":           taskfileWith,
@@ -158,13 +159,12 @@ func TestCheckProjectJudgesEachPackageByItsOwnKinds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fixes := fixesOf(got); len(fixes) != 1 || !strings.Contains(fixes[0], "pkg-cli/Taskfile.yml") {
-		t.Errorf("fixes = %q, want one, for pkg-cli/Taskfile.yml", fixes)
+	// the root and pkg-none declare both kinds, so the rule holds there as in pkg-cli
+	// (pkg-none has no config of its own)
+	if fixes := fixesOf(got); len(fixes) != 2 || slices.ContainsFunc(fixes, func(f string) bool { return strings.Contains(f, "pkg-lib/") }) {
+		t.Errorf("fixes = %q, want the root and pkg-cli, none for pkg-lib", fixes)
 	}
-	want := []string{
-		"go.errors.4: exempt in the repository's root (kind library): It has no main package.",
-		"go.errors.4: exempt in pkg-none (kind library): It has no main package.",
-	}
+	want := []string{"go.errors.4: exempt in pkg-lib (kind library): It has no main package."}
 	if !slices.Equal(got.Exempt, want) {
 		t.Errorf("exempt = %q, want %q", got.Exempt, want)
 	}

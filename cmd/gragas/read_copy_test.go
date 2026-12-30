@@ -12,7 +12,6 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/host/clock"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
@@ -20,9 +19,9 @@ import (
 	"github.com/birdtable/gragas/internal/scaletest"
 )
 
-// TestOnlyAReadCommandLoadsTheSpeedCopy: validate, explain, coverage and
-// tools load by the store that keeps a copy, and every other command, the
-// gates among them, by the plain one. In CI every command loads the plain
+// TestOnlyAReadCommandLoadsTheSpeedCopy: validate, explain, coverage,
+// tools and query load by the store that keeps a copy, and every other command,
+// the gates among them, by the plain one. In CI every command loads the plain
 // one. Risk: a gate judges a copy that was changed with its digest.
 func TestOnlyAReadCommandLoadsTheSpeedCopy(t *testing.T) {
 	t.Parallel()
@@ -36,8 +35,8 @@ func TestOnlyAReadCommandLoadsTheSpeedCopy(t *testing.T) {
 	// loaded answers how often one command loaded by each store.
 	loaded := func(cfg config.Config, args ...string) (int, int, int, string) {
 		t.Helper()
-		plain, plainLoads := porttest.CountLoads(hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...))
-		copied, copiedLoads := porttest.CountLoads(hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...))
+		plain, plainLoads := porttest.CountLoads(hoststore.New(storeFiles(), nil, coreapi.StoreFill()...))
+		copied, copiedLoads := porttest.CountLoads(hoststore.New(storeFiles(), nil, coreapi.StoreFill()...))
 		read := hoststore.Once(copied)
 		defer func() {
 			if err := read.Close(); err != nil {
@@ -73,6 +72,16 @@ func TestOnlyAReadCommandLoadsTheSpeedCopy(t *testing.T) {
 		if plain, copied, _, said := loaded(ci, args...); plain != 1 || copied != 0 {
 			t.Errorf("gragas %v in CI loaded %d times by the plain store and %d by the copy's, want 1 and 0\n%s", args, plain, copied, said)
 		}
+	}
+	// A query loads more than once: the rules, and the tables they stand on.
+	ask := []string{"query", "SELECT rule_id FROM rules"}
+	if plain, copied, code, said := loaded(cfg, ask...); plain != 0 || copied == 0 || code != 0 {
+		t.Errorf("gragas %v: exit %d, loaded %d times by the plain store and %d by the copy's, want none by the plain one\n%s", ask, code, plain, copied, said)
+	}
+	ci := cfg
+	ci.CI = true
+	if plain, copied, code, said := loaded(ci, ask...); plain == 0 || copied != 0 || code != 0 {
+		t.Errorf("gragas %v in CI: exit %d, loaded %d times by the plain store and %d by the copy's, want none by the copy's\n%s", ask, code, plain, copied, said)
 	}
 	releases := t.TempDir()
 	for _, args := range [][]string{

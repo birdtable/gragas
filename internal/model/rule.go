@@ -184,10 +184,8 @@ type Rung int
 // MaxRung is the highest rung.
 const MaxRung Rung = 6
 
-// Rule is one rule, from a YAML file or a Markdown block. It carries no
-// anchor: a section's anchor is written once on its RuleBlock, and Book.Anchors
-// keeps it by rule id once the files are loaded, so a rule is the same value
-// in either source form.
+// Rule is one rule, as gragas holds it once a rulebook is read. It carries no
+// anchor: no rule is read from a guide.
 type Rule struct {
 	// ID is the rule's frozen id. Decides.
 	ID RuleID `json:"id"`
@@ -202,6 +200,11 @@ type Rule struct {
 	Status Status `json:"status"`
 	// Scope is where the rule applies. Decides.
 	Scope *RuleScope `json:"scope,omitempty"`
+	// Files are the path patterns of the files the rule is about, or
+	// "repository" alone for the repository as a whole; none where the rule
+	// does not say. Decides: check weighs a must rule that waits for a place
+	// by them.
+	Files []string `json:"files,omitempty"`
 	// Exemptions are the scope exceptions, each with a reason. Decides.
 	Exemptions []Exemption `json:"exemptions,omitempty"`
 	// Reasoning is why the rule holds. Display only.
@@ -407,16 +410,6 @@ func (o BindingOwner) Filled() BindingOwner {
 		o.Per = PerRepository
 	}
 	return o
-}
-
-// RuleBlock is the YAML of one fenced gragas block of a Markdown guide: the
-// section's anchor, once, and the rules the section's prose shares.
-type RuleBlock struct {
-	// Anchor is the section's anchor. Decides: a rename of the anchor is a
-	// history entry and a redirect, never an id change.
-	Anchor string `json:"anchor"`
-	// Rules are the rules of the section.
-	Rules []Rule `json:"rules"`
 }
 
 // A ShownMark is one sign of a binding's shown_by: a path pattern or the name of a

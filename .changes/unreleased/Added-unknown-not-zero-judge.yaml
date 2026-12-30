@@ -1,0 +1,3 @@
+kind: Added
+body: Recorded runs can show that an answer with a source it cannot read says that its values are unknown, with a reason, and fills none of them in.
+time: 2026-12-30T16:15:00Z

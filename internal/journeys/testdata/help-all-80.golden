@@ -76,6 +76,10 @@ $ gragas --help --all
     gragas upgrade                                         show the plan
     gragas upgrade --to 1.2.0 --apply                      move the project to
   that release
+    gragas plan                                            what an edit of the
+  pin would change
+    gragas plan --to 1.2.0                                 what that release
+  would change
     gragas fetch                                           say what it would
   fetch
     gragas fetch --apply                                   fetch it
@@ -136,6 +140,8 @@ $ gragas --help --all
     init [--flags]                        Set up a project or a rulebook
     journal [command]                     List, recover or restore runs that
                                           wrote here
+    plan [--flags]                        Show what a change of the pin or a new
+                                          release would do
     plugin [command]                      Prove, list, approve, add or upgrade a
                                           plugin, or say which contract this
                                           gragas speaks

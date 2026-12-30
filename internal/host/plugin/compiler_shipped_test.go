@@ -52,36 +52,57 @@ func TestTheShippedPluginsAnswerAlikeInBothModes(t *testing.T) {
 		if err != nil {
 			continue
 		}
-		requests, err := fs.Glob(plugins, path.Join(bundle, "testdata/cases/*/request.json"))
-		if err != nil || len(requests) == 0 {
-			t.Fatalf("%s holds no case's request: %v", bundle, err)
-		}
 		ran++
 		t.Run(bundle, func(t *testing.T) {
 			t.Parallel()
-			var both []func(stdin []byte) ([]byte, error)
-			for _, mode := range modes() {
-				both = append(both, answering(t, mode, wasm))
-			}
-			for _, name := range requests {
-				stdin, err := fs.ReadFile(plugins, name)
-				if err != nil {
-					t.Fatal(err)
-				}
-				interpreted, ierr := both[0](stdin)
-				compiled, cerr := both[1](stdin)
-				if ierr != nil || cerr != nil {
-					t.Errorf("%s: the interpreter ends %v, the compiler %v; want both to answer", name, ierr, cerr)
-					continue
-				}
-				if len(interpreted) == 0 || string(interpreted) != string(compiled) {
-					t.Errorf("%s: the interpreter writes %.300q, the compiler %.300q; want one answer", name, interpreted, compiled)
-				}
-			}
+			answersAlike(t, plugins, bundle, wasm)
 		})
 	}
 	if ran == 0 {
 		t.Fatal("no module under plugins; want the shipped ones")
+	}
+}
+
+// TestTheReleasedPluginsAnswerAlikeInBothModes: the same for every released
+// module plugin-limits writes under .gragas/limit-modules, with the cases it
+// writes beside it. A tree without that folder has none.
+func TestTheReleasedPluginsAnswerAlikeInBothModes(t *testing.T) {
+	t.Parallel()
+	const dir = "../../../.gragas/limit-modules"
+	for name, wasm := range shippedIn(t, dir) {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			answersAlike(t, os.DirFS(dir), path.Dir(name), wasm)
+		})
+	}
+}
+
+// answersAlike fails t unless wasm, given the request of each case of bundle in
+// under, writes the same bytes in both engines.
+func answersAlike(t *testing.T, under fs.FS, bundle string, wasm []byte) {
+	t.Helper()
+	requests, err := fs.Glob(under, path.Join(bundle, "testdata/cases/*/request.json"))
+	if err != nil || len(requests) == 0 {
+		t.Fatalf("%s holds no case's request: %v", bundle, err)
+	}
+	var both []func(stdin []byte) ([]byte, error)
+	for _, mode := range modes() {
+		both = append(both, answering(t, mode, wasm))
+	}
+	for _, name := range requests {
+		stdin, err := fs.ReadFile(under, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		interpreted, ierr := both[0](stdin)
+		compiled, cerr := both[1](stdin)
+		if ierr != nil || cerr != nil {
+			t.Errorf("%s: the interpreter ends %v, the compiler %v; want both to answer", name, ierr, cerr)
+			continue
+		}
+		if len(interpreted) == 0 || string(interpreted) != string(compiled) {
+			t.Errorf("%s: the interpreter writes %.300q, the compiler %.300q; want one answer", name, interpreted, compiled)
+		}
 	}
 }
 

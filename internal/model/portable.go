@@ -1,6 +1,7 @@
 package model
 
 import (
+	"net/netip"
 	"strconv"
 	"strings"
 	"unicode"
@@ -119,8 +120,9 @@ func portless(text string) string {
 		text = text[:end]
 	}
 	if in, bracket := strings.CutPrefix(text, "["); bracket {
-		ip, after, closed := strings.Cut(in, "]")
-		if closed && ipv6(ip) {
+		address, after, closed := strings.Cut(in, "]")
+		// A zone is written with a percent sign, which was refused before this.
+		if ip, err := netip.ParseAddr(address); closed && err == nil && ip.Is6() {
 			text = after
 		} else if strings.Contains(text, ":") {
 			return fault
@@ -132,43 +134,6 @@ func portless(text string) string {
 		}
 	}
 	return ""
-}
-
-// ipv6 is whether text is an IPv6 address with no zone: eight groups of up to four
-// hex digits, or fewer round one "::", the last two of them as an IPv4 address or
-// not. It holds text to what net/netip reads, which this package doesn't import.
-func ipv6(text string) bool {
-	left, right, short := strings.Cut(text, "::")
-	groups := 0
-	for i, side := range []string{left, right} {
-		if side == "" {
-			continue
-		}
-		parts := strings.Split(side, ":")
-		if last := len(parts) - 1; (i == 1 || !short) && ipv4(parts[last]) {
-			parts = parts[:last]
-			groups += 2
-		}
-		for _, part := range parts {
-			if _, err := strconv.ParseUint(part, 16, 16); err != nil || len(part) > 4 {
-				return false
-			}
-		}
-		groups += len(parts)
-	}
-	return groups == 8 && !short || short && groups < 8
-}
-
-// ipv4 is whether text is an IPv4 address: four numbers from 0 to 255, none with a
-// zero before it.
-func ipv4(text string) bool {
-	parts := strings.Split(text, ".")
-	for _, part := range parts {
-		if _, err := strconv.ParseUint(part, 10, 8); err != nil || len(part) > 1 && part[0] == '0' {
-			return false
-		}
-	}
-	return len(parts) == 4
 }
 
 // drivePath is whether source is written as a path at a drive: one letter, a

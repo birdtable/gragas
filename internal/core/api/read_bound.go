@@ -132,6 +132,35 @@ type boundedRunner struct {
 	programs slots
 }
 
+// Ready holds a slot while the round is readied, since finding a grant's
+// program asks its version, and each Start holds one.
+func (b boundedRunner) Ready(ctx context.Context, round int, steps []plugin.Step) (port.Readied, int, error) {
+	give, err := b.programs.take(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer give()
+	got, step, err := b.StepRunner.Ready(ctx, round, steps)
+	if got == nil || err != nil {
+		return nil, step, err
+	}
+	return boundedRound{Readied: got, programs: b.programs}, 0, nil
+}
+
+type boundedRound struct {
+	port.Readied
+	programs slots
+}
+
+func (b boundedRound) Start(ctx context.Context, i int) (plugin.Result, error) {
+	give, err := b.programs.take(ctx)
+	if err != nil {
+		return plugin.Result{}, err
+	}
+	defer give()
+	return b.Readied.Start(ctx, i)
+}
+
 func (b boundedRunner) Run(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error) {
 	give, err := b.programs.take(ctx)
 	if err != nil {

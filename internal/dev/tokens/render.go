@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -52,11 +54,11 @@ type decl struct{ name, value string }
 func (d Document) modeDecls(m Mode) []decl {
 	var out []decl
 	for _, s := range d.colourSections() {
-		for _, n := range sortedKeys(s.roles) {
+		for _, n := range slices.Sorted(maps.Keys(s.roles)) {
 			out = append(out, decl{property(propertyName(s.name), n), s.roles[n].In(m)})
 		}
 	}
-	for _, n := range sortedKeys(d.Shadow) {
+	for _, n := range slices.Sorted(maps.Keys(d.Shadow)) {
 		out = append(out, decl{property("shadow", n), d.Shadow[n].In(m)})
 	}
 	return out
@@ -69,7 +71,7 @@ func (d Document) scaleDecls() []decl {
 		kind  string
 		scale map[string]string
 	}{{"space", d.Spacing}, {"radius", d.Radius}, {"size", d.Size}} {
-		for _, n := range sortedKeys(s.scale) {
+		for _, n := range slices.Sorted(maps.Keys(s.scale)) {
 			out = append(out, decl{property(s.kind, n), s.scale[n]})
 		}
 	}
@@ -119,7 +121,7 @@ func (d Document) Theme() []byte {
 	var b strings.Builder
 	b.WriteString("/* " + header() + " */\n\n@theme inline {\n")
 	for _, s := range d.colourSections() {
-		for _, n := range sortedKeys(s.roles) {
+		for _, n := range slices.Sorted(maps.Keys(s.roles)) {
 			utility := n
 			if k := propertyName(s.name); k != "" {
 				utility = k + "-" + n
@@ -128,18 +130,18 @@ func (d Document) Theme() []byte {
 		}
 	}
 	fmt.Fprintf(&b, "  --spacing: var(%s);\n", property("space", "1"))
-	for _, n := range sortedKeys(d.Spacing) {
+	for _, n := range slices.Sorted(maps.Keys(d.Spacing)) {
 		if n != "1" {
 			fmt.Fprintf(&b, "  --spacing-%s: var(%s);\n", n, property("space", n))
 		}
 	}
-	for _, n := range sortedKeys(d.Radius) {
+	for _, n := range slices.Sorted(maps.Keys(d.Radius)) {
 		fmt.Fprintf(&b, "  --radius-%s: var(%s);\n", n, property("radius", n))
 	}
-	for _, n := range sortedKeys(d.Size) {
+	for _, n := range slices.Sorted(maps.Keys(d.Size)) {
 		fmt.Fprintf(&b, "  --text-%s: var(%s);\n", n, property("size", n))
 	}
-	for _, n := range sortedKeys(d.Shadow) {
+	for _, n := range slices.Sorted(maps.Keys(d.Shadow)) {
 		fmt.Fprintf(&b, "  --shadow-%s: var(%s);\n", n, property("shadow", n))
 	}
 	fmt.Fprintf(&b, "  --font-sans: var(%s);\n  --font-mono: var(%s);\n", property("font", "sans"), property("font", "mono"))

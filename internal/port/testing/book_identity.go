@@ -120,7 +120,7 @@ func (t bookTables) vocabulary(book model.Book) {
 		t.add("ruleFile", int64(i+1), d)
 	}
 	for _, p := range v.Places {
-		t.add("places", p.ID, p.Shape, p.Line, p.Example, strconv.FormatBool(p.Exempts), strconv.FormatBool(p.One))
+		t.add("places", p.ID, p.Shape, p.Line, p.Example, strconv.FormatBool(p.Exempts), strconv.FormatBool(p.One), strconv.FormatBool(p.OwnGroups))
 	}
 }
 

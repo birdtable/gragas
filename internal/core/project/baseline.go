@@ -53,14 +53,14 @@ const (
 )
 
 // BaselineLine is the line a refused baseline points to.
-const BaselineLine = `gragas baseline <id> --rule <rule> --tool <tool> --count <n> --baseline-owner <who> --zero-by <YYYY-MM-DD>`
+const BaselineLine = `gragas baseline <id> --rule <rule> --tool <tool> --count <n> --baseline-owner <who> --zero-by <YYYY-MM-DD> --ticket <owner/repo#n>`
 
 // CountBaseline records the baseline req asks for in b, the baselines file as
 // it stands, or lowers the one of the same id. rules are the rules of the
 // release the lock names, today is the date, YYYY-MM-DD, and who is what the
 // record keeps as having counted, the command.
 //
-// A new baseline gives its rule, tool, count, owner and zero-by; its rule is
+// A new baseline gives its rule, tool, count, owner, zero-by and ticket; its rule is
 // an id or alias of the release, its count is above zero and its zero-by is
 // today or later. A recorded baseline takes a count no larger than its own:
 // a larger one is refused with the growth named, since a count may only
@@ -127,6 +127,9 @@ func BaselineFields(req model.CountBaseline, today string) error {
 			return refuse("--baseline-owner is %d bytes, over the %d one line of the baselines file holds", len(req.Owner), maxBaselineName)
 		}
 	}
+	if req.Ticket != "" && !issue.MatchString(req.Ticket) {
+		return refuse("--ticket %q names no issue: write it owner/repo#N", req.Ticket)
+	}
 	switch {
 	case req.ZeroBy == "":
 	case !isDate(req.ZeroBy):
@@ -151,6 +154,7 @@ func newBaseline(req model.CountBaseline, rules []model.Rule, today, who string)
 	}{
 		{"--rule", req.Rule != ""}, {"--tool", req.Tool != ""}, {"--count", req.Counted},
 		{"--baseline-owner", req.Owner != ""}, {"--zero-by", req.ZeroBy != ""},
+		{"--ticket", req.Ticket != ""},
 	} {
 		if !f.given {
 			missing = append(missing, f.flag)
@@ -159,7 +163,7 @@ func newBaseline(req model.CountBaseline, rules []model.Rule, today, who string)
 	switch {
 	case len(missing) > 0:
 		return model.Baseline{}, refuse("the baselines file holds no baseline %s, and a new one gives %s: %s missing",
-			req.ID, ownList([]string{"--rule", "--tool", "--count", "--baseline-owner", "--zero-by"}), ownList(missing))
+			req.ID, ownList([]string{"--rule", "--tool", "--count", "--baseline-owner", "--zero-by", "--ticket"}), ownList(missing))
 	case req.Count == 0:
 		return model.Baseline{}, refuse("a new baseline counts at least one finding: a count of 0 is no debt to record")
 	}
@@ -169,7 +173,7 @@ func newBaseline(req model.CountBaseline, rules []model.Rule, today, who string)
 	}
 	stamp := model.Stamp{By: who, On: today}
 	return model.Baseline{
-		ID: req.ID, Rule: req.Rule, Tool: req.Tool, Count: req.Count, Owner: req.Owner, ZeroBy: req.ZeroBy,
+		ID: req.ID, Rule: req.Rule, Tool: req.Tool, Count: req.Count, Owner: req.Owner, ZeroBy: req.ZeroBy, Ticket: req.Ticket,
 		Created: stamp, Counted: stamp,
 	}, nil
 }
@@ -193,9 +197,9 @@ func lowered(was model.Baseline, req model.CountBaseline, rules []model.Rule, to
 	case req.Tool != "" && req.Tool != was.Tool:
 		return model.Baseline{}, refuse(advise("record %s's findings under an id of its own", req.Tool),
 			"%s counts %s's findings, not %s's: a baseline's tool is its own", says, was.Tool, req.Tool)
-	case !req.Counted && req.Owner == "" && req.ZeroBy == "":
+	case !req.Counted && req.Owner == "" && req.ZeroBy == "" && req.Ticket == "":
 		return model.Baseline{}, baselineRefused(true, toType("gragas baseline %s --count <n>", was.ID),
-			"%s is recorded at %d: give --count to lower it, or --baseline-owner or --zero-by to change them", says, was.Count)
+			"%s is recorded at %d: give --count to lower it, or --baseline-owner, --zero-by or --ticket to change them", says, was.Count)
 	case req.Counted && req.Count > was.Count:
 		return model.Baseline{}, refuse(advise("fix the new %s findings rather than count them, and give a count of %d or less", was.Tool, was.Count),
 			"%s would grow from %d to %d; a count may only shrink", says, was.Count, req.Count)
@@ -212,6 +216,9 @@ func lowered(was model.Baseline, req model.CountBaseline, rules []model.Rule, to
 	}
 	if req.ZeroBy != "" {
 		now.ZeroBy = req.ZeroBy
+	}
+	if req.Ticket != "" {
+		now.Ticket = req.Ticket
 	}
 	return now, nil
 }

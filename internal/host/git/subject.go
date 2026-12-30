@@ -26,6 +26,16 @@ type subject struct {
 	cannot              string
 	setTo, installed    string
 	not, fix, owned     string
+	// at is the settings file's path, "" when not known.
+	at string
+}
+
+// settingsFile is the settings file as a fix names it.
+func (s subject) settingsFile() string {
+	if s.at == "" {
+		return "the settings file"
+	}
+	return "the settings file " + s.at
 }
 
 // fetchSource is the repository a fetch reads: upload-pack runs
@@ -98,7 +108,7 @@ func knownHosts(host, port string) subject {
 // missing is the not ready of a path the setting does not name, or names
 // where nothing is.
 func (s subject) missing(why string) error {
-	fix := "set " + s.setting + " in the settings file to " + s.setTo
+	fix := "set " + s.setting + " in " + s.settingsFile() + " to " + s.setTo
 	if s.fix != "" {
 		fix = s.fix
 	}
@@ -116,7 +126,7 @@ func (s subject) refused(observed string, fix ...string) error {
 	case len(fix) == 0 && s.fix != "":
 		fix = []string{s.fix}
 	case len(fix) == 0:
-		fix = []string{"set " + s.setting + " in the settings file to " + s.installed}
+		fix = []string{"set " + s.setting + " in " + s.settingsFile() + " to " + s.installed}
 	}
 	not := ", so it is not run"
 	if s.not != "" {

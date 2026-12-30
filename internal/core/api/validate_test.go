@@ -14,7 +14,7 @@ import (
 )
 
 func validateSchemas() []string {
-	return []string{"v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json"}
+	return []string{"v3/identity.schema.json", "v3/structure.schema.json"}
 }
 
 func validateWorld(t *testing.T, files map[string]string) (*porttest.World, model.Root) {

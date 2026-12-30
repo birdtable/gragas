@@ -1,0 +1,6 @@
+kind: Added
+body: >-
+  A recorded run may show how pages behave in a browser. Judges read the record: among them that a change of route says
+  so and moves focus, that no text is cut with wider spacing, that controls are large enough and contrast is enough, that
+  nothing shifts, and that an overlay closes and gives focus back.
+time: 2026-12-30T14:00:00Z

@@ -7,9 +7,7 @@ package journeys
 import (
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
-	"log"
 	"maps"
 	"os"
 	"os/exec"
@@ -18,7 +16,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/birdtable/go-files/filestest"
 
@@ -38,58 +35,10 @@ const (
 // Go gives it: a pseudo-version on v0.0.0.
 const untaggedVersion = "v0.0.0-00010101000000-000000000000"
 
-// TestMain runs the tests, and removes the binary the first of them built.
+// TestMain runs the tests. The folders the run's builds are made in lie in the run's own folder, which the kit
+// removes after the tests, and on Windows tries again while a file in it is held.
 func TestMain(m *testing.M) {
-	os.Exit(configtest.MainCrash(&wrapped{m}))
-}
-
-// wrapped removes the built binary's folder after the tests. It reads
-// nothing before m.Run: Go keys the test cache on what a test opens inside
-// m.Run only, so the build is made from a test's body.
-type wrapped struct{ m *testing.M }
-
-func (w *wrapped) Run() int {
-	code := w.m.Run()
-	for _, dir := range []string{b.dir, pluginBuilt.dir} {
-		if err := removeBuilt(dir, os.RemoveAll, removeWait, removeStep, os.Stderr); err != nil && code == 0 {
-			code = 1
-		}
-	}
-	return code
-}
-
-// removeWait is how long the removal of a build's folder is tried again, and removeStep the pause between two tries.
-const (
-	removeWait = 10 * time.Second
-	removeStep = time.Second
-)
-
-// removeBuilt removes a folder a build of this run made. On Windows a program file that is held cannot be removed, so
-// a refused removal is tried again for at most wait, with one line for each refusal. Past that the error is
-// returned and the run is red: the testkit's later removal of its root would fail too, and the package then fails,
-// though every test passed. A refusal followed by a removal that works leaves no line on a green run, unless go test
-// runs with -v.
-func removeBuilt(dir string, remove func(string) error, wait, step time.Duration, out io.Writer) error {
-	if dir == "" {
-		return nil
-	}
-	say := log.New(out, "", log.LstdFlags|log.Lmicroseconds|log.LUTC)
-	late := time.NewTimer(wait)
-	defer late.Stop()
-	again := time.NewTicker(step)
-	defer again.Stop()
-	for try := 1; ; try++ {
-		err := remove(dir)
-		if err == nil {
-			return nil
-		}
-		say.Printf("try %d: a folder of this run's build was not removed: %v", try, err)
-		select {
-		case <-late.C:
-			return err
-		case <-again.C:
-		}
-	}
+	os.Exit(configtest.MainCrash(m))
 }
 
 // b is the binary of this run, built once, on the first call of gragas.
@@ -158,7 +107,8 @@ func build() (dir, bin string, err error) {
 // copiedInto copies the binary the kit built into dir and answers the copy's
 // path, named gragas, with the extension the kit's file has, so a script finds it
 // on its PATH by that name and the host starts it. The copy is a hard link where
-// the system gives one: a file written here would stay open for writing in the
+// the system gives one, and never on Windows, where a program that is held by one of its names cannot be removed
+// by the other: a file written here would stay open for writing in the
 // child of any parallel test's fork until it execs, and starting it in that time
 // fails with "text file busy". No test writes the copy, and the kit's own file is
 // never open for writing once built. Where a link is not made the bytes are copied.
@@ -168,17 +118,22 @@ func copiedInto(dir string, kit *testenv.Binary) (string, error) {
 		return "", errors.New("could not build gragas:\n" + configtest.GoSaid(kit.Run().Stderr))
 	}
 	dst := filepath.Join(dir, "gragas"+filepath.Ext(src))
-	if os.Link(src, dst) == nil {
-		return dst, nil
+	return dst, placeProgram(src, dst, os.PathListSeparator != ';')
+}
+
+// placeProgram puts src at dst: a hard link where link says so and the system gives one, a copy of the bytes otherwise.
+func placeProgram(src, dst string, link bool) error {
+	if link && os.Link(src, dst) == nil {
+		return nil
 	}
 	data, err := os.ReadFile(src)
 	if err != nil {
-		return "", fmt.Errorf("read %s: %w", src, err)
+		return fmt.Errorf("read %s: %w", src, err)
 	}
 	if err := os.WriteFile(dst, data, 0o755); err != nil {
-		return dst, fmt.Errorf("write %s: %w", dst, err)
+		return fmt.Errorf("write %s: %w", dst, err)
 	}
-	return dst, nil
+	return nil
 }
 
 // moduleRoot is the folder holding go.mod, from this package's folder.

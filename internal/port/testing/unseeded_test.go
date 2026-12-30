@@ -87,6 +87,13 @@ func unseededTable() []unseededCase {
 			return errAnswered
 		}},
 		{method: "Dependencies.Read", call: func(_ context.Context, p port.Ports) error { _, err := p.Dependencies.Read(root, "go.mod"); return err }},
+		{method: "Dependencies.Requires", answers: errAnswered, call: func(_ context.Context, p port.Ports) error {
+			_, ok, err := p.Dependencies.Requires("go.mod", nil)
+			if err != nil || ok {
+				return err
+			}
+			return errAnswered
+		}},
 		{method: "Store.Load", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Store.Load(ctx, []ddl.Table{{Name: "t"}}, nil, nil, nil)
 			return err

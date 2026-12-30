@@ -3,6 +3,7 @@ package apply
 import (
 	"encoding/hex"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/digest"
@@ -20,8 +21,8 @@ func DigestBytes(b []byte) model.Digest {
 
 // Digest is the plan digest: the canonical digest (canon) of the command, the
 // delta, every file with the digest of its bytes, the sections, the input set,
-// the goal and the yes without its plan digest. The record's bytes are left
-// out, since they hold the digest itself; its path, its mode and what it
+// the goal and the yes without its plan digest. The bytes of each record are
+// left out, since they hold the digest itself; its path, its mode and what it
 // replaces are in. The plan's own Digest field and the yes's Plan field are
 // not read.
 func Digest(p model.Plan) (model.Digest, error) {
@@ -66,6 +67,15 @@ func planValue(p model.Plan, data bool) canon.Value {
 			r.Data = nil
 		}
 		o["record"] = targetValue(r, data)
+	}
+	if len(p.Further) > 0 { // absent for a plan with one record, so its digest holds
+		further := slices.Clone(p.Further)
+		for i := range further {
+			if !data {
+				further[i].Data = nil
+			}
+		}
+		o["further"] = targetsValue(further, data)
 	}
 	return o
 }

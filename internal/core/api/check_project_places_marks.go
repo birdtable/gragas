@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"maps"
-	"path"
 	"slices"
 	"strings"
 
@@ -33,21 +32,7 @@ func initLook(ctx context.Context, p port.Ports, root model.Root, open func() (p
 	return func() markLook {
 		tracked := trackedFiles(ctx, root, open)
 		nested := project.NestedOf(p.Tree, p.FileNames, project.Loaded{Root: root, PinPath: projectPinPath}, tracked.Paths)
-		var out markLook
-		for _, file := range tracked.Paths {
-			if nested.Holds(path.Dir(file)) {
-				continue
-			}
-			out.paths = append(out.paths, file)
-			// one path a call, so a manifest that cannot be read costs its own only
-			got, err := project.Gather(p.Dependencies, root, "", []string{file}, nil)
-			if err != nil {
-				out.unread = append(out.unread, file+" could not be read, so no sign of a place was looked for in it: "+err.Error())
-				continue
-			}
-			out.deps = append(out.deps, got.Dependencies...)
-		}
-		return out
+		return lookAt(p.Dependencies, root, nested, tracked.Paths, tracked.Paths)
 	}
 }
 
@@ -148,7 +133,11 @@ func markLines(book model.Book, pin model.Pin, look func() markLook) []string {
 		lines, at = shownIn(waiting, found)
 		lines = append(slices.Clone(found.unread), lines...)
 	}
-	return append(lines, namingLine(book, pin.Places, slices.Compact(waited), at))
+	lines = append(lines, namingLine(book, pin.Places, slices.Compact(waited), at))
+	if marked {
+		lines = append(lines, "gragas check asks for a place once the project has something that it is for")
+	}
+	return lines
 }
 
 // namingLine is the line that names each place of waited beside those of was:
@@ -196,7 +185,7 @@ func namingLine(book model.Book, was map[string]any, waited []string, at map[str
 // bare name, which a place does not.
 func namedBy(declared []model.Place, id string, example any, seen sighting) (any, bool) {
 	i := slices.IndexFunc(declared, func(d model.Place) bool { return d.ID == id })
-	if i < 0 || declared[i].Shape == "words" || seen.path == "" {
+	if i < 0 || declared[i].Shape == "words" || declared[i].Shape == "sets" || seen.path == "" {
 		return nil, false
 	}
 	has := stringsOf(example)

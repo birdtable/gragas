@@ -81,9 +81,11 @@ func Steps(t *testing.T, build StepsMaker) {
 			t.Errorf("Bind = %v, want port.ErrGrant", err)
 		}
 	})
+	t.Run("a manifest that starts no program", func(t *testing.T) { stepsInstalled(t, build) })
 	t.Run("granted looks at the grants", func(t *testing.T) { stepsGranted(t, build) })
 	t.Run("nothing starts before its note, nor when the note fails", func(t *testing.T) { stepsNoteFirst(t, build) })
 	t.Run("a step is held to the folder Bind found", func(t *testing.T) { stepsFolderHeld(t, build) })
+	t.Run("a round readied to go side by side", func(t *testing.T) { stepsReady(t, build) })
 	t.Run("a context that ended", func(t *testing.T) {
 		t.Parallel()
 		x, s, _ := build(t, (&notes{}).note)
@@ -121,6 +123,44 @@ func stepsFolderHeld(t *testing.T, build StepsMaker) {
 			replace(t)
 			if _, err := r.Run(t.Context(), 1, 1, step(s.Manifest.Tool)); !errors.Is(err, port.ErrRefused) {
 				t.Errorf("Run = %v, want port.ErrRefused", err)
+			}
+		})
+	}
+}
+
+// stepsReady: a round of runs is noted whole before any of it is started; a
+// round that holds a read is left alone, with nothing noted and no error; and
+// a note that fails ends the round with no round to start.
+func stepsReady(t *testing.T, build StepsMaker) {
+	t.Helper()
+	t.Parallel()
+	for name, c := range map[string]struct {
+		read  bool
+		note  error
+		notes int
+	}{
+		"two runs":          {notes: 2},
+		"a run and a read":  {read: true},
+		"a note that fails": {note: errNote, notes: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			n := &notes{err: c.note}
+			x, s, _ := build(t, n.note)
+			r := bindOrFail(t, x, s)
+			run := plugin.Step{Run: &plugin.Run{Program: s.Manifest.Tool}}
+			round := []plugin.Step{run, run}
+			if c.read {
+				round[1] = plugin.Step{Read: &plugin.Read{Glob: "*.json"}}
+			}
+			got, step, err := r.Ready(t.Context(), 1, round)
+			if !errors.Is(err, c.note) || (got != nil) != (!c.read && c.note == nil) || n.count() != c.notes {
+				t.Fatalf("Ready = %v at step %d, %v with %d notes, want %d", got, step, err, n.count(), c.notes)
+			}
+			if got != nil {
+				if step, err := got.End(make([]error, len(round))); err != nil {
+					t.Errorf("End = step %d, %v", step, err)
+				}
 			}
 		})
 	}

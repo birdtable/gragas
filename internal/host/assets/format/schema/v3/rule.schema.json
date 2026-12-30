@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "rule.schema.json",
-  "title": "One rule, in the YAML form and in the Markdown block (format v3)",
+  "title": "One rule as gragas holds it (format v3)",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "statement", "strength", "status", "origin"],
@@ -22,6 +22,7 @@
       },
       "description": "where the rule applies, always within its own part, and with no scope wherever that part is; a field given holds for one of its values, every field given must hold and an absent field holds"
     },
+    "files": {"$ref": "defs.schema.json#/$defs/paths", "description": "the path patterns of the files the rule is about, or `repository` alone for the repository as a whole"},
     "exemptions": {
       "type": "array",
       "minItems": 1,

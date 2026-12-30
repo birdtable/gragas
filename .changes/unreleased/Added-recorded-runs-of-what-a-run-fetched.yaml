@@ -1,0 +1,11 @@
+kind: Added
+body: >-
+  `gragas check` judges three more kinds of recorded run: how old each direct dependency is, how far a shared Go module
+  lies behind its latest release, and how fast a page is for the people who load it. A row's `recorded` in
+  `.gragas/checks.json` takes `private` and `shared`, each a tracked file with one path a line, and `source`, `days_old`
+  and `factors`. A run is held to every `go.mod` and `package.json` that git holds at HEAD at and below the project's
+  folder, but for those under a folder named `testdata`, `vendor` or `node_modules`, whose number is said, and one that
+  can't be read is refused. So is a row whose manifests have over 64 MiB together. A name that another manifest of the
+  repository gives itself is passed over and counted. A run about ages or a page's speed counts for 30 days from the day
+  it began. Make such a run again at least every 30 days.
+time: 2026-12-24T07:40:28Z

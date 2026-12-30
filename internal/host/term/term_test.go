@@ -176,7 +176,7 @@ func TestAnEscapeSequenceInAFileNameNeverReachesTheTerminal(t *testing.T) {
 			}
 			s, err := model.NewScreen(model.Heading{Text: planted}, model.Reads{What: planted},
 				model.Table{Columns: []model.Column{{Title: planted}}, Rows: [][]string{{planted}}},
-				model.List{Items: []string{planted}}, model.Note{Text: planted}, model.DryRunFooter{Flag: planted}, c)
+				model.List{Items: []string{planted}}, model.Note{Text: planted}, model.Copied{Lines: []string{planted}}, model.DryRunFooter{Flag: planted}, c)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -990,7 +990,7 @@ func TestASequenceInAnyFieldIsShownEscapedAndNeverLost(t *testing.T) {
 				}
 				s, err := model.NewScreen(model.Heading{Text: row.plant}, model.Reads{What: row.plant},
 					model.Table{Columns: []model.Column{{Title: row.plant}}, Rows: [][]string{{row.plant}}},
-					model.List{Items: []string{row.plant}}, model.Note{Text: row.plant}, model.DryRunFooter{Flag: row.plant}, c)
+					model.List{Items: []string{row.plant}}, model.Note{Text: row.plant}, model.Copied{Lines: []string{row.plant}}, model.DryRunFooter{Flag: row.plant}, c)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -999,9 +999,10 @@ func TestASequenceInAnyFieldIsShownEscapedAndNeverLost(t *testing.T) {
 				}
 				got := out.String()
 				// Say, Ask, the heading, reads, the column's title, its cell,
-				// the item, the note, the flag, and the closing's two lines.
-				if n := strings.Count(got, row.want); n != 11 {
-					t.Errorf("%d of the 11 fields show the name as %s:\n%q", n, row.want, got)
+				// the item, the note, the copied line, the flag, and the closing's two
+				// lines.
+				if n := strings.Count(got, row.want); n != 12 {
+					t.Errorf("%d of the 12 fields show the name as %s:\n%q", n, row.want, got)
 				}
 				// The OSC's escape ends in \ab.txt, so each is taken out first.
 				if strings.Contains(strings.ReplaceAll(got, row.want, ""), "ab.txt") {
@@ -1016,13 +1017,17 @@ func TestASequenceInAnyFieldIsShownEscapedAndNeverLost(t *testing.T) {
 // reaches wrap through Strip, which leaves the spaces
 // of Zs as they are: a no-break space, a narrow one, an ideographic one. A
 // name that holds one, in a cell or a line too long for the width, stays one
-// word on one line with that space in it, never broken at it and never
-// written again as U+0020, which would show it as the name of another file.
-// With wrap back on strings.FieldsSeq, which breaks at every unicode.IsSpace,
-// every row is red.
+// word on one line, never broken at it and never written again as U+0020,
+// which would show it as the name of another file. Say keeps the space as it
+// is; the kit's table prints it quoted, so a person sees that the name holds
+// an odd space.
 func TestASpaceOtherThanU0020NeitherSplitsNorJoinsAWrappedWord(t *testing.T) {
 	t.Parallel() // each draw is a session of its own (look.go draw)
-	for _, sp := range []struct{ name, space string }{{"U+00A0", "\u00a0"}, {"U+202F", "\u202f"}, {"U+3000", "\u3000"}} {
+	// the backslash of a quoted character, apart from the names beside it
+	const bs = `\`
+	for _, sp := range []struct{ name, space, quoted string }{
+		{"U+00A0", "\u00a0", "bbbb" + bs + "u00a0cccc"}, {"U+202F", "\u202f", "bbbb" + bs + "u202fcccc"}, {"U+3000", "\u3000", "bbbb" + bs + "u3000cccc"},
+	} {
 		name := "bbbb" + sp.space + "cccc"
 		text := "aaaaaaaaaaaaaaaaaa " + name + " dd"
 		t.Run(sp.name, func(t *testing.T) {
@@ -1032,9 +1037,10 @@ func TestASpaceOtherThanU0020NeitherSplitsNorJoinsAWrappedWord(t *testing.T) {
 				t.Fatal(err)
 			}
 			table := term.Look{Width: 20}.Table([]term.Column{{Title: "name"}}, [][]string{{text}})
-			for where, got := range map[string]string{"Say": out.String(), "a cell": table} {
-				if !strings.Contains(got, name) {
-					t.Errorf("%s does not keep %q whole on one line:\n%q", where, name, got)
+			for where, c := range map[string]struct{ got, whole string }{"Say": {out.String(), name}, "a cell": {table, sp.quoted}} {
+				got := c.got
+				if !strings.Contains(got, c.whole) {
+					t.Errorf("%s does not keep %q whole on one line:\n%q", where, c.whole, got)
 				}
 				if strings.Contains(got, "bbbb cccc") {
 					t.Errorf("%s writes the space in %q again as U+0020:\n%q", where, name, got)

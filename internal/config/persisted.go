@@ -251,7 +251,7 @@ func Persisted() []Kept {
 			Rebuilt:   "yes: with the kept file, on the next need", Durability: "replaced whole", Built: true},
 		{Names: []string{ReleasesFolder + "/*"}, Place: InCache, WrittenBy: "fetch, managed by cache",
 			Rebuilt: "yes", Durability: "replaced whole"},
-		{Names: []string{CopyFolder + "/*/*.duckdb", CopyFolder + "/*/*.duckdb.sha256", CopyFolder + "/*/.*.tmp"}, Place: InCache, WrittenBy: "validate, explain, coverage and tools, for a large rulebook; a new copy removes all but the 8 newest",
+		{Names: []string{CopyFolder + "/*/*.duckdb", CopyFolder + "/*/*.duckdb.sha256", CopyFolder + "/*/.*.tmp"}, Place: InCache, WrittenBy: "validate, explain, coverage, tools and query, for a large rulebook; a new copy removes all but the 8 newest",
 			Rebuilt: "yes: from the rule files, on the next need", Durability: "replaced whole", Built: true},
 		{Names: []string{"scratch/*"}, Place: InCache, WrittenBy: "prove, one folder a run, removed when the run ends, a cancel included",
 			Rebuilt: "yes: each run makes its own", Durability: "made and removed by the run that prepared it; never read by another", Built: true},

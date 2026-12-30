@@ -10,10 +10,13 @@ const (
 	SettingCopyThreshold = "copy_threshold_rows"
 )
 
-// gragas's own values, which hold where nothing else sets one.
+// gragas's own values, which hold where nothing else sets one. The copy's was
+// measured on 2026-12-22: a load from the files takes about 1.1 s at 387 rows
+// and at 1600, and one from a copy about 0.2 s, so the rows of an example
+// rulebook are under it and every rulebook of some forty rules is over it.
 const (
 	DefaultSizeGuard     = 4000
-	DefaultCopyThreshold = 5000
+	DefaultCopyThreshold = 300
 )
 
 // SettingNames are every setting there is, in name order.

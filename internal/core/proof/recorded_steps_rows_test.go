@@ -2,6 +2,7 @@ package proof_test
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -43,6 +44,11 @@ func TestAJudgeOfStepsTurned(t *testing.T) {
 		"a first apply that does nothing":  {"apply-twice", 5, was, refusal, "command 4 changed no file"},
 		"a file outside the folder":        {"one-folder", 5, listing("notes/a.md=1", "notes/b.md=3", "notesx/c.md=1"), finding, "outside the folder"},
 		"a file taken outside the folder":  {"one-folder", 3, listing("notes/a.md=1", "notes/b.md=2", "x=1"), finding, "outside the folder"},
+		"a second apply out of the folder": {"one-folder", 7, listing("notes/a.md=1", "notes/b.md=3", "notes/c.md=4", "x=1"), finding, "command 6 changed files outside the folder"},
+		"a second apply in the folder":     {"one-folder", 7, listing("notes/a.md=1", "notes/b.md=5", "notes/c.md=4"), green, ""},
+		"a last listing that fails":        {"one-folder", 7, stepRan{was.words, 1, was.out, ""}, refusal, "command 7 did not exit 0"},
+		"a second change not named":        {"names-changes", 7, listing("notes/a.md=1", "notes/b.md=5", "notes/c.md=4"), finding, "command 6 changed files that it does not name"},
+		"too long a second text":           {"names-changes", 6, shelf(0, strings.Repeat("a\n", 1<<15+1), "", "--apply"), refusal, "command 6 printed more than 64 KiB"},
 		"no footer":                        {"one-footer", 2, shelf(0, "2 notes\n", ""), finding, "on one line and no more"},
 		"two footers":                      {"one-footer", 2, shelf(0, "--apply\n--apply\n", ""), finding, "on one line and no more"},
 		"a footer of a failed run":         {"one-footer", 2, shelf(1, "--apply\n", ""), refusal, "command 2 did not exit 0"},
@@ -122,12 +128,57 @@ func TestAJudgeOfStepsCountsNoFaultByABrokenListing(t *testing.T) {
 	}
 }
 
+// TestAJudgeOfSevenStepsWantsEachToPass fails each command of the project's in the run that five judges share, and then
+// one, or the last listing, beside a fault: the fault stays the answer.
+//
+// Risk: a run whose program failed passes, or its failing hides what it did.
+func TestAJudgeOfSevenStepsWantsEachToPass(t *testing.T) {
+	t.Parallel()
+	for _, judge := range []string{"dry-run", "apply-twice", "one-folder", "one-footer", "names-changes"} {
+		for _, n := range []int{2, 4, 6} {
+			s := goodStepsOf(t, judge)
+			s.good[n-1].exit = 1
+			if v := judgeSteps(t, s); v.Answer != refusal || !said(v, refusal, fmt.Sprintf("command %d did not exit 0", n)) {
+				t.Errorf("%s, command %d fails: %+v", judge, n, v)
+			}
+		}
+	}
+	now := []string{"notes/a.md=1", "notes/b.md=3", "notes/c.md=4"}
+	for name, c := range map[string]struct {
+		judge     string
+		fails, at int
+		files     []string
+		why       string
+	}{
+		"a dry run that writes":            {"dry-run", 2, 3, []string{"notes/a.md=9", "notes/b.md=2"}, "command 2 changed files"},
+		"a second apply that writes":       {"apply-twice", 6, 7, []string{"notes/a.md=1"}, "command 6 changed files again"},
+		"a second apply outside":           {"one-folder", 6, 7, append(slices.Clone(now), "x=1"), "command 6 changed files outside"},
+		"a second change not named":        {"names-changes", 6, 7, []string{"notes/a.md=1", "notes/b.md=5"}, "command 6 changed files that it does not name"},
+		"a first apply outside, then none": {"one-folder", 6, 5, append(slices.Clone(now), "x=1"), "command 4 changed files outside"},
+		"a first apply outside, unlisted":  {"one-folder", 7, 5, append(slices.Clone(now), "x=1"), "command 4 changed files outside"},
+	} {
+		s := goodStepsOf(t, c.judge)
+		s.good[c.fails-1].exit, s.good[c.at-1] = 1, listing(c.files...)
+		if v := judgeSteps(t, s); v.Answer != finding || !said(v, finding, c.why) {
+			t.Errorf("%s: %+v, want a finding %q", name, v, c.why)
+		}
+	}
+	s := goodStepsOf(t, "names-changes")
+	s.good[5].out, s.good[6] = "changed notes/b.md\n", listing("notes/a.md=1", "notes/b.md=5", "notes/c.md=4")
+	if v := judgeSteps(t, s); v.Answer != green {
+		t.Errorf("a second change that is named: %+v", v)
+	}
+}
+
 // TestAJudgeOfStepsChosenName: the name a run chooses is one name through the whole run, and no flag.
 func TestAJudgeOfStepsChosenName(t *testing.T) {
 	t.Parallel()
 	for name, turn := range map[string]func(s *stepsSide){
 		"another file later": func(s *stepsSide) { s.good[2].words = []string{"stat", "-c", "%F %n", "other.toml"} },
-		"a flag":             func(s *stepsSide) { s.good[0].words = []string{"stat", "-c", "%F %n", "--help"} },
+		"a flag": func(s *stepsSide) {
+			s.good[0].words = []string{"stat", "-c", "%F %n", "--help"}
+			s.good[2].words = s.good[0].words
+		},
 	} {
 		s := goodStepsOf(t, "unread-config")
 		turn(&s)
@@ -208,6 +259,8 @@ func TestAJudgeOfNamedChangesTellsAPathFromAWord(t *testing.T) {
 		"from the root, then not named":   {"a.md b.md", "wrote /work/try/a.md", finding, "that it does not name"},
 		"not named, then from the root":   {"a.md b.md", "wrote /work/try/b.md", finding, "that it does not name"},
 		"from the home folder":            {"notes/b.md", "wrote ~/try/notes/b.md", refusal, root},
+		"another file by its first dot":   {"a.md", "wrote .a.md", finding, "that it does not name"},
+		"a folder above, from the root":   {"a.md", "wrote /work/try/../a.md", refusal, root},
 		"a folder whose name ends with ~": {"notes/b.md", "wrote x~/notes/b.md", finding, "that it does not name"},
 	} {
 		var was, now []string

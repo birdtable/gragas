@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `init` and `upgrade` record the comments in the code that switch a rule off, without line numbers, so one that moves stays recorded. For a tool the record marks, `check` fails on a new comment the record does not hold, and counts aloud the comments a change writes into the record.
+time: 2026-12-30T17:00:00Z

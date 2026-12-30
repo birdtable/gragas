@@ -118,3 +118,28 @@ func TestAMistypedLineCarriesTheLineItSays(t *testing.T) {
 		}
 	}
 }
+
+// TestAnAnswerGivesAValueAsItIsNotQuoted: a name that holds a space other than
+// U+0020 is quoted in a drawn table and is in the --json document as it is.
+// Risk: a script reads a name that no file has.
+func TestAnAnswerGivesAValueAsItIsNotQuoted(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"bbbb\u00a0cccc", "bbbb\u202fcccc", "bbbb\u3000cccc"} {
+		doc, err := renderJSON(map[string]string{"name": name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := `"name": "` + name + `"`; !strings.Contains(string(doc), want) {
+			t.Errorf("the document is %s, want %q in it", doc, want)
+		}
+		// --json answers through document, which marshals and masks by itself.
+		j := newJournal(t, nil, "check")
+		var out strings.Builder
+		j.p.Stdout = &out
+		s := &session{p: j.p, json: true}
+		s.document(model.QueryDoc{Command: name})
+		if want := `"command": "` + name + `"`; !strings.Contains(out.String(), want) {
+			t.Errorf("the answer is %s, want %q in it", out.String(), want)
+		}
+	}
+}

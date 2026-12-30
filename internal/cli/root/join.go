@@ -11,6 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	initcmd "github.com/birdtable/gragas/internal/cli/cmd/init"
 	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -27,6 +28,11 @@ type builtCommand = kit.Package[*cobra.Command]
 type kitSession struct{ s *session }
 
 var _ kit.Session = kitSession{}
+
+// InitCommand is init's command, which internal/cli/cmd/init draws.
+func (k kitSession) InitCommand() *cobra.Command { return k.s.initCmd() }
+
+var _ initcmd.Root = kitSession{}
 
 // Say says a line of the command's report, and none once one was withheld:
 // what is on the screen is then a beginning, never a report with a gap.

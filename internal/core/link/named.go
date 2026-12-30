@@ -17,7 +17,8 @@ const (
 
 // Named is what a project's pin names, held to the places its release
 // declares: every declared place, filled or not, by id. An id the release
-// has not, a form that is not the place's, a group a set has not, a word of
+// has not, a form that is not the place's, a group a set has not, unless it
+// takes groups of the project's own, named by a word, a word of
 // more than letters, digits and . _ - / @ :, or a path that is not clean and
 // inside the project is refused. No value is quoted. groups are each set's
 // names by its id, as its example gives them.
@@ -25,7 +26,7 @@ func Named(values map[string]any, declared []model.Place, groups map[string][]st
 	out := make(map[string]Place, len(declared))
 	of := make(map[string]model.Place, len(declared))
 	for _, d := range declared {
-		out[d.ID] = Place{Exempts: d.Exempts, One: d.One, Sets: d.Shape == shapeSets}
+		out[d.ID] = Place{Exempts: d.Exempts, One: d.One, Sets: d.Shape == shapeSets, Own: d.OwnGroups}
 		of[d.ID] = d
 	}
 	for _, id := range keysOf(values) {
@@ -53,7 +54,15 @@ func (p *Place) take(id string, v any, groups []string, words bool) error {
 		p.Groups = map[string][]string{}
 		for _, name := range keysOf(sets) {
 			if !slices.Contains(groups, name) {
-				return fmt.Errorf("the place %s has no group of that name: it has %s", id, strings.Join(groups, ", "))
+				switch {
+				case !p.Own:
+					return fmt.Errorf("the place %s has no group of that name: it has %s", id, strings.Join(groups, ", "))
+				case name == "" || strings.ContainsFunc(name, notOfAWord):
+					return fmt.Errorf("the place %s takes groups named by words of letters, digits and . _ - / @ : only", id)
+				case name == "__proto__":
+					// as a key of an object a JavaScript config writes, it adds no key
+					return fmt.Errorf("the place %s takes no group of the name __proto__", id)
+				}
 			}
 			if p.Groups[name], err = texts(id, sets[name], false, words); err != nil {
 				return err

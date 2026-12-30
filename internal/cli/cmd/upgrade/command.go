@@ -77,6 +77,12 @@ each linter of yours that is compared by what it prints, as gragas check
 does. The linter loads your config, which may be code. An upgrade that
 moves the release runs none.
 
+The projects in folders below this one move with it, in the same plan
+and by the same yes: each whose pin names the same rulebook and the
+same source, to the same release. The plan names each one it leaves
+alone, and why. If one of them is refused, nothing is written in any.
+Their weaker lines are listed, and only this project's are asked about.
+
 With --apply it writes, in the project's .gragas folder:
   pin.json        a skip of a rule with a new id names that id, and
                  one the release leaves without a rule stays as it is;
@@ -108,7 +114,7 @@ or another rulebook, is refused; a project with no lock is not ready.
 			return s.Exit(s.Upgrade(cmd.Context(), cmd))
 		},
 	}
-	c.Flags().String("to", "", "The release to upgrade to, when no build of the rulebook is installed")
+	c.Flags().String("to", "", "The release to move to")
 	c.Flags().String("content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none")
 	c.Flags().String("gragas-checksums", "", "The checksums.txt of this gragas release, as a file: the lock's gragas row is written from it; without it the row stays as it is")
 	c.Flags().StringArray("publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")

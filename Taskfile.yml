@@ -604,6 +604,8 @@ tasks:
         timeout: 1m
       - task: release-guard
         timeout: 2m
+      - task: open-lists
+        timeout: 1m
       - task: warm
         timeout: 17m
       # A red step before self-check leaves it unrun, so a failed run runs it here (red again if self-check was the red one).
@@ -701,6 +703,8 @@ tasks:
         timeout: 1m
       - task: release-guard
         timeout: 2m
+      - task: open-lists
+        timeout: 1m
       # A red step before self-check leaves it unrun, so a failed run runs it here (red again if self-check was the red one).
       - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'
         timeout: 10m
@@ -717,6 +721,15 @@ tasks:
       - task: full-checks
         vars: {SKIP_UNCHANGED: "0"}
       - task: names
+
+  open-lists:
+    desc: "The open lists a release would carry, counted against what is accepted: release-body and release-checks-part run it"
+    cmds:
+      # Red when a list holds more than the count accepted here, so a count that grew is read before a tag; a row swapped
+      # for another at the same count is not seen. A list not named here must be empty.
+      # Why the waivers remain: docs/reasons/waivers-before-the-first-release.md.
+      - cmd: "{{.GATE}} open --accept waivers=20 --accept experimental=818"
+        timeout: 1m
 
   # ---- the release recipe: the tier, then the recipe's own steps ----
 
@@ -962,11 +975,11 @@ tasks:
           [ -z "$bad" ]
         timeout: 3m
 
-  # The seven generated-file checks read the tree and write nothing, so they run side by side as deps: the
+  # The eight generated-file checks read the tree and write nothing, so they run side by side as deps: the
   # commit's longest member was seven commands in a row. A red check does not stop the others, and each names itself.
-  # The seventh, generated-presets, writes only a temp folder of its own run, never the tree.
+  # The last, generated-presets, writes only a temp folder of its own run, never the tree.
   generated-files:
-    desc: Every generated file is current, the seven checks side by side
+    desc: Every generated file is current, the eight checks side by side
     deps:
       - task: generated-commands
         vars: {NO_NETWORK: "{{.NO_NETWORK}}"}
@@ -979,6 +992,8 @@ tasks:
       - task: generated-surface
         vars: {NO_NETWORK: "{{.NO_NETWORK}}"}
       - task: generated-docs
+        vars: {NO_NETWORK: "{{.NO_NETWORK}}"}
+      - task: generated-race
         vars: {NO_NETWORK: "{{.NO_NETWORK}}"}
       - task: generated-presets
         vars: {NO_NETWORK: "{{.NO_NETWORK}}", CALL_LIMIT: "{{.CALL_LIMIT}}"}
@@ -1021,6 +1036,13 @@ tasks:
       - cmd: go run -trimpath ./cmd/gragas-docs --check
         timeout: 3m
 
+  # gate/race.txt is what cmd/gragas-dev/race.go leaves of go list: the patterns there are a person's, the file is not.
+  generated-race:
+    internal: true
+    cmds:
+      - cmd: "{{.GATE}} race-packages --check"
+        timeout: 3m
+
   # The presets through the plugins tools.yaml pins: gragas-dev holds plugins/lock.yaml to the pins,
   # approves each by its pinned digest in a state folder it makes for this run, never the account's, and runs
   # gragas preset --check through them. A plugin missing, a digest off its pin and a changed bundle are red. A plant
@@ -1054,7 +1076,7 @@ tasks:
   # No limit of the host refuses a released plugin. It loads modules fetched from other repositories, so it runs on
   # GitHub Actions alone: anywhere else gragas-dev leaves it out and says so.
   plugin-limits:
-    desc: Every released plugin opens under the host's limits
+    desc: Every released plugin opens under the host's limits and answers alike in both engines
     cmds:
       - cmd: "{{.GATE}} plugin-limits"
         timeout: 8m
@@ -1078,6 +1100,8 @@ tasks:
       - cmd: "{{.GATE}} preset-plugins -C {{shellQuote .PRESET_ROOT}}{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}} -write"
         timeout: 6m
       - cmd: "{{.GATE}} layers"
+        timeout: 5m
+      - cmd: "{{.GATE}} race-packages --write"
         timeout: 5m
       - cmd: "{{.GATE}} surface"
         timeout: 5m

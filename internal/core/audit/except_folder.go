@@ -2,8 +2,12 @@ package audit
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"strings"
+
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pathglob"
 )
 
 // offRow is a finding of an exception that turns its binding off for the paths
@@ -12,6 +16,115 @@ type offRow struct {
 	finding Finding
 	where   string
 	soft    bool
+}
+
+// saysLeftOut adds row, of an exception x that turns b off for its paths, to
+// res: as waived where every folder x names has a row of the rule, and else
+// among the findings foldOff may make one. Where a path of x names no folder,
+// the config's name has to have a row too, as for any setting.
+func saysLeftOut(in Input, c config, b Binding, x plugin.Except, row offRow, res *Result) {
+	folders, unnamed := leftOut(in.Tracked, path.Join(in.Dir, path.Dir(c.File)), x)
+	until, waived := foldersExempt(in, b.Rule, path.Dir(c.File), folders)
+	if waived && (unnamed || len(folders) == 0) {
+		to, cleared := lookup(in, b.Rule, c.File)
+		until, waived = sooner(until, to), cleared
+	}
+	if waived {
+		res.Exempt = append(res.Exempt, Exempt{row.finding, until})
+		return
+	}
+	res.Findings = append(res.Findings, row.finding)
+	// The finding of a skipped rule is left out later, and would take with it
+	// the others it stood for.
+	if in.Skipped == nil || !in.Skipped(b.Rule) {
+		*in.off = append(*in.off, row)
+	}
+}
+
+// leftOut are the folders the paths of x name, from the config's folder, and
+// whether one of them names none; base is the config's folder among the
+// tracked files. A glob names the plain names it has before a pattern. One
+// that begins with ** and then has such names means a folder of those names at
+// any depth: each that holds a tracked file it matches. A file's own name is
+// no folder, another glob that begins with a pattern names none, and neither
+// does an outside list.
+func leftOut(t TrackedFiles, base string, x plugin.Except) (folders []string, unnamed bool) {
+	add := func(folder string) {
+		if !slices.Contains(folders, folder) {
+			folders = append(folders, folder)
+		}
+	}
+	for _, g := range x.Files {
+		parts := strings.Split(g, "/")
+		lead := 0
+		for lead < len(parts) && parts[lead] == "**" {
+			lead++
+		}
+		n := slices.IndexFunc(parts[lead:], isPattern)
+		switch {
+		case n < 1:
+			unnamed = true
+		case lead == 0:
+			add(path.Join(parts[:n]...))
+		default:
+			for _, folder := range reachedFolders(t, base, g, parts[lead:lead+n]) {
+				add(folder)
+			}
+		}
+	}
+	return folders, unnamed || len(x.Files) == 0
+}
+
+func isPattern(part string) bool { return strings.ContainsAny(part, `*?[{(!\\`) }
+
+// reachedFolders are the folders below base that end in names and hold a
+// tracked file glob matches, each from base.
+func reachedFolders(t TrackedFiles, base, glob string, names []string) []string {
+	g, err := pathglob.Parse(glob)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, p := range t.Paths {
+		rel, ok := p, true
+		if base != "." {
+			rel, ok = strings.CutPrefix(p, base+"/")
+		}
+		if !ok || !g.Match(rel) {
+			continue
+		}
+		parts := strings.Split(rel, "/")
+		for end := len(names); end < len(parts); end++ {
+			if slices.Equal(parts[end-len(names):end], names) {
+				out = append(out, path.Join(parts[:end]...))
+			}
+		}
+	}
+	return out
+}
+
+// foldersExempt says whether a row of rule clears each of folders below dir,
+// and until when the first of those rows runs out.
+func foldersExempt(in Input, rule, dir string, folders []string) (until string, ok bool) {
+	for _, folder := range folders {
+		if in.ExemptFolder == nil {
+			return "", false
+		}
+		to, cleared := in.ExemptFolder(rule, path.Join(dir, folder))
+		if !cleared {
+			return "", false
+		}
+		until = sooner(until, to)
+	}
+	return until, true
+}
+
+// sooner is the earlier of two days, one of which may be none.
+func sooner(a, b string) string {
+	if a == "" || b != "" && b < a {
+		return b
+	}
+	return a
 }
 
 // foldOff makes one finding of the rules that exceptions turn off for the same

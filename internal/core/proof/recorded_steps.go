@@ -49,11 +49,11 @@ func stepJudges() []runForm {
 	confirmed := ownStep("--apply", "--confirm")
 	confirmed.named = true
 	return []runForm{
-		{name: "dry-run", steps: sevenSteps(), fault: 3, judge: judgeDryRun},
-		{name: "apply-twice", steps: sevenSteps(), fault: 7, judge: judgeApplyTwice},
-		{name: "one-folder", steps: sevenSteps(), fault: 5, judge: judgeOneFolder},
-		{name: "one-footer", steps: sevenSteps(), fault: 2, shut: json, judge: judgeOneFooter},
-		{name: "names-changes", steps: sevenSteps(), fault: 4, shut: json, judge: judgeNamesChanges},
+		{name: "dry-run", steps: sevenSteps(), fault: 3, judge: allPassed(judgeDryRun)},
+		{name: "apply-twice", steps: sevenSteps(), fault: 7, judge: allPassed(judgeApplyTwice)},
+		{name: "one-folder", steps: sevenSteps(), fault: 5, judge: allPassed(judgeOneFolder)},
+		{name: "one-footer", steps: sevenSteps(), fault: 2, shut: json, judge: allPassed(judgeOneFooter)},
+		{name: "names-changes", steps: sevenSteps(), fault: 4, shut: json, judge: allPassed(judgeNamesChanges)},
 		{name: "confirm-by-name",
 			steps: []runStep{listed(), ownStep("--apply", "--yes"), listed(), confirmed, listed()},
 			fault: 2, judge: judgeConfirmByName,

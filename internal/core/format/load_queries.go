@@ -5,7 +5,7 @@ package format
 // fake store by them.
 func LoadQueries() map[string]string {
 	return map[string]string{
-		"rules": rulesQuery, "reasoning": reasoningQuery, "pros": prosQuery, "cons": consQuery,
+		"rules": rulesQuery, "files": filesQuery, "reasoning": reasoningQuery, "pros": prosQuery, "cons": consQuery,
 		"tags": tagsQuery, "relations": relationsQuery, "sources": sourcesQuery, "standing": standingQuery,
 		"pairs": pairsQuery, "bindings": bindingsQuery, "matchers": matchersQuery, "scopes": scopesQuery,
 		"exemptions": exemptionsQuery, "terms": termsQuery, "cited": citedQuery, "decisions": decisionsQuery,

@@ -1,0 +1,3 @@
+kind: Added
+body: Recorded runs can show that outside text is printed safely, that a part builds alone, that a public surface is marked, that a processing key outlives redelivery, that an import is quiet, that modules test alone, that a probe changes nothing and that a stopped backfill ends right.
+time: 2026-12-30T15:25:00Z

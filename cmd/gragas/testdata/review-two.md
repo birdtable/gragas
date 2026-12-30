@@ -1,6 +1,6 @@
 # Rules a review holds
 
-Ask each question of a change: those under "Every change", and those under a heading whose patterns a changed file matches.
+Ask each question of a change: those under "Every change", and those under a heading whose patterns a changed file matches. A line "Asked only of files matching" narrows its rule to them.
 `gragas query review-rules-for-files --file <path>` lists them for the files of a change, and `gragas query --file <path>` gives every rule of a file.
 
 ## For files tagged language:go: "**/*.go"

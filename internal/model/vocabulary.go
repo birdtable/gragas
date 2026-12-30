@@ -31,6 +31,9 @@ type Place struct {
 	Exempts bool
 	// One is true where the project names exactly one thing.
 	One bool
+	// OwnGroups is true where a project names groups of a set that the
+	// example has not.
+	OwnGroups bool
 }
 
 // Dimension is one way a tag says what a thing is.

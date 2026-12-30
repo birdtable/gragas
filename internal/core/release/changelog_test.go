@@ -217,6 +217,30 @@ func TestANewTrialRuleSaysItsToolAndCountsAsBefore(t *testing.T) {
 	}
 }
 
+// TestAnAddedRuleThatDoesNotApplyAsksNothing: a proposed or retired rule that
+// a release adds is listed as added, with no action for a project.
+func TestAnAddedRuleThatDoesNotApplyAsksNothing(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		status   model.Status
+		sentence string
+	}{
+		"proposed": {model.Proposed, "A new rule is proposed and does not apply yet."},
+		"retired":  {model.Retired, "A rule is added as retired and does not apply."},
+	} {
+		rel, err := release.Changelog(release.ChangelogInputs{
+			Version: "1.1.0", Bumped: release.Bumped{Version: "1.1.0", Level: release.LevelMinor}, Actions: table(),
+			Delta: release.Delta{Rules: []release.RuleDiff{{ID: "r1", Changes: []release.RuleChange{release.RuleAdded}, Status: c.status}}},
+		})
+		if err != nil || len(rel.Entries) != 1 {
+			t.Fatalf("%s: entries %v, %v; want one", name, rel.Entries, err)
+		}
+		if e := rel.Entries[0]; e.ConsumerAction != "phrase of none" || e.Sentence != c.sentence || e.Change != model.ChangeAdded {
+			t.Errorf("%s: %s, %q, %q; want added, phrase of none, %q", name, e.Change, e.ConsumerAction, e.Sentence, c.sentence)
+		}
+	}
+}
+
 // A trial rule whose binding stands in an entry that a rule in force holds at
 // error is built at that severity: the consumer action says it fails.
 // Risk: the changelog calls a rule that ends a build a warning.

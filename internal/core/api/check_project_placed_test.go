@@ -841,3 +841,28 @@ func TestCompareIsAskedWithTheRuleBehindEachEntry(t *testing.T) {
 		t.Errorf("compare was asked with the entries %q, want %q", asked, want)
 	}
 }
+
+// TestCheckSaysOneRowOfAPlacedToolWhosePluginDoesNotOpen: the row that says the plugin's tool was not checked is the
+// only one of the tool.
+//
+// Risk: one tool not checked is counted as two.
+func TestCheckSaysOneRowOfAPlacedToolWhosePluginDoesNotOpen(t *testing.T) {
+	t.Parallel()
+	got, _, err := placedProject{bundle: boundStandin(t), install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+		pl := reads(w, root)
+		pl.OpenErr = port.ErrNotApproved
+		return pl
+	}}.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []string
+	for _, n := range got.NotChecked {
+		if n.Tool == "standin" {
+			rows = append(rows, n.Msg)
+		}
+	}
+	if len(rows) != 1 || !strings.Contains(rows[0], "could not be opened") || got.Word() != model.NotReady {
+		t.Errorf("word %v, rows of standin = %q; want one, and not ready", got.Word(), rows)
+	}
+}

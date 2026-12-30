@@ -17,7 +17,7 @@ func (k kitSession) Query(ctx context.Context, q model.QueryAsk) (model.QueryAns
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.QueryAnswer, error) {
 		// rule_trials counts a rule's releases by the release tags.
 		p.History = k.queryHistory()
-		return coreapi.Query(ctx, p, r, k.s.p.Config.NamesFile, k.s.p.Contract, q)
+		return coreapi.Query(ctx, k.s.reading(p), r, k.s.p.Config.NamesFile, k.s.p.Contract, q)
 	})
 }
 
@@ -27,7 +27,7 @@ func (k kitSession) QueryProject(ctx context.Context, q model.QueryAsk) (model.Q
 	return inProjectOf(ctx, k, "query", func(ctx context.Context, p port.Ports, here string) (model.QueryAnswer, error) {
 		// The facts are of the files HEAD holds, so the project's git is read.
 		p.History = k.queryHistory()
-		return coreapi.QueryProject(ctx, p, here, pinPath, q, k.projectAsk(here))
+		return coreapi.QueryProject(ctx, k.s.reading(p), here, pinPath, q, k.projectAsk(here))
 	})
 }
 

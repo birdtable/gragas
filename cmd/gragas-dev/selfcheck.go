@@ -45,7 +45,7 @@ func runSelfCheck(ctx context.Context, environ []string, args []string, stdout, 
 		talk.Text("::warning title=self-check::the self-check checked nothing: it waits for the contract 3 bundles of the plugins and their plugins/lock.json\n")
 		return exitDone
 	}
-	if code, left := leftOutOffGitHub(talk, environ, "self-check", "the project to its pinned rulebook", "the project was not checked"); left {
+	if code, left := leftOutOffGitHub(talk, environ, "self-check", "approves plugins", "the project to its pinned rulebook", "the project was not checked"); left {
 		return code
 	}
 	said, err := selfCheck(ctx, environ, ".", *root)

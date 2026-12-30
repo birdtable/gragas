@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  A project in a folder of its repository is set up and checked from that folder. A tool gragas doesn't yet know to serve there is still refused by name, and `gragas check` names the rules meant from the repository's root, such as those for `.github/`, as not judged.
+time: 2026-12-30T16:25:00Z

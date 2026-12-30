@@ -61,7 +61,7 @@ func TestTheCheckAsksACIStepOverARowOfAFolder(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			asked := slices.ContainsFunc(ofKind(got, model.GateWiringMissing), func(f model.GateFinding) bool {
+			asked := slices.ContainsFunc(slices.Concat(ofKind(got, model.GateWiringMissing), ofKind(got, model.GateNotJudged)), func(f model.GateFinding) bool {
 				return strings.Contains(f.Msg, `no CI step runs "standin run"`)
 			})
 			if asked == c.cleared || slices.Contains(got.Exempt, rowStands) != c.cleared {
@@ -121,7 +121,7 @@ func TestTheCheckSaysAnUnheldRuleOverARowOfAFolder(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			said := slices.ContainsFunc(ofKind(got, model.GateNotJudged), func(f model.GateFinding) bool { return f.Rule == "go.errors.9" })
+			said := slices.ContainsFunc(ofKind(got, model.GateNotJudged), func(f model.GateFinding) bool { return strings.Contains(f.Msg, "go.errors.9: ") })
 			if said == c.cleared || slices.Contains(got.Exempt, rowStands) != c.cleared {
 				t.Errorf("said %v, exempt %q: %+v", said, got.Exempt, got.Findings)
 			}

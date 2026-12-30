@@ -53,7 +53,7 @@ type initFlags struct {
 	moves bool
 }
 
-func (s *session) initCmd(ctx context.Context) *cobra.Command {
+func (s *session) initCmd() *cobra.Command {
 	var f initFlags
 	c := &cobra.Command{
 		Use:   "init",
@@ -125,7 +125,7 @@ Without --installed, init fetches the release from its source.
 	fl.StringVar(&f.places, "places", "", "A project: a file naming its places, in the pin's own shape: {\"places\":{...}}")
 	fl.StringVar(&f.confirm, "confirm", "", kit.ConfirmUsage)
 	fl.Bool("apply", false, "Write the files")
-	c.RunE = func(cmd *cobra.Command, _ []string) error { return exitErr(s.init(ctx, cmd, f)) }
+	c.RunE = func(cmd *cobra.Command, _ []string) error { return exitErr(s.init(cmd.Context(), cmd, f)) }
 	return c
 }
 
@@ -395,7 +395,7 @@ func (s *session) withGit(to string) (world port.Ports, ok bool) {
 	h, err := s.p.History(run)
 	switch {
 	case errors.Is(err, ErrNoGit):
-		s.end(ending{word: model.NotReady, what: "init needs git to " + to + ": set programs.git in the settings file, or GRAGAS_GIT, to the absolute path of git", next: "edit the settings file"})
+		s.end(ending{word: model.NotReady, what: "init needs git to " + to + ": " + model.NameGit(s.p.Config.SettingsFile), next: "edit the settings file"})
 		return world, false
 	case err != nil:
 		s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error(), steps: model.StepsOf(err)})

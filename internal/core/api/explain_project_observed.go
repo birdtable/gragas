@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
 // observed is o as the row says it: with the rules that hold the entry, the
@@ -64,6 +65,15 @@ func pageLink(base string, id model.RuleID) string {
 	return fmt.Sprintf("%s/%s", strings.TrimRight(base, "/"), id)
 }
 
+// sourcesNamed are the patterns of the source files m names, none where it
+// names none.
+func sourcesNamed(m plugin.Tool) []string {
+	if m.Comments == nil {
+		return nil
+	}
+	return m.Comments.Files
+}
+
 // toolRow is tool's row in the unit at dir: its config files and the
 // observation of each entry, at each target the release binds it at.
 func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.ProjectTool {
@@ -72,11 +82,14 @@ func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.Proje
 		row.Unknown = "the tool configs were not read: " + r.ask.Readers.Refused
 		return row
 	}
+	var sources []string
 	if m, found, err := r.manifestOf(ctx, tool); err != nil {
 		row.Unknown = err.Error()
 		return row
 	} else if found && m.Config != nil && m.Config.RuleFiles != nil {
 		return r.ruleFileRow(ctx, row, m, dir)
+	} else if found {
+		sources = sourcesNamed(m)
 	}
 	files, err := r.configOf(ctx, tool, dir)
 	if err != nil {
@@ -112,7 +125,7 @@ func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.Proje
 				o.Word, o.Reason = said.word, said.reason
 			}
 			seen := r.observed(tool, target, o)
-			r.sayMasked(&seen, tracked, base, o.Key, entries)
+			r.sayMasked(&seen, tracked, base, o.Key, entries, sources)
 			row.Observations = append(row.Observations, seen)
 		}
 	}

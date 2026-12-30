@@ -35,6 +35,9 @@ const (
 func TestAWeakerLineFailsUnlessItIsRecorded(t *testing.T) {
 	t.Parallel()
 	const gained, unnamed, gone, upgrade = "that it had not at the merge base", "no longer names", "was taken away", "type gragas upgrade"
+	const unmarked = "no longer says the comments of"
+	const mark = `{"format":1,"kind":"comment-tool","tool":"standin"}` + "\n"
+	const comment = `{"file":"a.go","format":1,"kind":"comment","rule":"go.errors.9","text":"x","tool":"standin"}` + "\n"
 	should := func(book string) string {
 		return strings.Replace(boundStandin(t)(book), `"strength": "must"`, `"strength": "should"`, 1)
 	}
@@ -67,6 +70,9 @@ func TestAWeakerLineFailsUnlessItIsRecorded(t *testing.T) {
 		"the record taken away":          {base: map[string]string{weakerFile: weakerHeld}, baseSays: gone},
 		"an empty record taken away":     {base: map[string]string{weakerFile: ""}, baseSays: gone},
 		"never one, none at the base":    {upgrade: true, base: map[string]string{"a.json": "{}\n"}},
+		"a comment gained since":         {record: weakerHeld + mark + comment, recorded: true, base: map[string]string{weakerFile: weakerHeld + mark}, baseSays: gained},
+		"comments first marked since":    {record: weakerHeld + mark + comment, recorded: true, base: map[string]string{weakerFile: weakerHeld}},
+		"the comments' mark dropped":     {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: weakerHeld + mark}, baseSays: unmarked},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -92,7 +98,7 @@ func TestAWeakerLineFailsUnlessItIsRecorded(t *testing.T) {
 			if f.Advisory != c.recorded || strings.Contains(f.Fix, upgrade) != c.upgrade {
 				t.Errorf("the line: listed only %v, fix %q; want listed only %v, naming upgrade %v", f.Advisory, f.Fix, c.recorded, c.upgrade)
 			}
-			for _, says := range []string{gained, unnamed, gone} {
+			for _, says := range []string{gained, unnamed, gone, unmarked} {
 				found := slices.IndexFunc(got.Findings, func(f model.GateFinding) bool { return strings.Contains(f.Msg, says) })
 				if (found >= 0) != (c.baseSays == says) {
 					t.Errorf("a finding saying %q: %v, want %v: %+v rows %+v", says, found >= 0, c.baseSays == says, got.Findings, got.NotChecked)

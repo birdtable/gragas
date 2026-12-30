@@ -1,0 +1,2 @@
+go test fuzz v1
+string("{\"name\":\"site\",\"dependencies\":{\"a\":\"1\",\"b\":\"npm:@s/c@2\"},\"devDependencies\":{\"a\":\"1\"}}")

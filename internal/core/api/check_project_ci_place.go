@@ -94,18 +94,11 @@ func (c ciTools) plays(tool string) bool {
 
 // tabled adds to out what CI shows of t's line. unknown are the must rules it
 // could not say a CI job holds.
-func (c ciTools) tabled(ctx context.Context, in wiredProject, t tabledTool, out model.ProjectCheck) (_ model.ProjectCheck, unknown []model.RuleID) {
+func (c ciTools) tabled(ctx context.Context, in wiredProject, t tabledTool, out model.ProjectCheck) (_ model.ProjectCheck, unknown []model.RuleID, unjudged []unjudgedRule) {
 	command, unfilled := commandInCI(t.name, t.m, c.words, t.mask)
 	if command == "" {
-		why := firstSaid(unfilled, "its plugin gives no command that reads the whole tree")
-		if len(c.unwaived(ctx, in, "", t.must)) > 0 {
-			return c.noCommand(ctx, in, t.mask(t.name), why, t.must, out)
-		}
-		if !c.plays(t.name) && !c.others[t.name] || !anyCI(in, t.places) {
-			return out, nil
-		}
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "where CI runs " + t.mask(t.name) + " was not checked: " + why})
-		return out, nil
+		out, unknown = c.unfilledTabled(ctx, in, t, firstSaid(unfilled, "its plugin gives no command that reads the whole tree"), out)
+		return out, unknown, nil
 	}
 	line := c.lineOf(in, t.m, command)
 	seen := seePlaces(in, t.places, line)
@@ -122,27 +115,52 @@ func (c ciTools) tabled(ctx context.Context, in wiredProject, t tabledTool, out 
 	out.NotChecked = append(out.NotChecked, t.notJudged(seen.open)...)
 	if seen.held != "" || len(t.must) == 0 {
 		out.NotChecked = append(out.NotChecked, t.notJudged(seen.unread)...)
-		return out, nil
+		return out, nil, nil
 	}
 	open := c.unwaived(ctx, in, ownName(t.name, withRunLine(t.m, command)), t.must)
 	if len(seen.unsafe) > 0 {
 		// that finding names no rule, so the ones the line should hold are counted
 		out.NotChecked = append(out.NotChecked, t.notJudged(seen.unread)...)
-		return out, open
+		return out, open, nil
 	}
 	if len(open) == 0 {
 		// the waiver is for the missing step, not for what was not looked at
 		out.NotChecked = append(out.NotChecked, t.notJudged(seen.unread)...)
 		out.Exempt = append(out.Exempt, "the CI step of "+t.mask(t.name)+": waived")
-		return out, nil
+		return out, nil, nil
 	}
-	f := t.missingLine(line, open, seen)
-	// with no workflow gragas reads it is printed and not failed
-	if f.Advisory = !slices.ContainsFunc(seen.read, isWorkflow) && len(seen.unread) == 0; f.Advisory {
-		unknown = open
+	if !slices.ContainsFunc(seen.read, isWorkflow) && len(seen.unread) == 0 {
+		var gone string
+		var followed bool
+		out, gone, followed = noWorkflow(ctx, in, t.mask, unheld{tool: t.name, command: command, open: open, places: t.places}, out)
+		if !followed {
+			return out, open, nil
+		}
+		if gone == "" {
+			f := t.missingLine(line, open, seen)
+			f.Advisory = true
+			out.Findings = append(out.Findings, ruleFinding(string(open[0]), f))
+			return out, open, nil
+		}
+		seen.near = []string{gone}
 	}
-	out.Findings = append(out.Findings, ruleFinding(string(open[0]), f))
-	return out, unknown
+	why, add := t.noLine(seen), t.asLastStep(line)
+	for _, id := range open {
+		unjudged = append(unjudged, unjudgedRule{id, "no CI step runs " + strconv.Quote(shownWiring(t.mask, line.Text)) + " (" + t.mask(why) + ")", add})
+	}
+	return out, nil, unjudged
+}
+
+// unfilledTabled is what is said of t where no command of its line is known,
+// for why.
+func (c ciTools) unfilledTabled(ctx context.Context, in wiredProject, t tabledTool, why string, out model.ProjectCheck) (model.ProjectCheck, []model.RuleID) {
+	if len(c.unwaived(ctx, in, "", t.must)) > 0 {
+		return c.noCommand(ctx, in, t.mask(t.name), why, t.must, out)
+	}
+	if (c.plays(t.name) || c.others[t.name]) && anyCI(in, t.places) {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "where CI runs " + t.mask(t.name) + " was not checked: " + why})
+	}
+	return out, nil
 }
 
 // lineOf is command, the filled run line of m, as it is looked for in CI.
@@ -174,6 +192,13 @@ func (t tabledTool) unsafeStep(line project.CILine, u unsafePlace) model.GateFin
 // missingLine is the finding of a line that stands in no place, for the rules
 // no waiver clears.
 func (t tabledTool) missingLine(line project.CILine, open []model.RuleID, seen tabledSeen) model.GateFinding {
+	why := t.noLine(seen)
+	return gateFinding(model.GateWiringMissing, "the CI step of "+t.mask(t.name), "", 0,
+		t.mask(t.name)+" holds "+joinRules(open)+", and no CI step runs "+strconv.Quote(shownWiring(t.mask, line.Text))+": "+t.mask(why), t.asLastStep(line))
+}
+
+// noLine is why no place holds the line.
+func (t tabledTool) noLine(seen tabledSeen) string {
 	why := "no file it is looked for in is there"
 	switch {
 	case len(seen.near) > 0:
@@ -183,8 +208,7 @@ func (t tabledTool) missingLine(line project.CILine, open []model.RuleID, seen t
 	case len(seen.read) > 0:
 		why = "not run by " + strings.Join(seen.read, ", ")
 	}
-	return gateFinding(model.GateWiringMissing, "the CI step of "+t.mask(t.name), "", 0,
-		t.mask(t.name)+" holds "+joinRules(open)+", and no CI step runs "+strconv.Quote(shownWiring(t.mask, line.Text))+": "+t.mask(why), t.asLastStep(line))
+	return why
 }
 
 // asLastStep is the fix of both findings: the line, and the place it belongs in.

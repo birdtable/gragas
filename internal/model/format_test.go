@@ -31,12 +31,10 @@ const examples = "../testdata/format-v3"
 // fileKinds are the file kinds of section 7.1 and the adapter of section 4.1, and the schema of each.
 func fileKinds() map[string]string {
 	return map[string]string{
-		"checker":    "v3/checker.schema.json",
 		"identity":   "v3/identity.schema.json",
 		"structure":  "v3/structure.schema.json",
 		"terms":      "v3/terms.schema.json",
-		"rules":      "v3/rules.schema.json",
-		"block":      "v3/block.schema.json",
+		"rule":       "v3/rule.schema.json",
 		"sources":    "v3/sources.schema.json",
 		"decisions":  "v3/decisions.schema.json",
 		"exclusions": "v3/exclusions.schema.json",
@@ -231,12 +229,10 @@ type typed struct {
 
 func typeMap() []typed {
 	return []typed{
-		{"v3/checker.schema.json", "", reflect.TypeFor[model.Checker]()},
 		{"v3/identity.schema.json", "", reflect.TypeFor[model.RulebookIdentity]()},
 		{"v3/structure.schema.json", "", reflect.TypeFor[model.Structure]()},
 		{"v3/terms.schema.json", "/properties/terms/items", reflect.TypeFor[model.Term]()},
 		{"v3/rule.schema.json", "", reflect.TypeFor[model.Rule]()},
-		{"v3/block.schema.json", "", reflect.TypeFor[model.RuleBlock]()},
 		{"v3/sources.schema.json", "/properties/sources/items", reflect.TypeFor[model.Source]()},
 		{"v3/decisions.schema.json", "/properties/decisions/items", reflect.TypeFor[model.Decision]()},
 		{"v3/exclusions.schema.json", "/properties/exclusions/items", reflect.TypeFor[model.Exclusion]()},
@@ -255,7 +251,6 @@ func envelopes() map[string][]string {
 		"v3/decisions.schema.json":  {"format", "decisions"},
 		"v3/exclusions.schema.json": {"format", "exclusions"},
 		"v3/rulemap.schema.json":    {"format", "toward", "rows"},
-		"v3/rules.schema.json":      {"format", "part", "concern", "rules"},
 	}
 }
 
@@ -386,11 +381,6 @@ func TestTheValidExamplesExerciseEveryFieldOfTheirSchemaAndNoOther(t *testing.T)
 					t.Errorf("the example has the field %s, which the schema does not have", p)
 				}
 			}
-			if kind == "block" {
-				// The block's example shows the anchor and a short rule; the
-				// rules example exercises every field of the rule.
-				return
-			}
 			for _, p := range sorted(schema) {
 				if !golden[p] {
 					t.Errorf("no example has the field %s", p)
@@ -433,14 +423,14 @@ func strs[T ~string](l []T) []string {
 
 func enumCases() []enumCase {
 	return []enumCase{
-		{name: "status", file: "v3/rule.schema.json", ptr: "/properties/status", golden: "rules", key: "status", members: strs(model.Statuses())},
-		{name: "strength", file: "v3/rule.schema.json", ptr: "/properties/strength", golden: "rules", key: "strength", members: strs(model.Strengths())},
-		{name: "origin", file: "v3/rule.schema.json", ptr: "/properties/origin", golden: "rules", key: "origin", members: strs(model.Origins())},
-		{name: "backs", file: "v3/rule.schema.json", ptr: "/properties/sources/items/properties/backs", golden: "rules", key: "backs", members: model.Format3Words()},
-		{name: "pair target", file: "v3/rule.schema.json", ptr: "/properties/pairs/items/properties/target", golden: "rules", key: "target", members: strs(model.TargetTypes())},
-		{name: "binding target", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/target", golden: "rules", key: "target", members: strs(model.TargetTypes())},
-		{name: "severity", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/severity", golden: "rules", key: "severity", members: strs(model.BindingSeverities())},
-		{name: "run point", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/run_point", golden: "rules", key: "run_point", members: strs(model.RunPoints())},
+		{name: "status", file: "v3/rule.schema.json", ptr: "/properties/status", golden: "rule", key: "status", members: strs(model.Statuses())},
+		{name: "strength", file: "v3/rule.schema.json", ptr: "/properties/strength", golden: "rule", key: "strength", members: strs(model.Strengths())},
+		{name: "origin", file: "v3/rule.schema.json", ptr: "/properties/origin", golden: "rule", key: "origin", members: strs(model.Origins())},
+		{name: "backs", file: "v3/rule.schema.json", ptr: "/properties/sources/items/properties/backs", golden: "rule", key: "backs", members: model.Format3Words()},
+		{name: "pair target", file: "v3/rule.schema.json", ptr: "/properties/pairs/items/properties/target", golden: "rule", key: "target", members: strs(model.TargetTypes())},
+		{name: "binding target", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/target", golden: "rule", key: "target", members: strs(model.TargetTypes())},
+		{name: "severity", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/severity", golden: "rule", key: "severity", members: strs(model.BindingSeverities())},
+		{name: "run point", file: "v3/rule.schema.json", ptr: "/$defs/binding/properties/run_point", golden: "rule", key: "run_point", members: strs(model.RunPoints())},
 		{name: "identity kind", file: "v3/identity.schema.json", ptr: "/properties/kind", golden: "identity", key: "kind", members: strs(model.IdentityKinds())},
 		{name: "contribution", file: "v3/identity.schema.json", ptr: "/properties/governance/properties/contribution", golden: "identity", key: "contribution", members: strs(model.Contributions())},
 		{name: "checker proof", file: "v3/identity.schema.json", ptr: "/properties/governance/properties/checker_proof", golden: "identity", key: "checker_proof", members: strs(model.ProofLevels())},
@@ -516,7 +506,7 @@ func TestEveryEnumIsTheGoSetAndEveryMemberIsInAnExample(t *testing.T) {
 				}
 			}
 		}
-		walk(readJSON(t, path.Join(examples, "rules.valid.json")))
+		walk(readJSON(t, path.Join(examples, "rule.valid.json")))
 		for r := model.Rung(0); r <= model.MaxRung; r++ {
 			if !seen[float64(r)] {
 				t.Errorf("no example shows the rung %d", r)
@@ -620,17 +610,17 @@ func TestNoFormatSchemaHoldsAnExpression(t *testing.T) {
 
 // Every file carries its format version, and a reader tells an older file from
 // a newer one by it (store.schemas.2).
-func TestEveryFileSchemaRequiresTheFormatVersionAndOnlyTheBlockDoesNot(t *testing.T) {
+func TestEveryFileSchemaRequiresTheFormatVersionAndOnlyTheRuleDoesNot(t *testing.T) {
 	t.Parallel()
 	s := loadSet(t)
 	for _, kind := range kindNames() {
 		file := fileKinds()[kind]
 		req, _ := s[file]["required"].([]any)
 		has := slices.Contains(req, any("format"))
-		if kind == "block" && has {
-			t.Errorf("the block is inside a Markdown guide and carries no format of its own")
+		if kind == "rule" && has {
+			t.Errorf("a rule is no file of its own and carries no format")
 		}
-		if kind != "block" && !has {
+		if kind != "rule" && !has {
 			t.Errorf("%s does not require the format version", file)
 		}
 	}

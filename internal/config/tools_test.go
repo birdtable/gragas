@@ -256,7 +256,7 @@ func FuzzParseTools(f *testing.F) {
 			paths = append(paths, p)
 		}
 		for _, p := range paths {
-			if p != "" && (!filepath.IsAbs(p) || filepath.Clean(p) != p || strings.ContainsAny(p, "\n\r\x00")) {
+			if p != "" && (!filepath.IsAbs(p) || filepath.ToSlash(filepath.Clean(p)) != p || strings.ContainsAny(p, "\n\r\x00")) {
 				t.Fatalf("the path %q is not absolute and clean", p)
 			}
 		}

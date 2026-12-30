@@ -60,6 +60,8 @@ type bound struct {
 // at. Then the grant whose id is the manifest's tool is found and asked its
 // version (item 8), before Bind answers and so before any plugin call; a tool
 // that is not here, at a version its grant serves, makes the read not ready.
+// For a manifest that starts no program nothing is found or asked: the scope's
+// installed package is held to tool_versions (toolOf).
 func (t *Tool) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, error) {
 	if s.Note == nil {
 		return nil, refused("a step runner is bound with no note to journal its steps by", "bind it with the journal's note: no step runs unjournalled")
@@ -89,7 +91,7 @@ func (t *Tool) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, error
 		return nil, fmt.Errorf("the scratch folder %s: %w", hosttrust.Quote(s.Scratch.Dir), err)
 	}
 	b := &bound{t: t, scope: s, folder: folder, linked: linkedReal(s.Scratch), stood: scratchStood(s.Scratch, folder), found: map[string]model.Found{}}
-	f, err := b.program(ctx, 0, 0, s.Manifest.Tool)
+	f, err := b.toolOf(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -164,18 +166,57 @@ func (b *bound) program(ctx context.Context, round, step int, id string) (model.
 // started in the scratch folder. Nothing is placed or started before the note
 // is written, and nothing at all when it fails.
 func (b *bound) run(ctx context.Context, round, step int, r plugin.Run) (_ plugin.Result, err error) {
-	level, err := b.level(r.Level)
+	j, err := b.judge(ctx, round, step, r)
 	if err != nil {
 		return plugin.Result{}, err
+	}
+	if err := b.journal(ctx, round, step, j); err != nil {
+		return plugin.Result{}, err
+	}
+	root, _, err := boundFolder(b.scope.Scratch.Dir, b.folder)
+	if err != nil {
+		return plugin.Result{}, err
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	if err := placeAll(root, j.places); err != nil {
+		return plugin.Result{}, err
+	}
+	l, end, err := b.launchOf(j)
+	defer end()
+	if err != nil {
+		return plugin.Result{}, err
+	}
+	out, err := b.t.start(ctx, l)
+	return stepResult(root, r.Collect, out, err)
+}
+
+// judgedStep is a run step every part of which was judged, with nothing of it
+// journalled, placed or started.
+type judgedStep struct {
+	grant  string
+	f      model.Found
+	level  plugin.Level
+	words  []string
+	argv   []string
+	stdin  []byte
+	places []placed
+	path   within
+}
+
+// judge is all of a run step that can refuse it before its note: its level,
+// its grant's program at its version, its words, its stdin and its files.
+func (b *bound) judge(ctx context.Context, round, step int, r plugin.Run) (judgedStep, error) {
+	level, err := b.level(r.Level)
+	if err != nil {
+		return judgedStep{}, err
 	}
 	f, err := b.program(ctx, round, step, r.Program)
 	if err != nil {
-		return plugin.Result{}, err
+		return judgedStep{}, err
 	}
-	scratch := b.scope.Scratch
-	words, err := stepWords(r.Argv, filepath.FromSlash(scratch.Dir))
+	words, err := stepWords(r.Argv, filepath.FromSlash(b.scope.Scratch.Dir))
 	if err != nil {
-		return plugin.Result{}, err
+		return judgedStep{}, err
 	}
 	argv := words
 	if f.Script != "" {
@@ -183,43 +224,44 @@ func (b *bound) run(ctx context.Context, round, step int, r plugin.Run) (_ plugi
 	}
 	stdin, err := stdinOf(r.Stdin)
 	if err != nil {
-		return plugin.Result{}, err
+		return judgedStep{}, err
 	}
 	places, err := placesOf(r.Place)
 	if err != nil {
-		return plugin.Result{}, err
+		return judgedStep{}, err
 	}
 	in := b.t.within(b.scope.Root, !b.scope.OwnPlace)
 	if in.empty() {
-		return plugin.Result{}, refused(r.Program+" was found by a pinned find, but "+emptyPinnedPath(b.t.cfg.Path), emptyPinnedPathFix)
+		return judgedStep{}, refused(r.Program+" was found by a pinned find, but "+emptyPinnedPath(b.t.cfg.Path), emptyPinnedPathFix)
 	}
-	n := plugin.Noted{Round: round, Step: step, Grant: r.Program, Program: f.Path, Script: f.Script, Version: f.Version, Words: words, Level: level}
+	return judgedStep{grant: r.Program, f: f, level: level, words: words, argv: argv, stdin: stdin, places: places, path: in}, nil
+}
+
+// journal writes the note of a judged step.
+func (b *bound) journal(ctx context.Context, round, step int, j judgedStep) error {
+	n := plugin.Noted{Round: round, Step: step, Grant: j.grant, Program: j.f.Path, Script: j.f.Script, Version: j.f.Version, Words: j.words, Level: j.level}
 	if err := b.scope.Note(ctx, n); err != nil {
-		return plugin.Result{}, fmt.Errorf("step %d of round %d is not journalled, so nothing of it is placed or started: %w", step, round, err)
+		return fmt.Errorf("step %d of round %d is not journalled, so nothing of it is placed or started: %w", step, round, err)
 	}
-	root, _, err := boundFolder(scratch.Dir, b.folder)
+	return nil
+}
+
+// launchOf is how a journalled step is started, with its caches and its Home.
+// end removes what it made; it is never nil, and the caller defers it whatever
+// err is.
+func (b *bound) launchOf(j judgedStep) (launch, func(), error) {
+	end := func() {}
+	cache, err := b.cacheEnv(j.grant)
 	if err != nil {
-		return plugin.Result{}, err
+		return launch{}, end, err
 	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	if err := placeAll(root, places); err != nil {
-		return plugin.Result{}, err
-	}
-	cache, err := b.cacheEnv(r.Program)
-	if err != nil {
-		return plugin.Result{}, err
-	}
-	l := launch{name: r.Program, shape: shapeStep, path: f.Path, argv: argv, script: f.Script != "", dir: scratch.Dir, root: string(b.scope.Root),
-		env: in.path, wait: b.t.wait, mib: scratch.MemoryMiB, stdin: stdin, max: plugin.MaxStream, cache: cache.vars, homeCache: cache.home,
+	scratch := b.scope.Scratch
+	l := launch{name: j.grant, shape: shapeStep, path: j.f.Path, argv: j.argv, script: j.f.Script != "", dir: scratch.Dir, root: string(b.scope.Root),
+		env: j.path.path, wait: b.t.wait, mib: scratch.MemoryMiB, stdin: j.stdin, max: plugin.MaxStream, cache: cache.vars, homeCache: cache.home,
 		stood: slices.Concat(b.stood, cache.stood)}
 	l.wait = min(l.wait, time.Duration(scratch.Seconds)*time.Second) // Bind held Seconds to 1 or more
-	end, err := b.housed(&l, f, level)
-	defer end()
-	if err != nil {
-		return plugin.Result{}, err
-	}
-	out, err := b.t.start(ctx, l)
-	return stepResult(root, r.Collect, out, err)
+	end, err = b.housed(&l, j.f, j.level)
+	return l, end, err
 }
 
 // stepResult is the plugin's result of a step's run that start answered out

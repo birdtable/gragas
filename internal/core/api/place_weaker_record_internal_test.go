@@ -60,7 +60,7 @@ func TestOneToolThatFailsHoldsBackNoOther(t *testing.T) {
 	seen.fail("two", "it broke")
 	w := weakerLines{own: ownSettings{tree: world.Ports().Tree, say: asIs}, seen: seen}
 	w.l.Root = root
-	target, _, _, ok := seen.weakerRecordWrite(w.own.tree, root, "")
+	target, _, _, ok, _ := seen.weakerRecordWrite(w.own.tree, root, "")
 	record, err := project.ParseWeakerRecord("r", target.Data)
 	if !ok || err != nil || !slices.Equal(record.Tools, []string{"one"}) || !slices.Equal(record.Lines, []project.WeakerLine{line}) {
 		t.Errorf("written %v: %+v, %v", ok, record, err)

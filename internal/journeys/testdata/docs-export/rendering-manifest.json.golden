@@ -133,8 +133,8 @@
       "omitted": [],
       "path": "handbook/keeping-a-project-current.md",
       "rules": [],
-      "source_hash": "sha256:76043279950a9fd0692760b29cc82c61d37be2f287c29c99d92cfd656aa38601",
-      "written_hash": "sha256:76043279950a9fd0692760b29cc82c61d37be2f287c29c99d92cfd656aa38601"
+      "source_hash": "sha256:b7412a0998dc481b5770a5ec09d4f56c8336fe38043a4813b1b707431d9df951",
+      "written_hash": "sha256:b7412a0998dc481b5770a5ec09d4f56c8336fe38043a4813b1b707431d9df951"
     },
     {
       "anchors": [
@@ -225,8 +225,8 @@
       "omitted": [],
       "path": "handbook/releasing-a-rulebook.md",
       "rules": [],
-      "source_hash": "sha256:ffb7a582eea728f72e45958cfc5311bb109c1af04946cec21496ce5597289f35",
-      "written_hash": "sha256:ffb7a582eea728f72e45958cfc5311bb109c1af04946cec21496ce5597289f35"
+      "source_hash": "sha256:d34d44dbb28b7c71a0ee1dd88aff90c518a96edb93ff8a01ad3c0ee4be5a262f",
+      "written_hash": "sha256:d34d44dbb28b7c71a0ee1dd88aff90c518a96edb93ff8a01ad3c0ee4be5a262f"
     },
     {
       "anchors": [

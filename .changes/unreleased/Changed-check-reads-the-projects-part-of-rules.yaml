@@ -1,0 +1,3 @@
+kind: Changed
+body: "`gragas check` reads, of the release's rule file of a tool that extends, only the documents of the project's rules, where each of them stands byte for byte in that file and every one of those rules reads back from them. It is faster; what it finds is the same."
+time: 2026-12-30T17:45:00.000000000Z

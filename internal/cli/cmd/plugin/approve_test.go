@@ -75,6 +75,26 @@ func TestApproveShowsAGrantsCacheVars(t *testing.T) {
 	}
 }
 
+// TestApproveSaysThatAPluginStartsNoProgram: a plugin with no grant is said to
+// start no program before the yes, and one with grants has no such row. Planted
+// failure: the row left out. Risk: a person approves an empty list and can't
+// tell it from one that wasn't read.
+func TestApproveSaysThatAPluginStartsNoProgram(t *testing.T) {
+	t.Parallel()
+	const want = "none: the plugin starts no program"
+	a := shownPlugin()
+	a.Grants = nil
+	s, granted := &session{shown: a}, &session{shown: shownPlugin()}
+	run(t, s, "approve", "alpha")
+	run(t, granted, "approve", "alpha")
+	if screen := fmt.Sprint(s.ending.Lead); !strings.Contains(screen, want) {
+		t.Errorf("the screen lacks %q: %s", want, screen)
+	}
+	if screen := fmt.Sprint(granted.ending.Lead); strings.Contains(screen, want) {
+		t.Errorf("the screen of a plugin with grants says %q: %s", want, screen)
+	}
+}
+
 // TestApproveShowsWhereAToolIsInstalled: each path whose names gragas reads for
 // the tool's version is a row before the yes, and a plugin that names none has
 // no such row. Planted failure: the rows left out. Risk: a person approves a

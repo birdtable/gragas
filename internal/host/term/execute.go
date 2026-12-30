@@ -79,11 +79,13 @@ func kitSession(on ui.Terminal, opts ...ui.SessionOption) (*ui.Session, error) {
 // a closing word of the closed set, as the table names its kinds by word. The
 // roles are the colour of each word, in a question's end and in Look.Closing:
 // done is good; findings, refused and failed are bad; the four that wait on
-// somebody or something are amber.
+// somebody or something are amber. The symbols are what the kit draws beside
+// a word in the accessible form.
 func endKinds() ui.EndKinds {
 	return ui.EndKinds{
 		Failed: string(model.Failed), Usage: string(model.Usage), Declined: string(model.Declined),
 		Busy: string(model.Busy), NotReady: string(model.NotReady), Refused: string(model.Refused),
+		Symbols: closingSymbols(),
 		Roles: map[string]ui.EndRole{
 			string(model.Done):     ui.EndGood,
 			string(model.Findings): ui.EndBad,

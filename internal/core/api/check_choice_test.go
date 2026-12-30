@@ -20,7 +20,7 @@ func TestTheProjectCheckReadsAToolsConfigThroughThePluginThatServesTheTestedVers
 	const tool = "lint-a"
 	w := tableWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 	book := w.Seed("/book", releaseBook(testedIdentity("0.1.0"), "k"))
 	root := w.Seed("/proj", map[string]string{"a.json": "{}\n"})
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "2.5.0"})

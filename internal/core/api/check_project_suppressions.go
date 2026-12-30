@@ -1,7 +1,6 @@
 package coreapi
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -22,6 +21,8 @@ type suppressions struct {
 	// unitOf is what the book makes of a rule in the unit of a file, a path
 	// from the repository's root; nil judges every rule everywhere.
 	unitOf func(rule, file string) audit.Unit
+	// comments is what the project's record holds of comments.
+	comments commentRecord
 }
 
 // silenced is a rule an ignore comment silences, by the entry it names or with
@@ -32,6 +33,9 @@ type silenced struct {
 	entry   string
 	why     string
 	cleared bool
+	// unnamed says the comment names no entry, so rule is the one of its tool
+	// that was picked for it
+	unnamed bool
 	// at is the folder the skip is to take in, where it is not the line's own.
 	at string
 	// mend is what is done where no skip clears it.
@@ -105,7 +109,7 @@ func (s suppressions) judge(c audit.Counted) []silenced {
 	if i := slices.IndexFunc(musts, func(x silenced) bool { return x.cleared }); i >= 0 {
 		one = musts[i]
 	}
-	one.entry = "every entry"
+	one.entry, one.unnamed = "every entry", true
 	return []silenced{one}
 }
 
@@ -133,29 +137,11 @@ func (s suppressions) clears(c audit.Counted) bool {
 // leaves that rule out in that file (project.SkipMisses). For a must rule in
 // force and judged in the file's unit the comment ends the check; for any
 // other it is listed. A comment
-// that was there before is listed by name and is no finding.
+// that was there before is listed by name and is no finding. The record of
+// comments adds to this and excuses the change that writes it (commentChecks).
 func suppressionChecks(s suppressions, lines *ignoreLines, out model.ProjectCheck) model.ProjectCheck {
 	forms := ignoreForms(s.rows)
-	for _, c := range lines.newLines() {
-		said := forms[c.Kind].speaks()
-		for _, x := range s.judge(c) {
-			if x.cleared {
-				continue
-			}
-			file, id := s.say(c.File), string(x.rule.ID)
-			// a line of an ignore file is no comment, and stays a count
-			kind := model.GateCounts
-			must := isMust(x.rule) && s.judged(x.rule, c.File)
-			if must && !forms[c.Kind].file {
-				kind = model.GateWaiverSuppression
-			}
-			g := ruleFinding(id, gateFinding(kind, fmt.Sprintf("%s:%d", file, c.Line), file, c.Line,
-				id+" ("+x.tool+" "+s.say(x.entry)+"): a new "+said.thing+" "+x.why,
-				s.way(c, x, said.drop, said.then)))
-			g.Advisory = !must
-			out.Findings = append(out.Findings, g)
-		}
-	}
+	out, exempt := s.commentChecks(forms, lines, out)
 	out = flagChecks(s, lines, out)
 	out = patternChecks(s, lines, out)
 	// lines is nil where no rule binds a tool that a line silences, and there
@@ -163,14 +149,9 @@ func suppressionChecks(s suppressions, lines *ignoreLines, out model.ProjectChec
 	if lines == nil || lines.whole {
 		out.Suppressed = suppressedRules(s, lines)
 	}
-	out.Exempt = append(out.Exempt, anyCommit(lines.oldLines(), forms)...)
-	for _, c := range lines.oldLines() {
-		for _, x := range s.judge(c) {
-			if !x.cleared {
-				out.Exempt = append(out.Exempt, fmt.Sprintf("%s (%s %s) at %s:%d: %s from before the merge base, with no skip",
-					x.rule.ID, x.tool, s.say(x.entry), s.say(c.File), c.Line, forms[c.Kind].speaks().old))
-			}
-		}
+	out.Exempt = append(append(out.Exempt, anyCommit(lines.oldLines(), forms)...), exempt...)
+	for _, said := range s.comments.taken() {
+		out.Exempt = append(out.Exempt, s.say(said))
 	}
 	return out
 }

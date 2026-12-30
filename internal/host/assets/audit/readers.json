@@ -1,4 +1,11 @@
 {
+  "folders": {
+    "ast-grep": "project",
+    "eslint": "project",
+    "golangci-lint": "repository",
+    "markdownlint-cli2": "project",
+    "tsc": "project"
+  },
   "readers": [
     {
       "tool": "golangci-lint",

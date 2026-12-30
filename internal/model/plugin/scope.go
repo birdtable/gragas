@@ -33,6 +33,18 @@ type Scope struct {
 	// Note journals a step before it starts (Noted); the step does not start
 	// when it answers an error.
 	Note func(ctx context.Context, n Noted) error
+	// Installed is the installed package the tool of a manifest that starts no
+	// program (Tool.NoProgram) is judged by. No other manifest's is read.
+	Installed Installed
+}
+
+// Installed is an installed package as its own manifest says it.
+type Installed struct {
+	// Package is its name, and At its folder relative to the project's root.
+	Package, At string
+	// Version is the version its manifest states; "" where none was read, which
+	// makes the tool not ready.
+	Version string
 }
 
 // Noted is a step as it is about to run, the line it is journalled by:

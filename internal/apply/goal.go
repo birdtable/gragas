@@ -41,7 +41,7 @@ func (r *run) goal(files []model.Target) (model.Goal, Outcome, bool) {
 }
 
 // holds is the goal predicate, run once every file is written: each file of
-// the goal is read again from the tree and must have its digest, and the
+// the goal is read again from the tree and must have its digest, and each
 // record of the yes must be the last line of its file, or the whole file
 // when it is replaced, with what the file held before it unchanged. It reads
 // the tree, never the plan again: an empty re-plan would test the plan
@@ -62,10 +62,16 @@ func (r *run) holds() error {
 			return fmt.Errorf("%s does not hold the plan's goal once every file is written", g.Path)
 		}
 	}
-	rec := r.plan.Record
-	if rec == nil {
-		return nil
+	for _, rec := range recordTargets(r.plan) {
+		if err := r.recorded(rec); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+// recorded is holds for one record of the yes.
+func (r *run) recorded(rec model.Target) error {
 	got, err := r.p.Tree.Read(r.root, rec.Path)
 	if err != nil {
 		return fmt.Errorf("%s could not be read again for the goal: %w", rec.Path, err)
@@ -73,7 +79,7 @@ func (r *run) holds() error {
 	if rec.Append && !endsWithLines(string(got), string(rec.Data)) {
 		return fmt.Errorf("the last line of %s is not the record of the yes", rec.Path)
 	}
-	if DigestBytes(got) != DigestBytes(expected(r.seen[rec.Path].data, *rec)) {
+	if DigestBytes(got) != DigestBytes(expected(r.seen[rec.Path].data, rec)) {
 		return fmt.Errorf("%s does not hold the record of the yes after what it held before", rec.Path)
 	}
 	return nil

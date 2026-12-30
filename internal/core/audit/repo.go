@@ -32,6 +32,11 @@ const (
 	// gragas placed. check puts the key's rule on such a finding.
 	KeyInstalled = "installed"
 	KeyPlaced    = "placed"
+
+	// KeyBaselines names what check finds in the project's baselines: one
+	// grown, past its zero-by or naming no ticket. check puts the key's rule on
+	// such a finding.
+	KeyBaselines = "baselines"
 )
 
 // The names a check is called by when it could not be made: not a rule's key,
@@ -52,7 +57,7 @@ func Computed(key string) bool {
 // ComputedKeys are the keys Computed says yes to, in the order they are
 // declared: the list the gragas preset's computes keys are held equal to.
 func ComputedKeys() []string {
-	return []string{KeyLink, KeyFold, KeyNames, KeyReplace, KeyDebt, KeyDirective, KeyNodeMajor, KeyRace, KeyScripts, KeyLayout, KeyInstalled, KeyPlaced}
+	return []string{KeyLink, KeyFold, KeyNames, KeyReplace, KeyDebt, KeyDirective, KeyNodeMajor, KeyRace, KeyScripts, KeyLayout, KeyInstalled, KeyPlaced, KeyBaselines}
 }
 
 // RepoRules are the rule ids the checks report under, by the key of the gragas
@@ -123,7 +128,7 @@ func NobodyEnds(n NotChecked) bool {
 func NoCheckFolders(n NotChecked) bool { return n.Why == noFolders }
 
 // GitLabCI is GitLab's CI file at the root, which is read only where the change
-// adds it.
+// adds it or another file that calls is beside it.
 const GitLabCI = ".gitlab-ci.yml"
 
 // NotMadeAtAll says whether the row of the script or the race check says the

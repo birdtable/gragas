@@ -101,7 +101,7 @@ func TestCheckAsksForAStepOnceThereIsAFileToJudge(t *testing.T) {
 			today:     "2026-12-24",
 			judged:    filesToJudge(c.files...),
 		}
-		got := look.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
+		got := look.gatheredCheck(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
 		says := len(slices.DeleteFunc(slices.Clone(got.NotChecked), func(n model.NotChecked) bool {
 			return !strings.Contains(n.Msg, "nothing to judge") || !strings.Contains(n.Msg, "*.lint")
 		}))

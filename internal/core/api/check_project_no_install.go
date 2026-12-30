@@ -45,16 +45,24 @@ func nothingThere(err error) bool {
 // gragas check without --ci, or may, is not ready: that CI would pass with no
 // rule checked. Whether this run is that CI is never asked.
 func uncheckedFor(p port.Ports, l project.Loaded, ask ProjectAsk, err error) (model.ProjectCheck, error) {
-	if fails, said := ask.absent(nothingThere(err)); fails || !said {
+	fails, said := ask.absent(nothingThere(err))
+	if !said {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
 	names, _, unread := readBookNames(p.Owned, ask.NamesFile)
 	if unread != nil {
 		return model.ProjectCheck{}, maskErr(names, unread)
 	}
-	if why := passesUnchecked(p, l, ask); why != "" {
-		stop := &project.NotReady{Why: "no rule was checked: " + err.Error() + "; " + why, Err: err, Next: project.FetchLine}
+	// notChecked ends the check not ready, saying first that no rule was checked
+	notChecked := func(why string) (model.ProjectCheck, error) {
+		stop := &project.NotReady{Why: "no rule was checked: " + err.Error() + why, Err: err, Next: project.FetchLine}
 		return model.ProjectCheck{}, projectNotReady(maskErr(names, stop))
+	}
+	if fails {
+		return notChecked("")
+	}
+	if why := passesUnchecked(p, l, ask); why != "" {
+		return notChecked("; " + why)
 	}
 	f := gateFinding(model.GateNoBuildInstalled, "release "+l.Pin.Version, l.PinPath, 0, err.Error(), "")
 	f.Advisory = true

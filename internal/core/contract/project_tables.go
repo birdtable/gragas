@@ -87,11 +87,12 @@ func ruleGlobs() ddl.Table {
 	}
 }
 
-// globFiles are the files each glob of rule_globs reaches.
+// globFiles are the files each glob of rule_globs, and each pattern of a rule's
+// files, reaches.
 func globFiles() ddl.Table {
 	return ddl.Table{
 		Name:    "glob_files",
-		Comment: "glob_files are the files that each glob of rule_globs matches, the file or the folder that holds it, one row for a glob and a file.",
+		Comment: "glob_files are the files that each glob of rule_globs, and each pattern of a rule's files, matches, the file or the folder that holds it, one row for a glob and a file; a pattern of a rule's files that is no glob has a row for every file.",
 		Columns: []ddl.Column{
 			required("pattern", "the glob"),
 			required("path", "the file, from the project root"),

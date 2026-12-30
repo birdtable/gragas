@@ -46,6 +46,10 @@ func (c *placedCheck) unjudged(tool string, must []model.RuleID, msg string) {
 func (c *placedCheck) leftOut(l lackingLine) {
 	_, all := c.rulesOf(l.tool)
 	must := slices.DeleteFunc(slices.Clone(l.rules), func(id model.RuleID) bool { return !slices.Contains(all, id) })
+	if l.clash {
+		c.clashed(l.tool, l.rules, must, l.msg)
+		return
+	}
 	if l.ends {
 		c.unjudged(l.tool, must, l.msg)
 		return
@@ -56,6 +60,23 @@ func (c *placedCheck) leftOut(l lackingLine) {
 			c.out.Unread = append(c.out.Unread, id)
 		}
 	}
+}
+
+// clashed adds the row of a key two rules set two ways, in a folder that
+// follows both: the project can end it, so it names the tool whether or not a
+// must rule is among rules, and counts the rules of the clash.
+func (c *placedCheck) clashed(tool string, rules, must []model.RuleID, msg string) {
+	if len(must) > 0 {
+		ids := make([]string, len(must))
+		for i, id := range must {
+			ids[i] = string(id)
+			if !slices.Contains(c.out.Unread, id) {
+				c.out.Unread = append(c.out.Unread, id)
+			}
+		}
+		msg += "; not judged: " + strings.Join(ids, ", ")
+	}
+	c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Tool: tool, Bindings: len(rules), Cause: model.CausePlaced, Msg: msg})
 }
 
 // counted adds the row of what the project cannot end, so the exit stays: the
@@ -130,6 +151,30 @@ func (c *placedCheck) unjudgedTool(tool, msg string) {
 func (c *placedCheck) failed(tool, msg string) {
 	bindings, must := c.rulesOf(tool)
 	c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Tool: tool, Bindings: bindings, Msg: msg})
+	c.mustUnread(must)
+}
+
+// saidOf says whether a row of tool already says cause, as the row of a plugin
+// that did not open does: a second row would count the tool twice. Each must
+// rule of tool still counts as not judged, and way, the line the second row
+// would have said to type, goes on the row that stays where it lacks it.
+func (c *placedCheck) saidOf(tool, cause, way string) bool {
+	i := slices.IndexFunc(c.out.NotChecked, func(n model.NotChecked) bool {
+		return n.Tool == tool && n.Bindings > 0 && strings.Contains(n.Msg, cause)
+	})
+	if i < 0 {
+		return false
+	}
+	if row := &c.out.NotChecked[i]; way != "" && !strings.Contains(row.Msg, way) {
+		row.Msg = withLine(row.Msg, way, c.say)
+	}
+	_, must := c.rulesOf(tool)
+	c.mustUnread(must)
+	return true
+}
+
+// mustUnread counts each rule of must as not judged.
+func (c *placedCheck) mustUnread(must []model.RuleID) {
 	for _, id := range must {
 		if !slices.Contains(c.out.Unread, id) {
 			c.out.Unread = append(c.out.Unread, id)

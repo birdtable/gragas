@@ -35,6 +35,22 @@
     "echo \"$RUNNER_TEMP/gragas-bin\" >> \"$GITHUB_PATH\"",
     "echo \"XDG_STATE_HOME=$RUNNER_TEMP/gragas-state\" >> \"$GITHUB_ENV\""
   ],
+  "go_bin": [
+    "$(go env GOPATH)/bin/"
+  ],
+  "tools_file": [
+    "      - name: a tools file that names each linter for check",
+    "        run: |",
+    "          set -eC",
+    "          umask 022",
+    "          config=\"${XDG_CONFIG_HOME:-$HOME/.config}/gragas\"",
+    "          mkdir -p \"$config\"",
+    "          cat > \"$config/tools.json\" <<EOF",
+    "          {\"version\": 1, \"tools\": {",
+    "          {tools}",
+    "          }}",
+    "          EOF"
+  ],
   "program_ends": [
     ".exe"
   ],

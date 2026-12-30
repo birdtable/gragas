@@ -160,7 +160,9 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 		run.Plugins.Command = "upgrade"
 		compare.run = &run
 	}
-	w.weaker = compare.section(ctx)
+	w.seen.comments = commentsSeen(ctx, commentsRead{tree: own.tree, root: l.Root, folder: l.Folder, open: r.ask.OpenHistory, rows: r.ask.Readers.Rows,
+		book: in.book, units: in.units, pin: l.Pin, day: dateOf(r.ask.Today), say: own.say})
+	w.weaker = slices.Concat(compare.section(ctx), compare.unrecorded())
 	w.notes = compare.withLaterStep(w.notes)
 	return err
 }
@@ -179,7 +181,7 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	l := w.r.l
 	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, plugins: w.brings, notes: w.notes, asked: w.asked, weaker: w.weaker, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
-	u.in.Skips, u.in.Placed = l.Pin.Skips, w.placed
+	u.in.Skips, u.in.Placed, u.held = l.Pin.Skips, w.placed, planHeld{l: l, was: got.from.book, now: got.to.book, own: w.r.keep.own}
 	scopes := packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book)
 	lines, err := upgradedRunLines(w.r.p.Tree, got.to, scopes, func(tool string) bool { return w.off[tool] || w.waits[tool] }, w.r.say)
 	if err != nil {

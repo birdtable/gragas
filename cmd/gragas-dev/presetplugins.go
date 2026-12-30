@@ -64,7 +64,7 @@ func runPresetPlugins(ctx context.Context, environ []string, args []string, stdo
 		talk.Text("gragas-dev preset-plugins: plugins/lock.yaml holds the plugins at contract 2, and this gragas reads plugins/lock.json; the preset step waits for the contract 3 bundles and runs nothing\n")
 		return exitDone
 	}
-	if code, left := leftOutOffGitHub(talk, environ, "preset-plugins", "the presets", "the presets were neither checked nor written"); left {
+	if code, left := leftOutOffGitHub(talk, environ, "preset-plugins", "approves plugins", "the presets", "the presets were neither checked nor written"); left {
 		return code
 	}
 	n, marked, wrote, said, err := presetPluginsRun(ctx, environ, ".", *root, presetOpts{built: *built, limit: *limit, write: *write})
@@ -89,10 +89,10 @@ func approvalRunsOn(environ []string) bool {
 }
 
 // leftOutOffGitHub is what such a member does anywhere else: it is left out
-// and says so, naming what was not done, and it is red on a CI that is not
+// and says so, naming what it does there and what was not done, and it is red on a CI that is not
 // GitHub Actions, where nothing else would hold that. left is false on GitHub
 // Actions, where the member runs.
-func leftOutOffGitHub(talk *say.Speaker, environ []string, member, held, undone string) (code int, left bool) {
+func leftOutOffGitHub(talk *say.Speaker, environ []string, member, does, held, undone string) (code int, left bool) {
 	if approvalRunsOn(environ) {
 		return 0, false
 	}
@@ -100,7 +100,7 @@ func leftOutOffGitHub(talk *say.Speaker, environ []string, member, held, undone 
 		talk.Text("gragas-dev " + member + ": this is CI and not GitHub Actions, and the step runs there alone, so nothing held " + held + "\n")
 		return exitFailed, true
 	}
-	talk.Text("gragas-dev " + member + ": left out, since it approves plugins and runs on GitHub Actions alone (GITHUB_ACTIONS is not true); " + undone + "\n")
+	talk.Text("gragas-dev " + member + ": left out, since it " + does + " and runs on GitHub Actions alone (GITHUB_ACTIONS is not true); " + undone + "\n")
 	return exitDone, true
 }
 

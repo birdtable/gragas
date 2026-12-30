@@ -432,7 +432,7 @@
            "minItems": 1,
            "maxItems": 1024,
            "uniqueItems": true,
-           "description": "the exception holds for every path but these: path globs from the config's folder",
+           "description": "the exception holds for every path but these: path globs from the config's folder. Where the manifest names comments.files, only a file one of them matches counts as such a path, so a plugin that sends this member names in comments.files every kind of file its tool reads",
            "items": {
             "type": "string",
             "minLength": 1,

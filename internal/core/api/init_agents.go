@@ -194,7 +194,33 @@ func ReviewFile(ctx context.Context, assets port.Assets, rb port.Rulebook, pair 
 	if err != nil {
 		return model.AgentFile{}, fmt.Errorf("the review file: %w", err)
 	}
+	files, err := ruleFiles(ctx, rb)
+	if err != nil {
+		return model.AgentFile{}, fmt.Errorf("the review file: %w", err)
+	}
+	for i := range rules {
+		rules[i].Files = project.NarrowedTo(files[rules[i].ID])
+	}
 	return model.AgentFile{Path: path.Join(harness.Folder, harness.Index), Text: project.ReviewFile(rules, groups, project.ReviewFileBudget)}, nil
+}
+
+// ruleFiles is the patterns of each rule's own files, by its id, as the
+// rulebook orders them.
+func ruleFiles(ctx context.Context, rb port.Rulebook) (map[string][]string, error) {
+	got, err := rb.Select(ctx, "SELECT rule_id, unnest(files) FROM rules")
+	if err != nil {
+		return nil, fmt.Errorf("read the rules' files: %w", err)
+	}
+	out := map[string][]string{}
+	for _, r := range got.Rows {
+		id, ok1 := r[0].(string)
+		pattern, ok2 := r[1].(string)
+		if !ok1 || !ok2 {
+			return nil, fmt.Errorf("a rule's files row is %v, not two texts", r)
+		}
+		out[id] = append(out[id], pattern)
+	}
+	return out, nil
 }
 
 // oneLine is rulebook text on one line, as the rule files write a statement, so

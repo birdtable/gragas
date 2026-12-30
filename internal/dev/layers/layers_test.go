@@ -28,7 +28,6 @@ layers:
 effects: {why: "effects: no", packages: [os, net$]}
 platform: {roots: [/work], tools: [systemctl], names: [linux]}
 source: {scope: [internal/core], rule_id: '\b[a-z]+\.[a-z]+\.[0-9]+\b', tools: [eslint], formats: [.eslintrc], refused: [util], limit: {layer: core, lines: 300}, inits: 0}
-platform: {roots: [/work], tools: [systemctl], names: [linux]}
 external:
   - {path: example.org/lib, owner: internal/host/x}
   - {path: example.org/lib/pure, owner: internal/core/a, pure: true}
@@ -82,15 +81,15 @@ func TestATableThatContradictsItselfIsRefused(t *testing.T) {
 		{"a program of no package", "{program: xtool, adapter: internal/host/x}", "{program: xtool, adapter: internal/host/nowhere}", "its adapter internal/host/nowhere is not a package of a host layer"},
 		{"an also with neither an until nor a why", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: [{owner: internal/core/b}]}", "also internal/core/b names an until or a why"},
 		{"an also with both an until and a why", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: [{owner: internal/core/b, until: M3-01, why: x}]}", "also internal/core/b names an until or a why"},
-		{"an also in the old map form", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: {owner: internal/core/b, until: M3-01}}", "also is a list of maps"},
-		{"an also that is a scalar", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: internal/core/b}", "also is a list of maps"},
-		{"an also entry that is a scalar", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: [internal/core/b]}", "an also entry is a map"},
+		{"an also in the old map form", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: {owner: internal/core/b, until: M3-01}}", "also is not a list"},
+		{"an also that is a scalar", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: internal/core/b}", "also is not a list"},
+		{"an also entry that is a scalar", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: [internal/core/b]}", "an item of also is not a mapping"},
 		{"an also with a blank why", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: [{owner: internal/core/b, why: \" \"}]}", "has a blank until or why"},
 		{"an also with a blank until", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: [{owner: internal/core/b, until: \"\", why: x}]}", "has a blank until or why"},
 		{"an also whose until is no task", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: [{owner: internal/core/b, until: soon}]}", `until "soon" is no task`},
-		{"an also owner of no layer", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: [{owner: internal/nowhere, why: \"A1: x\"}]}", "second owner internal/nowhere, which is in no layer"},
+		{"an also owner of no layer", "{path: example.org/lib, owner: internal/host/x}", "{path: example.org/lib, owner: internal/host/x, also: [{owner: internal/nowhere, why: \"A1: x\"}]}", "has the other owner internal/nowhere, which is in no layer"},
 		{"a program named twice", "  - {program: xtool, adapter: internal/host/x}\n", "  - {program: xtool, adapter: internal/host/x}\n  - {program: xtool, adapter: internal/host/x}\n", "program xtool is named twice"},
-		{"a program with no adapter", "{program: xtool, adapter: internal/host/x}", "{program: xtool}", "adapter is missing"},
+		{"a program with no adapter", "{program: xtool, adapter: internal/host/x}", "{program: xtool}", "a program is missing adapter"},
 		{"a program started via a library no row names", "{program: xtool, adapter: internal/host/x}", "{program: xtool, adapter: internal/host/x, via: example.org/elsewhere}", "program xtool: via example.org/elsewhere is no external library its adapter internal/host/x owns"},
 		{"a program started via a library another package owns", "{program: xtool, adapter: internal/host/x}", "{program: xtool, adapter: internal/host/x, via: example.org/lib/pure}", "program xtool: via example.org/lib/pure is no external library its adapter internal/host/x owns"},
 		{"a program started via a library and by a file", "{program: xtool, adapter: internal/host/x}", "{program: xtool, adapter: internal/host/x, via: example.org/lib, file: run.go}", "program xtool: via example.org/lib starts it, so no file of the adapter does"},

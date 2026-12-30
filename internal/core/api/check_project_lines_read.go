@@ -65,7 +65,7 @@ func readLineAt(toml TOML, repo fs.FS, file string, l plugin.AddLine, at, placed
 			return lineEmpty, ""
 		}
 		if !ok {
-			return may(" holds no mapping above " + plugin.Shown(at))
+			return may(" holds no mapping above " + at)
 		}
 		v, _ = doc.Get(strings.ReplaceAll(strings.ReplaceAll(step, "~1", "/"), "~0", "~"))
 		if v == nil {
@@ -74,7 +74,7 @@ func readLineAt(toml TOML, repo fs.FS, file string, l plugin.AddLine, at, placed
 	}
 	items, ok := pathsOf(v)
 	if !ok {
-		return may(" at " + plugin.Shown(at) + " is neither a path nor a list of them")
+		return may(" at " + at + " is neither a path nor a list of them")
 	}
 	state, why := judgeItems(path.Dir(file), items, l, at, placed)
 	if state == lineMayLoad {
@@ -186,11 +186,11 @@ func judgeItems(dir string, items []string, l plugin.AddLine, at, placed string)
 		case holdsPlaced(dir, item, placed):
 			return lineLoads, ""
 		case mayReach(dir, item, placed) && strings.ContainsAny(item, "*?["):
-			state, why = lineMayLoad, " at "+plugin.Shown(at)+" has a pattern that may reach "+placed
+			state, why = lineMayLoad, " at "+at+" has a pattern that may reach "+placed
 		// a list of folders loads no other folder. A file or a package named
 		// may be the project's own and extend ours.
 		case l.Form != plugin.LineFormList && item != "":
-			state, why = lineMayLoad, " at "+plugin.Shown(at)+" names "+item+", which may load "+placed
+			state, why = lineMayLoad, " at "+at+" names "+item+", which may load "+placed
 		}
 	}
 	return state, why

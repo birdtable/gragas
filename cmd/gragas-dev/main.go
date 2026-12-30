@@ -47,7 +47,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev affected [-C dir] base
        gragas-dev boards check --node path [-C root]
        gragas-dev licences list file | ignore file
-       gragas-dev fuzz [--fuzztime 60s] [--grace 30s] [--build 10m] [--jobs n] [--keep-going] [-C dir]
        gragas-dev gate check [-C dir]
        gragas-dev census [-C dir]
        gragas-dev preset-plugins [-gragas path] [-C root] [-call-limit duration] [-write]
@@ -64,10 +63,10 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev pin-place [-C dir]
        gragas-dev pin-check [--print] [-C dir]
        gragas-dev landing run | begin | check --tested sha | merge N --head sha --tested sha [-C dir]
-       gragas-dev race-packages [-C dir]
-       gragas-dev test-times [--budgets file] [--summary file] [--top n] go-test.json...
+       gragas-dev race-packages [--write | --check] [-C dir]
        gragas-dev pseudo-versions [-C dir]
        gragas-dev secrets-text --tools dir [-C root] file
+       gragas-dev open [--accept list=N]... [-C dir]
 
   layers   render docs/layers.md, the ESLint boundary golden and the
            .golangci.yml (from the generated lint preset and lint/project.yml)
@@ -82,12 +81,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            palette.json from explorer/packages/tokens/tokens.json, and refuse a
            document with a pair below its contrast floor; with --check, write
            nothing and fail when a file differs from what the document generates
-  fuzz     run every Fuzz function for --fuzztime each, --jobs at once (default a
-           quarter of the CPUs, at least one); a target still running --grace past
-           its time fails; a target's build ahead of its fuzzing, which is no part of
-           --fuzztime or --grace, fails past --build; the first failure is named, and no target starts after
-           it unless --keep-going runs every target and names each that failed;
-           each target fuzzes the whole --fuzztime with CPUs/jobs workers (at least one)
   gate     check: hold the files under gate/ to their schemas and to the tree:
            the exemptions, the standins and the shipped binary's closure, and
            the surface marks' base line to the base's
@@ -113,8 +106,8 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            the build holds each plugin call to that limit, for a CI run over a real
            preset; with none, to the product's
   plugin-limits
-              open every released plugin under the host's limits; GitHub
-              Actions alone
+              open every released plugin under the host's limits and run its
+              cases in both engines; GitHub Actions alone
   self-check  approve the plugins tools.yaml pins and fetch the rulebook release
            .gragas/pin.json names, in a state and cache folder made for the run
            alone (never the account's), and run gragas check in root; gragas is
@@ -154,16 +147,16 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            --match-head-commit in the same process (the lander merges with it)
   race-packages  print the packages CI runs under go test -race, one a line: go list ./...
            less the packages raceLeftOut names, each with why; red when a pattern there
-           names no package
-  test-times  print the slowest top-level tests of go test -json files, 20 unless --top,
-           and warn (::warning, never red) for each over its row of kind test in
-           gate/budgets.yaml; --summary writes the same as markdown to that file
+           names no package; with --write, write them to gate/race.txt, and with
+           --check, fail when it differs
   pseudo-versions  red when go.mod or tools/go.mod requires a pseudo-version or a prerelease
            directly, or replaces a module by one (supply.health.2); a require marked // indirect is left out;
            a file missing or not parsed is red; it reads the files alone, with no network
   secrets-text  read one text no commit holds yet (a squash's subject and body) for secrets and for private
            text and listed names, with the pinned hatch and gitleaks of --tools under root's rules, in a
            repository made for the run and removed after it; 0 only when both readings ran and found nothing
+  open     count the lists a release should not carry unread: not-built commands, baseline rows with a date, expired or
+           unused (its rule is not active) exemptions, waivers and experimental exports; red when one holds more than --accept list=N allows
 `
 
 func main() {
@@ -214,8 +207,6 @@ func runPlain(name string, args []string, stdout, stderr io.Writer) (int, bool) 
 		return runPlace(args[1:], stdout, stderr), true
 	case "browsers":
 		return runBrowsers(args[1:], stdout, stderr), true
-	case "test-times":
-		return runTestTimes(args[1:], stdout, stderr), true
 	case "pseudo-versions":
 		return runPseudo(args[1:], stdout, stderr), true
 	}
@@ -249,8 +240,6 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runPublicTextPatterns(ctx, m.environ, args[1:], stdout, stderr)
 		case "shapes":
 			return runShapes(ctx, m.environ, args[1:], stdout, stderr)
-		case "fuzz":
-			return runFuzz(ctx, m.environ, args[1:], stdout, stderr)
 		case "wide":
 			return runWide(ctx, m.environ, args[1:], stdout, stderr)
 		case "affected":
@@ -259,6 +248,8 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runBoards(ctx, m.environ, args[1:], stdout, stderr)
 		case "licences":
 			return runLicences(ctx, args[1:], stdout, stderr)
+		case "open":
+			return runOpen(m, args[1:], stdout, stderr)
 		case "gate":
 			return runGate(ctx, m, args[1:], stdout, stderr)
 		case "census":

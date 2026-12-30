@@ -1,0 +1,3 @@
+kind: Added
+body: Recorded runs can show that a child program gets no variable but PATH and LANG and that neither a reply too long nor one of an unknown version is taken.
+time: 2026-12-30T16:30:00Z

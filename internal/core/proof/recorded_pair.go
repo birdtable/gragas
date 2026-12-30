@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -66,6 +67,7 @@ func recordedSide(req Request, j Job, c Case, files []model.File) ([]found, mode
 		}
 		// not nil: nil is a git that did not say
 		row.Facts.Changed, row.Facts.Systems = []string{}, req.Systems
+		row.Facts.Files = namedBy(files, run.Record)
 		v := HoldRecorded(run, RecordedAsk{Judge: judge, Words: row.Words, Facts: row.Facts, Example: true})
 		switch v.Answer {
 		case RecordNothingFound:
@@ -86,6 +88,17 @@ func recordedSide(req Request, j Job, c Case, files []model.File) ([]found, mode
 		return nil, "", unjudged(req.Say, "", why)
 	}
 	return out, "", nil
+}
+
+// namedBy is each file of the side that the record names, with the digest of its bytes.
+func namedBy(side []model.File, r *Record) []RecordedFile {
+	var out []RecordedFile
+	for _, p := range r.CitedPaths() {
+		if at := slices.IndexFunc(side, func(f model.File) bool { return f.Path == p }); at >= 0 {
+			out = append(out, RecordedFile{Path: p, Digest: digest.Prefixed(side[at].Data)})
+		}
+	}
+	return out
 }
 
 // unshownRow is what a row asks for and none of its records shows: a run at all, or one of its engines.

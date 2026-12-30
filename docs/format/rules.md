@@ -1,109 +1,152 @@
 ---
 type: spec
 status: current
-as-of: 2026-11-09
+as-of: 2026-12-30
 ---
 
-# Rules: a concern file, a rule and a guide's block
+# Rules: a concern file, a rule line and a part's guide
 
-A rule is one sentence in the imperative with the reasons behind it, where it applies, what it cites, and the bindings that check it. A rule is written in one of two forms, and both are the same rule: as an item of a concern file in YAML, or inside a fenced block of a part's guide in Markdown. The index of [the format](README.md) says how to read a table.
+A rule is one sentence in the imperative with the reasons behind it, where it applies, what it cites, and the bindings that check it. A rule is written in one form: a line of a concern file. The index of [the format](README.md) says how to read a table.
 
 ## The concern file
 
-A concern file is `<layer>/<part>/rules/<concern>.yaml`. It holds the rules of one concern of one part.
+A concern file is `<layer>/<part>/rules/<concern>.jsonl`. It holds the rules of one concern of one part, one rule a line, each line one JSON object. The layer, the part and the concern are words of small letters and digits, joined by hyphens. The file has no `format` field: its version is the rulebook's. An empty line is passed over.
 
-Schema: [rules.schema.json](../../internal/host/assets/format/schema/v3/rules.schema.json)
-
-| Field | Required | Meaning |
-|---|---|---|
-| `format` | yes | The format version, always 3 here |
-| `part` | yes | The part's slug, equal to the part's folder |
-| `concern` | yes | The concern's slug, equal to the file's name |
-| `rules` | yes | The rules of the concern, each as the next table gives it. May be empty |
+A line is refused, with its file, its number and its rule, where it is not one JSON object, holds a key the table below does not name, holds a key twice or writes a key in another letter case. gragas writes a line's keys in the order of the table, at every level, and leaves out a key with nothing to hold.
 
 ## The guide
 
-A part's guide is a Markdown file of prose. The engine reads only the fenced blocks whose info string is `gragas` and leaves every other byte of the guide alone, so a guide keeps its prose, its links and its order. A block holds the YAML of one or more rules under the anchor of the section it sits in. The guide has no `format` field and no version of its own: its version is the rulebook's.
-
-Schema: [block.schema.json](../../internal/host/assets/format/schema/v3/block.schema.json)
-
-| Field | Required | Meaning |
-|---|---|---|
-| `anchor` | yes | The section's anchor, written once in the guide. It may change without a rule's id changing |
-| `rules` | yes | The rules of the section, at least one, each as the next table gives it |
+A part's guide is `<layer>/<part>/guide.md`, a Markdown file of prose. gragas keeps it whole and reads no rule from it. It has no `format` field and no version of its own: its version is the rulebook's.
 
 ## The rule
 
-The same table holds a rule in a concern file and a rule in a block.
+The keys of a rule line, each written as the path to it: `a.b` is the key `b` of the object `a`, and `a[].b` is the key `b` of each item of the list `a`. The Required column says **yes** where a rule line, or the item that holds the key, needs it.
+
+Keys of a rule line:
+
+| Key | Required | Meaning |
+|---|---|---|
+| `id` | yes | `part.concern.number`. Frozen at birth and never reused: a rule that goes away is retired with `replaced_by`, and the id stays ([ids](ids.md)). Never starts with `gragas`, the word the engine's own check ids start with, whatever the rule's status (see [structure](structure.md)) |
+| `statement` | yes | One sentence in the imperative. It uses terms as [terms](terms.md) defines them |
+| `strength` | yes | `must`, `should` or `may` |
+| `status` | yes | `proposed`, `trial`, `active` or `retired`. Typed by people. Standing is derived from the status, the bindings and their proof, and is never a key |
+| `replaced_by` | no | The id of the rule that replaced this one, on a retired rule |
+| `review_by` | no | A date, `yyyy-mm-dd`. An active rule carries one |
+| `zero_by` | no | A date by which a binding is to hold the rule. A `must` or `should` still planned after it is a finding |
+| `origin` | yes | `authored`, `imported` or `migrated` |
+| `files` | no | The path patterns of the files the rule is about, or `repository` alone for the repository as a whole. Left out: not said. It does not change where the rule applies; it does narrow the changed files a review asks the rule of |
+| `scopes` | no | The scope the rule applies in, by its id in the table `scopes`: a list of one. A rule applies only in its own part, the first word of its id. With no scope it applies wherever that part is. A rule's scope excludes no tag |
+| `tags` | no | The tags the rule is filed under |
+| `reasoning` | no | Why the rule exists |
+| `reasoning.definition` | no | What the rule means |
+| `reasoning.pros` | no | The reasons for it |
+| `reasoning.cons` | no | The costs of it |
+| `reasoning.decision` | no | The slug of the decision that settles the rule, in [decisions](decisions.md) |
+| `sources` | no | What the rule cites. A rule leaves proposed only with at least one |
+| `sources[].ref` | yes | A slug in [sources](sources.md) |
+| `sources[].where` | no | The place inside the source |
+| `sources[].says` | no | What the source says there, at most 40 words |
+| `sources[].backs` | yes | What the source backs: `statement` or `check` |
+| `relations` | no | How the rule stands to other rules: an object with any of `relates`, `conflicts`, `depends` and `covers`, each a list of rule ids |
+| `exemptions` | no | The scopes the rule does not apply in |
+| `exemptions[].scope` | yes | The id of the scope. It names no part |
+| `exemptions[].reason` | yes | Why, as prose a reader acts on |
+| `pairs` | no | The example pairs of the rule |
+| `pairs[].number` | yes | The pair's folder, `pairs/<rule id>/<number>/`, from 1 |
+| `pairs[].target` | yes | The target type the pair is written in |
+| `bindings` | no | The checks that hold the rule, one per tool entry: no two have one tool, target and entry |
+| `bindings[].tool` | yes | The tool's slug, a row of the table `tools` |
+| `bindings[].target` | yes | The target type the tool is run on |
+| `bindings[].entry` | yes | The tool's entry. At rung 6 it is the review question |
+| `bindings[].value` | no | The entry's value. At rung 6, when the question applies. Any JSON value |
+| `bindings[].severity` | yes | `error`, `warning`, `info` or `off`. `off` switches the tool's entry off: the binding holds nothing, so it never counts toward the rule's standing, and a rule whose only bindings are off stays planned. It ranks below `info`, so a move to `off` loosens, and two rules that bind one entry at `error` and at `off` conflict |
+| `bindings[].rung` | yes | A whole number from 0 to 6: 0 an upstream preset, 1 a configured built-in, 2 a pattern, 3 an own plugin or analyzer, 4 a fact held by a policy tool, 5 a test or kit, 6 a review |
+| `bindings[].run_point` | yes | When it runs: `edit`, `commit`, `push`, `land`, `review`, `release` or `deploy` |
+| `bindings[].pair` | no | The number of the pair that proves the binding, one of `pairs` |
+| `bindings[].pair_path` | no | The path the pair stands at in the fixture it is run in |
+| `bindings[].reason` | at `off` | Why the entry is switched off, one line. Required at severity `off` and refused at any other. The audit finds the entry on against a binding at `off`, and holds it absent or off |
+| `bindings[].misses` | no | What of the rule the entry does not check. Refused at severity `off` |
+| `bindings[].fills` | no | Which of the entry's options a project's places fill: the place's id by the option's path |
+| `bindings[].shown_by` | no | What shows that a project has what this entry is about, while its place is not named: a list of marks, each an object with one of `path`, a pattern of the project's files, and `dependency`, the name of a dependency in a manifest. `gragas init` says which mark it sees |
+| `bindings[].options` | no | An object of the entry's options |
+| `bindings[].remedy` | no | The tool's fixer, named and never run |
+| `bindings[].tightens` | no | In an overlay or an importer, the id of the parent's or imported rule this binding tightens |
+| `bindings[].checker` | no | The name of a row of `checkers.jsonl` whose check the binding's entry comes from: the rulebook's own, or one it takes from a parent or an import ([checkers](checkers.md)) |
+| `bindings[].owner` | no | The rule gives what the entry bans to one place. A ban that states none holds in every file. An importer or an overlay adds none and changes none. An object: `what`, required, says in words what the place is; `place` is `file` (when left out) or `folder`; `per` is `repository`, the only value yet. A project names the place in `.gragas/owners.json`; `check` lists what is given to it and says where that is new or changed since the merge base, and a new or changed folder is a finding until the base has it |
+
+Authoring guidance, which no command holds: S24 asks for a statement that is one sentence in the imperative, within the rulebook's `budgets.statement_words`, that uses defined terms as defined, and that names no tool, organisation or project except through the rulebook's own terms and no "we". The prose lint that holds this is designed.
+
+A binding at `off` came into format 3 with no new format version: no release of gragas had been cut, so no rulebook written to an earlier format 3 can meet an engine that reads it.
+
+## The rule as gragas holds it
+
+gragas holds a rule it has read in the shape of [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.schema.json), which the field reference names its fields by. No file is written in this shape: a rulebook's rules are the lines above, and a line that holds a key of this table and not of that one is refused.
 
 Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.schema.json)
 
 | Field | Required | Meaning |
 |---|---|---|
-| `id` | yes | `part.concern.number`. Frozen at birth and never reused: a rule that moves or goes away is retired with `replaced_by`, and the id stays. Never starts with `gragas`, the word the engine's own check ids start with, whatever the rule's status (see [structure](structure.md)) |
-| `aliases` | no | Ids the rule had before it was renumbered |
-| `statement` | yes | One sentence in the imperative. It uses terms as [terms](terms.md) defines them |
-| `strength` | yes | `must`, `should` or `may` |
-| `status` | yes | `proposed`, `trial`, `active` or `retired`. Typed by people. Standing is derived from the status, the bindings and their proof, and is never a field |
-| `scope` | no | Where the rule applies. It applies only in its own part, the first word of its id. With no scope it applies wherever that part is. Within a scope, a field given holds for one of its values (one of its parts, one of its kinds, one of its paths), every field given must hold, and an absent field holds |
-| `scope.parts` | no | The part slugs the rule applies to |
-| `scope.paths` | no | Slash-separated globs from the repository's root. They judge files, never a package: a glob holds for a file when it matches the file's path or its folder's, so `**/*_test.go` holds for each test file and `gen/**` for each file under `gen`. A rule scoped by paths alone applies to a package in the files the globs match, and is never out of scope for it |
-| `scope.kinds` | no | Kind slugs of the rulebook's structure |
-| `exemptions` | no | Exceptions to the scope, each by path or kind, each with a reason |
-| `exemptions[].paths` | no | Slash-separated globs from the repository's root. An exemption by paths lifts the rule from the files they match, not from the package that holds them |
-| `exemptions[].kinds` | no | Kind slugs of the rulebook's structure |
-| `exemptions[].reason` | yes | Prose a reader acts on. An exemption names `paths`, `kinds` or both |
-| `reasoning` | no | Why the rule exists, at least one of its four parts |
-| `reasoning.definition` | no | What the rule means |
-| `reasoning.pros` | no | The reasons for it, at least one |
-| `reasoning.cons` | no | The costs of it, at least one |
-| `reasoning.decision` | no | The slug of the decision that settles the rule, in [decisions](decisions.md) |
-| `pairs` | no | The example pairs of the rule |
-| `pairs[].number` | yes | The pair's folder, `pairs/<rule id>/<number>/`, from 1 |
-| `pairs[].target` | yes | The target type the pair is written in |
-| `owner` | no | Who answers for the rule |
-| `review_by` | no | A date. An active rule carries one |
-| `zero_by` | no | A date, optional, for a planned rule |
-| `relations` | no | How the rule stands to other rules, at least one of the four |
-| `relations.relates` | no | Ids of related rules |
-| `relations.conflicts` | no | Ids of rules it conflicts with |
-| `relations.depends` | no | Ids of rules it depends on |
-| `relations.covers` | no | Ids of rules it covers |
-| `origin` | yes | `authored`, `imported` or `migrated` |
-| `sources` | no | What the rule cites. A rule leaves proposed only with at least one |
-| `sources[].ref` | yes | A slug in [sources](sources.md) |
-| `sources[].where` | no | The place inside the source |
-| `sources[].says` | no | What the source says there, at most 40 words |
-| `sources[].backs` | yes | What the source backs: `rule`, `threshold` or `check` |
-| `bindings` | no | The checks that hold the rule, one per tool entry |
-| `bindings[].tool` | yes | The tool's slug |
-| `bindings[].target` | yes | The target type the tool is run on |
-| `bindings[].key` | yes | The tool's entry. At rung 6 it is the review question |
-| `bindings[].value` | no | The entry's value. At rung 6, when the question applies. It is any YAML value |
-| `bindings[].options` | no | A mapping of the entry's options |
-| `bindings[].severity` | yes | `error`, `warning`, `info` or `off`. `off` switches the tool's entry off: the binding holds nothing, so it never counts toward the rule's standing, and a rule whose only bindings are off stays planned. It ranks below `info`, so a move to `off` loosens, and two rules that bind one entry at `error` and at `off` conflict |
-| `bindings[].reason` | at `off` | Why the entry is switched off, required at `off` and refused at any other severity. The audit finds the entry on against a binding at `off`, and holds it absent or off |
-| `bindings[].rung` | yes | A whole number from 0 to 6: 0 an upstream preset, 1 a configured built-in, 2 a pattern, 3 an own plugin or analyzer, 4 a fact held by a policy tool, 5 a test or kit, 6 a review |
-| `bindings[].run_point` | yes | When it runs: `edit`, `commit`, `push`, `land`, `review`, `release` or `deploy` |
-| `bindings[].remedy` | no | The tool's fixer, named and never run |
-| `bindings[].misses` | no | What of the rule the entry does not check. Refused at severity `off` |
+| `aliases` | no | Ids the rule had before. A release's history gives them; no line holds them |
+| `bindings` | no | The checks that hold the rule |
+| `bindings[].checker` | no | The row of `checkers.jsonl` the entry comes from |
 | `bindings[].fills` | no | Which of the entry's values a project's places fill |
-| `bindings[].shown_by` | no | What shows that a project has what this entry is about, while its place is not named: a list of marks, each with one of the two fields below. `gragas init` says which mark it sees |
-| `bindings[].shown_by[].path` | no | A pattern of the project's files |
-| `bindings[].shown_by[].dependency` | no | The name of a dependency in a manifest |
-| `bindings[].pair` | no | The number of the pair that proves the binding |
-| `bindings[].pair_path` | no | The path the pair stands at in the fixture it is run in |
-| `bindings[].tightens` | no | In an overlay or an importer, the id of the parent's or imported rule this binding tightens |
-| `bindings[].checker` | no | The name of the rulebook's checker-code declaration, `checkers/<name>/`, the binding's entry comes from: the rulebook's own plugin or analyzer, or an import's that the rulebook declares ([checkers](checkers.md)) |
-| `bindings[].owner` | no | The rule itself gives what the entry bans to one place. A ban that states none holds in every file. An importer or an overlay adds none and changes none. A project names the place in `.gragas/owners.json`; `check` lists what is given to it and says where that is new or changed since the merge base, and a new or changed folder is a finding until the base has it |
-| `bindings[].owner.what` | yes, with `owner` | What the place is, in words |
-| `bindings[].owner.place` | no | `file` (when left out) or `folder`: what the place may be |
-| `bindings[].owner.per` | no | `repository`, the only value yet: one place in the repository |
-| `replaced_by` | no | The id of the rule that replaced this one, on a retired rule |
-
-Authoring guidance, not held by the schema (a statement is a text of at least one character): S24 asks for a statement that is one sentence in the imperative, within the rulebook's `budgets.statement_words`, that uses defined terms as defined, and that names no tool, organisation or project except through the rulebook's own terms and no "we". The prose lint that holds this is designed.
-
-A binding at `off` came into format 3 with no new format version: no release of gragas had been cut, so no rulebook written to an earlier format 3 can meet an engine that reads it.
+| `bindings[].key` | yes | The tool's entry, which a line writes as `entry`. At rung 6 the review question |
+| `bindings[].misses` | no | What of the rule the entry does not check |
+| `bindings[].options` | no | The entry's options |
+| `bindings[].owner` | no | The one place the rule gives what the entry bans to |
+| `bindings[].owner.per` | no | `repository` |
+| `bindings[].owner.place` | no | `file` or `folder` |
+| `bindings[].owner.what` | yes | What the place is |
+| `bindings[].pair` | no | The pair that proves the binding |
+| `bindings[].pair_path` | no | The path the pair stands at in its fixture |
+| `bindings[].reason` | no | Why the entry is off |
+| `bindings[].remedy` | no | The tool's fixer |
+| `bindings[].run_point` | yes | When it runs |
+| `bindings[].rung` | yes | 0 to 6 |
+| `bindings[].severity` | yes | `error`, `warning`, `info` or `off` |
+| `bindings[].shown_by` | no | What shows that a project has what the entry is about |
+| `bindings[].shown_by[].dependency` | no | A dependency's name |
+| `bindings[].shown_by[].path` | no | A path pattern |
+| `bindings[].target` | yes | The target type the tool is run on |
+| `bindings[].tightens` | no | The parent's or imported rule the binding tightens |
+| `bindings[].tool` | yes | The tool's slug |
+| `bindings[].value` | no | The entry's value |
+| `exemptions` | no | The scopes the rule does not apply in |
+| `exemptions[].kinds` | no | The kinds of the scope a line names as `scope` |
+| `exemptions[].paths` | no | The paths of that scope |
+| `exemptions[].reason` | yes | Why |
+| `files` | no | The files the rule is about |
+| `id` | yes | `part.concern.number` |
+| `origin` | yes | `authored`, `imported` or `migrated` |
+| `owner` | no | Who answers for the rule. No line holds it |
+| `pairs` | no | The example pairs |
+| `pairs[].number` | yes | The pair's folder, from 1 |
+| `pairs[].target` | yes | The target type the pair is written in |
+| `reasoning` | no | Why the rule exists |
+| `reasoning.cons` | no | The costs of it |
+| `reasoning.decision` | no | The decision that settles the rule |
+| `reasoning.definition` | no | What the rule means |
+| `reasoning.pros` | no | The reasons for it |
+| `relations` | no | How the rule stands to other rules |
+| `relations.conflicts` | no | Rule ids |
+| `relations.covers` | no | Rule ids |
+| `relations.depends` | no | Rule ids |
+| `relations.relates` | no | Rule ids |
+| `replaced_by` | no | The rule that replaced this one |
+| `review_by` | no | A date |
+| `scope` | no | Where the rule applies, which a line gives by the scope ids of `scopes` |
+| `scope.kinds` | no | The kinds of that scope |
+| `scope.parts` | no | The parts of that scope |
+| `scope.paths` | no | The paths of that scope |
+| `sources` | no | What the rule cites |
+| `sources[].backs` | yes | `rule`, `threshold` or `check`. A line's `statement` is `rule` here |
+| `sources[].ref` | yes | A slug in [sources](sources.md) |
+| `sources[].says` | no | What the source says there |
+| `sources[].where` | no | The place inside the source |
+| `statement` | yes | The rule in one sentence |
+| `status` | yes | `proposed`, `trial`, `active` or `retired` |
+| `strength` | yes | `must`, `should` or `may` |
+| `zero_by` | no | A date |
 
 ## Target types
 
@@ -121,7 +164,7 @@ A pair that proves a secret scanner needs a bad example holding a token the scan
 
 ## What a rule needs to leave proposed (S24)
 
-The schema takes a rule with only `id`, `statement`, `strength`, `status` and `origin`. The rest is what S24 asks of a promotion, not of the file's shape. No command promotes a rule yet. A promotion is to refuse a rule that lacks a field and to name every one that is missing, and the list says what it asks for:
+A rule line needs only `id`, `statement`, `strength`, `status` and `origin`. The rest is what S24 asks of a promotion, not of the line's shape. No command promotes a rule yet. A promotion is to refuse a rule that lacks a field and to name every one that is missing, and the list says what it asks for:
 
 - Every rule needs at least one source before it leaves proposed. The owner's own recorded decision counts as a source of kind `own-decision`.
 - A `must` or `should` becomes trial or active only with a source, a decision and an example pair. A `may` becomes active with a source and a decision, and needs a pair once it is bound. Without them the promotion is refused and the rule stays where it was.
@@ -135,103 +178,20 @@ Standing is never written. It is derived from `status`, the bindings and their p
 
 ## Examples
 
-A concern file of the base fixture, with a rule of each kind of binding:
+Two concern files of the base fixture, whole. A scope, a table of its own and the tools the bindings name stand in the fixture's other tables.
 
-```yaml rules.schema.json
-format: 3
-part: go
-concern: layout
-rules:
-  - id: go.layout.1
-    statement: Keep the program under cmd and everything else under internal.
-    strength: must
-    status: active
-    owner: alex
-    review_by: "2027-03-01"
-    origin: authored
-    sources:
-      - {ref: house-call, backs: rule}
-    bindings:
-      - tool: review
-        target: prose
-        key: layout-reviewed
-        value: "a person looks"
-        severity: warning
-        rung: 6
-        run_point: review
-        pair: 1
-        pair_path: README.md
-    pairs:
-      - {number: 1, target: prose}
-  - id: go.layout.2
-    statement: Put every package in one folder of its own.
-    strength: must
-    status: active
-    owner: alex
-    review_by: "2027-03-01"
-    origin: authored
-    bindings:
-      - tool: golangci-lint
-        target: config
-        key: wrapcheck
-        value: false
-        severity: error
-        rung: 2
-        run_point: push
-      - tool: golangci-lint
-        target: dependency
-        key: depguard
-        value: {list-mode: lax}
-        severity: warning
-        rung: 4
-        run_point: deploy
-  - id: go.layout.3
-    statement: Keep a container image to one program.
-    strength: should
-    status: active
-    owner: alex
-    review_by: "2027-03-01"
-    origin: authored
-    bindings:
-      - tool: container-lint
-        target: container
-        key: one-process
-        severity: info
-        rung: 5
-        run_point: release
+`internal/host/assets/fixture/base/language/go/rules/layout.jsonl`:
+
+```text
+{"id":"go.layout.1","statement":"Keep the program under cmd and everything else under internal.","strength":"must","status":"active","review_by":"2027-03-01","origin":"authored","tags":["go","go.layout"],"sources":[{"ref":"house-call","backs":"statement"}],"pairs":[{"number":1,"target":"prose"}],"bindings":[{"tool":"review","target":"prose","entry":"layout-reviewed","value":"a person looks","severity":"warning","rung":6,"run_point":"review","pair":1,"pair_path":"README.md"}]}
+{"id":"go.layout.2","statement":"Put every package in one folder of its own.","strength":"must","status":"active","review_by":"2027-03-01","origin":"authored","tags":["go","go.layout"],"bindings":[{"tool":"golangci-lint","target":"config","entry":"wrapcheck","value":false,"severity":"error","rung":2,"run_point":"push"},{"tool":"golangci-lint","target":"dependency","entry":"depguard","value":{"list-mode":"lax"},"severity":"warning","rung":4,"run_point":"deploy"}]}
+{"id":"go.layout.3","statement":"Keep a container image to one program.","strength":"should","status":"active","review_by":"2027-03-01","origin":"authored","tags":["go","go.layout"],"bindings":[{"tool":"container-lint","target":"container","entry":"one-process","severity":"info","rung":5,"run_point":"release"}]}
 ```
 
-The block of a guide, the YAML inside its `gragas` fence:
+`internal/host/assets/fixture/base/language/web/rules/forms.jsonl`:
 
-```yaml block.schema.json
-anchor: forms
-rules:
-  - id: web.forms.1
-    statement: Give every form field a label.
-    strength: must
-    status: active
-    owner: alex
-    review_by: "2027-03-01"
-    origin: authored
-    sources:
-      - {ref: house-call, backs: rule}
-    bindings:
-      - tool: stylelint
-        target: source
-        key: field-label
-        value: true
-        severity: error
-        rung: 2
-        run_point: commit
-        pair: 1
-        pair_path: src/form.html
-    pairs:
-      - {number: 1, target: source}
-  - id: web.forms.2
-    statement: Say what a field is for in its label.
-    strength: should
-    status: active
-    owner: alex
-    review_by: "2027-03-01"
-    origin: authored
+```text
+{"id":"web.forms.1","statement":"Give every form field a label.","strength":"must","status":"active","review_by":"2027-03-01","origin":"authored","tags":["web","web.forms"],"sources":[{"ref":"house-call","backs":"statement"}],"pairs":[{"number":1,"target":"source"}],"bindings":[{"tool":"stylelint","target":"source","entry":"field-label","value":true,"severity":"error","rung":2,"run_point":"commit","pair":1,"pair_path":"src/form.html"}]}
+{"id":"web.forms.2","statement":"Say what a field is for in its label.","strength":"should","status":"active","review_by":"2027-03-01","origin":"authored","tags":["web","web.forms"]}
+{"id":"web.forms.3","statement":"Show an error beside the field it is about.","strength":"should","status":"active","review_by":"2027-03-01","origin":"imported","tags":["web","web.forms"]}
 ```

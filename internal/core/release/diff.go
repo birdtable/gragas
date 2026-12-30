@@ -11,6 +11,7 @@ package release
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
@@ -43,7 +44,7 @@ const (
 	RuleStatus RuleChange = "status changed"
 	// RuleStrength is a rule whose strength differs.
 	RuleStrength RuleChange = "strength changed"
-	// RuleScope is a rule whose scope or exemptions differ.
+	// RuleScope is a rule whose scope, files or exemptions differ.
 	RuleScope RuleChange = "scope changed"
 	// RuleStatement is a rule whose one-sentence statement differs.
 	RuleStatement RuleChange = "statement changed"
@@ -378,8 +379,8 @@ func reasonText(r model.Rule) string {
 	return fmt.Sprintf("%+v", x)
 }
 
-// sameScope says whether two rules apply where they did: the scope and the
-// exemptions, an absent list being an empty one. An exemption that holds both
+// sameScope says whether two rules apply where they did: the scope, the files
+// the rule is about and the exemptions, an absent list being an empty one. An exemption that holds both
 // paths and kinds means a path and a kind together, and a rulebook's tables
 // take one of the two to an exemption. So two lists written differently, while
 // either holds such an exemption, are not the same scope: the release may have
@@ -392,7 +393,7 @@ func sameScope(a, b model.Rule) bool {
 	if b.Scope != nil {
 		bs = *b.Scope
 	}
-	if !slices.Equal(as.Parts, bs.Parts) || !slices.Equal(as.Paths, bs.Paths) || !slices.Equal(as.Kinds, bs.Kinds) || !slices.Equal(as.Tags, bs.Tags) {
+	if !slices.Equal(as.Parts, bs.Parts) || !slices.Equal(as.Paths, bs.Paths) || !slices.Equal(as.Kinds, bs.Kinds) || !slices.Equal(as.Tags, bs.Tags) || !slices.Equal(a.Files, b.Files) {
 		return false
 	}
 	if slices.EqualFunc(a.Exemptions, b.Exemptions, sameExemption) {
@@ -421,12 +422,15 @@ func together(es []model.Exemption) bool {
 }
 
 // exempted are the paths and the kinds a rule is exempt from, each in the order
-// the rule lists them, whichever exemption lists it: how they are grouped into
-// exemptions is not what a release changed.
+// the rule lists them. Which exemption lists a path or a tag is not what a
+// release changed; the kinds of one exemption stay together, since it lifts a
+// rule only where it covers every kind of a folder.
 func exempted(r model.Rule) (paths, kinds []string) {
 	for _, e := range r.Exemptions {
 		paths = append(paths, e.Paths...)
-		kinds = append(kinds, e.Kinds...)
+		if len(e.Kinds) > 0 {
+			kinds = append(kinds, strings.Join(e.Kinds, " ")) // no slug holds a space
+		}
 		// a tag alone lifts as a kind alone does, and no kind slug holds a colon
 		kinds = append(kinds, e.Tags...)
 	}
@@ -594,7 +598,8 @@ func sameBinding(a, b model.Binding) bool {
 	return a.Tool == b.Tool && a.Target == b.Target && a.Key == b.Key && a.Severity == b.Severity &&
 		a.Rung == b.Rung && a.RunPoint == b.RunPoint && a.Pair == b.Pair && a.PairPath == b.PairPath &&
 		a.Tightens == b.Tightens && a.Checker == b.Checker && a.Remedy == b.Remedy &&
-		sameValue(a.Value, b.Value) && sameValue(a.Options, b.Options) && sameOwner(a.Owner, b.Owner)
+		sameValue(a.Value, b.Value) && sameValue(a.Options, b.Options) && sameOwner(a.Owner, b.Owner) &&
+		sameValue(a.Fills, b.Fills) && slices.Equal(a.ShownBy, b.ShownBy)
 }
 
 // sameOwner says whether two bindings give the same place, or none.

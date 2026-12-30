@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas check` judges the project's scripts where a `.gitlab-ci.yml` stands beside a hook, a task file, a package script or a workflow. A script that only `.gitlab-ci.yml` names is listed and is no finding. A script nothing names is a finding, so a project that changed nothing can get one: call it, or give it a row in `uncalled`.
+time: 2026-12-30T16:50:00Z
