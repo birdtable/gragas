@@ -37,8 +37,8 @@ func TestALockedIDNoRuleHoldsIsAFindingAtItsLine(t *testing.T) {
 		t.Fatalf("findings = %v; want the one for go.errors.3", got)
 	}
 	f := got[0]
-	if f.File != LockFile || f.Line != 3 || !strings.HasPrefix(f.Msg, "go.errors.3 was issued and is gone") {
-		t.Errorf("finding = %+v; want %s:3 naming go.errors.3", f, LockFile)
+	if f.File != LockFile || f.Line != 3 || !strings.HasPrefix(f.Msg, "go.errors.3 was issued and is gone") || strings.Contains(f.Msg, "alias") {
+		t.Errorf("finding = %+v; want %s:3 naming go.errors.3 and advising no alias", f, LockFile)
 	}
 }
 

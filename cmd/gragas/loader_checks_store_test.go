@@ -57,6 +57,8 @@ const (
 	heldReason   = `{"rule_id":"go.errors.1","definition":"x","pros":[],"cons":[],"decision":"d1"}`
 	heldSource   = `{"source_id":"s1","kind":"own-decision","title":"t","locator":"decision:d1"}`
 	heldCite     = `{"rule_id":"go.errors.1","n":1,"source_id":"s1","backs":"statement"}`
+	heldPart     = `{"tag_id":"go","dimension_id":"part","description":"x"}`
+	heldTerm     = `{"term_id":"a-term","definition":"x"}`
 )
 
 func referenceCases() []brokenRows {

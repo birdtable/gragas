@@ -15,7 +15,8 @@ import (
 // same. A rulebook named gragas loads: the name the engine's check ids start
 // with is kept from rule ids and parts alone. Risk: a binding says why it is
 // off while it is on, or what it misses while it checks nothing, or a slug
-// stands for two decisions or two sources, and the rulebook loads.
+// stands for two decisions or two sources, or an id for two tags or two terms,
+// and the rulebook loads.
 func TestTheTablesRefuseWhatTheirColumnsAndKeysDoNotTake(t *testing.T) {
 	t.Parallel()
 	on := bindingRows(`"severity":"error","misses":"a case"`)
@@ -26,6 +27,8 @@ func TestTheTablesRefuseWhatTheirColumnsAndKeysDoNotTake(t *testing.T) {
 		"an empty misses":            {on, bindingRows(`"severity":"error","misses":""`)},
 		"a decision's slug twice":    {storeRows{"decisions": {heldDecision}}, storeRows{"decisions": {heldDecision, heldDecision}}},
 		"a source's slug twice":      {storeRows{"sources": {heldSource}}, storeRows{"sources": {heldSource, heldSource}}},
+		"a tag twice":                {storeRows{"tags": {heldPart}}, storeRows{"tags": {heldPart, strings.Replace(heldPart, `"x"`, `"y"`, 1)}}},
+		"a term twice":               {storeRows{"terms": {heldTerm}}, storeRows{"terms": {heldTerm, strings.Replace(heldTerm, `"x"`, `"y"`, 1)}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
