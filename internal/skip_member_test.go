@@ -704,8 +704,8 @@ func TestTheCommitRunsAFormatMemberOnlyWhenAnInputIsStaged(t *testing.T) {
 
 // TestAStaleGoldenIsRedAtPush is a plant: in a scratch module whose journeys package
 // compares a command's output with a golden, one test in each half of the goldens, the push member
-// journeys-goldens (run with --force, the tree being the base's) is green over the goldens and red over
-// either one that no longer matches the output.
+// journeys-goldens and landing-goldens (run with --force, the tree being the base's) are each green over the
+// goldens and red over either one that no longer matches the output.
 func TestAStaleGoldenIsRedAtPush(t *testing.T) {
 	t.Parallel()
 	dir := skipRepo(t)
@@ -760,16 +760,29 @@ func compare(t *testing.T, name string) {
 	golden("a.golden", "the output\n")
 	golden("t.golden", "the output\n")
 	gate, env := goldensTools(t, dir)
-	if out, ok := taskWith(t, dir, env, "--force", "journeys-goldens", gate); !ok {
-		t.Fatalf("journeys-goldens is red over matching goldens:\n%s", out)
+	// landing-goldens first calls tools-check, which no scratch project passes: that one call is taken out of the
+	// copy, and the member's two runs stay as they are.
+	section := taskSection(t, "landing-goldens")
+	runs := strings.Replace(section, "      - task: tools-check\n        timeout: 1m\n", "", 1)
+	if runs == section {
+		t.Fatal("landing-goldens has no tools-check call to take out; the Taskfile's text moved under it")
 	}
-	for _, name := range []string{"a.golden", "t.golden"} {
-		golden(name, "the old output\n")
-		out, ok := taskWith(t, dir, env, "--force", "journeys-goldens", gate)
-		if ok || !strings.Contains(out, "golden differs") {
-			t.Fatalf("journeys-goldens is not red over a stale %s (ok=%v):\n%s", name, ok, out)
+	if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(strings.Replace(read(t, "Taskfile.yml"), section, runs, 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// a.golden is the first half's and t.golden the second's: each alone makes each member red.
+	for _, member := range []string{"journeys-goldens", "landing-goldens"} {
+		if out, ok := taskWith(t, dir, env, "--force", member, gate); !ok {
+			t.Fatalf("%s is red over matching goldens:\n%s", member, out)
 		}
-		golden(name, "the output\n")
+		for _, name := range []string{"a.golden", "t.golden"} {
+			golden(name, "the old output\n")
+			out, ok := taskWith(t, dir, env, "--force", member, gate)
+			if ok || !strings.Contains(out, "golden differs") {
+				t.Fatalf("%s is not red over a stale %s (ok=%v):\n%s", member, name, ok, out)
+			}
+			golden(name, "the output\n")
+		}
 	}
 }
 
