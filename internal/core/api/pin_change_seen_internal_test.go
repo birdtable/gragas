@@ -35,9 +35,50 @@ func TestALineThatDoesNothingIsSaid(t *testing.T) {
 	want := []string{
 		"change of go.a.1: changed lint a to 2 in . because why",
 		"change of go.c.1: does nothing, as no rule that has the setting is in force",
-		"change of go.d.1: does nothing, as no rule that has the setting is in force",
+		"change of go.d.1: redundant, as the rule is retired",
 	}
 	if strings.Join(got.Exempt, "\n") != strings.Join(want, "\n") {
 		t.Errorf("check says %q, want %q", got.Exempt, want)
+	}
+}
+
+// TestAWasIsTheReleasesValueOrAnOpenQuestion: a was that is the release's
+// value says nothing, one the lock keeps a question for is listed as open, any
+// other is a finding, and so is a line for no rule of the release.
+// Planted failure: a was written by hand passes in silence.
+func TestAWasIsTheReleasesValueOrAnOpenQuestion(t *testing.T) {
+	t.Parallel()
+	rules := []model.Rule{{ID: "go.a.1", Strength: model.Should, Status: model.Active,
+		Bindings: []model.Binding{{Tool: "lint", Key: "a", Value: 5.0, Severity: model.SeverityError}}}}
+	for name, c := range map[string]struct {
+		rule          string
+		was           any
+		asked         []model.LockAsked
+		exempt, found string
+	}{
+		"the release's value":  {rule: "go.a.1", was: int64(5)},
+		"an open question":     {rule: "go.a.1", was: int64(3), asked: []model.LockAsked{{Tool: "lint", Key: "a", Was: "3"}}, exempt: "the question is open: the rulebook's value was 3 and is 5, and the project's 9 holds"},
+		"written by hand":      {rule: "go.a.1", was: int64(4), asked: []model.LockAsked{{Tool: "lint", Key: "a", Was: "3"}}, found: "has was 4, and the rulebook's value is 5"},
+		"no rule of that name": {rule: "go.z.1", found: "the release holds no rule with that id"},
+	} {
+		var l project.Loaded
+		l.PinPath = ".gragas/pin.json"
+		l.Records.Lock = &model.LockRecord{Asked: c.asked}
+		l.Pin.Changes = []model.PinChange{{Rule: c.rule, Value: int64(9), Was: c.was, Reason: "why", Line: 1}}
+		got, err := wasChecks(l, rules, asIs, model.ProjectCheck{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		exempt := strings.Join(got.Exempt, "\n")
+		if (c.exempt == "") != (exempt == "") || !strings.Contains(exempt, c.exempt) {
+			t.Errorf("%s: listed %q, want %q", name, exempt, c.exempt)
+		}
+		var found []string
+		for _, f := range got.Findings {
+			found = append(found, f.Msg)
+		}
+		if said := strings.Join(found, "\n"); (c.found == "") != (said == "") || !strings.Contains(said, c.found) {
+			t.Errorf("%s: found %q, want %q", name, said, c.found)
+		}
 	}
 }

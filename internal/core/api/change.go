@@ -82,6 +82,10 @@ type Change struct {
 	dropped []string
 	// question, when set, is the weaker lines to ask about and the answers.
 	question *keeping
+	// values, when set, are the values of the pin's change to ask about.
+	values *valuesAsked
+	// elsewhere are the open questions no one is asked here.
+	elsewhere func() []string
 	// rooted, when set, is the files at the root to ask about and the answers.
 	rooted *rootAsk
 }

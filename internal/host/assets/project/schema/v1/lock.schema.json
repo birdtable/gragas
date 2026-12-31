@@ -59,6 +59,21 @@
         }
       }
     },
+    "asked": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The values of the pin's change that a release moved and no person has answered, a row a setting. Left out where no question is open.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["tool", "key", "was"],
+        "properties": {
+          "tool": {"type": "string", "minLength": 1},
+          "key": {"type": "string", "minLength": 1},
+          "was": {"type": "string", "minLength": 1, "description": "The value the pin's line says it replaced, as canonical JSON."}
+        }
+      }
+    },
     "waits": {
       "type": "array",
       "minItems": 1,

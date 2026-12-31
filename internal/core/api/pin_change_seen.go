@@ -135,5 +135,5 @@ func changeChecks(l project.Loaded, rules []model.Rule, today string, mask func(
 		said := model.RuleDifference{Value: mask(c.Tool + " " + c.Key + " to " + value), Path: mask(place), Reason: mask(c.Line.Reason), Owner: mask(c.Line.Owner), ApprovedBy: mask(c.Line.ApprovedBy)}
 		out.Exempt = append(out.Exempt, entity+": "+said.ChangeSaid())
 	}
-	return out, nil
+	return wasChecks(l, rules, mask, out)
 }

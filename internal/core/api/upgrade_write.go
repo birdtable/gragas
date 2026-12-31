@@ -50,6 +50,12 @@ type upgradeWrite struct {
 	placedFrom []model.Input
 	// installed is the package the next lock names.
 	installed string
+	// changesWere are the pin's lines of change as it holds them, and moved and
+	// values what the move does with them (judgeChanges).
+	changesWere []model.PinChange
+	moved       []project.ChangeMove
+	values      []project.ChangeValue
+	openRows    []string
 	// held are the rules that wait, as the next lock has them.
 	held []model.LockWait
 	// off are the tools the target builds to no file, and waits those whose first
@@ -194,6 +200,7 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	}
 	u.runLines = lines
 	u.in.Files = project.UpgradeFiles{Pin: w.pinAt.file, Lock: w.lockAt.file, History: path.Join(l.Folder, format.ProjectHistoryFile)}
+	u.in.Moved, u.in.Values = w.moved, w.values
 	moves := project.Rekeys(project.SkipMoves(u.in))
 	state, write, err := w.withdrawals(got.src)
 	if err != nil {
@@ -204,7 +211,7 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 		u.inputs = append(u.inputs, w.state.input())
 		u.targets = append(u.targets, state)
 	}
-	if u.in.Pin != nil || u.in.Publishers != nil || len(moves) > 0 {
+	if u.in.Pin != nil || u.in.Publishers != nil || len(moves) > 0 || len(u.in.ChangeEdits()) > 0 {
 		pin, err := w.nextPin(u.in, got, moves)
 		if err != nil {
 			return upgrading{}, err
@@ -248,6 +255,7 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 // where the upgrade moves it.
 func (w upgradeWrite) nextPin(in project.UpgradeInput, got upgradeGot, moves []project.SkipMove) (model.Target, error) {
 	pin := w.r.l.Pin
+	pin.Changes = w.changesWere
 	pin.Publishers = got.code.answer.Publishers
 	if in.Pin != nil {
 		pin.Version = in.To
@@ -257,7 +265,9 @@ func (w upgradeWrite) nextPin(in project.UpgradeInput, got upgradeGot, moves []p
 	if err != nil {
 		return model.Target{}, err
 	}
-	data, err = project.RekeySkips(data, moves)
+	if data, err = project.RekeySkips(data, moves); err == nil {
+		data, err = project.EditChanges(data, in.ChangeEdits())
+	}
 	if err != nil {
 		return model.Target{}, fmt.Errorf("the pin the upgrade would write is refused: %w", pinRefused(err))
 	}
@@ -277,6 +287,9 @@ func (w upgradeWrite) nextLock(in project.UpgradeInput, held release.Fetched) mo
 	next.Commit = heldCommit(*w.r.lock, next.Release, next.Version, next.Fingerprint, held.Commit)
 	next.Tools = slices.Concat([]model.LockFile{}, w.placed.Tools)
 	next.Waits = w.held
+	if in.From != in.To {
+		next.Asked = in.Asked()
+	}
 	next.Files = make([]model.LockFile, 0, len(held.List.Files))
 	for _, f := range held.List.Files {
 		next.Files = append(next.Files, model.LockFile{Path: f.Path, Digest: digest.Prefix + f.Digest})
