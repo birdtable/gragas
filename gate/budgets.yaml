@@ -390,6 +390,8 @@ budgets:
   # gragas, root, heavy and checks on each system and secrets on Linux, since a system's parts together are over an hour.
   - {id: ci-release-tests, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-gragas, kind: task, unit: seconds, limit: 3600}
+  # PROVISIONAL: no hosted run has timed ci-release-gragas2, so it stands at the hour its timeout starts at.
+  - {id: ci-release-gragas2, kind: task, unit: seconds, limit: 3600}
   # PROVISIONAL: no hosted run has timed ci-release-root, so it stands at the hour its timeout starts at.
   - {id: ci-release-root, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-heavy, kind: task, unit: seconds, limit: 3600}

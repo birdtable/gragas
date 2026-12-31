@@ -37,17 +37,17 @@ type longRuns struct {
 	} `json:"jobs"`
 }
 
-// releaseRowSystems is where the nightly runs each release row, by task: five parts of the tier on Linux, Windows
+// releaseRowSystems is where the nightly runs each release row, by task: six parts of the tier on Linux, Windows
 // and the Apple-silicon macOS pool (never the Intel pool), and the scan of the whole history on Linux alone. An entry with no systems
 // runs on ubuntu-latest alone, so a row that loses its systems silently drops its part from Windows and macOS.
 func releaseRowSystems() map[string][]string {
 	three := []string{"ubuntu-latest", "windows-latest", "macos-latest"}
-	return map[string][]string{"ci-release-tests": three, "ci-release-gragas": three, "ci-release-root": three, "ci-release-heavy": three, "ci-release-checks": three, "ci-release-secrets": nil}
+	return map[string][]string{"ci-release-tests": three, "ci-release-gragas": three, "ci-release-gragas2": three, "ci-release-root": three, "ci-release-heavy": three, "ci-release-checks": three, "ci-release-secrets": nil}
 }
 
 // releasePartNames are the parts of the release tier: release-<name>-part in the Taskfile, ci-release-<name> in the night.
 func releasePartNames() []string {
-	return []string{"tests", "gragas", "root", "heavy", "checks", "secrets"}
+	return []string{"tests", "gragas", "gragas2", "root", "heavy", "checks", "secrets"}
 }
 
 // nightlyEntries are the extra-checks entries of the nightly call of a long-runs.yml.
@@ -127,10 +127,11 @@ func releaseLeaves(tasks map[string]releaseTfTask, name string, lists map[string
 	return out
 }
 
-// releaseShares are the tasks that run test-uncached's packages in the parts: all but cmd/gragas, internal/core/api
-// and ./internal; the first two of those; and ./internal.
+// releaseShares are the tasks that run test-uncached's packages in the parts: all but cmd/gragas, internal/core/api,
+// internal/host/git and ./internal; half of cmd/gragas and internal/core/api; the other half and internal/host/git; and
+// ./internal.
 func releaseShares() []string {
-	return []string{"test-uncached-apart", "test-uncached-gragas", "test-uncached-root"}
+	return []string{"test-uncached-apart", "test-uncached-gragas", "test-uncached-gragas2", "test-uncached-root"}
 }
 
 // apartTimeout is the task timeout of test-uncached-apart, the one share with a time of its own: ci-release-tests
@@ -139,8 +140,9 @@ const apartTimeout = "55m"
 
 // releaseSharesProblems is what is wrong with the shares against test-uncached: every command of theirs must be its
 // command and its time, apartTimeout for test-uncached-apart, with only the packages changed, so the parts test what a
-// person's release tests and under the same flags. The share of two runs them one after the other, cmd/gragas first: side by side, or beside the
-// rest, internal/core/api outran its own test's two minutes under -race.
+// person's release tests and under the same flags. A share of two runs them one after the other, cmd/gragas first: side by side, or beside the
+// rest, internal/core/api outran its own test's two minutes under -race, and a git call of internal/host/git the
+// product's 10 s. The two halves of cmd/gragas are -skip and -run of one pattern, so each test is in one of them.
 func releaseSharesProblems(tasks map[string]releaseTfTask) []string {
 	type line struct {
 		Cmd     string `json:"cmd"`
@@ -167,9 +169,10 @@ func releaseSharesProblems(tasks map[string]releaseTfTask) []string {
 	}
 	var out []string
 	for name, runs := range map[string][]string{
-		"test-uncached-apart":  {strings.Replace(rest, "{{.HEAVY}}", "{{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}} {{.ROOT_PKG}}", 1)},
-		"test-uncached-gragas": {"{{.GRAGAS_CMD}}", "{{.CORE_API}}"},
-		"test-uncached-root":   {"{{.ROOT_PKG}}"},
+		"test-uncached-apart":   {strings.Replace(rest, "{{.HEAVY}}", "{{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}} {{.GIT_PKG}} {{.ROOT_PKG}}", 1)},
+		"test-uncached-gragas":  {"-skip '{{.GRAGAS_HALF}}' {{.GRAGAS_CMD}}", "{{.CORE_API}}"},
+		"test-uncached-gragas2": {"-run '{{.GRAGAS_HALF}}' {{.GRAGAS_CMD}}", "{{.GIT_PKG}}"},
+		"test-uncached-root":    {"{{.ROOT_PKG}}"},
 	} {
 		timeout := whole[0].Timeout
 		if name == "test-uncached-apart" {
@@ -664,24 +667,34 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 	if got := varLine(taskfile, "ROOT_PKG"); got != "github.com/birdtable/gragas/internal" {
 		t.Errorf("ROOT_PKG is %q, not the module's ./internal", got)
 	}
+	// GIT_PKG likewise: the second half's job tests the adapter that the tests part leaves out.
+	if got := varLine(taskfile, "GIT_PKG"); got != "github.com/birdtable/gragas/internal/host/git" {
+		t.Errorf("GIT_PKG is %q, not the module's internal/host/git", got)
+	}
 	const testsMembers = "  release-tests-members:\n    internal: true\n    deps:\n      - task: test-uncached-apart\n      - task: gate-tests\n      - task: pty\n"
 	const checksMembers = "  release-checks-members:\n    internal: true\n    deps:\n      - task: push-checks\n        vars: {SKIP_UNCHANGED: \"0\"}\n      - task: full-checks\n        vars: {SKIP_UNCHANGED: \"0\"}\n      - task: names\n"
 	const run = "      - cmd: |\n          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            "
-	const gragasRun, apiRun = run + "{{.GRAGAS_CMD}}\n        timeout: 30m\n", run + "{{.CORE_API}}\n        timeout: 30m\n"
+	const gragasRun, apiRun = run + "-skip '{{.GRAGAS_HALF}}' {{.GRAGAS_CMD}}\n        timeout: 30m\n", run + "{{.CORE_API}}\n        timeout: 30m\n"
+	const halfRun, gitRun = run + "-run '{{.GRAGAS_HALF}}' {{.GRAGAS_CMD}}\n        timeout: 30m\n", run + "{{.GIT_PKG}}\n        timeout: 30m\n"
 	const rootRun = run + "{{.ROOT_PKG}}\n        timeout: 30m\n"
-	const apartPackages = "tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}} {{.ROOT_PKG}}"
+	const apartPackages = "tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}} {{.GIT_PKG}} {{.ROOT_PKG}}"
 	for _, plant := range []struct{ name, from, to string }{
 		{"internal/core/api run by no share", apiRun, ""},
-		{"internal/core/api run by two shares", apartPackages, "tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.ROOT_PKG}}"},
-		{"./internal run by two shares", apartPackages, "tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}}"},
+		{"internal/core/api run by two shares", apartPackages, "tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.GIT_PKG}} {{.ROOT_PKG}}"},
+		{"./internal run by two shares", apartPackages, "tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}} {{.GIT_PKG}}"},
+		{"internal/host/git run by two shares", apartPackages, "tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}} {{.ROOT_PKG}}"},
+		{"internal/host/git run by no share", gitRun, ""},
+		{"the second half of cmd/gragas run by no share", halfRun, ""},
+		{"the second half of cmd/gragas run by no part", "      - task: test-uncached-gragas2\n", ""},
+		{"a half of cmd/gragas by another pattern", "-run '{{.GRAGAS_HALF}}'", "-run '^TestAQ'"},
 		{"./internal run by no part", "      - task: test-uncached-root\n", ""},
 		{"./internal run by no share", rootRun, strings.Replace(rootRun, "{{.ROOT_PKG}}", "{{.CORE_API}}", 1)},
 		{"internal/core/api before cmd/gragas", gragasRun + apiRun, apiRun + gragasRun},
 		{"a member left out of the tests part", testsMembers, strings.Replace(testsMembers, "      - task: pty\n", "", 1)},
 		{"a member left out of the checks part", checksMembers, strings.Replace(checksMembers, "      - task: names\n", "", 1)},
 		{"the whole scan in the checks part too", checksMembers, checksMembers + "      - task: secrets-full\n"},
-		{"the package apart run by no part", "      - task: test-uncached-gragas\n", ""},
-		{"a share without -race", "-- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            {{.GRAGAS_CMD}}", "-- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            {{.GRAGAS_CMD}}"},
+		{"the package apart run by no part", "      - task: test-uncached-gragas\n\n", "\n"},
+		{"a share without -race", "-- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            -skip", "-- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            -skip"},
 		{"a package left out of every share", apartPackages, apartPackages + " ./internal/core"},
 		{"the tests part's share at test-uncached's time", apartPackages + ")\n        timeout: " + apartTimeout, apartPackages + ")\n        timeout: 30m"},
 		{"the open lists left out of the checks part", "      - task: open-lists\n        timeout: 1m\n      # A red step", "      # A red step"},
@@ -883,7 +896,7 @@ func TestTheReleaseRowsHoldCILimitOfACall(t *testing.T) {
 		t.Error(p)
 	}
 	for _, plant := range []struct{ name, tf, sh string }{
-		{"the tests part sets no limit", strings.Replace(taskfile, "the tests but cmd/gragas, internal/core/api and ./internal, as the night's extra check\n    vars: {CALL_LIMIT: 4m0s}\n", "the tests but cmd/gragas, internal/core/api and ./internal, as the night's extra check\n", 1), script},
+		{"the tests part sets no limit", strings.Replace(taskfile, "the tests but cmd/gragas, internal/core/api, internal/host/git and ./internal, as the night's extra check\n    vars: {CALL_LIMIT: 4m0s}\n", "the tests but cmd/gragas, internal/core/api, internal/host/git and ./internal, as the night's extra check\n", 1), script},
 		{"the heavy part hands none down", strings.Replace(taskfile, "heavy CALL_LIMIT={{shellQuote .CALL_LIMIT}}", "heavy", 1), script},
 		{"the checks part hands none down", strings.Replace(taskfile, "checks CALL_LIMIT={{shellQuote .CALL_LIMIT}}", "checks", 1), script},
 		{"the gragas part hands none down", strings.Replace(taskfile, "gragas CALL_LIMIT={{shellQuote .CALL_LIMIT}}", "gragas", 1), script},
@@ -891,6 +904,8 @@ func TestTheReleaseRowsHoldCILimitOfACall(t *testing.T) {
 		{"a script with no root part", taskfile, strings.Replace(script, "  root) target=release-root-part ;;\n", "", 1)},
 		{"the gragas row runs the tests part", strings.Replace(taskfile, "{{.TASK_EXE}} gragas CALL_LIMIT=", "{{.TASK_EXE}} tests CALL_LIMIT=", 1), script},
 		{"a script with no gragas part", taskfile, strings.Replace(script, "  gragas) target=release-gragas-part ;;\n", "", 1)},
+		{"the gragas2 part hands none down", strings.Replace(taskfile, "gragas2 CALL_LIMIT={{shellQuote .CALL_LIMIT}}", "gragas2", 1), script},
+		{"a script with no gragas2 part", taskfile, strings.Replace(script, "  gragas2) target=release-gragas2-part ;;\n", "", 1)},
 		{"a script with a limit of its own", taskfile, strings.Replace(script, `NAMES_NOT_ASKED=1 "$limit"`, "NAMES_NOT_ASKED=1 CALL_LIMIT=4m0s", 1)},
 	} {
 		if plant.tf == taskfile && plant.sh == script {
