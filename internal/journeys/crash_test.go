@@ -192,25 +192,29 @@ func TestTheCrashPartsTakeEveryPointOnce(t *testing.T) {
 func TestTheCrashSettingsDrawOnlyWhenASeedOrACountIsSet(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		seed, count string
-		draws       bool
-		points      int
+		name, seed, count string
+		draws             bool
+		points            int
 	}{
-		{"", "", false, shortPoints},
-		{"0", "", false, shortPoints},
-		{"41", "", true, shortPoints},
-		{"", "400", true, 400},
-		{"41", "400", true, 400},
-		{"41", "3", true, shortPoints},
+		{"neither set draws nothing", "", "", false, shortPoints},
+		{"seed 0 is no seed", "0", "", false, shortPoints},
+		{"a seed draws the short count", "41", "", true, shortPoints},
+		{"a count draws a seed", "", "400", true, 400},
+		{"a seed and a count are both kept", "41", "400", true, 400},
+		{"a count never shortens a run", "41", "3", true, shortPoints},
 	} {
 		seed, count, err := settingsFrom(c.seed, c.count)
 		if err != nil || (seed != 0) != c.draws || count != c.points {
-			t.Errorf("seed %q and count %q give seed %d and %d points (%v); want a draw %t and %d points", c.seed, c.count, seed, count, err, c.draws, c.points)
+			t.Errorf("%s: seed %d and %d points (%v); want a draw %t and %d points", c.name, seed, count, err, c.draws, c.points)
 		}
 	}
-	for _, bad := range [][2]string{{"x", ""}, {"", "0"}, {"", "x"}} {
-		if _, _, err := settingsFrom(bad[0], bad[1]); err == nil {
-			t.Errorf("seed %q and count %q are taken", bad[0], bad[1])
+	for _, c := range []struct{ name, seed, count string }{
+		{"a seed that is no number", "x", ""},
+		{"a count of none", "", "0"},
+		{"a count that is no number", "", "x"},
+	} {
+		if _, _, err := settingsFrom(c.seed, c.count); err == nil {
+			t.Errorf("%s is taken", c.name)
 		}
 	}
 }
