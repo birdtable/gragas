@@ -184,12 +184,7 @@ function FoldView({
 
 function GroupView({ group }: { readonly group: Group }): ReactElement {
   return (
-    <HeadedSection
-      region="group"
-      group={group.key}
-      title={group.key}
-      headingClass="gr-tools-group"
-    >
+    <HeadedSection region="group" group={group.key} title={group.key}>
       {group.entries.length === 0 ? null : (
         <ListTable
           caption={say("tools.entries.caption", { group: group.key })}

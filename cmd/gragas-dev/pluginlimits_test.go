@@ -58,10 +58,10 @@ func TestUnjudgedNamesEveryRowTheTscJourneyDidNotPass(t *testing.T) {
 // The variable the journeys keep from their run is the one plugin-limits sets.
 // Risk: a step that names the bundle it fetched, and a journey that never sees
 // it and is left out.
-func TestTheJourneysKeepTheTscBundlesVar(t *testing.T) {
+func TestTheJourneysKeepTheJourneyPluginVar(t *testing.T) {
 	t.Parallel()
-	if configtest.TscBundleVar != tscBundleVar {
-		t.Errorf("the journeys keep %q, and plugin-limits sets %q", configtest.TscBundleVar, tscBundleVar)
+	if configtest.JourneyPluginVar != journeyPluginVar {
+		t.Errorf("the journeys keep %q, and plugin-limits sets %q", configtest.JourneyPluginVar, journeyPluginVar)
 	}
 }
 

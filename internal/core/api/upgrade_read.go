@@ -215,17 +215,21 @@ func (r upgradeRead) lockedPin() pinned {
 		hash: r.lock.First().Fingerprint, field: r.lockFile + ": fingerprint", commit: r.lock.First().Commit, marked: r.l.Pin.Private}
 }
 
+// unlockedWay is the way out where the release the lock holds is not had.
+func (r upgradeRead) unlockedWay() string {
+	return "put " + r.lockFile + " back as it was committed, or " + r.maintainer("whether release "+r.lock.ReleaseVersion()+" was changed")
+}
+
 // locked is the release the lock holds, read as the lock holds it: to its
 // fingerprint and to the digest of each file it names.
 func (r upgradeRead) locked(ctx context.Context) (pinnedRelease, error) {
 	pin := r.lockedPin()
-	version := pin.version
-	got, err := r.fetched(ctx, pin, "put "+r.lockFile+" back as it was committed, or "+r.maintainer("whether release "+version+" was changed"), r.packages.ofLock)
+	got, err := r.fetched(ctx, pin, r.unlockedWay(), r.packages.ofLock)
 	if err != nil {
 		return pinnedRelease{}, err
 	}
 	if err := heldToLock(r.p.Tree, r.lock)(got.held.Root, model.TreeSum{}); err != nil {
-		return pinnedRelease{}, refusedUpgrade(toType(statusLine), "release %s of %s is not held to the lock %s: %v", version, pin.rulebook, r.lockFile, err)
+		return pinnedRelease{}, refusedUpgrade(toType(statusLine), "release %s of %s is not held to the lock %s: %v", pin.version, pin.rulebook, r.lockFile, err)
 	}
 	return got, nil
 }

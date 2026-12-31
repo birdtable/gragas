@@ -233,7 +233,7 @@ func suiteEnv(t *testing.T, env map[string]string) []string {
 	maps.Copy(set, env)
 	// the words of GitHub Actions and of plugin-limits are the suite's to read, never the binary's
 	out := slices.DeleteFunc(configtest.Inherited(), func(e string) bool {
-		return strings.HasPrefix(e, "GITHUB_ACTIONS=") || strings.HasPrefix(e, configtest.TscBundleVar+"=")
+		return strings.HasPrefix(e, "GITHUB_ACTIONS=") || strings.HasPrefix(e, configtest.JourneyPluginVar+"=")
 	})
 	for _, k := range slices.Sorted(maps.Keys(placed(set))) {
 		out = append(out, k+"="+placed(set)[k])

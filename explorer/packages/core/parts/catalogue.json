@@ -179,7 +179,6 @@
     "props": {
       "children": "ReactNode",
       "group?": "string",
-      "headingClass?": "string",
       "part?": "string",
       "region?": "string",
       "title": "string"

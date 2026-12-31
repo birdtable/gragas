@@ -19,9 +19,9 @@ import (
 // judged by nothing, or stays held after it is turned off.
 func TestCheckReadsATscBaseInAPackageBeside(t *testing.T) {
 	t.Parallel()
-	bundle := os.Getenv(configtest.TscBundleVar)
+	bundle := os.Getenv(configtest.JourneyPluginVar)
 	if bundle == "" {
-		t.Log("left out: no tsc plugin was fetched (" + configtest.TscBundleVar + " is not set); gragas-dev plugin-limits fetches it, on GitHub Actions")
+		t.Log("left out: no tsc plugin was fetched (" + configtest.JourneyPluginVar + " is not set); gragas-dev plugin-limits fetches it, on GitHub Actions")
 		return
 	}
 	dir, env := builtProject(t, func(t *testing.T, s builtSource) {
@@ -81,11 +81,13 @@ func tscBound(t *testing.T, s builtSource, bundle string) {
 		`{"description":"tsc","hand_written_presets":false,"tool_id":"tsc"}`+"\n"+last, 1))
 	write(t, s.book, errs, replaced(t, read(t, s.book, errs), bound,
 		`{"tool":"tsc","target":"source","entry":"strict","value":true,"severity":"error","rung":2,"run_point":"push"},`+bound, 1))
-	// a copy inside the book, as a rulebook's author adds a plugin
+	// a copy inside the book, as a rulebook's author adds a plugin, of the two
+	// files a release ships: the digest approved here is then the release's
 	folder := filepath.Join("vendor", "tsc", "5.0.0")
-	if err := os.CopyFS(filepath.Join(s.book, folder), os.DirFS(bundle)); err != nil {
-		t.Fatalf("copy the tsc plugin: %v", err)
-	}
+	put(t, filepath.Join(s.book, folder), map[string]string{
+		"plugin.json": read(t, bundle, "plugin.json"),
+		"plugin.wasm": read(t, bundle, "plugin.wasm"),
+	})
 	ends(t, "plugin add", run(t, s.book, s.env, "plugin", "add", folder, "--apply"), 0, "done")
 	shown := run(t, s.book, s.env, "plugin", "approve", "tsc@5.0.0")
 	digest := recordDigest.FindString(shown.stdout + shown.stderr)

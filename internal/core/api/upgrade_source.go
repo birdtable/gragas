@@ -65,7 +65,7 @@ func (r upgradeRead) shownReasons(ctx context.Context, list release.Withdrawn) r
 		return list
 	}
 	if r.word != switchWord {
-		if got, err := r.fetched(ctx, r.lockedPin(), "", r.packages.ofLock); err == nil && !got.book().Identity.Private {
+		if got, err := r.fetched(ctx, r.lockedPin(), r.unlockedWay(), r.packages.ofLock); err == nil && !got.book().Identity.Private {
 			return list
 		}
 	}

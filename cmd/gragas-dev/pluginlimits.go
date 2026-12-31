@@ -42,12 +42,12 @@ const (
 )
 
 // tscTest is the journey of internal/journeys that runs gragas with the released
-// tsc plugin, whose bundle's folder it takes from tscBundleVar. It reads
+// tsc plugin, whose bundle's folder it takes from journeyPluginVar. It reads
 // tscVersion of the plugin, the one the rulebook's lock names.
 const (
-	tscTest      = "TestCheckReadsATscBaseInAPackageBeside"
-	tscBundleVar = "GRAGAS_DEV_TSC_BUNDLE"
-	tscVersion   = "tsc/5.0.0"
+	tscTest          = "TestCheckReadsATscBaseInAPackageBeside"
+	journeyPluginVar = "GRAGAS_DEV_JOURNEY_PLUGIN"
+	tscVersion       = "tsc/5.0.0"
 )
 
 // runPluginLimits is `plugin-limits`: no limit of the host refuses a released
@@ -138,7 +138,7 @@ func pluginLimits(ctx context.Context, environ []string, root string, stdout io.
 // tscJudged runs tscTest of the tree at root over the tsc bundle in folder.
 func tscJudged(ctx context.Context, environ []string, root, folder string, stdout io.Writer) error {
 	res, err := progRun{
-		name: "go", dir: root, env: overVars(environ, append(goEnv(), tscBundleVar+"="+folder)), timeout: outputTimeout,
+		name: "go", dir: root, env: overVars(environ, append(goEnv(), journeyPluginVar+"="+folder)), timeout: outputTimeout,
 		args: []string{"test", "-count=1", "-v", "-run", "^" + tscTest + "$", "./internal/journeys"},
 	}.do(ctx)
 	if err != nil {

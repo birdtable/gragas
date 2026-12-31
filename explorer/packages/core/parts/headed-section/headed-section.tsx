@@ -16,7 +16,6 @@ export type HeadedSectionProps = Readonly<{
   region?: string;
   /** The section's `data-group`. */
   group?: string;
-  headingClass?: string;
 }>;
 
 export function HeadedSection({
@@ -25,7 +24,6 @@ export function HeadedSection({
   part,
   region,
   group,
-  headingClass,
 }: HeadedSectionProps): ReactElement {
   return (
     <section
@@ -34,7 +32,7 @@ export function HeadedSection({
       data-group={group}
       aria-label={title}
     >
-      <h2 className={headingClass}>{title}</h2>
+      <h2>{title}</h2>
       {children}
     </section>
   );

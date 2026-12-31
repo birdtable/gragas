@@ -561,7 +561,7 @@ Holds: [entity-translation](#entity-translation).
 | layers[].order | integer | 1.0 | required | the layer's place in the order the structure gives them, from 1 |
 | layers[].slug | slug | 1.0 | required | authored: a layer's id |
 | parts | array | 1.0 | required | authored: the parts the rules are grouped in |
-| parts[].aliases | array | 1.0 | `[]` | authored: other ids of it, which gragas does not read |
+| parts[].aliases | array | 1.0 | `[]` | nothing writes this yet: other ids of it, which gragas does not read |
 | parts[].concerns | array | 1.0 | `[]` | authored: the concerns within it |
 | parts[].concerns[].name | text | 1.0 | required | authored: its name |
 | parts[].concerns[].order | integer | 1.0 | required | the concern's place in its part, from 1 |
