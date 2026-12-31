@@ -120,7 +120,10 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		return projectPlaces{}, err
 	}
 	out.l.Packages = in.packages
-	out.weaker = weakerLines{own: own, l: out.l, got: got, from: out.files, in: in.units}
+	// the project's lines are read with its own rules among the release's
+	owned := got
+	owned.book = in.book
+	out.weaker = weakerLines{own: own, l: out.l, got: owned, from: out.files, in: in.units}
 	return out, nil
 }
 

@@ -46,7 +46,7 @@ func (w *upgradeWrite) harnesses(ctx context.Context, to pinnedRelease) error {
 	if err != nil {
 		return err
 	}
-	changed, err := agentChanged(ctx, r.p.Owned, r.ask.NamesFile, l, to.book, dateOf(r.ask.Today))
+	changed, err := agentChanged(ctx, r.p.Owned, r.ask.NamesFile, l, w.book, dateOf(r.ask.Today))
 	if err != nil {
 		return err
 	}

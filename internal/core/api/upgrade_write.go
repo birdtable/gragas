@@ -66,6 +66,8 @@ type upgradeWrite struct {
 	agents        agentFiles
 	agentSections model.Plan
 	folders, kept []string
+	// book is the target's rulebook with the project's own rules.
+	book model.Book
 }
 
 // projectFile reads file in root, which may be absent.
@@ -173,7 +175,11 @@ func (w *upgradeWrite) place(ctx context.Context, from, to pinnedRelease) error 
 	at.Packages = in.packages
 	at.Pin.Version, at.Records.Lock = to.pin.version, &model.LockRecord{Tools: held, Waits: w.held}
 	w.seen = &weakerSeen{}
-	compare := weakerLines{seen: w.seen, own: own, l: at, got: to, from: files, in: in.units}
+	// the project's lines, and what agents are told of them, are read with its
+	// own rules among the release's
+	owned := to
+	owned.book, w.book = in.book, in.book
+	compare := weakerLines{seen: w.seen, own: own, l: at, got: owned, from: files, in: in.units}
 	// a run that moves the release runs no tool, and a switch always does
 	if to.pin.version == r.lock.ReleaseVersion() && r.word != switchWord {
 		run := r.ask

@@ -186,6 +186,134 @@ func TestAnUpgradeIsRefusedAtANewRuleTheOwnOneDiffersFrom(t *testing.T) {
 	}
 }
 
+// changesOwn gives u's pin a line of change for the project's own rule.
+func changesOwn(t *testing.T, u upProject) {
+	t.Helper()
+	out := strings.Replace(u.files[pinFile], `"tags":`, `"change":[{"rule":"acme.errors.1","tool":"standin","key":"own-limit","value":5,"reason":"r"}],"tags":`, 1)
+	if out == u.files[pinFile] {
+		t.Fatalf("the pin took no line: %s", out)
+	}
+	u.files[pinFile] = out
+}
+
+// noSuchRule fails the test where pl says of the own rule that the release
+// holds none.
+func noSuchRule(t *testing.T, pl model.Plan) {
+	t.Helper()
+	for _, s := range pl.Sections {
+		for _, line := range s.Lines {
+			if strings.Contains(line, "holds no such rule") {
+				t.Errorf("%s: %s", s.Title, line)
+			}
+		}
+	}
+}
+
+// TestAnUpgradeAndAPresetComparePinChangesOfAnOwnRule: the project's lines are
+// compared under the rulebook with its own rules, so a line of change for one
+// of them is not called wrong. Risk: a true line is refused, and no line of the
+// project's own is compared.
+func TestAnUpgradeAndAPresetComparePinChangesOfAnOwnRule(t *testing.T) {
+	t.Parallel()
+	none := func([]any, bool) []any { return nil }
+	set := map[string]any{"key": "own-limit", "value": 7}
+
+	u := ownUpgrade(t, set, none)
+	changesOwn(t, u)
+	u.files[ownAt] = "{}\n"
+	w := upWorld(t, u)
+	out, ok := planned(t, w, u).Preview(t.Context())
+	if !ok {
+		t.Fatalf("the upgrade has no plan: %s, %v, %v", out.Word, out.Refusal, out.Cause)
+	}
+	noSuchRule(t, out.Plan)
+
+	u = ownUpgrade(t, set, none)
+	changesOwn(t, u)
+	u.files[ownAt] = "{}\n"
+	u.files[placedAt] = ""
+	// a preset says nothing of a tool it could not compare, so the question it
+	// asks the plugin is what shows that it compared
+	asked := 0
+	plant := u.plant
+	u.plant = func(t *testing.T, w *porttest.World, p *porttest.StandinPlugin) {
+		t.Helper()
+		plant(t, w, p)
+		// the stand-in registered last is the one that serves
+		s := joins(w, rootOf(t, w))
+		s.Facts.MembersAdd = []plugin.MembersAdd{{Key: "deny", Options: []string{"banned"}}}
+		s.Facts.Provides = append(s.Facts.Provides, plugin.OpCompare)
+		s.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+			asked++
+			return plugin.CompareResponse{Lines: []plugin.CompareLine{}}, nil
+		}
+		approvesShipped(w, u.release(t, "1.3.0"))
+	}
+	// the stand-in of the plant stays, the one that counts
+	u.bare = true
+	_, _, _, change := presetIn(t, u)
+	ch, err := change()
+	if err != nil {
+		t.Fatalf("preset: %v", err)
+	}
+	if out, ok = ch.Preview(t.Context()); !ok {
+		t.Fatalf("preset has no plan: %s, %v, %v", out.Word, out.Refusal, out.Cause)
+	}
+	noSuchRule(t, out.Plan)
+	if asked == 0 {
+		t.Errorf("the preset did not compare: %+v", out.Plan.Sections)
+	}
+}
+
+// TestAnUpgradeWritesAgentFilesWithAChangeOfAnOwnRule: a project with a harness
+// and a line of change for its own rule can upgrade. Risk: it can't at all.
+func TestAnUpgradeWritesAgentFilesWithAChangeOfAnOwnRule(t *testing.T) {
+	t.Parallel()
+	u := ownUpgrade(t, map[string]any{"key": "own-limit", "value": 7}, func([]any, bool) []any { return nil }, func(files map[string]string) {
+		files["plugins/fixture/1.0.0/plugin.json"], files["plugins/fixture/1.0.0/plugin.wasm"] = string(harnessManifest("fixture", "1.0.0")), string(listWasm())
+		// the agent files are built of the parts the pin names
+		var book map[string]any
+		if err := json.Unmarshal([]byte(files["rulebook.json"]), &book); err != nil {
+			t.Fatal(err)
+		}
+		book["book"].(map[string]any)["structure"] = map[string]any{"format": 0, "layers": []any{map[string]any{"name": "Base", "order": 1, "slug": "bases", "parts": []any{
+			map[string]any{"concerns": []any{}, "layer": "bases", "name": "Std", "order": 1, "slug": "std"},
+		}}}}
+		out, err := json.Marshal(book)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files["rulebook.json"] = string(out)
+	})
+	changesOwn(t, u)
+	optedInto(t)(u.files)
+	// the own rules are a copy of the release's document, and name no part
+	var own map[string]any
+	if err := json.Unmarshal([]byte(u.files["own/rulebook.json"]), &own); err != nil {
+		t.Fatal(err)
+	}
+	delete(own["book"].(map[string]any), "structure")
+	kept, err := json.Marshal(own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.files["own/rulebook.json"] = string(kept)
+	u.ask = func(a *coreapi.ProjectAsk) { a.Files.Manifest = ".gragas/manifest.json" }
+	plant := u.plant
+	u.plant = func(t *testing.T, w *porttest.World, pl *porttest.StandinPlugin) {
+		t.Helper()
+		plant(t, w, pl)
+		seedsBookQueries(w)
+		// the agent index reads the shipped queries
+		w.SeedAssets(withTheQueries(t))
+	}
+	w := upWorld(t, u)
+	w.SeedRepo(rootOf(t, w), porttest.Repo{Heads: map[string]porttest.Rev{"HEAD": {Files: u.files}}})
+	if done := planned(t, w, u).Apply(t.Context(), ""); done.Word != model.Done {
+		t.Fatalf("the upgrade ended %s: %v, %v", done.Word, done.Refusal, done.Cause)
+	}
+}
+
 // upgradedWithOwn is the project of upgradesWithOwn once upgraded.
 func upgradedWithOwn(t *testing.T, set map[string]any) (*porttest.World, upProject) {
 	t.Helper()
@@ -203,7 +331,7 @@ func upgradedWithOwn(t *testing.T, set map[string]any) (*porttest.World, upProje
 
 // ownUpgrade is that project before the upgrade. Each version holds, beside its
 // rules, those adds gives for it; next says it is the new one.
-func ownUpgrade(t *testing.T, set map[string]any, adds func(rules []any, next bool) []any) upProject {
+func ownUpgrade(t *testing.T, set map[string]any, adds func(rules []any, next bool) []any, also ...func(files map[string]string)) upProject {
 	t.Helper()
 	const before, after = "the lines of 1.3.0\n", "the lines of 1.4.0\n"
 	bind := func(files map[string]string) {
@@ -228,6 +356,9 @@ func ownUpgrade(t *testing.T, set map[string]any, adds func(rules []any, next bo
 			t.Fatal(err)
 		}
 		files["rulebook.json"] = string(out)
+		for _, edit := range also {
+			edit(files)
+		}
 	}
 	u := upProject{lists: []string{"1.3.0", "1.4.0"}, pin: "1.3.0", lock: "1.3.0", spoil: mergesOwn(), ships: bind,
 		places: map[string]string{"1.3.0": before, "1.4.0": after}, files: map[string]string{}}
@@ -245,6 +376,10 @@ func ownUpgrade(t *testing.T, set map[string]any, adds func(rules []any, next bo
 		p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 			out, err := json.Marshal(in.Packages)
 			return builtConf(string(out)), err
+		}
+		p.Facts.Provides = append(p.Facts.Provides, plugin.OpCompare)
+		p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+			return plugin.CompareResponse{Lines: []plugin.CompareLine{}}, nil
 		}
 		approvesShipped(w, to)
 	}

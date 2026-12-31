@@ -61,7 +61,7 @@ func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAs
 	if err != nil {
 		return projectBooked{}, err
 	}
-	of.release, of.book, of.units = got.held, got.book, units
+	of.release, of.book, of.units = got.held, book, units
 	l.Packages, of.packages = nested.Pins, nested.Pins
 	of.checkers = checkerSiteOf(l, got, nil)
 	of.leftOut = pinLeftOut(book, l.Folder, l.Pin.Take, l.Pin.Skips, dateOf(ask.Today))
