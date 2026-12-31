@@ -1,0 +1,3 @@
+kind: Added
+body: "A release of gragas is signed by its release run, by GitHub's attestation and with no key of ours, and holds the attestation as `attestation.json`. The README has the `gh attestation verify` line that checks who built an archive."
+time: 2026-12-31T22:14:26Z
