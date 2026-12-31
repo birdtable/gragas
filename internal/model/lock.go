@@ -52,6 +52,19 @@ type LockRecord struct {
 	// person has raised, a row an entry, in order of rule, tool, target and
 	// key. A lock where nothing waits has no such member.
 	Waits []LockWait `json:"waits,omitempty"`
+	// Asked are the values of the pin's change that a release moved and no
+	// person has answered, in order of tool, key and was. A lock with no open
+	// question has no such member.
+	Asked []LockAsked `json:"asked,omitempty"`
+}
+
+// LockAsked is one setting whose question is open.
+type LockAsked struct {
+	Tool string `json:"tool"`
+	Key  string `json:"key"`
+	// Was is the value the pin's line says it replaced, as canonical JSON: the
+	// release's value of an earlier release.
+	Was string `json:"was"`
 }
 
 // LockProvenance is the last upgrade or switch of a project: from what to what,

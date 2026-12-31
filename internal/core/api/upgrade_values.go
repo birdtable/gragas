@@ -1,0 +1,198 @@
+package coreapi
+
+// What an upgrade does with the pin's lines of change (spec S39, S71): a line
+// whose rule moved goes the way a skip does, and one whose setting the release
+// gives another value than the line replaced is asked about once. The project's
+// value holds until it is answered.
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// The answers to the question about a value, as AnswerValue takes them.
+const (
+	ValueKeep   = project.ValueKeep
+	ValueFollow = project.ValueFollow
+)
+
+// An OpenValue is one value of a line of change a person can be asked about,
+// in words the names list lets be said.
+type OpenValue struct {
+	// Row says the line and its three values.
+	Row string
+	// at is the line's place in the pin's change
+	at int
+}
+
+// valuesAsked is what a change holds of the question about values: the ones
+// its last plan left open and the answers, by the line's place.
+type valuesAsked struct {
+	open    []OpenValue
+	answers map[int]string
+}
+
+// OpenValues are the values the plan made last leaves open to ask.
+func (c *Change) OpenValues() []OpenValue {
+	if c.values == nil {
+		return nil
+	}
+	return c.values.open
+}
+
+// OpenRows are the questions about a value the plan made last leaves open, as
+// a screen says them: OpenValues, and each nested project's, which is never
+// asked.
+func (c *Change) OpenRows() []string {
+	var rows []string
+	for _, v := range c.OpenValues() {
+		rows = append(rows, v.Row)
+	}
+	if c.elsewhere != nil {
+		rows = append(rows, c.elsewhere()...)
+	}
+	return rows
+}
+
+// AnswerValue answers v for the plans made from here on: project.ValueKeep or
+// project.ValueFollow.
+func (c *Change) AnswerValue(v OpenValue, answer string) {
+	if c.values.answers == nil {
+		c.values.answers = map[int]string{}
+	}
+	c.values.answers[v.at] = answer
+}
+
+// judgeChanges finds what the move from from to to does with the lines of
+// change, and leaves in the pin the upgrade builds by the lines as they are
+// after it. The pin as it was stays beside it, for the write.
+func (w *upgradeWrite) judgeChanges(asked *valuesAsked, from, to pinnedRelease) error {
+	w.changesWere = w.r.l.Pin.Changes
+	if asked != nil {
+		asked.open = nil
+	}
+	if len(w.changesWere) == 0 || to.pin.version == w.r.lock.ReleaseVersion() {
+		return nil
+	}
+	w.moved = project.ChangeMoves(w.changesWere, from.book.Rules, to.book.Rules, to.pin.version)
+	after := rekeyedChanges(w.changesWere, w.moved)
+	var followed []int
+	for i, line := range w.changesWere {
+		v, moved, err := movedValue(line, after[i], from.book, to.book, w.r.lock.Asked)
+		if err != nil {
+			return err
+		}
+		if !moved {
+			continue
+		}
+		v.At = i
+		if asked != nil {
+			v.Answer = asked.answers[i]
+		}
+		if v.Answer == "" {
+			w.leaveOpen(asked, i, v)
+		}
+		if v.Answer == project.ValueFollow {
+			followed = append(followed, i)
+		}
+		w.values = append(w.values, v)
+	}
+	for _, i := range slices.Backward(followed) {
+		after = slices.Delete(after, i, i+1)
+	}
+	w.r.l.Pin.Changes = after
+	return nil
+}
+
+// rekeyedChanges is lines with the rule each of moves gives.
+func rekeyedChanges(lines []model.PinChange, moves []project.ChangeMove) []model.PinChange {
+	out := slices.Clone(lines)
+	for _, m := range moves {
+		if m.To != "" {
+			out[m.At].Rule = string(m.To)
+		}
+	}
+	return out
+}
+
+// judgeSwitched is judgeChanges for a switch from from to to, whose moves are
+// moved, as its rule map says them. Nobody is asked: each value the target
+// gives otherwise is left open, and one the lock holds open stays so.
+func (w *upgradeWrite) judgeSwitched(moved []project.ChangeMove, from, to model.Book) error {
+	w.changesWere, w.moved = w.r.l.Pin.Changes, moved
+	after := rekeyedChanges(w.changesWere, moved)
+	for i, line := range w.changesWere {
+		v, gave, err := movedValue(line, after[i], from, to, w.r.lock.Asked)
+		if err != nil {
+			return err
+		}
+		if gave {
+			v.At = i
+			w.leaveOpen(nil, i, v)
+			w.values = append(w.values, v)
+		}
+	}
+	w.r.l.Pin.Changes = after
+	return nil
+}
+
+// leaveOpen keeps the question v, of the line at place at, for the plan and for
+// who asks.
+func (w *upgradeWrite) leaveOpen(asked *valuesAsked, at int, v project.ChangeValue) {
+	say := w.r.say
+	row := fmt.Sprintf("change of %s: the rulebook's %s %s was %s and is %s, yours is %s",
+		say(v.Line.Rule), say(v.Tool), say(v.Key), say(v.Old), say(v.New), say(v.Mine))
+	w.openRows = append(w.openRows, row)
+	if asked != nil {
+		asked.open = append(asked.open, OpenValue{at: at, Row: row})
+	}
+}
+
+// movedValue is line's question under the release to, where as is the line
+// with the id its rule has there. The line's was is believed only where it is
+// from's value or a question the lock holds open, since a person can write
+// one; the value it replaced is else from's. moved is false where to's is that
+// value, or where from's is to's too and the lock holds no question of it. The
+// lock holds a question under the setting's tool and key in from, which to may
+// name otherwise.
+func movedValue(line, as model.PinChange, from, to model.Book, asked []model.LockAsked) (v project.ChangeValue, moved bool, err error) {
+	tool, key, now, ok := project.ReleaseValue(to.Rules, as)
+	if !ok {
+		return v, false, nil
+	}
+	v = project.ChangeValue{Line: line, Tool: tool, Key: key, NewValue: now}
+	if v.New, err = valueSaid(now); err != nil {
+		return v, false, fmt.Errorf("a value of %s cannot be said: %w", key, err)
+	}
+	var before, held string
+	askedTool, askedKey, old, known := project.ReleaseValue(from.Rules, line)
+	if !known {
+		askedTool, askedKey = tool, key
+	}
+	if known {
+		if before, err = valueSaid(old); err != nil {
+			return v, false, fmt.Errorf("a value of %s cannot be said: %w", key, err)
+		}
+	}
+	if line.Was != nil {
+		if held, err = valueSaid(line.Was); err != nil {
+			return v, false, fmt.Errorf("a value of %s cannot be said: %w", key, err)
+		}
+	}
+	open := line.Was != nil && slices.Contains(asked, model.LockAsked{Tool: askedTool, Key: askedKey, Was: held})
+	switch {
+	case open || known && line.Was != nil && held == before:
+		v.OldValue, v.Old = line.Was, held
+	case known:
+		v.OldValue, v.Old = old, before
+	default:
+		return v, false, nil
+	}
+	if v.Mine, err = valueSaid(line.Value); err != nil {
+		return v, false, fmt.Errorf("a value of %s cannot be said: %w", key, err)
+	}
+	return v, v.Old != v.New && (open || before != v.New), nil
+}

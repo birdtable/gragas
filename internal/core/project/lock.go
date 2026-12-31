@@ -143,6 +143,8 @@ func normalLock(l model.LockRecord) model.LockRecord {
 	slices.SortFunc(l.Plugins, func(a, b model.LockPlugin) int { return strings.Compare(a.Name, b.Name) })
 	l.Waits = slices.Clone(l.Waits)
 	slices.SortFunc(l.Waits, compareWaits)
+	l.Asked = slices.Clone(l.Asked)
+	slices.SortFunc(l.Asked, compareAsked)
 	return l
 }
 
@@ -150,6 +152,24 @@ func normalLock(l model.LockRecord) model.LockRecord {
 // and key.
 func compareWaits(a, b model.LockWait) int {
 	return cmp.Or(cmp.Compare(a.Rule, b.Rule), cmp.Compare(a.Tool, b.Tool), cmp.Compare(a.Target, b.Target), cmp.Compare(a.Key, b.Key))
+}
+
+// compareAsked orders the open questions: by tool, key and was.
+func compareAsked(a, b model.LockAsked) int {
+	return cmp.Or(cmp.Compare(a.Tool, b.Tool), cmp.Compare(a.Key, b.Key), cmp.Compare(a.Was, b.Was))
+}
+
+// askedFault is what is wrong with the rows of the open questions, or no fault.
+func askedFault(asked []model.LockAsked) fault {
+	for i, a := range asked {
+		switch {
+		case a.Tool == "" || a.Key == "" || a.Was == "":
+			return faultf("asked: a row names its tool, key and was")
+		case i > 0 && compareAsked(asked[i-1], a) >= 0:
+			return faultf("asked: %s is not after %s: write each row once, in order", plainWord(a.Key), plainWord(asked[i-1].Key))
+		}
+	}
+	return fault{}
 }
 
 // waitsFault is what is wrong with the rows of the rules that wait, or no fault.
@@ -247,6 +267,9 @@ func lockFault(l model.LockRecord) fault {
 		return f
 	}
 	if f := waitsFault(l.Waits); f.format != "" {
+		return f
+	}
+	if f := askedFault(l.Asked); f.format != "" {
 		return f
 	}
 	return writtenFault(l)

@@ -30,11 +30,12 @@ type setting struct {
 }
 
 // Changes is each line of changes under rules, or the *PinError of the first
-// that says nothing of this release: a rule it lacks, a setting that is not
-// named or not there, a value of another kind than the entry's, a rule the pin
-// leaves out in a place of the line, or two lines that give one setting a value
-// in one folder. file is the pin's path, and day is what a skip with an until
-// is judged on.
+// that says nothing of this release: a setting that is not named or not there,
+// a value of another kind than the entry's, a rule the pin leaves out in a
+// place of the line, or two lines that give one setting a value in one folder.
+// A line of a rule the release lacks or has retired counts for nothing, as a
+// skip of one does. file is the pin's path, and day is what a skip with an
+// until is judged on.
 func Changes(file string, changes []model.PinChange, rules []model.Rule, take []model.Take, skips []model.Skip, day string) ([]Changed, error) {
 	out := make([]Changed, 0, len(changes))
 	left := LineSkips(take, skips, rules)
@@ -46,8 +47,8 @@ func Changes(file string, changes []model.PinChange, rules []model.Rule, take []
 		}
 		name := model.Shown(k.Rule)
 		r, ok := ruleNamed(rules, k.Rule)
-		if !ok {
-			return refuse("change of %s says nothing: the release holds no such rule, so name one it holds or take the line out", name)
+		if !ok || r.Status == model.Retired {
+			continue // the line stays, and changes nothing: check says so (S71)
 		}
 		named, why := namedSetting(r, name, k)
 		if why != "" {
@@ -233,4 +234,60 @@ func (g *givenTo) take(in []string, line int) {
 			g.above[over] = line
 		}
 	}
+}
+
+// ChangeMove is one line of change whose rule the release moved to holds under
+// another id, retired, replaced or not at all.
+type ChangeMove struct {
+	// At is the line's place in the pin's change, from 0.
+	At   int
+	Line model.PinChange
+	// To is the id the line is re-keyed to, "" for a line that stays.
+	To model.RuleID
+	// Why says what became of the rule.
+	Why Said
+}
+
+// ChangeMoves are what the move from the rules of old to those of now does with
+// the lines of change: what it does with a skip of the same rule (S71).
+func ChangeMoves(changes []model.PinChange, old, now []model.Rule, version string) []ChangeMove {
+	was, is := indexRules(old), indexRules(now)
+	var out []ChangeMove
+	for i, k := range changes {
+		if to, why, moved := ruleMove(was, is, k.Rule, version); moved {
+			out = append(out, ChangeMove{At: i, Line: k, To: to, Why: why})
+		}
+	}
+	return out
+}
+
+// ReleaseValue is the value rules give the setting that line names, with its
+// tool and key, and false where the line names no one setting of them.
+func ReleaseValue(rules []model.Rule, line model.PinChange) (tool, key string, value any, ok bool) {
+	r, held := ruleNamed(rules, line.Rule)
+	if !held || r.Status == model.Retired {
+		return "", "", nil, false
+	}
+	var at []setting
+	for _, s := range settingsOf(r) {
+		if line.Tool == "" || s.tool == line.Tool && s.key == line.Key {
+			at = append(at, s)
+		}
+	}
+	if len(at) != 1 || at[0].mixed {
+		return "", "", nil, false
+	}
+	return at[0].tool, at[0].key, at[0].value, true
+}
+
+// FillWas is lines with each that has no was given the value it replaces, the
+// one rules hold, and says whether one was.
+func FillWas(lines []model.PinChange, rules []model.Rule) ([]model.PinChange, bool) {
+	out, filled := slices.Clone(lines), false
+	for i, k := range out {
+		if _, _, value, ok := ReleaseValue(rules, k); ok && k.Was == nil {
+			out[i].Was, filled = value, true
+		}
+	}
+	return out, filled
 }

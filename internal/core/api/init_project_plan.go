@@ -178,7 +178,7 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	}
 	lock := model.LockRecord{
 		Release: f.Rulebook, Version: f.Version, Commit: heldCommit(was, f.Rulebook, f.Version, f.ContentHash, got.Commit), Fingerprint: f.ContentHash, Package: f.taken.over(was.Package),
-		Files: files, Gragas: f.row, Waits: was.Waits, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: slices.Concat([]model.LockPlugin{}, was.Plugins), Written: was.Written,
+		Files: files, Gragas: f.row, Waits: was.Waits, Asked: was.Asked, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: slices.Concat([]model.LockPlugin{}, was.Plugins), Written: was.Written,
 	}
 	targets := slices.Concat(placed.Targets, own)
 	pl := model.Plan{Delta: model.Delta{Changes: slices.Clone(placed.Changes)}}

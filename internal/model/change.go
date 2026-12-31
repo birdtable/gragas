@@ -8,6 +8,9 @@ type PinChange struct {
 	// Value is the value the setting gets, as JSON reads it, a whole number as
 	// an int64; never nil.
 	Value any `json:"value"`
+	// Was is the release's value that the line replaced, which gragas writes;
+	// nil until it has.
+	Was any `json:"was,omitzero"`
 	// Tool and Key name the setting of a rule that has several, both or
 	// neither.
 	Tool string `json:"tool,omitzero"`

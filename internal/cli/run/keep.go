@@ -35,11 +35,15 @@ type skipQuestion struct {
 	field, prompt string
 }
 
-// askedFirst is out after the questions about its lines: the plan made again
-// where one was kept. ended says the run is over, with code.
+// askedFirst is out after the questions about its lines and values: the plan
+// made again where one was answered. ended says the run is over, with code.
 func askedFirst(ctx context.Context, h Host, p Plan, out coreapi.Outcome) (coreapi.Outcome, bool, int) {
 	kept, ok, code := keepLines(ctx, h, p, out.Plan)
-	if !ok || !kept {
+	if !ok {
+		return out, true, code
+	}
+	answered, ok, code := askValues(ctx, h, p, out.Plan)
+	if !ok || !kept && !answered {
 		return out, !ok, code
 	}
 	again, ok := p.Change.Preview(ctx)

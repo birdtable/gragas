@@ -193,6 +193,21 @@ func (a upgradingAll) closing(run string) (what, next string) {
 	return who + is + " at release " + u.in.Say(u.in.To) + " of " + u.in.Say(u.in.Rulebook) + alsoLeft(kept) + putBack(lost, run), "gragas check"
 }
 
+// openBelow are the nested projects' open questions, each naming its folder.
+func (a upgradingAll) openBelow(mask func(string) string) []string {
+	var out []string
+	for _, u := range a.each {
+		if !a.nests(u) {
+			continue
+		}
+		in := saidBy("/", u.folder, mask) + ": "
+		for _, row := range u.open {
+			out = append(out, in+row)
+		}
+	}
+	return out
+}
+
 // notes are what a run that shows no plan says: the notes on the placed files,
 // and each project left alone.
 func (a upgradingAll) notes(mask func(string) string) []string {
