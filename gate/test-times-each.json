@@ -447,8 +447,6 @@
         "TestNoCreateStatementIsWrittenOutsideTheContractContext": 1.43,
         "TestNoDecisionReadsAContractFieldThatIsDisplayOnly": 5.03,
         "TestNoFileIsLeftOut": 7.27,
-        "TestNoNewOsCode": 3.79,
-        "TestNoNewOsKnowledge": 5.41,
         "TestNoPackageButTheRowsModuleLiesUnderARowsPath": 10.25,
         "TestNoSettingOutsideTheTaskfileTurnsASkipOn": 3.77,
         "TestNoToolIsNamedInGragasGo": 1.78,

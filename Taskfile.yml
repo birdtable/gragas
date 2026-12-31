@@ -144,7 +144,7 @@ vars:
   LINT_CONFIG: .golangci.yml
   # What os-code reads: every file hatch oscode words reads (Go, shell scripts, Taskfiles, workflows), its rows
   # and its list, over the module's own inputs; a test holds the list to what the member runs.
-  OS_CODE_INPUTS: "{{.GO_INPUTS}} gate/oscode-words.txt gate/oscode-rows.txt '*.sh' '*.bash' '*.yml' '*.yaml' hooks internal/testdata"
+  OS_CODE_INPUTS: "{{.GO_INPUTS}} tools/go.mod tools/go.sum gate/oscode-words.txt gate/oscode-rows.txt '*.sh' '*.bash' '*.yml' '*.yaml' hooks internal/testdata"
   # What standin reads: every Go file, which holds the stand-in's source and what it imports (the codec, the
   # model, the port) and the host (internal/host/plugin) C24 runs against, the toolchain in go.mod, and the digest the tree holds.
   STANDIN_INPUTS: "{{.GO_INPUTS}} gate/standin.digest"
