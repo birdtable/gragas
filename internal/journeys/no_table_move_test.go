@@ -142,7 +142,10 @@ func initOnBuiltRelease(t *testing.T, edits ...func(*testing.T, builtSource)) (m
 	for _, edit := range edits {
 		edit(t, source)
 	}
-	commitAll(t, source.book, env)
+	// an edit may commit what it wrote, and then nothing is left to commit here
+	if gitIn(t, source.book, env, "status", "--porcelain") != "" {
+		commitAll(t, source.book, env)
+	}
 	first := source.release(t, "")
 	dir := newFolder(t)
 	ends(t, "init on the first release", run(t, dir, env, append(source.initArgs(first), "--apply")...), 0, "done")

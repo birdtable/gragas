@@ -58,7 +58,7 @@ func TestVerifyOfAClaimRunsNothingUnapprovedAndNothingUnboxed(t *testing.T) {
 
 	env["COLUMNS"] = "200"
 	r = run(t, dir, env, "verify", "approve")
-	ends(t, "verify approve", r, 0, "ktlint holds it", "nothing was recorded yet")
+	ends(t, "verify approve", r, 0, "Name the caller 5.", "nothing was recorded yet")
 	shown := digest.FindString(r.stdout)
 	golden("verify-approve-200", r, "verify", "approve")
 	r = run(t, dir, env, "verify", "approve", "--digest", shown, "--apply")
