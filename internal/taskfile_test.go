@@ -319,19 +319,35 @@ func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 
 // goldenHalvesProblems holds a goldens member to its two runs, one after the other, of the goldens list: each
 // through hatch tests with count, the first skipping the late half and the second the early one, and nothing after
-// the package, so a red of either run is the member's.
+// the package, so a red of either run is the member's. Each run is a cmds entry of its own with its own timeout:
+// under one, the two share it.
 func goldenHalvesProblems(name, text, count string) []string {
 	var run []string
+	var in []int // the cmds entry of each run
+	entry, timeouts := 0, map[int]string{}
 	for line := range strings.SplitSeq(text, "\n") {
+		if strings.HasPrefix(line, "      - ") {
+			entry++
+		}
+		if timeout, ok := strings.CutPrefix(line, "        timeout: "); ok {
+			timeouts[entry] = timeout
+		}
 		if strings.Contains(line, "go test") || strings.Contains(line, "hatch") || strings.Contains(line, "gotestsum") {
 			run = append(run, strings.TrimSpace(line))
+			in = append(in, entry)
 		}
 	}
 	if len(run) != 2 {
 		return []string{fmt.Sprintf("%s has %d test runs, want 2", name, len(run))}
 	}
 	var out []string
+	if in[0] == in[1] {
+		out = append(out, name+" runs its two halves in one cmds entry, so they share one timeout")
+	}
 	for i, skip := range []string{"GOLDEN_LATE", "GOLDEN_EARLY"} {
+		if got := timeouts[in[i]]; got != "30m" {
+			out = append(out, fmt.Sprintf("%s gives the run that skips %s the timeout %q, want 30m", name, skip, got))
+		}
 		want := hatchTestsRun + count + "-timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' -skip '{{." + skip + "}}' ./internal/journeys"
 		if run[i] != want {
 			out = append(out, fmt.Sprintf("%s runs %q, want %q", name, run[i], want))
@@ -426,6 +442,8 @@ func TestLandingRunsFullThenTheGoldensAfreshAndNeverRewritesThem(t *testing.T) {
 	for _, p := range landingProblems(landing, goldens, push, flags) {
 		t.Error(p)
 	}
+	// The text between the two halves' runs, gone when one cmds entry holds both.
+	const between = "        timeout: 30m\n      - cmd: |\n          {{.STABLE_TMP}}\n"
 	plants := []struct {
 		name                          string
 		landing, goldens, push, flags string
@@ -451,6 +469,8 @@ func TestLandingRunsFullThenTheGoldensAfreshAndNeverRewritesThem(t *testing.T) {
 		{"if on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        if: 'false'\n", 1), goldens, push, flags},
 		{"for on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        for: {var: NONE}\n", 1), goldens, push, flags},
 		{"vars on the gate-build entry", strings.Replace(landing, "        timeout: 5m\n", "        timeout: 5m\n        vars: {GUARD: 'true'}\n", 1), goldens, push, flags},
+		{"the halves in one cmd", landing, strings.Replace(goldens, between, "", 1), push, flags},
+		{"the halves of the push's goldens in one cmd", landing, goldens, strings.Replace(push, between, "", 1), flags},
 		{"-update added", landing, strings.Replace(goldens, "./internal/journeys", "./internal/journeys -update", 1), push, flags},
 		{"-update in the environment", landing, strings.Replace(goldens, "{{.TOOLS}}/hatch{{exeExt}} tests", "GOFLAGS=-update {{.TOOLS}}/hatch{{exeExt}} tests", 1), push, flags},
 		{"-update in a var", landing, strings.Replace(goldens, "    cmds:\n", "    vars:\n      ARGS: -update\n    cmds:\n", 1), push, flags},
