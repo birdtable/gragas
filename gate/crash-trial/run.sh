@@ -19,10 +19,23 @@ done
 if [ -s /tmp/plant1.names ] && diff /tmp/plant1.names /tmp/plant2.names; then echo "both runs are red at the same boundaries"; else bad=1; fi
 git apply -R "$d/write-path.patch" || exit 1
 
+# The three guard tests pass unbroken, each seen by name, so no name below matches nothing.
+for t in TestTheCrashSettingsDrawOnlyWhenASeedOrACountIsSet TestTheCrashPartsTakeEveryPointOnce TestWithNoSettingNoCrashTestDraws; do
+  if go test -v -count=1 -timeout 25m -run "^$t\$" ./internal/journeys >/tmp/unbroken.log 2>&1 && grep -q -- "^--- PASS: $t " /tmp/unbroken.log; then
+    echo "unbroken: $t passes"
+  else
+    echo "unbroken: $t did not pass"; tail -30 /tmp/unbroken.log; bad=1
+  fi
+done
+
+# A break counts only when its test ran and failed: a patch that does not compile is not a red guard.
 guard() {
   git apply "$d/$1.patch" || exit 1
-  if run "^$2\$" /tmp/guard.log; then echo "break $1: $2 stayed green"; bad=1; else
-    echo "break $1: $2 is red"; grep -m 3 -E '_test\.go:[0-9]+' /tmp/guard.log; fi
+  if ! run "^$2\$" /tmp/guard.log && grep -q -- "^--- FAIL: $2 " /tmp/guard.log; then
+    echo "break $1: $2 is red"; grep -m 3 -E '_test\.go:[0-9]+' /tmp/guard.log
+  else
+    echo "break $1: no --- FAIL of $2"; tail -30 /tmp/guard.log; bad=1
+  fi
   git apply -R "$d/$1.patch" || exit 1
 }
 guard settings TestTheCrashSettingsDrawOnlyWhenASeedOrACountIsSet
