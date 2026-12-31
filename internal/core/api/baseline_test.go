@@ -218,7 +218,8 @@ func TestOneFindingMoreFailsTheCheckAndTenFewerMakeTheRecordSmaller(t *testing.T
 // TestAMovedFileKeepsItsFindingsAndNamesTheExtraRows: a file that moved, and a
 // rule newly counted, are refused with no flag, and with it are added and the
 // rules named with their count.
-// Risk: a rename read as new debt for good, or a flag that lets any growth in.
+// Risk: a rename read as new debt for good, a flag that lets any growth in, or
+// a plan that says the record gets smaller when a file only moved.
 func TestAMovedFileKeepsItsFindingsAndNamesTheExtraRows(t *testing.T) {
 	t.Parallel()
 	c := countedProject(t)
@@ -236,15 +237,22 @@ func TestAMovedFileKeepsItsFindingsAndNamesTheExtraRows(t *testing.T) {
 	req = c.report([]string{"std.errors.1 pkg/new.go 3", "std.errors.4 pkg/new.go 2"})
 	req.Moved, req.NewRules = true, true
 	plan := c.record(t, req)
-	var added []string
+	var added, held []string
 	for _, s := range plan.Sections {
 		if strings.HasPrefix(s.Title, "added to the record") {
 			added = append([]string{s.Title}, s.Lines...)
+		}
+		if s.Title == "the record" {
+			held = s.Lines
 		}
 	}
 	want := "added to the record: 2 rules|std.errors.1: 3 findings added|std.errors.4: 2 findings added"
 	if strings.Join(added, "|") != want {
 		t.Errorf("added %q, want %q", added, want)
+	}
+	// the same three findings leave one file and enter another: no smaller record
+	if gone := "no longer in the file recorded: 3 findings, taken out of the record"; len(held) != 2 || held[1] != gone {
+		t.Errorf("the record says %q, want its second line %q", held, gone)
 	}
 	if got := c.recorded(t); strings.Contains(got, "old.go") || strings.Count(got, "new.go") != 2 {
 		t.Errorf("the record:\n%s", got)

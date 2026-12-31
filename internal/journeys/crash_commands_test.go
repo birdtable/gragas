@@ -162,11 +162,14 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	case "waiting":
 		// the next release also turns std.errors.1 louder. Both releases ship
 		// the plugin of its tool: a rule waits for a tool the release places
-		// a file for, and for no other
+		// a file for, and for no other. The rules of fixture-parent are of the
+		// part std, so the pin names it beside go
 		old := shipping(t, parentFiles(t))
 		next := nextRelease(t, old)
 		moveRule(t, next, "std.errors.1", `"severity":"warning"`, `"severity":"error"`)
 		dir = behindRepoOf(t, old, next)
+		upgradePin(t, dir, "https://rules.example.test/parent.git", "0.9.0", "std")
+		skipping(t, dir, "std.errors.3")
 	default:
 		t.Fatalf("%s: the seed %q is none the journey knows", w.Command, w.Seed)
 	}

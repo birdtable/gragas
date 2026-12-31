@@ -14,6 +14,8 @@ $ gragas
     gragas plugin contract --json                          say the contract number and features, as one JSON document
     gragas explain <id>                                    say what a rule is bound to
     gragas explain <tool> <key>                            say which rules are bound to it
+    gragas verify                                          test the settings
+    gragas verify --json                                   as one JSON document
     gragas query "SELECT rule_id FROM rules"               list the rules
     gragas query --file main.go                            list the rules for a file
     gragas schema                                          list the tables
@@ -103,6 +105,7 @@ $ gragas
     tags [command]                         Suggest, add or remove a tag of the project's pin
     tools                                  List the tools the rules bind to
     upgrade [--flags]                      Move a project to a newer release of its rulebook
+    verify                                 Test that this project's own tool settings still hold the rules
     version                                Print this build
     waive <rule> [--flags]                 Waive a rule for a path, with a reason and an end date
          

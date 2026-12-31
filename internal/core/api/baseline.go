@@ -470,7 +470,8 @@ func baselineSections(r reportRead, mask func(string) string) []model.Section {
 	}
 	record := []string{"the report of " + say(r.tool) + " holds " + totalOf(r.found)}
 	if r.counted.Fewer > 0 {
-		record = append(record, count(r.counted.Fewer, "finding")+" fewer than recorded: the record gets smaller")
+		// a finding that moved is counted here and among the added, so no word on the record's size
+		record = append(record, "no longer in the file recorded: "+count(r.counted.Fewer, "finding")+", taken out of the record")
 	}
 	out = append(out, model.Section{Title: "the record", Lines: record})
 	if r.recorded() && len(r.counted.Added) > 0 {

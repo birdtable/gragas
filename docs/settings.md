@@ -150,9 +150,12 @@ With the sandbox netblock, these run behind the block, and are not run where thi
 that can't be asked there is not run at any level; a plugin's read that needs the block
 ([Which reads need the block](#which-reads-need-the-block)) or that reads the project's own files; a
 `gragas plugin record` whose config needs it by the same rule, or with a fixture whose name the plugin
-lists as a config file its tool runs as code; an example with such a name, at any level; and
+lists as a config file its tool runs as code; an example with such a name, at any level; a job of
+`gragas verify` that has a folder linked into it, whose config needs the block by the rule of a read,
+or has such a name, or whose tool's plugin doesn't list those names; and
 `gragas prove --level sandboxed`. Every other run of a tool has no block, also with the setting on: any
-other read or recording, and `gragas prove` with no `--level` or with `--level isolated`. A tool that
+other read or recording, every other job of `gragas verify`, and `gragas prove` with no `--level` or
+with `--level isolated`. A tool that
 runs without the block has your account's own rights, and the run says which did, once, above its last
 line: `Ran without the network block, with your account's own rights: lint-a, lint-b.` The line goes by
 what ran, so a tool whose run was refused is not in it, and one ended at its deadline is. A check that

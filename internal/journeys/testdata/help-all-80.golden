@@ -30,6 +30,8 @@ $ gragas --help --all
   bound to
     gragas explain <tool> <key>                            say which rules are
   bound to it
+    gragas verify                                          test the settings
+    gragas verify --json                                   as one JSON document
     gragas query "SELECT rule_id FROM rules"               list the rules
     gragas query --file main.go                            list the rules for a
   file
@@ -187,6 +189,8 @@ $ gragas --help --all
                                            its rulebook
     validate [--flags]                     Check a rulebook and list what is
                                            wrong in it
+    verify                                 Test that this project's own tool
+                                           settings still hold the rules
     version                                Print this build
     waive <rule> [--flags]                 Waive a rule for a path, with a
                                            reason and an end date

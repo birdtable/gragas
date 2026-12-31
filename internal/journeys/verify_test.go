@@ -34,10 +34,6 @@ func TestVerifyOfAProjectWhoseToolIsMissingIsNotReadyAndWritesNothing(t *testing
 
 	r := run(t, dir, env, "verify")
 	ends(t, "verify", r, 4, "not ready", ">=1.0.0 <2.0.0")
-	named := strings.NewReplacer(rootName(t, dir), "<project>", dir, "<project>")
-	shown := r
-	shown.stdout, shown.stderr = named.Replace(r.stdout), named.Replace(r.stderr)
-	uitest.Golden(t, "verify-not-ready-80", transcript([]string{"verify"}, shown))
 
 	var doc struct {
 		Command, Word string
@@ -170,5 +166,26 @@ func TestVerifyRunsAPairOverTheProjectsConfig(t *testing.T) {
 		if after := filesBelow(t, dir); !maps.Equal(before, after) {
 			t.Errorf("%s: verify changed the project:\nbefore %v\nafter %v", c.name, before, after)
 		}
+	}
+}
+
+// TestVerifyOfAToolNoPluginServesIsNotReadyAndWritesNothing: a project whose
+// one rule is bound to a tool that no plugin of the project serves. verify ends
+// not ready (4), counts the rule as not checked, says why, and leaves every
+// file of the project as it was. The screen at 80 columns is a golden: its
+// reason names no folder, so it reads the same on every run. Risk: a rule
+// nothing ran taken for one that holds, or a verify that writes in the project.
+func TestVerifyOfAToolNoPluginServesIsNotReadyAndWritesNothing(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	env["COLUMNS"] = "80"
+	dir := projectRepo(t, "gate")
+	before := filesBelow(t, dir)
+	r := run(t, dir, env, "verify")
+	ends(t, "verify", r, 4, "not ready",
+		"of 1 rule: 0 hold, 0 do not, 1 not checked", "no plugin of the project serves it")
+	uitest.Golden(t, "verify-not-ready-80", scrub(transcript([]string{"verify"}, r), dir))
+	if !maps.Equal(filesBelow(t, dir), before) {
+		t.Error("verify changed the project's files")
 	}
 }

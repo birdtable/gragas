@@ -13,10 +13,6 @@ $ gragas --help --all
   list the findings and notices
     gragas validate --json
   as one JSON document
-    gragas verify
-  test the settings
-    gragas verify --json
-  as one JSON document
     gragas rule new
   add a draft rule
     gragas rule retire <id>
@@ -50,6 +46,10 @@ $ gragas --help --all
   say what a rule is bound to
     gragas explain <tool> <key>
   say which rules are bound to it
+    gragas verify
+  test the settings
+    gragas verify --json
+  as one JSON document
     gragas query "SELECT rule_id FROM
   rules"               list the rules
     gragas query --file main.go
