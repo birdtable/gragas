@@ -1,4 +1,4 @@
 kind: Fixed
 body: >-
-  When a plugin names no interpreter for its tool and the file you named is a script, the refusal says so and tells you to name the tool's own program. It used to tell you to name the package's own script, which was the file it had just refused.
+  When a plugin names no interpreter for its tool and the file you named is a script, the refusal says so and tells you to name the tool's own program.
 time: 2026-12-31T03:10:00Z
