@@ -1,5 +1,5 @@
 # A trial on this branch alone, never merged: the crash injection as the night's row runs it, beside a planted fault
-# and each new guard broken once. One job of two rows, by hand, on Linux, holding no secret.
+# and each new guard broken once. One job of one row, by hand, on Linux, holding no secret.
 name: long-runs
 
 run-name: trial of the crash injection at ${{ github.sha }}
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [ci-release-crash, ci-crash-trial]
+        task: [ci-crash-trial]
     defaults:
       run:
         shell: bash

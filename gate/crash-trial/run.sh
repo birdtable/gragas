@@ -8,11 +8,15 @@ run() { go test -count=1 -shuffle=on -timeout 25m -run "$1" ./internal/journeys 
 git apply "$d/write-path.patch" || exit 1
 for n in 1 2; do
   started=$SECONDS
+  : >/tmp/plant.mark
   if CRASH_SEED=4242 CRASH_POINTS=400 run '^TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart[1-2]$' "/tmp/plant$n.log"; then
     echo "run $n: green, and it must be red"; bad=1
   fi
   grep -o -- '--- FAIL: [^ ]*' "/tmp/plant$n.log" | sort > "/tmp/plant$n.names"
   echo "run $n: $(wc -l < "/tmp/plant$n.names") red, $((SECONDS - started)) s"
+  marks=$(($(wc -l </tmp/plant.mark)))
+  echo "run $n: the plant was reached $marks times"
+  if [ "$marks" -eq 0 ]; then bad=1; fi
   head -20 "/tmp/plant$n.names"
   grep -m 12 -E 'seed 4242|boundary' "/tmp/plant$n.log"
 done

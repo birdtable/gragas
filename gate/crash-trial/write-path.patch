@@ -1,13 +1,18 @@
 diff --git a/internal/host/fs/filejournal.go b/internal/host/fs/filejournal.go
-index 1c2733389..5353e0ec8 100644
+index 1c2733389..6061b264b 100644
 --- a/internal/host/fs/filejournal.go
 +++ b/internal/host/fs/filejournal.go
-@@ -331,6 +331,9 @@ func (c *fileChange) op(verb, path string, parent bool, do func() error) error {
+@@ -331,6 +331,14 @@ func (c *fileChange) op(verb, path string, parent bool, do func() error) error {
  func (c *fileChange) Replace(path string, data []byte, holds string) error {
  	// Under a condition the file must be there, so no folder is made for it.
  	return c.op("replace", path, holds == "", func() error {
-+		if holds == "" && path == "rules/r02.yaml" {
-+			return c.w.Replace(c.root, path, data) // planted: no copy is kept
++		if path == "rules/r02.yaml" {
++			// planted: a mark that it ran, then a write that keeps no copy
++			if f, err := os.OpenFile("/tmp/plant.mark", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
++				_, _ = f.WriteString("reached\n")
++				_ = f.Close()
++			}
++			return c.w.Replace(c.root, path, data)
 +		}
  		opts := []files.Option{files.KeepMode(), files.Shared(), files.KeepOwner()}
  		if holds != "" {
