@@ -28,11 +28,13 @@ import (
 )
 
 // The crash journey's settings, read from the environment, which this
-// package alone of the tests may read: the seed the points are drawn from
-// (unset or 0 draws one, which every failure names), and how many points to
-// kill at. The count is never below the short count an ordinary run takes,
-// so a setting can only make a run longer; task crash sets the release
-// count. The seed is there to run a failure's points again.
+// package alone of the tests may read: the seed the points are drawn from,
+// and how many points to draw. With neither set no test draws: the points
+// are the same in every run and the seed is 0, so a full run goes red on a
+// change and never on a draw. A count with no seed draws a seed, which every
+// failure names. The count is never below the short count, so a setting can
+// only make a run longer; task crash sets the release count, and the night
+// gives its own seed. The seed is there to run a failure's points again.
 const (
 	seedVar     = configtest.CrashSeedVar
 	pointsVar   = configtest.CrashPointsVar
@@ -41,9 +43,12 @@ const (
 	// data files has 6+2n boundaries, so the plans of 1 to 12 files have
 	// 228 between them.
 	maxFiles = 12
-	// crashParts is how many tests the draw of the points is cut into, so
-	// that CI can give them to different jobs.
-	crashParts = 4
+	// smallFiles is the smallest plan that has a boundary in each of the
+	// five stages. The fixed points are its and those of maxFiles.
+	smallFiles = 2
+	// crashParts is how many tests the points are cut into, so that CI can
+	// give them to different jobs: with the fixed points, one plan size each.
+	crashParts = 2
 	// killDeadline bounds a child started to be killed: testenv ends one
 	// that outlives it, so no stopped child is left running.
 	killDeadline = 2 * time.Minute
@@ -73,17 +78,16 @@ func (p point) String() string {
 // itself: every data file before the plan and no record of the yes, or every
 // one after it with the record, and no run left open. The points are drawn
 // from a seed, spread over the five stages; a failure names the seed and the
-// point. Every part draws the whole of the points from the one seed and takes
-// its own of them (cutPart). Risk: a write path that leaves a root half written, or a record
+// point. With no setting the points are fixed (planPoints). Every part takes
+// the whole of the points and keeps its own of them (cutPart). Risk: a write path that leaves a root half written, or a record
 // open, when the process dies between two of its effects.
 func crashAtPart(t *testing.T, part int) {
 	t.Helper()
 	seed, count := crashSettings(t)
-	m := boundaryMap(t)
-	points := drawPoints(seed, count, m)
+	points, want := planPoints(t, seed, count, smallFiles, maxFiles)
 	t.Logf("crash: seed %d, %d points (%s=%d %s=%d go test ./internal/journeys -run '^%s$' runs them again)",
 		seed, len(points), seedVar, seed, pointsVar, count, t.Name())
-	if want := wantPoints(count, m); len(points) != want {
+	if len(points) != want {
 		t.Fatalf("seed %d: drew %d points, want %d", seed, len(points), want)
 	}
 	if count >= len(stages()) {
@@ -134,20 +138,6 @@ func TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart2(t *testing.T)
 	crashAtPart(t, 1)
 }
 
-// TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart3 is part
-// 3 of the crash injection (crashAtPart).
-func TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart3(t *testing.T) {
-	t.Parallel()
-	crashAtPart(t, 2)
-}
-
-// TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart4 is part
-// 4 of the crash injection (crashAtPart).
-func TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart4(t *testing.T) {
-	t.Parallel()
-	crashAtPart(t, 3)
-}
-
 // cutPart is the places, among n drawn points, of those part takes: each
 // point whose place leaves part when divided by crashParts.
 func cutPart(n, part int) []int {
@@ -158,38 +148,144 @@ func cutPart(n, part int) []int {
 	return out
 }
 
-// TestTheCrashPartsTakeEveryPointOnce counts the cut without a kill: over the
-// short draw and task crash's, the draw is as long as crashAtPart wants it,
-// each point is in exactly one part, and each part has a point in every
-// stage, so parts run from different draws would still cover all five. Risk:
-// a cut that drops or repeats a boundary, so fewer are tried, or a draw
-// refused before its first kill.
+// TestTheCrashPartsTakeEveryPointOnce counts the cut without a kill, over the
+// fixed points and task crash's draw: each point is in exactly one part, each
+// part has a point in every stage, and each part of the fixed points holds one
+// plan size. Risk: a cut that drops or repeats a boundary, so fewer are tried.
 func TestTheCrashPartsTakeEveryPointOnce(t *testing.T) {
 	t.Parallel()
-	seed, _ := crashSettings(t)
-	m := boundaryMap(t)
-	for _, count := range []int{shortPoints, 400} {
-		points := drawPoints(seed, count, m)
+	for _, c := range []struct {
+		seed  uint64
+		count int
+	}{{0, shortPoints}, {7, 400}} {
+		points, want := planPoints(t, c.seed, c.count, smallFiles, maxFiles)
 		taken, sum := make([]int, len(points)), 0
 		for part := range crashParts {
-			has := map[string]bool{}
+			has, sizes := map[string]bool{}, map[int]bool{}
 			for _, i := range cutPart(len(points), part) {
 				taken[i]++
 				sum++
 				has[points[i].stage] = true
+				sizes[points[i].files] = true
 			}
 			if len(has) != len(stages()) {
-				t.Errorf("seed %d, %d points: part %d has points in %d stages, want %d", seed, count, part+1, len(has), len(stages()))
+				t.Errorf("seed %d, %d points: part %d has points in %d stages, want %d", c.seed, c.count, part+1, len(has), len(stages()))
+			}
+			if c.seed == 0 && len(sizes) != 1 {
+				t.Errorf("the fixed points of part %d are of %d plan sizes, want 1", part+1, len(sizes))
 			}
 		}
-		if want := wantPoints(count, m); len(points) != want || sum != want {
-			t.Errorf("seed %d, %d points asked for: drew %d, the parts hold %d, want %d", seed, count, len(points), sum, want)
+		if len(points) != want || sum != want {
+			t.Errorf("seed %d, %d points asked for: %d points, the parts hold %d, want %d", c.seed, c.count, len(points), sum, want)
 		}
-		t.Logf("%d points asked for: the parts hold %d", count, sum)
 		for i, n := range taken {
 			if n != 1 {
-				t.Errorf("seed %d, %d points: point %d is in %d parts, want 1", seed, count, i, n)
+				t.Errorf("seed %d, %d points: point %d is in %d parts, want 1", c.seed, c.count, i, n)
 			}
+		}
+	}
+}
+
+// TestWithNoSettingNoCrashTestDraws holds what a full run kills, with no
+// kill: no setting gives no seed, and then the plan's points, a command's and
+// a roll-back's stops are the same on each call and cover each stage; one seed
+// gives the same ones twice; and the night's count takes every boundary.
+// Risk: a full run red on a draw it has nothing to do with, or a night that
+// tries less than all.
+func TestWithNoSettingNoCrashTestDraws(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		seed, count string
+		draws       bool
+		points      int
+	}{
+		{"", "", false, shortPoints},
+		{"0", "", false, shortPoints},
+		{"41", "", true, shortPoints},
+		{"", "400", true, 400},
+		{"41", "400", true, 400},
+		{"41", "3", true, shortPoints},
+	} {
+		seed, count, err := settingsFrom(c.seed, c.count)
+		if err != nil || (seed != 0) != c.draws || count != c.points {
+			t.Errorf("seed %q and count %q give seed %d and %d points (%v); want a draw %t and %d points", c.seed, c.count, seed, count, err, c.draws, c.points)
+		}
+	}
+	for _, bad := range [][2]string{{"x", ""}, {"", "0"}, {"", "x"}} {
+		if _, _, err := settingsFrom(bad[0], bad[1]); err == nil {
+			t.Errorf("seed %q and count %q are taken", bad[0], bad[1])
+		}
+	}
+	small := boundaryMap(t, smallFiles)[smallFiles]
+	for _, s := range stages() {
+		if !slices.Contains(small, s) {
+			t.Errorf("a plan of %d files has no boundary %s", smallFiles, s)
+		}
+	}
+	// a command's run with a record and one without
+	record := []string{"before-intent", "after-intent", "after-intent", "between-files", "between-files", "after-record", "after-record", "after-record"}
+	bare := []string{"before-intent", "after-intent", "after-intent", "between-files", "between-files", "between-files", "between-files"}
+	for _, seed := range []uint64{0, 41} {
+		first, want := planPoints(t, seed, shortPoints, smallFiles, maxFiles)
+		second, _ := planPoints(t, seed, shortPoints, smallFiles, maxFiles)
+		if !slices.Equal(first, second) || len(first) != want {
+			t.Errorf("seed %d: two calls give %v and %v, want the same %d points", seed, first, second, want)
+		}
+		for _, s := range stages() {
+			if !slices.ContainsFunc(first, func(p point) bool { return p.stage == s }) {
+				t.Errorf("seed %d: no point of the plan falls %s", seed, s)
+			}
+		}
+		for _, run := range [][]string{record, bare} {
+			a, b := killPoints(seed, run, minPoints, false), killPoints(seed, run, minPoints, false)
+			if !slices.Equal(a, b) || len(a) != minPoints {
+				t.Errorf("seed %d: two calls give boundaries %v and %v of %v, want the same %d", seed, a, b, run, minPoints)
+			}
+		}
+		stop, again := rollStops(seed, 5), rollStops(seed, 5)
+		for i := range 5 {
+			for _, n := range []int{1, 7, 40} {
+				if at := stop(i, n); at != again(i, n) || at < 0 || at >= n {
+					t.Errorf("seed %d: the stop of point %d among %d boundaries is %d, then %d", seed, i, n, at, again(i, n))
+				}
+			}
+		}
+	}
+	if got := rollStops(0, 1)(0, 7); got != 3 {
+		t.Errorf("with no seed a roll-back of 7 boundaries stops at %d, want its middle, 3", got)
+	}
+	// the plan: one point of each stage at each of two sizes
+	fixed, _ := planPoints(t, 0, shortPoints, smallFiles, maxFiles)
+	var got, want []string
+	for _, p := range fixed {
+		got = append(got, fmt.Sprintf("%s %d", p.stage, p.files))
+	}
+	for _, s := range stages() {
+		want = append(want, fmt.Sprintf("%s %d", s, smallFiles), fmt.Sprintf("%s %d", s, maxFiles))
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the plan's fixed points are %q, want %q", got, want)
+	}
+	// a command: the middle of each stage, and of a run with no record its
+	// last boundary, which is judged as after one
+	for _, c := range []struct {
+		run  []string
+		want []int
+	}{{record, []int{0, 2, 4, 6}}, {bare, []int{0, 2, 4, 6}}} {
+		if got := killPoints(0, c.run, minPoints, false); !slices.Equal(got, c.want) {
+			t.Errorf("the fixed boundaries of %v are %v, want %v", c.run, got, c.want)
+		}
+	}
+	all := 0
+	for _, at := range boundaryMap(t, allSizes()...) {
+		all += len(at)
+	}
+	if points, _ := planPoints(t, 7, 400, smallFiles, maxFiles); len(points) != all {
+		t.Errorf("the night's count takes %d of the plan's %d boundaries", len(points), all)
+	}
+	for _, run := range [][]string{record, bare} {
+		if at := killPoints(7, run, minPoints, true); len(at) != len(run) {
+			t.Errorf("the night's count takes %d of a command's %d boundaries", len(at), len(run))
 		}
 	}
 }
@@ -202,7 +298,8 @@ func TestTheCrashPartsTakeEveryPointOnce(t *testing.T) {
 func TestTheCrashCheckerGoesRedOnAPlantedRecordFirstWrite(t *testing.T) {
 	t.Parallel()
 	seed, _ := crashSettings(t)
-	for _, p := range drawPoints(seed, len(stages()), boundaryMap(t)) {
+	points, _ := planPoints(t, seed, len(stages()), smallFiles)
+	for _, p := range points {
 		t.Run(p.stage, func(t *testing.T) {
 			t.Parallel()
 			planted := newCrashRoot(t, p.files)
@@ -229,7 +326,7 @@ func TestTheCrashCheckerGoesRedOnAPlantedRecordFirstWrite(t *testing.T) {
 // every root because it reads no run, so the kill proves nothing.
 func TestTheCrashCheckerGoesRedWhenItHasNoRunToJudge(t *testing.T) {
 	t.Parallel()
-	m := boundaryMap(t)
+	m := boundaryMap(t, 3)
 	at := slices.Index(m[3], "between-files")
 	if at < 0 {
 		t.Fatal("a plan of 3 files has no boundary between its files")
@@ -273,7 +370,7 @@ func emptyJournals(t *testing.T, dir string) {
 // bytes it cannot vouch for, or closes a run it did not put back.
 func TestARecoveryThatCannotPutAFileBackLeavesTheRunOpenAndTheCheckerRed(t *testing.T) {
 	t.Parallel()
-	m := boundaryMap(t)
+	m := boundaryMap(t, 3)
 	at := slices.Index(m[3], "between-files")
 	if at < 0 {
 		t.Fatal("a plan of 3 files has no boundary between its files")
@@ -302,19 +399,23 @@ func TestARecoveryThatCannotPutAFileBackLeavesTheRunOpenAndTheCheckerRed(t *test
 const rollingBack = "rolling-back"
 
 // TestACrashInsideTheRollBackIsRolledBackAgain: a roll-back can be killed
-// too, and the next recovery finishes it (A37). For points of the plan
-// drawn from the seed, a first root is killed there and recovered to its
+// too, and the next recovery finishes it (A37). For points of the plan,
+// fixed or drawn from the seed, a first root is killed there and recovered to its
 // end, to count the boundaries of the roll-back; a point that leaves no run
 // open has none and is passed over, and at least one point must have them.
 // A second root is killed at the same point, its recovery is stopped at a
-// boundary of the roll-back drawn from the seed and killed with SIGKILL,
+// boundary of the roll-back (rollStops) and killed with SIGKILL,
 // and a third run recovers it. The checker holds the root as it holds
 // every other. Planted failure: the close journalled before the files are
 // put back. Risk: a roll-back that cannot itself be interrupted.
 func TestACrashInsideTheRollBackIsRolledBackAgain(t *testing.T) {
 	t.Parallel()
 	seed, count := crashSettings(t)
-	m := boundaryMap(t)
+	sizes := []int{maxFiles}
+	if seed != 0 {
+		sizes = allSizes()
+	}
+	m := boundaryMap(t, sizes...)
 	for n, at := range m {
 		// a kill before the intent leaves nothing to roll back
 		m[n] = slices.Clone(at)
@@ -324,13 +425,12 @@ func TestACrashInsideTheRollBackIsRolledBackAgain(t *testing.T) {
 			}
 		}
 	}
-	points := drawPoints(seed^0x5bd1e995, max(len(stages()), count/4), m)
-	// A seeded draw, so a failure can name its points; not a secret.
-	r := configtest.NewDraw(seed ^ 0xc2b2ae3d27d4eb4f)
-	stops := make([]uint64, len(points))
-	for i := range stops {
-		stops[i] = r.Uint64()
+	draw := drawPoints
+	if seed == 0 {
+		draw = func(_ uint64, n int, m map[int][]string) []point { return fixedPoints(n, m) }
 	}
+	points := draw(seed^0x5bd1e995, max(len(stages()), count/4), m)
+	stop := rollStops(seed, len(points))
 	t.Logf("crash in the roll-back: seed %d, %d points", seed, len(points))
 	rolled := make([]bool, len(points))
 	t.Run("points", func(t *testing.T) {
@@ -344,7 +444,7 @@ func TestACrashInsideTheRollBackIsRolledBackAgain(t *testing.T) {
 					return // nothing was open, so there is no roll-back to kill
 				}
 				rolled[i] = true
-				at := int(stops[i] % uint64(len(rep.Points)))
+				at := stop(i, len(rep.Points))
 				w := newCrashRoot(t, p.files)
 				w.killAt(t, p, "")
 				w.killRecoveryAt(t, at)
@@ -462,8 +562,8 @@ func cutsAt(t *testing.T, seed string) {
 	})
 }
 
-// drawnSeed is the seed of a process that was given none, drawn on the first
-// call.
+// drawnSeed is the seed of a process that was given a count and no seed,
+// drawn on the first call.
 func drawnSeed() (uint64, error) {
 	b.seedOnce.Do(func() {
 		var raw [8]byte
@@ -473,66 +573,155 @@ func drawnSeed() (uint64, error) {
 	return b.seed, b.seedErr
 }
 
-// crashSettings reads the seed and the count from the environment, drawing
-// a seed when none is given.
+// crashSettings reads the seed and the count from the environment.
 func crashSettings(t *testing.T) (seed uint64, count int) {
 	t.Helper()
-	if v := os.Getenv(seedVar); v != "" {
-		s, err := strconv.ParseUint(v, 10, 64)
-		if err != nil {
-			t.Fatalf("%s is %q: want a seed, a whole number", seedVar, v)
-		}
-		seed = s
-	}
-	count = shortPoints
-	if v := os.Getenv(pointsVar); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n < 1 {
-			t.Fatalf("%s is %q: want a count of 1 or more", pointsVar, v)
-		}
-		count = max(n, shortPoints)
-	}
-	if seed == 0 {
-		var err error
-		if seed, err = drawnSeed(); err != nil {
-			t.Fatal(err)
-		}
+	seed, count, err := settingsFrom(os.Getenv(seedVar), os.Getenv(pointsVar))
+	if err != nil {
+		t.Fatal(err)
 	}
 	return seed, count
 }
 
-// boundaryMap runs the plan of each size once to its end and reads the
+// settingsFrom is the seed and the count of the two settings' texts: seed 0,
+// which draws nothing, when neither names a seed or a count.
+func settingsFrom(seedText, countText string) (seed uint64, count int, err error) {
+	if seedText != "" {
+		if seed, err = strconv.ParseUint(seedText, 10, 64); err != nil {
+			return 0, 0, fmt.Errorf("%s is %q: want a seed, a whole number", seedVar, seedText)
+		}
+	}
+	count = shortPoints
+	if countText == "" {
+		return seed, count, nil
+	}
+	n, err := strconv.Atoi(countText)
+	if err != nil || n < 1 {
+		return 0, 0, fmt.Errorf("%s is %q: want a count of 1 or more", pointsVar, countText)
+	}
+	if seed == 0 {
+		if seed, err = drawnSeed(); err != nil {
+			return 0, 0, err
+		}
+	}
+	return seed, max(n, shortPoints), nil
+}
+
+// allSizes is every plan size the points are drawn over.
+func allSizes() []int {
+	out := make([]int, maxFiles)
+	for i := range out {
+		out[i] = i + 1
+	}
+	return out
+}
+
+// planPoints is the points of the plan for a seed and a count, and how many
+// there must be. With seed 0 they are one of each stage at each of the fixed
+// sizes; with a seed, count points drawn over every size.
+func planPoints(t *testing.T, seed uint64, count int, fixed ...int) ([]point, int) {
+	t.Helper()
+	if seed == 0 {
+		n := len(stages()) * len(fixed)
+		return fixedPoints(n, boundaryMap(t, fixed...)), n
+	}
+	m := boundaryMap(t, allSizes()...)
+	return drawPoints(seed, count, m), wantPoints(count, m)
+}
+
+// fixedPoints is up to n points of the sizes of m that draw nothing: each
+// stage in turn and, within it, each size from the smallest, the middle
+// boundary of the stage first.
+func fixedPoints(n int, m map[int][]string) []point {
+	var rows [][]point
+	for _, s := range stages() {
+		for _, files := range slices.Sorted(maps.Keys(m)) {
+			var of []point
+			for at, got := range m[files] {
+				if got == s {
+					of = append(of, point{files: files, at: at, stage: s})
+				}
+			}
+			rows = append(rows, middleFirst(of))
+		}
+	}
+	return roundRobin(n, rows)
+}
+
+// middleFirst is s with its middle element first, then its first, its last
+// and the rest.
+func middleFirst[T any](s []T) []T {
+	if len(s) < 2 {
+		return s
+	}
+	mid, last := len(s)/2, len(s)-1
+	out := []T{s[mid], s[0]}
+	if mid != last {
+		out = append(out, s[last])
+	}
+	for i := 1; i < last; i++ {
+		if i != mid {
+			out = append(out, s[i])
+		}
+	}
+	return out
+}
+
+// roundRobin takes up to n elements, one of each row in turn until the rows
+// are empty.
+func roundRobin[T any](n int, rows [][]T) []T {
+	var out []T
+	for i := 0; len(out) < n; i++ {
+		took := false
+		for _, row := range rows {
+			if len(out) < n && i < len(row) {
+				out, took = append(out, row[i]), true
+			}
+		}
+		if !took {
+			break
+		}
+	}
+	return out
+}
+
+// rollStops is where each of points recoveries is killed, as a function of
+// its place and of how many boundaries its roll-back has: the middle one with
+// seed 0, else one drawn from the seed.
+func rollStops(seed uint64, points int) func(i, boundaries int) int {
+	if seed == 0 {
+		return func(_, boundaries int) int { return boundaries / 2 }
+	}
+	// A seeded draw, so a failure can name its points; not a secret.
+	r := configtest.NewDraw(seed ^ 0xc2b2ae3d27d4eb4f)
+	stops := make([]uint64, points)
+	for i := range stops {
+		stops[i] = r.Uint64()
+	}
+	return func(i, boundaries int) int { return int(stops[i] % uint64(boundaries)) }
+}
+
+// boundaryMap runs the plan of each of sizes once to its end and reads the
 // stage of every boundary it numbered: map[files][boundary] is the stage.
-// The runs are made once for the whole package, one after another, in the
-// first test that asks: a run that takes a test's parallel slot while it
+// Each size is run once for the whole package, one after another, by the first
+// test that asks for it: a run that takes a test's parallel slot while it
 // waits for another would starve the runs of the slots they need. Each
 // caller gets a copy it may change.
-func boundaryMap(t *testing.T) map[int][]string {
+func boundaryMap(t *testing.T, sizes ...int) map[int][]string {
 	t.Helper()
-	b.boundsOnce.Do(func() {
-		got := make([][]string, maxFiles+1)
-		t.Run("boundaries", func(t *testing.T) {
-			for n := 1; n <= maxFiles; n++ {
-				t.Run(fmt.Sprintf("a plan of %d files numbers its boundaries", n), func(t *testing.T) {
-					got[n] = fullRun(t, n)
-				})
-			}
+	out := make(map[int][]string, len(sizes))
+	for _, n := range sizes {
+		once, _ := b.bounds.LoadOrStore(n, &sizeBounds{})
+		got := once.(*sizeBounds)
+		got.once.Do(func() {
+			t.Run(fmt.Sprintf("a plan of %d files numbers its boundaries", n), func(t *testing.T) {
+				got.stages = fullRun(t, n)
+			})
 		})
-		b.bounds = map[int][]string{}
-		for n := 1; n <= maxFiles; n++ {
-			if len(got[n]) == 0 {
-				b.failed = fmt.Sprintf("the full run of %d files numbered no boundary", n)
-				return
-			}
-			b.bounds[n] = got[n]
+		if len(got.stages) == 0 {
+			t.Fatalf("the full run of %d files numbered no boundary", n)
 		}
-	})
-	if b.failed != "" {
-		t.Fatal(b.failed)
-	}
-	out := make(map[int][]string, len(b.bounds))
-	for n, at := range b.bounds {
-		out[n] = slices.Clone(at)
+		out[n] = slices.Clone(got.stages)
 	}
 	return out
 }

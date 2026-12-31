@@ -656,13 +656,18 @@ func endState(got map[string]string, w whole) string {
 	return strings.Join(diff, "; ")
 }
 
-// killPoints draws the boundaries to kill at from seed: points of them,
-// taking each stage in turn so every stage that has boundaries is hit, or
-// every boundary when all is set.
+// killPoints is the boundaries to kill at: points of them, taking each stage
+// in turn so every stage that has boundaries is hit, or every boundary when
+// all is set. With seed 0 they are fixed, the middle boundary of each stage
+// first, and the last boundary of a run that keeps no record counts as the
+// one after it, as commandsAtPart judges it; with a seed they are drawn.
 func killPoints(seed uint64, stages []string, points int, all bool) []int {
 	by := map[string][]int{}
 	var order []string
 	for at, s := range stages {
+		if seed == 0 && at == len(stages)-1 && !slices.Contains(stages, "after-record") {
+			s = "after-record"
+		}
 		if by[s] == nil {
 			order = append(order, s)
 		}
@@ -673,29 +678,24 @@ func killPoints(seed uint64, stages []string, points int, all bool) []int {
 	}
 	// A seeded draw, so a failure can name its points; not a secret.
 	r := configtest.NewDraw(seed ^ 0x5bd1e995)
-	for _, s := range order {
+	rows := make([][]int, len(order))
+	for i, s := range order {
+		rows[i] = by[s]
+		if seed == 0 {
+			rows[i] = middleFirst(by[s])
+			continue
+		}
 		r.Shuffle(len(by[s]), func(i, j int) { by[s][i], by[s][j] = by[s][j], by[s][i] })
 	}
-	var out []int
-	for len(out) < points {
-		took := false
-		for _, s := range order {
-			if len(out) < points && len(by[s]) > 0 {
-				out, by[s], took = append(out, by[s][0]), by[s][1:], true
-			}
-		}
-		if !took {
-			break
-		}
-	}
+	out := roundRobin(points, rows)
 	slices.Sort(out)
 	return out
 }
 
 // commandsAtPart is one part of the crash injection of the workloads of
 // gate/crash.json, those spreadWorkloads gives it. Each is killed with SIGKILL
-// at boundaries drawn from a seed over its stages (at least its points, every
-// boundary under task crash), then recovered by journal recover --apply: the
+// at boundaries over its stages, fixed, or drawn from a seed (at least its
+// points, every boundary under task crash), then recovered by journal recover --apply: the
 // root is the root before the command or after a whole run of it, the recovery
 // ends done (so the kill left no lock held), and no run is open. Where the kill
 // left a read's run, the next run of the command and its dry run also clear it,
@@ -723,7 +723,7 @@ func commandsAtPart(t *testing.T, part int) {
 					t.Errorf("seed %d: no kill point of %s falls %s", seed, w.Command, s)
 				}
 			}
-			t.Logf("crash %s: seed %d, boundaries %v of %d (%s=%d runs them again)", w.Command, seed, at, len(whole.stages), seedVar, seed)
+			t.Logf("crash %s: seed %d, boundaries %v of %d (%s=%d %s=%d runs them again)", w.Command, seed, at, len(whole.stages), seedVar, seed, pointsVar, count)
 			judged, proved := make([]bool, len(at)), make([]bool, len(at))
 			t.Run("kills", func(t *testing.T) {
 				for i, n := range at {

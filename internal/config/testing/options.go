@@ -8,7 +8,7 @@ import (
 
 // The crash journey's two settings (store.recovery.2): the seed
 // its kill points are drawn from, and how many to draw, which task crash
-// sets to the release count. internal/journeys alone keeps them, through
+// sets to the release count. With neither set the points are fixed. internal/journeys alone keeps them, through
 // MainCrash, so they reach it from the run that started it and no other
 // package's tests see them.
 const (

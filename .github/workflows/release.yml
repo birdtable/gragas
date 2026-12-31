@@ -16,7 +16,7 @@
 #   nightly-vuln, it also reads the nightly's vuln job: the newest completed run of long-runs.yml on
 #   main that a schedule or a dispatch started, in the last two days, whose job nightly / deps passed
 #   at the tag's Go files and module files, path for path and blob for blob. With nightly-jobs, the newest
-#   completed run of long-runs.yml at the tag's own commit must hold the try in empty projects and the eight
+#   completed run of long-runs.yml at the tag's own commit must hold the try in empty projects and the nine
 #   parts of the release tier, each passed on Linux. Any doubt is red: the tag fails closed, and nothing is
 #   built.
 # - its build and rebuild build the tag twice on two runners (the macOS and Windows engines once), each from
@@ -86,7 +86,8 @@ jobs:
         "nightly / extra-check ci-release-heavy ubuntu-latest",
         "nightly / extra-check ci-release-commands ubuntu-latest",
         "nightly / extra-check ci-release-checks ubuntu-latest",
-        "nightly / extra-check ci-release-secrets ubuntu-latest"]}
+        "nightly / extra-check ci-release-secrets ubuntu-latest",
+        "nightly / extra-check ci-release-crash ubuntu-latest"]}
       # Each target's binary is built with cgo on a runner of its own system (the engine job, once for the build and
       # once for the rebuild), since DuckDB needs cgo and cgo has no cross build. The Linux rows are ubuntu-22.04 and
       # ubuntu-22.04-arm, and go-release builds each in its container image: the glibc floor of the archives is 2.35.
