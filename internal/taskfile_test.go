@@ -2398,7 +2398,7 @@ func TestEveryGoTestOfTheGateCarriesTheOneTimeout(t *testing.T) {
 	if len(timeoutProblems(hatch.ReplaceAllString(text, ""))) == 0 {
 		t.Error("a Taskfile with no HATCH_TIMEOUT is not red")
 	}
-	for _, name := range []string{"test", "test-uncached", "test-heavy", "gate-tests"} {
+	for _, name := range []string{"test", "test-uncached", "test-heavy-journeys", "test-heavy-commands", "gate-tests"} {
 		if !strings.Contains(taskSection(t, name), "-timeout {{.TEST_TIMEOUT}}") {
 			t.Errorf("%s has no -timeout {{.TEST_TIMEOUT}}", name)
 		}
@@ -2513,26 +2513,8 @@ func TestThePushesTestRunsEveryPackageHeavyOnesToo(t *testing.T) {
 	if !strings.Contains(uncached, "-race") || strings.Contains(uncached, "NO_RACE_PUSH") {
 		t.Error("test-uncached does not keep -race on every package")
 	}
-	if want := "        cmd: \"" + hatchTestsRun + "-shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.ITEM}}\"\n"; !strings.Contains(taskSection(t, "test-heavy"), want) {
-		t.Errorf("test-heavy does not run each heavy package beneath hatch, with -count=1 and shuffle: want the line %q", want)
-	}
-	heavySection := taskSection(t, "test-heavy")
-	if bad := journeyCutProblems(heavySection); len(bad) != 0 {
-		t.Errorf("test-heavy: %v", bad)
-	}
-	for name, plant := range map[string][2]string{
-		"the second half skips another pattern": {"-skip '^TestA'", "-skip '^TestAQ'"},
-		"the first half runs another pattern":   {"-run '^TestA'", "-run '^TestAQ'"},
-		"both halves run the pattern":           {"-skip '^TestA'", "-run '^TestA'"},
-		"a half of another package":             {"'^TestA' {{.JOURNEYS}}", "'^TestA' ./internal"},
-	} {
-		planted := strings.Replace(heavySection, plant[0], plant[1], 1)
-		if planted == heavySection {
-			t.Fatalf("%s: the plant did not change the task", name)
-		}
-		if len(journeyCutProblems(planted)) == 0 {
-			t.Errorf("%s is not red", name)
-		}
+	if want := "        cmd: \"" + hatchTestsRun + "-shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.ITEM}}\"\n"; !strings.Contains(taskSection(t, "test-heavy-commands"), want) {
+		t.Errorf("test-heavy-commands does not run each heavy package beneath hatch, with -count=1 and shuffle: want the line %q", want)
 	}
 	taskfile := read(t, "Taskfile.yml")
 	if got, want := varLine(taskfile, "JOURNEYS")+" "+varLine(taskfile, "HEAVY_CMDS"), varLine(taskfile, "HEAVY"); got != want {
@@ -2540,20 +2522,68 @@ func TestThePushesTestRunsEveryPackageHeavyOnesToo(t *testing.T) {
 	}
 }
 
-// journeyCutProblems holds of the text of test-heavy that it runs the journeys as two halves of
-// one cut: -run of a pattern and -skip of the same one, so every test is in exactly one.
-func journeyCutProblems(section string) []string {
-	half := regexp.MustCompile(regexp.QuoteMeta("cmd: \""+hatchTestsRun+"-shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} ") +
-		`-(run|skip) '([^']*)' \{\{\.JOURNEYS\}\}"`)
-	got := half.FindAllStringSubmatch(section, -1)
-	if len(got) != 2 || got[0][1] != "run" || got[1][1] != "skip" || got[0][2] != got[1][2] {
-		var halves []string
-		for _, g := range got {
-			halves = append(halves, "-"+g[1]+" "+g[2])
-		}
-		return []string{fmt.Sprintf("the journeys' halves are %q, not -run and -skip of one pattern", halves)}
+// TestEveryJourneyTestRunsInOneShareOfTheHeavyJourneys holds the shares of test-heavy-journeys to the tests of
+// internal/journeys: each runs in exactly one. Risk: a test in no share is never run by the release tier.
+func TestEveryJourneyTestRunsInOneShareOfTheHeavyJourneys(t *testing.T) {
+	t.Parallel()
+	section := taskSection(t, "test-heavy-journeys")
+	files, err := filepath.Glob(filepath.Join(root, "internal", "journeys", "*_test.go"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	return nil
+	declared := regexp.MustCompile(`(?m)^func (Test\w*)\(\w+ \*testing\.T\)`)
+	var names []string
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range declared.FindAllStringSubmatch(string(data), -1) {
+			names = append(names, m[1])
+		}
+	}
+	if len(names) == 0 {
+		t.Fatal("internal/journeys declares no test: the check reads nothing")
+	}
+	for _, p := range journeyShareProblems(section, names) {
+		t.Error(p)
+	}
+	for name, plant := range map[string][2]string{
+		"a letter in no share":          {"-run '^Test[B-H]'", "-run '^Test[C-H]'"},
+		"a letter in two shares":        {"-skip '^Test[A-H]'", "-skip '^Test[A-G]'"},
+		"the first share runs nothing":  {"-run '^TestA'", "-run '^TestAQQ'"},
+		"a share of another package":    {"'^Test[B-H]' {{.JOURNEYS}}", "'^Test[B-H]' ./internal"},
+		"the last share skips too much": {"-skip '^Test[A-H]'", "-skip '^Test[A-T]'"},
+	} {
+		planted := strings.Replace(section, plant[0], plant[1], 1)
+		if planted == section {
+			t.Fatalf("%s: the plant did not change the task", name)
+		}
+		if len(journeyShareProblems(planted, names)) == 0 {
+			t.Errorf("%s is not red", name)
+		}
+	}
+}
+
+// journeyShareProblems names each test of names that the runs of the journeys in section do not run exactly once,
+// each run by its -run or its -skip pattern.
+func journeyShareProblems(section string, names []string) []string {
+	share := regexp.MustCompile(regexp.QuoteMeta("cmd: \""+hatchTestsRun+"-shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} ") +
+		`-(run|skip) '([^']*)' \{\{\.JOURNEYS\}\}"`)
+	runs := share.FindAllStringSubmatch(section, -1)
+	var out []string
+	for _, name := range names {
+		n := 0
+		for _, r := range runs {
+			if regexp.MustCompile(r[2]).MatchString(name) == (r[1] == "run") {
+				n++
+			}
+		}
+		if n != 1 {
+			out = append(out, fmt.Sprintf("%s is run by %d shares of the journeys, not 1", name, n))
+		}
+	}
+	return out
 }
 
 // pushTestProblems holds of the text of the push's test member that it runs, with -race,

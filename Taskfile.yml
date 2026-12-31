@@ -157,7 +157,7 @@ vars:
   SECRETS_DIR: "{{.ROOT_DIR}}"
   # The heavy packages, by import path: hatch tests packages drops an exact import path, and go test takes one as it takes ./x.
   HEAVY: github.com/birdtable/gragas/internal/journeys github.com/birdtable/gragas/cmd/gragas-new github.com/birdtable/gragas/cmd/gragas-dev
-  # HEAVY without the journeys, which test-heavy runs in two halves of their own.
+  # HEAVY without the journeys, which test-heavy-journeys runs in three shares of their own.
   HEAVY_CMDS: github.com/birdtable/gragas/cmd/gragas-new github.com/birdtable/gragas/cmd/gragas-dev
   # The package the night's release tier tests in two jobs of its own, by import path, each a part of its tests by
   # name: release-gragas-part runs all but GRAGAS_HALF, release-gragas2-part those. Whole under -race it ran into
@@ -649,7 +649,7 @@ tasks:
 
   # The tier in parts for the night's rows, which together are longer than one job may run: the tests, the two halves of cmd/gragas's with internal/core/api's and
   # internal/host/git's, ./internal's, the
-  # heavy packages' tests, the checks with the guard and the self-check, and the scan of the whole history. Together they are the
+  # journeys' tests, the tests of cmd/gragas-new and cmd/gragas-dev, the checks with the guard and the self-check, and the scan of the whole history. Together they are the
   # members of release-body, none left out and no test twice: test-uncached alone is in four shares (test-uncached-apart, -gragas, -gragas2, -root). The history
   # secrets-full scans is the same on every system, so Linux alone runs that part, and push-checks' secrets proves the scan works
   # on the other systems. The budget line of the tier (hatch budget --tier release) wraps none of the parts, since it judges the sum
@@ -709,13 +709,22 @@ tasks:
       - task: secrets-full
 
   release-heavy-part:
-    desc: "A part of the release tier: test-heavy; the night's ci-release-heavy runs it"
+    desc: "A part of the release tier: test-heavy's journeys; the night's ci-release-heavy runs it"
     cmds:
       - task: gate-build
         timeout: 5m
       - task: tools-check
         timeout: 1m
-      - task: test-heavy
+      - task: test-heavy-journeys
+
+  release-commands-part:
+    desc: "A part of the release tier: test-heavy's commands; the night's ci-release-commands runs it"
+    cmds:
+      - task: gate-build
+        timeout: 5m
+      - task: tools-check
+        timeout: 1m
+      - task: test-heavy-commands
 
   release-checks-part:
     desc: "A part of the release tier: the guard, the checks (push-checks, full-checks, names) and the self-check; the night's ci-release-checks runs it"
@@ -1902,13 +1911,27 @@ tasks:
   test-heavy:
     desc: The heavy packages' tests, -count=1, shuffled
     cmds:
-      # One package a command, one after another: side by side on a hosted Windows runner, all three went over their time.
-      # The journeys alone go over go test's limit on a hosted Windows runner, so two runs cut them: what the first
-      # runs by name, the second skips.
+      # The journeys, then the commands, never side by side: on a hosted Windows runner the packages side by side all went
+      # over their time. The night runs each on a row of its own.
+      - task: test-heavy-journeys
+      - task: test-heavy-commands
+
+  test-heavy-journeys:
+    desc: The journeys' tests, -count=1, shuffled, in three shares
+    cmds:
+      # The journeys alone go over go test's limit on a hosted Windows runner, so three runs cut them, each test in one
+      # (TestEveryJourneyTestRunsInOneShareOfTheHeavyJourneys): the last takes every test the first two do not.
       - cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -run '^TestA' {{.JOURNEYS}}"
         timeout: 30m
-      - cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '^TestA' {{.JOURNEYS}}"
+      - cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -run '^Test[B-H]' {{.JOURNEYS}}"
         timeout: 30m
+      - cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '^Test[A-H]' {{.JOURNEYS}}"
+        timeout: 30m
+
+  test-heavy-commands:
+    desc: The tests of cmd/gragas-new and cmd/gragas-dev, -count=1, shuffled
+    cmds:
+      # One package a command, one after another.
       - for: {var: HEAVY_CMDS}
         cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.ITEM}}"
         timeout: 30m
@@ -2166,7 +2189,7 @@ tasks:
       - task: named-wide-packages
 
   # The night's release-tier rows (long-runs.yml's go-nightly extra-checks): each sets the runner up (gate/ci-release.sh) and runs the tier
-  # as `task --force`, with SNAPSHOT=1 and NAMES_NOT_ASKED=1. Each system runs six parts side by side, and Linux the history scan too.
+  # as `task --force`, with SNAPSHOT=1 and NAMES_NOT_ASKED=1. Each system runs seven parts side by side, and Linux the history scan too.
   ci-release-tests:
     desc: a part of the release tier, the tests but cmd/gragas, internal/core/api, internal/host/git and ./internal, as the night's extra check
     vars: {CALL_LIMIT: 4m0s}
@@ -2200,10 +2223,17 @@ tasks:
         timeout: 59m
 
   ci-release-heavy:
-    desc: a part of the release tier, the heavy packages' tests, as the night's extra check
+    desc: a part of the release tier, the journeys' tests, as the night's extra check
     vars: {CALL_LIMIT: 4m0s}
     cmds:
       - cmd: sh gate/ci-release.sh {{.TASK_EXE}} heavy CALL_LIMIT={{shellQuote .CALL_LIMIT}}
+        timeout: 59m
+
+  ci-release-commands:
+    desc: a part of the release tier, the tests of cmd/gragas-new and cmd/gragas-dev, as the night's extra check
+    vars: {CALL_LIMIT: 4m0s}
+    cmds:
+      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} commands CALL_LIMIT={{shellQuote .CALL_LIMIT}}
         timeout: 59m
 
   ci-release-checks:

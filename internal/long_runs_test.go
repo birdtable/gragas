@@ -37,17 +37,17 @@ type longRuns struct {
 	} `json:"jobs"`
 }
 
-// releaseRowSystems is where the nightly runs each release row, by task: six parts of the tier on Linux, Windows
+// releaseRowSystems is where the nightly runs each release row, by task: seven parts of the tier on Linux, Windows
 // and the Apple-silicon macOS pool (never the Intel pool), and the scan of the whole history on Linux alone. An entry with no systems
 // runs on ubuntu-latest alone, so a row that loses its systems silently drops its part from Windows and macOS.
 func releaseRowSystems() map[string][]string {
 	three := []string{"ubuntu-latest", "windows-latest", "macos-latest"}
-	return map[string][]string{"ci-release-tests": three, "ci-release-gragas": three, "ci-release-gragas2": three, "ci-release-root": three, "ci-release-heavy": three, "ci-release-checks": three, "ci-release-secrets": nil}
+	return map[string][]string{"ci-release-tests": three, "ci-release-gragas": three, "ci-release-gragas2": three, "ci-release-root": three, "ci-release-heavy": three, "ci-release-commands": three, "ci-release-checks": three, "ci-release-secrets": nil}
 }
 
 // releasePartNames are the parts of the release tier: release-<name>-part in the Taskfile, ci-release-<name> in the night.
 func releasePartNames() []string {
-	return []string{"tests", "gragas", "gragas2", "root", "heavy", "checks", "secrets"}
+	return []string{"tests", "gragas", "gragas2", "root", "heavy", "commands", "checks", "secrets"}
 }
 
 // nightlyEntries are the extra-checks entries of the nightly call of a long-runs.yml.
@@ -195,7 +195,7 @@ func releaseSharesProblems(tasks map[string]releaseTfTask) []string {
 // shares, each run once. Without it a member added to release-members and to no part drops out of the night, red nowhere.
 func releasePartsProblems(tasks map[string]releaseTfTask) []string {
 	var out []string
-	lists := map[string]bool{"release-members": true, "release-tests-members": true, "release-checks-members": true}
+	lists := map[string]bool{"release-members": true, "release-tests-members": true, "release-checks-members": true, "test-heavy": true}
 	body := releaseLeaves(tasks, "release-body", lists)
 	parts := map[string]map[string]int{}
 	for _, short := range releasePartNames() {
@@ -698,7 +698,8 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 		{"a package left out of every share", apartPackages, apartPackages + " ./internal/core"},
 		{"the tests part's share at test-uncached's time", apartPackages + ")\n        timeout: " + apartTimeout, apartPackages + ")\n        timeout: 30m"},
 		{"the open lists left out of the checks part", "      - task: open-lists\n        timeout: 1m\n      # A red step", "      # A red step"},
-		{"the heavy part left out", "      - task: test-heavy\n\n  release-checks-part:", "\n  release-checks-part:"},
+		{"the journeys run by no part", "      - task: test-heavy-journeys\n\n  release-commands-part:", "\n  release-commands-part:"},
+		{"the commands run by no part", "      - task: test-heavy-commands\n\n  release-checks-part:", "\n  release-checks-part:"},
 		{"a member in two parts", testsMembers, testsMembers + "      - task: names\n"},
 		{"a task only the checks part runs", checksMembers, checksMembers + "      - task: lint-extra\n"},
 		{"the self-check left out of the checks part", "      - task: release-checks-members\n        timeout: 60m\n      - task: self-check\n", "      - task: release-checks-members\n        timeout: 60m\n"},
@@ -906,6 +907,7 @@ func TestTheReleaseRowsHoldCILimitOfACall(t *testing.T) {
 		{"a script with no gragas part", taskfile, strings.Replace(script, "  gragas) target=release-gragas-part ;;\n", "", 1)},
 		{"the gragas2 part hands none down", strings.Replace(taskfile, "gragas2 CALL_LIMIT={{shellQuote .CALL_LIMIT}}", "gragas2", 1), script},
 		{"a script with no gragas2 part", taskfile, strings.Replace(script, "  gragas2) target=release-gragas2-part ;;\n", "", 1)},
+		{"a script with no commands part", taskfile, strings.Replace(script, "  commands) target=release-commands-part ;;\n", "", 1)},
 		{"a script with a limit of its own", taskfile, strings.Replace(script, `NAMES_NOT_ASKED=1 "$limit"`, "NAMES_NOT_ASKED=1 CALL_LIMIT=4m0s", 1)},
 	} {
 		if plant.tf == taskfile && plant.sh == script {
