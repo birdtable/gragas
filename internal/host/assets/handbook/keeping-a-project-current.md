@@ -45,7 +45,7 @@ You name the release, the address its releases are read from and the content has
 
 The plan says what each rule becomes, which checks you lose, keep at a lower level or gain, and which of your decisions find no new rule. It reads this from a rule map that either rulebook publishes toward the other. Where neither publishes one, gragas pairs no rule. It names the new rules that use the same linter setting, and that is a hint alone.
 
-You can pair two rules yourself with `--same old=new`, once for each pair. The plan shows both texts before you confirm.
+You can pair rules yourself with `--same old=new`, once for each pair. The plan shows both texts before you confirm.
 
 With a pair, what you decided about the old rule counts for the new one, and your lines stay as written. A line is written anew only where the new rulebook uses its number for another rule. A line that gragas cannot write anew is refused by name, and you change it. A baseline of a rule that the map marks as gone is dropped. A waiver of such a rule stays in the pin, the plan lists it, and `gragas check` names it until you take it out.
 

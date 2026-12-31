@@ -114,7 +114,10 @@ project stays on its rulebook and is switched by a run of its own.
 		req.Same = nil
 		for _, pair := range same {
 			was, is, _ := strings.Cut(pair, "=")
-			if was == "" || is == "" {
+			// A half pair with an @ may be an address with a login: it goes on
+			// to the run, which refuses a typed address in words of its own, and
+			// any other half pair as no rule. No rule's id holds an @.
+			if (was == "" || is == "") && !strings.Contains(pair, "@") {
 				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: "--same takes an old rule and a new one, as old=new", Next: "gragas switch --help"}))
 			}
 			req.Same = append(req.Same, model.PinPair{Old: was, New: is})

@@ -53,7 +53,8 @@ func TestARulebookWithNoBaseEndsDone(t *testing.T) {
 }
 
 // TestABasesMoveRefusesAProjectsFlags: a flag that speaks of a project's pin is
-// refused as usage, by its name, where a rulebook's base moves.
+// refused as usage, by its name, where a rulebook's base moves, and nothing is
+// written.
 // Risk: the run drops what the person asked, and moves something else.
 func TestABasesMoveRefusesAProjectsFlags(t *testing.T) {
 	t.Parallel()
@@ -63,13 +64,19 @@ func TestABasesMoveRefusesAProjectsFlags(t *testing.T) {
 		{"upgrade", "--prefer", "own"},
 		{"upgrade", "--choose", "own:a-rule"},
 		{"upgrade", "--publisher", "someone"},
+		{"upgrade", "--unread", "own"},
 	} {
 		t.Run(strings.Join(args[:2], " "), func(t *testing.T) {
 			t.Parallel()
-			j := inFolderOf(t, map[string]string{"rulebook.json": `{"name":"own"}` + "\n"}, "notes.txt", args...)
+			const book = `{"name":"own"}` + "\n"
+			j := inFolderOf(t, map[string]string{"rulebook.json": book}, "notes.txt", args...)
 			code := j.run()
 			if said := j.told() + sayOf(j); code != exit.Usage || !strings.Contains(said, args[1]+" is for a project") {
 				t.Errorf("exit %d, want usage, saying %s is for a project\n%s", code, args[1], said)
+			}
+			got, _ := j.sc.out.File(".", "rulebook.json")
+			if _, recorded := j.sc.out.File(".", "history.jsonl"); got != book || recorded {
+				t.Errorf("the refused run wrote: the rulebook holds %q, a history is there: %t", got, recorded)
 			}
 		})
 	}

@@ -255,3 +255,21 @@ func TestASwitchWithNoRuleMapPairsNothing(t *testing.T) {
 		t.Errorf("a hint moved a baseline:\n%s\nwas\n%s", now, was)
 	}
 }
+
+// TestASwitchPairsTheRulesSameNames: with no rule map on either side, a pair
+// of --same is in the plan as the person's own, and the plan writes nothing.
+//
+// Risk: a pair typed and left out of the plan the yes is given to.
+func TestASwitchPairsTheRulesSameNames(t *testing.T) {
+	t.Parallel()
+	env := switchEnv(t)
+	dir, line := switching(t, env, false)
+	before := filesBelow(t, dir)
+	line = append(slices.Clip(line), "--same", "std.errors.2=std.errors.20")
+	plan := run(t, dir, env, line...)
+	ends(t, "switch --same", plan, 6, "paired: std.errors.2", "no pair: std.errors.4,", "nothing was changed")
+	goldenShown(t, "switch-same-80", switchShown(line, plan, dir))
+	if now := filesBelow(t, dir); !maps.Equal(now, before) {
+		t.Fatal("a plan with --same changed the project's files")
+	}
+}

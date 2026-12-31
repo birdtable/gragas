@@ -65,7 +65,10 @@ func TestCheckHoldsTheWaitingRowsOfEachRulebookToTheBase(t *testing.T) {
 		// the row is held to nothing and check says so
 		unread bool
 	}{
-		"a second added":            {base: func(l *model.LockRecord) { l.Rulebooks = l.Rulebooks[:1] }, says: none},
+		"a second added": {base: func(l *model.LockRecord) {
+			l.Rulebooks = l.Rulebooks[:1]
+			l.Rulebooks[0].Source = "" // a lock of one rulebook names no source
+		}, says: none},
 		"a second moved, unread":    {base: func(l *model.LockRecord) { l.Rulebooks[1].Version = "0.9.0" }, unread: true},
 		"a second unchanged":        {base: func(*model.LockRecord) {}, says: "the lock at the merge base, of the same release, does not"},
 		"the two changed places":    {base: func(l *model.LockRecord) { slices.Reverse(l.Rulebooks) }, says: moved, bare: true},

@@ -22,6 +22,7 @@ func TestAMoveOfOneOfSeveralRulebooksOutsideAProject(t *testing.T) {
 		args []string
 	}{
 		"upgrade-several-no-project": {4, []string{"upgrade", "--rulebook", "demo"}},
+		"upgrade-unread-no-project":  {4, []string{"upgrade", "--unread", "demo"}},
 		"plan-several-no-project":    {4, []string{"plan", "--rulebook", "demo"}},
 		"switch-several-no-project": {4, []string{"switch", "other", "1.0.0", "--rulebook", "demo", "--from", "https://example.test/other.git",
 			"--content-hash", "t2:0000000000000000000000000000000000000000000000000000000000000000"}},
