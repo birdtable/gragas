@@ -135,7 +135,7 @@ func PlanSwitch(in SwitchInput) (model.Delta, []model.Section) {
 	for _, m := range moves.Skips {
 		delta.Changes = append(delta.Changes, m.change())
 	}
-	delta.Changes = append(delta.Changes, UpgradeInput{Moved: moves.Changes, Values: in.Values}.changeLines()...)
+	delta.Changes = append(delta.Changes, changeLines(moves.Changes, in.Values)...)
 	delta.Changes = append(append(append(delta.Changes, moves.changes...), in.Placed.Changes...), in.Own...)
 	out := []model.Section{
 		{Title: SwitchMap, Lines: slices.Concat([]string{source}, in.heldLine(), in.sourceLine(), in.Engine)},
@@ -215,12 +215,7 @@ func baselinesMoved(m SwitchMoves) string {
 // baselines, as its plan lists it, and what it matched the rules by.
 func SwitchRecords(in SwitchInput) SwitchMoves {
 	rows, _, by := switchRows(in)
-	out := SwitchMoves{Map: by, Baselines: []model.BaselineRow{}}
-	for i, k := range in.Changes {
-		if to, _ := switchTo(in, rows, k.Rule); to != "" && string(to) != k.Rule {
-			out.Changes = append(out.Changes, ChangeMove{At: i, Line: k, To: to})
-		}
-	}
+	out := SwitchMoves{Map: by, Baselines: []model.BaselineRow{}, Changes: switchChanges(in, rows)}
 	for i, s := range in.Skips {
 		if s.Rule == "" {
 			continue // a line of a tag, which names no rule to move
@@ -255,6 +250,17 @@ func SwitchRecords(in SwitchInput) SwitchMoves {
 		}
 		at[keyOf(b)] = len(out.Baselines)
 		out.Baselines = append(out.Baselines, b)
+	}
+	return out
+}
+
+// switchChanges are the lines of change the switch re-keys.
+func switchChanges(in SwitchInput, rows map[model.RuleID]switchRow) []ChangeMove {
+	var out []ChangeMove
+	for i, k := range in.Changes {
+		if to, _ := switchTo(in, rows, k.Rule); to != "" && string(to) != k.Rule {
+			out = append(out, ChangeMove{At: i, Line: k, To: to})
+		}
 	}
 	return out
 }

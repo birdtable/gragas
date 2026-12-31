@@ -57,19 +57,19 @@ func TestAMovedValueIsAskedOnce(t *testing.T) {
 		asked           int
 	}{
 		"nobody to ask": {"", "the question is open", []string{`"value": 20`, `"was": 10`}, 1},
-		"kept":          {project.ValueKeep, "kept", []string{`"value": 20`, `"was": 12`}, 0},
-		"followed":      {project.ValueFollow, "followed", nil, 0},
+		"kept":          {model.ValueKeep, "kept", []string{`"value": 20`, `"was": 12`}, 0},
+		"followed":      {model.ValueFollow, "followed", nil, 0},
 	} {
 		u := limits(t, changedLine, 12)
 		w := upWorld(t, u)
 		ch := planned(t, w, u)
 		out, ok := ch.Preview(t.Context())
 		open := ch.OpenValues()
-		if !ok || len(open) != 1 || !strings.Contains(open[0].Row, "was 10 and is 12, yours is 20") {
+		if !ok || len(open) != 1 || !strings.Contains(open[0], "was 10 and is 12, yours is 20") {
 			t.Fatalf("%s: open %+v (%v)", name, open, out)
 		}
 		if c.answer != "" {
-			ch.AnswerValue(open[0], c.answer)
+			ch.AnswerValue(0, c.answer)
 			if out, ok = ch.Preview(t.Context()); !ok || len(ch.OpenValues()) != 0 {
 				t.Fatalf("%s: still open %+v (%v)", name, ch.OpenValues(), out)
 			}
@@ -167,10 +167,10 @@ func TestFollowingAWaitingRuleLeavesItWaiting(t *testing.T) {
 	ch := planned(t, w, u)
 	out, ok := ch.Preview(t.Context())
 	open := ch.OpenValues()
-	if !ok || len(open) != 1 || !strings.Contains(open[0].Row, "was 10 and is 9") {
+	if !ok || len(open) != 1 || !strings.Contains(open[0], "was 10 and is 9") {
 		t.Fatalf("open %+v (%v)", open, out)
 	}
-	ch.AnswerValue(open[0], project.ValueFollow)
+	ch.AnswerValue(0, model.ValueFollow)
 	if _, ok = ch.Preview(t.Context()); !ok {
 		t.Fatal("the plan was not made again")
 	}
@@ -215,7 +215,7 @@ func TestAWasWrittenByHandIsNotBelieved(t *testing.T) {
 			t.Fatalf("%s: %+v", name, out)
 		}
 		open := ch.OpenValues()
-		if c.open == "" && len(open) != 0 || c.open != "" && (len(open) != 1 || !strings.Contains(open[0].Row, c.open)) {
+		if c.open == "" && len(open) != 0 || c.open != "" && (len(open) != 1 || !strings.Contains(open[0], c.open)) {
 			t.Errorf("%s: open %+v", name, open)
 		}
 		if done := ch.Apply(t.Context(), ""); done.Word != model.Done {

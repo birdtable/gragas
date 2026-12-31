@@ -15,10 +15,7 @@ import (
 // wasChecks adds to out what each line of l's change says of itself under
 // rules: its words as mask has them said.
 func wasChecks(l project.Loaded, rules []model.Rule, mask func(string) string, out model.ProjectCheck) (model.ProjectCheck, error) {
-	var asked []model.LockAsked
-	if l.Records.Lock != nil {
-		asked = l.Records.Lock.Asked
-	}
+	asked := l.Records.Lock.AskedRows()
 	for _, k := range l.Pin.Changes {
 		entity := "change of " + mask(k.Rule)
 		finding := func(kind model.GateKind, msg, fix string) {

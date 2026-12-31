@@ -33,13 +33,13 @@ func TestAnAnswerRewritesItsLineAlone(t *testing.T) {
 		has    []string
 		lacks  []string
 	}{
-		"kept holds the new value":       {[]project.ChangeValue{value(1, "go.size.2", project.ValueKeep, int64(4))}, []string{`"was": 5, "reason": "second"`, `"value": 1, "reason": "first"`}, nil},
+		"kept holds the new value":       {[]project.ChangeValue{value(1, "go.size.2", model.ValueKeep, int64(4))}, []string{`"was": 5, "reason": "second"`, `"value": 1, "reason": "first"`}, nil},
 		"open holds the replaced value":  {[]project.ChangeValue{value(0, "go.size.1", "", nil)}, []string{`"was": 3`, `"was": 4`}, nil},
 		"open leaves the old value":      {[]project.ChangeValue{value(1, "go.size.2", "", int64(3))}, []string{`"was": 4`}, []string{`"was": 3`}},
 		"open mends a wrong was":         {[]project.ChangeValue{value(1, "go.size.2", "", int64(4))}, []string{`"was": 3`}, []string{`"was": 4`}},
-		"followed takes its line out":    {[]project.ChangeValue{value(0, "go.size.1", project.ValueFollow, nil), value(1, "go.size.2", project.ValueKeep, int64(4))}, []string{`"was": 5`}, []string{"go.size.1"}},
-		"two followed leave the third":   {[]project.ChangeValue{value(0, "go.size.1", project.ValueFollow, nil), value(1, "go.size.2", project.ValueFollow, nil)}, []string{"go.size.3"}, []string{"go.size.1", "go.size.2"}},
-		"the last line takes change out": {[]project.ChangeValue{value(0, "go.size.1", project.ValueFollow, nil), value(1, "go.size.2", project.ValueFollow, nil), value(2, "go.size.3", project.ValueFollow, nil)}, []string{`"schema": 1`}, []string{"change"}},
+		"followed takes its line out":    {[]project.ChangeValue{value(0, "go.size.1", model.ValueFollow, nil), value(1, "go.size.2", model.ValueKeep, int64(4))}, []string{`"was": 5`}, []string{"go.size.1"}},
+		"two followed leave the third":   {[]project.ChangeValue{value(0, "go.size.1", model.ValueFollow, nil), value(1, "go.size.2", model.ValueFollow, nil)}, []string{"go.size.3"}, []string{"go.size.1", "go.size.2"}},
+		"the last line takes change out": {[]project.ChangeValue{value(0, "go.size.1", model.ValueFollow, nil), value(1, "go.size.2", model.ValueFollow, nil), value(2, "go.size.3", model.ValueFollow, nil)}, []string{`"schema": 1`}, []string{"change"}},
 	} {
 		in := project.UpgradeInput{Values: c.values}
 		got, err := project.EditChanges([]byte(changedPin), in.ChangeEdits())

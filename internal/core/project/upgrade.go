@@ -167,7 +167,7 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	if len(in.Placed.Lines) > 0 {
 		delta.Changes = append(delta.Changes, in.Placed.Changes...)
 	}
-	delta.Changes = append(delta.Changes, in.changeLines()...)
+	delta.Changes = append(delta.Changes, changeLines(in.Moved, in.Values)...)
 	delta.Changes = append(delta.Changes, in.Own...)
 	out := in.sections(moves, asHeld)
 	if in.Say != nil {

@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/cli/run"
-	coreapi "github.com/birdtable/gragas/internal/core/api"
 )
 
 // valuer is a change with two open values, which holds the answers.
@@ -15,12 +14,10 @@ type valuer struct {
 	got []string
 }
 
-func (v *valuer) OpenValues() []coreapi.OpenValue {
-	return []coreapi.OpenValue{{Row: "one"}, {Row: "two"}}
-}
+func (v *valuer) OpenValues() []string { return []string{"one", "two"} }
 
-func (v *valuer) AnswerValue(o coreapi.OpenValue, answer string) {
-	v.got = append(v.got, o.Row+" "+answer)
+func (v *valuer) AnswerValue(row int, answer string) {
+	v.got = append(v.got, v.OpenValues()[row]+" "+answer)
 }
 
 // TestEachMovedValueIsAskedAboutOnce: keep or follow answers one value, any

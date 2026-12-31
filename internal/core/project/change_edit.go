@@ -15,12 +15,6 @@ import (
 	"github.com/birdtable/gragas/internal/pinedit"
 )
 
-// The answers to the question about a value; "" is none, and leaves it open.
-const (
-	ValueKeep   = "keep"
-	ValueFollow = "follow"
-)
-
 // ChangeValue is a line of change whose setting the release moved to gives a
 // value other than the one the line replaced.
 type ChangeValue struct {
@@ -65,9 +59,9 @@ func (in UpgradeInput) ChangeEdits() []ChangeEdit {
 	}
 	for _, v := range in.Values {
 		switch {
-		case v.Answer == ValueFollow:
+		case v.Answer == model.ValueFollow:
 			edit(v.At, v.Line.Rule).Remove = true
-		case v.Answer == ValueKeep:
+		case v.Answer == model.ValueKeep:
 			edit(v.At, v.Line.Rule).Was = v.NewValue
 		case !SameValue(v.Line.Was, v.OldValue):
 			edit(v.At, v.Line.Rule).Was = v.OldValue
@@ -156,20 +150,21 @@ func linesOf(data []byte, list string) int {
 	return len(top.List(list))
 }
 
-// changeLines are the edits of in as the plan's delta has them.
-func (in UpgradeInput) changeLines() []model.Change {
+// changeLines are the lines of change moved re-keys and values answers or
+// leaves open, as a plan's delta has them.
+func changeLines(moved []ChangeMove, values []ChangeValue) []model.Change {
 	var out []model.Change
-	for _, m := range in.Moved {
+	for _, m := range moved {
 		if m.To != "" {
 			out = append(out, model.Change{Entity: "change:" + m.Line.Rule, Field: "rule", Before: m.Line.Rule, After: string(m.To)})
 		}
 	}
-	for _, v := range in.Values {
+	for _, v := range values {
 		entity := "change:" + v.Line.Rule
 		switch {
-		case v.Answer == ValueFollow:
+		case v.Answer == model.ValueFollow:
 			out = append(out, model.Change{Entity: entity, Field: "value", Before: v.Mine})
-		case v.Answer == ValueKeep:
+		case v.Answer == model.ValueKeep:
 			out = append(out, model.Change{Entity: entity, Field: "was", Before: v.Old, After: v.New})
 		case !SameValue(v.Line.Was, v.OldValue):
 			out = append(out, model.Change{Entity: entity, Field: "was", After: v.Old})
@@ -184,9 +179,9 @@ func valueLines(values []ChangeValue, say func(string) string) []string {
 	for i, v := range values {
 		became := "the question is open, and the project's value holds"
 		switch v.Answer {
-		case ValueKeep:
+		case model.ValueKeep:
 			became = "kept"
-		case ValueFollow:
+		case model.ValueFollow:
 			became = "followed, so the line is taken out"
 		}
 		out[i] = "change of " + say(v.Line.Rule) + ": the rulebook's " + say(v.Tool) + " " + say(v.Key) + " was " + say(v.Old) +

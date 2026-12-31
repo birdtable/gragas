@@ -184,6 +184,15 @@ type LockPlugin struct {
 	Digest string `json:"digest"`
 }
 
+// AskedRows are the open questions about a value, as the lock lists them, or
+// none when there is no lock.
+func (l *LockRecord) AskedRows() []LockAsked {
+	if l == nil {
+		return nil
+	}
+	return l.Asked
+}
+
 // ReleaseVersion is the release the lock holds, or "" when there is no lock.
 func (l *LockRecord) ReleaseVersion() string {
 	if l == nil {

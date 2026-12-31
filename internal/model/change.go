@@ -1,5 +1,12 @@
 package model
 
+// The answers to the question about a value of a line of change; "" is none,
+// and leaves it open.
+const (
+	ValueKeep   = "keep"
+	ValueFollow = "follow"
+)
+
 // PinChange is one line of the pin's change member: one rule with another
 // value than the release gives it, for good.
 type PinChange struct {

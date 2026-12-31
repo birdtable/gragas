@@ -15,28 +15,22 @@ import (
 
 // The answers to the question about a value, as AnswerValue takes them.
 const (
-	ValueKeep   = project.ValueKeep
-	ValueFollow = project.ValueFollow
+	ValueKeep   = model.ValueKeep
+	ValueFollow = model.ValueFollow
 )
-
-// An OpenValue is one value of a line of change a person can be asked about,
-// in words the names list lets be said.
-type OpenValue struct {
-	// Row says the line and its three values.
-	Row string
-	// at is the line's place in the pin's change
-	at int
-}
 
 // valuesAsked is what a change holds of the question about values: the ones
 // its last plan left open and the answers, by the line's place.
 type valuesAsked struct {
-	open    []OpenValue
+	// open are the questions as a person is asked them, in words the names
+	// list lets be said, and at the line of each one's place in the pin's change
+	open    []string
+	at      []int
 	answers map[int]string
 }
 
 // OpenValues are the values the plan made last leaves open to ask.
-func (c *Change) OpenValues() []OpenValue {
+func (c *Change) OpenValues() []string {
 	if c.values == nil {
 		return nil
 	}
@@ -47,23 +41,20 @@ func (c *Change) OpenValues() []OpenValue {
 // a screen says them: OpenValues, and each nested project's, which is never
 // asked.
 func (c *Change) OpenRows() []string {
-	var rows []string
-	for _, v := range c.OpenValues() {
-		rows = append(rows, v.Row)
-	}
+	rows := slices.Clone(c.OpenValues())
 	if c.elsewhere != nil {
 		rows = append(rows, c.elsewhere()...)
 	}
 	return rows
 }
 
-// AnswerValue answers v for the plans made from here on: project.ValueKeep or
-// project.ValueFollow.
-func (c *Change) AnswerValue(v OpenValue, answer string) {
+// AnswerValue answers the row of OpenValues at place row, for the plans made
+// from here on: ValueKeep or ValueFollow.
+func (c *Change) AnswerValue(row int, answer string) {
 	if c.values.answers == nil {
 		c.values.answers = map[int]string{}
 	}
-	c.values.answers[v.at] = answer
+	c.values.answers[c.values.at[row]] = answer
 }
 
 // judgeChanges finds what the move from from to to does with the lines of
@@ -72,7 +63,7 @@ func (c *Change) AnswerValue(v OpenValue, answer string) {
 func (w *upgradeWrite) judgeChanges(asked *valuesAsked, from, to pinnedRelease) error {
 	w.changesWere = w.r.l.Pin.Changes
 	if asked != nil {
-		asked.open = nil
+		asked.open, asked.at = nil, nil
 	}
 	if len(w.changesWere) == 0 || to.pin.version == w.r.lock.ReleaseVersion() {
 		return nil
@@ -95,7 +86,7 @@ func (w *upgradeWrite) judgeChanges(asked *valuesAsked, from, to pinnedRelease) 
 		if v.Answer == "" {
 			w.leaveOpen(asked, i, v)
 		}
-		if v.Answer == project.ValueFollow {
+		if v.Answer == model.ValueFollow {
 			followed = append(followed, i)
 		}
 		w.values = append(w.values, v)
@@ -147,7 +138,7 @@ func (w *upgradeWrite) leaveOpen(asked *valuesAsked, at int, v project.ChangeVal
 		say(v.Line.Rule), say(v.Tool), say(v.Key), say(v.Old), say(v.New), say(v.Mine))
 	w.openRows = append(w.openRows, row)
 	if asked != nil {
-		asked.open = append(asked.open, OpenValue{at: at, Row: row})
+		asked.open, asked.at = append(asked.open, row), append(asked.at, at)
 	}
 }
 
@@ -195,4 +186,19 @@ func movedValue(line, as model.PinChange, from, to model.Book, asked []model.Loc
 		return v, false, fmt.Errorf("a value of %s cannot be said: %w", key, err)
 	}
 	return v, v.Old != v.New && (open || before != v.New), nil
+}
+
+// openBelow are the nested projects' open questions, each naming its folder.
+func (a upgradingAll) openBelow(mask func(string) string) []string {
+	var out []string
+	for _, u := range a.each {
+		if !a.nests(u) {
+			continue
+		}
+		in := saidBy("/", u.folder, mask) + ": "
+		for _, row := range u.open {
+			out = append(out, in+row)
+		}
+	}
+	return out
 }

@@ -16,9 +16,10 @@ import (
 // A Valuer is a Changer whose plan leaves values open that a person may answer.
 type Valuer interface {
 	// OpenValues are the values the plan made last leaves open to ask.
-	OpenValues() []coreapi.OpenValue
-	// AnswerValue answers v: coreapi.ValueKeep or coreapi.ValueFollow.
-	AnswerValue(v coreapi.OpenValue, answer string)
+	OpenValues() []string
+	// AnswerValue answers the one at place row: coreapi.ValueKeep or
+	// coreapi.ValueFollow.
+	AnswerValue(row int, answer string)
 }
 
 const keepValueOrFollow = "keep your value, or follow the rulebook? (keep or follow; enter leaves it open) "
@@ -38,8 +39,8 @@ func askValues(ctx context.Context, h Host, p Plan, made model.Plan) (answered, 
 	if _, open := p.unanswered(); open {
 		return false, true, 0
 	}
-	for _, v := range valuer.OpenValues() {
-		h.Say(v.Row)
+	for i, row := range valuer.OpenValues() {
+		h.Say(row)
 		answer, err := h.Ask(ctx, keepValueOrFollow)
 		if errors.Is(err, io.EOF) {
 			break
@@ -49,7 +50,7 @@ func askValues(ctx context.Context, h Host, p Plan, made model.Plan) (answered, 
 		}
 		switch said := strings.ToLower(strings.TrimSpace(answer)); said {
 		case coreapi.ValueKeep, coreapi.ValueFollow:
-			valuer.AnswerValue(v, said)
+			valuer.AnswerValue(i, said)
 			answered = true
 		}
 	}
