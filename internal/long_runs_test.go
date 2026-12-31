@@ -666,7 +666,7 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 	}
 	const testsMembers = "  release-tests-members:\n    internal: true\n    deps:\n      - task: test-uncached-apart\n      - task: gate-tests\n      - task: pty\n"
 	const checksMembers = "  release-checks-members:\n    internal: true\n    deps:\n      - task: push-checks\n        vars: {SKIP_UNCHANGED: \"0\"}\n      - task: full-checks\n        vars: {SKIP_UNCHANGED: \"0\"}\n      - task: names\n"
-	const run = "      - cmd: |\n          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} --stream -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            "
+	const run = "      - cmd: |\n          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            "
 	const gragasRun, apiRun = run + "{{.GRAGAS_CMD}}\n        timeout: 150m\n", run + "{{.CORE_API}}\n        timeout: 150m\n"
 	const rootRun = run + "{{.ROOT_PKG}}\n        timeout: 150m\n"
 	const apartPackages = "tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}} {{.ROOT_PKG}}"

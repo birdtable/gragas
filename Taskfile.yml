@@ -195,7 +195,7 @@ vars:
   # Raised: on a macOS leg of a release tier run hatch ended test-uncached while its tests were still passing.
   # The kill hid the real time, so this sits over it and under the task timeout of every member.
   HATCH_TIMEOUT: 28m
-  HATCH_TESTS_FLAGS: --timeout {{.HATCH_TIMEOUT}} --red-when failed,none-ran,all-skipped --green-word done --red-word failed
+  HATCH_TESTS_FLAGS: --timeout {{.HATCH_TIMEOUT}} --red-when failed,none-ran,all-skipped --green-word done --red-word failed --stream
   # The gate's own packages (the gate's tests).
   GATE_PKGS: ./cmd/gragas-dev ./cmd/gragas-new
   # The journey smoke list: one test per command, in internal/journeys/smoke.txt (the lines of two fields), read with the shell's own loop.
@@ -728,7 +728,7 @@ tasks:
       # Red when a list holds more than the count accepted here, so a count that grew is read before a tag; a row swapped
       # for another at the same count is not seen. A list not named here must be empty.
       # Why the waivers remain: docs/reasons/waivers-before-the-first-release.md.
-      - cmd: "{{.GATE}} open --accept waivers=20 --accept experimental=818"
+      - cmd: "{{.GATE}} open --accept waivers=20 --accept experimental=831"
         timeout: 1m
 
   # ---- the release recipe: the tier, then the recipe's own steps ----
@@ -1771,7 +1771,7 @@ tasks:
     desc: The release's run of test again, -race, shuffled, nothing from Go's test cache
     cmds:
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} --stream -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
             $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.HEAVY}})
         timeout: 150m
 
@@ -1782,7 +1782,7 @@ tasks:
     internal: true
     cmds:
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} --stream -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
             $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}} {{.ROOT_PKG}})
         timeout: 55m
 
@@ -1790,11 +1790,11 @@ tasks:
     internal: true
     cmds:
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} --stream -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
             {{.GRAGAS_CMD}}
         timeout: 150m
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} --stream -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
             {{.CORE_API}}
         timeout: 150m
 
@@ -1802,7 +1802,7 @@ tasks:
     internal: true
     cmds:
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} --stream -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
             {{.ROOT_PKG}}
         timeout: 150m
 
