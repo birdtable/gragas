@@ -102,7 +102,8 @@ type Call struct {
 }
 
 // Host is the adapter of port.Plugins: one runtime, made at the first compile,
-// that every plugin it opens is compiled in, at that plugin's first call.
+// that every plugin it opens is compiled in, at that plugin's first call or,
+// where Compile was asked for, ahead of it (compileAhead).
 type Host struct {
 	cfg Config
 
@@ -133,6 +134,8 @@ type Host struct {
 	// held is the modules, by the manifest's digest of their bytes, whose first compiled
 	// copy stays open until Close (hold).
 	held map[string]struct{}
+	// ahead is what is compiled before a call needs it.
+	ahead ahead
 }
 
 var _ port.Plugins = (*Host)(nil)
@@ -168,8 +171,9 @@ func (h *Host) List(ctx context.Context, root string) ([]model.PluginRef, error)
 // its manifest's form, contract, name, version and module digest); the
 // features the engine has; the engine's judgement of the manifest; and this
 // machine's approval of the lock's digest. Its module is not compiled here: the
-// plugin's first call compiles it (ready), so a plugin that is never called is
-// never compiled. No code of the module runs before a call. Every refusal
+// plugin's first call compiles it (ready), or, where Compile was asked for, the
+// host does beside another plugin's call (compileAhead), so a command that
+// calls no plugin compiles none. No code of the module runs before a call. Every refusal
 // matches its sentinel of port; a ctx that ends is its own error.
 func (h *Host) Open(ctx context.Context, root string, ref model.PluginRef) (port.Plugin, error) {
 	return h.OpenFrom(ctx, h.cfg.Bundles, root, ref)
@@ -196,7 +200,11 @@ func (h *Host) OpenFrom(ctx context.Context, from port.Bundles, root string, ref
 	if h.isClosed() {
 		return nil, errClosed
 	}
-	return &opened{host: h, opened: context.WithoutCancel(ctx), manifest: m, wasm: slices.Clone(b.Module), sum: m.Wasm}, nil
+	o := &opened{host: h, opened: context.WithoutCancel(ctx), manifest: m, wasm: slices.Clone(b.Module), sum: m.Wasm, size: len(b.Module)}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.ahead.waiting = append(h.ahead.waiting, o)
+	return o, nil
 }
 
 func (h *Host) isClosed() bool {
@@ -213,6 +221,11 @@ func (h *Host) isClosed() bool {
 func (h *Host) hold(o *opened) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	h.holds(o)
+}
+
+// holds is hold with o.mu held by the caller.
+func (h *Host) holds(o *opened) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	d := o.sum
@@ -342,12 +355,14 @@ func (h *Host) runtime(ctx context.Context) (wazero.Runtime, map[string]api.Func
 var errClosed = errors.New("the plugin host is closed")
 
 // Close frees the runtime and every module compiled in it. Open answers
-// errClosed after it, and a host that compiled nothing makes no runtime. Neither the host nor
+// errClosed after it, and a host that compiled nothing makes no runtime. A module
+// that compiles ahead is stopped first. Neither the host nor
 // a plugin it opened is called at once with Close or after it.
 func (h *Host) Close(ctx context.Context) error {
 	h.mu.Lock()
 	h.closed = true
 	h.mu.Unlock()
+	h.StopAhead()
 	h.once.Do(func() { h.err = errClosed })
 	if h.rt == nil {
 		return nil

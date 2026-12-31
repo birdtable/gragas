@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  A project's check, preset, upgrade and init wait less for plugins. While the first plugin works, gragas gets the project's other plugins ready beside it, the largest first.
+time: 2026-12-31T05:50:00Z

@@ -231,6 +231,18 @@ func compileOf(p port.Plugins) func() error {
 	return nil
 }
 
+// aheadOf is the end of what the host p is or wraps in coreapi.LockedPlugins
+// compiles ahead of its calls, which does nothing where p is no such host.
+func aheadOf(p port.Plugins) func() {
+	if locked, ok := p.(coreapi.LockedPlugins); ok {
+		p = locked.Plugins
+	}
+	if host, ok := p.(interface{ StopAhead() }); ok {
+		return host.StopAhead
+	}
+	return func() {}
+}
+
 // Requires answers what the adapter of the manifest's ecosystem answers, and
 // false where none reads such a file.
 func (d dependencies) Requires(path string, data []byte) (model.DependencyManifest, bool, error) {
@@ -573,12 +585,14 @@ func aside(w io.Writer, a ...any) {
 	}
 }
 
-// runTree is the command tree's run, and then the letting go of the rulebook
-// the store kept: main ends on os.Exit, which runs no deferred call, so this is
+// runTree is the command tree's run, and then the end of a plugin's module that
+// still compiles ahead of a call, and the letting go of the rulebook the store
+// kept: main ends on os.Exit, which runs no deferred call, so this is
 // where the loaded rulebook's folder is removed, however the command ended. A
 // removal that fails is said on stderr, and the command's ending stands.
 func runTree(ctx context.Context, p root.Process) int {
 	code := root.Execute(ctx, p)
+	aheadOf(p.World.Plugins)()
 	for _, s := range []port.Store{p.World.Store, p.ReadStore} {
 		if kept, ok := s.(io.Closer); ok {
 			if err := kept.Close(); err != nil {

@@ -90,6 +90,15 @@ func (c *compiledTrial) Close() error {
 func (o *opened) compile(ctx context.Context) error {
 	o.mu.Lock()
 	defer o.mu.Unlock()
+	return o.compiled(ctx, o.host.inTurn)
+}
+
+// compiler is compile of the host's, in a turn it waits for (inTurn) or one its
+// caller has (inThisTurn).
+type compiler func(ctx context.Context, rt wazero.Runtime, wasi map[string]api.FunctionDefinition, wasm []byte) (wazero.CompiledModule, int, error)
+
+// compiled is compile by by, with o.mu held by the caller.
+func (o *opened) compiled(ctx context.Context, by compiler) error {
 	if o.cm != nil {
 		return nil
 	}
@@ -100,7 +109,7 @@ func (o *opened) compile(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	cm, least, err := o.host.inTurn(ctx, rt, wasi, o.wasm)
+	cm, least, err := by(ctx, rt, wasi, o.wasm)
 	if err != nil {
 		if ctx.Err() == nil {
 			o.refused, o.wasm = err, nil
@@ -113,16 +122,24 @@ func (o *opened) compile(ctx context.Context) error {
 
 // inTurn is compile, one module of the host at a time, since each may take
 // compileWorkers cores and its own memory, and its deadline, the host's
-// TimeLimit, starts when its turn does. A module the deadline stopped is
-// refused at once for as long as the host lasts, which is one command: a
-// compile is not kept, so it would take that long again.
+// TimeLimit, starts when its turn does. It is a call's: it goes before each
+// module that is still to be compiled ahead, and waits for the one that runs.
 func (h *Host) inTurn(ctx context.Context, rt wazero.Runtime, wasi map[string]api.FunctionDefinition, wasm []byte) (wazero.CompiledModule, int, error) {
+	h.asks()
+	defer h.asked()
 	select {
 	case h.turn <- struct{}{}:
 	case <-ctx.Done():
 		return nil, 0, ctx.Err()
 	}
 	defer func() { <-h.turn }()
+	return h.inThisTurn(ctx, rt, wasi, wasm)
+}
+
+// inThisTurn is compile under the host's turn, which the caller has. A module
+// the deadline stopped is refused at once for as long as the host lasts, which
+// is one command: a compile is not kept, so it would take that long again.
+func (h *Host) inThisTurn(ctx context.Context, rt wazero.Runtime, wasi map[string]api.FunctionDefinition, wasm []byte) (wazero.CompiledModule, int, error) {
 	if err := h.slow[string(wasm)]; err != nil {
 		return nil, 0, err
 	}

@@ -19,16 +19,17 @@ import (
 )
 
 // opened is one plugin the host opened: its manifest, as judged, and its
-// module, compiled once, at its first call. Each call is a fresh instance of
-// the module.
+// module, compiled once, at its first call or ahead of it (Host.compileAhead).
+// Each call is a fresh instance of the module.
 type opened struct {
 	host     *Host
 	opened   context.Context
 	manifest plugin.Tool
 	closed   atomic.Bool
 	// sum is the manifest's digest of the module, by which the host holds its
-	// compiled copy.
-	sum string
+	// compiled copy, and size the length of the module's bytes.
+	sum  string
+	size int
 
 	// mu is held over the compile, and taken before the host's. wasm is the
 	// module's bytes until it has compiled or been refused; rt, cm, least and
@@ -61,6 +62,15 @@ func (o *opened) ready(ctx context.Context) error {
 		return ctx.Err()
 	}
 	return fmt.Errorf("the plugin %s %s could not be opened: %w", o.manifest.Name, o.manifest.Version, notCompiled{err})
+}
+
+// readyThenAhead is ready, and then the start of what is compiled ahead.
+func (o *opened) readyThenAhead(ctx context.Context) error {
+	if err := o.ready(ctx); err != nil {
+		return err
+	}
+	o.host.compileAhead(ctx)
+	return nil
 }
 
 // notCompiled is why a module did not compile at its first call, in its own
@@ -238,6 +248,7 @@ func (o *opened) Close() error {
 	if o.closed.Swap(true) {
 		return nil
 	}
+	o.host.notAhead(o)
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.cm == nil || o.held {
@@ -289,12 +300,13 @@ func (o *opened) request(ctx context.Context, op plugin.Op, body canon.Value) ([
 // call runs one instance of the module on req, a request, and answers what the
 // module wrote to stdout. No call is retried. A call on a ctx that has ended is
 // the ctx's own error, and runs nothing. told is the call as CallDone is told of
-// it, asked for only where it is.
+// it, asked for only where it is. Once the module is ready, the others the host
+// has opened are compiled beside the call.
 func (o *opened) call(ctx context.Context, req []byte, told func() Call) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return timed(o.host.cfg.Clock, o.host.cfg.CallDone, told, func() error { return o.ready(ctx) }, func() ([]byte, error) {
+	return timed(o.host.cfg.Clock, o.host.cfg.CallDone, told, func() error { return o.readyThenAhead(ctx) }, func() ([]byte, error) {
 		return run(ctx, callsWithin(o.host.cfg.TimeLimit), o.rt, o.cm, o.least, input{stdin: req, say: o.host.cfg.Say})
 	})
 }
