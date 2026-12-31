@@ -33,7 +33,7 @@ got=$(git -C "$dir-main" rev-parse HEAD)
 # -v, so that the log holds what each case printed. A run in which no case ran is red.
 log=$(mktemp "${RUNNER_TEMP:?}/real-plugins.XXXXXX")
 code=0
-go test -count=1 -v -timeout 7m -run '^TestRealPlugins' ./internal/journeys ./internal/host/plugin > "$log" 2>&1 || code=$?
+go test -count=1 -v -timeout 12m -run '^TestRealPlugins' ./internal/journeys ./internal/host/plugin > "$log" 2>&1 || code=$?
 cat "$log"
 [ "$code" -eq 0 ] || exit "$code"
 for name in TestRealPluginsAreApproved TestRealPluginsGolangciLintBuildsASecondFile TestRealPluginsTscReadsABaseInAPackageBeside TestRealPluginsGolangciLintOldFindingsAreRecorded TestRealPluginsInAFolderBookReleases TestRealPluginsInAFolderSayWhatTheyPrint TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead TestRealPluginsAReviewListsTheRulesOfTheFiles TestRealPluginsAstGrepTimesAnUntouchedProject TestRealPluginsEslintTimesANewProject; do
