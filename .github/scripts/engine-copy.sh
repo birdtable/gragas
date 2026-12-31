@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # goreleaser's tool (.goreleaser.yaml): in place of go, it places the binary the engine job built
-# for GOOS and GOARCH at the -o path, and compiles nothing. DuckDB needs cgo and cgo has no cross
-# build, so each target's binary is built on a runner of its own (release-build.sh engine) into
+# for GOOS and GOARCH at the -o path, and compiles nothing. DuckDB needs cgo, which goreleaser is
+# not set up for here, so each target's binary is built on a runner of its own (release-build.sh engine) into
 # .tools/engine/<os>_<arch>/, and goreleaser only joins the four into the archives (the prebuilt
 # builder that would do it is GoReleaser Pro's).
 # It refuses what it does not expect: an argument other than build, -trimpath, -buildvcs=false,
