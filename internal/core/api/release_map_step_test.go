@@ -24,8 +24,9 @@ import (
 func TestARuleMapThatDiffersIsAReleaseOfItsStep(t *testing.T) {
 	t.Parallel()
 	const reason = "the same demand"
-	mapped := map[string]string{archiveMap: mapOf(`{"left":"go.errors.1","arrived":"std.errors.1","mark":"same","reason":"` + reason + `"}`)}
+	mapped := map[string]string{archiveMap: mapOf(t, `{"left":"go.errors.1","arrived":"std.errors.1","mark":"same","reason":"`+reason+`"}`)}
 	w, ask := ownerWorldOf(t, "package wrap\n", mapped)
+	parentReleased(t, w, standIn(t))
 	last := map[string]string{}
 	for _, f := range plannedOf(t, w, ask).Files {
 		last[f.Path] = string(f.Data)
@@ -53,6 +54,7 @@ func TestARuleMapThatDiffersIsAReleaseOfItsStep(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w, ask := ownerWorldOf(t, "package wrap\n", c.book)
+			parentReleased(t, w, standIn(t))
 			w.Seed("/releases/last", c.previous)
 			ask.Previous = "/releases/last"
 			got, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
@@ -80,18 +82,19 @@ func TestARuleMapThatDiffersIsAReleaseOfItsStep(t *testing.T) {
 }
 
 // TestAShippedRuleMapWhoseSuccessorIsNoLongerPinnedIsRefused: the last release
-// holds a map that the rulebook still has, and rulebook.json no longer pins the
-// rulebook it is toward. With nothing else changed the plan is refused, naming
-// the pin to add: it is neither nothing to release nor a release without the map.
+// holds a map that the rulebook still has, and the release the map names is not
+// of the rulebook it is toward. With nothing else changed the plan is refused,
+// naming both: it is neither nothing to release nor a release without the map.
 //
 // Risk: a published map falls out of the next release and nobody is told.
-// Planted: a map toward a rulebook that is not pinned passed over.
+// Planted: a map whose release is of another rulebook passed over.
 func TestAShippedRuleMapWhoseSuccessorIsNoLongerPinnedIsRefused(t *testing.T) {
 	t.Parallel()
 	const at = "rulemap/other-rules.json"
 	toOther := func(text string) string { return strings.Replace(text, "fixture-parent", "other-rules", 1) }
 	row := `{"left":"go.errors.1","arrived":"std.errors.1","mark":"same","reason":"the same demand"}`
-	w, ask := ownerWorldOf(t, "package wrap\n", map[string]string{archiveMap: mapOf(row)})
+	w, ask := ownerWorldOf(t, "package wrap\n", map[string]string{archiveMap: mapOf(t, row)})
+	parentReleased(t, w, standIn(t))
 	last := map[string]string{}
 	for _, f := range plannedOf(t, w, ask).Files {
 		last[f.Path] = string(f.Data)
@@ -99,15 +102,16 @@ func TestAShippedRuleMapWhoseSuccessorIsNoLongerPinnedIsRefused(t *testing.T) {
 	last[at] = toOther(last[archiveMap])
 	delete(last, archiveMap)
 
-	w, ask = ownerWorldOf(t, "package wrap\n", map[string]string{at: toOther(mapOf(row))})
+	w, ask = ownerWorldOf(t, "package wrap\n", map[string]string{at: toOther(mapOf(t, row))})
+	parentReleased(t, w, standIn(t))
 	w.Seed("/releases/last", last)
 	ask.Previous = "/releases/last"
 	got, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
 	if err == nil {
 		t.Fatalf("plan = nothing %v, level %q, refused %v; want it refused over the pin", got.Nothing, got.Level, got.Refused)
 	}
-	if _, refused := errors.AsType[*release.Refusal](err); !refused || !strings.Contains(err.Error(), "the rule map toward other-rules is made toward a rulebook that is not held: rulebook.json pins no parent or import of that name") {
-		t.Errorf("PlanRelease: %v; want a refusal that names the map and says its rulebook is not held", err)
+	if _, refused := errors.AsType[*release.Refusal](err); !refused || !strings.Contains(err.Error(), "the release pinned for the rule map toward other-rules is the rulebook fixture-parent") {
+		t.Errorf("PlanRelease: %v; want a refusal that names the map and says which rulebook is held", err)
 	}
 }
 

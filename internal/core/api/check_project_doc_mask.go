@@ -137,6 +137,7 @@ func maskedDifferences(all []model.RuleDifference, say func(string) string) []mo
 		d.Kind = sayNoLogin(d.Kind)
 		d.Path, d.Reason, d.Owner = say(d.Path), say(d.Reason), say(d.Owner)
 		d.ApprovedBy, d.Until, d.Value = say(d.ApprovedBy), say(d.Until), say(d.Value)
+		d.Package, d.Lifted = say(d.Package), say(d.Lifted)
 	}
 	return out
 }

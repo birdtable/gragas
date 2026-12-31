@@ -126,7 +126,7 @@ func jobsNow(ctx context.Context, p port.Ports, root model.Root, rep BookReport,
 	if err != nil {
 		return nil, nil, err
 	}
-	w := proveWriting{p: p, ask: ProveAsk{Root: root}, rep: rep, served: served, checks: checks, stuck: map[string]string{}}
+	w := proveWriting{p: p, ask: ProveAsk{Root: root, Say: rep.say}, rep: rep, served: served, checks: checks, stuck: map[string]string{}}
 	jobs = w.byName(jobs)
 	if _, err := w.key(ctx, dir, refOf, jobs); err != nil {
 		return nil, nil, err

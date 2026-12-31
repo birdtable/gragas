@@ -109,7 +109,12 @@ func zodOf(t *testing.T, typ reflect.Type, indent string) string {
 	b.WriteString("z.strictObject({\n")
 	for _, f := range reflect.VisibleFields(typ) {
 		if !f.Anonymous {
-			fmt.Fprintf(&b, "%s  %s: %s,\n", indent, f.Tag.Get("json"), zodOf(t, f.Type, indent+"  "))
+			name, options, _ := strings.Cut(f.Tag.Get("json"), ",")
+			schema := zodOf(t, f.Type, indent+"  ")
+			if options == "omitempty" {
+				schema += ".exactOptional()"
+			}
+			fmt.Fprintf(&b, "%s  %s: %s,\n", indent, name, schema)
 		}
 	}
 	b.WriteString(indent + "})")

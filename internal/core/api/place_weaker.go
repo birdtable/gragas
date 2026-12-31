@@ -109,7 +109,9 @@ func (w weakerLines) comparing() *placedCheck {
 	}
 	// a config that is not read makes a row of check's, which the plan takes its
 	// reason from: check's rules count for nothing here
-	return &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in, modules: w.own.modules,
+	// a rule that waits is compared as the lock holds it, as it is built
+	waits := refilled(w.l.Records.Lock.WaitRows(), w.got.book, w.l.Pin.Places)
+	return &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in, modules: w.own.modules, in: projectBooked{waits: waits},
 		rulesOf: func(string) (int, []model.RuleID) { return 0, nil }}
 }
 

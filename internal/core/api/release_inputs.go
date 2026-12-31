@@ -22,7 +22,7 @@ import (
 func towardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book, cmp release.Compare) ([]release.Toward, error) {
 	var out []release.Toward
 	for _, m := range b.RuleMaps {
-		pin := mapPin(m)
+		pin := mapPin(m, rs.Say)
 		r, err := readSaid(ctx, p, rs, pin)
 		if err != nil {
 			return nil, planRefusal(err, pin, rs.Again)
@@ -40,7 +40,7 @@ func towardBooks(ctx context.Context, p port.Ports, rs Releases, b model.Book, c
 }
 
 // mapPin is the pin of the release the rule map m is made toward.
-func mapPin(m model.RuleMapDecl) pinned {
-	return pinned{role: "mapped rulebook", rulebook: m.Toward, version: m.Version, source: m.Source, hash: string(m.Fingerprint),
+func mapPin(m model.RuleMapDecl, say func(string) string) pinned {
+	return pinned{role: "mapped rulebook", rulebook: m.Toward, version: m.Version, source: m.Source, say: say, hash: string(m.Fingerprint),
 		field: release.RuleMapDir + "/" + m.Toward + ".json: fingerprint"}
 }

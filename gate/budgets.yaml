@@ -406,8 +406,8 @@ budgets:
   - {id: ci-try-empty, kind: task, unit: seconds, limit: 2700}
   # The night's measure of the store (long-runs.yml): it builds cmd/gragas's test and runs the one test that times it.
   - {id: ci-measure, kind: task, unit: seconds, limit: 1800}
-  # The night's time of the explorer's edit lint (long-runs.yml). The whole job of the first run on main took 142 s. Times
-  # 1.5 is under the floor of five minutes, so the limit is that floor and the three of setup:
+  # The night's time of the explorer's edit lint (long-runs.yml). The whole job of the first run on main, times 1.5, is
+  # under the floor of five minutes, so the limit is that floor and the three of setup:
   # https://github.com/birdtable/gragas/actions/runs/52905094698/job/163789049836
   - {id: ci-edit-lint, kind: task, unit: seconds, limit: 480}
   # The night's rows where the system refuses the compiler (long-runs.yml): each builds gragas or two packages'

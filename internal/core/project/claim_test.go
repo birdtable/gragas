@@ -57,7 +57,7 @@ func TestThePinRefusesAClaimsForm(t *testing.T) {
 		"by with no tool":              {by(`{"rule":"r"}`), "both tool and rule"},
 		"by with an empty rule":        {by(`{"tool":"o","rule":" "}`), "by.rule must be a string"},
 		"files that is no list":        {claimLine(`,"files":"a"`), "files must be a list"},
-		"an absolute file":             {claimLine(`,"files":["/etc/passwd"]`), "is not a file of the project"},
+		"an absolute file":             {claimLine(`,"files":["/outside/passwd"]`), "is not a file of the project"},
 		"a file that climbs":           {claimLine(`,"files":["a/../../x"]`), "is not a file of the project"},
 		"a file under .gragas":         {claimLine(`,"files":["a/.Gragas/pin.json"]`), "is under .gragas"},
 		"a file named twice":           {claimLine(`,"files":["a","a"]`), "twice"},
@@ -139,6 +139,29 @@ func TestAClaimIsHeldToTheProject(t *testing.T) {
 		if err == nil || !strings.HasPrefix(err.Error(), "p/pin.json:7: ") || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: want a refusal at line 7 saying %q, got %v", name, c.says, err)
 		}
+	}
+}
+
+// TestAClaimsFileIsHeldToItsSize: a claim may name a file of 1 MiB and none
+// larger.
+//
+// boundary: maxClaimFile
+func TestAClaimsFileIsHeldToItsSize(t *testing.T) {
+	t.Parallel()
+	const mebibyte = 1 << 20
+	w := porttest.NewWorld(t)
+	root := w.Seed("/claims", map[string]string{"most.yml": strings.Repeat("a", mebibyte), "more.yml": strings.Repeat("a", mebibyte+1)})
+	held := func(file string) error {
+		l := project.Loaded{Root: root, PinPath: "pin.json", Pin: model.Pin{Changes: []model.PinChange{
+			{Rule: "go.size.1", By: &model.ClaimBy{Tool: "other", Rule: "x"}, Files: []string{file}, Reason: "r", Line: 7},
+		}}}
+		return project.ClaimsHeld(w.Ports().Tree, l, nil)
+	}
+	if err := held("most.yml"); err != nil {
+		t.Errorf("a file of the most bytes: %v", err)
+	}
+	if err := held("more.yml"); err == nil || !strings.Contains(err.Error(), "at most 1 MiB") {
+		t.Errorf("a file of one byte more: %v", err)
 	}
 }
 

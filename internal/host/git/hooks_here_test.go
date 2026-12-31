@@ -49,3 +49,22 @@ func TestAHooksFolderIsReadForTheNamesAsked(t *testing.T) {
 		}
 	}
 }
+
+// A hook of exactly the most bytes read is read whole, and one byte more is
+// not.
+// boundary: maxHook
+func TestAHookIsReadUpToItsBound(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for name, size := range map[string]int{"at": maxHook, "past": maxHook + 1} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(strings.Repeat("x", size)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, has := readHook(filepath.Join(dir, "at")); !has || len(got.Bytes) != maxHook || got.Unread != "" {
+		t.Errorf("at the bound: %d bytes, %q, %v", len(got.Bytes), got.Unread, has)
+	}
+	if got, has := readHook(filepath.Join(dir, "past")); !has || got.Bytes != nil || got.Unread == "" {
+		t.Errorf("past the bound: %d bytes, %q, %v", len(got.Bytes), got.Unread, has)
+	}
+}

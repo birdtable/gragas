@@ -76,11 +76,8 @@ func openedAt(asked []model.LockAsked, rule model.RuleID, k model.PinChange) boo
 // was_words is not what rules say of its rule, and says which are left open by
 // a question. p reads the release's examples.
 func wordsChecks(p port.Ports, l project.Loaded, rules []model.Rule, mask func(string) string, out model.ProjectCheck) (model.ProjectCheck, error) {
-	var asked []model.LockAsked
-	if l.Records.Lock != nil {
-		asked = l.Records.Lock.Asked
-	}
-	examples, err := exampleDigests(p, projectExamples(l), rules, l.Pin.Changes)
+	asked := l.Records.Lock.AskedRows()
+	examples, err := exampleDigests(p, mask, projectExamples(l), rules, l.Pin.Changes)
 	if err != nil {
 		return out, err
 	}

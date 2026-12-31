@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:3c49fa96e26533953ee43fa23c41fe7c1c9c1e04059ed967cbd00b4683e818bb`
+Listing digest: `sha256:443576d236473b2f9ac4a2c860a640c3136da58cc4d46c227aeaf478bd976b15`
 
-Listing sum: `50d55adf1879a7363703a0562208d9e21eca6a145ce06c4c70b394c60d28f325`
+Listing sum: `dd34707fb6ad50d4c57e71752beb80fa215fcf89de2b10575531e686e45a4d58`
 
 ## internal/port
 
@@ -198,7 +198,7 @@ Listing sum: `50d55adf1879a7363703a0562208d9e21eca6a145ce06c4c70b394c60d28f325`
 - `Steps.CachesLeft` (method) **internal**: `func() (int, error)` - CachesLeft answers how many folders SweepCaches would remove now (each an absolute folder below the tools cache), by the same rule and judgement, and writes nothing: the count a clear's plan shows.
 - `Steps.ClaimProgram` (method) **internal**: `func(ctx context.Context, root model.Root, name string) (model.Found, error)` - ClaimProgram finds the program a claim's command names, a plain file name, by the pinned search of the PATH and the trust walk that a tool's program is found by, and starts nothing.
 - `Steps.SweepCaches` (method) **internal**: `func() (int, error)` - SweepCaches removes every folder the runner keeps a grant's caches in from one step to the next (each an absolute folder below the tools cache), and all each holds, a folder a program left read-only among them, and answers how many folders it removed.
-- `Steps.TryCommand` (method) **internal**: `func(ctx context.Context, c model.TryCommand) (model.Output, error)` - TryCommand runs a claim's command in its scratch folder, at the sandboxed level or not at all.
+- `Steps.TryCommand` (method) **internal**: `func(ctx context.Context, c model.TryCommand) (model.Output, error)` - TryCommand runs a claim's command in its scratch folder, at the sandboxed level or not at all, and answers its output in bytes; a command that prints nothing is not an error.
 - `Store` (type) **internal**: `interface{}` - Store makes a store the core asks questions of from table values and the bytes of files, both handed over by the caller: the port reads no folder, takes no path and holds no table, view or rule of the product.
 - `Store.Load` (method) **internal**: `func(ctx context.Context, tables []ddl.Table, checks []TableCheck, definitions []Definition, files []model.StoreFile) (Rulebook, error)` - Load makes the store from tables, the ddl values the contract context declares, checks, the rules over them that a table cannot hold, definitions, the named SELECTs kept over them, and files, the bytes of the files the Tree adapter listed and judged.
 - `TOML` (type) **internal**: `interface{}` - TOML reads a TOML document into maps and lists of the plain kinds (map[string]any, []any, string, bool, int64, float64): the one reader of the config checker, for the secrets scanner's config file.
@@ -242,7 +242,7 @@ Listing sum: `50d55adf1879a7363703a0562208d9e21eca6a145ce06c4c70b394c60d28f325`
 
 ## internal/model
 
-1165 exported names.
+1168 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -792,6 +792,9 @@ Listing sum: `50d55adf1879a7363703a0562208d9e21eca6a145ce06c4c70b394c60d28f325`
 - `LockRecord.AskedRows` (method) **internal**: `func() []LockAsked` - AskedRows are the open questions about a value, as the lock lists them, or none when there is no lock.
 - `LockRecord.First` (method) **internal**: `func() LockRulebook` - First is the release of the pin's first entry, or a zero one when the lock holds none.
 - `LockRecord.Head` (method) **internal**: `func() *LockRulebook` - Head is First to be written to: a lock with no release is given one.
+- `LockRecord.LockedBooks` (method) **internal**: `func() []LockRulebook` - LockedBooks are the releases the lock holds, or none when there is no lock.
+- `LockRecord.NoRelease` (method) **internal**: `func() bool` - NoRelease is whether there is a lock and it holds no release.
+- `LockRecord.OfEntry` (method) **internal**: `func(i int, release string) *LockRecord` - OfEntry is the lock as the pin's entry i, of the rulebook release, reads it: with that release alone, or none where the lock does not hold it.
 - `LockRecord.PlacedFiles` (method) **internal**: `func() []LockFile` - PlacedFiles are the files gragas placed, as the lock lists them, or none when there is no lock.
 - `LockRecord.ReleaseFingerprint` (method) **internal**: `func() string` - ReleaseFingerprint is the fingerprint the lock holds its release to, or "" when there is no lock.
 - `LockRecord.ReleaseVersion` (method) **internal**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
@@ -2912,3 +2915,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b82e5321a3ef7a4e4d1a2012cbb88c681cbfa482eeadb4b8bf1d56094cadc2e7` The join of the required fields of a line with a rulebook preferred over another: model.Pin holds both Require and Prefer, and model.PinChange holds what it was chosen over.
 - step `893313cb22a8dc18bab0396ec914c934dff4d335bb18ab77ba7636732c9a7066` gragas check says when git does not start a project's own hook in a clone: model gains HooksHere, HookThere and GateHooksNotRun, last in ProjectKinds, and core/project gains LefthookHolding. Internal.
 - step `69d4db2863f800ca7da4fded2bcffd98b4d3ee61e8789dbd5080de001bdac708` The pieces of this change joined: where two of them change one exported line, their own steps do not add up to the listing, and this one makes up the difference. All in internal packages.
+- step `8c5f15a09e33a99e8e7ad11f09e2a71802956575814aa40ae47e51c0d7315a33` model.LockRecord says what it holds where it may be nil: LockedBooks, NoRelease and OfEntry. The contracts of the claim methods of the ports say more. Internal.

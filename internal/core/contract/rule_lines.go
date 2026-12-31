@@ -60,7 +60,7 @@ func FillRuleLines() []string {
 	)
 	list := func(column string) string { return listed + column + ofRules }
 	return []string{
-		`INSERT INTO rules (rule_id, statement, strength, status, origin, replaced_by_rule_id, review_by, zero_by, files, "from", level)
+		`INSERT INTO rules (rule_id, statement, strength, status, origin, replaced_by_rule_id, review_by, zero_by, files, from_rulebook, level)
 SELECT id, statement,
   CASE WHEN bindings IS NULL THEN coalesce(strength, 'should') ELSE strength END,
   CASE WHEN bindings IS NULL THEN coalesce(status, 'proposed') ELSE status END,

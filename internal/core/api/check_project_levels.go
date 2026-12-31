@@ -59,10 +59,7 @@ func (r *projectRead) levelsSaid(ctx context.Context, book model.Book, named map
 // is by the lines of level and those of the lock's waiting rules, as a build
 // has them, and by which line.
 func levelsSaid(l project.Loaded, book model.Book, day string, named map[model.RuleID]bool, say func(string) string) []string {
-	var waits []model.LockWait
-	if l.Records.Lock != nil {
-		waits = l.Records.Lock.Waits
-	}
+	waits := l.Records.Lock.WaitRows()
 	levels := project.WaitingLevels(l.Levels(), waits, day)
 	var out []string
 	for _, rule := range book.Rules {

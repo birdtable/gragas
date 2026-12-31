@@ -106,12 +106,49 @@ func TestTheJoinRecordsARowTwoRulebooksKeyAlikeAndSayApart(t *testing.T) {
 	}
 }
 
+// TestTheJoinedBaseIsTheFirstRulebooks: the joined row has the base and the
+// layers below it of the first rulebook, or none where the first has none, and
+// a later rulebook's are in row_rulebooks with its row.
+//
+// Risk: the tables of one rulebook's base hold another's layers, or a later
+// rulebook's base is dropped with no word of it.
+func TestTheJoinedBaseIsTheFirstRulebooks(t *testing.T) {
+	t.Parallel()
+	const later = `"base":{"name":"under-y"},"bases":[{"name":"below-y"}]`
+	for name, first := range map[string]string{
+		"the first has a base":  `,"base":{"name":"under-x"},"bases":[{"name":"below-x"}]`,
+		"the first has no base": "",
+	} {
+		files, err := joinTables([]namedTables{
+			tablesOf("x", map[string][]string{"rulebook_file": {`{"name":"x"` + first + `}`}}),
+			tablesOf("y", map[string][]string{"rulebook_file": {`{"name":"y",` + later + `}`}}),
+		}, nil)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		got := map[string]string{}
+		for _, f := range files {
+			got[f.Name] = string(f.Data)
+		}
+		own := got["rulebook_file.jsonl"]
+		if strings.Contains(own, "under-y") || strings.Contains(own, "below-y") {
+			t.Errorf("%s: the joined row has the later rulebook's base:\n%s", name, own)
+		}
+		if has := first != ""; strings.Contains(own, "under-x") != has || strings.Contains(own, "below-x") != has {
+			t.Errorf("%s: the joined row is not the first rulebook's:\n%s", name, own)
+		}
+		if said := got[rowRulebooksTable+".jsonl"]; !strings.Contains(said, "under-y") || !strings.Contains(said, "below-y") {
+			t.Errorf("%s: row_rulebooks lacks the later rulebook's base:\n%s", name, said)
+		}
+	}
+}
+
 // TestTheJoinedTablesOfSeveralAreHeldToNoRulebooksChecks: a project on one
 // rulebook loads its tables under a rulebook's checks, one on several under
 // none.
 //
-// Risk: two rulebooks that each extend one are refused at every load, as one
-// rulebook that extends two.
+// Risk: two rulebooks that each build on a base are refused at every load, as
+// one rulebook with two.
 func TestTheJoinedTablesOfSeveralAreHeldToNoRulebooksChecks(t *testing.T) {
 	t.Parallel()
 	if got := checksOf(project.Loaded{}); len(got) == 0 {

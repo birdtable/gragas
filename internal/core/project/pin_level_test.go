@@ -41,7 +41,7 @@ func TestThePinSaysHowLoud(t *testing.T) {
 		"an empty level":    {`[]`, "at least one object"},
 		"no object":         {`["all"]`, "must be an object"},
 		"no is":             {`[{"for":"all"}]`, "no is member"},
-		"an unknown member": {`[{"for":"all","is":"warn","owner":"o"}]`, "owner"},
+		"an unknown member": {`[{"for":"all","is":"warn","who":"o"}]`, "who is not"},
 		"a word of none":    {`[{"for":"all","is":"off"}]`, "report, warn or error"},
 		"a for of none":     {`[{"for":"tag:go","is":"warn"}]`, "all, new, book:<name>, subject:<name> or rule:<id>"},
 		"a for of no name":  {`[{"for":"rule:","is":"warn"}]`, "all, new, book:<name>, subject:<name> or rule:<id>"},

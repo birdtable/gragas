@@ -233,21 +233,17 @@ func bookFiles(t *testing.T, dir string) []model.StoreFile {
 	return files
 }
 
-// same compares the page's lists with the release's: which rules are held, which
-// are imported, and each entry a binding that is on names, traced or not.
+// same compares the page's lists with the release's: which rules are held and each entry a binding that is on names, traced or not.
 func (p coveragePage) same(t *testing.T, b coverageLists) {
 	t.Helper()
-	var held, imported, wantImported, entries, wantEntries []string
+	var held, entries, wantEntries []string
 	for _, r := range p.Held {
 		held = append(held, r.ID)
 	}
-	for _, r := range p.Imported {
-		imported = append(imported, r.ID)
-	}
-	for _, r := range b.Rules {
-		if r.Origin == "imported" {
-			wantImported = append(wantImported, r.ID)
-		}
+	// a rulebook's own folder holds no rule of a layer below, whatever a rule's
+	// origin: a release over a base writes those
+	if len(p.Imported) != 0 {
+		t.Errorf("rules-imported = %v, want none", p.Imported)
 	}
 	for _, e := range p.Entries {
 		entries = append(entries, fmt.Sprintf("%s/%s %s %t", e.Tool, e.Entry, e.ID, e.Traced))
@@ -260,7 +256,6 @@ func (p coveragePage) same(t *testing.T, b coverageLists) {
 	}
 	for name, pair := range map[string][2][]string{
 		"rules-held":       {held, b.Held},
-		"rules-imported":   {imported, wantImported},
 		"coverage-entries": {entries, wantEntries},
 	} {
 		got, want := slices.Sorted(slices.Values(pair[0])), slices.Compact(slices.Sorted(slices.Values(pair[1])))

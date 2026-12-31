@@ -145,6 +145,13 @@ CREATE TABLE IF NOT EXISTS project_holds (
   body TEXT NOT NULL,
   PRIMARY KEY (project)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS row_rulebooks (
+  table_name TEXT NOT NULL CHECK (table_name <> ''),
+  row_id TEXT NOT NULL CHECK (row_id <> ''),
+  rulebook TEXT NOT NULL CHECK (rulebook <> ''),
+  content TEXT,
+  PRIMARY KEY (table_name, row_id, rulebook)
+) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id TEXT NOT NULL,
   definition TEXT CHECK (definition <> ''),
@@ -193,7 +200,7 @@ CREATE TABLE IF NOT EXISTS rulebook (
   rule_file_dimensions TEXT NOT NULL,
   contract INTEGER NOT NULL CHECK (contract >= 1),
   language TEXT NOT NULL CHECK (language <> ''),
-  kind TEXT NOT NULL CHECK (kind IN ('base', 'overlay', 'companion', 'fork', 'archived')),
+  kind TEXT NOT NULL CHECK (kind IN ('base', 'companion', 'fork', 'archived')),
   name TEXT NOT NULL CHECK (name <> ''),
   version TEXT NOT NULL CHECK (version <> ''),
   min_engine TEXT CHECK (min_engine <> ''),
@@ -219,19 +226,19 @@ CREATE TABLE IF NOT EXISTS rulebook (
   licence_presets TEXT CHECK (licence_presets <> ''),
   PRIMARY KEY (only_row)
 ) STRICT;
-CREATE TABLE IF NOT EXISTS rulebook_extends (
+CREATE TABLE IF NOT EXISTS rulebook_base (
+  only_row INTEGER NOT NULL DEFAULT 1 CHECK (only_row = 1),
   other_rulebook TEXT NOT NULL CHECK (other_rulebook <> ''),
   version TEXT NOT NULL CHECK (version <> ''),
   source TEXT CHECK (source <> ''),
-  content_hash TEXT NOT NULL CHECK (content_hash <> ''),
-  PRIMARY KEY (other_rulebook)
+  fingerprint TEXT CHECK (fingerprint <> ''),
+  publishers TEXT NOT NULL,
+  PRIMARY KEY (only_row)
 ) STRICT;
-CREATE TABLE IF NOT EXISTS rulebook_imports (
+CREATE TABLE IF NOT EXISTS rulebook_bases (
   other_rulebook TEXT NOT NULL CHECK (other_rulebook <> ''),
   version TEXT NOT NULL CHECK (version <> ''),
-  source TEXT CHECK (source <> ''),
-  content_hash TEXT NOT NULL CHECK (content_hash <> ''),
-  takes TEXT NOT NULL,
+  fingerprint TEXT NOT NULL CHECK (fingerprint <> ''),
   PRIMARY KEY (other_rulebook)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS rulebook_owners (
@@ -249,6 +256,8 @@ CREATE TABLE IF NOT EXISTS rules (
   review_by TEXT CHECK (review_by <> ''),
   zero_by TEXT CHECK (zero_by <> ''),
   files TEXT,
+  from_rulebook TEXT CHECK (from_rulebook <> ''),
+  level TEXT CHECK (level IN ('error', 'warn', 'report')),
   PRIMARY KEY (rule_id),
   FOREIGN KEY (replaced_by_rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;

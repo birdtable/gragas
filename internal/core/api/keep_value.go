@@ -71,7 +71,7 @@ func (w weakerLines) valueMoved(rule model.RuleID, tool, key, ours string) bool 
 			return true
 		}
 	}
-	return w.l.Records.Lock != nil && slices.ContainsFunc(w.l.Records.Lock.Waits, func(r model.LockWait) bool {
+	return slices.ContainsFunc(w.l.Records.Lock.WaitRows(), func(r model.LockWait) bool {
 		return r.Rule == rule && r.Tool == tool && r.Held != nil && hides(r.Key, r.Held.Value)
 	})
 }

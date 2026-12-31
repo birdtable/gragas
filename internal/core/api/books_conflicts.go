@@ -55,6 +55,29 @@ func booksAgree(ctx context.Context, p port.Ports, l project.Loaded, day string,
 	return bookWith(book, met.Rules, done), done, stale, nil
 }
 
+// setTwoWays is whether two rulebooks of book set a setting two ways, among all
+// its rules: no line of a pin is read.
+func setTwoWays(ctx context.Context, p port.Ports, root model.Root, book model.Book) (bool, error) {
+	shared := keysOfTwoBooks(book)
+	if len(shared.Rules) == 0 {
+		return false, nil
+	}
+	books := make(map[model.RuleID][]string, len(shared.Rules))
+	for _, r := range shared.Rules {
+		books[r.ID] = r.Books
+	}
+	rk := newRankers(p.Plugins, root).reading(book.Identity)
+	rank := rk.of(ctx)
+	two := slices.ContainsFunc(link.Conflicts(rk.told(ctx, shared), rank), func(c model.Conflict) bool {
+		return len(sidesOf(c, books)) > 1
+	})
+	closed := rk.close()
+	if _, unserved := errors.AsType[*UnservedTools](closed); closed != nil && !unserved {
+		return false, closed
+	}
+	return two, nil
+}
+
 // overLines are the pin's lines of change that answer two rulebooks.
 func overLines(pinPath string, pin model.Pin, book model.Book, day string) ([]project.Changed, error) {
 	changes, err := changesOf(pinPath, pin, book, day)

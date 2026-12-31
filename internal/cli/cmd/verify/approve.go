@@ -40,7 +40,7 @@ of what would be shown, no digest is given.
 			return s.Exit(runApprove(c, s, model.Digest(digest)))
 		},
 	}
-	c.Flags().StringVar(&digest, "digest", "", "The digest of the command shown, which --apply records")
+	c.Flags().StringVar(&digest, "digest", "", kit.DigestUsage)
 	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
 	return c
 }

@@ -18,9 +18,10 @@ const (
 	mapTwo     = `{"left":"go.errors.2","mark":"none","reason":"the successor has none"}`
 )
 
-// mapOf is a rule map toward the stand-in with rows.
-func mapOf(rows ...string) string {
-	return `{"format":3,"toward":"fixture-parent","rows":[` + strings.Join(rows, ",") + "]}\n"
+// mapOf is a rule map toward the stand-in's release with rows.
+func mapOf(t *testing.T, rows ...string) string {
+	t.Helper()
+	return `{"format":3,"toward":"fixture-parent","version":"0.9.0","source":"` + fixtureParent + `","fingerprint":"` + standInHash(t) + `","rows":[` + strings.Join(rows, ",") + "]}\n"
 }
 
 // archiveWorld is the overlay house with two active rules and the files of
@@ -37,6 +38,8 @@ func archiveWorld(t *testing.T, extra map[string]string) (*porttest.World, model
 			b.Rules[i].Status = model.Active
 		}
 	})
+	// the map names where its release is fetched from
+	w.SeedRelease(fixtureParent, parentTag, tag)
 	w.SeedSchemas("v3/rulemap.schema.json")
 	return w, root
 }
@@ -63,7 +66,7 @@ func planArchive(t *testing.T, w *porttest.World, a model.ChangeAsk) *coreapi.Ch
 // archived is a world whose rulebook house was archived by an apply.
 func archived(t *testing.T) (*porttest.World, model.Root) {
 	t.Helper()
-	w, root := archiveWorld(t, map[string]string{archiveMap: mapOf(mapOne, mapTwo)})
+	w, root := archiveWorld(t, map[string]string{archiveMap: mapOf(t, mapOne, mapTwo)})
 	c := planArchive(t, w, changeAsk(root, "gragas archive"))
 	c.Confirm("house")
 	if out := c.Apply(t.Context(), ""); out.Word != model.Done || out.Nothing {
@@ -80,7 +83,7 @@ func archived(t *testing.T) (*porttest.World, model.Root) {
 func TestAnArchiveWritesTheListAndOneHistoryLine(t *testing.T) {
 	t.Parallel()
 	const held = `{"format":1,"withdrawn":[{"release":"0.9.0","reason":"a rule that refuses good code","date":"2026-11-01"}]}`
-	w, root := archiveWorld(t, map[string]string{archiveMap: mapOf(mapOne, mapTwo), "withdrawn.json": held})
+	w, root := archiveWorld(t, map[string]string{archiveMap: mapOf(t, mapOne, mapTwo), "withdrawn.json": held})
 	c := planArchive(t, w, changeAsk(root, "gragas archive"))
 	shown, ok := c.Preview(t.Context())
 	if !ok || len(shown.Plan.Sections) != 4 || !strings.Contains(shown.Plan.Sections[0].Lines[0], "archived on 2026-11-08 with the successor fixture-parent") {
@@ -151,23 +154,23 @@ func TestAnArchiveIsRefusedWhereItsMapDoesNotCarryEachActiveRule(t *testing.T) {
 		"no successor": {" ", nil, model.Usage, []string{"names the rulebook that takes this one's place"}},
 		"itself":       {"house", nil, model.Refused, []string{"not its own successor"}},
 		"no map":       {"fixture-parent", nil, model.Refused, []string{archiveMap + " is not there"}},
-		"a rule missing": {"fixture-parent", map[string]string{archiveMap: mapOf(mapOne)}, model.Refused,
+		"a rule missing": {"fixture-parent", map[string]string{archiveMap: mapOf(t, mapOne)}, model.Refused,
 			[]string{archiveMap + " has no row", "go.errors.2"}},
-		"no rows": {"fixture-parent", map[string]string{archiveMap: mapOf()}, model.Refused,
+		"no rows": {"fixture-parent", map[string]string{archiveMap: mapOf(t)}, model.Refused,
 			[]string{archiveMap + " has no row", "go.errors.1; go.errors.2"}},
-		"to a retired rule": {"fixture-parent", map[string]string{archiveMap: mapOf(strings.Replace(mapOne, "std.errors.1", "std.errors.5", 1), mapTwo)}, model.Refused,
+		"to a retired rule": {"fixture-parent", map[string]string{archiveMap: mapOf(t, strings.Replace(mapOne, "std.errors.1", "std.errors.5", 1), mapTwo)}, model.Refused,
 			[]string{archiveMap + " leads nowhere", "go.errors.1", "std.errors.5"}},
-		"to no rule": {"fixture-parent", map[string]string{archiveMap: mapOf(strings.Replace(mapOne, "std.errors.1", "std.errors.99", 1), mapTwo)}, model.Refused,
+		"to no rule": {"fixture-parent", map[string]string{archiveMap: mapOf(t, strings.Replace(mapOne, "std.errors.1", "std.errors.99", 1), mapTwo)}, model.Refused,
 			[]string{archiveMap + " leads nowhere", "std.errors.99"}},
-		"none with an arrival": {"fixture-parent", map[string]string{archiveMap: mapOf(mapOne, strings.Replace(mapTwo, `"mark"`, `"arrived":"std.errors.2","mark"`, 1))}, model.Refused,
+		"none with an arrival": {"fixture-parent", map[string]string{archiveMap: mapOf(t, mapOne, strings.Replace(mapTwo, `"mark"`, `"arrived":"std.errors.2","mark"`, 1))}, model.Refused,
 			[]string{"is faulty", "go.errors.2 is marked none"}},
-		"a map under another name": {"fixture-parent", map[string]string{"rulemap/other-rules.json": mapOf(mapOne, mapTwo)}, model.Refused,
+		"a map under another name": {"fixture-parent", map[string]string{"rulemap/other-rules.json": mapOf(t, mapOne, mapTwo)}, model.Refused,
 			[]string{"is faulty", "rulemap/other-rules.json"}},
-		"not pinned": {"other-rules", map[string]string{"rulemap/other-rules.json": strings.Replace(mapOf(mapOne, mapTwo), "fixture-parent", "other-rules", 1)}, model.Refused,
-			[]string{"other-rules", "pins no parent or import of that name"}},
-		"a list at the old name": {"fixture-parent", map[string]string{archiveMap: mapOf(mapOne, mapTwo), "withdrawn.yaml": "format: 1\nwithdrawn: []\n"}, model.Refused,
+		"not pinned": {"other-rules", map[string]string{"rulemap/other-rules.json": strings.Replace(mapOf(t, mapOne, mapTwo), "fixture-parent", "other-rules", 1)}, model.Refused,
+			[]string{"toward other-rules is the rulebook fixture-parent"}},
+		"a list at the old name": {"fixture-parent", map[string]string{archiveMap: mapOf(t, mapOne, mapTwo), "withdrawn.yaml": "format: 1\nwithdrawn: []\n"}, model.Refused,
 			[]string{"withdrawn.yaml is not read"}},
-		"a broken list": {"fixture-parent", map[string]string{archiveMap: mapOf(mapOne, mapTwo), "withdrawn.json": `{"format":1,"withdrawn":{}}`}, model.Refused,
+		"a broken list": {"fixture-parent", map[string]string{archiveMap: mapOf(t, mapOne, mapTwo), "withdrawn.json": `{"format":1,"withdrawn":{}}`}, model.Refused,
 			[]string{"withdrawn.json"}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -195,7 +198,7 @@ func TestAnArchiveIsRefusedWhereItsMapDoesNotCarryEachActiveRule(t *testing.T) {
 // successor's error dropped in mapHolds.
 func TestAnArchiveWhoseSuccessorIsNotCachedIsNotReady(t *testing.T) {
 	t.Parallel()
-	w, root := archiveWorld(t, map[string]string{archiveMap: mapOf(mapOne, mapTwo)})
+	w, root := archiveWorld(t, map[string]string{archiveMap: mapOf(t, mapOne, mapTwo)})
 	rs := releaseAsk(w)
 	rs.Fetch, rs.Again = false, "gragas archive fixture-parent --apply"
 	_, ref, err := coreapi.Archive(t.Context(), w.Ports(), rs, changeAsk(root, "gragas archive"), model.ArchiveRulebook{Successor: "fixture-parent"})
@@ -224,7 +227,7 @@ func TestAnArchiveHidesAListedName(t *testing.T) {
 	}
 	of := func(t *testing.T, list string) *coreapi.Change {
 		t.Helper()
-		c, ref := under(t, list, mapOf(mapOne, mapTwo))
+		c, ref := under(t, list, mapOf(t, mapOne, mapTwo))
 		if ref != nil {
 			t.Fatalf("Archive refused: %v", ref.Observed())
 		}
@@ -273,16 +276,16 @@ func TestARefusedArchiveHidesAListedName(t *testing.T) {
 		files     map[string]string
 	}{
 		"no map":         {"fixture-parent", nil},
-		"a rule missing": {"fixture-parent", map[string]string{archiveMap: mapOf(mapOne)}},
-		"a retired rule": {"fixture-parent", map[string]string{archiveMap: mapOf(strings.Replace(mapOne, "std.errors.1", "std.errors.5", 1), mapTwo)}},
-		"not pinned":     {"other-rules", map[string]string{"rulemap/other-rules.json": strings.Replace(mapOf(mapOne, mapTwo), "fixture-parent", "other-rules", 1)}},
+		"a rule missing": {"fixture-parent", map[string]string{archiveMap: mapOf(t, mapOne)}},
+		"a retired rule": {"fixture-parent", map[string]string{archiveMap: mapOf(t, strings.Replace(mapOne, "std.errors.1", "std.errors.5", 1), mapTwo)}},
+		"not pinned":     {"other-rules", map[string]string{"rulemap/other-rules.json": strings.Replace(mapOf(t, mapOne, mapTwo), "fixture-parent", "other-rules", 1)}},
 	} {
 		ref, err := under(t, c.files, c.successor, true)
 		if err != nil || ref == nil || !strings.Contains(ref.Observed(), "<name>") || strings.Contains(ref.Observed()+ref.Hint(), c.successor) {
 			t.Errorf("%s: refusal = %+v, %v; want the successor hidden in it and in its hint", name, ref, err)
 		}
 	}
-	_, err := under(t, map[string]string{archiveMap: mapOf(mapOne, mapTwo)}, "fixture-parent", false)
+	_, err := under(t, map[string]string{archiveMap: mapOf(t, mapOne, mapTwo)}, "fixture-parent", false)
 	if err == nil || strings.Contains(err.Error(), "fixture-parent") || coreapi.NextOf(err, "") != "gragas archive --help" {
 		t.Errorf("not cached: %v, next %q; want the successor hidden, and the help to run", err, coreapi.NextOf(err, ""))
 	}

@@ -34,7 +34,7 @@ func TestVerifyOfAClaimRunsNothingUnapprovedAndNothingUnboxed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	testenv.Build("./internal/host/tool/testdata/standin/prog").Install(t, tools, "ktlint")
+	program := testenv.Build("./internal/host/tool/testdata/standin/prog").Install(t, tools, "ktlint")
 	env["PATH"] = tools + string(os.PathListSeparator) + env["PATH"]
 	before := filesBelow(t, dir)
 
@@ -42,7 +42,7 @@ func TestVerifyOfAClaimRunsNothingUnapprovedAndNothingUnboxed(t *testing.T) {
 	root := rootName(t, dir)
 	// a path is shown with slashes on every system, and a program with its suffix
 	named := strings.NewReplacer(root, "<project>", filepath.ToSlash(root), "<project>", dir, "<project>", filepath.ToSlash(dir), "<project>",
-		tools, "<tools>", filepath.ToSlash(tools), "<tools>", "ktlint.exe", "ktlint")
+		tools, "<tools>", filepath.ToSlash(tools), "<tools>", filepath.Base(program), "ktlint")
 	golden := func(name string, r result, args ...string) {
 		t.Helper()
 		const masked = "command-sha256:<digest>"

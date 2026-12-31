@@ -6,6 +6,7 @@ package project
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -56,6 +57,88 @@ func ParseBaseLines(names port.FileNames, file string, data []byte) (BaseLines, 
 		return out, err
 	}
 	return out, r.ofAProject(out)
+}
+
+// BaseNamed is the name of the rulebook.json data, at file, and the base it
+// names, nil where it has no key base. Each key is taken as written, as the
+// store takes it: a key in another letter case is another key. A base that is
+// there is read whole or is an error that names the key.
+func BaseNamed(names port.FileNames, file string, data []byte) (string, *model.Base, error) {
+	r := pinReader{file: file, names: names, data: data}
+	top, err := r.object(data)
+	if err != nil {
+		return "", nil, err
+	}
+	name := top.Str("name")
+	raw, has := top.Get("base")
+	if !has {
+		return name, nil, nil
+	}
+	refuse := func(format string, args ...any) (string, *model.Base, error) {
+		return "", nil, r.refuse(top.KeyLine("base"), format, args...)
+	}
+	if v, ok := top.Get("name"); ok {
+		if _, text := v.(string); !text {
+			return refuse("name is not text")
+		}
+	}
+	m, ok := raw.(*ordered.Map)
+	if !ok {
+		return refuse("base is not an object")
+	}
+	base, fault := baseMembers(m)
+	if fault != "" {
+		return refuse("%s", fault)
+	}
+	return name, base, nil
+}
+
+// baseMembers is the base m holds, or what keeps it from being read whole. take
+// is read as a line, by ParseBaseLines.
+func baseMembers(m *ordered.Map) (*model.Base, string) {
+	base := &model.Base{}
+	texts := map[string]func(string){
+		"name":        func(s string) { base.Name = s },
+		"version":     func(s string) { base.Version = s },
+		"source":      func(s string) { base.Source = s },
+		"fingerprint": func(s string) { base.Fingerprint = model.Digest(s) },
+	}
+	for _, key := range m.Keys() {
+		v, _ := m.Get(key)
+		switch set := texts[key]; {
+		case set != nil:
+			s, text := v.(string)
+			if !text {
+				return nil, "base." + key + " is not text"
+			}
+			set(s)
+		case key == "publishers":
+			var listed bool
+			if base.Publishers, listed = textList(v); !listed {
+				return nil, "base.publishers is not a list of text"
+			}
+		case key != "take":
+			return nil, fmt.Sprintf("base holds name, version, source, fingerprint, publishers and take, and no %q", key)
+		}
+	}
+	return base, ""
+}
+
+// textList is v as a list of text, and whether it is one.
+func textList(v any) ([]string, bool) {
+	list, ok := v.([]any)
+	if !ok {
+		return nil, false
+	}
+	var out []string
+	for _, one := range list {
+		s, text := one.(string)
+		if !text {
+			return nil, false
+		}
+		out = append(out, s)
+	}
+	return out, true
 }
 
 // ofAProject refuses the first line that says what only a project's line can.

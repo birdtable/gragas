@@ -1,0 +1,9 @@
+$ gragas upgrade --prefer demo --choose demo
+--- exit 2
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  usage      --choose "demo" is not <rulebook>:<rule>, with :<reason> after it
+  where the value is looser
+    gragas help upgrade
+--- stderr

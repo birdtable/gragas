@@ -156,11 +156,8 @@ type pinnedRelease struct {
 // held, and no table of it is read.
 func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pinnedRelease, error) {
 	pin.say = rs.Say
-	if !versionText(pin.version) {
-		return pinnedRelease{}, &ParentError{Msg: fmt.Sprintf("%s pins the %s %s at %q, which is not a version; gragas validate lists it", format.RulebookFile, pin.role, pin.rulebook, pin.version)}
-	}
-	if rs.Cache == "" {
-		return pinnedRelease{}, pin.notFetched("no cache folder is set, so no release is read or fetched", rs.Again, nil)
+	if err := pin.unasked(rs); err != nil {
+		return pinnedRelease{}, err
 	}
 	want := pin.want()
 	// A pin whose content hash is empty or in no form is refused, as Fetch
@@ -170,6 +167,12 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	// cache does not hold, or that no git can read, so validate and check
 	// keep their plain notice for it (foreignOf).
 	refused := pin.formRefused(rs.Again)
+	// A pin that is to say its fingerprint and has none is fetched unheld,
+	// and refused with what was fetched.
+	unheld := pin.sayHash && pin.hash == "" && rs.Fetch
+	if unheld {
+		want.NeedHash, refused = false, nil
+	}
 	if refused != nil && rs.Fetch {
 		return pinnedRelease{}, refused
 	}
@@ -183,6 +186,9 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 		got, err = release.Fetch(ctx, port.Readers{Medium: medium, Remote: p.Remote}, p.Tree, rs.Cache, want, nil)
 	} else {
 		got, err = release.Held(ctx, medium, p.Remote, p.Tree, rs.Cache, want)
+	}
+	if unheld {
+		return pinnedRelease{}, pin.unwritten(got, err, rs.Again, want.Source)
 	}
 	if refused != nil {
 		_, noGit := errors.AsType[*release.NotReady](err)
@@ -214,6 +220,18 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 		return pinnedRelease{}, pin.unread(err, rs.Again)
 	}
 	return pinnedRelease{releaseContent: content, pin: pin, source: want.Source, fresh: got.Fresh, held: got, moved: got.Moved}, nil
+}
+
+// unasked is why no release is read for pin: its version is none, or no
+// cache is set; nil when one may be.
+func (pin pinned) unasked(rs Releases) error {
+	if !versionText(pin.version) {
+		return &ParentError{Msg: fmt.Sprintf("%s pins the %s %s at %q, which is not a version; gragas validate lists it", format.RulebookFile, pin.role, pin.rulebook, pin.version)}
+	}
+	if rs.Cache == "" {
+		return pin.notFetched("no cache folder is set, so no release is read or fetched", rs.Again, nil)
+	}
+	return nil
 }
 
 // heldCopy is the release pin names as the cache holds it, by a fill of this

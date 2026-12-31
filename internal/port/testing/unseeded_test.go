@@ -288,6 +288,12 @@ func unseededTable() []unseededCase {
 			}
 			return errAnswered
 		}},
+		{method: "Trust.Commands", answers: errAnswered, call: func(ctx context.Context, p port.Ports) error {
+			return noYes(p.Trust.Commands().Approved(ctx, model.CommandPrefix+standin))
+		}},
+		{method: "Trust.Proofs", answers: errAnswered, call: func(ctx context.Context, p port.Ports) error {
+			return noYes(p.Trust.Proofs().Approved(ctx, model.CommandPrefix+standin))
+		}},
 		{method: "Trust.Revoke", answers: errAnswered, call: func(ctx context.Context, p port.Ports) error {
 			if err := p.Trust.Revoke(ctx, standin); err != nil {
 				return err
@@ -337,6 +343,15 @@ func unseededTable() []unseededCase {
 				Scratch: model.Scratch{Dir: "/x/scratch", Level: model.Isolated, Seconds: 60}})
 			return err
 		}},
+		// A program and a command nobody seeded are not there.
+		{method: "Steps.ClaimProgram", answers: fs.ErrNotExist, call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.Steps.ClaimProgram(ctx, root, "standin")
+			return err
+		}},
+		{method: "Steps.TryCommand", answers: fs.ErrNotExist, call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.Steps.TryCommand(ctx, model.TryCommand{Name: "standin"})
+			return err
+		}},
 		// A runner that kept no cache has none to count or remove.
 		{method: "Steps.SweepCaches", answers: errAnswered, call: func(_ context.Context, p port.Ports) error {
 			if _, err := p.Steps.SweepCaches(); err != nil {
@@ -355,6 +370,20 @@ func unseededTable() []unseededCase {
 			_, err := p.Bundles.Read(ctx, "/x", model.PluginRef{Name: "standin", Version: "1.0.0"})
 			return err
 		}},
+	}
+}
+
+// noYes is errAnswered for a record that says no with no error, the answer of
+// one nothing was recorded in; any other answer is errWrongAnswer, or the
+// record's own error.
+func noYes(ok bool, err error) error {
+	switch {
+	case err != nil:
+		return err
+	case ok:
+		return errWrongAnswer
+	default:
+		return errAnswered
 	}
 }
 

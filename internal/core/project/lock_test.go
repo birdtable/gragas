@@ -612,9 +612,10 @@ func TestALockHoldsAReleaseOfEachRulebook(t *testing.T) {
 		t.Fatal(err)
 	}
 	from, to := strings.Index(string(good), `{"commit"`), strings.Index(string(good), `],"tools"`)
+	const noRelease = ""
 	one := string(good[from:to])
 	name := aLock().First().Release
-	for list, want := range map[string]string{"": "rulebooks holds no release", one + "," + one: "rulebooks holds two releases of " + name} {
+	for list, want := range map[string]string{noRelease: "rulebooks holds no release", one + "," + one: "rulebooks holds two releases of " + name} {
 		in := string(good[:from]) + list + string(good[to:])
 		if fe := lockRefused(t, []byte(in)); !strings.Contains(fe.Msg, want) {
 			t.Errorf("%q: refused as %q", want, fe.Msg)

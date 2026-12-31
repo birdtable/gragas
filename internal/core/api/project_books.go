@@ -27,11 +27,11 @@ func heldBooks(l project.Loaded, say func(string) string) []heldBook {
 	var out []heldBook
 	for i := range l.Pin.Entries() {
 		view := l.Of(i)
-		lock := view.Records.Lock
-		if lock != nil && i > 0 && len(lock.Rulebooks) == 0 {
-			lock = nil
+		recorded := view.Records.Lock
+		if i > 0 && recorded.NoRelease() {
+			recorded = nil
 		}
-		out = append(out, bookOf(lockedPin(view, say), lock))
+		out = append(out, bookOf(lockedPin(view, say), recorded))
 	}
 	return out
 }

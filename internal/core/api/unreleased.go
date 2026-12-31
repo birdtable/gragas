@@ -34,7 +34,7 @@ func loadTried(p port.Ports, ask ProjectAsk, start, pinFile string) (project.Loa
 	}
 	// one folder stands for one rulebook, and nothing says which of several
 	if len(l.Pin.More) > 0 {
-		return project.Loaded{}, maskedRefusal(p.Owned, ask.NamesFile, &project.NotReady{Why: l.PinPath + " lists the rulebooks " + rulebookNames(l.Pin.Entries()) + ", and --try-rulebook puts one folder in the place of one rulebook: gragas does not try one of several yet, so run the command without --try-rulebook"})
+		return project.Loaded{}, maskedRefusal(p.Owned, ask.NamesFile, &project.NotReady{Why: l.PinPath + " lists the rulebooks " + rulebookNames(l.Pin.Entries()) + ", and --try-rulebook puts one folder in the place of one rulebook: one of several is not tried yet, so run the command without --try-rulebook"})
 	}
 	book, err := p.Tree.Open(ask.Unreleased)
 	if err != nil {

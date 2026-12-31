@@ -1007,7 +1007,7 @@
           "name": "choose",
           "type": "stringArray",
           "default": "[]",
-          "usage": "A project: whose value holds where two rulebooks set a setting two ways, as \u003crulebook\u003e:\u003crule\u003e, with :\u003creason\u003e after it where the value is looser (repeat for more)"
+          "usage": "Whose value holds where two rulebooks set a setting two ways, as \u003crulebook\u003e:\u003crule\u003e, with :\u003creason\u003e after it where the value is looser (repeat for more)"
         },
         {
           "name": "confirm",
@@ -1103,7 +1103,7 @@
           "name": "prefer",
           "type": "stringArray",
           "default": "[]",
-          "usage": "A project: a rulebook of the pin that goes first where two set a setting two ways, written as the pin's prefer (repeat, first one first)"
+          "usage": "A rulebook of the pin that goes first where two set a setting two ways, written as the pin's prefer (repeat, first one first)"
         },
         {
           "name": "presets-licence",
@@ -1121,7 +1121,7 @@
           "name": "rulebook",
           "type": "string",
           "default": "",
-          "usage": "A project: the short name of a rulebook it follows (repeat for more, each with its --from)"
+          "usage": "A rulebook's short name: the one of the pin that upgrade or plan moves or switch leaves, where it lists several; init takes each one to follow, with its --from"
         },
         {
           "name": "rulebook-kind",
@@ -1360,7 +1360,7 @@
           "name": "rulebook",
           "type": "string",
           "default": "",
-          "usage": "The rulebook of the pin that moves, where the pin lists several"
+          "usage": "A rulebook's short name: the one of the pin that upgrade or plan moves or switch leaves, where it lists several; init takes each one to follow, with its --from"
         },
         {
           "name": "to",
@@ -1498,7 +1498,7 @@
           "name": "digest",
           "type": "string",
           "default": "",
-          "usage": "The digest of the bundle shown, or with --from-lock or --from of all the plugins shown, which --apply records"
+          "usage": "The digest shown, which --apply records: of a plugin's bundle, of all the plugins with --from-lock or --from, or of a claim's command"
         },
         {
           "name": "from",
@@ -2768,7 +2768,7 @@
           "name": "rulebook",
           "type": "string",
           "default": "",
-          "usage": "The rulebook of the pin that is left, where the pin lists several"
+          "usage": "A rulebook's short name: the one of the pin that upgrade or plan moves or switch leaves, where it lists several; init takes each one to follow, with its --from"
         }
       ],
       "exits": [
@@ -2993,7 +2993,7 @@
           "name": "rulebook",
           "type": "string",
           "default": "",
-          "usage": "The rulebook of the pin that moves, where the pin lists several"
+          "usage": "A rulebook's short name: the one of the pin that upgrade or plan moves or switch leaves, where it lists several; init takes each one to follow, with its --from"
         },
         {
           "name": "to",
@@ -3123,7 +3123,7 @@
           "name": "digest",
           "type": "string",
           "default": "",
-          "usage": "The digest of the command shown, which --apply records"
+          "usage": "The digest shown, which --apply records: of a plugin's bundle, of all the plugins with --from-lock or --from, or of a claim's command"
         }
       ],
       "exits": [

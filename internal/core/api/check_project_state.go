@@ -290,26 +290,3 @@ func trackedAt(ctx context.Context, root model.Root, file string, open func() (p
 	}
 	return slices.ContainsFunc(entries, func(e model.Entry) bool { return e.Path == file }), nil
 }
-
-// composedOver is whether the layers id names hold its base as it names it, as
-// a release over a base writes them: a row of bases written by hand beside a
-// base doesn't say the base's rules are in.
-func composedOver(id model.RulebookIdentity) bool {
-	return slices.ContainsFunc(id.Bases, func(b model.Base) bool {
-		return b.Name == id.Base.Name && b.Version == id.Base.Version && b.Fingerprint == id.Base.Fingerprint
-	})
-}
-
-// uncomposedBase is the row for a book on a base that is not composed into it,
-// as a folder's is: a run judges the book's own rules and none of the base's.
-// show masks the base's name.
-func uncomposedBase(id model.RulebookIdentity, show func(string) string) []model.NotChecked {
-	if id.Base == nil || composedOver(id) {
-		return nil
-	}
-	name := "another one (its name is not shown)"
-	if model.SecretFault(id.Base.Name) == "" {
-		name = show(id.Base.Name)
-	}
-	return []model.NotChecked{{Msg: "the rules of the base " + name + " were not judged: this run reads the rulebook's own lines only"}}
-}

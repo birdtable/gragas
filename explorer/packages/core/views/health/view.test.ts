@@ -31,12 +31,8 @@ describe("the fixture overlay", () => {
     );
   });
 
-  it("labels two sets, the second a dash that cites the contract gap", () => {
-    expect(view.sets.map((s) => s.role)).toEqual(["own", "resolved"]);
-    expect(view.sets[1]?.tiles).toEqual({
-      kind: "dash",
-      reason: "absent.contract-gap",
-    });
+  it("has one set, over all the rules the release holds", () => {
+    expect(view.sets.map((s) => s.role)).toEqual(["own"]);
   });
 
   it("states the proof pass rate with how many ran and how many did not", () => {

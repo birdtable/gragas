@@ -17,7 +17,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/pluginbundle"
@@ -125,8 +124,8 @@ func (t overlaid) List(root model.Root, dir string, scope model.Scope) ([]model.
 
 // onBase are p where the rulebook at root names a base: its folder then holds
 // the base's files under its own, as a release over the base holds them. It is
-// p for a rulebook on no base, and for one whose rulebook.json is not read: the
-// load says why. It also answers the checks taken from the base.
+// p for a rulebook on no base, and for one whose rulebook.json is no JSON
+// object: the load says why. It also answers the checks taken from the base.
 func onBase(ctx context.Context, p port.Ports, rs Releases, root model.Root) (port.Ports, takenCode, error) {
 	var none takenCode
 	at, err := findBook(p.Tree, root)
@@ -138,19 +137,14 @@ func onBase(ctx context.Context, p port.Ports, rs Releases, root model.Root) (po
 	if err != nil {
 		return p, none, nil
 	}
-	var identity struct {
-		Name string      `json:"name"`
-		Base *model.Base `json:"base"`
+	name, named, err := namedBase(p.FileNames, file, data)
+	if err != nil {
+		return p, none, &ParentError{Msg: rs.said(err.Error()), Err: err}
 	}
-	if json.Unmarshal(data, &identity) != nil || identity.Base == nil {
+	if named == nil {
 		return p, none, nil
 	}
-	// An address that is not shown is read by nothing: the load of the rulebook
-	// refuses its row, and says no part of it.
-	if model.SecretFault(identity.Base.Name) != "" || model.SecretFault(identity.Base.Source) != "" {
-		return p, none, nil
-	}
-	base, err := readBase(ctx, p, rs, model.Book{Identity: model.RulebookIdentity{Base: identity.Base}})
+	base, err := readBase(ctx, p, rs, model.Book{Identity: model.RulebookIdentity{Base: named}})
 	if err != nil {
 		return p, none, err
 	}
@@ -162,7 +156,7 @@ func onBase(ctx context.Context, p port.Ports, rs Releases, root model.Root) (po
 	if err != nil {
 		return p, none, fmt.Errorf("apply the lines on the base: %w", err)
 	}
-	compose := baseCompose{at: *identity.Base, below: base.book.Identity.Bases, kept: kept, diffs: diffs}
+	compose := baseCompose{at: *named, below: base.book.Identity.Bases, kept: kept, diffs: diffs}
 	paths, err := format.BookFiles(p.Tree, root, at.dir)
 	if err != nil {
 		return p, none, fmt.Errorf("list the rulebook's files: %w", err)
@@ -182,7 +176,7 @@ func onBase(ctx context.Context, p port.Ports, rs Releases, root model.Root) (po
 	if err != nil {
 		return p, none, err
 	}
-	checks, table, err := takenOfBase(*identity.Base, own, held, kept, diffs)
+	checks, table, err := takenOfBase(*named, own, held, kept, diffs)
 	if err != nil {
 		return p, none, err
 	}
@@ -193,16 +187,48 @@ func onBase(ctx context.Context, p port.Ports, rs Releases, root model.Root) (po
 	if err != nil {
 		return p, none, err
 	}
-	checks.cells, checks.tested, checks.at = cells, base.book.Identity.Tested, *identity.Base
+	checks.cells, checks.tested, checks.at = cells, base.book.Identity.Tested, *named
 	files, err := compose.files(own, held)
 	if err != nil {
 		return p, none, err
 	}
-	checks.differ, checks.own = differenceRows(below, identity.Name, diffs), identity.Name
+	checks.differ, checks.own = differenceRows(below, name, diffs), name
 	if p.Tree, err = (baseLay{read: p.Tree, root: root, dir: at.dir, checks: checks, compose: compose, own: own, held: held}).tree(files, fallbacks(diffs, below, kept)); err != nil {
 		return p, none, err
 	}
 	return p, checks, nil
+}
+
+// namedBase is the name and the base of the rulebook.json data, at file: nil
+// where it has no key base, or is no JSON object. A base that is not read
+// whole, or whose address is not shown, is an error that names the key and
+// never its value.
+func namedBase(names port.FileNames, file string, data []byte) (string, *model.Base, error) {
+	var top map[string]json.RawMessage
+	if json.Unmarshal(data, &top) != nil {
+		return "", nil, nil
+	}
+	if _, has := top["base"]; !has {
+		return "", nil, nil
+	}
+	name, named, err := project.BaseNamed(names, file, data)
+	if err != nil {
+		return "", nil, fmt.Errorf("read the base: %w", err)
+	}
+	for _, l := range []struct{ key, value string }{{"name", named.Name}, {"source", named.Source}} {
+		if fault := model.SecretFault(l.value); fault != "" {
+			return "", nil, fmt.Errorf("%s: base.%s %s", file, l.key, fault)
+		}
+	}
+	return name, named, nil
+}
+
+// said is s as the run may say it.
+func (rs Releases) said(s string) string {
+	if rs.Say == nil {
+		return s
+	}
+	return rs.Say(s)
 }
 
 // ownLinesHold is whether the rulebook's own lines can stand over the base's
@@ -260,111 +286,4 @@ type baseLay struct {
 	checks    takenCode
 	compose   baseCompose
 	own, held map[string][]byte
-}
-
-// tree is read with files in the folder. Where back are values to fall back
-// to, it is read with them too.
-func (l baseLay) tree(files map[string][]byte, back []project.BaseDifference) (port.Tree, error) {
-	lay := func(files map[string][]byte) port.Tree {
-		book := overlaid{Tree: l.read, root: l.root, dir: l.dir, files: files, opened: map[model.Root]bool{}}
-		return overlaid{Tree: book, root: l.root, files: l.checks.laid()}
-	}
-	if len(back) == 0 {
-		return lay(files), nil
-	}
-	l.compose.diffs = back
-	other, err := l.compose.files(l.own, l.held)
-	if err != nil {
-		return nil, err
-	}
-	values := map[baseSetting]any{}
-	for _, d := range back {
-		values[baseSetting{d.Rule, d.Tool, d.Key}] = d.Is
-	}
-	return baseValued{Tree: lay(files), at: lay(other), values: values}, nil
-}
-
-// bookData are the files at paths, by their path in the rulebook folder dir.
-func bookData(tree port.Tree, root model.Root, dir string, paths []string) (map[string][]byte, error) {
-	out := map[string][]byte{}
-	for _, p := range paths {
-		data, err := tree.Read(root, p)
-		if err != nil {
-			return nil, err
-		}
-		rel, _ := format.Below(dir, p)
-		out[rel] = data
-	}
-	return out, nil
-}
-
-// baseOwnLines are the ids and aliases of the rule lines in files, the
-// rulebook's own. One that claims what only a release over a base writes is
-// refused. A line that is none is left to the load, which says why.
-func baseOwnLines(files map[string][]byte) ([]model.Rule, error) {
-	var out []model.Rule
-	for _, name := range slices.Sorted(maps.Keys(files)) {
-		if !format.RuleFile("", name) {
-			continue
-		}
-		for _, line := range fileLines(files[name]) {
-			var r struct {
-				ID      model.RuleID    `json:"id"`
-				Aliases []model.RuleID  `json:"aliases"`
-				From    json.RawMessage `json:"from"`
-				Level   json.RawMessage `json:"level"`
-			}
-			if json.Unmarshal(line, &r) != nil {
-				continue
-			}
-			if r.From != nil || r.Level != nil {
-				return nil, fmt.Errorf("%s: the rule %s holds from or level, which a release over a base writes: take them off its line", name, model.Shown(string(r.ID)))
-			}
-			out = append(out, model.Rule{ID: r.ID, Aliases: r.Aliases})
-		}
-	}
-	return out, nil
-}
-
-// releaseFiles are the book files of the release got, each held to the digest
-// its list gives.
-func releaseFiles(p port.Ports, got *pinnedRelease) (map[string][]byte, error) {
-	tree := got.tree(p)
-	var out map[string][]byte
-	paths, err := format.ReleaseBookFiles(tree, got.held.Root, standingTables())
-	if err == nil {
-		out, err = bookData(tree, got.held.Root, "", paths)
-	}
-	if tree.refused != nil {
-		return nil, tree.refused
-	}
-	return out, err
-}
-
-// basePairs are the proof pairs the release got holds of the rules kept of it,
-// which the release over it proves them with.
-func basePairs(p port.Ports, got *pinnedRelease, kept []model.Rule) (map[string][]byte, error) {
-	var paths []string
-	for _, e := range got.held.List.Files {
-		rest, under := format.Below(proof.PairsDir, e.Path)
-		if rule, _, in := strings.Cut(rest, "/"); under && in && keptName(kept, model.RuleID(rule)) {
-			paths = append(paths, e.Path)
-		}
-	}
-	tree := got.tree(p)
-	out, err := bookData(tree, got.held.Root, "", paths)
-	if tree.refused != nil {
-		return nil, tree.refused
-	}
-	return out, err
-}
-
-// tree reads the files of the release got, each held to the digest its list
-// gives.
-func (got *pinnedRelease) tree(p port.Ports) *heldTree {
-	sum := map[string]string{}
-	for _, e := range got.held.List.Files {
-		sum[e.Path] = e.Digest
-	}
-	return &heldTree{Tree: p.Tree, root: got.held.Root, sum: sum}
 }

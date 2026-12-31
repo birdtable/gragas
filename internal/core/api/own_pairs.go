@@ -140,7 +140,7 @@ func (o ownOf) replaced(ctx context.Context, say func(string) string, of example
 			rules = append(rules, r)
 		}
 	}
-	loaded, err := loadPairs(o.p, nil, of, rules)
+	loaded, err := loadPairs(o.p, say, of, rules)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("load the proof pairs: %w", err)
 	}

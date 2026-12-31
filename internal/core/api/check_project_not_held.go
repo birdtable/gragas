@@ -41,9 +41,9 @@ type installedRead struct {
 	opened  map[string]plugin.Tool
 	// err is why no place is known, nil where the plugins were read.
 	err error
-	// further are the same of each rulebook of the pin past the first, whose
+	// beside are the same of each rulebook of the pin past the first, whose
 	// release is held to its own entry of the lock; rulebook names it.
-	further  []installedRead
+	beside   []installedRead
 	rulebook string
 }
 
@@ -59,7 +59,7 @@ func readInstalled(ctx context.Context, rulebook releaseAt, l project.Loaded, as
 		v := l.Of(i)
 		of := installedRead{rulebook: v.Pin.Rulebook, lock: v.Records.Lock}
 		of.locates, _, of.err = installLocates(ctx, atRelease(rulebook.tree, v.Rulebook, &got.entries[i]), ask.Plugins, tested)
-		by.further = append(by.further, of)
+		by.beside = append(by.beside, of)
 	}
 	return by
 }

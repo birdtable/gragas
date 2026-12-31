@@ -17,7 +17,7 @@ import (
 // line of lines names, from the release files where of finds them: of the pairs of the
 // extension a line of the rule gives examples of, and of all of them where no
 // line does. It reads nothing where no line words a rule.
-func exampleDigests(p port.Ports, of examplesOf, book []model.Rule, lines []model.PinChange) (map[model.RuleID]string, error) {
+func exampleDigests(p port.Ports, say func(string) string, of examplesOf, book []model.Rule, lines []model.PinChange) (map[model.RuleID]string, error) {
 	if !slices.ContainsFunc(lines, project.HasWords) {
 		return nil, nil
 	}
@@ -39,7 +39,7 @@ func exampleDigests(p port.Ports, of examplesOf, book []model.Rule, lines []mode
 			rules = append(rules, r)
 		}
 	}
-	loaded, err := loadPairs(p, nil, of, rules)
+	loaded, err := loadPairs(p, say, of, rules)
 	if err != nil {
 		return nil, fmt.Errorf("load the proof pairs: %w", err)
 	}

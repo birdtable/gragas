@@ -36,7 +36,7 @@ func fetchBasePlan(ctx context.Context, p port.Ports, root model.Root, rs Releas
 	if err := fetchNames(p.Owned, ask.NamesFile); err != nil {
 		return model.Fetch{}, err
 	}
-	pin, out, err := baseToFetch(ctx, p, root)
+	pin, out, err := baseToFetch(ctx, p, root, ask.NamesFile, rs.Say)
 	if err != nil || out.State == model.FetchNone {
 		return out, fetchSaid(p.Owned, ask.NamesFile, err)
 	}
@@ -86,7 +86,7 @@ func fetchBase(ctx context.Context, p port.Ports, root model.Root, rs Releases, 
 	if err := fetchNames(p.Owned, ask.NamesFile); err != nil {
 		return model.Fetch{}, err
 	}
-	pin, out, err := baseToFetch(ctx, p, root)
+	pin, out, err := baseToFetch(ctx, p, root, ask.NamesFile, rs.Say)
 	if err != nil || out.State == model.FetchNone {
 		return out, fetchSaid(p.Owned, ask.NamesFile, err)
 	}
@@ -110,16 +110,16 @@ func fetchBase(ctx context.Context, p port.Ports, root model.Root, rs Releases, 
 // that names it, FetchNone for a rulebook that names none. A rulebook.json
 // that cannot be read, so whether it names a base is not known, is not
 // ready, and gragas validate lists why.
-func baseToFetch(ctx context.Context, p port.Ports, root model.Root) (pinned, model.Fetch, error) {
-	rep, err := LoadBook(ctx, p, root)
+func baseToFetch(ctx context.Context, p port.Ports, root model.Root, namesFile string, say func(string) string) (pinned, model.Fetch, error) {
+	rep, err := LoadBookNamed(ctx, p, root, namesFile)
 	if err != nil {
-		return pinned{}, model.Fetch{}, err
+		return pinned{say: say}, model.Fetch{}, err
 	}
 	out := model.Fetch{Schema: model.FetchSchema, Pin: rep.identityFile(), Base: true}
-	pin, ok := basePin(rep.Book)
+	pin, ok := basePin(rep.Book, say)
 	if !ok {
 		if unreadIdentity(rep) {
-			return pinned{}, model.Fetch{}, &ParentError{Next: "gragas validate",
+			return pinned{say: say}, model.Fetch{}, &ParentError{Next: "gragas validate",
 				Msg: out.Pin + " has findings, so the base it names cannot be read"}
 		}
 		out.State = model.FetchNone

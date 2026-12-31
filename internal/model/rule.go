@@ -207,7 +207,8 @@ type Rule struct {
 	Files []string `json:"files,omitempty"`
 	// Exemptions are the scope exceptions, each with a reason. Decides.
 	Exemptions []Exemption `json:"exemptions,omitempty"`
-	// Reasoning is why the rule holds. Display only.
+	// Reasoning is why the rule holds. Decides: upgrade asks about a
+	// project's words again where it changed.
 	Reasoning *Reasoning `json:"reasoning,omitempty"`
 	// Pairs are the rule's example pairs, one folder each under pairs/.
 	Pairs []Pair `json:"pairs,omitempty"`

@@ -25,7 +25,10 @@ func runCensus(ctx context.Context, environ, args []string, stdout, stderr io.Wr
 		talk.Text(usage)
 		return exitUsage
 	}
-	goTool := censusGo(environ, *dir)
+	// The go tool runs with goEnv, the census's own variables after it.
+	goTool := func(ctx context.Context, env []string, args ...string) ([]byte, error) {
+		return output(ctx, environ, *dir, append(goEnv(), env...), "go", args...)
+	}
 	root, err := goTool(ctx, nil, "env", "GOROOT")
 	if err != nil {
 		talk.Text("gragas-dev census: " + err.Error() + "\n")
@@ -39,12 +42,4 @@ func runCensus(ctx context.Context, environ, args []string, stdout, stderr io.Wr
 	(&say.Speaker{W: stdout}).Text(c.TSV())
 	talk.Text(fmt.Sprintf("%s%d packages and %d identifiers read for %d ports; %d differ by system\n", reportMark, c.Packages, c.Read, len(c.Ports), len(c.Differ)))
 	return exitDone
-}
-
-// censusGo runs the go tool in dir under environ with goEnv, the census's own
-// variables after it.
-func censusGo(environ []string, dir string) census.Go {
-	return func(ctx context.Context, env []string, args ...string) ([]byte, error) {
-		return output(ctx, environ, dir, append(goEnv(), env...), "go", args...)
-	}
 }

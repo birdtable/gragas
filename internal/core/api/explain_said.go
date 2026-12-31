@@ -15,6 +15,7 @@ func explainedSaid(e model.Explained) model.Explained {
 		r := &e.Rules[i]
 		r.Asked, r.Demoted, r.Page, r.Explorer = sayNoLogin(r.Asked), sayNoLogin(r.Demoted), sayNoLogin(r.Page), sayNoLogin(r.Explorer)
 		r.NoTool = model.Shown(sayNoLogin(r.NoTool))
+		r.Rulebooks = maskedEach(r.Rulebooks, sayNoLogin)
 		for j := range r.Bindings {
 			b := &r.Bindings[j]
 			b.Key, b.Preset, b.Value = sayNoLogin(b.Key), sayNoLogin(b.Preset), wholeSaid(b.Value, sayNoLogin)

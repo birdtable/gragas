@@ -241,13 +241,17 @@ func fixtureBooks(t *testing.T) []model.Book {
 }
 
 // coveredBooks are the fixtures and one stated rulebook, for a rule scoped to
-// a part and to paths, which no fixture rule is, and for files and a binding
-// that says what shows its place, which none states.
+// a part and to paths, which no fixture rule is, and for files, a binding that
+// says what shows its place or what it tightens, the rulebooks it stands on and
+// what it requires of a line, which none states.
 func coveredBooks(t *testing.T) []model.Book {
 	t.Helper()
 	scoped := model.Book{
 		Identity: model.RulebookIdentity{Name: "scoped", Version: "1.0.0", Licences: model.Licences{Rules: "MIT"}, Owners: []string{"alex"},
-			Governance: model.Governance{Contribution: model.ContributionOpen, TrialReleases: 2, ReviewDays: 180}},
+			Governance: model.Governance{Contribution: model.ContributionOpen, TrialReleases: 2, ReviewDays: 180},
+			Base:       &model.Base{Name: "below", Version: "1.0.0", Source: "below", Fingerprint: "sha256:aa"},
+			Bases:      []model.Base{{Name: "lowest", Version: "1.0.0", Fingerprint: "sha256:bb"}},
+			Require:    []string{"reason"}},
 		Structure: model.Structure{Layers: []model.Layer{{Slug: "language", Name: "Language", Parts: []model.Part{{Slug: "go", Name: "Go",
 			Concerns: []model.Concern{{Slug: "errors", Name: "Errors"}}}}}}},
 		Sources: []model.Source{{Slug: "guide", Kind: "guide", Title: "A guide", Locator: "https://example.com/guide"}},
@@ -256,7 +260,7 @@ func coveredBooks(t *testing.T) []model.Book {
 			Files:   []string{"**/*.go"},
 			Sources: []model.Citation{{Ref: "guide", Backs: model.BacksStatement}},
 			Bindings: []model.Binding{{Tool: "lint", Target: "source", Key: "wrapped", Options: map[string]any{"packages": []any{nil}}, Severity: "error", Rung: 1, RunPoint: "commit",
-				Fills: map[string]any{"/packages/0": "module-root"}, ShownBy: []model.ShownMark{{Path: "**/errors.go"}, {Dependency: "example.com/errors"}}}}},
+				Tightens: "below:go.errors.1", Fills: map[string]any{"/packages/0": "module-root"}, ShownBy: []model.ShownMark{{Path: "**/errors.go"}, {Dependency: "example.com/errors"}}}}},
 			{ID: "go.errors.2", Statement: "Name it aptly.", Strength: model.Must, Status: model.Active, Origin: model.Authored,
 				Replaces: &model.Replaces{Rule: "go.errors.1", Reason: "Names are read here."},
 				Sources:  []model.Citation{{Ref: "guide", Backs: model.BacksStatement}},

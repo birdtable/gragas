@@ -295,9 +295,10 @@ func TestAnExampleNeverTakesAClaimsFile(t *testing.T) {
 
 // TestOnlyAWholeWordOfTheBadExampleAloneProves: the rule's name has to stand
 // whole in the bad side's output, the good side has to end with 0 and not say
-// it, and a side that did not end by itself proves nothing.
+// it, and a side that did not end by itself, or ends with the code of a program
+// that was not started, is not judged.
 // Planted failure: a part of a longer name, or a list printed on both sides,
-// proves a rule.
+// proves a rule; a program that was not found counts against the claim.
 func TestOnlyAWholeWordOfTheBadExampleAloneProves(t *testing.T) {
 	t.Parallel()
 	said := func(code int, text string) model.Output { return model.Output{Code: code, Stdout: []byte(text)} }
@@ -311,6 +312,9 @@ func TestOnlyAWholeWordOfTheBadExampleAloneProves(t *testing.T) {
 		"the bad ends with 0": {said(0, "(no-x)"), said(0, ""), model.ClaimNotProven},
 		"the good says it":    {said(1, "(no-x)"), said(0, "rules: no-x"), model.ClaimNotProven},
 		"the good ends 1":     {said(1, "(no-x)"), said(1, ""), model.ClaimNotProven},
+		"the bad ends 126":    {said(126, "(no-x)"), said(0, ""), model.VerifyNotChecked},
+		"the bad ends 127":    {said(127, ""), said(0, ""), model.VerifyNotChecked},
+		"the good ends 127":   {said(1, "(no-x)"), said(127, ""), model.VerifyNotChecked},
 		"a signal":            {said(-1, "(no-x)"), said(0, ""), model.VerifyNotChecked},
 		"cut":                 {model.Output{Code: 1, Stdout: []byte("(no-x)"), Cut: true}, said(0, ""), model.VerifyNotChecked},
 	} {

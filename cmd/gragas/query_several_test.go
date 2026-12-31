@@ -67,7 +67,8 @@ func TestAQueryOnOneRulebookNamesNoRulebookBesideItsRows(t *testing.T) {
 }
 
 // TestSeveralRulebooksThatEachExtendOneAreRefusedForThat: the refusal of a
-// query over two rulebooks that each take rules from another says that, and not
+// query over two rulebooks that each build on a base no release has composed
+// says that, and not
 // that the rulebook does not load.
 // Risk: the joined tables are held to one rulebook's checks at a load.
 func TestSeveralRulebooksThatEachExtendOneAreRefusedForThat(t *testing.T) {
@@ -76,7 +77,7 @@ func TestSeveralRulebooksThatEachExtendOneAreRefusedForThat(t *testing.T) {
 	for i, from := range froms {
 		release := filepath.Join(from, "1.0.0")
 		parent := []string{"parent-one", "parent-two"}[i]
-		edit(t, release, "rulebook.json", `"owners": [`, `"extends": [{"other_rulebook": "`+parent+`", "version": "1.0.0", "source": "https://example.com/p.git", "content_hash": "t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640"}],`+"\n"+`  "owners": [`)
+		edit(t, release, "rulebook.json", `"owners": [`, `"base": {"name": "`+parent+`", "version": "1.0.0", "source": "https://example.com/p.git", "fingerprint": "t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640"},`+"\n"+`  "owners": [`)
 		if i == 1 {
 			edit(t, release, "rulebook.json", `"name": "example"`, `"name": "second"`)
 		}

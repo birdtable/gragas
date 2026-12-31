@@ -114,8 +114,36 @@ func RulebookFileChecks() []port.TableCheck {
 				", '[\"json\"]')) AS v FROM rulebook_file)) WHERE k NOT IN ('" + l.id + "', 'version') ORDER BY k;",
 		})
 	}
+	out = append(out, baseChecks()...)
 	out = append(out, checkerModuleChecks()...)
 	return append(out, requireChecks()...)
+}
+
+// baseChecks judge base: its keys and the type of each, take's aside, which is
+// read as a line.
+func baseChecks() []port.TableCheck {
+	const publishers = "base->'$.publishers'"
+	return []port.TableCheck{
+		{
+			Name:    "base holds name, version, source, fingerprint, publishers and take, and no more",
+			Comment: "A key the load does not read would be lost without a word, and another reader could take it for one it does.",
+			Query: "SELECT k FROM (SELECT unnest(json_keys(base)) AS k FROM rulebook_file WHERE base IS NOT NULL)" +
+				" WHERE k NOT IN ('name', 'version', 'source', 'fingerprint', 'publishers', 'take') ORDER BY k;",
+		},
+		{
+			Name:    "name, version, source and fingerprint in base are text",
+			Comment: "A value of another type is read as text here and as nothing elsewhere.",
+			Query: "SELECT k FROM (SELECT unnest(['name', 'version', 'source', 'fingerprint']) AS k, base FROM rulebook_file WHERE base IS NOT NULL)" +
+				" WHERE json_type(base, '$.' || k) <> 'VARCHAR' ORDER BY k;",
+		},
+		{
+			Name:    "publishers in base is a list of text",
+			Comment: "A publisher is said yes to by name.",
+			Query: "SELECT 'publishers' FROM rulebook_file WHERE json_type(" + publishers + ") <> 'ARRAY'" +
+				" UNION ALL SELECT 'publishers' FROM (SELECT unnest(from_json(" + publishers + ", '[\"json\"]')) AS v FROM rulebook_file" +
+				" WHERE json_type(" + publishers + ") = 'ARRAY') WHERE json_type(v) <> 'VARCHAR';",
+		},
+	}
 }
 
 // requireChecks judge the list require, the fields the rulebook asks of a

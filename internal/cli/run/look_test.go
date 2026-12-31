@@ -87,3 +87,20 @@ func TestAPlanThatCannotBeMadeEndsAsItsChangeWould(t *testing.T) {
 		t.Errorf("ends on %+v", h.ended)
 	}
 }
+
+// TestTheMoveOfANamedRulebookIsSaidWithItsName: the line that applies a plan
+// asked of one rulebook by name holds the name, behind the plan's mask.
+//
+// Risk: a listed name is printed in the line to type.
+func TestTheMoveOfANamedRulebookIsSaidWithItsName(t *testing.T) {
+	t.Parallel()
+	h := &host{}
+	c := &looked{t: t, out: coreapi.Outcome{Plan: model.Plan{Files: []model.Target{{Path: "pin.json"}}}}, ready: true, to: "1.2.0"}
+	p := plan(c, nil)
+	p.Rulebook, p.Mask = "listed", func(s string) string { return strings.ReplaceAll(s, "listed", "***") }
+	run.Look(t.Context(), h, p, func(model.Plan) {})
+	const want = "gragas upgrade --rulebook *** --to 1.2.0 --apply"
+	if h.ended == nil || h.ended.Next != want {
+		t.Errorf("ends on %+v, want %s", h.ended, want)
+	}
+}

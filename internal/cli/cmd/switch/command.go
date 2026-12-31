@@ -106,12 +106,12 @@ project stays on its rulebook and is switched by a run of its own.
 		req.Rulebook, req.Version = args[0], args[1]
 		return s.Exit(s.Switch(cmd.Context(), cmd, req, confirm))
 	}
-	c.Flags().String("rulebook", "", "The rulebook of the pin that is left, where the pin lists several")
+	c.Flags().String("rulebook", "", kit.PinRulebookUsage)
 	c.Flags().StringVar(&req.Source, "from", "", kit.FromUsage)
 	c.Flags().StringVar(&req.ContentHash, "content-hash", "", kit.ContentHashUsage)
 	c.Flags().StringArrayVar(&req.Publishers, "publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")
-	c.Flags().StringArray("prefer", nil, "A rulebook of the pin that goes first where two set a setting two ways, written as the pin's prefer (repeat, first one first)")
-	c.Flags().StringArray("choose", nil, "Whose value holds where two rulebooks set a setting two ways, as <rulebook>:<rule>, with :<reason> after it where the value is looser (repeat for more)")
+	c.Flags().StringArray("prefer", nil, kit.PreferUsage)
+	c.Flags().StringArray("choose", nil, kit.ChooseUsage)
 	c.Flags().StringVar(&confirm, "confirm", "", kit.ConfirmUsage)
 	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
 	return c
