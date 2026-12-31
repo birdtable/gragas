@@ -621,7 +621,7 @@ func testNightlyDryRun(t *testing.T, plant func(text, from, to string) string) {
 // attestations on npm, npm without needs, behind an if, at another ref, with one more
 // right, another command, another environment or a secret, go-release called at another ref, the call behind an if, a build-command of its own, an install on macOS, a
 // macOS or Windows engine built twice, an input of its own, the release reading no runs, the nightly's read
-// dropped, a ninth part, a part not asked for or asked on macOS, a name no part makes, a digest of two runners,
+// dropped, a tenth part, a part not asked for or asked on macOS, a name no part makes, a digest of two runners,
 // a nightly without its schedule, its dry run, a row, a second build, the macOS install or its digests, a secret read, a
 // snapshot build, the proxy on, a system dropped, a warm rebuild, verify ahead of the check, no
 // verify, test.yml run on a tag again, install-run.yml run on a push, go-release at a tag there, run
@@ -704,10 +704,10 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		}
 	}
 	const lastArm = "  secrets) target=release-secrets-part ;;\n"
-	ninth := releaseScriptParts(t, plant(tier, lastArm, lastArm+"  ninth) target=release-ninth-part ;;\n"))
-	const unasked = "does not ask for nightly / extra-check ci-release-ninth ubuntu-latest"
-	if got := strings.Join(releaseWorkflowProblems(release, ninth), "\n"); !strings.Contains(got, unasked) {
-		t.Errorf("a ninth part: want a problem saying %q, got:\n%s", unasked, got)
+	tenth := releaseScriptParts(t, plant(tier, lastArm, lastArm+"  tenth) target=release-tenth-part ;;\n"))
+	const unasked = "does not ask for nightly / extra-check ci-release-tenth ubuntu-latest"
+	if got := strings.Join(releaseWorkflowProblems(release, tenth), "\n"); !strings.Contains(got, unasked) {
+		t.Errorf("a tenth part: want a problem saying %q, got:\n%s", unasked, got)
 	}
 	testNightlyDryRun(t, plant)
 	for claim, c := range map[string]struct {
