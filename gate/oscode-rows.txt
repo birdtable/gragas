@@ -1,0 +1,14 @@
+# gragas's own rows for hatch oscode words, beside hatch's own: each says what
+# hatch's table does not. "id | kind | word | match | home | why | instead";
+# hatch oscode words -h lists the matches. A file or build row's word matches a
+# whole file name or a whole build tag.
+gragas-file-name | A | [^._]*(_[^._]*)*_(aix|android|darwin|dragonfly|freebsd|hurd|illumos|ios|js|linux|nacl|netbsd|openbsd|plan9|solaris|wasip1|windows|zos|unix|wasm|other)(_(386|amd64|amd64p32|arm|armbe|arm64|arm64be|loong64|mips|mipsle|mips64|mips64le|mips64p32|mips64p32le|ppc|ppc64|ppc64le|riscv|riscv64|s390|s390x|sparc|sparc64|wasm))?(_test)?\..* | file | - | a file name go build reads as one system's | reach what differs between systems through the platform library that wraps it
+gragas-build-line | A | aix|android|darwin|dragonfly|freebsd|hurd|illumos|ios|js|linux|nacl|netbsd|openbsd|plan9|solaris|wasip1|windows|zos|unix|wasm | build | - | a build line that names an operating system | reach what differs between systems through the platform library that wraps it
+gragas-sysctl-call | A | sysctl | name | - | one system's settings, asked by sysctl | a platform library that answers the question
+gragas-Sysctl-call | A | Sysctl | name | - | one system's settings, asked by sysctl | a platform library that answers the question
+gragas-sysctlbyname-call | A | sysctlbyname | name | - | one system's settings, asked by sysctl | a platform library that answers the question
+gragas-sysctlByname-call | A | sysctlByname | name | - | one system's settings, asked by sysctl | a platform library that answers the question
+gragas-SysctlByname-call | A | SysctlByname | name | - | one system's settings, asked by sysctl | a platform library that answers the question
+gragas-sysctl-program | A | (?i)(^|/)sysctl(byname)?$ | text | - | the program of one system's settings | a platform library that answers the question
+gragas-filepath.Separator | C | path/filepath.Separator | selector | - | this system's separator | filepath.ToSlash and filepath.FromSlash, or path/filepath's own functions
+gragas-os.PathSeparator | C | os.PathSeparator | selector | - | this system's separator | filepath.ToSlash and filepath.FromSlash, or path/filepath's own functions
