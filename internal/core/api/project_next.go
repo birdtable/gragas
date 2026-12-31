@@ -37,7 +37,8 @@ func (ua UpgradeAsk) notByInit(err error) error {
 // err, a pin that did not load, or "" when err is not one: for a cached copy
 // that is not its release (*project.CopyRefused), copyHint's line, since no
 // edit of the pin mends a copy that changed; for a pin with no rulebooks member
-// (*project.RulebooksMissing), pinAnew; for a pin refused otherwise
+// (*project.RulebooksMissing), pinAnew; for a changed list of rulebooks
+// (*project.ListRefused), project.UpgradeLine; for a pin refused otherwise
 // (*project.PinError), the edit at the pin's file and line, then again, the
 // run to type once the pin is mended; for a pin newer than this gragas reads
 // (*project.PinNotReady), the gragas to install; for a project not there to
@@ -54,6 +55,9 @@ func ProjectNext(err error, again string, line func([]string) (string, error)) s
 	}
 	if listsNoRulebook(err) {
 		return pinAnew
+	}
+	if _, ok := errors.AsType[*project.ListRefused](err); ok {
+		return project.UpgradeLine
 	}
 	if pe, ok := errors.AsType[*project.PinError](err); ok {
 		at := pe.Path
