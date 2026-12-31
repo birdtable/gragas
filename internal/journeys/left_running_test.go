@@ -50,13 +50,13 @@ func TestAProcessLeftRunningAfterTheTestsIsNamed(t *testing.T) {
 	t.Parallel()
 	table := func() (map[int]proc.Proc, error) {
 		return map[int]proc.Proc{
-			7:  {PID: 7, PPID: 1, Name: "Gragas.exe"},
-			9:  {PID: 9, PPID: 4, Name: "git.exe"},
-			11: {PID: 11, PPID: 1, Name: "other.exe"},
+			7:  {PID: 7, PPID: 1, Name: "Gragas"},
+			9:  {PID: 9, PPID: 4, Name: "git"},
+			11: {PID: 11, PPID: 1, Name: "other"},
 		}, nil
 	}
-	want := "journeys: still running after the tests: Gragas.exe, process 7, of parent 1\n" +
-		"journeys: still running after the tests: git.exe, process 9, of parent 4"
+	want := "journeys: still running after the tests: Gragas, process 7, of parent 1\n" +
+		"journeys: still running after the tests: git, process 9, of parent 4"
 	if got := leftRunning(table, 4); got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
