@@ -2003,7 +2003,7 @@ tasks:
         timeout: 2m
 
   release-build:
-    desc: "goreleaser twice, from two clean clones of HEAD, joining the engine's cgo builds of each system (.tools/engine, built on a runner of each system by release-build.sh engine; there is no local cgo cross build), each clone's files: sources first held to plain files, never a link, the second with a cold build cache; the two checksum files compared, the first folder held to its checksum file by hatch release check, then unpacked, each binary held to the one built and the host's started (behind the network block on Linux), with what it found recorded in unpack.json beside the clones (supply.release.6, .11); PUBLISH=1 makes the first a draft release"
+    desc: "goreleaser twice, from two clean clones of HEAD, joining the engine's cgo builds of each system (.tools/engine, built by release-build.sh engine on a runner of each system, Windows on a Linux one; there is no local cgo cross build), each clone's files: sources first held to plain files, never a link, the second with a cold build cache; the two checksum files compared, the first folder held to its checksum file by hatch release check, then unpacked, each binary held to the one built and the host's started (behind the network block on Linux), with what it found recorded in unpack.json beside the clones (supply.release.6, .11); PUBLISH=1 makes the first a draft release"
     env:
       GOPROXY: "off"
       GOFLAGS: -mod=readonly

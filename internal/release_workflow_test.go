@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"cmp"
 	"encoding/json"
 	"maps"
 	"os"
@@ -38,15 +39,16 @@ func releaseRights() map[string]string {
 }
 
 // engineTargets are the engine rows every caller of go-release gives: the cgo build of each target of the
-// release on a runner of its own system, the Linux rows on the oldest images, so the glibc floor is 2.35.
-const engineTargets = `[{"target": "linux_amd64", "os": "ubuntu-22.04", "cgo": true}, {"target": "linux_arm64", "os": "ubuntu-22.04-arm", "cgo": true}, {"target": "darwin_arm64", "os": "macos-latest", "cgo": true}, {"target": "windows_amd64", "os": "windows-latest", "cgo": true}]`
+// release on a runner of its own system, but Windows, which is built on Linux; the Linux rows on the oldest
+// images, so the glibc floor is 2.35.
+const engineTargets = `[{"target": "linux_amd64", "os": "ubuntu-22.04", "cgo": true}, {"target": "linux_arm64", "os": "ubuntu-22.04-arm", "cgo": true}, {"target": "darwin_arm64", "os": "macos-latest", "cgo": true}, {"target": "windows_amd64", "os": "ubuntu-latest", "cgo": true}]`
 
 // tagEngineTargets gives release.yml's rows: engineTargets, with the macOS and Windows rows built once on a tag
 // and twice in a dry run.
 func tagEngineTargets() string {
 	return strings.NewReplacer(
 		`"os": "macos-latest", "cgo": true}`, `"os": "macos-latest", "cgo": true, "rebuild": "dry-run"}`,
-		`"os": "windows-latest", "cgo": true}`, `"os": "windows-latest", "cgo": true, "rebuild": "dry-run"}`,
+		`"os": "ubuntu-latest", "cgo": true}`, `"os": "ubuntu-latest", "cgo": true, "rebuild": "dry-run"}`,
 	).Replace(engineTargets)
 }
 
@@ -378,7 +380,7 @@ func releaseBuildProblems(script string, cross []string) []string {
 	}
 	_, engine, _ := strings.Cut(script, "\n  engine)\n")
 	engine, _, _ = strings.Cut(engine, "\n  prebuild)\n")
-	if !strings.Contains(engine, "\n    \"$out\" version\n") {
+	if !strings.Contains(engine, "\n      \"$out\" version\n") {
 		out = append(out, "release-build.sh's engine lacks \"$out\" version: the binary it built is not started")
 	}
 	_, check, _ := strings.Cut(script, "\n  check)\n")
@@ -593,7 +595,7 @@ func testNightlyDryRun(t *testing.T, plant func(text, from, to string) string) {
 		"the dry run off the schedule":   {inDryRun("if: ${{ !inputs.scan }}", "if: github.event_name == 'workflow_dispatch'"), "dry run every night"},
 		"not a dry run":                  {inDryRun("dry-run: true", "dry-run: false"), "dry run every night"},
 		"the nightly's macOS row gone":   {inDryRun("\n        {\"target\": \"darwin_arm64\", \"os\": \"macos-latest\", \"cgo\": true},", ""), "dry run gives go-release engine-targets"},
-		"the nightly's Windows row once": {inDryRun("\"os\": \"windows-latest\", \"cgo\": true", "\"os\": \"windows-latest\", \"cgo\": true, \"rebuild\": \"dry-run\""), "dry run gives go-release engine-targets"},
+		"the nightly's Windows row once": {inDryRun("\"os\": \"ubuntu-latest\", \"cgo\": true", "\"os\": \"ubuntu-latest\", \"cgo\": true, \"rebuild\": \"dry-run\""), "dry run gives go-release engine-targets"},
 		"no macOS install in the night":  {inDryRun(",\n        {\"os\": \"macos-latest\", \"archive\": \"darwin_arm64.tar.gz\"}]", "]"), "dry run gives go-release install '"},
 		"the night's digests not held":   {inDryRun("      install-digest: '[\"ubuntu-latest\", \"macos-latest\"]'\n", ""), "dry run gives go-release install-digest"},
 	} {
@@ -607,7 +609,7 @@ func testNightlyDryRun(t *testing.T, plant func(text, from, to string) string) {
 // runs no test, and test.yml runs on no tag, so go-release's verdict is the one verdict on a tag. Its
 // job release calls go-release at main with the nightly's vuln job of
 // long-runs.yml, release-build.sh's build, and install-leg.sh on Linux alone, the macOS and Windows engines
-// built once. It asks the nightly, at the tag's commit, for the try in empty projects and every part of
+// built once. It asks the newest full night for the try in empty projects and every part of
 // gate/ci-release.sh, each on Linux; and long-runs.yml's dry run builds every row twice and installs on macOS.
 // Its token reads contents, and release's is releaseRights'; it reads no
 // secret. Its other job, npm, waits for release and calls npm-release at main with the two parts of
@@ -688,7 +690,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a build of its own":           {plant(release, "build-command: bash .github/scripts/release-build.sh build", "build-command: go build ./..."), "gives go-release build-command"},
 		"an install on macOS again":    {plant(release, "\"linux_amd64.tar.gz\"}]", "\"linux_amd64.tar.gz\"}, {\"os\": \"macos-latest\", \"archive\": \"darwin_arm64.tar.gz\"}]"), "gives go-release install '"},
 		"macOS built twice on a tag":   {plant(release, "\"os\": \"macos-latest\", \"cgo\": true, \"rebuild\": \"dry-run\"", "\"os\": \"macos-latest\", \"cgo\": true"), "gives go-release engine-targets"},
-		"Windows built twice on a tag": {plant(release, "\"os\": \"windows-latest\", \"cgo\": true, \"rebuild\": \"dry-run\"", "\"os\": \"windows-latest\", \"cgo\": true"), "gives go-release engine-targets"},
+		"Windows built twice on a tag": {plant(release, "\"os\": \"ubuntu-latest\", \"cgo\": true, \"rebuild\": \"dry-run\"", "\"os\": \"ubuntu-latest\", \"cgo\": true"), "gives go-release engine-targets"},
 		"an input of its own":          {plant(release, "      assets: |-\n", "      os: '[\"windows-latest\"]'\n      assets: |-\n"), "gives go-release os, which"},
 		"the release reads no actions": {plant(release, "      contents: write\n      actions: read\n", "      contents: write\n"), "release job is given a token other than its own"},
 		"the nightly's read dropped":   {plant(release, "      nightly-vuln: long-runs.yml\n", ""), "gives go-release nightly-vuln ''"},
@@ -949,6 +951,8 @@ func TestTheReleaseBuildHoldsTheTreeToItsCommit(t *testing.T) {
 // a go that writes each program it is asked to build, a task whose explorer-copy writes a manifest, and a
 // binary that says what the case gives. The copy of the tag and a marked binary pass. A copy of another
 // version is refused before the binary is built, and a binary that says placeholder is refused after.
+// windows_amd64 on a linux_amd64 runner is built with MinGW and is not started: the file is read for the
+// manifest. Every other target that is not the runner's is refused.
 func TestTheReleaseEngineHoldsTheBinaryToTheCopyOfItsTag(t *testing.T) {
 	t.Parallel()
 	script := read(t, releaseBuildScript)
@@ -961,13 +965,28 @@ func TestTheReleaseEngineHoldsTheBinaryToTheCopyOfItsTag(t *testing.T) {
 	}
 	for name, tc := range map[string]struct {
 		copyVersion, says, leaves, changed, refused string
+		target, arch, notEmbedded, unset            string
 		built                                       bool
+		builds                                      []string
 	}{
 		"the tag's copy, marked": {says: "marked", built: true},
 		"a placeholder binary":   {says: "placeholder", refused: "does not say it holds a marked explorer", built: true},
 		"a copy of another tag":  {copyVersion: "v1.2.2", says: "marked", refused: "the explorer's copy is not of v1.2.3"},
 		"a file a step left":     {says: "marked", leaves: "left.txt", refused: "the tree is not its commit's before go build"},
 		"a module changed":       {says: "marked", changed: "yes", refused: "a module has been modified"},
+		"Windows on Linux": {target: "windows_amd64", built: true, builds: []string{
+			"for windows/amd64 with CC=a-gcc CXX=a-g++ CGO_LDFLAGS=-Wl,--for-windows\n",
+			"-extldflags '-static -Wl,--no-insert-timestamp'", "-o .tools/engine/windows_amd64/gragas.exe ./cmd/gragas",
+		}},
+		"Windows on Linux, the manifest not in the file": {target: "windows_amd64", notEmbedded: "yes", built: true,
+			refused: "the binary of windows_amd64 does not hold the manifest of the explorer's copy of v1.2.3"},
+		"Windows on Linux, no compiler":     {target: "windows_amd64", unset: "CC_FOR_TARGET", refused: "names no C compiler for windows_amd64"},
+		"Windows on Linux, no C++ compiler": {target: "windows_amd64", unset: "CXX_FOR_TARGET", refused: "names no C++ compiler for windows_amd64"},
+		"Windows on Linux, no linker flags": {target: "windows_amd64", unset: "CGO_LDFLAGS_FOR_TARGET", refused: "CGO_LDFLAGS_FOR_TARGET: is not set"},
+		"Windows on Linux of arm64":         {target: "windows_amd64", arch: "arm64", refused: "runs on a runner of windows_amd64, not linux_arm64"},
+		"Windows of arm64 on Linux":         {target: "windows_arm64", refused: "runs on a runner of windows_arm64, not linux_amd64"},
+		"the Mac on Linux":                  {target: "darwin_arm64", refused: "runs on a runner of darwin_arm64, not linux_amd64"},
+		"Linux of arm64 on amd64":           {target: "linux_arm64", refused: "runs on a runner of linux_arm64, not linux_amd64"},
 	} {
 		dir := testenv.TempDir(t)
 		gitOut(t, dir, "init", "-q")
@@ -981,13 +1000,24 @@ func TestTheReleaseEngineHoldsTheBinaryToTheCopyOfItsTag(t *testing.T) {
 		cmd.Dir, cmd.Stdin = dir, strings.NewReader(script)
 		cmd.Env = append(configtest.Inherited(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 			"STUBS="+filepath.ToSlash(bin), "COPY_VERSION="+tc.copyVersion, "SAYS="+tc.says, "LEAVES="+tc.leaves, "CHANGED_MODULE="+tc.changed,
-			"DRY_RUN=", "TAG=v1.2.3", "VERSION=v1.2.3", "TARGET=linux_amd64")
+			"DRY_RUN=", "TAG=v1.2.3", "VERSION=v1.2.3", "TARGET="+cmp.Or(tc.target, "linux_amd64"), "HOST_ARCH="+tc.arch,
+			"NOT_EMBEDDED="+tc.notEmbedded)
+		for _, v := range []string{"CC_FOR_TARGET=a-gcc", "CXX_FOR_TARGET=a-g++", "CGO_LDFLAGS_FOR_TARGET=-Wl,--for-windows"} {
+			if !strings.HasPrefix(v, tc.unset+"=") {
+				cmd.Env = append(cmd.Env, v)
+			}
+		}
 		out, err := cmd.CombinedOutput()
 		if (err == nil) != (tc.refused == "") || !strings.Contains(string(out), tc.refused) {
 			t.Errorf("%s: %v\n%s\nwant it to say %q", name, err, out, tc.refused)
 		}
 		if got := strings.Contains(string(out), "go builds the binary"); got != tc.built {
 			t.Errorf("%s: the binary was built: %v, want %v\n%s", name, got, tc.built, out)
+		}
+		for _, want := range tc.builds {
+			if !strings.Contains(string(out), want) {
+				t.Errorf("%s:\n%s\nwant it to say %q", name, out, want)
+			}
 		}
 	}
 }
