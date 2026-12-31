@@ -62,7 +62,10 @@ func TestARefusedTempFolderIsNamedByTheFolderItMeets(t *testing.T) {
 	apart := kinds(t)
 	for i, a := range apart {
 		setTemp(a.Dir)
-		_, _, err := FreshFolder(apart, nil, testPrefix)
+		_, made, err := FreshFolder(apart, nil, testPrefix)
+		if err == nil {
+			defer func() { _ = made() }()
+		}
 		seen, step := sayings(a, apart)
 		u, ok := errors.AsType[*Unsafe](err)
 		if !ok || !strings.HasPrefix(u.Observed, seen) || !slices.Equal(u.Fix, []string{step}) {
@@ -79,7 +82,10 @@ func TestARefusedTempFolderIsNamedByTheFolderItMeets(t *testing.T) {
 		}
 		held := slices.Clone(apart)
 		held[i].Dir = holds
-		_, _, err = FreshFolder(held, nil, testPrefix)
+		_, over, err := FreshFolder(held, nil, testPrefix)
+		if err == nil {
+			defer func() { _ = over() }()
+		}
 		seen, step = sayings(held[i], held)
 		u, ok = errors.AsType[*Unsafe](err)
 		if !ok || !strings.HasPrefix(u.Observed, seen) || !slices.Equal(u.Fix, []string{step}) {
