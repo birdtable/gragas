@@ -83,7 +83,9 @@ func TestTheReleaseReadsTheNewestFullNight(t *testing.T) {
 }
 
 // windowsLibraries are what the link puts into the Windows program that NOTICE has to name.
-var windowsLibraries = []string{"libgcc", "libstdc++", "mingw-w64 runtime", "winpthreads"}
+func windowsLibraries() []string {
+	return []string{"libgcc", "libstdc++", "mingw-w64 runtime", "winpthreads"}
+}
 
 // windowsNoticeProblems: while the release has a Windows row, NOTICE's section on the Windows program names each
 // library the cgo link puts into it.
@@ -96,7 +98,7 @@ func windowsNoticeProblems(release, notice string) []string {
 		return []string{"NOTICE has no section 'In the Windows program'"}
 	}
 	var out []string
-	for _, library := range windowsLibraries {
+	for _, library := range windowsLibraries() {
 		if !strings.Contains(section, library) {
 			out = append(out, "NOTICE's section on the Windows program does not name "+library)
 		}
@@ -116,7 +118,7 @@ func TestTheNoticeNamesWhatTheWindowsProgramHolds(t *testing.T) {
 	if len(windowsNoticeProblems(release, strings.Replace(notice, "\nIn the Windows program\n", "\n", 1))) == 0 {
 		t.Error("the section gone: judged sound")
 	}
-	for _, library := range windowsLibraries {
+	for _, library := range windowsLibraries() {
 		if len(windowsNoticeProblems(release, strings.ReplaceAll(notice, library, "a library"))) == 0 {
 			t.Error(library + " unnamed: judged sound")
 		}
