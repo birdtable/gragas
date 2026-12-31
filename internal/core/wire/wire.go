@@ -75,11 +75,12 @@ const MaxReadFiles = plugin.MaxReadFiles
 // preset in one error, pair-trees, pair_trees, quoted-glob, a quoted glob in a run line, tool-baseline, the manifest's
 // baseline, waive-rule, {rule} in its waive comment, and import-module, an
 // import in the form module, judges, wiring.judges, members-add, members_add,
-// and no-program, a manifest with no grant. A request carries it
+// no-program, a manifest with no grant, and run-line-config,
+// wiring.run_line_config. A request carries it
 // and nothing else does: Open, `plugin test` and `gragas plugin contract
 // --json` read this value, not a copy of it.
 func Features() []string {
-	return []string{plugin.FeatureBuiltResults, plugin.FeatureCacheVars, plugin.FeatureCompareUnseen, plugin.FeatureConfigAtRepository, plugin.FeatureEntryChecker, plugin.FeatureEntryExcept, plugin.FeatureFilesRead, plugin.FeatureGoModule, plugin.FeatureInstalledAt, plugin.FeatureInstalledLink, plugin.FeatureJudges, plugin.FeatureMembersAdd, plugin.FeatureNoProgram, plugin.FeatureOffEntries, plugin.FeaturePairTrees, plugin.FeaturePlacedHeld, plugin.FeatureQuotedGlob, plugin.FeatureReadNames, plugin.FeatureRefusalList, plugin.FeatureRootFile, plugin.FeatureRunLineShown, plugin.FeatureToolBaseline, plugin.FeatureVersionEndsAt, plugin.FeatureWaiveRule}
+	return []string{plugin.FeatureBuiltResults, plugin.FeatureCacheVars, plugin.FeatureCompareUnseen, plugin.FeatureConfigAtRepository, plugin.FeatureEntryChecker, plugin.FeatureEntryExcept, plugin.FeatureFilesRead, plugin.FeatureGoModule, plugin.FeatureInstalledAt, plugin.FeatureInstalledLink, plugin.FeatureJudges, plugin.FeatureMembersAdd, plugin.FeatureNoProgram, plugin.FeatureOffEntries, plugin.FeaturePairTrees, plugin.FeaturePlacedHeld, plugin.FeatureQuotedGlob, plugin.FeatureReadNames, plugin.FeatureRefusalList, plugin.FeatureRootFile, plugin.FeatureRunLineConfig, plugin.FeatureRunLineShown, plugin.FeatureToolBaseline, plugin.FeatureVersionEndsAt, plugin.FeatureWaiveRule}
 }
 
 // RequestError is a request the engine would send that breaks a rule of the
