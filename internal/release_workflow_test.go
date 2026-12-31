@@ -998,15 +998,16 @@ func TestTheReleaseEngineHoldsTheBinaryToTheCopyOfItsTag(t *testing.T) {
 		// The script is given on stdin, so no argument of the command is a variable.
 		cmd := exec.CommandContext(t.Context(), "bash", "-s", "engine")
 		cmd.Dir, cmd.Stdin = dir, strings.NewReader(script)
-		cmd.Env = append(configtest.Inherited(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
+		env := append(configtest.Inherited(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 			"STUBS="+filepath.ToSlash(bin), "COPY_VERSION="+tc.copyVersion, "SAYS="+tc.says, "LEAVES="+tc.leaves, "CHANGED_MODULE="+tc.changed,
 			"DRY_RUN=", "TAG=v1.2.3", "VERSION=v1.2.3", "TARGET="+cmp.Or(tc.target, "linux_amd64"), "HOST_ARCH="+tc.arch,
 			"NOT_EMBEDDED="+tc.notEmbedded)
 		for _, v := range []string{"CC_FOR_TARGET=a-gcc", "CXX_FOR_TARGET=a-g++", "CGO_LDFLAGS_FOR_TARGET=-Wl,--for-windows"} {
 			if !strings.HasPrefix(v, tc.unset+"=") {
-				cmd.Env = append(cmd.Env, v)
+				env = append(env, v)
 			}
 		}
+		cmd.Env = env
 		out, err := cmd.CombinedOutput()
 		if (err == nil) != (tc.refused == "") || !strings.Contains(string(out), tc.refused) {
 			t.Errorf("%s: %v\n%s\nwant it to say %q", name, err, out, tc.refused)

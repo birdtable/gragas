@@ -938,7 +938,7 @@ func TestTheOsCodeAndLintInputsNameWhatTheirMembersRead(t *testing.T) {
 	osSpecs := strings.Fields(taskVar(t, "OS_CODE_INPUTS"))
 	// The adapters folder is among os-code's inputs, and so is every Go file: the adapter-file test runs when either changes.
 	adapterFile := adaptersFolder(t) + "/newtool/1.0.0.yaml"
-	if got := uncovered(osSpecs, []string{"gate/oscode-words.txt", "gate/oscode-rows.txt", "Taskfile.yml", "scripts/a.sh", ".github/workflows/test.yml", "hooks/pre-push", "internal/x/y.go", adapterFile}); got != nil {
+	if got := uncovered(osSpecs, []string{"gate/oscode-words.txt", "gate/oscode-rows.txt", "tools/go.mod", "tools/go.sum", "Taskfile.yml", "scripts/a.sh", ".github/workflows/test.yml", "hooks/pre-push", "internal/x/y.go", adapterFile}); got != nil {
 		t.Errorf("os-code's list leaves out %v", got)
 	}
 	if got := uncovered(osSpecs, []string{"docs/checks.md"}); len(got) != 1 {
