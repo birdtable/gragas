@@ -248,7 +248,8 @@ func TestAFetchPastTheBoundIsEndedWhileGitRuns(t *testing.T) {
 
 // largest opens the largest file of dir through a Root, whose handles share
 // delete, so the file can still be renamed or removed. It may run beside the
-// test's goroutine, so it ends no test, and answers nil where it fails.
+// test's goroutine, so its own errors end no test and answer nil; only a root
+// that does not open is fatal, in configtest.Root.
 func largest(t *testing.T, dir string) *os.File {
 	t.Helper()
 	// closed here too: held until the test ends, it would hold the folder
