@@ -79,8 +79,8 @@ func textOf(b plugin.Bytes) string {
 // with. What a run printed says what the files it was made over ask, so a run
 // stands for a package only where those files are the package's, path and
 // bytes. A case with an empty have over those files stands for it too, where
-// the plugin's plan for a config asks no step over them for any of the
-// targets: there is no run to record. Where no recording of the version holds
+// the package has a built file and the plugin's plan for a config asks no step
+// over them for any of the targets: there is no run to record. Where no recording of the version holds
 // a run, there is no print to hand over, and the first one with a have says
 // how the files are read.
 func recordedFor(ctx context.Context, p Caller, version string, targets []plugin.Target, runs []recording, built []plugin.BuiltFile) (recording, bool) {
@@ -108,8 +108,12 @@ func recordedFor(ctx context.Context, p Caller, version string, targets []plugin
 func hasHave(rec recording) bool { return !rec.bare }
 
 // asksNoStep is whether the plugin's plan for a config of the built files asks
-// no step for any of the targets. A plan that fails says nothing.
+// no step for any of the targets. A plan that fails says nothing, and neither
+// does one over no file, which reads the tool's defaults, or for no target.
 func asksNoStep(ctx context.Context, p Caller, version string, targets []plugin.Target, built []plugin.BuiltFile) bool {
+	if len(built) == 0 || len(targets) == 0 {
+		return false
+	}
 	for _, t := range targets {
 		plan, err := p.Plan(ctx, plugin.PlanRequest{ToolVersion: version, Config: configOf(built), Have: []plugin.Result{}, For: plugin.ForConfig, Target: t})
 		if err != nil || len(plan.Steps) > 0 {

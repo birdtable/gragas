@@ -151,8 +151,11 @@ func TestARepositoryReadbackTakesTheRunOverTheRootsFilesAlone(t *testing.T) {
 // reads files and no print saves an empty have, and its plan for a config says
 // so. The case over the package's files stands for it; the plan says so, never
 // the empty have. A run recorded over other files is in every row, as a case
-// saved by hand is. Planted: every empty have dropped; the empty have believed
-// without the plan; the files not compared.
+// saved by hand is. An empty have says nothing of a package with no built file,
+// and where no entry names a target there is no plan to ask. Planted: every
+// empty have dropped; the empty have believed without the plan; the files not
+// compared; no built file taken for a case with no config; no target taken for
+// a plan with no step.
 func TestAnEntriesCaseWithNoRunStandsForItsFilesWhereNoStepIsAsked(t *testing.T) {
 	t.Parallel()
 	const none, aRun, onlyWithFiles = "none", "a run", "a run over files"
@@ -162,12 +165,18 @@ func TestAnEntriesCaseWithNoRunStandsForItsFilesWhereNoStepIsAsked(t *testing.T)
 		saved       string
 		built, want string
 		status      string
+		noEntry     bool
+		// unbuilt adds a package with an entry and no built file, and a
+		// saved case with no config.
+		unbuilt bool
 	}{
 		"its own files and no step":    {plan: none, saved: "1", built: "1", want: compared, status: model.CheckPassed},
 		"a wrong built file":           {plan: none, saved: "7", built: "7", want: compared, status: model.CheckFailed},
 		"other files":                  {plan: none, saved: "7", built: "1", want: notCompared, status: model.CheckNotAsked},
 		"the plan asks a run":          {plan: aRun, saved: "1", built: "1", want: notCompared, status: model.CheckNotAsked},
 		"the plan is asked with files": {plan: onlyWithFiles, saved: "7", built: "7", want: notCompared, status: model.CheckNotAsked},
+		"a package with no built file": {plan: none, saved: "1", built: "1", unbuilt: true, want: notCompared, status: model.CheckPassed},
+		"no entry to ask the plan for": {plan: none, saved: "1", built: "1", noEntry: true, want: notCompared, status: model.CheckNotAsked},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -193,7 +202,17 @@ func TestAnEntriesCaseWithNoRunStandsForItsFilesWhereNoStepIsAsked(t *testing.T)
 					b.Cases[i].Request = []byte(strings.Replace(string(k.Request), `k: 1\n`, `k: 9\n`, 1))
 				case "7-build":
 					b.Cases[i].Response = []byte(strings.Replace(string(k.Response), `k: 1\n`, `k: `+c.built+`\n`, 1))
+					if c.unbuilt {
+						two := strings.Replace(buildIn(presetIn), `"tags":[]}]`, `"tags":[]},{"entries":[`+presetIn+`],"folder":"a","tags":[]}]`, 1)
+						b.Cases[i].Request = []byte(env("build", two))
+					}
+					if c.noEntry {
+						b.Cases[i].Request = []byte(env("build", buildIn("")))
+					}
 				}
+			}
+			if c.unbuilt {
+				b.Cases = append(b.Cases, kase("18-entries", "entries", `{"config":[],"have":[],"scratch":"/s","target":"source",`+v10+`}`, ok(`{"entries":[`+entry+`]}`)))
 			}
 			b.Cases = append(b.Cases, kase("17-entries", "entries", `{"config":[{"data":{"text":"# MARK\nk: `+c.saved+`\n"},"path":"p.yml"}],"have":[],"scratch":"/s","target":"source",`+v10+`}`, ok(`{"entries":[`+entry+`]}`)))
 			got := run(t, resave(b))[23]
