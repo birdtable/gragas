@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  The tests that kill gragas part way through a write now kill at the same points in every full run. The night runs them at every point.
+time: 2026-12-31T19:00:00Z

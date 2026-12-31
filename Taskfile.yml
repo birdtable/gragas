@@ -713,6 +713,16 @@ tasks:
         timeout: 1m
       - task: secrets-full
 
+  release-crash-part:
+    desc: "A part of the release tier: the crash injection at every boundary (crash), which release-recipe runs after release; the night's ci-release-crash runs it"
+    cmds:
+      - task: gate-build
+        timeout: 5m
+      - task: tools-check
+        timeout: 1m
+      - task: crash
+        timeout: 30m
+
   release-heavy-part:
     desc: "A part of the release tier: test-heavy's journeys; the night's ci-release-heavy runs it"
     cmds:
@@ -2037,7 +2047,7 @@ tasks:
     env:
       CRASH_POINTS: "400"
     cmds:
-      - cmd: go test -count=1 -shuffle=on -timeout {{.TEST_TIMEOUT}} -run '^(TestACrash(AtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart[1-4]|InsideTheRollBackIsRolledBackAgain)|TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart[1-6])$' ./internal/journeys
+      - cmd: go test -count=1 -shuffle=on -timeout {{.TEST_TIMEOUT}} -run '^(TestACrash(AtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart[1-2]|InsideTheRollBackIsRolledBackAgain)|TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart[1-6])$' ./internal/journeys
         timeout: 30m
 
   # The pty journeys are built only where a pty is (their file's build line), so on another system go test ran none and
@@ -2281,6 +2291,13 @@ tasks:
     vars: {CALL_LIMIT: 4m0s}
     cmds:
       - cmd: sh gate/ci-release.sh {{.TASK_EXE}} secrets CALL_LIMIT={{shellQuote .CALL_LIMIT}}
+        timeout: 59m
+
+  ci-release-crash:
+    desc: a part of the release tier, the crash injection at every boundary, as the night's extra check on Linux
+    vars: {CALL_LIMIT: 4m0s}
+    cmds:
+      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} crash CALL_LIMIT={{shellQuote .CALL_LIMIT}} TEST_TIMEOUT=25m
         timeout: 59m
 
   # The night's try (long-runs.yml's go-nightly extra-checks). It approves plugins, so its script refuses to run anywhere but

@@ -976,8 +976,6 @@
         "TestAClaimsCommandReadsAndWritesNothingOfTheProjectBehindTheBlock": 22.87,
         "TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart1": 137.32,
         "TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart2": 247.96,
-        "TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart3": 25.58,
-        "TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart4": 129.44,
         "TestACrashCutsAnAppendAtEveryByte": 92.87,
         "TestACrashInsideTheRollBackIsRolledBackAgain": 43.31,
         "TestADocsExportIsAcceptedEditedAndChecked": 18.09,

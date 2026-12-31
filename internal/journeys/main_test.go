@@ -49,17 +49,21 @@ var b struct { //nolint:gochecknoglobals // one build for the whole run, made by
 	bin  string
 	err  error
 
-	// bounds is the crash plans' boundary map, made once for the run by the
-	// first crash test that asks (boundaryMap); failed is what went wrong.
-	boundsOnce sync.Once
-	bounds     map[int][]string
-	failed     string
+	// bounds holds, by plan size, the crash plans' boundaries (boundaryMap).
+	bounds sync.Map
 
-	// seed is the crash injection's seed of a run that was given none, drawn
-	// once (drawnSeed), so the parts run in one process cut one draw.
+	// seed is the crash injection's seed of a run that was given a count and
+	// no seed, drawn once (drawnSeed), so the parts run in one process cut
+	// one draw.
 	seedOnce sync.Once
 	seed     uint64
 	seedErr  error
+}
+
+// sizeBounds is the stage of each boundary of the plan of one size, read once.
+type sizeBounds struct {
+	once   sync.Once
+	stages []string
 }
 
 // gragas is the binary built from the tree for this run, the path to it: built

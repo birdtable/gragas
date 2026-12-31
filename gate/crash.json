@@ -1,40 +1,40 @@
 {
-  "$comment": "The crash list (store.recovery.2, A37): a row for each write path of a family of the tree that writes, which names in covers the commands that take it, so every command that carries the writes annotation is named once. A row is a workload, a scripted test, or outside. A workload is a command line the crash child (cmd/gragas-crash run) runs as cmd/gragas wires it, over a seeded root, killed at seeded boundaries: at least points of them on every full journeys run and every boundary in task crash. internal/journeys/crash_commands_test.go holds each to before-or-after, with no run left open, and its end states to a golden. A scripted row names the crash test that covers the command, and torn the one that cuts an append at every byte boundary of a short line. An outside row is a command that writes outside the journalled write path, with the reason and the issue that moves it onto it. internal/cli/root holds the list to the code both ways: TestEveryWritingCommandIsOnTheCrashList each family, and TestEveryWritingCommandIsNamedOnTheCrashList each command that carries the writes annotation, so a writing command no row names fails. gragas-dev gate holds this file to gate/schema/crash.schema.json.",
+  "$comment": "The crash list (store.recovery.2, A37): a row for each write path of a family of the tree that writes, which names in covers the commands that take it, so every command that carries the writes annotation is named once. A row is a workload, a scripted test, or outside. A workload is a command line the crash child (cmd/gragas-crash run) runs as cmd/gragas wires it, over a seeded root, killed at boundaries: at least points of them on every full journeys run, the same ones each time, and every boundary in task crash. internal/journeys/crash_commands_test.go holds each to before-or-after, with no run left open, and its end states to a golden. A scripted row names the crash test that covers the command, and torn the one that cuts an append at every byte boundary of a short line. An outside row is a command that writes outside the journalled write path, with the reason and the issue that moves it onto it. internal/cli/root holds the list to the code both ways: TestEveryWritingCommandIsOnTheCrashList each family, and TestEveryWritingCommandIsNamedOnTheCrashList each command that carries the writes annotation, so a writing command no row names fails. gragas-dev gate holds this file to gate/schema/crash.schema.json.",
   "crash": [
     {
       "command": "init",
       "covers": ["init"],
       "seed": "empty",
       "args": ["init", "--kind", "rulebook", "--name", "demo", "--owner", "team-a", "--apply"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "raise",
       "covers": ["raise"],
       "seed": "waiting",
       "args": ["raise", "std.errors.1", "--apply"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "rule",
       "covers": ["rule demote", "rule edit", "rule new", "rule promote", "rule retire"],
       "seed": "tables",
       "args": ["rule", "new", "--concern", "go.errors", "--statement", "Return errors, do not panic.", "--strength", "must", "--apply"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "source",
       "covers": ["source new"],
       "seed": "tables",
       "args": ["source", "new", "--slug", "effective-go", "--source-kind", "guide", "--title", "Effective Go", "--locator", "https://go.dev/doc/effective_go", "--apply"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "decision",
       "covers": ["decision govern", "decision new"],
       "seed": "tables",
       "args": ["decision", "new", "--slug", "wrap", "--title", "Wrap errors", "--text", "The cause is kept.", "--rejected", "return it bare: the step is lost", "--apply"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "journal",
@@ -60,7 +60,7 @@
       "covers": ["contract fixture"],
       "seed": "fixture",
       "args": ["contract", "fixture", "--out", "out", "--apply"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "cache",
@@ -79,21 +79,21 @@
       "covers": ["plugin add"],
       "seed": "bundled",
       "args": ["plugin", "add", "bundles/lint-a/1.0.0", "--apply"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "plugin",
       "covers": ["plugin upgrade"],
       "seed": "installed",
       "args": ["plugin", "upgrade", "bundles", "lint-a", "--apply"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "plugin",
       "covers": ["plugin record"],
       "seed": "recorded",
       "args": ["plugin", "record", "author/standin/1.0.0", "--op", "findings", "--fixture", "src/a.txt", "--apply"],
-      "points": 8
+      "points": 4
     },
     {
       "command": "plugin",
@@ -119,14 +119,14 @@
       "covers": ["preset"],
       "seed": "unwritten",
       "args": ["preset", "--apply"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "prove",
       "covers": ["prove"],
       "seed": "proved",
       "args": ["prove", "--apply"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "release",
@@ -139,14 +139,14 @@
       "covers": ["withdraw"],
       "seed": "tagged",
       "args": ["withdraw", "1.0.0", "--reason", "a rule that refuses good code", "--apply", "--confirm", "1.0.0"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "validate",
       "covers": ["validate"],
       "seed": "tables-by-hand",
       "args": ["validate", "--apply"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "waive",
@@ -166,42 +166,42 @@
       "covers": ["docs"],
       "seed": "exported",
       "args": ["docs", "--profile", "docusaurus", "--out", "pages"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "explorer",
       "covers": ["explorer"],
       "seed": "explored",
       "args": ["explorer", "--packaging", "iframe", "--out", "site"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "upgrade",
       "covers": ["upgrade"],
       "seed": "behind",
       "args": ["upgrade", "--apply"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "switch",
       "covers": ["switch"],
       "seed": "switchable",
       "args": ["switch", "globex", "2.0.0", "--from", "https://rules.example.test/globex.git", "--content-hash", "t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66", "--confirm", "globex", "--apply"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "archive",
       "covers": ["archive"],
       "seed": "archivable",
       "args": ["archive", "fixture-parent", "--confirm", "example", "--apply"],
-      "points": 6
+      "points": 4
     },
     {
       "command": "leave",
       "covers": ["leave"],
       "seed": "placed",
       "args": ["leave", "--keep-settings", "--apply"],
-      "points": 18
+      "points": 4
     }
   ]
 }
