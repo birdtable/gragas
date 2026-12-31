@@ -276,11 +276,15 @@ func TestTheSBOMNamesItsSystemWhereNoBuildCacheIsFound(t *testing.T) {
 		k, v, _ := strings.Cut(kv, "=")
 		env[k] = v
 	}
+	// the program path alone, however this system spells the name: every other
+	// name answers nothing, so none leads the go command to a build cache
 	homeless := newToolchain(func(k string) string {
-		if k == "HOME" {
-			return ""
+		for name, v := range env {
+			if k == "PATH" && strings.EqualFold(name, k) {
+				return v
+			}
 		}
-		return env[k]
+		return ""
 	}, nil)
 	var stdout, errs bytes.Buffer
 	out := filepath.Join(dir, name+sbomSuffix)

@@ -43,9 +43,8 @@ const (
 	notListedNote = "The C and C++ code inside libduckdb is not listed."
 )
 
-// sbomTool is one run of cyclonedx-gomod: the program at program, an absolute
-// path, with args, its target the system the binary was built for and cache
-// the folder its go commands build in.
+// sbomTool is one run of cyclonedx-gomod: program, an absolute path, with args,
+// for the binary's system target, its go commands building in cache.
 type sbomTool struct {
 	program string
 	args    []string
