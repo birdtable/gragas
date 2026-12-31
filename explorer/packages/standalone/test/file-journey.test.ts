@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { chromium, webkit, type BrowserType, type Page } from "playwright";
 import { engines as named, type Engine } from "../../../test/engines.ts";
+import { startBrowser } from "../../../test/start-browser.ts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { closeBrowser, closeLimit } from "./close-browser.ts";
 import { buildPage } from "./page-checks.ts";
@@ -94,7 +95,7 @@ describe.each(runs)("the page from a file in %s, %s", (name, scheme) => {
   let launch: () => Promise<Page> = () =>
     Promise.reject(new Error("not launched"));
   beforeAll(async () => {
-    const browser = await type.launch();
+    const browser = await startBrowser(type);
     close = () => closeBrowser(browser, import.meta.filename);
     launch = async () => {
       const page = await browser.newPage({ colorScheme: scheme });
