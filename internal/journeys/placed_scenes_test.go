@@ -14,8 +14,7 @@ type broken struct {
 }
 
 // The projects of a repository's folder, and what gragas check and each tool's own line must say of them with the
-// real plugins and linters. real_plugins_placed_test.go sets them up; it does not yet follow the printed lines or
-// plant a break.
+// real plugins and linters. real_plugins_placed_test.go holds them to it.
 
 // scene is a repository and what must hold of it once every line init prints in
 // each folder of projects has been followed and check there has ended 0.
@@ -45,70 +44,72 @@ const (
 	strictTS = `{"compilerOptions":{"strict":true},"include":["src"]}` + "\n"
 )
 
-var scenes = []scene{
-	{
-		name:     "one project in svc",
-		projects: []string{"svc"},
-		files: map[string]string{
-			"svc/go.mod": goMod, "svc/main.go": goMain,
-			"svc/package.json": manifest, "svc/tsconfig.json": strictTS, "svc/src/one.ts": tsMain,
-			"svc/README.md": "# Title\n",
+func scenes() []scene {
+	return []scene{
+		{
+			name:     "one project in svc",
+			projects: []string{"svc"},
+			files: map[string]string{
+				"svc/go.mod": goMod, "svc/main.go": goMain,
+				"svc/package.json": manifest, "svc/tsconfig.json": strictTS, "svc/src/one.ts": tsMain,
+				"svc/README.md": "# Title\n",
+			},
+			found: []broken{
+				{tool: "tsc", at: "svc", file: "src/two.ts", text: tsBreak, says: "TS2322"},
+				{tool: "ast-grep", at: "svc", file: "src/three.ts", text: "console.log(1);\n", says: "no-console"},
+				{tool: "markdownlint-cli2", at: "svc", file: "docs.md", text: noLang, says: "MD040"},
+				{tool: "golangci-lint", at: "svc", file: "drop.go", text: unchecks, says: "errcheck"},
+			},
 		},
-		found: []broken{
-			{tool: "tsc", at: "svc", file: "src/two.ts", text: tsBreak, says: "TS2322"},
-			{tool: "ast-grep", at: "svc", file: "src/three.ts", text: "console.log(1);\n", says: "no-console"},
-			{tool: "markdownlint-cli2", at: "svc", file: "docs.md", text: noLang, says: "MD040"},
-			{tool: "golangci-lint", at: "svc", file: "drop.go", text: unchecks, says: "errcheck"},
+		{
+			// svc2 is a second project with no exclusion and no exemption, and the
+			// same folder name below it: what svc leaves out stays found there.
+			name:     "golangci-lint with a path left out and an exemption",
+			projects: []string{"svc", "svc2"},
+			files: map[string]string{
+				"svc/go.mod": goMod, "svc/main.go": goMain, "svc/gen/doc.go": "package gen\n",
+				"svc/.golangci.yml": "version: \"2\"\nlinters:\n  exclusions:\n    paths:\n      - ^gen/\n",
+				"svc/gate/exemptions.json": `{"exemptions":[{"path":"gen/**","rule":"go.errors.1",` +
+					`"reason":"written by a generator","owner":"team-a","expires":"2099-01-01","exit":"go.mod"}]}` + "\n",
+				"svc2/go.mod": strings.Replace(goMod, "svc", "svc2", 1), "svc2/main.go": goMain, "svc2/gen/doc.go": "package gen\n",
+			},
+			silent: []broken{
+				{tool: "golangci-lint", at: "svc", file: "gen/drop.go", text: "package gen\n\nimport \"os\"\n\nfunc drop() { os.Remove(\"x\") }\n"},
+			},
+			found: []broken{
+				{tool: "golangci-lint", at: "svc2", file: "gen/drop.go", text: "package gen\n\nimport \"os\"\n\nfunc drop() { os.Remove(\"x\") }\n", says: "errcheck"},
+			},
 		},
-	},
-	{
-		// svc2 is a second project with no exclusion and no exemption, and the
-		// same folder name below it: what svc leaves out stays found there.
-		name:     "golangci-lint with a path left out and an exemption",
-		projects: []string{"svc", "svc2"},
-		files: map[string]string{
-			"svc/go.mod": goMod, "svc/main.go": goMain, "svc/gen/doc.go": "package gen\n",
-			"svc/.golangci.yml": "version: \"2\"\nlinters:\n  exclusions:\n    paths:\n      - ^gen/\n",
-			"svc/gate/exemptions.json": `{"exemptions":[{"path":"gen/**","rule":"go.errors.1",` +
-				`"reason":"written by a generator","owner":"team-a","expires":"2099-01-01","exit":"go.mod"}]}` + "\n",
-			"svc2/go.mod": strings.Replace(goMod, "svc", "svc2", 1), "svc2/main.go": goMain, "svc2/gen/doc.go": "package gen\n",
+		{
+			name:     "a Go project and a TypeScript project",
+			projects: []string{"api", "web"},
+			files: map[string]string{
+				"api/go.mod": goMod, "api/main.go": goMain,
+				"web/package.json": manifest, "web/tsconfig.json": strictTS, "web/src/one.ts": tsMain,
+			},
+			found: []broken{
+				{tool: "golangci-lint", at: "api", file: "drop.go", text: unchecks, says: "errcheck"},
+				{tool: "tsc", at: "web", file: "src/two.ts", text: tsBreak, says: "TS2322"},
+			},
+			silent: []broken{
+				{tool: "golangci-lint", at: "api", file: "../web/drop.go", text: unchecks},
+				{tool: "tsc", at: "web", file: "../api/two.ts", text: tsBreak},
+			},
 		},
-		silent: []broken{
-			{tool: "golangci-lint", at: "svc", file: "gen/drop.go", text: "package gen\n\nimport \"os\"\n\nfunc drop() { os.Remove(\"x\") }\n"},
+		{
+			name:     "packages below the root's .gragas",
+			projects: []string{"."},
+			files: map[string]string{
+				"package.json": manifest, "tsconfig.json": `{"compilerOptions":{"strict":true},"files":["one.ts"]}` + "\n", "one.ts": tsMain,
+				"web/package.json": manifest, "web/tsconfig.json": strictTS, "web/src/one.ts": tsMain,
+				"lib/package.json": manifest, "lib/src/one.ts": tsMain,
+			},
+			weaker: []broken{
+				{tool: "tsc", at: ".", file: "web/tsconfig.json", text: `{"compilerOptions":{"strict":false},"include":["src"]}` + "\n"},
+			},
+			unheld: []broken{{tool: "tsc", at: ".", file: "lib", says: "no config of tsc was found for lib"}},
 		},
-		found: []broken{
-			{tool: "golangci-lint", at: "svc2", file: "gen/drop.go", text: "package gen\n\nimport \"os\"\n\nfunc drop() { os.Remove(\"x\") }\n", says: "errcheck"},
-		},
-	},
-	{
-		name:     "a Go project and a TypeScript project",
-		projects: []string{"api", "web"},
-		files: map[string]string{
-			"api/go.mod": goMod, "api/main.go": goMain,
-			"web/package.json": manifest, "web/tsconfig.json": strictTS, "web/src/one.ts": tsMain,
-		},
-		found: []broken{
-			{tool: "golangci-lint", at: "api", file: "drop.go", text: unchecks, says: "errcheck"},
-			{tool: "tsc", at: "web", file: "src/two.ts", text: tsBreak, says: "TS2322"},
-		},
-		silent: []broken{
-			{tool: "golangci-lint", at: "api", file: "../web/drop.go", text: unchecks},
-			{tool: "tsc", at: "web", file: "../api/two.ts", text: tsBreak},
-		},
-	},
-	{
-		name:     "packages below the root's .gragas",
-		projects: []string{"."},
-		files: map[string]string{
-			"package.json": manifest, "tsconfig.json": `{"compilerOptions":{"strict":true},"files":["one.ts"]}` + "\n", "one.ts": tsMain,
-			"web/package.json": manifest, "web/tsconfig.json": strictTS, "web/src/one.ts": tsMain,
-			"lib/package.json": manifest, "lib/src/one.ts": tsMain,
-		},
-		weaker: []broken{
-			{tool: "tsc", at: ".", file: "web/tsconfig.json", text: `{"compilerOptions":{"strict":false},"include":["src"]}` + "\n"},
-		},
-		unheld: []broken{{tool: "tsc", at: ".", file: "lib", says: "no config of tsc was found for lib"}},
-	},
+	}
 }
 
 // names says whether out, what a tool printed from the folder of b, holds b's
@@ -146,7 +147,7 @@ func TestPlacedNames(t *testing.T) {
 // for, so nothing runs it and it reads as held.
 func TestPlacedSceneFolders(t *testing.T) {
 	t.Parallel()
-	for _, s := range scenes {
+	for _, s := range scenes() {
 		for _, b := range slices.Concat(s.found, s.silent, s.weaker, s.unheld) {
 			if !slices.Contains(s.projects, b.at) {
 				t.Errorf("%s: %s runs in %s, which is none of %v", s.name, b.file, b.at, s.projects)
