@@ -5,10 +5,12 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"time"
 
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/host/treepin"
@@ -74,10 +76,58 @@ func runBrowsers(args []string, stdout, stderr io.Writer) int {
 	}
 	if err != nil {
 		talk.Text("gragas-dev browsers: " + err.Error() + "; run task tools, and never run a browser from the folder\n")
+		written, err := writtenSince(folder)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			talk.Text("gragas-dev browsers: what was written after the install is not read: " + err.Error() + "\n")
+		}
+		if len(written) > 0 {
+			talk.Text("gragas-dev browsers: written after the install: " + strings.Join(written, ", ") + "\n")
+		}
 		return exitFailed
 	}
 	(&say.Speaker{W: stdout}).Text("browsers: .tools/" + name + " is the tree tools.yaml pins for " + *platform + "\n")
 	return exitDone
+}
+
+// writtenSince names up to ten files of the browsers folder written after their browser's own
+// INSTALLATION_COMPLETE, which Playwright writes once its install has placed the browser, each with
+// its time in UTC: a refusal then says what was written there since. It reads names and times alone
+// and decides nothing, so an entry it cannot read is left out. The empty DEPENDENCIES_VALIDATED, which
+// task tools writes after the install, is left out too.
+func writtenSince(folder string) (out []string, err error) {
+	root, err := os.OpenRoot(folder)
+	if err != nil {
+		return nil, fmt.Errorf("open %s: %w", folder, err)
+	}
+	defer func() { err = errors.Join(err, root.Close()) }()
+	entries := 0
+	installed := map[string]time.Time{}
+	err = fs.WalkDir(root.FS(), ".", func(path string, e fs.DirEntry, err error) error {
+		if entries++; entries > treepin.MaxEntries || len(out) == 10 {
+			return fs.SkipAll
+		}
+		if err != nil || e.IsDir() {
+			return nil //nolint:nilerr // An unreadable entry is left out: the refusal stands without it.
+		}
+		browser, _, _ := strings.Cut(path, "/")
+		at, seen := installed[browser]
+		if !seen {
+			if marker, err := root.Stat(browser + "/INSTALLATION_COMPLETE"); err == nil {
+				at = marker.ModTime()
+			}
+			installed[browser] = at
+		}
+		info, err := e.Info()
+		if err != nil || at.IsZero() || !info.ModTime().After(at) || (e.Name() == "DEPENDENCIES_VALIDATED" && info.Size() == 0) {
+			return nil //nolint:nilerr // As above.
+		}
+		out = append(out, fmt.Sprintf("%q (%s)", path, info.ModTime().UTC().Format("15:04:05Z")))
+		return nil
+	})
+	if err != nil {
+		return out, fmt.Errorf("walk %s: %w", folder, err)
+	}
+	return out, nil
 }
 
 // playwrightVersion is the browsers block's own version line. It names a folder, so it holds no separator.

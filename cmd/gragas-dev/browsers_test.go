@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 )
 
 const pinFixture = `tools:
@@ -54,6 +55,17 @@ func TestTheBrowsersFolderIsHeldToItsPinAndAPlantedFileIsRefused(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "x", "browser"), []byte("one"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// The install's marker, written after what the install placed.
+	installed := time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)
+	marker := filepath.Join(folder, "x", "INSTALLATION_COMPLETE")
+	if err := os.WriteFile(marker, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for path, at := range map[string]time.Time{filepath.Join(folder, "x", "browser"): installed.Add(-time.Minute), marker: installed} {
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// --print reads the pinned version, which names the folder, from tools.yaml.
 	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), []byte("browsers:\n  playwright: 1.0.0\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -76,9 +88,16 @@ func TestTheBrowsersFolderIsHeldToItsPinAndAPlantedFileIsRefused(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(folder, "x", "planted"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	later := installed.Add(time.Hour)
+	if err := os.Chtimes(filepath.Join(folder, "x", "planted"), later, later); err != nil {
+		t.Fatal(err)
+	}
 	errs.Reset()
 	if code := run(context.Background(), args, &out, &errs); code != exitFailed || !strings.Contains(errs.String(), pin) {
 		t.Fatalf("a planted file passed, or the refusal does not name the pin: %d %s", code, errs.String())
+	}
+	if want := `written after the install: "x/planted" (13:00:00Z)` + "\n"; !strings.HasSuffix(errs.String(), want) {
+		t.Errorf("the refusal does not end with %q, naming the written file alone: %s", want, errs.String())
 	}
 }
 
