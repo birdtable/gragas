@@ -164,7 +164,7 @@ func TestAMemberIsSkippedOnlyWhenItsInputsAreTheBasesAndAnyChangeRunsIt(t *testi
 		{"the explorer edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "explorer/a.ts", "export const x = 1\n") }, func(i int) bool { return skipMembers()[i].explorer }},
 		{"an untracked explorer file", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "explorer/b.ts", "export {}\n") }, func(i int) bool { return skipMembers()[i].explorer }},
 		{"an ignored file under the explorer", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "explorer/node_modules/p/i.js", "x\n") }, func(int) bool { return false }},
-		{"a contract file edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "internal/testdata/contract-v1/x.json", "\n") }, func(i int) bool { return skipMembers()[i].contract }},
+		{"a contract file edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "internal/testdata/contract-v1/x.json", "\n") }, func(i int) bool { return skipMembers()[i].name == "os-code" || skipMembers()[i].contract }},
 		{"the licence list edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "gate/licences.txt", "ISC\n") }, func(i int) bool {
 			return skipMembers()[i].licences || skipMembers()[i].name == "explorer-test" || skipMembers()[i].name == partsTask // licences.test.ts reads the list
 		}},
@@ -195,11 +195,17 @@ func TestAMemberIsSkippedOnlyWhenItsInputsAreTheBasesAndAnyChangeRunsIt(t *testi
 			return skipMembers()[i].goFile && skipMembers()[i].name == "os-code"
 		}},
 		{"the rendered lint config edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, ".golangci.yml", "# x\n") }, func(i int) bool {
-			return skipMembers()[i].name == "lint-diff-system"
+			return skipMembers()[i].name == "os-code" || skipMembers()[i].name == "lint-diff-system"
 		}},
-		{"a lint rule file edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "lint/project.yml", "# x\n") }, func(i int) bool { return skipMembers()[i].name == "lint-diff-system" }},
-		{"the layers edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "layers.yaml", "# x\n") }, func(i int) bool { return skipMembers()[i].name == "lint-diff-system" }},
-		{"the tools pins edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "tools.yaml", "# x\n") }, func(i int) bool { return skipMembers()[i].explorer || skipMembers()[i].name == "lint-diff-system" }},
+		{"a lint rule file edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "lint/project.yml", "# x\n") }, func(i int) bool {
+			return skipMembers()[i].name == "os-code" || skipMembers()[i].name == "lint-diff-system"
+		}},
+		{"the layers edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "layers.yaml", "# x\n") }, func(i int) bool {
+			return skipMembers()[i].name == "os-code" || skipMembers()[i].name == "lint-diff-system"
+		}},
+		{"the tools pins edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "tools.yaml", "# x\n") }, func(i int) bool {
+			return skipMembers()[i].name == "os-code" || skipMembers()[i].explorer || skipMembers()[i].name == "lint-diff-system"
+		}},
 		{"the Taskfile edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "Taskfile.yml", "# a stricter member\n") }, func(int) bool { return true }},
 		{"a doc edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "README.md", "x\n") }, func(int) bool { return false }},
 		{"no origin/main", func(t *testing.T, d string) {
