@@ -146,7 +146,7 @@ func TestARulebookMovesItsBaseAndKeepsItsThreeDifferences(t *testing.T) {
 }
 
 // movedLine is the history of the small rulebook after its move.
-const movedLine = `{"after":{"status":"active"},"changed":[{"after":"sha256:11279ee50f52ad3f9b60d1e9debaa973a08dfa476fb0cddcf87868ffc6475354","before":"sha256:30c99e8b103eacbe6f6d6e1b54b06ca6d5f3164b4f50094334a517ae95ca8fba","field":"base.version"}],"command":"gragas upgrade","entity":"rulebook:example","format":3,"kind":"upgrade","number":1,"plan":"sha256:304544649dbc84f2020271e061e870948e67ed3cd5441be5d28614b6ab30c5e5","when":"2026-11-29T10:00:00Z","who":"gragas test"}` + "\n"
+const movedLine = `{"after":{"status":"active"},"changed":[{"after":"sha256:11279ee50f52ad3f9b60d1e9debaa973a08dfa476fb0cddcf87868ffc6475354","before":"sha256:30c99e8b103eacbe6f6d6e1b54b06ca6d5f3164b4f50094334a517ae95ca8fba","field":"base-version"}],"command":"gragas upgrade","entity":"rulebook:example","format":3,"kind":"upgrade","number":1,"plan":"sha256:304544649dbc84f2020271e061e870948e67ed3cd5441be5d28614b6ab30c5e5","when":"2026-11-29T10:00:00Z","who":"gragas test"}` + "\n"
 
 // TestAMoveNamesALineWhoseRuleIsGoneAndRefusesTheYes: a skip, change or level
 // line on a rule the new release holds no more is named, and nothing is written.

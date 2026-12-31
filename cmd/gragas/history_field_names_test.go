@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -82,5 +84,76 @@ func TestTheHistorySchemaTakesTheLineOfEveryGovernanceSetting(t *testing.T) {
 		if len(problems) != 0 {
 			t.Errorf("%s: the schema refuses the line: %+v", name, problems)
 		}
+	}
+}
+
+// TestTheHistorySchemaTakesTheLineOfAMovedBase: the yes to a base's move writes
+// a line that holds the format's schema, and the moved rulebook validates.
+// Risk: the yes is refused over its own history line and writes nothing.
+func TestTheHistorySchemaTakesTheLineOfAMovedBase(t *testing.T) {
+	t.Parallel()
+	_, baseDir, baseRun, _ := tablesProject(t)
+	edit(t, baseDir, "rulebook.json", `"my-rules"`, `"company"`)
+	versions := t.TempDir()
+	released := func(previous ...string) []string {
+		t.Helper()
+		args := append([]string{"release", "--releases", versions, "--apply"}, previous...)
+		if code, said := baseRun(args...); code != 0 {
+			t.Fatalf("the base's release: exit %d\n%s", code, said)
+		}
+		folders, err := os.ReadDir(versions)
+		if err != nil {
+			t.Fatal(err)
+		}
+		names := make([]string, len(folders))
+		for i, f := range folders {
+			names[i] = f.Name()
+		}
+		return names
+	}
+	first := released()
+	edit(t, baseDir, "rules.jsonl", "Say why.", "Say why, briefly.")
+	both := released("--previous", filepath.Join(versions, first[0]))
+	second := slices.DeleteFunc(both, func(v string) bool { return slices.Contains(first, v) })
+	if len(first) != 1 || len(second) != 1 {
+		t.Fatalf("the base's releases: %v, then %v", first, second)
+	}
+
+	_, dir, run, _ := tablesProject(t)
+	edit(t, dir, "rules.jsonl", "base.general.1", "base.general.2")
+	edit(t, dir, "rules.jsonl", "Say why.", "Say who.")
+	printed := regexp.MustCompile(`t2:[0-9a-f]{64}`)
+	onBase := func(fingerprint string) {
+		t.Helper()
+		was := regexp.MustCompile(`\n\s*"base": \{[^}]*\},`).ReplaceAllString(readIn(t, dir, "rulebook.json"), "")
+		base := `"base": {"name": "company", "version": "` + first[0] + `", "source": "` + filepath.ToSlash(versions) + `", "fingerprint": "` + fingerprint + `"},`
+		writeIn(t, dir, "rulebook.json", strings.Replace(was, "{", "{\n  "+base, 1))
+	}
+	onBase(printedOf(t, run, onBase))
+	_, said := run("upgrade", "--to", second[0])
+	next := printed.FindString(said)
+	if next == "" {
+		t.Fatalf("the refusal names no fingerprint:\n%s", said)
+	}
+
+	if code, said := run("upgrade", "--to", second[0], "--content-hash", next, "--apply"); code != 0 {
+		t.Fatalf("gragas upgrade --apply: exit %d\n%s", code, said)
+	}
+
+	lines := strings.Split(strings.TrimSpace(readIn(t, dir, "history.jsonl")), "\n")
+	line := lines[len(lines)-1]
+	if !strings.Contains(line, `"kind":"`+coreapi.BaseUpgradeKind+`"`) {
+		t.Fatalf("the last line is of another change: %s", line)
+	}
+	p := testWorld(t, nil, config.Config{})
+	problems, err := p.Schema.Check("v3/history.schema.json", []byte(line), func(s string) string { return s })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 0 {
+		t.Errorf("the schema refuses the line: %+v", problems)
+	}
+	if code, said := run("validate"); code != 0 || !strings.Contains(said, " 0 findings") {
+		t.Errorf("validate after the move: exit %d\n%s", code, said)
 	}
 }

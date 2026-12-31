@@ -3,7 +3,8 @@ package coreapi
 // gragas plan and gragas upgrade in a rulebook's folder (S64): moving the
 // base a rulebook names to a newer release. Only the direct base is fetched,
 // its release and the new one, each held to its fingerprint; a yes writes
-// base.version, base.fingerprint and a history line, and nothing else.
+// base.version, base.fingerprint and a history line, whose field is
+// base-version, and nothing else.
 
 import (
 	"context"
@@ -111,7 +112,7 @@ func BaseUpgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua Base
 				Kind: BaseUpgradeKind, Entity: "rulebook:" + cur.name,
 				After: model.Lifecycle{Status: model.Active},
 				Changed: []model.FieldChange{
-					{Field: "base.version", Before: model.Digest(digest.Prefixed([]byte(cur.from))), After: model.Digest(digest.Prefixed([]byte(cur.to)))},
+					{Field: "base-version", Before: model.Digest(digest.Prefixed([]byte(cur.from))), After: model.Digest(digest.Prefixed([]byte(cur.to)))},
 				},
 			}
 			return format.YesRecord(p.Tree, p.Schema, ua.Root, cur.history, e)(y)
