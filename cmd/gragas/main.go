@@ -51,8 +51,9 @@ import (
 // run-gragas -call-limit, for a test or a CI landing that bounds its own call;
 // empty, as a person's run and every release build leave it, is the product's
 // TimeLimit. callReport is the path of a file the run writes its slowest plugin
-// call to (call_report.go), stamped only by gragas-dev's run-gragas for a CI
-// landing; empty, as every other build leaves it, times no call. No release
+// call to, and has it print a line of each call on stderr (call_report.go),
+// stamped only by gragas-dev's run-gragas for a CI landing and by a timed run
+// of a new project; empty, as every other build leaves it, times no call. No release
 // names either (TestNoReleaseBuildStampsACallLimit), and gragas-release
 // refuses a binary that holds a report's name. commit, callLimit and
 // callReport share a line, so the one suppression of them is the list's one
@@ -98,7 +99,7 @@ func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config, say word
 	lock := &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clock.Clock{}, Roots: judged}
 	trust := hostfs.NewApprovals(writer, clock.Clock{}, cfg.StateDir, cfg.Mounts, roots)
 	bundles := bundlesOf(tree, cfg, say)
-	calls := callsOf(tree, callLimit, callReport)
+	calls := callsOf(tree, os.Stderr, callLimit, callReport)
 	calls.say = say
 	calls.interpreting = func(cause error) {
 		aside(os.Stderr, "gragas: plugins run slower, on the interpreter, since the compiler did not start:", cause)
@@ -249,7 +250,7 @@ func (d dependencies) Requires(path string, data []byte) (model.DependencyManife
 // runtime go. calls.limit is the host's time limit of one call: world passes
 // zero, the product's TimeLimit, unless the binary was stamped with a
 // callLimit for a test; only a test passes another. calls.done, set only by a
-// callReport stamp, is told each call's time by the system clock.
+// callReport stamp, is told of each call, timed by the system clock.
 func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, calls hostCalls) port.Plugins {
 	host, err := hostplugin.New(hostplugin.Config{
 		Bundles:   bundles,

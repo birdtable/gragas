@@ -167,7 +167,7 @@ func pluginsFixture(t *testing.T) contracttest.PluginsFixture {
 	}
 	var ran atomic.Int64
 	h, err := New(Config{
-		CallDone: func(string, plugin.Op, time.Duration) { ran.Add(1) },
+		CallDone: func(Call) { ran.Add(1) },
 		Clock:    stoppedClock{},
 		Bundles:  bundles,
 		Trust:    approvedBut{no: unapproved.Locked},

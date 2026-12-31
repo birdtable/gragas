@@ -61,12 +61,13 @@ type Config struct {
 	// other tests, where a call held to the wall clock is the machine's load,
 	// not the plugin's. A negative limit is refused.
 	TimeLimit time.Duration
-	// CallDone, when set, is told as each call ends, whatever it answered,
-	// the plugin's name, the operation and how long the call took by Clock.
-	// The product sets no CallDone and times no
-	// call: only a build gragas-dev stamps with main's callReport does, so a
-	// CI run can say its slowest call (gragas-dev run-gragas).
-	CallDone func(name string, op plugin.Op, took time.Duration)
+	// CallDone, when set, is told of each call as it ends, whatever it
+	// answered, timed by Clock. It is not told of an answer that was kept, nor
+	// of a module that did not compile, since neither ran a call.
+	// The product sets no CallDone and times no call: only a build stamped
+	// with main's callReport does, so a CI run can say its slowest call
+	// (gragas-dev run-gragas), and each of them.
+	CallDone func(Call)
 	// Clock is what times a call for CallDone, a port main always fills
 	// (arch.ports.5); it is read only when CallDone is set.
 	Clock port.Clock
@@ -78,6 +79,26 @@ type Config struct {
 	// wazero's interpreter, slower. The cause is a refusal of the system's or a fault of ours, and
 	// the host does not tell them apart.
 	Interpreting func(cause error)
+}
+
+// Call is one call as CallDone is told of it.
+type Call struct {
+	// Plugin is the plugin's name, and Op the operation it was asked.
+	Plugin string
+	Op     plugin.Op
+	// Target is the request's target, "" for an operation that has none.
+	Target string
+	// Round is a plan's round, from 0, and -1 for an operation that has none.
+	Round int
+	// Request is the digest of the request's bytes, with the path of its
+	// scratch folder, which is new for each read, as one word: two calls that
+	// ask the same have the same.
+	Request string
+	// Bytes is the request's length, as the module read it.
+	Bytes int
+	// Module is how long the call waited for its module, which the plugin's
+	// first call compiles, and Took how long the module then ran.
+	Module, Took time.Duration
 }
 
 // Host is the adapter of port.Plugins: one runtime, made at the first compile,
