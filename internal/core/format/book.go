@@ -47,9 +47,9 @@ type reader struct {
 // droppedByTheNextRelease is the finding of a file no loader reads any more.
 const droppedByTheNextRelease = "no longer read: its entries would be dropped by the next release; remove it, or move what it holds you want kept"
 
-// skipNamed is the finding of the old list of rules left out, which names the
+// skipNamed is the finding of a list of rules left out, which names the
 // way that works.
-const skipNamed = "no longer read: a rulebook leaves a base's rule out with a line of skip in " + RulebookFile + "; write one for each rule, then remove this file"
+const skipNamed = "not read: a rulebook leaves a base's rule out with a line of skip in " + RulebookFile
 
 // dropped is a finding for each of names that the rulebook's folder holds.
 func (r reader) dropped(names ...string) {

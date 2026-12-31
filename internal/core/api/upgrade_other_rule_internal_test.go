@@ -7,6 +7,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -83,5 +84,42 @@ func TestAnUpgradeRefusesWhateverWouldNameAnotherRule(t *testing.T) {
 		if err := of(change); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("got %v, want %q named", err, want)
 		}
+	}
+}
+
+// TestAnUpgradeGoesOnWhereGitNeverTrackedAFile: a project with nothing tracked
+// and no commit has no comment at a merge base; one whose index was emptied, or
+// whose files git cannot list, may have.
+//
+// Risk: no new project can upgrade before its first commit, or an upgrade goes
+// on past comments that nobody read.
+func TestAnUpgradeGoesOnWhereGitNeverTrackedAFile(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"a.go": "package a //nolint\n"}
+	lint := model.Rule{ID: "std.errors.1", Strength: model.Must, Status: model.Active,
+		Bindings: []model.Binding{{Tool: "lint", Target: "source", Key: "a", Severity: "error", RunPoint: model.RunCommit}}}
+	stop := func(repo porttest.Repo, git bool) error {
+		w := porttest.NewWorld(t)
+		root := w.Seed("p", files)
+		w.SeedRepo(root, repo)
+		var open func() (port.History, error)
+		if git {
+			open = func() (port.History, error) { return w.Ports().History, nil }
+		}
+		seen := commentsSeen(t.Context(), commentsRead{tree: w.Ports().Tree, root: root, day: "2026-12-30", say: func(s string) string { return s },
+			open: open, rows: []Reader{{Tool: "lint", Directive: "nolint"}}, book: model.Book{Rules: []model.Rule{lint}}, units: []unit{{scope: project.Scope{Parts: []string{"std"}}}}})
+		u := upgradeWrite{seen: &weakerSeen{comments: seen}, packages: []project.PackagePin{}}
+		u.r = upgradeRead{p: w.Ports(), l: project.Loaded{Root: root, Folder: ".gragas", PinPath: ".gragas/pin.json"}}
+		return u.otherRuleStop(t.Context(), upgradeGot{})
+	}
+	if err := stop(porttest.Repo{Index: map[string]string{}}, true); err != nil {
+		t.Errorf("with nothing ever tracked: %v; want the upgrade to go on", err)
+	}
+	emptied := porttest.Repo{Index: map[string]string{}, Heads: map[string]porttest.Rev{"HEAD": {Files: files}}}
+	if err := stop(emptied, true); err == nil || !strings.Contains(err.Error(), "git add") {
+		t.Errorf("with the index emptied: %v; want the upgrade refused, naming git add", err)
+	}
+	if err := stop(porttest.Repo{Index: map[string]string{}}, false); err == nil || !strings.Contains(err.Error(), "git is not set up") {
+		t.Errorf("with no git: %v; want the upgrade refused by it", err)
 	}
 }

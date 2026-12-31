@@ -23,35 +23,42 @@ func verbsOf(g *git.Git) []string {
 }
 
 // TestFilesRunsNoNewVerb: the count check's two listings, the
-// base's and the index's, run the verbs they ran before ids were listed, and
-// the ids of the work tree add exactly one run, hash-object --no-filters
-// --stdin-paths with no -w, with the prefix every verb has. Planted
-// failures: a run a path; a cat-file run for the ids; -w left on.
+// base's and the index's, run no verb but their own, and the ids of the work
+// tree add exactly one run, hash-object --no-filters --stdin-paths with no -w,
+// with the prefix every verb has. One adapter runs both, since gitrun's
+// config-include-set comes before work-top only once the repository's settings
+// files are settled (2 s old): it may be among the listings' runs or not, so
+// two adapters' lists are not to be compared. Planted failures: a run a path; a
+// cat-file run for the ids, or in a listing; -w left on.
 func TestFilesRunsNoNewVerb(t *testing.T) {
 	t.Parallel()
 	home, root := makeHistory(t, contracttest.TheHistory())
-	listings := func(g *git.Git) {
-		t.Helper()
-		for _, rev := range []string{"v2", ""} {
-			if _, err := g.Files(t.Context(), root, rev); err != nil {
-				t.Fatal(err)
-			}
+	g := adapter(t, configtest.Git(t), home)
+	for _, rev := range []string{"v2", ""} {
+		if _, err := g.Files(t.Context(), root, rev); err != nil {
+			t.Fatal(err)
 		}
 	}
-	before := adapter(t, configtest.Git(t), home)
-	listings(before)
-	after := adapter(t, configtest.Git(t), home)
-	listings(after)
+	listed := verbsOf(g)
 	paths := []string{"README", "empty", "new.txt", "rules/a.yaml"}
-	ids, err := after.WorkObjects(t.Context(), root, paths)
+	ids, err := g.WorkObjects(t.Context(), root, paths)
 	if err != nil || len(ids) != len(paths) {
 		t.Fatalf("WorkObjects(%q) = %q, %v", paths, ids, err)
 	}
-	want := append(verbsOf(before), "work-objects")
-	if got := verbsOf(after); !slices.Equal(got, want) {
-		t.Fatalf("the runs were %q; want the listings' %q and one more, work-objects", got, verbsOf(before))
+	if got := verbsOf(g)[len(listed):]; !slices.Equal(got, []string{"work-objects"}) {
+		t.Fatalf("the ids of the work tree ran %q; want one run, work-objects", got)
 	}
-	last := after.Ran()[len(after.Ran())-1]
+	count := map[string]int{}
+	for _, verb := range listed {
+		count[verb]++
+		if !slices.Contains([]string{"version", "work-top", "resolve-commit", "tree-files", "index-files", "config-include-set"}, verb) {
+			t.Errorf("the listings ran %q, which is none of theirs: %q", verb, listed)
+		}
+	}
+	if count["tree-files"] != 1 || count["index-files"] != 1 || count["work-top"] > 2 {
+		t.Errorf("the listings ran %q; want tree-files and index-files once each and work-top once a listing at most", listed)
+	}
+	last := g.Ran()[len(g.Ran())-1]
 	// the prefix and the pins are gitrun's, which its own tests hold
 	tail := []string{"hash-object", "--no-filters", "--stdin-paths"}
 	if len(last.Argv) < len(tail) || !slices.Equal(last.Argv[len(last.Argv)-len(tail):], tail) || last.Dir != string(root) || last.Code != 0 {

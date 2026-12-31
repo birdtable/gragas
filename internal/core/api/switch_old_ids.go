@@ -211,14 +211,14 @@ func namedInRecords(from namedFrom) []namedInProject {
 	return out
 }
 
-// namedInComments are the words of the code's skip comments, none before they
-// are read.
+// namedInComments are the words of the skip comments in the tracked files, none
+// before they are read or where git never tracked a file.
 func (w upgradeWrite) namedInComments() ([]namedInProject, error) {
 	if w.seen == nil {
 		return nil, nil
 	}
 	comments := w.seen.comments
-	if comments.why != "" {
+	if comments.why != "" && comments.why != noneTracked {
 		return nil, refusedUpgrade(advise("mend what is named, then run "+w.r.command()+" again"),
 			"whether a skip comment in the code names another rule after the move cannot be told: %s", w.r.said.say(comments.why))
 	}

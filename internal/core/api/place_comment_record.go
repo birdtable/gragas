@@ -5,6 +5,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -181,6 +182,10 @@ func commented(rows []Reader, tool string) bool {
 	return false
 }
 
+// noneTracked is why nothing was read where git never tracked a file: no merge
+// base then holds a comment, where any other reason leaves that open.
+const noneTracked = "no file is tracked by git yet"
+
 // commentFiles are the project's tracked files that are no links, and the work
 // tree to read them through, or why they cannot be listed.
 func commentFiles(ctx context.Context, in commentsRead) ([]audit.Tracked, readFS, string) {
@@ -203,13 +208,32 @@ func commentFiles(ctx context.Context, in commentsRead) ([]audit.Tracked, readFS
 		}
 	}
 	if len(out) == 0 {
-		return none("no file is tracked by git yet")
+		return none(noFileWhy(ctx, history, in.root, len(listed)))
 	}
 	src, err := in.tree.FS(in.root)
 	if err != nil {
 		return none("the project could not be read")
 	}
 	return out, readFS{src}, ""
+}
+
+// noFileWhy is why no comment was read where the index, of entries entries,
+// lists no file: noneTracked only where it lists nothing at all and no commit
+// holds a file.
+func noFileWhy(ctx context.Context, history port.History, root model.Root, entries int) string {
+	if entries > 0 {
+		return "git tracks links or submodules here and no file"
+	}
+	committed, err := history.Files(ctx, root, "HEAD")
+	switch {
+	case errors.Is(err, port.ErrNoRev):
+		return noneTracked
+	case err != nil:
+		return "the files of the last commit could not be read"
+	case len(committed) > 0:
+		return "git tracks none of the last commit's files until git add lists them"
+	}
+	return noneTracked
 }
 
 // added are the tools whose comments this plan writes: those counted that

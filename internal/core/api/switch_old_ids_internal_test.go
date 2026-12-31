@@ -65,3 +65,16 @@ func TestASwitchNamesEveryLineThatWouldReachARuleByItsOldID(t *testing.T) {
 		t.Errorf("a line a pair moves is named: %v", moved)
 	}
 }
+
+// TestASwitchGoesOnWhereGitNeverTrackedAFile: with nothing ever tracked no
+// merge base holds a comment, so their being unread refuses nothing.
+//
+// Risk: no new project can switch or upgrade before its first commit.
+func TestASwitchGoesOnWhereGitNeverTrackedAFile(t *testing.T) {
+	t.Parallel()
+	w := upgradeWrite{seen: &weakerSeen{comments: commentSeen{why: noneTracked}}}
+	w.r = upgradeRead{word: switchWord}
+	if got, err := w.namedInComments(); err != nil || len(got) != 0 {
+		t.Errorf("got %+v, %v; want it to go on with no comment", got, err)
+	}
+}
