@@ -10,6 +10,9 @@ AgentSaid
 # print as their document.
 AskedLines
 AuditPlugins
+# BaseUpgradeAsk: which release a rulebook's base is moved to, where, and the
+# fingerprint a person gave for it, handed whole to BaseUpgrade.
+BaseUpgradeAsk
 # BindAsk: who asks for a bind, where, and how the tool is asked for its
 # entry, handed whole to Bind.
 BindAsk

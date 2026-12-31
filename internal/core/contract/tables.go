@@ -27,12 +27,12 @@ func Tables() []ddl.Table {
 	return []ddl.Table{
 		dimensions(), tags(), tagRelations(), tagTerms(), tagMatchers(), scopes(), scopeTags(),
 		rules(), ruleReasoning(), rulebook(), ruleTags(), ruleScopes(),
-		exemptions(), exemptionSources(), ruleSources(), ruleRelations(),
+		exemptions(), exemptionSources(), ruleSources(), ruleRelations(), ruleAliases(),
 		sources(), decisions(), terms(), documents(), documentSections(),
 		locks(), lockFiles(), lockTools(), lockPlugins(),
 		tools(), exampleTargets(), bindings(),
 		documentTags(), documentScopes(),
-		rulebookOwners(), rulebookBase(), rulebookBases(), testedTools(), testedPlugins(), testedAdapters(),
+		rulebookOwners(), rulebookAllows(), rulebookBase(), rulebookBases(), rulebookBaseAllows(), testedTools(), testedPlugins(), testedAdapters(),
 		projectHolds(),
 		savedQueries(),
 		places(), rowRulebooks(),
@@ -344,6 +344,21 @@ func ruleSources() ddl.Table {
 		// One source may be cited at two places of one rule, so the place is part of the key.
 		// NULLs repeat in a UNIQUE: the check query of ruleSources refuses the copy with none.
 		Indexes: []ddl.Index{{Name: "rule_sources_reference", Columns: []string{"rule_id", "source_id", "backs", "location"}, Unique: true}},
+	}
+}
+
+// ruleAliases are the ids a rule had before it was renumbered. A table of its
+// own, so that they stay where a history is restarted.
+func ruleAliases() ddl.Table {
+	return ddl.Table{
+		Name:    "rule_aliases",
+		Comment: "rule_aliases are the ids a rule had before it was renumbered.",
+		Columns: []ddl.Column{
+			{Name: "alias", Type: ddl.Text, Comment: "an id the rule had before"},
+			{Name: "rule_id", Type: ddl.Text, Comment: "the rule"},
+		},
+		PrimaryKey:  []string{"alias"},
+		ForeignKeys: []ddl.ForeignKey{refer("rules", "rule_id")},
 	}
 }
 

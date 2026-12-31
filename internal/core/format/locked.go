@@ -14,8 +14,8 @@ const LockFile = "ids.lock"
 
 // lockedIDs reads the book's ids.lock, when there is one, and adds a finding
 // for each id it lists that no rule holds: an id is frozen at birth, so a rule
-// is retired with replaced_by and keeps its id. A rule of an older form that
-// has the id as an alias holds it too. A book with no ids.lock has issued
+// is retired with replaced_by and keeps its id. A renumbered rule that has the
+// id as an alias holds it too. A book with no ids.lock has issued
 // nothing gen has written, and holds no finding here.
 func (r reader) lockedIDs() error {
 	file := join(r.dir, LockFile)
@@ -39,8 +39,8 @@ func (r reader) lockedIDs() error {
 }
 
 // unlistedIDs adds a finding for each of rules whose id the book's ids.lock
-// lacks, when the book has the file: a rule that is not listed could be taken
-// out and no check would say so.
+// lacks, and for each old id of theirs it lacks, when the book has the file: a
+// rule that is not listed could be taken out and no check would say so.
 func (r reader) unlistedIDs(rules []model.Rule) error {
 	file := join(r.dir, LockFile)
 	if !r.exists(file) {
@@ -57,6 +57,11 @@ func (r reader) unlistedIDs(rules []model.Rule) error {
 	for _, rule := range rules {
 		if !listed[rule.ID] {
 			r.add(file, 0, fmt.Sprintf("%s is not in ids.lock: add it on a line of its own, so that its id is never used again", rule.ID))
+		}
+		for _, old := range rule.Aliases {
+			if !listed[old] {
+				r.add(file, 0, fmt.Sprintf("%s, an old id of %s, is not in ids.lock: an old id is one that was issued, so it stands there on a line of its own", old, rule.ID))
+			}
 		}
 	}
 	return nil

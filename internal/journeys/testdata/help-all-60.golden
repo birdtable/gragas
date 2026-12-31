@@ -225,7 +225,7 @@ $ gragas --help --all
     leave [--flags]                        Take what gragas
                                            wrote out of a
                                            project
-    plan [--flags]                         Show what a
+    plan [rulebook|project] [--flags]      Show what a
                                            change of the pin
                                            or a new release
                                            would do
@@ -276,9 +276,9 @@ $ gragas --help --all
                                            the project's pin
     tools                                  List the tools
                                            the rules bind to
-    upgrade [--flags]                      Move a project to
-                                           a newer release
-                                           of its rulebook
+    upgrade [rulebook|project] [--flags]   Move a project or
+                                           a rulebook to a
+                                           newer release
     validate [--flags]                     Check a rulebook
                                            and list what is
                                            wrong in it

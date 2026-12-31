@@ -136,7 +136,10 @@ func (c *placedCheck) settledAtBase(ctx context.Context, names port.FileNames, a
 		return baseBooks{}, nil, fmt.Errorf("the release of the merge base: %w", err)
 	}
 	out := baseBooks{whole: []model.Book{base}, lined: []model.Book{base}}
-	if today, _, _, unsaid := booksAgree(ctx, p, at, dateOf(c.ask.Today), book); unsaid == nil {
+	// today's pairs may name what the merge base's release lacks
+	paired, unpaired := project.PairedWhere(book, at.Pin.Same), at
+	unpaired.Pin.Same = nil
+	if today, _, _, unsaid := booksAgree(ctx, p, unpaired, dateOf(c.ask.Today), paired); unsaid == nil {
 		out.whole = append(out.whole, today)
 	}
 	then.Pin.Changes, then.Pin.Prefer = at.Pin.Changes, at.Pin.Prefer

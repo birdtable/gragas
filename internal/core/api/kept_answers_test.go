@@ -323,3 +323,32 @@ func TestWhatAKeptAnswerIsHeldUnder(t *testing.T) {
 		}
 	})
 }
+
+// TestTheStoreSaysWhoseAnswersAnEarlierCheckKept: a check's store names the
+// modules an earlier check of the project kept answers of, by the same manifest
+// and build. What the check itself kept is not of an earlier one.
+// Planted failure: Answered true for every module once one has an answer.
+func TestTheStoreSaysWhoseAnswersAnEarlierCheckKept(t *testing.T) {
+	t.Parallel()
+	for build, want := range map[string]bool{"build one": true, "build two": false} {
+		t.Run(build, func(t *testing.T) {
+			t.Parallel()
+			keptCheck(t, "build one", func(k *asking, first port.Answers, _ model.ProjectCheck, again func() (model.ProjectCheck, error), written func() int) {
+				m := k.asked[plugin.OpBuild][0].manifest
+				if written() == 0 || first.Answered(m) {
+					t.Fatalf("the first check kept %d answers; of an earlier one: %v, want false", written(), first.Answered(m))
+				}
+				store := coreapi.NewKeptAnswers(build)
+				k.ask.Answers, k.current = store, store
+				if _, err := again(); err != nil {
+					t.Fatal(err)
+				}
+				other := m
+				other.Version += "-other"
+				if store.Answered(m) != want || store.Answered(other) {
+					t.Errorf("the module answered before: %v, want %v; one of another manifest: %v, want false", store.Answered(m), want, store.Answered(other))
+				}
+			})
+		})
+	}
+}

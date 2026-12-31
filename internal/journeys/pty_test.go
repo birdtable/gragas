@@ -27,8 +27,8 @@ import (
 // not hold the suite. It is not one limit for the steps together: a step's time
 // is the program's work after the keys before it, and upgrade makes its whole
 // plan before its first question and again after the answer.
-// Measured for that journey on macOS: 3.5 s at most to the first question, 1.5 s
-// from the answer to "apply?".
+// Measured for that journey on macOS: 3.5 s at most to the first question, 1.9 s
+// from the answer to "apply?". On Windows, in run 52952052182: 12.7 s and 5.6 s.
 const ptyWait = 20 * time.Second
 
 // ptyEnd bounds the rest: the program's own work after the last step, its exit
@@ -161,27 +161,33 @@ func runPTY(t *testing.T, j ptyJourney) ptyResult {
 			out.WriteString("--- " + s.snap + "\n" + shot)
 		}
 	})
-	// Wait is the exit, and then every byte the program wrote read: go-console marks the end of the output on a
-	// pty and closes a ConPTY to flush it, so nothing races the exit. It has ptyEnd for both, so it is never
-	// open-ended.
-	exited := make(chan int, 1)
-	go func() { exited <- p.Wait() }()
-	ended := time.NewTimer(ptyEnd)
-	defer ended.Stop()
-	var code int
-	select {
-	case code = <-exited:
-	case <-ended.C:
-		p.Close()
-		t.Fatalf("gragas did not end, or its output was not read to its end, in %s; the screen:\n%s", ptyEnd, pageOf(p.Screen()))
-	}
-	if code < 0 {
-		t.Fatalf("gragas was ended by a signal or by the test's context; the screen:\n%s", pageOf(p.Screen()))
-	}
+	code := waitEnd(t, p, pageOf)
 	end := pageOf(p.Screen())
 	over = addOverruns(over, overrunsOf(end, j.cols))
 	out.WriteString("--- screen at the end\n" + end + "--- exit " + strconv.Itoa(code) + "\n")
 	return ptyResult{transcript: out.String(), code: code, overruns: over}
+}
+
+// waitEnd is the exit code of the program at p. Wait is the exit, and then every byte the program wrote read:
+// go-console marks the end of the output on a pty and closes a ConPTY to flush it, so nothing races the exit. It has
+// ptyEnd for both, so it is never open-ended.
+func waitEnd(t *testing.T, p *uitest.Pty, pageOf func(screen string) string) int {
+	t.Helper()
+	exited := make(chan int, 1)
+	go func() { exited <- p.Wait() }()
+	ended := time.NewTimer(ptyEnd)
+	defer ended.Stop()
+	select {
+	case code := <-exited:
+		if code < 0 {
+			t.Fatalf("gragas was ended by a signal or by the test's context; the screen:\n%s", pageOf(p.Screen()))
+		}
+		return code
+	case <-ended.C:
+		p.Close()
+		t.Fatalf("gragas did not end, or its output was not read to its end, in %s; the screen:\n%s", ptyEnd, pageOf(p.Screen()))
+		return -1
+	}
 }
 
 // terminal is what the steps of a journey are taken at: uitest.Pty.

@@ -152,6 +152,12 @@ CREATE TABLE IF NOT EXISTS row_rulebooks (
   content TEXT,
   PRIMARY KEY (table_name, row_id, rulebook)
 ) STRICT, WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS rule_aliases (
+  alias TEXT NOT NULL,
+  rule_id TEXT NOT NULL,
+  PRIMARY KEY (alias),
+  FOREIGN KEY (rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED
+) STRICT;
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id TEXT NOT NULL,
   definition TEXT CHECK (definition <> ''),
@@ -216,16 +222,28 @@ CREATE TABLE IF NOT EXISTS rulebook (
   trial_releases INTEGER NOT NULL CHECK (trial_releases >= 1),
   review_days INTEGER NOT NULL CHECK (review_days >= 1),
   presets_in_tree INTEGER CHECK (presets_in_tree IN (0, 1)),
+  private INTEGER CHECK (private IN (0, 1)),
   size_guard_tokens INTEGER CHECK (size_guard_tokens >= 1),
   copy_threshold_rows INTEGER CHECK (copy_threshold_rows >= 1),
   agents_max_file_bytes INTEGER CHECK (agents_max_file_bytes >= 1),
   review_max_file_bytes INTEGER CHECK (review_max_file_bytes >= 1),
   require TEXT,
+  lock TEXT,
   licence_rules TEXT NOT NULL CHECK (licence_rules <> ''),
   licence_checker_code TEXT CHECK (licence_checker_code <> ''),
   licence_presets TEXT CHECK (licence_presets <> ''),
   PRIMARY KEY (only_row)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS rulebook_allows (
+  rule_id TEXT NOT NULL CHECK (rule_id <> ''),
+  project TEXT NOT NULL CHECK (project <> ''),
+  reason TEXT NOT NULL CHECK (reason <> ''),
+  until_day TEXT NOT NULL CHECK (until_day <> ''),
+  owner TEXT CHECK (owner <> ''),
+  approved_by TEXT CHECK (approved_by <> ''),
+  review_by TEXT CHECK (review_by <> ''),
+  PRIMARY KEY (rule_id, project)
+) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS rulebook_base (
   only_row INTEGER NOT NULL DEFAULT 1 CHECK (only_row = 1),
   other_rulebook TEXT NOT NULL CHECK (other_rulebook <> ''),
@@ -235,10 +253,25 @@ CREATE TABLE IF NOT EXISTS rulebook_base (
   publishers TEXT NOT NULL,
   PRIMARY KEY (only_row)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS rulebook_base_allows (
+  other_rulebook TEXT NOT NULL CHECK (other_rulebook <> ''),
+  rule_id TEXT NOT NULL CHECK (rule_id <> ''),
+  project TEXT NOT NULL CHECK (project <> ''),
+  reason TEXT NOT NULL CHECK (reason <> ''),
+  until_day TEXT NOT NULL CHECK (until_day <> ''),
+  owner TEXT CHECK (owner <> ''),
+  approved_by TEXT CHECK (approved_by <> ''),
+  review_by TEXT CHECK (review_by <> ''),
+  PRIMARY KEY (other_rulebook, rule_id, project),
+  FOREIGN KEY (other_rulebook) REFERENCES rulebook_bases (other_rulebook) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS rulebook_bases (
   other_rulebook TEXT NOT NULL CHECK (other_rulebook <> ''),
   version TEXT NOT NULL CHECK (version <> ''),
   fingerprint TEXT NOT NULL CHECK (fingerprint <> ''),
+  lock TEXT,
+  require TEXT,
+  require_rules TEXT,
   PRIMARY KEY (other_rulebook)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS rulebook_owners (

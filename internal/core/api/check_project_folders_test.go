@@ -20,6 +20,8 @@ import (
 // folderProject is a project whose packages may keep a config of standin each,
 // and a plugin of it that is handed what standin prints.
 type folderProject struct {
+	// lock has the rulebook lock go.errors.9.
+	lock     bool
 	files    map[string]string // the configs, by path; each package is named by packages
 	packages []string          // the folders with a manifest, below the pin's
 	unbound  bool              // the release binds no rule to standin
@@ -173,6 +175,9 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 			}
 			if p.should {
 				book = strings.Replace(book, `"strength": "must"`, `"strength": "should"`, 1)
+			}
+			if p.lock {
+				book = strings.Replace(book, `"identity": {`, `"identity": {"lock": ["go.errors.9"], `, 1)
 			}
 			if p.second != "" {
 				book = ofSecondPart(t, book)

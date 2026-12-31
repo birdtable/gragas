@@ -102,7 +102,9 @@ type upgrading struct {
 	notes               []string
 	asked               []model.WiringLine
 	folders, lost, kept []string
-	held                planHeld
+	// pins are the files of the packages' pins that the upgrade writes.
+	pins []string
+	held planHeld
 }
 
 // Upgrade is the change that moves the project ua names, and with it each

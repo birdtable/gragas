@@ -140,7 +140,7 @@ func (w *upgradeWrite) place(ctx context.Context, from, to pinnedRelease) error 
 	own.keep = r.keep
 	r.keep.pin, r.keep.say = w.pinAt.file, own.say
 	over := l.Pin.Changes
-	if l.Pin, w.bookRows, err = answeredPin(ctx, r.p, l, answeredOver{day: dateOf(r.ask.Today), book: to.book, say: own.say}, r.ask.Books); err != nil {
+	if l.Pin, w.bookRows, err = answeredPin(ctx, r.p, l, answeredOver{day: dateOf(r.ask.Today), book: to.book(), say: own.say}, r.ask.Books); err != nil {
 		return err
 	}
 	if r.ask.Books.given() {
@@ -148,7 +148,7 @@ func (w *upgradeWrite) place(ctx context.Context, from, to pinnedRelease) error 
 	}
 	in, err := bookedAt(ctx, r.p, l, r.ask, to, projectBooked{pinned: l.Pin.Places, held: held})
 	if err != nil {
-		return inOneCommit(err, from.book)
+		return inOneCommit(err, from.book())
 	}
 	// a place the pin names that the release does not declare is said as init
 	// says it: a release that places no file builds nothing that would read it
@@ -185,7 +185,7 @@ func (w *upgradeWrite) place(ctx context.Context, from, to pinnedRelease) error 
 	// the project's lines, and what agents are told of them, are read with its
 	// own rules among the release's
 	owned := to
-	owned.book, w.book = in.book, in.book
+	owned.built, w.book = &in.book, in.book
 	compare := weakerLines{seen: w.seen, own: own, l: at, got: owned, from: files, in: in.units}
 	// a run that moves the release runs no tool, and a switch always does
 	if to.pin.version == r.lock.ReleaseVersion() && r.word != switchWord {

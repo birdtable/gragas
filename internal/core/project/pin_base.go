@@ -53,10 +53,36 @@ func ParseBaseLines(names port.FileNames, file string, data []byte) (BaseLines, 
 	if out.Levels, err = r.levels(top); err != nil {
 		return out, err
 	}
+	if err = r.noOver(top); err != nil {
+		return out, err
+	}
 	if out.Changes, err = r.changes(top, nil); err != nil {
 		return out, err
 	}
 	return out, r.ofAProject(out)
+}
+
+// forTheRulebook refuses what of a line only a project's line can say.
+func (r pinReader) forTheRulebook(line int, what string) error {
+	return r.refuse(line, "a rulebook's line on its base holds for the whole rulebook and for good: take %s out", what)
+}
+
+// noOver refuses a line of change with over, which answers what a project's
+// rulebooks say, before the reader asks it for a list of them.
+func (r pinReader) noOver(top *ordered.Map) error {
+	raw, _ := top.Get(changeMember)
+	list, ok := raw.([]any)
+	if !ok {
+		return nil
+	}
+	for _, v := range list {
+		if m, ok := v.(*ordered.Map); ok {
+			if _, has := m.Get(overMember); has {
+				return r.forTheRulebook(m.KeyLine(overMember), overMember)
+			}
+		}
+	}
+	return nil
 }
 
 // BaseNamed is the name of the rulebook.json data, at file, and the base it
@@ -143,9 +169,7 @@ func textList(v any) ([]string, bool) {
 
 // ofAProject refuses the first line that says what only a project's line can.
 func (r pinReader) ofAProject(l BaseLines) error {
-	refuse := func(line int, what string) error {
-		return r.refuse(line, "a rulebook's line on its base holds for the whole rulebook and for good: take %s out", what)
-	}
+	refuse := r.forTheRulebook
 	for _, k := range l.Take {
 		if len(k.In) > 0 {
 			return refuse(k.Line, "in")

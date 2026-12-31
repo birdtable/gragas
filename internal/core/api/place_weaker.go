@@ -110,7 +110,7 @@ func (w weakerLines) comparing() *placedCheck {
 	// a config that is not read makes a row of check's, which the plan takes its
 	// reason from: check's rules count for nothing here
 	// a rule that waits is compared as the lock holds it, as it is built
-	waits := refilled(w.l.Records.Lock.WaitRows(), w.got.book, w.l.Pin.Places)
+	waits := refilled(w.l.Records.Lock.WaitRows(), w.got.book(), w.l.Pin.Places)
 	return &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in, modules: w.own.modules, in: projectBooked{waits: waits},
 		rulesOf: func(string) (int, []model.RuleID) { return 0, nil }}
 }
@@ -146,6 +146,7 @@ func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) (wea
 			at := lineAsked(line, w.l.Folder)
 			day, kept := w.standing(at)
 			if w.seen != nil && line.Looser != nil {
+				w.seen.current = project.CurrentIDs(w.got.book().Rules)
 				lines := weakerOf(tool, line, a.files, string(w.seen.linesAt(c.l.Root)))
 				w.seen.take(w.seen.fromTop(lines, len(line.Folders) > 0), line.Line, !kept && !w.answered(at))
 			}
@@ -177,7 +178,7 @@ func lineAsked(line plugin.CompareLine, folder string) project.WeakLine {
 // skips are the lines of skip of the pin and of the packages' pins, each rule
 // by its id, and a lifted one with the folders of its lifts.
 func (w weakerLines) skips() []model.Skip {
-	return project.LineSkips(project.TakeOf(w.l.Pin, w.got.book.Rules), w.l.Pin.Skips, w.got.book.Rules)
+	return project.LineSkips(project.TakeOf(w.l.Pin, w.got.book().Rules), w.l.Pin.Skips, w.got.book().Rules)
 }
 
 // standing is whether the pin's skips cover line, and to which day.
@@ -203,7 +204,7 @@ func (w weakerLines) leaveOpen(at project.WeakLine, tool string, line plugin.Com
 		return
 	}
 	say := w.own.say
-	ask := OpenLine{Row: row(say), File: saidBy("/", line.File, say), Pin: saidBy("/", w.own.keep.pin, say), file: line.File, line: at, standing: w.skips(), asking: project.AskingOf(w.l.Pin, w.got.book)}
+	ask := OpenLine{Row: row(say), File: saidBy("/", line.File, say), Pin: saidBy("/", w.own.keep.pin, say), file: line.File, line: at, standing: w.skips(), asking: project.AskingOf(w.l.Pin, w.got.book())}
 	if line.Line > 0 {
 		ask.Span = lineSpan(line)
 	}

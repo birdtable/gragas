@@ -37,3 +37,16 @@ func TestARaiseTakesWhatSharesItsEntry(t *testing.T) {
 		t.Errorf("the plan says %q", said)
 	}
 }
+
+// TestARaiseTakesARowUnderTheRulesOldID: a row of the lock under an id the rule
+// had before is raised by either id.
+func TestARaiseTakesARowUnderTheRulesOldID(t *testing.T) {
+	t.Parallel()
+	for _, asked := range []string{"go/b", "go/old"} {
+		lock := &model.LockRecord{Waits: []model.LockWait{{Rule: "go/old", Tool: "lint", Target: "source", Key: "max"}}}
+		raised, err := raise(lock, model.Book{Rules: []model.Rule{{ID: "go/b", Aliases: []model.RuleID{"go/old"}}}}, asked)
+		if err != nil || len(raised) != 1 || len(lock.Waits) != 0 {
+			t.Errorf("%s: raised %v, left %v, %v", asked, raised, lock.Waits, err)
+		}
+	}
+}

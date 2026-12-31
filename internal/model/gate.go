@@ -64,7 +64,7 @@ const (
 // each as a fact, and the gate lists it after the history's kinds. A kind is
 // stable: a fix menu knows a link finding by its kind alone, and the texts
 // are named in the pull request that made them. Checker code with no
-// declaration and an overlay's or an import's binding that weakens are
+// declaration and a child rulebook's or an import's binding that weakens are
 // validate's findings, listed under Findings, and have no kind here.
 const (
 	// GateConflict is a tool entry two bindings name with different values,
@@ -156,7 +156,7 @@ func failingKinds() []GateKind {
 		GateRenderingEdited, GateRenderingMissing, GateWiringMissing, GatePlacedOutOfDate, GateNotJudged,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened,
 		GateCheckPublisher, GatePackageNotTaken, GateLockChanged, GateNoBuildInstalled, GatePackageNotThere,
-		GateReleaseNotHeld, GateRenderingLeftOut, GateRequiredField}
+		GateReleaseNotHeld, GateRenderingLeftOut, GateRequiredField, GateLockedRule}
 }
 
 // Fails says whether f ends a project's check on findings. It alone decides:
@@ -265,7 +265,8 @@ const (
 	GateArchived GateKind = "archived"
 	// GateUpgradeOwed is a lock that holds another release than the pin's, or
 	// than an installed build's: the pin or the package moved and no upgrade's
-	// yes has moved the lock with it.
+	// yes has moved the lock with it. It is also a rulebook the lock holds and
+	// the pin no longer names.
 	GateUpgradeOwed GateKind = "upgrade-owed"
 	// GateInstalledFileDiffers is a file the lock holds a digest for that the
 	// project's copy holds with another digest, or does not hold: a file of the
@@ -358,6 +359,8 @@ const (
 	// project or a rulebook asks for, or one whose review_by has passed where
 	// one is asked for.
 	GateRequiredField GateKind = "required-field"
+	// GateLockedRule is a way round a rule a rulebook locks.
+	GateLockedRule GateKind = "locked-rule"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -372,7 +375,7 @@ func ProjectKinds() []GateKind {
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened, GateCheckPublisher,
 		GatePackageNotTaken, GatePackageNotThere, GateLockChanged, GateReleaseNotHeld,
 		GateRenderingLeftOut, GateRequiredField,
-		GateHooksNotRun}
+		GateHooksNotRun, GateLockedRule}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -471,11 +474,14 @@ const (
 	// CauseVersion: a must rule's tool is installed at a version its plugin
 	// does not serve.
 	CauseVersion GateCause = "tool-version"
+	// CausePrivate: a must rule of a private rulebook was not checked in a
+	// project whose pin does not say private.
+	CausePrivate GateCause = "private-rulebook"
 )
 
 // GateCauses is every cause, so that a table with a line for each is whole.
 func GateCauses() []GateCause {
-	return []GateCause{CausePlugin, CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig, CauseFolders, CauseBuild, CausePlaced, CauseTaskfile, CauseVersion}
+	return []GateCause{CausePlugin, CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig, CauseFolders, CauseBuild, CausePlaced, CauseTaskfile, CauseVersion, CausePrivate}
 }
 
 // NotChecked is a row of the project check that says something was not
@@ -529,6 +535,9 @@ type ProjectCheck struct {
 	// an answer that holds it is not of a release, and no gate may take it for
 	// one. nil without the flag.
 	Unreleased *UnreleasedRulebook `json:"unreleased_rulebook,omitempty"`
+	// PrivateRulebooks are the pin's rulebooks that say they are private, none
+	// where no rulebook does.
+	PrivateRulebooks []PrivateRulebook `json:"private_rulebooks,omitempty"`
 	// Findings are the findings in the order of ProjectKinds.
 	Findings []GateFinding `json:"findings"`
 	// Exempt says which findings an exemption row excuses, one sentence each.
@@ -598,6 +607,14 @@ type ProjectCheck struct {
 	PinVersion  string `json:"-"`
 	// ListedSince is what Listed is narrowed to; nil for the whole list.
 	ListedSince *ListedSince `json:"-"`
+}
+
+// PrivateRulebook is one followed rulebook that says it is private.
+type PrivateRulebook struct {
+	Rulebook string `json:"rulebook"`
+	// TextsLeftOut is true where the project's pin is not marked private, so
+	// none of the rulebook's texts is written or printed there.
+	TextsLeftOut bool `json:"texts_left_out"`
 }
 
 // NotInstalled is a check that found nothing of the release where the project

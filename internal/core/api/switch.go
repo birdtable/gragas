@@ -261,7 +261,10 @@ func readSwitched(ctx context.Context, p port.Ports, who string, sa SwitchAsk, s
 	}
 	// before the pin is read back with the rulebook that arrives, which would
 	// refuse such a line with other words
-	if err := leftNamed(ctx, w.r, l, from.book, sa.Rulebook); err != nil {
+	if w.packages, err = leftNamed(ctx, w.r, l, from.book(), sa.Rulebook); err != nil {
+		return switching{}, err
+	}
+	if w.own, err = switchOwnRules(ctx, w.r, l); err != nil {
 		return switching{}, err
 	}
 	if several != nil {

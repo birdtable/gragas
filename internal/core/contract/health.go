@@ -1,7 +1,6 @@
 package contract
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -17,25 +16,10 @@ import (
 // with its reason. Numbers that are not the seven are an error, as the bundle
 // writer refuses them, so the two never differ.
 func EncodeHealth(numbers []model.BundleNumber) ([]byte, error) {
-	return encodeHealth(numbers, false, model.HealthReasons)
-}
-
-// EncodeResolvedHealth is EncodeHealth of the second set an overlay's release
-// folder holds, the numbers of its resolved chain (S54). The set says it is
-// that one, and holds the reasons such a set has: a number of the overlay's own
-// set that is absent for want of the parent's history is refused, as one here
-// that claims to have read it is.
-func EncodeResolvedHealth(numbers []model.BundleNumber) ([]byte, error) {
-	return encodeHealth(numbers, true, model.ResolvedHealthReasons)
-}
-
-// encodeHealth is a set's file, each number held to the reasons it may have.
-func encodeHealth(numbers []model.BundleNumber, resolved bool, reasons func(name string) []string) ([]byte, error) {
-	if faults := healthFaults(numbers, reasons, saidWord); len(faults) > 0 {
+	if faults := healthFaults(numbers, model.HealthReasons, saidWord); len(faults) > 0 {
 		return nil, fmt.Errorf("the contract has no place for %s", strings.Join(faults, "; "))
 	}
 	h := healthOf(numbers)
-	h.Resolved = resolved
 	out, err := canon.Encode(h.ToCanon(), canon.Document)
 	if err != nil {
 		return nil, fmt.Errorf("encode the health numbers: %w", err)
@@ -44,8 +28,7 @@ func encodeHealth(numbers []model.BundleNumber, resolved bool, reasons func(name
 }
 
 // ReadHealth is the numbers of a release's own health.json, held to what
-// EncodeHealth writes: the seven, each with its value or a reason it has. The
-// set of an overlay's resolved chain is another file and is refused here.
+// EncodeHealth writes: the seven, each with its value or a reason it has.
 func ReadHealth(data []byte) ([]model.BundleNumber, error) {
 	v, err := canon.Decode(data)
 	if err != nil {
@@ -54,9 +37,6 @@ func ReadHealth(data []byte) ([]model.BundleNumber, error) {
 	var h mc.Health
 	if err := h.FromCanon(v); err != nil {
 		return nil, fmt.Errorf("the health numbers fail their schema: %w", err)
-	}
-	if h.Resolved {
-		return nil, errors.New("the health numbers are the resolved chain's, not the release's own")
 	}
 	out := make([]model.BundleNumber, 0, len(h.Numbers))
 	for _, n := range h.Numbers {

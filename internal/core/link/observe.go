@@ -32,7 +32,7 @@ import (
 // gave no order. Where one aspect of an entry is looser the entry is weaker
 // whatever its other aspects, and where one is tighter and none is looser it
 // is tighter. Two preset entries that hold one tool entry (an entry conflict,
-// S8) are one observation, made against the first that no overlay excluded;
+// S8) are one observation, made against the first;
 // the conflict is the rulebook's finding.
 func Observe(tool string, target model.TargetType, entries []plugin.Entry, preset []model.PresetEntry) model.Observed {
 	held := map[string][]plugin.Entry{}
@@ -66,17 +66,7 @@ func Observe(tool string, target model.TargetType, entries []plugin.Entry, prese
 // observeEntry is the observation of one tool entry: the preset entries that
 // hold it, and the config entries with its key.
 func observeEntry(key string, preset []model.PresetEntry, held []plugin.Entry) model.Observation {
-	live := slices.IndexFunc(preset, func(p model.PresetEntry) bool { return p.Excluded == nil })
-	if live < 0 {
-		// Every rule that holds the entry was dropped: the config shows it
-		// as unmapped and says who dropped it, or does not hold it.
-		o := model.Observation{Key: key, Word: model.ObservedExcluded, Provenance: provenance(preset[0])}
-		if len(held) > 0 {
-			o.Word = model.ObservedUnmapped
-		}
-		return o
-	}
-	p := preset[live]
+	p := preset[0]
 	o := model.Observation{Key: key, Provenance: provenance(p)}
 	switch {
 	case len(held) == 0 && p.Binding.Severity == model.SeverityOff:
@@ -307,7 +297,7 @@ func seenKey(out []model.Observation, key string) bool {
 
 // provenance is where a preset entry came from.
 func provenance(p model.PresetEntry) model.Provenance {
-	return model.Provenance{Layer: p.Layer, Decision: p.Decision, ExcludedBy: p.Excluded}
+	return model.Provenance{Layer: p.Layer, Decision: p.Decision}
 }
 
 // severityRank is the engine's order, with off below every severity.

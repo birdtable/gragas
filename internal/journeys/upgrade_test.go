@@ -149,7 +149,8 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	old := parentFiles(t)
 	releases := map[string]map[string]string{"0.9.0": old, "1.0.0": nextRelease(t, old)}
 	source := upgradeRepo(t, env, releases)
-	dir := projectRepo(t, "gate")
+	// no book beside the pin: a folder that is both says which moves
+	dir := projectRepoOf(t, nil, bookPin, "gate")
 	if err := os.Remove(filepath.Join(dir, ".git")); err != nil {
 		t.Fatal(err)
 	}

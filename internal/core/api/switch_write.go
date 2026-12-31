@@ -28,6 +28,10 @@ type switchWrite struct {
 	// left is the project as it stands, at the release it leaves.
 	left  project.Loaded
 	moves project.SwitchMoves
+	// packages are the packages' pins, for the lines of theirs that name a rule.
+	packages []project.PackagePin
+	// own are the project's own rules, which may name a rule of the rulebook.
+	own []model.Rule
 	// ledger is the record of old findings, and record what it holds.
 	ledger ledgerFile
 	record project.WeakerRecord
@@ -38,21 +42,30 @@ type switchWrite struct {
 func leftRelease(ctx context.Context, p port.Ports, rs Releases, l project.Loaded) (pinnedRelease, error) {
 	rs.Fetch = false
 	pin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source,
-		hash: l.Records.Lock.First().Fingerprint, commit: lockCommit(l, l.Records.Lock), field: lockFingerprint}
+		hash: l.Records.Lock.First().Fingerprint, commit: lockCommit(l, l.Records.Lock), field: lockFingerprint, marked: l.Pin.Private}
 	got, err := readPinned(ctx, p, rs, pin)
 	if err != nil {
 		return pinnedRelease{}, heldOr(err, pin)
 	}
-	return got, heldAs(got.book.Identity.Name, pin)
+	return got, heldAs(got.book().Identity.Name, pin)
+}
+
+// placeByID places the files of got's target, then refuses the switch where a
+// line names a rule by an old id: place reads the code's comments first.
+func (w *switchWrite) placeByID(ctx context.Context, got upgradeGot) error {
+	if err := w.place(ctx, got.from, got.to); err != nil {
+		return err
+	}
+	return w.oldIDStop(got.to.book().Rules)
 }
 
 // made is the switch that moves the project to got, its files made.
 func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error) {
 	r, left, to := w.r, w.left, w.r.l.Pin
-	rank := newRankers(r.p.Plugins, left.Root).reading(got.from.book.Identity).of(ctx)
+	rank := newRankers(r.p.Plugins, left.Root).reading(got.from.book().Identity).of(ctx)
 	s := switching{move: project.SwitchInput{
-		From: project.SwitchSide{Rulebook: left.Pin.Rulebook, Version: left.Pin.Version, Rules: got.from.book.Rules, Maps: got.from.maps, Source: ShownWord(left.Pin.Source)},
-		To:   project.SwitchSide{Rulebook: to.Rulebook, Version: to.Version, Rules: got.to.book.Rules, Maps: got.to.maps, Source: ShownWord(to.Source)},
+		From: project.SwitchSide{Rulebook: left.Pin.Rulebook, Version: left.Pin.Version, Rules: got.from.book().Rules, Maps: got.from.maps, Source: ShownWord(left.Pin.Source)},
+		To:   project.SwitchSide{Rulebook: to.Rulebook, Version: to.Version, Rules: got.to.book().Rules, Maps: got.to.maps, Source: ShownWord(to.Source)},
 		Guess: func(rule model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool) {
 			return link.Guess(rank, rule, arrived)
 		},
@@ -73,10 +86,10 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 		if err := r.judgedJoined(got.to); err != nil {
 			return switching{}, err
 		}
-		s.move = project.SwitchOfSeveral(s.move, got.from.book.Rules, got.to.book.Rules)
+		s.move = project.SwitchOfSeveral(s.move, got.from.book().Rules, got.to.book().Rules)
 		follow := project.FollowSwitch(s.move)
 		s.move.Several = slices.Concat([]string{"only the rulebook " + left.Pin.Rulebook + " is left: every other rulebook of " + left.PinPath + " keeps its release"},
-			project.Sharing(got.from.book.Rules, got.to.book.Rules, follow), project.Reassigned(got.from.book.Rules, got.to.book.Rules, follow, left.Pin.Rulebook))
+			project.Sharing(got.from.book().Rules, got.to.book().Rules, follow), project.Reassigned(got.from.book().Rules, got.to.book().Rules, follow, left.Pin.Rulebook))
 	}
 	w.moves = project.SwitchRecords(s.move)
 	w.r.skips = rekeyed(left.Pin.Skips, w.moves.Skips)
@@ -93,7 +106,7 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 		for _, m := range w.moves.Changes {
 			after[m.Line.Rule] = string(m.To)
 		}
-		if err := several.readPackages(ctx, w.r, got.to.book); err != nil {
+		if err := several.readPackages(ctx, w.r, got.to.book()); err != nil {
 			return switching{}, err
 		}
 		if err := reboundStop(w.r, left.Pin.Rulebook, namingLines(several.whole, after), got.from, got.to, project.FollowSwitch(s.move)); err != nil {
@@ -107,7 +120,7 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 		return switching{}, err
 	}
 	s.move.Values, s.move.Words = w.values, w.words
-	if err := w.place(ctx, got.from, got.to); err != nil {
+	if err := w.placeByID(ctx, got); err != nil {
 		return switching{}, err
 	}
 	if err := w.harnesses(ctx, got.to); err != nil {

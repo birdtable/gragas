@@ -264,7 +264,8 @@ $ gragas --help --all
                          gragas wrote
                          out of a
                          project
-    plan [--flags]       Show what a
+    plan [rulebook|project] [--flags]
+                         Show what a
                          change of the
                          pin or a new
                          release would
@@ -327,10 +328,11 @@ $ gragas --help --all
     tools                List the tools
                          the rules bind
                          to
-    upgrade [--flags]    Move a project
+    upgrade [rulebook|project] [--flags]
+                         Move a project
+                         or a rulebook
                          to a newer
-                         release of its
-                         rulebook
+                         release
     validate [--flags]   Check a
                          rulebook and
                          list what is

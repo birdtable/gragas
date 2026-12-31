@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS decisions (
   PRIMARY KEY (decision_id)
 );
 COMMENT ON TABLE decisions IS E'decisions are what was decided, with the reasons. What a decision cites, the sources, the rules and the bindings, are lists of names.';
-COMMENT ON COLUMN decisions.decision_id IS E'the decision''s slug, which history, exclusions and rules name';
+COMMENT ON COLUMN decisions.decision_id IS E'the decision''s slug, which history and rules name';
 COMMENT ON COLUMN decisions.title IS E'what it is called';
 COMMENT ON COLUMN decisions.text IS E'what was decided and why';
 COMMENT ON COLUMN decisions.rejected IS E'the options that were not taken, [] when none';
@@ -238,6 +238,14 @@ COMMENT ON COLUMN row_rulebooks.table_name IS E'the table the row is of';
 COMMENT ON COLUMN row_rulebooks.row_id IS E'the row''s key in that table, its values parted by a space';
 COMMENT ON COLUMN row_rulebooks.rulebook IS E'a rulebook that holds the row';
 COMMENT ON COLUMN row_rulebooks.content IS E'the row as that rulebook holds it, where the rulebooks differ; null otherwise';
+CREATE TABLE IF NOT EXISTS rule_aliases (
+  alias TEXT NOT NULL,
+  rule_id TEXT NOT NULL,
+  PRIMARY KEY (alias)
+);
+COMMENT ON TABLE rule_aliases IS E'rule_aliases are the ids a rule had before it was renumbered.';
+COMMENT ON COLUMN rule_aliases.alias IS E'an id the rule had before';
+COMMENT ON COLUMN rule_aliases.rule_id IS E'the rule';
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id TEXT NOT NULL,
   definition TEXT CHECK (definition <> ''),
@@ -316,11 +324,13 @@ CREATE TABLE IF NOT EXISTS rulebook (
   trial_releases BIGINT NOT NULL CHECK (trial_releases >= 1),
   review_days BIGINT NOT NULL CHECK (review_days >= 1),
   presets_in_tree BIGINT CHECK (presets_in_tree IN (0, 1)),
+  private BIGINT CHECK (private IN (0, 1)),
   size_guard_tokens BIGINT CHECK (size_guard_tokens >= 1),
   copy_threshold_rows BIGINT CHECK (copy_threshold_rows >= 1),
   agents_max_file_bytes BIGINT CHECK (agents_max_file_bytes >= 1),
   review_max_file_bytes BIGINT CHECK (review_max_file_bytes >= 1),
   require TEXT,
+  lock TEXT,
   licence_rules TEXT NOT NULL CHECK (licence_rules <> ''),
   licence_checker_code TEXT CHECK (licence_checker_code <> ''),
   licence_presets TEXT CHECK (licence_presets <> ''),
@@ -347,14 +357,34 @@ COMMENT ON COLUMN rulebook.decision_required IS E'true: a change of a rule names
 COMMENT ON COLUMN rulebook.trial_releases IS E'the releases a rule is on trial for';
 COMMENT ON COLUMN rulebook.review_days IS E'the days between reviews of a rule';
 COMMENT ON COLUMN rulebook.presets_in_tree IS E'false: the release makes the generated presets and none lies in the tree; left out or true: they lie in the tree';
+COMMENT ON COLUMN rulebook.private IS E'true: the rules'' texts are built into no project whose pin does not say private';
 COMMENT ON COLUMN rulebook.size_guard_tokens IS E'the size guard of an answer, in tokens; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.copy_threshold_rows IS E'the rows of a rulebook from which the store keeps a copy of it; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.agents_max_file_bytes IS E'the most bytes of the agent index and of each rule file for agents; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.review_max_file_bytes IS E'the most bytes of each file written for a reviewer; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.require IS E'the fields every line of a project that touches a rule of this rulebook must hold: reason, owner, approved_by, review_by; left out: none';
+COMMENT ON COLUMN rulebook.lock IS E'the locked rules, each a rule''s id or subject:<name>, which a project takes as they are; left out: none';
 COMMENT ON COLUMN rulebook.licence_rules IS E'the licence of the rules';
 COMMENT ON COLUMN rulebook.licence_checker_code IS E'the licence of the checker code';
 COMMENT ON COLUMN rulebook.licence_presets IS E'the licence of the presets';
+CREATE TABLE IF NOT EXISTS rulebook_allows (
+  rule_id TEXT NOT NULL CHECK (rule_id <> ''),
+  project TEXT NOT NULL CHECK (project <> ''),
+  reason TEXT NOT NULL CHECK (reason <> ''),
+  until_day TEXT NOT NULL CHECK (until_day <> ''),
+  owner TEXT CHECK (owner <> ''),
+  approved_by TEXT CHECK (approved_by <> ''),
+  review_by TEXT CHECK (review_by <> ''),
+  PRIMARY KEY (rule_id, project)
+);
+COMMENT ON TABLE rulebook_allows IS E'rulebook_allows are the lines of allow, each of which opens one locked rule for one project until a day.';
+COMMENT ON COLUMN rulebook_allows.rule_id IS E'the locked rule it opens';
+COMMENT ON COLUMN rulebook_allows.project IS E'the name in the pin of the project it opens the rule for';
+COMMENT ON COLUMN rulebook_allows.reason IS E'why';
+COMMENT ON COLUMN rulebook_allows.until_day IS E'the last day it holds, YYYY-MM-DD';
+COMMENT ON COLUMN rulebook_allows.owner IS E'who answers for it';
+COMMENT ON COLUMN rulebook_allows.approved_by IS E'who agreed to it, a recorded name that nothing verifies';
+COMMENT ON COLUMN rulebook_allows.review_by IS E'the day to look at it again, YYYY-MM-DD';
 CREATE TABLE IF NOT EXISTS rulebook_base (
   only_row BIGINT NOT NULL DEFAULT 1 CHECK (only_row = 1),
   other_rulebook TEXT NOT NULL CHECK (other_rulebook <> ''),
@@ -371,16 +401,42 @@ COMMENT ON COLUMN rulebook_base.version IS E'the release of it that is read';
 COMMENT ON COLUMN rulebook_base.source IS E'where it is fetched from';
 COMMENT ON COLUMN rulebook_base.fingerprint IS E'the hash of its files, empty until a person writes it';
 COMMENT ON COLUMN rulebook_base.publishers IS E'the publishers of its checker code said yes to';
+CREATE TABLE IF NOT EXISTS rulebook_base_allows (
+  other_rulebook TEXT NOT NULL CHECK (other_rulebook <> ''),
+  rule_id TEXT NOT NULL CHECK (rule_id <> ''),
+  project TEXT NOT NULL CHECK (project <> ''),
+  reason TEXT NOT NULL CHECK (reason <> ''),
+  until_day TEXT NOT NULL CHECK (until_day <> ''),
+  owner TEXT CHECK (owner <> ''),
+  approved_by TEXT CHECK (approved_by <> ''),
+  review_by TEXT CHECK (review_by <> ''),
+  PRIMARY KEY (other_rulebook, rule_id, project)
+);
+COMMENT ON TABLE rulebook_base_allows IS E'rulebook_base_allows are the lines of allow of the layers below a release made on a base, each of which opens one lock of its own layer for one project until a day.';
+COMMENT ON COLUMN rulebook_base_allows.other_rulebook IS E'the layer that wrote it';
+COMMENT ON COLUMN rulebook_base_allows.rule_id IS E'the rule that layer locks and it opens';
+COMMENT ON COLUMN rulebook_base_allows.project IS E'the name in the pin of the project it opens the rule for';
+COMMENT ON COLUMN rulebook_base_allows.reason IS E'why';
+COMMENT ON COLUMN rulebook_base_allows.until_day IS E'the last day it holds, YYYY-MM-DD';
+COMMENT ON COLUMN rulebook_base_allows.owner IS E'who answers for it';
+COMMENT ON COLUMN rulebook_base_allows.approved_by IS E'who agreed to it, a recorded name that nothing verifies';
+COMMENT ON COLUMN rulebook_base_allows.review_by IS E'the day to look at it again, YYYY-MM-DD';
 CREATE TABLE IF NOT EXISTS rulebook_bases (
   other_rulebook TEXT NOT NULL CHECK (other_rulebook <> ''),
   version TEXT NOT NULL CHECK (version <> ''),
   fingerprint TEXT NOT NULL CHECK (fingerprint <> ''),
+  lock TEXT,
+  require TEXT,
+  require_rules TEXT,
   PRIMARY KEY (other_rulebook)
 );
 COMMENT ON TABLE rulebook_bases IS E'rulebook_bases are the layers below a release made on a base, one row each.';
 COMMENT ON COLUMN rulebook_bases.other_rulebook IS E'the layer';
 COMMENT ON COLUMN rulebook_bases.version IS E'the release of it that was built on';
 COMMENT ON COLUMN rulebook_bases.fingerprint IS E'the hash of its files';
+COMMENT ON COLUMN rulebook_bases.lock IS E'the rules it locks, each by its id; left out: none';
+COMMENT ON COLUMN rulebook_bases.require IS E'the fields it asks of every line of a project that touches one of its rules; left out: none';
+COMMENT ON COLUMN rulebook_bases.require_rules IS E'the rules of its release, which are those it asks the fields of';
 CREATE TABLE IF NOT EXISTS rulebook_owners (
   owner_id TEXT NOT NULL CHECK (owner_id <> ''),
   checker_publishers BIGINT NOT NULL CHECK (checker_publishers IN (0, 1)),
@@ -636,6 +692,11 @@ DO $$ BEGIN
   END IF;
 END $$;
 DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'rule_aliases_rule_id_fkey' AND conrelid = 'rule_aliases'::regclass) THEN
+    ALTER TABLE rule_aliases ADD CONSTRAINT rule_aliases_rule_id_fkey FOREIGN KEY (rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'rule_reasoning_rule_id_fkey' AND conrelid = 'rule_reasoning'::regclass) THEN
     ALTER TABLE rule_reasoning ADD CONSTRAINT rule_reasoning_rule_id_fkey FOREIGN KEY (rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED;
   END IF;
@@ -678,6 +739,11 @@ END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'rule_tags_tag_id_fkey' AND conrelid = 'rule_tags'::regclass) THEN
     ALTER TABLE rule_tags ADD CONSTRAINT rule_tags_tag_id_fkey FOREIGN KEY (tag_id) REFERENCES tags (tag_id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'rulebook_base_allows_other_rulebook_fkey' AND conrelid = 'rulebook_base_allows'::regclass) THEN
+    ALTER TABLE rulebook_base_allows ADD CONSTRAINT rulebook_base_allows_other_rulebook_fkey FOREIGN KEY (other_rulebook) REFERENCES rulebook_bases (other_rulebook) DEFERRABLE INITIALLY DEFERRED;
   END IF;
 END $$;
 DO $$ BEGIN

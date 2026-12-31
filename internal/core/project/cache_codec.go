@@ -67,8 +67,7 @@ func encodeBinding(b IndexBinding) (canon.Object, bool) {
 	return canon.Object{
 		"rule": canon.String(b.Rule), "tool": canon.String(b.Tool), "target": canon.String(b.Target), "key": canon.String(b.Key),
 		"severity": canon.String(b.Severity), "value": val, "options": opts, "layer": canon.String(b.Layer),
-		"decision": canon.String(b.Decision), "excluded": canon.Bool(b.Excluded), "dropped": canon.String(b.Dropped),
-		"overlay": canon.String(b.Overlay),
+		"decision": canon.String(b.Decision),
 	}, true
 }
 
@@ -79,7 +78,7 @@ func decodeBinding(v canon.Value) (IndexBinding, bool) {
 		return IndexBinding{}, false
 	}
 	var b IndexBinding
-	oks := make([]bool, 10)
+	oks := make([]bool, 7)
 	b.Rule, oks[0] = str(o["rule"])
 	b.Tool, oks[1] = str(o["tool"])
 	b.Target, oks[2] = str(o["target"])
@@ -87,10 +86,6 @@ func decodeBinding(v canon.Value) (IndexBinding, bool) {
 	b.Severity, oks[4] = str(o["severity"])
 	b.Layer, oks[5] = str(o["layer"])
 	b.Decision, oks[6] = str(o["decision"])
-	b.Dropped, oks[7] = str(o["dropped"])
-	b.Overlay, oks[8] = str(o["overlay"])
-	ex, okx := o["excluded"].(canon.Bool)
-	b.Excluded, oks[9] = bool(ex), okx
 	for _, ok := range oks {
 		if !ok {
 			return IndexBinding{}, false

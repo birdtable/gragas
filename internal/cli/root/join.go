@@ -63,7 +63,7 @@ func (k kitSession) Build() kit.Build {
 
 // Validate opens the working folder and asks the core to validate the
 // rulebook in it, with the names file the settings name, and the parent and
-// the imports it pins read from the releases cache alone, so the overlay and
+// the imports it pins read from the releases cache alone, so the rulebook and
 // import contracts are checked against those it holds. It writes and fetches
 // nothing.
 func (k kitSession) Validate(ctx context.Context) (model.Validation, error) {
@@ -359,7 +359,7 @@ func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
 // of the project around the working folder, which reads the withdrawn list
 // into this machine's state file.
 func (k kitSession) Fetch(ctx context.Context) (model.Fetch, error) {
-	ask := coreapi.FetchAsk{State: config.ProjectPath(config.ProjectState, ""), Today: k.s.today, WithdrawnDays: k.withdrawnDays(), NamesFile: k.s.p.Config.NamesFile}
+	ask := coreapi.FetchAsk{State: config.ProjectPath(config.ProjectState, ""), Today: k.s.today, WithdrawnDays: k.withdrawnDays(), NamesFile: k.s.p.Config.NamesFile, Releases: k.s.releases(false, "")}
 	if book, err := k.HoldsRulebook(ctx); err != nil || book {
 		return k.fetchBase(ctx, err, func(ctx context.Context, p port.Ports, r model.Root, rs coreapi.Releases) (model.Fetch, error) {
 			return coreapi.FetchBase(ctx, p, r, rs, ask)
@@ -537,8 +537,13 @@ func (k kitSession) ContractFixture(ctx context.Context, out string, apply bool)
 // ExplainRule says what the rulebook of the working folder holds of a rule,
 // or of several, reading it once.
 func (k kitSession) ExplainRule(ctx context.Context, asked string, more ...string) (model.Explained, error) {
-	return onlyRead(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
-		ask := coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract, Say: k.s.releases(false, "").Say}
+	// a rulebook on a base is read over the base's release, from the cache
+	world, err := k.withRemote("explain")
+	if err != nil {
+		return model.Explained{}, err
+	}
+	return listedBy(ctx, k, k.s.reading(world), func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
+		ask := k.explainAsk("gragas explain " + asked)
 		if len(more) > 0 {
 			return coreapi.ExplainRules(ctx, p, r, append([]string{asked}, more...), ask)
 		}
@@ -548,9 +553,20 @@ func (k kitSession) ExplainRule(ctx context.Context, asked string, more ...strin
 
 // ExplainEntry says which rules of the working folder's rulebook hold an entry.
 func (k kitSession) ExplainEntry(ctx context.Context, tool, key string) (model.Explained, error) {
-	return onlyRead(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
-		return coreapi.ExplainEntry(ctx, p, r, tool, key, coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract, Say: k.s.releases(false, "").Say})
+	world, err := k.withRemote("explain")
+	if err != nil {
+		return model.Explained{}, err
+	}
+	return listedBy(ctx, k, k.s.reading(world), func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
+		return coreapi.ExplainEntry(ctx, p, r, tool, key, k.explainAsk("gragas explain "+tool+" "+key))
 	})
+}
+
+// explainAsk is what explain reads a rulebook's folder with; again is the line
+// a refusal of a base's release says to run.
+func (k kitSession) explainAsk(again string) coreapi.ExplainAsk {
+	rs := k.s.releases(false, again)
+	return coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract, Say: rs.Say, Releases: rs, NamesFile: k.s.p.Config.NamesFile}
 }
 
 // PluginTest holds one plugin bundle to the checks of its kind.

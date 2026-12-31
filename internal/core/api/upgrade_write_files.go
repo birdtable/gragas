@@ -19,8 +19,8 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	l := w.r.l
 	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, plugins: w.brings, notes: w.notes, asked: w.asked, weaker: w.weaker, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
-	u.in.Skips, u.in.Placed, u.held = l.Pin.Skips, w.placed, planHeld{l: l.WithPackages(w.packages), was: got.from.book, now: got.to.book, own: w.r.keep.own}
-	scopes := packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book)
+	u.in.Skips, u.in.Placed, u.held = l.Pin.Skips, w.placed, planHeld{l: l.WithPackages(w.packages), was: got.from.book(), now: got.to.book(), own: w.r.keep.own}
+	scopes := packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book())
 	lines, err := upgradedRunLines(w.r.p.Tree, got.to, scopes, func(tool string) bool { return w.off[tool] || w.waits[tool] }, w.r.say)
 	if err != nil {
 		return upgrading{}, refusedOver(err, advise(w.r.maintainer("to mend release "+got.to.pin.version)), "release %s of %s: %v", got.to.pin.version, got.to.pin.rulebook, err)
@@ -29,6 +29,10 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	u.in.Files = project.UpgradeFiles{Pin: w.pinAt.file, Lock: w.lockAt.file, History: path.Join(l.Folder, format.ProjectHistoryFile)}
 	u.in.Moved, u.in.Values, u.in.Words = w.moved, w.values, w.words
 	moves := project.Rekeys(project.SkipMoves(u.in))
+	rekeyed, err := w.lineMoves(ctx, got, &u)
+	if err != nil {
+		return upgrading{}, err
+	}
 	state, write, err := w.withdrawals(got.src)
 	if err != nil {
 		return upgrading{}, err
@@ -39,13 +43,15 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 		u.targets = append(u.targets, state)
 	}
 	u.books = bookSections(w.bookRows, w.r.say)
-	if u.in.Pin != nil || u.in.Publishers != nil || len(moves) > 0 || len(u.in.ChangeEdits()) > 0 || w.answered != nil {
+	movesPin := slices.ContainsFunc(u.in.Lines, func(m project.LineMove) bool { return m.What != "comment" && m.File == w.pinAt.file })
+	if u.in.Pin != nil || u.in.Publishers != nil || len(moves) > 0 || len(u.in.ChangeEdits()) > 0 || w.answered != nil || movesPin {
 		pin, err := w.nextPin(u.in, got, moves)
 		if err != nil {
 			return upgrading{}, err
 		}
 		u.targets = append(u.targets, pin)
 	}
+	u.targets = append(u.targets, rekeyed...)
 	u.targets = append(append(u.targets, w.placed.Targets...), w.agents.targets...)
 	next := w.nextLock(u.in, got.one.held)
 	next.Head().Package = got.place
@@ -96,7 +102,10 @@ func (w upgradeWrite) nextPin(in project.UpgradeInput, got upgradeGot, moves []p
 		return model.Target{}, err
 	}
 	if data, err = project.RekeySkips(data, moves); err == nil {
-		data, err = project.EditChanges(data, in.ChangeEdits())
+		data, err = project.RekeyLines(w.pinAt.file, data, in.Lines)
+	}
+	if err == nil {
+		data, err = project.EditChanges(data, project.EditsAfter(in.ChangeEdits(), w.pinAt.file, in.Lines))
 	}
 	if err == nil {
 		data, err = w.withAnswers(data)
@@ -129,4 +138,47 @@ func (w upgradeWrite) nextLock(in project.UpgradeInput, held release.Fetched) mo
 		next.Head().Files = append(next.First().Files, model.LockFile{Path: f.Path, Digest: digest.Prefix + f.Digest})
 	}
 	return next
+}
+
+// lineMoves finds the lines of the pins and the comments in the code that name a
+// rule of the release got by an old id, and answers the packages' pins written
+// under the ids of that release. The lines of a later rulebook of several are
+// written <book>:<id>, and so are its rules' old ids among them.
+func (w upgradeWrite) lineMoves(ctx context.Context, got upgradeGot, u *upgrading) ([]model.Target, error) {
+	rules := got.to.book().Rules
+	if !slices.ContainsFunc(rules, func(r model.Rule) bool { return len(r.Aliases) > 0 }) {
+		return nil, nil
+	}
+	l := w.r.l
+	if w.r.several != nil {
+		l = w.r.several.whole
+	}
+	packages, err := packagePins(ctx, w.r, l, got.to.book())
+	if err != nil {
+		return nil, err
+	}
+	u.in.Lines = project.LineMoves(rules, w.pinAt.file, append([]project.PackagePin{{Path: w.pinAt.file, Pin: l.Pin}}, packages...))
+	if w.seen != nil {
+		u.in.CommentsUnread = w.seen.comments.why
+		for _, c := range w.seen.comments.found {
+			u.in.Lines = append(u.in.Lines, project.CommentMoves(rules, c.File, c.Line, c.Text)...)
+		}
+	}
+	var out []model.Target
+	for _, p := range packages {
+		if !slices.ContainsFunc(u.in.Lines, func(m project.LineMove) bool { return m.What != "comment" && m.File == p.Path }) {
+			continue
+		}
+		at, err := projectFile(w.r.p.Tree, l.Root, p.Path)
+		if err != nil {
+			return nil, err
+		}
+		data, err := project.RekeyLines(p.Path, at.data, u.in.Lines)
+		if err != nil {
+			return nil, fmt.Errorf("the pin of %s the upgrade would write is refused: %w", p.Folder, pinRefused(err))
+		}
+		written := at.target(data)
+		u.inputs, out, u.pins = append(u.inputs, at.input()), append(out, written), append(u.pins, written.Path)
+	}
+	return out, nil
 }

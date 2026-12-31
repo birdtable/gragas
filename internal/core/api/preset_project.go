@@ -80,7 +80,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		return projectPlaces{}, err
 	}
 	// what the project is about to name stands for what the pin names
-	out.book, out.was, out.named = got.book, out.l.Pin.Places, named
+	out.book, out.was, out.named = got.book(), out.l.Pin.Places, named
 	if named != nil {
 		out.l.Pin.Places = named
 		out.tracked = trackedUnder(ctx, out.l, ask)
@@ -97,7 +97,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		return projectPlaces{}, unfit(err)
 	}
 	// refused first, so a release that places no file doesn't answer for it
-	if err := nothingToRaise(out.l.Records.Lock, got.book, of.raise); err != nil {
+	if err := nothingToRaise(out.l.Records.Lock, got.book(), of.raise); err != nil {
 		return projectPlaces{}, err
 	}
 	if len(out.files.tools()) == 0 && !held && named == nil && of.tags == nil && of.seen == nil {
@@ -119,7 +119,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 			return projectPlaces{}, err
 		}
 	}
-	if err := out.raiseWaits(lock, &today, got.book, of.raise); err != nil {
+	if err := out.raiseWaits(lock, &today, got.book(), of.raise); err != nil {
 		return projectPlaces{}, err
 	}
 	in.waits = refilled(today.Waits, in.book, in.pinned)
@@ -130,7 +130,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	out.l.Packages = in.packages
 	// the project's lines are read with its own rules among the release's
 	owned := got
-	owned.book = in.book
+	owned.built = &in.book
 	out.weaker = weakerLines{own: own, l: out.l.WithPackages(in.packages), got: owned, from: out.files, in: in.units}
 	return out, nil
 }

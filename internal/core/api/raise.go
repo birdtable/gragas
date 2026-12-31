@@ -32,14 +32,15 @@ func raise(lock *model.LockRecord, book model.Book, rule string) ([]model.LockWa
 		return nil, nil
 	}
 	id := model.RuleID(rule)
+	var before []model.RuleID
 	for _, r := range book.Rules {
-		if slices.Contains(r.Aliases, id) {
-			id = r.ID
+		if r.ID == id || slices.Contains(r.Aliases, id) {
+			id, before = r.ID, r.Aliases
 		}
 	}
 	var out, rest []model.LockWait
 	for _, w := range lock.Waits {
-		if w.Rule == id {
+		if w.Rule == id || slices.Contains(before, w.Rule) {
 			out = append(out, w)
 		} else {
 			rest = append(rest, w)

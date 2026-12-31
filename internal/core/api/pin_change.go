@@ -217,7 +217,7 @@ func (c *placedCheck) comparedChanged(tool string, packages []plugin.BuildPackag
 	// a run resolves the lines once: check did as it placed, and a plan's
 	// comparison of the project's own lines does it here, for every tool
 	if c.in.changes == nil && len(c.l.Pin.Changes) > 0 {
-		if c.in.changes, err = changesOf(c.l.PinPath, c.l.Pin, c.read.book, dateOf(c.ask.Today)); err != nil {
+		if c.in.changes, err = changesOf(c.l.PinPath, c.l.Pin, c.read.book(), dateOf(c.ask.Today)); err != nil {
 			return packages, err
 		}
 	}

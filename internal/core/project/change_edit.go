@@ -84,6 +84,24 @@ func (in UpgradeInput) ChangeEdits() []ChangeEdit {
 	return out
 }
 
+// EditsAfter are edits as they are written once RekeyLines has written moves
+// into the pin file: an edit of a line it re-keyed names the line's new id.
+func EditsAfter(edits []ChangeEdit, file string, moves []LineMove) []ChangeEdit {
+	out := slices.Clone(edits)
+	for i, e := range out {
+		for _, m := range moves {
+			if m.File != file || m.What != "change" || m.At != e.At || m.Was != e.Rule {
+				continue
+			}
+			out[i].Rule = string(m.To)
+			if e.To == m.To {
+				out[i].To = ""
+			}
+		}
+	}
+	return out
+}
+
 // Asked are the rows of the questions the plan of in leaves open, for the lock.
 func (in UpgradeInput) Asked() []model.LockAsked {
 	var out []model.LockAsked
@@ -108,7 +126,7 @@ func (in UpgradeInput) Asked() []model.LockAsked {
 func EditChanges(was []byte, edits []ChangeEdit) ([]byte, error) {
 	const list = "change"
 	for _, e := range edits {
-		if !lineHolds(was, list, e.At, e.Rule) {
+		if !lineHolds(was, list, e.At, "rule", e.Rule) {
 			return nil, &FileError{finding(".gragas/pin.json", ordered.ElementLine(was, list, e.At),
 				"change %d no longer holds the rule %s, so it is not rewritten: run the upgrade again", e.At+1, e.Rule)}
 		}

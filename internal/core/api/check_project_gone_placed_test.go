@@ -78,7 +78,6 @@ func twoStandinRules(t *testing.T) model.Book {
 	t.Helper()
 	doc := releasedBook(t)
 	doc.Identity.Name, doc.Identity.Version = "example", "1.0.0"
-	doc.Exclusions = nil
 	at := slices.IndexFunc(doc.Rules, func(r model.Rule) bool { return r.ID == "go.errors.1" })
 	second := slices.IndexFunc(doc.Rules, func(r model.Rule) bool { return r.ID == "go.errors.2" })
 	b := doc.Rules[at].Bindings[0]

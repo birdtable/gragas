@@ -27,6 +27,10 @@ func TestARuleHasOneWording(t *testing.T) {
 	if err != nil || len(got) != 1 || got["go.size.1"].Sentence != "Keep it." {
 		t.Fatalf("worded %+v, %v", got, err)
 	}
+	old := []model.Rule{{ID: "go.size.1", Aliases: []model.RuleID{"go.old.1"}}}
+	if got, err := project.Worded("pin.json", model.Pin{Changes: []model.PinChange{worded("go.old.1", "Keep it.")}}, old, "2026-01-01", fault); err != nil || got["go.size.1"].Sentence != "Keep it." {
+		t.Fatalf("a line under an old id words %+v, %v", got, err)
+	}
 	for name, c := range map[string]struct {
 		lines []model.PinChange
 		skips []model.Skip

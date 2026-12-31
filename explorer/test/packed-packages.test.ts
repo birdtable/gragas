@@ -69,7 +69,6 @@ const contractModules = [
   "entity-changelog-entry.gen",
   "entity-checker-code.gen",
   "entity-decision.gen",
-  "entity-exclusion.gen",
   "entity-finding.gen",
   "entity-health.gen",
   "entity-history-entry.gen",

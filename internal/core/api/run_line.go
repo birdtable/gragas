@@ -109,7 +109,7 @@ func upgradedRunLines(tree port.Tree, to pinnedRelease, scopes []project.Scope, 
 	if err != nil {
 		return out, err
 	}
-	used := usedTools(to.book, scopes)
+	used := usedTools(to.book(), scopes)
 	from := atRelease(tree, "", &to).words().saying(linesNoLogin)
 	for _, tool := range slices.Sorted(maps.Keys(shipped)) {
 		if !takesTable(shipped[tool]) || !slices.Contains(used, tool) || off(tool) {

@@ -23,15 +23,17 @@ func leftSeveral(l project.Loaded, at int) (*severalMove, project.Loaded, error)
 
 // leftNamed reads the packages' pins of the whole project under book, and
 // refuses the switch while a line of level is for the rulebook l leaves.
-func leftNamed(ctx context.Context, r upgradeRead, l project.Loaded, book model.Book, came string) (err error) {
+func leftNamed(ctx context.Context, r upgradeRead, l project.Loaded, book model.Book, came string) ([]project.PackagePin, error) {
 	whole := l
 	if r.several != nil {
 		whole = r.several.whole
 	}
-	if whole.Packages, err = packagePins(ctx, r, whole, book); err != nil {
-		return err
+	packages, err := packagePins(ctx, r, whole, book)
+	if err != nil {
+		return nil, err
 	}
-	return leftBookStop(r, whole, l.Pin.Rulebook, came)
+	whole.Packages = packages
+	return packages, leftBookStop(r, whole, l.Pin.Rulebook, came)
 }
 
 // switchEnding is how a switch that read err ends, as an upgrade ends: nothing

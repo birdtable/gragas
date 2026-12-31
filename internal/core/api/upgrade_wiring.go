@@ -51,7 +51,7 @@ func releaseWiring(p port.Ports, line LineMaker, tiers TierTable, got pinnedRele
 	if err != nil {
 		return ProjectWiringAsk{}, err
 	}
-	ask := ProjectWiringAsk{Line: line, Tools: usedTools(got.book, scopes), Words: LoadCIWords(p.Assets), Tiers: tiers, Released: shipped, Hooks: hookTiers(got.book, scopes)}
+	ask := ProjectWiringAsk{Line: line, Tools: usedTools(got.book(), scopes), Words: LoadCIWords(p.Assets), Tiers: tiers, Released: shipped, Hooks: hookTiers(got.book(), scopes)}
 	if ask.Line == nil {
 		ask.Line = plainWords
 	}
@@ -67,7 +67,7 @@ func (w upgradeWrite) movedLines(ctx context.Context, got upgradeGot, ci model.P
 		return out, nil
 	}
 	ask := func(of pinnedRelease) (ProjectWiringAsk, error) {
-		return w.wiringAsk(of, packageScopes(ctx, w.r.p, w.r.l, w.r.ask, of.book))
+		return w.wiringAsk(of, packageScopes(ctx, w.r.p, w.r.l, w.r.ask, of.book()))
 	}
 	to, err := ask(got.to)
 	if err != nil {

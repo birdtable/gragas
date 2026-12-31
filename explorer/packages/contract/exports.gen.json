@@ -594,18 +594,6 @@
     "summary": ""
   },
   {
-    "name": "Exclusion",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": "Exclusion of a parent rule by an overlay (entity, spec 16.1)"
-  },
-  {
-    "name": "ExclusionLifted",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
     "name": "Finding",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",

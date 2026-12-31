@@ -72,7 +72,7 @@ func world(t *testing.T, files map[string]string) (*porttest.World, model.Root) 
 }
 
 func schemaNames() []string {
-	return []string{identitySchema, structureSchema, termsSchema, sourcesSchema, decisionsSchema, exclusionsSchema, historySchema, rulemapSchema}
+	return []string{identitySchema, structureSchema, termsSchema, sourcesSchema, decisionsSchema, historySchema, rulemapSchema}
 }
 
 func TestARulebookBelowASubfolderIsReadFromThere(t *testing.T) {
@@ -128,27 +128,43 @@ func TestTheShallowestRulebookWins(t *testing.T) {
 }
 
 // TestARulebookBelowTestdataOrADotOrUnderscoreFolderIsNoBook: a
-// rulebook.yaml in a fixture or a hidden folder sits beside the real book and
+// rulebook.yaml in a fixture, a hidden folder or a placed package sits beside the real book and
 // the finder returns the real one alone; a lone one there is no book.
 func TestARulebookBelowTestdataOrADotOrUnderscoreFolderIsNoBook(t *testing.T) {
 	t.Parallel()
 	w, root := world(t, map[string]string{
-		IdentityFile:                         identityYAML,
-		StructureFile:                        structureYAML,
-		"pkg/testdata/x/" + IdentityFile:     identityYAML,
-		"testdata/" + IdentityFile:           identityYAML,
-		".hidden/" + IdentityFile:            identityYAML,
-		"a/_old/" + IdentityFile:             identityYAML,
-		"a/.git-copy/b/" + IdentityFile:      identityYAML,
-		"testdatabase/" + IdentityFile + "x": "x",
+		IdentityFile:                          identityYAML,
+		StructureFile:                         structureYAML,
+		"pkg/testdata/x/" + IdentityFile:      identityYAML,
+		"testdata/" + IdentityFile:            identityYAML,
+		".hidden/" + IdentityFile:             identityYAML,
+		"a/_old/" + IdentityFile:              identityYAML,
+		"a/.git-copy/b/" + IdentityFile:       identityYAML,
+		"vendor/x/" + IdentityFile:            identityYAML,
+		"a/node_modules/@x/y/" + IdentityFile: identityYAML,
+		"testdatabase/" + IdentityFile + "x":  "x",
 	})
 	dir, err := Find(w.Ports().Tree, root)
 	if err != nil || dir != "" {
 		t.Fatalf("Find = %q, %v; want the root's own book", dir, err)
 	}
-	only, root2 := world(t, map[string]string{"testdata/x/" + IdentityFile: identityYAML, ".hidden/" + IdentityFile: identityYAML})
+	only, root2 := world(t, map[string]string{"testdata/x/" + IdentityFile: identityYAML, ".hidden/" + IdentityFile: identityYAML,
+		"vendor/x/" + IdentityFile: identityYAML, "node_modules/x/" + IdentityFile: identityYAML})
 	if _, err := Find(only.Ports().Tree, root2); !errors.Is(err, ErrNoBook) {
-		t.Fatalf("err = %v; want ErrNoBook for books below testdata and hidden folders alone", err)
+		t.Fatalf("err = %v; want ErrNoBook for books below passed-over folders alone", err)
+	}
+}
+
+// TestASearchThatStartsInAPlacedPackageFindsItsBook: the folders passed over
+// are those below the start.
+// Risk: a package's own checkout under node_modules holds no book.
+func TestASearchThatStartsInAPlacedPackageFindsItsBook(t *testing.T) {
+	t.Parallel()
+	w, _ := world(t, map[string]string{"README.md": "x"})
+	inner := w.Seed("repo/node_modules/x", map[string]string{IdentityFile: identityYAML})
+	dir, err := Find(w.Ports().Tree, inner)
+	if err != nil || dir != "" {
+		t.Fatalf("Find = %q, %v; want the package's own book", dir, err)
 	}
 }
 

@@ -33,7 +33,7 @@ const (
 )
 
 // mayList is the members a pin may hold beside those every pin holds.
-const mayList = "skip, level, change, prefer, require, not_our_renderings, own and name"
+const mayList = "skip, level, change, same, prefer, require, not_our_renderings, own, name and private"
 
 // cleanBase is a pin of a folder with nothing wrong: each row below edits one
 // member of it.
@@ -915,5 +915,29 @@ func TestPinRefusalsKeepAFilesNewlineOffTheScreen(t *testing.T) {
 		if err == nil || strings.ContainsFunc(err.Error(), unicode.IsControl) {
 			t.Errorf("%s: %q; want a refusal with no control character", name, err)
 		}
+	}
+}
+
+// TestPinSaysPrivate: a pin marks its project private with true alone, says
+// nothing where it is public, and keeps the mark when it is written again.
+// Risk: a value that is no boolean is read as a mark, or a write drops it.
+func TestPinSaysPrivate(t *testing.T) {
+	t.Parallel()
+	for doc, want := range map[string]bool{with(t): false, with(t, "private", false): false, with(t, "private", true): true} {
+		got, err := project.ParsePin(pinNames(t), pinFile, []byte(doc))
+		if err != nil || got.Private != want {
+			t.Errorf("ParsePin(%q) = private %t, %v, want %t", doc, got.Private, err, want)
+			continue
+		}
+		written, err := project.RenderPin(got)
+		if err != nil {
+			t.Fatalf("RenderPin: %v", err)
+		}
+		if again, err := project.ParsePin(pinNames(t), pinFile, written); err != nil || again.Private != want {
+			t.Errorf("ParsePin of the pin written again = private %t, %v, want %t", again.Private, err, want)
+		}
+	}
+	for _, value := range []any{"true", 1, nil} {
+		refused(t, with(t, "private", value), pinFile+":1: private must be true or false, and it is "+map[any]string{"true": "a string", 1: "a number", nil: "null"}[value])
 	}
 }

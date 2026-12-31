@@ -41,6 +41,11 @@ type BookReport struct {
 	// say hides listed names in what proof cuts of the book's words, before
 	// the cut; nil for a book loaded with no names file.
 	say proof.Say
+	// unchecked are the rules with a setting the project is not shown
+	// (model.ShownBook.Unchecked).
+	unchecked map[model.RuleID]bool
+	// texts are the words held back from the project, by rule.
+	texts map[model.RuleID][]string
 	// replaced are the rules of the rulebook a project's own rules take out.
 	replaced []replacedRule
 	// settledBooks are the settings a project's rulebooks set two ways, with
@@ -55,7 +60,7 @@ type BookReport struct {
 	// argument and never import the loader.
 	Resolve func(model.RuleID) (model.Rule, bool)
 	// Notices are what the load says that is not a problem, such as a names
-	// check that did not run and why, or a parent or an import the overlay
+	// check that did not run and why, or a parent or an import the parent
 	// and import contracts were not checked against. A notice never changes
 	// the closing word.
 	Notices []model.Notice
@@ -93,7 +98,7 @@ type BookReport struct {
 
 // LoadBook finds the one rulebook.json in the repository at root and reads its
 // identity and structure through the Tree and Schema ports, and checks the
-// overlay and import contracts. A file in a newer
+// parent and import contracts. A file in a newer
 // format is ErrNotReady; findings are in the report, not the error.
 func LoadBook(ctx context.Context, p port.Ports, root model.Root) (BookReport, error) {
 	return LoadBookNamed(ctx, p, root, "")

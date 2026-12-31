@@ -43,6 +43,9 @@ type weakerSeen struct {
 	// named are the lines of files taken already: one line of a file is one
 	// record, however often it was named
 	named map[seenLine]bool
+	// current is project.CurrentIDs of the release the lines were seen in, nil
+	// where no line was
+	current func(string) string
 	// comments are what the plan read of the comments that switch a rule off
 	comments commentSeen
 	// top is the repository's root and below the project's folder in it, for
@@ -167,6 +170,9 @@ func (s *weakerSeen) weakerRecordWrite(tree port.Tree, root model.Root, folder s
 			return none()
 		}
 		t.Before, in.Digest = apply.DigestBytes(data), apply.DigestBytes(data)
+	}
+	if s.current != nil {
+		record = record.Renamed(s.current)
 	}
 	added := s.unwritten(record)
 	// the old findings stay as they are: gragas baseline alone counts them

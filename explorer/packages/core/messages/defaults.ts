@@ -36,9 +36,6 @@ export const defaultMessages = {
   "observation.weaker": "weaker",
   "observation.absent": "absent",
   "observation.unmapped": "unmapped",
-  "observation.excluded": "excluded",
-  "observation.unmapped-excluded":
-    "unmapped, was excluded by {overlay} ({decision})",
 
   "proof.pass": "pass",
   "proof.fail": "fail",
@@ -157,11 +154,9 @@ export const defaultMessages = {
   "shell.view.health": "Health",
 
   // The health view: the seven numbers, how each is derived, the
-  // change of the release, and the two sets of an overlay (S29, S54).
+  // change of the release (S29).
   "health.question":
     "How complete and how proven is this rulebook, by the seven numbers the release claims?",
-  "health.set.own": "Its own rules",
-  "health.set.resolved": "The resolved chain",
   "health.tiles": "The seven numbers",
   "health.label.rules-held": "Rules bound to a tool",
   "health.label.entries-explained": "Entries explained",
@@ -205,7 +200,6 @@ export const defaultMessages = {
   "health.reason.no-review-by": "no live rule has a review-by date",
   "health.reason.no-activation":
     "no rule went from proposed to active in the history",
-  "health.reason.parent-history": "the parent's release holds no history",
 
   "absent.none-in-part": "no live rules or no entries in this part",
 

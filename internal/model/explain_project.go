@@ -33,12 +33,10 @@ type ObservedEntry struct {
 	// Rules are the rules of the release that hold the entry, none for an
 	// unmapped one.
 	Rules []RuleID `json:"rules"`
-	// Provenance is the layer, the decision and the switch (the overlay that
-	// dropped the rule) the entry stands on.
+	// Provenance is the layer and the decision the entry stands on.
 	Provenance Provenance `json:"provenance"`
-	// Text is the sentence of an unmapped or an excluded entry: the tool it
-	// names, or the overlay and decision that dropped the rule. "" for the
-	// other words.
+	// Text is the sentence of an unmapped entry, which names the tool. "" for
+	// the other words.
 	Text string `json:"text,omitempty"`
 	// Elsewhere names, a line each, the packages where the entry stands
 	// otherwise than in the one answered for.
@@ -108,6 +106,12 @@ type ProjectExplained struct {
 	// Says is, for a rule, what the release says of it and one example pair,
 	// whether a tool holds the rule or not. Nil for another subject.
 	Says *RuleText `json:"says,omitempty"`
+	// Base are, for a rule of a release over a base, the rulebook it comes
+	// from and what each rulebook on the way changed of it, the lowest first.
+	Base []string `json:"base,omitempty"`
+	// LeftOut says which rulebook on the way left out the rule asked for and
+	// why; "" where none did.
+	LeftOut string `json:"left_out,omitempty"`
 	// Places are what the pin's places leave of the rules named above: one
 	// sentence for each that is not held somewhere, held everywhere for want of
 	// a name, or waiting.

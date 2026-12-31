@@ -43,3 +43,19 @@ func keyChecks() ([]port.TableCheck, error) {
 	}
 	return out, nil
 }
+
+// OpenRelations are checks, those of a load, but that a rule may be related to
+// one that is not there where the rulebook names a base and lists no layer
+// below it: a rulebook's own files, whose base holds that rule. A release on a
+// base lists its layers, but a fetched one that lists none looks the same as
+// own files, so only a load of own files takes these checks.
+func OpenRelations(checks []port.TableCheck) []port.TableCheck {
+	out := slices.Clone(checks)
+	for i, c := range out {
+		if c.Name == keyCheckPrefix+"rule_relations(related_rule_id) -> rules(rule_id) names a row that is there" {
+			out[i].Query = strings.TrimSuffix(c.Query, ";") +
+				" AND (NOT EXISTS (SELECT 1 FROM rulebook_base) OR EXISTS (SELECT 1 FROM rulebook_bases));"
+		}
+	}
+	return out
+}

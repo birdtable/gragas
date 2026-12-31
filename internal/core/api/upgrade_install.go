@@ -268,7 +268,7 @@ func (r upgradeRead) upgradeInstall(ctx context.Context, from, to pinnedRelease,
 	side := func(p pinnedRelease, version string) (installSide, error) {
 		released, err := releasedTools(r.p.Tree, p.held)
 		ask := ProjectWiringAsk{Line: r.line, Source: p.source, Version: version, Released: released}
-		return installSide{ask: ask, tools: usedTools(p.book, packageScopes(ctx, r.p, r.l, r.ask, p.book))}, err
+		return installSide{ask: ask, tools: usedTools(p.book(), packageScopes(ctx, r.p, r.l, r.ask, p.book()))}, err
 	}
 	was, err := side(from, r.lock.ReleaseVersion())
 	if err != nil {

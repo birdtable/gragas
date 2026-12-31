@@ -40,6 +40,7 @@ const (
 	consQuery      = `SELECT rule_id, generate_subscripts(cons, 1) AS n, unnest(cons) AS con FROM rule_reasoning ORDER BY rule_id, n`
 	tagsQuery      = `SELECT rt.rule_id, rt.tag_id, t.dimension_id FROM rule_tags AS rt JOIN tags AS t ON t.tag_id = rt.tag_id ORDER BY rt.rule_id, t.dimension_id, rt.tag_id`
 	relationsQuery = `SELECT rule_id, related_rule_id, relation FROM rule_relations ORDER BY rule_id, relation, related_rule_id`
+	aliasesQuery   = `SELECT rule_id, alias FROM rule_aliases ORDER BY rule_id, alias`
 	sourcesQuery   = `SELECT rule_id, source_id, backs, location, says FROM rule_sources ORDER BY rule_id, n`
 	// rule_standing is the link context's view; a rule's standing is read from
 	// it and never computed here.
@@ -131,7 +132,7 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if err != nil {
 		return Loaded{}, err
 	}
-	for _, step := range []func(context.Context, port.Rulebook, *ruleIndex) error{readReasoning, readFiles, readPros, readCons, readTags, readRelations, readSources, readPairs, readStanding, readScopes} {
+	for _, step := range []func(context.Context, port.Rulebook, *ruleIndex) error{readReasoning, readFiles, readPros, readCons, readTags, readAliases, readRelations, readSources, readPairs, readStanding, readScopes} {
 		if err := step(ctx, rb, rules); err != nil {
 			return Loaded{}, err
 		}
@@ -460,6 +461,9 @@ func ScopedRules(ctx context.Context, rb port.Rulebook) ([]model.Rule, error) {
 	if err := readScopes(ctx, rb, x); err != nil {
 		return nil, err
 	}
+	if err := readAliases(ctx, rb, x); err != nil {
+		return nil, err
+	}
 	return x.list, nil
 }
 
@@ -581,6 +585,22 @@ func owners(file string, rules []model.Rule) []Finding {
 		}
 	}
 	return out
+}
+
+// readAliases adds each id a rule had before, in id order.
+func readAliases(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
+	rows, err := ask(ctx, rb, "rule_aliases", aliasesQuery, "rule_id", "alias")
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		rule, err := x.rule(r[0], "rule_aliases")
+		if err != nil {
+			return err
+		}
+		rule.Aliases = append(rule.Aliases, model.RuleID(r[1]))
+	}
+	return nil
 }
 
 func readRelations(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {

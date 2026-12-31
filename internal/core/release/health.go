@@ -94,8 +94,7 @@ type Health struct {
 	Sets []HealthSet
 }
 
-// The labels of the two sets: the one every rulebook publishes, and the one an
-// overlay publishes of its resolved chain.
+// HealthLabel is the label of the set a rulebook publishes.
 const (
 	HealthLabel = "release"
 )

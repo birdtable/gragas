@@ -37,6 +37,7 @@ func nextOrder() []nextRow {
 		{model.CauseBaseCopy, "take the counted lines out of each file the ending names: its copy at the merge base is past 8 MiB and could not be counted", "a counted line cannot be told from an old one without that copy"},
 		{model.CauseConfig, "write the config the ending names as YAML that parses, with a set of linters that can be listed", "the linters it switches off are held against the merge base"},
 		{model.CauseFolders, "name the folders that hold the project's scripts in check_folders of the checks file", "a script is asked for a caller only in those folders"},
+		{model.CausePrivate, "set \"private\": true in .gragas/pin.json, or write a skip with a reason for each rule the ending names", "a rule that was not checked is not held"},
 	}
 }
 

@@ -91,6 +91,10 @@ func pinnedSource(ctx context.Context, p port.Ports, ask docsAsk) (docsSource, e
 	if err != nil {
 		return none, err
 	}
+	// the pages are made from the tables, which hold the texts as written
+	if textsHeld(l, rep.Book) {
+		return none, docsNotReady("the rulebook %s is private and %s does not say private, so no pages are made of it", l.BookName(), l.PinPath)
+	}
 	var grid model.ProofGrid
 	if got != nil {
 		grid, _, err = gridOf(p.Tree, *got, gridDecoder(p, ask.contracts))
@@ -136,7 +140,10 @@ func docsRows(ctx context.Context, p port.Ports, root model.Root, book model.Boo
 	proven, blocked := link.StandingFacts(book.Rules, proof.Truths(book, grid.Cells), model.Chain{})
 	// the files the loader reads are kept, to be loaded again with the standing
 	var read []model.StoreFile
-	load := storeLoad(p)
+	load := ownLoad(p)
+	if got != nil {
+		load = storeLoad(p)
+	}
 	keep := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		read = files
 		return load(ctx, files)

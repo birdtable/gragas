@@ -44,6 +44,14 @@ type grant struct {
 	cache []string
 }
 
+// runs is the interpreter g names for a script, "" for a grant that names none.
+func (g grant) runs() string {
+	if g.script == nil {
+		return ""
+	}
+	return g.script.Interpreter
+}
+
 // grantOf is the grant of m whose id is id. A program m does not grant
 // matches port.ErrGrant, before anything is looked at (item 1). A grant whose
 // versions or version_pattern does not read is refused: the opener judges
@@ -123,7 +131,7 @@ func (t *Tool) locateGrant(ctx context.Context, root model.Root, g grant, pinned
 		if err := note(ctx, f); err != nil {
 			return model.Found{}, fmt.Errorf("the version ask of %s at %s is not journalled, so it is not started: %w", g.id, hosttrust.Quote(cmp.Or(f.Script, f.Path)), err)
 		}
-		got, err := t.versionBy(ctx, root, f, versionAsk{name: g.id, want: cmp.Or(p.want, g.versions), argv: g.argv, pattern: g.pattern, env: in.path})
+		got, err := t.versionBy(ctx, root, f, versionAsk{name: g.id, runs: g.runs(), want: cmp.Or(p.want, g.versions), argv: g.argv, pattern: g.pattern, env: in.path})
 		if err != nil {
 			return model.Found{}, err
 		}
@@ -157,14 +165,10 @@ func (t *Tool) grantPlaces(root model.Root, g grant, pinned bool) (out []place, 
 		}
 	}
 	slices.Sort(named)
-	runs := ""
-	if g.script != nil {
-		runs = g.script.Interpreter
-	}
 	switch len(named) {
 	case 0:
 	case 1:
-		out = append(out, place{step: StepSettings, path: t.cfg.Paths[string(root)][named[0]], runs: runs})
+		out = append(out, place{step: StepSettings, path: t.cfg.Paths[string(root)][named[0]], runs: g.runs()})
 	default:
 		return nil, nil, nil, refused("the settings name "+g.id+" at "+strings.Join(named, " and ")+" for "+string(root)+
 			": a project runs one version of a tool", "keep one of them under tool-paths in the settings file")
@@ -181,7 +185,7 @@ func (t *Tool) grantPlaces(root model.Root, g grant, pinned bool) (out []place, 
 	newest, all := pinnedKey(t.cfg.Machine, g)
 	switch {
 	case newest != "":
-		out = append(out, place{step: StepToolsFile, path: t.cfg.Machine[g.id+"@"+newest], runs: runs, want: newest})
+		out = append(out, place{step: StepToolsFile, path: t.cfg.Machine[g.id+"@"+newest], runs: g.runs(), want: newest})
 	case len(all) > 0:
 		late = notReady("the tools file pins "+g.id+" at "+strings.Join(all, ", ")+", and none is inside the grant's versions "+hosttrust.Quote(g.versions),
 			"pin "+g.id+" at a version inside "+g.versions+" in the tools file")

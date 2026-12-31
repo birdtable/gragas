@@ -1,9 +1,9 @@
 package model
 
 // EnginePart is the first word of every id the engine's own checks carry,
-// and a word the format reserves: both loaders refuse a part, or a part's
-// alias, spelled so, and a rule's id or alias whose first word it is, for
-// every status, each as a finding at its line. The id is refused on its own
+// and a word the format reserves: both loaders refuse a part spelled so, and
+// a rule's id or alias whose first word it is, for every status, each as a
+// finding at its line. The id is refused on its own
 // because format 3 does not hold an id to its part and the legacy loader does
 // not hold a retired one. So no rule's id can be an engine check's, and a
 // SARIF reader keying on ruleId never merges the two. A rulebook's name is not reserved:

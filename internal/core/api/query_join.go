@@ -22,6 +22,8 @@ import (
 type namedTables struct {
 	name  string
 	files []model.StoreFile
+	// cut is set on a private rulebook's in a project not marked private.
+	cut bool
 }
 
 // tableRow is one line of a table file, its values as the file writes them.
@@ -59,20 +61,18 @@ func to(m map[string]string, id string) string {
 // joinTables is the table files of the rulebooks as one, with the table that
 // says which rulebook a row is from. rules are the joined book's.
 func joinTables(books []namedTables, rules []model.Rule) ([]model.StoreFile, error) {
-	read := make([]map[string][]tableRow, len(books))
-	for i, b := range books {
-		read[i] = map[string][]tableRow{}
-		for _, f := range b.files {
-			rows, err := rowsIn(f)
-			if err != nil {
-				return nil, fmt.Errorf("%s of the rulebook %s: %w", f.Name, b.name, err)
-			}
-			read[i][f.Name] = rows
-		}
+	read, err := readBooks(books)
+	if err != nil {
+		return nil, err
 	}
 	j := &joining{books: books, keys: keyedBy(), out: map[string][]tableRow{}, held: map[string]heldRow{}, said: map[string]bool{}}
 	for i := range books {
 		r := j.renamesOf(i, read, rules)
+		// a cut rulebook holds no row of a rule it shares, so it is not the
+		// one a later rulebook's rows are left to
+		if slices.ContainsFunc(books[:i], func(b namedTables) bool { return b.cut }) {
+			r.ownAfterCut(books, i, rules)
+		}
 		if i > 0 {
 			if err := pathsApart(books, read, i); err != nil {
 				return nil, err
@@ -200,6 +200,22 @@ func (r renames) ruleNames(book string, rules []model.Rule) {
 		}
 		if rule.Books[0] != book {
 			r.shared[string(rule.ID)] = true
+		}
+	}
+}
+
+// ownAfterCut takes out of the shared rules each one that no rulebook before
+// the i-th holds uncut: its rows are then this rulebook's to give.
+func (r renames) ownAfterCut(books []namedTables, i int, rules []model.Rule) {
+	whole := map[string]bool{}
+	for _, b := range books[:i] {
+		if !b.cut {
+			whole[b.name] = true
+		}
+	}
+	for _, rule := range rules {
+		if !slices.ContainsFunc(rule.Books, func(name string) bool { return whole[name] }) {
+			delete(r.shared, string(rule.ID))
 		}
 	}
 }

@@ -42,6 +42,11 @@ func withLevel(lines string) string {
 	return strings.TrimSuffix(cleanPinJSON, "}") + `, "level": [` + lines + "]}"
 }
 
+// withSame is the clean pin with pairs of same.
+func withSame(pairs string) string {
+	return strings.TrimSuffix(cleanPinJSON, "}") + `, "same": [` + pairs + "]}"
+}
+
 func TestPinSchema(t *testing.T) {
 	t.Parallel()
 	s := projectSchema(t)
@@ -65,6 +70,7 @@ func TestPinSchema(t *testing.T) {
 		`{"rulebooks": [{"name": "r", "source": "rulebook", "take": [{"subject": "security"}, {"rule": "go.errors.1", "in": ["cmd"]}]}], "tags": ["part:base"], "format": 1}`,
 		withLevel(`{"for": "all", "is": "report"}, {"for": "new", "is": "warn"}, {"for": "rule:go.errors.1", "is": "error", "in": ["cmd"], "until": "2027-06-30", "reason": "r"}`),
 		withLevel(`{"for": "subject:security", "is": "warn"}`),
+		withSame(`{"old": "acme.errors.1", "new": "go.errors.1"}`),
 		withChange(`{"rule": "go.size.1", "value": 400, "reason": "r"}, {"rule": "go.size.2", "tool": "t", "key": "k", "value": {"max": 1}, "in": ["cmd"], "reason": "r", "owner": "o", "approved_by": "a", "review_by": "2027-01-01"}`),
 		withChange(`{"rule": "go.size.1", "sentence": "Keep it.", "reason_text": "Why.", "examples": {"good": "docs/good.go", "bad": "docs/bad.go"}, "was_words": {"sentence": "Was."}, "reason": "r"}`),
 	} {
@@ -84,6 +90,9 @@ func TestPinSchema(t *testing.T) {
 		"change a was, no value":  withChange(`{"rule": "go.size.1", "sentence": "Keep it.", "was": 1, "reason": "r"}`),
 		"change one example":      withChange(`{"rule": "go.size.1", "examples": {"good": "a.go"}, "reason": "r"}`),
 		"change example leaves":   withChange(`{"rule": "go.size.1", "examples": {"good": "../a.go", "bad": "b.go"}, "reason": "r"}`),
+		"same empty":              withSame(``),
+		"same with no new":        withSame(`{"old": "a.b.1"}`),
+		"same with a reason":      withSame(`{"old": "a.b.1", "new": "a.b.2", "reason": "r"}`),
 		"level empty":             withLevel(``),
 		"level with no is":        withLevel(`{"for": "all"}`),
 		"level a word of none":    withLevel(`{"for": "all", "is": "off"}`),

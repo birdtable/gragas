@@ -62,7 +62,7 @@ func joinedTrials(p port.Ports, got *pinnedRelease, contracts port.Schema) (mode
 	id := joinedIDs(*got)
 	for i := range got.entries {
 		e := &got.entries[i]
-		counted, err := releaseTrials(p, e, contracts, e.book.Rules)
+		counted, err := releaseTrials(p, e, contracts, e.whole.Unshown().Rules)
 		if err != nil {
 			return model.Trials{}, err
 		}

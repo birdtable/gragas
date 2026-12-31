@@ -61,17 +61,15 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	if err != nil {
 		return upgrading{}, err
 	}
-	if err := w.judgeChanges(ua.values, got.from, got.to); err != nil {
+	if err := w.judged(ctx, ua.values, got); err != nil {
 		return upgrading{}, err
 	}
 	// the lock will name the installed build of the release it takes
 	w.installed, w.yes = got.place, got.code.answer.Publishers
-	if several != nil {
-		if err := w.wholeAgain(ctx, rec.Lock, view.Pin.Rulebook, got); err != nil {
-			return upgrading{}, err
-		}
+	if err := w.linesStand(ctx, rec.Lock, view, at, got); err != nil {
+		return upgrading{}, err
 	}
-	if err := w.place(ctx, got.from, got.to); err != nil {
+	if err := w.placedOn(ctx, got); err != nil {
 		return upgrading{}, err
 	}
 	if err := w.harnesses(ctx, got.to); err != nil {
@@ -85,7 +83,7 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	if u.moved, err = w.movedLines(ctx, got, u.ci); err != nil {
 		return upgrading{}, err
 	}
-	opened, err := openedSection(got.from.book, got.to.book, w.r.l.Pin, say)
+	opened, err := openedSection(got.from.book(), got.to.book(), w.r.l.Pin, say)
 	if err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
 	}
@@ -111,12 +109,24 @@ func movingView(l project.Loaded, rec project.Records, at int, lockFile string) 
 	return several, view, lock, nil
 }
 
+// linesStand refuses a move after which a line of a pin would not stand as it
+// does now: for a pin of several rulebooks as wholeAgain reads it, and for any
+// pin a line of take.
+func (w *upgradeWrite) linesStand(ctx context.Context, lock *model.LockRecord, view project.Loaded, at int, got upgradeGot) error {
+	if w.r.several != nil {
+		if err := w.wholeAgain(ctx, lock, view.Pin.Rulebook, got); err != nil {
+			return err
+		}
+	}
+	return takeStop(ctx, w.r, view, at, got)
+}
+
 // wholeAgain turns w from the view of the rulebook moved to the whole project,
 // keeping the lines of change as they were judged, and refuses a move after
 // which a line would name other rules.
 func (w *upgradeWrite) wholeAgain(ctx context.Context, lock *model.LockRecord, moved string, got upgradeGot) error {
 	several, changes := w.r.several, w.r.l.Pin.Changes
-	if err := several.readPackages(ctx, w.r, got.to.book); err != nil {
+	if err := several.readPackages(ctx, w.r, got.to.book()); err != nil {
 		return err
 	}
 	w.r.l, _ = several.project(lock, "", got.place)
@@ -134,5 +144,5 @@ func (w *upgradeWrite) wholeAgain(ctx context.Context, lock *model.LockRecord, m
 	// the lines of the project's pin as it was written, before a followed one went
 	stood := w.r.l
 	stood.Pin.Changes = w.changesWere
-	return reboundStop(w.r, moved, namingLines(stood, after), got.from, got.to, project.FollowUpgrade(moved, got.to.book.Rules))
+	return reboundStop(w.r, moved, namingLines(stood, after), got.from, got.to, project.FollowUpgrade(moved, got.from.book().Rules, got.to.book().Rules, sameAcross(got.from, got.to)))
 }

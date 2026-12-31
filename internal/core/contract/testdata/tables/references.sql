@@ -30,6 +30,8 @@ SELECT count(*) FROM "exemption_sources" AS c WHERE c."source_id" IS NOT NULL AN
 SELECT count(*) FROM "exemptions" AS c WHERE c."rule_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "rules" AS p WHERE p."rule_id" = c."rule_id");
 -- exemptions(scope_id) -> scopes(scope_id)
 SELECT count(*) FROM "exemptions" AS c WHERE c."scope_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "scopes" AS p WHERE p."scope_id" = c."scope_id");
+-- rule_aliases(rule_id) -> rules(rule_id)
+SELECT count(*) FROM "rule_aliases" AS c WHERE c."rule_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "rules" AS p WHERE p."rule_id" = c."rule_id");
 -- rule_reasoning(rule_id) -> rules(rule_id)
 SELECT count(*) FROM "rule_reasoning" AS c WHERE c."rule_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "rules" AS p WHERE p."rule_id" = c."rule_id");
 -- rule_relations(rule_id) -> rules(rule_id)
@@ -48,6 +50,8 @@ SELECT count(*) FROM "rule_sources" AS c WHERE c."source_id" IS NOT NULL AND NOT
 SELECT count(*) FROM "rule_tags" AS c WHERE c."rule_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "rules" AS p WHERE p."rule_id" = c."rule_id");
 -- rule_tags(tag_id) -> tags(tag_id)
 SELECT count(*) FROM "rule_tags" AS c WHERE c."tag_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "tags" AS p WHERE p."tag_id" = c."tag_id");
+-- rulebook_base_allows(other_rulebook) -> rulebook_bases(other_rulebook)
+SELECT count(*) FROM "rulebook_base_allows" AS c WHERE c."other_rulebook" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "rulebook_bases" AS p WHERE p."other_rulebook" = c."other_rulebook");
 -- rules(replaced_by_rule_id) -> rules(rule_id)
 SELECT count(*) FROM "rules" AS c WHERE c."replaced_by_rule_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "rules" AS p WHERE p."rule_id" = c."replaced_by_rule_id");
 -- scope_tags(scope_id) -> scopes(scope_id)

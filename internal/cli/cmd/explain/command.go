@@ -54,14 +54,18 @@ or alias, or a path. A path names every rule that applies to the file by
 the pin's parts and kinds, enforced or not, and says for each which tool
 it is bound to by which keys, or that it is bound to none; the file need not exist yet,
 so a file can be asked about before it is written. A path no part covers
-answers with no rules. Each entry is as-set, tighter, weaker, absent, unmapped or excluded, with the
-layer, the decision and the switch behind it. An entry no rule
-explains is unmapped and names its tool; an excluded rule's overlay
-and decision are named. A newer pin changes nothing it says until
+answers with no rules. Each entry is as-set, tighter, weaker, absent or unmapped, with the
+layer and the decision behind it. An entry no rule
+explains is unmapped and names its tool. A newer pin changes nothing it says until
 the lock follows it. In a project of several packages it answers for
 the package of the path asked, else of the working folder, reads each
 tool's config as check does there, says which package that is, and
 names each package where an entry stands otherwise.
+
+Where a rulebook stands on a base, a rule asked by its id says which
+rulebook it comes from, what each one on the way changed and why, and
+where its examples were proven at another value. A rule one of them left
+out is answered with that rulebook and its reason.
 
 A rule asked for by its id is answered with its statement, its reasoning
 and one example pair, also when no tool enforces it. The pair is read
@@ -163,6 +167,8 @@ func refused(s kit.Session, err error) int {
 // said is the sentence beside the closing word.
 func said(e model.Explained) string {
 	switch {
+	case len(e.Rules) == 0 && len(e.LeftOut) > 0:
+		return strings.Join(e.LeftOut, "; ")
 	case e.Unmapped:
 		return fmt.Sprintf("unmapped: no rule explains this entry (%s)", e.Tool)
 	case e.Alias != "":
@@ -188,6 +194,7 @@ func lead(e model.Explained) []model.Block {
 	if e.Unmapped {
 		return []model.Block{model.Note{Text: fmt.Sprintf("no rule of this rulebook binds %s %s", e.Tool, e.Entry)}}
 	}
+	out = append(out, notes(e.LeftOut)...)
 	for _, r := range e.Rules {
 		out = append(out, model.Heading{Text: fmt.Sprintf("%s: %s (%s)", r.Rule, standing(r), r.Status)})
 		out = append(out, before(r)...)
@@ -233,6 +240,7 @@ func before(r model.ExplainedRule) []model.Block {
 	if r.Demoted != "" {
 		out = append(out, model.Note{Text: "demoted to proposed: " + r.Demoted})
 	}
+	out = append(out, notes(r.Base)...)
 	return out
 }
 

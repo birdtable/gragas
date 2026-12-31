@@ -77,6 +77,7 @@ func kindWords(k model.GateKind) string {
 		model.GateRenderingLeftOut:     "a folder of exports left out since the merge base with no reason",
 		model.GateRequiredField:        "a line of skip, change or level without a field that is asked for, or past a review_by that is asked for",
 		model.GateHooksNotRun:          "a hook of the project's that git does not start in this clone; not asked on CI",
+		model.GateLockedRule:           "a rule a rulebook locks, not taken, skipped, waived, lowered, loosened, weakened, waiting or replaced",
 		model.GateWiringMissing:        "the CI line missing or taken out, or a tool's CI step, a tool's config or the approval of a plugin on CI",
 		model.GatePlacedOutOfDate:      "a placed file the settings would now write otherwise",
 		model.GateNotJudged:            "a setting that was not judged, or, where the variable CI is set, no merge base",

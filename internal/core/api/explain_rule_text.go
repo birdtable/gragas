@@ -80,6 +80,10 @@ func (r *projectRead) ruleText(ctx context.Context, row project.IndexRow) (model
 	}
 	rule := book.Rules[i]
 	out.Statement, out.Reasoning, out.NoTool = rule.Statement, rule.Reasoning, project.NoTool(rule)
+	if rule.Held {
+		out.NoPair = "its examples are " + model.HeldText
+		return out, nil
+	}
 	out.Pair, out.NoPair = r.pairOf(ctx, out.Rule, book.Identity.Tested)
 	return out, nil
 }

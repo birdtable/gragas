@@ -145,6 +145,30 @@ func TestListsOfTwoBooksAddUp(t *testing.T) {
 	}
 }
 
+// TestJoinKeepsWhatEachBookLocks: the join names each book that locks, with its
+// entries and lines of allow by what the join calls the rules, so that a later
+// book's lock holds its own rule and not the first book's of the same id.
+//
+// Risk: a later rulebook's locked rule is locked under an id no rule has.
+func TestJoinKeepsWhatEachBookLocks(t *testing.T) {
+	t.Parallel()
+	book := func(statement string, lock ...string) model.Book {
+		b := model.Book{Rules: []model.Rule{{ID: "go.errors.1", Statement: statement}}}
+		if len(lock) > 0 {
+			b.Identity.Lock, b.Identity.Allow = lock, []model.Allow{{Rule: "go.errors.1", Project: "billing"}}
+		}
+		return b
+	}
+	got, err := link.Join([]link.NamedBook{{Name: "base", Book: book("one")}, {Name: "web", Book: book("another", "go.errors.1", "subject:errors")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []model.BookLock{{Rulebook: "web", Lock: []string{"web:go.errors.1", "subject:errors"}, Allow: []model.Allow{{Rule: "web:go.errors.1", Project: "billing"}}}}
+	if !reflect.DeepEqual(got.Locks, want) {
+		t.Errorf("the join locks %+v, want %+v", got.Locks, want)
+	}
+}
+
 // A project that follows a base and a rulebook on it has the base's rule once,
 // though the second writes where it was born. A changed level or value is
 // another rule, as between any two rulebooks.

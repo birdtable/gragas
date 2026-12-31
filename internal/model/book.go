@@ -27,6 +27,8 @@ const FormatVersion = 3
 // DocumentsEngine is the oldest gragas that reads the documents this one
 // writes, contract 3.3's. An older one meets a bundle it can't read, so no
 // release names a minimum below it.
+// It is also the first that knows a rulebook's private key, so no private
+// release names a gragas that would write its texts.
 const DocumentsEngine = "0.13.0"
 
 // ContractVersion is the version of the contract, the documents gragas emits
@@ -85,8 +87,6 @@ type Book struct {
 	Sources []Source
 	// Decisions are the rows of the decisions.
 	Decisions []Decision
-	// Exclusions are the rows of the exclusions.
-	Exclusions []Exclusion
 	// RuleMaps are the files of rulemap/, in path order: each the rows this
 	// rulebook declares toward one other.
 	RuleMaps []RuleMapDecl
@@ -104,15 +104,34 @@ type Book struct {
 	// Asks are the fields each rulebook joined into this book requires of a
 	// project's lines; nil for a book of one rulebook, whose Identity says it.
 	Asks []BookAsks `json:"-"`
+	// Locks are the locked rules of each rulebook joined into this book, under
+	// the join's ids; nil for a book of one rulebook, whose Identity says it.
+	Locks []BookLock `json:"-"`
 	// Others are, by name, the identities of the later rulebooks of a join,
 	// whose rules are written <name>:<id>; none in a book of one.
 	Others map[string]RulebookIdentity `json:"-"`
 }
 
+// BookLock is the lock and allow of one rulebook, under the name the project
+// gives it, or of a layer below one.
+type BookLock struct {
+	// Rulebook is who locks.
+	Rulebook string
+	// Of is the name the project gives the rulebook it follows, for a layer
+	// below it; "" where that is Rulebook.
+	Of    string
+	Lock  []string
+	Allow []Allow
+}
+
 // BookAsks is the require of one rulebook, under the name the project gives it.
 type BookAsks struct {
 	Rulebook string
-	Require  []string
+	// Of is as in BookLock, and Rules the rules a layer asks it of, nil for
+	// every rule of the rulebook.
+	Of      string
+	Require []string
+	Rules   []string
 }
 
 // Own is the identity of the rulebook that writes the rule, and the id it

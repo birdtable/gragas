@@ -133,6 +133,7 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 	if err != nil {
 		return none, fmt.Errorf("%w: %w", ErrNotReady, err)
 	}
+	unheld := notEnforced(held, rep.unchecked)
 	in := project.StatusInput{
 		Unreleased: ask.Unreleased != "", Loaded: l, Book: rep.Book, Held: held, Engine: ask.Engine, NoProofs: !proofs,
 		// status opens no plugin, which comparing a proof's age takes
@@ -149,7 +150,7 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 				v := l.Of(i)
 				of := withdrawnFor(ctx, p, v, project.StatusInput{Unread: in.Unread, StatePath: in.StatePath, Present: in.Present}, ask, machineList{&state, names})
 				in.Further = append(in.Further, project.StatusRulebook{
-					Rulebook: v.Pin.Rulebook, Version: v.Pin.Version, Locked: v.Records.Lock.ReleaseVersion(), Archived: got.entries[i].book.Identity.Kind == model.KindArchived,
+					Rulebook: v.Pin.Rulebook, Version: v.Pin.Version, Locked: v.Records.Lock.ReleaseVersion(), Archived: got.entries[i].book().Identity.Kind == model.KindArchived,
 					Withdrawn: of.Withdrawn, WithdrawnAsOf: of.WithdrawnAsOf, WithdrawnRows: of.WithdrawnRows,
 				})
 			}
@@ -163,6 +164,7 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 	l, in.Loaded, in.Units = l.WithPackages(packages), in.Loaded.WithPackages(packages), scopesOf(units)
 	in.Day = skipDay(p, l)
 	out := project.Status(in)
+	out.NotChecked = append(out.NotChecked, unheld...)
 	out.NotChecked = append(out.NotChecked, undecidedRows(rep.Book, units, l.PinPath)...)
 	out.NotChecked = append(out.NotChecked, placesSaid(rep.Book, l.Pin.Places, out.Groups)...)
 	for _, row := range uncomposedBases(rep.Book, loginsThen(names.Mask)) {

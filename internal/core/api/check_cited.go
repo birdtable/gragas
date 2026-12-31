@@ -91,7 +91,7 @@ func (s issuedIDs) base(ctx context.Context, p port.Ports, rs Releases, b model.
 	if err != nil || r == nil {
 		return err
 	}
-	s.add(r.book)
+	s.add(r.whole.Unshown())
 	return nil
 }
 

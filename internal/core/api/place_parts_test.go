@@ -43,7 +43,7 @@ func TestAToolsFileIsPlacedOnlyWhereThePinHasOneOfItsParts(t *testing.T) {
 			}
 			from := pinnedRelease{held: got}
 			if c.of != nil {
-				from.book = model.Book{ToolParts: map[string][]string{"standin": c.of}}
+				from.whole = model.Whole(model.Book{ToolParts: map[string][]string{"standin": c.of}})
 			}
 			out, err := placesOf(w.Ports().Tree, from, c.pin, placedProject{})
 			if err != nil {
@@ -57,6 +57,41 @@ func TestAToolsFileIsPlacedOnlyWhereThePinHasOneOfItsParts(t *testing.T) {
 				t.Errorf("placed for %v, unused %v; want placed %v", tools, out.unused, c.placed)
 			}
 		})
+	}
+}
+
+// Planted failure: a file of a private release is placed where the pin does not
+// say private, or its rules are taken for checked.
+func TestNoFileOfAPrivateReleaseIsPlacedWhereThePinDoesNotSayPrivate(t *testing.T) {
+	t.Parallel()
+	const at = "plugins/standin/1.0.0/"
+	mod := "\x00asm\x01\x00\x00\x00"
+	man := `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], ` +
+		`"delivery": "place", "extends": false, "place": ["standin.conf"], "setting": {"file": "standin.conf", "argv": ["--config", "{file}"]}, "warning": false, ` +
+		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + digest.Prefixed([]byte(mod)) + "\"}\n"
+	files := map[string]string{at + "plugin.json": man, at + "plugin.wasm": mod, "presets/standin/standin.conf": "MARKERWORD\n"}
+	book := model.Book{Identity: model.RulebookIdentity{Private: true}, Rules: []model.Rule{
+		{ID: "a.b.1", Bindings: []model.Binding{{Tool: "standin", Severity: model.SeverityError}}},
+		{ID: "a.b.2", Bindings: []model.Binding{{Tool: "other", Severity: model.SeverityError}}},
+	}}
+	for marked, want := range map[bool]struct{ files, unchecked int }{false: {0, 1}, true: {1, 0}} {
+		w := porttest.NewWorld(t)
+		got := release.Fetched{Root: w.Seed("/releases/1.0.0", files)}
+		for path, data := range files {
+			got.List.Files = append(got.List.Files, release.Entry{Path: path, Digest: digest.Hex([]byte(data))})
+		}
+		from := pinnedRelease{held: got, pin: pinned{marked: marked}, whole: model.Whole(book)}
+		out, err := placesOf(w.Ports().Tree, from, nil, placedProject{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		uncut, err := uncutRules(w.Ports().Tree, from, book)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(out.files) != want.files || len(uncut) != want.unchecked {
+			t.Errorf("marked %v: placed %v, unchecked %v", marked, out.files, uncut)
+		}
 	}
 }
 

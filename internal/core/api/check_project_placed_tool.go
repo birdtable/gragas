@@ -53,7 +53,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 		if c.saidOf(tool, cause, way) {
 			return false, notHeld(err)
 		}
-		c.failedBy(tool, "the files placed for "+tool+" were not held to the project's own settings: "+why, err, nil)
+		c.failedBy(tool, "the files placed for "+tool+" were not held to the project's own settings: ", why, err, nil)
 		if n, ok := errors.AsType[*nearerPackageError](err); ok {
 			c.nearerPackage(n)
 		}

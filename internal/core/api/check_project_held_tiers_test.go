@@ -48,6 +48,12 @@ func heldUnderIndex(t *testing.T, parts []string, files map[string]string, bound
 // heldUnderAsk is heldUnderIndex with the ask set by set.
 func heldUnderAsk(t *testing.T, parts []string, files map[string]string, bound []string, set func(*coreapi.ProjectAsk), rules ...string) model.ProjectCheck {
 	t.Helper()
+	return heldUnderLoaded(t, parts, files, bound, func(_ *project.Loaded, a *coreapi.ProjectAsk) { set(a) }, rules...)
+}
+
+// heldUnderLoaded is heldUnderAsk with set given the loaded project too.
+func heldUnderLoaded(t *testing.T, parts []string, files map[string]string, bound []string, set func(*project.Loaded, *coreapi.ProjectAsk), rules ...string) model.ProjectCheck {
+	t.Helper()
 	stated := func(id string) model.Rule {
 		r := gatesRule(id)
 		bind := model.Binding{Tool: "gragas", Target: "config", Key: "tiers", Severity: "error", Rung: 0, RunPoint: "push"}
@@ -98,7 +104,7 @@ func heldUnderAsk(t *testing.T, parts []string, files map[string]string, bound [
 	}
 	a := asked()
 	a.Files, a.Tiers = names, tt
-	set(&a)
+	set(&l, &a)
 	got, err := coreapi.CheckProjectLoaded(t.Context(), w.Ports(), l, a)
 	if err != nil {
 		t.Fatal(err)

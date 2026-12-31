@@ -362,9 +362,9 @@ func longRunsProblems(w longRuns) []string {
 		case "report":
 			want = map[string]string{"issues": "write", "actions": "write"}
 		case "release-dry-run":
-			// go-release's publish job asks for contents: write, and a called workflow may not hold more than its caller; the dry run
-			// publishes nothing (guard's publish is false).
-			want = map[string]string{"contents": "write", "actions": "read"}
+			// A called workflow may not hold more than its caller, so the dry run's call holds what every call of go-release
+			// does; it publishes nothing (guard's publish is false).
+			want = releaseRights()
 		}
 		if !maps.Equal(job.Permissions, want) {
 			out = append(out, "job "+name+" has permissions "+strings.Join(slices.Sorted(maps.Keys(job.Permissions)), ",")+", not the ones it needs")
@@ -450,6 +450,12 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 		{"the job renamed", "  nightly:\n", "  night:\n"},
 		{"a job the report leaves out", "needs: [nightly, release-dry-run]", "needs: [nightly]"},
 		{"a write token on the call", "      contents: read\n      actions: read\n    uses:", "      contents: write\n      actions: read\n    uses:"},
+		{"the dry run without id-token", "      id-token: write\n", ""},
+		{"the dry run without attestations", "      attestations: write\n", ""},
+		{"the dry run with one right more", "      attestations: write\n", "      attestations: write\n      packages: write\n"},
+		{"id-token on the night", "      contents: read\n      actions: read\n    uses:", "      contents: read\n      actions: read\n      id-token: write\n    uses:"},
+		{"attestations on the night", "      contents: read\n      actions: read\n    uses:", "      contents: read\n      actions: read\n      attestations: write\n    uses:"},
+		{"attestations on the workflow", "permissions:\n  contents: read\n\njobs:", "permissions:\n  contents: read\n  attestations: write\n\njobs:"},
 		{"a report that runs on a dispatch", "if: ${{ always() && github.event_name == 'schedule' }}", "if: ${{ always() }}"},
 	} {
 		planted := strings.Replace(text, plant.from, plant.to, 1)
@@ -702,7 +708,8 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 		{"the commands run by no part", "      - task: test-heavy-commands\n\n  release-checks-part:", "\n  release-checks-part:"},
 		{"a member in two parts", testsMembers, testsMembers + "      - task: names\n"},
 		{"a task only the checks part runs", checksMembers, checksMembers + "      - task: lint-extra\n"},
-		{"the self-check left out of the checks part", "      - task: release-checks-members\n        timeout: 60m\n      - task: self-check\n", "      - task: release-checks-members\n        timeout: 60m\n"},
+		{"lint left out of the checks part", "      - task: release-checks-members\n        timeout: 60m\n      - task: lint\n        timeout: 10m\n", "      - task: release-checks-members\n        timeout: 60m\n"},
+		{"the self-check left out of the checks part", "      - task: lint\n        timeout: 10m\n      - task: self-check\n        timeout: 10m\n\n  release-checks-members:", "      - task: lint\n        timeout: 10m\n\n  release-checks-members:"},
 		{"the deferred self-check left out of the checks part", "      - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'\n        timeout: 10m\n      - task: release-checks-members\n", "      - task: release-checks-members\n"},
 	} {
 		planted := strings.Replace(taskfile, plant.from, plant.to, 1)

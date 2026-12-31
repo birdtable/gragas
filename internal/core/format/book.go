@@ -23,11 +23,10 @@ const (
 	// names.
 	TranslationsDir = "translations"
 
-	termsSchema      = "v3/terms.schema.json"
-	sourcesSchema    = "v3/sources.schema.json"
-	decisionsSchema  = "v3/decisions.schema.json"
-	exclusionsSchema = "v3/exclusions.schema.json"
-	historySchema    = "v3/history.schema.json"
+	termsSchema     = "v3/terms.schema.json"
+	sourcesSchema   = "v3/sources.schema.json"
+	decisionsSchema = "v3/decisions.schema.json"
+	historySchema   = "v3/history.schema.json"
 )
 
 // reader reads the files of one book. Each file is read and parsed once.
@@ -48,12 +47,20 @@ type reader struct {
 // droppedByTheNextRelease is the finding of a file no loader reads any more.
 const droppedByTheNextRelease = "no longer read: its entries would be dropped by the next release; remove it, or move what it holds you want kept"
 
+// skipNamed is the finding of the old list of rules left out, which names the
+// way that works.
+const skipNamed = "no longer read: a rulebook leaves a base's rule out with a line of skip in " + RulebookFile + "; write one for each rule, then remove this file"
+
 // dropped is a finding for each of names that the rulebook's folder holds.
 func (r reader) dropped(names ...string) {
 	for _, name := range names {
 		file := join(r.dir, name)
 		if r.exists(file) {
-			r.add(file, 0, droppedByTheNextRelease)
+			msg := droppedByTheNextRelease
+			if name == ExclusionsFile {
+				msg = skipNamed
+			}
+			r.add(file, 0, msg)
 		}
 	}
 }

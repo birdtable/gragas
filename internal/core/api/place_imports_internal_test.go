@@ -92,7 +92,7 @@ func TestABuildAndItsComparisonReadTheProjectsModule(t *testing.T) {
 	if err != nil || len(built) != 1 || !strings.Contains(fmt.Sprint(built[0].Binding.Options), want) {
 		t.Errorf("the build is given %v, %v", built, err)
 	}
-	c := placedCheck{read: &pinnedRelease{book: importingBook()}, modules: modules, from: toPlace{targets: map[string][]plugin.Target{m.Tool: m.Targets}},
+	c := placedCheck{read: &pinnedRelease{whole: model.Whole(importingBook())}, modules: modules, from: toPlace{targets: map[string][]plugin.Target{m.Tool: m.Targets}},
 		units: []unit{{dir: ".", scope: project.Scope{Parts: []string{"go"}}}}}
 	c.l.Pin.Places = pinned
 	c.ask.Plugins.Plugins, c.ask.Plugins.Root = noPlugins{}, root

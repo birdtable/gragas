@@ -35,7 +35,7 @@ A line holds for the whole rulebook and for good: one that names a folder or a l
 
 ## What the release holds
 
-- The base's rules that stay, a changed value written into the binding, and the own rules. A base rule says in `from` which rulebook it was born in, for showing alone.
+- The base's rules that stay, a changed value written into the binding, and the own rules. A base rule says in `from` which rulebook it was born in, and `upgrade` and `check` decide by it whether a line of a project still names the rule it was written for ([a new id](ids.md#a-new-id)).
 - A check of the base that a remaining rule binds, copied with its files. A row of `checkers.jsonl` written by hand with `from` is refused.
 - `bases`: every layer below, as name, version and fingerprint; at most 7, none twice and none the rulebook itself.
 - `differences.json`: each rule that differs from a base, with the rulebook whose lines made it differ.

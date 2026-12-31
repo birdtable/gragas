@@ -134,6 +134,7 @@ func TestWhatTheMergeBasesReleaseLeavesOut(t *testing.T) {
 	wraps := []model.RuleTag{{Dimension: model.SubjectDimension, Tag: "subject.wraps"}}
 	book := model.Book{Rules: []model.Rule{{ID: "go.taken-anew"}, {ID: "go.never"}, {ID: "go.skipped-anew"}, {ID: "go.wrapped", Tags: wraps}}}
 	renamed := map[model.RuleID][]model.RuleID{"go.taken-anew": {"go.new"}, "go.skipped-anew": {"go.other"}, "go.wrapped": {"go.plain"}}
+	is := []model.Rule{{ID: "go.new", Aliases: []model.RuleID{"go.taken-anew"}}, {ID: "go.other", Aliases: []model.RuleID{"go.skipped-anew"}}, {ID: "go.plain"}}
 	for name, c := range map[string]struct {
 		pin  model.Pin
 		want []string
@@ -144,7 +145,7 @@ func TestWhatTheMergeBasesReleaseLeavesOut(t *testing.T) {
 	} {
 		check := placedCheck{l: project.Loaded{Pin: c.pin}}
 		var got []string
-		for _, l := range check.baseLeftOut(book, c.pin.Take, renamed, func(model.RuleID) bool { return true }) {
+		for _, l := range check.baseLeftOut(book, c.pin.Take, renamed, is, func(model.RuleID) bool { return true }) {
 			got = append(got, l.Rule)
 		}
 		if !slices.Equal(got, c.want) {

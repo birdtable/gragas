@@ -265,7 +265,7 @@ func TestTheCompareJoinsTheRulesTheBuildJoins(t *testing.T) {
 	book := model.Book{Rules: []model.Rule{at("server.a.1", nil, nil),
 		at("go.a.1", map[string]any{"files": []any{nil}}, map[string]any{"/files": "nowhere"})}}
 	w := porttest.NewWorld(t)
-	c := placedCheck{read: &pinnedRelease{book: book}, from: toPlace{targets: map[string][]plugin.Target{"standin": {plugin.TargetSource}}},
+	c := placedCheck{read: &pinnedRelease{whole: model.Whole(book)}, from: toPlace{targets: map[string][]plugin.Target{"standin": {plugin.TargetSource}}},
 		units: []unit{{dir: ".", scope: project.Scope{Parts: []string{"server"}}}}}
 	c.ask.Plugins.Plugins, c.ask.Plugins.Root = noPlugins{}, w.Seed("/proj", nil)
 	c.l.Records.Lock = &model.LockRecord{}

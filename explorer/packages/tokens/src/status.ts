@@ -40,7 +40,6 @@ export const observations = [
   { observation: "weaker", symbol: "<" },
   { observation: "absent", symbol: "_" },
   { observation: "unmapped", symbol: "." },
-  { observation: "excluded", symbol: "/" },
 ] as const;
 
 /** 17.5: a proof cell; the run level, i or s, follows it as a suffix. */

@@ -15,7 +15,7 @@ import (
 // under the rulebook's folder. A rule lies in the file of the layer, part and
 // concern its id names. A book that says no kind or language is a base rulebook
 // in en, and a rule that says no tags has those its id and scope give. What the
-// tables cannot hold (a rule's aliases and owner, anchors, tested kits,
+// tables cannot hold (a rule's owner, anchors, tested kits,
 // committed generated files) is left out.
 func BookFiles(book model.Book) map[string]string {
 	w := tableWriter{}
@@ -189,7 +189,7 @@ func kindTags(kinds []string) []string {
 
 func (w tableWriter) rule(r model.Rule, layer string) {
 	line := fields(r)
-	for _, gone := range []string{"aliases", "scope", "owner"} {
+	for _, gone := range []string{"scope", "owner"} {
 		delete(line, gone)
 	}
 	var tags []string
@@ -246,8 +246,17 @@ func identityFile(id model.RulebookIdentity, ruleFiles []string) string {
 		"decision_required": g.DecisionRequired, "trial_releases": g.TrialReleases, "review_days": g.ReviewDays,
 		"licence_rules": id.Licences.Rules, "licence_checker_code": id.Licences.CheckerCode, "licence_presets": id.Licences.Presets,
 		"rule_file_dimensions": ruleFiles}
+	if id.Private {
+		file["private"] = true
+	}
 	if len(id.Require) > 0 {
 		file["require"] = id.Require
+	}
+	if len(id.Lock) > 0 {
+		file["lock"] = id.Lock
+	}
+	if len(id.Allow) > 0 {
+		file["allow"] = id.Allow
 	}
 	if id.PresetsInTree != nil {
 		file["presets_in_tree"] = *id.PresetsInTree
@@ -268,11 +277,7 @@ func identityFile(id model.RulebookIdentity, ruleFiles []string) string {
 		file["base"] = map[string]any{"name": b.Name, "version": b.Version, "source": b.Source, "fingerprint": string(b.Fingerprint), "publishers": orNone(b.Publishers)}
 	}
 	if len(id.Bases) > 0 {
-		var below []any
-		for _, b := range id.Bases {
-			below = append(below, map[string]any{"name": b.Name, "version": b.Version, "fingerprint": string(b.Fingerprint)})
-		}
-		file["bases"] = below
+		file["bases"] = belowRows(id.Bases)
 	}
 	file["owners"] = orNone(owners)
 	if t := id.Tested; t != nil {
@@ -285,4 +290,24 @@ func identityFile(id model.RulebookIdentity, ruleFiles []string) string {
 	}
 	maps.DeleteFunc(file, func(_ string, v any) bool { return v == "" })
 	return written(file) + "\n"
+}
+
+// belowRows are the layers below a release made on a base, as rulebook.json
+// says them.
+func belowRows(bases []model.Base) []any {
+	var below []any
+	for _, b := range bases {
+		row := map[string]any{"name": b.Name, "version": b.Version, "fingerprint": string(b.Fingerprint)}
+		if len(b.Lock) > 0 {
+			row["lock"] = b.Lock
+		}
+		if len(b.Allow) > 0 {
+			row["allow"] = b.Allow
+		}
+		if len(b.Require) > 0 {
+			row["require"], row["require_rules"] = b.Require, b.RequireRules
+		}
+		below = append(below, row)
+	}
+	return below
 }

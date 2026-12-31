@@ -247,3 +247,20 @@ func TestProjectInitIsNotReadyOnANewerWithdrawnList(t *testing.T) {
 		t.Errorf("an init that is not ready wrote %v", got)
 	}
 }
+
+// Planted failure: init's refusal says the reason a private rulebook's list
+// gives.
+func TestProjectInitHoldsBackAPrivateRulebooksWithdrawalReason(t *testing.T) {
+	t.Parallel()
+	book := followedBook(t)
+	book.Identity.Private = true
+	w, root, f := projectInitWorld(t, bookText(t, book))
+	w.CommitTip(bookFrom, "withdrawn.json", jsonLine(listOf090))
+	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+	if out.Word != model.Refused || out.Refusal == nil {
+		t.Fatalf("ends %s, %v; want it refused", out.Word, out.Cause)
+	}
+	if said := out.Refusal.Observed(); strings.Contains(said, "refuses good code") || !strings.Contains(said, model.HeldText) {
+		t.Errorf("the refusal says %q, want the reason held", said)
+	}
+}

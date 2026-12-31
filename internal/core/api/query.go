@@ -58,7 +58,7 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts por
 		return model.QueryAnswer{}, err
 	}
 	tables = append(append(tables, facts...), history...)
-	rb, err := loadTables(ctx, p.Store, tables)
+	rb, err := loadOwnTables(ctx, p.Store, tables)
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}

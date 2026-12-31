@@ -21,6 +21,10 @@ type FetchAsk struct {
 	Today         func() string
 	WithdrawnDays int
 	NamesFile     string
+	// Releases reads the copy a fetch kept, to ask whether its rulebook is
+	// private; without it a withdrawal's reason is held where the pin does not
+	// say private.
+	Releases Releases
 }
 
 // FetchPlanAt is project.FetchPlan for the project around start, through
@@ -57,6 +61,7 @@ func FetchAt(ctx context.Context, p port.Ports, start, pinFile string, ask Fetch
 			got.Further[i], err = withdrawnAt(ctx, p, start, pinFile, ask, got.Further[i])
 		}
 	}
+	holdReasons(ctx, p, start, pinFile, ask.Releases, &got)
 	return fetchShown(p.Owned, ask.NamesFile, got, err)
 }
 

@@ -199,10 +199,10 @@ func (r upgradeRead) shownParts(ctx context.Context, to pinnedRelease) model.Sec
 	if err == nil {
 		var units []unit
 		var nested project.Nested
-		if units, _, nested, err = projectUnits(ctx, r.p, repo, r.l, r.ask, project.ImplicationsOf(to.book.Vocabulary)); err == nil {
+		if units, _, nested, err = projectUnits(ctx, r.p, repo, r.l, r.ask, project.ImplicationsOf(to.book().Vocabulary)); err == nil {
 			s := partsShown{p: r.p, l: r.l, rows: r.ask.Readers.Rows, open: r.ask.OpenHistory,
 				take: func(tags string) string { return "take the part with " + tags + " in tags of " + r.l.PinPath }}
-			out.Lines = s.lines(ctx, to.book, &to, units, nested)
+			out.Lines = s.lines(ctx, to.book(), &to, units, nested)
 			return out
 		}
 	}

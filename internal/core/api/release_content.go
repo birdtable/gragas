@@ -15,10 +15,11 @@ import (
 
 // releaseContent is what a release says.
 type releaseContent struct {
-	// book holds each rule with its released bindings.
-	book model.Book
-	code []model.ListedChecker
-	maps []model.BundleRuleMap
+	// whole holds each rule with its released bindings and every text: what
+	// writes or prints takes it shown (model.WholeBook.Shown).
+	whole model.WholeBook
+	code  []model.ListedChecker
+	maps  []model.BundleRuleMap
 	// trials and history are each rule's releases on trial, as the changelog
 	// lists them, and the rulebook's history, which a release does not hold.
 	trials  map[model.RuleID][]string
@@ -65,7 +66,7 @@ func tableContent(ctx context.Context, p port.Ports, rs Releases, got release.Fe
 	if err := release.HeldCheckers(l.Checkers, got.List.Files); err != nil {
 		return releaseContent{}, fmt.Errorf("read the release's checks: %w", err)
 	}
-	out := releaseContent{book: l.Book, code: listedCheckers(l.Checkers), fromTables: true}
+	out := releaseContent{whole: model.Whole(l.Book), code: listedCheckers(l.Checkers), fromTables: true}
 	if _, listed := sum[FolderChangelog]; listed {
 		data, err := tree.ReadWithin(got.Root, FolderChangelog, contract.MaxDocument, port.AnyName)
 		if err != nil {

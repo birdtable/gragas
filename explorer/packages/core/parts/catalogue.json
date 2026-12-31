@@ -279,7 +279,7 @@
     ],
     "props": {
       "mark?": "\"trial\" | \"blocked\" | \"unproven\" | \"warns\"",
-      "observation?": "\"as-set\" | \"tighter\" | \"weaker\" | \"absent\" | \"unmapped\" | \"excluded\"",
+      "observation?": "\"as-set\" | \"tighter\" | \"weaker\" | \"absent\" | \"unmapped\"",
       "standing?": "\"proposed\" | \"enforced\" | \"reviewed\" | \"planned\" | \"advisory\" | \"retired\"",
       "standings?": "Standings",
       "status?": "\"proposed\" | \"retired\" | \"trial\" | \"active\""

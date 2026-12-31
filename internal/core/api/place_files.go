@@ -48,7 +48,7 @@ type placedProject struct {
 // the pin's, hold one of them.
 func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProject) (toPlace, error) {
 	got := from.held
-	out := toPlace{unused: map[string]bool{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, roots: map[string]string{}, manifests: map[string]plugin.Tool{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book.Identity.Tested}
+	out := toPlace{unused: map[string]bool{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, roots: map[string]string{}, manifests: map[string]plugin.Tool{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book().Identity.Tested}
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -67,7 +67,7 @@ func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProje
 				out.roots[name] = m.Tool
 			}
 		}
-		if toolUnused(from.book.ToolParts, m.Tool, parts) {
+		if toolUnused(from.book().ToolParts, m.Tool, parts) {
 			out.unused[m.Tool] = true
 			continue
 		}
@@ -100,10 +100,19 @@ func placeTool(tree port.Tree, from pinnedRelease, m plugin.Tool, out *toPlace) 
 	if m.Build != nil && m.Build.Own != nil {
 		out.owns[m.Tool] = *m.Build.Own
 	}
-	if m.Build != nil {
+	// a build's inputs are files of the release, so where one can't be written
+	// the tool is not built either
+	kept := filesKept(from)
+	ofKept := func(name string) bool { return kept[path.Join(presetsDir, m.Tool, name)] }
+	if m.Build != nil && !slices.ContainsFunc(m.Build.Inputs, ofKept) {
 		out.builds = append(out.builds, m.Tool)
 	}
+	// a file a release ships is not cut, so none that only a private rulebook
+	// ships is placed where its texts are not
 	for _, name := range m.Place {
+		if ofKept(name) {
+			continue
+		}
 		data, err := listedFile(tree, from.held, path.Join(presetsDir, m.Tool, name), "the file its plugin places for "+m.Tool+" cannot be placed")
 		if err != nil {
 			return err
@@ -111,6 +120,62 @@ func placeTool(tree port.Tree, from pinnedRelease, m plugin.Tool, out *toPlace) 
 		out.files = append(out.files, project.PlaceFile{Tool: m.Tool, Name: name, Data: data})
 	}
 	return nil
+}
+
+// filesKept are the paths of from's release files that are not written: those a
+// private rulebook lists, its pin not saying private. A path a join shares is
+// written only where a rulebook whose texts may be shown lists it with the
+// bytes the join took.
+func filesKept(from pinnedRelease) map[string]bool {
+	took := map[string]string{}
+	for _, f := range from.held.List.Files {
+		took[f.Path] = f.Digest
+	}
+	kept, shown := map[string]bool{}, map[string]bool{}
+	for _, e := range releasesOf(from) {
+		cut := !e.pin.marked && e.whole.Unshown().Identity.Private
+		for _, f := range e.held.List.Files {
+			if cut {
+				kept[f.Path] = true
+			} else if f.Digest == took[f.Path] {
+				shown[f.Path] = true
+			}
+		}
+	}
+	for at := range shown {
+		delete(kept, at)
+	}
+	return kept
+}
+
+// uncutRules are the rules of book bound to a tool filesKept leaves a file of
+// got out of: one it places, or one built from a file of its release.
+func uncutRules(tree port.Tree, got pinnedRelease, book model.Book) (map[model.RuleID]bool, error) {
+	out := map[model.RuleID]bool{}
+	kept := filesKept(got)
+	if len(kept) == 0 {
+		return out, nil
+	}
+	withheld := map[string]bool{}
+	for _, e := range releasesOf(got) {
+		tools, err := releasedTools(tree, e.held)
+		if err != nil {
+			return nil, err
+		}
+		for name, m := range tools {
+			files := m.Place
+			if m.Build != nil {
+				files = slices.Concat(files, m.Build.Inputs)
+			}
+			withheld[name] = withheld[name] || slices.ContainsFunc(files, func(f string) bool { return kept[path.Join(presetsDir, m.Tool, f)] })
+		}
+	}
+	for _, r := range book.Rules {
+		if slices.ContainsFunc(r.Bindings, func(b model.Binding) bool { return withheld[b.Tool] && b.Severity != model.SeverityOff }) {
+			out[r.ID] = true
+		}
+	}
+	return out, nil
 }
 
 // placeWords are the words of a refusal to place: the line to type after it,

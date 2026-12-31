@@ -1370,7 +1370,7 @@ func TestPrePushRunsItsIndependentMembersAsDeps(t *testing.T) {
 
 // fullShapeProblems holds of the text of full, full-members, push-checks and full-checks that
 // full calls tools-check and full-members, in that order, and ends on its own budget; that
-// full-members is the deps push-checks, full-checks and test, then self-check and plugin-limits as its commands; that push-checks and full-checks are
+// full-members is the deps push-checks, full-checks, lint and test, then self-check and plugin-limits as its commands; that push-checks and full-checks are
 // deps alone, the latter with wide-packages and without test, which the release leaves out; that
 // every check and full member is among those deps, and that the leak and the lint of the diff are not.
 func fullShapeProblems(full, members, push, checks string) []string {
@@ -1384,8 +1384,8 @@ func fullShapeProblems(full, members, push, checks string) []string {
 	if !strings.Contains(members, "\n    deps:\n") || strings.Count(members, "\n    cmds:\n") != 1 {
 		bad = append(bad, "full-members is not deps, then one cmds block: its members run side by side, self-check and plugin-limits after them")
 	}
-	if got, want := callsIn(members), []string{"push-checks", "full-checks", "test", "self-check", "plugin-limits"}; !slices.Equal(got, want) {
-		bad = append(bad, fmt.Sprintf("full-members calls %v, want %v: the deps, then self-check, which fetches into the tree and so runs after the tests, then plugin-limits; test is the member the release leaves out, the release takes the others", got, want))
+	if got, want := callsIn(members), []string{"push-checks", "full-checks", "lint", "test", "self-check", "plugin-limits"}; !slices.Equal(got, want) {
+		bad = append(bad, fmt.Sprintf("full-members calls %v, want %v: the deps, then self-check, which fetches into the tree and so runs after the tests, then plugin-limits; test is the member the release leaves out and lint the one it runs apart, the release takes the others", got, want))
 	}
 	if !depsAlone(push) || !depsAlone(checks) {
 		bad = append(bad, "push-checks or full-checks is not deps alone: its members run in order, not side by side")
@@ -1788,8 +1788,8 @@ func releaseMembers() []string {
 // releaseShapeProblems holds of the text of release, release-members and push-checks with full-checks
 // that release calls no task and ends on the budget, whose release-body calls tools-check,
 // release-guard, warm and release-members, in that order (TestTheReleaseTierKeepsWhatATreeMustPassBeforeATag); that release-members is deps alone; that its deps are push-checks, full-checks and
-// every release member, test-uncached among them; and that neither it nor push-checks holds
-// the cached test, which test-uncached covers.
+// every release member, test-uncached among them; that neither it nor push-checks holds
+// the cached test, which test-uncached covers; and that lint, which release-body runs alone, is beside no member.
 func releaseShapeProblems(release, members, checks string) []string {
 	var bad []string
 	if got := callsIn(release); len(got) != 0 {
@@ -1810,6 +1810,9 @@ func releaseShapeProblems(release, members, checks string) []string {
 	}
 	if slices.Contains(deps, "test") || slices.Contains(callsIn(checks), "test") || slices.Contains(callsIn(release), "test") || slices.Contains(callsIn(release), "pre-push") || slices.Contains(callsIn(release), "full") {
 		bad = append(bad, "the release runs the cached test, or the whole push tier or full: test-uncached covers test's packages")
+	}
+	if slices.Contains(deps, "lint") || slices.Contains(callsIn(checks), "lint") {
+		bad = append(bad, "the release runs lint beside its members: it runs alone, after them")
 	}
 	return bad
 }
@@ -1842,6 +1845,10 @@ func TestReleaseRunsItsMembersAsDepsAndTheCachedTestIsNotAmongThem(t *testing.T)
 	inChecks := strings.Replace(checks, "    deps:\n", "    deps:\n      - task: test\n", 1)
 	if len(releaseShapeProblems(release, members, inChecks)) == 0 {
 		t.Error("the cached test in push-checks, which the release takes, is not red")
+	}
+	lintBeside := strings.Replace(checks, "    deps:\n", "    deps:\n      - task: lint\n", 1)
+	if len(releaseShapeProblems(release, members, lintBeside)) == 0 {
+		t.Error("lint among the release's members is not red")
 	}
 	noUncached := strings.Replace(members, "      - task: test-uncached\n", "", 1)
 	if len(releaseShapeProblems(release, noUncached, checks)) == 0 {

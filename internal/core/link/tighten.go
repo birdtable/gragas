@@ -38,7 +38,7 @@ type Against struct {
 	Msg string
 }
 
-// Tighten compares next, the binding an overlay or an importer asks for at
+// Tighten compares next, the binding a child rulebook or an importer asks for at
 // an entry of a rule it borrowed, with was, the binding it borrows there
 // (S34, S70). It answers same when next is was, and else nil when next is was
 // tightened: the same entry, rung and run point, each of value, options and

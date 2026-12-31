@@ -1353,8 +1353,8 @@
     {
       "path": "gragas plan",
       "state": "built",
-      "positionals": "",
-      "context": "project",
+      "positionals": "[rulebook|project]",
+      "context": "both",
       "flags": [
         {
           "name": "rulebook",
@@ -2944,7 +2944,7 @@
     {
       "path": "gragas upgrade",
       "state": "built",
-      "positionals": "",
+      "positionals": "[rulebook|project]",
       "context": "both",
       "flags": [
         {

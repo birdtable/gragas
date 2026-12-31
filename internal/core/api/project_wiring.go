@@ -180,23 +180,23 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 	if got, err := readRelease(ctx, p, f); err == nil {
 		ask.Released, ask.Unread = releasedTools(p.Tree, got.held)
 		ask.From = "from the manifests of " + f.Rulebook + " " + f.Version + "; no plugin was run"
-		ask.Hooks = hookTiers(got.book, f.scopes(got.book, f.tags()))
+		ask.Hooks = hookTiers(got.book(), f.scopes(got.book(), f.tags()))
 		from := atRelease(p.Tree, "", &got).words()
 		ask.Package, ask.Table = from.Package, from.Table
 		// every tool of the parts, printed or not: one that is set up may hold npm's waiver
-		ask.used = usedTools(got.book, f.scopes(got.book, f.tags()))
+		ask.used = usedTools(got.book(), f.scopes(got.book(), f.tags()))
 		noneNamed := len(ask.Tools) == 0
 		if noneNamed {
-			ask.Tools = f.toolsToWire(got.book)
+			ask.Tools = f.toolsToWire(got.book())
 		} else {
-			f.sayLeftOut(got.book, ask)
+			f.sayLeftOut(got.book(), ask)
 		}
 		// a release whose places cannot be read is what the plan ends on
 		if _, err := placesOf(p.Tree, got, f.Parts, placedProject{root: root}); err != nil {
 			ask.Unread = err
 		}
 		ask.Tools = slices.DeleteFunc(slices.Clone(ask.Tools), func(tool string) bool {
-			unused := toolUnused(got.book.ToolParts, tool, f.Parts)
+			unused := toolUnused(got.book().ToolParts, tool, f.Parts)
 			if unused && ask.Unused != nil {
 				ask.Unused(tool)
 			}
@@ -204,7 +204,7 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 		})
 		if noneNamed {
 			ask.FromRules = slices.Clone(ask.Tools)
-			ask.OnTrial = f.trialToolsToWire(got.book)
+			ask.OnTrial = f.trialToolsToWire(got.book())
 		}
 	}
 	return ask

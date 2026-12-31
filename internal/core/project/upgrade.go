@@ -59,6 +59,11 @@ type UpgradeInput struct {
 	OtherTools       []string
 	OldCode, NewCode []CheckerCode
 	Skips            []model.Skip
+	// Lines are the other lines of the pins that name a rule by an old id, and
+	// the comments in the code that do; CommentsUnread is why those could not
+	// be read, "" where they were.
+	Lines          []LineMove
+	CommentsUnread string
 	// Moved are the lines of change whose rule To holds otherwise (ChangeMoves),
 	// and Values those whose setting To gives another value.
 	Moved  []ChangeMove
@@ -169,6 +174,11 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	for _, m := range Rekeys(moves) {
 		delta.Changes = append(delta.Changes, m.change())
 	}
+	for _, m := range in.Lines {
+		if m.What != "comment" {
+			delta.Changes = append(delta.Changes, model.Change{Entity: m.What + ":" + m.Was, Field: "rule", Before: m.Was, After: string(m.To)})
+		}
+	}
 	if len(in.Placed.Lines) > 0 {
 		delta.Changes = append(delta.Changes, in.Placed.Changes...)
 	}
@@ -202,13 +212,19 @@ func (in UpgradeInput) sections(moves []SkipMove, names func(string) string) []m
 		}
 		out = append(out, model.Section{Title: UpgradeValues, Lines: lines})
 	}
-	if len(moves)+len(in.Moved) > 0 {
-		lines := make([]string, 0, len(moves)+len(in.Moved))
+	if len(moves)+len(in.Moved)+len(in.Lines) > 0 || in.CommentsUnread != "" {
+		lines := make([]string, 0, len(moves)+len(in.Moved)+len(in.Lines)+1)
 		for _, m := range moves {
 			lines = append(lines, m.line(say))
 		}
 		for _, m := range in.Moved {
 			lines = append(lines, m.line(say))
+		}
+		for _, m := range in.Lines {
+			lines = append(lines, m.said(in.To, say))
+		}
+		if in.CommentsUnread != "" {
+			lines = append(lines, "whether a skip comment in the code names a rule by an old id cannot be told: "+say(in.CommentsUnread))
 		}
 		out = append(out, model.Section{Title: UpgradeRekeyed, Lines: lines})
 	}
@@ -297,6 +313,20 @@ func writtenLines(in UpgradeInput, moves []SkipMove, say func(string) string) []
 	}
 	if n := len(Rekeys(moves)); n > 0 {
 		out = append(out, SaidBy("/", in.Files.Pin, say)+": "+model.Plural(n, "skip")+" re-keyed")
+	}
+	var pins []string
+	count := map[string]int{}
+	for _, m := range in.Lines {
+		if m.What == "comment" {
+			continue
+		}
+		if count[m.File] == 0 {
+			pins = append(pins, m.File)
+		}
+		count[m.File]++
+	}
+	for _, p := range pins {
+		out = append(out, SaidBy("/", p, say)+": "+model.Plural(count[p], "line")+" re-keyed")
 	}
 	if n := len(in.ChangeEdits()); n > 0 {
 		out = append(out, SaidBy("/", in.Files.Pin, say)+": "+model.Plural(n, "line")+" of change rewritten")
@@ -518,8 +548,9 @@ func ruleMove(old, now ruleIndex, name, version string) (to model.RuleID, why Sa
 		why = whyMoved(was.ID, " is replaced by ", r.ReplacedBy, version)
 	case r.Status == model.Retired:
 		why = whyMoved(was.ID, " is retired in ", "", version)
-	case r.ID != was.ID:
-		to, why = r.ID, whyMoved(was.ID, " is ", r.ID, version)
+	case string(r.ID) != name:
+		// an old id is written over also where this move leaves the id
+		to, why = r.ID, whyMoved(model.RuleID(name), " is ", r.ID, version)
 	default:
 		return "", nil, false
 	}
@@ -548,7 +579,7 @@ func RekeySkips(was []byte, moves []SkipMove) ([]byte, error) {
 // rekey is the pin was with the rule of the line at place at of list, which
 // names rule, changed to to.
 func rekey(was []byte, list string, at int, rule string, to model.RuleID) ([]byte, error) {
-	if !lineHolds(was, list, at, rule) {
+	if !lineHolds(was, list, at, "rule", rule) {
 		return nil, &FileError{finding(".gragas/pin.json", ordered.ElementLine(was, list, at),
 			"%s %d no longer holds the rule %s, so it is not re-keyed: run the command again", list, at+1, rule)}
 	}
@@ -557,20 +588,6 @@ func rekey(was []byte, list string, at int, rule string, to model.RuleID) ([]byt
 		return nil, fmt.Errorf("re-key a %s: %w", list, err)
 	}
 	return out, nil
-}
-
-// lineHolds says whether the line at place at of the pin's list names rule.
-func lineHolds(data []byte, list string, at int, rule string) bool {
-	doc, _, err := pinJSON(data)
-	if err != nil {
-		return false
-	}
-	top, ok := doc.(*ordered.Map)
-	if !ok || at >= len(top.List(list)) {
-		return false
-	}
-	line, ok := top.List(list)[at].(*ordered.Map)
-	return ok && line.Str("rule") == rule
 }
 
 // whyMoved says what became of the rule id in release to: what, and the rule by

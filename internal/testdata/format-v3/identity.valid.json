@@ -35,7 +35,8 @@
     },
     "budgets": {"statement_words": 30, "reasoning_words": 200},
     "hand_written_presets": ["lint-a", "lint-b"],
-    "committed_generated": ["ids.lock"]
+    "private": true,
+  "committed_generated": ["ids.lock"]
   },
   {
     "format": 3, "name": "house-layer", "version": "0.1.0", "kind": "base",

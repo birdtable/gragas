@@ -32,8 +32,12 @@ type takenCode struct {
 	// the checks that release holds as its own, not from a base below it.
 	tested *model.Tested
 	direct map[string]bool
-	// at is the direct base.
-	at model.Base
+	// at is the direct base, and under its combined book.
+	at    model.Base
+	under model.Book
+	// privateBase is whether the direct base's release says it is private: a
+	// rulebook on it is private too.
+	privateBase bool
 	// differ are the rows of differences.json, and own the rulebook's name; none on
 	// no base.
 	differ []differenceRow

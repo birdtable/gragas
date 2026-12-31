@@ -57,8 +57,7 @@
                   "a proof is out of date",
                   "no rule is active",
                   "no live rule has a review-by",
-                  "no rule went from proposed to active in the history",
-                  "the parent's release holds no history"
+                  "no rule went from proposed to active in the history"
                 ]
               },
               {
@@ -110,13 +109,6 @@
       "maxItems": 7,
       "x-introduced": "1.0",
       "x-decides": "whether a bundle is read: one whose numbers are not the seven, each once, with its value or with a reason of its own, is refused"
-    },
-    "resolved": {
-      "type": "boolean",
-      "description": "an overlay carries two sets: its own, and the one resolved over its parent",
-      "x-introduced": "1.0",
-      "x-decides": "whether a release's own health numbers are read: a set that says it is the resolved chain's is refused in their place",
-      "default": false
     }
   }
 }

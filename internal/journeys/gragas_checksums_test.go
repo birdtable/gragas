@@ -38,7 +38,8 @@ func TestTheChecksumsFileWritesTheLocksGragasRow(t *testing.T) {
 			env["GRAGAS_NAMES_FILE"] = ""
 			old := parentFiles(t)
 			source := upgradeRepo(t, env, map[string]map[string]string{"0.9.0": old, "1.0.0": nextRelease(t, old)})
-			dir := projectRepo(t, "gate")
+			// no book beside the pin: a folder that is both says which moves
+			dir := projectRepoOf(t, nil, bookPin, "gate")
 			if err := os.Remove(filepath.Join(dir, ".git")); err != nil {
 				t.Fatal(err)
 			}

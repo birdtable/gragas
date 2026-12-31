@@ -67,6 +67,8 @@ type Change struct {
 	unchanged func() string
 	// movesTo, when set, is the release a plan that is only shown moves to.
 	movesTo func() string
+	// nextLine, when set, is the line a plan that is only shown ends on.
+	nextLine func() string
 	// unanswered, when set, is why the plan made last can't be applied by a
 	// yes to it alone, and the way on, "" for one that can.
 	unanswered func() (why string, way wayOn)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -65,6 +66,13 @@ func rulebookOf(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 		return none, nil, maskErr(names, err)
 	}
 	rep := BookReport{Book: book, names: names, say: SayBeforeCut(p.Owned, ask.NamesFile)}.saying(ask.Releases.Say)
+	shown := got.whole.Shown(got.pin.marked)
+	rep.unchecked, rep.texts = shown.Unchecked, shown.Texts
+	uncut, err := uncutRules(p.Tree, got, book)
+	if err != nil {
+		return none, nil, maskErr(names, err)
+	}
+	maps.Copy(rep.unchecked, uncut)
 	if names == nil {
 		if notice == "" {
 			notice = format.NamesUnlisted

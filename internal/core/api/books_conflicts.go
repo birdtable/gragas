@@ -21,6 +21,10 @@ import (
 // in more than its value. A rulebook's own conflicts are its to mend.
 func booksAgree(ctx context.Context, p port.Ports, l project.Loaded, day string, book model.Book) (model.Book, []bookSettled, []staleLine, error) {
 	refused := func(err error) (model.Book, []bookSettled, []staleLine, error) { return model.Book{}, nil, nil, err }
+	book, err := project.Paired(l.PinPath, book, l.Pin.Same)
+	if err != nil {
+		return refused(projectNotReady(err))
+	}
 	if !slices.ContainsFunc(book.Rules, func(r model.Rule) bool { return len(r.Books) > 0 }) {
 		return book, nil, nil, nil
 	}

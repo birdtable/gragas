@@ -27,7 +27,7 @@ func decisions() ddl.Table {
 		Name:    "decisions",
 		Comment: "decisions are what was decided, with the reasons. What a decision cites, the sources, the rules and the bindings, are lists of names.",
 		Columns: []ddl.Column{
-			required("decision_id", "the decision's slug, which history, exclusions and rules name"),
+			required("decision_id", "the decision's slug, which history and rules name"),
 			required("title", "what it is called"),
 			required("text", "what was decided and why"),
 			{Name: "rejected", Type: ddl.List, Comment: "the options that were not taken, [] when none"},

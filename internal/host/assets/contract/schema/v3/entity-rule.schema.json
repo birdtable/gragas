@@ -16,7 +16,7 @@
     "id": {
       "$ref": "common.schema.json#/$defs/id",
       "x-introduced": "1.0",
-      "x-decides": "which parent rule an overlay's exclusion names, so an id the parent does not hold is refused"
+      "x-decides": "which rule a line of skip or change names"
     },
     "aliases": {
       "type": "array",
@@ -24,7 +24,7 @@
         "$ref": "common.schema.json#/$defs/id"
       },
       "x-introduced": "1.0",
-      "x-decides": "which ids name a parent's rule besides its own, so an overlay that tightens, excludes or includes it by an old id finds the rule",
+      "x-decides": "which ids name a parent's rule besides its own, so a line that names the rule by an old id finds it",
       "default": []
     },
     "statement": {
@@ -38,7 +38,7 @@
     "status": {
       "$ref": "common.schema.json#/$defs/status",
       "x-introduced": "1.0",
-      "x-decides": "whether a parent's rule is retired, so including it in an overlay ends not ready (S4)"
+      "x-decides": "whether the rule is retired, so a line that names it is said to be redundant (S71)"
     },
     "standing": {
       "$ref": "common.schema.json#/$defs/standing",

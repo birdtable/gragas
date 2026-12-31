@@ -100,6 +100,8 @@ func (r *ruleLine) add(table string, row map[string]any) error {
 	case "rule_relations":
 		name := fmt.Sprint(row["relation"])
 		r.relations[name] = append(r.relations[name], row["related_rule_id"])
+	case "rule_aliases":
+		list("aliases", row["alias"])
 	case "rule_scopes":
 		list("scopes", row["scope_id"])
 	case "rule_tags":

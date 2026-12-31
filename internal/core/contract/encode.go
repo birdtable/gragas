@@ -128,7 +128,7 @@ func describe(k Kind) string {
 }
 
 // EncodeProposal is Encode of a proposal document (S65): the bytes propose
-// prints and an overlay's proposals file carries. Its evidence holds only a
+// prints and a rulebook's proposals file carries. Its evidence holds only a
 // kind and a text, so a project's evidence has no field that names a
 // project (spec 16.1).
 func EncodeProposal(d mc.ProposalDocument) ([]byte, error) { return Encode(Proposal, d) }

@@ -11,7 +11,6 @@ package release
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
@@ -363,7 +362,7 @@ func pairDiff(old, now model.Rule, cmp CompareBinding) RuleDiff {
 		d.Changes = append(d.Changes, RuleLevel)
 		d.WasLevel, d.Level = old.Level, now.Level
 	}
-	if !sameScope(old, now) {
+	if !model.SameScope(old, now) {
 		d.Changes = append(d.Changes, RuleScope)
 	}
 	if old.Statement != now.Statement {
@@ -388,64 +387,6 @@ func reasonText(r model.Rule) string {
 		x = *r.Reasoning
 	}
 	return fmt.Sprintf("%+v", x)
-}
-
-// sameScope says whether two rules apply where they did: the scope, the files
-// the rule is about and the exemptions, an absent list being an empty one. An exemption that holds both
-// paths and kinds means a path and a kind together, and a rulebook's tables
-// take one of the two to an exemption. So two lists written differently, while
-// either holds such an exemption, are not the same scope: the release may have
-// widened it, and the diff fails closed.
-func sameScope(a, b model.Rule) bool {
-	as, bs := model.RuleScope{}, model.RuleScope{}
-	if a.Scope != nil {
-		as = *a.Scope
-	}
-	if b.Scope != nil {
-		bs = *b.Scope
-	}
-	if !slices.Equal(as.Parts, bs.Parts) || !slices.Equal(as.Paths, bs.Paths) || !slices.Equal(as.Kinds, bs.Kinds) || !slices.Equal(as.Tags, bs.Tags) || !slices.Equal(a.Files, b.Files) {
-		return false
-	}
-	if slices.EqualFunc(a.Exemptions, b.Exemptions, sameExemption) {
-		return true
-	}
-	if together(a.Exemptions) || together(b.Exemptions) {
-		return false
-	}
-	ap, ak := exempted(a)
-	bp, bk := exempted(b)
-	return slices.Equal(ap, bp) && slices.Equal(ak, bk)
-}
-
-// sameExemption is whether two exemptions are written alike, the reason apart:
-// it is display only.
-func sameExemption(a, b model.Exemption) bool {
-	return slices.Equal(a.Paths, b.Paths) && slices.Equal(a.Kinds, b.Kinds) && slices.Equal(a.Tags, b.Tags)
-}
-
-// together is whether an exemption of es holds both paths and kinds.
-func together(es []model.Exemption) bool {
-	return slices.ContainsFunc(es, func(e model.Exemption) bool { // tags of two dimensions, or tags with anything else, hold together
-		tagged := len(e.Tags) > 0 && (len(e.Paths) > 0 || len(e.Kinds) > 0 || len(e.Tags) > 1)
-		return tagged || len(e.Paths) > 0 && len(e.Kinds) > 0
-	})
-}
-
-// exempted are the paths and the kinds a rule is exempt from, each in the order
-// the rule lists them. Which exemption lists a path or a tag is not what a
-// release changed; the kinds of one exemption stay together, since it lifts a
-// rule only where it covers every kind of a folder.
-func exempted(r model.Rule) (paths, kinds []string) {
-	for _, e := range r.Exemptions {
-		paths = append(paths, e.Paths...)
-		if len(e.Kinds) > 0 {
-			kinds = append(kinds, strings.Join(e.Kinds, " ")) // no slug holds a space
-		}
-		// a tag alone lifts as a kind alone does, and no kind slug holds a colon
-		kinds = append(kinds, e.Tags...)
-	}
-	return paths, kinds
 }
 
 // toolsOf is the tool of each of bindings.

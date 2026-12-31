@@ -5,7 +5,7 @@
 
 /**
  * @typedef {"proposed" | "enforced" | "reviewed" | "planned" | "advisory" | "retired"} Standing
- * @typedef {"as-set" | "tighter" | "weaker" | "absent" | "unmapped" | "excluded"} Observation
+ * @typedef {"as-set" | "tighter" | "weaker" | "absent" | "unmapped"} Observation
  * @typedef {"trial" | "blocked" | "unproven"} Mark
  * @typedef {{ sym: string, word: string }} Glyph
  * @typedef {390 | 900 | 1440} Width
@@ -50,7 +50,6 @@ export const OBS = {
   weaker: { sym: "<", word: "weaker" },
   absent: { sym: "_", word: "absent" },
   unmapped: { sym: ".", word: "unmapped" },
-  excluded: { sym: "/", word: "excluded" },
 };
 
 // The numbers each width draws (web.parts.17). Three named breakpoints (web.layout.4).

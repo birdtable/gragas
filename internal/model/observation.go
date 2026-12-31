@@ -1,7 +1,7 @@
 package model
 
 // What a project's effective config says about each entry of the resolved
-// preset (docs/spec.md 17.4, S33): the six words, the preset entries the
+// preset (docs/spec.md 17.4, S33): the five words, the preset entries the
 // caller builds from the chain, and what the link context answers. These are
 // types only (A4). A word is a value the program established; where it could
 // not establish one it says why and gives none (cli.output.9).
@@ -10,7 +10,7 @@ package model
 // entry of the preset.
 type ObservationWord string
 
-// The six words.
+// The five words.
 const (
 	// ObservedAsSet is an entry the project runs as the preset ships it.
 	ObservedAsSet ObservationWord = "as-set"
@@ -25,24 +25,11 @@ const (
 	// ObservedUnmapped is an entry in the effective config that no rule
 	// explains.
 	ObservedUnmapped ObservationWord = "unmapped"
-	// ObservedExcluded is a preset entry whose rule an overlay dropped with a
-	// decision.
-	ObservedExcluded ObservationWord = "excluded"
 )
 
 // ObservationWords is the closed set, in the order the spec gives them.
 func ObservationWords() []ObservationWord {
-	return []ObservationWord{ObservedAsSet, ObservedTighter, ObservedWeaker, ObservedAbsent, ObservedUnmapped, ObservedExcluded}
-}
-
-// ExcludedBy names the overlay that dropped a rule and the decision that says
-// why.
-type ExcludedBy struct {
-	// Overlay is the layer that dropped the rule. Display only.
-	Overlay string `json:"overlay"`
-	// Decision is the slug of the decision that settles the drop.
-	// Display only.
-	Decision string `json:"decision"`
+	return []ObservationWord{ObservedAsSet, ObservedTighter, ObservedWeaker, ObservedAbsent, ObservedUnmapped}
 }
 
 // PresetEntry is one entry of the resolved preset, built by the caller from
@@ -57,17 +44,13 @@ type PresetEntry struct {
 	// Decision is the slug of the decision behind the entry, "" for none.
 	// Display only.
 	Decision string `json:"decision,omitempty"`
-	// Excluded is set where the rule that holds the entry was dropped by an
-	// overlay with a decision. Decides: whether the entry is excluded, or, if
-	// the config still holds it, unmapped.
-	Excluded *ExcludedBy `json:"excluded,omitempty"`
 	// Trial is set where every rule that holds the entry is on trial. Decides:
 	// whether the entry is held at warning, as it is built.
 	Trial bool `json:"trial,omitempty"`
 }
 
 // Provenance is where an observed entry comes from: the layer and decision of
-// the preset entry, and the overlay and decision that dropped it.
+// the preset entry.
 type Provenance struct {
 	// Layer is the layer that set the preset entry, "" for an entry the
 	// preset does not hold. Display only.
@@ -75,8 +58,6 @@ type Provenance struct {
 	// Decision is the decision behind the preset entry, "" for none.
 	// Display only.
 	Decision string `json:"decision,omitempty"`
-	// ExcludedBy is who dropped the rule, nil where none was. Display only.
-	ExcludedBy *ExcludedBy `json:"excluded_by,omitempty"`
 }
 
 // Observation is one entry of the effective config or of the preset, and how

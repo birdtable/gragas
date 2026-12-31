@@ -20,7 +20,7 @@ func goldenJSON(t *testing.T, name string, v any) {
 }
 
 // goldenRead is a project read over a preset that holds one rule at each of
-// five entries of a tool's config, one of them dropped by an overlay, with the
+// four entries of a tool's config, one of them dropped by an overlay, with the
 // base addresses the identity gives, so each word is said with its text and links.
 func goldenRead() *projectRead {
 	pre := func(key string) project.IndexBinding {
@@ -28,10 +28,8 @@ func goldenRead() *projectRead {
 		b.Layer, b.Decision = "base", "d1"
 		return b
 	}
-	dropped := pre("linters.errcheck")
-	dropped.Excluded, dropped.Overlay, dropped.Dropped = true, "acme", "dec-7"
 	return readOfPreset("https://docs.example/rules", "https://explore.example",
-		pre("linters.errorlint"), pre("linters.gosec"), pre("linters.govet"), pre("linters.staticcheck"), dropped)
+		pre("linters.errorlint"), pre("linters.gosec"), pre("linters.govet"), pre("linters.staticcheck"))
 }
 
 // goldenWords is one observation of each word, in the order the words are
@@ -47,15 +45,14 @@ func goldenWords(r *projectRead) []model.ObservedEntry {
 		obs("linters.govet", model.ObservedWeaker, base),
 		obs("linters.staticcheck", model.ObservedAbsent, base),
 		obs("linters.unused", model.ObservedUnmapped, model.Provenance{}),
-		obs("linters.errcheck", model.ObservedExcluded, model.Provenance{Layer: "base", Decision: "d1", ExcludedBy: &model.ExcludedBy{Overlay: "acme", Decision: "dec-7"}}),
 	}
 }
 
 // TestTheProjectExplainDocumentHasAGoldenForEachSubjectAndEachWord: the
 // document under --json for a config line, a rule (asked by an alias it had),
 // a rule no tool enforces and that has no example, and a path, each holding one observation of every word (as-set, tighter,
-// weaker, absent, unmapped, excluded) with its text, links and provenance, and
-// the tools document holding the same six, each against its golden
+// weaker, absent, unmapped) with its text, links and provenance, and
+// the tools document holding the same five, each against its golden
 // (cli.output.3). Risk: a word, a sentence or a link that changes in a project's
 // explain or tools with no golden to say so.
 func TestTheProjectExplainDocumentHasAGoldenForEachSubjectAndEachWord(t *testing.T) {

@@ -75,6 +75,9 @@ func projectRefused(s kit.Session, err error) int {
 // projectSaid is the sentence beside the closing word: what was asked, how many
 // observations it has and the release they are against.
 func projectSaid(e model.ProjectExplained) string {
+	if e.LeftOut != "" {
+		return fmt.Sprintf("%s: %s, %s", e.Asked, e.LeftOut, against(e))
+	}
 	if len(e.Observations) == 1 && e.Observations[0].Text != "" && e.Subject == model.SubjectEntry {
 		return e.Observations[0].Text
 	}
@@ -126,7 +129,7 @@ func undecidedNotes(e model.ProjectExplained) []model.Block {
 
 // projectLead is the explanation above the closing word: what a rule says, with
 // its reasoning and one example pair, a table of the observations, then each
-// unmapped or excluded entry's sentence, the links and the tools whose config
+// unmapped entry's sentence, the links and the tools whose config
 // was not read.
 func projectLead(e model.ProjectExplained) []model.Block {
 	out := kit.Tried(e.Unreleased)
@@ -134,6 +137,7 @@ func projectLead(e model.ProjectExplained) []model.Block {
 		out = append(out, model.Note{Text: fmt.Sprintf("%s is now %s", e.Asked, e.Rule)})
 	}
 	out = append(out, ruleBlocks(e.Says)...)
+	out = append(out, notes(e.Base)...)
 	out = append(out, notes(e.Changes)...)
 	out = append(out, notes(e.Levels)...)
 	out = append(out, notes(e.Places)...)
@@ -149,9 +153,9 @@ func projectLead(e model.ProjectExplained) []model.Block {
 	out = append(out, pathBlocks(e)...)
 	out = append(append(out, undecidedNotes(e)...), notes(e.Layers)...)
 	if len(e.Observations) > 0 {
-		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "observed", Priority: 9}, {Title: "layer", Priority: 6}, {Title: "decision", Priority: 5}, {Title: "switch", Priority: 7}}}
+		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "observed", Priority: 9}, {Title: "layer", Priority: 6}, {Title: "decision", Priority: 5}}}
 		for _, o := range e.Observations {
-			t.Rows = append(t.Rows, []string{fmt.Sprintf("%s %s: %s", o.Tool, o.Target, o.Key), word(o), orDash(o.Provenance.Layer), orDash(o.Provenance.Decision), switchOf(o)})
+			t.Rows = append(t.Rows, []string{fmt.Sprintf("%s %s: %s", o.Tool, o.Target, o.Key), word(o), orDash(o.Provenance.Layer), orDash(o.Provenance.Decision)})
 		}
 		out = append(out, t)
 	}
@@ -377,12 +381,4 @@ func word(o model.ObservedEntry) string {
 		return "-"
 	}
 	return string(o.Word)
-}
-
-// switchOf is the overlay and decision that dropped the rule, "-" for none.
-func switchOf(o model.ObservedEntry) string {
-	if x := o.Provenance.ExcludedBy; x != nil {
-		return x.Overlay + " (" + x.Decision + ")"
-	}
-	return "-"
 }

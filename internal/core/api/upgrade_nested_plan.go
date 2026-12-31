@@ -24,7 +24,7 @@ func (a upgradingAll) nests(u upgrading) bool { return u.folder != a.folder }
 func (a upgradingAll) scope(ua UpgradeAsk, tree port.Tree) []string {
 	var out []string
 	for _, u := range a.each {
-		out = append(append(out, upgradeScope(u.folder, ua)...), u.folders...)
+		out = append(append(append(out, upgradeScope(u.folder, ua)...), u.folders...), u.pins...)
 		out = append(out, rootScope(tree, u.root, u.folder, ua.Project.Files.Lock)...)
 	}
 	return out

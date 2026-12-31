@@ -38,7 +38,7 @@ func (r fetchCount) Release(ctx context.Context, from, version string) (model.Pl
 // copy ("" keeps it). The releases cache holds the pinned release, as a
 // project's load requires, and the target only when target is true. It answers the world and the content hash of each
 // source's copy.
-func switchWorld(t *testing.T, pinned, renamed string, target bool) (w *porttest.World, fromHash, toHash string) {
+func switchWorld(t *testing.T, pinned, renamed string, target bool, arrived ...func(string) string) (w *porttest.World, fromHash, toHash string) {
 	t.Helper()
 	w = porttest.NewWorld(t)
 	readStandIns(w)
@@ -48,6 +48,9 @@ func switchWorld(t *testing.T, pinned, renamed string, target bool) (w *porttest
 	fromTag, _ := parentRelease(bundle)
 	if renamed != "" {
 		bundle = strings.Replace(bundle, `"name": "fixture-parent"`, `"name": "`+renamed+`"`, 1)
+	}
+	for _, edit := range arrived {
+		bundle = edit(bundle)
 	}
 	toTag, _ := parentRelease(bundle)
 	fromHash, toHash = sumOf(t, switchFrom, fromTag), sumOf(t, switchTarget, toTag)

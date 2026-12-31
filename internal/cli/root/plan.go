@@ -51,6 +51,8 @@ type planRun struct {
 	change changer
 	// next is the command line with --apply, the line a declined run ends on.
 	next string
+	// upgrade is how upgrade is typed where the folder needs the subject said.
+	upgrade string
 	// argv is the words next is made of, before any quoting.
 	argv []string
 	// ask is whether a person can answer: s.canAsk(), so not under --json,
@@ -92,7 +94,7 @@ func (s *session) plan(ctx context.Context, pr planRun) int {
 		if f := pr.cmd.Flags().Lookup("rulebook"); f != nil {
 			rulebook = f.Value.String()
 		}
-		return run.Look(ctx, planHost{s}, run.Plan{Here: here, Line: s.line, Path: pr.cmd.CommandPath(), Change: pr.change, Held: hidden, Mask: mask, Rulebook: rulebook},
+		return run.Look(ctx, planHost{s}, run.Plan{Here: here, Line: s.line, Path: pr.cmd.CommandPath(), Change: pr.change, Held: hidden, Mask: mask, Upgrade: pr.upgrade, Rulebook: rulebook},
 			func(made model.Plan) { s.data = coreapi.PlanDocument(made, mask) })
 	}
 	code := run.Run(ctx, planHost{s}, run.Plan{

@@ -43,7 +43,7 @@ that no rule explains are counted by coverage, which owns them,
 so none is listed here. In a project, where a pin and no rulebook
 is, it lists the tools of the release the lock names with the config
 file each is read from, each entry's observation against that
-release (as-set, tighter, weaker, absent, excluded) and the entries
+release (as-set, tighter, weaker, absent) and the entries
 of the config no rule explains, each naming its tool. A newer pin
 changes nothing it says until the lock follows it. It writes the
 explain index and the config cache, which are no record, and

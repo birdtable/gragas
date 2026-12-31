@@ -241,10 +241,35 @@ func namingLines(l project.Loaded, after map[string]string) []project.NamingLine
 	return lines
 }
 
+// takeStop refuses a move after which a line of take, of the pin of the
+// rulebook moved as view has it or of a package's, would take no more a rule
+// that it takes now, as where a base goes back and the line names the rule by
+// the id the later base gave it.
+func takeStop(ctx context.Context, r upgradeRead, view project.Loaded, at int, got upgradeGot) error {
+	moved := view.Pin.Rulebook
+	packages, err := packagePins(ctx, r, r.l, got.to.book())
+	if err != nil {
+		return err
+	}
+	old, now := ofBook(got.from.book().Rules, moved), ofBook(got.to.book().Rules, moved)
+	same := sameAcross(got.from, got.to)
+	follow := project.FollowSame(project.FollowUpgrade(moved, old, now, same), old, now, same)
+	line, rule, instead, untaken := project.Untaken(old, now, follow, moved, project.TakeLines(view.PinPath, view.Pin.Take, packages, moved, at == 0))
+	if !untaken {
+		return nil
+	}
+	way := "take the line out, run " + r.command() + " again, and write it again for the rules you mean"
+	if instead != "" {
+		way = "name " + r.said.say(line.Book+instead) + " in the line, and run " + r.command() + " again"
+	}
+	return refusedUpgrade(advise(way), "%s line %d: the take of %s takes %s, and after the move of %s it would take that rule no more",
+		line.File, line.Line, r.said.say(line.Book+line.Name), project.SaidRules([]project.BookRule{rule}), moved)
+}
+
 // reboundStop refuses a move after which a line of a pin would name other rules
 // than it names now.
 func reboundStop(r upgradeRead, moved string, lines []project.NamingLine, from, to pinnedRelease, follow project.Follow) error {
-	line, before, now, rebound := project.Rebound(from.book.Rules, to.book.Rules, follow, lines)
+	line, before, now, rebound := project.Rebound(from.book().Rules, to.book().Rules, follow, sameAcross(from, to), lines)
 	if !rebound {
 		return nil
 	}

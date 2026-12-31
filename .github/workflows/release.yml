@@ -1,12 +1,13 @@
 # The release path of a tag: what a pushed v* tag must hold before it is published, and its publishing,
 # by birdtable/ci's go-release at main, with GITHUB_TOKEN and no secret. The
 # workflow's token reads the repository's contents; the release job's, which go-release's jobs take no
-# more than, also reads the Actions runs and writes contents, which go-release's publish job alone uses.
+# more than, also reads the Actions runs, writes contents, which go-release's publish job alone uses, and
+# may write an id-token and attestations.
 # A second job, npm, follows the release: birdtable/ci's npm-release at main packs the npm packages
-# and publishes them by npm's trusted publishing, so it too takes no secret. That job alone may ask for
-# id-token. The packages are private, so its publish says so and publishes none of them.
-# It runs no test again:
-# the tree was proved before it was tagged. go-release's jobs, in order:
+# and publishes them by npm's trusted publishing, so it too takes no secret, with the id-token it may
+# ask for. The packages are private, so its publish says so and publishes none of them.
+# It runs no test again: the tree was proved before it was tagged, and the release tier ran in the nightly
+# at the tag's own commit. go-release's jobs, in order:
 # - its guard holds the tag (vX.Y.Z or vX.Y.Z-rc.N, annotated, on main, the latest) and its notes,
 #   .changes/<tag>.md.
 # - its verdict finds the green whole-tree run of the tag's tree among test.yml's runs: a drain's, or
@@ -15,19 +16,19 @@
 #   nightly-vuln, it also reads the nightly's vuln job: the newest completed run of long-runs.yml on
 #   main that a schedule or a dispatch started, in the last two days, whose job nightly / deps passed
 #   at the tag's Go files and module files, path for path and blob for blob. With nightly-jobs, the newest
-#   completed run of long-runs.yml at the tag's own commit must hold the try in empty projects, passed. Any
-#   doubt is red: the tag fails closed, and nothing is built.
-# - its build and rebuild build the tag twice on two runners, each from its own clean checkout with the
-#   module proxy off, by .github/scripts/release-build.sh: goreleaser held to its pin, the modules of
-#   every system, the sources plain files, then goreleaser; build then runs the script's check (hatch
+#   completed run of long-runs.yml at the tag's own commit must hold the try in empty projects and the eight
+#   parts of the release tier, each passed on Linux. Any doubt is red: the tag fails closed, and nothing is
+#   built.
+# - its build and rebuild build the tag twice on two runners (the macOS and Windows engines once), each from
+#   its own clean checkout with the module proxy off, by .github/scripts/release-build.sh: goreleaser held to
+#   its pin, the modules of every system, the sources plain files, then goreleaser; build then runs the script's check (hatch
 #   release check, and gragas-release verify, supply.release.6).
-# - its install installs the tag's own archive on Linux and macOS and runs
-#   .github/scripts/install-leg.sh, install-run.yml's leg, on each; each leg writes the digest it
-#   approved.
-# - its check holds the two legs' digests to each other and the two checksum files to each other
+# - its install installs the tag's own archive on Linux and runs
+#   .github/scripts/install-leg.sh, install-run.yml's leg.
+# - its check holds the two checksum files to each other
 #   (supply.release.11), and stages the archives and the checksum file; and its publish, the last,
 #   uploads them to a draft release with the notes, and undrafts it only once the draft holds each.
-# The release tier and the full-history secrets scan are the nightly's, not the tag's.
+# No tag waits for a macOS or Windows test: those, and the install on macOS, are the nightly's.
 # What each job does and every setting: birdtable/ci docs/go-release.md and docs/npm-release.md
 # internal/release_workflow_test.go holds this file.
 name: release
@@ -59,26 +60,42 @@ permissions:
 jobs:
   # The release: birdtable/ci's go-release at main. A called workflow's jobs get no
   # more than this job holds: contents: write for its publish, actions: read for its verdict and the
-  # nightly's read.
+  # nightly's read, and id-token: write with attestations: write, granted together, which this call turns
+  # nothing on to use.
   release:
     uses: birdtable/ci/.github/workflows/go-release.yml@main
     permissions:
       contents: write
       actions: read
+      id-token: write
+      attestations: write
     with:
       tag: ${{ github.ref_name }}
       workflow-paths: '[".github/workflows/test.yml"]'
       batch-branch: drain-*
       nightly-vuln: long-runs.yml
-      nightly-jobs: '{"workflow": "long-runs.yml", "jobs": ["nightly / extra-check ci-try-empty ubuntu-latest"]}'
+      # The try in empty projects and every part of the release tier (gate/ci-release.sh), on Linux, passed in the
+      # nightly's run of the tag's own commit.
+      nightly-jobs: >-
+        {"workflow": "long-runs.yml", "jobs": [
+        "nightly / extra-check ci-try-empty ubuntu-latest",
+        "nightly / extra-check ci-release-tests ubuntu-latest",
+        "nightly / extra-check ci-release-gragas ubuntu-latest",
+        "nightly / extra-check ci-release-gragas2 ubuntu-latest",
+        "nightly / extra-check ci-release-root ubuntu-latest",
+        "nightly / extra-check ci-release-heavy ubuntu-latest",
+        "nightly / extra-check ci-release-commands ubuntu-latest",
+        "nightly / extra-check ci-release-checks ubuntu-latest",
+        "nightly / extra-check ci-release-secrets ubuntu-latest"]}
       # Each target's binary is built with cgo on a runner of its own system (the engine job, once for the build and
       # once for the rebuild), since DuckDB needs cgo and cgo has no cross build. The Linux rows are ubuntu-22.04 and
       # ubuntu-22.04-arm, and go-release builds each in its container image: the glibc floor of the archives is 2.35.
+      # A tag builds the macOS and Windows rows once ("rebuild": "dry-run"): the nightly's dry run builds each twice.
       engine-targets: >-
         [{"target": "linux_amd64", "os": "ubuntu-22.04", "cgo": true},
         {"target": "linux_arm64", "os": "ubuntu-22.04-arm", "cgo": true},
-        {"target": "darwin_arm64", "os": "macos-latest", "cgo": true},
-        {"target": "windows_amd64", "os": "windows-latest", "cgo": true}]
+        {"target": "darwin_arm64", "os": "macos-latest", "cgo": true, "rebuild": "dry-run"},
+        {"target": "windows_amd64", "os": "windows-latest", "cgo": true, "rebuild": "dry-run"}]
       engine-command: bash .github/scripts/release-build.sh engine
       prebuild-command: bash .github/scripts/release-build.sh prebuild
       build-command: bash .github/scripts/release-build.sh build
@@ -87,17 +104,16 @@ jobs:
       assets: |-
         *.tar.gz
         *.cdx.json
-      # The release builds one macOS archive, darwin/arm64, so macOS is macos-latest alone. Each archive is the
-      # runner's system; install-leg.sh names the tag's archive of it, gragas_<version>_<os>_<arch>.tar.gz,
-      # and writes the digest it approved to DIGEST_FILE.
+      # A tag installs on Linux alone; the nightly's dry run installs on Linux and macOS and holds the two to one
+      # digest. install-leg.sh names the tag's archive of the runner's system, gragas_<version>_<os>_<arch>.tar.gz.
+      # It writes the digest it approved to DIGEST_FILE, which nothing compares here, with one runner.
       install: >-
-        [{"os": "ubuntu-latest", "archive": "linux_amd64.tar.gz"},
-        {"os": "macos-latest", "archive": "darwin_arm64.tar.gz"}]
+        [{"os": "ubuntu-latest", "archive": "linux_amd64.tar.gz"}]
       install-command: DIR="$PWD/$DIST" bash .github/scripts/install-leg.sh
-      install-digest: '["ubuntu-latest", "macos-latest"]'
+      install-digest: '[]'
   # The npm packages, once the release is public: birdtable/ci's npm-release at main, with the two parts of
-  # npm-release.sh. npm's trust entry names this file, release.yml, and the environment npm. id-token: write is
-  # granted here and nowhere else.
+  # npm-release.sh. npm's trust entry names this file, release.yml, and the environment npm, which only this job
+  # takes; the release job holds id-token: write too, with no environment.
   npm:
     needs: release
     permissions:

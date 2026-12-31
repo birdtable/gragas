@@ -52,8 +52,9 @@ func JoinNamed(books []NamedBook) (model.Book, []map[model.RuleID]model.RuleID, 
 			prefix = b.Name + ":"
 			j.out.Others[b.Name] = b.Book.Identity
 		}
-		j.rules(b, prefix)
-		j.asks(b)
+		written := j.rules(b, prefix)
+		j.asks(b, written)
+		j.locks(b, written)
 		if err := j.words(b, i == 0); err != nil {
 			return model.Book{}, nil, err
 		}
@@ -65,11 +66,42 @@ func JoinNamed(books []NamedBook) (model.Book, []map[model.RuleID]model.RuleID, 
 	return j.out, j.written, nil
 }
 
-// asks keeps b's require under the name the pin gives b.
-func (j *joined) asks(b NamedBook) {
-	if fields := b.Book.Identity.Require; len(fields) > 0 {
-		j.out.Asks = append(j.out.Asks, model.BookAsks{Rulebook: b.Name, Require: fields})
+// asks keeps b's require, and that of each layer below it, under the name the
+// pin gives b, a layer's rules by what the join calls them.
+func (j *joined) asks(b NamedBook, written map[model.RuleID]model.RuleID) {
+	for _, one := range b.Book.Identity.AskedBy(b.Name) {
+		one.Rules = writtenAs(written, one.Rules)
+		j.out.Asks = append(j.out.Asks, one)
 	}
+}
+
+// locks keeps b's locked rules, and those of each layer below it, under the name
+// the pin gives b, each rule by what the join calls it.
+func (j *joined) locks(b NamedBook, written map[model.RuleID]model.RuleID) {
+	for _, one := range b.Book.Identity.LockedBy(b.Name) {
+		one.Lock = writtenAs(written, one.Lock)
+		one.Allow = slices.Clone(one.Allow)
+		for i, a := range one.Allow {
+			one.Allow[i].Rule = writtenAs(written, []string{a.Rule})[0]
+		}
+		j.out.Locks = append(j.out.Locks, one)
+	}
+}
+
+// writtenAs is names, each a rule's id by what written says the join calls it,
+// and as it is where it says nothing. nil stays nil.
+func writtenAs(written map[model.RuleID]model.RuleID, names []string) []string {
+	if names == nil {
+		return nil
+	}
+	out := make([]string, len(names))
+	for i, name := range names {
+		out[i] = name
+		if w, ok := written[model.RuleID(name)]; ok {
+			out[i] = string(w)
+		}
+	}
+	return out
 }
 
 // joined is a join being made.
@@ -90,8 +122,9 @@ type joinedRule struct {
 	at   int
 }
 
-// rules adds the rules of b, each that no earlier book has under prefix.
-func (j *joined) rules(b NamedBook, prefix string) {
+// rules adds the rules of b, each that no earlier book has under prefix, and
+// answers what the join calls each id b writes.
+func (j *joined) rules(b NamedBook, prefix string) map[model.RuleID]model.RuleID {
 	// what b calls a rule, and what the join does
 	written := map[model.RuleID]model.RuleID{}
 	j.written = append(j.written, written)
@@ -136,10 +169,7 @@ func (j *joined) rules(b NamedBook, prefix string) {
 			j.out.Anchors[name(id)] = at
 		}
 	}
-	for _, x := range b.Book.Exclusions {
-		x.Rule = name(x.Rule)
-		j.out.Exclusions = append(j.out.Exclusions, x)
-	}
+	return written
 }
 
 // aliasIn is the alias a of a later book's rule as it is written on the rule

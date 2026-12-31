@@ -12,7 +12,7 @@ import (
 func (w switchWrite) said(ctx context.Context, got upgradeGot, s *switching) error {
 	r, l := w.r, w.r.l
 	var err error
-	scopes := packageScopes(ctx, r.p, l, r.ask, got.to.book)
+	scopes := packageScopes(ctx, r.p, l, r.ask, got.to.book())
 	s.runLines, err = upgradedRunLines(r.p.Tree, got.to, scopes, func(tool string) bool { return w.off[tool] || w.waits[tool] }, r.say)
 	if err != nil {
 		return refusedOver(err, advise(r.maintainer("to mend release "+got.to.pin.version)), "release %s of %s: %v", got.to.pin.version, got.to.pin.rulebook, err)
@@ -22,7 +22,7 @@ func (w switchWrite) said(ctx context.Context, got upgradeGot, s *switching) err
 	if s.moved, err = w.movedLines(ctx, got, model.ProjectWiring{}); err != nil {
 		return err
 	}
-	opened, err := openedSection(got.from.book, got.to.book, l.Pin, r.say)
+	opened, err := openedSection(got.from.book(), got.to.book(), l.Pin, r.say)
 	if err != nil {
 		return fmt.Errorf("switch: %w", err)
 	}

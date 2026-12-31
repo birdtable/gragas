@@ -18,8 +18,6 @@ type Layer struct {
 	Slug string `json:"slug"`
 	// Name is the layer's name. Display only.
 	Name string `json:"name"`
-	// Aliases are the slugs the layer had before it was renamed. Decides.
-	Aliases []string `json:"aliases,omitempty"`
 	// Parts are the layer's parts, in order.
 	Parts []Part `json:"parts"`
 }
@@ -30,8 +28,6 @@ type Part struct {
 	Slug string `json:"slug"`
 	// Name is the part's name. Display only.
 	Name string `json:"name"`
-	// Aliases are the slugs the part had before it was renamed. Decides.
-	Aliases []string `json:"aliases,omitempty"`
 	// Owners are the people who own the part. Display only.
 	Owners []string `json:"owners,omitempty"`
 	// Concerns are the part's concerns, in order.
@@ -44,8 +40,6 @@ type Concern struct {
 	Slug string `json:"slug"`
 	// Name is the concern's name. Display only.
 	Name string `json:"name"`
-	// Aliases are the slugs the concern had before it was renamed. Decides.
-	Aliases []string `json:"aliases,omitempty"`
 }
 
 // ProgramKind is a named trait of a program, such as service or library. A rule is

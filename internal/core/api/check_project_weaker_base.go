@@ -50,6 +50,14 @@ func (c *placedCheck) recordSinceBase(ctx context.Context, file string, now proj
 		unheld(err.Error())
 		return recordAtBase{}
 	}
+	current, brought := c.recordIDs(ctx)
+	base = base.Renamed(current)
+	// a rule a pair brings records to was counted there, at none
+	for _, tool := range base.FindingTools {
+		for _, id := range brought {
+			base.Findings = append(base.Findings, model.BaselineRow{Tool: tool, Rule: id})
+		}
+	}
 	for _, tool := range base.Tools {
 		if !slices.Contains(now.Tools, tool) {
 			c.recordGone(file, file+" no longer names "+c.say(tool)+", as it does at the merge base", "record "+c.say(tool))

@@ -34,12 +34,12 @@ func readOneRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedRel
 	if f.unread != nil {
 		return pinnedRelease{}, f.unread
 	}
-	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: contentHashFlag, commit: f.lockCommit, engine: &f.Engine, say: f.say}
+	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: contentHashFlag, commit: f.lockCommit, engine: &f.Engine, marked: f.private(), say: f.say}
 	if f.moved != nil {
 		pin.field = lockFingerprint
 	}
 	got, err := f.Installed.read(ctx, p, f.Releases, pin, f.moved != nil)
-	if name := got.book.Identity.Name; err == nil && name != f.Rulebook {
+	if name := got.book().Identity.Name; err == nil && name != f.Rulebook {
 		return pinnedRelease{}, &release.Refusal{
 			Msg:    fmt.Sprintf("what the source gives as release %s of %s is the rulebook %s", f.Version, f.Rulebook, name),
 			Hint:   "name the rulebook the release holds with --rulebook, or ask the maintainer of " + f.Rulebook + " about release " + f.Version,
@@ -51,7 +51,7 @@ func readOneRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedRel
 
 // releaseBook is the release's rules, with their scope and the bindings the
 // release gives them, and its structure.
-func releaseBook(r pinnedRelease) model.Book { return r.book }
+func releaseBook(r pinnedRelease) model.Book { return r.book() }
 
 // ownIDsOf reads the ids and aliases of the rules in the own folder the pin at
 // root names, none where it names none or the folder is not read: the run that

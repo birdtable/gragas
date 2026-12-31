@@ -31,15 +31,14 @@ const examples = "../testdata/format-v3"
 // fileKinds are the file kinds of section 7.1 and the adapter of section 4.1, and the schema of each.
 func fileKinds() map[string]string {
 	return map[string]string{
-		"identity":   "v3/identity.schema.json",
-		"structure":  "v3/structure.schema.json",
-		"terms":      "v3/terms.schema.json",
-		"rule":       "v3/rule.schema.json",
-		"sources":    "v3/sources.schema.json",
-		"decisions":  "v3/decisions.schema.json",
-		"exclusions": "v3/exclusions.schema.json",
-		"rulemap":    "v3/rulemap.schema.json",
-		"history":    "v3/history.schema.json",
+		"identity":  "v3/identity.schema.json",
+		"structure": "v3/structure.schema.json",
+		"terms":     "v3/terms.schema.json",
+		"rule":      "v3/rule.schema.json",
+		"sources":   "v3/sources.schema.json",
+		"decisions": "v3/decisions.schema.json",
+		"rulemap":   "v3/rulemap.schema.json",
+		"history":   "v3/history.schema.json",
 	}
 }
 
@@ -235,7 +234,6 @@ func typeMap() []typed {
 		{"v3/rule.schema.json", "", reflect.TypeFor[model.Rule]()},
 		{"v3/sources.schema.json", "/properties/sources/items", reflect.TypeFor[model.Source]()},
 		{"v3/decisions.schema.json", "/properties/decisions/items", reflect.TypeFor[model.Decision]()},
-		{"v3/exclusions.schema.json", "/properties/exclusions/items", reflect.TypeFor[model.Exclusion]()},
 		{"v3/rulemap.schema.json", "", reflect.TypeFor[model.RuleMapDecl]()},
 		{"v3/rulemap.schema.json", "/properties/rows/items", reflect.TypeFor[model.RuleMapRow]()},
 		{"v3/history.schema.json", "", reflect.TypeFor[model.HistoryEntry]()},
@@ -246,11 +244,10 @@ func typeMap() []typed {
 // format version and the list the entities stand in.
 func envelopes() map[string][]string {
 	return map[string][]string{
-		"v3/terms.schema.json":      {"format", "terms"},
-		"v3/sources.schema.json":    {"format", "sources"},
-		"v3/decisions.schema.json":  {"format", "decisions"},
-		"v3/exclusions.schema.json": {"format", "exclusions"},
-		"v3/rulemap.schema.json":    {"format", "toward", "version", "source", "fingerprint", "rows"},
+		"v3/terms.schema.json":     {"format", "terms"},
+		"v3/sources.schema.json":   {"format", "sources"},
+		"v3/decisions.schema.json": {"format", "decisions"},
+		"v3/rulemap.schema.json":   {"format", "toward", "version", "source", "fingerprint", "rows"},
 	}
 }
 
@@ -331,6 +328,9 @@ func TestEveryFieldOfBookIsOneOfTheTypesTheSchemasDescribe(t *testing.T) {
 		ft := f.Type
 		if ft.Kind() == reflect.Slice {
 			ft = ft.Elem()
+		}
+		if ft == reflect.TypeFor[model.BookLock]() {
+			continue // the join makes it from each identity's lock and allow, which the schema describes
 		}
 		if ft.Kind() == reflect.Map {
 			if f.Name == "Anchors" || f.Name == "ToolParts" { // ToolParts is read from the tables

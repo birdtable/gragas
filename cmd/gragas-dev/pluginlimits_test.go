@@ -33,6 +33,26 @@ func TestPluginLimitsOpensNothingOffGitHubAndNamesTheUnopened(t *testing.T) {
 	}
 }
 
+// A row of the tsc journey that is not reported as passed is named: a journey
+// that was left out passes and reports none. Risk: a step that ends green with
+// nothing judged.
+func TestUnjudgedNamesEveryRowTheTscJourneyDidNotPass(t *testing.T) {
+	t.Parallel()
+	held, weaker := tscTest+"/held", tscTest+"/weaker"
+	for name, c := range map[string]struct {
+		said string
+		want []string
+	}{
+		"left out":    {"--- PASS: " + tscTest + " (0.00s)\n", []string{held, weaker}},
+		"one skipped": {"    --- PASS: " + held + " (1.0s)\n    --- SKIP: " + weaker + " (0.0s)\n", []string{weaker}},
+		"both passed": {"    --- PASS: " + held + " (1.0s)\n    --- PASS: " + weaker + " (1.0s)\n", nil},
+	} {
+		if got := unjudged(c.said); !slices.Equal(got, c.want) {
+			t.Errorf("%s: unjudged = %q; want %q", name, got, c.want)
+		}
+	}
+}
+
 // A bundle with no recorded case says so, with no error that was never there.
 // Risk: a reason that reads "<nil>".
 func TestRecordedSaysABundleHoldsNoCase(t *testing.T) {

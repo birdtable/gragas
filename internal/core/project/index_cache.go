@@ -154,7 +154,7 @@ func RootDigest(root model.Root) string { return digest.Hex([]byte(root)) }
 
 // BookKey is what the index keeps of the rulebook l reads, so another book
 // rebuilds it: a pinned release's version and content hash, which the cached
-// copy is held to as it is opened. A folder of the repository has no key, and
+// copy is held to as it is opened, and whether the pin says private. A folder of the repository has no key, and
 // false: any of its files may be edited by hand with no line in its history
 // (S59), and only reading every file would show it, which is the cost the
 // index is kept to save. A folder book is built on each need and never kept.
@@ -163,7 +163,17 @@ func BookKey(l Loaded) (string, bool) {
 	if l.Pin.Version == "" || l.Own != "" {
 		return "", false
 	}
-	return "release " + l.Pin.Version + " " + l.Sum.Fingerprint, true
+	var key strings.Builder
+	key.WriteString("release " + l.Pin.Version + " " + l.Sum.Fingerprint)
+	if l.Pin.Private {
+		// the index keeps a private rulebook's texts for such a pin alone
+		key.WriteString(" private")
+	}
+	// a pair is one more former number of a rule in the index
+	for _, pair := range l.Pin.Same {
+		key.WriteString(" same " + pair.Old + "=" + pair.New)
+	}
+	return key.String(), true
 }
 
 // Explain answers the explain index of l: the kept one when its lock digest,

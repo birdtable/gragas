@@ -27,6 +27,27 @@ func wholeClears(src fs.FS, today string) map[model.RuleID]string {
 	return out
 }
 
+// renamedClears is clears with the rule a row names under an old id cleared
+// under the id it has now too.
+func renamedClears(clears map[model.RuleID]string, current func(string) string) map[model.RuleID]string {
+	out := map[model.RuleID]string{}
+	for id, by := range clears {
+		out[id], out[model.RuleID(current(string(id)))] = by, by
+	}
+	return out
+}
+
+// renamedRecord is held with each check under the id its rule has now, nil for
+// a project with no such record.
+func renamedRecord(held *model.HeldChecks, current func(string) string) *model.HeldChecks {
+	if held == nil {
+		return nil
+	}
+	renamed := *held
+	renamed.Checks = project.RenamedChecks(held.Checks, current)
+	return &renamed
+}
+
 // noRow is the lookup that clears no rule, for a list that says what it clears.
 func noRow(string) (string, bool) { return "", false }
 

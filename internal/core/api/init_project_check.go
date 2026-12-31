@@ -41,7 +41,7 @@ func (f ProjectInit) unanswered() model.Pin {
 	}
 	if f.replaced != nil {
 		// a pin replaced keeps what the project named about itself
-		pin.Own, pin.Name, pin.Require = f.replaced.Own, f.replaced.Name, f.replaced.Require
+		pin.Own, pin.Name, pin.Private, pin.Require = f.replaced.Own, f.replaced.Name, f.replaced.Private, f.replaced.Require
 		if pin.Places == nil {
 			pin.Places = f.replaced.Places
 		}
@@ -49,7 +49,7 @@ func (f ProjectInit) unanswered() model.Pin {
 		// builds with the pin it writes
 		stays := f.linesThat(false)
 		pin.Changes, pin.Levels, pin.Skips = stays.Changes, stays.Levels, stays.Skips
-		pin.NotOurRenderings = f.replaced.NotOurRenderings
+		pin.NotOurRenderings, pin.Same = f.replaced.NotOurRenderings, f.replaced.Same
 		// an entry that stays keeps what it takes
 		for i, e := range f.replaced.Entries() {
 			switch {
@@ -62,6 +62,11 @@ func (f ProjectInit) unanswered() model.Pin {
 		}
 	}
 	return pin
+}
+
+// private is whether the pin the project has says private.
+func (f ProjectInit) private() bool {
+	return f.kept && f.keeps.Private || f.moved != nil && f.moved.Private || f.replaced != nil && f.replaced.Private
 }
 
 // projectInitFiles are the files the project form makes a project of: the pin,

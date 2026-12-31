@@ -79,6 +79,9 @@ type ExplainedRule struct {
 	// Rulebooks are the rulebooks of the pin that have the rule, in the pin's
 	// order, where the pin lists several; nil otherwise. Display only.
 	Rulebooks []string `json:"rulebooks,omitempty"`
+	// Base are the rulebook the rule comes from, where that is a base, and
+	// what each rulebook on the way changed of it. Display only.
+	Base []string `json:"base,omitempty"`
 }
 
 // Explained is the answer to one explain: the rules that hold what was asked.
@@ -95,6 +98,9 @@ type Explained struct {
 	Rules []ExplainedRule `json:"rules"`
 	// Unmapped says the entry asked about is held by no rule.
 	Unmapped bool `json:"unmapped"`
+	// LeftOut says, for each rule asked that a rulebook on the way left out,
+	// which one and why. Display only.
+	LeftOut []string `json:"left_out,omitempty"`
 }
 
 // ResolveReport is the effective rulebook of a chain as resolve lists it.

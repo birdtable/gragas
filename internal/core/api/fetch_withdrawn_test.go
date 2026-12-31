@@ -20,15 +20,29 @@ const (
 )
 
 // bookFiles are the files of the release v1.0.0 the fetch tests seed.
-func bookFiles() map[string]string { return map[string]string{"parts.yaml": "layers: []\n"} }
+func bookFiles() map[string]string {
+	return map[string]string{"parts.yaml": "layers: []\n", "rulebook.json": rulebookLine("")}
+}
+
+// rulebookLine is a release's rulebook.json, more written into it.
+func rulebookLine(more string) string {
+	return `{"contract":3,"name":"book","version":"1.0.0","language":"en","kind":"organisation"` + more + "}\n"
+}
 
 // pinnedWorld is a project pinned to release 1.0.0 of bookFrom at its sum,
 // whose source's default branch holds list as its withdrawn list, or none
 // when list is "".
 func pinnedWorld(t *testing.T, list string) *porttest.World {
 	t.Helper()
+	return withdrawnWorld(t, bookFiles(), "", list)
+}
+
+// withdrawnWorld is pinnedWorld with the release's files, and mark written into
+// the pin.
+func withdrawnWorld(t *testing.T, files map[string]string, mark, list string) *porttest.World {
+	t.Helper()
 	scratch := porttest.NewWorld(t)
-	scratch.SeedRelease(bookFrom, "v1.0.0", bookFiles())
+	scratch.SeedRelease(bookFrom, "v1.0.0", files)
 	r := scratch.Ports().Remote
 	book, err := releasedRoot(t.Context(), scratch.Ports().Medium, bookFrom, "v1.0.0")
 	if err != nil {
@@ -39,10 +53,11 @@ func pinnedWorld(t *testing.T, list string) *porttest.World {
 		t.Fatal(err)
 	}
 	w := porttest.NewWorld(t)
-	w.SeedRelease(bookFrom, "v1.0.0", bookFiles())
+	w.SeedRelease(bookFrom, "v1.0.0", files)
+	w.Seed(releasesCache, nil)
 	w.Seed(fetchRepo, map[string]string{
 		".git":              "gitdir: elsewhere\n",
-		pinFile:             onePin(`"name":"book","source":"`+bookFrom+`","version":"1.0.0"`, `"part:base"`),
+		pinFile:             strings.Replace(onePin(`"name":"book","source":"`+bookFrom+`","version":"1.0.0"`, `"part:base"`), "{", "{"+mark, 1),
 		".gragas/lock.json": lockJSON("book", "1.0.0", digest.Prefixed(nil), "", sum),
 	})
 	if list == "" {
@@ -55,7 +70,8 @@ func pinnedWorld(t *testing.T, list string) *porttest.World {
 
 func fetchOn(t *testing.T, w *porttest.World, day string) (model.Fetch, error) {
 	t.Helper()
-	ask := coreapi.FetchAsk{State: stateFile, Today: func() string { return day }, WithdrawnDays: 7}
+	ask := coreapi.FetchAsk{State: stateFile, Today: func() string { return day }, WithdrawnDays: 7,
+		Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}
 	return coreapi.FetchAt(t.Context(), w.Ports(), fetchRepo, pinFile, ask)
 }
 

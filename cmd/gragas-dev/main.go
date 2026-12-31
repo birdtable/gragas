@@ -102,8 +102,9 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            the build holds each plugin call to that limit, for a CI run over a real
            preset; with none, to the product's
   plugin-limits
-              open every released plugin under the host's limits and run its
-              cases in both engines; GitHub Actions alone
+              open every released plugin under the host's limits, run its
+              cases in both engines, and have gragas judge a config by the
+              released tsc plugin; GitHub Actions alone
   self-check  approve the plugins tools.yaml pins and fetch the rulebook release
            .gragas/pin.json names, in a state and cache folder made for the run
            alone (never the account's), and run gragas check in root; gragas is

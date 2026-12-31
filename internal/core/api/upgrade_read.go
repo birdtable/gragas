@@ -215,7 +215,7 @@ func holdHint(pin pinned) string {
 func (r upgradeRead) locked(ctx context.Context) (pinnedRelease, error) {
 	version := r.lock.ReleaseVersion()
 	pin := pinned{role: "release", rulebook: r.l.Pin.Rulebook, version: version, source: r.l.Pin.Source,
-		hash: r.lock.First().Fingerprint, field: r.lockFile + ": fingerprint", commit: r.lock.First().Commit}
+		hash: r.lock.First().Fingerprint, field: r.lockFile + ": fingerprint", commit: r.lock.First().Commit, marked: r.l.Pin.Private}
 	got, err := r.fetched(ctx, pin, "put "+r.lockFile+" back as it was committed, or "+r.maintainer("whether release "+version+" was changed"), r.packages.ofLock)
 	if err != nil {
 		return pinnedRelease{}, err
@@ -268,7 +268,27 @@ func (r upgradeRead) source(ctx context.Context) (upgradeSource, error) {
 	if read.Cached {
 		return upgradeSource{}, notReadyUpgrade(advise(r.reach()), "the source of %s %s, and a withdrawn list kept from an earlier fetch does not say what is withdrawn today", r.l.Pin.Rulebook, read.Unread)
 	}
-	return upgradeSource{versions: versions, list: read.List, kept: kept}, nil
+	return upgradeSource{versions: versions, list: r.shownReasons(ctx, read.List), kept: kept}, nil
+}
+
+// shownReasons is list as the project may be told it: the reason of a
+// withdrawal is a text of the rulebook. Where the pin does not say private and
+// the release the lock holds is private, or cannot be read or
+// fetched, each is held back.
+func (r upgradeRead) shownReasons(ctx context.Context, list release.Withdrawn) release.Withdrawn {
+	if r.l.Pin.Private || len(list.Entries) == 0 {
+		return list
+	}
+	pin := pinned{role: "release", rulebook: r.l.Pin.Rulebook, version: r.lock.First().Version, source: r.l.Pin.Source,
+		hash: r.lock.First().Fingerprint, field: r.lockFile + ": fingerprint", commit: r.lock.First().Commit}
+	if got, err := r.fetched(ctx, pin, "", r.packages.ofLock); err == nil && !got.book().Identity.Private {
+		return list
+	}
+	list.Entries = slices.Clone(list.Entries)
+	for i := range list.Entries {
+		list.Entries[i].Reason = model.HeldText
+	}
+	return list
 }
 
 // kept is what this machine last read of the pin's source, which the source's

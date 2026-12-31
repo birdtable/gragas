@@ -118,7 +118,7 @@ func (of ProjectInit) judged(ctx context.Context, p port.Ports, whole ProjectIni
 // sourceOf is the release pin names, held to hash, which field gives: "" holds
 // it to the fingerprint its tag states alone.
 func sourceOf(pin model.Pin, hash, field string) pinned {
-	return pinned{role: "project", rulebook: pin.Rulebook, version: pin.Version, source: pin.Source, hash: hash, field: field}
+	return pinned{role: "project", rulebook: pin.Rulebook, version: pin.Version, source: pin.Source, hash: hash, field: field, marked: pin.Private}
 }
 
 // pinReader reads one pinned release, as readPinned does.

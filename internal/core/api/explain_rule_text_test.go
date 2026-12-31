@@ -69,7 +69,6 @@ func explainWorldOf(t *testing.T, edit func(release map[string]string), extra ..
 func explainWorldOfBook(t *testing.T, ofBook func(*model.Book), edit func(release map[string]string), extra ...map[string]string) *explained {
 	t.Helper()
 	doc := releasedBook(t)
-	doc.Exclusions = nil
 	for i := range doc.Rules {
 		if doc.Rules[i].Origin == model.Imported {
 			doc.Rules[i].Origin = model.Authored

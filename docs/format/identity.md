@@ -71,6 +71,15 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 | `governance.trial_releases` | yes | The releases a trial's window takes, at least 1; the window takes 30 days too |
 | `governance.review_days` | yes | The default cadence of a rule's `review_by`, in days, at least 1 |
 | `require` | no | The fields a project's `skip`, `change` and `level` lines that touch a rule of this rulebook must hold: at least one of `reason`, `owner`, `approved_by` and `review_by`, each once (spec S39). Left out, the rulebook asks for none. An approval is a recorded name, which gragas does not verify |
+| `lock` | no | The locked rules: rule ids and `subject:<name>` entries, each once, each naming an active or trial rule. A project that takes the rulebook cannot go round them (spec S77). Left out, nothing is locked; an empty list is refused |
+| `allow` | no | The openings of locked rules, one a rule and project (spec S77) |
+| `allow[].rule` | yes | The id of one rule that `lock` covers |
+| `allow[].project` | yes | The `name` in the project's pin. The project writes it itself, so the line is a record and no proof of who asks |
+| `allow[].reason` | yes | Why |
+| `allow[].until` | yes | The last day it opens the rule, as YYYY-MM-DD |
+| `allow[].owner` | where `require` asks | As on a project's line |
+| `allow[].approved_by` | where `require` asks | As on a project's line |
+| `allow[].review_by` | where `require` asks | As on a project's line |
 | `tested` | no | The set a release was proven with. Proposed by the proof and fixed at the release's yes |
 | `tested.tools` | no | The tools and the version of each |
 | `tested.tools[].name` | yes | A tool's slug |
@@ -90,6 +99,7 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 | `budgets.reasoning_words` | no | The most words in a rule's reasoning |
 | `hand_written_presets` | no | The tools whose presets the owners write by hand, by slug, each once |
 | `presets_in_tree` | no | `false`: the release makes the generated presets and none lies in the tree, so a missing one is no finding, one that is there is one, and `preset --apply` writes none. Files of `hand_written_presets` and copies a project owns are unchanged. Left out or `true`, a missing one is a finding |
+| `private` | no | `true`: the rulebook is private. A project whose `.gragas/pin.json` does not say `private: true` is told a rule's number and not its text. A release over a private base is refused unless it says `true` too. Left out or `false`, the rulebook is public |
 | `committed_generated` | no | The generated files the repository commits, each once, by file name: `[ids.lock]`, or `[ids.lock, rules.json]` when both are; the list always holds the lock. Left out, both are |
 
 ## Rules the fields come with

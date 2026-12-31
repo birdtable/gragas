@@ -38,6 +38,10 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 	for i := range p.Suppressed {
 		p.Suppressed[i].Rule = model.RuleID(say(string(p.Suppressed[i].Rule)))
 	}
+	p.PrivateRulebooks = slices.Clone(p.PrivateRulebooks)
+	for i := range p.PrivateRulebooks {
+		text(&p.PrivateRulebooks[i].Rulebook)
+	}
 	p.Given, p.FileSets = slices.Clone(p.Given), slices.Clone(p.FileSets)
 	p.RunShown = slices.Clone(p.RunShown)
 	for i := range p.RunShown {

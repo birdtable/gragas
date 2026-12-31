@@ -167,7 +167,7 @@ func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world po
 }
 
 // releaseBlocks is the plan as a person reads it: the version, the
-// changelog entry, the proof, an overlay's chain, each input with its digest,
+// changelog entry, the proof, a chain's layers, each input with its digest,
 // and the fingerprint.
 func releaseBlocks(plan coreapi.ReleasePlan, folder string) []model.Block {
 	version := plan.Version + ", a first release"

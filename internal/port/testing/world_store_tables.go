@@ -102,7 +102,8 @@ func (t fileRows) read(f model.StoreFile) error {
 func (t fileRows) rulebook(file map[string]any) {
 	t["rulebook"] = append(t["rulebook"], file)
 	for key, table := range map[string]string{"owners": "rulebook_owners",
-		"tested_tools": "tested_tools", "tested_plugins": "tested_plugins", "tested_adapters": "tested_adapters"} {
+		"tested_tools": "tested_tools", "tested_plugins": "tested_plugins", "tested_adapters": "tested_adapters",
+		"allow": "rulebook_allows"} {
 		t[table] = append(t[table], objects(file[key])...)
 	}
 	// base is one object, and its name is the row's other_rulebook
@@ -115,6 +116,11 @@ func (t fileRows) rulebook(file map[string]any) {
 		row = maps.Clone(row)
 		row["other_rulebook"] = row["name"]
 		t["rulebook_bases"] = append(t["rulebook_bases"], row)
+		for _, a := range objects(row["allow"]) {
+			a = maps.Clone(a)
+			a["other_rulebook"] = row["name"]
+			t["rulebook_base_allows"] = append(t["rulebook_base_allows"], a)
+		}
 	}
 }
 
@@ -138,6 +144,9 @@ func (t fileRows) rule(line map[string]any) {
 	}
 	for i, s := range objects(line["sources"]) {
 		add("rule_sources", map[string]any{"n": int64(i + 1), "source_id": s["ref"], "location": s["where"], "says": s["says"], "backs": s["backs"]})
+	}
+	for _, a := range list(line["aliases"]) {
+		add("rule_aliases", map[string]any{"alias": a})
 	}
 	if rel, ok := line["relations"].(map[string]any); ok {
 		for kind, others := range rel {
@@ -334,6 +343,19 @@ func where(from func(fileRows) []map[string]any, keep func(map[string]any) bool)
 	}
 }
 
+// allowRows are the lines of allow of the table name under its columns.
+func allowRows(name string) func(fileRows) []map[string]any {
+	return func(t fileRows) []map[string]any {
+		var out []map[string]any
+		for _, row := range table(name)(t) {
+			one := maps.Clone(row)
+			one["rule_id"], one["until_day"] = row["rule"], row["until"]
+			out = append(out, one)
+		}
+		return out
+	}
+}
+
 // decisionItems is every item of each decision's lists.
 func decisionItems(t fileRows) []map[string]any {
 	var out []map[string]any
@@ -376,6 +398,7 @@ func tableQueries() map[string]tableQuery {
 		"cons":           {"rule_id n con", unnest(table("rule_reasoning"), "cons", "con"), "rule_id n"},
 		"tags":           {"rule_id tag_id dimension_id", join(table("rule_tags"), "tags", "tag_id", false), "rule_id dimension_id tag_id"},
 		"relations":      {"rule_id related_rule_id relation", table("rule_relations"), "rule_id relation related_rule_id"},
+		"aliases":        {"rule_id alias", table("rule_aliases"), "rule_id alias"},
 		"sources":        {"rule_id source_id backs location says", table("rule_sources"), "rule_id n"},
 		"standing":       {"rule_id standing", table("rule_standing"), "rule_id"},
 		"pairs":          {"rule_id number target", text(table("example_pairs"), "number"), "rule_id number"},
@@ -387,7 +410,7 @@ func tableQueries() map[string]tableQuery {
 		"cited":          {"source_id kind title locator attribution verified", table("sources"), "source_id"},
 		"decisions":      {"decision_id title text who decided_on supersedes superseded_by", table("decisions"), "decided_on position decision_id"},
 		"decisionLists":  {"decision_id list n item", decisionItems, "decision_id list n"},
-		"rulebook":       {"kind name version language min_engine docs_url explorer_url docs_profile contribution checker_proof licence_rules licence_checker_code licence_presets statement_words reasoning_words trial_releases review_days agents_max_file_bytes checker_second_reviewer decision_required presets_in_tree", table("rulebook"), ""},
+		"rulebook":       {"kind name version language min_engine docs_url explorer_url docs_profile contribution checker_proof licence_rules licence_checker_code licence_presets statement_words reasoning_words trial_releases review_days agents_max_file_bytes checker_second_reviewer decision_required presets_in_tree private", table("rulebook"), ""},
 		"owners":         {"owner_id checker_publishers", table("rulebook_owners"), "owner_id"},
 		"base":           {"other_rulebook version source fingerprint", table("rulebook_base"), "other_rulebook"},
 		"bases":          {"other_rulebook version fingerprint", table("rulebook_bases"), "other_rulebook"},
@@ -396,6 +419,12 @@ func tableQueries() map[string]tableQuery {
 		"testedPlugins":  {"name version", table("tested_plugins"), "name"},
 		"testedAdapters": {"name version", table("tested_adapters"), "name"},
 		"require":        {"n field", unnest(table("rulebook"), "require", "field"), "n"},
+		"lock":           {"n entry", unnest(table("rulebook"), "lock", "entry"), "n"},
+		"allow":          {"rule_id project reason until_day owner approved_by review_by", allowRows("rulebook_allows"), "rule_id project"},
+		"base locks":     {"other_rulebook entry", unnest(table("rulebook_bases"), "lock", "entry"), "other_rulebook entry"},
+		"base require":   {"other_rulebook field", unnest(table("rulebook_bases"), "require", "field"), "other_rulebook field"},
+		"base rules":     {"other_rulebook rule_id", unnest(table("rulebook_bases"), "require_rules", "rule_id"), "other_rulebook rule_id"},
+		"base allows":    {"other_rulebook rule_id project reason until_day owner approved_by review_by", allowRows("rulebook_base_allows"), "other_rulebook rule_id project"},
 		"handPresetTool": {"tool_id", where(table("tools"), func(row map[string]any) bool { return row["hand_written_presets"] == true }), "tool_id"},
 		"toolParts":      {"tool_id part", unnest(table("tools"), "parts", "part"), "tool_id part"},
 		"signs":          {"dimension_id tag_id pattern name", signs, "dimension_id tag_id matcher_id"},

@@ -28,9 +28,13 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 	names := rep.names
 	held := l.Records.Lock
 	since := lockAtBase(ctx, l, ask) // with no lock, nothing is gone from it
+	if agentsHeld(l, rep.Book) {
+		return heldAgentRows(l, held.WrittenFiles(), maskedShown(names), out)
+	}
 	if len(held.WrittenFiles()) == 0 && len(since.gone) == 0 {
 		return out
 	}
+	out = byNumberRows(l, rep.Book, maskedShown(names), out)
 	say := agentSay{line: ask.Line, names: names}
 	unchecked := func(cause model.GateCause, err error) { out = say.unchecked(out, cause, err) }
 	start := path.Join(string(l.Root), l.Folder)
@@ -72,7 +76,7 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 		unchecked(model.CauseFile, err)
 		return out
 	}
-	if src.pairs, err = src.said.withOwnPairs(ctx, ownOf{p, l, ask.OpenHistory}, projectExamples(l), rep.Book, dateOf(ask.Today), lockPairs(p, l)); err != nil {
+	if src.pairs, err = src.said.withOwnPairs(ctx, ownOf{p, l, ask.OpenHistory}, projectExamples(l), rep.Book, dateOf(ask.Today), lockPairs(p, l, rep.Book)); err != nil {
 		unchecked(model.CauseFile, err)
 		return out
 	}
@@ -100,7 +104,7 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 	if len(src.open) == 0 {
 		return out
 	}
-	if _, src.tables, src.joined, _, err = pinnedTables(ctx, p, l, ask); err != nil {
+	if _, src.tables, src.joined, _, err = agentTables(ctx, p, l, ask); err != nil {
 		unchecked(model.CausePlugin, err)
 		return out
 	}

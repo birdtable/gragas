@@ -33,6 +33,8 @@ type commentSeen struct {
 	// there is each comment in the work tree, once for each rule it silences,
 	// with no rule where it names no entry, and open those no skip covers
 	there, open []project.WeakerLine
+	// found is each comment of the project's that was read
+	found []audit.Counted
 }
 
 // commentsRead is what commentsSeen reads the comments with.
@@ -122,10 +124,13 @@ func unholdable(line, root string) string {
 func (c *commentSeen) take(s suppressions, forms map[string]ignoreForm, takes []take, own, root string) {
 	for _, t := range takes {
 		for _, found := range t.Counted {
-			if !isIgnore(found) || forms[found.Kind].file || strings.HasPrefix(found.File, own) || !project.Nameable(s.within(found.File)) {
+			if !isIgnore(found) || forms[found.Kind].file || strings.HasPrefix(found.File, own) {
 				continue
 			}
-			c.add(s, found, root)
+			c.found = append(c.found, found)
+			if project.Nameable(s.within(found.File)) {
+				c.add(s, found, root)
+			}
 		}
 	}
 }

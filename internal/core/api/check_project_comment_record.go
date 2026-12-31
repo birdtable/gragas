@@ -30,7 +30,7 @@ type commentRecord struct {
 // commentRecordOf reads the project's record and the one at the merge base. A
 // record that does not read marks no tool: the check of weaker lines says why.
 // Where the merge base's can't be told, no tool is fresh.
-func commentRecordOf(ctx context.Context, tree port.Tree, l project.Loaded, ask ProjectAsk) commentRecord {
+func commentRecordOf(ctx context.Context, tree port.Tree, l project.Loaded, ask ProjectAsk, current func(string) string) commentRecord {
 	var out commentRecord
 	file := path.Join(l.Folder, weakerRecordPath)
 	data, there, why, err := readPlaced(tree, l.Root, file)
@@ -38,6 +38,7 @@ func commentRecordOf(ctx context.Context, tree port.Tree, l project.Loaded, ask 
 		return out
 	}
 	now, err := project.ParseWeakerRecord(file, data)
+	now = now.Renamed(current)
 	if err != nil || len(now.CommentTools) == 0 {
 		return out
 	}

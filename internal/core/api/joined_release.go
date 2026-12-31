@@ -19,13 +19,23 @@ import (
 // under the names, as one release. What two of them hold and do not agree on
 // is refused, naming both.
 func joinedRelease(tree port.Tree, names []string, entries []pinnedRelease) (pinnedRelease, error) {
-	books := make([]link.NamedBook, len(entries))
+	books, prefixes := make([]model.WholeBook, len(entries)), make([]string, len(entries))
 	parts := make([]release.Part, len(entries))
 	for i, e := range entries {
-		books[i] = link.NamedBook{Name: names[i], Book: e.book}
+		books[i] = e.whole
+		// as link.JoinNamed writes a later book's sources and decisions
+		if i > 0 {
+			prefixes[i] = names[i] + ":"
+		}
 		parts[i] = release.Part{Rulebook: names[i], Got: e.held}
 	}
-	book, ids, err := link.JoinNamed(books)
+	book, ids, err := model.JoinWhole(books, prefixes, func(in []model.Book) (model.Book, []map[model.RuleID]model.RuleID, error) {
+		named := make([]link.NamedBook, len(in))
+		for i, b := range in {
+			named[i] = link.NamedBook{Name: names[i], Book: b}
+		}
+		return link.JoinNamed(named)
+	})
 	if err != nil {
 		return pinnedRelease{}, fmt.Errorf("%w: %w", ErrNotReady, err)
 	}
@@ -35,23 +45,12 @@ func joinedRelease(tree port.Tree, names []string, entries []pinnedRelease) (pin
 	if err != nil {
 		return pinnedRelease{}, fmt.Errorf("%w: %w", ErrNotReady, err)
 	}
-	out := pinnedRelease{book: book, fromTables: true, pin: entries[0].pin, source: entries[0].source, held: held, entries: entries, ids: ids}
+	out := pinnedRelease{whole: book, fromTables: true, pin: entries[0].pin, source: entries[0].source, held: held, entries: entries, ids: ids}
+	if out.code, err = checkersOfAll(names, entries); err != nil {
+		return pinnedRelease{}, fmt.Errorf("%w: %w", ErrNotReady, err)
+	}
 	written := joinedIDs(out)
-	var from []string // the rulebook each of out.code is first of
 	for i, e := range entries {
-		for _, c := range e.code {
-			at := slices.IndexFunc(out.code, func(was model.ListedChecker) bool { return was.Name == c.Name })
-			if at < 0 {
-				out.code, from = append(out.code, c), append(from, names[i])
-				continue
-			}
-			// its files are the same (release.Join): who publishes them is
-			// asked of each release, and one yes answers for one
-			if was := out.code[at].Publisher; was != c.Publisher {
-				return pinnedRelease{}, fmt.Errorf("%w: %w", ErrNotReady, &release.Clash{Msg: fmt.Sprintf(
-					"the rulebooks %s and %s list the check %s under the publishers %q and %q: a project takes it from one, so they name the same", from[at], names[i], c.Name, was, c.Publisher)})
-			}
-		}
 		for id, releases := range e.trials {
 			id = written(i, id)
 			if out.trials == nil {
@@ -63,6 +62,29 @@ func joinedRelease(tree port.Tree, names []string, entries []pinnedRelease) (pin
 			out.moved = e.moved
 		}
 		out.fresh = out.fresh || e.fresh
+	}
+	return out, nil
+}
+
+// checkersOfAll are the checks the entries list, each once. One that two of
+// them list under two publishers is refused, naming both rulebooks.
+func checkersOfAll(names []string, entries []pinnedRelease) ([]model.ListedChecker, error) {
+	var out []model.ListedChecker
+	var from []string // the rulebook each of out is first of
+	for i, e := range entries {
+		for _, c := range e.code {
+			at := slices.IndexFunc(out, func(was model.ListedChecker) bool { return was.Name == c.Name })
+			if at < 0 {
+				out, from = append(out, c), append(from, names[i])
+				continue
+			}
+			// its files are the same (release.Join): who publishes them is
+			// asked of each release, and one yes answers for one
+			if was := out[at].Publisher; was != c.Publisher {
+				return nil, &release.Clash{Msg: fmt.Sprintf(
+					"the rulebooks %s and %s list the check %s under the publishers %q and %q: a project takes it from one, so they name the same", from[at], names[i], c.Name, was, c.Publisher)}
+			}
+		}
 	}
 	return out, nil
 }

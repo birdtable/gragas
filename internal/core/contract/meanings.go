@@ -32,10 +32,6 @@ func fieldMeanings() map[string]map[string]string {
 			"rejected": "the options turned down", "supersedes": "the decision this one replaces", "superseded_by": "the decision that replaced it",
 			"cites": "what the decision rests on", "cites.rules": "the rules it rests on", "cites.sources": "the sources it rests on", "cites.bindings": "the bindings it rests on",
 		},
-		"entity-exclusion": {
-			"number": "the exclusion's number", "rule": "the parent's or imported rule left out", "overlay": "the rulebook that leaves it out",
-			"decision": "the decision that says why", "who": "who excluded it", "when": "when", "lifted": "when the exclusion was lifted",
-		},
 		"entity-finding": {
 			"notice":  "whether the finding is only a notice",
 			"refusal": "whether the finding refused the run",
@@ -89,7 +85,7 @@ func fieldMeanings() map[string]map[string]string {
 			"slug": "the source's id", "kind": "what kind of source it is", "title": "its title", "locator": "where to find it", "attribution": "who to credit",
 		},
 		"entity-structure": {
-			"parts": "the parts the rules are grouped in", "parts[].slug": "a part's id", "parts[].name": "its name", "parts[].aliases": "its other ids",
+			"parts": "the parts the rules are grouped in", "parts[].slug": "a part's id", "parts[].name": "its name", "parts[].aliases": "other ids of it, which gragas does not read",
 			"parts[].owners": "who owns it", "parts[].concerns": "the concerns within it", "parts[].concerns[].slug": "a concern's id", "parts[].concerns[].name": "its name",
 			"kinds": "the kinds of code a rule can apply to", "kinds[].slug": "a kind's id", "kinds[].name": "its name", "kinds[].description": "what it covers",
 			"layers": "the layers parts are ordered in", "layers[].slug": "a layer's id", "layers[].name": "its name",

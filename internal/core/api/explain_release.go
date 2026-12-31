@@ -19,8 +19,15 @@ import (
 // ErrNotReady, as for a folder book (bookReady).
 func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.Book, error) {
 	book, err := rulebookAtLock(ctx, p, l, ask)
-	if err != nil || l.Own == "" {
+	if err != nil {
 		return book, err
+	}
+	book, err = project.Paired(l.PinPath, book, l.Pin.Same)
+	if err != nil {
+		return model.Book{}, projectNotReady(err)
+	}
+	if l.Own == "" {
+		return book, nil
 	}
 	own, err := ownRulesBook(ctx, p, l, ask.NamesFile, book)
 	if err != nil {
@@ -47,7 +54,7 @@ func releaseAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Proj
 	if err != nil {
 		return pinnedRelease{}, model.Book{}, err
 	}
-	book := got.book
+	book := got.book()
 	return got, book, bundleReady(book, l)
 }
 
@@ -105,7 +112,7 @@ const lockFingerprint = projectLockPath + ": fingerprint"
 // readPinned refuses.
 func lockedPin(l project.Loaded, say func(string) string) pinned {
 	return pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Records.Lock.ReleaseFingerprint(), commit: lockCommit(l, l.Records.Lock),
-		field: lockFingerprint, sum: l.Sum, say: say}
+		field: lockFingerprint, sum: l.Sum, say: say, marked: l.Pin.Private}
 }
 
 // copyNotReady is err, of reading the release l holds, as ErrNotReady.

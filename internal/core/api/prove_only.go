@@ -15,9 +15,8 @@ var ErrNotInBook = errors.New("names no rule and no part of the rulebook")
 
 // proveChosen is the rules a prove filter holds the run to, by id, or nil for
 // no filter: every rule. A word is a rule's id or one of its aliases, or a
-// part's slug or one of its aliases, which holds every rule whose id begins
-// with that part's slug or alias, since an id keeps the slug it was born
-// under (model.Part). A word that is neither is ErrNotInBook.
+// part's slug, which holds every rule whose id begins with it. A word that is
+// neither is ErrNotInBook.
 func proveChosen(book model.Book, only []string) (map[model.RuleID]bool, error) {
 	if len(only) == 0 {
 		return nil, nil
@@ -28,12 +27,11 @@ func proveChosen(book model.Book, only []string) (map[model.RuleID]bool, error) 
 			chosen[r] = true
 			continue
 		}
-		slugs, ok := partNamed(book.Structure, w)
-		if !ok {
+		if !hasPart(book.Structure, w) {
 			return nil, fmt.Errorf("%q %w", ShownWord(w), ErrNotInBook)
 		}
 		for _, r := range book.Rules {
-			if slices.Contains(slugs, r.ID.Part()) {
+			if r.ID.Part() == w {
 				chosen[r.ID] = true
 			}
 		}
@@ -51,17 +49,11 @@ func ruleNamed(rules []model.Rule, w string) (model.RuleID, bool) {
 	return "", false
 }
 
-// partNamed is the slug and the aliases of the part w is the slug or an alias
-// of.
-func partNamed(s model.Structure, w string) ([]string, bool) {
-	for _, l := range s.Layers {
-		for _, p := range l.Parts {
-			if p.Slug == w || slices.Contains(p.Aliases, w) {
-				return append([]string{p.Slug}, p.Aliases...), true
-			}
-		}
-	}
-	return nil, false
+// hasPart is whether w is the slug of a part.
+func hasPart(s model.Structure, w string) bool {
+	return slices.ContainsFunc(s.Layers, func(l model.Layer) bool {
+		return slices.ContainsFunc(l.Parts, func(p model.Part) bool { return p.Slug == w })
+	})
 }
 
 // bindsChosen is whether any rule chosen has a binding; chosen nil is every

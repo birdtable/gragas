@@ -115,11 +115,12 @@ func wholeNumbers(v any) any {
 //   - Scope and Exemptions: the target names scopes by id (rule_scopes,
 //     exemptions.scope_id), which the link context's views read; no rule holds
 //     paths, parts or kinds.
-//   - Aliases, Owner: the target has no table or column for them.
+//   - Aliases: in id order.
+//   - Owner: the target has no table or column for it.
 //   - Relations: kept by kind, each kind in id order, and none when empty.
 //   - Tags and Standing: the store's rows; the YAML has neither.
 func targetOf(r model.Rule, standing string, tags []model.RuleTag) model.Rule {
-	r.Aliases, r.Owner = nil, ""
+	r.Aliases, r.Owner = slices.Sorted(slices.Values(r.Aliases)), ""
 	if rel := r.Relations; rel != nil {
 		c := model.Relations{Relates: slices.Sorted(slices.Values(rel.Relates)), Conflicts: slices.Sorted(slices.Values(rel.Conflicts)),
 			Depends: slices.Sorted(slices.Values(rel.Depends)), Covers: slices.Sorted(slices.Values(rel.Covers))}
@@ -224,6 +225,21 @@ func TestARulesTagsAreTheStoresAndNeverItsId(t *testing.T) {
 				t.Errorf("%s has the field %s", typ.Name(), f.Name)
 			}
 		}
+	}
+}
+
+// TestLoadTablesReadsARulesOldIDs: a rule read from the tables has each id it
+// had before, and a row of rule_aliases for no rule is refused.
+// Risk: a release is read without them, and every line that names one is lost.
+func TestLoadTablesReadsARulesOldIDs(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Rules: []model.Rule{{ID: "a.b.2", Statement: "b", Aliases: []model.RuleID{"c.d.1", "a.b.1"}}}}
+	got, _, err := loadTables(t, map[string]string{"tags.jsonl": "{}\n"}, tablesOf(book, "in force", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []model.RuleID{"a.b.1", "c.d.1"}; len(got.Rules) != 1 || !slices.Equal(got.Rules[0].Aliases, want) {
+		t.Fatalf("rules %+v, want a.b.2 with the old ids %v", got.Rules, want)
 	}
 }
 
@@ -441,11 +457,16 @@ func identityRows() map[string]model.StoreRows {
 	return map[string]model.StoreRows{
 		rulebookQuery: {Columns: slices.Concat(rulebookColumns()), Rows: [][]any{{
 			"base", "base", "1.2.0", "de-CH", "0.9.0", "https://docs.example", nil, "house-style", "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT",
-			int64(40), int64(0), int64(2), int64(180), int64(8192), true, false, nil}}},
-		ownersQuery:         {Columns: []string{"owner_id", "checker_publishers"}, Rows: [][]any{{"ann", true}, {"bo", false}}},
-		baseQuery:           {Columns: []string{"other_rulebook", "version", "source", "fingerprint"}, Rows: [][]any{{"root", "2.0.0", "dir:../root", "sha256:aa"}}},
-		publishersQuery:     {Columns: []string{"publisher"}, Rows: [][]any{{"@oak"}}},
-		basesQuery:          {Columns: []string{"other_rulebook", "version", "fingerprint"}, Rows: [][]any{{"web", "1.0.0", "sha256:bb"}}},
+			int64(40), int64(0), int64(2), int64(180), int64(8192), true, false, nil, nil}}},
+		ownersQuery:      {Columns: []string{"owner_id", "checker_publishers"}, Rows: [][]any{{"ann", true}, {"bo", false}}},
+		baseQuery:        {Columns: []string{"other_rulebook", "version", "source", "fingerprint"}, Rows: [][]any{{"root", "2.0.0", "dir:../root", "sha256:aa"}}},
+		publishersQuery:  {Columns: []string{"publisher"}, Rows: [][]any{{"@oak"}}},
+		basesQuery:       {Columns: []string{"other_rulebook", "version", "fingerprint"}, Rows: [][]any{{"web", "1.0.0", "sha256:bb"}}},
+		baseLocksQuery:   {Columns: []string{"other_rulebook", "entry"}, Rows: [][]any{{"web", "web.a.1"}}},
+		baseRequireQuery: {Columns: []string{"other_rulebook", "field"}, Rows: [][]any{{"web", "owner"}}},
+		baseRulesQuery:   {Columns: []string{"other_rulebook", "rule_id"}, Rows: [][]any{{"web", "web.a.1"}, {"web", "web.a.2"}}},
+		baseAllowsQuery: {Columns: []string{"other_rulebook", "rule_id", "project", "reason", "until_day", "owner", "approved_by", "review_by"},
+			Rows: [][]any{{"web", "web.a.1", "billing", "r", "2027-03-01", "o", nil, nil}}},
 		testedToolsQuery:    {Columns: []string{"tool_id", "version"}, Rows: [][]any{{"lint", "1.0.0"}}},
 		testedPluginsQuery:  {Columns: []string{"name", "version"}, Rows: [][]any{{"go", "0.2.0"}}},
 		testedAdaptersQuery: {Columns: []string{"name", "version"}, Rows: [][]any{{"lint-adapter", "2.0.0"}}},
@@ -470,7 +491,9 @@ func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
 		Licences:    model.Licences{Rules: "CC-BY-4.0", CheckerCode: "Apache-2.0", Presets: "MIT"},
 		Owners:      []string{"ann", "bo"},
 		Base:        &model.Base{Name: "root", Version: "2.0.0", Source: "dir:../root", Fingerprint: "sha256:aa", Publishers: []string{"@oak"}},
-		Bases:       []model.Base{{Name: "web", Version: "1.0.0", Fingerprint: "sha256:bb"}},
+		Bases: []model.Base{{Name: "web", Version: "1.0.0", Fingerprint: "sha256:bb",
+			Lock: []string{"web.a.1"}, Require: []string{"owner"}, RequireRules: []string{"web.a.1", "web.a.2"},
+			Allow: []model.Allow{{Rule: "web.a.1", Project: "billing", Reason: "r", Until: "2027-03-01", Owner: "o"}}}},
 		Governance: model.Governance{Contribution: "open", CheckerPublishers: []string{"ann"}, CheckerProof: "tested",
 			CheckerSecondReviewer: true, TrialReleases: 2, ReviewDays: 180},
 		Tested: &model.Tested{MinEngine: "0.9.0", Tools: []model.Version{{Name: "lint", Version: "1.0.0"}},
@@ -505,6 +528,24 @@ func TestARulebookTableThatSaysItsPresetsAreNotInTheTreeIsReadSo(t *testing.T) {
 	}
 	if !got.Identity.NoGeneratedPresets() {
 		t.Error("presets_in_tree false was read as presets in the tree")
+	}
+}
+
+// TestARulebookTableThatSaysItIsPrivateIsReadSo: the private column is read as
+// said, and a cell left out is a public rulebook. Risk: a private rulebook in
+// tables is read as public and its texts are built.
+func TestARulebookTableThatSaysItIsPrivateIsReadSo(t *testing.T) {
+	t.Parallel()
+	for cell, want := range map[any]bool{true: true, false: false, nil: false} {
+		rows := tablesOf(model.Book{}, "", nil)
+		rows[rulebookQuery].Rows[0][slices.Index(rows[rulebookQuery].Columns, "private")] = cell
+		got, _, err := loadTables(t, map[string]string{"tags.jsonl": "{}\n"}, rows)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Identity.Private != want {
+			t.Errorf("the cell %v was read as private %t", cell, got.Identity.Private)
+		}
 	}
 }
 
@@ -816,7 +857,14 @@ func TestAnOldFormFileBesideTheTablesIsAFinding(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			got := findingsBeside(t, file)
-			want := []Finding{{File: "book/" + name, Msg: droppedByTheNextRelease}}
+			msg := droppedByTheNextRelease
+			if name == ExclusionsFile {
+				msg = skipNamed
+				if len(got) == 0 || !strings.Contains(got[0].Msg, RulebookFile) || strings.Contains(got[0].Msg, IdentityFile) {
+					t.Errorf("findings %+v name no file a line of skip stands in", got)
+				}
+			}
+			want := []Finding{{File: "book/" + name, Msg: msg}}
 			if !slices.Equal(got, want) {
 				t.Errorf("findings %+v, want %+v", got, want)
 			}

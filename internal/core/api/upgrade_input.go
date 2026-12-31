@@ -2,13 +2,13 @@ package coreapi
 
 import (
 	"context"
-	"github.com/birdtable/gragas/internal/port"
 	"maps"
 	"path"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // input is what the plan is made from: the release the lock holds and the
@@ -56,14 +56,18 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 	if err != nil {
 		return upgradeGot{}, err
 	}
+	if !to.pin.marked && to.whole.Unshown().Identity.Private {
+		holdChangeWords(log)
+	}
 	install, err := r.upgradeInstall(ctx, from, to, t.version)
 	if err != nil {
 		return upgradeGot{}, err
 	}
+	from, to = from.paired(r.l.Pin.Same), to.paired(r.l.Pin.Same)
 	in := project.UpgradeInput{
 		Rulebook: r.l.Pin.Rulebook, From: r.lock.ReleaseVersion(), To: t.version,
-		Old: from.book.Rules, New: to.book.Rules,
-		OldScopes: unitScopes(ctx, r.p, r.l, r.ask, from.book), NewScopes: unitScopes(ctx, r.p, r.l, r.ask, to.book),
+		Old: from.book().Rules, New: to.book().Rules,
+		OldScopes: unitScopes(ctx, r.p, r.l, r.ask, from.book()), NewScopes: unitScopes(ctx, r.p, r.l, r.ask, to.book()),
 		OldCode: code.ask.Was, NewCode: code.ask.Code, Changelog: log,
 		Withdrawn: "release " + t.version + " is not withdrawn, as the source's list says now",
 		Chosen:    t.how.String(), ChosenSaid: t.how.said, Newer: newer, Say: r.say, NoLogin: sayNoLogin,
@@ -74,7 +78,7 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 		Fingerprint: to.held.Hash,
 		Behind:      vouched(to.held, r.l.Pin.Rulebook, t.version, to.held.Hash) + buildSaid(builds, to.held, r.l.Pin.Rulebook, t.version),
 	}
-	in.OtherTools = otherTools(from.book, to.book, in.OldScopes, in.NewScopes)
+	in.OtherTools = otherTools(from.book(), to.book(), in.OldScopes, in.NewScopes)
 	if r.l.Pin.Version != t.version {
 		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version}
 	}
@@ -96,13 +100,15 @@ func (r upgradeRead) joinedGot(ctx context.Context, got upgradeGot) (upgradeGot,
 	if err != nil {
 		return upgradeGot{}, err
 	}
+	// a pair may join the rules of two rulebooks
+	from, to = from.paired(r.l.Pin.Same), to.paired(r.l.Pin.Same)
 	got.from, got.to = from, to
 	in := &got.in
-	in.Old, in.New = from.book.Rules, to.book.Rules
-	in.OldScopes, in.NewScopes = unitScopes(ctx, r.p, s.whole, r.ask, from.book), unitScopes(ctx, r.p, s.whole, r.ask, to.book)
-	in.OtherTools = otherTools(from.book, to.book, in.OldScopes, in.NewScopes)
-	in.Changelog = writtenChangelog(in.Changelog, moved, to.book.Rules)
-	follow := project.FollowUpgrade(moved, in.New)
+	in.Old, in.New = from.book().Rules, to.book().Rules
+	in.OldScopes, in.NewScopes = unitScopes(ctx, r.p, s.whole, r.ask, from.book()), unitScopes(ctx, r.p, s.whole, r.ask, to.book())
+	in.OtherTools = otherTools(from.book(), to.book(), in.OldScopes, in.NewScopes)
+	in.Changelog = writtenChangelog(in.Changelog, moved, to.book().Rules)
+	follow := project.FollowUpgrade(moved, in.Old, in.New, sameAcross(from, to))
 	in.Several = slices.Concat([]string{"only the rulebook " + moved + " moves: every other rulebook of " + s.whole.PinPath + " keeps its release"},
 		project.Sharing(in.Old, in.New, follow), project.Reassigned(in.Old, in.New, follow, moved))
 	return got, nil

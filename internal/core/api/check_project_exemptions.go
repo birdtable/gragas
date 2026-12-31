@@ -36,6 +36,9 @@ func exemptionFindings(repo fs.FS, b model.Book, today string, mask func(string)
 	for _, r := range b.Rules {
 		if r.Status == model.Active {
 			active[string(r.ID)] = true
+			for _, old := range r.Aliases {
+				active[string(old)] = true
+			}
 		}
 	}
 	out := oldExemptions(repo)

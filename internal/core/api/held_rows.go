@@ -24,7 +24,8 @@ func ViewStanding(ctx context.Context, p port.Ports, files []model.StoreFile, bo
 	if files == nil {
 		rb, err = p.Store.Load(ctx, loadedTables(), nil, nil, []model.StoreFile{})
 	} else {
-		rb, err = loadTables(ctx, p.Store, files)
+		// the files are a book's that has loaded, so its keys have been judged
+		rb, err = loadOwnTables(ctx, p.Store, files)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("load the rulebook for its standing: %w", err)

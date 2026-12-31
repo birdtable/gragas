@@ -8,9 +8,6 @@ package model
 type Correction string
 
 const (
-	// CorrectRenumber gives the later of two rules that took one id the next
-	// number its concern never held (rule renumber).
-	CorrectRenumber Correction = "renumber"
 	// CorrectCite cites a source the book holds (rule edit --cite).
 	CorrectCite Correction = "cite"
 	// CorrectConfirm moves an overdue review-by on (rule confirm).
@@ -23,8 +20,6 @@ const (
 // field of one rule are one too many.
 func (c Correction) Field() string {
 	switch c {
-	case CorrectRenumber:
-		return "id"
 	case CorrectCite:
 		return "sources"
 	case CorrectConfirm:

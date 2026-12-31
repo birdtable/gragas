@@ -48,7 +48,9 @@ type initList struct {
 }
 
 // readingList is f with the withdrawn list of its source read, as fetch reads
-// it. A list fetch refuses is refused here. A release the list withdraws is
+// it. A list fetch refuses is refused here. The reason of a withdrawal is
+// a text of a private rulebook (id), and init writes no pin that says private,
+// so it is held. A release the list withdraws is
 // refused where init chooses it, as upgrade refuses a target, and warned of
 // where a pin names it already, as check warns. A list not read leaves a
 // warning that says why. An archive, named by the release's identity (of) or
@@ -60,7 +62,7 @@ type initList struct {
 // refused and what was written stays. A state file git tracks is not this
 // machine's, so it holds the list to nothing, as in check. Where git cannot be
 // asked, the file may be this machine's, and the list is held to it.
-func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.Root, of model.IdentityKind) (ProjectInit, error) {
+func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.Root, id model.RulebookIdentity) (ProjectInit, error) {
 	held, present, err := heldState(p.Tree, root, projectStatePath)
 	if newer, ok := errors.AsType[*project.NewerFile](err); ok {
 		return f, &apply.NotReadyError{
@@ -115,7 +117,7 @@ func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.R
 		f.list.rows = append(f.list.rows, w.NotChecked)
 	}
 	switch {
-	case of == model.KindArchived:
+	case id.Kind == model.KindArchived:
 		f.list.rows = append(f.list.rows, archivedRelease(book))
 	case kept.archived != nil:
 		archive := *kept.archived
@@ -127,6 +129,9 @@ func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.R
 	case f.kept || f.moved != nil:
 		f.list.rows = append(f.list.rows, withdrawnWarning(f.Version, asOf))
 	default:
+		if id.Private {
+			w.Release.Reason = model.HeldText
+		}
 		return f, &apply.RefusedError{Reason: withdrawnTarget(f.Version, w.Release.Date, "given on the command", memberSaid(names, w.Release.Reason)), Hint: "name another release with --version", Advice: true}
 	}
 	return f, nil

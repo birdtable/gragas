@@ -23,6 +23,8 @@ type baseRules struct {
 	list NameList
 	// names is what the words of the project's own checks are said through.
 	names *format.Names
+	// files judges the names the merge base's pin holds.
+	files port.FileNames
 }
 
 // inForce is whether a set of the rule id is held here.

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"differences\":[{\"rulebook\":\"b\",\"rule\":\"a.b.1\",\"kind\":\"value\",\"was\":1,\"is\":2}]}")

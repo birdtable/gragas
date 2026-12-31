@@ -31,7 +31,7 @@ func (w *upgradeWrite) heldRules(ctx context.Context, own ownSettings, from, to 
 		if r.several == nil {
 			return nil, nil
 		}
-		kept := project.KeptWaits(r.lock.Waits, from.book.Rules, in.book.Rules, r.several.left(), to.pin.rulebook)
+		kept := project.KeptWaits(r.lock.Waits, from.book().Rules, in.book.Rules, r.several.left(), to.pin.rulebook)
 		return refilled(kept, in.book, in.pinned), nil
 	}
 	if to.pin.version == r.lock.ReleaseVersion() || own.release != nil && len(own.release.open) > 0 {
@@ -39,16 +39,19 @@ func (w *upgradeWrite) heldRules(ctx context.Context, own ownSettings, from, to 
 	}
 	// what was in force under an answer of the pin stays in force: the old
 	// release is settled by the pin it was held under
-	if from.book, _, _, err = booksAgree(ctx, port.Ports{Plugins: own.plugins}, r.l, w.by.On, from.book); err != nil {
+	then := r.l
+	then.Pin.Same = nil
+	base, _, _, err := booksAgree(ctx, port.Ports{Plugins: own.plugins}, then, w.by.On, project.PairedWhere(from.book(), r.l.Pin.Same))
+	if err != nil {
 		return nil, own.unopened(fmt.Errorf("the release the lock holds: %w", err))
 	}
 	first := r.lock.First().Release
-	old, is := ofBook(from.book.Rules, first), ofBook(in.book.Rules, first)
-	renamed := project.IDsAfter(old, is)
+	old, is := ofBook(from.book().Rules, first), ofBook(in.book.Rules, first)
+	renamed := project.IDsAfter(old, is, sameAcross(from, to))
 	// a place the pin names that the old release does not declare filled
 	// nothing there
 	pinned := r.l.Pin.Places
-	if _, unfit := newPlaceFill(from.book, pinned); unfit != nil {
+	if _, unfit := newPlaceFill(base, pinned); unfit != nil {
 		pinned = nil
 	}
 	read := settingsRead{plugins: own.plugins, root: own.at, tools: files.tools(), targets: files.targets,
@@ -56,12 +59,12 @@ func (w *upgradeWrite) heldRules(ctx context.Context, own ownSettings, from, to 
 	// what a line of take names is by the release's own tags, so each release
 	// leaves out its own
 	lines := r.l.WithPackages(in.packages).Pin
-	read.leftOut = pinLeftOut(from.book, r.l.Folder, project.TakeOf(lines, from.book.Rules), lines.Skips, w.by.On)
+	read.leftOut = pinLeftOut(base, r.l.Folder, project.TakeOf(lines, base.Rules), lines.Skips, w.by.On)
 	// an own rule belongs to no version, so it never waits and no row holds
 	// what one says: both releases are read without them
 	in.book.Rules = releaseRules(in.book.Rules)
-	was, err := read.of(ctx, projectBooked{book: from.book, pinned: pinned, units: in.units,
-		parted: partedBy(from.book, r.l.Folder, project.TakeOf(lines, from.book.Rules), lines.Skips, w.by.On)})
+	was, err := read.of(ctx, projectBooked{book: base, pinned: pinned, units: in.units,
+		parted: partedBy(base, r.l.Folder, project.TakeOf(lines, base.Rules), lines.Skips, w.by.On)})
 	if err != nil {
 		return nil, own.unopened(fmt.Errorf("the release the lock holds: %w", err))
 	}

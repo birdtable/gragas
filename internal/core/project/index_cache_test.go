@@ -157,10 +157,10 @@ func (c *cacheWorld) build(n *int) func() (project.Index, error) {
 			return project.Index{}, err
 		}
 		idx := project.Index{Rows: []project.IndexRow{{ID: "go.errors.1", Aliases: []string{"E1"}, Entries: []string{"vet"}, Statement: "wrap", Standing: "in force", Scope: []string{"**/*.go"}}}}
-		// an excluded entry, its overlay and decision named by the book this
+		// an entry, its layer and decision named by the book this
 		// index is built for: a copy kept under another book would name a stale one.
-		idx.Preset = []project.IndexBinding{{Rule: "go.errors.1", Tool: "vet", Target: "config", Key: "k", Value: true, Excluded: true,
-			Overlay: "overlay-" + c.l.Sum.Fingerprint, Dropped: "decision-" + c.l.Sum.Fingerprint}}
+		idx.Preset = []project.IndexBinding{{Rule: "go.errors.1", Tool: "vet", Target: "config", Key: "k", Value: true,
+			Layer: "layer-" + c.l.Sum.Fingerprint, Decision: "decision-" + c.l.Sum.Fingerprint}}
 		for _, m := range []string{"a/.gragas/manifest.json", "b/.gragas/manifest.json"} {
 			data, err := c.tree.Read(c.l.Root, m)
 			if err != nil {
@@ -252,7 +252,7 @@ func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 				version = fmt.Sprintf("1.0.%d", step+1)
 			case 3:
 				c.l.Sum.Fingerprint = fmt.Sprintf("t2:%064x", seed*10+uint64(step)+1)
-			case 4: // the exclusions file changed: it is inside the book's content hash
+			case 4: // another file of the book changed: it is inside its content hash
 				c.l.Sum.Fingerprint = fmt.Sprintf("t2:%064x", seed*10+uint64(step)+500_000)
 			default:
 				changed = false
@@ -265,8 +265,8 @@ func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 			if warm == changed || (builds > before) != changed {
 				t.Fatalf("seed %d step %d: changed %v, warm %v, builds %d -> %d", seed, step, changed, warm, before, builds)
 			}
-			if len(idx.Preset) != 1 || idx.Preset[0].Overlay != "overlay-"+c.l.Sum.Fingerprint || idx.Preset[0].Dropped != "decision-"+c.l.Sum.Fingerprint {
-				t.Fatalf("seed %d step %d: the exclusion served is %+v, not the current book's", seed, step, idx.Preset)
+			if len(idx.Preset) != 1 || idx.Preset[0].Layer != "layer-"+c.l.Sum.Fingerprint || idx.Preset[0].Decision != "decision-"+c.l.Sum.Fingerprint {
+				t.Fatalf("seed %d step %d: the entry served is %+v, not the current book's", seed, step, idx.Preset)
 			}
 		}
 	}
@@ -434,5 +434,23 @@ func TestAFolderBookIsBuiltOnEachNeedAndNeverKept(t *testing.T) {
 	}
 	if builds != 2 || len(c.store.files) != 0 {
 		t.Errorf("a folder book: %d builds, kept %d files; want 2 builds and none kept", builds, len(c.store.files))
+	}
+}
+
+// TestAnIndexOfAPrivatePinIsNotKeptForAnother: the key of a pin that says
+// private differs from the key of one that does not, in either order.
+//
+// Risk: a kept index serves a private rulebook's texts to a project not marked
+// private, or holds them back from a marked one. Planted: the key of the release
+// alone.
+func TestAnIndexOfAPrivatePinIsNotKeptForAnother(t *testing.T) {
+	t.Parallel()
+	l := project.Loaded{}
+	l.Pin.Version, l.Sum.Fingerprint = "1.0.0", "t2:abc"
+	plain, _ := project.BookKey(l)
+	l.Pin.Private = true
+	marked, ok := project.BookKey(l)
+	if !ok || marked == plain {
+		t.Errorf("keys %q and %q, want them to differ", plain, marked)
 	}
 }

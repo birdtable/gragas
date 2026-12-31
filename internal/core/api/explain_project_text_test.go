@@ -1,7 +1,6 @@
 package coreapi
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -26,31 +25,6 @@ func TestAnUnmappedEntryNamesItsTool(t *testing.T) {
 	want := "unmapped: no rule explains this entry (golangci-lint)"
 	if got.Text != want || len(got.Rules) != 0 || got.Page != "" || got.Explorer != "" {
 		t.Errorf("text %q, rules %v, links %q %q; want %q with none", got.Text, got.Rules, got.Page, got.Explorer, want)
-	}
-}
-
-func TestAnExcludedRuleNamesItsOverlayAndDecision(t *testing.T) {
-	t.Parallel()
-	b := indexEntry("go.errors.1", "linters.errcheck")
-	b.Excluded, b.Overlay, b.Dropped = true, "acme", "dec-7"
-	got := readOfPreset("", "", b).observed("golangci-lint", model.TargetType("config"), model.Observation{Key: "linters.errcheck", Word: model.ObservedExcluded})
-	for _, want := range []string{"excluded", "go.errors.1", "acme", "dec-7"} {
-		if !strings.Contains(got.Text, want) {
-			t.Errorf("the text %q does not say %q", got.Text, want)
-		}
-	}
-	if len(got.Rules) != 1 || got.Rules[0] != "go.errors.1" {
-		t.Errorf("rules %v, want the dropped rule", got.Rules)
-	}
-}
-
-func TestAnExcludedRuleHeldByTheConfigIsUnmappedAndSaysWhy(t *testing.T) {
-	t.Parallel()
-	b := indexEntry("go.errors.1", "linters.errcheck")
-	b.Excluded, b.Overlay, b.Dropped = true, "acme", "dec-7"
-	got := readOfPreset("", "", b).observed("golangci-lint", model.TargetType("config"), model.Observation{Key: "linters.errcheck", Word: model.ObservedUnmapped})
-	if !strings.HasPrefix(got.Text, "unmapped: no rule explains this entry (golangci-lint); ") || !strings.Contains(got.Text, "acme") || !strings.Contains(got.Text, "dec-7") {
-		t.Errorf("text %q does not name the tool, the overlay and the decision", got.Text)
 	}
 }
 

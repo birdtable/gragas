@@ -1,4 +1,4 @@
 kind: Changed
 body: >-
-  `.gragas/lock.json` has one form, format 5, which lists the release it holds under `rulebooks`. A lock of an older form is refused: take it away and run `gragas init`, which makes it from the release the pin names. The rules that waited to be raised are then in force, and the list of the files written through a plugin starts empty: where it named files, note each plugin it named before you take the lock away, and run `gragas init --agents` with it too.
+  `.gragas/lock.json` lists under `rulebooks` the release of each rulebook a project follows.
 time: 2026-12-31T01:30:00Z

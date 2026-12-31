@@ -38,7 +38,10 @@ type listing struct {
 	shipped []link.Shipped
 	held    []model.Held
 	grid    model.Grid
-	behind  map[model.BindingRef]proof.Behind
+	// rep and cells are the book as loaded and the grid's cells as recorded.
+	rep    BookReport
+	cells  []model.Cell
+	behind map[model.BindingRef]proof.Behind
 }
 
 // rulebookHere reads the rulebook at root for a read-only listing. With
@@ -58,12 +61,13 @@ func rulebookHere(ctx context.Context, p port.Ports, root model.Root, readGrid b
 	if n := len(in.rep.Findings); n > 0 {
 		return listing{}, &FindingsError{Count: n}
 	}
-	l := listing{book: in.rep.Book, dir: in.rep.Dir, grid: model.Grid{}}
+	l := listing{book: in.rep.Book, dir: in.rep.Dir, grid: model.Grid{}, rep: in.rep}
 	if readGrid {
 		g, err := proof.Read(p.Tree, root, l.dir, gridDecoder(p, contracts))
 		if err != nil {
 			return listing{}, fmt.Errorf("read the proof grid: %w", err)
 		}
+		l.cells = g.Cells
 		cells, err := shownCells(ctx, p, root, in.rep, g.Cells)
 		if err != nil {
 			return listing{}, err
@@ -119,6 +123,9 @@ type ExplainAsk struct {
 	Contracts port.Schema
 	// Say is the run's SayBeforeCut, as ProveAsk's.
 	Say func(string) string
+	// Releases read a base's release, and NamesFile the names it may not show.
+	Releases  Releases
+	NamesFile string
 }
 
 // ExplainRule is what the rulebook at root says of the rule asked for, by id
@@ -132,15 +139,22 @@ func ExplainRule(ctx context.Context, p port.Ports, root model.Root, asked strin
 	if err := ctx.Err(); err != nil {
 		return model.Explained{}, err
 	}
-	l, err := rulebookHere(ctx, p, root, true, ask.Contracts, ask.Say)
+	l, err := basedHere(ctx, p, root, ask)
 	if err != nil {
 		return model.Explained{}, err
 	}
 	out, ok := link.ExplainRule(l.book, l.grid, l.held, l.shipped, asked)
 	if !ok {
+		if line := l.leftOut(asked); line != "" {
+			return model.Explained{Asked: sayNoLogin(asked), Rules: []model.ExplainedRule{}, LeftOut: []string{line}}, nil
+		}
 		return model.Explained{}, &UnknownRule{Asked: asked}
 	}
-	return explainedSaid(withDemotions(l.book, withCells(l, out), ask.Words)), nil
+	out, err = l.withBase(withCells(l.listing, out))
+	if err != nil {
+		return model.Explained{}, err
+	}
+	return explainedSaid(withDemotions(l.book, out, ask.Words)), nil
 }
 
 // IsRuleID says s has the form of a rule id or alias, part.concern.number. A
@@ -157,7 +171,7 @@ func ExplainRules(ctx context.Context, p port.Ports, root model.Root, asked []st
 	if err := ctx.Err(); err != nil {
 		return model.Explained{}, err
 	}
-	l, err := rulebookHere(ctx, p, root, true, ask.Contracts, ask.Say)
+	l, err := basedHere(ctx, p, root, ask)
 	if err != nil {
 		return model.Explained{}, err
 	}
@@ -165,13 +179,21 @@ func ExplainRules(ctx context.Context, p port.Ports, root model.Root, asked []st
 	for _, a := range asked {
 		one, ok := link.ExplainRule(l.book, l.grid, l.held, l.shipped, a)
 		if !ok {
+			if line := l.leftOut(a); line != "" {
+				out.LeftOut = append(out.LeftOut, line)
+				continue
+			}
 			return model.Explained{}, &UnknownRule{Asked: a}
 		}
 		r := one.Rules[0]
 		r.Asked = a
 		out.Rules = append(out.Rules, r)
 	}
-	return explainedSaid(withDemotions(l.book, withCells(l, out), ask.Words)), nil
+	out, err = l.withBase(withCells(l.listing, out))
+	if err != nil {
+		return model.Explained{}, err
+	}
+	return explainedSaid(withDemotions(l.book, out, ask.Words)), nil
 }
 
 // ExplainEntry is the rules of the rulebook at root that hold the entry key of
@@ -183,11 +205,15 @@ func ExplainEntry(ctx context.Context, p port.Ports, root model.Root, tool, key 
 	if err := ctx.Err(); err != nil {
 		return model.Explained{}, err
 	}
-	l, err := rulebookHere(ctx, p, root, true, ask.Contracts, ask.Say)
+	l, err := basedHere(ctx, p, root, ask)
 	if err != nil {
 		return model.Explained{}, err
 	}
-	return explainedSaid(withDemotions(l.book, withCells(l, link.ExplainEntry(l.book, l.grid, l.held, l.shipped, tool, key)), ask.Words)), nil
+	out, err := l.withBase(withCells(l.listing, link.ExplainEntry(l.book, l.grid, l.held, l.shipped, tool, key)))
+	if err != nil {
+		return model.Explained{}, err
+	}
+	return explainedSaid(withDemotions(l.book, out, ask.Words)), nil
 }
 
 // withCells gives each binding of e the grid's cells of it and the tested

@@ -14,6 +14,8 @@ import (
 
 // tierInput is what the tier contract is judged from.
 type tierInput struct {
+	// rules are the release's, whose former numbers a row may name
+	rules   []model.Rule
 	repo    fs.FS
 	ask     ProjectAsk
 	words   project.Words
@@ -51,7 +53,7 @@ func (in tierInput) judge() tierJudged {
 	}
 	read := audit.TierInput{
 		Repo: in.repo, Sources: in.sources, Tiers: in.ask.Tiers.table, SystemsFile: SystemsFile,
-		Systems: declaredSystems(in.repo), Exempt: liveRowsAt(in.repo, in.date), CI: ciRuns(in.words, in.repo, in.names, in.atBase),
+		Systems: declaredSystems(in.repo), Exempt: underFormer(liveRowsAt(in.repo, in.date), in.rules), CI: ciRuns(in.words, in.repo, in.names, in.atBase),
 		PushHook: pushHook(in.repo, in.names), Say: sayBy(in.names),
 	}
 	if in.tracked != nil {

@@ -81,6 +81,7 @@ func ownExamples(worded map[model.RuleID]model.PinChange) map[model.RuleID]model
 // examples cannot stand keeps the release's. The project's paths and code are
 // said as said has its words said.
 func (said AgentSaid) withOwnPairs(ctx context.Context, of ownOf, where examplesOf, book model.Book, day string, inner pairsFunc) (pairsFunc, error) {
+	inner = shownPairs(book.Rules, inner)
 	worded, err := wordedBy(of.l.PinPath, of.l.Pin, book, day)
 	if err != nil {
 		return nil, err
@@ -105,6 +106,17 @@ func (said AgentSaid) withOwnPairs(ctx context.Context, of ownOf, where examples
 		}
 		return inner(id, n)
 	}, nil
+}
+
+// shownPairs is inner with no pair of a rule of rules whose texts are held:
+// a pair is read from the release's files, which no shown book covers.
+func shownPairs(rules []model.Rule, inner pairsFunc) pairsFunc {
+	return func(id model.RuleID, n int) (*model.RulePair, error) {
+		if slices.ContainsFunc(rules, func(r model.Rule) bool { return r.ID == id && r.Held }) {
+			return nil, nil
+		}
+		return inner(id, n)
+	}
 }
 
 // ownExampleChecks adds to out a finding for each line of l's change whose
