@@ -359,7 +359,7 @@ func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck 
 		golden++
 		differ = differ || keysDiffer(req)
 		runs := recordedRuns(b, req.ToolVersion)
-		if len(runs) == 0 {
+		if !slices.ContainsFunc(runs, hasHave) {
 			return skipped(23, fmt.Sprintf("no entries case for tool version %s holds a recorded run (have) to read %s back with", req.ToolVersion, c.name))
 		}
 		if why := got.golden(ctx, c.name, req, r, runs); why != "" {
@@ -397,7 +397,7 @@ func (t *tally) golden(ctx context.Context, name string, req *plugin.BuildReques
 // runs stands for. It returns why C23 cannot run, or "".
 func (t *tally) packages(ctx context.Context, name string, req *plugin.BuildRequest, r plugin.BuildResponse, runs []recording) string {
 	for _, pkg := range req.Packages {
-		rec, ok := recordedFor(runs, builtFor(r, pkg.Folder))
+		rec, ok := recordedFor(ctx, t.plugin, req.ToolVersion, targetsOf(pkg), runs, builtFor(r, pkg.Folder))
 		if !ok {
 			t.passed = append(t.passed, notCompared(name, pkg.Folder, req.ToolVersion))
 			continue
@@ -511,11 +511,7 @@ func readPlace(have []plugin.Result) (round, step int, ok bool) {
 // config. The declarative SDK reads its rule files from
 // the read and from nowhere else. A plan that asks for no read, or fails, gets no read.
 func (rec recording) split(ctx context.Context, p Caller, version string, t plugin.Target, built []plugin.BuiltFile) ([]plugin.Config, []plugin.Result) {
-	all := make([]plugin.Config, 0, len(built))
-	for _, f := range built {
-		tx := f.Text
-		all = append(all, plugin.Config{Path: f.Path, Data: &plugin.Bytes{Text: &tx}})
-	}
+	all := configOf(built)
 	if !rec.reads {
 		return all, rec.have
 	}
@@ -536,6 +532,16 @@ func (rec recording) split(ctx context.Context, p Caller, version string, t plug
 	// A file the read took is left out of the config, as the engine leaves it out (rounds.go unread).
 	all = slices.DeleteFunc(all, func(c plugin.Config) bool { return read[c.Path] })
 	return all, append(slices.Clone(rec.have), plugin.Result{Round: round, Step: step, Kind: plugin.KindRead, Files: files})
+}
+
+// configOf is the built files as a config.
+func configOf(built []plugin.BuiltFile) []plugin.Config {
+	all := make([]plugin.Config, 0, len(built))
+	for _, f := range built {
+		tx := f.Text
+		all = append(all, plugin.Config{Path: f.Path, Data: &plugin.Bytes{Text: &tx}})
+	}
+	return all
 }
 
 // globs is the read globs the plugin's plan asks for target t, in the round the

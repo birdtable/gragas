@@ -1,0 +1,6 @@
+kind: Fixed
+body: >-
+    `gragas plugin test` compares a package again where a plugin reads files and
+    no print: a saved `entries` case with an empty `have` over the package's
+    files stands for it, where the plugin's plan for a config asks no step.
+time: 2026-12-31T19:55:00Z
