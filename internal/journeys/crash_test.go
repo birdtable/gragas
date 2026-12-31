@@ -186,13 +186,10 @@ func TestTheCrashPartsTakeEveryPointOnce(t *testing.T) {
 	}
 }
 
-// TestWithNoSettingNoCrashTestDraws holds what a full run kills, with no
-// kill: no setting gives no seed, and then the plan's points, a command's and
-// a roll-back's stops are the same on each call and cover each stage; one seed
-// gives the same ones twice; and the night's count takes every boundary.
-// Risk: a full run red on a draw it has nothing to do with, or a night that
-// tries less than all.
-func TestWithNoSettingNoCrashTestDraws(t *testing.T) {
+// TestTheCrashSettingsDrawOnlyWhenASeedOrACountIsSet holds what the two
+// settings give: no draw with neither, and a red for a text that is neither a
+// seed nor a count. Risk: a run that draws when nobody asked it to.
+func TestTheCrashSettingsDrawOnlyWhenASeedOrACountIsSet(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		seed, count string
@@ -216,6 +213,16 @@ func TestWithNoSettingNoCrashTestDraws(t *testing.T) {
 			t.Errorf("seed %q and count %q are taken", bad[0], bad[1])
 		}
 	}
+}
+
+// TestWithNoSettingNoCrashTestDraws holds what a full run kills, with no
+// kill: with seed 0 the plan's points, a command's and a roll-back's stops are
+// the same on each call and cover each stage; one seed gives the same ones
+// twice; and the night's count takes every boundary.
+// Risk: a full run red on a draw it has nothing to do with, or a night that
+// tries less than all.
+func TestWithNoSettingNoCrashTestDraws(t *testing.T) {
+	t.Parallel()
 	small := boundaryMap(t, smallFiles)[smallFiles]
 	for _, s := range stages() {
 		if !slices.Contains(small, s) {
