@@ -33,7 +33,7 @@ func TestCheckReadsATscBaseInAPackageBeside(t *testing.T) {
 
 // tscBaseBesideIsRead runs that project over a book that install has given a
 // tsc plugin and a rule bound to it.
-func tscBaseBesideIsRead(t *testing.T, install func(t *testing.T, s builtSource)) {
+func tscBaseBesideIsRead(t *testing.T, install func(t *testing.T, s builtSource), then ...func(t *testing.T, dir string, env map[string]string)) {
 	t.Helper()
 	dir, env := builtProject(t, install)
 	// the plugin's program is run by the node that task tools placed
@@ -72,6 +72,10 @@ func tscBaseBesideIsRead(t *testing.T, install func(t *testing.T, s builtSource)
 			commitAll(t, dir, env)
 			ends(t, "check", run(t, dir, env, "check"), row.code, row.says...)
 		})
+	}
+	// each runs over the project as the last row left it, with the base loosened
+	for _, f := range then {
+		f(t, dir, env)
 	}
 }
 
