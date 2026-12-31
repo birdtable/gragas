@@ -9,7 +9,8 @@ fi
 set -euo pipefail
 : "${RELEASE_COMMIT:?}" "${MODULE:?}"
 
-export GOTOOLCHAIN="go$(awk '$1 == "go" {print $2}' go.mod)"
+go_pin=go$(awk '$1 == "go" {print $2}' go.mod)
+export GOTOOLCHAIN="$go_pin"
 out=$PWD/.entries-bound
 work=$(mktemp -d "${RUNNER_TEMP:?}/bound.XXXXXX")
 mkdir -p "$out/module"
