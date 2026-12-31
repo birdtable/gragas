@@ -179,6 +179,9 @@ func waitEnd(t *testing.T, p *uitest.Pty, pageOf func(screen string) string) int
 	defer ended.Stop()
 	select {
 	case code := <-exited:
+		if code < 0 {
+			t.Fatalf("gragas was ended by a signal or by the test's context; the screen:\n%s", pageOf(p.Screen()))
+		}
 		return code
 	case <-ended.C:
 		p.Close()
