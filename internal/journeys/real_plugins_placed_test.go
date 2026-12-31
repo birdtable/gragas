@@ -18,37 +18,37 @@ import (
 
 // placedBook is a small book that binds one must rule to each of four linters.
 func placedBook() map[string]string {
-	rule := func(n, files, tool, entry, more string) string {
+	rule := func(n, files, tool, entry, value, options string) string {
 		return `{"id":"go.errors.` + n + `","statement":"Hold the key.","strength":"must","status":"active","origin":"authored",` +
 			`"files":["` + files + `"],"tags":["go","go.errors","lang"],"sources":[{"ref":"effective-go","backs":"statement"}],` +
-			`"bindings":[{"tool":"` + tool + `","target":"source","entry":"` + entry + `","severity":"error","rung":0,"run_point":"push"` + more + `}]}` + "\n"
+			`"bindings":[{"tool":"` + tool + `","target":"source","entry":"` + entry + `"` + value + `,"severity":"error","rung":0,"run_point":"push"` + options + `}]}` + "\n"
 	}
 	tool := func(name string) string {
 		return `{"description":"` + name + `","hand_written_presets":false,"parts":[],"tool_id":"` + name + `"}` + "\n"
 	}
 	return map[string]string{
-		"rulebook/rulebook.json": `{"contract":3,"name":"example","version":"1.0.0","kind":"base","language":"en","min_engine":"0.1.0",` +
+		"rulebook.json": `{"contract":3,"name":"example","version":"1.0.0","kind":"base","language":"en","min_engine":"0.1.0",` +
 			`"licence_rules":"CC-BY-4.0","licence_presets":"CC-BY-4.0","contribution":"open","decision_required":false,"trial_releases":1,` +
 			`"review_days":30,"statement_words":0,"reasoning_words":0,"checker_second_reviewer":true,"checker_proof":"sandboxed",` +
 			`"presets_in_tree":false,"rule_file_dimensions":["layer","part","concern"],"owners":[{"checker_publishers":false,"owner_id":"team-a"}],` +
 			`"layers":[{"key":"lang","name":"Language","parts":[{"key":"go","name":"Go","concerns":[{"key":"errors","name":"Errors"}]}]}]}` + "\n",
-		"rulebook/dimensions.jsonl": `{"description":"Layer","dimension_id":"layer","when_missing":"nothing"}
+		"dimensions.jsonl": `{"description":"Layer","dimension_id":"layer","when_missing":"nothing"}
 {"description":"Part","dimension_id":"part","when_missing":"nothing"}
 {"description":"Concern","dimension_id":"concern","when_missing":"nothing"}
 `,
-		"rulebook/tag_relations.jsonl": `{"related_tag_id":"lang","relation":"implies","tag_id":"go"}
+		"tag_relations.jsonl": `{"related_tag_id":"lang","relation":"implies","tag_id":"go"}
 {"related_tag_id":"go","relation":"implies","tag_id":"go.errors"}
 `,
-		"rulebook/tags.jsonl": `{"description":"Language","dimension_id":"layer","position":1,"tag_id":"lang"}
+		"tags.jsonl": `{"description":"Language","dimension_id":"layer","position":1,"tag_id":"lang"}
 {"description":"Go","dimension_id":"part","position":1,"tag_id":"go"}
 {"description":"Errors","dimension_id":"concern","position":1,"tag_id":"go.errors"}
 `,
-		"rulebook/sources.jsonl": `{"kind":"guide","locator":"url:https://go.dev/doc/effective_go","source_id":"effective-go","title":"Effective Go","verified":"2026-11-01"}` + "\n",
-		"rulebook/tools.jsonl":   tool("ast-grep") + tool("golangci-lint") + tool("markdownlint-cli2") + tool("tsc"),
-		"rulebook/lang/go/rules/errors.jsonl": rule("1", "**/*.go", "golangci-lint", "errcheck", "") +
-			rule("2", "**/*.ts", "tsc", "strict", "") +
-			rule("3", "**/*.ts", "ast-grep", "no-console", `,"value":{"language":"typescript","rule":{"pattern":"console.log($A)"}}`) +
-			rule("4", "**/*.md", "markdownlint-cli2", "MD040", ""),
+		"sources.jsonl": `{"kind":"guide","locator":"url:https://go.dev/doc/effective_go","source_id":"effective-go","title":"Effective Go","verified":"2026-11-01"}` + "\n",
+		"tools.jsonl":   tool("ast-grep") + tool("golangci-lint") + tool("markdownlint-cli2") + tool("tsc"),
+		"lang/go/rules/errors.jsonl": rule("1", "**/*.go", "golangci-lint", "errcheck", "", "") +
+			rule("2", "**/*.ts", "tsc", "strict", `,"value":true`, "") +
+			rule("3", "**/*.ts", "ast-grep", "no-console", `,"value":{"pattern":"console.log($A)"}`, `,"options":{"language":"typescript","message":"console.log is left in"}`) +
+			rule("4", "**/*.md", "markdownlint-cli2", "MD040", "", ""),
 	}
 }
 
