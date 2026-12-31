@@ -1,11 +1,4 @@
-// Package placed_test holds the projects of a repository's folder, and what
-// gragas check and each tool's own line must say of them with the real plugins
-// and linters.
-//
-// It needs what a hosted runner installs, so go-tests leaves it out (the
-// folder's leading underscore). The job that brings the plugins and linters
-// runs it by path.
-package placed_test
+package journeys
 
 import (
 	"slices"
@@ -19,6 +12,10 @@ type broken struct {
 	// says is what the tool's own output holds for this break.
 	says string
 }
+
+// The projects of a repository's folder, and what gragas check and each tool's own line must say of them with the
+// real plugins and linters. real_plugins_placed_test.go sets them up; it does not yet follow the printed lines or
+// plant a break.
 
 // scene is a repository and what must hold of it once every line init prints in
 // each folder of projects has been followed and check there has ended 0.
@@ -125,8 +122,8 @@ func names(out string, b broken) bool {
 	return strings.Contains(out, b.says) && strings.Contains(out, b.file)
 }
 
-// TestNames. Risk: a tool that names a wrong path reads as one that found the break.
-func TestNames(t *testing.T) {
+// TestPlacedNames. Risk: a tool that names a wrong path reads as one that found the break.
+func TestPlacedNames(t *testing.T) {
 	t.Parallel()
 	b := broken{at: "svc", file: "src/two.ts", says: "TS2322"}
 	for name, c := range map[string]struct {
@@ -145,9 +142,9 @@ func TestNames(t *testing.T) {
 	}
 }
 
-// TestSceneFolders. Risk: a case planted in a folder that no line was printed
+// TestPlacedSceneFolders. Risk: a case planted in a folder that no line was printed
 // for, so nothing runs it and it reads as held.
-func TestSceneFolders(t *testing.T) {
+func TestPlacedSceneFolders(t *testing.T) {
 	t.Parallel()
 	for _, s := range scenes {
 		for _, b := range slices.Concat(s.found, s.silent, s.weaker, s.unheld) {
