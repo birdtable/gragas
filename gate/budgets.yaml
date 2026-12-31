@@ -387,12 +387,16 @@ budgets:
   - {id: ci-generated, kind: task, unit: seconds, limit: 480}
   # The night's release-tier rows (long-runs.yml), which go-nightly holds to an hour, not the ten minutes of the pull request's: each starts at the
   # hour its timeout starts at and is lowered to the first run's measured time, times 1.5, with that run's url. The tier is run in parts, tests,
-  # gragas, root, heavy and checks on each system and secrets on Linux, since a system's parts together are over an hour.
+  # gragas, gragas2, root, heavy, commands and checks on each system and secrets on Linux, since a system's parts together are over an hour.
   - {id: ci-release-tests, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-gragas, kind: task, unit: seconds, limit: 3600}
+  # PROVISIONAL: no hosted run has timed ci-release-gragas2, so it stands at the hour its timeout starts at.
+  - {id: ci-release-gragas2, kind: task, unit: seconds, limit: 3600}
   # PROVISIONAL: no hosted run has timed ci-release-root, so it stands at the hour its timeout starts at.
   - {id: ci-release-root, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-heavy, kind: task, unit: seconds, limit: 3600}
+  # PROVISIONAL: no hosted run has timed ci-release-commands, so it stands at the hour its timeout starts at.
+  - {id: ci-release-commands, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-checks, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-secrets, kind: task, unit: seconds, limit: 3600}
   # The night's try in empty projects (long-runs.yml). The limit is over what the whole job took on a hosted Linux runner in a

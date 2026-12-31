@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/port/contracttest"
 	"github.com/birdtable/gragas/internal/repo/repotest"
@@ -193,10 +195,15 @@ func TestACancelledFetchLeavesTheCacheAsItWas(t *testing.T) {
 }
 
 // TestAFetchPastTheBoundIsEndedWhileGitRuns measures the watch: what a fetch
-// of a release past the bound writes with it and without it (a look that
-// comes only after git has ended). go test -v shows both. Without it the
-// whole release is written; how much less with it depends on the machine, so
-// that is shown and not held.
+// of a release past the bound has written, once git has ended, with it and
+// without it (a look that comes only after git has ended). The pack is held
+// from the look that first finds it past the bound, and its size read after
+// Fetch has answered: that look is the watch's last, so what it saw says
+// nothing of what git wrote after it. go test -v shows both. Without it the
+// whole release is written; with it less, by at least 1 MiB, as two packs of
+// one release differ by some bytes. How much less depends on the machine, so
+// no more than that is held. It looks every 10 ms, not lookEvery: it holds
+// that a look ends git while git writes, not how much lookEvery saves.
 func TestAFetchPastTheBoundIsEndedWhileGitRuns(t *testing.T) {
 	t.Parallel()
 	const size = 64 << 20
@@ -211,20 +218,84 @@ func TestAFetchPastTheBoundIsEndedWhileGitRuns(t *testing.T) {
 	commitAll(t, w.home, w.src, files, "two")
 	story(t, w.home, w.src, "tag", "v2.0.0")
 	written := func(look time.Duration) int64 {
-		var last int64
+		var pack *os.File
 		g := git.WithLook(git.WithBound(w.adapter(t), smallBound), look)
 		g = git.WithMeasure(g, func(dir string) (int64, error) {
 			n, err := git.PackBytes(dir)
-			last = max(last, n)
+			if pack == nil && n > smallBound {
+				pack = largest(t, dir)
+			}
 			return n, err
 		})
 		_, err := g.Fetch(t.Context(), w.src, "v2.0.0")
 		pastBound(t, err)
-		return last
+		if pack == nil {
+			t.Fatal("no look found the fetch past the bound")
+		}
+		defer func() { _ = pack.Close() }()
+		info, err := pack.Stat()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info.Size()
 	}
-	with, without := written(250*time.Millisecond), written(time.Hour)
+	with, without := written(10*time.Millisecond), written(time.Hour)
 	t.Logf("a fetch of %d MiB past the bound wrote %d MiB with the watch and %d MiB without it", size>>20, with>>20, without>>20)
-	if without < size || with > without {
-		t.Errorf("wrote %d bytes with the watch and %d without; want the whole release without", with, without)
+	if without < size || with > without-1<<20 {
+		t.Errorf("wrote %d bytes with the watch and %d without; want the whole release without, and less with", with, without)
+	}
+}
+
+// largest opens the largest file of dir through a Root, whose handles share
+// delete, so the file can still be renamed or removed. It may run beside the
+// test's goroutine, so its own errors end no test and answer nil; only a root
+// that does not open is fatal, in configtest.Root.
+func largest(t *testing.T, dir string) *os.File {
+	t.Helper()
+	// closed here too: held until the test ends, it would hold the folder
+	root := configtest.Root(t, dir)
+	defer func() { _ = root.Close() }()
+	entries, err := fs.ReadDir(root.FS(), ".")
+	if err != nil {
+		t.Error(err)
+		return nil
+	}
+	var name string
+	var most int64 = -1
+	for _, e := range entries {
+		if info, err := root.Lstat(e.Name()); err == nil && info.Size() > most {
+			name, most = e.Name(), info.Size()
+		}
+	}
+	f, err := root.Open(name)
+	if err != nil {
+		t.Error(err)
+		return nil
+	}
+	return f
+}
+
+// TestAFileStillBeingWrittenIsCountedWithWhatItHolds: a look counts what a
+// file holds while its writer has it open, and what it has gained at the next.
+//
+// Risk: a look counts less than the disk holds.
+func TestAFileStillBeingWrittenIsCountedWithWhatItHolds(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	f, err := os.Create(filepath.Join(dir, "tmp_pack_1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	var written int64
+	for range 2 {
+		n, err := f.Write(make([]byte, 3<<20))
+		if err != nil {
+			t.Fatal(err)
+		}
+		written += int64(n)
+		if got, err := git.PackBytes(dir); err != nil || got != written {
+			t.Errorf("packBytes = %d, %v; want %d, what the open file holds", got, err, written)
+		}
 	}
 }

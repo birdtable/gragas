@@ -19,6 +19,7 @@ import {
 } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { engines, type Engine } from "../../../test/engines.ts";
+import { startBrowser, startLimit } from "../../../test/start-browser.ts";
 import { closeBrowser, closeLimit } from "./close-browser.ts";
 import { buildPage } from "./page-checks.ts";
 import { guard, outsideRuns } from "./outside-guard.ts";
@@ -146,7 +147,7 @@ describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
   let launch: () => Promise<Page> = () =>
     Promise.reject(new Error("not launched"));
   beforeAll(async () => {
-    const browser = await type.launch();
+    const browser = await startBrowser(type);
     close = () => closeBrowser(browser, import.meta.filename);
     launch = async () => {
       const page = await browser.newPage({
@@ -156,7 +157,7 @@ describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
       await watched.watch(page);
       return page;
     };
-  });
+  }, startLimit);
   afterAll(() => close(), closeLimit);
 
   async function open(route: string): Promise<Opened> {
