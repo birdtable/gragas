@@ -1,0 +1,22 @@
+# For one commit of this branch alone, removed by the next: it shows that release.yml's pack-command packs
+# through birdtable/ci's npm-release. dry-run publishes nothing. The made-up version stands in for the tag a
+# release run has, and publish-command fails, so nothing is published if the publish job ever ran.
+name: npm-dry-run
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    permissions:
+      contents: read
+      id-token: write
+    uses: birdtable/ci/.github/workflows/npm-release.yml@main
+    with:
+      dry-run: true
+      pack-command: GITHUB_REF_NAME=v0.0.1 bash .github/scripts/npm-release.sh pack
+      publish-command: exit 1
