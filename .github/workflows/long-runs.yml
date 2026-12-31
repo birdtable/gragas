@@ -1,6 +1,6 @@
 # A trial, on a branch that never merges, started by hand alone: where the time of the ci-os-calls check and of
 # internal/journeys' seven shares goes. It changes no check, test or limit, and prints and keeps timings and
-# go test's events only.
+# go test's times only.
 name: long-runs
 
 run-name: trial of the run's times at ${{ github.sha }}
@@ -154,13 +154,20 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/trial"
           bash "$RUNNER_TEMP/birdtable-ci/go-lib/test.sh"
-      - name: keep the events
+      # A public run's artifacts are served to anyone: go test's output stays out, its times alone are kept.
+      - name: cut the events to their times
+        if: ${{ !cancelled() }}
+        run: >-
+          jq -R -c 'fromjson? | select(type == "object" and (.Action | IN("start","run","pause","cont","pass","fail","skip")))
+          | {Time, Action, Package, Test, Elapsed}'
+          "$RUNNER_TEMP/trial/events.json" > "$RUNNER_TEMP/trial/times.json"
+      - name: keep the times
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: trial-events-${{ matrix.part }}
+          name: trial-times-${{ matrix.part }}
           path: |
-            ${{ runner.temp }}/trial/events.json
+            ${{ runner.temp }}/trial/times.json
             ${{ runner.temp }}/trial/record.json
           if-no-files-found: error
           retention-days: 3
