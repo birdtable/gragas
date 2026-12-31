@@ -64,7 +64,8 @@ func (g *Git) withinBound(own string, f remoteFetch) error {
 // and the look counts nothing.
 //
 // Each size is read from the file itself, through a Root, never taken from the
-// listing. A Root's handle shares delete, so git can rename the file meanwhile.
+// listing. The handle Lstat opens on a file shares delete, so git can rename
+// the file meanwhile.
 func packBytes(dir string) (n int64, err error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {

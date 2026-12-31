@@ -41,7 +41,7 @@ func While(ctx context.Context, every time.Duration, run func(context.Context) e
 	done := make(chan struct{})
 	var wg sync.WaitGroup
 	var panicked *lookPanic
-	// measured: what a fetch of 64 MiB past a 64 KiB bound writes, 1 to 2 MiB with a look every 10 ms against 64 without one, TestAFetchPastTheBoundIsEndedWhileGitRuns
+	// measured: what a fetch of 64 MiB past a 64 KiB bound has written once ended, under 3 MiB with a look every 10 ms against 64 without one, TestAFetchPastTheBoundIsEndedWhileGitRuns
 	wg.Go(func() {
 		// run is ended, so it is waited for before the panic goes on
 		defer func() {
