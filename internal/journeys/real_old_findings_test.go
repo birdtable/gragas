@@ -48,7 +48,7 @@ func TestRealPluginsGolangciLintOldFindingsAreRecorded(t *testing.T) {
 		".gitignore": "report.json\n",
 	})
 	ends(t, "init from the built release", run(t, dir, env, "init", "--kind", "project", "--rulebook", built.name,
-		"--from", filepath.ToSlash(source.bare), "--version", built.version, "--tags", "part:go", "--publisher", "alex", "--apply"), 0, "done")
+		"--from", filepath.ToSlash(source.bare), "--version", built.version, "--tags", "part:go", "--apply"), 0, "done")
 	commitAll(t, dir, env)
 
 	// the program's own run over its own file, which ends 1 where it reports

@@ -32,7 +32,6 @@ func eslintProjectSetUp(t *testing.T, plugins string) (dir string, env map[strin
 	source := builtSourceOf(t, env, eslintTimeBook())
 	realApproved(t, source, plugins, "eslint")
 	ends(t, "preset in the book", run(t, source.book, source.env, "preset", "--apply"), 0, "done")
-	commitAll(t, source.book, source.env)
 	built := source.release(t, "")
 
 	dir = newFolder(t)
@@ -70,7 +69,7 @@ func eslintProjectSetUp(t *testing.T, plugins string) (dir string, env map[strin
 				line = "corepack " + line
 			}
 			if out, err := pasted(t, dir, host, line); err != nil {
-				t.Fatalf("%q: %v\n%s", line, err, out)
+				t.Errorf("%q: %v\n%s", line, err, out)
 			}
 		case l.Place.How == "import":
 			imports += l.Text + "\n"

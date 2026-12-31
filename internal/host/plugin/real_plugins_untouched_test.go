@@ -35,6 +35,12 @@ func TestRealPluginsAstGrepTimesAnUntouchedProject(t *testing.T) {
 	if err := json.Unmarshal(raw, &build); err != nil {
 		t.Fatal(err)
 	}
+	// the recorded request predates these fields, which the module asks for
+	for key, empty := range map[string]any{"inputs": []any{}, "mark": "gragas:preset", "changed": []any{}, "left_out": []any{}, "level": []any{}, "own": []any{}, "shown": []any{}} {
+		if _, ok := build[key]; !ok {
+			build[key] = empty
+		}
+	}
 	call := answering(t, modes()[1], wasm)
 	ask := func(op string, body map[string]any) map[string]json.RawMessage {
 		t.Helper()
@@ -73,7 +79,8 @@ func TestRealPluginsAstGrepTimesAnUntouchedProject(t *testing.T) {
 	for _, f := range files {
 		built = append(built, map[string]any{"path": f.Path, "data": map[string]any{"text": f.Text}})
 	}
-	got := ask("compare", map[string]any{"tool_version": build["tool_version"], "packages": build["packages"], "built": built})
+	got := ask("compare", map[string]any{"tool_version": build["tool_version"], "packages": build["packages"], "built": built,
+		"own": []any{}, "results": []any{}})
 	for _, key := range []string{"missing", "unread"} {
 		if list := string(got[key]); list != "" && list != "[]" && list != "null" {
 			t.Errorf("compare says %s of an untouched project: %.2000s", key, list)

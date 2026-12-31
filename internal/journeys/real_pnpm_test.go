@@ -44,7 +44,6 @@ func pnpmChecked(t *testing.T, plugins string, w pnpmWorkspace) result {
 		realApproved(t, source, plugins, name)
 	}
 	ends(t, "preset in the book", run(t, source.book, source.env, "preset", "--apply"), 0, "done")
-	commitAll(t, source.book, source.env)
 	built := source.release(t, "")
 
 	dir := newFolder(t)
@@ -147,6 +146,9 @@ func TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead(t *testing.T) {
 				t.Errorf("check ended 0 with a linked version outside its plugin's range")
 			}
 			if c.outside == nil {
+				if r.code != 0 {
+					t.Errorf("check ended %d over a project whose linked versions are served, want 0", r.code)
+				}
 				for _, words := range []string{"is outside the versions its plugin serves", "tool versions: not"} {
 					if strings.Contains(said, words) {
 						t.Errorf("check says %q of a project whose linked versions are served", words)
@@ -154,7 +156,11 @@ func TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead(t *testing.T) {
 				}
 			}
 			t.Run("under main's plugins", func(t *testing.T) {
-				pnpmChecked(t, before, c.w)
+				was := pnpmChecked(t, before, c.w)
+				if c.outside == nil && was.code == 0 && r.code != 0 {
+					t.Errorf("check ended 0 under main's plugins and %d under the ones after them\nunder main's:\n%s%s\nafter them:\n%s%s",
+						r.code, was.stdout, was.stderr, r.stdout, r.stderr)
+				}
 			})
 		})
 	}
