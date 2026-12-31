@@ -3,8 +3,8 @@ $ gragas leave --keep-settings --apply
 1b16be93a52e77e60f177cc94104aa7c61151d3a654e35a335e6be39a5fada86 .git
 4e9a1b8f86bb7ae5e0d800e30f839fb9a88f036acc9969e9fcdebd20081b7e90 .gragas/.gitattributes
 5f1041bbdbda264fa1047b51fc0d516d8cfe730f336825f438d86155cac9b782 .gragas/.gitignore
-d1b8f3d1c89586bd6612a9b01ba424c18621b5e0cfaa6401efb3709a5fd0ff26 .gragas/history.jsonl
-b75edc9c69ca3294b4ee90b7e111856093bdeeab796ab50d600491cb2e921420 .gragas/lock.json
+5f8ac369fa787463347d3f4c255ec37bd17277c48da0b587ad8cff1be9372717 .gragas/history.jsonl
+145e6e7724db5a20ab1977a0ba5dc18e2a872b01bb6039d9692f4ac13baa69ac .gragas/lock.json
 ed325a9a6ca42e236249cb21afd72bce423effaeb64e01edc7bfd0c9a9147cdc .gragas/pin.json
 e90b0e72c805fb9268eaebdcf35e780a9c29e9b5ca02057b78ca3931daa52e52 .gragas/presets/standin/bare.conf
 946526afd6a0778dc2a948b96aee86aba3cb7eb205cf7add670c1d911c55cfb3 .gragas/presets/standin/marked.conf
@@ -19,16 +19,16 @@ after-intent
 after-intent
 between-files
 between-files
-after-record
-after-record
-after-record
-after-record
-after-record
-after-record
-after-record
-after-record
-after-record
-after-record
-after-record
-after-record
-after-record
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files
+between-files

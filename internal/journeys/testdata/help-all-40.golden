@@ -13,6 +13,10 @@ $ gragas --help --all
   list the findings and notices
     gragas validate --json
   as one JSON document
+    gragas verify
+  test the settings
+    gragas verify --json
+  as one JSON document
     gragas rule new
   add a draft rule
     gragas rule retire <id>
@@ -331,6 +335,11 @@ $ gragas --help --all
                          rulebook and
                          list what is
                          wrong in it
+    verify               Test that this
+                         project's own
+                         tool settings
+                         still hold the
+                         rules
     version              Print this
                          build
     waive <rule> [--flags]

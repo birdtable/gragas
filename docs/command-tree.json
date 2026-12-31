@@ -3043,6 +3043,40 @@
       "json_kind": "validate"
     },
     {
+      "path": "gragas verify",
+      "state": "built",
+      "positionals": "",
+      "context": "project",
+      "flags": null,
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "findings",
+          "code": 1
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        }
+      ],
+      "json_kind": "verify"
+    },
+    {
       "path": "gragas version",
       "state": "built",
       "positionals": "",

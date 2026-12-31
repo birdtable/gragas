@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
@@ -64,14 +65,21 @@ func ListCoverage(ctx context.Context, p port.Ports, root model.Root) (model.Cov
 // readUpstream reads each flattened set below the rulebook's folder, by tool
 // name. No upstream folder is no sets.
 func readUpstream(tree port.Tree, root model.Root, dir string, schema port.Schema) (map[string]model.Upstream, error) {
+	sets, _, err := readUpstreamSums(tree, root, dir, schema)
+	return sets, err
+}
+
+// readUpstreamSums is readUpstream with the digest of the bytes each set was read
+// from, by tool name, for a change that writes what it read back.
+func readUpstreamSums(tree port.Tree, root model.Root, dir string, schema port.Schema) (map[string]model.Upstream, map[string]model.Digest, error) {
 	entries, err := tree.List(root, path.Join(dir, "upstream"), model.Every)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	out := map[string]model.Upstream{}
+	out, sums := map[string]model.Upstream{}, map[string]model.Digest{}
 	folder := path.Join(dir, "upstream")
 	for _, e := range entries {
 		name := path.Base(e.Path)
@@ -79,20 +87,20 @@ func readUpstream(tree port.Tree, root model.Root, dir string, schema port.Schem
 			continue // only the files at upstream/<tool>.flat.json, never one in a folder below
 		}
 		if e.Size > contract.MaxUpstream {
-			return nil, &UpstreamRefused{File: e.Path, Err: fmt.Errorf("the file is %d bytes, over the %d a flattened set may hold", e.Size, contract.MaxUpstream)}
+			return nil, nil, &UpstreamRefused{File: e.Path, Err: fmt.Errorf("the file is %d bytes, over the %d a flattened set may hold", e.Size, contract.MaxUpstream)}
 		}
 		data, err := tree.Read(root, e.Path)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		tool := strings.TrimSuffix(name, upstreamSuffix)
 		u, err := contract.ReadUpstream(tool, data, contract.Schemas{Check: schema})
 		if err != nil {
-			return nil, &UpstreamRefused{File: e.Path, Err: err}
+			return nil, nil, &UpstreamRefused{File: e.Path, Err: err}
 		}
-		out[tool] = u
+		out[tool], sums[tool] = u, apply.DigestBytes(data)
 	}
-	return out, nil
+	return out, sums, nil
 }
 
 // UpstreamRefused is a flattened set file the reader refused, whole.

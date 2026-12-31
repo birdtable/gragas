@@ -180,15 +180,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	root.seedArchive(t, w)
 	root.seedWaiting(t, w)
 	root.seedPlugin(t, w)
-	if w.Seed == "placed" {
-		// a project after an upgrade, with no baseline, no holds file and no
-		// harness file, then two placed files its lock holds, one with gragas's
-		// line at its top
-		if r := root.runTo(t, nil, "upgrade", "--apply"); r.code != 0 {
-			t.Fatalf("upgrade --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
-		}
-		placeFiles(t, dir)
-	}
+	root.seedPlaced(t, w)
 	if w.Seed == "tables" {
 		if r := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--part", "go", "--apply")...); r.code != 0 {
 			t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
@@ -249,6 +241,22 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	return root
 }
 
+// seedPlaced gives the placed seed what it holds beyond a project behind its
+// release. Any other seed is left as it is.
+func (r *commandRoot) seedPlaced(t *testing.T, w workload) {
+	t.Helper()
+	if w.Seed != "placed" {
+		return
+	}
+	// a project after an upgrade, with no baseline, no holds file and no
+	// harness file, then two placed files its lock holds, one with gragas's
+	// line at its top
+	if res := r.runTo(t, nil, "upgrade", "--apply"); res.code != 0 {
+		t.Fatalf("upgrade --apply: exit %d\n%s%s", res.code, res.stdout, res.stderr)
+	}
+	placeFiles(t, r.dir)
+}
+
 // seedWaiting gives the waiting seed its row: the plugin that writes
 // golangci-lint's file, placed in the project, then the upgrade that leaves the
 // louder rule waiting, both in the crash child, so each root holds the same
@@ -259,7 +267,7 @@ func (r *commandRoot) seedWaiting(t *testing.T, w workload) {
 		return
 	}
 	do := func(args ...string) result { return r.runTo(t, nil, args...) }
-	servePresetsWired(t, r.dir, do, "standin", placedWiring)
+	servePresetsWired(t, r.dir, do, "golangci-lint", placedWiring)
 	if res := do("upgrade", "--apply"); res.code != 0 {
 		t.Fatalf("upgrade --apply: exit %d\n%s%s", res.code, res.stdout, res.stderr)
 	}
@@ -283,8 +291,8 @@ func shipping(t *testing.T, files map[string]string) map[string]string {
 	t.Helper()
 	out := maps.Clone(files)
 	module := configtest.StandinWasm(t)
-	manifest := servedManifest(servedPlugin{"standin", "golangci-lint", `"build"`, placedWiring}, module)
-	out["plugins/standin/1.0.0/plugin.json"], out["plugins/standin/1.0.0/plugin.wasm"] = manifest, string(module)
+	manifest := servedManifest(servedPlugin{"golangci-lint", "golangci-lint", `"build"`, placedWiring}, module)
+	out["plugins/golangci-lint/1.0.0/plugin.json"], out["plugins/golangci-lint/1.0.0/plugin.wasm"] = manifest, string(module)
 	out["presets/golangci-lint/"+presetFile] = "the lines of the release\n"
 	return out
 }
@@ -919,6 +927,10 @@ func TestTheCrashGoldens(t *testing.T) {
 		t.Run(w.Name, func(t *testing.T) {
 			t.Parallel()
 			whole := runWhole(t, w)
+			if w.Seed == "waiting" && whole.before[lockFile] == whole.after[lockFile] {
+				// the golden shows dashes for it, so it cannot say this
+				t.Errorf("%s is the same before and after", lockFile)
+			}
 			var b strings.Builder
 			fmt.Fprintf(&b, "$ gragas %s\n", strings.Join(w.Args, " "))
 			for _, side := range []struct {
@@ -940,7 +952,8 @@ func TestTheCrashGoldens(t *testing.T) {
 						// edit of the contract an edit of this golden
 						sum = strings.Repeat("-", len(sum))
 					}
-					if strings.HasPrefix(p, "author/") || strings.HasPrefix(p, "plugins/") || p == proofGrid {
+					if strings.HasPrefix(p, "author/") || strings.HasPrefix(p, "plugins/") || p == proofGrid ||
+						w.Seed == "waiting" && (p == lockFile || p == ".gragas/history.jsonl") {
 						// the stand-in's bundle, its lock and its approval: the module is
 						// built from this tree at test time, so its sum, and the sums of
 						// the files that carry its digest, move with any change to the
@@ -948,7 +961,9 @@ func TestTheCrashGoldens(t *testing.T) {
 						// the stand-in's imports and the rule map too, code outside the
 						// command, so a golden byte of it would go red on every change
 						// there: TestTheProofGridsSumFollowsTheGridAlone holds it instead.
-						// The path stays in the golden.
+						// The path stays in the golden. The waiting seed's releases
+						// ship the module, so its lock holds the digest, and its
+						// history the digest of a plan that writes the lock.
 						sum = strings.Repeat("-", len(sum))
 					}
 					fmt.Fprintf(&b, "%s %s\n", sum, p)
@@ -959,6 +974,9 @@ func TestTheCrashGoldens(t *testing.T) {
 		})
 	}
 }
+
+// lockFile is the project's lock, by slash path in a root.
+const lockFile = ".gragas/lock.json"
 
 // fixtureOut is the folder the crash journey writes the fixture into.
 const fixtureOut = "out/"

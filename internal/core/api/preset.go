@@ -40,30 +40,36 @@ func Preset(ctx context.Context, p port.Ports, ask model.ChangeAsk) (*Change, *m
 
 // PresetWithLists is Preset that writes too the upstream lists ReadUpstreamLists
 // read into rep. It may write where a rulebook's presets and its lists lie
-// (presetScope), whatever the plan names. A names list that cannot be read ends
+// (presetScope), whatever the plan names. A list saved after rep was read ends
+// an applied run refused (planLists), and a names list that cannot be read ends
 // it before a plan.
 func PresetWithLists(ctx context.Context, p port.Ports, ask model.ChangeAsk, rep PresetReport) (*Change, *model.Refusal, error) {
 	mask, err := planWords(p.Owned, ask.NamesFile)
 	if err != nil {
 		return nil, nil, err
 	}
-	plan := func(ctx context.Context) (presetPlanned, error) {
+	plan := func(ctx context.Context, again string) (presetPlanned, error) {
 		m, err := presetPlan(ctx, p, ask.Root, mask)
 		if err != nil {
 			return m, err
 		}
-		return m, rep.planLists(p, ask.Root, mask, &m)
+		return m, rep.planLists(p, ask.Root, mask, again, &m)
 	}
-	first, err := plan(ctx)
+	first, err := plan(ctx, "")
 	if err != nil {
 		return nil, nil, err
 	}
 	var cur presetPlanned
+	var c *Change
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run,
 		Scope: presetScope(first.dir),
 		Plan: func(ctx context.Context) (model.Plan, error) {
-			m, err := plan(ctx)
+			again := ""
+			if c.applying {
+				again = ask.Applies
+			}
+			m, err := plan(ctx, again)
 			if err != nil {
 				return model.Plan{}, err
 			}
@@ -72,7 +78,7 @@ func PresetWithLists(ctx context.Context, p port.Ports, ask model.ChangeAsk, rep
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return cur.targets, nil },
 	}
-	c := NewChange(p, ask.Root, spec)
+	c = NewChange(p, ask.Root, spec)
 	// an applied run names each file it wrote, on the screen as in --json, and
 	// says of one that was there that it differed
 	c.closing = func() (string, string) { return strings.Join(eachSaid(cur.wrote, mask), "; "), "" }

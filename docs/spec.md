@@ -617,6 +617,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 3 | coverage | B | listing | done |
 | 3 | tools | B | listing | done |
 | 3 | explain | B | listing | done |
+| 3 | verify | P | listing | done; findings; refused; not ready; busy |
 | 3 | query | B | listing | done; refused; not ready |
 | 3 | schema | A | listing | done |
 | 3 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing, one row to a check | done; findings; not ready; refused; declined |
@@ -647,7 +648,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | all | journal (list, recover, restore) | A | listing; recover rolls an interrupted run back; restore prints the lines and runs nothing | done; refused |
 | all | cache (list, clear) | A | listing | done; refused |
 
-Thirty-six named commands and the bare menu, counting each family once. Seventeen of them end in a plan: rule, bind, source, decision, tags, preset, release, withdraw, archive, init, waive, baseline, upgrade, switch, raise, leave and fetch. The contract family has three subcommands, and the rule family five. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40).
+Thirty-seven named commands and the bare menu, counting each family once. Seventeen of them end in a plan: rule, bind, source, decision, tags, preset, release, withdraw, archive, init, waive, baseline, upgrade, switch, raise, leave and fetch. The contract family has three subcommands, and the rule family five. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40).
 
 ### 15.2 The five reading commands in a project
 

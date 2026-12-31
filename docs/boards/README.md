@@ -20,6 +20,7 @@ Each screen is a `text` block followed by two lines in the same shape: `Ends:` n
 | [Findings](findings.md) | a listing that ends on findings |
 | [Busy](busy.md) | a run that finds another run holding the lock |
 | [Journal](journal.md) | the listing of past runs |
+| [Verify](verify.md) | what a project's own tool settings still hold, rule by rule |
 
 The banner, the name, its row and the version with no picture beside them, is drawn only for `gragas` with no command and at help, and only where the terminal paints. Every other command starts with its own output; where nothing paints it still opens on one plain heading line, as it did before. No board shows the banner.
 

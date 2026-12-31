@@ -195,6 +195,57 @@ func TestARulebooksPresetWritesWhatChangedAfterItWasRead(t *testing.T) {
 	presetWhole(t, w, root)
 }
 
+// TestARulebooksPresetIsRefusedOverAListSavedAfterItWasRead: an upstream list a
+// person saves once preset has read the lists, and before it has the lock, ends
+// the run refused: it names the file and the same line again, no file is written,
+// and the list keeps the person's bytes. A dry run shows its plan as before. Typed
+// again it keeps the person's sets and ends done.
+//
+// Risk: the sets preset read are written over the ones the person saved, and
+// nothing says so. Planted: the list's digest not compared, for a list that was
+// there and for one that was not.
+func TestARulebooksPresetIsRefusedOverAListSavedAfterItWasRead(t *testing.T) {
+	t.Parallel()
+	const (
+		old   = `{"version":2,"tool":"lint-a","tool_version":"1.0.0","sets":[{"preset":"base","entries":["alpha"]}],"observed":["alpha"]}`
+		saved = `{"version":2,"tool":"lint-a","tool_version":"1.0.0","sets":[{"preset":"mine","entries":["alpha"]}],"observed":["alpha"]}`
+	)
+	for name, before := range map[string]map[string]string{
+		"a list that was there":     {listFile: old},
+		"a list that was not there": nil,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, root, reads := upstreamWorld(t, before, full()...)
+			ask := presetWithList(t, root, reads)
+			ch, refused, err := ask(w.Ports(), "first-1")
+			if refused != nil || err != nil {
+				t.Fatalf("got %s, %v; want a change", said(refused), err)
+			}
+			if err := w.Ports().Writer.Replace(root, listFile, []byte(saved)); err != nil {
+				t.Fatal(err)
+			}
+			if out, ok := ch.Preview(t.Context()); !ok {
+				t.Errorf("the dry run ended %q: %s, %v; want the plan", out.Word, said(out.Refusal), out.Cause)
+			}
+			out := ch.Apply(t.Context(), "")
+			if out.Word != model.Refused || out.Refusal == nil || !strings.Contains(out.Refusal.Observed(), listFile) || out.Refusal.Hint() != "gragas preset --apply" {
+				t.Errorf("the run ended %q: %s, %v; want refused, naming %s and the same line again", out.Word, said(out.Refusal), out.Cause, listFile)
+			}
+			if got := read(t, w, root, listFile); got != saved {
+				t.Errorf("the list is now %s, want the person's bytes", got)
+			}
+			if _, there := w.File(root, presetFile); there {
+				t.Errorf("%s was written", presetFile)
+			}
+			appliedOf(t, w.Ports(), "again-1", ask)
+			if got := read(t, w, root, listFile); !strings.Contains(got, `"preset": "mine"`) || !strings.Contains(got, `"zeta"`) {
+				t.Errorf("typed again, the list is %s, want the person's sets and every entry", got)
+			}
+		})
+	}
+}
+
 // TestARulebooksPresetWritesNowhereElse: a file outside presets/<tool>/ and the
 // rulebook's upstream/<tool>.flat.json is refused, and nothing is written, though
 // the plan names it.

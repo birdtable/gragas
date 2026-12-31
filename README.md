@@ -120,6 +120,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | Command | What it does |
 |---|---|
 | `gragas validate` | Check a rulebook and list what is wrong in it |
+| `gragas verify` | Test that this project's own tool settings still hold the rules |
 | `gragas rule` | Add or change a rule, with its history. Takes new, edit, promote, demote, retire |
 | `gragas bind` | Bind a rule to the tool entry that holds it |
 | `gragas source` | Add a source a rule can cite. Takes new |

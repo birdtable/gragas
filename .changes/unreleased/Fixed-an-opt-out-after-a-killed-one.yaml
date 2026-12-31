@@ -1,5 +1,4 @@
 kind: Fixed
 body: >-
-  `gragas init --no-agents` typed again after a run of it was killed takes the files away and ends done. It was refused
-  where the killed run had already taken those files out of the lock.
+  `gragas init --no-agents` typed again after a run of it was killed takes the files away and ends done.
 time: 2026-12-31T01:20:00Z

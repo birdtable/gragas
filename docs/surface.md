@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:80157a48d86e6fe231de917e806e71fdb3d6275f3e67d0d5581dcbcd5c73e352`
+Listing digest: `sha256:f43e61de9af1fab8db220d0a2876255b869efd60f535df6137e1653c4e9ef262`
 
-Listing sum: `c03dcfc214dd174dddb0fdb65f56aeb233f62be0931261f4101d0ecfdb3d8391`
+Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 
 ## internal/port
 
@@ -238,7 +238,7 @@ Listing sum: `c03dcfc214dd174dddb0fdb65f56aeb233f62be0931261f4101d0ecfdb3d8391`
 
 ## internal/model
 
-1120 exported names.
+1129 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -1306,6 +1306,15 @@ Listing sum: `c03dcfc214dd174dddb0fdb65f56aeb233f62be0931261f4101d0ecfdb3d8391`
 - `Validation` (type) **internal**: `` struct{Dir string; Rules int; Findings []Finding; Notices []Notice; Held int; Refused bool `json:"-"`} `` - A Validation is what validate found in a rulebook: where its files are, how many rules it holds, what is wrong with it and what is only worth saying.
 - `Validation.Word` (method) **internal**: `func() Word` - Word is how validate ends on v: findings when there is one, otherwise done.
 - `ValueScale` (type) **internal**: `` struct{Off []any `json:"off_values,omitempty"`; Order []any `json:"order,omitempty"`; Keys []KeyScale `json:"keys,omitempty"`} `` - ValueScale is how a tool's entry values stand against one another: each a scalar as the adapter writes it (a bool, a number or a text), none twice, and none both off and in the order.
+- `Verify` (type) **internal**: `` struct{Tools []VerifyTool `json:"tools"`; Rules []VerifyRule `json:"rules"`} `` - Verify is what a verify of a project came to: the answer for each rule that has a binding, and how each tool of those bindings was run.
+- `Verify.Count` (method) **internal**: `func(answer string) int` - Count is how many rules got answer.
+- `Verify.Word` (method) **internal**: `func() Word` - Word is the closing word of the verify: findings where a rule doesn't hold, else not ready where a tool that was to judge one could not, else done.
+- `VerifyBreak` (type) **internal**: `` struct{Tool string `json:"tool"`; Files []string `json:"files,omitempty"`; Setting string `json:"setting"`} `` - VerifyBreak is a binding whose example pair the project's own config did not judge as the rulebook says: the tool, every file of the project's config the run gave it, none where the project has none for it, and the setting.
+- `VerifyHolds` (const) **internal**: `= "holds"` - The three answers a verify gives for a rule.
+- `VerifyNotChecked` (const) **internal**: `= "not checked"` - The three answers a verify gives for a rule.
+- `VerifyNotHolding` (const) **internal**: `= "doesn't hold"` - The three answers a verify gives for a rule.
+- `VerifyRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Answer string `json:"answer"`; Breaks []VerifyBreak `json:"breaks,omitempty"`; Why string `json:"why,omitempty"`; Unrun bool `json:"-"`} `` - VerifyRule is the answer for one rule.
+- `VerifyTool` (type) **internal**: `` struct{Tool string `json:"tool"`; Version string `json:"version,omitempty"`; Level Level `json:"level,omitempty"`; Why string `json:"not_ready,omitempty"`} `` - VerifyTool is one tool of a verify: the version and the level it was run at, or why it is not ready.
 - `Version` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`} `` - Version is one named thing at one version.
 - `VersionBound` (type) **internal**: `struct{Version string; Included bool}` - VersionBound is one side of a VersionRange.
 - `VersionOrdered` (func) **internal**: `func(v string) bool` - VersionOrdered is whether CompareVersions orders v: a semver version, so no part has a leading zero.
@@ -2788,6 +2797,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `d7b8c2260d80aeae2a537a88fa28a12ef90aa2313f9f0093b829e3284280a858` Plugins.TryCompiled and port.ErrNoCompiler, so plugin test runs each case under the compiler too and says when nothing can be compiled, all internal
 - step `3e8d9e353e5e580d52510d54b1b69ec5fbd92fb47060492c4bace4849797ac71` No export changes here. Two lines of work each started from a record one step short and each wrote its step over that gap, so joined they count it twice; this takes one of the two back.
 - step `c17261cac1a1a7f2adaef2ab4e49613a0426d04b8f9fb6d3b4531b7b6868538f` what joined branches change in port and model beyond their own steps: port gains StepRunner.Ready with Readied; the model gains Apart and Chain.Apart, BaseLayer, EditDistance, ManifestNotRead, NoGit, NameGit, NameGitAfter, RequestBudget, RequestSpans and more of HeldRecorded; RuleBlock is taken out and comments of Rule and Schema.Check change. Internal.
+- step `957d188c1507838aba4380aeda8805b1048ed6725aaa8e528e05e8956cf9a9f6` the verify command: model.Verify with its VerifyTool, VerifyRule and VerifyBreak and the three answers, coreapi's VerifyProject, VerifyDocument and VerifySchema, and the kit's VerifyProject operation, all experimental
 - step `51d51da6b7cf0affb2270feb897e41dc68473adb7ad3d9346ecbb0ee34c96a05` model.Pin gains NotOurRenderings and the model NotOurRendering, the pin's folders whose exports check leaves out; DocsExport gains NotJudged, what docs says of writing into one; GateRenderingLeftOut, a folder left out since the merge base with no reason, last in ProjectKinds; project.PinNotOurRenderings reads them of the merge base's pin. Internal.
 - step `b6541d73b87acfb80f207223fcda1fa3197576d5a718306b2fe0cf7efec084ba` model gains WiringEnv, a kind of printed wiring line: the one that sets a variable in the shell that runs check, which init prints for the base ref in a project with no CI file, under --json too. Internal.
 - step `53a9d80be77b38885b9043dc1f9de75216eee2e30e7cc75cd7497f9d86da5670` an overlay's release says what its chain resolves to: Bundle gains HealthResolved, the seven numbers over the resolved chain, and Resolved, that chain, and the model HealthNoHistory and ResolvedHealthReasons, the reason a number of that set has no value. The contract's closed list of reasons gains it. Internal.
@@ -2822,6 +2832,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `cdf3421dd07b37eba65779fbcbbda5ccd746ce8612807b9207aabd4fc4553f31` The archive command joined with the pieces before it: its exported names beside theirs.
 - step `784833c5a0974e85303928b44113f7a3fdcd2da79fa69a06243675f0c2c688ca` Rules that wait (spec S39): the lock gains waits, core/project gains the values in force, NextWaits and their words, and the new command gragas raise takes a waiting value. Additive.
 - step `2db7e99b9dcbca2a4db060377d513ae9803a8f71747c34613374e2a071f46a35` Rules that wait joined with the pieces before it: their exported names beside switch and archive. A switch leaves nothing waiting.
+- step `efeb61e5cdc5e64cf6c229eaa582ffe80b7dc83c60dc504db1cfa7c6c60d3a1f` model.VerifyBreak names every config file the run gave the tool: File becomes Files, a list. The command is not released. Experimental.
 - step `7acb7f56e850ea45e17d2b26bf384f852a09cc5ea9871ede2757edf021a469fb` gragas baseline takes a report file with --check, --new-rules, --moved and --tool in place of a baseline id and its flags; the baselines document and its gate kinds are gone, and the record of weaker lines holds old findings.
 - step `50987b167d627ccfd16e2072122d9d69974933c132cb8eff05f7ee02932e5183` model.Pin gains own and name, the folder of a project's own rules and the first word of their ids, and model.Rule gains replaces, the rule of the rulebook an own rule switches off.
 - step `02b1a467faa293da674b7724603aedfa52e3c4cca51fe7e09fa0f62f53e032c2` model.Rule gains Own, set on a rule read from the folder a project's pin names as own; hidden from the JSON.

@@ -363,3 +363,10 @@ func AgentsBuiltWith(ctx context.Context, p port.Ports, start string, ask Projec
 func WeakerOf(tool string, line plugin.CompareLine, files []plugin.File, root string) []project.WeakerLine {
 	return weakerOf(tool, line, files, root)
 }
+
+// VerifyApart is the packages a verify plan of the project at start found to
+// read their own config of each tool.
+func VerifyApart(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (map[string]string, error) {
+	planned, err := planVerify(ctx, p, start, pinFile, verifyAsk{ProjectAsk: ask, Say: func(s string) string { return s }})
+	return planned.apart, err
+}
