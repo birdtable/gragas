@@ -188,7 +188,7 @@ func checkArchive(tag string, s system, data []byte, want map[string][]byte) (en
 	if err != nil {
 		return entry{}, err
 	}
-	folder, binName := folderName(tag, s)+"/", proc.FileName(s.OS, "gragas")
+	folder, binName := folderName(tag, s)+"/", archivedName(s)
 	held := map[string]entry{}
 	for _, e := range entries {
 		// an entry outside the folder keeps its whole name, which is none a
@@ -239,8 +239,8 @@ func start(ctx context.Context, tc toolchain, tag string, s system, bin entry, r
 		return err
 	}
 	name := runName(s.OS)
-	if err := whole.File(filepath.Join(dir, name), bin.Data, whole.Runnable()); err != nil {
-		return fmt.Errorf("write binary: %w", err)
+	if err := writeProgram(filepath.Join(dir, name), bin.Data); err != nil {
+		return err
 	}
 	for _, t := range []startTest{startVersion, startExplorer, startHelp, startFixture} {
 		said, err := tc.Start(ctx, dir, name, t)
@@ -267,6 +267,26 @@ func start(ctx context.Context, tc toolchain, tag string, s system, bin entry, r
 	}
 	return nil
 }
+
+// writeProgram writes a binary of an archive whole at name, to be run or read
+// there: verify's and sbom's one way to do it.
+func writeProgram(name string, bin []byte) error {
+	if err := whole.File(name, bin, whole.Runnable()); err != nil {
+		return fmt.Errorf("write binary: %w", err)
+	}
+	return nil
+}
+
+// writeWhole replaces the file at name whole, or leaves it as it was.
+func writeWhole(name string, data []byte) error {
+	if err := whole.File(name, data); err != nil {
+		return fmt.Errorf("write %s: %w", filepath.Base(name), err)
+	}
+	return nil
+}
+
+// archivedName is the name the archive of s gives its binary.
+func archivedName(s system) string { return proc.FileName(s.OS, "gragas") }
 
 // marked says whether said, what version --json printed, names the explorer
 // the binary holds as a marked copy (assets.Marked, an adapter this program

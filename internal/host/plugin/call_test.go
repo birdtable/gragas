@@ -204,6 +204,31 @@ func TestTheLogIsCutAt64KiB(t *testing.T) {
 	}
 }
 
+// TestACrashIsLaidOutPartByPart: a caller lays a crash out again with each part
+// passed through a func of its own, in the words of the error, and what that
+// func answers is escaped as the parts are.
+// Risk: a caller cuts a folder's name out of the error's text.
+func TestACrashIsLaidOutPartByPart(t *testing.T) {
+	t.Parallel()
+	log := []byte("cannot read /scratch/lint.json")
+	m := wasiMod(2, code(write(2, 0, int32(len(log)), int32(len(log))+16), op(opUnreachable)))
+	m.data = []segment{{offset: 0, data: log}}
+	_, _, err := callOf(t, callContext, m, nil)
+	var crash interface {
+		Crashed(say func(part string) string) string
+	}
+	if !errors.Is(err, port.ErrTrap) || !errors.As(err, &crash) {
+		t.Fatalf("a crash = %v; want port.ErrTrap, its parts apart", err)
+	}
+	if same := crash.Crashed(func(part string) string { return part }); same != err.Error() {
+		t.Errorf("laid out as it is: %q, want the error's own words %q", same, err)
+	}
+	got := crash.Crashed(func(part string) string { return strings.ReplaceAll(part, "/scratch/", "\x1b") })
+	if !strings.HasSuffix(got, "its log ends "+plugin.Shown("cannot read \x1blint.json")) || strings.Contains(got, "\x1b") {
+		t.Errorf("laid out through a func: %q, want its answer, escaped", got)
+	}
+}
+
 // TestTheEndOfACutLogHoldsWholeWords: what a crash shows of a log never
 // begins or ends inside a word where the log was cut there, and a log that was
 // not cut is shown byte for byte.

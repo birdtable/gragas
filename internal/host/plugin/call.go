@@ -407,8 +407,22 @@ func ended(ctx, callCtx context.Context, err error, mem *memory, out, log *cappe
 	if exit, ok := errors.AsType[*sys.ExitError](err); ok && exit.ExitCode() == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w: %s; its log ends %s", port.ErrTrap, plugin.Shown(err.Error()), plugin.Shown(string(log.tail())))
+	return &crash{why: err.Error(), log: string(log.tail())}
 }
+
+// crash is a module that crashed or left with another code than 0: it matches
+// port.ErrTrap. The plugin was told its scratch folder, and its log can name
+// it, so the parts are kept apart for a caller that says them another way.
+type crash struct{ why, log string }
+
+func (e *crash) Error() string { return e.Crashed(func(part string) string { return part }) }
+
+// Crashed is the error's sentence with each part as say answers it, shown.
+func (e *crash) Crashed(say func(part string) string) string {
+	return port.ErrTrap.Error() + ": " + plugin.Shown(say(e.why)) + "; its log ends " + plugin.Shown(say(e.log))
+}
+
+func (e *crash) Is(target error) bool { return target == port.ErrTrap }
 
 // capped is a writer that keeps at most limit bytes and counts every byte it
 // was handed. Past its limit it refuses the write, or, when cut, keeps the

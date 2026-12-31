@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -143,4 +144,79 @@ func saysMarked(said string) bool {
 		found = found || (strings.EqualFold(name, "explorer") && value == "marked")
 	}
 	return found
+}
+
+// The SBOM step reads the list of the vendored fonts, a file of the clone a
+// release is built from (tests.generated.1): whatever the bytes, it does not
+// panic, and answers packages or an error, never both and never neither, each
+// package with the name and the version its purl is made of.
+
+const fontsSeed = `{"source":"npm","copies":[{"package":"@ibm/plex-sans","version":"1.1.0","license":"OFL-1.1"},{"package":"@ibm/plex-mono","version":"1.1.0","license":"OFL-1.1"}]}`
+
+// FuzzReadFonts: see above.
+func FuzzReadFonts(f *testing.F) {
+	for _, s := range []string{fontsSeed, ``, `[]`, `{}`, `null`, `{"copies":null}`, `{"copies":[null]}`, `{"copies":[{"package":"a"}]}`,
+		`{"copies":[{"package":"a","version":1}]}`, fontsSeed[:len(fontsSeed)-4], "\x00"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, raw string) {
+		fonts, err := readFonts([]byte(raw))
+		if (err != nil) != (len(fonts) == 0) {
+			t.Fatalf("packages %+v beside the error %v", fonts, err)
+		}
+		for _, p := range fonts {
+			if p.name == "" || p.version == "" {
+				t.Fatalf("answered %+v, with no name or no version", p)
+			}
+		}
+	})
+}
+
+// TestTheFontsSeedReachesItsReader is the anti-vacuity check: the seed names
+// two packages; cut by four bytes it is an error, so what the target mutates
+// is read.
+func TestTheFontsSeedReachesItsReader(t *testing.T) {
+	want := []npmPackage{{"@ibm/plex-sans", "1.1.0", "OFL-1.1"}, {"@ibm/plex-mono", "1.1.0", "OFL-1.1"}}
+	if fonts, err := readFonts([]byte(fontsSeed)); err != nil || !slices.Equal(fonts, want) {
+		t.Errorf("the seed reads %+v, %v; want %+v", fonts, err, want)
+	}
+	if fonts, err := readFonts([]byte(fontsSeed[:len(fontsSeed)-4])); err == nil {
+		t.Errorf("the seed cut reads %+v, want an error", fonts)
+	}
+}
+
+// verify reads each SBOM of a release folder, which a tool this program did not
+// write made (tests.generated.1): whatever the bytes, it does not panic, and
+// answers a CycloneDX file, or an error and nothing of what it read.
+
+const sbomSeed = `{"bomFormat":"CycloneDX","metadata":{"component":{"name":"example.com/tiny","version":"v1.2.3"},"properties":[{"name":"cdx:gomod:build:env:GOOS","value":"linux"}]},"components":[{"name":"example.com/a","version":"v1.0.0","purl":"pkg:golang/example.com/a@v1.0.0"}]}`
+
+// FuzzReadSBOM: see above.
+func FuzzReadSBOM(f *testing.F) {
+	for _, s := range []string{sbomSeed, ``, `[]`, `{}`, `null`, `{"bomFormat":"SPDX"}`, `{"bomFormat":"CycloneDX"}`, `{"bomFormat":"CycloneDX","components":[null]}`,
+		`{"bomFormat":"CycloneDX","components":{}}`, sbomSeed[:len(sbomSeed)-4], "\x00"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, raw string) {
+		doc, err := readSBOM([]byte(raw))
+		if err != nil && !reflect.DeepEqual(doc, heldSBOM{}) {
+			t.Fatalf("read %+v beside the error %v", doc, err)
+		}
+		if err == nil && doc.BOMFormat != "CycloneDX" {
+			t.Fatalf("read %+v, which is no CycloneDX file", doc)
+		}
+	})
+}
+
+// TestTheSBOMSeedReachesItsReader is the anti-vacuity check: the seed's
+// program, property and component are read; cut by four bytes it is an error,
+// so what the target mutates is read.
+func TestTheSBOMSeedReachesItsReader(t *testing.T) {
+	doc, err := readSBOM([]byte(sbomSeed))
+	if err != nil || doc.Metadata.Component.Name != "example.com/tiny" || len(doc.Metadata.Properties) != 1 || len(doc.Components) != 1 || doc.Components[0].PURL != "pkg:golang/example.com/a@v1.0.0" {
+		t.Errorf("the seed reads %+v, %v; want its program, one property and one component", doc, err)
+	}
+	if doc, err := readSBOM([]byte(sbomSeed[:len(sbomSeed)-4])); err == nil {
+		t.Errorf("the seed cut reads %+v, want an error", doc)
+	}
 }

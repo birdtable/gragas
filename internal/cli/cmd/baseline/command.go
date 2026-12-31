@@ -48,9 +48,9 @@ holds more than the record: run it in CI after the linter.
 A linter's own baseline file is never written: where the tool has one,
 the plan says the command or setting to use.
 
-  gragas baseline golangci-report.json
-  gragas baseline golangci-report.json --apply
-  gragas baseline golangci-report.json --check`,
+  gragas baseline report.json
+  gragas baseline report.json --apply
+  gragas baseline report.json --check`,
 		Args:        cobra.ExactArgs(1),
 		Annotations: map[string]string{"writes": "with --apply"},
 	}
@@ -62,7 +62,7 @@ the plan says the command or setting to use.
 	}
 	f := c.Flags()
 	f.StringVar(&req.Tool, "tool", "", "The tool that wrote the report, where more than one plugin reads reports")
-	f.BoolVar(&check, "check", false, "Write nothing; end with findings where the report holds more than recorded")
+	f.BoolVar(&check, "check", false, "Compare and write nothing; end with findings where the comparison fails")
 	f.BoolVar(&req.NewRules, "new-rules", false, "Take in the findings of rules counted for the first time")
 	f.BoolVar(&req.Moved, "moved", false, "Take in the findings of files the record does not hold, where one it holds is gone")
 	f.Bool("apply", false, "Write the files")

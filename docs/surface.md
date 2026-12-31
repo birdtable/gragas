@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:f43e61de9af1fab8db220d0a2876255b869efd60f535df6137e1653c4e9ef262`
+Listing digest: `sha256:d9f16efb991b770fcf469f35bec420f4c8bdb39dae89bfd7133339b7d5f9a3c3`
 
-Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
+Listing sum: `c1ed1abbe1a42d78a184e1eee88a14f7f7b41e034037c366c49f4a7cdfda0c62`
 
 ## internal/port
 
@@ -238,7 +238,7 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 
 ## internal/model
 
-1129 exported names.
+1130 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -776,6 +776,7 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 - `LockRecord.PlacedFiles` (method) **internal**: `func() []LockFile` - PlacedFiles are the files gragas placed, as the lock lists them, or none when there is no lock.
 - `LockRecord.ReleaseFingerprint` (method) **internal**: `func() string` - ReleaseFingerprint is the fingerprint the lock holds its release to, or "" when there is no lock.
 - `LockRecord.ReleaseVersion` (method) **internal**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
+- `LockRecord.WaitRows` (method) **internal**: `func() []LockWait` - WaitRows are the rows of the rules that wait, as the lock lists them, or none when there is no lock.
 - `LockRecord.WrittenFiles` (method) **internal**: `func() []WrittenFile` - WrittenFiles are the files gragas wrote through a plugin, as the lock lists them, or none when there is no lock.
 - `LockRelease` (type) **internal**: `` struct{Release string `json:"release"`; Version string `json:"version"`} `` - LockRelease is a release as the lock names one.
 - `LockSetting` (type) **internal**: `` struct{Severity Severity `json:"severity"`; Value any `json:"value,omitzero"`; Options map[string]any `json:"options,omitzero"`; Filled []LockFill `json:"filled,omitempty"`} `` - LockSetting is how an entry is held: its severity, and the value and the options it has.
@@ -2845,3 +2846,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `bf195556f8b91d894db83da39b7bbe05ea480b6498dd977a18bbe0beeb96bbeb` the join of the drafts of own rules with the rules that wait: Result and Change gain what a replaced pin drops, beyond each side's own steps.
 - step `40e6aaa90746e276b247c25c648441fa15b7f49b67226885e7441f4114694415` The drafts of own rules joined with rules that wait, the pin's lines of change and the levels a package sets: the surface of both lines, and the step for rules that wait, which both held, counted once.
 - step `592330a9d8a2017c84eec15f23379ee01bcda5bd7656a9c6af146b4d1371be60` model.HeldIsNotKnown, the state of a project's own check of a rule whose tool a plugin alone may read, which status does not open. Internal.
+- step `7c46d087e9f9ac5312ce399f092860acb3b15373f19e82d274acab50d195a4bc` model.LockRecord gains WaitRows, the rows of the rules that wait, none without a lock. Internal.

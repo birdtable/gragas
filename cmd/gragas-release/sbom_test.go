@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -109,6 +110,39 @@ func TestNoSBOMIsWrittenWhenTheToolOrTheExplorerFails(t *testing.T) {
 	}
 }
 
+// TestNoSBOMIsWrittenOfAnArchiveWithNoOneBinaryOfItsSystem: the archive holds
+// one binary, by the name the system it was built for gives it, or there is no
+// SBOM. Risk: an SBOM of a binary nobody can start, or of one of two.
+func TestNoSBOMIsWrittenOfAnArchiveWithNoOneBinaryOfItsSystem(t *testing.T) {
+	t.Parallel()
+	of := system{OS: "linux", Arch: "amd64"}
+	folder := folderName(testTag, of) + "/"
+	own, other := folder+"gragas", folder+proc.FileName("windows", "gragas")
+	data := "binary for " + of.String()
+	for name, c := range map[string]struct {
+		files []file
+		says  string
+	}{
+		"another system's name": {[]file{{name: other, data: data}}, "the binary is built for " + of.String() + " and is named"},
+		"two binaries":          {[]file{{name: own, data: data}, {name: other, data: data}}, "holds 2 gragas binaries"},
+		"no binary":             {[]file{{name: folder + "LICENSE", data: "text"}}, "holds 0 gragas binaries"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			fx, tc := newFixture(t), goodChain()
+			archive, out := filepath.Join(fx.dist, "planted.tar.gz"), filepath.Join(fx.dist, "out.cdx.json")
+			write(t, archive, string(tarGz(t, c.files)))
+			code, said := runSBOM(t, fx, tc, archive, out)
+			if code != exit.Failed || !strings.Contains(said, c.says) {
+				t.Errorf("exit %d, said %q; want failed, saying %q", code, said, c.says)
+			}
+			if _, err := os.Stat(out); !os.IsNotExist(err) || len(tc.sboms) != 0 {
+				t.Errorf("an SBOM was written (%v), or the tool ran %d times", err, len(tc.sboms))
+			}
+		})
+	}
+}
+
 // TestVerifyRefusesAnSBOMThatIsNotOfItsArchive: verify reads each binary's
 // build info itself and refuses an SBOM that is missing, unlisted or says
 // anything else. Risk: a release whose SBOM is of another build.
@@ -190,7 +224,7 @@ func TestVerifyTakesAnSBOMThePinnedToolWrote(t *testing.T) {
 	}
 	dir := t.TempDir()
 	archive, name := filepath.Join(dir, "a.tar.gz"), archiveName(testTag, of)
-	write(t, archive, string(archivetest.TarGz(t, archivetest.Entry{Name: "tool/" + proc.FileName(of.OS, "gragas"), Type: '0', Mode: 0o755, Body: bin})))
+	write(t, archive, string(archivetest.TarGz(t, archivetest.Entry{Name: "tool/" + proc.FileName(of.OS, "gragas"), Type: '0', Mode: int64(fs.FileMode(0o755)), Body: bin})))
 	env := map[string]string{}
 	for _, kv := range configtest.Inherited() {
 		k, v, _ := strings.Cut(kv, "=")

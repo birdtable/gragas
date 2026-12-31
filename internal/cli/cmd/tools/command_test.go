@@ -265,6 +265,7 @@ func (s *session) TagSuggestions(context.Context) (model.TagSuggestions, error) 
 func (s *session) Tags(context.Context, kit.Cmd, string, bool) int     { return 0 }
 func (s *session) Waive(context.Context, kit.Cmd, model.WaiveRule) int { return 0 }
 func (s *session) Raise(context.Context, kit.Cmd, string) int          { return 0 }
+func (s *session) Leave(context.Context, kit.Cmd, bool) int            { return 0 }
 
 func (s *session) Baseline(context.Context, kit.Cmd, model.CountReport, bool) int          { return 0 }
 func (s *session) DecisionNew(context.Context, kit.Cmd, model.NewDecisionRecord) int       { return 0 }

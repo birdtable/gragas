@@ -41,16 +41,12 @@ func (t *taker) generateFromHead(ctx context.Context) (err error) {
 	if _, err := t.step(ctx, progRun{name: "git", args: []string{"-C", t.root, "checkout-index", "-a", out}, env: head}); err != nil {
 		return err
 	}
-	program := filepath.Join(dir, "generate.exe")
 	var failed error
 	for _, env := range [][]string{t.environ, head} {
 		if err := t.putFolders(ctx, env, tree, out); err != nil {
 			return err
 		}
-		if _, failed = t.step(ctx, progRun{name: "go", dir: tree, args: []string{"build", "-trimpath", "-buildvcs=false", "-o", program, "./" + takeGenerator}, env: t.environ}); failed != nil {
-			continue
-		}
-		if _, failed = t.step(ctx, progRun{name: program, args: []string{"-C", t.root}, env: t.environ}); failed == nil {
+		if _, failed = t.step(ctx, progRun{name: "go", dir: tree, args: []string{"run", "-trimpath", "-buildvcs=false", "./" + takeGenerator, "-C", t.root}, env: t.environ}); failed == nil {
 			break
 		}
 	}

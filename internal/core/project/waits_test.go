@@ -29,12 +29,15 @@ func TestANewRuleWaitsAtTheLevelOfNew(t *testing.T) {
 	there := model.PinLevel{For: "rule:go/new", Is: model.LoudError, In: []string{"api"}}
 	got := project.WaitingLevels([]model.PinLevel{all, named, forNew, there}, waits, day)
 	want := []model.PinLevel{all, named, forNew, there,
-		{For: "rule:go/new", Is: model.LoudReport},
+		{For: "rule:go/new", Is: model.LoudReport, Waiting: true},
 		{For: "rule:go/new", Is: model.LoudWarn, In: []string{"web"}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
-	for at, is := range map[string]model.Loudness{"": model.LoudReport, "web/app": model.LoudWarn, "api": model.LoudError} {
+	if k, _ := project.LevelAt(got, model.Rule{ID: "go/new"}, day, ""); k.Is != model.LoudReport {
+		t.Errorf("a new rule at the root is at %q, want %q", k.Is, model.LoudReport)
+	}
+	for at, is := range map[string]model.Loudness{"web/app": model.LoudWarn, "api": model.LoudError} {
 		if k, _ := project.LevelAt(got, model.Rule{ID: "go/new"}, day, at); k.Is != is {
 			t.Errorf("a new rule at %q is at %q, want %q", at, k.Is, is)
 		}

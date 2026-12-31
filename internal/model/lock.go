@@ -205,3 +205,12 @@ func (l *LockRecord) WrittenFiles() []WrittenFile {
 	}
 	return l.Written
 }
+
+// WaitRows are the rows of the rules that wait, as the lock lists them, or
+// none when there is no lock.
+func (l *LockRecord) WaitRows() []LockWait {
+	if l == nil {
+		return nil
+	}
+	return l.Waits
+}

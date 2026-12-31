@@ -35,7 +35,8 @@ const (
 
 // leaver is a project that follows release 1.0.0 with one placed file, each
 // record gragas keeps and a checks file of its own. No plugin is there, so a run
-// that starts one fails.
+// that starts one fails. No branch has a commit in common with its own, so the
+// base ref its lines speak of has no name.
 func leaver(t *testing.T) upProject {
 	t.Helper()
 	u := waivable(t, "base.errors.9", map[string]string{
@@ -48,6 +49,9 @@ func leaver(t *testing.T) upProject {
 		"main.go":                 "package main\n",
 	})
 	u.bare = true
+	u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+		w.SeedRepo(upRepo, porttest.Repo{Bases: noBaseRef()})
+	}
 	ask := u.ask
 	u.ask = func(a *coreapi.ProjectAsk) {
 		ask(a)
@@ -830,7 +834,12 @@ func takenOut(t *testing.T, files map[string]string, said []string) map[string]s
 		}
 	}
 	if len(said) > 0 && strings.Contains(strings.Join(said, "\n"), "delete a file that then holds nothing of yours") {
-		maps.DeleteFunc(out, func(_, text string) bool { return strings.TrimSpace(strings.TrimPrefix(text, "#!/bin/sh")) == "" })
+		maps.DeleteFunc(out, func(_, text string) bool {
+			if strings.HasPrefix(text, "#!") {
+				_, text, _ = strings.Cut(text, "\n")
+			}
+			return strings.TrimSpace(text) == ""
+		})
 	}
 	return out
 }
@@ -933,6 +942,49 @@ func TestThePrintedLinesTakeAProjectBackToWhatItWas(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestLeavingSaysToUnsetTheBaseRef: where the project has no CI file, the base
+// ref was set in a shell or in the CI's settings, so the plan says to unset it
+// there, and lists it as no line of a file.
+// Risk: a person looks in their files for a line that never was in one.
+// Planted failure: the line init printed is listed with the others.
+func TestLeavingSaysToUnsetTheBaseRef(t *testing.T) {
+	t.Parallel()
+	u := leaver(t)
+	p := planOf(t, u.leaves(t, wordedWorld(t, u), upRepo, false, "leave-1"))
+	want := "where you set " + coreapi.BaseRefVar + ", in a shell or in your CI's settings, unset it: it stands in no file gragas knows of"
+	if got := baseRefSaid(p); !slices.Equal(got, []string{want}) {
+		t.Errorf("of the base ref the plan says\n%s\nwant\n%s", strings.Join(got, "\n"), want)
+	}
+}
+
+// TestLeavingAWorkflowSaysNoBaseRefToUnset: where a workflow sets the base ref
+// for its step of check, the plan names that step's line in its file, and no
+// value set elsewhere.
+// Risk: a person looks in their shell for what the workflow holds. Planted
+// failure: the plan says to unset it whether a workflow is there or not.
+func TestLeavingAWorkflowSaysNoBaseRefToUnset(t *testing.T) {
+	t.Parallel()
+	const at = ".github/workflows/ci.yml"
+	tiers := coreapi.LoadTiers(embedded(t).Ports().Assets)
+	u := leaver(t).with(map[string]string{at: "on: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n" +
+		"      - run: gragas check --ci\n        env:\n          " + coreapi.BaseRefVar + ": origin/main\n"})
+	ask := u.ask
+	u.ask = func(a *coreapi.ProjectAsk) { ask(a); a.Tiers = tiers }
+	p := planOf(t, u.leaves(t, wordedWorld(t, u), upRepo, false, "leave-1"))
+	leaveSays(t, p, leaveLines, "ci: gragas check --ci, in a line of "+at)
+	if got := baseRefSaid(p); len(got) > 0 {
+		t.Errorf("of the base ref the plan says\n%s\nwant nothing: the workflow holds it", strings.Join(got, "\n"))
+	}
+}
+
+// baseRefSaid are the lines to take out that speak of the base ref, but for the
+// CI's own line, whose words say where its step takes it from.
+func baseRefSaid(p model.Plan) []string {
+	return slices.DeleteFunc(slices.Clone(saidIn(p, leaveLines)), func(l string) bool {
+		return strings.HasPrefix(l, "ci: ") || !strings.Contains(l, coreapi.BaseRefVar)
+	})
 }
 
 // TestLeavingNamesWhereCIRunsCheck: a line of check in a job of the person's own

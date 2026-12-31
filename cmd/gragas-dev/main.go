@@ -45,7 +45,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev tokens [--check] [-C dir]
        gragas-dev take [-C dir] <ref>
        gragas-dev wide [-C dir] base
-       gragas-dev affected [-C dir] base
        gragas-dev boards check --node path [-C root]
        gragas-dev licences list file | ignore file
        gragas-dev gate check [-C dir]
@@ -85,10 +84,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   gate     check: hold the files under gate/ to their schemas and to the tree:
            the exemptions, the standins and the shipped binary's closure, and
            the surface marks' base line to the base's
-  affected print the packages to vet, lint and test for the change from base to
-           HEAD, one a line with a tab and why it is chosen, or the one line ./...
-           for the whole module, which a change that is not Go code selects; the
-           tests that reach the tree's root or build a program are read from the source
   browsers hold the folder Playwright's own install placed (.tools/playwright-<version>) to the
            tree digest tools.yaml pins for --platform, refused on any difference
            and before a test starts a browser from it; with --print, print the
@@ -245,8 +240,6 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runShapes(ctx, m.environ, args[1:], stdout, stderr)
 		case "wide":
 			return runWide(ctx, m.environ, args[1:], stdout, stderr)
-		case "affected":
-			return runAffected(ctx, m.environ, args[1:], stdout, stderr)
 		case "boards":
 			return runBoards(ctx, m.environ, args[1:], stdout, stderr)
 		case "licences":

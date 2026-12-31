@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"path"
 	"reflect"
@@ -28,6 +29,8 @@ type pairSteps struct {
 	runs int
 	// refusal, when set, is how every run step is refused before it starts
 	refusal error
+	// broken, when set, is how every run step fails in the scratch folder dir
+	broken func(dir string) error
 	// ports is the world's ports with these steps
 	ports port.Ports
 }
@@ -37,17 +40,21 @@ func (s *pairSteps) Bind(ctx context.Context, sc plugin.Scope) (port.StepRunner,
 	if err != nil {
 		return nil, err
 	}
-	return pairRunner{StepRunner: r, of: s}, nil
+	return pairRunner{StepRunner: r, of: s, dir: sc.Scratch.Dir}, nil
 }
 
 type pairRunner struct {
 	port.StepRunner
-	of *pairSteps
+	of  *pairSteps
+	dir string
 }
 
 func (r pairRunner) Run(ctx context.Context, round, step int, st plugin.Step) (plugin.Result, error) {
 	if r.of.refusal != nil && st.Run != nil {
 		return plugin.Result{}, r.of.refusal
+	}
+	if r.of.broken != nil && st.Run != nil {
+		return plugin.Result{}, r.of.broken(r.dir)
 	}
 	res, err := r.StepRunner.Run(ctx, round, step, st)
 	if err == nil && res.Kind == plugin.KindRun {
@@ -79,6 +86,10 @@ type verifyChange struct {
 	refuses func(fixtures []string) bool
 	// fails makes every run's plan call fail
 	fails bool
+	// ends, when set, is how every run's plan call ends in the scratch folder dir
+	ends func(dir string) error
+	// reads, when set, is the plugin's reading of every run in the scratch folder dir
+	reads func(dir string) plugin.FindingsResponse
 	// folder is the pin's folder where it is not the repository's root
 	folder string
 }
@@ -137,6 +148,20 @@ func verifyWorldOf(t *testing.T, loadsCode bool, bad string, change verifyChange
 				return plugin.PlanResponse{}, &plugin.CallError{Code: plugin.CodeBug, Message: "the plugin broke"}
 			}
 			return ok(in)
+		}
+	}
+	if change.ends != nil {
+		ok := pl.OnPlan
+		pl.OnPlan = func(in plugin.PlanRequest) (plugin.PlanResponse, error) {
+			if in.For == plugin.ForRun {
+				return plugin.PlanResponse{}, change.ends(*in.Scratch)
+			}
+			return ok(in)
+		}
+	}
+	if change.reads != nil {
+		pl.OnFindings = func(in plugin.FindingsRequest) (plugin.FindingsResponse, error) {
+			return change.reads(*in.Scratch), nil
 		}
 	}
 	e.SeedTool("lint-b", model.Found{Path: "/tools/lint-b", Version: "1.5.0"})
@@ -567,22 +592,7 @@ func TestVerifyAnswersTheExamplesBesideARefusedOne(t *testing.T) {
 // Planted failure: verify's fault is equal to no other.
 func TestVerifyStopsAskingAPluginThatRefusesEveryExample(t *testing.T) {
 	t.Parallel()
-	ids := []model.RuleID{"base.errors.2", "base.errors.3", "base.errors.4", "base.errors.5"}
-	var change verifyChange
-	change.book = func(b *model.Book) {
-		for _, id := range ids {
-			alsoBound(id, "lint-b", "wrap-errors").book(b)
-		}
-		// one path each, so one batch holds them all
-		for i := range b.Rules {
-			b.Rules[i].Bindings[0].PairPath = fmt.Sprintf("errors%d.go", i)
-		}
-	}
-	change.release = func(release map[string]string) {
-		for _, id := range ids {
-			alsoBound(id, "lint-b", "wrap-errors").release(release)
-		}
-	}
+	change := fiveBound()
 	asked := 0
 	change.refuses = func([]string) bool { asked++; return true }
 	e, steps := verifyWorldOf(t, false, "", change)
@@ -596,6 +606,57 @@ func TestVerifyStopsAskingAPluginThatRefusesEveryExample(t *testing.T) {
 	for _, r := range got.Rules {
 		if r.Answer != model.VerifyNotChecked || !strings.Contains(r.Why, "settings.custom is not run") {
 			t.Errorf("rule %+v; want not checked with the refusal", r)
+		}
+	}
+	if len(got.Rules) != 5 {
+		t.Errorf("%d rules answered, want 5", len(got.Rules))
+	}
+}
+
+// fiveBound is verifyWorld with five rules bound to its tool, whose examples
+// one batch holds.
+func fiveBound() verifyChange {
+	ids := []model.RuleID{"base.errors.2", "base.errors.3", "base.errors.4", "base.errors.5"}
+	return verifyChange{book: func(b *model.Book) {
+		for _, id := range ids {
+			alsoBound(id, "lint-b", "wrap-errors").book(b)
+		}
+		// one path each, so one batch holds them all
+		for i := range b.Rules {
+			b.Rules[i].Bindings[0].PairPath = fmt.Sprintf("errors%d.go", i)
+		}
+	}, release: func(release map[string]string) {
+		for _, id := range ids {
+			alsoBound(id, "lint-b", "wrap-errors").release(release)
+		}
+	}}
+}
+
+// TestVerifyStopsAskingAPluginThatSaysItsToolRanOverNoExample: a plugin whose
+// reason names the scratch folder, which is another for each run, gives one
+// reason all the same, so no more is asked after the first three examples.
+//
+// Risk: such a tool is run once for each rule bound to it. Planted failure: the
+// reason is taken as it came.
+func TestVerifyStopsAskingAPluginThatSaysItsToolRanOverNoExample(t *testing.T) {
+	t.Parallel()
+	change := fiveBound()
+	asked := 0
+	change.reads = func(dir string) plugin.FindingsResponse {
+		asked++
+		return plugin.FindingsResponse{Why: new("no project in " + dir)}
+	}
+	e, steps := verifyWorldOf(t, false, "", change)
+	got, err := coreapi.VerifyProject(t.Context(), steps.ports, string(e.root), verifyPin, e.ask)
+	if err != nil {
+		t.Fatalf("verify: %v", err)
+	}
+	if asked != 4 {
+		t.Errorf("the plugin was asked %d times, want the batch and three cases alone", asked)
+	}
+	for _, r := range got.Rules {
+		if r.Answer != model.VerifyNotChecked || !strings.Contains(r.Why, "no project in the scratch folder") {
+			t.Errorf("rule %+v; want not checked with the plugin's reason", r)
 		}
 	}
 	if len(got.Rules) != 5 {
@@ -619,9 +680,15 @@ func TestVerifyEndsInAnErrorWhereItsRunIsCancelled(t *testing.T) {
 	}
 }
 
+// unsafeHome is how host refuses a step whose Home has no safe folder.
+type unsafeHome struct{}
+
+func (unsafeHome) Error() string        { return "the temp folder is inside the work tree /proj" }
+func (unsafeHome) Is(target error) bool { return target == port.ErrRefused }
+
 // TestVerifyEndsWhereGragasRefusesAStep: a step gragas refuses before it starts
-// is not the plugin's word on a config, so the run ends, with one refused run
-// in the journal.
+// is not the plugin's word on a config, so the run ends in the refusal's words,
+// says it of no example, and has one refused run in the journal.
 //
 // Risk: the refusal is journalled once a case, or the run goes on with a
 // refusal no journal holds. Planted failure: it is a case's fault.
@@ -629,10 +696,13 @@ func TestVerifyEndsWhereGragasRefusesAStep(t *testing.T) {
 	t.Parallel()
 	change := alsoBound("base.errors.2", "lint-b", "wrap-errors")
 	e, steps := verifyWorldOf(t, false, "", change)
-	steps.refusal = port.ErrRefused
+	steps.refusal = unsafeHome{}
 	got, err := coreapi.VerifyProject(t.Context(), steps.ports, string(e.root), verifyPin, e.ask)
-	if !errors.Is(err, port.ErrRefused) {
+	if !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), unsafeHome{}.Error()) {
 		t.Fatalf("verify = %+v, %v; want the refusal", got, err)
+	}
+	if said := fmt.Sprintf("%+v", got); strings.Contains(said, unsafeHome{}.Error()) {
+		t.Errorf("an answer holds the refusal that ended the run: %s", said)
 	}
 	runs, err := steps.ports.FileJournal.Runs(e.root)
 	if err != nil {
@@ -664,5 +734,94 @@ func TestVerifyLeavesARuleNotCheckedWhereItsPluginFails(t *testing.T) {
 	}
 	if len(got.Rules) != 1 || got.Rules[0].Answer != model.VerifyNotChecked || !strings.Contains(got.Rules[0].Why, "the plugin broke") || got.Word() != model.NotReady {
 		t.Errorf("verify = %+v ending %q; want not checked with the failure, not ready", got, got.Word())
+	}
+}
+
+// crash is a crashed module's error, as the plugin host lays it out.
+type crash struct{ why, log string }
+
+func (c crash) Error() string        { return c.Crashed(func(part string) string { return part }) }
+func (c crash) Is(target error) bool { return target == port.ErrTrap }
+func (c crash) Crashed(say func(string) string) string {
+	return port.ErrTrap.Error() + ": " + say(c.why) + "; its log ends " + say(c.log)
+}
+
+// TestVerifyNamesNoScratchFolderInAnAnswer: however a read ends, refused or
+// failed, at a call or at a step, or finished and not counted, the answer says
+// why and holds the name of the scratch folder nowhere, since that name differs
+// from run to run.
+//
+// Risk: two runs of verify over one project answer in other words. Planted
+// failure: the cause, the plugin's reason or a finding's path is said as it came.
+func TestVerifyNamesNoScratchFolderInAnAnswer(t *testing.T) {
+	t.Parallel()
+	names := func(p string) plugin.FindingsResponse {
+		return plugin.FindingsResponse{Ran: true, Findings: []plugin.Finding{{Key: "wrap-errors", Message: "wrap the error", Path: &p}}}
+	}
+	for name, c := range map[string]struct {
+		call, step func(dir string) error
+		read       func(dir string) plugin.FindingsResponse
+		says       string
+	}{
+		"a tool that did not run": {says: "the plugin says the tool did not run over the examples: no lint.json in the scratch folder", read: func(dir string) plugin.FindingsResponse {
+			return plugin.FindingsResponse{Why: new("no " + dir + "/lint.json in " + dir)}
+		}},
+		"a tool that did not run on Windows": {says: "did not run over the examples: no lint.json in the scratch folder", read: func(dir string) plugin.FindingsResponse {
+			return plugin.FindingsResponse{Why: new(strings.ReplaceAll("no "+dir+"/lint.json in "+dir, "/", "\\"))}
+		}},
+		"a finding on the folder itself":  {says: "a finding names the scratch folder, outside the folder", read: names},
+		"a finding on a path that climbs": {says: "a finding names ../x.go: ", read: func(dir string) plugin.FindingsResponse { return names(dir + "/../x.go") }},
+		"a refusal": {says: "the plugin refused the input (round 0): the plugin answered refused at /config/0: lint.json in the scratch folder is not run", call: func(dir string) error {
+			return &plugin.CallError{Code: plugin.CodeRefused, Path: "/config/0", Message: dir + "/lint.json in " + dir + " is not run"}
+		}},
+		"a refusal that lists": {says: "/config/0: lint.json is not run", call: func(dir string) error {
+			return &plugin.CallError{Code: plugin.CodeRefused, Message: dir, Refusals: []plugin.Refusal{{Path: "/config/0", Message: dir + "/lint.json is not run"}}}
+		}},
+		"a failed call": {says: "the read failed (round 0): the plugin answered bug: the plugin broke in the scratch folder", call: func(dir string) error {
+			return &plugin.CallError{Code: plugin.CodeBug, Message: "the plugin broke in " + dir}
+		}},
+		"a broken answer": {says: "the plugin's answer is not one at /steps: no step in the scratch folder", call: func(dir string) error {
+			return &plugin.AnswerError{Path: "/steps", Why: "no step in " + dir}
+		}},
+		"a crash": {says: "the plugin's module crashed: unreachable; its log ends cannot read lint.json", call: func(dir string) error {
+			return crash{why: "unreachable", log: "cannot read " + dir + "/lint.json"}
+		}},
+		"a step's folder that is gone": {says: "the read failed (round 0, step 0): open the scratch folder: file does not exist", step: func(dir string) error {
+			return fmt.Errorf("the scratch folder %q: %w", dir, &fs.PathError{Op: "open", Path: dir, Err: fs.ErrNotExist})
+		}},
+		"a step's file": {says: "write a/b.ts: file does not exist", step: func(dir string) error {
+			return fmt.Errorf("the file a/b.ts the step places: %w", &fs.PathError{Op: "write", Path: dir + "/a/b.ts", Err: fs.ErrNotExist})
+		}},
+		"a step's file on Windows": {says: `write a\b.ts: file does not exist`, step: func(dir string) error {
+			return &fs.PathError{Op: "write", Path: strings.ReplaceAll(dir+"/a/b.ts", "/", `\`), Err: fs.ErrNotExist}
+		}},
+		"an end of no such type": {says: "the read failed (round 0): " + port.ErrGrant.Error(), call: func(string) error { return port.ErrGrant }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			scratch := ""
+			seen := func(of func(string) error) func(string) error {
+				if of == nil {
+					return nil
+				}
+				return func(dir string) error { scratch = dir; return of(dir) }
+			}
+			change := verifyChange{ends: seen(c.call)}
+			if c.read != nil {
+				change.reads = func(dir string) plugin.FindingsResponse { scratch = dir; return c.read(dir) }
+			}
+			e, steps := verifyWorldOf(t, false, "", change)
+			steps.broken = seen(c.step)
+			got, err := coreapi.VerifyProject(t.Context(), steps.ports, string(e.root), verifyPin, e.ask)
+			if err != nil {
+				t.Fatalf("verify: %v", err)
+			}
+			if scratch == "" || len(got.Rules) != 1 || got.Rules[0].Answer != model.VerifyNotChecked || !strings.Contains(got.Rules[0].Why, c.says) {
+				t.Errorf("verify in %q = %+v; want not checked, saying %q", scratch, got, c.says)
+			}
+			if all := fmt.Sprintf("%+v", got); strings.Contains(strings.ReplaceAll(all, `\`, "/"), scratch) {
+				t.Errorf("the answer names the scratch folder %s: %s", scratch, all)
+			}
+		})
 	}
 }

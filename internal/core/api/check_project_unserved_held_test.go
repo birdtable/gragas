@@ -169,7 +169,14 @@ func TestStatusAndExplainSayNoToolHoldsARuleNoReleaseShips(t *testing.T) {
 			}
 
 			ask := coreapi.StatusAsk{Engine: "v1.0.0", Files: e.ask.Files, Readers: e.ask.Readers, Releases: e.ask.Releases, Contracts: e.Ports().Schema}
-			for refused, want := range map[string]model.HeldState{"": c.want, "audit/readers.json: made up": model.HeldIsNoEffect} {
+			for _, r := range []struct {
+				claim, refused string
+				want           model.HeldState
+			}{
+				{"the readers are read", "", c.want},
+				{"the readers are refused", "audit/readers.json: made up", model.HeldIsNoEffect},
+			} {
+				refused, want := r.refused, r.want
 				ask.Readers.Refused = refused
 				status, err := coreapi.StatusAt(t.Context(), e.Ports(), string(e.root), ".gragas/pin.json", ask)
 				if err != nil {

@@ -6,55 +6,15 @@ import { ESLint } from "eslint";
 import { load } from "js-yaml";
 import { describe, expect, it } from "vitest";
 import * as z from "zod";
+import { types } from "./lint-types.ts";
 
 const explorer = fileURLToPath(new URL("../", import.meta.url));
 
-const ConfigSchema = z.object({
-  languageOptions: z.object({
-    parserOptions: z
-      .object({
-        project: z.unknown().optional(),
-        projectService: z.unknown().optional(),
-      })
-      .default({}),
-  }),
-  rules: z.record(z.string(), z.unknown()),
-  plugins: z.record(z.string(), z.unknown()),
+// one linter for the whole file (ts.cycle.7)
+const eslint = new ESLint({
+  cwd: explorer,
+  overrideConfigFile: "eslint.edit.config.js",
 });
-const RuleSchema = z.object({
-  meta: z.object({
-    docs: z.object({ requiresTypeChecking: z.boolean().optional() }).optional(),
-  }),
-});
-const PluginSchema = z.object({ rules: z.record(z.string(), z.unknown()) });
-
-interface Types {
-  /** Whether the parser is told to build a type checker. */
-  readonly parsed: boolean;
-  /** The rules turned on that need one. */
-  readonly rules: readonly string[];
-}
-
-async function types(config: string, file: string): Promise<Types> {
-  const eslint = new ESLint({ cwd: explorer, overrideConfigFile: config });
-  const found = ConfigSchema.parse(await eslint.calculateConfigForFile(file));
-  const { project, projectService } = found.languageOptions.parserOptions;
-  const needs = (id: string): boolean => {
-    const cut = id.lastIndexOf("/");
-    const plugin = found.plugins[id.slice(0, cut)];
-    if (cut < 0 || plugin === undefined) return false;
-    const rule = PluginSchema.parse(plugin).rules[id.slice(cut + 1)];
-    return RuleSchema.parse(rule).meta.docs?.requiresTypeChecking === true;
-  };
-  // a calculated rule is [severity, ...options], 0 for off
-  const on = Object.entries(found.rules)
-    .filter(([, entry]) => z.array(z.unknown()).parse(entry)[0] !== 0)
-    .map(([id]) => id);
-  return {
-    parsed: Boolean(project) || Boolean(projectService),
-    rules: on.filter(needs),
-  };
-}
 
 const TaskfileSchema = z.object({
   tasks: z.object({
@@ -73,7 +33,7 @@ describe("edit tier lint", () => {
   ];
 
   it.each(files)("reads no types for %s", async (file) => {
-    expect(await types("eslint.edit.config.js", file)).toEqual({
+    expect(await types(eslint, file)).toEqual({
       parsed: false,
       rules: [],
     });
@@ -81,22 +41,12 @@ describe("edit tier lint", () => {
 
   // both files disable a typed rule, which the edit config turns off
   it("is green on a file that disables a typed rule", async () => {
-    const eslint = new ESLint({
-      cwd: explorer,
-      overrideConfigFile: "eslint.edit.config.js",
-    });
     const results = await eslint.lintFiles([
       "packages/standalone/src/routes/index.tsx",
       "packages/standalone/src/routes/rules.$id.tsx",
     ]);
     expect(results).toHaveLength(2);
     expect(results.flatMap((r) => r.messages)).toEqual([]);
-  });
-
-  it("would see the types the whole lint reads", async () => {
-    const typed = await types("eslint.config.js", "packages/core/data/load.ts");
-    expect(typed.parsed).toBe(true);
-    expect(typed.rules).toContain("@typescript-eslint/no-floating-promises");
   });
 
   it("goes through the warm server, which ends by itself", () => {

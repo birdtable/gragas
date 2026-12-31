@@ -67,6 +67,7 @@ internal/dev/pinned
 internal/dev/say
 internal/dev/standin
 internal/dev/surface
+internal/dev/take
 internal/dev/templates/command
 internal/dev/tokens
 internal/digest

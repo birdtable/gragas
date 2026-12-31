@@ -383,13 +383,14 @@ layers:
     kind: pure
     patterns:
       - internal/dev/...
-    holds: "the engine's own generators, imported by cmd/gragas-dev (and cmd/gragas-generate for generate) and the repository tests only: layers (this table and what it renders), gate (the registry under gate/ and what it says about the tree), surface (the exports of the ports and the model, with their marks), measure (coupling, size and function numbers, and what blocks), newcommand (the files of a new command from the golden example) and templates/command (that example) and generate (the contract schemas turned into Go types, TypeScript types, zod and the field reference), join (the one generated file that names the command packages), take (who writes a file, as task take asks it) and census (gate/os-api.txt's decision for each standard-library identifier that differs by system, held to the list go-testkit's census takes and to the lint)"
+    holds: "the engine's own generators, imported by cmd/gragas-dev (and cmd/gragas-generate for generate) and the repository tests only: layers (this table and what it renders), gate (the registry under gate/ and what it says about the tree), surface (the exports of the ports and the model, with their marks), measure (coupling, size and function numbers, and what blocks), newcommand (the files of a new command from the golden example) and templates/command (that example) and generate (the contract schemas turned into Go types, TypeScript types, zod and the field reference), join (the one generated file that names the command packages) and census (gate/os-api.txt's decision for each standard-library identifier that differs by system, held to the list go-testkit's census takes and to the lint)"
     template: "`internal/dev/*`: the engine's own tooling, not shipped"
     carves:
       - internal/dev/generate/pluginwire
       - internal/dev/pinned
       - internal/dev/say
       - internal/dev/standin
+      - internal/dev/take
     may:
       - internal/core/contract
       - internal/dev/generate/pluginwire
@@ -490,6 +491,26 @@ layers:
       - internal/model
       - internal/ordered
     why: "supply.intake.2, arch.layers.13: the release gragas pins for itself is its source files or, as a package, rulebook.json and rule files of one rule a line; internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives; the version the release states is read from its identity or its rulebook.json by the one reader, internal/ordered"
+
+  - layer: dev-take
+    kind: pure
+    packages:
+      - internal/dev/take
+    holds: "what task take decides about a file: who writes it, by gate/generated.txt, what its generated block is, and what number a judging both sides raised gets; it starts no program and reads no disk"
+    template: "`internal/dev/*`: the engine's own tooling, not shipped"
+    product: "gragas's: internal/dev/take reads gragas's own list of generated files and its judgedAs line, which no other program has, and no platform home is named in this table"
+    may:
+      - internal/pathglob
+    std:
+      - bytes
+      - fmt
+      - io/fs
+      - path
+      - regexp
+      - slices
+      - strconv
+      - strings
+    why: "supply.intake.2, arch.layers.13: internal/dev/take is imported by cmd/gragas-dev alone, never by cmd/gragas or the product; it imports the one leaf that reads a pattern"
 
   - layer: dev-entry
     kind: edge

@@ -1,10 +1,12 @@
 package tool
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"strings"
 
+	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -65,6 +67,37 @@ func refused(observed string, fix ...string) error {
 		return fmt.Errorf("%w: %w", port.ErrRefused, err)
 	}
 	return &Refused{Refusal: r}
+}
+
+// unhoused is a step whose Home has no safe folder to be made in. It matches
+// port.ErrRefused: nothing was started, and it is no failure of the step or of
+// the plugin that planned it. The folder's *hosttrust.Unsafe, and its fix, are
+// found in it.
+type unhoused struct {
+	says string
+	err  error
+}
+
+func (e *unhoused) Error() string { return e.says }
+
+// Is makes an unhoused match port.ErrRefused.
+func (e *unhoused) Is(target error) bool { return target == port.ErrRefused }
+
+func (e *unhoused) Unwrap() error { return e.err }
+
+// homeRefusal is err of runHome as a step answers it: a folder that is not safe
+// is a refusal in err's words, with a fix of one step after them, where
+// model.StepsOf leaves it, and any other error is as it was.
+func homeRefusal(err error) error {
+	u, ok := errors.AsType[*hosttrust.Unsafe](err)
+	if !ok {
+		return err
+	}
+	says := err.Error()
+	if len(u.Fix) > 0 {
+		says = u.Said(says)
+	}
+	return &unhoused{says: says, err: err}
 }
 
 // StepNotReady is a step whose program, at a version its grant serves, or

@@ -77,9 +77,9 @@ func TestCacheListJSONIsOneDocumentAndNullsSayWhy(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.stdout), &doc); err != nil {
 		t.Fatalf("stdout is not one JSON document: %v\n%s", err, r.stdout)
 	}
-	// Seven kinds: the tools kind of a grant's cache_vars and the store's
-	// speed copies are listed.
-	if doc.Schema != 1 || doc.Keep != "30d" || len(doc.Kinds) != 7 {
+	// Eight kinds: the tools kind of a grant's cache_vars, the store's speed
+	// copies and the kept plugin answers are listed.
+	if doc.Schema != 1 || doc.Keep != "30d" || len(doc.Kinds) != 8 {
 		t.Fatalf("schema %v keep %q kinds %d", doc.Schema, doc.Keep, len(doc.Kinds))
 	}
 	for _, k := range doc.Kinds {

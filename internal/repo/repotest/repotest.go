@@ -83,16 +83,15 @@ func BuiltPinned(root, bin string) error {
 	if err != nil {
 		return fmt.Errorf("%s has no build info: %w; task tools builds it", bin, err)
 	}
-	// A tool's module is a folder of tools named for it; hatch's is tools itself,
-	// which the hooks run it from, and gitleaks' is tools/gitleaks.mod.
+	// A tool's module is a folder of tools named for it, or a mod and a sum file
+	// there named for it; hatch's is tools itself, which the hooks run it from.
 	// the program is named for its tool, with the extension its system gives it
 	id := strings.TrimSuffix(filepath.Base(bin), filepath.Ext(bin))
 	name := id + "/go.sum"
-	switch id {
-	case "hatch":
+	if id == "hatch" {
 		name = "go.sum"
-	case "gitleaks":
-		name = "gitleaks.sum"
+	} else if _, err := os.Stat(filepath.Join(root, "tools", id+".sum")); err == nil {
+		name = id + ".sum"
 	}
 	sums, err := os.ReadFile(filepath.Join(root, "tools", filepath.FromSlash(name)))
 	if err != nil {

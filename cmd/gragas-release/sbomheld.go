@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -81,19 +82,29 @@ func (c sbomCheck) held(name string, s system, bi *debug.BuildInfo) error {
 }
 
 func (c sbomCheck) read(file string) (heldSBOM, error) {
-	var doc heldSBOM
 	raw, err := os.ReadFile(filepath.Join(c.dist, file))
 	if err != nil {
-		return doc, fmt.Errorf("the archive has no SBOM: %w", err)
+		return heldSBOM{}, fmt.Errorf("the archive has no SBOM: %w", err)
 	}
 	if got, listed := c.sums[file]; !listed || got != sum(raw) {
-		return doc, fmt.Errorf("%s does not list %s at its sha256 %s", sumsName, file, sum(raw))
+		return heldSBOM{}, fmt.Errorf("%s does not list %s at its sha256 %s", sumsName, file, sum(raw))
 	}
+	doc, err := readSBOM(raw)
+	if err != nil {
+		return heldSBOM{}, fmt.Errorf("%s: %w", file, err)
+	}
+	return doc, nil
+}
+
+// readSBOM reads the bytes of an SBOM: a CycloneDX file, or an error and
+// nothing of what was read.
+func readSBOM(raw []byte) (heldSBOM, error) {
+	var doc heldSBOM
 	if err := json.Unmarshal(raw, &doc); err != nil {
-		return doc, fmt.Errorf("%s: %w", file, err)
+		return heldSBOM{}, fmt.Errorf("read the SBOM's JSON: %w", err)
 	}
 	if doc.BOMFormat != "CycloneDX" {
-		return doc, fmt.Errorf("%s is no CycloneDX file", file)
+		return heldSBOM{}, errors.New("it is no CycloneDX file")
 	}
 	return doc, nil
 }

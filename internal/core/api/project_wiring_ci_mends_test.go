@@ -176,7 +176,12 @@ func TestAWorkflowToolHasItsHookLineBesideTheWorkflowInitGives(t *testing.T) {
 			seed[f] = "x"
 		}
 		root := w.Seed("proj", seed)
-		w.SeedRepo(root, porttest.Repo{Head: &model.HeadTree{Untracked: c.files}})
+		// init also names the base ref, and finds none here
+		bases := map[[2]string]string{}
+		for _, ref := range baseRefs() {
+			bases[[2]string{ref, "HEAD"}] = ""
+		}
+		w.SeedRepo(root, porttest.Repo{Bases: bases, Head: &model.HeadTree{Untracked: c.files}})
 		world := w.Ports()
 		history := world.History
 		got, err := ProjectWiringOf(t.Context(), world, ProjectWiringAsk{

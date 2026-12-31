@@ -1132,10 +1132,10 @@ tasks:
   # the first call built is the one that goes on.
   take-build:
     internal: true
-    status:
-      - git rev-parse -q --verify MERGE_HEAD && test -x "{{.GATE}}"
     cmds:
-      - task: gate-build
+      - cmd: "{{.GOFLAGS_GUARD}}"
+        timeout: 1m
+      - cmd: 'git rev-parse -q --verify MERGE_HEAD && test -x "{{.GATE}}" || go build -trimpath -o "{{.TOOLS}}/gragas-dev{{exeExt}}" ./cmd/gragas-dev'
         timeout: 5m
 
   explorer-format:

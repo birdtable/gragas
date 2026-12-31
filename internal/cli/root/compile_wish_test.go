@@ -58,6 +58,8 @@ func TestAProjectsCheckAndBuildsAskForTheCompiler(t *testing.T) {
 		"switch":              {args: []string{"switch", "globex", "2.0.0", "--from", globexFrom, "--content-hash", "t2:" + strings.Repeat("0", 64)}, want: 1},
 		"preset in a project": {args: []string{"preset"}, want: 1},
 		"preset --check":      {args: []string{"preset", "--check"}, want: 1},
+		"raise":               {args: []string{"raise", "std.errors.2"}},
+		"verify":              {args: []string{"verify"}},
 		"version":             {args: []string{"version"}},
 		"withdraw":            {args: []string{"withdraw"}},
 		"archive":             {args: []string{"archive"}},

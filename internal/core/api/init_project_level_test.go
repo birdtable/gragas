@@ -24,6 +24,8 @@ type levelledInit struct {
 	values []any
 	// cannot is what a build handed a change answers it can't do.
 	cannot []plugin.NotDone
+	// anyway has each build answer cannot, asked a change or not.
+	anyway bool
 }
 
 func levelledWorld(t *testing.T) *levelledInit {
@@ -62,7 +64,7 @@ func (l *levelledInit) host(root model.Root) {
 			text += "change " + row.Rule + " " + row.Key + "\n"
 		}
 		out := builtConf(text)
-		if len(in.Changed) > 0 {
+		if len(in.Changed) > 0 || l.anyway {
 			out.NotDone = l.cannot
 		}
 		return out, nil

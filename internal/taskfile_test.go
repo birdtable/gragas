@@ -1072,8 +1072,8 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 			t.Errorf("a go command of tools-check was given GOMAXPROCS %s, not the caller's 2", v)
 		}
 	}
-	planted := strings.Replace(taskfile, "      - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} --pnpm=",
-		"      - cmd: 'GOMAXPROCS=8 {{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} --pnpm=", 1)
+	planted := strings.Replace(taskfile, "      - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --module {{.TOOL_MODULES}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} --pnpm=",
+		"      - cmd: 'GOMAXPROCS=8 {{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --module {{.TOOL_MODULES}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} --pnpm=", 1)
 	if planted == taskfile {
 		t.Fatal("the plant found no tools-check line to change")
 	}
@@ -1530,7 +1530,7 @@ func TestNoTierRunsTheToolsTaskAndThePushNamesNoNetworkStep(t *testing.T) {
 }
 
 // TestToolsCheckTakesItsFilesThroughVariables: the
-// tools-check piece names the lock file, the file that pins the release tools
+// tools-check piece names the folder of the go tools' modules, the file that pins the release tools
 // and the folder of the tools by variables of the Taskfile, with the values
 // this repository keeps them at, so it carries no path of its own to the
 // preset another repository includes.
@@ -1538,7 +1538,7 @@ func TestToolsCheckTakesItsFilesThroughVariables(t *testing.T) {
 	t.Parallel()
 	task := read(t, "Taskfile.yml")
 	section := taskSection(t, "tools-check")
-	for _, want := range []string{"--lock {{.LOCK_FILE}}", "--pins {{.PINS_FILE}}", "--bin {{.TOOLS}}", "--pnpm={{.PNPM_TREES}}"} {
+	for _, want := range []string{"--module {{.TOOL_MODULES}}", "--pins {{.PINS_FILE}}", "--bin {{.TOOLS}}", "--pnpm={{.PNPM_TREES}}"} {
 		if !strings.Contains(section, want) {
 			t.Errorf("tools-check does not pass %s", want)
 		}

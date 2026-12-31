@@ -67,15 +67,17 @@ func (k kitSession) checkBaseline(ctx context.Context, c *cobra.Command, at core
 		return s.end(ending{word: model.NotReady, what: unread.Error()})
 	}
 	s.data = coreapi.PlanDocument(made, mask)
+	var lines []string
 	for _, section := range made.Sections {
 		if section.Shown != nil {
 			section = *section.Shown
 		}
-		s.say(section.Title)
+		lines = append(lines, section.Title)
 		for _, line := range section.Lines {
-			s.say("  " + line)
+			lines = append(lines, "  "+line)
 		}
 	}
+	s.sayReport(lines...)
 	if grown {
 		return s.end(ending{word: model.Findings, what: "the report holds more findings than recorded"})
 	}

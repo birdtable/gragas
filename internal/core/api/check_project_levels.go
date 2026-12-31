@@ -43,9 +43,6 @@ const waitDays = 90
 // waitChecks is out with the rules that wait by the lock, judged on today: each
 // is listed and fails nothing, those that have waited too long first.
 func waitChecks(l project.Loaded, today string, out model.ProjectCheck) model.ProjectCheck {
-	if l.Records.Lock == nil {
-		return out
-	}
 	var late, rest []string
 	// a day that is not one gives no first day, so nothing is late
 	day, err := time.Parse(time.DateOnly, today)
@@ -53,7 +50,7 @@ func waitChecks(l project.Loaded, today string, out model.ProjectCheck) model.Pr
 	if err == nil {
 		first = day.AddDate(0, 0, -waitDays).Format(time.DateOnly)
 	}
-	for _, w := range l.Records.Lock.Waits {
+	for _, w := range l.Records.Lock.WaitRows() {
 		line := "waits since " + w.Since + ", " + project.WaitLine(w)
 		if w.Since < first {
 			late = append(late, "waits more than 90 days, "+strings.TrimPrefix(line, "waits "))

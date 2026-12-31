@@ -42,13 +42,19 @@ func exec(t *testing.T, s *session, args ...string) error {
 // Risk: the successor read as the name confirmed, so a dry run confirms itself.
 func TestArchiveHandsTheRunTheSuccessorAndTheName(t *testing.T) {
 	t.Parallel()
-	for confirmed, args := range map[string][]string{"old-rules": {"team-rules", "--confirm", "old-rules"}, "": {"team-rules"}} {
+	for name, c := range map[string]struct {
+		args      []string
+		confirmed string
+	}{
+		"with --confirm": {[]string{"team-rules", "--confirm", "old-rules"}, "old-rules"},
+		"without it":     {[]string{"team-rules"}, ""},
+	} {
 		s := &session{}
-		if err := exec(t, s, args...); err != nil {
-			t.Fatal(err)
+		if err := exec(t, s, c.args...); err != nil {
+			t.Fatalf("%s: %v", name, err)
 		}
-		if want := (model.ArchiveRulebook{Successor: "team-rules"}); s.got == nil || *s.got != want || s.confirmed != confirmed {
-			t.Errorf("%q handed %+v confirmed %q, want %+v confirmed %q", args, s.got, s.confirmed, want, confirmed)
+		if want := (model.ArchiveRulebook{Successor: "team-rules"}); s.got == nil || *s.got != want || s.confirmed != c.confirmed {
+			t.Errorf("%s: %q handed %+v confirmed %q, want %+v confirmed %q", name, c.args, s.got, s.confirmed, want, c.confirmed)
 		}
 	}
 }

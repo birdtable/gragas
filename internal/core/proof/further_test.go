@@ -2,6 +2,7 @@ package proof_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -112,7 +113,13 @@ func TestAFurtherBadExampleIsJudgedAsTheFirstIs(t *testing.T) {
 			r.say(2, "no-x src/a.go\n")
 			req := r.request(model.Isolated, furtherCase())
 			var failed []string
-			req.Failed = func(_ proof.Job, err error) { failed = append(failed, err.Error()) }
+			var of []*proof.CaseError
+			req.Failed = func(_ proof.Job, err error) {
+				failed = append(failed, err.Error())
+				if e, ok := errors.AsType[*proof.CaseError](err); ok {
+					of = append(of, e)
+				}
+			}
 			c.spoil(r, &req)
 			got, err := proof.Run(context.Background(), r.w.Ports(), req)
 			if err != nil || len(got) != 1 || got[0].Result != model.TruthNotRun || got[0].Reason != c.reason {
@@ -120,6 +127,9 @@ func TestAFurtherBadExampleIsJudgedAsTheFirstIs(t *testing.T) {
 			}
 			if c.reason == model.ReasonToolFailed && (len(failed) != 1 || !strings.Contains(failed[0], "bad-2.go")) {
 				t.Errorf("failed %q, want the file named", failed)
+			}
+			if c.reason == model.ReasonToolFailed && (len(of) != 1 || of[0].Rule != furtherCase().Rule || of[0].Pair != furtherCase().Pair.Number) {
+				t.Errorf("the fault is told of %+v, want the rule and pair of the case", of)
 			}
 			r.free(t)
 		})

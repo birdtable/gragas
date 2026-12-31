@@ -2,12 +2,15 @@ package internal
 
 import (
 	"bytes"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/birdtable/go-proc/proc"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -29,15 +32,25 @@ func TestThePinnedSBOMToolWritesOneFileForOneBinary(t *testing.T) {
 	if err := sumPinned(tool, sums); err != nil {
 		t.Fatal(err)
 	}
+	goTool, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
 	run := func(dir string, env []string, args ...string) string {
 		t.Helper()
-		cmd := exec.CommandContext(t.Context(), "go", args...) //nolint:gosec // go env, build and run of this module and of the test's own
-		cmd.Dir, cmd.Env = dir, append(configtest.Inherited(), env...)
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("go %q: %v\n%s", args, err, out)
+		res, err := proc.Run(t.Context(), proc.Cmd{
+			Path:      goTool,
+			Args:      args,
+			Dir:       dir,
+			Env:       append(configtest.Inherited(), env...),
+			Timeout:   5 * time.Minute,
+			MaxOutput: 1 << 20,
+			Drain:     10 * time.Second,
+		})
+		if err != nil || res.Code != 0 {
+			t.Fatalf("go %q: exit %d, %v\n%s%s", args, res.Code, err, res.Stdout, res.Stderr)
 		}
-		return string(out)
+		return string(res.Stdout)
 	}
 	other := "windows"
 	if strings.TrimSpace(run(".", nil, "env", "GOHOSTOS")) == other {
@@ -64,12 +77,8 @@ func TestThePinnedSBOMToolWritesOneFileForOneBinary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := "gragas"
-	if other == "windows" {
-		name = "gragas.exe"
-	}
 	archive := filepath.Join(module, "a.tar.gz")
-	if err := os.WriteFile(archive, archivetest.TarGz(t, archivetest.Entry{Name: "tiny/" + name, Type: '0', Mode: 0o755, Body: bin}), 0o600); err != nil {
+	if err := os.WriteFile(archive, archivetest.TarGz(t, archivetest.Entry{Name: "tiny/" + proc.FileName(other, "gragas"), Type: '0', Mode: int64(fs.FileMode(0o755)), Body: bin}), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var files [2][]byte

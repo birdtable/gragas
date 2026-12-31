@@ -92,7 +92,7 @@ func runsWith(c *cobra.Command, login string, args, more []string) [][]string {
 // arguments.
 func changing() map[string][]string {
 	return map[string][]string{
-		"waive": {"go.style.1"}, "baseline": {"old"}, "withdraw": {"1.0.0"}, "archive": {"globex"}, "upgrade": nil, "switch": {"globex", "2.0.0"}, "preset": nil, "release": nil, "release review": {"no-loops"},
+		"waive": {"go.style.1"}, "baseline": {"old"}, "withdraw": {"1.0.0"}, "archive": {"globex"}, "upgrade": nil, "raise": {"go.style.1"}, "leave": nil, "switch": {"globex", "2.0.0"}, "preset": nil, "release": nil, "release review": {"no-loops"},
 		"rule new": nil, "rule edit": {"go.style.1"}, "rule promote": {"go.style.1"}, "rule demote": {"go.style.1"}, "rule retire": {"go.style.1"},
 		"plugin add": {"bundle"}, "plugin upgrade": {"bundle", "demo"}, "plugin record": {"bundle"},
 		"tags add": {"language:go"}, "tags remove": {"language:go"},

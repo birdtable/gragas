@@ -1,8 +1,10 @@
 package tool_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,6 +12,7 @@ import (
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // TestAStepsRefusedTempFolderIsNamedByTheFolderItIsIn: a held step whose temp
@@ -48,6 +51,36 @@ func TestAStepsRefusedTempFolderIsNamedByTheFolderItIsIn(t *testing.T) {
 		if _, err := stepRunOf(t, r); err != nil || !fileThere(mark) {
 			t.Errorf("the temp folder outside %s = %v, the tool ran %v; want it run", c.name, err, fileThere(mark))
 		}
+	}
+}
+
+// TestAStepWithNoSafeHomeIsRefused: a step whose Home would be made in its
+// scratch folder is a refusal of gragas, in the words and with the fix of the
+// folder that is not safe, and is no limit that could not be held. It sets the
+// temp folder, so it cannot be parallel.
+//
+// Risk: what no example can mend is said of each example, as a plugin that
+// failed, and the folder to move is not named. Planted failure: the folder's
+// error is answered as it came.
+func TestAStepWithNoSafeHomeIsRefused(t *testing.T) {
+	// serial: it sets the temp folder of this process, which the step is judged by
+	t.Setenv(configtest.TempNames(t)[0], os.TempDir()) // set again below, by setTemp
+	r, _, s, mark := heldStep(t, "")
+	setTemp(t, filepath.Join(filepath.FromSlash(s.Scratch.Dir), "tmp"))
+	_, err := stepRunOf(t, r)
+	unsafe, ok := errors.AsType[*hosttrust.Unsafe](err)
+	if !ok || !errors.Is(err, port.ErrRefused) || errors.Is(err, port.ErrNotHeld) || fileThere(mark) {
+		t.Fatalf("a step with no safe Home = %v, its tool ran %v; want a refusal that holds the folder's, nothing started", err, fileThere(mark))
+	}
+	if want := "trust run home: " + unsafe.Error() + ": " + strings.Join(unsafe.Fix, ""); err.Error() != want {
+		t.Errorf("the refusal says %q, want %q", err, want)
+	}
+	fix, ok := errors.AsType[interface {
+		error
+		Steps() []string
+	}](err)
+	if !ok || len(unsafe.Fix) == 0 || !slices.Equal(fix.Steps(), unsafe.Fix) {
+		t.Errorf("the refusal lost its fix %q", unsafe.Fix)
 	}
 }
 

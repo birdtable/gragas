@@ -41,7 +41,7 @@ func TestAPinNamesTheProjectsOwnRules(t *testing.T) {
 		with(t, "own", "", "name", "acme"):           at + "own is empty: write the folder of your own rules",
 		with(t, "own", ".", "name", "acme"):          at + "own is the project's own folder: write one folder inside it",
 		with(t, "own", "../up", "name", "acme"):      at + "own leaves the project: write a folder inside it, with no .. step",
-		with(t, "own", "/etc", "name", "acme"):       at + "own is absolute: write the folder relative to the project",
+		with(t, "own", "/ours", "name", "acme"):      at + "own is absolute: write the folder relative to the project",
 		with(t, "own", "a//b", "name", "acme"):       at + "own is not a clean path: write it slash-separated, with no empty or . step and no slash at the end",
 		with(t, "own", "git@host:x", "name", "acme"): at + "own is an address: write a folder of the project",
 	} {

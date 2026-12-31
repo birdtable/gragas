@@ -55,6 +55,9 @@ const cantChange, cantChangeFolder = "change", "change-folder"
 // undone that the plugin can't put at report is not checked at report.
 func (c *placedCheck) runShown(tool string, shown []project.PlaceFile, undone []modelplugin.NotDone) {
 	for _, n := range undone {
+		if what, ok := strings.CutPrefix(n.What, notAsked); ok {
+			c.unchecked(tool + " can't do " + what + " of " + modelplugin.Shown(n.Rule) + inFolders(n.Folders, modelplugin.Shown) + ": " + modelplugin.Shown(n.Why))
+		}
 		if n.What == cantReport {
 			c.unchecked(modelplugin.Shown(n.Rule) + " is not checked at report by " + tool + inFolders(n.Folders, modelplugin.Shown) + ": " + modelplugin.Shown(n.Why))
 		}

@@ -175,7 +175,11 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 			packages[i].Entries, _ = f.globs(packages[i], nil)
 		}
 	}
-	waits, day := refilled(c.l.Records.Lock.Waits, c.read.book, c.l.Pin.Places), dateOf(c.ask.Today)
+	var waits []model.LockWait
+	if lock := c.l.Records.Lock; lock != nil {
+		waits = refilled(lock.Waits, c.read.book, c.l.Pin.Places)
+	}
+	day := dateOf(c.ask.Today)
 	leftOut := pinLeftOut(c.read.book, c.l.Folder, c.l.Pin.Take, c.l.Pin.Skips, dateOf(c.ask.Today))
 	packages, _, err = heldBack(waits, ownBound(ownRules(c.read.book), entries), leftOutWhole(leftOut), trialRules(c.read.book), tool, packages)
 	if err != nil {

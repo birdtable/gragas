@@ -200,6 +200,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | Path | Whose | Where it is |
 |---|---|---|
 | `exemptions.json` | the gate | a list of the gate's registry folder, named by its own name (13.2) |
+| `AGENTS.md` | a project | the agents' file at its root, which gragas reads and never writes (spec.md S17) |
 | `.gitlab-ci.yml` | a project | a file of a CI system `check` cannot follow (checks.md, Tools in CI) |
 | `.circleci/config.yml` | a project | a file of a CI system `check` cannot follow (checks.md, Tools in CI) |
 | `azure-pipelines.yml` | a project | a file of a CI system `check` cannot follow (checks.md, Tools in CI) |

@@ -49,6 +49,8 @@ func landed(t *testing.T, start, ours tree, theirs ...tree) string {
 	t.Helper()
 	dir := t.TempDir()
 	gitIn(t, dir, "init", "-q", "-b", "main")
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	first := tree{take.File: takenList}
 	maps.Copy(first, start)
 	commitTree(t, dir, first, "start")

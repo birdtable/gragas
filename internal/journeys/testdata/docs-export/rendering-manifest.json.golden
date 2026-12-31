@@ -123,19 +123,22 @@
       "anchors": [
         "keeping-a-project-current",
         "move-to-a-newer-release",
+        "take-a-rule-that-waits-into-force",
         "move-to-another-rulebook",
         "write-the-placed-files-again",
+        "test-that-your-settings-hold-the-rules",
         "change-the-projects-tags",
         "record-an-exception",
-        "count-old-findings-down"
+        "count-old-findings-down",
+        "leave-the-rulebook"
       ],
       "attribution": [],
       "language": "en",
       "omitted": [],
       "path": "handbook/keeping-a-project-current.md",
       "rules": [],
-      "source_hash": "sha256:69dc72d98cec78fde667b8023e559df53abc62916b7b13d70f3d1d47a7965f53",
-      "written_hash": "sha256:69dc72d98cec78fde667b8023e559df53abc62916b7b13d70f3d1d47a7965f53"
+      "source_hash": "sha256:c3a6323a7811e676c62cdbfc32d113cbb633134cf75e8b505ec56151c74364ab",
+      "written_hash": "sha256:c3a6323a7811e676c62cdbfc32d113cbb633134cf75e8b505ec56151c74364ab"
     },
     {
       "anchors": [

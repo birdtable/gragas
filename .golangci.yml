@@ -1643,31 +1643,6 @@ linters:
             - github.com/birdtable/gragas/internal/sharedrow$
             - github.com/birdtable/gragas/internal/slots$
             - github.com/birdtable/gragas/internal/wcag$
-        layer-dev-take:
-          list-mode: lax
-          files: ["**/internal/dev/take/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: the shipped binary's closure holds no dev code, and a generator imports the leaves only"
-          allow:
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/contract$
-            - github.com/birdtable/gragas/internal/dev/generate/pluginwire$
-            - github.com/birdtable/gragas/internal/dev/take$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/ordered$
-            - github.com/birdtable/gragas/internal/pathglob$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/rendered$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-            - github.com/birdtable/gragas/internal/scaletest$
-            - github.com/birdtable/gragas/internal/sharedrow$
-            - github.com/birdtable/gragas/internal/slots$
-            - github.com/birdtable/gragas/internal/wcag$
         layer-dev-templates-command:
           list-mode: lax
           files: ["**/internal/dev/templates/command/**"]
@@ -1786,6 +1761,23 @@ linters:
             - github.com/birdtable/gragas/internal/host/treepin$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
+        layer-dev-take:
+          list-mode: lax
+          files: ["**/internal/dev/take/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "supply.intake.2, arch.layers.13: internal/dev/take is imported by cmd/gragas-dev alone, never by cmd/gragas or the product; it imports the one leaf that reads a pattern"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/dev/take$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/archivetest$
@@ -4176,54 +4168,6 @@ linters:
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
             - pkg: plugin
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-        pure-dev-take:
-          list-mode: strict
-          files: ["**/internal/dev/take/**", "!$test"]
-          allow:
-            - archive/zip$
-            - bytes$
-            - cmp$
-            - context$
-            - crypto/hmac$
-            - embed$
-            - encoding/base64$
-            - encoding/hex$
-            - encoding/json$
-            - errors$
-            - fmt$
-            - go/ast$
-            - go/format$
-            - go/parser$
-            - go/token$
-            - go/types$
-            - io$
-            - io/fs$
-            - maps$
-            - net/url$
-            - path$
-            - regexp$
-            - regexp/syntax$
-            - slices$
-            - strconv$
-            - strings$
-            - text/template$
-            - time$
-            - github.com/birdtable/gragas
-          deny:
-            - pkg: os
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: os/exec
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net$
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net/http
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: syscall
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: unsafe
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: plugin
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
         pure-dev-templates-command:
           list-mode: strict
           files: ["**/internal/dev/templates/command/**", "!$test"]
@@ -4352,6 +4296,34 @@ linters:
           files: ["**/internal/dev/say/**", "!$test"]
           allow:
             - io$
+            - github.com/birdtable/gragas
+          deny:
+            - pkg: os
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: os/exec
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net$
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net/http
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: syscall
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: unsafe
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: plugin
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+        pure-dev-take:
+          list-mode: strict
+          files: ["**/internal/dev/take/**", "!$test"]
+          allow:
+            - bytes$
+            - fmt$
+            - io/fs$
+            - path$
+            - regexp$
+            - slices$
+            - strconv$
+            - strings$
             - github.com/birdtable/gragas
           deny:
             - pkg: os

@@ -35,9 +35,8 @@ interface Dependency {
 /** Whether an exports map names types under any of its conditions. */
 function exportsTypes(value: unknown): boolean {
   if (typeof value !== "object" || value === null) return false;
-  return Object.entries(value).some(
-    ([key, inner]) => key === "types" || exportsTypes(inner),
-  );
+  const entries: [string, unknown][] = Object.entries(value);
+  return entries.some(([key, inner]) => key === "types" || exportsTypes(inner));
 }
 
 /**

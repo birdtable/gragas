@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-as-of: 2026-12-28
+as-of: 2026-12-31
 ---
 
 # Keeping a project current
@@ -22,6 +22,17 @@ A project on GitHub Actions with no package manager can ask once a week by itsel
 The plan names the rules of your project that change, with each tool setting that is new, gone or set to something else, and says how many other rules do. It lists what the new releases ask you to do, and says how many of their actions are for those other rules. It lists the waivers that move or lose their rule, and the files that change. A placed file that someone edited stops the upgrade and is named, with the lines that would be lost.
 
 Below the plan, `gragas upgrade` prints the lines of your own files that the new release asks for otherwise: the ones to add, each changed one over what it was, and the ones it asks for no more. It writes none of them. A place the rulebook declares and your pin doesn't name is in the plan, with the rules that wait for it.
+
+## Take a rule that waits into force
+
+An upgrade turns no build red and loosens none. A new rule waits at report, and a rule that got stricter or looser keeps the value it had. The plan lists them under "Rules that wait", and the lock keeps both values. Take the one that waits, a rule at a time:
+
+```text
+gragas raise <rule>            what the waiting value changes, and nothing written
+gragas raise <rule> --apply    take it, and write the placed files again
+```
+
+A rule of which nothing waits is refused.
 
 ## Move to another rulebook
 
@@ -46,6 +57,14 @@ Where a release places tool configs in the project, `gragas preset` writes one t
 gragas preset --check    fail where a placed file differs
 gragas preset --apply    write what is missing
 ```
+
+## Test that your settings hold the rules
+
+```text
+gragas verify
+```
+
+It runs the rulebook's example pairs through your project's own tools with your project's own config files, and says of each bound rule whether it holds, doesn't hold, with the file and the setting, or is not checked, with why. A rule that was not run never counts as holding. No source file of yours is read into the run, and nothing is written below the project. `gragas check` does not start it, so run it after you change a tool's config.
 
 ## Change the project's tags
 
@@ -85,3 +104,13 @@ gragas baseline golangci-report.json --check
 ```
 
 The plan shows the rules of the subject bugs first, and `--apply` writes `.gragas/baseline.jsonl`. A count only goes down: a report with fewer findings makes the record smaller, and one with more is refused. `--new-rules` takes in the findings of rules counted for the first time, and `--moved` those of a moved file. `--check` writes nothing and ends with findings where the report holds more than the record, so run it in your pipeline after the linter. `gragas check` counts no findings.
+
+## Leave the rulebook
+
+```text
+gragas leave                            what goes, what stays and why, and nothing written
+gragas leave --apply                    take out the files gragas wrote
+gragas leave --keep-settings --apply    the same, and your linters keep their placed files
+```
+
+A file goes only where it is as gragas wrote it, and every other file stays. The plan names what is lost with the records, such as each skip with its reason, and says which records git has no copy of. It lists the lines you wrote for gragas in a linter's config, a task or a CI file: take those out yourself. A linter whose config still names a file that is gone fails until you do.

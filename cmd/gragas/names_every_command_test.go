@@ -166,6 +166,7 @@ func sayNotEach(t *testing.T, p named, onceOnly bool) {
 		"gragas cache":    nil, "gragas cache list": nil, "gragas cache clear": nil, "gragas contract": nil,
 		"gragas contract fields": {"rule"}, "gragas journal": nil, "gragas journal list": nil,
 		"gragas journal recover": nil, "gragas journal restore": {"0"}, "gragas init": {"--kind", "rulebook", "--name", "r", "--owner", "me"},
+		"gragas leave": nil, "gragas raise": {"base.general.1"}, "gragas verify": nil,
 	}
 	// The commands that are not run, and why.
 	notRun := map[string]string{

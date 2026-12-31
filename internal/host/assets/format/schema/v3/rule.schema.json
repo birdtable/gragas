@@ -5,7 +5,10 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "statement"],
-  "dependentRequired": {"bindings": ["strength", "status", "origin"]},
+  "anyOf": [
+    {"required": ["strength", "status", "origin"]},
+    {"properties": {"bindings": {"const": []}}}
+  ],
   "properties": {
     "id": {"$ref": "defs.schema.json#/$defs/id"},
     "aliases": {"$ref": "defs.schema.json#/$defs/ids", "description": "ids the rule had before it was renumbered"},

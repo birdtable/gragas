@@ -186,8 +186,8 @@ func TestTheWritingCommandsComeFromTheCode(t *testing.T) {
 		}
 	}
 	walk(s.newRoot(t.Context()))
-	if !slices.Equal(writing, []string{"archive", "baseline", "bind", "clear", "check", "fixture", "govern", "new", "docs", "explorer", "fetch", "init", "recover", "leave", "add", "approve", "record", "upgrade", "preset", "prove", "release", "review", "tag", "demote", "edit", "new", "promote", "retire", "new", "switch", "add", "remove", "upgrade", "validate", "waive", "withdraw"}) {
-		t.Errorf("writing commands = %v, want [archive baseline bind clear check fixture govern new docs explorer fetch init recover leave add approve record upgrade preset prove release review tag demote edit new promote retire new switch add remove upgrade validate waive withdraw]", writing)
+	if !slices.Equal(writing, []string{"archive", "baseline", "bind", "clear", "check", "fixture", "govern", "new", "docs", "explorer", "fetch", "init", "recover", "leave", "add", "approve", "record", "upgrade", "preset", "prove", "raise", "release", "review", "tag", "demote", "edit", "new", "promote", "retire", "new", "switch", "add", "remove", "upgrade", "validate", "waive", "withdraw"}) {
+		t.Errorf("writing commands = %v, want [archive baseline bind clear check fixture govern new docs explorer fetch init recover leave add approve record upgrade preset prove raise release review tag demote edit new promote retire new switch add remove upgrade validate waive withdraw]", writing)
 	}
 }
 

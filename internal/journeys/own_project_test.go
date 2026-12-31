@@ -68,7 +68,9 @@ func ownSaidIn(t *testing.T, dir string) string {
 // Risk: an upgrade writes the built files without the project's own rules.
 func TestAProjectWithTwelveOwnRules(t *testing.T) {
 	t.Parallel()
-	env, source, first, dir := initOnBuiltRelease(t, takesFromNone, harnessAdded, standinBound)
+	// standinBound commits the source itself, so the harness goes after it: its
+	// files are what the setup commits
+	env, source, first, dir := initOnBuiltRelease(t, takesFromNone, standinBound, harnessAdded)
 	env["COLUMNS"] = "200"
 	pin := filepath.Join(".gragas", "pin.json")
 	write(t, dir, pin, strings.Replace(read(t, dir, pin), "{", `{"own":"own","name":"acme",`, 1))

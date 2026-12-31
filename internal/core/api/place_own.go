@@ -31,6 +31,9 @@ type toPlace struct {
 	shown []project.PlaceFile
 	// undone are, by tool, what its build answered it can't do.
 	undone map[string][]plugin.NotDone
+	// changing are, by tool, the rules its build was asked a changed value for,
+	// and those that share a key with one.
+	changing map[string]map[string]bool
 	// asked are the lines the builds ask a person to add, as the notes of
 	// preset and upgrade say them.
 	asked []model.WiringLine

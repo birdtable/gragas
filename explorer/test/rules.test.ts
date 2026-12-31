@@ -13,6 +13,7 @@ import { ESLint } from "eslint";
 import { load } from "js-yaml";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as z from "zod";
+import { types } from "./lint-types.ts";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 const explorer = fileURLToPath(new URL("../", import.meta.url));
@@ -320,6 +321,16 @@ describe("explorer/rules.yaml", () => {
     for (const row of later) {
       expect([row.id, row.check ?? row.task]).not.toEqual([row.id, undefined]);
     }
+  });
+});
+
+// ts.lint-config.4's control: edit-lint.test.ts finds no types in the edit
+// config, and the same function finds them here.
+describe("the whole lint's config", () => {
+  it("would see the types the whole lint reads", async () => {
+    const typed = await types(eslint, "packages/core/data/load.ts");
+    expect(typed.parsed).toBe(true);
+    expect(typed.rules).toContain("@typescript-eslint/no-floating-promises");
   });
 });
 

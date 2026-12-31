@@ -175,6 +175,7 @@ func (o ownSettings) changeBuild(tool string, in projectBooked, req *plugin.Buil
 		return err
 	}
 	req.Changed = rows
+	to.askedChanged(tool, req.Packages, rows)
 	req.Shown = slices.DeleteFunc(req.Shown, func(s plugin.RuleChange) bool {
 		return slices.ContainsFunc(rows, func(r plugin.RuleChange) bool {
 			return len(r.Folders) == 0 && r.Rule == s.Rule && r.Key == s.Key && r.Target == s.Target

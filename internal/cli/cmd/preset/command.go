@@ -70,7 +70,7 @@ it compared, and exits 1 when one differs.
 		return s.Exit(s.Preset(cmd.Context(), cmd, check))
 	}
 	f := c.Flags()
-	f.BoolVar(&check, "check", false, "Fail when a file would change")
+	f.BoolVar(&check, "check", false, "Compare and write nothing; end with findings where the comparison fails")
 	f.Bool("apply", false, "Write the files")
 	f.String("start-upstream", "", "Start the list of one tool's own entries")
 	f.Bool("fresh", false, "In a project, replace a changed placed file by the release's, after a yes at a terminal")

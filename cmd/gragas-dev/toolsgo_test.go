@@ -103,7 +103,7 @@ func (l *buildLog) built() []string {
 // TestToolsGoBuildsOnlyAToolThatFailsItsPinsAndRemovesItFirst: a go tool that holds its pins, here the
 // clone's task held by the lock alone, is not built; one that is missing and one that
 // is not built from the lock are each built, the second removed before its build, with
-// the row's ldflags from tools.yaml and in the tools module. A build that fails names
+// the row's ldflags from tools.yaml and in the tool's own module. A build that fails names
 // the tool and the command, and the others are still built.
 func TestToolsGoBuildsOnlyAToolThatFailsItsPinsAndRemovesItFirst(t *testing.T) {
 	t.Parallel()
@@ -135,8 +135,13 @@ func TestToolsGoBuildsOnlyAToolThatFailsItsPinsAndRemovesItFirst(t *testing.T) {
 		t.Errorf("%q was still there when go build ran: a tool that fails its pins is removed first", log.kept)
 	}
 	for _, b := range log.builds {
-		if b.module != filepath.Join(dir, "tools") || !filepath.IsAbs(b.out) {
-			t.Errorf("%s was built in %q into %q, want the tools module and an absolute target", b.pkg, b.module, b.out)
+		// each tool has a module of its own below tools, but for gitleaks, whose module file is beside them
+		folder, modfile := filepath.Join(dir, "tools", filepath.Base(b.out)), "go.mod"
+		if filepath.Base(b.out) == "gitleaks" {
+			folder, modfile = filepath.Join(dir, "tools"), "gitleaks.mod"
+		}
+		if b.module != folder || b.modfile != modfile || !filepath.IsAbs(b.out) {
+			t.Errorf("%s was built in %q by %q into %q, want its own module, %q in %q, and an absolute target", b.pkg, b.module, b.modfile, b.out, modfile, folder)
 		}
 		want := ""
 		if strings.HasSuffix(b.out, "gitleaks") {
@@ -146,7 +151,7 @@ func TestToolsGoBuildsOnlyAToolThatFailsItsPinsAndRemovesItFirst(t *testing.T) {
 			t.Errorf("%s was built with ldflags %q, want its row's %q, trimmed", filepath.Base(b.out), b.ldflags, want)
 		}
 	}
-	if len(problems) != 1 || !strings.Contains(problems[0], "tools-go: broken did not build: go build -trimpath -buildvcs=false -o ") || !strings.Contains(problems[0], "example.com/broken (in tools)") {
+	if len(problems) != 1 || !strings.Contains(problems[0], "tools-go: broken did not build: go build -trimpath -buildvcs=false -o ") || !strings.Contains(problems[0], "example.com/broken (in tools/broken)") {
 		t.Errorf("a build that fails: %q, want it alone named with its command", problems)
 	}
 	if !strings.Contains(out.String(), "tools-go: task holds its pins") {

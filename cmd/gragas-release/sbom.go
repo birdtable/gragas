@@ -12,13 +12,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime/debug"
 	"slices"
 	"strings"
 
-	whole "github.com/birdtable/go-files/write"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/digest"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
@@ -149,6 +149,9 @@ func sbomStep(ctx context.Context, tc toolchain, req sbomRequest, diag *say.Spea
 	if err != nil {
 		return fmt.Errorf("%s: %w", req.archive, err)
 	}
+	if _, name, _ := strings.Cut(bin.Name, "/"); name != archivedName(s) {
+		return fmt.Errorf("%s: the binary is built for %s and is named %q, not %q", req.archive, s, name, archivedName(s))
+	}
 	dir, remove, err := hosttrust.FreshFolder(nil, nil, "gragas-release-sbom-")
 	if err != nil {
 		return fmt.Errorf("make SBOM folder: %w", err)
@@ -156,8 +159,8 @@ func sbomStep(ctx context.Context, tc toolchain, req sbomRequest, diag *say.Spea
 	defer func() { err = errors.Join(err, remove()) }()
 	// the SBOM names the file it read, so it is the archive's own name for it
 	name := filepath.Join(dir, runName(s.OS))
-	if err := whole.File(name, bin.Data, whole.Runnable()); err != nil {
-		return fmt.Errorf("write binary: %w", err)
+	if err := writeProgram(name, bin.Data); err != nil {
+		return err
 	}
 	read := filepath.Join(dir, "read"+sbomSuffix)
 	if err := tc.SBOM(ctx, sbomTool{
@@ -176,13 +179,12 @@ func sbomStep(ctx context.Context, tc toolchain, req sbomRequest, diag *say.Spea
 	if err != nil {
 		return err
 	}
-	if err := whole.File(req.out, filled); err != nil {
-		return fmt.Errorf("write SBOM: %w", err)
-	}
-	return nil
+	return writeWhole(req.out, filled)
 }
 
-// binaryIn is the one file of an archive that is its binary.
+// binaryIn is the one file of an archive that is its binary, by its name with
+// any extension: which one its system gives it is held once the binary has said
+// what it was built for.
 func binaryIn(data []byte) (entry, error) {
 	entries, err := ReadArchive(data)
 	if err != nil {
@@ -190,7 +192,7 @@ func binaryIn(data []byte) (entry, error) {
 	}
 	var found []entry
 	for _, e := range entries {
-		if _, name, _ := strings.Cut(e.Name, "/"); name == "gragas" || name == "gragas.exe" {
+		if _, name, _ := strings.Cut(e.Name, "/"); strings.TrimSuffix(name, path.Ext(name)) == "gragas" {
 			found = append(found, e)
 		}
 	}
@@ -233,6 +235,18 @@ func explorerPackages(repo string) ([]npmPackage, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the explorer's fonts: %w", err)
 	}
+	fonts, err := readFonts(raw)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", fontsFile, err)
+	}
+	out = append(out, fonts...)
+	slices.SortFunc(out, func(a, b npmPackage) int { return cmp.Compare(a.purl(), b.purl()) })
+	return slices.Compact(out), nil
+}
+
+// readFonts reads the bytes of fontsFile: the package of every vendored font.
+// It answers packages or an error, never both, and never none.
+func readFonts(raw []byte) ([]npmPackage, error) {
 	var fonts struct {
 		Copies []struct {
 			Package string `json:"package"`
@@ -241,19 +255,19 @@ func explorerPackages(repo string) ([]npmPackage, error) {
 		} `json:"copies"`
 	}
 	if err := json.Unmarshal(raw, &fonts); err != nil {
-		return nil, fmt.Errorf("%s: %w", fontsFile, err)
+		return nil, fmt.Errorf("read the fonts' JSON: %w", err)
 	}
 	if len(fonts.Copies) == 0 {
-		return nil, fmt.Errorf("%s: it names no font", fontsFile)
+		return nil, errors.New("it names no font")
 	}
+	var out []npmPackage
 	for _, f := range fonts.Copies {
 		if f.Package == "" || f.Version == "" {
-			return nil, fmt.Errorf("%s: a font with no package or version", fontsFile)
+			return nil, errors.New("a font with no package or version")
 		}
 		out = append(out, npmPackage{name: f.Package, version: f.Version, licence: f.License})
 	}
-	slices.SortFunc(out, func(a, b npmPackage) int { return cmp.Compare(a.purl(), b.purl()) })
-	return slices.Compact(out), nil
+	return out, nil
 }
 
 // withExplorer is the tool's SBOM raw with the explorer's packages added and

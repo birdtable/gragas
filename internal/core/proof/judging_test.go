@@ -34,7 +34,7 @@ func modules() []struct{ path, why string } {
 }
 
 // judgedAs is Judging and the digest of the files it was last answered for.
-const judgedAs = "judging-17 44c1b92a164abd087368db0a1f1a04a70222e97dcf2d723083b081a22cff2344"
+const judgedAs = "judging-17 547b35dada645b2e82323befaa8a6107632623ae3a41671460f1c21d86352fde"
 
 // TestAChangeToHowAVerdictIsJudgedIsAnswered holds Judging to the sources that
 // decide a verdict. A forgotten raise would read an old cell as current, so
@@ -145,6 +145,7 @@ func judged() []struct{ path, why string } {
 		{"host/sandbox", "decides what a tool can reach while it judges"},
 		{"host/tool", "runs the tool and reads its output and exit"},
 		{"core/api/prove_jobs.go", "builds the jobs: what is proven, at which level and with which files"},
+		{"core/api/prove_read.go", "runs one side of a job and reads what the tool found"},
 		{"core/api/prove_recorded.go", "gives a recorded run's judge the line of its example"},
 		{"core/api/check_project_recorded.go", "says what a project's row holds for its judge"},
 		{"core/api/check_project_recorded_base.go", "holds the rows to those of the base"},

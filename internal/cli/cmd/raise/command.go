@@ -42,8 +42,8 @@ had. The lock keeps both values. raise takes the one that waits,
 stricter or looser, takes the rule out of what waits, and writes the
 files placed for the project's tools again.
 
-  gragas raise std.errors.4
-  gragas raise std.errors.4 --apply`,
+  gragas raise <rule>
+  gragas raise <rule> --apply`,
 		Args:        cobra.ExactArgs(1),
 		Annotations: map[string]string{"writes": "with --apply"},
 		RunE: func(cmd *cobra.Command, args []string) error {

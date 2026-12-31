@@ -185,6 +185,8 @@ func checkWithAReadStep(t *testing.T, project, conf, submodule string, extra map
 	w := porttest.NewWorld(t)
 	stand := porttest.NewStandinPlugin()
 	stand.Facts.Tool = tool
+	// the binding is at config: a plugin that does not serve it is not planned
+	stand.Facts.Targets = []plugin.Target{plugin.TargetConfig}
 	stand.Facts.Config = &plugin.ToolConfig{Files: []string{".golangci.yaml"}, Project: new(true)}
 	stand.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 	rounds := 0

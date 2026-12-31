@@ -118,7 +118,7 @@
           "name": "check",
           "type": "bool",
           "default": "false",
-          "usage": "Write nothing; end with findings where the report holds more than recorded"
+          "usage": "Compare and write nothing; end with findings where the comparison fails"
         },
         {
           "name": "moved",
@@ -1807,7 +1807,7 @@
           "name": "check",
           "type": "bool",
           "default": "false",
-          "usage": "Fail when a file would change"
+          "usage": "Compare and write nothing; end with findings where the comparison fails"
         },
         {
           "name": "fresh",

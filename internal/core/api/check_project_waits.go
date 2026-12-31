@@ -62,8 +62,8 @@ func waitsAtBase(file string, was, now []model.LockWait) (out []model.GateFindin
 // does not have, or with another value waiting, is a finding and holds nothing
 // back. A row new with the release is held to the merge base's (waitsSince).
 func (c *placedCheck) waitsHeld(ctx context.Context, p port.Ports) {
-	rec := c.l.Records.Lock
-	if rec == nil || len(rec.Waits) == 0 {
+	waits := c.l.Records.Lock.WaitRows()
+	if len(waits) == 0 {
 		return
 	}
 	file := path.Join(c.l.Folder, project.LockPath)
@@ -77,8 +77,8 @@ func (c *placedCheck) waitsHeld(ctx context.Context, p port.Ports) {
 		c.unchecked("whether the lock's rows of the rules that wait are the release's was not checked: " + err.Error())
 		return
 	}
-	kept := make([]model.LockWait, 0, len(rec.Waits))
-	for i, w := range refilled(rec.Waits, in.book, in.pinned) {
+	kept := make([]model.LockWait, 0, len(waits))
+	for i, w := range refilled(waits, in.book, in.pinned) {
 		set, built := now[waitEntryOf(w)]
 		switch {
 		case !binds(in.book, w):
@@ -86,10 +86,10 @@ func (c *placedCheck) waitsHeld(ctx context.Context, p port.Ports) {
 		case built && !project.SameSetting(set, w.Waiting):
 			c.out.Findings = append(c.out.Findings, waitFinding(file, w, "for a value that is not the release's"))
 		default:
-			kept = append(kept, rec.Waits[i])
+			kept = append(kept, waits[i])
 		}
 	}
-	lock := *rec
+	lock := *c.l.Records.Lock
 	lock.Waits = kept
 	c.l.Records.Lock = &lock
 	c.in.waits = refilled(kept, in.book, in.pinned)

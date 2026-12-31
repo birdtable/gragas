@@ -33,12 +33,15 @@ func TestAPackagesLineBeatsTheProjectsWhateverEachNames(t *testing.T) {
 	inner := model.PinLevel{For: "all", Is: model.LoudWarn, In: []string{"deep"}}
 	levels := packaged([]model.PinLevel{rule}, []model.PinLevel{all}, []model.PinLevel{inner}).Levels()
 	for at, want := range map[string]model.Loudness{
-		"web": model.LoudError, "web/deep": model.LoudError, "": "",
+		"web": model.LoudError, "web/deep": model.LoudError,
 		"api/deep/x": model.LoudWarn, "api": "", "deep": "",
 	} {
 		if got := said(t, levels, "", at); got != want {
 			t.Errorf("at %q: %q, want %q", at, got, want)
 		}
+	}
+	if got := said(t, levels, "", ""); got != "" {
+		t.Errorf("at the root: %q, want none", got)
 	}
 }
 

@@ -113,15 +113,22 @@ func TestAnArchiveWhoseSuccessorIsNotFetchedNamesNoConfirm(t *testing.T) {
 // Risk: a yes alone, or the successor typed, archives a rulebook.
 func TestAnArchiveAtATerminalAsksForThisRulebook(t *testing.T) {
 	t.Parallel()
-	for typed, want := range map[string]int{"example": exit.Done, "demo": exit.Declined, "": exit.Declined} {
+	for name, c := range map[string]struct {
+		typed string
+		want  int
+	}{
+		"this rulebook's name":  {"example", exit.Done},
+		"the successor's name":  {"demo", exit.Declined},
+		"nothing but the enter": {"", exit.Declined},
+	} {
 		j := archivable(t)
 		was := folderFiles(t, j)
-		j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"yes", typed}})
-		if code := j.run(); code != want {
-			t.Errorf("%q typed ends %d, want %d\n%s", typed, code, want, j.told())
+		j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"yes", c.typed}})
+		if code := j.run(); code != c.want {
+			t.Errorf("%s: ends %d, want %d\n%s", name, code, c.want, j.told())
 		}
-		if now := folderFiles(t, j); maps.Equal(now, was) != (want == exit.Declined) {
-			t.Errorf("%q typed left the rulebook's files as %v", typed, now)
+		if now := folderFiles(t, j); maps.Equal(now, was) != (c.want == exit.Declined) {
+			t.Errorf("%s: left the rulebook's files as %v", name, now)
 		}
 	}
 }
