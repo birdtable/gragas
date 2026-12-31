@@ -964,7 +964,7 @@ func TestTheReleaseEngineHoldsTheBinaryToTheCopyOfItsTag(t *testing.T) {
 	}
 	for name, tc := range map[string]struct {
 		copyVersion, says, leaves, changed, refused string
-		target, arch, notEmbedded, noCompiler       string
+		target, arch, notEmbedded, unset            string
 		built                                       bool
 		builds                                      []string
 	}{
@@ -979,11 +979,13 @@ func TestTheReleaseEngineHoldsTheBinaryToTheCopyOfItsTag(t *testing.T) {
 		}},
 		"Windows on Linux, the manifest not in the file": {target: "windows_amd64", notEmbedded: "yes", built: true,
 			refused: "the binary of windows_amd64 does not hold the manifest of the explorer's copy of v1.2.3"},
-		"Windows on Linux, no compiler": {target: "windows_amd64", noCompiler: "yes", refused: "names no C compiler for windows_amd64"},
-		"Windows on Linux of arm64":     {target: "windows_amd64", arch: "arm64", refused: "runs on a runner of windows_amd64, not linux_arm64"},
-		"Windows of arm64 on Linux":     {target: "windows_arm64", refused: "runs on a runner of windows_arm64, not linux_amd64"},
-		"the Mac on Linux":              {target: "darwin_arm64", refused: "runs on a runner of darwin_arm64, not linux_amd64"},
-		"Linux of arm64 on amd64":       {target: "linux_arm64", refused: "runs on a runner of linux_arm64, not linux_amd64"},
+		"Windows on Linux, no compiler":     {target: "windows_amd64", unset: "CC_FOR_TARGET", refused: "names no C compiler for windows_amd64"},
+		"Windows on Linux, no C++ compiler": {target: "windows_amd64", unset: "CXX_FOR_TARGET", refused: "names no C++ compiler for windows_amd64"},
+		"Windows on Linux, no linker flags": {target: "windows_amd64", unset: "CGO_LDFLAGS_FOR_TARGET", refused: "CGO_LDFLAGS_FOR_TARGET: is not set"},
+		"Windows on Linux of arm64":         {target: "windows_amd64", arch: "arm64", refused: "runs on a runner of windows_amd64, not linux_arm64"},
+		"Windows of arm64 on Linux":         {target: "windows_arm64", refused: "runs on a runner of windows_arm64, not linux_amd64"},
+		"the Mac on Linux":                  {target: "darwin_arm64", refused: "runs on a runner of darwin_arm64, not linux_amd64"},
+		"Linux of arm64 on amd64":           {target: "linux_arm64", refused: "runs on a runner of linux_arm64, not linux_amd64"},
 	} {
 		dir := t.TempDir()
 		gitOut(t, dir, "init", "-q")
@@ -998,11 +1000,11 @@ func TestTheReleaseEngineHoldsTheBinaryToTheCopyOfItsTag(t *testing.T) {
 		cmd.Env = append(configtest.Inherited(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 			"STUBS="+filepath.ToSlash(bin), "COPY_VERSION="+tc.copyVersion, "SAYS="+tc.says, "LEAVES="+tc.leaves, "CHANGED_MODULE="+tc.changed,
 			"DRY_RUN=", "TAG=v1.2.3", "VERSION=v1.2.3", "TARGET="+cmp.Or(tc.target, "linux_amd64"), "HOST_ARCH="+tc.arch,
-			"NOT_EMBEDDED="+tc.notEmbedded, "CXX_FOR_TARGET=a-g++", "CGO_LDFLAGS_FOR_TARGET=-Wl,--for-windows")
-		if tc.noCompiler == "" {
-			cmd.Env = append(cmd.Env, "CC_FOR_TARGET=a-gcc")
-		} else {
-			cmd.Env = append(cmd.Env, "CC_FOR_TARGET=")
+			"NOT_EMBEDDED="+tc.notEmbedded)
+		for _, v := range []string{"CC_FOR_TARGET=a-gcc", "CXX_FOR_TARGET=a-g++", "CGO_LDFLAGS_FOR_TARGET=-Wl,--for-windows"} {
+			if !strings.HasPrefix(v, tc.unset+"=") {
+				cmd.Env = append(cmd.Env, v)
+			}
 		}
 		out, err := cmd.CombinedOutput()
 		if (err == nil) != (tc.refused == "") || !strings.Contains(string(out), tc.refused) {

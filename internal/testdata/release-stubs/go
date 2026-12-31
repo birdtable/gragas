@@ -10,7 +10,10 @@ case "$1 $2" in
     while [ "$1" != -o ]; do shift; done
     mkdir -p "$(dirname "$2")"
     case "$3 $2" in
-      *gragas-dev*) [ -z "${GOOS:-}" ] || { echo "gragas-dev is built for $GOOS"; exit 1; }; cp "$STUBS/true" "$2" ;;
+      *gragas-dev*)
+        # A tool of the runner's: none of the target's settings may reach it.
+        case "${GOOS:-} ${CC:-} ${CXX:-} ${CGO_LDFLAGS:-}" in *windows* | *a-gcc* | *a-g++*) echo "gragas-dev is built with the target's settings"; exit 1 ;; esac
+        cp "$STUBS/true" "$2" ;;
       *)
         echo "go builds the binary"
         if [ -z "${GOOS:-}" ]; then
