@@ -43,6 +43,10 @@ const crashListFile = "gate/crash.json"
 // after-record.
 const minPoints = 4
 
+// crashCommandParts is how many tests the workloads are cut into, so that CI
+// can give them to different jobs.
+const crashCommandParts = 6
+
 // A workload is one row of the crash list that is crash-injected. Name is what
 // its subtest and its golden are called (named).
 type workload struct {
@@ -688,22 +692,21 @@ func killPoints(seed uint64, stages []string, points int, all bool) []int {
 	return out
 }
 
-// TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter is the crash
-// injection of each workload of gate/crash.json: killed with SIGKILL at
-// boundaries drawn from a seed over its stages (at least its points, every
-// boundary under task crash), then recovered by journal recover --apply,
-// the root is the root before the command or after a whole run of it, the
-// recovery ends done (so the kill left no lock held), and no run is open.
-// Where the kill left a read's run, the next run of the command and its dry
-// run also clear it, each over a root killed the same way. A
-// failure names the seed and the boundary. Risk: a writing command that
-// leaves a root half written, or a run open, when it dies between two of
-// its effects.
-func TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter(t *testing.T) {
-	t.Parallel()
+// commandsAtPart is one part of the crash injection of the workloads of
+// gate/crash.json, those spreadWorkloads gives it. Each is killed with SIGKILL
+// at boundaries drawn from a seed over its stages (at least its points, every
+// boundary under task crash), then recovered by journal recover --apply: the
+// root is the root before the command or after a whole run of it, the recovery
+// ends done (so the kill left no lock held), and no run is open. Where the kill
+// left a read's run, the next run of the command and its dry run also clear it,
+// each over a root killed the same way. A failure names the seed and the
+// boundary. Risk: a writing command that leaves a root half written, or a run
+// open, when it dies between two of its effects.
+func commandsAtPart(t *testing.T, part int) {
+	t.Helper()
 	seed, count := crashSettings(t)
 	all := count > shortPoints
-	for _, w := range workloads(t) {
+	for _, w := range spreadWorkloads(workloads(t), crashCommandParts)[part] {
 		t.Run(w.Name, func(t *testing.T) {
 			t.Parallel()
 			whole := runWhole(t, w)
@@ -753,6 +756,123 @@ func TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter(t *testing.T) {
 				t.Errorf("seed %d: %s was killed at %d boundaries and none left a run in the journal that the checker proved", seed, w.Command, len(at))
 			}
 		})
+	}
+}
+
+// TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart1 is part
+// 1 of the crash injection of the writing commands (commandsAtPart).
+func TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart1(t *testing.T) {
+	t.Parallel()
+	commandsAtPart(t, 0)
+}
+
+// TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart2 is part
+// 2 of the crash injection of the writing commands (commandsAtPart).
+func TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart2(t *testing.T) {
+	t.Parallel()
+	commandsAtPart(t, 1)
+}
+
+// TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart3 is part
+// 3 of the crash injection of the writing commands (commandsAtPart).
+func TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart3(t *testing.T) {
+	t.Parallel()
+	commandsAtPart(t, 2)
+}
+
+// TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart4 is part
+// 4 of the crash injection of the writing commands (commandsAtPart).
+func TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart4(t *testing.T) {
+	t.Parallel()
+	commandsAtPart(t, 3)
+}
+
+// TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart5 is part
+// 5 of the crash injection of the writing commands (commandsAtPart).
+func TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart5(t *testing.T) {
+	t.Parallel()
+	commandsAtPart(t, 4)
+}
+
+// TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart6 is part
+// 6 of the crash injection of the writing commands (commandsAtPart).
+func TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart6(t *testing.T) {
+	t.Parallel()
+	commandsAtPart(t, 5)
+}
+
+// spreadWorkloads deals whole workloads to n parts by their points: the one
+// with the most first, each to the part that has the fewest so far. No row is
+// listed by hand, so a new one lands in a part.
+func spreadWorkloads(rows []workload, n int) [][]workload {
+	parts, points := make([][]workload, n), make([]int, n)
+	for _, w := range slices.SortedStableFunc(slices.Values(rows), func(a, b workload) int { return b.Points - a.Points }) {
+		i := slices.Index(points, slices.Min(points))
+		parts[i], points[i] = append(parts[i], w), points[i]+w.Points
+	}
+	return parts
+}
+
+// spreadProblems is what keeps parts from being the whole of rows: each
+// workload in exactly one part, the parts' points adding up to the list's, and
+// no part empty, whose test would pass with nothing killed.
+func spreadProblems(rows []workload, parts [][]workload) []string {
+	var problems []string
+	in, sum, want := map[string]int{}, 0, 0
+	for i, part := range parts {
+		if len(part) == 0 {
+			problems = append(problems, fmt.Sprintf("part %d takes no workload", i+1))
+		}
+		for _, w := range part {
+			in[w.Name]++
+			sum += w.Points
+		}
+	}
+	for _, w := range rows {
+		want += w.Points
+		if in[w.Name] != 1 {
+			problems = append(problems, fmt.Sprintf("%s is in %d parts, want 1", w.Name, in[w.Name]))
+		}
+	}
+	if sum != want {
+		problems = append(problems, fmt.Sprintf("the parts hold %d kill points, want %d", sum, want))
+	}
+	return problems
+}
+
+// TestTheCommandCrashPartsTakeEveryWorkloadOnce counts the cut of the writing
+// commands' workloads without a kill, from the crash list alone. Plants: a part
+// left out and a workload in two parts. Risk: a cut that drops or repeats a
+// workload, so a command is never killed.
+func TestTheCommandCrashPartsTakeEveryWorkloadOnce(t *testing.T) {
+	t.Parallel()
+	rows := workloads(t)
+	parts := spreadWorkloads(rows, crashCommandParts)
+	for _, p := range spreadProblems(rows, parts) {
+		t.Error(p)
+	}
+	for i, part := range parts {
+		points := 0
+		for _, w := range part {
+			points += w.Points
+		}
+		t.Logf("part %d: %d workloads, %d kill points", i+1, len(part), points)
+	}
+	if t.Failed() {
+		return // the plants are made from a sound cut
+	}
+	twice := slices.Clone(parts)
+	twice[1] = append(slices.Clone(twice[1]), parts[0][0])
+	for _, c := range []struct {
+		name, want string
+		parts      [][]workload
+	}{
+		{"a part left out", parts[crashCommandParts-1][0].Name + " is in 0 parts", parts[:crashCommandParts-1]},
+		{"a workload in two parts", parts[0][0].Name + " is in 2 parts", twice},
+	} {
+		if got := strings.Join(spreadProblems(rows, c.parts), "\n"); !strings.Contains(got, c.want) {
+			t.Errorf("%s: judged %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 

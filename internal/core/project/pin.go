@@ -77,6 +77,16 @@ type CopyRefused struct {
 // the release says it as.
 func (e *CopyRefused) Unwrap() error { return &e.PinError }
 
+// ListRefused is a PinError for a pin whose first rulebook is not the lock's
+// first where the pin's list is not the lock's: upgrade takes the list in, so
+// its line to type is UpgradeLine and no edit of the pin.
+type ListRefused struct {
+	PinError
+}
+
+// Unwrap is the refusal as a pin refused.
+func (e *ListRefused) Unwrap() error { return &e.PinError }
+
 // PinAnew is what to do about a pin with no rulebooks member, in words: the steps
 // that set the project up anew, in the order a person does them. It names what to
 // note and takes no value of the file, which is refused: a source in it may hold a

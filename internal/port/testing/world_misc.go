@@ -1,11 +1,8 @@
 package porttest
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"maps"
 	"slices"
@@ -16,51 +13,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/model"
 )
-
-// plant is a finding the Schema answers for one document.
-type plant struct {
-	name string
-	doc  []byte
-	out  []model.Problem
-}
-
-// SeedSchemas makes each name a schema that was compiled: a document checked
-// against it is valid unless a Plant says otherwise.
-func (w *World) SeedSchemas(names ...string) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	for _, n := range names {
-		w.schemas[n] = true
-	}
-}
-
-// Plant makes Check of exactly doc against the schema name answer problems.
-func (w *World) Plant(name string, doc []byte, problems ...model.Problem) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.plants = append(w.plants, plant{name: name, doc: slices.Clone(doc), out: slices.Clone(problems)})
-}
-
-type schemaPort struct{ w *World }
-
-func (x schemaPort) Check(name string, doc []byte, _ func(string) string) ([]model.Problem, error) {
-	x.w.mu.Lock()
-	defer x.w.mu.Unlock()
-	if !x.w.schemas[name] {
-		return []model.Problem{{Msg: fmt.Sprintf("the schema %q was not compiled", name)}}, nil
-	}
-	if !json.Valid(doc) {
-		return nil, fmt.Errorf("the document is not JSON")
-	}
-	for _, p := range x.w.plants {
-		if p.name == name && bytes.Equal(p.doc, doc) {
-			out := slices.Clone(p.out)
-			sort.SliceStable(out, func(i, j int) bool { return out[i].Line < out[j].Line })
-			return out[:min(len(out), 10)], nil
-		}
-	}
-	return nil, nil
-}
 
 // clock is the instant the Clock answers.
 type clock struct{ at time.Time }

@@ -22,7 +22,7 @@ func TestAnExplainedRuleIsSaidWithoutTheLoginOfAFile(t *testing.T) {
 	base[grid] = oneCellGrid
 	tool := boundTool(t)
 	const key, value = `"entry":"staticcheck.SA4006"`, `"value":3.5`
-	const demote = `{"command":"gragas rule demote go.errors.2 --reason 'see someone:zq12pw@host.example'","entity":"rule:go.errors.2","format":3,"kind":"demote","number":17,"when":"2026-11-09T09:00:00Z","who":"alex"}` + "\n"
+	const demote = `{"command":"gragas rule demote go.errors.2 --reason 'see someone:zq12pw@host.example'","entity":"rule:go.errors.2","format":3,"kind":"demote","number":17,"previous":"sha256:0000000000000000000000000000000000000000000000000000000000000000","plan":"sha256:0000000000000000000000000000000000000000000000000000000000000000","when":"2026-11-09T09:00:00Z","who":"alex"}` + "\n"
 	for name, c := range map[string]struct {
 		file, old, put string
 		asked          string

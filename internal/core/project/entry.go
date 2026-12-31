@@ -27,6 +27,7 @@ func (l Loaded) Of(i int) Loaded {
 	}
 	e := l.Pin.Entries()[i]
 	v := l
+	_, v.Relisted = ListMoved(l.Pin, l.Records.Lock)
 	v.Pin.Rulebook, v.Pin.Source, v.Pin.Version = e.Rulebook, e.Source, e.Version
 	// the places are the project's, named in the first entry for all
 	v.Pin.Publishers, v.Pin.Take, v.Pin.More = e.Publishers, e.Take, nil

@@ -10,18 +10,22 @@ import (
 	"testing"
 )
 
-// crashPartsProblems is what keeps the parts of the crash injection from being
-// the whole of it: crash_test.go declares crashParts and one test for each
-// part, and task crash's -run pattern, by which that run takes its
-// tests, names each of them. A test the pattern leaves out runs no points there
-// and nothing else says so.
-func crashPartsProblems(source, taskfile string) []string {
+// A crashCut is one test of the crash injection that is cut into parts: the
+// file that declares how many, in the constant, and one test for each part,
+// which calls the function with its index.
+type crashCut struct{ file, constant, call string }
+
+// crashPartsProblems is what keeps the parts of a cut from being the whole of
+// it: source declares the constant and one test for each part, and task crash's
+// -run pattern, by which that run takes its tests, names each of them. A test
+// the pattern leaves out runs no points there and nothing else says so.
+func crashPartsProblems(cut crashCut, source, taskfile string) []string {
 	n := 0
-	if m := regexp.MustCompile(`(?m)^\s+crashParts = (\d+)$`).FindStringSubmatch(source); m != nil {
+	if m := regexp.MustCompile(`(?m)^(?:const|\s)\s*` + cut.constant + ` = (\d+)$`).FindStringSubmatch(source); m != nil {
 		n, _ = strconv.Atoi(m[1])
 	}
 	if n < 2 {
-		return []string{"crash_test.go declares no crashParts of 2 or more"}
+		return []string{fmt.Sprintf("%s declares no %s of 2 or more", cut.file, cut.constant)}
 	}
 	run := regexp.MustCompile(`(?m)^  crash:\n(?:    .*\n)*?      - cmd: go test [^\n]*-run '([^'\n]+)' \./internal/journeys\n`).FindStringSubmatch(taskfile)
 	if run == nil {
@@ -33,7 +37,7 @@ func crashPartsProblems(source, taskfile string) []string {
 	}
 	var problems []string
 	tests := map[int][]string{}
-	for _, m := range regexp.MustCompile(`(?m)^func (Test\w+)\(t \*testing\.T\) \{\n\tt\.Parallel\(\)\n\tcrashAtPart\(t, (\d+)\)\n\}`).FindAllStringSubmatch(source, -1) {
+	for _, m := range regexp.MustCompile(`(?m)^func (Test\w+)\(t \*testing\.T\) \{\n\tt\.Parallel\(\)\n\t`+cut.call+`\(t, (\d+)\)\n\}`).FindAllStringSubmatch(source, -1) {
 		part, _ := strconv.Atoi(m[2])
 		tests[part] = append(tests[part], m[1])
 		if part >= n {
@@ -51,22 +55,35 @@ func crashPartsProblems(source, taskfile string) []string {
 	return problems
 }
 
-// TestTheCrashPartsAreAllDeclaredAndAllRun holds the crash injection's parts to
-// one test each and to task crash's -run pattern. Plants: a part's test gone,
-// two tests of one part, and a part the pattern does not name.
+// TestTheCrashPartsAreAllDeclaredAndAllRun holds the parts of each cut of the
+// crash injection to one test each and to task crash's -run pattern. Plants: a
+// part's test gone, two tests of one part, and a part the pattern does not
+// name.
 func TestTheCrashPartsAreAllDeclaredAndAllRun(t *testing.T) {
 	t.Parallel()
-	source, taskfile := read(t, "internal/journeys/crash_test.go"), read(t, "Taskfile.yml")
-	for _, p := range crashPartsProblems(source, taskfile) {
-		t.Error(p)
-	}
-	for _, c := range []struct{ name, source, taskfile, want string }{
-		{"a part left out", strings.Replace(source, "\tcrashAtPart(t, 2)\n", "\tt.Skip()\n", 1), taskfile, "part 2 is run by 0 tests"},
-		{"a part run twice", strings.Replace(source, "\tcrashAtPart(t, 2)\n", "\tcrashAtPart(t, 1)\n", 1), taskfile, "part 1 is run by 2 tests"},
-		{"a part task crash leaves out", source, strings.Replace(taskfile, "ThePlanPart[1-4]", "ThePlanPart[1-3]", 1), "does not name TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart4"},
+	taskfile := read(t, "Taskfile.yml")
+	for _, c := range []struct {
+		cut          crashCut
+		whole, short string
+		leftOut      string
+	}{
+		{crashCut{"internal/journeys/crash_test.go", "crashParts", "crashAtPart"}, "ThePlanPart[1-4]", "ThePlanPart[1-3]", "ThePlanPart4"},
+		{crashCut{"internal/journeys/crash_commands_test.go", "crashCommandParts", "commandsAtPart"}, "BeforeOrAfterPart[1-6]", "BeforeOrAfterPart[1-5]", "BeforeOrAfterPart6"},
 	} {
-		if got := strings.Join(crashPartsProblems(c.source, c.taskfile), "\n"); !strings.Contains(got, c.want) {
-			t.Errorf("%s: judged %q, want %q", c.name, got, c.want)
+		source := read(t, c.cut.file)
+		for _, p := range crashPartsProblems(c.cut, source, taskfile) {
+			t.Error(p)
+		}
+		third := "\t" + c.cut.call + "(t, 2)\n"
+		for _, plant := range []struct{ name, source, taskfile, want string }{
+			{"a part left out", strings.Replace(source, third, "\tt.Skip()\n", 1), taskfile, "part 2 is run by 0 tests"},
+			{"a part run twice", strings.Replace(source, third, "\t"+c.cut.call+"(t, 1)\n", 1), taskfile, "part 1 is run by 2 tests"},
+			{"a part task crash leaves out", source, strings.Replace(taskfile, c.whole, c.short, 1), c.leftOut},
+		} {
+			got := strings.Join(crashPartsProblems(c.cut, plant.source, plant.taskfile), "\n")
+			if !strings.Contains(got, plant.want) {
+				t.Errorf("%s, %s: judged %q, want %q", c.cut.call, plant.name, got, plant.want)
+			}
 		}
 	}
 }

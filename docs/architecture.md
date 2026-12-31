@@ -177,7 +177,8 @@ gragas/                       one Go module, one TypeScript workspace, one versi
 | canon | pure | `internal/canon` | nothing of gragas | none; a leaf with a row of its own, the one owner of jsontext, RFC 8785 (A59) |
 | exit | pure | `internal/exit` | model, the shared kit's exit leaf | none; the one place a code is declared [cli.exit.2] |
 | config | pure | `internal/config` | ordered | reads the environment [cli.config.3]; parses the settings bytes `cmd/gragas` hands it (A49) |
-| stand-in | stand-in | `internal/port/testing`, `internal/config/testing` | port, model | _test.go only |
+| fake | stand-in | `internal/port/testing` | canon, digest, host/assets, host/jsonschema, model, model/plugin, pluginbundle, port | _test.go only; the history schema is checked with the real one |
+| stand-in | stand-in | `internal/config/testing` | port, model | _test.go only |
 | tests | tests | `internal/journeys`, `internal` (repository tests) | the built binary, layers.yaml | temp folders, child processes |
 | dev | dev | `cmd/gragas-dev`, `internal/dev/*` | core/contract, model, ordered, canon | not linked by the shipped binary [supply.intake.2, arch.layers.13] |
 

@@ -1181,13 +1181,30 @@ layers:
       - unicode
     why: "cli.config.3: config imports ordered, the one YAML owner, and nothing else of gragas's; it parses bytes main hands it and opens no file; shared package of the row: internal/config"
 
-  - layer: stand-in
+  - layer: fake
     kind: stand-in
     packages:
       - internal/port/testing
+    holds: "port/testing (porttest): the fake that fills every port in memory"
+    template: "`internal/*/testing`: test-only stand-ins for a layer, imported from _test.go files only"
+    product: "test-only stand-ins of gragas's layers, imported from _test.go files only"
+    may:
+      - internal/canon
+      - internal/digest
+      - internal/host/assets
+      - internal/host/jsonschema
+      - internal/model
+      - internal/model/plugin
+      - internal/pluginbundle
+      - internal/port
+    why: "arch.layers.10: a stand-in imports what the layer it stands in for may; its schema check holds a history line to the real schema, so it reads the embedded file through host/assets and checks it through host/jsonschema, the one validator, in place of a second one or a copy; a row of its own, so no other stand-in may import a host adapter"
+
+  - layer: stand-in
+    kind: stand-in
+    packages:
       - internal/port/contracttest
       - internal/config/testing
-    holds: "port/testing (porttest): the fake that fills every port in memory; port/contracttest: one suite per port, run on the fake and on each adapter; config/testing (configtest): the environment every test runs in, and the seeded draw a property test makes"
+    holds: "port/contracttest: one suite per port, run on the fake and on each adapter; config/testing (configtest): the environment every test runs in, and the seeded draw a property test makes"
     template: "`internal/*/testing`: test-only stand-ins for a layer, imported from _test.go files only"
     product: "test-only stand-ins of gragas's layers, imported from _test.go files only; config/testing is gragas's own test environment, and no platform home is named in this table"
     may:
