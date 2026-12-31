@@ -46,6 +46,14 @@ func MainActions(m interface{ Run() int }) int {
 	return mainKeeping(m, nil, "GITHUB_ACTIONS", "CI")
 }
 
+// MainHosted is Main for cmd/gragas alone: it keeps GITHUB_ACTIONS besides the
+// shared list, and nothing else, so its tests of the block are red on a hosted
+// Linux runner that gives none. internal/testmain_test.go refuses it in any
+// other TestMain.
+func MainHosted(m interface{ Run() int }) int {
+	return mainKeeping(m, nil, "GITHUB_ACTIONS")
+}
+
 // MainContained is Main with go-testkit's contain: the test binary is run
 // again in a user and PID namespace that maps this account to itself and not
 // root, so a / shows as the overflow account's and a signal a test sends
