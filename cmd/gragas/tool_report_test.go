@@ -52,9 +52,14 @@ func (plantedRunner) Start(_ context.Context, i int) (plugin.Result, error) {
 	return plugin.Result{Exit: &i}, nil
 }
 
+func (plantedRunner) End([]error) (int, error) { return 1, errLeft }
+
+// errLeft is what a planted round ends in.
+var errLeft = errors.New("a process is left")
+
 // TestATimedBuildPrintsALineOfEachToolRun: with a report stamped, a find, one
-// that fails too, a step run alone, a read and each start of a round is one
-// line with its time, and each answers what the port's own did; a round that is
+// that fails too, a step run alone, a read, the readying of a round, each start
+// of it and its end is one line with its time, and each answers what the port's own did; a round that is
 // not made stays none. With none stamped the steps are the ones given. Risk: a
 // slow tool is taken for a slow plugin call, or timing changes what a check runs.
 func TestATimedBuildPrintsALineOfEachToolRun(t *testing.T) {
@@ -88,11 +93,17 @@ func TestATimedBuildPrintsALineOfEachToolRun(t *testing.T) {
 	if res, err := round.Start(t.Context(), 1); err != nil || *res.Exit != 1 {
 		t.Errorf("the round's second step answered %+v, %v; want the port's own", res, err)
 	}
+	if at, err := round.End(nil); at != 1 || !errors.Is(err, errLeft) {
+		t.Errorf("the round ended at %d in %v; want the port's own step and error", at, err)
+	}
 	want := `gragas: tool find: eslint took=1000.0ms
 gragas: tool find: eslint took=1000.0ms
 gragas: tool run: eslint round=1 step=0 took=1000.0ms
 gragas: tool read: round=1 step=1 took=1000.0ms
+gragas: tool ready: round=2 steps=1 took=1000.0ms
+gragas: tool ready: round=2 steps=2 took=1000.0ms
 gragas: tool run: eslint round=2 step=1 took=1000.0ms
+gragas: tool end: round=2 took=1000.0ms
 `
 	if said.String() != want {
 		t.Errorf("the runs printed\n%swant\n%s", said.String(), want)
