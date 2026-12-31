@@ -28,7 +28,7 @@ func TestEveryProjectKindFailsOrIsPrinted(t *testing.T) {
 
 		model.GateCounts: false, model.GateArchived: false, model.GateUntestedVersion: false,
 		model.GateUnreadRecord: false, model.GateRenderingStale: false,
-		model.GateCitedRuleMissing: false,
+		model.GateCitedRuleMissing: false, model.GateHooksNotRun: false,
 	}
 	for _, k := range model.ProjectKinds() {
 		want, placed := fails[k]

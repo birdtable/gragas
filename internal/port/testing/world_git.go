@@ -63,7 +63,7 @@ type Repo struct {
 	// for, and the call fails.
 	Head *model.HeadTree
 	// Hooks is what HooksHere answers, its files cut to the names asked; nil is
-	// a repository no test seeded it for, and the call fails.
+	// a clone set up to start the project's own hooks (armedHooks).
 	Hooks *model.HooksHere
 	// Merging are the commits a merge in progress brings in; nil is none.
 	Merging []string
@@ -84,6 +84,26 @@ func (w *World) SeedRepo(root model.Root, r Repo) {
 }
 
 type historyPort struct{ w *World }
+
+// armedHooks is the hooks folder of a clone set up as husky sets one: a file of
+// each name, with the bytes of the tree's own hook of that name where it has
+// one. The caller holds w.mu.
+func (w *World) armedHooks(root model.Root, names []string) model.HooksHere {
+	out := model.HooksHere{Below: ".husky/_", Files: map[string]model.HookThere{}}
+	for _, name := range names {
+		var there model.HookThere
+		if t := w.roots[root]; t != nil {
+			for _, folder := range []string{".husky", ".githooks", "hooks"} {
+				if data, ok := t.files[folder+"/"+name]; ok {
+					there.Bytes = []byte(data)
+					break
+				}
+			}
+		}
+		out.Files[name] = there
+	}
+	return out
+}
 
 // repoOf is the seeded repository of root, or fails the test for call.
 func (w *World) repoOf(call string, root model.Root) (Repo, error) {
@@ -425,7 +445,7 @@ func (x historyPort) HooksHere(_ context.Context, root model.Root, names []strin
 		return model.HooksHere{}, err
 	}
 	if r.Hooks == nil {
-		return model.HooksHere{}, x.w.unseeded("History.HooksHere", "the root %q holds no seeded hooks folder; set Repo.Hooks", root)
+		return x.w.armedHooks(root, names), nil
 	}
 	out := *r.Hooks
 	out.Files = map[string]model.HookThere{}

@@ -22,7 +22,7 @@ func TestProjectKinds(t *testing.T) {
 		model.GatePlacedOutOfDate, model.GateNotJudged, model.GateCitedRuleMissing,
 		model.GateRecordedRunRefused, model.GateRecordedRunFault, model.GateRecordedRunMissing, model.GateRecordedAskWeakened, model.GateCheckPublisher,
 		model.GatePackageNotTaken, model.GatePackageNotThere, model.GateLockChanged, model.GateReleaseNotHeld,
-		model.GateRenderingLeftOut}
+		model.GateRenderingLeftOut, model.GateHooksNotRun}
 	if !slices.Equal(got, want) {
 		t.Fatalf("ProjectKinds = %q, want %q", got, want)
 	}

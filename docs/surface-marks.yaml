@@ -1292,3 +1292,5 @@ changes:
     reason: "model.HeldIsNotKnown, the state of a project's own check of a rule whose tool a plugin alone may read, which status does not open. Internal."
   - step: "7c46d087e9f9ac5312ce399f092860acb3b15373f19e82d274acab50d195a4bc"
     reason: "model.LockRecord gains WaitRows, the rows of the rules that wait, none without a lock. Internal."
+  - step: "893313cb22a8dc18bab0396ec914c934dff4d335bb18ab77ba7636732c9a7066"
+    reason: "gragas check says when git does not start a project's own hook in a clone: model gains HooksHere, HookThere and GateHooksNotRun, last in ProjectKinds, and core/project gains LefthookHolding. Internal."

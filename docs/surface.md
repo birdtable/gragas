@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:d9f16efb991b770fcf469f35bec420f4c8bdb39dae89bfd7133339b7d5f9a3c3`
+Listing digest: `sha256:956e470d2b6936d1245fab9a8c3b501eeaa6b1292bf7ea118cce125ac954ecb4`
 
-Listing sum: `c1ed1abbe1a42d78a184e1eee88a14f7f7b41e034037c366c49f4a7cdfda0c62`
+Listing sum: `4b202e87044d09915c351b5db19ede2cd7a8f138fb506ede7f1580f00c747cc8`
 
 ## internal/port
 
@@ -238,7 +238,7 @@ Listing sum: `c1ed1abbe1a42d78a184e1eee88a14f7f7b41e034037c366c49f4a7cdfda0c62`
 
 ## internal/model
 
-1130 exported names.
+1133 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -592,6 +592,7 @@ Listing sum: `c1ed1abbe1a42d78a184e1eee88a14f7f7b41e034037c366c49f4a7cdfda0c62`
 - `GateFinding.Fails` (method) **internal**: `func() bool` - Fails says whether f ends a project's check on findings.
 - `GateGap` (const) **internal**: `GateKind = "history gap"` - GateGap is a sequence number no entry holds although a higher one does.
 - `GateGovernance` (const) **internal**: `GateKind = "governance changed without its entry"` - GateGovernance is a field of the governance that changed since the merge base with no entry of history.jsonl that records it, as decision govern writes one: a change made by hand.
+- `GateHooksNotRun` (const) **internal**: `GateKind = "hooks-not-run"` - GateHooksNotRun is a hook of the project's that git does not start in this clone.
 - `GateInstalledFileDiffers` (const) **internal**: `GateKind = "installed-file-differs"` - GateInstalledFileDiffers is a file the lock holds a digest for that the project's copy holds with another digest, or does not hold: a file of the release in the project's installed build, or one init placed below .gragas/presets; or a placed file that is not what the release and the project's own settings make now.
 - `GateKind` (type) **internal**: `string` - GateKind is what one finding of a rulebook's gate is about: history held against the merge base, a pin, or a trial (S14, S40, A38).
 - `GateKinds` (func) **internal**: `func() []GateKind` - GateKinds are the kinds in the order a listing groups them: the history's, then the link's.
@@ -703,7 +704,9 @@ Listing sum: `c1ed1abbe1a42d78a184e1eee88a14f7f7b41e034037c366c49f4a7cdfda0c62`
 - `Hold` (type) **internal**: `struct{Root Root; Which Lock; Since int64}` - Hold is a lock that was taken, for Lock.Release to put back.
 - `HoldsCounts` (type) **internal**: `` struct{Held int `json:"held"`; Half int `json:"half"`; Reader int `json:"reader"`; Open []StatusOpen `json:"open"`; ReaderBy *ReaderSplit `json:"reader_by,omitempty"`; LeftOut []LeftOutRule `json:"left_out"`; Required *RequiredHolds `json:"required,omitempty"`} `` - HoldsCounts add up to the rules that apply: those a tool holds, holds in part, a reader judges, and those nothing holds, each with why.
 - `HoldsRecord` (type) **internal**: `struct{Format int; Rulebook string; Version string; LockDigest string; MadeOver []JudgedBy; Held, Half, Reader int; Open []OpenRuleRecord; ReaderBy *ReaderSplit; Required *RequiredHolds; Waivers []WaivedRule; LeftOut []LeftOutRule; Places []FilledPlace; Unjudged []UnjudgedRulebook; OwnUnexplained *int; Suppressed []SuppressedRule}` - HoldsRecord is how far a project holds the rules that apply to it, as a whole check found it: what .gragas/holds.json says.
+- `HookThere` (type) **internal**: `struct{Bytes []byte; Unread string}` - HookThere is one file of that folder.
 - `HookWord` (type) **internal**: `struct{At []string; Word string}` - HookWord is a constant string of the document a hook answers in, at its key.
+- `HooksHere` (type) **internal**: `struct{Below string; Files map[string]HookThere; NoAccount bool}` - HooksHere is what git would start for a hook in one clone: the folder this clone's git takes its hooks from, as far as a check reads it.
 - `Identity` (type) **internal**: `struct{Name, Email string}` - Identity is the name and address a repository commits as.
 - `IdentityKind` (type) **internal**: `string` - IdentityKind is what a rulebook is to other rulebooks.
 - `IdentityKinds` (func) **internal**: `func() []IdentityKind` - IdentityKinds is the closed set, in the order of the spec.
@@ -2847,3 +2850,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `40e6aaa90746e276b247c25c648441fa15b7f49b67226885e7441f4114694415` The drafts of own rules joined with rules that wait, the pin's lines of change and the levels a package sets: the surface of both lines, and the step for rules that wait, which both held, counted once.
 - step `592330a9d8a2017c84eec15f23379ee01bcda5bd7656a9c6af146b4d1371be60` model.HeldIsNotKnown, the state of a project's own check of a rule whose tool a plugin alone may read, which status does not open. Internal.
 - step `7c46d087e9f9ac5312ce399f092860acb3b15373f19e82d274acab50d195a4bc` model.LockRecord gains WaitRows, the rows of the rules that wait, none without a lock. Internal.
+- step `893313cb22a8dc18bab0396ec914c934dff4d335bb18ab77ba7636732c9a7066` gragas check says when git does not start a project's own hook in a clone: model gains HooksHere, HookThere and GateHooksNotRun, last in ProjectKinds, and core/project gains LefthookHolding. Internal.

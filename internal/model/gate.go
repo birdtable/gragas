@@ -307,6 +307,9 @@ const (
 	// GateRenderingLeftOut is a folder the pin leaves out of the check of
 	// exports since the merge base, with no reason.
 	GateRenderingLeftOut GateKind = "rendering-left-out"
+	// GateHooksNotRun is a hook of the project's that git does not start in
+	// this clone.
+	GateHooksNotRun GateKind = "hooks-not-run"
 	// GateWiringMissing is a hook or CI line init prints that no file the
 	// check looks for it in holds.
 	GateWiringMissing GateKind = "wiring-missing"
@@ -367,7 +370,7 @@ func ProjectKinds() []GateKind {
 		GatePlacedOutOfDate, GateNotJudged, GateCitedRuleMissing,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened, GateCheckPublisher,
 		GatePackageNotTaken, GatePackageNotThere, GateLockChanged, GateReleaseNotHeld,
-		GateRenderingLeftOut}
+		GateRenderingLeftOut, GateHooksNotRun}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
