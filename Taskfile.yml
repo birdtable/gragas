@@ -168,8 +168,8 @@ vars:
   # outran under -race on a runner it shared with the rest of the tests.
   CORE_API: github.com/birdtable/gragas/internal/core/api
   # The package the second of those jobs tests after its half of cmd/gragas has ended: beside the other test
-  # binaries and members of ci-release-tests on a Windows runner, one git init of its tests did not end in the
-  # product's 10 s.
+  # binaries and members of ci-release-tests on a Windows runner, one git init of its tests did not end within the
+  # product's own limit.
   GIT_PKG: github.com/birdtable/gragas/internal/host/git
   # The module's ./internal, which the night's release tier tests in a job of its own, by import path (release-root-part):
   # that one package alone, none below it. Beside the rest under -race it outran TEST_TIMEOUT on Windows.
