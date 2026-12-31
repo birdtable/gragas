@@ -2,7 +2,7 @@ package project
 
 // The record of the lines of a project's own linter files that were weaker
 // than a rule when they were set down, of the comments that switched a rule off,
-// and of the old findings of its tools' reports (.gragas/baseline.jsonl): one
+// of the recorded lines gone since, and of the old findings of its tools' reports (.gragas/baseline.jsonl): one
 // canonical line of JSON for each, and one for each tool any was written for.
 
 import (
@@ -22,12 +22,15 @@ const recordName = "the record of weaker lines and old findings"
 
 // The kinds of a line of the record: a tool it was written for, a weaker line
 // by its text, a weaker value of a config that is code, which has no line, a
-// tool whose comments were written, a comment by its text, a tool whose old
+// recorded line and a recorded value that are gone from their file, a tool
+// whose comments were written, a comment by its text, a tool whose old
 // findings were written, and the count of a rule's old findings in a file.
 const (
 	kindTool        = "tool"
 	kindWeaker      = "weaker"
 	kindWeakerValue = "weaker-value"
+	kindGone        = "weaker-gone"
+	kindGoneValue   = "weaker-value-gone"
 	kindCommentTool = "comment-tool"
 	kindComment     = "comment"
 	kindFindingTool = "findings-tool"
@@ -48,10 +51,13 @@ type WeakerLine struct{ Tool, Rule, File, Text, Folder, Theirs string }
 // been written yet. CommentTools and Comments are the same for the comments
 // that switch a rule off, each held by its Tool, Rule, File and Text.
 // FindingTools are the tools whose old findings were written, and Findings
-// those counts, one for a tool, a rule and a file.
+// those counts, one for a tool, a rule and a file. Gone are the lines and
+// values that were recorded and are no longer in their files, each once: they
+// excuse nothing, and only leave reads them.
 type WeakerRecord struct {
 	Tools        []string
 	Lines        []WeakerLine
+	Gone         []WeakerLine
 	CommentTools []string
 	Comments     []WeakerLine
 	FindingTools []string
@@ -131,14 +137,14 @@ func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 			return WeakerRecord{}, atLine(err, n)
 		}
 		c := &faults{file: file, line: n}
-		c.oneOf("", "kind", row.Kind, []string{kindTool, kindWeaker, kindWeakerValue, kindCommentTool, kindComment, kindFindingTool, kindFindings})
+		c.oneOf("", "kind", row.Kind, []string{kindTool, kindWeaker, kindWeakerValue, kindGone, kindGoneValue, kindCommentTool, kindComment, kindFindingTool, kindFindings})
 		c.str("", "tool", row.Tool)
 		l := WeakerLine{Tool: row.Tool, Rule: row.Rule, File: row.File, Theirs: row.Theirs}
 		switch row.Kind {
-		case kindWeaker, kindComment:
+		case kindWeaker, kindGone, kindComment:
 			l.Text = row.Text
 			c.str("", "text", row.Text)
-		case kindWeakerValue:
+		case kindWeakerValue, kindGoneValue:
 			l.Folder = row.Folder
 			if row.Folder != "" {
 				c.path("", "folder", row.Folder)
@@ -152,6 +158,10 @@ func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 		case kindWeaker, kindWeakerValue:
 			c.str("", "theirs", row.Theirs)
 			out.Lines = append(out.Lines, l)
+			out.Tools = append(out.Tools, row.Tool)
+		case kindGone, kindGoneValue:
+			c.str("", "theirs", row.Theirs)
+			out.Gone = append(out.Gone, l)
 			out.Tools = append(out.Tools, row.Tool)
 		case kindTool:
 			out.Tools = append(out.Tools, row.Tool)
@@ -181,16 +191,13 @@ func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 
 // RenderWeakerRecord is the bytes of r: its tools by name, those of its lines
 // among them, and then its lines by tool, file, rule, text, folder and value,
-// then the same for its comments, a comment's line marking no tool, and then
+// then the gone ones in that order, each once, then the same for its comments, a comment's line marking no tool, and then
 // for its counts, by tool, rule and file.
 func RenderWeakerRecord(r WeakerRecord) ([]byte, error) {
-	order := func(a, b WeakerLine) int {
-		return cmp.Or(cmp.Compare(a.Tool, b.Tool), cmp.Compare(a.File, b.File), cmp.Compare(a.Rule, b.Rule),
-			cmp.Compare(a.Text, b.Text), cmp.Compare(a.Folder, b.Folder), cmp.Compare(a.Theirs, b.Theirs))
-	}
-	lines, comments := slices.SortedFunc(slices.Values(r.Lines), order), slices.SortedFunc(slices.Values(r.Comments), order)
+	lines, comments := slices.SortedFunc(slices.Values(r.Lines), weakerOrder), slices.SortedFunc(slices.Values(r.Comments), weakerOrder)
+	gone := EachOnce(r.Gone)
 	tools := slices.Clone(r.Tools)
-	for _, l := range lines {
+	for _, l := range slices.Concat(lines, gone) {
 		tools = append(tools, l.Tool)
 	}
 	slices.Sort(tools)
@@ -198,13 +205,8 @@ func RenderWeakerRecord(r WeakerRecord) ([]byte, error) {
 	for _, tool := range slices.Compact(tools) {
 		rows = append(rows, toolRow{recordFormat, kindTool, tool})
 	}
-	for _, l := range lines {
-		if l.Text == "" {
-			rows = append(rows, valueRow{recordFormat, kindWeakerValue, l.Tool, l.Rule, l.File, l.Folder, l.Theirs})
-			continue
-		}
-		rows = append(rows, textRow{recordFormat, kindWeaker, l.Tool, l.Rule, l.File, l.Text, l.Theirs})
-	}
+	rows = append(rows, weakerRows(lines, kindWeaker, kindWeakerValue)...)
+	rows = append(rows, weakerRows(gone, kindGone, kindGoneValue)...)
 	marked := slices.Sorted(slices.Values(r.CommentTools))
 	for _, tool := range slices.Compact(marked) {
 		rows = append(rows, toolRow{recordFormat, kindCommentTool, tool})
@@ -222,6 +224,32 @@ func RenderWeakerRecord(r WeakerRecord) ([]byte, error) {
 		out = append(out, data...)
 	}
 	return out, nil
+}
+
+// weakerOrder is the order the record holds its weaker lines in.
+func weakerOrder(a, b WeakerLine) int {
+	return cmp.Or(cmp.Compare(a.Tool, b.Tool), cmp.Compare(a.File, b.File), cmp.Compare(a.Rule, b.Rule),
+		cmp.Compare(a.Text, b.Text), cmp.Compare(a.Folder, b.Folder), cmp.Compare(a.Theirs, b.Theirs))
+}
+
+// EachOnce is lines in the record's order, each held once, as the record holds
+// the lines that are gone.
+func EachOnce(lines []WeakerLine) []WeakerLine {
+	return slices.Compact(slices.SortedFunc(slices.Values(lines), weakerOrder))
+}
+
+// weakerRows are the lines of lines as the file holds them: one with a text of
+// the kind text, and a value, which has none, of the kind value.
+func weakerRows(lines []WeakerLine, text, value string) []any {
+	rows := make([]any, 0, len(lines))
+	for _, l := range lines {
+		if l.Text == "" {
+			rows = append(rows, valueRow{recordFormat, value, l.Tool, l.Rule, l.File, l.Folder, l.Theirs})
+			continue
+		}
+		rows = append(rows, textRow{recordFormat, text, l.Tool, l.Rule, l.File, l.Text, l.Theirs})
+	}
+	return rows
 }
 
 // countedRow is the count row holds, each tool, rule and file once in counted.

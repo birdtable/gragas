@@ -87,3 +87,21 @@ func TestOneToolThatFailsHoldsBackNoOther(t *testing.T) {
 		t.Errorf("said %+v", got)
 	}
 }
+
+// TestInitNamesAValueByTheRepositorysRoot: in a project in svc/, a recorded
+// value of a config that is code names its file and its folders from the
+// repository's root, and no folder where the comparison named none.
+// Risk: check asks again of what init recorded.
+func TestInitNamesAValueByTheRepositorysRoot(t *testing.T) {
+	t.Parallel()
+	seen := &weakerSeen{below: "svc"}
+	for folders, want := range map[bool][]project.WeakerLine{
+		true:  {{File: "svc/a.conf", Folder: "svc/web"}, {File: "svc/a.conf", Folder: "svc"}},
+		false: {{File: "svc/a.conf", Folder: "web"}, {File: "svc/a.conf"}},
+	} {
+		got := seen.fromTop([]project.WeakerLine{{File: "a.conf", Folder: "web"}, {File: "a.conf"}}, folders)
+		if !slices.Equal(got, want) {
+			t.Errorf("folders %v: %+v, want %+v", folders, got, want)
+		}
+	}
+}
