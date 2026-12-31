@@ -140,6 +140,7 @@ func Switch(ctx context.Context, p port.Ports, ask model.ChangeAsk, sa SwitchAsk
 		return cur.closing(ch.ran)
 	}
 	ch.notes = func() []string { return cur.notes }
+	ch.elsewhere = func() []string { return cur.open }
 	ch.moved = func() AskedLines { return cur.moved }
 	ch.asked = func() []model.WiringLine { return cur.asked }
 	ch.unanswered = func() (string, wayOn) { return firstOpen(cur.code, ask.Applies, cur.plugins) }
@@ -179,9 +180,12 @@ func (s switching) planned(say func(string) string) (model.Delta, []model.Sectio
 	delta, sections := project.PlanSwitch(s.move)
 	for i, section := range sections {
 		shown := model.Section{Title: section.Title}
-		if section.Title == project.UpgradePlaced {
+		switch section.Title {
+		case project.UpgradePlaced:
 			shown.Lines = s.move.Placed.LinesSaid(say)
-		} else {
+		case project.UpgradeValues:
+			shown.Lines = s.move.ValueLines(say)
+		default:
 			for _, line := range section.Lines {
 				shown.Lines = append(shown.Lines, saidSentence(line, say))
 			}
@@ -253,7 +257,7 @@ func readSwitched(ctx context.Context, p port.Ports, who string, sa SwitchAsk, s
 		}
 	}
 	// a source with a secret in it is one no pin holds, and is not asked
-	if _, err := w.nextPin(); err != nil {
+	if _, err := w.nextPin(nil); err != nil {
 		return switching{}, err
 	}
 	got, err := w.r.switchedTo(ctx, sa.ContentHash)

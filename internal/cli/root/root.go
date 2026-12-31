@@ -209,6 +209,9 @@ type session struct {
 	data any
 	// weaker is the lines a plan names as weaker than a rule, for the answer.
 	weaker []string
+	// open are the questions about a changed value a plan leaves open, for the
+	// answer.
+	open []string
 	// drafts is the drafts of own rules init's plan offers, for the answer.
 	drafts []string
 	// dropped is the lines of a replaced pin that init's plan names, for the answer.

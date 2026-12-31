@@ -160,7 +160,9 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 	var targets []model.Target
 	cur, folder := first, first.l.Folder
 	scope := []string{placeScope(folder), first.lock, path.Join(folder, format.ProjectHistoryFile)}
-	if at.Named != nil {
+	// preset writes the pin too where a line of change has no was
+	_, lacks := project.FillWas(first.l.Pin.Changes, first.book.Rules)
+	if at.Named != nil || lacks {
 		scope = append(scope, first.l.PinPath)
 	}
 	var notes []string
@@ -185,8 +187,12 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 			if len(notes) > 0 {
 				asked = askedSaid(mask, r.files.asked)
 			}
-			if err == nil && r.named != nil {
+			switch {
+			case err != nil:
+			case r.named != nil:
 				targets, plan, err = r.naming(targets, plan, mask)
+			case lacks:
+				targets, plan, err = r.writingPin(targets, plan, "was in its lines of change: the rulebook's value each replaces")
 			}
 			plan.Sections = append(plan.Sections, raisedSections(r.raised, mask)...)
 			plan.Sections = slices.Concat(plan.Sections, r.weaker.section(ctx), cannotChange(r.files, mask))

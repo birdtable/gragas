@@ -54,6 +54,10 @@ type SwitchInput struct {
 	Guess     func(left model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool)
 	Skips     []model.Skip
 	Baselines []model.BaselineRow
+	// Changes are the pin's lines of change, and Values those whose setting To
+	// gives another value: nobody is asked at a switch, so each is left open.
+	Changes []model.PinChange
+	Values  []ChangeValue
 	// Fingerprint is the one the lock takes for To, and Behind what stands
 	// behind it, in the words init's plan uses.
 	Fingerprint, Behind string
@@ -86,6 +90,8 @@ type SwitchMoves struct {
 	Map string
 	// Skips are the skip lines re-keyed. Every other line stays as it is.
 	Skips []SkipMove
+	// Changes are the lines of change re-keyed, as Skips are.
+	Changes []ChangeMove
 	// Baselines are the old findings of the record after the switch: each row
 	// re-keyed or as it was, and none that is dropped, which only a rule map does.
 	Baselines []model.BaselineRow
@@ -129,11 +135,15 @@ func PlanSwitch(in SwitchInput) (model.Delta, []model.Section) {
 	for _, m := range moves.Skips {
 		delta.Changes = append(delta.Changes, m.change())
 	}
+	delta.Changes = append(delta.Changes, changeLines(moves.Changes, in.Values)...)
 	delta.Changes = append(append(append(delta.Changes, moves.changes...), in.Placed.Changes...), in.Own...)
 	out := []model.Section{
 		{Title: SwitchMap, Lines: slices.Concat([]string{source}, in.heldLine(), in.sourceLine(), in.Engine)},
 		{Title: SwitchRules, Lines: switchRuleLines(in, rows)},
 		{Title: SwitchWritten, Lines: switchWritten(in, moves)},
+	}
+	if len(in.Values) > 0 {
+		out = append(out, model.Section{Title: UpgradeValues, Lines: in.ValueLines(asHeld)})
 	}
 	if lines := switchRekeyed(in, rows); len(lines) > 0 {
 		out = append(out, model.Section{Title: SwitchRekeyed, Lines: lines})
@@ -142,6 +152,11 @@ func PlanSwitch(in SwitchInput) (model.Delta, []model.Section) {
 		out = append(out, model.Section{Title: UpgradePlaced, Lines: in.Placed.LinesSaid(asHeld)})
 	}
 	return delta, out
+}
+
+// ValueLines says each open question of the switch, its words as say has them.
+func (in SwitchInput) ValueLines(say func(string) string) []string {
+	return valueLines(in.Values, say)
 }
 
 // pinned is the version the pin's file names before the switch.
@@ -177,6 +192,7 @@ func switchWritten(in SwitchInput, moves SwitchMoves) []string {
 		own = append([]model.Change{{Entity: "file:" + in.BaselinesFile, After: baselinesMoved(moves)}}, own...)
 	}
 	return writtenLines(UpgradeInput{To: in.To.Version + " of " + in.To.Rulebook, Own: own, Files: in.Files, Placed: in.Placed,
+		Moved: moves.Changes, Values: in.Values,
 		Pin: &PinMove{File: in.Files.Pin, From: in.pinned()}, Publishers: in.Publishers, Taken: in.Taken}, moves.Skips, asHeld)
 }
 
@@ -199,12 +215,12 @@ func baselinesMoved(m SwitchMoves) string {
 // baselines, as its plan lists it, and what it matched the rules by.
 func SwitchRecords(in SwitchInput) SwitchMoves {
 	rows, _, by := switchRows(in)
-	out := SwitchMoves{Map: by, Baselines: []model.BaselineRow{}}
+	out := SwitchMoves{Map: by, Baselines: []model.BaselineRow{}, Changes: switchChanges(in, rows)}
 	for i, s := range in.Skips {
 		if s.Rule == "" {
 			continue // a line of a tag, which names no rule to move
 		}
-		if to, _ := switchSkip(in, rows, s.Rule); to != "" {
+		if to, _ := switchSkip(in, rows, s.Rule, ""); to != "" {
 			out.Skips = append(out.Skips, SkipMove{At: i, Skip: s, To: to, Why: whyMoved(model.RuleID(s.Rule), " is ", to, in.To.name())})
 		}
 	}
@@ -234,6 +250,17 @@ func SwitchRecords(in SwitchInput) SwitchMoves {
 		}
 		at[keyOf(b)] = len(out.Baselines)
 		out.Baselines = append(out.Baselines, b)
+	}
+	return out
+}
+
+// switchChanges are the lines of change the switch re-keys.
+func switchChanges(in SwitchInput, rows map[model.RuleID]switchRow) []ChangeMove {
+	var out []ChangeMove
+	for i, k := range in.Changes {
+		if to, _ := switchTo(in, rows, k.Rule); to != "" && string(to) != k.Rule {
+			out = append(out, ChangeMove{At: i, Line: k, To: to})
+		}
 	}
 	return out
 }
@@ -333,7 +360,7 @@ func switchRuleLines(in SwitchInput, rows map[model.RuleID]switchRow) []string {
 		out = append(out, switchRuleLine(in, r.ID, row))
 		for _, a := range row.also {
 			reached[a.arrived] = true
-			out = append(out, "also "+switchRuleLine(in, r.ID, a)+"; the project's skips and baselines of "+string(r.ID)+" go to "+string(row.arrived)+" alone")
+			out = append(out, "also "+switchRuleLine(in, r.ID, a)+"; the project's skips, lines of change and baselines of "+string(r.ID)+" go to "+string(row.arrived)+" alone")
 		}
 	}
 	for _, r := range in.To.Rules {
@@ -381,23 +408,28 @@ func switchRuleOf(rules []model.Rule, name string) model.RuleID {
 	return r.ID
 }
 
-// switchRekeyed are the skip lines the switch re-keys or leaves, then the
-// baselines it re-keys, drops or keeps under a rule no map moves, each in the
-// project's order. A record whose rule a map says is the same id in To is not
-// listed.
+// switchRekeyed are the lines of skip and then of change that the switch
+// re-keys or leaves, then the baselines it re-keys, drops or keeps under a rule
+// no map moves, each in the project's order. A record whose rule a map says is
+// the same id in To is not listed.
 func switchRekeyed(in SwitchInput, rows map[model.RuleID]switchRow) []string {
 	var out []string
-	for _, s := range in.Skips {
-		if s.Rule == "" {
-			continue // a line of a tag, which names no rule to move
-		}
-		if _, line := switchSkip(in, rows, s.Rule); line != "" {
-			folders := "the whole project"
-			if len(s.In) > 0 {
-				folders = strings.Join(s.In, ", ")
+	say := func(of, name string, folders []string, does string) {
+		if _, line := switchSkip(in, rows, name, does); line != "" {
+			where := "the whole project"
+			if len(folders) > 0 {
+				where = strings.Join(folders, ", ")
 			}
-			out = append(out, "skip of "+s.Rule+" for "+folders+": "+line)
+			out = append(out, of+" of "+name+" for "+where+": "+line)
 		}
+	}
+	for _, s := range in.Skips {
+		if s.Rule != "" { // a line of a tag names no rule to move
+			say("skip", s.Rule, s.In, "it leaves out ")
+		}
+	}
+	for _, k := range in.Changes {
+		say("change", k.Rule, k.In, "it sets the value of ")
 	}
 	// one line for a tool and a rule, however many files the record holds
 	said := map[string]bool{}
@@ -434,12 +466,13 @@ func switchBaseline(in SwitchInput, rows map[model.RuleID]switchRow, name string
 	return model.RuleID(name), "kept: " + why
 }
 
-// switchSkip is what the switch makes of a skip line of the rule name: the id
+// switchSkip is what the switch makes of a line of skip or of change of the
+// rule name, where does says what such a line does to a rule: the id
 // it is re-keyed to, "" for a line that stays as it is, and what the plan says
 // of it, "" for nothing. A line that stays is orphaned, unless To holds a rule
-// in force under that very name: it then leaves out a rule no map says is the
+// in force under that very name: it then holds for a rule no map says is the
 // one it was written for, and the plan says that.
-func switchSkip(in SwitchInput, rows map[model.RuleID]switchRow, name string) (model.RuleID, string) {
+func switchSkip(in SwitchInput, rows map[model.RuleID]switchRow, name, does string) (model.RuleID, string) {
 	to, why := switchTo(in, rows, name)
 	switch {
 	case to == model.RuleID(name):
@@ -448,7 +481,7 @@ func switchSkip(in SwitchInput, rows map[model.RuleID]switchRow, name string) (m
 		return to, "re-keyed to " + string(to)
 	}
 	if here := switchRuleOf(in.To.Rules, name); here != "" {
-		return "", "kept, and in force: it leaves out " + string(here) + " of " + in.To.name() +
+		return "", "kept, and in force: " + does + string(here) + " of " + in.To.name() +
 			", which no rule map says is the rule it was written for (" + why + ")"
 	}
 	return "", "orphaned, and kept: " + why
