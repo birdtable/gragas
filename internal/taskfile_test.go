@@ -352,8 +352,8 @@ func TestEveryGoldenTestRunsInOneHalfOfTheGoldens(t *testing.T) {
 		t.Error(p)
 	}
 	for name, planted := range map[string][2]string{
-		"a letter in neither half": {early, "^Test[^B-P]"},
-		"a letter in both halves":  {early, "^Test[^A-O]"},
+		"a name both patterns match":     {early, "^Test[^B-P]"},
+		"a name neither pattern matches": {"^Test[B-P]", late},
 	} {
 		if len(goldenHalfProblems(list, planted[0], planted[1])) == 0 {
 			t.Errorf("%s: planted, and the check found nothing", name)
