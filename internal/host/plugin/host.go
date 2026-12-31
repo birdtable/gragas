@@ -97,7 +97,8 @@ type Call struct {
 	// Bytes is the request's length, as the module read it.
 	Bytes int
 	// Module is how long the call waited for its module, which the plugin's
-	// first call compiles, and Took how long the module then ran.
+	// first call compiles where it was not compiled ahead, and Took how long the
+	// module then ran.
 	Module, Took time.Duration
 }
 

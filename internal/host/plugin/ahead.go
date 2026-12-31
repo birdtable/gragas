@@ -180,7 +180,9 @@ func (h *Host) notAhead(o *opened) {
 }
 
 // StopAhead ends the compile that runs ahead of its call, waits for it, and
-// lets no other start. A command calls it as it ends, however it ended, and
+// lets no other start. Where the system refused the compiler, the module is
+// read for the interpreter, which no context stops: it waits for that whole
+// module. A command calls it as it ends, however it ended, and
 // Close does before it frees the runtime.
 func (h *Host) StopAhead() {
 	h.mu.Lock()
@@ -204,9 +206,11 @@ func (o *opened) compileAhead(ctx context.Context) {
 		return
 	}
 	defer o.mu.Unlock()
-	// A panic here would end the program past every defer of the command's. o is
-	// left as it was, so the first call that needs the module meets it again,
-	// where the command says it.
+	// A panic on this goroutine would end the program past every defer of the
+	// command's. o is left as it was, so the first call that needs the module
+	// meets it again, where the command says it. A panic in a compile worker is
+	// not caught here either (recovered): it ends the program, though no call
+	// may ever need this module.
 	defer func() {
 		if recover() != nil {
 			return

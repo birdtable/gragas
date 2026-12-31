@@ -206,12 +206,27 @@ func TestTheEndStopsWhatCompilesAhead(t *testing.T) {
 }
 
 // TestAModuleStoppedAsItCompilesAheadIsNotRefused: a compile that StopAhead or
-// its plugin's Close stopped while it ran leaves no refusal.
-// Planted failure: the stopped compile's end kept as the module's refusal.
+// its plugin's Close stopped while it ran leaves no refusal, and has ended when
+// StopAhead returns.
+// Planted failure: the stopped compile's end kept as the module's refusal, and
+// StopAhead not waiting for the goroutine.
 func TestAModuleStoppedAsItCompilesAheadIsNotRefused(t *testing.T) {
 	t.Parallel()
 	for name, end := range map[string]func(*Host, *opened){
-		"the end":            func(h *Host, _ *opened) { h.StopAhead() },
+		"the end": func(h *Host, _ *opened) {
+			h.mu.Lock()
+			done := h.ahead.done
+			h.mu.Unlock()
+			h.StopAhead()
+			if done == nil {
+				return // it had ended before
+			}
+			select {
+			case <-done:
+			default:
+				t.Error("StopAhead returned while what compiles ahead still ran")
+			}
+		},
 		"its plugin's Close": func(_ *Host, o *opened) { _ = o.Close() },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -230,6 +245,33 @@ func TestAModuleStoppedAsItCompilesAheadIsNotRefused(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestACompileAheadEndsWithItsContext: a plugin's Close ends the context its
+// module compiles ahead under, and a compile under an ended one leaves neither
+// a compiled module nor a refusal.
+// Planted failure: notAhead not ending the one that runs, and a compile ahead
+// that does not get the context.
+func TestACompileAheadEndsWithItsContext(t *testing.T) {
+	t.Parallel()
+	r, o := opensOf(t, named{"many", manyBodies()}, small())
+	one, first := r.host.nextAhead(t.Context())
+	if first != o[0] || one.Err() != nil {
+		t.Fatalf("the first ahead has the context's end %v, want the largest module and none", one.Err())
+	}
+	over, cancel := context.WithCancel(t.Context())
+	cancel()
+	o[0].compileAhead(over)
+	if o[0].cm != nil || o[0].refused != nil {
+		t.Errorf("under an ended context: compiled %t, refused %v; want neither", o[0].cm != nil, o[0].refused)
+	}
+	if err := o[0].Close(); err != nil {
+		t.Fatal(err)
+	}
+	if one.Err() == nil {
+		t.Error("the plugin's Close left the context of its compile running")
+	}
+	r.host.leaveNow()
 }
 
 // TestKeptAnswersCompileNothingAhead: with the compiler asked for and another
