@@ -256,3 +256,35 @@ func TestNoRuleOfAToolOutsideItsPluginsVersionsCountsAsHeld(t *testing.T) {
 		t.Errorf("a rule of another tool: %q", got)
 	}
 }
+
+// TestAVersionTheRunReadIsNotSaidToBeUnknown: a package manager that lays its
+// packages flat has nothing where a plugin's installed_at looks. A tool whose
+// version the run read in another way is left out of the row of what was not
+// found, where that is all of its folders: the version read names no folder.
+//
+// Risk: check says a version is not known that it read itself. Planted: the
+// read version not looked at; looked at for a tool found in some folders.
+func TestAVersionTheRunReadIsNotSaidToBeUnknown(t *testing.T) {
+	t.Parallel()
+	const flat, laid = "node_modules/lint/package.json", "node_modules/.pnpm/lint@{version}"
+	read := func(l *versionLook) { l.found = []model.StateTool{{Name: "lint", Version: "1.0.0"}} }
+	for name, c := range map[string]struct {
+		files, dirs []string
+		read        func(*versionLook)
+		row         string
+	}{
+		"flat, the version read": {files: []string{flat}, dirs: []string{""}, read: read},
+		"flat, no version read":  {files: []string{flat}, dirs: []string{""}, row: "not known for lint: nothing was found"},
+		"one folder of two": {files: []string{"pkg/node_modules/.pnpm/lint@1.0.0/f"}, dirs: []string{"", "pkg"}, read: read,
+			row: "not known for lint (in 1 of 2 folders): nothing was found"},
+	} {
+		got, _ := versionsHeld(t, c.files, c.dirs, []plugin.Tool{installedTool("lint", ">=1.0.0", laid)}, c.read)
+		var rows []string
+		for _, n := range got.NotChecked {
+			rows = append(rows, n.Msg)
+		}
+		if c.row == "" && len(rows) > 0 || c.row != "" && (len(rows) != 1 || !strings.Contains(rows[0], c.row)) {
+			t.Errorf("%s: rows %q, want %q", name, rows, c.row)
+		}
+	}
+}
