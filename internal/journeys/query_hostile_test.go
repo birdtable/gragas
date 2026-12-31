@@ -77,7 +77,70 @@ func answersTheNames(t *testing.T, c namesAsked) {
 	}
 }
 
-// TestAHostileQueryOfAProjectIsRefusedAndLeavesItAsItWas: the built binary, in
+// hostileParts is how many tests the hostile questions of a project are cut
+// into. internal/hostile_parts_test.go holds that each part has its test.
+const hostileParts = 2
+
+func TestAHostileQueryOfAProjectIsRefusedAndLeavesItAsItWasPart1(t *testing.T) {
+	t.Parallel()
+	hostileQueryPart(t, 0)
+}
+
+func TestAHostileQueryOfAProjectIsRefusedAndLeavesItAsItWasPart2(t *testing.T) {
+	t.Parallel()
+	hostileQueryPart(t, 1)
+}
+
+type hostileAsk struct {
+	what, stdin string
+	args        []string
+}
+
+const askedFiles = "SELECT path FROM files WHERE list_contains($files, path)"
+
+// hostileAsks is every question that is refused, in one order in every process.
+func hostileAsks(url, outside string) []hostileAsk {
+	csv, made := filepath.ToSlash(filepath.Join(outside, "outside.csv")), filepath.ToSlash(filepath.Join(outside, "made"))
+	var asks []hostileAsk
+	for _, kind := range []struct {
+		what    string
+		queries []string
+	}{
+		{"a write", []string{
+			"DELETE FROM rules", "WITH d AS (DELETE FROM files RETURNING path) SELECT * FROM d", "SELECT 1; DROP TABLE files",
+			"COPY files TO '" + made + ".csv'", "COPY rules FROM '" + csv + "'", "EXPORT DATABASE '" + made + "'", "IMPORT DATABASE '" + outside + "'",
+			"ATTACH '" + made + ".db' AS made", "CREATE SECRET s (TYPE s3)",
+		}},
+		{"a file read", []string{
+			"SELECT * FROM read_csv('" + csv + "')", "SELECT * FROM '" + csv + "'", "SELECT content FROM read_blob('" + csv + "')",
+			"SELECT * FROM sniff_csv('" + csv + "')", "SELECT rule_id, (SELECT content FROM read_text('" + csv + "')) FROM rules",
+			"SELECT * FROM read_text('a/main.go')",
+		}},
+		{"a network read", []string{"SELECT * FROM read_csv('" + url + "/x.csv')", "SELECT * FROM '" + url + "/x.parquet'"}},
+		{"an extension load", []string{"LOAD '" + made + ".duckdb_extension'", "SELECT ST_Point(1, 2)"}},
+		{"a changed setting", []string{"SET enable_external_access = true", "SELECT 1; SET lock_configuration = false", "CALL enable_logging()"}},
+		{"SQL given as text", []string{
+			"SELECT * FROM query('SELECT rule_id FROM rules')", "SELECT * FROM query_table('rules')",
+			"SELECT * FROM json_execute_serialized_sql(json_serialize_sql('SELECT 1'))",
+		}},
+	} {
+		for _, q := range kind.queries {
+			asks = append(asks, hostileAsk{what: kind.what, args: []string{q}})
+		}
+	}
+	const files = askedFiles
+	for _, name := range []string{"", "../outside.go", "a/../../outside.go", "/outside/main.go", "a\x1b[2Jb.go", "a\u202eb.go", "a\nb.go"} {
+		asks = append(asks, hostileAsk{what: "a hostile name with a SELECT", args: []string{files, "--file=" + name}})
+		if strings.Contains(name, "\n") { // a line of standard input holds none
+			asks = append(asks, hostileAsk{what: "a hostile name with none", args: []string{"--file=" + name}})
+		} else {
+			asks = append(asks, hostileAsk{what: "a hostile line with none", stdin: "a/main.go\n" + name + "\n", args: []string{"--files-from", "-"}})
+		}
+	}
+	return asks
+}
+
+// hostileQueryPart is one of hostileParts parts: the built binary, in
 // a project, refuses a query of each kind that is refused in a rulebook's
 // folder, and the statement forms that one does not ask: a table read from a
 // file, a database exported, imported or made, an extension by its path, a
@@ -88,14 +151,16 @@ func answersTheNames(t *testing.T, c namesAsked) {
 // project, its git objects, the folder outside and the home are as they were.
 // Risk: the project's way to an answer, which is not the rulebook's, runs what
 // the rulebook's refuses, or hands git an option.
-func TestAHostileQueryOfAProjectIsRefusedAndLeavesItAsItWas(t *testing.T) {
-	t.Parallel()
+// The questions are cut between the parts so that each fits a CI job: every
+// part first sees that the guards hold, and ends with its own look that no
+// server was reached and nothing changed. The names are asked in part 0.
+func hostileQueryPart(t *testing.T, part int) {
+	t.Helper()
 	dir, env := queryRulesProject(t), ruleEnv(t)
 	env["GRAGAS_NAMES_FILE"] = ""
 	addTo(t, dir, "a/"+sqlName, "package main")
 	const outsideWord = "found-outside"
 	outside := t.TempDir()
-	csv, made := filepath.ToSlash(filepath.Join(outside, "outside.csv")), filepath.ToSlash(filepath.Join(outside, "made"))
 	addTo(t, outside, "outside.csv", "word", outsideWord)
 	url, hits := visits(t)
 	objects := filepath.Join(dir, ".git", "objects")
@@ -116,45 +181,10 @@ func TestAHostileQueryOfAProjectIsRefusedAndLeavesItAsItWas(t *testing.T) {
 		t.Fatalf("external access, autoload and autoinstall are %v, want all off, and nothing further is asked", off.Rows)
 	}
 
-	type ask struct {
-		what, stdin string
-		args        []string
-	}
-	var asks []ask
-	for what, queries := range map[string][]string{
-		"a write": {
-			"DELETE FROM rules", "WITH d AS (DELETE FROM files RETURNING path) SELECT * FROM d", "SELECT 1; DROP TABLE files",
-			"COPY files TO '" + made + ".csv'", "COPY rules FROM '" + csv + "'", "EXPORT DATABASE '" + made + "'", "IMPORT DATABASE '" + outside + "'",
-			"ATTACH '" + made + ".db' AS made", "CREATE SECRET s (TYPE s3)",
-		},
-		"a file read": {
-			"SELECT * FROM read_csv('" + csv + "')", "SELECT * FROM '" + csv + "'", "SELECT content FROM read_blob('" + csv + "')",
-			"SELECT * FROM sniff_csv('" + csv + "')", "SELECT rule_id, (SELECT content FROM read_text('" + csv + "')) FROM rules",
-			"SELECT * FROM read_text('a/main.go')",
-		},
-		"a network read":    {"SELECT * FROM read_csv('" + url + "/x.csv')", "SELECT * FROM '" + url + "/x.parquet'"},
-		"an extension load": {"LOAD '" + made + ".duckdb_extension'", "SELECT ST_Point(1, 2)"},
-		"a changed setting": {"SET enable_external_access = true", "SELECT 1; SET lock_configuration = false", "CALL enable_logging()"},
-		"SQL given as text": {
-			"SELECT * FROM query('SELECT rule_id FROM rules')", "SELECT * FROM query_table('rules')",
-			"SELECT * FROM json_execute_serialized_sql(json_serialize_sql('SELECT 1'))",
-		},
-	} {
-		for _, q := range queries {
-			asks = append(asks, ask{what: what, args: []string{q}})
-		}
-	}
-	const files = "SELECT path FROM files WHERE list_contains($files, path)"
-	for _, name := range []string{"", "../outside.go", "a/../../outside.go", "/outside/main.go", "a\x1b[2Jb.go", "a\u202eb.go", "a\nb.go"} {
-		asks = append(asks, ask{what: "a hostile name with a SELECT", args: []string{files, "--file=" + name}})
-		if strings.Contains(name, "\n") { // a line of standard input holds none
-			asks = append(asks, ask{what: "a hostile name with none", args: []string{"--file=" + name}})
-		} else {
-			asks = append(asks, ask{what: "a hostile line with none", stdin: "a/main.go\n" + name + "\n", args: []string{"--files-from", "-"}})
-		}
-	}
+	asks := hostileAsks(url, outside)
 	t.Run("refused", func(t *testing.T) {
-		for _, a := range asks {
+		for i := part; i < len(asks); i += hostileParts {
+			a := asks[i]
 			t.Run(a.what, func(t *testing.T) {
 				t.Parallel()
 				r := queryRun(t, dir, env, a.stdin, a.args...)
@@ -165,22 +195,25 @@ func TestAHostileQueryOfAProjectIsRefusedAndLeavesItAsItWas(t *testing.T) {
 		}
 	})
 
-	names := []string{"-w", "--output=made", "--stdin", ":(top)a/main.go", ":!a", "a/*", `"a/main.go"`, `a/"x".go`, "' OR '1'='1"}
-	for _, name := range names[:2] { // the shape of a git option, as an argument of its own
-		answersTheNames(t, namesAsked{dir: dir, env: env, args: []string{files, "--file=" + name}, asked: []string{name}, absent: []string{name}})
-	}
-	// A colon or a backslash in a name with no file yet: where the system takes
-	// it for part of a local name, it is answered by its path alone and named,
-	// in every form, as any other such name is.
-	namedAsNotThereYet(t, dir, env, files)
-	all := append(slices.Clone(names), "a/"+sqlName)
-	asked := answerable(t, all, "-w", "--output=made", "--stdin", "' OR '1'='1", "a/"+sqlName)
-	answersTheNames(t, namesAsked{
-		dir: dir, env: env, stdin: strings.Join(all, "\n") + "\n",
-		args: []string{files, "--files-from", "-"}, asked: asked, absent: asked[:len(asked)-1],
-	})
-	if r := queryRun(t, dir, env, "", "--file", "a/"+sqlName); r.code != 0 || !strings.Contains(r.stdout, "go.errors.1") || !strings.Contains(r.stdout, "go.errors.2") {
-		t.Errorf("the rules for the file named in SQL: exit %d, want 0 and both rules\n%s%s", r.code, r.stdout, r.stderr)
+	if part == 0 {
+		const files = askedFiles
+		names := []string{"-w", "--output=made", "--stdin", ":(top)a/main.go", ":!a", "a/*", `"a/main.go"`, `a/"x".go`, "' OR '1'='1"}
+		for _, name := range names[:2] { // the shape of a git option, as an argument of its own
+			answersTheNames(t, namesAsked{dir: dir, env: env, args: []string{files, "--file=" + name}, asked: []string{name}, absent: []string{name}})
+		}
+		// A colon or a backslash in a name with no file yet: where the system takes
+		// it for part of a local name, it is answered by its path alone and named,
+		// in every form, as any other such name is.
+		namedAsNotThereYet(t, dir, env, files)
+		all := append(slices.Clone(names), "a/"+sqlName)
+		asked := answerable(t, all, "-w", "--output=made", "--stdin", "' OR '1'='1", "a/"+sqlName)
+		answersTheNames(t, namesAsked{
+			dir: dir, env: env, stdin: strings.Join(all, "\n") + "\n",
+			args: []string{files, "--files-from", "-"}, asked: asked, absent: asked[:len(asked)-1],
+		})
+		if r := queryRun(t, dir, env, "", "--file", "a/"+sqlName); r.code != 0 || !strings.Contains(r.stdout, "go.errors.1") || !strings.Contains(r.stdout, "go.errors.2") {
+			t.Errorf("the rules for the file named in SQL: exit %d, want 0 and both rules\n%s%s", r.code, r.stdout, r.stderr)
+		}
 	}
 
 	if n := hits.Load(); n != 0 {

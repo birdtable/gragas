@@ -118,7 +118,7 @@ func typescriptIn(t *testing.T, dir string) string {
 func tscPackages(t *testing.T, dir string) {
 	t.Helper()
 	typescriptIn(t, dir)
-	for name, body := range map[string]string{
+	put(t, dir, map[string]string{
 		".gitignore":                       "node_modules\n",
 		"package.json":                     `{"private":true,"devDependencies":{"typescript":"6.0.3"}}` + "\n",
 		"tsconfig.json":                    `{"extends":"./.gragas/presets/tsc/tsconfig.json","compilerOptions":{"strict":true,"noEmit":true},"include":["packages/a/src"]}` + "\n",
@@ -126,7 +126,5 @@ func tscPackages(t *testing.T, dir string) {
 		"packages/a/tsconfig.json":         `{"extends":["../../.gragas/presets/tsc/packages/a/tsconfig.json","../tsconfig/base.json"],"include":["src"]}` + "\n",
 		"packages/a/src/a.ts":              "export const a: number = 1;\n",
 		"packages/tsconfig/settings.json":  `{"compilerOptions":{"noEmit":true}}` + "\n",
-	} {
-		write(t, dir, name, body)
-	}
+	})
 }
