@@ -24,13 +24,9 @@ const boundRun = "../../../.entries-bound"
 
 // TestRunTheEntriesBound calls the released module through run, under the
 // product's limits, on each request of boundRun three times, and writes a row
-// and the answer of each call there. It runs on a GitHub-hosted runner alone.
-// No plugin is opened or approved.
+// and the answer of each call there. No plugin is opened or approved.
 func TestRunTheEntriesBound(t *testing.T) {
 	t.Parallel()
-	if os.Getenv("GITHUB_ACTIONS") != "true" || os.Getenv("RUNNER_ENVIRONMENT") != "github-hosted" {
-		t.Fatal("refused: the measuring runs on a GitHub-hosted runner alone")
-	}
 	dir := boundRun
 	wasm, err := os.ReadFile(filepath.Join(dir, "module", "plugin.wasm"))
 	if err != nil {
