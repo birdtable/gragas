@@ -39,6 +39,9 @@ type pinned struct {
 	// copyAlone asks for the release's copy and nothing more: it is held as any
 	// other, none of its tables is read, and the answer holds no content.
 	copyAlone bool
+	// sayHash asks a pin with no hash to be fetched and refused with the one
+	// its release has (readSaid).
+	sayHash bool
 }
 
 // engineHolds is *olderEngine for a release, listed as l or ended on err, that
@@ -86,10 +89,10 @@ func (p pinned) want() release.Want {
 // lockCommit is the commit lock holds the tag of the release l pins at, ""
 // when the lock holds another release or none, or holds no commit.
 func lockCommit(l project.Loaded, lock *model.LockRecord) string {
-	if lock == nil || l.Pin.Version == "" || lock.ReleaseVersion() != l.Pin.Version || lock.Release != l.Pin.Rulebook {
+	if lock == nil || l.Pin.Version == "" || lock.ReleaseVersion() != l.Pin.Version || lock.First().Release != l.Pin.Rulebook {
 		return ""
 	}
-	return lock.Commit
+	return lock.First().Commit
 }
 
 // formRefused is the *ParentError of a pin whose content hash is empty or

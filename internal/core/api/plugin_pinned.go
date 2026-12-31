@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
-	"slices"
 	"strings"
 	"sync"
 
@@ -102,9 +101,11 @@ func (b *PinnedBundles) List(ctx context.Context, root string) ([]model.PluginRe
 }
 
 // Read is the bundle of ref as the release the project's lock holds ships it,
-// with the lock's digest beside the digest of the bytes read, or Own's. A
-// release that ships no such folder is port.ErrNotInstalled, as a ref the lock
-// does not name is. Whether the two digests agree is the opener's to judge, as
+// with the lock's digest beside the digest of the bytes read, or Own's. Over
+// several rulebooks it is read from the first whose row names it and whose
+// release ships it: the first row lists every harness that wrote a file, whoever
+// ships it. Where none ships the folder it is port.ErrNotInstalled, as a ref the
+// lock does not name is. Whether the two digests agree is the opener's to judge, as
 // for every reader of the port.
 func (b *PinnedBundles) Read(ctx context.Context, root string, ref model.PluginRef) (model.PluginBundle, error) {
 	at, err := b.at(ctx, root)
@@ -114,6 +115,7 @@ func (b *PinnedBundles) Read(ctx context.Context, root string, ref model.PluginR
 	if !at.pinned {
 		return b.from.Own.Read(ctx, at.own, ref)
 	}
+	missing := fmt.Errorf("the project's lock does not name %s@%s: %w", ref.Name, ref.Version, port.ErrNotInstalled)
 	for _, book := range at.books {
 		for _, row := range book.rows() {
 			if row.Name != ref.Name || row.Version != ref.Version {
@@ -122,10 +124,14 @@ func (b *PinnedBundles) Read(ctx context.Context, root string, ref model.PluginR
 			if err := formedRow(row); err != nil {
 				return model.PluginBundle{}, fmt.Errorf("%s: %w", b.from.Lock, err)
 			}
-			return b.shipped(ctx, at, book, row)
+			got, err := b.shipped(ctx, at, book, row)
+			if !errors.Is(err, port.ErrNotInstalled) {
+				return got, err
+			}
+			missing = err
 		}
 	}
-	return model.PluginBundle{}, fmt.Errorf("the project's lock does not name %s@%s: %w", ref.Name, ref.Version, port.ErrNotInstalled)
+	return model.PluginBundle{}, missing
 }
 
 // formedRow holds a lock's row to a plugin's name and version, before a folder
@@ -155,7 +161,7 @@ type pluginsAt struct {
 func (at pluginsAt) rows() []model.LockPlugin {
 	var out []model.LockPlugin
 	for _, book := range at.books {
-		out = append(out, book.rows()...)
+		out = appendNewPlugins(out, book.rows())
 	}
 	return out
 }
@@ -252,46 +258,4 @@ func (b *PinnedBundles) shipped(ctx context.Context, at pluginsAt, book heldBook
 	}
 	out.Locked = model.Digest(row.Digest)
 	return out, nil
-}
-
-// copyOf is the cache's copy of the release at holds of book, which has a lock,
-// held to that lock as every command that reads it holds it, once in a run.
-func (b *PinnedBundles) copyOf(ctx context.Context, at pluginsAt, book heldBook) (release.Fetched, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	key := string(at.loaded.Root) + "\x00" + at.loaded.PinPath + "\x00" + book.lock.Fingerprint
-	if got, ok := b.held[key]; ok {
-		return got, nil
-	}
-	if b.readers == nil {
-		made, err := b.from.Readers()
-		if err != nil {
-			return release.Fetched{}, err
-		}
-		b.readers = &made
-	}
-	p := b.from.Ports
-	p.Medium, p.Remote = b.readers.Medium, b.readers.Remote
-	l, err := loadAtLock(ctx, p, at.here, b.from.PinFile, ProjectAsk{NamesFile: b.from.NamesFile, Files: ProjectNames{Lock: b.from.Lock}, through: b.readers})
-	if err != nil {
-		return release.Fetched{}, err
-	}
-	// The lock read above is the one whose rows are asked for, so the copy is
-	// held to its fingerprint, at the pin's own version too.
-	books := b.books(l, b.from.Say)
-	i := slices.IndexFunc(books, func(h heldBook) bool { return h.pin.hash == book.lock.Fingerprint })
-	if i < 0 {
-		rulebook, version := book.release()
-		return release.Fetched{}, fmt.Errorf("%w: %s: the lock holds the release %s of %s at another content hash than the copy's, so no plugin of it is read", ErrNotReady, l.PinPath, version, rulebook)
-	}
-	pin := books[i].pin
-	if own := ownRelease(l, l.Records.Lock); own.Rulebook == pin.rulebook && own.Fingerprint == pin.hash {
-		pin.through = foundThrough(*b.readers, l)
-	}
-	got, err := heldCopy(ctx, p, Releases{Cache: b.from.Cache, Say: b.from.Say}, pin)
-	if err != nil {
-		return release.Fetched{}, releaseNotReady(pin.rulebook, pin.version, err)
-	}
-	b.held[key] = got
-	return got, nil
 }

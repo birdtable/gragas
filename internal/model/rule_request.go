@@ -221,18 +221,6 @@ type PromoteRule struct {
 	Files PlanFiles
 }
 
-// ExcludeRule is the request of rule exclude: an overlay drops a rule of its
-// parent, on a decision (S4). The record names the overlay, the parent's rule
-// id and a sequence number; nothing of the parent changes.
-type ExcludeRule struct {
-	// ID is the parent's rule id.
-	ID string
-	// Why is the decision the exclusion stands on.
-	Why Why
-	// Files are the paths the plan writes to.
-	Files PlanFiles
-}
-
 // ConfirmRule is the request of rule confirm: an active rule is read again by
 // whoever runs the command, and its review-by date moves a review cadence on.
 // The reviewer is the name the history entry records.
@@ -249,17 +237,6 @@ func (f PlanFiles) RuleFileList() []string {
 		return nil
 	}
 	return strings.Split(f.RuleFiles, "\n")
-}
-
-// IncludeRule is the request of rule include: an overlay lifts its exclusion
-// of a parent's rule, on a decision. The record stays, marked lifted.
-type IncludeRule struct {
-	// ID is the parent's rule id.
-	ID string
-	// Why is the decision the lifting stands on.
-	Why Why
-	// Files are the paths the plan writes to.
-	Files PlanFiles
 }
 
 // RuleFilesOf are the rules files of the given rules, each once, in the order

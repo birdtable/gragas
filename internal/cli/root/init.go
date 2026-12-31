@@ -8,7 +8,6 @@ package root
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"strings"
 
@@ -33,12 +32,17 @@ const (
 // flag and refuses one the command lacks.
 type initFlags struct {
 	kind, name, rbKind, version, language, licence, presets, docs string
-	parent, parentVersion, parentHash, layer, part                string
-	owners, imports                                               []string
+	layer, part                                                   string
+	owners                                                        []string
 	// the project form: where the release is, the hash it must have, and the
 	// tags the pin declares. Its version is --version.
 	rulebook, source, contentHash string
-	tags, tools                   []string
+	// the further rulebooks of a project that follows several
+	moreRulebooks, moreSources, moreVersions, moreHashes []string
+	// stayed is the version of each entry of the pin init replaces that stays
+	// as it is, "" for one that goes (overPin)
+	stayed      []string
+	tags, tools []string
 	// parts, kinds and others are the tags, sorted by takeTags.
 	parts, kinds, others []string
 	agents, noAgents     []string
@@ -88,6 +92,8 @@ With --installed NAME a project's release is taken from that
 installed package, once the release's tag in the source states
 the hash the package's files have, and the lock names where
 the package is. A package that is not that release is refused.
+Over several rulebooks the flag names whose release it is, as
+--installed NAME=PACKAGE, NAME being the rulebook.
 Without --installed, init fetches the release from its source.
 
   gragas init --kind rulebook --name my-rules --owner me
@@ -99,23 +105,20 @@ Without --installed, init fetches the release from its source.
 	fl := c.Flags()
 	fl.StringVar(&f.kind, "kind", "", "What the folder is: project or rulebook")
 	fl.StringVar(&f.name, "name", "", "The rulebook's short name, a slug")
-	fl.StringVar(&f.rbKind, "rulebook-kind", string(model.KindBase), "base, overlay, companion or fork")
-	fl.StringVar(&f.version, "version", "1.0.0", "The version of a release: the one a new rulebook starts at, or the one whose plugins are approved")
+	fl.StringVar(&f.rbKind, "rulebook-kind", string(model.KindBase), "base, companion or fork")
+	f.version = "1.0.0"
+	fl.Var(&eachFlag{first: &f.version, more: &f.moreVersions}, "version", "The version of a release: the one a new rulebook starts at, or the one whose plugins are approved")
 	fl.StringVar(&f.language, "language", "en", "The authoritative language")
 	fl.StringVar(&f.licence, "licence", "CC-BY-4.0", "The licence of the rules")
 	fl.StringVar(&f.presets, "presets-licence", "MIT", "The licence of the presets")
 	fl.StringVar(&f.docs, "docs-url", "", "The base URL of the published pages")
 	fl.StringArrayVar(&f.owners, "owner", nil, "Who owns the rulebook, shown in its views; a review of checker code counts only by an owner (repeat for more)")
-	fl.StringVar(&f.parent, "parent", "", "An overlay's parent rulebook")
-	fl.StringVar(&f.parentVersion, "parent-version", "", "The parent's version the overlay pins")
-	fl.StringVar(&f.parentHash, "parent-hash", "", "The content hash of the parent's pinned release, t2:<64 hex digits>")
-	fl.StringArrayVar(&f.imports, "import", nil, "A part taken from another rulebook, RULEBOOK@VERSION=PART,PART=t2:<64 hex digits> (repeat for more)")
 	fl.StringVar(&f.layer, "layer", "core", "The slug of the layer a new part lies in")
 	fl.StringVar(&f.part, "part", "base", "The slug of the first part")
-	fl.StringVar(&f.rulebook, "rulebook", "", "A project: the short name of the rulebook it follows")
-	fl.StringVar(&f.source, "from", "", kit.FromUsage)
-	fl.StringVar(&f.contentHash, "content-hash", "", kit.ContentHashUsage)
-	fl.StringVar(&f.pkg, "installed", "", "A project: the installed package to take the release from, by its name; without it init fetches the release from its source")
+	fl.Var(&eachFlag{first: &f.rulebook, more: &f.moreRulebooks}, "rulebook", kit.PinRulebookUsage)
+	fl.Var(&eachFlag{first: &f.source, more: &f.moreSources}, "from", kit.FromUsage)
+	fl.Var(&eachFlag{first: &f.contentHash, more: &f.moreHashes}, "content-hash", kit.ContentHashUsage)
+	fl.StringVar(&f.pkg, "installed", "", "A project: the installed package to take the release from, by its name, as RULEBOOK=NAME over several rulebooks; without it init fetches the release from its source")
 	fl.StringSliceVar(&f.tags, "tags", nil, "A project: the whole list of its tags, as part:go,kind:cli (comma separated); base parts not named are left out")
 	fl.StringSliceVar(&f.tools, "tools", nil, "A project: only these tools in the printed wiring (comma separated); without it, those the rules of its parts use")
 	fl.StringArrayVar(&f.publishers, "publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")
@@ -123,6 +126,8 @@ Without --installed, init fetches the release from its source.
 	fl.StringSliceVar(&f.noAgents, "no-agents", nil, "A pinned project: the harness plugins to opt out of, whose written files are removed (comma separated)")
 	fl.StringVar(&f.checksums, "gragas-checksums", "", checksumsUsage)
 	fl.StringVar(&f.places, "places", "", "A project: a file naming its places, in the pin's own shape: {\"places\":{...}}")
+	fl.StringArray("prefer", nil, kit.PreferUsage)
+	fl.StringArray("choose", nil, kit.ChooseUsage)
 	fl.StringVar(&f.confirm, "confirm", "", kit.ConfirmUsage)
 	fl.Bool("apply", false, "Write the files")
 	c.RunE = func(cmd *cobra.Command, _ []string) error { return exitErr(s.init(cmd.Context(), cmd, f)) }
@@ -195,14 +200,14 @@ func (s *session) besideOldLayout(old string) int {
 // their base holds, and those only a project reads. Nothing judges what one of
 // them is given in this form, so no line repeats it.
 func projectOnly() []string {
-	return []string{"kind", "from", "rulebook", "content-hash", "installed", "tags", "tools", "publisher", "places", "gragas-checksums", "confirm"}
+	return []string{"kind", "from", "rulebook", "content-hash", "installed", "tags", "tools", "publisher", "places", "gragas-checksums", "confirm", "prefer", "choose"}
 }
 
 // rulebookOnly is the same for the project form's lines.
 func rulebookOnly() []string {
 	return []string{
 		"kind", "name", "owner", "rulebook-kind", "language", "licence", "presets-licence", "docs-url",
-		"parent", "parent-version", "parent-hash", "import", "layer", "part",
+		"layer", "part",
 	}
 }
 
@@ -226,6 +231,9 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 		return s.initProject(ctx, cmd, f, false)
 	default:
 		return s.noSuchKind(f.kind)
+	}
+	if len(f.moreVersions) > 0 {
+		return s.usage("--version is given once for a rulebook", helpLine(cmd))
 	}
 	if f.name == "" {
 		got, ok := s.askFor(ctx, cmd, "Name of the rulebook", "--name")
@@ -287,9 +295,6 @@ func (s *session) sayInitDoc(cmd *cobra.Command, doc coreapi.Init) {
 		head = "Add these to the rulebook:"
 	}
 	lines := []string{head, "  git ignore        " + doc.Ignore}
-	if doc.HashNote != "" {
-		lines = append(lines, doc.HashNote)
-	}
 	s.sayReport(lines...)
 }
 
@@ -300,36 +305,7 @@ func (f initFlags) form() (model.InitForm, error) {
 		Licences: model.Licences{Rules: f.licence, Presets: f.presets}, DocsURL: f.docs, Owners: f.owners, Governance: g,
 		Layer: model.Named{Slug: f.layer, Name: titled(f.layer)}, Part: model.Named{Slug: f.part, Name: titled(f.part)},
 	}
-	if f.parent != "" || f.parentVersion != "" {
-		out.Extends = &model.Extends{Rulebook: f.parent, Version: f.parentVersion, ContentHash: model.Digest(f.parentHash)}
-	}
-	for n, raw := range f.imports {
-		i, ok := parseImport(raw)
-		if !ok {
-			return out, fmt.Errorf("import %d is not RULEBOOK@VERSION=PART,PART=t2:<64 hex digits> (--import)", n+1)
-		}
-		out.Imports = append(out.Imports, i)
-	}
 	return out, nil
-}
-
-// parseImport reads one --import, RULEBOOK@VERSION=PART,PART=HASH: the pin, the
-// parts taken and the content hash of the release. It answers false for a raw
-// of another form, which may be an address with a login: it is not quoted.
-func parseImport(raw string) (model.Import, bool) {
-	pin, rest, ok := strings.Cut(raw, "=")
-	if !ok {
-		return model.Import{}, false
-	}
-	parts, hash, ok := strings.Cut(rest, "=")
-	if !ok {
-		return model.Import{}, false
-	}
-	at := strings.LastIndex(pin, "@")
-	if at <= 0 || at == len(pin)-1 || parts == "" {
-		return model.Import{}, false
-	}
-	return model.Import{Rulebook: pin[:at], Version: pin[at+1:], Parts: strings.Split(parts, ","), ContentHash: model.Digest(hash)}, true
 }
 
 // titled is a slug as a name: the first letter up.

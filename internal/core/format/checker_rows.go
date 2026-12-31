@@ -22,3 +22,23 @@ func readCheckers(ctx context.Context, rb port.Rulebook) ([]model.CheckerRecord,
 	}
 	return out, nil
 }
+
+// markTaken marks each binding of a rulebook on a base whose check is one
+// taken from a base: a row that says from. A rulebook writes no such row of
+// its own on a base.
+func markTaken(book model.Book, checkers []model.CheckerRecord) {
+	if len(book.Identity.Bases) == 0 {
+		return
+	}
+	taken := map[string]bool{}
+	for _, c := range checkers {
+		if c.From != "" {
+			taken[c.Name] = true
+		}
+	}
+	for _, r := range book.Rules {
+		for i := range r.Bindings {
+			r.Bindings[i].Taken = taken[r.Bindings[i].Checker]
+		}
+	}
+}

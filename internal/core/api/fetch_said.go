@@ -131,6 +131,14 @@ func fetchShown(owned port.Owned, namesFile string, f model.Fetch, err error) (m
 		}
 		f.Withdrawn = &list
 	}
+	f.Further = slices.Clone(f.Further)
+	for i := range f.Further {
+		next, unshown := fetchShown(owned, namesFile, f.Further[i], nil)
+		if unshown != nil {
+			return model.Fetch{}, unshown
+		}
+		f.Further[i] = next
+	}
 	return f, err
 }
 
@@ -236,8 +244,8 @@ func saidAgain(err error, say func(string) (string, bool)) error {
 		out, _ := say(text)
 		return out
 	}
-	if e, ok := errors.AsType[*parentRefused](err); ok {
-		return &parentRefused{msg: word(e.msg), hint: word(e.hint)}
+	if e, ok := errors.AsType[*baseRefused](err); ok {
+		return &baseRefused{msg: word(e.msg), hint: word(e.hint)}
 	}
 	if e, ok := errors.AsType[withdrawnRefused](err); ok {
 		return withdrawnRefused{refusedSaid(e.Refused, say)}

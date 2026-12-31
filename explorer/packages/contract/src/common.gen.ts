@@ -22,6 +22,10 @@ export type Versions = z.infer<typeof Versions>;
 export const Id = z.string().regex(new RegExp("^[a-z]+\\.[a-z0-9]+(-[a-z0-9]+)*\\.[1-9][0-9]*$"));
 export type Id = z.infer<typeof Id>;
 
+/** a rule as a project names it: its id, after <book>: for a rule of a later rulebook of the pin. */
+export const ProjectRule = z.string().regex(new RegExp("^([^\\n]+:)?[a-z]+\\.[a-z0-9]+(-[a-z0-9]+)*\\.[1-9][0-9]*$"));
+export type ProjectRule = z.infer<typeof ProjectRule>;
+
 export const Slug = z.string().regex(new RegExp("^[a-z0-9]+(-[a-z0-9]+)*$"));
 export type Slug = z.infer<typeof Slug>;
 

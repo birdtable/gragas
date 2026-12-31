@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
@@ -67,10 +69,8 @@ type BundleAsk struct {
 	aged *proofAge
 	// notes, when not nil, is set to what the presets' generation noted.
 	notes *[]project.Said
-	// over is the parent's release a release of an overlay is made over, read
-	// once for its plan. nil: the bundle is of the rulebook's own rules alone,
-	// and says nothing of a chain.
-	over *releasedOver
+	// taken are the checks of the rulebook's base
+	taken takenCode
 }
 
 // AssembleBundle is the bundle of the rulebook at ask.Root: its book, the
@@ -105,7 +105,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	book := rep.Book
 	rk := newRankers(p.Plugins, ask.Root).reading(book.Identity)
 	book = rk.told(ctx, book)
-	chain := ask.over.chainOf(ctx, rk, book)
+	chain := link.ChainOf(book, rk.of(ctx))
 	rk.open(ctx)
 	adapters := adaptersOf(book, rk.by)
 	if err := rk.close(); err != nil {
@@ -138,6 +138,9 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		// identity and its release name the same one
 		book.Identity.Version = ask.Release.Version
 	}
+	// A check of a base isn't run here: its cells are the base's own.
+	proven := len(g.Cells) == written
+	g.Cells = ask.taken.standing(book, g.Cells)
 	held, err := ViewStanding(ctx, p, rep.files, book, proof.Truths(book, g.Cells), chain)
 	if err != nil {
 		return model.Bundle{}, fmt.Errorf("derive what is held: %w", err)
@@ -159,7 +162,6 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		return model.Bundle{}, err
 	}
 	g.Cells = proof.Named(book, g.Cells)
-	proven := len(g.Cells) == written
 	bundle := release.AssembleBundle(release.Inputs{
 		ProofComplete: proven,
 		Book:          book,
@@ -179,13 +181,21 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		TrialShipped:  trial,
 		Derive:        derive,
 	})
-	rows, unmet := release.RowCode(ask.Code, book.Identity.Governance, book.Identity.Owners, book.History)
+	rows, unmet := ask.judgedCode(book)
 	bundle.Code, bundle.Refusals = append(bundle.Code, rows...), append(bundle.Refusals, unmet...)
 	bundle.Refusals = append(bundle.Refusals, unprovenCheckers(book, g.Cells, aged, ask.Code)...)
-	if err := ask.over.resolve(ctx, p, &bundle, proven, up); err != nil {
-		return model.Bundle{}, err
-	}
 	return bundle, nil
+}
+
+// judgedCode is each check of the release with who reviewed it, and what the
+// release is refused over. A check taken from a base was held to all of that by
+// the base's own release, and is listed as it stands.
+func (ask BundleAsk) judgedCode(book model.Book) ([]model.CheckerRecord, []model.BundleRefusal) {
+	own := slices.DeleteFunc(slices.Clone(ask.Code), ask.taken.takes)
+	rows, unmet := release.RowCode(own, book.Identity.Governance, book.Identity.Owners, book.History)
+	rows = append(rows, ask.taken.rows...)
+	slices.SortFunc(rows, func(a, b model.CheckerRecord) int { return strings.Compare(a.Name, b.Name) })
+	return rows, unmet
 }
 
 // openConflicts are the gate findings of the chain's conflicts, which a bundle

@@ -88,7 +88,11 @@ func (s *session) plan(ctx context.Context, pr planRun) int {
 		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + unopened.Error(), steps: model.StepsOf(unopened)})
 	}
 	if pr.look {
-		return run.Look(ctx, planHost{s}, run.Plan{Here: here, Line: s.line, Path: pr.cmd.CommandPath(), Change: pr.change, Held: hidden, Mask: mask},
+		var rulebook string
+		if f := pr.cmd.Flags().Lookup("rulebook"); f != nil {
+			rulebook = f.Value.String()
+		}
+		return run.Look(ctx, planHost{s}, run.Plan{Here: here, Line: s.line, Path: pr.cmd.CommandPath(), Change: pr.change, Held: hidden, Mask: mask, Rulebook: rulebook},
 			func(made model.Plan) { s.data = coreapi.PlanDocument(made, mask) })
 	}
 	code := run.Run(ctx, planHost{s}, run.Plan{

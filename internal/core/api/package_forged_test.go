@@ -33,8 +33,17 @@ func (e *packageProject) forge(t *testing.T, bundled bool) map[string]string {
 		files = append(files, model.LockFile{Path: format.RulebookFile, Digest: digest.Prefixed([]byte(book[format.RulebookFile]))})
 	}
 	sum := porttest.TreeSum(book)
-	lock, err := project.WriteLockRecord(model.LockRecord{Release: "example", Version: "1.0.1", Fingerprint: sum, Package: forgedAt,
-		Files: files, Tools: []model.LockFile{}, Plugins: []model.LockPlugin{}})
+	lock, err := project.WriteLockRecord(model.LockRecord{
+		Rulebooks: []model.LockRulebook{{
+			Release:     "example",
+			Version:     "1.0.1",
+			Fingerprint: sum,
+			Package:     forgedAt,
+			Files:       files,
+			Plugins:     []model.LockPlugin{},
+		}},
+		Tools: []model.LockFile{},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,9 +213,16 @@ func TestAPinPastTheLockIsNotReadFromAFilledCopy(t *testing.T) {
 			e := packageProjectOf(t)
 			e.fetchCopy(t)
 			if place == "" {
-				lock, err := project.WriteLockRecord(model.LockRecord{Release: "example", Version: "1.0.0", Fingerprint: e.sum,
-					Files: []model.LockFile{{Path: format.RulebookFile, Digest: digest.Prefixed([]byte(e.book[format.RulebookFile]))}},
-					Tools: []model.LockFile{}, Plugins: []model.LockPlugin{}})
+				lock, err := project.WriteLockRecord(model.LockRecord{
+					Rulebooks: []model.LockRulebook{{
+						Release:     "example",
+						Version:     "1.0.0",
+						Fingerprint: e.sum,
+						Files:       []model.LockFile{{Path: format.RulebookFile, Digest: digest.Prefixed([]byte(e.book[format.RulebookFile]))}},
+						Plugins:     []model.LockPlugin{},
+					}},
+					Tools: []model.LockFile{},
+				})
 				if err != nil {
 					t.Fatal(err)
 				}

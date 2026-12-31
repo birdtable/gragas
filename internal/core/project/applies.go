@@ -237,6 +237,6 @@ func shared(named, have []string) string {
 // takes is whether the scope takes the part r is of. A project's own rule needs
 // no part of the pin's tags.
 func (s Scope) takes(r model.Rule) bool {
-	part, _, _ := strings.Cut(string(r.ID), ".")
+	part := r.ID.Part()
 	return r.Own || slices.Contains(s.Parts, part)
 }

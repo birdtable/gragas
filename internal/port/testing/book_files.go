@@ -207,6 +207,12 @@ func (w tableWriter) rule(r model.Rule, layer string) {
 		}
 	}
 	line["tags"] = tags
+	if r.From != "" {
+		line["from"] = r.From
+	}
+	if r.Level != "" {
+		line["level"] = r.Level
+	}
 	if s := r.Scope; s != nil {
 		line["scopes"] = []string{w.scope(string(r.ID)+"-scope", append(slices.Clone(s.Parts), kindTags(s.Kinds)...), s.Paths)}
 	}
@@ -240,6 +246,9 @@ func identityFile(id model.RulebookIdentity, ruleFiles []string) string {
 		"decision_required": g.DecisionRequired, "trial_releases": g.TrialReleases, "review_days": g.ReviewDays,
 		"licence_rules": id.Licences.Rules, "licence_checker_code": id.Licences.CheckerCode, "licence_presets": id.Licences.Presets,
 		"rule_file_dimensions": ruleFiles}
+	if len(id.Require) > 0 {
+		file["require"] = id.Require
+	}
 	if id.PresetsInTree != nil {
 		file["presets_in_tree"] = *id.PresetsInTree
 	}
@@ -251,17 +260,21 @@ func identityFile(id model.RulebookIdentity, ruleFiles []string) string {
 	if s := id.Settings; s != nil && s.AgentsMaxFileBytes != 0 {
 		file["agents_max_file_bytes"] = s.AgentsMaxFileBytes
 	}
-	var owners, extends, imports []any
+	var owners []any
 	for _, o := range id.Owners {
 		owners = append(owners, map[string]any{"owner_id": o, "checker_publishers": slices.Contains(g.CheckerPublishers, o)})
 	}
-	if e := id.Extends; e != nil {
-		extends = append(extends, map[string]any{"other_rulebook": e.Rulebook, "version": e.Version, "source": e.Source, "content_hash": string(e.ContentHash)})
+	if b := id.Base; b != nil {
+		file["base"] = map[string]any{"name": b.Name, "version": b.Version, "source": b.Source, "fingerprint": string(b.Fingerprint), "publishers": orNone(b.Publishers)}
 	}
-	for _, m := range id.Imports {
-		imports = append(imports, map[string]any{"other_rulebook": m.Rulebook, "version": m.Version, "source": m.Source, "content_hash": string(m.ContentHash), "takes": m.Parts})
+	if len(id.Bases) > 0 {
+		var below []any
+		for _, b := range id.Bases {
+			below = append(below, map[string]any{"name": b.Name, "version": b.Version, "fingerprint": string(b.Fingerprint)})
+		}
+		file["bases"] = below
 	}
-	file["owners"], file["extends"], file["imports"] = orNone(owners), orNone(extends), orNone(imports)
+	file["owners"] = orNone(owners)
 	if t := id.Tested; t != nil {
 		file["min_engine"] = t.MinEngine
 		var tools []any

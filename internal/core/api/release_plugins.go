@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"context"
 	"path"
 	"slices"
 	"strings"
@@ -92,11 +93,11 @@ func pluginBad(at, why string) error {
 // for each of them, and those of the lock before, was, whose plugin wrote a
 // file the lock still lists, which are a harness's.
 func lockedPlugins(shipped []releasedPlugin, was model.LockRecord) []model.LockPlugin {
-	out := make([]model.LockPlugin, 0, len(shipped)+len(was.Plugins))
+	out := make([]model.LockPlugin, 0, len(shipped)+len(was.First().Plugins))
 	for _, p := range shipped {
 		out = append(out, p.row)
 	}
-	for _, row := range was.Plugins {
+	for _, row := range was.First().Plugins {
 		wrote := slices.ContainsFunc(was.Written, func(w model.WrittenFile) bool { return w.Plugin == row.Name })
 		if wrote && !slices.ContainsFunc(shipped, func(p releasedPlugin) bool { return p.row.Name == row.Name }) {
 			out = append(out, row)
@@ -104,4 +105,52 @@ func lockedPlugins(shipped []releasedPlugin, was model.LockRecord) []model.LockP
 	}
 	slices.SortFunc(out, func(a, b model.LockPlugin) int { return strings.Compare(a.Name, b.Name) })
 	return out
+}
+
+// lockRows is lock, of the rulebooks whose releases ship releases, in the pin's
+// order, with the plugin rows of each: the first lists its own release's plugins
+// and every plugin of held that wrote a file of lock, whoever ships it; a later
+// one what its own release ships and nothing more. One rulebook has no releases
+// here, and its rows are left as they are.
+func lockRows(lock model.LockRecord, releases []releasePlugged, held []model.LockPlugin) model.LockRecord {
+	lock.Rulebooks = slices.Clone(lock.Rulebooks)
+	for i, r := range releases {
+		at, before := 0, model.LockRecord{}
+		if i == 0 {
+			before = model.LockRecord{Written: lock.Written, Rulebooks: []model.LockRulebook{{Plugins: held}}}
+		} else {
+			at = slices.IndexFunc(lock.Rulebooks, func(row model.LockRulebook) bool { return row.Release == r.rulebook })
+		}
+		if at >= 0 && at < len(lock.Rulebooks) {
+			lock.Rulebooks[at].Plugins = lockedPlugins(r.shipped, before)
+		}
+	}
+	return lock
+}
+
+// eachShipped is what each release of the project at root ships, nil where it
+// does not hold several.
+func eachShipped(ctx context.Context, b port.Bundles, root model.Root) ([]releasePlugged, error) {
+	pinned, ok := b.(*PinnedBundles)
+	if !ok {
+		return nil, nil
+	}
+	at, err := pinned.at(ctx, string(root))
+	if err != nil || len(at.books) < 2 {
+		return nil, err
+	}
+	var out []releasePlugged
+	for _, book := range at.books {
+		rulebook, version := book.release()
+		got, err := pinned.copyOf(ctx, at, book)
+		if err != nil {
+			return nil, releaseNotReady(rulebook, version, err)
+		}
+		shipped, err := releasedPlugins(pinned.from.Ports.Tree, got)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, releasePlugged{rulebook: rulebook, shipped: shipped, hash: got.Hash})
+	}
+	return out, nil
 }

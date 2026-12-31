@@ -34,6 +34,8 @@ type holdsFrom struct {
 	// contract says whether the tier contract was judged and holds rule
 	contract func(rule string) bool
 	book     model.Book
+	// claimProofs are the claims with a proof that stands.
+	claimProofs map[claimLine]bool
 	// replaced are the rules an own rule takes out of book.
 	replaced []replacedRule
 	units    []unit
@@ -55,8 +57,6 @@ type holdsFrom struct {
 	partly   []string
 	date     string
 	mask     func(string) string
-	// others are the other rulebooks with rules the check did not judge.
-	others []model.UnjudgedRulebook
 	// own and suppressed are what the check found of the project's own lines.
 	own        []model.OwnEntry
 	suppressed []model.SuppressedRule
@@ -93,7 +93,7 @@ func holdsRecord(l project.Loaded, from holdsFrom) *model.HoldsRecord {
 	if err != nil {
 		return nil
 	}
-	skips := project.LineSkips(l.Pin.Take, l.Pin.Skips, from.book.Rules)
+	skips := project.LineSkips(project.TakeOf(l.Pin, from.book.Rules), l.Pin.Skips, from.book.Rules)
 	applies := func(r model.Rule) bool {
 		if leftOutForGood(skips, r.ID) {
 			return false
@@ -107,8 +107,8 @@ func holdsRecord(l project.Loaded, from holdsFrom) *model.HoldsRecord {
 		Format: model.FormatVersion, Rulebook: l.Pin.Rulebook, Version: l.Pin.Version,
 		Held: sum.Held, Half: sum.Half, Reader: sum.Reader,
 		Open: []model.OpenRuleRecord{}, Waivers: liveWaivers(l, from),
-		LeftOut: withReplaced(leftForGood(skips, from), from),
-		Places:  places, Unjudged: from.others,
+		LeftOut:    withReplaced(leftForGood(skips, from), from),
+		Places:     places,
 		Suppressed: from.suppressed,
 		Required:   requiredHolds(from, applies),
 		ReaderBy:   &model.ReaderSplit{NoTool: sum.NoTool, NoCheckYet: sum.Reader - sum.NoTool},

@@ -10,7 +10,7 @@ c0db77f163ab062daf36de3ef31638e0f8459c9b50f254cdd5fbd16d012cca01 dimensions.json
 ---------------------------------------------------------------- plugins/lint-a/1.0.0/plugin.wasm
 ---------------------------------------------------------------- plugins/lock.json
 93d53f8940029b3e40a77be9c8d8df9c0c239c28bb88ad6136ebc7eb3d847ae1 presets/golangci-lint/settings.yml
-0939d6388f378ad3908208d48c15d02e287bd834da339dd1d79b90c1a561ac17 rulebook.json
+4f8977ffe95ef7ea324ea3e5ef4fdfe4349c7d3ce9206be670b50be739ee8717 rulebook.json
 e3ef21d27bcaf49e60b2615808c7b867b85fc9c6989331f458230f5059b0ec08 sources.jsonl
 aace1ed08dc077b436472d370061cdb34e3176db603626db1bebaf9c9f28c7a6 tag_relations.jsonl
 82891abf4ed50410e6e906948ac246b5d578253b8b372945fcc10bdb17abc1bf tags.jsonl
@@ -25,7 +25,7 @@ c0db77f163ab062daf36de3ef31638e0f8459c9b50f254cdd5fbd16d012cca01 dimensions.json
 ---------------------------------------------------------------- plugins/lint-a/1.1.0/plugin.wasm
 ---------------------------------------------------------------- plugins/lock.json
 93d53f8940029b3e40a77be9c8d8df9c0c239c28bb88ad6136ebc7eb3d847ae1 presets/golangci-lint/settings.yml
-0939d6388f378ad3908208d48c15d02e287bd834da339dd1d79b90c1a561ac17 rulebook.json
+4f8977ffe95ef7ea324ea3e5ef4fdfe4349c7d3ce9206be670b50be739ee8717 rulebook.json
 e3ef21d27bcaf49e60b2615808c7b867b85fc9c6989331f458230f5059b0ec08 sources.jsonl
 aace1ed08dc077b436472d370061cdb34e3176db603626db1bebaf9c9f28c7a6 tag_relations.jsonl
 82891abf4ed50410e6e906948ac246b5d578253b8b372945fcc10bdb17abc1bf tags.jsonl

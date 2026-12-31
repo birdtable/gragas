@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
@@ -27,59 +28,91 @@ import (
 // f.Rulebook, "" for the pin's, is the one to follow in place of a pin that goes:
 // another is refused, as that is a switch. f.ContentHash, "" for none, is of the
 // release of f.Version: with another version than the pin's it says nothing of it.
-func UnlockedPin(ctx context.Context, p port.Ports, root model.Root, f ProjectInit) (old *model.Pin, built bool, err error) {
+// goes says of each entry of the pin whether init replaces it, and is empty
+// where old is nil; f.More are the further rulebooks typed.
+func UnlockedPin(ctx context.Context, p port.Ports, root model.Root, f ProjectInit) (old *model.Pin, built bool, goes []bool, err error) {
 	old, why, err := unlockedPin(ctx, p, root, f)
-	return old, old != nil && why == "", err
+	for _, w := range why {
+		goes = append(goes, w != "")
+	}
+	return old, old != nil && !anyGoes(why), goes, err
 }
 
-// unlockedPin is UnlockedPin with why the pin is one init replaces, as
-// holdsSource says it, "" for a built release.
-func unlockedPin(ctx context.Context, p port.Ports, root model.Root, f ProjectInit) (old *model.Pin, why string, err error) {
-	rs, rulebook, version, typed := f.Releases, f.Rulebook, f.Version, f.ContentHash
+// anyGoes says whether a release of the pin's is one init replaces.
+func anyGoes(why []string) bool {
+	return slices.ContainsFunc(why, func(w string) bool { return w != "" })
+}
+
+// unlockedPin is UnlockedPin with why each entry of the pin is one init
+// replaces, as holdsSource says it, "" for a built release.
+func unlockedPin(ctx context.Context, p port.Ports, root model.Root, f ProjectInit) (old *model.Pin, why []string, err error) {
 	if _, err := p.Tree.Stat(root, projectLockPath); err == nil {
 		if err := otherLockForm(p, root); err != nil {
-			return nil, "", err
+			return nil, nil, err
 		}
-		return nil, "", lockWithNoPin(p, root)
+		return nil, nil, lockWithNoPin(p, root)
 	} else if !errors.Is(err, fs.ErrNotExist) {
-		return nil, "", fmt.Errorf("%s could not be read: %w", projectLockPath, err)
+		return nil, nil, fmt.Errorf("%s could not be read: %w", projectLockPath, err)
 	}
 	data, err := p.Tree.Read(root, projectPinPath)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, "", nil
+		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, "", fmt.Errorf("%s could not be read: %w", projectPinPath, err)
+		return nil, nil, fmt.Errorf("%s could not be read: %w", projectPinPath, err)
 	}
 	pin, ok := releasePin(p.FileNames, data)
 	if !ok {
-		return nil, "", nil
+		return nil, nil, nil
 	}
-	if version != "" && version != pin.Version {
+	// the command's entries stand beside the pin's in its order
+	cmds := f.each()
+	entries := pin.Entries()
+	why = make([]string, len(entries))
+	for i, e := range entries {
+		var of ProjectInit
+		if i < len(cmds) {
+			of = cmds[i]
+		}
+		if why[i], err = of.judged(ctx, p, f, e); err != nil {
+			return nil, nil, err
+		}
+	}
+	if !anyGoes(why) {
+		return &pin, why, nil
+	}
+	for i, e := range entries {
+		if i < len(cmds) && cmds[i].Rulebook != "" && cmds[i].Rulebook != e.Rulebook {
+			return nil, nil, &release.Refusal{
+				Msg:  fmt.Sprintf("%s names the rulebook %s, and the command gives %s: moving to another rulebook is a switch, and init makes none", projectPinPath, e.Rulebook, cmds[i].Rulebook),
+				Hint: "leave --rulebook out", Advice: true,
+			}
+		}
+	}
+	return &pin, why, nil
+}
+
+// judged is holdsSource of the pin's entry e, where of is the command's entry
+// beside it and whole the command's form.
+func (of ProjectInit) judged(ctx context.Context, p port.Ports, whole ProjectInit, e model.PinEntry) (string, error) {
+	pin := model.Pin{Rulebook: e.Rulebook, Source: e.Source, Version: e.Version}
+	typed := of.ContentHash
+	if of.Version != "" && of.Version != e.Version {
 		typed = ""
 	}
 	// the named package is of the release the command names, so it can stand for
 	// the pin's release only where they are one
 	read := readPinned
-	if (version == "" || version == pin.Version) && (f.Source == "" || f.Source == pin.Source) {
+	if (of.Version == "" || of.Version == e.Version) && (of.Source == "" || of.Source == e.Source) {
 		read = func(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pinnedRelease, error) {
-			return f.Installed.read(ctx, p, rs, pin, false)
+			return whole.Installed.read(ctx, p, rs, pin, false)
 		}
 	}
-	why, err = holdsSource(ctx, p, rs, pin, typed, read)
+	why, err := holdsSource(ctx, p, whole.Releases, pin, typed, read)
 	if err != nil {
-		return nil, "", planRefusal(err, sourceOf(pin, typed, contentHashFlag), "")
+		return "", planRefusal(err, sourceOf(pin, typed, contentHashFlag), "")
 	}
-	if why == "" {
-		return &pin, "", nil
-	}
-	if rulebook != "" && rulebook != pin.Rulebook {
-		return nil, "", &release.Refusal{
-			Msg:  fmt.Sprintf("%s names the rulebook %s, and the command gives %s: moving to another rulebook is a switch, and init makes none", projectPinPath, pin.Rulebook, rulebook),
-			Hint: "leave --rulebook out", Advice: true,
-		}
-	}
-	return &pin, why, nil
+	return why, nil
 }
 
 // sourceOf is the release pin names, held to hash, which field gives: "" holds
@@ -146,26 +179,68 @@ func (f ProjectInit) overPin(ctx context.Context, p port.Ports, root model.Root)
 				return f, err
 			}
 		}
-		f.lockCommit = heldCommit(heldLock(p.Tree, root), f.Rulebook, f.Version, f.ContentHash, "")
+		f.wasLock = heldLock(p.Tree, root)
+		f.lockCommit = heldCommit(f.wasLock, f.Rulebook, f.Version, f.ContentHash, "")
 		return f, nil
 	}
-	if why == "" {
-		return f.keeping(*old)
+	if !anyGoes(why) {
+		if f, err = f.keeping(*old); err != nil {
+			return f, err
+		}
+		f.bookMoves, err = movedBooks(p, root, *old)
+		return f, err
 	}
-	if old.Version == f.Version && old.Source == f.Source {
-		if why == release.NoTable {
-			return f, &apply.NotReadyError{
-				Reason: fmt.Sprintf("release %s of %s %s, and it is the one %s names already", f.Version, f.Rulebook, why, projectPinPath),
-				Hint:   "gragas init --version <a newer release>",
-			}
-		}
-		return f, &apply.NotReadyError{
-			Reason: fmt.Sprintf("release %s of %s %s, and it is the one %s names already: %s", f.Version, f.Rulebook, why, projectPinPath, release.MadeFirst),
-			Hint:   "gragas init --version <a built release>, once the maintainer of " + f.Rulebook + " has made one",
-		}
+	if err := f.replaces(*old, why); err != nil {
+		return f, err
 	}
 	f.replaced, f.replacedWhy = old, why
 	return f, nil
+}
+
+// replaces is nil where the form may replace old, of which why says which
+// entries go: it names each rulebook of old, says of one that stays what old
+// says, and moves each that goes.
+func (f ProjectInit) replaces(old model.Pin, why []string) error {
+	cmds, entries := f.each(), old.Entries()
+	if len(cmds) < len(entries) {
+		return &apply.NotReadyError{
+			Reason: projectPinPath + " lists the rulebooks " + rulebookNames(entries) + ", and the command names " + f.named(),
+			Hint:   "name each of them with --rulebook, --from and --version, in the pin's order", Advice: true,
+		}
+	}
+	for i, e := range entries {
+		v := cmds[i]
+		if why[i] == "" {
+			var other []string
+			if v.Source != e.Source {
+				other = append(other, "--from")
+			}
+			if v.Version != e.Version {
+				other = append(other, "--version")
+			}
+			if len(other) > 0 {
+				return &apply.NotReadyError{
+					Reason: fmt.Sprintf("release %s of %s is built, and init keeps that entry as %s says it: the command says something else with %s", e.Version, e.Rulebook, projectPinPath, strings.Join(other, ", ")),
+					Hint:   "give what " + projectPinPath + " says of " + e.Rulebook, Advice: true,
+				}
+			}
+			continue
+		}
+		if e.Version != v.Version || e.Source != v.Source {
+			continue
+		}
+		if why[i] == release.NoTable {
+			return &apply.NotReadyError{
+				Reason: fmt.Sprintf("release %s of %s %s, and it is the one %s names already", v.Version, v.Rulebook, why[i], projectPinPath),
+				Hint:   "gragas init --version <a newer release>",
+			}
+		}
+		return &apply.NotReadyError{
+			Reason: fmt.Sprintf("release %s of %s %s, and it is the one %s names already: %s", v.Version, v.Rulebook, why[i], projectPinPath, release.MadeFirst),
+			Hint:   "gragas init --version <a built release>, once the maintainer of " + v.Rulebook + " has made one",
+		}
+	}
+	return nil
 }
 
 // keeping is the form f over pin, of a built release: the pin stays as it is,
@@ -193,106 +268,4 @@ func (f ProjectInit) held(inputs []model.Input, targets []model.Target) (bool, e
 		return false, nil
 	}
 	return heldAlready(inputs, targets)
-}
-
-// replacedLines says which pin goes, and what of it stays.
-func replacedLines(old *model.Pin, say func(string) string) []string {
-	source := old.Source
-	if say != nil {
-		source = say(source)
-	}
-	was := fmt.Sprintf("the pin it replaces: %s %s from %s, its parts %s", old.Rulebook, old.Version, release.Shown(source), strings.Join(old.Parts(), ", "))
-	if kinds := old.Kinds(); len(kinds) > 0 {
-		was += ", its kinds " + strings.Join(kinds, ", ")
-	}
-	lines := []string{was}
-	return lines
-}
-
-// droppedTitle says of the lines it heads that the new pin lacks them. They are
-// not carried over, since the new release may not have the rules they name.
-const droppedTitle = "The lines of the old pin that go: who still wants one writes it into the new pin"
-
-// mostDropped is how many of those lines are named.
-const mostDropped = 20
-
-// droppedLines names the change, level, skip and take lines of a replaced pin, each by
-// its word and what it names; init writes no such line. Nil for a pin with none.
-func droppedLines(old *model.Pin, say func(string) string) []string {
-	var lines []string
-	add := func(word, names string) {
-		if say != nil {
-			names = say(names)
-		}
-		lines = append(lines, word+" "+release.Shown(names))
-	}
-	subject := func(name string) string { return model.SubjectDimension + ":" + name }
-	for _, c := range old.Changes {
-		add("change", c.Rule)
-	}
-	for _, l := range old.Levels {
-		add("level", l.For)
-	}
-	for _, s := range old.Skips {
-		switch {
-		case s.Rule != "":
-			add("skip", s.Rule)
-		case s.Tag != "":
-			add("skip", s.Tag)
-		default:
-			add("skip", subject(s.Subject))
-		}
-	}
-	for _, t := range old.Take {
-		if t.Rule != "" {
-			add("take", t.Rule)
-		} else {
-			add("take", subject(t.Subject))
-		}
-	}
-	if more := len(lines) - mostDropped; more > 0 {
-		lines = append(lines[:mostDropped], fmt.Sprintf("and %d more", more))
-	}
-	return lines
-}
-
-// droppedSections is the section of a plan that names those lines, none where
-// the pin has none.
-func droppedSections(old *model.Pin, say func(string) string) []model.Section {
-	lines := droppedLines(old, say)
-	if lines == nil {
-		return nil
-	}
-	return []model.Section{{Title: droppedTitle, Lines: droppedLines(old, nil), Shown: &model.Section{Title: droppedTitle, Lines: lines}}}
-}
-
-// droppedNamed is the dropped lines sections name, as the screen says them.
-func droppedNamed(sections []model.Section) []string {
-	for _, s := range sections {
-		if s.Title == droppedTitle && s.Shown != nil {
-			return s.Shown.Lines
-		}
-	}
-	return nil
-}
-
-// replacedReason says why the pin of version goes: why, as holdsSource says it.
-func replacedReason(version, why string) string {
-	if why == notMade {
-		why += ", so no project is set up on it"
-	}
-	return "release " + version + " " + why
-}
-
-// lockWithNoPin refuses a lock that stands where the pin is gone, naming the
-// file to bring back: a pin init made anew could name another release than the
-// lock's.
-func lockWithNoPin(p port.Ports, root model.Root) error {
-	if _, err := p.Tree.Stat(root, projectPinPath); !errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	return &release.Refusal{
-		Msg:  fmt.Sprintf("%s is there and %s is gone", projectLockPath, projectPinPath),
-		Hint: "bring back " + projectPinPath + ", from the last commit that holds it", Advice: true,
-	}
 }

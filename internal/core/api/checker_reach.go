@@ -18,27 +18,29 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// reachedFrom is notReached of the folder of each built file of tool: a file
-// in a folder below the tool's may have a nearer package above it. checked says
-// an entry of the build named a checker.
-func (o ownSettings) reachedFrom(s checkerSite, tool string, checked bool, built []plugin.BuiltFile) error {
+// reachedFrom is notReached of the folder of each built file of tool, for each
+// of sites, the code an entry of the build named: a file in a folder below the
+// tool's may have a nearer package above it.
+func (o ownSettings) reachedFrom(sites []checkerSite, tool string, built []plugin.BuiltFile) error {
 	root := path.Join(o.folder, project.PlaceFile{Tool: tool}.Path())
 	for _, f := range built {
-		if !checked || path.Dir(f.Path) == "." {
+		if path.Dir(f.Path) == "." {
 			continue
 		}
-		why, nearer, err := o.notReached(s, path.Join(root, path.Dir(f.Path)))
-		if err != nil {
-			return err
+		for _, s := range sites {
+			why, nearer, err := o.notReached(s, path.Join(root, path.Dir(f.Path)))
+			if err != nil {
+				return err
+			}
+			if why == "" {
+				continue
+			}
+			refused := &apply.NotReadyError{Hint: "gragas upgrade", Reason: saidSentence("the files of "+tool+" are not placed: "+why, o.say)}
+			if nearer.at != "" {
+				return &nearerPackageError{NotReadyError: refused, nearer: nearer, place: s.place}
+			}
+			return refused
 		}
-		if why == "" {
-			continue
-		}
-		refused := &apply.NotReadyError{Hint: "gragas upgrade", Reason: saidSentence("the files of "+tool+" are not placed: "+why, o.say)}
-		if nearer.at != "" {
-			return &nearerPackageError{NotReadyError: refused, nearer: nearer, place: s.place}
-		}
-		return refused
 	}
 	return nil
 }

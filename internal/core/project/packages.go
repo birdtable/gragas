@@ -10,7 +10,7 @@ import (
 )
 
 // A Package is the project's own folder, or a folder below it that holds a
-// package manifest, with the tags it declares.
+// package manifest or a package's pin, with the tags it declares.
 type Package struct {
 	// ID numbers the package in the project's tables, from 1.
 	ID int64
@@ -19,11 +19,15 @@ type Package struct {
 	// Tags are the tags it declares, each dimension:name: the pin's, as its
 	// manifest narrows them.
 	Tags []string
+	// Above is, of a folder with a package's pin and no manifest, the folder
+	// of the package whose tags it has; "" for every other.
+	Above string
 }
 
-// Packages are the packages of the project, by path: its own folder, and every
+// Packages are the packages of the project, by path: its own folder, every
 // folder below it that holds a manifest among paths, the project's files from
-// its root. Each declares what ScopeOf says applies to its folder. A manifest
+// its root, and every folder of l.Packages, a pin with no manifest too. Each
+// declares what ScopeOf says applies to its folder. A manifest
 // that names what the pin does not is a *Widened, with the first such finding.
 func Packages(tree port.Tree, l Loaded, names Names, paths []string) ([]Package, error) {
 	folders := []string{"."}
@@ -32,7 +36,17 @@ func Packages(tree port.Tree, l Loaded, names Names, paths []string) ([]Package,
 			folders = append(folders, d)
 		}
 	}
+	declaring := slices.Clone(folders)
+	for _, p := range l.Packages {
+		if len(p.Pin.Tags) > 0 {
+			declaring = append(declaring, p.Folder)
+		}
+		if !slices.Contains(folders, p.Folder) {
+			folders = append(folders, p.Folder)
+		}
+	}
 	slices.Sort(folders)
+	folders = slices.Compact(folders)
 	out := make([]Package, 0, len(folders))
 	for i, f := range folders {
 		at := path.Join(l.Folder, f)
@@ -46,9 +60,36 @@ func Packages(tree port.Tree, l Loaded, names Names, paths []string) ([]Package,
 		if len(scope.Widened) > 0 {
 			return nil, &Widened{FileError{scope.Widened[0]}}
 		}
-		out = append(out, Package{ID: int64(i + 1), Path: f, Tags: append(model.DeclaredTags(scope.Parts, scope.Kinds), scope.Tags...)})
+		out = append(out, Package{ID: int64(i + 1), Path: f, Tags: append(model.DeclaredTags(scope.Parts, scope.Kinds), scope.Tags...), Above: above(declaring, f)})
 	}
 	return out, nil
+}
+
+// above is the folder of declaring whose tags f has, "" where f is one of them.
+// declaring holds the root.
+func above(declaring []string, f string) string {
+	if slices.Contains(declaring, f) {
+		return ""
+	}
+	for f != "." {
+		f = path.Dir(f)
+		if slices.Contains(declaring, f) {
+			break
+		}
+	}
+	return f
+}
+
+// Declarers are the folders whose declarations the packages of pkgs at folders
+// have: each folder itself, or for one that declares nothing the one above.
+func Declarers(pkgs []Package, folders []string) []string {
+	out := slices.Clone(folders)
+	for _, p := range pkgs {
+		if p.Above != "" && slices.Contains(folders, p.Path) {
+			out = append(out, p.Above)
+		}
+	}
+	return out
 }
 
 // Widened is a manifest that names a part or a kind the pin does not, so which
@@ -110,7 +151,8 @@ func Undeclared(dims []Dimension, pkgs []Package) []model.MissingTag {
 			continue
 		}
 		for _, p := range pkgs {
-			if !slices.ContainsFunc(p.Tags, func(t string) bool { return strings.HasPrefix(t, d.ID+":") }) {
+			// one that declares nothing is never asked for a tag
+			if p.Above == "" && !slices.ContainsFunc(p.Tags, func(t string) bool { return strings.HasPrefix(t, d.ID+":") }) {
 				out = append(out, model.MissingTag{Package: p.Path, Dimension: d.ID, Warns: d.WhenMissing == "warn"})
 			}
 		}

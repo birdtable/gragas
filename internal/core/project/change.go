@@ -16,6 +16,8 @@ import (
 // Changed is one line of change with the rule and the setting it names.
 type Changed struct {
 	Line model.PinChange
+	// At is the line's place among the lines given, from 0.
+	At   int
 	Rule model.RuleID
 	// Tool and Key are the setting, which rules may share.
 	Tool, Key string
@@ -29,9 +31,9 @@ type setting struct {
 	mixed bool
 }
 
-// Changes is each line of changes under rules, or the *PinError of the first
-// that says nothing of this release: a setting that is not named or not there,
-// a value of another kind than the entry's, a rule the pin leaves out in a
+// Changes is each line of changes with a value under rules, or the *PinError of
+// the first that says nothing of this release: a setting that is not named or not
+// there, a value of another kind than the entry's, a rule the pin leaves out in a
 // place of the line, or two lines that give one setting a value in one folder.
 // A line of a rule the release lacks or has retired counts for nothing, as a
 // skip of one does. file is the pin's path, and day is what a skip with an
@@ -41,13 +43,18 @@ func Changes(file string, changes []model.PinChange, rules []model.Rule, take []
 	left := LineSkips(take, skips, rules)
 	// by setting, so a line is held only to the lines that give the same one
 	given := map[[2]string]*givenTo{}
-	for _, k := range changes {
+	for at, k := range changes {
 		refuse := func(format string, args ...any) ([]Changed, error) {
 			return nil, &PinError{finding(file, k.Line, format, args...)}
 		}
 		name := model.Shown(k.Rule)
 		r, ok := ruleNamed(rules, k.Rule)
-		if !ok || r.Status == model.Retired {
+		if !ok {
+			if other := OtherForm(rules, k.Rule); other != "" {
+				return refuse("change of %s says nothing: this project writes that rule %s", name, other)
+			}
+		}
+		if !ok || r.Status == model.Retired || k.Value == nil {
 			continue // the line stays, and changes nothing: check says so (S71)
 		}
 		named, why := namedSetting(r, name, k)
@@ -57,7 +64,7 @@ func Changes(file string, changes []model.PinChange, rules []model.Rule, take []
 		if where, out := leftOutOf(r, k.In, take, left, day); out {
 			return refuse("%s is left out of %s by the pin, so it has no value to change there: take the folder or the line out", name, where)
 		}
-		c := Changed{Line: k, Rule: r.ID, Tool: named.tool, Key: named.key}
+		c := Changed{Line: k, At: at, Rule: r.ID, Tool: named.tool, Key: named.key}
 		to := given[[2]string{c.Tool, c.Key}]
 		if to == nil {
 			to = &givenTo{at: map[string]int{}, above: map[string]int{}}
@@ -77,12 +84,7 @@ func Changes(file string, changes []model.PinChange, rules []model.Rule, take []
 func namedSetting(r model.Rule, name string, k model.PinChange) (setting, string) {
 	refuse := func(format string, args ...any) (setting, string) { return setting{}, fmt.Sprintf(format, args...) }
 	settings := settingsOf(r)
-	var at []setting
-	for _, s := range settings {
-		if k.Tool == "" || s.tool == k.Tool && s.key == k.Key {
-			at = append(at, s)
-		}
-	}
+	at := settingsNamed(settings, k)
 	switch {
 	case len(settings) == 0:
 		return refuse("%s has no value to change, as the release gives it neither a value nor options: leave it out with a line of skip, or take the line out", name)
@@ -98,6 +100,18 @@ func namedSetting(r model.Rule, name string, k model.PinChange) (setting, string
 		return refuse("the value of %s for %s is %s, and the line gives %s", model.Shown(at[0].key), name, want, got)
 	}
 	return at[0], ""
+}
+
+// settingsNamed are those of settings that line names: all of them where it
+// names none.
+func settingsNamed(settings []setting, line model.PinChange) []setting {
+	var out []setting
+	for _, s := range settings {
+		if line.Tool == "" || s.tool == line.Tool && s.key == line.Key {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // ChangedRules are the lines of changes on each rule of rules they count for:
@@ -262,10 +276,11 @@ func ChangeMoves(changes []model.PinChange, old, now []model.Rule, version strin
 }
 
 // ReleaseValue is the value rules give the setting that line names, with its
-// tool and key, and false where the line names no one setting of them.
+// tool and key, and false where the line names no one setting of them or gives
+// no value, as a claim and a line of words alone do.
 func ReleaseValue(rules []model.Rule, line model.PinChange) (tool, key string, value any, ok bool) {
 	r, held := ruleNamed(rules, line.Rule)
-	if !held || r.Status == model.Retired {
+	if !held || r.Status == model.Retired || line.Value == nil {
 		return "", "", nil, false
 	}
 	var at []setting

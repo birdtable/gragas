@@ -26,6 +26,13 @@ func (k kitSession) WouldChange(ctx context.Context, cmd kit.Cmd) int {
 	if c.Flags().Changed("to") && to == "" {
 		return s.end(ending{word: model.Usage, what: "--to is empty: it names the release to plan the move to", next: helpLine(c)})
 	}
+	rulebook, err := c.Flags().GetString("rulebook")
+	if err != nil {
+		return s.die("the plan command has no --rulebook: %v", err)
+	}
+	if c.Flags().Changed("rulebook") && rulebook == "" {
+		return s.end(ending{word: model.Usage, what: "--rulebook is empty: it names the rulebook of the pin that moves", next: helpLine(c)})
+	}
 	here, err := s.p.World.Tree.Open("")
 	if err != nil {
 		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error(), steps: model.StepsOf(err)})
@@ -46,6 +53,6 @@ func (k kitSession) WouldChange(ctx context.Context, cmd kit.Cmd) int {
 		if err != nil {
 			return nil, nil, err
 		}
-		return coreapi.ProjectPlan(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Version: to, Build: s.build.Version, Project: pask, Line: s.line})
+		return coreapi.ProjectPlan(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Rulebook: rulebook, Version: to, Build: s.build.Version, Project: pask, Line: s.line})
 	}, planRun{look: true})
 }

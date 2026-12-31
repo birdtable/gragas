@@ -25,7 +25,7 @@ func packagedProject(root model.Root, files map[string]string) project.Loaded {
 	return project.Loaded{Root: root, Folder: ".",
 		Pin:     model.Pin{Rulebook: "rulebook", Source: lookingFrom, Version: "1.0.0"},
 		Sum:     model.TreeSum{Fingerprint: sum, Files: walked},
-		Records: project.Records{Lock: &model.LockRecord{Release: "rulebook", Version: "1.0.0", Fingerprint: sum, Package: packagePlace}}}
+		Records: project.Records{Lock: &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: "rulebook", Version: "1.0.0", Fingerprint: sum, Package: packagePlace}}}}}
 }
 
 // TestThePackageIsJudgedByTheLocksFingerprintAlone: the files of the copy that
@@ -43,11 +43,11 @@ func TestThePackageIsJudgedByTheLocksFingerprintAlone(t *testing.T) {
 		want   int
 	}{
 		"the lock's own":         {change: func(*project.Loaded) {}},
-		"another in the lock":    {change: func(l *project.Loaded) { l.Records.Lock.Fingerprint = "t2:" + strings.Repeat("a", 64) }, want: 1},
-		"none in the lock":       {change: func(l *project.Loaded) { l.Records.Lock.Fingerprint = "" }, want: 1},
+		"another in the lock":    {change: func(l *project.Loaded) { l.Records.Lock.Head().Fingerprint = "t2:" + strings.Repeat("a", 64) }, want: 1},
+		"none in the lock":       {change: func(l *project.Loaded) { l.Records.Lock.Head().Fingerprint = "" }, want: 1},
 		"no walk":                {change: func(l *project.Loaded) { l.Sum = model.TreeSum{} }, want: 1},
-		"no walk and no lock's":  {change: func(l *project.Loaded) { l.Sum, l.Records.Lock.Fingerprint = model.TreeSum{}, "" }, want: 1},
-		"a lock with no package": {change: func(l *project.Loaded) { l.Records.Lock.Package = "" }},
+		"no walk and no lock's":  {change: func(l *project.Loaded) { l.Sum, l.Records.Lock.Head().Fingerprint = model.TreeSum{}, "" }, want: 1},
+		"a lock with no package": {change: func(l *project.Loaded) { l.Records.Lock.Head().Package = "" }},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

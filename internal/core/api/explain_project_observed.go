@@ -42,7 +42,8 @@ func (r *projectRead) observed(tool string, target model.TargetType, o model.Obs
 		out.Text = "unmapped: no rule explains this entry (" + tool + ")"
 	}
 	if len(out.Rules) > 0 {
-		out.Page, out.Explorer = pageLink(r.idx.DocsURL, out.Rules[0]), model.ExplorerLink(r.idx.ExplorerURL, out.Rules[0])
+		site, own := r.idx.Own(out.Rules[0])
+		out.Page, out.Explorer = pageLink(site.DocsURL, own), model.ExplorerLink(site.ExplorerURL, own)
 	}
 	return out
 }

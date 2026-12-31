@@ -74,9 +74,11 @@ Keys of a rule line:
 | `bindings[].shown_by` | no | What shows that a project has what this entry is about, while its place is not named: a list of marks, each an object with one of `path`, a pattern of the project's files, and `dependency`, the name of a dependency in a manifest. `gragas init` says which mark it sees |
 | `bindings[].options` | no | An object of the entry's options |
 | `bindings[].remedy` | no | The tool's fixer, named and never run |
-| `bindings[].tightens` | no | In an overlay or an importer, the id of the parent's or imported rule this binding tightens |
-| `bindings[].checker` | no | The name of a row of `checkers.jsonl` whose check the binding's entry comes from: the rulebook's own, or one it takes from a parent or an import ([checkers](checkers.md)) |
-| `bindings[].owner` | no | The rule gives what the entry bans to one place. A ban that states none holds in every file. An importer or an overlay adds none and changes none. An object: `what`, required, says in words what the place is; `place` is `file` (when left out) or `folder`; `per` is `repository`, the only value yet. A project names the place in `.gragas/owners.json`; `check` lists what is given to it and says where that is new or changed since the merge base, and a new or changed folder is a finding until the base has it |
+| `bindings[].tightens` | no | In a project's own rule, the id of the followed rule this binding tightens. A rulebook's own binding with it is a finding |
+| `bindings[].checker` | no | The name of a row of `checkers.jsonl` whose check the binding's entry comes from: a row of the rulebook's own, or one a release copied from its base ([checkers](checkers.md)) |
+| `bindings[].owner` | no | The rule gives what the entry bans to one place. A ban that states none holds in every file. A rulebook on a base adds none to a base's rule and changes none. An object: `what`, required, says in words what the place is; `place` is `file` (when left out) or `folder`; `per` is `repository`, the only value yet. A project names the place in `.gragas/owners.json`; `check` lists what is given to it and says where that is new or changed since the merge base, and a new or changed folder is a finding until the base has it |
+| `from` | no | The rulebook the rule was written in, in a release made on a base ([on a base](composition.md)). `release` writes it, for showing alone, and a rulebook on a base is refused an own line that has it |
+| `level` | no | `report`, `warn` or `error`: how loud a rulebook on a base made the rule by its `level` line. `release` writes it, and a rulebook on a base is refused an own line that has it |
 
 Authoring guidance, which no command holds: S24 asks for a statement that is one sentence in the imperative, within the rulebook's `budgets.statement_words`, that uses defined terms as defined, and that names no tool, organisation or project except through the rulebook's own terms and no "we". The prose lint that holds this is designed.
 
@@ -113,7 +115,7 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 | `bindings[].shown_by[].dependency` | no | A dependency's name |
 | `bindings[].shown_by[].path` | no | A path pattern |
 | `bindings[].target` | yes | The target type the tool is run on |
-| `bindings[].tightens` | no | The parent's or imported rule the binding tightens |
+| `bindings[].tightens` | no | The followed rule a project's own binding tightens |
 | `bindings[].tool` | yes | The tool's slug |
 | `bindings[].value` | no | The entry's value |
 | `exemptions` | no | The scopes the rule does not apply in |

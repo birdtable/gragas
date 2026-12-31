@@ -25,7 +25,7 @@ func (t bookTables) add(name string, cells ...any) {
 func emptyBook() bookTables {
 	t := bookTables{}
 	for name, columns := range map[string]string{
-		"rules": "rule_id statement strength status origin replaced_by_rule_id review_by zero_by", "reasoning": "rule_id definition decision",
+		"rules": "rule_id statement strength status origin replaced_by_rule_id review_by zero_by from_rulebook level", "reasoning": "rule_id definition decision",
 		"files": "rule_id n file", "pros": "rule_id n pro", "cons": "rule_id n con", "tags": "rule_id tag_id dimension_id",
 		"relations": "rule_id related_rule_id relation", "sources": "rule_id source_id backs location says", "standing": "rule_id standing",
 		"pairs":    "rule_id number target",
@@ -36,9 +36,9 @@ func emptyBook() bookTables {
 		"decisionLists": "decision_id list n item",
 		"rulebook": "kind name version language min_engine docs_url explorer_url docs_profile contribution checker_proof licence_rules licence_checker_code licence_presets " +
 			"statement_words reasoning_words trial_releases review_days agents_max_file_bytes checker_second_reviewer decision_required presets_in_tree",
-		"owners": "owner_id checker_publishers", "extends": "other_rulebook version source content_hash", "imports": "other_rulebook version source content_hash",
-		"takes": "other_rulebook n take", "testedTools": "tool_id version", "testedPlugins": "name version", "testedAdapters": "name version",
-		"handPresetTool": "tool_id", "toolParts": "tool_id part", "dimensions": "dimension_id description when_missing",
+		"owners": "owner_id checker_publishers", "base": "other_rulebook version source fingerprint", "publishers": "publisher", "bases": "other_rulebook version fingerprint",
+		"testedTools": "tool_id version", "testedPlugins": "name version", "testedAdapters": "name version",
+		"require": "n field", "handPresetTool": "tool_id", "toolParts": "tool_id part", "dimensions": "dimension_id description when_missing",
 		"signs": "dimension_id tag_id pattern name", "values": "tag_id dimension_id description name", "implies": "tag_id related_tag_id", "ruleFile": "n dimension_id",
 		"checkers": checkerColumns,
 		"places":   "place_id shape line example exempts one own_groups",
@@ -69,7 +69,7 @@ func BookRows(queries map[string]string, book model.Book) map[string]model.Store
 
 func (t bookTables) rule(r model.Rule) {
 	id := string(r.ID)
-	t.add("rules", id, r.Statement, string(r.Strength), string(r.Status), string(r.Origin), nullable(string(r.ReplacedBy)), nullable(r.ReviewBy), nullable(r.ZeroBy))
+	t.add("rules", id, r.Statement, string(r.Strength), string(r.Status), string(r.Origin), nullable(string(r.ReplacedBy)), nullable(r.ReviewBy), nullable(r.ZeroBy), nullable(r.From), nullable(string(r.Level)))
 	t.add("standing", id, r.Standing)
 	for i, f := range r.Files {
 		t.add("files", id, int64(i+1), f)

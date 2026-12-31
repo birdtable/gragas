@@ -1,7 +1,7 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v3/entity-finding.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
-import { Id, Slug, Text, TextOrEmpty } from "./common.gen.js";
+import { ProjectRule, Slug, Text, TextOrEmpty } from "./common.gen.js";
 
 /** Finding or notice (entity, spec 16.1). */
 export const Finding = z.strictObject({
@@ -10,7 +10,7 @@ export const Finding = z.strictObject({
   location: TextOrEmpty.default(""),
   message: Text,
   fix: TextOrEmpty.default(""),
-  rule: Id.nullable().default(null),
+  rule: ProjectRule.nullable().default(null),
   refusal: z.boolean().default(false),
   notice: z.boolean().default(false),
 });

@@ -28,10 +28,6 @@ const (
 	FolderChangelog = "changelog.json"
 	// FolderHealth is the release's health numbers.
 	FolderHealth = "health.json"
-	// FolderHealthResolved is the second set of them an overlay's release
-	// holds, over its resolved chain (S54). It is a file of its own, so the
-	// two are never taken for one.
-	FolderHealthResolved = "health-resolved.json"
 	// FolderProof is the release's proof grid.
 	FolderProof = "proof.json"
 	// folderPlugins holds plugins/<tool>/<version>/, a plugin's manifest
@@ -57,6 +53,10 @@ type folderAsk struct {
 	judged []model.CheckerRecord
 	maps   []release.RuleMap
 	before model.Changelog
+	// taken are the checks of the rulebook's base
+	taken takenCode
+	// proven are the values of the base its rules were proven at.
+	proven map[baseSetting]any
 }
 
 // folderFiles are the files of the release plan names, each at its path in
@@ -112,12 +112,13 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 	if err != nil {
 		return nil, nil, err
 	}
-	files, rows, err := releasedCheckers(append(files, owned...))
+	beside, err := f.taken.released(f.proven)
+	files, rows, err := joinedCheckers(err, slices.Concat(files, owned, beside))
 	if err == nil {
 		err = heldToReviewed(rows, f.judged)
 	}
 	if err == nil {
-		err = heldToSource(ctx, p, f.ask.Releases, b.Book, rows)
+		err = ownFrom(slices.DeleteFunc(slices.Clone(rows), f.taken.takes))
 	}
 	if err != nil {
 		return nil, nil, err
@@ -140,22 +141,13 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 	return files, inputs, holdsPackage(pkg, files)
 }
 
-// healthFiles are the health numbers of b as the release holds them: its own,
-// and for an overlay the second set, each in a file of its own.
+// healthFiles is the health numbers of b as the release holds them.
 func healthFiles(b model.Bundle) ([]model.File, error) {
 	own, err := contract.EncodeHealth(b.Health)
 	if err != nil {
 		return nil, fmt.Errorf("write %s: %w", FolderHealth, err)
 	}
-	files := []model.File{{Path: FolderHealth, Data: own}}
-	if len(b.HealthResolved) == 0 {
-		return files, nil
-	}
-	over, err := contract.EncodeResolvedHealth(b.HealthResolved)
-	if err != nil {
-		return nil, fmt.Errorf("write %s: %w", FolderHealthResolved, err)
-	}
-	return append(files, model.File{Path: FolderHealthResolved, Data: over}), nil
+	return []model.File{{Path: FolderHealth, Data: own}}, nil
 }
 
 // copiedFiles are the files of the rulebook folder dir that the release holds
@@ -195,4 +187,13 @@ func fingerprintOf(ctx context.Context, p port.Ports, files []model.File) (sum s
 		return "", fmt.Errorf("sum the staged release folder: %w", err)
 	}
 	return sum, nil
+}
+
+// joinedCheckers is releasedCheckers of files, where err, what making them came
+// to, is nil.
+func joinedCheckers(err error, files []model.File) ([]model.File, []model.CheckerRecord, error) {
+	if err != nil {
+		return nil, nil, err
+	}
+	return releasedCheckers(files)
 }

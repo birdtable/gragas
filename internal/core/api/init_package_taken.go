@@ -5,8 +5,10 @@ package coreapi
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -34,10 +36,8 @@ func (f ProjectInit) reading(ctx context.Context, p port.Ports) (ProjectInit, pi
 	if err != nil {
 		return f, got, err
 	}
-	if f.ContentHash == "" {
-		f.ContentHash = got.held.Hash
-	}
-	f, err = f.taking(ctx, p, got.held)
+	f = f.hashed(got)
+	f, err = f.taking(ctx, p, got)
 	return f, got, err
 }
 
@@ -46,15 +46,22 @@ func (f ProjectInit) reading(ctx context.Context, p port.Ports) (ProjectInit, pi
 // own list, a fetched copy's too: a copy that was filled before says nothing of
 // what is installed now. Where no tag states the release's fingerprint the
 // package is not taken.
-func (f ProjectInit) taking(ctx context.Context, p port.Ports, got release.Fetched) (ProjectInit, error) {
+func (f ProjectInit) taking(ctx context.Context, p port.Ports, read pinnedRelease) (ProjectInit, error) {
 	if f.Installed.named() == "" {
 		return f, nil
 	}
+	// the package is held to the release of the one rulebook it is named for
+	each := f.each()
+	at0 := slices.IndexFunc(each, func(v ProjectInit) bool { return f.Installed.takes(v.Rulebook) })
+	if at0 < 0 {
+		return f, nil
+	}
+	rulebook, version, got := each[at0].Rulebook, each[at0].Version, releasesOf(read)[at0].held
 	at, err := f.Installed.place(ctx, p)
 	if err != nil {
 		return f, err
 	}
-	stated, err := release.TagStates(got.Tag, f.Rulebook, f.Version)
+	stated, err := release.TagStates(got.Tag, rulebook, version)
 	if err != nil {
 		return f, fmt.Errorf("read what the release's tag states: %w", err)
 	}
@@ -70,7 +77,7 @@ func (f ProjectInit) taking(ctx context.Context, p port.Ports, got release.Fetch
 		if ctx.Err() != nil {
 			return f, ctx.Err()
 		}
-		return f, notTheRelease(at, f.Rulebook+" "+f.Version, err)
+		return f, notTheRelease(at, rulebook+" "+version, err)
 	}
 	f.taken.at = at
 	return f, nil
@@ -107,4 +114,17 @@ func (f ProjectInit) takenLines(got release.Fetched) []string {
 		return []string{"the lock names the installed package at " + copyPath(f.taken.at) + ", which holds the same files"}
 	}
 	return nil
+}
+
+// packageOf is the place the lock's entry of rulebook names, where was is the
+// lock before: the one taken for that rulebook, else what was named for it.
+func (f ProjectInit) packageOf(was model.LockRecord, rulebook string) string {
+	prior := ""
+	if at := slices.IndexFunc(was.Rulebooks, func(r model.LockRulebook) bool { return r.Release == rulebook }); at >= 0 {
+		prior = was.Rulebooks[at].Package
+	}
+	if f.Installed.takes(rulebook) {
+		return f.taken.over(prior)
+	}
+	return prior
 }

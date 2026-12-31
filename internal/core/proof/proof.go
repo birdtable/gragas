@@ -159,7 +159,9 @@ func Named(book model.Book, cells []model.Cell) []model.Cell {
 // names no version of the binding's tool reads as one more not run, whatever
 // cells there are: the binding was proven on nothing the rulebook is tested
 // on, and a pass of it is never enforced (fail closed). A binding at rung 6
-// runs no tool, and the tested set asks nothing of it. A book with no tested
+// runs no tool, and the tested set asks nothing of it. Nor does it of a binding
+// on a check taken from a base (Binding.Taken): the release it was taken with
+// holds a cell for each version the base was tested on. A book with no tested
 // set has its versions taken as the cells name them. A binding with neither
 // is not in the grid, and reads as not run. A cell for a binding the book no
 // longer holds matches none, and changes nothing. A binding that gragas
@@ -244,7 +246,7 @@ func behind(book model.Book, byText map[string][]model.Cell, r model.Rule, b mod
 	if Computed(b) {
 		return behindComputed(book.Identity.Tested, len(got.Cells) > 0)
 	}
-	if b.Rung < model.MaxRung && book.Identity.Tested.NamesTools() {
+	if !b.Taken && b.Rung < model.MaxRung && book.Identity.Tested.NamesTools() {
 		got.OutsideTested = !slices.ContainsFunc(book.Identity.Tested.Tools, func(v model.Version) bool { return v.Name == b.Tool })
 		for _, v := range book.Identity.Tested.Tools {
 			if v.Name != b.Tool || slices.Contains(got.Missing, v.Version) {

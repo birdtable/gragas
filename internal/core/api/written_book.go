@@ -38,7 +38,7 @@ func loadWritten(ctx context.Context, p port.Ports, root model.Root, names *form
 		return writtenBook{}, fmt.Errorf("load the book: %w", err)
 	}
 	dir := at.dir
-	r, err := loadTableBook(ctx, p, root, dir, heldNames{names: names}, nil)
+	r, err := loadTableBook(ctx, p, root, dir, heldNames{names: names})
 	if err != nil {
 		return writtenBook{}, fmt.Errorf("load the book: %w", err)
 	}

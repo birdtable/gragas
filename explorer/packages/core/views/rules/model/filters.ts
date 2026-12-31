@@ -1,13 +1,13 @@
-// The rules view's filters: the eight the spec names for `find`
-// (spec 20, "rules by filter: part, kind, strength, standing, mark, tool,
-// owner, status"), each a validated search param, and `q`, the free-text
+// The rules view's filters: those the spec names (S38, "rules by filter:
+// part, kind, strength, standing, mark, tool, owner, status, rulebook"), each a
+// validated search param, and `q`, the free-text
 // search the view adds. The names are one list here, so the route's schema, the
 // chips and the counts cannot drift apart, and a test pins the list to the
-// spec's eight. Pure: no document, window or storage (web.structure.5).
+// spec's. Pure: no document, window or storage (web.structure.5).
 import { Standing, StandingMark, Status, Strength } from "@gragas/contract";
 import * as z from "zod";
 
-/** The spec's eight filters, in the spec's order; `find`'s flags carry the same names. */
+/** The spec's filters, in the spec's order. `rulebook` is shown only on the page of several. */
 export const filterNames = [
   "part",
   "kind",
@@ -17,11 +17,12 @@ export const filterNames = [
   "tool",
   "owner",
   "status",
+  "rulebook",
 ] as const;
 
 export type FilterName = (typeof filterNames)[number];
 
-/** Every key of the route's search: the eight filters and the text search. */
+/** Every key of the route's search: the filters and the text search. */
 export const searchNames = [...filterNames, "q"] as const;
 
 export type SearchName = (typeof searchNames)[number];
@@ -38,6 +39,7 @@ export const filtersSchema = z.strictObject({
   tool: wordSchema.optional(),
   owner: wordSchema.optional(),
   status: Status.optional(),
+  rulebook: wordSchema.optional(),
   q: wordSchema.optional(),
   // The filter sheet, open (web.states.13): not a filter, so no chip names it.
   sheet: z.literal("filters").optional(),

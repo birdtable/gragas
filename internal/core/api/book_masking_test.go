@@ -41,18 +41,15 @@ func TestALoadsEndingIsMaskedWhileAListIsHeld(t *testing.T) {
 	}
 }
 
-// TestTheWordsOfAFindingAndANoticeAreMaskedWhileAListIsHeld: a finding that
-// is not the names check's, and a notice, whose Msg or Fix quote a path that
-// holds the stand-in. The run with no list shows each one saying it, and the
-// run under the list shows none: Msg and Fix of the finding, Msg of the
-// notice. Planted failure: masked leaves the Msg and Fix of a finding that
-// is not the names check's (book_names.go:63), or the Msg of a notice (:66).
-func TestTheWordsOfAFindingAndANoticeAreMaskedWhileAListIsHeld(t *testing.T) {
+// TestTheWordsOfAFindingAreMaskedWhileAListIsHeld: a finding that is not the
+// names check's, whose Msg or Fix quote a path that holds the stand-in. The run
+// with no list shows it saying it, and the run under the list shows none.
+// Planted failure: masked leaves the Msg and Fix of a finding that is not the
+// names check's.
+func TestTheWordsOfAFindingAreMaskedWhileAListIsHeld(t *testing.T) {
 	t.Parallel()
 	const plant = "alex"
-	w, root := checkersTables(t, func(b *model.Book) {
-		b.Identity.Imports = []model.Import{{Rulebook: plant + "-go", Version: "2.0.0", Parts: []string{"ui"}}}
-	}, map[string]string{
+	w, root := checkersTables(t, func(*model.Book) {}, map[string]string{
 		"checkers.jsonl": declared(`{"name":"` + plant + `-plugin","tool":"lint-a","publisher":"team-a"}`),
 		"book/checkers/" + plant + "-plugin/a.txt": "a case\n",
 	})
@@ -61,19 +58,14 @@ func TestTheWordsOfAFindingAndANoticeAreMaskedWhileAListIsHeld(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var findingWords, noticeWords int
+	var findingWords int
 	for _, f := range open.Findings {
 		if strings.Contains(f.Msg+f.Fix, plant) {
 			findingWords++
 		}
 	}
-	for _, n := range open.Notices {
-		if strings.Contains(n.Msg, plant) {
-			noticeWords++
-		}
-	}
-	if findingWords == 0 || noticeWords == 0 {
-		t.Fatalf("with no list, %d findings say the name in Msg or Fix and %d notices in Msg: masking is not shown", findingWords, noticeWords)
+	if findingWords == 0 {
+		t.Fatalf("with no list, no finding says the name in Msg or Fix: masking is not shown")
 	}
 	r, err := coreapi.LoadBookNamed(t.Context(), w.Ports(), root, "/work/scratch/names.txt")
 	if err != nil || r.NamesOff != "" {
@@ -82,11 +74,6 @@ func TestTheWordsOfAFindingAndANoticeAreMaskedWhileAListIsHeld(t *testing.T) {
 	for _, f := range r.Findings {
 		if f.Msg != format.NamesMsg && f.Msg != format.NamesPathMsg && f.Msg != format.NamesValueMsg && strings.Contains(f.Msg+f.Fix, plant) {
 			t.Errorf("a finding's words say the name: %+v", f)
-		}
-	}
-	for _, n := range r.Notices {
-		if strings.Contains(n.Msg, plant) {
-			t.Errorf("a notice's words say the name: %+v", n)
 		}
 	}
 }

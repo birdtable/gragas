@@ -26,7 +26,7 @@ func releaseSum(t *testing.T) string {
 // lockedAt is the lock of release 1.0.0 whose fingerprint is hash.
 func lockedAt(hash string) *model.LockRecord {
 	lock := lockOf("1.0.0")
-	lock.Fingerprint = hash
+	lock.Head().Fingerprint = hash
 	return lock
 }
 

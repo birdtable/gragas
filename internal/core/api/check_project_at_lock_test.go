@@ -73,7 +73,7 @@ func relock(t *testing.T, w *porttest.World, root model.Root, sum string) string
 	if !ok || err != nil {
 		t.Fatalf("no lock to hold %s: %v", sum, err)
 	}
-	return strings.ReplaceAll(held, record.Fingerprint, sum)
+	return strings.ReplaceAll(held, record.First().Fingerprint, sum)
 }
 
 func lockOfRelease(version, bundle, fingerprint string) string {
@@ -84,9 +84,15 @@ func lockOfRelease(version, bundle, fingerprint string) string {
 // and the release commit given, as the writer writes it.
 func lockJSON(rulebook, version, bundle, commit, fingerprint string) string {
 	data, err := project.WriteLockRecord(model.LockRecord{
-		Release: rulebook, Version: version, Commit: commit, Fingerprint: fingerprint,
-		Files: []model.LockFile{{Path: format.RulebookFile, Digest: bundle}}, Tools: []model.LockFile{},
-		Plugins: []model.LockPlugin{},
+		Rulebooks: []model.LockRulebook{{
+			Release:     rulebook,
+			Version:     version,
+			Commit:      commit,
+			Fingerprint: fingerprint,
+			Files:       []model.LockFile{{Path: format.RulebookFile, Digest: bundle}},
+			Plugins:     []model.LockPlugin{},
+		}},
+		Tools: []model.LockFile{},
 	})
 	if err != nil {
 		panic(err)

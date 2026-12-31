@@ -128,7 +128,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas tools` | List the tools the rules bind to |
 | `gragas plugin` | Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks. Takes test, contract, list, approve, add, upgrade, record |
 | `gragas explain` | Explain a rule or a tool entry by what is bound to it |
-| `gragas verify` | Test that this project's own tool settings still hold the rules |
+| `gragas verify` | Test that this project's own tool settings still hold the rules. Takes approve |
 | `gragas query` | Answer one question about the rules, asked in SQL |
 | `gragas schema` | List the tables and columns a query reads |
 | `gragas tags` | Suggest, add or remove a tag of the project's pin. Takes add, remove |

@@ -5,11 +5,14 @@
 // Nothing in this package names a tool: a tool's own reading is its plugin's.
 package link
 
-import "regexp"
+import (
+	"regexp"
 
-// subjectForm is a rule id as the format schema holds one
-// (defs.schema.json, id).
-var subjectForm = regexp.MustCompile(`^[a-z]+\.[a-z0-9]+(?:-[a-z0-9]+)*\.[1-9][0-9]*$`)
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// subjectForm is a rule as a project names it.
+var subjectForm = regexp.MustCompile(model.ProjectRulePattern)
 
 // IsRuleID says s has the form of a rule id.
 func IsRuleID(s string) bool { return subjectForm.MatchString(s) }

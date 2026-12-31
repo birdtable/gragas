@@ -32,7 +32,7 @@ func completedWith(ctx context.Context, installed port.Plugins, at model.Root, i
 	if err != nil {
 		return nil, dropped{}, err
 	}
-	told, chain, err := presetChain(ctx, port.Ports{Plugins: installed}, at, in.book)
+	told, chain, err := presetChain(ctx, port.Ports{Plugins: installed}, at, settledByLeftOut(in.book, goneOf(in.leftOut, followedBy(in.units))))
 	if err != nil {
 		return nil, dropped{}, err
 	}
@@ -121,4 +121,48 @@ func listedInputs(tree port.Tree, held release.Fetched, m plugin.Tool, follows s
 		inputs = append(inputs, plugin.File{Path: name, Data: plugin.Bytes{Text: &text}})
 	}
 	return inputs, nil
+}
+
+// goneOf is whether a rule is left out of the project whole: by a line of left,
+// or because followed finds no package that follows it.
+func goneOf(left []plugin.RuleLeftOut, followed func(model.Rule) bool) func(model.Rule) bool {
+	whole := leftOutWhole(left)
+	return func(r model.Rule) bool { return whole[r.ID] || !followed(r) }
+}
+
+// settledByLeftOut is book with each rule that is gone bound no more where a
+// rule of another rulebook that stays sets the entry otherwise: one of the two
+// is left, so nothing is open between them. book itself is left as it is.
+func settledByLeftOut(book model.Book, gone func(model.Rule) bool) model.Book {
+	if !slices.ContainsFunc(book.Rules, func(r model.Rule) bool { return len(r.Books) > 0 }) {
+		return book
+	}
+	out := book
+	out.Rules = slices.Clone(book.Rules)
+	for i, r := range out.Rules {
+		if !gone(r) {
+			continue
+		}
+		out.Rules[i].Bindings = slices.DeleteFunc(slices.Clone(r.Bindings), func(x model.Binding) bool {
+			return slices.ContainsFunc(book.Rules, func(o model.Rule) bool {
+				return !gone(o) && apartBooks(r.Books, o.Books) && slices.ContainsFunc(o.Bindings, func(y model.Binding) bool {
+					return samePair(book, x, y) && !sameEntry(x, y)
+				})
+			})
+		})
+	}
+	return out
+}
+
+// samePair is whether the chain of book holds a and b to be one entry, as
+// link.Conflicts groups them: by tool and key, and by target only for a tool
+// whose presets are written by hand.
+func samePair(book model.Book, a, b model.Binding) bool {
+	return a.Tool == b.Tool && a.Key == b.Key && (a.Target == b.Target || !slices.Contains(book.Identity.HandWrittenPresets, a.Tool))
+}
+
+// sameEntry is whether a and b set their entry alike, filled from the same
+// places.
+func sameEntry(a, b model.Binding) bool {
+	return a.Severity == b.Severity && project.SameValue(a.Value, b.Value) && project.SameValue(a.Options, b.Options) && project.SameValue(a.Fills, b.Fills)
 }

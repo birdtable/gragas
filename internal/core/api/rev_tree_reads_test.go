@@ -189,3 +189,50 @@ func TestARevTreeReadsWithTheDisksBoundsAndRefusals(t *testing.T) {
 		}
 	}
 }
+
+// TestAFolderOpenedBelowARevTreeIsReadFromTheRev: the folder's files, paths
+// counted from it, and nothing of the disk; a path that leaves it, a file and
+// a folder the rev does not hold are refused.
+// Planted failure: a read of the folder reaches the working tree, or climbs out
+// of it into the rest of the commit.
+func TestAFolderOpenedBelowARevTreeIsReadFromTheRev(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("repo", map[string]string{"x": "x\n"})
+	w.SeedRepo(root, porttest.Repo{Tags: map[string]porttest.Rev{"v1": {Commit: "c1", Files: map[string]string{"a.go": "package a\n", "own/r/b.go": "package b\n"}}}})
+	rt, err := coreapi.RevFoldersOver(t.Context(), noDisk{}, w.Ports().History, root, "v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := rt.OpenIn(root, "own")
+	if err != nil || own == root {
+		t.Fatalf("own opens as %q, %v", own, err)
+	}
+	below, err := rt.OpenIn(own, "r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := rt.Read(below, "b.go"); err != nil || string(b) != "package b\n" {
+		t.Errorf("own/r/b.go = %q, %v", b, err)
+	}
+	if b, err := rt.ReadWithin(own, "r/b.go", 64, port.SoleName); err != nil || string(b) != "package b\n" {
+		t.Errorf("r/b.go within = %q, %v", b, err)
+	}
+	if e, err := rt.Stat(own, "r/b.go"); err != nil || e.Path != "r/b.go" {
+		t.Errorf("Stat = %+v, %v", e, err)
+	}
+	if got, err := rt.List(own, "r", model.Every); err != nil || len(got) != 1 || got[0].Path != "r/b.go" {
+		t.Errorf("List = %+v, %v", got, err)
+	}
+	for _, p := range []string{"..", "../a.go", "/a.go"} {
+		if b, err := rt.Read(own, p); !errors.Is(err, port.ErrOutside) || b != nil {
+			t.Errorf("Read(%q) of the folder = %q, %v, want port.ErrOutside", p, b, err)
+		}
+	}
+	if _, err := rt.OpenIn(root, "a.go"); err == nil || !strings.Contains(err.Error(), "not a folder") {
+		t.Errorf("a file opens as a folder: %v", err)
+	}
+	if _, err := rt.OpenIn(root, "gone"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a folder the rev does not hold: %v", err)
+	}
+}

@@ -1,12 +1,10 @@
 package coreapi
 
 import (
-	"context"
 	"slices"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/port"
 )
 
 // Risk: a retired or renumbered rule's id listed as missing, or a made-up one
@@ -52,15 +50,5 @@ func TestOnlyAnInlineCodeSpanIsRead(t *testing.T) {
 		if got := fenceMark(line); got != want {
 			t.Errorf("fenceMark(%q) = %q, want %q", line, got, want)
 		}
-	}
-}
-
-// Risk: every id of a parent listed as missing when the parent is not read.
-func TestAParentThatCannotBeReadIsAnError(t *testing.T) {
-	t.Parallel()
-	known := issuedIDs{ids: map[model.RuleID]bool{}, concerns: map[string]bool{}}
-	b := model.Book{Identity: model.RulebookIdentity{Kind: model.KindOverlay, Extends: &model.Extends{Rulebook: "base", Version: "1.0.0", SourceRefused: true}}}
-	if err := known.parents(context.Background(), port.Ports{}, Releases{}, b); err == nil {
-		t.Error("no error")
 	}
 }

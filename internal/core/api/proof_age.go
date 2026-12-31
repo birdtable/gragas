@@ -26,6 +26,9 @@ type proofAge struct {
 	uncompared map[string]string
 	// unknown is that reason at each cell it leaves uncompared.
 	unknown map[model.CellKey]string
+	// atBase are the settings of the cells proven at a base's value, each
+	// with that value.
+	atBase map[baseSetting]any
 }
 
 // agedCells compares the inputs of each cell that holds a result with the
@@ -52,11 +55,11 @@ func agedCells(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 			versions[t] = append(versions[t], c.ToolVersion)
 		}
 	}
-	now, uncompared, err := inputsNow(ctx, p, root, rep, versions)
+	now, jobs, uncompared, err := inputsNow(ctx, p, root, rep, versions)
 	if err != nil {
 		return proofAge{}, err
 	}
-	out := proofAge{stale: map[model.CellKey]bool{}, noFile: unfound, uncompared: uncompared, unknown: map[model.CellKey]string{}}
+	out := proofAge{stale: map[model.CellKey]bool{}, noFile: unfound, uncompared: uncompared, unknown: map[model.CellKey]string{}, atBase: provenAtBase(p.Tree, jobs, held)}
 	for _, c := range held {
 		switch why, ok := uncompared[toolOf[c.Binding]]; {
 		case unfound[c.Binding]:
@@ -76,7 +79,20 @@ func agedCells(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 // linked packages and the way the engine judges. The versions are the cells'
 // own and the level either of the two, so no tool is found or run. uncompared
 // is why a tool of versions has none.
-func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookReport, versions map[string][]string) (now map[model.CellKey][]model.Digest, uncompared map[string]string, err error) {
+func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookReport, versions map[string][]string) (now map[model.CellKey][]model.Digest, jobs []proof.Job, uncompared map[string]string, err error) {
+	jobs, uncompared, err = jobsNow(ctx, p, root, rep, versions)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if err := markAtBase(ctx, p, root, rep.say, jobs); err != nil {
+		return nil, nil, nil, err
+	}
+	return inputsOf(jobs), jobs, uncompared, nil
+}
+
+// jobsNow are the jobs of the tools of versions as prove would key them now,
+// and why a tool of versions has none.
+func jobsNow(ctx context.Context, p port.Ports, root model.Root, rep BookReport, versions map[string][]string) (jobs []proof.Job, uncompared map[string]string, err error) {
 	book := rep.Book
 	dir, err := p.Tree.OpenIn(root, rep.Dir)
 	if err != nil {
@@ -110,7 +126,7 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	if err != nil {
 		return nil, nil, err
 	}
-	w := proveWriting{p: p, ask: ProveAsk{Root: root}, rep: rep, served: served, checks: checks, stuck: map[string]string{}}
+	w := proveWriting{p: p, ask: ProveAsk{Root: root, Say: rep.say}, rep: rep, served: served, checks: checks, stuck: map[string]string{}}
 	jobs = w.byName(jobs)
 	if _, err := w.key(ctx, dir, refOf, jobs); err != nil {
 		return nil, nil, err
@@ -120,7 +136,7 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 			w.stuck[t] = "no plugin here serves it"
 		}
 	}
-	return inputsOf(jobs), w.stuck, nil
+	return jobs, w.stuck, nil
 }
 
 // inputsOf is the inputs of each case of jobs, at the job's level, or at
@@ -128,15 +144,14 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 func inputsOf(jobs []proof.Job) map[model.CellKey][]model.Digest {
 	out := map[model.CellKey][]model.Digest{}
 	for _, j := range jobs {
-		levels := []model.Level{j.Level}
-		if j.Level == "" {
-			levels = []model.Level{model.Isolated, model.Sandboxed}
-		}
-		for _, level := range levels {
+		for _, level := range levelsOf(j) {
 			j.Level = level
 			for _, c := range j.Cases {
 				key := model.CellKey{Binding: proof.BindingText(c.Binding.Ref(c.Rule)), ToolVersion: j.Version}
 				out[key] = append(out[key], proof.Inputs(j, c))
+				if c.AtBase != nil {
+					out[key] = append(out[key], proof.AtBaseInputs(j, c))
+				}
 			}
 		}
 	}

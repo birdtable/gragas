@@ -163,7 +163,7 @@ func secondLinted(t *testing.T, s builtSource) {
 // a stricter line of the project is a finding.
 func TestAKeptLineIsAppliedAndCheckEndsDone(t *testing.T) {
 	t.Parallel()
-	env, _, _, dir := initOnBuiltRelease(t, takesFromNone, harnessAdded, secondLinted, judgedByStandin)
+	env, _, _, dir := initOnBuiltRelease(t, harnessAdded, secondLinted, judgedByStandin)
 	// init prints a workflow for a project with no CI, and check ends 0 once the
 	// project has it and the linter's step beside it
 	put(t, dir, map[string]string{".github/workflows/gragas.yml": "on:\n  pull_request:\n  merge_group:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check --ci\n" +

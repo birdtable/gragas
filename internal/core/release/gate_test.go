@@ -113,7 +113,7 @@ func branchEntries() []entry {
 	}
 }
 
-// gateBook is an overlay of base 1.0.0 with two sources and governance's
+// gateBook is a rulebook with two sources and governance's
 // trial_releases at 2.
 func gateBook() model.Book {
 	b := model.Book{
@@ -128,7 +128,6 @@ func gateBook() model.Book {
 	}
 	b.Identity = model.RulebookIdentity{
 		Name:       "mine",
-		Extends:    &model.Extends{Rulebook: "base", Version: "1.0.0"},
 		Governance: model.Governance{TrialReleases: 2},
 	}
 	return b
@@ -154,7 +153,7 @@ func kindsOf(fs []model.GateFinding) []model.GateKind {
 
 // TestACleanHistoryHasNoGateFinding:the merge base's lines first and
 // as they were, a chain with no break, gap or torn line, every field as the
-// entries leave it and no pin changed: nothing is found. The control of
+// entries leave it: nothing is found. The control of
 // every planted failure below.
 func TestACleanHistoryHasNoGateFinding(t *testing.T) {
 	t.Parallel()
@@ -240,118 +239,6 @@ func TestALineThatIsNotAnEntryIsListedByItsLine(t *testing.T) {
 	got := release.Gate(in)
 	if len(got) != 1 || got[0].Kind != model.GateUnreadable || got[0].Line != 6 || got[0].File != "history.jsonl" {
 		t.Errorf("a torn line 6: %+v, want it listed at line 6", got)
-	}
-}
-
-// TestAPinChangedWithoutItsUpgradeEntryIsListed (S64):a parent or
-// import pin that changed, came or went since the base is a finding naming
-// the pin, unless an upgrade entry of the branch names it; a rulebook the
-// branch made takes its pins with its init entry.
-func TestAPinChangedWithoutItsUpgradeEntryIsListed(t *testing.T) {
-	t.Parallel()
-	upgrade := func(entity string) entry { return entry{kind: "upgrade", entity: entity} }
-	for _, tc := range []struct {
-		name   string
-		edit   func(*model.RulebookIdentity)
-		branch []entry
-		noBase bool
-		want   string // the pin listed, "" for none
-	}{
-		{"the parent's version", func(id *model.RulebookIdentity) { id.Extends.Version = "1.1.0" }, nil, false, "parent:base"},
-		{"the parent's source", func(id *model.RulebookIdentity) { id.Extends.Source = "elsewhere" }, nil, false, "parent:base"},
-		{"the parent's content hash", func(id *model.RulebookIdentity) {
-			id.Extends.ContentHash = model.Digest("sha256:" + strings.Repeat("a", 64))
-		}, nil, false, "parent:base"},
-		{"the parent gone", func(id *model.RulebookIdentity) { id.Extends = nil }, nil, false, "parent:base"},
-		{"an import added", func(id *model.RulebookIdentity) {
-			id.Imports = []model.Import{{Rulebook: "other", Version: "2.0.0", Parts: []string{"go"}}}
-		}, nil, false, "import:other"},
-		{"an upgrade entry of another pin", func(id *model.RulebookIdentity) { id.Extends.Version = "1.1.0" }, []entry{upgrade("import:other")}, false, "parent:base"},
-		{"its upgrade entry", func(id *model.RulebookIdentity) { id.Extends.Version = "1.1.0" }, []entry{upgrade("parent:base")}, false, ""},
-		{"a branch's own rulebook, with its init entry", func(*model.RulebookIdentity) {}, nil, true, ""},
-	} {
-		in := cleanGate(t)
-		tc.edit(&in.Book.Identity)
-		in.History, _ = historyOf(t, append(append(baseEntries(), branchEntries()...), tc.branch...)...)
-		if tc.noBase {
-			in.NoBase, in.Base, in.BaseHistory = true, model.Book{}, nil
-		}
-		got := release.Gate(in)
-		switch {
-		case tc.want == "" && len(got) != 0:
-			t.Errorf("%s: %+v, want nothing", tc.name, got)
-		case tc.want != "" && (len(got) != 1 || got[0].Kind != model.GatePin || got[0].Entity != tc.want):
-			t.Errorf("%s: %+v, want the pin %s listed", tc.name, got, tc.want)
-		}
-	}
-}
-
-// TestAChangedPinSaysNoAddressThatIsNotShown: a parent or an import whose
-// address holds a password is listed when that part alone changed, when it is
-// mended and when it comes, and no finding says a part of either address.
-// Planted failure: the two addresses quoted, or compared by what is shown.
-func TestAChangedPinSaysNoAddressThatIsNotShown(t *testing.T) {
-	t.Parallel()
-	const one, two, mended = "https://someone:kumquat@host.example/r", "https://someone:pars/nip@host.example/r", "ssh://git@host.example/r"
-	for _, tc := range []struct{ name, was, is string }{
-		{"the hidden part alone", one, two}, {"mended", one, mended}, {"made worse", mended, two},
-	} {
-		for role, pinned := range map[string]func(name, source string) model.RulebookIdentity{
-			"parent": func(name, source string) model.RulebookIdentity {
-				return model.RulebookIdentity{Extends: &model.Extends{Rulebook: name, Version: "1.0.0", Source: source}}
-			},
-			"import": func(name, source string) model.RulebookIdentity {
-				return model.RulebookIdentity{Imports: []model.Import{{Rulebook: name, Version: "1.0.0", Source: source, Parts: []string{"go"}}}}
-			},
-		} {
-			for entity, sides := range map[string][2]model.RulebookIdentity{
-				role + ":other": {pinned("other", tc.was), pinned("other", tc.is)},
-				role:            {pinned(tc.was, ""), pinned(tc.is, "")},
-			} {
-				in := cleanGate(t)
-				in.Base.Identity.Extends, in.Base.Identity.Imports = sides[0].Extends, sides[0].Imports
-				in.Book.Identity.Extends, in.Book.Identity.Imports = sides[1].Extends, sides[1].Imports
-				got := release.Gate(in)
-				if !slices.ContainsFunc(got, func(f model.GateFinding) bool {
-					return f.Kind == model.GatePin && f.Entity == entity && strings.Contains(f.Msg, "the pin "+entity+" changed since the merge base")
-				}) {
-					t.Errorf("%s: %+v, want the pin %s listed as changed", tc.name, got, entity)
-				}
-				if said := fmt.Sprintf("%+v", got); strings.Contains(said, "kumquat") || strings.Contains(said, "pars") || strings.Contains(said, "nip") {
-					t.Errorf("%s: a finding says a part of the address: %s", tc.name, said)
-				}
-			}
-		}
-	}
-}
-
-// TestAnImportsContentHashChangedWithoutItsUpgradeEntryIsListed (S69):
-// the content hash is part of the pin, so an import that moves only its hash
-// is a pin changed.
-func TestAnImportsContentHashChangedWithoutItsUpgradeEntryIsListed(t *testing.T) {
-	t.Parallel()
-	in := cleanGate(t)
-	imp := model.Import{Rulebook: "other", Version: "2.0.0", Parts: []string{"go"}, ContentHash: model.Digest("sha256:" + strings.Repeat("a", 64))}
-	in.Base.Identity.Imports = []model.Import{imp}
-	imp.ContentHash = model.Digest("sha256:" + strings.Repeat("b", 64))
-	in.Book.Identity.Imports = []model.Import{imp}
-	got := release.Gate(in)
-	if len(got) != 1 || got[0].Kind != model.GatePin || got[0].Entity != "import:other" {
-		t.Errorf("an import's hash changed: %+v, want the pin import:other listed", got)
-	}
-}
-
-// TestABranchsOwnRulebookWithNoInitEntryListsItsPin (S64):the
-// planted failure of the init case: a rulebook the branch made whose
-// history has no init entry has its parent pin listed.
-func TestABranchsOwnRulebookWithNoInitEntryListsItsPin(t *testing.T) {
-	t.Parallel()
-	in := cleanGate(t)
-	in.NoBase, in.Base, in.BaseHistory = true, model.Book{}, nil
-	in.History, _ = historyOf(t, append(baseEntries()[1:], branchEntries()...)...)
-	got := release.Gate(in)
-	if !slices.ContainsFunc(got, func(f model.GateFinding) bool { return f.Kind == model.GatePin && f.Entity == "parent:base" }) {
-		t.Errorf("no init entry: %+v, want the pin parent:base listed", got)
 	}
 }
 
@@ -455,12 +342,11 @@ func TestTheFindingsAreInTheOrderOfTheKinds(t *testing.T) {
 	t.Parallel()
 	_, ds := historyOf(t, baseEntries()...)
 	in := cleanGate(t)
-	in.Book.Identity.Extends.Version = "1.1.0"
 	in.History, _ = historyOf(t, append(baseEntries(),
 		entry{kind: "new", entity: "rule:go.errors.2", status: model.Proposed, number: 5, previous: string(ds[2])},
 		entry{kind: "new", entity: "rule:go.errors.3", status: model.Proposed, number: 6, previous: "sha256:" + strings.Repeat("0", 64)})...)
 	got := kindsOf(release.Gate(in))
-	want := []model.GateKind{model.GateBroken, model.GateGap, model.GatePin}
+	want := []model.GateKind{model.GateBroken, model.GateGap}
 	if !slices.Equal(got, want) {
 		t.Errorf("the kinds found: %v, want %v", got, want)
 	}
@@ -577,10 +463,9 @@ func TestOnlyATagOfTheReleaseFormIsARelease(t *testing.T) {
 func TestTheLinksFindingsAreListedAfterTheHistorysAndNoOtherKind(t *testing.T) {
 	t.Parallel()
 	in := cleanGate(t)
-	in.Book.Identity.Extends.Version = "1.1.0"
 	in.Link = []model.GateFinding{{Kind: model.GatePreset}, {Kind: model.GateTrial}, {Kind: model.GateConflict}, {Kind: model.GateToolConfig}}
 	got := kindsOf(release.Gate(in))
-	want := []model.GateKind{model.GatePin, model.GateConflict, model.GatePreset}
+	want := []model.GateKind{model.GateConflict, model.GatePreset}
 	if !slices.Equal(got, want) {
 		t.Errorf("the kinds found: %v, want %v", got, want)
 	}

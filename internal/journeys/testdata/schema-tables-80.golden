@@ -64,13 +64,17 @@ package_tags       project   package_tags are the tags of a package, one row a
                              dependency or a declaration that held it, and what
                              it read; a declared part or kind needs no matcher.
 packages           project   packages are the folders of the project that hold a
-                             manifest.
+                             manifest or a package's pin.
 places             rulebook  places are what a project fills in about itself,
                              for the options of a binding.
 project_holds      rulebook  project_holds are the projects' holds.json files,
                              one row a project.
 proof_cells        rulebook  proof_cells are the cells of the proof grid, each
                              naming its binding by rule, tool, target and entry.
+row_rulebooks      rulebook  row_rulebooks names the rulebooks of a rule, and of
+                             each row that two rulebooks hold under one key with
+                             two contents. It is empty in a project on one
+                             rulebook.
 rule_answers       project   rule_answers are whether each rule applies to each
                              package, one row for a rule and a package; a rule
                              out of scope there has no row.
@@ -100,11 +104,10 @@ rule_trials        rulebook  rule_trials holds one row for each release that
                              says why.
 rulebook           rulebook  rulebook is the one row that says who the rulebook
                              is and how it is laid out in files.
-rulebook_extends   rulebook  rulebook_extends is the rulebook the rulebook
-                             extends, at most one row.
-rulebook_imports   rulebook  rulebook_imports are the rulebooks the rulebook
-                             imports, each with the tags it takes, written
-                             dimension:name.
+rulebook_base      rulebook  rulebook_base is the release the rulebook is built
+                             on, at most one row.
+rulebook_bases     rulebook  rulebook_bases are the layers below a release made
+                             on a base, one row each.
 rulebook_owners    rulebook  rulebook_owners are who owns the rulebook.
 rules              rulebook  rules are the rules themselves, the short fields.
                              The reasoning, the links and the sources are tables
@@ -168,5 +171,5 @@ tag_levels              project   each tag, whether it is judged for a file or
 words                   rulebook  words are the words of an item's text, one row
                                   a word of an item, for ranked word search.
 
-  done       53 tables
+  done       54 tables
 --- stderr

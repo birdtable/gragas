@@ -90,7 +90,7 @@ func checkedList(l project.Loaded, got *pinnedRelease) heldList {
 // of is h where it is the list of the release lock holds, or of no release, and
 // else one that could not be had.
 func (h heldList) of(lock *model.LockRecord) heldList {
-	if lock != nil && h.hash != "" && h.hash != lock.Fingerprint {
+	if lock != nil && h.hash != "" && h.hash != lock.First().Fingerprint {
 		return heldList{}
 	}
 	return h
@@ -98,8 +98,8 @@ func (h heldList) of(lock *model.LockRecord) heldList {
 
 // lockList is what lock itself lists as the files of its release.
 func lockList(lock model.LockRecord) heldList {
-	out := heldList{hash: lock.Fingerprint, state: listNone}
-	for _, f := range lock.Files {
+	out := heldList{hash: lock.First().Fingerprint, state: listNone}
+	for _, f := range lock.First().Files {
 		out.files = append(out.files, f.Path)
 		if f.Path == release.RulebookTable {
 			out.state = listHad
@@ -123,7 +123,7 @@ func (b *PinnedBundles) ships(ctx context.Context, at pluginsAt, book heldBook) 
 		return heldList{}, ended
 	}
 	if ref, ok := errors.AsType[*release.Refused](err); ok && ref.NotBuilt && ref.Cause == release.FileMissing {
-		return heldList{hash: book.lock.Fingerprint, state: listNone}, nil
+		return heldList{hash: book.lock.First().Fingerprint, state: listNone}, nil
 	}
 	rulebook, version := book.release()
 	return heldList{}, fmt.Errorf("whether the lock has a row for each plugin of the release it holds is not known: %w", releaseNotReady(rulebook, version, err))
@@ -144,7 +144,7 @@ func shipsAt(ctx context.Context, b port.Bundles, root model.Root, lock model.Lo
 		return heldList{state: listNone}, nil
 	}
 	for _, book := range at.books {
-		if book.lock != nil && book.lock.Fingerprint == lock.Fingerprint {
+		if book.lock != nil && book.lock.First().Fingerprint == lock.First().Fingerprint {
 			return r.ships(ctx, at, book)
 		}
 	}
@@ -171,7 +171,7 @@ func unrowed(lock model.LockRecord, ships heldList) []model.PluginRef {
 			continue
 		}
 		ref := model.PluginRef{Name: path.Base(path.Dir(at)), Version: path.Base(at)}
-		if slices.Contains(out, ref) || slices.ContainsFunc(lock.Plugins, func(row model.LockPlugin) bool { return row.Name == ref.Name && row.Version == ref.Version }) {
+		if slices.Contains(out, ref) || slices.ContainsFunc(lockPlugins(lock), func(row model.LockPlugin) bool { return row.Name == ref.Name && row.Version == ref.Version }) {
 			continue
 		}
 		out = append(out, ref)
@@ -203,7 +203,7 @@ func wholeLock(ctx context.Context, b port.Bundles, root model.Root, own heldLis
 			continue
 		}
 		ships := own
-		if own.state == listUnread || own.hash != book.lock.Fingerprint {
+		if own.state == listUnread || own.hash != book.lock.First().Fingerprint {
 			if ships, err = r.ships(ctx, at, book); err != nil {
 				return err
 			}

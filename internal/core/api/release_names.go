@@ -66,6 +66,9 @@ func bookToRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (BookRepor
 	if err != nil {
 		return none, listNotReady(err)
 	}
+	if err := heldToBase(rep.Book.Identity); err != nil {
+		return none, err
+	}
 	if err := listThere(rep.NamesOff); err != nil {
 		return none, err
 	}

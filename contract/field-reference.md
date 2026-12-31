@@ -39,7 +39,7 @@ Holds: [entity-proof-result](#entity-proof-result), [entity-tested-set](#entity-
 | holds.half | integer | 3.0 | required | the rules a tool holds only in part ([shown](fixture/holds.json)) |
 | holds.held | integer | 3.0 | required | the rules a tool holds ([shown](fixture/holds.json)) |
 | holds.open | array | 3.0 | required | the rules nothing holds, by id ([shown](fixture/holds.json)) |
-| holds.open[].rule | id | 3.0 | required | the rule's id ([shown](fixture/holds.json)) |
+| holds.open[].rule | projectRule | 3.0 | required | the rule's id ([shown](fixture/holds.json)) |
 | holds.open[].why | text | 3.0 | required | why nothing holds it, in gragas's own words ([shown](fixture/holds.json)) |
 | holds.reader | integer | 3.0 | required | the rules a reader holds ([shown](fixture/holds.json)) |
 | holds.reader_by | object | 3.3 | `null` | the rules a reader judges, by whether a tool can; optional, absent where not counted |
@@ -60,7 +60,7 @@ Holds: [entity-proof-result](#entity-proof-result), [entity-tested-set](#entity-
 | holds.required.waived | integer | 3.3 | required | those waived for now ([shown](fixture/holds.json)) |
 | left_out | array | 3.2 | required | the rules the project leaves out with no last day ([shown](fixture/holds.json)) |
 | left_out[].path | text | 3.2 | required | where, `.` for the whole project ([shown](fixture/holds.json)) |
-| left_out[].rule | id | 3.2 | required | the rule left out ([shown](fixture/holds.json)) |
+| left_out[].rule | projectRule | 3.2 | required | the rule left out ([shown](fixture/holds.json)) |
 | lock_digest | digestOrEmpty | 3.0 | required | the digest of the lock the counts were made at ([shown](fixture/holds.json)) |
 | made_over | array | 3.0 | required | each project file the rules were judged by ([shown](fixture/holds.json)) |
 | made_over[].digest | digestOrEmpty | 3.0 | required | the file's digest; empty for one that is not there ([shown](fixture/holds.json)) |
@@ -74,7 +74,7 @@ Holds: [entity-proof-result](#entity-proof-result), [entity-tested-set](#entity-
 | places[].values | array | 3.0 | required | what the project named there ([shown](fixture/holds.json)) |
 | suppressed | array | 3.1 | required | the suppressions the project has, by rule ([shown](fixture/holds.json)) |
 | suppressed[].count | integer | 3.1 | required | how many suppressions silence it ([shown](fixture/holds.json)) |
-| suppressed[].rule | id | 3.1 | required | the rule silenced ([shown](fixture/holds.json)) |
+| suppressed[].rule | projectRule | 3.1 | required | the rule silenced ([shown](fixture/holds.json)) |
 | suppressed[].uncited | integer | 3.1 | required | how many of them no live waiver clears ([shown](fixture/holds.json)) |
 | unjudged | array | 3.0 | required | the other rulebooks with rules the check did not judge ([shown](fixture/holds.json)) |
 | unjudged[].as | enum | 3.0 | required | `parent` or `import` ([shown](fixture/holds.json)) |
@@ -82,7 +82,7 @@ Holds: [entity-proof-result](#entity-proof-result), [entity-tested-set](#entity-
 | unjudged[].rules | integer | 3.0 | required | how many of its rules; null where its release could not be read ([shown](fixture/holds.json)) |
 | waivers | array | 3.0 | required | the open waivers the counts were made under ([shown](fixture/holds.json)) |
 | waivers[].path | textOrEmpty | 3.0 | required | the paths it covers, empty for all ([shown](fixture/holds.json)) |
-| waivers[].rule | id | 3.0 | required | the waived rule ([shown](fixture/holds.json)) |
+| waivers[].rule | projectRule | 3.0 | required | the waived rule ([shown](fixture/holds.json)) |
 | waivers[].until | date | 3.0 | required | its last day ([shown](fixture/holds.json)) |
 
 ## document-plan
@@ -145,10 +145,11 @@ Holds: [entity-proposal](#entity-proposal).
 | rules[].differences[].path | text | 3.3 | required | the folder it covers, or the file an own line stands in ([shown](fixture/rules.json)) |
 | rules[].differences[].reason | textOrEmpty | 3.3 | required | why the project differs ([shown](fixture/rules.json)) |
 | rules[].differences[].until | textOrEmpty | 3.3 | required | the last day it stands ([shown](fixture/rules.json)) |
+| rules[].differences[].value | textOrEmpty | 3.3 | `""` | what a line of change gives the rule ([shown](fixture/rules.json)) |
 | rules[].from | text | 3.3 | required | the rulebook the rule is taken from ([shown](fixture/rules.json)) |
 | rules[].no_tool | textOrEmpty | 3.3 | `""` | why no tool can judge it; optional, absent where the rulebook does not say |
 | rules[].partial | boolean | 3.3 | required | whether the checks that hold it miss a part ([shown](fixture/rules.json)) |
-| rules[].rule | id | 3.3 | required | the rule's id ([shown](fixture/rules.json)) |
+| rules[].rule | projectRule | 3.3 | required | the rule's id ([shown](fixture/rules.json)) |
 | rules[].state |  | 3.3 | `null` | how the rule is checked here ([shown](fixture/rules.json)) |
 | rules[].status | status | 3.3 | required | the rule's status in the release ([shown](fixture/rules.json)) |
 | rules[].strength | strength | 3.3 | required | how strongly the rule binds ([shown](fixture/rules.json)) |
@@ -180,12 +181,12 @@ Holds: [entity-proposal](#entity-proposal).
 | runs[].results[].properties.gragas.fix | textOrEmpty | 1.0 | `""` | the fix, empty where none is offered ([shown](fixture/sarif.json)) |
 | runs[].results[].properties.gragas.notice | boolean | 1.0 | `false` | true for a notice, which never changes the closing word ([shown](fixture/sarif.json)) |
 | runs[].results[].properties.gragas.standing |  | 1.0 | `null` | nothing writes this yet: the standing of the rule a result is about |
-| runs[].results[].ruleId | id | 1.0 | required | the check that says it, one of the driver's ([shown](fixture/sarif.json)) |
+| runs[].results[].ruleId | projectRule | 1.0 | required | the check that says it, one of the driver's ([shown](fixture/sarif.json)) |
 | runs[].tool | object | 1.0 | required | the tool of the run ([shown](fixture/sarif.json)) |
 | runs[].tool.driver | object | 1.0 | required | the tool's driver ([shown](fixture/sarif.json)) |
 | runs[].tool.driver.name | text | 1.0 | required | the tool's name ([shown](fixture/sarif.json)) |
 | runs[].tool.driver.rules | array | 1.0 | `[]` | the checks the results may name ([shown](fixture/sarif.json)) |
-| runs[].tool.driver.rules[].id | id | 1.0 | required | the check's id, of the form part.concern.n, named once ([shown](fixture/sarif.json)) |
+| runs[].tool.driver.rules[].id | projectRule | 1.0 | required | the check's id, of the form part.concern.n, named once ([shown](fixture/sarif.json)) |
 | runs[].tool.driver.rules[].shortDescription |  | 1.0 | `null` | the sentence shown beside the check ([shown](fixture/sarif.json)) |
 | runs[].tool.driver.version |  | 1.0 | `null` | its version, written only when it is a semantic version ([shown](fixture/sarif.json)) |
 | version |  | 1.0 | required | the SARIF version the engine writes ([shown](fixture/sarif.json)) |
@@ -527,7 +528,6 @@ Holds: [entity-translation](#entity-translation).
 | docs_profile |  | 2.1 | `null` | the docs profile the rulebook's docs are written with when a run names none: `docs_profile` of rulebook.json, absent when the rulebook sets none |
 | docs_url |  | 1.0 | `null` | authored: where its pages are published |
 | explorer_url |  | 1.0 | `null` | authored: where its owner hosts an explorer |
-| extends |  | 1.0 | `null` | authored: the parent rulebook an overlay builds on |
 | format | integer | 1.0 | required | authored: the format version it is written in |
 | governance | object | 1.0 | required | authored: how rules change |
 | governance.contribution | enum | 1.0 | required | authored: how to propose a change |
@@ -535,11 +535,6 @@ Holds: [entity-translation](#entity-translation).
 | governance.review_days | integer | 1.0 | required | authored: the default days until a rule is reviewed |
 | governance.trial_releases | integer | 1.0 | required | authored: the releases a trial's window takes; the window takes 30 days too |
 | hand_written_presets | array | 2.0 | `[]` | authored: tools whose presets the owners write by hand |
-| imports | array | 1.0 | `[]` | authored: rulebooks it takes parts of |
-| imports[].content_hash | contentHashOrEmpty | 1.0 | `""` | authored: the digest of the imported release |
-| imports[].parts | array | 1.0 | required | authored: the parts taken |
-| imports[].rulebook | text | 1.0 | required | authored: the imported rulebook |
-| imports[].version | semver | 1.0 | required | authored: the version imported |
 | kind | enum | 1.0 | required | authored: what kind of rulebook it is |
 | language | language | 1.0 | required | authored: the language whose words are authoritative |
 | licences | object | 1.0 | required | authored: the licences of its contents |

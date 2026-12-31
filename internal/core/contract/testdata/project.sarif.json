@@ -1584,6 +1584,108 @@
             "text": "a finding with no file"
           },
           "ruleId": "gragas.project.36"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it"
+            }
+          },
+          "ruleId": "gragas.project.37"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "ruleId": "gragas.project.37"
+        },
+        {
+          "message": {
+            "text": "a finding with no file"
+          },
+          "ruleId": "gragas.project.37"
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it",
+              "notice": true
+            }
+          },
+          "ruleId": "gragas.project.38"
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
+          },
+          "ruleId": "gragas.project.38"
+        },
+        {
+          "level": "note",
+          "message": {
+            "text": "a finding with no file"
+          },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
+          },
+          "ruleId": "gragas.project.38"
         }
       ],
       "tool": {
@@ -1792,6 +1894,18 @@
               "id": "gragas.project.36",
               "shortDescription": {
                 "text": "A folder the pin leaves out of the check of exports since the merge base gives no reason"
+              }
+            },
+            {
+              "id": "gragas.project.37",
+              "shortDescription": {
+                "text": "A line of the project lacks a field that is asked for, or its review_by has passed"
+              }
+            },
+            {
+              "id": "gragas.project.38",
+              "shortDescription": {
+                "text": "A hook of the project's is one git does not start in this clone"
               }
             }
           ],

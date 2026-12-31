@@ -16,25 +16,21 @@ func ruleWord(s string) string { return strings.ReplaceAll(s, " ", "_") }
 // ruleLine is a difference's members but its kind, which the schema gives each
 // of the two lists a type of its own for.
 type ruleLine struct {
-	path                             mc.Text
-	reason, owner, approvedBy, until mc.TextOrEmpty
+	path                                    mc.Text
+	reason, owner, approvedBy, until, value mc.TextOrEmpty
 }
 
 func lineOf(d model.RuleDifference) ruleLine {
-	return ruleLine{mc.Text(d.Path), mc.TextOrEmpty(d.Reason), mc.TextOrEmpty(d.Owner), mc.TextOrEmpty(d.ApprovedBy), mc.TextOrEmpty(d.Until)}
+	return ruleLine{mc.Text(d.Path), mc.TextOrEmpty(d.Reason), mc.TextOrEmpty(d.Owner), mc.TextOrEmpty(d.ApprovedBy), mc.TextOrEmpty(d.Until), mc.TextOrEmpty(d.Value)}
 }
 
-// linesOf is each difference of differences as the document writes it, none
-// for a line of change, which the document does not hold.
+// linesOf is each difference of differences as the document writes it.
 func linesOf(differences []model.RuleDifference) []mc.RulesDocumentRulesDifferences {
 	out := []mc.RulesDocumentRulesDifferences{}
 	for _, d := range differences {
-		if d.Kind == model.DiffChanged {
-			continue
-		}
 		at := lineOf(d)
 		out = append(out, mc.RulesDocumentRulesDifferences{
-			Kind: mc.RulesDocumentRulesDifferencesKind(d.Kind), Path: at.path, Reason: at.reason, Owner: at.owner, ApprovedBy: at.approvedBy, Until: at.until,
+			Kind: mc.RulesDocumentRulesDifferencesKind(d.Kind), Path: at.path, Reason: at.reason, Owner: at.owner, ApprovedBy: at.approvedBy, Until: at.until, Value: at.value,
 		})
 	}
 	return out
@@ -53,7 +49,7 @@ func EncodeRules(rulebook, version string, since *model.ListedSince, rows []mode
 	}
 	for _, r := range rows {
 		row := mc.RulesDocumentRules{
-			Rule: mc.ID(r.Rule), From: mc.Text(r.From), Strength: mc.Strength(r.Strength), Status: mc.Status(r.Status),
+			Rule: mc.ProjectRule(r.Rule), From: mc.Text(r.From), Strength: mc.Strength(r.Strength), Status: mc.Status(r.Status),
 			Partial: r.Partial, Why: mc.TextOrEmpty(r.Why), NoTool: mc.TextOrEmpty(r.NoTool),
 		}
 		if r.State != "" {
@@ -64,11 +60,11 @@ func EncodeRules(rulebook, version string, since *model.ListedSince, rows []mode
 		if w := r.Was; w != nil {
 			was := &mc.RulesDocumentRulesWas{
 				Taken: mc.RulesDocumentRulesWasTaken(ruleWord(w.Taken)), Strength: mc.Strength(w.Strength),
-				Status: mc.Status(w.Status), Differences: []mc.RulesDocumentRulesWasDifferences{},
+				Status: mc.Status(w.Status),
 			}
 			for _, d := range linesOf(w.Differences) {
 				was.Differences = append(was.Differences, mc.RulesDocumentRulesWasDifferences{
-					Kind: mc.RulesDocumentRulesWasDifferencesKind(d.Kind), Path: d.Path, Reason: d.Reason, Owner: d.Owner, ApprovedBy: d.ApprovedBy, Until: d.Until,
+					Kind: mc.RulesDocumentRulesWasDifferencesKind(d.Kind), Path: d.Path, Reason: d.Reason, Owner: d.Owner, ApprovedBy: d.ApprovedBy, Until: d.Until, Value: d.Value,
 				})
 			}
 			row.Was = was

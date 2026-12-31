@@ -38,7 +38,7 @@ type switchWrite struct {
 func leftRelease(ctx context.Context, p port.Ports, rs Releases, l project.Loaded) (pinnedRelease, error) {
 	rs.Fetch = false
 	pin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source,
-		hash: l.Records.Lock.Fingerprint, commit: lockCommit(l, l.Records.Lock), field: lockFingerprint}
+		hash: l.Records.Lock.First().Fingerprint, commit: lockCommit(l, l.Records.Lock), field: lockFingerprint}
 	got, err := readPinned(ctx, p, rs, pin)
 	if err != nil {
 		return pinnedRelease{}, heldOr(err, pin)
@@ -63,13 +63,50 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 	if publishers := got.code.answer.Publishers; !slices.Equal(left.Pin.Publishers, publishers) {
 		s.move.Publishers = &project.PublishersMove{File: left.PinPath, From: left.Pin.Publishers, To: publishers}
 	}
+	w.yes = got.code.answer.Publishers
+	several := w.r.several
+	if several != nil {
+		var err error
+		if got.from, got.to, err = several.join(ctx, r, got.from, got.to); err != nil {
+			return switching{}, err
+		}
+		if err := r.judgedJoined(got.to); err != nil {
+			return switching{}, err
+		}
+		s.move = project.SwitchOfSeveral(s.move, got.from.book.Rules, got.to.book.Rules)
+		follow := project.FollowSwitch(s.move)
+		s.move.Several = slices.Concat([]string{"only the rulebook " + left.Pin.Rulebook + " is left: every other rulebook of " + left.PinPath + " keeps its release"},
+			project.Sharing(got.from.book.Rules, got.to.book.Rules, follow), project.Reassigned(got.from.book.Rules, got.to.book.Rules, follow, left.Pin.Rulebook))
+	}
 	w.moves = project.SwitchRecords(s.move)
 	w.r.skips = rekeyed(left.Pin.Skips, w.moves.Skips)
-	w.r.l.Pin.Skips, w.r.l.Pin.Publishers = w.r.skips, got.code.answer.Publishers
-	if err := w.judgeSwitched(w.moves.Changes, got.from.book, got.to.book); err != nil {
+	if several == nil {
+		w.r.l.Pin.Skips, w.r.l.Pin.Publishers = w.r.skips, got.code.answer.Publishers
+	} else {
+		moved := w.r.moved()
+		moved.Publishers = got.code.answer.Publishers
+		whole, _ := several.project(several.whole.Records.Lock, moved.Rulebook, "")
+		after := map[string]string{}
+		for _, m := range w.moves.Skips {
+			after[m.Skip.Rule] = string(m.To)
+		}
+		for _, m := range w.moves.Changes {
+			after[m.Line.Rule] = string(m.To)
+		}
+		if err := several.readPackages(ctx, w.r, got.to.book); err != nil {
+			return switching{}, err
+		}
+		if err := reboundStop(w.r, left.Pin.Rulebook, namingLines(several.whole, after), got.from, got.to, project.FollowSwitch(s.move)); err != nil {
+			return switching{}, err
+		}
+		whole.Pin = pinWith(whole.Pin, several.at, moved)
+		whole.Pin.Skips = w.r.skips
+		w.r.l, w.r.at = whole, several.at
+	}
+	if err := w.judgeSwitched(w.moves.Changes, got.from, got.to); err != nil {
 		return switching{}, err
 	}
-	s.move.Values = w.values
+	s.move.Values, s.move.Words = w.values, w.words
 	if err := w.place(ctx, got.from, got.to); err != nil {
 		return switching{}, err
 	}
@@ -96,8 +133,8 @@ func rekeyed(skips []model.Skip, moves []project.SkipMove) []model.Skip {
 // plan depends on.
 func (w switchWrite) files(ctx context.Context, got upgradeGot, s *switching) error {
 	l := w.r.l
-	s.upgrading = upgrading{root: l.Root, folder: l.Folder, code: got.code, plugins: w.brings, notes: w.notes, asked: w.asked, weaker: w.weaker,
-		in:     project.UpgradeInput{Rulebook: l.Pin.Rulebook, To: l.Pin.Version, Say: w.r.say, Moved: w.moved, Values: w.values},
+	s.upgrading = upgrading{books: bookSections(w.bookRows, w.r.say), root: l.Root, folder: l.Folder, code: got.code, plugins: w.brings, notes: w.notes, asked: w.asked, weaker: w.weaker,
+		in:     project.UpgradeInput{Rulebook: w.r.moved().Rulebook, To: w.r.moved().Version, Say: w.r.say, Moved: w.moved, Values: w.values, Words: w.words},
 		open:   w.openRows,
 		inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs),
 		agents: w.agentSections, folders: w.folders, lost: lostFiles(l.Folder, w.agents, w.r.say), kept: w.kept}
@@ -129,7 +166,11 @@ func (w switchWrite) files(ctx context.Context, got upgradeGot, s *switching) er
 	if err != nil {
 		return err
 	}
-	if s.onCI, err = ciSections(w.r.lock.Plugins, lock.Plugins, w.r.say); err != nil {
+	was := *w.r.lock
+	if several := w.r.several; several != nil {
+		was = *several.whole.Records.Lock
+	}
+	if s.onCI, err = ciSections(lockPlugins(was), lockPlugins(lock), w.r.say); err != nil {
 		return fmt.Errorf("switch: %w", err)
 	}
 	data, err := project.WriteLockRecord(lock)
@@ -153,7 +194,7 @@ func (w upgradeWrite) withdrawals(src upgradeSource) (model.Target, bool, error)
 	if !kept.own {
 		return model.Target{}, false, nil
 	}
-	next := kept.held.Read(w.r.l.Pin.Source, w.by.On, release.Releases(src.list), release.StateArchive(src.list))
+	next := kept.held.Read(w.r.moved().Source, w.by.On, release.Releases(src.list), release.StateArchive(src.list))
 	data, write, err := project.StateWrite(kept.file, w.state.data, w.state.exists, next)
 	if err != nil {
 		return model.Target{}, false, projectNotReady(err)
@@ -204,14 +245,25 @@ func (w switchWrite) oneRecord(s *switching) error {
 // not read is refused, and never written.
 func (w switchWrite) nextPin(edits []project.ChangeEdit) (model.Target, error) {
 	pin := w.r.l.Pin
+	if s := w.r.several; s != nil {
+		pin = pinWith(s.whole.Pin, s.at, w.r.moved())
+	}
 	// each line is re-keyed in its own place below
 	pin.Skips, pin.Changes = w.left.Pin.Skips, w.left.Pin.Changes
+	// the order given again, as the one written may name the rulebook left,
+	// which the pin is not read back with
+	if w.answered != nil {
+		pin.Prefer = w.answered.pin.Prefer
+	}
 	data, err := plannedPin(w.r.l.PinPath, w.pinAt.data, pin)
 	if err != nil {
 		return model.Target{}, err
 	}
 	if data, err = project.RekeySkips(data, w.moves.Skips); err == nil {
 		data, err = project.EditChanges(data, edits)
+	}
+	if err == nil {
+		data, err = w.withAnswers(data)
 	}
 	if err == nil {
 		_, err = project.ParsePin(w.r.p.FileNames, w.r.l.PinPath, data)
@@ -233,38 +285,10 @@ func (w switchWrite) nextPin(edits []project.ChangeEdit) (model.Target, error) {
 // the project came from. It names no package: the one before was of the
 // rulebook left.
 func (w switchWrite) nextLock(in project.UpgradeInput, got upgradeGot) (model.LockRecord, error) {
-	next := w.upgradeWrite.nextLock(in, got.to.held)
-	next.Package = ""
-	next.Provenance = &model.LockProvenance{
+	next := w.upgradeWrite.nextLock(in, got.one.held)
+	next.Head().Package = ""
+	next.Head().Provenance = &model.LockProvenance{
 		From: model.LockRelease{Release: w.left.Pin.Rulebook, Version: w.left.Pin.Version},
 		To:   model.LockRelease{Release: in.Rulebook, Version: in.To}, On: w.by.On, Map: w.moves.Map}
-	if w.folders != nil {
-		next.Plugins, next.Written = w.agents.plugins, w.agents.written
-	}
-	next.Plugins = lockedPlugins(w.shipped, next)
-	return next, nil
-}
-
-// said puts into s what the plan and the run say beside the files: the lines a
-// person changes by hand, and the places the target leaves open.
-func (w switchWrite) said(ctx context.Context, got upgradeGot, s *switching) error {
-	r, l := w.r, w.r.l
-	var err error
-	scopes := packageScopes(ctx, r.p, l, r.ask, got.to.book)
-	s.runLines, err = upgradedRunLines(r.p.Tree, got.to, scopes, func(tool string) bool { return w.off[tool] || w.waits[tool] }, r.say)
-	if err != nil {
-		return refusedOver(err, advise(r.maintainer("to mend release "+got.to.pin.version)), "release %s of %s: %v", got.to.pin.version, l.Pin.Rulebook, err)
-	}
-	got.in.From, got.in.To = w.left.Pin.Version+" of "+w.left.Pin.Rulebook, l.Pin.Version+" of "+l.Pin.Rulebook
-	if s.moved, err = w.movedLines(ctx, got, model.ProjectWiring{}); err != nil {
-		return err
-	}
-	opened, err := openedSection(got.from.book, got.to.book, l.Pin, r.say)
-	if err != nil {
-		return fmt.Errorf("switch: %w", err)
-	}
-	if len(opened.Lines) > 0 {
-		s.places = []model.Section{opened}
-	}
-	return nil
+	return w.withPlugins(next), nil
 }

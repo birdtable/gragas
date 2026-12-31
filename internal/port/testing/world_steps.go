@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"io/fs"
 	"path"
 	"path/filepath"
 	"slices"
@@ -44,6 +45,62 @@ func (w *World) KeepCaches(n int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.caches = n
+}
+
+// SeedClaimProgram makes a claim's command of the program name found at path.
+func (w *World) SeedClaimProgram(name, path string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.programs == nil {
+		w.programs = map[string]string{}
+	}
+	w.programs[name] = path
+}
+
+// SeedClaimBinary makes digest the digest of the file of the program name.
+func (w *World) SeedClaimBinary(name, digest string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.binaries == nil {
+		w.binaries = map[string]string{}
+	}
+	w.binaries[name] = digest
+}
+
+// ClaimProgram answers the path SeedClaimProgram gave name.
+func (x stepsPort) ClaimProgram(ctx context.Context, _ model.Root, name string) (model.Found, error) {
+	if err := ctx.Err(); err != nil {
+		return model.Found{}, err
+	}
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	at, ok := x.w.programs[name]
+	if !ok {
+		return model.Found{}, fmt.Errorf("%s is in no folder of the PATH: %w", name, fs.ErrNotExist)
+	}
+	return model.Found{Path: at, Digest: x.w.binaries[name]}, nil
+}
+
+// OnClaimCommand sets what answers every run of a claim's command.
+func (w *World) OnClaimCommand(run func(model.TryCommand) (model.Output, error)) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.tryCommand = run
+}
+
+// TryCommand answers as OnClaimCommand's function does; with none set the
+// run fails.
+func (x stepsPort) TryCommand(ctx context.Context, c model.TryCommand) (model.Output, error) {
+	if err := ctx.Err(); err != nil {
+		return model.Output{}, err
+	}
+	x.w.mu.Lock()
+	run := x.w.tryCommand
+	x.w.mu.Unlock()
+	if run == nil {
+		return model.Output{}, fmt.Errorf("no run of %s was set: %w", c.Name, fs.ErrNotExist)
+	}
+	return run(c)
 }
 
 // SweepCaches removes the folders KeepCaches kept and answers how many.

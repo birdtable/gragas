@@ -20,7 +20,7 @@ func seedsBookQueries(w *porttest.World) {
 		"SELECT matcher_id, tag_id, matcher_kind, pattern, name FROM tag_matchers ORDER BY matcher_id",
 		"SELECT dimension_id, when_missing FROM dimensions ORDER BY dimension_id",
 		"SELECT dimension_id, tag_id FROM tags ORDER BY tag_id",
-		"SELECT other_rulebook FROM rulebook_extends UNION ALL SELECT other_rulebook FROM rulebook_imports ORDER BY 1",
+		"SELECT other_rulebook FROM rulebook_base UNION ALL SELECT other_rulebook FROM rulebook_bases ORDER BY 1",
 	} {
 		seed.Selects[q] = model.StoreRows{}
 	}

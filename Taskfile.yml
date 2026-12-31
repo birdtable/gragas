@@ -1742,11 +1742,16 @@ tasks:
   # Holds ts.lint-config.4. eslint_d keeps a server on this machine alone (127.0.0.1) that ends by itself when no
   # request comes, and it takes over its caller's whole environment. It keeps its port and token in .eslint_d
   # in the installed eslint package until it ends. Two requests at once share one output, so it takes one file.
+  # The server stays warm between calls on Linux and macOS; on Windows it ends with each call.
+  # eslint_d looks for --debug, --stdin and --fix-to-stdout anywhere in its arguments, after a -- too, so a FILE that
+  # begins with - is refused.
   explorer-edit-lint:
     desc: Lint one changed explorer file (FILE, from explorer/) through a warm server, with no type information; it does not replace explorer-lint
     requires:
       vars: [FILE]
     cmds:
+      - cmd: 'case {{shellQuote .FILE}} in -*) echo "explorer-edit-lint: FILE begins with -, so it would be read as an option; write it as ./<name>" >&2; exit 1 ;; esac'
+        timeout: 1m
       - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --program node --env ESLINT_D_MISS=fail --env ESLINT_D_IDLE=15 --env ESLINT_D_PPID= --env ESLINT_D_ROOT= -- node_modules/eslint_d/bin/eslint_d.js --config eslint.edit.config.js --max-warnings 0 {{shellQuote .FILE}}'
         timeout: 1m
 
@@ -2270,7 +2275,7 @@ tasks:
     desc: the explorer's edit lint timed warm, two seconds at most, as the night's extra check on Linux
     cmds:
       - cmd: sh gate/ci-edit-lint.sh {{.TASK_EXE}}
-        timeout: 29m
+        timeout: 2m
 
   # The night's measure (long-runs.yml's go-nightly extra-checks): what the store costs at 20,000 rules, on GitHub's
   # Linux runner, the machine the floors in gate/budgets.yaml name. -v shows every figure in the log.

@@ -21,12 +21,14 @@ func TestMain(m *testing.M) {
 type session struct {
 	kit.Session // every other method is the run's, which this test never reaches
 	to          string
+	rulebook    string
 	left        int
 }
 
 func (s *session) WouldChange(_ context.Context, cmd kit.Cmd) int {
 	if c, ok := cmd.(*cobra.Command); ok {
 		s.to, _ = c.Flags().GetString("to")
+		s.rulebook, _ = c.Flags().GetString("rulebook")
 	}
 	return 7
 }
@@ -37,16 +39,18 @@ func (s *session) Exit(code int) error {
 }
 
 // TestPlanHandsItsReleaseToTheRunAndLeavesWithItsCode: plan reaches the run
-// with the release --to names, none without it, and ends as the run does.
+// with the release --to names and the rulebook --rulebook names, none without them, and ends as the run does.
 // Risk: a release that is named is not the one planned.
 func TestPlanHandsItsReleaseToTheRunAndLeavesWithItsCode(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		args []string
 		to   string
+		book string
 	}{
-		"a release":  {[]string{"--to", "1.2.0"}, "1.2.0"},
-		"no release": {[]string{}, ""},
+		"a release":  {args: []string{"--to", "1.2.0"}, to: "1.2.0"},
+		"no release": {args: []string{}},
+		"a rulebook": {args: []string{"--rulebook", "second"}, book: "second"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -56,8 +60,8 @@ func TestPlanHandsItsReleaseToTheRunAndLeavesWithItsCode(t *testing.T) {
 			if err := cmd.ExecuteContext(t.Context()); err != nil {
 				t.Fatal(err)
 			}
-			if s.to != c.to || s.left != 7 {
-				t.Errorf("asked about %q and left with %d, want %q and 7", s.to, s.left, c.to)
+			if s.to != c.to || s.rulebook != c.book || s.left != 7 {
+				t.Errorf("asked about %q of %q and left with %d, want %q of %q and 7", s.to, s.rulebook, s.left, c.to, c.book)
 			}
 		})
 	}

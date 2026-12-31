@@ -33,7 +33,7 @@ var ErrBadTables = errors.New("the rulebook's tables do not make a book")
 
 // The queries LoadTables asks, each in the order a book is built from it.
 const (
-	rulesQuery     = `SELECT rule_id, statement, strength, status, origin, replaced_by_rule_id, review_by, zero_by FROM rules ORDER BY rule_id`
+	rulesQuery     = `SELECT rule_id, statement, strength, status, origin, replaced_by_rule_id, review_by, zero_by, from_rulebook, level FROM rules ORDER BY rule_id`
 	filesQuery     = `SELECT rule_id, generate_subscripts(files, 1) AS n, unnest(files) AS file FROM rules ORDER BY rule_id, n`
 	reasoningQuery = `SELECT rule_id, definition, decision FROM rule_reasoning ORDER BY rule_id`
 	prosQuery      = `SELECT rule_id, generate_subscripts(pros, 1) AS n, unnest(pros) AS pro FROM rule_reasoning ORDER BY rule_id, n`
@@ -142,7 +142,7 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if err := readReplaces(files, rules); err != nil {
 		return Loaded{}, err
 	}
-	id, err := readIdentity(ctx, rb)
+	id, err := identityOver(ctx, rb, rules.list)
 	if err != nil {
 		return Loaded{}, err
 	}
@@ -164,6 +164,7 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if err != nil {
 		return Loaded{}, err
 	}
+	markTaken(book, checkers)
 	out = Loaded{Dir: dir, Book: book, Checkers: checkers, Findings: owners(join(dir, "tags.jsonl"), book.Rules)}
 	out.Findings = append(out.Findings, placed(join(dir, "tags.jsonl"), book.Rules, book.Vocabulary)...)
 	out.Findings = append(out.Findings, unread(join(dir, "places.jsonl"), book.Vocabulary.Places)...)
@@ -185,11 +186,21 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 // BookFiles are the paths under root of the files of the rulebook folder dir
 // that a load reads, in path order: what a release holds of the book.
 func BookFiles(tree port.Tree, root model.Root, dir string) ([]string, error) {
+	return bookFiles(tree, root, dir, nil)
+}
+
+// ReleaseBookFiles is BookFiles over a release's folder, which may hold the
+// files and folders release names beside the book.
+func ReleaseBookFiles(tree port.Tree, root model.Root, release []string) ([]string, error) {
+	return bookFiles(tree, root, "", release)
+}
+
+func bookFiles(tree port.Tree, root model.Root, dir string, release []string) ([]string, error) {
 	entries, all, _, err := bookEntries(tree, root, dir)
 	if err != nil {
 		return nil, err
 	}
-	if err := listed(dir, all, nil); err != nil {
+	if err := listed(dir, all, release); err != nil {
 		return nil, err
 	}
 	paths := make([]string, len(entries))
@@ -400,8 +411,24 @@ func ask(ctx context.Context, rb port.Rulebook, table, query string, want ...str
 	return rows, nil
 }
 
+// identityOver is the rulebook's identity, held to its rules. One that lists no
+// base it was released over has no rule that says which rulebook it was written
+// in, or how loud a base has it: only such a release writes either.
+func identityOver(ctx context.Context, rb port.Rulebook, rules []model.Rule) (model.RulebookIdentity, error) {
+	id, err := readIdentity(ctx, rb)
+	if err != nil || len(id.Bases) > 0 {
+		return id, err
+	}
+	for _, r := range rules {
+		if r.From != "" || r.Level != "" {
+			return id, fmt.Errorf("%w: the rule %s holds from or level, which a release over a base writes: take them off its line", ErrBadTables, model.Shown(string(r.ID)))
+		}
+	}
+	return id, nil
+}
+
 func readRules(ctx context.Context, rb port.Rulebook) (*ruleIndex, error) {
-	rows, err := ask(ctx, rb, "rules", rulesQuery, "rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id", "review_by", "zero_by")
+	rows, err := ask(ctx, rb, "rules", rulesQuery, "rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id", "review_by", "zero_by", "from_rulebook", "level")
 	if err != nil {
 		return nil, err
 	}
@@ -417,6 +444,7 @@ func readRules(ctx context.Context, rb port.Rulebook) (*ruleIndex, error) {
 		x.list = append(x.list, model.Rule{
 			ID: id, Statement: r[1], Strength: model.Strength(r[2]), Status: model.Status(r[3]),
 			Origin: model.Origin(r[4]), ReplacedBy: model.RuleID(r[5]), ReviewBy: r[6], ZeroBy: r[7],
+			From: r[8], Level: model.Loudness(r[9]),
 		})
 	}
 	return x, nil

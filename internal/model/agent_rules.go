@@ -29,7 +29,10 @@ type ReviewRule struct {
 	// ToolChecked says a tool holds the rule too, so that only its question is
 	// the reviewer's.
 	ToolChecked bool
-	Questions   []ReviewQuestion
+	// Words is the project's own sentence for the rule, on one line, "" where
+	// it has none.
+	Words     string
+	Questions []ReviewQuestion
 	// Pair is the example pair of the first question, nil where its files were
 	// not read.
 	Pair *RulePair

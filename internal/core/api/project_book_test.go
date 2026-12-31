@@ -16,7 +16,6 @@ import (
 // parentless is the fixture bundle without its parent and imports, which a
 // status of the release would have to fetch.
 func parentless(d *model.Book) {
-	d.Identity.Extends = nil
 	for i := range d.Rules {
 		if d.Rules[i].Origin == model.Imported {
 			d.Rules[i].Origin = model.Authored

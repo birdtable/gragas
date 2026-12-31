@@ -46,10 +46,10 @@ func TestAHarnessPlanSaysCIsLineWhereTheRowsChange(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			lock := model.LockRecord{Plugins: c.in}
+			lock := model.LockRecord{Rulebooks: []model.LockRulebook{{Plugins: c.in}}}
 			if c.out != nil {
-				lock.Plugins = c.was
-				lock.Plugins, _ = rowsLeft(lock, c.out, c.files)
+				lock.Head().Plugins = c.was
+				lock.Head().Plugins, _ = rowsLeft(lock, c.out, c.files)
 			}
 			got, err := harnessOnCI(c.was, lock, c.files, asIs)
 			if err != nil {

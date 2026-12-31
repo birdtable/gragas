@@ -30,60 +30,51 @@ func saysHidden(said string) bool {
 	return strings.Contains(said, "kumquat") || strings.Contains(said, "parsnip")
 }
 
-// TestAnAddressNotShownStopsEveryReadOfThePins: a rulebook whose parent or
-// import is named by an address with a user or a password in it is not
-// released, and its parent is not fetched; validate names the table, its row,
-// the column and what to write. None of the four says a part of the address, in what
+// TestAnAddressNotShownStopsEveryReadOfThePins: a rulebook whose base is named by an address with a user or a password in it is not
+// released, and its base is not fetched; validate stops too, and names the
+// file, the key and what to write. None of the four says a part of the address, in what
 // they answer or in the error. Planted failure: the address judged by its
 // first slash alone, or not at all.
 func TestAnAddressNotShownStopsEveryReadOfThePins(t *testing.T) {
 	t.Parallel()
 	for spelt, source := range hiddenAddresses() {
-		for field, was := range map[string][2]string{
-			"extends.source":      {"source", "https://example.com/fixture-parent.git"},
-			"extends.rulebook":    {"other_rulebook", "fixture-parent"},
-			"imports[0].source":   {"source", "https://example.org/fixture-other.git"},
-			"imports[0].rulebook": {"other_rulebook", "fixture-other"},
-		} {
+		for _, field := range []string{"source", "name"} {
 			t.Run(field+"/"+spelt, func(t *testing.T) {
 				t.Parallel()
 				w, ask := ownerWorld(t, "package wrap\n")
 				files := chainBook(t, "1.3.0")
-				member := fmt.Sprintf("%q: %q", was[0], was[1])
-				if !strings.Contains(files[format.RulebookFile], member) {
-					t.Fatalf("the fixture's %s no longer holds %q", format.RulebookFile, member)
+				var identity map[string]any
+				if err := json.Unmarshal([]byte(files[format.RulebookFile]), &identity); err != nil {
+					t.Fatal(err)
 				}
-				spelled, err := json.Marshal(source)
+				base := map[string]string{"name": "fixture-parent", "version": "0.9.0", "source": "https://example.com/fixture-parent.git", "fingerprint": standInHash(t)}
+				base[field] = source
+				identity["base"] = base
+				delete(identity, "extends")
+				delete(identity, "imports")
+				rewritten, err := json.Marshal(identity)
 				if err != nil {
 					t.Fatal(err)
 				}
-				files[format.RulebookFile] = strings.Replace(files[format.RulebookFile], member, fmt.Sprintf("%q: %s", was[0], spelled), 1)
+				files[format.RulebookFile] = string(rewritten)
 				w.Seed(string(ask.Root), files)
 				w.Seed(releasesCache, nil)
 				p, rs := w.Ports(), parentReleases(w)
 
-				rep, err := coreapi.LoadBookReleased(t.Context(), p, ask.Root, "", rs)
-				if err != nil {
-					t.Fatalf("LoadBookReleased: %v", err)
-				}
-				table, _, _ := strings.Cut(field, ".")
-				wants := fmt.Sprintf("rulebook_%s row 1: %s holds ", strings.TrimSuffix(table, "[0]"), was[0])
-				var named bool
-				for _, f := range rep.Findings {
-					named = named || strings.Contains(f.Msg, wants) && strings.HasSuffix(f.Msg, model.SourceMend)
-				}
-				if !named {
-					t.Errorf("validate finds %+v; want %s named with what to write", rep.Findings, field)
+				rep, validated := coreapi.ValidateReleased(t.Context(), p, ask.Root, "", rs)
+				wants := fmt.Sprintf("rulebook.json: base.%s holds ", field)
+				if validated == nil || !strings.Contains(validated.Error(), wants) || !strings.HasSuffix(validated.Error(), model.SourceMend) {
+					t.Errorf("validate ends %v; want %q named with what to write", validated, field)
 				}
 				plan, released := coreapi.PlanRelease(t.Context(), p, ask)
-				held, planned := coreapi.FetchParentPlan(t.Context(), p, ask.Root, rs, coreapi.FetchAsk{})
-				got, fetched := coreapi.FetchParent(t.Context(), p, ask.Root, rs, coreapi.FetchAsk{})
-				for name, err := range map[string]error{"release": released, "fetch's plan": planned, "fetch": fetched} {
+				held, planned := coreapi.FetchBasePlan(t.Context(), p, ask.Root, rs, coreapi.FetchAsk{})
+				got, fetched := coreapi.FetchBase(t.Context(), p, ask.Root, rs, coreapi.FetchAsk{})
+				for name, err := range map[string]error{"validate": validated, "release": released, "fetch's plan": planned, "fetch": fetched} {
 					if err == nil || saysHidden(err.Error()) {
 						t.Errorf("%s ends %v; want it stopped, with no part of the address", name, err)
 					}
 				}
-				said, err := json.Marshal([]any{rep.Findings, rep.Notices, rep.Book.Identity, plan.Files, held, got})
+				said, err := json.Marshal([]any{rep.Findings, rep.Notices, plan.Files, held, got})
 				if err != nil || saysHidden(string(said)) {
 					t.Errorf("an answer holds a part of the address, or does not write: %v", err)
 				}
@@ -102,7 +93,7 @@ func TestCheckSaysNoPartOfAnAddressNotShownAtEitherSide(t *testing.T) {
 	t.Parallel()
 	with := func(source string) map[string]string {
 		return checkFiles("", func(b *model.Book) {
-			b.Identity.Imports = []model.Import{{Rulebook: "other", Version: "1.0.0", Parts: []string{"ui"}, Source: source}}
+			b.Identity.Base = &model.Base{Name: "other", Version: "1.0.0", Source: source}
 		})
 	}
 	const plain = "ssh://git@host.example/r"
@@ -121,7 +112,7 @@ func TestCheckSaysNoPartOfAnAddressNotShownAtEitherSide(t *testing.T) {
 				out, ref := check(t, w, root, "origin/main")
 				var named bool
 				for _, f := range out.Validation.Findings {
-					named = named || strings.Contains(f.Msg, "rulebook_imports row 1: source holds ") && strings.HasSuffix(f.Msg, model.SourceMend)
+					named = named || strings.Contains(f.Msg, "rulebook_base row 1: source holds ") && strings.HasSuffix(f.Msg, model.SourceMend)
 				}
 				if ref != nil || !out.Validation.Refused || !named || len(out.Gate) != 0 {
 					t.Errorf("check gives %+v, gate %+v, refused %v; want the rulebook refused with the source named, and nothing gated", out.Validation, out.Gate, ref)
@@ -154,5 +145,48 @@ func TestCheckSaysNoPartOfAnAddressNotShownAtEitherSide(t *testing.T) {
 				t.Errorf("check ends %v; want HEAD's rulebook not read, with no part of the address", err)
 			}
 		})
+	}
+}
+
+// TestARuleMapWithAnAddressNotShownStopsValidateAndRelease: a rule map whose
+// source or toward is an address with a user or a password in it is a finding
+// that names the file and the key, and stops a release. Neither says a part of
+// the address. Planted failure: a map read with its address unjudged.
+func TestARuleMapWithAnAddressNotShownStopsValidateAndRelease(t *testing.T) {
+	t.Parallel()
+	for spelt, address := range hiddenAddresses() {
+		for _, field := range []string{"source", "toward"} {
+			t.Run(field+"/"+spelt, func(t *testing.T) {
+				t.Parallel()
+				rows := map[string]any{"format": model.FormatVersion, "rulebook": "n", "toward": "other", "source": "https://example.com/other.git", "rows": []any{}}
+				rows[field] = address
+				written, err := json.Marshal(rows)
+				if err != nil {
+					t.Fatal(err)
+				}
+				w, ask := ownerWorldOf(t, "package wrap\n", map[string]string{"rulemap/other.json": string(written)})
+				p := w.Ports()
+
+				rep, err := coreapi.ValidateReleased(t.Context(), p, ask.Root, "", parentReleases(w))
+				if err != nil {
+					t.Fatalf("ValidateReleased: %v", err)
+				}
+				var named bool
+				for _, f := range rep.Findings {
+					named = named || f.File == "rulemap/other.json" && strings.HasPrefix(f.Msg, field+" holds ") && strings.HasSuffix(f.Msg, model.SourceMend)
+				}
+				if !named {
+					t.Errorf("validate finds %+v; want %s named with what to write", rep.Findings, field)
+				}
+				plan, released := coreapi.PlanRelease(t.Context(), p, ask)
+				if released == nil && len(plan.Refused) == 0 {
+					t.Errorf("release plans %+v; want it stopped", plan.Files)
+				}
+				said, err := json.Marshal([]any{rep.Findings, rep.Notices, plan.Files, plan.Bundle.RuleMaps})
+				if err != nil || saysHidden(string(said)) || released != nil && saysHidden(released.Error()) {
+					t.Errorf("an answer holds a part of the address, or does not write: %v, %v", err, released)
+				}
+			})
+		}
 	}
 }

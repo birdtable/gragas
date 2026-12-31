@@ -1,7 +1,7 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v3/document-holds.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
-import { Contract, Date, DigestOrEmpty, Id, Path, Text, TextOrEmpty } from "./common.gen.js";
+import { Contract, Date, DigestOrEmpty, Path, ProjectRule, Text, TextOrEmpty } from "./common.gen.js";
 
 export const HoldsDocumentPin = z.strictObject({
   rulebook: Text,
@@ -22,7 +22,7 @@ export const HoldsDocumentHoldsReaderBy = z.strictObject({
 export type HoldsDocumentHoldsReaderBy = z.infer<typeof HoldsDocumentHoldsReaderBy>;
 
 export const HoldsDocumentHoldsOpen = z.strictObject({
-  rule: Id,
+  rule: ProjectRule,
   why: Text,
 });
 export type HoldsDocumentHoldsOpen = z.infer<typeof HoldsDocumentHoldsOpen>;
@@ -64,7 +64,7 @@ export const HoldsDocumentPlaces = z.strictObject({
 export type HoldsDocumentPlaces = z.infer<typeof HoldsDocumentPlaces>;
 
 export const HoldsDocumentSuppressed = z.strictObject({
-  rule: Id,
+  rule: ProjectRule,
   count: z.number().int().min(1),
   uncited: z.number().int().min(0),
 });
@@ -81,13 +81,13 @@ export const HoldsDocumentUnjudged = z.strictObject({
 export type HoldsDocumentUnjudged = z.infer<typeof HoldsDocumentUnjudged>;
 
 export const HoldsDocumentLeftOut = z.strictObject({
-  rule: Id,
+  rule: ProjectRule,
   path: Text,
 });
 export type HoldsDocumentLeftOut = z.infer<typeof HoldsDocumentLeftOut>;
 
 export const HoldsDocumentWaivers = z.strictObject({
-  rule: Id,
+  rule: ProjectRule,
   path: TextOrEmpty,
   until: Date,
 });

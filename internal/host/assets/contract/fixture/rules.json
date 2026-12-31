@@ -14,6 +14,15 @@
           "path": ".",
           "reason": "moved in the next release",
           "until": "2027-03-01"
+        },
+        {
+          "approved_by": "",
+          "kind": "changed",
+          "owner": "",
+          "path": ".",
+          "reason": "the team says it its own way",
+          "until": "",
+          "value": "sentence to Keep it."
         }
       ],
       "from": "example-go",

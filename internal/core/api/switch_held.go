@@ -4,6 +4,7 @@ package coreapi
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -34,6 +35,28 @@ func heldAs(name string, pin pinned) error {
 	return &switchStop{word: model.Refused,
 		msg:   fmt.Sprintf("the %s read for %s %s is the rulebook %s", pin.role, pin.rulebook, pin.version, name),
 		wayOn: advise(holdHint(pin))}
+}
+
+// leftEntry is the place in the pin of the rulebook the switch leaves. The
+// target is none that another entry lists.
+func leftEntry(l project.Loaded, sa SwitchAsk, said sayer) (int, error) {
+	entries := l.Pin.Entries()
+	listed := func(name string) int {
+		return slices.IndexFunc(entries, func(e model.PinEntry) bool { return e.Rulebook == name })
+	}
+	name := sa.Left
+	// another run that switched it first leaves the target listed in its place
+	if len(entries) > 1 && name != "" && listed(name) < 0 && listed(sa.Rulebook) >= 0 {
+		name = sa.Rulebook
+	}
+	at, err := movingEntry(l, name, said)
+	if err != nil {
+		return 0, err
+	}
+	if i := listed(sa.Rulebook); i >= 0 && i != at {
+		return 0, refusedUpgrade(toType(statusLine), "%s lists the rulebook %s already: a switch moves to one that it does not list", l.PinPath, ShownWord(sa.Rulebook))
+	}
+	return at, nil
 }
 
 // switchable is nil when the project l can be switched to the release sa

@@ -28,11 +28,11 @@ const lockLine = 8 << 20
 
 // LockFormat is the one form of the lock this gragas reads and writes. No
 // reader of another is kept.
-const LockFormat = 4
+const LockFormat = 5
 
 // LockAnew is what to do about a lock this gragas does not read, in words: init
 // over a pin with no lock makes one, and over a lock that is there makes none.
-const LockAnew = "set the project up anew: take " + LockPath + " away and run gragas init, which makes it from the release the pin names"
+const LockAnew = "set the project up anew: take " + LockPath + " away and run gragas init, which makes it from the release the pin names; where its written list names files, note each plugin named there first, and then run gragas init --agents with it too"
 
 // otherForm is what is wrong with a lock of another format, before the way out.
 const otherForm = "the lock is of format %d, and this gragas reads format %d alone"
@@ -137,10 +137,14 @@ func normalLock(l model.LockRecord) model.LockRecord {
 	}
 	l.Written = append(make([]model.WrittenFile, 0, len(l.Written)), l.Written...)
 	slices.SortFunc(l.Written, func(a, b model.WrittenFile) int { return strings.Compare(a.Path, b.Path) })
-	l.Files = sortedFiles(l.Files)
+	l.Rulebooks = append([]model.LockRulebook{}, l.Rulebooks...)
+	for i := range l.Rulebooks {
+		r := &l.Rulebooks[i]
+		r.Files = sortedFiles(r.Files)
+		r.Plugins = append([]model.LockPlugin{}, r.Plugins...)
+		slices.SortFunc(r.Plugins, func(a, b model.LockPlugin) int { return strings.Compare(a.Name, b.Name) })
+	}
 	l.Tools = sortedFiles(l.Tools)
-	l.Plugins = append([]model.LockPlugin{}, l.Plugins...)
-	slices.SortFunc(l.Plugins, func(a, b model.LockPlugin) int { return strings.Compare(a.Name, b.Name) })
 	l.Waits = slices.Clone(l.Waits)
 	slices.SortFunc(l.Waits, compareWaits)
 	l.Asked = slices.Clone(l.Asked)
@@ -156,15 +160,15 @@ func compareWaits(a, b model.LockWait) int {
 
 // compareAsked orders the open questions: by tool, key and was.
 func compareAsked(a, b model.LockAsked) int {
-	return cmp.Or(cmp.Compare(a.Tool, b.Tool), cmp.Compare(a.Key, b.Key), cmp.Compare(a.Was, b.Was))
+	return cmp.Or(cmp.Compare(a.Tool, b.Tool), cmp.Compare(a.Key, b.Key), cmp.Compare(a.Rule, b.Rule), cmp.Compare(a.Was, b.Was))
 }
 
 // askedFault is what is wrong with the rows of the open questions, or no fault.
 func askedFault(asked []model.LockAsked) fault {
 	for i, a := range asked {
 		switch {
-		case a.Tool == "" || a.Key == "" || a.Was == "":
-			return faultf("asked: a row names its tool, key and was")
+		case a.Was == "" || (a.Rule == "") == (a.Tool == "" || a.Key == "") || a.Rule != "" && a.Tool+a.Key != "":
+			return faultf("asked: a row names its was, and its rule or its tool and key")
 		case i > 0 && compareAsked(asked[i-1], a) >= 0:
 			return faultf("asked: %s is not after %s: write each row once, in order", plainWord(a.Key), plainWord(asked[i-1].Key))
 		}
@@ -220,50 +224,25 @@ func lockFault(l model.LockRecord) fault {
 		return faultf("format is missing: this gragas reads a lock of format %d alone", LockFormat)
 	case l.Format != LockFormat:
 		return formatFault(l.Format)
-	case l.Release == "":
-		return faultf("release is empty: name the rulebook the lock holds")
-	case !lockVersion.MatchString(l.Version):
-		return faultf("version %q is not a semantic version written whole with no v", plainWord(l.Version))
-	case l.Commit != "" && !isCommit(l.Commit):
-		return faultf("commit %q is not a commit in full: 40 or 64 lower-case hex digits, or empty for a release read from a folder", plainWord(l.Commit))
-	case l.Fingerprint == "":
-		return faultf("fingerprint is empty")
-	case l.Package != "" && !isPackagePlace(l.Package):
-		return faultf("package %q is not a plain slash path below the project, with no step .git or .gragas and none that ends in a dot or a space: name the folder the package is installed in, or write \"\" for none", plainWord(l.Package))
-	case unset(l.Files) || unset(l.Tools) || unset(l.Plugins) || unset(l.Written):
-		return faultf("files, tools, plugins and written are each a list, empty as []")
+	case len(l.Rulebooks) == 0:
+		return faultf("rulebooks holds no release")
+	case unset(l.Tools) || unset(l.Written):
+		return faultf("tools and written are each a list, empty as []")
 	}
-	for _, set := range []struct {
-		name string
-		in   []model.LockFile
-	}{{"files", l.Files}, {"tools", l.Tools}} {
-		for i, f := range set.in {
-			switch {
-			case !validLockPath(f.Path):
-				return faultf("%s: %q is not a slash path inside the project", set.name, plainWord(f.Path))
-			case !isLockDigest(f.Digest):
-				return faultf("%s: %s has the digest %q, which is not %s and 64 lower-case hex digits", set.name, plainWord(f.Path), plainWord(f.Digest), digest.Prefix)
-			case i > 0 && set.in[i-1].Path >= f.Path:
-				return faultf("%s: %s is not after %s: write each path once, in byte order", set.name, plainWord(f.Path), plainWord(set.in[i-1].Path))
-			}
+	named := map[string]bool{}
+	for _, r := range l.Rulebooks {
+		if f := rulebookFault(r); f.format != "" {
+			return f
 		}
-	}
-	for i, p := range l.Plugins {
-		switch {
-		case p.Name == "":
-			return faultf("plugins: a plugin has no name")
-		case !lockVersion.MatchString(p.Version):
-			return faultf("plugins: %s has the version %q, which is not a semantic version written whole with no v", plainWord(p.Name), plainWord(p.Version))
-		case !isLockDigest(p.Digest):
-			return faultf("plugins: %s has the digest %q, which is not %s and 64 lower-case hex digits", plainWord(p.Name), plainWord(p.Digest), digest.Prefix)
-		case i > 0 && l.Plugins[i-1].Name >= p.Name:
-			return faultf("plugins: %s is not after %s: write each name once, in byte order", plainWord(p.Name), plainWord(l.Plugins[i-1].Name))
+		if named[r.Release] {
+			return faultf("rulebooks holds two releases of %s", plainWord(r.Release))
 		}
+		named[r.Release] = true
 	}
-	if f := gragasFault(l.Gragas); f.format != "" {
+	if f := filesFault("tools", l.Tools); f.format != "" {
 		return f
 	}
-	if f := provenanceFault(l); f.format != "" {
+	if f := gragasFault(l.Gragas); f.format != "" {
 		return f
 	}
 	if f := waitsFault(l.Waits); f.format != "" {
@@ -273,6 +252,55 @@ func lockFault(l model.LockRecord) fault {
 		return f
 	}
 	return writtenFault(l)
+}
+
+// rulebookFault is what is wrong with one release of a lock, or no fault.
+func rulebookFault(r model.LockRulebook) fault {
+	switch {
+	case r.Release == "":
+		return faultf("release is empty: name the rulebook the lock holds")
+	case !lockVersion.MatchString(r.Version):
+		return faultf("version %q is not a semantic version written whole with no v", plainWord(r.Version))
+	case r.Commit != "" && !isCommit(r.Commit):
+		return faultf("commit %q is not a commit in full: 40 or 64 lower-case hex digits, or empty for a release read from a folder", plainWord(r.Commit))
+	case r.Fingerprint == "":
+		return faultf("fingerprint is empty")
+	case r.Package != "" && !isPackagePlace(r.Package):
+		return faultf("package %q is not a plain slash path below the project, with no step .git or .gragas and none that ends in a dot or a space: name the folder the package is installed in, or write \"\" for none", plainWord(r.Package))
+	case unset(r.Files) || unset(r.Plugins):
+		return faultf("files and plugins are each a list, empty as []")
+	}
+	if f := filesFault("files", r.Files); f.format != "" {
+		return f
+	}
+	for i, p := range r.Plugins {
+		switch {
+		case p.Name == "":
+			return faultf("plugins: a plugin has no name")
+		case !lockVersion.MatchString(p.Version):
+			return faultf("plugins: %s has the version %q, which is not a semantic version written whole with no v", plainWord(p.Name), plainWord(p.Version))
+		case !isLockDigest(p.Digest):
+			return faultf("plugins: %s has the digest %q, which is not %s and 64 lower-case hex digits", plainWord(p.Name), plainWord(p.Digest), digest.Prefix)
+		case i > 0 && r.Plugins[i-1].Name >= p.Name:
+			return faultf("plugins: %s is not after %s: write each name once, in byte order", plainWord(p.Name), plainWord(r.Plugins[i-1].Name))
+		}
+	}
+	return provenanceFault(r)
+}
+
+// filesFault is what is wrong with the list of files called name, or no fault.
+func filesFault(name string, in []model.LockFile) fault {
+	for i, f := range in {
+		switch {
+		case !validLockPath(f.Path):
+			return faultf("%s: %q is not a slash path inside the project", name, plainWord(f.Path))
+		case !isLockDigest(f.Digest):
+			return faultf("%s: %s has the digest %q, which is not %s and 64 lower-case hex digits", name, plainWord(f.Path), plainWord(f.Digest), digest.Prefix)
+		case i > 0 && in[i-1].Path >= f.Path:
+			return faultf("%s: %s is not after %s: write each path once, in byte order", name, plainWord(f.Path), plainWord(in[i-1].Path))
+		}
+	}
+	return fault{}
 }
 
 var gragasVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
@@ -333,7 +361,7 @@ func writtenFault(l model.LockRecord) fault {
 			return faultf("written: %s is no file a harness writes, which ends in .md or .mdc and has no device's name: take the row out", plainWord(w.Path))
 		case !isLockDigest(string(w.Digest)):
 			return faultf("written: %s has the digest %q, which is not %s and 64 lower-case hex digits", plainWord(w.Path), plainWord(w.Digest), digest.Prefix)
-		case !slices.ContainsFunc(l.Plugins, func(p model.LockPlugin) bool { return p.Name == w.Plugin }):
+		case !slices.ContainsFunc(l.First().Plugins, func(p model.LockPlugin) bool { return p.Name == w.Plugin }):
 			return faultf("written: %s names the plugin %q, which is none of plugins", plainWord(w.Path), plainWord(w.Plugin))
 		case i > 0 && l.Written[i-1].Path >= w.Path:
 			return faultf("written: %s is not after %s: write each path once, in byte order", plainWord(w.Path), plainWord(l.Written[i-1].Path))
@@ -395,20 +423,21 @@ func LockRows(l model.LockRecord) (map[string][]byte, error) {
 	if f := lockFault(l); f.format != "" {
 		return nil, fmt.Errorf("the lock has no rows: %s", f)
 	}
+	r := l.First()
 	var commit any
-	if l.Commit != "" {
-		commit = l.Commit
+	if r.Commit != "" {
+		commit = r.Commit
 	}
 	rows := map[string][]any{
-		"lock": {map[string]any{"only_row": 1, "format": l.Format, "release": l.Release, "version": l.Version, "fingerprint": l.Fingerprint, "commit": commit}},
+		"lock": {map[string]any{"only_row": 1, "format": l.Format, "release": r.Release, "version": r.Version, "fingerprint": r.Fingerprint, "commit": commit}},
 	}
-	for _, f := range l.Files {
+	for _, f := range r.Files {
 		rows["lock_files"] = append(rows["lock_files"], map[string]any{"path": f.Path, "digest": f.Digest})
 	}
 	for _, f := range l.Tools {
 		rows["lock_tools"] = append(rows["lock_tools"], map[string]any{"path": f.Path, "digest": f.Digest})
 	}
-	for _, p := range l.Plugins {
+	for _, p := range r.Plugins {
 		rows["lock_plugins"] = append(rows["lock_plugins"], map[string]any{"name": p.Name, "version": p.Version, "digest": p.Digest})
 	}
 	out := map[string][]byte{}

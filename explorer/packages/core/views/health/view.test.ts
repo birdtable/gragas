@@ -7,7 +7,12 @@ import { HealthNumbersReason } from "@gragas/contract";
 import { describe, expect, it } from "vitest";
 import { rowsOf } from "../../test/rows.ts";
 import { createSay } from "../../messages/index.ts";
-import { healthNames, healthView, reasonKeys } from "./model/selectors.ts";
+import {
+  healthNames,
+  healthView,
+  healthViews,
+  reasonKeys,
+} from "./model/selectors.ts";
 
 const page = rowsOf();
 const view = healthView(page);
@@ -26,12 +31,8 @@ describe("the fixture overlay", () => {
     );
   });
 
-  it("labels two sets, the second a dash that cites the contract gap", () => {
-    expect(view.sets.map((s) => s.role)).toEqual(["own", "resolved"]);
-    expect(view.sets[1]?.tiles).toEqual({
-      kind: "dash",
-      reason: "absent.contract-gap",
-    });
+  it("has one set, over all the rules the release holds", () => {
+    expect(view.sets.map((s) => s.role)).toEqual(["own"]);
   });
 
   it("states the proof pass rate with how many ran and how many did not", () => {
@@ -133,5 +134,39 @@ describe("the release's own words", () => {
       .flatMap((s) => (s.tiles.kind === "value" ? s.tiles.value : []))
       .flatMap((t) => (t.value.kind === "value" ? [t.value.value] : []));
     expect(shown.filter((v) => !held.has(v))).toEqual([]);
+  });
+});
+
+describe("healthViews", () => {
+  it("gives each rulebook of several its own numbers", () => {
+    const books = ["first", "second"];
+    const views = healthViews({
+      ...page,
+      rows: {
+        ...page.rows,
+        releases: books.map((rulebook) => ({ rulebook, version: "1.0.0" })),
+      },
+      documents: {
+        ...page.documents,
+        health: books.map((rulebook, value) => ({
+          rulebook,
+          name: "rules-held",
+          value,
+          reason: "",
+        })),
+      },
+    });
+    const held = views.map(({ rulebook, view }) => {
+      const tiles = view.sets[0]?.tiles;
+      const tile =
+        tiles?.kind === "value"
+          ? tiles.value.find((t) => t.name === "rules-held")
+          : undefined;
+      return [rulebook, tile?.value];
+    });
+    expect(held).toEqual([
+      ["first", { kind: "value", value: 0 }],
+      ["second", { kind: "value", value: 1 }],
+    ]);
   });
 });

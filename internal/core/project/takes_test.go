@@ -87,6 +87,7 @@ func TestThePinSaysWhatItTakes(t *testing.T) {
 		"an unknown member":   {`[{"subject":"security","until":"2027-01-01"}]`, `[]`, "until"},
 		"a tie":               {`[{"subject":"security"},{"subject":"security"}]`, `[]`, "which of two lines of take holds"},
 		"a tie in one folder": {`[{"rule":"go.errors.1","in":["a","b"]},{"rule":"go.errors.1","in":["b"]}]`, `[]`, "which of two lines of take holds"},
+		"a rulebook named":    {`[{"rule":"acme:go.errors.1"}]`, `[]`, "of its own rulebook"},
 		"a skip of two":       {`[{"subject":"security"}]`, `[{"subject":"style","rule":"go.errors.1"}]`, "one of rule, subject and tag"},
 	} {
 		_, err := project.ParsePin(pinNames(t), "pin.json", []byte(pin(c.take, c.skip)))

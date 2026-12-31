@@ -91,6 +91,10 @@ func (w weakerLines) comparing() *placedCheck {
 	// for a rule it is not handed, and a covered line would go unsaid
 	bare := w.l
 	bare.Pin.Skips = nil
+	// a value kept in this run is the pin's from here on
+	if w.own.keep != nil {
+		bare.Pin.Changes = slices.Concat(bare.Pin.Changes, w.own.keep.changed)
+	}
 	var ask ProjectAsk
 	if w.run != nil {
 		ask = *w.run
@@ -105,7 +109,9 @@ func (w weakerLines) comparing() *placedCheck {
 	}
 	// a config that is not read makes a row of check's, which the plan takes its
 	// reason from: check's rules count for nothing here
-	return &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in, modules: w.own.modules,
+	// a rule that waits is compared as the lock holds it, as it is built
+	waits := refilled(w.l.Records.Lock.WaitRows(), w.got.book, w.l.Pin.Places)
+	return &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in, modules: w.own.modules, in: projectBooked{waits: waits},
 		rulesOf: func(string) (int, []model.RuleID) { return 0, nil }}
 }
 
@@ -150,7 +156,7 @@ func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) (wea
 				// it is among the lines the plan keeps
 			default:
 				weaker = append(weaker, row)
-				w.leaveOpen(at, line, row)
+				w.leaveOpen(at, tool, line, row)
 			}
 		}
 	}
@@ -168,9 +174,10 @@ func lineAsked(line plugin.CompareLine, folder string) project.WeakLine {
 	return at
 }
 
-// skips are the pin's lines of skip, each rule by its id.
+// skips are the lines of skip of the pin and of the packages' pins, each rule
+// by its id, and a lifted one with the folders of its lifts.
 func (w weakerLines) skips() []model.Skip {
-	return project.SkipsByRuleID(w.l.Pin.Skips, w.got.book.Rules)
+	return project.LineSkips(project.TakeOf(w.l.Pin, w.got.book.Rules), w.l.Pin.Skips, w.got.book.Rules)
 }
 
 // standing is whether the pin's skips cover line, and to which day.
@@ -190,16 +197,17 @@ func (w weakerLines) answered(line project.WeakLine) bool {
 
 // leaveOpen has at, the line said as row, open to ask. The rules one line of
 // a file is behind are asked about together.
-func (w weakerLines) leaveOpen(at project.WeakLine, line plugin.CompareLine, row project.Said) {
+func (w weakerLines) leaveOpen(at project.WeakLine, tool string, line plugin.CompareLine, row project.Said) {
 	open := at.Open(slices.Concat(w.skips(), w.own.keep.added), w.own.keep.today)
 	if len(open) == 0 {
 		return
 	}
 	say := w.own.say
-	ask := OpenLine{Row: row(say), File: saidBy("/", line.File, say), Pin: saidBy("/", w.own.keep.pin, say), file: line.File, line: at, standing: w.skips()}
+	ask := OpenLine{Row: row(say), File: saidBy("/", line.File, say), Pin: saidBy("/", w.own.keep.pin, say), file: line.File, line: at, standing: w.skips(), asking: project.AskingOf(w.l.Pin, w.got.book)}
 	if line.Line > 0 {
 		ask.Span = lineSpan(line)
 	}
+	ask.value = w.valueOf(at, tool, line)
 	for _, rule := range open {
 		ask.Rules = append(ask.Rules, say(string(rule)))
 	}
@@ -216,6 +224,10 @@ func (w weakerLines) leaveOpen(at project.WeakLine, line plugin.CompareLine, row
 		return
 	}
 	into := &w.own.keep.open[same]
+	// one line of change keeps one setting's value: rows that differ keep none
+	if into.value != nil && (ask.value == nil || !sameSetting(into.value, ask.value)) {
+		into.value = nil
+	}
 	into.line.Rules = withNew(into.line.Rules, at.Rules)
 	// from the true rules: two that are shown alike are two rules
 	into.Rules = nil

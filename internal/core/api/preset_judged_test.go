@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -180,22 +181,23 @@ func TestADecisionLetsNoTrialRuleTakeAnActiveChecksPlace(t *testing.T) {
 	}
 }
 
-// TestThePresetHoldsTheTighterBindingOfTheImporter: a binding of the book's
-// own that tightens an imported rule's is the one the preset holds, and check
-// is green on it. Risk: a green check over a preset that still holds the
-// looser statement the importer tightened.
-func TestThePresetHoldsTheTighterBindingOfTheImporter(t *testing.T) {
+// TestAnImportersTighteningIsRefused: a rulebook tightens no rule, whatever
+// its origin, so no preset is written from one that does and check says why.
+// Risk: a preset built of a rulebook's tightening, or one refused with nothing
+// that names it. Which binding wins where a project's own rule tightens is
+// held in core/link.
+func TestAnImportersTighteningIsRefused(t *testing.T) {
 	t.Parallel()
 	rules := judgedRules(judgedBound("go.errors.1", "active", func(r *model.Rule) { r.Origin = model.Imported }, judgedKey("source", "warning")),
 		judgedBound("go.errors.2", "active", nil, judgedKey("source", "error", func(b *model.Binding) { b.Tightens = "go.errors.1" })))
-	got, out := judgedShipped(t, rules, func(b *model.Book) {
-		b.Identity.Imports = []model.Import{{Rulebook: "shared-go", Version: "2.0.0", Parts: []string{"go"}}}
-	}, plugin.TargetSource)
-	if len(out.Gate) != 0 {
-		t.Errorf("check found %+v, want none: the tighter binding wins", out.Gate)
+	w, root, got := judgedWorld(t, rules, func(*model.Book) {}, plugin.TargetSource)
+	if _, refused, err := coreapi.Preset(t.Context(), w.Ports(), changeAsk(root, "gragas preset")); refused == nil && err == nil || len(*got) != 0 {
+		t.Errorf("preset: refused %v, err %v, built %q; want it refused with nothing built", refused, err, judgedEntries(*got))
 	}
-	if es := judgedEntries(got); !slices.Equal(es, []string{"go.errors.2 source error"}) {
-		t.Errorf("the preset holds %q, want the importer's tighter statement alone", es)
+	w.SeedRepo(root, checkRepo(presetBookFiles(rules, func(*model.Book) {}), nil))
+	out, refused := check(t, w, root, "origin/main")
+	if found := out.Validation.Findings; refused != nil || len(found) != 1 || !strings.Contains(found[0].Msg, "a rulebook tightens no rule") {
+		t.Errorf("check found %+v, refused %v; want the one tightening refused", found, refused)
 	}
 }
 

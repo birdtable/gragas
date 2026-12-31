@@ -24,6 +24,10 @@ type releaseAt struct {
 	tree port.Tree
 	root model.Root
 	held *release.Fetched
+	// named is the release whose package is the one installed, where held is a
+	// join of several, which lists no manifest: the first's, which the tools
+	// read and run. nil where held says it.
+	named *release.Fetched
 }
 
 // atRelease is the folder root, read as got holds it when the run read got.
@@ -31,6 +35,9 @@ func atRelease(tree port.Tree, root model.Root, got *pinnedRelease) releaseAt {
 	r := releaseAt{tree: tree, root: root}
 	if got != nil {
 		r.held = &got.held
+		if got.entries != nil {
+			r.named = &got.entries[0].held
+		}
 	}
 	return r
 }
@@ -55,6 +62,9 @@ func (r releaseAt) read(at string) ([]byte, error) {
 // packageName is plugins.PackageName of the release, its manifest read as read
 // reads a file.
 func (r releaseAt) packageName(l plugin.LocateNpm) (string, error) {
+	if r.named != nil {
+		r.held = r.named
+	}
 	var name string
 	var err error
 	if r.held == nil {

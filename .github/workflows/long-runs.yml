@@ -117,7 +117,7 @@ jobs:
          {"task": "ci-release-secrets", "timeout": 60},
          {"task": "ci-try-empty", "timeout": 45},
          {"task": "ci-measure", "timeout": 30},
-         {"task": "ci-edit-lint", "timeout": 30},
+         {"task": "ci-edit-lint", "timeout": 8},
          {"task": "ci-compiler-refused", "systems": ["ubuntu-latest", "ubuntu-24.04-arm"], "timeout": 30},
          {"task": "ci-compiler-refused-windows", "systems": ["windows-latest"], "timeout": 30}]
       # The eight packages of the core domain that hold no test file: four cli command packages, the command

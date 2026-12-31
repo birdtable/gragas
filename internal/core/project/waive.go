@@ -62,6 +62,11 @@ func Waive(skips []model.Skip, req model.WaiveRule, rules []model.Rule, today st
 	}
 	rule, ok := ruleNamed(rules, req.Rule)
 	if !ok {
+		if other := OtherForm(rules, req.Rule); other != "" {
+			first, _, _ := strings.Cut(other, " or ")
+			return Waived{}, waiveRefused(false, toType("gragas explain %s", first),
+				"this project writes %s as %s", req.Rule, other)
+		}
 		return Waived{}, waiveRefused(false, toType("gragas explain %s", req.Rule),
 			"no rule of the release the lock names has the id or alias %s", req.Rule)
 	}

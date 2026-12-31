@@ -55,7 +55,7 @@ func (s *session) alreadyPinned(ctx context.Context) int {
 // a built release with no lock answers everything, with fill what the plan's
 // lines say of it (atPin). Any other pin ends the run, with the code answered.
 func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Ports, root model.Root, f *initFlags) (fill map[string][]string, code int, ok bool) {
-	old, built, err := coreapi.UnlockedPin(ctx, world, root, coreapi.ProjectInit{Releases: s.releases(true, ""), Rulebook: f.rulebook, Version: f.version, ContentHash: f.contentHash, Installed: f.installed})
+	old, built, goes, err := coreapi.UnlockedPin(ctx, world, root, coreapi.ProjectInit{Releases: s.releases(true, ""), Rulebook: f.rulebook, Version: f.version, ContentHash: f.contentHash, More: f.further(), Installed: f.installed})
 	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
 		return nil, s.end(ending{word: r.Word(), what: r.Observed(), next: r.Hint(), prose: r.Advice()}), false
 	}
@@ -86,6 +86,7 @@ func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Po
 	}
 	f.rulebook, f.source = cmp.Or(f.rulebook, old.Rulebook), cmp.Or(f.source, old.Source)
 	f.keepTags(cmd, *old)
+	f.keepStaying(cmd.Flags().Changed, *old, goes)
 	return nil, 0, true
 }
 
@@ -120,6 +121,7 @@ func (f *initFlags) atPin(cmd *cobra.Command, pin model.Pin) map[string][]string
 		f.version, fill["version"] = pin.Version, []string{pin.Version}
 	}
 	f.keepTags(cmd, pin)
+	f.atEntries(given, pin, fill)
 	return fill
 }
 
@@ -131,7 +133,7 @@ func (f *initFlags) atPin(cmd *cobra.Command, pin model.Pin) map[string][]string
 // ends there where nobody can be asked. The source is judged before it is asked
 // for its versions: one that is refused ends the run, with the code answered.
 func (s *session) newestVersion(ctx context.Context, cmd *cobra.Command, world port.Ports, f *initFlags) (chosen bool, code int, ok bool) {
-	if cmd.Flags().Changed("version") || f.source == "" {
+	if cmd.Flags().Changed("version") || f.source == "" || f.stays(0) != "" {
 		return false, 0, true
 	}
 	form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, ContentHash: f.contentHash, NamesFile: s.p.Config.NamesFile}
@@ -152,6 +154,28 @@ func (s *session) newestVersion(ctx context.Context, cmd *cobra.Command, world p
 	}
 	f.version = v
 	return true, 0, true
+}
+
+// newestFurther is newestVersion for each further rulebook, where no flag named
+// a version. A source that lists none leaves its version empty, which the form
+// is refused for.
+func (s *session) newestFurther(ctx context.Context, cmd *cobra.Command, world port.Ports, f *initFlags) (chosen bool, code int, ok bool) {
+	if cmd.Flags().Changed("version") {
+		return false, 0, true
+	}
+	f.moreVersions = nil
+	for i, m := range f.further() {
+		if v := f.stays(i + 1); v != "" {
+			f.moreVersions = append(f.moreVersions, v)
+			continue
+		}
+		one := initFlags{rulebook: m.Rulebook, source: m.Source, contentHash: valueAt(f.moreHashes, i)}
+		if _, code, ok := s.newestVersion(ctx, cmd, world, &one); !ok {
+			return false, code, false
+		}
+		f.moreVersions = append(f.moreVersions, one.version)
+	}
+	return len(f.moreVersions) > 0, 0, true
 }
 
 // unlisted says why source's versions could not be listed, as err has it. Off
@@ -222,7 +246,7 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 	// placed in the cache, then verified before any use, a mismatch being
 	// discarded.
 	read := func(f initFlags, kinds []string) (coreapi.ProjectChoices, error) {
-		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds, Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Engine: s.build.Version, Installed: f.installed}
+		form := coreapi.ProjectInit{More: f.further(), Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds, Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Engine: s.build.Version, Installed: f.installed}
 		form.Releases = s.releases(true, "")
 		if err := form.CheckRelease(world); err != nil {
 			return coreapi.ProjectChoices{}, fmt.Errorf("read the release: %w", err)
@@ -230,6 +254,10 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 		return coreapi.ReadProjectChoices(ctx, world, form, kinds)
 	}
 	chosen, code, ok := s.newestVersion(ctx, cmd, world, f)
+	if !ok {
+		return nil, code, false
+	}
+	newer, code, ok := s.newestFurther(ctx, cmd, world, f)
 	if !ok {
 		return nil, code, false
 	}
@@ -253,8 +281,8 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 			fill["tags"] = tags
 		}
 	}
-	if chosen {
-		fill["version"] = []string{f.version}
+	if chosen || newer {
+		fill["version"] = append([]string{f.version}, f.moreVersions...)
 	}
 	return fill, 0, true
 }
@@ -279,10 +307,12 @@ func (s *session) projectForm(cmd *cobra.Command, f initFlags, fill map[string][
 	}
 	places, err := s.placesFile(cmd, f.places)
 	checksums, unread := s.checksumsFile(f.checksums)
-	err = errors.Join(err, unread)
+	books, unanswerable := s.bookAnswers(cmd)
+	err = errors.Join(err, unread, unanswerable)
 	return coreapi.ProjectInit{
 		Places:   places,
-		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
+		Books:    books,
+		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash, More: f.further(),
 		Parts: f.parts, Kinds: f.kinds, Others: f.others, Publishers: f.publishers, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
 		Moves: f.moves, Installed: f.installed, Checksums: checksums,
 		Files: projectFiles(), OpenHistory: s.initHistory,
@@ -296,9 +326,15 @@ func (s *session) initHistory() (port.History, error) { return s.p.History("init
 // that answers (overPin), and else by answers.
 func (s *session) filled(ctx context.Context, cmd *cobra.Command, world port.Ports, root model.Root, f *initFlags, pinned bool) (fill map[string][]string, code int, ok bool) {
 	if pinned {
-		if fill, code, ok = s.overPin(ctx, cmd, world, root, f); !ok || fill != nil {
+		if fill, code, ok = s.overPin(ctx, cmd, world, root, f); !ok {
 			return fill, code, ok
 		}
+	}
+	if why := f.uneven(cmd.Flags().Changed("version") || len(fill["version"]) > 0); why != "" {
+		return nil, s.usage(why, helpLine(cmd)), false
+	}
+	if fill != nil {
+		return fill, 0, true
 	}
 	return s.answers(ctx, cmd, world, f)
 }
@@ -353,8 +389,10 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	form.Releases = s.releases(true, line)
 	// a content hash nobody gave is in the lines too, so a tag moved after the
 	// plan is refused by the line to apply, not followed
-	if form = form.AtItsHash(ctx, world, root); form.ContentHash != f.contentHash {
-		fill["content-hash"] = []string{form.ContentHash}
+	typed := hashesOf(f.contentHash, f.further())
+	form = form.AtItsHash(ctx, world, root)
+	if hashes := hashesOf(form.ContentHash, form.More); !slices.Equal(hashes, typed) {
+		fill["content-hash"] = hashes
 		argv = commandArgv(cmd, initProject, rulebookOnly(), fill)
 		if record, line, err = s.planLines(argv); err != nil {
 			return s.usage(err.Error(), helpLine(cmd))

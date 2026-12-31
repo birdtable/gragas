@@ -60,6 +60,7 @@ func TestAProjectsCheckAndBuildsAskForTheCompiler(t *testing.T) {
 		"preset --check":      {args: []string{"preset", "--check"}, want: 1},
 		"raise":               {args: []string{"raise", "std.errors.2"}},
 		"verify":              {args: []string{"verify"}},
+		"verify approve":      {args: []string{"verify", "approve"}},
 		"version":             {args: []string{"version"}},
 		"withdraw":            {args: []string{"withdraw"}},
 		"archive":             {args: []string{"archive"}},

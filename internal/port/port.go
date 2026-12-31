@@ -362,6 +362,17 @@ type FileNames interface {
 // error is answered, the answer is no, and a record that cannot be read whole
 // and trusted is never a yes.
 type Trust interface {
+	// Commands answers the Trust of the commands claims name: a record of its
+	// own, read and written as this one is, whose digests Digest.CommandFormed
+	// takes, so an approved command approves no plugin and a plugin's yes no
+	// command. It takes nothing in its text form or any other, is never nil,
+	// and never fails: an error is its methods'.
+	Commands() Trust
+	// Proofs answers the Trust of what claims' commands proved: a third
+	// record, read and written as Commands' is and of the same form of digest,
+	// so a proof is a yes to nothing. It takes nothing in its text form or
+	// any other, is never nil, and never fails: an error is its methods'.
+	Proofs() Trust
 	// Approved answers whether the bundle whose digest is d, "sha256:" and
 	// sixty-four lower-case hexadecimal digits, was approved on this machine,
 	// digest for digest: one whose module or grant changed has another digest,
@@ -407,6 +418,21 @@ type Trust interface {
 // a step names is a grant's, found by the grant's id as the host finds a
 // tool, never by what the project says the tool is.
 type Steps interface {
+	// ClaimProgram finds the program a claim's command names, a plain file
+	// name, by the pinned search of the PATH and the trust walk that a tool's
+	// program is found by, and starts nothing. Path is where it really lies,
+	// every link followed, an absolute path, and Digest that file's digest; an
+	// empty name is in no folder. One in no folder of the PATH matches
+	// fs.ErrNotExist; one that lies at or below root, or a script whose first
+	// line names an interpreter that lies there or is reached through it,
+	// matches ErrRefused.
+	ClaimProgram(ctx context.Context, root model.Root, name string) (model.Found, error)
+	// TryCommand runs a claim's command in its scratch folder, at the
+	// sandboxed level or not at all, and answers its output in bytes; a
+	// command that prints nothing is not an error. A run ended by the
+	// deadline, a limit or
+	// the output cap is an error, and one a signal ended has the code -1.
+	TryCommand(ctx context.Context, c model.TryCommand) (model.Output, error)
 	// Bind answers the runner of one read's steps under s: its manifest, the
 	// root the grants' programs are found for, the prepared scratch folder
 	// and the level it reached, the engine's floor, and the note each step is
@@ -578,6 +604,15 @@ type Lock interface {
 // may be a folder of its repository and HEAD may name no commit. No
 // configuration of the account's has a say. It is a capability as Bases is:
 // what asks it takes every file for present without an answer.
+//
+// Every History of this module also answers HooksHere(ctx context.Context,
+// root model.Root, names []string) (model.HooksHere, error): what the folder
+// this clone's git takes hooks from holds under each of names. root is the top
+// of a work tree. The account's configuration has its say where there is a
+// home to read it from, and the machine's never; NoAccount says which. No hook
+// runs and nothing is written. The answer holds no path of that folder; an
+// error may quote git's own words, and a caller shows none of them. It is a
+// capability as Bases is.
 type History interface {
 	// Base answers the full object name of the merge base of revs a and b.
 	// Histories with no common commit, or with more than one merge base, are

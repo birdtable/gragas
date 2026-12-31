@@ -70,13 +70,10 @@ type HealthNumber struct {
 	Reason string
 }
 
-// HealthSet is one set of the seven numbers, labelled. An overlay publishes
-// two, its own and the resolved chain (S54); a rulebook publishes one.
+// HealthSet is one set of the seven numbers, labelled.
 type HealthSet struct {
 	// Label names the set: "release" for the one a rulebook publishes.
 	Label string
-	// Resolved says the set is the resolved chain an overlay presents.
-	Resolved bool
 	// NoRules says the rulebook has no rule, so every number says "no rules".
 	NoRules bool
 	// Numbers are the seven, in S29's order.
@@ -100,8 +97,7 @@ type Health struct {
 // The labels of the two sets: the one every rulebook publishes, and the one an
 // overlay publishes of its resolved chain.
 const (
-	HealthLabel         = "release"
-	HealthLabelResolved = "resolved"
+	HealthLabel = "release"
 )
 
 // ratioPlaces is how many places a ratio is written to.
@@ -128,31 +124,6 @@ func HealthOf(truth HealthTruth, grid model.ProofGrid, book model.Book, history 
 		daysToActive(history),
 	}
 	return Health{Sets: []HealthSet{set}}
-}
-
-// ResolvedHealthOf computes the second set of an overlay's release (S54), over
-// the effective book: the overlay's rules and those it takes from its parent,
-// with the coverage and the grid of both. A release holds its rules and its
-// proof and no history, so a number that needs the history has no value here
-// and says so. It is never the overlay's part of the history, which would count
-// every rule of the parent as one without a decision.
-func ResolvedHealthOf(truth HealthTruth, grid model.ProofGrid, effective model.Book, date string) HealthSet {
-	set := HealthSet{Label: HealthLabelResolved, Resolved: true}
-	if len(effective.Rules) == 0 {
-		return set.withNoRules()
-	}
-	live, _ := inForce(effective.Rules)
-	unread := func(name string) HealthNumber { return HealthNumber{Name: name, Reason: model.HealthNoHistory} }
-	set.Numbers = []HealthNumber{
-		rulesHeld(truth.Coverage, live),
-		entriesExplained(truth.Coverage),
-		proofPassRate(grid, truth.ProofComplete),
-		unread(HealthCompleteness),
-		reviewCurrency(live, date),
-		unread(HealthAttentionSize),
-		unread(HealthDaysToActive),
-	}
-	return set
 }
 
 // withNoRules is the set of a book with no rule: every number says so.

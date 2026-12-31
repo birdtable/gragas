@@ -1,0 +1,23 @@
+$ gragas verify approve
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+"acme.errors.5"
+  rule       "Name the caller 5."
+  claimed by "ktlint" "no-x"
+  project   
+  "<project>"
+  program   
+  "<tools>/ktlint"
+  command    ["ktlint", "{file}"]
+  in         []
+  files      []
+  examples   1
+  digest     command-sha256:<digest>
+This was a dry run and nothing was changed. Add --apply to make these changes.
+
+  done       nothing was recorded yet: read each command whole, and approve the digest of one
+  you would run
+    gragas verify approve --digest command-sha256:<digest> --apply
+--- stderr

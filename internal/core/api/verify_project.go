@@ -39,7 +39,11 @@ func VerifyProject(ctx context.Context, p port.Ports, start, pinFile string, ask
 		}
 		return model.Verify{}, maskedOut(err, names)
 	}
-	return maskedVerify(verifyReport(planned, planned.cells), say), nil
+	report := verifyReport(planned, planned.cells)
+	if report.Claims, err = verifyClaims(ctx, p, start, pinFile, ask, say); err != nil {
+		return model.Verify{}, maskedOut(err, names)
+	}
+	return maskedVerify(report, say), nil
 }
 
 // verifyReport is the answer of a planned verify whose run came to cells.
@@ -100,6 +104,10 @@ func maskedVerify(v model.Verify, say func(string) string) model.Verify {
 			}
 			b.Files = files
 		}
+	}
+	for i := range v.Claims {
+		c := &v.Claims[i]
+		c.Rule, c.Tool, c.ToolRule, c.Why = model.RuleID(shown(string(c.Rule))), shown(c.Tool), shown(c.ToolRule), shown(c.Why)
 	}
 	return v
 }

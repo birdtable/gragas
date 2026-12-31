@@ -27,11 +27,13 @@ type stateRun struct {
 // and a warning finding when git tracks the file. For a project pinned to a
 // release it holds the release to the withdrawn list (withdrawnChecks), which
 // may fetch the list and write it back to the file, and answers the list it
-// took, so the release step reads its archive. A row it adds names no
+// took, one for each entry of the pin, so the release step reads each one's
+// archive. A row it adds names no
 // tool, so the check still ends done.
-func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, run stateRun, ask ProjectAsk, out model.ProjectCheck) (model.ProjectCheck, listRead) {
+func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, run stateRun, ask ProjectAsk, out model.ProjectCheck) (model.ProjectCheck, []listRead) {
+	taken := make([]listRead, len(l.Pin.Entries()))
 	if ask.Files.State == "" {
-		return out, listRead{}
+		return out, taken
 	}
 	file := path.Join(l.Folder, ask.Files.State)
 	data, err := p.Tree.Read(l.Root, file)
@@ -40,16 +42,21 @@ func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, run stateR
 	if present && err == nil {
 		held, err = parseState(p.Owned, ask.NamesFile, file, data)
 	}
-	var taken listRead
 	tracked, trackErr := false, error(nil)
 	if present {
 		tracked, trackErr = trackedAt(ctx, l.Root, file, ask.OpenHistory)
 	}
-	if l.Pin.Version != "" {
-		if present && err != nil {
-			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedWithdrawn + ": " + err.Error()})
-		} else {
-			out, taken = withdrawnChecks(ctx, p, l, stateAt{file: file, held: held, present: present, notOwn: notOwn(file, tracked, trackErr), today: run.today, names: run.names}, ask, out)
+	at := stateAt{file: file, held: held, present: present, notOwn: notOwn(file, tracked, trackErr), today: run.today, names: run.names}
+	for i := range taken {
+		v := l.Of(i)
+		switch {
+		case v.Pin.Version == "":
+		case present && err != nil:
+			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: ofRulebook(l, i) + project.NotCheckedWithdrawn + ": " + err.Error()})
+		default:
+			found := model.ProjectCheck{}
+			found, taken[i] = withdrawnChecks(ctx, p, v, &at, ask, found)
+			out = addOfEntry(out, l, i, found)
 		}
 	}
 	if why := notOwn(file, tracked, trackErr); why == "" {
@@ -66,6 +73,22 @@ func stateChecks(ctx context.Context, p port.Ports, l project.Loaded, run stateR
 			"warning: git tracks this machine's state file", "run git rm --cached "+file+" and add it to .gitignore"))
 	}
 	return out, taken
+}
+
+// addOfEntry adds to out what found says of the pin's entry i, naming its
+// rulebook where the pin has several.
+func addOfEntry(out model.ProjectCheck, l project.Loaded, i int, found model.ProjectCheck) model.ProjectCheck {
+	for _, f := range found.Findings {
+		if len(l.Pin.More) > 0 {
+			f.Entity, f.Msg = f.Entity+" of "+l.Of(i).Pin.Rulebook, ofRulebook(l, i)+f.Msg
+		}
+		out.Findings = append(out.Findings, f)
+	}
+	for _, r := range found.NotChecked {
+		r.Msg = ofRulebook(l, i) + r.Msg
+		out.NotChecked = append(out.NotChecked, r)
+	}
+	return out
 }
 
 // recordTools makes the state file hold the tools this run found (project.Found),
@@ -143,7 +166,7 @@ type listRead struct {
 // untouched). A list that names the release is a warning finding. The list
 // taken is answered too, so the release step reads the archive it names, with
 // the successor masked, since a finding quotes it.
-func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, ask ProjectAsk, out model.ProjectCheck) (model.ProjectCheck, listRead) {
+func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s *stateAt, ask ProjectAsk, out model.ProjectCheck) (model.ProjectCheck, listRead) {
 	version := l.Pin.Version
 	// the list of the pin's own source: the file holds one for each rulebook
 	own := s.held.For(l.Pin.Source)
@@ -177,7 +200,7 @@ func withdrawnChecks(ctx context.Context, p port.Ports, l project.Loaded, s stat
 // A cached list past its limit adds the row (stale) to out, and so does one
 // cached for a file that is not this machine's own, whose last fetch cannot
 // vouch for it.
-func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateAt, stale string, out *model.ProjectCheck) (got listRead, why string) {
+func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s *stateAt, stale string, out *model.ProjectCheck) (got listRead, why string) {
 	day := s.held.For(l.Pin.Source).LastFetch
 	var kept model.WithdrawnList
 	if s.notOwn == "" {
@@ -207,6 +230,9 @@ func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateA
 		next := s.held.Read(l.Pin.Source, day, slices.Sorted(slices.Values(got.releases)), got.archived)
 		if _, err := WriteState(p.Tree, p.Writer, l.Root, s.file, next); err != nil {
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the withdrawn list was read but not recorded: " + err.Error()})
+		} else {
+			// the next rulebook's list is written beside this one
+			s.held = next
 		}
 	}
 	return got, ""

@@ -92,7 +92,7 @@ type WaitEntry struct {
 
 // NextWaits are the rows of the lock after a move from the entries of was to
 // those of now on day. A rule was holds nothing of waits, as does a key a rule
-// did not bind; an entry that differs stays as was has it; and a row that
+// did not bind (as new where the rule itself still waits as new); an entry that differs stays as was has it; and a row that
 // stands keeps what it holds in force and its day. A row ends where the release
 // is back at what is in force, or holds the entry no more. looser says that
 // next reports less than held.
@@ -100,7 +100,9 @@ func NextWaits(standing []model.LockWait, was, now map[WaitEntry]model.LockSetti
 	order func(e WaitEntry, held, next model.LockSetting) (looser, changed bool), day string,
 ) []model.LockWait {
 	rows := map[WaitEntry]model.LockWait{}
+	inForce := map[model.RuleID]bool{}
 	for _, w := range standing {
+		inForce[w.Rule] = inForce[w.Rule] || w.Held != nil
 		rows[WaitEntry{w.Rule, w.Tool, w.Target, w.Key}] = w
 	}
 	bound := map[model.RuleID]bool{}
@@ -116,7 +118,7 @@ func NextWaits(standing []model.LockWait, was, now map[WaitEntry]model.LockSetti
 			switch {
 			case had:
 				w.Held = &held
-			case bound[e.Rule]:
+			case bound[e.Rule] && !AsNew(inForce, e.Rule):
 				w.Held = &model.LockSetting{Severity: model.SeverityOff}
 			}
 		}
@@ -133,6 +135,13 @@ func NextWaits(standing []model.LockWait, was, now map[WaitEntry]model.LockSetti
 	}
 	slices.SortFunc(out, compareWaits)
 	return out
+}
+
+// AsNew is whether id has rows and none of them holds anything in force.
+// inForce says of each rule with a row whether one of its rows holds something.
+func AsNew(inForce map[model.RuleID]bool, id model.RuleID) bool {
+	held, stands := inForce[id]
+	return stands && !held
 }
 
 // SameSetting is whether a and b are one severity, value and options.

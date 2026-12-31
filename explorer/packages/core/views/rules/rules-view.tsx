@@ -8,7 +8,11 @@ import { standings } from "@gragas/tokens";
 import { Input } from "@base-ui/react/input";
 import { Select } from "@base-ui/react/select";
 import type { ReactElement, ReactNode } from "react";
-import type { DataState, LoadFailure } from "../../data/index.js";
+import {
+  destinationPath,
+  type DataState,
+  type LoadFailure,
+} from "../../data/index.ts";
 import type { RowsDocumentValue } from "../../data/rows.gen.ts";
 import {
   missingFrame,
@@ -75,7 +79,8 @@ export type RulesViewProps = Readonly<{
   ruleHref?: (id: string) => string;
 }>;
 
-const ruleAddress = (id: string): string => `#/rules/${id}`;
+const ruleAddress = (id: string): string =>
+  `#${destinationPath({ route: "rule", id })}`;
 
 function failure(cause: LoadFailure): string {
   if (cause.kind === "missing") return missingFrame(cause.file);
@@ -232,6 +237,7 @@ function rowOf(
   rule: Rule,
   parts: readonly Part[],
   ruleHref: (id: string) => string,
+  several: boolean,
 ): Row {
   const link = (
     <a href={ruleHref(rule.id)}>
@@ -265,6 +271,7 @@ function rowOf(
       owner,
       layer,
       holds: holdsCell(rule),
+      ...(several ? { rulebook: rule.books.join(", ") } : {}),
     },
   };
 }
@@ -285,6 +292,7 @@ function Loaded({
   const rules = rulesOf(rows);
   const counts = countsFor(rules, filters, rows.parts);
   const shown = filterRules(rules, filters, rows.parts);
+  const several = rows["rule-rulebooks"] !== undefined;
   const groups = groupByPart(shown, rows.parts);
   const sheet = useSheet(filters, { onSearch: onFilters, onBack });
   const set = (name: SearchName, value: string | undefined): void => {
@@ -319,7 +327,10 @@ function Loaded({
           onOpen={sheet.onOpen}
           onClose={sheet.onClose}
         >
-          {filterNames.map((name) => (
+          {(several
+            ? filterNames
+            : filterNames.filter((name) => name !== "rulebook")
+          ).map((name) => (
             <Facet
               key={name}
               name={name}
@@ -377,9 +388,12 @@ function Loaded({
                 { key: "owner", label: say("rules.col.owner") },
                 { key: "layer", label: say("rules.col.layer") },
                 { key: "holds", label: say("rules.col.holds") },
+                ...(several
+                  ? [{ key: "rulebook", label: say("rules.col.rulebook") }]
+                  : []),
               ]}
               rows={group.rules.map((rule) =>
-                rowOf(rule, rows.parts, ruleHref),
+                rowOf(rule, rows.parts, ruleHref, several),
               )}
             />
           </section>

@@ -112,7 +112,7 @@ func TestAProjectWithAnOlderLockIsSetUpAnew(t *testing.T) {
 		t.Fatalf("the lock is not made: exit %d\n%s", code, made.told())
 	}
 	lock := made.file(agentLockPath)
-	older := strings.NewReplacer(`"format":4`, `"format":1`, `"package":"",`, "", `"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},`, "", `,"written":[]`, "").Replace(lock)
+	older := strings.NewReplacer(`"format":5`, `"format":1`, `"package":"",`, "", `"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},`, "", `,"written":[]`, "").Replace(lock)
 	if strings.Contains(older, "package") || strings.Contains(older, "written") || !strings.Contains(older, `"format":1`) {
 		t.Fatalf("the older lock is %s", older)
 	}

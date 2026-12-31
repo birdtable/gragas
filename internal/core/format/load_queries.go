@@ -10,10 +10,10 @@ func LoadQueries() map[string]string {
 		"pairs": pairsQuery, "bindings": bindingsQuery, "matchers": matchersQuery, "scopes": scopesQuery,
 		"exemptions": exemptionsQuery, "terms": termsQuery, "cited": citedQuery, "decisions": decisionsQuery,
 		"decisionLists": decisionListsQuery, "rulebook": rulebookQuery, "owners": ownersQuery,
-		"extends": extendsQuery, "imports": importsQuery, "takes": takesQuery,
+		"base": baseQuery, "publishers": publishersQuery, "bases": basesQuery,
 		"testedTools": testedToolsQuery, "testedPlugins": testedPluginsQuery, "testedAdapters": testedAdaptersQuery,
 		"handPresetTool": handPresetToolQuery, "toolParts": toolPartsQuery, "signs": signsQuery,
 		"dimensions": dimensionsQuery, "values": valuesQuery, "implies": impliesQuery, "ruleFile": ruleFileQuery, "places": placesQuery,
-		"checkers": checkersQuery,
+		"checkers": checkersQuery, "require": requireQuery,
 	}
 }

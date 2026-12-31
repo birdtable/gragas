@@ -24,6 +24,7 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 	}
 	given := map[string]string{}
 	for _, f := range []struct{ name, is string }{
+		{"rulebook", "it names the rulebook of the pin that moves"},
 		{"to", "it names the release to upgrade to"},
 		{"content-hash", "it gives the hash the release's tree must have"},
 		{"gragas-checksums", namesChecksums},
@@ -59,6 +60,9 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 	}
 	pask := k.projectAsk(string(here))
 	pask.Releases, pask.Fresh = s.releases(true, ""), freshGiven(c)
+	if pask.Books, err = s.bookAnswers(c); err != nil {
+		return s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})
+	}
 	s.applied = applyGiven(c)
 	if !book {
 		if err := s.askCompiler(); err != nil {
@@ -75,6 +79,6 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 			s.heldLine = line
 			return line, err
 		}
-		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Version: given["to"], ContentHash: given["content-hash"], Checksums: checksums, Build: s.build.Version, Publishers: publishers, Project: pask, Line: s.line, HeldLine: held})
+		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Rulebook: given["rulebook"], Version: given["to"], ContentHash: given["content-hash"], Checksums: checksums, Build: s.build.Version, Publishers: publishers, Project: pask, Line: s.line, HeldLine: held})
 	})
 }

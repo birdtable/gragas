@@ -58,13 +58,26 @@ func planVerify(ctx context.Context, p port.Ports, start, pinFile string, ask ve
 	if err != nil {
 		return verifyPlanned{}, err
 	}
-	book.Rules, err = verifyAsked(ctx, p, l, ask.ProjectAsk, book)
+	units, packaged, err := verifyUnits(ctx, p, l, ask.ProjectAsk, book)
 	if err != nil {
 		return verifyPlanned{}, err
 	}
+	worded, err := wordedBy(packaged.PinPath, packaged.Pin, book, dateOf(ask.Today))
+	if err != nil {
+		return verifyPlanned{}, projectNotReady(err)
+	}
+	book.Rules = verifyAsked(packaged, units, book, dateOf(ask.Today))
 	pairs, err := verifyPairs(p, l, ask.Say, book.Rules)
 	if err != nil {
 		return verifyPlanned{}, fmt.Errorf("load the proof pairs: %w", err)
+	}
+	names, err := projectNames(ctx, p.Owned, ask.NamesFile)
+	if err != nil {
+		return verifyPlanned{}, err
+	}
+	say := func(s string) string { return textSaid(names, s) }
+	if pairs.Pairs, err = verifyOwn(ctx, ownOf{p, l, ask.OpenHistory}, say, book.Rules, pairs.Pairs, worded); err != nil {
+		return verifyPlanned{}, err
 	}
 	served, err := chosenPlugins(ctx, ask.Plugins.Plugins, ask.Plugins.Root, book.Identity.Tested)
 	if err != nil {
@@ -104,7 +117,7 @@ func planVerify(ctx context.Context, p port.Ports, start, pinFile string, ask ve
 
 // verifyPairs are the pairs of rules, each read where its rule stands: the
 // project's own below l.Own, through the tree those rules were read by, all
-// others below l.Rulebook.
+// others in the release of the rulebook their id names.
 func verifyPairs(p port.Ports, l project.Loaded, say proof.Say, rules []model.Rule) (proof.Loaded, error) {
 	var own, rest []model.Rule
 	for _, r := range rules {
@@ -114,7 +127,7 @@ func verifyPairs(p port.Ports, l project.Loaded, say proof.Say, rules []model.Ru
 		}
 		rest = append(rest, r)
 	}
-	out, err := proof.LoadPairs(say, p.Tree, p.FileNames, l.Rulebook, rest)
+	out, err := loadPairs(p, say, projectExamples(l), rest)
 	if err != nil {
 		return proof.Loaded{}, fmt.Errorf("of the rulebook: %w", err)
 	}
@@ -160,24 +173,53 @@ func verifyNoPair(rules []model.Rule, loaded proof.Loaded) map[string]string {
 	return out
 }
 
-// verifyAsked are the rules of book a verify asks: those, active or on trial,
-// that apply in at least one unit of the project under the pin's take and
-// skips. A skip at some paths only leaves the rule asked.
-func verifyAsked(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) ([]model.Rule, error) {
+// verifyUnits are the units of the project, and l with the take and skip lines
+// of its packages' pins, as check and the build judge it.
+func verifyUnits(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) ([]unit, project.Loaded, error) {
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {
-		return nil, fmt.Errorf("open the project to read: %w", err)
+		return nil, l, fmt.Errorf("open the project to read: %w", err)
 	}
-	units, _, _, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
+	units, _, nested, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
 	if err != nil {
-		return nil, projectNotReady(err)
+		return nil, l, projectNotReady(err)
 	}
-	skips, day := project.SkipsByRuleID(l.Pin.Skips, book.Rules), dateOf(ask.Today)
+	return units, l.WithPackages(nested.Pins), nil
+}
+
+// verifyAsked are the rules of book a verify asks: those, active or on trial,
+// that apply in at least one unit of the project under the pin's take and
+// skips. A skip at some paths only leaves the rule asked, and so does one that
+// a package lifts.
+func verifyAsked(l project.Loaded, units []unit, book model.Book, day string) []model.Rule {
+	take := project.TakeOf(l.Pin, book.Rules)
+	skips := project.LineSkips(take, l.Pin.Skips, book.Rules)
 	for i := range units {
-		units[i].scope = units[i].scope.Under(l.Folder, l.Pin.Take, skips, day)
+		units[i].scope = units[i].scope.Under(l.Folder, take, skips, day)
 	}
 	return slices.DeleteFunc(slices.Clone(book.Rules), func(r model.Rule) bool {
 		return r.Status != model.Active && r.Status != model.Trial ||
 			!slices.ContainsFunc(units, func(u unit) bool { return u.scope.Applies(r).Verdict == project.InScope })
-	}), nil
+	})
+}
+
+// verifyOwn are pairs with the project's examples in their place, for the
+// rules asked. Examples that cannot stand refuse the verify, since it would
+// prove the release's and say nothing of the project's.
+func verifyOwn(ctx context.Context, of ownOf, say func(string) string, rules []model.Rule, pairs []proof.Pair, worded map[model.RuleID]model.PinChange) ([]proof.Pair, error) {
+	examples := ownExamples(worded)
+	for id := range examples {
+		if !slices.ContainsFunc(rules, func(r model.Rule) bool { return r.ID == id }) {
+			delete(examples, id)
+		}
+	}
+	out, findings, err := of.reader(ctx, say).Replace(pairs, examples)
+	if err != nil {
+		return nil, fmt.Errorf("read the project's examples: %w", err)
+	}
+	if len(findings) > 0 {
+		f := findings[0]
+		return nil, &loadNotReady{fmt.Errorf("%s: the examples of the change of %s cannot be proven: %s", of.l.PinPath, f.Rule, f.Msg)}
+	}
+	return out, nil
 }

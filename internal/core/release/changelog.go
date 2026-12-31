@@ -232,6 +232,11 @@ func (b *builder) ruleChange(r RuleDiff, c RuleChange) (kind model.ChangeKind, a
 			return model.ChangeWeakened, ActionReview, "", "A rule asks for less than it did."
 		}
 		return model.ChangeTightened, ActionRecheck, "", "A rule asks for more than it did."
+	case RuleLevel:
+		if r.Level.Rank() < r.WasLevel.Rank() {
+			return model.ChangeWeakened, ActionReview, "", "A rule is quieter than it was."
+		}
+		return model.ChangeTightened, ActionRecheck, "", "A rule is louder than it was."
 	case RuleScope:
 		return model.ChangeChanged, ActionRecheck, "", "The code a rule applies to has changed."
 	case RuleStatement:

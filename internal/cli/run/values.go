@@ -1,7 +1,7 @@
 package run
 
-// The question about a value the rulebook moved under a line of change, asked
-// once, before the plan (spec S71). Unanswered it stays open.
+// The question about a value or words the rulebook moved under a line of
+// change, asked once, before the plan (spec S71). Unanswered it stays open.
 
 import (
 	"context"
@@ -22,7 +22,7 @@ type Valuer interface {
 	AnswerValue(row int, answer string)
 }
 
-const keepValueOrFollow = "keep your value, or follow the rulebook? (keep or follow; enter leaves it open) "
+const keepValueOrFollow = "keep yours, or follow the rulebook? (keep or follow; enter leaves it open) "
 
 // askValues asks about each open value of p's plan, and says whether one was
 // answered, so the plan is another. ok is false where the run ended, with code.

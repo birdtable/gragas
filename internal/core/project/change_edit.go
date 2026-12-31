@@ -38,7 +38,11 @@ type ChangeEdit struct {
 	Rule string
 	To   model.RuleID
 	// Was is the value to write as was, nil to leave it.
-	Was    any
+	Was any
+	// Words is what to write as was_words, nil to leave it, and Unset the
+	// members to take out.
+	Words  *model.PinWords
+	Unset  []string
 	Remove bool
 }
 
@@ -67,6 +71,11 @@ func (in UpgradeInput) ChangeEdits() []ChangeEdit {
 			edit(v.At, v.Line.Rule).Was = v.OldValue
 		}
 	}
+	for _, q := range in.Words {
+		for _, l := range q.Lines {
+			l.edit(edit(l.At, l.Line.Rule), q.Answer)
+		}
+	}
 	out := make([]ChangeEdit, 0, len(at))
 	for _, e := range at {
 		out = append(out, *e)
@@ -82,6 +91,13 @@ func (in UpgradeInput) Asked() []model.LockAsked {
 		row := model.LockAsked{Tool: v.Tool, Key: v.Key, Was: v.Old}
 		if v.Answer == "" && !slices.Contains(out, row) {
 			out = append(out, row)
+		}
+	}
+	for _, q := range in.Words {
+		for _, row := range q.Open {
+			if q.Answer == "" && !slices.Contains(out, row) {
+				out = append(out, row)
+			}
 		}
 	}
 	return out
@@ -107,6 +123,12 @@ func EditChanges(was []byte, edits []ChangeEdit) ([]byte, error) {
 			if was, err = pinedit.Set(was, line, "was", []byte(ordered.JSON(orderedValue(e.Was), -1)), readsAsJSON); err != nil {
 				return nil, fmt.Errorf("write was: %w", err)
 			}
+		}
+		if e.Remove {
+			continue
+		}
+		if was, err = editWords(was, list, line, e); err != nil {
+			return nil, err
 		}
 	}
 	was, err := removeChanges(was, edits)
@@ -152,11 +174,24 @@ func linesOf(data []byte, list string) int {
 
 // changeLines are the lines of change moved re-keys and values answers or
 // leaves open, as a plan's delta has them.
-func changeLines(moved []ChangeMove, values []ChangeValue) []model.Change {
+func changeLines(moved []ChangeMove, values []ChangeValue, words []WordsQuestion) []model.Change {
 	var out []model.Change
 	for _, m := range moved {
 		if m.To != "" {
 			out = append(out, model.Change{Entity: "change:" + m.Line.Rule, Field: "rule", Before: m.Line.Rule, After: string(m.To)})
+		}
+	}
+	for _, q := range words {
+		for _, l := range q.Lines {
+			entity := "change:" + l.Line.Rule
+			switch {
+			case q.Answer == model.ValueFollow:
+				for _, member := range l.Drop {
+					out = append(out, model.Change{Entity: entity, Field: member, Before: "the project's"})
+				}
+			case q.Answer == model.ValueKeep && len(l.Drop) > 0:
+				out = append(out, model.Change{Entity: entity, Field: "was_words", After: "kept"})
+			}
 		}
 	}
 	for _, v := range values {
@@ -197,4 +232,50 @@ func (m ChangeMove) line(say func(string) string) string {
 		what = "redundant, and kept: "
 	}
 	return "change of " + say(m.Line.Rule) + ": " + what + m.Why(say)
+}
+
+// editWords writes what e says of the words of the line of list it is of, the
+// object line of was.
+func editWords(was []byte, list, line string, e ChangeEdit) ([]byte, error) {
+	var err error
+	if e.Words != nil {
+		if was, err = pinedit.Set(was, line, "was_words", []byte(ChangeWordsSaid(*e.Words)), readsAsJSON); err != nil {
+			return nil, fmt.Errorf("write was_words: %w", err)
+		}
+	}
+	for _, member := range e.Unset {
+		if !lineHas(was, list, e.At, member) {
+			continue
+		}
+		if was, err = pinedit.Unset(was, line, member, readsAsJSON); err != nil {
+			return nil, fmt.Errorf("take %s out of a line of change: %w", member, err)
+		}
+	}
+	return was, nil
+}
+
+// ChangeWordsSaid is w as a line of change writes it.
+func ChangeWordsSaid(w model.PinWords) string {
+	m := map[string]any{}
+	for k, v := range map[string]string{"sentence": w.Sentence, "reason_text": w.ReasonText, "examples": w.Examples} {
+		if v != "" {
+			m[k] = v
+		}
+	}
+	return ordered.JSON(orderedValue(m), -1)
+}
+
+// lineHas says whether line i of list in data has the member name.
+func lineHas(data []byte, list string, i int, name string) bool {
+	doc, _, err := pinJSON(data)
+	top, ok := doc.(*ordered.Map)
+	if err != nil || !ok || i >= len(top.List(list)) {
+		return false
+	}
+	line, ok := top.List(list)[i].(*ordered.Map)
+	if !ok {
+		return false
+	}
+	_, has := line.Get(name)
+	return has
 }

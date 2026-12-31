@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -46,11 +47,12 @@ func TestCheckSaysALockThatNamesNoPlace(t *testing.T) {
 				files[installedAt+"/package.json"] = installedFiles(c.installed)["package.json"]
 			}
 			w, l, a := installedWorld(t, true, files)
-			l.Records.Lock.Package = c.place
+			l.Records.Lock.Head().Package = c.place
 			if c.base != "" {
 				was := *l.Records.Lock
-				was.Package, was.Commit = c.base, strings.Repeat("ab", 20)
-				was.Tools, was.Plugins = []model.LockFile{}, []model.LockPlugin{}
+				was.Rulebooks = slices.Clone(was.Rulebooks)
+				was.Head().Package, was.Head().Commit = c.base, strings.Repeat("ab", 20)
+				was.Tools, was.Head().Plugins = []model.LockFile{}, []model.LockPlugin{}
 				base, err := project.WriteLockRecord(was)
 				if err != nil {
 					t.Fatal(err)

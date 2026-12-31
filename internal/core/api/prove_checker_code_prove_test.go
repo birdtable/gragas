@@ -169,16 +169,10 @@ func TestProveSaysBeforeARunAtTheSandboxedLevelThatACheckerIsNotRun(t *testing.T
 	}
 }
 
-// TestProveLoadsNoCheckerOfAnotherRulebookAndNonePluginsCannotTake: the other
-// two reasons the rules are not run.
+// TestProveLoadsNoCheckerThatIsNotItsToLoad: a plugin that cannot take a
+// checker's code has the rules not run.
 func TestProveLoadsNoCheckerThatIsNotItsToLoad(t *testing.T) {
 	t.Parallel()
-	t.Run("another rulebook's", func(t *testing.T) {
-		t.Parallel()
-		pw, _ := checkerProveWorld(t, "..", map[string]string{"book/checkers.jsonl": `{"name":"wrap-plugin","tool":"eslint","publisher":"team-a","from":"other"}` + "\n"},
-			func(b *model.Book) { b.Identity.Imports = []model.Import{{Rulebook: "other", Version: "1.0.0"}} })
-		proveNoCell(t, pw, "another rulebook")
-	})
 	t.Run("a plugin without the feature", func(t *testing.T) {
 		t.Parallel()
 		pw, told := checkerProveWorld(t, "..", nil)

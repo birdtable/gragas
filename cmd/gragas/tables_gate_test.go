@@ -10,27 +10,6 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
-// TestTablesAreHeldToTheirParentAndImports: validate and check run the
-// contract with the parent and the imports over a rulebook kept as tables, and
-// name the table the pin stands in.
-// Risk: a rulebook moved to tables is no longer held to what it extends.
-func TestTablesAreHeldToTheirParentAndImports(t *testing.T) {
-	t.Parallel()
-	_, dir, run, commit := tablesProject(t)
-	edit(t, dir, "rulebook.json", "{", `{"extends":[{"content_hash":"t2:`+strings.Repeat("a", 64)+`","other_rulebook":"house","version":"1.0.0"}],`+
-		`"imports":[{"content_hash":"t2:`+strings.Repeat("b", 64)+`","other_rulebook":"web","takes":["part:ui"],"version":"2.0.0"}],`)
-	edit(t, dir, "rulebook.json", `"kind": "base"`, `"kind": "overlay"`)
-	commit()
-	for _, command := range []string{"validate", "check"} {
-		code, said := run(command)
-		for _, want := range []string{"parent not fetched: house 1.0.0", "import not fetched: web 2.0.0"} {
-			if code != 0 || !strings.Contains(said, want) {
-				t.Errorf("gragas %s: exit %d, want the notice %q\n%s", command, code, want, said)
-			}
-		}
-	}
-}
-
 // TestTablesBreakingAContractAreAFinding: what the contracts find over tables
 // reaches the report.
 // Risk: the contracts run and what they find is dropped.
@@ -40,7 +19,7 @@ func TestTablesBreakingAContractAreAFinding(t *testing.T) {
 	writeIn(t, dir, "tools.jsonl", `{"tool_id":"gragas","description":"The checker.","hand_written_presets":false}`+"\n")
 	writeIn(t, dir, "bindings.jsonl", `{"rule_id":"base.general.1","n":1,"tool_id":"gragas","target":"source","entry":"base-general","severity":"error","rung":2,"run_point":"commit","tightens":"base.general.9","checker":"base-general"}`+"\n")
 	code, said := run("validate")
-	if want := "tightens names base.general.9, and this rulebook extends none"; code == 0 || !strings.Contains(said, want) {
+	if want := "tightens names base.general.9, and a rulebook tightens no rule"; code == 0 || !strings.Contains(said, want) {
 		t.Errorf("gragas validate: exit %d, want the finding %q\n%s", code, want, said)
 	}
 }
@@ -153,22 +132,21 @@ func TestCheckOverAMoveOfFormHoldsHistoryAndFolder(t *testing.T) {
 	}
 }
 
-// TestAnImportedRuleOfATableIsBorrowed: rules.jsonl says a rule is imported,
-// as rulebook.yaml's rules do, so a tightening of it passes as a tightening
-// of a borrowed rule does, where the same tightening of the book's own rule
-// is a finding.
-// Risk: the move to tables makes every imported rule the book's own.
-func TestAnImportedRuleOfATableIsBorrowed(t *testing.T) {
+// TestATableTightensNoRuleWhateverItsOrigin: a rulebook's rules are its own,
+// so a binding that tightens one is a finding, whether rules.jsonl says the
+// rule was authored or imported.
+// Risk: a rule's origin lets its tightening through.
+func TestATableTightensNoRuleWhateverItsOrigin(t *testing.T) {
 	t.Parallel()
 	_, dir, run, _ := tablesProject(t)
 	writeIn(t, dir, "tools.jsonl", `{"description":"The checker.","hand_written_presets":false,"tool_id":"gragas"}`+"\n")
 	writeIn(t, dir, "bindings.jsonl", `{"entry":"base-general","n":1,"rule_id":"base.general.1","run_point":"commit","rung":2,"severity":"error","target":"source","tightens":"base.general.1","tool_id":"gragas"}`+"\n")
-	const own = "this rulebook's own rule"
-	if code, said := run("validate"); code == 0 || !strings.Contains(said, own) {
-		t.Fatalf("an own rule tightened: exit %d, want the finding %q\n%s", code, own, said)
+	const want = "tightens names base.general.1, and a rulebook tightens no rule"
+	if code, said := run("validate"); code == 0 || !strings.Contains(said, want) {
+		t.Fatalf("an authored rule tightened: exit %d, want the finding %q\n%s", code, want, said)
 	}
 	edit(t, dir, "rules.jsonl", `"origin":"authored"`, `"origin":"imported"`)
-	if code, said := run("validate"); code != 0 {
-		t.Errorf("an imported rule tightened: exit %d, want none\n%s", code, said)
+	if code, said := run("validate"); code == 0 || !strings.Contains(said, want) {
+		t.Errorf("an imported rule tightened: exit %d, want the finding %q\n%s", code, want, said)
 	}
 }

@@ -17,7 +17,7 @@ import (
 func readNaming(t *testing.T, glob string) error {
 	t.Helper()
 	files := map[string]string{
-		"tracked.json": "{}", ".gragas/presets/tsc/tsconfig.json": "{}", "node_modules/base/tsconfig.json": "{}", "base": "a file",
+		"tracked.json": "{}", ".gragas/presets/tsc/tsconfig.json": "{}", "node_modules/base/tsconfig.json": "{}", "base": "a file", "base.json": "{}",
 	}
 	w := porttest.NewWorld(t)
 	root := w.Seed("/repo", files)
@@ -58,6 +58,10 @@ func TestARefusalOverAnUntrackedFileSaysToAddIt(t *testing.T) {
 	want := "the file " + preset + " is not given to a read of the config at the project's root: it is not tracked: add it to git, then check again: " + port.ErrRefused.Error()
 	if got.Error() != want || untrackedIn(got) != preset {
 		t.Errorf("said %q naming %q, want %q", got, untrackedIn(got), want)
+	}
+	// a file in no folder of its own, met by a config at the project's root
+	if got := untrackedOver(t.Context(), refused, readNaming(t, "./base.json")); untrackedIn(got) != "base.json" {
+		t.Errorf("an untracked base.json is said as %v", got)
 	}
 	other := errors.New("the tool ran out of time")
 	if got := untrackedOver(t.Context(), other, untracked); !errors.Is(got, other) {

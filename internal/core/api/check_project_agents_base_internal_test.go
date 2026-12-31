@@ -22,7 +22,7 @@ func TestAChangedRecordOfAnAgentFileIsAnEditedRendering(t *testing.T) {
 	a := func(text string) model.WrittenFile { return record(at, text, "helper") }
 	b := record(kept, "b\n", "helper")
 	lock := func(release string, written ...model.WrittenFile) *model.LockRecord {
-		return &model.LockRecord{Release: release, Written: written}
+		return &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: release}}, Written: written}
 	}
 	both := []model.AgentFile{{Path: at, Text: "new\n"}, {Path: kept, Text: "b\n"}}
 	const edited, stale, missing = model.GateRenderingEdited, model.GateRenderingStale, model.GateRenderingMissing

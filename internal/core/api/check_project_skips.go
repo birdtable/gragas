@@ -27,21 +27,26 @@ func skipChecks(l project.Loaded, rules []model.Rule, today string, out model.Pr
 		if s.Tag != "" || project.BySubject(s) {
 			continue // tagSkipChecks says what a tag's line says, and a subject's line speaks for its rules
 		}
+		file := pinOf(l, s.File)
+		if s.Lift {
+			out = liftRow(s, file, l.Pin.Skips, out)
+			continue
+		}
 		entity := "skip of " + s.Rule
 		rule, held := book[s.Rule]
 		if project.OfSubject(s) {
 			entity = "skip of subject " + s.Subject
 			held = slices.ContainsFunc(rules, func(r model.Rule) bool { return project.LineNames(r, "", s.Subject) })
 		}
+		entity += inPackage(s.Package)
 		switch {
 		case !held:
 			what := "id"
 			if project.OfSubject(s) {
 				what = "subject"
 			}
-			out.Findings = append(out.Findings, gateFinding(model.GateOrphanedWaiver, entity, l.PinPath, s.Line,
-				entity+" leaves out nothing: the release holds no rule with that "+what,
-				"name one the release holds in "+l.PinPath+", or take the line out"))
+			out.Findings = append(out.Findings, gateFinding(model.GateOrphanedWaiver, entity, file, s.Line,
+				entity+" leaves out nothing: the release holds no rule with that "+what, orphanedFix(rules, s.Rule, file)))
 		case rule.Status == model.Retired:
 			out.Exempt = append(out.Exempt, entity+": redundant, as the rule is retired")
 		case s.Until == "":
@@ -49,25 +54,56 @@ func skipChecks(l project.Loaded, rules []model.Rule, today string, out model.Pr
 		case today == "":
 			unjudged++
 		case s.Until < today:
-			out.Findings = append(out.Findings, gateFinding(model.GateExpiredWaiver, entity, l.PinPath, s.Line,
+			out.Findings = append(out.Findings, gateFinding(model.GateExpiredWaiver, entity, file, s.Line,
 				entity+" ended on "+s.Until+", so the rule applies again",
-				"write a later until with its reason in "+l.PinPath+", or take the line out"))
+				"write a later until with its reason in "+file+", or take the line out"))
 		}
 	}
-	for _, k := range l.Pin.Take {
+	for _, k := range project.TakeOf(l.Pin, rules) {
 		if !slices.ContainsFunc(rules, func(r model.Rule) bool { return project.LineNames(r, k.Rule, k.Subject) }) {
 			entity := "take of " + k.Rule
 			if k.Rule == "" {
 				entity = "take of subject " + k.Subject
 			}
-			out.Findings = append(out.Findings, gateFinding(model.GateOrphanedWaiver, entity, l.PinPath, k.Line,
-				entity+" takes nothing: the release holds no such rule",
-				"name one the release holds in "+l.PinPath+", or take the line out"))
+			entity, file := entity+inPackage(k.Package), pinOf(l, k.File)
+			out.Findings = append(out.Findings, gateFinding(model.GateOrphanedWaiver, entity, file, k.Line,
+				entity+" takes nothing: the release holds no such rule", orphanedFix(rules, k.Rule, file)))
 		}
 	}
 	if unjudged > 0 {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the until of " + model.Plural(unjudged, "skip") + " was not checked: no date was given"})
 	}
+	return out
+}
+
+// pinOf is the pin that holds a line: a package's, file, or else l's.
+func pinOf(l project.Loaded, file string) string {
+	if file != "" {
+		return file
+	}
+	return l.PinPath
+}
+
+// inPackage is how a line of the package in folder is named after what it says,
+// "" for a line of the project's pin.
+func inPackage(folder string) string {
+	if folder == "" {
+		return ""
+	}
+	return " in package " + folder
+}
+
+// liftRow lists the lift s, of the pin file, and finds one that takes back no
+// skip of the project's among skips.
+func liftRow(s model.Skip, file string, skips []model.Skip, out model.ProjectCheck) model.ProjectCheck {
+	entity := "lift of " + s.Rule + inPackage(s.Package)
+	if !project.Lifts(s, skips) {
+		out.Findings = append(out.Findings, gateFinding(model.GateOrphanedWaiver, entity, file, s.Line,
+			entity+" lifts nothing: the project's pin holds no skip of that rule there",
+			"name a rule that the project's pin skips in "+file+", or take the line out"))
+		return out
+	}
+	out.Exempt = append(out.Exempt, entity+`: the project's skip does not hold there: the pin's reason is "`+s.Reason+`"`)
 	return out
 }
 
@@ -139,7 +175,7 @@ func skipPathChecks(repo fs.FS, l project.Loaded, rules []model.Rule, by excused
 	book := rulesByID(rules)
 	var unlisted error
 	for _, s := range l.Pin.Skips {
-		if !leavesOut(book, s) {
+		if s.Lift || !leavesOut(book, s) {
 			continue
 		}
 		runs := s.Until != "" && by.today != "" && s.Until >= by.today
@@ -155,10 +191,10 @@ func skipPathChecks(repo fs.FS, l project.Loaded, rules []model.Rule, by excused
 			return !was
 		}
 		if slices.ContainsFunc(s.In, missing) {
-			entity := by.entity(s)
-			out.Findings = append(out.Findings, gateFinding(model.GateOrphanedWaiver, entity, l.PinPath, s.Line,
+			entity, file := by.entity(s)+inPackage(s.Package), pinOf(l, s.File)
+			out.Findings = append(out.Findings, gateFinding(model.GateOrphanedWaiver, entity, file, s.Line,
 				"a path in the in of the "+entity+" is not in the project, so the line leaves out nothing there",
-				"write a folder or file the project has in "+l.PinPath+", or take the path out"))
+				"write a folder or file the project has in "+file+", or take the path out"))
 		}
 	}
 	if unlisted != nil {
@@ -207,9 +243,12 @@ func heldBefore(ctx context.Context, l project.Loaded, ask ProjectAsk, show func
 }
 
 // leftOutForGood says whether a skip of the whole project with no until names
-// rule: such a rule never counts as held.
+// rule: such a rule never counts as held. One that a package lifts is in force
+// there, so it does.
 func leftOutForGood(skips []model.Skip, rule model.RuleID) bool {
-	return slices.ContainsFunc(skips, func(s model.Skip) bool { return s.Until == "" && len(s.In) == 0 && s.Rule == string(rule) })
+	return slices.ContainsFunc(skips, func(s model.Skip) bool {
+		return !s.Lift && len(s.Except) == 0 && s.Until == "" && len(s.In) == 0 && s.Rule == string(rule)
+	})
 }
 
 // leftForGood are the lines with no until that name a rule of the book, one row a
@@ -218,7 +257,7 @@ func leftForGood(skips []model.Skip, from holdsFrom) []model.LeftOutRule {
 	out := []model.LeftOutRule{}
 	for _, s := range skips {
 		known := slices.ContainsFunc(from.book.Rules, func(r model.Rule) bool { return string(r.ID) == s.Rule && r.Status != model.Retired })
-		if !known || s.Until != "" {
+		if !known || s.Lift || s.Until != "" {
 			continue
 		}
 		folders := s.In
@@ -245,25 +284,4 @@ func withReplaced(left []model.LeftOutRule, from holdsFrom) []model.LeftOutRule 
 		return strings.Compare(string(a.Rule)+"\x00"+a.Path, string(b.Rule)+"\x00"+b.Path)
 	})
 	return slices.Compact(left)
-}
-
-// liveWaivers are the pin's waivers of the book's rules that are live on the
-// check's day, one row a folder: the rule, the folder and the last day, never
-// the reason.
-func liveWaivers(l project.Loaded, from holdsFrom) []model.WaivedRule {
-	out := []model.WaivedRule{}
-	for _, s := range l.Pin.Skips {
-		known := slices.ContainsFunc(from.book.Rules, func(r model.Rule) bool { return string(r.ID) == s.Rule })
-		if !known || s.Until == "" || from.date == "" || s.Until < from.date {
-			continue
-		}
-		folders := s.In
-		if len(folders) == 0 {
-			folders = []string{"."}
-		}
-		for _, f := range folders {
-			out = append(out, model.WaivedRule{Rule: s.Rule, Path: from.mask(strings.TrimSpace(f)), Until: s.Until})
-		}
-	}
-	return out
 }

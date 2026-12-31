@@ -120,8 +120,6 @@ type Loaded struct {
 	// Checkers are the rows of the table of checker code, in name order, in a
 	// book loaded from the tables. Nothing here holds them to the folders.
 	Checkers []model.CheckerRecord
-	// at is where the subjects of the contract checks stand, for Contracts.
-	at *positions
 }
 
 // skipped is whether a file's path lies where the go tool does not look for

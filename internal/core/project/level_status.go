@@ -15,7 +15,7 @@ func atLevel(book model.Book, levels []model.PinLevel, day string, units []Scope
 			_, ok := levelNames(k, r)
 			return ok && !levelEnded(k, day)
 		})
-		if named && r.Status == model.Active && slices.ContainsFunc(units, func(s Scope) bool { return Applies(r, s) }) {
+		if (named || r.Level != "") && r.Status == model.Active && slices.ContainsFunc(units, func(s Scope) bool { return Applies(r, s) }) {
 			n++
 		}
 	}

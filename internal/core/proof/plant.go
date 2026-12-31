@@ -70,3 +70,12 @@ func joinParts(out *bytes.Buffer, body []byte) error {
 // notPartRune is a rune a part does not hold: bytes are read as runes, so a
 // byte past '~' is one a part may not hold.
 func notPartRune(c rune) bool { return c < ' ' || c > '~' || c == '@' }
+
+// Planted is data with each plant marker joined, as a run places an example.
+func Planted(data []byte) ([]byte, error) { return plant(data) }
+
+// Unescaped is s as a screen shows its letters: with the colour codes and the
+// other escape sequences of a terminal taken out.
+func Unescaped(s string) string {
+	return screenOne.ReplaceAllString(titleCode.ReplaceAllString(s, ""), "")
+}

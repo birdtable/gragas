@@ -48,7 +48,7 @@ type ledgerKind[F, Q any, G interface{ Unchanged() bool }] struct {
 	what   string
 	fields func(req Q, today string) error
 	parse  func(file string, data []byte) (F, error)
-	apply  func(have F, req Q, rules []model.Rule, today, who string) (G, error)
+	apply  func(have F, req Q, book model.Book, today, who string) (G, error)
 	inForm func(file string, data []byte, have F) error
 }
 
@@ -58,8 +58,15 @@ func skipLedger(p port.Ports) ledgerKind[model.Pin, model.WaiveRule, project.Wai
 	return ledgerKind[model.Pin, model.WaiveRule, project.Waived]{
 		what: "pin", fields: project.WaiveFields,
 		parse: func(file string, data []byte) (model.Pin, error) { return project.ParsePin(p.FileNames, file, data) },
-		apply: func(pin model.Pin, req model.WaiveRule, rules []model.Rule, today, _ string) (project.Waived, error) {
-			return project.Waive(pin.Skips, req, rules, today)
+		apply: func(pin model.Pin, req model.WaiveRule, book model.Book, today, _ string) (project.Waived, error) {
+			got, err := project.Waive(pin.Skips, req, book.Rules, today)
+			if err == nil && !got.Already {
+				err = project.AskingOf(pin, book).RefuseSkip(got.Skip)
+			}
+			if err != nil {
+				return got, fmt.Errorf("%w", err)
+			}
+			return got, nil
 		},
 		inForm: func(string, []byte, model.Pin) error { return nil },
 	}
@@ -168,7 +175,7 @@ func readLedger[F, Q any, G interface{ Unchanged() bool }](ctx context.Context, 
 	default:
 		return none, fmt.Errorf("read %s: %w", r.file, err)
 	}
-	if got, err = k.apply(have, req, book.Rules, today, who); err != nil {
+	if got, err = k.apply(have, req, book, today, who); err != nil {
 		return none, refusedAt(at.label, err, mask)
 	}
 	if r.exists && !got.Unchanged() {

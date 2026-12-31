@@ -184,7 +184,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
-	dir, tables, unheld, err := pinnedTables(ctx, p, l, ask)
+	dir, tables, joined, unheld, err := pinnedTables(ctx, p, l, ask)
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
@@ -197,13 +197,13 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 		return model.QueryAnswer{}, err
 	}
 	absent := withoutFile(p.Tree, l, files)
-	facts, err := loadFacts(ctx, p, factsFrom{ask: ask, start: start}, ask.Files, tables, namedFiles{here: named, absent: absent})
+	facts, err := loadFacts(ctx, p, factsFrom{ask: ask, start: start, joined: joined}, ask.Files, tables, namedFiles{here: named, absent: absent})
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
 	var a model.QueryAnswer
 	var own fs.FS
-	if err = wholeBook(ctx, facts.rb, l.BookName()); err == nil {
+	if err = wholeBook(ctx, facts.rb, joined, l.BookName()); err == nil {
 		own, err = projectFS(p.Tree, l.Root, l.Folder)
 	}
 	if err == nil {

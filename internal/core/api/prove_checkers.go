@@ -53,7 +53,10 @@ func (w proveWriting) keyFound(ctx context.Context, dir model.Root, refOf map[st
 	if err != nil {
 		return err
 	}
-	return w.rep.unfoundChecker(code)
+	if err := w.rep.unfoundChecker(code); err != nil {
+		return err
+	}
+	return markAtBase(ctx, w.p, w.ask.Root, w.rep.say, jobs)
 }
 
 // unfoundBindings are the bindings, by text, that name a checker

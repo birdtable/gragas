@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
@@ -67,7 +66,7 @@ func TestTheReleaseHoldsACheckerForEachRowAndNoOther(t *testing.T) {
 		if c.analyzers {
 			analyzers = string(w.Seed("/analyzers", map[string]string{"a.go": "package a\n"}))
 		}
-		folders, code, err := compiledCheckers(context.Background(), w.Ports(), root, "", dir, analyzers)
+		folders, code, err := compiledCheckers(context.Background(), w.Ports(), root, "", checkerDirs{built: dir, analyzers: analyzers})
 		if c.says != "" {
 			refused, ok := errors.AsType[*release.Refusal](err)
 			if !ok || !strings.Contains(refused.Msg, c.says) {
@@ -163,7 +162,7 @@ func TestARowDeclaresItsFolderForARulebookAtTheRoot(t *testing.T) {
 	} {
 		w := porttest.NewWorld(t)
 		root := w.Seed("/book", c.files)
-		in, _, err := checkerCode(w.Ports(), root, c.dir, model.Book{}, format.Composed{})
+		in, _, err := checkerCode(w.Ports(), root, c.dir, model.Book{})
 		if err != nil {
 			t.Errorf("%s: %v", how, err)
 			continue
@@ -182,7 +181,7 @@ func TestACheckerWithNoRowIsToldToGiveItOne(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	root := w.Seed("/book", map[string]string{"checkers/house/checker.yaml": "name: house\n"})
-	_, _, err := compiledCheckers(context.Background(), w.Ports(), root, "", "", "")
+	_, _, err := compiledCheckers(context.Background(), w.Ports(), root, "", checkerDirs{built: "", analyzers: ""})
 	refused, ok := errors.AsType[*release.Refusal](err)
 	if !ok || !strings.Contains(refused.Hint, "a row in checkers.jsonl") || !strings.Contains(refused.Hint, "--checkers") {
 		t.Errorf("no row: %v; want it refused, saying to add the row and give --checkers", err)
@@ -204,7 +203,7 @@ func TestARulebookBelowTheTopReleasesItsBuiltCheckers(t *testing.T) {
 	w.SeedRepo(root, porttest.Repo{Heads: map[string]porttest.Rev{"HEAD": {Files: files}}})
 	dir := string(w.Seed("/built", map[string]string{"house/run.wasm": "x"}))
 	w.Seed(dir+"/house", map[string]string{"run.wasm": "x"})
-	_, code, err := compiledCheckers(t.Context(), w.Ports(), root, "rulebook", dir, "")
+	_, code, err := compiledCheckers(t.Context(), w.Ports(), root, "rulebook", checkerDirs{built: dir, analyzers: ""})
 	if err != nil || len(code) != 1 {
 		t.Fatalf("code %+v, %v; want the one checker", code, err)
 	}
@@ -223,11 +222,11 @@ func TestCheckersNobodyReleasesTakeAnEmptyFolder(t *testing.T) {
 	w := porttest.NewWorld(t)
 	root := w.Seed("/book", map[string]string{"checkers/house/README.md": "not released\n"})
 	empty := string(w.Seed("/built", map[string]string{}))
-	folders, code, err := compiledCheckers(t.Context(), w.Ports(), root, "rulebook", empty, "")
+	folders, code, err := compiledCheckers(t.Context(), w.Ports(), root, "rulebook", checkerDirs{built: empty, analyzers: ""})
 	if err != nil || len(folders) != 0 || len(code) != 0 {
 		t.Errorf("an empty folder: %v, %+v, %v; want no checker and no refusal", folders, code, err)
 	}
-	in, _, err := checkerCode(w.Ports(), root, "rulebook", model.Book{}, format.Composed{})
+	in, _, err := checkerCode(w.Ports(), root, "rulebook", model.Book{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +234,7 @@ func TestCheckersNobodyReleasesTakeAnEmptyFolder(t *testing.T) {
 	if _, found := link.Checkers(in); len(found) != 0 {
 		t.Errorf("found %v; want nothing", found)
 	}
-	_, _, err = compiledCheckers(t.Context(), w.Ports(), root, "rulebook", "", "")
+	_, _, err = compiledCheckers(t.Context(), w.Ports(), root, "rulebook", checkerDirs{built: "", analyzers: ""})
 	if refused, ok := errors.AsType[*release.Refusal](err); !ok || !strings.Contains(refused.Msg, "no --checkers folder") {
 		t.Errorf("no folder: %v; want it refused saying no --checkers folder is given", err)
 	}

@@ -7,6 +7,8 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // ownRuleProject is the project's side of verifyWorld with one rule of its own,
@@ -71,5 +73,48 @@ func TestVerifyRunsTheExamplesOfAProjectsOwnRule(t *testing.T) {
 				t.Errorf("verify = %+v; want the own rule %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestVerifyProvesTheProjectsExamples: with a line of change that gives a rule
+// examples, the rule holds where the tool catches the project's bad one and
+// does not where it catches nothing, and an example that is not there refuses
+// the verify.
+// Planted failure: verify proves the release's pair and says it holds.
+func TestVerifyProvesTheProjectsExamples(t *testing.T) {
+	t.Parallel()
+	const line = `{"rule": "base.errors.1", "examples": {"good": "ex/good.go", "bad": "ex/bad.go"}, "reason": "r"}`
+	for name, c := range map[string]struct {
+		bad, answer, refused string
+		noBad, untracked     bool
+	}{
+		"caught":      {bad: "errors.go:1:wrap-errors:wrap the error\n", answer: model.VerifyHolds},
+		"not caught":  {answer: model.VerifyNotHolding},
+		"not there":   {noBad: true, refused: "ex/bad.go is not there"},
+		"not tracked": {untracked: true, refused: "ex/bad.go is not tracked: add it to git"},
+	} {
+		files := skipping(t)
+		files[verifyPin] = strings.TrimSuffix(files[verifyPin], "\n}\n") + ",\n  \"change\": [" + line + "]\n}\n"
+		files["lint.json"], files["ex/good.go"] = "{}\n", "package ours\n"
+		if !c.noBad {
+			files["ex/bad.go"] = "package ours // bad\n"
+		}
+		e, steps := verifyWorldOf(t, false, c.bad, verifyChange{files: files})
+		index := map[string]string{"ex/good.go": "x", "ex/bad.go": "x"}
+		if c.untracked {
+			delete(index, "ex/bad.go")
+		}
+		e.SeedRepo(e.root, porttest.Repo{Index: index})
+		e.ask.OpenHistory = func() (port.History, error) { return steps.ports.History, nil }
+		got, err := coreapi.VerifyProject(t.Context(), steps.ports, string(e.root), verifyPin, e.ask)
+		if c.refused != "" {
+			if err == nil || !strings.Contains(err.Error(), c.refused) || steps.runs != 0 {
+				t.Errorf("%s: %v after %d runs, want it refused: %s", name, err, steps.runs, c.refused)
+			}
+			continue
+		}
+		if err != nil || len(got.Rules) != 1 || got.Rules[0].Answer != c.answer {
+			t.Errorf("%s: %+v (%v), want %s", name, got, err, c.answer)
+		}
 	}
 }

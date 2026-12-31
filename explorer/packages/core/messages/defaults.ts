@@ -300,21 +300,18 @@ export const defaultMessages = {
     "The rulebook holds nothing to draw yet; read the handbook to write the first rule.",
 
   // The rulebooks view: the chain this rulebook
-  // belongs to, its imports, its rule maps, its governance and its licences.
+  // belongs to, its base and layers, its rule maps, its governance and its licences.
   "rulebooks.question":
-    "What chain am I looking at: its parent, its imports, its rule maps and how it is governed?",
+    "What chain am I looking at: its base and the layers below, its rule maps and how it is governed?",
   "rulebooks.chain": "Chain",
-  "rulebooks.chain.role.parent": "Parent",
+  "rulebooks.chain.role.layer": "Below the base",
+  "rulebooks.chain.role.base": "Base",
   "rulebooks.chain.role.this": "This rulebook",
-  "rulebooks.chain.role.import": "Import",
   "rulebooks.chain.pin": "pinned at {version}",
+  "rulebooks.chain.hash": "fingerprint: {hash}",
   "rulebooks.kind": "Kind",
-  "rulebooks.imports": "Imports by part",
-  "rulebooks.imports.none": "This rulebook imports no part of another.",
-  "rulebooks.imports.parts": "parts: {parts}",
-  "rulebooks.imports.parts.all": "every part",
-  "rulebooks.imports.hash": "fingerprint: {hash}",
   "rulebooks.maps": "Rule maps",
+  "rulebooks.maps.of": "In {rulebook}",
   "rulebooks.maps.none": "No rulebook maps its rules onto this one.",
   "rulebooks.maps.counts":
     "{kept} kept, {tighter} tighter, {weaker} weaker, {gone} gone, {new} new",
@@ -338,6 +335,7 @@ export const defaultMessages = {
   "rule.question":
     "What does this rule say, why, what is it bound to, and how did it get here?",
   "rule.missing": "No rule goes by {id}.",
+  "rule.rulebooks": "Rulebook: {names}",
   "rule.anatomy": "What it says",
   "rule.reasoning": "Reasoning",
   "rule.pairs": "Pairs",
@@ -377,6 +375,7 @@ export const defaultMessages = {
     other: "{count} releases, {changes} changes",
   },
   "changelog.release": "Release {version}",
+  "changelog.release.of": "{rulebook}: release {version}",
   "changelog.release.bump": "{bump} release",
   "changelog.release.date": "on {date}",
   "changelog.release.changes": {
@@ -498,6 +497,8 @@ export const defaultMessages = {
   "rules.facet.tool": "Tool",
   "rules.facet.owner": "Owner",
   "rules.facet.status": "Status",
+  "rules.facet.rulebook": "Rulebook",
+  "rules.col.rulebook": "Rulebook",
   "rules.facet.any": "any",
   "rules.facet.option": "{value} ({count})",
   "rules.table": "Rules of {part}",

@@ -1,0 +1,3 @@
+kind: Added
+body: "`gragas check` says when git does not start the project's own pre-commit or pre-push in this clone, with the line that mends it. It is only listed unless `--fail-on hooks-not-run` names it, and it is not asked on CI."
+time: 2026-12-31T07:30:00Z

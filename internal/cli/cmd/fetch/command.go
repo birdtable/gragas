@@ -10,6 +10,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -55,19 +56,21 @@ refused, as is one whose tag states another rulebook,
 version or fingerprint. Where the pin names another
 version than the lock, that release is fetched too, and
 kept only when its tag states its fingerprint. With no
-lock nothing is fetched. Fetch writes no file of the
-project. Then it reads the rulebook's withdrawn list at the tip of its source, warns when it
+lock nothing is fetched. A pin of several rulebooks has
+each one's release fetched so, held to its own entry of
+the lock, and each one's withdrawn list read. Fetch
+writes no file of the project. Then it reads the rulebook's withdrawn list at the tip of its source, warns when it
 withdraws the pinned release, and keeps the releases it
 withdraws in this machine's state file. A list that takes
 back a withdrawal kept there is refused.
 
-In a rulebook, it fetches the release of the parent that
-rulebook.json extends, held to extends.content_hash and to
-the fingerprint of the release's tree as every command that
-reads the parent holds it. Then it reads the parent's withdrawn
-list at the tip of its source, and warns when it withdraws that
-release. A release refused is not kept. Without --apply it
-reads the cache alone, reaches no network and changes nothing.
+In a rulebook, it fetches the release of the base that
+rulebook.json names, held to base.fingerprint; with none
+written it names the one the release has. Then it reads the
+base's withdrawn list at the tip of its source, and warns when
+it withdraws that release. A release refused is not kept.
+Without --apply it reads the cache alone, reaches no network
+and changes nothing.
 
   gragas fetch
   gragas fetch --apply`,
@@ -97,15 +100,34 @@ func run(c *cobra.Command, s kit.Session) int {
 // planned ends a dry run on what --apply would do.
 func planned(s kit.Session, f model.Fetch) int {
 	s.Data(f)
+	var items, same []string
+	for _, one := range each(f) {
+		changes := plan(s, one)
+		if len(changes) == 0 {
+			same = append(same, nothing(one))
+		}
+		items = append(items, changes...)
+	}
+	if len(items) == 0 {
+		return s.End(kit.Ending{Word: model.Done, What: strings.Join(same, "; ")})
+	}
+	return s.End(kit.Ending{Word: model.Done, What: "nothing was fetched yet, the lines above are the plan", Next: applyLine,
+		Lead: []model.Block{model.List{Items: items}, model.DryRunFooter{Flag: "--apply"}}})
+}
+
+// each are the releases of f: its own, and those of the pin's later rulebooks.
+func each(f model.Fetch) []model.Fetch {
+	return append([]model.Fetch{f}, f.Further...)
+}
+
+// plan are the changes --apply would make for the one release f, none when
+// there is nothing to do.
+func plan(s kit.Session, f model.Fetch) []string {
 	var items []string
 	switch f.State {
 	case model.FetchHeld:
-		if f.Pinned == nil || (f.Pinned.State != model.FetchMissing && f.Pinned.State != model.FetchChanged) {
-			return s.End(kit.Ending{Word: model.Done, What: nothing(f)})
-		}
-		items = nil
 	case model.FetchFolder, model.FetchPlaced, model.FetchNone:
-		return s.End(kit.Ending{Word: model.Done, What: nothing(f)})
+		return nil
 	case model.FetchMissing:
 		items = []string{s.Change("fetch", release(f)+" into the releases cache")}
 	case model.FetchChanged:
@@ -123,25 +145,33 @@ func planned(s kit.Session, f model.Fetch) int {
 	if p := f.Pinned; p != nil && (p.State == model.FetchMissing || p.State == model.FetchChanged) {
 		items = append(items, s.Change("fetch", "release "+p.Version+", which the pin names, into the releases cache"))
 	}
-	return s.End(kit.Ending{Word: model.Done, What: "nothing was fetched yet, the lines above are the plan", Next: applyLine,
-		Lead: []model.Block{model.List{Items: items}, model.DryRunFooter{Flag: "--apply"}}})
+	return items
 }
 
 // fetched ends a run with --apply on what it did.
 func fetched(s kit.Session, f model.Fetch) int {
 	s.Data(f)
-	switch f.State {
-	case model.FetchPlaced:
-		var items []string
-		if f.Again {
-			items = append(items, s.Change("remove", "the cached copy of "+release(f)+", which had changed"))
+	var (
+		items []string
+		lead  []model.Block
+		said  []string
+	)
+	for _, one := range each(f) {
+		what := nothing(one)
+		if one.State == model.FetchPlaced {
+			if one.Again {
+				items = append(items, s.Change("remove", "the cached copy of "+release(one)+", which had changed"))
+			}
+			items = append(items, s.Change("fetch", release(one)+" into the releases cache"))
+			what = release(one) + " is fetched, and its files have the content hash " + one.ContentHash + held(one)
 		}
-		items = append(items, s.Change("fetch", release(f)+" into the releases cache"))
-		return s.End(kit.Ending{Word: model.Done, What: release(f) + " is fetched, and its files have the content hash " + f.ContentHash + held(f) + pinned(f),
-			Lead: append([]model.Block{model.List{Items: items}}, withdrawn(f)...)})
-	case model.FetchFolder, model.FetchMissing, model.FetchHeld, model.FetchChanged, model.FetchFirst, model.FetchNone:
+		said = append(said, what+pinned(one))
+		lead = append(lead, withdrawn(one)...)
 	}
-	return s.End(kit.Ending{Word: model.Done, What: nothing(f) + pinned(f), Lead: withdrawn(f)})
+	if len(items) > 0 {
+		lead = append([]model.Block{model.List{Items: items}}, lead...)
+	}
+	return s.End(kit.Ending{Word: model.Done, What: strings.Join(said, "; "), Lead: lead})
 }
 
 // pinned says what a run did with the release a bumped pin names.
@@ -198,15 +228,15 @@ func nothing(f model.Fetch) string {
 	case model.FetchFolder:
 		return "nothing to fetch: " + f.Pin + " names a folder of the repository, not a release"
 	case model.FetchNone:
-		return "nothing to fetch: " + f.Pin + " extends no parent"
+		return "nothing to fetch: " + f.Pin + " names no base"
 	case model.FetchMissing, model.FetchHeld, model.FetchChanged, model.FetchPlaced, model.FetchFirst:
 	}
 	return "nothing to do: " + release(f) + " is fetched, and its files have the content hash it is held to" + held(f)
 }
 
-// held is what a parent's release is held to beside its content hash.
+// held is what a base's release is held to beside its content hash.
 func held(f model.Fetch) string {
-	if !f.Parent {
+	if !f.Base {
 		return ""
 	}
 	return " and match its fingerprint"

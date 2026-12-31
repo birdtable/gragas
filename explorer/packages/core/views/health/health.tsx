@@ -35,7 +35,7 @@ import {
 } from "../../parts/index.ts";
 import { hasRelease } from "../../selectors/index.ts";
 import {
-  healthView,
+  healthViews,
   type HealthSet,
   type HealthTile,
   type HealthView as HealthData,
@@ -104,9 +104,14 @@ function TileItem({ tile }: Readonly<{ tile: HealthTile }>): ReactElement {
 function SetBlock({
   set,
   labelled,
-}: Readonly<{ set: HealthSet; labelled: boolean }>): ReactElement {
+  within,
+}: Readonly<{
+  set: HealthSet;
+  labelled: boolean;
+  within: string;
+}>): ReactElement {
   const heading = say(`health.set.${set.role}`);
-  const id = `health-set-${set.role}`;
+  const id = `${within}health-set-${set.role}`;
   return (
     <section
       data-part="health-set"
@@ -129,11 +134,15 @@ function SetBlock({
   );
 }
 
-function Changes({ view }: Readonly<{ view: HealthData }>): ReactElement {
+function Changes({
+  view,
+  within,
+}: Readonly<{ view: HealthData; within: string }>): ReactElement {
   const { changes } = view;
+  const id = `${within}health-changes`;
   return (
-    <section data-part="health-changes" aria-labelledby="health-changes">
-      <h2 id="health-changes">{say("health.change.heading")}</h2>
+    <section data-part="health-changes" aria-labelledby={id}>
+      <h2 id={id}>{say("health.change.heading")}</h2>
       {changes.total === 0 ? (
         <p>{say("health.change.none", { release: changes.release })}</p>
       ) : (
@@ -175,13 +184,42 @@ function Content({
   if (!hasRelease(page.documents)) {
     return <EmptyFrame title={say("absent.no-release")} />;
   }
-  const view = healthView(page);
+  return (
+    <>
+      {/* ids by place: a name may hold a space, which splits aria-labelledby */}
+      {healthViews(page).map(({ rulebook, view }, i) =>
+        rulebook === undefined ? (
+          <Numbers key="" view={view} within="" />
+        ) : (
+          <section
+            key={rulebook}
+            data-part="health-rulebook"
+            aria-labelledby={`health-release-${String(i)}`}
+          >
+            <h2 id={`health-release-${String(i)}`}>{rulebook}</h2>
+            <Numbers view={view} within={`release-${String(i)}-`} />
+          </section>
+        ),
+      )}
+    </>
+  );
+}
+
+function Numbers({
+  view,
+  within,
+}: Readonly<{ view: HealthData; within: string }>): ReactElement {
   return (
     <>
       {view.sets.map((set) => (
-        <SetBlock key={set.role} set={set} labelled={view.sets.length > 1} />
+        <SetBlock
+          key={set.role}
+          set={set}
+          labelled={view.sets.length > 1}
+          within={within}
+        />
       ))}
-      <Changes view={view} />
+      <Changes view={view} within={within} />
     </>
   );
 }

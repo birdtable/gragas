@@ -138,3 +138,76 @@ func TestASwitchTakesALineOfChange(t *testing.T) {
 		}
 	}
 }
+
+// TestASwitchLeavesAQuestionAboutWordsOpen: a switch to a rulebook that words a
+// rule otherwise names the line in its plan and leaves the question open in the
+// lock, so check takes the was_words it wrote and lists the question.
+// Planted failure: a switch judges a line's value alone.
+func TestASwitchLeavesAQuestionAboutWordsOpen(t *testing.T) {
+	t.Parallel()
+	s := swLimits(t, `{"rule": "std.errors.2", "sentence": "Keep the limit.", "reason": "r"}`, "max-errors", 10, "")
+	target := s.target
+	s.target = func(files map[string]string) {
+		target(files)
+		var book map[string]any
+		if err := json.Unmarshal([]byte(files["rulebook.json"]), &book); err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range book["book"].(map[string]any)["rules"].([]any) {
+			if rule := r.(map[string]any); rule["id"] == "std.errors.20" {
+				rule["statement"] = "Name the limit otherwise."
+			}
+		}
+		out, err := json.Marshal(book)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files["rulebook.json"] = string(out)
+	}
+	// the release after the target's, which words the rules as it does
+	next := s.arrived(t)
+	for at, text := range next {
+		next[at] = strings.ReplaceAll(text, "2.0.0", "2.1.0")
+	}
+	s.plant = func(w *porttest.World) { w.SeedFolderRelease(swSource, "v2.1.0", next) }
+	w := s.world(t)
+	ch := s.change(t, w)
+	out, ok := ch.Preview(t.Context())
+	if !ok {
+		t.Fatalf("no plan: %+v", out.Refusal)
+	}
+	const moved = "the rulebook moved std.errors.20's sentence"
+	if said := titledLines(out.Plan, project.UpgradeValues); len(said) != 1 || !strings.Contains(said[0], moved) {
+		t.Errorf("the plan says %q", said)
+	}
+	if rows := ch.OpenRows(); len(rows) != 1 || !strings.Contains(rows[0], moved) {
+		t.Errorf("open rows %q", rows)
+	}
+	if done := ch.Apply(t.Context(), ""); done.Word != model.Done {
+		t.Fatalf("the switch ended %+v (%v)", done, done.Refusal)
+	}
+	if pin := upFiles(w)[pinFile]; !strings.Contains(pin, `"was_words"`) {
+		t.Errorf("the pin has no was_words:\n%s", pin)
+	}
+	if got := askedRows(t, w); len(got) != 1 || got[0].Rule != "std.errors.20" {
+		t.Errorf("the lock keeps %+v", got)
+	}
+	ask := upProject{}.asked(w)
+	ask.Today = today
+	got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), upRepo, pinFile, ask)
+	if err != nil {
+		t.Fatalf("check: %v", err)
+	}
+	for _, f := range got.Findings {
+		if strings.Contains(f.Msg, "was_words") {
+			t.Errorf("check finds %s", f.Msg)
+		}
+	}
+	if !slices.ContainsFunc(got.Exempt, func(l string) bool { return strings.Contains(l, "std.errors.20: the question is open") }) {
+		t.Errorf("check lists no open question: %q", got.Exempt)
+	}
+	up := planned(t, w, upProject{})
+	if out, ok := up.Preview(t.Context()); !ok || len(up.OpenRows()) != 1 || !strings.Contains(up.OpenRows()[0], moved) {
+		t.Errorf("the next upgrade asks %q (%+v)", up.OpenRows(), out.Refusal)
+	}
+}

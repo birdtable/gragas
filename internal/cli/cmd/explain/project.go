@@ -135,6 +135,7 @@ func projectLead(e model.ProjectExplained) []model.Block {
 	}
 	out = append(out, ruleBlocks(e.Says)...)
 	out = append(out, notes(e.Changes)...)
+	out = append(out, notes(e.Levels)...)
 	out = append(out, notes(e.Places)...)
 	if e.Unit != "" {
 		out = append(out, model.Note{Text: "read for " + e.Unit})
@@ -146,7 +147,7 @@ func projectLead(e model.ProjectExplained) []model.Block {
 		out = append(out, model.Note{Text: e.SourceUnasked})
 	}
 	out = append(out, pathBlocks(e)...)
-	out = append(out, undecidedNotes(e)...)
+	out = append(append(out, undecidedNotes(e)...), notes(e.Layers)...)
 	if len(e.Observations) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "observed", Priority: 9}, {Title: "layer", Priority: 6}, {Title: "decision", Priority: 5}, {Title: "switch", Priority: 7}}}
 		for _, o := range e.Observations {
@@ -207,27 +208,23 @@ func ruleBlocks(t *model.RuleText) []model.Block {
 	if t == nil {
 		return nil
 	}
-	out := []model.Block{model.Heading{Text: string(t.Rule) + " (" + t.Status + ")"}, model.List{Items: lines(t.Statement)}}
+	old := model.RulebookWords{}
+	if t.Rulebook != nil {
+		old = *t.Rulebook
+	}
+	out := []model.Block{model.Heading{Text: string(t.Rule) + " (" + t.Status + ")"}, model.List{Items: lines(marked(t.Statement, old.Statement != ""))}}
 	if t.NoTool != "" {
 		out = append(out, model.Note{Text: "no tool can judge it: " + t.NoTool})
 	}
-	if r := t.Reasoning; r != nil {
-		var why []string
-		if r.Definition != "" {
-			why = lines(r.Definition)
+	if why := reasonLines(t.Reasoning); len(why) > 0 {
+		out = append(out, model.Note{Text: marked("reasoning", old.Reasoning != nil)}, model.List{Items: why})
+	}
+	if t.Rulebook != nil {
+		var says []string
+		if old.Statement != "" {
+			says = lines(old.Statement)
 		}
-		for _, p := range r.Pros {
-			why = append(why, "for: "+strings.Join(lines(p), " "))
-		}
-		for _, c := range r.Cons {
-			why = append(why, "against: "+strings.Join(lines(c), " "))
-		}
-		if r.Decision != "" {
-			why = append(why, "decision: "+r.Decision)
-		}
-		if len(why) > 0 {
-			out = append(out, model.Note{Text: "reasoning"}, model.List{Items: why})
-		}
+		out = append(out, model.Note{Text: "The rulebook says:"}, model.List{Items: append(append(says, reasonLines(old.Reasoning)...), exampleLines(old)...)})
 	}
 	out = append(out, ownCheckNotes(t.ProjectChecks)...)
 	if len(t.HeldBy) == 0 && len(model.HeldByOwnCheck(t.ProjectChecks)) == 0 {
@@ -237,12 +234,60 @@ func ruleBlocks(t *model.RuleText) []model.Block {
 		return append(out, model.Note{Text: "no example: " + t.NoPair})
 	}
 	from := "the pinned rulebook"
-	if t.Pair.Installed != "" {
+	switch {
+	case old.Examples != nil:
+		from = "this project's words"
+		if len(t.HeldBy) == 0 {
+			out = append(out, model.Note{Text: "no tool holds the rule, so nothing proves this project's examples"})
+		}
+	case t.Pair.Installed != "":
 		from = "the installed build " + t.Pair.Installed
 	}
 	return append(out,
 		model.Note{Text: fmt.Sprintf("good, %s of %s", t.Pair.Good.File, from)}, model.List{Items: lines(t.Pair.Good.Text)},
 		model.Note{Text: fmt.Sprintf("bad, %s of %s", t.Pair.Bad.File, from)}, model.List{Items: lines(t.Pair.Bad.Text)})
+}
+
+// marked is text, saying after it that the project worded it where it did.
+func marked(text string, worded bool) string {
+	if !worded {
+		return text
+	}
+	return text + " [this project's words]"
+}
+
+// exampleLines name the rulebook's example files the project's stand for, and
+// those that stay.
+func exampleLines(old model.RulebookWords) []string {
+	var out []string
+	if old.Examples != nil {
+		out = append(out, "examples: "+old.Examples.Good+" and "+old.Examples.Bad)
+	}
+	if len(old.Stay) > 0 {
+		out = append(out, "still in force: "+strings.Join(old.Stay, ", "))
+	}
+	return out
+}
+
+// reasonLines are the lines of a rule's reasoning, none for a rule with none.
+func reasonLines(r *model.Reasoning) []string {
+	if r == nil {
+		return nil
+	}
+	var why []string
+	if r.Definition != "" {
+		why = lines(r.Definition)
+	}
+	for _, p := range r.Pros {
+		why = append(why, "for: "+strings.Join(lines(p), " "))
+	}
+	for _, c := range r.Cons {
+		why = append(why, "against: "+strings.Join(lines(c), " "))
+	}
+	if r.Decision != "" {
+		why = append(why, "decision: "+r.Decision)
+	}
+	return why
 }
 
 // ownCheckNotes says what the project's checks file says of a rule: the
@@ -276,7 +321,7 @@ func pathBlocks(e model.ProjectExplained) []model.Block {
 	if len(e.Rules) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "rule", Priority: 9}, {Title: "status", Priority: 8}, {Title: "bound to", Priority: 9}, {Title: "statement", Priority: 3}}}
 		for _, r := range e.Rules {
-			t.Rows = append(t.Rows, []string{string(r.Rule), r.Status, holders(r), firstLine(r.Statement)})
+			t.Rows = append(t.Rows, []string{string(r.Rule), r.Status, holders(r), marked(firstLine(r.Statement), r.Rulebook != nil)})
 		}
 		return []model.Block{t}
 	}

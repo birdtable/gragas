@@ -431,7 +431,7 @@ func TestLoadRefusesACachedReleaseWhoseHashDiffers(t *testing.T) {
 			}
 			want := c.lock(sum)
 			lock := lockOf("1.0.0")
-			lock.Fingerprint = want
+			lock.Head().Fingerprint = want
 			got, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, held)
 			if got.Rulebook != "" {
 				t.Errorf("AtLock's rulebook = %q, want none", got.Rulebook)

@@ -36,6 +36,8 @@ export interface Rule {
   /** A binding of the rule carries a remedy. */
   readonly fix: boolean;
   readonly owners: readonly string[];
+  /** The rulebooks that hold the rule; none on the page of one rulebook. */
+  readonly books: readonly string[];
 }
 
 /** The rules the rows name, in their order, each joined to its rows by id. */
@@ -49,6 +51,7 @@ export function rulesOf(rows: Rows): readonly Rule[] {
   const kinds = byRule(rows["rule-kinds"]);
   const tools = byRule(rows["rule-tools"]);
   const owners = byRule(rows["rule-owners"]);
+  const books = byRule(rows["rule-rulebooks"] ?? []);
   return rows.rules.map(({ id, strength, status, standing }) => {
     const holding = tools(id);
     return {
@@ -64,6 +67,7 @@ export function rulesOf(rows: Rows): readonly Rule[] {
         holding.length === 0 ? null : Math.max(...holding.map((t) => t.rung)),
       fix: holding.some((t) => t.fix),
       owners: owners(id).map((o) => o.owner),
+      books: books(id).map((b) => b.rulebook),
     };
   });
 }
@@ -100,6 +104,8 @@ function valuesOf(
       return rule.owners;
     case "status":
       return [rule.status];
+    case "rulebook":
+      return rule.books;
   }
 }
 
@@ -199,6 +205,7 @@ export function countsFor(
       tool: facet("tool"),
       owner: facet("owner"),
       status: facet("status"),
+      rulebook: facet("rulebook"),
     },
   };
 }

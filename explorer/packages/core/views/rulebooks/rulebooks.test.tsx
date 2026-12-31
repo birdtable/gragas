@@ -78,30 +78,31 @@ const boxes = (): Element[] => [
 ];
 
 describe("the default story", () => {
-  test("shows the parent, this rulebook and the import with their pins", () => {
+  test("shows the layers, the base and this rulebook with their pins", () => {
     shown = render(draw(args("Default")));
     expect(boxes().map((b) => b.getAttribute("data-role"))).toEqual([
-      "parent",
+      "layer",
+      "base",
       "this",
-      "import",
     ]);
     const text = boxes().map((b) => b.textContent ?? "");
-    expect(text[0]).toContain("fixture-parent");
-    expect(text[0]).toContain("0.9.0");
-    expect(text[1]).toContain("fixture-base");
-    expect(text[1]).toContain("1.2.0");
-    expect(text[2]).toContain("fixture-other");
-    expect(text[2]).toContain("ui");
+    expect(text[0]).toContain("fixture-root");
+    expect(text[0]).toContain("0.3.0");
+    expect(text[1]).toContain("fixture-parent");
+    expect(text[1]).toContain("0.9.0");
+    expect(text[2]).toContain("fixture-base");
+    expect(text[2]).toContain("1.2.0");
   });
 
-  test("draws each import's fingerprint", () => {
+  test("draws the fingerprint of the base and of each layer", () => {
     shown = render(draw(args("Default")));
-    const hash = fixturePage.rows.imports[0]?.content_hash ?? "";
-    expect(hash).toMatch(/^t2:[0-9a-f]{64}$/);
+    const hashes = fixturePage.rows.bases.map((b) => b.fingerprint);
+    expect(hashes[1]).toMatch(/^t2:[0-9a-f]{64}$/);
     expect(
-      shown.container.querySelector('[data-part="rulebooks-hash"]')
-        ?.textContent,
-    ).toBe(`fingerprint: ${hash}`);
+      [...shown.container.querySelectorAll('[data-part="rulebooks-hash"]')].map(
+        (e) => e.textContent,
+      ),
+    ).toEqual(hashes.map((h) => `fingerprint: ${h}`));
   });
 
   const withPage = (page: typeof fixturePage): RulebooksRegionProps => ({
@@ -115,15 +116,6 @@ describe("the default story", () => {
   const maps = (): string =>
     shown?.container.querySelector('[data-part="rulebooks-maps"]')
       ?.textContent ?? "";
-
-  test("says an import with no part written takes every part", () => {
-    shown = render(draw(withRows({ "import-parts": [] })));
-    const imports = shown.container.querySelector(
-      '[data-part="rulebooks-imports"]',
-    );
-    expect(imports?.textContent).toContain("every part");
-    expect(boxes()[2]?.textContent).toContain("every part");
-  });
 
   test("says so when the rows name no rulebook", () => {
     shown = render(draw(withRows({ identity: [] })));

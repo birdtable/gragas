@@ -37,7 +37,8 @@ func judged(ctx context.Context, s port.Store, f loadedFacts, q model.QueryAsk, 
 // tags: it asks about the packages that hold those files alone.
 func judgedFiles(ctx context.Context, f loadedFacts, files []string, out model.QueryAnswer) (model.QueryAnswer, error) {
 	holding := project.Holding(f.pkgs, files)
-	f.missing = slices.DeleteFunc(slices.Clone(f.missing), func(m model.MissingTag) bool { return !slices.Contains(holding, m.Package) })
+	declarers := project.Declarers(f.pkgs, holding)
+	f.missing = slices.DeleteFunc(slices.Clone(f.missing), func(m model.MissingTag) bool { return !slices.Contains(declarers, m.Package) })
 	open, err := openRules(ctx, f, holding)
 	if err != nil || len(f.missing) == 0 && len(open) == 0 {
 		return out, err

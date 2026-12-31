@@ -118,7 +118,7 @@ func TestTheRulesOfOneLineAreAskedTogetherAndAKeptRuleIsNotAskedAgain(t *testing
 		rule string
 		line int
 	}{{"a", 3}, {"b", 3}, {"a", 7}} {
-		w.leaveOpen(project.WeakLine{Rules: []model.RuleID{model.RuleID(at.rule)}},
+		w.leaveOpen(project.WeakLine{Rules: []model.RuleID{model.RuleID(at.rule)}}, "standin",
 			plugin.CompareLine{File: "own.yaml", Line: at.line, EndLine: at.line}, func(func(string) string) string { return at.rule })
 	}
 	if len(k.open) != 2 || !slices.Equal(k.open[0].Rules, []string{"a", "b"}) {
@@ -141,7 +141,7 @@ func TestOneLinesRuleIsAskedOnceAndTwoFilesAreTwoLines(t *testing.T) {
 	k := &keeping{pin: "pin.json", say: mask, today: "2027-01-01"}
 	w := weakerLines{own: ownSettings{say: mask, keep: k}}
 	for _, file := range []string{"secret.yaml", "secret.yaml", "***.yaml"} {
-		w.leaveOpen(project.WeakLine{Rules: []model.RuleID{"a"}},
+		w.leaveOpen(project.WeakLine{Rules: []model.RuleID{"a"}}, "standin",
 			plugin.CompareLine{File: file, Line: 3, EndLine: 3}, func(func(string) string) string { return "a" })
 	}
 	if len(k.open) != 2 || !slices.Equal(k.open[0].Rules, []string{"a"}) || len(k.open[0].line.Rules) != 1 {
@@ -168,6 +168,46 @@ func TestAWeakLinesFoldersAreNamedAsTheProjectNamesThem(t *testing.T) {
 		got := lineAsked(line, c.project)
 		if !slices.Equal(got.Folders, c.want) || (len(got.Rules) > 0) != (len(c.want) > 0) {
 			t.Errorf("%s: asked as %+v, want folders %q", name, got, c.want)
+		}
+	}
+}
+
+// TestAKeptValueIsOfTheSettingTheLineGives: of a rule with two settings, a 3
+// and b 5, a line that gives a another value keeps a's. Where a line of change
+// or a waiting row gives a the value b has in the release, nothing is offered.
+// Planted failure: the setting is found by its value in the release alone, so
+// the value is offered for b, which the line never gives.
+func TestAKeptValueIsOfTheSettingTheLineGives(t *testing.T) {
+	t.Parallel()
+	rule := model.Rule{ID: "base.errors.9", Status: model.Active, Strength: model.Must}
+	for key, value := range map[string]int64{"a": 3, "b": 5} {
+		rule.Bindings = append(rule.Bindings, model.Binding{Tool: "standin", Target: model.TargetSource, Key: key,
+			Value: value, Severity: model.SeverityError})
+	}
+	for name, row := range map[string]struct {
+		changes []model.PinChange
+		waits   []model.LockWait
+		ours    int
+		offered bool
+	}{
+		"the release's value": {ours: 3, offered: true},
+		"a line of change gives the other": {ours: 3, offered: true,
+			changes: []model.PinChange{{Rule: "base.errors.9", Tool: "standin", Key: "b", Value: int64(7), Reason: "r"}}},
+		"a line of change gives a": {ours: 5,
+			changes: []model.PinChange{{Rule: "base.errors.9", Tool: "standin", Key: "a", Value: int64(5), Reason: "r"}}},
+		"a waits": {ours: 5,
+			waits: []model.LockWait{{Rule: "base.errors.9", Tool: "standin", Target: model.TargetSource, Key: "a",
+				Held: &model.LockSetting{Value: int64(5)}}}},
+	} {
+		w := weakerLines{own: ownSettings{keep: &keeping{today: "2026-12-31"}}, got: pinnedRelease{book: model.Book{Rules: []model.Rule{rule}}}}
+		w.l.Pin.Changes, w.l.Records.Lock = row.changes, &model.LockRecord{Waits: row.waits}
+		kept := w.valueOf(project.WeakLine{Rules: []model.RuleID{rule.ID}, Folders: []string{""}}, "standin",
+			plugin.CompareLine{Ours: canon.Int(row.ours), Theirs: canon.Int(9)})
+		switch {
+		case row.offered && (kept == nil || kept.line.Key != "a"):
+			t.Errorf("%s: a is not offered: %+v", name, kept)
+		case !row.offered && kept != nil:
+			t.Errorf("%s: offered %+v", name, kept.line)
 		}
 	}
 }

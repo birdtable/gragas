@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+    A project that follows several rulebooks moves one of them by a command: `gragas upgrade --rulebook <name>` takes its newer release, and `gragas switch --rulebook <name>` leaves it for another rulebook; `gragas plan --rulebook <name>` previews the upgrade. The others keep their release, their row of the lock, their rules that wait and their old findings. The plan says which rules are shared no longer and which are shared now, and a move after which a `skip`, `level` or `change` line of the pin would name other rules is refused with the line.
+time: 2026-12-31T04:00:00Z

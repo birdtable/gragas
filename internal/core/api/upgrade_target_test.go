@@ -114,7 +114,7 @@ func upLockOf(version, sum string, files map[string]string) string {
 	for _, ref := range slices.SortedFunc(maps.Keys(shipped), func(a, b model.PluginRef) int { return strings.Compare(a.Name, b.Name) }) {
 		rows = append(rows, `{"digest":"`+string(pluginbundle.BundleOf(shipped[ref]).Read)+`","name":"`+ref.Name+`","version":"`+ref.Version+`"}`)
 	}
-	return `{"commit":"","files":[` + strings.Join(list, ",") + `],"fingerprint":"` + sum + `","format":4,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"package":"","plugins":[` + strings.Join(rows, ",") + `],"release":"fixture-parent","tools":[],"version":"` + version + `","written":[]}` + "\n"
+	return `{"format":5,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"rulebooks":[{"commit":"","files":[` + strings.Join(list, ",") + `],"fingerprint":"` + sum + `","package":"","plugins":[` + strings.Join(rows, ",") + `],"release":"fixture-parent","version":"` + version + `"}],"tools":[],"written":[]}` + "\n"
 }
 
 // upgradedLock is upLockOf for a lock an upgrade from the release at from wrote.

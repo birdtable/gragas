@@ -19,9 +19,9 @@ import (
 func TestThePlansLockDecidesTheApprovalInTheWorkflow(t *testing.T) {
 	t.Parallel()
 	lockOf := func(names ...string) []model.Target {
-		lock := model.LockRecord{Release: "r", Version: "1.0.0", Fingerprint: "sha256:" + strings.Repeat("a", 64)}
+		lock := model.LockRecord{Rulebooks: []model.LockRulebook{{Release: "r", Version: "1.0.0", Fingerprint: "sha256:" + strings.Repeat("a", 64)}}}
 		for _, name := range names {
-			lock.Plugins = append(lock.Plugins, model.LockPlugin{Name: name, Version: "1.0.0", Digest: "sha256:" + strings.Repeat("b", 64)})
+			lock.Head().Plugins = append(lock.First().Plugins, model.LockPlugin{Name: name, Version: "1.0.0", Digest: "sha256:" + strings.Repeat("b", 64)})
 		}
 		data, err := project.WriteLockRecord(lock)
 		if err != nil {

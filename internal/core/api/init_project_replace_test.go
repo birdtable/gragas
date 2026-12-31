@@ -103,7 +103,7 @@ func TestProjectInitReplacesAPinOfTheRulebooksSource(t *testing.T) {
 		t.Errorf("the pin lost what the project named: %s", now[".gragas/pin.json"])
 	}
 	lock, err := project.ReadLockRecord(".gragas/lock.json", []byte(now[".gragas/lock.json"]))
-	if err != nil || lock.Version != "0.9.0" || lock.Fingerprint != f.ContentHash {
+	if err != nil || lock.First().Version != "0.9.0" || lock.First().Fingerprint != f.ContentHash {
 		t.Errorf("the lock written = %+v, %v", lock, err)
 	}
 	if now[".gragas/state.json"] != state {

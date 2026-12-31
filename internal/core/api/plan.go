@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -36,7 +37,7 @@ type planSide struct {
 // planSideOf is the side of l with pin for its own.
 func planSideOf(book model.Book, l project.Loaded, pin model.Pin) planSide {
 	l.Pin = pin
-	return planSide{book, l}
+	return planSide{book, l.WithPackages(l.Packages)}
 }
 
 // planner makes the headings of a plan from each reading it is given.
@@ -48,6 +49,8 @@ type planner struct {
 
 	delta    model.Delta
 	sections []model.Section
+	// unproven are the rules whose examples the plan puts in.
+	unproven []string
 	// unread is why the last reading could not be told, nil where it was.
 	unread error
 	// to is the release a move goes to, "" for an edit.
@@ -74,8 +77,7 @@ func ProjectPlan(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua Upgr
 		return presetRefused(presetStop(projectNotReady(err)))
 	}
 	pl := &planner{p: p, ask: ua.Project, mask: mask, date: p.Clock.Now().UTC().Format(time.DateOnly)}
-	at, _, locked := lockedAt(rec.Lock)
-	atLock := locked && l.Pin.Version != "" && l.Pin.Version == at
+	atLock := entryAtLock(l, rec, ua.Rulebook)
 	if ua.Version != "" || !atLock {
 		ua.seen = func(all upgradingAll) { pl.moved(ctx, all) }
 		ch, refused, err := Upgrade(ctx, p, ask, ua)
@@ -84,6 +86,26 @@ func ProjectPlan(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua Upgr
 		}
 	}
 	return pl.edit(ctx, ask, ua, l)
+}
+
+// entryAtLock says that the rulebook named stands at the version its row of the
+// lock holds, and every one the pin lists where name is "". A name the pin does
+// not list is at no version, so that the move answers it.
+func entryAtLock(l project.Loaded, rec project.Records, name string) bool {
+	l.Records = rec
+	found := false
+	for i, e := range l.Pin.Entries() {
+		if name != "" && e.Rulebook != name {
+			continue
+		}
+		found = true
+		v := l.Of(i)
+		at, _, locked := lockedAt(v.Records.Lock)
+		if !locked || v.Pin.Version == "" || v.Pin.Version != at {
+			return false
+		}
+	}
+	return found
 }
 
 // edit is the plan of an edit of the pin of l.
@@ -128,7 +150,7 @@ func (pl *planner) headed(ch *Change) *Change {
 			return out, err
 		}
 		out.Delta.Changes = slices.Concat(out.Delta.Changes, pl.delta.Changes)
-		out.Sections = slices.Concat(pl.sections, out.Sections)
+		out.Sections = slices.Concat(pl.sections, out.Sections, pl.next())
 		return out, nil
 	}
 	ch.movesTo = func() string { return pl.to }
@@ -145,7 +167,9 @@ func (c *Change) MovesTo() string {
 }
 
 // clear takes away what pl made of the reading before.
-func (pl *planner) clear() { pl.delta, pl.sections, pl.unread = model.Delta{}, nil, nil }
+func (pl *planner) clear() {
+	pl.delta, pl.sections, pl.unproven, pl.unread = model.Delta{}, nil, nil, nil
+}
 
 // moved makes the headings of each project a move takes along.
 func (pl *planner) moved(ctx context.Context, all upgradingAll) {
@@ -215,43 +239,51 @@ func (pl *planner) add(ctx context.Context, dir string, was, now planSide, own [
 			delta.Changes[i].Entity += " in " + dir
 		}
 	}
+	pl.unproven = append(pl.unproven, newExamples(was.l.Pin, now.l.Pin)...)
 	pl.delta.Changes = append(pl.delta.Changes, delta.Changes...)
 	pl.sections = append(pl.sections, sections...)
 }
 
+// newExamples are the rules a line of now gives examples that was does not:
+// new ones, or ones in other files.
+func newExamples(was, now model.Pin) []string {
+	var out []string
+	for _, k := range now.Changes {
+		if k.Examples != nil && !slices.ContainsFunc(was.Changes, func(o model.PinChange) bool {
+			return o.Rule == k.Rule && o.Examples != nil && *o.Examples == *k.Examples
+		}) {
+			out = append(out, k.Rule)
+		}
+	}
+	return out
+}
+
+// next is what the plan ends on: the command that proves the examples it puts
+// in, none where it puts in none.
+func (pl *planner) next() []model.Section {
+	if len(pl.unproven) == 0 {
+		return nil
+	}
+	rules := slices.Compact(slices.Sorted(slices.Values(pl.unproven)))
+	return inBothForms(pl.mask, func(say func(string) string) []model.Section {
+		said := make([]string, len(rules))
+		for i, r := range rules {
+			said[i] = say(r)
+		}
+		return []model.Section{{Title: "Not proven yet", Lines: []string{
+			"gragas verify proves this project's examples of " + strings.Join(said, ", ") + ": run it once this is applied"}}}
+	})
+}
+
 // stand is how each rule of s stands to its pin, in the true words.
 func (pl *planner) stand(s planSide) (map[model.RuleID]model.RuleStanding, error) {
-	skips := project.LineSkips(s.l.Pin.Take, s.l.Pin.Skips, s.book.Rules)
+	skips := project.LineSkips(project.TakeOf(s.l.Pin, s.book.Rules), s.l.Pin.Skips, s.book.Rules)
 	from := holdsFrom{date: pl.date, mask: asIs}
 	differences, err := pinDifferences(s.l, s.book, from)
 	if err != nil {
 		return nil, err
 	}
-	return project.Standings(s.book.Rules, s.l.Pin.Parts(), s.l.Pin.Take,
+	return project.Standings(s.book.Rules, s.l.Pin.Parts(), project.TakeOf(s.l.Pin, s.book.Rules),
 		func(id model.RuleID) bool { return leftOutForGood(skips, id) },
 		differences), nil
-}
-
-// committed is the pin at pinPath as HEAD has it.
-func (pl *planner) committed(ctx context.Context, root model.Root, pinPath string) (model.Pin, error) {
-	if pl.ask.OpenHistory == nil {
-		return model.Pin{}, errors.New("this build reads no git history")
-	}
-	h, err := pl.ask.OpenHistory()
-	if err != nil {
-		return model.Pin{}, fmt.Errorf("open the git history: %w", err)
-	}
-	commit, err := h.Base(ctx, root, "HEAD", "HEAD")
-	if err != nil {
-		return model.Pin{}, fmt.Errorf("find HEAD: %w", err)
-	}
-	data, err := h.Blob(ctx, root, commit, pinPath)
-	if err != nil {
-		return model.Pin{}, fmt.Errorf("read the pin at HEAD: %w", err)
-	}
-	pin, err := project.ParsePin(pl.p.FileNames, pinPath, data)
-	if err != nil {
-		return model.Pin{}, fmt.Errorf("read the pin at HEAD: %w", err)
-	}
-	return pin, nil
 }

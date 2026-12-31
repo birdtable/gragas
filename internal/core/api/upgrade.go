@@ -10,8 +10,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path"
-	"time"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -23,6 +21,8 @@ import (
 // pin at PinFile, read through Project.
 type UpgradeAsk struct {
 	Start, PinFile string
+	// Rulebook is the rulebook of the pin that moves, "" for the only one.
+	Rulebook string
 	// InRulebook says Start holds a rulebook of its own, so check reads that and
 	// no pin there: the upgrade then sends nobody to init (notByInit).
 	InRulebook bool
@@ -67,6 +67,8 @@ const statusLine = "gragas status"
 // files the plan depends on, what the plan is made of, and the files its yes
 // writes.
 type upgrading struct {
+	// books says the settings the pin's rulebooks set two ways.
+	books   []model.Section
 	root    model.Root
 	folder  string
 	inputs  []model.Input
@@ -214,73 +216,4 @@ func (ua UpgradeAsk) lineToApply(all upgradingAll, line string) (string, error) 
 func readUpgrade(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, names *format.Names) (upgrading, error) {
 	u, err := readMove(ctx, p, who, ua, func(word string) string { return upgradeWord(names, word) }, names.Mask)
 	return u, saidStop(p.Owned, ua.Project.NamesFile, names, "gragas upgrade", ua.notByInit(upToDateBy(err, names.Mask)))
-}
-
-// readMove reads what an upgrade plans from: the project's pin and records,
-// the release its lock holds, what the source lists and withdraws, the
-// installed builds, and the target those choose, held to every record of it;
-// and it makes the files the yes writes, by who. The pin's and the records'
-// digests are taken before the source is read, so a file changed during the
-// fetch is one the plan does not hold.
-func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said sayer, say func(string) string) (upgrading, error) {
-	if err := ctx.Err(); err != nil {
-		return upgrading{}, err
-	}
-	// neither a version nor a hash is ever an address: each is refused below
-	ua.Version, ua.ContentHash = ShownWord(ua.Version), ShownWord(ua.ContentHash)
-	pask := ua.Project
-	if pask.Files.Lock == "" {
-		return upgrading{}, errors.New("the command names no lock file")
-	}
-	l, err := loadPin(p, pask.NamesFile, ua.Start, ua.PinFile)
-	if err != nil {
-		return upgrading{}, projectNotReady(err)
-	}
-	rec, err := projectRecords(p, pask.NamesFile, l, pask.Files)
-	if err != nil {
-		return upgrading{}, projectNotReady(err)
-	}
-	lockFile := path.Join(l.Folder, pask.Files.Lock)
-	if err := upgradable(l, rec.Lock, lockFile, ua.Version, said); err != nil {
-		if errors.Is(err, errNoLock) {
-			err = unlocked(ctx, p, pask.Releases, l, err)
-		}
-		return upgrading{}, err
-	}
-	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash, publishers: ua.Publishers, packages: ua.packages, keep: ua.keep, said: said, say: say, line: ua.Line}
-	r.stamp, r.checksums = ua.Build, ua.Checksums
-	w := upgradeWrite{r: r, by: model.Stamp{By: who, On: p.Clock.Now().UTC().Format(time.DateOnly)}}
-	if err := w.read(); err != nil {
-		return upgrading{}, err
-	}
-	got, err := r.input(ctx)
-	if err != nil {
-		return upgrading{}, err
-	}
-	if err := w.judgeChanges(ua.values, got.from, got.to); err != nil {
-		return upgrading{}, err
-	}
-	// the lock will name the installed build of the release it takes
-	w.installed = got.place
-	if err := w.place(ctx, got.from, got.to); err != nil {
-		return upgrading{}, err
-	}
-	if err := w.harnesses(ctx, got.to); err != nil {
-		return upgrading{}, err
-	}
-	u, err := w.files(ctx, got)
-	if err != nil {
-		return upgrading{}, err
-	}
-	u.open = w.openRows
-	if u.moved, err = w.movedLines(ctx, got, u.ci); err != nil {
-		return upgrading{}, err
-	}
-	opened, err := openedSection(got.from.book, got.to.book, l.Pin, say)
-	if err != nil {
-		return upgrading{}, fmt.Errorf("upgrade: %w", err)
-	}
-	u.places = r.belowMoves(ctx, got.to, opened)
-	u.places = append(u.places, waitSections(w.held, say)...)
-	return u, nil
 }

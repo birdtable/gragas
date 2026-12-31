@@ -27,10 +27,11 @@ func (r *projectRead) unitsFor(ctx context.Context, subject model.ExplainSubject
 	if err != nil {
 		return "", fmt.Errorf("open the repository: %w", err)
 	}
-	dirs, _, _, _, err := manifestDirs(ctx, r.p, repo, r.l, manifest, r.ask)
+	dirs, _, nested, _, err := manifestDirs(ctx, r.p, repo, r.l, manifest, r.ask)
 	if err != nil {
 		return "", projectNotReady(err)
 	}
+	r.l.Packages = nested.Pins
 	if len(dirs) == 0 {
 		return "", nil
 	}

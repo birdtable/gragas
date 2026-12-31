@@ -25,10 +25,13 @@ type ExplorerExport struct {
 	Schema int  `json:"schema"`
 	Word   Word `json:"word"`
 	// Released is false for the explorer of a rulebook's working files.
-	Released bool     `json:"released"`
-	Version  string   `json:"version,omitempty"` // of the release shown; left out for working files
-	Written  []string `json:"written"`
-	Removed  []string `json:"removed"`
+	Released bool   `json:"released"`
+	Version  string `json:"version,omitempty"` // of the release shown; left out for working files
+	// Releases are those shown, on a pin of several rulebooks alone, where
+	// Version is left out.
+	Releases []PageBookRelease `json:"releases,omitempty"`
+	Written  []string          `json:"written"`
+	Removed  []string          `json:"removed"`
 	// Edited are the files replaced although somebody had edited them, and
 	// Left those no export writes any more that stay because somebody had.
 	Edited []string `json:"edited"`

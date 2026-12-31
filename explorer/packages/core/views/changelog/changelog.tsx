@@ -71,7 +71,10 @@ export const states = [
   "stale",
 ] as const;
 
-const releaseId = (version: string): string => `release-${version}`;
+const releaseId = ({ rulebook, version }: ReleaseBlock): string =>
+  rulebook === undefined
+    ? `release-${version}`
+    : `release-${rulebook}-${version}`;
 
 function hrefFor(filters: Filters): string {
   const pairs = [
@@ -286,8 +289,15 @@ function releaseLine(block: ReleaseBlock, bump: string): string {
 
 function Release({ block }: Readonly<{ block: ReleaseBlock }>): ReactElement {
   return (
-    <li data-part="changelog-release" id={releaseId(block.version)}>
-      <h2>{say("changelog.release", { version: block.version })}</h2>
+    <li data-part="changelog-release" id={releaseId(block)}>
+      <h2>
+        {block.rulebook === undefined
+          ? say("changelog.release", { version: block.version })
+          : say("changelog.release.of", {
+              rulebook: block.rulebook,
+              version: block.version,
+            })}
+      </h2>
       <p data-part="changelog-bump">
         {block.bump.kind === "dash" ? (
           <>
@@ -355,7 +365,7 @@ function Content({
           aria-label={say("shell.view.changelog")}
         >
           {view.releases.map((block) => (
-            <Release key={block.version} block={block} />
+            <Release key={releaseId(block)} block={block} />
           ))}
         </ul>
       )}

@@ -42,6 +42,14 @@ type RuleMapDecl struct {
 	// Toward is the name of the mapped rulebook, which the file is named for.
 	// Decides.
 	Toward string `json:"toward"`
+	// Version is the release of it the map was made against, as
+	// semantic-version text. Decides.
+	Version string `json:"version"`
+	// Source is where its releases come from. Decides.
+	Source string `json:"source"`
+	// Fingerprint is the content hash of that release, "" until a person
+	// writes it. Decides: what is fetched and does not hash to it is refused.
+	Fingerprint Digest `json:"fingerprint"`
 	// Rows are the declared rows, in the order written. Decides.
 	Rows []RuleMapRow `json:"rows"`
 }

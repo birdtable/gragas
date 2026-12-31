@@ -157,7 +157,6 @@ func TestAReleaseIsWrittenAtItsVersionAndSumsToThePlannedFingerprint(t *testing.
 		format.RulebookFile:                   "",
 		coreapi.FolderChangelog:               "",
 		coreapi.FolderHealth:                  "",
-		coreapi.FolderHealthResolved:          "",
 		coreapi.FolderProof:                   "",
 		release.PackageFile:                   "",
 		release.AttributesFile:                release.Attributes,

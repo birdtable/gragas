@@ -28,7 +28,7 @@ func statusLeft(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	if err != nil {
 		return none, nil, fmt.Errorf("open the project to read: %w", err)
 	}
-	units, _, nested, err := takenUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
+	units, _, nested, err := takenUnits(ctx, p, repo, l, ask, takeOfBook{project.ImplicationsOf(book.Vocabulary), book.Rules})
 	if err != nil {
 		// status answered over such a package before it counted, and still does
 		return none, []string{"the rules nothing checks were not counted: " + err.Error()}, nil
@@ -171,7 +171,7 @@ func readUnits(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectA
 	if err != nil {
 		return nil, nil, nil
 	}
-	units, _, nested, err := takenUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
+	units, _, nested, err := takenUnits(ctx, p, repo, l, ask, takeOfBook{project.ImplicationsOf(book.Vocabulary), book.Rules})
 	if _, wrong := errors.AsType[*project.PinError](err); wrong {
 		return nil, nil, projectNotReady(err)
 	}
@@ -216,5 +216,5 @@ func packageScopes(ctx context.Context, p port.Ports, l project.Loaded, ask Proj
 	if out := unitScopes(ctx, p, l, ask, book); len(out) > 0 {
 		return out
 	}
-	return []project.Scope{project.DeclaredScope(book, l.Pin.Tags).Under(l.Folder, l.Pin.Take, nil, "")}
+	return []project.Scope{project.DeclaredScope(book, l.Pin.Tags).Under(l.Folder, project.TakeOf(l.Pin, book.Rules), nil, "")}
 }

@@ -240,7 +240,7 @@ func TestUnderJSONTheDocumentIsChecks(t *testing.T) {
 	t.Parallel()
 	s := newInBook()
 	s.json = true
-	s.res = model.RulebookCheck{BaseRef: "origin/main", Base: "1111", Gate: []model.GateFinding{{Kind: model.GatePin}}}
+	s.res = model.RulebookCheck{BaseRef: "origin/main", Base: "1111", Gate: []model.GateFinding{{Kind: model.GateRewritten}}}
 	runCheck(t, s)
 	doc, ok := (*s.written).(coreapi.Check)
 	if !ok || doc.Command != "check" || doc.Word != "findings" || doc.Base != "1111" || len(doc.Gate) != 1 {
@@ -280,7 +280,7 @@ func TestUnderSARIFTheDocumentIsEveryFinding(t *testing.T) {
 	s.sarif = true
 	s.res = model.RulebookCheck{BaseRef: "origin/main",
 		Validation: model.Validation{Findings: []model.Finding{{Entity: "rulebook.yaml:3", Msg: "a key twice", File: "rulebook.yaml", Line: 3}}},
-		Gate:       []model.GateFinding{{Kind: model.GatePin, Msg: "the pin moved", File: "rulebook.yaml", Line: 9}},
+		Gate:       []model.GateFinding{{Kind: model.GateRewritten, Msg: "the pin moved", File: "rulebook.yaml", Line: 9}},
 		Proof:      []model.GateFinding{{Kind: model.GateProofNoPair, Msg: "no pair", File: "rules/errors.yaml", Line: 4}}}
 	runCheck(t, s)
 	doc := string(*s.encoded)

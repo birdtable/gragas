@@ -26,8 +26,14 @@ import (
 // files: one that cannot be read, or cannot be decoded, is refused.
 func projectBook(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (BookReport, *pinnedRelease, error) {
 	rep, got, err := rulebookOf(ctx, p, l, ask)
-	if err != nil || l.Own == "" {
+	if err != nil {
 		return rep, got, err
+	}
+	if rep.Book, rep.settledBooks, rep.staleLines, err = booksAgree(ctx, p, l, dateOf(ask.Today), rep.Book); err != nil {
+		return BookReport{}, nil, maskErr(rep.names, err)
+	}
+	if l.Own == "" {
+		return rep, got, nil
 	}
 	own, err := ownRulesBook(ctx, p, l, ask.NamesFile, rep.Book)
 	if err != nil {

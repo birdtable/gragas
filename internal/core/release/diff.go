@@ -44,6 +44,9 @@ const (
 	RuleStatus RuleChange = "status changed"
 	// RuleStrength is a rule whose strength differs.
 	RuleStrength RuleChange = "strength changed"
+	// RuleLevel is a rule whose line of level on a base differs: it is built
+	// louder or quieter.
+	RuleLevel RuleChange = "level changed"
 	// RuleScope is a rule whose scope, files or exemptions differ.
 	RuleScope RuleChange = "scope changed"
 	// RuleStatement is a rule whose one-sentence statement differs.
@@ -66,7 +69,7 @@ func (c RuleChange) Inverse() RuleChange {
 		return RuleRestored
 	case RuleRestored:
 		return RuleRetired
-	case RuleRenumbered, RuleReplaced, RuleStatus, RuleStrength, RuleScope, RuleStatement, RuleExplanation, RuleRemedy:
+	case RuleRenumbered, RuleReplaced, RuleStatus, RuleStrength, RuleLevel, RuleScope, RuleStatement, RuleExplanation, RuleRemedy:
 		return c
 	}
 	return c
@@ -204,6 +207,10 @@ type RuleDiff struct {
 	// so the reverse diff does not invert it. Decides: a retired id with no
 	// successor is a major (S11).
 	ReplacedBy model.RuleID
+	// WasLevel and Level are how loud a line on a base has the rule in the old
+	// release and the new, "" as the release has it. Decides.
+	WasLevel model.Loudness `json:",omitempty"`
+	Level    model.Loudness `json:",omitempty"`
 }
 
 // Has says whether the rule differs in c.
@@ -326,7 +333,7 @@ func renamed(a, b model.Rule) bool {
 // are listed in.
 func ruleOrder() []RuleChange {
 	return []RuleChange{RuleAdded, RuleRemoved, RuleRenumbered, RuleRetired, RuleRestored, RuleReplaced,
-		RuleStatus, RuleStrength, RuleScope, RuleStatement, RuleExplanation, RuleRemedy}
+		RuleStatus, RuleStrength, RuleLevel, RuleScope, RuleStatement, RuleExplanation, RuleRemedy}
 }
 
 func sortChanges(cs []RuleChange) {
@@ -351,6 +358,10 @@ func pairDiff(old, now model.Rule, cmp CompareBinding) RuleDiff {
 	}
 	if old.Strength != now.Strength {
 		d.Changes = append(d.Changes, RuleStrength)
+	}
+	if old.Level.Rank() != now.Level.Rank() {
+		d.Changes = append(d.Changes, RuleLevel)
+		d.WasLevel, d.Level = old.Level, now.Level
 	}
 	if !sameScope(old, now) {
 		d.Changes = append(d.Changes, RuleScope)

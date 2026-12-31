@@ -17,7 +17,7 @@ import (
 func shippedRelease(t *testing.T, more map[string]string) (*porttest.World, model.NamedRelease, coreapi.Releases) {
 	t.Helper()
 	w, l, a := releasePinFrom(t, bookFrom, func(*model.Book) {}, more)
-	return w, model.NamedRelease{Source: l.Pin.Source, Version: l.Pin.Version, ContentHash: l.Records.Lock.Fingerprint}, a.Releases
+	return w, model.NamedRelease{Source: l.Pin.Source, Version: l.Pin.Version, ContentHash: l.Records.Lock.First().Fingerprint}, a.Releases
 }
 
 // approvedNow says whether this machine approves d.

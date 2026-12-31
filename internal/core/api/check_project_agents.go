@@ -67,8 +67,12 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 		}
 		named[w.Path] = true
 	}
-	src := agentSource{root: root, start: start, lock: *held, ask: ask, pairs: lockPairs(p, l)}
-	if src.changed, err = agentChanged(ctx, p.Owned, ask.NamesFile, l, rep.Book, dateOf(ask.Today)); err != nil {
+	src := agentSource{root: root, start: start, lock: *held, ask: ask}
+	if src.said, err = agentChanged(ctx, p.Owned, ask.NamesFile, l, rep.Book, dateOf(ask.Today)); err != nil {
+		unchecked(model.CauseFile, err)
+		return out
+	}
+	if src.pairs, err = src.said.withOwnPairs(ctx, ownOf{p, l, ask.OpenHistory}, projectExamples(l), rep.Book, dateOf(ask.Today), lockPairs(p, l)); err != nil {
 		unchecked(model.CauseFile, err)
 		return out
 	}
@@ -96,7 +100,7 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 	if len(src.open) == 0 {
 		return out
 	}
-	if _, src.tables, _, err = pinnedTables(ctx, p, l, ask); err != nil {
+	if _, src.tables, src.joined, _, err = pinnedTables(ctx, p, l, ask); err != nil {
 		unchecked(model.CausePlugin, err)
 		return out
 	}

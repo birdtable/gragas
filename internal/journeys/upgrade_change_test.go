@@ -50,7 +50,7 @@ func TestAMovedValueUnderAChangeIsKeptOrFollowedAtATerminal(t *testing.T) {
 
 	for dir, answer := range map[string]string{keeps: "keep", follows: "follow"} {
 		r := runPTY(t, ptyJourney{dir: dir, env: env, cols: 80, args: []string{"upgrade"}, steps: []ptyStep{
-			{waitFor: "keep your value, or follow", send: answer + "\r"},
+			{waitFor: "keep yours, or follow", send: answer + "\r"},
 			{waitFor: "apply?", send: "y\r"},
 		}})
 		if r.code != 0 {

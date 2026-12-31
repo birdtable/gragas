@@ -138,3 +138,79 @@ func TestTheProvenQueryOnThePagesProofRows(t *testing.T) {
 		})
 	}
 }
+
+// TestTheProvenQueryAsksNoTestedVersionOfACheckTakenFromABase: in a release on
+// a base, a binding on a check the base gave is proven by the cells the release
+// holds, whatever the rulebook's own tested set says, and any other binding
+// still needs a cell under each tested version of its tool. Risk: the page
+// shows a base's rule unproven, or an own one proven that no run judged.
+func TestTheProvenQueryAsksNoTestedVersionOfACheckTakenFromABase(t *testing.T) {
+	t.Parallel()
+	source, err := os.ReadFile(filepath.Join("..", "..", "internal", "core", "link", "views_proof.go"))
+	if err != nil {
+		t.Fatalf("read the query: %v", err)
+	}
+	_, after, _ := strings.Cut(string(source), "ProvenQuery = `")
+	query, _, found := strings.Cut(after, "`")
+	if !found {
+		t.Fatal("views_proof.go holds no ProvenQuery")
+	}
+	names := contract.TableFiles()
+	maps.Copy(names, contract.StandingTableFiles())
+	maps.Copy(names, contract.HistoryTableFiles())
+	// rules 1 to 3 bind: a check taken, a check of its own, a check taken
+	// with no release below
+	bound := []string{"theirs", "ours", "theirs"}
+	for name, c := range map[string]struct {
+		bases string
+		want  []string
+	}{
+		"on a base": {bases: `{"other_rulebook":"company","version":"0.9.0","fingerprint":"h1:x"}` + "\n", want: []string{"go.case.1 1", "go.case.3 1"}},
+		"on none":   {want: []string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			lines := map[string]string{
+				"tools.jsonl": `{"tool_id":"linter","description":"A made-up tool.","hand_written_presets":false}` + "\n",
+				"checkers.jsonl": `{"name":"theirs","tool":"linter","publisher":"them","licence":"MIT","from":"company"}` + "\n" +
+					`{"name":"ours","tool":"linter","publisher":"us","licence":"MIT"}` + "\n",
+				"tested_tools.jsonl": `{"tool_id":"linter","version":"2.0.0"}` + "\n",
+			}
+			if c.bases != "" {
+				lines["rulebook_bases.jsonl"] = c.bases
+				lines["rulebook_base.jsonl"] = `{"other_rulebook":"company","version":"0.9.0","source":"https://example.com/base.git","fingerprint":"h1:x","publishers":[]}` + "\n"
+			}
+			var book model.Book
+			var cells []model.Cell
+			for i, checker := range bound {
+				id := fmt.Sprintf("go.case.%d", i+1)
+				rule := model.Rule{ID: model.RuleID(id), Bindings: []model.Binding{{Tool: "linter", Target: "go", Key: checker, Rung: 1, Severity: "error", RunPoint: "commit"}}}
+				book.Rules = append(book.Rules, rule)
+				cells = append(cells, model.Cell{Binding: coreapi.CellBinding(rule.Bindings[0].Ref(rule.ID)), ToolVersion: "1.0.0", Rung: 1, Result: model.TruthPass})
+				lines["rules.jsonl"] += fmt.Sprintf(`{"rule_id":%q,"statement":"A made-up rule.","strength":"must","status":"active","origin":"authored"}`, id) + "\n"
+				lines["bindings.jsonl"] += fmt.Sprintf(`{"rule_id":%q,"n":1,"tool_id":"linter","target":"go","entry":%q,"checker":%q,"severity":"error","rung":1,"run_point":"commit"}`, id, checker, checker) + "\n"
+			}
+			var files []model.StoreFile
+			for _, table := range slices.Sorted(maps.Keys(lines)) {
+				files = append(files, model.StoreFile{Name: table, Data: []byte(lines[table])})
+			}
+			rb, err := coreapi.PageRulebook(t.Context(), hoststore.New(names, nil), files, model.PageStanding{Cells: coreapi.PageCells(book, cells)})
+			if err != nil {
+				t.Fatalf("load: %v", err)
+			}
+			t.Cleanup(func() { _ = rb.Close() })
+			rows, err := rb.Select(t.Context(), query)
+			if err != nil {
+				t.Fatalf("run the query: %v", err)
+			}
+			got := []string{}
+			for _, r := range rows.Rows {
+				got = append(got, fmt.Sprint(r[0], " ", r[1]))
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, c.want) {
+				t.Errorf("the query proves %v, want %v", got, c.want)
+			}
+		})
+	}
+}

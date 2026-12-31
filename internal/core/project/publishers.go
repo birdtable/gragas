@@ -88,15 +88,15 @@ func movedFrom(was []CheckerCode, c CheckerCode) string {
 	return was[i].Publisher
 }
 
-// CodeLines says each check of code in one line: its name, its publisher, the
-// rulebook it is from where that is another one, the publisher it was by in
+// CodeLines says each check of code in one line: its name, its publisher, on
+// whose word where the release took it from another rulebook, the publisher it was by in
 // was, and its digest. Each name goes through say.
 func CodeLines(code, was []CheckerCode, say func(string) string) []string {
 	var out []string
 	for _, c := range code {
 		line := fmt.Sprintf("%s by %s", say(c.Name), say(c.Publisher))
 		if c.From != "" {
-			line += ", from rulebook " + say(c.From)
+			line += ", as " + say(c.From) + "'s release says"
 		}
 		if old := movedFrom(was, c); old != "" {
 			line += ", which was by " + say(old)

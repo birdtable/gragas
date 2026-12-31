@@ -23,7 +23,18 @@ func readRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedReleas
 	if f.unread != nil {
 		return pinnedRelease{}, f.unread
 	}
-	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: contentHashFlag, commit: f.lockCommit, engine: &f.Engine}
+	if len(f.More) > 0 {
+		return readReleases(ctx, p, f)
+	}
+	return readOneRelease(ctx, p, f)
+}
+
+// readOneRelease is readRelease of a form that names one rulebook.
+func readOneRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedRelease, error) {
+	if f.unread != nil {
+		return pinnedRelease{}, f.unread
+	}
+	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: contentHashFlag, commit: f.lockCommit, engine: &f.Engine, say: f.say}
 	if f.moved != nil {
 		pin.field = lockFingerprint
 	}

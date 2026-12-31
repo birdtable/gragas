@@ -123,7 +123,7 @@ func (v *SarifDocumentRunsToolDriverRulesShortDescription) fromAt(c canon.Value,
 type SarifDocumentRunsToolDriverRules struct {
 	// Display only.
 	// Since contract 1.0.
-	ID ID `json:"id"`
+	ID ProjectRule `json:"id"`
 	// Display only.
 	// Since contract 1.0.
 	// Absent means null.
@@ -149,7 +149,7 @@ func (v *SarifDocumentRunsToolDriverRules) fromAt(c canon.Value, at string) erro
 		return err
 	}
 	return first(
-		field(o, at, "id", &v.ID, readVia[ID]),
+		field(o, at, "id", &v.ID, readVia[ProjectRule]),
 		field(o, at, "shortDescription", &v.ShortDescription, ptrRead(readVia[SarifDocumentRunsToolDriverRulesShortDescription])),
 	)
 }
@@ -490,7 +490,7 @@ func (v *SarifDocumentRunsResultsProperties) fromAt(c canon.Value, at string) er
 type SarifDocumentRunsResults struct {
 	// Display only.
 	// Since contract 1.0.
-	RuleID ID `json:"ruleId"`
+	RuleID ProjectRule `json:"ruleId"`
 	// Display only.
 	// Since contract 1.0.
 	// Absent means "error".
@@ -530,7 +530,7 @@ func (v *SarifDocumentRunsResults) fromAt(c canon.Value, at string) error {
 		return err
 	}
 	return first(
-		field(o, at, "ruleId", &v.RuleID, readVia[ID]),
+		field(o, at, "ruleId", &v.RuleID, readVia[ProjectRule]),
 		field(o, at, "level", &v.Level, ptrRead(readVia[SarifDocumentRunsResultsLevel])),
 		field(o, at, "message", &v.Message, readVia[SarifDocumentRunsResultsMessage]),
 		field(o, at, "locations", &v.Locations, listRead(readVia[SarifDocumentRunsResultsLocations])),

@@ -30,18 +30,18 @@ The pages below describe what a rulebook says, each under the name of the file g
 
 | Page | File kind |
 |---|---|
-| [identity](identity.md) | `rulebook.json`: name, version, kind, licences, language, extends, imports, owners, governance, the tested set, budgets |
+| [identity](identity.md) | `rulebook.json`: name, version, kind, licences, language, base, owners, governance, the tested set, budgets |
 | [structure](structure.md) | `dimensions.jsonl`, `tags.jsonl`, `tag_relations.jsonl`, `tag_matchers.jsonl`: layers, parts, concerns, kinds |
 | [rules](rules.md) | `<concern>.jsonl`: a concern file of a part, a rule's line, and the part's guide |
 | [terms](terms.md) | `terms.jsonl`: the words a rulebook defines once, and how a statement uses them |
 | [sources](sources.md) | `sources.jsonl`: what the rules cite |
 | [decisions](decisions.md) | `decisions.jsonl`: what was decided and why |
-| [exclusions](exclusions.md) | `exclusions.yaml`: the parent rules an overlay drops |
+| [exclusions](exclusions.md) | `exclusions.yaml`: an older layout's exclusions, read by nothing |
 | [history](history.md) | `history.jsonl`: the append-only history |
 | [checkers](checkers.md) | the table `checkers.jsonl`: the declaration of an artifact of checker code, by name and publisher |
 | [rule maps](rulemap.md) | `rulemap/<name>.json`: what each rule becomes in another rulebook, read in one direction |
 | [ids](ids.md) | how a rule's id is made and kept |
-| [overlays and imports](composition.md) | how a rulebook builds on another, and what is checked |
+| [on a base](composition.md) | how a rulebook stands on another |
 | [attention inputs](attention.md) | what the list of rules that need a maintainer is read from |
 | [designed, not built](designed.md) | translations and proposals |
 

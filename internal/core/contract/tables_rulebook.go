@@ -53,6 +53,7 @@ func rulebook() ddl.Table {
 			setting(model.SettingCopyThreshold, "the rows of a rulebook from which the store keeps a copy of it; left out: gragas's own"),
 			setting("agents_max_file_bytes", "the most bytes of the agent index and of each rule file for agents; left out: gragas's own"),
 			setting("review_max_file_bytes", "the most bytes of each file written for a reviewer; left out: gragas's own"),
+			{Name: "require", Type: ddl.List, Nullable: true, Comment: "the fields every line of a project that touches a rule of this rulebook must hold: reason, owner, approved_by, review_by; left out: none"},
 			required("licence_rules", "the licence of the rules"),
 			optional("licence_checker_code", "the licence of the checker code"),
 			optional("licence_presets", "the licence of the presets"),
@@ -80,33 +81,34 @@ func rulebookOwners() ddl.Table {
 	}
 }
 
-// otherRulebook is the columns a rulebook the rulebook extends or imports is held by.
-func otherRulebook() []ddl.Column {
-	return []ddl.Column{
-		required("other_rulebook", "the rulebook it extends or imports"),
-		required("version", "the release of it that is read"),
-		optional("source", "where it is fetched from"),
-		required("content_hash", "the hash of its files"),
+// rulebookBase is the release the rulebook is built on, at most one row.
+func rulebookBase() ddl.Table {
+	one := "1"
+	return ddl.Table{
+		Name:    "rulebook_base",
+		Comment: "rulebook_base is the release the rulebook is built on, at most one row.",
+		Columns: []ddl.Column{
+			{Name: "only_row", Type: ddl.Integer, Default: &one, Check: "only_row = 1", Comment: "1: there is one row"},
+			required("other_rulebook", "the base"),
+			required("version", "the release of it that is read"),
+			optional("source", "where it is fetched from"),
+			optional("fingerprint", "the hash of its files, empty until a person writes it"),
+			{Name: "publishers", Type: ddl.List, Comment: "the publishers of its checker code said yes to"},
+		},
+		PrimaryKey: []string{"only_row"},
 	}
 }
 
-// rulebookExtends is the rulebook the rulebook extends, at most one row.
-func rulebookExtends() ddl.Table {
+// rulebookBases are the layers below a release made on a base.
+func rulebookBases() ddl.Table {
 	return ddl.Table{
-		Name:       "rulebook_extends",
-		Comment:    "rulebook_extends is the rulebook the rulebook extends, at most one row.",
-		Columns:    otherRulebook(),
-		PrimaryKey: []string{"other_rulebook"},
-	}
-}
-
-// rulebookImports are the rulebooks the rulebook imports, each with the tags it
-// takes, written dimension:name.
-func rulebookImports() ddl.Table {
-	return ddl.Table{
-		Name:       "rulebook_imports",
-		Comment:    "rulebook_imports are the rulebooks the rulebook imports, each with the tags it takes, written dimension:name.",
-		Columns:    append(otherRulebook(), ddl.Column{Name: "takes", Type: ddl.List, Comment: "the tags it takes, each dimension:name, [] for all"}),
+		Name:    "rulebook_bases",
+		Comment: "rulebook_bases are the layers below a release made on a base, one row each.",
+		Columns: []ddl.Column{
+			required("other_rulebook", "the layer"),
+			required("version", "the release of it that was built on"),
+			required("fingerprint", "the hash of its files"),
+		},
 		PrimaryKey: []string{"other_rulebook"},
 	}
 }

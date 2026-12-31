@@ -25,10 +25,21 @@ func lockedIn(lock model.LockRecord) []string {
 // harnesses plans the files of every harness the lock is opted in to from the
 // release to, through the plugins that release ships, which place read. One it
 // does not ship, or that is not approved, ends the upgrade before it writes, as a
-// tool's plugin does. A project opted in to none opens no plugin.
+// tool's plugin does. A project opted in to none opens no plugin. Over a pin of
+// several rulebooks, to is the releases of all of them joined, and the lock is
+// the whole one, whose first row lists every harness that wrote a file.
 func (w *upgradeWrite) harnesses(ctx context.Context, to pinnedRelease) error {
 	r, l := w.r, w.r.l
-	names := lockedIn(*r.lock)
+	lock, pin := *r.lock, l.Pin
+	var left *model.Pin // the pin the move leaves, of several rulebooks
+	if s := r.several; s != nil {
+		lock = *s.whole.Records.Lock
+		moved := r.moved()
+		moved.Version = to.pin.version
+		pin = pinWith(pin, r.at, moved)
+		l.Pin, left = pin, &pin
+	}
+	names := lockedIn(lock)
 	if len(names) == 0 {
 		return nil
 	}
@@ -42,15 +53,22 @@ func (w *upgradeWrite) harnesses(ctx context.Context, to pinnedRelease) error {
 	if o.refused != nil {
 		return o.refused
 	}
-	tables, _, err := bookOfRelease(r.p, to, to.book, l.Pin, r.ask.Releases.Contracts)
+	tables, _, err := bookOfRelease(r.p, to, to.book, pin, r.ask.Releases.Contracts)
 	if err != nil {
 		return err
 	}
-	changed, err := agentChanged(ctx, r.p.Owned, r.ask.NamesFile, l, w.book, dateOf(r.ask.Today))
+	// the lines of change are judged as check judges them
+	kept := l.WithPackages(w.packages)
+	kept.Pin.Changes = slices.Concat(l.Pin.Changes, r.keep.changed)
+	changed, err := agentChanged(ctx, r.p.Owned, r.ask.NamesFile, kept, to.book, dateOf(r.ask.Today))
 	if err != nil {
 		return err
 	}
-	if w.agents, err = agentsFrom(ctx, r.p, agentSource{changed: changed, root: root, start: start, open: o.open, lock: *r.lock, tables: tables, ask: r.ask, added: r.keep.added, skips: r.skips, pairs: releasePairs(r.p, to)}); err != nil {
+	pairs, err := changed.withOwnPairs(ctx, ownOf{r.p, kept, r.ask.OpenHistory}, releaseExamples(to), to.book, dateOf(r.ask.Today), releasePairs(r.p, to))
+	if err != nil {
+		return err
+	}
+	if w.agents, err = agentsFrom(ctx, r.p, agentSource{said: changed, root: root, start: start, pin: left, open: o.open, lock: lock, tables: tables, joined: joinedOf(to, to.book), ask: r.ask, added: r.keep.added, skips: r.skips, pairs: pairs}); err != nil {
 		return err
 	}
 	w.agentSections = agentsInPlan(o.open, w.agents.targets, w.agents, r.ask.Line, r.say)
@@ -72,10 +90,10 @@ func (w *upgradeWrite) harnesses(ctx context.Context, to pinnedRelease) error {
 // names no rulebook is of the one the pin names; one of another rulebook was
 // moved by no upgrade, and the lock then says nothing of it.
 func (w upgradeWrite) upgraded(in project.UpgradeInput) *model.LockProvenance {
-	from, to := model.LockRelease{Release: w.r.lock.Release, Version: w.r.lock.Version}, model.LockRelease{Release: in.Rulebook, Version: in.To}
+	from, to := model.LockRelease{Release: w.r.lock.First().Release, Version: w.r.lock.First().Version}, model.LockRelease{Release: in.Rulebook, Version: in.To}
 	switch {
 	case from == to:
-		return w.r.lock.Provenance
+		return w.r.lock.First().Provenance
 	case from.Release == "":
 		from.Release = to.Release
 	}

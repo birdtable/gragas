@@ -167,40 +167,27 @@ func TestInitOfAProjectNeverPrintsASecretInItsSource(t *testing.T) {
 	}
 }
 
-// TestInitOfARulebookNeverPrintsALoginItIsGiven: an address with a login where a
-// parent, an import, the address of the pages or any value the form quotes is
-// typed ends usage, writes
-// nothing, and is in nothing the run says or records, also when the import
-// lacks its version, a part or its hash, and when no line of the dialect can
-// carry it. Planted failure: the lines made before the form is judged, or a
-// value of an import quoted.
+// TestInitOfARulebookNeverPrintsALoginItIsGiven: an address with a login where
+// the address of the pages or any value the form quotes is typed ends usage,
+// writes nothing, and is in nothing the run says or records, also when no line
+// of the dialect can carry it. Planted failure: the lines made before the form
+// is judged, or a value quoted.
 func TestInitOfARulebookNeverPrintsALoginItIsGiven(t *testing.T) {
 	t.Parallel()
-	hash := "t2:" + strings.Repeat("ab", 32)
 	at := "https://someone:" + "hunter2" + "@host.example/r"
-	parted := "https://someone:" + "hunter2=x" + "@host.example/r"
 	for name, args := range map[string][]string{
-		"a parent":                    {"--rulebook-kind", "overlay", "--parent", at, "--parent-version", "1.0.0", "--parent-hash", hash},
-		"a parent with a tab":         {"--rulebook-kind", "overlay", "--parent", at + "\t", "--parent-version", "1.0.0", "--parent-hash", hash},
-		"an import":                   {"--import", at + "@1.0.0=go=" + hash},
-		"an import with no version":   {"--import", at + "=go=" + hash},
-		"an import alone":             {"--import", at},
-		"an import with a = in it":    {"--import", parted + "@1.0.0=go=" + hash},
-		"an import, its = in the way": {"--import", "https://a@1.0.0=" + parted},
-		"the pages":                   {"--docs-url", at},
-		"the version":                 {"--version", at},
-		"the kind of folder":          {"--kind", at},
-		"an owner":                    {"--owner", at},
-		"an owner, a space before":    {"--owner", " " + at},
-		"the licence":                 {"--licence", at},
-		"the licence of the presets":  {"--presets-licence", at},
-		"the language":                {"--language", at},
-		"the kind of rulebook":        {"--rulebook-kind", at},
-		"the parent's version":        {"--rulebook-kind", "overlay", "--parent", "base", "--parent-version", at, "--parent-hash", hash},
-		"the parent's hash":           {"--rulebook-kind", "overlay", "--parent", "base", "--parent-version", "1.0.0", "--parent-hash", at},
-		"the name":                    {"--name", at},
-		"the name, and no owner":      {"--name", at},
-		"the pages with a tab":        {"--docs-url", at + "\t"},
+		"the pages":                  {"--docs-url", at},
+		"the version":                {"--version", at},
+		"the kind of folder":         {"--kind", at},
+		"an owner":                   {"--owner", at},
+		"an owner, a space before":   {"--owner", " " + at},
+		"the licence":                {"--licence", at},
+		"the licence of the presets": {"--presets-licence", at},
+		"the language":               {"--language", at},
+		"the kind of rulebook":       {"--rulebook-kind", at},
+		"the name":                   {"--name", at},
+		"the name, and no owner":     {"--name", at},
+		"the pages with a tab":       {"--docs-url", at + "\t"},
 	} {
 		given := []string{"--kind", "rulebook", "--name", "demo", "--owner", "team-a"}
 		if name == "the name, and no owner" {

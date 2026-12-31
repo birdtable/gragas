@@ -70,8 +70,15 @@ func (w *upgradeWrite) judgeChanges(asked *valuesAsked, from, to pinnedRelease) 
 	}
 	w.moved = project.ChangeMoves(w.changesWere, from.book.Rules, to.book.Rules, to.pin.version)
 	after := rekeyedChanges(w.changesWere, w.moved)
+	grouped, err := w.judgeWords(asked, from, to, after)
+	if err != nil {
+		return err
+	}
 	var followed []int
 	for i, line := range w.changesWere {
+		if grouped[i] {
+			continue
+		}
 		v, moved, err := movedValue(line, after[i], from.book, to.book, w.r.lock.Asked)
 		if err != nil {
 			return err
@@ -91,6 +98,8 @@ func (w *upgradeWrite) judgeChanges(asked *valuesAsked, from, to pinnedRelease) 
 		}
 		w.values = append(w.values, v)
 	}
+	followed = append(followed, w.followWords(after)...)
+	slices.Sort(followed)
 	for _, i := range slices.Backward(followed) {
 		after = slices.Delete(after, i, i+1)
 	}
@@ -110,13 +119,20 @@ func rekeyedChanges(lines []model.PinChange, moves []project.ChangeMove) []model
 }
 
 // judgeSwitched is judgeChanges for a switch from from to to, whose moves are
-// moved, as its rule map says them. Nobody is asked: each value the target
-// gives otherwise is left open, and one the lock holds open stays so.
-func (w *upgradeWrite) judgeSwitched(moved []project.ChangeMove, from, to model.Book) error {
+// moved, as its rule map says them. Nobody is asked: each value and word the
+// target gives otherwise is left open, and one the lock holds open stays so.
+func (w *upgradeWrite) judgeSwitched(moved []project.ChangeMove, from, to pinnedRelease) error {
 	w.changesWere, w.moved = w.r.l.Pin.Changes, moved
 	after := rekeyedChanges(w.changesWere, moved)
+	grouped, err := w.judgeWords(nil, from, to, after)
+	if err != nil {
+		return err
+	}
 	for i, line := range w.changesWere {
-		v, gave, err := movedValue(line, after[i], from, to, w.r.lock.Asked)
+		if grouped[i] {
+			continue
+		}
+		v, gave, err := movedValue(line, after[i], from.book, to.book, w.r.lock.Asked)
 		if err != nil {
 			return err
 		}
@@ -142,6 +158,56 @@ func (w *upgradeWrite) leaveOpen(asked *valuesAsked, at int, v project.ChangeVal
 	}
 }
 
+// followWords takes out of after what the followed questions about words take
+// out, and gives the places of the lines that keep nothing.
+func (w *upgradeWrite) followWords(after []model.PinChange) []int {
+	var gone []int
+	for _, q := range w.words {
+		if q.Answer != model.ValueFollow {
+			continue
+		}
+		for _, l := range q.Lines {
+			k, keeps := l.Followed(after[l.At])
+			after[l.At] = k
+			if !keeps {
+				gone = append(gone, l.At)
+			}
+		}
+	}
+	return gone
+}
+
+// judgeWords finds the questions about the lines that word a rule, where after
+// are the lines with the ids their rules have under to, and gives the places of
+// the lines those are about.
+func (w *upgradeWrite) judgeWords(asked *valuesAsked, from, to pinnedRelease, after []model.PinChange) (map[int]bool, error) {
+	before, err := exampleDigests(w.r.p, w.r.say, releaseExamples(from), from.book.Rules, w.changesWere)
+	if err != nil {
+		return nil, err
+	}
+	is, err := exampleDigests(w.r.p, w.r.say, releaseExamples(to), to.book.Rules, after)
+	if err != nil {
+		return nil, err
+	}
+	questions, grouped := project.WordsMove{Was: w.changesWere, Now: after, Old: from.book.Rules, New: to.book.Rules,
+		OldExamples: before, NewExamples: is, Asked: w.r.lock.Asked}.Questions()
+	for _, q := range questions {
+		at := q.Lines[0].At
+		if asked != nil {
+			q.Answer = asked.answers[at]
+		}
+		if q.Answer == "" {
+			row := q.Row(w.r.say)
+			w.openRows = append(w.openRows, row)
+			if asked != nil {
+				asked.open, asked.at = append(asked.open, row), append(asked.at, at)
+			}
+		}
+		w.words = append(w.words, q)
+	}
+	return grouped, nil
+}
+
 // movedValue is line's question under the release to, where as is the line
 // with the id its rule has there. The line's was is believed only where it is
 // from's value or a question the lock holds open, since a person can write
@@ -151,7 +217,7 @@ func (w *upgradeWrite) leaveOpen(asked *valuesAsked, at int, v project.ChangeVal
 // name otherwise.
 func movedValue(line, as model.PinChange, from, to model.Book, asked []model.LockAsked) (v project.ChangeValue, moved bool, err error) {
 	tool, key, now, ok := project.ReleaseValue(to.Rules, as)
-	if !ok {
+	if !ok || line.Value == nil {
 		return v, false, nil
 	}
 	v = project.ChangeValue{Line: line, Tool: tool, Key: key, NewValue: now}

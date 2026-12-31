@@ -154,7 +154,7 @@ func (v *RulesDocumentRulesState) fromAt(c canon.Value, at string) error {
 	return err
 }
 
-// RulesDocumentRulesDifferencesKind is how the project differs: left_out with no last day, waived until a day, or own_line, a line of its own linter file that gives the rule something else than the release does.
+// RulesDocumentRulesDifferencesKind is how the project differs: left_out with no last day, waived until a day, own_line, a line of its own linter file that gives the rule something else than the release does, claimed, a line of its pin that names a rule of a tool gragas does not run, proven, a claimed line whose command proved the rule on this machine; neither holds anything, or changed, a line of the pin's change that gives it another value or the project's own words.
 type RulesDocumentRulesDifferencesKind string
 
 // The values of RulesDocumentRulesDifferencesKind.
@@ -162,6 +162,9 @@ const (
 	RulesDocumentRulesDifferencesKindLeftOut RulesDocumentRulesDifferencesKind = "left_out"
 	RulesDocumentRulesDifferencesKindWaived  RulesDocumentRulesDifferencesKind = "waived"
 	RulesDocumentRulesDifferencesKindOwnLine RulesDocumentRulesDifferencesKind = "own_line"
+	RulesDocumentRulesDifferencesKindClaimed RulesDocumentRulesDifferencesKind = "claimed"
+	RulesDocumentRulesDifferencesKindProven  RulesDocumentRulesDifferencesKind = "proven"
+	RulesDocumentRulesDifferencesKindChanged RulesDocumentRulesDifferencesKind = "changed"
 )
 
 // ToCanon is v as canon's value tree, as encoding/json wrote RulesDocumentRulesDifferencesKind.
@@ -182,7 +185,7 @@ func (v *RulesDocumentRulesDifferencesKind) fromAt(c canon.Value, at string) err
 
 // RulesDocumentRulesDifferences is has the shape the schema gives it.
 type RulesDocumentRulesDifferences struct {
-	// how the project differs: left_out with no last day, waived until a day, or own_line, a line of its own linter file that gives the rule something else than the release does.
+	// how the project differs: left_out with no last day, waived until a day, own_line, a line of its own linter file that gives the rule something else than the release does, claimed, a line of its pin that names a rule of a tool gragas does not run, proven, a claimed line whose command proved the rule on this machine; neither holds anything, or changed, a line of the pin's change that gives it another value or the project's own words.
 	// Decides: which rules a person or an agent works on next.
 	// Since contract 3.3.
 	Kind RulesDocumentRulesDifferencesKind `json:"kind"`
@@ -206,6 +209,11 @@ type RulesDocumentRulesDifferences struct {
 	// Decides: which rules a person or an agent works on next.
 	// Since contract 3.3.
 	Until TextOrEmpty `json:"until"`
+	// what a line of change gives the rule, in words, or of claimed and proven the tool and its rule that a claim names; absent for the other kinds.
+	// Decides: which rules a person or an agent works on next.
+	// Since contract 3.3.
+	// Absent means "".
+	Value TextOrEmpty `json:"value,omitempty"`
 }
 
 // ToCanon is v as canon's value tree, as encoding/json wrote RulesDocumentRulesDifferences.
@@ -217,6 +225,7 @@ func (v RulesDocumentRulesDifferences) ToCanon() canon.Value {
 	o["owner"] = v.Owner.ToCanon()
 	o["approved_by"] = v.ApprovedBy.ToCanon()
 	o["until"] = v.Until.ToCanon()
+	keep(o, "value", v.Value.ToCanon(), v.Value != "")
 	return o
 }
 
@@ -226,7 +235,7 @@ func (v *RulesDocumentRulesDifferences) FromCanon(c canon.Value) error { return 
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *RulesDocumentRulesDifferences) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "kind", "path", "reason", "owner", "approved_by", "until")
+	o, err := objectAt(c, at, "kind", "path", "reason", "owner", "approved_by", "until", "value")
 	if o == nil {
 		return err
 	}
@@ -237,6 +246,7 @@ func (v *RulesDocumentRulesDifferences) fromAt(c canon.Value, at string) error {
 		field(o, at, "owner", &v.Owner, readVia[TextOrEmpty]),
 		field(o, at, "approved_by", &v.ApprovedBy, readVia[TextOrEmpty]),
 		field(o, at, "until", &v.Until, readVia[TextOrEmpty]),
+		field(o, at, "value", &v.Value, readVia[TextOrEmpty]),
 	)
 }
 
@@ -266,13 +276,15 @@ func (v *RulesDocumentRulesWasTaken) fromAt(c canon.Value, at string) error {
 	return err
 }
 
-// RulesDocumentRulesWasDifferencesKind is how the project differs: left_out with no last day or waived until a day; own lines are not told under was.
+// RulesDocumentRulesWasDifferencesKind is how the project differs: left_out with no last day, waived until a day, claimed, or changed by a line of the pin's change; own lines are not told under was.
 type RulesDocumentRulesWasDifferencesKind string
 
 // The values of RulesDocumentRulesWasDifferencesKind.
 const (
 	RulesDocumentRulesWasDifferencesKindLeftOut RulesDocumentRulesWasDifferencesKind = "left_out"
 	RulesDocumentRulesWasDifferencesKindWaived  RulesDocumentRulesWasDifferencesKind = "waived"
+	RulesDocumentRulesWasDifferencesKindClaimed RulesDocumentRulesWasDifferencesKind = "claimed"
+	RulesDocumentRulesWasDifferencesKindChanged RulesDocumentRulesWasDifferencesKind = "changed"
 )
 
 // ToCanon is v as canon's value tree, as encoding/json wrote RulesDocumentRulesWasDifferencesKind.
@@ -293,7 +305,7 @@ func (v *RulesDocumentRulesWasDifferencesKind) fromAt(c canon.Value, at string) 
 
 // RulesDocumentRulesWasDifferences is has the shape the schema gives it.
 type RulesDocumentRulesWasDifferences struct {
-	// how the project differs: left_out with no last day or waived until a day; own lines are not told under was.
+	// how the project differs: left_out with no last day, waived until a day, claimed, or changed by a line of the pin's change; own lines are not told under was.
 	// Decides: which rules a person or an agent works on next.
 	// Since contract 3.3.
 	Kind RulesDocumentRulesWasDifferencesKind `json:"kind"`
@@ -317,6 +329,11 @@ type RulesDocumentRulesWasDifferences struct {
 	// Decides: which rules a person or an agent works on next.
 	// Since contract 3.3.
 	Until TextOrEmpty `json:"until"`
+	// what a line of change gives the rule, in words, or of claimed and proven the tool and its rule that a claim names; absent for the other kinds.
+	// Decides: which rules a person or an agent works on next.
+	// Since contract 3.3.
+	// Absent means "".
+	Value TextOrEmpty `json:"value,omitempty"`
 }
 
 // ToCanon is v as canon's value tree, as encoding/json wrote RulesDocumentRulesWasDifferences.
@@ -328,6 +345,7 @@ func (v RulesDocumentRulesWasDifferences) ToCanon() canon.Value {
 	o["owner"] = v.Owner.ToCanon()
 	o["approved_by"] = v.ApprovedBy.ToCanon()
 	o["until"] = v.Until.ToCanon()
+	keep(o, "value", v.Value.ToCanon(), v.Value != "")
 	return o
 }
 
@@ -337,7 +355,7 @@ func (v *RulesDocumentRulesWasDifferences) FromCanon(c canon.Value) error { retu
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *RulesDocumentRulesWasDifferences) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "kind", "path", "reason", "owner", "approved_by", "until")
+	o, err := objectAt(c, at, "kind", "path", "reason", "owner", "approved_by", "until", "value")
 	if o == nil {
 		return err
 	}
@@ -348,6 +366,7 @@ func (v *RulesDocumentRulesWasDifferences) fromAt(c canon.Value, at string) erro
 		field(o, at, "owner", &v.Owner, readVia[TextOrEmpty]),
 		field(o, at, "approved_by", &v.ApprovedBy, readVia[TextOrEmpty]),
 		field(o, at, "until", &v.Until, readVia[TextOrEmpty]),
+		field(o, at, "value", &v.Value, readVia[TextOrEmpty]),
 	)
 }
 
@@ -400,7 +419,7 @@ func (v *RulesDocumentRulesWas) fromAt(c canon.Value, at string) error {
 type RulesDocumentRules struct {
 	// Decides: which rules a person or an agent works on next.
 	// Since contract 3.3.
-	Rule ID `json:"rule"`
+	Rule ProjectRule `json:"rule"`
 	// the rulebook the rule is taken from; a rule of a parent rulebook is named as the pinned rulebook's.
 	// Decides: which rules a person or an agent works on next.
 	// Since contract 3.3.
@@ -467,7 +486,7 @@ func (v *RulesDocumentRules) fromAt(c canon.Value, at string) error {
 		return err
 	}
 	return first(
-		field(o, at, "rule", &v.Rule, readVia[ID]),
+		field(o, at, "rule", &v.Rule, readVia[ProjectRule]),
 		field(o, at, "from", &v.From, readVia[Text]),
 		field(o, at, "strength", &v.Strength, readVia[Strength]),
 		field(o, at, "status", &v.Status, readVia[Status]),

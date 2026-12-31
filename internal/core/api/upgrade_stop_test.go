@@ -19,7 +19,7 @@ func upgradePin(version string) project.Loaded {
 }
 
 func upgradeLock(rulebook, version string) *model.LockRecord {
-	return &model.LockRecord{Release: rulebook, Version: version}
+	return &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: rulebook, Version: version}}}
 }
 
 // TestAnUpgradeStopsWhereThereIsNothingToMoveForward: what the project's own

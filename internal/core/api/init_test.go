@@ -162,49 +162,6 @@ func TestInitDryRunWritesNothing(t *testing.T) {
 	}
 }
 
-// TestInitRefusesAContentHashThatIsEmptyOrMalformed (S67): an overlay
-// without its parent's hash, a hash that is no content hash, and an import
-// without one or with a bad one are each refused, naming the flag.
-func TestInitRefusesAContentHashThatIsEmptyOrMalformed(t *testing.T) {
-	t.Parallel()
-	w, root := initWorld(t)
-	good := model.Digest("t2:" + strings.Repeat("a", 64))
-	overlay := func(h model.Digest) model.InitForm {
-		f := initForm()
-		f.Kind = model.KindOverlay
-		f.Extends = &model.Extends{Rulebook: "base", Version: "1.0.0", ContentHash: h}
-		return f
-	}
-	imported := func(h model.Digest) model.InitForm {
-		f := initForm()
-		f.Imports = []model.Import{{Rulebook: "other", Version: "1.0.0", Parts: []string{"go"}, ContentHash: h}}
-		return f
-	}
-	for _, tc := range []struct {
-		name string
-		form model.InitForm
-		flag string // "" for a form that is accepted
-	}{
-		{"an overlay with its hash", overlay(good), ""},
-		{"an overlay with no hash", overlay(""), "--parent-hash"},
-		{"a hash with no t2 prefix", overlay(model.Digest(strings.Repeat("a", 64))), "--parent-hash"},
-		{"a hash too short", overlay("t2:abc"), "--parent-hash"},
-		{"a digest for a content hash", overlay(model.Digest("sha256:" + strings.Repeat("a", 64))), "--parent-hash"},
-		{"a hash in capitals", overlay(model.Digest("t2:" + strings.Repeat("A", 64))), "--parent-hash"},
-		{"an import with its hash", imported(good), ""},
-		{"an import with no hash", imported(""), "--import"},
-		{"an import with a bad hash", imported("t2:zz"), "--import"},
-	} {
-		_, err := coreapi.InitRulebook(w.Ports(), root, tc.form, coreapi.Lines{Command: "c", Applies: "c --apply", Who: "c"}, "r", "e")
-		switch {
-		case tc.flag == "" && err != nil:
-			t.Errorf("%s: err = %v, want none", tc.name, err)
-		case tc.flag != "" && (err == nil || !strings.Contains(err.Error(), tc.flag)):
-			t.Errorf("%s: err = %v, want it to name %s", tc.name, err, tc.flag)
-		}
-	}
-}
-
 // TestInitRefusesAFormWithAFlagToChange: each problem names the flag that
 // answers it.
 func TestInitRefusesAFormWithAFlagToChange(t *testing.T) {
@@ -213,7 +170,6 @@ func TestInitRefusesAFormWithAFlagToChange(t *testing.T) {
 	for flag, mutate := range map[string]func(*model.InitForm){
 		"--name":    func(f *model.InitForm) { f.Name = "Bad Name" },
 		"--version": func(f *model.InitForm) { f.Version = "1.0" },
-		"--parent":  func(f *model.InitForm) { f.Kind = model.KindOverlay },
 		"--owner":   func(f *model.InitForm) { f.Owners = nil },
 	} {
 		f := initForm()
@@ -230,40 +186,13 @@ func TestInitRefusesAFormWithAFlagToChange(t *testing.T) {
 // journeys of init read the applied ones back through the store.
 func TestEveryFormInitAcceptsIsWritten(t *testing.T) {
 	t.Parallel()
-	hash := model.Digest("t2:" + strings.Repeat("c", 64))
-	overlay := func(edit func(*model.Extends)) model.InitForm {
-		f := initForm()
-		f.Kind = model.KindOverlay
-		f.Extends = &model.Extends{Rulebook: "base", Version: "1.0.0", ContentHash: hash}
-		edit(f.Extends)
-		return f
-	}
-	imported := func(edit func(*model.Import)) model.InitForm {
-		f := initForm()
-		i := model.Import{Rulebook: "other", Version: "1.0.0", Parts: []string{"go", "ts"}, ContentHash: hash}
-		edit(&i)
-		f.Imports = []model.Import{i}
-		return f
-	}
 	for _, tc := range []struct {
 		name string
 		form model.InitForm
 		flag string // "" for a form that is taken
 	}{
 		{"a base", initForm(), ""},
-		{"an overlay", overlay(func(*model.Extends) {}), ""},
-		{"an overlay with a location for a name", overlay(func(e *model.Extends) { e.Rulebook = "example.test/rules/base" }), ""},
-		{"an import of two parts", imported(func(*model.Import) {}), ""},
 		{"a layer and a part of one name", func() model.InitForm { f := initForm(); f.Part.Slug = f.Layer.Slug; return f }(), "--part"},
-		{"a parent version that is two numbers", overlay(func(e *model.Extends) { e.Version = "1.0" }), "--parent-version"},
-		{"a parent version with a newline", overlay(func(e *model.Extends) { e.Version = "1.0.0\nowners: []" }), "--parent-version"},
-		{"a parent name with a newline", overlay(func(e *model.Extends) { e.Rulebook = "base\nx: y" }), "--parent"},
-		{"an import version that is two numbers", imported(func(i *model.Import) { i.Version = "1.0" }), "--import"},
-		{"an import version with a newline", imported(func(i *model.Import) { i.Version = "1.0.0\nparts: []" }), "--import"},
-		{"an import part in capitals", imported(func(i *model.Import) { i.Parts = []string{"Go"} }), "--import"},
-		{"an import part that is empty", imported(func(i *model.Import) { i.Parts = []string{"go", ""} }), "--import"},
-		{"an import part named twice", imported(func(i *model.Import) { i.Parts = []string{"go", "go"} }), "--import"},
-		{"an import name with a control character", imported(func(i *model.Import) { i.Rulebook = "ot\x00her" }), "--import"},
 	} {
 		w := porttest.NewWorld(t)
 		w.SeedSchemas("v3/history.schema.json")
@@ -287,19 +216,12 @@ func TestEveryFormInitAcceptsIsWritten(t *testing.T) {
 	}
 }
 
-// TestInitJudgesTheAddressesItIsGiven: a parent's or an import's name that may
-// hold a login is refused as in rulebook.yaml, and the address of the
-// published pages only for a user or a password before its host. No refusal
-// repeats a part of one. Planted failure: a name judged for control characters
-// alone.
+// TestInitJudgesTheAddressesItIsGiven: an owner or a licence that may hold a
+// login is refused, and the address of the published pages only for a user or a
+// password before its host. No refusal repeats a part of one. Planted failure:
+// a value judged for control characters alone.
 func TestInitJudgesTheAddressesItIsGiven(t *testing.T) {
 	t.Parallel()
-	hash := model.Digest("t2:" + strings.Repeat("c", 64))
-	name := map[string]bool{ // whether it is refused
-		"base": false, "example.test/rules/base": false, "@scope/base": false, "ssh://git@host.example/r": false,
-		"https://someone:made-up@host.example/r": true, "https://made-up@host.example/r": true,
-		"made-up@host.example:org/r": true, "https://host.example/r?token=made-up": true, "base#made-up": true, "made%2Dup": true,
-	}
 	docs := map[string]bool{
 		"https://host.example/docs": false, "https://host.example:8080/docs?v=1#top": false, "https://host.example/a%20b/@team": false,
 		"http://[::1]:8080/docs": false, "/docs": false, "docs/pages": false, "https://host.example?by=a@b.example": false,
@@ -320,14 +242,6 @@ func TestInitJudgesTheAddressesItIsGiven(t *testing.T) {
 	noDocs := initForm()
 	noDocs.DocsURL = ""
 	check("--docs-url", "", false, noDocs)
-	for typed, refused := range name {
-		f := initForm()
-		f.Kind, f.Extends = model.KindOverlay, &model.Extends{Rulebook: typed, Version: "1.0.0", ContentHash: hash}
-		check("--parent", typed, refused, f)
-		f = initForm()
-		f.Imports = []model.Import{{Rulebook: typed, Version: "1.0.0", Parts: []string{"go"}, ContentHash: hash}}
-		check("--import", typed, refused, f)
-	}
 	for typed, refused := range map[string]bool{ // an owner or a licence
 		"someone@host.example": false, "team-a": false, "CC-BY-4.0": false, "made-up@host.example:org/r": false,
 		"https://host.example/by/4.0?lang=en#top": false, "https://host.example/@team": false,

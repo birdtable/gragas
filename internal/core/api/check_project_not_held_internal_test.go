@@ -178,7 +178,7 @@ func TestTheShippedLineIsReadFromTheReleasesList(t *testing.T) {
 		slices.SortFunc(held.List.Files, func(a, b release.Entry) int { return strings.Compare(a.Path, b.Path) })
 		by := installedRead{
 			release: releaseAt{tree: w.Ports().Tree, root: held.Root, held: &held},
-			pin:     "1.0.0", lock: &model.LockRecord{Release: "example", Version: "1.0.0"}, at: "lock.json",
+			pin:     "1.0.0", lock: &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: "example", Version: "1.0.0"}}}, at: "lock.json",
 			opened: map[string]plugin.Tool{},
 		}
 		got := by.notHeldRuns([]string{c.tool})

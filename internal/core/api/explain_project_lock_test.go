@@ -38,7 +38,7 @@ func TestACachedCopyOfTheLocksReleaseTheLocksDigestsDoNotHoldIsNotRead(t *testin
 			t.Parallel()
 			w := porttest.NewWorld(t)
 			book := w.Seed("/cache/rel", tc.files)
-			lock := &model.LockRecord{Files: []model.LockFile{{Path: format.RulebookFile, Digest: tc.lock}}}
+			lock := &model.LockRecord{Rulebooks: []model.LockRulebook{{Files: []model.LockFile{{Path: format.RulebookFile, Digest: tc.lock}}}}}
 			err := coreapi.HeldToLock(w.Ports().Tree, lock, book, model.TreeSum{})
 			if tc.fails != (err != nil) {
 				t.Fatalf("HeldToLock = %v, want a refusal: %v", err, tc.fails)

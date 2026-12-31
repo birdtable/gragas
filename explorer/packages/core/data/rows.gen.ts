@@ -81,23 +81,18 @@ export const RowsDocument = z.strictObject({
         "licence_presets": z.string(),
       }),
     ),
-    "extends": z.array(
+    "base": z.array(
       z.strictObject({
         "rulebook": z.string(),
         "version": z.string(),
+        "fingerprint": z.string(),
       }),
     ),
-    "imports": z.array(
+    "bases": z.array(
       z.strictObject({
         "rulebook": z.string(),
         "version": z.string(),
-        "content_hash": z.string(),
-      }),
-    ),
-    "import-parts": z.array(
-      z.strictObject({
-        "rulebook": z.string(),
-        "part": z.string(),
+        "fingerprint": z.string(),
       }),
     ),
     "marks": z.array(
@@ -276,9 +271,22 @@ export const RowsDocument = z.strictObject({
         "why": z.string(),
       }),
     ),
+    "releases": z.array(
+      z.strictObject({
+        "rulebook": z.string(),
+        "version": z.string(),
+      }),
+    ).exactOptional(),
+    "rule-rulebooks": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "rulebook": z.string(),
+      }),
+    ).exactOptional(),
   }),
   documents: z.strictObject({
     changelog: z.array(z.strictObject({
+      rulebook: z.string().exactOptional(),
       version: z.string(),
       date: z.string(),
       bump: z.string(),
@@ -292,6 +300,7 @@ export const RowsDocument = z.strictObject({
       })),
     })),
     health: z.array(z.strictObject({
+      rulebook: z.string().exactOptional(),
       name: z.string(),
       value: z.number().nullable(),
       reason: z.string(),
@@ -301,6 +310,7 @@ export const RowsDocument = z.strictObject({
       result: z.string(),
     })),
     rule_maps: z.array(z.strictObject({
+      rulebook: z.string().exactOptional(),
       toward: z.string(),
       rows: z.array(z.strictObject({
         left: z.string(),

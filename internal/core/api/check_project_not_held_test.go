@@ -39,11 +39,11 @@ func tabledWorld(t *testing.T, files, book map[string]string) (projWorld, projec
 	pl.Facts.ResolveFrom = &from
 	pl.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
 	pl.Facts.Wiring = &plugin.Wiring{RunLine: &line}
-	l.Records.Lock.Files = nil
+	l.Records.Lock.Head().Files = nil
 	for p, data := range startedRelease() {
-		l.Records.Lock.Files = append(l.Records.Lock.Files, model.LockFile{Path: p, Digest: digest.Prefixed([]byte(data))})
+		l.Records.Lock.Head().Files = append(l.Records.Lock.First().Files, model.LockFile{Path: p, Digest: digest.Prefixed([]byte(data))})
 	}
-	slices.SortFunc(l.Records.Lock.Files, func(a, b model.LockFile) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortFunc(l.Records.Lock.First().Files, func(a, b model.LockFile) int { return strings.Compare(a.Path, b.Path) })
 	w.Seed(string(w.book), all) // what a folder pin reads
 	installedRelease(t, w, &l, &a, all)
 	walkedPin(t, w, &l)
@@ -114,7 +114,7 @@ func TestAReleaseNotHeldEndsCheckWhereTheTableIsRun(t *testing.T) {
 // withoutRow takes the row of file out of the lock.
 func withoutRow(file string) func(projWorld, *project.Loaded, *coreapi.ProjectAsk) {
 	return func(_ projWorld, l *project.Loaded, _ *coreapi.ProjectAsk) {
-		l.Records.Lock.Files = slices.DeleteFunc(l.Records.Lock.Files, func(f model.LockFile) bool { return f.Path == file })
+		l.Records.Lock.Head().Files = slices.DeleteFunc(l.Records.Lock.First().Files, func(f model.LockFile) bool { return f.Path == file })
 	}
 }
 

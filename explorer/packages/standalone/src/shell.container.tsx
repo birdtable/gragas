@@ -68,7 +68,11 @@ export function Shell({ source, embed = false }: ShellProps): ReactElement {
   );
 
   const marks = page === null ? null : viewMarks(page);
-  const release = page?.rows.identity[0]?.version;
+  // of several rulebooks every release is named, not the first alone
+  const release =
+    page?.rows.releases
+      ?.map(({ rulebook, version }) => `${rulebook} ${version}`)
+      .join(", ") ?? page?.rows.identity[0]?.version;
 
   return (
     <div data-shell="" data-embed={embed ? "" : undefined}>

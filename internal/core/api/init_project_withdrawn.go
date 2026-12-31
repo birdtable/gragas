@@ -86,7 +86,11 @@ func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.R
 	book := memberSaid(names, f.Rulebook)
 	today := p.Clock.Now().UTC().Format(time.DateOnly)
 	ask := FetchAsk{State: projectStatePath, Today: func() string { return today }, NamesFile: f.NamesFile}
-	w, kept, err := readList(ctx, p, ask, model.Fetch{Source: f.Source, Version: f.Version}, held, present)
+	over, there := held, present
+	if f.list.next != nil {
+		over, there = *f.list.next, true
+	}
+	w, kept, err := readList(ctx, p, ask, model.Fetch{Source: f.Source, Version: f.Version}, over, there)
 	if r, ok := errors.AsType[withdrawnRefused](err); ok {
 		return f, &apply.RefusedError{Reason: r.Msg, Hint: "ask the maintainer of " + book + " to mend " + release.WithdrawnPath, Advice: true}
 	}
@@ -96,7 +100,10 @@ func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.R
 	if err != nil {
 		return f, err
 	}
-	f.list.held, f.list.next = held, kept.next
+	f.list.held = held
+	if kept.next != nil {
+		f.list.next = kept.next
+	}
 	if !own {
 		f.list.next = nil
 	}

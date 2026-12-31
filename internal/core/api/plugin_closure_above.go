@@ -1,16 +1,17 @@
 package coreapi
 
-// A config below the project's folder may take in a file above its folder: a
-// shared base, or the file gragas built for its tool. Where the tool extends
-// files and loads no code, the scratch folder of such a read has the project's
-// shape, the run is at its top and the config lies at its own depth, so a
-// step's glob is a path of the project.
+// A config below the project's folder may take in a file outside its folder: a
+// shared base, above it or in a folder beside it, or the file gragas built for
+// its tool. Where the tool extends files and loads no code, the scratch folder
+// of such a read has the project's shape, the run is at its top and the config
+// lies at its own depth, so a step's glob is a path of the project.
 //
 // A wildcard gives the config's own folder and nothing else. Outside it, a step
 // is served only where it names one file in full, and that file is either
 //
-//   - in a folder above the config, with the extension of one of the manifest's
-//     config names, tracked, plain, reached through no link; or
+//   - a file of the project, with the extension of one of the manifest's
+//     config names, tracked, plain, reached through no link, in no folder of
+//     gragas or of git and none of installed packages; or
 //   - a built file of the tool in .gragas/presets, as the lock holds it.
 //
 // Where the named file stands and is not given, the read ends with the reason,
@@ -38,6 +39,9 @@ type aboveConfig struct {
 	tool     string   // the tool, whose folder in .gragas/presets holds its built files
 	exts     []string // the extensions of the manifest's config names, in lower case
 	isolated bool     // the run is at the isolated level
+	// resolveFrom is the manifest's folder of installed packages, "" where it
+	// has none.
+	resolveFrom string
 	// locked is the digest the lock holds for each placed file, by its path.
 	locked func() (map[string]string, error)
 }
@@ -72,7 +76,11 @@ func aboveFor(tree port.Tree, root model.Root, m plugin.Tool, level model.Level)
 			}
 		}
 	}
-	return &aboveConfig{tool: m.Tool, exts: exts, isolated: level == model.Isolated, locked: func() (map[string]string, error) {
+	var resolveFrom string
+	if m.ResolveFrom != nil {
+		resolveFrom = *m.ResolveFrom
+	}
+	return &aboveConfig{tool: m.Tool, exts: exts, isolated: level == model.Isolated, resolveFrom: resolveFrom, locked: func() (map[string]string, error) {
 		return lockedPlaces(tree, root)
 	}}
 }
@@ -129,7 +137,7 @@ func (c closing) admit(ctx context.Context, p string, entries []model.Entry) ([]
 		return nil, false, err
 	}
 	if why == "" {
-		why, err = c.above.allowed(c.dir, p)
+		why, err = c.above.allowed(p)
 	}
 	if why == "" && err == nil {
 		why, err = c.repository(p, entries)
@@ -166,12 +174,31 @@ func (c closing) standing(p string, entries []model.Entry) (bool, string, error)
 	case at.Dir, missing && i < 0:
 		return false, "", nil
 	case i < 0:
-		return false, untrackedWhy, nil
+		why, err := c.whyUntracked(p, entries)
+		return false, why, err
 	case at.Special || entries[i].Special || entries[i].Submodule:
 		return false, "it is no plain file", nil
 	}
 	// a tracked file the tree does not show is left to the read to judge
 	return true, "", nil
+}
+
+// whyUntracked is what is said of a file that is there and git does not track.
+// Where adding it to git would be no way out, it says why instead.
+func (c closing) whyUntracked(p string, entries []model.Entry) (string, error) {
+	// a config at the project's root has no above, and a built file of this
+	// project is the project's to add
+	if c.above != nil && project.PlacedTool(p) == "" {
+		if why := c.above.folder(p); why != "" {
+			return why, nil
+		}
+	}
+	// the history lists a submodule as one entry and none of its files
+	why, err := c.repository(p, entries)
+	if why == "" {
+		why = untrackedWhy
+	}
+	return why, err
 }
 
 const linkedWhy = "it is a link, or is reached through one"
@@ -188,12 +215,12 @@ func (a aboveConfig) level(p string) string {
 	return "a read at the isolated level is given data files alone, and " + path.Ext(p) + " is none"
 }
 
-// allowed is why p is not a path this read gives from outside dir, "" where
-// it is one.
-func (a aboveConfig) allowed(dir, p string) (string, error) {
+// allowed is why p is not a path this read gives from outside the config's
+// folder, "" where it is one.
+func (a aboveConfig) allowed(p string) (string, error) {
 	switch built := project.PlacedTool(p); built {
 	case "":
-		return a.kind(dir, p), nil
+		return a.kind(p), nil
 	case a.tool:
 		return a.level(p), nil
 	default:
@@ -245,35 +272,15 @@ func (c closing) bytesOfAbove(p string) ([]byte, string, error) {
 	return data, "", nil
 }
 
-// kind is why the project's own file at p is not given to a config in dir,
-// "" where it is.
-func (a aboveConfig) kind(dir, p string) string {
-	if up := path.Dir(p); up != "." && up != dir && !strings.HasPrefix(dir, up+"/") {
-		return "it is in a folder beside the config's folder and not above it, so a base shared from there is not given"
+// kind is why the project's own file at p is not given to a config outside its
+// folder, "" where it is.
+func (a aboveConfig) kind(p string) string {
+	if why := a.folder(p); why != "" {
+		return why
 	}
 	ext := strings.ToLower(path.Ext(p))
 	if ext == "" || !slices.Contains(a.exts, ext) {
 		return "its extension is none of the tool's config names"
 	}
 	return a.level(p)
-}
-
-// sameNames is whether a and b are one path on a disk that folds case.
-func sameNames(a, b string) bool {
-	x, y := strings.Split(a, "/"), strings.Split(b, "/")
-	return slices.EqualFunc(x, y, model.SameName)
-}
-
-// copyAbove writes into the scratch folder, at its own path, the file p outside
-// the config's folder that a step names, where it is given.
-func (c closing) copyAbove(ctx context.Context, p string, entries []model.Entry) error {
-	data, ok, err := c.admit(ctx, p, entries)
-	if err != nil || !ok {
-		return err
-	}
-	var into model.Root
-	if err := c.put(&into, p, data); err != nil {
-		return fmt.Errorf("the file %s could not be mirrored: %w", p, err)
-	}
-	return nil
 }

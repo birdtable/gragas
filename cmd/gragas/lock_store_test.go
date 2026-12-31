@@ -98,15 +98,15 @@ func selectStoredLock(t *testing.T, rb port.Rulebook) (model.LockRecord, bool) {
 	if len(head) == 0 {
 		return model.LockRecord{}, false
 	}
-	l := model.LockRecord{Release: s(head[0][0]), Version: s(head[0][1]), Fingerprint: s(head[0][2]), Commit: s(head[0][3]), Format: int(head[0][4].(int64))}
+	l := model.LockRecord{Rulebooks: []model.LockRulebook{{Release: s(head[0][0]), Version: s(head[0][1]), Fingerprint: s(head[0][2]), Commit: s(head[0][3])}}, Format: int(head[0][4].(int64))}
 	for _, r := range ask(`SELECT path, digest FROM lock_files ORDER BY path`) {
-		l.Files = append(l.Files, model.LockFile{Path: s(r[0]), Digest: s(r[1])})
+		l.Head().Files = append(l.Head().Files, model.LockFile{Path: s(r[0]), Digest: s(r[1])})
 	}
 	for _, r := range ask(`SELECT path, digest FROM lock_tools ORDER BY path`) {
 		l.Tools = append(l.Tools, model.LockFile{Path: s(r[0]), Digest: s(r[1])})
 	}
 	for _, r := range ask(`SELECT name, version, digest FROM lock_plugins ORDER BY name`) {
-		l.Plugins = append(l.Plugins, model.LockPlugin{Name: s(r[0]), Version: s(r[1]), Digest: s(r[2])})
+		l.Head().Plugins = append(l.Head().Plugins, model.LockPlugin{Name: s(r[0]), Version: s(r[1]), Digest: s(r[2])})
 	}
 	return l, true
 }

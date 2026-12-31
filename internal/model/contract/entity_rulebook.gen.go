@@ -31,14 +31,6 @@ type Rulebook struct {
 	ExplorerURL *URL `json:"explorer_url,omitempty"`
 	// Display only.
 	// Since contract 1.0.
-	// Absent means null.
-	Extends *RulebookExtends `json:"extends,omitempty"`
-	// Display only.
-	// Since contract 1.0.
-	// Absent means [].
-	Imports []RulebookImports `json:"imports,omitempty"`
-	// Display only.
-	// Since contract 1.0.
 	Owners []Text `json:"owners"`
 	// Display only.
 	// Since contract 1.0.
@@ -79,8 +71,6 @@ func (v Rulebook) ToCanon() canon.Value {
 	o["language"] = v.Language.ToCanon()
 	keepPtr(o, "docs_url", v.DocsURL, URL.ToCanon)
 	keepPtr(o, "explorer_url", v.ExplorerURL, URL.ToCanon)
-	keepPtr(o, "extends", v.Extends, RulebookExtends.ToCanon)
-	keep(o, "imports", listOf(v.Imports, RulebookImports.ToCanon), len(v.Imports) > 0)
 	o["owners"] = listOf(v.Owners, Text.ToCanon)
 	o["governance"] = v.Governance.ToCanon()
 	o["format"] = wholeOf(v.Format)
@@ -97,7 +87,7 @@ func (v *Rulebook) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *Rulebook) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "name", "version", "kind", "licences", "language", "docs_url", "explorer_url", "extends", "imports", "owners", "governance", "format", "hand_written_presets", "settings", "docs_profile", "successor")
+	o, err := objectAt(c, at, "name", "version", "kind", "licences", "language", "docs_url", "explorer_url", "owners", "governance", "format", "hand_written_presets", "settings", "docs_profile", "successor")
 	if o == nil {
 		return err
 	}
@@ -109,8 +99,6 @@ func (v *Rulebook) fromAt(c canon.Value, at string) error {
 		field(o, at, "language", &v.Language, readVia[Language]),
 		field(o, at, "docs_url", &v.DocsURL, ptrRead(readVia[URL])),
 		field(o, at, "explorer_url", &v.ExplorerURL, ptrRead(readVia[URL])),
-		field(o, at, "extends", &v.Extends, ptrRead(readVia[RulebookExtends])),
-		field(o, at, "imports", &v.Imports, listRead(readVia[RulebookImports])),
 		field(o, at, "owners", &v.Owners, listRead(readVia[Text])),
 		field(o, at, "governance", &v.Governance, readVia[RulebookGovernance]),
 		field(o, at, "format", &v.Format, readWhole),
@@ -127,7 +115,6 @@ type RulebookKind string
 // The values of RulebookKind.
 const (
 	RulebookKindBase      RulebookKind = "base"
-	RulebookKindOverlay   RulebookKind = "overlay"
 	RulebookKindCompanion RulebookKind = "companion"
 	RulebookKindFork      RulebookKind = "fork"
 	RulebookKindArchived  RulebookKind = "archived"
@@ -187,97 +174,6 @@ func (v *RulebookLicences) fromAt(c canon.Value, at string) error {
 		field(o, at, "rules", &v.Rules, readVia[Text]),
 		field(o, at, "checker_code", &v.CheckerCode, readVia[TextOrEmpty]),
 		field(o, at, "presets", &v.Presets, readVia[TextOrEmpty]),
-	)
-}
-
-// RulebookExtends is has the shape the schema gives it.
-type RulebookExtends struct {
-	// Display only.
-	// Since contract 1.0.
-	Rulebook Text `json:"rulebook"`
-	// Display only.
-	// Since contract 1.0.
-	Version Semver `json:"version"`
-	// Decides: the content hash the parent's release must have, so whether the fetched parent is accepted.
-	// Since contract 1.0.
-	// Absent means "".
-	ContentHash ContentHashOrEmpty `json:"content_hash,omitempty"`
-	// Decides: where the parent's release is fetched from.
-	// Since contract 2.0.
-	// Absent means "".
-	Source TextOrEmpty `json:"source,omitempty"`
-}
-
-// ToCanon is v as canon's value tree, as encoding/json wrote RulebookExtends.
-func (v RulebookExtends) ToCanon() canon.Value {
-	o := canon.Object{}
-	o["rulebook"] = v.Rulebook.ToCanon()
-	o["version"] = v.Version.ToCanon()
-	keep(o, "content_hash", v.ContentHash.ToCanon(), v.ContentHash != "")
-	keep(o, "source", v.Source.ToCanon(), v.Source != "")
-	return o
-}
-
-// FromCanon reads c, a value canon decoded, into v: a member RulebookExtends has no
-// field for, under its exact name, is refused.
-func (v *RulebookExtends) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
-
-// fromAt is FromCanon of the value at the JSON Pointer at.
-func (v *RulebookExtends) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "rulebook", "version", "content_hash", "source")
-	if o == nil {
-		return err
-	}
-	return first(
-		field(o, at, "rulebook", &v.Rulebook, readVia[Text]),
-		field(o, at, "version", &v.Version, readVia[Semver]),
-		field(o, at, "content_hash", &v.ContentHash, readVia[ContentHashOrEmpty]),
-		field(o, at, "source", &v.Source, readVia[TextOrEmpty]),
-	)
-}
-
-// RulebookImports is has the shape the schema gives it.
-type RulebookImports struct {
-	// Display only.
-	// Since contract 1.0.
-	Rulebook Text `json:"rulebook"`
-	// Display only.
-	// Since contract 1.0.
-	Version Semver `json:"version"`
-	// Display only.
-	// Since contract 1.0.
-	Parts []Slug `json:"parts"`
-	// Decides: the content hash the import's release must have, so whether the fetched import is accepted.
-	// Since contract 1.0.
-	// Absent means "".
-	ContentHash ContentHashOrEmpty `json:"content_hash,omitempty"`
-}
-
-// ToCanon is v as canon's value tree, as encoding/json wrote RulebookImports.
-func (v RulebookImports) ToCanon() canon.Value {
-	o := canon.Object{}
-	o["rulebook"] = v.Rulebook.ToCanon()
-	o["version"] = v.Version.ToCanon()
-	o["parts"] = listOf(v.Parts, Slug.ToCanon)
-	keep(o, "content_hash", v.ContentHash.ToCanon(), v.ContentHash != "")
-	return o
-}
-
-// FromCanon reads c, a value canon decoded, into v: a member RulebookImports has no
-// field for, under its exact name, is refused.
-func (v *RulebookImports) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
-
-// fromAt is FromCanon of the value at the JSON Pointer at.
-func (v *RulebookImports) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "rulebook", "version", "parts", "content_hash")
-	if o == nil {
-		return err
-	}
-	return first(
-		field(o, at, "rulebook", &v.Rulebook, readVia[Text]),
-		field(o, at, "version", &v.Version, readVia[Semver]),
-		field(o, at, "parts", &v.Parts, listRead(readVia[Slug])),
-		field(o, at, "content_hash", &v.ContentHash, readVia[ContentHashOrEmpty]),
 	)
 }
 

@@ -16,6 +16,11 @@ type line struct {
 	ofRule bool
 	in     []string
 	reason string
+	// pkg is a line of a package's pin, from that package's folder and file the
+	// pin; lift one that takes back the project's skips.
+	pkg, lift  bool
+	from, file string
+	line       int
 }
 
 // lines are the lines of the project that name one rule.
@@ -27,10 +32,10 @@ type lines struct {
 
 // linesOf are the lines of take and skip that name r on the scope's day.
 func (s Scope) linesOf(r model.Rule) lines {
-	out := lines{taking: len(s.Take) > 0}
+	out := lines{taking: slices.ContainsFunc(s.Take, func(k model.Take) bool { return k.Package == "" })}
 	for _, k := range s.Take {
 		if ofRule, ok := bearsOn(r, k.Rule, k.Subject); ok {
-			out.all = append(out.all, line{ofRule: ofRule, in: k.In})
+			out.all = append(out.all, line{ofRule: ofRule, in: k.In, pkg: k.Package != "", from: k.Package, file: k.File, line: k.Line})
 		}
 	}
 	for _, k := range s.Skips {
@@ -41,7 +46,10 @@ func (s Scope) linesOf(r model.Rule) lines {
 			continue
 		}
 		if ofRule, ok := bearsOn(r, k.Rule, k.Subject); ok {
-			out.all = append(out.all, line{skip: true, ofRule: ofRule, in: k.In, reason: k.Reason})
+			out.all = append(out.all, line{
+				skip: !k.Lift, lift: k.Lift, ofRule: ofRule, in: k.In, reason: k.Reason,
+				pkg: k.Package != "", from: k.Package, file: k.File, line: k.Line,
+			})
 		}
 	}
 	return out
@@ -58,32 +66,16 @@ func bearsOn(r model.Rule, rule, subject string) (ofRule, ok bool) {
 	})
 }
 
-// at is the verdict of the lines at the path at, from the repository's root,
-// "" for no path in particular, and why where a skip decides: InScope, LeftOut
-// or NotTaken. Of the lines that cover the path, a line that names the rule
-// beats one that names a subject, then the narrower folder wins, then a skip
-// beats a take.
+// at is decides, with why where a skip decides.
 func (l lines) at(at string) (Verdict, string) {
-	var best *line
-	depth := 0
-	for i, k := range l.all {
-		d, covers := k.depth(at)
-		if !covers {
-			continue
-		}
-		if best == nil || beats(k, d, *best, depth) {
-			best, depth = &l.all[i], d
-		}
-	}
+	v, k := l.decides(at)
 	switch {
-	case best == nil && l.taking:
-		return NotTaken, ""
-	case best == nil || !best.skip:
-		return InScope, ""
-	case best.reason == "":
+	case v != LeftOut:
+		return v, ""
+	case k.reason == "":
 		return LeftOut, NoReason
 	}
-	return LeftOut, best.reason
+	return LeftOut, k.reason
 }
 
 // depth is how narrow k is where it covers at: 0 for the whole project, else
@@ -178,45 +170,77 @@ func bySubject(take []model.Take, k model.Skip, rules []model.Rule) []model.Skip
 	return out
 }
 
-// Dropped is a line of take that names rules no longer taken.
+// Dropped is a line of take or lift that went, and the rules it named that are
+// no longer in force.
 type Dropped struct {
-	// In is the folder they are not taken in, "" for the whole project.
-	In    string
-	Rules []model.RuleID
+	// In is the folder they are not in force in, "" for the whole project.
+	In string
+	// File is the package's pin that held the line, "" for the project's.
+	File string
+	// Lifted is a lift that went: the rules are left out again, not untaken.
+	Lifted bool
+	Rules  []model.RuleID
 }
 
 // DroppedSince are the must rules that fit one of the scopes and that were's
-// lines of take and skip applied somewhere now's do not take them, each place
-// that a line of take of either names apart. A line of skip answers: the rule
-// is then left out there and not dropped.
+// lines of take, lift and skip had in force somewhere now's do not: not taken,
+// or left out again where a lift went. Each place that a line of either names
+// apart. A line of skip answers a take that went: were holds now's lines of
+// skip, so the rule is then left out on both sides.
 func DroppedSince(were, now Scope, fits []Scope, rules []model.Rule) []Dropped {
 	places := []string{""}
 	for _, k := range slices.Concat(were.Take, now.Take) {
 		places = append(places, k.In...)
 	}
+	for _, k := range slices.Concat(were.Skips, now.Skips) {
+		if k.Lift {
+			places = append(places, k.In...)
+		}
+	}
 	slices.Sort(places)
 	var out []Dropped
 	for _, p := range slices.Compact(places) {
-		d := Dropped{In: p}
+		var here []Dropped
 		for _, r := range rules {
 			if r.Strength != model.Must || r.Status != model.Active || !slices.ContainsFunc(fits, func(s Scope) bool {
 				return s.Applies(r).Verdict == InScope
 			}) {
 				continue
 			}
-			before, _ := were.linesOf(r).at(p)
-			after, _ := now.linesOf(r).at(p)
-			if before == InScope && after == NotTaken {
-				d.Rules = append(d.Rules, r.ID)
+			d, lost := lostAt(were.linesOf(r), now.linesOf(r), p)
+			// a folder says what the whole project has not said
+			if !lost || len(out) > 0 && out[0].In == "" && slices.Contains(out[0].Rules, r.ID) {
+				continue
 			}
+			i := slices.IndexFunc(here, func(h Dropped) bool { return h.File == d.File && h.Lifted == d.Lifted })
+			if i < 0 {
+				i, here = len(here), append(here, d)
+			}
+			here[i].Rules = append(here[i].Rules, r.ID)
 		}
-		// a folder says what the whole project has not said
-		if len(out) > 0 && out[0].In == "" {
-			d.Rules = slices.DeleteFunc(d.Rules, func(id model.RuleID) bool { return slices.Contains(out[0].Rules, id) })
-		}
-		if len(d.Rules) > 0 {
-			out = append(out, d)
-		}
+		out = append(out, here...)
 	}
 	return out
+}
+
+// lostAt says whether a rule that were had in force at p is not by now, and by
+// which line of were it was.
+func lostAt(were, now lines, p string) (Dropped, bool) {
+	before, k := were.decides(p)
+	after, _ := now.decides(p)
+	lift := were.first(p, func(k line) bool { return k.lift })
+	d := Dropped{In: p}
+	if k != nil {
+		d.File = k.file
+	}
+	switch {
+	case before != InScope:
+		return d, false
+	case after == NotTaken:
+		return d, true
+	case after == LeftOut && lift != nil:
+		d.File, d.Lifted = lift.file, true
+		return d, true
+	}
+	return d, false
 }

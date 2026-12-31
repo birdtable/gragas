@@ -344,10 +344,6 @@ const cases: Readonly<Record<string, Case>> = {
     expect(part(page, "rulebooks-chain")).toContain("fixture-parent");
     expect(part(page, "rulebooks-chain")).toContain("fixture-base");
   },
-  "rulebooks/imports": async (p) => {
-    const page = await open(p, "rulebooks");
-    expect(part(page, "rulebooks-imports")).toContain("fixture-other");
-  },
   "rulebooks/rule-maps": async (p) => {
     const page = await open(p, "rulebooks");
     expect(textOf(page)).toContain("1 kept, 1 tighter, 1 weaker, 1 gone");

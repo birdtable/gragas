@@ -47,7 +47,7 @@ type beneathRow struct {
 func beneath(name string) map[string]beneathRow {
 	return map[string]beneathRow{
 		"a refusal": {
-			err: &parentRefused{msg: "the release of " + name + " is refused", hint: "mend " + name},
+			err: &baseRefused{msg: "the release of " + name + " is refused", hint: "mend " + name},
 			read: func(err error) string {
 				ref, ok := AsRefusal(err)
 				if !ok {

@@ -71,15 +71,6 @@ type Bundle struct {
 	// bundle holding a number with no value, naming it and why, since the
 	// contract has no place for one.
 	Health []BundleNumber `json:"health,omitempty"`
-	// HealthResolved are the same seven over the resolved chain an overlay's
-	// release presents (S54), none for a rulebook that is no overlay. Decides:
-	// the folder holds a second set of numbers where there is one, and a
-	// number that is not one of the seven is refused as Health's is.
-	HealthResolved []BundleNumber `json:"health_resolved,omitempty"`
-	// Resolved is each entry of the resolved chain with the layer it is from
-	// and what that layer did to it, for an overlay released over its parent.
-	// Display only: Chain and Refusals say what the release is refused over.
-	Resolved Resolved `json:"-"`
 	// Derived says the bump, the changelog and the rule maps were derived for
 	// this bundle. Decides: the writer refuses a bundle that is not, since
 	// the contract needs all three.

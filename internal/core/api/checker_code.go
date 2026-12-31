@@ -52,15 +52,51 @@ type checkerSite struct {
 	publishers []string
 	// place is the installed package the lock names, "" for none.
 	place string
+	// by is, in a join of releases, the site of the entry each listed checker
+	// is taken from, nil for one release. A publisher vouches for its own
+	// entry's checkers alone.
+	by map[string]checkerSite
+	// release is, for a site of by, its entry's release.
+	release release.Fetched
+}
+
+// of is the site the checker name is taken from.
+func (s checkerSite) of(name string) checkerSite {
+	if at, ok := s.by[name]; ok {
+		return at
+	}
+	return s
 }
 
 // checkerSiteOf is the checkerSite of the project at l for the release got,
 // the place of its package the one the lock names, and given the publishers
 // this command says yes to.
 func checkerSiteOf(l project.Loaded, got pinnedRelease, given []string) checkerSite {
+	if got.entries != nil {
+		return joinedSite(l, got, given)
+	}
 	s := checkerSite{rulebook: l.Pin.Rulebook, version: got.pin.version, listed: got.code, publishers: slices.Concat(l.Pin.Publishers, given)}
 	s.place = ownRelease(l, l.Records.Lock).Package
 	return s
+}
+
+// joinedSite is checkerSiteOf for a join of releases: each checker is taken
+// from the earliest entry that lists it and names its publisher, and from the
+// earliest that lists it where none does.
+func joinedSite(l project.Loaded, got pinnedRelease, given []string) checkerSite {
+	out := checkerSite{rulebook: l.Pin.Rulebook, version: got.pin.version, by: map[string]checkerSite{}}
+	vouched := map[string]bool{}
+	for i, e := range got.entries {
+		at := checkerSiteOf(l.Of(i), e, given)
+		at.release = e.held
+		for _, c := range e.code {
+			named := slices.Contains(at.publishers, c.Publisher)
+			if _, had := out.by[c.Name]; !had || named && !vouched[c.Name] {
+				out.by[c.Name], vouched[c.Name] = at, named
+			}
+		}
+	}
+	return out
 }
 
 // checkersOf are the checkers the bindings behind each entry name, by the key
@@ -86,15 +122,15 @@ func checkersOf(entries []link.Entry) (of map[[2]string]string, rules map[string
 }
 
 // placeCheckers sets on each entry of packages that names a checker where its
-// code stands, and answers the folders the built files were reached from. A
+// code stands, and answers the sites of the code it named, one a rulebook. A
 // checker it cannot say that of ends the build, named with its rules and why:
 // the plugin builds no file of an entry it is told no code of.
-func (o ownSettings) placeCheckers(ctx context.Context, m plugin.Tool, in projectBooked, entries []link.Entry, packages []plugin.BuildPackage) (bool, error) {
+func (o ownSettings) placeCheckers(ctx context.Context, m plugin.Tool, in projectBooked, entries []link.Entry, packages []plugin.BuildPackage) ([]checkerSite, error) {
 	of, rules := checkersOf(entries)
 	takes := slices.Contains(m.Needs, plugin.FeatureEntryChecker)
 	// a tool whose checkers are not imported by a built file is told nothing
 	if !takes && !slices.ContainsFunc(slices.Collect(maps.Values(of)), func(name string) bool { return holdsEntry(in.release.List.Files, name) }) {
-		return false, nil
+		return nil, nil
 	}
 	sent := map[string][]*plugin.BuildChecker{}
 	for _, p := range packages {
@@ -103,13 +139,13 @@ func (o ownSettings) placeCheckers(ctx context.Context, m plugin.Tool, in projec
 			if !named {
 				continue
 			}
-			code := &plugin.BuildChecker{Package: in.checkers.rulebook, Folder: path.Join(model.CheckersDir, name)}
+			code := &plugin.BuildChecker{Package: in.checkers.of(name).rulebook, Folder: path.Join(model.CheckersDir, name)}
 			p.Entries[i].Checker = code
 			sent[name] = append(sent[name], code)
 		}
 	}
 	if len(sent) == 0 {
-		return false, nil
+		return nil, nil
 	}
 	names := make([]string, 0, len(sent))
 	for name := range sent {
@@ -121,30 +157,52 @@ func (o ownSettings) placeCheckers(ctx context.Context, m plugin.Tool, in projec
 			m.Tool, strings.Join(rules[name], ", "), model.ShownApart(name), why), o.say)}
 	}
 	if !takes {
-		return false, refused(names[0], fmt.Sprintf("the plugin %s@%s does not need %s, so it takes no checker code", m.Name, m.Version, plugin.FeatureEntryChecker))
+		return nil, refused(names[0], fmt.Sprintf("the plugin %s@%s does not need %s, so it takes no checker code", m.Name, m.Version, plugin.FeatureEntryChecker))
 	}
+	var sites []checkerSite
 	for _, name := range names {
-		if why := in.checkers.unlisted(name, m.Tool, in.release.List.Files); why != "" {
-			return false, refused(name, why)
+		site := in.checkers.of(name)
+		if why := site.unlisted(name, m.Tool, in.release.List.Files); why != "" {
+			return nil, refused(name, why)
+		}
+		if !slices.ContainsFunc(sites, func(s checkerSite) bool { return s.rulebook == site.rulebook }) {
+			sites = append(sites, site)
 		}
 	}
-	why, err := o.notInstalled(ctx, in)
+	for _, site := range sites {
+		first := names[slices.IndexFunc(names, func(name string) bool { return in.checkers.of(name).rulebook == site.rulebook })]
+		if err := o.siteBuilds(ctx, m, in, site, func(why string) *apply.NotReadyError { return refused(first, why) }); err != nil {
+			return nil, err
+		}
+	}
+	return sites, nil
+}
+
+// siteBuilds is why the tool m cannot build with the checkers of site, nil
+// where it can.
+func (o ownSettings) siteBuilds(ctx context.Context, m plugin.Tool, in projectBooked, site checkerSite, refused func(why string) *apply.NotReadyError) error {
+	of := in
+	of.checkers = site
+	if in.checkers.by != nil {
+		of.release = site.release
+	}
+	why, err := o.notInstalled(ctx, of)
 	if err != nil {
-		return false, err
+		return err
 	}
 	if why != "" {
-		return false, refused(names[0], why)
+		return refused(why)
 	}
-	why, nearer, err := o.notReached(in.checkers, path.Join(o.folder, project.PlaceFile{Tool: m.Tool}.Path()))
+	why, nearer, err := o.notReached(site, path.Join(o.folder, project.PlaceFile{Tool: m.Tool}.Path()))
 	switch {
 	case err != nil:
-		return false, err
+		return err
 	case nearer.at != "":
-		return false, &nearerPackageError{NotReadyError: refused(names[0], why), nearer: nearer, place: in.checkers.place}
+		return &nearerPackageError{NotReadyError: refused(why), nearer: nearer, place: site.place}
 	case why != "":
-		return false, refused(names[0], why)
+		return refused(why)
 	}
-	return true, nil
+	return nil
 }
 
 // holdsEntry is whether held has the built file of the checker name.

@@ -272,39 +272,29 @@ func lockedPins(root string) ([]pluginPin, error) {
 	return pins, nil
 }
 
-// presetPlugins is the member: the pins, the lock held to them, a state
-// folder and a settings file made for the run, gragas built, each pinned
-// plugin approved by its pin in that state folder, then preset --check under
-// --json, then each marked preset of a tool its report lists held to the
-// mark. gragas is built from the module at src, the run's own folder in the
-// member. It answers how many plugins it approved, how many marked presets
-// open with the mark, and the member's account of the check: how long preset
-// --check ran, what it did not compare, each pinned plugin no rule binds, and
-// its sentence. built, when it is not empty, is a gragas built from the
-// module already, run in place of a build of its own. limit is the time limit
-// of one plugin call the gragas holds: zero, the gate's, is the product's
-// TimeLimit; a test passes its own bound, so a loaded machine cannot turn a
-// correct preset red. It is stamped on the gragas this run builds, and a
-// caller that names built stamped it on that one itself.
-func presetPlugins(ctx context.Context, environ []string, src, root, built string, limit time.Duration) (n, marked int, said string, err error) {
-	n, marked, _, said, err = presetPluginsRun(ctx, environ, src, root, presetOpts{built: built, limit: limit})
-	return n, marked, said, err
-}
-
-// presetOpts is how presetPluginsRun runs: a gragas built already, the limit
-// of one plugin call, and whether it writes the presets into root.
+// presetOpts is how presetPluginsRun runs. built, when not empty, is a gragas
+// built from the module already, run in place of a build of its own. limit is
+// the time limit of one plugin call: zero is the product's TimeLimit; a test
+// passes its own, so a loaded machine cannot turn a correct preset red. It is
+// stamped on the gragas this run builds, and a caller that names built stamped
+// it on that one itself. write is task gen's -write.
 type presetOpts struct {
 	built string
 	limit time.Duration
 	write bool
 }
 
-// presetPluginsRun is presetPlugins, and with write it is task gen's step: in
-// the run's copy, after each pin is approved there, gragas preset --apply
-// writes what the pinned plugins make, preset --check holds the copy to it,
+// presetPluginsRun is the member: the pins, the lock held to them, a state
+// folder and a settings file made for the run, gragas built from the module at
+// src, each pinned plugin approved by its pin in that state folder, preset
+// --check under --json, then each marked preset of a tool its report lists held
+// to the mark. With write, gragas preset --apply runs first in the run's copy,
 // and writePresets writes into root each file the check compared that differs
-// there. It answers how many files it wrote too. The approvals stay in the
-// run's state folder, as the check's do: -write is no new approve path.
+// there; the approvals stay in the run's state folder, so -write is no new
+// approve path. It answers how many plugins it approved, how many marked
+// presets open with the mark, how many files it wrote, and the member's account:
+// how long preset --check ran, what it did not compare, each pinned plugin no
+// rule binds, and its sentence.
 func presetPluginsRun(ctx context.Context, environ []string, src, root string, o presetOpts) (n, marked, wrote int, said string, err error) {
 	limit, write := o.limit, o.write
 	run, err := newApprovedRun(ctx, environ, src, root, runOpts{prefix: "gragas-preset-plugins-", built: o.built, git: write, st: stamps{limit: limit}})

@@ -15,9 +15,11 @@ import (
 // Scope is what applies to a path of a project: the pin's parts and kinds,
 // narrowed by the nearest manifest.
 type Scope struct {
-	// Manifest is the manifest that applies, relative to the repository's
-	// root, "" when none does.
+	// Manifest is the file that narrows the folder, a manifest or a package's
+	// pin with tags, relative to the repository's root, "" when none does.
 	Manifest string
+	// Pinned says that Manifest is a package's pin.
+	Pinned bool
 	// Parts are the parts in play, in the manifest's order, or the pin's.
 	Parts []string
 	// Kinds are the kinds declared: the manifest's, or the pin's when it
@@ -62,11 +64,17 @@ func ScopeOf(tree port.Tree, l Loaded, names Names, rel string) (Scope, error) {
 	out := ScopeFrom(l.Pin.Tags)
 	for ; ; dir = up(dir) {
 		file := path.Join(dir, names.Manifest)
+		tagged := l.taggedAt(dir)
 		e, err := tree.Stat(l.Root, file)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
+			if tagged != nil {
+				return out.Packaged(tagged.Path, tagged.Pin), nil
+			}
 		case err != nil:
 			return Scope{}, &FileError{finding(file, 0, "cannot be read: %v", err)}
+		case tagged != nil:
+			return Scope{}, &FileError{finding(tagged.Path, 0, "has tags and %s is there: a folder has one of the two: take the manifest out", file)}
 		case e.Dir:
 			return Scope{}, &FileError{Finding{Path: file, Msg: "is a folder: a manifest is a file"}}
 		default:
@@ -76,6 +84,27 @@ func ScopeOf(tree port.Tree, l Loaded, names Names, rel string) (Scope, error) {
 			return out, nil
 		}
 	}
+}
+
+// taggedAt is the package of the folder dir whose pin has tags, or nil.
+func (l Loaded) taggedAt(dir string) *PackagePin {
+	for i, p := range l.Packages {
+		if len(p.Pin.Tags) > 0 && path.Join(l.Folder, p.Folder) == dir {
+			return &l.Packages[i]
+		}
+	}
+	return nil
+}
+
+// Packaged is s, the pin's scope, with the parts of the tags of the package's
+// pin at file, and their kinds where they name any: what a manifest of the
+// same would say.
+func (s Scope) Packaged(file string, pin model.Pin) Scope {
+	out := Scope{Manifest: file, Pinned: true, Parts: pin.Parts(), Kinds: s.Kinds, Tags: s.Tags}
+	if kinds := pin.Kinds(); len(kinds) > 0 {
+		out.Kinds = kinds
+	}
+	return out
 }
 
 // folderOf is the folder rel is, or is in, once rel is held to the pin's

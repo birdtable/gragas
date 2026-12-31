@@ -25,7 +25,7 @@ func heldToLock(tree port.Tree, lock *model.LockRecord) func(model.Root, model.T
 		if lock == nil {
 			return nil
 		}
-		for _, f := range lock.Files {
+		for _, f := range lock.First().Files {
 			got, walked := walkedDigest(tree, book, sum, f.Path)
 			if !walked {
 				data, err := tree.ReadWithin(book, f.Path, release.MaxFile, port.AnyName)

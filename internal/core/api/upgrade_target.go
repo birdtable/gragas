@@ -9,12 +9,10 @@ package coreapi
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
@@ -44,8 +42,9 @@ func upgradable(l project.Loaded, lock *model.LockRecord, file, given string, sa
 	case lock == nil:
 		return &upgradeStop{word: model.NotReady, wayOn: advise("put " + file + " back as it was committed; " + project.InitLine + " is for a project that was never locked"), cause: errNoLock,
 			msg: fmt.Sprintf("no %s beside %s: the project holds no release to upgrade from", file, l.PinPath)}
-	case lock.Release != "" && lock.Release != l.Pin.Rulebook:
-		return refusedUpgrade(toType(statusLine), "%s holds the rulebook %s, and %s names %s: moving to another rulebook is a switch, not an upgrade", file, lock.Release, l.PinPath, l.Pin.Rulebook)
+
+	case lock.First().Release != "" && lock.First().Release != l.Pin.Rulebook:
+		return refusedUpgrade(toType(statusLine), "%s holds the rulebook %s, and %s names %s: moving to another rulebook is a switch, not an upgrade", file, lock.First().Release, l.PinPath, l.Pin.Rulebook)
 	case !versionText(lock.ReleaseVersion()):
 		return refusedUpgrade(toType(statusLine), "%s holds release %s of %s, which is not the version of a release a source lists", file, lock.ReleaseVersion(), l.Pin.Rulebook)
 	case given != "" && !versionText(given):
@@ -54,6 +53,16 @@ func upgradable(l project.Loaded, lock *model.LockRecord, file, given string, sa
 		return olderTarget(l, l.Pin.Version, howChosen{"the release ", l.PinPath, " names"}, lock.ReleaseVersion(), file)
 	}
 	return nil
+}
+
+// rulebookNames are the rulebooks of entries, as a refusal of several names
+// them.
+func rulebookNames(entries []model.PinEntry) string {
+	names := []string{}
+	for _, e := range entries {
+		names = append(names, e.Rulebook)
+	}
+	return strings.Join(names, ", ")
 }
 
 // unlocked is the stop of a project with no lock: that its pin names the
@@ -113,7 +122,7 @@ func (r upgradeRead) choose(builds []installedBuild, src upgradeSource) (upgrade
 	}
 	newest := src.newest()
 	if newest == "" || model.CompareVersions(newest, from) <= 0 {
-		if err := r.givenHeld(from, r.lock.Fingerprint, r.lockFile); err != nil {
+		if err := r.givenHeld(from, r.lock.First().Fingerprint, r.lockFile); err != nil {
 			return upgradeTarget{}, err
 		}
 		// a newer gragas moves the lock's row with no newer release
@@ -174,10 +183,10 @@ func (r upgradeRead) atLock(t upgradeTarget, builds []installedBuild, newer stri
 		return refusedUpgrade(advise("leave the version out, or put "+r.l.PinPath+" back to release "+t.version),
 			"%s holds release %s, %s, and %s names release %s", r.lockFile, t.version, t.how, r.l.PinPath, pin)
 	}
-	if err := r.heldBuilds(builds, t.version, r.lock.Files, theLock); err != nil {
+	if err := r.heldBuilds(builds, t.version, r.lock.First().Files, theLock); err != nil {
 		return err
 	}
-	if err := r.givenHeld(t.version, r.lock.Fingerprint, r.lockFile); err != nil {
+	if err := r.givenHeld(t.version, r.lock.First().Fingerprint, r.lockFile); err != nil {
 		return err
 	}
 	if err := r.yesAtLock(t.version); err != nil {
@@ -239,7 +248,7 @@ func (r upgradeRead) target(ctx context.Context, t upgradeTarget, builds []insta
 	}
 	if t.version == r.lock.ReleaseVersion() {
 		// the gragas row moves alone: read as locked reads, so a tag moved to another tree is refused
-		pin.hash, pin.field, pin.commit = r.lock.Fingerprint, r.lockFile+": fingerprint", r.lock.Commit
+		pin.hash, pin.field, pin.commit = r.lock.First().Fingerprint, r.lockFile+": fingerprint", r.lock.First().Commit
 		hint = "put " + r.lockFile + " back as it was committed, or " + r.maintainer("whether release "+t.version+" was changed")
 	}
 	got, err := r.fetched(ctx, pin, hint, r.packages.target(r.l.Root, buildPlace(builds, "")))
@@ -275,26 +284,4 @@ func (r upgradeRead) heldWhole(ctx context.Context, builds []installedBuild, ver
 		return ctx.Err()
 	}
 	return refusedUpgrade(installAgain(version), "%s", wrongPackage(at, r.l.Pin.Rulebook+" "+version, err))
-}
-
-// changelog is the changelog of the release to, nil when it ships none, which
-// its plan says. One in a newer contract than this build reads is not ready, and
-// one that is no changelog is refused: a plan made without it would leave out
-// what the move asks of the project.
-func (r upgradeRead) changelog(to pinnedRelease) (*model.Changelog, error) {
-	if listedDigest(to.held, FolderChangelog) == "" {
-		return nil, nil
-	}
-	data, err := listedFile(r.p.Tree, to.held, FolderChangelog, "what it asks of a project is not known")
-	if err != nil {
-		return nil, refusedOver(err, toType("gragas upgrade"), "the %s of release %s of %s: %v", FolderChangelog, to.pin.version, to.pin.rulebook, err)
-	}
-	log, err := contract.ReadChangelog(data, contract.Schemas{Check: r.ask.Releases.Contracts, Files: r.p.Assets})
-	if _, newer := errors.AsType[*contract.NotReady](err); newer {
-		return nil, notReadyUpgrade(advise("install a gragas that reads this release "+againLine), "the %s of release %s of %s: %v", FolderChangelog, to.pin.version, to.pin.rulebook, err)
-	}
-	if err != nil {
-		return nil, refusedUpgrade(advise(r.maintainer("to mend release "+to.pin.version)), "the %s of release %s of %s: %v", FolderChangelog, to.pin.version, to.pin.rulebook, err)
-	}
-	return &log, nil
 }

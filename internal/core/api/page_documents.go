@@ -30,6 +30,8 @@ func pageDocuments(files []model.File) (model.PageDocuments, error) {
 		case dir == release.RuleMapDir:
 			var m model.PageRuleMap
 			err = readJSON(f.Data, &m)
+			// a page says which rulebook a map is of, never the file
+			m.Rulebook = ""
 			out.RuleMaps = append(out.RuleMaps, m)
 		case dir == presetsDir:
 			tool, _, _ := strings.Cut(rest, "/")

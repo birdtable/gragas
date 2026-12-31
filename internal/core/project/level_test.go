@@ -100,6 +100,26 @@ func TestARowOfLevelCoversNoLouderPlace(t *testing.T) {
 	}
 }
 
+// atTop is the root folder.
+const atTop = ""
+
+// TestARuleIsAsLoudAsItsRulebookHasItWhereNoLineSays. Risk: a level a rulebook
+// set on its base's rule is dropped, or outweighs the project's own word.
+func TestARuleIsAsLoudAsItsRulebookHasItWhereNoLineSays(t *testing.T) {
+	t.Parallel()
+	r := model.Rule{ID: "go.errors.1", Level: model.LoudWarn}
+	app := []model.PinLevel{{For: "all", Is: model.LoudError, In: []string{"app"}}}
+	for at, want := range map[string]model.Loudness{atTop: model.LoudWarn, "lib": model.LoudWarn, "app": model.LoudError} {
+		if k, ok := project.LevelAt(app, r, "", at); !ok || k.Is != want {
+			t.Errorf("at %q: %q, %v, want %q", at, k.Is, ok, want)
+		}
+	}
+	rows, _ := project.LevelRows(nil, []model.Rule{r}, "", nil)
+	if want := []project.Levelled{{Rule: r.ID, Is: model.LoudWarn}}; !reflect.DeepEqual(rows, want) {
+		t.Errorf("the rows with no line are %+v, want %+v", rows, want)
+	}
+}
+
 // TestALineOfLevelThatSaysNothingIsRefusedByItsLine. Risk: a mistyped rule or
 // subject is read past, and the person believes the rule is at the word written.
 func TestALineOfLevelThatSaysNothingIsRefusedByItsLine(t *testing.T) {
@@ -120,5 +140,53 @@ func TestALineOfLevelThatSaysNothingIsRefusedByItsLine(t *testing.T) {
 	}
 	if got := project.LevelFaults([]model.PinLevel{fine, {For: "rule:go.old.1", Is: model.LoudError}, {For: "all", Is: model.LoudReport}, {For: "new", Is: model.LoudWarn}}, levelRules()); len(got) != 0 {
 		t.Errorf("lines that say something are refused: %v", got)
+	}
+}
+
+// TestALineForARulebookStandsBetweenASubjectAndAll. Risk: a line for one
+// rulebook beats one that names the rule more narrowly, or quiets a rule that
+// another rulebook has too.
+func TestALineForARulebookStandsBetweenASubjectAndAll(t *testing.T) {
+	t.Parallel()
+	all := model.PinLevel{For: "all", Is: model.LoudError}
+	ofGo := model.PinLevel{For: "book:go", Is: model.LoudReport}
+	ofWeb := model.PinLevel{For: "book:web", Is: model.LoudWarn}
+	subject := model.PinLevel{For: "subject:errors", Is: model.LoudWarn}
+	own := levelRules()[0]
+	own.Books = []string{"go"}
+	shared := own
+	shared.Books = []string{"go", "web"}
+	alone := levelRules()[0]
+	ours := levelRules()[0]
+	ours.Own = true
+	must := own
+	must.Strength = model.Must
+	for name, c := range map[string]struct {
+		lines []model.PinLevel
+		rule  model.Rule
+		want  model.Loudness
+	}{
+		"a rulebook beats all":               {[]model.PinLevel{all, ofGo}, own, model.LoudReport},
+		"a subject beats a rulebook":         {[]model.PinLevel{ofGo, subject}, own, model.LoudWarn},
+		"another rulebook's line":            {[]model.PinLevel{ofWeb}, own, ""},
+		"a rule of the one rulebook":         {[]model.PinLevel{ofGo}, alone, model.LoudReport},
+		"own beside two rulebooks":           {[]model.PinLevel{all, ofGo}, ours, model.LoudError},
+		"own beside one rulebook":            {[]model.PinLevel{ofGo}, ours, ""},
+		"a must rule, as with all":           {[]model.PinLevel{ofGo}, must, model.LoudReport},
+		"shared, one line":                   {[]model.PinLevel{ofGo}, shared, ""},
+		"shared, one line beside all":        {[]model.PinLevel{all, ofGo}, shared, model.LoudError},
+		"shared, both say":                   {[]model.PinLevel{ofGo, ofWeb}, shared, model.LoudWarn},
+		"shared, both say and a subject too": {[]model.PinLevel{ofGo, ofWeb, subject}, shared, model.LoudWarn},
+	} {
+		got, held := project.LevelAt(c.lines, c.rule, "", "")
+		if got.Is != c.want || held != (c.want != "") {
+			t.Errorf("%s: %q, held %t, want %q", name, got.Is, held, c.want)
+		}
+	}
+	packaged := model.PinLevel{For: "book:go", Is: model.LoudWarn, In: []string{"app"}, Package: "app"}
+	for at, want := range map[string]model.Loudness{"app": model.LoudWarn, atTop: model.LoudError} {
+		if got, _ := project.LevelAt([]model.PinLevel{all, packaged}, own, "", at); got.Is != want {
+			t.Errorf("a package's line for a rulebook, in %q: %q, want %q", at, got.Is, want)
+		}
 	}
 }

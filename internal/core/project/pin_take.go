@@ -108,6 +108,10 @@ func (r pinReader) take(m *ordered.Map) (model.Take, error) {
 	if err := r.lineWords(entry, "take", []lineWord{{"rule", &k.Rule}, {"subject", &k.Subject}}); err != nil {
 		return model.Take{}, err
 	}
+	// a package lists no rulebooks: it names a rule as the project writes it
+	if i := strings.LastIndexByte(k.Rule, ':'); i >= 0 && !r.ofPackage {
+		return model.Take{}, r.refuse(max(m.Line, 1), "a line of take names a rule of its own rulebook: write %s", k.Rule[i+1:])
+	}
 	if v, has := entry.doc["in"]; has {
 		in, err := entry.on("in").folders("take", v)
 		if err != nil {

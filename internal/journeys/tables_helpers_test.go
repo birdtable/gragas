@@ -11,7 +11,7 @@ import (
 // identity, a structure of one part and one concern, and one rule. Journeys
 // reach gragas only as its binary, so each file is stated as its text.
 const (
-	vIdentity = `{"checker_second_reviewer":false,"contract":3,"contribution":"open","decision_required":false,"extends":[],"imports":[],"kind":"base","language":"en","licence_rules":"CC-BY-4.0","name":"example","owners":[{"checker_publishers":false,"owner_id":"team-a"}],"reasoning_words":0,"review_days":30,"rule_file_dimensions":["layer","part","concern"],"statement_words":0,"trial_releases":1,"version":"1.0.0"}
+	vIdentity = `{"checker_second_reviewer":false,"contract":3,"contribution":"open","decision_required":false,"kind":"base","language":"en","licence_rules":"CC-BY-4.0","name":"example","owners":[{"checker_publishers":false,"owner_id":"team-a"}],"reasoning_words":0,"review_days":30,"rule_file_dimensions":["layer","part","concern"],"statement_words":0,"trial_releases":1,"version":"1.0.0"}
 `
 	vDimensions = `{"description":"layer","dimension_id":"layer","when_missing":"nothing"}
 {"description":"part","dimension_id":"part","when_missing":"nothing"}

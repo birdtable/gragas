@@ -57,7 +57,7 @@ func ClassifyAged(say Say, book model.Book, cells []model.Cell, stale map[model.
 	for _, r := range book.Rules {
 		for _, b := range r.Bindings {
 			switch {
-			case b.Rung >= model.MaxRung:
+			case b.Rung >= model.MaxRung, b.Taken:
 			case noPreset[b.Tool] && NeedsConfig(b):
 				held := finder{rule: r.ID, b: b, say: say}
 				held.add(model.GateProofNotRun, NoConfigSays(say, b.Tool), "bind the entry with no value, options or severity off, or use a plugin of "+clip(say, b.Tool)+" that writes a preset")
@@ -85,7 +85,7 @@ func askedTools(book model.Book, byText map[string][]model.Cell) map[string]bool
 	}
 	for _, r := range book.Rules {
 		for _, b := range r.Bindings {
-			if len(byText[BindingText(b.Ref(r.ID))]) > 0 {
+			if !b.Taken && len(byText[BindingText(b.Ref(r.ID))]) > 0 {
 				out[b.Tool] = true
 			}
 		}

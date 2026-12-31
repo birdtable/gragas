@@ -205,3 +205,43 @@ describe("agreement with the changelog document", () => {
     }
   });
 });
+
+describe("the changelog of several rulebooks", () => {
+  it("keeps each rulebook's releases together, newest first", () => {
+    const release = (
+      rulebook: string,
+      version: string,
+    ): (typeof page.documents.changelog)[number] => ({
+      rulebook,
+      version,
+      bump: "minor",
+      date: "",
+      entries: [
+        {
+          entity: "rule:go.errors.1",
+          change: "added",
+          sentence: "",
+          consumer_action: "",
+          remedy: "",
+          diff: "",
+        },
+      ],
+    });
+    const shown = changelogView({
+      ...page,
+      documents: {
+        ...page.documents,
+        changelog: [
+          release("first", "1.0.0"),
+          release("first", "1.1.0"),
+          release("second", "1.1.0"),
+        ],
+      },
+    });
+    expect(shown.releases.map((r) => [r.rulebook, r.version])).toEqual([
+      ["first", "1.1.0"],
+      ["first", "1.0.0"],
+      ["second", "1.1.0"],
+    ]);
+  });
+});

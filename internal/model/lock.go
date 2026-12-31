@@ -1,5 +1,7 @@
 package model
 
+import "slices"
+
 // LockRecord is the lock of a project in its final form: what the release
 // resolved to and the digests that hold it, read from and written to
 // .gragas/lock.json. It names every field it holds; a lock with a member it
@@ -11,6 +13,31 @@ type LockRecord struct {
 	// Format is the number of the lock's form. A gragas reads one form and
 	// refuses a lock of any other, a lower one too.
 	Format int `json:"format"`
+	// Rulebooks are the releases the lock holds, one for each entry of the
+	// pin's rulebooks, in the pin's order.
+	Rulebooks []LockRulebook `json:"rulebooks"`
+	// Tools are the tool files installed for the release, each with its
+	// digest, in byte order of the path.
+	Tools []LockFile `json:"tools"`
+	// Written are the files gragas wrote into the project through a plugin,
+	// in byte order of the path.
+	Written []WrittenFile `json:"written"`
+	// Gragas is the gragas release the printed CI lines fetch, with the sum of
+	// each of its archives, or empty in every part where none was read: a
+	// development build has no release.
+	Gragas LockGragas `json:"gragas"`
+	// Waits are the rules an upgrade found new, stricter or looser and no
+	// person has raised, a row an entry, in order of rule, tool, target and
+	// key. A lock where nothing waits has no such member.
+	Waits []LockWait `json:"waits,omitempty"`
+	// Asked are the values of the pin's change that a release moved and no
+	// person has answered, in order of tool, key and was. A lock with no open
+	// question has no such member.
+	Asked []LockAsked `json:"asked,omitempty"`
+}
+
+// LockRulebook is one release the lock holds.
+type LockRulebook struct {
 	// Release is the rulebook's short name.
 	Release string `json:"release"`
 	// Version is the release, a semantic version written whole with no v.
@@ -32,36 +59,21 @@ type LockRecord struct {
 	// within the release, in byte order of the path, as computed when the
 	// release was fetched. A file read later is held to its digest.
 	Files []LockFile `json:"files"`
-	// Tools are the tool files installed for the release, each with its
-	// digest, in byte order of the path.
-	Tools []LockFile `json:"tools"`
 	// Plugins are the plugin entries the release resolved, in byte order of
 	// the name.
 	Plugins []LockPlugin `json:"plugins"`
-	// Written are the files gragas wrote into the project through a plugin,
-	// in byte order of the path.
-	Written []WrittenFile `json:"written"`
-	// Gragas is the gragas release the printed CI lines fetch, with the sum of
-	// each of its archives, or empty in every part where none was read: a
-	// development build has no release.
-	Gragas LockGragas `json:"gragas"`
 	// Provenance is the last move of the project to another release, nil where
 	// the lock holds none. It is there to be read: nothing is decided by it.
 	Provenance *LockProvenance `json:"provenance,omitzero"`
-	// Waits are the rules an upgrade found new, stricter or looser and no
-	// person has raised, a row an entry, in order of rule, tool, target and
-	// key. A lock where nothing waits has no such member.
-	Waits []LockWait `json:"waits,omitempty"`
-	// Asked are the values of the pin's change that a release moved and no
-	// person has answered, in order of tool, key and was. A lock with no open
-	// question has no such member.
-	Asked []LockAsked `json:"asked,omitempty"`
 }
 
 // LockAsked is one setting whose question is open.
 type LockAsked struct {
-	Tool string `json:"tool"`
-	Key  string `json:"key"`
+	Tool string `json:"tool,omitempty"`
+	Key  string `json:"key,omitempty"`
+	// Rule is the rule of a question about its words, which has no tool and
+	// no key, and whose Was is what the rulebook said of it, as JSON.
+	Rule string `json:"rule,omitempty"`
 	// Was is the value the pin's line says it replaced, as canonical JSON: the
 	// release's value of an earlier release.
 	Was string `json:"was"`
@@ -193,12 +205,61 @@ func (l *LockRecord) AskedRows() []LockAsked {
 	return l.Asked
 }
 
+// First is the release of the pin's first entry, or a zero one when the lock
+// holds none.
+func (l LockRecord) First() LockRulebook {
+	if len(l.Rulebooks) == 0 {
+		return LockRulebook{}
+	}
+	return l.Rulebooks[0]
+}
+
+// LockedBooks are the releases the lock holds, or none when there is no lock.
+func (l *LockRecord) LockedBooks() []LockRulebook {
+	if l == nil {
+		return nil
+	}
+	return l.Rulebooks
+}
+
+// NoRelease is whether there is a lock and it holds no release.
+func (l *LockRecord) NoRelease() bool {
+	return l != nil && len(l.Rulebooks) == 0
+}
+
+// OfEntry is the lock as the pin's entry i, of the rulebook release, reads it:
+// with that release alone, or none where the lock does not hold it. The first
+// entry's is the lock's first. It is none when there is no lock.
+func (l *LockRecord) OfEntry(i int, release string) *LockRecord {
+	if l == nil {
+		return nil
+	}
+	of := *l
+	at := 0
+	if i > 0 {
+		at = slices.IndexFunc(l.Rulebooks, func(r LockRulebook) bool { return r.Release == release })
+	}
+	of.Rulebooks = nil
+	if at >= 0 && at < len(l.Rulebooks) {
+		of.Rulebooks = []LockRulebook{l.Rulebooks[at]}
+	}
+	return &of
+}
+
+// Head is First to be written to: a lock with no release is given one.
+func (l *LockRecord) Head() *LockRulebook {
+	if len(l.Rulebooks) == 0 {
+		l.Rulebooks = []LockRulebook{{}}
+	}
+	return &l.Rulebooks[0]
+}
+
 // ReleaseVersion is the release the lock holds, or "" when there is no lock.
 func (l *LockRecord) ReleaseVersion() string {
 	if l == nil {
 		return ""
 	}
-	return l.Version
+	return l.First().Version
 }
 
 // ReleaseFingerprint is the fingerprint the lock holds its release to, or ""
@@ -207,7 +268,7 @@ func (l *LockRecord) ReleaseFingerprint() string {
 	if l == nil {
 		return ""
 	}
-	return l.Fingerprint
+	return l.First().Fingerprint
 }
 
 // PlacedFiles are the files gragas placed, as the lock lists them, or none when

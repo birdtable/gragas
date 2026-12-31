@@ -261,7 +261,7 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 // Risk: a mended plugin can't be released, "nothing to release".
 func TestARulebookWhoseShippedPluginAloneMovedIsReleasedAsItsStep(t *testing.T) {
 	t.Parallel()
-	_, source, first, _ := onBuiltRelease(t, takesFromNone, harnessAdded)
+	_, source, first, _ := onBuiltRelease(t, harnessAdded)
 	plan := func() result {
 		t.Helper()
 		return run(t, source.book, source.env, "release", "--releases", t.TempDir(), "--checkers", builtCheckers(t),

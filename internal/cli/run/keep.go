@@ -1,7 +1,7 @@
 package run
 
 // The questions about the project's weaker lines, asked before the plan: each
-// answer that keeps a line adds its skips to the plan, and nothing is written
+// answer that keeps a line adds its skips or its change to the plan, and nothing is written
 // before the yes to that plan.
 
 import (
@@ -26,9 +26,17 @@ type Keeper interface {
 	StillOpen(line coreapi.OpenLine) (coreapi.OpenLine, bool)
 	// Keep keeps line to the day until, "" for good.
 	Keep(line coreapi.OpenLine, until, reason, owner string) error
+	// Offers says whether line's value alone can be kept for good.
+	Offers(line coreapi.OpenLine) bool
+	// KeepValue keeps line's value for good, for reason.
+	KeepValue(line coreapi.OpenLine, reason string) error
 }
 
 const followOrKeep = "follow the rule, keep your line for good, or keep it until a date? (follow, keep or date; enter leaves it as it is) "
+
+// followKeepOrValue is followOrKeep where the line's value alone can be kept.
+const followKeepOrValue = "follow the rule, keep this value for good, keep your line for good, or keep it until a date? " +
+	"(follow, value, keep or date; enter leaves it as it is) "
 
 // A skipQuestion is one field of a skip as a person is asked for it.
 type skipQuestion struct {
@@ -90,7 +98,11 @@ func keepLines(ctx context.Context, h Host, p Plan, made model.Plan) (kept, ok b
 // askLine asks about one line, and says whether it was kept.
 func askLine(ctx context.Context, h Host, keeper Keeper, line coreapi.OpenLine) (bool, error) {
 	h.Say(line.Row)
-	answer, err := h.Ask(ctx, followOrKeep)
+	prompt, offered := followOrKeep, keeper.Offers(line)
+	if offered {
+		prompt = followKeepOrValue
+	}
+	answer, err := h.Ask(ctx, prompt)
 	if err != nil {
 		return false, fmt.Errorf("the line: %w", err)
 	}
@@ -99,6 +111,11 @@ func askLine(ctx context.Context, h Host, keeper Keeper, line coreapi.OpenLine) 
 	case "follow":
 		h.Say(followed(line))
 		return false, nil
+	case "value":
+		if !offered {
+			return false, nil
+		}
+		return keepValue(ctx, h, keeper, line)
 	case "keep":
 		h.Say("keeping it for good adds a skip of " + named(line.Rules) + " to " + line.Pin + " with no end: " +
 			wholeRule(line) + " left out " + where(line) + ", not only this value, and check lists the line on each run")
@@ -123,6 +140,21 @@ func askLine(ctx context.Context, h Host, keeper Keeper, line coreapi.OpenLine) 
 		answers[q.field] = value
 	}
 	if err := keeper.Keep(line, answers[coreapi.SkipUntil], answers[coreapi.SkipReason], answers[coreapi.SkipOwner]); err != nil {
+		h.Say(err.Error())
+		return false, nil
+	}
+	return true, nil
+}
+
+// keepValue asks why line's value is kept, and keeps it where a reason is given.
+func keepValue(ctx context.Context, h Host, keeper Keeper, line coreapi.OpenLine) (bool, error) {
+	h.Say("keeping this value for good adds a change of " + named(line.Rules) + " to " + line.Pin +
+		": the rule stays on, with your line's value " + where(line))
+	reason, given, err := askField(ctx, h, keeper, skipQuestion{field: coreapi.SkipReason, prompt: "why, in one sentence? "})
+	if err != nil || !given {
+		return false, err
+	}
+	if err := keeper.KeepValue(line, reason); err != nil {
 		h.Say(err.Error())
 		return false, nil
 	}

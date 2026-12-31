@@ -107,6 +107,11 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		talk.Text("shapes: --base is empty: the commits of the push cannot be told" + "\n")
 		return exitUsage
 	}
+	pushed, err := shapesPushed(ctx, environ, *dir)
+	if err != nil {
+		talk.Text(fmt.Sprintf("shapes: %v\n", err))
+		return exitFailed
+	}
 	baseSha, err := shapesGit(ctx, environ, *dir, "rev-parse", "--verify", "--quiet", *base+"^{commit}")
 	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: the base %s is no commit, so no message was read: this check is red without it\n", *base))
@@ -132,21 +137,14 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		talk.Text(fmt.Sprintf("shapes: git log of the push failed, so no message was read: %v\n", err))
 		return exitFailed
 	}
-	// A pushed ref whose commit is not HEAD still runs this task when its tree is HEAD's, so its own messages are read
-	// too: the unpublished commits of each such local sha (git pushes only commits it holds, so a sha this clone lacks is no push and is skipped).
-	more, err := shapesPushedLog(ctx, environ, *dir, not)
+	tags, err := shapesPushedTags(ctx, environ, *dir)
 	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v, so no message was read\n", err))
 		return exitFailed
 	}
-	log += more
+	log += tags
 	if head != "" {
 		branches = append([]string{head}, branches...)
-	}
-	pushed, err := shapesPushedRefs(environ)
-	if err != nil {
-		talk.Text(fmt.Sprintf("shapes: %v\n", err))
-		return exitFailed
 	}
 	texts, err := shapesGather(log, branches)
 	if err != nil {
@@ -350,6 +348,19 @@ func shapesHookEntries(environ []string) []string {
 	return strings.Split(raw, ",")
 }
 
+// shapesPushed is shapesPushedRefs for a push of HEAD. The added lines are read from HEAD's history alone, so a push of
+// any other commit is an error, before anything is read.
+func shapesPushed(ctx context.Context, environ []string, dir string) ([]shapesText, error) {
+	out, err := shapesPushedRefs(environ)
+	if err != nil {
+		return nil, err
+	}
+	if other := shapesNotHead(ctx, environ, dir); other != "" {
+		return nil, fmt.Errorf("the push sends a commit that is not HEAD, so nothing was read: run git switch --detach %s and push again", other)
+	}
+	return out, nil
+}
+
 // shapesPushedRefs turns the hook's refs into one text each, placed "pushed ref name": a push may name any remote ref
 // (git push origin HEAD:<name>), whatever the checked-out branch is called. A run without the variable (by hand)
 // reads none; an entry that is not three fields with a hex name of valid UTF-8 is an error, so a push the check
@@ -376,19 +387,31 @@ func shapesPushedRefs(environ []string) ([]shapesText, error) {
 	return out, nil
 }
 
-// shapesPushedLog is the git-log form (shapesGather's) of what each pushed local sha adds that is not public yet: the messages of its
-// commits, and for an annotated tag its own message, the part of the tag object after its headers, which a push publishes too.
-func shapesPushedLog(ctx context.Context, environ []string, dir string, not []string) (string, error) {
+// shapesNotHead is the commit of the first pushed local sha that is not HEAD, or "" when there is none. An annotated tag
+// counts by the commit it points at. A sha that is no commit of this clone is skipped: a deleted ref's all zeros, a
+// tag of a tree or a blob, and one the clone lacks, which git cannot push.
+func shapesNotHead(ctx context.Context, environ []string, dir string) string {
+	// An unborn HEAD is "", which no pushed commit equals.
+	head, err := shapesGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+	if err != nil {
+		head = ""
+	}
+	for _, local := range shapesPushedLocals(environ) {
+		if commit, err := shapesGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", local+"^{commit}"); err == nil && commit != head {
+			return commit
+		}
+	}
+	return ""
+}
+
+// shapesPushedTags is the git-log form (shapesGather's) of each pushed annotated tag's own message, the part of the tag
+// object after its headers, which a push publishes too. Its commit is HEAD (shapesNotHead), so HEAD's log holds the rest.
+func shapesPushedTags(ctx context.Context, environ []string, dir string) (string, error) {
 	var log strings.Builder
 	for _, local := range shapesPushedLocals(environ) {
 		if _, err := shapesGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", local+"^{commit}"); err != nil {
 			continue
 		}
-		more, err := shapesGitRevs(ctx, environ, dir, not, "log", "--format=%H%x00%B%x01", local)
-		if err != nil {
-			return "", fmt.Errorf("git log of a pushed commit failed: %w", err)
-		}
-		log.WriteString("\x01" + more)
 		if kind, err := shapesGit(ctx, environ, dir, "cat-file", "-t", local); err == nil && kind == "tag" {
 			obj, err := shapesGit(ctx, environ, dir, "cat-file", "tag", local)
 			if err != nil {

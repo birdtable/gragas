@@ -62,8 +62,31 @@ type StatusInput struct {
 	Engine string
 	// NoProofs is set for a release that holds no proof grid.
 	NoProofs bool
+	// Further are the rulebooks of the pin past the first.
+	Further []StatusRulebook
 	// Unaged is set where the grid's results are shown uncompared.
 	Unaged bool
+}
+
+// StatusRulebook is what status is told of one rulebook of a pin past the
+// first, whose release it is held to: the members of StatusInput and of its
+// pin of the same names; Locked is the version the lock holds.
+type StatusRulebook struct {
+	Rulebook, Version, Locked string
+	Archived                  bool
+	Withdrawn                 []string
+	WithdrawnAsOf             string
+	WithdrawnRows             []string
+}
+
+// releases are the first rulebook's and Further.
+func (in StatusInput) releases() []StatusRulebook {
+	pin := in.Loaded.Pin
+	first := StatusRulebook{
+		Rulebook: pin.Rulebook, Version: pin.Version, Locked: in.Loaded.Records.Lock.ReleaseVersion(), Archived: in.Book.Identity.Kind == model.KindArchived,
+		Withdrawn: in.Withdrawn, WithdrawnAsOf: in.WithdrawnAsOf, WithdrawnRows: in.WithdrawnRows,
+	}
+	return append([]StatusRulebook{first}, in.Further...)
 }
 
 // scopes are Units, or the pin's scope where the packages were not read, each
@@ -76,7 +99,7 @@ func (in StatusInput) scopes() []Scope {
 	skips := SkipsByRuleID(in.Loaded.Pin.Skips, in.Book.Rules)
 	out := make([]Scope, len(units))
 	for i, u := range units {
-		out[i] = u.Under(in.Loaded.Folder, in.Loaded.Pin.Take, skips, in.Day)
+		out[i] = u.Under(in.Loaded.Folder, TakeOf(in.Loaded.Pin, in.Book.Rules), skips, in.Day)
 	}
 	return out
 }
@@ -105,26 +128,7 @@ func Status(in StatusInput) model.ProjectStatus {
 		out.Warnings = append(out.Warnings, model.StatusWarning{Kind: kind, Msg: fmt.Sprintf(format, args...)})
 	}
 
-	archived := in.Book.Identity.Kind == model.KindArchived
-	if archived {
-		warn(model.WarnArchived, "the rulebook %s is archived: it takes no further changes", pin.Rulebook)
-	}
-	if pin.Version != "" {
-		if !archived {
-			out.NotChecked = append(out.NotChecked, NotCheckedArchived+": no later release of the rulebook is read here")
-		}
-		out.NotChecked = append(out.NotChecked, in.WithdrawnRows...)
-		if slices.Contains(in.Withdrawn, pin.Version) {
-			warn(model.WarnWithdrawn, "release %s is withdrawn, %s", pin.Version, in.WithdrawnAsOf)
-		}
-		if held := in.Loaded.Records.Lock.ReleaseVersion(); held != "" && held != pin.Version {
-			how := "differs from"
-			if model.CompareVersions(held, pin.Version) < 0 {
-				how = "is behind"
-			}
-			warn(model.WarnLockMismatch, "the lock holds release %s, which %s the pin's %s", held, how, pin.Version)
-		}
-	}
+	in.sayReleases(&out, warn)
 	if t := in.Book.Identity.Tested; t != nil && t.MinEngine != "" {
 		switch {
 		case !model.VersionOrdered(in.Engine) || !model.VersionOrdered(t.MinEngine):
@@ -140,6 +144,39 @@ func Status(in StatusInput) model.ProjectStatus {
 		out.NotChecked = append(out.NotChecked, NotCheckedProofAge)
 	}
 	return out
+}
+
+// sayReleases says of each rulebook's release what is warned of it and what was
+// not checked.
+func (in StatusInput) sayReleases(out *model.ProjectStatus, warn func(kind model.StatusWarningKind, format string, args ...any)) {
+	for _, r := range in.releases() {
+		of := ""
+		if len(in.Further) > 0 {
+			of = "the rulebook " + r.Rulebook + ": "
+		}
+		if r.Archived {
+			warn(model.WarnArchived, "the rulebook %s is archived: it takes no further changes", r.Rulebook)
+		}
+		if r.Version == "" {
+			continue
+		}
+		if !r.Archived {
+			out.NotChecked = append(out.NotChecked, of+NotCheckedArchived+": no later release of the rulebook is read here")
+		}
+		for _, row := range r.WithdrawnRows {
+			out.NotChecked = append(out.NotChecked, of+row)
+		}
+		if slices.Contains(r.Withdrawn, r.Version) {
+			warn(model.WarnWithdrawn, "%srelease %s is withdrawn, %s", of, r.Version, r.WithdrawnAsOf)
+		}
+		if held := r.Locked; held != "" && held != r.Version {
+			how := "differs from"
+			if model.CompareVersions(held, r.Version) < 0 {
+				how = "is behind"
+			}
+			warn(model.WarnLockMismatch, "%sthe lock holds release %s, which %s the pin's %s", of, held, how, r.Version)
+		}
+	}
 }
 
 // told is value, or null with why when there is none.

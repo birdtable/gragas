@@ -20,7 +20,7 @@ func listedFile(tree port.Tree, got release.Fetched, at, follows string) ([]byte
 	if want == "" {
 		return nil, &release.Refused{Cause: release.FileMissing, Msg: "the release lists no " + at + ", so " + follows}
 	}
-	data, err := tree.ReadWithin(got.Root, at, release.MaxFile, port.AnyName)
+	data, err := tree.ReadWithin(got.At(at), at, release.MaxFile, port.AnyName)
 	if err != nil {
 		return nil, fmt.Errorf("read %s of the release: %w", at, err)
 	}

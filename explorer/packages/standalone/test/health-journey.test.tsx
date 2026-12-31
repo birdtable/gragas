@@ -55,7 +55,7 @@ const tiles = (): number =>
 
 for (const theme of ["light", "dark"] as const) {
   describe(`in ${theme}`, () => {
-    test("opens from the hash, shows seven tiles under two labelled sets, and survives a reload", async () => {
+    test("opens from the hash, shows seven tiles in one set, and survives a reload", async () => {
       document.documentElement.dataset["theme"] = theme;
       open("#/health");
       await expect
@@ -63,8 +63,8 @@ for (const theme of ["light", "dark"] as const) {
         .toBe("Health");
       expect(tiles()).toBe(7);
       expect(
-        [...document.querySelectorAll("main h2")].map((h) => h.textContent),
-      ).toContain("Its own rules");
+        document.querySelectorAll('main [data-part="health-set"]'),
+      ).toHaveLength(1);
 
       close();
       open(window.location.hash);

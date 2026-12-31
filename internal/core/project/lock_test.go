@@ -20,10 +20,16 @@ func lockSum(s string) string { return digest.Prefixed([]byte(s)) }
 
 func aLock() model.LockRecord {
 	return model.LockRecord{
-		Format: 4, Release: "house", Version: "1.4.0", Commit: strings.Repeat("ab", 20), Fingerprint: "SHA256:abc",
-		Files:   []model.LockFile{{Path: "rules/a.yaml", Digest: lockSum("a")}, {Path: "rules/b.yaml", Digest: lockSum("b")}},
+		Rulebooks: []model.LockRulebook{{
+			Release:     "house",
+			Version:     "1.4.0",
+			Commit:      strings.Repeat("ab", 20),
+			Fingerprint: "SHA256:abc",
+			Files:       []model.LockFile{{Path: "rules/a.yaml", Digest: lockSum("a")}, {Path: "rules/b.yaml", Digest: lockSum("b")}},
+			Plugins:     []model.LockPlugin{{Name: "docs", Version: "0.3.1", Digest: lockSum("p")}},
+		}},
+		Format:  5,
 		Tools:   []model.LockFile{{Path: ".gragas/tools/lint.json", Digest: lockSum("t")}},
-		Plugins: []model.LockPlugin{{Name: "docs", Version: "0.3.1", Digest: lockSum("p")}},
 		Written: []model.WrittenFile{},
 	}
 }
@@ -63,7 +69,7 @@ func TestTheLockWritesAndReadsBackByteEqual(t *testing.T) {
 	if bytes.Count(first, []byte("\n")) != 1 || !bytes.HasSuffix(first, []byte("\n")) {
 		t.Errorf("the lock is not one line: %q", first)
 	}
-	if !strings.HasPrefix(string(first), `{"commit":`) {
+	if !strings.HasPrefix(string(first), `{"format":`) {
 		t.Errorf("members are not in key order: %s", first)
 	}
 }
@@ -73,7 +79,7 @@ func TestTheLockWritesAndReadsBackByteEqual(t *testing.T) {
 func TestAnEmptyListIsWrittenAsOneAndReadBack(t *testing.T) {
 	t.Parallel()
 	l := aLock()
-	l.Tools, l.Plugins = []model.LockFile{}, []model.LockPlugin{}
+	l.Tools, l.Head().Plugins = []model.LockFile{}, []model.LockPlugin{}
 	out, err := project.WriteLockRecord(l)
 	if err != nil {
 		t.Fatal(err)
@@ -95,14 +101,14 @@ func TestAnEmptyListIsWrittenAsOneAndReadBack(t *testing.T) {
 func TestAListGivenOutOfOrderIsWrittenInOrder(t *testing.T) {
 	t.Parallel()
 	l := aLock()
-	l.Files[0], l.Files[1] = l.Files[1], l.Files[0]
+	l.First().Files[0], l.First().Files[1] = l.First().Files[1], l.First().Files[0]
 	out, err := project.WriteLockRecord(l)
 	if err != nil {
 		t.Fatal(err)
 	}
 	got, err := project.ReadLockRecord(project.LockPath, out)
-	if err != nil || got.Files[0].Path != "rules/a.yaml" {
-		t.Errorf("read %v, %v", got.Files, err)
+	if err != nil || got.First().Files[0].Path != "rules/a.yaml" {
+		t.Errorf("read %v, %v", got.First().Files, err)
 	}
 }
 
@@ -166,20 +172,29 @@ func TestTheLockIsRefusedWhenItHoldsWhatIsWrong(t *testing.T) {
 		mod  func(*model.LockRecord)
 		want string
 	}{
-		"no release":        {func(l *model.LockRecord) { l.Release = "" }, "release is empty"},
-		"a v version":       {func(l *model.LockRecord) { l.Version = "v1.4.0" }, "not a semantic version"},
-		"a short commit":    {func(l *model.LockRecord) { l.Commit = "abc" }, "not a commit in full"},
-		"no fingerprint":    {func(l *model.LockRecord) { l.Fingerprint = "" }, "fingerprint is empty"},
-		"a short digest":    {func(l *model.LockRecord) { l.Files[0].Digest = "sha256:ab" }, "not sha256:"},
+		"no release":        {func(l *model.LockRecord) { l.Head().Release = "" }, "release is empty"},
+		"a v version":       {func(l *model.LockRecord) { l.Head().Version = "v1.4.0" }, "not a semantic version"},
+		"a short commit":    {func(l *model.LockRecord) { l.Head().Commit = "abc" }, "not a commit in full"},
+		"no fingerprint":    {func(l *model.LockRecord) { l.Head().Fingerprint = "" }, "fingerprint is empty"},
+		"a short digest":    {func(l *model.LockRecord) { l.First().Files[0].Digest = "sha256:ab" }, "not sha256:"},
 		"an upper digest":   {func(l *model.LockRecord) { l.Tools[0].Digest = "sha256:" + strings.Repeat("A", 64) }, "not sha256:"},
-		"an escaping path":  {func(l *model.LockRecord) { l.Files[0].Path = "../x" }, "not a slash path"},
-		"a repeated path":   {func(l *model.LockRecord) { l.Files[1].Path = l.Files[0].Path }, "once, in byte order"},
-		"a repeated plugin": {func(l *model.LockRecord) { l.Plugins = append(l.Plugins, l.Plugins[0]) }, "once, in byte order"},
+		"an escaping path":  {func(l *model.LockRecord) { l.First().Files[0].Path = "../x" }, "not a slash path"},
+		"a repeated path":   {func(l *model.LockRecord) { l.First().Files[1].Path = l.First().Files[0].Path }, "once, in byte order"},
+		"a repeated plugin": {func(l *model.LockRecord) { l.Head().Plugins = append(l.First().Plugins, l.First().Plugins[0]) }, "once, in byte order"},
 		"a repeated question": {func(l *model.LockRecord) {
 			q := model.LockAsked{Tool: "lint", Key: "max", Was: "3"}
 			l.Asked = []model.LockAsked{q, q}
 		}, "once, in order"},
-		"a plugin version": {func(l *model.LockRecord) { l.Plugins[0].Version = "latest" }, "not a semantic version"},
+		"a plugin version": {func(l *model.LockRecord) { l.First().Plugins[0].Version = "latest" }, "not a semantic version"},
+		"a question of both forms": {func(l *model.LockRecord) {
+			l.Asked = []model.LockAsked{{Tool: "lint", Key: "max", Rule: "go.a.1", Was: "3"}}
+		}, "its rule or its tool and key"},
+		"a question of a rule and a tool": {func(l *model.LockRecord) {
+			l.Asked = []model.LockAsked{{Tool: "lint", Rule: "go.a.1", Was: "3"}}
+		}, "its rule or its tool and key"},
+		"a question of neither form": {func(l *model.LockRecord) {
+			l.Asked = []model.LockAsked{{Was: "3"}}
+		}, "its rule or its tool and key"},
 	} {
 		l := aLock()
 		c.mod(&l)
@@ -211,7 +226,7 @@ func TestTheLockIsRefusedWhenItIsNotOneCanonicalLine(t *testing.T) {
 // it would write back to other bytes.
 func TestTheLockRefusesAMemberMissingOrNull(t *testing.T) {
 	t.Parallel()
-	const least = `{"commit":"","files":[],"fingerprint":"0","format":4,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"package":"","plugins":[],"release":"0","tools":[],"version":"0.0.0","written":[]}` + "\n"
+	const least = `{"format":5,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"rulebooks":[{"commit":"","files":[],"fingerprint":"0","package":"","plugins":[],"release":"0","version":"0.0.0"}],"tools":[],"written":[]}` + "\n"
 	if _, err := project.ReadLockRecord(project.LockPath, []byte(least)); err != nil {
 		t.Fatalf("the lock with every member: %v", err)
 	}
@@ -219,7 +234,7 @@ func TestTheLockRefusesAMemberMissingOrNull(t *testing.T) {
 		{`"commit":""`, "a member is missing or null"},
 		{`"files":[]`, "are each a list"},
 		{`"fingerprint":"0"`, "fingerprint is empty"},
-		{`"format":4`, "format is missing"},
+		{`"format":5`, "format is missing"},
 		{`"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""}`, "a member is missing or null"},
 		{`"package":""`, "a member is missing or null"},
 		{`"plugins":[]`, "are each a list"},
@@ -297,21 +312,21 @@ func TestALockOfAnotherFormIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	of := func(format string) string { return strings.Replace(string(good), `"format":4`, `"format":`+format, 1) }
+	of := func(format string) string { return strings.Replace(string(good), `"format":5`, `"format":`+format, 1) }
 	older := strings.Replace(strings.Replace(of("1"), `"package":"",`, "", 1), `,"written":[]`, "", 1)
 	for name, c := range map[string]struct{ in, format string }{
 		"below one":                    {of("-1"), "-1"},
 		"zero":                         {of("0"), "0"},
 		"lower":                        {of("2"), "2"},
-		"one below":                    {of("3"), "3"},
+		"one below":                    {of("4"), "4"},
 		"lower, as it was written":     {older, "1"},
-		"higher":                       {of("5"), "5"},
-		"higher, with a member of its": {strings.Replace(of("5"), "{", `{"aaa":1,`, 1), "5"},
+		"higher":                       {of("6"), "6"},
+		"higher, with a member of its": {strings.Replace(of("6"), "{", `{"aaa":1,`, 1), "6"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			fe := lockRefused(t, []byte(c.in))
-			if want := "of format " + c.format + ", and this gragas reads format 4 alone"; !strings.Contains(fe.Msg, want) {
+			if want := "of format " + c.format + ", and this gragas reads format 5 alone"; !strings.Contains(fe.Msg, want) {
 				t.Errorf("refused as %q, want it to say %q", fe.Msg, want)
 			}
 			if !strings.Contains(fe.Msg, "use the gragas that wrote it, or") || !strings.Contains(fe.Msg, "the release the pin names") {
@@ -319,7 +334,7 @@ func TestALockOfAnotherFormIsRefused(t *testing.T) {
 			}
 		})
 	}
-	for _, format := range []int{-1, 1, 2, 3, 5} {
+	for _, format := range []int{-1, 1, 2, 3, 4, 6} {
 		l := aLock()
 		l.Format = format
 		if out, err := project.WriteLockRecord(l); err == nil {
@@ -335,7 +350,7 @@ func TestALockKeepsThePlaceOfTheInstalledPackage(t *testing.T) {
 	t.Parallel()
 	for _, place := range []string{"", "node_modules/house-rules", "node_modules/@house/rules", "web/node_modules/.pnpm/house@1.4.0/node_modules/house", "vendor/.github"} {
 		want := aLock()
-		want.Package = place
+		want.Head().Package = place
 		first, err := project.WriteLockRecord(want)
 		if err != nil {
 			t.Errorf("%q: %v", place, err)
@@ -365,7 +380,7 @@ func TestALockWhosePackagePlaceLeadsOutIsRefused(t *testing.T) {
 	}
 	// no JSON says a place that is no UTF-8, so the writer alone is asked
 	l := aLock()
-	l.Package = "a/\xff"
+	l.Head().Package = "a/\xff"
 	if _, err := project.WriteLockRecord(l); err == nil || !strings.Contains(err.Error(), "not a plain slash path") {
 		t.Errorf("a place that is no UTF-8: written, or refused as %v", err)
 	}
@@ -381,7 +396,7 @@ func TestALockWhosePackagePlaceLeadsOutIsRefused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			l := aLock()
-			l.Package = place
+			l.Head().Package = place
 			_, err := project.WriteLockRecord(l)
 			if err == nil || !strings.Contains(err.Error(), "not a plain slash path") {
 				t.Errorf("%q: written, or refused as %v", place, err)
@@ -432,7 +447,7 @@ func TestTheLockListsTheFilesWritten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(out), `"format":4,`) || !strings.Contains(string(out), `"written":[]`) {
+	if !strings.Contains(string(out), `"format":5,`) || !strings.Contains(string(out), `"written":[]`) {
 		t.Errorf("with no file written: %s", out)
 	}
 }
@@ -582,5 +597,39 @@ func TestTheLocksRowOfGragasHoldsAVersionAndFourSums(t *testing.T) {
 			t.Parallel()
 			lockRefused(t, []byte(in))
 		})
+	}
+}
+
+// TestALockHoldsAReleaseOfEachRulebook: a lock whose list of releases is empty
+// or holds one rulebook twice is refused, and one of two rulebooks is read.
+//
+// Risk: two releases of one rulebook, of which a run takes either. Planted
+// failure: the names of the list not looked at.
+func TestALockHoldsAReleaseOfEachRulebook(t *testing.T) {
+	t.Parallel()
+	good, err := project.WriteLockRecord(aLock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	from, to := strings.Index(string(good), `{"commit"`), strings.Index(string(good), `],"tools"`)
+	const noRelease = ""
+	one := string(good[from:to])
+	name := aLock().First().Release
+	for list, want := range map[string]string{noRelease: "rulebooks holds no release", one + "," + one: "rulebooks holds two releases of " + name} {
+		in := string(good[:from]) + list + string(good[to:])
+		if fe := lockRefused(t, []byte(in)); !strings.Contains(fe.Msg, want) {
+			t.Errorf("%q: refused as %q", want, fe.Msg)
+		}
+	}
+	two := aLock()
+	second := two.First()
+	second.Release = "second"
+	two.Rulebooks = append(two.Rulebooks, second)
+	data, err := project.WriteLockRecord(two)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := project.ReadLockRecord(project.LockPath, data); err != nil || len(got.Rulebooks) != 2 || got.Rulebooks[1].Release != "second" {
+		t.Errorf("two releases: %+v, %v", got.Rulebooks, err)
 	}
 }

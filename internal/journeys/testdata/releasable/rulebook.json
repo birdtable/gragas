@@ -33,17 +33,6 @@
       "owner_id": "sam"
     }
   ],
-  "imports": [
-    {
-      "content_hash": "t2:b77b6a5859c584ff1f1acf5fc4f59e3d19d9a213e8bcf5a944a130fb0b3fa6c2",
-      "other_rulebook": "fixture-other",
-      "source": "https://example.org/fixture-other.git",
-      "takes": [
-        "part:ui"
-      ],
-      "version": "0.3.0"
-    }
-  ],
   "tested_tools": [
     {
       "tool_id": "golangci-lint",

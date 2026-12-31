@@ -91,7 +91,9 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 // working folder.
 func checkBook(ctx context.Context, p port.Ports, ask CheckAsk, dir string) (model.RulebookCheck, *model.Refusal, error) {
 	say := SayBeforeCut(p.Owned, ask.NamesFile) // one func for the run, so the list is read once
-	rep, v, err := validated(ctx, p, ask.Root, ask.NamesFile, Releases{Cache: ask.Cache, Contracts: ask.Contracts, Say: say})
+	rep, v, err := validated(ctx, p, ask.Root, ask.NamesFile, Releases{Cache: ask.Cache, Contracts: ask.Contracts, Say: say},
+		// check holds the rulebook's own lines, as the history it compares with does
+		func() (port.Ports, error) { return p, nil })
 	if err != nil {
 		return model.RulebookCheck{}, nil, err
 	}
@@ -273,28 +275,5 @@ func AsRefusal(err error) (*model.Refusal, bool) {
 		steps = s.Steps()
 	}
 	out, nerr := model.NewRefusal(r.Word(), r.Observed(), nil, steps...)
-	return &out, nerr == nil
-}
-
-// gitRefusal is err as the refusal check ends on, when it is one: git's own
-// not ready or refused, which names what to set, a base ref the repository
-// does not have, or one with no one merge base with HEAD.
-func gitRefusal(err error, ref string) (*model.Refusal, bool) {
-	if err == nil {
-		return nil, false
-	}
-	if r, ok := AsRefusal(err); ok {
-		return r, true
-	}
-	var why, hint string
-	switch {
-	case errors.Is(err, port.ErrNoRev):
-		why, hint = "there is no merge base of "+ref+" and HEAD to hold the history to: "+err.Error(), "git fetch origin, or set "+BaseRefKey+" to a ref this clone has, then gragas check again"
-	case errors.Is(err, port.ErrNoBase):
-		why, hint = "the base ref "+ref+" and HEAD have no one merge base: "+err.Error(), "set "+BaseRefKey+" to the branch this one was made from"
-	default:
-		return nil, false
-	}
-	out, nerr := model.NewRefusal(model.NotReady, why, nil, hint)
 	return &out, nerr == nil
 }

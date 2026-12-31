@@ -27,8 +27,8 @@ func optedIn(t *testing.T, args ...string) *journalProcess {
 	written := func(p, text string) string {
 		return `{"digest":"` + sum(text) + `","path":"` + p + `","plugin":"helper"}`
 	}
-	lock := `{"commit":"","files":[],"fingerprint":"` + hash + `","format":4,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"package":"","plugins":[{"digest":"` + sum("bundle") +
-		`","name":"helper","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.0.0","written":[` +
+	lock := `{"format":5,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"rulebooks":[{"commit":"","files":[],"fingerprint":"` + hash + `","package":"","plugins":[{"digest":"` + sum("bundle") +
+		`","name":"helper","version":"1.0.0"}],"release":"demo","version":"1.0.0"}],"tools":[],"written":[` +
 		strings.Join([]string{
 			written(".helper/RULES.md", "index\n"), written(".helper/dir.md", "a folder\n"),
 			written(".helper/go.md", "go\n"), written(".helper/gone.md", "gone\n"),
@@ -69,7 +69,7 @@ func TestInitTakesAHarnessOutFromTheLockAlone(t *testing.T) {
 	}
 	var lock model.LockRecord
 	err := json.Unmarshal([]byte(j.file(agentLockPath)), &lock)
-	if err != nil || len(lock.Plugins) > 0 || len(lock.Written) > 0 {
+	if err != nil || len(lock.First().Plugins) > 0 || len(lock.Written) > 0 {
 		t.Errorf("the lock is %+v, %v; want no plugin and no file written", lock, err)
 	}
 	if j.file(pinPath) != pin {

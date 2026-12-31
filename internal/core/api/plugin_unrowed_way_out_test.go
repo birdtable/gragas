@@ -41,7 +41,7 @@ func TestTheWayOutOfALockWithoutARowWorks(t *testing.T) {
 				t.Fatalf("%s names no contract 4:\n%s", man, held[man])
 			}
 			held[man] = strings.Replace(held[man], `"contract": 4`, `"contract": `+c.contract, 1)
-			lock := lockWith(t, upLockOf("1.0.0", porttest.TreeSum(held), held), func(l *model.LockRecord) { l.Plugins = nil })
+			lock := lockWith(t, upLockOf("1.0.0", porttest.TreeSum(held), held), func(l *model.LockRecord) { l.Head().Plugins = nil })
 			u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0"), upLock: lock},
 				ask: func(a *coreapi.ProjectAsk) { a.Line = spaced },
 				plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
@@ -67,8 +67,8 @@ func TestTheWayOutOfALockWithoutARowWorks(t *testing.T) {
 			}
 			now, _ := w.File(upRepo, upLock)
 			got, err := project.ReadLockRecord(upLock, []byte(now))
-			if err != nil || len(got.Plugins) != 2 {
-				t.Errorf("the lock has the rows %v, %v; want one for each of the two plugins", got.Plugins, err)
+			if err != nil || len(got.First().Plugins) != 2 {
+				t.Errorf("the lock has the rows %v, %v; want one for each of the two plugins", got.First().Plugins, err)
 			}
 		})
 	}

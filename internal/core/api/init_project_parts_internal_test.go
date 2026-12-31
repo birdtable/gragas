@@ -32,6 +32,9 @@ func TestAMoveOfThePartsChangesThePartsOfThePinAlone(t *testing.T) {
 		NotOurRenderings: []model.NotOurRendering{{Folder: "testdata"}},
 		Own:              "rules",
 		Name:             "us",
+		Prefer:           []string{"r"},
+		Require:          []string{"std.errors.1"},
+		More:             []model.PinEntry{{Rulebook: "q", Source: "t", Version: "2.0.0", Publishers: []string{"ash"}}},
 	}
 	for i := range reflect.TypeOf(was).NumField() {
 		if reflect.ValueOf(was).Field(i).IsZero() {
@@ -41,7 +44,8 @@ func TestAMoveOfThePartsChangesThePartsOfThePinAlone(t *testing.T) {
 	want := was
 	want.Tags = []string{"part:base", "kind:cli"}
 	yes := codeYes{answer: project.CodeAnswer{Publishers: []string{"birch"}}}
-	got := ProjectInit{Parts: []string{"base"}, moved: &was, code: yes}.pin()
+	more := codeYes{answer: project.CodeAnswer{Publishers: []string{"ash"}}}
+	got := ProjectInit{Parts: []string{"base"}, moved: &was, code: codeYeses{yes, more}}.pin()
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the pin is %+v, want %+v", got, want)
 	}

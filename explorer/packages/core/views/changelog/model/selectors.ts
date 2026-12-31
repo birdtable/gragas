@@ -60,6 +60,8 @@ export interface ChangeRow {
 }
 
 export interface ReleaseBlock {
+  /** Whose release it is, on a project of several rulebooks alone. */
+  readonly rulebook: string | undefined;
   readonly version: string;
   readonly bump: Dashable<BumpKind>;
   readonly date: Dashable<string>;
@@ -148,11 +150,16 @@ export function changelogView(
   filters: Filters = {},
 ): ChangelogView {
   const rules = new Set(rows.rules.map((r) => r.id));
-  const releases = [...documents.changelog].sort((a, b) =>
-    newestFirst(a.version, b.version),
+  // Each rulebook's releases stand together, in the pin's order.
+  const books = documents.changelog.map((r) => r.rulebook);
+  const releases = [...documents.changelog].sort(
+    (a, b) =>
+      books.indexOf(a.rulebook) - books.indexOf(b.rulebook) ||
+      newestFirst(a.version, b.version),
   );
   const blocks = releases.map(
-    ({ version, bump, date, entries }): ReleaseBlock => ({
+    ({ rulebook, version, bump, date, entries }): ReleaseBlock => ({
+      rulebook,
       version,
       bump: dashable(
         bumpKinds.find((k) => k === bump),

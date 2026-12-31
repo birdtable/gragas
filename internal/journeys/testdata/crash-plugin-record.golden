@@ -8,7 +8,7 @@ c0db77f163ab062daf36de3ef31638e0f8459c9b50f254cdd5fbd16d012cca01 dimensions.json
 ---------------------------------------------------------------- plugins/standin/1.0.0/plugin.json
 ---------------------------------------------------------------- plugins/standin/1.0.0/plugin.wasm
 93d53f8940029b3e40a77be9c8d8df9c0c239c28bb88ad6136ebc7eb3d847ae1 presets/golangci-lint/settings.yml
-0939d6388f378ad3908208d48c15d02e287bd834da339dd1d79b90c1a561ac17 rulebook.json
+4f8977ffe95ef7ea324ea3e5ef4fdfe4349c7d3ce9206be670b50be739ee8717 rulebook.json
 e3ef21d27bcaf49e60b2615808c7b867b85fc9c6989331f458230f5059b0ec08 sources.jsonl
 5bde8791660b2e936d6a9e9819142df7dbb73245d46f33e3a5d46d8426fba4c0 src/a.txt
 aace1ed08dc077b436472d370061cdb34e3176db603626db1bebaf9c9f28c7a6 tag_relations.jsonl
@@ -26,7 +26,7 @@ c0db77f163ab062daf36de3ef31638e0f8459c9b50f254cdd5fbd16d012cca01 dimensions.json
 ---------------------------------------------------------------- plugins/standin/1.0.0/plugin.json
 ---------------------------------------------------------------- plugins/standin/1.0.0/plugin.wasm
 93d53f8940029b3e40a77be9c8d8df9c0c239c28bb88ad6136ebc7eb3d847ae1 presets/golangci-lint/settings.yml
-0939d6388f378ad3908208d48c15d02e287bd834da339dd1d79b90c1a561ac17 rulebook.json
+4f8977ffe95ef7ea324ea3e5ef4fdfe4349c7d3ce9206be670b50be739ee8717 rulebook.json
 e3ef21d27bcaf49e60b2615808c7b867b85fc9c6989331f458230f5059b0ec08 sources.jsonl
 5bde8791660b2e936d6a9e9819142df7dbb73245d46f33e3a5d46d8426fba4c0 src/a.txt
 aace1ed08dc077b436472d370061cdb34e3176db603626db1bebaf9c9f28c7a6 tag_relations.jsonl

@@ -48,7 +48,11 @@ func digestIn(inputs []model.Input, file string) model.Digest {
 
 func projectSummary(f ProjectInit, file string) string {
 	if file == projectPinPath {
-		return "the rulebook followed: " + f.Rulebook + " " + f.Version
+		followed := []string{f.Rulebook + " " + f.Version}
+		for _, m := range f.More {
+			followed = append(followed, m.Rulebook+" "+m.Version)
+		}
+		return "the rulebook followed: " + strings.Join(followed, ", ")
 	}
 	if f.list.next == nil {
 		return stateSaid(model.ProjectState{}, f.Source)
@@ -66,7 +70,14 @@ func projectSummary(f ProjectInit, file string) string {
 func projectOwn(f ProjectInit, inputs []model.Input) ([]model.Target, error) {
 	var own []model.Target
 	if !f.kept || f.code.moves() {
-		pin, err := plannedPin(projectPinPath, f.pinWas, f.pin())
+		was := f.pinWas
+		if f.replaced != nil {
+			var err error
+			if was, err = f.withoutGoing(was); err != nil {
+				return nil, err
+			}
+		}
+		pin, err := plannedPin(projectPinPath, was, f.pin())
 		if err != nil {
 			return nil, err
 		}
@@ -142,7 +153,13 @@ func (f ProjectInit) goneTools(book model.Book) []string {
 func (f ProjectInit) pinChange(c model.Change) model.Change {
 	switch {
 	case f.replaced != nil:
-		c.Before = "the rulebook followed: " + f.replaced.Rulebook + " " + f.replaced.Version
+		var gone []string
+		for i, e := range f.replaced.Entries() {
+			if f.replacedWhy[i] != "" {
+				gone = append(gone, e.Rulebook+" "+e.Version)
+			}
+		}
+		c.Before = "the rulebook followed: " + strings.Join(gone, ", ")
 	case f.moved != nil:
 		c.Before, c.After = "the parts followed: "+strings.Join(f.moved.Parts(), ", "), "the parts followed: "+strings.Join(f.Parts, ", ")
 	}
@@ -167,61 +184,51 @@ func vouched(got release.Fetched, rulebook, version, hash string) string {
 // the release and of the harnesses; these, the rules that wait, the files written through them and the
 // package's place stay, but for a package the form names and takes, whose place
 // is the one written.
-func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed project.Placing, was model.LockRecord) ([]model.Target, model.Plan, error) {
-	var files []model.LockFile
+func projectPlan(f ProjectInit, read pinnedRelease, each []releasePlugged, own []model.Target, placed project.Placing, was model.LockRecord) ([]model.Target, model.Plan, error) {
+	got := read.held
 	var plugins []string
 	for _, e := range got.List.Files {
-		files = append(files, model.LockFile{Path: e.Path, Digest: digest.Prefix + e.Digest})
 		if strings.HasPrefix(e.Path, "plugins/") && strings.HasSuffix(e.Path, ".wasm") {
 			plugins = append(plugins, e.Path+" "+digest.Prefix+e.Digest)
 		}
 	}
-	lock := model.LockRecord{
-		Release: f.Rulebook, Version: f.Version, Commit: heldCommit(was, f.Rulebook, f.Version, f.ContentHash, got.Commit), Fingerprint: f.ContentHash, Package: f.taken.over(was.Package),
-		Files: files, Gragas: f.row, Waits: was.Waits, Asked: was.Asked, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: slices.Concat([]model.LockPlugin{}, was.Plugins), Written: was.Written,
-	}
+	lock := model.LockRecord{Gragas: f.row, Waits: was.Waits, Asked: was.Asked, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Written: was.Written}
+	releases := releasesOf(read)
+	lock.Rulebooks = append(lock.Rulebooks, f.lockBooks(was, releases, each != nil)...)
+	lock = lockRows(lock, each, was.First().Plugins)
 	targets := slices.Concat(placed.Targets, own)
 	pl := model.Plan{Delta: model.Delta{Changes: slices.Clone(placed.Changes)}}
-	for _, t := range own {
-		c := model.Change{Entity: "file:" + t.Path, Field: "content", After: projectSummary(f, t.Path)}
-		switch {
-		case t.Path == projectPinPath:
-			c = f.pinChange(c)
-		case t.Before != "":
-			c.Before = stateSaid(f.list.held, f.Source)
-		}
-		pl.Delta.Changes = append(pl.Delta.Changes, c)
-	}
+	pl.Delta.Changes = append(pl.Delta.Changes, f.ownChanges(own)...)
 	pl.Delta.Changes = append(pl.Delta.Changes, model.Change{Entity: "file:" + lockPath(), Field: "content", After: "the release resolved, and the digest of each of its files"})
 	data, err := project.WriteLockRecord(lock)
 	if err != nil {
 		return nil, model.Plan{}, fmt.Errorf("init: the lock: %w", err)
 	}
 	targets = append(targets, model.Target{Path: lockPath(), Data: data})
-	pl.Sections = []model.Section{{Title: "what changes", Lines: []string{
-		fmt.Sprintf("the project follows %s %s, %s and held to %s, %s", f.Rulebook, f.Version, f.readFrom(got), f.ContentHash, vouched(got, f.Rulebook, f.Version, f.ContentHash)),
-		"its parts are " + strings.Join(f.Parts, ", "),
-	}}}
-	pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.takenLines(got)...)
+	var follows []string
+	for i, v := range f.each() {
+		held := releases[i].held
+		follows = append(follows, fmt.Sprintf("the project follows %s %s, %s and held to %s, %s", v.Rulebook, v.Version, v.readFrom(held), v.ContentHash, vouched(held, v.Rulebook, v.Version, v.ContentHash)))
+	}
+	pl.Sections = []model.Section{{Title: "what changes", Lines: append(follows, "its parts are "+strings.Join(f.Parts, ", "))}}
+	for i, v := range f.each() {
+		pl.Sections[0].Lines = append(pl.Sections[0].Lines, v.takenLines(releases[i].held)...)
+	}
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.rowLines...)
+	for _, row := range f.bookRows {
+		pl.Sections[0].Lines = append(pl.Sections[0].Lines, saidSentence(row, f.say))
+	}
 	if f.replaced != nil {
-		// the true lines are raw, so the plan is one plan under every list;
-		// the pin's line has a drawn form too, said before its source is cut
-		at := len(pl.Sections[0].Lines)
-		pl.Sections[0].Lines = append(pl.Sections[0].Lines, replacedLines(f.replaced, nil)...)
-		pl.Sections[0].Lines = append(pl.Sections[0].Lines, replacedReason(f.replaced.Version, f.replacedWhy))
-		if f.say != nil {
-			shown := make([]string, at+1)
-			shown[at] = replacedLines(f.replaced, f.say)[0]
-			pl.Sections[0].Shown = &model.Section{Lines: shown}
-		}
+		f.sayReplacing(&pl.Sections[0])
 	}
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.movedLines(was)...)
 	if f.kept {
+		pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.bookMoves...)
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.keptLine(own))
 	}
 	if f.replaced != nil {
-		pl.Sections = append(pl.Sections, droppedSections(f.replaced, f.say)...)
+		going := f.going()
+		pl.Sections = append(pl.Sections, droppedSections(&going, f.say)...)
 	}
 	pl.Sections = append(pl.Sections, placedSection(placed, f.say)...)
 	pl.Sections = append(pl.Sections, f.code.sections()...)
@@ -229,8 +236,10 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 		pl.Sections = append(pl.Sections, model.Section{Title: "plugins the release carries", Lines: plugins})
 	}
 	warnings := slices.Clone(f.list.rows)
-	if m := got.Moved; m != nil {
-		warnings = append(warnings, movedTagSaid(f.Version, m))
+	for i, v := range f.each() {
+		if m := releases[i].held.Moved; m != nil {
+			warnings = append(warnings, movedTagSaid(v.Version, m))
+		}
 	}
 	if len(warnings) > 0 {
 		pl.Sections = append(pl.Sections, model.Section{Title: "warning", Lines: warnings})
@@ -239,4 +248,44 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 		pl.Sections = append(pl.Sections, model.Section{Title: "wiring", Lines: rows})
 	}
 	return targets, pl, nil
+}
+
+// lockBooks are the lock's rows of the rulebooks, each with its release's
+// files.
+func (f ProjectInit) lockBooks(was model.LockRecord, releases []pinnedRelease, several bool) []model.LockRulebook {
+	var rows []model.LockRulebook
+	for i, v := range f.each() {
+		held := releases[i].held
+		var files []model.LockFile
+		for _, e := range held.List.Files {
+			files = append(files, model.LockFile{Path: e.Path, Digest: digest.Prefix + e.Digest})
+		}
+		row := model.LockRulebook{
+			Release: v.Rulebook, Version: v.Version, Commit: heldCommit(was, v.Rulebook, v.Version, v.ContentHash, held.Commit), Fingerprint: v.ContentHash,
+			Files: files, Plugins: []model.LockPlugin{},
+		}
+		if !several {
+			row.Package, row.Plugins = f.taken.over(was.First().Package), append(row.Plugins, was.First().Plugins...)
+		} else {
+			row.Package = f.packageOf(was, v.Rulebook)
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+// ownChanges are the changes to the pin and the state file.
+func (f ProjectInit) ownChanges(own []model.Target) []model.Change {
+	var out []model.Change
+	for _, t := range own {
+		c := model.Change{Entity: "file:" + t.Path, Field: "content", After: projectSummary(f, t.Path)}
+		switch {
+		case t.Path == projectPinPath:
+			c = f.pinChange(c)
+		case t.Before != "":
+			c.Before = stateSaid(f.list.held, f.Source)
+		}
+		out = append(out, c)
+	}
+	return out
 }

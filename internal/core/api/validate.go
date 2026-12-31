@@ -77,9 +77,17 @@ func Validate(ctx context.Context, p port.Ports, root model.Root, namesFile stri
 // pins read from the releases rs names, fetched when rs.Fetch says so, and
 // the overlay and import contracts checked against them. A pin that cannot
 // be read is a notice naming why, and one refused is a finding; neither is
-// the run's error.
+// the run's error. A rulebook on a base is read over the base's release, as
+// its own release would hold it; a base that can't be read is the run's error,
+// for nothing can be said of lines on rules that aren't there.
 func ValidateReleased(ctx context.Context, p port.Ports, root model.Root, namesFile string, rs Releases) (model.Validation, error) {
-	rep, v, err := validated(ctx, p, root, namesFile, rs)
+	rep, v, err := validated(ctx, p, root, namesFile, rs, func() (port.Ports, error) {
+		based, _, err := onBase(ctx, p, rs, root)
+		return based, err
+	})
+	if err == nil && !v.Refused {
+		err = heldToBase(rep.Book.Identity)
+	}
 	// check reads files by the folder as validated gives it; here it is printed
 	maskValidation(rep.names, &v)
 	return v, err
@@ -87,14 +95,21 @@ func ValidateReleased(ctx context.Context, p port.Ports, root model.Root, namesF
 
 // validated is Validate with the report it read, which check judges the
 // proof grid of.
-func validated(ctx context.Context, p port.Ports, root model.Root, namesFile string, rs Releases) (BookReport, model.Validation, error) {
+func validated(ctx context.Context, p port.Ports, root model.Root, namesFile string, rs Releases,
+	loads func() (port.Ports, error),
+) (BookReport, model.Validation, error) {
 	if err := ctx.Err(); err != nil {
 		return BookReport{}, model.Validation{}, err
 	}
 	if err := refuseOpenRun(ctx, p, root); err != nil {
 		return BookReport{}, model.Validation{}, err
 	}
-	rep, err := LoadBookReleased(ctx, p, root, namesFile, rs)
+	load, err := loads()
+	if err != nil {
+		return BookReport{}, model.Validation{}, err
+	}
+	rep, err := LoadBookNamed(ctx, load, root, namesFile)
+	rep = rep.saying(rs.Say)
 	if err != nil {
 		return BookReport{}, model.Validation{}, err
 	}

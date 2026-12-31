@@ -54,41 +54,6 @@ func CheckerCode(say Say, tree port.Tree, root model.Root, rules []model.Rule) (
 // not there.
 func NoCheckerCode() model.Digest { return model.Digest(digest.Prefixed([]byte("1:0"))) }
 
-// PinCheckers adds to the digest of each checker that decls take from another
-// rulebook (from) what the book pins that rulebook at: its name, its version
-// and its sum where the pin holds one. The code is that rulebook's, so a cell
-// is proven on the pin of it. No release is fetched. A checker of the book's
-// own keeps its digest.
-func PinCheckers(code map[string]model.Digest, decls []model.Checker, id model.RulebookIdentity) {
-	for _, c := range decls {
-		d, bound := code[c.Name]
-		if !bound || c.From == "" {
-			continue
-		}
-		var b bytes.Buffer
-		part := func(s string) {
-			b.WriteString(strconv.Itoa(len(s)))
-			b.WriteByte(':')
-			b.WriteString(s)
-		}
-		part(string(d))
-		pin := func(rulebook, version string, sum model.Digest) {
-			if rulebook == c.From {
-				part(rulebook)
-				part(version)
-				part(string(sum))
-			}
-		}
-		if e := id.Extends; e != nil {
-			pin(e.Rulebook, e.Version, e.ContentHash)
-		}
-		for _, im := range id.Imports {
-			pin(im.Rulebook, im.Version, im.ContentHash)
-		}
-		code[c.Name] = model.Digest(digest.Prefixed(b.Bytes()))
-	}
-}
-
 // NoCheckerFile says whether the checker name has no file below checkers/ in
 // root, by the listing alone: no file is read, so none is too large or refused.
 func NoCheckerFile(say Say, tree port.Tree, root model.Root, name string) (bool, error) {

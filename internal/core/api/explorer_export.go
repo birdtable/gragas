@@ -90,7 +90,7 @@ func ExplorerExport(ctx context.Context, p port.Ports, req model.ExplorerRequest
 		return none, err
 	}
 	got, err := writeExplorer(ctx, p, req, explorerWanted(req.Packaging, made.rows, files), line)
-	got.Released, got.Version = req.Pinned, made.version
+	got.Released, got.Version, got.Releases = req.Pinned, made.version, made.releases
 	got.OverInline = got.Word == model.Done && rowsPastOnePage(req.Packaging, len(made.rows))
 	return shownExplorer(got, made.names), maskErr(made.names, err)
 }
@@ -154,6 +154,9 @@ func explorerPage(ctx context.Context, p port.Ports, req model.ExplorerRequest, 
 	}
 	if got == nil {
 		return pageMade{}, docsNotReady("the pin names no release that holds a bundle, and the explorer is made from one: pin such a release")
+	}
+	if got.entries != nil {
+		return severalPage(ctx, p, l, got, rep.Book, ask)
 	}
 	listed := map[string]string{}
 	for _, e := range got.held.List.Files {

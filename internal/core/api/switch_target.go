@@ -37,11 +37,14 @@ func (r upgradeRead) switchedTo(ctx context.Context, hash string) (upgradeGot, e
 	if err := heldAs(got.book.Identity.Name, to); err != nil {
 		return upgradeGot{}, err
 	}
-	if err := r.judgedBy(got); err != nil {
-		return upgradeGot{}, err
+	// one of several rulebooks judges the project with the others, once joined
+	if r.several == nil {
+		if err := r.judgedBy(got); err != nil {
+			return upgradeGot{}, err
+		}
 	}
 	code, err := answerCode(to.rulebook, to.version, project.CodeAsk{Given: r.publishers, Code: codeOf(got.code)}, r.say)
-	return upgradeGot{code: code, src: src, to: got}, err
+	return upgradeGot{code: code, src: src, to: got, one: got}, err
 }
 
 // judgedBy is nil when the target to can judge the project, as check asks it of
@@ -58,4 +61,12 @@ func (r upgradeRead) judgedBy(to pinnedRelease) error {
 		way = "name in " + l.PinPath + " only parts, kinds and tags both rulebooks have, " + r.again()
 	}
 	return notReadyUpgrade(advise(way), "%s cannot judge the project: %v", what, err)
+}
+
+// judgedJoined is judgedBy of the releases of a pin of several joined, for the
+// pin as the switch names it.
+func (r upgradeRead) judgedJoined(to pinnedRelease) error {
+	whole := r.several.whole
+	r.l.Pin, r.l.Packages = pinWith(whole.Pin, r.several.at, r.moved()), whole.Packages
+	return r.judgedBy(to)
 }

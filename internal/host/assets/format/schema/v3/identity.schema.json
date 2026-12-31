@@ -9,7 +9,7 @@
     "format": {"$ref": "defs.schema.json#/$defs/format"},
     "name": {"$ref": "defs.schema.json#/$defs/slug"},
     "version": {"$ref": "defs.schema.json#/$defs/semver", "description": "declared once at init for the first release; every later release computes its own"},
-    "kind": {"enum": ["base", "overlay", "companion", "fork", "archived"]},
+    "kind": {"enum": ["base", "companion", "fork", "archived"]},
     "licences": {
       "type": "object",
       "additionalProperties": false,
@@ -24,33 +24,61 @@
     "docs_url": {"$ref": "defs.schema.json#/$defs/url", "description": "the base URL of the published pages"},
     "explorer_url": {"$ref": "defs.schema.json#/$defs/url", "description": "optional: the base URL of an explorer the owner hosts"},
     "docs_profile": {"$ref": "defs.schema.json#/$defs/slug", "description": "optional: the docs profile taken when none is asked for, a name as gragas docs --profile takes one"},
-    "extends": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["rulebook", "version"],
-      "properties": {
-        "rulebook": {"$ref": "defs.schema.json#/$defs/text", "description": "the short name, or a full location"},
-        "version": {"$ref": "defs.schema.json#/$defs/semver", "description": "the pin"},
-        "source": {"$ref": "defs.schema.json#/$defs/text"},
-        "content_hash": {"$ref": "defs.schema.json#/$defs/contentHash", "description": "the content hash of the pinned release, given by the maintainer (init asks for it)"}
-      }
-    },
-    "imports": {
+    "base": {"$ref": "#/$defs/base", "description": "the rulebook this one is built on, at a release"},
+    "skip": {
       "type": "array",
       "minItems": 1,
+      "description": "the base's rules the rulebook leaves out, a line each with its reason",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["rulebook", "version", "parts"],
+        "required": ["reason"],
         "properties": {
-          "rulebook": {"$ref": "defs.schema.json#/$defs/text"},
-          "version": {"$ref": "defs.schema.json#/$defs/semver"},
-          "source": {"$ref": "defs.schema.json#/$defs/text"},
-          "parts": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "defs.schema.json#/$defs/part"}},
-          "content_hash": {"$ref": "defs.schema.json#/$defs/contentHash", "description": "the content hash of the pinned release, given by the maintainer (init asks for it)"}
+          "rule": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "subject": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "reason": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "owner": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "approved_by": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "review_by": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
         }
       }
     },
+    "change": {
+      "type": "array",
+      "minItems": 1,
+      "description": "the values the rulebook gives the base's rules, a line each with its reason; tool and key name the setting of a rule that has several",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule", "value", "reason"],
+        "properties": {
+          "rule": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "tool": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "key": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "value": {},
+          "reason": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "owner": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "approved_by": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "review_by": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+        }
+      }
+    },
+    "level": {
+      "type": "array",
+      "minItems": 1,
+      "description": "how loud the base's rules are in a project whose own lines say nothing of them, a line each: for all, a subject or a rule; a quieter one states a reason",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["for", "is"],
+        "properties": {
+          "for": {"type": "string", "pattern": "^(all|(subject|rule):[\\s\\S]*[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000][\\s\\S]*)$"},
+          "is": {"enum": ["report", "warn", "error"]},
+          "reason": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"}
+        }
+      }
+    },
+    "bases": {"type": "array", "items": {"$ref": "#/$defs/layer"}, "description": "the layers below a release made on a base, which the release writes"},
     "owners": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "defs.schema.json#/$defs/text"}},
     "governance": {
       "type": "object",
@@ -81,6 +109,7 @@
     },
     "committed_generated": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["ids.lock", "rules.json"]}, "description": "the generated files the repository commits, a file the list leaves out is a build output; the loader refuses a list without ids.lock, and with the key left out both are"},
     "hand_written_presets": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "defs.schema.json#/$defs/slug"}, "description": "the tools whose presets the rulebook's owners write by hand: no plugin is asked to rank or write them"},
+    "require": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["reason", "owner", "approved_by", "review_by"]}, "description": "the fields every skip, change and level line of a project that touches a rule of this rulebook must hold; an approval is a recorded name, which gragas does not verify"},
     "presets_in_tree": {"type": "boolean", "description": "false: the release makes the generated presets and none lies in the tree; left out or true: they lie in the tree"},
     "settings": {
       "type": "object",
@@ -102,6 +131,43 @@
     }
   },
   "$defs": {
+    "base": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"$ref": "defs.schema.json#/$defs/slug"},
+        "version": {"$ref": "defs.schema.json#/$defs/semver"},
+        "source": {"type": "string", "description": "where its releases come from, absent for its name"},
+        "fingerprint": {"type": "string", "pattern": "^(t2:[0-9a-f]{64})?$", "description": "the content hash of that release, empty until a person writes it"},
+        "publishers": {"type": "array", "uniqueItems": true, "items": {"$ref": "defs.schema.json#/$defs/text"}, "description": "the publishers of its checker code said yes to"},
+        "take": {
+          "type": "array",
+          "minItems": 1,
+          "description": "the rules or subjects of the base taken, a line each; no take takes every rule",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "rule": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+              "subject": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"}
+            }
+          }
+        }
+      }
+    },
+    "layer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": {"$ref": "defs.schema.json#/$defs/slug"},
+        "version": {"$ref": "defs.schema.json#/$defs/semver"},
+        "source": {"type": "string", "description": "where its releases come from, absent for its name"},
+        "fingerprint": {"type": "string", "pattern": "^(t2:[0-9a-f]{64})?$", "description": "the content hash of that release, empty until a person writes it"},
+        "publishers": {"type": "array", "uniqueItems": true, "items": {"$ref": "defs.schema.json#/$defs/text"}, "description": "the publishers of its checker code said yes to"}
+      }
+    },
     "versions": {
       "type": "array",
       "minItems": 1,

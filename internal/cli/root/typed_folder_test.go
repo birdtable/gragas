@@ -86,22 +86,7 @@ func releasingOver(t *testing.T, typed string, more map[string]string, args ...s
 	t.Helper()
 	return releasingBook(t, typed, func(files map[string]string) {
 		maps.Copy(files, more)
-		noParent(t, files)
 	}, args...)
-}
-
-// noParent makes the base fixture in files a rulebook of its own: a release of
-// an overlay reads its parent's, and most runs are not of that.
-func noParent(t *testing.T, files map[string]string) {
-	t.Helper()
-	const rules, tightens = "language/go/rules/errors.jsonl", `,"tightens":"std.errors.1"`
-	id := files[rulebookFile]
-	from, to := strings.Index(id, `  "extends": [`), strings.Index(id, `  "imports": [`)
-	if from < 0 || to < from || !strings.Contains(id, `"kind": "overlay"`) || !strings.Contains(files[rules], tightens) {
-		t.Fatal("the base fixture is no longer the overlay whose parent this takes away")
-	}
-	files[rulebookFile] = strings.Replace(id[:from]+id[to:], `"kind": "overlay"`, `"kind": "base"`, 1)
-	files[rules] = strings.Replace(files[rules], tightens, "", 1)
 }
 
 // releasingBook is releasing with the rulebook's files changed by edit.

@@ -29,6 +29,7 @@ gragas  v1.2.3 (abc1234) go<version>
   places
   project_holds
   proof_cells
+  row_rulebooks
   rule_answers
   rule_globs
   rule_history
@@ -39,8 +40,8 @@ gragas  v1.2.3 (abc1234) go<version>
   rule_tags
   rule_trials
   rulebook
-  rulebook_extends
-  rulebook_imports
+  rulebook_base
+  rulebook_bases
   rulebook_owners
   rules
   saved_queries

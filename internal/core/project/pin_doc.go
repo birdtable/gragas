@@ -29,23 +29,32 @@ func plainPin(v any) any {
 	return v
 }
 
-// pinTree is p as the pin holds it: format, the one rulebook's entry, then the
+// entryTree is e as an entry of rulebooks holds it.
+func entryTree(e model.PinEntry) *ordered.Map {
+	entry := ordered.NewMap(0)
+	entry.Set("name", e.Rulebook, 0)
+	if e.Version != "" {
+		entry.Set("version", e.Version, 0)
+	}
+	entry.Set("source", e.Source, 0)
+	if len(e.Publishers) > 0 {
+		entry.Set("publishers", texts(e.Publishers), 0)
+	}
+	if e.Places != nil {
+		entry.Set("places", orderedValue(e.Places), 0)
+	}
+	if len(e.Take) > 0 {
+		entry.Set("take", takeTree(e.Take), 0)
+	}
+	return entry
+}
+
+// pinTree is p as the pin holds it: format, the rulebooks' entries, then the
 // project's tags. A member p leaves empty is left out.
 func pinTree(p model.Pin) *ordered.Map {
-	entry := ordered.NewMap(0)
-	entry.Set("name", p.Rulebook, 0)
-	if p.Version != "" {
-		entry.Set("version", p.Version, 0)
-	}
-	entry.Set("source", p.Source, 0)
-	if len(p.Publishers) > 0 {
-		entry.Set("publishers", texts(p.Publishers), 0)
-	}
-	if p.Places != nil {
-		entry.Set("places", orderedValue(p.Places), 0)
-	}
-	if len(p.Take) > 0 {
-		entry.Set("take", takeTree(p.Take), 0)
+	var books []any
+	for _, e := range p.Entries() {
+		books = append(books, entryTree(e))
 	}
 	format := p.Format
 	if format == 0 {
@@ -53,7 +62,7 @@ func pinTree(p model.Pin) *ordered.Map {
 	}
 	out := ordered.NewMap(0)
 	out.Set("format", int64(format), 0)
-	out.Set("rulebooks", []any{entry}, 0)
+	out.Set("rulebooks", books, 0)
 	out.Set("tags", texts(p.Tags), 0)
 	if p.Own != "" {
 		out.Set(ownKey, p.Own, 0)
@@ -64,6 +73,12 @@ func pinTree(p model.Pin) *ordered.Map {
 	}
 	if len(p.Changes) > 0 {
 		out.Set(changeMember, changeTree(p.Changes), 0)
+	}
+	if len(p.Prefer) > 0 {
+		out.Set(preferMember, texts(p.Prefer), 0)
+	}
+	if len(p.Require) > 0 {
+		out.Set(requireMember, texts(p.Require), 0)
 	}
 	if len(p.NotOurRenderings) > 0 {
 		entries := make([]any, len(p.NotOurRenderings))

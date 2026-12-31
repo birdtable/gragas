@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -70,6 +71,22 @@ func NewerEngine(err error) (what, asks string, ok bool) {
 	return older.what(), older.asks, true
 }
 
+// movedTagSections are movedTagSection of each release of got, the releases of
+// the forms f names.
+func movedTagSections(f ProjectInit, got pinnedRelease) []model.Section {
+	releases := releasesOf(got)
+	var lines []string
+	for i, v := range f.each() {
+		if m := releases[i].held.Moved; m != nil {
+			lines = append(lines, movedTagSaid(v.Version, m))
+		}
+	}
+	if len(lines) == 0 {
+		return nil
+	}
+	return []model.Section{{Title: "warning", Lines: lines}}
+}
+
 // releaseChecks adds to out what the release read says of the project (S14,
 // section 16): the lock's where the pin was bumped past it (project.AtLock),
 // else the pin's. It finds an archived rulebook, a lock that holds another
@@ -84,41 +101,15 @@ func NewerEngine(err error) (what, asks string, ok bool) {
 // Where no list was taken, no later release is read here, so a row says that
 // was not checked. A tool found when the release holds no tested set is a
 // row, not a finding: the set is not known. It reads nothing.
-func releaseChecks(l project.Loaded, b model.Book, lockName string, found []model.StateTool, taken listRead, out model.ProjectCheck) model.ProjectCheck {
-	pin := l.Pin
-	written := pin.Version
-	if l.Bumped != "" {
-		written = l.Bumped
-	}
-	switch {
-	case b.Identity.Kind == model.KindArchived:
-		out.Findings = append(out.Findings, gateFinding(model.GateArchived, "rulebook "+pin.Rulebook, l.PinPath, 0,
-			archivedRelease(pin.Rulebook),
-			"pin a rulebook that is kept; the switch plan carries the project over"))
-	case pin.Version != "" && taken.taken && taken.archived != nil:
-		out.Findings = append(out.Findings, gateFinding(model.GateArchived, "rulebook "+pin.Rulebook, l.PinPath, 0,
-			archivedByList(pin.Rulebook, taken.asOf, *taken.archived),
-			"pin a rulebook that is kept; the switch plan carries the project over"))
-	case pin.Version != "" && !taken.taken:
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: project.NotCheckedArchived + ": no later release of the rulebook is read here"})
-	}
-	if held := l.Records.Lock.ReleaseVersion(); held != "" && written != "" && held != written {
-		how := "differs from"
-		if model.VersionOrdered(held) && model.VersionOrdered(written) && model.CompareVersions(held, written) < 0 {
-			how = "is behind"
-		}
-		file := l.PinPath
-		if lockName != "" {
-			file = path.Join(l.Folder, lockName)
-		}
-		out.Findings = append(out.Findings, gateFinding(model.GateUpgradeOwed, "release "+written, file, 0,
-			"warning: the lock holds release "+held+", which "+how+" the pin's "+written+": an upgrade is owed, and until its yes check, explain and status read release "+held,
-			"accept the upgrade plan to release "+written+", or set the pin back to "+held))
+func releaseChecks(l project.Loaded, books []model.Book, lockName string, found []model.StateTool, taken []listRead, out model.ProjectCheck) model.ProjectCheck {
+	for i := range l.Pin.Entries() {
+		out = entryReleaseChecks(l, i, books[i], lockName, taken[i], out)
 	}
 	if len(found) == 0 {
 		return out
 	}
-	tested := b.Identity.Tested
+	// the tested set of a join is the first rulebook's
+	tested := books[0].Identity.Tested
 	if !tested.NamesTools() {
 		names := make([]string, len(found))
 		for i, t := range found {
@@ -136,6 +127,52 @@ func releaseChecks(l project.Loaded, b model.Book, lockName string, found []mode
 			"run "+t.Name+" at a version the tested set holds, or pin a release tested on "+t.Version))
 	}
 	return out
+}
+
+// entryReleaseChecks is what releaseChecks says of the pin's entry i alone,
+// whose release's book is b and whose withdrawn list the run took as taken.
+func entryReleaseChecks(of project.Loaded, i int, b model.Book, lockName string, taken listRead, out model.ProjectCheck) model.ProjectCheck {
+	l := of.Of(i)
+	pin := l.Pin
+	written := pin.Version
+	if l.Bumped != "" {
+		written = l.Bumped
+	}
+	switch {
+	case b.Identity.Kind == model.KindArchived:
+		out.Findings = append(out.Findings, gateFinding(model.GateArchived, "rulebook "+pin.Rulebook, l.PinPath, 0,
+			archivedRelease(pin.Rulebook),
+			"pin a rulebook that is kept; the switch plan carries the project over"))
+	case pin.Version != "" && taken.taken && taken.archived != nil:
+		out.Findings = append(out.Findings, gateFinding(model.GateArchived, "rulebook "+pin.Rulebook, l.PinPath, 0,
+			archivedByList(pin.Rulebook, taken.asOf, *taken.archived),
+			"pin a rulebook that is kept; the switch plan carries the project over"))
+	case pin.Version != "" && !taken.taken:
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: ofRulebook(of, i) + project.NotCheckedArchived + ": no later release of the rulebook is read here"})
+	}
+	if held := l.Records.Lock.ReleaseVersion(); held != "" && written != "" && held != written {
+		how := "differs from"
+		if model.VersionOrdered(held) && model.VersionOrdered(written) && model.CompareVersions(held, written) < 0 {
+			how = "is behind"
+		}
+		file := l.PinPath
+		if lockName != "" {
+			file = path.Join(l.Folder, lockName)
+		}
+		out.Findings = append(out.Findings, gateFinding(model.GateUpgradeOwed, releaseEntity(of, i, written), file, 0,
+			"warning: "+ofRulebook(of, i)+"the lock holds release "+held+", which "+how+" the pin's "+written+": an upgrade is owed, and until its yes check, explain and status read release "+held,
+			"accept the upgrade plan to release "+written+", or set the pin back to "+held))
+	}
+	return out
+}
+
+// releaseEntity is what a finding of the release version of the pin's entry i
+// is keyed by.
+func releaseEntity(l project.Loaded, i int, version string) string {
+	if len(l.Pin.More) == 0 {
+		return "release " + version
+	}
+	return "release " + version + " of " + l.Pin.Entries()[i].Rulebook
 }
 
 // testedOf is the versions of tool the tested set holds, in its order, or
@@ -170,27 +207,49 @@ func heldAtPin(tree port.Tree, l project.Loaded) error {
 	return nil
 }
 
-// movedTagWarning is the warning that the tag of the release the lock holds
-// names another commit than the lock keeps, "" when it does not, when the
+// movedTagWarnings are a warning for each release the lock holds whose tag
+// names another commit than the lock keeps, none where none does, when the
 // lock holds no commit, or when no release was read from a bundle (got nil: a
 // folder pin, or a release with none). got is the copy the check read and
 // verified, with the lock's commit in the want (heldAtLock). The fingerprint
 // still holds the release, so this warns and ends nothing.
-func movedTagWarning(l project.Loaded, got *pinnedRelease) string {
-	if got == nil || got.moved == nil {
-		return ""
+func movedTagWarnings(l project.Loaded, got *pinnedRelease) []string {
+	if got == nil {
+		return nil
 	}
-	return "warning: " + movedTagSaid(l.Pin.Version, got.moved)
+	var out []string
+	for i, e := range releasesOf(*got) {
+		if e.moved != nil {
+			v := l.Of(i)
+			out = append(out, "warning: "+ofRulebook(l, i)+movedTagSaid(v.Pin.Version, e.moved))
+		}
+	}
+	return out
 }
 
-// heldCommit is the commit lock names the release at, and now where it holds
-// another release or the release to another fingerprint, or names no commit. init
+// ofRulebook begins what is said of the pin's entry i: its name, where the pin
+// lists several.
+func ofRulebook(l project.Loaded, i int) string {
+	if len(l.Pin.More) == 0 {
+		return ""
+	}
+	return "the rulebook " + l.Pin.Entries()[i].Rulebook + ": "
+}
+
+// heldCommit is the commit lock names the release of the rulebook name at, and
+// now where it holds no release of it, another one or the release to another
+// fingerprint, or names no commit. init
 // and upgrade leave it in the lock: a tag that moved is said, not written over it.
 func heldCommit(lock model.LockRecord, name, version, fingerprint, now string) string {
-	if lock.Commit == "" || lock.Release != name || lock.Version != version || lock.Fingerprint != fingerprint {
+	at := slices.IndexFunc(lock.Rulebooks, func(r model.LockRulebook) bool { return r.Release == name })
+	if at < 0 {
 		return now
 	}
-	return lock.Commit
+	held := lock.Rulebooks[at]
+	if held.Commit == "" || held.Version != version || held.Fingerprint != fingerprint {
+		return now
+	}
+	return held.Commit
 }
 
 // movedTagSection is the warning of a plan that leaves the lock's commit where

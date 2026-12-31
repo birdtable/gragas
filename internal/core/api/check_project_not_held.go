@@ -41,12 +41,26 @@ type installedRead struct {
 	opened  map[string]plugin.Tool
 	// err is why no place is known, nil where the plugins were read.
 	err error
+	// beside are the same of each rulebook of the pin past the first, whose
+	// release is held to its own entry of the lock; rulebook names it.
+	beside   []installedRead
+	rulebook string
 }
 
-// readInstalled asks the project's plugins where a build of rulebook lies.
-func readInstalled(ctx context.Context, rulebook releaseAt, l project.Loaded, ask ProjectAsk, tested *model.Tested) installedRead {
+// readInstalled asks the project's plugins where a build of rulebook lies, and
+// where one of each further release of got does.
+func readInstalled(ctx context.Context, rulebook releaseAt, l project.Loaded, ask ProjectAsk, tested *model.Tested, got *pinnedRelease) installedRead {
 	by := installedRead{release: rulebook, pin: l.Pin.Version, tried: l.Tried, lock: l.Records.Lock, at: path.Join(l.Folder, ask.Files.Lock)}
 	by.locates, by.opened, by.err = installLocates(ctx, rulebook, ask.Plugins, tested)
+	if got == nil {
+		return by
+	}
+	for i := 1; i < len(got.entries); i++ {
+		v := l.Of(i)
+		of := installedRead{rulebook: v.Pin.Rulebook, lock: v.Records.Lock}
+		of.locates, _, of.err = installLocates(ctx, atRelease(rulebook.tree, v.Rulebook, &got.entries[i]), ask.Plugins, tested)
+		by.beside = append(by.beside, of)
+	}
 	return by
 }
 
@@ -128,7 +142,7 @@ func (by installedRead) notHeld(m plugin.Tool) (why, fix string) {
 		return "no copy was looked for in " + *m.ResolveFrom, approve
 	}
 	for _, file := range append(startedFiles(m), checkersTable) {
-		if !slices.ContainsFunc(by.lock.Files, func(f model.LockFile) bool { return f.Path == file }) {
+		if !slices.ContainsFunc(by.lock.First().Files, func(f model.LockFile) bool { return f.Path == file }) {
 			return "the lock of release " + version + " holds no " + file, "take a release that ships it"
 		}
 	}

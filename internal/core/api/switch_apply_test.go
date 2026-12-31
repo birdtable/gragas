@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -1021,5 +1022,32 @@ func TestASwitchOverASpoiledCopySaysToSwitchAgain(t *testing.T) {
 		if after := swFiles(w); !maps.Equal(after, before) {
 			t.Errorf("%s: the switch wrote %+v", name, after)
 		}
+	}
+}
+
+// TestASwitchOfAPinOfOneStopsOnTheLevelLineOfItsRulebook: a level line for the
+// one rulebook the pin lists stops the switch and says what to do. Risk: the
+// stop says to name another release.
+func TestASwitchOfAPinOfOneStopsOnTheLevelLineOfItsRulebook(t *testing.T) {
+	t.Parallel()
+	s := swProject{}
+	w := s.world(t)
+	var pin map[string]any
+	if data, _ := w.File(upRepo, pinFile); json.Unmarshal([]byte(data), &pin) != nil {
+		t.Fatalf("the pin is %q", data)
+	}
+	const name = "fixture-parent"
+	pin["level"] = []map[string]any{{"for": "book:" + name, "is": "report"}}
+	data, err := json.Marshal(pin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Ports().Writer.Replace(upRepo, pinFile, append(data, '\n')); err != nil {
+		t.Fatal(err)
+	}
+	_, r, err := s.over(t, w.Ports(), w)
+	want := ".gragas/pin.json line 1: the level is for book:" + name + ", and the switch leaves that rulebook"
+	if err != nil || !strings.Contains(said(r), want) || !strings.Contains(said(r), "write it for book:globex") {
+		t.Errorf("refusal %q (%v), want %q", said(r), err, want)
 	}
 }

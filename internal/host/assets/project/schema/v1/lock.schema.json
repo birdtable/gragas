@@ -5,46 +5,59 @@
   "description": "One canonical line (RFC 8785). The lock names every field it holds, and a member it does not name is refused. Each list is in byte order of its path or name, and empty as [].",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "release", "version", "commit", "fingerprint", "files", "tools", "plugins", "package", "written", "gragas"],
+  "required": ["format", "rulebooks", "tools", "written", "gragas"],
   "properties": {
-    "format": {"const": 4, "description": "The number of the lock's form. gragas reads this one alone."},
-    "release": {"type": "string", "minLength": 1, "description": "The rulebook's short name."},
-    "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$", "description": "The release, a semantic version written whole with no v."},
-    "commit": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})?$", "description": "The commit the release's tag names, empty for a release read from a folder."},
-    "fingerprint": {"type": "string", "minLength": 1, "description": "The release's fingerprint, the sum of its tree."},
-    "package": {"type": "string", "not": {"pattern": "(^|/)\\.([gG][iI][tT]|[gG][rR][aA][gG][aA][sS])(/|$)|[. ](/|$)|^/|//|/$|\\\\|:|[\\x00-\\x1f\\x7f-\\x9f]"}, "description": "The place of the installed package that holds the release, a slash path below the project's root, empty when none is named. Its files are held to fingerprint."},
+    "format": {"const": 5, "description": "The number of the lock's form. gragas reads this one alone."},
+    "rulebooks": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "The release of each entry of the pin's list, in the pin's order.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["release", "version", "commit", "fingerprint", "files", "plugins", "package"],
+        "properties": {
+        "release": {"type": "string", "minLength": 1, "description": "The rulebook's short name."},
+        "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$", "description": "The release, a semantic version written whole with no v."},
+        "commit": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})?$", "description": "The commit the release's tag names, empty for a release read from a folder."},
+        "fingerprint": {"type": "string", "minLength": 1, "description": "The release's fingerprint, the sum of its tree."},
+        "package": {"type": "string", "not": {"pattern": "(^|/)\\.([gG][iI][tT]|[gG][rR][aA][gG][aA][sS])(/|$)|[. ](/|$)|^/|//|/$|\\\\|:|[\\x00-\\x1f\\x7f-\\x9f]"}, "description": "The place of the installed package that holds the release, a slash path below the project's root, empty when none is named. Its files are held to fingerprint."},
+        "files": {"type": "array", "description": "The digest of each rule file of the release.", "items": {"$ref": "#/$defs/file"}},
+        "plugins": {
+          "type": "array",
+          "description": "The plugin entries the release resolved.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "version", "digest"],
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"},
+              "digest": {"$ref": "#/$defs/digest", "description": "The digest of the plugin's bundle, the one its approval is recorded for."}
+            }
+          }
+        },
+        "provenance": {
+          "type": "object",
+          "description": "The last upgrade or switch, left out where the lock holds none. Nothing is decided by it.",
+          "additionalProperties": false,
+          "required": ["from", "to", "on", "map"],
+          "properties": {
+            "from": {"$ref": "#/$defs/release", "description": "The release left."},
+            "to": {"$ref": "#/$defs/release", "description": "The release moved to, the one the lock holds."},
+            "on": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "The day of the yes."},
+            "map": {"type": "string", "description": "The rulebook that published the rule map a switch read, \"preset diff\" for a switch with none, and empty for an upgrade."}
+          }
+        }
+        }
+      }
+    },
     "gragas": {
       "description": "The gragas release the printed CI lines fetch, with the sha256 of each of its archives, or every part empty where none was read.",
       "oneOf": [{"$ref": "#/$defs/gragasNone"}, {"$ref": "#/$defs/gragasRelease"}]
     },
-    "provenance": {
-      "type": "object",
-      "description": "The last upgrade or switch, left out where the lock holds none. Nothing is decided by it.",
-      "additionalProperties": false,
-      "required": ["from", "to", "on", "map"],
-      "properties": {
-        "from": {"$ref": "#/$defs/release", "description": "The release left."},
-        "to": {"$ref": "#/$defs/release", "description": "The release moved to, the one the lock holds."},
-        "on": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "The day of the yes."},
-        "map": {"type": "string", "description": "The rulebook that published the rule map a switch read, \"preset diff\" for a switch with none, and empty for an upgrade."}
-      }
-    },
-    "files": {"type": "array", "description": "The digest of each rule file of the release.", "items": {"$ref": "#/$defs/file"}},
     "tools": {"type": "array", "description": "The tool files installed for the release, each with its digest.", "items": {"$ref": "#/$defs/file"}},
-    "plugins": {
-      "type": "array",
-      "description": "The plugin entries the release resolved.",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["name", "version", "digest"],
-        "properties": {
-          "name": {"type": "string", "minLength": 1},
-          "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"},
-          "digest": {"$ref": "#/$defs/digest", "description": "The digest of the plugin's bundle, the one its approval is recorded for."}
-        }
-      }
-    },
     "written": {
       "type": "array",
       "description": "The files gragas wrote into the project through a plugin.",
@@ -62,15 +75,17 @@
     "asked": {
       "type": "array",
       "minItems": 1,
-      "description": "The values of the pin's change that a release moved and no person has answered, a row a setting. Left out where no question is open.",
+      "description": "The values of the pin's change that a release moved and no person has answered, a row a setting, or a rule whose words the pin replaces. Left out where no question is open.",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["tool", "key", "was"],
+        "required": ["was"],
+        "oneOf": [{"required": ["tool", "key"], "not": {"required": ["rule"]}}, {"required": ["rule"], "not": {"anyOf": [{"required": ["tool"]}, {"required": ["key"]}]}}],
         "properties": {
           "tool": {"type": "string", "minLength": 1},
           "key": {"type": "string", "minLength": 1},
-          "was": {"type": "string", "minLength": 1, "description": "The value the pin's line says it replaced, as canonical JSON."}
+          "rule": {"type": "string", "minLength": 1, "description": "The rule of a question about its words."},
+          "was": {"type": "string", "minLength": 1, "description": "The value the pin's line says it replaced, as canonical JSON; with rule, what the rulebook said of the rule."}
         }
       }
     },
@@ -109,9 +124,10 @@
       "required": ["release", "version"],
       "properties": {
         "release": {"type": "string", "minLength": 1, "description": "The rulebook's short name."},
-        "version": {"$ref": "#/properties/version"}
+        "version": {"$ref": "#/$defs/version"}
       }
     },
+    "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$"},
     "gragasNone": {"type": "object", "additionalProperties": false, "required": ["version", "sums"], "properties": {"version": {"const": ""}, "sums": {"type": "object", "additionalProperties": false, "required": ["darwin_arm64", "linux_amd64", "linux_arm64", "windows_amd64"], "properties": {"darwin_arm64": {"const": ""}, "linux_amd64": {"const": ""}, "linux_arm64": {"const": ""}, "windows_amd64": {"const": ""}}}}},
     "gragasRelease": {"type": "object", "additionalProperties": false, "required": ["version", "sums"], "properties": {"version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"}, "sums": {"type": "object", "additionalProperties": false, "required": ["darwin_arm64", "linux_amd64", "linux_arm64", "windows_amd64"], "properties": {"darwin_arm64": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "linux_amd64": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "linux_arm64": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "windows_amd64": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}}}},
     "file": {

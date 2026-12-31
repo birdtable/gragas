@@ -6,7 +6,6 @@ type IdentityKind string
 // The five kinds of rulebook.
 const (
 	KindBase      IdentityKind = "base"
-	KindOverlay   IdentityKind = "overlay"
 	KindCompanion IdentityKind = "companion"
 	KindFork      IdentityKind = "fork"
 	KindArchived  IdentityKind = "archived"
@@ -14,7 +13,7 @@ const (
 
 // IdentityKinds is the closed set, in the order of the spec.
 func IdentityKinds() []IdentityKind {
-	return []IdentityKind{KindBase, KindOverlay, KindCompanion, KindFork, KindArchived}
+	return []IdentityKind{KindBase, KindCompanion, KindFork, KindArchived}
 }
 
 // Contribution is how a rulebook takes changes from others.
@@ -72,10 +71,12 @@ type RulebookIdentity struct {
 	// DocsProfile names the docs profile taken when none is asked for, "" for
 	// none.
 	DocsProfile string `json:"docs_profile,omitempty"`
-	// Extends is the parent at a pin, for an overlay.
-	Extends *Extends `json:"extends,omitempty"`
-	// Imports are the parts taken by name from other rulebooks.
-	Imports []Import `json:"imports,omitempty"`
+	// Base is the rulebook this one is built on, at a release, nil for a
+	// rulebook with no base.
+	Base *Base `json:"base,omitempty"`
+	// Bases are the layers below a release made on a base, each with its name,
+	// version and fingerprint alone; a release writes them.
+	Bases []Base `json:"bases,omitempty"`
 	// Owners are the people who own the rulebook, shown in its views. A review
 	// of checker code counts only where one of them made it. Decides: the
 	// release refuses checker code no owner but its publisher reviewed.
@@ -99,6 +100,10 @@ type RulebookIdentity struct {
 	// Decides: under false a generated preset that is not in the tree is no
 	// finding, one that is there is one, and preset --apply writes none.
 	PresetsInTree *bool `json:"presets_in_tree,omitempty"`
+	// Require are the fields every skip, change and level line of a project
+	// that touches a rule of the rulebook must hold; nil asks for none.
+	// Decides: check fails on such a line without one.
+	Require []string `json:"require,omitempty"`
 	// CommittedGenerated are the generated files the repository commits, by
 	// name: ids.lock, and rules.json unless the list leaves it out. Empty is
 	// both. Decides: gen --check holds these to the sources and no other;
@@ -122,40 +127,21 @@ type Licences struct {
 	Presets string `json:"presets,omitempty"`
 }
 
-// Extends is a parent rulebook at a pin.
-type Extends struct {
-	// Rulebook is the parent's short name or full location. Decides: the
-	// release is fetched from it.
-	Rulebook string `json:"rulebook"`
-	// Version is the pinned release, as semantic-version text. Decides.
+// Base is a release of the rulebook another is built on. The lines that keep,
+// leave out or change its rules are read from rulebook.json itself.
+type Base struct {
+	// Name is the base's short name. Decides.
+	Name string `json:"name"`
+	// Version is the release, as semantic-version text. Decides.
 	Version string `json:"version"`
 	// Source is where releases come from. Decides.
 	Source string `json:"source,omitempty"`
-	// SourceRefused says a release's bundle named a source in a form no
-	// release carries. It is not read, and nothing is fetched from it.
-	SourceRefused bool `json:"-"`
-	// ContentHash is the content hash of the pinned release, in the form
-	// internal/digest writes, given by the maintainer (init asks for it, S67).
-	// Decides: a fetched release that does not hash to it is refused.
-	ContentHash Digest `json:"content_hash,omitempty"`
-}
-
-// Import is parts taken by name from another rulebook.
-type Import struct {
-	// Rulebook is the imported rulebook's short name or full location.
+	// Fingerprint is the content hash of the release, "" until a person writes
+	// it. Decides: what is fetched and does not hash to it is refused.
+	Fingerprint Digest `json:"fingerprint,omitempty"`
+	// Publishers are the publishers of the base's checker code said yes to.
 	// Decides.
-	Rulebook string `json:"rulebook"`
-	// Version is the pinned release, as semantic-version text. Decides.
-	Version string `json:"version"`
-	// Source is where releases come from. Decides.
-	Source string `json:"source,omitempty"`
-	// Parts are the part slugs imported. Decides.
-	Parts []string `json:"parts"`
-	// ContentHash is the content hash of the pinned release, given by the
-	// maintainer (init asks for it, S67; an import added later is an identity
-	// edit, S69). Decides: a fetched release that does not hash to it is
-	// refused.
-	ContentHash Digest `json:"content_hash,omitempty"`
+	Publishers []string `json:"publishers,omitempty"`
 }
 
 // Governance is what a rulebook publishes about changing it.

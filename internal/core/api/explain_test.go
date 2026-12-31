@@ -4,65 +4,13 @@ import (
 	"context"
 	"errors"
 	"maps"
-	"strings"
 	"testing"
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
-
-// TestResolveReadsTheParentFromTheCacheAloneAndNamesThePinWhenItCannot:
-// resolve writes nothing, so it fetches nothing (A10): an overlay whose
-// parent the cache does not hold ends not ready naming the pin and the
-// commands that fetch it, and the cache stays empty; once a fetch has kept
-// the parent, the overlay is two layers, root first. With no cache folder,
-// or no git, it ends not ready naming the pin. Risk: a chain that resolves
-// one layer and says nothing of the parent it could not read, or a resolve
-// that fetches.
-func TestResolveReadsTheParentFromTheCacheAloneAndNamesThePinWhenItCannot(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	w, root := completed(t)
-	ask := coreapi.ChainAsk{Cache: releasesCache, Contracts: w.Ports().Schema}
-	_, err := coreapi.ResolveChain(ctx, w.Ports(), root, ask)
-	if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "the parent fixture-parent 0.9.0 is not in the releases cache, and this command fetches nothing") {
-		t.Errorf("an empty cache: err = %v, want not ready naming the pin and that resolve fetches nothing", err)
-	}
-	if cachedParent(t, w) {
-		t.Fatal("resolve fetched the parent")
-	}
-	if _, err := release.Fetch(ctx, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: standInHash(t)}, nil); err != nil {
-		t.Fatal(err)
-	}
-	r, err := coreapi.ResolveChain(ctx, w.Ports(), root, ask)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := strings.Join(r.Resolved.Layers, ","); got != "fixture-parent,house" {
-		t.Errorf("layers = %q, want the parent then the overlay", got)
-	}
-	none, nroot := completed(t)
-	noGit, groot := completed(t)
-	noGit.RemoteMissing()
-	for name, tc := range map[string]struct {
-		w    *porttest.World
-		root model.Root
-		ask  coreapi.ChainAsk
-	}{
-		"no cache folder": {none, nroot, coreapi.ChainAsk{Contracts: none.Ports().Schema}},
-		"no git":          {noGit, groot, coreapi.ChainAsk{Cache: releasesCache, Contracts: noGit.Ports().Schema}},
-	} {
-		_, err = coreapi.ResolveChain(ctx, tc.w.Ports(), tc.root, tc.ask)
-		var parent *coreapi.ParentError
-		if !errors.As(err, &parent) || !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "parent not fetched: fixture-parent 0.9.0") {
-			t.Errorf("%s: err = %v, want not ready naming the pin", name, err)
-		}
-	}
-}
 
 // TestExplainSaysWhatHoldsARuleByItsIdAndAnUnknownOneIsNamed: a rule asked by
 // its id is explained, and one the rulebook does not hold is an UnknownRule.

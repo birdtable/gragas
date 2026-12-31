@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "pin.schema.json",
   "title": "A project's pin: .gragas/pin.json, the file in which a repository names its rulebook (pin format 1)",
-  "description": "Three members every pin holds. rulebooks lists one entry, the project's rulebook: its name, its source, the version of the release it follows, the places the project names and the publishers it said yes to. With a version, source is where the release is fetched from and never a folder of the repository; without one, source is a folder of the repository. A pin holds no content hash: the lock's fingerprint holds the release. tags are what the project declares. format is an integer from 1, named and numbered as the lock's is. internal/core/project reads the pin in Go, in any layout, and holds it to these rules, with the file and line of each refusal",
+  "description": "Three members every pin holds. rulebooks lists one entry for each rulebook the project follows, no name twice: its name, its source, the version of the release it follows, the places the project names and the publishers it said yes to. With a version, source is where the release is fetched from and never a folder of the repository; without one, source is a folder of the repository. A pin holds no content hash: the lock's fingerprint holds the release. tags are what the project declares. format is an integer from 1, named and numbered as the lock's is. internal/core/project reads the pin in Go, in any layout, and holds it to these rules, with the file and line of each refusal",
   "type": "object",
   "additionalProperties": false,
   "dependentRequired": {"own": ["name"], "name": ["own"]},
@@ -15,8 +15,7 @@
     "rulebooks": {
       "type": "array",
       "minItems": 1,
-      "maxItems": 1,
-      "description": "the project's rulebook: one entry",
+      "description": "the project's rulebooks, at least one, each name once",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -143,13 +142,13 @@
     "level": {
       "type": "array",
       "minItems": 1,
-      "description": "how loud the project has its rules, a line each: report, warn or error, for all of them, a subject or a rule, in the whole project or in its folders, with until to the end of that day. A line moves no rule in or out of the project. The reader alone refuses two lines for the same in the same place",
+      "description": "how loud the project has its rules, a line each: report, warn or error, for all of them, one rulebook, a subject or a rule, in the whole project or in its folders, with until to the end of that day. A line moves no rule in or out of the project. The reader alone refuses two lines for the same in the same place",
       "items": {
         "type": "object",
         "additionalProperties": false,
         "required": ["for", "is"],
         "properties": {
-          "for": {"type": "string", "pattern": "^(all|new|(subject|rule):[\\s\\S]*[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000][\\s\\S]*)$"},
+          "for": {"type": "string", "pattern": "^(all|new|(book|subject|rule):[\\s\\S]*[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000][\\s\\S]*)$"},
           "is": {"enum": ["report", "warn", "error"]},
           "in": {
             "type": "array",
@@ -169,25 +168,53 @@
             "description": "folders or files of the project, no patterns, relative and slash-separated, none twice"
           },
           "reason": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
-          "until": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+          "until": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+          "owner": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "approved_by": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "review_by": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
         }
       }
+    },
+    "prefer": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1},
+      "description": "rulebooks the pin lists, the one that goes first before the others where they want one setting differently. The reader alone refuses a name the pin does not list"
     },
     "change": {
       "type": "array",
       "minItems": 1,
-      "description": "the values the project gives rules, a line each: one rule, another value, stricter or looser, in the whole project or in its folders, with a reason and no last day. tool and key name the setting of a rule that has several. The reader alone refuses a line that the release does not hold to: a rule or a setting it lacks, a value of another kind, a rule left out in the same place, or two lines that meet in one folder",
+      "description": "what the project changes of rules, a line each: one rule, with a reason and no last day, and another value, stricter or looser, or by, a claim for another tool, in the whole project or in its folders, or the project's own sentence, reasoning or examples, which hold in the whole project. tool and key name the setting of a rule that has several. The reader alone refuses a line that the release does not hold to: a rule or a setting it lacks, a value of another kind, a sentence that is no rule's statement, examples of two languages, a rule left out in the same place, or two lines that meet in one folder",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["rule", "value", "reason"],
+        "required": ["rule", "reason"],
+        "anyOf": [
+          {"required": ["value"]},
+          {"required": ["by"]},
+          {"required": ["sentence"]},
+          {"required": ["reason_text"]},
+          {"required": ["examples"]}
+        ],
+        "not": {"required": ["value", "by"]},
         "dependentRequired": {
           "tool": [
-            "key"
+            "key",
+            "value"
           ],
           "key": [
-            "tool"
-          ]
+            "tool",
+            "value"
+          ],
+          "was": ["value"],
+          "files": ["by"],
+          "try": ["by"]
+        },
+        "dependentSchemas": {
+          "sentence": {"not": {"required": ["in"]}},
+          "reason_text": {"not": {"required": ["in"]}},
+          "examples": {"not": {"required": ["in"]}}
         },
         "properties": {
           "rule": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
@@ -195,6 +222,52 @@
           "key": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
           "value": {"not": {"type": "null"}},
           "was": {"not": {"type": "null"}, "description": "the release's value that the line replaced, which gragas writes"},
+          "by": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool", "rule"],
+            "properties": {"tool": {"type": "string", "minLength": 1}, "rule": {"type": "string", "minLength": 1}},
+            "description": "in place of value: a claim that this rule of a tool gragas has no plugin for holds the rule"
+          },
+          "files": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}, "description": "beside by: the files of the project the tool reads"},
+          "try": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "description": "beside by: the program and its arguments, with {file} once where an example's file goes"},
+          "sentence": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "reason_text": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "examples": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["good", "bad"],
+            "description": "the paths of the project's own good and bad example of the rule",
+            "properties": {
+              "good": {"type": "string", "pattern": "^(?:[^/:*?\\\\.][^/:*?\\\\]*|\\.[^/:*?\\\\.][^/:*?\\\\]*|\\.\\.[^/:*?\\\\]+)(?:/(?:[^/:*?\\\\.][^/:*?\\\\]*|\\.[^/:*?\\\\.][^/:*?\\\\]*|\\.\\.[^/:*?\\\\]+))*$"},
+              "bad": {"type": "string", "pattern": "^(?:[^/:*?\\\\.][^/:*?\\\\]*|\\.[^/:*?\\\\.][^/:*?\\\\]*|\\.\\.[^/:*?\\\\]+)(?:/(?:[^/:*?\\\\.][^/:*?\\\\]*|\\.[^/:*?\\\\.][^/:*?\\\\]*|\\.\\.[^/:*?\\\\]+))*$"}
+            }
+          },
+          "was_words": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "description": "the rulebook's words that the line replaced, which gragas writes",
+            "properties": {
+              "sentence": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+              "reason_text": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+              "examples": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"}
+            }
+          },
+          "over": {
+            "type": "array",
+            "minItems": 2,
+            "description": "the values of the rulebooks that differ which the line was given for, each rulebook once: the line answers for the setting of all of them, and holds no in. The reader alone refuses a rulebook the pin does not list, or one named twice",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["book", "value"],
+              "properties": {
+                "book": {"type": "string", "minLength": 1},
+                "value": {"not": {"type": "null"}}
+              }
+            }
+          },
           "in": {
             "type": "array",
             "minItems": 1,
@@ -275,6 +348,13 @@
           "review_by": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
         }
       }
+    },
+    "require": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"enum": ["reason", "owner", "approved_by", "review_by"]},
+      "description": "the fields every skip, change and level line of the project and its packages must hold; gragas check fails on a line without one. A rulebook's require holds beside it for the lines that touch its rules. An approval is a recorded name, which gragas does not verify"
     },
     "not_our_renderings": {
       "type": "array",

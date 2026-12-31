@@ -18,18 +18,12 @@ func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 const identityYAML = `format: 3
 name: example
 version: 1.0.0
-kind: overlay
+kind: base
 licences:
   rules: CC-BY-4.0
   presets: MIT
 language: en
 docs_url: https://docs.example.test/example
-extends:
-  rulebook: base
-  version: 2.1.0
-imports:
-  - rulebook: other
-    version: 0.3.0
     parts: [go, cli]
 owners: [team-a]
 governance:

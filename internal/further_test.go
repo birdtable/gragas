@@ -20,8 +20,8 @@ import (
 // checkerSiteOf takes from it the package the lock names, and opens nothing.
 func furtherPlaces() map[string][]string {
 	return map[string][]string{
-		"further":        {"ExplainProject", "QueryProject", "heldAtLock", "readers"},
-		"furtherReaders": {"checkReaders", "heldAtLock", "readers"},
+		"further":        {"ExplainProject", "QueryProject", "readers", "releaseOfOne"},
+		"furtherReaders": {"checkReaders", "readers", "releaseOfOne"},
 		"ownRelease":     {"checkerSiteOf", "copyOf", "foundThrough", "packageChecks"},
 	}
 }

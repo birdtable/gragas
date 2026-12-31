@@ -129,6 +129,23 @@ type Index struct {
 	// DocsURL and ExplorerURL are the book identity's base addresses of a
 	// rule's page and explorer, "" for none: a link is made only from one.
 	DocsURL, ExplorerURL string
+	// Others are those addresses of each later rulebook of a pin of several,
+	// by its name; none for a pin of one.
+	Others map[string]Site
+}
+
+// Site is a rulebook's base addresses of a rule's page and explorer.
+type Site struct{ DocsURL, ExplorerURL string }
+
+// Own is the addresses of the rulebook that writes the rule, and the id it
+// writes it under.
+func (idx Index) Own(id model.RuleID) (Site, model.RuleID) {
+	if name, own, later := id.Booked(); later {
+		if other, held := idx.Others[name]; held {
+			return other, own
+		}
+	}
+	return Site{DocsURL: idx.DocsURL, ExplorerURL: idx.ExplorerURL}, id
 }
 
 // RootDigest is the name a root's cache files have: the digest of its path,

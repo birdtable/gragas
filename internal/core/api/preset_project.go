@@ -81,14 +81,9 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	}
 	// what the project is about to name stands for what the pin names
 	out.book, out.was, out.named = got.book, out.l.Pin.Places, named
-	if out.raised, err = raise(out.l.Records.Lock, got.book, of.raise); err != nil {
-		return projectPlaces{}, err
-	}
 	if named != nil {
 		out.l.Pin.Places = named
-		if files, known := filesUnder(trackedFiles(ctx, out.l.Root, ask.OpenHistory), out.l.Folder); known {
-			out.tracked = append([]string{}, files...)
-		}
+		out.tracked = trackedUnder(ctx, out.l, ask)
 	}
 	if of.tags != nil {
 		out.l.Pin.Tags = of.tags
@@ -101,6 +96,10 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	if out.files, err = placesOf(p.Tree, got, pin.Parts(), placedProject{root: out.l.Root, folder: out.l.Folder}); err != nil {
 		return projectPlaces{}, unfit(err)
 	}
+	// refused first, so a release that places no file doesn't answer for it
+	if err := nothingToRaise(out.l.Records.Lock, got.book, of.raise); err != nil {
+		return projectPlaces{}, err
+	}
 	if len(out.files.tools()) == 0 && !held && named == nil && of.tags == nil && of.seen == nil {
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
@@ -111,19 +110,60 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	if err != nil {
 		return projectPlaces{}, err
 	}
+	// what is said and built is of today's values, and only a raise takes rows
+	// out of the lock: any other write of it leaves them as they are
+	lock := out.l.Records.Lock
+	today := *lock
+	if len(lock.Waits) > 0 {
+		if today.Waits, err = waitsToday(ctx, ask, out.files, in, lock.Waits); err != nil {
+			return projectPlaces{}, err
+		}
+	}
+	if err := out.raiseWaits(lock, &today, got.book, of.raise); err != nil {
+		return projectPlaces{}, err
+	}
+	in.waits = refilled(today.Waits, in.book, in.pinned)
 	if out.files, err = own.built(ctx, out.files, in); err != nil {
 		// a release file changed since its list was held, whichever read finds it
-		if _, changed := errors.AsType[*release.Refused](err); changed {
-			err = unfit(err)
-		}
-		return projectPlaces{}, err
+		return projectPlaces{}, whereReleaseChanged(err, unfit)
 	}
 	out.l.Packages = in.packages
 	// the project's lines are read with its own rules among the release's
 	owned := got
 	owned.book = in.book
-	out.weaker = weakerLines{own: own, l: out.l, got: owned, from: out.files, in: in.units}
+	out.weaker = weakerLines{own: own, l: out.l.WithPackages(in.packages), got: owned, from: out.files, in: in.units}
 	return out, nil
+}
+
+// whereReleaseChanged is err as unfit says it where it is a release file that
+// changed since its list was held.
+func whereReleaseChanged(err error, unfit func(error) error) error {
+	if _, changed := errors.AsType[*release.Refused](err); changed {
+		return unfit(err)
+	}
+	return err
+}
+
+// trackedUnder are the files git tracks under the project's folder, nil where
+// git says nothing.
+func trackedUnder(ctx context.Context, l project.Loaded, ask ProjectAsk) []string {
+	files, known := filesUnder(trackedFiles(ctx, l.Root, ask.OpenHistory), l.Folder)
+	if !known {
+		return nil
+	}
+	return append([]string{}, files...)
+}
+
+// waitsToday are the waits as today's values of the release's rules leave them.
+func waitsToday(ctx context.Context, ask ProjectAsk, files toPlace, in projectBooked, waits []model.LockWait) ([]model.LockWait, error) {
+	released := in
+	released.book.Rules = releaseRules(in.book.Rules)
+	read := settingsRead{plugins: ask.Plugins.Plugins, root: ask.Plugins.Root, tools: files.tools(), targets: files.targets}
+	now, err := read.of(ctx, released)
+	if err != nil {
+		return nil, err
+	}
+	return todaysWaits(ctx, ask.Plugins.Plugins, ask.Plugins.Root, released.book, refilled(waits, in.book, in.pinned), now)
 }
 
 // PresetProject is the change that places the files of the lock's release in
@@ -212,7 +252,7 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 	ch.rooted = at.rooted
 	ch.ask(at.keep)
 	ch.notes = func() []string {
-		return slices.Concat(notes, staleAgents(*first.l.Records.Lock, at.keep.added, ask.Line, mask))
+		return slices.Concat(notes, staleAgents(*first.l.Records.Lock, at.keep.answers(), ask.Line, mask))
 	}
 	ch.asked = func() []model.WiringLine { return asked }
 	return ch, nil, nil

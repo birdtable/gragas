@@ -52,11 +52,68 @@ func TestCheckShowsThePinsChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(doc), `"changed"`) {
-		t.Errorf("the document holds the change:\n%s", doc)
+	if !strings.Contains(string(doc), `"kind": "changed"`) || !strings.Contains(string(doc), `"value": "standin b to {\"max\":5}"`) {
+		t.Errorf("the document lacks the change:\n%s", doc)
 	}
 	if all := run + strings.Join(said, "\n"); strings.Contains(all, "quuxname") {
 		t.Errorf("a listed name is printed:\n%s", all)
+	}
+}
+
+// TestCheckFindsExamplesThatCannotStand: a line whose example files cannot
+// stand in place of the release's is a finding at its line, which hides a
+// listed name. Planted failure: the run finds nothing, or prints the name.
+func TestCheckFindsExamplesThatCannotStand(t *testing.T) {
+	t.Parallel()
+	got, _, err := placedProject{
+		own: "d on\n", have: "d on\n", names: "quuxname\n",
+		changes: `{"rule":"go.errors.1","examples":{"good":"quuxname/good.go","bad":"quuxname/bad.go"},"reason":"r"}`,
+		bundle:  oneStandinRule(t),
+		install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+			p := reads(w, root)
+			p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) { return builtConf("d on\n"), nil }
+			return p
+		},
+	}.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var said []string
+	for _, f := range got.Findings {
+		if f.Entity == "change of go.errors.1" && f.Line > 0 {
+			said = append(said, f.Msg)
+		}
+	}
+	if len(said) != 1 || !strings.Contains(said[0], "the release's examples hold until it is mended") || strings.Contains(said[0], "quuxname") {
+		t.Errorf("the run finds %q", said)
+	}
+}
+
+// TestCheckFindsAWasWordsWrittenByHand: a was_words the release does not say
+// is a finding at its line. Planted failure: it is believed.
+func TestCheckFindsAWasWordsWrittenByHand(t *testing.T) {
+	t.Parallel()
+	got, _, err := placedProject{
+		own: "d on\n", have: "d on\n",
+		changes: `{"rule":"go.errors.1","sentence":"Keep the errors.","was_words":{"sentence":"Keep nothing."},"reason":"r"}`,
+		bundle:  oneStandinRule(t),
+		install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+			p := reads(w, root)
+			p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) { return builtConf("d on\n"), nil }
+			return p
+		},
+	}.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var said []string
+	for _, f := range got.Findings {
+		if f.Entity == "change of go.errors.1" && f.Line > 0 {
+			said = append(said, f.Msg)
+		}
+	}
+	if len(said) != 1 || !strings.Contains(said[0], "was_words is gragas's to write") {
+		t.Errorf("the run finds %q", said)
 	}
 }
 
@@ -76,12 +133,27 @@ func TestAPlanOfAChangedPinSaysTheChange(t *testing.T) {
 	}
 }
 
+// TestAPlanOfNewExamplesEndsOnVerify: the plan of a pin that gained examples
+// ends on the command that proves them. Planted failure: they are taken for
+// proven.
+func TestAPlanOfNewExamplesEndsOnVerify(t *testing.T) {
+	t.Parallel()
+	pin := stdPin("1.0.0", "")
+	changed := strings.TrimSuffix(pin, "\n}\n") + ",\n  \"change\": [{\"rule\": \"std.errors.1\", \"examples\": {\"good\": \"ex/good.go\", \"bad\": \"ex/bad.go\"}, \"reason\": \"r\"}]\n}\n"
+	u := planned120(t, pin, changed)
+	_, out := shownPlan(t, upWorld(t, u), u, "")
+	last := out.Plan.Sections[len(out.Plan.Sections)-1]
+	if last.Title != "Not proven yet" || len(last.Lines) != 1 || !strings.Contains(last.Lines[0], "gragas verify proves this project's examples of std.errors.1") {
+		t.Errorf("the plan ends on %+v", last)
+	}
+}
+
 // TestTheTextForAgentsSaysTheChange: a rule file and the review
 // file say the project's value beside the rule it is of, and beside no other.
 // Planted failure: one of them says the rule alone.
 func TestTheTextForAgentsSaysTheChange(t *testing.T) {
 	t.Parallel()
-	changed := map[string]string{"go.errors.1": "changed x to 5"}
+	changed := coreapi.AgentSaid{Changed: map[string]string{"go.errors.1": "changed x to 5"}}
 	harness := plugin.HarnessSpec{Folder: ".helper", Index: "RULES.md", FilePattern: &plugin.FilePattern{}}
 	rules, err := coreapi.AgentRules(t.Context(), oneQuery{}, answered{}, harness, changed)
 	if err != nil {
@@ -194,5 +266,23 @@ func TestAPlanHidesAListedNameOfAChange(t *testing.T) {
 				t.Errorf("the plan shows: %s", said)
 			}
 		})
+	}
+}
+
+// TestAReviewFileSaysTheProjectsSentence: the entry of a rule the project words
+// holds that sentence, marked as the project's, and no other entry does.
+// Planted failure: a reviewer is asked the rule without the project's words.
+func TestAReviewFileSaysTheProjectsSentence(t *testing.T) {
+	t.Parallel()
+	said := coreapi.AgentSaid{Words: map[string]string{"go.errors.1": "Wrap it our way."}}
+	harness := plugin.HarnessSpec{Folder: ".helper", Index: "REVIEW.md"}
+	file, err := coreapi.ReviewFile(t.Context(), reviewQuery{}, reviewed{}, func(model.RuleID, int) (*model.RulePair, error) { return nil, nil }, harness, said)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const line = "This project's words: Wrap it our way.\n"
+	first, second, ok := strings.Cut(string(file.Text), "### go.errors.2")
+	if !ok || !strings.Contains(first, "### go.errors.1\n\n"+line) || strings.Contains(second, line) {
+		t.Errorf("the review file is:\n%s", file.Text)
 	}
 }

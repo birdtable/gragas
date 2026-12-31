@@ -67,7 +67,7 @@ func TestAListedNameInAWrittenPathIsMasked(t *testing.T) {
 		"no such file":   {row("zorbquux.yml")},
 		"one path twice": {row("Zorbquux.md"), row("zorbquux.md")},
 	} {
-		f := writtenFault(model.LockRecord{Format: 2, Written: written, Plugins: []model.LockPlugin{{Name: "docs"}}})
+		f := writtenFault(model.LockRecord{Rulebooks: []model.LockRulebook{{Plugins: []model.LockPlugin{{Name: "docs"}}}}, Format: 2, Written: written})
 		got := finding(LockPath, 1, f.format, f.words...)
 		got.Mask(func(s string) string {
 			return strings.NewReplacer("zorbquux", "<name>", "Zorbquux", "<name>").Replace(s)

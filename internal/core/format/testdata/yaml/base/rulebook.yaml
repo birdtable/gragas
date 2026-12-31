@@ -1,7 +1,7 @@
 format: 3
 name: fixture-base
 version: 1.2.0
-kind: overlay
+kind: base
 licences:
   rules: CC-BY-4.0
   checker_code: Apache-2.0
@@ -10,17 +10,11 @@ language: en
 docs_url: https://example.com/fixture-base/
 explorer_url: https://example.org/fixture-base/explorer/
 docs_profile: markdown
-extends:
-  rulebook: fixture-parent
+base:
+  name: fixture-parent
   version: 0.9.0
   source: https://example.com/fixture-parent.git
-  content_hash: t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640
-imports:
-  - rulebook: fixture-other
-    version: 0.3.0
-    source: https://example.org/fixture-other.git
-    content_hash: t2:b77b6a5859c584ff1f1acf5fc4f59e3d19d9a213e8bcf5a944a130fb0b3fa6c2
-    parts: [ui]
+  fingerprint: t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640
 owners: [alex, sam]
 governance:
   contribution: proposals

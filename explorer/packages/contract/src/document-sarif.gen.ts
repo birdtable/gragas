@@ -1,7 +1,7 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v3/document-sarif.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
-import { Contract, Id, Path, Semver, Standing, Text, TextOrEmpty } from "./common.gen.js";
+import { Contract, Path, ProjectRule, Semver, Standing, Text, TextOrEmpty } from "./common.gen.js";
 
 export const SarifDocumentProperties = z.strictObject({
   contract: Contract.nullable().default(null),
@@ -14,7 +14,7 @@ export const SarifDocumentRunsToolDriverRulesShortDescription = z.strictObject({
 export type SarifDocumentRunsToolDriverRulesShortDescription = z.infer<typeof SarifDocumentRunsToolDriverRulesShortDescription>;
 
 export const SarifDocumentRunsToolDriverRules = z.strictObject({
-  id: Id,
+  id: ProjectRule,
   shortDescription: SarifDocumentRunsToolDriverRulesShortDescription.nullable().default(null),
 });
 export type SarifDocumentRunsToolDriverRules = z.infer<typeof SarifDocumentRunsToolDriverRules>;
@@ -73,7 +73,7 @@ export const SarifDocumentRunsResultsProperties = z.strictObject({
 export type SarifDocumentRunsResultsProperties = z.infer<typeof SarifDocumentRunsResultsProperties>;
 
 export const SarifDocumentRunsResults = z.strictObject({
-  ruleId: Id,
+  ruleId: ProjectRule,
   level: SarifDocumentRunsResultsLevel.default("error"),
   message: SarifDocumentRunsResultsMessage,
   locations: z.array(SarifDocumentRunsResultsLocations).default([]),

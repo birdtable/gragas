@@ -15,6 +15,13 @@ import (
 // to follow, named by where it is fetched from, its version and the hash its
 // tree must have, and the parts in play.
 type ProjectInit struct {
+	// Books are what the command answers for the rulebooks of the pin, nil for
+	// nothing.
+	Books *BookAnswers
+	// answered is the pin with those answers, and bookRows what the plan says of
+	// the settings two rulebooks set two ways.
+	answered *model.Pin
+	bookRows []string
 	// NamesFile is the names list what init says of a withdrawn list is held
 	// to, "" for none.
 	NamesFile string
@@ -31,6 +38,9 @@ type ProjectInit struct {
 	Source string
 	// Version and ContentHash name the release, as a pin does.
 	Version, ContentHash string
+	// More are the rulebooks the project follows beside that one, in the pin's
+	// order.
+	More []FurtherRulebook
 	// Parts, Kinds and Others are the tags the pin declares: the slugs of its
 	// parts and of its kinds, and its tags of other dimensions as written.
 	Parts, Kinds, Others []string
@@ -67,7 +77,10 @@ type ProjectInit struct {
 	replaced *model.Pin
 	// replacedWhy is why no project is set up on the release of replaced, as
 	// holdsSource says it.
-	replacedWhy string
+	replacedWhy []string
+	// bookMoves says each rulebook of a kept pin of several whose version is not
+	// the one the history last records for it (movedBooks).
+	bookMoves []string
 	// pinWas is the bytes of the pin that is there, nil when there is none.
 	pinWas []byte
 	// moved is the pin of a set up project whose parts this form moves, nil
@@ -76,6 +89,8 @@ type ProjectInit struct {
 	// lockCommit is the commit the project's lock names this form's release at,
 	// "" where it holds another release or names none.
 	lockCommit string
+	// wasLock is that lock, which says the same of each rulebook of several.
+	wasLock model.LockRecord
 	// gone are the tools the parts moved from had and the new ones have not.
 	gone []string
 	// say hides what the names list holds in the drawn form of a line that cuts
@@ -92,7 +107,7 @@ type ProjectInit struct {
 	// keeps is the pin that stays, where kept says one does.
 	keeps model.Pin
 	// code is what the publishers of the release's checks come to.
-	code codeYes
+	code codeYeses
 	// unread is why AtItsHash could not read the release, nil when it could.
 	unread error
 	// list is what the plan read of the withdrawn list.
@@ -135,7 +150,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	}
 	f.Engine = engine
 	var targets []model.Target
-	var code codeYes
+	var code codeYeses
 	var brings *pluginsYes
 	var ch *Change
 	var notes []string
@@ -165,16 +180,14 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 			return model.Plan{}, err
 		}
 		f.say, f.line = say, l.Line
-		f, err := f.overPin(ctx, p, root)
+		f, got, err := f.readOver(ctx, p, root, l.Command, say)
 		if err != nil {
-			return model.Plan{}, f.refusedPlan(err, l.Command, say)
-		}
-		f, got, err := f.reading(ctx, p)
-		if err != nil {
-			return model.Plan{}, f.refusedPlan(err, l.Command, say)
-		}
-		if f, err = f.listedAnswers(ctx, p, root, got); err != nil {
 			return model.Plan{}, err
+		}
+		pinned := project.Loaded{Root: root, Pin: f.pin(), PinPath: projectPinPath}
+		day := p.Clock.Now().UTC().Format(time.DateOnly)
+		if f, pinned.Pin, err = f.answeredOverBook(ctx, p, pinned, answeredOver{day, got.book, say, len(f.pinWas) == 0}); err != nil {
+			return model.Plan{}, f.refusedPlan(MaskRefusal(p.Owned, f.NamesFile, err), l.Command, say)
 		}
 		if f.row, f.rowLines, err = gragasRow(f.Engine, f.Checksums, heldLock(p.Tree, root).Gragas); err != nil {
 			return model.Plan{}, err
@@ -203,7 +216,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
 	record := func(y model.Yes) (model.Target, error) {
-		return format.ProjectRecord(p.Tree, p.Schema, root, "", format.Entry{Kind: "init", Entity: "release:" + f.Rulebook + "@" + f.Version}, code.entries()...)(y)
+		return initRecord(p, root, f, code, y)
 	}
 	ch = NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run,
@@ -219,11 +232,54 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	return ch, nil
 }
 
+// readOver is f read over the folder's pin and the release it names. A refusal
+// of either is said as the plan's.
+func (f ProjectInit) readOver(ctx context.Context, p port.Ports, root model.Root, command string, say func(string) string) (ProjectInit, pinnedRelease, error) {
+	f, err := f.overPin(ctx, p, root)
+	if err != nil {
+		return f, pinnedRelease{}, f.refusedPlan(err, command, say)
+	}
+	f, got, err := f.reading(ctx, p)
+	if err != nil {
+		return f, got, f.refusedPlan(err, command, say)
+	}
+	f, err = f.listedAnswers(ctx, p, root, got)
+	return f, got, err
+}
+
+// answeredOverBook is the pin with what the run answers of its rulebooks, held
+// against each other over the book.
+func (f ProjectInit) answeredOverBook(ctx context.Context, p port.Ports, pinned project.Loaded, over answeredOver) (ProjectInit, model.Pin, error) {
+	var err error
+	f.answered = nil
+	if pinned.Pin, f.bookRows, err = answeredPin(ctx, p, pinned, over, f.Books); err != nil {
+		return f, pinned.Pin, err
+	}
+	if f.Books.given() {
+		f.answered = &pinned.Pin
+	}
+	_, _, _, err = booksAgree(ctx, p, pinned, over.day, over.book)
+	return f, pinned.Pin, err
+}
+
+func initRecord(p port.Ports, root model.Root, f ProjectInit, code codeYeses, y model.Yes) (model.Target, error) {
+	var more []format.Entry
+	for _, m := range f.More {
+		more = append(more, format.Entry{Kind: "init", Entity: "release:" + m.Rulebook + "@" + m.Version})
+	}
+	return format.ProjectRecord(p.Tree, p.Schema, root, "", format.Entry{Kind: "init", Entity: "release:" + f.Rulebook + "@" + f.Version}, append(more, code.entries()...)...)(y)
+}
+
 // listedAnswers is f with what the source's list and the release answer.
 func (f ProjectInit) listedAnswers(ctx context.Context, p port.Ports, root model.Root, got pinnedRelease) (ProjectInit, error) {
-	f, err := f.readingList(ctx, p, root, got.book.Identity.Kind)
-	if err != nil {
-		return f, err
+	for i, v := range f.each() {
+		// each source's list is read over what the reads before it keep
+		v.list = f.list
+		v, err := v.readingList(ctx, p, root, releasesOf(got)[i].book.Identity.Kind)
+		if err != nil {
+			return f, err
+		}
+		f.list = v.list
 	}
 	return f.answering(p, root, got)
 }

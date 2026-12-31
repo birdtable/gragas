@@ -275,7 +275,11 @@ func openRules(open []model.StatusOpen) []model.Block {
 func leftOutRules(left []model.LeftOutRule) []model.Block {
 	rows := [][]string{}
 	for _, r := range left {
-		rows = append(rows, []string{string(r.Rule), r.Path})
+		where := r.Path
+		if r.Note != "" {
+			where += " (" + r.Note + ")"
+		}
+		rows = append(rows, []string{string(r.Rule), where})
 	}
 	return pairs("left out with no end", "path", rows)
 }

@@ -103,10 +103,10 @@ func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingEl
 	if err != nil {
 		t.Fatalf("the lock written does not read: %v", err)
 	}
-	if lock.Version != "0.9.0" || lock.Release != "fixture-parent" || !slices.ContainsFunc(lock.Files, func(f model.LockFile) bool {
+	if lock.First().Version != "0.9.0" || lock.First().Release != "fixture-parent" || !slices.ContainsFunc(lock.First().Files, func(f model.LockFile) bool {
 		return f.Path == format.RulebookFile && f.Digest == digest.Prefix+digest.Hex([]byte(releaseJSON(followed(t))))
 	}) {
-		t.Errorf("the lock names %s %s and files %+v", lock.Release, lock.Version, lock.Files)
+		t.Errorf("the lock names %s %s and files %+v", lock.First().Release, lock.First().Version, lock.First().Files)
 	}
 	if strings.Contains(lockText, "accepted") {
 		t.Errorf("the lock holds a yes:\n%s", lockText)
@@ -313,16 +313,16 @@ func TestTheLockHoldsTheDigestsOfTheBundleAndEachPluginsWasmAndTheTagsCommit(t *
 	if err != nil {
 		t.Fatalf("the lock written does not read: %v", err)
 	}
-	if !slices.ContainsFunc(lock.Files, func(f model.LockFile) bool {
+	if !slices.ContainsFunc(lock.First().Files, func(f model.LockFile) bool {
 		return f.Path == format.RulebookFile && f.Digest == digest.Prefix+digest.Hex([]byte(tree[format.RulebookFile]))
 	}) {
-		t.Errorf("files = %+v; want the bundle's digest among them", lock.Files)
+		t.Errorf("files = %+v; want the bundle's digest among them", lock.First().Files)
 	}
-	if lock.Commit != commit {
-		t.Errorf("release commit = %q; want the tag's %s", lock.Commit, commit)
+	if lock.First().Commit != commit {
+		t.Errorf("release commit = %q; want the tag's %s", lock.First().Commit, commit)
 	}
 	held := map[string]string{}
-	for _, d := range lock.Files {
+	for _, d := range lock.First().Files {
 		held[d.Path] = d.Digest
 	}
 	if len(held) != len(tree) {
@@ -398,11 +398,11 @@ func TestProjectInitPinsTheFingerprintOfAVersionsFolderItComputes(t *testing.T) 
 	if err != nil {
 		t.Fatalf("the lock does not read: %v", err)
 	}
-	if lock.Commit != "" {
-		t.Errorf("the lock of a folder names the commit %q; want none", lock.Commit)
+	if lock.First().Commit != "" {
+		t.Errorf("the lock of a folder names the commit %q; want none", lock.First().Commit)
 	}
-	if lock.Fingerprint != hash {
-		t.Errorf("the lock holds %q, want the computed %q", lock.Fingerprint, hash)
+	if lock.First().Fingerprint != hash {
+		t.Errorf("the lock holds %q, want the computed %q", lock.First().Fingerprint, hash)
 	}
 }
 
@@ -418,5 +418,22 @@ func TestProjectInitRefusesAVersionsFolderAtAnotherHash(t *testing.T) {
 	}
 	if got := filesOf(t, w, root); len(got) != 0 {
 		t.Errorf("a refused folder left %v", got)
+	}
+}
+
+// TestAFirstInitRefusesAPackagesWiderTags. Risk: a first init plans and builds
+// a package by a tag that the pin it writes does not have, and check is not
+// ready at once.
+func TestAFirstInitRefusesAPackagesWiderTags(t *testing.T) {
+	t.Parallel()
+	w, root, f := projectInitWorld(t, followed(t))
+	w.Seed(string(root), map[string]string{"apps/b/.gragas/pin.json": `{"format":1,"tags":["part:base","part:std"]}` + "\n"})
+	f.Files.Manifest = ".gragas/manifest.json"
+	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+	if out.Word == model.Done || out.Cause == nil || !strings.Contains(out.Cause.Error(), "apps/b/.gragas/pin.json: has the tag part:std, which .gragas/pin.json does not") {
+		t.Errorf("init ended %s: %v", out.Word, out.Cause)
+	}
+	if got := filesOf(t, w, root); !slices.Equal(got, []string{"apps/b/.gragas/pin.json"}) {
+		t.Errorf("the project holds %q, want the package's pin alone", got)
 	}
 }

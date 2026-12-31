@@ -79,7 +79,7 @@ func Plan(jobs []Job, grid []model.Cell, force bool) Planned {
 func fresh(byKey map[model.CellKey]model.Cell, j Job, c Case) (model.Cell, bool) {
 	key := model.CellKey{Binding: BindingText(c.Binding.Ref(c.Rule)), ToolVersion: j.Version}
 	cell, ok := byKey[key]
-	if !ok || cell.Inputs == "" || cell.Inputs != Inputs(j, c) {
+	if !ok || cell.Inputs == "" || cell.Inputs != Inputs(j, c) && cell.Inputs != AtBaseInputs(j, c) {
 		return model.Cell{}, false
 	}
 	switch cell.Result {

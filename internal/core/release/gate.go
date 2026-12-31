@@ -117,7 +117,6 @@ func Gate(in GateIn) []model.GateFinding {
 	out = append(out, diverged(in.HistoryFile, now, since)...)
 	out = append(out, unaccounted(in, now, since)...)
 	out = append(out, withdrawnHeld(in, now)...)
-	out = append(out, pins(in, since)...)
 	out = append(out, governance(in, now, since)...)
 	out = append(out, trials(in, now, since)...)
 	for _, f := range in.Link {
@@ -342,84 +341,6 @@ func entriesSince(in GateIn, now Chain) []HistoryEntry {
 		}
 	}
 	return out
-}
-
-// pin is one pin as the gate compares it: a parent or an import, by the
-// rulebook it names. Its text is compared as it is, and said only when hidden
-// is false: a pin with an address that is not shown (model.SecretFault) still
-// counts as changed when that part alone changed.
-type pin struct {
-	entity, text string
-	hidden       bool
-}
-
-// shown is the pin's entity as a finding says it: its role alone when the name
-// is an address that is not shown.
-func (p pin) shown() string {
-	role, name, _ := strings.Cut(p.entity, ":")
-	if model.SecretFault(name) != "" {
-		return role
-	}
-	return p.entity
-}
-
-// pinsOf are the pins of an identity, by entity: parent:<rulebook> and
-// import:<rulebook>.
-func pinsOf(id model.RulebookIdentity) map[string]pin {
-	out := map[string]pin{}
-	put := func(role, rulebook, source, text string) {
-		hidden := model.SecretFault(rulebook) != "" || model.SecretFault(source) != ""
-		out[role+rulebook] = pin{entity: role + rulebook, text: text, hidden: hidden}
-	}
-	if e := id.Extends; e != nil {
-		put("parent:", e.Rulebook, e.Source, fmt.Sprintf("%s %s from %q, hash %q", e.Rulebook, e.Version, e.Source, e.ContentHash))
-	}
-	for _, i := range id.Imports {
-		put("import:", i.Rulebook, i.Source, fmt.Sprintf("%s %s from %q, hash %q, parts %s", i.Rulebook, i.Version, i.Source, i.ContentHash, strings.Join(i.Parts, ",")))
-	}
-	return out
-}
-
-// pins lists each parent or import pin that changed, came or went since the
-// merge base with no upgrade entry of its own. A rulebook the branch made
-// takes its pins with its init entries. The upstream pins are bindings,
-// which the lifecycle check holds.
-func pins(in GateIn, since []HistoryEntry) []model.GateFinding {
-	before, after := pinsOf(in.Base.Identity), pinsOf(in.Book.Identity)
-	var changed []pin
-	for k, v := range after {
-		if before[k] != v {
-			changed = append(changed, v)
-		}
-	}
-	for k := range before {
-		if _, ok := after[k]; !ok {
-			changed = append(changed, pin{entity: k})
-		}
-	}
-	slices.SortFunc(changed, func(a, b pin) int { return cmp.Compare(a.entity, b.entity) })
-	var out []model.GateFinding
-	for _, p := range changed {
-		if recordsPin(since, p.entity, in.NoBase) {
-			continue
-		}
-		was := before[p.entity]
-		said := fmt.Sprintf("the pin %s is %s since the merge base (it was %s), with no upgrade entry", p.entity, orNone(p.text), orNone(was.text))
-		if p.hidden || was.hidden {
-			said = "the pin " + p.shown() + " changed since the merge base, with no upgrade entry; its address holds what only a secret would, so it is not shown"
-		}
-		out = append(out, gateFinding(model.GatePin, "rulebook.json", 0, p.shown(), said,
-			"put the pin back: no command moves a rulebook's own pins yet"))
-	}
-	return out
-}
-
-// recordsPin says an entry since the merge base records the pin: its
-// upgrade entry, or for a rulebook the branch made, an init entry.
-func recordsPin(since []HistoryEntry, entity string, noBase bool) bool {
-	return slices.ContainsFunc(since, func(e HistoryEntry) bool {
-		return (e.Kind == "upgrade" && e.Entity == entity) || (noBase && e.Kind == "init")
-	})
 }
 
 // GovernanceEntity begins the entity of the history entry that records a

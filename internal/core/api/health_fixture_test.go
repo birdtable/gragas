@@ -51,7 +51,7 @@ func healthShown(version string, h release.Health) string {
 	var out strings.Builder
 	fmt.Fprintf(&out, "health of the fixture at %s\n", version)
 	for _, s := range h.Sets {
-		fmt.Fprintf(&out, "set %s resolved=%t no-rules=%t\n", s.Label, s.Resolved, s.NoRules)
+		fmt.Fprintf(&out, "set %s no-rules=%t\n", s.Label, s.NoRules)
 		for _, n := range s.Numbers {
 			switch {
 			case n.Value == nil:

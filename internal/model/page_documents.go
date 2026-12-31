@@ -16,10 +16,12 @@ type PageDocuments struct {
 // PageRelease is one release of changelog.json. Date and Bump are empty where
 // the file states none.
 type PageRelease struct {
-	Version string      `json:"version"`
-	Date    string      `json:"date"`
-	Bump    string      `json:"bump"`
-	Entries []PageEntry `json:"entries"`
+	// Rulebook is whose it is, on a page of several rulebooks alone.
+	Rulebook string      `json:"rulebook,omitempty"`
+	Version  string      `json:"version"`
+	Date     string      `json:"date"`
+	Bump     string      `json:"bump"`
+	Entries  []PageEntry `json:"entries"`
 }
 
 // PageEntry is one change of a release.
@@ -35,9 +37,11 @@ type PageEntry struct {
 // PageHealth is one number of health.json: its value, or the reason it has
 // none.
 type PageHealth struct {
-	Name   string   `json:"name"`
-	Value  *float64 `json:"value"`
-	Reason string   `json:"reason"`
+	// Rulebook is whose it is, on a page of several rulebooks alone.
+	Rulebook string   `json:"rulebook,omitempty"`
+	Name     string   `json:"name"`
+	Value    *float64 `json:"value"`
+	Reason   string   `json:"reason"`
 }
 
 // PageCell is one cell of proof.json.
@@ -49,8 +53,10 @@ type PageCell struct {
 // PageRuleMap is one file of rulemap/: the rulebook it maps toward, which a
 // bundle's rule map names as its rulebook, and the rows.
 type PageRuleMap struct {
-	Toward string       `json:"toward"`
-	Rows   []PageMapRow `json:"rows"`
+	// Rulebook is whose it is, on a page of several rulebooks alone.
+	Rulebook string       `json:"rulebook,omitempty"`
+	Toward   string       `json:"toward"`
+	Rows     []PageMapRow `json:"rows"`
 }
 
 // PageMapRow is one row of a rule map. Left or Arrived is empty where the row
@@ -73,4 +79,24 @@ type PageSourceFile struct {
 	Path string `json:"path"`
 	Size int    `json:"size"`
 	Hash string `json:"hash"`
+}
+
+// PageSeveral is what a page of several rulebooks says of them: their
+// releases, in the pin's order, and each rule's rulebooks, a shared rule once
+// for each.
+type PageSeveral struct {
+	Releases []PageBookRelease
+	Rules    []PageRuleBook
+}
+
+// PageBookRelease is the release of one rulebook of a pin of several.
+type PageBookRelease struct {
+	Rulebook string `json:"rulebook"`
+	Version  string `json:"version"`
+}
+
+// PageRuleBook is one rulebook that has the rule ID.
+type PageRuleBook struct {
+	ID       string
+	Rulebook string
 }

@@ -40,7 +40,7 @@ func anewProject(t *testing.T, pin string, more map[string]string) (j *journalPr
 	lock = j.file(agentLockPath)
 	older := lock
 	for _, r := range [][2]string{
-		{`"format":4`, `"format":3`},
+		{`"format":5`, `"format":3`},
 		{`"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},`, ""},
 	} {
 		if strings.Count(older, r[0]) != 1 {
@@ -376,5 +376,40 @@ func TestTheWayOutCountsNoPluginAsApproved(t *testing.T) {
 	}
 	if now := folderFiles(t, j); !maps.Equal(now, was) {
 		t.Errorf("the folder holds\n%v\nwant what it held\n%v", now, was)
+	}
+}
+
+// TestALockOfTheFormBeforeIsSetUpAnew: over a lock of format 4 check ends not
+// ready naming the lock's form and the way out, and that way works where it
+// stands: with the lock taken away, init makes it from the release the pin
+// names, the same bytes as before.
+//
+// Risk: a person told to run a command that refuses over what the lock left.
+// Planted failure: init refusing a project whose lock is taken away.
+func TestALockOfTheFormBeforeIsSetUpAnew(t *testing.T) {
+	t.Parallel()
+	line := applyLine(t, unlockedInit(t, nil))
+	made := unlockedInit(t, nil, line...)
+	if code := made.run(); code != exit.Done {
+		t.Fatalf("the lock is not made: exit %d\n%s", code, made.told())
+	}
+	pin, lock := made.file(pinPath), made.file(agentLockPath)
+	older := strings.Replace(lock, `"format":5`, `"format":4`, 1)
+
+	j := unlockedInit(t, nil)
+	j.p.Args = []string{"check"}
+	j.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: pin, agentLockPath: older})
+	code := j.run()
+	if said := j.told() + sayOf(j); code != exit.NotReady || !strings.Contains(said, "the lock is of format 4") || !strings.Contains(said, "take .gragas/lock.json away and run gragas init") || !strings.Contains(inOneLine(said), "run gragas init --agents") {
+		t.Errorf("check: exit %d, want not ready naming the form and the way out\n%s", code, said)
+	}
+
+	anew := unlockedInit(t, nil, line...)
+	anew.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: pin})
+	if code := anew.run(); code != exit.Done {
+		t.Fatalf("init with the lock taken away: exit %d\n%s", code, anew.told()+sayOf(anew))
+	}
+	if got := anew.file(agentLockPath); got != lock || anew.file(pinPath) != pin {
+		t.Errorf("init made the lock %s, want %s", got, lock)
 	}
 }

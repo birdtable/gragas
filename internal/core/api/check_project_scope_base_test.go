@@ -458,3 +458,61 @@ func TestARuleNotTakenIsInNoCountOfTheHolds(t *testing.T) {
 		})
 	}
 }
+
+// TestAPackagePinsTagsAreHeldToTheMergeBase: a must rule lost by a package's
+// tag, or by a pin that went with its tags, is a finding, as with a manifest;
+// a manifest that became a pin with the same tags is none.
+// Risk: a change takes a tag out of a package's pin, or the pin out, and the
+// check goes green.
+func TestAPackagePinsTagsAreHeldToTheMergeBase(t *testing.T) {
+	t.Parallel()
+	const own, below = "pkg/.gragas/pin.json", "pkg/sub/.gragas/pin.json"
+	const goOnly = `{"format":1,"tags":["part:go"]}` + "\n"
+	const both = `{"format":1,"tags":["part:go","part:ts"]}` + "\n"
+	narrow := jsonLine("format: 1\nparts: [go]\n")
+	sub := func(m map[string]string) map[string]string {
+		m["pkg/sub/a.go"] = "package sub\n"
+		return m
+	}
+	for name, c := range map[string]struct {
+		scopeCase
+		in    []string
+		notes string
+	}{
+		"a tag gone":                 {scopeCase{was: map[string]string{own: both}, now: map[string]string{own: goOnly}}, []string{"pkg"}, ""},
+		"tags where there were none": {scopeCase{now: map[string]string{own: goOnly}}, []string{"pkg"}, ""},
+		"a manifest that became a pin with its tags": {scopeCase{was: map[string]string{scopeManifest: narrow},
+			now: map[string]string{own: goOnly}}, nil, ""},
+		"a manifest that became a pin with fewer": {scopeCase{was: map[string]string{scopeManifest: jsonLine("format: 1\nparts: [go, ts]\n")},
+			now: map[string]string{own: goOnly}}, []string{"pkg"}, ""},
+		"a pin that became a manifest with fewer": {scopeCase{was: map[string]string{own: both},
+			now: map[string]string{scopeManifest: narrow}}, []string{"pkg"}, ""},
+		"a pin that went with its tags": {scopeCase{was: sub(map[string]string{own: goOnly, below: both}),
+			now: sub(map[string]string{own: goOnly})}, []string{"pkg/sub"}, ""},
+		"a new package": {scopeCase{was: map[string]string{"pkg/a.go": ""}, now: map[string]string{own: goOnly}},
+			nil, "pkg: a package whose folder is new since the merge base: its pin leaves out part:ts, so 1 must rule "},
+		"a pin not read at the base": {scopeCase{was: map[string]string{own: `{"format":1,"tags":["part:go"],"x":1}` + "\n"},
+			now: map[string]string{own: goOnly}}, nil, scopeUnread},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := c.checked(t)
+			var in []string
+			for _, f := range lost(got) {
+				in = append(in, f.Entity)
+			}
+			if !slices.Equal(in, c.in) {
+				t.Errorf("findings of %q, want %q: %+v", in, c.in, got.Findings)
+			}
+			var rows []string
+			for _, m := range messages(got) {
+				if strings.Contains(m, "got fewer") || strings.Contains(m, "folder is new since") {
+					rows = append(rows, m)
+				}
+			}
+			if c.notes == "" && len(rows) != 0 || c.notes != "" && (len(rows) != 1 || !strings.HasPrefix(rows[0], c.notes)) {
+				t.Errorf("rows = %q, want one that starts %q", rows, c.notes)
+			}
+		})
+	}
+}

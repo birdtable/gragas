@@ -43,6 +43,10 @@ type BookReport struct {
 	say proof.Say
 	// replaced are the rules of the rulebook a project's own rules take out.
 	replaced []replacedRule
+	// settledBooks are the settings a project's rulebooks set two ways, with
+	// what holds of each, and staleLines the pin's lines that answer no more.
+	settledBooks []bookSettled
+	staleLines   []staleLine
 	// Findings are the problems, each entity "file:line" (or the file when
 	// no line is known).
 	Findings []model.Finding
@@ -102,11 +106,13 @@ func LoadBook(ctx context.Context, p port.Ports, root model.Root) (BookReport, e
 // pattern that does not compile, or a file another account owns or can write,
 // ends ErrNotReady, since the check cannot say what it would have found.
 func LoadBookNamed(ctx context.Context, p port.Ports, root model.Root, namesFile string) (BookReport, error) {
-	return loadBookComposed(ctx, p, root, namesFile, nil)
+	r, err := bookAsRead(ctx, p, root, namesFile)
+	r.say = SayBeforeCut(p.Owned, namesFile)
+	return r, err
 }
 
-// bookAsRead is loadBookComposed's reading.
-func bookAsRead(ctx context.Context, p port.Ports, root model.Root, namesFile string, compose func(model.Book) (format.Composed, error)) (BookReport, error) {
+// bookAsRead is LoadBookNamed's reading.
+func bookAsRead(ctx context.Context, p port.Ports, root model.Root, namesFile string) (BookReport, error) {
 	names, notice, err := readBookNames(p.Owned, namesFile)
 	if err != nil {
 		return BookReport{}, err
@@ -115,19 +121,7 @@ func bookAsRead(ctx context.Context, p port.Ports, root model.Root, namesFile st
 	if err != nil {
 		return BookReport{}, maskErr(names, err)
 	}
-	return loadTableBook(ctx, p, root, at.dir, heldNames{names, notice}, compose)
-}
-
-// note adds each of notices to the report, with its fix in its words.
-func (r *BookReport) note(notices []format.Finding) {
-	for _, n := range notices {
-		msg := n.Msg
-		if n.Fix != "" {
-			msg += " (fix: " + n.Fix + ")"
-		}
-		file, line := placeOf(n)
-		r.Notices = append(r.Notices, model.Notice{Entity: entityOf(n), Msg: msg, File: file, Line: line})
-	}
+	return loadTableBook(ctx, p, root, at.dir, heldNames{names, notice})
 }
 
 // placeOf is the file and line f is about, from its fields: "" and 0 for the
@@ -148,18 +142,11 @@ func entityOf(f format.Finding) string {
 
 // checkerCode is what link reads of the rulebook's checker code: the listing
 // of checkers/ below the rulebook's folder dir, every file in every scope,
-// since a tool loads an untracked file as readily as a tracked one; and the
-// checker code of the parent and the imports handed in. A rulebook with no
-// checkers/ folder has none. written is each checker.yaml of an artifact's
+// since a tool loads an untracked file as readily as a tracked one. A rulebook
+// with no checkers/ folder has none. written is each checker.yaml of an artifact's
 // folder, for the names list: it declares nothing. Nothing is loaded or run.
-func checkerCode(p port.Ports, root model.Root, dir string, b model.Book, composed format.Composed) (in link.CheckerCode, written []model.File, err error) {
+func checkerCode(p port.Ports, root model.Root, dir string, b model.Book) (in link.CheckerCode, written []model.File, err error) {
 	in = link.CheckerCode{Book: b}
-	if composed.Parent != nil {
-		in.Parent = &link.Imported{Rulebook: composed.Parent.Rulebook, Code: composed.Parent.CheckerCode}
-	}
-	for _, f := range composed.Imports {
-		in.Imports = append(in.Imports, link.Imported{Rulebook: f.Rulebook, Code: f.CheckerCode})
-	}
 	if dir == "" {
 		rows, err := checkerRowNames(p.Tree, root)
 		if err != nil {

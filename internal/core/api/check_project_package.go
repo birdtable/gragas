@@ -32,7 +32,7 @@ func packageChecks(ctx context.Context, tree port.Tree, l project.Loaded, lockFi
 		return nil, nil
 	}
 	why := errNotTheLocks
-	if l.Sum.Fingerprint != "" && l.Sum.Fingerprint == l.Records.Lock.Fingerprint {
+	if l.Sum.Fingerprint != "" && l.Sum.Fingerprint == l.Records.Lock.First().Fingerprint {
 		why = installedPackage{tree: tree, root: l.Root, at: own.Package}.differs(ctx, l.Sum.Files)
 	}
 	if err := ctx.Err(); err != nil {

@@ -9,16 +9,13 @@ package coreapi
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"path"
 	"slices"
 
-	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -34,6 +31,9 @@ type placedCheck struct {
 	ask    ProjectAsk
 	from   toPlace
 	out    model.ProjectCheck
+	// said are the rows of the rules that wait that check says: the lock's, and
+	// of several rulebooks today's once they are worked out
+	said *[]model.LockWait
 	// rootLock is the lock of the repository's root, read the first time above
 	// meets a config there
 	rootLock *model.LockRecord
@@ -45,12 +45,17 @@ type placedCheck struct {
 	unheld map[string]bool
 	// book is that release's identity, whose tested set a value is ranked at
 	book model.RulebookIdentity
+	// release is the release as read, before any line of the pin settles it
+	release model.Book
 	// names is the list a listed name is masked by
 	names *format.Names
 	// sources are the tools check reads configs of, rows and plugins.
 	sources []audit.Source
 	// units are the project's packages, each with what it declares.
 	units []unit
+	// declared are units before the pin's take, for a merge base that had
+	// another.
+	declared []unit
 	// modules reads the project's module, for a place filled as imports.
 	modules func(string) (string, error)
 	// in is what the placed files are built from.
@@ -147,6 +152,7 @@ func (c *placedCheck) beforeRecord(ctx context.Context, p port.Ports, repo fs.FS
 	}
 	if err == nil {
 		// the files are built with the project's own rules, as every build is
+		c.release = read.book
 		joined := *read
 		joined.book, err = withOwnRules(ctx, p, l, ask, read.book)
 		read = &joined
@@ -162,10 +168,11 @@ func (c *placedCheck) beforeRecord(ctx context.Context, p port.Ports, repo fs.FS
 			c.unheld, pinned = toolsWithPlaces(read.book), nil
 		}
 		c.in = projectBooked{release: read.held, book: read.book, units: c.units, pinned: pinned, held: rec.Tools,
-			leftOut: pinLeftOut(read.book, c.l.Folder, c.l.Pin.Take, c.l.Pin.Skips, dateOf(c.ask.Today)),
+			leftOut: pinLeftOut(read.book, c.l.Folder, project.TakeOf(c.l.Pin, read.book.Rules), c.l.Pin.Skips, dateOf(c.ask.Today)),
 			levels:  c.l.Levels(), day: dateOf(c.ask.Today), waits: refilled(rec.Waits, read.book, pinned),
+			parted:   partedBy(read.book, c.l.Folder, project.TakeOf(c.l.Pin, read.book.Rules), c.l.Pin.Skips, dateOf(c.ask.Today)),
 			checkers: checkerSiteOf(l, *read, nil)}
-		c.in.changes, err = changesOf(l.PinPath, l.Pin, read.book.Rules, c.in.day)
+		c.in.changes, err = changesOf(l.PinPath, l.Pin, read.book, c.in.day)
 	}
 	if err != nil {
 		c.notHeldToRelease(err, kept, "the placed files were not held to release "+l.Pin.Version+": "+err.Error())
@@ -218,80 +225,10 @@ func (c *placedCheck) eachTool(ctx context.Context, repo fs.FS) (looked bool, ha
 	return looked, halt
 }
 
-// tool holds the files placed for tool to what the release and the project's
-// own settings make of them now. Each tool is built alone, so what one tool's
-// plugin refuses hides nothing of another's. It says whether all of the
-// project's own lines for tool were looked at.
-func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
-	one := toPlace{tested: c.from.tested}
-	if slices.Contains(c.from.builds, tool) {
-		one.builds = []string{tool}
+// saidOneConfig lists what a tool with one config for the whole repository
+// holds in every folder though a package's line parts it.
+func (c *placedCheck) saidOneConfig(built toPlace) {
+	if built.oneConfig != nil {
+		c.unchecked(built.oneConfig(c.say))
 	}
-	for _, f := range c.from.files {
-		if f.Tool == tool {
-			one.files = append(one.files, f)
-		}
-	}
-	own := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{again: presetLine, say: c.say})
-	// a link where a line's file would be must not cost the comparison
-	own.noLines = true
-	built, err := own.built(ctx, one, c.in)
-	if r, ok := errors.AsType[*apply.RefusedError](err); ok {
-		c.differs(path.Join(c.l.Folder, ".gragas", presetsDir, tool, c.from.owns[tool]), r.Reason, r.Hint)
-		return false, nil
-	}
-	if c.notServed(tool, err) {
-		return false, nil
-	}
-	if _, refused := errors.AsType[*release.Refused](err); refused {
-		// a release file changed since its list was held ends check refused,
-		// as it ends init and upgrade
-		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + err.Error())
-		pin := c.l.Pin
-		return false, &saidRefusal{err: err, word: model.Refused, observed: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
-			steps: []string{"ask the maintainer of " + pin.Rulebook + " to mend release " + pin.Version}}
-	}
-	if err != nil {
-		why, cause, way := err.Error(), err.Error(), ""
-		if r, ok := errors.AsType[*apply.NotReadyError](err); ok {
-			why, cause, way = withLine(r.Reason, r.Hint, c.say), r.Reason, r.Hint
-		}
-		if c.saidOf(tool, cause, way) {
-			return false, notHeld(err)
-		}
-		c.failedBy(tool, "the files placed for "+tool+" were not held to the project's own settings: "+why, err, nil)
-		if n, ok := errors.AsType[*nearerPackageError](err); ok {
-			c.nearerPackage(n)
-		}
-		return false, notHeld(err)
-	}
-	// the file at the root is one of the tool's placed files from here on
-	placed := built.all()
-	c.built[tool] = placed
-	if built.off[tool] {
-		c.off[tool] = true
-	}
-	c.lines[tool] = built.lines[tool]
-	c.ruled[tool] = built.ruled[tool]
-	c.unshown(tool)
-	c.runShown(tool, built.shown, built.undone[tool])
-	c.keepBare(tool, own, one, built.files)
-	for _, line := range built.lacking {
-		c.leftOut(line)
-	}
-	// keeps is whether the project keeps a file of its own for the tool: then
-	// compare is asked, equal bytes or not, since a line may be in no placed
-	// file, or one the plugin could not read.
-	configs, all := c.linterConfigs(tool, placed)
-	keeps := len(filesOf(configs)) > 0
-	for _, f := range placed {
-		c.bytes(f)
-		keeps = keeps || f.Own != ""
-	}
-	if !keeps {
-		c.sayNoConfig(tool, all)
-		return all, nil
-	}
-	compared, err := c.compare(ctx, tool, built.files, configs)
-	return all && compared, err
 }

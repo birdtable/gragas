@@ -71,7 +71,7 @@ func TestTheCopysRefusalSaysNoLogin(t *testing.T) {
 	for _, at := range []string{"someone:zq12pw@host.example", "https:/someone:zq12pw@host.example/r", "https:/someone@host.example/r", "dir/file.json"} {
 		shown := at == "dir/file.json"
 		unread := &fs.PathError{Op: "open", Path: at, Err: fs.ErrNotExist}
-		lock := &model.LockRecord{Files: []model.LockFile{{Path: at, Digest: "sha256:0"}}}
+		lock := &model.LockRecord{Rulebooks: []model.LockRulebook{{Files: []model.LockFile{{Path: at, Digest: "sha256:0"}}}}}
 		for name, read := range map[string]answering{"another digest": {tree, []byte("x"), nil}, "not read": {tree, nil, unread}} {
 			err := heldToLock(read, lock)("/copy", model.TreeSum{})
 			if err == nil || strings.Contains(err.Error(), "zq12pw") || strings.Contains(err.Error(), at) != shown {

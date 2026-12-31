@@ -8,6 +8,7 @@ import { fixtureDocuments, rowsOf } from "../../core/test/rows.ts";
 import {
   documentBlocks,
   type DataSource,
+  RowsDocument,
   unstampedProgram,
 } from "@gragas/core";
 import { page, userEvent } from "vitest/browser";
@@ -485,4 +486,49 @@ describe("the filter sheet at 390 pixels", () => {
       expect(heading()).toBe(titleOf("standing"));
     });
   }
+});
+
+describe("a rule of a later rulebook", () => {
+  const id = "second:go.server.1";
+  // the fixture's first Go rule, written as a later rulebook's is
+  const several = (): ReturnType<typeof rowsOf> =>
+    RowsDocument.parse(
+      JSON.parse(
+        JSON.stringify(rowsOf()).replaceAll('"go.errors.1"', `"${id}"`),
+      ),
+    );
+  const shownId = (): string | null =>
+    document.querySelector("[data-part='rule-id']")?.textContent ?? null;
+  const address = (): string => decodeURIComponent(window.location.hash);
+  const reload = (): void => {
+    const hash = window.location.hash;
+    unmount();
+    for (const b of blocks.splice(0)) b.remove();
+    open(hash, several());
+  };
+
+  test("its page opens from the list, and reload and back keep the addresses", async () => {
+    open("#/rules", several());
+    await seen(titleOf("rules"));
+    const link = (): HTMLAnchorElement | null =>
+      document.querySelector("tbody a[href*='server']");
+    await expect.poll(link).not.toBeNull();
+    link()?.click();
+    await expect.poll(shownId).toBe(id);
+    expect(address()).toBe(`#/rules/${id}`);
+    reload();
+    await expect.poll(shownId).toBe(id);
+    window.history.back();
+    await expect.poll(address).toBe("#/rules");
+  });
+
+  test("its relations address opens, before and after a reload", async () => {
+    const center = (): string | null =>
+      document.querySelector("[data-part='relations-center']")?.textContent ??
+      null;
+    open(`#/relations/rule/${encodeURIComponent(id)}`, several());
+    await expect.poll(center).toBe(`Around rule ${id}`);
+    reload();
+    await expect.poll(center).toBe(`Around rule ${id}`);
+  });
 });

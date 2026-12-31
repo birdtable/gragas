@@ -76,6 +76,9 @@ type ExplainedRule struct {
 	// Asked is the id or alias this rule was asked by, where several ids were
 	// asked in one call; "" otherwise. Display only.
 	Asked string `json:"asked,omitempty"`
+	// Rulebooks are the rulebooks of the pin that have the rule, in the pin's
+	// order, where the pin lists several; nil otherwise. Display only.
+	Rulebooks []string `json:"rulebooks,omitempty"`
 }
 
 // Explained is the answer to one explain: the rules that hold what was asked.

@@ -36,6 +36,11 @@
       "type": "string",
       "pattern": "^[a-z]+\\.[a-z0-9]+(-[a-z0-9]+)*\\.[1-9][0-9]*$"
     },
+    "projectRule": {
+      "description": "a rule as a project names it: its id, after <book>: for a rule of a later rulebook of the pin",
+      "type": "string",
+      "pattern": "^([^\\n]+:)?[a-z]+\\.[a-z0-9]+(-[a-z0-9]+)*\\.[1-9][0-9]*$"
+    },
     "slug": {
       "type": "string",
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"

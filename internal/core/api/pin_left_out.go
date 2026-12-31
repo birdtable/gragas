@@ -24,16 +24,23 @@ func pinLeftOut(book model.Book, folder string, take []model.Take, skips []model
 	}
 	out := []plugin.RuleLeftOut{}
 	for _, s := range project.LineSkips(take, skips, book.Rules) {
-		first := ""
-		if len(s.In) > 0 {
-			first = s.In[0]
-		}
-		if !held[model.RuleID(s.Rule)] || project.SkipMisses(s, model.RuleID(s.Rule), first, day) != "" {
+		// a folder that a lift touches is told apart by folder in the packages
+		// (partedBy), and so is a lifted line of the whole project
+		in := slices.DeleteFunc(slices.Clone(s.In), func(f string) bool { return project.LiftedIn(s, f) })
+		if len(s.Except) > 0 && len(in) == 0 {
 			continue
 		}
-		folders := make([]string, len(s.In))
-		for i, in := range s.In {
-			folders[i] = path.Join(folder, in)
+		first, whole := "", s
+		if len(in) > 0 {
+			first = in[0]
+		}
+		whole.Except = nil
+		if !held[model.RuleID(s.Rule)] || project.SkipMisses(whole, model.RuleID(s.Rule), first, day) != "" {
+			continue
+		}
+		folders := make([]string, len(in))
+		for i, f := range in {
+			folders[i] = path.Join(folder, f)
 		}
 		slices.Sort(folders)
 		out = append(out, plugin.RuleLeftOut{Rule: s.Rule, Folders: folders, Until: s.Until})

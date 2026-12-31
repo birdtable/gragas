@@ -98,31 +98,3 @@ func TestTheRunsGitHidesAListedNameBeforeItCuts(t *testing.T) {
 		})
 	}
 }
-
-// TestAParentsRefusalHidesAListedName: the refusal to fetch from a parent
-// pin's source, which names it cut to a length, hides a listed name first, on screen and
-// in --json.
-// Risk: a listed name is shown in part.
-func TestAParentsRefusalHidesAListedName(t *testing.T) {
-	t.Parallel()
-	pad := strings.Repeat("x", 72) + " "
-	cfg, _, _, _ := tablesProject(t)
-	cfg.NamesFile = filepath.Join(t.TempDir(), "names")
-	writeIn(t, filepath.Dir(cfg.NamesFile), "names", "zorb quux\n")
-	dir := t.TempDir()
-	writeIn(t, dir, "rulebook.json", `{"contract":3,"kind":"overlay","name":"house","version":"1.0.0","language":"en","licence_rules":"CC-BY-4.0",`+
-		`"contribution":"open","decision_required":false,"checker_second_reviewer":false,"trial_releases":1,"review_days":30,`+
-		`"rule_file_dimensions":[],"statement_words":0,"reasoning_words":0,`+
-		`"extends":[{"other_rulebook":"base","version":"1.0.0","source":"`+pad+`zorb quux","content_hash":"t2:0000000000000000000000000000000000000000000000000000000000000000"}]}`+"\n")
-	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}, {"add", "-A"}, {"commit", "-qm", "start"}, {"branch", "-f", "base"}} {
-		configtest.MustGit(t, dir, nil, args...)
-	}
-	for _, form := range [][]string{nil, {"--json"}} {
-		args := append([]string{"check"}, form...)
-		_, out, diag := ranApart(t.Context(), t, cfg, dir, runStores{plain: hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)}, args...)
-		said := strings.NewReplacer(`\u003c`, "<", `\u003e`, ">").Replace(out + diag)
-		if !strings.Contains(said, "parent not fetched: base 1.0.0") || !strings.Contains(said, "is none") || !strings.Contains(said, pad+"<name>") || strings.Contains(said, "zorb") {
-			t.Errorf("%v: got:\n%s", form, said)
-		}
-	}
-}

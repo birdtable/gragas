@@ -93,7 +93,7 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 func projectGrid(p port.Ports, l project.Loaded, got *pinnedRelease, dir string, contracts port.Schema) (grid model.ProofGrid, proofs bool, err error) {
 	proofs = true
 	if got != nil {
-		grid, proofs, err = releaseGrid(p.Tree, got.held, gridDecoder(p, contracts))
+		grid, proofs, err = gridOf(p.Tree, *got, gridDecoder(p, contracts))
 	} else {
 		read, refused := heldRulebook(p, l)
 		grid, err = proof.Read(read.Tree, l.Rulebook, dir, gridDecoder(p, contracts))
@@ -134,7 +134,7 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 		return none, fmt.Errorf("%w: %w", ErrNotReady, err)
 	}
 	in := project.StatusInput{
-		Unreleased: ask.Unreleased != "", Loaded: l, Book: rep.Book, Held: held, Engine: ask.Engine, NoProofs: !proofs, Day: skipDay(p, l),
+		Unreleased: ask.Unreleased != "", Loaded: l, Book: rep.Book, Held: held, Engine: ask.Engine, NoProofs: !proofs,
 		// status opens no plugin, which comparing a proof's age takes
 		Unaged: got == nil && slices.ContainsFunc(grid.Cells, hasResult),
 	}
@@ -142,20 +142,33 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 		in = withState(p, l, in, ask)
 	}
 	if l.Pin.Version != "" {
-		in = withdrawnFor(ctx, p, l, in, ask, names)
+		state := in.State
+		in = withdrawnFor(ctx, p, l, in, ask, machineList{&state, names})
+		if got != nil {
+			for i := 1; i < len(got.entries); i++ {
+				v := l.Of(i)
+				of := withdrawnFor(ctx, p, v, project.StatusInput{Unread: in.Unread, StatePath: in.StatePath, Present: in.Present}, ask, machineList{&state, names})
+				in.Further = append(in.Further, project.StatusRulebook{
+					Rulebook: v.Pin.Rulebook, Version: v.Pin.Version, Locked: v.Records.Lock.ReleaseVersion(), Archived: got.entries[i].book.Identity.Kind == model.KindArchived,
+					Withdrawn: of.Withdrawn, WithdrawnAsOf: of.WithdrawnAsOf, WithdrawnRows: of.WithdrawnRows,
+				})
+			}
+		}
 	}
 	asked := ProjectAsk{Files: ask.Files, Readers: ask.Readers, Tiers: ask.Tiers, OpenHistory: ask.OpenHistory, NamesFile: ask.NamesFile}
 	units, packages, err := readUnits(ctx, p, l, asked, rep.Book)
 	if err != nil {
 		return none, err
 	}
-	l.Packages, in.Loaded.Packages, in.Units = packages, packages, scopesOf(units)
+	l, in.Loaded, in.Units = l.WithPackages(packages), in.Loaded.WithPackages(packages), scopesOf(units)
+	in.Day = skipDay(p, l)
 	out := project.Status(in)
 	out.NotChecked = append(out.NotChecked, undecidedRows(rep.Book, units, l.PinPath)...)
 	out.NotChecked = append(out.NotChecked, placesSaid(rep.Book, l.Pin.Places, out.Groups)...)
-	out.NotChecked = append(out.NotChecked, unjudgedLines(unjudgedOthers(ctx, p, ask.Releases, rep.Book, loginsThen(names.Mask)))...)
-	next := releaseAtPin(ctx, p, l, ProjectAsk{Releases: ask.Releases, NamesFile: ask.NamesFile})
-	out.Warnings = append(out.Warnings, publisherWarnings(p.Tree, l, got, next, loginsThen(names.Mask))...)
+	for _, row := range uncomposedBases(rep.Book, loginsThen(names.Mask)) {
+		out.NotChecked = append(out.NotChecked, row.Msg)
+	}
+	out.Warnings = append(out.Warnings, eachPublisherWarnings(ctx, p, l, got, ProjectAsk{Releases: ask.Releases, NamesFile: ask.NamesFile}, loginsThen(names.Mask))...)
 	pkg, err := packageWarnings(ctx, p.Tree, l, ask.Files.Lock, names)
 	if err != nil {
 		return none, err
@@ -188,6 +201,13 @@ func withState(p port.Ports, l project.Loaded, in project.StatusInput, ask Statu
 	return in
 }
 
+// machineList is the state file's lists as status holds them, and the names
+// masked in what it says.
+type machineList struct {
+	state *model.ProjectState
+	names *format.Names
+}
+
 // withdrawnFor is in with what the withdrawn list says of the pinned release,
 // read as check reads it (readWithdrawn): a state file that could not be read,
 // or whose list could not be taken, leaves a row that says why and no list;
@@ -195,7 +215,8 @@ func withState(p port.Ports, l project.Loaded, in project.StatusInput, ask Statu
 // a limit. A file that is this machine's own, with the date known, is made to
 // hold the list read (WriteState, which leaves a file that says the same
 // untouched), so the state file is the one write status makes.
-func withdrawnFor(ctx context.Context, p port.Ports, l project.Loaded, in project.StatusInput, ask StatusAsk, names *format.Names) project.StatusInput {
+func withdrawnFor(ctx context.Context, p port.Ports, l project.Loaded, in project.StatusInput, ask StatusAsk, machine machineList) project.StatusInput {
+	state, names := machine.state, machine.names
 	notChecked := func(why string) string { return project.NotCheckedWithdrawn + ": " + why }
 	if in.Unread != nil {
 		in.WithdrawnRows = []string{notChecked(in.Unread.Error())}
@@ -205,7 +226,7 @@ func withdrawnFor(ctx context.Context, p port.Ports, l project.Loaded, in projec
 		in.WithdrawnRows = []string{notChecked("no state file is named")}
 		return in
 	}
-	s := stateAt{file: in.StatePath, held: in.State, present: in.Present, today: p.Clock.Now().UTC().Format(time.DateOnly), names: names}
+	s := &stateAt{file: in.StatePath, held: *state, present: in.Present, today: p.Clock.Now().UTC().Format(time.DateOnly), names: names}
 	if in.Present {
 		tracked, err := trackedAt(ctx, l.Root, s.file, ask.OpenHistory)
 		s.notOwn = notOwn(s.file, tracked, err)
@@ -225,6 +246,7 @@ func withdrawnFor(ctx context.Context, p port.Ports, l project.Loaded, in projec
 		}
 		list, asOf = got.releases, got.asOf
 	}
+	*state = s.held
 	in.Withdrawn, in.WithdrawnAsOf = list, asOf
 	return in
 }

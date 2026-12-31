@@ -49,6 +49,14 @@ func New(s kit.Session) *cobra.Command {
 another one. Without --apply it shows the plan and writes nothing in
 the project. A newer release of the same rulebook is an upgrade.
 
+Where the pin lists several rulebooks, --rulebook names the one you
+leave. The others keep their release, their fingerprint and their row
+of the lock, and without the name nothing is written. The plan says
+which rules are shared no longer and which are shared now. A move after
+which a skip, a level or a change line of the pin would name other
+rules is refused with the line, and so is one after which two rulebooks
+do not agree.
+
 You name the rulebook, the release, the source its releases are read
 from and the hash of that release, which its maintainer gives you. The
 release is fetched into the releases cache and held to that hash. The
@@ -98,9 +106,12 @@ project stays on its rulebook and is switched by a run of its own.
 		req.Rulebook, req.Version = args[0], args[1]
 		return s.Exit(s.Switch(cmd.Context(), cmd, req, confirm))
 	}
+	c.Flags().String("rulebook", "", kit.PinRulebookUsage)
 	c.Flags().StringVar(&req.Source, "from", "", kit.FromUsage)
 	c.Flags().StringVar(&req.ContentHash, "content-hash", "", kit.ContentHashUsage)
 	c.Flags().StringArrayVar(&req.Publishers, "publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")
+	c.Flags().StringArray("prefer", nil, kit.PreferUsage)
+	c.Flags().StringArray("choose", nil, kit.ChooseUsage)
 	c.Flags().StringVar(&confirm, "confirm", "", kit.ConfirmUsage)
 	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
 	return c

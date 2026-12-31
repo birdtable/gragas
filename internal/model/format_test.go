@@ -250,7 +250,7 @@ func envelopes() map[string][]string {
 		"v3/sources.schema.json":    {"format", "sources"},
 		"v3/decisions.schema.json":  {"format", "decisions"},
 		"v3/exclusions.schema.json": {"format", "exclusions"},
-		"v3/rulemap.schema.json":    {"format", "toward", "rows"},
+		"v3/rulemap.schema.json":    {"format", "toward", "version", "source", "fingerprint", "rows"},
 	}
 }
 
@@ -265,6 +265,9 @@ func TestEveryFieldOfTheModelIsInASchemaAndEveryFieldOfASchemaIsInTheModel(t *te
 			s.schemaPaths(t, file, node, "", want)
 			got := map[string]bool{}
 			goPaths(c.typ, "", got)
+			if c.ptr == "" {
+				dropLeftToTheReader(t, want, c.file)
+			}
 			for _, p := range sorted(got) {
 				if !want[p] {
 					t.Errorf("model.%s has the field %s, which %s does not have", c.typ.Name(), p, c.file)
@@ -289,6 +292,28 @@ func TestEveryFieldOfTheModelIsInASchemaAndEveryFieldOfASchemaIsInTheModel(t *te
 	}
 }
 
+// leftToTheReader are the members of a type's whole file that the type leaves to
+// the file's own reader: of rulebook.json, the lines on a base's rules.
+func leftToTheReader() map[string][]string {
+	return map[string][]string{"v3/identity.schema.json": {"base.take", "change", "level", "skip"}}
+}
+
+// dropLeftToTheReader takes out of want each member leftToTheReader lists for
+// file, with all it holds, and fails for one the schema doesn't have.
+func dropLeftToTheReader(t *testing.T, want map[string]bool, file string) {
+	t.Helper()
+	for _, member := range leftToTheReader()[file] {
+		if !want[member] {
+			t.Errorf("%s has no field %s, which no type holds", file, member)
+		}
+		for p := range want {
+			if p == member || strings.HasPrefix(p, member+"[]") || strings.HasPrefix(p, member+".") {
+				delete(want, p)
+			}
+		}
+	}
+}
+
 func sortedList(l []string) []string {
 	out := slices.Clone(l)
 	sort.Strings(out)
@@ -308,16 +333,19 @@ func TestEveryFieldOfBookIsOneOfTheTypesTheSchemasDescribe(t *testing.T) {
 			ft = ft.Elem()
 		}
 		if ft.Kind() == reflect.Map {
-			if f.Name != "Anchors" && f.Name != "ToolParts" { // ToolParts is read from the tables
-				t.Errorf("Book.%s is a map the schemas do not describe", f.Name)
+			if f.Name == "Anchors" || f.Name == "ToolParts" { // ToolParts is read from the tables
+				continue
 			}
-			continue
+			ft = ft.Elem() // a map is judged by the type of its values
 		}
 		if ft == reflect.TypeFor[model.Opaque]() {
 			continue // an opaque file, which no schema describes by design
 		}
 		if ft == reflect.TypeFor[model.Vocabulary]() || ft == reflect.TypeFor[model.Sign]() {
 			continue // read from the tables, whose published DDL describes it
+		}
+		if ft == reflect.TypeFor[model.BookAsks]() {
+			continue // the join makes it from each identity's require, which the schema describes
 		}
 		if !described[ft] {
 			t.Errorf("Book.%s is %s, which no schema describes", f.Name, ft)

@@ -40,8 +40,13 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 	s.applied = applyGiven(c)
 	ask := coreapi.ProveAsk{Root: root, Say: s.releases(false, "").Say, Command: "gragas prove", Engine: s.build.String(), MinimumEngine: model.EngineRelease(s.build.Version), Run: s.rec.id(),
 		Level: req.Level, LevelNamed: req.LevelNamed, Force: req.Force, Apply: s.applied, Only: req.Only,
-		Hint: s.sayQuoted, Judged: s.proveProgress(), Reads: s.reads()}
-	got, err := coreapi.Prove(ctx, s.p.World, ask)
+		Hint: s.sayQuoted, Judged: s.proveProgress(), Reads: s.reads(), Releases: s.releases(false, "gragas prove")}
+	// a rulebook on a base reads the base's release from the cache
+	world, err := s.withRemote(s.p.World, "prove")
+	if err != nil {
+		return s.proveFailed(c, err)
+	}
+	got, err := coreapi.Prove(ctx, world, ask)
 	if err != nil {
 		return s.proveFailed(c, err)
 	}
@@ -116,7 +121,11 @@ func (s *session) provePlan(req model.ProveRequest, got coreapi.Proved) []model.
 // proveLead is what the plan and the end of a run each say first: the linked
 // tools, the raised examples and the tools this machine cannot run.
 func (s *session) proveLead(req model.ProveRequest, got coreapi.Proved) []model.Block {
-	return slices.Concat(s.linked(got), raisedNotes(got, s.noLogin()), alongside(got), s.unproved(req, got), s.unserved(got), unconfigured(got))
+	var atBase []model.Block
+	if len(got.AtBase) > 0 {
+		atBase = []model.Block{model.List{Items: got.AtBase}}
+	}
+	return slices.Concat(atBase, s.linked(got), raisedNotes(got, s.noLogin()), alongside(got), s.unproved(req, got), s.unserved(got), unconfigured(got))
 }
 
 // alongside notes the cases of rules the person did not name that the plan

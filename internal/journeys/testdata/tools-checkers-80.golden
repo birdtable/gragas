@@ -17,9 +17,8 @@ entry                         bound by
 source: color-no-invalid-hex  go.errors.2
 
 checker code, declared by name and publisher
-artifact         tool           publisher  of
-errwrap-plugin   golangci-lint  team-a     example
-shared-analyzer  golangci-lint  sam        shared-go, by reference
+artifact        tool           publisher  of
+errwrap-plugin  golangci-lint  team-a     example
 no preset entries read: 0 unexplained (coverage lists them)
 
   not ready  3 tools, 4 entries, 2 rules bound; no plugin is installed for

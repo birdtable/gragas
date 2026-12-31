@@ -24,6 +24,12 @@
     "summary": ""
   },
   {
+    "name": "ProjectRule",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "Slug",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
@@ -871,18 +877,6 @@
   },
   {
     "name": "RulebookLicences",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "RulebookExtends",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "RulebookImports",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
     "summary": ""

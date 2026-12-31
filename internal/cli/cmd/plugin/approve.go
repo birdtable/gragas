@@ -76,7 +76,7 @@ approvals alone and writes nothing in the project.
 	c.Flags().StringVar(&f.release.Source, "from", "", kit.FromUsage)
 	c.Flags().StringVar(&f.release.Version, "version", "", "The version of a release: the one a new rulebook starts at, or the one whose plugins are approved")
 	c.Flags().StringVar(&f.release.ContentHash, "content-hash", "", kit.ContentHashUsage)
-	c.Flags().StringVar(&f.digest, "digest", "", "The digest of the bundle shown, or with --from-lock or --from of all the plugins shown, which --apply records")
+	c.Flags().StringVar(&f.digest, "digest", "", kit.DigestUsage)
 	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
 	return c
 }

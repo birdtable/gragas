@@ -74,6 +74,9 @@ type LeftOutRule struct {
 	Path string `json:"path"`
 	// Strength is the rule's, where status names it.
 	Strength Strength `json:"strength,omitempty"`
+	// Note says of the row, on the screen alone, which package's line it is or
+	// where a package lifts it.
+	Note string `json:"-"`
 }
 
 // WaivedRule is a live waiver: the rule, where, and until which day.

@@ -98,6 +98,26 @@ func (v *ID) fromAt(c canon.Value, at string) error {
 	return err
 }
 
+// ProjectRule is a rule as a project names it: its id, after <book>: for a rule of a later rulebook of the pin.
+// Constraints: matches ^([^\n]+:)?[a-z]+\.[a-z0-9]+(-[a-z0-9]+)*\.[1-9][0-9]*$.
+type ProjectRule string
+
+// ToCanon is v as canon's value tree, as encoding/json wrote ProjectRule.
+func (v ProjectRule) ToCanon() canon.Value {
+	return textOf(string(v))
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member ProjectRule has no
+// field for, under its exact name, is refused.
+func (v *ProjectRule) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *ProjectRule) fromAt(c canon.Value, at string) error {
+	x, err := readText(c, at)
+	*v = ProjectRule(x)
+	return err
+}
+
 // Slug is has the shape the schema gives it.
 // Constraints: matches ^[a-z0-9]+(-[a-z0-9]+)*$.
 type Slug string

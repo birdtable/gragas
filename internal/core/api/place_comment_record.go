@@ -54,7 +54,7 @@ type commentsRead struct {
 // leaves them uncounted: none of them is then "none there".
 func commentsSeen(ctx context.Context, in commentsRead) commentSeen {
 	var out commentSeen
-	skips := project.LineSkips(in.pin.Take, in.pin.Skips, in.book.Rules)
+	skips := project.LineSkips(project.TakeOf(in.pin, in.book.Rules), in.pin.Skips, in.book.Rules)
 	s := suppressions{rows: in.rows, rules: in.book.Rules, bound: scopeBook(in.book, in.units).all, skips: skips, folder: in.folder, today: in.day, say: in.say, unitOf: unitVerdicts(in.book, in.units)}
 	forms := ignoreForms(in.rows)
 	for _, f := range forms {

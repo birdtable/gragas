@@ -93,6 +93,19 @@ func Inputs(j Job, c Case) model.Digest {
 	return model.Digest(digest.Prefixed(b.Bytes()))
 }
 
+// AtBaseInputs is what a cell of c is keyed by where its examples held at the
+// base's value and not at the changed one, and "" for a case with no base's
+// value. It holds both sets of inputs, so only a run that tried the changed
+// value first makes it, and a change of either stales the cell.
+func AtBaseInputs(j Job, c Case) model.Digest {
+	if c.AtBase == nil {
+		return ""
+	}
+	at := c.AtBase.Job
+	at.Level = j.Level
+	return model.Digest(digest.Prefixed([]byte("at the base's value " + string(Inputs(at, c.AtBase.Case)) + " " + string(Inputs(j, c)))))
+}
+
 // oneStemTwice is whether two placed cases name paths that differ in their
 // extension alone, so a run proves them in two folders.
 func oneStemTwice(cases []Case) bool {

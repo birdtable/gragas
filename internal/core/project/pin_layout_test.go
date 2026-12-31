@@ -2,6 +2,7 @@ package project_test
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -32,17 +33,80 @@ func TestAPinIsReadInAnyLayout(t *testing.T) {
 	}
 }
 
-// TestOneRulebookEntryIsRead: no entry and two are refused. Risk: a second
-// rulebook a person wrote is left out without a word.
-func TestOneRulebookEntryIsRead(t *testing.T) {
+// TestNoListOfRulebooksIsRead: no entry, and what is no list of objects, are
+// refused.
+func TestNoListOfRulebooksIsRead(t *testing.T) {
 	t.Parallel()
 	names := porttest.NewWorld(t).Ports().FileNames
 	const entry = `{"name":"book","source":"rules"}`
-	const want = "pin.json:2: rulebooks must be a list of one rulebook, an object that holds name and source"
-	for _, books := range []string{`[]`, `[` + entry + `,` + entry + `]`, entry, `["book"]`} {
+	const want = "pin.json:2: rulebooks must be a list of rulebooks, at least one, each an object that holds name and source"
+	for _, books := range []string{`[]`, entry, `["book"]`, `[` + entry + `,"book"]`} {
 		doc := "{\"format\":1,\n\"rulebooks\":" + books + ",\n\"tags\":[\"part:go\"]}"
 		if _, err := project.ParsePin(names, "pin.json", []byte(doc)); err == nil || err.Error() != want {
 			t.Errorf("%s: %v, want %q", books, err, want)
+		}
+	}
+}
+
+// TestEveryRulebookEntryIsRead: each entry of a pin is read with its own
+// members, is written back byte for byte, and is held to what the first is.
+// Risk: a rulebook a person wrote is left out, or read with another's version.
+func TestEveryRulebookEntryIsRead(t *testing.T) {
+	t.Parallel()
+	names := porttest.NewWorld(t).Ports().FileNames
+	doc := func(second string) []byte {
+		return []byte(`{
+  "format": 1,
+  "rulebooks": [
+    {
+      "name": "base",
+      "version": "1.0.0",
+      "source": "https://example.com/base.git"
+    },
+    ` + second + `
+  ],
+  "tags": [
+    "part:go"
+  ]
+}
+`)
+	}
+	const web = `{
+      "name": "web",
+      "version": "2.1.0",
+      "source": "https://example.com/web.git",
+      "publishers": [
+        "@oak"
+      ],
+      "take": [
+        {
+          "subject": "security"
+        }
+      ]
+    }`
+	pin, err := project.ParsePin(names, "pin.json", doc(web))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := pin.Entries()
+	if len(got) != 2 || got[0].Rulebook != "base" || got[0].Version != "1.0.0" || got[0].Publishers != nil || got[0].Take != nil ||
+		got[1].Rulebook != "web" || got[1].Version != "2.1.0" || got[1].Source != "https://example.com/web.git" ||
+		!slices.Equal(got[1].Publishers, []string{"@oak"}) || len(got[1].Take) != 1 || got[1].Take[0].Subject != "security" {
+		t.Errorf("the entries are %+v", got)
+	}
+	if written, err := project.RenderPin(pin); err != nil || string(written) != string(doc(web)) {
+		t.Errorf("RenderPin = %v\n%s\nwant\n%s", err, written, doc(web))
+	}
+	for second, want := range map[string]string{
+		`{"name": "base", "source": "rules"}`:                        "pin.json:9: rulebooks names base twice: a project follows one release of a rulebook",
+		`{"name": "web", "source": "rules", "places": {"bus": "n"}}`: "pin.json:9: the rulebook web has places: a project names its places once, in the entry of the first rulebook, base, where they fill the places of every rulebook; write them there and take these out",
+		`{"name": "web", "source": "rules"}`:                         "pin.json:3: the rulebook web has no version: where rulebooks lists several, each is a release; write its version, or follow that folder alone",
+		`{"name": "web"}`:                                            "pin.json:9: has no source member: a rulebook's entry holds name and source, and may hold version, places, publishers and take",
+		`{"name": "web", "source": "rules", "version": "v2"}`:        `pin.json:9: version "v2" starts with v: write the version alone, as 1.0.0; its tag is v and the version`,
+		`{"name": "web", "source": "rules", "publishers": ["@oak"]}`: "pin.json:9: has publishers and no version: they are the publishers of a release's checks, and a folder of the repository has no release; write the version, or take publishers out",
+	} {
+		if _, err := project.ParsePin(names, "pin.json", doc(second)); err == nil || err.Error() != want {
+			t.Errorf("%s: %v\nwant %q", second, err, want)
 		}
 	}
 }

@@ -77,7 +77,7 @@ func lockedHint(err error, l project.Loaded) string {
 	var held string
 	at := l.Pin
 	if lock := l.Records.Lock; lock.ReleaseVersion() != "" {
-		held, at.Version = lock.Fingerprint, lock.Version
+		held, at.Version = lock.First().Fingerprint, lock.First().Version
 	}
 	pin := sourceOf(at, held, lockFingerprint)
 	return wayOut(err, pin, holdHint(pin))

@@ -166,8 +166,8 @@ func TestInitTakesAPackageItsTagStates(t *testing.T) {
 			if out := change.Apply(t.Context(), ""); out.Word != model.Done {
 				t.Fatalf("the yes ended %+v", out)
 			}
-			if lock := e.lock(t); lock.Package != c.place || lock.Fingerprint != e.hash {
-				t.Errorf("the lock names the package %q at %s; want %q at %s", lock.Package, lock.Fingerprint, c.place, e.hash)
+			if lock := e.lock(t); lock.First().Package != c.place || lock.First().Fingerprint != e.hash {
+				t.Errorf("the lock names the package %q at %s; want %q at %s", lock.First().Package, lock.First().Fingerprint, c.place, e.hash)
 			}
 			if got := e.asked.of["tag"]; got != 1 {
 				t.Errorf("the tag was asked %d times over the plan and the yes; want 1", got)
@@ -187,7 +187,7 @@ func TestInitWritesNoLockWithoutACommit(t *testing.T) {
 	if out := e.change(t, e.form).Apply(t.Context(), ""); out.Word != model.Done {
 		t.Fatalf("init ended %+v", out)
 	}
-	if got, want := e.lock(t).Commit, strings.Repeat("c", 40); got != want {
+	if got, want := e.lock(t).First().Commit, strings.Repeat("c", 40); got != want {
 		t.Errorf("the lock holds the commit %q; want %q", got, want)
 	}
 	for name, typed := range map[string]bool{"no hash typed": false, "the hash typed": true} {
@@ -313,6 +313,14 @@ func TestInitWritesThePlaceOfItsPackage(t *testing.T) {
 			e.Seed(string(e.root), files)
 			e.form.Installed.Files = coreapi.ProjectNames{Manifest: manifest}
 		}},
+		"a unit's by its pin": {place: "apps/b/" + packageIn, calls: "tag 1", make: func(_ *testing.T, e *namedPackage) {
+			files := map[string]string{"apps/b/.gragas/pin.json": `{"format":1,"tags":["part:go"]}` + "\n"}
+			for at, text := range e.book {
+				files[path.Join("apps/b", packageIn, at)] = text
+			}
+			e.Seed(string(e.root), files)
+			e.form.Installed.Files = coreapi.ProjectNames{Manifest: manifest}
+		}},
 		"beside a fetched copy": {place: packageIn, make: func(t *testing.T, e *namedPackage) {
 			t.Helper()
 			if _, err := releasedRoot(t.Context(), e.Ports().Medium, bookFrom, "v0.9.0"); err != nil {
@@ -328,7 +336,7 @@ func TestInitWritesThePlaceOfItsPackage(t *testing.T) {
 			if out := e.change(t, e.form).Apply(t.Context(), ""); out.Word != model.Done {
 				t.Fatalf("init ended %s: %s", out.Word, said(out.Refusal))
 			}
-			if got := e.lock(t).Package; got != c.place {
+			if got := e.lock(t).First().Package; got != c.place {
 				t.Errorf("the lock names the package %q; want %q", got, c.place)
 			}
 			if got := e.calls(); got != c.calls {
@@ -346,7 +354,7 @@ func (e *namedPackage) overPin(t *testing.T) (built bool, out coreapi.Outcome) {
 	p.Medium = e.asked
 	f := e.form
 	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true}
-	_, built, err := coreapi.UnlockedPin(t.Context(), p, e.root, f)
+	_, built, _, err := coreapi.UnlockedPin(t.Context(), p, e.root, f)
 	if err != nil {
 		refused, ok, _ := coreapi.RefusalOf(err)
 		if !ok {
@@ -420,8 +428,8 @@ func TestInitOverAPinWithThePackageAsksTheTag(t *testing.T) {
 				asBefore(t, before, heldFiles(t, e.World, e.root))
 				return
 			}
-			if lock := e.lock(t); !built || lock.Package != c.place || lock.Fingerprint != e.hash {
-				t.Errorf("built is %t and the lock names the package %q at %s; want true and %q at %s", built, lock.Package, lock.Fingerprint, c.place, e.hash)
+			if lock := e.lock(t); !built || lock.First().Package != c.place || lock.First().Fingerprint != e.hash {
+				t.Errorf("built is %t and the lock names the package %q at %s; want true and %q at %s", built, lock.First().Package, lock.First().Fingerprint, c.place, e.hash)
 			}
 		})
 	}
@@ -486,8 +494,8 @@ func TestMovingThePartsTakesNoHashAsTyped(t *testing.T) {
 				asBefore(t, before, heldFiles(t, e.World, e.root))
 				return
 			}
-			if lock := e.lock(t); lock.Package != packageIn || lock.Fingerprint != e.hash {
-				t.Errorf("the lock names the package %q at %s; want %q at %s", lock.Package, lock.Fingerprint, packageIn, e.hash)
+			if lock := e.lock(t); lock.First().Package != packageIn || lock.First().Fingerprint != e.hash {
+				t.Errorf("the lock names the package %q at %s; want %q at %s", lock.First().Package, lock.First().Fingerprint, packageIn, e.hash)
 			}
 		})
 	}

@@ -45,6 +45,8 @@ const theLock = "the lock"
 // tool whose plugin builds is held by its placed file, with no build installed
 // too; where its CI line runs a file of that build the finding names it as well,
 // and unread, the tools whose rules lost their files by it, does not. With no
+// The builds of each further rulebook of a pin of several are held the same
+// way, to its own entry of the lock (heldFurther). With no
 // lock there is nothing to hold a file to, and a run given no plugins, or whose
 // plugins cannot be opened, does not know where a build lies, and says so in a
 // row that names no tool: the tools' own rows say what their rules lost by it.
@@ -58,13 +60,15 @@ func installedChecks(l project.Loaded, units []unit, by installedRead) (found []
 	}
 	// the lock's tool files are the ones gragas placed, the one at the root too
 	out := heldFiles(tree, l.Root, l.Folder, held.Tools, theLock, project.PlacedEntry)
+	beside, furtherRows := heldFurther(tree, l.Root, units, by.beside)
+	out, rows = append(out, beside...), furtherRows
 	if by.err != nil {
 		why := "the installed build was not held to the lock: " + by.err.Error()
 		if errors.Is(by.err, errNoPlugins) {
 			// a run given no plugins at all: no folder of the project was opened
-			return out, []model.NotChecked{{Msg: why}}, nil, ""
+			return out, append(rows, model.NotChecked{Msg: why}), nil, ""
 		}
-		return out, []model.NotChecked{{Msg: why}}, nil, why
+		return out, append(rows, model.NotChecked{Msg: why}), nil, why
 	}
 	copies, refused := installedCopies(tree, l.Root, units, by.locates)
 	out = append(out, refused...)
@@ -75,10 +79,10 @@ func installedChecks(l project.Loaded, units []unit, by installedRead) (found []
 			continue
 		}
 		ofLock = append(ofLock, c.at)
-		out = append(out, heldInstalled(tree, l.Root, c.at, held.Files, theLock)...)
+		out = append(out, heldInstalled(tree, l.Root, c.at, held.First().Files, theLock)...)
 	}
 	if len(copies) > 0 || len(refused) > 0 {
-		return out, placeUnnamed(held, ofLock), nil, ""
+		return out, append(rows, placeUnnamed(held, ofLock)...), nil, ""
 	}
 	var named []string
 	for _, l := range by.locates {
@@ -97,7 +101,32 @@ func installedChecks(l project.Loaded, units []unit, by installedRead) (found []
 			"no installed build of release "+version+" was found for "+strings.Join(named, ", ")+", so no installed file was held to the lock",
 			fix))
 	}
-	return out, nil, unread, ""
+	return out, rows, unread, ""
+}
+
+// heldFurther holds the installed builds of each rulebook of further, found as
+// the first's are, to the files its own entry of the lock holds. No tool reads
+// a later rulebook's build, so one that is not installed is no finding.
+func heldFurther(tree port.Tree, root model.Root, units []unit, beside []installedRead) (out []model.GateFinding, rows []model.NotChecked) {
+	for _, by := range beside {
+		if by.err != nil {
+			// with no plugins at all the first rulebook's row says it
+			if !errors.Is(by.err, errNoPlugins) {
+				rows = append(rows, model.NotChecked{Msg: "the installed build of the rulebook " + by.rulebook + " was not held to the lock: " + by.err.Error()})
+			}
+			continue
+		}
+		copies, refused := installedCopies(tree, root, units, by.locates)
+		out = append(out, refused...)
+		for _, c := range copies {
+			if f, moved := movedBuild(tree, c, by.lock.ReleaseVersion()); moved {
+				out = append(out, f)
+				continue
+			}
+			out = append(out, heldInstalled(tree, root, c.at, by.lock.First().Files, theLock)...)
+		}
+	}
+	return out, rows
 }
 
 // heldInstalled is a finding for each file that is not, below the folder dir of
@@ -243,58 +272,4 @@ func installLocates(ctx context.Context, rulebook releaseAt, by AuditPlugins, te
 		}
 	}
 	return out, opened, nil
-}
-
-// installedCopies are the installed builds of the project: for each unit and
-// each place of locates, the nearest one from the unit's folder up to root, as a
-// package manager places a build in the package or above it. One folder is one
-// copy, however many units or links lead to it. A place whose nearest one does
-// not open, as a folder a link leads out of the project, is a finding, once, for
-// its files cannot be held to the lock.
-func installedCopies(tree port.Tree, root model.Root, units []unit, locates []installLocate) ([]installedCopy, []model.GateFinding) {
-	var out []installedCopy
-	var refused []model.GateFinding
-	seen := map[string]bool{} // each copy by its root, each refused place by its path
-	for _, u := range units {
-		for _, l := range locates {
-			c, err := nearestBuild(tree, root, dirOrDot(u.dir), l)
-			switch {
-			case errors.Is(err, fs.ErrNotExist):
-			case err != nil:
-				if seen[c.at] {
-					continue
-				}
-				seen[c.at] = true
-				why := "could not be opened as a folder"
-				if errors.Is(err, port.ErrOutside) {
-					why = "is reached by a link that leads out of the project"
-				}
-				refused = append(refused, gateFinding(model.GateInstalledFileDiffers, "package "+l.name, c.at, 0,
-					"the installed build "+c.at+" "+why+", so its files were not held to the lock", installedFix))
-			case !seen[string(c.dir)]:
-				seen[string(c.dir)] = true
-				out = append(out, c)
-			}
-		}
-	}
-	return out, refused
-}
-
-// nearestBuild is the build at the place l in the folder from, relative to root,
-// or in the nearest folder above it that has one there, root itself the last.
-// Its error matches fs.ErrNotExist where none has one; any other is of the place
-// the copy it answers names, and nothing above that place is asked.
-func nearestBuild(tree port.Tree, root model.Root, from string, l installLocate) (installedCopy, error) {
-	for {
-		below := path.Join(from, l.resolveFrom)
-		dir, err := plugins.OpenBuild(tree, root, below, l.name)
-		c := installedCopy{l, path.Join(below, l.name), dir}
-		if err == nil {
-			return c, nil
-		}
-		if !errors.Is(err, fs.ErrNotExist) || from == "." {
-			return c, fmt.Errorf("open the installed build %s: %w", c.at, err)
-		}
-		from = path.Dir(from)
-	}
 }

@@ -31,7 +31,6 @@ func TestAKeptLineSaysToWriteTheAgentFilesAnew(t *testing.T) {
 	t.Parallel()
 	const may = "the files for agents may still name what you kept: "
 	const each = may + "write them anew for each harness plugin the lock names"
-	added := []model.Skip{{Rule: "a"}}
 	asIs := func(s string) string { return s }
 	hidden := func(string) string { return "***" }
 	for _, c := range []struct {
@@ -46,12 +45,12 @@ func TestAKeptLineSaysToWriteTheAgentFilesAnew(t *testing.T) {
 		{"claude", each, spaceQuoted, hidden},
 	} {
 		lock := model.LockRecord{Written: []model.WrittenFile{{Plugin: c.plugin}, {Plugin: c.plugin}}}
-		if got := staleAgents(lock, added, c.line, c.say); !slices.Equal(got, []string{c.want}) {
+		if got := staleAgents(lock, 1, c.line, c.say); !slices.Equal(got, []string{c.want}) {
 			t.Errorf("plugin %q: said %q, want %q", c.plugin, got, c.want)
 		}
 	}
 	lock := model.LockRecord{Written: []model.WrittenFile{{Plugin: "claude"}}}
-	if got := append(staleAgents(lock, nil, spaceQuoted, asIs), staleAgents(model.LockRecord{}, added, spaceQuoted, asIs)...); len(got) != 0 {
+	if got := append(staleAgents(lock, 0, spaceQuoted, asIs), staleAgents(model.LockRecord{}, 1, spaceQuoted, asIs)...); len(got) != 0 {
 		t.Errorf("nothing kept, or no harness: said %q", got)
 	}
 }

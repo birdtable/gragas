@@ -1,0 +1,8 @@
+$ gragas verify approve --digest command-sha256:<digest> --apply
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  done       the command of "acme.errors.5" is approved on this machine, as
+  command-sha256:<digest>
+--- stderr

@@ -15,6 +15,7 @@ package coreapi
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -54,6 +55,8 @@ type projectRead struct {
 	noProject string
 	// undecided are, for a path, the rules not decided there (rowsAt).
 	undecided []model.RuleID
+	// layers are, for a path, what the lines of the packages do there.
+	layers []string
 	// names is the names list, nil for none, read before the project is.
 	names *format.Names
 	book  func() (model.Book, error)
@@ -116,38 +119,84 @@ func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask l
 		return b, nil
 	}
 	var failed error // what the cold build said, kept apart from the cache's own
+	keeping := false
 	build := func() (project.Index, error) {
-		b, err := r.book()
-		if err == nil {
-			var idx project.Index
-			if idx, err = builtIndex(ctx, p, l, ask.ProjectAsk, b); err == nil {
-				return idx, nil
-			}
+		idx, cold, err := r.built(ctx, keeping)
+		if cold {
+			failed = err
 		}
-		failed = err
-		return project.Index{}, err
+		return idx, err
 	}
 	c, ok, err := ask.Kept.cache(p)
 	if err != nil {
 		return nil, err
 	}
-	key, keyed := project.BookKey(l)
+	key, keyed, err := keptKey(l, dateOf(ask.Today))
+	if err != nil {
+		return nil, err
+	}
 	if !ok || !keyed {
 		r.idx, err = build() // a folder book or a machine with no cache keeps none
 		return r, err
 	}
 	r.cache, r.kept = c, true
+	keeping = true
 	if r.idx, _, err = c.Explain(l, project.Names(ask.Files).Lock, key, build); err != nil {
 		if failed != nil {
 			return nil, failed
 		}
 		// the index could not be kept: build it for this run
+		keeping = false
 		if r.idx, err = build(); err != nil {
 			return nil, err
 		}
 		r.kept = false
 	}
 	return r, nil
+}
+
+// keptKey is the key the built index is kept under: false for a book that is
+// kept under none.
+func keptKey(l project.Loaded, today string) (string, bool, error) {
+	key, keyed := project.BookKey(l)
+	if !keyed || len(l.Pin.More) == 0 {
+		return key, keyed, nil
+	}
+	key, err := heldKey(key, l.Pin, today)
+	return key, true, err
+}
+
+// built is the index built from the book. cold says an error of it is the
+// build's own, not one that only keeps the index out of the cache.
+func (r *projectRead) built(ctx context.Context, keeping bool) (idx project.Index, cold bool, err error) {
+	b, err := r.book()
+	if err != nil {
+		return project.Index{}, true, err
+	}
+	// observations are read against what holds, not a side that lost
+	// where nothing says which holds, the answer says so of the setting
+	if held, _, _, unsaid := booksAgree(ctx, r.p, r.l, dateOf(r.ask.Today), b); unsaid == nil {
+		b = held
+	} else if keeping {
+		// built before the plugins answer, it would be read in place of
+		// the one made after
+		return project.Index{}, false, unsaid
+	}
+	idx, err = builtIndex(ctx, r.p, r.l, r.ask, b)
+	if err != nil {
+		return project.Index{}, true, err
+	}
+	return idx, false, nil
+}
+
+// heldKey is key with what else decides the value that holds where a pin lists
+// several rulebooks: the pin's lines and the day one of them ends on.
+func heldKey(key string, pin model.Pin, day string) (string, error) {
+	data, err := json.Marshal(pin)
+	if err != nil {
+		return "", fmt.Errorf("key the explain index by the pin: %w", err)
+	}
+	return key + " " + day + " " + digest.Hex(data), nil
 }
 
 // targetsOf are the targets the release's preset binds tool at, in its order,
@@ -231,7 +280,7 @@ func (r *projectRead) preset(ctx context.Context) ([]model.PresetEntry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open the project to read: %w", err)
 	}
-	units, _, _, err := takenUnits(ctx, r.p, repo, r.l, r.ask, r.idx.Implies)
+	units, _, _, err := takenUnits(ctx, r.p, repo, r.l, r.ask, takeOfBook{r.idx.Implies, namedRows(r.idx.Rows)})
 	if err != nil {
 		return nil, fmt.Errorf("read the project's packages: %w", err)
 	}

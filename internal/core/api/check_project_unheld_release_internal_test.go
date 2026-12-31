@@ -92,7 +92,7 @@ func TestAReleaseNobodyHoldsEndsTheRunNotReady(t *testing.T) {
 	w := porttest.NewWorld(t)
 	l := project.Loaded{Root: w.Seed("/proj", map[string]string{placed: "x\n"}), PinPath: ".gragas/pin.yaml"}
 	l.Pin.Version, l.Pin.Rulebook, l.Pin.Source = "1.0.0", "rules", "https://example.org/rules"
-	l.Records.Lock = &model.LockRecord{Release: "rules", Version: "1.0.0", Fingerprint: "t2:" + strings.Repeat("a", 64), Tools: []model.LockFile{{Path: placed}}}
+	l.Records.Lock = &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: "rules", Version: "1.0.0", Fingerprint: "t2:" + strings.Repeat("a", 64)}}, Tools: []model.LockFile{{Path: placed}}}
 	// the source serves releases, and the cache holds no copy of this one
 	w.SeedRelease(l.Pin.Source, "v2.0.0", map[string]string{"rulebook.json": "{}\n"})
 	got, err := placedChecks(t.Context(), w.Ports(), fstest.MapFS{placed: {}}, placedCheck{l: l, ask: ProjectAsk{Releases: Releases{Cache: "/cache"}}, rulesOf: func(string) (int, []model.RuleID) {

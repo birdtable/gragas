@@ -111,16 +111,35 @@ type proseItem struct {
 	origin    model.Origin
 }
 
+// Sentence says what a rule's statement may not be that text is, and "" for
+// none: it is held as a statement of a rulebook with no budget of words, its
+// terms being those of terms.
+func Sentence(text string, terms []model.Term) string {
+	if found := lintStatement(text, 0); len(found) > 0 {
+		return found[0].msg
+	}
+	if slugs := undefinedTerms(text, definedTerms(terms)); len(slugs) > 0 {
+		return "the term {" + slugs[0] + "} is not one of the rulebook's"
+	}
+	return ""
+}
+
+// definedTerms are the slugs of terms; a retired term defines nothing.
+func definedTerms(terms []model.Term) map[string]bool {
+	defined := map[string]bool{}
+	for _, t := range terms {
+		if t.Status != model.Retired {
+			defined[t.Slug] = true
+		}
+	}
+	return defined
+}
+
 // lint holds the statements to the prose lint and every piece of rule text to
 // the terms: a term in braces must be defined. The names check reads every
 // line of every file the load read, not the rule text alone (NamesIn).
 func (r reader) lint() {
-	defined := map[string]bool{}
-	for _, t := range r.out.Book.Terms {
-		if t.Status != model.Retired { // a retired term defines nothing
-			defined[t.Slug] = true
-		}
-	}
+	defined := definedTerms(r.out.Book.Terms)
 	budget := 0
 	if b := r.out.Book.Identity.Budgets; b != nil {
 		budget = b.StatementWords

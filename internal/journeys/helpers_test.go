@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,7 +16,6 @@ import (
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
-	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // ruleEnv is the isolated environment of a rule command: fresh state folders
@@ -46,23 +44,6 @@ func read(t *testing.T, dir, name string) string {
 		t.Fatal(err)
 	}
 	return string(b)
-}
-
-// fixtureParentPin is where fixture-base's rulebook.json says its parent,
-// fixture-parent 0.9.0, is fetched from and the content hash it is held to:
-// a host no journey reaches. A journey that fetches the parent points the
-// pin at a release on this machine (localParent).
-const fixtureParentPin = `      "source": "https://example.com/fixture-parent.git",
-      "content_hash": "t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640"
-`
-
-// overlayRepo is fixture-base, an overlay of fixture-parent 0.9.0 that
-// excludes std.errors.2 and has lifted its exclusion of std.errors.3.
-func overlayRepo(t *testing.T) string {
-	t.Helper()
-	dir := t.TempDir()
-	copyTree(t, filepath.Join(moduleRoot(), "internal", "host", "assets", "fixture", "base"), dir)
-	return dir
 }
 
 // parentFiles is the parent stand-in, release 0.9.0 of fixture-parent: the
@@ -121,46 +102,6 @@ func parentRepo(t *testing.T, env map[string]string, files map[string]string) (s
 	gittest.SetConfig(t, bare, "gc.auto", "0")
 	gittest.SetConfig(t, bare, "maintenance.auto", "false")
 	return filepath.ToSlash(bare), hash
-}
-
-// pinParent points the extends of the overlay in dir at source, held to
-// hash.
-func pinParent(t *testing.T, dir, source, hash string) {
-	t.Helper()
-	id := read(t, dir, "rulebook.json")
-	if !strings.Contains(id, fixtureParentPin) {
-		t.Fatalf("rulebook.json does not pin the parent as fixture-base does:\n%s", id)
-	}
-	pin := fmt.Sprintf("      \"source\": %q,\n      \"content_hash\": %q\n", source, hash)
-	write(t, dir, "rulebook.json", strings.Replace(id, fixtureParentPin, pin, 1))
-}
-
-// localParent points the overlay in dir at a release of the parent stand-in
-// on this machine, held to its content hash, and answers its source. The
-// releases cache holds nothing of it yet. A journey that fetches keeps env's
-// folders short (shortFolders).
-func localParent(t *testing.T, dir string, env map[string]string) string {
-	t.Helper()
-	source, hash := parentRepo(t, env, parentFiles(t))
-	pinParent(t, dir, source, hash)
-	return source
-}
-
-// cachedParent says whether the releases cache holds a release:
-// a folder a fetch kept.
-func cachedParent(t *testing.T, env map[string]string) bool {
-	t.Helper()
-	found := false
-	releases := filepath.Join(appFolders(t, env).Cache, "releases")
-	if _, err := os.Stat(releases); os.IsNotExist(err) {
-		return false
-	}
-	for _, e := range repotest.ListOrNone(t, releases, "") {
-		if !e.Dir && path.Base(e.Path) == "rulebook.json" {
-			found = true
-		}
-	}
-	return found
 }
 
 // flat is s with every run of spaces and line breaks one space, so a check

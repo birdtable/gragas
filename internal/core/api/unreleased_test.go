@@ -252,23 +252,23 @@ func (r sumsOnly) SumFiles(ctx context.Context, dir model.Root) (model.TreeSum, 
 	return r.sums.SumFiles(ctx, dir)
 }
 
-// TestAFolderRunAsksNoRemoteForAParent: the folder extends a rulebook the cache
-// lacks. Check, explain and status ask no remote for it, or for anything else.
+// TestAFolderRunAsksNoRemoteForABase: the folder is on a base the cache
+// lacks. Check, explain and status ask no remote for it, or for anything else,
+// check and status say the base's rules were not judged, and a query is refused.
 //
 // Risk: a folder somebody handed over names what is fetched. Planted: the
-// parent of the folder fetched as the pin's is.
-func TestAFolderRunAsksNoRemoteForAParent(t *testing.T) {
+// base of the folder fetched as the pin's is.
+func TestAFolderRunAsksNoRemoteForABase(t *testing.T) {
 	t.Parallel()
 	ships, sum := shippedZed()
 	e := packageProjectWith(t, ships, zedRow(sum))
 	e.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 	e.Seed("/tried", projBook(goRules(rule("go.errors.1", "active", "task", "gate")), func(b *model.Book) {
-		b.Identity.Kind = model.KindOverlay
-		b.Identity.Extends = &model.Extends{Rulebook: "base", Version: "2.1.0", Source: "https://example.invalid/base",
-			ContentHash: model.Digest(porttest.TreeSum(map[string]string{"a": "parent"}))}
+		b.Identity.Base = &model.Base{Name: "base", Version: "2.1.0", Source: "https://example.invalid/base",
+			Fingerprint: model.Digest(porttest.TreeSum(map[string]string{"a": "parent"}))}
 	}))
 	e.fetchCopy(t)
-	// the parent is published and the cache lacks it
+	// the base is published and the cache lacks it
 	e.SeedRelease("https://example.invalid/base", "v2.1.0", map[string]string{format.RulebookFile: "{}"})
 	p := e.Ports()
 	// a call of any of its methods ends the test
@@ -281,17 +281,16 @@ func TestAFolderRunAsksNoRemoteForAParent(t *testing.T) {
 	explained, explainErr := coreapi.ExplainProject(t.Context(), p, string(e.root), pinFile, []string{"go.errors.1"}, ask)
 	status, statusErr := coreapi.StatusAt(t.Context(), p, string(e.root), pinFile, coreapi.StatusAsk{Unreleased: "/tried",
 		Engine: "v1.0.0", Files: ask.Files, Releases: ask.Releases, Readers: ask.Readers, Contracts: p.Schema})
-	const unread = "its release could not be read here"
+	const unread = "the rules of the base base were not judged"
 	if checkErr != nil || !strings.Contains(placeRows(got), unread) {
-		t.Errorf("check: %v\n%s\nwant the parent said as not read", checkErr, placeRows(got))
+		t.Errorf("check: %v\n%s\nwant the base said as not judged", checkErr, placeRows(got))
 	}
 	if statusErr != nil || !strings.Contains(fmt.Sprint(status.NotChecked), unread) {
-		t.Errorf("status: %v, %v, want the parent said as not read", statusErr, status.NotChecked)
+		t.Errorf("status: %v, %v, want the base said as not judged", statusErr, status.NotChecked)
 	}
-	if explainErr == nil || !strings.Contains(explainErr.Error(), "the parent base 2.1.0 is not in the releases cache") {
-		t.Errorf("explain: %v, want the parent said as not in the cache", explainErr)
+	if explainErr != nil {
+		t.Errorf("explain: %v %+v, want it answered from the folder's rules", explainErr, explained)
 	}
-	t.Logf("explain: %v %+v", explainErr, explained)
 	// a query reads the project by the pinned release, so its cached copy is
 	// summed: a read of this machine, and no other call is let through
 	summing := p
@@ -301,7 +300,7 @@ func TestAFolderRunAsksNoRemoteForAParent(t *testing.T) {
 		"SELECT " + strings.Join(settings, ", ") + " FROM rulebook": {Columns: settings},
 		"select 1": {Columns: []string{"1"}, Rows: [][]any{{int64(1)}}},
 		// the stand-in store derives no row from the folder's files
-		"SELECT other_rulebook FROM rulebook_extends UNION ALL SELECT other_rulebook FROM rulebook_imports ORDER BY 1": {
+		"SELECT other_rulebook FROM rulebook_base WHERE NOT EXISTS (SELECT 1 FROM rulebook_bases) ORDER BY other_rulebook": {
 			Columns: []string{"other_rulebook"}, Rows: [][]any{{"base"}}},
 	}})
 	summing.Store = e.Ports().Store
@@ -309,7 +308,7 @@ func TestAFolderRunAsksNoRemoteForAParent(t *testing.T) {
 	narrowed.Files.Manifest = ".gragas/manifest.json"
 	answer, queryErr := coreapi.QueryProject(t.Context(), summing, string(e.root), pinFile, model.QueryAsk{SQL: "select 1"}, narrowed)
 	if queryErr == nil || !strings.Contains(queryErr.Error(), "takes rules from base") {
-		t.Errorf("query: %+v, %v, want the overlay refused with its parent not composed", answer, queryErr)
+		t.Errorf("query: %+v, %v, want it refused with its base not composed", answer, queryErr)
 	}
 }
 

@@ -141,12 +141,8 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	if c.own != "" {
 		files[ownAt] = c.own
 	}
-	have := c.have
-	if have == "" {
-		have = presetKeys + c.own
-	}
 	if !c.gone {
-		files[placedAt] = have
+		files[placedAt] = cmp.Or(c.have, presetKeys+c.own)
 	}
 	maps.Copy(files, c.files)
 	if c.rooted != "" {
@@ -212,7 +208,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	if err != nil {
 		t.Fatal(err)
 	}
-	lock := c.lockHeld(t, tree, sum, placedAt, have)
+	lock := c.lockHeld(t, tree, sum, placedAt, cmp.Or(c.have, presetKeys+c.own))
 	for _, at := range c.installedAt {
 		over := maps.Clone(tree)
 		maps.Copy(over, c.changed)

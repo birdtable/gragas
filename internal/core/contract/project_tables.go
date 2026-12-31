@@ -27,11 +27,12 @@ func ProjectTableFiles() map[string]string {
 	return out
 }
 
-// packages are the folders of the project that hold a manifest.
+// packages are the folders of the project that hold a manifest or a
+// package's pin.
 func packages() ddl.Table {
 	return ddl.Table{
 		Name:    "packages",
-		Comment: "packages are the folders of the project that hold a manifest.",
+		Comment: "packages are the folders of the project that hold a manifest or a package's pin.",
 		Columns: []ddl.Column{
 			{Name: "package_id", Type: ddl.Integer, Identity: true, Comment: "the database numbers a package"},
 			required("path", "the package's folder, from the project's root; . for the root"),

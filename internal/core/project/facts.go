@@ -98,9 +98,11 @@ func (m Matchers) Tag(f Facts) Tagged {
 // declared is tags with the tag of each declared name that no matcher gave.
 func (m Matchers) declared(tags []PackageTag, names []string, seen map[string]bool) []PackageTag {
 	for _, name := range names {
-		if tag, ok := m.declares[name]; ok && !seen[tag] {
-			seen[tag] = true
-			tags = append(tags, PackageTag{Tag: tag, Evidence: name})
+		for _, tag := range m.declares[name] {
+			if !seen[tag] {
+				seen[tag] = true
+				tags = append(tags, PackageTag{Tag: tag, Evidence: name})
+			}
 		}
 	}
 	return tags

@@ -90,8 +90,8 @@ func (r *leaveRun) staysSaid(say func(string) string) []string {
 	var out []string
 	for _, f := range slices.Concat(r.out.Kept, r.out.Stays) {
 		out = append(out, shownParts("/", f.Path, say)+" "+whySaid(f.Why, say))
-		if r.loadsRulebook(f.Path) {
-			out = append(out, shownParts("/", f.Path, say)+" loads a checker of the rulebook from "+r.packageSaid(say)+": keep that package installed as long as you use the file")
+		if b, ok := r.loadsRulebook(f.Path); ok {
+			out = append(out, shownParts("/", f.Path, say)+" loads a checker of the rulebook from "+packageSaid(b, say)+": keep that package installed as long as you use the file")
 		}
 	}
 	if len(r.out.Stays) > 0 {
@@ -100,22 +100,31 @@ func (r *leaveRun) staysSaid(say func(string) string) []string {
 	return out
 }
 
-// loadsRulebook says whether the file at p, which stays, imports checker code of
-// the rulebook, which stands in its installed package and in nothing leaving
-// touches. The quote before the name keeps a longer name from being taken for it.
-func (r *leaveRun) loadsRulebook(p string) bool {
-	from := r.lock.Release + "/" + model.CheckersDir + "/"
+// loadsRulebook is the rulebook whose checker code the file at p, which stays,
+// imports, and whether it imports one's: the code stands in its installed
+// package and in nothing leaving touches. The quote before the name keeps a
+// longer name from being taken for it.
+func (r *leaveRun) loadsRulebook(p string) (model.LockRulebook, bool) {
+	if !project.PlacedEntry(p) {
+		return model.LockRulebook{}, false
+	}
 	text := string(r.ask.Read[p].Data)
-	return project.PlacedEntry(p) && (strings.Contains(text, `"`+from) || strings.Contains(text, `'`+from))
+	for _, b := range r.lock.Rulebooks {
+		from := b.Release + "/" + model.CheckersDir + "/"
+		if strings.Contains(text, `"`+from) || strings.Contains(text, `'`+from) {
+			return b, true
+		}
+	}
+	return model.LockRulebook{}, false
 }
 
-// packageSaid is the installed package of the rulebook: its place where the lock
-// names one, and its name where not.
-func (r *leaveRun) packageSaid(say func(string) string) string {
-	if r.lock.Package != "" {
-		return "the installed package " + shownParts("/", r.lock.Package, say)
+// packageSaid is the installed package of the rulebook b: its place where the
+// lock names one, and its name where not.
+func packageSaid(b model.LockRulebook, say func(string) string) string {
+	if b.Package != "" {
+		return "the installed package " + shownParts("/", b.Package, say)
 	}
-	return "the installed package of " + shownBy(say)(r.lock.Release)
+	return "the installed package of " + shownBy(say)(b.Release)
 }
 
 // lostSaid is what the pin and the records say that no other file does.

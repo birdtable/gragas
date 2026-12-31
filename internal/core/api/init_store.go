@@ -17,45 +17,30 @@ import (
 // out is null.
 type (
 	initRulebookRow struct {
-		Contract              int              `json:"contract"`
-		Kind                  string           `json:"kind"`
-		Name                  string           `json:"name"`
-		Version               string           `json:"version"`
-		Language              string           `json:"language"`
-		RuleFileDimensions    []string         `json:"rule_file_dimensions"`
-		DocsURL               *string          `json:"docs_url"`
-		StatementWords        int              `json:"statement_words"`
-		ReasoningWords        int              `json:"reasoning_words"`
-		Contribution          string           `json:"contribution"`
-		CheckerSecondReviewer bool             `json:"checker_second_reviewer"`
-		CheckerProof          *string          `json:"checker_proof"`
-		DecisionRequired      bool             `json:"decision_required"`
-		TrialReleases         int              `json:"trial_releases"`
-		ReviewDays            int              `json:"review_days"`
-		MinEngine             string           `json:"min_engine"`
-		LicenceRules          string           `json:"licence_rules"`
-		LicenceCheckerCode    *string          `json:"licence_checker_code"`
-		LicencePresets        *string          `json:"licence_presets"`
-		Owners                []initOwnerRow   `json:"owners"`
-		Extends               []initExtendsRow `json:"extends,omitempty"`
-		Imports               []initImportRow  `json:"imports,omitempty"`
+		Contract              int            `json:"contract"`
+		Kind                  string         `json:"kind"`
+		Name                  string         `json:"name"`
+		Version               string         `json:"version"`
+		Language              string         `json:"language"`
+		RuleFileDimensions    []string       `json:"rule_file_dimensions"`
+		DocsURL               *string        `json:"docs_url"`
+		StatementWords        int            `json:"statement_words"`
+		ReasoningWords        int            `json:"reasoning_words"`
+		Contribution          string         `json:"contribution"`
+		CheckerSecondReviewer bool           `json:"checker_second_reviewer"`
+		CheckerProof          *string        `json:"checker_proof"`
+		DecisionRequired      bool           `json:"decision_required"`
+		TrialReleases         int            `json:"trial_releases"`
+		ReviewDays            int            `json:"review_days"`
+		MinEngine             string         `json:"min_engine"`
+		LicenceRules          string         `json:"licence_rules"`
+		LicenceCheckerCode    *string        `json:"licence_checker_code"`
+		LicencePresets        *string        `json:"licence_presets"`
+		Owners                []initOwnerRow `json:"owners"`
 	}
 	initOwnerRow struct {
 		OwnerID           string `json:"owner_id"`
 		CheckerPublishers bool   `json:"checker_publishers"`
-	}
-	initExtendsRow struct {
-		OtherRulebook string  `json:"other_rulebook"`
-		Version       string  `json:"version"`
-		Source        *string `json:"source"`
-		ContentHash   string  `json:"content_hash"`
-	}
-	initImportRow struct {
-		OtherRulebook string   `json:"other_rulebook"`
-		Version       string   `json:"version"`
-		Source        *string  `json:"source"`
-		ContentHash   string   `json:"content_hash"`
-		Takes         []string `json:"takes"`
 	}
 	initDimensionRow struct {
 		DimensionID string `json:"dimension_id"`
@@ -134,16 +119,6 @@ func initRows(f model.InitForm) map[string][]any {
 	}
 	for _, o := range slices.Compact(slices.Sorted(slices.Values(f.Owners))) {
 		head.Owners = append(head.Owners, initOwnerRow{OwnerID: o})
-	}
-	if e := f.Extends; e != nil {
-		head.Extends = []initExtendsRow{{e.Rulebook, e.Version, orNull(e.Source), string(e.ContentHash)}}
-	}
-	for _, i := range f.Imports {
-		takes := make([]string, 0, len(i.Parts))
-		for _, p := range i.Parts {
-			takes = append(takes, "part:"+p)
-		}
-		head.Imports = append(head.Imports, initImportRow{i.Rulebook, i.Version, orNull(i.Source), string(i.ContentHash), takes})
 	}
 	rows[format.RulebookFile] = []any{head}
 	return rows

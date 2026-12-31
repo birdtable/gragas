@@ -66,8 +66,8 @@ func AgentsOut(p port.Ports, root model.Root, names []string, l Lines, run, engi
 		removal := project.PlanAgentRemoval(listed, names, held, at)
 		lock.Written = removal.Written
 		var stay []string
-		was := lock.Plugins
-		lock.Plugins, stay = rowsLeft(lock, names, ships)
+		was := lock.First().Plugins
+		lock.Head().Plugins, stay = rowsLeft(lock, names, ships)
 		onCI, err := harnessOnCI(was, lock, copied, say)
 		if err != nil {
 			return model.Plan{}, err
@@ -162,7 +162,7 @@ func (h heldList) orLock(lock model.LockRecord) heldList {
 // rowsLeft is the lock's plugin rows once names are out of the project, and those
 // of names whose row stays, since the release, whose files ships lists, ships them.
 func rowsLeft(lock model.LockRecord, names []string, ships heldList) (rows []model.LockPlugin, stay []string) {
-	for _, e := range lock.Plugins {
+	for _, e := range lock.First().Plugins {
 		named := slices.Contains(names, e.Name)
 		if named && !shipsRow(ships, e) {
 			continue
@@ -184,7 +184,7 @@ func lockedHarnesses(lock model.LockRecord, names []string, ships heldList) ([]m
 	var out []model.LockPlugin
 	var held []string
 	on := lockedIn(lock)
-	for _, e := range lock.Plugins {
+	for _, e := range lock.First().Plugins {
 		if !slices.Contains(on, e.Name) && shipsRow(ships, e) {
 			continue
 		}

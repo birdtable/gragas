@@ -1,6 +1,9 @@
 {
   "format": 3,
   "toward": "fixture-other",
+  "version": "0.3.0",
+  "source": "https://example.org/fixture-other.git",
+  "fingerprint": "t2:b77b6a5859c584ff1f1acf5fc4f59e3d19d9a213e8bcf5a944a130fb0b3fa6c2",
   "rows": [
     {"left": "go.errors.1", "arrived": "go.errors.1", "mark": "weaker", "reason": "The arrival asks wrapcheck only; errorlint is not asked."},
     {"left": "go.errors.2", "arrived": "go.errors.2", "mark": "tighter", "reason": "The arrival has it active; here it is proposed."},

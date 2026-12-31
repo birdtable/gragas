@@ -38,6 +38,9 @@ func Look(ctx context.Context, h Host, p Plan, keep func(model.Plan)) int {
 	next := "gragas preset --apply"
 	if m, moves := p.Change.(mover); moves && m.MovesTo() != "" {
 		next = "gragas upgrade --to " + m.MovesTo() + " --apply"
+		if p.Rulebook != "" {
+			next = "gragas upgrade --rulebook " + p.masked(p.Rulebook) + " --to " + m.MovesTo() + " --apply"
+		}
 	}
 	if len(made.Files) == 0 {
 		// the line of a yes is written only beside a file

@@ -39,8 +39,8 @@ func shapeCases() []brokenRows {
 		relation = `{"rule_id":"go.errors.1","related_rule_id":"go.errors.2","relation":"relates"}`
 		pair     = `{"rule_id":"go.errors.1","number":1,"target":"source"}`
 		binding  = heldBinding + `"severity":"off","reason":"x","checker":"a-check"}`
-		extends  = `{"other_rulebook":"other","version":"1.0.0","content_hash":"` + heldHash + `"}`
-		imports  = `{"other_rulebook":"other","version":"1.0.0","content_hash":"` + heldHash + `","takes":["go"]}`
+		layer    = `{"other_rulebook":"other","version":"1.0.0","fingerprint":"` + heldHash + `"}`
+		baseRow  = `{"other_rulebook":"other","version":"1.0.0","fingerprint":"` + heldHash + `","publishers":[]}`
 	)
 	const ownerCheck = "a binding's owner says what its place is, a file or a folder, one in the repository"
 	owned := heldBinding + `"severity":"error","owner":{"what":"w","place":"file","per":"repository"}}`
@@ -77,10 +77,11 @@ func shapeCases() []brokenRows {
 		spoiled("the least engine version is three numbers", "rulebook", heldRulebook, `"min_engine":"1.0.0"`, `"min_engine":"v1.0.0"`),
 		spoiled("the address of the rulebook's pages is an https address", "rulebook", heldRulebook, "https://example.com/d", "http://example.com/d"),
 		spoiled("the address of the rulebook's explorer is an https address", "rulebook", heldRulebook, "https://example.com/e", "example.com/e"),
-		spoiled("the version a rulebook extends is three numbers", "rulebook_extends", extends, "1.0.0", "01.0.0"),
-		spoiled("the version a rulebook imports is three numbers", "rulebook_imports", imports, "1.0.0", "1"),
-		spoiled("the hash of an extended release is a content hash", "rulebook_extends", extends, heldHash, "sha256:0"),
-		spoiled("the hash of an imported release is a content hash", "rulebook_imports", imports, heldHash, "t2:0"),
+		spoiled("the version of a rulebook's base is three numbers", "rulebook_base", baseRow, "1.0.0", "1.0"),
+		spoiled("the fingerprint of a rulebook's base is a content hash", "rulebook_base", baseRow, heldHash, "t2:0"),
+		spoiled("the name of a layer below a rulebook is a slug", "rulebook_bases", layer, `"other"`, `"../x"`),
+		spoiled("the version of a layer below a rulebook is three numbers", "rulebook_bases", layer, "1.0.0", "1"),
+		spoiled("the fingerprint of a layer below a rulebook is a content hash", "rulebook_bases", layer, heldHash, "sha256:0"),
 	}...)
 }
 

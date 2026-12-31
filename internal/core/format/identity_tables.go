@@ -15,12 +15,13 @@ import (
 const (
 	rulebookQuery       = `SELECT kind, name, version, language, min_engine, docs_url, explorer_url, docs_profile, contribution, checker_proof, licence_rules, licence_checker_code, licence_presets, statement_words, reasoning_words, trial_releases, review_days, agents_max_file_bytes, checker_second_reviewer, decision_required, presets_in_tree FROM rulebook`
 	ownersQuery         = `SELECT owner_id, checker_publishers FROM rulebook_owners ORDER BY owner_id`
-	extendsQuery        = `SELECT other_rulebook, version, source, content_hash FROM rulebook_extends ORDER BY other_rulebook`
-	importsQuery        = `SELECT other_rulebook, version, source, content_hash FROM rulebook_imports ORDER BY other_rulebook`
-	takesQuery          = `SELECT other_rulebook, generate_subscripts(takes, 1) AS n, unnest(takes) AS take FROM rulebook_imports ORDER BY other_rulebook, n`
+	baseQuery           = `SELECT other_rulebook, version, source, fingerprint FROM rulebook_base ORDER BY other_rulebook`
+	basesQuery          = `SELECT other_rulebook, version, fingerprint FROM rulebook_bases ORDER BY other_rulebook`
+	publishersQuery     = `SELECT unnest(publishers) AS publisher FROM rulebook_base ORDER BY publisher`
 	testedToolsQuery    = `SELECT tool_id, version FROM tested_tools ORDER BY tool_id`
 	testedPluginsQuery  = `SELECT name, version FROM tested_plugins ORDER BY name`
 	testedAdaptersQuery = `SELECT name, version FROM tested_adapters ORDER BY name`
+	requireQuery        = `SELECT generate_subscripts(require, 1) AS n, unnest(require) AS field FROM rulebook ORDER BY n`
 	handPresetToolQuery = `SELECT tool_id FROM tools WHERE hand_written_presets ORDER BY tool_id`
 	toolPartsQuery      = `SELECT tool_id, unnest(parts) AS part FROM tools ORDER BY tool_id, part`
 	// A path matcher alone makes a tag a file tag, which no pin declares, so it
@@ -61,7 +62,7 @@ func readIdentity(ctx context.Context, rb port.Rulebook) (model.RulebookIdentity
 	if err != nil {
 		return model.RulebookIdentity{}, err
 	}
-	for _, step := range []func(context.Context, port.Rulebook, *model.RulebookIdentity) error{readOwners, readExtends, readImports, readTested} {
+	for _, step := range []func(context.Context, port.Rulebook, *model.RulebookIdentity) error{readOwners, readBase, readTested, readRequire} {
 		if err := step(ctx, rb, &id); err != nil {
 			return model.RulebookIdentity{}, err
 		}
@@ -155,6 +156,26 @@ func rulebookValues(row []any) (text map[string]string, number map[string]int, f
 	return text, number, flag, nil
 }
 
+// readRequire reads the fields the rulebook asks of a project's lines, none
+// where it names none.
+func readRequire(ctx context.Context, rb port.Rulebook, id *model.RulebookIdentity) error {
+	got, err := rb.Select(ctx, requireQuery)
+	if err != nil {
+		return fmt.Errorf("reading rulebook's require: %w", err)
+	}
+	if want := []string{"n", "field"}; !slices.Equal(got.Columns, want) {
+		return fmt.Errorf("%w: rulebook's require answered the columns %v, want %v", ErrBadTables, got.Columns, want)
+	}
+	for i, r := range got.Rows {
+		field, ok := r[1].(string)
+		if !ok {
+			return fmt.Errorf("%w: rulebook's require row %d is %T, want text", ErrBadTables, i+1, r[1])
+		}
+		id.Require = append(id.Require, field)
+	}
+	return nil
+}
+
 func readOwners(ctx context.Context, rb port.Rulebook, id *model.RulebookIdentity) error {
 	got, err := rb.Select(ctx, ownersQuery)
 	if err != nil {
@@ -177,57 +198,32 @@ func readOwners(ctx context.Context, rb port.Rulebook, id *model.RulebookIdentit
 	return nil
 }
 
-func readExtends(ctx context.Context, rb port.Rulebook, id *model.RulebookIdentity) error {
-	rows, err := ask(ctx, rb, "rulebook_extends", extendsQuery, "other_rulebook", "version", "source", "content_hash")
+func readBase(ctx context.Context, rb port.Rulebook, id *model.RulebookIdentity) error {
+	rows, err := ask(ctx, rb, "rulebook_base", baseQuery, "other_rulebook", "version", "source", "fingerprint")
+	if err != nil || len(rows) == 0 {
+		return err
+	}
+	r := rows[0]
+	if err := hiddenRow("rulebook_base", 1, r[0], r[2]); err != nil {
+		return err
+	}
+	id.Base = &model.Base{Name: r[0], Version: r[1], Source: r[2], Fingerprint: model.Digest(r[3])}
+	said, err := ask(ctx, rb, "rulebook_base", publishersQuery, "publisher")
 	if err != nil {
 		return err
 	}
-	if len(rows) > 1 {
-		return fmt.Errorf("%w: rulebook_extends has %d rows, want at most one", ErrBadTables, len(rows))
+	for _, p := range said {
+		id.Base.Publishers = append(id.Base.Publishers, p[0])
 	}
-	for i, r := range rows {
-		if err := hiddenRow("rulebook_extends", i+1, r[0], r[2]); err != nil {
-			return err
-		}
-		id.Extends = &model.Extends{Rulebook: r[0], Version: r[1], Source: r[2], ContentHash: model.Digest(r[3])}
-	}
-	return nil
-}
-
-// readImports reads each import and the tags it takes, which an import holds
-// where the YAML one held its parts.
-func readImports(ctx context.Context, rb port.Rulebook, id *model.RulebookIdentity) error {
-	rows, err := ask(ctx, rb, "rulebook_imports", importsQuery, "other_rulebook", "version", "source", "content_hash")
+	below, err := ask(ctx, rb, "rulebook_bases", basesQuery, "other_rulebook", "version", "fingerprint")
 	if err != nil {
 		return err
 	}
-	at := map[string]int{}
-	for i, r := range rows {
-		if err := hiddenRow("rulebook_imports", i+1, r[0], r[2]); err != nil {
+	for i, r := range below {
+		if err := hiddenRow("rulebook_bases", i+1, r[0], ""); err != nil {
 			return err
 		}
-		at[r[0]] = len(id.Imports)
-		id.Imports = append(id.Imports, model.Import{Rulebook: r[0], Version: r[1], Source: r[2], ContentHash: model.Digest(r[3])})
-	}
-	got, err := rb.Select(ctx, takesQuery)
-	if err != nil {
-		return fmt.Errorf("reading what rulebook_imports takes: %w", err)
-	}
-	if want := []string{"other_rulebook", "n", "take"}; !slices.Equal(got.Columns, want) {
-		return fmt.Errorf("%w: what rulebook_imports takes answered the columns %v, want %v", ErrBadTables, got.Columns, want)
-	}
-	for i, r := range got.Rows {
-		other, okOther := r[0].(string)
-		take, okTake := r[2].(string)
-		j, known := at[other]
-		if !okOther || !okTake || !known {
-			return fmt.Errorf("%w: what rulebook_imports takes, row %d, names no import or is not text", ErrBadTables, i+1)
-		}
-		// a take is written dimension:name, and a part is its name alone
-		if dimension, _, ok := strings.Cut(take, ":"); ok && dimension != "part" {
-			return fmt.Errorf("%w: rulebook_imports takes %q from %q, and only a part is taken", ErrBadTables, take, other)
-		}
-		id.Imports[j].Parts = append(id.Imports[j].Parts, strings.TrimPrefix(take, "part:"))
+		id.Bases = append(id.Bases, model.Base{Name: r[0], Version: r[1], Fingerprint: model.Digest(r[2])})
 	}
 	return nil
 }

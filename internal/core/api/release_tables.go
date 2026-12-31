@@ -47,17 +47,18 @@ func bookFilesAt(tree port.Tree, root model.Root, dir string, book model.Book, v
 	return out, nil
 }
 
-// withoutPaths is rulebook.json, data, with no source for a parent or an import
-// that is no portable address.
+// withoutPaths is rulebook.json, data, with no source for a base that is no
+// portable address.
 func withoutPaths(data []byte) ([]byte, error) {
 	row, err := rulebookObject(data)
 	if err != nil {
 		return nil, err
 	}
 	left := false
-	for _, key := range []string{"extends", "imports"} {
-		if list, ok := row[key].(canon.Array); ok {
-			left = dropPaths(list) || left
+	if base, ok := row["base"].(canon.Object); ok {
+		if source, ok := base["source"].(canon.String); ok && !model.PortableSource(string(source)) {
+			delete(base, "source")
+			left = true
 		}
 	}
 	if !left {
@@ -68,19 +69,4 @@ func withoutPaths(data []byte) ([]byte, error) {
 		return nil, fmt.Errorf("write it without paths: %w", err)
 	}
 	return out, nil
-}
-
-// dropPaths empties each source of pins that is no portable address, and says
-// whether one was.
-func dropPaths(pins canon.Array) (left bool) {
-	for _, v := range pins {
-		pin, ok := v.(canon.Object)
-		if !ok {
-			continue
-		}
-		if source, ok := pin["source"].(canon.String); ok && !model.PortableSource(string(source)) {
-			pin["source"], left = canon.Null{}, true
-		}
-	}
-	return left
 }

@@ -325,6 +325,11 @@ function Content({
             marks={view.marks}
           />
         </p>
+        {view.books.length === 0 ? null : (
+          <p data-part="rule-rulebooks">
+            {say("rule.rulebooks", { names: view.books.join(", ") })}
+          </p>
+        )}
         {view.retired === null ? null : (
           <p data-part="rule-retired" role="note">
             {say("rule.retired")} {say("rule.retired.replaced")}{" "}

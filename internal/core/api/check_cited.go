@@ -18,9 +18,6 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// mostParents bounds the chain of parents whose ids are read.
-const mostParents = 8
-
 // citedAsk is one run's look at the Markdown files below folder of root.
 type citedAsk struct {
 	root   model.Root
@@ -87,25 +84,15 @@ func addCitations(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	return err
 }
 
-// parents adds the ids of each parent and import of b.
-func (s issuedIDs) parents(ctx context.Context, p port.Ports, rs Releases, b model.Book) error {
+// base adds the ids of the release of the base b names.
+func (s issuedIDs) base(ctx context.Context, p port.Ports, rs Releases, b model.Book) error {
 	rs.Fetch = false
-	for _, pin := range importPins(b) {
-		r, err := readPinned(ctx, p, rs, pin)
-		if err != nil {
-			return err
-		}
-		s.add(r.book)
+	r, err := readBase(ctx, p, rs, b)
+	if err != nil || r == nil {
+		return err
 	}
-	for range mostParents + 1 { // the last pass sees that no further parent is there
-		r, err := parentBundle(ctx, p, rs, b)
-		if err != nil || r == nil {
-			return err
-		}
-		s.add(r.book)
-		b = r.book
-	}
-	return errors.New("the chain of parents is too long to follow")
+	s.add(r.book)
+	return nil
 }
 
 // citedRules are the findings of the citations below a.folder, and a notice
@@ -129,7 +116,7 @@ func citedRules(ctx context.Context, p port.Ports, a citedAsk, issued []model.Ru
 	for _, id := range issued {
 		known.issue(id)
 	}
-	if err := known.parents(ctx, p, a.releases, a.book); err != nil {
+	if err := known.base(ctx, p, a.releases, a.book); err != nil {
 		return nil, []model.Notice{a.notice("cited rule ids were not checked: " + err.Error())}, ctx.Err()
 	}
 	if len(known.ids) == 0 || len(known.concerns) == 0 {

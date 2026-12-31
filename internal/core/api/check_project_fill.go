@@ -22,7 +22,7 @@ func (p *pluginTools) placeFillOf(ctx context.Context, a AuditPlugins, from *pin
 		fill.reads(p.modules)
 		fill.placed = p.placed
 		if a.Root != "" {
-			_, fill.chain, fill.unchained = presetChain(ctx, port.Ports{Plugins: a.Plugins}, a.Root, p.book)
+			_, fill.chain, fill.unchained = presetChain(ctx, port.Ports{Plugins: a.Plugins}, a.Root, settledByLeftOut(p.book, goneOf(p.pinOut, func(r model.Rule) bool { return p.judged == nil || p.judged(r.ID) })))
 			// the shared read run is not named yet, so this read is a run of
 			// its own, and Reads keeps its answer for the comparison
 			a.shared = nil

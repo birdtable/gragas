@@ -136,9 +136,10 @@ func shapeChecks() []port.TableCheck {
 		shape("the least engine version is three numbers", "rulebook", "min_engine", semverForm, "name"),
 		shape("the address of the rulebook's pages is an https address", "rulebook", "docs_url", urlForm, "name"),
 		shape("the address of the rulebook's explorer is an https address", "rulebook", "explorer_url", urlForm, "name"),
-		shape("the version a rulebook extends is three numbers", "rulebook_extends", "version", semverForm, "other_rulebook"),
-		shape("the version a rulebook imports is three numbers", "rulebook_imports", "version", semverForm, "other_rulebook"),
-		shape("the hash of an extended release is a content hash", "rulebook_extends", "content_hash", hashForm, "other_rulebook"),
-		shape("the hash of an imported release is a content hash", "rulebook_imports", "content_hash", hashForm, "other_rulebook"),
+		shape("the version of a rulebook's base is three numbers", "rulebook_base", "version", semverForm, "other_rulebook"),
+		shape("the name of a layer below a rulebook is a slug", "rulebook_bases", "other_rulebook", slugForm, "other_rulebook"),
+		shape("the version of a layer below a rulebook is three numbers", "rulebook_bases", "version", semverForm, "other_rulebook"),
+		shape("the fingerprint of a layer below a rulebook is a content hash", "rulebook_bases", "fingerprint", hashForm, "other_rulebook"),
+		shape("the fingerprint of a rulebook's base is a content hash", "rulebook_base", "fingerprint", hashForm, "other_rulebook"),
 	}
 }

@@ -25,7 +25,7 @@ func TestARowOfAnUnaddedPlacedFileNamesTheFolderToAdd(t *testing.T) {
 	var l project.Loaded
 	l.Root, l.Folder = root, "sub"
 	l.Records.Lock = &model.LockRecord{}
-	l.Records.Lock.Version = "1.0.0"
+	l.Records.Lock.Head().Version = "1.0.0"
 	l.Records.Lock.Tools = []model.LockFile{{Path: lint}, {Path: fmtr}, {Path: gone}}
 	rows := []model.NotChecked{
 		{Tool: "lint", Bindings: 2, Msg: "lint: no reader"},

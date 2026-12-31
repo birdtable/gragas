@@ -15,6 +15,7 @@ import (
 // The kinds of thing a line names, the widest first.
 const (
 	namesAll = iota
+	namesBook
 	namesSubject
 	namesRule
 )
@@ -31,6 +32,11 @@ func levelNames(k model.PinLevel, r model.Rule) (int, bool) {
 	if k.For == model.LevelForAll {
 		return namesAll, true
 	}
+	if book, ok := strings.CutPrefix(k.For, model.LevelForBook); ok {
+		// a rule of a project of one rulebook names none, and the pin's reader
+		// lets a line name that one alone; the project's own rules are of none
+		return namesBook, !r.Own && (len(r.Books) == 0 || slices.Contains(r.Books, book))
+	}
 	if id, ok := strings.CutPrefix(k.For, model.LevelForRule); ok {
 		_, ok = bearsOn(r, id, "")
 		return namesRule, ok && id != ""
@@ -43,20 +49,6 @@ func levelNames(k model.PinLevel, r model.Rule) (int, bool) {
 	return namesSubject, ok
 }
 
-// loudness orders the words. No word is the release's own severity, which no
-// line has lowered, so it is the loudest.
-func loudness(is model.Loudness) int {
-	switch is {
-	case model.LoudReport:
-		return 0
-	case model.LoudWarn:
-		return 1
-	case model.LoudError:
-		return 2
-	}
-	return 3
-}
-
 // levelEnded says whether the last day of k has passed on day. With no day to
 // judge it on, a line with an end holds nothing.
 func levelEnded(k model.PinLevel, day string) bool {
@@ -66,13 +58,41 @@ func levelEnded(k model.PinLevel, day string) bool {
 // LevelAt is the line of levels that says how loud r is on day at at, a path
 // from the project's root, "" for no path in particular. Of two lines as near,
 // the louder holds.
+//
+// A rule that several rulebooks have is asked for each of them, and the loudest
+// answer holds, so a line for one rulebook quiets it only where the lines
+// quiet it for every other one too.
 func LevelAt(levels []model.PinLevel, r model.Rule, day, at string) (model.PinLevel, bool) {
+	if len(r.Books) < 2 {
+		return levelOfOne(levels, r, day, at)
+	}
+	var best model.PinLevel
+	for i, book := range r.Books {
+		one := r
+		one.Books = []string{book}
+		k, ok := levelOfOne(levels, one, day, at)
+		if !ok {
+			return model.PinLevel{}, false
+		}
+		if i == 0 || k.Is.Rank() > best.Is.Rank() {
+			best = k
+		}
+	}
+	return best, true
+}
+
+// levelOfOne is LevelAt for a rule of one rulebook.
+func levelOfOne(levels []model.PinLevel, r model.Rule, day, at string) (model.PinLevel, bool) {
 	// Where the lock's line holds with a package's lines for all and for a
 	// subject left out, the rule waits there, and they do not move it.
 	if k, found := holding(levels, r, day, at, true); found && k.Waiting {
 		return k, true
 	}
-	return holding(levels, r, day, at, false)
+	if k, found := holding(levels, r, day, at, false); found || r.Level == "" {
+		return k, found
+	}
+	// no line of the project names it here: the level its rulebook has it at
+	return model.PinLevel{For: model.LevelForRule + string(r.ID), Is: r.Level, OfBook: true}, true
 }
 
 // holding is LevelAt among levels, without a package's lines that name r less
@@ -90,7 +110,7 @@ func holding(levels []model.PinLevel, r model.Rule, day, at string, waiting bool
 			continue
 		}
 		c := cmp.Or(compareLayers(k, best), nearer(n, d, names, depth))
-		if !found || c > 0 || c == 0 && loudness(k.Is) > loudness(best.Is) {
+		if !found || c > 0 || c == 0 && k.Is.Rank() > best.Is.Rank() {
 			best, found, names, depth = k, true, n, d
 		}
 	}
@@ -117,7 +137,7 @@ func LevelRows(levels []model.PinLevel, rules []model.Rule, day string, packages
 			_, ok := levelNames(k, r)
 			return !ok || levelEnded(k, day)
 		})
-		if len(named) == 0 {
+		if len(named) == 0 && r.Level == "" {
 			continue
 		}
 		asked := slices.Clone(packages)
@@ -156,7 +176,7 @@ func levelPlaces(is model.Loudness, places, asked []string, word map[string]mode
 			continue
 		}
 		louderBelow := slices.ContainsFunc(places, func(q string) bool {
-			return q != p && under(q, p) && loudness(word[q]) > loudness(is)
+			return q != p && under(q, p) && word[q].Rank() > is.Rank()
 		})
 		switch {
 		case !louderBelow:
@@ -166,6 +186,36 @@ func levelPlaces(is model.Loudness, places, asked []string, word map[string]mode
 		}
 	}
 	return said, not
+}
+
+// LevelSaid is a line of level and a place it says how loud a rule is at.
+type LevelSaid struct {
+	// At is the place, from the project's root, "" for the whole project.
+	At   string
+	Line model.PinLevel
+}
+
+// LevelsSaid are the lines that say how loud r is on day: the one for the whole
+// project, where one holds, then each other one at a folder a line names.
+func LevelsSaid(levels []model.PinLevel, r model.Rule, day string) []LevelSaid {
+	var places []string
+	for _, k := range levels {
+		if _, ok := levelNames(k, r); ok {
+			places = append(places, k.In...)
+		}
+	}
+	slices.Sort(places)
+	var out []LevelSaid
+	root, found := LevelAt(levels, r, day, "")
+	if found {
+		out = append(out, LevelSaid{Line: root})
+	}
+	for _, at := range slices.Compact(places) {
+		if k, ok := LevelAt(levels, r, day, at); ok && (!found || k.For != root.For || k.Is != root.Is || k.File != root.File || k.Line != root.Line) {
+			out = append(out, LevelSaid{At: at, Line: k})
+		}
+	}
+	return out
 }
 
 // LevelFaults are the lines of levels for a rule or a subject that rules does

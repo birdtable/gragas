@@ -74,7 +74,7 @@ func allApart(one, other []held, implied map[string][]string, always map[string]
 // need. Its paths and exemptions are not read, so two rules apart by those
 // alone are not apart.
 func needsOf(r model.Rule, always map[string]bool) [][]string {
-	part, _, _ := strings.Cut(string(r.ID), ".")
+	part := r.ID.Part()
 	out := [][]string{{model.TagName(model.PartDimension, part)}}
 	sc := r.Scope
 	if sc == nil {

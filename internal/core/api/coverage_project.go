@@ -9,7 +9,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
@@ -34,7 +33,7 @@ func CoverageProject(ctx context.Context, p port.Ports, start, pinFile string, a
 		return model.Coverage{}, err
 	}
 	book.Rules = slices.DeleteFunc(slices.Clone(book.Rules), func(r model.Rule) bool {
-		part, _, _ := strings.Cut(string(r.ID), ".")
+		part := r.ID.Part()
 		return !slices.Contains(l.Pin.Parts(), part)
 	})
 	held, err := ViewStanding(ctx, p, nil, book, model.Grid{}, model.Chain{})

@@ -115,17 +115,11 @@ func TestProveOfATableRulebookKeysItsCellAlikeAtTheRootAndBelow(t *testing.T) {
 	}
 }
 
-// cellKeyedByNoFile is a proof made where no file of the checker was listed.
+// cellKeyedByNoFile is a proof made where the checker had a file, read where it
+// has none.
 func cellKeyedByNoFile(t *testing.T) (proveWorld, []model.Cell) {
 	t.Helper()
-	// a grid keyed by no file of the checker, as every table rulebook's was
-	// below the root: declared as another rulebook's, prove does not look for
-	// its files
-	before := newProveWorldOf(t, proveBookValue(checked, func(b *model.Book) {
-		b.Identity.Imports = []model.Import{{Rulebook: "other", Version: "1.0.0"}}
-	}), map[string]string{
-		"book/checkers.jsonl": `{"name":"wrap-plugin","tool":"lint-a","publisher":"team-a","from":"other"}` + "\n",
-	})
+	before := tabledProveWorld(t, map[string]string{"checkers/wrap-plugin/rule.yml": "id: wrap\n"})
 	got, err := coreapi.Prove(t.Context(), before.ports, proveAsk(before.root, true))
 	if err != nil || !got.Wrote {
 		t.Fatalf("the grid to judge: %+v, %v", got, err)

@@ -176,7 +176,7 @@ func switchBeside(t *testing.T, over beside) string {
 func fetchBeside(t *testing.T, over beside) string {
 	t.Helper()
 	w, root := completed(t)
-	_, err := coreapi.FetchParent(t.Context(), over(w), root, parentReleases(w), coreapi.FetchAsk{})
+	_, err := coreapi.FetchBase(t.Context(), over(w), root, parentReleases(w), coreapi.FetchAsk{})
 	if cachedParent(t, w) {
 		t.Error("the altered release was kept")
 	}
