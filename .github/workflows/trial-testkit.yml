@@ -1,7 +1,8 @@
 # A trial on its own branch, never merged: main's tests with go-testkit at one commit that has no tag yet.
 # Every job checks out main's commit and takes that commit of go-testkit in its own checkout, so no commit holds the pin.
-# count: every test of the packages whose test files call testkit's Link, ten times in all, with nothing else changed.
-# rows: two tests, each with one edit, on runners of their own.
+# proof: one test with its own close taken out, red over testkit's TempDir, and green with the close back.
+# count: every t.TempDir() in the tests becomes testenv.TempDir(t), and the packages that call it are tested ten times
+# in all. Tests red over a file left open run again, ten times, with the files as main has them.
 name: trial-testkit
 
 on:
@@ -13,18 +14,85 @@ permissions:
 
 env:
   BASE: 43fa927713bcdc917dc418f0693c98f0f6491c98
-  TESTKIT: f8e81988fbd70a2a23d2b76578caddefd31e9ce1
+  TESTKIT: d807752d897ea1f56a9294ca5bb30310b55dac36
   CGO_ENABLED: '1'
   GOWORK: 'off'
+  SAID: is still open when its test ends
 
 jobs:
+  proof:
+    name: proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BASE }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: take go-testkit at the commit
+        run: |
+          GOFLAGS=-mod=mod go get "github.com/birdtable/go-testkit@$TESTKIT"
+          GOFLAGS=-mod=mod go mod tidy
+      - name: prepare
+        run: |
+          sh gate/ci-prepare.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends tini
+      - name: the close taken out, then put back
+        run: |
+          cat > "$RUNNER_TEMP/proof.pl" <<'PERL'
+          my $world = join "\n",
+            'tr := &hostfs.Tree{}',
+            "\tt.Cleanup(func() { runtime.KeepAlive(tr) }) // no close: the mend taken out",
+            "\tp := worldOver(tr, nil, config.Config{}, nil)",
+            "\tt.Cleanup(func() {",
+            "\t\tif err := p.Store.(io.Closer).Close(); err != nil {",
+            "\t\t\tt.Error(err)",
+            "\t\t}",
+            "\t})";
+          s{(func TestANewFileThatIsNamedIsInTheFacts\(t \*testing\.T\) \{\n.*?\n\})}{
+            my $f = $1;
+            $f =~ s/dir := t\.TempDir\(\)/dir := testenv.TempDir(t)/ or die "no temp folder to change\n";
+            $f =~ s/p := testWorld\(t, nil, config\.Config\{\}\)/$world/ or die "no world to change\n";
+            $f
+          }se or die "no such test\n";
+          for my $line ('"io"', '"runtime"', 'hostfs "github.com/birdtable/gragas/internal/host/fs"',
+                        'testenv "github.com/birdtable/go-testkit"') {
+            my ($path) = $line =~ /("[^"]*")/;
+            s/^(package .*\n)/$1\nimport $line\n/m unless /^(?:import)?\s*(?:\w+ )?\Q$path\E$/m;
+          }
+          PERL
+          file=cmd/gragas/facts_test.go
+          perl -0pi "$RUNNER_TEMP/proof.pl" "$file"
+          git diff -- "$file"
+          export GOFLAGS=-mod=readonly
+          GRAGAS_GIT=$(command -v git)
+          export GRAGAS_GIT
+          run='^TestANewFileThatIsNamedIsInTheFacts$'
+          without=0
+          go test -v -count=1 -run "$run" ./cmd/gragas > "$RUNNER_TEMP/without.log" 2>&1 || without=$?
+          cat "$RUNNER_TEMP/without.log"
+          perl -pi -e 's|runtime\.KeepAlive\(tr\) \}\) // no close: the mend taken out|runtime.KeepAlive(tr)\n\t\tif err := tr.Close(); err != nil {\n\t\t\tt.Error(err)\n\t\t}\n\t})|' "$file"
+          with=0
+          go test -v -count=1 -run "$run" ./cmd/gragas > "$RUNNER_TEMP/with.log" 2>&1 || with=$?
+          cat "$RUNNER_TEMP/with.log"
+          said=no
+          if grep -qF "$SAID" "$RUNNER_TEMP/without.log"; then said=yes; fi
+          echo "PROOF: without the close: exit $without, the text: $said; with it: exit $with"
+          test "$without" != 0 && test "$said" = yes && test "$with" = 0
+
   count:
     name: count ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: 11
       matrix:
         include:
           - {name: cmd-gragas 1, count: 3, pkgs: ./cmd/gragas}
@@ -36,12 +104,17 @@ jobs:
           - {name: journeys 3, count: 3, pkgs: ./internal/journeys}
           - {name: internal 1, count: 5, pkgs: ./internal}
           - {name: internal 2, count: 5, pkgs: ./internal}
-          - name: the rest
+          - name: rest 1
+            count: 10
+            pkgs: ./internal/host/fs ./cmd/gragas-dev ./internal/cli/root ./cmd/gragas-release
+          - name: rest 2
             count: 10
             pkgs: >-
-              ./cmd/gragas-dev ./cmd/gragas-docs ./cmd/gragas-generate ./cmd/gragas-tmp ./internal/config/testing
-              ./internal/host/fs ./internal/host/git ./internal/host/sandbox ./internal/host/store ./internal/host/tool
-              ./internal/host/treepin ./internal/host/trust ./internal/repo/repotest
+              ./internal/config ./internal/host/git ./internal/core/api ./internal/host/store ./internal/host/trust
+              ./internal/host/tool ./internal/config/testing ./internal/repo/docs ./cmd/gragas-generate ./cmd/gragas-tmp
+              ./internal/port/testing ./internal/core/proof ./cmd/gragas-new ./internal/repo/tools ./internal/dev/pinned
+              ./cmd/gragas-names ./cmd/gragas-docs ./internal/host/treepin ./cmd/gragas-crash ./internal/repo/repotest
+              ./internal/repo/gatetest ./internal/host/sandbox ./internal/exit ./internal/dev/gate ./internal/core/audit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,14 +129,45 @@ jobs:
         run: |
           GOFLAGS=-mod=mod go get "github.com/birdtable/go-testkit@$TESTKIT"
           GOFLAGS=-mod=mod go mod tidy
-          git diff --stat
-          git diff go.mod
       - name: prepare
         run: |
           sh gate/ci-prepare.sh
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends tini
-      - name: test
+      - name: the edits
+        env:
+          PKGS: ${{ matrix.pkgs }}
+        run: |
+          grep -rlP '(?<![\w.])(pw\.t|t|f)\.TempDir\(\)' --include='*_test.go' cmd internal > "$RUNNER_TEMP/edited.txt"
+          while read -r f; do
+            perl -pi -e 's/(?<![\w.])(pw\.t|t|f)\.TempDir\(\)/testenv.TempDir($1)/g' "$f"
+            grep -q '"github.com/birdtable/go-testkit"' "$f" || perl -pi -e 's|^(package .*)$|$1\n\nimport testenv "github.com/birdtable/go-testkit"|' "$f"
+          done < "$RUNNER_TEMP/edited.txt"
+          echo "files edited: $(wc -l < "$RUNNER_TEMP/edited.txt")"
+          export GOFLAGS=-mod=readonly
+          read -ra pkgs <<< "$PKGS"
+          : > "$RUNNER_TEMP/back.txt"
+          for round in 1 2 3 4 5 6 7 8; do
+            if go test -count=1 -run '^$' "${pkgs[@]}" > "$RUNNER_TEMP/compile.log" 2>&1; then
+              echo "compiles after round $round; files put back: $(wc -l < "$RUNNER_TEMP/back.txt")"
+              cat "$RUNNER_TEMP/back.txt"
+              exit 0
+            fi
+            cat "$RUNNER_TEMP/compile.log"
+            sed "s|$PWD/||g" "$RUNNER_TEMP/compile.log" | grep -oE '[A-Za-z0-9_./-]+_test\.go:[0-9]+' | sed -E 's|^\./||; s|:[0-9]+$||' | sort -u > "$RUNNER_TEMP/named.txt" || true
+            found=0
+            while read -r f; do
+              if grep -qxF "$f" "$RUNNER_TEMP/edited.txt" && ! git diff --quiet -- "$f"; then
+                git checkout -q -- "$f"
+                echo "$f" >> "$RUNNER_TEMP/back.txt"
+                found=1
+              fi
+            done < "$RUNNER_TEMP/named.txt"
+            if [ "$found" = 0 ]; then echo "the compile fails and names no edited file"; exit 1; fi
+          done
+          echo "the compile still fails after eight rounds"
+          exit 1
+      - name: edited, then unedited for what was red over an open file
         env:
           COUNT: ${{ matrix.count }}
           PKGS: ${{ matrix.pkgs }}
@@ -71,89 +175,53 @@ jobs:
           GRAGAS_GIT=$(command -v git)
           export GRAGAS_GIT
           export GOFLAGS=-mod=readonly
+          cat > "$RUNNER_TEMP/red.jq" <<'JQ'
+          reduce inputs as $e ({hit: {}, sum: {}};
+            if $e.Test == null then .
+            elif $e.Action == "output" and ($e.Output | contains(env.SAID)) then
+              reduce ($e.Test | split("/") | . as $p | range(1; length + 1) | $p[0:.] | join("/")) as $t (.; .hit[$e.Package + " " + $t] = true)
+            elif $e.Action == "pass" or $e.Action == "fail" or $e.Action == "skip" then
+              ($e.Package + " " + $e.Test) as $k
+              | (.hit[$k] // false) as $h
+              | .sum[$k] |= ((. // {runs: 0, open: 0, other: 0})
+                  | .runs += 1
+                  | if $e.Action != "fail" then . elif $h then .open += 1 else .other += 1 end)
+              | .hit[$k] = false
+            else . end)
+          | .sum | to_entries[] | select(.value.open + .value.other > 0)
+          | "\(.key): runs \(.value.runs), open \(.value.open), other \(.value.other)"
+          JQ
+          report() {
+            jq -R -c 'fromjson? // empty' "$RUNNER_TEMP/$1.json" > "$RUNNER_TEMP/$1.events"
+            echo "--- $1: tests red, by name: runs, red over an open file, red for another reason"
+            jq -n -r -f "$RUNNER_TEMP/red.jq" "$RUNNER_TEMP/$1.events" | tee "$RUNNER_TEMP/$1.red"
+            echo "--- $1: packages"
+            jq -r 'select(.Test == null and (.Action == "pass" or .Action == "fail")) | "\(.Package) \(.Action) \(.Elapsed)s"' "$RUNNER_TEMP/$1.events"
+            echo "--- $1: the text, a time limit or a panic"
+            jq -r 'select(.Action == "output" and (.Output | contains(env.SAID) or test("test timed out|^panic:"))) | "\(.Package) \(.Test // "-"): \(.Output | rtrimstr("\n"))"' "$RUNNER_TEMP/$1.events" > "$RUNNER_TEMP/$1.lines"
+            head -200 "$RUNNER_TEMP/$1.lines"
+          }
           read -ra pkgs <<< "$PKGS"
           status=0
-          go test -p 2 -count="$COUNT" -timeout 330m -json "${pkgs[@]}" > "$RUNNER_TEMP/run.json" || status=$?
-          echo "go test ended with $status after -count=$COUNT"
-          jq -R -c 'fromjson? // empty' "$RUNNER_TEMP/run.json" > "$RUNNER_TEMP/events.json"
-          echo "--- tests red, by name: runs, red with the link text, red without it"
-          jq -n -r '
-            reduce inputs as $e ({hit: {}, sum: {}};
-              if $e.Test == null then .
-              elif $e.Action == "output" and ($e.Output | contains("was made before its target")) then
-                reduce ($e.Test | split("/") | . as $p | range(1; length + 1) | $p[0:.] | join("/")) as $t (.; .hit[$e.Package + " " + $t] = true)
-              elif $e.Action == "pass" or $e.Action == "fail" or $e.Action == "skip" then
-                ($e.Package + " " + $e.Test) as $k
-                | (.hit[$k] // false) as $h
-                | .sum[$k] |= ((. // {runs: 0, link: 0, other: 0})
-                    | .runs += 1
-                    | if $e.Action != "fail" then . elif $h then .link += 1 else .other += 1 end)
-                | .hit[$k] = false
-              else . end)
-            | .sum | to_entries[] | select(.value.link + .value.other > 0)
-            | "\(.key): runs \(.value.runs), link \(.value.link), other \(.value.other)"
-          ' "$RUNNER_TEMP/events.json"
-          echo "--- packages"
-          jq -r 'select(.Test == null and (.Action == "pass" or .Action == "fail")) | "\(.Package) \(.Action) \(.Elapsed)s"' "$RUNNER_TEMP/events.json"
-          echo "--- the link text, a time limit or a panic"
-          jq -r 'select(.Action == "output" and (.Output | test("was made before its target|test timed out|^panic:"))) | "\(.Package) \(.Test // "-"): \(.Output | rtrimstr("\n"))"' "$RUNNER_TEMP/events.json" | head -200
+          go test -p 2 -count="$COUNT" -timeout 270m -json "${pkgs[@]}" > "$RUNNER_TEMP/edited.json" || status=$?
+          echo "edited: go test ended with $status after -count=$COUNT"
+          report edited
+          sed -nE 's|^([^ ]+) ([^ /]+): runs [0-9]+, open [1-9][0-9]*, .*|\1 \2|p' "$RUNNER_TEMP/edited.red" > "$RUNNER_TEMP/again.txt"
+          if [ ! -s "$RUNNER_TEMP/again.txt" ]; then
+            echo "no test was red over an open file: no unedited run"
+            exit "$status"
+          fi
+          while read -r f; do git checkout -q -- "$f"; done < "$RUNNER_TEMP/edited.txt"
+          : > "$RUNNER_TEMP/unedited.json"
+          while read -r pkg; do
+            names=$(awk -v p="$pkg" '$1 == p {print $2}' "$RUNNER_TEMP/again.txt" | paste -sd'|' -)
+            echo "unedited, -count=10: $pkg $names"
+            go test -count=10 -timeout 40m -json -run "^($names)\$" "$pkg" >> "$RUNNER_TEMP/unedited.json" || true
+          done < <(cut -d' ' -f1 "$RUNNER_TEMP/again.txt" | sort -u)
+          report unedited
           exit "$status"
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: count ${{ matrix.name }}
-          path: ${{ runner.temp }}/run.json
-
-  rows:
-    name: row ${{ matrix.name }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: link proof
-            package: ./internal/host/fs
-            test: TestTheAdaptersPassTheAbsoluteLinksSuite
-            file: internal/host/fs/links_test.go
-            edit: 's/range plantOrder\(links\)/range slices.Backward(slices.Sorted(maps.Keys(links)))/'
-          - name: set temp
-            package: ./internal/host/trust
-            test: TestARefusedTempFolderIsNamedByTheFolderItMeets
-            file: internal/host/trust/apart_test.go
-            edit: 's/\tnames := configtest\.TempNames\(t\)\n//; s/for _, name := range names \{\n\t\t\tt\.Setenv\(name, dir\)\n\t\t\}/testenv.SetTemp(t, dir)/; s/\n\n\tconfigtest "[^"\n]*"\n/\n/'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ env.BASE }}
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-          cache: false
-      - name: take go-testkit at the commit
-        run: |
-          GOFLAGS=-mod=mod go get "github.com/birdtable/go-testkit@$TESTKIT"
-          GOFLAGS=-mod=mod go mod tidy
-      - name: prepare
-        run: |
-          sh gate/ci-prepare.sh
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends tini
-      - name: the one edit
-        env:
-          EDIT: ${{ matrix.edit }}
-          FILE: ${{ matrix.file }}
-        run: |
-          perl -0pi -e "$EDIT" "$FILE"
-          if git diff --quiet -- "$FILE"; then echo "the edit changed nothing"; exit 1; fi
-          git diff -- "$FILE"
-      - name: the test
-        env:
-          PACKAGE: ${{ matrix.package }}
-          TEST: ${{ matrix.test }}
-        run: |
-          GRAGAS_GIT=$(command -v git)
-          export GRAGAS_GIT
-          GOFLAGS=-mod=readonly go test -v -count=1 -run "^$TEST\$" "$PACKAGE"
+          path: ${{ runner.temp }}/*edited.json
