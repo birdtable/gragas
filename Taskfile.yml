@@ -1669,6 +1669,9 @@ tasks:
       - cmd: |
           {{.STABLE_TMP}}
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' -skip '{{.GOLDEN_LATE}}' ./internal/journeys
+        timeout: 30m
+      - cmd: |
+          {{.STABLE_TMP}}
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' -skip '{{.GOLDEN_EARLY}}' ./internal/journeys
         timeout: 30m
 
@@ -1682,6 +1685,9 @@ tasks:
       - cmd: |
           {{.STABLE_TMP}}
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -count=1 -timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' -skip '{{.GOLDEN_LATE}}' ./internal/journeys
+        timeout: 30m
+      - cmd: |
+          {{.STABLE_TMP}}
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -count=1 -timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' -skip '{{.GOLDEN_EARLY}}' ./internal/journeys
         timeout: 30m
 
