@@ -46,8 +46,8 @@ github.com/birdtable/go-testkit v0.21.0 h1:dLgYBE3mBjguyoBtP7GOTL7lUxH6iFsOIemb+
 github.com/birdtable/go-testkit v0.21.0/go.mod h1:Ul+pTh6rbkqEP+37tSWglPF3lje+5kkU/kFcn3FYViA=
 github.com/birdtable/go-testkit/contain v0.1.5 h1:mKUC4Taz8YmPO8bvOfxGrtZjGtcmQ9LzLonAjtVKn8c=
 github.com/birdtable/go-testkit/contain v0.1.5/go.mod h1:/oJD4Y8CSpRY1tJ16E81WYwI8VIXf55l8Ej1pQVGxmI=
-github.com/birdtable/hatch v0.36.0 h1:dhOK7qz2ERy6/iUo8RNqRBIIqEnV5T6QkPtfzfDT/ew=
-github.com/birdtable/hatch v0.36.0/go.mod h1:IWgvxRKH2uuPI5mj8JayOVCgzCSpEsgZY4WfLWD+W9M=
+github.com/birdtable/hatch v0.37.0 h1:0svj7V4ozYc6sQy/+HZgl4HaqWM8hIYRQmD9DBZpfmQ=
+github.com/birdtable/hatch v0.37.0/go.mod h1:IWgvxRKH2uuPI5mj8JayOVCgzCSpEsgZY4WfLWD+W9M=
 github.com/bmatcuk/doublestar/v4 v4.10.7 h1:zcFCzVP2tosKRCXLXISX2dQ9YWXAvB3u7bhc1CDLc64=
 github.com/bmatcuk/doublestar/v4 v4.10.7/go.mod h1:xBQ8jztBU6kakFMg+8WGxn0c6z1fTSPVIjEY1Wr7jzc=
 github.com/bored-engineer/go-launchd v0.0.0-20241220214420-b514778f4f80 h1:O7c0CDkfGaIa7eNktOIBoPpuaq0zazOqB3iTghXIySw=
