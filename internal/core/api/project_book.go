@@ -39,9 +39,10 @@ func projectBook(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 
 // rulebookOf is projectBook's read of the rulebook the pin names.
 func rulebookOf(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (BookReport, *pinnedRelease, error) {
+	var none BookReport
 	released, err := holdsRelease(p.Tree, l)
 	if err != nil {
-		return BookReport{}, nil, err
+		return none, nil, err
 	}
 	if !released {
 		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
@@ -51,13 +52,13 @@ func rulebookOf(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	// loads with the rulebook is read here, and hidden in what is said.
 	names, notice, err := readBookNames(p.Owned, ask.NamesFile)
 	if err != nil {
-		return BookReport{}, nil, maskErr(names, err)
+		return none, nil, maskErr(names, err)
 	}
 	got, book, err := releaseAtLock(ctx, p, l, ask)
 	if err != nil {
-		return BookReport{}, nil, maskErr(names, err)
+		return none, nil, maskErr(names, err)
 	}
-	rep := BookReport{Book: book, names: names}
+	rep := BookReport{Book: book, names: names, say: SayBeforeCut(p.Owned, ask.NamesFile)}.saying(ask.Releases.Say)
 	if names == nil {
 		if notice == "" {
 			notice = format.NamesUnlisted

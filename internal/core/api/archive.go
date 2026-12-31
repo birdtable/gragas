@@ -141,6 +141,16 @@ func mapPathOf(dir, successor string) string {
 	return below(dir, release.RuleMapDir+"/"+successor+".json")
 }
 
+// mapRefused is the refusal of an archive whose rule map does not hold: msg
+// and then parts, each said by say, and hint, what mends it before the archive.
+func mapRefused(say func(string) string, hint, msg string, parts []string) error {
+	said := make([]string, len(parts))
+	for i, s := range parts {
+		said[i] = saidSentence(s, say)
+	}
+	return &release.Refusal{Msg: msg + strings.Join(said, "; "), Hint: hint + ", then archive again", Advice: true}
+}
+
 // mapHolds holds the rule map of l toward successor to what an archive needs
 // of it, and says how many rows it has: it is there, no rule map is faulty,
 // each row arrives at a rule the successor holds and has not retired, and
@@ -148,14 +158,8 @@ func mapPathOf(dir, successor string) string {
 func mapHolds(ctx context.Context, p port.Ports, rs Releases, l writtenBook, successor string, names *format.Names) (int, error) {
 	say := loginsThen(names.Mask)
 	at := saidBy("/", mapPathOf(l.Dir, successor), say)
-	refuse := func(hint, msg string, parts []string) (int, error) {
-		for i, s := range parts {
-			parts[i] = saidSentence(s, say)
-		}
-		return 0, &release.Refusal{Msg: msg + strings.Join(parts, "; "), Hint: hint + ", then archive again", Advice: true}
-	}
 	if successor == l.Book.Identity.Name {
-		return refuse("name the rulebook that takes this one's place", "a rulebook is not its own successor", nil)
+		return 0, mapRefused(say, "name the rulebook that takes this one's place", "a rulebook is not its own successor", nil)
 	}
 	var faults []string
 	for _, f := range l.found {
@@ -164,11 +168,11 @@ func mapHolds(ctx context.Context, p port.Ports, rs Releases, l writtenBook, suc
 		}
 	}
 	if len(faults) > 0 {
-		return refuse("mend the rule maps", "a rule map of this rulebook is faulty: ", faults)
+		return 0, mapRefused(say, "mend the rule maps", "a rule map of this rulebook is faulty: ", faults)
 	}
 	i := slices.IndexFunc(l.Book.RuleMaps, func(m model.RuleMapDecl) bool { return m.Toward == successor })
 	if i < 0 {
-		return refuse("write "+at+" with a row for each active rule", at+" is not there, so a project would not be told where its rules go", nil)
+		return 0, mapRefused(say, "write "+at+" with a row for each active rule", at+" is not there, so a project would not be told where its rules go", nil)
 	}
 	one := l.Book
 	one.RuleMaps = l.Book.RuleMaps[i : i+1]
@@ -194,14 +198,14 @@ func mapHolds(ctx context.Context, p port.Ports, rs Releases, l writtenBook, suc
 		for i, f := range found {
 			wrong[i] = f.Message
 		}
-		return refuse("mend those rows of "+at, at+" leads nowhere for a rule: ", wrong)
+		return 0, mapRefused(say, "mend those rows of "+at, at+" leads nowhere for a rule: ", wrong)
 	}
 	if left := release.Unmapped(l.Book, m); len(left) > 0 {
 		ids := make([]string, len(left))
 		for i, id := range left {
 			ids[i] = string(id)
 		}
-		return refuse("add a row for each to "+at+": the rule it goes to, or the mark none, with the reason", at+" has no row for these active rules: ", ids)
+		return 0, mapRefused(say, "add a row for each to "+at+": the rule it goes to, or the mark none, with the reason", at+" has no row for these active rules: ", ids)
 	}
 	return len(m.Rows), nil
 }

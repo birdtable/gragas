@@ -51,7 +51,7 @@ func TestANoConfigRowGivesWayToThePluginThatReadsItsPlacedFile(t *testing.T) {
 				shape.beside = map[string]string{
 					folder + "plugin.wasm": mod,
 					folder + "plugin.json": `{"contract": 4, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "1.0.0", "tool": "` + tool +
-						`", "tool_versions": ">=1.0.0 <3.0.0", "targets": ["source"], "provides": [` + c.provides + `], "delivery": "place", "extends": false, "place": ["` + file + `"], ` +
+						`", "tool_versions": ">=1.0.0 <3.0.0", "targets": ["source", "config"], "provides": [` + c.provides + `], "delivery": "place", "extends": false, "place": ["` + file + `"], ` +
 						`"setting": {"file": "` + file + `", "argv": ["--config", "{file}"]}, "warning": false, ` +
 						`"programs": [{"id": "` + tool + `", "path": "bin/x", "version_argv": ["--version"], "versions": ">=1.0.0 <3.0.0"}], "wasm": "` + digest.Prefixed([]byte(mod)) + "\"}\n",
 					"presets/" + tool + "/" + file: set,
@@ -69,7 +69,7 @@ func TestANoConfigRowGivesWayToThePluginThatReadsItsPlacedFile(t *testing.T) {
 			if c.installed {
 				p = servedBy(w.World, l.Root, tool, "1.0.0", tool)
 				p.Facts.ToolVersions = ">=1.0.0 <3.0.0"
-				p.Facts.Targets = []plugin.Target{plugin.TargetSource}
+				p.Facts.Targets = []plugin.Target{plugin.TargetSource, plugin.TargetConfig}
 				p.Facts.Config, p.Facts.Build = nil, &plugin.ManifestBuild{Names: []string{file}, Inputs: []string{}}
 				p.Facts.Setting = &plugin.Setting{Argv: &plugin.SettingArgv{File: file, Argv: []string{"--config", "{file}"}}}
 				p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
@@ -78,7 +78,7 @@ func TestANoConfigRowGivesWayToThePluginThatReadsItsPlacedFile(t *testing.T) {
 				}
 				p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
 				p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
-					return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: file, Text: set}}}, nil
+					return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: file, Role: plugin.RoleBuilt, Text: set}}}, nil
 				}
 				p.OnEntries = func(req plugin.EntriesRequest) (plugin.EntriesResponse, error) {
 					on := len(req.Config) == 1 && *req.Config[0].Data.Text == set

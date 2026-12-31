@@ -193,6 +193,67 @@ func TestEveryBuildOfAGoToolNamesItsModule(t *testing.T) {
 	}
 }
 
+// toolVerifyLoop is a for: line of the Taskfile and the command it runs for each item.
+var toolVerifyLoop = regexp.MustCompile(`(?m)^      - for: \[([^\]]*)\]\n        cmd: (.*)$`)
+
+// toolVerifyProblems is each go tool of tools whose module section, task tools,
+// does not hold to its sum file with go mod verify before it calls tools-go.
+func toolVerifyProblems(section string, tools map[string]string) []string {
+	before, _, ok := strings.Cut(section, "\n      - task: tools-go\n")
+	if !ok {
+		return []string{"task tools does not call tools-go"}
+	}
+	verified := map[string]bool{}
+	cd := regexp.MustCompile(`^cd (\S+) && .*\bgo mod verify(?: -modfile=(\S+))?$`)
+	for _, loop := range toolVerifyLoop.FindAllStringSubmatch(before, -1) {
+		for item := range strings.SplitSeq(loop[1], ",") {
+			m := cd.FindStringSubmatch(strings.ReplaceAll(loop[2], "{{.ITEM}}", strings.TrimSpace(item)))
+			if m == nil {
+				continue
+			}
+			file := m[2]
+			if file == "" {
+				file = "go.mod"
+			}
+			verified[path.Join(m[1], file)] = true
+		}
+	}
+	var out []string
+	for _, id := range slices.Sorted(maps.Keys(tools)) {
+		if name := toolModuleFile(id); !verified[name] {
+			out = append(out, "task tools builds "+id+" without go mod verify of "+name+" before tools-go")
+		}
+	}
+	return out
+}
+
+// TestTaskToolsVerifiesEveryToolsModuleBeforeItBuilds: go build holds a module's
+// zip to its sum file, but reads the unpacked folders, which only go mod verify
+// holds. Planted: a module left out of either loop, a loop that does not verify,
+// and the build moved before the loops, are red.
+func TestTaskToolsVerifiesEveryToolsModuleBeforeItBuilds(t *testing.T) {
+	t.Parallel()
+	tools, section := goTools(t), taskSection(t, "tools")
+	for _, p := range toolVerifyProblems(section, tools) {
+		t.Error(p)
+	}
+	const build = "\n      - task: tools-go\n"
+	for _, plant := range []struct{ name, old, new string }{
+		{"a module of its own folder left out", "go-licenses, dupl]", "go-licenses]"},
+		{"a module beside hatch's left out", "for: [go, gitleaks]", "for: [go]"},
+		{"a loop that only downloads", " && GOFLAGS=-mod=readonly go mod verify\n", "\n"},
+		{"the build before the loops", "\n      - for: [go, gitleaks]", build + "      - for: [go, gitleaks]"},
+	} {
+		if !strings.Contains(section, plant.old) {
+			t.Errorf("plant %q: task tools holds no %q", plant.name, plant.old)
+			continue
+		}
+		if len(toolVerifyProblems(strings.Replace(section, plant.old, plant.new, 1), tools)) == 0 {
+			t.Errorf("plant %q: judged sound", plant.name)
+		}
+	}
+}
+
 // TestTheCommitsGoInputsNameEveryToolsModuleFile stages each tools module file alone, in a scratch
 // repository, and asks git the question the commit's members ask before they skip.
 func TestTheCommitsGoInputsNameEveryToolsModuleFile(t *testing.T) {

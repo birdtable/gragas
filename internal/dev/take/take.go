@@ -93,8 +93,9 @@ func (l List) Kind(file string) Kind {
 
 var (
 	blockBegin = regexp.MustCompile(`^<!-- ([a-z-]+):begin `)
-	goHeader   = regexp.MustCompile(`^// Code generated .* DO NOT EDIT\.$`)
-	saysSo     = regexp.MustCompile(`^\s*(?:(?://|#|<!--)\s*(?:[Gg]enerated (?:by|from)|This file was automatically generated)|"(?:\$generated|generated_by)")`)
+	// spelled apart, so this file holds no generated-file header
+	goHeader = regexp.MustCompile(`^// Code ` + `generated .* DO NOT ` + `EDIT\.$`)
+	saysSo   = regexp.MustCompile(`^\s*(?:(?://|#|<!--)\s*(?:[Gg]enerated (?:by|from)|This file was automatically generated)|"(?:\$generated|generated_by)")`)
 )
 
 // SaysGenerated says whether file calls itself generated: by its name, or by

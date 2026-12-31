@@ -135,8 +135,10 @@ const fixtureProjects = "../../host/assets/fixture/projects"
 
 // TestTheFixtureProjectsAreRead: each JSON file under a .gragas folder of the
 // clean and weakened fixture projects is read by the reader of its name, and
-// what it reads renders, reads back and renders the same bytes. A file no reader is named
-// for is red, so the suite holds no file in a form nothing reads.
+// what it reads renders, reads back and renders the same bytes. The lock and
+// the record of old findings render the file's own bytes, and the record holds
+// a finding. A file no reader is named for is red, so the suite holds no file
+// in a form nothing reads.
 func TestTheFixtureProjectsAreRead(t *testing.T) {
 	t.Parallel()
 	byName := map[string]kind{}
@@ -173,6 +175,20 @@ func TestTheFixtureProjectsAreRead(t *testing.T) {
 				}
 				continue
 			}
+			if filepath.Base(path) == "baseline.jsonl" {
+				record, err := project.ParseWeakerRecord(rel, data)
+				if err != nil {
+					t.Errorf("%s: %v", p, err)
+					continue
+				}
+				if len(record.Findings) == 0 {
+					t.Errorf("%s: %s holds no old finding", p, rel)
+				}
+				if out, err := project.RenderWeakerRecord(record); err != nil || !bytes.Equal(out, data) {
+					t.Errorf("%s: %s does not read back as it renders: %v", p, rel, err)
+				}
+				continue
+			}
 			k, ok := byName[filepath.Base(path)]
 			if !ok {
 				t.Errorf("%s: %s is no reader's file", p, rel)
@@ -189,8 +205,8 @@ func TestTheFixtureProjectsAreRead(t *testing.T) {
 				t.Errorf("%s: %s does not read back as it renders: %v", p, rel, err)
 			}
 		}
-		if want := 2 + len(kinds()) + 1; read != want {
-			t.Errorf("%s: read %d files under .gragas, want %d: the pin, the lock, one of each kind, and a second manifest", p, read, want)
+		if want := 3 + len(kinds()) + 1; read != want {
+			t.Errorf("%s: read %d files under .gragas, want %d: the pin, the lock, the record of old findings, one of each kind, and a second manifest", p, read, want)
 		}
 	}
 }

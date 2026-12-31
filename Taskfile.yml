@@ -294,7 +294,7 @@ tasks:
     cmds:
       - cmd: "{{.GOFLAGS_GUARD}}"
         timeout: 1m
-      - cmd: 'go build -trimpath -o "{{.TOOLS}}/gragas-dev{{exeExt}}" ./cmd/gragas-dev'
+      - cmd: 'CGO_ENABLED=0 go build -trimpath -o "{{.TOOLS}}/gragas-dev{{exeExt}}" ./cmd/gragas-dev'
         timeout: 5m
       - cmd: 'echo "lap: gate-build built gragas-dev in $(( {{now | unixEpoch}} - {{.START}} )) s"'
         timeout: 1m
@@ -1135,7 +1135,7 @@ tasks:
     cmds:
       - cmd: "{{.GOFLAGS_GUARD}}"
         timeout: 1m
-      - cmd: 'git rev-parse -q --verify MERGE_HEAD && test -x "{{.GATE}}" || go build -trimpath -o "{{.TOOLS}}/gragas-dev{{exeExt}}" ./cmd/gragas-dev'
+      - cmd: 'git rev-parse -q --verify MERGE_HEAD && test -x "{{.GATE}}" || CGO_ENABLED=0 go build -trimpath -o "{{.TOOLS}}/gragas-dev{{exeExt}}" ./cmd/gragas-dev'
         timeout: 5m
 
   explorer-format:

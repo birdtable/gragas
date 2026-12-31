@@ -1584,50 +1584,6 @@
             "text": "a finding with no file"
           },
           "ruleId": "gragas.project.36"
-        },
-        {
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "tools/lint.yml"
-                },
-                "region": {
-                  "startLine": 3
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "a finding"
-          },
-          "properties": {
-            "gragas": {
-              "fix": "mend it"
-            }
-          },
-          "ruleId": "gragas.project.37"
-        },
-        {
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "tools/lint.yml"
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "a finding with no line"
-          },
-          "ruleId": "gragas.project.37"
-        },
-        {
-          "message": {
-            "text": "a finding with no file"
-          },
-          "ruleId": "gragas.project.37"
         }
       ],
       "tool": {
@@ -1834,12 +1790,6 @@
             },
             {
               "id": "gragas.project.36",
-              "shortDescription": {
-                "text": "A folder the pin leaves out of the check of exports since the merge base gives no reason"
-              }
-            },
-            {
-              "id": "gragas.project.37",
               "shortDescription": {
                 "text": "A folder the pin leaves out of the check of exports since the merge base gives no reason"
               }

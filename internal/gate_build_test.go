@@ -56,7 +56,7 @@ func TestEachTierBuildsTheGatesProgramOnceBeforeItsFirstGateCall(t *testing.T) {
 	}
 	for _, p := range []struct{ what, from, to string }{
 		{"a go run of the gate's program", "go build -trimpath -o \"{{.TOOLS}}/gragas-dev{{exeExt}}\" ./cmd/gragas-dev", "go run -trimpath ./cmd/gragas-dev"},
-		{"a gate-build that builds before the guard", "      - cmd: \"{{.GOFLAGS_GUARD}}\"\n        timeout: 1m\n      - cmd: 'go build -trimpath -o \"{{.TOOLS}}/gragas-dev{{exeExt}}\" ./cmd/gragas-dev'\n        timeout: 5m\n", "      - cmd: 'go build -trimpath -o \"{{.TOOLS}}/gragas-dev{{exeExt}}\" ./cmd/gragas-dev'\n        timeout: 5m\n      - cmd: \"{{.GOFLAGS_GUARD}}\"\n        timeout: 1m\n"},
+		{"a gate-build that builds before the guard", "      - cmd: \"{{.GOFLAGS_GUARD}}\"\n        timeout: 1m\n      - cmd: 'CGO_ENABLED=0 go build -trimpath -o \"{{.TOOLS}}/gragas-dev{{exeExt}}\" ./cmd/gragas-dev'\n        timeout: 5m\n", "      - cmd: 'CGO_ENABLED=0 go build -trimpath -o \"{{.TOOLS}}/gragas-dev{{exeExt}}\" ./cmd/gragas-dev'\n        timeout: 5m\n      - cmd: \"{{.GOFLAGS_GUARD}}\"\n        timeout: 1m\n"},
 		{"a tier that begins with a gate call", "      - task: gate-build\n        timeout: 5m\n      - cmd: '{{.GATE}} landing begin", "      - cmd: '{{.GATE}} landing begin"},
 	} {
 		planted := strings.Replace(taskfile, p.from, p.to, 1)

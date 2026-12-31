@@ -42,7 +42,7 @@ func toolsCrossProblems(taskfile, member, pins string) []string {
 	}
 	for _, want := range []string{
 		"{{.GATE}} tools-cross --platforms {{join \",\" .TOOL_PLATFORMS}}",
-		"--lock {{.LOCK_FILE}} --pins {{.PINS_FILE}}",
+		"--module {{.TOOL_MODULES}} --pins {{.PINS_FILE}}",
 		"--bin .tools/cross ",
 		"{{join \" \" .GO_TOOLS}}",
 	} {
@@ -110,7 +110,7 @@ func toolsCrossPartsProblems(taskfile, part string, members, cis map[int]string,
 	}
 	for _, want := range []string{
 		"{{.GATE}} tools-cross --platforms {{.PLATFORMS}}",
-		"--lock {{.LOCK_FILE}} --pins {{.PINS_FILE}}",
+		"--module {{.TOOL_MODULES}} --pins {{.PINS_FILE}}",
 		"--bin .tools/cross ",
 		"{{join \" \" .GO_TOOLS}}",
 	} {
@@ -159,6 +159,7 @@ func TestEveryPlatformsGoToolSumIsProvedOnCI(t *testing.T) {
 		{"the build not for every system", "member", "{{join \",\" .TOOL_PLATFORMS}}", "linux/amd64"},
 		{"the files not checked or built", "member", "{{.GATE}} tools-cross", "{{.GATE}} tools-go"},
 		{"the files built into the tools in use", "member", "--bin .tools/cross ", "--bin {{.TOOLS}} "},
+		{"the sums read from another folder", "member", "--module {{.TOOL_MODULES}} ", "--module elsewhere "},
 	} {
 		args := map[string]string{"taskfile": taskfile, "member": member}
 		if !strings.Contains(args[plant.file], plant.old) {
@@ -197,6 +198,7 @@ func TestTheThreeCrossToolsJobsShareTheProofOnce(t *testing.T) {
 		{"a part left out", "taskfile", "  TOOL_PLATFORMS_3: [windows/amd64]\n", ""},
 		{"the part's build not for its systems", "part", "--platforms {{.PLATFORMS}}", "--platforms linux/amd64"},
 		{"the part's files built into the tools in use", "part", "--bin .tools/cross ", "--bin {{.TOOLS}} "},
+		{"the part's sums read from another folder", "part", "--module {{.TOOL_MODULES}} ", "--module elsewhere "},
 		{"a part built from another part's systems", "member2", ".TOOL_PLATFORMS_2", ".TOOL_PLATFORMS_1"},
 		{"a ci target calls another part", "ci3", "- task: cross-tools-3\n", "- task: cross-tools-1\n"},
 		{"a ci target's call ignores its error", "ci1", "- task: cross-tools-1\n", "- task: cross-tools-1\n        ignore_error: true\n"},

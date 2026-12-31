@@ -28,6 +28,12 @@ func stateRecordWorld(t *testing.T, state string, index map[string]string) (proj
 // tested row, one reader and one plugin each.
 func toolsRecordWorld(t *testing.T, state string, index map[string]string, tools ...string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
 	t.Helper()
+	return ruledRecordWorld(t, state, index, func(*model.Rule) {}, tools...)
+}
+
+// ruledRecordWorld is toolsRecordWorld with edit made to each of its rules.
+func ruledRecordWorld(t *testing.T, state string, index map[string]string, edit func(*model.Rule), tools ...string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
+	t.Helper()
 	w := tableWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
@@ -35,7 +41,7 @@ func toolsRecordWorld(t *testing.T, state string, index map[string]string, tools
 	identity.Tested.Tools = nil
 	for i, tool := range tools {
 		identity.Tested.Tools = append(identity.Tested.Tools, model.Version{Name: tool, Version: "2.5.0"})
-		rules = append(rules, rule(fmt.Sprintf("go.errors.%d", i+1), "active", tool, "k"))
+		rules = append(rules, changed(rule(fmt.Sprintf("go.errors.%d", i+1), "active", tool, "k"), edit))
 	}
 	book := w.Seed("/book", projBook(goRules(rules...), func(b *model.Book) { b.Identity = identity }))
 	files := map[string]string{"a.json": "{}\n"}
@@ -141,7 +147,9 @@ func TestCheckReadsAToolsConfigAtThePluginsFirstTarget(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, l, a := stateRecordWorld(t, "", map[string]string{})
+			// bound at prose, which each plugin serves: no release ships a
+			// binding at a target its plugin does not, and none is judged
+			w, l, a := ruledRecordWorld(t, "", map[string]string{}, func(r *model.Rule) { r.Bindings[0].Target = model.TargetProse }, "lint-a")
 			p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
 			p.Facts.Targets, p.Facts.ToolVersions = c.targets, ">=2.0.0 <3.0.0"
 			p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}

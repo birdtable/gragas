@@ -3,13 +3,18 @@ package verify_test
 import (
 	"context"
 	"fmt"
+	"os"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/cli/cmd/verify"
 	"github.com/birdtable/gragas/internal/cli/kit"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
+
+// TestMain starts from the shared test setup.
+func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 
 // session answers what verify asks of its run, and keeps how the run ended.
 // Anything else it is asked for is a nil Session, so the test fails on it.

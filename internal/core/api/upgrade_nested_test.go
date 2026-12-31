@@ -169,9 +169,11 @@ func TestAnUpgradeNamesTheNestedProjectsItLeavesAlone(t *testing.T) {
 			f[pinFile] = strings.Replace(strings.Replace(f[pinFile], ",\n      \"version\": \"1.0.0\"", "", 1), upFrom, "book", 1)
 			delete(f, upLock)
 		}, "its pin names a folder, read as it stands"},
-		"the old form":            {func(_ *testing.T, _ upProject, f map[string]string) { f[pinFile] = oldNestedPin }, "has no rulebooks member"},
-		"a pin of a format alone": {func(_ *testing.T, _ upProject, f map[string]string) { f[pinFile] = "{\"format\":1}\n" }, pinFile},
-		"no lock":                 {func(_ *testing.T, _ upProject, f map[string]string) { delete(f, upLock) }, "it has no lock"},
+		"the old form": {func(_ *testing.T, _ upProject, f map[string]string) { f[pinFile] = oldNestedPin }, "has no rulebooks member"},
+		"a pin of a source alone": {func(_ *testing.T, _ upProject, f map[string]string) {
+			f[pinFile] = "{\"format\":1,\"source\":\"book\"}\n"
+		}, pinFile},
+		"no lock": {func(_ *testing.T, _ upProject, f map[string]string) { delete(f, upLock) }, "it has no lock"},
 		"a lock that does not read": {func(_ *testing.T, _ upProject, f map[string]string) {
 			f[upLock] = "{\n"
 		}, upLock},

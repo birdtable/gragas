@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -32,14 +31,15 @@ func VerifyProject(ctx context.Context, p port.Ports, start, pinFile string, ask
 	if err != nil {
 		return model.Verify{}, err
 	}
-	planned, err := planVerify(ctx, p, start, pinFile, verifyAsk{ProjectAsk: ask, Say: loginsThen(names.Mask)})
+	say := loginsThen(names.Mask)
+	planned, err := planVerify(ctx, p, start, pinFile, verifyAsk{ProjectAsk: ask, Say: say})
 	if err != nil {
 		if errors.Is(err, port.ErrHeld) {
 			return model.Verify{}, fmt.Errorf("%w (%w)", ErrVerifyBusy, maskedOut(err, names))
 		}
 		return model.Verify{}, maskedOut(err, names)
 	}
-	return maskedVerify(verifyReport(planned, planned.cells), names), nil
+	return maskedVerify(verifyReport(planned, planned.cells), say), nil
 }
 
 // verifyReport is the answer of a planned verify whose run came to cells.
@@ -78,27 +78,27 @@ func verifyShownJobs(planned verifyPlanned) []proof.Job {
 	return out
 }
 
-// maskedVerify is v with the logins and the listed names hidden, and then cut
-// and escaped, in what a tool, a plugin or the project can have written.
-func maskedVerify(v model.Verify, names *format.Names) model.Verify {
-	say := func(text string) string {
-		return model.Shown(model.CutWords(textSaid(names, text), verifyShownMost, "..."))
+// maskedVerify is v as say, the run's, lets its words be said, and then cut and
+// escaped, in what a tool, a plugin or the project can have written.
+func maskedVerify(v model.Verify, say func(string) string) model.Verify {
+	shown := func(text string) string {
+		return model.Shown(model.CutWords(say(text), verifyShownMost, "..."))
 	}
 	for i := range v.Tools {
 		t := &v.Tools[i]
-		t.Tool, t.Version, t.Why = say(t.Tool), say(t.Version), say(t.Why)
+		t.Tool, t.Version, t.Why = shown(t.Tool), shown(t.Version), shown(t.Why)
 	}
 	for i := range v.Rules {
 		r := &v.Rules[i]
-		r.Rule, r.Why = model.RuleID(say(string(r.Rule))), say(r.Why)
+		r.Rule, r.Why = model.RuleID(shown(string(r.Rule))), shown(r.Why)
 		for k := range r.Breaks {
 			b := &r.Breaks[k]
-			b.Tool, b.Setting = say(b.Tool), say(b.Setting)
-			var shown []string
+			b.Tool, b.Setting = shown(b.Tool), shown(b.Setting)
+			var files []string
 			for _, f := range b.Files {
-				shown = append(shown, say(f))
+				files = append(files, shown(f))
 			}
-			b.Files = shown
+			b.Files = files
 		}
 	}
 	return v

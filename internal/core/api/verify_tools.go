@@ -37,7 +37,7 @@ func verifyTools(ctx context.Context, read *projectRead, served map[string]port.
 			continue
 		}
 		m := pl.Manifest()
-		version, err := foundVersion(ctx, read.p, ProveAsk{Root: read.l.Root, Command: "verify", Engine: ask.Engine, Level: model.Isolated}, name, pl)
+		version, err := foundVersion(ctx, read.p, ProveAsk{Root: read.l.Root, Say: ask.Say, Command: "verify", Engine: ask.Engine, Level: model.Isolated}, name, pl)
 		if errors.Is(err, port.ErrStepNotReady) || errors.Is(err, port.ErrUnavailable) {
 			out.notReady[name] = err.Error()
 			continue

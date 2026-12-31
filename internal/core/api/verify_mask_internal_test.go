@@ -24,7 +24,7 @@ func TestVerifyHidesCutsAndEscapesWhatOthersWrote(t *testing.T) {
 	got := maskedVerify(model.Verify{
 		Tools: []model.VerifyTool{{Tool: "lint", Why: long}},
 		Rules: []model.VerifyRule{{Rule: model.RuleID(name + ".errors.1"), Why: name, Breaks: []model.VerifyBreak{{Tool: "lint", Files: []string{"first", "x\x1b" + name}, Setting: "s"}}}},
-	}, names)
+	}, loginsThen(names.Mask))
 	if n := len([]rune(got.Tools[0].Why)); n > verifyShownMost+len("...") {
 		t.Errorf("the tool's why is %d runes, want %d at most", n, verifyShownMost)
 	}

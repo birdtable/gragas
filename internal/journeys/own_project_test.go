@@ -78,16 +78,16 @@ func TestAProjectWithTwelveOwnRules(t *testing.T) {
 	put(t, dir, files)
 	commitAll(t, dir, env)
 
-	listed := func(when string) {
+	listed := func(when, base string) {
 		t.Helper()
 		r := run(t, dir, env, "check", "--list")
-		for _, id := range append([]string{"base.errors.1"}, ids...) {
+		for _, id := range append([]string{base}, ids...) {
 			if !strings.Contains(r.stdout, id+" (") {
 				t.Errorf("%s: exit %d, check --list lacks %s\n%s%s", when, r.code, id, r.stdout, r.stderr)
 			}
 		}
 	}
-	listed("on the first release")
+	listed("on the first release", "base.errors.1")
 
 	asPlanned(t, dir, env, "init --agents", "init", "--agents", moveHarness)
 	said := ownSaidIn(t, dir)
@@ -113,7 +113,11 @@ func TestAProjectWithTwelveOwnRules(t *testing.T) {
 
 	movedRelease(t, source, first)
 	ends(t, "upgrade --apply", run(t, dir, env, "upgrade", "--apply"), 0, "done")
-	listed("after the upgrade")
+	// the next release retires base.errors.1 for base.errors.3
+	listed("after the upgrade", "base.errors.3")
+	if r := run(t, dir, env, "check", "--list"); strings.Contains(r.stdout, "base.errors.1 (") {
+		t.Errorf("after the upgrade: check --list still holds base.errors.1\n%s", r.stdout)
+	}
 	held("after the upgrade")
 	for p, want := range files {
 		if got := read(t, dir, filepath.FromSlash(p)); got != want {

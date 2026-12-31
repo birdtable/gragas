@@ -306,14 +306,19 @@ func lineLike(text string) bool {
 func TestNoAdviceIsALineToType(t *testing.T) {
 	t.Parallel()
 	for _, pkg := range []struct {
-		dir  string
-		many int
-	}{{".", 90}, {"../project", 6}, {"../../cli/root", 4}} {
-		h, advised := sourceIn(t, pkg.dir), 0
+		dir string
+		// many and lines are the least times the source says advice and a line
+		// to type. The project's records give lines alone.
+		many, lines int
+	}{{".", 90, 15}, {"../project", 0, 2}, {"../../cli/root", 4, 0}} {
+		h, advised, typed := sourceIn(t, pkg.dir), 0, 0
 		for _, fn := range h.decls {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if call, is := n.(*ast.CallExpr); is && calledName(call) == "toType" {
 					texts, _ := h.begins(call.Args[0], fn, map[string][]string{})
+					if len(texts) > 0 {
+						typed++
+					}
 					for _, s := range texts {
 						if s != "" && !strings.HasPrefix(s, "gragas ") && !strings.HasPrefix(s, "git ") {
 							t.Errorf("%s: the line to type begins with %q, no command", h.set.Position(n.Pos()), s)
@@ -344,8 +349,9 @@ func TestNoAdviceIsALineToType(t *testing.T) {
 				return true
 			})
 		}
-		if advised < pkg.many {
-			t.Errorf("control: %s says %d times that a hint is advice, want %d or more", pkg.dir, advised, pkg.many)
+		if advised < pkg.many || typed < pkg.lines {
+			t.Errorf("control: %s says %d times that a hint is advice and %d times that it is a line to type, want %d and %d or more",
+				pkg.dir, advised, typed, pkg.many, pkg.lines)
 		}
 	}
 }

@@ -28,7 +28,7 @@ func keyedProject(t *testing.T, held bool, set func(*porttest.StandinPlugin)) (m
 		shape.beside = map[string]string{
 			folder + "plugin.wasm": mod,
 			folder + "plugin.json": `{"contract": 4, "needs": [], "kind": "tool", "name": "` + keyedTool + `", "version": "1.0.0", "tool": "` + keyedTool +
-				`", "tool_versions": ">=1.0.0 <3.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "place", "extends": false, "place": ["standin.conf"], ` +
+				`", "tool_versions": ">=1.0.0 <3.0.0", "targets": ["source", "config"], "provides": ["entries"], "delivery": "place", "extends": false, "place": ["standin.conf"], ` +
 				`"setting": {"file": "standin.conf", "argv": ["--config", "{file}"]}, "warning": false, "config": {"files": [".changie.yaml", ".changie.yml"]}, ` +
 				`"programs": [{"id": "` + keyedTool + `", "path": "bin/x", "version_argv": ["--version"], "versions": ">=1.0.0 <3.0.0"}], "wasm": "` + digest.Prefixed([]byte(mod)) + "\"}\n",
 			"presets/" + keyedTool + "/standin.conf": "lines\n",
@@ -48,7 +48,7 @@ func keyedProject(t *testing.T, held bool, set func(*porttest.StandinPlugin)) (m
 	if set != nil {
 		p = servedBy(w.World, l.Root, keyedTool, "1.0.0", keyedTool)
 		p.Facts.ToolVersions = ">=1.0.0 <3.0.0"
-		p.Facts.Targets = []plugin.Target{plugin.TargetSource}
+		p.Facts.Targets = []plugin.Target{plugin.TargetSource, plugin.TargetConfig}
 		p.Facts.Config = &plugin.ToolConfig{Files: []string{".changie.yaml", ".changie.yml"}, Beside: []string{}}
 		p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: keyedTool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 		p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
