@@ -451,3 +451,17 @@ func TestAReportOutsideTheWorkingFolderIsRead(t *testing.T) {
 		})
 	}
 }
+
+// TestBaselineLeavesTheLinesThatAreGone: a write of the old findings carries
+// the recorded lines that are gone.
+// Risk: the list leave prints from is lost at the next gragas baseline.
+func TestBaselineLeavesTheLinesThatAreGone(t *testing.T) {
+	t.Parallel()
+	const gone = `{"file":"a.go","format":1,"kind":"weaker-gone","rule":"std.errors.4","text":"x off","theirs":"\"off\"","tool":"golangci-lint"}` + "\n"
+	const tool = `{"format":1,"kind":"tool","tool":"golangci-lint"}` + "\n"
+	c := countedProject(t, tool+gone)
+	c.record(t, c.report(findings()))
+	if got := c.recorded(t); !strings.Contains(got, gone) {
+		t.Errorf("the record holds %q, want %q among its lines", got, gone)
+	}
+}

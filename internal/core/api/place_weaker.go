@@ -140,7 +140,8 @@ func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) (wea
 			at := lineAsked(line, w.l.Folder)
 			day, kept := w.standing(at)
 			if w.seen != nil && line.Looser != nil {
-				w.seen.take(weakerOf(tool, line, a.files, string(c.l.Root)), line.Line, !kept && !w.answered(at))
+				lines := weakerOf(tool, line, a.files, string(w.seen.linesAt(c.l.Root)))
+				w.seen.take(w.seen.fromTop(lines, len(line.Folders) > 0), line.Line, !kept && !w.answered(at))
 			}
 			switch {
 			case kept:
