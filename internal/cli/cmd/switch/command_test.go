@@ -111,3 +111,28 @@ func TestSwitchTakesARulebookAndAVersion(t *testing.T) {
 		}
 	}
 }
+
+// TestSwitchHandsTheRunEachPairOfSame: --same repeats, each old=new one pair,
+// and one with a side left out is a usage error before the run.
+//
+// Risk: half a pair read as a rule paired with nothing.
+func TestSwitchHandsTheRunEachPairOfSame(t *testing.T) {
+	t.Parallel()
+	args := []string{"globex", "2.0.0", "--from", "/versions", "--content-hash", "t2:aa"}
+	s := &session{}
+	if err := exec(t, s, append(args, "--same", "a.1=g.1", "--same", "a.2=g.2")...); err != nil {
+		t.Fatal(err)
+	}
+	if want := []model.PinPair{{Old: "a.1", New: "g.1"}, {Old: "a.2", New: "g.2"}}; s.got == nil || !slices.Equal(s.got.Same, want) {
+		t.Fatalf("handed %+v, want the pairs %+v", s.got, want)
+	}
+	for _, pair := range []string{"a.1", "a.1=", "=g.1"} {
+		s = &session{}
+		if err := exec(t, s, append(args, "--same", pair)...); err != nil {
+			t.Fatal(err)
+		}
+		if s.got != nil || s.ended == nil || s.ended.Word != model.Usage || !strings.HasPrefix(s.ended.What, "--same takes") {
+			t.Errorf("--same %s: run reached %v, ended %+v; want a usage error", pair, s.got != nil, s.ended)
+		}
+	}
+}

@@ -269,6 +269,11 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 // stand for: no lock that holds a release is not ready, and a lock of another
 // rulebook is refused at the pin.
 func lockOf(pinPath, folder string, pin model.Pin, lock *model.LockRecord) error {
+	// a lock read from a file holds a release, so one with no row is the view of
+	// an entry it has none of: a rulebook that came to the pin
+	if lock != nil && len(lock.Rulebooks) == 0 {
+		return &NotReady{Why: fmt.Sprintf("%s: release %s of %s is not read: %s holds no release of it: run gragas upgrade to take the rulebook in", pinPath, pin.Version, pin.Rulebook, path.Join(folder, LockPath))}
+	}
 	if lock.ReleaseVersion() == "" {
 		return &NotReady{Why: fmt.Sprintf("%s: release %s of %s is not read: no lock beside the pin holds a release, and none is read without it: put %s back as it was committed, and run %s only for a project that was never locked", pinPath, pin.Version, pin.Rulebook, path.Join(folder, LockPath), InitLine)}
 	}

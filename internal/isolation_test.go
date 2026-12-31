@@ -106,35 +106,32 @@ func vacuous(t *testing.T, mod, dir, name string, files []string) bool {
 	return cmd.Run() == nil
 }
 
-// vacuousCheckVar is the variable the test workflow's go test step sets:
-// here on the ubuntu leg, elsewhere on every other. This package's TestMain
-// is configtest.MainVacuous, which keeps it through the isolation; any other
-// Main drops it, and the check would run everywhere
+// vacuousCheckVar is the variable gate/ci-prepare.sh sets to here in the
+// ubuntu unit jobs (TestAUnitJobPreparesNoExplorerAndOneCrashSeed). This
+// package's TestMain is configtest.MainVacuous, which keeps it through the
+// isolation; any other Main drops it, and the check would run nowhere
 // (TestTheVacuousFlagReachesTheIsolatedTests).
 const vacuousCheckVar = configtest.VacuousCheckVar
 
-// vacuousElsewhere is why noVacuousSuite does not run where vacuousCheckVar is v,
-// or "" when it runs. Whether a package's tests still pass with its code
-// emptied asks the same of every system: gragas has no code of one system
-// (oscode_test.go), so an emptied package is the same package on each, and
-// the check proves nothing on Windows or macOS that Linux did not. Each of
-// its subtests builds and runs a package, which on a Windows or macOS runner
-// took the root internal past go test's 15 minutes, so the
-// workflow runs it on the ubuntu leg alone. Any value but elsewhere runs it,
-// a local go test included. Where it does not run, the test passes and logs
+// vacuousLeftOut is why noVacuousSuite does not run where vacuousCheckVar is
+// v, or "" when it runs. It builds and runs every package that has tests, a
+// run of the whole tree, which belongs on a runner alone: so only the word
+// here runs it, and a go test by hand does not. One system is enough:
+// gragas has no code of one system (oscode_test.go), so an emptied package is
+// the same package on each. Where it does not run, the test passes and logs
 // why, since a skip needs an allow-list entry (tests.admission.5).
-func vacuousElsewhere(v string) string {
-	if v == "elsewhere" {
-		return "an emptied package is the same on every system, so the test workflow runs this check on Linux alone"
+func vacuousLeftOut(v string) string {
+	if v == "here" {
+		return ""
 	}
-	return ""
+	return "it runs go test over the whole tree, so it runs only where " + vacuousCheckVar + " is here, in CI's ubuntu unit jobs"
 }
 
 // noVacuousSuite: every package's tests fail with its code emptied. A
 // package with no tests or no code of its own has no suite to empty.
 func noVacuousSuite(t *testing.T, w world) {
 	t.Helper()
-	if why := vacuousElsewhere(os.Getenv(vacuousCheckVar)); why != "" {
+	if why := vacuousLeftOut(os.Getenv(vacuousCheckVar)); why != "" {
 		t.Log("not run here: " + why)
 		return
 	}
@@ -156,19 +153,19 @@ func noVacuousSuite(t *testing.T, w world) {
 	}
 }
 
-// TestTheVacuousCheckIsLeftOutOnlyWhereTheWorkflowSaysElsewhere: unset, here
-// or any other value runs it; elsewhere leaves it out, with a reason that
-// names Linux. Planted failures: a value one case or one space off, which
-// runs it. Risk: a check left out on the ubuntu leg too, so it runs nowhere.
-func TestTheVacuousCheckIsLeftOutOnlyWhereTheWorkflowSaysElsewhere(t *testing.T) {
+// TestTheVacuousCheckRunsOnlyWhereItIsToldHere: here runs it; unset,
+// elsewhere or any other value leaves it out, with a reason that names the
+// variable. Planted failures: a value one case or one space off. Risk: a go
+// test by hand that runs every package's tests on the machine it is typed on.
+func TestTheVacuousCheckRunsOnlyWhereItIsToldHere(t *testing.T) {
 	t.Parallel()
-	for _, v := range []string{"", "here", "Elsewhere", "elsewhere "} {
-		if why := vacuousElsewhere(v); why != "" {
-			t.Errorf("%s=%q leaves the check out: %s", vacuousCheckVar, v, why)
-		}
+	if why := vacuousLeftOut("here"); why != "" {
+		t.Errorf("%s=here leaves the check out: %s", vacuousCheckVar, why)
 	}
-	if why := vacuousElsewhere("elsewhere"); !strings.Contains(why, "on Linux alone") {
-		t.Errorf("the reason %q does not say where the check runs", why)
+	for _, v := range []string{"", "elsewhere", "Here", "here "} {
+		if why := vacuousLeftOut(v); !strings.Contains(why, vacuousCheckVar) {
+			t.Errorf("%s=%q runs the check, or its reason %q does not name the variable", vacuousCheckVar, v, why)
+		}
 	}
 }
 
@@ -221,22 +218,22 @@ func TestTheVacuousFlagIsReadHere(t *testing.T) {
 
 // TestTheVacuousFlagReachesTheIsolatedTests runs this package's tests
 // again, by go test as the workflow does, with vacuousCheckVar set to
-// elsewhere and vacuousUnkept beside it, and reads what the child's tests saw
+// here and vacuousUnkept beside it, and reads what the child's tests saw
 // after its TestMain isolated it: the flag, and not the unkept name. Planted
 // failure: the unkept name, which the same isolation drops. Risk: a TestMain
 // of plain configtest.Main, which drops the flag, so noVacuousSuite reads ""
-// and runs on every leg.
+// and runs nowhere.
 func TestTheVacuousFlagReachesTheIsolatedTests(t *testing.T) {
 	t.Parallel()
 	// go test of this package, by constant arguments alone (gosec G204),
 	// from its own folder, where a test starts
 	cmd := exec.CommandContext(t.Context(), "go", "test", "-count=1", "-v", "-run=^TestTheVacuousFlagIsReadHere$", ".")
-	cmd.Env = append(configtest.Inherited(), vacuousCheckVar+"=elsewhere", vacuousUnkept+"=planted")
+	cmd.Env = append(configtest.Inherited(), vacuousCheckVar+"=here", vacuousUnkept+"=planted")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("the child failed: %v\n%s", err, out)
 	}
-	want := vacuousProbe + vacuousCheckVar + "=elsewhere " + vacuousUnkept + "="
+	want := vacuousProbe + vacuousCheckVar + "=here " + vacuousUnkept + "="
 	for line := range strings.Lines(string(out)) {
 		if strings.HasSuffix(strings.TrimRight(line, "\r\n"), want) {
 			return

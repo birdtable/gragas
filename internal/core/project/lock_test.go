@@ -172,7 +172,14 @@ func TestTheLockIsRefusedWhenItHoldsWhatIsWrong(t *testing.T) {
 		mod  func(*model.LockRecord)
 		want string
 	}{
-		"no release":        {func(l *model.LockRecord) { l.Head().Release = "" }, "release is empty"},
+		"no release": {func(l *model.LockRecord) { l.Head().Release = "" }, "release is empty"},
+		"a source in a lock of one": {func(l *model.LockRecord) { l.Head().Source = "https://example.com/book.git" },
+			"written only in a lock of several rulebooks"},
+		"a source with a query": {func(l *model.LockRecord) {
+			other := l.First()
+			other.Release, other.Source = "other", "https://example.com/other.git?token=x"
+			l.Rulebooks = append(l.Rulebooks, other)
+		}, "may hold a secret"},
 		"a v version":       {func(l *model.LockRecord) { l.Head().Version = "v1.4.0" }, "not a semantic version"},
 		"a short commit":    {func(l *model.LockRecord) { l.Head().Commit = "abc" }, "not a commit in full"},
 		"no fingerprint":    {func(l *model.LockRecord) { l.Head().Fingerprint = "" }, "fingerprint is empty"},

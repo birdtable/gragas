@@ -680,6 +680,12 @@ func versionAlone(version string) string {
 	return "1.0.0"
 }
 
+// FetchedFrom is whether source, as a lock row holds one, is where a release is
+// fetched from, judged as a pin's source with a version is.
+func FetchedFrom(names port.FileNames, source string) bool {
+	return model.SecretFault(source) == "" && sourceFault(source) != "" && pinReader{names: names}.releaseSource(source)
+}
+
 // releaseSource is whether source has one of the three forms a release is
 // fetched from, the forms the Remote adapter takes (port.Medium.Release): an
 // https:// or ssh:// URL, or a path that is absolute on this system, as the

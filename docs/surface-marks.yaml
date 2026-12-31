@@ -1370,3 +1370,7 @@ changes:
     reason: "model's Layer, Part and Concern lose Aliases, the old slugs no table of a rulebook holds. Internal."
   - step: "6bff7836810a0a658b360cf6d7ed1609c15ff676c3b4589e23902a4d8cd229be"
     reason: "model gains SameSentence, whether two rules are worded alike, for a line a person reads of a base that moved. Internal."
+  - step: "b15937e8dcd07b800be64975dd7e1bd833d85e8bae970021da66e563fab1bbe5"
+    reason: "gragas switch pairs an old rule with a new one: model.SwitchRulebook gains Same, the pairs of --same, and model.Book gains Replaced, the rules a project's own rules replace. Internal."
+  - step: "a9603fe19e94058287088b455988bd455e159fd59665b1e096cae3659775a8e8"
+    reason: "A lock of several rulebooks holds the source of each, from which one taken out of the pin is read: model.LockRulebook gains Source. Internal."

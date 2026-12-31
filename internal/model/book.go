@@ -78,6 +78,9 @@ type Book struct {
 	// already, in the order read. They are no part of Rules and no check reads
 	// them: only a renumber does, to give one of them an id of its own.
 	Clashed []Rule `json:"-"`
+	// Replaced are the rules the project's own rules replace, which are no
+	// part of Rules.
+	Replaced []Rule `json:"-"`
 	// Anchors is the anchor of the Markdown section each rule stands in, by
 	// rule id. A rule written in YAML has none.
 	Anchors map[RuleID]string

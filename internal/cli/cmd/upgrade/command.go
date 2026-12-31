@@ -72,6 +72,14 @@ first: the plan names the check, its publisher and its digest, and
 --apply is refused until --publisher names that publisher too. So does
 a check that comes from another publisher than before.
 
+A rulebook is added to a set up project, or taken out, by changing the
+list in the pin and running gragas upgrade, one rulebook a run, with no
+release named. No release moves. The one that goes is read from the
+cache or from the place the lock names; where neither gives it, the run
+is refused until --unread names that rulebook, and the plan then cannot
+name its rules, locked ones among them. It stays refused while a change
+of its rule waits that may be of a rule that stays, with none of its own.
+
 At the release the lock holds, the plan, with or without --apply, runs
 each linter of yours that is compared by what it prints, as gragas check
 does. The linter loads your config, which may be code. An upgrade that
@@ -135,6 +143,7 @@ or another rulebook, is refused; a project with no lock is not ready.
 	c.Flags().String("to", "", "The release to move to")
 	c.Flags().String("content-hash", "", kit.ContentHashUsage)
 	c.Flags().String("gragas-checksums", "", "The checksums.txt of this gragas release, as a file: the lock's gragas row is written from it; without it the row stays as it is")
+	c.Flags().String("unread", "", "A rulebook taken out of the pin whose release cannot be read, and so whose rules, locked ones among them, the plan cannot name")
 	c.Flags().StringArray("publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")
 	c.Flags().StringArray("prefer", nil, kit.PreferUsage)
 	c.Flags().StringArray("choose", nil, kit.ChooseUsage)

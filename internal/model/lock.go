@@ -42,6 +42,10 @@ type LockRulebook struct {
 	Release string `json:"release"`
 	// Version is the release, a semantic version written whole with no v.
 	Version string `json:"version"`
+	// Source is the rulebook's source as the pin named it, in a lock of
+	// several rulebooks, and empty in a lock of one. A rulebook taken out of
+	// the pin is read from it.
+	Source string `json:"source,omitempty"`
 	// Commit is the commit the release's tag names, in full lower-case hex,
 	// as it was when the release was fetched, or empty for a release read
 	// from a folder, which has no tag.

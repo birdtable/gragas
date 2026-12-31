@@ -58,6 +58,11 @@ cp ".tools/bin/task$exe" "$task_run/task$exe"
 if [ "${GITHUB_JOB:-}" = unit ] && [ -n "${GITHUB_RUN_ID:-}" ] && [ -n "${GITHUB_ENV:-}" ]; then
   echo "CRASH_SEED=$GITHUB_RUN_ID" >> "$GITHUB_ENV"
 fi
+# The check that no package's tests pass with its code emptied (the root internal) runs where VACUOUS_CHECK is here
+# and nowhere else, since it runs go test over the whole tree: in the ubuntu unit jobs alone.
+if [ "${GITHUB_JOB:-}" = unit ] && [ "$(uname -s)" = Linux ] && [ -n "${GITHUB_ENV:-}" ]; then
+  echo "VACUOUS_CHECK=here" >> "$GITHUB_ENV"
+fi
 go mod download
 # The tools modules too: a job that restores the built tools has built none of them, so nothing else fetches their
 # modules, and a test that builds one with the module proxy off finds no source (the nightly's macOS legs).

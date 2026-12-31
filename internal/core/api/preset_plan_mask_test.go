@@ -110,7 +110,12 @@ func TestAnUpstreamListsPlanHidesAListedName(t *testing.T) {
 	const list = "book/upstream/<name>"
 	first, later := of("", "lint-a", "1.4.0"), of(old, "", "1.4.0")
 	plansUnder(t, first, "lint a", map[string][]string{"Upstream lists": {list + ": new", list + ": starts a list of 2 entries, of which no rule covers 2; check reports each of those"}})
-	plansUnder(t, later, "lint a", map[string][]string{"Upstream lists": {list + ": differs"}})
+	const moved = " 1.0.0, now 1.4.0; 1 entry added: "
+	const after = "; 0 entries gone; no rule covers 1 before and 2 after"
+	plansUnder(t, later, "lint a", map[string][]string{"Upstream lists": {list + ": differs", list + ": read from <name>" + moved + "zeta" + after}})
+	// an entry's name is a plugin's word
+	const shown = "book/upstream/lint-a.flat.json"
+	plansUnder(t, later, "zeta", map[string][]string{"Upstream lists": {shown + ": differs", shown + ": read from lint-a" + moved + "<name>" + after}})
 	plansUnder(t, of(old, "", "0.1.0"), "lint a", map[string][]string{"Upstream lists": {list + ": not read, so kept as it is: <name> is not ready on this machine: a tool or a sandbox level the step needs is missing here: <name> is not here at a version inside >=1.0.0"}})
 	endsWith(t, first(t, hashOf("lint a")), "", "wrote presets/<name>/standin.conf, which is new; wrote "+list+", which is new")
 	endsWith(t, later(t, hashOf("lint a")), "", "wrote presets/<name>/standin.conf, which is new; wrote "+list+", which differed")

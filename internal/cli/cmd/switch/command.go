@@ -71,13 +71,19 @@ other, the mark is the map's:
   weaker   a looser one
   gone     nothing replaces it
   new      only the new rulebook has it
-Without a map the two sets of tool settings are compared, and every
-match is marked as a guess.
+Without a map no rule is paired. A rule both rulebooks have from one
+base, with one number and content, stays. For each other rule the plan
+names the new rules that use the same linter setting, as a hint, and
+--same old=new pairs two rules yourself, before what a map says.
 
-A map moves your skips and baselines to the new ids. A baseline whose
-rule nothing replaces is dropped. A skip whose rule nothing replaces
-stays in the pin, is listed in the plan and is a finding of the next
-check. Without a map every skip and baseline stays as it is.
+One yes takes every pair of the map. Each is written in the pin's same,
+so your skips and recorded findings stay as written and count for the
+new rule. A line or a comment that would be read as another rule of the
+new rulebook is refused by name, until --same says where it belongs or
+you take it out. A skip, a change line or a recorded finding that a pair
+moves is written under the new id. A recorded finding whose rule a map
+says nothing replaces is dropped. The plan lists the checks you lose and
+gain and every decision that finds no new rule.
 
 A check the new rulebook ships asks first, also one by a publisher the
 pin names: the plan names it, and --apply is refused until --publisher
@@ -99,17 +105,27 @@ project stays on its rulebook and is switched by a run of its own.
 	}
 	var req model.SwitchRulebook
 	var confirm string
+	var same []string
 	c.RunE = func(cmd *cobra.Command, args []string) error {
 		if why := missing(cmd); why != "" {
 			return s.Exit(s.End(kit.Ending{Word: model.Usage, What: why, Next: "gragas switch --help"}))
 		}
 		req.Rulebook, req.Version = args[0], args[1]
+		req.Same = nil
+		for _, pair := range same {
+			was, is, _ := strings.Cut(pair, "=")
+			if was == "" || is == "" {
+				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: "--same takes an old rule and a new one, as old=new", Next: "gragas switch --help"}))
+			}
+			req.Same = append(req.Same, model.PinPair{Old: was, New: is})
+		}
 		return s.Exit(s.Switch(cmd.Context(), cmd, req, confirm))
 	}
 	c.Flags().String("rulebook", "", kit.PinRulebookUsage)
 	c.Flags().StringVar(&req.Source, "from", "", kit.FromUsage)
 	c.Flags().StringVar(&req.ContentHash, "content-hash", "", kit.ContentHashUsage)
 	c.Flags().StringArrayVar(&req.Publishers, "publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")
+	c.Flags().StringArrayVar(&same, "same", nil, "An old rule and the new one that takes its skips and findings, as old=new (repeat for more)")
 	c.Flags().StringArray("prefer", nil, kit.PreferUsage)
 	c.Flags().StringArray("choose", nil, kit.ChooseUsage)
 	c.Flags().StringVar(&confirm, "confirm", "", kit.ConfirmUsage)

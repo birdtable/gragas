@@ -2769,6 +2769,12 @@
           "type": "string",
           "default": "",
           "usage": "A rulebook's short name: the one of the pin that upgrade or plan moves or switch leaves, where it lists several; init takes each one to follow, with its --from"
+        },
+        {
+          "name": "same",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "An old rule and the new one that takes its skips and findings, as old=new (repeat for more)"
         }
       ],
       "exits": [
@@ -3000,6 +3006,12 @@
           "type": "string",
           "default": "",
           "usage": "The release to move to"
+        },
+        {
+          "name": "unread",
+          "type": "string",
+          "default": "",
+          "usage": "A rulebook taken out of the pin whose release cannot be read, and so whose rules, locked ones among them, the plan cannot name"
         }
       ],
       "exits": [

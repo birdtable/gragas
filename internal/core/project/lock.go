@@ -238,6 +238,12 @@ func lockFault(l model.LockRecord) fault {
 			return faultf("rulebooks holds two releases of %s", plainWord(r.Release))
 		}
 		named[r.Release] = true
+		switch {
+		case r.Source != "" && len(l.Rulebooks) == 1:
+			return faultf("rulebooks: a source is written only in a lock of several rulebooks")
+		case model.SecretFault(r.Source) != "":
+			return faultf("rulebooks: the source of %s may hold a secret, so it is not shown", plainWord(r.Release))
+		}
 	}
 	if f := filesFault("tools", l.Tools); f.format != "" {
 		return f

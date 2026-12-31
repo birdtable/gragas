@@ -37,6 +37,12 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 		return upgrading{}, projectNotReady(err)
 	}
 	lockFile := path.Join(l.Folder, pask.Files.Lock)
+	if m, moved := project.ListMoved(l.Pin, rec.Lock); moved {
+		return readListMove(ctx, p, who, ua, listReading{l: l, rec: rec, lockFile: lockFile, move: m, said: said, say: say})
+	}
+	if ua.Unread != "" {
+		return upgrading{}, refusedUpgrade(advise("run gragas upgrade with no --unread"), "%s takes no rulebook out", l.PinPath)
+	}
 	at, err := movingEntry(l, ua.Rulebook, said)
 	if err != nil {
 		return upgrading{}, err

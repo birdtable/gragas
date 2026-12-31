@@ -76,6 +76,7 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	u.row = model.Section{Title: "The gragas release the lock names", Lines: rowLines}
 	shown := u.row
 	u.row.Shown = &shown
+	next = project.Sourced(next, w.r.l.Pin)
 	data, err := project.WriteLockRecord(next)
 	if err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)

@@ -24,7 +24,7 @@ func TestASwitchNamesEveryLineThatWouldReachARuleByItsOldID(t *testing.T) {
 		s := switchWrite{left: project.Loaded{Root: root, PinPath: ".gragas/pin.json", Pin: pin}, ledger: ledgerFile{file: ".gragas/record.json"},
 			r: upgradeRead{word: switchWord, p: w.Ports(), l: project.Loaded{Pin: pin}}, seen: &weakerSeen{}}
 		change(&s)
-		return s.oldIDStop(arrived)
+		return s.oldIDStop(arrived, project.SwitchInput{})
 	}
 	err := of(func(*switchWrite) {})
 	if err == nil || !strings.Contains(err.Error(), "a row of "+project.ExemptionsFile) {
@@ -47,7 +47,7 @@ func TestASwitchNamesEveryLineThatWouldReachARuleByItsOldID(t *testing.T) {
 			s.left.Records.Checks = &model.HeldChecks{Checks: []model.HeldCheck{{Rule: old}}}
 		},
 		"a weaker line recorded in":  func(s *switchWrite) { s.record.Comments = []project.WeakerLine{{Rule: old}} },
-		"an old finding recorded in": func(s *switchWrite) { s.moves.Baselines = []model.BaselineRow{{Rule: old}} },
+		"an old finding recorded in": func(s *switchWrite) { s.moves.Stayed = []model.BaselineRow{{Rule: old}} },
 		"the comment on line 7 of a.go": func(s *switchWrite) {
 			s.seen.comments.found = []audit.Counted{{File: "a.go", Line: 7, Text: "//nolint:errcheck // " + old + "."}}
 		},
@@ -63,6 +63,88 @@ func TestASwitchNamesEveryLineThatWouldReachARuleByItsOldID(t *testing.T) {
 	})
 	if moved != nil && strings.Contains(moved.Error(), "the skip on line 9") {
 		t.Errorf("a line a pair moves is named: %v", moved)
+	}
+}
+
+// TestASwitchReadsAComment: a comment that already names a rule of the target
+// passes, and one whose number the rulebook left gave to another rule does not.
+// Risk: a comment that leaves out a rule nobody chose.
+func TestASwitchReadsAComment(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("p", map[string]string{})
+	arrived := []model.Rule{{ID: "std.errors.1"}, {ID: "std.errors.2"}}
+	move := project.SwitchInput{From: project.SwitchSide{Rulebook: "acme", Rules: []model.Rule{{ID: "std.errors.2"}}}}
+	of := func(word string) error {
+		pin := model.Pin{Rulebook: "globex", Source: "src", Version: "1.0.0"}
+		s := switchWrite{left: project.Loaded{Root: root, PinPath: ".gragas/pin.json", Pin: pin},
+			r: upgradeRead{word: switchWord, p: w.Ports(), l: project.Loaded{Pin: pin}}, seen: &weakerSeen{}}
+		s.seen.comments.found = []audit.Counted{{File: "a.go", Line: 7, Text: "//nolint:errcheck // " + word}}
+		return s.oldIDStop(arrived, move)
+	}
+	if err := of("std.errors.1"); err != nil {
+		t.Errorf("a comment that names a new rule is refused: %v", err)
+	}
+	if err := of("std.errors.2"); err == nil || !strings.Contains(err.Error(), "names std.errors.2, which is another rule in globex") {
+		t.Errorf("got %v, want the number of another rule refused", err)
+	}
+}
+
+// TestASwitchReadsAnOldIDOfARetiredRule: a line that names an earlier id of a
+// rule the rulebook left retired, a number the target gives another rule, is
+// refused.
+// Risk: a skip or a comment that comes to leave out a rule nobody chose.
+func TestASwitchReadsAnOldIDOfARetiredRule(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("p", map[string]string{})
+	arrived := []model.Rule{{ID: "std.errors.1"}}
+	move := project.SwitchInput{From: project.SwitchSide{Rulebook: "acme", Rules: []model.Rule{
+		{ID: "std.errors.9", Aliases: []model.RuleID{"std.errors.1"}, Status: model.Retired}}}}
+	pin := model.Pin{Rulebook: "globex", Source: "src", Version: "1.0.0", Skips: []model.Skip{{Rule: "std.errors.1", Line: 4}}}
+	s := switchWrite{left: project.Loaded{Root: root, PinPath: ".gragas/pin.json", Pin: pin},
+		r: upgradeRead{word: switchWord, p: w.Ports(), l: project.Loaded{Pin: pin}}, seen: &weakerSeen{}}
+	s.seen.comments.found = []audit.Counted{{File: "a.go", Line: 7, Text: "//nolint:errcheck // std.errors.1"}}
+	err := s.oldIDStop(arrived, move)
+	for _, want := range []string{"the skip on line 4", "the comment on line 7 of a.go"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("got %v, want %s refused", err, want)
+		}
+	}
+}
+
+// TestASwitchsPairsOfAReplacedRuleGoTogether: pairs lead to a rule that an
+// own rule replaces, by the old id of a pair or by one the rule had in its own
+// release, and the book is built.
+// Risk: a pin the switch wrote itself, which every later build refuses.
+func TestASwitchsPairsOfAReplacedRuleGoTogether(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		had   []model.RuleID
+		pairs []model.PinPair
+	}{
+		"by the old id of a pair":     {nil, []model.PinPair{{Old: "a.1", New: "g.1"}, {Old: "a.2", New: "g.1"}}},
+		"by an id of its own release": {[]model.RuleID{"a.1"}, []model.PinPair{{Old: "a.2", New: "g.1"}}},
+		"as the new side of a pair":   {[]model.RuleID{"a.1"}, []model.PinPair{{Old: "a.2", New: "a.1"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			release := model.Book{Rules: []model.Rule{{ID: "g.1", Aliases: c.had, Status: model.Active}, {ID: "g.3", Status: model.Active}}}
+			pairs := append(c.pairs, model.PinPair{Old: "a.3", New: "g.3"})
+			paired, err := project.Paired(".gragas/pin.json", release, pairs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			book, _ := withOwn(paired, model.Book{Rules: []model.Rule{
+				{ID: "app.x.1", Own: true, Status: model.Active, Replaces: &model.Replaces{Rule: "a.1"}}}})
+			left := pairsNotReplaced(pairs, book.Replaced)
+			if len(left) != 1 || left[0].Old != "a.3" {
+				t.Errorf("the pairs left are %+v, want that of a.3 alone", left)
+			}
+			if _, err := project.Paired(".gragas/pin.json", book, left); err != nil {
+				t.Errorf("the book is not built: %v", err)
+			}
+		})
 	}
 }
 

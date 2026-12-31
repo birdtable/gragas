@@ -4,8 +4,9 @@ package coreapi
 // S71). The files are an upgrade's, made by the same functions from a pin that names the
 // target: what the target's source withdraws, the pin, the files the target
 // places, the harnesses' files and the lock. The baselines are written beside
-// them. A rule map re-keys the skips, the lines of change and the baselines; a
-// guess re-keys none.
+// them. What a rule map or --same pairs is written as the pin's same, and a line
+// is re-keyed only where the target gives its name to another rule; a hint pairs
+// nothing.
 
 import (
 	"context"
@@ -35,6 +36,8 @@ type switchWrite struct {
 	// ledger is the record of old findings, and record what it holds.
 	ledger ledgerFile
 	record project.WeakerRecord
+	// same are the pairs the command names.
+	same []model.PinPair
 }
 
 // leftRelease is the release the project l leaves, as its lock holds it, read
@@ -52,30 +55,40 @@ func leftRelease(ctx context.Context, p port.Ports, rs Releases, l project.Loade
 
 // placeByID places the files of got's target, then refuses the switch where a
 // line names a rule by an old id: place reads the code's comments first.
-func (w *switchWrite) placeByID(ctx context.Context, got upgradeGot) error {
+func (w *switchWrite) placeByID(ctx context.Context, got upgradeGot, move *project.SwitchInput) error {
 	if err := w.place(ctx, got.from, got.to); err != nil {
 		return err
 	}
-	return w.oldIDStop(got.to.book().Rules)
+	// every name is known once the code's comments are read
+	named, err := w.everyName()
+	if err != nil {
+		return err
+	}
+	move.Named = named
+	w.pair(*move)
+	return w.oldIDStop(got.to.book().Rules, *move)
+}
+
+// pair takes the records and the pairs of the switch move into the pin that is
+// read and written from here on.
+func (w *switchWrite) pair(move project.SwitchInput) {
+	w.moves = project.SwitchRecords(move)
+	w.r.l.Pin.Same = w.moves.Pairs
 }
 
 // made is the switch that moves the project to got, its files made.
 func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error) {
 	r, left, to := w.r, w.left, w.r.l.Pin
-	rank := newRankers(r.p.Plugins, left.Root).reading(got.from.book().Identity).of(ctx)
 	s := switching{move: project.SwitchInput{
-		From: project.SwitchSide{Rulebook: left.Pin.Rulebook, Version: left.Pin.Version, Rules: got.from.book().Rules, Maps: got.from.maps, Source: ShownWord(left.Pin.Source)},
-		To:   project.SwitchSide{Rulebook: to.Rulebook, Version: to.Version, Rules: got.to.book().Rules, Maps: got.to.maps, Source: ShownWord(to.Source)},
-		Guess: func(rule model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool) {
-			return link.Guess(rank, rule, arrived)
-		},
+		From:  project.SwitchSide{Rulebook: left.Pin.Rulebook, Version: left.Pin.Version, Rules: got.from.book().Rules, Maps: got.from.maps, Source: ShownWord(left.Pin.Source)},
+		To:    project.SwitchSide{Rulebook: to.Rulebook, Version: to.Version, Rules: got.to.book().Rules, Maps: got.to.maps, Source: ShownWord(to.Source)},
+		Hint:  link.Hints,
 		Skips: left.Pin.Skips, Changes: left.Pin.Changes, Baselines: w.record.Findings, BaselinesFile: w.ledger.file,
 		Fingerprint: got.to.held.Hash, Behind: vouched(got.to.held, to.Rulebook, to.Version, got.to.held.Hash),
 		Engine: engineLines(got.to.held, r.ask.Engine, asIs), Bumped: left.Bumped, Taken: len(got.code.answer.Taken),
+		Same: w.same, Pinned: left.Pin.Same, Levels: left.Pin.Levels, Day: w.by.On,
 	}}
-	if publishers := got.code.answer.Publishers; !slices.Equal(left.Pin.Publishers, publishers) {
-		s.move.Publishers = &project.PublishersMove{File: left.PinPath, From: left.Pin.Publishers, To: publishers}
-	}
+	s.move.Publishers = publishersMove(left, got.code.answer.Publishers)
 	w.yes = got.code.answer.Publishers
 	several := w.r.several
 	if several != nil {
@@ -90,6 +103,10 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 		follow := project.FollowSwitch(s.move)
 		s.move.Several = slices.Concat([]string{"only the rulebook " + left.Pin.Rulebook + " is left: every other rulebook of " + left.PinPath + " keeps its release"},
 			project.Sharing(got.from.book().Rules, got.to.book().Rules, follow), project.Reassigned(got.from.book().Rules, got.to.book().Rules, follow, left.Pin.Rulebook))
+	}
+	if err := project.CheckSame(s.move); err != nil {
+		return switching{}, refusedUpgrade(advise("name each pair once, as --same old=new, a rule of the rulebook left and one of the rulebook arrived at, then run "+w.r.command()+" again"),
+			"%s", w.r.said.say(err.Error()))
 	}
 	w.moves = project.SwitchRecords(s.move)
 	w.r.skips = rekeyed(left.Pin.Skips, w.moves.Skips)
@@ -109,20 +126,24 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 		if err := several.readPackages(ctx, w.r, got.to.book()); err != nil {
 			return switching{}, err
 		}
-		if err := reboundStop(w.r, left.Pin.Rulebook, namingLines(several.whole, after), got.from, got.to, project.FollowSwitch(s.move)); err != nil {
+		if err := reboundStop(w.r, left.Pin.Rulebook, namingLines(several.whole, after), got.from, got.to.paired(w.moves.Pairs), project.FollowSwitch(s.move)); err != nil {
 			return switching{}, err
 		}
 		whole.Pin = pinWith(whole.Pin, several.at, moved)
 		whole.Pin.Skips = w.r.skips
 		w.r.l, w.r.at = whole, several.at
 	}
-	if err := w.judgeSwitched(w.moves.Changes, got.from, got.to); err != nil {
+	w.r.l.Pin.Same = w.moves.Pairs
+	w.readSides(ctx, got, &s.move)
+	if err := w.judgeSwitched(w.moves.Changes, w.moves.Judged, got.from, got.to); err != nil {
 		return switching{}, err
 	}
 	s.move.Values, s.move.Words = w.values, w.words
-	if err := w.placeByID(ctx, got); err != nil {
+	if err := w.placeByID(ctx, got, &s.move); err != nil {
 		return switching{}, err
 	}
+	// from here the target is read as the pin written now reads it
+	got.to = got.to.paired(w.r.l.Pin.Same)
 	if err := w.harnesses(ctx, got.to); err != nil {
 		return switching{}, err
 	}
@@ -131,6 +152,15 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 		return switching{}, err
 	}
 	return s, w.said(ctx, got, &s)
+}
+
+// publishersMove is the move of the pin's publishers to publishers, nil where
+// they stay.
+func publishersMove(left project.Loaded, publishers []string) *project.PublishersMove {
+	if slices.Equal(left.Pin.Publishers, publishers) {
+		return nil
+	}
+	return &project.PublishersMove{File: left.PinPath, From: left.Pin.Publishers, To: publishers}
 }
 
 // rekeyed is skips with the rule each of moves gives, never nil.

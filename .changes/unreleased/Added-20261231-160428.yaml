@@ -1,0 +1,6 @@
+kind: Added
+body: >-
+  `gragas preset` names, for each upstream list that moves, both tool versions, the entries added and gone, and how many
+  entries no rule covers before and after, in `--check` and `--json` too. A list with a gone entry that a rule is bound to
+  is kept as it is until the binding changes. The yes writes one history line for each list whose entries changed.
+time: 2026-12-31T16:04:28Z

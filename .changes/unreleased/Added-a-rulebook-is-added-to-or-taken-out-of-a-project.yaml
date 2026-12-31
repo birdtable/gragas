@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+    A rulebook is added to a set up project, or taken out of it, by changing the list in the pin and running `gragas upgrade`: one rulebook a run, with no version named. For a rulebook that comes, its publishers and plugins are asked for, and its rules wait. For one that goes, the plan names it, the rules that go with it and, apart, those that were locked. A line of the pin that names a rule that goes, or would name another rule, is refused with the line. Where the release of a rulebook that goes can't be read, `--unread <name>` takes it out, and its rules are not named. Even then it is refused while a change of one of its rules waits that a rule that stays may share.
+time: 2026-12-31T16:15:00Z

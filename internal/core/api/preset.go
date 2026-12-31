@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -55,6 +56,13 @@ func PresetWithLists(ctx context.Context, p port.Ports, ask model.ChangeAsk, rep
 		}
 		return m, rep.planLists(p, ask.Root, mask, again, &m)
 	}
+	// the history file is in the change's scope only where a line is owed
+	var who string
+	if len(rep.history) > 0 {
+		if who, err = recorded(ask.Who); err != nil {
+			return nil, nil, err
+		}
+	}
 	first, err := plan(ctx, "")
 	if err != nil {
 		return nil, nil, err
@@ -74,14 +82,26 @@ func PresetWithLists(ctx context.Context, p port.Ports, ask model.ChangeAsk, rep
 				return model.Plan{}, err
 			}
 			cur = m
-			return model.Plan{Command: ask.Command, Delta: m.delta, Sections: m.sections, Inputs: m.inputs}, nil
+			out := model.Plan{Command: ask.Command, Delta: m.delta, Sections: m.sections, Inputs: m.inputs}
+			if len(rep.history) > 0 {
+				out.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: ask.Command}
+			}
+			return out, nil
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return cur.targets, nil },
+	}
+	if len(rep.history) > 0 {
+		spec.Scope = append(spec.Scope, rep.historyFile)
+		spec.Record = func(y model.Yes) (model.Target, error) {
+			return format.YesRecord(p.Tree, p.Schema, ask.Root, rep.historyFile, rep.history[0], rep.history[1:]...)(y)
+		}
 	}
 	c = NewChange(p, ask.Root, spec)
 	// an applied run names each file it wrote, on the screen as in --json, and
 	// says of one that was there that it differed
 	c.closing = func() (string, string) { return strings.Join(eachSaid(cur.wrote, mask), "; "), "" }
+	// a run that shows no plan still says what the lists did, a kept one too
+	c.notes = func() []string { return eachSaid(rep.listNotes, mask) }
 	return c, nil, nil
 }
 

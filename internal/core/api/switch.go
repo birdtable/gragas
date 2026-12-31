@@ -33,6 +33,9 @@ type SwitchAsk struct {
 	Source      string
 	Version     string
 	ContentHash string
+	// Same are the pairs of a rule left and one arrived at that the command
+	// names.
+	Same []model.PinPair
 	// Publishers are those whose checks in the target the command says yes to.
 	Publishers []string
 	// HeldLine is the line to apply with the target's version and its
@@ -247,7 +250,7 @@ func readSwitched(ctx context.Context, p port.Ports, who string, sa SwitchAsk, s
 	}
 	to := l.Pin
 	to.Rulebook, to.Source, to.Version = sa.Rulebook, sa.Source, sa.Version
-	w := switchWrite{left: l,
+	w := switchWrite{left: l, same: sa.Same,
 		by: model.Stamp{By: who, On: p.Clock.Now().UTC().Format(time.DateOnly)},
 		r: upgradeRead{several: several, word: switchWord, p: p, lock: l.Records.Lock, lockFile: path.Join(l.Folder, project.LockPath),
 			l:   project.Loaded{Root: l.Root, Pin: to, PinPath: l.PinPath, Folder: l.Folder, Records: l.Records},

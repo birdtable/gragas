@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:4eea5456c76132b3fde7343b80e516c13bc4335edae99aed84cd0e96efad5fec`
+Listing digest: `sha256:ce1a6602ec004faab3352da40d5e38f3224648bb7c8d181a4cfc78435b1f6691`
 
-Listing sum: `3da36dd938063c2da860b41c4559033bf0f07a3983e7ce2fbdc5cda5f19dfdc2`
+Listing sum: `985ce5a3b36abd303b4f88d77c5fdc5982de789ac8e480322ef7966f83c5628f`
 
 ## internal/port
 
@@ -293,7 +293,7 @@ Listing sum: `3da36dd938063c2da860b41c4559033bf0f07a3983e7ce2fbdc5cda5f19dfdc2`
 - `BindingRef` (type) **internal**: `struct{Rule RuleID; Binding string}` - BindingRef names one binding of a rule by what decides it: the rule and the binding's deciding fields (every field but the remedy, which is display only), never its place in the rule's Bindings.
 - `BindingSeverities` (func) **internal**: `func() []Severity` - BindingSeverities is the closed set a rule's binding takes: Severities, then off, below every one of them.
 - `Block` (type) **internal**: `interface{}` - A Block is one part of a Screen.
-- `Book` (type) **internal**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; RuleMaps []RuleMapDecl; History []HistoryEntry; ToolParts map[string][]string `json:"-"`; Signs []Sign `json:"-"`; Vocabulary Vocabulary `json:"-"`; Asks []BookAsks `json:"-"`; Locks []BookLock `json:"-"`; Others map[string]RulebookIdentity `json:"-"`} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
+- `Book` (type) **internal**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Replaced []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; RuleMaps []RuleMapDecl; History []HistoryEntry; ToolParts map[string][]string `json:"-"`; Signs []Sign `json:"-"`; Vocabulary Vocabulary `json:"-"`; Asks []BookAsks `json:"-"`; Locks []BookLock `json:"-"`; Others map[string]RulebookIdentity `json:"-"`} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
 - `Book.Own` (method) **internal**: `func(id RuleID) (RulebookIdentity, RuleID)` - Own is the identity of the rulebook that writes the rule, and the id it writes it under: a site of that rulebook knows no <name>:.
 - `BookAsks` (type) **internal**: `struct{Rulebook string; Of string; Require []string; Rules []string}` - BookAsks is the require of one rulebook, under the name the project gives it.
 - `BookLock` (type) **internal**: `struct{Rulebook string; Of string; Lock []string; Allow []Allow}` - BookLock is the lock and allow of one rulebook, under the name the project gives it, or of a layer below one.
@@ -805,7 +805,7 @@ Listing sum: `3da36dd938063c2da860b41c4559033bf0f07a3983e7ce2fbdc5cda5f19dfdc2`
 - `LockRecord.WaitRows` (method) **internal**: `func() []LockWait` - WaitRows are the rows of the rules that wait, as the lock lists them, or none when there is no lock.
 - `LockRecord.WrittenFiles` (method) **internal**: `func() []WrittenFile` - WrittenFiles are the files gragas wrote through a plugin, as the lock lists them, or none when there is no lock.
 - `LockRelease` (type) **internal**: `` struct{Release string `json:"release"`; Version string `json:"version"`} `` - LockRelease is a release as the lock names one.
-- `LockRulebook` (type) **internal**: `` struct{Release string `json:"release"`; Version string `json:"version"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Package string `json:"package"`; Files []LockFile `json:"files"`; Plugins []LockPlugin `json:"plugins"`; Provenance *LockProvenance `json:"provenance,omitzero"`} `` - LockRulebook is one release the lock holds.
+- `LockRulebook` (type) **internal**: `` struct{Release string `json:"release"`; Version string `json:"version"`; Source string `json:"source,omitempty"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Package string `json:"package"`; Files []LockFile `json:"files"`; Plugins []LockPlugin `json:"plugins"`; Provenance *LockProvenance `json:"provenance,omitzero"`} `` - LockRulebook is one release the lock holds.
 - `LockSetting` (type) **internal**: `` struct{Severity Severity `json:"severity"`; Value any `json:"value,omitzero"`; Options map[string]any `json:"options,omitzero"`; Filled []LockFill `json:"filled,omitempty"`} `` - LockSetting is how an entry is held: its severity, and the value and the options it has.
 - `LockWait` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Since string `json:"since"`; Held *LockSetting `json:"held,omitempty"`; Waiting LockSetting `json:"waiting"`; Looser bool `json:"looser,omitzero"`; Changed bool `json:"changed,omitzero"`} `` - LockWait is one entry of a rule that waits.
 - `LogLock` (const) **internal**: `Lock = "log"` - LogLock keeps the lines two runs add to the run log apart.
@@ -1284,7 +1284,7 @@ Listing sum: `3da36dd938063c2da860b41c4559033bf0f07a3983e7ce2fbdc5cda5f19dfdc2`
 - `SuggestedTag` (type) **internal**: `` struct{Tag string `json:"tag"`; File string `json:"file"`; Dependency string `json:"dependency,omitempty"`; More int `json:"more,omitempty"`; Rules int `json:"rules"`; Add string `json:"add"`} `` - SuggestedTag is one tag, the file it is seen by, with the dependency where that file is a manifest, how many further files show it, how many rules it would start and the line that adds it, empty where the line cannot be said.
 - `SupersedeDecision` (type) **internal**: `struct{Old string; Slug string; Title, Text string; Rejected []string; Files PlanFiles}` - SupersedeDecision replaces a decision with a new record that names it.
 - `SuppressedRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Count int `json:"count"`; Uncited int `json:"uncited"`} `` - SuppressedRule is how often a project silences one rule in its tools' own comments and ignore files.
-- `SwitchRulebook` (type) **internal**: `struct{Rulebook string; Version string; Source string; ContentHash string; Publishers []string}` - SwitchRulebook is the request of gragas switch: the release of another rulebook the project moves to, named as a pin names one, and the hash of its tree.
+- `SwitchRulebook` (type) **internal**: `struct{Rulebook string; Version string; Source string; ContentHash string; Same []PinPair; Publishers []string}` - SwitchRulebook is the request of gragas switch: the release of another rulebook the project moves to, named as a pin names one, and the hash of its tree.
 - `Table` (type) **internal**: `struct{Columns []Column; Rows [][]string}` - Table is columns and rows of text.
 - `TableRewrite` (type) **internal**: `struct{Writes []RuleWrite; Lines int}` - TableRewrite is the write validate plans: each table file with a line that is not in its canonical form, whole, in that form.
 - `Tag` (type) **internal**: `struct{Name string; Commit string}` - Tag is a tag of a repository and the commit it names.
@@ -2932,3 +2932,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `59b66e9006ddc05c831f1da6b557bcd738e33d83f3e2ca4ffae3b47e1ef99e5f` A pin pairs an old rule number with a new one: model gains PinPair, and Pin holds Same, the pairs in the pin's order. Internal.
 - step `842f0f3fb25062a08ad4d9c8e80bdb79e7047a564f38ba223eda8eb425e7655b` model's Layer, Part and Concern lose Aliases, the old slugs no table of a rulebook holds. Internal.
 - step `6bff7836810a0a658b360cf6d7ed1609c15ff676c3b4589e23902a4d8cd229be` model gains SameSentence, whether two rules are worded alike, for a line a person reads of a base that moved. Internal.
+- step `b15937e8dcd07b800be64975dd7e1bd833d85e8bae970021da66e563fab1bbe5` gragas switch pairs an old rule with a new one: model.SwitchRulebook gains Same, the pairs of --same, and model.Book gains Replaced, the rules a project's own rules replace. Internal.
+- step `a9603fe19e94058287088b455988bd455e159fd59665b1e096cae3659775a8e8` A lock of several rulebooks holds the source of each, from which one taken out of the pin is read: model.LockRulebook gains Source. Internal.

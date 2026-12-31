@@ -1,7 +1,8 @@
 # The long runs no tier holds (docs/checks.md, On demand): every night on main, by hand at a branch's
 # head, never on a push, a pull request or a label (ci:full is the pull request's whole tree, not a long run), and only
 # a tag waits for them (below). birdtable/ci's go-nightly runs the Go part (docs/go-nightly.md there): the whole suite
-# on Linux, Windows and macOS (Intel macOS report-only, never a gate), each test three times in a shuffled
+# on Linux, Windows and macOS (Intel macOS report-only, never a gate, on Saturday's schedule alone: a run started
+# by hand has no Intel legs), each test three times in a shuffled
 # order, every package under the race detector, every Fuzz function for a minute, the live tests and the
 # known vulnerabilities of each system. The release tier runs in it as extra checks (ci-release*), and the release build as its own dry run. The report job, on
 # the nightly alone, comments on the one standing issue birdtable/ci's nightly-report keeps: a red night
@@ -74,6 +75,8 @@ jobs:
       cgo: true
       os-pr: '["ubuntu-latest", "windows-latest"]'
       os-extra: '["macos-latest", "macos-26-intel"]'
+      # The Intel legs are reports and hold the organisation's Macs: one schedule a week takes them.
+      intel-day: saturday
       # Of the organisation's five macOS runners the nightly job holds at most three.
       macos-max-parallel: 3
       race: linux

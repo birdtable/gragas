@@ -92,8 +92,13 @@ func servedManifest(p servedPlugin, module []byte) string {
 // feature.
 func servePlugin(t *testing.T, dir string, do func(args ...string) result, p servedPlugin) {
 	t.Helper()
+	serveModule(t, dir, do, p, configtest.StandinWasm(t))
+}
+
+// serveModule is servePlugin with module as the plugin's wasm.
+func serveModule(t *testing.T, dir string, do func(args ...string) result, p servedPlugin, module []byte) {
+	t.Helper()
 	name := p.name
-	module := configtest.StandinWasm(t)
 	manifest := servedManifest(p, module)
 	from := path.Join("author", name, "1.0.0")
 	folder := filepath.Join(dir, filepath.FromSlash(from))

@@ -34,7 +34,13 @@ func (w *upgradeWrite) heldRules(ctx context.Context, own ownSettings, from, to 
 		kept := project.KeptWaits(r.lock.Waits, from.book().Rules, in.book.Rules, r.several.left(), to.pin.rulebook)
 		return refilled(kept, in.book, in.pinned), nil
 	}
-	if to.pin.version == r.lock.ReleaseVersion() || own.release != nil && len(own.release.open) > 0 {
+	held := own.release != nil && len(own.release.open) > 0
+	if w.listed && held {
+		// nothing is built of a release with texts held back: the rows of the
+		// rules that stay go on, and none of a rulebook taken out
+		return refilled(project.KeptWaits(r.lock.Waits, from.book().Rules, in.book.Rules, "", ""), in.book, in.pinned), nil
+	}
+	if !w.listed && (held || to.pin.version == r.lock.ReleaseVersion()) {
 		return r.lock.Waits, nil
 	}
 	// what was in force under an answer of the pin stays in force: the old
@@ -47,6 +53,10 @@ func (w *upgradeWrite) heldRules(ctx context.Context, own ownSettings, from, to 
 	}
 	first := r.lock.First().Release
 	old, is := ofBook(from.book().Rules, first), ofBook(in.book.Rules, first)
+	if w.listed {
+		// every rulebook is joined anew, so a rule of any may be named anew
+		old, is = tagged(from.book().Rules, w.sole[0]), tagged(in.book.Rules, w.sole[1])
+	}
 	renamed := project.IDsAfter(old, is, sameAcross(from, to))
 	// a place the pin names that the old release does not declare filled
 	// nothing there
@@ -87,6 +97,18 @@ func (w *upgradeWrite) heldRules(ctx context.Context, own ownSettings, from, to 
 		return nil, own.unopened(ranks.err)
 	}
 	return out, nil
+}
+
+// tagged are rules as a join writes them: those of a single release, which name
+// no rulebook, are of the one named.
+func tagged(rules []model.Rule, book string) []model.Rule {
+	out := slices.Clone(rules)
+	for i := range out {
+		if len(out[i].Books) == 0 {
+			out[i].Books = []string{book}
+		}
+	}
+	return out
 }
 
 // waitOrder says of the two settings of an entry whether next is looser than

@@ -1,6 +1,8 @@
 package link
 
 import (
+	"slices"
+
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -104,29 +106,21 @@ func nonOff(bs []model.Binding) []model.Binding {
 	return out
 }
 
-// Guess is the rule of arrived that the rule left most likely becomes when no
-// rule map says (a preset diff, S28): the one whose bindings share the most
-// tool, target and key pairs with left's, the first in arrived's order on a
-// tie, and the mark MapMark gives the two. ok is false when no rule of
-// arrived shares a binding with left. A guess is never a mapping: the caller
-// marks it one.
-func Guess(rankFor func(tool string) Rank, left model.Rule, arrived []model.Rule) (id model.RuleID, mark model.MapMark, ok bool) {
+// Hints are the rules of arrived, in their order, that use a linter setting of
+// left: a binding of the same tool, target and key, neither of them off. It is
+// no mapping: the caller says it as a hint and moves nothing by it (S28).
+func Hints(left model.Rule, arrived []model.Rule) []model.RuleID {
 	held := nonOff(left.Bindings)
-	best := 0
+	var out []model.RuleID
 	for _, a := range arrived {
 		bs := nonOff(a.Bindings)
-		taken := make([]bool, len(bs))
-		shared := 0
-		for _, b := range held {
-			if i := pairOf(b, bs, taken); i >= 0 {
-				taken[i] = true
-				shared++
-			}
+		if a.Status == model.Retired {
+			continue
 		}
-		if shared > best {
-			best, id = shared, a.ID
-			mark, _ = MapMark(rankFor, left.Bindings, a.Bindings)
+		taken := make([]bool, len(bs))
+		if slices.ContainsFunc(held, func(b model.Binding) bool { return pairOf(b, bs, taken) >= 0 }) {
+			out = append(out, a.ID)
 		}
 	}
-	return id, mark, best > 0
+	return out
 }

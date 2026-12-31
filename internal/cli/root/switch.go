@@ -46,6 +46,6 @@ func (k kitSession) Switch(ctx context.Context, cmd kit.Cmd, req model.SwitchRul
 			return nil, nil, err
 		}
 		return coreapi.Switch(ctx, w, ask, coreapi.SwitchAsk{Start: string(here), PinFile: pinPath, Project: pask, Left: left,
-			Rulebook: req.Rulebook, Source: req.Source, Version: req.Version, ContentHash: req.ContentHash, Publishers: req.Publishers, Line: s.line})
+			Rulebook: req.Rulebook, Source: req.Source, Version: req.Version, ContentHash: req.ContentHash, Same: req.Same, Publishers: req.Publishers, Line: s.line})
 	}, pr)
 }

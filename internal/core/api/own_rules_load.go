@@ -210,6 +210,9 @@ func withOwn(b, own model.Book) (model.Book, []replacedRule) {
 		replaced = append(replaced, replacedRule{rule: r, by: own.Rules[i].ID, reason: own.Rules[i].Replaces.Reason})
 		return true
 	})
+	for _, r := range replaced {
+		out.Replaced = append(out.Replaced, r.rule)
+	}
 	out.Rules = append(out.Rules, own.Rules...)
 	return out, replaced
 }

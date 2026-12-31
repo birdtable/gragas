@@ -118,12 +118,13 @@ func rekeyedChanges(lines []model.PinChange, moves []project.ChangeMove) []model
 	return out
 }
 
-// judgeSwitched is judgeChanges for a switch from from to to, whose moves are
-// moved, as its rule map says them. Nobody is asked: each value and word the
+// judgeSwitched is judgeChanges for a switch from from to to, which rewrites
+// the lines of moved and judges those of judged, each under the rule it counts
+// for. Nobody is asked: each value and word the
 // target gives otherwise is left open, and one the lock holds open stays so.
-func (w *upgradeWrite) judgeSwitched(moved []project.ChangeMove, from, to pinnedRelease) error {
+func (w *upgradeWrite) judgeSwitched(moved, judged []project.ChangeMove, from, to pinnedRelease) error {
 	w.changesWere, w.moved = w.r.l.Pin.Changes, moved
-	after := rekeyedChanges(w.changesWere, moved)
+	after := rekeyedChanges(w.changesWere, judged)
 	grouped, err := w.judgeWords(nil, from, to, after)
 	if err != nil {
 		return err
@@ -142,7 +143,7 @@ func (w *upgradeWrite) judgeSwitched(moved []project.ChangeMove, from, to pinned
 			w.values = append(w.values, v)
 		}
 	}
-	w.r.l.Pin.Changes = after
+	w.r.l.Pin.Changes = rekeyedChanges(w.changesWere, moved)
 	return nil
 }
 

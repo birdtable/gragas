@@ -86,6 +86,9 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 	}
 	if from.joined != nil {
 		rules, vocabulary = from.joined.Rules, from.joined.Vocabulary
+	} else {
+		// the tables of one release hold no pair of the pin
+		rules = project.PairedWhere(model.Book{Rules: rules}, l.Pin.Same).Rules
 	}
 	// A tag the rulebook lacks would put rules out of scope with no word.
 	if err := pinTagRefusal(model.Book{Vocabulary: vocabulary}, l); err != nil {
