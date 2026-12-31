@@ -36,6 +36,9 @@ func TestRealPluginsGolangciLintOldFindingsAreRecorded(t *testing.T) {
 	write(t, source.book, errs, replaced(t, read(t, source.book, errs), bound,
 		`{"tool":"golangci-lint","target":"config","entry":"errorlint","value":true,"severity":"error","rung":0,"run_point":"edit"},`+bound, 1))
 	realApproved(t, source, plugins, "golangci-lint")
+	// the release carries the file the plugin builds, which init places
+	ends(t, "preset in the book", run(t, source.book, env, "preset", "--apply"), 0, "done")
+	commitAll(t, source.book, env)
 	built := source.release(t, "")
 
 	dir := newFolder(t)
