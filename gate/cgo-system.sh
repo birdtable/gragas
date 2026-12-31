@@ -1,6 +1,6 @@
 #!/bin/sh
-# Whether a per-system leg runs here. The store links DuckDB through cgo, which has no cross build, so a leg runs over the
-# whole tree with CGO_ENABLED=1 on the host's own system alone. A foreign system is not run here: it ends green and named
+# Whether a per-system leg runs here. The store links DuckDB through cgo, which needs a C toolchain for the system built
+# for, so a leg runs over the whole tree with CGO_ENABLED=1 on the host's own system alone. A foreign system is not run here: it ends green and named
 # only when gate/cgo-covered.txt names the engine row of the release that builds it with cgo,
 # and the line printed on stderr says that row; a system no row covers ends red. On a host that is no system of the file
 # every leg is skipped and nothing is read, so a second line starts "<leg>: not run".
