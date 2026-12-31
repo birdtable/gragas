@@ -67,7 +67,8 @@ func TestAQueryOnOneRulebookNamesNoRulebookBesideItsRows(t *testing.T) {
 }
 
 // TestSeveralRulebooksThatEachExtendOneAreRefusedForThat: the refusal of a
-// query over two rulebooks that each take rules from another says that, and not
+// query over two rulebooks that each build on a base no release has composed
+// says that, and not
 // that the rulebook does not load.
 // Risk: the joined tables are held to one rulebook's checks at a load.
 func TestSeveralRulebooksThatEachExtendOneAreRefusedForThat(t *testing.T) {
@@ -76,7 +77,7 @@ func TestSeveralRulebooksThatEachExtendOneAreRefusedForThat(t *testing.T) {
 	for i, from := range froms {
 		release := filepath.Join(from, "1.0.0")
 		parent := []string{"parent-one", "parent-two"}[i]
-		edit(t, release, "rulebook.json", `"owners": [`, `"extends": [{"other_rulebook": "`+parent+`", "version": "1.0.0", "source": "https://example.com/p.git", "content_hash": "t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640"}],`+"\n"+`  "owners": [`)
+		edit(t, release, "rulebook.json", `"owners": [`, `"base": {"name": "`+parent+`", "version": "1.0.0", "source": "https://example.com/p.git", "fingerprint": "t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640"},`+"\n"+`  "owners": [`)
 		if i == 1 {
 			edit(t, release, "rulebook.json", `"name": "example"`, `"name": "second"`)
 		}
@@ -85,6 +86,51 @@ func TestSeveralRulebooksThatEachExtendOneAreRefusedForThat(t *testing.T) {
 	code, said := ranOver(t.Context(), t, cfg, dir, hoststore.New(storeFiles(), nil, coreapi.StoreFill()...), "query", "SELECT 1", "--json")
 	if code == 0 || !strings.Contains(said, "takes rules from parent-one") {
 		t.Errorf("gragas query: exit %d, want the refusal that names parent\n%s", code, said)
+	}
+}
+
+// TestAQueryIsRefusedForALaterRulebooksBaseThatIsNotInIt: of two rulebooks,
+// the second names a base its layers do not hold. query is refused and names
+// that base, whether the first has no base or has its own layers, and answers
+// once the second's layer is there.
+// Risk: the joined tables say the first rulebook's base alone, and a query
+// answers from a part of the rules.
+func TestAQueryIsRefusedForALaterRulebooksBaseThatIsNotInIt(t *testing.T) {
+	t.Parallel()
+	layer := func(name string) string {
+		return `{"name": "` + name + `", "version": "1.0.0", "source": "https://example.com/p.git", "fingerprint": "t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640"}`
+	}
+	on := func(name string, held bool) string {
+		keys := `"base": ` + layer(name) + ",\n  "
+		if held {
+			keys += `"bases": [` + layer(name) + "],\n  "
+		}
+		return keys
+	}
+	for name, c := range map[string]struct {
+		first, second string
+		refused       bool
+	}{
+		"the first has no base":            {"", on("under-second", false), true},
+		"the first has its base and layer": {on("under-first", true), on("under-second", false), true},
+		"each base is in":                  {on("under-first", true), on("under-second", true), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			froms := [2]string{fixtureRelease(t), fixtureRelease(t)}
+			for i, from := range froms {
+				release := filepath.Join(from, "1.0.0")
+				edit(t, release, "rulebook.json", `"owners": [`, []string{c.first, c.second}[i]+`"owners": [`)
+				if i == 1 {
+					edit(t, release, "rulebook.json", `"name": "example"`, `"name": "second"`)
+				}
+			}
+			cfg, dir := projectOfReleases(t, froms[:], []string{"example", "second"})
+			code, said := ranOver(t.Context(), t, cfg, dir, hoststore.New(storeFiles(), nil, coreapi.StoreFill()...), "query", "SELECT 1", "--json")
+			if (code != 0) != c.refused || c.refused && !strings.Contains(said, "takes rules from under-second") {
+				t.Errorf("gragas query: exit %d\n%s", code, said)
+			}
+		})
 	}
 }
 

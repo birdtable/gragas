@@ -29,10 +29,16 @@ func TestAQueryKeepsACopyFromTheRowsItsSettingsSay(t *testing.T) {
 	const low, high = `"copy_threshold_rows":1`, `"copy_threshold_rows":100000`
 	const flag = "--copy-threshold"
 	copies := filepath.Join(cfg.CacheDir, config.CopyFolder)
+	// held is the last query's tree, which holds the copy folder it opened:
+	// Windows removes no folder that is held, so it lets go of it first.
+	held := newTree(t)
 	for _, folder := range []string{"book", "."} {
 		// kept says whether one query leaves a copy in an empty cache.
 		kept := func(name string, ci bool, row, own string, flags ...string) bool {
 			t.Helper()
+			if err := held.LetGo(copies); err != nil {
+				t.Fatal(err)
+			}
 			if err := os.RemoveAll(copies); err != nil {
 				t.Fatal(err)
 			}
@@ -40,6 +46,7 @@ func TestAQueryKeepsACopyFromTheRowsItsSettingsSay(t *testing.T) {
 			run := cfg
 			run.CI = ci
 			tree := newTree(t)
+			held = tree
 			read := hoststore.Once(copiedStore(tree, run, &hostfs.Lock{Dir: run.StateDir, Clock: clock.Clock{}},
 				func(msg string) { t.Errorf("%s in %s: %s", name, folder, msg) }))
 			code, said := ranReading(t.Context(), t, run, filepath.Join(dir, folder), runStores{plain: hoststore.New(storeFiles(), nil, coreapi.StoreFill()...), read: read},

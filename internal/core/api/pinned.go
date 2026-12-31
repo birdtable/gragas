@@ -39,6 +39,9 @@ type pinned struct {
 	// copyAlone asks for the release's copy and nothing more: it is held as any
 	// other, none of its tables is read, and the answer holds no content.
 	copyAlone bool
+	// sayHash asks a pin with no hash to be fetched and refused with the one
+	// its release has (readSaid).
+	sayHash bool
 }
 
 // engineHolds is *olderEngine for a release, listed as l or ended on err, that

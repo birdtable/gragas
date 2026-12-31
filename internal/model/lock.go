@@ -1,5 +1,7 @@
 package model
 
+import "slices"
+
 // LockRecord is the lock of a project in its final form: what the release
 // resolved to and the digests that hold it, read from and written to
 // .gragas/lock.json. It names every field it holds; a lock with a member it
@@ -210,6 +212,38 @@ func (l LockRecord) First() LockRulebook {
 		return LockRulebook{}
 	}
 	return l.Rulebooks[0]
+}
+
+// LockedBooks are the releases the lock holds, or none when there is no lock.
+func (l *LockRecord) LockedBooks() []LockRulebook {
+	if l == nil {
+		return nil
+	}
+	return l.Rulebooks
+}
+
+// NoRelease is whether there is a lock and it holds no release.
+func (l *LockRecord) NoRelease() bool {
+	return l != nil && len(l.Rulebooks) == 0
+}
+
+// OfEntry is the lock as the pin's entry i, of the rulebook release, reads it:
+// with that release alone, or none where the lock does not hold it. The first
+// entry's is the lock's first. It is none when there is no lock.
+func (l *LockRecord) OfEntry(i int, release string) *LockRecord {
+	if l == nil {
+		return nil
+	}
+	of := *l
+	at := 0
+	if i > 0 {
+		at = slices.IndexFunc(l.Rulebooks, func(r LockRulebook) bool { return r.Release == release })
+	}
+	of.Rulebooks = nil
+	if at >= 0 && at < len(l.Rulebooks) {
+		of.Rulebooks = []LockRulebook{l.Rulebooks[at]}
+	}
+	return &of
 }
 
 // Head is First to be written to: a lock with no release is given one.

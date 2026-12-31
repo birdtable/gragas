@@ -118,7 +118,7 @@ func TestListsOfTwoBooksAddUp(t *testing.T) {
 	t.Parallel()
 	ban := func(id, list, pkg string) model.Book {
 		return model.Book{Rules: []model.Rule{{ID: model.RuleID(id), Status: model.Active, Bindings: []model.Binding{{
-			Tool: "golangci-lint", Key: "depguard", Severity: model.SeverityError,
+			Tool: "lint-a", Key: "depguard", Severity: model.SeverityError,
 			Options: map[string]any{"rules": map[string]any{list: map[string]any{"deny": []any{pkg}}}},
 		}}}}}
 	}

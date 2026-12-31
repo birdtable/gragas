@@ -31,11 +31,6 @@ var errGate = errors.New("the gate registry does not hold")
 // can push a tag could choose the base.
 const baseRef = "refs/remotes/origin/main"
 
-// schemaNames are the schemas of gate/schema, by file.
-func schemaNames() []string {
-	return []string{"crash", "entries", "exemptions", "modules", "subsets"}
-}
-
 // machine is what the check reads from the machine: the go tool's view of
 // the shipped binary, and git's view of the base's surface marks. A test
 // hands in its own.
@@ -211,7 +206,8 @@ func countReads(in *gate.Inputs) map[string]bool {
 // the machine that runs the gate.
 func gateInputs(ctx context.Context, m machine, root *os.Root) (gate.Inputs, error) {
 	dir, fsys := root.Name(), root.FS()
-	set, err := jsonschema.Compile(fsys, gate.SchemaDir, withExt(schemaNames())...)
+	set, err := jsonschema.Compile(fsys, gate.SchemaDir,
+		"crash.schema.json", "entries.schema.json", "exemptions.schema.json", "modules.schema.json", "subsets.schema.json")
 	if err != nil {
 		return gate.Inputs{}, fmt.Errorf("the schemas of %s: %w", gate.SchemaDir, err)
 	}
@@ -248,14 +244,6 @@ func gateInputs(ctx context.Context, m machine, root *os.Root) (gate.Inputs, err
 		},
 	}
 	return in, nil
-}
-
-func withExt(names []string) []string {
-	out := make([]string, len(names))
-	for i, n := range names {
-		out[i] = n + ".schema.json"
-	}
-	return out
 }
 
 // outputTimeout ends a command output runs that hangs. It is a

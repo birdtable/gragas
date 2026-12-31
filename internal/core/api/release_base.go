@@ -15,20 +15,20 @@ import (
 )
 
 // basePin is the base b's rulebook.json names.
-func basePin(b model.Book) (pinned, bool) {
+func basePin(b model.Book, say func(string) string) (pinned, bool) {
 	at := b.Identity.Base
 	if at == nil {
-		return pinned{}, false
+		return pinned{say: say}, false
 	}
 	return pinned{role: "base", rulebook: at.Name, version: at.Version, source: at.Source, hash: string(at.Fingerprint),
-		field: format.RulebookFile + ": base.fingerprint"}, true
+		field: format.RulebookFile + ": base.fingerprint", say: say}, true
 }
 
 // readBase is the release of the base b names, nil when it names none. With no
 // fingerprint a run that fetches is refused with the one the release has, to
 // be written in by whoever knows it is the release meant.
 func readBase(ctx context.Context, p port.Ports, rs Releases, b model.Book) (*pinnedRelease, error) {
-	pin, ok := basePin(b)
+	pin, ok := basePin(b, rs.Say)
 	if !ok {
 		return nil, nil
 	}
@@ -43,14 +43,15 @@ func readBase(ctx context.Context, p port.Ports, rs Releases, b model.Book) (*pi
 // a pin with no fingerprint is refused by a run that fetches with the one the
 // release has.
 func readSaid(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pinnedRelease, error) {
-	if pin.hash == "" && rs.Fetch && rs.Cache != "" && versionText(pin.version) {
-		want := pin.want()
-		want.NeedHash = false
-		got, err := release.Fetch(ctx, port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, rs.Cache, want, nil)
-		if err != nil {
-			return pinnedRelease{}, pin.unread(err, rs.Again)
-		}
-		return pinnedRelease{}, &ParentError{Msg: fmt.Sprintf("%s is empty: release %s of %s from %s has %s. Write it in once you know it is the release meant", pin.field, pin.version, pin.rulebook, want.Source, got.Hash)}
-	}
+	pin.sayHash = true
 	return readPinned(ctx, p, rs, pin)
+}
+
+// unwritten is the refusal of a pin with no fingerprint, once its release is
+// fetched: it says the one to write, or why the release could not be read.
+func (pin pinned) unwritten(got release.Fetched, err error, again, source string) error {
+	if err != nil {
+		return pin.unread(err, again)
+	}
+	return &ParentError{Msg: fmt.Sprintf("%s is empty: release %s of %s from %s has %s. Write it in once you know it is the release meant", pin.field, pin.version, pin.rulebook, source, got.Hash)}
 }

@@ -95,10 +95,11 @@ jobs:
       # This long because the shipped plugins run in both engines in these tests.
       test-timeout: 90m
       # The release tier, which no tag waits for, on each system, a row of its own for each, held by
-      # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Each system runs the tier in five parts side by side,
-      # the tests, cmd/gragas's and internal/core/api's, ./internal's, the heavy packages' tests and the checks, which together are longer than an hour; the scan of the
-      # whole history is a sixth, on Linux alone. The release-tier record of a tag's gate is gone with release-tier.yml: a tag reads this
-      # workflow's nightly run. The row ci-try-empty tries main's head in empty projects as a user sets one up
+      # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Each system runs the tier in seven parts side
+      # by side, the tests, the two halves of cmd/gragas's with internal/core/api's and internal/host/git's, ./internal's, the journeys'
+      # tests, the tests of cmd/gragas-new and cmd/gragas-dev and the checks, which together are longer than an hour; the scan of the whole history is an eighth, on Linux
+      # alone. The release-tier record of a tag's gate is gone with release-tier.yml: a tag reads this workflow's nightly run. The
+      # row ci-try-empty tries main's head in empty projects as a user sets one up
       # (gate/ci-try-empty.sh), so a red is seen the night before a tag. The two ci-compiler-refused rows hold that a
       # plugin still runs where the system refuses a program the code it writes at run time: on Linux the guard is
       # MemoryDenyWriteExecute, and a project's check says the line (.github/scripts/compiler-refused.sh); on Windows it is
@@ -108,8 +109,10 @@ jobs:
       extra-checks: |
         [{"task": "ci-release-tests", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-gragas", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
+         {"task": "ci-release-gragas2", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-root", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-heavy", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
+         {"task": "ci-release-commands", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-checks", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-secrets", "timeout": 60},
          {"task": "ci-try-empty", "timeout": 45},

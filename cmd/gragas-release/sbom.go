@@ -43,12 +43,13 @@ const (
 	notListedNote = "The C and C++ code inside libduckdb is not listed."
 )
 
-// sbomTool is one run of cyclonedx-gomod: the program at program, an absolute
-// path, with args, its target the system the binary was built for.
+// sbomTool is one run of cyclonedx-gomod: program, an absolute path, with args,
+// for the binary's system target, its go commands building in cache.
 type sbomTool struct {
 	program string
 	args    []string
 	target  system
+	cache   string
 	output  io.Writer
 }
 
@@ -167,6 +168,7 @@ func sbomStep(ctx context.Context, tc toolchain, req sbomRequest, diag *say.Spea
 		program: req.tool,
 		args:    []string{"bin", "-json", "-notimestamp", "-serial", serialOf(bin.Data), "-version", req.tag, "-output", read, name},
 		target:  s,
+		cache:   filepath.Join(dir, "gocache"),
 		output:  diag.W,
 	}); err != nil {
 		return fmt.Errorf("%s: %w", req.archive, err)

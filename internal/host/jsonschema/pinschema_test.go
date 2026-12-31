@@ -89,7 +89,7 @@ func TestPinSchema(t *testing.T) {
 		"level a word of none":    withLevel(`{"for": "all", "is": "off"}`),
 		"level for of none":       withLevel(`{"for": "tag:go", "is": "warn"}`),
 		"level for of no name":    withLevel(`{"for": "rule: ", "is": "warn"}`),
-		"level an unknown member": withLevel(`{"for": "all", "is": "warn", "owner": "o"}`),
+		"level an unknown member": withLevel(`{"for": "all", "is": "warn", "who": "o"}`),
 		"entry members on top":    `{"rulebook": "fixture-base", "source": "rulebook", "tags": ["part:base"], "format": 1}`,
 		"rulebooks missing":       `{"tags": ["part:base"], "format": 1}`,
 		"rulebooks empty":         `{"rulebooks": [], "tags": ["part:base"], "format": 1}`,

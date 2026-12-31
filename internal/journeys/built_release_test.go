@@ -16,7 +16,8 @@ func newPlacingSource(t *testing.T, env map[string]string) builtSource {
 	return s
 }
 
-// projectLock is what these journeys read of a project's lock.
+// projectLock is what these journeys read of the lock of a project that
+// follows one rulebook: that rulebook's release and the tool files placed.
 type projectLock struct {
 	Version, Fingerprint string
 	Files, Tools         []struct{ Path, Digest string }
@@ -24,10 +25,18 @@ type projectLock struct {
 
 func projectLockOf(t *testing.T, dir string) projectLock {
 	t.Helper()
-	var l projectLock
-	if err := json.Unmarshal([]byte(read(t, dir, filepath.Join(".gragas", "lock.json"))), &l); err != nil {
+	var held struct {
+		Rulebooks []projectLock
+		Tools     []struct{ Path, Digest string }
+	}
+	if err := json.Unmarshal([]byte(read(t, dir, filepath.Join(".gragas", "lock.json"))), &held); err != nil {
 		t.Fatalf("read the lock: %v", err)
 	}
+	if len(held.Rulebooks) != 1 {
+		t.Fatalf("the lock holds %d rulebooks, want one", len(held.Rulebooks))
+	}
+	l := held.Rulebooks[0]
+	l.Tools = held.Tools
 	return l
 }
 

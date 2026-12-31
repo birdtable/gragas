@@ -33,7 +33,7 @@ var ErrBadTables = errors.New("the rulebook's tables do not make a book")
 
 // The queries LoadTables asks, each in the order a book is built from it.
 const (
-	rulesQuery     = `SELECT rule_id, statement, strength, status, origin, replaced_by_rule_id, review_by, zero_by, "from", level FROM rules ORDER BY rule_id`
+	rulesQuery     = `SELECT rule_id, statement, strength, status, origin, replaced_by_rule_id, review_by, zero_by, from_rulebook, level FROM rules ORDER BY rule_id`
 	filesQuery     = `SELECT rule_id, generate_subscripts(files, 1) AS n, unnest(files) AS file FROM rules ORDER BY rule_id, n`
 	reasoningQuery = `SELECT rule_id, definition, decision FROM rule_reasoning ORDER BY rule_id`
 	prosQuery      = `SELECT rule_id, generate_subscripts(pros, 1) AS n, unnest(pros) AS pro FROM rule_reasoning ORDER BY rule_id, n`
@@ -428,7 +428,7 @@ func identityOver(ctx context.Context, rb port.Rulebook, rules []model.Rule) (mo
 }
 
 func readRules(ctx context.Context, rb port.Rulebook) (*ruleIndex, error) {
-	rows, err := ask(ctx, rb, "rules", rulesQuery, "rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id", "review_by", "zero_by", "from", "level")
+	rows, err := ask(ctx, rb, "rules", rulesQuery, "rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id", "review_by", "zero_by", "from_rulebook", "level")
 	if err != nil {
 		return nil, err
 	}

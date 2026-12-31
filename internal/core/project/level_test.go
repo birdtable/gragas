@@ -100,13 +100,16 @@ func TestARowOfLevelCoversNoLouderPlace(t *testing.T) {
 	}
 }
 
+// atTop is the root folder.
+const atTop = ""
+
 // TestARuleIsAsLoudAsItsRulebookHasItWhereNoLineSays. Risk: a level a rulebook
 // set on its base's rule is dropped, or outweighs the project's own word.
 func TestARuleIsAsLoudAsItsRulebookHasItWhereNoLineSays(t *testing.T) {
 	t.Parallel()
 	r := model.Rule{ID: "go.errors.1", Level: model.LoudWarn}
 	app := []model.PinLevel{{For: "all", Is: model.LoudError, In: []string{"app"}}}
-	for at, want := range map[string]model.Loudness{"": model.LoudWarn, "lib": model.LoudWarn, "app": model.LoudError} {
+	for at, want := range map[string]model.Loudness{atTop: model.LoudWarn, "lib": model.LoudWarn, "app": model.LoudError} {
 		if k, ok := project.LevelAt(app, r, "", at); !ok || k.Is != want {
 			t.Errorf("at %q: %q, %v, want %q", at, k.Is, ok, want)
 		}
@@ -181,7 +184,7 @@ func TestALineForARulebookStandsBetweenASubjectAndAll(t *testing.T) {
 		}
 	}
 	packaged := model.PinLevel{For: "book:go", Is: model.LoudWarn, In: []string{"app"}, Package: "app"}
-	for at, want := range map[string]model.Loudness{"app": model.LoudWarn, "": model.LoudError} {
+	for at, want := range map[string]model.Loudness{"app": model.LoudWarn, atTop: model.LoudError} {
 		if got, _ := project.LevelAt([]model.PinLevel{all, packaged}, own, "", at); got.Is != want {
 			t.Errorf("a package's line for a rulebook, in %q: %q, want %q", at, got.Is, want)
 		}

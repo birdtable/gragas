@@ -365,11 +365,13 @@ type Trust interface {
 	// Commands answers the Trust of the commands claims name: a record of its
 	// own, read and written as this one is, whose digests Digest.CommandFormed
 	// takes, so an approved command approves no plugin and a plugin's yes no
-	// command.
+	// command. It takes nothing in its text form or any other, is never nil,
+	// and never fails: an error is its methods'.
 	Commands() Trust
 	// Proofs answers the Trust of what claims' commands proved: a third
 	// record, read and written as Commands' is and of the same form of digest,
-	// so a proof is a yes to nothing.
+	// so a proof is a yes to nothing. It takes nothing in its text form or
+	// any other, is never nil, and never fails: an error is its methods'.
 	Proofs() Trust
 	// Approved answers whether the bundle whose digest is d, "sha256:" and
 	// sixty-four lower-case hexadecimal digits, was approved on this machine,
@@ -419,13 +421,16 @@ type Steps interface {
 	// ClaimProgram finds the program a claim's command names, a plain file
 	// name, by the pinned search of the PATH and the trust walk that a tool's
 	// program is found by, and starts nothing. Path is where it really lies,
-	// every link followed, and Digest that
-	// file's digest. One in no folder of the PATH matches
-	// fs.ErrNotExist; one at or below root, or run by an interpreter that
-	// lies there, matches ErrRefused.
+	// every link followed, an absolute path, and Digest that file's digest; an
+	// empty name is in no folder. One in no folder of the PATH matches
+	// fs.ErrNotExist; one that lies at or below root, or a script whose first
+	// line names an interpreter that lies there or is reached through it,
+	// matches ErrRefused.
 	ClaimProgram(ctx context.Context, root model.Root, name string) (model.Found, error)
 	// TryCommand runs a claim's command in its scratch folder, at the
-	// sandboxed level or not at all. A run ended by the deadline, a limit or
+	// sandboxed level or not at all, and answers its output in bytes; a
+	// command that prints nothing is not an error. A run ended by the
+	// deadline, a limit or
 	// the output cap is an error, and one a signal ended has the code -1.
 	TryCommand(ctx context.Context, c model.TryCommand) (model.Output, error)
 	// Bind answers the runner of one read's steps under s: its manifest, the

@@ -71,14 +71,11 @@ describe("the stories", () => {
 });
 
 describe("the default story", () => {
-  test("shows seven tiles in the first of two labelled sets", () => {
+  test("shows seven tiles in one set with no set heading", () => {
     shown = render(draw(args("Default")));
     const sets = shown.container.querySelectorAll('[data-part="health-set"]');
-    expect(sets).toHaveLength(2);
-    expect([...sets].map((s) => s.querySelector("h2")?.textContent)).toEqual([
-      "Its own rules",
-      "The resolved chain",
-    ]);
+    expect(sets).toHaveLength(1);
+    expect(sets[0]?.querySelector("h2")).toBeNull();
     expect(measure(sets[0] ?? document.body, "health-tile")).toHaveLength(7);
   });
 

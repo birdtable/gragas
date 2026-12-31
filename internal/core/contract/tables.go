@@ -227,7 +227,7 @@ func rules() ddl.Table {
 			optional("review_by", "the day the rule is to be reviewed by, YYYY-MM-DD; a release's health numbers count a date past"),
 			optional("zero_by", "the day by which a binding is to hold the rule, YYYY-MM-DD; a must or should rule still planned after it is a finding"),
 			{Name: "files", Type: ddl.List, Nullable: true, Comment: "the path patterns of the files the rule is about, or \"repository\" alone for the repository as a whole; none: not said"},
-			{Name: "from", Type: ddl.Text, Nullable: true, Check: `"from" <> ''`, Comment: "the rulebook of a base the rule was written in, null for the rulebook's own"},
+			{Name: "from_rulebook", Type: ddl.Text, Nullable: true, Check: "from_rulebook <> ''", Comment: "the rulebook of a base the rule was written in, null for the rulebook's own"},
 			optionalOf("level", "the level a rulebook on a base gives the rule where no project's line says another; null: not said", "error", "warn", "report"),
 		},
 		PrimaryKey:  []string{"rule_id"},

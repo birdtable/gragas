@@ -96,6 +96,10 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	if out.files, err = placesOf(p.Tree, got, pin.Parts(), placedProject{root: out.l.Root, folder: out.l.Folder}); err != nil {
 		return projectPlaces{}, unfit(err)
 	}
+	// refused first, so a release that places no file doesn't answer for it
+	if err := nothingToRaise(out.l.Records.Lock, got.book, of.raise); err != nil {
+		return projectPlaces{}, err
+	}
 	if len(out.files.tools()) == 0 && !held && named == nil && of.tags == nil && of.seen == nil {
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
@@ -138,19 +142,6 @@ func whereReleaseChanged(err error, unfit func(error) error) error {
 		return unfit(err)
 	}
 	return err
-}
-
-// raiseWaits raises today's waits as asked, and takes the raised rows out of
-// the lock.
-func (out *projectPlaces) raiseWaits(lock, today *model.LockRecord, book model.Book, rule string) error {
-	var err error
-	if out.raised, err = raise(today, book, rule); err != nil || len(out.raised) == 0 {
-		return err
-	}
-	lock.Waits = slices.DeleteFunc(slices.Clone(lock.Waits), func(w model.LockWait) bool {
-		return slices.ContainsFunc(out.raised, func(r model.LockWait) bool { return r.Rule == w.Rule && waitEntryOf(r) == waitEntryOf(w) })
-	})
-	return nil
 }
 
 // trackedUnder are the files git tracks under the project's folder, nil where

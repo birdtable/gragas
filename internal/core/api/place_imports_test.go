@@ -108,14 +108,16 @@ func TestPresetReadsTheModuleOfAPlaceFilledAsImports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var locked struct{ Fingerprint string }
-	if err := json.Unmarshal(lock, &locked); err != nil {
+	var locked struct {
+		Rulebooks []struct{ Fingerprint string }
+	}
+	if err := json.Unmarshal(lock, &locked); err != nil || len(locked.Rulebooks) != 1 {
 		t.Fatal(err)
 	}
 	world.CommitTip(bookFrom, "withdrawn.json", jsonLine(noneOut))
 	world.SeedSchemas("v3/history.schema.json")
 	approvesShipped(world, tree)
-	ch, err := coreapi.InitProject(ports, fresh, coreapi.ProjectInit{Rulebook: "example", Source: bookFrom, Version: "1.0.0", ContentHash: locked.Fingerprint,
+	ch, err := coreapi.InitProject(ports, fresh, coreapi.ProjectInit{Rulebook: "example", Source: bookFrom, Version: "1.0.0", ContentHash: locked.Rulebooks[0].Fingerprint,
 		Parts: []string{"go"}, Kinds: []string{"cli"}, Places: map[string]any{"views": []any{"a/**"}}, Releases: ask.Releases},
 		coreapi.Lines{Command: "c", Applies: "c --apply", Who: "w"}, "run-9", "v0.0.0-test")
 	if err != nil {

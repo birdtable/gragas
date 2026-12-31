@@ -53,6 +53,27 @@ func raise(lock *model.LockRecord, book model.Book, rule string) ([]model.LockWa
 	return out, nil
 }
 
+// nothingToRaise is raise's refusal of rule where no row of the lock waits
+// for it, asked of a copy: raise takes rows out of the record it is given.
+func nothingToRaise(lock *model.LockRecord, book model.Book, rule string) error {
+	asked := *lock
+	_, err := raise(&asked, book, rule)
+	return err
+}
+
+// raiseWaits raises today's waits as asked, and takes the raised rows out of
+// the lock.
+func (out *projectPlaces) raiseWaits(lock, today *model.LockRecord, book model.Book, rule string) error {
+	var err error
+	if out.raised, err = raise(today, book, rule); err != nil || len(out.raised) == 0 {
+		return err
+	}
+	lock.Waits = slices.DeleteFunc(slices.Clone(lock.Waits), func(w model.LockWait) bool {
+		return slices.ContainsFunc(out.raised, func(r model.LockWait) bool { return r.Rule == w.Rule && waitEntryOf(r) == waitEntryOf(w) })
+	})
+	return nil
+}
+
 // takenIn is rest without the rows that hold a value at an entry of a row of
 // raised, and raised with those rows after it: an entry is built one way, so
 // with one of its rules raised nothing holds the others' values there.

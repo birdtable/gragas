@@ -37,6 +37,8 @@ func TestAClaimsCommandRunsBehindTheBlockOrNotAtAll(t *testing.T) {
 		spoil func(*testing.T, *made)
 		want  error
 		says  string
+		// and is a second thing the refusal says
+		and string
 	}{
 		"held":          {spoil: func(*testing.T, *made) {}},
 		"another level": {spoil: func(_ *testing.T, m *made) { m.c.Scratch.Level = model.Isolated }, want: port.ErrRefused, says: "sandboxed or not at all"},
@@ -45,6 +47,11 @@ func TestAClaimsCommandRunsBehindTheBlockOrNotAtAll(t *testing.T) {
 			m.config.BlockWorks = func(context.Context) error { return fmt.Errorf("denied: %w", port.ErrUnavailable) }
 		}, want: port.ErrUnavailable, says: "as the command of a claim always is"},
 		"no block": {spoil: func(t *testing.T, m *made) { t.Helper(); setMode(t, m.c.Scratch.Dir, "no block") }, want: port.ErrUnavailable, says: "as the command of a claim always is"},
+		"a script the block did not start": {spoil: func(t *testing.T, m *made) {
+			t.Helper()
+			scripted(t, m.c.Program)
+			setMode(t, m.c.Scratch.Dir, "not started")
+		}, want: port.ErrRefused, says: "first line names its interpreter, with no option", and: "name a program that needs no other folder"},
 		"a program folder that holds the project": {spoil: func(t *testing.T, m *made) {
 			t.Helper()
 			m.c.Root = model.Root(filepath.ToSlash(filepath.Dir(filepath.FromSlash(m.c.Program))) + "/proj")
@@ -86,7 +93,8 @@ func TestAClaimsCommandRunsBehindTheBlockOrNotAtAll(t *testing.T) {
 				}](err); ok {
 					said += " " + hint.Hint()
 				}
-				if !errors.Is(err, row.want) || !strings.Contains(said, row.says) || strings.Contains(said, "isolated level") || fileThere(m.mark) {
+				if !errors.Is(err, row.want) || !strings.Contains(said, row.says) || !strings.Contains(said, row.and) ||
+					strings.Contains(said, "isolated level") || strings.Contains(said, "plugin") || strings.Contains(said, "grant names") || fileThere(m.mark) {
 					t.Errorf("%+v, %q, ran %v; want %v saying %q and nothing run", out, said, fileThere(m.mark), row.want, row.says)
 				}
 				return

@@ -66,6 +66,15 @@ gragas verify
 
 It runs the rulebook's example pairs through your project's own tools with your project's own config files, and says of each bound rule whether it holds, doesn't hold, with the file and the setting, or is not checked, with why. A rule that was not run never counts as holding. No source file of yours is read into the run, and nothing is written below the project. `gragas check` does not start it, so run it after you change a tool's config.
 
+A claim can name a command that tries its rule's examples. `gragas verify` runs it only after you said yes to it on this machine:
+
+```text
+gragas verify approve                                              each command, and nothing recorded
+gragas verify approve --digest command-sha256:<digest> --apply     record your yes to one
+```
+
+Read each command whole, and give the digest only of one you would run. A change to what is shown gives another digest, which you have not said yes to.
+
 ## Change the project's tags
 
 The pin's tags say what kind of program the project is, and so which rules apply. A bare `gragas tags` suggests the tags your files show and the pin does not hold, each with the file it is seen by, the number of rules that would begin to apply and the command that adds it. It writes nothing. It also names a tag of the pin that nothing shows any more.

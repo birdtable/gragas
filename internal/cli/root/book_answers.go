@@ -64,7 +64,7 @@ func (s *session) askBook(ctx context.Context, q coreapi.BookQuestion) (coreapi.
 	if q.Unranked {
 		head += " The plugin can't say which value is looser."
 	}
-	said, err := s.p.World.Terminal.Ask(ctx, mask(head+" Which holds? ("+strings.Join(books, " or ")+", or nothing to leave it) "))
+	said, err := planHost{s: s}.Ask(ctx, mask(head+" Which holds? ("+strings.Join(books, " or ")+", or nothing to leave it) "))
 	if err != nil {
 		return coreapi.BookChoice{}, fmt.Errorf("read the answer: %w", err)
 	}
@@ -76,7 +76,7 @@ func (s *session) askBook(ctx context.Context, q coreapi.BookQuestion) (coreapi.
 		if !side.Looser {
 			return c, nil
 		}
-		why, err := s.p.World.Terminal.Ask(ctx, mask(side.Value+" is looser. Why does it hold? (nothing to leave it) "))
+		why, err := planHost{s: s}.Ask(ctx, mask(side.Value+" is looser. Why does it hold? (nothing to leave it) "))
 		if err != nil {
 			return coreapi.BookChoice{}, fmt.Errorf("read the reason: %w", err)
 		}

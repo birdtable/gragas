@@ -284,7 +284,7 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     review_by: "VARCHAR",
     zero_by: "VARCHAR",
     files: "VARCHAR[]",
-    from: "VARCHAR",
+    from_rulebook: "VARCHAR",
     level: "VARCHAR",
   },
   saved_queries: {

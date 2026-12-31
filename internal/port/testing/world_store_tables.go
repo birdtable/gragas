@@ -126,7 +126,7 @@ func (t fileRows) rule(line map[string]any) {
 		t[table] = append(t[table], row)
 	}
 	add("rules", map[string]any{"statement": line["statement"], "strength": line["strength"], "status": line["status"], "origin": line["origin"],
-		"replaced_by_rule_id": line["replaced_by"], "review_by": line["review_by"], "zero_by": line["zero_by"], "files": line["files"], "from": line["from"], "level": line["level"]})
+		"replaced_by_rule_id": line["replaced_by"], "review_by": line["review_by"], "zero_by": line["zero_by"], "files": line["files"], "from_rulebook": line["from"], "level": line["level"]})
 	for _, s := range list(line["scopes"]) {
 		add("rule_scopes", map[string]any{"scope_id": s})
 	}
@@ -369,7 +369,7 @@ func tableQueries() map[string]tableQuery {
 		return kind == "file_present" || kind == "dependency" || kind == "path" && (dimension == "part" || dimension == "kind")
 	})
 	return map[string]tableQuery{
-		"rules":          {"rule_id statement strength status origin replaced_by_rule_id review_by zero_by from level", table("rules"), "rule_id"},
+		"rules":          {"rule_id statement strength status origin replaced_by_rule_id review_by zero_by from_rulebook level", table("rules"), "rule_id"},
 		"reasoning":      {"rule_id definition decision", table("rule_reasoning"), "rule_id"},
 		"files":          {"rule_id n file", unnest(table("rules"), "files", "file"), "rule_id n"},
 		"pros":           {"rule_id n pro", unnest(table("rule_reasoning"), "pros", "pro"), "rule_id n"},

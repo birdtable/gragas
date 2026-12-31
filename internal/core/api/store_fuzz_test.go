@@ -3,8 +3,12 @@ package coreapi
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
+	"slices"
+	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
@@ -32,16 +36,19 @@ func FuzzRuleSites(f *testing.F) {
 }
 
 // FuzzTableCell (tests.generated.1): whatever a table's JSON cell holds, it is
-// decoded exactly when it is one JSON value, and no number is left as text for
-// its reader to convert.
+// decoded exactly when it is one JSON value that holds no number whose exponent
+// is past canon's bound, and no number is left as text for its reader to
+// convert.
 func FuzzTableCell(f *testing.F) {
-	for _, s := range []string{"", "1", `{"a":3,"b":[1.5,"x",true,null]}`, "1e999", "9223372036854775808", "1 2", "1 }", "{"} {
+	for _, s := range []string{"", "1", `{"a":3,"b":[1.5,"x",true,null]}`, "1e999", "9223372036854775808", "1 2", "1 }", "{", "1e1000000"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, text string) {
 		v, err := jsonValue(text)
-		if valid := json.Valid([]byte(text)); (err == nil) != valid {
-			t.Fatalf("%q: error %v, and one JSON value: %t", text, err, valid)
+		valid := json.Valid([]byte(text))
+		past := valid && holdsPastExponent(t, text)
+		if (err == nil) != (valid && !past) {
+			t.Fatalf("%q: error %v, one JSON value: %t, an exponent past the bound: %t", text, err, valid, past)
 		}
 		var walk func(any)
 		walk = func(x any) {
@@ -60,6 +67,31 @@ func FuzzTableCell(f *testing.F) {
 		}
 		walk(v)
 	})
+}
+
+// holdsPastExponent says whether the value of text, one JSON value, holds a
+// number whose exponent is past canon's bound.
+func holdsPastExponent(t *testing.T, text string) bool {
+	t.Helper()
+	d := json.NewDecoder(strings.NewReader(text))
+	d.UseNumber()
+	var v any
+	if err := d.Decode(&v); err != nil {
+		t.Fatalf("%q: %v", text, err)
+	}
+	var past func(any) bool
+	past = func(x any) bool {
+		switch x := x.(type) {
+		case json.Number:
+			return canon.ExponentOut(x.String()) != 0
+		case []any:
+			return slices.ContainsFunc(x, past)
+		case map[string]any:
+			return slices.ContainsFunc(slices.Collect(maps.Values(x)), past)
+		}
+		return false
+	}
+	return past(v)
 }
 
 // FuzzPlaceBindings (tests.generated.1): whatever a release's bindings table

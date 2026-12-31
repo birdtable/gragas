@@ -113,15 +113,6 @@ func (y codeYes) unanswered(applies string) (why string, way wayOn) {
 	return why, toType(applies + flags)
 }
 
-// refused is the refusal of ch's plan where it is made to be applied, nil for
-// one that is only shown and where every check has its yes.
-func (y codeYes) refused(ch *Change) error {
-	if !ch.applying {
-		return nil
-	}
-	return y.refusal(ch.spec.Applies)
-}
-
 // refusal is unanswered as a refusal, nil where every check has its yes.
 func (y codeYes) refusal(applies string) error {
 	why, way := y.unanswered(applies)

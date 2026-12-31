@@ -91,7 +91,7 @@ func TestThePinRefusesWordsOfAChange(t *testing.T) {
 		"one example":                {line(`"examples":{"good":"a.go"}`), "hold good and bad"},
 		"an example above the root":  {examples("../a.go", "b.go"), "good example is not a path"},
 		"an absolute example":        {examples("a.go", "/b.go"), "bad example is not a path"},
-		"a control character":        {examples("a.go", "b\\u0007.go"), "bad example is not a path"},
+		"a control character":        {examples("a.go", "\\u0007b.go"), "bad example is not a path"},
 		"two languages":              {examples("a.go", "b.ts"), "of one language"},
 		"was_words of another field": {line(`"sentence":"Keep it.","was_words":{"value":"1"}`), "was_words holds what gragas writes"},
 		"nothing changed":            {`[{"rule":"go.size.1","reason":"r"}]`, "at least one of"},

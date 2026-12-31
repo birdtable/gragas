@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"id\":\"a.b.1\",\"bindings\":[{\"tool\":\"t\",\"entry\":\"k\",\"value\":1}]}\n")

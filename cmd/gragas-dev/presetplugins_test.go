@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -18,6 +19,12 @@ import (
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 )
+
+// presetPlugins is the member without -write, as most tests here run it.
+func presetPlugins(ctx context.Context, environ []string, src, root, built string, limit time.Duration) (n, marked int, said string, err error) {
+	n, marked, _, said, err = presetPluginsRun(ctx, environ, src, root, presetOpts{built: built, limit: limit})
+	return n, marked, said, err
+}
 
 // stateFake is the cmd/gragas of a module the member builds in place of
 // gragas's own: plugin approve writes a file named for the plugin into the

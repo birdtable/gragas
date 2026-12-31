@@ -165,7 +165,7 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 	out := project.Status(in)
 	out.NotChecked = append(out.NotChecked, undecidedRows(rep.Book, units, l.PinPath)...)
 	out.NotChecked = append(out.NotChecked, placesSaid(rep.Book, l.Pin.Places, out.Groups)...)
-	for _, row := range uncomposedBase(rep.Book.Identity, loginsThen(names.Mask)) {
+	for _, row := range uncomposedBases(rep.Book, loginsThen(names.Mask)) {
 		out.NotChecked = append(out.NotChecked, row.Msg)
 	}
 	out.Warnings = append(out.Warnings, eachPublisherWarnings(ctx, p, l, got, ProjectAsk{Releases: ask.Releases, NamesFile: ask.NamesFile}, loginsThen(names.Mask))...)

@@ -117,7 +117,7 @@ func TestAPackageBelowAProjectTheChangeAddsIsStillTheRoots(t *testing.T) {
 func TestAWrongPackagePinIsNotReady(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct{ path, pin, says string }{
-		"the project's member": {nestedPinFile, `{"format": 1, "skip": []}` + "\n", "the rest is the project's, in .gragas/pin.json"},
+		"the project's member": {nestedPinFile, `{"format": 1, "places": {}}` + "\n", "the rest is the project's, in .gragas/pin.json"},
 		"a wrong line":         {nestedPinFile, `{"format": 1, "level": [{"for": "all", "is": "loud"}]}` + "\n", nestedPinFile + ":1"},
 		"a folder of pattern":  {"*/.gragas/pin.json", packagePin, "a package cannot have"},
 	} {

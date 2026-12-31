@@ -20,6 +20,9 @@ const (
 	liftedOne = "go.errors.1"
 )
 
+// atRoot is the root folder among the folders that are built.
+const atRoot = ""
+
 // TestALiftedRuleIsBuiltInItsPackageAlone: the build is not told to leave a
 // lifted rule out of the project, hands it in the package's entries and in no
 // other, and says of a tool with one config that it can't part folders.
@@ -38,18 +41,18 @@ func TestALiftedRuleIsBuiltInItsPackageAlone(t *testing.T) {
 		"one config": {one: true},
 		"a skip of two folders, one lifted": {
 			skips: `{"rule": "go.errors.1","in":["api","web"],"reason":"r"}`,
-			left:  []string{"api"}, holds: map[string]bool{"": true, "web": true},
+			left:  []string{"api"}, holds: map[string]bool{atRoot: true, "web": true},
 		},
 		"a skip of a folder, lifted below it": {
 			skips: `{"rule": "go.errors.1","in":["web"],"reason":"r"}`, lifts: "web/src",
-			holds: map[string]bool{"": true, "web": false, "web/src": true},
+			holds: map[string]bool{atRoot: true, "web": false, "web/src": true},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			var built []plugin.BuildRequest
 			if c.skips == "" {
-				c.skips, c.holds = all, map[string]bool{"": false, "web": true}
+				c.skips, c.holds = all, map[string]bool{atRoot: false, "web": true}
 			}
 			lifts := "web"
 			if c.lifts != "" {

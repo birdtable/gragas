@@ -66,7 +66,7 @@ func placeOf(at string) string {
 // release: rule exclude and include, bind, rebind and unbind, resolve,
 // validate and check.
 func bundleReaders() []string {
-	return []string{"ResolveChain", "ValidateReleased", "CheckRulebook"}
+	return []string{"FetchBase", "ValidateReleased", "CheckRulebook"}
 }
 
 // pinnedWalk is what the walk needs: the export data of the packages read.

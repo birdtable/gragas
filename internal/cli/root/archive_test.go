@@ -16,6 +16,11 @@ import (
 // demoMap is the rule map of the rulebook example toward demo.
 const demoMap = "rulemap/demo.json"
 
+// demoFrom is where the rule map says demo's releases come from: an address
+// without the word example, the name of this rulebook, which a names list of
+// these tests holds.
+const demoFrom = "https://forge.test/demo.git"
+
 // archivable is the rulebook example with a whole rule map toward release 1.0.0
 // of demo, which the releases cache holds, asked to archive itself in favour of
 // demo.
@@ -27,6 +32,8 @@ func archivable(t *testing.T, more ...string) *journalProcess {
 	if code := j.run(); code != exit.Declined {
 		t.Fatalf("the archive that fetches ends %d\n%s", code, j.told())
 	}
+	// what that run showed is no part of the run a test looks at
+	j.sc.out.Said, j.sc.out.Shown, j.sc.diag.Said = nil, nil, nil
 	j.p.Args = append([]string{"archive", "demo"}, more...)
 	return j
 }
@@ -34,11 +41,13 @@ func archivable(t *testing.T, more ...string) *journalProcess {
 // unfetched is archivable's rulebook with no release in the cache.
 func unfetched(t *testing.T, more ...string) *journalProcess {
 	t.Helper()
-	j, hash := releasedInit(t, nil)
+	j, _ := releasedInit(t, nil)
+	hash := j.sc.out.SeedAnnotatedRelease(demoFrom, "v1.0.0", "demo", map[string]string{rulebookFile: releaseFile(demoBundle(t))})
+	j.sc.out.CommitTip(demoFrom, "withdrawn.json", `{"format":1,"withdrawn":[]}`)
 	book := statedBook()
 	book.Rules[0].Status = model.Active
 	files := bookTables("", book)
-	files[demoMap] = fmt.Sprintf(`{"format":3,"toward":"demo","version":"1.0.0","source":%q,"fingerprint":%q,`, lineFrom, hash) +
+	files[demoMap] = fmt.Sprintf(`{"format":3,"toward":"demo","version":"1.0.0","source":%q,"fingerprint":%q,`, demoFrom, hash) +
 		`"rows":[{"left":"go.errors.1","mark":"none","reason":"demo has none"}]}` + "\n"
 	w := j.sc.out
 	w.ReadTables(coreapi.LoadQueries())
@@ -148,11 +157,16 @@ func TestAnArchiveRefusedIsInTheRunLog(t *testing.T) {
 	}{
 		"no map":        {demoMap, "", demoMap + " is not there", model.Refused},
 		"no rulebook":   {"rulebook.json", "{\n", "load the book", model.Failed},
-		"a row to none": {demoMap, `{"format":3,"toward":"demo","rows":[{"left":"go.errors.1","arrived":"std.errors.99","mark":"same","reason":"x"}]}` + "\n", "std.errors.99", model.Refused},
+		"a row to none": {demoMap, `"rows":[{"left":"go.errors.1","arrived":"std.errors.99","mark":"same","reason":"x"}]}` + "\n", "std.errors.99", model.Refused},
 	} {
 		j := archivable(t, "--apply", "--confirm", "example")
 		files := folderFiles(t, j)
-		files[c.file] = c.text
+		// a faulty row stands under the map's own head, which names demo's release
+		head, _, _ := strings.Cut(files[c.file], `"rows":`)
+		if c.file != demoMap {
+			head = ""
+		}
+		files[c.file] = head + c.text
 		if c.text == "" {
 			delete(files, c.file)
 		}

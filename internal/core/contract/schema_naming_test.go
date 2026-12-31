@@ -20,8 +20,9 @@ func naturalKeys() []string {
 
 // derivedLinks are the references no foreign key can declare: a word's item is
 // whatever the asking context read the text from, in a table rebuilt on every
-// load and published as no file.
-func derivedLinks() []string { return []string{"words.item_id"} }
+// load and published as no file, and the row_id of row_rulebooks is a key in
+// the table its table_name says.
+func derivedLinks() []string { return []string{"words.item_id", "row_rulebooks.row_id"} }
 
 // oneRow is whether t holds one row, keyed by only_row.
 func oneRow(t ddl.Table) bool { return slices.Equal(t.PrimaryKey, []string{"only_row"}) }

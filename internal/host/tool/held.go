@@ -267,6 +267,9 @@ func (w *wrapper) verdict(l launch, said string, res proc.Result, say func(strin
 	case l.script:
 		why = "; the interpreter at " + hosttrust.Quote(l.path) + " is a script itself, as a version manager's shim is, and the block may start none: put the folder of the interpreter's own program first on the PATH gragas runs with"
 		fix = "put the folder of the interpreter's own program first on the PATH gragas runs with"
+	case l.shape == shapeClaim:
+		// a claim has no plugin's grant, and the fix above holds for it
+		why = "; " + hosttrust.Quote(l.path) + " is a script, and the block may start none but one whose first line names its interpreter, with no option"
 	default:
 		why = "; " + hosttrust.Quote(l.path) + " is a script, and the block may start none but one whose first line names, with no option, the interpreter the plugin's grant names: name the package's own script, the file its package.json names under bin, not a shim"
 		fix = "name the package's own script where the settings or the tools file name " + l.name + l.orIsolated()

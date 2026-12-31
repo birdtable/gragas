@@ -323,6 +323,14 @@ const (
 	ConfirmUsage = "The name the plan shows, typed again, to say yes to it"
 	// FromUsage is the help of --from, the source of one release.
 	FromUsage = "Where a release is fetched from: the one a project pins, or the one whose plugins are approved"
+	// PinRulebookUsage is the help of --rulebook, a rulebook of the pin by name.
+	PinRulebookUsage = "A rulebook's short name: the one of the pin that upgrade or plan moves or switch leaves, where it lists several; init takes each one to follow, with its --from"
+	// PreferUsage is the help of --prefer, the order between rulebooks.
+	PreferUsage = "A rulebook of the pin that goes first where two set a setting two ways, written as the pin's prefer (repeat, first one first)"
+	// ChooseUsage is the help of --choose, one setting's answer between them.
+	ChooseUsage = "Whose value holds where two rulebooks set a setting two ways, as <rulebook>:<rule>, with :<reason> after it where the value is looser (repeat for more)"
+	// DigestUsage is the help of --digest, the yes to what was shown.
+	DigestUsage = "The digest shown, which --apply records: of a plugin's bundle, of all the plugins with --from-lock or --from, or of a claim's command"
 	// ContentHashUsage is the help of --content-hash, the hash that release is
 	// held to.
 	ContentHashUsage = "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none"

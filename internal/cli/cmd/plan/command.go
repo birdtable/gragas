@@ -65,7 +65,7 @@ change moves, and counts the new rules of subjects the pin does not take.
 			return s.Exit(s.WouldChange(cmd.Context(), cmd))
 		},
 	}
-	c.Flags().String("rulebook", "", "The rulebook of the pin that moves, where the pin lists several")
+	c.Flags().String("rulebook", "", kit.PinRulebookUsage)
 	c.Flags().String("to", "", "The release to move to")
 	return c
 }

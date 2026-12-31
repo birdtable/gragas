@@ -6,12 +6,15 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
+	hostfs "github.com/birdtable/gragas/internal/host/fs"
+	"github.com/birdtable/gragas/internal/host/jsonschema"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -114,18 +117,19 @@ func TestAReleaseOverABaseHoldsTheBasesRulesAndItsOwn(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{"base.general.1": "Say why.", "base.general.2": "Say who."}
-	followsAlone(t, folder, "my-rules", want)
+	followsAlone(t, folder, "my-rules", want, "base.general.1")
 	if err := os.RemoveAll(out); err != nil {
 		t.Fatal(err)
 	}
 	want["base.general.4"] = "Say where."
-	followsAlone(t, top, "team", want)
+	followsAlone(t, top, "team", want, "base.general.1", "base.general.2")
 }
 
 // followsAlone makes a new project follow the release in folder of rulebook,
 // and holds it to want, a statement by rule id, to the value of base.general.1
-// as the second layer changed it, and to no rule that layer skipped.
-func followsAlone(t *testing.T, folder, rulebook string, want map[string]string) {
+// as the second layer changed it, to no rule that layer skipped, and to a page
+// that shows below, the rules of the layers under rulebook.
+func followsAlone(t *testing.T, folder, rulebook string, want map[string]string, below ...string) {
 	t.Helper()
 	cfg := lockConfig(t)
 	// The state folder is trusted only where no other account may write.
@@ -162,6 +166,33 @@ func followsAlone(t *testing.T, folder, rulebook string, want map[string]string)
 		if code, said := follow("explain", id); code != 0 || !strings.Contains(said, statement) {
 			t.Errorf("gragas explain %s in the project of %s: exit %d\n%s", id, rulebook, code, said)
 		}
+	}
+	// the page shows the rules of the layers below as such, beside the base
+	w := testWorld(t, nil, cfg)
+	root, err := w.Tree.(*hostfs.Tree).Open(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows, err := coreapi.ReleasePageRows(t.Context(), w, root, digestsOf(t, folder), model.Book{}, coreapi.ProjectAsk{Engine: "v0.0.0-dev",
+		Releases: coreapi.Releases{Contracts: jsonschema.Embedded(w.Assets, contractSchemas)}})
+	if err != nil {
+		t.Fatalf("the rows of the release of %s: %v", rulebook, err)
+	}
+	var page struct {
+		Rows struct {
+			Base     []struct{ Rulebook string } `json:"base"`
+			Imported []struct{ ID string }       `json:"rules-imported"`
+		} `json:"rows"`
+	}
+	if err := json.Unmarshal(rows, &page); err != nil {
+		t.Fatal(err)
+	}
+	var shown []string
+	for _, r := range page.Rows.Imported {
+		shown = append(shown, r.ID)
+	}
+	if len(page.Rows.Base) != 1 || !slices.Equal(shown, below) {
+		t.Errorf("the page of %s has the base %v and the rules from below %v, want one base and %v", rulebook, page.Rows.Base, shown, below)
 	}
 	// no plugin serves lint here, so no config is built: the value is read from
 	// the release the project holds

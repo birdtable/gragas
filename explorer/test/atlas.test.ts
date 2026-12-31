@@ -117,7 +117,11 @@ function tree(): Tree {
     columns: new Map(
       Object.entries(RowsDocument.shape.rows.shape).map(([set, rows]) => [
         set,
-        Object.keys(rows.element.shape),
+        // A set a page of one rulebook lacks is optional in the schema.
+        Object.keys(
+          (rows instanceof z.ZodExactOptional ? rows.unwrap() : rows).element
+            .shape,
+        ),
       ]),
     ),
   };

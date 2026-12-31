@@ -226,6 +226,18 @@ CREATE TABLE IF NOT EXISTS project_holds (
 COMMENT ON TABLE project_holds IS 'project_holds are the projects'' holds.json files, one row a project.';
 COMMENT ON COLUMN project_holds.project IS 'the name the project''s holds file is kept under';
 COMMENT ON COLUMN project_holds.body IS 'the project''s holds.json, whole';
+CREATE TABLE IF NOT EXISTS row_rulebooks (
+  table_name VARCHAR NOT NULL CHECK (table_name <> ''),
+  row_id VARCHAR NOT NULL CHECK (row_id <> ''),
+  rulebook VARCHAR NOT NULL CHECK (rulebook <> ''),
+  content JSON,
+  PRIMARY KEY (table_name, row_id, rulebook)
+);
+COMMENT ON TABLE row_rulebooks IS 'row_rulebooks names the rulebooks of a rule, and of each row that two rulebooks hold under one key with two contents. It is empty in a project on one rulebook.';
+COMMENT ON COLUMN row_rulebooks.table_name IS 'the table the row is of';
+COMMENT ON COLUMN row_rulebooks.row_id IS 'the row''s key in that table, its values parted by a space';
+COMMENT ON COLUMN row_rulebooks.rulebook IS 'a rulebook that holds the row';
+COMMENT ON COLUMN row_rulebooks.content IS 'the row as that rulebook holds it, where the rulebooks differ; null otherwise';
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id VARCHAR NOT NULL,
   definition VARCHAR CHECK (definition <> ''),
@@ -288,7 +300,7 @@ CREATE TABLE IF NOT EXISTS rulebook (
   rule_file_dimensions VARCHAR[] NOT NULL,
   contract BIGINT NOT NULL CHECK (contract >= 1),
   language VARCHAR NOT NULL CHECK (language <> ''),
-  kind VARCHAR NOT NULL CHECK (kind IN ('base', 'overlay', 'companion', 'fork', 'archived')),
+  kind VARCHAR NOT NULL CHECK (kind IN ('base', 'companion', 'fork', 'archived')),
   name VARCHAR NOT NULL CHECK (name <> ''),
   version VARCHAR NOT NULL CHECK (version <> ''),
   min_engine VARCHAR CHECK (min_engine <> ''),
@@ -343,32 +355,32 @@ COMMENT ON COLUMN rulebook.require IS 'the fields every line of a project that t
 COMMENT ON COLUMN rulebook.licence_rules IS 'the licence of the rules';
 COMMENT ON COLUMN rulebook.licence_checker_code IS 'the licence of the checker code';
 COMMENT ON COLUMN rulebook.licence_presets IS 'the licence of the presets';
-CREATE TABLE IF NOT EXISTS rulebook_extends (
+CREATE TABLE IF NOT EXISTS rulebook_base (
+  only_row BIGINT DEFAULT 1 NOT NULL CHECK (only_row = 1),
   other_rulebook VARCHAR NOT NULL CHECK (other_rulebook <> ''),
   version VARCHAR NOT NULL CHECK (version <> ''),
   source VARCHAR CHECK (source <> ''),
-  content_hash VARCHAR NOT NULL CHECK (content_hash <> ''),
-  PRIMARY KEY (other_rulebook)
+  fingerprint VARCHAR CHECK (fingerprint <> ''),
+  publishers VARCHAR[] NOT NULL,
+  PRIMARY KEY (only_row)
 );
-COMMENT ON TABLE rulebook_extends IS 'rulebook_extends is the rulebook the rulebook extends, at most one row.';
-COMMENT ON COLUMN rulebook_extends.other_rulebook IS 'the rulebook it extends or imports';
-COMMENT ON COLUMN rulebook_extends.version IS 'the release of it that is read';
-COMMENT ON COLUMN rulebook_extends.source IS 'where it is fetched from';
-COMMENT ON COLUMN rulebook_extends.content_hash IS 'the hash of its files';
-CREATE TABLE IF NOT EXISTS rulebook_imports (
+COMMENT ON TABLE rulebook_base IS 'rulebook_base is the release the rulebook is built on, at most one row.';
+COMMENT ON COLUMN rulebook_base.only_row IS '1: there is one row';
+COMMENT ON COLUMN rulebook_base.other_rulebook IS 'the base';
+COMMENT ON COLUMN rulebook_base.version IS 'the release of it that is read';
+COMMENT ON COLUMN rulebook_base.source IS 'where it is fetched from';
+COMMENT ON COLUMN rulebook_base.fingerprint IS 'the hash of its files, empty until a person writes it';
+COMMENT ON COLUMN rulebook_base.publishers IS 'the publishers of its checker code said yes to';
+CREATE TABLE IF NOT EXISTS rulebook_bases (
   other_rulebook VARCHAR NOT NULL CHECK (other_rulebook <> ''),
   version VARCHAR NOT NULL CHECK (version <> ''),
-  source VARCHAR CHECK (source <> ''),
-  content_hash VARCHAR NOT NULL CHECK (content_hash <> ''),
-  takes VARCHAR[] NOT NULL,
+  fingerprint VARCHAR NOT NULL CHECK (fingerprint <> ''),
   PRIMARY KEY (other_rulebook)
 );
-COMMENT ON TABLE rulebook_imports IS 'rulebook_imports are the rulebooks the rulebook imports, each with the tags it takes, written dimension:name.';
-COMMENT ON COLUMN rulebook_imports.other_rulebook IS 'the rulebook it extends or imports';
-COMMENT ON COLUMN rulebook_imports.version IS 'the release of it that is read';
-COMMENT ON COLUMN rulebook_imports.source IS 'where it is fetched from';
-COMMENT ON COLUMN rulebook_imports.content_hash IS 'the hash of its files';
-COMMENT ON COLUMN rulebook_imports.takes IS 'the tags it takes, each dimension:name, [] for all';
+COMMENT ON TABLE rulebook_bases IS 'rulebook_bases are the layers below a release made on a base, one row each.';
+COMMENT ON COLUMN rulebook_bases.other_rulebook IS 'the layer';
+COMMENT ON COLUMN rulebook_bases.version IS 'the release of it that was built on';
+COMMENT ON COLUMN rulebook_bases.fingerprint IS 'the hash of its files';
 CREATE TABLE IF NOT EXISTS rulebook_owners (
   owner_id VARCHAR NOT NULL CHECK (owner_id <> ''),
   checker_publishers BOOLEAN NOT NULL,
@@ -387,6 +399,8 @@ CREATE TABLE IF NOT EXISTS rules (
   review_by VARCHAR CHECK (review_by <> ''),
   zero_by VARCHAR CHECK (zero_by <> ''),
   files VARCHAR[],
+  from_rulebook VARCHAR CHECK (from_rulebook <> ''),
+  level VARCHAR CHECK (level IN ('error', 'warn', 'report')),
   PRIMARY KEY (rule_id)
 );
 COMMENT ON TABLE rules IS 'rules are the rules themselves, the short fields. The reasoning, the links and the sources are tables of their own.';
@@ -399,6 +413,8 @@ COMMENT ON COLUMN rules.replaced_by_rule_id IS 'the rule that replaces this one,
 COMMENT ON COLUMN rules.review_by IS 'the day the rule is to be reviewed by, YYYY-MM-DD; a release''s health numbers count a date past';
 COMMENT ON COLUMN rules.zero_by IS 'the day by which a binding is to hold the rule, YYYY-MM-DD; a must or should rule still planned after it is a finding';
 COMMENT ON COLUMN rules.files IS 'the path patterns of the files the rule is about, or "repository" alone for the repository as a whole; none: not said';
+COMMENT ON COLUMN rules.from_rulebook IS 'the rulebook of a base the rule was written in, null for the rulebook''s own';
+COMMENT ON COLUMN rules.level IS 'the level a rulebook on a base gives the rule where no project''s line says another; null: not said';
 CREATE TABLE IF NOT EXISTS saved_queries (
   name VARCHAR NOT NULL CHECK (name <> ''),
   description VARCHAR NOT NULL CHECK (description <> ''),

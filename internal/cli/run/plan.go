@@ -108,6 +108,9 @@ type Plan struct {
 	Change    Changer
 	// Next is the command line with --apply, the line a declined run ends on.
 	Next string
+	// Rulebook is the rulebook of the pin a shown plan was asked of by name,
+	// "" for none; Look writes it in the line that applies a move.
+	Rulebook string
 	// Held is whether a word of Next holds a listed name that Next, quoted, may
 	// not show to Mask.
 	Held bool

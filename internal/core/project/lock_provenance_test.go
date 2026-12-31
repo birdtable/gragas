@@ -80,7 +80,7 @@ func TestALockWithAWrongProvenanceIsRefused(t *testing.T) {
 		"an upgrade with a map":      {from, `"from":{"release":"house","version":"1.2.0"}`, "an upgrade reads none"},
 		"a member it has not":        {`"map":"acme"`, `"map":"acme","mark":"same"`, ""},
 		"a member missing":           {`"map":"acme",`, ``, ""},
-		"null":                       {string(good[bytes.Index(good, []byte(`"provenance":`)):bytes.Index(good, []byte(`,"release":"house","tools"`))]), `"provenance":null`, "missing or null"},
+		"null":                       {string(good[bytes.Index(good, []byte(`"provenance":`)):bytes.Index(good, []byte(`,"release":"house","version"`))]), `"provenance":null`, "missing or null"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

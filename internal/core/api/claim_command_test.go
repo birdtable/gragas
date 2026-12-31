@@ -147,6 +147,9 @@ func TestACommandTheNamesListHidesHasNoDigest(t *testing.T) {
 	}
 }
 
+// noDigest is a yes that names no digest.
+const noDigest model.Digest = ""
+
 // TestAnApprovalNeedsTheDigestShown: with no digest, or another, nothing is
 // recorded.
 // Planted failure: a yes is taken for a command that was not named by its digest.
@@ -154,7 +157,7 @@ func TestAnApprovalNeedsTheDigestShown(t *testing.T) {
 	t.Parallel()
 	w, ports, ask, start := plainCommand().read(t)
 	for given, want := range map[model.Digest]error{
-		"": coreapi.ErrNoCommandDigest,
+		noDigest: coreapi.ErrNoCommandDigest,
 		model.Digest(model.CommandPrefix + "sha256:" + strings.Repeat("0", 64)): coreapi.ErrCommandDigest,
 	} {
 		_, err := coreapi.ApproveClaimCommand(t.Context(), ports, start, ".gragas/pin.json", ask, given)

@@ -25,7 +25,7 @@ func (t bookTables) add(name string, cells ...any) {
 func emptyBook() bookTables {
 	t := bookTables{}
 	for name, columns := range map[string]string{
-		"rules": "rule_id statement strength status origin replaced_by_rule_id review_by zero_by from level", "reasoning": "rule_id definition decision",
+		"rules": "rule_id statement strength status origin replaced_by_rule_id review_by zero_by from_rulebook level", "reasoning": "rule_id definition decision",
 		"files": "rule_id n file", "pros": "rule_id n pro", "cons": "rule_id n con", "tags": "rule_id tag_id dimension_id",
 		"relations": "rule_id related_rule_id relation", "sources": "rule_id source_id backs location says", "standing": "rule_id standing",
 		"pairs":    "rule_id number target",

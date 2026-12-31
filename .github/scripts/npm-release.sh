@@ -36,7 +36,15 @@ tools() {
   [ -n "$integrity" ] || die "tools/.node/pnpm-lock.yaml holds no digest of npm $version"
   mkdir -p "$dir/node" "$dir/npm"
   curl -fsSL --proto '=https' -o "$dir/node.tar.gz" "$url"
-  echo "$sha  $dir/node.tar.gz" | shasum -a 256 -c - >/dev/null || die "the node archive is not the one tools.yaml pins"
+  # sha256sum where there is one, as not every runner's bash finds shasum. The archive is read from
+  # stdin, so the sum's line names no file, and the sum is the line's leading hex digits.
+  if command -v sha256sum >/dev/null; then
+    got=$(sha256sum <"$dir/node.tar.gz")
+  else
+    got=$(shasum -a 256 <"$dir/node.tar.gz")
+  fi
+  got=${got%%[!0-9a-f]*}
+  [ -n "$got" ] && [ "$got" = "$sha" ] || die "the node archive is not the one tools.yaml pins"
   curl -fsSL --proto '=https' -o "$dir/npm.tgz" "https://registry.npmjs.org/npm/-/npm-$version.tgz"
   got=$(openssl dgst -sha512 -binary "$dir/npm.tgz" | openssl base64 -A)
   [ "$got" = "$integrity" ] || die "the npm $version archive is not the one tools/.node/pnpm-lock.yaml holds"

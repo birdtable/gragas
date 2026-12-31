@@ -23,6 +23,11 @@ zero_by              text         yes   the day by which a binding is to hold
 files                text[]       yes   the path patterns of the files the rule
                                         is about, or "repository" alone for the
                                         repository as a whole; none: not said
+from_rulebook        text         yes   the rulebook of a base the rule was
+                                        written in, null for the rulebook's own
+level                text         yes   the level a rulebook on a base gives the
+                                        rule where no project's line says
+                                        another; null: not said
 
-  done       rules, 9 columns
+  done       rules, 11 columns
 --- stderr

@@ -96,7 +96,7 @@ describe("filterRules and countsFor", () => {
         { id: second ?? "", rulebook: "second" },
       ],
     });
-    const of = (rulebook: string) =>
+    const of = (rulebook: string): string[] =>
       filterRules(held, { rulebook }, parts).map((r) => r.id);
     expect(of("example")).toEqual([first]);
     expect(of("second")).toEqual([first, second]);

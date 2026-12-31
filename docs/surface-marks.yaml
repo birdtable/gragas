@@ -1344,3 +1344,5 @@ changes:
     reason: "gragas check says when git does not start a project's own hook in a clone: model gains HooksHere, HookThere and GateHooksNotRun, last in ProjectKinds, and core/project gains LefthookHolding. Internal."
   - step: "69d4db2863f800ca7da4fded2bcffd98b4d3ee61e8789dbd5080de001bdac708"
     reason: "The pieces of this change joined: where two of them change one exported line, their own steps do not add up to the listing, and this one makes up the difference. All in internal packages."
+  - step: "8c5f15a09e33a99e8e7ad11f09e2a71802956575814aa40ae47e51c0d7315a33"
+    reason: "model.LockRecord says what it holds where it may be nil: LockedBooks, NoRelease and OfEntry. The contracts of the claim methods of the ports say more. Internal."

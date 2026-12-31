@@ -956,7 +956,7 @@ func within(say Say, sc model.Scratch, fs []plugin.Finding) ([]found, error) {
 		}
 		if rel, ok := strings.CutPrefix(p, dir+"/"); ok && dir != "" {
 			p = rel
-		} else if path.IsAbs(p) {
+		} else if path.IsAbs(p) || onADrive(p) {
 			return nil, fmt.Errorf("%w: a finding names %s, outside the folder", ErrOutput, clip(say, said))
 		}
 		p = strings.TrimPrefix(p, "./")
@@ -967,6 +967,10 @@ func within(say Say, sc model.Scratch, fs []plugin.Finding) ([]found, error) {
 	}
 	return out, nil
 }
+
+// onADrive says p, its backslashes read as slashes, is a path from the root of
+// a drive, which is absolute on Windows and which package path calls relative.
+func onADrive(p string) bool { return len(p) > 2 && p[1] == ':' && p[2] == '/' }
 
 // checkConfigPath refuses a config path the tool would be told to load that is
 // not a clean path inside the folder, or that names no file of the config set:

@@ -181,11 +181,11 @@ func (w *upgradeWrite) followWords(after []model.PinChange) []int {
 // are the lines with the ids their rules have under to, and gives the places of
 // the lines those are about.
 func (w *upgradeWrite) judgeWords(asked *valuesAsked, from, to pinnedRelease, after []model.PinChange) (map[int]bool, error) {
-	before, err := exampleDigests(w.r.p, releaseExamples(from), from.book.Rules, w.changesWere)
+	before, err := exampleDigests(w.r.p, w.r.say, releaseExamples(from), from.book.Rules, w.changesWere)
 	if err != nil {
 		return nil, err
 	}
-	is, err := exampleDigests(w.r.p, releaseExamples(to), to.book.Rules, after)
+	is, err := exampleDigests(w.r.p, w.r.say, releaseExamples(to), to.book.Rules, after)
 	if err != nil {
 		return nil, err
 	}

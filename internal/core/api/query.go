@@ -203,7 +203,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 	}
 	var a model.QueryAnswer
 	var own fs.FS
-	if err = wholeBook(ctx, facts.rb, l.BookName()); err == nil {
+	if err = wholeBook(ctx, facts.rb, joined, l.BookName()); err == nil {
 		own, err = projectFS(p.Tree, l.Root, l.Folder)
 	}
 	if err == nil {

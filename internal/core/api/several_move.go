@@ -65,7 +65,7 @@ func (s *severalMove) names() []string {
 // read, and a stop where the lock holds none of that rulebook.
 func (s *severalMove) locked(ctx context.Context, r upgradeRead, v project.Loaded) (pinnedRelease, error) {
 	lock := v.Records.Lock
-	if lock == nil || len(lock.Rulebooks) == 0 || lock.First().Release != v.Pin.Rulebook {
+	if len(lock.LockedBooks()) == 0 || lock.First().Release != v.Pin.Rulebook {
 		return pinnedRelease{}, refusedUpgrade(toType(statusLine), "%s holds no release of %s, which %s lists: a move needs every rulebook locked", r.lockFile, v.Pin.Rulebook, v.PinPath)
 	}
 	r.l, r.lock = v, lock

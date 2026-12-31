@@ -85,6 +85,9 @@ func ValidateReleased(ctx context.Context, p port.Ports, root model.Root, namesF
 		based, _, err := onBase(ctx, p, rs, root)
 		return based, err
 	})
+	if err == nil && !v.Refused {
+		err = heldToBase(rep.Book.Identity)
+	}
 	// check reads files by the folder as validated gives it; here it is printed
 	maskValidation(rep.names, &v)
 	return v, err

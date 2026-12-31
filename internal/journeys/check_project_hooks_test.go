@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // TestCheckSaysAHookAFreshCloneDoesNotStart: the built binary, over a real git
@@ -25,6 +27,8 @@ func TestCheckSaysAHookAFreshCloneDoesNotStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	gitIn(t, dir, env, "init", "-q")
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	commitAll(t, dir, env)
 	r := run(t, dir, env, "check", "--json")
 	for _, want := range []string{"git does not start pre-push in this clone", `"lefthook install"`} {

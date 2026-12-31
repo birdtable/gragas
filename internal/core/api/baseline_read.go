@@ -163,7 +163,12 @@ func (r *reportRead) counts(ctx context.Context, p port.Ports, pl port.Plugin, c
 	refuse := func(format string, args ...any) error {
 		return &ledgerStop{msg: fmt.Sprintf(format, args...), wayOn: advise("check the report's file and the plugin of its tool")}
 	}
-	data, err := p.Tree.ReadWithin(model.Root(count.Dir), count.Name, maxReport, port.SoleName)
+	// the report may lie in any folder, and a tree reads in none it has not opened
+	var data []byte
+	dir, err := p.Tree.Open(count.Dir)
+	if err == nil {
+		data, err = p.Tree.ReadWithin(dir, count.Name, maxReport, port.SoleName)
+	}
 	if err != nil {
 		return refuse("the report %s cannot be read, or is past %d bytes: %s", say(count.Name), maxReport, say(Reason(err)))
 	}

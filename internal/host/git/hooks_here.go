@@ -3,6 +3,7 @@ package git
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -88,12 +89,20 @@ func readHook(file string) (model.HookThere, bool) {
 		return model.HookThere{Unread: unread}, true
 	case !info.Mode().IsRegular():
 		return model.HookThere{Unread: "it is not a regular file"}, true
-	case info.Size() > maxHook:
-		return model.HookThere{Unread: "it is larger than a hook is read"}, true
 	}
-	data, err := os.ReadFile(file) //nolint:gosec // a hook git would run here: its bytes are compared and never shown
+	// a hook git would run: its bytes are compared and never shown
+	f, err := os.DirFS(filepath.Dir(file)).Open(filepath.Base(file))
 	if err != nil {
 		return model.HookThere{Unread: unread}, true
+	}
+	// one byte past the bound is read, so a file that grew since is refused too
+	data, err := io.ReadAll(io.LimitReader(f, maxHook+1))
+	err = errors.Join(err, f.Close())
+	switch {
+	case err != nil:
+		return model.HookThere{Unread: unread}, true
+	case len(data) > maxHook:
+		return model.HookThere{Unread: "it is larger than a hook is read"}, true
 	}
 	return model.HookThere{Bytes: data}, true
 }

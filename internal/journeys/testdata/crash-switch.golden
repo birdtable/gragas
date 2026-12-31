@@ -2,7 +2,7 @@ $ gragas switch globex 2.0.0 --from https://rules.example.test/globex.git --cont
 --- before
 1b16be93a52e77e60f177cc94104aa7c61151d3a654e35a335e6be39a5fada86 .git
 b42bbb1e522f8597a4dc63dc5d963e97f2e879c2b6875d0f2bbed0d36b458c77 .gragas/baseline.jsonl
-039ba8b2a915a141a4c3146bb225e813f5b99a9e9632771af9077f7674877c70 .gragas/lock.json
+e86f22c66d06fe2a159539c185c9f424e084d107b42c9298b02685f223d65cea .gragas/lock.json
 b1b67d760f24632be95be3744287eb91f4bdb9080d0adeac2d213173140f68c8 .gragas/pin.json
 43b36077c5d79604c362e0bc48af56ead992e9948e1d04eaad331098918d1192 .gragas/state.json
 --- after
@@ -10,8 +10,8 @@ b1b67d760f24632be95be3744287eb91f4bdb9080d0adeac2d213173140f68c8 .gragas/pin.jso
 4e9a1b8f86bb7ae5e0d800e30f839fb9a88f036acc9969e9fcdebd20081b7e90 .gragas/.gitattributes
 5f1041bbdbda264fa1047b51fc0d516d8cfe730f336825f438d86155cac9b782 .gragas/.gitignore
 59ff1bdf6ccca6d936b42bdb9221bbea07ec33a97a88cede2558d6a3f264fb04 .gragas/baseline.jsonl
-16b6a66f8f1cee0198857988b0327a9e7d59d72ce26c1274b86b933d3ae0f1ca .gragas/history.jsonl
-3974b0f4b38848333dba43f2ca321e6d5d1c17e96342b9819f2a659ceb3e1347 .gragas/lock.json
+fb75cfa345781a3b7e8a7e68278231a958f4e4f65a8d68fdda0a93baa67a690d .gragas/history.jsonl
+c82b2f677e2f6250ffa19c3390fdef11721d2be110c30b52ccd3fd8f0b8d7032 .gragas/lock.json
 163803241804f830366d6fee4a6ea9589b8def488208c4bcc666babc990317f3 .gragas/pin.json
 43b36077c5d79604c362e0bc48af56ead992e9948e1d04eaad331098918d1192 .gragas/state.json
 --- boundaries

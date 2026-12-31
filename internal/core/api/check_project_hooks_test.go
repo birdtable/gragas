@@ -58,7 +58,7 @@ func TestCheckSaysWhichHookGitDoesNotStart(t *testing.T) {
 		"on CI":                {hooksFolder{listedIndex: index}, gates, nil, 0, true, ""},
 		"armed":                {hooksFolder{listedIndex: index, here: model.HooksHere{Files: map[string]model.HookThere{"pre-commit": {}}}}, gates, nil, 0, false, ""},
 		"the part not pinned":  {hooksFolder{listedIndex: index}, []string{"go", "supply"}, nil, 0, false, ""},
-		"git would not answer": {hooksFolder{listedIndex: index, err: errors.New("fatal: /home/someone/elsewhere")}, gates, nil, 1, false, ""},
+		"git would not answer": {hooksFolder{listedIndex: index, err: errors.New("fatal: someone keeps it elsewhere")}, gates, nil, 1, false, ""},
 	} {
 		got := heldUnderAsk(t, c.parts, files, nil, func(a *coreapi.ProjectAsk) {
 			a.CI = c.ci

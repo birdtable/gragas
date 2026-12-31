@@ -38,7 +38,7 @@ const untaggedVersion = "v0.0.0-00010101000000-000000000000"
 // TestMain runs the tests. The folders the run's builds are made in lie in the run's own folder, which the kit
 // removes after the tests, and on Windows tries again while a file in it is held.
 func TestMain(m *testing.M) {
-	os.Exit(configtest.MainCrash(m))
+	os.Exit(configtest.MainCrash(namingLeft{m}))
 }
 
 // b is the binary of this run, built once, on the first call of gragas.
