@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // The projects of a repository's folder (placed_scenes_test.go) with the real plugins and linters: each is set up
@@ -70,7 +72,8 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 	commitAll(t, source.book, env)
 	built := source.release(t, "")
 	golangci := filepath.Dir(realLinter(t, "golangci-lint"))
-	path := "PATH=" + golangci + string(os.PathListSeparator) + os.Getenv("PATH")
+	// a printed line and an install script see nothing else of the job, so not the files its later steps read
+	host := []string{"PATH=" + golangci + string(os.PathListSeparator) + os.Getenv("PATH"), "HOME=" + testenv.TempDir(t), "GOTOOLCHAIN=local"}
 
 	for _, s := range scenes() {
 		t.Run(s.name, func(t *testing.T) {
@@ -90,7 +93,7 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 				ends(t, "init --apply in "+p, run(t, at, env, append(args, "--apply")...), 0, "done")
 				ends(t, "fetch --apply in "+p, run(t, at, env, "fetch", "--apply"), 0, "done")
 				lines[p] = wiringLines(t, plan.stdout)
-				ci = append(ci, follow(t, dir, p, path, lines[p])...)
+				ci = append(ci, follow(t, dir, p, host, lines[p])...)
 			}
 			if len(ci) > 0 {
 				put(t, dir, map[string]string{".github/workflows/ci.yml": "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n" + strings.Join(ci, "")})
@@ -112,13 +115,13 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 				put(t, filepath.Join(dir, b.at), map[string]string{b.file: b.text})
 			}
 			for _, b := range s.found {
-				out := toolOutput(t, filepath.Join(dir, b.at), path, b.tool, lines[b.at])
+				out := toolOutput(t, filepath.Join(dir, b.at), host, b.tool, lines[b.at])
 				if !names(out, b) {
 					t.Errorf("%s in %s does not find %s by its path:\n%s", b.tool, b.at, b.file, out)
 				}
 			}
 			for _, b := range s.silent {
-				out := toolOutput(t, filepath.Join(dir, b.at), path, b.tool, lines[b.at])
+				out := toolOutput(t, filepath.Join(dir, b.at), host, b.tool, lines[b.at])
 				if strings.Contains(out, strings.TrimPrefix(b.file, "../")) {
 					t.Errorf("%s in %s names %s, which it must leave out:\n%s", b.tool, b.at, b.file, out)
 				}
@@ -192,7 +195,7 @@ func wiringLines(t *testing.T, doc string) []wiringLine {
 
 // follow does what each line init printed in the project p of the repository at dir says, and gives the CI steps.
 // A line it has no way to follow fails the case. The golangci-lint of task tools stands in for its go install line.
-func follow(t *testing.T, dir, p, path string, lines []wiringLine) (ci []string) {
+func follow(t *testing.T, dir, p string, host []string, lines []wiringLine) (ci []string) {
 	t.Helper()
 	at := filepath.Join(dir, p)
 	for _, l := range lines {
@@ -204,7 +207,7 @@ func follow(t *testing.T, dir, p, path string, lines []wiringLine) (ci []string)
 		case l.Kind == "install" && (l.Place.How == "entry" || strings.HasPrefix(l.Text, "go install ")):
 			t.Logf("%s: not followed: %s", p, l.Text)
 		case l.Place.How == "command":
-			if out, err := pasted(t, at, path, l.Text); err != nil {
+			if out, err := pasted(t, at, host, l.Text); err != nil {
 				t.Fatalf("%s: %q: %v\n%s", p, l.Text, err, out)
 			}
 		case l.Place.File == "":
@@ -282,7 +285,7 @@ func placedValue(t *testing.T, was string, l wiringLine) string {
 
 // toolOutput is what the tool says of the project at dir, run as init's CI line says, else as its plugin's manifest
 // does. A tool that finds something ends red, so its exit is not asked.
-func toolOutput(t *testing.T, dir, path, tool string, lines []wiringLine) string {
+func toolOutput(t *testing.T, dir string, host []string, tool string, lines []wiringLine) string {
 	t.Helper()
 	line := map[string]string{
 		"tsc":               "node_modules/.bin/tsc --noEmit",
@@ -295,16 +298,16 @@ func toolOutput(t *testing.T, dir, path, tool string, lines []wiringLine) string
 			line = l.Text
 		}
 	}
-	out, err := pasted(t, dir, path, line)
+	out, err := pasted(t, dir, host, line)
 	t.Logf("%s in %s: %q: %v\n%s", tool, dir, line, err, out)
 	return out
 }
 
-// pasted runs a printed line in dir as a person does.
-func pasted(t *testing.T, dir, path, line string) (string, error) {
+// pasted runs a printed line in dir in a shell whose environment is host alone.
+func pasted(t *testing.T, dir string, host []string, line string) (string, error) {
 	t.Helper()
 	c := exec.CommandContext(t.Context(), "sh", "-c", line) //nolint:gosec // a line gragas printed, on a hosted runner
-	c.Dir, c.Env = dir, append(os.Environ(), path)
+	c.Dir, c.Env = dir, host
 	out, err := c.CombinedOutput()
 	return string(out), err
 }
