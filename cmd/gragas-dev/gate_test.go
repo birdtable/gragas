@@ -17,6 +17,7 @@ import (
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/gate"
+	"github.com/birdtable/gragas/internal/host/clock"
 	"github.com/birdtable/gragas/internal/repo/gatetest"
 	"github.com/birdtable/gragas/internal/repo/repotest"
 )
@@ -292,7 +293,10 @@ func TestTheSubsetListIsHeldToARealGitBase(t *testing.T) {
 		gittest.SetConfig(t, dir, "maintenance.auto", "false")
 		// Three copies of the tree are added at once, which can pass git's own
 		// limit on a busy Windows runner.
-		if _, errOut, code, err := configtest.GitWithin(t, dir, configtest.Inherited(), 10*time.Minute, "add", "-A"); err != nil || code != 0 {
+		start := clock.Clock{}.Now()
+		_, errOut, code, err := configtest.GitWithin(t, dir, configtest.Inherited(), 10*time.Minute, "add", "-A")
+		t.Logf("git add -A in %s took %s", dir, clock.Clock{}.Now().Sub(start))
+		if err != nil || code != 0 {
 			t.Fatalf("git add -A in %s: exit %d, %v: %s", dir, code, err, errOut)
 		}
 		git(t, dir, "commit", "-q", "-m", "the base")

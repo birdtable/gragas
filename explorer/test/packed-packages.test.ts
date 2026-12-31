@@ -43,6 +43,7 @@ import { unpack } from "../scripts/npm-registry.ts";
 import { pnpmEnv } from "../scripts/pnpm-env.ts";
 import { readUstar } from "../scripts/ustar.ts";
 import { engines, type Engine } from "./engines.ts";
+import { startBrowser } from "./start-browser.ts";
 
 const run = promisify(execFile);
 const explorer = fileURLToPath(new URL("..", import.meta.url));
@@ -665,7 +666,7 @@ async function opened(
     response.end(readFileSync(file));
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  const browser = await { chromium, webkit }[engine].launch();
+  const browser = await startBrowser({ chromium, webkit }[engine]);
   try {
     const address = server.address();
     if (address === null || typeof address === "string")

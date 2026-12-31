@@ -89,26 +89,30 @@ func TestOneFindingOutsideTheFolderRefusesTheWholeOutput(t *testing.T) {
 //
 // Risk: a refusal says a name that differs from run to run. Planted failure:
 // the path is said as it came.
+//
+// The words are the same for a folder on a drive, as Windows makes it.
 func TestARefusedFindingIsSaidWithoutTheScratchFoldersName(t *testing.T) {
 	t.Parallel()
-	sc := model.Scratch{Dir: "/scratch/made-7/app", Made: "/scratch/made-7"}
-	for name, c := range map[string]struct{ path, says string }{
-		"the folder itself":              {sc.Dir, "names the scratch folder, outside the folder"},
-		"the folder and a slash":         {sc.Dir + "/", "names the scratch folder: "},
-		"a climb out of the folder":      {sc.Dir + "/../x.go", "names ../x.go: "},
-		"the made folder":                {sc.Made, "names the scratch folder, outside the folder"},
-		"a path beside the folder":       {sc.Made + "/other/x.go", "names other/x.go, outside the folder"},
-		"a path elsewhere":               {"/elsewhere/x.go", "names /elsewhere/x.go, outside the folder"},
-		"a relative climb, as it came":   {strings.ReplaceAll("../x.go", "/", "\\"), "names " + strings.ReplaceAll("../x.go", "/", "\\") + ": "},
-		"a path of both separators":      {strings.Replace(sc.Made+"/other/x.go", "/", "\\", 2), "names other/x.go, outside the folder"},
-		"a path of the other separators": {strings.ReplaceAll(sc.Made+"/other/x.go", "/", "\\"), "names other/x.go, outside the folder"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			err := proof.WithinScratch(sc, c.path)
-			if !errors.Is(err, proof.ErrOutput) || !strings.Contains(err.Error(), c.says) || strings.Contains(err.Error(), "made-7") {
-				t.Errorf("a finding on %q: %v; want it refused, saying %q and no scratch folder", c.path, err, c.says)
-			}
-		})
+	for drive, root := range map[string]string{"with no drive": "", "on a drive": "D:"} {
+		sc := model.Scratch{Dir: root + "/scratch/made-7/app", Made: root + "/scratch/made-7"}
+		for name, c := range map[string]struct{ path, says string }{
+			"the folder itself":              {sc.Dir, "names the scratch folder, outside the folder"},
+			"the folder and a slash":         {sc.Dir + "/", "names the scratch folder: "},
+			"a climb out of the folder":      {sc.Dir + "/../x.go", "names ../x.go: "},
+			"the made folder":                {sc.Made, "names the scratch folder, outside the folder"},
+			"a path beside the folder":       {sc.Made + "/other/x.go", "names other/x.go, outside the folder"},
+			"a path elsewhere":               {"/elsewhere/x.go", "names /elsewhere/x.go, outside the folder"},
+			"a relative climb, as it came":   {strings.ReplaceAll("../x.go", "/", "\\"), "names " + strings.ReplaceAll("../x.go", "/", "\\") + ": "},
+			"a path of both separators":      {strings.Replace(sc.Made+"/other/x.go", "/", "\\", 2), "names other/x.go, outside the folder"},
+			"a path of the other separators": {strings.ReplaceAll(sc.Made+"/other/x.go", "/", "\\"), "names other/x.go, outside the folder"},
+		} {
+			t.Run(name+" "+drive, func(t *testing.T) {
+				t.Parallel()
+				err := proof.WithinScratch(sc, c.path)
+				if !errors.Is(err, proof.ErrOutput) || !strings.Contains(err.Error(), c.says) || strings.Contains(err.Error(), "made-7") {
+					t.Errorf("a finding on %q: %v; want it refused, saying %q and no scratch folder", c.path, err, c.says)
+				}
+			})
+		}
 	}
 }
