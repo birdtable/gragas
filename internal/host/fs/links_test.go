@@ -52,7 +52,7 @@ func plantOrder(links map[string]string) []string {
 		}
 		seen[p] = true
 		if rest, ok := strings.CutPrefix(target, contracttest.FromRoot); ok {
-			add(path.Clean(rest))
+			add(rest)
 		} else {
 			add(path.Join(path.Dir(p), target))
 		}
