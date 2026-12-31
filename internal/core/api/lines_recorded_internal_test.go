@@ -45,6 +45,8 @@ func TestTheRecordedAnswersOfTheServedPluginsAreTaken(t *testing.T) {
 			`tsconfig.json: "./.gragas/presets/tsc/tsconfig.json"`,
 			`apps/web/tsconfig.json: "../../.gragas/presets/tsc/apps/web/tsconfig.json"`,
 		}},
+		// the whole answer of the served plugin, 8.0.0, to a rule at report and a value that waits:
+		// Actions run 53043519379 at 8237cd962
 		{"golangci-lint", tool("golangci-lint", []string{".golangci.yml", "shown.yml"}), root, nil},
 		{"ast-grep", tool("ast-grep", []string{"rules.yml", "shown.json"}), root, []string{`sgconfig.yml: ".gragas/presets/ast-grep"`}},
 		{"markdownlint-cli2", tool("markdownlint-cli2", []string{"shared.markdownlint.jsonc", "shown.json"}), root, []string{
