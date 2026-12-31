@@ -67,8 +67,8 @@ permissions:
 jobs:
   # The release: birdtable/ci's go-release at main. A called workflow's jobs get no
   # more than this job holds: contents: write for its publish, actions: read for its verdict and the
-  # nightly's read, and id-token: write with attestations: write, granted together, which this call turns
-  # nothing on to use.
+  # nightly's read, and id-token: write with attestations: write, granted together, by which attest: true
+  # has the tag's run sign what it releases.
   release:
     uses: birdtable/ci/.github/workflows/go-release.yml@main
     permissions:
@@ -78,6 +78,7 @@ jobs:
       attestations: write
     with:
       tag: ${{ github.ref_name }}
+      attest: true
       workflow-paths: '[".github/workflows/test.yml"]'
       batch-branch: drain-*
       nightly-vuln: long-runs.yml

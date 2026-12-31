@@ -16,6 +16,14 @@ The base ref is the branch yours merges into. `gragas check` compares the projec
 
 For a project at its repository's root whose CI is GitHub Actions, `gragas init` also prints a whole workflow to save in `.github/workflows`, unless a workflow there already has the line `gragas check --ci`. It installs the gragas that `.gragas/lock.json` names and holds the download to the sum in the lock, fetches the rulebook's release, approves the lock's plugins by the digest you type in, and runs `gragas check --ci`. That fails where the release is not installed. When `gragas upgrade` gives the lock its first `gragas` row, it reads your CI files too, and says of your CI what `gragas init` says.
 
+The sum in the lock does not say who built gragas. The releases of gragas after v0.12.0 are signed, by GitHub's attestation; v0.12.0 and older have no signature. To check an archive of gragas that you downloaded, with GitHub's CLI logged in, run this, with its name and version:
+
+```sh
+gh attestation verify "gragas_${VERSION}_linux_amd64.tar.gz" --repo birdtable/gragas --signer-workflow birdtable/ci/.github/workflows/go-release.yml --source-ref "refs/tags/v${VERSION}"
+```
+
+Exit 0 says that birdtable/ci's release workflow, run for gragas's repository at that tag, built these bytes. It does not say that anybody reviewed them.
+
 If a workflow of the project already runs `gragas check` without `--ci`, `gragas init` names the file and the first such line in it, and every one in it is meant. Take each out, or have its job install the gragas the lock names and run `gragas check --ci`. If `.github/workflows` already holds a workflow named gragas.yml, put the printed job `gragas` in it, in place of the job there that runs gragas, or beside its jobs where none does. That file has to start on `push` and `pull_request`, and not on `pull_request_target` or `workflow_run`. Where a workflow has `gragas check --ci` after a step that spoils it, such as one that writes the `PATH`, `gragas init` names the step to change and prints no whole workflow.
 
 Where a project at its repository's root whose CI is GitHub Actions has no package manager, and its rulebook's source is an address, `gragas init` prints a second workflow. Once a week it runs `gragas upgrade`, which writes nothing, and it is red where a newer release is out or the source could not be read.

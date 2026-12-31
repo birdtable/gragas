@@ -286,7 +286,8 @@ func TestTheReleaseAsksForAJobTheNightlyHas(t *testing.T) {
 }
 
 // nightlyDryRunProblems: a tag builds the macOS and Windows engines once and installs on Linux alone, which holds
-// only while long-runs.yml's dry run, every night, builds both twice and installs on Linux and macOS.
+// only while long-runs.yml's dry run, every night, builds both twice and installs on Linux and macOS. It is given
+// attest as the tag's run is.
 func nightlyDryRunProblems(longRuns string) []string {
 	var w struct {
 		On   map[string]json.RawMessage `json:"on"`
@@ -305,6 +306,7 @@ func nightlyDryRunProblems(longRuns string) []string {
 		out = append(out, "long-runs.yml does not run go-release's dry run every night")
 	}
 	want := ciTexts{
+		"attest":          "true",
 		"engine-targets":  engineTargets,
 		"install":         `[{"os": "ubuntu-latest", "archive": "linux_amd64.tar.gz"}, {"os": "macos-latest", "archive": "darwin_arm64.tar.gz"}]`,
 		"install-command": `DIR="$PWD/$DIST" bash ` + installLegScript,
@@ -319,7 +321,7 @@ func nightlyDryRunProblems(longRuns string) []string {
 }
 
 // releaseCallProblems: the release job calls go-release at main, waiting for nothing,
-// with the tag, the tree proof of test.yml's runs and the drains', the nightly's vuln job of
+// with the tag, attest on, the tree proof of test.yml's runs and the drains', the nightly's vuln job of
 // long-runs.yml, the build of release-build.sh in its three parts, the archives and their SBOMs as assets, and
 // install-leg.sh run on Linux over the tag's own archive. nightly-jobs is nightlyListProblems's.
 func releaseCallProblems(w releaseWorkflow) []string {
@@ -334,6 +336,7 @@ func releaseCallProblems(w releaseWorkflow) []string {
 	install := `[{"os": "ubuntu-latest", "archive": "linux_amd64.tar.gz"}]`
 	want := ciTexts{
 		"tag":              "${{ github.ref_name }}",
+		"attest":           "true",
 		"workflow-paths":   `[".github/workflows/test.yml"]`,
 		"batch-branch":     "drain-*",
 		"nightly-vuln":     "long-runs.yml",
@@ -399,7 +402,7 @@ func releaseBuildProblems(script string, cross []string) []string {
 // installCallProblems: install-run.yml is dispatched by hand with a required tag, and is one call of
 // go-release at main, refused at a tag's own ref so its publish never runs, that runs
 // install-leg.sh on Linux and macOS and holds the two legs to one approved digest. The workflow's token
-// reads contents alone, and the call's is releaseRights'.
+// reads contents alone, and the call's is releaseRights'. The call gives no attest.
 func installCallProblems(text string) []string {
 	var w struct {
 		Permissions map[string]string `json:"permissions"`
@@ -414,6 +417,7 @@ func installCallProblems(text string) []string {
 			Uses        string            `json:"uses"`
 			Permissions map[string]string `json:"permissions"`
 			Steps       []json.RawMessage `json:"steps"`
+			With        ciTexts           `json:"with"`
 		} `json:"jobs"`
 	}
 	if err := decodeWorkflow(text, &w); err != nil {
@@ -436,6 +440,9 @@ func installCallProblems(text string) []string {
 	}
 	if !maps.Equal(call.Permissions, releaseRights()) {
 		out = append(out, "install-run.yml's call is given a token other than its own")
+	}
+	if _, ok := call.With["attest"]; ok {
+		out = append(out, "install-run.yml's call gives go-release attest: it signs nothing")
 	}
 	for _, want := range []string{
 		"      tag: ${{ inputs.tag }}\n",
@@ -596,6 +603,8 @@ func testNightlyDryRun(t *testing.T, plant func(text, from, to string) string) {
 		"not a dry run":                  {inDryRun("dry-run: true", "dry-run: false"), "dry run every night"},
 		"the nightly's macOS row gone":   {inDryRun("\n        {\"target\": \"darwin_arm64\", \"os\": \"macos-latest\", \"cgo\": true},", ""), "dry run gives go-release engine-targets"},
 		"the nightly's Windows row once": {inDryRun("\"os\": \"ubuntu-latest\", \"cgo\": true", "\"os\": \"ubuntu-latest\", \"cgo\": true, \"rebuild\": \"dry-run\""), "dry run gives go-release engine-targets"},
+		"the dry run without attest":     {inDryRun("      attest: true\n", ""), "dry run gives go-release attest ''"},
+		"the dry run with attest off":    {inDryRun("      attest: true\n", "      attest: false\n"), "dry run gives go-release attest 'false'"},
 		"no macOS install in the night":  {inDryRun(",\n        {\"os\": \"macos-latest\", \"archive\": \"darwin_arm64.tar.gz\"}]", "]"), "dry run gives go-release install '"},
 		"the night's digests not held":   {inDryRun("      install-digest: '[\"ubuntu-latest\", \"macos-latest\"]'\n", ""), "dry run gives go-release install-digest"},
 	} {
@@ -607,7 +616,8 @@ func testNightlyDryRun(t *testing.T, plant func(text, from, to string) string) {
 
 // TestTheReleaseWorkflowProvesATagAndPublishesItLast: release.yml runs on a v* tag's push alone and
 // runs no test, and test.yml runs on no tag, so go-release's verdict is the one verdict on a tag. Its
-// job release calls go-release at main with the nightly's vuln job of
+// job release calls go-release at main with attest on, as long-runs.yml's dry run does and install-run.yml does
+// not, with the nightly's vuln job of
 // long-runs.yml, release-build.sh's build, and install-leg.sh on Linux alone, the macOS and Windows engines
 // built once. It asks the newest full night for the try in empty projects and every part of
 // gate/ci-release.sh, each on Linux; and long-runs.yml's dry run builds every row twice and installs on macOS.
@@ -622,7 +632,7 @@ func testNightlyDryRun(t *testing.T, plant func(text, from, to string) string) {
 // Planted failures, each named: a token that writes, a third job, id-token or attestations asked
 // by the workflow, one of the two without the other on the release job or install-run's call, a right more on either,
 // attestations on npm, npm without needs, behind an if, at another ref, with one more
-// right, another command, another environment or a secret, go-release called at another ref, the call behind an if, a build-command of its own, an install on macOS, a
+// right, attest gone or off on the tag's run or the dry run, attest on the install run, another command, another environment or a secret, go-release called at another ref, the call behind an if, a build-command of its own, an install on macOS, a
 // macOS or Windows engine built twice, an input of its own, the release reading no runs, the nightly's read
 // dropped, a tenth part, a part not asked for or asked on macOS, a name no part makes, a digest of two runners,
 // a nightly without its schedule, its dry run, a row, a second build, the macOS install or its digests, a secret read, a
@@ -699,6 +709,8 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a name no part makes":         {plant(release, "ci-release-root ubuntu", "ci-release-roots ubuntu"), "ci-release-roots ubuntu-latest, which no part makes"},
 		"a part asked on macOS":        {plant(release, "ci-release-root ubuntu-latest", "ci-release-root macos-latest"), "ci-release-root macos-latest, which no part makes"},
 		"a digest of two runners":      {plant(release, "      install-digest: '[]'\n", "      install-digest: '[\"ubuntu-latest\", \"macos-latest\"]'\n"), "gives go-release install-digest"},
+		"the release without attest":   {plant(release, "      attest: true\n", ""), "gives go-release attest ''"},
+		"the release with attest off":  {plant(release, "      attest: true\n", "      attest: false\n"), "gives go-release attest 'false'"},
 		"a secret read":                {plant(release, "tag: ${{ github.ref_name }}", "tag: ${{ secrets.RELEASE_TAG }}"), "reads a secret"},
 	} {
 		got := strings.Join(releaseWorkflowProblems(c.release, parts), "\n")
@@ -761,15 +773,16 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	for claim, c := range map[string]struct {
 		install, says string
 	}{
-		"no id-token":          {plant(install, "      id-token: write\n", ""), "call is given a token other than its own"},
-		"no attestations":      {plant(install, "      attestations: write\n", ""), "call is given a token other than its own"},
-		"one right more":       {plant(install, "      attestations: write\n", "      attestations: write\n      packages: write\n"), "call is given a token other than its own"},
-		"the workflow attests": {plant(install, "permissions:\n  contents: read\n\njobs:", "permissions:\n  contents: read\n  attestations: write\n\njobs:"), "token is not contents: read alone"},
-		"run on a push":        {plant(install, "on:\n  workflow_dispatch:\n", "on:\n  push:\n  workflow_dispatch:\n"), "is not dispatched by hand alone"},
-		"go-release at a tag":  {plant(install, "go-release.yml@main", "go-release.yml@v1"), "not one call of go-release at main"},
-		"run at the tag":       {plant(install, "    if: github.ref_type != 'tag'\n", ""), "may run at a tag's own ref"},
-		"a leg of its own":     {plant(install, "bash "+installLegScript+"\n", "gragas check\n"), "lacks install-command"},
-		"the digests not held": {plant(install, "      install-digest: '[\"ubuntu-latest\", \"macos-latest\"]'\n", ""), "lacks install-digest"},
+		"no id-token":           {plant(install, "      id-token: write\n", ""), "call is given a token other than its own"},
+		"no attestations":       {plant(install, "      attestations: write\n", ""), "call is given a token other than its own"},
+		"one right more":        {plant(install, "      attestations: write\n", "      attestations: write\n      packages: write\n"), "call is given a token other than its own"},
+		"the workflow attests":  {plant(install, "permissions:\n  contents: read\n\njobs:", "permissions:\n  contents: read\n  attestations: write\n\njobs:"), "token is not contents: read alone"},
+		"the install run signs": {plant(install, "      tag: ${{ inputs.tag }}\n", "      tag: ${{ inputs.tag }}\n      attest: true\n"), "gives go-release attest: it signs nothing"},
+		"run on a push":         {plant(install, "on:\n  workflow_dispatch:\n", "on:\n  push:\n  workflow_dispatch:\n"), "is not dispatched by hand alone"},
+		"go-release at a tag":   {plant(install, "go-release.yml@main", "go-release.yml@v1"), "not one call of go-release at main"},
+		"run at the tag":        {plant(install, "    if: github.ref_type != 'tag'\n", ""), "may run at a tag's own ref"},
+		"a leg of its own":      {plant(install, "bash "+installLegScript+"\n", "gragas check\n"), "lacks install-command"},
+		"the digests not held":  {plant(install, "      install-digest: '[\"ubuntu-latest\", \"macos-latest\"]'\n", ""), "lacks install-digest"},
 	} {
 		got := strings.Join(installCallProblems(c.install), "\n")
 		if !strings.Contains(got, c.says) {
