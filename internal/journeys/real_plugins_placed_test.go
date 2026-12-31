@@ -47,11 +47,39 @@ func placedBook() map[string]string {
 `,
 		"sources.jsonl": `{"kind":"guide","locator":"url:https://go.dev/doc/effective_go","source_id":"effective-go","title":"Effective Go","verified":"2026-11-01"}` + "\n",
 		"tools.jsonl":   tool("ast-grep") + tool("golangci-lint") + tool("markdownlint-cli2") + tool("tsc"),
+		// the one preset input a manifest of the four names
+		"presets/golangci-lint/settings.yml": "version: \"2\"\nlinters:\n  default: standard\n  enable:\n    # generated:linters:begin\n    # generated:linters:end\n",
 		"lang/go/rules/errors.jsonl": rule("1", "**/*.go", "golangci-lint", "errcheck", "", "") +
 			rule("2", "**/*.ts", "tsc", "strict", `,"value":true`, "") +
 			rule("3", "**/*.ts", "ast-grep", "no-console", `,"value":{"pattern":"console.log($A)"}`, `,"options":{"language":"typescript","message":"console.log is left in"}`) +
 			rule("4", "**/*.md", "markdownlint-cli2", "MD040", "", ""),
 	}
+}
+
+// placedRelease approves the four plugins of placedBook in source, builds its presets and releases it. It runs no
+// linter and no printed line.
+func placedRelease(t *testing.T, source builtSource, plugins string) builtRelease {
+	t.Helper()
+	for _, name := range []string{"ast-grep", "golangci-lint", "markdownlint-cli2", "tsc"} {
+		realApproved(t, source, plugins, name)
+	}
+	ends(t, "preset in the book", run(t, source.book, source.env, "preset", "--apply"), 0, "done")
+	commitAll(t, source.book, source.env)
+	return source.release(t, "")
+}
+
+// TestRealPluginsInAFolderBookReleases: the small book of the folder projects takes the four real plugins and is
+// released.
+// Risk: the book lacks something a real plugin asks of it, and no project of any case is ever set up.
+func TestRealPluginsInAFolderBookReleases(t *testing.T) {
+	t.Parallel()
+	plugins := realPlugins(t)
+	if plugins == "" {
+		return
+	}
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	placedRelease(t, builtSourceOf(t, env, placedBook()), plugins)
 }
 
 // TestRealPluginsInAFolderSayWhatTheyPrint: each scene's projects, set up from their own folders with a release of the small book.
@@ -65,12 +93,7 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 	env := ruleEnv(t)
 	shortFolders(t, env)
 	source := builtSourceOf(t, env, placedBook())
-	for _, name := range []string{"ast-grep", "golangci-lint", "markdownlint-cli2", "tsc"} {
-		realApproved(t, source, plugins, name)
-	}
-	ends(t, "preset in the book", run(t, source.book, env, "preset", "--apply"), 0, "done")
-	commitAll(t, source.book, env)
-	built := source.release(t, "")
+	built := placedRelease(t, source, plugins)
 	golangci := filepath.Dir(realLinter(t, "golangci-lint"))
 	// a printed line and an install script see nothing else of the job, so not the files its later steps read
 	host := []string{"PATH=" + golangci + string(os.PathListSeparator) + os.Getenv("PATH"), "HOME=" + testenv.TempDir(t), "GOTOOLCHAIN=local"}
