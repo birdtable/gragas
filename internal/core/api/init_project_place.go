@@ -127,17 +127,13 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		targets = placed.Targets
 	}
 	seen := &weakerSeen{}
+	untold := o.seeFromTop(seen)
 	weaker := weakerLines{seen: seen, own: o, got: built, from: files, in: in.units, l: held}
 	seen.comments = o.commentsFor(ctx, got.book, in.units, f.pin())
 	weaker.drafts = o.draftsFor(ctx, f.pin())
 	pl.Sections = slices.Concat(pl.Sections, weaker.section(ctx), weaker.unrecorded(), cannotChange(files, o.say), weaker.saidSection(nestedTitle, initNested(nested)))
 	targets, pl = withOwnWrites(o, targets, pl)
-	t, c, read, ok, unmade := seen.weakerRecordWrite(o.tree, o.root, "", o.say)
-	pl.Sections = slices.Concat(pl.Sections, unmade)
-	if ok {
-		targets = slices.Insert(targets, 0, t)
-		pl.Delta.Changes, pl.Inputs = append(pl.Delta.Changes, c), append(pl.Inputs, read)
-	}
+	targets, pl = weaker.withRecord(untold, targets, pl)
 	notes := weaker.withLaterStep(saidNotes(placed, files.said, o.say))
 	notes = append(notes, rowsSaid(initNested(nested), o.say)...)
 	return targets, pl, notes, nil
@@ -230,4 +226,35 @@ func (o ownSettings) initBooked(ctx context.Context, f ProjectInit, got pinnedRe
 		return in, built, nested, projectNotReady(err)
 	}
 	return in, built, nested, nil
+}
+
+// withRecord is targets and pl with the write of the record of weaker lines in
+// front, and why there is none where it cannot be written, untold among the
+// reasons.
+func (w weakerLines) withRecord(untold []project.Said, targets []model.Target, pl model.Plan) ([]model.Target, model.Plan) {
+	if len(untold) > 0 {
+		pl.Sections = slices.Concat(pl.Sections, w.saidSection(unwrittenTitle, untold))
+		return targets, pl
+	}
+	t, c, read, ok, unmade := w.seen.weakerRecordWrite(w.own.tree, w.own.root, "", w.own.say)
+	pl.Sections = slices.Concat(pl.Sections, unmade)
+	if ok {
+		targets = slices.Insert(targets, 0, t)
+		pl.Delta.Changes, pl.Inputs = append(pl.Delta.Changes, c), append(pl.Inputs, read)
+	}
+	return targets, pl
+}
+
+// seeFromTop has seen name the recorded files from the repository's root, and
+// answers why the record cannot be written where that cannot be told.
+func (o ownSettings) seeFromTop(seen *weakerSeen) []project.Said {
+	below, err := o.above()
+	if err == nil && below != "" {
+		seen.below = below
+		seen.top, err = o.tree.Locate(string(o.root), ".git")
+	}
+	if err == nil {
+		return nil
+	}
+	return []project.Said{func(say func(string) string) string { return saidSentence(err.Error(), say) }}
 }

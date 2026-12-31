@@ -27,6 +27,7 @@ func (r *leaveRun) sections(say func(string) string) []model.Section {
 		{Title: "what goes with the pin and the records", Lines: r.lostSaid(say)},
 		{Title: "what is no longer checked", Lines: r.uncheckedSaid(say)},
 		{Title: "lines to take out by hand", Lines: r.linesSaid(say)},
+		{Title: leavePutBackTitle, Lines: r.putBackSaid(say)},
 		{Title: "folders left empty", Lines: r.emptiedLines(say)},
 		{Title: "other projects here", Lines: r.nestedSaid(say)},
 		{Title: "what is left alone", Lines: []string{"the releases kept on this machine, your own settings and the plugins you approved: other projects may use them"}},
