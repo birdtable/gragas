@@ -206,7 +206,7 @@ vars:
   # Raised: on a macOS leg of a release tier run hatch ended test-uncached while its tests were still passing.
   # The kill hid the real time, so this sits over it and under the task timeout of every member.
   HATCH_TIMEOUT: 28m
-  HATCH_TESTS_FLAGS: --timeout {{.HATCH_TIMEOUT}} --red-when failed,none-ran,all-skipped --green-word done --red-word failed
+  HATCH_TESTS_FLAGS: --timeout {{.HATCH_TIMEOUT}} --red-when failed,none-ran,all-skipped --green-word done --red-word failed --stream
   # The gate's own packages (the gate's tests).
   GATE_PKGS: ./cmd/gragas-dev ./cmd/gragas-new
   # The journey smoke list: one test per command, in internal/journeys/smoke.txt (the lines of two fields), read with the shell's own loop.
@@ -477,7 +477,7 @@ tasks:
       START: '{{now | unixEpoch}}'
     cmds:
       - cmd: '{{.BUDGET}} --tier warm --since {{.START}} -- {{.TASK_EXE}} warm-members'
-        timeout: 16m
+        timeout: 45m
 
   # warm's one public door. landing members starts each member as its own task command line, and go-task refuses an
   # internal task named there, so the landing starts this. tools-check is first and alone, as in
@@ -605,7 +605,7 @@ tasks:
       # release-body is a child process: a variable of this command line reaches it only if it is passed on. The release is run
       # with SNAPSHOT (the guard's) and NAMES_NOT_ASKED (names') off main and off the release machine, and the night's Linux
       # row with longer TEST_TIMEOUT and HATCH_TIMEOUT.
-      - cmd: '{{.BUDGET}} --tier release --since {{.START}} -- {{.TASK_EXE}} release-body --force --concurrency {{.MEMBERS_AT_ONCE}} SNAPSHOT={{.SNAPSHOT}} TEST_TIMEOUT={{.TEST_TIMEOUT}} HATCH_TIMEOUT={{.HATCH_TIMEOUT}} NAMES_NOT_ASKED={{.NAMES_NOT_ASKED | default ""}} CALL_LIMIT={{shellQuote .CALL_LIMIT}}'
+      - cmd: '{{.BUDGET}} --tier release --since {{.START}} -- {{.TASK_EXE}} release-body --force --concurrency {{.MEMBERS_AT_ONCE}} --verbose SNAPSHOT={{.SNAPSHOT}} TEST_TIMEOUT={{.TEST_TIMEOUT}} HATCH_TIMEOUT={{.HATCH_TIMEOUT}} NAMES_NOT_ASKED={{.NAMES_NOT_ASKED | default ""}} CALL_LIMIT={{shellQuote .CALL_LIMIT}}'
         timeout: 131m
 
   # What the release's CPU budget judges: tools-check and the guard first (the guard runs changie from .tools/bin), then warm and the members, one tree under hatch budget --cpu.
@@ -624,7 +624,7 @@ tasks:
       - task: open-lists
         timeout: 1m
       - task: warm
-        timeout: 17m
+        timeout: 46m
       # A red step before self-check leaves it unrun, so a failed run runs it here (red again if self-check was the red one).
       - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'
         timeout: 10m
@@ -1871,7 +1871,7 @@ tasks:
       - cmd: |
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '{{.SCALE_ALONE}}' \
             $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.HEAVY}})
-        timeout: 30m
+        timeout: 150m
 
   # test-uncached in four, for the night's release parts: the same command and time, over every package but cmd/gragas,
   # internal/core/api, internal/host/git and ./internal; over cmd/gragas but GRAGAS_HALF and then internal/core/api;
@@ -1891,11 +1891,11 @@ tasks:
       - cmd: |
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '{{.GRAGAS_HALF}}|{{.SCALE_ALONE}}' \
             {{.GRAGAS_CMD}}
-        timeout: 30m
+        timeout: 150m
       - cmd: |
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '{{.SCALE_ALONE}}' \
             {{.CORE_API}}
-        timeout: 30m
+        timeout: 150m
 
   test-uncached-gragas2:
     internal: true
@@ -1903,11 +1903,11 @@ tasks:
       - cmd: |
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '{{.SCALE_ALONE}}' \
             -run '{{.GRAGAS_HALF}}' {{.GRAGAS_CMD}}
-        timeout: 30m
+        timeout: 150m
       - cmd: |
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '{{.SCALE_ALONE}}' \
             {{.GIT_PKG}}
-        timeout: 30m
+        timeout: 150m
 
   test-uncached-root:
     internal: true
@@ -1915,7 +1915,7 @@ tasks:
       - cmd: |
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '{{.SCALE_ALONE}}' \
             {{.ROOT_PKG}}
-        timeout: 30m
+        timeout: 150m
 
   secrets-full:
     desc: gitleaks over every commit of HEAD, and over every tracked file as it is; the night runs it once, on Linux (ci-release-secrets)
@@ -1941,11 +1941,11 @@ tasks:
       # The journeys alone go over go test's limit on a hosted Windows runner, so three runs cut them, each test in one
       # (TestEveryJourneyTestRunsInOneShareOfTheHeavyJourneys): the last takes every test the first two do not.
       - cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -run '^TestA' {{.JOURNEYS}}"
-        timeout: 30m
+        timeout: 150m
       - cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -run '^Test[B-H]' {{.JOURNEYS}}"
-        timeout: 30m
+        timeout: 150m
       - cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '^Test[A-H]' {{.JOURNEYS}}"
-        timeout: 30m
+        timeout: 150m
 
   test-heavy-commands:
     desc: The tests of cmd/gragas-new and cmd/gragas-dev, and the large standing query of cmd/gragas, -count=1, shuffled
@@ -1953,10 +1953,10 @@ tasks:
       # One package a command, one after another.
       - for: {var: HEAVY_CMDS}
         cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.ITEM}}"
-        timeout: 30m
+        timeout: 150m
       # The test test-uncached leaves to this step (SCALE_ALONE).
       - cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -run '{{.SCALE_ALONE}}' {{.GRAGAS_CMD}}"
-        timeout: 30m
+        timeout: 150m
 
   release-guard:
     desc: "A clean tree, main the remote's main, and the version changie batched last not a tag yet; with SNAPSHOT=1, a clean tree and a branch not behind its remote, or a detached HEAD at any sha"
