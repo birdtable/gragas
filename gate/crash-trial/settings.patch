@@ -1,0 +1,14 @@
+diff --git a/internal/journeys/crash_test.go b/internal/journeys/crash_test.go
+index 26477c0e5..f805f7579 100644
+--- a/internal/journeys/crash_test.go
++++ b/internal/journeys/crash_test.go
+@@ -603,6 +603,9 @@ func settingsFrom(seedText, countText string) (seed uint64, count int, err error
+ 		}
+ 	}
+ 	count = shortPoints
++	if seed == 0 {
++		seed = 1
++	}
+ 	if countText == "" {
+ 		return seed, count, nil
+ 	}

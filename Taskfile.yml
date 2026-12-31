@@ -725,6 +725,15 @@ tasks:
       - task: crash
         timeout: 30m
 
+  crash-trial-part:
+    cmds:
+      - task: gate-build
+        timeout: 5m
+      - task: tools-check
+        timeout: 1m
+      - cmd: bash gate/crash-trial/run.sh
+        timeout: 50m
+
   release-heavy-part:
     desc: "A part of the release tier: test-heavy's journeys; the night's ci-release-heavy runs it"
     cmds:
@@ -2296,6 +2305,12 @@ tasks:
     vars: {CALL_LIMIT: 4m0s}
     cmds:
       - cmd: sh gate/ci-release.sh {{.TASK_EXE}} crash CALL_LIMIT={{shellQuote .CALL_LIMIT}} TEST_TIMEOUT=25m
+        timeout: 59m
+
+  ci-crash-trial:
+    vars: {CALL_LIMIT: 4m0s}
+    cmds:
+      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} crashtrial CALL_LIMIT={{shellQuote .CALL_LIMIT}}
         timeout: 59m
 
   # The night's try (long-runs.yml's go-nightly extra-checks). It approves plugins, so its script refuses to run anywhere but

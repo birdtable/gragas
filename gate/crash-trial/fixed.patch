@@ -1,0 +1,13 @@
+diff --git a/internal/journeys/crash_commands_test.go b/internal/journeys/crash_commands_test.go
+index e2860f305..d5a1285ae 100644
+--- a/internal/journeys/crash_commands_test.go
++++ b/internal/journeys/crash_commands_test.go
+@@ -682,8 +682,6 @@ func killPoints(seed uint64, stages []string, points int, all bool) []int {
+ 	for i, s := range order {
+ 		rows[i] = by[s]
+ 		if seed == 0 {
+-			rows[i] = middleFirst(by[s])
+-			continue
+ 		}
+ 		r.Shuffle(len(by[s]), func(i, j int) { by[s][i], by[s][j] = by[s][j], by[s][i] })
+ 	}

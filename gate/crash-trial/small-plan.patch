@@ -1,0 +1,13 @@
+diff --git a/internal/journeys/crash_test.go b/internal/journeys/crash_test.go
+index 26477c0e5..28d3b5fbd 100644
+--- a/internal/journeys/crash_test.go
++++ b/internal/journeys/crash_test.go
+@@ -45,7 +45,7 @@ const (
+ 	maxFiles = 12
+ 	// smallFiles is the smallest plan that has a boundary in each of the
+ 	// five stages. The fixed points are its and those of maxFiles.
+-	smallFiles = 2
++	smallFiles = 1
+ 	// crashParts is how many tests the points are cut into, so that CI can
+ 	// give them to different jobs: with the fixed points, one plan size each.
+ 	crashParts = 2

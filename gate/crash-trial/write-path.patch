@@ -1,0 +1,14 @@
+diff --git a/internal/host/fs/filejournal.go b/internal/host/fs/filejournal.go
+index 1c2733389..5353e0ec8 100644
+--- a/internal/host/fs/filejournal.go
++++ b/internal/host/fs/filejournal.go
+@@ -331,6 +331,9 @@ func (c *fileChange) op(verb, path string, parent bool, do func() error) error {
+ func (c *fileChange) Replace(path string, data []byte, holds string) error {
+ 	// Under a condition the file must be there, so no folder is made for it.
+ 	return c.op("replace", path, holds == "", func() error {
++		if holds == "" && path == "rules/r02.yaml" {
++			return c.w.Replace(c.root, path, data) // planted: no copy is kept
++		}
+ 		opts := []files.Option{files.KeepMode(), files.Shared(), files.KeepOwner()}
+ 		if holds != "" {
+ 			var sum [32]byte

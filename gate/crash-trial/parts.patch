@@ -1,0 +1,13 @@
+diff --git a/internal/journeys/crash_test.go b/internal/journeys/crash_test.go
+index 26477c0e5..2f0826aca 100644
+--- a/internal/journeys/crash_test.go
++++ b/internal/journeys/crash_test.go
+@@ -142,7 +142,7 @@ func TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart2(t *testing.T)
+ // point whose place leaves part when divided by crashParts.
+ func cutPart(n, part int) []int {
+ 	var out []int
+-	for i := part; i < n; i += crashParts {
++	for i := part; i < n; i += crashParts + 1 {
+ 		out = append(out, i)
+ 	}
+ 	return out

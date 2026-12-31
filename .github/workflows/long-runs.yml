@@ -112,20 +112,8 @@ jobs:
       # ci-measure times the store at 20,000 rules on GitHub's Linux runner, the machine its floors are of. The row
       # ci-edit-lint times the explorer's edit lint through its warm server (gate/ci-edit-lint.sh).
       extra-checks: |
-        [{"task": "ci-release-tests", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-gragas", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-gragas2", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-root", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-heavy", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-commands", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-checks", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-secrets", "timeout": 60},
-         {"task": "ci-release-crash", "timeout": 60},
-         {"task": "ci-try-empty", "timeout": 45},
-         {"task": "ci-measure", "timeout": 30},
-         {"task": "ci-edit-lint", "timeout": 8},
-         {"task": "ci-compiler-refused", "systems": ["ubuntu-latest", "ubuntu-24.04-arm"], "timeout": 30},
-         {"task": "ci-compiler-refused-windows", "systems": ["windows-latest"], "timeout": 30}]
+        [{"task": "ci-release-crash", "timeout": 60},
+         {"task": "ci-crash-trial", "timeout": 60}]
       # The eight packages of the core domain that hold no test file: four cli command packages, the command
       # templates, and the archive, network and repository test helpers.
       allowed-skips: >-

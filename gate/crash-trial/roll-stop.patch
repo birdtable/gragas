@@ -1,0 +1,13 @@
+diff --git a/internal/journeys/crash_test.go b/internal/journeys/crash_test.go
+index 26477c0e5..119bc0e6e 100644
+--- a/internal/journeys/crash_test.go
++++ b/internal/journeys/crash_test.go
+@@ -701,7 +701,7 @@ func roundRobin[T any](n int, rows [][]T) []T {
+ // seed 0, else one drawn from the seed.
+ func rollStops(seed uint64, points int) func(i, boundaries int) int {
+ 	if seed == 0 {
+-		return func(_, boundaries int) int { return boundaries / 2 }
++		return func(_, boundaries int) int { return 0 }
+ 	}
+ 	// A seeded draw, so a failure can name its points; not a secret.
+ 	r := configtest.NewDraw(seed ^ 0xc2b2ae3d27d4eb4f)

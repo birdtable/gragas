@@ -1,0 +1,13 @@
+diff --git a/internal/journeys/crash_commands_test.go b/internal/journeys/crash_commands_test.go
+index e2860f305..ce8c2fd1b 100644
+--- a/internal/journeys/crash_commands_test.go
++++ b/internal/journeys/crash_commands_test.go
+@@ -674,7 +674,7 @@ func killPoints(seed uint64, stages []string, points int, all bool) []int {
+ 		by[s] = append(by[s], at)
+ 	}
+ 	if all {
+-		points = len(stages)
++		points = len(stages) - 1
+ 	}
+ 	// A seeded draw, so a failure can name its points; not a secret.
+ 	r := configtest.NewDraw(seed ^ 0x5bd1e995)

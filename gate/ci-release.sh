@@ -26,6 +26,7 @@ case "$part" in
   checks) target=release-checks-part ;;
   secrets) target=release-secrets-part ;;
   crash) target=release-crash-part ;;
+  crashtrial) target=crash-trial-part ;;
   *) echo "gate/ci-release.sh: $part is not tests, gragas, gragas2, root, heavy, commands, checks, secrets or crash" >&2; exit 2 ;;
 esac
 shift 3
