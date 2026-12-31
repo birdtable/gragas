@@ -138,3 +138,27 @@ func TestUpdatingReadsTheFlagAsUitestDoes(t *testing.T) {
 		}
 	}
 }
+
+// asked is a terminal that has every step's words at once, and keeps how long each wait was given.
+type asked struct{ given []time.Duration }
+
+func (a *asked) WaitFor(timeout time.Duration, ok func(screen string, idle time.Duration) bool) (string, bool) {
+	a.given = append(a.given, timeout)
+	return "one two", ok("one two", ptyQuiet)
+}
+
+func (*asked) Send(string) error { return nil }
+
+func (*asked) Screen() string { return "one two" }
+
+// Risk: the steps share one limit again, and a journey whose program works long between two questions ends red on a
+// slow machine, though no step of it took too long.
+func TestEachStepOfAJourneyHasTheWholeWait(t *testing.T) {
+	t.Parallel()
+	a := &asked{}
+	stepThrough(t, a, func(screen string) string { return screen },
+		[]ptyStep{{waitFor: "one", send: "y"}, {waitFor: "two"}}, func(ptyStep, string) {})
+	if !slices.Equal(a.given, []time.Duration{ptyWait, ptyWait}) {
+		t.Errorf("the two steps were given %v, want %s each", a.given, ptyWait)
+	}
+}
