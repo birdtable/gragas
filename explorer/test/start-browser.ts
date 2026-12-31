@@ -7,7 +7,15 @@
 // lands in a tree the pin check holds to its digest. So Chromium starts from a
 // copy of its folder in a temp folder of its own, on every system alike, and
 // the log goes there and is removed with it.
-import { constants, cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import {
+  constants,
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { chromium, type Browser, type BrowserType } from "playwright";
@@ -44,6 +52,11 @@ export async function startBrowser(type: BrowserType): Promise<Browser> {
   const executable = headlessShell(type.executablePath());
   const copy = mkdtempSync(join(tmpdir(), "gragas-shell-"));
   const remove = (): void => {
+    // Trial only, never merged: the text of debug.log in this test's own copy.
+    const log = join(copy, "debug.log");
+    if (existsSync(log))
+      console.log(`trial debug.log:\n${readFileSync(log, "utf8")}`);
+    else console.log("trial debug.log: none in this copy");
     // Windows lets go of a closed program's files a moment late.
     rmSync(copy, {
       recursive: true,
@@ -53,14 +66,19 @@ export async function startBrowser(type: BrowserType): Promise<Browser> {
     });
   };
   try {
+    const began = Date.now();
     cpSync(dirname(executable), copy, {
       recursive: true,
       verbatimSymlinks: true,
       mode: constants.COPYFILE_FICLONE,
     });
+    const copied = Date.now();
     const browser = await type.launch({
       executablePath: join(copy, basename(executable)),
     });
+    console.log(
+      `trial start: copy ${copied - began} ms, launch ${Date.now() - copied} ms`,
+    );
     const close = browser.close.bind(browser);
     browser.close = async (options) => {
       try {
