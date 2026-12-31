@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // releaseWritten is the files of the release folder release --apply writes of
@@ -17,13 +18,13 @@ func releaseWritten(t *testing.T) (files map[string]string, book string, env map
 	t.Helper()
 	env = ruleEnv(t)
 	shortFolders(t, env)
-	book = filepath.Join(t.TempDir(), "book")
+	book = filepath.Join(testenv.TempDir(t), "book")
 	put(t, book, releasable(t))
 	gitIn(t, book, env, "init", "-q", "-b", "main")
 	gittest.SetConfig(t, book, "gc.auto", "0")
 	gittest.SetConfig(t, book, "maintenance.auto", "false")
 	commitAll(t, book, env)
-	out := t.TempDir()
+	out := testenv.TempDir(t)
 	r := run(t, book, env, "release", "--releases", out, "--checkers", builtCheckers(t), "--apply")
 	ends(t, "release --apply", r, 0, "done")
 	written, err := os.ReadDir(out)
@@ -79,7 +80,7 @@ func TestAReleaseWithNoGoModStillInstallsAndUpgrades(t *testing.T) {
 		t.Fatalf("the release's rulebook.json names no release: %v", err)
 	}
 	const next = "9.0.0"
-	source := filepath.Join(t.TempDir(), "source")
+	source := filepath.Join(testenv.TempDir(t), "source")
 	tag := func(version string) {
 		put(t, source, files)
 		commitAll(t, source, env)

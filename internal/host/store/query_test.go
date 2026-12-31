@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-sql/query"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/duckdb/duckdb-go/v2"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -192,7 +193,7 @@ func TestAFunctionThatDoesMoreThanReadIsRefusedByName(t *testing.T) {
 func TestAFileReadIsRefusedAndReadsNothing(t *testing.T) {
 	t.Parallel()
 	rb, before := guarded(t)
-	csv := filepath.Join(t.TempDir(), "outside.csv")
+	csv := filepath.Join(testenv.TempDir(t), "outside.csv")
 	if err := os.WriteFile(csv, []byte("secret\nfound\n"), 0o600); err != nil {
 		t.Fatalf("write the outside file: %v", err)
 	}
@@ -207,7 +208,7 @@ func TestAFileReadIsRefusedAndReadsNothing(t *testing.T) {
 	} {
 		refused(t, rb, q, port.ErrReachesFile)
 	}
-	refused(t, rb, "COPY parents TO "+sqlText(filepath.Join(t.TempDir(), "out.csv")), port.ErrNotSelect)
+	refused(t, rb, "COPY parents TO "+sqlText(filepath.Join(testenv.TempDir(t), "out.csv")), port.ErrNotSelect)
 	unchanged(t, rb, before)
 }
 

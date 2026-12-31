@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-files/trust/trusttest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // Each journey says what it exercises and the risk a cheaper test cannot
@@ -62,12 +63,12 @@ func TestEveryExitCodeIsTheOneTheTableNames(t *testing.T) {
 		{"a mistyped command", repo, nil, []string{"chek"}, 2, true},
 		{"a mistyped flag", repo, nil, []string{"cache", "clear", "--aply"}, 2, true},
 		{"an argument nobody takes", repo, nil, []string{"check", "extra", "more"}, 2, true},
-		{"neither a rulebook nor a pin", t.TempDir(), nil, []string{"check"}, 5, false},
+		{"neither a rulebook nor a pin", testenv.TempDir(t), nil, []string{"check"}, 5, false},
 		{"a settings file with an unknown key", repo, map[string]string{"GRAGAS_CONFIG": unknownKey}, []string{"check"}, 5, false},
 		{"a settings file larger than gragas reads", repo, map[string]string{"GRAGAS_CONFIG": tooLarge}, []string{"check"}, 5, false},
 		{"a settings file others may write", repo, map[string]string{"GRAGAS_CONFIG": shared}, []string{"check"}, 5, false},
 		{"a settings file newer than this gragas", repo, map[string]string{"GRAGAS_CONFIG": newer}, []string{"check"}, 4, false},
-		{"GRAGAS_CONFIG naming no file", repo, map[string]string{"GRAGAS_CONFIG": filepath.Join(t.TempDir(), "none.json")}, []string{"check"}, 4, false},
+		{"GRAGAS_CONFIG naming no file", repo, map[string]string{"GRAGAS_CONFIG": filepath.Join(testenv.TempDir(t), "none.json")}, []string{"check"}, 4, false},
 		{"a settings file with a key written twice", repo, map[string]string{"GRAGAS_CONFIG": twice}, []string{"check"}, 5, false},
 		{"--config naming a bad file", repo, nil, []string{"check", "--config", unknownKey}, 5, false},
 		{"--config over a bad GRAGAS_CONFIG", repo, map[string]string{"GRAGAS_CONFIG": unknownKey}, []string{"check", "--config", good}, 0, false},
@@ -100,7 +101,7 @@ func TestEveryExitCodeIsTheOneTheTableNames(t *testing.T) {
 // writing runs in one root at once would interleave their writes.
 func TestARunThatFindsTheLockHeldIsBusy(t *testing.T) {
 	t.Parallel()
-	repo := t.TempDir()
+	repo := testenv.TempDir(t)
 	// A first run in the folder leaves the run lock of its root in the state
 	// folder, released: the file stays and its note goes. The test holds that
 	// file, so it names no lock file of its own and reads none of gragas's

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/format"
 )
@@ -42,7 +43,7 @@ func TestALineWrittenAsAdvisedFindsItsName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write := func(name, text string) {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)

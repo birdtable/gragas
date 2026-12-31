@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-sql/ddl"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -405,7 +406,7 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			w.Instant(time.Date(2026, 11, 8, 6, 0, 0, 0, time.UTC))
 			// The suite holds where a copy is kept to this system's idea
 			// of an absolute path.
-			w.KeepCopiesIn(t.TempDir())
+			w.KeepCopiesIn(testenv.TempDir(t))
 			p := w.Ports()
 			return contracttest.FileJournalSetup{J: p.FileJournal, T: p.Tree, W: p.Writer, Root: w.Seed("/work/a", nil), Other: w.Seed("/work/b", nil)}
 		})
@@ -525,7 +526,7 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 			// The suite reaches the file outside from the working folder,
 			// so it is at this system's absolute path, not one the world
 			// spells.
-			dir := t.TempDir()
+			dir := testenv.TempDir(t)
 			outside := contracttest.Outside{File: filepath.Join(dir, "outside.txt")}
 			w.SeedOutside(outside.File, "outside\n")
 			outside.Reach = w.OnList
@@ -557,7 +558,7 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 		contracttest.Owned(t, func(t *testing.T) (port.Owned, contracttest.Outside) {
 			t.Helper()
 			w := porttest.NewWorld(t)
-			dir := t.TempDir()
+			dir := testenv.TempDir(t)
 			outside := contracttest.Outside{File: filepath.Join(dir, "outside.txt"), Refused: filepath.Join(dir, "loose.txt")}
 			w.SeedOutside(outside.File, "outside\n")
 			w.SeedOutside(outside.Refused, "outside\n")

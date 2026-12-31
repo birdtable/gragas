@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // pseudoMod is a go.mod of module m with the lines of a require block.
@@ -180,7 +182,7 @@ func TestTheTreesModulesRequireNoPseudoVersionDirectly(t *testing.T) {
 // its place.
 func TestPseudoVersionsReadsTheRepositoryAlone(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(pseudoMod("r", pseudoRootTag)), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +201,7 @@ func TestPseudoVersionsReadsTheRepositoryAlone(t *testing.T) {
 // count of the lines it held, and an argument it does not take is usage.
 func TestPseudoVersionsEndsOnItsCount(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	files := fstest.MapFS{"go.mod": {Data: []byte(pseudoMod("r", pseudoRootTag, pseudoIndirect))}, "tools/go.mod": {Data: []byte(pseudoMod("t", pseudoToolsTag))}}
 	otherToolModules(files)
 	for name, f := range files {

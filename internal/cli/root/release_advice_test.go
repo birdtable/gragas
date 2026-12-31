@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
@@ -19,7 +20,7 @@ func saidIn(t *testing.T, r *typedRun, list string) (code int, said string) {
 	t.Helper()
 	drawn, told, shown := len(r.sc.output()), len(r.sc.diag.Said), len(sayOf(r.journalProcess))
 	r.out.Reset()
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	r.sc.out.SeedOutside(names, list)
 	r.p.Config.NamesFile = names
 	code = r.run()

@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 )
 
@@ -17,7 +18,7 @@ import (
 func cleanWith(t *testing.T, with string) coreapi.Conformance {
 	t.Helper()
 	src := filepath.Join("testdata", "tiers", "clean")
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.CopyFS(dir, os.DirFS(src)); err != nil {
 		t.Fatal(err)
 	}

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // knownGaps is each built command and flag that no golden runs today, by
@@ -238,7 +239,7 @@ func TestEveryCommandAndFlagHasAGolden(t *testing.T) {
 		}
 	})
 	t.Run("a tree with no command is refused", func(t *testing.T) {
-		empty := filepath.Join(t.TempDir(), "command-tree.json")
+		empty := filepath.Join(testenv.TempDir(t), "command-tree.json")
 		filestest.WriteFile(t, empty, []byte(`{"commands": []}`))
 		if _, err := readSurface(empty); err == nil {
 			t.Error("a tree with no command was read as one with no gap")

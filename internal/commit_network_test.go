@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -35,7 +36,7 @@ func main() {
 // reached through the tier, so each line is a go command of the commit's members.
 func commitCalls(t *testing.T, taskfile, task string) []string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	bin := filepath.Join(dir, "bin")
 	if err := os.MkdirAll(bin, 0o750); err != nil {
 		t.Fatal(err)
@@ -44,7 +45,7 @@ func commitCalls(t *testing.T, taskfile, task string) []string {
 	if err := os.MkdirAll(log, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	src := t.TempDir()
+	src := testenv.TempDir(t)
 	for name, text := range map[string]string{"go.mod": "module example.com/recorder\n\ngo 1.24\n", "main.go": recorder} {
 		if err := os.WriteFile(filepath.Join(src, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)

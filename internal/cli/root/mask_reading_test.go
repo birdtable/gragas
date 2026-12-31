@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/exit"
@@ -35,7 +36,7 @@ func TestALineToTypeUnderAnAnchoredListLineIsNotGiven(t *testing.T) {
 		}},
 	} {
 		j := newJournal(t, nil, "check")
-		names := filepath.Join(t.TempDir(), "names")
+		names := filepath.Join(testenv.TempDir(t), "names")
 		j.sc.out.SeedOutside(names, tc.list)
 		j.p.Config.NamesFile = names
 		tc.end(&session{p: j.p})
@@ -51,7 +52,7 @@ func TestInitThatMeetsAPluginNotApprovedSaysNoListedName(t *testing.T) {
 	t.Parallel()
 	j := withHarness(t, nil, "--agents", "helper", "--apply")
 	seedPlugin(j, harnessManifest([]byte("changed")), []byte("changed"))
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	j.sc.out.SeedOutside(names, "^helper$\n")
 	j.p.Config.NamesFile = names
 	stdout, stderr, shown := len(j.sc.output()), len(j.sc.diag.Said), len(sayOf(j))
@@ -76,7 +77,7 @@ func TestAnUpgradeThatMeetsAPluginNotApprovedSaysNoListedName(t *testing.T) {
 	}
 	nextReleaseWith(t, j, []byte("changed"))
 	stdout, stderr, shown := len(j.sc.output()), len(j.sc.diag.Said), len(sayOf(j))
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	j.sc.out.SeedOutside(names, "^helper$\n")
 	j.p.Config.NamesFile = names
 	j.p.Args = []string{"upgrade", "--apply"}
@@ -107,7 +108,7 @@ func TestAListWithARefusedLineStopsACommandBeforeItSaysAName(t *testing.T) {
 		nextRelease(t, j)
 		stdout, stderr, shown := len(j.sc.output()), len(j.sc.diag.Said), len(sayOf(j))
 		before := treeOf(t, j)
-		names := filepath.Join(t.TempDir(), "names")
+		names := filepath.Join(testenv.TempDir(t), "names")
 		j.sc.out.SeedOutside(names, list)
 		j.p.Config.NamesFile = names
 		j.p.Args = []string{"upgrade", "--apply"}
@@ -157,7 +158,7 @@ func TestInitOverAToolsPluginNotApprovedSaysNoListedName(t *testing.T) {
 		p := porttest.NewStandinPlugin()
 		p.Facts.Name, p.Facts.Tool, p.OpenErr = tool, tool, port.ErrNotApproved
 		j.sc.out.PluginsOf().Install(string(j.root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)
-		names := filepath.Join(t.TempDir(), "names")
+		names := filepath.Join(testenv.TempDir(t), "names")
 		j.sc.out.SeedOutside(names, "^"+tool+"$\n")
 		j.p.Config.NamesFile = names
 		code := j.run()

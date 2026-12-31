@@ -15,7 +15,7 @@ import (
 // Risk: a listing that drops a subfolder's files, or names them by another path than the walk did.
 func TestTheBoardsDiffListsWhatIsInOneTreeAloneAndWhatDiffers(t *testing.T) {
 	t.Parallel()
-	have, want := t.TempDir(), t.TempDir()
+	have, want := testenv.TempDir(t), testenv.TempDir(t)
 	put(t, have, "same.html", "same")
 	put(t, want, "same.html", "same")
 	put(t, have, "sub/differs.json", "one")
@@ -41,9 +41,9 @@ func TestTheBoardsDiffListsWhatIsInOneTreeAloneAndWhatDiffers(t *testing.T) {
 // Risk: a missing canvas/ that fails the check with an error in place of naming each file.
 func TestTheBoardsDiffReadsAMissingFolderAsEmpty(t *testing.T) {
 	t.Parallel()
-	want := t.TempDir()
+	want := testenv.TempDir(t)
 	put(t, want, "a.html", "a")
-	missing := filepath.Join(t.TempDir(), "not-there")
+	missing := filepath.Join(testenv.TempDir(t), "not-there")
 	got, err := diffTrees(missing, want)
 	if err != nil {
 		t.Fatalf("a missing folder: %v; want it read as empty", err)
@@ -58,8 +58,8 @@ func TestTheBoardsDiffReadsAMissingFolderAsEmpty(t *testing.T) {
 // Risk: a walk that follows a link out of canvas/ and compares a file outside the tree.
 func TestTheBoardsDiffRefusesALinkInATree(t *testing.T) {
 	t.Parallel()
-	have, want := t.TempDir(), t.TempDir()
-	outside := t.TempDir()
+	have, want := testenv.TempDir(t), testenv.TempDir(t)
+	outside := testenv.TempDir(t)
 	put(t, outside, "a.html", "a")
 	put(t, want, "out/a.html", "a")
 	testenv.Link(t, outside, filepath.Join(have, "out"))

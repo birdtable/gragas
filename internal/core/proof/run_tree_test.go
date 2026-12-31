@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -121,7 +122,7 @@ func TestAPairTheSandboxCouldNotPlaceIsRefusedForItAlone(t *testing.T) {
 			req := r.request(model.Isolated, p.bad, theCase(3, "a/x.go"))
 			req.Jobs[0].Trees = true
 			if p.link != "" {
-				req.Resolve = model.Link{Path: p.link, Dir: t.TempDir()}
+				req.Resolve = model.Link{Path: p.link, Dir: testenv.TempDir(t)}
 			}
 			var told []string
 			req.Failed = func(_ proof.Job, err error) { told = append(told, err.Error()) }
@@ -191,7 +192,7 @@ func TestARootTreeStaysOffTheConfigAndTheLinkedFolder(t *testing.T) {
 				req.Jobs[0].Config = []model.File{{Path: p.config, Data: []byte("cfg")}}
 			}
 			if p.link != "" {
-				req.Resolve = model.Link{Path: p.link, Dir: t.TempDir()}
+				req.Resolve = model.Link{Path: p.link, Dir: testenv.TempDir(t)}
 			}
 			var told []string
 			req.Failed = func(_ proof.Job, err error) { told = append(told, err.Error()) }

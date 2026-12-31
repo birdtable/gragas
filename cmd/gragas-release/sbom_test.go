@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/repo/archivetest"
@@ -222,7 +223,7 @@ func TestVerifyTakesAnSBOMThePinnedToolWrote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	archive, name := filepath.Join(dir, "a.tar.gz"), archiveName(testTag, of)
 	write(t, archive, string(archivetest.TarGz(t, archivetest.Entry{Name: "tool/" + proc.FileName(of.OS, "gragas"), Type: '0', Mode: int64(fs.FileMode(0o755)), Body: bin})))
 	env := map[string]string{}
@@ -268,7 +269,7 @@ func TestTheSBOMNamesItsSystemWhereNoBuildCacheIsFound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	archive, name := filepath.Join(dir, "a.tar.gz"), archiveName(testTag, of)
 	write(t, archive, string(archivetest.TarGz(t, archivetest.Entry{Name: "tool/" + proc.FileName(of.OS, "gragas"), Type: '0', Mode: int64(fs.FileMode(0o755)), Body: bin})))
 	env := map[string]string{}

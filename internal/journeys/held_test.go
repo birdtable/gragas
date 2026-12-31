@@ -52,7 +52,7 @@ type held struct {
 
 func newHeldRun(t *testing.T) held {
 	t.Helper()
-	h := held{temp: shortTemp(t), rw: noLink(t, t.TempDir()), ro: noLink(t, t.TempDir()), outside: noLink(t, t.TempDir())}
+	h := held{temp: shortTemp(t), rw: noLink(t, testenv.TempDir(t)), ro: noLink(t, testenv.TempDir(t)), outside: noLink(t, testenv.TempDir(t))}
 	h.code = filepath.Join(h.temp, "code")
 	h.writer = writer(t, h.ro)
 	h.tempNames = slices.Collect(configtest.TempNames(t))

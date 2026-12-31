@@ -105,7 +105,7 @@ func standinRuns(t *testing.T, dir string, env map[string]string) bool {
 	// The program that says its version lies outside the project, where the
 	// settings name it. A host that sets no block where its system has one is
 	// red, by intent.
-	tools, err := confine.Resolve(t.TempDir())
+	tools, err := confine.Resolve(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func standinRuns(t *testing.T, dir string, env map[string]string) bool {
 func TestCheckOfAProjectByItsFolderAnswersAsCheckInsideIt(t *testing.T) {
 	t.Parallel()
 	dir, env := builtProject(t, standinBound)
-	tools, err := confine.Resolve(t.TempDir())
+	tools, err := confine.Resolve(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestCheckOfAProjectByItsFolderAnswersAsCheckInsideIt(t *testing.T) {
 		"tool-paths": map[string]any{rootName(t, dir): map[string]string{"standin@1.4.2": program}},
 	})
 	filestest.WriteFile(t, filepath.Join(dir, "standin.conf"), []byte("errcheck error\n"))
-	other := t.TempDir()
+	other := testenv.TempDir(t)
 	copyTree(t, dir, other)
 	filestest.WriteFile(t, filepath.Join(other, "standin.conf"), []byte("own\n"))
 

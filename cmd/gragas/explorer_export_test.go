@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/host/jsonschema"
@@ -127,7 +128,7 @@ func TestARulebooksExplorerHoldsItsRowsMarkedUnreleased(t *testing.T) {
 	w, root := explorerWorld(t)
 	w.Assets = builtFor(w.Assets, "v1.2.3")
 	for packaging, rowsIn := range map[string]string{"standalone": "index.html", "iframe": "rows.json", "element": "rows.json"} {
-		out := filepath.Join(t.TempDir(), packaging)
+		out := filepath.Join(testenv.TempDir(t), packaging)
 		got, err := export(t, w, root, packaging, out)
 		if err != nil || got.Word != model.Done || got.Released {
 			t.Fatalf("%s: %v %+v", packaging, err, got)
@@ -169,7 +170,7 @@ func TestARulebooksExplorerSaysNoLoginInItsFiles(t *testing.T) {
 	w, root, dir := explorerBook(t)
 	w.Assets = builtFor(w.Assets, "v1.2.3")
 	writeIn(t, dir, "decisions.jsonl", `{"decision_id":"why","title":"Why","text":"Kept at https://someone:kumquat@host.example/r now.","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"a","decided_on":"2026-11-01"}`+"\n")
-	out := filepath.Join(t.TempDir(), "out")
+	out := filepath.Join(testenv.TempDir(t), "out")
 	if got, err := export(t, w, root, "iframe", out); err != nil || got.Word != model.Done {
 		t.Fatalf("explorer: %v %+v", err, got)
 	}
@@ -200,7 +201,7 @@ func TestTheExplorerWritesOverNoFolderOfAnother(t *testing.T) {
 		}
 		return got
 	}
-	strange := t.TempDir()
+	strange := testenv.TempDir(t)
 	writeIn(t, strange, "index.html", "mine")
 	got, err := export(t, w, root, "standalone", strange)
 	if err != nil || got.Word != model.Refused {
@@ -209,14 +210,14 @@ func TestTheExplorerWritesOverNoFolderOfAnother(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(strange, "explorer.js")); !errors.Is(err, fs.ErrNotExist) || outFile(t, strange, "index.html") != "mine" {
 		t.Errorf("a refused run wrote into the folder")
 	}
-	pages := filepath.Join(t.TempDir(), "pages")
+	pages := filepath.Join(testenv.TempDir(t), "pages")
 	if first := docs(pages); first.Word != model.Done && first.Word != model.Findings {
 		t.Fatalf("docs: %+v", first)
 	}
 	if got, err := export(t, w, root, "standalone", pages); err != nil || got.Word != model.Refused {
 		t.Errorf("explorer on a docs folder: %v %+v", err, got)
 	}
-	site := filepath.Join(t.TempDir(), "site")
+	site := filepath.Join(testenv.TempDir(t), "site")
 	if first, err := export(t, w, root, "iframe", site); err != nil || first.Word != model.Done {
 		t.Fatalf("explorer: %v %+v", err, first)
 	}
@@ -245,7 +246,7 @@ func TestTheExplorerWritesOverNoFolderOfAnother(t *testing.T) {
 func TestTheExplorerIsNotReadyWithoutItsCopy(t *testing.T) {
 	t.Parallel()
 	w, root := explorerWorld(t)
-	out := filepath.Join(t.TempDir(), "out")
+	out := filepath.Join(testenv.TempDir(t), "out")
 	refused := func(name, packaging string, kind error, says ...string) {
 		_, err := export(t, w, root, packaging, out)
 		if !errors.Is(err, kind) {

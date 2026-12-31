@@ -26,7 +26,7 @@ func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 // failure: a Close that does nothing, after which the Repo still reads.
 func TestARepoLetsGoOfItsFolderOnClose(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.WriteFile(filepath.Join(dir, "a.yaml"), []byte("x: 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestARepoLetsGoOfItsFolderOnClose(t *testing.T) {
 
 func TestAFileInTheRepositoryIsRead(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.WriteFile(filepath.Join(dir, "a.yaml"), []byte("x: 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +70,7 @@ func TestAFileInTheRepositoryIsRead(t *testing.T) {
 
 func TestALinkOutOfTheRepositoryIsNotFollowed(t *testing.T) {
 	t.Parallel()
-	outside, dir := t.TempDir(), t.TempDir()
+	outside, dir := testenv.TempDir(t), testenv.TempDir(t)
 	if err := os.WriteFile(filepath.Join(outside, "secret"), []byte("s"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +90,7 @@ func TestALinkOutOfTheRepositoryIsNotFollowed(t *testing.T) {
 
 func TestAFolderThatIsNotThereIsAnError(t *testing.T) {
 	t.Parallel()
-	if _, err := hostfs.Open(filepath.Join(t.TempDir(), "none")); err == nil {
+	if _, err := hostfs.Open(filepath.Join(testenv.TempDir(t), "none")); err == nil {
 		t.Error("Open of a missing folder: want an error")
 	}
 }
@@ -99,7 +99,7 @@ func TestAFolderThatIsNotThereIsAnError(t *testing.T) {
 // last to a path that does not exist outside base, and answers l1.
 func chainOfLinks(t *testing.T, base string, n int) string {
 	t.Helper()
-	missing := filepath.Join(t.TempDir(), "missing")
+	missing := filepath.Join(testenv.TempDir(t), "missing")
 	for i := 1; i <= n; i++ {
 		target := filepath.Join(base, "l"+strconv.Itoa(i+1))
 		if i == n {
@@ -118,7 +118,7 @@ func chainOfLinks(t *testing.T, base string, n int) string {
 func TestAChainOrALoopOfLinksIsOutside(t *testing.T) {
 	t.Parallel()
 	for _, links := range []int{1, 40} {
-		base, err := confine.Resolve(t.TempDir())
+		base, err := confine.Resolve(testenv.TempDir(t))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -126,7 +126,7 @@ func TestAChainOrALoopOfLinksIsOutside(t *testing.T) {
 			t.Errorf("a chain of %d links that ends outside: outside = false, want true", links)
 		}
 	}
-	base, err := confine.Resolve(t.TempDir())
+	base, err := confine.Resolve(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +148,7 @@ func TestAChainOrALoopOfLinksIsOutside(t *testing.T) {
 // is judged inside).
 func TestAFolderLinkIsJudgedWhereItLeads(t *testing.T) {
 	t.Parallel()
-	top, err := confine.Resolve(t.TempDir())
+	top, err := confine.Resolve(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func TestAFolderLinkIsJudgedWhereItLeads(t *testing.T) {
 // project is followed. Planted: the root's own walk alone.
 func TestAFolderLinkOpensAsTheFolderItLeadsTo(t *testing.T) {
 	t.Parallel()
-	top, err := confine.Resolve(t.TempDir())
+	top, err := confine.Resolve(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func TestAFolderLinkOpensAsTheFolderItLeadsTo(t *testing.T) {
 func TestClosingATreeLetsGoOfItsFoldersAndIsSafeTwice(t *testing.T) {
 	t.Parallel()
 	configtest.NoOpenFiles(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	tree := &hostfs.Tree{}
 	root, err := tree.Open(dir)
 	if err != nil {
@@ -266,7 +266,7 @@ func TestClosingATreeLetsGoOfItsFoldersAndIsSafeTwice(t *testing.T) {
 // root.OpenFile, which follows a link inside the root, and both links read.
 func TestALinkInsideTheRepositoryIsNotFollowed(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.Mkdir(filepath.Join(dir, "real"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +301,7 @@ func TestALinkInsideTheRepositoryIsNotFollowed(t *testing.T) {
 // Risk: a bind's example, given as a link to a folder, listed and copied.
 func TestAViewOpensNoLinkToAFolder(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, d := range []string{"full", "empty"} {
 		if err := os.Mkdir(filepath.Join(dir, d), 0o700); err != nil {
 			t.Fatal(err)

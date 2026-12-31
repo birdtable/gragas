@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/exit"
@@ -76,7 +77,7 @@ func TestPresetsAnswerHidesAListedName(t *testing.T) {
 					t.Parallel()
 					j := c.made(t)
 					before := len(j.told() + sayOf(j))
-					names := filepath.Join(t.TempDir(), "names")
+					names := filepath.Join(testenv.TempDir(t), "names")
 					j.sc.out.SeedOutside(names, list)
 					j.p.Config.NamesFile = names
 					var out strings.Builder
@@ -177,7 +178,7 @@ func TestPresetsLineToTypeIsNotGivenWithAListedName(t *testing.T) {
 				}
 				before := len(j.told() + sayOf(j))
 				if c.list != "" {
-					names := filepath.Join(t.TempDir(), "names")
+					names := filepath.Join(testenv.TempDir(t), "names")
 					j.sc.out.SeedOutside(names, c.list)
 					j.p.Config.NamesFile = names
 				}
@@ -210,7 +211,7 @@ func TestAFreshCopyIsNotAskedOfOverAListedLine(t *testing.T) {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}
 	j.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: j.file(pinPath), ".gragas/lock.json": j.file(".gragas/lock.json"), at: mine})
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	j.sc.out.SeedOutside(names, listed+"\n")
 	j.p.Config.NamesFile = names
 	j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"y"}})

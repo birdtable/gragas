@@ -565,7 +565,7 @@ func TestNewRefusesAHomeThatIsNotAnAbsoluteCleanPath(t *testing.T) {
 		}
 	}
 	// the accepted home is this system's own absolute folder, in slash form
-	home := filepath.ToSlash(t.TempDir())
+	home := filepath.ToSlash(testenv.TempDir(t))
 	if _, err := git.New(git.Config{Run: "r1", Home: home}); err != nil {
 		t.Errorf("New(Home %s) = %v", home, err)
 	}
@@ -577,7 +577,7 @@ func TestNewRefusesAHomeThatIsNotAnAbsoluteCleanPath(t *testing.T) {
 // backslash on Windows refusing every slash-form Home.
 func TestAHomeInTheModelFormIsClean(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, c := range map[string]struct {
 		home string
 		ok   bool

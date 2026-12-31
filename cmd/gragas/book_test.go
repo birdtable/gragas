@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -99,7 +100,7 @@ func opened(t *testing.T, p port.Ports, dir string) model.Root {
 
 func loadFrom(t *testing.T, rules string) coreapi.BookReport {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for p, c := range map[string]string{
 		"rulebook.json": realIdentity, realFile: rules,
 	} {
@@ -131,7 +132,7 @@ func TestAnIDWithABadShapeIsAFindingFromTheRealSchema(t *testing.T) {
 
 func TestTheNamesListIsReadFromAFolderOutsideTheRepositoryByTheRealTree(t *testing.T) {
 	t.Parallel()
-	repo, private := t.TempDir(), t.TempDir()
+	repo, private := testenv.TempDir(t), testenv.TempDir(t)
 	write := func(dir, name, text string) {
 		t.Helper()
 		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0o755); err != nil {

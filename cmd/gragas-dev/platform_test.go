@@ -6,12 +6,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // plantModule writes files, by slash path, under a new folder and returns it.
 func plantModule(t *testing.T, files map[string]string) string {
 	t.Helper()
-	root := t.TempDir()
+	root := testenv.TempDir(t)
 	for name, body := range files {
 		p := filepath.Join(root, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {

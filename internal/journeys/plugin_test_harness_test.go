@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // The modules below are WebAssembly written out by hand, section by section:
@@ -77,7 +79,7 @@ func TestPluginTestHoldsAHarnessToSixChecks(t *testing.T) {
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
-			project := t.TempDir()
+			project := testenv.TempDir(t)
 			const bundle = "plugins/fixture/1.0.0/"
 			files := map[string]string{bundle + "plugin.json": row.manifest, bundle + "plugin.wasm": row.module}
 			if row.file != "" {

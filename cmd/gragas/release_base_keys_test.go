@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestABaseIsReadWholeOrRefusedByItsKey: release, prove and validate read the
@@ -19,7 +21,7 @@ func TestABaseIsReadWholeOrRefusedByItsKey(t *testing.T) {
 	fingerprint := "t2:" + strings.Repeat("0", 64)
 	const source = `"source": "https://example.invalid/company.git"`
 	good := `"name": "company", "version": "1.0.0", "fingerprint": "` + fingerprint + `", ` + source
-	commands := [][]string{{"release", "--releases", t.TempDir()}, {"prove"}, {"validate"}}
+	commands := [][]string{{"release", "--releases", testenv.TempDir(t)}, {"prove"}, {"validate"}}
 	said := func(base string, args []string) (int, string) {
 		t.Helper()
 		writeIn(t, dir, "rulebook.json", strings.Replace(plain, "{", "{\n  \"base\": "+base+",", 1))

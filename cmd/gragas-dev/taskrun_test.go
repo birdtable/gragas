@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/proc"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/pinned"
 )
@@ -60,7 +61,7 @@ func fakeTaskIn(t *testing.T, dir string, cfg fakeTaskConfig) string {
 	t.Helper()
 	bin := filepath.Join(dir, ".tools", "bin")
 	installAs(t, bin, "task")
-	log := filepath.Join(t.TempDir(), "calls")
+	log := filepath.Join(testenv.TempDir(t), "calls")
 	put(t, bin, standinFile, "log="+log+"\nroot="+dir+"\nfail="+strings.Join(cfg.Fail, " ")+"\nhang="+strings.Join(cfg.Hang, " ")+"\nshow="+strings.Join(cfg.Show, " ")+"\nkill="+strings.Join(cfg.Kill, " ")+"\n")
 	put(t, dir, ".git/info/exclude", ".tools\n")
 	return log
@@ -83,7 +84,7 @@ func taskCalls(t *testing.T, log string) []string {
 // It answers the folder and the task's log.
 func taskClone(t *testing.T, cfg fakeTaskConfig) (dir, log string) {
 	t.Helper()
-	dir = t.TempDir()
+	dir = testenv.TempDir(t)
 	gitIn(t, dir, "init", "-q", "-b", "topic")
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
@@ -307,7 +308,7 @@ func TestTheActionsWordsReachTheMembers(t *testing.T) {
 // left out of gateKept was dropped, so the night's release run found no release under .tools/releases.
 func TestTheReleasesFolderReachesTheMembers(t *testing.T) {
 	t.Parallel()
-	kv := pinned.ReleasesVar + "=" + t.TempDir()
+	kv := pinned.ReleasesVar + "=" + testenv.TempDir(t)
 	got, err := allowed(t.Context(), append(configtest.Inherited(), kv))
 	if err != nil {
 		t.Fatal(err)
@@ -324,7 +325,7 @@ func TestTheReleasesFolderReachesTheMembers(t *testing.T) {
 // tier, with no GOPRIVATE beside it.
 func TestTheRunReadsGoPrivateFromThePersonsOwnFileAlone(t *testing.T) {
 	t.Parallel()
-	home := proc.HomeEnv(t.TempDir())
+	home := proc.HomeEnv(testenv.TempDir(t))
 	var names []string
 	for _, kv := range home {
 		k, v, _ := strings.Cut(kv, "=")
@@ -348,7 +349,7 @@ func TestTheRunReadsGoPrivateFromThePersonsOwnFileAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(t, filepath.Dir(strings.TrimSpace(string(b))), filepath.Base(strings.TrimSpace(string(b))), "GOPRIVATE=person.example/*\n")
-	callers := filepath.Join(t.TempDir(), "env")
+	callers := filepath.Join(testenv.TempDir(t), "env")
 	put(t, filepath.Dir(callers), filepath.Base(callers), "GONOSUMDB=planted.example/*\n")
 	show := append(goPrivateNames(), "GOENV")
 	r, log, out := runnerIn(t, fakeTaskConfig{Show: show}, append(env, "GOENV="+callers))

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/digest"
 )
 
@@ -46,7 +47,7 @@ func TestTheLicencesMemberIsRedOnAnEmptyListAndOnAListThatFailsTheTree(t *testin
 		return
 	}
 	list := func(body string) string {
-		p := filepath.Join(t.TempDir(), "licences.txt")
+		p := filepath.Join(testenv.TempDir(t), "licences.txt")
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -188,7 +189,7 @@ func plantTree(t *testing.T) string {
 	if version == "" || sums == "" {
 		t.Fatalf("go.mod and go.sum do not pin %s", yaml)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	files := map[string]string{
 		"nolicence/go.mod": "module " + plantedModule + "\n\ngo 1.27\n",
 		"nolicence/n.go":   "package nolicence\n\nfunc N() int { return 1 }\n",
@@ -232,7 +233,7 @@ func TestAModuleWithNoLicenceAndNoRowIsRed(t *testing.T) {
 	for _, r := range rows[1:] {
 		kept = append(kept, strings.Join(r, " "))
 	}
-	p := filepath.Join(t.TempDir(), "sources.txt")
+	p := filepath.Join(testenv.TempDir(t), "sources.txt")
 	if err := os.WriteFile(p, []byte(strings.Join(kept, "\n")+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

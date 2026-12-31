@@ -17,7 +17,7 @@
 # internal/journeys/smoke.txt. -count=1 belongs to the release tier
 # (test-uncached, gate-tests, test-heavy and secrets-full),
 # and in the push and full to two members alone, whose tests read what Go's test cache cannot
-# see: os-code (git merge-base, and the census's go list of std) and subset-build (go list). Each says so on its line.
+# see: os-code (git merge-base) and subset-build (go list). Each says so on its line.
 version: "3"
 
 vars:
@@ -142,11 +142,9 @@ vars:
   LICENCES_INPUTS: "{{.GO_INPUTS}} {{.LICENCES_FILE}} {{.LICENCES_SOURCES}} 'gate/*-LICENSE' LICENSE"
   # The lint config the repository's lint runs read. A variable is read in order, so it stands above its users.
   LINT_CONFIG: .golangci.yml
-  # What os-code reads: every Go file of the tree and the allowlist, over the module's own inputs; a test holds the list to the tests it runs.
-  # gate/os-api.txt and .golangci.yml are what TestEveryIdentifierThatDiffersBySystemIsDecided reads; the
-  # toolchain the census runs is go.mod's, in GO_INPUTS. gate/os-knowledge-allowlist.txt is what the three OS-knowledge
-  # tests read, so a change to that list alone runs the member.
-  OS_CODE_INPUTS: "{{.GO_INPUTS}} gate/os-code-allowlist.txt gate/os-api.txt gate/os-knowledge-allowlist.txt {{.LINT_CONFIG}}"
+  # What os-code reads: every file hatch oscode words reads (Go, shell scripts, Taskfiles, workflows), its rows
+  # and its list, over the module's own inputs; a test holds the list to what the member runs.
+  OS_CODE_INPUTS: "{{.GO_INPUTS}} tools/go.mod tools/go.sum gate/oscode-words.txt gate/oscode-rows.txt '*.sh' '*.bash' '*.yml' '*.yaml' hooks internal/testdata"
   # What standin reads: every Go file, which holds the stand-in's source and what it imports (the codec, the
   # model, the port) and the host (internal/host/plugin) C24 runs against, the toolchain in go.mod, and the digest the tree holds.
   STANDIN_INPUTS: "{{.GO_INPUTS}} gate/standin.digest"
@@ -715,6 +713,16 @@ tasks:
         timeout: 1m
       - task: secrets-full
 
+  release-crash-part:
+    desc: "A part of the release tier: the crash injection at every boundary (crash), which release-recipe runs after release; the night's ci-release-crash runs it"
+    cmds:
+      - task: gate-build
+        timeout: 5m
+      - task: tools-check
+        timeout: 1m
+      - task: crash
+        timeout: 30m
+
   release-heavy-part:
     desc: "A part of the release tier: test-heavy's journeys; the night's ci-release-heavy runs it"
     cmds:
@@ -1242,13 +1250,12 @@ tasks:
       - cmd: "{{.GATE}} pseudo-versions"
         timeout: 1m
 
-  # gragas carries no operating-system code. The check reads every Go file as text and
-  # fails a name that ends in a system, a //go:build line that names one, runtime.GOOS, a /proc/ path or a sysctl call,
-  # unless the file is in gate/os-code-allowlist.txt, which only shrinks. It reads the whole tree, so no staged-input status.
-  # It holds gate/os-api.txt too: every standard-library identifier that differs by system, from a census
-  # of the toolchain go.mod names, has one line there, as ban (with the lint row that refuses it), allow or later.
+  # gragas carries no operating-system code. hatch finds it in two halves. words reads what every tracked file says
+  # (imports, modes, separators, paths, variables, program names, and by gate/oscode-rows.txt file names, build lines
+  # and sysctl) and runs here. calls asks which standard-library names differ by system, loads the module once for
+  # each system and so runs in Linux CI alone (ci-os-calls). Each half holds its list, which only falls.
   os-code:
-    desc: No Go file carries operating-system code the allowlist does not list, and every std identifier that differs by system is decided
+    desc: No file says it knows one operating system beyond what gate/oscode-words.txt lists
     vars:
       INPUTS: "{{.OS_CODE_INPUTS}}"
     status:
@@ -1262,18 +1269,16 @@ tasks:
       - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
-      # A renamed test makes -run match nothing and go test exits 0, so the count of tests that ran is held above zero (as landing-goldens does).
-      # TestAChangeThatAddsAnAdapterFileTouchesNoGo is the hold that a change that adds a file under the adapters folder touches no Go.
-      # Its inputs are in the list already: every Go file, and internal/host/assets, the embedded folder the adapters are in (EMBED_DIRS).
-      # -count=1 stays at push: TestNoNewOsCode holds the allowlist, and
-      # TestEveryIdentifierThatDiffersBySystemIsDecided the later lines of gate/os-api.txt, to the one git show reads at
-      # the merge base with origin/main, and Go's test cache keys on the files a test opens, never on what a git or a go
-      # list it runs reads, so a cached pass would outlive a fetch that moves the base or a new toolchain.
-      # TestNoNewOsKnowledge holds gate/os-knowledge-allowlist.txt to the list at the same base, and with
-      # the two tests that plant its kinds and its list it runs here.
+      # words holds its list to the one at the merge base with origin/main.
+      - cmd: "'{{.TOOLS}}/hatch{{exeExt}}' oscode words --words gate/oscode-rows.txt --list gate/oscode-words.txt"
+        timeout: 5m
+      # A renamed test makes -run match nothing and go test exits 0, so the count of tests that ran is held above zero.
+      # TestAChangeThatAddsAnAdapterFileTouchesNoGo is the hold that a change that adds a file under the adapters folder
+      # touches no Go. Its inputs are in the list: every Go file, and internal/host/assets, the folder the adapters are
+      # in (EMBED_DIRS). -count=1: it answers from git, and a cached answer would outlive a file written after it.
       - cmd: |
           {{.STABLE_TMP}}
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -count=1 -timeout {{.TEST_TIMEOUT}} -run '^(TestNoNewOsCode|TestTheOsCodeCheckSeesEachKindRed|TestTheOsCodeAllowlistOnlyShrinks|TestTheOsCodeAllowlistNamesItsRows|TestEveryIdentifierThatDiffersBySystemIsDecided|TestAChangeThatAddsAnAdapterFileTouchesNoGo|TestNoNewOsKnowledge|TestTheOsKnowledgeCheckSeesEachKindRed|TestTheOsKnowledgeListIsExact)$' ./internal
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -count=1 -timeout {{.TEST_TIMEOUT}} -run '^(TestAChangeThatAddsAnAdapterFileTouchesNoGo)$' ./internal
         timeout: 30m
 
   secrets-staged:
@@ -1998,7 +2003,7 @@ tasks:
         timeout: 2m
 
   release-build:
-    desc: "goreleaser twice, from two clean clones of HEAD, joining the engine's cgo builds of each system (.tools/engine, built on a runner of each system by release-build.sh engine; there is no local cgo cross build), each clone's files: sources first held to plain files, never a link, the second with a cold build cache; the two checksum files compared, the first folder held to its checksum file by hatch release check, then unpacked, each binary held to the one built and the host's started (behind the network block on Linux), with what it found recorded in unpack.json beside the clones (supply.release.6, .11); PUBLISH=1 makes the first a draft release"
+    desc: "goreleaser twice, from two clean clones of HEAD, joining the engine's cgo builds of each system (.tools/engine, built by release-build.sh engine on a runner of each system, Windows on a Linux one; there is no local cgo cross build), each clone's files: sources first held to plain files, never a link, the second with a cold build cache; the two checksum files compared, the first folder held to its checksum file by hatch release check, then unpacked, each binary held to the one built and the host's started (behind the network block on Linux), with what it found recorded in unpack.json beside the clones (supply.release.6, .11); PUBLISH=1 makes the first a draft release"
     env:
       GOPROXY: "off"
       GOFLAGS: -mod=readonly
@@ -2042,7 +2047,7 @@ tasks:
     env:
       CRASH_POINTS: "400"
     cmds:
-      - cmd: go test -count=1 -shuffle=on -timeout {{.TEST_TIMEOUT}} -run '^(TestACrash(AtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart[1-4]|InsideTheRollBackIsRolledBackAgain)|TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart[1-6])$' ./internal/journeys
+      - cmd: go test -count=1 -shuffle=on -timeout {{.TEST_TIMEOUT}} -run '^(TestACrash(AtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart[1-2]|InsideTheRollBackIsRolledBackAgain)|TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart[1-6])$' ./internal/journeys
         timeout: 30m
 
   # The pty journeys are built only where a pty is (their file's build line), so on another system go test ran none and
@@ -2165,6 +2170,13 @@ tasks:
     cmds:
       - task: plugin-limits
 
+  # hatch oscode calls over the whole module. It loads the module once for each system, so it is Linux CI's alone.
+  ci-os-calls:
+    desc: hatch oscode calls, as the caller's extra check
+    cmds:
+      - cmd: "'{{.TOOLS}}/hatch{{exeExt}}' oscode calls -project gate/oscode-project.txt -list gate/oscode-calls.txt"
+        timeout: 9m
+
   # explorer-test in Chromium alone, in four jobs, each a quarter of the explorer's own vitest run's files: the longest
   # of three made the full run long. The packages' own tests run in the last part only (scripts/test-all.ts).
   ci-explorer-test-a:
@@ -2279,6 +2291,13 @@ tasks:
     vars: {CALL_LIMIT: 4m0s}
     cmds:
       - cmd: sh gate/ci-release.sh {{.TASK_EXE}} secrets CALL_LIMIT={{shellQuote .CALL_LIMIT}}
+        timeout: 59m
+
+  ci-release-crash:
+    desc: a part of the release tier, the crash injection at every boundary, as the night's extra check on Linux
+    vars: {CALL_LIMIT: 4m0s}
+    cmds:
+      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} crash CALL_LIMIT={{shellQuote .CALL_LIMIT}} TEST_TIMEOUT=25m
         timeout: 59m
 
   # The night's try (long-runs.yml's go-nightly extra-checks). It approves plugins, so its script refuses to run anywhere but

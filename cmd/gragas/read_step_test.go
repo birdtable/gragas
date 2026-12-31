@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -75,7 +76,7 @@ func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testin
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			folder := func(port.Ports) port.Sandbox { return folderSandbox{dir: t.TempDir()} }
+			folder := func(port.Ports) port.Sandbox { return folderSandbox{dir: testenv.TempDir(t)} }
 			got, rounds, _ := checkWithAReadStep(t, c.project, c.conf, c.submodule, c.extra, folder)
 			if c.want == listed && (rounds < 2 || strings.Count(got, "golangci-lint rules were not checked") != 1 || !strings.Contains(got, unheld)) {
 				t.Fatalf("the read step did not run after %d plan calls; check said:\n%s", rounds, got)
@@ -140,7 +141,7 @@ func checkWithAReadStep(t *testing.T, project, conf, submodule string, extra map
 	writeIn(t, made, "tools.jsonl", `{"description":"a linter","hand_written_presets":false,"tool_id":"`+tool+`"}`+"\n")
 	writeIn(t, made, "tag_matchers.jsonl", `{"matcher_kind":"declared","name":"part:base","pattern":null,"tag_id":"base"}`+"\n")
 
-	top := t.TempDir()
+	top := testenv.TempDir(t)
 	dir := filepath.Join(top, project)
 	files := map[string]string{
 		".gragas/pin.json":      onePin(`"name":"my-rules","source":"book"`, `"part:base"`),
@@ -170,11 +171,11 @@ func checkWithAReadStep(t *testing.T, project, conf, submodule string, extra map
 	}
 
 	// the sandbox names its folders by the real path
-	cache, err := filepath.EvalSymlinks(t.TempDir())
+	cache, err := filepath.EvalSymlinks(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Config{CacheDir: cache, StateDir: filepath.Join(t.TempDir(), "state")}
+	cfg := config.Config{CacheDir: cache, StateDir: filepath.Join(testenv.TempDir(t), "state")}
 	cfg.Settings.Programs.Git = git
 	p := testWorld(t, nil, cfg)
 	root, err := p.Tree.Open(dir)

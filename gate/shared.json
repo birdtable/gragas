@@ -180,7 +180,6 @@
         {"file": "internal/journeys/check_release_source_test.go", "why": "it walks and reads one fs.FS of a folder, so the walk and the reads see the same files"},
         {"file": "internal/journeys/goldens_shape_test.go", "why": "it walks and reads one fs.FS of a folder, so the walk and the reads see the same files"},
         {"file": "internal/nosec_test.go", "why": "its check takes an fs.FS, so that a planted tree in memory goes through it too"},
-        {"file": "internal/oscode_test.go", "why": "its check takes an fs.FS, so that a planted tree in memory goes through it too"},
         {"file": "internal/repo/docs/docs_pages_test.go", "why": "it walks and reads one fs.FS of a folder, so the walk and the reads see the same files"},
         {"file": "internal/repo/docs/docs_test.go", "why": "it walks and reads one fs.FS of a folder, so the walk and the reads see the same files"},
         {"file": "internal/repo/docs/named_commands_test.go", "why": "it walks and reads one fs.FS of a folder, so the walk and the reads see the same files"},

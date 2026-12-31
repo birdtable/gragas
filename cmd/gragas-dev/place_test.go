@@ -8,13 +8,14 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/trust/trusttest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // placed is a folder with a program src and, when have is not nil, a dst of
 // those bytes whose modification time is long past, so a write shows.
 func placed(t *testing.T, src string, have *string) (dir string) {
 	t.Helper()
-	dir = t.TempDir()
+	dir = testenv.TempDir(t)
 	if err := os.WriteFile(filepath.Join(dir, "src"), []byte(src), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +105,7 @@ func TestPlaceWithoutTwoArgumentsOrWithoutASourceIsRefused(t *testing.T) {
 	if code := runPlace([]string{"only-one"}, &o, &e); code != exitUsage {
 		t.Errorf("one argument ended %d, want usage", code)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if code := runPlace([]string{filepath.Join(dir, "no-src"), filepath.Join(dir, "dst")}, &o, &e); code != exitFailed {
 		t.Errorf("a missing source ended %d, want failed", code)
 	}

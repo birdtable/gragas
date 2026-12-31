@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 )
 
@@ -14,7 +15,7 @@ import (
 // Risk: "names a file that does not exist" repeats the login.
 func TestAConfigPathWithALoginIsNotRepeated(t *testing.T) {
 	t.Parallel()
-	home := t.TempDir()
+	home := testenv.TempDir(t)
 	for _, value := range []string{
 		"at " + typedLogin,
 		"x/https:/someone:12/" + typedPassword + "@host.example",

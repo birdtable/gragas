@@ -30,7 +30,6 @@ func devTools() []string {
 		"cmd/gragas-release",
 		"cmd/gragas-subset",
 		"cmd/gragas-tmp",
-		"internal/dev/census",
 		"internal/dev/gate",
 		"internal/dev/generate",
 		"internal/dev/join",

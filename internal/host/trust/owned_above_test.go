@@ -43,7 +43,7 @@ func TestTheOwnedReadJudgesTheFoldersAbove(t *testing.T) {
 	// refusal names are the same spelling.
 	tempBase := func(t *testing.T) string {
 		t.Helper()
-		base, err := filepath.EvalSymlinks(t.TempDir())
+		base, err := filepath.EvalSymlinks(testenv.TempDir(t))
 		if err != nil {
 			t.Fatal(err)
 		}

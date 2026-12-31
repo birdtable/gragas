@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/trust"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestARefusedMountEntryIsNeverSaid: a folder of GRAGAS_MOUNTS that go-files
@@ -18,7 +19,7 @@ import (
 // the refusal's own words said.
 func TestARefusedMountEntryIsNeverSaid(t *testing.T) {
 	t.Parallel()
-	top := t.TempDir()
+	top := testenv.TempDir(t)
 	mine := filepath.Join(top, "secretfolder")
 	if err := os.MkdirAll(mine, 0o700); err != nil {
 		t.Fatal(err)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -20,7 +21,7 @@ import (
 // Planted failure: the query reads a path on every dimension.
 func TestTheSignsOfARulebookAreThoseOfEveryDimension(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, text := range map[string]string{
 		"rulebook.json": `{"contract":1,"language":"en","kind":"base","name":"b","version":"1.0.0","rule_file_dimensions":["part"],"statement_words":0,"reasoning_words":0,"contribution":"closed","checker_second_reviewer":false,"decision_required":false,"trial_releases":1,"review_days":1,"licence_rules":"MIT"}
 `,

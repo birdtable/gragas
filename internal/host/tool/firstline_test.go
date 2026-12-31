@@ -20,7 +20,7 @@ import (
 // from a file nobody judged.
 func TestAFirstLineIsReadInsideTheProgramsFolder(t *testing.T) {
 	t.Parallel()
-	bin, outside := t.TempDir(), t.TempDir()
+	bin, outside := testenv.TempDir(t), testenv.TempDir(t)
 	first := viaEnv(t, "sh")
 	filestest.WriteProgram(t, filepath.Join(bin, "lint-a"), []byte(first+"\necho a\n"))
 	if line, err := tool.FirstLine(filepath.Join(bin, "lint-a")); err != nil || line != first {

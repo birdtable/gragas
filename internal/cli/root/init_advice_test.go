@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -105,7 +106,7 @@ func TestARefusalSaysWhetherItsHintIsAdvice(t *testing.T) {
 				t.Parallel()
 				j := c.made(t)
 				if l.list != "" {
-					j.p.Config.NamesFile = filepath.Join(t.TempDir(), "names")
+					j.p.Config.NamesFile = filepath.Join(testenv.TempDir(t), "names")
 					j.sc.out.SeedOutside(j.p.Config.NamesFile, l.list)
 				}
 				code := j.run()

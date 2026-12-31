@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/dev/gate"
 )
 
@@ -16,7 +17,7 @@ import (
 // writes otherwise, and runs the command over them.
 func openTree(t *testing.T, plant map[string]string, args ...string) (int, string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	files := map[string]string{
 		"docs/command-tree.json": `{"not_built": []}`,
 		"gate/baselines.yaml":    "console_allow: []\n",

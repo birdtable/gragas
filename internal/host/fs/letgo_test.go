@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -16,7 +17,7 @@ import (
 // prefix, after which the sibling reads no more.
 func TestATreeLetsGoOfAFolderAndOfThoseBelowIt(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	tree := newTree(t)
 	open := func(name, data string) model.Root {
 		t.Helper()

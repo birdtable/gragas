@@ -42,7 +42,7 @@ func TestNothingIsMadeThroughAStateFolderNameTheWalkRefuses(t *testing.T) {
 	}{
 		{"the lock", func(t *testing.T, dir string) error {
 			t.Helper()
-			h, err := (&hostfs.Lock{Dir: dir, Clock: lockInstant()}).Take(t.Context(), model.Root(filepath.Join(t.TempDir(), "r")), model.RootLock)
+			h, err := (&hostfs.Lock{Dir: dir, Clock: lockInstant()}).Take(t.Context(), model.Root(filepath.Join(testenv.TempDir(t), "r")), model.RootLock)
 			if err == nil {
 				t.Errorf("Take = %v, want refused", h)
 			}
@@ -99,7 +99,7 @@ func TestNothingIsMadeThroughAStateFolderNameTheWalkRefuses(t *testing.T) {
 		t.Parallel()
 		dir := filepath.Join(private(t), "new", "state")
 		l := &hostfs.Lock{Dir: dir, Clock: lockInstant()}
-		h, err := l.Take(t.Context(), model.Root(filepath.Join(t.TempDir(), "r")), model.RootLock)
+		h, err := l.Take(t.Context(), model.Root(filepath.Join(testenv.TempDir(t), "r")), model.RootLock)
 		if err != nil {
 			t.Fatalf("Take in a state folder not there yet = %v; want it made and the lock taken", err)
 		}
@@ -132,7 +132,7 @@ func TestTheStateFolderWalkTrustsTheConfiguredMounts(t *testing.T) {
 		{"the lock", func(t *testing.T, dir string, mounts []string) error {
 			t.Helper()
 			l := &hostfs.Lock{Dir: dir, Mounts: mounts, Clock: lockInstant()}
-			h, err := l.Take(t.Context(), model.Root(filepath.Join(t.TempDir(), "r")), model.RootLock)
+			h, err := l.Take(t.Context(), model.Root(filepath.Join(testenv.TempDir(t), "r")), model.RootLock)
 			if err == nil {
 				return l.Release(h)
 			}

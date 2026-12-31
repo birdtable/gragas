@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -35,7 +36,7 @@ func TestARulebookMadeByInitIsReadInACloneThatWritesCRLF(t *testing.T) {
 		}
 		cfg.Settings.Programs.Git = configtest.Git(t)
 		cfg.BaseRef = "HEAD"
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		rulebookRepo(t, dir)
 		if _, code, said := loadsOf(t, cfg, dir, "init", "--kind", "rulebook", "--name", "my-rules", "--owner", "me", "--apply"); code != 0 {
 			t.Fatalf("init: exit %d\n%s", code, said)
@@ -78,7 +79,7 @@ func TestAByteHeldFolderOfARulebookKeepsItsBytes(t *testing.T) {
 				t.Fatal(err)
 			}
 			cfg.Settings.Programs.Git = configtest.Git(t)
-			dir := t.TempDir()
+			dir := testenv.TempDir(t)
 			rulebookRepo(t, dir)
 			if owners != "" {
 				writeIn(t, dir, ".gitattributes", owners)

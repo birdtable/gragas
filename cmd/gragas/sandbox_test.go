@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/host/sandbox"
@@ -23,7 +24,7 @@ import (
 func TestTheSandboxMakesItsFoldersInTheCacheAsTheScratchKind(t *testing.T) {
 	t.Parallel()
 	// Prepare names its folder by the real path, and a system's temp folder may lie behind a link.
-	dir, err := filepath.EvalSymlinks(t.TempDir())
+	dir, err := filepath.EvalSymlinks(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +63,7 @@ func TestTheSandboxMakesItsFoldersInTheCacheAsTheScratchKind(t *testing.T) {
 // check reads or a folder nothing says is unused.
 func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	cfg := config.Config{CacheDir: filepath.Join(base, "cache"), StateDir: filepath.Join(base, "state"), ConfigDir: filepath.Join(base, "config")}
 	for _, d := range []string{cfg.CacheDir, cfg.StateDir, filepath.Join(base, "project")} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
@@ -157,7 +158,7 @@ func TestCacheListAndClearReachTheWiredSandboxsNestedFolders(t *testing.T) {
 // folder a tool of another is running in, or that serialises with its run.
 func TestACacheClearInOneFolderLeavesTheScratchFolderARunInAnotherHolds(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	cfg := config.Config{CacheDir: filepath.Join(base, "cache"), StateDir: filepath.Join(base, "state"), ConfigDir: filepath.Join(base, "config")}
 	for _, d := range []string{cfg.CacheDir, cfg.StateDir, filepath.Join(base, "a"), filepath.Join(base, "b")} {
 		if err := os.MkdirAll(d, 0o700); err != nil {

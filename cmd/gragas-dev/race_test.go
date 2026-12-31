@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -193,7 +194,7 @@ func TestARaceListThatCannotBeMadeLeavesTheOldOne(t *testing.T) {
 // and two that are raced.
 func raceTree(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	files := map[string]string{"go.mod": "module " + module + "\n\ngo 1.26\n", "gate/keep": ""}
 	for _, pkg := range []string{"internal", "internal/repo/x", "internal/journeys", "cmd/x", "internal/a", "internal/b"} {
 		files[pkg+"/a.go"] = "package a\n"

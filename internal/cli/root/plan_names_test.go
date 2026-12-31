@@ -7,13 +7,14 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 )
 
 // listing sets the names list of pw's run to one that holds list.
 func (pw *planWorld) listing(list string) *planWorld {
-	pw.names = filepath.Join(pw.t.TempDir(), "names")
+	pw.names = filepath.Join(testenv.TempDir(pw.t), "names")
 	pw.w.SeedOutside(pw.names, list)
 	return pw
 }

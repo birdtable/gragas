@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/go-files/inuse"
 	"github.com/birdtable/go-proc/proc"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // holdWord is the word after -- by which this test binary is run again to hold a file open.
@@ -58,7 +59,7 @@ func holders(bin string, by func(string) ([]inuse.Program, error)) string {
 // or was never built. Risk: a removal refused on Windows that nothing explains.
 func TestTheHoldersOfAFileLeftBehindAreSaid(t *testing.T) {
 	t.Parallel()
-	bin := filepath.Join(t.TempDir(), "gragas")
+	bin := filepath.Join(testenv.TempDir(t), "gragas")
 	if err := os.WriteFile(bin, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +94,7 @@ func TestAFileHeldByAnotherProcessIsNamed(t *testing.T) {
 		holdUntilToldToStop(t, os.Args[n-1])
 		return
 	}
-	held := filepath.Join(t.TempDir(), "held")
+	held := filepath.Join(testenv.TempDir(t), "held")
 	if err := os.WriteFile(held, []byte("held"), 0o600); err != nil {
 		t.Fatal(err)
 	}

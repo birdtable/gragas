@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/dev/say"
 )
 
@@ -54,7 +55,7 @@ func plantedRepeat(t *testing.T, id string) (dir string, first, second int) {
 		t.Fatalf("the row of %s pins no sha256 to change", id)
 	}
 	planted := append(append(append([]string{}, lines[:end]...), row...), lines[end:]...)
-	dir = t.TempDir()
+	dir = testenv.TempDir(t)
 	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), []byte(strings.Join(planted, "\n")), 0o600); err != nil {
 		t.Fatal(err)
 	}

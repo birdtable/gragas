@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/trust/trusttest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -84,7 +85,7 @@ func TestTheNamesListIsReadOnlyBelowFoldersThisAccountHolds(t *testing.T) {
 	for _, row := range rows {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
-			list, named := row.make(t, t.TempDir())
+			list, named := row.make(t, testenv.TempDir(t))
 			if real, err := confine.Resolve(named); named != "" && err == nil {
 				named = real
 			}

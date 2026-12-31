@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/model"
@@ -18,13 +19,13 @@ import (
 // fetch fails. Every system: after it the tree holds no root at the folder.
 func TestAReleaseFetchedAgainIsLetGoOfBeforeItIsReplaced(t *testing.T) {
 	t.Parallel()
-	source := t.TempDir()
+	source := testenv.TempDir(t)
 	writeFiles(t, source, map[string]string{"1.2.3/bundle.json": "{}"})
-	cache, err := filepath.EvalSymlinks(t.TempDir())
+	cache, err := filepath.EvalSymlinks(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Config{CacheDir: cache, StateDir: filepath.Join(t.TempDir(), "state")}
+	cfg := config.Config{CacheDir: cache, StateDir: filepath.Join(testenv.TempDir(t), "state")}
 	cfg.Settings.Programs.Git = configtest.Git(t)
 	tree := newTree(t)
 	t.Cleanup(func() {

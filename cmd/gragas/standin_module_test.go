@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	hostplugin "github.com/birdtable/gragas/internal/host/plugin"
@@ -51,7 +52,7 @@ func TestTheHostServesStandinWasmAsTheCasesSay(t *testing.T) {
 	ref := model.PluginRef{Name: "standin", Version: "1.0.0"}
 	bundles := &porttest.Bundles{}
 	bundles.Put("/project", ref, standinManifest(wasm), wasm)
-	names := testWorld(t, nil, config.Config{StateDir: t.TempDir()}).FileNames
+	names := testWorld(t, nil, config.Config{StateDir: testenv.TempDir(t)}).FileNames
 	host, ok := pluginsOf(names, approving{}, bundles, hostCalls{limit: standinCallLimit}).(*hostplugin.Host)
 	if !ok {
 		t.Fatal("pluginsOf makes no *plugin.Host")

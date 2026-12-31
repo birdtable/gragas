@@ -16,6 +16,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/newcommand"
 	"github.com/birdtable/gragas/internal/dev/say"
@@ -120,7 +121,7 @@ func withABreak(t *testing.T, tail string) fs.FS {
 func TestTheGeneratedCopyBuildsVetsLintsAndFailsItsStubs(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	dst := t.TempDir()
+	dst := testenv.TempDir(t)
 	if err := check(t.Context(), os.Environ(), theRepository, dst, &say.Speaker{W: discard{}}); err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +319,7 @@ func strays(n newcommand.Name, added, changed, removed []string) []string {
 func TestANewCommandChangesNoHandWrittenFileOutsideItsPackage(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	dst := t.TempDir()
+	dst := testenv.TempDir(t)
 	// One copy of the tree, read before the generator runs: what another
 	// package writes into the live tree meanwhile is in neither side.
 	if err := copyTree(ctx, os.Environ(), theRepository, dst); err != nil {
@@ -388,7 +389,7 @@ func gitIn(t *testing.T, dir string, args ...string) {
 // file of the copy removed later is told as removed.
 func TestTheCopyIsOfTheTrackedFilesAndNothingThatComesLater(t *testing.T) {
 	t.Parallel()
-	repo := t.TempDir()
+	repo := testenv.TempDir(t)
 	put := func(rel, body string) {
 		t.Helper()
 		p := filepath.Join(repo, filepath.FromSlash(rel))
@@ -409,7 +410,7 @@ func TestTheCopyIsOfTheTrackedFilesAndNothingThatComesLater(t *testing.T) {
 	put("dist/out.js", "x\n")
 	put(".plant-1/f", "x\n")
 
-	dst := t.TempDir()
+	dst := testenv.TempDir(t)
 	if err := copyTree(t.Context(), os.Environ(), repo, dst); err != nil {
 		t.Fatal(err)
 	}

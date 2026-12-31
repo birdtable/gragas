@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/repo/archivetest"
@@ -55,7 +56,7 @@ func TestHatchReleaseCheckHoldsTheReleaseFolder(t *testing.T) {
 	} {
 		t.Run(claim, func(t *testing.T) {
 			t.Parallel()
-			dist := t.TempDir()
+			dist := testenv.TempDir(t)
 			for n, text := range c.files {
 				if err := os.WriteFile(filepath.Join(dist, n), []byte(text), 0o600); err != nil {
 					t.Fatal(err)

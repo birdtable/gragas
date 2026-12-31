@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestRemoveFileAndRemoveTree holds what os.Remove and os.RemoveAll gave the
@@ -15,7 +17,7 @@ import (
 // refuse it and leave it.
 func TestRemoveFileAndRemoveTree(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	tree := filepath.Join(dir, "tree")
 	file := filepath.Join(tree, "file")
 	if err := os.MkdirAll(tree, 0o755); err != nil {

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -24,7 +25,7 @@ func tablesProject(t *testing.T) (config.Config, string, func(...string) (int, s
 	}
 	cfg.Settings.Programs.Git = configtest.Git(t)
 	cfg.BaseRef = "base"
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	run := func(args ...string) (int, string) {
 		t.Helper()
 		_, code, said := loadsOf(t, cfg, dir, args...)
@@ -58,7 +59,7 @@ func TestEveryCommandRunsOverARulebookKeptAsTables(t *testing.T) {
 	t.Parallel()
 	_, _, run, commit := tablesProject(t)
 	commit()
-	releases := t.TempDir()
+	releases := testenv.TempDir(t)
 	for _, args := range [][]string{
 		{"validate"}, {"check"}, {"explain", "base.general.1"}, {"coverage"}, {"tools"}, {"preset"}, {"fetch"},
 		{"release", "--releases", releases},
@@ -213,7 +214,7 @@ func TestANewRulebookCanMakeItsFirstRelease(t *testing.T) {
 	t.Parallel()
 	_, dir, run, commit := tablesProject(t)
 	commit()
-	releases := t.TempDir()
+	releases := testenv.TempDir(t)
 	code, said := run("release", "--releases", releases, "--apply")
 	if code != 0 {
 		t.Fatalf("release --apply: exit %d\n%s", code, said)
@@ -237,7 +238,7 @@ func TestAReleaseOfARulebookWithNoMinEngineSaysSo(t *testing.T) {
 	}
 	writeIn(t, dir, "rulebook.json", without)
 	commit()
-	releases := t.TempDir()
+	releases := testenv.TempDir(t)
 	for _, args := range [][]string{{"release", "--releases", releases}, {"release", "--releases", releases, "--apply"}} {
 		code, said := run(args...)
 		flat := strings.Join(strings.Fields(said), " ")
@@ -268,7 +269,7 @@ func TestAReleaseFromTablesKeepsTheAdaptersItWasTestedOn(t *testing.T) {
   ],
   "trial_releases":`)
 	commit()
-	releases := t.TempDir()
+	releases := testenv.TempDir(t)
 	code, said := run("release", "--releases", releases, "--apply")
 	if code != 0 {
 		t.Fatalf("release --apply: exit %d\n%s", code, said)

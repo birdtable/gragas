@@ -55,7 +55,7 @@ func repoFiles(t *testing.T) []string {
 // folder of the test's own.
 func copyRepo(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, f := range repoFiles(t) {
 		data, err := os.ReadFile(filepath.Join("..", "..", f))
 		if err != nil {
@@ -187,8 +187,8 @@ func TestRenderWritesTheStaleFilesOnceAndIsSafeTwice(t *testing.T) {
 // right code and writes nothing.
 func TestRefusals(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
-	broken := t.TempDir()
+	dir := testenv.TempDir(t)
+	broken := testenv.TempDir(t)
 	for _, f := range []string{"layers.yaml", ".golangci.yml"} {
 		if err := os.WriteFile(filepath.Join(broken, f), []byte("not: a table\n"), 0o644); err != nil {
 			t.Fatal(err)
@@ -198,7 +198,7 @@ func TestRefusals(t *testing.T) {
 	if err := os.Remove(filepath.Join(nolint, "presets", "golangci-lint", "golangci.yml")); err != nil {
 		t.Fatal(err)
 	}
-	escape := t.TempDir()
+	escape := testenv.TempDir(t)
 	table, err := os.ReadFile(filepath.Join("..", "..", "layers.yaml"))
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +207,7 @@ func TestRefusals(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(escape, "layers.yaml"), table, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	escapeEslint := t.TempDir()
+	escapeEslint := testenv.TempDir(t)
 	other := bytes.Replace(table, []byte("doc: ../outside.md"), []byte("doc: docs/layers.md"), 1)
 	other = bytes.Replace(other, []byte("eslint: docs/explorer-boundaries.json"), []byte("eslint: /outside.json"), 1)
 	if err := os.WriteFile(filepath.Join(escapeEslint, "layers.yaml"), other, 0o644); err != nil {
@@ -252,7 +252,7 @@ func TestAPathThroughALinkOutOfTheRepositoryIsRefusedAndNothingIsWritten(t *test
 	for _, key := range []string{"doc: docs/layers.md", "lint: .golangci.yml", "eslint: docs/explorer-boundaries.json"} {
 		t.Run(strings.Split(key, ":")[0], func(t *testing.T) {
 			dir := copyRepo(t)
-			outside := t.TempDir()
+			outside := testenv.TempDir(t)
 			testenv.Link(t, outside, filepath.Join(dir, "out"))
 			table := read(t, dir, "layers.yaml")
 			planted := strings.Replace(table, key, strings.Split(key, ":")[0]+": out/planted.txt", 1)
@@ -434,7 +434,7 @@ func TestPnpmRefusesWhatItCannotRunAndNamesTheRemedy(t *testing.T) {
 		}
 	}
 	var out, errb bytes.Buffer
-	if code := run(t.Context(), []string{"pnpm", "--tools", t.TempDir(), "--", "run"}, &out, &errb); code != exitFailed || !strings.Contains(errb.String(), "run task tools") {
+	if code := run(t.Context(), []string{"pnpm", "--tools", testenv.TempDir(t), "--", "run"}, &out, &errb); code != exitFailed || !strings.Contains(errb.String(), "run task tools") {
 		t.Errorf("a folder with no pnpm: exit %d, stderr %q", code, errb.String())
 	}
 }

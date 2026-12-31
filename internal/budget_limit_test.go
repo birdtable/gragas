@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // cpuBudget runs the Taskfile's own BUDGET, through the pinned go-task and hatch, on a tier x whose
@@ -18,7 +19,7 @@ import (
 func cpuBudget(t *testing.T, body string, wall, cpu int) (string, bool) {
 	t.Helper()
 	text := read(t, "Taskfile.yml")
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	tools := filepath.ToSlash(filepath.Dir(pinnedPath(t, "hatch")))
 	var vars strings.Builder
 	vars.WriteString("  TOOLS: '" + tools + "'\n")

@@ -16,7 +16,7 @@ import (
 // because the listing never showed it.
 func TestListLeavesOutNoEntry(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.Mkdir(filepath.Join(dir, "empty"), 0o700); err != nil {
 		t.Fatal(err)
 	}

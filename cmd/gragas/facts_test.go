@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -122,7 +123,7 @@ func (headHolds) WorkObjects(_ context.Context, root model.Root, paths []string)
 // a named path with no file is refused by name.
 func TestANewFileThatIsNamedIsInTheFacts(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	writeFiles(t, dir, map[string]string{
 		".git/HEAD":               "ref: refs/heads/main\n",
 		".gragas/pin.json":        onePin(`"name":"fixture-base","source":"book"`, `"part:go","kind:cli"`),
@@ -171,7 +172,7 @@ func TestANewFileThatIsNamedIsInTheFacts(t *testing.T) {
 // facts and writes nothing in the project.
 func TestAProjectsFactsAreLoadedForEachOfItsPackages(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	writeFiles(t, dir, map[string]string{
 		".git/HEAD":               "ref: refs/heads/main\n",
 		".gragas/pin.json":        onePin(`"name":"fixture-base","source":"book"`, `"part:go","part:web","kind:cli","kind:library"`),

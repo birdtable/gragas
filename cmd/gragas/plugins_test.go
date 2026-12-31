@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -43,7 +44,7 @@ const spinningModule = emptyModule +
 // the clock (arch.ports.1); the deadline is the measure.
 func TestWorldsHostHoldsACallToTheProductsTimeLimit(t *testing.T) {
 	t.Parallel()
-	host := hostIn(t, testWorld(t, nil, config.Config{StateDir: t.TempDir()}).Plugins)
+	host := hostIn(t, testWorld(t, nil, config.Config{StateDir: testenv.TempDir(t)}).Plugins)
 	t.Cleanup(func() { _ = host.Close(context.WithoutCancel(t.Context())) })
 	tr, err := host.Try(t.Context(), plugin.Tool{}, []byte(spinningModule))
 	if err != nil {
@@ -102,9 +103,9 @@ func hostIn(t *testing.T, plugins port.Plugins) *hostplugin.Host {
 func TestMainsPluginsAreTheHostOverItsBundles(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	w := testWorld(t, nil, config.Config{StateDir: t.TempDir()})
+	w := testWorld(t, nil, config.Config{StateDir: testenv.TempDir(t)})
 	host := hostIn(t, w.Plugins)
-	root := t.TempDir()
+	root := testenv.TempDir(t)
 	// The List and the Open below leave the root, and the state folder, held
 	// open by the tree, and a system may refuse to remove a folder that is
 	// held. The cleanup runs before the TempDir's own, which was made first.
@@ -134,7 +135,7 @@ func TestAFreshMachineOpensAPluginOnlyOnceApproved(t *testing.T) {
 	ref := model.PluginRef{Name: "standin", Version: "1.0.0"}
 	bundles := &porttest.Bundles{}
 	bundles.Put("/project", ref, standinManifest(wasm), wasm)
-	state := filepath.Join(t.TempDir(), "state") // not made: a fresh machine
+	state := filepath.Join(testenv.TempDir(t), "state") // not made: a fresh machine
 	w := testWorld(t, nil, config.Config{StateDir: state})
 	// The approval leaves the state folder held open, and a system may refuse
 	// to remove one that is.
@@ -187,7 +188,7 @@ func TestMainsPluginHostAsksTheTrustItIsGiven(t *testing.T) {
 	bundles := &porttest.Bundles{}
 	bundles.Put("/project", ref, standinManifest([]byte(emptyModule)), []byte(emptyModule))
 	trust := &refusing{}
-	names := testWorld(t, nil, config.Config{StateDir: t.TempDir()}).FileNames
+	names := testWorld(t, nil, config.Config{StateDir: testenv.TempDir(t)}).FileNames
 	if _, err := pluginsOf(names, trust, bundles, hostCalls{}).Open(ctx, "/project", ref); !errors.Is(err, port.ErrNotApproved) {
 		t.Errorf("Open of a plugin nobody approved = %v, want port.ErrNotApproved", err)
 	}
@@ -212,7 +213,7 @@ func TestMainsPluginHostAsksTheTrustItIsGiven(t *testing.T) {
 // gives. The bundle holds no module, so none is loaded.
 func TestPluginTestReportsTheOpenersRefusal(t *testing.T) {
 	t.Parallel()
-	host := hostIn(t, testWorld(t, nil, config.Config{StateDir: t.TempDir()}).Plugins)
+	host := hostIn(t, testWorld(t, nil, config.Config{StateDir: testenv.TempDir(t)}).Plugins)
 	t.Cleanup(func() { _ = host.Close(context.WithoutCancel(t.Context())) })
 	manifest := `{"contract": 4, "needs": ["cache-vars"], "kind": "tool", "name": "lint-a", "version": "2.0.0", "tool": "lint-a", "tool_versions": ">=10.13.0 <11.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false,
 "programs": [{"id": "lint-a", "path": "bin/lint-a", "version_argv": ["--version"], "versions": ">=10.13.0 <11.0.0", "cache_vars": ["XDG_CACHE_HOME"]}],

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -19,7 +20,7 @@ import (
 // harness written in Go passes.
 func TestPluginTestPassesAHarnessWhoseModuleIsAnEmptyGoProgram(t *testing.T) {
 	t.Parallel()
-	source := t.TempDir()
+	source := testenv.TempDir(t)
 	put(t, source, map[string]string{
 		"go.mod":  "module empty\n",
 		"main.go": "package main\n\nfunc main() {}\n",
@@ -34,7 +35,7 @@ func TestPluginTestPassesAHarnessWhoseModuleIsAnEmptyGoProgram(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	project := t.TempDir()
+	project := testenv.TempDir(t)
 	const bundle = "plugins/fixture/1.0.0/"
 	put(t, project, map[string]string{bundle + "plugin.json": harnessBundle(string(module)), bundle + "plugin.wasm": string(module)})
 	// exit code 0 is all six passed: one that fails or is not run ends another way

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 )
 
@@ -21,8 +22,8 @@ import (
 // failure: the folder compare dropped, so a planted folder reads as the owner's.
 func TestOnlyTheOwnersSettingsFileIsTheNamesMembers(t *testing.T) {
 	t.Parallel()
-	home := filepath.Join(t.TempDir(), "h")
-	planted := filepath.Join(t.TempDir(), "planted")
+	home := filepath.Join(testenv.TempDir(t), "h")
+	planted := filepath.Join(testenv.TempDir(t), "planted")
 	v := config.FolderVar()
 	// The value of v that names the folder the home alone gives: the config
 	// folder's parent, as config resolves it with v unset.
@@ -67,8 +68,8 @@ func TestOnlyTheOwnersSettingsFileIsTheNamesMembers(t *testing.T) {
 // the variable taken in place of the account's home.
 func TestTheOwnersHomeIsTheAccountsNotTheVariables(t *testing.T) {
 	t.Parallel()
-	account := filepath.Join(t.TempDir(), "acct")
-	planted := filepath.Join(t.TempDir(), "planted")
+	account := filepath.Join(testenv.TempDir(t), "acct")
+	planted := filepath.Join(testenv.TempDir(t), "planted")
 	says := func() (string, error) { return account, nil }
 	if p := config.OwnersSettingsFile(env(map[string]string{config.HomeVar: planted}), says); p == nil || p.Kind != config.NotReady || p.Next != "unset "+config.HomeVar || strings.Contains(p.What+p.Next, planted) || strings.Contains(p.What+p.Next, account) {
 		t.Errorf("the variable at a planted home: %+v", p)
@@ -112,8 +113,8 @@ func TestTheStateVarMovesTheStateFolder(t *testing.T) {
 	if v == "" {
 		t.Fatal("no variable moves the state folder on this system, so the gate's preset-plugins member cannot hold an approval apart from the account's")
 	}
-	home := filepath.Join(t.TempDir(), "h")
-	planted := filepath.Join(t.TempDir(), "planted")
+	home := filepath.Join(testenv.TempDir(t), "h")
+	planted := filepath.Join(testenv.TempDir(t), "planted")
 	moved, err := config.Load(env(map[string]string{config.HomeVar: home, v: planted}), "", reader(nil, nil))
 	if err != nil {
 		t.Fatal(err)
@@ -157,8 +158,8 @@ func TestTheCacheVarMovesTheCacheFolder(t *testing.T) {
 func cacheVarMisses(t *testing.T, v string) []string {
 	t.Helper()
 	var out []string
-	home := filepath.Join(t.TempDir(), "h")
-	planted := filepath.Join(t.TempDir(), "planted")
+	home := filepath.Join(testenv.TempDir(t), "h")
+	planted := filepath.Join(testenv.TempDir(t), "planted")
 	moved, err := config.Load(env(map[string]string{config.HomeVar: home, v: planted}), "", reader(nil, nil))
 	if err != nil {
 		t.Fatal(err)

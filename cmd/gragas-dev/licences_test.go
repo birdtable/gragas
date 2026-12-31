@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestTheLicencesListIsTheCommaJoinedIdsAndRedOnNone holds the replacement of the
@@ -13,7 +15,7 @@ import (
 // commas, and a file with no id, or no file, is red.
 func TestTheLicencesListIsTheCommaJoinedIdsAndRedOnNone(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write := func(name, body string) string {
 		p := filepath.Join(dir, name)
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
@@ -40,7 +42,7 @@ func TestTheLicencesListIsTheCommaJoinedIdsAndRedOnNone(t *testing.T) {
 // that is not six fields, or names a wildcard, is red.
 func TestTheLicencesIgnoreListsTheModulesOfTheSourcesAndRefusesAWildcard(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write := func(name, body string) string {
 		p := filepath.Join(dir, name)
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
@@ -73,7 +75,7 @@ func TestTheLicencesIgnoreListsTheModulesOfTheSourcesAndRefusesAWildcard(t *test
 // value is empty, never a lone comma, whose empty entry would be a prefix of every path.
 func TestTheLicencesIgnorePassesOverAModuleTheListTakesOneSideOf(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write := func(name, body string) string {
 		p := filepath.Join(dir, name)
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {

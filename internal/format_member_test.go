@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestTheFormatMemberFailsClosedOnAWalkThatReadNothing: gofmt -l prints
@@ -30,7 +32,7 @@ func TestTheFormatMemberFailsClosedOnAWalkThatReadNothing(t *testing.T) {
 	}
 	plant := func(t *testing.T, files map[string]string) string {
 		t.Helper()
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		for name, body := range files {
 			if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
 				t.Fatal(err)

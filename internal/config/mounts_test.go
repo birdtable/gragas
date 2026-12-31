@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-files/appdirs"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 )
 
@@ -22,7 +23,7 @@ import (
 // before any file is read. Planted: the key handed to the read; the variable
 // passed over; a bad entry left out in silence.
 func TestTheMountsAreTheVariablesOverTheKeysAndTheFilesAreReadWithTheVariableAlone(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	home := filepath.Join(dir, "h")
 	// appdirs' answer for the config folder, never a shape written here:

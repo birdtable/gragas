@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestTheListOfRulesIsAGolden: the list a person reads below a pin, and the
@@ -165,7 +166,7 @@ func TestARefWhoseReleaseIsNotHeldSaysHowToBringIt(t *testing.T) {
 		"release 0.9.0 of fixture-parent, which the lock at old names, is not in the releases cache",
 		"open old in a folder of its own with git worktree add, and run gragas fetch --apply there")
 
-	folder := filepath.Join(t.TempDir(), "old")
+	folder := filepath.Join(testenv.TempDir(t), "old")
 	gitIn(t, dir, env, "worktree", "add", "-q", folder, "old")
 	ends(t, "the advised fetch", run(t, folder, env, "fetch", "--apply"), 0)
 	ends(t, "the list after the advised fetch", run(t, dir, env, list...), run(t, dir, env, "check").code,

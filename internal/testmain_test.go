@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -732,7 +733,7 @@ func TestAnInitCallIsNotPureWhenAScopeTheCallsFileDoesNotShowHidesItsName(t *tes
 // still replays and late runs again.
 func TestAReadBeforeMRunIsInNoCacheKey(t *testing.T) {
 	t.Parallel()
-	mod := t.TempDir()
+	mod := testenv.TempDir(t)
 	write := func(name, body string) {
 		t.Helper()
 		p := filepath.Join(mod, filepath.FromSlash(name))
@@ -807,7 +808,7 @@ func TestAReadBeforeMRunIsInNoCacheKey(t *testing.T) {
 // time, and the root's listing holds ws's.
 func TestAWalkReplaysFromTheCacheUntilAProbeMovesAFolderItLists(t *testing.T) {
 	t.Parallel()
-	mod := t.TempDir()
+	mod := testenv.TempDir(t)
 	write := func(name, body string) {
 		t.Helper()
 		p := filepath.Join(mod, filepath.FromSlash(name))

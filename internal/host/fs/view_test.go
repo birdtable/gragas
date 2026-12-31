@@ -54,7 +54,7 @@ func walkAll(t *testing.T, fsys fs.FS) map[string]seen {
 func TestTheViewReadsWhatTheOldRepoReads(t *testing.T) {
 	t.Parallel()
 	testenv.Links(t)
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	dir := filepath.Join(base, "repo")
 	write(t, dir, map[string]string{
 		".golangci.yml":       "version: \"2\"\n",
@@ -114,7 +114,7 @@ func TestTheViewReadsWhatTheOldRepoReads(t *testing.T) {
 // repository with no file. The control: the same calls on a root it opened.
 func TestAViewOrAnOpenInOfARootNotOpenedIsAnError(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(t.TempDir(), "root")
+	dir := filepath.Join(testenv.TempDir(t), "root")
 	write(t, dir, map[string]string{"rules/a.yaml": "a: 1\n"})
 	tr := newTree(t)
 	never := model.Root(filepath.ToSlash(dir))
@@ -147,7 +147,7 @@ func TestAViewOrAnOpenInOfARootNotOpenedIsAnError(t *testing.T) {
 // removed folder.
 func TestAViewOfARootWhoseFolderIsGoneIsAnError(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(t.TempDir(), "root")
+	dir := filepath.Join(testenv.TempDir(t), "root")
 	write(t, dir, map[string]string{"a.yaml": "a: 1\n"})
 	tr := newTree(t)
 	root, err := tr.Open(dir)
@@ -182,7 +182,7 @@ func TestAViewOfARootWhoseFolderIsGoneIsAnError(t *testing.T) {
 // the name and answers an empty list.
 func TestAListOfARootWhoseFolderWasReplacedIsAnError(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(t.TempDir(), "root")
+	dir := filepath.Join(testenv.TempDir(t), "root")
 	write(t, dir, map[string]string{"rules/a.yaml": "a: 1\n"})
 	tr := newTree(t)
 	root, err := tr.Open(dir)
@@ -230,7 +230,7 @@ func TestAnEmptyListOfARootThatCannotBeLookedAtIsAnError(t *testing.T) {
 	if !testenv.KeepsModes(t) {
 		return
 	}
-	above := filepath.Join(t.TempDir(), "above")
+	above := filepath.Join(testenv.TempDir(t), "above")
 	dir := filepath.Join(above, "root")
 	write(t, dir, map[string]string{"rules/a.yaml": "a: 1\n"})
 	tr := newTree(t)
@@ -263,7 +263,7 @@ func TestAnEmptyListOfARootThatCannotBeLookedAtIsAnError(t *testing.T) {
 // that look.
 func TestAnEmptyListOfARootMovedAwayIsAnError(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(t.TempDir(), "root")
+	dir := filepath.Join(testenv.TempDir(t), "root")
 	if err := os.MkdirAll(filepath.Join(dir, "empty"), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func TestAViewOfAnOpenInRootWhoseFolderIsGoneOrReplacedIsAnError(t *testing.T) {
 	for name, replaced := range map[string]bool{"gone": false, "replaced": true} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			dir := filepath.Join(t.TempDir(), "root")
+			dir := filepath.Join(testenv.TempDir(t), "root")
 			write(t, dir, map[string]string{"rules/a.yaml": "a: 1\n"})
 			tr := newTree(t)
 			root, err := tr.Open(dir)

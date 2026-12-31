@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // releaseSum is a digest or a tree sum the release prints: the folder's
@@ -99,7 +100,7 @@ const ownCode = "a checker's compiled output\n"
 // builtCheckers is a --checkers folder with the book's own checker built.
 func builtCheckers(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	put(t, dir, map[string]string{ownBuilt: ownCode})
 	return dir
 }
@@ -134,7 +135,7 @@ func withOwnerCheckers(files map[string]string) map[string]string {
 // preset from.
 func TestAReleaseOfAnOpenConflictIsRefusedAndWritesNothing(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	book, out := filepath.Join(dir, "book"), filepath.Join(dir, "out")
 	files := releasable(t)
 	const layout = "language/go/rules/layout.jsonl"
@@ -174,7 +175,7 @@ func TestAReleaseOfAnOpenConflictIsRefusedAndWritesNothing(t *testing.T) {
 // or a plan writes, with no golden to show it.
 func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	book := filepath.Join(dir, "book")
 	put(t, book, withOwnerCheckers(releasable(t)))
 	// a release looks for each checker's tests among the committed files
@@ -264,7 +265,7 @@ func TestARulebookWhoseShippedPluginAloneMovedIsReleasedAsItsStep(t *testing.T) 
 	_, source, first, _ := onBuiltRelease(t, harnessAdded)
 	plan := func() result {
 		t.Helper()
-		return run(t, source.book, source.env, "release", "--releases", t.TempDir(), "--checkers", builtCheckers(t),
+		return run(t, source.book, source.env, "release", "--releases", testenv.TempDir(t), "--checkers", builtCheckers(t),
 			"--package", ownerPackage(t), "--previous", first.folder)
 	}
 	ends(t, "a plan with nothing moved", plan(), 0, "nothing to release")
@@ -318,7 +319,7 @@ func TestARulebookWhoseShippedPluginAloneMovedIsReleasedAsItsStep(t *testing.T) 
 // a rulebook of a week can't be released, or claims a 0 it doesn't have.
 func TestAYoungRulebookIsReleasedWithTheReasonsOfItsAbsentHealthNumbers(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	book, out := filepath.Join(dir, "book"), filepath.Join(dir, "out")
 	files := releasable(t)
 	dated := regexp.MustCompile(`"review_by":"[^"]*",`)

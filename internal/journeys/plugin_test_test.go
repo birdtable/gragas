@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -76,7 +77,7 @@ func pluginChecks(t *testing.T, r result) map[int]string {
 func TestThePluginTestGoldens(t *testing.T) {
 	t.Parallel()
 	standin := configtest.StandinWasm(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	files := map[string]string{
 		"plugins/standin/1.0.0/plugin.json":                           standinManifest + wasmLine(standin),
 		"plugins/standin/1.0.0/plugin.wasm":                           string(standin),

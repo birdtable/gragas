@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // secrets-text refuses, and says why, before it reads anything when it cannot
@@ -16,7 +18,7 @@ import (
 // (internal/secrets_canary_test.go).
 func TestATextIsRefusedWhereBothReadingsCannotRun(t *testing.T) {
 	t.Parallel()
-	file := filepath.Join(t.TempDir(), "squash.txt")
+	file := filepath.Join(testenv.TempDir(t), "squash.txt")
 	if err := os.WriteFile(file, []byte("Land the change\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -27,12 +29,12 @@ func TestATextIsRefusedWhereBothReadingsCannotRun(t *testing.T) {
 		code int
 		want string
 	}{
-		"the names variable not set": {nil, []string{"--tools", t.TempDir(), file}, exitFailed, namesListVar + " is not set"},
-		"the names variable empty":   {[]string{namesListVar + "="}, []string{"--tools", t.TempDir(), file}, exitFailed, namesListVar + " is not set"},
-		"no hatch":                   {[]string{named}, []string{"--tools", t.TempDir(), file}, exitFailed, "the pinned hatch cannot run, so nothing was read"},
-		"a blank text":               {[]string{named}, []string{"--tools", t.TempDir(), blankText(t)}, exitFailed, "there is no text to scan"},
+		"the names variable not set": {nil, []string{"--tools", testenv.TempDir(t), file}, exitFailed, namesListVar + " is not set"},
+		"the names variable empty":   {[]string{namesListVar + "="}, []string{"--tools", testenv.TempDir(t), file}, exitFailed, namesListVar + " is not set"},
+		"no hatch":                   {[]string{named}, []string{"--tools", testenv.TempDir(t), file}, exitFailed, "the pinned hatch cannot run, so nothing was read"},
+		"a blank text":               {[]string{named}, []string{"--tools", testenv.TempDir(t), blankText(t)}, exitFailed, "there is no text to scan"},
 		"no tools folder":            {[]string{named}, []string{file}, exitUsage, "usage: gragas-dev secrets-text"},
-		"no file":                    {[]string{named}, []string{"--tools", t.TempDir()}, exitUsage, "usage: gragas-dev secrets-text"},
+		"no file":                    {[]string{named}, []string{"--tools", testenv.TempDir(t)}, exitUsage, "usage: gragas-dev secrets-text"},
 	} {
 		var stdout, stderr bytes.Buffer
 		code := runSecretsText(t.Context(), c.env, c.args, &stdout, &stderr)
@@ -45,7 +47,7 @@ func TestATextIsRefusedWhereBothReadingsCannotRun(t *testing.T) {
 // blankText is a file of white space alone, which is no text.
 func blankText(t *testing.T) string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "blank.txt")
+	path := filepath.Join(testenv.TempDir(t), "blank.txt")
 	if err := os.WriteFile(path, []byte(" \n\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -88,11 +90,11 @@ func TestTheLeakChecksScannerEndsAsTheInstalledOneDoes(t *testing.T) {
 	}{
 		"it ends with 0":  {stand, "go version", 0, exec.CommandContext(t.Context(), "gitleaks", "version")},
 		"it is red":       {stand, "unknown command", 2, exec.CommandContext(t.Context(), "gitleaks", "no-such-word")},
-		"it cannot start": {filepath.Join(t.TempDir(), "none"), "the installed gitleaks: ", 126, exec.CommandContext(t.Context(), "gitleaks", "version")},
+		"it cannot start": {filepath.Join(testenv.TempDir(t), "none"), "the installed gitleaks: ", 126, exec.CommandContext(t.Context(), "gitleaks", "version")},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			at := t.TempDir()
+			at := testenv.TempDir(t)
 			if _, err := textPin(at, c.installed); err != nil {
 				t.Fatal(err)
 			}

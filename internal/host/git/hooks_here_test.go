@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -16,7 +17,7 @@ import (
 // that is a file is an error.
 func TestAHooksFolderIsReadForTheNamesAsked(t *testing.T) {
 	t.Parallel()
-	root, outside := t.TempDir(), t.TempDir()
+	root, outside := testenv.TempDir(t), testenv.TempDir(t)
 	put := func(file, text string) {
 		t.Helper()
 		if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
@@ -55,7 +56,7 @@ func TestAHooksFolderIsReadForTheNamesAsked(t *testing.T) {
 // boundary: maxHook
 func TestAHookIsReadUpToItsBound(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, size := range map[string]int{"at": maxHook, "past": maxHook + 1} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(strings.Repeat("x", size)), 0o600); err != nil {
 			t.Fatal(err)

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -110,7 +111,7 @@ func sayNotOver(t *testing.T, c badPlace) {
 func sayNotEach(t *testing.T, p named, onceOnly bool) {
 	t.Helper()
 	const name = listedName
-	out := t.TempDir()
+	out := testenv.TempDir(t)
 	// The arguments each command needs to get as far as it can.
 	runs := map[string][]string{
 		"gragas baseline": {"base.general.1"}, "gragas bind": {"base.general.1", "ruff", "E1", "--rung", "1", "--run-point", "commit"}, "gragas check": nil, "gragas coverage": nil,
@@ -181,7 +182,7 @@ func sayNotEach(t *testing.T, p named, onceOnly bool) {
 		}
 		if c.Path == "gragas docs" || c.Path == "gragas explorer" {
 			// one shared folder would end some runs at its lock, which proves nothing
-			args = append(slices.Clone(args), t.TempDir())
+			args = append(slices.Clone(args), testenv.TempDir(t))
 		}
 		p.sayNot(t, append(strings.Fields(c.Path)[1:], args...)...)
 	}
@@ -214,7 +215,7 @@ type named struct {
 func namedProject(t *testing.T) named {
 	t.Helper()
 	cfg, dir, _, commit := tablesProject(t)
-	cfg.NamesFile = filepath.Join(t.TempDir(), "names")
+	cfg.NamesFile = filepath.Join(testenv.TempDir(t), "names")
 	writeIn(t, filepath.Dir(cfg.NamesFile), "names", listedName+"\n")
 	// One store for every command of this project: a command that reads the
 	// rows the one before it read gets that load, or its refusal, again, and

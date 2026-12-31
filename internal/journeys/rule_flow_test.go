@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-proc/sandbox"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestAPersonWritesARuleBindsPromotesAndProvesIt: in a new rulebook, a source,
@@ -16,7 +17,7 @@ import (
 // rulebook, or a promotion that does not take what these commands write.
 func TestAPersonWritesARuleBindsPromotesAndProvesIt(t *testing.T) {
 	t.Parallel()
-	dir, env := t.TempDir(), ruleEnv(t)
+	dir, env := testenv.TempDir(t), ruleEnv(t)
 	env["COLUMNS"] = "80"
 	do := func(args ...string) result { return run(t, dir, env, args...) }
 	must := func(args ...string) {

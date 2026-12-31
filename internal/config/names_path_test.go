@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-files/appdirs"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 )
 
@@ -21,7 +22,7 @@ import (
 // words back for the names file (the value quoted, red on the relative and
 // the climbing rows).
 func TestTheNamesFilesPathIsNeverInItsRefusal(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	home := map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}
 	file := filepath.Join(folders(t, home).Config, "settings.json")

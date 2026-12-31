@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 )
 
@@ -13,7 +14,7 @@ import (
 // file or a folder that is not there changes nothing.
 func TestAStoodFolderIsTheWorkingFolderAlone(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	file := filepath.Join(dir, "f")
 	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
 		t.Fatal(err)

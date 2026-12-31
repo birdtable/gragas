@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // The rule map an archive of example in favour of fixture-parent stands on, and
@@ -54,7 +55,7 @@ func archiveShown(line []string, r result, dir string) string {
 // archive fetched that release of fixture-parent into the releases cache.
 func archiving(t *testing.T, env map[string]string) (dir, source, hash string) {
 	t.Helper()
-	dir = t.TempDir()
+	dir = testenv.TempDir(t)
 	gitIn(t, dir, env, "init", "-q")
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
@@ -73,7 +74,7 @@ func archiving(t *testing.T, env map[string]string) (dir, source, hash string) {
 // from the folder releases beside the root, as switchableRepo's.
 func archivableRepo(t *testing.T) string {
 	t.Helper()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	dir := filepath.Join(base, "root")
 	parent := parentFiles(t)
 	hash := fingerprintOf(t, parent)
@@ -143,7 +144,7 @@ func TestAnArchiveIsPlannedThenWrittenAndNamesTheSuccessorToAProject(t *testing.
 	ends(t, "an archive with another successor", run(t, book, env, "archive", "globex", "--apply", "--confirm", "example"), 5, "never taken back")
 
 	commitAll(t, book, env)
-	bare := filepath.Join(t.TempDir(), "book.git")
+	bare := filepath.Join(testenv.TempDir(t), "book.git")
 	gitIn(t, book, env, "clone", "-q", "--bare", book, bare)
 	gittest.SetConfig(t, bare, "gc.auto", "0")
 	gittest.SetConfig(t, bare, "maintenance.auto", "false")
@@ -175,7 +176,7 @@ func TestTheReleaseAnArchiveAsksForHoldsTheRuleMap(t *testing.T) {
 	delete(files, successorMap)
 	// a release names the oldest gragas that reads it: here the built binary's own
 	files["rulebook.json"] = strings.Replace(files["rulebook.json"], `"name":"example"`, `"min_engine":"1.2.3","name":"example"`, 1)
-	book, out := t.TempDir(), t.TempDir()
+	book, out := testenv.TempDir(t), testenv.TempDir(t)
 	gitIn(t, book, env, "init", "-q")
 	gittest.SetConfig(t, book, "gc.auto", "0")
 	gittest.SetConfig(t, book, "maintenance.auto", "false")

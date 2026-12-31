@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-proc/proc"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/dev/say"
 )
 
@@ -52,7 +53,7 @@ func TestToolsCheckHoldsNodeToNodeVersionWhateverTheLineEnds(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			dir := t.TempDir()
+			dir := testenv.TempDir(t)
 			bin := filepath.Join(dir, ".tools", "bin")
 			put(t, dir, ".node-version", c.pin)
 			if c.node {
@@ -201,7 +202,7 @@ func TestToolsGoRefusesAWordThatIsNotIdEqualsPackage(t *testing.T) {
 		{"dupl=github.com/mibk/dupl"},
 	} {
 		var stdout, stderr bytes.Buffer
-		if code := runToolsGo(t.Context(), os.Environ(), append(args, "-C", t.TempDir()), &stdout, &stderr); code != exitUsage {
+		if code := runToolsGo(t.Context(), os.Environ(), append(args, "-C", testenv.TempDir(t)), &stdout, &stderr); code != exitUsage {
 			t.Errorf("tools-go %q: exit %d, want usage (%d)\n%s", args, code, exitUsage, stderr.String())
 		}
 	}
@@ -211,7 +212,7 @@ func TestToolsGoRefusesAWordThatIsNotIdEqualsPackage(t *testing.T) {
 // tool's own module file, and for none for hatch, whose module is go.mod.
 func TestEachGoToolIsBuiltFromItsOwnModuleFile(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	row := func(id string) string { return "  - id: " + id + "\n    from: go\n    no-sha256: \"a plant\"\n" }
 	put(t, dir, "tools.yaml", "tools:\n"+row("dupl")+row("gitleaks")+row("hatch"))
 	var got []string

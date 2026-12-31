@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-files/trust/trusttest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 func TestMain(m *testing.M) { os.Exit(Main(m)) }
@@ -148,8 +149,8 @@ func TestTheMeasuresMachineReachesTheIsolatedTests(t *testing.T) {
 func TestAColdModuleCacheIsRedAndNamesTaskTools(t *testing.T) {
 	t.Parallel()
 	cmd := exec.CommandContext(t.Context(), "go", "mod", "download", "example.com/absent@v1.0.0")
-	cmd.Dir = t.TempDir()
-	cmd.Env = append(Inherited(), "GOMODCACHE="+t.TempDir())
+	cmd.Dir = testenv.TempDir(t)
+	cmd.Env = append(Inherited(), "GOMODCACHE="+testenv.TempDir(t))
 	out, err := cmd.CombinedOutput()
 	if err == nil {
 		t.Fatalf("go mod download of a module the cache lacks passed:\n%s", out)

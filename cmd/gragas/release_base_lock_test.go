@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -29,7 +30,7 @@ func TestWhatABaseLocksHoldsTheRulebooksOverItAndTheirProjects(t *testing.T) {
 		`{"rule":"base.general.1","project":"ended","reason":"a move","until":"2000-01-01","owner":"o"},`+
 		// a row for the name of the rulebook over it opens nothing for that one
 		`{"rule":"base.general.1","project":"my-rules","reason":"r","until":"9999-12-31","owner":"o"}],`)
-	versions := t.TempDir()
+	versions := testenv.TempDir(t)
 	if code, said := baseRun("release", "--releases", versions, "--apply"); code != 0 {
 		t.Fatalf("the base's release: exit %d\n%s", code, said)
 	}
@@ -57,7 +58,7 @@ func TestWhatABaseLocksHoldsTheRulebooksOverItAndTheirProjects(t *testing.T) {
 			}
 		}
 		write(lines)
-		_, said := run("release", "--releases", t.TempDir(), "--apply")
+		_, said := run("release", "--releases", testenv.TempDir(t), "--apply")
 		print = regexp.MustCompile(`t2:[0-9a-f]+`).FindString(said)
 		write(lines)
 		release := func(out string) {
@@ -74,10 +75,10 @@ func TestWhatABaseLocksHoldsTheRulebooksOverItAndTheirProjects(t *testing.T) {
 	// the upper rulebook locks the same rule and opens it for two projects
 	write(`"lock":["base.general.1"],"allow":[{"rule":"base.general.1","project":"upperonly","reason":"r","until":"9999-12-31"},` +
 		`{"rule":"base.general.1","project":"both","reason":"r","until":"9999-12-31"}],`)
-	second := t.TempDir()
+	second := testenv.TempDir(t)
 	release(second)
 	_, _, releaseThird, _ := over("team", "my-rules", second, "base.general.4", "")
-	third := t.TempDir()
+	third := testenv.TempDir(t)
 	releaseThird(third)
 	for _, gone := range []string{versions, second} {
 		if err := os.RemoveAll(gone); err != nil {
@@ -94,7 +95,7 @@ func TestWhatABaseLocksHoldsTheRulebooksOverItAndTheirProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	project := t.TempDir()
+	project := testenv.TempDir(t)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}} {
 		configtest.MustGit(t, project, nil, args...)
 	}
@@ -167,7 +168,7 @@ func goesRound(t *testing.T, write func(string), run func(...string) (int, strin
 		if judged := want != "reason"; judged && (code != 1 || !strings.Contains(said, "findings")) || code == 0 || !strings.Contains(said, want) {
 			t.Errorf("gragas check with %s: exit %d, want %q\n%s", lines, code, want, said)
 		}
-		if code, said := run("release", "--releases", t.TempDir(), "--apply"); code == 0 || !strings.Contains(said, want) {
+		if code, said := run("release", "--releases", testenv.TempDir(t), "--apply"); code == 0 || !strings.Contains(said, want) {
 			t.Errorf("gragas release with %s: exit %d, want %q\n%s", lines, code, want, said)
 		}
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-shell/shell"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -21,7 +22,7 @@ import (
 // person, which is where init takes who it is from (S67).
 func newFolder(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, args := range [][]string{
 		{"init", "-q"},
 		{"config", "user.name", "A Person"},

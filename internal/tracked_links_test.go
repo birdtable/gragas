@@ -121,7 +121,7 @@ func TestAPlantedLinkInATreeWithNoGitFailsByName(t *testing.T) {
 	t.Parallel()
 	tree := func(t *testing.T) string {
 		t.Helper()
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		for _, rel := range []string{"AGENTS.md", filepath.Join("docs", "a.md")} {
 			p := filepath.Join(dir, rel)
 			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {

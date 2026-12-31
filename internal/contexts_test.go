@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -27,7 +28,7 @@ import (
 // folder and returns it.
 func writeModule(t *testing.T, files map[string]string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, body := range files {
 		path := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -393,7 +394,7 @@ func TestAWrapperInPlaceOfTheLintBinaryIsRefusedByItsSum(t *testing.T) {
 	if err := sumPinned(real, sums); err != nil {
 		t.Fatalf("the control, the pinned binary, was refused: %v", err)
 	}
-	wrapperDir := filepath.Join(t.TempDir(), ".tools", "bin")
+	wrapperDir := filepath.Join(testenv.TempDir(t), ".tools", "bin")
 	if err := os.MkdirAll(wrapperDir, 0o750); err != nil {
 		t.Fatal(err)
 	}

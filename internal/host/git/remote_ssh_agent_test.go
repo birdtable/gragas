@@ -65,7 +65,7 @@ func bindAgent(t *testing.T, addr string) (*listen.Listener, error) {
 func TestTheAgentSocketIsInAFolderOfItsOwnNotTheTestsTemp(t *testing.T) {
 	t.Parallel()
 	addr := agentAddress(t)
-	if own := filepath.Dir(t.TempDir()); strings.HasPrefix(addr, own) {
+	if own := filepath.Dir(testenv.TempDir(t)); strings.HasPrefix(addr, own) {
 		t.Errorf("the agent's address %s is under the test's folder %s, want a folder of its own", addr, own)
 	}
 	ln, err := bindAgent(t, addr)

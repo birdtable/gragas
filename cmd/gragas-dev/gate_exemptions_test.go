@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/core/project"
 )
 
@@ -138,7 +139,7 @@ func TestAnExemptionsFindingIsOneLineEscaped(t *testing.T) {
 // ASCII, and a row no reader can see is never counted as judged.
 func TestTheExemptionsLineIsPrintable(t *testing.T) {
 	t.Parallel()
-	got := holdExemptions(os.DirFS(t.TempDir()), filesOf(os.DirFS(t.TempDir())), nil, fakeToday)
+	got := holdExemptions(os.DirFS(testenv.TempDir(t)), filesOf(os.DirFS(testenv.TempDir(t))), nil, fakeToday)
 	if len(got.findings) != 1 || strings.ContainsFunc(got.line+strings.Join(got.findings, ""), func(r rune) bool { return r < 0x20 || r >= 0x7f }) {
 		t.Errorf("an empty folder holds %+v", got)
 	}

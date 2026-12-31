@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestTheBareCommandPipedPrintsHelpAndEndsUsageInEveryPlace: nobody can answer
@@ -18,10 +19,10 @@ func TestTheBareCommandPipedPrintsHelpAndEndsUsageInEveryPlace(t *testing.T) {
 	t.Parallel()
 	both := fixture(t)
 	pinProject(t, both)
-	project := t.TempDir()
+	project := testenv.TempDir(t)
 	pinProject(t, project)
 	for _, tc := range []struct{ name, dir string }{
-		{"rulebook", fixture(t)}, {"project", project}, {"both", both}, {"neither", t.TempDir()},
+		{"rulebook", fixture(t)}, {"project", project}, {"both", both}, {"neither", testenv.TempDir(t)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := run(t, tc.dir, map[string]string{"COLUMNS": "80"})

@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/port/contracttest"
@@ -281,7 +282,7 @@ func largest(t *testing.T, dir string) *os.File {
 // Risk: a look counts less than the disk holds.
 func TestAFileStillBeingWrittenIsCountedWithWhatItHolds(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	f, err := os.Create(filepath.Join(dir, "tmp_pack_1"))
 	if err != nil {
 		t.Fatal(err)

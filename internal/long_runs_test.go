@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 const longRunsFile = ".github/workflows/long-runs.yml"
@@ -38,16 +40,16 @@ type longRuns struct {
 }
 
 // releaseRowSystems is where the nightly runs each release row, by task: seven parts of the tier on Linux, Windows
-// and the Apple-silicon macOS pool (never the Intel pool), and the scan of the whole history on Linux alone. An entry with no systems
+// and the Apple-silicon macOS pool (never the Intel pool), and the scan of the whole history and the crash injection on Linux alone. An entry with no systems
 // runs on ubuntu-latest alone, so a row that loses its systems silently drops its part from Windows and macOS.
 func releaseRowSystems() map[string][]string {
 	three := []string{"ubuntu-latest", "windows-latest", "macos-latest"}
-	return map[string][]string{"ci-release-tests": three, "ci-release-gragas": three, "ci-release-gragas2": three, "ci-release-root": three, "ci-release-heavy": three, "ci-release-commands": three, "ci-release-checks": three, "ci-release-secrets": nil}
+	return map[string][]string{"ci-release-tests": three, "ci-release-gragas": three, "ci-release-gragas2": three, "ci-release-root": three, "ci-release-heavy": three, "ci-release-commands": three, "ci-release-checks": three, "ci-release-secrets": nil, "ci-release-crash": nil}
 }
 
 // releasePartNames are the parts of the release tier: release-<name>-part in the Taskfile, ci-release-<name> in the night.
 func releasePartNames() []string {
-	return []string{"tests", "gragas", "gragas2", "root", "heavy", "commands", "checks", "secrets"}
+	return []string{"tests", "gragas", "gragas2", "root", "heavy", "commands", "checks", "secrets", "crash"}
 }
 
 // nightlyEntries are the extra-checks entries of the nightly call of a long-runs.yml.
@@ -197,6 +199,10 @@ func releasePartsProblems(tasks map[string]releaseTfTask) []string {
 	var out []string
 	lists := map[string]bool{"release-members": true, "release-tests-members": true, "release-checks-members": true, "test-heavy": true}
 	body := releaseLeaves(tasks, "release-body", lists)
+	// the crash injection is release-recipe's own step, after the tier: a person's release runs it, so a part must too
+	if releaseLeaves(tasks, "release-recipe", nil)["crash"] > 0 {
+		body["crash"]++
+	}
 	parts := map[string]map[string]int{}
 	for _, short := range releasePartNames() {
 		name := "release-" + short + "-part"
@@ -705,6 +711,7 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 		{"the tests part's share at test-uncached's time", apartPackages + ")\n        timeout: " + apartTimeout, apartPackages + ")\n        timeout: 30m"},
 		{"the open lists left out of the checks part", "      - task: open-lists\n        timeout: 1m\n      # A red step", "      # A red step"},
 		{"the journeys run by no part", "      - task: test-heavy-journeys\n\n  release-commands-part:", "\n  release-commands-part:"},
+		{"the crash injection run by no part", "      - task: crash\n        timeout: 30m\n\n  release-heavy-part:", "\n  release-heavy-part:"},
 		{"the commands run by no part", "      - task: test-heavy-commands\n\n  release-checks-part:", "\n  release-checks-part:"},
 		{"a member in two parts", testsMembers, testsMembers + "      - task: names\n"},
 		{"a task only the checks part runs", checksMembers, checksMembers + "      - task: lint-extra\n"},
@@ -883,7 +890,7 @@ func TestTheTryRefusesAMachineThatIsNotAHostedRunner(t *testing.T) {
 		"hosted alone":         {"RUNNER_ENVIRONMENT=github-hosted"},
 		"a self-hosted runner": {"GITHUB_ACTIONS=true", "RUNNER_ENVIRONMENT=self-hosted"},
 	} {
-		empty := t.TempDir()
+		empty := testenv.TempDir(t)
 		cmd := exec.CommandContext(t.Context(), "sh", "gate/ci-try-empty.sh")
 		cmd.Dir = ".."
 		cmd.Env = append([]string{"PATH=" + empty, "RUNNER_TEMP=" + empty}, words...)

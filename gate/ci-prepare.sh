@@ -54,10 +54,6 @@ task_run=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gragas-task-run
 mkdir -p "$task_run"
 cp ".tools/bin/task$exe" "$task_run/task$exe"
 "$task_run/task$exe" tools NO_EXPLORER="$no_explorer"
-# The crash injection is cut into tests that run in different unit jobs: one seed for the run, so they cut one draw.
-if [ "${GITHUB_JOB:-}" = unit ] && [ -n "${GITHUB_RUN_ID:-}" ] && [ -n "${GITHUB_ENV:-}" ]; then
-  echo "CRASH_SEED=$GITHUB_RUN_ID" >> "$GITHUB_ENV"
-fi
 # The check that no package's tests pass with its code emptied (the root internal) runs where VACUOUS_CHECK is here
 # and nowhere else, since it runs go test over the whole tree: in the ubuntu unit jobs alone.
 if [ "${GITHUB_JOB:-}" = unit ] && [ "$(uname -s)" = Linux ] && [ -n "${GITHUB_ENV:-}" ]; then

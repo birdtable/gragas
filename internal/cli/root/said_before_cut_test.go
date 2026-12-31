@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -111,7 +112,7 @@ func TestProveExplainAndReleaseCommandsHideAListedNameBeforeTheCut(t *testing.T)
 				}
 				r := provingOver(t, more, args...)
 				if list != "" {
-					names := filepath.Join(t.TempDir(), "names")
+					names := filepath.Join(testenv.TempDir(t), "names")
 					r.sc.out.SeedOutside(names, list)
 					r.p.Config.NamesFile = names
 				}

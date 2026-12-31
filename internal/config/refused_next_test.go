@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 )
 
@@ -15,7 +16,7 @@ import (
 // settings file leaves the step to the file. A variable added to the list with
 // no bad value here is a failure. Planted: the step left to the file.
 func TestARefusedVariableIsNamedInTheNextStep(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	home := filepath.Join(dir, "h")
 	missing := func(p string, _ []string) ([]byte, error) {
@@ -68,7 +69,7 @@ func TestARefusedVariableIsNamedInTheNextStep(t *testing.T) {
 // GRAGAS_MOUNTS that mountsOf refuses is said, and the next step says what to
 // do with it. Planted: the entry quoted.
 func TestARefusedMountEntryIsNamedByItsPlace(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	// the home, and so both files, lie under a folder of the entry's name
 	home := filepath.Join(dir, "secretfolder", "h")
@@ -112,7 +113,7 @@ func (r refusedEntry) MountsEntry() (int, string) { return 2, "names nothing" }
 // a mount entry, and the tools file's, name it by its place, say no path and
 // say what to do. Planted: the refusal's own words said.
 func TestARefusedMountEntryOfAReadFileHoldsNoPath(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	home := filepath.Join(dir, "secretfolder", "h")
 	cfg := folders(t, map[string]string{config.HomeVar: home}).Config

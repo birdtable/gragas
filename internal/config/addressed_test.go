@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-files/appdirs"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 )
 
@@ -24,7 +25,7 @@ const addressWords = "it reads as an address that may hold a login"
 // shown and of mountsOf, each red.
 func TestAnAddressInAPathsPlaceIsRefusedAndNotShown(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	src := filepath.Join(dir, "src")
 	settings := map[string]struct {
 		form   string // %[1]q is the address, %[2]q a path that is taken

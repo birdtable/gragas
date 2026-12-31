@@ -24,6 +24,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/layers"
 )
@@ -594,8 +595,8 @@ func TestTheRepositoryTestsHelpersInNonTestCodeFail(t *testing.T) {
 // whose name carries a GOOS of the list has every import it declares in its
 // package's imports, whichever system this run is on. Risk: a Linux-only
 // import of a library no row owns passes a gate run on a Mac and fails on Linux
-// after the merge. A tree with no file named for a system passes: the census
-// drives those files to zero and TestNoNewOsCode keeps them there, so the
+// after the merge. A tree with no file named for a system passes: hatch oscode
+// words refuses such a file by the file rows of gate/oscode-rows.txt, so the
 // check proves itself on a planted fixture instead
 // (TestTheSystemFileCheckSeesAnImportTheReadMissed).
 func TestAFileForOneSystemCannotHideItsImports(t *testing.T) {
@@ -636,7 +637,7 @@ func TestTheSystemFileCheckSeesAnImportTheReadMissed(t *testing.T) {
 	if !slices.Contains(oses, "linux") {
 		t.Fatalf("the list of systems %q names no linux, which the fixture's file is named for", oses)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, text := range map[string]string{
 		"x.go":       "package x\n\nimport _ \"encoding/csv\"\n",
 		"x_linux.go": "package x\n\nimport _ \"os/user\"\n",

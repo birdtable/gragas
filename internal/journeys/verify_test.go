@@ -121,7 +121,7 @@ func TestVerifyRunsAPairOverTheProjectsConfig(t *testing.T) {
 	dir := newFolder(t)
 	ends(t, "init", run(t, dir, env, "init", "--kind", "project", "--rulebook", built.name,
 		"--from", filepath.ToSlash(source.bare), "--version", built.version, "--tags", "part:base", "--publisher", "alex", "--apply"), 0, "done")
-	tools, err := confine.Resolve(t.TempDir())
+	tools, err := confine.Resolve(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}

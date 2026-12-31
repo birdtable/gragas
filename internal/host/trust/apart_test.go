@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
-	testenv "github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-files/trust/trusttest"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -143,17 +143,7 @@ func TestWhatCouldNotBeClearedIsSaidBesideTheRefusal(t *testing.T) {
 	if err := remove(); err != nil {
 		t.Error(err)
 	}
-	if !testenv.KeepsModes(t) {
-		return
-	}
-	if err := os.Chmod(parent, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := os.Chmod(parent, 0o700); err != nil {
-			t.Error(err)
-		}
-	})
+	trusttest.DenyWrite(t, parent)
 	_, _, err = FreshFolder(nil, nil, testPrefix)
 	n, ok := errors.AsType[*NotCleared](err)
 	if !ok {

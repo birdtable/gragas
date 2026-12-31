@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/pinned"
@@ -93,7 +94,7 @@ const fakeReport = `{"schema": "gragas.result/v1", "command": "preset", "ended":
 func TestTheApprovalStaysOutOfTheAccountsStateFolder(t *testing.T) {
 	t.Parallel()
 	v, src := fakeGragasModule(t)
-	account := t.TempDir()
+	account := testenv.TempDir(t)
 	environ := append(slices.Clone(configtest.Inherited()), v+"="+account)
 	root, environ := contract3Root(t, environ)
 	n, marked, said, err := presetPlugins(t.Context(), environ, src, root, "", 0)
@@ -120,7 +121,7 @@ func TestTheApprovalStaysOutOfTheAccountsStateFolder(t *testing.T) {
 func TestTheWriteRunsApplyNamesGitInItsSettings(t *testing.T) {
 	t.Parallel()
 	v, src := fakeGragasModule(t)
-	environ := append(slices.Clone(configtest.Inherited()), v+"="+t.TempDir())
+	environ := append(slices.Clone(configtest.Inherited()), v+"="+testenv.TempDir(t))
 	root, environ := contract3Root(t, environ)
 	_, _, wrote, said, err := presetPluginsRun(t.Context(), environ, src, root, presetOpts{write: true})
 	if wrote != 0 {
@@ -142,7 +143,7 @@ func TestTheWriteRunsApplyNamesGitInItsSettings(t *testing.T) {
 // tree's releases folder, which the pin of the root is found in.
 func contract3Root(t *testing.T, environ []string) (string, []string) {
 	t.Helper()
-	root := t.TempDir()
+	root := testenv.TempDir(t)
 	for _, name := range []string{".gragas", "plugins", "presets"} {
 		if err := os.CopyFS(filepath.Join(root, name), os.DirFS(filepath.Join("..", "..", name))); err != nil {
 			t.Fatal(err)
@@ -266,7 +267,7 @@ func TestTheMembersCallLimitIsStampedOnTheGragasItBuilds(t *testing.T) {
 		{0, "the fake: 1 preset file compared", "each plugin call held to the product's limit"},
 		{2 * time.Minute, "the fake: 1 preset file compared, its calls held to 2m0s", "each plugin call held to a limit of 2m0s this run's build stamped"},
 	} {
-		environ := append(slices.Clone(configtest.Inherited()), v+"="+t.TempDir())
+		environ := append(slices.Clone(configtest.Inherited()), v+"="+testenv.TempDir(t))
 		root, environ := contract3Root(t, environ)
 		_, _, said, err := presetPlugins(t.Context(), environ, src, root, "", row.limit)
 		lines := strings.Split(said, "\n")
@@ -541,7 +542,7 @@ func TestTheWriteIsThePinnedPluginsPresetsAlone(t *testing.T) {
 	sg := "# " + model.PresetMark + "\nruleDirs: []\n"
 	golangci := presetCheckedFile{Path: "presets/golangci-lint/golangci.yml", Tool: "golangci-lint", State: "same"}
 	astGrep := presetCheckedFile{Path: "presets/ast-grep/sgconfig.yml", Tool: "ast-grep", State: "same"}
-	made := t.TempDir()
+	made := testenv.TempDir(t)
 	writeRoot(t, made, map[string]string{golangci.Path: fresh, astGrep.Path: sg, "AGENTS.md": "planted\n"})
 	read := func(t *testing.T, dir, rel string) string {
 		t.Helper()
@@ -629,7 +630,7 @@ func TestTheToolchainPinIsTheModulesToolchainLine(t *testing.T) {
 		{"a go line alone, as tidy leaves it", "module m\n\ngo 1.27.4\n", "go1.27.4"},
 		{"neither", "module m\n", "local"},
 	} {
-		src := t.TempDir()
+		src := testenv.TempDir(t)
 		if err := os.WriteFile(filepath.Join(src, "go.mod"), []byte(c.mod), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -676,7 +677,7 @@ func TestTheMemberBuildsUnderThePinNotTheHostsGo(t *testing.T) {
 func TestAnApprovedRunThatFailsAfterItsFolderIsMadeReturnsTheError(t *testing.T) {
 	t.Parallel()
 	const prefix = "gragas-approved-run-removed-test-"
-	run, err := newApprovedRun(t.Context(), configtest.Inherited(), t.TempDir(), filepath.Join("..", ".."), runOpts{prefix: prefix})
+	run, err := newApprovedRun(t.Context(), configtest.Inherited(), testenv.TempDir(t), filepath.Join("..", ".."), runOpts{prefix: prefix})
 	if err == nil || run != nil {
 		t.Fatalf("run %v, error %v: the failed build is not returned as an error", run, err)
 	}
@@ -691,7 +692,7 @@ func TestAnApprovedRunThatFailsAfterItsFolderIsMadeReturnsTheError(t *testing.T)
 // says so on stderr and exits 0. The change that brings the bundles to
 // contract 3 deletes the skip and these tests.
 func TestThePresetStepWaitsForContract3WhenOnlyTheYAMLLockIsHeld(t *testing.T) {
-	root := t.TempDir()
+	root := testenv.TempDir(t)
 	if err := os.MkdirAll(filepath.Join(root, "plugins"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -716,7 +717,7 @@ func TestThePresetStepStaysRedWithNoLockAndWithALockJSONThatFails(t *testing.T) 
 		{"a lock.json beside a lock.yaml", "lock.json", "{not json"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			root := t.TempDir()
+			root := testenv.TempDir(t)
 			if err := os.MkdirAll(filepath.Join(root, "plugins"), 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -746,7 +747,7 @@ func TestThePresetStepStaysRedWithNoLockAndWithALockJSONThatFails(t *testing.T) 
 // and nothing is built or approved. Risk: task gen on a developer's machine
 // approves every locked plugin, or CI leaves the step out and stays green.
 func TestThePresetStepRunsOnGitHubAlone(t *testing.T) {
-	root := t.TempDir()
+	root := testenv.TempDir(t)
 	writeRoot(t, root, map[string]string{"plugins/lock.json": "{not json", "tools.yaml": "go: 1\n"})
 	for _, c := range []struct {
 		name    string

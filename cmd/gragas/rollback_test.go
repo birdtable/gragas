@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/apply"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
@@ -100,7 +101,7 @@ func TestACancelledApplyOverHostFsRollsEveryFileBackByteForByte(t *testing.T) {
 	t.Parallel()
 	run := func(t *testing.T, cancelAt int) (apply.Outcome, port.Ports, model.Root, map[string]string, string) {
 		t.Helper()
-		base := t.TempDir()
+		base := testenv.TempDir(t)
 		dir := filepath.Join(base, "root")
 		files := map[string]string{"rules/a.yaml": "status: active\n", "rules/b.yaml": "status: active\n", "history.jsonl": "{\"n\":1}\n"}
 		for p, c := range files {

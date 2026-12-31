@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // accepted walks the accept form over the export in pages/ of dir, whose
@@ -100,13 +101,13 @@ func TestDocsAcceptsTheOmissionsOfARulebook(t *testing.T) {
 		t.Errorf("the line of a rulebook holds no status:\n%s", line)
 	}
 
-	outside := filepath.Join(t.TempDir(), "pages")
+	outside := filepath.Join(testenv.TempDir(t), "pages")
 	ends(t, "docs outside", run(t, dir, env, "docs", "--profile", "markdown", "--out", outside), 1, "leaves out")
 	ends(t, "a yes outside the history", run(t, dir, env, "docs", "--profile", "markdown", "--out", outside, "--accept-omissions", "--apply"), 2, "below the folder that holds the history")
 
 	commitAll(t, dir, env)
 	ends(t, "check after the yes", run(t, dir, env, "check"), 0, "0 gate findings")
-	ends(t, "release after the yes", run(t, dir, env, "release", "--releases", t.TempDir(), "--apply"), 0, "done")
+	ends(t, "release after the yes", run(t, dir, env, "release", "--releases", testenv.TempDir(t), "--apply"), 0, "done")
 	checkSaysTheEditedYes(t, dir, func(args ...string) result { return run(t, dir, env, args...) })
 }
 

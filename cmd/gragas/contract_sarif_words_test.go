@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/exit"
@@ -49,11 +50,11 @@ func TestContractValidateSARIFHidesAListedNameInItsMessages(t *testing.T) {
 // whole of stdout is held to the list too.
 func sarifMessages(t *testing.T, text, names string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	writeIn(t, dir, "doc.json", text)
 	cfg := lockConfig(t)
 	if names != "" {
-		lists := t.TempDir()
+		lists := testenv.TempDir(t)
 		writeIn(t, lists, "names", names)
 		cfg.NamesFile = filepath.Join(lists, "names")
 	}

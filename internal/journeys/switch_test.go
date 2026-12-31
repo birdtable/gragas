@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // towardGlobex is the rule map fixture-parent publishes toward globex: a row
@@ -78,7 +79,7 @@ func leftPin(t *testing.T, dir, source string) {
 // alone, and each of the two has a version of its own.
 func switchableRepo(t *testing.T) string {
 	t.Helper()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	dir := filepath.Join(base, "root")
 	left, globex := leftRelease(t, true), globexRelease(t)
 	releases := map[string]string{

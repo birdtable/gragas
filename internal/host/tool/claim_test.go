@@ -22,7 +22,7 @@ const standinProgram = "./internal/host/tool/testdata/standin/prog"
 // Planted failure: a command the project holds would be shown for approval.
 func TestAClaimsProgramIsNoneOfTheProjects(t *testing.T) {
 	t.Parallel()
-	base, err := filepath.EvalSymlinks(t.TempDir())
+	base, err := filepath.EvalSymlinks(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +73,7 @@ func TestAClaimsProgramIsNoneOfTheProjects(t *testing.T) {
 // is found).
 func TestAClaimsInterpreterIsFollowedThroughItsLinks(t *testing.T) {
 	t.Parallel()
-	base, err := filepath.EvalSymlinks(t.TempDir())
+	base, err := filepath.EvalSymlinks(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}

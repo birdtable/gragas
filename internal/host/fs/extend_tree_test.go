@@ -12,7 +12,7 @@ import (
 // folder beside it that a link may lead to.
 func repoOf(t *testing.T) (repo Repo, dir, outside string) {
 	t.Helper()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	dir, outside = filepath.Join(base, "repo"), filepath.Join(base, "outside")
 	for _, d := range []string{dir, outside} {
 		if err := os.Mkdir(d, 0o700); err != nil {

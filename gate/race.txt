@@ -56,7 +56,6 @@ internal/core/proof
 internal/core/publish
 internal/core/release
 internal/core/wire
-internal/dev/census
 internal/dev/gate
 internal/dev/generate
 internal/dev/generate/pluginwire

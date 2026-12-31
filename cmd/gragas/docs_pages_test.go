@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -16,7 +17,7 @@ import (
 // added to its tables.
 func fixturePages(t *testing.T, name string, more map[string]string) []model.DocsPage {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.CopyFS(dir, os.DirFS(filepath.Join("testdata", "docs-export", "book"))); err != nil {
 		t.Fatal(err)
 	}

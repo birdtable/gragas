@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/exit"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
@@ -44,7 +45,7 @@ func newPlantWorld(t *testing.T) plantWorld {
 	t.Helper()
 	// asked before the plant's release is registered, so the look comes after it
 	configtest.NoOpenFiles(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	w := plantWorld{dir: dir, root: filepath.Join(dir, "root"), state: filepath.Join(dir, "state")}
 	if err := os.Mkdir(w.root, 0o755); err != nil {
 		t.Fatal(err)

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -81,7 +82,7 @@ func scopedBook() []model.StoreFile {
 // understood.
 func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	writeFiles(t, dir, map[string]string{
 		".git/HEAD":             "ref: refs/heads/main\n",
 		".gragas/pin.json":      onePin(`"name":"fixture-base","source":"book"`, `"part:go","kind:cli"`),
@@ -191,7 +192,7 @@ func TestTheRulesForTheRealPathAreGroupedInFull(t *testing.T) {
 		rowsFile("rules", rules...),
 		rowsFile("rule_scopes", held...))
 	const root = "cmd/tool/root.go"
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	writeFiles(t, dir, map[string]string{
 		".git/HEAD":             "ref: refs/heads/main\n",
 		".gragas/pin.json":      onePin(`"name":"fixture-base","source":"book"`, `"part:go","kind:cli"`),
@@ -246,7 +247,7 @@ func TestARulebooksOwnSavedQueryIsHeldToOneSelectThatReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	writeFiles(t, dir, map[string]string{
 		"rulebook.jsonl": `{"only_row":1,"rule_file_dimensions":["part"],"contract":1,"language":"en","kind":"base","name":"b","version":"1.0.0","statement_words":0,"reasoning_words":0,"contribution":"closed","checker_second_reviewer":false,"decision_required":false,"trial_releases":1,"review_days":1,"licence_rules":"MIT"}` + "\n",
 		"saved_queries.jsonl": `{"description":"d","name":"my-count","sql":"SELECT count(*) AS n FROM rules"}` + "\n" +

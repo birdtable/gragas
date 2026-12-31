@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // The two-branch journeys run the built binary over a
@@ -93,7 +94,7 @@ func mergeRev(t *testing.T, dir string, env map[string]string, rev string, ours 
 	if err := gitTry(t, dir, env, "merge", "-q", "--no-ff", "--no-commit", rev); err == nil {
 		return
 	}
-	stages := t.TempDir()
+	stages := testenv.TempDir(t)
 	var paths []string
 	for _, s := range []string{"2", "1", "3"} { // ours, base, theirs: merge-file's order
 		p := filepath.Join(stages, s)

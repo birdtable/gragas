@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestPluginContractPrintsTheNumberInAFolderWithNothingInIt: in an empty
@@ -12,7 +13,7 @@ import (
 // Risk: the print reading anything but the codec's value.
 func TestPluginContractPrintsTheNumberInAFolderWithNothingInIt(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, tc := range []struct {
 		name string
 		args []string

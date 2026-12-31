@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestASecondBaseKeyTakesNoBaseAway: a rulebook.json that states its base and
@@ -36,7 +38,7 @@ func TestASecondBaseKeyTakesNoBaseAway(t *testing.T) {
 				}
 				writeIn(t, r.dir, "rulebook.json", book)
 				r.commit()
-				for _, args := range [][]string{{"check"}, {"validate"}, {"release", "--releases", t.TempDir(), "--apply"}} {
+				for _, args := range [][]string{{"check"}, {"validate"}, {"release", "--releases", testenv.TempDir(t), "--apply"}} {
 					code, said := r.run(args...)
 					held := what == "a skip of a locked rule" && strings.Contains(said, "base.general.1 is locked by the rulebook company")
 					if code == 0 || !held && !strings.Contains(said, `"`+key+`"`) {
@@ -60,7 +62,7 @@ func TestAKeyInBaseInAnotherCaseTakesNoLockAway(t *testing.T) {
 	_, baseDir, baseRun, _ := tablesProject(t)
 	edit(t, baseDir, "rulebook.json", `"my-rules"`, `"company"`)
 	edit(t, baseDir, "rules.jsonl", `"proposed"`, `"active"`)
-	versions := t.TempDir()
+	versions := testenv.TempDir(t)
 	released := map[string]bool{}
 	release := func() string {
 		t.Helper()
@@ -98,7 +100,7 @@ func TestAKeyInBaseInAnotherCaseTakesNoLockAway(t *testing.T) {
 	printOf := func(version string) string {
 		t.Helper()
 		write(named(version, ""), "")
-		_, said := run("release", "--releases", t.TempDir(), "--apply")
+		_, said := run("release", "--releases", testenv.TempDir(t), "--apply")
 		print := regexp.MustCompile(`t2:[0-9a-f]+`).FindString(said)
 		if print == "" {
 			t.Fatalf("the release over %s names no fingerprint:\n%s", version, said)
@@ -109,7 +111,7 @@ func TestAKeyInBaseInAnotherCaseTakesNoLockAway(t *testing.T) {
 	refused := func(what string, want ...string) {
 		t.Helper()
 		commit()
-		for _, args := range [][]string{{"check"}, {"validate"}, {"release", "--releases", t.TempDir(), "--apply"}} {
+		for _, args := range [][]string{{"check"}, {"validate"}, {"release", "--releases", testenv.TempDir(t), "--apply"}} {
 			code, said := run(args...)
 			if code == 0 || !slices.ContainsFunc(want, func(w string) bool { return strings.Contains(said, w) }) {
 				t.Errorf("gragas %v with %s: exit %d, want one of %q\n%s", args, what, code, want, said)

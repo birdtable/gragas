@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/apply"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -418,7 +419,7 @@ func TestASecondInitWithNoApprovalIsNotReady(t *testing.T) {
 // line given as it is made.
 func TestAPlansApprovalHidesAListedName(t *testing.T) {
 	t.Parallel()
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	for list, given := range map[string]bool{"^standin$\n": true, "^approve$\n": false} {
 		for command, bring := range bringers(names, list) {
 			t.Run(command+" under "+strings.TrimSpace(list), func(t *testing.T) {

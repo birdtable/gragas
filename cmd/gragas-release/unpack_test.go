@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-proc/sandbox"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/exit"
 )
 
@@ -94,7 +95,7 @@ func TestEachBinaryIsHeldToTheOneBuilt(t *testing.T) {
 	t.Run("an absolute binary path", func(t *testing.T) {
 		t.Parallel()
 		fx := newFixture(t)
-		abs := filepath.Join(t.TempDir(), "gragas")
+		abs := filepath.Join(testenv.TempDir(t), "gragas")
 		binaries(fx, func(as []artifact) []artifact { as[0].Path = abs; return as })
 		says := fmt.Sprintf("artifacts.json: the binary built for darwin/arm64: the path %q is not a relative path", abs)
 		code, out, errs := runVerify(t, fx, goodChain())
@@ -138,7 +139,7 @@ func TestTheFixtureStartTestMustWriteTheFixture(t *testing.T) {
 // and answers the record it wrote.
 func runRecorded(t *testing.T, fx *fixture, tc *fakeChain) (int, record) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "unpack.json")
+	path := filepath.Join(testenv.TempDir(t), "unpack.json")
 	var out, errs bytes.Buffer
 	code := run(t.Context(), []string{"verify", "-C", fx.repo, "-dist", fx.dist, "-tag", testTag, "-systems", systemsFlag(), "-record", path}, &out, &errs, tc)
 	raw, err := os.ReadFile(path)
@@ -193,7 +194,7 @@ func TestTheRecordSaysWhatTheStepFound(t *testing.T) {
 // nothing outside the folder.
 func TestTheStartTestsEnvironmentIsItsOwnFoldersAlone(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(t.TempDir(), "run")
+	dir := filepath.Join(testenv.TempDir(t), "run")
 	got := startEnv(dir)
 	if want := append(proc.SystemEnv(), proc.HomeEnv(filepath.Join(dir, startHome))...); !slices.Equal(got, want) {
 		t.Fatalf("startEnv = %q, want the system's own and go-proc's home list beneath %s: %q", got, startHome, want)
@@ -239,7 +240,7 @@ func TestTheStartTestsEnvironmentIsItsOwnFoldersAlone(t *testing.T) {
 // start test run in the folder that holds its home again.
 func TestTheStartTestsHomeLiesBesideTheFolderItRunsIn(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(t.TempDir(), "run")
+	dir := filepath.Join(testenv.TempDir(t), "run")
 	work, home := startFolder(dir), filepath.Join(dir, startHome)
 	if !beneath(dir, work) || work == dir {
 		t.Fatalf("startFolder(%s) = %s, not a folder inside it", dir, work)
@@ -271,9 +272,9 @@ func TestTheStartTestsHomeLiesBesideTheFolderItRunsIn(t *testing.T) {
 // block runs a program only by one.
 func TestTheStartCommandRunsTheBinaryBehindTheBlock(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(t.TempDir(), "run")
+	dir := filepath.Join(testenv.TempDir(t), "run")
 	bin := filepath.Join(dir, builtName)
-	self := filepath.Join(t.TempDir(), "gragas-release")
+	self := filepath.Join(testenv.TempDir(t), "gragas-release")
 	for _, c := range []struct {
 		claim string
 		test  startTest
@@ -341,7 +342,7 @@ func TestTheNetworkTextSaysWhatTheBlockCloses(t *testing.T) {
 func TestEachArchiveCarriesTheEnginesBuildOfItsTarget(t *testing.T) {
 	t.Parallel()
 	engine := func(fx *fixture, edit func(dir string)) string {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		for _, s := range testSystems() {
 			write(fx.t, filepath.Join(dir, s.OS+"_"+s.Arch, "gragas"), "binary for "+s.String())
 		}

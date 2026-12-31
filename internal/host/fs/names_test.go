@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/port/contracttest"
 )
@@ -16,7 +17,7 @@ func TestTheAdapterPassesTheNamesSuite(t *testing.T) {
 	t.Parallel()
 	contracttest.Names(t, func(t *testing.T, files, names map[string]string) (port.Tree, string) {
 		t.Helper()
-		dir := filepath.Join(t.TempDir(), "root")
+		dir := filepath.Join(testenv.TempDir(t), "root")
 		write(t, dir, files)
 		for second, first := range names {
 			if err := os.Link(filepath.Join(dir, filepath.FromSlash(first)), filepath.Join(dir, filepath.FromSlash(second))); err != nil {

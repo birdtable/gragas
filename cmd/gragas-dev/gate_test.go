@@ -15,6 +15,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/gate"
 	"github.com/birdtable/gragas/internal/host/clock"
@@ -32,7 +33,7 @@ func gateFiles() []string {
 // own.
 func copyGate(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, f := range gateFiles() {
 		src := filepath.Join("..", "..", f)
 		info, err := os.Stat(src)
@@ -145,7 +146,7 @@ func TestAMalformedRowInEachRegistryFileFailsTheGate(t *testing.T) {
 		{gate.Crash, `"exit": "when the releases cache is written through a journalled path of its own"`, `"exit": "soon"`, "crash/10"},
 		{gate.Crash, `"exit": "when the releases cache is written through a journalled path of its own"`, `"exit": "owner/repo#12"`, "crash/10/exit: 'owner/repo#12' does not match"},
 		{gate.Crash, `"exit": "when the releases cache is written through a journalled path of its own"`, `"exit": "when the journalled path takes it, as #12 says"`, "crash/10/exit: 'when the journalled path takes it, as #12 says' does not match"},
-		{gate.Crash, `"points": 6`, `"points": 6, "outside": "a command run outside the write path"`, "crash/0"},
+		{gate.Crash, `"points": 4`, `"points": 4, "outside": "a command run outside the write path"`, "crash/0"},
 		{gate.Subsets, `"decision": "explorer-iframe-build-entry",`, `"decision": "explorer-iframe-build-entry", "no_embeds": true,`, "subsets/1"},
 		{gate.Subsets, `"decision": "embedded-data-folders",`, `"decision": "A999",`, "docs/reasons holds no file named A999.md"},
 	}

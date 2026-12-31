@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
@@ -65,7 +66,7 @@ func TestValidateOnTheFixtureRulebooksEndsDone(t *testing.T) {
 // rulebookFrom is a folder holding exactly files.
 func rulebookFrom(t *testing.T, files map[string]string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	put(t, dir, files)
 	return dir
 }

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestAnAnchoredLineHidesAListedNameInAQuotedValue: a value with spaces that a
@@ -23,7 +25,7 @@ func TestAnAnchoredLineHidesAListedNameInAQuotedValue(t *testing.T) {
 		"^zorbquux$": "alpha zorbquux beta", "^zorb quux$": "alpha zorb quux beta", "^zorbquux beta$": "alpha zorbquux beta",
 	} {
 		cfg, dir, _, commit := tablesProject(t)
-		cfg.NamesFile = filepath.Join(t.TempDir(), "names")
+		cfg.NamesFile = filepath.Join(testenv.TempDir(t), "names")
 		writeIn(t, filepath.Dir(cfg.NamesFile), "names", line+"\n")
 		commit()
 		doc := func(old, with string) string {

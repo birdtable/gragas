@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/exit"
@@ -22,7 +23,7 @@ import (
 // file of the test's, so no setting of the machine changes what git answers.
 func gitEnv(t *testing.T) []string {
 	t.Helper()
-	global := filepath.Join(t.TempDir(), "gitconfig")
+	global := filepath.Join(testenv.TempDir(t), "gitconfig")
 	if err := os.WriteFile(global, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +76,7 @@ func (b *buildChain) Getenv(key string) string { return b.env[key] }
 func buildRepo(t *testing.T) (string, *buildChain) {
 	t.Helper()
 	env := gitEnv(t)
-	work := t.TempDir()
+	work := testenv.TempDir(t)
 	repoGit(t, env, work, "init", "-q", "-b", "main")
 	gittest.SetConfig(t, work, "gc.auto", "0")
 	gittest.SetConfig(t, work, "maintenance.auto", "false")
@@ -83,11 +84,11 @@ func buildRepo(t *testing.T) (string, *buildChain) {
 	for _, f := range carried() {
 		write(t, filepath.Join(work, filepath.FromSlash(f)), carriedText(f))
 	}
-	program := filepath.Join(t.TempDir(), "goreleaser")
+	program := filepath.Join(testenv.TempDir(t), "goreleaser")
 	write(t, program, "the pinned goreleaser\n")
 	write(t, filepath.Join(work, toolsName), pinsOf(goreleaserID, "linux/amd64", "the pinned goreleaser\n")+
 		strings.TrimPrefix(pinsOf(sbomToolID, "linux/amd64", "the pinned cyclonedx-gomod\n"), "tools:\n"))
-	sbom := filepath.Join(t.TempDir(), "cyclonedx-gomod")
+	sbom := filepath.Join(testenv.TempDir(t), "cyclonedx-gomod")
 	write(t, sbom, "the pinned cyclonedx-gomod\n")
 	repoGit(t, env, work, "add", ".")
 	repoGit(t, env, work, "commit", "-q", "-m", "base")
@@ -115,7 +116,7 @@ func TestTheBuildPublishesFromTwoClonesOfHead(t *testing.T) {
 	tc.env = map[string]string{"GITHUB_TOKEN": "a token"}
 	out := filepath.Join(work, ".tools", "release")
 	write(t, filepath.Join(out, "stale"), "from the last build\n")
-	notes := t.TempDir()
+	notes := testenv.TempDir(t)
 	write(t, filepath.Join(notes, testTag+".md"), "the notes\n")
 
 	code, said := runBuild(t, tc, "-C", work, "-out", out, "-goreleaser", tc.program,
@@ -166,7 +167,7 @@ func gitOut(t *testing.T, tc *buildChain, dir string, args ...string) string {
 func TestTheBuildSnapshotsBothClones(t *testing.T) {
 	t.Parallel()
 	work, tc := buildRepo(t)
-	out := filepath.Join(t.TempDir(), "release")
+	out := filepath.Join(testenv.TempDir(t), "release")
 	code, said := runBuild(t, tc, "-C", work, "-out", out, "-goreleaser", tc.program)
 	if code != exit.Done {
 		t.Errorf("exit %d, want done; said:\n%s", code, said)
@@ -189,9 +190,9 @@ func TestTheBuildSnapshotsBothClones(t *testing.T) {
 func TestTheBuildRefusesBeforeItEmptiesAnything(t *testing.T) {
 	t.Parallel()
 	work, tc := buildRepo(t)
-	out := filepath.Join(t.TempDir(), "release")
+	out := filepath.Join(testenv.TempDir(t), "release")
 	write(t, filepath.Join(out, "stale"), "kept\n")
-	notes := t.TempDir()
+	notes := testenv.TempDir(t)
 	write(t, filepath.Join(notes, testTag+".md"), "the notes\n")
 	base := []string{"-C", work, "-goreleaser", tc.program}
 	for claim, c := range map[string]struct {
@@ -248,7 +249,7 @@ func TestTheBuildsFlags(t *testing.T) {
 // environment of nil, which os/exec reads as all of it.
 func TestTheRealReleaseRefusesARelativeProgramAndNoEnvironment(t *testing.T) {
 	t.Parallel()
-	r := goreleaserRun{dir: t.TempDir(), program: "goreleaser", stdout: io.Discard, stderr: io.Discard}
+	r := goreleaserRun{dir: testenv.TempDir(t), program: "goreleaser", stdout: io.Discard, stderr: io.Discard}
 	if err := newToolchain(func(string) string { return "" }, []string{}).Release(t.Context(), r); err == nil || !strings.Contains(err.Error(), "not an absolute path") {
 		t.Errorf("a relative goreleaser: %v, want refused", err)
 	}
@@ -272,11 +273,11 @@ func TestABuildStartsNoGoreleaserButThePinnedOne(t *testing.T) {
 	t.Parallel()
 	work, tc := buildRepo(t)
 	tc.env = map[string]string{"GITHUB_TOKEN": "a token"}
-	out := filepath.Join(t.TempDir(), "release")
+	out := filepath.Join(testenv.TempDir(t), "release")
 	write(t, filepath.Join(out, "stale"), "kept\n")
-	notes := t.TempDir()
+	notes := testenv.TempDir(t)
 	write(t, filepath.Join(notes, testTag+".md"), "the notes\n")
-	planted := filepath.Join(t.TempDir(), "goreleaser")
+	planted := filepath.Join(testenv.TempDir(t), "goreleaser")
 	write(t, planted, "FAKE GORELEASER\n")
 	publish := []string{"-publish", "-tag", testTag, "-notes", notes}
 	for claim, c := range map[string]struct {
@@ -287,7 +288,7 @@ func TestABuildStartsNoGoreleaserButThePinnedOne(t *testing.T) {
 		"another program":              {planted, nil, "is not the pinned goreleaser"},
 		"another program at a publish": {planted, publish, "is not the pinned goreleaser"},
 		"a relative path":              {"goreleaser", nil, "is not an absolute path"},
-		"no program there":             {filepath.Join(t.TempDir(), "goreleaser"), publish, "goreleaser "},
+		"no program there":             {filepath.Join(testenv.TempDir(t), "goreleaser"), publish, "goreleaser "},
 	} {
 		args := append([]string{"-C", work, "-out", out, "-goreleaser", c.program}, c.args...)
 		code, said := runBuild(t, tc, args...)
@@ -296,7 +297,7 @@ func TestABuildStartsNoGoreleaserButThePinnedOne(t *testing.T) {
 		}
 	}
 	// cyclonedx-gomod is held the same way, before anything is touched
-	other := filepath.Join(t.TempDir(), "cyclonedx-gomod")
+	other := filepath.Join(testenv.TempDir(t), "cyclonedx-gomod")
 	write(t, other, "FAKE CYCLONEDX\n")
 	if code, said := runBuild(t, tc, "-C", work, "-out", out, "-goreleaser", tc.program, "-sbom-tool", other); code != exit.Failed || !strings.Contains(said, "is not the pinned cyclonedx-gomod") {
 		t.Errorf("another SBOM tool: exit %d, said %q; want failed", code, said)
@@ -351,7 +352,7 @@ func TestThePinIsTheHostsSumOfOneReleaseRow(t *testing.T) {
 // Planted failure: the folder of clones, which must be gone afterwards.
 func TestRemoveFolder(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(t.TempDir(), "clones")
+	dir := filepath.Join(testenv.TempDir(t), "clones")
 	if err := os.MkdirAll(filepath.Join(dir, "a"), 0o750); err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/config"
@@ -22,7 +23,7 @@ func TestConfigFileIsReadFromTheLineBeforeTheRest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := t.TempDir()
+	root := testenv.TempDir(t)
 	a := filepath.Join(root, "a", "s.yaml")
 	b := filepath.Join(root, "b", "s.yaml")
 	tests := []struct {
@@ -64,7 +65,7 @@ func TestConfigFileIsReadFromTheLineBeforeTheRest(t *testing.T) {
 // the run that main read it for does not refuse it as unknown.
 func TestTheTreeTakesConfigAsAFlag(t *testing.T) {
 	t.Parallel()
-	p, _ := process(t, world(t), "version", "--config", filepath.Join(t.TempDir(), "s.yaml"))
+	p, _ := process(t, world(t), "version", "--config", filepath.Join(testenv.TempDir(t), "s.yaml"))
 	if code, said := executeSaid(t.Context(), t, p); code != 0 {
 		t.Errorf("exit %d, said:\n%s", code, said)
 	}
@@ -81,7 +82,7 @@ func TestTheTreeTakesConfigAsAFlag(t *testing.T) {
 // flag, so the help of a run is drawn by the defaults whatever the file says.
 func TestHelpTakesTheLookFromTheFileConfigNames(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	never, always := filepath.Join(dir, "never.yaml"), filepath.Join(dir, "always.yaml")
 	files := map[string]string{never: `{"version": 1, "colour": "never"}`, always: `{"version": 1, "colour": "always"}`}
 	read := func(p string, _ []string) ([]byte, error) {
@@ -136,7 +137,7 @@ func TestHelpTakesTheLookFromTheFileConfigNames(t *testing.T) {
 func TestEveryCommandsHelpNamesTheConfigFile(t *testing.T) {
 	t.Parallel()
 	const flag = "config"
-	file := filepath.Join(t.TempDir(), "s.yaml")
+	file := filepath.Join(testenv.TempDir(t), "s.yaml")
 	type row struct {
 		path []string
 		own  bool // the command has a --config of its own

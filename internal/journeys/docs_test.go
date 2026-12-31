@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
@@ -97,7 +98,7 @@ func TestDocsWritesTheExportAndRefusesWhatIsNotItsOwn(t *testing.T) {
 	export(0, "sidebar.json", to...)
 
 	// outside the working folder, the export is a root of its own
-	out := t.TempDir()
+	out := testenv.TempDir(t)
 	export(0, "0 rules exported", "--profile", "docusaurus", "--out", out)
 }
 
@@ -234,7 +235,7 @@ func releasedBookAt(t *testing.T) (dir string, env map[string]string, releases s
 	gittest.SetConfig(t, book, "gc.auto", "0")
 	gittest.SetConfig(t, book, "maintenance.auto", "false")
 	commitAll(t, book, env)
-	out := t.TempDir()
+	out := testenv.TempDir(t)
 	ends(t, "release", run(t, book, env, "release", "--releases", out, "--apply"), 0, "done")
 	written, err := os.ReadDir(out)
 	if err != nil || len(written) != 1 {
@@ -246,7 +247,7 @@ func releasedBookAt(t *testing.T) (dir string, env map[string]string, releases s
 		t.Fatal(err)
 	}
 	ends(t, "release tag", run(t, book, env, "release", "tag", folder, "--apply"), 0, "done")
-	bare := filepath.ToSlash(filepath.Join(t.TempDir(), "book.git"))
+	bare := filepath.ToSlash(filepath.Join(testenv.TempDir(t), "book.git"))
 	gitIn(t, book, env, "clone", "-q", "--bare", book, bare)
 	gittest.SetConfig(t, bare, "gc.auto", "0")
 	gittest.SetConfig(t, bare, "maintenance.auto", "false")
@@ -255,7 +256,7 @@ func releasedBookAt(t *testing.T) (dir string, env map[string]string, releases s
 	dir = newFolder(t)
 	ends(t, "init from the release", run(t, dir, env, "init", "--kind", "project", "--rulebook", made.Name,
 		"--from", bare, "--version", made.Version, "--tags", "part:go", "--apply"), 0, "done")
-	releases = t.TempDir()
+	releases = testenv.TempDir(t)
 	if err := os.CopyFS(filepath.Join(releases, made.Version), os.DirFS(folder)); err != nil {
 		t.Fatal(err)
 	}

@@ -48,7 +48,6 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev boards check --node path [-C root]
        gragas-dev licences list file | ignore file
        gragas-dev gate check [-C dir]
-       gragas-dev census [-C dir]
        gragas-dev preset-plugins [-gragas path] [-C root] [-call-limit duration] [-write]
        gragas-dev run-gragas [-call-limit duration] -- gragas args
        gragas-dev self-check [-C root]
@@ -249,8 +248,6 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runOpen(m, args[1:], stdout, stderr)
 		case "gate":
 			return runGate(ctx, m, args[1:], stdout, stderr)
-		case "census":
-			return runCensus(ctx, m.environ, args[1:], stdout, stderr)
 		case "pin-place":
 			return runPinPlace(ctx, m.environ, args[1:], stdout, stderr)
 		case "pin-check":

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // reviewTime is the time of day a line of the history holds, after its masked
@@ -27,7 +28,7 @@ func reviewShown(args []string, r result, dir string) string {
 // does not name.
 func TestAReviewOfACheckersBuiltFilesIsPlannedThenRecordedAsOneLine(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	book := filepath.Join(dir, "book")
 	put(t, book, withOwnerCheckers(releasable(t)))
 	committedBook(t, book)

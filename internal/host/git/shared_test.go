@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/go-files/confine"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -29,7 +30,7 @@ func TestASharedFolderAnotherRunFilledFirstIsAskedForOnceMore(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			there := configtest.Root(t, t.TempDir())
+			there := configtest.Root(t, testenv.TempDir(t))
 			calls := 0
 			got, err := mkdirShared(there, "filled", func(*os.Root, string) (*os.Root, error) {
 				answer := c.answers[calls]

@@ -33,7 +33,7 @@ func git() Subject {
 // missing name answered as *Unsafe or as *Failed; the relative path walked.
 func TestWhatTheWalkCannotFindIsTheReadsOwnErrorNeverUnsafe(t *testing.T) {
 	t.Parallel()
-	gone := filepath.Join(t.TempDir(), "git")
+	gone := filepath.Join(testenv.TempDir(t), "git")
 	_, err := Walk(git(), gone, Who{})
 	var u *Unsafe
 	var f *Failed

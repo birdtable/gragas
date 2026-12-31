@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
 	"github.com/birdtable/gragas/internal/config"
@@ -73,7 +74,7 @@ func agentsOverSSH(t *testing.T, cfg config.Config, env string) []string {
 // environment names none. Planted failure: SSH left out of gitFor (the source
 // is not ready, with programs.ssh set). serial: it sets the home main reads.
 func TestAFetchRunsTheSSHTheSettingsName(t *testing.T) {
-	home := t.TempDir()
+	home := testenv.TempDir(t)
 	cfg, env := sshConfig(t, home, "")
 	t.Setenv(config.HomeVar, home)
 	if got := agentsOverSSH(t, cfg, env); len(got) != 0 {
@@ -85,7 +86,7 @@ func TestAFetchRunsTheSSHTheSettingsName(t *testing.T) {
 // environment names, and the ssh of a fetch can ask it. Planted failure: Agent
 // left out of gitFor. serial: it sets the home main reads.
 func TestAFetchHandsSSHTheAccountsAgent(t *testing.T) {
-	home := t.TempDir()
+	home := testenv.TempDir(t)
 	agent := filepath.Join(home, "agent.sock")
 	cfg, env := sshConfig(t, home, agent)
 	t.Setenv(config.HomeVar, home)
@@ -99,7 +100,7 @@ func TestAFetchHandsSSHTheAccountsAgent(t *testing.T) {
 // with none. Planted failure: the value handed on as it is (the adapter
 // refuses it, and with it every fetch). serial: it sets the home main reads.
 func TestAnAgentThatIsNoCleanPathIsHandedOnAsNone(t *testing.T) {
-	home := t.TempDir()
+	home := testenv.TempDir(t)
 	cfg, env := sshConfig(t, home, "")
 	t.Setenv(config.HomeVar, home)
 	for _, agent := range []string{"agent.sock", home + "/../agent.sock", filepath.Join(home, "agent.sock") + "\x1b[0m"} {
@@ -117,7 +118,7 @@ func TestAnAgentThatIsNoCleanPathIsHandedOnAsNone(t *testing.T) {
 // runs).
 func TestTheCredentialHelperIsNotHandedOn(t *testing.T) {
 	t.Parallel()
-	home := t.TempDir()
+	home := testenv.TempDir(t)
 	cfg := programsConfig(t, home, "")
 	cfg.Settings.Programs.Credential = filepath.Join(home, "helper")
 	g, err := gitFor(cfg, newTree(t), nil, "run-1")

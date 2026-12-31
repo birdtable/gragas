@@ -4,12 +4,14 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // On Windows the build's folder holds a copy, not a second name of the testkit's own file.
 func TestAPlacedProgramIsAFileOfItsOwnWhereNoLinkIsAsked(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	src, dst := filepath.Join(dir, "built"), filepath.Join(dir, "placed")
 	if err := os.WriteFile(src, []byte("program"), 0o600); err != nil {
 		t.Fatal(err)

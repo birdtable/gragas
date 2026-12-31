@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # The tag's build, in four parts, each one of release.yml's commands to birdtable/ci's go-release:
-#   engine    one target's binary, built with cgo on a runner of that system (go-release's engine job,
-#             once for the build and once for the rebuild, on TARGET, <os>_<arch>): DuckDB needs cgo and
-#             cgo has no cross build, so build and rebuild only join the four binaries into the archives
-#             (engine-copy.sh). The flags that make two builds of one commit the same bytes are set here.
-#             The explorer's copy the binary embeds is built here first, and a binary that does not say
-#             it holds a marked one is refused.
+#   engine    one target's binary, built with cgo (go-release's engine job, on TARGET, <os>_<arch>): DuckDB
+#             needs cgo, so build and rebuild only join the four binaries into the archives
+#             (engine-copy.sh). Each is built on a runner of its own system, but windows_amd64, which is
+#             built on a linux_amd64 one with go-release's MinGW. The flags that make two builds of one
+#             commit the same bytes are set here. The explorer's copy the binary embeds is built here first.
+#             A binary built on its own system is started, and one that does not say it holds a marked copy
+#             is refused; the Windows one, which Linux cannot start, is read for the copy's manifest.
 #   prebuild  goreleaser, held to its pin; the modules of every system, the one step of the archives' build
 #             with the network open, each zip held to go.sum and the unpacked folders to it after (the Taskfile's
 #             release-fetch); and the sources held to be plain files, since goreleaser follows a
@@ -56,7 +57,15 @@ case "${1:-}" in
   engine)
     : "${TARGET:?TARGET names no target}"
     here="$(go env GOOS)_$(go env GOARCH)"
-    [ "$TARGET" = "$here" ] || { echo "release-build.sh: $TAG: the engine of $TARGET runs on a runner of $TARGET, not $here"; exit 1; }
+    # here is the runner's system, and says what is built to run on the way; TARGET says what is built to ship.
+    # One pair may differ: go-release gives a windows_amd64 row on Linux MinGW's compilers and the flags for them.
+    build_env=(env)
+    if [ "$TARGET" != "$here" ]; then
+      [ "$TARGET $here" = "windows_amd64 linux_amd64" ] || { echo "release-build.sh: $TAG: the engine of $TARGET runs on a runner of $TARGET, not $here"; exit 1; }
+      : "${CC_FOR_TARGET:?names no C compiler for windows_amd64}" "${CXX_FOR_TARGET:?names no C++ compiler for windows_amd64}"
+      # Set on the one go build, never exported: Linux's linker refuses a flag that is for Windows alone.
+      build_env+=(GOOS=windows GOARCH=amd64 "CC=$CC_FOR_TARGET" "CXX=$CXX_FOR_TARGET" "CGO_LDFLAGS=${CGO_LDFLAGS_FOR_TARGET?is not set}")
+    fi
     root=$(pwd)
     case "$here" in
       windows_*) root=$(pwd -W 2>/dev/null || pwd) ;;
@@ -99,28 +108,36 @@ case "${1:-}" in
     # none (Go 1.27.5, cmd/link: main.go:302 and macho_update_uuid.go). So on darwin -B gives one, the same in
     # both builds and another for each release, and Go signs the binary after it.
     uuid=""
-    case "$here" in
+    case "$TARGET" in
       linux_*) ext="-Wl,--build-id=none"; ldd --version | sed -n 1p ;; # sed reads it all: head leaves early, and pipefail reds ldd's SIGPIPE
       darwin_*)
         ext=""
         id=$(printf '%s' "$TAG $(git rev-parse HEAD) $here" | shasum -a 256)
         uuid="-B 0x${id:0:32}"
         ;;
-      windows_*) ext="-Wl,--no-insert-timestamp" ;;
+      # -static: go-release is red on a MinGW DLL that is not beside the program.
+      windows_*) ext="-static -Wl,--no-insert-timestamp" ;;
     esac
-    out=".tools/engine/$here/gragas$(go env GOEXE)"
-    go build -trimpath -buildvcs=false \
+    out=".tools/engine/$TARGET/gragas"
+    case "$TARGET" in windows_*) out+=".exe" ;; esac
+    "${build_env[@]}" go build -trimpath -buildvcs=false \
       -ldflags "-buildid= $uuid -X main.version=$TAG -X main.commit=$(git rev-parse --short=7 HEAD) -extldflags '$ext'" \
       -o "$out" ./cmd/gragas
-    # Started once, on its own system: a binary the system will not load is red here, on a dry run as on
-    # a tag, before anything is archived or published.
-    "$out" version
-    # The placeholder page is in every binary, so what the program says of itself is what is held.
-    said=$("$out" version --json)
-    case "$said" in
-      *'"explorer": "marked"'*) ;;
-      *) echo "release-build.sh: $TAG: the binary of $here does not say it holds a marked explorer: $said"; exit 1 ;;
-    esac
+    if [ "$TARGET" = "$here" ]; then
+      # Started once, on its own system: a binary the system will not load is red here, on a dry run as on
+      # a tag, before anything is archived or published.
+      "$out" version
+      # The placeholder page is in every binary, so what the program says of itself is what is held.
+      said=$("$out" version --json)
+      case "$said" in
+        *'"explorer": "marked"'*) ;;
+        *) echo "release-build.sh: $TAG: the binary of $here does not say it holds a marked explorer: $said"; exit 1 ;;
+      esac
+    else
+      # Not started here: go-release's dry run starts it on Windows, and a tag does not. go build embeds the
+      # manifest byte for byte, so its line with the tag is looked for in the file.
+      LC_ALL=C grep -qaxF "  \"version\": \"$TAG\"," "$out" || { echo "release-build.sh: $TAG: the binary of $TARGET does not hold the manifest of the explorer's copy of $TAG"; exit 1; }
+    fi
     ;;
   prebuild)
     go tool -modfile=tools/go.mod hatch tools fetch --pins tools.yaml --bin .tools/bin --platform "$(go env GOOS)/$(go env GOARCH)" goreleaser
