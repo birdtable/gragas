@@ -92,8 +92,8 @@ type Cache struct {
 	// The caller sets it.
 	Threshold func(ctx context.Context, files []model.StoreFile) int
 	// QueryTime is the time each query and the opening of a file may take, in
-	// place of maxTime. The wiring leaves it zero, which is maxTime: it is for
-	// a test of the program that is not about time.
+	// place of maxTime and maxOpenTime. The wiring leaves it zero, which is
+	// those two: it is for a test of the program that is not about time.
 	QueryTime time.Duration
 	// Lock is taken on the version's folder, waiting for another process
 	// that builds there, so two never build at once. The wiring backs it
@@ -131,7 +131,7 @@ type Cache struct {
 func WithCache(files map[string]string, c *Cache, fill ...string) port.Store {
 	l := limits()
 	if c.QueryTime > 0 {
-		l.Timeout = c.QueryTime
+		l.Timeout, l.OpenTimeout = c.QueryTime, c.QueryTime
 	}
 	return adapter{files: maps.Clone(files), mounts: slices.Clone(c.Mounts), fill: slices.Clone(fill), limits: l, cache: c}
 }
@@ -167,7 +167,7 @@ func (c *Cache) load(ctx context.Context, key string, l query.Limits, fresh load
 	if ended := ctx.Err(); ended != nil {
 		return nil, errors.Join(fmt.Errorf("store: load: %w", ended), err)
 	}
-	if errors.Is(err, port.ErrNotReady) { // the copy is not at fault, and no other would open
+	if notTheCopys(err) {
 		return nil, err
 	}
 	if !errors.Is(err, errNoCopy) {
@@ -208,8 +208,20 @@ func (c *Cache) openOr(ctx context.Context, folder, name string, l query.Limits,
 	if ended := ctx.Err(); ended != nil {
 		return nil, errors.Join(fmt.Errorf("store: load: %w", ended), err)
 	}
+	if notTheCopys(err) {
+		return nil, err
+	}
 	c.report("a speed copy is passed over", err)
 	return fresh(ctx, nil)
+}
+
+// notTheCopys is whether err, which opening a copy answered, is not the copy's
+// fault: this machine is not set up to open a store, or an opening outlived its
+// time. A file built afresh would meet the same, and a second opening would
+// only cost the time again.
+func notTheCopys(err error) bool {
+	var late *tooLate
+	return errors.Is(err, port.ErrNotReady) || errors.As(err, &late)
 }
 
 func (c *Cache) report(what string, err error) {
@@ -322,7 +334,7 @@ func (c *Cache) open(ctx context.Context, folder, name string, l query.Limits) (
 	}
 	run, err := query.Open(ctx, filepath.Join(dir, privateName), l)
 	if err != nil {
-		return want, nil, fmt.Errorf("store: load: the speed copy: %w", err)
+		return want, nil, fmt.Errorf("store: load: the speed copy: %w", opening(ctx, err, l.OpenTimeout))
 	}
 	return want, &rulebook{run: run, limit: l.Timeout, dir: dir, remove: remove}, nil
 }
