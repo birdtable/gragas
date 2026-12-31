@@ -79,7 +79,7 @@ func skipRepo(t *testing.T) string {
 	put("tools.yaml", "tools: []\n")
 	put("gate/oscode-words.txt", "# rows\n")
 	put("gate/oscode-rows.txt", "# rows\n")
-	put("scripts/a.sh", "#!/bin/sh\n")
+	put("scripts/a.sh", "set -eu\n")
 	put(".golangci.yml", "version: \"2\"\n")
 	put("lint/project.yml", "linters: {}\n")
 	put("layers.yaml", "layers: []\n")
