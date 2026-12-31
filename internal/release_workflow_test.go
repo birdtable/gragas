@@ -608,7 +608,7 @@ func testNightlyDryRun(t *testing.T, plant func(text, from, to string) string) {
 // runs no test, and test.yml runs on no tag, so go-release's verdict is the one verdict on a tag. Its
 // job release calls go-release at main with the nightly's vuln job of
 // long-runs.yml, release-build.sh's build, and install-leg.sh on Linux alone, the macOS and Windows engines
-// built once. It asks the nightly, at the tag's commit, for the try in empty projects and every part of
+// built once. It asks the newest full night for the try in empty projects and every part of
 // gate/ci-release.sh, each on Linux; and long-runs.yml's dry run builds every row twice and installs on macOS.
 // Its token reads contents, and release's is releaseRights'; it reads no
 // secret. Its other job, npm, waits for release and calls npm-release at main with the two parts of

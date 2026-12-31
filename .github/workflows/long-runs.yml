@@ -14,10 +14,10 @@
 # The run's title names the commit its jobs read. release.yml's go-release reads the run's job
 # "nightly / deps" at the run's head commit for a tag (birdtable/ci docs/go-release.md, nightly-vuln), and the jobs
 # "nightly / extra-check ci-try-empty ubuntu-latest" and each "nightly / extra-check ci-release-<part> ubuntu-latest"
-# of the newest completed run at the tag's commit (nightly-jobs).
-# So before a tag, one dispatch with scan off on the commit to be tagged, and wait for its end. A dispatch with scan on
-# runs go-nightly's deps and vulnerability legs and no unit job or extra check, and release-dry-run is skipped: as the
-# newest run at that commit, it makes the release red.
+# of the newest full night on main, two days old at most and in the tag's history, or of a run at the tag's own
+# commit (nightly-jobs, "night": "newest"). So a tag needs no dispatch of its own, and a cancelled full night on main
+# holds every tag until a newer one is green: nobody cancels one. A dispatch with scan on runs go-nightly's deps and
+# vulnerability legs and no unit job or extra check, and release-dry-run is skipped: nightly-jobs passes it over.
 name: long-runs
 
 run-name: long runs at ${{ github.sha }}
