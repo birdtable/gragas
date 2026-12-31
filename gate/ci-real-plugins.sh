@@ -13,15 +13,22 @@ if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-ho
   exit 1
 fi
 
-plugins=d8b5aa94c92b822febe6b4a1d8e83db219f884e4
+plugins=2e7c53b89d4b5688cd29565d45ad62d1dca02093
+# gragas-plugins' main before them: a case that compares the two says both
+before=c779d70fe27246cbb008b8041b6d7be997aa617f
 
 dir=.gragas/real-plugins
-rm -rf "$dir"
-trap 'rm -rf "$dir"' EXIT
+rm -rf "$dir" "$dir-main"
+trap 'rm -rf "$dir" "$dir-main"' EXIT
 GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --quiet --no-checkout https://github.com/birdtable/gragas-plugins.git "$dir"
 git -C "$dir" checkout --quiet --detach "$plugins"
 got=$(git -C "$dir" rev-parse HEAD)
 [ "$got" = "$plugins" ] || { echo "gate/ci-real-plugins.sh: the plugins are at $got, not $plugins" >&2; exit 1; }
+
+git clone --quiet --no-checkout "$dir" "$dir-main"
+git -C "$dir-main" checkout --quiet --detach "$before"
+got=$(git -C "$dir-main" rev-parse HEAD)
+[ "$got" = "$before" ] || { echo "gate/ci-real-plugins.sh: main's plugins are at $got, not $before" >&2; exit 1; }
 
 # -v, so that the log holds what each case printed. A run in which no case ran is red.
 log=$(mktemp "${RUNNER_TEMP:?}/real-plugins.XXXXXX")
@@ -29,6 +36,6 @@ code=0
 go test -count=1 -v -timeout 7m -run '^TestRealPlugins' ./internal/journeys ./internal/host/plugin > "$log" 2>&1 || code=$?
 cat "$log"
 [ "$code" -eq 0 ] || exit "$code"
-for name in TestRealPluginsAreApproved TestRealPluginsGolangciLintBuildsASecondFile TestRealPluginsTscReadsABaseInAPackageBeside TestRealPluginsGolangciLintOldFindingsAreRecorded TestRealPluginsInAFolderBookReleases TestRealPluginsInAFolderSayWhatTheyPrint; do
+for name in TestRealPluginsAreApproved TestRealPluginsGolangciLintBuildsASecondFile TestRealPluginsTscReadsABaseInAPackageBeside TestRealPluginsGolangciLintOldFindingsAreRecorded TestRealPluginsInAFolderBookReleases TestRealPluginsInAFolderSayWhatTheyPrint TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead; do
   grep -q -e "--- PASS: $name " "$log" || { echo "gate/ci-real-plugins.sh: $name was not reported as passed" >&2; exit 1; }
 done
