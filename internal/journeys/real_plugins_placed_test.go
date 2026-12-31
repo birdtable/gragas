@@ -47,8 +47,8 @@ func placedBook() map[string]string {
 `,
 		"sources.jsonl": `{"kind":"guide","locator":"url:https://go.dev/doc/effective_go","source_id":"effective-go","title":"Effective Go","verified":"2026-11-01"}` + "\n",
 		"tools.jsonl":   tool("ast-grep") + tool("golangci-lint") + tool("markdownlint-cli2") + tool("tsc"),
-		// the one preset input a manifest of the four names
-		"presets/golangci-lint/settings.yml": "version: \"2\"\nlinters:\n  default: standard\n  enable:\n    # generated:linters:begin\n    # generated:linters:end\n",
+		// the one preset input a manifest of the four names; {} is no settings, as what a binding says is not set there
+		"presets/golangci-lint/settings.yml": "{}\n",
 		"lang/go/rules/errors.jsonl": rule("1", "**/*.go", "golangci-lint", "errcheck", "", "") +
 			rule("2", "**/*.ts", "tsc", "strict", `,"value":true`, "") +
 			rule("3", "**/*.ts", "ast-grep", "no-console", `,"value":{"pattern":"console.log($A)"}`, `,"options":{"language":"typescript","message":"console.log is left in"}`) +

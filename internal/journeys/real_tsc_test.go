@@ -22,6 +22,8 @@ func TestRealPluginsTscReadsABaseInAPackageBeside(t *testing.T) {
 		t.Helper()
 		ends(t, "waive", run(t, dir, env, "waive", "base.errors.1", "--path", ".", "--reason", "the base is moving",
 			"--waiver-owner", "team-a", "--expiry", "2099-12-31", "--apply"), 0, "done")
+		// the placed files are out of date against the waiver until they are built again
+		ends(t, "preset with the waiver", run(t, dir, env, "preset", "--apply"), 0, "done")
 		commitAll(t, dir, env)
 		ends(t, "check with the waiver", run(t, dir, env, "check"), 0, "done")
 	})
