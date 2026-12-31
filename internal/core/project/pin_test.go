@@ -33,7 +33,7 @@ const (
 )
 
 // mayList is the members a pin may hold beside those every pin holds.
-const mayList = "skip, level and not_our_renderings"
+const mayList = "skip, level, change, not_our_renderings, own and name"
 
 // cleanBase is a pin of a folder with nothing wrong: each row below edits one
 // member of it.

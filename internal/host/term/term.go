@@ -41,6 +41,10 @@ type Options struct {
 	// Columns is the width of the terminal Out is, in columns, 0 when Out is
 	// not a terminal.
 	Columns int
+	// Piped says Out is not a terminal where Columns is not 0 all the same: a
+	// pipe with forced colour is drawn to a width, and breaks no line a person
+	// types or copies.
+	Piped bool
 	// PipeColumns is the width COLUMNS gives, which a look off a terminal is
 	// drawn to; 0 is none, and nothing is wrapped.
 	PipeColumns int
@@ -261,7 +265,11 @@ func (t *Terminal) Look() Look {
 	if width == 0 {
 		width = min(max(t.opt.PipeColumns, 0), maxLine)
 	}
-	return Look{Width: width, Terminal: t.Width(), Rich: t.Colors() > 0 && !t.opt.Accessible, Accessible: t.opt.Accessible}
+	terminal := t.Width()
+	if t.opt.Piped {
+		terminal = 0
+	}
+	return Look{Width: width, Terminal: terminal, Rich: t.Colors() > 0 && !t.opt.Accessible, Accessible: t.opt.Accessible}
 }
 
 // Draw writes text a Look drew, as it is: the escape sequences in it are the

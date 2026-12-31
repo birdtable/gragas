@@ -16,14 +16,26 @@ import (
 const (
 	ExplainFolder = "explain"
 	ConfigFolder  = "config"
+	// AnswersFolder holds the plugins' answers a check keeps, one file each.
+	AnswersFolder = "answers"
 )
 
 // CachePath is the file of the folder (ExplainFolder or ConfigFolder) kept
 // for the root whose digest is rootDigest, slash-separated and relative to
 // the cache folder. Any other folder, or a digest that is not 64 lower-case
-// hex digits, makes "", no path, so a name from outside writes nowhere.
+// hex digits, makes "", no path, so a name from outside writes nowhere. A file
+// of AnswersFolder is named by two such digests with a hyphen between, the
+// root's and the answer's key.
 func CachePath(folder, rootDigest string) string {
-	if folder != ExplainFolder && folder != ConfigFolder || !isHexDigest(rootDigest) {
+	named := false
+	switch folder {
+	case ExplainFolder, ConfigFolder:
+		named = isHexDigest(rootDigest)
+	case AnswersFolder:
+		root, key, _ := strings.Cut(rootDigest, "-")
+		named = isHexDigest(root) && isHexDigest(key)
+	}
+	if !named {
 		return ""
 	}
 	return path.Join(folder, rootDigest)

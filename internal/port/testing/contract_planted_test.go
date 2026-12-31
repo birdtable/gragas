@@ -128,7 +128,7 @@ var quietMu sync.Mutex
 // failure to make the file fails t.
 func runQuietly(t *testing.T, run func() bool) (bool, func() string) {
 	t.Helper()
-	out, err := os.CreateTemp(t.TempDir(), "report")
+	out, err := os.Create(filepath.Join(t.TempDir(), "report"))
 	if err != nil {
 		t.Fatal(err)
 	}

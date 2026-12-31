@@ -27,7 +27,7 @@ func Row() kit.Command {
 			{Line: "gragas switch <name> <v> ... --apply --confirm <name>", Does: "move the project"},
 		},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
-		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/baselines.json", ".gragas/baseline.jsonl", ".gragas/presets/<tool>/ files", "the files the release ships for your agents", "this machine's state file, .gragas/state.json", ".gragas/.gitignore and .gragas/.gitattributes where one is missing", ".gragas/history.jsonl"},
+		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/baseline.jsonl", ".gragas/presets/<tool>/ files", "the files the release ships for your agents", "this machine's state file, .gragas/state.json", ".gragas/.gitignore and .gragas/.gitattributes where one is missing", ".gragas/history.jsonl"},
 		JSONKind: "plan",
 	}
 }

@@ -90,7 +90,7 @@ func Status(in StatusInput) model.ProjectStatus {
 		Groups:        applying(in.Book, in.Held, in.scopes()),
 		Tools:         toolRows(in),
 		RulesNotTaken: notTaken(in.Book, in.scopes()),
-		RulesAtLevel:  atLevel(in.Book, pin.Levels, in.Day, in.scopes()),
+		RulesAtLevel:  atLevel(in.Book, in.Loaded.Levels(), in.Day, in.scopes()),
 
 		Warnings: []model.StatusWarning{}, NotChecked: []string{},
 	}

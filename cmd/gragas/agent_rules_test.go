@@ -58,7 +58,7 @@ func TestARuleFileIsAttachedByEveryPathTagOfItsScope(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	got, err := coreapi.AgentRules(t.Context(), p.Assets, rb, listHarness())
+	got, err := coreapi.AgentRules(t.Context(), p.Assets, rb, listHarness(), nil)
 	if err != nil {
 		t.Fatalf("AgentRules: %v", err)
 	}
@@ -141,7 +141,7 @@ func TestARuleFileLeavesOutARuleAToolHoldsAndARuleOutsideTheProjectsTags(t *test
 					t.Error(err)
 				}
 			})
-			got, err := coreapi.AgentRules(t.Context(), p.Assets, rb, listHarness())
+			got, err := coreapi.AgentRules(t.Context(), p.Assets, rb, listHarness(), nil)
 			if err != nil {
 				t.Fatalf("AgentRules: %v", err)
 			}

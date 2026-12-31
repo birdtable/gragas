@@ -19,6 +19,10 @@ func TestCachePathNamesOnlyTheKindsAndDigests(t *testing.T) {
 		{"journal", d, ""},
 		{config.ExplainFolder, "../x", ""},
 		{config.ExplainFolder, strings.ToUpper(d), ""},
+		{config.ExplainFolder, d + "-" + d, ""},
+		{config.AnswersFolder, d + "-" + d, "answers/" + d + "-" + d},
+		{config.AnswersFolder, d, ""},
+		{config.AnswersFolder, d + "-../x", ""},
 	} {
 		if got := config.CachePath(c.folder, c.digest); got != c.want {
 			t.Errorf("CachePath(%q, %q) = %q, want %q", c.folder, c.digest, got, c.want)

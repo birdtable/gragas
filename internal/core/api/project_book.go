@@ -25,6 +25,20 @@ import (
 // (pinnedBook). Only a rulebook.json that does not exist leads to the source
 // files: one that cannot be read, or cannot be decoded, is refused.
 func projectBook(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (BookReport, *pinnedRelease, error) {
+	rep, got, err := rulebookOf(ctx, p, l, ask)
+	if err != nil || l.Own == "" {
+		return rep, got, err
+	}
+	own, err := ownRulesBook(ctx, p, l, ask.NamesFile, rep.Book)
+	if err != nil {
+		return BookReport{}, nil, maskErr(rep.names, err)
+	}
+	rep.Book, rep.replaced = withOwn(rep.Book, own)
+	return rep, got, nil
+}
+
+// rulebookOf is projectBook's read of the rulebook the pin names.
+func rulebookOf(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (BookReport, *pinnedRelease, error) {
 	released, err := holdsRelease(p.Tree, l)
 	if err != nil {
 		return BookReport{}, nil, err

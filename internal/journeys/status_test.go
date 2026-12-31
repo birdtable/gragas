@@ -2,16 +2,19 @@ package journeys
 
 import (
 	"encoding/json"
-	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // TestStatusSaysWhatAppliesAndEndsDone: the built binary, run in a project
@@ -135,22 +138,15 @@ func withdrawAtSource(t *testing.T, env map[string]string, source string) {
 func filesBelow(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	for _, e := range repotest.ListOrNone(t, dir, "") {
+		if e.Dir || slices.Contains(strings.Split(path.Dir(e.Path), "/"), ".git") {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(e.Path)))
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
-		if d.IsDir() && d.Name() == ".git" {
-			return filepath.SkipDir
-		}
-		if !d.IsDir() {
-			b, err := os.ReadFile(p)
-			out[p] = string(b)
-			return err
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
+		out[filepath.Join(dir, filepath.FromSlash(e.Path))] = string(b)
 	}
 	return out
 }

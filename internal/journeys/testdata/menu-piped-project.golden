@@ -36,14 +36,16 @@ $ gragas
     gragas check --json                                    as one JSON document
     gragas waive <id> --path <p> ...                       show the plan
     gragas waive <id> ... --apply                          record the waiver
-    gragas baseline <id> --count <n>                       show the plan
-    gragas baseline <id> --count <n> --apply               lower the count
+    gragas baseline report.json --apply                    record what the report holds
+    gragas baseline report.json --check                    fail on more
     gragas upgrade                                         show the plan
     gragas upgrade --to 1.2.0 --apply                      move the project to that release
     gragas plan                                            what an edit of the pin would change
     gragas plan --to 1.2.0                                 what that release would change
     gragas switch <name> <v> --from <url> ...              show the plan
     gragas switch <name> <v> ... --apply --confirm <name>  move the project
+    gragas raise <rule>                                    show the plan
+    gragas raise <rule> --apply                            take the value that waits
     gragas fetch                                           say what it would fetch
     gragas fetch --apply                                   fetch it
     gragas contract validate <file>                        check a document
@@ -74,7 +76,7 @@ $ gragas
             
   COMMANDS  
             
-    baseline <id> [--flags]                Record today's findings so only new ones fail
+    baseline <report> [--flags]            Record today's findings so only new ones fail
     cache [command]                        List or clear what gragas keeps in its cache
     check [<project folder>] [--flags]     Check a project against its rules, or a rulebook against its gate
     contract [command]                     Check documents, read fields, write a fixture
@@ -91,6 +93,7 @@ $ gragas
     plugin [command]                       Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks
     preset [--flags]                       Write every tool's preset from the rulebook's bindings
     query [select or name] [--flags]       Answer one question about the rules, asked in SQL
+    raise <rule> [--flags]                 Take the value of a rule that waits into force
     schema [table]                         List the tables and columns a query reads
     status [--flags]                       Say what applies to this project and which versions are in play
     switch <rulebook> <version> [--flags]  Move a project to another rulebook

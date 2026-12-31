@@ -30,6 +30,10 @@ func notImperative(w string) bool {
 	}[w]
 }
 
+// StatementStands is whether a statement with no word budget passes the prose
+// lint.
+func StatementStands(text string) bool { return len(lintStatement(text, 0)) == 0 }
+
 // issue is one thing wrong with a piece of prose and the fix to offer.
 type issue struct{ msg, fix string }
 

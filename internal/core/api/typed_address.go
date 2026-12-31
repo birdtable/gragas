@@ -14,8 +14,8 @@ import (
 // the person's own holds, and a value a query reads. The list is closed.
 func linkFlags() []string {
 	return []string{
-		"attribution", "baseline-owner", "decision", "docs-url", "licence", "locator", "owner", "param",
-		"presets-licence", "reason", "rejected", "rule-owner", "statement", "text", "ticket", "title", "waiver-owner",
+		"attribution", "decision", "docs-url", "licence", "locator", "owner", "param",
+		"presets-licence", "reason", "rejected", "rule-owner", "statement", "text", "title", "waiver-owner",
 	}
 }
 

@@ -439,7 +439,7 @@ func terminals(cfg config.Config, args []string) (out, diag *term.Terminal) {
 	tty, width := term.Measure(os.Stdout)
 	l := cfg.Look(tty, width, root.Flags(args))
 	return term.New(term.Options{Out: os.Stdout, In: os.Stdin, Err: os.Stderr, Env: os.Environ(),
-			Columns: l.Columns, PipeColumns: cfg.Columns, ColorBits: l.ColorBits, Accessible: l.Accessible}),
+			Columns: l.Columns, Piped: !tty, PipeColumns: cfg.Columns, ColorBits: l.ColorBits, Accessible: l.Accessible}),
 		diagnostics(os.Stderr)
 }
 

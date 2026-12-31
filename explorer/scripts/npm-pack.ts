@@ -38,7 +38,14 @@ const folders = PACKAGES.map((name) =>
 
 function pnpm(cwd: string, args: string[]): void {
   const [cmd, all] = program("pnpm", args);
-  execFileSync(cmd, all, { cwd, stdio: "inherit" });
+  // The archives are production builds whatever the caller's NODE_ENV: under
+  // another value Vite builds React's development JSX, which fails in a user's
+  // production build, and a published version can't be taken back.
+  execFileSync(cmd, all, {
+    cwd,
+    stdio: "inherit",
+    env: { ...process.env, NODE_ENV: "production" },
+  });
 }
 
 if (values.placeholders) {

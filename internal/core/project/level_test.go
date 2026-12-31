@@ -118,7 +118,7 @@ func TestALineOfLevelThatSaysNothingIsRefusedByItsLine(t *testing.T) {
 			t.Errorf("%s: %v, want one finding at line 7 that says %s", name, got, c.want)
 		}
 	}
-	if got := project.LevelFaults([]model.PinLevel{fine, {For: "rule:go.old.1", Is: model.LoudError}, {For: "all", Is: model.LoudReport}}, levelRules()); len(got) != 0 {
+	if got := project.LevelFaults([]model.PinLevel{fine, {For: "rule:go.old.1", Is: model.LoudError}, {For: "all", Is: model.LoudReport}, {For: "new", Is: model.LoudWarn}}, levelRules()); len(got) != 0 {
 		t.Errorf("lines that say something are refused: %v", got)
 	}
 }

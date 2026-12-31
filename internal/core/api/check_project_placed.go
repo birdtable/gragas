@@ -104,10 +104,21 @@ type placedCheck struct {
 // plugin's run this machine could not hold, which halts the check as elsewhere.
 func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) (model.ProjectCheck, error) {
 	c.tree = p.Tree
+	weighed, err := c.beforeRecord(ctx, p, repo)
+	// a run that ends early reads the record all the same: a broken line of it,
+	// or a count above the merge base's, is never passed in silence
+	if !weighed {
+		c.weighRecord(ctx)
+	}
+	return c.out, err
+}
+
+// beforeRecord is placedChecks up to the record. weighed says whether it was reached.
+func (c *placedCheck) beforeRecord(ctx context.Context, p port.Ports, repo fs.FS) (weighed bool, err error) {
 	l, ask := c.l, c.ask
 	if ask.Unreleased != "" {
 		// a placed file is a release's, and none is read
-		return c.out, nil
+		return false, nil
 	}
 	kept, err := keptBelow(repo, l.Folder)
 	if err != nil {
@@ -118,12 +129,12 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	nothing := len(kept) == 0 && !held
 	switch {
 	case nothing && (l.Pin.Version == "" || rec.ReleaseVersion() == ""):
-		return c.out, nil
+		return false, nil
 	case l.Pin.Version == "":
 		c.unread(kept, func(string) string {
 			return l.PinPath + " names a folder, and only a release places a file in a project"
 		})
-		return c.out, nil
+		return false, nil
 	}
 	// a release with no bundle has no copy read yet, and is asked for here to
 	// say why nothing of it is placed
@@ -133,6 +144,12 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 		var got pinnedRelease
 		got, err = heldAtLock(ctx, p, l, ask)
 		read = &got
+	}
+	if err == nil {
+		// the files are built with the project's own rules, as every build is
+		joined := *read
+		joined.book, err = withOwnRules(ctx, p, l, ask, read.book)
+		read = &joined
 	}
 	c.read = read
 	if err == nil {
@@ -146,16 +163,18 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 		}
 		c.in = projectBooked{release: read.held, book: read.book, units: c.units, pinned: pinned, held: rec.Tools,
 			leftOut: pinLeftOut(read.book, c.l.Folder, c.l.Pin.Take, c.l.Pin.Skips, dateOf(c.ask.Today)),
-			levels:  c.l.Pin.Levels, day: dateOf(c.ask.Today),
+			levels:  c.l.Levels(), day: dateOf(c.ask.Today), waits: refilled(rec.Waits, read.book, pinned),
 			checkers: checkerSiteOf(l, *read, nil)}
+		c.in.changes, err = changesOf(l.PinPath, l.Pin, read.book.Rules, c.in.day)
 	}
 	if err != nil {
 		c.notHeldToRelease(err, kept, "the placed files were not held to release "+l.Pin.Version+": "+err.Error())
-		return c.out, nil
+		return false, nil
 	}
+	c.waitsHeld(ctx, p)
 	if nothing && len(c.from.builds) == 0 {
 		c.out.OwnCounted = len(c.from.tools()) == 0
-		return c.out, nil
+		return false, nil
 	}
 	c.built = map[string][]project.PlaceFile{}
 	c.lines = map[string][]plugin.AddLine{}
@@ -173,7 +192,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	c.weighRecord(ctx)
 	c.unread(kept, c.beside)
 	c.out.OwnCounted = looked
-	return c.out, halt
+	return true, halt
 }
 
 // eachTool holds the files placed for each tool to what its plugin builds.

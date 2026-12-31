@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // modules are the outside modules the listed sources import, and why a new
@@ -34,7 +34,7 @@ func modules() []struct{ path, why string } {
 }
 
 // judgedAs is Judging and the digest of the files it was last answered for.
-const judgedAs = "judging-17 c226c9a82d250d275905b6d50ebe3636c8cd64c5e7b97e446d78291843f83c35"
+const judgedAs = "judging-17 39ad460bc74df625eb34c5c50969580fc957eb0a2ee68175b3a14ffc6ba3c04f"
 
 // TestAChangeToHowAVerdictIsJudgedIsAnswered holds Judging to the sources that
 // decide a verdict. A forgotten raise would read an old cell as current, so
@@ -103,13 +103,14 @@ func TestEveryReaderOfARecordedRunIsJudged(t *testing.T) {
 	}
 	seen := map[string]bool{}
 	for _, root := range []string{"../..", "../../../cmd"} {
-		err := filepath.WalkDir(root, func(at string, e fs.DirEntry, err error) error {
-			if err != nil || e.IsDir() || !strings.HasSuffix(at, ".go") || strings.HasSuffix(at, "_test.go") || strings.Contains(at, "testdata") {
-				return err
+		for _, e := range repotest.List(t, root, "") {
+			at := filepath.Join(root, filepath.FromSlash(e.Path))
+			if e.Dir || !strings.HasSuffix(at, ".go") || strings.HasSuffix(at, "_test.go") || strings.Contains(at, "testdata") {
+				continue
 			}
 			f, err := parser.ParseFile(token.NewFileSet(), at, nil, parser.SkipObjectResolution)
 			if err != nil {
-				return err
+				t.Fatal(err)
 			}
 			file := strings.TrimPrefix(filepath.ToSlash(at), "../../")
 			reads := strings.HasPrefix(file, "core/api/check_project_recorded")
@@ -122,10 +123,6 @@ func TestEveryReaderOfARecordedRunIsJudged(t *testing.T) {
 			if reads && !listed(file) {
 				t.Errorf("%s reads a recorded run: list it in judged, with why", file)
 			}
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
 		}
 	}
 	for _, name := range readers {

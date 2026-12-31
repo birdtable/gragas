@@ -57,6 +57,8 @@ func CacheKinds() []CacheKind {
 			Place: InState, Names: []string{"*.files/journal", "*.files/lock", "*.files/holder", "*.files/copies/*/*"}, Journal: true, Built: true, Clears: ClearsPastKeep},
 		{Name: "explain", Holds: "the index that explain reads, one file for each project root", Place: InCache, Names: []string{ExplainFolder + "/*"}, Built: true, Clears: ClearsPastKeep},
 		{Name: "config", Holds: "the tools' effective config of each config set, one file for each project root", Place: InCache, Names: []string{ConfigFolder + "/*"}, Built: true, Clears: ClearsPastKeep},
+		// A clear removes every kept answer, whatever its age.
+		{Name: "answers", Holds: "the plugins' answers a check keeps, one file each", Place: InCache, Names: []string{AnswersFolder + "/*"}, Built: true, Clears: ClearsAtAnyAge},
 		{Name: "releases", Holds: "the rulebook releases fetched", Place: InCache, Names: []string{ReleasesFolder + "/*"}, Clears: ClearsPastKeep},
 		// A clear removes every scratch folder no run holds, whatever its age.
 		{Name: "scratch", Holds: "the folders a proof run prepares and removes, and any a stopped run left", Place: InCache, Names: []string{"scratch/*"}, Built: true, Nested: true, Clears: ClearsAtAnyAge},

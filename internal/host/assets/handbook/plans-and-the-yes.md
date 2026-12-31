@@ -21,7 +21,7 @@ A part with nothing to say is left out.
 
 ## What the yes records
 
-A yes adds a line to a history, the rulebook's own in a rulebook and `.gragas/history.jsonl` in a project, with who said it, when, and the digest of the plan. Where a command asks for more than `--apply`, the plan names it: a plugin's approval takes the digest of its bytes, and a withdrawal takes the release's name after `--confirm`.
+A yes adds a line to a history, the rulebook's own in a rulebook and `.gragas/history.jsonl` in a project, with who said it, when, and the digest of the plan. Where a command asks for more than `--apply`, the plan names it: a plugin's approval takes the digest of its bytes, a withdrawal the release's name after `--confirm`, and an archive the rulebook's own.
 
 ## Without a yes
 

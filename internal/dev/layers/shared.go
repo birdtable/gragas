@@ -7,6 +7,7 @@ import (
 	goparser "go/parser"
 	"go/token"
 	"go/types"
+	"io/fs"
 	"maps"
 	"regexp"
 	"regexp/syntax"
@@ -109,13 +110,29 @@ type Allowance struct {
 	Line    int
 }
 
-// Spared is a row's reprieve for test files: the bans do not reach a file
-// that ends in _test.go until what ends it, and say why. It is a stop-gap
-// with an end, not a permission.
+// Spared is what a row lets test files do, and why. With an until the bans do
+// not reach a file that ends in _test.go until what ends it: a stop-gap with an
+// end. With calls, test files make those of the row's calls for good, on a
+// decision record, and the others are refused there. With files, on a decision
+// record too, the named test files alone make the row's calls, each for its own
+// why, and a name leaves the list with the file's last call.
 type Spared struct {
 	Why   string
 	Until string
+	Calls []string
+	Files []SparedFile
 	Line  int
+}
+
+// A SparedFile is one test file a row lets make its calls, and why.
+type SparedFile struct {
+	Path string
+	Why  string
+}
+
+// Spares is whether every test file may make the call. A row that names its test files spares no other.
+func (s *Spared) Spares(call string) bool {
+	return s != nil && len(s.Files) == 0 && (len(s.Calls) == 0 || slices.Contains(s.Calls, call))
 }
 
 // TestFiles is the path the exclusion of a spared row matches: every test file.
@@ -340,8 +357,8 @@ func (p *parser) tests(m *ordered.Map, c *Capability) {
 		}
 		return
 	}
-	p.keys(tm, []string{"spared", "until", "decision"}, []string{"spared", "until"})
-	t := &Spared{Why: strings.TrimSpace(tm.Str("spared")), Until: tm.Str("until"), Line: tm.Line}
+	p.keys(tm, []string{"spared", "until", "calls", "files", "decision"}, []string{"spared"})
+	t := &Spared{Why: strings.TrimSpace(tm.Str("spared")), Until: tm.Str("until"), Calls: ordered.Strings(tm.List("calls")), Line: tm.Line}
 	switch {
 	case len(c.Primitives) == 0:
 		p.add(tm.Line, "capability %s: tests spares test files the primitives of a row that has none", c.Name)
@@ -349,10 +366,64 @@ func (p *parser) tests(m *ordered.Map, c *Capability) {
 		p.add(tm.Line, "capability %s: test files are spared with no why", c.Name)
 	case strings.ContainsFunc(t.Why, control):
 		p.add(tm.Line, "capability %s: the why of the test reprieve holds a control character or a line break", c.Name)
+	case tm.Truthy("files"):
+		p.sparedFiles(tm, *c, t)
+	case len(t.Calls) > 0:
+		p.sparedCalls(tm, *c, t)
 	case !isWords(t.Until):
 		p.add(tm.Line, "capability %s: the reprieve of test files ends with %q, not plain words with no issue number", c.Name, t.Until)
 	}
 	c.Tests = t
+}
+
+// sparedCalls holds the calls a row spares test files for good: each a call of
+// the row, once, with no until, on a decision record.
+func (p *parser) sparedCalls(tm *ordered.Map, c Capability, t *Spared) {
+	if t.Until != "" || tm.Str("decision") == "" {
+		p.add(tm.Line, "capability %s: calls spared for good name a decision and no until", c.Name)
+	}
+	seen := map[string]bool{}
+	for _, call := range t.Calls {
+		if seen[call] || !slices.ContainsFunc(c.Primitives, func(pr Primitive) bool { return pr.Call == call }) {
+			p.add(tm.Line, "capability %s: tests spares %q, which is not a call of the row, named once", c.Name, call)
+		}
+		seen[call] = true
+	}
+}
+
+// sparedFiles reads the test files a row spares by name: each a _test.go file
+// by its clean path from the root, once, with a why of its own, on a decision
+// record, with no until and no calls.
+func (p *parser) sparedFiles(tm *ordered.Map, c Capability, t *Spared) {
+	if slices.ContainsFunc(c.Primitives, func(pr Primitive) bool { return pr.Call == "" }) {
+		p.add(tm.Line, "capability %s: test files are spared by name only where the row bans calls", c.Name)
+	}
+	if t.Until != "" || len(t.Calls) > 0 || tm.Str("decision") == "" {
+		p.add(tm.Line, "capability %s: test files spared by name come with a decision, no until and no calls", c.Name)
+	}
+	seen := map[string]bool{}
+	for _, v := range tm.List("files") {
+		m, ok := v.(*ordered.Map)
+		if !ok {
+			p.add(tm.Line, "a spared test file is not a file and a why")
+			continue
+		}
+		p.keys(m, []string{"file", "why"}, []string{"file", "why"})
+		f := SparedFile{Path: m.Str("file"), Why: strings.TrimSpace(m.Str("why"))}
+		switch {
+		case !isTestFile(f.Path) || seen[f.Path]:
+			p.add(m.Line, "%q is not the path of a _test.go file from the root, named once", f.Path)
+		case f.Why == "" || strings.ContainsFunc(f.Why, control):
+			p.add(m.Line, "%s: the why is not one line of words", f.Path)
+		}
+		seen[f.Path] = true
+		t.Files = append(t.Files, f)
+	}
+}
+
+// isTestFile is whether s is a clean path from the root that ends in _test.go.
+func isTestFile(s string) bool {
+	return fs.ValidPath(s) && strings.HasSuffix(s, "_test.go")
 }
 
 // control is whether r is a control character (Unicode class Cc), a line
@@ -499,19 +570,77 @@ func (s *Shared) ownerRows() string {
 			ownerExclusion(&b, c, a.Package)
 		}
 		if c.Tests != nil {
-			b.WriteString(exclusionPad + "# " + oneLine("test files may make "+c.Name+"'s calls until "+c.Tests.Until+": "+c.Tests.Why) + "\n")
-			testExclusion(&b, c)
+			b.WriteString(exclusionPad + "# " + oneLine("test files may "+c.Tests.says(c.Name)+": "+c.Tests.Why) + "\n")
+			for _, x := range c.testExclusions() {
+				if x.why != "" {
+					b.WriteString(exclusionPad + "# " + oneLine(x.why) + "\n")
+				}
+				testExclusion(&b, x.path, x.text)
+			}
 		}
 	}
 	return b.String()
 }
 
-// testExclusion is the exclusion that lets every test file make the calls row
-// c bans elsewhere, while its reprieve stands.
-func testExclusion(b *strings.Builder, c Capability) {
-	b.WriteString(exclusionPad + "- path: " + yamlSingle(TestFiles) + "\n")
+// says is what test files may do, in words.
+func (s *Spared) says(row string) string {
+	if len(s.Files) > 0 {
+		names := make([]string, 0, len(s.Files))
+		for _, f := range s.Files {
+			names = append(names, "`"+f.Path+"`")
+		}
+		return "make " + row + "'s calls in these files alone, " + strings.Join(names, ", ")
+	}
+	if len(s.Calls) == 0 {
+		return "make " + row + "'s calls until " + s.Until
+	}
+	return "call " + strings.Join(s.Calls, ", ") + " for good"
+}
+
+// testPatterns is the text of each exclusion a row's test files have: the row's
+// own while it spares all its calls, else one a call, which forbidigo names
+// before the message. The name alone is matched, so an alias of the package is.
+func (c Capability) testPatterns() []string {
+	if c.Tests == nil {
+		return nil
+	}
+	if len(c.Tests.Calls) == 0 {
+		return []string{sharedrow.OwnerPattern(c.Name)}
+	}
+	out := make([]string, 0, len(c.Tests.Calls))
+	for _, call := range c.Tests.Calls {
+		_, name := splitCall(call)
+		out = append(out, `\.`+name+"` .*"+sharedrow.OwnerPattern(c.Name))
+	}
+	return out
+}
+
+// A sparedPath is one exclusion of a row's test files: the files by the path
+// pattern, the calls by the report's text, and why for one file by name.
+type sparedPath struct{ path, text, why string }
+
+// testExclusions is each exclusion a row's test files have: every test file by
+// testPatterns, or each file the row names.
+func (c Capability) testExclusions() []sparedPath {
+	var out []sparedPath
+	if c.Tests != nil && len(c.Tests.Files) > 0 {
+		for _, f := range c.Tests.Files {
+			out = append(out, sparedPath{path: "^" + regexp.QuoteMeta(f.Path) + "$", text: sharedrow.OwnerPattern(c.Name), why: f.Path + ": " + f.Why})
+		}
+		return out
+	}
+	for _, text := range c.testPatterns() {
+		out = append(out, sparedPath{path: TestFiles, text: text})
+	}
+	return out
+}
+
+// testExclusion is an exclusion that lets the test files of path make the calls
+// whose report text matches.
+func testExclusion(b *strings.Builder, path, text string) {
+	b.WriteString(exclusionPad + "- path: " + yamlSingle(path) + "\n")
 	b.WriteString(exclusionPad + "  linters: [forbidigo]\n")
-	b.WriteString(exclusionPad + "  text: " + quote(sharedrow.OwnerPattern(c.Name)) + "\n")
+	b.WriteString(exclusionPad + "  text: " + quote(text) + "\n")
 }
 
 // ownerExclusion is the exclusion that lets pkg's own files, and no folder
@@ -529,7 +658,7 @@ func (c Capability) spared() []string {
 	for _, a := range c.Allow {
 		out = append(out, "!**/"+a.Package+"/*.go")
 	}
-	if c.Tests != nil {
+	if c.Tests != nil && len(c.Tests.Calls) == 0 {
 		out = append(out, "!$test")
 	}
 	return out
@@ -576,7 +705,7 @@ func (s *Shared) Page() string {
 			b.WriteString("; `" + a.Package + "` may reach them too: " + strings.TrimRight(oneLine(a.Why), "."))
 		}
 		if c.Tests != nil {
-			b.WriteString("; test files are spared until " + c.Tests.Until + ": " + strings.TrimRight(oneLine(c.Tests.Why), "."))
+			b.WriteString("; test files may " + c.Tests.says(c.Name) + ": " + strings.TrimRight(oneLine(c.Tests.Why), "."))
 		}
 		b.WriteString(".\n")
 	}
@@ -634,8 +763,8 @@ func (s *Shared) bans() map[string]string {
 			for _, a := range c.Allow {
 				want[key("owner", sharedrow.PackageFiles(a.Package), "forbidigo", sharedrow.OwnerPattern(c.Name))] = "capability " + c.Name + ": " + a.Package + ", which it allows, has no exclusion for its calls"
 			}
-			if c.Tests != nil {
-				want[key("owner", TestFiles, "forbidigo", sharedrow.OwnerPattern(c.Name))] = "capability " + c.Name + ": its test files, which it spares, have no exclusion for its calls"
+			for _, x := range c.testExclusions() {
+				want[key("owner", x.path, "forbidigo", x.text)] = "capability " + c.Name + ": its test files, which it spares, have no exclusion for its calls"
 			}
 		}
 	}

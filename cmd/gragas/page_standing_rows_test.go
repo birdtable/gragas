@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -14,6 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/host/jsonschema"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // provenKey is the proof grid's key for the first rule's binding, the rule
@@ -170,19 +170,11 @@ func releaseHalf(t *testing.T, w port.Ports, root model.Root, dir, grid string) 
 func digestsOf(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	listed := map[string]string{}
-	err := fs.WalkDir(os.DirFS(dir), ".", func(at string, d fs.DirEntry, err error) error {
-		switch {
-		case err != nil:
-			return err
-		case d.IsDir() && at != "." && strings.HasPrefix(at, "."):
-			return fs.SkipDir
-		case !d.IsDir():
-			listed[at] = strings.TrimPrefix(coreapi.RenderingDigest([]byte(readIn(t, dir, at))), "sha256:")
+	for _, e := range repotest.List(t, dir, "") {
+		if top, _, inFolder := strings.Cut(e.Path, "/"); e.Dir || inFolder && strings.HasPrefix(top, ".") {
+			continue
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
+		listed[e.Path] = strings.TrimPrefix(coreapi.RenderingDigest([]byte(readIn(t, dir, e.Path))), "sha256:")
 	}
 	return listed
 }

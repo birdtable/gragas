@@ -216,7 +216,8 @@ func (f *placeFill) filledFor(rule model.Rule, each func(model.Binding, link.Fil
 	}
 }
 
-// addPlaces says, of each rule the answer names, what the pin's places leave of
+// addPlaces says, of each rule the answer names, what the pin's change gives it
+// and what the pin's places leave of
 // it: where it is not held, where it is held everywhere, and what it waits for.
 // A release that cannot be read is said, and the answer stands without them.
 func (r *projectRead) addPlaces(out *model.ProjectExplained) {
@@ -241,6 +242,16 @@ func (r *projectRead) addPlaces(out *model.ProjectExplained) {
 		return
 	}
 	out.Places = placesOfRules(book, r.l.Pin.Places, named)
+	changed, err := changedLines(r.l, book, dateOf(r.ask.Today), func(s string) string { return textSaid(r.names, s) })
+	if err != nil {
+		out.Changes = []string{"the pin's lines of change were not read: " + err.Error()}
+		return
+	}
+	for _, id := range slices.Sorted(maps.Keys(named)) {
+		if said := changed[string(id)]; said != "" {
+			out.Changes = append(out.Changes, string(id)+" "+said)
+		}
+	}
 }
 
 // say adds a row once. It names no tool, so it is said and ends no run: a

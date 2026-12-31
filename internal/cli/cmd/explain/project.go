@@ -134,6 +134,7 @@ func projectLead(e model.ProjectExplained) []model.Block {
 		out = append(out, model.Note{Text: fmt.Sprintf("%s is now %s", e.Asked, e.Rule)})
 	}
 	out = append(out, ruleBlocks(e.Says)...)
+	out = append(out, notes(e.Changes)...)
 	out = append(out, notes(e.Places)...)
 	if e.Unit != "" {
 		out = append(out, model.Note{Text: "read for " + e.Unit})

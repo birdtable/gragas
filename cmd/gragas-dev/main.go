@@ -43,6 +43,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev surface [--check] [-C dir]
        gragas-dev gen commands [--check] [-C dir]
        gragas-dev tokens [--check] [-C dir]
+       gragas-dev take [-C dir] <ref>
        gragas-dev wide [-C dir] base
        gragas-dev affected [-C dir] base
        gragas-dev boards check --node path [-C root]
@@ -115,14 +116,14 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
   place    make dst the program src holds and remove src; dst is left alone, its
            modification time too, when it holds those bytes already, so a build
            with no change leaves bin/gragas as it was (Go's test cache reads its mtime)
-  tools-check  hold every go tool of .tools/bin to tools/go.sum (its go version -m),
+  tools-check  hold every go tool of .tools/bin to its module's sum file in tools (its go version -m),
            each --pnpm folder's node_modules to its pnpm-lock.yaml, and with --node-version
            node's version to that file, in one process;
            it fetches and installs nothing, names each pin that is not held, and
            names task tools as the fix
   tools-go remove and build again, with tools.yaml's stated build, each go tool
            of .tools/bin that tools-check would refuse (missing, not built from
-           tools/go.sum, or not its sha256 pin); a tool that holds is left alone
+           its module's sum file, or not its sha256 pin); a tool that holds is left alone
   tools-cross build each go tool for each listed system, into a folder of its own under --bin, with the
            tools-go build, and hold the files to that system's sha256 pins, as tools-check does
   pnpm     run the pinned pnpm (or node, with --program) in dir with the pinned tools folder first on PATH, joined
@@ -150,8 +151,9 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            less the packages raceLeftOut names, each with why; red when a pattern there
            names no package; with --write, write them to gate/race.txt, and with
            --check, fail when it differs
-  pseudo-versions  red when go.mod or tools/go.mod requires a pseudo-version or a prerelease
-           directly, or replaces a module by one (supply.health.2); a require marked // indirect is left out;
+  pseudo-versions  red when go.mod or a module file of tools requires a pseudo-version or a prerelease
+           directly, or replaces a module by one (supply.health.2); a require marked // indirect is left out,
+           but for the module of a tool line in tools; a module file of tools the check does not know is red;
            a file missing or not parsed is red; it reads the files alone, with no network
   secrets-text  read one text no commit holds yet (a squash's subject and body) for secrets and for private
            text and listed names, with the pinned hatch and gitleaks of --tools under root's rules, in a
@@ -263,6 +265,8 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runLanding(ctx, args[1:], m.environ, ghOver(m.environ), stdout, stderr)
 		case "secrets-text":
 			return runSecretsText(ctx, m.environ, args[1:], stdout, stderr)
+		case "take":
+			return runTake(ctx, args[1:], m.environ, taskGen(m.environ, stdout, stderr), stdout, stderr)
 		case "race-packages":
 			return runRacePackages(ctx, m.environ, args[1:], stdout, stderr)
 		}

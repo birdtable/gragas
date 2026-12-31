@@ -1,32 +1,37 @@
 package project
 
 // The record of the lines of a project's own linter files that were weaker
-// than a rule when they were set down, and of the comments that switched a rule
-// off (.gragas/baseline.jsonl): one canonical line of JSON for each, and one
-// for each tool either was written for.
+// than a rule when they were set down, of the comments that switched a rule off,
+// and of the old findings of its tools' reports (.gragas/baseline.jsonl): one
+// canonical line of JSON for each, and one for each tool any was written for.
 
 import (
 	"bytes"
 	"cmp"
 	"errors"
 	"slices"
+
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // recordFormat is the format of a line of the record.
 const recordFormat = 1
 
 // recordName names the record in a refusal.
-const recordName = "the record of weaker lines"
+const recordName = "the record of weaker lines and old findings"
 
 // The kinds of a line of the record: a tool it was written for, a weaker line
 // by its text, a weaker value of a config that is code, which has no line, a
-// tool whose comments were written, and a comment by its text.
+// tool whose comments were written, a comment by its text, a tool whose old
+// findings were written, and the count of a rule's old findings in a file.
 const (
 	kindTool        = "tool"
 	kindWeaker      = "weaker"
 	kindWeakerValue = "weaker-value"
 	kindCommentTool = "comment-tool"
 	kindComment     = "comment"
+	kindFindingTool = "findings-tool"
+	kindFindings    = "findings"
 )
 
 // WeakerLine is one weaker line: the Tool whose plugin named it, the rule it
@@ -42,11 +47,15 @@ type WeakerLine struct{ Tool, Rule, File, Text, Folder, Theirs string }
 // it holds, none included, and those lines. A tool it does not name has not
 // been written yet. CommentTools and Comments are the same for the comments
 // that switch a rule off, each held by its Tool, Rule, File and Text.
+// FindingTools are the tools whose old findings were written, and Findings
+// those counts, one for a tool, a rule and a file.
 type WeakerRecord struct {
 	Tools        []string
 	Lines        []WeakerLine
 	CommentTools []string
 	Comments     []WeakerLine
+	FindingTools []string
+	Findings     []model.BaselineRow
 }
 
 // toolRow, textRow and valueRow are a line of each kind as the file holds it.
@@ -86,6 +95,16 @@ type commentRow struct {
 	Text   string `json:"text"`
 }
 
+// findingRow is the line of a count as the file holds it.
+type findingRow struct {
+	Format int    `json:"format"`
+	Kind   string `json:"kind"`
+	Tool   string `json:"tool"`
+	Rule   string `json:"rule"`
+	File   string `json:"file"`
+	Count  int    `json:"count"`
+}
+
 // recordRow is a line of any kind as it is read.
 type recordRow struct {
 	Format int    `json:"format"`
@@ -96,6 +115,7 @@ type recordRow struct {
 	Text   string `json:"text"`
 	Folder string `json:"folder"`
 	Theirs string `json:"theirs"`
+	Count  int    `json:"count"`
 }
 
 // ParseWeakerRecord reads the record. An empty file names no tool. A tool a
@@ -103,7 +123,7 @@ type recordRow struct {
 // naming the file and line; a newer format is a *NewerFile.
 func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 	var out WeakerRecord
-	n := 0
+	n, counted := 0, map[baselineKey]bool{}
 	for raw := range bytes.Lines(data) {
 		n++
 		var row recordRow
@@ -111,7 +131,7 @@ func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 			return WeakerRecord{}, atLine(err, n)
 		}
 		c := &faults{file: file, line: n}
-		c.oneOf("", "kind", row.Kind, []string{kindTool, kindWeaker, kindWeakerValue, kindCommentTool, kindComment})
+		c.oneOf("", "kind", row.Kind, []string{kindTool, kindWeaker, kindWeakerValue, kindCommentTool, kindComment, kindFindingTool, kindFindings})
 		c.str("", "tool", row.Tool)
 		l := WeakerLine{Tool: row.Tool, Rule: row.Rule, File: row.File, Theirs: row.Theirs}
 		switch row.Kind {
@@ -124,7 +144,7 @@ func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 				c.path("", "folder", row.Folder)
 			}
 		}
-		if row.Kind != kindTool && row.Kind != kindCommentTool {
+		if row.Kind != kindTool && row.Kind != kindCommentTool && row.Kind != kindFindingTool {
 			c.str("", "rule", row.Rule)
 			c.path("", "file", row.File)
 		}
@@ -140,6 +160,11 @@ func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 			out.Comments = append(out.Comments, l)
 		case kindCommentTool:
 			out.CommentTools = append(out.CommentTools, row.Tool)
+		case kindFindingTool:
+			out.FindingTools = append(out.FindingTools, row.Tool)
+		case kindFindings:
+			out.Findings = append(out.Findings, countedRow(c, row, counted))
+			out.FindingTools = append(out.FindingTools, row.Tool)
 		}
 		if c.err != nil {
 			return WeakerRecord{}, c.err
@@ -149,12 +174,15 @@ func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 	out.Tools = slices.Compact(out.Tools)
 	slices.Sort(out.CommentTools)
 	out.CommentTools = slices.Compact(out.CommentTools)
+	slices.Sort(out.FindingTools)
+	out.FindingTools = slices.Compact(out.FindingTools)
 	return out, nil
 }
 
 // RenderWeakerRecord is the bytes of r: its tools by name, those of its lines
 // among them, and then its lines by tool, file, rule, text, folder and value,
-// then the same for its comments. A comment's line marks no tool.
+// then the same for its comments, a comment's line marking no tool, and then
+// for its counts, by tool, rule and file.
 func RenderWeakerRecord(r WeakerRecord) ([]byte, error) {
 	order := func(a, b WeakerLine) int {
 		return cmp.Or(cmp.Compare(a.Tool, b.Tool), cmp.Compare(a.File, b.File), cmp.Compare(a.Rule, b.Rule),
@@ -184,6 +212,7 @@ func RenderWeakerRecord(r WeakerRecord) ([]byte, error) {
 	for _, l := range comments {
 		rows = append(rows, commentRow{recordFormat, kindComment, l.Tool, l.Rule, l.File, l.Text})
 	}
+	rows = append(rows, findingRows(r)...)
 	var out []byte
 	for _, row := range rows {
 		data, err := render(recordName, row)
@@ -193,6 +222,37 @@ func RenderWeakerRecord(r WeakerRecord) ([]byte, error) {
 		out = append(out, data...)
 	}
 	return out, nil
+}
+
+// countedRow is the count row holds, each tool, rule and file once in counted.
+func countedRow(c *faults, row recordRow, counted map[baselineKey]bool) model.BaselineRow {
+	found := model.BaselineRow{Count: row.Count, Path: row.File, Rule: row.Rule, Tool: row.Tool}
+	if row.Count < 1 {
+		c.fail("", "count must be a whole number, 1 or more: take the line out where there are none")
+	}
+	if counted[keyOf(found)] {
+		c.fail("", "the tool, rule and file of this line are written twice")
+	}
+	counted[keyOf(found)] = true
+	return found
+}
+
+// findingRows are the lines of r's counts, after those of their tools.
+func findingRows(r WeakerRecord) []any {
+	counts := slices.SortedFunc(slices.Values(r.Findings), byBaselineKey)
+	tools := slices.Clone(r.FindingTools)
+	for _, f := range counts {
+		tools = append(tools, f.Tool)
+	}
+	slices.Sort(tools)
+	var rows []any
+	for _, tool := range slices.Compact(tools) {
+		rows = append(rows, toolRow{recordFormat, kindFindingTool, tool})
+	}
+	for _, f := range counts {
+		rows = append(rows, findingRow{recordFormat, kindFindings, f.Tool, f.Rule, f.Path, f.Count})
+	}
+	return rows
 }
 
 // MatchWeaker holds now against record, one recorded line for one line:

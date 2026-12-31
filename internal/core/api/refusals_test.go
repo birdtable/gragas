@@ -76,13 +76,13 @@ func TestARefusalHidesAListedName(t *testing.T) {
 		},
 		"two refused files": func() error {
 			twice := []byte(`{"` + hiddenName + `":1,"` + hiddenName + `":2}` + "\n")
-			_, baselines := project.ParseBaselines(".gragas/baselines.json", twice)
+			_, state := project.ParseState(".gragas/state.json", twice)
 			_, checks := project.ParseHeldChecks(checksFile, twice)
-			return errors.Join(baselines, checks)
+			return errors.Join(state, checks)
 		},
 		// the reader says where by a pointer, which writes a / as ~1
 		"a member named twice below one with a slash": func() error {
-			_, err := project.ParseBaselines(".gragas/baselines.json", []byte(`{"a/`+madeUpName+`":{"x":1,"x":2}}`+"\n"))
+			_, err := project.ParseState(".gragas/state.json", []byte(`{"a/`+madeUpName+`":{"x":1,"x":2}}`+"\n"))
 			return err
 		},
 		"a member of the pin named twice below another": func() error {
@@ -91,9 +91,9 @@ func TestARefusalHidesAListedName(t *testing.T) {
 		},
 		"two refused files said in one": func() error {
 			twice := []byte(`{"` + hiddenName + `":1,"` + hiddenName + `":2}` + "\n")
-			_, baselines := project.ParseBaselines(".gragas/baselines.json", twice)
+			_, state := project.ParseState(".gragas/state.json", twice)
 			_, checks := project.ParseHeldChecks(checksFile, twice)
-			return fmt.Errorf("%w; %w", baselines, checks)
+			return fmt.Errorf("%w; %w", state, checks)
 		},
 		"a member of the checks file twice": func() error {
 			_, err := project.ParseHeldChecks(checksFile, []byte(`{"`+hiddenName+`":1,"`+hiddenName+`":2}`+"\n"))
@@ -147,14 +147,14 @@ func TestARefusalHidesALogin(t *testing.T) {
 }
 
 // TestEachPartOfAPointerIsHiddenByItself: two patterns, one for each part of a
-// pointer, which the baselines' reader says and the pin's does not. Risk: the
+// pointer, which the state file's reader says and the pin's does not. Risk: the
 // pointer masked for one part is said with the other.
 func TestEachPartOfAPointerIsHiddenByItself(t *testing.T) {
 	t.Parallel()
 	e := explainWorld(t, nil)
 	e.SeedOutside("/two", "\\bfoo\\b\norg/bar\n")
 	twice := []byte(`{"foo":{"org/bar":{"x":1,"x":2}}}` + "\n")
-	_, err := project.ParseBaselines(".gragas/baselines.json", twice)
+	_, err := project.ParseState(".gragas/state.json", twice)
 	got := coreapi.MaskedRefusal(e.Ports().Owned, "/two", err).Error()
 	if strings.Contains(got, "foo") || strings.Contains(got, "org") || !strings.Contains(got, "<name>") {
 		t.Errorf("%q", got)
@@ -213,7 +213,7 @@ func TestOnlyOneWayLeadsToTheProjectReaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	readers := []string{"Load", "LoadPin", "ReadRecords", "ParseState", "ParseBaselines", "AtLock", "ScopeOf", "Packages", "Fetch", "FetchPlan", "Place"}
+	readers := []string{"Load", "LoadPin", "ReadRecords", "ParseState", "ParseBaseline", "AtLock", "ScopeOf", "Packages", "Fetch", "FetchPlan", "Place"}
 	read := 0
 	for _, entry := range entries {
 		name := entry.Name()

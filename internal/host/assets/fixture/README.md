@@ -10,11 +10,11 @@ tested against it; a second implementation runs the same suite.
 | `base/` | The base fixture: kind `overlay` (it extends a parent and imports a part), the tables form, 15 rules over the four statuses, a rule map toward the second fixture with a row of each mark, example pairs, and a history of 16 entries over three releases, the last a review of its checker code at a digest it has since moved from |
 | `other/` | The second fixture, kind `base`: the rulebook the first is mapped to, and the part `base` imports |
 | `projects/clean/` | A project that follows `fixture-base` 1.2.0 and holds to it: its configuration is as the rules set it or tighter |
-| `projects/weakened/` | The same project after it let go: a weaker setting, a missing one, an entry no rule maps, a baseline that grew from the clean project's count and is past its zero-by, a copied preset and a rendering edited by hand, and a state file whose withdrawn list names the release it pins. The check's test gives its pin a skip that has ended, as it gives the clean one a skip that runs |
+| `projects/weakened/` | The same project after it let go: a weaker setting, a missing one, an entry no rule maps, a count of old findings raised above the clean project's, a copied preset and a rendering edited by hand, and a state file whose withdrawn list names the release it pins. The check's test gives its pin a skip that has ended, as it gives the clean one a skip that runs |
 
 Each folder under `base/`, `other/` and `projects/*` is a root of its own. A rulebook's root holds one `rulebook.json`, its tables as JSON lines, and each layer's rules as one JSON line a rule under `<layer>/<part>/rules/`. Its rule maps are still YAML.
 
-The project check of each project below its pin, against `base/` as the release it names, gives the list committed for it (`internal/core/api/testdata/check-fixture-*.golden`). The clean project's list holds no finding, and it is the control of each kind the weakened one plants. Both locks hold the clean project's copy of the stylelint preset as the copy shipped, and the check's merge base holds the clean project's baselines, so the weakened copy is an edit and its count is growth.
+The project check of each project below its pin, against `base/` as the release it names, gives the list committed for it (`internal/core/api/testdata/check-fixture-*.golden`). The clean project's list holds no finding, and it is the control of each kind the weakened one plants. Both locks hold the clean project's copy of the stylelint preset as the copy shipped, and the check's merge base holds the clean project's record of old findings, so the weakened copy is an edit and its count is growth.
 
 ## Conformance cases
 

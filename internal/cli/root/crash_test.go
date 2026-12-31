@@ -2,11 +2,9 @@ package root
 
 import (
 	"encoding/json"
-	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,6 +14,7 @@ import (
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // boom is the panic the planted run raises.
@@ -178,13 +177,14 @@ func TestNoCommandRecoversBesideTheRoot(t *testing.T) {
 	top := filepath.Join("..", "..", "..")
 	var sites []string
 	for _, dir := range []string{"internal", "cmd"} {
-		err := filepath.WalkDir(filepath.Join(top, dir), func(p string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
-				return err
+		for _, e := range repotest.List(t, top, dir) {
+			p := filepath.Join(top, filepath.FromSlash(e.Path))
+			if e.Dir || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+				continue
 			}
 			src, perr := parser.ParseFile(token.NewFileSet(), p, nil, 0)
 			if perr != nil {
-				return fmt.Errorf("parse %s: %w", p, perr)
+				t.Fatalf("parse %s: %v", p, perr)
 			}
 			rel, _ := filepath.Rel(top, p)
 			for _, d := range src.Decls {
@@ -201,10 +201,6 @@ func TestNoCommandRecoversBesideTheRoot(t *testing.T) {
 					return true
 				})
 			}
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
 		}
 	}
 	want := []string{

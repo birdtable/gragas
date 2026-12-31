@@ -28,10 +28,11 @@ type Listing struct {
 func ListRules(rules []model.Rule, ask Listing) []model.ListedRule {
 	out := []model.ListedRule{}
 	for _, r := range rules {
-		if r.Status != model.Active && r.Status != model.Trial {
+		// a project's own drafts are listed, a rulebook's proposals are not
+		if r.Status != model.Active && r.Status != model.Trial && (!r.Own || r.Status != model.Proposed) {
 			continue
 		}
-		row := model.ListedRule{Rule: r.ID, Strength: r.Strength, Status: r.Status, NoTool: NoTool(r)}
+		row := model.ListedRule{Rule: r.ID, Strength: r.Strength, Status: r.Status, NoTool: NoTool(r), Own: r.Own}
 		part, _, _ := strings.Cut(string(r.ID), ".")
 		switch {
 		case ask.LeftOut(r.ID):

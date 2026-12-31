@@ -222,7 +222,7 @@ func (c *placedCheck) weakerRecord(file string) (out project.WeakerRecord, there
 	}
 	if err != nil {
 		c.out.Findings = append(c.out.Findings, gateFinding(model.GateToolConfig, "file "+file, file, 0,
-			"no weaker line is taken as recorded: "+c.say(err.Error()), "put "+file+" back as git has it"))
+			"no line of it is taken as recorded: "+c.say(err.Error()), "put "+file+" back as git has it"))
 	}
 	return out, true, err == nil
 }

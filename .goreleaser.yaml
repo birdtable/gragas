@@ -68,6 +68,36 @@ archives:
           mode: 0o644
           mtime: "{{ .CommitDate }}"
 
+# One CycloneDX SBOM beside each archive, listed in checksums.txt. goreleaser
+# runs it in dist: gragas-release reads the archive's binary with the
+# cyclonedx-gomod that tools.yaml pins, named by GRAGAS_CYCLONEDX, and adds the
+# explorer's declared packages; verify reads each one back.
+sboms:
+  - id: gragas
+    artifacts: archive
+    documents: ["{{ .ArtifactName }}.cdx.json"]
+    cmd: go
+    args:
+      - run
+      - -trimpath
+      - ../cmd/gragas-release
+      - sbom
+      - -C
+      - ..
+      - -tool
+      - "{{ .Env.GRAGAS_CYCLONEDX }}"
+      - -archive
+      - $artifact
+      - -out
+      - $document
+      - -version
+      - "v{{ .Version }}"
+    env:
+      - GOTOOLCHAIN=local
+      - GOWORK=off
+      - GOFLAGS=-mod=readonly
+      - GOPROXY=off
+
 checksum:
   name_template: checksums.txt
   algorithm: sha256

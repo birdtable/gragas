@@ -104,6 +104,7 @@ func (b *ruleStoreBook) eachLine(see func(ruleAt) bool) error {
 			if err != nil {
 				return maskErr(b.names, fmt.Errorf("%s line %d: %w", p, i+1, err))
 			}
+			rule.fillDraft()
 			if see(ruleAt{p, lines, i, rule}) {
 				return nil
 			}

@@ -97,6 +97,7 @@ func TestAPseudoVersionOnADirectRequireIsRefused(t *testing.T) {
 			if c.tools != "" {
 				fsys["tools/go.mod"] = &fstest.MapFile{Data: []byte(c.tools)}
 			}
+			otherToolModules(fsys)
 			got, _ := pseudoFindings(fsys)
 			if len(got) != len(c.want) {
 				t.Fatalf("findings %q, want %d like %q", got, len(c.want), c.want)
@@ -120,8 +121,42 @@ func TestTheIndirectMarkIsReadAsGoReadsIt(t *testing.T) {
 			"go.mod":       {Data: []byte(pseudoMod("r", "example.com/p v0.0.0-20250305212735-054e65f0b394 "+mark))},
 			"tools/go.mod": {Data: []byte(pseudoMod("t", pseudoToolsTag))},
 		}
+		otherToolModules(fsys)
 		if got, _ := pseudoFindings(fsys); len(got) != 1 {
 			t.Errorf("a pseudo-version marked %q gave findings %q, want it held", mark, got)
+		}
+	}
+}
+
+// otherToolModules gives fsys an empty module for each listed tool module past
+// tools/go.mod, so a case speaks of its own two files alone.
+func otherToolModules(fsys fstest.MapFS) {
+	for _, name := range pseudoModules() {
+		if _, ok := fsys[name]; !ok && name != "go.mod" && name != "tools/go.mod" {
+			fsys[name] = &fstest.MapFile{Data: []byte("module tools\n")}
+		}
+	}
+}
+
+// TestAToolsModuleHoldsTheModuleOfEachToolLine: go marks the require of a
+// tool's module // indirect, and in tools it is held all the same; a tool line
+// with no require is red, and so is a module file in tools the check does not
+// list.
+func TestAToolsModuleHoldsTheModuleOfEachToolLine(t *testing.T) {
+	t.Parallel()
+	const tool = "module tools\n\ntool example.com/p/v3/cmd/p\n"
+	pseudo := tool + "\nrequire example.com/p/v3 v3.0.0-20250305212735-054e65f0b394 // indirect\n"
+	for _, c := range []struct{ name, file, text, want string }{
+		{"a pseudo-version of the tool", "tools/dupl/go.mod", pseudo, "tools/dupl/go.mod:5: example.com/p/v3 requires"},
+		{"a tool no require holds", "tools/dupl/go.mod", tool, "tools/dupl/go.mod: no require names the module of the tool example.com/p/v3/cmd/p"},
+		{"an unlisted module file", "tools/new.mod", "module tools\n", "tools/new.mod: a module file the check does not list"},
+		{"an unlisted module folder", "tools/new/go.mod", "module tools\n", "tools/new/go.mod: a module file the check does not list"},
+	} {
+		fsys := fstest.MapFS{"go.mod": {Data: []byte("module r\n")}, "tools/go.mod": {Data: []byte("module t\n")}}
+		otherToolModules(fsys)
+		fsys[c.file] = &fstest.MapFile{Data: []byte(c.text)}
+		if got, _ := pseudoFindings(fsys); len(got) != 1 || !strings.HasPrefix(got[0], c.want) {
+			t.Errorf("%s: findings %q, want one that starts %q", c.name, got, c.want)
 		}
 	}
 }
@@ -165,12 +200,14 @@ func TestPseudoVersionsReadsTheRepositoryAlone(t *testing.T) {
 func TestPseudoVersionsEndsOnItsCount(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	for name, text := range map[string]string{"go.mod": pseudoMod("r", pseudoRootTag, pseudoIndirect), "tools/go.mod": pseudoMod("t", pseudoToolsTag)} {
+	files := fstest.MapFS{"go.mod": {Data: []byte(pseudoMod("r", pseudoRootTag, pseudoIndirect))}, "tools/go.mod": {Data: []byte(pseudoMod("t", pseudoToolsTag))}}
+	otherToolModules(files)
+	for name, f := range files {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+		if err := os.WriteFile(p, f.Data, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}

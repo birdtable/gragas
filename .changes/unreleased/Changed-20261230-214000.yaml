@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas check` keeps what a project's plugins answered in the cache folder and asks them again only when a plugin's manifest, what it is asked or gragas itself changed, so a second check of an unchanged project is faster. A CI run keeps and reads nothing. `gragas cache list` shows the files as `answers`, and `gragas cache clear` removes them all.
+time: 2026-12-30T21:40:00Z

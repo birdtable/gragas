@@ -22,6 +22,7 @@ import (
 //
 // Risk: a person moves the temp folder out of a work tree it was never in.
 func TestAStepsRefusedTempFolderIsNamedByTheFolderItIsIn(t *testing.T) {
+	// serial: it sets the temp folder of this process, which the step is judged by
 	t.Setenv(configtest.TempNames(t)[0], os.TempDir()) // set again below, by setTemp
 	for _, c := range []struct{ name, home string }{
 		{"the step's scratch folder", ""},

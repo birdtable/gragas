@@ -25,29 +25,15 @@ func TestARecordsRefusalSaysNoLogin(t *testing.T) {
 		_, err = project.ParseState("state.json", data)
 		return err
 	}
-	stamp := model.Stamp{By: "alex", On: "2026-01-02"}
-	baselines := func(rows ...model.Baseline) error {
-		data, err := project.RenderBaselines(model.Baselines{Format: project.BaselinesFormat, Baselines: rows})
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, err = project.ParseBaselines("baselines.json", data)
-		return err
-	}
 	held := func(file string) error {
 		_, err := project.ParseHeldChecks("checks.json", []byte(`{"checks":[{"command":"c","rule":"a.b.1","wired":{"file":"`+file+`"}}],"format":1}`+"\n"))
 		return err
 	}
-	base := model.Baseline{ID: bad, Rule: "r", Tool: "lint-a", Count: 1, Owner: "alex", ZeroBy: "2026-02-01", Created: stamp, Counted: stamp}
-	due := base
-	due.ZeroBy = bad
 	for name, err := range map[string]error{
 		"a step":              state(model.ProjectState{Tools: []model.StateTool{{Name: bad, Version: "1", Step: bad}}}),
 		"a release twice":     state(model.ProjectState{Withdrawn: []model.WithdrawnList{{Source: "s", Read: "2026-01-02", Releases: []string{bad, bad}}}}),
 		"a day read":          state(model.ProjectState{Withdrawn: []model.WithdrawnList{{Source: "s", Read: bad}}}),
-		"a baseline's day":    baselines(due),
 		"a held check's file": held("zq@example.com/x"),
-		"a baseline twice":    baselines(base, base),
 	} {
 		if err == nil || strings.Contains(err.Error(), "bob:zq") || strings.Contains(err.Error(), "zq@") {
 			t.Errorf("%s: %v", name, err)

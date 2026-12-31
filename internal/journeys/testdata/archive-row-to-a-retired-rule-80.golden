@@ -1,0 +1,9 @@
+$ gragas archive fixture-parent --apply --confirm example
+--- exit 5
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  refused    rulemap/fixture-parent.json leads nowhere for a rule: go.errors.2
+  arrives at std.errors.5, which is retired in fixture-parent
+    mend those rows of rulemap/fixture-parent.json, then archive again
+--- stderr

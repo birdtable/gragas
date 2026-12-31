@@ -35,11 +35,11 @@ fi
 
 # The tools: go-task is the release binary of tools.lock, which the shared tools folder (test.yml's tools-bin) holds from
 # the nightly's cache and puts on PATH before this runs; where it is not there (a run that has no shared folder) it is built
-# from the pinned tools module, as before. Then task tools fetches the module cache, builds the go
+# from its pinned module, tools/task/go.mod. Then task tools fetches the module cache, builds the go
 # tools, fetches the pinned programs, runs the pnpm installs and installs the browsers. The tasks read all of it.
 exe=$(go env GOEXE)
 if [ ! -x ".tools/bin/task$exe" ]; then
-  CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$exe" github.com/go-task/task/v3/cmd/task
+  CGO_ENABLED=0 go build -C tools/task -o "../../.tools/bin/task$exe" github.com/go-task/task/v3/cmd/task
 fi
 # The tools run from a copy of task outside the folder: tools-go replaces a task that fails the pins (the release one of tools.lock
 # does, as it is not the module's build), and a system that will not delete an exe while it runs could not replace this one under its own run.
@@ -48,9 +48,14 @@ mkdir -p "$task_run"
 cp ".tools/bin/task$exe" "$task_run/task$exe"
 "$task_run/task$exe" tools
 go mod download
-# The tools module too: a job that restores the built tools has built none of them, so nothing else fetches their
+# The tools modules too: a job that restores the built tools has built none of them, so nothing else fetches their
 # modules, and a test that builds one with the module proxy off finds no source (the nightly's macOS legs).
 go -C tools mod download
+go -C tools/task mod download
+go -C tools mod download -modfile=gitleaks.mod
+go -C tools/govulncheck mod download
+go -C tools/go-licenses mod download
+go -C tools/dupl mod download
 
 # The tests that mount a disk of their own need a user namespace, which some Linux images restrict by default
 # (AppArmor): where the setting exists it is turned off, and where it does not nothing is done.

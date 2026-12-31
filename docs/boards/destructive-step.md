@@ -6,7 +6,7 @@ as-of: 2026-11-08
 
 # Destructive step
 
-A step that is hard to take back asks twice: the yes, then the name of the thing, typed. Withdrawing a release is one. Moving a project to another rulebook is one too: a project can move back, so there the question gives its own reason in place of "This cannot be taken back". A script gives both answers as flags: `--apply` for the yes and `--confirm` followed by the name. Without a terminal and without both, the plan prints and the command ends declined.
+A step that is hard to take back asks twice: the yes, then the name of the thing, typed. Withdrawing a release is one, and archiving a rulebook is one. Moving a project to another rulebook is one too: a project can move back, so there the question gives its own reason in place of "This cannot be taken back". A script gives both answers as flags: `--apply` for the yes and `--confirm` followed by the name. Without a terminal and without both, the plan prints and the command ends declined.
 
 ## At a terminal
 

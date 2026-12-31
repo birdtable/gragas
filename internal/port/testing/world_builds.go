@@ -65,3 +65,28 @@ func (w *World) ships(root string, tree map[string]string, more func(*StandinPlu
 		w.PluginsOf().Install(root, ref, p)
 	}
 }
+
+// ShipsExtra is Ships, with plugins that compare too and find each line of the
+// project's own file one that no rule explains, but for a line that is the key
+// of an entry of a package asked about.
+func (w *World) ShipsExtra(root string, tree map[string]string) {
+	w.ships(root, tree, func(p *StandinPlugin) {
+		p.Facts.Provides = append(p.Facts.Provides, plugin.OpCompare)
+		p.OnCompare = func(in plugin.CompareRequest) (plugin.CompareResponse, error) {
+			out := plugin.CompareResponse{Lines: []plugin.CompareLine{}, Missing: []plugin.Missing{}, Unread: []plugin.Unread{}}
+			for _, f := range in.Own {
+				for i, line := range strings.Split(strings.TrimRight(*f.Data.Text, "\n"), "\n") {
+					if slices.ContainsFunc(in.Packages, func(k plugin.BuildPackage) bool {
+						return slices.ContainsFunc(k.Entries, func(e plugin.BuildEntry) bool { return e.Key == line })
+					}) {
+						continue
+					}
+					out.Lines = append(out.Lines, plugin.CompareLine{
+						File: f.Path, Line: i + 1, EndLine: i + 1, Folders: []string{}, Verdict: plugin.VerdictExtra, Theirs: canon.String(line),
+					})
+				}
+			}
+			return out, nil
+		}
+	})
+}

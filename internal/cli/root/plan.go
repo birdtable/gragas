@@ -101,6 +101,12 @@ func (s *session) plan(ctx context.Context, pr planRun) int {
 	if named, ok := pr.change.(interface{ Weaker() []string }); ok {
 		s.weaker = named.Weaker()
 	}
+	if named, ok := pr.change.(interface{ Drafts() []string }); ok {
+		s.drafts = named.Drafts()
+	}
+	if named, ok := pr.change.(interface{ Dropped() []string }); ok {
+		s.dropped = named.Dropped()
+	}
 	return code
 }
 

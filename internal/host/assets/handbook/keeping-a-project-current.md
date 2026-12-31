@@ -70,16 +70,18 @@ gragas waive <rule-id> --path internal/legacy --reason "old code, rewritten in s
   --waiver-owner platform --expiry 2027-03-31 --apply
 ```
 
+A new `skip`, and a new `replaces` of an own rule, is listed by `gragas check` and not held to the merge base: put your own folder among the paths your project asks a review for.
+
 No suppression is ever written into your code. The plan prints what each bound tool needs, for you to write.
 
-## Count a debt down
+## Count old findings down
 
-A baseline records how many findings of one tool a rule has today, who answers for them, the day the count must reach zero and the ticket the debt is followed on, written `owner/repo#N`. You count them: gragas runs no tool to do it.
+A project that had findings before it took a rule records them once, by rule and file, so that only new ones are seen. Run your linter so that it writes a report, then give that report to gragas, which runs no linter and reads it through the tool's plugin.
 
 ```text
-gragas baseline go-errors-legacy --rule <rule-id> --tool <tool> --count 42 \
-  --baseline-owner platform --zero-by 2027-06-30 --ticket acme/api#12 --apply
-gragas baseline go-errors-legacy --count 30 --apply
+gragas baseline golangci-report.json
+gragas baseline golangci-report.json --apply
+gragas baseline golangci-report.json --check
 ```
 
-A count only goes down. A count of zero closes the baseline, and its record stays.
+The plan shows the rules of the subject bugs first, and `--apply` writes `.gragas/baseline.jsonl`. A count only goes down: a report with fewer findings makes the record smaller, and one with more is refused. `--new-rules` takes in the findings of rules counted for the first time, and `--moved` those of a moved file. `--check` writes nothing and ends with findings where the report holds more than the record, so run it in your pipeline after the linter. `gragas check` counts no findings.

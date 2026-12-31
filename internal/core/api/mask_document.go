@@ -38,7 +38,7 @@ func DocumentMask(owned port.Owned, namesFile string) (func(kind, command string
 		m := documentMask{mask: names.Mask, kind: kind, command: command}
 		out, changed, err := m.hide(doc)
 		if mark && err == nil {
-			out = markHidden(out)
+			out = withMember(out, "names_hidden", []byte("true"))
 		}
 		return out, changed, err
 	}, nil
@@ -214,12 +214,12 @@ func HidesApproval(owned port.Owned, namesFile string, doc any) bool {
 	return changed || err != nil
 }
 
-// markHidden is doc saying first among its members that the listed names are
-// hidden in it, or, of a doc that is a list, saying so in each entry. A doc
-// that is neither is given back as it is.
-func markHidden(doc []byte) []byte {
+// withMember is doc with the member name first among its members, holding
+// value, or, of a doc that is a list, with it in each entry. A doc that is
+// neither is given back as it is.
+func withMember(doc []byte, name string, value []byte) []byte {
 	if !bytes.HasPrefix(doc, []byte("[")) {
-		return markObject(doc)
+		return withFirst(doc, name, value)
 	}
 	var entries []json.RawMessage
 	if json.Unmarshal(doc, &entries) != nil {
@@ -230,26 +230,27 @@ func markHidden(doc []byte) []byte {
 	for _, e := range entries {
 		// an entry is the bytes of doc as they stand, the next ones after done
 		at := done + bytes.Index(doc[done:], e)
-		out, done = append(append(out, doc[done:at]...), markObject(e)...), at+len(e)
+		out, done = append(append(out, doc[done:at]...), withFirst(e, name, value)...), at+len(e)
 	}
 	return append(out, doc[done:]...)
 }
 
-// markObject is doc, an object, with names_hidden its first member; a doc that
-// is no object is given back as it is.
-func markObject(doc []byte) []byte {
+// withFirst is doc, an object, with the member name, holding value, its first;
+// a doc that is no object is given back as it is.
+func withFirst(doc []byte, name string, value []byte) []byte {
 	rest, ok := bytes.CutPrefix(doc, []byte("{"))
 	if !ok {
 		return doc
 	}
 	// an indented document is marked on a line of its own, as its members are
 	indent := rest[:len(rest)-len(bytes.TrimLeft(rest, " \t\r\n"))]
-	mark := []byte(`"names_hidden":`)
+	member := []byte(strconv.Quote(name) + ":")
 	if len(indent) > 0 {
-		mark = append(mark, ' ')
+		member = append(member, ' ')
 	}
+	member = append(member, value...)
 	if !bytes.HasPrefix(rest[len(indent):], []byte("}")) {
-		return slices.Concat([]byte("{"), indent, mark, []byte("true,"), rest)
+		member = append(member, ',')
 	}
-	return slices.Concat([]byte("{"), indent, mark, []byte("true"), rest)
+	return slices.Concat([]byte("{"), indent, member, rest)
 }

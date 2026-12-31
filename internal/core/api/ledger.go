@@ -65,18 +65,9 @@ func skipLedger(p port.Ports) ledgerKind[model.Pin, model.WaiveRule, project.Wai
 	}
 }
 
-// baselinesLedger is the baselines file, which baseline records in and
-// lowers.
-func baselinesLedger() ledgerKind[model.Baselines, model.CountBaseline, project.Counted] {
-	return ledgerKind[model.Baselines, model.CountBaseline, project.Counted]{
-		what: "baselines", fields: project.BaselineFields, parse: project.ParseBaselines,
-		apply: project.CountBaseline, inForm: project.BaselinesInForm,
-	}
-}
-
 // LedgerAsk is where a ledger command is asked to change the project: the
 // project found from Start, its pin at PinFile, read through Project. Waive
-// and Baseline each take one, with the entry they are asked for.
+// and Baseline each take one, with what they are asked for.
 type LedgerAsk struct {
 	Start, PinFile string
 	Project        ProjectAsk
@@ -277,12 +268,10 @@ func ledgerRefusal(err error) (*model.Refusal, bool, error) {
 	var field bool
 	if wr, ok := errors.AsType[*project.WaiveRefused](err); ok {
 		msg, way, field = wr.Msg, wayOn{wr.Hint, wr.Advice}, wr.Field
-	} else if br, ok := errors.AsType[*project.BaselineRefused](err); ok {
-		msg, way, field = br.Msg, wayOn{br.Hint, br.Advice}, br.Field
 	} else if ur, ok := errors.AsType[*unreadRecord](err); ok {
 		msg, way = ur.msg, ur.wayOn
 	} else if stop, ok := errors.AsType[*ledgerStop](err); ok {
-		msg, way = stop.msg, stop.wayOn
+		msg, way, field = stop.msg, stop.wayOn, stop.field
 	} else {
 		return nil, false, err
 	}

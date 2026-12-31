@@ -217,7 +217,7 @@ func readSwitched(ctx context.Context, p port.Ports, who string, sa SwitchAsk, s
 	}
 	to := l.Pin
 	to.Rulebook, to.Source, to.Version = sa.Rulebook, sa.Source, sa.Version
-	w := switchWrite{left: l, have: l.Records.Baselines,
+	w := switchWrite{left: l,
 		by: model.Stamp{By: who, On: p.Clock.Now().UTC().Format(time.DateOnly)},
 		r: upgradeRead{word: switchWord, p: p, lock: l.Records.Lock, lockFile: path.Join(l.Folder, project.LockPath),
 			l:   project.Loaded{Root: l.Root, Pin: to, PinPath: l.PinPath, Folder: l.Folder, Records: l.Records},
@@ -229,6 +229,11 @@ func readSwitched(ctx context.Context, p port.Ports, who string, sa SwitchAsk, s
 	if file := besidePin(l, sa.Project.Files.Baselines); file != "" {
 		if w.ledger, err = projectFile(p.Tree, l.Root, file); err != nil {
 			return switching{}, err
+		}
+	}
+	if w.ledger.exists {
+		if w.record, err = parseRecord(p.Owned, sa.Project.NamesFile, w.ledger.file, w.ledger.data); err != nil {
+			return switching{}, projectNotReady(err)
 		}
 	}
 	// a source with a secret in it is one no pin holds, and is not asked

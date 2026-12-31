@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -94,32 +95,28 @@ func TestTheFakesViewLeavesOutAFileBehindALink(t *testing.T) {
 }
 
 // TestTheFakeReturnsNoConstant: what the fake makes comes from what it was
-// given. Two commits of different content have different names, the same
-// content in two roots another, and a lock's time is the seeded instant.
+// given. Two folders of different content tagged with one message have
+// different trees and commits, the same content again the first's tree, and a
+// lock's time is the seeded instant.
 func TestTheFakeReturnsNoConstant(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	w := porttest.NewWorld(t)
 	a := w.Seed("/a", map[string]string{"f": "one"})
-	b := w.Seed("/b", map[string]string{"f": "one"})
+	w.SeedRepo(a, porttest.Repo{Who: &model.Identity{Name: "A Tester", Email: "tester@example.com"}})
 	p := w.Ports()
-	c1, err := p.Remote.Commit(ctx, a, []string{"f"}, "first")
-	if err != nil {
-		t.Fatal(err)
+	var made []model.FolderTag
+	for i, text := range []string{"one", "two", "one"} {
+		n := strconv.Itoa(i + 1)
+		tag, err := p.Remote.TagFolder(ctx, a, string(w.Seed("/out/"+n, map[string]string{"f": text})), "v"+n, "first")
+		if err != nil {
+			t.Fatal(err)
+		}
+		made = append(made, tag)
 	}
-	if err := p.Writer.Replace(a, "f", []byte("two")); err != nil {
-		t.Fatal(err)
-	}
-	c2, err := p.Remote.Commit(ctx, a, []string{"f"}, "first")
-	if err != nil {
-		t.Fatal(err)
-	}
-	c3, err := p.Remote.Commit(ctx, b, []string{"f"}, "first")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c1 == c2 || c1 == c3 || c2 == c3 || len(c1) != 40 {
-		t.Errorf("commits %q, %q and %q are not three distinct names of forty digits", c1, c2, c3)
+	one, two, again := made[0], made[1], made[2]
+	if one.Tree == two.Tree || one.Commit == two.Commit || one.Tree != again.Tree || len(one.Commit) != 40 {
+		t.Errorf("tagged %+v, %+v and %+v; want another tree and commit for other content, and the first's tree for the same", one, two, again)
 	}
 	for _, at := range []time.Time{time.Date(2026, 11, 8, 6, 0, 0, 0, time.UTC), time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC)} {
 		w.Instant(at)
@@ -248,8 +245,7 @@ func TestHistoryServesFixedTreesPerTag(t *testing.T) {
 }
 
 // TestRemoteFetchesFromAMapAndRecordsWhatItWrites: a seeded release is a root
-// the tree reads, a commit with nothing new is refused, and a tag that exists
-// is left alone.
+// the tree reads, and a tag that exists is left alone.
 func TestRemoteFetchesFromAMapAndRecordsWhatItWrites(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -273,12 +269,6 @@ func TestRemoteFetchesFromAMapAndRecordsWhatItWrites(t *testing.T) {
 	if _, err := p.Medium.Release(ctx, "example.com/book", "9"); err == nil {
 		t.Error("a tag that is not there was fetched")
 	}
-	if _, err := p.Remote.Commit(ctx, root, []string{"rules.yaml"}, "add"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := p.Remote.Commit(ctx, root, []string{"rules.yaml"}, "again"); err == nil {
-		t.Error("a commit with no change was made")
-	}
 	book := w.Seed("/work/book", map[string]string{"rules.yaml": "r: 1"})
 	w.SeedRepo(book, porttest.Repo{Who: &model.Identity{Name: "A Tester", Email: "tester@example.com"}})
 	folder := string(w.Seed("/out/1.0.0", map[string]string{"bundle.json": "{}"}))
@@ -288,8 +278,8 @@ func TestRemoteFetchesFromAMapAndRecordsWhatItWrites(t *testing.T) {
 	if _, err := p.Remote.TagFolder(ctx, book, folder, "v1", "release"); !errors.Is(err, fs.ErrExist) {
 		t.Errorf("a tag that exists was made again: %v", err)
 	}
-	if len(w.Commits) != 1 || len(w.Tags) != 1 {
-		t.Errorf("recorded %d commits and %d tags, want one each", len(w.Commits), len(w.Tags))
+	if len(w.Tags) != 1 {
+		t.Errorf("recorded %d tags, want one", len(w.Tags))
 	}
 }
 
@@ -687,11 +677,6 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 				},
 				Tip:     func(path, c string) { w.CommitTip("/src/book", path, c) },
 				Offline: func() { w.Unreachable("/src/book") },
-				Write: func(path, c string) {
-					if err := p.Writer.Replace(root, path, []byte(c)); err != nil {
-						t.Fatal(err)
-					}
-				},
 				// A fetched root is read and planted through a Tree that
 				// opens it first, as host/git's setup reads the disk itself.
 				Read: func(r model.Root, path string) (string, error) {

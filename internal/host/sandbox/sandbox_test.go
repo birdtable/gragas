@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/port/contracttest"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // TestMain is the held child first: a test that runs the real block starts
@@ -72,18 +73,17 @@ func runs(t *testing.T, dir string) []string {
 
 // files is every file below dir, relative and slash-separated, links not
 // followed, and whether dir is there.
-func files(dir string) ([]string, bool) {
+func files(t *testing.T, dir string) ([]string, bool) {
+	t.Helper()
 	if _, err := os.Lstat(dir); err != nil {
 		return nil, false
 	}
 	var out []string
-	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			rel, _ := filepath.Rel(dir, p)
-			out = append(out, filepath.ToSlash(rel))
+	for _, e := range repotest.ListOrNone(t, dir, "") {
+		if !e.Dir {
+			out = append(out, e.Path)
 		}
-		return err
-	})
+	}
 	return out, true
 }
 
@@ -112,7 +112,7 @@ func TestTheSandboxKeepsItsContract(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			Files: func(s model.Scratch) ([]string, bool) { return files(filepath.FromSlash(s.Dir)) },
+			Files: func(s model.Scratch) ([]string, bool) { return files(t, filepath.FromSlash(s.Dir)) },
 			Read: func(s model.Scratch, rel string) ([]byte, error) {
 				return os.ReadFile(filepath.Join(filepath.FromSlash(s.Dir), filepath.FromSlash(rel)))
 			},
@@ -138,7 +138,7 @@ func TestALinkPlantedWhereTheFoldersAreMadeIsRefused(t *testing.T) {
 	if err := s.Release(model.Scratch{Dir: filepath.ToSlash(filepath.Join(dir, sandbox.Folder, "box-0123456789abcdef"))}); !errors.Is(err, port.ErrRefused) {
 		t.Errorf("Release through a planted link = %v; want refused", err)
 	}
-	if got, _ := files(elsewhere); !slices.Equal(got, []string{"keep"}) {
+	if got, _ := files(t, elsewhere); !slices.Equal(got, []string{"keep"}) {
 		t.Errorf("where the link points holds %v, want keep alone", got)
 	}
 	file := cache(t)
@@ -181,7 +181,7 @@ func TestTheResolveFromFolderIsLinkedAndReleaseNeverFollowsIt(t *testing.T) {
 	if err := s.Release(sc); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := files(deps); !slices.Equal(got, []string{"plugin/index.js"}) {
+	if got, _ := files(t, deps); !slices.Equal(got, []string{"plugin/index.js"}) {
 		t.Errorf("after Release the linked folder holds %v, want its plugin", got)
 	}
 }
@@ -223,7 +223,7 @@ func TestALinkedFolderOutsideItsShapeIsRefusedAndNoFolderIsLeft(t *testing.T) {
 	if left := runs(t, dir); len(left) != 0 {
 		t.Errorf("the refusals left %v", left)
 	}
-	if got, _ := files(deps); !slices.Equal(got, []string{"plain"}) {
+	if got, _ := files(t, deps); !slices.Equal(got, []string{"plain"}) {
 		t.Errorf("the folder to link holds %v, want plain alone", got)
 	}
 }
@@ -441,7 +441,7 @@ func TestSweepRemovesOnlyWhatPrepareCouldHaveMadeAndFollowsNoLink(t *testing.T) 
 	if left := runs(t, dir); !slices.Equal(left, []string{unlocked, "mine"}) {
 		t.Errorf("the scratch folder holds %v after a sweep, want the folder with no lock file and mine", left)
 	}
-	if got, _ := files(elsewhere); !slices.Equal(got, []string{"keep"}) {
+	if got, _ := files(t, elsewhere); !slices.Equal(got, []string{"keep"}) {
 		t.Errorf("where the links point holds %v, want keep alone", got)
 	}
 
@@ -453,7 +453,7 @@ func TestSweepRemovesOnlyWhatPrepareCouldHaveMadeAndFollowsNoLink(t *testing.T) 
 	if n, _, err := sandbox.New(sandbox.Config{Dir: planted}).Sweep(); !errors.Is(err, port.ErrRefused) || n != 0 {
 		t.Errorf("Sweep through a planted link = %d, %v; want 0 and refused", n, err)
 	}
-	if got, _ := files(elsewhere); !slices.Equal(got, []string{"keep"}) {
+	if got, _ := files(t, elsewhere); !slices.Equal(got, []string{"keep"}) {
 		t.Errorf("after a sweep through a planted link, where it points holds %v, want keep alone", got)
 	}
 }

@@ -24,6 +24,8 @@ import (
 // projectPlaces is a project at the release its lock names, and the files that
 // release places in it.
 type projectPlaces struct {
+	// raised are the rows of the lock gragas raise takes out of it.
+	raised []model.LockWait
 	// pinWas is the bytes of the pin that is there.
 	pinWas []byte
 	l      project.Loaded
@@ -80,6 +82,9 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	}
 	// what the project is about to name stands for what the pin names
 	out.book, out.was, out.named = got.book, out.l.Pin.Places, named
+	if out.raised, err = raise(out.l.Records.Lock, got.book, of.raise); err != nil {
+		return projectPlaces{}, err
+	}
 	if named != nil {
 		out.l.Pin.Places = named
 		if files, known := filesUnder(trackedFiles(ctx, out.l.Root, ask.OpenHistory), out.l.Folder); known {
@@ -114,6 +119,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		}
 		return projectPlaces{}, err
 	}
+	out.l.Packages = in.packages
 	out.weaker = weakerLines{own: own, l: out.l, got: got, from: out.files, in: in.units}
 	return out, nil
 }
@@ -233,6 +239,11 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 	if at.Named != nil {
 		kind, scope = "init", append(scope, first.l.PinPath)
 	}
+	entry := format.Entry{Entity: "release:" + pin.Rulebook + "@" + pin.Version}
+	if at.raise != "" {
+		kind, entry.Entity = "raise", "rule:"+string(first.raised[0].Rule)
+	}
+	entry.Kind = kind
 	scope = append(scope, rootScope(p.Tree, first.l.Root, folder, projectLockPath)...)
 	var notes []string
 	var asked []model.WiringLine
@@ -258,7 +269,8 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 			if err == nil && r.named != nil {
 				targets, plan, err = r.naming(targets, plan, mask)
 			}
-			plan.Sections = append(plan.Sections, r.weaker.section(ctx)...)
+			plan.Sections = append(plan.Sections, raisedSections(r.raised, mask)...)
+			plan.Sections = slices.Concat(plan.Sections, r.weaker.section(ctx), cannotChange(r.files, mask))
 			if at.seen != nil {
 				at.seen(r)
 			}
@@ -266,7 +278,7 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 			return plan, err
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return targets, nil },
-		Record: format.ProjectRecord(p.Tree, p.Schema, first.l.Root, folder, format.Entry{Kind: kind, Entity: "release:" + pin.Rulebook + "@" + pin.Version}),
+		Record: format.ProjectRecord(p.Tree, p.Schema, first.l.Root, folder, entry),
 	}
 	ch := NewChange(p, first.l.Root, spec)
 	ch.rooted = at.rooted
@@ -287,7 +299,7 @@ func (r projectPlaces) plan(tree port.Tree, mask func(string) string) ([]model.T
 		return nil, model.Plan{}, err
 	}
 	pl := model.Plan{Inputs: slices.Concat(r.inputs, inputs), Delta: model.Delta{Changes: placed.Changes}, Sections: placedSection(placed, mask)}
-	if slices.Equal(placed.Tools, lock.Tools) {
+	if slices.Equal(placed.Tools, lock.Tools) && len(r.raised) == 0 {
 		return placed.Targets, pl, nil
 	}
 	lock.Tools = slices.Concat([]model.LockFile{}, placed.Tools)
@@ -295,6 +307,6 @@ func (r projectPlaces) plan(tree port.Tree, mask func(string) string) ([]model.T
 	if err != nil {
 		return nil, model.Plan{}, fmt.Errorf("preset: the lock: %w", err)
 	}
-	pl.Delta.Changes = append(slices.Clone(pl.Delta.Changes), model.Change{Entity: "file:" + r.lock, Field: "content", After: "the digest of each file placed"})
+	pl.Delta.Changes = append(slices.Clone(pl.Delta.Changes), model.Change{Entity: "file:" + r.lock, Field: "content", After: lockHolds(r.raised)})
 	return append(slices.Clone(placed.Targets), model.Target{Path: r.lock, Before: r.inputs[1].Digest, Data: data}), pl, nil
 }

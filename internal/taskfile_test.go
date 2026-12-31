@@ -606,7 +606,7 @@ func TestNoTierMemberIsServedFromGoTasksChecksumsAndNoTaskNamesTheHooksPath(t *t
 
 // TestAToolNotBuiltFromTheLockIsRedAndThePinnedTaskIsNot (supply.install.10):
 // tools-check reads each binary of .tools/bin with go version
-// -m and holds its module, version and sum to a line of tools/go.sum. A
+// -m and holds its module, version and sum to a line of its sum file. A
 // stale binary, built outside the lock as a release download or an older pin
 // is, is red and named; the pinned task is not. The Taskfile and the lock
 // are the repository's, copied to a scratch folder with a .tools/bin of the
@@ -622,8 +622,8 @@ func TestAToolNotBuiltFromTheLockIsRedAndThePinnedTaskIsNot(t *testing.T) {
 	// Each tool by the name tools-check looks for: task.exe on Windows.
 	exe := goEXE(t)
 	dir := t.TempDir()
-	for name, text := range map[string]string{"Taskfile.yml": read(t, "Taskfile.yml"), "tools/go.sum": read(t, "tools/go.sum"),
-		"internal/journeys/smoke.txt": read(t, "internal/journeys/smoke.txt"), "internal/journeys/goldens.txt": read(t, "internal/journeys/goldens.txt")} {
+	for name, text := range withToolSums(t, map[string]string{"Taskfile.yml": read(t, "Taskfile.yml"),
+		"internal/journeys/smoke.txt": read(t, "internal/journeys/smoke.txt"), "internal/journeys/goldens.txt": read(t, "internal/journeys/goldens.txt")}, "") {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
@@ -669,7 +669,7 @@ func TestAToolNotBuiltFromTheLockIsRedAndThePinnedTaskIsNot(t *testing.T) {
 		return string(out), err
 	}
 	out, err := check()
-	if err == nil || !strings.Contains(out, "tools-check: task in") || !strings.Contains(out, "not built from tools/go.sum") {
+	if err == nil || !strings.Contains(out, "tools-check: task in") || !strings.Contains(out, "not built from tools/task/go.sum") {
 		t.Errorf("a stale task: err %v, output %q, want red naming task", err, out)
 	}
 	pinnedBytes, err := os.ReadFile(pinned)
@@ -685,7 +685,7 @@ func TestAToolNotBuiltFromTheLockIsRedAndThePinnedTaskIsNot(t *testing.T) {
 
 // TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot (supply.install.10):
 // a binary whose own module is the lock's but whose dep line
-// names a version that is no line of tools/go.sum, as a build on an older
+// names a version that is no line of its sum file, as a build on an older
 // resolution has, is red and named; the same binary with every dep a line of
 // the lock is not. A go of the test's own answers go version -m with the
 // build info it is given, so the plant needs no second module to build.
@@ -698,7 +698,7 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 	gate := gateBinary(t, abs)
 	pinned := pinnedTask(t)
 	exe := goEXE(t)
-	sum := read(t, "tools/go.sum")
+	sum := read(t, "tools/task/go.sum")
 	var lock []string
 	for line := range strings.SplitSeq(sum, "\n") {
 		if f := strings.Fields(line); len(f) == 3 && !strings.HasSuffix(f[1], "/go.mod") {
@@ -706,7 +706,7 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 		}
 	}
 	if len(lock) < 3 {
-		t.Fatalf("tools/go.sum has %d module lines", len(lock))
+		t.Fatalf("tools/task/go.sum has %d module lines", len(lock))
 	}
 	tab := func(line string) string { return strings.ReplaceAll(line, " ", "\t") }
 	dir := t.TempDir()
@@ -717,8 +717,9 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 			t.Fatal(err)
 		}
 	}
-	for name, text := range map[string]string{"Taskfile.yml": read(t, "Taskfile.yml"), "tools/go.sum": sum,
-		"internal/journeys/smoke.txt": read(t, "internal/journeys/smoke.txt"), "internal/journeys/goldens.txt": read(t, "internal/journeys/goldens.txt")} {
+	// Every tool's sum file holds the same lines here, so one build info serves each.
+	for name, text := range withToolSums(t, map[string]string{"Taskfile.yml": read(t, "Taskfile.yml"),
+		"internal/journeys/smoke.txt": read(t, "internal/journeys/smoke.txt"), "internal/journeys/goldens.txt": read(t, "internal/journeys/goldens.txt")}, sum) {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
@@ -1553,7 +1554,7 @@ func TestToolsCheckTakesItsFilesThroughVariables(t *testing.T) {
 			t.Errorf("tools-check names the path %s itself, not through a variable", path)
 		}
 	}
-	for _, want := range []string{"\n  LOCK_FILE: tools/go.sum\n", "\n  PINS_FILE: tools.yaml\n"} {
+	for _, want := range []string{"\n  TOOL_MODULES: tools\n", "\n  PINS_FILE: tools.yaml\n"} {
 		if !strings.Contains(task, want) {
 			t.Errorf("the Taskfile has no var line %q", strings.TrimSpace(want))
 		}
@@ -2773,8 +2774,8 @@ func TestAnUnverifiedHatchNeverRunsBeforeToolsCheckRefusesIt(t *testing.T) {
 		// out, and the claim is that no tier runs the unverified hatch before tools-check refuses it.
 		noBuild := strings.ReplaceAll(read(t, "Taskfile.yml"), "      - task: gate-build\n        timeout: 5m\n", "")
 		noBuild = strings.ReplaceAll(noBuild, "      - task: gate-build\n        vars: {NO_NETWORK: \"1\"}\n        timeout: 5m\n", "")
-		for name, text := range map[string]string{"Taskfile.yml": noBuild, "tools/go.sum": read(t, "tools/go.sum"),
-			"internal/journeys/smoke.txt": read(t, "internal/journeys/smoke.txt"), "internal/journeys/goldens.txt": read(t, "internal/journeys/goldens.txt")} {
+		for name, text := range withToolSums(t, map[string]string{"Taskfile.yml": noBuild,
+			"internal/journeys/smoke.txt": read(t, "internal/journeys/smoke.txt"), "internal/journeys/goldens.txt": read(t, "internal/journeys/goldens.txt")}, "") {
 			p := filepath.Join(dir, filepath.FromSlash(name))
 			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 				t.Fatal(err)

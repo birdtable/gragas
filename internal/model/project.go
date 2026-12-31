@@ -137,34 +137,15 @@ type Stamp struct {
 	On string `json:"when"`
 }
 
-// Baselines is a project's baselines file (.gragas/baselines.json). A
-// project with no file has none.
-type Baselines struct {
-	Format    int        `json:"format"`
-	Baselines []Baseline `json:"baselines"`
-}
-
-// Baseline is one rule's counted debt for one tool (spec 16.7).
-type Baseline struct {
-	ID string `json:"id"`
-	// Rule is the rule id whose debt is counted.
-	Rule string `json:"rule"`
-	// Tool is the tool whose findings are counted.
-	Tool string `json:"tool"`
-	// Count is the current count; it may only shrink.
+// BaselineRow is one line of .gragas/baseline.jsonl: how many findings one
+// rule had in one file when a person last said yes (spec 16.7).
+type BaselineRow struct {
+	// Count is how many there were, 1 or more.
 	Count int `json:"count"`
-	// Owner is a person or team.
-	Owner string `json:"owner"`
-	// ZeroBy is the day the count must reach zero, YYYY-MM-DD.
-	ZeroBy string `json:"zero_by"`
-	// Ticket is the issue the debt is followed on, owner/repo#N. "" in a
-	// record written before baselines named one.
-	Ticket string `json:"ticket,omitzero"`
-	// ToolFile is the tool's own baseline file, relative to the project root;
-	// with one, this record only points at it and counts. "" when the tool
-	// has none.
-	ToolFile string `json:"tool_file,omitzero"`
-	Created  Stamp  `json:"created"`
-	// Counted is who last counted, and when.
-	Counted Stamp `json:"last_counted"`
+	// Path is the file, from the project's root, slash-separated.
+	Path string `json:"path"`
+	// Rule is the rule's id.
+	Rule string `json:"rule"`
+	// Tool is the tool whose report holds them.
+	Tool string `json:"tool"`
 }

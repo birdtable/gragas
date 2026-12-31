@@ -2,9 +2,9 @@ package journeys
 
 import (
 	"encoding/json"
-	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -16,6 +16,7 @@ import (
 	testenv "github.com/birdtable/go-testkit"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // TestTheRuleCommandGoldens: gragas rule with no word shows the words that
@@ -113,20 +114,15 @@ func TestRuleNewThenValidateIsCleanAndOnlyApplyWrites(t *testing.T) {
 func readTree(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	m := map[string]string{}
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			if d != nil && d.IsDir() && d.Name() == ".git" {
-				return filepath.SkipDir
-			}
-			return err
+	for _, e := range repotest.ListOrNone(t, dir, "") {
+		if e.Dir || slices.Contains(strings.Split(path.Dir(e.Path), "/"), ".git") {
+			continue
 		}
-		b, err := os.ReadFile(p)
-		rel, _ := filepath.Rel(dir, p)
-		m[filepath.ToSlash(rel)] = string(b)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(e.Path)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		m[e.Path] = string(b)
 	}
 	return m
 }

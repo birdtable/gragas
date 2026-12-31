@@ -53,7 +53,7 @@ func newTaskRunner(ctx context.Context, dir string, env []string, stdout, stderr
 	root := filepath.Clean(filepath.FromSlash(strings.TrimSpace(string(out))))
 	task, err := exec.LookPath(filepath.Join(root, ".tools", "bin", "task"))
 	if err != nil {
-		return nil, fmt.Errorf("%s is not there: run  CGO_ENABLED=0 go build -C tools -trimpath -o ../.tools/bin/task github.com/go-task/task/v3/cmd/task  then  .tools/bin/task tools (%w)",
+		return nil, fmt.Errorf("%s is not there: run  CGO_ENABLED=0 go build -C tools/task -trimpath -o ../../.tools/bin/task github.com/go-task/task/v3/cmd/task  then  .tools/bin/task tools (%w)",
 			filepath.Join(root, ".tools", "bin", "task"), err)
 	}
 	return &taskRunner{root: root, task: task, env: env, stdout: stdout, stderr: stderr, say: &say.Speaker{W: stderr}}, nil

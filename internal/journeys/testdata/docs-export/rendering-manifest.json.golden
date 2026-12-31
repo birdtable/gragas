@@ -104,8 +104,8 @@
       "omitted": [],
       "path": "handbook/changing-a-rule.md",
       "rules": [],
-      "source_hash": "sha256:2d7b6187c345182d9f3a9cb9cf06daabba9aaca3b1f10f836edbf532e989212d",
-      "written_hash": "sha256:2d7b6187c345182d9f3a9cb9cf06daabba9aaca3b1f10f836edbf532e989212d"
+      "source_hash": "sha256:cb44bb5d4682c929a35165dad320f2a0916bbf6f898815066f783cfc01a89c34",
+      "written_hash": "sha256:cb44bb5d4682c929a35165dad320f2a0916bbf6f898815066f783cfc01a89c34"
     },
     {
       "anchors": [
@@ -127,7 +127,7 @@
         "write-the-placed-files-again",
         "change-the-projects-tags",
         "record-an-exception",
-        "count-a-debt-down"
+        "count-old-findings-down"
       ],
       "attribution": [],
       "language": "en",
@@ -162,8 +162,8 @@
       "omitted": [],
       "path": "handbook/pinning-a-release.md",
       "rules": [],
-      "source_hash": "sha256:74c5d4162a2c03952f42352f0cd80723421bf7ea1523dbc15181b21c1a55b9f8",
-      "written_hash": "sha256:74c5d4162a2c03952f42352f0cd80723421bf7ea1523dbc15181b21c1a55b9f8"
+      "source_hash": "sha256:e92fa169fe991a72050a01f9c370fc7957945e21be240ac13813ffd2eaa9cddf",
+      "written_hash": "sha256:e92fa169fe991a72050a01f9c370fc7957945e21be240ac13813ffd2eaa9cddf"
     },
     {
       "anchors": [
@@ -177,8 +177,8 @@
       "omitted": [],
       "path": "handbook/plans-and-the-yes.md",
       "rules": [],
-      "source_hash": "sha256:d14fc7fdaca7d20ce6daff39c25218e9d53c3996ab9a9a41f43751072f9135a0",
-      "written_hash": "sha256:d14fc7fdaca7d20ce6daff39c25218e9d53c3996ab9a9a41f43751072f9135a0"
+      "source_hash": "sha256:72adc5eb975bf8d0239e888265f13c7355c986c85f582fa9b55a7b5424098fb1",
+      "written_hash": "sha256:72adc5eb975bf8d0239e888265f13c7355c986c85f582fa9b55a7b5424098fb1"
     },
     {
       "anchors": [

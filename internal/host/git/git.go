@@ -3,9 +3,9 @@
 // identity (Who), the merge base, the files and blobs of a tree or the
 // index, and the tags (history.go), each one of gitrun's readers. It serves
 // the Remote port too: a tag fetched into the releases cache from a path on
-// this machine or from a host over https or ssh, a commit of named paths,
-// and an annotated tag (remote.go, shell.go), each a verb of gragas's own
-// that gitrun runs (verbs.go).
+// this machine or from a host over https or ssh (remote.go, shell.go), each a
+// verb of gragas's own that gitrun runs (verbs.go), and a folder stored as one
+// commit and an annotated tag on it, by gitrun's own writes.
 //
 // git is run by the absolute path the settings file names (programs.git),
 // never from PATH and never from a literal (code.config.1), and so are the
@@ -135,11 +135,6 @@ type Git struct {
 	// refused. The machine's attributes file is no config, and is still read.
 	// Nil when gitrun is.
 	archiving *gitrun.Git
-	// opening, when a test of this package sets it, runs after the last
-	// Lstat of a named path and before the path is opened, with the name
-	// of the path in the root, so a test can put another file there between
-	// the check and the open. It runs only in a test binary.
-	opening func(name string)
 	// renaming, when a test of this package sets it, is how a fetch moves its
 	// files into the cache, in place of confine.RenameNoReplace, so a test can
 	// answer what a system's rename answers. It runs only in a test binary.

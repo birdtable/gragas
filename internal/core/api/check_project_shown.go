@@ -2,9 +2,11 @@ package coreapi
 
 import (
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
 	modelplugin "github.com/birdtable/gragas/internal/model/plugin"
 )
 
@@ -44,6 +46,10 @@ func filledShownLine(tool string, m modelplugin.Tool, shown string, from runWord
 // cantReport is the not_done word of a plugin that can't put a rule at report.
 const cantReport = "level-report"
 
+// cantChange and cantChangeFolder are the words of a plugin that can't give a
+// rule the value of the pin's change, at all or in a folder.
+const cantChange, cantChangeFolder = "change", "change-folder"
+
 // runShown says, for each second file the build of tool answered, the line that
 // runs the tool with it, or that its rules are not checked and why. A rule of
 // undone that the plugin can't put at report is not checked at report.
@@ -51,6 +57,10 @@ func (c *placedCheck) runShown(tool string, shown []project.PlaceFile, undone []
 	for _, n := range undone {
 		if n.What == cantReport {
 			c.unchecked(modelplugin.Shown(n.Rule) + " is not checked at report by " + tool + inFolders(n.Folders, modelplugin.Shown) + ": " + modelplugin.Shown(n.Why))
+		}
+		if n.What == cantChange || n.What == cantChangeFolder {
+			// the file holds the release's value there, not the pin's
+			c.unjudged(tool, c.mustShare(tool, model.RuleID(n.Rule)), modelplugin.Shown(n.Rule)+" is not checked at the pin's value by "+tool+inFolders(n.Folders, modelplugin.Shown)+": "+modelplugin.Shown(n.Why))
 		}
 	}
 	for _, f := range shown {
@@ -69,4 +79,23 @@ func (c *placedCheck) runShown(tool string, shown []project.PlaceFile, undone []
 		}
 		c.out.RunShown = append(c.out.RunShown, tool+": "+line)
 	}
+}
+
+// mustShare are the must rules of tool that rule is, or shares a changed
+// setting with.
+func (c *placedCheck) mustShare(tool string, rule model.RuleID) []model.RuleID {
+	_, must := c.rulesOf(tool)
+	var counted map[model.RuleID][]project.Changed
+	if c.read != nil {
+		counted = project.ChangedRules(c.in.changes, c.read.book.Rules)
+	}
+	keys := map[string]bool{}
+	for _, o := range counted[rule] {
+		if o.Tool == tool {
+			keys[o.Key] = true
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(must), func(id model.RuleID) bool {
+		return id != rule && !slices.ContainsFunc(counted[id], func(o project.Changed) bool { return o.Tool == tool && keys[o.Key] })
+	})
 }

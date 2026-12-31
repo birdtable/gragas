@@ -23,6 +23,5 @@ changed. Add --apply to make these
 changes.
 
   declined   nothing was changed
-    gragas init --kind rulebook --name
-demo --owner team-a --apply
+    gragas init --kind rulebook --name demo --owner team-a --apply
 --- stderr

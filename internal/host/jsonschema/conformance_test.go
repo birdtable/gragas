@@ -19,6 +19,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6/kind"
 
 	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // A second implementation of the conformance suite: it reads the committed
@@ -265,7 +266,7 @@ func (s *second) unlisted(cases []suiteCase) ([]string, error) {
 			continue
 		}
 		if f == casesFile || path.Base(f) == "README.md" || path.Base(f) == "REVIEW.md" ||
-			path.Base(f) == ".golangci-baseline.json" || strings.Contains(f, "/pairs/") || strings.Contains(f, "/presets/") || isTable(f) {
+			strings.Contains(f, "/pairs/") || strings.Contains(f, "/presets/") || isTable(f) {
 			continue
 		}
 		if !slices.ContainsFunc(cases, func(c suiteCase) bool {
@@ -397,16 +398,15 @@ func TestTheSuitesFoldersAloneAreEnoughForASecondReader(t *testing.T) {
 	t.Parallel()
 	alone := fstest.MapFS{}
 	for _, dir := range []string{"fixture", "format/schema", "project/schema"} {
-		err := fs.WalkDir(os.DirFS(assetsDir), dir, func(p string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return err
+		for _, e := range repotest.List(t, assetsDir, dir) {
+			if e.Dir {
+				continue
 			}
-			data, err := fs.ReadFile(os.DirFS(assetsDir), p)
-			alone[p] = &fstest.MapFile{Data: data}
-			return err
-		})
-		if err != nil {
-			t.Fatal(err)
+			data, err := fs.ReadFile(os.DirFS(assetsDir), e.Path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			alone[e.Path] = &fstest.MapFile{Data: data}
 		}
 	}
 	for _, p := range runSuite(alone, goldenRules(t)) {

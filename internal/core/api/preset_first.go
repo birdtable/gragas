@@ -56,10 +56,20 @@ func firstDifference(have, want []byte, makes project.Said) project.Said {
 // that holds a login in an address is not said at all, with a names list or with
 // none, and a login with no scheme is hidden in it: the line is judged whole.
 func saidLine(line string, say func(string) string) string {
-	if holdsLogin(line) {
-		return loginNotShown
+	said, shown := saidFileLine(line, say)
+	if !shown {
+		return said
 	}
-	return quoteLine(saidWords(saidValues(sayNoLogin(line), say), say))
+	return quoteLine(said)
+}
+
+// saidFileLine is the text of a line of a file as say lets it be said, not quoted;
+// false where it holds a login, and then none of it is said.
+func saidFileLine(line string, say func(string) string) (string, bool) {
+	if holdsLogin(line) {
+		return loginNotShown, false
+	}
+	return saidWords(saidValues(sayNoLogin(line), say), say), true
 }
 
 // saidValues is a line of a file as say lets it be said between the marks that

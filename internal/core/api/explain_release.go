@@ -18,6 +18,20 @@ import (
 // read as the copy has it. A bundle that cannot judge the project is
 // ErrNotReady, as for a folder book (bookReady).
 func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.Book, error) {
+	book, err := rulebookAtLock(ctx, p, l, ask)
+	if err != nil || l.Own == "" {
+		return book, err
+	}
+	own, err := ownRulesBook(ctx, p, l, ask.NamesFile, book)
+	if err != nil {
+		return model.Book{}, err
+	}
+	book, _ = withOwn(book, own)
+	return book, nil
+}
+
+// rulebookAtLock is bookAtLock's read of the rulebook the pin names.
+func rulebookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.Book, error) {
 	if l.Pin.Version == "" {
 		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
 		return rep.Book, err

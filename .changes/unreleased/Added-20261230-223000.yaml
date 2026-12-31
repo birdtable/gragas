@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  An upgrade turns no build red and loosens none: a new rule waits at report, and a rule that got stricter or looser keeps the value it had. The upgrade plan says both values, and `gragas raise <rule>` takes the one that waits.
+time: 2026-12-30T22:30:00Z

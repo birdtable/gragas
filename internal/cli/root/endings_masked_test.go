@@ -45,7 +45,7 @@ func TestACheckThatEndsEarlyHidesAListedName(t *testing.T) {
 			t.Fatalf("init ends %d\n%s", code, j.told())
 		}
 		j.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: j.file(pinPath), ".gragas/lock.json": j.file(".gragas/lock.json"),
-			".gragas/baselines.json": `{"format":1,"` + name + `":1}` + "\n"})
+			".gragas/checks.json": `{"format":1,"` + name + `":1}` + "\n"})
 		return j
 	}
 	for what, c := range map[string]struct {

@@ -28,8 +28,17 @@ type Nested struct {
 	// New are the folders whose pin makes a project now and made none at the
 	// merge base, in path order. They are read as if they had no pin.
 	New []string
+	// Packages are the folders whose pin has the form of a package's, in path
+	// order, and Pins those of them that are the outer project's, once
+	// Packaged read them.
+	Packages []string
+	Pins     []PackagePin
+	// Was are the folders of Packages that were projects of their own at the
+	// merge base; Gained those of New, and Broke those of Refused, that held a
+	// package's pin there.
+	Was, Gained, Broke []string
 	// Unasked is why the merge base could not be asked for the pins of
-	// Projects, "" where it was, or where there are none.
+	// Projects and Packages, "" where it was, or where there are none.
 	Unasked string
 }
 
@@ -60,6 +69,8 @@ func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Ne
 		case oldForm(pin, data, err):
 			out.Projects, out.OldForm = append(out.Projects, dir), append(out.OldForm, dir)
 		case errors.Is(err, fs.ErrNotExist):
+		case isPackagePin(pin, data):
+			out.Packages = append(out.Packages, dir)
 		default:
 			out.Refused = append(out.Refused, finding(dir, 0, "%s", pinRefusal{pin, err}))
 		}
@@ -128,7 +139,68 @@ func (n Nested) Since(names port.FileNames, l Loaded, at func(pin string) ([]byt
 			out.OldForm = append(out.OldForm, dir)
 		}
 	}
-	return out, nil
+	return out.sincePackages(names, l, at)
+}
+
+// sincePackages is n with what the merge base's pins say of its packages, and
+// of the folders that hold none any more.
+func (n Nested) sincePackages(names port.FileNames, l Loaded, at func(pin string) ([]byte, error)) (Nested, error) {
+	refused := make([]string, 0, len(n.Refused))
+	for _, r := range n.Refused {
+		refused = append(refused, r.Path)
+	}
+	for _, c := range []struct {
+		dirs []string
+		to   *[]string
+		held func(pin string, data []byte) bool
+	}{
+		{n.Packages, &n.Was, func(pin string, data []byte) bool {
+			_, err := ParsePin(names, pin, data)
+			return err == nil || oldForm(pin, data, err)
+		}},
+		{n.New, &n.Gained, isPackagePin},
+		{refused, &n.Broke, isPackagePin},
+	} {
+		*c.to = nil
+		for _, dir := range c.dirs {
+			pin := path.Join(dir, l.pinName())
+			data, err := at(pin)
+			switch {
+			case errors.Is(err, fs.ErrNotExist) || errors.Is(err, port.ErrLinked):
+			case err != nil:
+				return n, fmt.Errorf("%s could not be read at the merge base: %w", pin, err)
+			case !n.Holds(dir) && c.held(pin, data):
+				*c.to = append(*c.to, dir)
+			}
+		}
+	}
+	return n, nil
+}
+
+// Packaged is n with the pins of l's own packages read into Pins: the packages
+// that lie in no project of their own, so Since comes first. A package's pin
+// that is wrong is an error.
+func (n Nested) Packaged(tree port.Tree, names port.FileNames, l Loaded) (Nested, error) {
+	n.Pins = nil
+	for _, dir := range n.Packages {
+		if n.Holds(dir) {
+			continue
+		}
+		file, folder := path.Join(dir, l.pinName()), strings.TrimPrefix(dir, l.Folder+"/")
+		if !skipIn(folder) {
+			return n, &PinError{finding(file, 0, "lies in a folder whose name a package cannot have: no pattern, no space at either end and no control character")}
+		}
+		data, err := tree.ReadWithin(l.Root, file, maxPinLine+1, port.AnyName)
+		if err != nil {
+			return n, &PinError{finding(file, 0, "cannot be read: %v", err)}
+		}
+		pin, err := ParsePackagePin(names, file, l.PinPath, data)
+		if err != nil {
+			return n, err
+		}
+		n.Pins = append(n.Pins, PackagePin{Folder: folder, Path: file, Pin: pin})
+	}
+	return n, nil
 }
 
 // NestedAbove is NestedOf over dir and the folders above it, so what it finds

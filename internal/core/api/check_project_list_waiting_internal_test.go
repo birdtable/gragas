@@ -46,12 +46,15 @@ func TestTheListCallsNoRuleOfAToolOutsideItsPluginsVersionsChecked(t *testing.T)
 		return model.Rule{ID: id, Status: model.Active, Strength: model.Must, Bindings: []model.Binding{{Tool: tool, Key: "k", Rung: 1}}}
 	}
 	l := project.Loaded{Pin: model.Pin{Tags: []string{"part:go"}}}
-	got := listedRules(l, holdsFrom{
+	got, err := listedRules(l, holdsFrom{
 		book:    model.Book{Rules: []model.Rule{rule("go.a.1", "lint"), rule("go.b.1", "other")}},
 		units:   []unit{{dir: ".", scope: project.Scope{Parts: []string{"go"}}}},
 		judged:  []audit.Judged{{Rule: "go.a.1", Tool: "lint", Key: "k"}, {Rule: "go.b.1", Tool: "other", Key: "k"}},
 		outside: []string{"lint"}, mask: func(s string) string { return s },
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	states := map[model.RuleID]model.RuleState{}
 	for _, r := range got {
 		states[r.Rule] = r.State

@@ -1,0 +1,10 @@
+$ gragas archive fixture-parent --apply --confirm example
+--- exit 5
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  refused    rulemap/fixture-parent.json has no row for these active rules:
+  go.errors.2
+    add a row for each to rulemap/fixture-parent.json: the rule it goes to, or
+the mark none, with the reason, then archive again
+--- stderr

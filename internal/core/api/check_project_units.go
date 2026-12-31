@@ -98,6 +98,9 @@ func manifestDirs(ctx context.Context, ports port.Ports, repo fs.FS, l project.L
 	if err != nil {
 		return nil, nil, nested, false, err
 	}
+	if nested, err = nested.Packaged(ports.Tree, ports.FileNames, l); err != nil {
+		return nil, nil, nested, false, maskedRefusal(ports.Owned, ask.NamesFile, err)
+	}
 	var out []string
 	for _, p := range paths {
 		dir, ok := strings.CutSuffix(p, "/"+manifest)
@@ -169,14 +172,38 @@ func nestedRows(n project.Nested, mask func(string) string) []model.NotChecked {
 		out = append(out, model.NotChecked{Msg: row})
 	}
 	for _, dir := range n.New {
-		out = append(out, model.NotChecked{Msg: mask(dir) + ": its pin is new since the merge base, so the folder is checked here: " + landThePin})
+		row := mask(dir) + ": its pin is new since the merge base, so the folder is checked here: " + landThePin
+		if slices.Contains(n.Gained, dir) {
+			row += "; the level lines of the package's pin it had do not hold here"
+		}
+		out = append(out, model.NotChecked{Msg: row})
 	}
-	if n.Unasked != "" {
-		out = append(out, model.NotChecked{Msg: "whether the pin of " + mask(strings.Join(n.Projects, ", ")) + " is new since the merge base was not checked: " + mask(n.Unasked)})
+	for _, dir := range n.Was {
+		out = append(out, model.NotChecked{Msg: mask(dir) + ": was a project of its own at the merge base and is a package of this one now, so its own rulebook no longer holds there"})
+	}
+	if asked := slices.Concat(n.Projects, n.Packages); n.Unasked != "" && len(asked) > 0 {
+		out = append(out, model.NotChecked{Msg: "whether the pin of " + mask(strings.Join(asked, ", ")) + " is new since the merge base was not checked: " + mask(n.Unasked)})
 	}
 	for _, r := range n.Refused {
 		r.Mask(mask)
 		out = append(out, model.NotChecked{Msg: mask(r.Path) + ": " + r.Msg + "; it is no project of its own, so it is checked here"})
+	}
+	return out
+}
+
+// brokenPackages are the findings of the pins of n that were packages' at the
+// merge base and are read as none now, which drops what each had raised.
+func brokenPackages(n project.Nested, pinName string, mask func(string) string) []model.GateFinding {
+	var out []model.GateFinding
+	for _, r := range n.Refused {
+		if !slices.Contains(n.Broke, r.Path) {
+			continue
+		}
+		file := path.Join(r.Path, pinName)
+		r.Mask(mask)
+		out = append(out, gateFinding(model.GateUnreadRecord, "package "+mask(r.Path), mask(file), 0,
+			"the merge base holds a package's pin here, and this one is not read, so none of its lines holds: "+r.Msg,
+			"mend the pin"))
 	}
 	return out
 }
@@ -188,14 +215,13 @@ func walkedRow(n int) string {
 	return fmt.Sprintf("packages: git's index could not be read, so %d package(s) were found by a walk of the work tree, which counts a manifest git does not track", n)
 }
 
-// globsUnread is the first rule of the parts named, active or on trial, whose
+// globsUnread is the first followed rule (followedRule), active or on trial, whose
 // scope or exemption gives a path pathglob does not read, and pathglob's
 // refusal, which names the glob; "" and nil when every path reads. Such a glob would match no folder: in a
 // scope that drops the rule in silence, and in an exemption it lifts nothing.
 func globsUnread(b model.Book, parts []string) (string, error) {
 	for _, r := range b.Rules {
-		part, _, _ := strings.Cut(string(r.ID), ".")
-		if r.Status != model.Active && r.Status != model.Trial || !slices.Contains(parts, part) {
+		if r.Status != model.Active && r.Status != model.Trial || !followedRule(r, parts) {
 			continue
 		}
 		var paths []string

@@ -173,7 +173,7 @@ func TestAPlanIsNotMadeUnderAListThatCannotBeRead(t *testing.T) {
 			return waiving(t, of(p), la.Project)
 		},
 		"baseline": func(of func(port.Ports) port.Ports) (*coreapi.Change, *model.Refusal, error) {
-			return coreapi.Baseline(t.Context(), of(p), ask, la, firstCount())
+			return coreapi.Baseline(t.Context(), of(p), ask, la, model.CountReport{Dir: reportsRoot, Name: "r.txt"})
 		},
 		"withdraw": func(of func(port.Ports) port.Ports) (*coreapi.Change, *model.Refusal, error) {
 			return coreapi.Withdraw(t.Context(), of(w.Ports()), book, withdrawReq("1.0.0"))

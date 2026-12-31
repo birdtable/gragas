@@ -3,7 +3,6 @@ package coreapi_test
 import (
 	"context"
 	"errors"
-	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -13,21 +12,6 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
-
-// TestABaselinesPathThatIsALinkAtTheMergeBaseIsAFinding: the finding says to
-// put the file there, and no count is reported as grown.
-func TestABaselinesPathThatIsALinkAtTheMergeBaseIsAFinding(t *testing.T) {
-	t.Parallel()
-	got := baselinedCheck(t, "2026-11-22", baselinesOf(baselineRow("b-1", 9, "2027-06-01")), linkAtBase, true)
-	if kinds := baselineFindings(got); !slices.Equal(kinds, []string{"baseline-grown baselines"}) {
-		t.Fatalf("baseline findings %q, want the one over the link", kinds)
-	}
-	for _, f := range got.Findings {
-		if f.Kind == model.GateBaselineGrown && f.Fix != "put the file itself there on the base branch, with no link on its path" {
-			t.Errorf("fix %q", f.Fix)
-		}
-	}
-}
 
 // TestAReleaseTagWithALinkAtTheHistoryIsAnError: the error names the tag and
 // the path, and no count of releases comes with it.
@@ -45,23 +29,6 @@ func TestAReleaseTagWithALinkAtTheHistoryIsAnError(t *testing.T) {
 	}
 	if out.Releases != 0 {
 		t.Errorf("%d release tags counted as read", out.Releases)
-	}
-}
-
-// TestABaselinesFolderThatIsALinkAtTheMergeBaseNamesTheFolder: the finding
-// names the link, not the file below it.
-func TestABaselinesFolderThatIsALinkAtTheMergeBaseNamesTheFolder(t *testing.T) {
-	t.Parallel()
-	got := baselinedCheck(t, "2026-11-22", baselinesOf(baselineRow("b-1", 9, "2027-06-01")), linkAboveBase, true)
-	folder := path.Dir(baselinesFile)
-	var msgs []string
-	for _, f := range got.Findings {
-		if f.Kind == model.GateBaselineGrown {
-			msgs = append(msgs, f.Msg)
-		}
-	}
-	if len(msgs) != 1 || !strings.HasPrefix(msgs[0], folder+" is a symbolic link") {
-		t.Errorf("findings %q, want the one naming %s", msgs, folder)
 	}
 }
 

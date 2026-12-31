@@ -13,6 +13,8 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
+
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // docsBook is a rulebook init wrote as tables, with no rule.
@@ -34,20 +36,15 @@ func docsRun(t *testing.T, dir, cols string, args ...string) result {
 func tree(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	err := filepath.WalkDir(dir, func(path string, e os.DirEntry, err error) error {
-		if err != nil || e.IsDir() {
-			return err
+	for _, e := range repotest.ListOrNone(t, dir, "") {
+		if e.Dir {
+			continue
 		}
-		data, err := os.ReadFile(path)
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(e.Path)))
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
-		rel, err := filepath.Rel(dir, path)
-		out[filepath.ToSlash(rel)] = string(data)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
+		out[e.Path] = string(b)
 	}
 	return out
 }

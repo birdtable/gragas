@@ -36,6 +36,17 @@
       "cleared_after": "30d"
     },
     {
+      "kind": "answers",
+      "holds": "the plugins' answers a check keeps, one file each",
+      "built": true,
+      "files": 0,
+      "size": 0,
+      "oldest": null,
+      "age": null,
+      "oldest_note": "nothing is kept",
+      "cleared_after": "0d"
+    },
+    {
       "kind": "releases",
       "holds": "the rulebook releases fetched",
       "built": false,

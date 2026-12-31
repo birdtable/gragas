@@ -36,20 +36,19 @@ func (s *session) newRoot(ctx context.Context) *cobra.Command {
 	// nearest one, and the error handler says what to type.
 	root.RunE = func(c *cobra.Command, _ []string) error {
 		if !s.canAsk() {
-			// Nobody can answer a menu: the help, and the usage ending.
-			if err := c.Help(); err != nil {
-				return fmt.Errorf("print help: %w", err)
-			}
-			s.dieSaying("gragas --help", "no command given, and nobody to ask which one", "see `gragas --help`")
-			return exitErr(exit.Usage)
+			return s.helpInPlaceOfTheMenu(c)
 		}
-		argv, picked := s.menu(ctx)
+		argv, outcome := s.menu(ctx)
 		if c.Context().Err() != nil {
 			// Stopped while the question was open, which a read of a line can
 			// outlast: what was typed after the stop starts nothing.
 			return exitErr(s.end(ending{word: model.Failed, what: stoppedAtMenu, next: "gragas"}))
 		}
-		if !picked {
+		if outcome == model.PickFailed {
+			// The person was never asked, so this is no answer of theirs.
+			return s.helpInPlaceOfTheMenu(c)
+		}
+		if argv == nil {
 			return nil // backed out of the menu: an answer, and nothing to say
 		}
 		next := s.newRoot(ctx)
@@ -167,13 +166,23 @@ func mayWrite(c *cobra.Command) bool {
 
 // menu offers the commands that fit the working folder at a terminal and
 // returns the argv picked. It collects and never applies: the command it
-// returns runs with its own form.
-func (s *session) menu(ctx context.Context) ([]string, bool) {
-	picked, ok := s.p.World.Terminal.Pick(menuTitle, menuChoices(commands(), s.place(ctx)), menuHint)
-	if !ok || picked == "" {
-		return nil, false
+// returns runs with its own form. The argv is nil unless a row was picked.
+func (s *session) menu(ctx context.Context) ([]string, model.PickOutcome) {
+	picked, outcome := s.p.World.Terminal.Pick(menuTitle, menuChoices(commands(), s.place(ctx)), menuHint)
+	if outcome != model.PickAnswered || picked == "" {
+		return nil, outcome
 	}
-	return []string{picked}, true
+	return []string{picked}, outcome
+}
+
+// helpInPlaceOfTheMenu is the bare command where no menu can be put to a
+// person: the help, and the usage ending with its line.
+func (s *session) helpInPlaceOfTheMenu(c *cobra.Command) error {
+	if err := c.Help(); err != nil {
+		return fmt.Errorf("print help: %w", err)
+	}
+	s.dieSaying("gragas --help", "no command given, and nobody to ask which one", "see `gragas --help`")
+	return exitErr(exit.Usage)
 }
 
 // canAsk is whether the run may show the menu: a person at a terminal, not

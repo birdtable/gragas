@@ -87,8 +87,9 @@ func TestTheWalkFSRowAllowsOnlyPackagesThatWalk(t *testing.T) {
 
 // TestTheWalkFSBanFiresOutsideItsPackages runs the pinned golangci-lint with
 // the repository's .golangci.yml over a walk of an fs.FS in a package the row
-// does not allow, in a folder below one it does and under another import name,
-// and over one in the owner, in each allowed package and in a test file.
+// does not allow, in a folder below one it does, under another import name and
+// in a test file the row does not name, and over one in the owner, in each
+// allowed package and in a test file it names.
 // Planted failure: the plants are the failure; the row turned back to later,
 // or an exclusion widened over a plant's file, leaves it unreported.
 func TestTheWalkFSBanFiresOutsideItsPackages(t *testing.T) {
@@ -98,12 +99,19 @@ func TestTheWalkFSBanFiresOutsideItsPackages(t *testing.T) {
 	)
 	row := walkFSRow(t)
 	files, _ := osBanModule(t, nil)
-	plants := []string{"internal/apply/plant.go", "internal/core/api/below/plant.go", "internal/host/git/plant.go"}
+	plants := []string{"internal/apply/plant.go", "internal/core/api/below/plant.go", "internal/host/git/plant.go", "internal/apply/walk_test.go"}
 	files[plants[0]] = "package apply" + body
 	files[plants[1]] = "package below" + body
 	files[plants[2]] = "package git" + strings.ReplaceAll(strings.ReplaceAll(body, "fs.", "iofs."), "import ", "import iofs ")
-	allowed := []string{"internal/apply/walk_test.go"}
-	files[allowed[0]] = "package apply" + strings.ReplaceAll(body, "Walk(f", "walk(f") + "\nvar _ = walk\n"
+	testBody := strings.ReplaceAll(body, "Walk(f", "walk(f") + "\nvar _ = walk\n"
+	files[plants[3]] = "package apply" + testBody
+	named := row.Tests.Files[0].Path
+	if strings.HasPrefix(named, "cmd/") {
+		files[named] = "package main" + testBody + "\nfunc main() {}\n"
+	} else {
+		files[named] = "package " + path.Base(path.Dir(named)) + testBody
+	}
+	allowed := []string{named}
 	for _, pkg := range append([]string{row.Owner}, allowedPackages(row)...) {
 		name := path.Base(pkg)
 		if strings.HasPrefix(pkg, "cmd/") {

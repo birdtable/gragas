@@ -160,7 +160,7 @@ func sayNotEach(t *testing.T, p named, onceOnly bool) {
 		"gragas decision govern": {"--decision", "wrap", "--setting", "review_days", "--new-value", "180"},
 		"gragas upgrade":         nil, "gragas validate": nil, "gragas version": nil,
 		"gragas waive":    {"base.general.1", "--reason", "later"},
-		"gragas withdraw": {"v1.0.0", "--reason", "wrong"},
+		"gragas withdraw": {"v1.0.0", "--reason", "wrong"}, "gragas archive": {name},
 		"gragas docs":     {"--profile", "docusaurus", "--out"}, // each run adds a folder of its own
 		"gragas explorer": {"--packaging", "standalone", "--out"},
 		"gragas cache":    nil, "gragas cache list": nil, "gragas cache clear": nil, "gragas contract": nil,

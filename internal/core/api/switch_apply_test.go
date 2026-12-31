@@ -54,15 +54,17 @@ func (s swProject) at() string {
 	return s.holds
 }
 
-// swBaselines is a baselines file of one baseline for each of rules.
+// baselinesFile is where the project keeps its record of old findings.
+const baselinesFile = ".gragas/baseline.jsonl"
+
+// swBaselines is a record of old findings, one row for each of rules.
 func swBaselines(t *testing.T, rules ...string) string {
 	t.Helper()
-	by := model.Stamp{By: "team-a", On: "2026-10-01"}
-	have := model.Baselines{Format: 1, Baselines: []model.Baseline{}}
-	for i, rule := range rules {
-		have.Baselines = append(have.Baselines, model.Baseline{ID: "old-" + string(rune('a'+i)), Rule: rule, Tool: "standin", Count: 3, Owner: "team-a", ZeroBy: "2027-01-01", Created: by, Counted: by})
+	have := project.WeakerRecord{FindingTools: []string{"standin"}}
+	for _, rule := range rules {
+		have.Findings = append(have.Findings, model.BaselineRow{Count: 3, Path: "a.go", Rule: rule, Tool: "standin"})
 	}
-	data, err := project.RenderBaselines(have)
+	data, err := project.RenderWeakerRecord(have)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -394,8 +396,6 @@ func TestASwitchStopsBeforeItWrites(t *testing.T) {
 		"a part it lacks": {s: swProject{target: func(files map[string]string) {
 			files[format.RulebookFile] = strings.ReplaceAll(files[format.RulebookFile], `"slug": "base"}`, `"slug": "other"}`)
 		}}, word: model.NotReady, says: "release 2.0.0 of globex cannot judge the project: not ready: " + pinFile + " names base", fetch: 1},
-		"baselines by hand": {s: swProject{files: map[string]string{baselinesFile: strings.Replace(swBaselines(t, "std.errors.2"), `"zero_by"`, `"tool_file":"","zero_by"`, 1)}},
-			word: model.Refused, says: baselinesFile, fetch: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -419,6 +419,23 @@ func TestASwitchStopsBeforeItWrites(t *testing.T) {
 				t.Errorf("the stopped switch wrote: %+v", after)
 			}
 		})
+	}
+}
+
+// TestASwitchOverARecordThatDoesNotReadIsNotReady: a record of old findings
+// with a line that does not read ends the switch not ready, and nothing is
+// written. Risk: a record written anew without the findings it held.
+func TestASwitchOverARecordThatDoesNotReadIsNotReady(t *testing.T) {
+	t.Parallel()
+	s := swProject{files: map[string]string{baselinesFile: "{}\n"}}
+	w := s.world(t)
+	before := swFiles(w)
+	ch, r, err := s.over(t, w.Ports(), w)
+	if ch != nil || r != nil || !errors.Is(err, coreapi.ErrNotReady) {
+		t.Fatalf("got a change %t, %s, %v; want not ready", ch != nil, said(r), err)
+	}
+	if after := swFiles(w); !maps.Equal(after, before) {
+		t.Errorf("the stopped switch wrote: %+v", after)
 	}
 }
 
@@ -928,7 +945,7 @@ func TestASwitchWritesTheAgentFilesFromTheSkipsItLeaves(t *testing.T) {
 		t.Fatalf("the skip was not re-keyed:\n%s", pin)
 	}
 	book := []model.StoreFile{{Name: format.RulebookFile, Data: []byte(s.arrived(t)[format.RulebookFile])}}
-	if err := coreapi.AgentsBuiltWith(t.Context(), w.Ports(), upRepo, book, nil); err != nil {
+	if err := coreapi.AgentsBuiltWith(t.Context(), w.Ports(), upRepo, upProject{}.asked(w), book, nil); err != nil {
 		t.Fatal(err)
 	}
 	if judged := answersLoaded(t, w); judged != written || !strings.Contains(judged, `"rule_id":"std.errors.20","verdict":"left_out"`) {

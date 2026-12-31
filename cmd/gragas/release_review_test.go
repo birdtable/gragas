@@ -3,7 +3,9 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -11,6 +13,7 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // reviewBook is a rulebook that asks for a second reviewer, with the owners me,
@@ -224,22 +227,19 @@ func TestTheReviewKeepsNothingOfGitsIdentity(t *testing.T) {
 	}
 	files := 0
 	for _, root := range []string{dir, cfg.StateDir} {
-		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				if d != nil && d.Name() == ".git" {
-					return filepath.SkipDir // git's own config holds it
-				}
-				return err
+		for _, e := range repotest.ListOrNone(t, root, "") {
+			if e.Dir || slices.Contains(strings.Split(path.Dir(e.Path), "/"), ".git") {
+				continue // git's own config holds it
 			}
+			path := filepath.Join(root, filepath.FromSlash(e.Path))
 			data, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
 			files++
 			if strings.Contains(string(data), "Quillon") || strings.Contains(string(data), "qmarsh") {
 				t.Errorf("%s holds git's identity", path)
 			}
-			return err
-		})
-		if err != nil {
-			t.Fatal(err)
 		}
 	}
 	if files == 0 {

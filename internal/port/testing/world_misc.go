@@ -139,9 +139,11 @@ type Term struct {
 	// Input is what Line reads, one line per call, in order.
 	Input []string
 	// Asking is whether CanAsk is true, and Picks the values Pick answers, one
-	// per call, in order; an empty one is backing out.
-	Asking bool
-	Picks  []string
+	// per call, in order; an empty one is backing out. PickFails is a menu that
+	// cannot be shown.
+	Asking    bool
+	Picks     []string
+	PickFails bool
 }
 
 type term struct{ Term }
@@ -151,7 +153,7 @@ type term struct{ Term }
 func (w *World) SeedTerminal(t Term) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.term = &term{Term{Width: t.Width, Colors: t.Colors, Answers: slices.Clone(t.Answers), Input: slices.Clone(t.Input), Asking: t.Asking, Picks: slices.Clone(t.Picks)}}
+	w.term = &term{Term{Width: t.Width, Colors: t.Colors, Answers: slices.Clone(t.Answers), Input: slices.Clone(t.Input), Asking: t.Asking, Picks: slices.Clone(t.Picks), PickFails: t.PickFails}}
 }
 
 // terminal is the scripted terminal, or nil after failing the test for call.
@@ -269,19 +271,26 @@ func (x terminalPort) CanAsk() bool {
 }
 
 // Pick answers the next of Term.Picks and records its title in World.Picked.
-// With no choice, no one to ask or no pick left, nothing is picked.
-func (x terminalPort) Pick(title string, choices []model.Choice, flag string) (string, bool) {
+// With no choice or no one to ask, the menu is not asked; with no pick left, it
+// is backed out of.
+func (x terminalPort) Pick(title string, choices []model.Choice, flag string) (string, model.PickOutcome) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
 	t, err := x.w.terminal("Terminal.Pick")
 	if err != nil || !t.Asking || len(choices) == 0 {
-		return "", false
+		return "", model.PickNotAsked
 	}
 	x.w.Picked = append(x.w.Picked, title+" ["+flag+"]")
+	if t.PickFails {
+		return "", model.PickFailed
+	}
 	if len(t.Picks) == 0 {
-		return "", false
+		return "", model.PickBackedOut
 	}
 	v := t.Picks[0]
 	t.Picks = t.Picks[1:]
-	return v, v != ""
+	if v == "" {
+		return "", model.PickBackedOut
+	}
+	return v, model.PickAnswered
 }

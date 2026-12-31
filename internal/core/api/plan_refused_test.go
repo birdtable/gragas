@@ -95,13 +95,12 @@ func waiving(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*coreapi.Chang
 		model.WaiveRule{Rule: "std.errors.2", Path: "internal/legacy", Reason: "Old code.", Owner: "team-a", Expiry: "2027-01-01"})
 }
 
-// counting asks for a baseline of a rule of the stand-in, through the ports p.
+// counting asks for a baseline of a report, through the ports p.
 func counting(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*coreapi.Change, *model.Refusal, error) {
 	t.Helper()
-	ask.Files.Baselines = ".gragas/baselines.json"
+	ask.Files.Baselines = recordFile
 	return coreapi.Baseline(t.Context(), p, model.ChangeAsk{Command: "gragas baseline", Applies: "gragas baseline --apply", Who: testWho, Run: "run-1"},
-		coreapi.LedgerAsk{Start: upRepo, PinFile: pinFile, Project: ask},
-		model.CountBaseline{ID: "old-errors", Rule: "std.errors.2", Tool: "standin", Count: 3, Counted: true, Owner: "team-a", ZeroBy: "2027-01-01", Ticket: "acme/api#12"})
+		coreapi.LedgerAsk{Start: upRepo, PinFile: pinFile, Project: ask}, model.CountReport{Dir: reportsRoot, Name: "r.txt", Tool: "golangci-lint"})
 }
 
 // TestAReleaseRefusedInThePlanIsToldFromAFault: each plan command reads its
@@ -169,12 +168,11 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 		{name: "baseline", at: format.RulebookFile, next: restoreTheLock,
 			change: func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error) {
 				t.Helper()
-				u, sum := parted(t)
-				w, _, ask := u.world(t)
-				fetchedInto(t, w, sum)
-				p := w.Ports()
+				c := countedProject(t)
+				c.report([]string{"std.errors.1 a.go 1"})
+				p := c.p
 				p.Tree = over(p.Tree)
-				return counting(t, p, ask)
+				return counting(t, p, c.la.Project)
 			}},
 	} {
 		for how, fault := range map[string]error{"changed": nil, "a broken disk": errors.New("input/output error")} {

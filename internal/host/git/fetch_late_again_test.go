@@ -3,9 +3,9 @@ package git_test
 import (
 	"errors"
 	"io"
-	"io/fs"
 	"net"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // lateThen listens on the loopback and answers nothing while late is true;
@@ -57,24 +58,21 @@ func lateThen(t *testing.T, to string, late *atomic.Bool) string {
 	return p
 }
 
+// belowGitFolder is whether a folder on the way to the slash path is a .git one.
+func belowGitFolder(p string) bool {
+	parts := strings.Split(p, "/")
+	return slices.ContainsFunc(parts[:len(parts)-1], func(s string) bool { return strings.HasSuffix(s, ".git") })
+}
+
 // lateLeft is every file the releases cache holds outside its
 // repositories.
 func lateLeft(t *testing.T, rels string) []string {
 	t.Helper()
 	var out []string
-	err := filepath.WalkDir(rels, func(p string, d fs.DirEntry, err error) error {
-		switch {
-		case err != nil:
-			return err
-		case d.IsDir() && strings.HasSuffix(p, ".git"):
-			return fs.SkipDir
-		case !d.IsDir() && !strings.HasSuffix(p, ".lock"):
-			out = append(out, p)
+	for _, e := range repotest.ListOrNone(t, rels, "") {
+		if !e.Dir && !strings.HasSuffix(e.Path, ".lock") && !belowGitFolder(e.Path) {
+			out = append(out, filepath.Join(rels, filepath.FromSlash(e.Path)))
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	return out
 }

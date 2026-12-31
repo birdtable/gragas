@@ -1,0 +1,11 @@
+$ gragas archive fixture-parent --apply --confirm example
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  done       2 files written, run <id>; rulebook example is
+  archived, with the successor fixture-parent; release it with --releases, and
+  with --previous, the folder of the last release, so that the rule map is
+  published, and then push withdrawn.json
+    gragas release --help
+--- stderr

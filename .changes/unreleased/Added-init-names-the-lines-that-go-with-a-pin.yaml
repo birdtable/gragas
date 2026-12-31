@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  Where `init` replaces a pin, its plan names the `change`, `level`, `skip` and `take` lines the new pin lacks, on the screen and in `--json` as `dropped`. Who still wants one writes it into the new pin.
+time: 2026-12-31T00:50:00Z

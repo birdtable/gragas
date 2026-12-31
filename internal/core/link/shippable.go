@@ -181,6 +181,13 @@ func Unserved(book model.Book, served func(tool string) bool, answered func(mode
 	return canon.SortedKeys(seen)
 }
 
+// Serves is whether b is at one of targets, those the plugin of its tool names:
+// an entry at another reaches no preset. A release, a project's build and check
+// all ask it here.
+func Serves[T ~string](targets []T, b model.Binding) bool {
+	return slices.Contains(targets, T(b.Target))
+}
+
 // An UnservedTarget is a tool a rule binds at a target its plugin does not
 // serve, so what the rule binds there reaches no preset.
 type UnservedTarget struct {
@@ -202,7 +209,7 @@ func UnservedTargets(book model.Book, targets func(tool string) ([]model.TargetT
 		for _, b := range r.Bindings {
 			ts, ok := targets(b.Tool)
 			u := UnservedTarget{Rule: r.ID, Tool: b.Tool, Target: b.Target}
-			if ok && b.Rung < model.MaxRung && !slices.Contains(ts, b.Target) && !slices.Contains(out, u) {
+			if ok && b.Rung < model.MaxRung && !Serves(ts, b) && !slices.Contains(out, u) {
 				out = append(out, u)
 			}
 		}
@@ -289,7 +296,7 @@ func gather(book model.Book, chain model.Chain, wanted func(tool string) bool, h
 				notes = append(notes, where+" is not shipped: another binding of the entry stands in its place")
 			case !ok:
 				notes = append(notes, where+" is not shipped: no "+holder+" holds the tool")
-			case !slices.Contains(ts, b.Target):
+			case !Serves(ts, b):
 				notes = append(notes, where+" is not shipped: the tool does not cover that target")
 			default:
 				if side, stands := sideOf(chain, ref); side > 0 && !stands {

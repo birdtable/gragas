@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/gragas/internal/dev/newcommand"
 	"github.com/birdtable/gragas/internal/dev/templates/command"
 	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
@@ -46,12 +47,11 @@ func do(t *testing.T, args ...string) (int, string, string) {
 func files(t *testing.T, dir string) int {
 	t.Helper()
 	n := 0
-	_ = filepath.WalkDir(dir, func(_ string, d os.DirEntry, _ error) error {
-		if d != nil && !d.IsDir() {
+	for _, e := range repotest.List(t, dir, "") {
+		if !e.Dir {
 			n++
 		}
-		return nil
-	})
+	}
 	return n
 }
 

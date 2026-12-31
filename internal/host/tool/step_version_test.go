@@ -73,6 +73,7 @@ func TestAStepsVersionRunStartsInAnEmptyFolderOfItsOwn(t *testing.T) {
 // the package's other tests and cannot be parallel.
 // Planted: versionFolder left out (the folder below the root is red).
 func TestAStepsVersionRunIsNeverMadeInTheProject(t *testing.T) {
+	// serial: it sets the folder and the temp folder of this process, which Bind reads
 	root := private(t)
 	outside := private(t)
 	mark := root + "/marked"

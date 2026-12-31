@@ -256,7 +256,7 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	}
 	// the lock will name the installed build of the release it takes
 	w.installed = got.place
-	if err := w.place(ctx, got.to); err != nil {
+	if err := w.place(ctx, got.from, got.to); err != nil {
 		return upgrading{}, err
 	}
 	if err := w.harnesses(ctx, got.to); err != nil {
@@ -273,11 +273,7 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	if err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
 	}
-	if len(opened.Lines) > 0 {
-		u.places = []model.Section{opened}
-	}
-	if shown := r.shownParts(ctx, got.to); len(shown.Lines) > 0 {
-		u.places = append(u.places, shown)
-	}
+	u.places = r.belowMoves(ctx, got.to, opened)
+	u.places = append(u.places, waitSections(w.held, say)...)
 	return u, nil
 }

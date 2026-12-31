@@ -76,7 +76,7 @@ func readList(ctx context.Context, p port.Ports, ask FetchAsk, got model.Fetch, 
 		return w, keptList{}, fetchSaid(p.Owned, ask.NamesFile, fmt.Errorf("read the withdrawn list: %w", err))
 	}
 	kept := keptList{archived: release.StateArchive(read.List)}
-	w.Commit, w.Cached, w.Unread = read.Commit, read.Cached, read.Unread
+	w.Commit, w.Cached, w.Unread, w.Archived = read.Commit, read.Cached, read.Unread, release.StateArchive(read.List)
 	if e, ok := release.Listed(read.List, got.Version); ok {
 		w.Release = &model.FetchWithdrawal{Reason: e.Reason, Date: e.Date}
 	}

@@ -1,0 +1,3 @@
+kind: Changed
+body: '`gragas baseline <report>` records the findings of a linter''s report by rule and file in `.gragas/baseline.jsonl`, and `--check` fails on more. A rule that waits or is at report has no old finding. It replaces the counts typed with flags, and `.gragas/baselines.json` is not read any more.'
+time: 2026-12-30T22:00:00Z

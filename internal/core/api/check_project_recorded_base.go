@@ -121,7 +121,7 @@ func (c *recordedCheck) noLongerAsked(l project.Loaded, id string, rules baseRul
 	why := "the rule is not in play here"
 	part, _, _ := strings.Cut(id, ".")
 	switch {
-	case !slices.Contains(l.Pin.Parts(), part):
+	case !followedID(l.Pin, id):
 		why = "the project no longer takes " + c.text(part)
 	case slices.ContainsFunc(rules.book.Rules, func(r model.Rule) bool { return string(r.ID) == id && r.Status == model.Retired }):
 		why = l.BookName() + " has retired " + c.text(id)

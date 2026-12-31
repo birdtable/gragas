@@ -138,7 +138,7 @@ func validated(ctx context.Context, p port.Ports, root model.Root, namesFile str
 		findings = append(slices.Clone(findings), model.Finding{Entity: "rulebook", File: rep.identityFile(),
 			Msg: "explorer_url holds a \"#\", which a route of the explorer cannot follow: no explorer link is made"})
 	}
-	return rep, model.Validation{Dir: rep.Dir, Rules: len(rep.Book.Rules), Findings: findings, Notices: rep.Notices, Held: rep.Held, Refused: rep.Refused}, nil
+	return rep, model.Validation{Dir: rep.Dir, Rules: len(rep.Book.Rules), Findings: findings, Notices: append(rep.Notices, replacesNothing(rep.Book.Rules)...), Held: rep.Held, Refused: rep.Refused}, nil
 }
 
 // filling are the findings on the bindings a project's places fill, their words

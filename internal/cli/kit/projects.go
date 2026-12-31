@@ -86,4 +86,8 @@ type Releases interface {
 	// list. It cannot be taken back, so besides the yes it asks for the
 	// release by name: typed at a terminal, or confirmed, --confirm's words.
 	Withdraw(ctx context.Context, cmd Cmd, req model.WithdrawRelease, confirmed string) int
+	// Archive plans archiving this rulebook in favour of the one req names, in
+	// the same list. It cannot be taken back either, so it asks for this
+	// rulebook by name: typed at a terminal, or confirmed, --confirm's words.
+	Archive(ctx context.Context, cmd Cmd, req model.ArchiveRulebook, confirmed string) int
 }

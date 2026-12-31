@@ -1,6 +1,5 @@
 # Paths the adapter refuses by their spelling (checkPath), wherever a caller
-# hands one: a Blob of a rev and a Commit of the work tree both refuse each
-# before git runs. A line is a path as a Go string literal, then what it is.
+# hands one: a Blob of a rev refuses each before git runs. A line is a path as a Go string literal, then what it is.
 # Some are spelled as one system's paths, so they are data here, not code.
 "" an empty path
 "/work/scratch/x" an absolute path

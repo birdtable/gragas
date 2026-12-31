@@ -99,28 +99,12 @@ type entry struct {
 	// size is the length of the path it names.
 	link bool
 	// gitlink is mode 160000: a submodule, the commit it names in oid and
-	// no size. Only Commit reads one, to refuse a file written over it or
-	// below it; every listing leaves it out.
+	// no size, and no file of the tree's own.
 	gitlink bool
 }
 
 func (e entry) model() model.Entry {
 	return model.Entry{Path: e.path, Size: e.size, Exec: e.exec, Link: e.link, Submodule: e.gitlink, Object: e.oid.text}
-}
-
-// fileMode is the tree's mode field of e, as git writes it: 160000 for a
-// submodule, 120000 for a link, 100755 for a file it runs, 100644 for any
-// other.
-func (e entry) fileMode() string {
-	switch {
-	case e.gitlink:
-		return "160000"
-	case e.link:
-		return "120000"
-	case e.exec:
-		return "100755"
-	}
-	return "100644"
 }
 
 // parseSize reads a blob's size: decimal digits, no sign, no leading zero.
@@ -197,8 +181,7 @@ func fileOf(say func(string) string, mode, oid, size, path string, width *int) (
 // git's order is the paths' bytes, each path after the one before it, and
 // every lookup in a listing searches it so. A listing out of that order, a
 // hand-made tree's, is refused, naming the first path out of place: a search
-// would miss what it holds, and a Commit would write over a link it never
-// found.
+// would miss what it holds.
 func parseTree(say func(string) string, out []byte) ([]entry, error) {
 	recs, err := records(out)
 	if err != nil {

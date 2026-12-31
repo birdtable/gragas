@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -17,6 +18,8 @@ import (
 type answers struct {
 	mu   sync.Mutex
 	kept map[canon.Digest]*keptAnswer
+	// made are the folders the command's reads made.
+	made []string
 }
 
 // keptAnswer is one request's: mu is held over the call that makes it, so a second
@@ -47,6 +50,9 @@ type oncePlugin struct {
 func madeIn(p port.Plugin, made string) port.Plugin {
 	if o, ok := p.(oncePlugin); ok {
 		o.made = made
+		o.answers.mu.Lock()
+		defer o.answers.mu.Unlock()
+		o.answers.made = append(o.answers.made, made)
 		return o
 	}
 	return p
@@ -152,4 +158,14 @@ func (s *answers) at(key canon.Digest) *keptAnswer {
 		s.kept[key] = &keptAnswer{}
 	}
 	return s.kept[key]
+}
+
+// madeFolders are the folders the command's reads have made so far.
+func (r *Reads) madeFolders() []string {
+	if r == nil || r.answers == nil {
+		return nil
+	}
+	r.answers.mu.Lock()
+	defer r.answers.mu.Unlock()
+	return slices.Clone(r.answers.made)
 }

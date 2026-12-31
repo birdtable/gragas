@@ -160,7 +160,7 @@ func ProjectPath(f ProjectFile, of string) string {
 	case ProjectHistory:
 		return path.Join(ProjectDir, "history.jsonl")
 	case ProjectBaselines:
-		return path.Join(ProjectDir, "baselines.json")
+		return path.Join(ProjectDir, "baseline.jsonl")
 	case ProjectChecks:
 		return path.Join(ProjectDir, "checks.json")
 	case ProjectLayout:
@@ -246,7 +246,9 @@ func Persisted() []Kept {
 			Durability: "the journal is append, one line, flushed, and written whole again by a forget; a copy is made once, flushed before its file changes"},
 		{Names: []string{ExplainFolder + "/*", ConfigFolder + "/*"}, Place: InCache, WrittenBy: "explain, tools and check, one file a root, named by its digest; cache clear removes one past keep or unreadable",
 			Rebuilt: "yes: from the rulebook, the lock and the manifests, or the tools' config, on the next need", Durability: "replaced whole: a reader sees the old file or the new one", Built: true},
-		{Names: []string{"kept/" + ExplainFolder + "/*", "kept/" + ConfigFolder + "/*"}, Place: InState,
+		{Names: []string{AnswersFolder + "/*"}, Place: InCache, WrittenBy: "check outside CI, one file a plugin's answer, the oldest of a root removed past its bound; cache clear removes every one",
+			Rebuilt: "yes: the plugin is asked again", Durability: "replaced whole: a reader sees the old file or the new one", Built: true},
+		{Names: []string{"kept/" + ExplainFolder + "/*", "kept/" + ConfigFolder + "/*", "kept/" + AnswersFolder + "/*"}, Place: InState,
 			WrittenBy: "explain, tools and check, each the digest of one kept file of the cache folder, which is used only while it has that digest; cache clear removes one whose file is gone",
 			Rebuilt:   "yes: with the kept file, on the next need", Durability: "replaced whole", Built: true},
 		{Names: []string{ReleasesFolder + "/*"}, Place: InCache, WrittenBy: "fetch, managed by cache",

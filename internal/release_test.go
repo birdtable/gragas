@@ -67,7 +67,7 @@ func TestTheReleaseBuildFetchesNothing(t *testing.T) {
 	build := taskSection(t, "release-build")
 	for _, want := range []string{
 		"GOPROXY: \"off\"", "GOFLAGS: -mod=readonly",
-		"go run -trimpath ./cmd/gragas-release build -out '{{.RELEASE_DIR}}' -goreleaser '{{.TOOLS}}/goreleaser{{exeExt}}' -prebuilt '{{.ROOT_DIR}}/.tools/engine'",
+		"go run -trimpath ./cmd/gragas-release build -out '{{.RELEASE_DIR}}' -goreleaser '{{.TOOLS}}/goreleaser{{exeExt}}' -sbom-tool '{{.TOOLS}}/cyclonedx-gomod{{exeExt}}' -prebuilt '{{.ROOT_DIR}}/.tools/engine'",
 		"{{if .PUBLISH}} -publish -tag \"$('{{.TOOLS}}/changie{{exeExt}}' latest)\" -notes '{{.ROOT_DIR}}/.changes'{{end}}",
 	} {
 		if !strings.Contains(build, want) {
@@ -79,7 +79,7 @@ func TestTheReleaseBuildFetchesNothing(t *testing.T) {
 	last := 0
 	for _, want := range []string{
 		"./cmd/gragas-release build ",
-		`'{{.TOOLS}}/hatch{{exeExt}}' release check --dist '{{.RELEASE_DIR}}/a/dist' --wrapped{{range .CROSS}} "gragas_${v}_{{replace "/" "_" .}}.tar.gz"{{end}}`,
+		`'{{.TOOLS}}/hatch{{exeExt}}' release check --dist '{{.RELEASE_DIR}}/a/dist' --wrapped{{range .CROSS}} "gragas_${v}_{{replace "/" "_" .}}.tar.gz" "gragas_${v}_{{replace "/" "_" .}}.tar.gz.cdx.json"{{end}}`,
 		`./cmd/gragas-release verify -C '{{.RELEASE_DIR}}/a' -dist '{{.RELEASE_DIR}}/a/dist' -tag "$tag" -systems '{{join "," .CROSS}}' -engine '{{.ROOT_DIR}}/.tools/engine' -record '{{.RELEASE_DIR}}/unpack.json'`,
 	} {
 		i := strings.Index(build, want)
@@ -91,7 +91,7 @@ func TestTheReleaseBuildFetchesNothing(t *testing.T) {
 	step := read(t, "cmd/gragas-release/build.go")
 	// buildStep, then the cleanClones it calls first, below it in the file
 	order := []string{
-		"heldGoreleaser(", "cleanClones(", `"GOCACHE="`, "tc.Release(", "compareStep(",
+		"heldTools(", "cleanClones(", `"GOCACHE="`, "tc.Release(", "compareStep(",
 		`"clone", "-q", "--no-local", "--no-checkout"`, `"checkout", "-q", "--detach"`, "sourcesStep(",
 	}
 	at := -1

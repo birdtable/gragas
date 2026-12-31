@@ -1,8 +1,8 @@
 package journeys
 
 import (
-	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -10,6 +10,8 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // releaseRepo is a bare repository on this machine whose tag v1.0.0 holds
@@ -74,17 +76,15 @@ func lockExample(t *testing.T, dir string) {
 func cachedBooks(t *testing.T, env map[string]string) []string {
 	t.Helper()
 	var found []string
-	err := filepath.WalkDir(appFolders(t, env).Cache, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() && d.Name() == "rulebook.json" && strings.Contains(filepath.ToSlash(p), "/releases/") {
+	cache := appFolders(t, env).Cache
+	if _, err := os.Stat(cache); os.IsNotExist(err) {
+		return nil
+	}
+	for _, e := range repotest.ListOrNone(t, cache, "") {
+		p := filepath.Join(cache, filepath.FromSlash(e.Path))
+		if !e.Dir && path.Base(e.Path) == "rulebook.json" && strings.Contains(filepath.ToSlash(p), "/releases/") {
 			found = append(found, p)
 		}
-		return nil
-	})
-	if err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
 	}
 	return found
 }

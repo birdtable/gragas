@@ -25,7 +25,7 @@ func TestACommandOverAReleaseRefusedEndsRefused(t *testing.T) {
 	for name, args := range map[string][]string{
 		"waive": {"waive", "std.errors.2", "--path", "internal/legacy", "--reason", "Old code.",
 			"--waiver-owner", "team-a", "--expiry", "2027-12-31"},
-		"baseline":       {"baseline", "old-errors", "--rule", "std.errors.2", "--tool", "standin", "--count", "3", "--baseline-owner", "team-a", "--ticket", "acme/api#12", "--zero-by", "2027-12-31"},
+		"baseline":       {"baseline", "report.json", "--apply"},
 		"preset":         {"preset"},
 		"preset --check": {"preset", "--check"},
 	} {
@@ -76,7 +76,7 @@ func TestACommandOverAReleaseRefusedEndsRefused(t *testing.T) {
 					if code != c.code || !strings.Contains(said, c.says) || !strings.Contains(said, c.next) {
 						t.Fatalf("exit %d, want %d, %q and %q\n%s", code, c.code, c.says, c.next, said)
 					}
-					if j.file(pinPath) != pin || j.file(lock) != held || j.has(".gragas/waivers.jsonl") || j.has(".gragas/baselines.json") {
+					if j.file(pinPath) != pin || j.file(lock) != held || j.has(".gragas/waivers.jsonl") || j.has(".gragas/baseline.jsonl") {
 						t.Error("a file was written")
 					}
 					if !asJSON {

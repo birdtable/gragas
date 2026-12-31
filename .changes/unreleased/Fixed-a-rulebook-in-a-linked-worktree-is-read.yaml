@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+    A rulebook at the top of a linked git worktree or of a submodule is read as any other. There `.git` is a file: the plain file of that name at the folder's top is passed over, as the folder is, and is in no release. A link of that name is refused.
+time: 2026-12-30T23:50:00Z

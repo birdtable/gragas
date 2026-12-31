@@ -42,8 +42,8 @@ func newFiles(lines []model.WiringLine, workflow string) []model.WiringFile {
 
 // wholeAgain are the whole files of lines that changed after files was made of them. A hook script stays as it was:
 // it may be held back for its first line, and no build changes it. A CI file stays too, the one that goes in place of
-// a file already there among them: it is one shipped text, not made of its lines. One that files does not hold is not
-// made here.
+// a file already there among them, and the weekly one, which no line goes into: each is one shipped text, not made of
+// lines. One that files does not hold is not made here.
 func wholeAgain(files []model.WiringFile, lines []model.WiringLine) []model.WiringFile {
 	var out []model.WiringFile
 	for _, f := range newFiles(lines, "") {
@@ -57,7 +57,9 @@ func wholeAgain(files []model.WiringFile, lines []model.WiringLine) []model.Wiri
 			out = append(out, f)
 		}
 	}
-	return append(out, slices.DeleteFunc(slices.Clone(files), func(old model.WiringFile) bool { return !old.Instead })...)
+	return append(out, slices.DeleteFunc(slices.Clone(files), func(old model.WiringFile) bool {
+		return !old.Instead && old.File != upgradeWorkflowFile
+	})...)
 }
 
 const noForm = "gragas makes no whole file of this form: put its lines in by their places"

@@ -338,14 +338,14 @@ type BareBuild = bareBuild
 
 // AgentsBuiltWith builds the facts the agent files of the project at start are
 // written from, with added for the pin to take. No harness is opened.
-func AgentsBuiltWith(ctx context.Context, p port.Ports, start string, tables []model.StoreFile, added []model.Skip) error {
+func AgentsBuiltWith(ctx context.Context, p port.Ports, start string, ask ProjectAsk, tables []model.StoreFile, added []model.Skip) error {
 	root, err := p.Tree.Open(start)
 	if err != nil {
 		return err
 	}
-	today := func() string { return "2026-11-22" }
-	_, err = agentsFrom(ctx, p, agentSource{root: root, start: start, tables: tables, today: today, added: added,
-		names: ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.json", State: ".gragas/state.json", Manifest: ".gragas/manifest.json"}})
+	ask.Today = func() string { return "2026-11-22" }
+	ask.Files = ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.json", State: ".gragas/state.json", Manifest: ".gragas/manifest.json"}
+	_, err = agentsFrom(ctx, p, agentSource{root: root, start: start, tables: tables, added: added, ask: ask})
 	return err
 }
 

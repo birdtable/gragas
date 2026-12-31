@@ -24,7 +24,7 @@ Rule by rule
   new: std.errors.50, which nothing in fixture-parent 0.9.0 arrives at
 
 What is written where
-  .gragas/baselines.json: 1 baseline re-keyed
+  .gragas/baseline.jsonl: 1 baseline re-keyed
   .gragas/.gitignore: git does not take this machine's state file, state.json,
   holds.json, which check makes, or the folder runs/
   .gragas/.gitattributes: git checks out gragas's records with LF line ends
@@ -40,8 +40,7 @@ Re-keyed or orphaned
   skip of std.errors.2 for internal/legacy: re-keyed to std.errors.20
   skip of std.errors.3 for internal/legacy: orphaned, and kept: nothing in
   globex 2.0.0 arrives at std.errors.3
-  baseline legacy-errors of std.errors.4 (golangci-lint): re-keyed to
-  std.errors.40
+  baseline of std.errors.4 (golangci-lint): re-keyed to std.errors.40
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed

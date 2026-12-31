@@ -190,7 +190,9 @@ type Ledgers interface {
 	// or lowering the count of one recorded. A count above the recorded one
 	// is refused with the growth named, and a request that changes nothing
 	// ends done, with nothing to do.
-	Baseline(ctx context.Context, cmd Cmd, req model.CountBaseline) int
+	Baseline(ctx context.Context, cmd Cmd, req model.CountReport, check bool) int
+	// Raise plans taking what waits of rule into force.
+	Raise(ctx context.Context, cmd Cmd, rule string) int
 }
 
 // Sources are the plans of the rules of the store, each through the one form

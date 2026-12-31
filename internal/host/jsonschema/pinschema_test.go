@@ -20,7 +20,7 @@ const cleanPinJSON = `{"rulebooks": [{"name": "fixture-base", "source": "ruleboo
 
 func projectSchema(t *testing.T) port.Schema {
 	t.Helper()
-	s, err := jsonschema.FromAssets(disk{}, "project/schema")
+	s, err := jsonschema.FromAssets(disk{t}, "project/schema")
 	if err != nil {
 		t.Fatalf("the project schemas do not compile: %v", err)
 	}
@@ -30,6 +30,11 @@ func projectSchema(t *testing.T) port.Schema {
 // withSkip is the clean pin with one line of skip.
 func withSkip(line string) string {
 	return strings.TrimSuffix(cleanPinJSON, "}") + `, "skip": [` + line + "]}"
+}
+
+// withChange is the clean pin with lines of change.
+func withChange(lines string) string {
+	return strings.TrimSuffix(cleanPinJSON, "}") + `, "change": [` + lines + "]}"
 }
 
 // withLevel is the clean pin with lines of level.
@@ -57,14 +62,22 @@ func TestPinSchema(t *testing.T) {
 		withSkip(`{"tag": "kind:cli", "in": ["tools"], "reason": "r", "until": "2027-06-30", "owner": "o"}`),
 		withSkip(`{"subject": "style", "reason": "r"}`),
 		`{"rulebooks": [{"name": "r", "source": "rulebook", "take": [{"subject": "security"}, {"rule": "go.errors.1", "in": ["cmd"]}]}], "tags": ["part:base"], "format": 1}`,
-		withLevel(`{"for": "all", "is": "report"}, {"for": "rule:go.errors.1", "is": "error", "in": ["cmd"], "until": "2027-06-30", "reason": "r"}`),
+		withLevel(`{"for": "all", "is": "report"}, {"for": "new", "is": "warn"}, {"for": "rule:go.errors.1", "is": "error", "in": ["cmd"], "until": "2027-06-30", "reason": "r"}`),
 		withLevel(`{"for": "subject:security", "is": "warn"}`),
+		withChange(`{"rule": "go.size.1", "value": 400, "reason": "r"}, {"rule": "go.size.2", "tool": "t", "key": "k", "value": {"max": 1}, "in": ["cmd"], "reason": "r", "owner": "o", "approved_by": "a", "review_by": "2027-01-01"}`),
 	} {
 		if probs, err := s.Check(pinSchema, []byte(doc), nil); err != nil || len(probs) != 0 {
 			t.Errorf("the pin schema refuses %s: %v, %v", doc, probs, err)
 		}
 	}
 	for name, doc := range map[string]string{
+		"change empty":            withChange(``),
+		"change with no reason":   withChange(`{"rule": "go.size.1", "value": 1}`),
+		"change with no value":    withChange(`{"rule": "go.size.1", "reason": "r"}`),
+		"change to null":          withChange(`{"rule": "go.size.1", "value": null, "reason": "r"}`),
+		"change with until":       withChange(`{"rule": "go.size.1", "value": 1, "reason": "r", "until": "2027-01-01"}`),
+		"change a tool, no key":   withChange(`{"rule": "go.size.1", "value": 1, "reason": "r", "tool": "t"}`),
+		"change a key, no tool":   withChange(`{"rule": "go.size.1", "value": 1, "reason": "r", "key": "k"}`),
 		"level empty":             withLevel(``),
 		"level with no is":        withLevel(`{"for": "all"}`),
 		"level a word of none":    withLevel(`{"for": "all", "is": "off"}`),

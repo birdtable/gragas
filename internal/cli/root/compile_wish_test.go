@@ -59,6 +59,7 @@ func TestAProjectsCheckAndBuildsAskForTheCompiler(t *testing.T) {
 		"preset --check":      {args: []string{"preset", "--check"}, want: 1},
 		"version":             {args: []string{"version"}},
 		"withdraw":            {args: []string{"withdraw"}},
+		"archive":             {args: []string{"archive"}},
 		"explain":             {args: []string{"explain", "std.errors.2"}},
 		"waive":               {args: []string{"waive", "std.errors.2"}},
 		"preset":              {args: []string{"preset"}, rulebook: true},

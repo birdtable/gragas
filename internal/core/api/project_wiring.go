@@ -72,6 +72,9 @@ type ProjectWiringAsk struct {
 	// peersWaived is set where an install line of the project keeps npm's waiver
 	// (anyWaivesPeers): ProjectWiringOf and installMoves set it.
 	peersWaived bool
+	// wholeWorkflow is set where the workflow init gives can hold every CI line
+	// (givesWorkflow); ProjectWiringOf alone sets it.
+	wholeWorkflow bool
 	// used are the tools the parts use, which Releasing fills: Tools may hold
 	// fewer, after a move of the parts or where a flag names them.
 	used []string
@@ -109,6 +112,7 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 	files := wiredAt(p.Tree, ask.Root)
 	files.judged = judgedAt(ctx, p.Tree, ask.Root, ask.OpenHistory)
 	ask.peersWaived = anyWaivesPeers(slices.Concat(tools, ask.used, ask.OnTrial), ask, packageManagerBelow(files.repo, files.above))
+	ask.wholeWorkflow = givesWorkflow(tools, ask, files)
 	for _, tool := range slices.Compact(tools) {
 		m, ok := ask.Released[tool]
 		if !ok {

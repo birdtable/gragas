@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -22,6 +23,7 @@ import (
 
 	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // The crash injection of every writing command (store.recovery.2).
@@ -131,10 +133,8 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	switch w.Seed {
 	case "empty":
 		dir = newFolder(t)
-	case "tables":
+	case "tables", "tables-by-hand", "exported", "explored":
 		// init makes the tables, in the crash child below
-		dir = newFolder(t)
-	case "tables-by-hand", "exported", "explored":
 		dir = newFolder(t)
 	case "fixture":
 		// a folder with an older file of the fixture: the write replaces it
@@ -157,19 +157,28 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		// not hold, which tags add puts in it
 		dir = projectRepoOf(t, serviceBook(), bookPin, "gate")
 	case "behind":
-		dir = behindRepo(t)
+		dir = behindRepo(t, nextRelease(t, parentFiles(t)))
 	case "switchable":
 		dir = switchableRepo(t)
+	case "archivable":
+		dir = archivableRepo(t)
+	case "waiting":
+		// the next release also turns std.errors.1 louder
+		next := nextRelease(t, parentFiles(t))
+		moveRule(t, next, "std.errors.1", `"severity":"warning"`, `"severity":"error"`)
+		dir = behindRepo(t, next)
 	default:
 		t.Fatalf("%s: the seed %q is none the journey knows", w.Command, w.Seed)
 	}
 	env := ruleEnv(t)
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
 	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env, noRecord: w.Seed == "fixture"}
-	if w.Seed == "behind" || w.Seed == "switchable" {
+	if slices.Contains([]string{"behind", "waiting", "switchable", "archivable"}, w.Seed) {
 		root.releases = "../releases"
 	}
 	root.seedSwitch(t, w)
+	root.seedArchive(t, w)
+	root.seedWaiting(t, w)
 	root.seedPlugin(t, w)
 	if w.Seed == "tables" {
 		if r := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--part", "go", "--apply")...); r.code != 0 {
@@ -231,12 +240,29 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	return root
 }
 
+// seedWaiting gives the waiting seed its row: the plugin that writes
+// golangci-lint's file, placed in the project, then the upgrade that leaves the
+// louder rule waiting, both in the crash child, so each root holds the same
+// history. Any other seed is left as it is.
+func (r *commandRoot) seedWaiting(t *testing.T, w workload) {
+	t.Helper()
+	if w.Seed != "waiting" {
+		return
+	}
+	do := func(args ...string) result { return r.runTo(t, nil, args...) }
+	servePresetsWired(t, r.dir, do, "standin", placedWiring)
+	if res := do("upgrade", "--apply"); res.code != 0 {
+		t.Fatalf("upgrade --apply: exit %d\n%s%s", res.code, res.stdout, res.stderr)
+	}
+}
+
 // behindRepo is a project whose pin and lock are at release 0.9.0 of the
-// parent stand-in, with a skip of the rule release 1.0.0 retires. The
+// parent stand-in, with next as release 1.0.0 and a skip of the rule that
+// release retires. The
 // pin names a URL, the same in every root, and the crash child answers it from
 // the folder releases beside the root: inside it, each release's rulebook.json
 // would be a second rulebook of the project.
-func behindRepo(t *testing.T) string {
+func behindRepo(t *testing.T, next map[string]string) string {
 	t.Helper()
 	old := parentFiles(t)
 	base := t.TempDir()
@@ -244,7 +270,7 @@ func behindRepo(t *testing.T) string {
 	// the pin is written over below, and put makes its folder
 	files := map[string]string{".git": "gitdir: elsewhere\n", ".gragas/pin.json": "{}\n"}
 	releases := map[string]string{}
-	for v, release := range map[string]map[string]string{"0.9.0": old, "1.0.0": nextRelease(t, old)} {
+	for v, release := range map[string]map[string]string{"0.9.0": old, "1.0.0": next} {
 		for name, body := range release {
 			releases["releases/"+v+"/"+name] = body
 		}
@@ -436,30 +462,16 @@ func (h holder) end(t *testing.T) {
 func (r *commandRoot) snapshot(t *testing.T) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	err := filepath.WalkDir(r.dir, func(p string, d fs.DirEntry, err error) error {
+	for _, e := range repotest.ListOrNone(t, r.dir, "") {
+		if e.Dir || slices.Contains(strings.Split(path.Dir(e.Path), "/"), ".git") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(r.dir, filepath.FromSlash(e.Path)))
 		if err != nil {
-			return err
-		}
-		if d.IsDir() && d.Name() == ".git" {
-			return filepath.SkipDir
-		}
-		if d.IsDir() {
-			return nil
-		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return fmt.Errorf("%s: %w", p, err)
-		}
-		rel, err := filepath.Rel(r.dir, p)
-		if err != nil {
-			return fmt.Errorf("%s: %w", p, err)
+			t.Fatalf("%s: %v", e.Path, err)
 		}
 		sum := sha256.Sum256(data)
-		out[filepath.ToSlash(rel)] = hex.EncodeToString(sum[:])
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
+		out[e.Path] = hex.EncodeToString(sum[:])
 	}
 	return out
 }
@@ -469,17 +481,13 @@ func (r *commandRoot) snapshot(t *testing.T) map[string]string {
 func (r *commandRoot) hasJournal(t *testing.T) bool {
 	t.Helper()
 	found := false
-	err := filepath.WalkDir(r.state, func(p string, d fs.DirEntry, err error) error {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil
-		}
-		if err == nil && !d.IsDir() && d.Name() == "journal" && strings.HasSuffix(filepath.Dir(p), ".files") {
+	if _, err := os.Stat(r.state); errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	for _, e := range repotest.ListOrNone(t, r.state, "") {
+		if !e.Dir && path.Base(e.Path) == "journal" && strings.HasSuffix(path.Dir(e.Path), ".files") {
 			found = true
 		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	return found
 }

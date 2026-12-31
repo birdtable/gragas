@@ -74,7 +74,7 @@ func ToolPin(doc *ordered.Map, id string) (says string, sums []string, err error
 // BuiltPinned holds the program at bin, a go tool built from the tools module,
 // the way task tools-check holds it (builtFromTheLock of cmd/gragas-dev): its
 // build info (go version -m) names the main module and every dependency that has
-// a sum, each as a line of tools/go.sum, so a program built before a pin moved,
+// a sum, each as a line of the tool's own sum file in tools, so a program built before a pin moved,
 // or against other dependencies than the lock's, is refused. A source build
 // carries no release sha, so none is read: a sha256 pins a
 // downloaded release program, and this holds a program the hook builds itself.
@@ -83,7 +83,18 @@ func BuiltPinned(root, bin string) error {
 	if err != nil {
 		return fmt.Errorf("%s has no build info: %w; task tools builds it", bin, err)
 	}
-	sums, err := os.ReadFile(filepath.Join(root, "tools", "go.sum"))
+	// A tool's module is a folder of tools named for it; hatch's is tools itself,
+	// which the hooks run it from, and gitleaks' is tools/gitleaks.mod.
+	// the program is named for its tool, with the extension its system gives it
+	id := strings.TrimSuffix(filepath.Base(bin), filepath.Ext(bin))
+	name := id + "/go.sum"
+	switch id {
+	case "hatch":
+		name = "go.sum"
+	case "gitleaks":
+		name = "gitleaks.sum"
+	}
+	sums, err := os.ReadFile(filepath.Join(root, "tools", filepath.FromSlash(name)))
 	if err != nil {
 		return err
 	}
@@ -96,7 +107,7 @@ func BuiltPinned(root, bin string) error {
 			return fmt.Errorf("%s: module %s has no sum in its build info; task tools builds it", bin, m.Path)
 		}
 		if !lines[m.Path+" "+m.Version+" "+m.Sum] {
-			return fmt.Errorf("%s: %s %s %s is no line of tools/go.sum; task tools builds the pinned one", bin, m.Path, m.Version, m.Sum)
+			return fmt.Errorf("%s: %s %s %s is no line of tools/%s; task tools builds the pinned one", bin, m.Path, m.Version, m.Sum, name)
 		}
 		return nil
 	}
@@ -201,18 +212,48 @@ func goPath(t *testing.T) string {
 	return p
 }
 
-// CopyTree copies the files under from, by path from the root, into the same
-// paths under to. It lists them through host/fs's Tree, the walk's owner
-// (gate/shared.json), and refuses a link or other special file, which none of
-// the copied trees holds.
-func CopyTree(t *testing.T, root, from, to string) {
+// List is every entry below from, a slash path from the root ("" is the root): files,
+// folders, links and special files, as host/fs's Tree, the walk's owner
+// (gate/shared.json), lists them, none left out. An error ends the test, and so
+// does a folder that is empty or not there.
+func List(t *testing.T, root, from string) []model.Entry {
+	t.Helper()
+	tree, _, entries := list(t, root, from)
+	shut(t, tree)
+	return entries
+}
+
+// shut closes a tree, so no folder it opened is held past the read.
+func shut(t *testing.T, tree *hostfs.Tree) {
+	t.Helper()
+	if err := tree.Close(); err != nil {
+		t.Error(err)
+	}
+}
+
+// ListOrNone is List for a caller to which an empty or missing folder is an
+// answer: the entries below from, or none.
+func ListOrNone(t *testing.T, root, from string) []model.Entry {
+	t.Helper()
+	tree, _, entries := open(t, root, from)
+	shut(t, tree)
+	return entries
+}
+
+// list is List with the open tree it read, which its caller closes.
+func list(t *testing.T, root, from string) (*hostfs.Tree, model.Root, []model.Entry) {
+	t.Helper()
+	tree, r, entries := open(t, root, from)
+	if len(entries) == 0 {
+		t.Fatalf("%s: nothing below it", from)
+	}
+	return tree, r, entries
+}
+
+// open lists from on a tree its caller closes.
+func open(t *testing.T, root, from string) (*hostfs.Tree, model.Root, []model.Entry) {
 	t.Helper()
 	tree := &hostfs.Tree{}
-	defer func() {
-		if err := tree.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
 	r, err := tree.Open(root)
 	if err != nil {
 		t.Fatal(err)
@@ -221,9 +262,16 @@ func CopyTree(t *testing.T, root, from, to string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) == 0 {
-		t.Fatalf("%s: nothing to copy", from)
-	}
+	return tree, r, entries
+}
+
+// CopyTree copies the files under from, by path from the root, into the same
+// paths under to. It refuses a link or other special file, which none of the
+// copied trees holds.
+func CopyTree(t *testing.T, root, from, to string) {
+	t.Helper()
+	tree, r, entries := list(t, root, from)
+	defer shut(t, tree)
 	for _, e := range entries {
 		switch {
 		case e.Dir:

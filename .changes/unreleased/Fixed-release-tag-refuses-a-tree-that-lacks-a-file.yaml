@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`gragas release tag --apply` makes no tag when git left a file of the release folder out, and names the file."
+time: 2026-12-31T00:45:00.000000000Z

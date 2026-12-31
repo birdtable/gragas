@@ -3,7 +3,7 @@
 // test/lint-config.test.ts reads the resolved config and fails on any rule
 // left as a warning. Typed lint is never cached across files (ts.lint-config.3):
 // pnpm lint passes no --cache. The edit tier lints through the untyped config
-// in eslint.untyped.config.js (ts.lint-config.4).
+// in eslint.edit.config.js (ts.lint-config.4).
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import js from "@eslint/js";

@@ -71,12 +71,15 @@
           },
           "tests": {
             "type": "object",
-            "description": "a reprieve for test files: the bans do not reach a file that ends in _test.go until what ends it; a stop-gap with an end, not a permission",
+            "description": "what test files may do: with until, the bans do not reach a file that ends in _test.go until what ends it, a stop-gap with an end; with calls, those calls alone are made there for good; with files, the named test files alone make the calls, and a name goes when its file makes them no more",
             "additionalProperties": false,
-            "required": ["spared", "until"],
+            "required": ["spared"],
+            "oneOf": [{"required": ["until"]}, {"required": ["calls", "decision"]}, {"required": ["files", "decision"]}],
             "properties": {
               "spared": {"type": "string", "minLength": 8, "description": "why test files are spared"},
               "until": {"type": "string", "pattern": "^[a-z][^#]*$", "description": "what ends the reprieve, in plain words that name no issue by its number"},
+              "calls": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}, "description": "the calls of the row that test files make for good, on a decision record; the others are refused there"},
+              "files": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["file", "why"], "properties": {"file": {"type": "string", "pattern": "_test\\.go$"}, "why": {"type": "string", "minLength": 8}}}, "description": "the test files that make the row's calls, by path from the root, each with its why, on a decision record; the list only shrinks"},
               "decision": {"$ref": "#/$defs/decision"}
             }
           },

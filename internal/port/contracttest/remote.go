@@ -19,8 +19,6 @@ type RemoteSetup struct {
 	// Root is a repository with a commit, whose file "rules.yaml" holds
 	// "one\n" at that commit and in the work tree.
 	Root model.Root
-	// Write sets the file at the slash path p of Root's work tree to c.
-	Write func(p, c string)
 	// From is a source that holds the tags v1 and light, whose files are
 	// TheRelease: v1 is an annotated tag whose message is TheTagMessage, and light
 	// a lightweight tag. Both name a commit.
@@ -72,8 +70,7 @@ func TheRelease() map[string]string {
 
 // Remote runs the Remote suite against the port build answers: a fetch
 // answers the tag's files, again the same, and refuses what it cannot
-// fetch; a commit of a change is made once and refuses what is not one;
-// a tag is made once on a commit and refuses what it lacks.
+// fetch; a folder is tagged once, with a message.
 func Remote(t *testing.T, build RemoteMaker) {
 	t.Helper()
 	t.Run("a fetched tag is a root holding its files", func(t *testing.T) { remoteFetch(t, build(t)) })
@@ -88,8 +85,6 @@ func Remote(t *testing.T, build RemoteMaker) {
 	t.Run("offline, a file the kept tip lacks is fs.ErrNotExist beside the kept commit, cached", func(t *testing.T) { remoteTipOfflineMissing(t, build(t)) })
 	t.Run("offline with no tip kept, a tip file is port.ErrNotFetched", func(t *testing.T) { remoteTipNone(t, build(t)) })
 	t.Run("a tip file at another path, a tag's or no file's, is refused", func(t *testing.T) { remoteTipRefuses(t, build(t)) })
-	t.Run("a commit of a change answers its name, and the same again is an error", func(t *testing.T) { remoteCommit(t, build(t)) })
-	t.Run("a commit with no path or no message is an error", func(t *testing.T) { remoteCommitRefuses(t, build(t)) })
 	t.Run("a folder is tagged once, again is fs.ErrExist, and one with no message is an error", func(t *testing.T) { remoteTagFolder(t, build(t)) })
 }
 
@@ -281,40 +276,6 @@ func isName(s string) bool {
 		}
 	}
 	return true
-}
-
-func remoteCommit(t *testing.T, s RemoteSetup) {
-	t.Helper()
-	s.Write("rules.yaml", "two\n")
-	first, err := s.R.Commit(t.Context(), s.Root, []string{"rules.yaml"}, "two")
-	if err != nil || !isName(first) {
-		t.Fatalf("Commit(rules.yaml) = %q, %v; want a commit's full name", first, err)
-	}
-	if got, err := s.R.Commit(t.Context(), s.Root, []string{"rules.yaml"}, "two again"); err == nil || got != "" {
-		t.Errorf("Commit of no change = %q, %v; want an error and no commit", got, err)
-	}
-	s.Write("rules.yaml", "three\n")
-	second, err := s.R.Commit(t.Context(), s.Root, []string{"rules.yaml"}, "three")
-	if err != nil || !isName(second) || second == first {
-		t.Errorf("Commit(rules.yaml) again = %q, %v; want a commit's full name other than %s", second, err, first)
-	}
-}
-
-func remoteCommitRefuses(t *testing.T, s RemoteSetup) {
-	t.Helper()
-	s.Write("rules.yaml", "two\n")
-	cases := []struct {
-		paths   []string
-		message string
-	}{{nil, "m"}, {[]string{}, "m"}, {[]string{"rules.yaml"}, ""}}
-	for _, c := range cases {
-		if got, err := s.R.Commit(t.Context(), s.Root, c.paths, c.message); err == nil || got != "" {
-			t.Errorf("Commit(%q, %q) = %q, %v; want an error and no commit", c.paths, c.message, got, err)
-		}
-	}
-	if _, err := s.R.Commit(t.Context(), s.Root, []string{"rules.yaml"}, "two"); err != nil {
-		t.Errorf("Commit after the refusals: %v; want the change still there to commit", err)
-	}
 }
 
 func remoteTagFolder(t *testing.T, s RemoteSetup) {

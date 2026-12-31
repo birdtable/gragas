@@ -135,6 +135,11 @@ your private list are hidden in this document; where one stood, the word or the 
 `<name>`. In a document that is a list, each entry says so. It does not say whether this one document was changed. With no list, or an empty one,
 there is no such member.
 
+A `--json` document of a run that started a tool without the network block, while the sandbox netblock is
+set, holds `"ran_without_block"`: the names of those tools, in order, as `["lint-a", "lint-b"]`. In a
+document that is a list, each entry holds it. With no such tool, or with the setting at none, there is
+no such member.
+
 `gragas check` reads `tools` and `tool-paths` to find the pinned linter it asks for the linter
 set. `programs.git` names the git gragas runs, `keep` sets how long the journal's copies are
 kept, and the sandbox netblock blocks the network of a sandboxed run. `mirrors` and
@@ -148,10 +153,14 @@ that can't be asked there is not run at any level; a plugin's read that needs th
 lists as a config file its tool runs as code; an example with such a name, at any level; and
 `gragas prove --level sandboxed`. Every other run of a tool has no block, also with the setting on: any
 other read or recording, and `gragas prove` with no `--level` or with `--level isolated`. A tool that
-runs without the block has your account's own rights. On macOS the block is not whole yet, so don't
-count on it there for a tool you don't trust. On any system, don't count on it on an account where a
-tool you don't trust has run without it: that tool could change what the account owns, this settings
-file too.
+runs without the block has your account's own rights, and the run says which did, once, above its last
+line: `Ran without the network block, with your account's own rights: lint-a, lint-b.` The line goes by
+what ran, so a tool whose run was refused is not in it, and one ended at its deadline is. A check that
+takes a plugin's answers from the cache still runs the tool where the plugin's plan asks for it, and
+names it. The line says nothing about the tools that ran behind the block. On macOS the block
+is not whole yet, so don't count on it there for a tool you don't trust. On any system, don't count on
+it on an account where a tool you don't trust has run without it: that tool could change what the
+account owns, this settings file too.
 
 An `https://` source is fetched with no login, so it works for a public repository. A rulebook in
 a private repository is fetched in one of two ways:

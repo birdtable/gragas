@@ -409,5 +409,5 @@ overrides: |
         # go.cycle.2, tests.runners.4: the packages whose tests still run one at a
         # time, as gate/serial-packages.txt lists them; the list only shrinks, and
         # TestTheSerialPackagesAreTheLintsExclusion holds the two together.
-        - path: ^(cmd/gragas-dev|cmd/gragas-new|cmd/gragas-release|internal|internal/dev/generate|internal/host/fs|internal/host/git|internal/host/term|internal/journeys|internal/ordered)/[^/]+_test\.go$
+        - path: ^(cmd/gragas-dev|cmd/gragas-new|cmd/gragas-release|internal|internal/dev/generate|internal/host/fs|internal/host/git|internal/journeys|internal/ordered)/[^/]+_test\.go$
           linters: [paralleltest, tparallel]

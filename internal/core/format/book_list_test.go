@@ -57,3 +57,41 @@ func TestARulebooksFolderHoldsAClosedListOfFiles(t *testing.T) {
 		}
 	}
 }
+
+// TestTheGitFileAtASourcesTopIsPassedOver: at the top of a linked git worktree
+// or a submodule .git is a file, and a rulebook there is read as one whose .git
+// is a folder. The plain file of that exact name alone is passed over: a link,
+// as the disk lists it and as a commit holds it, a pipe and another case are
+// refused by name. Below the top, and in a release folder, what was taken and
+// refused before is so still.
+// Risk: a rulebook kept in a worktree can't be read; or a link of git's name
+// leads a reader out of the folder.
+func TestTheGitFileAtASourcesTopIsPassedOver(t *testing.T) {
+	t.Parallel()
+	rules := model.Entry{Path: "book/lang/go/rules/errors.jsonl"}
+	standing := []string{"proof_cells.jsonl"}
+	for name, c := range map[string]struct {
+		entry   model.Entry
+		release []string
+		refused bool
+	}{
+		"the folder":                       {model.Entry{Path: "book/.git", Dir: true}, nil, false},
+		"the plain file":                   {model.Entry{Path: "book/.git", Size: 40}, nil, false},
+		"a link on the disk":               {model.Entry{Path: "book/.git", Special: true}, nil, true},
+		"a link in a commit":               {model.Entry{Path: "book/.git", Link: true}, nil, true},
+		"in another case":                  {model.Entry{Path: "book/.GIT"}, nil, true},
+		"a name that ends in it":           {model.Entry{Path: "book/a.git"}, nil, true},
+		"another of git's names":           {model.Entry{Path: "book/.gitignore"}, nil, true},
+		"one level down":                   {model.Entry{Path: "book/lang/.git"}, nil, false},
+		"the plain file, of a release":     {model.Entry{Path: "book/.git"}, standing, false},
+		"a link, of a release":             {model.Entry{Path: "book/.git", Special: true}, standing, false},
+		"a table one level down":           {model.Entry{Path: "book/lang/.git.jsonl"}, nil, true},
+		"one level down, of a release":     {model.Entry{Path: "book/lang/.git"}, standing, false},
+		"a table of its own, of a release": {model.Entry{Path: "book/.git.jsonl"}, standing, true},
+	} {
+		err := listed("book", []model.Entry{rules, c.entry}, c.release)
+		if refused := errors.Is(err, ErrBadTables) && strings.Contains(err.Error(), c.entry.Path); refused != c.refused || err != nil && !refused {
+			t.Errorf("%s: %v, want it refused by name: %v", name, err, c.refused)
+		}
+	}
+}

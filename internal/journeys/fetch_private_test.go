@@ -20,6 +20,29 @@ func setPrograms(t *testing.T, env map[string]string, programs map[string]string
 	filestest.WriteFile(t, env["GRAGAS_CONFIG"], []byte(settingsText(t, map[string]any{"programs": programs})))
 }
 
+// sshSource is the address standInSSH answers for, as a pin's source.
+const sshSource = "ssh://git@127.0.0.1:2222/book.git"
+
+// knownHosts gives env's account the known_hosts file a fetch over ssh is held to.
+func knownHosts(t *testing.T, env map[string]string) {
+	t.Helper()
+	known := filepath.Join(env[homeKey], ".ssh")
+	if err := os.Mkdir(known, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	filestest.WriteFile(t, filepath.Join(known, "known_hosts"), nil)
+}
+
+// standInSSH is the path of an ssh that connects to nothing: after the steps
+// of first it answers the one repository of sshSource with git's upload-pack
+// over bare, as the far side would, and refuses anything else it is asked for.
+func standInSSH(t *testing.T, bare string, first ...fake.Step) string {
+	t.Helper()
+	return configtest.OwnSteps().Program(t, filestest.Private(t), "ssh", append(first,
+		fake.When("*git@127.0.0.1 git-upload-pack '/book.git'", configtest.ExecInstead(configtest.Git(t), "upload-pack", bare)),
+		fake.Err("the journey's ssh was asked for something else\n"), fake.Exit(255))...)
+}
+
 // fetchesLocked fetches the release the project in dir is locked to, which is
 // kept at the lock's fingerprint.
 func fetchesLocked(t *testing.T, dir string, env map[string]string) {
@@ -45,17 +68,12 @@ func TestAPrivateRulebookIsFetchedOverSSHByTheSSHTheSettingsName(t *testing.T) {
 	env := ruleEnv(t)
 	shortFolders(t, env)
 	bare := releaseRepo(t, env)
-	const source = "ssh://git@127.0.0.1:2222/book.git"
-	known := filepath.Join(env[homeKey], ".ssh")
-	if err := os.Mkdir(known, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	filestest.WriteFile(t, filepath.Join(known, "known_hosts"), nil)
+	knownHosts(t, env)
 	agent := filepath.Join(env[homeKey], "agent.sock")
 	env["SSH_AUTH_SOCK"] = agent
 	git := journeyGit(t)
 	dir := projectRepo(t, "gate")
-	releasePin(t, dir, source)
+	releasePin(t, dir, sshSource)
 	lockExample(t, dir)
 
 	setPrograms(t, env, map[string]string{"git": git})
@@ -63,10 +81,7 @@ func TestAPrivateRulebookIsFetchedOverSSHByTheSSHTheSettingsName(t *testing.T) {
 
 	seen := filestest.Private(t)
 	args, vars := filepath.Join(seen, "args"), filepath.Join(seen, "env")
-	ssh := configtest.OwnSteps().Program(t, filestest.Private(t), "ssh",
-		configtest.WriteArgs(args), configtest.WriteEnv(vars),
-		fake.When("*git@127.0.0.1 git-upload-pack '/book.git'", configtest.ExecInstead(configtest.Git(t), "upload-pack", bare)),
-		fake.Err("the journey's ssh was asked for something else\n"), fake.Exit(255))
+	ssh := standInSSH(t, bare, configtest.WriteArgs(args), configtest.WriteEnv(vars))
 	setPrograms(t, env, map[string]string{"git": git, "ssh": ssh})
 	fetchesLocked(t, dir, env)
 	if got := linesOf(t, args); !slices.Contains(got, "StrictHostKeyChecking=yes") || !slices.Contains(got, "2222") {

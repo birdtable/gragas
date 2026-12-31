@@ -4,13 +4,24 @@
   "title": "One rule as gragas holds it (format v3)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "statement", "strength", "status", "origin"],
+  "required": ["id", "statement"],
+  "dependentRequired": {"bindings": ["strength", "status", "origin"]},
   "properties": {
     "id": {"$ref": "defs.schema.json#/$defs/id"},
     "aliases": {"$ref": "defs.schema.json#/$defs/ids", "description": "ids the rule had before it was renumbered"},
     "statement": {"$ref": "defs.schema.json#/$defs/text", "description": "one sentence in the imperative"},
     "strength": {"$ref": "defs.schema.json#/$defs/strength"},
     "status": {"$ref": "defs.schema.json#/$defs/status"},
+    "replaces": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule", "reason"],
+      "properties": {
+        "rule": {"$ref": "defs.schema.json#/$defs/id"},
+        "reason": {"$ref": "defs.schema.json#/$defs/text"}
+      },
+      "description": "in a project's own folder, the rule of the rulebook this one switches off, and why; in a rulebook it has no effect"
+    },
     "scope": {
       "type": "object",
       "additionalProperties": false,

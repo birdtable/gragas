@@ -22,7 +22,8 @@ func GragasRelease(stamp string) (string, bool) {
 
 // ReadChecksums is the sums data states for the release version: a line of 64
 // lower-case hex digits, two spaces and the name for each of its four archives,
-// each once, and no other line.
+// each once; a line for the SBOM of one of them, the archive's name with
+// .cdx.json, is passed over, once; and no other line.
 func ReadChecksums(version string, data []byte) (model.GragasSums, error) {
 	var sums model.GragasSums
 	if len(data) > model.ChecksumsLimit {
@@ -35,10 +36,18 @@ func ReadChecksums(version string, data []byte) (model.GragasSums, error) {
 	} {
 		left["gragas_"+version+"_"+system+".tar.gz"] = at
 	}
+	sboms := map[string]bool{}
+	for name := range left {
+		sboms[name+".cdx.json"] = true
+	}
 	for i, line := range strings.Split(strings.TrimSuffix(string(data), "\n"), "\n") {
 		sum, name, ok := strings.Cut(line, "  ")
-		at := left[name]
-		if !ok || at == nil || len(sum) != 64 || !isHex(sum) {
+		at, hex := left[name], len(sum) == 64 && isHex(sum)
+		if ok && hex && sboms[name] {
+			delete(sboms, name)
+			continue
+		}
+		if !ok || at == nil || !hex {
 			return model.GragasSums{}, fmt.Errorf("line %d is not the sum of an archive of gragas %s that no line above names", i+1, version)
 		}
 		*at = sum

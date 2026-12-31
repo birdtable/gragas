@@ -24,7 +24,8 @@ import (
 // agentChecks adds to out each file of the lock's list that is gone or was
 // edited since it was written, and each one the release renders otherwise now.
 // What could not be held is a row that names no tool and ends the run.
-func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, names *format.Names, out model.ProjectCheck) model.ProjectCheck {
+func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, rep BookReport, out model.ProjectCheck) model.ProjectCheck {
+	names := rep.names
 	held := l.Records.Lock
 	since := lockAtBase(ctx, l, ask) // with no lock, nothing is gone from it
 	if len(held.WrittenFiles()) == 0 && len(since.gone) == 0 {
@@ -66,7 +67,11 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 		}
 		named[w.Path] = true
 	}
-	src := agentSource{root: root, start: start, lock: *held, names: ask.Files, namesFile: ask.NamesFile, today: ask.Today, pairs: lockPairs(p, l)}
+	src := agentSource{root: root, start: start, lock: *held, ask: ask, pairs: lockPairs(p, l)}
+	if src.changed, err = agentChanged(ctx, p.Owned, ask.NamesFile, l, rep.Book, dateOf(ask.Today)); err != nil {
+		unchecked(model.CauseFile, err)
+		return out
+	}
 	from := harnessesFrom{bundles: p.Bundles, line: ask.Line}
 	aside := agentAside{folder: l.Folder, since: since, named: named}
 	out = say.removedRecords(held.Written, aside, func(at string) (bool, string, error) {

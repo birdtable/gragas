@@ -16,7 +16,7 @@ const landThePin = "land the pin alone on the base branch first, and it is a pro
 // to ask, n stays as it is and says why (Unasked). A merge base that fails to be
 // read is an error, which leaves the run not ready.
 func nestedSinceBase(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, n project.Nested) (project.Nested, error) {
-	if len(n.Projects) == 0 {
+	if len(n.Projects)+len(n.Packages)+len(n.Refused) == 0 {
 		return n, nil
 	}
 	h, base, why, failed := askBase(ctx, l, ask)

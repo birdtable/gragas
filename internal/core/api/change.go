@@ -71,8 +71,14 @@ type Change struct {
 	unanswered func() (why string, way wayOn)
 	// applying is whether the plan is made to be applied, not to be shown.
 	applying bool
+	// agreed is the plan a person said yes to, "" where nobody was asked
+	agreed model.Digest
 	// weaker is what the plan made last names as weaker than a rule.
 	weaker []string
+	// drafts is the drafts of own rules that plan holds.
+	drafts []string
+	// dropped is the lines of a replaced pin that plan names.
+	dropped []string
 	// question, when set, is the weaker lines to ask about and the answers.
 	question *keeping
 	// rooted, when set, is the files at the root to ask about and the answers.
@@ -170,7 +176,10 @@ func NewChange(p port.Ports, root model.Root, s Spec) *Change {
 	if made := s.Plan; made != nil {
 		c.spec.Plan = func(ctx context.Context) (model.Plan, error) {
 			pl, err := made(ctx)
-			c.weaker = weakerNamed(pl.Sections)
+			c.weaker, c.drafts, c.dropped = weakerNamed(pl.Sections), draftsNamed(pl.Sections), droppedNamed(pl.Sections)
+			if err == nil && c.applying && c.agreed == "" {
+				err = unaskedChange(pl)
+			}
 			return pl, err
 		}
 	}
@@ -180,6 +189,14 @@ func NewChange(p port.Ports, root model.Root, s Spec) *Change {
 // Weaker is the lines of the project's own that the plan made last names as
 // weaker than a rule, as a screen says them.
 func (c *Change) Weaker() []string { return c.weaker }
+
+// Drafts is the drafts of own rules that the plan made last holds, as a screen
+// says them.
+func (c *Change) Drafts() []string { return c.drafts }
+
+// Dropped is the lines of a replaced pin that the plan made last says go, as a
+// screen says them.
+func (c *Change) Dropped() []string { return c.dropped }
 
 // recorded is who a plan records as making it: the command's own name, which
 // the command hands in. It is never read from git: a rulebook is shared and
@@ -205,7 +222,7 @@ func (c *Change) Preview(ctx context.Context) (Outcome, bool) {
 // its journal under a run id of its own, since a run id names one run: the
 // first under the spec's, each later one under the spec's with its try.
 func (c *Change) Apply(ctx context.Context, agreed model.Digest) Outcome {
-	c.applying = true
+	c.applying, c.agreed = true, agreed
 	defer func() { c.applying = false }()
 	s := c.spec
 	if c.tries++; c.tries > 1 {

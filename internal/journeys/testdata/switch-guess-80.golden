@@ -43,8 +43,8 @@ Re-keyed or orphaned
   nothing in globex 2.0.0 for std.errors.2, and no rule map says there is none
   skip of std.errors.3 for internal/legacy: orphaned, and kept: a guess finds
   nothing in globex 2.0.0 for std.errors.3, and no rule map says there is none
-  baseline legacy-errors of std.errors.4 (golangci-lint): kept: a guess says
-  std.errors.4 is std.errors.40, and no rule map does
+  baseline of std.errors.4 (golangci-lint): kept: a guess says std.errors.4 is
+  std.errors.40, and no rule map does
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed

@@ -40,6 +40,10 @@ type Binding struct {
 	Owner string
 	// Soft says the rule fails no run: a should, a may or a trial one.
 	Soft bool
+	// Plugin is the manifest of the tool's plugin: Weigh and Against take no
+	// binding of the book at a target it does not serve. Nil where it is not
+	// known, which takes each.
+	Plugin *plugin.Tool
 }
 
 // Finding is one rule the repository's config does not implement.

@@ -19,7 +19,7 @@ import (
 // clones are made in, goreleaser's path (held to its pin before it runs), and
 // for a publish the tag and the folder of its notes.
 type buildRequest struct {
-	repo, out, goreleaser string
+	repo, out, goreleaser, sbomTool string
 	// prebuilt is the absolute folder of the engine's builds, <os>_<arch>/gragas in it, which goreleaser's tool reads.
 	prebuilt   string
 	publish    bool
@@ -41,6 +41,7 @@ func buildFlags(args []string, diag *say.Speaker) (buildRequest, bool) {
 	repo := set.String("C", ".", "the repository whose HEAD is built")
 	out := set.String("out", "", "the folder the two clones are made in, emptied first")
 	goreleaser := set.String("goreleaser", "", "goreleaser, by its absolute path; refused unless its sha256 is the one tools.yaml pins for this host")
+	sbomTool := set.String("sbom-tool", "", "cyclonedx-gomod, by its absolute path, which goreleaser's SBOM step runs; held to tools.yaml as goreleaser is")
 	prebuilt := set.String("prebuilt", "", "the folder of the engine's builds, <os>_<arch>/gragas in it, which goreleaser's tool reads (absolute)")
 	publish := set.Bool("publish", false, "make the first build a draft release")
 	tag := set.String("tag", "", "the tag of a publish, vX.Y.Z")
@@ -59,6 +60,8 @@ func buildFlags(args []string, diag *say.Speaker) (buildRequest, bool) {
 		return bad("-out names no folder")
 	case *goreleaser == "":
 		return bad("-goreleaser names no program")
+	case *sbomTool == "":
+		return bad("-sbom-tool names no program")
 	case *publish && !tagForm.MatchString(*tag):
 		return bad(fmt.Sprintf("-tag %q is not a release tag, v and a semantic version", *tag))
 	case *publish && *notes == "":
@@ -66,7 +69,7 @@ func buildFlags(args []string, diag *say.Speaker) (buildRequest, bool) {
 	case !*publish && (*tag != "" || *notes != ""):
 		return bad("-tag and -notes are a publish's, and a snapshot takes neither")
 	}
-	return buildRequest{repo: *repo, out: *out, goreleaser: *goreleaser, prebuilt: *prebuilt, publish: *publish, tag: *tag, notes: *notes}, true
+	return buildRequest{repo: *repo, out: *out, goreleaser: *goreleaser, sbomTool: *sbomTool, prebuilt: *prebuilt, publish: *publish, tag: *tag, notes: *notes}, true
 }
 
 // buildStep is the release's build (supply.release.6, .11),
@@ -78,11 +81,11 @@ func buildFlags(args []string, diag *say.Speaker) (buildRequest, bool) {
 // and unpacks it with verify. With publish the first build is the draft release, made with
 // GITHUB_TOKEN and the tag's notes, and the second publishes nothing and is
 // given no token. Before any of it, the goreleaser named is held to the
-// sha256 tools.yaml pins for this host (heldGoreleaser), so only the pinned
+// sha256 tools.yaml pins for this host (heldTools), so only the pinned
 // program is started. This step starts goreleaser and is the one that does;
 // it still tags, signs and publishes nothing itself.
 func buildStep(ctx context.Context, tc toolchain, req buildRequest, out, diag *say.Speaker) error {
-	if err := heldGoreleaser(ctx, tc, req); err != nil {
+	if err := heldTools(ctx, tc, req); err != nil {
 		return err
 	}
 	dir, err := releaseFolder(req.repo, req.out)
@@ -98,8 +101,9 @@ func buildStep(ctx context.Context, tc toolchain, req buildRequest, out, diag *s
 	}
 	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
 	first := goreleaserRun{dir: a, program: req.goreleaser, args: []string{"release", "--clean", "--snapshot"}, stdout: out.W, stderr: diag.W}
+	first.extra = []string{sbomEnv + "=" + req.sbomTool}
 	if req.prebuilt != "" {
-		first.extra = []string{engineEnv + "=" + req.prebuilt}
+		first.extra = append(first.extra, engineEnv+"="+req.prebuilt)
 	}
 	second := first
 	second.dir, second.extra = b, append(slices.Clone(first.extra), "GOCACHE="+filepath.Join(dir, "cache-b"))
@@ -228,6 +232,10 @@ func gitLine(ctx context.Context, tc toolchain, dir string, args ...string) (str
 	}
 	return line, nil
 }
+
+// sbomEnv names cyclonedx-gomod for .goreleaser.yaml's sboms: goreleaser runs
+// in a clone, which has no .tools.
+const sbomEnv = "GRAGAS_CYCLONEDX"
 
 // engineEnv names the folder of the engine's builds for engine-copy.sh, goreleaser's tool in place of go, which
 // reads <os>_<arch>/gragas in it (.tools/engine when it is unset). The release has no cgo cross build, so it

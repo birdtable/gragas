@@ -196,6 +196,37 @@ func InputSteps(before, now []model.File) []PluginStep {
 	return out
 }
 
+// RuleMapSteps is how the rule maps a release of book writes, one toward each
+// rulebook of toward that book declares one for, differ from those of before,
+// each file at its path in the folder of the last release: each that does is a
+// patch. The files are compared as a release writes them: the marks are
+// computed, so a map can differ though no row of the rulebook's own was changed.
+func RuleMapSteps(before []model.File, book model.Book, toward []Toward) ([]PluginStep, error) {
+	_, now, _, err := ruleMapsOf(model.Bundle{Book: book}, Derivation{Toward: toward}, nil)
+	if err != nil {
+		return nil, err
+	}
+	was, is := map[string]string{}, map[string]string{}
+	for _, f := range before {
+		was[f.Path] = string(f.Data)
+	}
+	for _, m := range now {
+		data, err := m.Encode()
+		if err != nil {
+			return nil, err
+		}
+		is[m.Path()] = string(data)
+	}
+	var out []PluginStep
+	for _, p := range bothKeys(was, is) {
+		if how := differs(was, is, p, "has other contents"); how != "" {
+			// a path of the last release's folder goes into the plan and the note
+			out = append(out, PluginStep{"the rule map " + plugin.Shown(p) + " " + how, LevelPatch})
+		}
+	}
+	return out, nil
+}
+
 // differs is how is[key] differs from was[key], in words: "" where it does not.
 func differs(was, is map[string]string, key, changed string) string {
 	before, held := was[key]

@@ -22,6 +22,11 @@ const (
 	recordedGone = standinRow + `{"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"base.errors.9","text":"e off","theirs":"\"off\"","tool":"standin"}` + "\n"
 )
 
+// foundRows are the lines of a tool's old findings, which gragas baseline
+// writes and no other write of the record changes.
+const foundRows = `{"format":1,"kind":"findings-tool","tool":"standin"}` + "\n" +
+	`{"count":3,"file":"a.js","format":1,"kind":"findings","rule":"base.errors.9","tool":"standin"}` + "\n"
+
 // TestInitAndUpgradeWriteTheRecordOfWeakerLines: init and upgrade write a
 // tool the record does not name once, with each weaker line no skip covers,
 // its name alone where there is none; of a tool it names the lines only go;
@@ -76,6 +81,7 @@ func TestInitAndUpgradeWriteTheRecordOfWeakerLines(t *testing.T) {
 			"a failed comparison":            {own: ownThree, install: failing},
 			"a tool named with no line":      {own: ownThree, record: new(standinRow), want: new(standinRow)},
 			"only another tool named":        {own: ownThree, record: new(otherTool), want: new(otherTool + recordedOff)},
+			"old findings stay":              {own: ownThree, record: new(otherTool + foundRows), want: new(otherTool + recordedOff + foundRows)},
 			"a line gone, a new one unadded": {own: ownThree, record: new(recordedGone), want: new(standinRow)},
 			"a line gone, one stays":         {own: ownThree, record: new(recordedOff + strings.TrimPrefix(recordedGone, standinRow)), want: new(recordedOff)},
 			"failed, the record stays":       {own: ownThree, record: new(recordedGone), install: failing, want: new(recordedGone)},

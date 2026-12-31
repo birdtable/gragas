@@ -210,6 +210,9 @@ func rulesByID(b model.Book) map[model.RuleID]model.Rule {
 	return out
 }
 
+// Path is where a release folder holds m.
+func (m RuleMap) Path() string { return RuleMapDir + "/" + m.Toward + ".json" }
+
 // Encode is m as the file release/rulemap/<toward>.json: canonical JSON in
 // canon's document layout, with the file's format version. The bytes depend
 // on m alone.

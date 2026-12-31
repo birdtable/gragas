@@ -70,8 +70,7 @@ func (c scopeCase) checked(t *testing.T) model.ProjectCheck {
 		a.OpenHistory = func() (port.History, error) { return w.Ports().History, nil }
 	}
 	if c.noRef {
-		a.BaseRef, a.Files.Baselines = "", "baselines.json"
-		l.Records.Baselines.Baselines = []model.Baseline{{ID: "b", Rule: "go.errors.1", Tool: "task"}}
+		a.BaseRef = ""
 	}
 	got, err := checkIn(t, w, l, a)
 	if err != nil {
@@ -83,12 +82,12 @@ func (c scopeCase) checked(t *testing.T) model.ProjectCheck {
 // TestATagThatWentWithNoBaseRefNamedIsSaidNotCompared: a row on another
 // comparison that was not made says nothing of the tags, so it does not stand
 // for the line that says nothing was compared.
-// Risk: a project with a baselines file loses a tag and no line says that its
+// Risk: a project loses a tag and no line says that its
 // tags were not compared.
 func TestATagThatWentWithNoBaseRefNamedIsSaidNotCompared(t *testing.T) {
 	t.Parallel()
 	got := messages(scopeCase{noRef: true, now: map[string]string{scopePinFile: scopePin(`"part:go"`, "")}}.checked(t))
-	for _, want := range []string{"whether a baseline grew since the merge base was not checked: ", "what judged a must rule at the merge base was not compared: "} {
+	for _, want := range []string{"what judged a must rule at the merge base was not compared: "} {
 		if n := len(slices.DeleteFunc(slices.Clone(got), func(m string) bool { return !strings.HasPrefix(m, want) })); n != 1 {
 			t.Errorf("%d rows start %q, want one: %q", n, want, got)
 		}

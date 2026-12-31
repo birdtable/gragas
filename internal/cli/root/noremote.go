@@ -39,11 +39,6 @@ func (n NoRemote) Discard(context.Context, model.Root) error {
 	return noGit("remove a release", n.SettingsFile)
 }
 
-// Commit answers port.ErrUnavailable.
-func (n NoRemote) Commit(context.Context, model.Root, []string, string) (string, error) {
-	return "", noGit("commit", n.SettingsFile)
-}
-
 // TagFolder answers port.ErrUnavailable.
 func (n NoRemote) TagFolder(context.Context, model.Root, string, string, string) (model.FolderTag, error) {
 	return model.FolderTag{}, noGit("tag a release", n.SettingsFile)

@@ -400,8 +400,6 @@ func TestNoRecordOfTheProjectLetsAChangedPackagePass(t *testing.T) {
 			e := packageProjectOf(t)
 			e.fetchCopy(t)
 			e.files[pinFile] = pinSkipping(e.files[pinFile], rule, packageIn, "2027-01-01")
-			e.files[baselinesFile] = baselinesOf(baselineFor("b-1", rule, "gragas", 5, "2027-01-01"))
-			e.ask.Files.Baselines = baselinesFile
 			e.install(map[string]string{"sources.jsonl": "changed: 1\n"})
 			got, err := e.checked(t, packageTree{})
 			if err != nil {

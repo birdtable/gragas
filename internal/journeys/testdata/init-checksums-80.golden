@@ -44,11 +44,11 @@ Add these to the project, which init prints and does not write:
     goes in an entry of the list at /jobs/gragas/steps in .github/workflows/gragas.yml, which is not there yet; on GitHub Actions, give that step the env GRAGAS_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }} and the checkout fetch-depth: 0, or check finds no merge base; after the install
   pointer          This project's rules come from gragas: `gragas query` answers a question over them, `gragas schema` says what a query can ask, `gragas status` says where the project stands, and `gragas explain <id>` explains one rule.
     goes in a line of AGENTS.md, which is not there yet; the line that points the agent at the rules
+So that findings recorded with gragas baseline never grow, run this in your pipeline after the linter writes its report:
+  gragas baseline <report> --check
 Once these are in, check names any step still to add.
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
-    gragas init --kind project --content-hash
-t2:2e88e48e4e77bf008a9061ed8488b8785a12dd954804f6bcab8d9303b2efba53
---gragas-checksums checksums.txt --version 0.9.0 --apply
+    gragas init --kind project --content-hash t2:2e88e48e4e77bf008a9061ed8488b8785a12dd954804f6bcab8d9303b2efba53 --gragas-checksums checksums.txt --version 0.9.0 --apply
 --- stderr

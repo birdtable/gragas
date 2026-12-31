@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  `gragas check` holds a project only to the bindings a release ships: a binding at a target its tool's plugin does not serve no longer makes an entry weaker or missing, and is no longer counted as held. A must rule bound only at such targets is a finding, not judged, until a release binds it where the plugin serves it or the pin skips it for the whole project.
+time: 2026-12-31T00:30:00Z

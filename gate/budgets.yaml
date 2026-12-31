@@ -391,6 +391,9 @@ budgets:
   - {id: ci-try-empty, kind: task, unit: seconds, limit: 2700}
   # The night's measure of the store (long-runs.yml): it builds cmd/gragas's test and runs the one test that times it.
   - {id: ci-measure, kind: task, unit: seconds, limit: 1800}
+  # The night's time of the explorer's edit lint (long-runs.yml). No night has run it yet: lower it to the first night's
+  # time, times 1.5, with that run's url.
+  - {id: ci-edit-lint, kind: task, unit: seconds, limit: 1800}
   # The night's rows where the system refuses the compiler (long-runs.yml): each builds gragas or two packages'
   # tests and runs one check. Lower them to the first night's time, times 1.5, with that run's url.
   - {id: ci-compiler-refused, kind: task, unit: seconds, limit: 1800}

@@ -83,6 +83,14 @@ func verifyStep(ctx context.Context, tc toolchain, req request, out *say.Speaker
 		return fmt.Errorf("read checksums: %w", err)
 	}
 	rec.Sums = sum(raw)
+	sums, err := readSums(raw)
+	if err != nil {
+		return fmt.Errorf("%s: %w", sumsName, err)
+	}
+	sboms, err := newSBOMCheck(tc, req, sums)
+	if err != nil {
+		return err
+	}
 	built, err := builtBinaries(req)
 	if err != nil {
 		return err
@@ -105,11 +113,8 @@ func verifyStep(ctx context.Context, tc toolchain, req request, out *say.Speaker
 		if err != nil {
 			return fmt.Errorf("read archive: %w", err)
 		}
-		bin, err := checkArchive(req.tag, s, data, want)
+		bin, err := heldArchive(req, sboms, s, data, want, built[s])
 		if err != nil {
-			return fmt.Errorf("%s: %w", name, err)
-		}
-		if err := heldToBuild(bin.Data, built[s], req.engine, s); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 		rec.Checked = append(rec.Checked, recordArchive{Name: name, System: s.String(), SHA256: sum(data), Binary: sum(bin.Data)})
@@ -121,14 +126,42 @@ func verifyStep(ctx context.Context, tc toolchain, req request, out *say.Speaker
 			ran = true
 		}
 	}
-	line := fmt.Sprintf("verify: %d archives unpacked, each with its licence and notices, and each binary is the one built", len(rec.Checked))
-	if ran {
-		line += "; the " + host.String() + " binary printed " + req.tag + ", started and wrote the fixture, " + rec.Network
-	} else {
-		line += "; no archive is for this machine's " + host.String() + ", so none was run"
+	// each SBOM holds its own binary's modules; together they are the closure list
+	if err := sboms.together(); err != nil {
+		return err
 	}
-	out.Text(line + "\n")
+	out.Text(verifiedLine(len(rec.Checked), ran, host, req.tag, rec.Network))
 	return nil
+}
+
+// heldArchive holds the archive of s, whose bytes are data, to what it
+// carries, to the binary goreleaser built and to the SBOM beside it. It
+// answers the binary.
+func heldArchive(req request, sboms sbomCheck, s system, data []byte, want map[string][]byte, built string) (entry, error) {
+	bin, err := checkArchive(req.tag, s, data, want)
+	if err != nil {
+		return entry{}, err
+	}
+	if err := heldToBuild(bin.Data, built, req.engine, s); err != nil {
+		return entry{}, err
+	}
+	bi, err := sboms.buildInfo(bin.Data)
+	if err != nil {
+		return entry{}, fmt.Errorf("the archive's binary: %w", err)
+	}
+	if err := sboms.held(archiveName(req.tag, s), s, bi); err != nil {
+		return entry{}, err
+	}
+	return bin, nil
+}
+
+// verifiedLine says what verify held, and whether it ran the host's binary.
+func verifiedLine(archives int, ran bool, host system, tag, network string) string {
+	line := fmt.Sprintf("verify: %d archives unpacked, each with its licence, notices and SBOM, and each binary is the one built", archives)
+	if !ran {
+		return line + "; no archive is for this machine's " + host.String() + ", so none was run\n"
+	}
+	return line + "; the " + host.String() + " binary printed " + tag + ", started and wrote the fixture, " + network + "\n"
 }
 
 // callReportMark is the name of the file gragas-dev run-gragas stamps as

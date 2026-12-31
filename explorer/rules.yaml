@@ -4,7 +4,8 @@
 # `status` is the rulebook's. explorer/test/rules.test.ts holds this file to
 # rulebook/rules.json and the tree: every web, react and ts rule once, with
 # its status, every check path there, no row without one of check, task,
-# not-this-product or retired.
+# not-this-product, done-otherwise (a `may` rule alone: what the explorer does
+# in the rule's place, and why) or retired.
 rules:
   - id: web.accessibility.1
     status: proposed
@@ -178,8 +179,13 @@ rules:
     check: docs/explorer-boards/rubric.md
   - id: web.delivery.5
     status: active
-    # No sign-off record to hold the route list against.
-    task: on the private tracker
+    # explorer/signed.json lists each surface, signed or not; a surface it
+    # lacks and a row for one that is gone are red. Not held: that anyone has
+    # signed (the unsigned are counted, not red), who signed, the sample of
+    # surfaces already there, a change to a signed surface, a part of a page,
+    # and a component another program shows under a name that does not end in
+    # explorer.tsx.
+    check: explorer/test/signed.test.ts
   - id: web.delivery.6
     status: proposed
     not-this-product: "no per-person state to deliver"
@@ -722,14 +728,16 @@ rules:
     check: explorer/packages/core/views/stories.test.tsx
   - id: web.cycle.2
     status: active
-    # The stories are the tests' examples: no story site is built, at push or
-    # anywhere.
-    task: on the private tracker
+    done-otherwise: >-
+      No story site is built or published, at push or later: the stories
+      are the tests' own examples, type checked and drawn in a browser by
+      the run a change lands by. The push builds nothing.
   - id: web.cycle.3
     status: active
-    # The stories are drawn when a change lands, not at push. No story has a play,
-    # so none is counted and no page is shared with one.
-    task: on the private tracker
+    done-otherwise: >-
+      The run a change lands by draws the stories in a browser, in both
+      themes. No story has a play, so there is none to count or to share a
+      page with; a journey is a test of its own.
   - id: web.cycle.4
     status: active
     # Every pair's contrast in both themes (web.tokens.8). Not so: the push runs
@@ -737,14 +745,17 @@ rules:
     check: internal/dev/tokens/tokens_test.go
   - id: web.cycle.5
     status: active
-    # The push starts no browser: the browser tests run when a change lands. No
-    # smoke set is named.
-    task: on the private tracker
+    done-otherwise: >-
+      The push starts no browser and runs no test: it runs the leak tier
+      and shapes. No smoke set is cut from the browser tests, which run
+      whole when a change lands.
   - id: web.cycle.6
     status: active
-    # A release runs the whole suite in both engines, in a part for each engine.
-    # It is not cut into shards by recorded duration.
-    task: on the private tracker
+    done-otherwise: >-
+      A release runs the whole suite in both engines, a part for each, the
+      files of a part one at a time, since files side by side lose the
+      page under load. No journey's duration is recorded to balance by;
+      CI's landing cuts the Chromium run into thirds by file.
   - id: web.cycle.7
     status: active
     check: explorer/test/web-rules.test.ts
@@ -875,24 +886,34 @@ rules:
     task: on the private tracker
   - id: react.cycle.1
     status: active
-    # Not so: the push builds no bundle of the explorer and has no size budget
-    # member. The page script's size is held by a test.
-    task: on the private tracker
+    done-otherwise: >-
+      The push builds nothing. In the run a change lands by,
+      packages/standalone/test/page.test.ts builds the page and holds each
+      kind of file to its row of gate/budgets.yaml: the build and the
+      budget are one test file, not two members.
   - id: react.cycle.2
     status: active
-    # No check: which mounts are heavy is a matter of measured time, which no
-    # test here asserts.
-    task: on the private tracker
+    done-otherwise: >-
+      The stories of every view are drawn by one test file. Browser test
+      files run one at a time in an engine, so more files would give no
+      more workers; a run is cut by engine, and CI cuts the Chromium run
+      into thirds.
   - id: react.cycle.3
     status: active
-    # No check: what counts as a large document is not set, so a test that
-    # parses one twice cannot be told from one that reads two.
-    task: on the private tracker
+    done-otherwise: >-
+      A test reads and parses its document where it needs it, and no size
+      is set from which once a file is owed. A scan of the sources is a
+      test under test/, which the run a change lands by runs, not a gate
+      member of its own: its failure names the file either way.
   - id: react.cycle.4
     status: active
-    # The browser tests name what Vite scans to pre-bundle. No CI job keeps the
-    # bundler's cache between runs, and nothing holds that a tier does.
-    task: on the private tracker
+    done-otherwise: >-
+      Vite pre-bundles the libraries it finds from the files vitest.config.ts
+      names: the tests of core's parts and views and of the standalone,
+      element and plugin packages. Nothing holds that the other browser
+      tests, under browser/ and core's test/, import no library beyond
+      those. Its cache stays in node_modules on a person's machine; each CI
+      job starts without one.
   - id: react.cycle.5
     status: active
     # Held: every route of the router reads the number of documents its budget
@@ -947,8 +968,11 @@ rules:
     check: explorer/package.json
   - id: ts.lint-config.4
     status: active
-    # No warm server, and no record of the edit tier's two seconds.
-    task: on the private tracker
+    # `task explorer-edit-lint FILE=<path from explorer/>` is the edit tier: eslint_d
+    # with eslint.edit.config.js. The night times it warm, red at two seconds
+    # (gate/ci-edit-lint.sh, long-runs.yml); no night has run it yet. Not held:
+    # nothing starts the task by itself.
+    check: explorer/test/edit-lint.test.ts
   - id: ts.lint-config.5
     status: active
     check: explorer/eslint.config.js
@@ -1027,8 +1051,7 @@ rules:
     check: explorer/packages/contract/test/ids-and-unions.test.ts
   - id: ts.type-safety.8
     status: active
-    # js-yaml, eslint-plugin-jsx-a11y and use-sync-external-store have no types.
-    task: on the private tracker
+    check: explorer/test/dependency-types.test.ts
   - id: ts.type-safety.9
     status: active
     check: explorer/test/escapes.test.ts
@@ -1057,15 +1080,18 @@ rules:
     check: internal/installed_test.go
   - id: ts.cycle.4
     status: active
-    # Not held: no package's manifest has a prepare step (the gate installs the
-    # hooks), and no check reads whether an install runs when neither the
-    # lockfile nor the pin changed.
-    task: on the private tracker
+    done-otherwise: >-
+      No package has a prepare step: one task arms a clone's hooks, and the
+      installs are frozen to the lock. task tools runs them, for a person
+      when tools-check names a tree off its lock and in CI's prepare, and
+      the pre-push hook runs them in its throwaway tree. The browsers are
+      installed only where the folder of the pinned version is missing.
   - id: ts.cycle.5
     status: active
-    # The type check and the lint are members of their own, of the run a change
-    # lands by. Not so: the push runs neither, and the lint keeps no cache.
-    task: on the private tracker
+    done-otherwise: >-
+      The type check and the typed lint are members of their own of the
+      run a change lands by, not of the push, which runs the leak tier and
+      shapes. The lint takes the pool's threads and keeps no cache.
   - id: ts.cycle.6
     status: active
     # Tasks and package scripts are read. Not held: a config file that turns
@@ -1076,9 +1102,7 @@ rules:
     check: explorer/test/lint-once.test.ts
   - id: ts.cycle.8
     status: active
-    # No check: the explorer has no service and no handler chain for a test to
-    # import.
-    task: on the private tracker
+    not-this-product: "the explorer holds no service, so no handler chain for a test to import"
   - id: ts.cycle.9
     status: active
     # Held: every fake network a test starts fails a request no handler

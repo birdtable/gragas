@@ -22,11 +22,16 @@ func preparedTaskRunProblems(script string) []string {
 	return out
 }
 
-// preparedModuleProblems is what is wrong with the modules gate/ci-prepare.sh fetches: the root module's and the tools module's, each
+// fetchLines are the fetches of the root module and of each module of tools, hatch's go.mod and each tool's own.
+func fetchLines() []string {
+	return []string{"go mod download", "go -C tools mod download", "go -C tools/task mod download", "go -C tools mod download -modfile=gitleaks.mod", "go -C tools/govulncheck mod download", "go -C tools/go-licenses mod download", "go -C tools/dupl mod download"}
+}
+
+// preparedModuleProblems is what is wrong with the modules gate/ci-prepare.sh fetches: the root module's and each of tools', each
 // on a line of its own.
 func preparedModuleProblems(script string) []string {
 	var out []string
-	for _, line := range []string{"go mod download", "go -C tools mod download"} {
+	for _, line := range fetchLines() {
 		if !strings.Contains(script, "\n"+line+"\n") {
 			out = append(out, "it does not run "+line)
 		}
@@ -42,7 +47,7 @@ func TestThePrepareScriptFetchesTheToolsModulesToo(t *testing.T) {
 	for _, p := range preparedModuleProblems(prepare) {
 		t.Errorf("gate/ci-prepare.sh: %s", p)
 	}
-	for _, line := range []string{"go mod download", "go -C tools mod download"} {
+	for _, line := range fetchLines() {
 		planted := strings.Replace(prepare, "\n"+line+"\n", "\n", 1)
 		if planted == prepare {
 			t.Fatalf("plant %q changes nothing", line)

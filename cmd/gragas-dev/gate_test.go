@@ -18,6 +18,7 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/gate"
 	"github.com/birdtable/gragas/internal/repo/gatetest"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // gateFiles are what the gate check reads from the repository, from the
@@ -33,24 +34,22 @@ func copyGate(t *testing.T) string {
 	dir := t.TempDir()
 	for _, f := range gateFiles() {
 		src := filepath.Join("..", "..", f)
-		err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return err
-			}
-			rel, _ := filepath.Rel(filepath.Join("..", ".."), p)
-			data, err := os.ReadFile(p)
-			if err != nil {
-				return fmt.Errorf("read %s: %w", p, err)
-			}
-			if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, rel)), 0o755); err != nil {
-				return fmt.Errorf("make the folder of %s: %w", rel, err)
-			}
-			if err := os.WriteFile(filepath.Join(dir, rel), data, 0o644); err != nil {
-				return fmt.Errorf("write %s: %w", rel, err)
-			}
-			return nil
-		})
+		info, err := os.Stat(src)
 		if err != nil {
+			t.Fatal(err)
+		}
+		if info.IsDir() {
+			repotest.CopyTree(t, filepath.Join("..", ".."), f, dir)
+			continue
+		}
+		data, err := os.ReadFile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, f), data, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}

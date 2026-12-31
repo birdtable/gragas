@@ -11,6 +11,5 @@ internal
 internal/dev/generate
 internal/host/fs
 internal/host/git
-internal/host/term
 internal/journeys
 internal/ordered

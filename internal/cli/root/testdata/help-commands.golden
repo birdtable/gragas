@@ -36,6 +36,8 @@
   gragas release --releases <path> --apply               write the folder
   gragas withdraw <v> --reason <why>                     show the plan
   gragas withdraw <v> --apply --confirm <v>              withdraw it, for good
+  gragas archive <successor>                             show the plan
+  gragas archive <successor> --apply --confirm <this>    archive it, for good
   gragas init --kind rulebook                            show the plan for a rulebook
   gragas init --kind rulebook --apply                    write it
   gragas status                                          say it
@@ -44,14 +46,16 @@
   gragas check --json                                    as one JSON document
   gragas waive <id> --path <p> ...                       show the plan
   gragas waive <id> ... --apply                          record the waiver
-  gragas baseline <id> --count <n>                       show the plan
-  gragas baseline <id> --count <n> --apply               lower the count
+  gragas baseline report.json --apply                    record what the report holds
+  gragas baseline report.json --check                    fail on more
   gragas upgrade                                         show the plan
   gragas upgrade --to 1.2.0 --apply                      move the project to that release
   gragas plan                                            what an edit of the pin would change
   gragas plan --to 1.2.0                                 what that release would change
   gragas switch <name> <v> --from <url> ...              show the plan
   gragas switch <name> <v> ... --apply --confirm <name>  move the project
+  gragas raise <rule>                                    show the plan
+  gragas raise <rule> --apply                            take the value that waits
   gragas fetch                                           say what it would fetch
   gragas fetch --apply                                   fetch it
   gragas contract validate <file>                        check a document

@@ -2,13 +2,14 @@ package journeys
 
 import (
 	"encoding/json"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // goldenFixture is the repository's contract/fixture as a map of its files.
@@ -16,23 +17,18 @@ func goldenFixture(t *testing.T) map[string]string {
 	t.Helper()
 	base := filepath.Join(moduleRoot(), "contract", "fixture")
 	files := map[string]string{}
-	err := filepath.WalkDir(base, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
+	for _, e := range repotest.ListOrNone(t, base, "") {
+		if e.Dir {
+			continue
 		}
-		b, err := os.ReadFile(p)
+		b, err := os.ReadFile(filepath.Join(base, filepath.FromSlash(e.Path)))
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
-		rel, err := filepath.Rel(base, p)
-		if err != nil {
-			return err
-		}
-		files[filepath.ToSlash(rel)] = string(b)
-		return nil
-	})
-	if err != nil || len(files) == 0 {
-		t.Fatalf("contract/fixture: %d files, %v", len(files), err)
+		files[e.Path] = string(b)
+	}
+	if len(files) == 0 {
+		t.Fatal("contract/fixture: no files")
 	}
 	return files
 }
@@ -52,16 +48,15 @@ func suiteFixture(t *testing.T) map[string]string {
 	files := goldenFixture(t)
 	assets := filepath.Join(moduleRoot(), "internal", "host", "assets")
 	for _, dir := range []string{"fixture", "format/schema", "project/schema"} {
-		err := fs.WalkDir(os.DirFS(assets), dir, func(p string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return err
+		for _, e := range repotest.List(t, assets, dir) {
+			if e.Dir {
+				continue
 			}
-			b, err := os.ReadFile(filepath.Join(assets, filepath.FromSlash(p)))
-			files[p] = string(b)
-			return err
-		})
-		if err != nil {
-			t.Fatal(err)
+			b, err := os.ReadFile(filepath.Join(assets, filepath.FromSlash(e.Path)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[e.Path] = string(b)
 		}
 	}
 	return files
@@ -102,20 +97,16 @@ func TestFixtureWritesTheGoldensAndTheGateComparesThemWithoutWriting(t *testing.
 		}
 	}
 	got := map[string]string{}
-	err := filepath.WalkDir(filepath.Join(dir, "out"), func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
+	out := filepath.Join(dir, "out")
+	for _, e := range repotest.ListOrNone(t, out, "") {
+		if e.Dir {
+			continue
 		}
-		b, err := os.ReadFile(p)
+		b, err := os.ReadFile(filepath.Join(out, filepath.FromSlash(e.Path)))
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
-		rel, _ := filepath.Rel(filepath.Join(dir, "out"), p)
-		got[filepath.ToSlash(rel)] = string(b)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
+		got[e.Path] = string(b)
 	}
 	for name, body := range want {
 		if got[name] != body {

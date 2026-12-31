@@ -12,11 +12,12 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// toolsName is the repository's file of pinned tools, and goreleaserID the row
-// of goreleaser in it.
+// toolsName is the repository's file of pinned tools, and goreleaserID and
+// sbomToolID the rows of goreleaser and cyclonedx-gomod in it.
 const (
 	toolsName    = "tools.yaml"
 	goreleaserID = "goreleaser"
+	sbomToolID   = "cyclonedx-gomod"
 )
 
 // sumForm is a sha256 as tools.yaml writes one: 64 lower-case hex digits.
@@ -60,17 +61,14 @@ func pinnedSum(pins []byte, id string, host system) (string, error) {
 	return sum, nil
 }
 
-// heldGoreleaser refuses req's goreleaser unless it is an absolute path to the
-// program tools.yaml pins for the host: its sha256, summed by internal/digest,
-// is the pin. buildStep runs it before it empties a folder, clones or starts
-// anything, so a program that is not the pin never runs and is never handed
-// GITHUB_TOKEN. It holds the file as it
-// is when summed: one that is swapped after it is not caught here, and the
-// folder it lives in, .tools/bin, is the person's own.
-func heldGoreleaser(ctx context.Context, tc toolchain, req buildRequest) error {
-	if !filepath.IsAbs(req.goreleaser) {
-		return fmt.Errorf("-goreleaser %q is not an absolute path, so it is not started", req.goreleaser)
-	}
+// heldTools refuses req's goreleaser and cyclonedx-gomod unless each is an
+// absolute path to the program tools.yaml pins for the host: its sha256,
+// summed by internal/digest, is the pin. buildStep runs it before it empties
+// a folder, clones or starts anything, so a program that is not the pin never
+// runs and is never handed GITHUB_TOKEN. It holds each file as it is when
+// summed: one that is swapped after it is not caught here, and the folder it
+// lives in, .tools/bin, is the person's own.
+func heldTools(ctx context.Context, tc toolchain, req buildRequest) error {
 	host, err := tc.Host(ctx)
 	if err != nil {
 		return fmt.Errorf("find host: %w", err)
@@ -79,16 +77,27 @@ func heldGoreleaser(ctx context.Context, tc toolchain, req buildRequest) error {
 	if err != nil {
 		return fmt.Errorf("the pins of the release tools: %w", err)
 	}
-	want, err := pinnedSum(pins, goreleaserID, host)
+	if err := heldProgram(pins, host, goreleaserID, "-goreleaser", req.goreleaser); err != nil {
+		return err
+	}
+	return heldProgram(pins, host, sbomToolID, "-sbom-tool", req.sbomTool)
+}
+
+// heldProgram is heldTools for the one program the flag named, pinned as id.
+func heldProgram(pins []byte, host system, id, flagName, program string) error {
+	if !filepath.IsAbs(program) {
+		return fmt.Errorf("%s %q is not an absolute path, so it is not started", flagName, program)
+	}
+	want, err := pinnedSum(pins, id, host)
 	if err != nil {
 		return err
 	}
-	got, err := fileSum(req.goreleaser)
+	got, err := fileSum(program)
 	if err != nil {
-		return fmt.Errorf("goreleaser %s: %w", req.goreleaser, err)
+		return fmt.Errorf("%s %s: %w", id, program, err)
 	}
 	if got != want {
-		return fmt.Errorf("goreleaser %s has sha256 %s and %s pins %s for %s/%s: it is not the pinned goreleaser, so nothing is built (run task tools)", req.goreleaser, got, toolsName, want, host.OS, host.Arch)
+		return fmt.Errorf("%s %s has sha256 %s and %s pins %s for %s/%s: it is not the pinned %s, so nothing is built (run task tools)", id, program, got, toolsName, want, host.OS, host.Arch, id)
 	}
 	return nil
 }

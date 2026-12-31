@@ -684,94 +684,6 @@
               "fix": "mend it"
             }
           },
-          "ruleId": "gragas.project.15"
-        },
-        {
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "tools/lint.yml"
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "a finding with no line"
-          },
-          "ruleId": "gragas.project.15"
-        },
-        {
-          "message": {
-            "text": "a finding with no file"
-          },
-          "ruleId": "gragas.project.15"
-        },
-        {
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "tools/lint.yml"
-                },
-                "region": {
-                  "startLine": 3
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "a finding"
-          },
-          "properties": {
-            "gragas": {
-              "fix": "mend it"
-            }
-          },
-          "ruleId": "gragas.project.16"
-        },
-        {
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "tools/lint.yml"
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "a finding with no line"
-          },
-          "ruleId": "gragas.project.16"
-        },
-        {
-          "message": {
-            "text": "a finding with no file"
-          },
-          "ruleId": "gragas.project.16"
-        },
-        {
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "tools/lint.yml"
-                },
-                "region": {
-                  "startLine": 3
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "a finding"
-          },
-          "properties": {
-            "gragas": {
-              "fix": "mend it"
-            }
-          },
           "ruleId": "gragas.project.17"
         },
         {
@@ -1807,18 +1719,6 @@
               }
             },
             {
-              "id": "gragas.project.15",
-              "shortDescription": {
-                "text": "A baseline still counts something past its zero-by"
-              }
-            },
-            {
-              "id": "gragas.project.16",
-              "shortDescription": {
-                "text": "A baseline's count is above the one the merge base holds"
-              }
-            },
-            {
               "id": "gragas.project.17",
               "shortDescription": {
                 "text": "The project has a lock and no installed build of the release, so no installed file was held to the lock"
@@ -1935,7 +1835,7 @@
             {
               "id": "gragas.project.36",
               "shortDescription": {
-                "text": "A baseline still counts something and names no ticket"
+                "text": "A folder the pin leaves out of the check of exports since the merge base gives no reason"
               }
             },
             {

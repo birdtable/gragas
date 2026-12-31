@@ -1,9 +1,11 @@
 package term_test
 
 import (
+	"bytes"
 	"fmt"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
@@ -64,10 +66,18 @@ func TestTheGoldensHoldTheLook(t *testing.T) {
 		{"arch.ports.6", "layers", "active", "Every library has one owner."},
 		{"cli.look.7", "layers", "active", "Short."},
 	}
-	n := 0
+	var n atomic.Int32
+	// run once every subtest has ended
+	t.Cleanup(func() {
+		if n.Load() != 6 {
+			t.Errorf("%d goldens held, want six", n.Load())
+		}
+	})
 	for name, look := range looks() {
 		for _, width := range []int{80, 60, 40} {
 			t.Run(name+"-"+strconv.Itoa(width), func(t *testing.T) {
+				t.Parallel()
+				look := look // the widths run at once
 				look.Width = width
 				var b strings.Builder
 				section(&b, "banner", look.Banner("v0.1.0"))
@@ -77,12 +87,9 @@ func TestTheGoldensHoldTheLook(t *testing.T) {
 				}
 				section(&b, "error with a pasted hint", look.Problem("unknown flag: --aply", "did you mean `gragas gen --apply`?"))
 				uitest.Golden(t, "look-"+name+"-"+strconv.Itoa(width), b.String())
-				n++
+				n.Add(1)
 			})
 		}
-	}
-	if n != 6 {
-		t.Errorf("%d goldens held, want six", n)
 	}
 }
 
@@ -91,10 +98,18 @@ func TestTheGoldensHoldTheLook(t *testing.T) {
 // (cli.look.6).
 func TestAScreenOfEveryBlockHasGoldens(t *testing.T) {
 	t.Parallel() // each draw is a session of its own (look.go draw)
-	n := 0
+	var n atomic.Int32
+	// run once every subtest has ended
+	t.Cleanup(func() {
+		if n.Load() != 6 {
+			t.Errorf("%d goldens held, want six", n.Load())
+		}
+	})
 	for name, look := range looks() {
 		for _, width := range []int{80, 60, 40} {
 			t.Run(name+"-"+strconv.Itoa(width), func(t *testing.T) {
+				t.Parallel()
+				look := look // the widths run at once
 				look.Width = width
 				got, err := look.Screen(contracttest.EveryBlock(t))
 				if err != nil {
@@ -104,12 +119,9 @@ func TestAScreenOfEveryBlockHasGoldens(t *testing.T) {
 					t.Errorf("the screen does not end on the word and its line:\n%s", got)
 				}
 				uitest.Golden(t, "screen-"+name+"-"+strconv.Itoa(width), got)
-				n++
+				n.Add(1)
 			})
 		}
-	}
-	if n != 6 {
-		t.Errorf("%d goldens held, want six", n)
 	}
 }
 
@@ -292,6 +304,56 @@ func TestAnOutsideValueStartsNoLineOfAProblem(t *testing.T) {
 	for name, look := range looks() {
 		if got := strings.TrimSpace(look.Problem("not read: a\nerror: b")); got != `not read: a\nerror: b` {
 			t.Errorf("%s: drawn as %q, want one line with the newline escaped", name, got)
+		}
+	}
+}
+
+// TestAForcedWidthBreaksNoLineToType: a pipe drawn to a width, as one with
+// forced colour is, keeps a line to type whole, painted or not; a terminal of
+// that width breaks it.
+func TestAForcedWidthBreaksNoLineToType(t *testing.T) {
+	t.Parallel()
+	step := "gragas plugin approve golangci-lint@1.0.0 --digest sha256:" + strings.Repeat("a", 64) + " --apply"
+	end := term.Ending{Word: model.Refused, What: "the plugin is not approved", Next: []string{step}}
+	for name, c := range map[string]struct {
+		opt   term.Options
+		whole bool
+	}{
+		"a painted pipe":     {term.Options{Columns: 80, Piped: true, ColorBits: 8}, true},
+		"a pipe":             {term.Options{Columns: 80, Piped: true}, true},
+		"a painted terminal": {term.Options{Columns: 80, ColorBits: 8}, false},
+	} {
+		c.opt.Out = &bytes.Buffer{}
+		drawn := ansi.ReplaceAllString(term.New(c.opt).Look().Closing(end), "")
+		if got := strings.Contains(drawn, "    "+step+"\n"); got != c.whole {
+			t.Errorf("%s: on one line is %v, want %v:\n%q", name, got, c.whole, drawn)
+		}
+	}
+}
+
+// TestALineToTypeStaysWholeOffATerminal: with no terminal every step of an
+// ending is one line, however narrow the width, and on a terminal that narrow
+// it is broken as before.
+func TestALineToTypeStaysWholeOffATerminal(t *testing.T) {
+	t.Parallel()
+	steps := []string{
+		"gragas plugin approve golangci-lint@1.0.0 --digest sha256:" + strings.Repeat("a", 64) + " --apply",
+		"gragas check --ci --config " + strings.Repeat("dir/", 30) + "settings.json",
+	}
+	end := term.Ending{Word: model.Refused, What: "the plugin is not approved", Next: steps}
+	for name, c := range map[string]struct {
+		look  term.Look
+		whole bool
+	}{
+		"a pipe with COLUMNS":  {term.Look{Width: 40}, true},
+		"a pipe with no width": {term.Look{}, true},
+		"a terminal":           {term.Look{Width: 40, Terminal: 40}, false},
+	} {
+		drawn := c.look.Closing(end)
+		for _, step := range steps {
+			if got := strings.Contains(drawn, "    "+step+"\n"); got != c.whole {
+				t.Errorf("%s: %q on one line is %v, want %v:\n%s", name, step, got, c.whole, drawn)
+			}
 		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // leftRow is one row of gate/left.yaml: a class of fault found twice and its
@@ -78,22 +79,20 @@ func leftProblems(rows []leftRow, lintFile, taskfile string, tests func() string
 }
 
 // testSources is every _test.go file of the repository's own code, joined.
-func testSources(tb testing.TB) string {
-	tb.Helper()
+func testSources(t *testing.T) string {
+	t.Helper()
 	var b strings.Builder
 	for _, dir := range []string{"internal", "cmd"} {
-		err := filepath.WalkDir(filepath.Join(root, dir), func(p string, d os.DirEntry, err error) error {
-			if err == nil && !d.IsDir() && strings.HasSuffix(p, "_test.go") {
-				data, rerr := os.ReadFile(p)
-				if rerr != nil {
-					return rerr
-				}
-				b.Write(data)
+		top := filepath.Join(root, dir)
+		for _, e := range repotest.List(t, top, "") {
+			if e.Dir || !strings.HasSuffix(e.Path, "_test.go") {
+				continue
 			}
-			return err
-		})
-		if err != nil {
-			tb.Fatal(err)
+			data, err := os.ReadFile(filepath.Join(top, filepath.FromSlash(e.Path)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			b.Write(data)
 		}
 	}
 	return b.String()

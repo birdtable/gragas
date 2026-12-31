@@ -3,7 +3,7 @@ $ gragas switch globex 2.0.0 --from <beside>/globex --content-hash t2:b7f5bab06d
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-  done       7 files written, run <id>; the project is at release
+  done       6 files written, run <id>; the project is at release
   2.0.0 of globex
     gragas check
 --- stderr

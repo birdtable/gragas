@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/birdtable/gragas/internal/host/git"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // workFolder is the work folder p lies in, or "".
@@ -255,14 +257,10 @@ func TestATempFolderRefusedWithNoFixSaysToSetAnother(t *testing.T) {
 func foldersNamed(t *testing.T, dir, prefix string) []string {
 	t.Helper()
 	var out []string
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && d.IsDir() && strings.HasPrefix(d.Name(), prefix) {
-			out = append(out, p)
+	for _, e := range repotest.ListOrNone(t, dir, "") {
+		if e.Dir && strings.HasPrefix(path.Base(e.Path), prefix) {
+			out = append(out, filepath.Join(dir, filepath.FromSlash(e.Path)))
 		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	return out
 }

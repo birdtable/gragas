@@ -17,19 +17,19 @@ import (
 // (LoadFacts) is to have now: the index, then the rule files. A harness with
 // no field for file patterns and no hook is a reviewer, and has its review
 // file alone, whose pairs pairs reads. It writes nothing.
-func AgentFresh(ctx context.Context, assets port.Assets, rb port.Rulebook, pairs func(model.RuleID, int) (*model.RulePair, error), harness plugin.HarnessSpec) ([]model.AgentFile, error) {
+func AgentFresh(ctx context.Context, assets port.Assets, rb port.Rulebook, pairs func(model.RuleID, int) (*model.RulePair, error), harness plugin.HarnessSpec, changed map[string]string) ([]model.AgentFile, error) {
 	if harness.FilePattern == nil && harness.Hook == nil {
-		file, err := ReviewFile(ctx, assets, rb, pairs, harness)
+		file, err := ReviewFile(ctx, assets, rb, pairs, harness, changed)
 		if err != nil {
 			return nil, err
 		}
 		return []model.AgentFile{file}, nil
 	}
-	index, err := AgentIndex(ctx, assets, rb, harness)
+	index, err := AgentIndex(ctx, assets, rb, harness, changed)
 	if err != nil {
 		return nil, err
 	}
-	rules, err := AgentRules(ctx, assets, rb, harness)
+	rules, err := AgentRules(ctx, assets, rb, harness, changed)
 	if err != nil {
 		return nil, err
 	}

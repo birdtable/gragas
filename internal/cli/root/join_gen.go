@@ -3,6 +3,7 @@
 package root
 
 import (
+	archivecmd "github.com/birdtable/gragas/internal/cli/cmd/archive"
 	baselinecmd "github.com/birdtable/gragas/internal/cli/cmd/baseline"
 	bindcmd "github.com/birdtable/gragas/internal/cli/cmd/bind"
 	cachecmd "github.com/birdtable/gragas/internal/cli/cmd/cache"
@@ -23,6 +24,7 @@ import (
 	presetcmd "github.com/birdtable/gragas/internal/cli/cmd/preset"
 	provecmd "github.com/birdtable/gragas/internal/cli/cmd/prove"
 	querycmd "github.com/birdtable/gragas/internal/cli/cmd/query"
+	raisecmd "github.com/birdtable/gragas/internal/cli/cmd/raise"
 	releasecmd "github.com/birdtable/gragas/internal/cli/cmd/release"
 	rulecmd "github.com/birdtable/gragas/internal/cli/cmd/rule"
 	schemacmd "github.com/birdtable/gragas/internal/cli/cmd/schema"
@@ -42,6 +44,7 @@ import (
 // declares and the cobra command it makes.
 func built() []builtCommand {
 	return []builtCommand{
+		{Row: archivecmd.Row(), New: archivecmd.New},
 		{Row: baselinecmd.Row(), New: baselinecmd.New},
 		{Row: bindcmd.Row(), New: bindcmd.New},
 		{Row: cachecmd.Row(), New: cachecmd.New},
@@ -62,6 +65,7 @@ func built() []builtCommand {
 		{Row: presetcmd.Row(), New: presetcmd.New},
 		{Row: provecmd.Row(), New: provecmd.New},
 		{Row: querycmd.Row(), New: querycmd.New},
+		{Row: raisecmd.Row(), New: raisecmd.New},
 		{Row: releasecmd.Row(), New: releasecmd.New},
 		{Row: rulecmd.Row(), New: rulecmd.New},
 		{Row: schemacmd.Row(), New: schemacmd.New},

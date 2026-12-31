@@ -25,8 +25,7 @@ type Names struct {
 // baselines.
 type Records struct {
 	// Lock is nil when the project has none.
-	Lock      *model.LockRecord
-	Baselines model.Baselines
+	Lock *model.LockRecord
 	// Checks is nil when the project has no checks file.
 	Checks *model.HeldChecks
 	// Layout is nil when the project has no layout file.
@@ -47,10 +46,6 @@ func ReadRecords(tree port.Tree, l Loaded, names Names) (Records, error) {
 			if err == nil {
 				out.Lock = &lock
 			}
-			return err
-		}),
-		beside(tree, l, names.Baselines, func(file string, data []byte) (err error) {
-			out.Baselines, err = ParseBaselines(file, data)
 			return err
 		}),
 		beside(tree, l, names.Checks, func(file string, data []byte) error {

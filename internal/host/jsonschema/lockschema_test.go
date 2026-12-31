@@ -22,11 +22,17 @@ func TestLockSchemaTakesWhatTheReaderDoes(t *testing.T) {
 	change := func(doc, old, new string) string { return strings.Replace(doc, old, new, 1) }
 	two := change(one, `"written":[]`, `"written":[`+entry(".claude/rules/a.md", "a")+","+entry("AGENTS.md", "c")+"]")
 	at := func(place string) string { return change(one, `"package":""`, `"package":"`+place+`"`) }
+	waits := func(row string) string { return change(one, `"written":[]`, `"waits":[`+row+`],"written":[]`) }
+	row := `{"key":"max","rule":"go/a","since":"2026-12-30","target":"rule","tool":"lint","waiting":{"severity":"error","value":[]}}`
 	for name, c := range map[string]struct {
 		doc   string
 		taken bool
 	}{
 		"none written":       {one, true},
+		"a rule that waits":  {waits(row), true},
+		"an empty waits":     {waits(""), false},
+		"a wait with no day": {waits(change(row, `"since":"2026-12-30",`, "")), false},
+		"an unknown level":   {waits(change(row, `"error"`, `"loud"`)), false},
 		"two written":        {two, true},
 		"no list":            {change(one, `,"written":[]`, ""), false},
 		"a lower form":       {change(one, `"format":4`, `"format":3`), false},

@@ -28,6 +28,8 @@ type weakerLines struct {
 	// run is what runs a tool whose plugin is handed what the tool prints, as
 	// check runs it: nil where the plan runs no tool
 	run *ProjectAsk
+	// drafts takes the lines no rule explains, nil but in init's plan
+	drafts *drafts
 }
 
 const (
@@ -40,6 +42,16 @@ const (
 func weakerNamed(sections []model.Section) []string {
 	for _, s := range sections {
 		if s.Title == weakerTitle && s.Shown != nil {
+			return s.Shown.Lines
+		}
+	}
+	return nil
+}
+
+// draftsNamed is the drafts sections hold, as the screen says them.
+func draftsNamed(sections []model.Section) []string {
+	for _, s := range sections {
+		if s.Title == draftsTitle && s.Shown != nil {
 			return s.Shown.Lines
 		}
 	}
@@ -66,6 +78,9 @@ func (w weakerLines) section(ctx context.Context) []model.Section {
 		weaker, covered = append(weaker, rows...), append(covered, kept...)
 	}
 	out := slices.Concat(w.saidSection(weakerTitle, weaker), w.saidSection(coveredTitle, covered), w.unmadeSection())
+	if w.drafts != nil {
+		out = append(out, w.saidSection(draftsTitle, w.drafts.said())...)
+	}
 	if step := w.laterStep(); step != "" {
 		out = append(out, w.saidSection(laterTitle, []project.Said{func(say func(string) string) string { return say(step) }})...)
 	}
@@ -85,6 +100,11 @@ func (w weakerLines) comparing() *placedCheck {
 	ask.Plugins.Plugins, ask.Plugins.Root = w.own.plugins, w.own.at
 	// init has no run of its own: the folders are where its builds took them
 	ask.Readers.Folders = w.own.folders
+	// init and preset hand no run, and an upgrade that moves the release has
+	// none: each judges the pin's lines on the day the project's settings hold
+	if day := w.own.day; ask.Today == nil {
+		ask.Today = func() string { return day }
+	}
 	// a config that is not read makes a row of check's, which the plan takes its
 	// reason from: check's rules count for nothing here
 	return &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in, modules: w.own.modules,
@@ -111,6 +131,9 @@ func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) (wea
 	for _, a := range w.compared(ctx, c, tool) {
 		for _, line := range a.got.Lines {
 			w.own.keep.compared(line)
+			if line.Verdict == plugin.VerdictExtra && w.drafts != nil {
+				w.drafts.add(tool, line, func() string { return heldText(a.files, line) })
+			}
 			if line.Verdict != plugin.VerdictWeaker {
 				continue
 			}

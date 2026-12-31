@@ -121,6 +121,9 @@ type FetchWithdrawn struct {
 	// Release is the pin's release as the list withdraws it, nil when the
 	// list does not.
 	Release *FetchWithdrawal `json:"release,omitempty"`
+	// Archived is the rulebook's archive as the list names it, nil when it
+	// names none. Display only: its successor is never followed.
+	Archived *StateArchive `json:"archived,omitempty"`
 }
 
 // FetchWithdrawal is a release the withdrawn list withdraws: the

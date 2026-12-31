@@ -23,8 +23,7 @@ import (
 func layoutSets(b model.Book, parts []string, own *model.ProjectLayout) (sets []model.FolderSet, idle, refused []string) {
 	h := &heldSets{inForce: map[string]bool{}}
 	for _, r := range b.Rules {
-		part, _, _ := strings.Cut(string(r.ID), ".")
-		if (r.Status == model.Active || r.Status == model.Trial) && slices.Contains(parts, part) {
+		if (r.Status == model.Active || r.Status == model.Trial) && followedRule(r, parts) {
 			h.bound(r)
 		}
 	}

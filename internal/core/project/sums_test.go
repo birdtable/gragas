@@ -20,7 +20,17 @@ func TestAChecksumsFileNamesEachOfTheFourArchivesOnce(t *testing.T) {
 	if want := (model.GragasSums{DarwinArm64: sum("a"), LinuxAmd64: sum("b"), LinuxArm64: sum("c"), WindowsAmd64: sum("d")}); err != nil || got != want {
 		t.Fatalf("read %+v, %v", got, err)
 	}
+	// the line of each archive's SBOM is passed over
+	sbom := func(c, system string) string { return sum(c) + "  gragas_0.8.0_" + system + ".tar.gz.cdx.json\n" }
+	sa := sbom("e", "darwin_arm64")
+	withSBOMs := a + sa + l + sbom("f", "linux_amd64") + r + sbom("0", "linux_arm64") + w + sbom("1", "windows_amd64")
+	if with, err := project.ReadChecksums("0.8.0", []byte(withSBOMs)); err != nil || with != got {
+		t.Fatalf("with each SBOM's line: read %+v, %v", with, err)
+	}
 	for name, in := range map[string]string{
+		"an SBOM twice":       a + sa + sa + l + r + w,
+		"an SBOM of no one":   a + l + r + w + sbom("e", "freebsd_amd64"),
+		"an SBOM's short sum": a + l + r + w + sa[1:],
 		"empty":               "",
 		"three":               a + l + r,
 		"five":                a + l + r + w + line("e", "freebsd_amd64"),

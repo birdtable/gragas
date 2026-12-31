@@ -1,7 +1,6 @@
 package coreapi_test
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -217,7 +216,7 @@ func TestTheSuppressionOfAWaiverHidesAListedName(t *testing.T) {
 	}
 }
 
-// TestALedgersRunEndsWithNoListedName: what a waiver or a baseline says once it
+// TestALedgersRunEndsWithNoListedName: what a waiver says once it
 // is recorded names the record and the rule as the list lets them be named.
 // Risk: the last line says the name the plan hid. Planted: the closing words
 // made with no mask, each word in turn.
@@ -228,82 +227,6 @@ func TestALedgersRunEndsWithNoListedName(t *testing.T) {
 		"errors":    "a skip of <name> is written in the pin",
 	} {
 		endsWith(t, waiveUnder(t, hashOf(word)), "", want)
-	}
-	for word, want := range map[string][2]string{
-		"elsewhere": {"baseline old-code is recorded at 3 for std.errors.2", "baseline old-code is closed at zero for std.errors.2"},
-		"old code":  {"baseline <name> is recorded at 3 for std.errors.2", "baseline <name> is closed at zero for std.errors.2"},
-		"errors":    {"baseline old-code is recorded at 3 for <name>", "baseline old-code is closed at zero for <name>"},
-	} {
-		p, la := ledgerIn(t, hashOf(word), ledgerFiles("in"))
-		endsWith(t, countIn(t, p, la, 1, firstCount()), "", want[0])
-		endsWith(t, countIn(t, p, la, 2, laterCount()), "", want[1])
-	}
-}
-
-// firstCount is a baseline of a rule of the stand-in, and laterCount what
-// changes every field of it that may change.
-func firstCount() model.CountBaseline {
-	return model.CountBaseline{ID: "old-code", Rule: "std.errors.2", Tool: "lint-a", Count: 3, Counted: true, Owner: "team-a", ZeroBy: "2027-01-01", Ticket: "acme/api#12"}
-}
-
-func laterCount() model.CountBaseline {
-	return model.CountBaseline{ID: "old-code", Count: 0, Counted: true, Owner: "crew-b", ZeroBy: "2026-12-31"}
-}
-
-// countIn is the change that records count in the project la names.
-func countIn(t *testing.T, p port.Ports, la coreapi.LedgerAsk, run int, count model.CountBaseline) *coreapi.Change {
-	t.Helper()
-	c, r, err := coreapi.Baseline(t.Context(), p, model.ChangeAsk{Command: "gragas baseline", Applies: "gragas baseline --apply", Who: testWho, Run: fmt.Sprintf("run-%d", run)}, la, count)
-	if err != nil || r != nil {
-		t.Fatalf("refused %v, err %v; want the change", r, err)
-	}
-	return c
-}
-
-// TestABaselinesPlanHidesAListedName: as for a waiver's, of a baseline recorded
-// and of one changed. Risk and planted failure: as there.
-func TestABaselinesPlanHidesAListedName(t *testing.T) {
-	t.Parallel()
-	first := func(t *testing.T, list string) *coreapi.Change {
-		t.Helper()
-		p, la := ledgerIn(t, list, ledgerFiles(madeUpName))
-		return countIn(t, p, la, 1, firstCount())
-	}
-	later := func(t *testing.T, list string) *coreapi.Change {
-		t.Helper()
-		p, la := ledgerIn(t, list, ledgerFiles(madeUpName))
-		if out := countIn(t, p, la, 1, firstCount()).Apply(t.Context(), ""); out.Word != model.Done {
-			t.Fatalf("the first count ended %q (%v)", out.Word, out.Cause)
-		}
-		return countIn(t, p, la, 2, laterCount())
-	}
-	const open, closed = "state open: the count may only shrink", "state closed at zero: the record stays"
-	const counted, was, by = "last counted by gragas test on 2026-11-22", "count 3 -> 0", "zero by 2027-01-01 -> 2026-12-31"
-	for name, c := range map[string]struct {
-		of   func(t *testing.T, list string) *coreapi.Change
-		word string
-		want map[string][]string
-	}{
-		"first, its id":     {first, "old code", map[string][]string{"what changes": {"baseline <name>: std.errors.2 counted for lint-a at 3", "owner team-a, zero by 2027-01-01, ticket acme/api#12", open, counted}}},
-		"first, its rule":   {first, "errors", map[string][]string{"what changes": {"baseline old-code: <name> counted for lint-a at 3", "owner team-a, zero by 2027-01-01, ticket acme/api#12", open, counted}}},
-		"first, its tool":   {first, "lint a", map[string][]string{"what changes": {"baseline old-code: std.errors.2 counted for <name> at 3", "owner team-a, zero by 2027-01-01, ticket acme/api#12", open, counted}}},
-		"first, its owner":  {first, "team a", map[string][]string{"what changes": {"baseline old-code: std.errors.2 counted for lint-a at 3", "owner <name>, zero by 2027-01-01, ticket acme/api#12", open, counted}}},
-		"first, who counts": {first, "test", map[string][]string{"what changes": {"baseline old-code: std.errors.2 counted for lint-a at 3", "owner team-a, zero by 2027-01-01, ticket acme/api#12", open, "last counted by <name> on 2026-11-22"}}},
-		"first, its file":   {first, madeUpName, map[string][]string{"what is written where": {".gragas/<name>/b.json: made, with one baseline"}}},
-		"later, its id": {later, "old code", map[string][]string{
-			"what changes":          {"baseline <name>: std.errors.2 counted for lint-a", was, "owner team-a -> crew-b", by, closed, counted},
-			"what is written where": {".gragas/" + madeUpName + "/b.json: baseline <name> changed"}}},
-		"later, its rule":   {later, "errors", map[string][]string{"what changes": {"baseline old-code: <name> counted for lint-a", was, "owner team-a -> crew-b", by, closed, counted}}},
-		"later, its tool":   {later, "lint a", map[string][]string{"what changes": {"baseline old-code: std.errors.2 counted for <name>", was, "owner team-a -> crew-b", by, closed, counted}}},
-		"later, its owner":  {later, "team a", map[string][]string{"what changes": {"baseline old-code: std.errors.2 counted for lint-a", was, "owner <name> -> crew-b", by, closed, counted}}},
-		"later, its next":   {later, "crew b", map[string][]string{"what changes": {"baseline old-code: std.errors.2 counted for lint-a", was, "owner team-a -> <name>", by, closed, counted}}},
-		"later, its file":   {later, madeUpName, map[string][]string{"what is written where": {".gragas/<name>/b.json: baseline old-code changed"}}},
-		"later, who counts": {later, "test", map[string][]string{"what changes": {"baseline old-code: std.errors.2 counted for lint-a", was, "owner team-a -> crew-b", by, closed, "last counted by <name> on 2026-11-22"}}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			plansUnder(t, c.of, c.word, c.want)
-		})
 	}
 }
 

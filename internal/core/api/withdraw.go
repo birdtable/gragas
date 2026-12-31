@@ -24,10 +24,8 @@ import (
 // withdrawing is one reading of the rulebook for a withdraw: the book, the
 // list as the tree holds it and the bytes it was read from.
 type withdrawing struct {
-	l      format.Loaded
-	list   release.Withdrawn
-	data   []byte
-	exists bool
+	l format.Loaded
+	standingList
 	listed bool
 	entry  release.Withdrawal
 	at     model.Yes
@@ -61,18 +59,7 @@ func Withdraw(ctx context.Context, p port.Ports, ask model.ChangeAsk, req model.
 			return w.plan(ask.Command, history, loginsThen(names.Mask)), nil
 		},
 		Render: func(d model.Delta) ([]model.Target, error) {
-			if len(d.Changes) == 0 {
-				return nil, nil
-			}
-			next, err := release.WithWithdrawal(cur.list, cur.entry)
-			if err != nil {
-				return nil, fmt.Errorf("add the withdrawal: %w", err)
-			}
-			t := model.Target{Path: release.WithdrawnPath, Data: next}
-			if cur.exists {
-				t.Before = apply.DigestBytes(cur.data)
-			}
-			return []model.Target{t}, nil
+			return cur.targets(d, "withdrawal", func() ([]byte, error) { return release.WithWithdrawal(cur.list, cur.entry) })
 		},
 		Record: func(y model.Yes) (model.Target, error) {
 			return recordRelease(p, ask.Root, cur.l, release.WithdrawRecord(req.Release))(y)
@@ -114,22 +101,8 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 			Hint: "git tag --list 'v*'"}
 	}
 	w := withdrawing{l: l.Loaded}
-	w.data, err = p.Tree.Read(ask.Root, release.WithdrawnPath)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		w.data, err = nil, nil
-		if holdsOldList(p.Tree, ask.Root) {
-			return withdrawing{}, &release.Refusal{Msg: release.OldWithdrawnPath + " is not read, so what it withdraws is not known",
-				Hint: "write the list as " + release.CarriedList + ", then withdraw again", Advice: true}
-		}
-	case err == nil:
-		w.exists = true
-		if w.list, err = release.ParseWithdrawn(w.data); err != nil {
-			return withdrawing{}, &release.Refusal{Msg: listRefused(err, say), Hint: "fix " + release.WithdrawnPath + " by hand, then withdraw again", Advice: true}
-		}
-	}
-	if err != nil {
-		return withdrawing{}, fmt.Errorf("read the withdrawn list: %w", err)
+	if w.standingList, err = readStandingList(p.Tree, ask.Root, say, "withdraw"); err != nil {
+		return withdrawing{}, err
 	}
 	now := p.Clock.Now().UTC()
 	w.entry, w.listed = release.Listed(w.list, req.Release)
@@ -138,6 +111,58 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 	}
 	w.at = model.Yes{Who: who, At: now.Unix(), Command: ask.Command}
 	return w, nil
+}
+
+// standingList is the withdrawn list as the rulebook's tree holds it, and the
+// bytes it was read from: what withdraw and archive write over.
+type standingList struct {
+	list   release.Withdrawn
+	data   []byte
+	exists bool
+}
+
+// readStandingList reads the withdrawn list at root. An absent list holds nothing.
+// One at the name that is not read and one that does not parse are refused,
+// each with what to do before the person can do again, a verb.
+func readStandingList(tree port.Tree, root model.Root, say func(string) string, again string) (standingList, error) {
+	data, err := tree.Read(root, release.WithdrawnPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		if holdsOldList(tree, root) {
+			return standingList{}, &release.Refusal{Msg: release.OldWithdrawnPath + " is not read, so what it withdraws is not known",
+				Hint: "write the list as " + release.CarriedList + ", then " + again + " again", Advice: true}
+		}
+		return standingList{}, nil
+	}
+	if err != nil {
+		return standingList{}, fmt.Errorf("read the withdrawn list: %w", err)
+	}
+	list, err := release.ParseWithdrawn(data)
+	if err != nil {
+		return standingList{}, &release.Refusal{Msg: listRefused(err, say), Hint: "fix " + release.WithdrawnPath + " by hand, then " + again + " again", Advice: true}
+	}
+	return standingList{list: list, data: data, exists: true}, nil
+}
+
+// input is the list as a plan's input: with no digest where there is none.
+func (h standingList) input() model.Input {
+	in := model.Input{Path: release.WithdrawnPath}
+	if h.exists {
+		in.Digest = apply.DigestBytes(h.data)
+	}
+	return in
+}
+
+// targets is what a plan with the delta d writes over the list: the list with
+// what is added to it, as with has it, and nothing where nothing changes.
+func (h standingList) targets(d model.Delta, added string, with func() ([]byte, error)) ([]model.Target, error) {
+	if len(d.Changes) == 0 {
+		return nil, nil
+	}
+	next, err := with()
+	if err != nil {
+		return nil, fmt.Errorf("add the %s: %w", added, err)
+	}
+	return []model.Target{{Path: release.WithdrawnPath, Data: next, Before: h.input().Digest}}, nil
 }
 
 // holdsOldList says whether the rulebook at root holds a list at the name that
@@ -172,12 +197,8 @@ func listRefused(err error, mask func(string) string) string {
 // already, and otherwise one entry added and the history line, each word shown
 // as mask has it.
 func (w withdrawing) plan(command, history string, mask func(string) string) model.Plan {
-	in := []model.Input{{Path: release.WithdrawnPath}}
-	if w.exists {
-		in[0].Digest = apply.DigestBytes(w.data)
-	}
 	y := w.at
-	out := model.Plan{Command: command, Inputs: in, Yes: &y}
+	out := model.Plan{Command: command, Inputs: []model.Input{w.input()}, Yes: &y}
 	if w.listed {
 		return out
 	}

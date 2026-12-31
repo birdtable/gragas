@@ -80,28 +80,36 @@ func WithWithdrawal(l Withdrawn, w Withdrawal) ([]byte, error) {
 	if err := Reason(w.Reason); err != nil {
 		return nil, err
 	}
-	entries := canon.Array{}
-	for _, e := range append(append([]Withdrawal(nil), l.Entries...), w) {
-		entries = append(entries, canon.Object{
-			"release": canon.String(e.Release), "reason": canon.String(e.Reason), "date": canon.String(e.Date)})
-	}
-	list := canon.Object{"format": canon.Int(WithdrawnVersion), "withdrawn": entries}
-	if a := l.Archived; a != nil {
-		list["archived"] = canon.Object{"successor": canon.String(a.Successor), "date": canon.String(a.Date)}
-	}
-	out, err := canon.Encode(list, canon.Document)
+	out, back, err := writeList(l, Withdrawn{Entries: append(append([]Withdrawal(nil), l.Entries...), w), Archived: l.Archived})
 	if err != nil {
-		return nil, fmt.Errorf("write %s: %w", WithdrawnPath, err)
-	}
-	back, err := ParseWithdrawn(out)
-	if err != nil {
-		return nil, err
-	}
-	if err := AppendOnly(l, back); err != nil {
 		return nil, err
 	}
 	if _, ok := Listed(back, w.Release); !ok {
 		return nil, refuse(WithdrawnMalformed, "%s, written, does not withdraw %s", WithdrawnPath, w.Release)
 	}
 	return out, nil
+}
+
+// writeList is the withdrawn list next as the file's bytes, and as they read
+// back: a list this package would refuse, or one that takes back what kept,
+// the list it is written over, holds, is not written.
+func writeList(kept, next Withdrawn) ([]byte, Withdrawn, error) {
+	entries := canon.Array{}
+	for _, e := range next.Entries {
+		entries = append(entries, canon.Object{
+			"release": canon.String(e.Release), "reason": canon.String(e.Reason), "date": canon.String(e.Date)})
+	}
+	list := canon.Object{"format": canon.Int(WithdrawnVersion), "withdrawn": entries}
+	if a := next.Archived; a != nil {
+		list["archived"] = canon.Object{"successor": canon.String(a.Successor), "date": canon.String(a.Date)}
+	}
+	out, err := canon.Encode(list, canon.Document)
+	if err != nil {
+		return nil, Withdrawn{}, fmt.Errorf("write %s: %w", WithdrawnPath, err)
+	}
+	back, err := ParseWithdrawn(out)
+	if err != nil {
+		return nil, Withdrawn{}, err
+	}
+	return out, back, AppendOnly(kept, back)
 }

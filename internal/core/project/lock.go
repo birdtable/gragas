@@ -2,6 +2,7 @@ package project
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -140,7 +141,33 @@ func normalLock(l model.LockRecord) model.LockRecord {
 	l.Tools = sortedFiles(l.Tools)
 	l.Plugins = append([]model.LockPlugin{}, l.Plugins...)
 	slices.SortFunc(l.Plugins, func(a, b model.LockPlugin) int { return strings.Compare(a.Name, b.Name) })
+	l.Waits = slices.Clone(l.Waits)
+	slices.SortFunc(l.Waits, compareWaits)
 	return l
+}
+
+// compareWaits orders the rows of the rules that wait: by rule, tool, target
+// and key.
+func compareWaits(a, b model.LockWait) int {
+	return cmp.Or(cmp.Compare(a.Rule, b.Rule), cmp.Compare(a.Tool, b.Tool), cmp.Compare(a.Target, b.Target), cmp.Compare(a.Key, b.Key))
+}
+
+// waitsFault is what is wrong with the rows of the rules that wait, or no fault.
+func waitsFault(waits []model.LockWait) fault {
+	for i, w := range waits {
+		switch {
+		case w.Rule == "" || w.Tool == "" || w.Target == "" || w.Key == "":
+			return faultf("waits: a row names its rule, tool, target and key")
+		case !isDate(w.Since):
+			return faultf("waits: %s has since %q, which is not a day written YYYY-MM-DD", plainWord(string(w.Rule)), plainWord(w.Since))
+		case !slices.Contains(model.BindingSeverities(), w.Waiting.Severity) ||
+			w.Held != nil && !slices.Contains(model.BindingSeverities(), w.Held.Severity):
+			return faultf("waits: %s has a severity that is none of error, warning, info and off", plainWord(string(w.Rule)))
+		case i > 0 && compareWaits(waits[i-1], w) >= 0:
+			return faultf("waits: %s is not after %s: write each entry of a rule once, in order", plainWord(string(w.Rule)), plainWord(string(waits[i-1].Rule)))
+		}
+	}
+	return fault{}
 }
 
 func sortedFiles(in []model.LockFile) []model.LockFile {
@@ -217,6 +244,9 @@ func lockFault(l model.LockRecord) fault {
 		return f
 	}
 	if f := provenanceFault(l); f.format != "" {
+		return f
+	}
+	if f := waitsFault(l.Waits); f.format != "" {
 		return f
 	}
 	return writtenFault(l)

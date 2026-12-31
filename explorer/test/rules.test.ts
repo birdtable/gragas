@@ -24,13 +24,21 @@ const RowSchema = z
     check: z.string().min(1).optional(),
     task: z.literal("on the private tracker").optional(),
     "not-this-product": z.string().min(10).optional(),
+    // what the explorer does in the rule's place, and why; a `may` rule alone
+    "done-otherwise": z.string().min(10).optional(),
     retired: z.literal("nothing owed").optional(),
   })
   .strict();
 const RulesSchema = z.object({ rules: z.array(RowSchema).min(1) });
 type Rules = z.output<typeof RulesSchema>;
 
-const kinds = ["check", "task", "not-this-product", "retired"] as const;
+const kinds = [
+  "check",
+  "task",
+  "not-this-product",
+  "done-otherwise",
+  "retired",
+] as const;
 
 /** Whether the repository has the file, and whether the lint turns the rule on. */
 interface Tree {
@@ -38,8 +46,8 @@ interface Tree {
   readonly lints: (rule: string) => boolean;
 }
 
-/** The rulebook's web, react and ts rules: each id with its status. */
-type Book = ReadonlyMap<string, string>;
+/** The rulebook's web, react and ts rules: each id with its status and strength. */
+type Book = ReadonlyMap<string, { status: string; strength: string }>;
 
 /** What in the list does not hold, in plain words; empty when all of it holds. */
 export function unheld(list: Rules, tree: Tree, book: Book): string[] {
@@ -48,10 +56,15 @@ export function unheld(list: Rules, tree: Tree, book: Book): string[] {
   for (const row of list.rules) {
     if (seen.has(row.id)) out.push(`${row.id}: listed twice`);
     seen.add(row.id);
-    const status = book.get(row.id);
-    if (status === undefined) out.push(`${row.id}: not in the rulebook`);
-    else if (status !== row.status) {
-      out.push(`${row.id}: status ${row.status}, the rulebook's ${status}`);
+    const rule = book.get(row.id);
+    if (rule === undefined) out.push(`${row.id}: not in the rulebook`);
+    else if (rule.status !== row.status) {
+      out.push(
+        `${row.id}: status ${row.status}, the rulebook's ${rule.status}`,
+      );
+    }
+    if (row["done-otherwise"] !== undefined && rule?.strength !== "may") {
+      out.push(`${row.id}: done-otherwise is for a may rule alone`);
     }
     const given = kinds.filter((k) => row[k] !== undefined);
     if (given.length !== 1) {
@@ -152,10 +165,12 @@ function ruleFiles(dir: string): string[] {
 }
 
 const RuleFileSchema = z.object({
-  rules: z.array(z.object({ id: z.string(), status: z.string() })),
+  rules: z.array(
+    z.object({ id: z.string(), status: z.string(), strength: z.string() }),
+  ),
 });
-/** The id and status of every rule of a placed release's rulebook/ folder. */
-function placedRules(book: string): { id: string; status: string }[] {
+/** Every rule of a placed release's rulebook/ folder. */
+function placedRules(book: string): z.output<typeof RuleFileSchema>["rules"] {
   return ruleFiles(book).flatMap(
     (file) => RuleFileSchema.parse(load(readFileSync(file, "utf8"))).rules,
   );
@@ -163,8 +178,8 @@ function placedRules(book: string): { id: string; status: string }[] {
 
 const rulebook: Book = new Map(
   placedRules(placedBook())
-    .map((r): [string, string] => [r.id, r.status])
-    .filter(([id]) => /^(web|react|ts)\./.test(id)),
+    .filter((r) => /^(web|react|ts)\./.test(r.id))
+    .map((r) => [r.id, r]),
 );
 
 const eslint = new ESLint({ cwd: explorer });
@@ -313,7 +328,11 @@ describe("plants", () => {
     has: (path) => path === "here.ts",
     lints: (rule) => rule === "no-console",
   };
-  const book: Book = new Map([["web.states.1", "active"]]);
+  const as = (
+    status: string,
+    strength = "must",
+  ): { status: string; strength: string } => ({ status, strength });
+  const book: Book = new Map([["web.states.1", as("active")]]);
   const row = (extra: Record<string, string>): Rules => ({
     rules: [{ id: "web.states.1", status: "active", ...extra }],
   });
@@ -332,7 +351,7 @@ describe("plants", () => {
 
   it("a row with no kind fails the list", () => {
     expect(unheld(row({}), tree, book)).toEqual([
-      "web.states.1: has none of check, task, not-this-product, retired",
+      "web.states.1: has none of check, task, not-this-product, done-otherwise, retired",
     ]);
   });
 
@@ -357,14 +376,14 @@ describe("plants", () => {
   });
 
   it("a rule the rulebook has and the list lacks fails the list", () => {
-    const more: Book = new Map([...book, ["web.states.2", "proposed"]]);
+    const more: Book = new Map([...book, ["web.states.2", as("proposed")]]);
     expect(unheld(row({ check: "here.ts" }), tree, more)).toEqual([
       "web.states.2: in the rulebook, not listed",
     ]);
   });
 
   it("a status other than the rulebook's fails the list", () => {
-    const later: Book = new Map([["web.states.1", "later"]]);
+    const later: Book = new Map([["web.states.1", as("later")]]);
     expect(unheld(row({ check: "here.ts" }), tree, later)).toEqual([
       "web.states.1: status active, the rulebook's later",
     ]);
@@ -380,6 +399,18 @@ describe("plants", () => {
     expect(unheld(row({ retired: "nothing owed" }), tree, book)).toEqual([
       "web.states.1: retired, but its status is active",
     ]);
+  });
+
+  it("done-otherwise on a rule that is not may fails the list", () => {
+    const other = row({ "done-otherwise": "another way, and why" });
+    for (const strength of ["must", "should"]) {
+      const at: Book = new Map([["web.states.1", as("active", strength)]]);
+      expect(unheld(other, tree, at)).toEqual([
+        "web.states.1: done-otherwise is for a may rule alone",
+      ]);
+    }
+    const may: Book = new Map([["web.states.1", as("active", "may")]]);
+    expect(unheld(other, tree, may)).toEqual([]);
   });
 
   it("passes rows the tree holds (the control for the plants above)", () => {

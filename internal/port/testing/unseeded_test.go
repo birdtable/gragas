@@ -149,10 +149,6 @@ func unseededTable() []unseededCase {
 		{method: "Remote.Discard", call: func(ctx context.Context, p port.Ports) error {
 			return p.Remote.Discard(ctx, "/cache/releases/0123456789abcdef")
 		}},
-		{method: "Remote.Commit", call: func(ctx context.Context, p port.Ports) error {
-			_, err := p.Remote.Commit(ctx, root, []string{"a"}, "m")
-			return err
-		}},
 		{method: "Remote.TagFolder", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Remote.TagFolder(ctx, root, "/out/1.0.0", "v1", "m")
 			return err

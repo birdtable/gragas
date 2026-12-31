@@ -53,6 +53,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strings"
 
@@ -101,6 +102,10 @@ type toolchain interface {
 	Git(ctx context.Context, dir string, args ...string) (string, int, error)
 	// Release runs goreleaser as r asks.
 	Release(ctx context.Context, r goreleaserRun) error
+	// BuildInfo is the build info the bytes of a Go binary hold.
+	BuildInfo(data []byte) (*debug.BuildInfo, error)
+	// SBOM runs cyclonedx-gomod as r asks.
+	SBOM(ctx context.Context, r sbomTool) error
 	// Getenv reads one variable of the person's environment.
 	Getenv(key string) string
 }
@@ -164,7 +169,8 @@ var (
 	systemForm = regexp.MustCompile(`^[a-z0-9]+/[a-z0-9]+$`)
 )
 
-const usage = "usage: gragas-release build -out <folder> -goreleaser <program> [-C <repository>] [-publish -tag <vX.Y.Z> -notes <folder>]\n" +
+const usage = "usage: gragas-release build -out <folder> -goreleaser <program> -sbom-tool <program> [-C <repository>] [-publish -tag <vX.Y.Z> -notes <folder>]\n" +
+	"       gragas-release sbom -tool <program> -archive <archive> -out <file> -version <vX.Y.Z> [-C <repository>]\n" +
 	"       gragas-release sources [-C <clone>]\n" +
 	"       gragas-release verify -dist <folder> -tag <vX.Y.Z> -systems <os/arch,...> [-C <repository>] [-engine <folder>]\n" +
 	"       gragas-release compare <checksums.txt> <checksums.txt>\n" +
@@ -194,6 +200,12 @@ func dispatch(ctx context.Context, args []string, tc toolchain, out, diag *say.S
 			return exit.Usage
 		}
 		err = buildStep(ctx, tc, req, out, diag)
+	case "sbom":
+		req, ok := sbomFlags(args[1:], diag)
+		if !ok {
+			return exit.Usage
+		}
+		err = sbomStep(ctx, tc, req, diag)
 	case "verify":
 		req, ok := verifyFlags(args[1:], diag)
 		if !ok {

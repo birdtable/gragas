@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/port/contracttest"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // smallBound is the bound the rows below plant: a release with a few bytes of
@@ -53,14 +53,10 @@ func pastBound(t *testing.T, err error) {
 func cached(t *testing.T, rels string) []string {
 	t.Helper()
 	var out []string
-	err := filepath.WalkDir(rels, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && !strings.HasSuffix(p, ".lock") {
-			out = append(out, p)
+	for _, e := range repotest.ListOrNone(t, rels, "") {
+		if !e.Dir && !strings.HasSuffix(e.Path, ".lock") {
+			out = append(out, filepath.Join(rels, filepath.FromSlash(e.Path)))
 		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	slices.Sort(out)
 	return out

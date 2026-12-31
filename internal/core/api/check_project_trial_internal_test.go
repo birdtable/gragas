@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -93,8 +94,10 @@ func everyRule(model.RuleID) bool { return true }
 
 // TestAKeyAtASecondTargetOfAOneTargetToolHasOneEntry: ast-grep serves source
 // alone, so a key on trial there and in force at another target is built as
-// one entry, the trial rule's, and check holds the rule in force to it. An
-// entry needs no target for this.
+// one entry, the trial rule's, and check judges that rule alone by it: the rule
+// in force is held to nothing a release ships.
+//
+// Risk: a project is judged by a binding that no build ships.
 func TestAKeyAtASecondTargetOfAOneTargetToolHasOneEntry(t *testing.T) {
 	t.Parallel()
 	const tool, key = "ast-grep", "no-println"
@@ -110,13 +113,64 @@ func TestAKeyAtASecondTargetOfAOneTargetToolHasOneEntry(t *testing.T) {
 	if want := "code.a.2: ast-grep config no-println is not shipped: the tool does not cover that target"; !slices.Equal(notes, []string{want}) {
 		t.Errorf("notes %q", notes)
 	}
-	warning := plugin.SeverityWarning
-	built := plugin.Entry{Key: key, On: true, Severity: &warning}
+	bs := []audit.Binding{{Rule: "code.a.1", Tool: tool, Key: key}, {Rule: "code.a.2", Tool: tool, Key: key}}
+	by := pluginTools{book: book, bound: map[string]plugin.Tool{tool: {Targets: []plugin.Target{plugin.TargetSource}}}}
+	rules := func(bs []audit.Binding) (out []string) {
+		for _, b := range bs {
+			out = append(out, b.Rule)
+		}
+		return out
+	}
+	if got := by.servedOf(bs); !slices.Equal(rules(got), []string{"code.a.1"}) {
+		t.Errorf("judged by %+v, want code.a.1 alone", got)
+	}
+	if got := (pluginTools{book: book}).servedOf(bs); !slices.Equal(rules(got), rules(bs)) {
+		t.Errorf("with no plugin known, judged by %+v, want both", got)
+	}
+	if got := by.onlyUnserved(book, "code.a.2"); !slices.Equal(got, []string{"ast-grep at config"}) {
+		t.Errorf("the rule at config alone: unserved at %q", got)
+	}
+	book.Rules[1].Bindings = append(book.Rules[1].Bindings, book.Rules[0].Bindings[0])
+	if got := by.onlyUnserved(book, "code.a.2"); got != nil {
+		t.Errorf("the rule at source too: unserved at %q, want none", got)
+	}
+}
+
+// TestAnEntryIsHeldToNoOptionOfAnUnservedBinding: an entry is held to its rule's
+// binding at a target the tool's plugin serves, and the options of the rules
+// that share it are joined, but for those of a binding at another target. Where
+// the targets are not known, every binding counts.
+//
+// Risk: a project lacks an option, or a severity, that no release ships.
+func TestAnEntryIsHeldToNoOptionOfAnUnservedBinding(t *testing.T) {
+	t.Parallel()
+	const tool, key = "eslint", "ban-types"
+	on := func(id string, target model.TargetType, name string) model.Rule {
+		return model.Rule{ID: model.RuleID(id), Status: model.Active, Bindings: []model.Binding{{Tool: tool, Target: target, Key: key, Severity: model.SeverityError,
+			Options: map[string]any{"ban": map[string]any{name: "no"}}, MembersAdd: []string{"ban"}}}}
+	}
+	book := model.Book{Rules: []model.Rule{on("code.a.1", model.TargetConfig, "b"), on("code.a.2", model.TargetSource, "a")}}
+	atInfo := book.Rules[1].Bindings[0]
+	atInfo.Severity = model.SeverityInfo
+	book.Rules[1].Bindings = []model.Binding{book.Rules[0].Bindings[0], atInfo}
+	info := plugin.SeverityInfo
+	entry := plugin.Entry{Key: key, On: true, Severity: &info, Options: canon.Object{"ban": canon.Object{"a": canon.String("no")}}}
 	show := func(s string) string { return s }
-	for rule, weaker := range map[string]bool{"code.a.1": false, "code.a.2": true} {
-		got, _ := weigh(book, show, everyRule)(audit.Binding{Rule: rule, Tool: tool, Key: key}, built)
-		if (got != "") != weaker {
-			t.Errorf("%s: weigh says %q, want weaker %v", rule, got, weaker)
+	judge, _ := against(t.Context(), book, AuditPlugins{}, show, everyRule)
+	for name, c := range map[string]struct {
+		bound map[string]plugin.Tool
+		held  bool
+	}{
+		"source alone is served": {map[string]plugin.Tool{tool: {Targets: []plugin.Target{plugin.TargetSource}}}, true},
+		"no plugin is known":     {nil, false},
+	} {
+		b := (pluginTools{book: book, bound: c.bound}).servedOf([]audit.Binding{{Rule: "code.a.2", Tool: tool, Key: key}})[0]
+		weaker, unjudged := judge(b, entry)
+		if held := weaker+unjudged == ""; held != c.held {
+			t.Errorf("%s: against says %q and %q, want held %v", name, weaker, unjudged, c.held)
+		}
+		if said, _ := weigh(book, show, everyRule)(b, entry); (said == "") != c.held {
+			t.Errorf("%s: weigh says %q, want held %v", name, said, c.held)
 		}
 	}
 }

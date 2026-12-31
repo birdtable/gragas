@@ -3,7 +3,7 @@ package main
 import (
 	"encoding/json"
 	"github.com/birdtable/gragas/internal/config"
-	"io/fs"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 	"os"
 	"path"
 	"slices"
@@ -115,14 +115,10 @@ func TestTheEmbeddedFormatSchemasAreTheFilesBesideHostAssets(t *testing.T) {
 		t.Fatal(err)
 	}
 	var onDisk []string
-	err = fs.WalkDir(os.DirFS(assetsDir), schemaRoot, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && !strings.HasPrefix(d.Name(), ".") {
-			onDisk = append(onDisk, p)
+	for _, e := range repotest.List(t, assetsDir, schemaRoot) {
+		if !e.Dir && !strings.HasPrefix(path.Base(e.Path), ".") {
+			onDisk = append(onDisk, e.Path)
 		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	sort.Strings(onDisk)
 	if !slices.Equal(listed, onDisk) {

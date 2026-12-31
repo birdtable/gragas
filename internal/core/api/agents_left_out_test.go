@@ -49,7 +49,7 @@ func TestAnAgentRuleFileHoldsNoRuleLeftOutEverywhere(t *testing.T) {
 	for name, left := range map[string][]string{"none": nil, "one": {"go.errors.1"}, "both": {"go.errors.1", "go.errors.2"}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			files, err := coreapi.AgentRules(t.Context(), oneQuery{}, answered{left: left}, harness)
+			files, err := coreapi.AgentRules(t.Context(), oneQuery{}, answered{left: left}, harness, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -97,7 +97,7 @@ func TestAReviewFileHoldsNoRuleLeftOutEverywhere(t *testing.T) {
 	t.Parallel()
 	harness := plugin.HarnessSpec{Folder: ".helper", Index: "REVIEW.md"}
 	pair := func(model.RuleID, int) (*model.RulePair, error) { return nil, nil }
-	file, err := coreapi.ReviewFile(t.Context(), reviewQuery{}, reviewed{answered{left: []string{"go.errors.1"}}}, pair, harness)
+	file, err := coreapi.ReviewFile(t.Context(), reviewQuery{}, reviewed{answered{left: []string{"go.errors.1"}}}, pair, harness, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

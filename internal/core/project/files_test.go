@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // kind is one of the project's files beside the pin: its golden folder, the
@@ -71,27 +72,7 @@ func kinds() []kind {
 			full:   model.PackageManifest{Format: 1, Parts: []string{"base", "web"}, Kinds: []string{"service"}, Name: "storefront"},
 			zero:   model.PackageManifest{},
 		},
-		{
-			name: "baselines", file: "proj/.gragas/baselines.json",
-			parse:  func(f string, d []byte) (any, error) { return project.ParseBaselines(f, d) },
-			render: func(v any) ([]byte, error) { return project.RenderBaselines(v.(model.Baselines)) },
-			full:   fullBaselines(), zero: model.Baselines{},
-		},
 	}
-}
-
-func fullBaselines() model.Baselines {
-	return model.Baselines{Format: 1, Baselines: []model.Baseline{
-		{
-			ID: "b-1", Rule: "go.errors.3", Tool: "golangci-lint", Count: 12, Owner: "platform-team", ZeroBy: "2027-06-30",
-			ToolFile: ".golangci-baseline.json", Created: model.Stamp{By: "platform-team", On: "2026-10-01"},
-			Counted: model.Stamp{By: "ci", On: "2026-12-01"},
-		},
-		{
-			ID: "b-2", Rule: "web.a11y.1", Tool: "eslint", Count: 0, Owner: "web-team", ZeroBy: "2027-01-31",
-			Created: model.Stamp{By: "web-team", On: "2026-10-01"}, Counted: model.Stamp{By: "ci", On: "2026-12-01"},
-		},
-	}}
 }
 
 func golden(t testing.TB, k kind, name string) []byte {
@@ -165,56 +146,48 @@ func TestTheFixtureProjectsAreRead(t *testing.T) {
 	for _, p := range []string{"clean", "weakened"} {
 		read := 0
 		root := filepath.Join(fixtureProjects, p)
-		err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
-			if ext := filepath.Ext(path); err != nil || d.IsDir() || ext != ".json" && ext != ".jsonl" || filepath.Base(filepath.Dir(path)) != ".gragas" {
-				return err
+		for _, e := range repotest.List(t, root, "") {
+			path, rel := filepath.Join(root, filepath.FromSlash(e.Path)), e.Path
+			if ext := filepath.Ext(path); e.Dir || ext != ".json" && ext != ".jsonl" || filepath.Base(filepath.Dir(path)) != ".gragas" {
+				continue
 			}
-			rel, err := filepath.Rel(root, path)
-			if err != nil {
-				return err
-			}
-			rel = filepath.ToSlash(rel)
 			data, err := os.ReadFile(path)
 			if err != nil {
-				return err
+				t.Fatal(err)
 			}
 			read++
 			if filepath.Base(path) == "pin.json" {
 				if _, err := project.ParsePin(pinNames(t), rel, data); err != nil {
 					t.Errorf("%s: %v", p, err)
 				}
-				return nil
+				continue
 			}
 			if filepath.Base(path) == "lock.json" {
 				l, err := project.ReadLockRecord(rel, data)
 				if err != nil {
 					t.Errorf("%s: %v", p, err)
-					return nil
+					continue
 				}
 				if out, err := project.WriteLockRecord(l); err != nil || !bytes.Equal(out, data) {
 					t.Errorf("%s: %s does not read back as it renders: %v", p, rel, err)
 				}
-				return nil
+				continue
 			}
 			k, ok := byName[filepath.Base(path)]
 			if !ok {
 				t.Errorf("%s: %s is no reader's file", p, rel)
-				return nil
+				continue
 			}
 			got, err := k.parse(rel, data)
 			if err != nil {
 				t.Errorf("%s: %v", p, err)
-				return nil
+				continue
 			}
 			out := k.must(t, got)
 			back, err := k.parse(rel, out)
 			if err != nil || !bytes.Equal(k.must(t, back), out) {
 				t.Errorf("%s: %s does not read back as it renders: %v", p, rel, err)
 			}
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
 		}
 		if want := 2 + len(kinds()) + 1; read != want {
 			t.Errorf("%s: read %d files under .gragas, want %d: the pin, the lock, one of each kind, and a second manifest", p, read, want)
@@ -245,9 +218,14 @@ func TestEachFileRefusesAnUnknownKeyByFileAndLine(t *testing.T) {
 			refusedUnknown(t, k, doc, "colour")
 		})
 	}
-	t.Run("a baseline", func(t *testing.T) {
+	t.Run("the record of old findings", func(t *testing.T) {
 		t.Parallel()
-		refusedUnknown(t, kindNamed(t, "baselines"), editRow(t, baselineDoc, "severity", "low"), "severity")
+		doc := `{"count":3,"file":"a.go","format":1,"kind":"findings","rule":"r","severity":"low","tool":"eslint"}` + "\n"
+		got, err := project.ParseBaseline(".gragas/baseline.jsonl", []byte(doc))
+		fe, ok := errors.AsType[*project.FileError](err)
+		if !ok || fe.Line != 1 || !strings.Contains(err.Error(), "severity") || got != nil {
+			t.Errorf("parse of %s = %+v, %v; want a refusal of line 1 naming severity", doc, got, err)
+		}
 	})
 }
 
@@ -260,9 +238,6 @@ func refusedUnknown(t *testing.T, k kind, doc, key string) {
 		t.Errorf("parse of\n%s= %+v, %v\nwant a refusal naming %s", doc, got, err, key)
 	}
 }
-
-// baselineDoc is a baseline with nothing wrong.
-const baselineDoc = `{"baselines":[{"count":3,"created":{"when":"2026-01-01","who":"o"},"id":"b-1","last_counted":{"when":"2026-02-01","who":"ci"},"owner":"o","rule":"r","tool":"eslint","zero_by":"2027-01-01"}],"format":1}` + "\n"
 
 // withMember is doc after change, as one canonical line.
 func withMember(t testing.TB, doc string, change func(map[string]any)) string {
@@ -285,40 +260,6 @@ func firstLine(data []byte) string {
 	return line + "\n"
 }
 
-// editRow is doc with key of its first row set to value, or taken out for nil.
-func editRow(t testing.TB, doc, key string, value any) string {
-	t.Helper()
-	return withMember(t, doc, func(m map[string]any) {
-		row := m["baselines"].([]any)[0].(map[string]any)
-		row[key] = value
-		if value == nil {
-			delete(row, key)
-		}
-	})
-}
-
-func TestBaselinesRefuseABadDateByFileAndLine(t *testing.T) {
-	t.Parallel()
-	refusedAt(t, kindNamed(t, "baselines"), editRow(t, baselineDoc, "zero_by", "2027-1-1"), 1, `baseline b-1: zero_by "2027-1-1" is not a date: write it YYYY-MM-DD, a real day`)
-}
-
-func TestBaselinesRefuseAMissingOwnerByFileAndLine(t *testing.T) {
-	t.Parallel()
-	refusedAt(t, kindNamed(t, "baselines"), editRow(t, baselineDoc, "owner", nil), 1, "baseline b-1: has no owner: write it")
-}
-
-// TestBaselinesRefuseAMissingList: the list is the file, and its schema
-// requires it, so a file with none is refused and not read as empty.
-func TestBaselinesRefuseAMissingList(t *testing.T) {
-	t.Parallel()
-	refusedAt(t, kindNamed(t, "baselines"), "{\"format\":1}\n", 1, "has no baselines: write it")
-}
-
-func TestBaselinesRefuseANegativeCount(t *testing.T) {
-	t.Parallel()
-	refusedAt(t, kindNamed(t, "baselines"), editRow(t, baselineDoc, "count", -1), 1, "baseline b-1: count must be a whole number, 0 or more, and it is -1")
-}
-
 func TestTheManifestNeedsAPart(t *testing.T) {
 	t.Parallel()
 	refusedAt(t, kinds()[1], `{"format":1,"parts":[]}`+"\n", 1, "parts is empty: name at least one")
@@ -330,7 +271,7 @@ func TestTheManifestNeedsAPart(t *testing.T) {
 // *NewerFile naming both formats and ending not ready.
 func TestANewerFileIsNotReadyNamingBoth(t *testing.T) {
 	t.Parallel()
-	what := map[string]string{"state": "the state file", "manifest": "the manifest", "baselines": "the baselines file"}
+	what := map[string]string{"state": "the state file", "manifest": "the manifest"}
 	for _, k := range kinds() {
 		t.Run(k.name, func(t *testing.T) {
 			t.Parallel()
@@ -383,7 +324,7 @@ func TestEachFileRefusesAFormatBelowOneAndNone(t *testing.T) {
 		t.Run(k.name, func(t *testing.T) {
 			t.Parallel()
 			doc := firstLine(golden(t, k, "full.json"))
-			what := map[string]string{"state": "the state file", "manifest": "the manifest", "baselines": "the baselines file"}[k.name]
+			what := map[string]string{"state": "the state file", "manifest": "the manifest"}[k.name]
 			refusedAt(t, k, strings.Replace(doc, k.head(), `"format":0`, 1), 1, "format 0 is not a format of "+what+", whose first is 1: write "+k.head())
 			refusedAt(t, k, strings.Replace(doc, k.head(), `"format":"one"`, 1), 1, "format must be a whole number, "+fmt.Sprint(k.n()))
 			refusedAt(t, k, withMember(t, doc, func(m map[string]any) { delete(m, "format") }), 1, "has no format key: write "+k.head())
@@ -423,9 +364,8 @@ func fuzzFile(f *testing.F, k kind) {
 	})
 }
 
-func FuzzState(f *testing.F)     { fuzzFile(f, kinds()[0]) }
-func FuzzManifest(f *testing.F)  { fuzzFile(f, kinds()[1]) }
-func FuzzBaselines(f *testing.F) { fuzzFile(f, kinds()[2]) }
+func FuzzState(f *testing.F)    { fuzzFile(f, kinds()[0]) }
+func FuzzManifest(f *testing.F) { fuzzFile(f, kinds()[1]) }
 
 // TestFormatOneStateIsRefusedAndFormatTwoKeepsOnePerSource: a format 1 file
 // is refused by both formats and the command that writes it anew, and is never
@@ -551,12 +491,12 @@ func TestAProjectFileOfSixteenMiBIsReadAndOneByteMoreRefused(t *testing.T) {
 func TestAProjectFileLaidOutByHandIsRefused(t *testing.T) {
 	t.Parallel()
 	for name, doc := range map[string]string{
-		"a space":              "{\"baselines\": [],\"format\":1}\n",
-		"members out of order": "{\"format\":1,\"baselines\":[]}\n",
+		"a space":              "{\"parts\": [\"base\"],\"format\":1}\n",
+		"members out of order": "{\"parts\":[\"base\"],\"format\":1}\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := project.ParseBaselines("baselines.json", []byte(doc))
+			_, err := project.ParseManifest("manifest.json", []byte(doc))
 			if err == nil || !strings.Contains(err.Error(), "is not one canonical line of JSON") {
 				t.Errorf("parse of %q: error %v, want it refused as not canonical", doc, err)
 			}

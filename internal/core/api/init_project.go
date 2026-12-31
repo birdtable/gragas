@@ -194,7 +194,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		units := initUnits(ctx, p, root, f, got.book)
 		readers := LoadReaders(p.Assets)
 		asked.offers = nil
-		targets, pl, notes, err = initPlan(ctx, ownSettings{rooted: asked, none: none, day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(readers.Rows), folders: readers.Folders, keep: kept, line: l.Line, modules: moduleImports(p.Dependencies, p.Tree, root, ""), comments: f.commentsOf(p, root, say)}, f, got, inputs, units)
+		targets, pl, notes, err = initPlan(ctx, ownSettings{rooted: asked, none: none, day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(readers.Rows), folders: readers.Folders, keep: kept, line: l.Line, modules: moduleImports(p.Dependencies, p.Tree, root, ""), comments: f.commentsOf(p, root, say), ownIDs: f.ownIDsOf(p, root), join: f.ownJoin(p, root)}, f, got, inputs, units)
 		_, ch.nothingToAdd = errors.AsType[*unserved](err)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
@@ -272,3 +272,33 @@ func readRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedReleas
 // releaseBook is the release's rules, with their scope and the bindings the
 // release gives them, and its structure.
 func releaseBook(r pinnedRelease) model.Book { return r.book }
+
+// ownIDsOf reads the ids and aliases of the rules in the own folder the pin at
+// root names, none where it names none or the folder is not read: the run that
+// builds says why.
+func (f ProjectInit) ownIDsOf(p port.Ports, root model.Root) func(context.Context, model.Pin) []model.RuleID {
+	return func(ctx context.Context, pin model.Pin) (ids []model.RuleID) {
+		if pin.Own == "" {
+			return nil
+		}
+		l, err := loadProject(p, "", string(root), projectPinPath)
+		if err != nil || l.Own == "" {
+			return nil
+		}
+		own, err := loadOwnBook(ctx, p, l, f.NamesFile)
+		if err != nil {
+			return nil
+		}
+		for _, r := range own.Rules {
+			ids = append(append(ids, r.ID), r.Aliases...)
+		}
+		return ids
+	}
+}
+
+// ownJoin joins the own rules of the pin init writes to a release's.
+func (f ProjectInit) ownJoin(p port.Ports, root model.Root) func(context.Context, model.Pin, model.Book) (model.Book, error) {
+	return func(ctx context.Context, pin model.Pin, book model.Book) (model.Book, error) {
+		return withOwnRules(ctx, p, project.Loaded{Root: root, Pin: pin, PinPath: projectPinPath}, ProjectAsk{NamesFile: f.NamesFile}, book)
+	}
+}
