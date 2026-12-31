@@ -101,6 +101,9 @@ func (s *session) plan(ctx context.Context, pr planRun) int {
 	if named, ok := pr.change.(interface{ Weaker() []string }); ok {
 		s.weaker = named.Weaker()
 	}
+	if asked, ok := pr.change.(interface{ OpenRows() []string }); ok {
+		s.open = asked.OpenRows()
+	}
 	if named, ok := pr.change.(interface{ Drafts() []string }); ok {
 		s.drafts = named.Drafts()
 	}

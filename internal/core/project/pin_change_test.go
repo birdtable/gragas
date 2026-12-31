@@ -19,7 +19,7 @@ func changingPin(change string) []byte {
 func TestThePinGivesARuleAnotherValue(t *testing.T) {
 	t.Parallel()
 	p, err := project.ParsePin(pinNames(t), "pin.json", changingPin(`[
-{"rule":"go.size.1","value":400,"reason":"Why."},
+{"rule":"go.size.1","value":400,"was":300,"reason":"Why."},
 {"rule":"go.size.2","tool":"lint","key":"max-lines","value":{"max":900719925474099,"skip":["a",true,1.5]},"in":["cmd"],"reason":"r","owner":"o","approved_by":"a","review_by":"2027-01-31"}]`))
 	if err != nil {
 		t.Fatal(err)
@@ -56,6 +56,7 @@ func TestThePinRefusesALineOfChange(t *testing.T) {
 		"until is refused and names skip":     {line(`,"until":"2027-01-01"`), "is a line of skip"},
 		"an unknown member is refused":        {line(`,"level":"warn"`), "level"},
 		"null is no value":                    {`[{"rule":"go.size.1","value":null,"reason":"r"}]`, "which is no value"},
+		"null is no was":                      {line(`,"was":null`), "was is null"},
 		"a tool wants a key":                  {line(`,"tool":"t"`), "both or neither"},
 		"a key wants a tool":                  {line(`,"key":"k"`), "both or neither"},
 		"review_by is a day":                  {line(`,"review_by":"soon"`), "YYYY-MM-DD"},

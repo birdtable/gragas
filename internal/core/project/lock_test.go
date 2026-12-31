@@ -112,7 +112,7 @@ func TestAListGivenOutOfOrderIsWrittenInOrder(t *testing.T) {
 // refused, at the top and in each row of each list.
 func TestTheLockNamesEveryFieldItHolds(t *testing.T) {
 	t.Parallel()
-	for _, typ := range []reflect.Type{reflect.TypeFor[model.LockRecord](), reflect.TypeFor[model.LockFile](), reflect.TypeFor[model.LockPlugin](), reflect.TypeFor[model.WrittenFile](), reflect.TypeFor[model.LockProvenance](), reflect.TypeFor[model.LockRelease]()} {
+	for _, typ := range []reflect.Type{reflect.TypeFor[model.LockRecord](), reflect.TypeFor[model.LockFile](), reflect.TypeFor[model.LockPlugin](), reflect.TypeFor[model.WrittenFile](), reflect.TypeFor[model.LockProvenance](), reflect.TypeFor[model.LockRelease](), reflect.TypeFor[model.LockAsked]()} {
 		for f := range typ.Fields() {
 			if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); name != strings.ToLower(f.Name) {
 				t.Errorf("%s.%s has the json name %q: name it %q", typ.Name(), f.Name, name, strings.ToLower(f.Name))
@@ -175,7 +175,11 @@ func TestTheLockIsRefusedWhenItHoldsWhatIsWrong(t *testing.T) {
 		"an escaping path":  {func(l *model.LockRecord) { l.Files[0].Path = "../x" }, "not a slash path"},
 		"a repeated path":   {func(l *model.LockRecord) { l.Files[1].Path = l.Files[0].Path }, "once, in byte order"},
 		"a repeated plugin": {func(l *model.LockRecord) { l.Plugins = append(l.Plugins, l.Plugins[0]) }, "once, in byte order"},
-		"a plugin version":  {func(l *model.LockRecord) { l.Plugins[0].Version = "latest" }, "not a semantic version"},
+		"a repeated question": {func(l *model.LockRecord) {
+			q := model.LockAsked{Tool: "lint", Key: "max", Was: "3"}
+			l.Asked = []model.LockAsked{q, q}
+		}, "once, in order"},
+		"a plugin version": {func(l *model.LockRecord) { l.Plugins[0].Version = "latest" }, "not a semantic version"},
 	} {
 		l := aLock()
 		c.mod(&l)

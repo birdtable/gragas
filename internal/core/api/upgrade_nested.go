@@ -171,6 +171,7 @@ func (r upgradeRun) below(l project.Loaded, dir string, to upgradeTo) (UpgradeAs
 	ua.Start, ua.InRulebook = path.Join(string(l.Root), dir), false
 	ua.Version, ua.ContentHash = to.version, to.hash
 	ua.keep = newKeeping(r.p, "", r.names.Mask)
+	ua.values = nil
 	if ua.Project.Plugins.Root == "" {
 		return ua, nil
 	}

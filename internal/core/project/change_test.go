@@ -1,6 +1,7 @@
 package project_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -83,7 +84,6 @@ func TestALineOfChangeIsRefusedByName(t *testing.T) {
 		skips []model.Skip
 		says  string
 	}{
-		"a rule the release lacks":             {lines: []model.PinChange{line("go.size.9", int64(1))}, says: "change of go.size.9 says nothing"},
 		"a rule with no value to change":       {lines: []model.PinChange{line("go.size.3", int64(1))}, says: "go.size.3 has no value to change"},
 		"several settings are listed":          {lines: []model.PinChange{line("go.size.2", int64(1))}, says: "tool and key too: lint max-depth, lint max-params"},
 		"a setting the rule lacks":             {lines: []model.PinChange{elsewhere}, says: "go.size.2 has no setting lint max-lines"},
@@ -142,5 +142,31 @@ func TestALineCountsForEveryRuleOfItsSetting(t *testing.T) {
 	got := project.ChangedRules(changes, sized())
 	if len(got) != 2 || len(got["go.size.1"]) != 1 || len(got["go.size.5"]) != 1 {
 		t.Errorf("changed %v, want go.size.1 and go.size.5", got)
+	}
+}
+
+// TestALineFollowsItsRule: a line of change whose rule the release renumbered
+// is re-keyed, one whose rule it retired is said, and neither refuses the pin.
+// Planted failure: Changes refuses a rule the release lacks.
+func TestALineFollowsItsRule(t *testing.T) {
+	t.Parallel()
+	old := sized()
+	now := sized()
+	now[0].ID, now[0].Aliases = "go.new.1", []model.RuleID{"go.size.1", "go.old.1"}
+	now[1].Status = model.Retired
+	lines := []model.PinChange{
+		{Rule: "go.size.1", Value: int64(1)}, {Rule: "go.size.2", Value: int64(2)}, {Rule: "go.size.9", Value: int64(3)},
+	}
+	moves := project.ChangeMoves(lines, old, now, "2.0.0")
+	said := make([]string, len(moves))
+	for i, m := range moves {
+		said[i] = fmt.Sprintf("%d %s %s", m.At, m.Line.Rule, m.To)
+	}
+	if got, want := strings.Join(said, ", "), "0 go.size.1 go.new.1, 1 go.size.2 "; got != want {
+		t.Errorf("moves %q, want %q", got, want)
+	}
+	got, err := project.Changes("pin.json", lines, now, nil, nil, "2026-12-31")
+	if err != nil || len(got) != 1 || got[0].Rule != "go.new.1" {
+		t.Errorf("want the renumbered line alone to bind, got %v %v", got, err)
 	}
 }

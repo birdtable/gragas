@@ -35,7 +35,7 @@ func result(s *session, tree *cobra.Command, args []string, err error, code int)
 		c = tree
 	}
 	r := coreapi.Result{Schema: coreapi.ResultSchema, Command: strings.TrimSpace(strings.TrimPrefix(c.CommandPath(), tree.Name())),
-		Changes: s.changes, Run: s.rec.id(), Weaker: s.weaker, Drafts: s.drafts, Dropped: s.dropped, Data: s.data}
+		Changes: s.changes, Run: s.rec.id(), Weaker: s.weaker, OpenQuestions: s.open, Drafts: s.drafts, Dropped: s.dropped, Data: s.data}
 	if c.Flags().Lookup("apply") != nil {
 		apply := s.applied
 		r.Apply = &apply

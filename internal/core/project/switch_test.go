@@ -545,7 +545,7 @@ func TestASwitchNamesEachRuleAReversedMapSendsToOne(t *testing.T) {
 	}
 	rules, moved := plan()
 	if want := []string{
-		"kept: a.1 is g.1", "also tighter: a.1 becomes g.2, which asks more; the project's skips and baselines of a.1 go to g.1 alone",
+		"kept: a.1 is g.1", "also tighter: a.1 becomes g.2, which asks more; the project's skips, lines of change and baselines of a.1 go to g.1 alone",
 		"gone: a.2, which nothing in globex 2.0.0 arrives at", "gone: a.3, which nothing in globex 2.0.0 arrives at", "gone: a.4, which nothing in globex 2.0.0 arrives at",
 		"new: g.3, which nothing in acme 1.2.0 arrives at", "new: g.9, which nothing in acme 1.2.0 arrives at",
 	}; !slices.Equal(rules, want) {
