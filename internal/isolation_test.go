@@ -108,7 +108,7 @@ func vacuous(t *testing.T, mod, dir, name string, files []string) bool {
 }
 
 // vacuousCheckVar is the variable gate/ci-prepare.sh sets to here in the
-// ubuntu unit jobs (TestAUnitJobPreparesNoExplorerAndOneCrashSeed). This
+// ubuntu unit jobs (TestAUnitJobPreparesNoExplorerAndNoCrashDraw). This
 // package's TestMain is configtest.MainVacuous, which keeps it through the
 // isolation; any other Main drops it, and the check would run nowhere
 // (TestTheVacuousFlagReachesTheIsolatedTests).

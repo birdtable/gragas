@@ -723,7 +723,8 @@ func commandsAtPart(t *testing.T, part int) {
 					t.Errorf("seed %d: no kill point of %s falls %s", seed, w.Command, s)
 				}
 			}
-			t.Logf("crash %s: seed %d, boundaries %v of %d (%s=%d %s=%d runs them again)", w.Command, seed, at, len(whole.stages), seedVar, seed, pointsVar, count)
+			t.Logf("crash %s: seed %d, boundaries %v of %d (%s go test ./internal/journeys -run '^%s$' runs them again)",
+				w.Command, seed, at, len(whole.stages), rerunWith(seed, count), t.Name())
 			judged, proved := make([]bool, len(at)), make([]bool, len(at))
 			t.Run("kills", func(t *testing.T) {
 				for i, n := range at {

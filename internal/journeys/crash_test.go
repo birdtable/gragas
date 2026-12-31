@@ -85,8 +85,8 @@ func crashAtPart(t *testing.T, part int) {
 	t.Helper()
 	seed, count := crashSettings(t)
 	points, want := planPoints(t, seed, count, smallFiles, maxFiles)
-	t.Logf("crash: seed %d, %d points (%s=%d %s=%d go test ./internal/journeys -run '^%s$' runs them again)",
-		seed, len(points), seedVar, seed, pointsVar, count, t.Name())
+	t.Logf("crash: seed %d, %d points (%s go test ./internal/journeys -run '^%s$' runs them again)",
+		seed, len(points), rerunWith(seed, count), t.Name())
 	if len(points) != want {
 		t.Fatalf("seed %d: drew %d points, want %d", seed, len(points), want)
 	}
@@ -616,6 +616,15 @@ func settingsFrom(seedText, countText string) (seed uint64, count int, err error
 		}
 	}
 	return seed, max(n, shortPoints), nil
+}
+
+// rerunWith says what to set to run the same points again. With seed 0 that
+// is nothing: a count alone draws a new seed.
+func rerunWith(seed uint64, count int) string {
+	if seed == 0 {
+		return "with neither " + seedVar + " nor " + pointsVar + " set,"
+	}
+	return fmt.Sprintf("%s=%d %s=%d", seedVar, seed, pointsVar, count)
 }
 
 // allSizes is every plan size the points are drawn over.

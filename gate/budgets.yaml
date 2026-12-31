@@ -410,7 +410,8 @@ budgets:
   - {id: ci-release-commands, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-checks, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-secrets, kind: task, unit: seconds, limit: 3600}
-  # PROVISIONAL: no hosted run has timed ci-release-crash, so it stands at the hour its timeout starts at.
+  # PROVISIONAL: a trial run timed the job of ci-release-crash at 801 s on hosted Linux, setup included
+  # (https://github.com/birdtable/gragas/actions/runs/53019541008); it stands at the hour its timeout starts at until the first night.
   - {id: ci-release-crash, kind: task, unit: seconds, limit: 3600}
   # The night's try in empty projects (long-runs.yml). The limit is over what the whole job took on a hosted Linux runner in a
   # trial run of birdtable/rulebook's before this row, with slow rows red. The extra check's own setup and gate/ci-prepare.sh come on top.
