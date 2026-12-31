@@ -62,14 +62,25 @@ func (g *Git) withinBound(own string, f remoteFetch) error {
 // packBytes is how many bytes the files of dir hold, a folder git keeps its
 // packs in, which holds no folder. A file that goes away between the listing
 // and the look counts nothing.
-func packBytes(dir string) (int64, error) {
-	entries, err := os.ReadDir(dir)
+//
+// Each size is read from the file itself, through a Root, never taken from the
+// listing. A Root's handle shares delete, so git can rename the file meanwhile.
+func packBytes(dir string) (n int64, err error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return 0, fmt.Errorf("open the packs: %w", err)
+	}
+	defer func() {
+		if closed := root.Close(); closed != nil && err == nil {
+			err = fmt.Errorf("close the packs: %w", closed)
+		}
+	}()
+	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return 0, fmt.Errorf("list the packs: %w", err)
 	}
-	var n int64
 	for _, e := range entries {
-		info, err := e.Info()
+		info, err := root.Lstat(e.Name())
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 		case err != nil:

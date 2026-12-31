@@ -195,8 +195,10 @@ func TestACancelledFetchLeavesTheCacheAsItWas(t *testing.T) {
 // TestAFetchPastTheBoundIsEndedWhileGitRuns measures the watch: what a fetch
 // of a release past the bound writes with it and without it (a look that
 // comes only after git has ended). go test -v shows both. Without it the
-// whole release is written; how much less with it depends on the machine, so
-// that is shown and not held.
+// whole release is written; with it less, by at least 1 MiB, as two packs of
+// one release differ by some bytes. How much less depends on the machine, so
+// no more than that is held. It looks every 10 ms, not lookEvery: it holds
+// that a look ends git while git writes, not how much lookEvery saves.
 func TestAFetchPastTheBoundIsEndedWhileGitRuns(t *testing.T) {
 	t.Parallel()
 	const size = 64 << 20
@@ -222,9 +224,34 @@ func TestAFetchPastTheBoundIsEndedWhileGitRuns(t *testing.T) {
 		pastBound(t, err)
 		return last
 	}
-	with, without := written(250*time.Millisecond), written(time.Hour)
+	with, without := written(10*time.Millisecond), written(time.Hour)
 	t.Logf("a fetch of %d MiB past the bound wrote %d MiB with the watch and %d MiB without it", size>>20, with>>20, without>>20)
-	if without < size || with > without {
-		t.Errorf("wrote %d bytes with the watch and %d without; want the whole release without", with, without)
+	if without < size || with > without-1<<20 {
+		t.Errorf("wrote %d bytes with the watch and %d without; want the whole release without, and less with", with, without)
+	}
+}
+
+// TestAFileStillBeingWrittenIsCountedWithWhatItHolds: a look counts what a
+// file holds while its writer has it open, and what it has gained at the next.
+//
+// Risk: a look counts less than the disk holds.
+func TestAFileStillBeingWrittenIsCountedWithWhatItHolds(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	f, err := os.Create(filepath.Join(dir, "tmp_pack_1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	var written int64
+	for range 2 {
+		n, err := f.Write(make([]byte, 3<<20))
+		if err != nil {
+			t.Fatal(err)
+		}
+		written += int64(n)
+		if got, err := git.PackBytes(dir); err != nil || got != written {
+			t.Errorf("packBytes = %d, %v; want %d, what the open file holds", got, err, written)
+		}
 	}
 }
