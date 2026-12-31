@@ -214,17 +214,11 @@ func TestAModuleStoppedAsItCompilesAheadIsNotRefused(t *testing.T) {
 	t.Parallel()
 	for name, end := range map[string]func(*Host, *opened){
 		"the end": func(h *Host, _ *opened) {
-			h.mu.Lock()
-			done := h.ahead.done
-			h.mu.Unlock()
 			h.StopAhead()
-			if done == nil {
-				return // it had ended before
-			}
-			select {
-			case <-done:
-			default:
-				t.Error("StopAhead returned while what compiles ahead still ran")
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			if h.ahead.now != nil {
+				t.Error("StopAhead returned while a module still compiled ahead")
 			}
 		},
 		"its plugin's Close": func(_ *Host, o *opened) { _ = o.Close() },
