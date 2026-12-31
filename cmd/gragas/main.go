@@ -51,9 +51,10 @@ import (
 // run-gragas -call-limit, for a test or a CI landing that bounds its own call;
 // empty, as a person's run and every release build leave it, is the product's
 // TimeLimit. callReport is the path of a file the run writes its slowest plugin
-// call to, and has it print a line of each call on stderr (call_report.go),
-// stamped only by gragas-dev's run-gragas for a CI landing and by a timed run
-// of a new project; empty, as every other build leaves it, times no call. No release
+// call to, and has it print a line of each call and each tool's run on stderr
+// (call_report.go, tool_report.go), stamped only by gragas-dev's run-gragas for
+// a CI landing and by a timed run of a new project; empty, as every other build
+// leaves it, times neither. No release
 // names either (TestNoReleaseBuildStampsACallLimit), and gragas-release
 // refuses a binary that holds a report's name. commit, callLimit and
 // callReport share a line, so the one suppression of them is the list's one
@@ -499,7 +500,7 @@ func run(ctx context.Context, args []string, read readOwned) int {
 		steps = 0
 	}
 	report := func(msg string) { hiddenAside(os.Stderr, w.Owned, cfg.NamesFile, "gragas:", msg) }
-	w.Steps = tools(cfg, steps, report, w.Sandbox, say)
+	w.Steps = stepsOf(tools(cfg, steps, report, w.Sandbox, say), os.Stderr, clock.Clock{}, callReport)
 	kept := hoststore.Once(copiedStore(tree, cfg, w.Lock, report))
 	return runTree(ctx, root.Process{
 		ReadStore:   kept,
