@@ -58,7 +58,7 @@ func (s *session) subject(ctx context.Context, c *cobra.Command, args []string, 
 // baseTakes is whether the move of a rulebook's base takes the flags c was
 // given. The bool is false, with the exit code, for one that is a project's.
 func (s *session) baseTakes(c *cobra.Command) (code int, ok bool) {
-	for _, name := range []string{"rulebook", "gragas-checksums", "publisher", "prefer", "choose", "fresh"} {
+	for _, name := range []string{"rulebook", "gragas-checksums", "publisher", "prefer", "choose", "fresh", "unread"} {
 		if c.Flags().Changed(name) {
 			return s.end(ending{word: model.Usage, what: "--" + name + " is for a project: a rulebook's base takes none", next: helpLine(c)}), false
 		}

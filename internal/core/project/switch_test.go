@@ -12,7 +12,7 @@ import (
 func switchRules(ids ...string) []model.Rule {
 	var out []model.Rule
 	for _, id := range ids {
-		out = append(out, model.Rule{ID: model.RuleID(id)})
+		out = append(out, model.Rule{ID: model.RuleID(id), Status: model.Active})
 	}
 	return out
 }
@@ -148,7 +148,7 @@ func TestASwitchSaysWhatAPublishedMapLeavesUnclear(t *testing.T) {
 		t.Errorf("the rules %q speak of the bindings or repeat the mark", lines)
 	}
 	moved := sectionOf(t, sections, project.SwitchRekeyed)
-	if !hasLine(moved, "skip of a.1", "re-keyed to g.1") || !hasLine(moved, "skip of a.2", "orphaned") {
+	if !hasLine(moved, "skip of a.1", "counts for g.1") || !hasLine(moved, "skip of a.2", "orphaned") {
 		t.Errorf("the records %q do not say where each skip goes", moved)
 	}
 }
@@ -156,7 +156,7 @@ func TestASwitchSaysWhatAPublishedMapLeavesUnclear(t *testing.T) {
 // TestASwitchLetsARowMarkedNoneLeadNoRecord: a published map may name one rule
 // of the rulebook left twice, first in a row marked none that names a rule all
 // the same, then in a row with another mark. The second row says what the rule
-// becomes: its skip and its baseline move there, and the rule the first row
+// becomes: its skip and its baseline count there, and the rule the first row
 // names is new. It is so for a map read in reverse too. Risk: a row that leads
 // nowhere sends a skip to a rule nobody chose, or hides the row that leads.
 func TestASwitchLetsARowMarkedNoneLeadNoRecord(t *testing.T) {
@@ -178,11 +178,11 @@ func TestASwitchLetsARowMarkedNoneLeadNoRecord(t *testing.T) {
 			in.Skips = []model.Skip{{Rule: "a.2", In: []string{"cmd"}}}
 			in.Baselines = []model.BaselineRow{{Rule: "a.2"}}
 			moves := project.SwitchRecords(in)
-			if len(moves.Skips) != 1 || moves.Skips[0].To != "g.2" {
-				t.Errorf("the skip lines moved are %+v, want the one of a.2 moved to g.2", moves.Skips)
+			if want := []model.PinPair{{Old: "a.2", New: "g.2"}}; !slices.Equal(moves.Pairs, want) {
+				t.Errorf("the pairs are %+v, want a.2 paired with g.2", moves.Pairs)
 			}
-			if len(moves.Baselines) != 1 || moves.Baselines[0].Rule != "g.2" || moves.Rekeyed != 1 || moves.Dropped != 0 {
-				t.Errorf("the baselines are %+v, %d re-keyed and %d dropped, want the one of a.2 re-keyed to g.2", moves.Baselines, moves.Rekeyed, moves.Dropped)
+			if len(moves.Skips) != 0 || len(moves.Baselines) != 1 || moves.Baselines[0].Rule != "a.2" || moves.Dropped != 0 {
+				t.Errorf("the records are %+v and %+v, %d dropped, want both as written", moves.Skips, moves.Baselines, moves.Dropped)
 			}
 			_, sections := project.PlanSwitch(in)
 			lines := sectionOf(t, sections, project.SwitchRules)
@@ -193,71 +193,60 @@ func TestASwitchLetsARowMarkedNoneLeadNoRecord(t *testing.T) {
 	}
 }
 
-// TestASwitchWithNoMapMarksEveryMatchAGuess: with no map either side
-// publishes, each rule is matched by the preset diff, every match is marked
-// a guess, and a rule it matches to nothing is gone; the plan names the
-// preset diff. A guess re-keys no skip and no baseline (S71), and drops none:
-// each baseline stays, the plan saying which rule it might be, and its file is
-// not written. Risk: a guess shown as a mapping, a yes that leaves out a rule
-// nobody chose, or a debt no check mentions again.
-func TestASwitchWithNoMapMarksEveryMatchAGuess(t *testing.T) {
+// TestASwitchWithNoMapPairsNoRule: with no map either side publishes, gragas
+// pairs no rule. A rule both have from one base, of one number and content,
+// stays; for each other rule the plan names those of the target that use the
+// same linter setting, as a hint. No skip and no baseline moves or is dropped,
+// and the baselines file is not written. Risk: a hint read as a mapping, a yes
+// that leaves out a rule nobody chose, or a debt no check mentions again.
+func TestASwitchWithNoMapPairsNoRule(t *testing.T) {
 	t.Parallel()
 	in := switchInput()
+	in.From.Rules = append(in.From.Rules, model.Rule{ID: "b.1", From: "base"}, model.Rule{ID: "c.1"})
+	in.To.Rules = append(in.To.Rules, model.Rule{ID: "b.1", From: "base"}, model.Rule{ID: "c.1"})
 	in.Skips = []model.Skip{{Rule: "a.2", In: []string{"cmd"}}}
 	in.Baselines = []model.BaselineRow{
-		{Rule: "a.1", Tool: "golangci-lint", Count: 4}, {Rule: "a.3", Tool: "golangci-lint", Count: 2},
-		{Rule: "x.1", Tool: "golangci-lint", Count: 1},
+		{Rule: "a.1", Tool: "golangci-lint", Count: 4}, {Rule: "x.1", Tool: "golangci-lint", Count: 1},
 	}
 	in.BaselinesFile = ".gragas/baseline.jsonl"
-	in.Guess = func(left model.Rule, _ []model.Rule) (model.RuleID, model.MapMark, bool) {
-		switch left.ID {
-		case "a.1":
-			return "g.1", model.MapSame, true
-		case "a.2":
-			return "g.2", "", true
+	in.Hint = func(left model.Rule, _ []model.Rule) []model.RuleID {
+		if left.ID == "a.2" {
+			return []model.RuleID{"g.2", "g.3"}
 		}
-		return "", "", false
+		return nil
 	}
 	delta, sections := project.PlanSwitch(in)
-	if src := sectionOf(t, sections, project.SwitchMap); !hasLine(src, "no rule map", project.PresetDiff, "every match is a guess") {
-		t.Errorf("the map section %q does not name the preset diff", src)
+	if src := sectionOf(t, sections, project.SwitchMap); !hasLine(src, "no rule map", "gragas pairs no rule") {
+		t.Errorf("the map section %q does not say that no rule is paired", src)
 	}
 	lines := sectionOf(t, sections, project.SwitchRules)
-	for _, want := range [][]string{{"a guess, kept: a.1 is g.1"}, {"a guess, not compared: a.2 becomes g.2"}, {"gone: a.3"}, {"gone: a.4"}, {"new: g.3"}} {
-		if !hasLine(lines, want...) {
-			t.Errorf("the rules %q lack a line saying %q", lines, want)
+	for _, want := range []string{
+		"kept: b.1 is b.1",
+		"no pair: a.2, which no rule map places in globex 2.0.0; g.2, g.3 use the same linter setting, a hint alone",
+		"no pair: a.3, which no rule map places in globex 2.0.0, and no rule there uses its linter setting",
+		"no pair: c.1, which no rule map places in globex 2.0.0, and no rule there uses its linter setting",
+		"new: g.2, which nothing in acme 1.2.0 arrives at",
+		"new: c.1, which nothing in acme 1.2.0 arrives at",
+	} {
+		if !slices.Contains(lines, want) {
+			t.Errorf("the rules %q lack the line %q", lines, want)
 		}
-	}
-	if hasLine(lines, "kept: a.1 is g.1") && !hasLine(lines, "a guess, kept: a.1") {
-		t.Errorf("a guess is shown as a mapping: %q", lines)
 	}
 	moved := sectionOf(t, sections, project.SwitchRekeyed)
 	for _, want := range []string{
-		"skip of a.2 for cmd: orphaned, and kept: a guess says a.2 is g.2, and no rule map does",
-		"baseline of a.1 (golangci-lint): kept: a guess says a.1 is g.1, and no rule map does",
-		"baseline of a.3 (golangci-lint): kept: a guess finds nothing in globex 2.0.0 for a.3, and no rule map says there is none",
+		"skip of a.2 for cmd: orphaned, and kept: no rule map says what a.2 becomes in globex 2.0.0",
+		"baseline of a.1 (golangci-lint): kept: no rule map says what a.1 becomes in globex 2.0.0",
 		"baseline of x.1 (golangci-lint): kept: acme 1.2.0 holds no rule x.1 in force",
 	} {
 		if !slices.Contains(moved, want) {
 			t.Errorf("the records %q lack the line %q", moved, want)
 		}
 	}
-	if hasLine(moved, "re-keyed") || hasLine(moved, "dropped") {
-		t.Errorf("a guess moves a record: %q", moved)
-	}
-	if got := project.SwitchRecords(in); !slices.Equal(got.Baselines, in.Baselines) || got.Rekeyed+got.Dropped != 0 {
-		t.Errorf("after a guess the baselines are %+v, want them as they were", got)
-	}
-	if got := sectionOf(t, sections, project.SwitchWritten); hasLine(got, "baselines") {
-		t.Errorf("a guess writes the baselines file: %q", got)
+	if got := project.SwitchRecords(in); !slices.Equal(got.Baselines, in.Baselines) || got.Rekeyed+got.Dropped+len(got.Skips) != 0 {
+		t.Errorf("with no map the records move: %+v", got)
 	}
 	if slices.ContainsFunc(delta.Changes, func(c model.Change) bool { return strings.HasPrefix(c.Entity, "baseline:") }) {
-		t.Errorf("a guess changes a baseline: %+v", delta.Changes)
-	}
-	in.Guess = nil
-	_, sections = project.PlanSwitch(in)
-	if lines := sectionOf(t, sections, project.SwitchRules); !hasLine(lines, "gone: a.1") || hasLine(lines, "guess,") {
-		t.Errorf("with no preset diff, the rules %q are not all gone", lines)
+		t.Errorf("with no map a baseline changes: %+v", delta.Changes)
 	}
 }
 
@@ -298,14 +287,14 @@ func TestASwitchReKeysOrOrphansTheRecords(t *testing.T) {
 	delta, sections := project.PlanSwitch(in)
 	moved := sectionOf(t, sections, project.SwitchRekeyed)
 	for _, want := range [][]string{
-		{"skip of a.2 for cmd, tools", "re-keyed to g.2"},
+		{"skip of a.2 for cmd, tools", "stays as written, and counts for g.2"},
 		{"skip of a.4 for the whole project", "orphaned", "nothing in globex 2.0.0 arrives at a.4"},
 		{"skip of x.1", "orphaned", "acme 1.2.0 holds no rule x.1 in force"},
-		{"skip of old.1", "re-keyed to g.1"},
-		{"baseline of a.3 (golangci-lint)", "re-keyed to g.3"},
+		{"skip of old.1", "stays as written, and counts for g.1"},
+		{"baseline of a.3 (golangci-lint)", "stays as written, and counts for g.3"},
 		{"baseline of a.4 (staticcheck): dropped: nothing in globex 2.0.0 arrives at a.4"},
 		{"baseline of x.1 (staticcheck): kept: acme 1.2.0 holds no rule x.1 in force"},
-		{"baseline of old.1 (golangci-lint)", "re-keyed to g.1"},
+		{"baseline of old.1 (golangci-lint)", "stays as written, and counts for g.1"},
 	} {
 		if !hasLine(moved, want...) {
 			t.Errorf("the records moved %q lack a line saying %q", moved, want)
@@ -320,25 +309,18 @@ func TestASwitchReKeysOrOrphansTheRecords(t *testing.T) {
 		{Entity: "pin", Field: "rulebook", Before: "acme", After: "globex"},
 		{Entity: "pin", Field: "version", Before: "1.2.0", After: "2.0.0"},
 		{Entity: "lock", Field: "release", Before: "acme 1.2.0", After: "globex 2.0.0"},
-		{Entity: "skip:a.2", Field: "rule", Before: "a.2", After: "g.2"},
-		{Entity: "skip:old.1", Field: "rule", Before: "old.1", After: "g.1"},
-		{Entity: "baseline:golangci-lint:a.3", Field: "rule", Before: "a.3", After: "g.3"},
+		{Entity: "pin", Field: "same", After: "a.1=g.1, a.2=g.2, a.3=g.3, old.1=g.1"},
 		{Entity: "baseline:staticcheck:a.4", Before: "a.4"},
-		{Entity: "baseline:golangci-lint:a.1", Field: "rule", Before: "a.1", After: "g.1"},
-		{Entity: "baseline:golangci-lint:old.1", Field: "rule", Before: "old.1", After: "g.1"},
 	}
 	if !slices.Equal(delta.Changes, want) {
 		t.Errorf("the delta %+v, want %+v", delta.Changes, want)
 	}
 	got := project.SwitchRecords(in)
-	if len(got.Skips) != 2 || got.Skips[0].At != 0 || got.Skips[0].To != "g.2" || got.Skips[1].At != 3 || got.Skips[1].To != "g.1" {
-		t.Errorf("the skips re-keyed are %+v, want the first to g.2 and the fourth to g.1", got.Skips)
+	if len(got.Skips) != 0 {
+		t.Errorf("the skips re-keyed are %+v, want none: a pair holds each", got.Skips)
 	}
-	// the two rows that meet under g.1 in one file are one row of their sum
-	if want := []model.BaselineRow{
-		{Rule: "g.3", Tool: "golangci-lint", Path: "a.go", Count: 4}, {Rule: "g.3", Tool: "golangci-lint", Path: "b.go", Count: 1},
-		{Rule: "x.1", Tool: "staticcheck", Path: "a.go", Count: 7}, {Rule: "g.1", Tool: "golangci-lint", Path: "a.go", Count: 5},
-	}; !slices.Equal(got.Baselines, want) {
+	// every row a pair holds stays as it was, and only the dropped one goes
+	if want := slices.Delete(slices.Clone(in.Baselines), 2, 3); !slices.Equal(got.Baselines, want) {
 		t.Errorf("the baselines after it are %+v, want %+v", got.Baselines, want)
 	}
 	if in.Baselines[0].Rule != "a.3" {
@@ -348,7 +330,7 @@ func TestASwitchReKeysOrOrphansTheRecords(t *testing.T) {
 
 // TestASwitchNamesWhatItMatchedTheRulesBy: the lock's provenance gets the name
 // of the rulebook that published the map used, and "preset diff" where neither
-// did, also over a match by guess. Risk: a guess that the lock calls a mapping.
+// did, where no map pairs a rule. Risk: a lock that names a map no side published.
 func TestASwitchNamesWhatItMatchedTheRulesBy(t *testing.T) {
 	t.Parallel()
 	reversed := model.BundleRuleMap{Toward: "acme", Rows: []model.RuleMapRow{switchRow("g.1", "a.1", model.MapSame)}}
@@ -362,9 +344,6 @@ func TestASwitchNamesWhatItMatchedTheRulesBy(t *testing.T) {
 	} {
 		in := switchInput()
 		in.From.Maps, in.To.Maps = tc.from, tc.to
-		in.Guess = func(left model.Rule, _ []model.Rule) (model.RuleID, model.MapMark, bool) {
-			return "g.1", model.MapSame, left.ID == "a.1"
-		}
 		if got := project.SwitchRecords(in).Map; got != tc.want {
 			t.Errorf("%s: the rules were matched by %q, want %q", name, got, tc.want)
 		}
@@ -401,7 +380,7 @@ func TestASwitchNamesEachFileItWrites(t *testing.T) {
 		".gragas/history.jsonl: one line for this yes",
 	}
 	got, held, changes := rows(acmeMap())
-	if want := append([]string{".gragas/baseline.jsonl: 1 baseline re-keyed, 1 dropped", ".gragas/pin.json: 1 skip re-keyed"}, end...); !slices.Equal(got, want) {
+	if want := append([]string{".gragas/pin.json: 3 pairs in same", ".gragas/baseline.jsonl: 1 baseline dropped"}, end...); !slices.Equal(got, want) {
 		t.Errorf("with a map the plan writes\n%q\nwant\n%q", got, want)
 	}
 	if !hasLine(held, "release 2.0.0 of globex is held to fingerprint sha256:11, which its tag states") {
@@ -451,13 +430,13 @@ func TestASwitchMovesNoRecordToARuleNotInForce(t *testing.T) {
 		skip, base string
 		fresh      bool
 	}{
-		"both in force":               {func(*project.SwitchInput) {}, "re-keyed to g.2", "re-keyed to g.2", false},
+		"both in force":               {func(*project.SwitchInput) {}, "stays as written, and counts for g.2", "stays as written, and counts for g.2", false},
 		"the target does not hold it": {func(in *project.SwitchInput) { in.To.Rules[1].ID = "g.8" }, "orphaned, and kept: nothing in globex 2.0.0 arrives at a.2", "dropped: nothing", false},
 		"the target holds it retired": {func(in *project.SwitchInput) { in.To.Rules[1].Status = model.Retired }, "orphaned, and kept: nothing in globex 2.0.0 arrives at a.2", "dropped: nothing", false},
 		"it was retired already":      {func(in *project.SwitchInput) { in.From.Rules[1].Status = model.Retired }, "orphaned, and kept: acme 1.2.0 holds no rule a.2 in force", "kept: acme 1.2.0 holds no rule a.2 in force", true},
 		"the target renamed it": {func(in *project.SwitchInput) {
 			in.To.Rules[1] = model.Rule{ID: "g.8", Aliases: []model.RuleID{"g.2"}}
-		}, "re-keyed to g.8", "re-keyed to g.8", false},
+		}, "stays as written, and counts for g.8", "stays as written, and counts for g.8", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -483,14 +462,11 @@ func TestASwitchMovesNoRecordToARuleNotInForce(t *testing.T) {
 // rule stays, and where the target holds a rule in force under the name it
 // has, the plan says it leaves that one out and that no map says it is the
 // same rule; a map that does say so lists nothing. A baseline there is kept with
-// the same words where only a guess matches it, and dropped where the map has
+// the same words where there is no map, and dropped where the map has
 // nothing arrive. Risk: a yes given over a line called orphaned that leaves out a rule nobody
 // chose.
 func TestASwitchSaysWhichSkipStaysInForceOnAnotherRule(t *testing.T) {
 	t.Parallel()
-	guess := func(left model.Rule, _ []model.Rule) (model.RuleID, model.MapMark, bool) {
-		return left.ID, model.MapSame, left.ID == "a.2"
-	}
 	rows := func(rows ...model.RuleMapRow) []model.BundleRuleMap {
 		return []model.BundleRuleMap{{Toward: "globex", Rows: rows}}
 	}
@@ -498,16 +474,16 @@ func TestASwitchSaysWhichSkipStaysInForceOnAnotherRule(t *testing.T) {
 		maps      []model.BundleRuleMap
 		why, base string
 	}{
-		"only a guess": {nil, "a guess says a.2 is a.2, and no rule map does",
-			"kept, and in force: it counts for a.2 of globex 2.0.0, which no rule map says is the rule it was recorded for (a guess says a.2 is a.2, and no rule map does)"},
+		"no map": {nil, "no rule map says what a.2 becomes in globex 2.0.0",
+			"kept, and in force: it counts for a.2 of globex 2.0.0, which no rule map says is the rule it was recorded for (no rule map says what a.2 becomes in globex 2.0.0)"},
 		"the map says none":   {rows(switchRow("a.2", "", model.MapNone)), "nothing in globex 2.0.0 arrives at a.2", "dropped: nothing in globex 2.0.0 arrives at a.2"},
 		"the map names it so": {rows(switchRow("a.2", "a.2", model.MapSame)), "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			in := switchInput()
-			in.From.Maps, in.Guess = tc.maps, guess
-			in.To.Rules = append(in.To.Rules, model.Rule{ID: "a.2"})
+			in.From.Maps = tc.maps
+			in.To.Rules = append(in.To.Rules, model.Rule{ID: "a.2", From: "globex-base"})
 			in.Skips = []model.Skip{{Rule: "a.2"}}
 			in.Baselines = []model.BaselineRow{{Rule: "a.2", Tool: "golangci-lint", Count: 4}}
 			_, sections := project.PlanSwitch(in)
@@ -551,7 +527,7 @@ func TestASwitchNamesEachRuleAReversedMapSendsToOne(t *testing.T) {
 	}; !slices.Equal(rules, want) {
 		t.Errorf("the rules are\n%q\nwant\n%q", rules, want)
 	}
-	if want := []string{"skip of a.1 for the whole project: re-keyed to g.1", "baseline of a.1 (golangci-lint): re-keyed to g.1"}; !slices.Equal(moved, want) {
+	if want := []string{"skip of a.1 for the whole project: stays as written, and counts for g.1", "baseline of a.1 (golangci-lint): stays as written, and counts for g.1"}; !slices.Equal(moved, want) {
 		t.Errorf("the records moved are %q, want %q", moved, want)
 	}
 	in.To.Rules[1].Status = model.Retired
@@ -563,7 +539,7 @@ func TestASwitchNamesEachRuleAReversedMapSendsToOne(t *testing.T) {
 	if !slices.Contains(rules, "tighter: a.1 becomes g.2, which asks more") || hasLine(rules, "also") || hasLine(rules, "new: g.2") {
 		t.Errorf("with g.1 retired the rules are %q, want a.1 to become g.2", rules)
 	}
-	if want := []string{"skip of a.1 for the whole project: re-keyed to g.2", "baseline of a.1 (golangci-lint): re-keyed to g.2"}; !slices.Equal(moved, want) {
+	if want := []string{"skip of a.1 for the whole project: stays as written, and counts for g.2", "baseline of a.1 (golangci-lint): stays as written, and counts for g.2"}; !slices.Equal(moved, want) {
 		t.Errorf("with g.1 retired the records moved are %q, want %q", moved, want)
 	}
 }

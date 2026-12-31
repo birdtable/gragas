@@ -18,32 +18,7 @@ import (
 // that names, by its own id, a rule the release adds is taken: it goes in one
 // commit with the upgrade.
 func (w upgradeWrite) otherRuleStop(ctx context.Context, got upgradeGot) error {
-	from := namedFrom{l: w.r.l, packages: w.packages}
-	// the pin whole: a later rulebook's take is named by its entry
-	if s := w.r.several; s != nil {
-		from.l.Pin = s.whole.Pin
-	}
-	// the lines of the project's pin as it was written, before a followed one went
-	if w.changesWere != nil {
-		from.l.Pin.Changes = w.changesWere
-	}
-	var err error
-	if from.packages == nil {
-		if from.packages, err = packagePins(ctx, w.r, from.l, got.to.book()); err != nil {
-			return err
-		}
-	}
-	if from.own, err = switchOwnRules(ctx, w.r, from.l); err != nil {
-		return err
-	}
-	if own, held, taken := ownIDTaken(from.own, got.to.book().Rules); taken {
-		return refusedUpgrade(advise("give your rule "+w.r.said.say(string(own))+" another id, and run "+w.r.command()+" again"),
-			"the release moved to has the id of your own rule %s on its rule %s", w.r.said.say(string(own)), w.r.said.say(string(held)))
-	}
-	if err := ledgerOf(w.r.p, w.r.ask.NamesFile, w.r.ask.Files.Baselines, &from); err != nil {
-		return err
-	}
-	named, err := w.namedIn(from)
+	from, named, err := w.writtenNames(ctx, got)
 	if err != nil {
 		return err
 	}
@@ -66,6 +41,39 @@ func (w upgradeWrite) otherRuleStop(ctx context.Context, got upgradeGot) error {
 	}
 	return refusedUpgrade(advise("take out what is named, run "+w.r.command()+" again and write it anew for the rule meant; a release between the two may be moved to first with --to"),
 		"after the upgrade these would name another rule than the one each was written for: %s", strings.Join(reached, "; "))
+}
+
+// writtenNames are the ids the project writes, and where it writes each. An own
+// rule of the project with the id of a rule moved to is refused.
+func (w upgradeWrite) writtenNames(ctx context.Context, got upgradeGot) (namedFrom, []namedInProject, error) {
+	none := namedFrom{}
+	from := namedFrom{l: w.r.l, packages: w.packages}
+	// the pin whole: a later rulebook's take is named by its entry
+	if s := w.r.several; s != nil {
+		from.l.Pin = s.whole.Pin
+	}
+	// the lines of the project's pin as it was written, before a followed one went
+	if w.changesWere != nil {
+		from.l.Pin.Changes = w.changesWere
+	}
+	var err error
+	if from.packages == nil {
+		if from.packages, err = packagePins(ctx, w.r, from.l, got.to.book()); err != nil {
+			return none, nil, err
+		}
+	}
+	if from.own, err = switchOwnRules(ctx, w.r, from.l); err != nil {
+		return none, nil, err
+	}
+	if own, held, taken := ownIDTaken(from.own, got.to.book().Rules); taken {
+		return none, nil, refusedUpgrade(advise("give your rule "+w.r.said.say(string(own))+" another id, and run "+w.r.command()+" again"),
+			"the release moved to has the id of your own rule %s on its rule %s", w.r.said.say(string(own)), w.r.said.say(string(held)))
+	}
+	if err := ledgerOf(w.r.p, w.r.ask.NamesFile, w.r.ask.Files.Baselines, &from); err != nil {
+		return none, nil, err
+	}
+	named, err := w.namedIn(from)
+	return from, named, err
 }
 
 // addedRule is whether name is the id of a rule of now that no rule of old has,

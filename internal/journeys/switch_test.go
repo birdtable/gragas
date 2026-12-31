@@ -168,8 +168,9 @@ func switchEnv(t *testing.T) map[string]string {
 // moves and the one that is orphaned, and writes nothing. --apply without
 // --confirm, and with another name, writes nothing either: the first ends
 // declined and names the rulebook to type. A --publisher whose checks the
-// release does not hold is refused. With the name the pin, the lock, the
-// skips and the baseline move, and the next check finds the orphaned skip.
+// release does not hold is refused. With the name the pin and the lock move,
+// the map's pairs are written as same, the skips and the baseline stay as
+// written, and the next check finds the orphaned skip.
 //
 // Risk: a rule that goes away without a word, a move written with no name
 // typed, or a skip that leaves out nothing and is never said again.
@@ -209,16 +210,16 @@ func TestASwitchByARuleMapIsPlannedThenMovesTheProject(t *testing.T) {
 	ends(t, "switch --apply --confirm", moved, 0, "done")
 	goldenShown(t, "switch-applied-80", switchShown(named, moved, dir))
 	pin, lock := read(t, dir, filepath.Join(".gragas", "pin.json")), read(t, dir, filepath.Join(".gragas", "lock.json"))
-	for _, want := range []string{`"globex"`, `/globex"`, `"2.0.0"`, `"std.errors.20"`, `"std.errors.3"`} {
+	for _, want := range []string{`"globex"`, `/globex"`, `"2.0.0"`, `"same"`, `"std.errors.2"`, `"std.errors.20"`, `"std.errors.3"`, `"std.errors.40"`} {
 		if !strings.Contains(pin, want) {
 			t.Errorf("the pin lacks %s:\n%s", want, pin)
 		}
 	}
-	if strings.Contains(pin, `"std.errors.2"`) || !strings.Contains(lock, `"release":"globex"`) {
-		t.Errorf("the pin or the lock is not moved:\n%s\n%s", pin, lock)
+	if !strings.Contains(lock, `"release":"globex"`) {
+		t.Errorf("the lock is not moved:\n%s", lock)
 	}
-	if got := read(t, dir, filepath.Join(".gragas", "baseline.jsonl")); !strings.Contains(got, "std.errors.40") {
-		t.Errorf("the baseline is not moved:\n%s", got)
+	if got := read(t, dir, filepath.Join(".gragas", "baseline.jsonl")); !strings.Contains(got, `"std.errors.4"`) {
+		t.Errorf("the record does not stay as written:\n%s", got)
 	}
 
 	after := run(t, dir, env, "check", "--json")
@@ -227,17 +228,17 @@ func TestASwitchByARuleMapIsPlannedThenMovesTheProject(t *testing.T) {
 	}
 }
 
-// TestASwitchWithNoRuleMapMarksEveryMatchAGuess: with no rule map on either
-// side the plan says so and marks each match a guess, by the presets' bindings
-// alone, and the yes leaves the skips and the baselines as they are.
+// TestASwitchWithNoRuleMapPairsNothing: with no rule map on either side the
+// plan says so and pairs no rule, and the yes leaves the skips and the
+// baselines as they are.
 //
-// Risk: a guess read as what the publisher says, or one that moves a skip.
-func TestASwitchWithNoRuleMapMarksEveryMatchAGuess(t *testing.T) {
+// Risk: a hint read as what the publisher says, or one that moves a skip.
+func TestASwitchWithNoRuleMapPairsNothing(t *testing.T) {
 	t.Parallel()
 	env := switchEnv(t)
 	dir, line := switching(t, env, false)
 	plan := run(t, dir, env, line...)
-	ends(t, "switch", plan, 6, "no rule map", "a guess, kept: std.errors.1 is std.errors.1", "std.errors.4 becomes std.errors.40", "nothing was changed")
+	ends(t, "switch", plan, 6, "no rule map", "no pair: std.errors.1,", "no pair: std.errors.4,", "nothing was changed")
 	goldenShown(t, "switch-guess-80", switchShown(line, plan, dir))
 
 	was, err := os.ReadFile(filepath.Join(dir, ".gragas", "baseline.jsonl"))
@@ -246,11 +247,29 @@ func TestASwitchWithNoRuleMapMarksEveryMatchAGuess(t *testing.T) {
 	}
 	ends(t, "switch --apply --confirm", run(t, dir, env, append(slices.Clip(line), "--confirm", "globex", "--apply")...), 0, "done")
 	pin := read(t, dir, filepath.Join(".gragas", "pin.json"))
-	if !strings.Contains(pin, `"std.errors.2"`) || !strings.Contains(pin, `"std.errors.3"`) || strings.Contains(pin, "std.errors.20") {
-		t.Errorf("a guess moved a skip:\n%s", pin)
+	if !strings.Contains(pin, `"std.errors.2"`) || !strings.Contains(pin, `"std.errors.3"`) || strings.Contains(pin, "std.errors.20") || strings.Contains(pin, `"same"`) {
+		t.Errorf("a hint moved a skip or paired a rule:\n%s", pin)
 	}
 	// the switch names the tool's comments as compared, and moves no finding
 	if now := read(t, dir, filepath.Join(".gragas", "baseline.jsonl")); !strings.HasSuffix(now, string(was)) {
-		t.Errorf("a guess moved a baseline:\n%s\nwas\n%s", now, was)
+		t.Errorf("a hint moved a baseline:\n%s\nwas\n%s", now, was)
+	}
+}
+
+// TestASwitchPairsTheRulesSameNames: with no rule map on either side, a pair
+// of --same is in the plan as the person's own, and the plan writes nothing.
+//
+// Risk: a pair typed and left out of the plan the yes is given to.
+func TestASwitchPairsTheRulesSameNames(t *testing.T) {
+	t.Parallel()
+	env := switchEnv(t)
+	dir, line := switching(t, env, false)
+	before := filesBelow(t, dir)
+	line = append(slices.Clip(line), "--same", "std.errors.2=std.errors.20")
+	plan := run(t, dir, env, line...)
+	ends(t, "switch --same", plan, 6, "paired: std.errors.2", "no pair: std.errors.4,", "nothing was changed")
+	goldenShown(t, "switch-same-80", switchShown(line, plan, dir))
+	if now := filesBelow(t, dir); !maps.Equal(now, before) {
+		t.Fatal("a plan with --same changed the project's files")
 	}
 }

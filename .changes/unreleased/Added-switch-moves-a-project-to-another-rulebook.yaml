@@ -2,13 +2,14 @@ kind: Added
 body: >-
     `gragas switch <rulebook> <version> --from <address> --content-hash <hash>`
     moves a project to a release of another rulebook. The plan says what each
-    rule becomes: kept, tighter, weaker, gone or new, by the rule map one of the
-    two rulebooks publishes toward the other, or, where neither does, by their
-    tool settings, each match marked a guess. It lists the skips and the
-    baselines that move to another rule, the baselines that are dropped and the
-    skips that no rule is left for, which `gragas check` then reports. It writes
-    with `--apply` and `--confirm <rulebook>`; without the name it ends declined
-    and says which one to type. A check the new rulebook ships asks first:
-    `--publisher` names whose checks the project takes. A switch moves the
-    project it is run in and none below it.
+    rule becomes, by the rule map one of the two rulebooks publishes toward the
+    other; where neither does, no rule is paired, and the new rules that use the
+    same linter setting are named as a hint. `--same old=new` pairs two rules.
+    The plan lists the checks you lose, keep at a lower level or gain, and the
+    decisions that find no new rule. A pair is written as `same` in the pin, and
+    your lines stay as written unless the new rulebook gives a number to another
+    rule. It writes with `--apply` and `--confirm <rulebook>`; without the name
+    it ends declined and says which one to type. A check the new rulebook ships
+    asks first: `--publisher` names whose checks the project takes. A switch
+    moves the project it is run in and none below it.
 time: 2026-12-30T21:45:00Z

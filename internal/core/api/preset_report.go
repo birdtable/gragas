@@ -3,6 +3,7 @@ package coreapi
 import (
 	"slices"
 
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -37,7 +38,13 @@ type PresetFileState struct {
 	Tool  string      `json:"tool"`
 	State PresetState `json:"state"`
 	First string      `json:"first,omitempty"`
+	// kept is a list that differs and that no run writes until a binding
+	// changes.
+	kept bool
 }
+
+// Kept is whether the file differs and --apply leaves it as it is.
+func (f PresetFileState) Kept() bool { return f.kept }
 
 // AskedLines is what preset and upgrade ask a person to add to the project's
 // own files, in their document. CILines to Spoiled are of the project's CI, given
@@ -102,6 +109,10 @@ type PresetReport struct {
 	// writes them.
 	lists     []PresetFile
 	listNotes []project.Said
+	// history are the lines the yes writes to historyFile for the lists whose
+	// entries changed.
+	history     []format.Entry
+	historyFile string
 	// firsts is First of each file by its path, as a names list lets it be said.
 	firsts map[string]project.Said
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pinedit"
 )
 
 // nextBaselines is the record with each old finding the switch re-keys or
@@ -54,6 +55,7 @@ func (w switchWrite) nextPin(edits []project.ChangeEdit) (model.Target, error) {
 	if s := w.r.several; s != nil {
 		pin = pinWith(s.whole.Pin, s.at, w.r.moved())
 	}
+	pin.Same = w.r.l.Pin.Same
 	// each line is re-keyed in its own place below
 	pin.Skips, pin.Changes = w.left.Pin.Skips, w.left.Pin.Changes
 	// the order given again, as the one written may name the rulebook left,
@@ -64,6 +66,12 @@ func (w switchWrite) nextPin(edits []project.ChangeEdit) (model.Target, error) {
 	data, err := plannedPin(w.r.l.PinPath, w.pinAt.data, pin)
 	if err != nil {
 		return model.Target{}, err
+	}
+	// the writer of a pin keeps a member it is not given
+	if len(pin.Same) == 0 && len(w.left.Pin.Same) > 0 {
+		if data, err = pinedit.Unset(data, "", "same", func([]byte) error { return nil }); err != nil {
+			return model.Target{}, fmt.Errorf("switch: %w", err)
+		}
 	}
 	if data, err = project.RekeySkips(data, w.moves.Skips); err == nil {
 		data, err = project.EditChanges(data, edits)

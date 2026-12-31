@@ -124,8 +124,8 @@ func (s severalProject) ask(t *testing.T, rulebook string) (*coreapi.Change, *mo
 	return s.askOn(t, s.w.Ports(), rulebook)
 }
 
-// askOn is ask over the ports p.
-func (s severalProject) askOn(t *testing.T, p port.Ports, rulebook string) (*coreapi.Change, *model.Refusal, error) {
+// askOn is ask over the ports p, with the ask as each of edits leaves it.
+func (s severalProject) askOn(t *testing.T, p port.Ports, rulebook string, edits ...func(*coreapi.UpgradeAsk)) (*coreapi.Change, *model.Refusal, error) {
 	t.Helper()
 	a := asked()
 	a.Readers = coreapi.Readers{Words: coreapi.ShippedWords()}
@@ -135,8 +135,11 @@ func (s severalProject) askOn(t *testing.T, p port.Ports, rulebook string) (*cor
 	a.Plugins = coreapi.AuditPlugins{Plugins: p.Plugins, Root: s.root}
 	// a project's journal holds a run id once, so each lock has its own
 	run := fmt.Sprintf("dry-run-%x", crc32.ChecksumIEEE([]byte(s.files(t)[1])))
-	return coreapi.Upgrade(t.Context(), p, model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: run},
-		coreapi.UpgradeAsk{Start: string(s.root), PinFile: ".gragas/pin.json", Rulebook: rulebook, Project: a})
+	ask := coreapi.UpgradeAsk{Start: string(s.root), PinFile: ".gragas/pin.json", Rulebook: rulebook, Project: a}
+	for _, edit := range edits {
+		edit(&ask)
+	}
+	return coreapi.Upgrade(t.Context(), p, model.ChangeAsk{Command: "gragas upgrade", Applies: "gragas upgrade --apply", Who: testWho, Run: run}, ask)
 }
 
 // files are the pin and the lock as they stand.
@@ -153,6 +156,22 @@ func (s severalProject) moved(t *testing.T, rulebook string) string {
 	if r != nil {
 		t.Fatalf("refused: %s", said(r))
 	}
+	return yesTo(t, ch)
+}
+
+// movedUnread is moved with the rulebook named that goes unread.
+func (s severalProject) movedUnread(t *testing.T, unread string) string {
+	t.Helper()
+	ch, r, err := s.askOn(t, s.w.Ports(), "", func(a *coreapi.UpgradeAsk) { a.Unread = unread })
+	if err != nil || r != nil {
+		t.Fatalf("upgrade: %v %+v", err, r)
+	}
+	return yesTo(t, ch)
+}
+
+// yesTo applies ch and answers the plan's lines.
+func yesTo(t *testing.T, ch *coreapi.Change) string {
+	t.Helper()
 	done := ch.Apply(t.Context(), "")
 	if done.Word != model.Done {
 		t.Fatalf("apply ends %s: %s %v", done.Word, said(done.Refusal), done.Cause)

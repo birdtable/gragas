@@ -24,23 +24,32 @@ Rule by rule
   new: std.errors.50, which nothing in fixture-parent 0.9.0 arrives at
 
 What is written where
-  .gragas/baseline.jsonl: 1 baseline re-keyed
+  .gragas/pin.json: 2 pairs in same
   .gragas/.gitignore: git does not take this machine's state file, state.json,
   holds.json, which check makes, or the folder runs/
   .gragas/.gitattributes: git checks out gragas's records with LF line ends
   .gragas/baseline.jsonl: records no comment that switches a rule off for
   golangci-lint: one fails from now on
-  .gragas/pin.json: 1 skip re-keyed
   .gragas/pin.json: release 2.0.0 of globex
   .gragas/lock.json: release 2.0.0 of globex, its commit, its fingerprint and
   the digest of each of its files
   .gragas/history.jsonl: one line for this yes
 
 Re-keyed or orphaned
-  skip of std.errors.2 for internal/legacy: re-keyed to std.errors.20
+  skip of std.errors.2 for internal/legacy: stays as written, and counts for
+  std.errors.20
   skip of std.errors.3 for internal/legacy: orphaned, and kept: nothing in
   globex 2.0.0 arrives at std.errors.3
-  baseline of std.errors.4 (golangci-lint): re-keyed to std.errors.40
+  baseline of std.errors.4 (golangci-lint): stays as written, and counts for
+  std.errors.40
+
+Checks lost and gained
+  lost: std.errors.3, which no rule of globex 2.0.0 takes
+  gained: std.errors.50
+
+Decisions with no new rule
+  the skip on line 1 of .gragas/pin.json names std.errors.3, and no rule of
+  globex 2.0.0 takes it
 
   declined   this moves the project to another rulebook, and --confirm did not
   name the rulebook globex: nothing was changed

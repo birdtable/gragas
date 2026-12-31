@@ -217,6 +217,9 @@ func followed(was []BookRule, follow Follow) (out []BookRule) {
 	return out
 }
 
+// RulesNamed are the rules of each rulebook that name means among rules.
+func RulesNamed(rules []model.Rule, name string) []BookRule { return namedIn(rules, name) }
+
 // namedIn are the rules of each rulebook that name means among rules.
 func namedIn(rules []model.Rule, name string) []BookRule {
 	r, ok := ruleNamed(rules, name)
@@ -443,6 +446,12 @@ func SwitchOfSeveral(in SwitchInput, from, to []model.Rule) SwitchInput {
 		return id
 	}
 	in.Stays = staying(from, to, left)
+	in.Joined, in.Names = to, map[model.RuleID]string{}
+	for _, r := range from {
+		if len(r.Books) == 1 && r.Books[0] == left {
+			in.Names[model.RuleID(bareID(r.ID))] = string(r.ID)
+		}
+	}
 	return in
 }
 

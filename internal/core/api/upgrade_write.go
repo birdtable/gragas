@@ -35,6 +35,12 @@ func upgradeScope(folder string, ua UpgradeAsk) []string {
 // what place made of the files the target places, with what it was decided
 // from.
 type upgradeWrite struct {
+	// listed says the list of rulebooks changed: no release moves, and the
+	// rules still do.
+	listed bool
+	// sole names, of a changed list, the first rulebook before and after it:
+	// the one a release of a single rulebook is.
+	sole [2]string
 	// answered is the pin with what the command answered for its rulebooks, nil
 	// for no answer, and bookRows what the plan says of their settings.
 	answered             *commandAnswers
@@ -188,7 +194,7 @@ func (w *upgradeWrite) place(ctx context.Context, from, to pinnedRelease) error 
 	owned.built, w.book = &in.book, in.book
 	compare := weakerLines{seen: w.seen, own: own, l: at, got: owned, from: files, in: in.units}
 	// a run that moves the release runs no tool, and a switch always does
-	if to.pin.version == r.lock.ReleaseVersion() && r.word != switchWord {
+	if to.pin.version == r.lock.ReleaseVersion() && r.word != switchWord && !w.listed {
 		run := r.ask
 		run.Plugins.Command = "upgrade"
 		compare.run = &run
@@ -259,5 +265,7 @@ func (w upgradeWrite) withPlugins(next model.LockRecord) model.LockRecord {
 	if written {
 		held = w.agents.plugins
 	}
-	return lockRows(s.withRow(next), w.each, held)
+	// every row takes its source from the pin, the moved one from the pin the
+	// move reads it from, which for a switch names another
+	return project.Sourced(project.Sourced(lockRows(s.withRow(next), w.each, held), s.whole.Pin), w.r.l.Pin)
 }

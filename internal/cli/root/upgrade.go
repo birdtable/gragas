@@ -28,6 +28,7 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 		{"rulebook", "it names the rulebook of the pin that moves"},
 		{"to", "it names the release to upgrade to"},
 		{"content-hash", "it gives the hash the release's tree must have"},
+		{"unread", "it names the rulebook taken out whose release cannot be read"},
 		{"gragas-checksums", namesChecksums},
 	} {
 		v, err := c.Flags().GetString(f.name)
@@ -83,10 +84,25 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 			return nil, nil, err
 		}
 		held := func(version, fingerprint string) (string, error) {
-			_, line, err := s.planLines(commandArgv(c, strings.Join(append([]string{"gragas upgrade"}, c.Flags().Args()...), " "), nil, map[string][]string{"to": {version}, "content-hash": {fingerprint}}))
+			skip, fill := heldFlags(version, fingerprint)
+			_, line, err := s.planLines(commandArgv(c, strings.Join(append([]string{"gragas upgrade"}, c.Flags().Args()...), " "), skip, fill))
 			s.heldLine = line
 			return line, err
 		}
-		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Rulebook: given["rulebook"], Version: given["to"], ContentHash: given["content-hash"], Checksums: checksums, Build: s.build.Version, Publishers: publishers, Project: pask, Line: s.line, HeldLine: held})
+		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Rulebook: given["rulebook"], Version: given["to"], ContentHash: given["content-hash"], Unread: given["unread"], Checksums: checksums, Build: s.build.Version, Publishers: publishers, Project: pask, Line: s.line, HeldLine: held})
 	})
+}
+
+// heldFlags parts the release a held line names into the flags the line leaves
+// out, those with no value, and the flags it fills.
+func heldFlags(version, fingerprint string) (skip []string, fill map[string][]string) {
+	fill = map[string][]string{}
+	for flag, value := range map[string]string{"to": version, "content-hash": fingerprint} {
+		if value == "" {
+			skip = append(skip, flag)
+		} else {
+			fill[flag] = []string{value}
+		}
+	}
+	return skip, fill
 }

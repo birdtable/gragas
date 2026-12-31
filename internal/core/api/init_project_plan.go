@@ -268,6 +268,9 @@ func (f ProjectInit) lockBooks(was model.LockRecord, releases []pinnedRelease, s
 			row.Package, row.Plugins = f.taken.over(was.First().Package), append(row.Plugins, was.First().Plugins...)
 		} else {
 			row.Package = f.packageOf(was, v.Rulebook)
+			if several {
+				row.Source = v.Source
+			}
 		}
 		rows = append(rows, row)
 	}

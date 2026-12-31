@@ -63,10 +63,9 @@ func causedAtLock(err error) error {
 }
 
 // read reads the project the run is in, and each nested one it moves to that
-// project's target. Any stop of a project that moves is the stop of the run, so
-// no part of a plan is written alone. Where the project itself is at the target,
-// the plan is of the nested ones behind it; with none, there is nothing to
-// upgrade, which names those left alone.
+// project's target. Any stop of a moving project stops the run, so no part of a
+// plan is written alone. Where the project is at the target, the plan is of the
+// nested ones behind it; with none, nothing to upgrade names those left alone.
 func (r upgradeRun) read(ctx context.Context) (upgradingAll, error) {
 	outer, idle := readUpgrade(ctx, r.p, r.who, r.ua, r.names)
 	if idle != nil && !errors.Is(idle, ErrNothingToUpgrade) && !r.onlyYes(ctx, idle) {
@@ -77,6 +76,9 @@ func (r upgradeRun) read(ctx context.Context) (upgradingAll, error) {
 		return upgradingAll{}, projectNotReady(err)
 	}
 	all := upgradingAll{root: l.Root, folder: l.Folder}
+	if idle == nil && outer.listed {
+		return r.alone(all, outer), nil
+	}
 	at, err := movingEntry(l, r.ua.Rulebook, r.names.Mask)
 	if err != nil {
 		return upgradingAll{}, err

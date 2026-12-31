@@ -39,6 +39,9 @@ func (w *upgradeWrite) harnesses(ctx context.Context, to pinnedRelease) error {
 		pin = pinWith(pin, r.at, moved)
 		l.Pin, left = pin, &pin
 	}
+	if left == nil && len(pin.Same) > 0 {
+		left = &pin // a switch writes pairs that the pin on disk has not yet
+	}
 	names := lockedIn(lock)
 	if len(names) == 0 {
 		return nil

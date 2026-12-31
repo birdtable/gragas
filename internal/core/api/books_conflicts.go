@@ -21,7 +21,7 @@ import (
 // in more than its value. A rulebook's own conflicts are its to mend.
 func booksAgree(ctx context.Context, p port.Ports, l project.Loaded, day string, book model.Book) (model.Book, []bookSettled, []staleLine, error) {
 	refused := func(err error) (model.Book, []bookSettled, []staleLine, error) { return model.Book{}, nil, nil, err }
-	book, err := project.Paired(l.PinPath, book, l.Pin.Same)
+	book, err := project.Paired(l.PinPath, book, pairsNotReplaced(l.Pin.Same, book.Replaced))
 	if err != nil {
 		return refused(projectNotReady(err))
 	}
@@ -57,6 +57,16 @@ func booksAgree(ctx context.Context, p port.Ports, l project.Loaded, day string,
 		return refused(err)
 	}
 	return bookWith(book, met.Rules, done), done, stale, nil
+}
+
+// pairsNotReplaced are those of pairs whose new rule is none of replaced, the
+// rules the project's own rules took out of the book, by any of their ids.
+func pairsNotReplaced(pairs []model.PinPair, replaced []model.Rule) []model.PinPair {
+	return slices.DeleteFunc(slices.Clone(pairs), func(p model.PinPair) bool {
+		return slices.ContainsFunc(replaced, func(r model.Rule) bool {
+			return string(r.ID) == p.New || slices.Contains(r.Aliases, model.RuleID(p.New))
+		})
+	})
 }
 
 // setTwoWays is whether two rulebooks of book set a setting two ways, among all

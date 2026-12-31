@@ -18,41 +18,50 @@ import (
 // and where.
 type namedInProject struct{ where, name string }
 
-// oldIDStop refuses a switch after which a line or a record of the project would
-// name a rule of the rulebook that arrives by an id that rule had before. An old
-// id is followed from one release to another of the same rulebook alone, and
-// every later check would follow it. A skip and an old finding that a written
-// pair moves are written under the pair's id, so their old names are gone.
-func (w switchWrite) oldIDStop(arrived []model.Rule) error {
-	old := map[string]model.RuleID{}
+// oldIDStop refuses a switch after which a line or a record of the project that
+// stays as it is written would name another rule than it did: by a number the
+// rulebook that arrives gives to another rule, or by an id that rule had
+// before, which every later check would follow. A line that a pair says where
+// it belongs is written under that rule's id, or the pair holds it.
+func (w switchWrite) oldIDStop(arrived []model.Rule, move project.SwitchInput) error {
+	old, now := map[string]model.RuleID{}, map[string]model.RuleID{}
 	for _, r := range arrived {
 		if len(r.Books) > 0 && !slices.Contains(r.Books, w.r.moved().Rulebook) {
 			continue
 		}
+		now[string(r.ID)] = r.ID
 		for _, name := range w.oldNames(r) {
 			old[name] = r.ID
 		}
-	}
-	if len(old) == 0 {
-		return nil
 	}
 	named, err := w.namedRules()
 	if err != nil {
 		return err
 	}
+	left := project.LeftRule(move)
+	// a number the rulebook left retired is still a number it used
+	holds := project.LeftHolds(move)
 	var reached []string
 	for _, n := range named {
-		if to, ok := old[n.name]; ok {
-			line := fmt.Sprintf("%s names %s, an id %s had before", n.where, w.r.said.say(n.name), to)
-			if !slices.Contains(reached, line) {
-				reached = append(reached, line)
-			}
+		arrives, was := left(n.name)
+		to, had := old[n.name]
+		var line string
+		switch {
+		case had && (!was || arrives != to):
+			line = fmt.Sprintf("%s names %s, an id %s had before", n.where, w.r.said.say(n.name), to)
+		case holds(n.name) && now[n.name] != "" && arrives != now[n.name]:
+			line = fmt.Sprintf("%s names %s, which is another rule in %s", n.where, w.r.said.say(n.name), w.r.moved().Rulebook)
+		default:
+			continue
+		}
+		if !slices.Contains(reached, line) {
+			reached = append(reached, line)
 		}
 	}
 	if len(reached) == 0 {
 		return nil
 	}
-	return refusedUpgrade(advise("take out the line named, or record the findings anew, then run "+w.r.command()+" again"),
+	return refusedUpgrade(advise("take out the line named, record the findings anew, or pair the rule with --same, then run "+w.r.command()+" again"),
 		"after the switch these would be read as rules of %s, and no rule map says they are: %s", w.r.moved().Rulebook, strings.Join(reached, "; "))
 }
 
@@ -126,13 +135,25 @@ func (w switchWrite) laterEntry() string {
 func (w switchWrite) namedRules() ([]namedInProject, error) {
 	rewritten := map[string]bool{}
 	for _, m := range w.moves.Skips {
-		if m.To != "" {
-			rewritten[m.Skip.Rule] = true
-		}
+		rewritten["skip "+m.Skip.Rule] = true
 	}
-	// a finding a pair moves is among the moved ones under its new id alone
+	for _, m := range w.moves.Changes {
+		rewritten["change "+m.Line.Rule] = true
+	}
+	// a finding the switch re-keys is written under the rule arrived at
 	return w.namedIn(namedFrom{l: w.left, later: w.laterEntry(), packages: w.packages, own: w.own, record: w.record,
-		ledger: w.ledger.file, findings: w.moves.Baselines, rewritten: rewritten})
+		ledger: w.ledger.file, findings: w.moves.Stayed, rewritten: rewritten})
+}
+
+// everyName are the ids the project writes before the switch, each where.
+func (w switchWrite) everyName() ([]project.Named, error) {
+	named, err := w.namedIn(namedFrom{l: w.left, later: w.laterEntry(), packages: w.packages, own: w.own, record: w.record,
+		ledger: w.ledger.file, findings: w.record.Findings})
+	out := make([]project.Named, len(named))
+	for i, n := range named {
+		out[i] = project.Named{Where: n.where, Name: n.name}
+	}
+	return out, err
 }
 
 // namedIn are the ids the project writes: in its pins, its own rules, its
@@ -154,7 +175,7 @@ func (w upgradeWrite) namedIn(from namedFrom) ([]namedInProject, error) {
 func namedInPins(from namedFrom) []namedInProject {
 	var out []namedInProject
 	for _, line := range project.NamingLines(from.l.PinPath, from.l.Pin, from.packages) {
-		if line.What == "skip" && line.File == from.l.PinPath && from.rewritten[line.Name] {
+		if line.File == from.l.PinPath && from.rewritten[line.What+" "+line.Name] {
 			continue
 		}
 		out = append(out, namedInProject{fmt.Sprintf("the %s on line %d of %s", line.What, line.Line, line.File), line.Name})

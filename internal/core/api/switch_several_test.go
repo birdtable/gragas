@@ -432,3 +432,105 @@ func TestASwitchGivesTheOrderAgainOverALineOfChange(t *testing.T) {
 		t.Errorf("the pin prefers %v and holds %+v", pin.Prefer, pin.Changes)
 	}
 }
+
+// TestASwitchOfTheFirstRulebookRenumbersASkippedRule: the first of several
+// rulebooks is switched, and its map gives a skipped rule a new number: the
+// skip stays as written and counts by the pair.
+// Planted failure: the target read without the pairs, which refuses the line.
+func TestASwitchOfTheFirstRulebookRenumbersASkippedRule(t *testing.T) {
+	t.Parallel()
+	next := followedBook(t)
+	next.Identity.Name = "third"
+	old := next.Rules[1].ID
+	renamed := old + "0"
+	var rows []string
+	for _, r := range followedBook(t).Rules {
+		to := r.ID
+		if to == old {
+			to = renamed
+		}
+		rows = append(rows, `{"left": "`+string(r.ID)+`", "arrived": "`+string(to)+`", "mark": "kept", "reason": "the same"}`)
+	}
+	next.Rules[1].ID = renamed
+	s := setUpSeveralOf(t, func(i int, tree map[string]string) map[string]string {
+		if i == 0 {
+			tree["rulemap/third.json"] = `{"format": 1, "toward": "third", "rows": [` + strings.Join(rows, ",") + "]}\n"
+		}
+		return tree
+	})
+	s.skips(t, string(old))
+	ch, r := s.switched(t, "fixture-parent", next, nil)
+	if r != nil {
+		t.Fatalf("refused: %s", said(r))
+	}
+	if done := ch.Apply(t.Context(), ""); done.Word != model.Done {
+		t.Fatalf("apply ends %s: %s %v", done.Word, said(done.Refusal), done.Cause)
+	}
+	if now := s.files(t)[0]; !strings.Contains(now, `"rule": "`+string(old)+`"`) || !strings.Contains(now, `"new": "`+string(renamed)+`"`) {
+		t.Errorf("the pin does not hold the skip as written with its pair: %s", now)
+	}
+}
+
+// TestASwitchOfSeveralReadsATakeByItsPairs: a line of take that counts by a
+// pair takes its rule: by the pair the switch writes, the check stays; by one
+// the pin holds already, a loss of it is said.
+// Planted failure: a book read without its pairs, where the line names no rule.
+func TestASwitchOfSeveralReadsATakeByItsPairs(t *testing.T) {
+	t.Parallel()
+	for name, held := range map[string]bool{"the pair the switch writes": false, "a pair the pin holds": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			next := followedBook(t)
+			next.Identity.Name = "third"
+			old := next.Rules[1].ID
+			renamed := old + "0"
+			var rows []string
+			for _, r := range followedBook(t).Rules {
+				to := r.ID
+				if to == old {
+					to = renamed
+				}
+				rows = append(rows, `{"left": "`+string(r.ID)+`", "arrived": "`+string(to)+`", "mark": "kept", "reason": "the same"}`)
+			}
+			next.Rules[1].ID = renamed
+			if held {
+				next.Rules[1].Status = model.Proposed
+			}
+			s := setUpSeveralOf(t, func(i int, tree map[string]string) map[string]string {
+				if i == 0 {
+					tree["rulemap/third.json"] = `{"format": 1, "toward": "third", "rows": [` + strings.Join(rows, ",") + "]}\n"
+				}
+				return tree
+			})
+			line := string(old)
+			if held {
+				line = "app.errors.1"
+				s.holds(t, "same", []map[string]string{{"old": line, "new": string(old)}}, nil)
+			}
+			var pin struct {
+				Rulebooks []map[string]any `json:"rulebooks"`
+			}
+			if err := json.Unmarshal([]byte(mustFile(t, s.w, s.root, ".gragas/pin.json")), &pin); err != nil {
+				t.Fatal(err)
+			}
+			pin.Rulebooks[0]["take"] = []map[string]string{{"rule": line}}
+			s.holds(t, "rulebooks", pin.Rulebooks, nil)
+			ch, r := s.switched(t, "fixture-parent", next, nil)
+			if r != nil {
+				t.Fatalf("refused: %s", said(r))
+			}
+			out, ok := ch.Preview(t.Context())
+			if !ok {
+				t.Fatalf("no plan: %+v", out.Refusal)
+			}
+			lost := "lost: " + string(old) + ", as " + string(renamed) + " is "
+			got := titledLines(out.Plan, project.SwitchChecks)
+			said := slices.ContainsFunc(got, func(l string) bool {
+				return strings.HasPrefix(l, "lost") && strings.Contains(l, string(renamed))
+			})
+			if said != held || held && !slices.Contains(got, lost+"proposed") {
+				t.Errorf("the checks are %q, a loss of %s said: %v, want %v", got, renamed, said, held)
+			}
+		})
+	}
+}

@@ -5,8 +5,8 @@ gragas  v1.2.3 (abc1234) go<version>
 
 The rule map
   no rule map: neither release publishes one between fixture-parent and globex,
-  so each rule is matched by its presets' bindings (a preset diff), and every
-  match is a guess
+  so gragas pairs no rule: only a rule both have from one base, of one number
+  and content, stays
   release 2.0.0 of globex is held to fingerprint
   t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66, which its
   tag does not state: it rests on your word
@@ -17,14 +17,19 @@ The rule map
   before it
 
 Rule by rule
-  a guess, kept: std.errors.1 is std.errors.1: no rule map says so, only their
-  presets' bindings
-  gone: std.errors.2, which nothing in globex 2.0.0 arrives at
-  gone: std.errors.3, which nothing in globex 2.0.0 arrives at
-  a guess, weaker: std.errors.4 becomes std.errors.40, which asks less: no rule
-  map says so, only their presets' bindings
-  gone: std.errors.5, which nothing in globex 2.0.0 arrives at
+  no pair: std.errors.1, which no rule map places in globex 2.0.0; std.errors.1
+  uses the same linter setting, a hint alone
+  no pair: std.errors.2, which no rule map places in globex 2.0.0, and no rule
+  there uses its linter setting
+  no pair: std.errors.3, which no rule map places in globex 2.0.0, and no rule
+  there uses its linter setting
+  no pair: std.errors.4, which no rule map places in globex 2.0.0; std.errors.40
+  uses the same linter setting, a hint alone
+  no pair: std.errors.5, which no rule map places in globex 2.0.0, and no rule
+  there uses its linter setting
+  new: std.errors.1, which nothing in fixture-parent 0.9.0 arrives at
   new: std.errors.20, which nothing in fixture-parent 0.9.0 arrives at
+  new: std.errors.40, which nothing in fixture-parent 0.9.0 arrives at
   new: std.errors.50, which nothing in fixture-parent 0.9.0 arrives at
 
 What is written where
@@ -39,12 +44,30 @@ What is written where
   .gragas/history.jsonl: one line for this yes
 
 Re-keyed or orphaned
-  skip of std.errors.2 for internal/legacy: orphaned, and kept: a guess finds
-  nothing in globex 2.0.0 for std.errors.2, and no rule map says there is none
-  skip of std.errors.3 for internal/legacy: orphaned, and kept: a guess finds
-  nothing in globex 2.0.0 for std.errors.3, and no rule map says there is none
-  baseline of std.errors.4 (golangci-lint): kept: a guess says std.errors.4 is
-  std.errors.40, and no rule map does
+  skip of std.errors.2 for internal/legacy: orphaned, and kept: no rule map says
+  what std.errors.2 becomes in globex 2.0.0
+  skip of std.errors.3 for internal/legacy: orphaned, and kept: no rule map says
+  what std.errors.3 becomes in globex 2.0.0
+  baseline of std.errors.4 (golangci-lint): kept: no rule map says what
+  std.errors.4 becomes in globex 2.0.0
+
+Checks lost and gained
+  lost: std.errors.1, which no rule of globex 2.0.0 takes
+  lost: std.errors.2, which no rule of globex 2.0.0 takes
+  lost: std.errors.3, which no rule of globex 2.0.0 takes
+  lost: std.errors.4, which no rule of globex 2.0.0 takes
+  gained: std.errors.1
+  gained: std.errors.20
+  gained: std.errors.40
+  gained: std.errors.50
+
+Decisions with no new rule
+  the skip on line 1 of .gragas/pin.json names std.errors.2, and no rule of
+  globex 2.0.0 takes it
+  the skip on line 1 of .gragas/pin.json names std.errors.3, and no rule of
+  globex 2.0.0 takes it
+  an old finding recorded in .gragas/baseline.jsonl names std.errors.4, and no
+  rule of globex 2.0.0 takes it
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed

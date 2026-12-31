@@ -182,7 +182,7 @@ func droppedRulebooks(l project.Loaded, lockName string, mask func(string) strin
 		name, version := mask(model.Shown(held.Release)), model.Shown(held.Version)
 		out.Findings = append(out.Findings, gateFinding(model.GateUpgradeOwed, "release "+version+" of "+name, file, 0,
 			"the rulebook "+name+": the lock holds release "+version+", and the pin no longer names the rulebook, so none of its rules was checked",
-			"put its entry back in "+l.PinPath))
+			"run gragas upgrade to take it out, or put its entry back in "+l.PinPath))
 	}
 	return out
 }

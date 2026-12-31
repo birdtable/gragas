@@ -70,21 +70,21 @@ func TestASwitchTakesALineOfChange(t *testing.T) {
 		pin, said   []string
 		rows        []model.LockAsked
 	}{
-		"re-keyed, the value left": {line: mapped, next: 10,
-			pin: []string{`"rule": "std.errors.20"`, `"value": 20`}, said: []string{"change of std.errors.2 for the whole project: re-keyed to std.errors.20"}},
+		"paired, the value left": {line: mapped, next: 10,
+			pin: []string{`"rule": "std.errors.2"`, `"new": "std.errors.20"`, `"value": 20`}, said: []string{"change of std.errors.2 for the whole project: stays as written, and counts for std.errors.20"}},
 		"the rule lacked": {line: `{"rule": "std.errors.3", "value": 20, "reason": "r"}`, next: 10, lacks: "std.errors.3",
 			pin: []string{`"rule": "std.errors.3"`}, said: []string{"change of std.errors.3 for the whole project: orphaned, and kept: "}},
 		"another value": {line: mapped, next: 12,
-			pin: []string{`"rule": "std.errors.20"`, `"was": 10`}, rows: []model.LockAsked{{Tool: "standin", Key: "max-errors", Was: "10"}},
+			pin: []string{`"rule": "std.errors.2"`, `"was": 10`}, rows: []model.LockAsked{{Tool: "standin", Key: "max-errors", Was: "10"}},
 			said: []string{"was 10 and is 12, the project's is 20: the question is open"}},
 		"a question open before": {line: held, asked: `{"key":"max-errors","tool":"standin","was":"8"}`, next: 10,
-			pin: []string{`"rule": "std.errors.20"`, `"was": 8`}, rows: []model.LockAsked{{Tool: "standin", Key: "max-errors", Was: "8"}},
+			pin: []string{`"rule": "std.errors.2"`, `"was": 8`}, rows: []model.LockAsked{{Tool: "standin", Key: "max-errors", Was: "8"}},
 			said: []string{"was 8 and is 10, the project's is 20: the question is open"}},
 		"a question open before, another key": {line: held, asked: `{"key":"max-errors","tool":"standin","was":"8"}`, next: 10, key: "max-lines",
-			pin: []string{`"rule": "std.errors.20"`, `"was": 8`}, rows: []model.LockAsked{{Tool: "standin", Key: "max-lines", Was: "8"}},
+			pin: []string{`"rule": "std.errors.2"`, `"was": 8`}, rows: []model.LockAsked{{Tool: "standin", Key: "max-lines", Was: "8"}},
 			said: []string{"max-lines was 8 and is 10, the project's is 20: the question is open"}},
 		"a question open before, another key and value": {line: held, asked: `{"key":"max-errors","tool":"standin","was":"8"}`, next: 12, key: "max-lines",
-			pin: []string{`"rule": "std.errors.20"`, `"was": 8`}, rows: []model.LockAsked{{Tool: "standin", Key: "max-lines", Was: "8"}},
+			pin: []string{`"rule": "std.errors.2"`, `"was": 8`}, rows: []model.LockAsked{{Tool: "standin", Key: "max-lines", Was: "8"}},
 			said: []string{"max-lines was 8 and is 12, the project's is 20: the question is open"}},
 	} {
 		if c.key == "" {
@@ -203,7 +203,7 @@ func TestASwitchLeavesAQuestionAboutWordsOpen(t *testing.T) {
 			t.Errorf("check finds %s", f.Msg)
 		}
 	}
-	if !slices.ContainsFunc(got.Exempt, func(l string) bool { return strings.Contains(l, "std.errors.20: the question is open") }) {
+	if !slices.ContainsFunc(got.Exempt, func(l string) bool { return strings.Contains(l, "std.errors.2: the question is open") }) {
 		t.Errorf("check lists no open question: %q", got.Exempt)
 	}
 	up := planned(t, w, upProject{})

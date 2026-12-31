@@ -13,6 +13,8 @@ type SwitchRulebook struct {
 	Source string
 	// ContentHash is the hash the release's tree must have, t2:<64 hex digits>.
 	ContentHash string
+	// Same are the pairs of --same: an old rule's id and the new one's.
+	Same []PinPair
 	// Publishers are those whose checks in the release the project takes.
 	Publishers []string
 }

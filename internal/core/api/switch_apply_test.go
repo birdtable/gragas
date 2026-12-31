@@ -32,7 +32,9 @@ const (
 )
 
 // swProject is a project locked at release 1.0.0 of the stand-in, for a switch
-// to release 2.0.0 of globex, which holds std.errors.2 as std.errors.20.
+// to release 2.0.0 of globex, which holds std.errors.2 as std.errors.20 and
+// std.errors.3 as std.errors.30: a number the map gives nothing to is no
+// rule of the target either.
 type swProject struct {
 	unmapped  bool   // the rulebook left publishes no map
 	withdrawn string // the target's list, noneOut when ""
@@ -90,7 +92,7 @@ func (s swProject) arrived(t *testing.T) map[string]string {
 	t.Helper()
 	files := upRelease(t, s.at())
 	b := withThePart(t, files[format.RulebookFile])
-	for old, now := range map[string]string{`"name": "fixture-parent"`: `"name": "globex"`, `"name":"fixture-parent"`: `"name":"globex"`, `"id": "std.errors.2"`: `"id": "std.errors.20"`} {
+	for old, now := range map[string]string{`"name": "fixture-parent"`: `"name": "globex"`, `"name":"fixture-parent"`: `"name":"globex"`, `"id": "std.errors.2"`: `"id": "std.errors.20"`, `"id": "std.errors.3"`: `"id": "std.errors.30"`} {
 		b = strings.ReplaceAll(b, old, now)
 	}
 	files[format.RulebookFile] = b
@@ -178,6 +180,11 @@ func swPin(skips ...string) string {
 	return strings.Replace(pin, `"`+upFrom+`"`, `"`+swSource+`"`, 1)
 }
 
+// swPaired is pin with the one pair the map of swMap gives.
+func swPaired(pin string) string {
+	return strings.Replace(pin, "\n  ]\n}", "\n  ],\n  \"same\": [\n    {\n      \"old\": \"std.errors.2\",\n      \"new\": \"std.errors.20\"\n    }\n  ]\n}", 1)
+}
+
 // swLock is the lock after the switch, its provenance naming the map by.
 func swLock(t *testing.T, s swProject, by string) string {
 	t.Helper()
@@ -187,8 +194,8 @@ func swLock(t *testing.T, s swProject, by string) string {
 }
 
 // TestASwitchWritesTheMoveAndItsYes: the yes writes the pin at the target with
-// each skip and each baseline a rule map moves under its new id, a skip nothing
-// arrives at as it was and its baseline dropped, the lock with where the project
+// each pair a rule map gives, every skip and baseline of a paired rule as it was,
+// a skip nothing arrives at as it was and its baseline dropped, the lock with where the project
 // came from and whose map it read, the state file, and one line of the project's
 // history; a second switch is refused, as the project is there.
 //
@@ -203,9 +210,9 @@ func TestASwitchWritesTheMoveAndItsYes(t *testing.T) {
 	}
 	got := swFiles(w)
 	for file, want := range map[string]string{
-		pinFile:       swPin(skipLine("std.errors.20", "internal/legacy"), skipLine("std.errors.3", "internal/legacy")),
+		pinFile:       swPaired(swPin(skipLine("std.errors.2", "internal/legacy"), skipLine("std.errors.3", "internal/legacy"))),
 		upLock:        swLock(t, s, "fixture-parent"),
-		baselinesFile: swBaselines(t, "std.errors.1", "std.errors.20"),
+		baselinesFile: swBaselines(t, "std.errors.1", "std.errors.2"),
 	} {
 		if got[file] != want {
 			t.Errorf("%s is\n%s\nwant\n%s", file, got[file], want)
@@ -248,20 +255,21 @@ func TestASwitchLeavesTheLinesThatAreGone(t *testing.T) {
 	if out := s.change(t, w).Apply(t.Context(), ""); out.Word != model.Done {
 		t.Fatalf("the switch ended %+v (%s), want done", out, said(out.Refusal))
 	}
-	if got, want := swFiles(w)[baselinesFile], withGone("std.errors.1", "std.errors.20"); got != want || !strings.Contains(got, gone) {
+	if got, want := swFiles(w)[baselinesFile], withGone("std.errors.1", "std.errors.2"); got != want || !strings.Contains(got, gone) {
 		t.Errorf("the record is\n%s\nwant\n%s", got, want)
 	}
 }
 
-// TestASwitchByAGuessRekeysNothing: with no rule map every skip stays as it was
-// and the baselines file byte for byte, and the lock says the rules were matched
-// by a preset diff and names no rulebook's map.
+// TestASwitchWithNoMapRekeysNothing: with no rule map every skip stays as it was
+// and the baselines file byte for byte, none of them of a number the target uses, and the lock says a preset diff
+// and names no rulebook's map.
 //
-// Risk: a guess written down as a mapping, waiving a rule nobody waived, or a
+// Risk: a hint written down as a mapping, waiving a rule nobody waived, or a
 // debt that no check mentions after the switch.
-func TestASwitchByAGuessRekeysNothing(t *testing.T) {
+func TestASwitchWithNoMapRekeysNothing(t *testing.T) {
 	t.Parallel()
-	s := swProject{unmapped: true}
+	// the target uses std.errors.1 for a rule of its own, so none is recorded here
+	s := swProject{unmapped: true, files: map[string]string{baselinesFile: swBaselines(t, "std.errors.2", "std.errors.3")}}
 	w := s.world(t)
 	before := swFiles(w)[baselinesFile]
 	if out := s.change(t, w).Apply(t.Context(), ""); out.Word != model.Done {
@@ -275,7 +283,7 @@ func TestASwitchByAGuessRekeysNothing(t *testing.T) {
 		t.Errorf("the lock is\n%s\nwant\n%s", got[upLock], want)
 	}
 	if before == "" || got[baselinesFile] != before {
-		t.Errorf("after a guess the baselines file is\n%s\nwant\n%s", got[baselinesFile], before)
+		t.Errorf("with no map the baselines file is\n%s\nwant\n%s", got[baselinesFile], before)
 	}
 }
 
@@ -981,8 +989,8 @@ func TestASwitchWritesTheAgentFilesFromTheSkipsItLeaves(t *testing.T) {
 		t.Fatalf("the switch ended %+v (%s), want done", out, said(out.Refusal))
 	}
 	written := answersLoaded(t, w)
-	if pin := swFiles(w)[pinFile]; !strings.Contains(pin, `"std.errors.20"`) {
-		t.Fatalf("the skip was not re-keyed:\n%s", pin)
+	if pin := swFiles(w)[pinFile]; !strings.Contains(pin, `"new": "std.errors.20"`) {
+		t.Fatalf("the skip was not paired:\n%s", pin)
 	}
 	book := []model.StoreFile{{Name: format.RulebookFile, Data: []byte(s.arrived(t)[format.RulebookFile])}}
 	if err := coreapi.AgentsBuiltWith(t.Context(), w.Ports(), upRepo, upProject{}.asked(w), book, nil); err != nil {

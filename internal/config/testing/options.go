@@ -16,9 +16,9 @@ const (
 	CrashPointsVar = "CRASH_POINTS"
 )
 
-// VacuousCheckVar is the test workflow's word to the root internal on where
-// its check that no package's tests pass with its code emptied runs: here
-// on the ubuntu leg, elsewhere on every other. The root
+// VacuousCheckVar is CI's word to the root internal that its check that no
+// package's tests pass with its code emptied runs: here, which
+// gate/ci-prepare.sh sets in the ubuntu unit jobs, and no other value. The root
 // internal alone keeps it, through MainVacuous.
 const VacuousCheckVar = "VACUOUS_CHECK"
 

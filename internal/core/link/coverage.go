@@ -22,7 +22,7 @@ func Coverage(book model.Book, held []model.Held, up map[string]model.Upstream) 
 	tl := tally{up: up, units: map[string]*model.CoverEntry{}, adopted: map[string]map[string]bool{}, bound: map[string]map[string]bool{}}
 	for _, r := range book.Rules {
 		h, ok := standing[r.ID]
-		if !ok || h.Standing == model.StandingProposed || h.Standing == model.StandingRetired {
+		if !ok || !counted(h) {
 			continue
 		}
 		row := model.CoverRule{Rule: r.ID, Standing: h.Standing, Held: h.Standing == model.StandingEnforced || h.Standing == model.StandingReviewed, Entries: []string{}, ZeroBy: r.ZeroBy}
@@ -38,6 +38,33 @@ func Coverage(book model.Book, held []model.Held, up map[string]model.Upstream) 
 		out.Entries = append(out.Entries, *tl.units[k])
 	}
 	out.Unmapped = unmapped(up, tl.adopted, tl.bound)
+	return out
+}
+
+// counted is whether a rule of standing h counts: a proposed and a retired one
+// hold nothing.
+func counted(h model.Held) bool {
+	return h.Standing != model.StandingProposed && h.Standing != model.StandingRetired
+}
+
+// BoundKeys is each key of tool that a binding names, with the rules that bind it,
+// over the rules Coverage counts.
+func BoundKeys(book model.Book, held []model.Held, tool string) map[string][]model.RuleID {
+	standing := map[model.RuleID]model.Held{}
+	for _, h := range held {
+		standing[h.Rule] = h
+	}
+	out := map[string][]model.RuleID{}
+	for _, r := range book.Rules {
+		if h, ok := standing[r.ID]; !ok || !counted(h) {
+			continue
+		}
+		for _, b := range r.Bindings {
+			if b.Tool == tool && !slices.Contains(out[b.Key], r.ID) {
+				out[b.Key] = append(out[b.Key], r.ID)
+			}
+		}
+	}
 	return out
 }
 

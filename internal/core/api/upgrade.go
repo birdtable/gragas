@@ -29,6 +29,9 @@ type UpgradeAsk struct {
 	// Version is the release given on the command, "" for none, and
 	// ContentHash the hash its tree must have, "" for none.
 	Version, ContentHash string
+	// Unread names a rulebook taken out of the pin that may go although its
+	// release cannot be read, "" for none.
+	Unread string
 	// Publishers are the publishers of checks the command says yes to.
 	Publishers []string
 	// Checksums is the text of the named file of this gragas release's sums,
@@ -105,6 +108,11 @@ type upgrading struct {
 	// pins are the files of the packages' pins that the upgrade writes.
 	pins []string
 	held planHeld
+	// listed says the move is of the pin's list of rulebooks, which is of this
+	// project alone.
+	listed bool
+	// came is the hash of the release a move of the list brings, "" for none.
+	came string
 }
 
 // Upgrade is the change that moves the project ua names, and with it each
@@ -204,7 +212,12 @@ func (ua UpgradeAsk) lineToApply(all upgradingAll, line string) (string, error) 
 	if ua.HeldLine == nil {
 		return line, nil
 	}
-	held, err := ua.HeldLine(all.each[0].in.To, all.each[0].in.Fingerprint)
+	version, fingerprint := all.each[0].in.To, all.each[0].in.Fingerprint
+	// a move of the list names no release, and holds the one that comes by hash
+	if all.each[0].listed {
+		version, fingerprint = "", all.each[0].came
+	}
+	held, err := ua.HeldLine(version, fingerprint)
 	if err != nil {
 		return "", fmt.Errorf("the line to apply: %w", err)
 	}

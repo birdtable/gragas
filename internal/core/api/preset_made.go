@@ -27,6 +27,9 @@ type PresetFile struct {
 	// from is the digest of the file an upstream list took its sets from, ""
 	// for a list that was not there.
 	from model.Digest
+	// kept is an upstream list that differs and is not written: an entry gone
+	// from it is bound.
+	kept bool
 }
 
 // owned is whether have, the copy of f in the tree, is a project's own: a

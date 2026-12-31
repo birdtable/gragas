@@ -73,13 +73,15 @@ func TestTheCrashPartsAreAllDeclaredAndAllRun(t *testing.T) {
 
 // unitPrepareProblems is what gate/ci-prepare.sh gets wrong for go-lib's unit
 // jobs: they install no explorer npm packages and no browser, no other job
-// goes without them, and they share the seed the crash injection draws from.
+// goes without them, they share the seed the crash injection draws from, and
+// on ubuntu they run the vacuous check, which runs nowhere else.
 func unitPrepareProblems(script string) []string {
 	var problems []string
 	for what, block := range map[string]string{
-		"only a unit job goes without the explorer": "\nno_explorer=\nif [ \"${GITHUB_JOB:-}\" = unit ]; then\n  no_explorer=1\nfi\n",
-		"the tools task is told so":                 "\n\"$task_run/task$exe\" tools NO_EXPLORER=\"$no_explorer\"\n",
-		"the unit jobs share one crash seed":        "\nif [ \"${GITHUB_JOB:-}\" = unit ] && [ -n \"${GITHUB_RUN_ID:-}\" ] && [ -n \"${GITHUB_ENV:-}\" ]; then\n  echo \"CRASH_SEED=$GITHUB_RUN_ID\" >> \"$GITHUB_ENV\"\nfi\n",
+		"only a unit job goes without the explorer":  "\nno_explorer=\nif [ \"${GITHUB_JOB:-}\" = unit ]; then\n  no_explorer=1\nfi\n",
+		"the tools task is told so":                  "\n\"$task_run/task$exe\" tools NO_EXPLORER=\"$no_explorer\"\n",
+		"the unit jobs share one crash seed":         "\nif [ \"${GITHUB_JOB:-}\" = unit ] && [ -n \"${GITHUB_RUN_ID:-}\" ] && [ -n \"${GITHUB_ENV:-}\" ]; then\n  echo \"CRASH_SEED=$GITHUB_RUN_ID\" >> \"$GITHUB_ENV\"\nfi\n",
+		"the ubuntu unit jobs run the vacuous check": "\nif [ \"${GITHUB_JOB:-}\" = unit ] && [ \"$(uname -s)\" = Linux ] && [ -n \"${GITHUB_ENV:-}\" ]; then\n  echo \"" + vacuousCheckVar + "=here\" >> \"$GITHUB_ENV\"\nfi\n",
 	} {
 		if !strings.Contains(script, block) {
 			problems = append(problems, "not so: "+what)
@@ -89,7 +91,8 @@ func unitPrepareProblems(script string) []string {
 }
 
 // TestAUnitJobPreparesNoExplorerAndOneCrashSeed holds gate/ci-prepare.sh to
-// unitPrepareProblems. Plants: every job without the explorer, and no seed.
+// unitPrepareProblems. Plants: every job without the explorer, no seed, and
+// the vacuous check told elsewhere.
 func TestAUnitJobPreparesNoExplorerAndOneCrashSeed(t *testing.T) {
 	t.Parallel()
 	script := read(t, "gate/ci-prepare.sh")
@@ -99,6 +102,7 @@ func TestAUnitJobPreparesNoExplorerAndOneCrashSeed(t *testing.T) {
 	for _, planted := range []string{
 		strings.Replace(script, "no_explorer=\n", "no_explorer=1\n", 1),
 		strings.Replace(script, `echo "CRASH_SEED=$GITHUB_RUN_ID"`, "true", 1),
+		strings.Replace(script, vacuousCheckVar+"=here", vacuousCheckVar+"=elsewhere", 1),
 	} {
 		if len(unitPrepareProblems(planted)) == 0 {
 			t.Error("a planted ci-prepare.sh is judged sound: the test reads nothing")

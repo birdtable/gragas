@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // presetStates is the state of each file the document of a preset run holds,
@@ -144,5 +146,51 @@ func TestPresetCheckHoldsAMarkedFileAndNamesAHandWrittenTool(t *testing.T) {
       "lint-h"
     ]`) {
 		t.Errorf("listed, --json: exit %d, want 0 and hand_written [lint-h]\n%s%s\n%s", r.code, r.stdout, r.stderr, read(t, dir, "tools.jsonl"))
+	}
+}
+
+// TestPresetMovesAnUpstreamListToANewerToolVersion: the rulebook's list of
+// golangci-lint was read at 1.4.0; the tool here is 1.5.0 and knows two entries
+// more. The plan names both, and the yes writes the list and one history line
+// for it. Risk: a list moved with nothing said of what came, or with no record.
+func TestPresetMovesAnUpstreamListToANewerToolVersion(t *testing.T) {
+	t.Parallel()
+	dir, env := boundRepo(t), ruleEnv(t)
+	// The stand-in lists what a config or a tool's output says, and a list read
+	// has neither, so this one is built to name three entries for it.
+	const listed = `body, at, _, refused = sourceIn(b, "have", "stdout", "output")`
+	module := configtest.StandinWasmChanged(t, "answer.go", listed, listed+`
+	if body == "" {
+		body = "errorlint\n-govet\n-unused\n"
+	}`)
+	serveModule(t, dir, func(args ...string) result { return run(t, dir, env, args...) },
+		servedPlugin{"standin", "golangci-lint", `"entries", "build"`, `"delivery": "none", "extends": false`}, module)
+	const list = "upstream/golangci-lint.flat.json"
+	put(t, dir, map[string]string{list: `{"version":2,"tool":"golangci-lint","tool_version":"1.4.0","sets":[],"observed":["errorlint"]}` + "\n"})
+	if !linterServed(t, dir, env) {
+		return
+	}
+
+	const moved = "read from golangci-lint 1.4.0, now 1.5.0; 2 entries added: govet, unused; 0 entries gone"
+	held := read(t, dir, list)
+	plan := run(t, dir, env, "preset")
+	// the board wraps a long note, so the words are read with the lines joined
+	if said := strings.Join(strings.Fields(plan.stdout), " "); !strings.Contains(said, moved) {
+		t.Errorf("the plan does not name what came: exit %d\n%s%s", plan.code, plan.stdout, plan.stderr)
+	}
+	if now := read(t, dir, list); now != held {
+		t.Errorf("the plan wrote the list: %s", now)
+	}
+	if r := run(t, dir, env, "preset", "--apply"); r.code != 0 {
+		t.Fatalf("the yes: exit %d\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	for _, want := range []string{`"1.5.0"`, `"govet"`, `"unused"`} {
+		if now := read(t, dir, list); !strings.Contains(now, want) {
+			t.Errorf("the list lacks %s: %s", want, now)
+		}
+	}
+	history := read(t, dir, "history.jsonl")
+	if n := strings.Count(history, `"kind":"preset-list"`); n != 1 || !strings.Contains(history, `"entity":"tool:golangci-lint"`) {
+		t.Errorf("want one history line of the list, got %d:\n%s", n, history)
 	}
 }

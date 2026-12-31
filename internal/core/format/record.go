@@ -82,9 +82,10 @@ func HistoryRecord(tree port.Tree, schema port.Schema, root model.Root, l Loaded
 }
 
 // YesRecord is the record function of a yes that moves no entity's lifecycle,
-// into the history file file, a rulebook's or a project's.
-func YesRecord(tree port.Tree, schema port.Schema, root model.Root, file string, e Entry) func(model.Yes) (model.Target, error) {
-	return appendRecord(tree, schema, root, file, []Entry{e})
+// into the history file file, a rulebook's or a project's. A yes that took
+// more than one thing has a line for each: e and more.
+func YesRecord(tree port.Tree, schema port.Schema, root model.Root, file string, e Entry, more ...Entry) func(model.Yes) (model.Target, error) {
+	return appendRecord(tree, schema, root, file, append([]Entry{e}, more...))
 }
 
 // appendRecord is HistoryRecord and ProjectRecord over the history file file.

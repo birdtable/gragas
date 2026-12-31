@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -50,33 +51,11 @@ func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, reads
 		tools = append(tools, start)
 		slices.Sort(tools)
 	}
-	book := in.rep.Book
+	lists := listsRead{p: p, reads: reads, book: in.rep.Book, dir: in.rep.Dir, start: start, have: have, sums: sums}
 	for _, tool := range tools {
-		file := path.Join(in.rep.Dir, contract.UpstreamFile(tool))
-		list, full, err := reads.upstreamList(ctx, book, tool, sourcesOf(LoadReaders(p.Assets).Rows))
-		switch {
-		case err != nil && tool == start:
+		if err := lists.read(ctx, tool, rep); err != nil {
 			return err
-		case err != nil:
-			rep.listNotes = append(rep.listNotes, listNote(file, "not read, so kept as it is: ", Reason(err)))
-			continue
-		case !full:
-			rep.listNotes = append(rep.listNotes, listNote(file, "not written: "+OnlyOnReason, ""))
-			continue
 		}
-		list.Sets = have[tool].Sets
-		data, err := contract.EncodeUpstream(list)
-		if err != nil {
-			return fmt.Errorf("write %s: %w", file, err)
-		}
-		if _, ok := have[tool]; !ok {
-			line, err := startLine(ctx, p, book, list)
-			if err != nil {
-				return err
-			}
-			rep.listNotes = append(rep.listNotes, listNote(file, line, ""))
-		}
-		rep.lists = append(rep.lists, PresetFile{Tool: tool, Path: file, Data: data, from: sums[tool]})
 	}
 	rep.Notes = append(rep.Notes, eachSaid(rep.listNotes, asIs)...)
 	if len(rep.lists) == 0 {
@@ -86,7 +65,78 @@ func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, reads
 	if err != nil {
 		return err
 	}
+	for i := range got.Files {
+		got.Files[i].kept = slices.ContainsFunc(rep.lists, func(f PresetFile) bool { return f.kept && f.Path == got.Files[i].Path })
+	}
 	rep.join(got)
+	return nil
+}
+
+// moveList says in rep what came and went of the list that m moves from old to
+// list, and keeps the history line the yes owes for it, in the history of the
+// rulebook in dir. kept is whether the list stays as it is, for a rule is bound
+// to an entry that is gone.
+func (r *PresetReport) moveList(m listMove, old, list model.Upstream, dir string) (kept bool, err error) {
+	r.listNotes = append(r.listNotes, m.notes()...)
+	line, owed, err := m.entry(old, list)
+	if err != nil {
+		return false, err
+	}
+	if owed {
+		r.history = append(r.history, line)
+		r.historyFile = path.Join(dir, format.HistoryFile)
+	}
+	return len(m.bound) > 0, nil
+}
+
+// listsRead is what one reading of the lists of a rulebook holds: the lists and
+// their digests as the tree has them, and what stands of the book, found when a
+// first list is new or differs.
+type listsRead struct {
+	p     port.Ports
+	reads AuditPlugins
+	book  model.Book
+	held  []model.Held
+	dir   string
+	start string
+	have  map[string]model.Upstream
+	sums  map[string]model.Digest
+}
+
+// read reads the list of tool through its plugin and adds to rep what is said of
+// it and, where the answer is every entry the tool has, the file to write.
+func (l *listsRead) read(ctx context.Context, tool string, rep *PresetReport) error {
+	file := path.Join(l.dir, contract.UpstreamFile(tool))
+	list, full, err := l.reads.upstreamList(ctx, l.book, tool, sourcesOf(LoadReaders(l.p.Assets).Rows))
+	switch {
+	case err != nil && tool == l.start:
+		return err
+	case err != nil:
+		rep.listNotes = append(rep.listNotes, listNote(file, "not read, so kept as it is: ", Reason(err)))
+		return nil
+	case !full:
+		rep.listNotes = append(rep.listNotes, listNote(file, "not written: "+OnlyOnReason, ""))
+		return nil
+	}
+	list.Sets = l.have[tool].Sets
+	data, err := contract.EncodeUpstream(list)
+	if err != nil {
+		return fmt.Errorf("write %s: %w", file, err)
+	}
+	made := PresetFile{Tool: tool, Path: file, Data: data, from: l.sums[tool]}
+	if old, ok := l.have[tool]; !ok || apply.DigestBytes(data) != l.sums[tool] {
+		if l.held == nil {
+			if l.held, err = standingOf(ctx, l.p, l.book); err != nil {
+				return err
+			}
+		}
+		if !ok {
+			rep.listNotes = append(rep.listNotes, listNote(file, startLine(l.book, l.held, list), ""))
+		} else if made.kept, err = rep.moveList(moveOf(l.book, l.held, file, old, list), old, list, l.dir); err != nil {
+			return err
+		}
+	}
+	rep.lists = append(rep.lists, made)
 	return nil
 }
 
@@ -100,14 +150,10 @@ func listNote(file, what, why string) project.Said {
 
 // startLine says of a list about to be started how many of its entries no rule
 // covers, which is how many findings check will have for it.
-func startLine(ctx context.Context, p port.Ports, book model.Book, list model.Upstream) (string, error) {
-	held, err := ViewStanding(ctx, p, nil, book, model.Grid{}, model.Chain{})
-	if err != nil {
-		return "", fmt.Errorf("derive what is held: %w", err)
-	}
+func startLine(book model.Book, held []model.Held, list model.Upstream) string {
 	c := link.Coverage(book, held, map[string]model.Upstream{list.Tool: list})
 	return fmt.Sprintf("starts a list of %s, of which no rule covers %d; check reports each of those",
-		model.Plural(len(list.Observed), "entry"), len(c.Unmapped)), nil
+		model.Plural(len(list.Observed), "entry"), len(c.Unmapped))
 }
 
 // upstreamList is the list of tool as its plugin reads it with no config, at
@@ -157,6 +203,9 @@ func (a AuditPlugins) upstreamList(ctx context.Context, book model.Book, tool st
 func (r PresetReport) planLists(p port.Ports, root model.Root, mask func(string) string, again string, m *presetPlanned) error {
 	var lines []project.Said
 	for _, f := range r.lists {
+		if f.kept {
+			continue
+		}
 		have, err := p.Tree.Read(root, f.Path)
 		in := model.Input{Path: f.Path}
 		switch {
