@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import { chromium, webkit, type BrowserType, type Page } from "playwright";
 import { engines as named, type Engine } from "../../../test/engines.ts";
-import { startBrowser } from "../../../test/start-browser.ts";
+import { startBrowser, startLimit } from "../../../test/start-browser.ts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { closeBrowser, closeLimit } from "./close-browser.ts";
 import { buildPage } from "./page-checks.ts";
@@ -102,7 +102,7 @@ describe.each(runs)("the page from a file in %s, %s", (name, scheme) => {
       await watched.watch(page);
       return page;
     };
-  });
+  }, startLimit);
   afterAll(() => close(), closeLimit);
 
   test("the page is in the scheme asked for", async () => {

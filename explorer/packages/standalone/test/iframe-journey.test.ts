@@ -19,7 +19,7 @@ import {
 } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { engines, type Engine } from "../../../test/engines.ts";
-import { startBrowser } from "../../../test/start-browser.ts";
+import { startBrowser, startLimit } from "../../../test/start-browser.ts";
 import { closeBrowser, closeLimit } from "./close-browser.ts";
 import { buildPage } from "./page-checks.ts";
 import { guard, outsideRuns } from "./outside-guard.ts";
@@ -157,7 +157,7 @@ describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
       await watched.watch(page);
       return page;
     };
-  });
+  }, startLimit);
   afterAll(() => close(), closeLimit);
 
   async function open(route: string): Promise<Opened> {

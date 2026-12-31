@@ -35,6 +35,10 @@ export function headlessShell(full: string): string {
   throw new Error(`no headless shell in ${shell}`);
 }
 
+// The limit for a hook that starts a browser: pass it to the hook. The copy is
+// about 205 MB, and a hook's own default limit is 10 s.
+export const startLimit = 60_000;
+
 export async function startBrowser(type: BrowserType): Promise<Browser> {
   if (type.name() !== chromium.name()) return type.launch();
   const executable = headlessShell(type.executablePath());

@@ -17,7 +17,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { build } from "vite";
 import * as z from "zod";
 import { engines, type Engine } from "../../../test/engines.ts";
-import { startBrowser } from "../../../test/start-browser.ts";
+import { startBrowser, startLimit } from "../../../test/start-browser.ts";
 import { addresses, type View } from "../../core/test/addresses.ts";
 import { rowsOf } from "../../core/test/rows.ts";
 import { closeBrowser, closeLimit } from "./close-browser.ts";
@@ -421,7 +421,7 @@ describe.each(named)("the built outputs in %s", (_name, type) => {
     const browser = await startBrowser(type);
     close = () => closeBrowser(browser, import.meta.filename);
     launch = () => browser.newPage();
-  });
+  }, startLimit);
   afterAll(() => close(), closeLimit);
 
   describe.each(packagings)("$name", (packaging) => {
