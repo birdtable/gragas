@@ -1,0 +1,32 @@
+# A trial on the branch trial/entries-direct, which is never merged: entries calls of the released golangci-lint module,
+# through the host's own run, at the sizes an entries request may have. No secret, read access only, and a
+# GitHub-hosted runner alone.
+name: entries-direct
+on:
+  push:
+    branches: [trial/entries-direct]
+permissions:
+  contents: read
+env:
+  # rulebook v7.0.0, and its golangci-lint module
+  RELEASE_COMMIT: 7ef6572869a4efecca65cdcc37a27b531dc25a89
+  MODULE: plugins/golangci-lint/7.0.3
+jobs:
+  entries-direct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: measure
+        run: bash .github/ci/trial/entries-direct.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: entries-direct
+          path: |
+            .entries-bound/rows.jsonl
+            .entries-bound/measure.txt
+          include-hidden-files: true
+          retention-days: 5
