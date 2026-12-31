@@ -1296,3 +1296,5 @@ changes:
     reason: "model.LockRecord gains WaitRows, the rows of the rules that wait, none without a lock. Internal."
   - step: "4c9a7bebb96ce904e065e21ed76bd8f2c04256166f5636a2c216bc28be9bf2d8"
     reason: "A change line's open question joined with what has landed since: model.LockAsked and the lock's and the lines' members that hold the rulebook's value a line replaced. Internal."
+  - step: "07cef934f02c7b2fc98798b1897b710fa58cc66ebd0261aba68a75ca087d20dd"
+    reason: "model.ValueKeep and model.ValueFollow, the answers to the question about a value, and LockRecord.AskedRows, the open questions, none without a lock. Internal."
