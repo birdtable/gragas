@@ -1,0 +1,42 @@
+$ gragas raise std.errors.1 --apply
+--- before
+1b16be93a52e77e60f177cc94104aa7c61151d3a654e35a335e6be39a5fada86 .git
+4e9a1b8f86bb7ae5e0d800e30f839fb9a88f036acc9969e9fcdebd20081b7e90 .gragas/.gitattributes
+5f1041bbdbda264fa1047b51fc0d516d8cfe730f336825f438d86155cac9b782 .gragas/.gitignore
+03c9d3f96100d155f1b52d4ac26df1620325284ef0b46c744e2dfcf6af3470f9 .gragas/baseline.jsonl
+---------------------------------------------------------------- .gragas/history.jsonl
+---------------------------------------------------------------- .gragas/lock.json
+c1a9bd99abed19c7b09f6e7bb2da588a3a5f82c40417e6b7cddec751b040a551 .gragas/pin.json
+47d87a18d7af0a3a3f0a11a9fa0722e052472077a6022e4084c63946c1553e5a .gragas/presets/golangci-lint/standin.conf
+43b36077c5d79604c362e0bc48af56ead992e9948e1d04eaad331098918d1192 .gragas/state.json
+---------------------------------------------------------------- author/golangci-lint/1.0.0/plugin.json
+---------------------------------------------------------------- author/golangci-lint/1.0.0/plugin.wasm
+---------------------------------------------------------------- plugins/golangci-lint/1.0.0/plugin.json
+---------------------------------------------------------------- plugins/golangci-lint/1.0.0/plugin.wasm
+---------------------------------------------------------------- plugins/lock.json
+--- after
+1b16be93a52e77e60f177cc94104aa7c61151d3a654e35a335e6be39a5fada86 .git
+4e9a1b8f86bb7ae5e0d800e30f839fb9a88f036acc9969e9fcdebd20081b7e90 .gragas/.gitattributes
+5f1041bbdbda264fa1047b51fc0d516d8cfe730f336825f438d86155cac9b782 .gragas/.gitignore
+03c9d3f96100d155f1b52d4ac26df1620325284ef0b46c744e2dfcf6af3470f9 .gragas/baseline.jsonl
+---------------------------------------------------------------- .gragas/history.jsonl
+---------------------------------------------------------------- .gragas/lock.json
+c1a9bd99abed19c7b09f6e7bb2da588a3a5f82c40417e6b7cddec751b040a551 .gragas/pin.json
+bfa71c389f5a3543e60d68fa7be42cf944cfe7553fdc4fb8b7ea4f3d6c1a6f66 .gragas/presets/golangci-lint/standin.conf
+43b36077c5d79604c362e0bc48af56ead992e9948e1d04eaad331098918d1192 .gragas/state.json
+---------------------------------------------------------------- author/golangci-lint/1.0.0/plugin.json
+---------------------------------------------------------------- author/golangci-lint/1.0.0/plugin.wasm
+---------------------------------------------------------------- plugins/golangci-lint/1.0.0/plugin.json
+---------------------------------------------------------------- plugins/golangci-lint/1.0.0/plugin.wasm
+---------------------------------------------------------------- plugins/lock.json
+--- boundaries
+before-intent
+after-intent
+after-intent
+between-files
+between-files
+between-files
+between-files
+after-record
+after-record
+after-record

@@ -99,7 +99,7 @@ func TestAReportsFindingsAreRecordedAndOnlyAFlagLetsMoreIn(t *testing.T) {
 	shown := func(name string, findings, flags []string, code int, says ...string) {
 		t.Helper()
 		args, r := p.baseline(t, findings, flags, code, says...)
-		goldenShown(t, name, releaseShown(args, r, p.dir))
+		goldenShown(t, name, runMasked(releaseShown(args, r, p.dir)))
 	}
 
 	const (

@@ -1,0 +1,22 @@
+$ gragas baseline report.txt --tool golangci-lint
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+the other findings: 3 findings of 1 rule in 2 files
+  base.errors.1  internal/a.go  2
+  base.errors.1  internal/b.go  1
+
+the record
+  the report of golangci-lint holds 3 findings of 1 rule in 2 files
+
+not counted, no rule states them
+  unstated
+
+what is written where
+  replace .gragas/baseline.jsonl
+This was a dry run and nothing was changed. Add --apply to make these changes.
+
+  declined   nothing was changed
+    gragas baseline <repo>/report.txt --tool golangci-lint --apply
+--- stderr

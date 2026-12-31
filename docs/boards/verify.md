@@ -33,11 +33,19 @@ verify
 
 Tools
   tool           version  run
-  golangci-lint           not ready: golangci-lint >=2.1.0 is not found; tried <places>, so the step is not ready; install golangci-lint at a version inside >=2.1.0, or name it under tool-paths in the settings file or in the tools file
+  golangci-lint           not ready: golangci-lint >=2.1.0 is not found,
+                          tried <places>, so the step is not ready. Install
+                          golangci-lint at a version inside >=2.1.0, or name it
+                          under tool-paths in the settings file or in the tools
+                          file
 
 Rules
   rule         answer       why
-  go.errors.1  not checked  golangci-lint is not ready: golangci-lint >=2.1.0 is not found; tried <places>, so the step is not ready; install golangci-lint at a version inside >=2.1.0, or name it under tool-paths in the settings file or in the tools file
+  go.errors.1  not checked  golangci-lint is not ready: golangci-lint >=2.1.0
+                            is not found, tried <places>, so the step is not
+                            ready. Install golangci-lint at a version inside
+                            >=2.1.0, or name it under tool-paths in the settings
+                            file or in the tools file
 
   not ready   of 1 rule: 0 hold, 0 do not, 1 not checked
     gragas tools
@@ -49,7 +57,8 @@ Answered by: nothing.
 ```text
 verify
 
-  refused   verify tests a project's tool settings, and this folder holds a rulebook, whose examples prove tests
+  refused   verify tests a project's tool settings, and this folder holds a
+            rulebook, whose examples prove tests
     gragas prove
 ```
 
