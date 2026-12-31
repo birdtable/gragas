@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
 
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
@@ -147,19 +148,8 @@ func TestAForgetOfNoRunRemovesWhatAStoppedOneLeft(t *testing.T) {
 	})
 	t.Run("what cannot be removed is an error", func(t *testing.T) {
 		t.Parallel()
-		if !testenv.KeepsModes(t) {
-			return
-		}
 		j, root, copies := seed(t)
-		stuck := filepath.Join(copies, "stopped")
-		if err := os.Chmod(stuck, 0o500); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if err := os.Chmod(stuck, 0o700); err != nil {
-				t.Error(err)
-			}
-		})
+		trusttest.DenyWrite(t, filepath.Join(copies, "stopped"))
 		if err := j.Forget(root, ""); !errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("Forget of no run = %v, want the folder it could not remove and no word of a missing run", err)
 		}

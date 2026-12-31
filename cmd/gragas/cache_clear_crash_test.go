@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/gragas/internal/config"
@@ -155,9 +156,6 @@ func TestACrashOfACacheClearLeavesTheRestToTheNext(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			if c.inside && !testenv.KeepsModes(t) {
-				return
-			}
 			// seed is a journal of the two runs, and lets, which gives the
 			// folder that stops a removal its mode back.
 			seed := func() (base string, p port.Ports, root model.Root, lets func()) {
@@ -175,16 +173,7 @@ func TestACrashOfACacheClearLeavesTheRestToTheNext(t *testing.T) {
 				if err := os.MkdirAll(filepath.Join(stuck, "in"), 0o700); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.Chmod(stuck, 0o500); err != nil {
-					t.Fatal(err)
-				}
-				lets = func() {
-					if err := os.Chmod(stuck, 0o700); err != nil && !errors.Is(err, fs.ErrNotExist) {
-						t.Error(err)
-					}
-				}
-				t.Cleanup(lets)
-				return base, p, root, lets
+				return base, p, root, trusttest.DenyWrite(t, stuck)
 			}
 
 			failed, _, _, _ := seed()

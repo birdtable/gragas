@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -255,18 +256,8 @@ func TestAFreshHomeIsJudgedWithNothingWrittenInIt(t *testing.T) {
 	})
 	t.Run("a read-only home", func(t *testing.T) {
 		t.Parallel()
-		if !testenv.KeepsModes(t) {
-			return
-		}
 		home := testenv.TempDir(t)
-		if err := os.Chmod(home, 0o500); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if err := os.Chmod(home, 0o700); err != nil {
-				t.Error(err)
-			}
-		})
+		trusttest.DenyWrite(t, home)
 		judged(t, home)
 		if got := projectEntries(t, home); got != 0 {
 			t.Errorf("the home holds %d entries after the judgement, want 0", got)
