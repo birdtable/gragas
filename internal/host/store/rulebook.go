@@ -26,12 +26,18 @@ import (
 // the most bytes it holds as go-sql counts them, the longest a query runs with
 // its rows read, and DuckDB's memory and threads. A rulebook's questions are small, so a query past one is refused,
 // never cut short.
+//
+// maxOpenTime is the longest the opening of the store's file may take. The
+// person did not ask for it and can't make it smaller, so its time is there
+// only to end a hang. The driver opens the file in a call that looks at no
+// context, so an opening held there ends only when the driver does.
 const (
-	maxRows    = 100_000
-	maxBytes   = 64 << 20
-	maxTime    = 10 * time.Second
-	maxMemory  = 512 << 20
-	maxThreads = 2
+	maxRows     = 100_000
+	maxBytes    = 64 << 20
+	maxTime     = 10 * time.Second
+	maxOpenTime = 60 * time.Second
+	maxMemory   = 512 << 20
+	maxThreads  = 2
 )
 
 // writeSettings open the handle that writes with no access to the files of the
@@ -56,10 +62,10 @@ func New(files map[string]string, mounts []string, fill ...string) port.Store {
 	return newStore(files, mounts, limits(), fill...)
 }
 
-// limits are the limits of each query a rulebook answers, the speed copy's
-// as well as a fresh load's.
+// limits are the limits of each query a rulebook answers and of the opening of
+// its file, the speed copy's as well as a fresh load's.
 func limits() query.Limits {
-	return query.Limits{Rows: maxRows, Bytes: maxBytes, Timeout: maxTime, Memory: maxMemory, Threads: maxThreads}
+	return query.Limits{Rows: maxRows, Bytes: maxBytes, Timeout: maxTime, OpenTimeout: maxOpenTime, Memory: maxMemory, Threads: maxThreads}
 }
 
 // newStore is the adapter with the limits l, so a test can pass each limit
@@ -132,9 +138,32 @@ func (a adapter) fresh(ctx context.Context, tables []ddl.Table, checks []port.Ta
 	}
 	run, err := query.Open(ctx, file, a.limits)
 	if err != nil {
-		return nil, fmt.Errorf("store: load: %w", err)
+		return nil, fmt.Errorf("store: load: %w", opening(ctx, err, a.limits.OpenTimeout))
 	}
 	return &rulebook{run: run, limit: a.limits.Timeout, dir: dir, remove: remove}, nil
+}
+
+// tooLate is the opening of the store's file that outlived its time, in
+// gragas's words. It matches context.DeadlineExceeded, by its cause.
+type tooLate struct {
+	limit time.Duration
+	cause error
+}
+
+func (e *tooLate) Error() string {
+	return fmt.Sprintf("gragas could not open its store in the time that may take (%s); the machine may be very busy, so run the command again", e.limit)
+}
+
+func (e *tooLate) Unwrap() error { return e.cause }
+
+// opening is err, which the opening of the store's file under ctx answered
+// with limit as its time. An opening that ctx, its caller's, ended is as it
+// was: the time was not the store's.
+func opening(ctx context.Context, err error, limit time.Duration) error {
+	if ctx.Err() == nil && limit > 0 && errors.Is(err, context.DeadlineExceeded) {
+		return &tooLate{limit: limit, cause: err}
+	}
+	return err
 }
 
 // write is the one handle that writes: it makes the tables, loads the files,

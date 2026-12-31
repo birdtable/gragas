@@ -738,7 +738,7 @@ func TestALinkAtTheVersionsFolderIsNoCopy(t *testing.T) {
 }
 
 // TestTheCopyingStoreHasNewsLimitsButForATimeItIsGiven: a store with a speed
-// copy loads with New's limits, and a QueryTime replaces the time alone.
+// copy loads with New's limits, and a QueryTime replaces the two times alone.
 // Planted failure: QueryTime is not read.
 func TestTheCopyingStoreHasNewsLimitsButForATimeItIsGiven(t *testing.T) {
 	t.Parallel()
@@ -746,8 +746,98 @@ func TestTheCopyingStoreHasNewsLimitsButForATimeItIsGiven(t *testing.T) {
 	if got := WithCache(nil, &Cache{}).(adapter).limits; got != want {
 		t.Errorf("with no time of its own = %+v, want %+v", got, want)
 	}
-	want.Timeout = 2 * time.Minute
+	want.Timeout, want.OpenTimeout = 2*time.Minute, 2*time.Minute
 	if got := WithCache(nil, &Cache{QueryTime: want.Timeout}).(adapter).limits; got != want {
 		t.Errorf("with a time of its own = %+v, want %+v", got, want)
+	}
+}
+
+// openedLate fails the test when err is not the refusal of a store whose
+// opening outlived a time of one nanosecond, in gragas's words.
+func openedLate(t *testing.T, err error) {
+	t.Helper()
+	const words = "gragas could not open its store in the time that may take (1ns); the machine may be very busy, so run the command again"
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.HasSuffix(err.Error(), words) || strings.Contains(err.Error(), "query") {
+		t.Errorf("a load of a store that opens too late = %v; want context.DeadlineExceeded, ending %q and naming no query", err, words)
+	}
+}
+
+// lateStore is a store whose opening has a time of one nanosecond, through c's
+// speed copy when c is not nil.
+func lateStore(c *Cache) port.Store {
+	l := limits()
+	l.OpenTimeout = time.Nanosecond
+	return adapter{files: fileOf(), limits: l, cache: c}
+}
+
+// TestAStoreNotOpenedInItsTimeSaysSoInGragasWords: a load from the files whose
+// opening outlives its time says what took too long and what to do.
+// Planted failure: the opening's error is answered as go-sql gives it.
+func TestAStoreNotOpenedInItsTimeSaysSoInGragasWords(t *testing.T) {
+	t.Parallel()
+	_, err := lateStore(nil).Load(t.Context(), testTables(), nil, nil, threeRows("p2"))
+	openedLate(t, err)
+}
+
+// TestACopyNotOpenedInItsTimeIsNotBuiltAgain: a copy whose opening outlives its
+// time is not at fault, so the load answers the error at once: nothing is
+// reported and nothing is built.
+// Planted failure: the copy is passed over and built again.
+func TestACopyNotOpenedInItsTimeIsNotBuiltAgain(t *testing.T) {
+	t.Parallel()
+	var builds atomic.Int32
+	c := cacheOf(t, 1, &builds)
+	loadWith(t, c, "p2")
+	var said []string
+	c.Report = func(msg string) { said = append(said, msg) }
+	_, err := lateStore(c).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, threeRows("p2"))
+	openedLate(t, err)
+	if n := builds.Load(); n != 1 || len(said) != 0 {
+		t.Errorf("%d copies were built and the reports are %q; want the 1 of before and none", n, said)
+	}
+}
+
+// builtMeanwhile is a lock at which another process has put its copy in place
+// by the time the wait ends.
+type builtMeanwhile struct {
+	lock
+	build func()
+}
+
+func (l *builtMeanwhile) Wait(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error) {
+	l.build()
+	return l.lock.Wait(ctx, root, which)
+}
+
+// TestAnotherProcesssCopyNotOpenedInItsTimeIsNotLoadedAgain: the copy another
+// process put in place during the wait for the lock is not at fault either, when
+// its opening outlives its time.
+// Planted failure: the files are loaded in the copy's place.
+func TestAnotherProcesssCopyNotOpenedInItsTimeIsNotLoadedAgain(t *testing.T) {
+	t.Parallel()
+	var builds atomic.Int32
+	c := cacheOf(t, 1, &builds)
+	other := *c
+	var said []string
+	c.Report = func(msg string) { said = append(said, msg) }
+	c.Lock = &builtMeanwhile{build: func() { loadWith(t, &other, "p2") }}
+	_, err := lateStore(c).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, threeRows("p2"))
+	openedLate(t, err)
+	if n := builds.Load(); n != 1 || len(said) != 0 {
+		t.Errorf("%d copies were built and the reports are %q; want the other's 1 and none", n, said)
+	}
+}
+
+// TestTheCallersEndOfAnOpeningKeepsItsOwnWords: an opening the caller ended is
+// the caller's, and says nothing of the time the store may take.
+// Planted failure: every deadline is worded as the opening's.
+func TestTheCallersEndOfAnOpeningKeepsItsOwnWords(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithDeadline(t.Context(), time.Unix(0, 0))
+	defer cancel()
+	err := opening(ctx, context.DeadlineExceeded, time.Minute)
+	var late *tooLate
+	if errors.As(err, &late) || !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("an opening the caller ended = %v, want the error as it was", err)
 	}
 }

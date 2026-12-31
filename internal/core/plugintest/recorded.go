@@ -1,8 +1,10 @@
 package plugintest
 
 import (
+	"context"
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -14,13 +16,15 @@ import (
 type recording struct {
 	have  []plugin.Result
 	reads bool
-	over  map[string]string
+	// bare is that the case holds an empty have.
+	bare bool
+	over map[string]string
 	// built is the files of the package the recording was chosen for.
 	built []plugin.BuiltFile
 }
 
-// recordedRuns is the recording of every entries case of a tool version that
-// holds a have: it stands in for the tool's run, which a plugin whose entries
+// recordedRuns is the recording of every entries case of a tool version. One
+// that holds a have stands in for the tool's run, which a plugin whose entries
 // come from the tool's own output reads. Only the results of running the tool
 // are kept: a read result is the recording's read of other files, which a
 // plugin that reads files would read in place of the preset's, so a recording
@@ -28,15 +32,16 @@ type recording struct {
 // a read result: the plugin reads files, so the read-back hands it the preset's
 // files as a read; a plugin whose recording holds none reads no files, and is
 // given the preset in its config alone, once, as a check would, so the preset is
-// not counted twice against the entries cap.
+// not counted twice against the entries cap. One whose have is empty stands only
+// where the plugin asks no step over its files, as recordedFor finds.
 func recordedRuns(b Bundle, version string) []recording {
 	var out []recording
 	for _, c := range read(b, plugin.OpEntries) {
 		req, ok := c.req.(*plugin.EntriesRequest)
-		if !ok || req.ToolVersion != version || len(req.Have) == 0 {
+		if !ok || req.ToolVersion != version {
 			continue
 		}
-		rec := recording{over: map[string]string{}}
+		rec := recording{over: map[string]string{}, bare: len(req.Have) == 0}
 		for _, f := range req.Config {
 			if f.Data != nil {
 				rec.over[f.Path] = textOf(*f.Data)
@@ -73,20 +78,19 @@ func textOf(b plugin.Bytes) string {
 // recordedFor is the recording a package with the built files is read back
 // with. What a run printed says what the files it was made over ask, so a run
 // stands for a package only where those files are the package's, path and
-// bytes. Where no recording of the version holds a run, there is no print to
-// hand over, and the first one says how the files are read.
-func recordedFor(runs []recording, built []plugin.BuiltFile) (recording, bool) {
+// bytes. A case with an empty have over those files stands for it too, where
+// the package has a built file and the plugin's plan for a config asks no step
+// over them for any of the targets: there is no run to record. Where no recording of the version holds
+// a run, there is no print to hand over, and the first one with a have says
+// how the files are read.
+func recordedFor(ctx context.Context, p Caller, version string, targets []plugin.Target, runs []recording, built []plugin.BuiltFile) (recording, bool) {
 	files := map[string]string{}
 	for _, f := range built {
 		files[f.Path] = f.Text
 	}
-	printed := false
+	printed := slices.ContainsFunc(runs, func(rec recording) bool { return len(rec.have) > 0 })
 	for _, rec := range runs {
-		if len(rec.have) == 0 {
-			continue
-		}
-		printed = true
-		if maps.Equal(rec.over, files) {
+		if (len(rec.have) > 0 || rec.bare) && maps.Equal(rec.over, files) && (!rec.bare || asksNoStep(ctx, p, version, targets, built)) {
 			rec.built = built
 			return rec, true
 		}
@@ -94,9 +98,41 @@ func recordedFor(runs []recording, built []plugin.BuiltFile) (recording, bool) {
 	if printed {
 		return recording{}, false
 	}
-	first := runs[0]
+	first := runs[slices.IndexFunc(runs, hasHave)]
 	first.built = built
 	return first, true
+}
+
+// hasHave is whether the case of rec holds a have; without one in any case of
+// a tool version there is nothing to read back with.
+func hasHave(rec recording) bool { return !rec.bare }
+
+// asksNoStep is whether the plugin's plan for a config of the built files asks
+// no step for any of the targets. A plan that fails says nothing, and neither
+// does one over no file, which reads the tool's defaults, or for no target.
+func asksNoStep(ctx context.Context, p Caller, version string, targets []plugin.Target, built []plugin.BuiltFile) bool {
+	if len(built) == 0 || len(targets) == 0 {
+		return false
+	}
+	for _, t := range targets {
+		plan, err := p.Plan(ctx, plugin.PlanRequest{ToolVersion: version, Config: configOf(built), Have: []plugin.Result{}, For: plugin.ForConfig, Target: t})
+		if err != nil || len(plan.Steps) > 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// targetsOf is the targets the entries of the packages are for.
+func targetsOf(pkgs ...plugin.BuildPackage) []plugin.Target {
+	var out []plugin.Target
+	for _, pkg := range pkgs {
+		for _, e := range pkg.Entries {
+			out = append(out, e.Target)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // builtFor is the files a build golden builds for a package's folder.

@@ -90,9 +90,10 @@ func memoryLimit(t *testing.T, rb port.Rulebook, when string) {
 }
 
 // boundary: maxTime
+// boundary: maxOpenTime
 func TestNewLoadsEveryCapAtItsValue(t *testing.T) {
 	t.Parallel()
-	want := query.Limits{Rows: 100_000, Bytes: 64 << 20, Timeout: 10 * time.Second, Memory: 512 << 20, Threads: 2}
+	want := query.Limits{Rows: 100_000, Bytes: 64 << 20, Timeout: 10 * time.Second, OpenTimeout: 60 * time.Second, Memory: 512 << 20, Threads: 2}
 	if got := New(nil, nil).(adapter).limits; got != want {
 		t.Fatalf("the limits New loads with = %+v, want %+v", got, want)
 	}

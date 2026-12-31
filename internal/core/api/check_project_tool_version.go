@@ -47,16 +47,22 @@ type versionLook struct {
 // of are one row, and so are those whose plugin names no path and whose version
 // the run did not read in another way. Those rows name no tool of their own, so
 // none of them ends a run.
+//
+// A tool whose version the run read in another way is left out of the row of
+// what was not found where nothing was found in all of its folders. Where it
+// was found in some, the row stays with its count: look.found names a tool and
+// no folder, so it cannot vouch for each one.
 func versionChecks(tree port.Tree, root model.Root, look versionLook, out model.ProjectCheck) (_ model.ProjectCheck, outside []string) {
 	installed := plugins.NewToolLocator(tree, root)
 	var unnamed, absent []string
 	for _, tool := range slices.Sorted(maps.Keys(look.opened)) {
 		folders := look.foldersOf(tool)
+		read := slices.ContainsFunc(look.found, func(t model.StateTool) bool { return t.Name == tool })
 		switch {
 		case len(folders) == 0:
 			continue
 		case len(look.opened[tool].InstalledAt) == 0:
-			if !slices.ContainsFunc(look.found, func(t model.StateTool) bool { return t.Name == tool }) {
+			if !read {
 				unnamed = append(unnamed, tool)
 			}
 			continue
@@ -66,7 +72,7 @@ func versionChecks(tree port.Tree, root model.Root, look versionLook, out model.
 		if out, none, bad = look.heldIn(installed, tool, folders, out); bad {
 			outside = append(outside, tool)
 		}
-		if none > 0 {
+		if none > 0 && (none < len(folders) || !read) {
 			absent = append(absent, absentFrom(tool, none, len(folders)))
 		}
 	}

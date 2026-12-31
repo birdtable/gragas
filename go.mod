@@ -11,7 +11,7 @@ require (
 	github.com/birdtable/go-run v0.12.2
 	github.com/birdtable/go-shell v0.8.2
 	github.com/birdtable/go-socket v0.11.0
-	github.com/birdtable/go-sql v0.7.1
+	github.com/birdtable/go-sql v0.8.0
 	github.com/birdtable/go-testkit v0.21.0
 	github.com/birdtable/go-testkit/contain v0.1.5
 	github.com/birdtable/hatch v0.35.0

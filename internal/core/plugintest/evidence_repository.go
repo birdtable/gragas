@@ -23,7 +23,7 @@ type spill struct{ folder, key string }
 // recording of runs stands for the files at the root. It returns why C23 cannot
 // run, or "". A file built in a folder is wrong with no recording too.
 func (t *tally) repository(ctx context.Context, name string, req *plugin.BuildRequest, r plugin.BuildResponse, runs []recording) string {
-	rec, ok := recordedFor(runs, builtFor(r, ""))
+	rec, ok := recordedFor(ctx, t.plugin, req.ToolVersion, targetsOf(req.Packages...), runs, builtFor(r, ""))
 	if !ok {
 		t.what = append(t.what, inFolders(name, r)...)
 		for _, pkg := range req.Packages {
