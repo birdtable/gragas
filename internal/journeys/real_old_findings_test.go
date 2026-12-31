@@ -27,15 +27,9 @@ func TestRealPluginsGolangciLintOldFindingsAreRecorded(t *testing.T) {
 	env := ruleEnv(t)
 	shortFolders(t, env)
 	// the small book of the folder projects: its one golangci-lint rule is
-	// go.errors.1, errcheck, and each plugin it names has to build its preset
+	// go.errors.1, errcheck
 	source := builtSourceOf(t, env, placedBook())
-	for _, name := range []string{"ast-grep", "golangci-lint", "markdownlint-cli2", "tsc"} {
-		realApproved(t, source, plugins, name)
-	}
-	// the release carries the file the plugin builds, which init places
-	ends(t, "preset in the book", run(t, source.book, env, "preset", "--apply"), 0, "done")
-	commitAll(t, source.book, env)
-	built := source.release(t, "")
+	built := placedRelease(t, source, plugins)
 
 	dir := newFolder(t)
 	// the unchecked errors that errcheck reports, one a function
