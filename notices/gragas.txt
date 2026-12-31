@@ -1811,7 +1811,7 @@ library takes either driver, and each keeps its own licence.
 write and ddl were first written as part of skein.
 
 ========================================================================
-github.com/birdtable/hatch v0.35.0
+github.com/birdtable/hatch v0.37.0
 Licence: Apache-2.0
 ------------------------------------------------------------------------
 
