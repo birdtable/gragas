@@ -306,26 +306,73 @@ func landingProblems(landing, goldens, pushGoldens, flags string) []string {
 			}
 		}
 	}
-	var run []string
-	for line := range strings.SplitSeq(goldens, "\n") {
-		if strings.Contains(line, "go test") || strings.Contains(line, "hatch") || strings.Contains(line, "gotestsum") {
-			run = append(run, strings.TrimSpace(line))
-		}
-	}
-	const head = hatchTestsRun + "-count=1 "
-	switch {
-	case len(run) != 1:
-		out = append(out, fmt.Sprintf("landing-goldens has %d test runs, want 1", len(run)))
-	case !strings.HasPrefix(run[0], head) || strings.Count(run[0], "-count=") != 1:
-		out = append(out, fmt.Sprintf("landing-goldens runs %q: it must start %s and name no other count, or the test cache replays the goldens green", run[0], head))
-	case !strings.Contains(run[0], "-run '{{.GOLDEN_RUN}}'") || !strings.HasSuffix(run[0], " ./internal/journeys"):
-		out = append(out, fmt.Sprintf("landing-goldens runs %q: it must run the goldens list of ./internal/journeys and nothing after it, so hatch tests's red is the member's", run[0]))
-	}
+	out = append(out, goldenHalvesProblems("landing-goldens", goldens, "-count=1 ")...)
+	out = append(out, goldenHalvesProblems("journeys-goldens", pushGoldens, "")...)
 	// A rename of the goldens tests leaves -run matching nothing: go test prints
 	// "no tests to run" and exits 0. hatch tests
 	// holds that red when its flags name none-ran.
 	for _, p := range hatchFlagsProblems(flags) {
 		out = append(out, "landing-goldens: "+p)
+	}
+	return out
+}
+
+// goldenHalvesProblems holds a goldens member to its two runs, one after the other, of the goldens list: each
+// through hatch tests with count, the first skipping the late half and the second the early one, and nothing after
+// the package, so a red of either run is the member's.
+func goldenHalvesProblems(name, text, count string) []string {
+	var run []string
+	for line := range strings.SplitSeq(text, "\n") {
+		if strings.Contains(line, "go test") || strings.Contains(line, "hatch") || strings.Contains(line, "gotestsum") {
+			run = append(run, strings.TrimSpace(line))
+		}
+	}
+	if len(run) != 2 {
+		return []string{fmt.Sprintf("%s has %d test runs, want 2", name, len(run))}
+	}
+	var out []string
+	for i, skip := range []string{"GOLDEN_LATE", "GOLDEN_EARLY"} {
+		want := hatchTestsRun + count + "-timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' -skip '{{." + skip + "}}' ./internal/journeys"
+		if run[i] != want {
+			out = append(out, fmt.Sprintf("%s runs %q, want %q", name, run[i], want))
+		}
+	}
+	return out
+}
+
+// TestEveryGoldenTestRunsInOneHalfOfTheGoldens holds GOLDEN_EARLY and GOLDEN_LATE to the goldens list: each
+// name of it is skipped by one of the two, so it runs in the other half alone. A name both match would run in
+// neither.
+func TestEveryGoldenTestRunsInOneHalfOfTheGoldens(t *testing.T) {
+	t.Parallel()
+	taskfile := read(t, "Taskfile.yml")
+	list := read(t, "internal/journeys/goldens.txt")
+	early, late := varLine(taskfile, "GOLDEN_EARLY"), varLine(taskfile, "GOLDEN_LATE")
+	for _, p := range goldenHalfProblems(list, early, late) {
+		t.Error(p)
+	}
+	for name, planted := range map[string][2]string{
+		"a letter in neither half": {early, "^Test[^B-P]"},
+		"a letter in both halves":  {early, "^Test[^A-O]"},
+	} {
+		if len(goldenHalfProblems(list, planted[0], planted[1])) == 0 {
+			t.Errorf("%s: planted, and the check found nothing", name)
+		}
+	}
+}
+
+// goldenHalfProblems names each test of the goldens list that early and late do not split: matched by both,
+// which skips it in both runs, or by neither, which runs it twice.
+func goldenHalfProblems(list, early, late string) []string {
+	e, l := regexp.MustCompile(early), regexp.MustCompile(late)
+	var out []string
+	for line := range strings.SplitSeq(list, "\n") {
+		if !strings.HasPrefix(line, "Test") {
+			continue
+		}
+		if e.MatchString(line) == l.MatchString(line) {
+			out = append(out, fmt.Sprintf("%s: GOLDEN_EARLY and GOLDEN_LATE both match it or neither does, so it is in no half or in both", line))
+		}
 	}
 	return out
 }

@@ -219,6 +219,11 @@ vars:
       alt=""
       while read -r a || [ -n "$a" ]; do case $a in Test*) alt="$alt|$a" ;; esac; done < internal/journeys/goldens.txt
       echo "^(${alt#|})\$"
+  # The goldens run in two halves, one after the other, each under its own TEST_TIMEOUT: the first skips the names
+  # GOLDEN_LATE matches, the second those GOLDEN_EARLY matches. A test holds each name of the list to one half alone.
+  # Split by the first letter after Test, since the names that start TestA are far less than half of the run.
+  GOLDEN_EARLY: ^Test[A-P]
+  GOLDEN_LATE: ^Test[^A-P]
   # The list tests (a gate list not updated): the tests that hold a list of the gate to the sources it
   # names, run by the member gate-lists, so a new command with no line in smoke.txt, a golden test not in goldens.txt,
   # a serial package that no longer is one, or a class of gate/left.yaml whose catch is gone is red in gate-lists, which CI runs.
@@ -1654,7 +1659,8 @@ tasks:
     cmds:
       - cmd: |
           {{.STABLE_TMP}}
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' ./internal/journeys
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' -skip '{{.GOLDEN_LATE}}' ./internal/journeys
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' -skip '{{.GOLDEN_EARLY}}' ./internal/journeys
         timeout: 30m
 
   landing-goldens:
@@ -1666,7 +1672,8 @@ tasks:
         timeout: 1m
       - cmd: |
           {{.STABLE_TMP}}
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -count=1 -timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' ./internal/journeys
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -count=1 -timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' -skip '{{.GOLDEN_LATE}}' ./internal/journeys
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -count=1 -timeout {{.TEST_TIMEOUT}} -run '{{.GOLDEN_RUN}}' -skip '{{.GOLDEN_EARLY}}' ./internal/journeys
         timeout: 30m
 
   # The contract's dist, placed once for the explorer's three members. They run side by side in
