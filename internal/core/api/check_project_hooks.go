@@ -63,11 +63,13 @@ func (look hooksLook) addTo(ctx context.Context, out model.ProjectCheck) model.P
 		unjudged, noAccount = append(unjudged, more...), here.NoAccount
 	}
 	exempt := liveRowsAt(repo, date)
+	// the machine's settings are never read, so a finding says which it rests on
+	by := "the clone's and the account's git settings"
+	if noAccount {
+		by = "the clone's git settings alone, since there is no home folder"
+	}
 	for _, n := range notRun {
-		missing := "git does not start " + n.Hook + " in this clone: it takes hooks from another folder, which holds no file of that name"
-		if noAccount {
-			missing += " (the account's git settings were not read, since there is no home folder)"
-		}
+		missing := "git does not start " + n.Hook + " in this clone, by " + by + ": it takes hooks from another folder, which holds no file of that name"
 		if until, ok := exempt(rule, n.File); ok {
 			out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(audit.Finding{Rule: rule, Tool: "hooks", Key: n.Hook, File: n.File, Missing: missing}), until}.String())
 			continue
