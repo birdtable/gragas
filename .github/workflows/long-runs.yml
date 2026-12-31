@@ -28,6 +28,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
           go build -C tools/task -o "$env:RUNNER_TEMP\task.exe" github.com/go-task/task/v3/cmd/task
+          go mod download
           go test -timeout 30m -run '^$' ./internal/journeys
       - name: ten rounds of the pty member, watched
         shell: pwsh
@@ -44,6 +45,7 @@ jobs:
               $code = $LASTEXITCODE
               Write-Output "round ${round}: $([DateTime]::UtcNow.ToString('HH:mm:ss.fff')) ended with $code"
               if ($code -ne 0) { $red += $round }
+              if ($round -eq 1 -and -not (Test-Path $seen)) { Write-Output 'round 1 built no gragas.exe the watcher saw: the setup is at fault, the other rounds are not run'; break }
             }
           } finally { Stop-Process -Id $watcher.Id -Force -ErrorAction SilentlyContinue }
           if (-not (Test-Path $seen)) { Write-Output 'watcher: it never saw a built gragas.exe, so this run says nothing of who holds it'; exit 1 }
