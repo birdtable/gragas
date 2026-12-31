@@ -52,13 +52,13 @@ func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
 			if held {
 				release[folder+"plugin.wasm"] = mod
 				release[folder+"plugin.json"] = `{"contract": 4, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "1.0.0", "tool": "` + tool +
-					`", "tool_versions": ">=1.0.0 <3.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false, ` +
+					`", "tool_versions": ">=1.0.0 <3.0.0", "targets": ["config"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false, ` +
 					`"config": {"files": ["` + own + `"]}, "programs": [{"id": "` + tool + `", "path": "bin/x", "version_argv": ["--version"], "versions": ">=1.0.0 <3.0.0"}], "wasm": "` +
 					digest.Prefixed([]byte(mod)) + "\"}\n"
 			}
 		}, map[string]string{own: "own\n", rows: "changesDir: .changes\n"})
 		p := porttest.NewStandinPlugin()
-		p.Facts.Name, p.Facts.Tool = tool, tool
+		p.Facts.Name, p.Facts.Tool, p.Facts.Targets = tool, tool, []plugin.Target{plugin.TargetConfig}
 		p.Facts.Config = &plugin.ToolConfig{Files: []string{own}, Beside: []string{}}
 		p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 		p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }

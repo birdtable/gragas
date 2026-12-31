@@ -24,14 +24,15 @@ type uncompared struct {
 // at the review rung, binds no tool here. A rule is compared only where each of
 // its bindings to a tool is one a config is judged against (configBindings), at
 // any rung below review; else it
-// counts once, and under each tool that has a binding that is not.
-func uncomparedRules(b model.Book, units []unit) uncompared {
+// counts once, and under each tool that has a binding that is not. by says
+// which bindings no release ships.
+func uncomparedRules(b model.Book, units []unit, by pluginTools) uncompared {
 	out := uncompared{byTool: map[string]int{}}
 	for _, r := range b.Rules {
 		if r.Status != model.Active && r.Status != model.Trial {
 			continue
 		}
-		bound, tools := toolsNotCompared(r)
+		bound, tools := toolsNotCompared(r, by)
 		if !bound {
 			continue
 		}
@@ -57,9 +58,10 @@ func uncomparedRules(b model.Book, units []unit) uncompared {
 }
 
 // toolsNotCompared is whether r is bound to a tool at all, and the tools, each
-// once, that have a binding of r no config is compared with.
-func toolsNotCompared(r model.Rule) (bound bool, tools []string) {
-	compared := configBindings(r)
+// once, that have a binding of r no config is compared with: one that is
+// unserved is none, but where r has its key at a served target too.
+func toolsNotCompared(r model.Rule, by pluginTools) (bound bool, tools []string) {
+	compared := configBindings(by.shipped(r))
 	for _, bd := range r.Bindings {
 		if bd.Tool == "" || bd.Tool == audit.Program || bd.Rung == model.MaxRung {
 			continue
@@ -77,8 +79,8 @@ func toolsNotCompared(r model.Rule) (bound bool, tools []string) {
 // toolRuleRows are the lines that name no tool and say what of the rules bound
 // to a tool was compared: that no rule is bound at all, or how many were not
 // compared.
-func toolRuleRows(b model.Book, units []unit, compared []audit.Binding, parts []string) []model.NotChecked {
-	others := uncomparedRules(b, units)
+func toolRuleRows(b model.Book, units []unit, by pluginTools, compared []audit.Binding, parts []string) []model.NotChecked {
+	others := uncomparedRules(b, units, by)
 	switch row := others.row(); {
 	case row != "":
 		return []model.NotChecked{{Msg: row}}

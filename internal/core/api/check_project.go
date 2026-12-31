@@ -143,7 +143,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		rows = append(rows, unjudgedTools(notByContract(bs), read, noReader(ask))...)
 		out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, rows)...)
 	}
-	out.NotChecked = append(out.NotChecked, toolRuleRows(rep.Book, units, bs, l.Pin.Parts())...)
+	out.NotChecked = append(out.NotChecked, toolRuleRows(rep.Book, units, sc.by, bs, l.Pin.Parts())...)
 	// a rule a skip leaves out of the whole project is judged by nothing; skipChecks lists the skip
 	skipped := orSkipped(noRow, l.Pin.Skips, date)
 	toolFound := func(f audit.Finding) model.GateFinding {
@@ -180,11 +180,11 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		return out, got, projectNotReady(err)
 	}
 	out = waitChecks(l, date, out)
-	seat := heldSeat(l, rep.Book, units, ask, ask.Tiers.holdsIn(repo), configs...)
+	seat := sc.by.heldSeat(l, rep.Book, units, ask, ask.Tiers.holdsIn(repo), configs...)
 	unlaid := l // as the base would seat it, with no layout of the project's own
 	unlaid.Records.Layout = nil
 	out = placesRefused(rep.Book, l, rep.listed(), out)
-	out = baseChecks(ctx, l, baseRules{rep.Book, seat, heldSeat(unlaid, rep.Book, units, ask, ask.Tiers.holdsIn(repo), configs...), rep.listed(), rep.names}, ask, out)
+	out = baseChecks(ctx, l, baseRules{rep.Book, seat, sc.by.heldSeat(unlaid, rep.Book, units, ask, ask.Tiers.holdsIn(repo), configs...), rep.listed(), rep.names}, ask, out)
 	out = scopeBaseChecks(ctx, p, now, ask, rep.listed(), out)
 	rulebook := atRelease(p.Tree, l.Rulebook, got)
 	byDigest := len(out.Findings)

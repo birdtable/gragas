@@ -16,6 +16,12 @@ func (p pluginTools) unserved(bd model.Binding) bool {
 	return ok && !servedAt(m.Targets, bd)
 }
 
+// shipped is r without each binding that is unserved.
+func (p pluginTools) shipped(r model.Rule) model.Rule {
+	r.Bindings = slices.DeleteFunc(slices.Clone(r.Bindings), p.unserved)
+	return r
+}
+
 // servedFor is whether bd, a binding of b's tool, is at a target that the plugin
 // b names serves, or b names none.
 func servedFor(b audit.Binding, bd model.Binding) bool {
@@ -61,8 +67,12 @@ func unservedRules(book model.Book, inPlay []audit.Binding, by pluginTools, out 
 		if exempt, ok = cleared(exempt, id, held.clears); ok {
 			continue
 		}
+		bind := "take a release that binds it"
+		if slices.ContainsFunc(book.Rules, func(r model.Rule) bool { return r.ID == id && r.Own }) {
+			bind = "bind it in the project's own rule"
+		}
 		found = append(found, unjudgedRule{id, "is bound only where no plugin of its tool serves it: " + strings.Join(at, ", "),
-			"take a release that binds it at a target its tool's plugin serves, or add a skip of the rule for the whole project"})
+			bind + " at a target its tool's plugin serves, or add a skip of the rule for the whole project"})
 	}
 	return found, exempt
 }

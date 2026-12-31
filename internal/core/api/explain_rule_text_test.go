@@ -401,7 +401,7 @@ func TestExplainGivesNoWordWhereTheReleaseShipsNoRuleFile(t *testing.T) {
 	for _, r := range releasedBook(t).Rules {
 		for _, b := range r.Bindings {
 			p := porttest.NewStandinPlugin()
-			p.Facts.Tool = b.Tool
+			p.Facts.Tool, p.Facts.Targets = b.Tool, []plugin.Target{plugin.TargetSource, plugin.TargetConfig, plugin.TargetDependency}
 			p.Facts.Config = &plugin.ToolConfig{Files: []string{"sgconfig.yml"}, Beside: []string{}, RuleFiles: &plugin.ConfigRules{Dirs: "ruleDirs", Ext: []string{".yml"}, As: "rules.yml"}}
 			e.PluginsOf().Install(string(e.root), model.PluginRef{Name: b.Tool, Version: "1.0.0"}, p)
 		}

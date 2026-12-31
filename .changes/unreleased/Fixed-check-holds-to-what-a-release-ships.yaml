@@ -1,4 +1,4 @@
 kind: Fixed
 body: >-
-  `gragas check` holds a project only to the bindings a release ships: a binding at a target its tool's plugin does not serve makes no entry weaker or missing, and is not counted as held. A must rule bound only at such targets is a finding, not judged, until a release binds it where the plugin serves it or the pin skips it for the whole project.
+  `gragas check` holds a project only to the bindings a release ships: those at a target the tool's plugin serves. A binding at another target makes no entry weaker or missing, and is not counted as held. A must rule bound only at other targets is a finding, not judged, until a binding at a served target, a check of the project's own, a skip of the whole project or a waiver stands for it. `gragas explain` and `gragas status` name no tool as holding such a rule. `gragas explain` and `gragas tools` look for no entry at a target the tool's plugin does not serve, and call none absent there. `gragas status` opens no plugin: where a plugin alone may read the tool of a rule, it lists the project's own check of that rule as not known to count, and says why.
 time: 2026-12-31T00:30:00Z

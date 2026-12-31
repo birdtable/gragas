@@ -114,15 +114,12 @@ func (r *commandRoot) seedSwitch(t *testing.T, w workload) {
 	if w.Seed != "switchable" {
 		return
 	}
-	for _, line := range [][]string{
-		{"fetch", "--apply"},
-		{"baseline", "legacy-errors", "--rule", "std.errors.4", "--tool", "golangci-lint", "--count", "12",
-			"--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--ticket", "acme/api#12", "--apply"},
-	} {
-		if res := r.runTo(t, nil, line...); res.code != 0 {
-			t.Fatalf("%v: exit %d\n%s%s", line, res.code, res.stdout, res.stderr)
-		}
+	if res := r.runTo(t, nil, "fetch", "--apply"); res.code != 0 {
+		t.Fatalf("fetch --apply: exit %d\n%s%s", res.code, res.stdout, res.stderr)
 	}
+	// the record is written as gragas baseline writes it: making it from a
+	// report would take a plugin that reads one
+	put(t, r.dir, map[string]string{".gragas/baseline.jsonl": legacyRecord})
 }
 
 // seeded is a root of w's seed with an environment of its own: the account's
@@ -163,10 +160,13 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	case "archivable":
 		dir = archivableRepo(t)
 	case "waiting":
-		// the next release also turns std.errors.1 louder
-		next := nextRelease(t, parentFiles(t))
+		// the next release also turns std.errors.1 louder. Both releases ship
+		// the plugin of its tool: a rule waits for a tool the release places
+		// a file for, and for no other
+		old := shipping(t, parentFiles(t))
+		next := nextRelease(t, old)
 		moveRule(t, next, "std.errors.1", `"severity":"warning"`, `"severity":"error"`)
-		dir = behindRepo(t, next)
+		dir = behindRepoOf(t, old, next)
 	default:
 		t.Fatalf("%s: the seed %q is none the journey knows", w.Command, w.Seed)
 	}
@@ -264,7 +264,25 @@ func (r *commandRoot) seedWaiting(t *testing.T, w workload) {
 // would be a second rulebook of the project.
 func behindRepo(t *testing.T, next map[string]string) string {
 	t.Helper()
-	old := parentFiles(t)
+	return behindRepoOf(t, parentFiles(t), next)
+}
+
+// shipping is files with the stand-in as golangci-lint's plugin and the file it
+// places: the plugin seedWaiting installs, byte for byte, so its yes holds for
+// the release's.
+func shipping(t *testing.T, files map[string]string) map[string]string {
+	t.Helper()
+	out := maps.Clone(files)
+	module := configtest.StandinWasm(t)
+	manifest := servedManifest(servedPlugin{"standin", "golangci-lint", `"build"`, placedWiring}, module)
+	out["plugins/standin/1.0.0/plugin.json"], out["plugins/standin/1.0.0/plugin.wasm"] = manifest, string(module)
+	out["presets/golangci-lint/"+presetFile] = "the lines of the release\n"
+	return out
+}
+
+// behindRepoOf is behindRepo with old as release 0.9.0.
+func behindRepoOf(t *testing.T, old, next map[string]string) string {
+	t.Helper()
 	base := t.TempDir()
 	dir := filepath.Join(base, "root")
 	// the pin is written over below, and put makes its folder

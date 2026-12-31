@@ -44,8 +44,5 @@ Re-keyed or orphaned
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
-    gragas switch globex 2.0.0 --content-hash
-t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66 --from
-<beside>/globex
---confirm globex --apply
+    gragas switch globex 2.0.0 --content-hash t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66 --from <beside>/globex --confirm globex --apply
 --- stderr

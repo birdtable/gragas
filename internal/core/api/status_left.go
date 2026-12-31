@@ -109,6 +109,14 @@ func refusedRows(refused []refusedManifest, bs []audit.Binding) []model.NotCheck
 // installed and fails for another cause: check then leaves every tool as it
 // was, and status, which opens none, still counts them.
 func releasedManifests(tree port.Tree, got *pinnedRelease) (out map[string]plugin.Tool, refused []refusedManifest) {
+	out, refused = heldManifests(tree, got)
+	maps.DeleteFunc(out, func(_ string, m plugin.Tool) bool { return !readByPlugin(m) })
+	return out, refused
+}
+
+// heldManifests is releasedManifests with those of the plugins that do not read
+// their tool's config too.
+func heldManifests(tree port.Tree, got *pinnedRelease) (out map[string]plugin.Tool, refused []refusedManifest) {
 	out = map[string]plugin.Tool{}
 	if got == nil {
 		return out, nil
@@ -130,7 +138,7 @@ func releasedManifests(tree port.Tree, got *pinnedRelease) (out map[string]plugi
 			refused = append(refused, refusedManifest{tool: steps[1], why: err})
 			continue
 		}
-		if m != nil && readByPlugin(*m) {
+		if m != nil {
 			out[m.Tool] = *m
 		}
 	}

@@ -41,7 +41,7 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 	if err != nil {
 		return unknown(err.Error())
 	}
-	for _, target := range r.targetsOf(row.Tool) {
+	for _, target := range r.targetsOf(row.Tool, pluginTools{bound: map[string]plugin.Tool{row.Tool: m}}) {
 		want, err := t.expected(ctx, plugin.Target(target), side.presets)
 		if err != nil {
 			return unknown(err.Error())

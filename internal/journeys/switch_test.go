@@ -97,6 +97,11 @@ func switchableRepo(t *testing.T) string {
 	return dir
 }
 
+// legacyRecord is a record of old findings of std.errors.4, which the rule map
+// of leftRelease moves.
+const legacyRecord = `{"format":1,"kind":"findings-tool","tool":"golangci-lint"}` + "\n" +
+	`{"count":12,"file":"internal/legacy/a.go","format":1,"kind":"findings","rule":"std.errors.4","tool":"golangci-lint"}` + "\n"
+
 // switching is a project locked at release 0.9.0 of fixture-parent, which it
 // has fetched, with twoSkips and a baseline of std.errors.4, committed. Both
 // rulebooks are versions folders beside it. It answers the project and the line
@@ -120,8 +125,7 @@ func switching(t *testing.T, env map[string]string, mapped bool) (dir string, li
 	upgradeLock(t, dir, "fixture-parent", "0.9.0", left)
 	leftPin(t, dir, filepath.ToSlash(filepath.Join(base, "parent")))
 	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0)
-	put(t, dir, map[string]string{".gragas/baseline.jsonl": `{"format":1,"kind":"findings-tool","tool":"golangci-lint"}` + "\n" +
-		`{"count":12,"file":"internal/legacy/a.go","format":1,"kind":"findings","rule":"std.errors.4","tool":"golangci-lint"}` + "\n"})
+	put(t, dir, map[string]string{".gragas/baseline.jsonl": legacyRecord})
 	commitAll(t, dir, env)
 	return dir, []string{"switch", "globex", "2.0.0", "--from", filepath.ToSlash(filepath.Join(base, "globex")), "--content-hash", fingerprintOf(t, globex)}
 }

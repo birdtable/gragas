@@ -216,7 +216,7 @@ func TestEveryWritingCommandIsOnTheCrashList(t *testing.T) {
 // check writes two files of the project, each replaced whole, in a run that is
 // not recorded.
 func outsideWriters() []string {
-	return []string{"baseline", "bind", "cache", "check", "contract", "fetch", "release"}
+	return []string{"baseline", "bind", "check", "fetch", "release"}
 }
 
 // crashJourney is the source of the scripted crash tests of the write path.

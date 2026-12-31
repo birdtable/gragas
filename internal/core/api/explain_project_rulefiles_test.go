@@ -39,7 +39,7 @@ func astGrepWorld(t *testing.T, severity model.Severity, files map[string]string
 		release["presets/"+tool+"/rules.yml"] = strings.Replace(asSet, "warning", string(severity), 1)
 	}, files)
 	p := porttest.NewStandinPlugin()
-	p.Facts.Tool = tool
+	p.Facts.Tool, p.Facts.Targets = tool, []plugin.Target{plugin.Target(b.Target)}
 	utils := "utilDirs"
 	p.Facts.Config = &plugin.ToolConfig{Files: []string{"sgconfig.yml", "sgconfig.yaml"}, Beside: []string{}, RuleFiles: &plugin.ConfigRules{
 		Dirs: "ruleDirs", Utils: &utils, Ext: []string{".yml", ".yaml"}, As: "rules.yml", Unsure: []string{"languageGlobs"},
@@ -153,7 +153,7 @@ func TestExplainLeadsALineOfEachToolsFileToItsRule(t *testing.T) {
 				release["presets/"+c.tool+"/golangci.yml"] = "set\n"
 			}, files)
 			p := porttest.NewStandinPlugin()
-			p.Facts.Tool = c.tool
+			p.Facts.Tool, p.Facts.Targets = c.tool, []plugin.Target{plugin.Target(b.Target)}
 			p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: c.tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 			if c.own != "" {
 				p.Facts.Place = []string{"golangci.yml"}

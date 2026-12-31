@@ -88,8 +88,9 @@ func heldShown(names *format.Names, word string) string {
 
 // heldIn is ownCheckRows for a command that has not walked the project's units.
 // A names list that cannot be read hides every word of the file; a rule stays
-// only where the book holds it, as a rule of the file can be any text.
-func heldIn(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) ([]model.HeldRow, error) {
+// only where the book holds it, as a rule of the file can be any text. shut is
+// nil for a run that opens the plugins.
+func heldIn(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book, shut *pluginsShut) ([]model.HeldRow, error) {
 	if l.Records.Checks == nil {
 		return nil, nil
 	}
@@ -106,7 +107,10 @@ func heldIn(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk,
 	var by pluginTools
 	by.book, by.show = book, func(s string) string { return s }
 	plugged, _, _ := by.add(ctx, p.Tree, ask.Plugins, nil, scopeBook(book, units).all, sourcesOf(ask.Readers.Rows))
-	rows, _ := ownCheckRows(ask.Readers.Words.read, p.Tree, l, heldSeat(l, book, units, ask, ask.Tiers.holdsIn(repo), plugged...), names)
+	if shut != nil {
+		by.bound, _ = heldManifests(p.Tree, shut.release)
+	}
+	rows, _ := ownCheckRows(ask.Readers.Words.read, p.Tree, l, by.heldSeat(l, book, units, ask, ask.Tiers.holdsIn(repo), plugged...), names)
 	if unread != nil {
 		for i := range rows {
 			rule := rows[i].Rule
@@ -116,7 +120,36 @@ func heldIn(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk,
 			rows[i] = model.HeldRow{Rule: rule, Command: format.MaskedName, File: format.MaskedName, State: rows[i].State, WordAlone: rows[i].WordAlone}
 		}
 	}
+	if shut != nil {
+		// a row for each entry, in the file's order, whose rule is not masked
+		for i, h := range l.Records.Checks.Checks {
+			if rows[i].State == model.HeldIsWired && by.mayRead(book, h.Rule, ask.Readers.Rows) {
+				rows[i].State, rows[i].Why, rows[i].WordAlone = model.HeldIsNotKnown, notKnownShut, false
+			}
+		}
+	}
 	return rows, nil
+}
+
+// pluginsShut is a run that opens no plugin. All it knows of one is its manifest
+// in release, the release pinned, which is nil for a pin on a folder.
+type pluginsShut struct{ release *pinnedRelease }
+
+// notKnownShut is why such a run can't tell whether a check counts.
+const notKnownShut = "a plugin may read the tool the rule is bound to, and status opens no plugin; gragas check tells whether a tool holds the rule"
+
+// mayRead is whether a plugin that was not opened may read a binding of the
+// rule id: one that is not unserved, of a tool that no row of the readers table
+// names and whose plugin, where its manifest is known, reads its config. No
+// plugin reads for gragas itself.
+func (p pluginTools) mayRead(book model.Book, id string, rows []Reader) bool {
+	return slices.ContainsFunc(book.Rules, func(r model.Rule) bool {
+		return string(r.ID) == id && slices.ContainsFunc(configBindings(p.shipped(r)), func(b audit.Binding) bool {
+			m, known := p.bound[b.Tool]
+			return !b.Off && b.Tool != audit.Program && (!known || readByPlugin(m)) &&
+				!slices.ContainsFunc(rows, func(row Reader) bool { return row.Tool == b.Tool })
+		})
+	})
 }
 
 // addHeld says of each rule in out what the project's checks file says of it,
@@ -130,7 +163,7 @@ func (r *projectRead) addHeld(ctx context.Context, out *model.ProjectExplained) 
 	if err != nil {
 		return err
 	}
-	rows, err := heldIn(ctx, r.p, r.l, r.ask, book)
+	rows, err := heldIn(ctx, r.p, r.l, r.ask, book, nil)
 	if err != nil {
 		return err
 	}
@@ -143,8 +176,9 @@ func (r *projectRead) addHeld(ctx context.Context, out *model.ProjectExplained) 
 	return nil
 }
 
-// heldSeat says where a rule stands in the project, for the checks file. byTiers is the rules the tier contract holds.
-func heldSeat(l project.Loaded, book model.Book, units []unit, ask ProjectAsk, byTiers func(string) bool, plugged ...audit.Source) func(string) project.Seat {
+// heldSeat says where a rule stands in the project, for the checks file. byTiers
+// is the rules the tier contract holds, and p which bindings are unserved.
+func (p pluginTools) heldSeat(l project.Loaded, book model.Book, units []unit, ask ProjectAsk, byTiers func(string) bool, plugged ...audit.Source) func(string) project.Seat {
 	readers := ask.Readers
 	sources := append(sourcesOf(readers.Rows), plugged...)
 	return func(id string) project.Seat {
@@ -159,19 +193,23 @@ func heldSeat(l project.Loaded, book model.Book, units []unit, ask ProjectAsk, b
 		judged := (r.Status == model.Active || r.Status == model.Trial) && slices.ContainsFunc(units, func(u unit) bool {
 			return u.scope.Applies(r).Verdict == project.InScope
 		})
-		return project.Seat{Outside: !judged, ByTool: byTiers(id) || heldByTool(r, sources, readers.Refused != "", l.Records.Layout),
+		return project.Seat{Outside: !judged, ByTool: byTiers(id) || heldByTool(r, p, sources, readers.Refused != "", l.Records.Layout),
 			Recorded: slices.ContainsFunc(r.Bindings, recordedBinding)}
 	}
 }
 
 // heldByTool is whether gragas reads a binding that holds r: a key it computes
-// itself, or one a reader takes. With the readers refused, any binding counts,
-// so a check of the project's never stands in for one.
-func heldByTool(r model.Rule, sources []audit.Source, refused bool, own *model.ProjectLayout) bool {
+// itself, or one a reader takes at a target that is not unserved by its plugin.
+// With the readers refused, any binding counts, so a check of the project's
+// never stands in for one.
+func heldByTool(r model.Rule, by pluginTools, sources []audit.Source, refused bool, own *model.ProjectLayout) bool {
 	computed := slices.ContainsFunc(r.Bindings, func(b model.Binding) bool {
 		return b.Rung == 0 && b.Tool == audit.Program && audit.Computed(b.Key) && b.Severity != model.SeverityOff &&
 			(b.Key != audit.KeyLayout || hasSet(string(r.ID), b, own))
 	})
+	if !refused {
+		r = by.shipped(r)
+	}
 	return computed || slices.ContainsFunc(configBindings(r), func(b audit.Binding) bool {
 		return !b.Off && (refused || slices.ContainsFunc(sources, func(s audit.Source) bool { return s.Takes(b) }))
 	})

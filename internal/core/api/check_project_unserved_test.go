@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -100,6 +101,25 @@ func TestAMustRuleBoundWhereItsToolServesNothingIsNotJudged(t *testing.T) {
 	}
 }
 
+// servedAtSource is releaseWorldOn over a book of rules, with files beside the
+// a.json that a row of the readers table reads for lint-a. The tool's plugin
+// serves source alone, and answers with entries.
+func servedAtSource(t *testing.T, rules []model.Rule, entries []plugin.Entry, files map[string]string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
+	t.Helper()
+	held := map[string]string{"a.json": "{}\n"}
+	maps.Copy(held, files)
+	book := projBook(rules, func(b *model.Book) { b.Identity = testedIdentity("0.1.0") })
+	w, l, a := releaseWorldOn(t, book, "2.5.0", "v1.0.0", held)
+	p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
+	p.Facts.Targets, p.Facts.ToolVersions = []plugin.Target{plugin.TargetSource}, ">=2.0.0 <3.0.0"
+	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
+	p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+		return plugin.EntriesResponse{Entries: entries}, nil
+	}
+	return w, l, a
+}
+
 // TestAToolReadByARowIsHeldToNoBindingItsPluginDoesNotServe: a tool that a row
 // of the readers table reads is judged by the bindings a release ships, too. The
 // plugin serves source alone; rule() binds at config.
@@ -138,15 +158,7 @@ func TestAToolReadByARowIsHeldToNoBindingItsPluginDoesNotServe(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			book := projBook(goRules(c.rules...), func(b *model.Book) { b.Identity = testedIdentity("0.1.0") })
-			w, l, a := releaseWorldOn(t, book, "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
-			p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
-			p.Facts.Targets, p.Facts.ToolVersions = []plugin.Target{plugin.TargetSource}, ">=2.0.0 <3.0.0"
-			p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
-			p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
-			p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-				return plugin.EntriesResponse{Entries: c.entries}, nil
-			}
+			w, l, a := servedAtSource(t, goRules(c.rules...), c.entries, nil)
 			l.Pin.Skips = c.skips
 			got, err := checkIn(t, w, l, a)
 			if err != nil {

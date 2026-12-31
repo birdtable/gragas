@@ -44,8 +44,5 @@ Re-keyed or orphaned
 
   declined   this moves the project to another rulebook, and --confirm did not
   name the rulebook globex: nothing was changed
-    gragas switch globex 2.0.0 --content-hash
-t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66 --from
-<beside>/globex
---confirm globex --apply
+    gragas switch globex 2.0.0 --content-hash t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66 --from <beside>/globex --confirm globex --apply
 --- stderr

@@ -162,7 +162,7 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 	}
 	out.Warnings = append(out.Warnings, pkg...)
 	out.Holds = statusHolds(p, l, ask.Files, ask.Contracts, rep.Book, loginsThen(names.Mask))
-	if out.ProjectChecks, err = heldIn(ctx, p, l, asked, rep.Book); err != nil {
+	if out.ProjectChecks, err = heldIn(ctx, p, l, asked, rep.Book, &pluginsShut{got}); err != nil {
 		return none, err
 	}
 	left, lines, err := statusLeft(ctx, p, l, asked, rep.Book, got)
