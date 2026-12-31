@@ -132,6 +132,31 @@ func TestTheTerminalRows(t *testing.T) {
 	}
 }
 
+// paintSequence is one colour sequence of a painted screen.
+var paintSequence = regexp.MustCompile("\x1b\\[[0-9;]*m")
+
+// TestAForcedColourPipeKeepsALineToTypeWhole: the built binary, its stdout a
+// pipe with colour forced, ends a cut query on the command for the next rows,
+// longer than 80 columns, as one line. Risk: a pipe drawn to a width taken for
+// a terminal, so half a command is copied or read by a script.
+func TestAForcedColourPipeKeepsALineToTypeWhole(t *testing.T) {
+	t.Parallel()
+	dir, env := queryBook(t), ruleEnv(t)
+	env["CLICOLOR_FORCE"] = "1"
+	const sql = "SELECT rule_id, statement, strength, status FROM rules WHERE rule_id >= rule_id ORDER BY rule_id"
+	want := "gragas query '" + sql + "' --size-guard 1 --offset 1"
+	r := queryRun(t, dir, env, "", sql, "--size-guard", "1")
+	if r.code != 0 || !strings.Contains(r.stdout, escape) {
+		t.Fatalf("exit %d, want 0 and a painted pipe:\n%q\n%s", r.code, r.stdout, r.stderr)
+	}
+	for line := range strings.Lines(paintSequence.ReplaceAllString(r.stdout, "")) {
+		if strings.TrimSpace(line) == want {
+			return
+		}
+	}
+	t.Errorf("no line holds the whole line to type %q:\n%q", want, r.stdout)
+}
+
 // TestHelpIsDrawnAsTheNamedSettingsFileSays: the real binary,
 // its stdout a pipe, asked for help in each of the four forms with --config
 // naming a settings file. A file that says colour: always paints the help

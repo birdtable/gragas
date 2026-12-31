@@ -37,6 +37,7 @@ func TestAWeakerLineFailsUnlessItIsRecorded(t *testing.T) {
 	const gained, unnamed, gone, upgrade = "that it had not at the merge base", "no longer names", "was taken away", "type gragas upgrade"
 	const unmarked = "no longer says the comments of"
 	const mark = `{"format":1,"kind":"comment-tool","tool":"standin"}` + "\n"
+	goneLine := strings.Replace(weakerLine, `"weaker"`, `"weaker-gone"`, 1)
 	const comment = `{"file":"a.go","format":1,"kind":"comment","rule":"go.errors.9","text":"x","tool":"standin"}` + "\n"
 	should := func(book string) string {
 		return strings.Replace(boundStandin(t)(book), `"strength": "must"`, `"strength": "should"`, 1)
@@ -51,28 +52,30 @@ func TestAWeakerLineFailsUnlessItIsRecorded(t *testing.T) {
 		baseSays   string
 		listedOnly bool
 	}{
-		"no record":                      {upgrade: true},
-		"no record, a should rule":       {bundle: should, upgrade: true},
-		"recorded":                       {record: weakerHeld, recorded: true},
-		"recorded, a should rule":        {record: weakerHeld, bundle: should, recorded: true},
-		"another line recorded":          {record: weakerNone},
-		"the same text, another value":   {record: weakerHeld, theirs: "99"},
-		"a tool named with no line":      {record: standinRow},
-		"only another tool named":        {record: otherTool, upgrade: true},
-		"a record that does not read":    {record: "x\n"},
-		"gained since the base":          {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: weakerNone}, baseSays: gained},
-		"gained where the base has none": {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: standinRow}, baseSays: gained},
-		"held at the base":               {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: weakerHeld}},
-		"a tool the base does not name":  {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: ""}},
-		"written whole since":            {record: weakerHeld, recorded: true, base: map[string]string{"a.json": "{}\n"}},
-		"a tool's name dropped":          {record: standinRow, base: map[string]string{weakerFile: standinRow + otherTool}, baseSays: unnamed},
-		"the stand-in's name dropped":    {record: otherTool, base: map[string]string{weakerFile: weakerHeld + otherTool}, baseSays: unnamed},
-		"the record taken away":          {base: map[string]string{weakerFile: weakerHeld}, baseSays: gone},
-		"an empty record taken away":     {base: map[string]string{weakerFile: ""}, baseSays: gone},
-		"never one, none at the base":    {upgrade: true, base: map[string]string{"a.json": "{}\n"}},
-		"a comment gained since":         {record: weakerHeld + mark + comment, recorded: true, base: map[string]string{weakerFile: weakerHeld + mark}, baseSays: gained},
-		"comments first marked since":    {record: weakerHeld + mark + comment, recorded: true, base: map[string]string{weakerFile: weakerHeld}},
-		"the comments' mark dropped":     {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: weakerHeld + mark}, baseSays: unmarked},
+		"no record":                               {upgrade: true},
+		"no record, a should rule":                {bundle: should, upgrade: true},
+		"recorded":                                {record: weakerHeld, recorded: true},
+		"recorded, a should rule":                 {record: weakerHeld, bundle: should, recorded: true},
+		"another line recorded":                   {record: weakerNone},
+		"the same text, another value":            {record: weakerHeld, theirs: "99"},
+		"a tool named with no line":               {record: standinRow},
+		"only another tool named":                 {record: otherTool, upgrade: true},
+		"a record that does not read":             {record: "x\n"},
+		"a line kept as gone, new since the base": {record: standinRow + goneLine, base: map[string]string{weakerFile: standinRow}},
+		"a line back beside its gone line":        {record: standinRow + goneLine},
+		"gained since the base":                   {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: weakerNone}, baseSays: gained},
+		"gained where the base has none":          {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: standinRow}, baseSays: gained},
+		"held at the base":                        {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: weakerHeld}},
+		"a tool the base does not name":           {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: ""}},
+		"written whole since":                     {record: weakerHeld, recorded: true, base: map[string]string{"a.json": "{}\n"}},
+		"a tool's name dropped":                   {record: standinRow, base: map[string]string{weakerFile: standinRow + otherTool}, baseSays: unnamed},
+		"the stand-in's name dropped":             {record: otherTool, base: map[string]string{weakerFile: weakerHeld + otherTool}, baseSays: unnamed},
+		"the record taken away":                   {base: map[string]string{weakerFile: weakerHeld}, baseSays: gone},
+		"an empty record taken away":              {base: map[string]string{weakerFile: ""}, baseSays: gone},
+		"never one, none at the base":             {upgrade: true, base: map[string]string{"a.json": "{}\n"}},
+		"a comment gained since":                  {record: weakerHeld + mark + comment, recorded: true, base: map[string]string{weakerFile: weakerHeld + mark}, baseSays: gained},
+		"comments first marked since":             {record: weakerHeld + mark + comment, recorded: true, base: map[string]string{weakerFile: weakerHeld}},
+		"the comments' mark dropped":              {record: weakerHeld, recorded: true, base: map[string]string{weakerFile: weakerHeld + mark}, baseSays: unmarked},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

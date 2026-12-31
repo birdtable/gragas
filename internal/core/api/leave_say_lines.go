@@ -50,7 +50,7 @@ func (r *leaveRun) linesSaid(say func(string) string) []string {
 	if slices.ContainsFunc(r.from.lines, func(l model.WiringLine) bool { return l.Kind == model.WiringEnv }) {
 		out = append(out, "where you set "+BaseRefVar+", in a shell or in your CI's settings, unset it: it stands in no file gragas knows of")
 	}
-	return append(out, "lines of your own that made way for gragas are in no list it keeps: the project's git history has them")
+	return append(out, "lines of your own that you took out before gragas recorded any are in no list it keeps: the project's git history has them")
 }
 
 // jobsSaid names what runs gragas in CI and is no line init gives: its whole job,
