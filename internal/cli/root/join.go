@@ -393,7 +393,7 @@ func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
 	ask.Plugins = k.s.auditPlugins(here)
 	ask.Releases = k.s.releases(false, "")
 	ask.Engine = k.s.build.Version
-	ask.Line = k.s.line
+	ask.Line, ask.Env = k.s.line, k.s.envLine
 	return ask
 }
 
@@ -408,7 +408,7 @@ func (s *session) auditPlugins(dir string) coreapi.AuditPlugins {
 		return coreapi.AuditPlugins{}
 	}
 	history := func() (port.History, error) { return s.p.History("check") }
-	return coreapi.AuditPlugins{OpenHistory: history, Plugins: coreapi.OpenOnce(w.Plugins), Bundles: w.Bundles, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String(), Reads: s.reads()}
+	return coreapi.AuditPlugins{OpenHistory: history, Plugins: coreapi.OpenOnce(w.Plugins), Bundles: w.Bundles, Dependencies: w.Dependencies, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String(), Reads: s.reads()}
 }
 
 // reads is how one command's reads wait their turn on its root, telling the
@@ -506,7 +506,13 @@ func (k kitSession) ContractFields(_ context.Context, entity string) (model.Cont
 // ContractFixture writes the fixture's documents into out, or lists them.
 func (k kitSession) ContractFixture(ctx context.Context, out string, apply bool) (model.ContractFixture, error) {
 	k.s.applied = apply
-	got, err := coreapi.ContractFixture(ctx, k.s.p.World, filepath.ToSlash(out), apply)
+	here, err := k.s.p.World.Tree.Open("")
+	if err != nil {
+		return model.ContractFixture{}, fmt.Errorf("the working folder could not be opened: %w", err)
+	}
+	got, err := coreapi.ContractFixture(ctx, k.s.p.World, model.FixtureRequest{
+		Out: filepath.ToSlash(out), Apply: apply, Here: here, Engine: k.s.build.String(), Run: k.s.rec.id(),
+	})
 	if err != nil {
 		return got, fmt.Errorf("contract fixture: %w", err)
 	}

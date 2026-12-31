@@ -57,7 +57,7 @@ func TestTheListNamesEachWayARuleStandsOnceWithItsReason(t *testing.T) {
 		return
 	}
 	pin := read(t, dir, filepath.Join(".gragas", "pin.json"))
-	write(t, dir, filepath.Join(".gragas", "pin.json"), strings.TrimSuffix(pin, "}\n")+`,"skip":[{"rule":"base.errors.2"}]}`+"\n")
+	write(t, dir, filepath.Join(".gragas", "pin.json"), strings.TrimSuffix(pin, "}\n")+`,"skip":[{"rule":"base.errors.2","reason":"r"}]}`+"\n")
 	// The project's own lines: a config at the root is a finding of its own.
 	put(t, dir, map[string]string{".gragas/presets/standin/project.conf": "errcheck info\n"})
 	gitIn(t, dir, env, "init", "-q")

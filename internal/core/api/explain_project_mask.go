@@ -112,6 +112,7 @@ func maskedExplained(e model.ProjectExplained, names *format.Names) model.Projec
 	if e.Says != nil {
 		says := *e.Says
 		says.NoPair = say(says.NoPair) // a failed read names the build's folder
+		says.NoTool = model.Shown(say(says.NoTool))
 		if says.Pair != nil {
 			pair := *says.Pair
 			pair.Installed = say(copyPath(pair.Installed))

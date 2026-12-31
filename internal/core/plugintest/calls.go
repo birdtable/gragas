@@ -16,7 +16,9 @@ import (
 // checkModule is C5: the host compiled the module and held it to what a
 // plugin's module is (port.Plugins.Try), so it imports nothing but WASI
 // preview 1. The section reading is the host's, the one that holds an
-// installed plugin at Open; this check reads its verdict.
+// installed plugin at Open; this check reads its verdict, and the compiler's,
+// under which a project's check compiles the module. Where the system lets
+// nothing be compiled, it is not run and says why.
 func checkModule(b Bundle) model.PluginCheck {
 	switch {
 	case !b.HasWasm:
@@ -25,6 +27,10 @@ func checkModule(b Bundle) model.PluginCheck {
 		return result(5, []string{b.Refused})
 	case b.Plugin == nil:
 		return skipped(5, "the module was not opened")
+	case b.CompilerRefused != "":
+		return result(5, []string{"the compiler refuses the module: " + b.CompilerRefused})
+	case b.Uncompiled != "":
+		return skipped(5, "the compiler's half was not run, since "+b.Uncompiled)
 	}
 	return result(5, nil)
 }
@@ -47,6 +53,10 @@ const unknownField = "unknown_to_the_contract"
 
 // noCase says why a check of the calls judged no case.
 const noCase = "no case passed C6, so none was run"
+
+// uncompared is what C11 says where it passed and the compiler answered no
+// case.
+const uncompared = "did not compare the compiler's answers (see C5)"
 
 // calls is C7 to C13: each case that passes C6 is sent to the plugin, its
 // request written by the engine's codec, and what it answers is held, check
@@ -71,6 +81,9 @@ func calls(ctx context.Context, e Engine, b Bundle, o canon.Object) []model.Plug
 		return out
 	}
 	j := &judged{what: map[int][]string{}, reached: map[int]int{}}
+	if under, ok := b.Compiled.(Raw); ok {
+		j.compiled = under
+	}
 	g := grantIDs(o)
 	for _, c := range b.Cases {
 		if c.Missing != "" || checkRequest(c) != nil {
@@ -88,7 +101,11 @@ func calls(ctx context.Context, e Engine, b Bundle, o canon.Object) []model.Plug
 		case j.reached[n] == 0:
 			out = append(out, skipped(n, noCase))
 		default:
-			out = append(out, result(n, j.what[n]))
+			c := result(n, j.what[n])
+			if n == 11 && c.Status == model.CheckPassed && (b.CompilerRefused != "" || b.Uncompiled != "") {
+				c.What = []string{uncompared}
+			}
+			out = append(out, c)
 		}
 	}
 	return out
@@ -113,10 +130,12 @@ func grantIDs(o canon.Object) []string {
 }
 
 // judged is what the calls found: what is wrong, by check, and how many cases
-// each check judged.
+// each check judged. compiled is the module under the compiler, nil where
+// there is none.
 type judged struct {
-	what    map[int][]string
-	reached map[int]int
+	compiled Raw
+	what     map[int][]string
+	reached  map[int]int
 }
 
 // fail says what is wrong with case c under check n.
@@ -143,7 +162,7 @@ func (j *judged) run(ctx context.Context, e Engine, raw Raw, c Case, grants []st
 	}
 	out, err := raw.Raw(ctx, req)
 	if err != nil {
-		j.fail(7, c, "the call did not end with exit code 0 within the limits: %v", err)
+		j.fail(7, c, "under the interpreter the call did not end with exit code 0 within the limits: %v", err)
 		return
 	}
 	j.reached[8]++
@@ -162,11 +181,38 @@ func (j *judged) run(ctx context.Context, e Engine, raw Raw, c Case, grants []st
 		j.fail(11, c, "the second run did not end with exit code 0: %v", err)
 	case string(again) != string(out):
 		j.fail(11, c, "the second run gave other bytes than the first")
+	default:
+		j.underCompiler(ctx, e, c, req, out)
 	}
 	j.reached[12]++
 	if why := j.unknown(ctx, e, raw, r, out); why != "" {
 		j.fail(12, c, "%s", why)
 	}
+}
+
+// underCompiler sends case c's request, req, to the module under the compiler
+// and holds it to what the interpreter answered, first: the call to C7 and its
+// bytes to C11.
+func (j *judged) underCompiler(ctx context.Context, e Engine, c Case, req, first []byte) {
+	if j.compiled == nil {
+		return
+	}
+	out, err := j.compiled.Raw(ctx, req)
+	switch {
+	case err != nil:
+		j.fail(7, c, "under the compiler the call did not end with exit code 0 within the limits: %v", err)
+	case string(out) != string(first):
+		j.fail(11, c, "under the compiler it answered other bytes than under the interpreter: %s", shownAnswer(e.Say, out))
+	}
+}
+
+// shownAnswer is an answer as a failure shows it: said, clipped and shown.
+func shownAnswer(say func(string) string, out []byte) string {
+	text := string(out)
+	if say != nil {
+		text = say(text)
+	}
+	return plugin.Shown(clip(text))
 }
 
 // rules holds an answer that passed its schema to the codec's rules past it:
@@ -275,11 +321,7 @@ func differ(say func(string) string, out, saved []byte) string {
 		return "stdout is not one JSON document: " + err.Error()
 	}
 	if string(got) != string(want) {
-		text := string(got)
-		if say != nil {
-			text = say(text)
-		}
-		return fmt.Sprintf("the answer is not response.json in canonical form: it answered %s", plugin.Shown(clip(text)))
+		return fmt.Sprintf("the answer is not response.json in canonical form: it answered %s", shownAnswer(say, got))
 	}
 	return ""
 }

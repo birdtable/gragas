@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"path"
 	"slices"
 	"strconv"
@@ -108,6 +107,9 @@ type ruleStoreBook struct {
 // line the plan, its journal and its entry keep of the command's words, and
 // words it gives no line for make no plan (ErrRuleUnsaid).
 func PlanRuleNew(ctx context.Context, p port.Ports, ask model.ChangeAsk, who string, record Liner, req model.NewStoredRule) (*model.RuleStorePlan, error) {
+	if req.Layer != "" && !isRuleSlug(req.Layer) {
+		return nil, &model.RuleRefused{Msg: fmt.Sprintf("%q is not a slug", req.Layer), Hint: "give --layer a layer of tags.jsonl"}
+	}
 	for _, s := range []string{req.Part, req.Concern} {
 		if !isRuleSlug(s) {
 			return nil, &model.RuleRefused{Msg: fmt.Sprintf("%q is not a slug", s), Hint: "give the part and the concern as lower-case words joined by hyphens, as --concern part.concern"}
@@ -143,10 +145,7 @@ func PlanRuleNew(ctx context.Context, p port.Ports, ask model.ChangeAsk, who str
 	}
 	entry := model.HistoryEntry{Kind: "new", Entity: "rule:" + string(rule.ID), After: model.Lifecycle{Status: rule.Status}, Changed: changedWords(ruleLine{}, rule)}
 	w := model.RuleWrite{Path: below(b.dir, file), Data: line, Append: true, Before: digestOrNone(b.rules[file])}
-	argv := []string{"gragas", "rule", "new", "--concern", req.Part + "." + req.Concern, "--statement", req.Statement, "--strength", string(req.Strength)}
-	for _, ref := range req.Sources {
-		argv = append(argv, "--source", ref)
-	}
+	argv := newRuleArgv(req, req.Layer)
 	writes, moved := []model.RuleWrite{w}, []movedLine{{file: file, is: line}}
 	if hasLock {
 		listed := []byte(string(rule.ID) + "\n")
@@ -170,8 +169,7 @@ func (b *ruleStoreBook) issued(p port.Ports, root model.Root) ([]byte, bool, err
 
 // draft is the new rule req asks for and the file its line goes to: the next
 // number of its concern after every rule's and every id of listed, which is
-// issued whether a rule still has its line or not. The part's folder says the
-// layer, so a part with no rule file has no place yet.
+// issued whether a rule still has its line or not. layerOf says the folder.
 func (b *ruleStoreBook) draft(req model.NewStoredRule, listed []string) (ruleLine, string, error) {
 	if err := b.eachLine(func(r ruleAt) bool {
 		listed = append(listed, string(r.rule.ID))
@@ -188,18 +186,9 @@ func (b *ruleStoreBook) draft(req model.NewStoredRule, listed []string) (ruleLin
 			}
 		}
 	}
-	layer := ""
-	for _, p := range slices.Sorted(maps.Keys(b.rules)) {
-		if steps := strings.Split(p, "/"); steps[1] == req.Part {
-			layer = steps[0]
-			break
-		}
-	}
-	if layer == "" {
-		return ruleLine{}, "", &model.RuleRefused{
-			Msg:  textSaid(b.names, fmt.Sprintf("the part %q has no rule file yet, so its layer is not known", req.Part)),
-			Hint: "add the empty file <layer>/" + b.names.Mask(req.Part) + "/rules/<concern>.jsonl, then run this again",
-		}
+	layer, err := b.layerOf(req)
+	if err != nil {
+		return ruleLine{}, "", err
 	}
 	concerns, err := b.tagsOf(concernDimension)
 	if err != nil {

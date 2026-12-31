@@ -316,6 +316,14 @@ func (c Context) Word() string {
 	return string(c)
 }
 
-// ConfirmUsage is the help of --confirm, one meaning in every command that
-// removes something.
-const ConfirmUsage = "The name of what is removed, again, as it cannot be taken back"
+// The help of the flags that several commands take, one meaning in each.
+const (
+	// ConfirmUsage is the help of --confirm: a removal, a withdrawal and a move
+	// to another rulebook ask for the name besides the yes.
+	ConfirmUsage = "The name the plan shows, typed again, to say yes to it"
+	// FromUsage is the help of --from, the source of one release.
+	FromUsage = "Where a release is fetched from: the one a project pins, or the one whose plugins are approved"
+	// ContentHashUsage is the help of --content-hash, the hash that release is
+	// held to.
+	ContentHashUsage = "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none"
+)

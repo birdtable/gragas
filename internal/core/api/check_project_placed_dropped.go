@@ -16,7 +16,7 @@ import (
 // What a tool is built into says which those are, so a tool whose build had no
 // answer in this run has none said: its row is already there.
 func (c *placedCheck) dropped() {
-	now := toPlace{unused: c.from.unused, off: c.off}
+	now := toPlace{unused: c.from.unused, off: c.off, roots: c.from.roots}
 	for _, tool := range c.from.tools() {
 		now.files = append(now.files, c.built[tool]...)
 	}

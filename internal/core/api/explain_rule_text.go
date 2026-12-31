@@ -79,7 +79,7 @@ func (r *projectRead) ruleText(ctx context.Context, row project.IndexRow) (model
 		return out, nil
 	}
 	rule := book.Rules[i]
-	out.Statement, out.Reasoning = rule.Statement, rule.Reasoning
+	out.Statement, out.Reasoning, out.NoTool = rule.Statement, rule.Reasoning, project.NoTool(rule)
 	out.Pair, out.NoPair = r.pairOf(ctx, out.Rule, book.Identity.Tested)
 	return out, nil
 }

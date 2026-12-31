@@ -43,8 +43,10 @@ func tipOf(v verb) verb {
 // is judged and reached as Fetch judges and reaches it (parseSource,
 // transport), and path is checked on its parsed form (checkPath) before
 // anything runs. The tip is fetched by its own refspec, HEAD and nothing
-// else, into the source's bare repository of the releases cache at tipRef
-// (tipOf), never to a tag, and the file is read there: the commit's
+// else, to tipRef (tipOf), never to a tag: first with no file contents, into
+// a repository of its own beside the source's in the releases cache (tipOne),
+// and where that does not serve, whole into the source's bare repository. The
+// file is read there: the commit's
 // listing is searched for path itself, byte for byte, so no pattern or
 // revision syntax in it is ever read, and the one blob it names is printed.
 // Nothing is checked out and no work tree is made. A path the listing does
@@ -108,12 +110,37 @@ func (g *Git) tipFile(ctx context.Context, from, path, old string) (_ model.TipF
 		return model.TipFile{}, err
 	}
 	if reach == nil {
-		reach = g.received(ctx, r, w, remoteFetch{tipOf(fetch), src, vals}, landTip())
-		if reach != nil && !unreached(src, reach) {
-			return model.TipFile{}, reach
-		}
+		return g.tipReached(ctx, r, w, remoteFetch{fetch, src, vals}, [2]string{path, old}, from)
 	}
-	return g.tipAnswer(ctx, repo, [2]string{path, old}, from, reach)
+	return g.tipKept(ctx, r, [2]string{path, old}, from, reach)
+}
+
+// tipReached is tipFile of a source that can be asked: one file of its tip
+// (tipOne), or else the whole tip, fetched into r.
+func (g *Git) tipReached(ctx context.Context, r cacheRepository, w work, f remoteFetch, names [2]string, from string) (model.TipFile, error) {
+	read, done, reach, err := g.tipOne(ctx, r, w, f, names)
+	if done || err != nil {
+		return read, err
+	}
+	if reach == nil {
+		reach = g.received(ctx, r, w, remoteFetch{tipOf(f.v), f.src, f.vals}, landTip())
+	}
+	switch {
+	case reach == nil:
+		if err := g.dropKept(ctx, r); err != nil {
+			return model.TipFile{}, err
+		}
+		return g.tipAnswer(ctx, r.repo, false, names, from, nil)
+	case !unreached(f.src, reach):
+		return model.TipFile{}, reach
+	}
+	return g.tipKept(ctx, r, names, from, reach)
+}
+
+// tipKept answers from the tip the cache kept, after reach.
+func (g *Git) tipKept(ctx context.Context, r cacheRepository, names [2]string, from string, reach error) (model.TipFile, error) {
+	kept, partial := keptRepo(r)
+	return g.tipAnswer(ctx, kept, partial, names, from, reach)
 }
 
 // tipAnswer reads the first of names, the second being tipRead's old, at
@@ -122,15 +149,15 @@ func (g *Git) tipFile(ctx context.Context, from, path, old string) (_ model.TipF
 // Cached. A kept tip with no file at path is its commit, Cached, beside the
 // fs.ErrNotExist, so a blocked fetch is never taken for a live one; a cache
 // that kept no tip is port.ErrNotFetched.
-func (g *Git) tipAnswer(ctx context.Context, repo string, names [2]string, from string, reach error) (model.TipFile, error) {
-	f, err := g.tipRead(ctx, repo, names[0], names[1])
+func (g *Git) tipAnswer(ctx context.Context, repo string, partial bool, names [2]string, from string, reach error) (model.TipFile, error) {
+	f, err := g.tipRead(ctx, repo, partial, names[0], names[1])
 	if reach == nil {
 		if err != nil {
 			return model.TipFile{}, err
 		}
 		return f, nil
 	}
-	if _, ok := errors.AsType[*Missing](err); ok {
+	if m, ok := errors.AsType[*Missing](err); ok && m != nil {
 		return model.TipFile{}, errors.Join(reach,
 			fmt.Errorf("%w: %s %s, and the cache kept no tip of it", port.ErrNotFetched, clip(g.cfg.Say, []byte(from)), reachWords(reach)))
 	}
@@ -157,19 +184,28 @@ func reachWords(reach error) string {
 	if errors.Is(reach, errNoSmartProtocol) {
 		return noSmartProtocol
 	}
-	if _, ok := errors.AsType[*notLanded](reach); ok {
+	if n, ok := errors.AsType[*notLanded](reach); ok && n != nil {
 		return "was read, but the cache could not take in what it sent"
+	}
+	if _, ok := errors.AsType[*notAsked](reach); ok {
+		if not, ok := errors.AsType[*NotReady](reach); ok {
+			return "was not asked: " + not.Observed() + "; to mend it: " + strings.Join(not.Steps(), "; ")
+		}
 	}
 	return "could not be reached"
 }
 
 // unreached is whether err, what reaching src answered, says src could not
 // be reached rather than that something was refused: git's fetch, or a
-// read on the way to src, failed (*Failed), or src is a path where nothing
-// is now. A refusal (*Refused, *NotReady, a host key ssh does not know)
-// is never unreached.
+// read on the way to src, failed (*Failed), src was never asked, for the temp
+// folder is refused (*notAsked), or src is a path where nothing is now. Any
+// other refusal (*Refused, *NotReady, a host key ssh does not know) is never
+// unreached.
 func unreached(src value, err error) bool {
-	if _, ok := errors.AsType[*Failed](err); ok {
+	if f, ok := errors.AsType[*Failed](err); ok && f != nil {
+		return true
+	}
+	if _, ok := errors.AsType[*notAsked](err); ok {
 		return true
 	}
 	if src.kind != kindPath {
@@ -185,7 +221,7 @@ func unreached(src value, err error) bool {
 // to the listing's size and to the cap. What stands at path instead, or at old,
 // is answered as tipFile says: one listing answers both names, so no fetch
 // comes between. A cache with no tipRef is a *Missing.
-func (g *Git) tipRead(ctx context.Context, repo, path, old string) (model.TipFile, error) {
+func (g *Git) tipRead(ctx context.Context, repo string, partial bool, path, old string) (model.TipFile, error) {
 	ref, err := parseRev(tipRef)
 	if err != nil {
 		return model.TipFile{}, err
@@ -194,10 +230,46 @@ func (g *Git) tipRead(ctx context.Context, repo, path, old string) (model.TipFil
 	if err != nil {
 		return model.TipFile{}, err
 	}
-	files, err := g.cacheTree(ctx, repo, commit)
+	list := g.cacheTree
+	if partial {
+		list = g.cacheNames
+	}
+	files, err := list(ctx, repo, commit)
 	if err != nil {
 		return model.TipFile{}, err
 	}
+	e, held := g.tipEntry(files, commit, path, old)
+	if held != nil {
+		// the commit is named beside the error, so a read at a kept tip can
+		// say which tip held no file
+		if errors.Is(held, fs.ErrNotExist) {
+			return model.TipFile{Commit: commit.text}, held
+		}
+		return model.TipFile{}, held
+	}
+	if e.size > maxListing {
+		return model.TipFile{}, g.failed("the file at the tip is past the cap", fmt.Errorf("%w: %q is %d bytes", gitrun.ErrPastCap, e.path, e.size))
+	}
+	data, err := g.run(ctx, repo, verbCacheBlob(), input{}, e.oid)
+	switch {
+	case err != nil && partial && ctx.Err() == nil && !errors.Is(err, gitrun.ErrPastCap):
+		// the kept tip holds its listing and only the files it was asked for
+		return model.TipFile{}, fmt.Errorf("%w: the cache kept the tip without %q", port.ErrNotFetched, clip(g.cfg.Say, []byte(e.path)))
+	case err != nil:
+		return model.TipFile{}, g.answer("git cat-file of the file at the tip failed", err)
+	}
+	if !partial && int64(len(data)) != e.size {
+		return model.TipFile{}, g.failed("git cat-file printed what it does not print", fmt.Errorf("%q is %d bytes, and the listing says %d", e.path, len(data), e.size))
+	}
+	if data == nil {
+		data = []byte{} // an empty file is an empty slice, as Blob answers one
+	}
+	return model.TipFile{Bytes: data, Commit: commit.text}, nil
+}
+
+// tipEntry is the regular file at path in files, the listing of commit. What
+// stands at path instead, or at old, is answered as tipFile says.
+func (g *Git) tipEntry(files []entry, commit value, path, old string) (entry, error) {
 	at := func(p string) (int, bool) {
 		return slices.BinarySearchFunc(files, p, func(e entry, p string) int { return strings.Compare(e.path, p) })
 	}
@@ -205,29 +277,13 @@ func (g *Git) tipRead(ctx context.Context, repo, path, old string) (model.TipFil
 	if !found || files[i].link || files[i].gitlink {
 		if old != "" {
 			if below, _ := at(path + "/"); found || below < len(files) && strings.HasPrefix(files[below].path, path+"/") {
-				return model.TipFile{}, port.ErrNoPlainList
+				return entry{}, port.ErrNoPlainList
 			}
 			if _, there := at(old); there {
-				return model.TipFile{}, port.ErrOldList
+				return entry{}, port.ErrOldList
 			}
 		}
-		// the commit is named beside the error, so a read at a kept tip can
-		// say which tip held no file
-		return model.TipFile{Commit: commit.text}, fmt.Errorf("%q is no file at the tip %s: %w", clip(g.cfg.Say, []byte(path)), commit.text, fs.ErrNotExist)
+		return entry{}, fmt.Errorf("%q is no file at the tip %s: %w", clip(g.cfg.Say, []byte(path)), commit.text, fs.ErrNotExist)
 	}
-	e := files[i]
-	if e.size > maxListing {
-		return model.TipFile{}, g.failed("the file at the tip is past the cap", fmt.Errorf("%w: %q is %d bytes", gitrun.ErrPastCap, e.path, e.size))
-	}
-	data, err := g.run(ctx, repo, verbCacheBlob(), input{}, e.oid)
-	if err != nil {
-		return model.TipFile{}, g.answer("git cat-file of the file at the tip failed", err)
-	}
-	if int64(len(data)) != e.size {
-		return model.TipFile{}, g.failed("git cat-file printed what it does not print", fmt.Errorf("%q is %d bytes, and the listing says %d", e.path, len(data), e.size))
-	}
-	if data == nil {
-		data = []byte{} // an empty file is an empty slice, as Blob answers one
-	}
-	return model.TipFile{Bytes: data, Commit: commit.text}, nil
+	return files[i], nil
 }

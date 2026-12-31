@@ -29,7 +29,7 @@ func TestASwitchAsksForThePublishersOfTheTargetsChecks(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w, _, _ := switchWorld(t, "fixture-parent", "", false)
-			target, _ := parentRelease(strings.Replace(standIn(t), `"name": "fixture-parent"`, `"name": "globex"`, 1))
+			target, _ := parentRelease(strings.Replace(withThePart(t, standIn(t)), `"name": "fixture-parent"`, `"name": "globex"`, 1))
 			withChecks(t, target, bookCheck{name: "no-dots", publisher: "birch", text: "b"})
 			hash := sumOf(t, switchTarget, target)
 			w.SeedRelease(switchTarget, "v0.9.0", target)

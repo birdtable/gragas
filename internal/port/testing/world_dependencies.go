@@ -28,8 +28,36 @@ func (w *World) SeedDependencies(root model.Root, p string, rows []model.Depende
 	w.dependencies[depKey{root, p}] = slices.Clone(rows)
 }
 
-// SeedDependenciesRefused makes Dependencies.Read of the manifest at p of root
-// answer err and no rows, as an adapter does for a manifest it cannot read.
+// SeedModule makes name what Dependencies.Module answers for the manifest at
+// p of root; "" takes it away.
+func (w *World) SeedModule(root model.Root, p, name string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.modules == nil {
+		w.modules = map[depKey]string{}
+	}
+	w.modules[depKey{root, p}] = name
+}
+
+// Module is the module seeded, "" for a manifest never seeded with one, and
+// refuses what Read refuses.
+func (d dependenciesPort) Module(root model.Root, p string) (string, error) {
+	d.w.mu.Lock()
+	defer d.w.mu.Unlock()
+	if _, err := d.w.rootOf("Dependencies.Module", root); err != nil {
+		return "", err
+	}
+	if err := inside(p); err != nil {
+		return "", err
+	}
+	if err := d.w.depErrs[depKey{root, p}]; err != nil {
+		return "", err
+	}
+	return d.w.modules[depKey{root, p}], nil
+}
+
+// SeedDependenciesRefused makes Dependencies.Read and Module of the manifest at p
+// of root answer err and nothing, as an adapter does for a manifest it cannot read.
 func (w *World) SeedDependenciesRefused(root model.Root, p string, err error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()

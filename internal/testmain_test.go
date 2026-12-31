@@ -37,8 +37,9 @@ import (
 // the run that started the tests, and crashMainFile the one file whose TestMain may call
 // it: any other would let them, or a name like them, through its isolation.
 // vacuousMain and vacuousMainFile are the same for the root internal's
-// VACUOUS_CHECK, and actionsMain and actionsMainFile for internal/repo/tools'
-// GITHUB_ACTIONS and CI.
+// VACUOUS_CHECK, actionsMain and actionsMainFile for internal/repo/tools'
+// GITHUB_ACTIONS and CI, and hostedMain and hostedMainFile for cmd/gragas'
+// GITHUB_ACTIONS.
 const (
 	crashMain     = "configtest.MainCrash"
 	crashMainFile = "internal/journeys/main_test.go"
@@ -49,6 +50,8 @@ const (
 	vacuousMainFile = "internal/layers_test.go"
 	actionsMain     = "configtest.MainActions"
 	actionsMainFile = "internal/repo/tools/main_test.go"
+	hostedMain      = "configtest.MainHosted"
+	hostedMainFile  = "cmd/gragas/main_test.go"
 
 	firstRuntime     = "plugin.FirstCompilerRuntime"
 	firstRuntimeFile = "internal/host/plugin/runtime_test.go"
@@ -64,6 +67,7 @@ func keepingMains() []keepingMain {
 		{crashMain, crashMainFile, "the crash settings and GITHUB_ACTIONS"},
 		{vacuousMain, vacuousMainFile, "the vacuous check's flag"},
 		{actionsMain, actionsMainFile, "GITHUB_ACTIONS and CI"},
+		{hostedMain, hostedMainFile, "GITHUB_ACTIONS"},
 	}
 }
 
@@ -80,7 +84,7 @@ func beforeRun() []string {
 	return []string{
 		// configtest.MainContained is Main run again in go-testkit's contain, for
 		// internal/journeys/overflow: it reads nothing before m.Run
-		"os.Exit", "configtest.Main", crashMain, vacuousMain, actionsMain, "configtest.MainContained", "configtest.NoLeaks", "Main", "m.Run",
+		"os.Exit", "configtest.Main", crashMain, vacuousMain, actionsMain, hostedMain, "configtest.MainContained", "configtest.NoLeaks", "Main", "m.Run",
 		"flag.Lookup", "flag.Bool",
 		"blockedChild", "rowChild", "runAsHelper",
 		// host/git's stand-in for git, this test binary rerun under another
@@ -886,7 +890,8 @@ func isMaker(c *ast.CallExpr, f *ast.File) bool {
 // that calls it anywhere but internal/journeys is a finding
 // (tests.isolation.1); the control is the journeys' own TestMain. The same
 // holds configtest.MainVacuous, which keeps VACUOUS_CHECK, to the root
-// internal's TestMain.
+// internal's TestMain, and configtest.MainHosted, which keeps GITHUB_ACTIONS,
+// to cmd/gragas'.
 func TestOnlyTheJourneysKeepTheCrashSettings(t *testing.T) {
 	t.Parallel()
 	src := func(main string) string {
@@ -903,6 +908,8 @@ func TestOnlyTheJourneysKeepTheCrashSettings(t *testing.T) {
 		{vacuousMainFile, vacuousMain, ""},
 		{vacuousMainFile, actionsMain, "TestMain calls configtest.MainActions, which only internal/repo/tools/main_test.go may: it keeps GITHUB_ACTIONS and CI"},
 		{actionsMainFile, actionsMain, ""},
+		{actionsMainFile, hostedMain, "TestMain calls configtest.MainHosted, which only cmd/gragas/main_test.go may: it keeps GITHUB_ACTIONS"},
+		{hostedMainFile, hostedMain, ""},
 	} {
 		fset := token.NewFileSet()
 		f, err := parser.ParseFile(fset, c.rel, src(c.main), 0)
@@ -1001,7 +1008,8 @@ func keeperRefs(fset *token.FileSet, files map[string]*ast.File, k keepingMain) 
 
 // TestOnlyTheJourneysReferToMainCrash holds the tree to crashMainRefs, with
 // plants beside the journeys' control: a wrapper a TestMain calls, an aliased
-// import taken as a function value, and a dot import; and MainVacuous taken
+// import taken as a function value, and a dot import; MainHosted taken as a
+// value outside cmd/gragas, beside its own; and MainVacuous taken
 // as a value outside the root internal, beside the root internal's own.
 func TestOnlyTheJourneysReferToMainCrash(t *testing.T) {
 	t.Parallel()
@@ -1027,6 +1035,8 @@ func TestOnlyTheJourneysReferToMainCrash(t *testing.T) {
 		{"a folder below configtest's own", "internal/config/testing/sub/main_test.go", "package p\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\tconfigtest \"" + configtestPath + "\"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(configtest.MainCrash(m)) }\n", true},
 		{"configtest's own folder", "internal/config/testing/isolate_test.go", "package configtest_test\n\nimport configtest \"" + configtestPath + "\"\n\nvar _ = configtest.MainCrash\n", false},
 		{"the journeys' own", crashMainFile, "package p\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\tconfigtest \"" + configtestPath + "\"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(configtest.MainCrash(m)) }\n", false},
+		{"MainHosted outside cmd/gragas", "internal/dev/join/main_test.go", "package p\n\nimport configtest \"" + configtestPath + "\"\n\nvar keep = configtest.MainHosted\n", true},
+		{"cmd/gragas' own", hostedMainFile, "package p\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\tconfigtest \"" + configtestPath + "\"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(configtest.MainHosted(m)) }\n", false},
 		{"MainVacuous outside the root internal", "internal/dev/join/main_test.go", "package p\n\nimport configtest \"" + configtestPath + "\"\n\nvar keep = configtest.MainVacuous\n", true},
 		{"the root internal's own", vacuousMainFile, "package p\n\nimport (\n\t\"os\"\n\t\"testing\"\n\n\tconfigtest \"" + configtestPath + "\"\n)\n\nfunc TestMain(m *testing.M) { os.Exit(configtest.MainVacuous(m)) }\n", false},
 	} {

@@ -70,18 +70,14 @@ func PluginTest(ctx context.Context, p port.Ports, dir string, say func(string) 
 		return out, err
 	}
 	if b.HasWasm {
-		trial, refused, err := tryModule(ctx, p, b)
+		trials, err := tryModule(ctx, p, &b)
 		if err != nil {
 			return out, err
 		}
-		b.Refused = refused
-		if trial != nil {
-			defer func() { err = errors.Join(err, trial.Close()) }()
-			b.Plugin = trial
-		}
+		defer func() { err = errors.Join(err, closeTrials(trials)) }()
 	}
 	codec := wire.New(p.FileNames)
-	e := plugintest.Engine{Contract: wire.Contract, Features: wire.Features(), Opener: p.Plugins.Judge, Ends: rangeEnds, Encode: codec.EncodeRequest, Rules: rulesOf(codec, needsOf(b)), Say: say}
+	e := plugintest.Engine{Contract: wire.Contract, Features: wire.Features(), Opener: p.Plugins.Judge, Ends: rangeEnds, Encode: codec.EncodeRequest, Rules: rulesOf(codec, manifestOf(b)), Say: say}
 	if plugintest.IsHarness(b.Manifest) {
 		out.Kind = model.PluginTestHarness
 		e.Harness = func(m plugin.Harness) error { return pluginbundle.JudgeHarnessManifest(ref, m) }
@@ -96,39 +92,57 @@ func PluginTest(ctx context.Context, p port.Ports, dir string, say func(string) 
 }
 
 // tryModule has the host try the bundle's module (port.Plugins.Try) with its
-// manifest as C1 reads it, the zero manifest where C1 reads none: the trial,
-// or, where the host refused the module (port.ErrModule), why, which is C5's
-// answer. Nothing a trial answers is run here: plugin test runs no step. Any
-// other error is the operation's.
-func tryModule(ctx context.Context, p port.Ports, b plugintest.Bundle) (port.Trial, string, error) {
-	m, _ := plugintest.ManifestOf(b.Manifest)
+// manifest as C1 reads it, the zero manifest where C1 reads none, and try it
+// again under the compiler (TryCompiled). It fills b with each trial, or with
+// why there is none, which is C5's answer, and answers the trials for the
+// caller to close. Nothing a trial answers is run here: plugin test runs no
+// step. Any other error is the operation's.
+func tryModule(ctx context.Context, p port.Ports, b *plugintest.Bundle) ([]port.Trial, error) {
+	m := manifestOf(*b)
 	t, err := p.Plugins.Try(ctx, m, b.Wasm)
 	switch {
-	case errors.Is(err, port.ErrModule) || overTimeCompiling(err):
-		return nil, err.Error(), nil
+	case refusesModule(err):
+		b.Refused = err.Error()
+		return nil, nil
 	case err != nil:
-		return nil, "", fmt.Errorf("the module of the bundle could not be tried: %w", err)
+		return nil, fmt.Errorf("the module of the bundle could not be tried: %w", err)
 	}
-	return t, "", nil
+	b.Plugin = t
+	compiled, err := p.Plugins.TryCompiled(ctx, m, b.Wasm)
+	switch {
+	case errors.Is(err, port.ErrNoCompiler):
+		b.Uncompiled = err.Error()
+	case refusesModule(err):
+		b.CompilerRefused = err.Error()
+	case err != nil:
+		return nil, errors.Join(fmt.Errorf("the module of the bundle could not be tried under the compiler: %w", err), t.Close())
+	default:
+		b.Compiled = compiled
+		return []port.Trial{t, compiled}, nil
+	}
+	return []port.Trial{t}, nil
 }
 
-// overTimeCompiling is whether err is a module whose compile went past its
-// deadline: the host refused it as it refuses any module it could not open.
-func overTimeCompiling(err error) bool {
-	limit, is := errors.AsType[*plugin.LimitError](err)
-	return is && limit.Compiling != nil
+// closeTrials closes each trial.
+func closeTrials(trials []port.Trial) error {
+	var all []error
+	for _, t := range trials {
+		all = append(all, t.Close())
+	}
+	return errors.Join(all...)
 }
 
-// needsOf is what the bundle's manifest needs, nothing where C1 reads none.
-func needsOf(b plugintest.Bundle) []string {
+// manifestOf is the bundle's manifest, the zero manifest where C1 reads none.
+func manifestOf(b plugintest.Bundle) plugin.Tool {
 	m, _ := plugintest.ManifestOf(b.Manifest)
-	return m.Needs
+	return m
 }
 
 // rulesOf is the codec's reading of a call's answer, as a typed call of r
-// reads it: C9's and C13's rules, past the response schema (C8), and a compare
-// answer held to what the plugin needs.
-func rulesOf(c *wire.Codec, needs []string) func(r plugin.Request, answer []byte, grants []string) error {
+// reads it: C9's and C13's rules, past the response schema (C8), a compare
+// answer held to what the plugin needs, and a build answer judged by
+// judgeBuild, which a project's build goes through.
+func rulesOf(c *wire.Codec, m plugin.Tool) func(r plugin.Request, answer []byte, grants []string) error {
 	return func(r plugin.Request, answer []byte, grants []string) error {
 		var err error
 		switch r.Op {
@@ -147,18 +161,11 @@ func rulesOf(c *wire.Codec, needs []string) func(r plugin.Request, answer []byte
 				_, err = c.DecodeRank(answer, len(in.Pairs))
 			}
 		case plugin.OpBuild:
-			var in plugin.BuildRequest
-			if err = in.FromCanon(r.Body); err == nil {
-				mark := ""
-				if in.Mark != nil {
-					mark = *in.Mark
-				}
-				_, err = c.DecodeBuild(answer, mark)
-			}
+			err = buildCase(c, m, r, answer)
 		case plugin.OpCompare:
 			var got plugin.CompareResponse
 			if got, err = c.DecodeCompare(answer); err == nil {
-				err = got.HeldTo(needs)
+				err = got.HeldTo(m.Needs)
 			}
 		case plugin.OpReport:
 			_, err = c.DecodeReport(answer)
@@ -169,6 +176,30 @@ func rulesOf(c *wire.Codec, needs []string) func(r plugin.Request, answer []byte
 		}
 		return err
 	}
+}
+
+// buildCase holds a build answer to the codec's rules and to judgeBuild. A
+// manifest C1 does not read has no name and no build to hold it to, and is
+// red at C1 already.
+func buildCase(c *wire.Codec, m plugin.Tool, r plugin.Request, answer []byte) error {
+	var in plugin.BuildRequest
+	if err := in.FromCanon(r.Body); err != nil {
+		// the refusal stands in its own words, which C9 prints
+		return fmt.Errorf("%w", err)
+	}
+	mark := ""
+	if in.Mark != nil {
+		mark = *in.Mark
+	}
+	got, err := c.DecodeBuild(answer, mark)
+	if err != nil {
+		// a bare %w: the line is the codec's, and its type is read
+		return fmt.Errorf("%w", err)
+	}
+	if m.Name == "" {
+		return nil
+	}
+	return judgeBuild(m, in.Packages, got)
 }
 
 // pluginCases reads testdata/cases: one folder to a case, by name. loose are

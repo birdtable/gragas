@@ -29,6 +29,8 @@ const contentHashFlag = "--content-hash"
 // project l, whose lock is not nil, the lock's file, and what the run was
 // asked.
 type upgradeRead struct {
+	// word is the command that reads, "" for upgrade.
+	word string
 	// line makes the command lines of the plan, nil for none.
 	line     LineMaker
 	p        port.Ports
@@ -52,6 +54,8 @@ type upgradeRead struct {
 	// of its sums, nil for none.
 	stamp     string
 	checksums []byte
+	// skips are the pin's skips as a switch leaves them, nil for as they are.
+	skips []model.Skip
 	// recordOwed says the record of weaker lines lacks a tool of the lock's
 	// release that upgrade can compare, which is work of its own
 	recordOwed bool
@@ -132,7 +136,7 @@ func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string, read 
 	}
 	what := "release " + pin.version + " of " + pin.rulebook
 	if says, asks, ok := NewerEngine(err); ok {
-		return pinnedRelease{}, notReadyUpgrade(advise("install gragas "+asks+" or later "+againLine), "%s: %s", what, says)
+		return pinnedRelease{}, notReadyUpgrade(advise("install gragas "+asks+" or later "+r.again()), "%s: %s", what, says)
 	}
 	if RefusedRelease(err) {
 		hint = wayOut(err, pin, hint)
@@ -143,12 +147,12 @@ func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string, read 
 		if ref, ok := errors.AsType[*release.Refused](err); ok && ref.Cause == release.FileChanged && pin.field != r.lockFile+": fingerprint" {
 			// it changed in this machine's cache, which is no fault of the release;
 			// the lock's release keeps its own way on, over the lock
-			hint = "change nothing in the releases cache, " + againLine
+			hint = "change nothing in the releases cache, " + r.again()
 		}
 		return pinnedRelease{}, refusedOver(err, advise(hint), "%s: %s", what, why)
 	}
 	if _, newer := errors.AsType[*contract.NotReady](err); newer {
-		return pinnedRelease{}, notReadyUpgrade(advise("install a gragas that reads this release "+againLine), "%s: %s", what, why)
+		return pinnedRelease{}, notReadyUpgrade(advise("install a gragas that reads this release "+r.again()), "%s: %s", what, why)
 	}
 	next := r.reach()
 	if errors.Is(err, port.ErrSourceForm) {
@@ -156,7 +160,7 @@ func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string, read 
 	} else if tablesRefused(err) {
 		next = r.maintainer("to mend release " + pin.version)
 	} else if _, held := errors.AsType[*release.CacheError](err); held {
-		next = cacheReach
+		next = r.cacheReach()
 	}
 	return pinnedRelease{}, notReadyUpgrade(advise(next), "%s could not be read: %s", what, why)
 }
@@ -172,7 +176,7 @@ func (r upgradeRead) unlisted(err error) error {
 	}
 	if errors.Is(err, port.ErrListingLate) {
 		// a late host is no matter of the agent's key
-		return notReadyUpgrade(advise("run gragas upgrade again; if it ends the same way, see that this machine reaches "+release.Shown(r.said.say(r.l.Pin.Source))+" without a proxy, since gragas uses none"),
+		return notReadyUpgrade(advise("run "+r.command()+" again; if it ends the same way, see that this machine reaches "+release.Shown(r.said.say(r.l.Pin.Source))+" without a proxy, since gragas uses none"),
 			what, r.l.Pin.Rulebook, err)
 	}
 	if why := UnlistedSSH(r.l.Pin.Source); why != "" {
@@ -180,7 +184,7 @@ func (r upgradeRead) unlisted(err error) error {
 		if mend == "" {
 			mend = "make " + release.Shown(r.said.say(r.l.Pin.Source)) + " readable from here"
 		}
-		return notReadyUpgrade(advise(mend+", or, if only your ssh agent holds the key, clone the rulebook's repository and name the clone's folder as source in "+r.l.PinPath+", "+againLine),
+		return notReadyUpgrade(advise(mend+", or, if only your ssh agent holds the key, clone the rulebook's repository and name the clone's folder as "+r.sourceAt()+", "+r.again()),
 			what+"; %s", r.l.Pin.Rulebook, err, why)
 	}
 	return notReadyUpgrade(advise(r.reach()), what, r.l.Pin.Rulebook, err)
@@ -245,7 +249,7 @@ func (r upgradeRead) source(ctx context.Context) (upgradeSource, error) {
 		return upgradeSource{}, refusedOver(refused, advise(r.maintainer("to mend "+release.WithdrawnPath)), "the withdrawn list of %s is refused: %s", r.l.Pin.Rulebook, msg)
 	}
 	if newer, ok := errors.AsType[*release.NotReady](err); ok {
-		return upgradeSource{}, notReadyUpgrade(advise("install a gragas that reads this list "+againLine), "the withdrawn list of %s: %s", r.l.Pin.Rulebook, newer.Msg)
+		return upgradeSource{}, notReadyUpgrade(advise("install a gragas that reads this list "+r.again()), "the withdrawn list of %s: %s", r.l.Pin.Rulebook, newer.Msg)
 	}
 	if err != nil {
 		return upgradeSource{}, notReadyUpgrade(advise(r.reach()), "the withdrawn list of %s could not be read: %v", r.l.Pin.Rulebook, err)

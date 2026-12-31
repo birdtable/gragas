@@ -35,6 +35,9 @@ func listedLead(rules []model.ListedRule, ref model.ListedSince) []model.Block {
 		if r.Why != "" {
 			said[0] += ", " + r.Why
 		}
+		if r.NoTool != "" {
+			said = append(said, "no tool can judge it: "+r.NoTool)
+		}
 		for _, d := range r.Differences {
 			said = append(said, differenceSaid(d))
 		}

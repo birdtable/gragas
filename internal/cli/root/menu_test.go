@@ -2,16 +2,22 @@ package root
 
 import (
 	"context"
-	"github.com/birdtable/gragas/internal/cli/kit"
-	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"errors"
+	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
+
+	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/birdtable/gragas/internal/config"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -213,6 +219,56 @@ func TestTheBareCommandAtATerminalOffersTheMenuAndRunsThePick(t *testing.T) {
 	}
 	if len(sc.out.Picked) != 1 || sc.out.Picked[0] != menuTitle+" ["+menuHint+"]" {
 		t.Errorf("picked = %v, want the title and the answering line", sc.out.Picked)
+	}
+}
+
+// stoppedAt is a terminal whose question is stopped while it is open and
+// answered after that.
+type stoppedAt struct {
+	port.Terminal
+	stop func()
+}
+
+func (s stoppedAt) CanAsk() bool { return true }
+
+func (s stoppedAt) Pick(string, []model.Choice, string) (string, bool) {
+	s.stop()
+	return "version", true
+}
+
+// TestACommandPickedAfterAStopIsNotRun: a signal that comes while the menu is
+// open ends the run on the closing word failed, with the stop said once, and
+// what is picked after it does not run.
+// Risk: Ctrl+C at the numbered question says that the run ends, and the Enter
+// after it runs a command. Planted: the menu's answer taken without a look at
+// the context.
+func TestACommandPickedAfterAStopIsNotRun(t *testing.T) {
+	t.Parallel()
+	f := world(t)
+	p, out := process(t, f)
+	p.Config = config.Config{StateDir: t.TempDir()}
+	p, sc := attach(t, p)
+	cause := errors.New("planted signal received")
+	p.Stopped = func(ctx context.Context) bool { return errors.Is(context.Cause(ctx), cause) }
+	p.Draw = func(ctx context.Context, tree *cobra.Command, onError func(io.Writer, error)) error {
+		c, cancel := context.WithCancelCause(ctx)
+		defer cancel(nil)
+		p.World.Terminal.(*stoppedAt).stop = func() { cancel(cause) }
+		return draw(nil)(c, tree, onError)
+	}
+	p.World.Terminal = &stoppedAt{Terminal: p.World.Terminal}
+	if code := Execute(t.Context(), p); code != exit.Failed {
+		t.Errorf("exit %d, want %d", code, exit.Failed)
+	}
+	if out.String() != "" || len(sc.out.Said) > 0 || len(sc.out.Shown) != 1 {
+		t.Errorf("the run says more than its one ending, or none:\n%s%s", out.String(), sc.output())
+	}
+	if shown := sc.output(); sc.closing() != model.Failed || !strings.Contains(shown, stoppedAtMenu) {
+		t.Errorf("the run ends on %q, want %q and %q:\n%s", sc.closing(), model.Failed, stoppedAtMenu, shown)
+	}
+	said := strings.Join(sc.diag.Said, "\n")
+	if n := strings.Count(said, fmt.Sprintf(stopHeard, cause)); n != 1 {
+		t.Errorf("the stop is said %d times, want once:\n%s", n, said)
 	}
 }
 

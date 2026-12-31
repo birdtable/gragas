@@ -327,6 +327,9 @@ type bounds struct {
 	// open is a run whose data files are not known ahead, the run mode's:
 	// every write past the first that is not the record falls between files.
 	open bool
+	// noRecord is that the run keeps no history line, so a history file among
+	// the files it writes is a file as any other, and no write ends the run.
+	noRecord bool
 	// intentLate is the planted bug of the run mode: a write path that
 	// begins no run in the file journal before it writes;
 	// heldIntent is that the run was held back, so the run stops for the
@@ -387,7 +390,7 @@ func (b *bounds) at() {
 
 // wrote moves the run on once a file is written.
 func (b *bounds) wrote(path string) {
-	if path == b.record || (b.open && isRecord(path)) {
+	if !b.noRecord && (path == b.record || (b.open && isRecord(path))) {
 		b.recorded = true
 		return
 	}

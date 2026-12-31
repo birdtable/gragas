@@ -101,7 +101,7 @@ func TestCheckListSinceSaysTheRulesThatStandOtherwise(t *testing.T) {
 	}
 
 	pin := read(t, dir, filepath.Join(".gragas", "pin.json"))
-	write(t, dir, filepath.Join(".gragas", "pin.json"), strings.TrimSuffix(pin, "}\n")+`,"skip":[{"rule":"go.errors.1"}]}`+"\n")
+	write(t, dir, filepath.Join(".gragas", "pin.json"), strings.TrimSuffix(pin, "}\n")+`,"skip":[{"rule":"go.errors.1","reason":"r"}]}`+"\n")
 	plain = run(t, dir, env, "check").code
 	ends(t, "since a commit that took the rule", run(t, dir, env, "check", "--list", "--since", "HEAD"), plain,
 		"go.errors.1 (must, active): left out", "taken, now left out", "was no skip line")
@@ -173,4 +173,50 @@ func TestARefWhoseReleaseIsNotHeldSaysHowToBringIt(t *testing.T) {
 
 	ends(t, "since a commit with no lock", run(t, dir, env, "check", "--list", "--since", "unlocked"), 4,
 		"not ready", "no lock beside the pin")
+}
+
+// TestStatusAfterACheckSaysTheRequiredRulesThatCantFail: check writes the
+// counts and the built binary's status shows them, at both widths; a record
+// without them says they were not counted. Risk: numbers the check writes and
+// status does not show, or a record with none read as none that can't fail.
+func TestStatusAfterACheckSaysTheRequiredRulesThatCantFail(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	env["COLUMNS"] = "80"
+	shortFolders(t, env)
+	source := releaseRepo(t, env)
+	dir := projectRepo(t, "gate")
+	holdTiers(t, dir, "gate")
+	releasePin(t, dir, source)
+	lockExample(t, dir)
+	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0, "is fetched")
+	run(t, dir, env, "check")
+	shown := func(name, width string) {
+		env["COLUMNS"] = width
+		r := run(t, dir, env, "status")
+		if r.code != 0 {
+			t.Fatalf("%s: exit %d\n%s%s", name, r.code, r.stdout, r.stderr)
+		}
+		_, rules, _ := strings.Cut(r.stdout, "\nRules\n")
+		uitest.Golden(t, name, scrub(rules, dir))
+	}
+	shown("status-required-80", "80")
+	shown("status-required-40", "40")
+
+	held := filepath.Join(".gragas", "holds.json")
+	var record map[string]any
+	if err := json.Unmarshal([]byte(read(t, dir, held)), &record); err != nil {
+		t.Fatal(err)
+	}
+	counts, _ := record["holds"].(map[string]any)
+	if counts["required"] == nil {
+		t.Fatalf("the check wrote no required rules: %v", record["holds"])
+	}
+	delete(counts, "required")
+	without, err := json.Marshal(record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, held, string(without)+"\n")
+	shown("status-uncounted-80", "80")
 }

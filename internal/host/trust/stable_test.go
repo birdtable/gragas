@@ -40,36 +40,42 @@ func TestTheTempFoldersRefusalsAreInTheWordsOfTheTempFolder(t *testing.T) {
 		t.Fatalf("the walk of a folder its group may write = %v: want go-files's *Unsafe with a fix", err)
 	}
 	var u *Unsafe
-	if err := refusal(fmt.Errorf("temp: %w", walked)); !errors.As(err, &u) || u.Observed != walked.Observed || len(u.Fix) == 0 {
+	tree := []Apart{WorkTree("/w")}
+	never := func(Apart) bool { return false }
+	if err := refusal(fmt.Errorf("temp: %w", walked), tree, never); !errors.As(err, &u) || u.Observed != walked.Observed || len(u.Fix) == 0 {
 		t.Errorf("the walk's refusal = %v: want an *Unsafe in its words with a fix", err)
 	}
-	if err := refusal(fmt.Errorf("/w/tmp: %w", gotrust.ErrInside)); !errors.As(err, &u) || !strings.Contains(u.Observed, "work tree") || !strings.Contains(strings.Join(u.Fix, "\n"), "outside the work tree") {
+	if err := refusal(fmt.Errorf("/w/tmp: %w", gotrust.ErrInside), tree, never); !errors.As(err, &u) || !strings.Contains(u.Observed, "work tree") || !strings.Contains(strings.Join(u.Fix, "\n"), "outside the work tree") {
 		t.Errorf("ErrInside = %v: want an *Unsafe that names the work tree", err)
 	}
 	apart := gotrust.Unsafe{Path: "/w", Observed: "/w is a folder it is kept apart from"}
-	if err := refusal(fmt.Errorf("temp: %w", errors.Join(&apart, gotrust.ErrInside))); !errors.As(err, &u) || !strings.Contains(u.Observed, "work tree") || !strings.Contains(strings.Join(u.Fix, "\n"), "outside the work tree") {
+	if err := refusal(fmt.Errorf("temp: %w", errors.Join(&apart, gotrust.ErrInside)), tree, never); !errors.As(err, &u) || !strings.Contains(u.Observed, "work tree") || !strings.Contains(strings.Join(u.Fix, "\n"), "outside the work tree") {
 		t.Errorf("the walk's refusal by Who.Apart = %v: want an *Unsafe that names the work tree, with the fix of moving it", err)
 	}
 	other := errors.New("disk full")
-	if err := refusal(other); !errors.Is(err, other) || errors.As(err, &u) {
+	two := []Apart{WorkTree("/w"), {Name: "the source folder", Dir: "/s"}}
+	if err := refusal(gotrust.ErrInside, two, never); !errors.As(err, &u) || !strings.Contains(u.Observed, "holds, the work tree '/w' or the source folder '/s': ") {
+		t.Errorf("ErrInside of a folder that is not told = %v: want an *Unsafe that names both", err)
+	}
+	if err := refusal(other, tree, never); !errors.Is(err, other) || errors.As(err, &u) {
 		t.Errorf("another error = %v: want it as it is", err)
 	}
 }
 
-// TestTheWorkTreesAreAbsoluteAndThere: an empty entry is
+// TestTheFoldersKeptApartAreAbsoluteAndThere: an empty entry is
 // left out, a folder that is there is kept as an absolute clean path, and one
 // that is not there is an *Unsafe before anything is made. Planted: the missing
 // folder passed on to go-files.
-func TestTheWorkTreesAreAbsoluteAndThere(t *testing.T) {
+func TestTheFoldersKeptApartAreAbsoluteAndThere(t *testing.T) {
 	t.Parallel()
 	here := t.TempDir()
-	got, err := workTrees([]string{"", filepath.Join(here, "."), ""})
-	if err != nil || len(got) != 1 || got[0] != filepath.Clean(here) {
-		t.Errorf("workTrees(here) = %v, %v: want [%s]", got, err, here)
+	got, err := theirs([]Apart{{}, WorkTree(here + "/."), WorkTree(here), WorkTree("")})
+	if err != nil || len(got) != 1 || got[0] != WorkTree(filepath.Clean(here)) {
+		t.Errorf("theirs(here) = %v, %v: want [%s]", got, err, here)
 	}
 	var u *Unsafe
-	if _, err := workTrees([]string{filepath.Join(here, "gone")}); !errors.As(err, &u) || !strings.Contains(u.Observed, "cannot be checked") {
-		t.Errorf("workTrees(missing) = %v: want an *Unsafe", err)
+	if _, err := theirs([]Apart{WorkTree(filepath.Join(here, "gone"))}); !errors.As(err, &u) || !strings.Contains(u.Observed, "cannot be checked") {
+		t.Errorf("theirs(missing) = %v: want an *Unsafe", err)
 	}
 }
 
@@ -93,7 +99,7 @@ func TestTheStableTempFolderIsTmpInTheTempFolderOfTheAccount(t *testing.T) {
 		t.Errorf("second call %q, %v, first %q: the folder moved", second, err, first)
 	}
 	var u *Unsafe
-	if _, err := StableTemp([]string{filepath.Dir(filepath.Dir(first))}); !errors.As(err, &u) {
+	if _, err := StableTemp([]Apart{WorkTree(filepath.Dir(filepath.Dir(first)))}); !errors.As(err, &u) {
 		t.Errorf("StableTemp inside the work tree = %v: want an *Unsafe", err)
 	}
 }
@@ -262,7 +268,7 @@ func TestAFreshFolderIsItsCallersAloneAndGoesWithItsRemoval(t *testing.T) {
 		t.Errorf("the removal of %s took %s beside it: Stat = %v", one, other, err)
 	}
 	var u *Unsafe
-	if dir, _, err := FreshFolder([]string{filepath.Dir(filepath.Dir(other))}, nil, testPrefix); !errors.As(err, &u) {
+	if dir, _, err := FreshFolder([]Apart{WorkTree(filepath.Dir(filepath.Dir(other)))}, nil, testPrefix); !errors.As(err, &u) {
 		t.Errorf("FreshFolder kept apart from the folder holding the temp folder = %s, %v: want an *Unsafe", dir, err)
 	}
 	for _, prefix := range []string{"../store-", "a/b-"} {

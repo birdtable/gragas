@@ -97,6 +97,10 @@ type Config struct {
 	Gives func() (gosandbox.Block, error)
 }
 
+// ErrNoSystem is go-proc's: an error of Prepare or Works matches it on a
+// system that has no block at all, and not where one could not be set.
+var ErrNoSystem = gosandbox.ErrNoSystem
+
 // Sandbox is the adapter. Make it with New.
 type Sandbox struct {
 	cfg Config

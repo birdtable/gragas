@@ -137,6 +137,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas baseline` | Record today's findings so only new ones fail |
 | `gragas upgrade` | Move a project to a newer release of its rulebook |
 | `gragas plan` | Show what a change of the pin or a new release would do |
+| `gragas switch` | Move a project to another rulebook |
 | `gragas fetch` | Fetch the rulebook release a project's pin or a rulebook's parent names |
 | `gragas contract` | Check documents, read fields, write a fixture. Takes validate, fields, fixture |
 | `gragas help` | Show the help of a command |
@@ -148,13 +149,13 @@ Every command gragas has, from one registry. The full table, with where each run
 
 After `gragas init`, `upgrade` or `preset` writes files into `.gragas/presets`, add them to git, with the `git add` the run ends on, before `gragas check`: check holds a placed file only once git tracks it.
 
-A project in a folder below its repository's root is not served yet where a tool needs a line in its config, as ESLint, the TypeScript compiler and ast-grep do. Set gragas up at the repository's root: run `gragas init` there and the install lines it prints. `gragas check` then reads the tools' configs at the root; a `tsconfig.json` in a folder that is no package's is not read.
+A project in a folder below its repository's root is set up and checked from that folder: run `gragas init` there and the install lines it prints. The globs of its rules count from that folder; a glob that names `.github` is meant from the repository's root, and `gragas check` names a rule with such a glob. A tool that needs a line in its config, as ESLint, the TypeScript compiler and ast-grep do, is served there too, and a tool gragas doesn't know to serve there is refused by name. No trial on a hosted runner has shown this yet for a tool that needs such a line.
 
 ## The checks
 
 `task pre-push` runs the leak tier on the machine that pushes, and the pre-push hook runs it before every push: the one local check, kept local so private text is stopped before it is ever public. CI is the only proof of a change: `.github/workflows/test.yml` runs `go vet`, `go test` and the other checks on GitHub's hosted runners for the one combined pull request a change lands as, `.github/workflows/long-runs.yml` runs the nightly long runs (the suite on every system, race, shuffle, fuzz, the explorer in both engines, the scans, the release dry run), reports each red to one standing issue and holds nothing, and its extra checks `ci-release*` run the release tier each night, and a dispatch of it runs the tier at a branch head. Each check is a task of `Taskfile.yml`, in one of four tiers: `pre-commit` (the staged change reads and never rewrites, and holds no secret), `pre-push` (what leaves the machine is clean and the changed text well formed), `full` (every member the push leaves out, which `task landing`, a command a person can run, runs on a merged tree) and `release` (a fresh clone of the tag passes, with what only a release proves). A tier's wall time is judged against a number in `gate/budgets.yaml`, printed with each run, and this page does not repeat it. `docs/checks.md` has the setup, the tiers and the gate.
 
-The shared Go plumbing, the lock and the atomic write, comes from a private module.
+The shared Go plumbing, the lock and the atomic write, comes from public modules, such as `github.com/birdtable/go-files`.
 
 ## Development
 

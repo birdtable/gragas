@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas rule new` writes the first rule of a part that has no rule file: the file goes under the layer the part's tag implies, or the one `--layer` names.
+time: 2026-12-30T20:20:00Z

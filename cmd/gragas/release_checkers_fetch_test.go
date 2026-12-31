@@ -24,14 +24,16 @@ func TestAProjectTakesAReleaseWhoseChecksAgreeWithItsTable(t *testing.T) {
 	if !strings.Contains(row, stated) {
 		t.Fatalf("the released checkers.jsonl:\n%swant %s", row, stated)
 	}
-	for name, c := range map[string]struct{ old, now, folder, says string }{
-		"as it was written":      {},
-		"taken from another":     {old: `"licence"`, now: `"from":"base","licence"`},
-		"no row":                 {old: row, says: "names no check"},
-		"another folder":         {folder: "loops", says: "holds no folder of it"},
-		"no digest":              {old: stated + ",", says: "and its files have"},
-		"another digest":         {old: `"digest":"sha256:`, now: `"digest":"sha256:0`, says: "and its files have"},
-		"a publisher of 2 words": {old: `"publisher":"me"`, now: `"publisher":"oak tree"`, says: "a publisher's name is"},
+	const from = `"from":"base","licence"`
+	for name, c := range map[string]struct{ old, now, folder, code, says string }{
+		"as it was written":                    {},
+		"taken from another":                   {old: `"licence"`, now: from},
+		"taken from another, one byte changed": {old: `"licence"`, now: from, code: "X" + noLoopsCode[1:], says: "and its files have"},
+		"no row":                               {old: row, says: "names no check"},
+		"another folder":                       {folder: "loops", says: "holds no folder of it"},
+		"no digest":                            {old: stated + ",", says: "and its files have"},
+		"another digest":                       {old: `"digest":"sha256:`, now: `"digest":"sha256:0`, says: "and its files have"},
+		"a publisher of 2 words":               {old: `"publisher":"me"`, now: `"publisher":"oak tree"`, says: "a publisher's name is"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -42,6 +44,9 @@ func TestAProjectTakesAReleaseWhoseChecksAgreeWithItsTable(t *testing.T) {
 			}
 			if c.old != "" {
 				edit(t, release, "checkers.jsonl", c.old, c.now)
+			}
+			if c.code != "" {
+				writeIn(t, release, "checkers/no-loops/index.js", c.code)
 			}
 			if c.folder != "" {
 				if err := os.Rename(filepath.Join(release, "checkers", "no-loops"), filepath.Join(release, "checkers", c.folder)); err != nil {

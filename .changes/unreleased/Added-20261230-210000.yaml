@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+    A review binding takes `no_tool`, why no tool can judge the rule, and `gragas bind` writes it with `--no-tool`. `status` and `.gragas/holds.json` count the rules a reader judges as two numbers, `reader_by.no_tool` and `reader_by.no_check_yet`, for all rules and for the required ones; `status`, `explain` and `check --list` show the text.
+time: 2026-12-30T21:00:00Z

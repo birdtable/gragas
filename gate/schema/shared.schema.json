@@ -54,6 +54,7 @@
               }
             }
           },
+          "owner_calls": {"const": false, "description": "the owner makes none of the row's calls, so no exclusion spares it: the ban holds in the owner too"},
           "allow": {
             "type": "array",
             "description": "packages beside the owner that may reach the primitives, each with its why; shrink-only (gate/baselines.yaml, shared-allowances)",

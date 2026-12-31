@@ -45,6 +45,7 @@ func TestStatusSaysWhatAppliesAndEndsDone(t *testing.T) {
 			Rules []struct {
 				ID        string `json:"id"`
 				Statement string `json:"statement"`
+				Strength  string `json:"strength"`
 			} `json:"rules"`
 		} `json:"standings"`
 		Holds struct {
@@ -61,7 +62,7 @@ func TestStatusSaysWhatAppliesAndEndsDone(t *testing.T) {
 		t.Fatalf("status --json: %+v\n%s", doc, r.stdout)
 	}
 	if len(doc.Standings) != 1 || len(doc.Standings[0].Rules) != 1 || doc.Standings[0].Rules[0].ID != "go.errors.1" ||
-		doc.Standings[0].Rules[0].Statement != "Hold the gate task." {
+		doc.Standings[0].Rules[0].Statement != "Hold the gate task." || doc.Standings[0].Rules[0].Strength == "" {
 		t.Fatalf("status --json lists %+v, want go.errors.1 alone, with its statement\n%s", doc.Standings, r.stdout)
 	}
 	if doc.Holds.Counts != nil || doc.Holds.Reason == "" {

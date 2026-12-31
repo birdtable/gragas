@@ -21,6 +21,9 @@ import (
 type ciSeen struct {
 	// held is the file whose job runs it, "" where none does.
 	held string
+	// shared are the jobs that call a workflow by its repository's name, set
+	// where the step is missing.
+	shared []project.SharedCall
 	// read are the files there are.
 	read []string
 	// fault is why the first job that names it does not run it so that its

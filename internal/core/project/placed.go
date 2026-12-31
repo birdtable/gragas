@@ -23,11 +23,19 @@ type PlaceFile struct {
 	// Own is the project's own settings file that is merged into Data, by its
 	// path from the root, "" for the release's bytes alone.
 	Own string
+	// Root says the file stands in the folder that holds .gragas/ itself, by
+	// its name alone, as a plugin's root_file does.
+	Root bool
 }
 
 // Path is where the file is placed, relative to the folder that holds
 // .gragas/, as the lock names it.
-func (f PlaceFile) Path() string { return path.Join(presetsFolder, f.Tool, f.Name) }
+func (f PlaceFile) Path() string {
+	if f.Root {
+		return f.Name
+	}
+	return path.Join(presetsFolder, f.Tool, f.Name)
+}
 
 // Placing is what placing the files of a release does to a project.
 type Placing struct {
@@ -71,6 +79,10 @@ func (e *PlaceRefused) Error() string {
 // Placed says whether a file the lock holds is one gragas placed: a file of a
 // tool's folder in .gragas/presets, or below it.
 func Placed(at string) bool { return PlacedTool(at) != "" }
+
+// PlacedEntry says whether a tool file the lock holds is one gragas placed: one
+// in .gragas/presets, or one at the project's root by its name alone.
+func PlacedEntry(at string) bool { return Placed(at) || oneStep(at) }
 
 // PlacedTool is the tool whose folder in .gragas/presets the file at is of, or
 // below, "" where at is none gragas places.
@@ -149,9 +161,40 @@ func PlaceFiles(folder string, files []PlaceFile, held []model.LockFile, have ma
 // PlaceFilesOff is PlaceFiles where off are the tools nothing of which is on,
 // and the line of a held file of one says that.
 func PlaceFilesOff(folder string, files []PlaceFile, held []model.LockFile, have map[string][]byte, off map[string]bool, unused ...string) (Placing, error) {
+	return PlaceRooted(folder, files, held, have, Leaving{Off: off, Unused: unused})
+}
+
+// Leaving is what a placing knows of the files the release places no more.
+type Leaving struct {
+	// Roots are the names a file of the release's tools may have in the folder
+	// itself, each with its tool. A file the lock holds at one of them is a
+	// placed file; one at any other name outside the presets folder stays in
+	// the lock as it is.
+	Roots map[string]string
+	// Off are the tools nothing of which is on, and Unused the tools no part of
+	// the project uses.
+	Off    map[string]bool
+	Unused []string
+}
+
+// toolOf is the tool of the placed file at, "" where at is none.
+func (l Leaving) toolOf(at string) string {
+	if tool := PlacedTool(at); tool != "" {
+		return tool
+	}
+	return l.Roots[at]
+}
+
+// placeable is whether f names a path it may be placed at.
+func (f PlaceFile) placeable() bool {
+	return oneStep(f.Tool) && belowTool(f.Name) && (!f.Root || oneStep(f.Name))
+}
+
+// PlaceRooted is PlaceFilesOff told what leaving says.
+func PlaceRooted(folder string, files []PlaceFile, held []model.LockFile, have map[string][]byte, leaving Leaving) (Placing, error) {
 	want := map[string]PlaceFile{}
 	for _, f := range files {
-		if !oneStep(f.Tool) || !belowTool(f.Name) {
+		if !f.placeable() {
 			return Placing{}, fmt.Errorf("the release places %q for %q, which is no path below %s/<tool>/", f.Name, f.Tool, presetsFolder)
 		}
 		if strings.HasPrefix(strings.ToLower(path.Base(f.Name)), ".git") {
@@ -169,7 +212,7 @@ func PlaceFilesOff(folder string, files []PlaceFile, held []model.LockFile, have
 		paths = append(paths, at)
 	}
 	for _, h := range held {
-		if !Placed(h.Path) {
+		if leaving.toolOf(h.Path) == "" {
 			out.Tools = append(out.Tools, h)
 			continue
 		}
@@ -182,10 +225,11 @@ func PlaceFilesOff(folder string, files []PlaceFile, held []model.LockFile, have
 		f, placed := want[at]
 		data, there := have[at]
 		one := placeOne{at: at, shown: path.Join(folder, at), tool: f.Tool, own: f.Own, placed: placed, there: there, locked: locked[at], want: f.Data, have: data}
-		if tool := PlacedTool(at); slices.Contains(unused, tool) {
+		tool := leaving.toolOf(at)
+		if slices.Contains(leaving.Unused, tool) {
 			one.unused = tool
 		}
-		if tool := PlacedTool(at); off[tool] {
+		if leaving.Off[tool] {
 			one.off = tool
 		}
 		if why := one.refused(); why != "" {

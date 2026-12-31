@@ -424,6 +424,11 @@ type RulesDocumentRules struct {
 	// Decides: which rules a person or an agent works on next.
 	// Since contract 3.3.
 	Why TextOrEmpty `json:"why"`
+	// why no tool can judge the rule, as its rulebook says it; absent where it does not say.
+	// Decides: which rules a check is still to be built for.
+	// Since contract 3.3.
+	// Absent means "".
+	NoTool TextOrEmpty `json:"no_tool,omitempty"`
 	// the project's own lines about the rule.
 	// Decides: which rules a person or an agent works on next.
 	// Since contract 3.3.
@@ -445,6 +450,7 @@ func (v RulesDocumentRules) ToCanon() canon.Value {
 	keepPtr(o, "state", v.State, RulesDocumentRulesState.ToCanon)
 	o["partial"] = truthOf(v.Partial)
 	o["why"] = v.Why.ToCanon()
+	keep(o, "no_tool", v.NoTool.ToCanon(), v.NoTool != "")
 	o["differences"] = listOf(v.Differences, RulesDocumentRulesDifferences.ToCanon)
 	keepPtr(o, "was", v.Was, RulesDocumentRulesWas.ToCanon)
 	return o
@@ -456,7 +462,7 @@ func (v *RulesDocumentRules) FromCanon(c canon.Value) error { return v.fromAt(c,
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *RulesDocumentRules) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "rule", "from", "strength", "status", "state", "partial", "why", "differences", "was")
+	o, err := objectAt(c, at, "rule", "from", "strength", "status", "state", "partial", "why", "no_tool", "differences", "was")
 	if o == nil {
 		return err
 	}
@@ -468,6 +474,7 @@ func (v *RulesDocumentRules) fromAt(c canon.Value, at string) error {
 		field(o, at, "state", &v.State, ptrRead(readVia[RulesDocumentRulesState])),
 		field(o, at, "partial", &v.Partial, readTruth),
 		field(o, at, "why", &v.Why, readVia[TextOrEmpty]),
+		field(o, at, "no_tool", &v.NoTool, readVia[TextOrEmpty]),
 		field(o, at, "differences", &v.Differences, listRead(readVia[RulesDocumentRulesDifferences])),
 		field(o, at, "was", &v.Was, ptrRead(readVia[RulesDocumentRulesWas])),
 	)

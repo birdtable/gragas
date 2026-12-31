@@ -99,7 +99,7 @@ func TestAHooksAnswerIsTheOneAScriptGets(t *testing.T) {
 // handed a different command than a person is.
 func TestAMistypedLineCarriesTheLineItSays(t *testing.T) {
 	t.Parallel()
-	tree := (&session{rec: &recorder{}}).newRoot(t.Context())
+	tree := (&session{rec: &recorder{}, p: Process{Flags: outputFlags}}).newRoot(t.Context())
 	cases := []struct {
 		args []string
 		err  string

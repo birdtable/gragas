@@ -17,13 +17,17 @@ import (
 // test here seeds.
 func noMaps() map[string]string { return map[string]string{"rulemap/fixture-other.json": ""} }
 
-// planAsk is the ask for the base fixture at root, a first release.
+// planAsk is the ask for the base fixture at root, a first release. Its parent
+// is read from the cache the world has, unless rs names one.
 func planAsk(t *testing.T, root model.Root, rs coreapi.Releases) coreapi.ReleaseAsk {
 	t.Helper()
 	doc := fixtureFacts(t)
 	data, err := os.ReadFile("../../host/assets/release/actions.json")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if rs.Cache == "" {
+		rs.Cache, rs.Fetch = releasesCache, true
 	}
 	return coreapi.ReleaseAsk{
 		Root: root, Engine: string(doc.Versions.Engine), Date: string(doc.Release.Date), Releases: rs,

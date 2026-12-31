@@ -17,13 +17,13 @@ import (
 // its build on day, each rule of book by its id, the folders from the
 // repository's root. A line whose day has passed, or one with an until and no
 // day to judge it on, leaves out nothing.
-func pinLeftOut(book model.Book, folder string, skips []model.Skip, day string) []plugin.RuleLeftOut {
+func pinLeftOut(book model.Book, folder string, take []model.Take, skips []model.Skip, day string) []plugin.RuleLeftOut {
 	held := make(map[model.RuleID]bool, len(book.Rules))
 	for _, r := range book.Rules {
 		held[r.ID] = true
 	}
 	out := []plugin.RuleLeftOut{}
-	for _, s := range project.SkipsByRuleID(skips, book.Rules) {
+	for _, s := range project.LineSkips(take, skips, book.Rules) {
 		first := ""
 		if len(s.In) > 0 {
 			first = s.In[0]
@@ -38,6 +38,16 @@ func pinLeftOut(book model.Book, folder string, skips []model.Skip, day string) 
 		slices.Sort(folders)
 		out = append(out, plugin.RuleLeftOut{Rule: s.Rule, Folders: folders, Until: s.Until})
 	}
+	if len(take) > 0 {
+		for _, r := range book.Rules {
+			if slices.ContainsFunc(take, func(k model.Take) bool { return project.LineNames(r, k.Rule, k.Subject) }) {
+				continue
+			}
+			// Not taken anywhere, whatever a line of skip says of a folder.
+			out = slices.DeleteFunc(out, func(l plugin.RuleLeftOut) bool { return l.Rule == string(r.ID) })
+			out = append(out, plugin.RuleLeftOut{Rule: string(r.ID), Folders: []string{}})
+		}
+	}
 	slices.SortStableFunc(out, func(a, b plugin.RuleLeftOut) int { return strings.Compare(a.Rule, b.Rule) })
 	return out
 }
@@ -49,7 +59,7 @@ func (o ownSettings) withKept(book model.Book, left []plugin.RuleLeftOut) []plug
 	if o.keep == nil || len(o.keep.added) == 0 {
 		return left
 	}
-	out := slices.Concat(left, pinLeftOut(book, o.folder, o.keep.added, o.keep.today))
+	out := slices.Concat(left, pinLeftOut(book, o.folder, nil, o.keep.added, o.keep.today))
 	slices.SortStableFunc(out, func(a, b plugin.RuleLeftOut) int { return strings.Compare(a.Rule, b.Rule) })
 	return out
 }

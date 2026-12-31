@@ -52,10 +52,11 @@ type Document struct {
 
 // Documents are the generated files, in a fixed order, made from the registry
 // and from a command tree built the way a run builds it. readme is the README
-// as it stands: only the table between its markers is replaced.
-func Documents(ctx context.Context, readme []byte) ([]Document, error) {
+// as it stands: only the table between its markers is replaced. flags gives
+// the tree the output flags, as Process.Flags does.
+func Documents(ctx context.Context, readme []byte, flags func(tree *cobra.Command)) ([]Document, error) {
 	reg := commands()
-	tree := (&session{}).newRoot(ctx)
+	tree := (&session{p: Process{Flags: flags}}).newRoot(ctx)
 	if bad := reg.TreeProblems(treeNames(tree)); len(bad) > 0 {
 		return nil, fmt.Errorf("the command tree and the registry disagree: %s", strings.Join(bad, ", "))
 	}

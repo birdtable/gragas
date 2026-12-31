@@ -140,6 +140,8 @@ func names() map[string]string {
 	return map[string]string{
 		"entries.response/entries/[]":           "Entry",
 		"entries.response/entries/[]/except/[]": "Except",
+		"preset_entry/checker":                  "PresetChecker",
+		"build_entry/checker":                   "BuildChecker",
 		"result/left_out":                       "LeftOut",
 		"findings.response/findings/[]":         "Finding",
 		"rank.request/pairs/[]":                 "Pair",

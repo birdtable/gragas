@@ -175,7 +175,7 @@ func mayBind(rule ruleLine, bound model.Binding, given bool) error {
 func lineBindingOf(b model.Binding) (lineBinding, error) {
 	out := lineBinding{
 		Tool: b.Tool, Target: string(b.Target), Entry: b.Key, Severity: string(b.Severity), Rung: int(b.Rung), RunPoint: string(b.RunPoint),
-		Pair: b.Pair, PairPath: b.PairPath, Misses: b.Misses, Reason: b.Reason, Remedy: b.Remedy, Tightens: string(b.Tightens), Checker: b.Checker,
+		Pair: b.Pair, PairPath: b.PairPath, Misses: b.Misses, NoTool: b.NoTool, Reason: b.Reason, Remedy: b.Remedy, Tightens: string(b.Tightens), Checker: b.Checker,
 	}
 	var options, owner, shownBy any
 	if len(b.ShownBy) > 0 {
@@ -212,6 +212,9 @@ func bindArgv(id model.RuleID, b model.Binding) ([]string, error) {
 		"--target", string(b.Target), "--severity", string(b.Severity), "--rung", strconv.Itoa(int(b.Rung)), "--run-point", string(b.RunPoint)}
 	if b.Pair != 0 {
 		argv = append(argv, "--pair", strconv.Itoa(b.Pair))
+	}
+	if b.NoTool != "" {
+		argv = append(argv, "--no-tool", b.NoTool)
 	}
 	if b.PairPath != "" {
 		argv = append(argv, "--pair-path", b.PairPath)

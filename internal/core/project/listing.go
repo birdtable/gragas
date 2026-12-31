@@ -31,7 +31,7 @@ func ListRules(rules []model.Rule, ask Listing) []model.ListedRule {
 		if r.Status != model.Active && r.Status != model.Trial {
 			continue
 		}
-		row := model.ListedRule{Rule: r.ID, Strength: r.Strength, Status: r.Status}
+		row := model.ListedRule{Rule: r.ID, Strength: r.Strength, Status: r.Status, NoTool: NoTool(r)}
 		part, _, _ := strings.Cut(string(r.ID), ".")
 		switch {
 		case ask.LeftOut(r.ID):
@@ -96,7 +96,7 @@ func stateOf(r model.Rule, ask Listing) (state model.RuleState, partial bool, wh
 		return model.StateTextOnly, false, readersRule
 	case HoldOpen:
 	}
-	if why == openUnbound {
+	if why == OpenUnbound {
 		return model.StateTextOnly, false, why
 	}
 	return model.StateNotChecked, false, why

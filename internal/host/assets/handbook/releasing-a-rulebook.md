@@ -65,6 +65,18 @@ A file under `presets/` that a plugin builds its preset from is compared with th
 
 A project then takes the release by the hash of its content ([pinning a release](pinning-a-release.md)).
 
+## What a built checker is held to
+
+`release` refuses a built checker when a file given to `--checkers` isn't in `checkers/<name>/` at the same path with the same bytes. Where that folder has a `dist`, every file of it must be given. Build the checker, prove it, and give `--checkers` its files as the checkout holds them. Tests and sources you leave out are fine.
+
+It also refuses a checker while a binding that names it has no current passing proof, and names the rule. A binding at `off`, of a retired rule or judged by a review needs none. This writes the proof:
+
+```text
+gragas prove --apply
+```
+
+A row with `from` is held to neither of the two: its code is the other rulebook's.
+
 ## A checker that needs a review
 
 Where `checker_second_reviewer` is true, `release` refuses a built checker until an owner who is not its publisher has reviewed its files. That owner reads the files, then runs this and gives their own name:

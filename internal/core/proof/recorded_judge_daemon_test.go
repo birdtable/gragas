@@ -76,6 +76,16 @@ func keyedCall(request, outcome, state string, conflict bool) string {
 		request, outcome, state, conflict)
 }
 
+func daemonMet(daemon, command string, running bool, noticed string) string {
+	return fmt.Sprintf(`{"item":"daemon-met","daemon":%q,"command":%q,"running":%t,"noticed":%q}`,
+		daemon, command, running, noticed)
+}
+
+func busStart(bus string, pending, publishes, absent int) string {
+	return fmt.Sprintf(`{"item":"bus-start","bus":%q,"pending":%d,"publishes":%d,"absent_publishes":%d}`,
+		bus, pending, publishes, absent)
+}
+
 // goodDaemon is one good side of each judge of a daemon.
 func goodDaemon() []side {
 	return []side{
@@ -99,6 +109,8 @@ func goodDaemon() []side {
 			keyedRoutes(`"/a"`), keyedCall("a", "a", "a", false), keyedCall("a", "a", "a", false),
 			keyedCall("b", "b", "a", true),
 		}},
+		{judge: "old-daemon", good: []string{daemonMet("1", "2", true, "said"), daemonMet("2", "2", true, "nothing")}},
+		{judge: "bus-first", good: []string{busStart("missing", 1, 1, 0), busStart("present", 1, 1, 0)}},
 	}
 }
 
@@ -209,6 +221,24 @@ func TestAJudgeOfADaemonRuleIsHeldToEachRow(t *testing.T) {
 		"no other":         {"keyed-replay", drop(3), unchecked, "a repeat and another request"},
 		"a route uncalled": {"keyed-replay", set(0, keyedRoutes(`"/a","/b"`)), unchecked, "a repeat and another request"},
 		"no route":         {"keyed-replay", func([]string) []string { return []string{keyedRoutes("")} }, unchecked, "names no route"},
+
+		"taken for new":    {"old-daemon", set(0, daemonMet("1", "2", true, "nothing")), finding, "taken for the command's own"},
+		"replaced":         {"old-daemon", set(0, daemonMet("1", "2", true, "replaced")), fine, ""},
+		"refused it":       {"old-daemon", set(0, daemonMet("1", "2", true, "refused")), fine, ""},
+		"its own said":     {"old-daemon", set(1, daemonMet("2", "2", true, "said")), finding, "of the same version"},
+		"its own replaced": {"old-daemon", set(1, daemonMet("2", "2", true, "replaced")), finding, "of the same version"},
+		"its own refused":  {"old-daemon", set(1, daemonMet("2", "2", true, "refused")), finding, "of the same version"},
+		"not running":      {"old-daemon", set(0, daemonMet("1", "2", false, "said")), refused, "was not running"},
+		"no old one":       {"old-daemon", drop(0), unchecked, "with another version"},
+		"no same one":      {"old-daemon", drop(1), unchecked, "with the same version"},
+
+		"published early": {"bus-first", set(0, busStart("missing", 1, 1, 1)), finding, "while the bus is absent"},
+		"waits for bus":   {"bus-first", set(0, busStart("missing", 1, 0, 0)), fine, ""},
+		"nothing waits":   {"bus-first", set(0, busStart("missing", 0, 0, 0)), refused, "no row waits"},
+		"more than all":   {"bus-first", set(0, busStart("missing", 1, 0, 1)), refused, "more publishes"},
+		"never publishes": {"bus-first", set(1, busStart("present", 1, 0, 0)), refused, "publishes nothing"},
+		"no missing bus":  {"bus-first", drop(0), unchecked, "the bus missing"},
+		"no present bus":  {"bus-first", drop(1), unchecked, "the bus present"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

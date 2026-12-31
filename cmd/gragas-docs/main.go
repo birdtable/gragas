@@ -87,7 +87,7 @@ func generate(ctx context.Context, dir string, check bool) (stale []string, comp
 	if err != nil {
 		return nil, 0, fmt.Errorf("root read file: %w", err)
 	}
-	docs, err := root.Documents(ctx, readme)
+	docs, err := root.Documents(ctx, readme, term.AddFlags)
 	if err != nil {
 		return nil, 0, fmt.Errorf("root documents: %w", err)
 	}

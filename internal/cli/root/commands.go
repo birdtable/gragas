@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/cli/kit"
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // writes is the annotation a command that can write carries, and what it
@@ -18,6 +19,9 @@ import (
 // otherwise. mayWrite reads it, so
 // the list of writing commands is the commands' own (cli.commands.1).
 const writes = "writes"
+
+// stoppedAtMenu is why a run a signal ended at the open menu failed.
+const stoppedAtMenu = "stopped by a signal while the menu was open: no command was run"
 
 func (s *session) newRoot(ctx context.Context) *cobra.Command {
 	root := &cobra.Command{
@@ -40,6 +44,11 @@ func (s *session) newRoot(ctx context.Context) *cobra.Command {
 			return exitErr(exit.Usage)
 		}
 		argv, picked := s.menu(ctx)
+		if c.Context().Err() != nil {
+			// Stopped while the question was open, which a read of a line can
+			// outlast: what was typed after the stop starts nothing.
+			return exitErr(s.end(ending{word: model.Failed, what: stoppedAtMenu, next: "gragas"}))
+		}
 		if !picked {
 			return nil // backed out of the menu: an answer, and nothing to say
 		}
@@ -48,11 +57,10 @@ func (s *session) newRoot(ctx context.Context) *cobra.Command {
 		return next.ExecuteContext(ctx)
 	}
 	pf := root.PersistentFlags()
-	pf.Bool("json", false, "Answer in one JSON document")
-	pf.Bool("plain", false, "Print plainly: nothing moves")
+	if s.p.Flags != nil {
+		s.p.Flags(root)
+	}
 	pf.Bool("all", false, "Help lists every command, not only those that run here")
-	pf.Bool("no-color", false, "No colour (NO_COLOR)")
-	pf.Bool("accessible", false, "Plain questions (ACCESSIBLE)")
 	pf.String(strings.TrimPrefix(config.ConfigFlag, "--"), "", "The settings file ("+config.ConfigVar+")")
 	root.PersistentPreRunE = s.preRun
 	for _, b := range built() {

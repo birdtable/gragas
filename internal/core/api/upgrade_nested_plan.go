@@ -21,10 +21,11 @@ const leftTitle = "Projects left alone"
 func (a upgradingAll) nests(u upgrading) bool { return u.folder != a.folder }
 
 // scope is the files the yes may write.
-func (a upgradingAll) scope(ua UpgradeAsk) []string {
+func (a upgradingAll) scope(ua UpgradeAsk, tree port.Tree) []string {
 	var out []string
 	for _, u := range a.each {
 		out = append(append(out, upgradeScope(u.folder, ua)...), u.folders...)
+		out = append(out, rootScope(tree, u.root, u.folder, ua.Project.Files.Lock)...)
 	}
 	return out
 }

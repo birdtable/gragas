@@ -123,6 +123,9 @@ func run(s kit.Session, got model.DocsExport, err error) int {
 // files that were replaced and the old ones that stay.
 func lead(got model.DocsExport) []model.Block {
 	var out []model.Block
+	if got.NotJudged != "" {
+		out = append(out, model.List{Items: []string{got.NotJudged}})
+	}
 	if len(got.Findings) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "about", Priority: 9}, {Title: "what is wrong", Priority: 9}}}
 		for _, f := range got.Findings {

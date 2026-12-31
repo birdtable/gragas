@@ -63,6 +63,10 @@ type ProjectAsk struct {
 	Engine string
 	// Line makes the wiring's command lines, as init's; nil says them in words.
 	Line LineMaker
+	// Env makes the line that sets the variable name to value in the run's
+	// shell, to name the base ref, as init's; model.ErrInWords where the shell
+	// has none; nil says it in words.
+	Env func(name, value string) (string, error)
 	// RunPoint is where in the work this check runs, as its command line names
 	// it; "" for a check told none, as at a desk. A recorded run is asked for
 	// from its rule's own run point on.

@@ -115,7 +115,7 @@ or another rulebook, is refused; a project with no lock is not ready.
 		},
 	}
 	c.Flags().String("to", "", "The release to move to")
-	c.Flags().String("content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none")
+	c.Flags().String("content-hash", "", kit.ContentHashUsage)
 	c.Flags().String("gragas-checksums", "", "The checksums.txt of this gragas release, as a file: the lock's gragas row is written from it; without it the row stays as it is")
 	c.Flags().StringArray("publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")
 	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")

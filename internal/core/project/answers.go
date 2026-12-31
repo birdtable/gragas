@@ -49,6 +49,7 @@ type GlobFileRow struct {
 // turns on. Each glob is matched once against every file, from the repository's
 // root, under which folder is the project's, so no row is per rule and file.
 func Answered(rules []model.Rule, folder string, pkgs []Package, scopeOf func(tags []string) Scope, rows Rows, match Glob) Rows {
+	match = InFolder(folder, match)
 	globs := map[string]bool{}
 	for _, p := range pkgs {
 		scope := scopeOf(p.Tags)
@@ -80,6 +81,7 @@ func Answered(rules []model.Rule, folder string, pkgs []Package, scopeOf func(ta
 // as Answered matches a glob. One outside the grammar reaches every file, so
 // that a review asks a rule too many and never one too few.
 func PatternFiles(patterns []string, folder string, rows Rows, match Glob) Rows {
+	match = InFolder(folder, match)
 	held := map[string]bool{}
 	for _, g := range rows.Globs {
 		held[g.Glob] = true

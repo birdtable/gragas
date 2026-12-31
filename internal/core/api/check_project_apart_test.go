@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -37,7 +39,7 @@ func TestAProjectIsHeldToTheStatementOfTheRuleItFollows(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			for _, extends := range []bool{false, true} {
-				got := checkedApart(t, apartProject{c.parts, c.config, extends, model.Active, false})
+				got := checkedApart(t, apartProject{c.parts, c.config, extends, model.Active, false, false})
 				if got.Word() != c.word {
 					t.Errorf("the check ends %q, want %q\n%s", got.Word(), c.word, placeRows(got))
 				}
@@ -67,7 +69,7 @@ func TestAProjectIsHeldToTheStatementOfTheRuleItFollows(t *testing.T) {
 func TestAFolderThatFollowsOnlyTheTrialRuleIsHeldToIt(t *testing.T) {
 	t.Parallel()
 	for _, extends := range []bool{false, true} {
-		got := checkedApart(t, apartProject{`"part:server"`, "max 5\n", extends, model.Trial, false})
+		got := checkedApart(t, apartProject{`"part:server"`, "max 5\n", extends, model.Trial, false, false})
 		var found []string
 		for _, f := range got.Findings {
 			if strings.Contains(f.Msg, "max") {
@@ -88,10 +90,12 @@ func TestAFolderThatFollowsOnlyTheTrialRuleIsHeldToIt(t *testing.T) {
 // says so.
 func TestASideThatCannotBeBuiltLeavesAnExtendingToolUncompared(t *testing.T) {
 	t.Parallel()
-	got := checkedApart(t, apartProject{`"part:server"`, "max 3\n", true, model.Trial, true})
-	named := slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool { return strings.Contains(n.Msg, "standin builds no 5") })
-	if got.Word() != model.NotReady || !named {
-		t.Errorf("the check ends %q, the build's error said %v\n%s", got.Word(), named, placeRows(got))
+	for _, placed := range []bool{false, true} {
+		got := checkedApart(t, apartProject{`"part:server"`, "max 3\n", true, model.Trial, true, placed})
+		named := slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool { return strings.Contains(n.Msg, "standin builds no 5") })
+		if got.Word() != model.NotReady || !named {
+			t.Errorf("the check ends %q, the build's error said %v\n%s", got.Word(), named, placeRows(got))
+		}
 	}
 }
 
@@ -103,6 +107,9 @@ type apartProject struct {
 	server        model.Status
 	// sideFails has the tool refuse to build the side that holds server's rule.
 	sideFails bool
+	// placed has the project hold a placed file, and the plugin say which of
+	// them its config holds: none.
+	placed bool
 }
 
 // checkedApart checks p on a release where react sets max to 3 and server to 5.
@@ -138,6 +145,13 @@ func checkedApart(t *testing.T, p apartProject) model.ProjectCheck {
 	held[".git"] = "gitdir: elsewhere\n"
 	held["a.json"] = p.config
 	held[pinFile] = strings.Replace(held[pinFile], `"part:base"`, `"part:base",`+p.parts, 1)
+	if p.placed {
+		const at = ".gragas/presets/lint-a/a.mjs"
+		held[at] = "one\n"
+		held[lockPath] = strings.Replace(held[lockPath], `"tools":[`, `"tools":[{"digest":"`+digest.Prefixed([]byte(held[at]))+`","path":"`+at+`"},`, 1)
+		held[lockPath] = strings.Replace(held[lockPath], `},]`, `}]`, 1)
+		w.ReadBooks(format.LoadQueries(), bookIn)
+	}
 	root = w.Seed("/proj", held)
 	ask := coreapi.ProjectAsk{Today: today, Engine: "v1.0.0", Files: coreapi.ProjectNames{Lock: lockPath, Holds: holdsName},
 		Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}
@@ -163,6 +177,9 @@ func readsApart(w *porttest.World, root model.Root, as apartProject) {
 	p := servedBy(w, root, "a-lint", "1.0.0", tool)
 	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 	p.Facts.Extends = as.extends
+	if as.placed {
+		p.Facts.Needs = []string{plugin.FeaturePlacedHeld}
+	}
 	p.Facts.Targets = []plugin.Target{plugin.TargetSource}
 	p.Facts.Config = &plugin.ToolConfig{Files: []string{"a.json"}, Beside: []string{}}
 	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}

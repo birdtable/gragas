@@ -254,12 +254,12 @@ func TestStatusHidesAListedNameInTheOpenRules(t *testing.T) {
 	t.Parallel()
 	const named, plain = "go." + madeUpName + ".1", "no tool holds it"
 	open := []model.OpenRuleRecord{{Rule: "go.errors.2", Why: "asked of " + behindEscape}, {Rule: named, Why: plain}}
-	asRead := []model.StatusOpen{{Rule: "go.errors.2", Why: `asked of \u202e` + madeUpName}, {Rule: named, Why: plain}}
+	asRead := []model.StatusOpen{{Rule: "go.errors.2", Why: `asked of \u202e` + madeUpName, Strength: model.Should}, {Rule: named, Why: plain}}
 	for name, c := range map[string]struct {
 		names string
 		want  []model.StatusOpen
 	}{
-		"the name is listed":     {madeUpHash(), []model.StatusOpen{{Rule: "go.errors.2", Why: format.MaskedName}, {Rule: format.MaskedName, Why: plain}}},
+		"the name is listed":     {madeUpHash(), []model.StatusOpen{{Rule: "go.errors.2", Why: format.MaskedName, Strength: model.Should}, {Rule: format.MaskedName, Why: plain}}},
 		"no list":                {"", asRead},
 		"another name is listed": {"quuxzorb\n", asRead},
 	} {

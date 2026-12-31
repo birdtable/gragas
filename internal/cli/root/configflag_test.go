@@ -34,6 +34,7 @@ func TestConfigFileIsReadFromTheLineBeforeTheRest(t *testing.T) {
 		{"before the command, with =", []string{"--config=" + a, "cache", "clear", "--apply"}, a},
 		{"a relative path is from the working folder", []string{"check", "--config", "s.yaml"}, filepath.Join(here, "s.yaml")},
 		{"the last of two, as the tree takes it", []string{"check", "--config", a, "--config", b}, b},
+		{"beside the output flags", []string{"--json", "--plain", "check", "--no-color", "--accessible", "--config", a}, a},
 		{"none", []string{"check"}, ""},
 		{"none at all", nil, ""},
 		{"the value of another flag", []string{"init", "--kind", "--config"}, ""},
@@ -49,7 +50,7 @@ func TestConfigFileIsReadFromTheLineBeforeTheRest(t *testing.T) {
 		}
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := ConfigFile(t.Context(), tc.args); got != tc.want {
+			if got := ConfigFile(t.Context(), tc.args, outputFlags); got != tc.want {
 				t.Errorf("ConfigFile(%q) = %q, want %q", tc.args, got, tc.want)
 			}
 		})
@@ -97,7 +98,7 @@ func TestHelpTakesTheLookFromTheFileConfigNames(t *testing.T) {
 	}
 	look := func(t *testing.T, tty bool, args ...string) config.Look {
 		t.Helper()
-		cfg, err := config.Load(getenv, ConfigFile(t.Context(), args), read)
+		cfg, err := config.Load(getenv, ConfigFile(t.Context(), args, outputFlags), read)
 		if err != nil {
 			t.Fatalf("the settings of %q: %v", args, err)
 		}
@@ -159,11 +160,11 @@ func TestEveryCommandsHelpNamesTheConfigFile(t *testing.T) {
 		}
 		for _, help := range []string{"--help", "-h"} {
 			after := append(append(append([]string{}, r.path...), help), "--"+flag, file)
-			if got := ConfigFile(t.Context(), after); got != want {
+			if got := ConfigFile(t.Context(), after, outputFlags); got != want {
 				t.Errorf("gragas %s %s --config <file> names %q, want %q", strings.Join(r.path, " "), help, got, want)
 			}
 			before := append(append([]string{"--" + flag, file}, r.path...), help)
-			if got := ConfigFile(t.Context(), before); got != want {
+			if got := ConfigFile(t.Context(), before, outputFlags); got != want {
 				t.Errorf("gragas --config <file> %s %s names %q, want %q", strings.Join(r.path, " "), help, got, want)
 			}
 		}

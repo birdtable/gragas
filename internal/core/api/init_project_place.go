@@ -70,7 +70,9 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	}
 	o = o.over(shipped, brings)
 	in := projectBooked{release: got.held, book: book, pinned: f.pin().Places, held: locked,
-		leftOut: pinLeftOut(book, o.folder, f.pin().Skips, o.day)}
+		leftOut: pinLeftOut(book, o.folder, f.pin().Take, f.pin().Skips, o.day),
+		checkers: checkerSite{rulebook: f.Rulebook, version: f.Version, listed: got.code,
+			publishers: slices.Concat(f.pin().Publishers, f.Publishers), place: f.taken.over(lock.Package)}}
 	var nested project.Nested
 	if in.units, nested, err = units(f.pin()); err != nil {
 		return nil, model.Plan{}, nil, projectNotReady(err)
@@ -97,6 +99,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if left := f.baseLeftOut(book); left != "" {
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, left)
 	}
+	pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.shown.lines(ctx, book, &got, in.units, nested)...)
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, engineLines(got.held, f.Engine, o.say)...)
 	pl.Inputs = slices.Concat(own, inputs)
 	pl.Sections = slices.Concat(pl.Sections, offSection(shipped, lock), brings.sections(), onCI)
@@ -107,7 +110,8 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	summary := summarySection(f, book, tools)
 	summary.Lines = append(summary.Lines, tagsBring(f, book, o.say)...)
 	pl.Sections = append(append(pl.Sections, summary), places...)
-	same, err := f.held(own, targets)
+	added := newRoots(files, locked)
+	same, err := f.heldBeside(own, targets, added)
 	if err != nil {
 		return nil, model.Plan{}, nil, err
 	}
@@ -115,6 +119,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		// only what is gone is written, and with nothing gone the run ends
 		// done and writes no yes
 		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed, o.say), f.code.sections(), brings.sections(), movedTagSection(f.Version, got.held.Moved))
+		lockToo(own, targets, added, &placed.Targets, &pl.Delta.Changes)
 		targets = placed.Targets
 	}
 	seen := &weakerSeen{}
@@ -122,7 +127,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	seen.comments = o.commentsFor(ctx, got.book, in.units, f.pin())
 	pl.Sections = slices.Concat(pl.Sections, weaker.section(ctx), weaker.unrecorded(), weaker.saidSection(nestedTitle, initNested(nested)))
 	targets, pl = withOwnWrites(o, targets, pl)
-	t, c, read, ok, unmade := seen.weakerRecordWrite(o.tree, o.root, "")
+	t, c, read, ok, unmade := seen.weakerRecordWrite(o.tree, o.root, "", o.say)
 	pl.Sections = slices.Concat(pl.Sections, unmade)
 	if ok {
 		targets = slices.Insert(targets, 0, t)

@@ -54,7 +54,7 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 			return unknown(got.Uncompared)
 		}
 		r.dropUnjudged(book, row.Tool, target, &want, &got)
-		r.ruleFileEntries(&row, book, target, heldSides{want, got, side.waits}, preset, tracked)
+		r.ruleFileEntries(&row, book, target, heldSides{want, got, side}, preset, tracked)
 	}
 	return row
 }
@@ -110,7 +110,7 @@ func (r *projectRead) heldWords(ctx context.Context, tool string, target model.T
 	}
 	got := toolConfig{Entries: entries}
 	r.dropUnjudged(book, tool, target, &want, &got)
-	return checkedWords(book, tool, target, heldSides{want, got, side.waits}), nil
+	return checkedWords(book, tool, target, heldSides{want, got, side}), nil
 }
 
 // dropUnjudged takes from the two sides of tool at target what check takes
@@ -127,25 +127,32 @@ type checkedWord struct {
 	reason string
 }
 
-// heldSides are the two configs check compares, and why a binding is not
-// judged for a place of the pin.
+// heldSides are the two configs check compares, and the release's side they
+// came from, which says what of them is not judged for a place of the pin.
 type heldSides struct {
 	want, got toolConfig
-	waits     map[waitingBinding]string
+	side      explainSide
 }
 
 // checkedWords are, by key, the words of the entries of tool at target that
 // rules of book stand behind: the project's read held to the release's own
 // files, as check holds them. A binding that waits for a place is not judged.
+// The key of one that only a held placed file reaches has no word at all: the
+// release's side here is completed with the places, whether or not the config
+// holds them.
 func checkedWords(book model.Book, tool string, target model.TargetType, sides heldSides) map[string]checkedWord {
 	out := map[string]checkedWord{}
+	unsaid := map[string]string{}
 	bound := boundIn(book, func(rule model.Rule, bd model.Binding) bool {
 		if bd.Tool != tool || bd.Target != target {
 			return false
 		}
-		why, waits := sides.waits[waitingBinding{string(rule.ID), tool, bd.Key}]
+		why, waits := sides.side.waits[waitingBinding{string(rule.ID), tool, bd.Key}]
 		if waits {
 			out[bd.Key] = checkedWord{reason: why}
+		}
+		if sides.side.onlyHeld[waitingBinding{string(rule.ID), tool, bd.Key}] {
+			unsaid[bd.Key] = why
 		}
 		return !waits
 	})
@@ -165,6 +172,9 @@ func checkedWords(book model.Book, tool string, target model.TargetType, sides h
 		if at := slices.IndexFunc(bound, func(b boundEntry) bool { return b.Key == h.Key }); at >= 0 {
 			out[h.Key] = wordOfHeld(h, bound[at].On, sides.got)
 		}
+	}
+	for key, why := range unsaid {
+		out[key] = checkedWord{reason: why}
 	}
 	return out
 }

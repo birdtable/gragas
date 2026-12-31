@@ -93,8 +93,9 @@ type Proved struct {
 	// no plugin serves the tool, its plugin gives no findings, or the tested
 	// set names no version of it.
 	Unserved []string
-	// Unconfigured are the bindings not run because their tool's plugin writes
-	// no preset and they need a config, each with why.
+	// Unconfigured are the bindings not run, each with why: their tool's plugin
+	// writes no preset and they need a config, or their checker of code is not
+	// one a run would load.
 	Unconfigured []string
 	// Missing is why each tool of Unserved that was looked for and is not ready
 	// could not be run, in the words of the find, and why one whose plugin
@@ -199,13 +200,13 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 			err = cerr
 		}
 	}()
-	book, chain, err := presetChain(ctx, p, ask.Root, book)
+	book, chain, checks, unloaded, err := proveChain(ctx, p, checkerAsk{root: ask.Root, dir: dir, rep: rep, served: served, pairs: pairs.Pairs, chosen: chosen, level: ask.Level})
 	if err != nil {
 		return out, err
 	}
 	presets := maps.Clone(served)
 	maps.DeleteFunc(presets, func(tool string, _ port.Plugin) bool { return noPreset[tool] })
-	filled, gen, err := proofPresets(ctx, p, ask.Root, book, chain, presets)
+	parts, err := checks.parts(ctx, p, ask.Root, book, chain, presets)
 	if err != nil {
 		return out, err
 	}
@@ -216,20 +217,15 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	}
 	maps.Copy(left, missing)
 	out.Unversioned, out.Missing = unversioned, ownVersion(book, versions, left)
-	var tools []proof.Tool
-	tools, out.Unserved = proveTools(book, asked, gen, versions)
 	runnable, unconfigured := withoutUnconfigurable(rep.say, book, noPreset, chosen)
-	out.Unconfigured = unconfigured
-	jobs, err := proof.Jobs(rep.say, runnable.Rules, pairs.Pairs, tools)
+	out.Unconfigured = append(unconfigured, unloaded...)
+	jobs, unserved, err := parts.jobs(rep.say, runnable.Rules, pairs.Pairs, asked, versions)
 	if err != nil {
-		return out, fmt.Errorf("plan the jobs: %w", err)
+		return out, err
 	}
-	w := proveWriting{p: p, ask: ask, rep: rep, runnable: runnable, served: served, noPreset: noPreset, stuck: map[string]string{}}
-	one, both := switches(book, chain, presets)
-	for i := range jobs {
-		jobs[i].Switches, jobs[i].Both = one[jobs[i].Tool], both[jobs[i].Tool]
-	}
-	w.switched = switched(p, ask.Root, filled, chain, presets)
+	out.Unserved = unserved
+	w := proveWriting{p: p, ask: ask, rep: rep, runnable: runnable, served: served, noPreset: noPreset, checks: checks, stuck: map[string]string{}}
+	w.switched = parts.switched(p, ask.Root)
 	jobs = w.byName(jobs)
 	if err := w.keyFound(ctx, dir, refOf, jobs); err != nil {
 		return out, err

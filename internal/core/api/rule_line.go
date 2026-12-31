@@ -84,6 +84,7 @@ type lineBinding struct {
 	PairPath string          `json:"pair_path,omitzero"`
 	Reason   string          `json:"reason,omitzero"`
 	Misses   string          `json:"misses,omitzero"`
+	NoTool   string          `json:"no_tool,omitzero"`
 	Fills    json.RawMessage `json:"fills,omitzero"`
 	ShownBy  json.RawMessage `json:"shown_by,omitzero"`
 	Options  json.RawMessage `json:"options,omitzero"`

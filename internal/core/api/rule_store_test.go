@@ -343,17 +343,92 @@ func TestRuleNewRefusesAPartNoTagNames(t *testing.T) {
 	}
 }
 
-// TestRuleNewNeedsAPartThatHasARuleFile: a part's folder says its layer, so a
-// new rule of a part with no rule file has no place, and the hint says what to
-// add.
-// Risk: a rule is written under a layer that was guessed.
-func TestRuleNewNeedsAPartThatHasARuleFile(t *testing.T) {
+// layeredBook is a book with two layers, the part go with a rule file under
+// lang, and parts with none: rust, which implies no layer, web, which implies
+// core, and sql, which implies both. tied adds go implies lang.
+func layeredBook(t *testing.T) (*porttesting.World, port.Ports, model.Root) {
+	t.Helper()
+	w, p, root := ruleStoreWorld(t, ruleLineA)
+	row := func(dimension, id string) string {
+		return `{"description":"d","dimension_id":"` + dimension + `","position":1,"tag_id":"` + id + `"}` + "\n"
+	}
+	implies := func(id, layer string) string {
+		return `{"tag_id":"` + id + `","related_tag_id":"` + layer + `","relation":"implies"}` + "\n"
+	}
+	w.Seed("/book", map[string]string{
+		"history.jsonl": "", "rulebook.json": "{}\n", rulesAt: ruleLineA,
+		"tags.jsonl":          row("layer", "core") + row("layer", "lang") + row("part", "go") + row("part", "rust") + row("part", "web") + row("part", "sql"),
+		"tag_relations.jsonl": implies("go", "lang") + implies("web", "core") + implies("sql", "core") + implies("sql", "lang"),
+	})
+	return w, p, root
+}
+
+// TestRuleNewMakesAPartsFirstRuleFile: the layer of a part with no rule file is
+// the one its tag implies, or else the one --layer names, and the plan makes the
+// file there. The plan's command says --layer where it was given.
+// Risk: the first rule of a part needs an empty file made by hand, or is written
+// under a layer nobody said.
+func TestRuleNewMakesAPartsFirstRuleFile(t *testing.T) {
 	t.Parallel()
-	_, p, root := ruleStoreWorld(t, ruleLineA)
-	_, err := coreapi.PlanRuleNew(context.Background(), p, model.ChangeAsk{Root: root}, "me", barred, model.NewStoredRule{Part: "rust", Concern: "style", Statement: "S.", Strength: model.May})
-	var refused *model.RuleRefused
-	if !errors.As(err, &refused) || !strings.Contains(refused.Hint, "<layer>/rust/rules/") {
-		t.Fatalf("the plan answered %v, want a refusal that says what to add", err)
+	for name, c := range map[string]struct{ part, concern, layer, at string }{
+		"a part that implies no layer, the flag":   {"rust", "style", "lang", "lang/rust/rules/style.jsonl"},
+		"a part that implies one layer, no flag":   {"web", "style", "", "core/web/rules/style.jsonl"},
+		"the flag says what the tag says":          {"web", "style", "core", "core/web/rules/style.jsonl"},
+		"a part that implies two, the flag picks":  {"sql", "style", "lang", "lang/sql/rules/style.jsonl"},
+		"a new concern of a part with a rule file": {"go", "naming", "", "lang/go/rules/naming.jsonl"},
+		"the flag says what the files say":         {"go", "naming", "lang", "lang/go/rules/naming.jsonl"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, p, root := layeredBook(t)
+			plan, err := coreapi.PlanRuleNew(context.Background(), p, model.ChangeAsk{Root: root}, "me", barred, model.NewStoredRule{Part: c.part, Concern: c.concern, Layer: c.layer, Statement: "S.", Strength: model.May})
+			ruleApplied(t, p, root, plan, err)
+			layer, _, _ := strings.Cut(c.at, "/")
+			tags := []string{layer, c.part}
+			slices.Sort(tags)
+			want := `"tags":["` + tags[0] + `","` + tags[1] + `"]`
+			if got, _ := w.File(root, c.at); !strings.Contains(got, want) || strings.Count(got, "\n") != 1 {
+				t.Errorf("%s is %q, want one rule with %s", c.at, got, want)
+			}
+			if got := strings.Contains(plan.Command, "|--layer|"+c.layer); got != (c.layer != "") {
+				t.Errorf("the command is %q", plan.Command)
+			}
+		})
+	}
+}
+
+// TestRuleNewRefusesALayerNobodySaid: a part whose layer nothing says, a layer
+// the tags do not hold and a layer other than the files' or the tag's are each
+// refused, with the layers or the command that says which.
+// Risk: a rule is written under a layer that was guessed, or one of two that
+// disagree is picked in silence.
+func TestRuleNewRefusesALayerNobodySaid(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		part, layer string
+		says        []string
+	}{
+		"no flag, no layer implied":     {"rust", "", []string{"core, lang", "gragas|rule|new|--concern|rust.style|--statement|S.|--strength|may|--layer|<layer>"}},
+		"no flag, two implied":          {"sql", "", []string{"core, lang", "|--layer|<layer>"}},
+		"a layer that is no slug":       {"rust", "Lang", []string{`"Lang" is not a slug`}},
+		"a layer the tags lack":         {"rust", "cloud", []string{`no layer "cloud"`, "core, lang"}},
+		"a layer the files deny":        {"go", "core", []string{`"go" is in the layer lang`}},
+		"a layer the part's tag denies": {"web", "lang", []string{`"web" is in the layer core`}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, p, root := layeredBook(t)
+			_, err := coreapi.PlanRuleNew(context.Background(), p, model.ChangeAsk{Root: root}, "me", barred, model.NewStoredRule{Part: c.part, Concern: "style", Layer: c.layer, Statement: "S.", Strength: model.May})
+			var refused *model.RuleRefused
+			if !errors.As(err, &refused) || refused.Hint == "" {
+				t.Fatalf("the plan answered %v, want a refusal with a hint", err)
+			}
+			for _, says := range c.says {
+				if !strings.Contains(refused.Msg+" / "+refused.Hint+strings.Join(refused.Argv, "|"), says) {
+					t.Errorf("the refusal says %q and %q, want %q in them", refused.Msg, refused.Hint, says)
+				}
+			}
+		})
 	}
 }
 

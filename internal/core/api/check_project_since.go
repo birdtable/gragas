@@ -86,16 +86,16 @@ func standingsAt(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 		return fail("the release is not read", err)
 	}
 	book := rep.Book
-	skips := project.SkipsByRuleID(then.Pin.Skips, book.Rules)
-	return fromOf(book, project.Standings(book.Rules, then.Pin.Parts(),
+	skips := project.LineSkips(then.Pin.Take, then.Pin.Skips, book.Rules)
+	return fromOf(book, project.Standings(book.Rules, then.Pin.Parts(), then.Pin.Take,
 		func(id model.RuleID) bool { return leftOutForGood(skips, id) },
 		func(id model.RuleID) []model.RuleDifference { return differencesOn(id, skips, from) })), commit, nil
 }
 
 // standingsNow is how each rule stands in the run's own release and pin.
 func standingsNow(l project.Loaded, from holdsFrom) map[model.RuleID]model.RuleStanding {
-	skips := project.SkipsByRuleID(l.Pin.Skips, from.book.Rules)
-	return fromOf(from.book, project.Standings(from.book.Rules, l.Pin.Parts(),
+	skips := project.LineSkips(l.Pin.Take, l.Pin.Skips, from.book.Rules)
+	return fromOf(from.book, project.Standings(from.book.Rules, l.Pin.Parts(), l.Pin.Take,
 		func(id model.RuleID) bool { return leftOutForGood(skips, id) },
 		func(id model.RuleID) []model.RuleDifference { return differencesOn(id, skips, from) }))
 }

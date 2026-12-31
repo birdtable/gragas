@@ -210,7 +210,7 @@ func (r *projectRead) rowsAt(ctx context.Context, asked string) (rows []project.
 	if err := oldManifestAbove(r.p.Tree, r.l, r.ask.Files.Manifest, rel); err != nil {
 		return nil, false, err
 	}
-	sc = sc.Implying(r.idx.Implies).Under(r.l.Folder, project.SkipsByRuleID(r.l.Pin.Skips, namedRows(r.idx.Rows)), dateOf(r.ask.Today))
+	sc = sc.Implying(r.idx.Implies).Under(r.l.Folder, r.l.Pin.Take, project.SkipsByRuleID(r.l.Pin.Skips, namedRows(r.idx.Rows)), dateOf(r.ask.Today))
 	dirs, err := r.dirsOf(rel, isDir)
 	if err != nil {
 		return nil, false, err
@@ -223,10 +223,10 @@ func (r *projectRead) rowsAt(ctx context.Context, asked string) (rows []project.
 		if row.Standing == string(model.Retired) {
 			continue
 		}
-		if appliesTo(sc, row, file) && !leftOutAt(sc, row, rel) {
+		if appliesTo(sc, row, r.l.Folder, file) && !leftOutAt(sc, row, rel) {
 			rows = append(rows, row)
 		}
-		if undecidedFor(sc, row, file) {
+		if undecidedFor(sc, row, r.l.Folder, file) {
 			r.undecided = append(r.undecided, model.RuleID(row.ID))
 		}
 	}

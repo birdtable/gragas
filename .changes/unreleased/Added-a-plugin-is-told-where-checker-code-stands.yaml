@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  An ESLint plugin that needs `entry-checker` is told where the checker code of an entry stands: the package of the pinned release and the folder in it. It is told only where the installed package the lock names is that release and Node takes it from there for the built file. `check` asks both again on each run; a nearer package is a finding, and a project whose lock names no package is not ready.
+time: 2026-12-30T19:00:00Z

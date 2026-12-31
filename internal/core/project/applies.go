@@ -46,9 +46,9 @@ type Applied struct {
 	Kinds   []string
 	Files   []string
 	Except  []model.Exemption
-	// skipped are the lines of skip that leave this InScope rule out of their
-	// paths alone.
-	skipped []model.Skip
+	// lines are the project's lines of take and skip that name this InScope
+	// rule, which say at each path whether it is left out or not taken there.
+	lines lines
 }
 
 // Glob says whether the slash path at, relative to the repository's root,
@@ -88,11 +88,10 @@ func (s Scope) Applies(r model.Rule) Applied {
 		}
 		out.Files = sc.Paths
 	}
-	whole, partly := s.skips(r.ID)
-	if whole != "" {
-		return Applied{Verdict: LeftOut, By: model.Exemption{Reason: whole}}
+	out.lines = s.linesOf(r)
+	if v, why := out.lines.at(""); v != InScope && !out.lines.inSomewhere() {
+		return Applied{Verdict: v, By: model.Exemption{Reason: why}}
 	}
-	out.skipped = partly
 	undecided := len(s.Kinds) == 0 && r.Scope != nil && len(r.Scope.Kinds) > 0
 	for _, e := range r.Exemptions {
 		kinds, covered := s.covered(e.Kinds)
@@ -124,8 +123,8 @@ func (a Applied) File(file string, match Glob) Verdict {
 	if len(a.Files) > 0 && !reaches(a.Files, file, match) {
 		return OutOfScope
 	}
-	if _, out := a.LeftOutAt(file); out {
-		return LeftOut
+	if v, _ := a.lines.at(file); v != InScope {
+		return v
 	}
 	for _, e := range a.Except {
 		if reaches(e.Paths, file, match) {
@@ -135,52 +134,43 @@ func (a Applied) File(file string, match Glob) Verdict {
 	return InScope
 }
 
+// TakenAt says whether the pin's take takes the rule at dir, or at one of files.
+func (a Applied) TakenAt(dir string, files []string) bool {
+	taken := func(at string) bool {
+		v, _ := a.lines.at(at)
+		return v != NotTaken
+	}
+	return taken(dir) || slices.ContainsFunc(files, taken)
+}
+
 // LeftOutAt says whether a line of skip leaves the rule out at the path at,
 // from the repository's root, and why.
 func (a Applied) LeftOutAt(at string) (string, bool) {
-	for _, k := range a.skipped {
-		if slices.ContainsFunc(k.In, func(in string) bool { return at == in || strings.HasPrefix(at, in+"/") }) {
-			return skipReason(k), true
-		}
-	}
-	return "", false
+	v, why := a.lines.at(at)
+	return why, v == LeftOut
 }
 
-// Under is s under the lines of skip of the project in folder, judged on day,
-// each rule of a line by its id (SkipsByRuleID). A line with an until that day
-// cannot be judged against leaves out nothing.
-func (s Scope) Under(folder string, skips []model.Skip, day string) Scope {
-	s.Day, s.Skips = day, slices.Clone(skips)
+// Under is s under the lines of take and skip of the project in folder, judged
+// on day, each rule of a line of skip by its id (SkipsByRuleID). A line with an
+// until that day cannot be judged against leaves out nothing.
+func (s Scope) Under(folder string, take []model.Take, skips []model.Skip, day string) Scope {
+	s.Day, s.Take, s.Skips = day, slices.Clone(take), slices.Clone(skips)
+	for i, k := range s.Take {
+		s.Take[i].In = under(folder, k.In)
+	}
 	for i, k := range s.Skips {
-		in := slices.Clone(k.In)
-		for j := range in {
-			in[j] = path.Join(folder, in[j])
-		}
-		s.Skips[i].In = in
+		s.Skips[i].In = under(folder, k.In)
 	}
 	return s
 }
 
-// skips is why a line leaves rule out of the whole project, "" where none does,
-// and the lines that leave it out of their paths alone.
-func (s Scope) skips(rule model.RuleID) (string, []model.Skip) {
-	var partly []model.Skip
-	for _, k := range s.Skips {
-		switch {
-		case len(k.In) == 0 && SkipMisses(k, rule, "", s.Day) == "":
-			return skipReason(k), nil
-		case len(k.In) > 0 && SkipMisses(k, rule, k.In[0], s.Day) == "":
-			partly = append(partly, k)
-		}
+// under is each of the folders in, below folder.
+func under(folder string, in []string) []string {
+	out := slices.Clone(in)
+	for i := range out {
+		out[i] = path.Join(folder, out[i])
 	}
-	return "", partly
-}
-
-func skipReason(k model.Skip) string {
-	if k.Reason == "" {
-		return NoReason
-	}
-	return k.Reason
+	return out
 }
 
 // NoReason is said where a line of skip gives none.

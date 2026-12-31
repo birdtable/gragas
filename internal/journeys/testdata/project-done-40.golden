@@ -9,6 +9,9 @@ Not checked
   systems: none declared in
   .gragas/systems, so one build and one
   lint member are asked for
+  tiers: gates.hooks.2 was not checked
+  for hooks/pre-push: git's index could
+  not be listed
   names: no list named, so the names
   check did not run
   gragas names rules were not checked:
@@ -33,7 +36,7 @@ Not checked
   approved plugin of it says how it is
   run
 
-  done       0 findings, 0 exempt, 8 not
+  done       0 findings, 0 exempt, 9 not
   checked, 0 not judged, 1 MUST rule not
   known to run in CI
 --- stderr

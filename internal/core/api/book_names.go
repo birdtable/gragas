@@ -115,7 +115,7 @@ func MaskRefusal(owned port.Owned, namesFile string, err error) error {
 		msg, inMsg := saidHiding(names, refused.Msg)
 		hint, inHint := saidHiding(names, refused.Hint)
 		if _, inError := saidHiding(names, err.Error()); inMsg || inHint || inError {
-			return &model.RuleRefused{Msg: msg, Hint: hint, NotReady: refused.NotReady}
+			return &model.RuleRefused{Msg: msg, Hint: hint, NotReady: refused.NotReady, Argv: refused.Argv}
 		}
 		return err
 	}

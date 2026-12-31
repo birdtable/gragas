@@ -3,7 +3,6 @@ package coreapi
 import (
 	"io/fs"
 	"path"
-	"slices"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -12,14 +11,12 @@ import (
 )
 
 // noGoModule is why tool's own command can't work from folder of repo, "" where
-// nothing says so. It is a guess from two facts of the plugin: the tool is
-// installed with go install, and it reads source. Such a tool is taken to need a
-// go.mod in folder or above it, up to repo's root; a go.work alone does not
-// serve. A field of the plugin contract that says a tool needs a Go module ends
-// the guess. name is what the words call the tool.
+// nothing says so. The plugin says that its tool needs a Go module, with
+// wiring.go_module: such a tool needs a go.mod in folder or above it, up to
+// repo's root; a go.work alone does not serve. name is what the words call the
+// tool.
 func noGoModule(name string, m modelplugin.Tool, repo fs.FS, folder string) string {
-	w := m.Wiring
-	if repo == nil || w == nil || len(w.Install) < 2 || w.Install[0] != "go" || w.Install[1] != "install" || !slices.Contains(m.Targets, modelplugin.TargetSource) {
+	if repo == nil || !needsGoModule(m) {
 		return ""
 	}
 	for dir := path.Join(".", folder); ; dir = path.Dir(dir) {
@@ -27,9 +24,14 @@ func noGoModule(name string, m modelplugin.Tool, repo fs.FS, folder string) stri
 			return ""
 		}
 		if dir == "." {
-			return "no go.mod lies in this folder or above it, and gragas takes " + name + ", a source checker installed with go install, to need one"
+			return "no go.mod lies in this folder or above it, and the plugin of " + name + " says that its tool needs one"
 		}
 	}
+}
+
+// needsGoModule says that m's plugin says its tool needs a Go module.
+func needsGoModule(m modelplugin.Tool) bool {
+	return m.Wiring != nil && m.Wiring.GoModule != nil && *m.Wiring.GoModule
 }
 
 // wiredAt is the files the lines of the project at root are looked for in: its

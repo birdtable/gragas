@@ -31,6 +31,9 @@ type renderingAsk struct {
 	line LineMaker
 	// nested are the projects below folder, whose exports their own check judges.
 	nested project.Nested
+	// left are the folders of root, of another book's renderings, the pin
+	// leaves out.
+	left []string
 }
 
 func rulebookRenderings(ctx context.Context, p port.Ports, ask CheckAsk, names *format.Names, say func(string) string) ([]model.GateFinding, []model.Notice, error) {
@@ -47,6 +50,9 @@ func addRenderings(ctx context.Context, p port.Ports, l project.Loaded, ask Proj
 	if ask.pinFile != "" {
 		a.docs = docsAsk{Here: model.Root(ask.start), Pinned: true, PinFile: ask.pinFile, NamesFile: ask.NamesFile,
 			releases: ask.Releases, contracts: ask.Releases.Contracts, through: ask.through}
+	}
+	if err := leaveOut(ctx, p, l, ask, &a, out); err != nil {
+		return err
 	}
 	found, unjudged, err := renderingFindings(ctx, p, a)
 	if err != nil {
@@ -78,7 +84,7 @@ func renderingFindings(ctx context.Context, p port.Ports, a renderingAsk) ([]mod
 	made := map[string]madePages{}
 	slices.Sort(paths)
 	for _, file := range slices.Compact(paths) {
-		if path.Base(file) != RenderingManifestFile || a.folder != "" && !strings.HasPrefix(file, a.folder+"/") || a.nested.Holds(file) {
+		if path.Base(file) != RenderingManifestFile || a.folder != "" && !strings.HasPrefix(file, a.folder+"/") || a.nested.Holds(file) || a.leftOut(file) {
 			continue
 		}
 		got, why := a.manifest(ctx, p, file, made)

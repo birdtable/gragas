@@ -45,6 +45,12 @@ type ProjectStatus struct {
 	// RulesLeft counts the rules check would leave unchecked and end no run
 	// for; NotChecked names them.
 	RulesLeft StatusLeft `json:"rules_not_checked,omitzero"`
+	// RulesNotTaken counts the active rules that fit the project and no line of
+	// its take names; 0 where the pin has no take.
+	RulesNotTaken int `json:"rules_not_taken,omitempty"`
+	// RulesAtLevel counts the active rules in force that a line of level names;
+	// 0 where the pin has none.
+	RulesAtLevel int `json:"rules_at_level,omitempty"`
 }
 
 // StatusLeft is check's two numbers of rules that nothing checks, never summed:
@@ -70,16 +76,54 @@ type HoldsCounts struct {
 	Half   int          `json:"half"`
 	Reader int          `json:"reader"`
 	Open   []StatusOpen `json:"open"`
+	// ReaderBy splits Reader; nil where the record does not say.
+	ReaderBy *ReaderSplit `json:"reader_by,omitempty"`
 	// LeftOut are the rules left out with no last day, counted above by what
 	// holds them elsewhere, or not at all where the whole project leaves them
 	// out.
 	LeftOut []LeftOutRule `json:"left_out"`
+	// Required are the required rules in force among those counted, by whether
+	// each can fail the project; nil where the record does not say.
+	Required *RequiredHolds `json:"required,omitempty"`
+}
+
+// ReaderSplit is the rules a reader judges, in two numbers that add up to
+// them: those no tool can judge, and those with no check yet.
+type ReaderSplit struct {
+	NoTool     int `json:"no_tool"`
+	NoCheckYet int `json:"no_check_yet"`
+}
+
+// RequiredHolds counts each active must rule that applies once: those that can
+// fail the project, those that can't, by the first cause, those not held now
+// and those not compared, on either of which check can end red.
+type RequiredHolds struct {
+	CanFail   int `json:"can_fail"`
+	NoCheck   int `json:"no_check"`
+	OnlyWarns int `json:"only_warns"`
+	NoPlugin  int `json:"no_plugin"`
+	NotProven int `json:"not_proven"`
+	Reader    int `json:"reader"`
+	// ReaderBy splits Reader; nil where the record does not say.
+	ReaderBy *ReaderSplit `json:"reader_by,omitempty"`
+	// NotHeld is a rule the project's config, recorded runs or own checks do
+	// not hold.
+	NotHeld     int `json:"not_held"`
+	Waived      int `json:"waived"`
+	NotCompared int `json:"not_compared"`
+}
+
+// Cannot is how many can't fail the project. A rule not held or not compared
+// is in neither this nor CanFail.
+func (r RequiredHolds) Cannot() int {
+	return r.NoCheck + r.OnlyWarns + r.NoPlugin + r.NotProven + r.Reader + r.Waived
 }
 
 // StatusOpen is a rule nothing holds, with why.
 type StatusOpen struct {
-	Rule RuleID `json:"rule"`
-	Why  string `json:"why"`
+	Rule     RuleID   `json:"rule"`
+	Why      string   `json:"why"`
+	Strength Strength `json:"strength,omitempty"`
 }
 
 // StatusGroup is the applying rules of one standing.
@@ -90,9 +134,12 @@ type StatusGroup struct {
 
 // StatusRule is one applying rule: its id, its marks, and its statement.
 type StatusRule struct {
-	ID        RuleID `json:"id"`
-	Marks     []Mark `json:"marks"`
-	Statement string `json:"statement"`
+	ID        RuleID   `json:"id"`
+	Marks     []Mark   `json:"marks"`
+	Statement string   `json:"statement"`
+	Strength  Strength `json:"strength"`
+	// NoTool is why no tool can judge the rule, "" where it does not say.
+	NoTool string `json:"no_tool,omitempty"`
 }
 
 // StatusTool is one tool's versions: those the release was proven on, and the

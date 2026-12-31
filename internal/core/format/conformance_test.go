@@ -253,7 +253,11 @@ func coveredBooks(t *testing.T) []model.Book {
 			Files:   []string{"**/*.go"},
 			Sources: []model.Citation{{Ref: "guide", Backs: model.BacksStatement}},
 			Bindings: []model.Binding{{Tool: "lint", Target: "source", Key: "wrapped", Options: map[string]any{"packages": []any{nil}}, Severity: "error", Rung: 1, RunPoint: "commit",
-				Fills: map[string]any{"/packages/0": "module-root"}, ShownBy: []model.ShownMark{{Path: "**/errors.go"}, {Dependency: "example.com/errors"}}}}}},
+				Fills: map[string]any{"/packages/0": "module-root"}, ShownBy: []model.ShownMark{{Path: "**/errors.go"}, {Dependency: "example.com/errors"}}}}},
+			{ID: "go.errors.2", Statement: "Name it aptly.", Strength: model.Must, Status: model.Active, Origin: model.Authored,
+				Sources: []model.Citation{{Ref: "guide", Backs: model.BacksStatement}},
+				Bindings: []model.Binding{{Tool: "review", Target: "prose", Key: "apt names", Severity: "error", Rung: 6, RunPoint: "review",
+					NoTool: "only a person can say whether a name is apt"}}}},
 	}
 	return append(fixtureBooks(t), loadTableBook(t, porttest.BookFiles(scoped)))
 }

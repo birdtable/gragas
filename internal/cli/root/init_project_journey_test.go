@@ -76,7 +76,7 @@ func TestTheJourneyOfAProjectWithTheFiveServedToolsEndsDone(t *testing.T) {
 			w.Seed(".", files)
 			// check opens a folder of the machine's own
 			w.Seed(filepath.FromSlash("/"), map[string]string{})
-			w.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}, Index: pkg})
+			w.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}, Index: pkg, Bases: noBaseRef()})
 			for _, s := range five.Tools {
 				answer := s.Answered
 				if s.Answer != "" {

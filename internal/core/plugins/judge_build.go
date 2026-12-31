@@ -23,6 +23,9 @@ func JudgeBuild(m plugin.Tool, home string, asked []plugin.BuildPackage, r plugi
 	if m.Build == nil {
 		return &plugin.AnswerError{Why: "the manifest names no build, so there is no file to write"}
 	}
+	if err := judgeOneShown(m, r.Files); err != nil {
+		return err
+	}
 	for i, f := range r.Files {
 		if m.Build.Own != nil && model.SameName(f.Path, *m.Build.Own) {
 			return &plugin.AnswerError{Path: fmt.Sprintf("/files/%d/path", i), Why: "is the name of build.own, the project's own file, which is never written"}
@@ -47,6 +50,26 @@ func JudgeBuild(m plugin.Tool, home string, asked []plugin.BuildPackage, r plugi
 			err.Path = fmt.Sprintf("/lines/%d%s", i, err.Path)
 			return err
 		}
+	}
+	return nil
+}
+
+// judgeOneShown holds a plugin that gives wiring.run_line_shown to one file of
+// the role shown in each folder, since the line runs one and check prints it for
+// each.
+func judgeOneShown(m plugin.Tool, files []plugin.BuiltFile) error {
+	if m.Wiring == nil || m.Wiring.RunLineShown == nil {
+		return nil
+	}
+	shown := map[string]bool{}
+	for i, f := range files {
+		if f.Role != plugin.RoleShown {
+			continue
+		}
+		if shown[f.Folder] {
+			return &plugin.AnswerError{Path: fmt.Sprintf("/files/%d/role", i), Why: "is a second shown file in its folder, and the manifest's wiring.run_line_shown runs one"}
+		}
+		shown[f.Folder] = true
 	}
 	return nil
 }

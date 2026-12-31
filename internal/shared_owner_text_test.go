@@ -35,8 +35,12 @@ func TestTheCountsOwnerTextIsTheGeneratorsForEveryRow(t *testing.T) {
 		}
 		held++
 		got := audit.WithoutOwners(rows, []audit.SharedOwner{{Row: c.Name, Package: c.Owner}})
-		if len(rows)-len(got) != 1 {
-			t.Errorf("row %s: the count left out %d of the lint file's exclusions for its owner %s, want the one the generator renders", c.Name, len(rows)-len(got), c.Owner)
+		want := 1
+		if c.NoOwnerCalls {
+			want = 0 // the generator renders none for an owner that makes none of the calls
+		}
+		if len(rows)-len(got) != want {
+			t.Errorf("row %s: the count left out %d of the lint file's exclusions for its owner %s, want the %d the generator renders", c.Name, len(rows)-len(got), c.Owner, want)
 		}
 		// An allowed package's exclusion is rendered in the owner's form, so the
 		// same filter would take it out if it were handed that package as an owner;

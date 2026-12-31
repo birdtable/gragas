@@ -19,14 +19,18 @@ import (
 // only where a package follows it.
 //
 // Risk: explain calls a file weaker, or check fails it, for options only a rule
-// the project does not follow brings.
+// the project does not follow brings, or a rule it does not take.
 func TestExplainAndCheckAskTheOptionsOfTheRulesTheProjectFollows(t *testing.T) {
 	t.Parallel()
 	const tool, key, file = "golangci-lint", "depguard", ".gragas/presets/golangci-lint/golangci.yml"
 	const rule, other = "go.errors.1", "go.errors.2"
 	names := func(n string) map[string]any { return map[string]any{"rules": map[string]any{n: true}} }
 	read := canon.Object{"rules": canon.Object{"a": canon.Bool(true)}}
-	for name, followed := range map[string]bool{"the other out of scope": false, "both followed": true} {
+	for name, c := range map[string]struct {
+		followed, scoped bool
+		take             string
+	}{"the other out of scope": {scoped: true}, "the other not taken": {take: `{"rule":"` + rule + `"}`}, "both followed": {followed: true}} {
+		followed := c.followed
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			doc := releasedBook(t)
@@ -45,13 +49,16 @@ func TestExplainAndCheckAskTheOptionsOfTheRulesTheProjectFollows(t *testing.T) {
 			b.Options = names("b")
 			doc.Rules[second].Bindings = []model.Binding{b}
 			doc.Rules[second].Status = doc.Rules[at].Status
-			if !followed {
+			if c.scoped {
 				doc.Rules[second].Scope = &model.RuleScope{Parts: []string{"web"}}
 			}
 			e := explainWorldOf(t, func(release map[string]string) {
 				release[format.RulebookFile] = releaseJSON(bookText(t, doc))
 				release["presets/"+tool+"/golangci.yml"] = "set\n"
 			}, map[string]string{file: "own\n", ".golangci.yml": "own\n", ".gragas/manifest.json": jsonLine("format: 1\nparts: [go]\nname: app\n")})
+			if c.take != "" {
+				takeInPin(t, e, c.take)
+			}
 			p := porttest.NewStandinPlugin()
 			p.Facts.Tool = tool
 			p.Facts.MembersAdd = []plugin.MembersAdd{{Key: key, Options: []string{"rules"}}}

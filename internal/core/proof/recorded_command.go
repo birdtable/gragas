@@ -240,8 +240,12 @@ func outputKeys(item string) []string {
 		return []string{"history_before", "history_after"}
 	case sourceItem:
 		return []string{"readable", "unreadable"}
-	case "regenerated", "surface-written":
+	case "regenerated", "surface-written", quarantineFile, budgetFile, metricReportItem, metricGoneItem:
 		return []string{"output"}
+	case eventRowItem:
+		return []string{"output", "row", "internal"}
+	case quarantineSaid:
+		return []string{"printed"}
 	case "hostile-name":
 		return []string{"input", "printed", "logged"}
 	}

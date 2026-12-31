@@ -3,10 +3,15 @@ package coreapi
 // Which tools are read by their plugin, beside those a readers row names.
 
 import (
+	"context"
 	"slices"
+	"strings"
+	"sync"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // readByPlugin is whether m says what its tool is read from: a config block,
@@ -76,4 +81,58 @@ func givesWayKind(kind string) bool { return kind == audit.KindYAMLKeys || kind 
 // cannot stand for it.
 func agrees(row audit.Source, c *plugin.ToolConfig) bool {
 	return row.Project && c != nil && c.Project != nil && *c.Project && slices.Equal(row.Files, c.Files)
+}
+
+// add is rows with the tools check reads by their plugin added to p, a source
+// for each tool already said, and the lines that say them. A plugin that does
+// not open ends no check: each bound tool no row reads is said with why. A row
+// that gives way to a plugin of from (givingWay) is none of configs.
+func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, from *pinnedRelease, bs []audit.Binding, rows []audit.Source) (configs, said []audit.Source, lines []model.NotChecked) {
+	held, refused := releasedManifests(tree, from)
+	rows = givingWay(rows, held, refused)
+	fill, lines := p.placeFillOf(ctx, a, from)
+	opened, err := p.pluginManifests(ctx, tree, a, from, bs, fill)
+	if err != nil {
+		failed := eachFailure(err)
+		p.broken = brokenBy(failed)
+		// read only where a tool's plugin is asked after
+		p.unopened = sync.OnceValues(func() (map[string]bool, bool) { return p.installedTools(ctx, a.Root) })
+		why := strings.Join(p.whyEach(failed), "; ")
+		for _, b := range bs {
+			ofTool := func(s audit.Source) bool { return s.Tool == b.Tool }
+			if !slices.ContainsFunc(rows, ofTool) && !slices.ContainsFunc(said, ofTool) {
+				said = append(said, audit.Source{Tool: b.Tool})
+				lines = append(lines, model.NotChecked{Tool: b.Tool, Bindings: countOf(bs, b.Tool), Msg: b.Tool + ": its rules were not checked: " + why})
+			}
+		}
+		naming := func() []model.NotChecked { return p.namingUnopened(ctx, a.Root, bs, failed) }
+		if len(said) == 0 {
+			lines = append(lines, naming()...)
+		} else {
+			p.naming = naming
+		}
+		p.shut = lines
+		return rows, said, lines
+	}
+	p.manifests, p.bound, p.inCI, p.presets, p.unlisted = opened.manifests, opened.bound, opened.inCI, opened.presets, opened.unlisted
+	p.apart = opened.apart
+	if fill != nil {
+		p.waits, p.onlyHeld, p.bare = fill.waits, fill.onlyHeld, fill.bare
+		for _, row := range fill.rows {
+			row.Msg = p.show(row.Msg)
+			lines = append(lines, row)
+		}
+	}
+	// read before a is told of them: no placed file is a release preset's
+	p.releaseEntries = a.entries(p.book.Identity.Tested, rows)
+	a.placed = p.placed
+	p.entries = a.entries(p.book.Identity.Tested, rows)
+	configs, both := p.sources(rows)
+	compared := len(lines)
+	for _, tool := range both {
+		said = append(said, audit.Source{Tool: tool})
+		lines = append(lines, model.NotChecked{Tool: tool, Bindings: countOf(bs, tool), Msg: tool + " has a row in the readers table and a plugin that says where its config is, so its rules were not checked: one of the two has to go"})
+	}
+	p.shut = lines[compared:]
+	return configs, said, lines
 }

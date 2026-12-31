@@ -200,9 +200,10 @@ type Spec struct {
 	// command writes inside (cli.commands.4). A target outside every pattern
 	// is refused. No pattern is a refusal of every write.
 	Scope []string
-	// Name is the thing a destructive command removes: the release, the
-	// rulebook, the target release, the folder. Empty for a command that is
-	// reversed by a history entry and takes no confirm.
+	// Name is the thing a command that is hard to take back asks for by its
+	// name: the release withdrawn, the rulebook archived or switched to, the
+	// folder. Empty for a command that is reversed by a history entry and takes
+	// no confirm.
 	Name string
 	// Confirmed is what --confirm gave. A Name needs the same text here.
 	Confirmed string
@@ -280,7 +281,7 @@ func Run(ctx context.Context, p port.Ports, root model.Root, s Spec) (out Outcom
 		return r.fail(FailWiring, errors.New("a run needs a run id, a plan function and a render function"))
 	}
 	if s.Name != "" && s.Confirmed != s.Name {
-		return r.refuse(fmt.Sprintf("this removes %q and --confirm did not name it", s.Name), []string{s.Name}, confirmHint(s))
+		return r.refuse(fmt.Sprintf("this asks for the name %q and --confirm did not give it", s.Name), []string{s.Name}, confirmHint(s))
 	}
 	hold, err := r.takeRoot(ctx)
 	if errors.Is(err, port.ErrHeld) {

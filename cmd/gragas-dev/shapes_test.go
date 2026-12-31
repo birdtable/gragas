@@ -187,6 +187,37 @@ func shapesCheckRepo(t *testing.T, branch, msg string) (string, string) {
 	return dir, tools
 }
 
+// TestShapesRefusesAFuzzTargetWithNoSeeds plants a fuzz target with no checked-in seed in the tree of
+// a push that is otherwise clean: shapes is red and names the folder and the target, and green once a
+// seed lies beside it. Risk: a push whose full run is red for a file a listing could have shown.
+func TestShapesRefusesAFuzzTargetWithNoSeeds(t *testing.T) {
+	t.Parallel()
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+	write := func(name, text string) {
+		t.Helper()
+		p := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func() (int, string) {
+		var stdout, stderr strings.Builder
+		code := runShapes(t.Context(), shapesEnv(t, nil), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+		return code, stdout.String() + stderr.String()
+	}
+	write("internal/p/p_test.go", "package p\n\nfunc FuzzPlanted(f *testing.F) {}\n")
+	if code, out := check(); code != exitFailed || !strings.Contains(out, "internal/p: FuzzPlanted has no checked-in seeds") {
+		t.Errorf("a fuzz target with no seed ends %d: %q", code, out)
+	}
+	write("internal/p/testdata/fuzz/FuzzPlanted/a-seed", "go test fuzz v1\nstring(\"\")\n")
+	if code, out := check(); code != exitDone {
+		t.Errorf("with its seed the push is red (%d): %q", code, out)
+	}
+}
+
 // TestShapesCheckIsRedOnEachClassInEachPlace plants each class the reader holds (a plan id, a milestone, a bare
 // decision) in each place a push carries one: a commit subject, a merge subject made from a branch of that name,
 // and the branch name. Each is red, names its place and class, and prints none of the

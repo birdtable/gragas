@@ -36,7 +36,8 @@ func holdsAll(all, want []string) bool {
 func releasingNamed(t *testing.T, list string, args ...string) *typedRun {
 	t.Helper()
 	const typed, checkers = "/out/" + presetNamed, "/owner/" + presetNamed
-	r := releasingOver(t, typed, map[string]string{"checkers.jsonl": checkerRow(t, "a") + checkerRow(t, "wrapcheck-plugin")},
+	r := releasingOver(t, typed, map[string]string{
+		"checkers.jsonl": checkerRow(t, "a") + checkerRow(t, "wrapcheck-plugin"), "checkers/a/built.js": "built\n"},
 		slices.Concat([]string{"release", "--releases", typed, "--checkers", checkers}, args)...)
 	w := r.sc.out
 	// each folder of checkers/ needs its row, and each row its built code

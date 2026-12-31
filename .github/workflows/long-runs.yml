@@ -10,9 +10,11 @@
 # repository's contents and its runs alone, but in report (issues: write, actions: write).
 #
 # The run's title names the commit its jobs read. release.yml's go-release reads the run's job
-# "nightly / deps" at the run's head commit for a tag (birdtable/ci docs/go-release.md, nightly-vuln). A dispatch with
-# scan on gives that job without the long night, for a commit about to be tagged: the job nightly runs with scan-only,
-# so go-nightly runs its deps and vulnerability legs and no unit job or extra check, and release-dry-run is skipped.
+# "nightly / deps" at the run's head commit for a tag (birdtable/ci docs/go-release.md, nightly-vuln), and the job
+# "nightly / extra-check ci-try-empty ubuntu-latest" of the newest completed run at the tag's commit (nightly-jobs). So
+# before a tag, one dispatch with scan off on the commit to be tagged, and wait for its end. A dispatch with scan on
+# runs go-nightly's deps and vulnerability legs and no unit job or extra check, and release-dry-run is skipped: as the
+# newest run at that commit, it makes the release red.
 name: long-runs
 
 run-name: long runs at ${{ github.sha }}
@@ -25,7 +27,7 @@ on:
       scan:
         type: boolean
         default: false
-        description: Run the vulnerability scan alone, before a tag
+        description: Run the vulnerability scan alone; not before a tag, which reads the newest run
 
 # birdtable/ci's standard concurrency block: a newer run of a drain's ready pull request, or of
 # a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each

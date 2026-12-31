@@ -95,23 +95,22 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 			err = cerr
 		}
 	}()
-	book, chain, err := presetChain(ctx, p, root, book)
+	book, chain, checks, _, err := proveChain(ctx, p, checkerAsk{root: root, dir: dir, rep: rep, served: served, pairs: pairs.Pairs})
 	if err != nil {
 		return nil, nil, err
 	}
 	presets := maps.Clone(served)
 	maps.DeleteFunc(presets, func(tool string, _ port.Plugin) bool { return noPreset[tool] })
-	_, gen, err := proofPresets(ctx, p, root, book, chain, presets)
+	parts, err := checks.parts(ctx, p, root, book, chain, presets)
 	if err != nil {
 		return nil, nil, err
 	}
-	tools, unserved := proveTools(book, served, gen, versions)
 	runnable, _ := withoutUnconfigurable(rep.say, book, noPreset, nil)
-	jobs, err := proof.Jobs(rep.say, runnable.Rules, pairs.Pairs, tools)
+	jobs, unserved, err := parts.jobs(rep.say, runnable.Rules, pairs.Pairs, served, versions)
 	if err != nil {
-		return nil, nil, fmt.Errorf("plan the jobs: %w", err)
+		return nil, nil, err
 	}
-	w := proveWriting{p: p, ask: ProveAsk{Root: root}, rep: rep, served: served, stuck: map[string]string{}}
+	w := proveWriting{p: p, ask: ProveAsk{Root: root}, rep: rep, served: served, checks: checks, stuck: map[string]string{}}
 	jobs = w.byName(jobs)
 	if _, err := w.key(ctx, dir, refOf, jobs); err != nil {
 		return nil, nil, err

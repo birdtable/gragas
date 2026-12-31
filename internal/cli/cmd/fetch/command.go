@@ -64,9 +64,10 @@ back a withdrawal kept there is refused.
 In a rulebook, it fetches the release of the parent that
 rulebook.json extends, held to extends.content_hash and to
 the fingerprint of the release's tree as every command that
-reads the parent holds it, and reads no withdrawn list. A release
-refused is not kept. Without --apply it reads the cache
-alone, reaches no network and changes nothing.
+reads the parent holds it. Then it reads the parent's withdrawn
+list at the tip of its source, and warns when it withdraws that
+release. A release refused is not kept. Without --apply it
+reads the cache alone, reaches no network and changes nothing.
 
   gragas fetch
   gragas fetch --apply`,

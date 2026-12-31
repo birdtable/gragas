@@ -99,3 +99,32 @@ func TestAtATerminalTheNameIsTypedAfterTheYes(t *testing.T) {
 		}
 	}
 }
+
+// TestAStepSaysItsOwnReasonToAskForTheName: a plan that gives a reason says it
+// wherever it asks for the name, at a terminal and in the ending of an apply not
+// confirmed, and not that the step cannot be taken back; one that gives none
+// says that. Planted failure: Hard left out of the question or of the ending.
+func TestAStepSaysItsOwnReasonToAskForTheName(t *testing.T) {
+	t.Parallel()
+	const forever = "his cannot be taken back"
+	for name, c := range map[string]struct{ hard, want string }{
+		"no reason": {"", forever},
+		"a reason":  {"this moves the project to another rulebook", "his moves the project to another rulebook"},
+	} {
+		asked, notGiven, wrong := &host{answers: []string{"y", "1.0"}}, &host{}, &host{}
+		run.Run(t.Context(), asked, named(&confirming{}, func(p *run.Plan) { p.Ask, p.Hard = true, c.hard }))
+		run.Run(t.Context(), notGiven, named(&confirming{}, func(p *run.Plan) { p.Applying, p.Hard = true, c.hard }))
+		run.Run(t.Context(), wrong, named(&confirming{}, func(p *run.Plan) { p.Applying, p.Hard, p.Confirmed = true, c.hard, "1.0" }))
+		if len(asked.asked) != 2 || notGiven.ended == nil || wrong.ended == nil {
+			t.Fatalf("%s: asked %q, ended %+v and %+v; want a yes and a name asked, and two endings", name, asked.asked, notGiven.ended, wrong.ended)
+		}
+		for place, got := range map[string]string{"question": asked.asked[1], "ending with no name": notGiven.ended.What, "ending with another": wrong.ended.What} {
+			if !strings.HasPrefix(got, "T"+c.want) && !strings.HasPrefix(got, "t"+c.want) {
+				t.Errorf("%s: the %s is %q; want it to open with the reason", name, place, got)
+			}
+			if c.hard != "" && strings.Contains(got, forever) {
+				t.Errorf("the %s is %q; want no word that it cannot be taken back", place, got)
+			}
+		}
+	}
+}

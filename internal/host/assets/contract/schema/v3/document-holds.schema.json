@@ -111,6 +111,39 @@
           "description": "rules a reader holds",
           "x-introduced": "3.0"
         },
+        "reader_by": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "no_tool",
+                "no_check_yet"
+              ],
+              "properties": {
+                "no_tool": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "those no tool can judge",
+                  "x-introduced": "3.3"
+                },
+                "no_check_yet": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "those with no check yet",
+                  "x-introduced": "3.3"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "x-listed": true,
+          "description": "the rules a reader judges, by whether a tool can; absent where not counted",
+          "x-introduced": "3.3"
+        },
         "open": {
           "type": "array",
           "items": {
@@ -133,6 +166,121 @@
             }
           },
           "x-introduced": "3.0"
+        },
+        "required": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "can_fail",
+                "no_check",
+                "only_warns",
+                "no_plugin",
+                "not_proven",
+                "reader",
+                "not_held",
+                "waived",
+                "not_compared"
+              ],
+              "properties": {
+                "can_fail": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "required rules in force that can fail the project",
+                  "x-introduced": "3.3"
+                },
+                "no_check": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "required rules with no check",
+                  "x-introduced": "3.3"
+                },
+                "only_warns": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "required rules whose checks only warn",
+                  "x-introduced": "3.3"
+                },
+                "no_plugin": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "required rules no plugin reads",
+                  "x-introduced": "3.3"
+                },
+                "not_proven": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "required rules whose check nothing proves",
+                  "x-introduced": "3.3"
+                },
+                "reader": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "required rules a reader judges",
+                  "x-introduced": "3.3"
+                },
+                "reader_by": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "no_tool",
+                        "no_check_yet"
+                      ],
+                      "properties": {
+                        "no_tool": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "those no tool can judge",
+                          "x-introduced": "3.3"
+                        },
+                        "no_check_yet": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "those with no check yet",
+                          "x-introduced": "3.3"
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "default": null,
+                  "x-listed": true,
+                  "description": "the rules a reader judges, by whether a tool can; absent where not counted",
+                  "x-introduced": "3.3"
+                },
+                "not_held": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "required rules the project does not hold",
+                  "x-introduced": "3.3"
+                },
+                "waived": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "required rules waived for now",
+                  "x-introduced": "3.3"
+                },
+                "not_compared": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "required rules that could not be compared",
+                  "x-introduced": "3.3"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "x-listed": true,
+          "x-introduced": "3.3",
+          "description": "the required rules in force among them, by whether each can fail the project; absent where not counted"
         }
       },
       "x-introduced": "3.0"

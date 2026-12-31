@@ -580,6 +580,48 @@ func TestClearTwiceChangesNothingTheSecondTime(t *testing.T) {
 	}
 }
 
+// leftHeld is a FileJournal whose Forget of no run ends in err.
+type leftHeld struct {
+	port.FileJournal
+	err error
+}
+
+func (l leftHeld) Forget(root model.Root, run string) error {
+	if run == "" {
+		return l.err
+	}
+	return l.FileJournal.Forget(root, run)
+}
+
+// TestClearWithNoOldRunBesideAReadIsDone: with no run to forget, a journal
+// that a read holds leaves what a stopped clear left to the next clear, and
+// this one ends done with its folders swept; any other error of the journal
+// ends it failed. Risk: a clear that fails now and then beside a read, or one
+// that hides bytes it could not remove.
+func TestClearWithNoOldRunBesideAReadIsDone(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		err  error
+		word model.Word
+	}{
+		"a read holds the journal": {errors.Join(errors.New("the copies stay"), port.ErrHeld), model.Done},
+		"a folder is not removed":  {errors.New("permission denied"), model.Failed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			j := clearWorld(t)
+			if _, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge, nil); err != nil {
+				t.Fatal(err)
+			}
+			j.ports.FileJournal = leftHeld{j.ports.FileJournal, c.err}
+			got, err := coreapi.CacheClear(t.Context(), j.ports, j.root, keepAge, nil)
+			if got.Word != c.word || (err != nil) != (c.word == model.Failed) {
+				t.Errorf("the clear = %+v, %v; want %s", got, err, c.word)
+			}
+		})
+	}
+}
+
 // TestClearPlanWritesNothingAndCountsWhatClearWouldRemove: the dry run's
 // numbers come from reading alone.
 func TestClearPlanWritesNothingAndCountsWhatClearWouldRemove(t *testing.T) {

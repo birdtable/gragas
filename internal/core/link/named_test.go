@@ -25,7 +25,7 @@ func TestNamedHoldsThePinToTheReleasesPlaces(t *testing.T) {
 	want := map[string]link.Place{
 		"views":  {Exempts: true},
 		"bus":    {Values: []string{"@a/b-c.d:e"}, One: true},
-		"layers": {Groups: map[string][]string{"core": {"src/**"}}, Sets: true},
+		"layers": {Groups: map[string][]string{"core": {"src/**"}}, Sets: true, Known: []string{"core", "port"}},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("named %+v, %v", got, err)

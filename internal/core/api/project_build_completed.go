@@ -3,11 +3,13 @@ package coreapi
 import (
 	"context"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -35,6 +37,7 @@ func completedWith(ctx context.Context, installed port.Plugins, at model.Root, i
 		return nil, dropped{}, err
 	}
 	f.book = told
+	f.reads(in.modules)
 	if in.units != nil {
 		follows := followedBy(in.units)
 		f.book.Rules = slices.DeleteFunc(slices.Clone(told.Rules), func(r model.Rule) bool { return !follows(r) })
@@ -91,4 +94,31 @@ func (o ownSettings) noteClashes(tool string, met []clash, to *toPlace) {
 			to.lacking = append(to.lacking, lackingLine{tool: tool, rules: c.rules, msg: said(o.say), ends: true, clash: true})
 		}
 	}
+}
+
+// unbuilt are the files of placed for tool that built holds no file to load at.
+func unbuilt(tool string, placed []project.PlaceFile, built []plugin.BuiltFile) []project.PlaceFile {
+	var left []project.PlaceFile
+	for _, f := range placed {
+		if f.Tool == tool && !slices.ContainsFunc(built, func(b plugin.BuiltFile) bool { return b.Role == plugin.RoleBuilt && b.Path == f.Name }) {
+			left = append(left, f)
+		}
+	}
+	return left
+}
+
+// listedInputs is the files the manifest's build.inputs names, as the release
+// holds them: each held to the release's list and read once, so a plugin is
+// given the bytes that were checked.
+func listedInputs(tree port.Tree, held release.Fetched, m plugin.Tool, follows string) ([]plugin.File, error) {
+	inputs := []plugin.File{}
+	for _, name := range m.Build.Inputs {
+		data, err := listedFile(tree, held, path.Join(presetsDir, m.Tool, name), follows)
+		if err != nil {
+			return nil, err
+		}
+		text := string(data)
+		inputs = append(inputs, plugin.File{Path: name, Data: plugin.Bytes{Text: &text}})
+	}
+	return inputs, nil
 }

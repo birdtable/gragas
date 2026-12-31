@@ -64,3 +64,20 @@ func SkipsByRuleID(skips []model.Skip, rules []model.Rule) []model.Skip {
 	}
 	return out
 }
+
+// LineSkips is SkipsByRuleID with, after each line of a subject, the lines of
+// the rules it leaves out under take (BySubject), in place of any that stood
+// there: what asks a skip by its rule's id reads these.
+func LineSkips(take []model.Take, skips []model.Skip, rules []model.Rule) []model.Skip {
+	out := []model.Skip{}
+	for _, k := range SkipsByRuleID(skips, rules) {
+		if BySubject(k) {
+			continue
+		}
+		out = append(out, k)
+		if OfSubject(k) {
+			out = append(out, bySubject(take, k, rules)...)
+		}
+	}
+	return out
+}

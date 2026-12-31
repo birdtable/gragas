@@ -35,15 +35,15 @@ func TestASkipNamesFoldersAndNoPatternsAndAnOddOneItsOwnLine(t *testing.T) {
 		return []byte("{\"format\":1,\"rulebooks\":[{\"name\":\"book\",\"source\":\"rules\"}],\"tags\":[\"part:go\"],\n\"skip\":[\n" + skip + "\n]}\n")
 	}
 	for _, in := range []string{`gen/**`, `*.go`, `a?`, `a\\b`, ` gen`, `gen `} {
-		_, err := project.ParsePin(names, "pin.json", pin(`{"rule":"go.a.1","in":["`+in+`"]}`))
+		_, err := project.ParsePin(names, "pin.json", pin(`{"rule":"go.a.1","in":["`+in+`"],"reason":"r"}`))
 		if err == nil || !strings.Contains(err.Error(), "no patterns") {
 			t.Errorf("in %q: %v, want a refusal saying no patterns", in, err)
 		}
 	}
-	if _, err := project.ParsePin(names, "pin.json", pin(`{"rule":"go.a.1","in":["app/[id]","{x}"]}`)); err != nil {
+	if _, err := project.ParsePin(names, "pin.json", pin(`{"rule":"go.a.1","in":["app/[id]","{x}"],"reason":"r"}`)); err != nil {
 		t.Errorf("a folder with brackets is refused: %v", err)
 	}
-	_, err := project.ParsePin(names, "pin.json", pin("{\"rule\":\"go.a.1\"},\n\n\"go.a.2\""))
+	_, err := project.ParsePin(names, "pin.json", pin("{\"rule\":\"go.a.1\",\"reason\":\"r\"},\n\n\"go.a.2\""))
 	if err == nil || !strings.Contains(err.Error(), "pin.json:5: skip 2 must be an object") {
 		t.Errorf("an odd skip: %v, want line 5", err)
 	}

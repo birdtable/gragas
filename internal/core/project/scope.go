@@ -37,6 +37,9 @@ type Scope struct {
 	// Skips are the pin's lines of skip, their paths from the repository's
 	// root, as Under sets them.
 	Skips []model.Skip
+	// Take are the lines of take, their paths as those of Skips; nil takes every
+	// rule that fits.
+	Take []model.Take
 	// Name is the manifest's label, "" when it has none.
 	Name string
 	// Widened are the findings of a manifest that names a part or a kind the

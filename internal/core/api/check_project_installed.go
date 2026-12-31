@@ -56,7 +56,8 @@ func installedChecks(l project.Loaded, units []unit, by installedRead) (found []
 	if version == "" {
 		return nil, nil, nil, ""
 	}
-	out := heldInstalled(tree, l.Root, l.Folder, held.Tools, theLock)
+	// the lock's tool files are the ones gragas placed, the one at the root too
+	out := heldFiles(tree, l.Root, l.Folder, held.Tools, theLock, project.PlacedEntry)
 	if by.err != nil {
 		why := "the installed build was not held to the lock: " + by.err.Error()
 		if errors.Is(by.err, errNoPlugins) {
@@ -110,6 +111,11 @@ func installedChecks(l project.Loaded, units []unit, by installedRead) (found []
 // own, which a later check finds it by (placedCheck.named), and MaskedProject
 // hides it.
 func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.LockFile, by string) []model.GateFinding {
+	return heldFiles(tree, root, dir, files, by, project.Placed)
+}
+
+// heldFiles is heldInstalled where placed says which paths gragas placed.
+func heldFiles(tree port.Tree, root model.Root, dir string, files []model.LockFile, by string, placed func(string) bool) []model.GateFinding {
 	var out []model.GateFinding
 	for _, f := range files {
 		at := path.Join(dir, f.Path)
@@ -118,14 +124,14 @@ func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.Lo
 			key = said
 		}
 		why, what, fix := "", "the installed file ", installedFix
-		if project.Placed(f.Path) {
+		if placed(f.Path) {
 			what, fix = "the placed file ", takeRelease
 		}
 		data, err := tree.ReadWithin(root, at, release.MaxFile, port.LinkedName)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
 			why = "is gone, and " + by + " holds " + f.Digest + " for it"
-			if project.Placed(f.Path) {
+			if placed(f.Path) {
 				fix = placeAgain
 			}
 		case errors.Is(err, port.ErrOutside):
@@ -136,7 +142,7 @@ func heldInstalled(tree port.Tree, root model.Root, dir string, files []model.Lo
 			why = "could not be read"
 		default:
 			got := digest.Prefixed(data)
-			if placed := project.Placed(f.Path) && project.AsPlaced(data, f.Digest); got != f.Digest && !placed {
+			if asPlaced := placed(f.Path) && project.AsPlaced(data, f.Digest); got != f.Digest && !asPlaced {
 				why = "has the digest " + got + ", and " + by + " holds " + f.Digest
 			}
 		}

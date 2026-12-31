@@ -27,7 +27,24 @@ func bookIn(data []byte) (model.Book, bool) {
 		return model.Book{}, false
 	}
 	wholeValues(file.Book.Rules)
+	ruleTags(data, file.Book.Rules)
 	return *file.Book, true
+}
+
+// ruleTags gives each rule the tags its JSON names, which a real load takes
+// from the tables: model.Rule writes none.
+func ruleTags(data []byte, rules []model.Rule) {
+	var file struct {
+		Book struct {
+			Rules []struct{ Tags []model.RuleTag }
+		}
+	}
+	if json.Unmarshal(data, &file) != nil || len(file.Book.Rules) != len(rules) {
+		return
+	}
+	for i, r := range file.Book.Rules {
+		rules[i].Tags = r.Tags
+	}
 }
 
 // releasedBook is the book of the fixture release.

@@ -57,7 +57,14 @@ var placeName = regexp.MustCompile(`^\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-
 //   - an installed_at without the feature installed-at or the feature without
 //     it, one that is empty or past 16 paths, and a path past 256 bytes, given
 //     twice, not of the schema's form, or with any but one {version};
-//   - a {build} or {table} outside run_line or inside its $( ), a {build} with
+//   - an installed_link or version_ends_at without its feature or the feature
+//     without it, or with no installed_at, a link not of the schema's form, and
+//     a character that a version or a path may hold;
+//   - a run_line_shown without the feature run-line-shown or the feature
+//     without it, one that holds {shown} not once or inside $( ), and a {shown}
+//     in any other line;
+//   - a {build} or {table} outside run_line and run_line_shown or inside a
+//     $( ), a {build} with
 //     no {table}, and a {table} with no npm locate, no resolve_from, or a
 //     {build} anywhere but as the folder <resolve_from>/{build}/;
 //   - a waive.comment that is empty, past 256 bytes, holds a character a
@@ -82,6 +89,9 @@ func judgeWiring(m plugin.Tool) error {
 	if err := judgeLocate(m); err != nil {
 		return err
 	}
+	if err := judgeRunLineShown(m); err != nil {
+		return err
+	}
 	if err := judgeRunTable(m); err != nil {
 		return err
 	}
@@ -89,6 +99,9 @@ func judgeWiring(m plugin.Tool) error {
 		return err
 	}
 	if err := judgeInstalledAt(m); err != nil {
+		return err
+	}
+	if err := judgeInstalledMore(m); err != nil {
 		return err
 	}
 	if err := judgeMembersAdd(m); err != nil {
@@ -101,6 +114,9 @@ func judgeWiring(m plugin.Tool) error {
 		return err
 	}
 	if err := judgeWaive(m); err != nil {
+		return err
+	}
+	if err := judgeRootFile(m); err != nil {
 		return err
 	}
 	return judgeDelivery(m)
@@ -222,7 +238,7 @@ func judgeQuotedGlob(m plugin.Tool) error {
 	need := slices.Index(m.Needs, plugin.FeatureQuotedGlob)
 	var lines []*string
 	if w := m.Wiring; w != nil {
-		lines = []*string{w.RunLine, w.RunLineAll}
+		lines = []*string{w.RunLine, w.RunLineAll, w.RunLineShown}
 		if w.Baseline != nil {
 			lines = append(lines, w.Baseline.Command)
 		}

@@ -64,6 +64,7 @@ func (w *shownWalk) object(section, prefix string, node *ordered.Map, value any)
 }
 
 func (w *shownWalk) value(section, name string, node *ordered.Map, value any) {
+	node = notNull(node)
 	if entity, ok := strings.CutSuffix(node.Str("$ref"), ".schema.json"); ok && w.all[entity+".schema.json"] != nil {
 		w.object(entity, "", w.all[entity+".schema.json"], value)
 		return

@@ -13,9 +13,16 @@ type HoldsRecord struct {
 	// Held, Half, Reader and Open add up to the rules that apply.
 	Held, Half, Reader int
 	Open               []OpenRuleRecord
-	Waivers            []WaivedRule
-	LeftOut            []LeftOutRule
-	Places             []FilledPlace
+	// ReaderBy splits Reader by whether a tool can judge the rule. Nil in a
+	// record written before it was counted.
+	ReaderBy *ReaderSplit
+	// Required are the required rules in force among them, by whether each
+	// can fail the project. Nil where that was not counted: the release's
+	// proofs could not be read.
+	Required *RequiredHolds
+	Waivers  []WaivedRule
+	LeftOut  []LeftOutRule
+	Places   []FilledPlace
 	// Unjudged are the other rulebooks with rules the check did not judge.
 	Unjudged []UnjudgedRulebook
 	// OwnUnexplained is how many of the project's own linter lines no rule
@@ -65,6 +72,8 @@ type OpenRuleRecord struct {
 type LeftOutRule struct {
 	Rule RuleID `json:"rule"`
 	Path string `json:"path"`
+	// Strength is the rule's, where status names it.
+	Strength Strength `json:"strength,omitempty"`
 }
 
 // WaivedRule is a live waiver: the rule, where, and until which day.

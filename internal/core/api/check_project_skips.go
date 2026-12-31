@@ -24,16 +24,24 @@ func skipChecks(l project.Loaded, rules []model.Rule, today string, out model.Pr
 	book := rulesByID(rules)
 	unjudged := 0
 	for _, s := range l.Pin.Skips {
-		if s.Tag != "" {
-			continue // tagSkipChecks says what it says of itself
+		if s.Tag != "" || project.BySubject(s) {
+			continue // tagSkipChecks says what a tag's line says, and a subject's line speaks for its rules
 		}
 		entity := "skip of " + s.Rule
 		rule, held := book[s.Rule]
+		if project.OfSubject(s) {
+			entity = "skip of subject " + s.Subject
+			held = slices.ContainsFunc(rules, func(r model.Rule) bool { return project.LineNames(r, "", s.Subject) })
+		}
 		switch {
 		case !held:
+			what := "id"
+			if project.OfSubject(s) {
+				what = "subject"
+			}
 			out.Findings = append(out.Findings, gateFinding(model.GateOrphanedWaiver, entity, l.PinPath, s.Line,
-				entity+" leaves out nothing: the release holds no rule with that id",
-				"name the rule by its id in "+l.PinPath+", or take the line out"))
+				entity+" leaves out nothing: the release holds no rule with that "+what,
+				"name one the release holds in "+l.PinPath+", or take the line out"))
 		case rule.Status == model.Retired:
 			out.Exempt = append(out.Exempt, entity+": redundant, as the rule is retired")
 		case s.Until == "":
@@ -44,6 +52,17 @@ func skipChecks(l project.Loaded, rules []model.Rule, today string, out model.Pr
 			out.Findings = append(out.Findings, gateFinding(model.GateExpiredWaiver, entity, l.PinPath, s.Line,
 				entity+" ended on "+s.Until+", so the rule applies again",
 				"write a later until with its reason in "+l.PinPath+", or take the line out"))
+		}
+	}
+	for _, k := range l.Pin.Take {
+		if !slices.ContainsFunc(rules, func(r model.Rule) bool { return project.LineNames(r, k.Rule, k.Subject) }) {
+			entity := "take of " + k.Rule
+			if k.Rule == "" {
+				entity = "take of subject " + k.Subject
+			}
+			out.Findings = append(out.Findings, gateFinding(model.GateOrphanedWaiver, entity, l.PinPath, k.Line,
+				entity+" takes nothing: the release holds no such rule",
+				"name one the release holds in "+l.PinPath+", or take the line out"))
 		}
 	}
 	if unjudged > 0 {
@@ -90,6 +109,9 @@ func (e excused) entity(s model.Skip) string {
 	if s.Tag != "" {
 		return "skip of " + e.show(s.Tag)
 	}
+	if project.OfSubject(s) {
+		return "skip of subject " + s.Subject
+	}
 	return "skip of " + s.Rule
 }
 
@@ -97,7 +119,7 @@ func (e excused) entity(s model.Skip) string {
 // that is not retired.
 func leavesOut(book map[string]model.Rule, s model.Skip) bool {
 	rule, held := book[s.Rule]
-	return s.Tag != "" || held && rule.Status != model.Retired
+	return s.Tag != "" || project.OfSubject(s) || held && rule.Status != model.Retired
 }
 
 // skipPathChecks adds to out a finding for each skip with a path in in that

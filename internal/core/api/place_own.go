@@ -26,6 +26,9 @@ import (
 // toPlace is what a release places in a project, and what that was made from.
 type toPlace struct {
 	files []project.PlaceFile
+	// shown are the files a build answers to be shown and never loaded: placed
+	// and held in the lock beside files, and read by nothing that reads those.
+	shown []project.PlaceFile
 	// undone are, by tool, what its build answered it can't do.
 	undone map[string][]plugin.NotDone
 	// asked are the lines the builds ask a person to add, as the notes of
@@ -79,6 +82,11 @@ type toPlace struct {
 	// lacking are the lines, of those, on rules a tool's file lacks: check says
 	// them too.
 	lacking []lackingLine
+	// rooted are the files to place in the folder itself, apart from files so
+	// that nothing that reads a tool's files meets one name twice; roots are
+	// the names such a file may have, each with its tool.
+	rooted []project.PlaceFile
+	roots  map[string]string
 }
 
 // lackingLine is one line on rules a tool's file lacks.
@@ -91,6 +99,9 @@ type lackingLine struct {
 	// clash is that a folder follows two rules that set one key two ways.
 	clash bool
 }
+
+// all are the files to place, those shown and those at the root among them.
+func (t toPlace) all() []project.PlaceFile { return slices.Concat(t.files, t.shown, t.rooted) }
 
 // tools are the tools the release places files for: those it builds, and those
 // of each file in hand.
@@ -127,6 +138,8 @@ type ownSettings struct {
 	// noLines has no line of a build judged or noted, for check, which prints
 	// none.
 	noLines bool
+	// modules reads the project's module, for a place filled as imports.
+	modules func(string) (string, error)
 	// bare builds with nothing the project's own file says.
 	bare bool
 	// ways is where init learns which tools' lines its builds say, nil for
@@ -146,12 +159,16 @@ type ownSettings struct {
 	// peersWaived is set where one of the built tools keeps npm's waiver, which
 	// every later npm line of the project then needs
 	peersWaived bool
+	// rooted is the question about files at the root, nil for a command that
+	// asks none
+	rooted *rootAsk
 }
 
 // own is where the project in folder keeps its settings, with the plugins the
 // command reads its tools through and the words its refusals are said in.
 func (a ProjectAsk) own(tree port.Tree, root model.Root, folder string, to placeWords) ownSettings {
-	return ownSettings{tree: tree, root: root, folder: folder, plugins: a.Plugins.Plugins, at: a.Plugins.Root, again: to.again, say: to.say, known: sourcesOf(a.Readers.Rows), folders: a.Readers.Folders, line: a.Line}
+	return ownSettings{tree: tree, root: root, folder: folder, plugins: a.Plugins.Plugins, at: a.Plugins.Root, again: to.again, say: to.say, known: sourcesOf(a.Readers.Rows), folders: a.Readers.Folders, line: a.Line,
+		modules: moduleImports(a.Plugins.Dependencies, tree, root, folder)}
 }
 
 // saidOf is text, which quotes the path at, as the names list lets it be said:

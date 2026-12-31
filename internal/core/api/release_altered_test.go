@@ -88,7 +88,7 @@ func TestAReleaseAlteredAfterItsWalkIsRefused(t *testing.T) {
 		run  func(t *testing.T, over beside) string
 	}{
 		"switch, the release pinned":  {of: `"name": "fixture-parent"`, walk: 1, run: switchBeside},
-		"switch, its target":          {of: `"name": "globex"`, run: switchBeside},
+		"switch, its target":          {of: `"name": "globex"`, run: switchFetching},
 		"fetch":                       {of: `"name": "fixture-parent"`, run: fetchBeside},
 		"init":                        {of: `"name": "fixture-parent"`, run: initBeside},
 		"upgrade, the release locked": {of: `"version": "1.0.0"`, run: upgradeBeside},
@@ -123,7 +123,48 @@ func TestAReleaseAlteredAfterItsWalkIsRefused(t *testing.T) {
 // beside is the ports of a world, with what else writes there.
 type beside func(w *porttest.World) port.Ports
 
-// switchBeside is what a switch says, from fixture-parent to globex.
+// switchFetching is switchBeside with the target not in the cache yet.
+func switchFetching(t *testing.T, over beside) string {
+	t.Helper()
+	w, _, toHash := switchWorld(t, "fixture-parent", "globex", false)
+	return saidOf(switchTo(t, w, over(w), "globex", toHash))
+}
+
+// TestASwitchFetchesAgainATargetAlteredInTheCache: a target the cache holds
+// already, changed there once it was walked, is not read: the copy goes, the
+// release is fetched again and walked, and the switch is planned from that one.
+//
+// Risk: a rule put in the cached copy is taken for the target's own.
+func TestASwitchFetchesAgainATargetAlteredInTheCache(t *testing.T) {
+	t.Parallel()
+	const added = "go/errors/added.yaml"
+	var at model.Root
+	var remote *altered
+	var world *porttest.World
+	said := switchBeside(t, func(w *porttest.World) port.Ports {
+		p := w.Ports()
+		world = w
+		remote = &altered{Remote: p.Remote, w: w, alter: func(files map[string]string) { files[added] = "rules: []\n" }, picks: func(root model.Root) bool {
+			bundle, _ := w.File(root, format.RulebookFile)
+			if !strings.Contains(strings.ReplaceAll(bundle, `": `, `":`), `"name":"globex"`) {
+				return false
+			}
+			at = root
+			return true
+		}}
+		p.Remote = remote
+		return p
+	})
+	if said != "" || remote.n != 2 {
+		t.Fatalf("it said %q after %d walks of the target, want the switch planned after 2", said, remote.n)
+	}
+	if _, there := world.File(at, added); there {
+		t.Errorf("the cached target still holds %s", added)
+	}
+}
+
+// switchBeside is what a switch says, from fixture-parent to globex, each in
+// the cache already.
 func switchBeside(t *testing.T, over beside) string {
 	t.Helper()
 	w, _, toHash := switchWorld(t, "fixture-parent", "globex", true)
@@ -283,7 +324,13 @@ func TestACheckerFolderWithAGitInItIsRefused(t *testing.T) {
 	} {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
-			w, ask := ownerWorld(t, "package wrap\n")
+			// a file that is no .git is one the checkout holds too, as release asks
+			// of every file it is given
+			var held map[string]string
+			if !strings.HasPrefix(refused, "the checker folder ") {
+				held = map[string]string{"checkers/house-eslint/" + file: "plain\n"}
+			}
+			w, ask := ownerWorldOf(t, "package wrap\n", held)
 			w.Seed(dir, map[string]string{"index.js": "export default {}\n", file: "plain\n"})
 			plan, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
 			if refused == "" {

@@ -30,6 +30,7 @@ func signedInit(t *testing.T, args ...string) (*journalProcess, model.Root) {
 	j.sc.out.SeedRepo(root, porttest.Repo{
 		Index: map[string]string{"go.mod": "module demo\n"},
 		Who:   &model.Identity{Name: "A Person", Email: "a@example.test"},
+		Bases: noBaseRef(),
 	})
 	j.p.World.Tree = inFolder{j.p.World.Tree, "/w/repo"}
 	return j, root

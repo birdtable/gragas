@@ -195,7 +195,7 @@ func (c *placedCheck) failedBy(tool, msg string, err error, of *model.ConfigAt) 
 	}
 	if errors.Is(err, port.ErrNoPackages) {
 		_, must := c.rulesOf(tool)
-		row.Cause, row.Msg = model.CauseBuild, row.Msg+installThem(must, of)
+		row.Cause, row.Msg = model.CauseBuild, installThem(row.Msg, must, of)
 	}
 }
 

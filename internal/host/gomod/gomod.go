@@ -35,6 +35,36 @@ var _ port.Dependencies = Reader{}
 // order, as the port says. Tree.Read follows no link, and a file of more than
 // one name is read: a package manager's store hard-links what it installs.
 func (r Reader) Read(root model.Root, p string) ([]model.Dependency, error) {
+	f, err := r.parsed(root, p)
+	if f == nil {
+		return nil, err
+	}
+	replaced := replacedIn(f)
+	var rows []model.Dependency
+	for _, req := range f.Require {
+		rows = append(rows, model.Dependency{Name: req.Mod.Path, Version: req.Mod.Version, Ecosystem: model.EcosystemGo, Replaced: replaced[req.Mod.Path]})
+	}
+	return rows, nil
+}
+
+// Module answers the module line of the go.mod at p, as the port says.
+func (r Reader) Module(root model.Root, p string) (string, error) {
+	f, err := r.parsed(root, p)
+	if f == nil {
+		return "", err
+	}
+	if f.Module == nil {
+		return "", fmt.Errorf("%s: names no module", p)
+	}
+	if err := module.CheckImportPath(f.Module.Mod.Path); err != nil {
+		return "", fmt.Errorf("%s: names the module %s, which go refuses: %w", p, f.Module.Mod.Path, err)
+	}
+	return f.Module.Mod.Path, nil
+}
+
+// parsed is the go.mod at p as go's own parser reads it, nil with no error
+// where p is not a go.mod or there is none.
+func (r Reader) parsed(root model.Root, p string) (*modfile.File, error) {
 	if path.Base(p) != File {
 		return nil, nil
 	}
@@ -52,16 +82,7 @@ func (r Reader) Read(root model.Root, p string) ([]model.Dependency, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", p, err)
 	}
-	f, err := parse(p, data)
-	if err != nil {
-		return nil, err
-	}
-	replaced := replacedIn(f)
-	var rows []model.Dependency
-	for _, req := range f.Require {
-		rows = append(rows, model.Dependency{Name: req.Mod.Path, Version: req.Mod.Version, Ecosystem: model.EcosystemGo, Replaced: replaced[req.Mod.Path]})
-	}
-	return rows, nil
+	return parse(p, data)
 }
 
 // errTooLarge is a go.mod over maxManifest.

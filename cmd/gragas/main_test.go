@@ -31,7 +31,7 @@ func TestMain(m *testing.M) {
 	if code, ok := blockedChild(); ok {
 		os.Exit(code)
 	}
-	os.Exit(configtest.Main(letGo{m}))
+	os.Exit(configtest.NoLeaks(configtest.MainHosted(letGo{m})))
 }
 
 // letGo is the package's tests and then one look at what they left: a store

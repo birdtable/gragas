@@ -5,6 +5,7 @@ package coreapi
 
 import (
 	"errors"
+	"github.com/birdtable/gragas/internal/canon"
 	"io/fs"
 	"path"
 	"slices"
@@ -106,4 +107,33 @@ func (c *placedCheck) nearFolder(at string, names []string) (string, bool) {
 		held, longest = at[:cut], len(name)
 	}
 	return path.Join(".", held), longest > 0
+}
+
+// canonText is v as canonical JSON, so that equal values have one text, and ""
+// for a null or no value.
+func canonText(v canon.Value) string {
+	switch v.(type) {
+	case nil, canon.Null:
+		return ""
+	}
+	b, err := canon.Encode(v, canon.Canonical)
+	if err != nil {
+		return err.Error()
+	}
+	return string(b)
+}
+
+// inFolders says where a rule is missing. The project's own folder has an empty
+// name: alone it is not said.
+func inFolders(folders []string, show func(string) string) string {
+	if len(folders) == 0 || len(folders) == 1 && folders[0] == "" {
+		return ""
+	}
+	named := make([]string, len(folders))
+	for i, f := range folders {
+		if named[i] = f; f == "" {
+			named[i] = "the root"
+		}
+	}
+	return " in " + show(strings.Join(named, ", "))
 }

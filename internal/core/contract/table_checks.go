@@ -28,6 +28,18 @@ func TableChecks() []port.TableCheck {
 				`GROUP BY rule_id, source_id, backs HAVING COUNT(*) > 1 ORDER BY rule_id, source_id, backs;`,
 		},
 		{
+			Name:    "a binding's no_tool stands at rung 6 alone",
+			Comment: "Why no tool can judge a rule is what a review binding says; a binding of a tool that says it denies itself.",
+			Query:   `SELECT rule_id, n FROM bindings WHERE no_tool IS NOT NULL AND rung <> 6 ORDER BY rule_id, n;`,
+		},
+		{
+			Name:    "a rule with no_tool has no tool's check that is not off",
+			Comment: "A rule a tool checks is one a tool can judge.",
+			Query: `SELECT r.rule_id, r.n FROM bindings AS r WHERE r.no_tool IS NOT NULL ` +
+				`AND EXISTS (SELECT 1 FROM bindings AS t WHERE t.rule_id = r.rule_id AND t.rung < 6 AND t.severity <> 'off') ` +
+				`ORDER BY r.rule_id, r.n;`,
+		},
+		{
 			Name:    "a rulebook extends at most one rulebook",
 			Comment: "A rulebook has one parent; a second row would leave two to read the rules from.",
 			Query:   `SELECT other_rulebook FROM rulebook_extends WHERE (SELECT COUNT(*) FROM rulebook_extends) > 1 ORDER BY other_rulebook;`,

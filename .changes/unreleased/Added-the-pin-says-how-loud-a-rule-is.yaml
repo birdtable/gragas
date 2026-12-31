@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  The pin may say how loud rules are: lines of `level`, each `for` all rules, a subject or a rule, at `report`, `warn` or `error`, with `in`, `reason` and `until` where wanted. The build of a project is handed them, `check` lists each line, and `status --json` counts the rules they name.
+time: 2026-12-30T22:00:00Z

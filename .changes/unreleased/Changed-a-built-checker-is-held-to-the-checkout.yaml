@@ -1,0 +1,3 @@
+kind: Changed
+body: "`release` and `release review` hold each built checker of the rulebook's own to the checkout: each file given stands in `checkers/<name>/` at the same path with the same bytes, and each file of a `dist` there is given. `release` also refuses a checker while a binding that names it, and can pass, has no current passing proof."
+time: 2026-12-30T21:20:00.000000000Z

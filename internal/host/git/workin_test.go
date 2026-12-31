@@ -14,6 +14,7 @@ import (
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/git"
+	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -176,7 +177,10 @@ func TestATempFolderInTheRepositoryIsRefusedWithItsWayOut(t *testing.T) {
 			continue
 		}
 		const seen = "the temp folder is, or is inside, or holds, the work tree"
-		fix := []string{"give the temp folder a folder outside the work tree"}
+		fix := []string{"set the temp folder (TMPDIR, or TMP on Windows) to a folder outside the work tree " + hosttrust.Quote(filepath.FromSlash(string(w.root)))}
+		if name == "TagFolder" {
+			fix[0] += " and the release folder " + hosttrust.Quote(folder)
+		}
 		if !strings.Contains(not.Observed(), seen) || !slices.Equal(not.Steps(), fix) {
 			t.Errorf("%s says %q, with the steps %q; want %q in the first, and the steps %q",
 				name, not.Observed(), not.Steps(), seen, fix)

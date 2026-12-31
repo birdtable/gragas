@@ -108,7 +108,7 @@ func TestSkipMovesLeavesItsListAsItWas(t *testing.T) {
 // no line of any rule: not of one named, nor of a finding that names none.
 func TestASkipLineOfATagIsOfNoRule(t *testing.T) {
 	t.Parallel()
-	p, err := project.ParsePin(nil, "pin.json", pinSkipping(`[{"tag":"part:supply","in":["tools"],"reason":"no releases","until":"2027-01-01","owner":"o"},{"rule":"a.b.1"}]`))
+	p, err := project.ParsePin(nil, "pin.json", pinSkipping(`[{"tag":"part:supply","in":["tools"],"reason":"no releases","until":"2027-01-01","owner":"o"},{"rule":"a.b.1","reason":"r"}]`))
 	if err != nil || len(p.Skips) != 2 {
 		t.Fatalf("%v, %v; want both lines", p.Skips, err)
 	}

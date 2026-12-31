@@ -40,26 +40,40 @@ func TestASetWithOwnGroupsTakesAGroupTheExampleHasNot(t *testing.T) {
 	}
 }
 
-// TestAWholeSetFillsANullWithItsGroups: the bare id of a set that takes own
-// groups puts the mapping, group to paths, where a null stands, and waits where
-// the project named none.
+// TestAWholeSetFillsANullWithItsGroups: the bare id of a set, with own groups
+// or without, puts the mapping, group to paths, where a null stands, and waits
+// where the project named none.
 //
 // Risk: a checker that reads a table of groups is given none of the project's.
 func TestAWholeSetFillsANullWithItsGroups(t *testing.T) {
 	t.Parallel()
 	libs := link.Place{Sets: true, Own: true, Groups: map[string][]string{"a.b/c": {"x/**"}, "mail": {"m/**"}}}
 	places := map[string]link.Place{
-		"libs":  libs,
-		"none":  {Sets: true, Own: true},
-		"let":   {Sets: true, Own: true, Exempts: true, Groups: map[string][]string{"a": {"x"}}},
-		"plain": {Sets: true, Groups: map[string][]string{"core": {"c/**"}}},
+		"libs":   libs,
+		"none":   {Sets: true, Own: true},
+		"let":    {Sets: true, Own: true, Exempts: true, Groups: map[string][]string{"a": {"x"}}},
+		"plain":  {Sets: true, Groups: map[string][]string{"core": {"c/**"}, "none": {}}},
+		"bare":   {Sets: true, Groups: map[string][]string{"core": {}}},
+		"unmet":  {Sets: true},
+		"wall":   {Sets: true, Exempts: true, Groups: map[string][]string{"a": {"x"}}},
+		"single": {Sets: true, One: true, Groups: map[string][]string{"a": {"x"}}},
+		"blank":  {Sets: true, Groups: map[string][]string{"core": {""}}},
+		"paths":  {Values: []string{"p/**"}},
 	}
 	for name, c := range map[string]struct{ options, fills, want, waits, refused string }{
 		"a whole option":            {options: `{"table":null}`, fills: `{"/table":"libs"}`, want: `{"table":{"a.b/c":["x/**"],"mail":["m/**"]}}`},
 		"a key of a mapping":        {options: `{"m":{"table":null,"k":1}}`, fills: `{"/m/table":"libs"}`, want: `{"m":{"k":1,"table":{"a.b/c":["x/**"],"mail":["m/**"]}}}`},
 		"none named":                {options: `{"table":null}`, fills: `{"/table":"none"}`, waits: "none"},
-		"a set without the mark":    {options: `{"a":null}`, fills: `{"/a":"plain"}`, refused: "filled by one of them"},
-		"an exempting set excluded": {options: `{"a":null}`, fills: `{"/a":"!let"}`, refused: "whole set"},
+		"a set without the mark":    {options: `{"a":null}`, fills: `{"/a":"plain"}`, want: `{"a":{"core":["c/**"]}}`},
+		"no group named":            {options: `{"a":null}`, fills: `{"/a":"unmet"}`, waits: "unmet"},
+		"groups with no value":      {options: `{"a":null}`, fills: `{"/a":"bare"}`, waits: "bare"},
+		"an empty value":            {options: `{"a":null}`, fills: `{"/a":"blank"}`, refused: "a value that is empty"},
+		"a set that exempts":        {options: `{"a":null}`, fills: `{"/a":"wall"}`, refused: "which exempts"},
+		"one that takes own too":    {options: `{"a":null}`, fills: `{"/a":"let"}`, refused: "which exempts"},
+		"one value each":            {options: `{"a":null}`, fills: `{"/a":"single"}`, refused: "take one value each"},
+		"a place that is no set":    {options: `{"a":null}`, fills: `{"/a":"paths.core"}`, refused: "filled by one of them"},
+		"an option that holds one":  {options: `{"a":{"k":1}}`, fills: `{"/a":"plain"}`, refused: "not null"},
+		"an exempting set excluded": {options: `{"a":null}`, fills: `{"/a":"!let"}`, refused: "excludes a whole set"},
 		"excluded":                  {options: `{"a":null}`, fills: `{"/a":"!libs"}`, refused: "exempts nothing"},
 		"an item of a list":         {options: `{"a":[null]}`, fills: `{"/a/0":"libs"}`, refused: "whole set"},
 		"a field of an item":        {options: `{"a":[{"f":null}]}`, fills: `{"/a/0/f":"libs"}`, refused: "whole set"},
@@ -85,6 +99,48 @@ func TestAWholeSetFillsANullWithItsGroups(t *testing.T) {
 		}
 		if err != nil || string(have) != want || strings.Join(got.Waits, " ") != c.waits {
 			t.Errorf("%s: options %s, waits %q, %v", name, have, got.Waits, err)
+		}
+	}
+}
+
+// TestAWholeSetSaysAGroupTheReleaseKnowsAndNobodyNamed: the set's bare id holds
+// the named groups alone, and each known one left unnamed is among the omitted,
+// as for a line by group. A binding that waits has none.
+//
+// Risk: a rule is held for fewer layers than a reader thinks, and nothing says it.
+func TestAWholeSetSaysAGroupTheReleaseKnowsAndNobodyNamed(t *testing.T) {
+	t.Parallel()
+	declared := []model.Place{{ID: "layers", Shape: "sets"}, {ID: "views", Shape: "paths"}}
+	groups := map[string][]string{"layers": {"core", "domain"}}
+	core, domain := []any{"c/**"}, []any{"d/**"}
+	for name, c := range map[string]struct {
+		pinned         map[string]any
+		fills          map[string]any
+		omitted, waits string
+	}{
+		"one of two":                       {pinned: map[string]any{"layers": map[string]any{"core": core}}, omitted: "layers.domain"},
+		"both":                             {pinned: map[string]any{"layers": map[string]any{"core": core, "domain": domain}}},
+		"none":                             {waits: "layers"},
+		"waits for another":                {pinned: map[string]any{"layers": map[string]any{"core": core}}, fills: map[string]any{"/a": "layers", "/b": "views"}, waits: "views"},
+		"said once beside a line by group": {pinned: map[string]any{"layers": map[string]any{"core": core}}, fills: map[string]any{"/a": "layers", "/b/1": "layers.domain"}, omitted: "layers.domain"},
+	} {
+		places, err := link.Named(c.pinned, declared, groups)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.fills == nil {
+			c.fills = map[string]any{"/a": "layers"}
+		}
+		options := map[string]any{"a": nil}
+		if _, two := c.fills["/b"]; two {
+			options["b"] = nil
+		}
+		if _, item := c.fills["/b/1"]; item {
+			options["b"] = []any{"x", nil}
+		}
+		got, err := link.Fill(options, c.fills, places)
+		if err != nil || strings.Join(got.Omitted, " ") != c.omitted || strings.Join(got.Waits, " ") != c.waits {
+			t.Errorf("%s: omitted %q, waits %q, %v", name, got.Omitted, got.Waits, err)
 		}
 	}
 }

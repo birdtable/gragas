@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A second file a tool's plugin builds, with rules only reported, is now written to the tool's folder below `.gragas/presets/` and held in the lock. The build never loads it. `gragas check` prints the line that runs the tool with it, or says that its rules are not checked and why.
+time: 2026-12-30T21:40:00Z

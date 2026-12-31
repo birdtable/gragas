@@ -32,6 +32,9 @@ const (
 	entryList = "name and source"
 )
 
+// mayList is the members a pin may hold beside those every pin holds.
+const mayList = "skip, level and not_our_renderings"
+
 // cleanBase is a pin of a folder with nothing wrong: each row below edits one
 // member of it.
 func cleanBase() map[string]any {
@@ -180,7 +183,7 @@ func TestPinRefusesAnUnknownMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const holds = " is not a member of the pin: pin format 1 holds " + keyList + ", and may hold skip"
+	const holds = " is not a member of the pin: pin format 1 holds " + keyList + ", and may hold " + mayList
 	for doc, want := range map[string]string{
 		with(t, "signers", []string{"a"}): pinFile + ":1: signers" + holds,
 		with(t, "Format", 1):              pinFile + ":1: Format" + holds,
@@ -188,13 +191,13 @@ func TestPinRefusesAnUnknownMember(t *testing.T) {
 		with(t, "content_hash", hash):     pinFile + ":1: content_hash" + holds,
 		with(t, "key", nil):               pinFile + ":1: key" + holds,
 		`{"format":1,"rulebooks":[{"name":"r","source":"s","signers":["a"]}],"tags":["part:base"]}` + "\n": pinFile +
-			":1: signers is not a member of a rulebook's entry: pin format 1 holds " + entryList + ", and may hold version, places and publishers",
+			":1: signers is not a member of a rulebook's entry: pin format 1 holds " + entryList + ", and may hold version, places, publishers and take",
 		`{"format":1,"rulebooks":[{"name":"r","source":"s","content_hash":"t2:aa"}],"tags":["part:base"]}` + "\n": pinFile +
-			":1: content_hash is not a member of a rulebook's entry: pin format 1 holds " + entryList + ", and may hold version, places and publishers",
+			":1: content_hash is not a member of a rulebook's entry: pin format 1 holds " + entryList + ", and may hold version, places, publishers and take",
 		// The clean fixture project's pin, as the spec writes one, with no
 		// format member, so judged by the newest: every member it holds is
 		// a pin's, and it is refused for the format member it lacks.
-		string(fixture): pinFile + ":1: has no format member: the pin holds " + keyList + ", and may hold skip",
+		string(fixture): pinFile + ":1: has no format member: the pin holds " + keyList + ", and may hold " + mayList,
 	} {
 		refused(t, doc, want)
 	}
@@ -322,11 +325,11 @@ func TestAPinFileIsHeldAtItsCap(t *testing.T) {
 func TestPinRefusesAMissingMember(t *testing.T) {
 	t.Parallel()
 	for _, key := range []string{"tags", "format"} {
-		refused(t, with(t, key, out{}), pinFile+":1: has no "+key+" member: the pin holds "+keyList+", and may hold skip")
+		refused(t, with(t, key, out{}), pinFile+":1: has no "+key+" member: the pin holds "+keyList+", and may hold "+mayList)
 	}
 	refused(t, `{"format":1,"tags":["part:base"]}`+"\n", pinFile+":1: has no rulebooks member: the pin holds "+keyList)
 	for key, member := range map[string]string{"rulebook": "name", "source": "source"} {
-		refused(t, with(t, key, out{}), pinFile+":1: has no "+member+" member: a rulebook's entry holds "+entryList+", and may hold version, places and publishers")
+		refused(t, with(t, key, out{}), pinFile+":1: has no "+member+" member: a rulebook's entry holds "+entryList+", and may hold version, places, publishers and take")
 	}
 }
 

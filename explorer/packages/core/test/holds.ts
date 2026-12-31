@@ -19,6 +19,8 @@ export function holdsOf(pin?: Partial<HoldsValue["pin"]>): HoldsValue {
       held: 7,
       half: 2,
       reader: 1,
+      reader_by: null,
+      required: null,
       open: [
         { rule: "base.errors.1", why: "waits for a place" },
         { rule: "web.forms.3", why: "<b>no tool</b>" },

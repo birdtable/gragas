@@ -29,6 +29,9 @@ type StoredRule struct {
 type NewStoredRule struct {
 	// Part and Concern are the slugs the rule's id is made of.
 	Part, Concern string
+	// Layer is the layer of the part, "" where the rulebook's files or tags
+	// say it.
+	Layer string
 	// Statement is the rule in one sentence and Strength how firmly it binds.
 	Statement string
 	Strength  Strength
@@ -137,6 +140,10 @@ type RuleRefused struct {
 	// NotReady is that this machine lacks what the answer needs: nothing is
 	// wrong with what was asked.
 	NotReady bool
+	// Argv is a command for the person to type, words to fill in and all, its
+	// last two what the run's command lacked. The root writes its line in the
+	// run's shell, after Hint.
+	Argv []string
 }
 
 func (r *RuleRefused) Error() string { return r.Msg }

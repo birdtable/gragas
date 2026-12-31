@@ -21,7 +21,7 @@ func TestSinceWithAToolNotAskedListsWhatChangedByWhatThePinSays(t *testing.T) {
 	t.Parallel()
 	got, _, err := placedProject{
 		atRef: func(files map[string]string) {
-			files[".gragas/pin.json"] = strings.TrimSuffix(files[".gragas/pin.json"], "}\n") + `,"skip":[{"rule":"std.errors.1"}]}` + "\n"
+			files[".gragas/pin.json"] = strings.TrimSuffix(files[".gragas/pin.json"], "}\n") + `,"skip":[{"rule":"std.errors.1","reason":"r"}]}` + "\n"
 		},
 		wrap: func(p *port.Ports, a *coreapi.ProjectAsk) {
 			history := p.History

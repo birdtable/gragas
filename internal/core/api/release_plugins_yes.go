@@ -85,7 +85,7 @@ func (y *pluginsYes) leaveTool(from toPlace, folder, tool string, held []model.L
 	}
 	below := project.PlaceFile{Tool: tool}.Path() + "/"
 	for _, h := range held {
-		if strings.HasPrefix(h.Path, below) && !y.isUnshown(h.Path) {
+		if (strings.HasPrefix(h.Path, below) || from.roots[h.Path] == tool) && !y.isUnshown(h.Path) {
 			note(h.Path)
 		}
 	}

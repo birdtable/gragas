@@ -10,6 +10,7 @@ import (
 	"maps"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -95,11 +96,11 @@ func (s suppressions) recordedComment(c audit.Counted, x silenced) project.Weake
 
 // takeHeld says whether held still has the line k, and uses it up. The rule
 // picked for a comment that names no entry moves with a release, so any line of
-// its tool, file and text stands for it.
+// its tool, file and text stands for it, the lowest rule id first.
 func takeHeld(held map[project.WeakerLine]int, k project.WeakerLine, unnamed bool) bool {
 	if unnamed && held[k] <= 0 {
-		for other, n := range held {
-			if n > 0 && other.Tool == k.Tool && other.File == k.File && other.Text == k.Text {
+		for _, other := range slices.SortedFunc(maps.Keys(held), func(a, b project.WeakerLine) int { return strings.Compare(a.Rule, b.Rule) }) {
+			if held[other] > 0 && other.Tool == k.Tool && other.File == k.File && other.Text == k.Text {
 				k = other
 				break
 			}

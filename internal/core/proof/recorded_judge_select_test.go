@@ -47,18 +47,25 @@ func verdictOf(tree string, full bool) string {
 }
 
 // unseenLine and changeLine take each list as the inside of a JSON list.
-func unseenLine(unseen, chosen string) string {
-	return fmt.Sprintf(`{"item":"unseen-inputs","unseen":[%s],"chosen":[%s]}`, unseen, chosen)
+func unseenLine(unseen, files, changed, ran string) string {
+	return fmt.Sprintf(`{"item":"unseen-inputs","unseen":[%s],"files":[%s],"changed":[%s],"ran":[%s]}`, unseen, files, changed, ran)
 }
 
-func changeLine(changed, chosen, all string) string {
-	return fmt.Sprintf(`{"item":"selector-change","changed":[%s],"chosen":[%s],"all":[%s]}`, changed, chosen, all)
+func changeLine(part, changed, chosen, all string) string {
+	return fmt.Sprintf(`{"item":"selector-change","part":%q,"changed":[%s],"chosen":[%s],"all":[%s]}`, part, changed, chosen, all)
 }
 
-// unitLine, receiptLine and attemptLine name each digest by the letter a test's record puts it in for.
+// unitLine, plantedLine and receiptLine name each digest by the letter a test's record puts it in for.
 func unitLine(reused bool, unseen int, key, recomputed string) string {
-	return fmt.Sprintf(`{"item":"unit","unit":"pkg/a","reused":%t,"unseen_inputs":%d,"key":@%s,"recomputed":@%s}`,
-		reused, unseen, key, recomputed)
+	return aUnit(reused, false, unseen, key, recomputed)
+}
+
+// plantedLine is a unit with a change planted where the cache cannot see.
+func plantedLine(reused bool, unseen int) string { return aUnit(reused, true, unseen, "b", "c") }
+
+func aUnit(reused, planted bool, unseen int, key, recomputed string) string {
+	return fmt.Sprintf(`{"item":"unit","unit":"pkg/a","reused":%t,"planted":%t,"unseen_inputs":%d,"key":@%s,"recomputed":@%s}`,
+		reused, planted, unseen, key, recomputed)
 }
 
 func receiptLine(reused bool, closure, now, result string) string {
@@ -66,10 +73,17 @@ func receiptLine(reused bool, closure, now, result string) string {
 		closure, now, reused, result)
 }
 
-func attemptLine(passed, failed, exit int, class string, rerun bool) string {
-	return fmt.Sprintf(`{"item":"attempt","passed":%d,"failed":%d,"exit":%d,"class":%q,"rerun":%t}`,
-		passed, failed, exit, class, rerun)
+func sharedLine(pages, chosen string) string {
+	return fmt.Sprintf(`{"item":"shared","name":"header","pages":[%s],"chosen":[%s]}`, pages, chosen)
 }
+
+func attemptLine(passed, failed, exit int) string {
+	return fmt.Sprintf(`{"item":"attempt","passed":%d,"failed":%d,"exit":%d}`, passed, failed, exit)
+}
+
+func classedLine(class string) string { return fmt.Sprintf(`{"item":"classed","class":%q}`, class) }
+
+const rerunLine = `{"item":"rerun"}`
 
 // goodSelect is one good side of each judge of how tests are chosen.
 func goodSelect() []side {
@@ -92,11 +106,18 @@ func goodSelect() []side {
 			releaseRunLine("v1", true), releaseRunLine("v2", false), releaseRunLine("v3", false), releaseRunLine("v4", true),
 		}},
 		{judge: "release-verdict", good: []string{releaseLine("v1", false, verdictOf(madeOf(), true))}},
-		{judge: "unseen-inputs", good: []string{unseenLine(`"u1"`, `"u1","u2"`)}},
-		{judge: "cache-units", good: []string{unitLine(true, 0, "a", "a"), unitLine(false, 2, "b", "c")}},
-		{judge: "page-receipts", good: []string{receiptLine(true, "a", "a", "pass"), receiptLine(false, "a", "b", "pass")}},
-		{judge: "exit-class", good: []string{attemptLine(12, 0, 1, "infrastructure", true), attemptLine(11, 1, 1, "test", true)}},
-		{judge: "selector-change", good: []string{changeLine(`"select.sh"`, `"t1","t2"`, `"t2","t1"`)}},
+		{judge: "unseen-inputs", good: []string{unseenLine(`"u1"`, `"u1.go"`, `"b.go"`, `"u1","u2"`)}},
+		{judge: "cache-units", good: []string{unitLine(true, 0, "a", "a"), plantedLine(false, 2)}},
+		{judge: "page-receipts", good: []string{
+			receiptLine(true, "a", "a", "pass"), receiptLine(false, "a", "b", "pass"), sharedLine(`"/a"`, `"/a"`),
+		}},
+		{judge: "exit-class", good: []string{
+			attemptLine(12, 0, 1), classedLine("infrastructure"), rerunLine, attemptLine(11, 1, 1), classedLine("test"), rerunLine,
+		}},
+		{judge: "selector-change", good: []string{
+			changeLine("selector", `"select.sh"`, `"t1","t2"`, `"t2","t1"`), changeLine("map", `"map.json"`, `"t1"`, `"t1"`),
+			changeLine("rules", `"rules.json"`, `"t1"`, `"t1"`), changeLine("hooks", `"pre-push"`, `"t1"`, `"t1"`),
+		}},
 	}
 }
 
@@ -153,27 +174,42 @@ func TestAJudgeOfSelectionIsHeldToEachRow(t *testing.T) {
 		"no reason":              {"skips", line(0, skipLine("pkg/a", `"a.go"`, madeOf(), "")), finding, "no reason"},
 		"unchanged, no compared": {"skips", line(0, skipLine("pkg/a", "", madeOf(), `,"why":"unchanged"`)), finding, "no inputs compared"},
 
-		"unseen, not chosen":         {"unseen-inputs", line(0, unseenLine(`"u1"`, `"u2"`)), finding, "was not chosen"},
-		"nothing unseen":             {"unseen-inputs", line(0, unseenLine("", `"u2"`)), unchecked, "no unit with an unseen input"},
-		"changed, nothing to choose": {"selector-change", line(0, changeLine(`"a"`, "", "")), refused, "no test to choose from"},
-		"nothing changed":            {"selector-change", line(0, changeLine("", `"t1"`, `"t1"`)), refused, "nothing changed"},
-		"a test from outside":        {"selector-change", line(0, changeLine(`"a"`, `"t1","t9"`, `"t1"`)), refused, "not among all"},
-		"not everything chosen":      {"selector-change", line(0, changeLine(`"a"`, `"t1"`, `"t1","t2"`)), finding, "did not choose everything"},
+		"unseen, did not run":        {"unseen-inputs", line(0, unseenLine(`"u1"`, `"u1.go"`, `"b.go"`, `"u2"`)), finding, "did not run"},
+		"nothing unseen":             {"unseen-inputs", line(0, unseenLine("", "", `"b.go"`, `"u2"`)), unchecked, "no unit with an unseen input"},
+		"no change elsewhere":        {"unseen-inputs", line(0, unseenLine(`"u1"`, `"u1.go"`, `"u1.go"`, `"u1"`)), refused, "a file of an unseen unit changed"},
+		"no file of the unit":        {"unseen-inputs", line(0, unseenLine(`"u1"`, "", `"b.go"`, `"u1"`)), refused, "names no file"},
+		"unseen, nothing changed":    {"unseen-inputs", line(0, unseenLine(`"u1"`, `"u1.go"`, "", `"u1"`)), refused, "nothing changed"},
+		"changed, nothing to choose": {"selector-change", line(0, changeLine("selector", `"a"`, "", "")), refused, "no test to choose from"},
+		"nothing changed":            {"selector-change", line(0, changeLine("selector", "", `"t1"`, `"t1"`)), refused, "nothing changed"},
+		"a test from outside":        {"selector-change", line(0, changeLine("selector", `"a"`, `"t1","t9"`, `"t1"`)), refused, "not among all"},
+		"not everything chosen":      {"selector-change", line(3, changeLine("hooks", `"a"`, `"t1"`, `"t1","t2"`)), finding, "did not choose everything"},
+		"a part not changed":         {"selector-change", func(l []string) []string { return l[1:] }, unchecked, "part selector"},
 		"reused, unseen":             {"cache-units", line(0, unitLine(true, 1, "a", "a")), finding, "does not see"},
 		"reused, another key":        {"cache-units", line(0, unitLine(true, 0, "a", "b")), finding, "does not compute again"},
 		"nothing reused":             {"cache-units", line(0, unitLine(false, 0, "a", "a")), unchecked, "no unit was reused"},
+		"planted and reused":         {"cache-units", line(1, plantedLine(true, 2)), finding, "planted change was reused"},
+		"planted, nothing unseen":    {"cache-units", line(1, plantedLine(false, 0)), refused, "no input is unseen"},
+		"nothing planted":            {"cache-units", line(1, unitLine(false, 2, "b", "c")), unchecked, "no unit has a planted change"},
 		"reused after a move":        {"page-receipts", line(0, receiptLine(true, "a", "b", "pass")), finding, "covers moved"},
 		"a failed check":             {"page-receipts", line(1, receiptLine(false, "a", "a", "fail")), finding, "check failed"},
 		"a reused failure":           {"page-receipts", line(0, receiptLine(true, "a", "a", "fail")), finding, "check failed"},
-		"another class":              {"exit-class", line(0, attemptLine(12, 0, 1, "flake", true)), finding, "another class"},
-		"another class, no rerun":    {"exit-class", line(0, attemptLine(12, 0, 1, "flake", false)), fine, ""},
-		"no test passed":             {"exit-class", line(0, attemptLine(0, 0, 1, "flake", true)), unchecked, "every test passing"},
-		"a test failed":              {"exit-class", line(0, attemptLine(12, 1, 1, "flake", true)), unchecked, "every test passing"},
-		"it did not fail":            {"exit-class", line(0, attemptLine(12, 0, 0, "flake", true)), unchecked, "every test passing"},
-		"nothing deleted":            {"oracle", line(0, oracleLine("c", "c", 0, 0)), refused, "nothing was deleted"},
-		"another selector":           {"oracle", line(0, oracleLine("c", "d", 20, 0)), finding, "was not judged"},
-		"a miss":                     {"oracle", line(0, oracleLine("c", "c", 20, 1)), finding, "counted a miss"},
-		"three without":              {"release-full", line(3, releaseRunLine("v4", false)), finding, "three releases in a row"},
+		"not every page selected":    {"page-receipts", line(2, sharedLine(`"/a"`, "")), finding, "did not select every page"},
+		"a page with no receipt":     {"page-receipts", line(2, sharedLine(`"/a","/b"`, `"/a","/b"`)), finding, "no receipt of a check"},
+		"a shared item of no page":   {"page-receipts", line(2, sharedLine("", "")), refused, "names no page"},
+		"another class":              {"exit-class", line(1, classedLine("flake")), finding, "not classed infrastructure"},
+		"no class, no rerun":         {"exit-class", func(l []string) []string { return l[:1] }, finding, "not classed infrastructure"},
+		"classed after the rerun":    {"exit-class", func(l []string) []string { l[1], l[2] = l[2], l[1]; return l }, finding, "run again before"},
+		"a second attempt before the class": {"exit-class", func([]string) []string {
+			return []string{attemptLine(12, 0, 1), attemptLine(12, 0, 1), classedLine("infrastructure")}
+		}, finding, "not classed infrastructure"},
+		"classed, no rerun": {"exit-class", func(l []string) []string { return l[:2] }, fine, ""},
+		"no test passed":    {"exit-class", func([]string) []string { return []string{attemptLine(0, 0, 1)} }, unchecked, "every test passing"},
+		"a test failed":     {"exit-class", func([]string) []string { return []string{attemptLine(12, 1, 1), rerunLine} }, unchecked, "every test passing"},
+		"it did not fail":   {"exit-class", func([]string) []string { return []string{attemptLine(12, 0, 0)} }, unchecked, "every test passing"},
+		"nothing deleted":   {"oracle", line(0, oracleLine("c", "c", 0, 0)), refused, "nothing was deleted"},
+		"another selector":  {"oracle", line(0, oracleLine("c", "d", 20, 0)), finding, "was not judged"},
+		"a miss":            {"oracle", line(0, oracleLine("c", "c", 20, 1)), finding, "counted a miss"},
+		"three without":     {"release-full", line(3, releaseRunLine("v4", false)), finding, "three releases in a row"},
 		"three without, then one": {"release-full", func(l []string) []string {
 			return append(l, releaseRunLine("v5", false), releaseRunLine("v6", false), releaseRunLine("v7", false), releaseRunLine("v8", true))
 		}, finding, "three releases in a row"},

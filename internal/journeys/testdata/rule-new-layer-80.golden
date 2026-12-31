@@ -1,0 +1,10 @@
+$ gragas rule new --concern rust.errors --statement Wrap errors. --strength must --layer core
+--- exit 6
+--- stdout
+gragas  v0.0.0-crash (ccccccc) go<version>
+core/rust/rules/errors.jsonl adds: {"id":"rust.errors.1","statement":"Wrap errors.","strength":"must","status":"proposed","origin":"authored","tags":["core","rust"]}
+history.jsonl adds: {"after":{"status":"proposed"},"changed":[{"after":"sha256:676f37cef6eab4001b2ca010ee8e7d4c3716ee61e9f4e150618f2752dcd837ad","field":"statement"},{"after":"sha256:4137b01e139589b7a1d3b3fc4da031d8ce5bb415808734e970c3a58ea0e98f0f","field":"strength"}],"command":"gragas rule new --concern rust.errors --statement 'Wrap errors.' --strength must --layer core","entity":"rule:rust.errors.1","format":3,"kind":"new","number":2,"plan":"sha256:6a6748bd568d42daf148e16dc084e3f5c1bf33d37e3a03cbae7c1fae94eb92bf","previous":"sha256:4303ec05e40934bb62b20aca6bcacf97c6e8118ed6c0460ebc8666cb383737cc","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+
+  declined   add the draft rule rust.errors.1: nothing was written
+    gragas rule new --concern rust.errors --statement 'Wrap errors.' --strength must --layer core --apply
+--- stderr

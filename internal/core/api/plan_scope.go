@@ -77,6 +77,10 @@ func pinDiffers(was, now model.Pin) (lines []project.Said, changes []model.Chang
 		lines = append(lines, memberLine(m.name, came, gone, nil))
 		changes = append(changes, model.Change{Entity: "pin", Field: m.name, Before: strings.Join(m.was, ", "), After: strings.Join(m.now, ", ")})
 	}
+	if before, after := takeLines(was.Take), takeLines(now.Take); !slices.Equal(before, after) {
+		lines = append(lines, memberLine("take", onlyIn(after, before), onlyIn(before, after), nil))
+		changes = append(changes, model.Change{Entity: "pin", Field: "take", Before: strings.Join(before, ", "), After: strings.Join(after, ", ")})
+	}
 	if was.Source != now.Source {
 		lines = append(lines, func(func(string) string) string { return "source: another one, its address not shown" })
 		changes = append(changes, model.Change{Entity: "pin", Field: "source", Before: "set", After: "set to another value"})
@@ -96,6 +100,23 @@ func pinDiffers(was, now model.Pin) (lines []project.Said, changes []model.Chang
 		}
 	}
 	return append(lines, memberLine("places", came, gone, other)), changes
+}
+
+// takeLines is each line of take in words, sorted.
+func takeLines(take []model.Take) []string {
+	var out []string
+	for _, k := range take {
+		line := "rule " + k.Rule
+		if k.Rule == "" {
+			line = "subject " + k.Subject
+		}
+		if len(k.In) > 0 {
+			line += " in " + strings.Join(k.In, " and ")
+		}
+		out = append(out, line)
+	}
+	slices.Sort(out)
+	return out
 }
 
 // placeStands is how the place id stands, "" for one that is not named.

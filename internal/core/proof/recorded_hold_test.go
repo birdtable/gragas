@@ -255,7 +255,7 @@ func TestARecordedExampleIsHeldToItsCommand(t *testing.T) {
 func TestARecordedJudgeUsesItsNames(t *testing.T) {
 	t.Parallel()
 	want := map[string][]string{
-		"schema": {"migrations", "queries"}, "store-port": {"floors"}, "crash-restart": {"workload"}, "restore": {"minimums"},
+		"schema": {"migrations", "queries"}, "store-port": {"floors"}, "each-engine": {"floors"}, "crash-restart": {"workload"}, "restore": {"minimums"},
 		"design-parts": {"design"}, "one-folder": {"folder"}, "reconnect": {"longest_wait_millis"}, "request-budget": {"request_budgets"},
 		"field-vitals": {"days_old", "factors", "source"}, "dependency-health": {"private"}, "module-lag": {"shared"}, "separable-link": {"forbidden"},
 	}

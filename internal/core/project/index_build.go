@@ -58,7 +58,12 @@ func IndexOf(book model.Book, manifests []ManifestDigest, resolved model.Resolve
 		DocsURL: book.Identity.DocsURL, ExplorerURL: book.Identity.ExplorerURL, Implies: ImplicationsOf(book.Vocabulary)}
 	for _, r := range book.Rules {
 		row := IndexRow{ID: string(r.ID), Statement: r.Statement, Standing: string(r.Status),
-			Aliases: []string{}, Entries: []string{}, Scope: []string{}, ScopeParts: []string{}, ScopeKinds: []string{}, ScopeTags: []string{}, Exemptions: []IndexExemption{}}
+			Aliases: []string{}, Entries: []string{}, Scope: []string{}, ScopeParts: []string{}, ScopeKinds: []string{}, ScopeTags: []string{}, Exemptions: []IndexExemption{}, Subjects: []string{}}
+		for _, t := range r.Tags {
+			if t.Dimension == model.SubjectDimension {
+				row.Subjects = append(row.Subjects, t.Tag)
+			}
+		}
 		for _, a := range r.Aliases {
 			row.Aliases = append(row.Aliases, string(a))
 		}

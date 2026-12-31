@@ -23,6 +23,7 @@ func namedRelease(t *testing.T) (*porttest.World, coreapi.ReleasePlan) {
 		"checkers.jsonl": `{"name":"go-analyzers","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"wrap_test.go"}` + "\n" +
 			`{"name":"` + madeUpName + `","tool":"eslint","publisher":"alex","licence":"MIT","tests":"x.test.js"}` + "\n",
 		"checkers/" + madeUpName + "/x.test.js": "test\n",
+		"checkers/" + madeUpName + "/index.js":  "export default {}\n",
 	})
 	w.Seed(builtCheckers+"/"+madeUpName, map[string]string{"index.js": "export default {}\n"})
 	w.Seed(builtCheckers, map[string]string{madeUpName + "/index.js": "export default {}\n", "wrapcheck-plugin/run.wasm": "built\n",

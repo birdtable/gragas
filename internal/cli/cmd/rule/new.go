@@ -11,7 +11,7 @@ import (
 
 // newCmd is gragas rule new.
 func newCmd(s kit.Session) *cobra.Command {
-	var concern, statement, strength string
+	var concern, statement, strength, layer string
 	var sources []string
 	c := &cobra.Command{
 		Use:   "new",
@@ -21,7 +21,8 @@ its concern, is proposed, and is authored here. The plan is one line
 of the concern's file and one entry of history.jsonl. At a terminal the
 missing answers are asked, each with the flag that gives it in a
 script. --source cites a source for the statement, and may be given more
-than once.
+than once. --layer names the layer of a part's first rule file, where the
+part's tag does not imply one.
 
   gragas rule new
   gragas rule new --concern go.errors --statement "Wrap errors." --strength must --apply`,
@@ -30,7 +31,7 @@ than once.
 	}
 	c.RunE = func(cmd *cobra.Command, _ []string) error {
 		part, name, _ := strings.Cut(concern, ".")
-		req := model.NewStoredRule{Part: part, Concern: name, Statement: statement, Strength: model.Strength(strength), Sources: sources}
+		req := model.NewStoredRule{Part: part, Concern: name, Statement: statement, Strength: model.Strength(strength), Sources: sources, Layer: layer}
 		return s.Exit(s.RuleNew(cmd.Context(), cmd, req))
 	}
 	f := c.Flags()
@@ -38,6 +39,7 @@ than once.
 	f.StringVar(&statement, "statement", "", "The rule in one sentence")
 	f.StringVar(&strength, "strength", "", "How firmly it binds: must, should or may")
 	f.StringArrayVar(&sources, "source", nil, "A source it rests on, by its slug")
+	f.StringVar(&layer, "layer", "", "The slug of the layer a new part lies in")
 	f.Bool("apply", false, "Write the files")
 	return c
 }

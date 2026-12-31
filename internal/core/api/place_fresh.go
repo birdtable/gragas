@@ -19,7 +19,7 @@ func freshCopy(folder string, from toPlace, held []model.LockFile, have map[stri
 	if len(inWay) == 0 || slices.ContainsFunc(inWay, func(f project.PlaceRefusal) bool { return !f.Changed() }) {
 		return project.Placing{}, nil, false, nil
 	}
-	out, err = project.PlaceFilesOff(folder, from.files, project.Replacing(folder, held, inWay), have, from.off, slices.Sorted(maps.Keys(from.unused))...)
+	out, err = project.PlaceRooted(folder, from.all(), project.Replacing(folder, held, inWay), have, project.Leaving{Roots: from.roots, Off: from.off, Unused: slices.Sorted(maps.Keys(from.unused))})
 	if err != nil {
 		return project.Placing{}, nil, false, fmt.Errorf("the files the release places: %w", err)
 	}

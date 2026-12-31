@@ -33,8 +33,6 @@ const followOrKeep = "follow the rule, keep your line for good, or keep it until
 // A skipQuestion is one field of a skip as a person is asked for it.
 type skipQuestion struct {
 	field, prompt string
-	// optional takes no answer for an answer.
-	optional bool
 }
 
 // askedFirst is out after the questions about its lines: the plan made again
@@ -100,7 +98,7 @@ func askLine(ctx context.Context, h Host, keeper Keeper, line coreapi.OpenLine) 
 	case "keep":
 		h.Say("keeping it for good adds a skip of " + named(line.Rules) + " to " + line.Pin + " with no end: " +
 			wholeRule(line) + " left out " + where(line) + ", not only this value, and check lists the line on each run")
-		questions = []skipQuestion{{field: coreapi.SkipReason, prompt: "why, in one sentence? (enter writes none) ", optional: true}}
+		questions = []skipQuestion{{field: coreapi.SkipReason, prompt: "why, in one sentence? "}}
 	case "date":
 		h.Say("keeping it adds a skip of " + named(line.Rules) + " to " + line.Pin + ": to that day " +
 			wholeRule(line) + " left out " + where(line) + ", not only this value")
@@ -135,7 +133,7 @@ func askField(ctx context.Context, h Host, keeper Keeper, q skipQuestion) (strin
 			return "", false, fmt.Errorf("its %s: %w", q.field, err)
 		}
 		if answer = strings.TrimSpace(answer); answer == "" {
-			return "", q.optional, nil
+			return "", false, nil
 		}
 		refused := keeper.CheckSkipField(q.field, answer)
 		if refused == nil {

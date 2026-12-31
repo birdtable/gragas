@@ -15,7 +15,7 @@ import (
 // and versions found, the state file's reasons, the warnings and what was not
 // checked. The project's own checks were masked where they
 // were made, before they were escaped. What the rulebook says of its rules stays
-// as it is.
+// as it is, but why no tool can judge one, which is masked and escaped.
 func maskedStatus(s model.ProjectStatus, names *format.Names) model.ProjectStatus {
 	say := loginsThen(names.Mask)
 	s.Pin, s.Rulebook = say(s.Pin), say(s.Rulebook)
@@ -31,6 +31,14 @@ func maskedStatus(s model.ProjectStatus, names *format.Names) model.ProjectStatu
 		s.Warnings[i].Msg = say(s.Warnings[i].Msg)
 	}
 	s.Holds = maskedHolds(s.Holds, say)
+	s.Groups = slices.Clone(s.Groups)
+	for i := range s.Groups {
+		g := &s.Groups[i]
+		g.Rules = slices.Clone(g.Rules)
+		for j := range g.Rules {
+			g.Rules[j].NoTool = model.Shown(say(g.Rules[j].NoTool))
+		}
+	}
 	return s
 }
 

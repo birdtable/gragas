@@ -10,7 +10,18 @@
         "why": "the rulebook has no check for it"
       }
     ],
-    "reader": 1
+    "reader": 1,
+    "required": {
+      "can_fail": 2,
+      "no_check": 0,
+      "no_plugin": 0,
+      "not_compared": 0,
+      "not_held": 0,
+      "not_proven": 1,
+      "only_warns": 0,
+      "reader": 1,
+      "waived": 0
+    }
   },
   "left_out": [
     {

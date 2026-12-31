@@ -1,0 +1,6 @@
+kind: Changed
+body: >-
+    `gragas contract fixture --apply` writes its folder as one run of the file
+    journal. A write that fails puts the folder back as it was, and one that
+    was stopped part way is put back by the next.
+time: 2026-12-30T21:21:00Z

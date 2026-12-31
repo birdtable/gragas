@@ -23,6 +23,8 @@ type scopeBase struct {
 	read  func(file string) ([]byte, error)
 	// declared is the scope of the pin's tags there, with nothing implied.
 	declared project.Scope
+	// take are the lines of take of the pin there.
+	take     []model.Take
 	nested   project.Nested
 	manifest string
 	// manifests are the scopes read, or why one was not, by its path.
@@ -90,7 +92,7 @@ func scopeAtBase(ctx context.Context, p port.Ports, s scopeNow, ask ProjectAsk, 
 	if err != nil {
 		return b, baseUnread(s, list, s.l.PinPath, err), false
 	}
-	b.declared = project.ScopeFrom(pin.Tags)
+	b.declared, b.take = project.ScopeFrom(pin.Tags), pin.Take
 	entries, err := h.Files(ctx, s.l.Root, base)
 	if err != nil {
 		return b, "the files at the merge base could not be listed: " + s.show(err.Error()), false
@@ -155,7 +157,7 @@ func scopeBaseChecks(ctx context.Context, p port.Ports, s scopeNow, ask ProjectA
 	if !ok {
 		return out
 	}
-	was := b.declared.Under(s.l.Folder, s.l.Pin.Skips, s.day)
+	was := b.declared.Under(s.l.Folder, b.take, s.l.Pin.Skips, s.day)
 	b.declared = was
 	pinPath := s.show(s.l.PinPath)
 	if lost := project.LostSince(was, s.declared, s.l.Folder, s.answered(s.l.Folder), s.rules, s.imp); len(lost.Rules) > 0 {
@@ -175,7 +177,7 @@ func scopeBaseChecks(ctx context.Context, p port.Ports, s scopeNow, ask ProjectA
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: unread + baseUnread(s, list, path.Join(dir, b.manifest), err)})
 			continue
 		}
-		then, now, name := then.Under(s.l.Folder, s.l.Pin.Skips, s.day), s.at(dir), s.show(path.Join(dir, "."))
+		then, now, name := then.Under(s.l.Folder, b.take, s.l.Pin.Skips, s.day), s.at(dir), s.show(path.Join(dir, "."))
 		out.NotChecked = append(out.NotChecked, s.lifted(name, project.LiftedSince(then, now, dir, still, s.imp))...)
 		lost := project.LostSince(then, now, dir, s.answered(dir), rules, s.imp)
 		if len(lost.Rules) == 0 {
@@ -192,6 +194,35 @@ func scopeBaseChecks(ctx context.Context, p port.Ports, s scopeNow, ask ProjectA
 		}
 		in := strings.TrimPrefix(strings.TrimPrefix(dir, s.l.Folder), "/")
 		out.Findings = append(out.Findings, narrower(s, name, s.show(file), in, lost))
+	}
+	return takeDroppedChecks(s, b, pinPath, out)
+}
+
+// takeDroppedChecks adds a finding for each folder, or the whole project, in
+// which the pin's lines of take no longer take must rules that the merge
+// base's took there, with no line of skip that answers for them. A take with a
+// reason of its own would answer for every later change of the list, so it has
+// none.
+func takeDroppedChecks(s scopeNow, b scopeBase, pinPath string, out model.ProjectCheck) model.ProjectCheck {
+	were := project.ScopeFrom(nil).Under(s.l.Folder, b.take, s.l.Pin.Skips, s.day)
+	now := project.ScopeFrom(nil).Under(s.l.Folder, s.l.Pin.Take, s.l.Pin.Skips, s.day)
+	fits := []project.Scope{s.declared}
+	for _, u := range s.units {
+		fits = append(fits, u.scope)
+	}
+	for _, d := range project.DroppedSince(were, now, fits, s.rules) {
+		where, in := "", ""
+		if d.In != "" {
+			where = " in " + s.show(d.In)
+			in = `, "in": ["` + s.show(strings.TrimPrefix(strings.TrimPrefix(d.In, s.l.Folder), "/")) + `"]`
+		}
+		ids := make([]string, len(d.Rules))
+		for i, id := range d.Rules {
+			ids[i] = string(id)
+		}
+		out.Findings = append(out.Findings, gateFinding(model.GateTierContract, pinPath, pinPath, 0,
+			pinPath+" no longer takes "+model.Plural(len(ids), "must rule")+where+" that it took at the merge base: "+strings.Join(ids, ", "),
+			`take them again, or write a line for each in the skip of `+pinPath+`: {"rule": "`+ids[0]+`"`+in+`, "reason": "why it is no longer taken"}; one line of subject answers for its rules`))
 	}
 	return out
 }

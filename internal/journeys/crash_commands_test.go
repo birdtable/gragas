@@ -91,6 +91,9 @@ type commandRoot struct {
 	// releases is the folder, from the root, the child reads every rulebook
 	// source from (gragas-crash run -releases), "" for none.
 	releases string
+	// noRecord is that the command keeps no history line, and may write a
+	// history file as a file as any other (gragas-crash run -no-record).
+	noRecord bool
 	// folder is a folder of the root the command writes as a root of its own,
 	// with a journal of its own, "" for none: the author's, for plugin record.
 	folder string
@@ -100,6 +103,24 @@ type commandRoot struct {
 	// readLeft is whether the last check found the kill had left a lone
 	// read's run open.
 	readLeft bool
+}
+
+// seedSwitch gives a switch what it reads: the release it leaves in the cache,
+// and a baseline of a rule its map moves, both there before the kills.
+func (r *commandRoot) seedSwitch(t *testing.T, w workload) {
+	t.Helper()
+	if w.Seed != "switchable" {
+		return
+	}
+	for _, line := range [][]string{
+		{"fetch", "--apply"},
+		{"baseline", "legacy-errors", "--rule", "std.errors.4", "--tool", "golangci-lint", "--count", "12",
+			"--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--ticket", "acme/api#12", "--apply"},
+	} {
+		if res := r.runTo(t, nil, line...); res.code != 0 {
+			t.Fatalf("%v: exit %d\n%s%s", line, res.code, res.stdout, res.stderr)
+		}
+	}
 }
 
 // seeded is a root of w's seed with an environment of its own: the account's
@@ -115,6 +136,11 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		dir = newFolder(t)
 	case "tables-by-hand", "exported", "explored":
 		dir = newFolder(t)
+	case "fixture":
+		// a folder with an older file of the fixture: the write replaces it
+		// and adds the others
+		dir = newFolder(t)
+		put(t, dir, map[string]string{fixtureOut + "README.md": "An older fixture.\n"})
 	case "tagged":
 		dir = historyRepo(t, "")
 	case "unwritten":
@@ -132,15 +158,18 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		dir = projectRepoOf(t, serviceBook(), bookPin, "gate")
 	case "behind":
 		dir = behindRepo(t)
+	case "switchable":
+		dir = switchableRepo(t)
 	default:
 		t.Fatalf("%s: the seed %q is none the journey knows", w.Command, w.Seed)
 	}
 	env := ruleEnv(t)
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
-	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env}
-	if w.Seed == "behind" {
+	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env, noRecord: w.Seed == "fixture"}
+	if w.Seed == "behind" || w.Seed == "switchable" {
 		root.releases = "../releases"
 	}
+	root.seedSwitch(t, w)
 	root.seedPlugin(t, w)
 	if w.Seed == "tables" {
 		if r := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--part", "go", "--apply")...); r.code != 0 {
@@ -288,6 +317,9 @@ func (r *commandRoot) run() []string {
 	}
 	if r.releases != "" {
 		out = append(out, "-releases", r.releases)
+	}
+	if r.noRecord {
+		out = append(out, "-no-record")
 	}
 	return out
 }
@@ -848,6 +880,13 @@ func TestTheCrashGoldens(t *testing.T) {
 				slices.Sort(paths)
 				for _, p := range paths {
 					sum := side.snap[p]
+					if side.name == "after" && strings.HasPrefix(p, fixtureOut) {
+						// a file the repository holds, which
+						// TestFixtureWritesTheGoldensAndTheGateComparesThemWithoutWriting
+						// compares byte for byte: its sum here would only make each
+						// edit of the contract an edit of this golden
+						sum = strings.Repeat("-", len(sum))
+					}
 					if strings.HasPrefix(p, "author/") || strings.HasPrefix(p, "plugins/") || p == proofGrid {
 						// the stand-in's bundle, its lock and its approval: the module is
 						// built from this tree at test time, so its sum, and the sums of
@@ -867,6 +906,9 @@ func TestTheCrashGoldens(t *testing.T) {
 		})
 	}
 }
+
+// fixtureOut is the folder the crash journey writes the fixture into.
+const fixtureOut = "out/"
 
 // proofGrid is the file prove --apply writes, by slash path in a root.
 const proofGrid = "proof/grid.json"

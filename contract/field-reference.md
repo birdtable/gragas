@@ -42,6 +42,22 @@ Holds: [entity-proof-result](#entity-proof-result), [entity-tested-set](#entity-
 | holds.open[].rule | id | 3.0 | required | the rule's id ([shown](fixture/holds.json)) |
 | holds.open[].why | text | 3.0 | required | why nothing holds it, in gragas's own words ([shown](fixture/holds.json)) |
 | holds.reader | integer | 3.0 | required | the rules a reader holds ([shown](fixture/holds.json)) |
+| holds.reader_by | object | 3.3 | `null` | the rules a reader judges, by whether a tool can; optional, absent where not counted |
+| holds.reader_by.no_check_yet | integer | 3.3 | required | those with no check yet |
+| holds.reader_by.no_tool | integer | 3.3 | required | those no tool can judge |
+| holds.required | object | 3.3 | `null` | the required rules in force among those counted, by whether each can fail the project, is not held or was not compared; optional, absent where not counted ([shown](fixture/holds.json)) |
+| holds.required.can_fail | integer | 3.3 | required | those a proven check can fail the project on ([shown](fixture/holds.json)) |
+| holds.required.no_check | integer | 3.3 | required | those with no check ([shown](fixture/holds.json)) |
+| holds.required.no_plugin | integer | 3.3 | required | those whose tool no plugin reads ([shown](fixture/holds.json)) |
+| holds.required.not_compared | integer | 3.3 | required | those that could not be compared ([shown](fixture/holds.json)) |
+| holds.required.not_held | integer | 3.3 | required | those the project's config, recorded runs or own checks do not hold ([shown](fixture/holds.json)) |
+| holds.required.not_proven | integer | 3.3 | required | those whose check nothing proves ([shown](fixture/holds.json)) |
+| holds.required.only_warns | integer | 3.3 | required | those whose checks only warn ([shown](fixture/holds.json)) |
+| holds.required.reader | integer | 3.3 | required | those a reader judges ([shown](fixture/holds.json)) |
+| holds.required.reader_by | object | 3.3 | `null` | the rules a reader judges, by whether a tool can; optional, absent where not counted |
+| holds.required.reader_by.no_check_yet | integer | 3.3 | required | those with no check yet |
+| holds.required.reader_by.no_tool | integer | 3.3 | required | those no tool can judge |
+| holds.required.waived | integer | 3.3 | required | those waived for now ([shown](fixture/holds.json)) |
 | left_out | array | 3.2 | required | the rules the project leaves out with no last day ([shown](fixture/holds.json)) |
 | left_out[].path | text | 3.2 | required | where, `.` for the whole project ([shown](fixture/holds.json)) |
 | left_out[].rule | id | 3.2 | required | the rule left out ([shown](fixture/holds.json)) |
@@ -57,9 +73,9 @@ Holds: [entity-proof-result](#entity-proof-result), [entity-tested-set](#entity-
 | places[].place | text | 3.0 | required | the place ([shown](fixture/holds.json)) |
 | places[].values | array | 3.0 | required | what the project named there ([shown](fixture/holds.json)) |
 | suppressed | array | 3.1 | required | the suppressions the project has, by rule ([shown](fixture/holds.json)) |
-| suppressed[].count | integer | 3.1 | required | how many suppressions silence it |
-| suppressed[].rule | id | 3.1 | required | the rule silenced |
-| suppressed[].uncited | integer | 3.1 | required | how many of them no live waiver clears |
+| suppressed[].count | integer | 3.1 | required | how many suppressions silence it ([shown](fixture/holds.json)) |
+| suppressed[].rule | id | 3.1 | required | the rule silenced ([shown](fixture/holds.json)) |
+| suppressed[].uncited | integer | 3.1 | required | how many of them no live waiver clears ([shown](fixture/holds.json)) |
 | unjudged | array | 3.0 | required | the other rulebooks with rules the check did not judge ([shown](fixture/holds.json)) |
 | unjudged[].as | enum | 3.0 | required | `parent` or `import` ([shown](fixture/holds.json)) |
 | unjudged[].rulebook | text | 3.0 | required | that rulebook ([shown](fixture/holds.json)) |
@@ -130,6 +146,7 @@ Holds: [entity-proposal](#entity-proposal).
 | rules[].differences[].reason | textOrEmpty | 3.3 | required | why the project differs ([shown](fixture/rules.json)) |
 | rules[].differences[].until | textOrEmpty | 3.3 | required | the last day it stands ([shown](fixture/rules.json)) |
 | rules[].from | text | 3.3 | required | the rulebook the rule is taken from ([shown](fixture/rules.json)) |
+| rules[].no_tool | textOrEmpty | 3.3 | `""` | why no tool can judge it; optional, absent where the rulebook does not say |
 | rules[].partial | boolean | 3.3 | required | whether the checks that hold it miss a part ([shown](fixture/rules.json)) |
 | rules[].rule | id | 3.3 | required | the rule's id ([shown](fixture/rules.json)) |
 | rules[].state |  | 3.3 | `null` | how the rule is checked here ([shown](fixture/rules.json)) |
@@ -244,7 +261,7 @@ Held by: [document-changelog](#document-changelog).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| by_reference | boolean | 1.0 | `false` | true for an artifact of a parent or an import, which the release names and does not carry ([shown](fixture/changelog.json)) |
+| by_reference | boolean | 1.0 | `false` | true for an artifact of a parent or an import, which the release lists as that rulebook's and never as its own; a release of tables holds its files too, as that rulebook released them ([shown](fixture/changelog.json)) |
 | digest | digest | 1.0 | required | the digest its rulebook lists ([shown](fixture/changelog.json)) |
 | licence | textOrEmpty | 1.0 | `""` | the licence the rulebook gives it ([shown](fixture/changelog.json)) |
 | name | slug | 1.0 | required | the artifact's name ([shown](fixture/changelog.json)) |
@@ -300,9 +317,9 @@ Held by: [entity-release](#entity-release).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| numbers | array | 1.0 | required | seven numbers in S29's order: rules-held, entries-explained, proof-pass-rate, completeness, review-currency, attention-size, days-to-active-median; a release folder holds them in `health.json`. Each is derived from the rulebook, the proof grid and the history alone, and from no clock: the release date is an authored input (S57) |
+| numbers | array | 1.0 | required | seven numbers in S29's order: rules-held, entries-explained, proof-pass-rate, completeness, review-currency, attention-size, days-to-active-median; a release folder holds them in `health.json`, and an overlay's holds the set of its resolved chain in `health-resolved.json` beside it. Each is derived from the rulebook, the proof grid and the history alone, and from no clock: the release date is an authored input (S57) |
 | numbers[].name | enum | 1.0 | required | one of the seven names above, in that order; each stands once in every release, whether or not it has a value |
-| numbers[].reason |  | 2.0 | `null` | why the number has no value; a number has a value or a reason, exactly one of them. Any number: "no rules", for a rulebook with no rules. rules-held: "no rule is active or trial". entries-explained: "the rulebook has no entries". proof-pass-rate: "no proof ran" or "a proof is out of date". completeness: "no rule is active". review-currency: "no live rule has a review-by". days-to-active-median: "no rule went from proposed to active in the history". A number with another number's reason is refused |
+| numbers[].reason |  | 2.0 | `null` | why the number has no value; a number has a value or a reason, exactly one of them. Any number: "no rules", for a rulebook with no rules. rules-held: "no rule is active or trial". entries-explained: "the rulebook has no entries". proof-pass-rate: "no proof ran" or "a proof is out of date". completeness: "no rule is active". review-currency: "no live rule has a review-by". days-to-active-median: "no rule went from proposed to active in the history". In a resolved set completeness, attention-size and days-to-active-median have no value and say "the parent's release holds no history", which no other set says. A number with another number's reason is refused |
 | numbers[].value |  | 1.0 | `null` | the number, shown no finer than its source resolves. A ratio is the exact decimal of its numerator over its denominator to 4 places, rounded half to even; attention-size and days-to-active-median are whole numbers. A live rule is one that is active or trial. rules-held: live rules held by at least one binding, over live rules. entries-explained: entries that map to a rule, over all entries, an upstream entry no rule explains included. proof-pass-rate: grid results `pass` over those that ran (`pass` and `fail`); `not run` and `reviewed` did not run. completeness: active rules with a source, an example pair and a decision (a history entry naming one), over active rules. review-currency: live rules whose review-by is on or after the release date, over live rules that have one. attention-size: rules with at least one item of seven kinds, once however many apply: an unproven binding; a missing source, example pair or decision, asked of live rules only; an overdue review-by; planned past its zero-by; a blocked binding. days-to-active-median: whole UTC days from a rule's `proposed` to its `active` in the history, the median, the lower middle of an even count. A number that cannot be established, because its denominator is empty or no rule went active, has a reason in place of a value and is never 0 |
 | resolved | boolean | 1.0 | `false` | true for the set an overlay presents over its resolved chain, false for the set of its own rules and for a rulebook's only set (S54) |
 

@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS bindings (
   severity TEXT NOT NULL CHECK (severity IN ('error', 'warning', 'info', 'off')),
   reason TEXT CHECK (reason IS NULL OR (reason <> '' AND severity = 'off')),
   misses TEXT CHECK (misses IS NULL OR (misses <> '' AND severity <> 'off')),
+  no_tool TEXT CHECK (no_tool IS NULL OR no_tool <> ''),
   fills TEXT,
   shown_by TEXT,
   rung BIGINT NOT NULL CHECK (rung >= 0 AND rung <= 6),
@@ -32,6 +33,7 @@ COMMENT ON COLUMN bindings.options IS E'the entry''s options, a mapping, as JSON
 COMMENT ON COLUMN bindings.severity IS E'error, warning, info or off';
 COMMENT ON COLUMN bindings.reason IS E'why the entry is off';
 COMMENT ON COLUMN bindings.misses IS E'what of the rule the entry does not check, and empty where it holds the whole rule';
+COMMENT ON COLUMN bindings.no_tool IS E'why no tool can judge the rule, on a review binding, and empty where a tool may come to check it';
 COMMENT ON COLUMN bindings.fills IS E'the options a project''s places fill, as JSON: the place''s id by the option''s path';
 COMMENT ON COLUMN bindings.shown_by IS E'what shows that a project has what a waiting binding is about, as JSON: a list of path patterns and dependency names';
 COMMENT ON COLUMN bindings.rung IS E'0 an upstream preset to 6 a review';

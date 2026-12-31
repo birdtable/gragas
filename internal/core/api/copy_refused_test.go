@@ -133,7 +133,7 @@ func TestASwitchOverACopyThatChangedIsRefused(t *testing.T) {
 		w, _, toHash := switchWorld(t, "fixture-parent", "globex", true)
 		w.Instant(time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC))
 		return w, func() (*coreapi.Change, *model.Refusal, error) {
-			return coreapi.Switch(t.Context(), w.Ports(), model.ChangeAsk{Command: "gragas switch", Applies: "gragas switch --apply", Run: "run-1"}, coreapi.SwitchAsk{
+			return coreapi.Switch(t.Context(), w.Ports(), model.ChangeAsk{Command: "gragas switch", Applies: "gragas switch --apply", Who: testWho, Run: "run-1"}, coreapi.SwitchAsk{
 				Start: switchRepo, PinFile: pinFile, Rulebook: "globex", Source: switchTarget, Version: "0.9.0", ContentHash: toHash,
 				Project: coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}})
 		}

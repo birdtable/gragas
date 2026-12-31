@@ -101,7 +101,7 @@ func (s screen) draw(ctx context.Context) (string, error) {
 	var stdout, stderr bytes.Buffer
 	out := term.New(term.Options{Out: &stdout, Err: &stderr, PipeColumns: s.cols})
 	diag := term.New(term.Options{Out: &stderr})
-	code := root.DrawScreen(ctx, s.place, out, root.Process{Args: s.args, Stdout: &stdout, Diagnostics: diag, Draw: out.Execute})
+	code := root.DrawScreen(ctx, s.place, out, root.Process{Args: s.args, Stdout: &stdout, Diagnostics: diag, Draw: out.Execute, Flags: out.AddFlags})
 	if code != s.code {
 		return "", fmt.Errorf("%s ended %d, not %d: %s", s.name, code, s.code, stderr.String())
 	}

@@ -19,17 +19,22 @@ import (
 // returned, before Execute returns it, and writes it as the program's own
 // words.
 //
-// The banner, the version flag, the closing word and the five flags the kit
-// can give (--plain, --accessible, --yes, --json, --no-color) are the
-// program's, not the kit's: gragas defines its own, so the kit is given no
-// flag names and registers none, and its session is held, so it prints no
-// ending of its own and no JSON document. The command tree prints the closing
-// word (Look.Closing) on stdout, and on stderr under --json (cli.output.7).
+// The tree's output flags are the kit's (AddFlags), and a tree without them is
+// given them here. The banner, the version flag and the closing word are the
+// program's: the session is held, so the kit prints no ending of its own, and
+// it is told that the document is printed, so --json gives the program's one
+// and no second. The command tree prints the closing word (Look.Closing) on
+// stdout, and on stderr under --json (cli.output.7).
 func (t *Terminal) Execute(ctx context.Context, tree *cobra.Command, onError func(io.Writer, error)) error {
 	l := t.Look()
 	out, errOut := tree.OutOrStdout(), tree.ErrOrStderr() // the kit wraps the tree's own in Execute
-	run, err := kitSession(t.on(l, out, errOut), ui.Out(out), ui.Err(errOut), ui.Held())
+	run, err := t.run()
 	if err == nil {
+		// The session is made before the tree's writers are set, for its flags.
+		for _, set := range []ui.SessionOption{ui.On(t.on(l, out, errOut)), ui.Out(out), ui.Err(errOut)} {
+			set(run)
+		}
+		run.MarkPrinted()
 		err = ui.Execute(ctx, tree, run, gragas(), ui.WithoutVersionFlag())
 	}
 	if err != nil {
@@ -40,6 +45,36 @@ func (t *Terminal) Execute(ctx context.Context, tree *cobra.Command, onError fun
 	}
 	return nil
 }
+
+// outputFlags are the names of the kit's flags that gragas has: how a run
+// answers and how it is drawn. --yes is not one of them, so the kit gives none.
+func outputFlags() ui.Flags {
+	return ui.Flags{Plain: "plain", Accessible: "accessible", JSON: "json", NoColor: "no-color"}
+}
+
+// AddFlags gives tree the output flags (outputFlags), each setting the one
+// session Execute runs under, so a tree built before the run, or after it for
+// a command picked in the menu, takes them too. A session that cannot be made
+// adds none, and Execute says why.
+func (t *Terminal) AddFlags(tree *cobra.Command) {
+	run, err := t.run()
+	if err != nil {
+		return
+	}
+	run.AddFlags(tree)
+	f := outputFlags()
+	for _, name := range []string{f.Plain, f.Accessible, f.JSON, f.NoColor} {
+		// The kit takes the session's state for the default, and a line already
+		// read with --json would have the next tree's help say "(default true)".
+		if of := tree.PersistentFlags().Lookup(name); of != nil {
+			of.DefValue = "false"
+		}
+	}
+}
+
+// AddFlags gives tree the output flags for a line that is only read, before
+// there is a terminal to run it in: they set nothing of any run.
+func AddFlags(tree *cobra.Command) { New(Options{}).AddFlags(tree) }
 
 // Stopped is whether os.Interrupt or SIGTERM, the signals Execute's kit
 // listens for, ended ctx, the context of a command Execute runs or one made
@@ -63,9 +98,10 @@ func (t *Terminal) on(l Look, out, errOut io.Writer) ui.Terminal {
 }
 
 // kitSession is a session of the kit that runs a command or asks a question
-// over on: gragas's endings and messages, no flag of the kit's, the line
-// capped at maxLine, and the fixed palette, with opts beside them. Its error
-// is NewTable's, which main has already checked before anything runs.
+// over on: gragas's endings and messages, no flag of the kit's unless opts
+// name some, the line capped at maxLine, and the fixed palette, with opts
+// beside them. Its error is NewTable's, which main has already checked before
+// anything runs.
 func kitSession(on ui.Terminal, opts ...ui.SessionOption) (*ui.Session, error) {
 	table, err := exit.NewTable()
 	if err != nil {

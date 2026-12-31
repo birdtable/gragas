@@ -65,11 +65,22 @@ type PluginApproval struct {
 	// InstalledAt is where the manifest says a project's package manager puts
 	// the tool: the paths whose names gragas reads for its version.
 	InstalledAt []string `json:"installed_at,omitempty"`
-	Install     []string `json:"install"`
+	// InstalledLink is where the manifest says the project's own link to the
+	// tool lies, and VersionEndsAt the character a version ends at in a name of
+	// installed_at; each "" for none.
+	InstalledLink string   `json:"installed_link,omitempty"`
+	VersionEndsAt string   `json:"version_ends_at,omitempty"`
+	Install       []string `json:"install"`
+	// GoModule says, in the screen's words, that the plugin says its tool
+	// needs a Go module; "" where it does not say so.
+	GoModule string `json:"go_module,omitempty"`
 	// RunLine is the tool's own command, which the engine prints for a hook and never runs; "" for none.
 	RunLine string `json:"run_line,omitempty"`
 	// RunLineAll is that command over the whole tree, for CI; "" for none.
 	RunLineAll string `json:"run_line_all,omitempty"`
+	// RunLineShown is the line that runs the tool with the file of the role
+	// shown, {shown} standing for that file's path; "" for none.
+	RunLineShown string `json:"run_line_shown,omitempty"`
 	// BaselineCommand is the command a person runs once, so that only new
 	// findings count; BaselineAt and BaselineValue are the key of the tool's
 	// settings and the value a person writes there for the same. A manifest

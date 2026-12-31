@@ -7,6 +7,8 @@ Add these to the project, which init prints and does not write:
     goes in a shell, run once, to get stylist
   run vet          $(go tool vet) run
     goes in a shell in the project, to run vet yourself
+  env              export GRAGAS_BASE_REF=origin/main
+    goes in the shell that runs check, before check. origin/main is taken for the branch this one merges into: change it if that is another. It holds in this shell alone: base-ref in the settings file keeps it, for every project of yours
   hook pre-commit  #!/bin/sh
     goes in the first line of .git/hooks/pre-commit, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; git skips a hook that may not be executed
   hook pre-commit  set -e

@@ -159,7 +159,7 @@ func failingKinds() []GateKind {
 		GateRenderingEdited, GateRenderingMissing, GateWiringMissing, GatePlacedOutOfDate, GateNotJudged,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened,
 		GateCheckPublisher, GatePackageNotTaken, GateLockChanged, GateNoBuildInstalled, GatePackageNotThere,
-		GateReleaseNotHeld}
+		GateReleaseNotHeld, GateRenderingLeftOut}
 }
 
 // Fails says whether f ends a project's check on findings. It alone decides:
@@ -313,6 +313,9 @@ const (
 	GateRenderingEdited GateKind = "rendering-edited"
 	// GateRenderingMissing is a file a manifest lists that is gone.
 	GateRenderingMissing GateKind = "rendering-missing"
+	// GateRenderingLeftOut is a folder the pin leaves out of the check of
+	// exports since the merge base, with no reason.
+	GateRenderingLeftOut GateKind = "rendering-left-out"
 	// GateWiringMissing is a hook or CI line init prints that no file the
 	// check looks for it in holds.
 	GateWiringMissing GateKind = "wiring-missing"
@@ -373,7 +376,7 @@ func ProjectKinds() []GateKind {
 		GatePlacedOutOfDate, GateNotJudged, GateCitedRuleMissing,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened, GateCheckPublisher,
 		GatePackageNotTaken, GatePackageNotThere, GateLockChanged, GateReleaseNotHeld,
-		GateBaselineNoTicket}
+		GateBaselineNoTicket, GateRenderingLeftOut}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -562,6 +565,9 @@ type ProjectCheck struct {
 	// Given are the exceptions held because they lie inside the owner the
 	// project names.
 	Given []string `json:"given,omitempty"`
+	// RunShown are the lines that run a tool with the file of the rules only
+	// reported, each after its tool.
+	RunShown []string `json:"run_shown,omitempty"`
 	// Nested are the folders below the pin's that are projects of their own,
 	// which the check read no manifest or config set of. The document names
 	// each in a row of NotChecked; this is what the closing line counts.

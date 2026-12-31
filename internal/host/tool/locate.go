@@ -258,7 +258,7 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 	}
 	// the folder is one of the account's own temp folder, apart from the root,
 	// which a later run takes away if this one is killed (hosttrust.FreshFolder)
-	dir, remove, err := t.freshFolder([]string{filepath.FromSlash(string(root))}, "gragas-version-")
+	dir, remove, err := t.freshFolder([]hosttrust.Apart{hosttrust.WorkTree(filepath.FromSlash(string(root)))}, "gragas-version-")
 	if err != nil {
 		return "", refused(name+"'s version run could not be given a temporary folder of its own apart from the root "+hosttrust.Quote(string(root))+": "+err.Error(),
 			"set TMPDIR to a folder outside the project")
@@ -277,7 +277,7 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 		// The probe is given a Home of its own, made for this run and removed
 		// with it, as a step is: a program that needs one to start is found,
 		// and a probe, a step and a plugin record see the one environment.
-		home, end, herr := t.runHome("version probe", string(root), l.dir)
+		home, end, herr := t.runHome("version probe", hosttrust.WorkTree(string(root)), hosttrust.Apart{Name: "the version run's folder", Dir: l.dir})
 		if herr != nil {
 			return "", herr
 		}

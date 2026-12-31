@@ -72,12 +72,12 @@ func listedIn(r kit.Registry, sub *cobra.Command, p Place, all bool) bool {
 // all, or --help, -h or the help command with no command after it. The
 // tree's own parser reads the line on a tree of its own (as ConfigFile
 // does), so the value of a flag such as --config is never taken for a
-// command.
-func rootHelpAsked(ctx context.Context, args []string) (all, asked bool) {
+// command. flags gives that tree the output flags.
+func rootHelpAsked(ctx context.Context, args []string, flags func(tree *cobra.Command)) (all, asked bool) {
 	if len(args) == 0 {
 		return false, true
 	}
-	probe := (&session{}).newRoot(ctx)
+	probe := (&session{p: Process{Flags: flags}}).newRoot(ctx)
 	probe.InitDefaultHelpFlag()
 	if probe.ParseFlags(args) != nil {
 		return false, false
@@ -95,7 +95,7 @@ func rootHelpAsked(ctx context.Context, args []string) (all, asked bool) {
 // is hidden for this run, so the drawn COMMANDS list leaves it out. It
 // acts only where the root's help is printed.
 func (s *session) narrowRootHelp(ctx context.Context, tree *cobra.Command, args []string) {
-	all, asked := rootHelpAsked(ctx, args)
+	all, asked := rootHelpAsked(ctx, args, s.p.Flags)
 	if !asked {
 		return
 	}

@@ -16,13 +16,13 @@ import (
 
 // appliesTo is whether the rule of row applies in the package sc is of: to
 // file, when one is asked, and to the package when file is "".
-func appliesTo(sc project.Scope, row project.IndexRow, file string) bool {
+func appliesTo(sc project.Scope, row project.IndexRow, folder, file string) bool {
 	r := ruleOfIndexed(row)
 	a := sc.Applies(r)
 	if file == "" {
 		return a.Verdict == project.InScope
 	}
-	return a.File(file, folderGlob) == project.InScope
+	return a.File(file, project.InFolder(folder, folderGlob)) == project.InScope
 }
 
 // leftOutAt is whether a line of skip leaves the rule of row out at the path
@@ -32,21 +32,25 @@ func leftOutAt(sc project.Scope, row project.IndexRow, rel string) bool {
 	return out
 }
 
-// namedRows are each row's rule by its id and its aliases.
+// namedRows are each row's rule, as ruleOfIndexed gives it.
 func namedRows(rows []project.IndexRow) []model.Rule {
 	out := make([]model.Rule, len(rows))
 	for i, row := range rows {
-		out[i].ID = model.RuleID(row.ID)
-		for _, a := range row.Aliases {
-			out[i].Aliases = append(out[i].Aliases, model.RuleID(a))
-		}
+		out[i] = ruleOfIndexed(row)
 	}
 	return out
 }
 
-// ruleOfIndexed is the scope and exemptions of the rule row indexes.
+// ruleOfIndexed is what row indexes of its rule: the names a line of take or skip
+// finds it by, its scope and its exemptions.
 func ruleOfIndexed(row project.IndexRow) model.Rule {
 	r := model.Rule{ID: model.RuleID(row.ID), Scope: &model.RuleScope{Parts: row.ScopeParts, Paths: row.Scope, Kinds: row.ScopeKinds, Tags: row.ScopeTags}}
+	for _, a := range row.Aliases {
+		r.Aliases = append(r.Aliases, model.RuleID(a))
+	}
+	for _, s := range row.Subjects {
+		r.Tags = append(r.Tags, model.RuleTag{Dimension: model.SubjectDimension, Tag: s})
+	}
 	for _, e := range row.Exemptions {
 		r.Exemptions = append(r.Exemptions, model.Exemption{Paths: e.Paths, Kinds: e.Kinds, Tags: e.Tags})
 	}
@@ -55,13 +59,13 @@ func ruleOfIndexed(row project.IndexRow) model.Rule {
 
 // undecidedFor is whether sc cannot say if the rule of row applies to file,
 // a rule whose paths leave the file out excepted.
-func undecidedFor(sc project.Scope, row project.IndexRow, file string) bool {
+func undecidedFor(sc project.Scope, row project.IndexRow, folder, file string) bool {
 	// a proposed rule is held to nothing, as check and status have it (scopeBook)
 	if row.Standing == string(model.StandingProposed) || sc.Applies(ruleOfIndexed(row)).Verdict != project.Undecided {
 		return false
 	}
 	in := project.Applied{Verdict: project.InScope, Files: row.Scope}
-	return file == "" || in.File(file, folderGlob) == project.InScope
+	return file == "" || in.File(file, project.InFolder(folder, folderGlob)) == project.InScope
 }
 
 // dirsOf are what a rule's globs are matched against for rel: a folder is

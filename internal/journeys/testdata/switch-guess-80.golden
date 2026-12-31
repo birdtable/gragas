@@ -1,0 +1,55 @@
+$ gragas switch globex 2.0.0 --from <beside>/globex --content-hash t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+The rule map
+  no rule map: neither release publishes one between fixture-parent and globex,
+  so each rule is matched by its presets' bindings (a preset diff), and every
+  match is a guess
+  release 2.0.0 of globex is held to fingerprint
+  t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66, which its
+  tag does not state: it rests on your word
+  the project's releases are read from
+  <beside>/globex
+  after the yes, and from
+  <beside>/parent
+  before it
+
+Rule by rule
+  a guess, kept: std.errors.1 is std.errors.1: no rule map says so, only their
+  presets' bindings
+  gone: std.errors.2, which nothing in globex 2.0.0 arrives at
+  gone: std.errors.3, which nothing in globex 2.0.0 arrives at
+  a guess, weaker: std.errors.4 becomes std.errors.40, which asks less: no rule
+  map says so, only their presets' bindings
+  gone: std.errors.5, which nothing in globex 2.0.0 arrives at
+  new: std.errors.20, which nothing in fixture-parent 0.9.0 arrives at
+  new: std.errors.50, which nothing in fixture-parent 0.9.0 arrives at
+
+What is written where
+  .gragas/.gitignore: git does not take this machine's state file, state.json,
+  holds.json, which check makes, or the folder runs/
+  .gragas/.gitattributes: git checks out gragas's records with LF line ends
+  .gragas/baseline.jsonl: records no comment that switches a rule off for
+  golangci-lint: one fails from now on
+  .gragas/pin.json: release 2.0.0 of globex
+  .gragas/lock.json: release 2.0.0 of globex, its commit, its fingerprint and
+  the digest of each of its files
+  .gragas/history.jsonl: one line for this yes
+
+Re-keyed or orphaned
+  skip of std.errors.2 for internal/legacy: orphaned, and kept: a guess finds
+  nothing in globex 2.0.0 for std.errors.2, and no rule map says there is none
+  skip of std.errors.3 for internal/legacy: orphaned, and kept: a guess finds
+  nothing in globex 2.0.0 for std.errors.3, and no rule map says there is none
+  baseline legacy-errors of std.errors.4 (golangci-lint): kept: a guess says
+  std.errors.4 is std.errors.40, and no rule map does
+This was a dry run and nothing was changed. Add --apply to make these changes.
+
+  declined   nothing was changed
+    gragas switch globex 2.0.0 --content-hash
+t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66 --from
+<beside>/globex
+--confirm globex --apply
+--- stderr

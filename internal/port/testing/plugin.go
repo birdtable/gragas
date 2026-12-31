@@ -1,6 +1,7 @@
 package porttest
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -31,6 +32,10 @@ type Standin struct {
 	// refuses every module as ErrModule, since the stand-in has none to run.
 	// Its OpenErr, when set, is Try's error.
 	Trial *StandinPlugin
+	// Compiled is the plugin TryCompiled opens; nil, it opens Trial's.
+	// CompiledErr, when set, is TryCompiled's error.
+	Compiled    *StandinPlugin
+	CompiledErr error
 	// Tried is the modules Try was handed, in order.
 	Tried [][]byte
 	// OnJudge, when set, is what Judge answers.
@@ -48,6 +53,26 @@ func (s *Standin) Try(ctx context.Context, m plugin.Tool, wasm []byte) (port.Tri
 	s.Tried = append(s.Tried, slices.Clone(wasm))
 	p := s.Trial
 	s.mu.Unlock()
+	return trialOf(p, m)
+}
+
+// TryCompiled answers s.Compiled, or s.Trial where none is set, as the module
+// under the compiler, or s.CompiledErr.
+func (s *Standin) TryCompiled(ctx context.Context, m plugin.Tool, _ []byte) (port.Trial, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	s.mu.Lock()
+	p, refused := cmp.Or(s.Compiled, s.Trial), s.CompiledErr
+	s.mu.Unlock()
+	if refused != nil {
+		return nil, refused
+	}
+	return trialOf(p, m)
+}
+
+// trialOf is p opened as a trial with m as its manifest.
+func trialOf(p *StandinPlugin, m plugin.Tool) (port.Trial, error) {
 	switch {
 	case p == nil:
 		return nil, fmt.Errorf("%w: the stand-in scripts no module", port.ErrModule)

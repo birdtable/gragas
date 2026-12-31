@@ -43,8 +43,12 @@ func namedRows(p model.ProjectCheck) []string {
 func readerOfStandin(t *testing.T) func(*port.Ports, *coreapi.ProjectAsk) {
 	t.Helper()
 	assets := embedded(t).Ports().Assets
-	return func(_ *port.Ports, a *coreapi.ProjectAsk) {
+	return func(p *port.Ports, a *coreapi.ProjectAsk) {
 		a.Tiers = coreapi.LoadTiers(assets)
+		if a.BaseRef == "" {
+			history := basedOn{History: p.History}
+			a.OpenHistory = func() (port.History, error) { return history, nil }
+		}
 		a.Readers.Rows = append(a.Readers.Rows, coreapi.Reader{Tool: "standin", Files: []string{"standin.yml", "standin.yaml"}, Kind: "no-config"})
 	}
 }

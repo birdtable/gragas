@@ -150,19 +150,17 @@ func initOnBuiltRelease(t *testing.T, edits ...func(*testing.T, builtSource)) (m
 	return env, source, first, dir
 }
 
-// takesFromNone takes the extends and the imports out of the source's rulebook:
+// takesFromNone takes the imports out of the source's rulebook, which extends none:
 // gragas writes no files for agents for a rulebook that takes rules from
 // another, whose own tables hold a part of its rules.
 func takesFromNone(t *testing.T, s builtSource) {
 	t.Helper()
 	body := read(t, s.book, "rulebook.json")
-	from, to := strings.Index(body, `  "extends": [`), strings.Index(body, `  "tested_tools": [`)
+	from, to := strings.Index(body, `  "imports": [`), strings.Index(body, `  "tested_tools": [`)
 	if from < 0 || to < from {
-		t.Fatalf("rulebook.json holds no extends before its tested_tools:\n%s", body)
+		t.Fatalf("rulebook.json holds no imports before its tested_tools:\n%s", body)
 	}
 	write(t, s.book, "rulebook.json", body[:from]+body[to:])
-	const errs = "language/go/rules/errors.jsonl"
-	write(t, s.book, errs, replaced(t, read(t, s.book, errs), `,"tightens":"std.errors.1"`, "", 1))
 }
 
 // movedRelease releases the source again, after its rules moved on.

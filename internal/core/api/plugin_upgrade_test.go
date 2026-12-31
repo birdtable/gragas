@@ -405,8 +405,8 @@ func TestPluginUpgradeNamesWhatMovedInAGrantAndPastTheBundle(t *testing.T) {
 	w := porttest.NewWorld(t)
 	w.Instant(time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC))
 	moved := `{"id": "standin", "path": "bin/other", "version_argv": ["--version"], "versions": ">=1.1.0 <2.0.0"}`
-	newer := upBundleWith("1.1.0", moved, `"resolve_from": "lib", "installed_at": ["vendor/standin-{version}", "{version}"], "wiring": {"install": ["go", "install", "standin"]}, `)
-	newer["plugin.json"] = strings.Replace(newer["plugin.json"], `"needs": []`, `"needs": ["installed-at"]`, 1)
+	newer := upBundleWith("1.1.0", moved, `"resolve_from": "lib", "installed_at": ["vendor/standin-{version}", "{version}"], "installed_link": "vendor/standin", "version_ends_at": "_", "wiring": {"install": ["go", "install", "standin"]}, `)
+	newer["plugin.json"] = strings.Replace(newer["plugin.json"], `"needs": []`, `"needs": ["installed-at", "installed-link", "version-ends-at"]`, 1)
 	files := map[string]string{}
 	for p, data := range upBundle("1.0.0", grantsOld) {
 		files["standin/1.0.0/"+p] = data
@@ -428,6 +428,8 @@ func TestPluginUpgradeNamesWhatMovedInAGrantAndPastTheBundle(t *testing.T) {
 		"grant standin changed: path bin/other (was bin/standin); versions >=1.1.0 <2.0.0 (was >=1.0.0 <2.0.0); its version is asked with --version\n",
 		"resolve_from changed: lib (was none)",
 		"installed_at changed: vendor/standin-{version}, {version} (was none)",
+		"installed_link changed: vendor/standin (was none)",
+		"version_ends_at changed: _ (was none)",
 		"the install words changed: go install standin (was none)",
 	} {
 		if !strings.Contains(plan+"\n", want) {

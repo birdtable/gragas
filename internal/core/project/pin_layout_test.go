@@ -208,10 +208,10 @@ func TestASkipIsReadAndRefusedAtItsLine(t *testing.T) {
 	pin := func(skip string) []byte {
 		return []byte("{\"format\":1,\"rulebooks\":[{\"name\":\"book\",\"source\":\"rules\"}],\"tags\":[\"part:go\"],\n\"skip\":[\n" + skip + "\n]}\n")
 	}
-	got, err := project.ParsePin(names, "pin.json", pin(`{"rule":"go.a.1"},
+	got, err := project.ParsePin(names, "pin.json", pin(`{"rule":"go.a.1","reason":"r"},
 {"rule":"go.a.2","in":["a/b"],"reason":"r","until":"2027-01-31","owner":"o","approved_by":"p","review_by":"2027-01-01"}`))
 	want := []model.Skip{
-		{Rule: "go.a.1", Line: 3},
+		{Rule: "go.a.1", Reason: "r", Line: 3},
 		{Rule: "go.a.2", In: []string{"a/b"}, Reason: "r", Until: "2027-01-31", Owner: "o", ApprovedBy: "p", ReviewBy: "2027-01-01", Line: 4},
 	}
 	if err != nil || !reflect.DeepEqual(got.Skips, want) {
@@ -219,6 +219,7 @@ func TestASkipIsReadAndRefusedAtItsLine(t *testing.T) {
 	}
 	for skip, says := range map[string]string{
 		`"go.a.1"`:                  "pin.json:3: skip 1 must be an object",
+		`{"rule":"go.a.1"}`:         "pin.json:3: a skip with no until holds reason",
 		`{"reason":"r"}`:            "pin.json:3: has no rule member",
 		`{"rule":"a","expiry":"x"}`: "pin.json:3: expiry is not a member of a skip",
 		`{"rule":" "}`:              "pin.json:3: a skip's rule is empty",

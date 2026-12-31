@@ -94,6 +94,10 @@ func unseededTable() []unseededCase {
 			}
 			return errAnswered
 		}},
+		{method: "Dependencies.Module", call: func(_ context.Context, p port.Ports) error {
+			_, err := p.Dependencies.Module(root, "go.mod")
+			return err
+		}},
 		{method: "Store.Load", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Store.Load(ctx, []ddl.Table{{Name: "t"}}, nil, nil, nil)
 			return err
@@ -323,6 +327,10 @@ func unseededTable() []unseededCase {
 		// port.ErrModule, and nothing ran.
 		{method: "Plugins.Try", answers: port.ErrModule, call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Plugins.Try(ctx, plugin.Tool{}, []byte("\x00asm\x01\x00\x00\x00"))
+			return err
+		}},
+		{method: "Plugins.TryCompiled", answers: port.ErrModule, call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.Plugins.TryCompiled(ctx, plugin.Tool{}, []byte("\x00asm\x01\x00\x00\x00"))
 			return err
 		}},
 		// A tool nobody seeded is not on this machine: the step is not ready.

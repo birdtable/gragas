@@ -74,10 +74,10 @@ func (e *BadNames) Unwrap() error { return e.Err }
 // of a name (names_hash.go), and one that only begins with 64 is refused; any
 // other line is a regular expression (RE2 syntax), matched without regard to
 // case. A blank line and a line that starts
-// with # are skipped.
+// with # are skipped. A byte order mark that starts a line, the first or, as
+// where two lists are joined, a later one, is no part of it.
 func ParseNames(data []byte) (*Names, error) {
 	n := &Names{}
-	data = bytes.TrimPrefix(data, []byte("\ufeff")) // the mark some editors begin a file with
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	sc.Buffer(nil, len(data)+1)
 	line := 0
@@ -86,11 +86,12 @@ func ParseNames(data []byte) (*Names, error) {
 	for sc.Scan() {
 		line++
 		hashed = append(hashed, "")
-		text := strings.TrimSpace(sc.Text())
+		raw := strings.TrimPrefix(sc.Text(), "\ufeff") // the mark some editors begin a file with
+		text := strings.TrimSpace(raw)
 		if text == "" || strings.HasPrefix(text, "#") {
 			continue
 		}
-		if u := unsureIn(sc.Text()); u != (unsureLine{}) {
+		if u := unsureIn(raw); u != (unsureLine{}) {
 			u.line = line
 			n.unsure = append(n.unsure, u)
 		}

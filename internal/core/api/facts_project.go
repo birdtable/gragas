@@ -54,6 +54,8 @@ type factsFrom struct {
 	start string
 	// added are skips the pin is about to take, judged with its own
 	added []model.Skip
+	// skips are the pin's own skips as the run leaves them, nil for as they are
+	skips []model.Skip
 }
 
 // namedFiles are the files a run names, paths from the project's folder: those
@@ -65,6 +67,9 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 	l, err := loadLocked(ctx, p, from.ask.readers(p), from.ask.NamesFile, from.start, projectPinPath)
 	if err != nil {
 		return loadedFacts{}, projectNotReady(err)
+	}
+	if from.skips != nil {
+		l.Pin.Skips = from.skips
 	}
 	l.Pin.Skips = slices.Concat(l.Pin.Skips, from.added)
 	matchers, dims, rules, patterns, vocabulary, err := readTagging(ctx, p.Store, book)
@@ -278,6 +283,6 @@ func anyRows[T any](rows []T) []any {
 func skippedScope(l project.Loaded, rules []model.Rule, day string, imp project.Implications) func([]string) project.Scope {
 	skips := project.SkipsByRuleID(l.Pin.Skips, rules)
 	return func(tags []string) project.Scope {
-		return project.ScopeFrom(tags).Implying(imp).Under(l.Folder, skips, day)
+		return project.ScopeFrom(tags).Implying(imp).Under(l.Folder, l.Pin.Take, skips, day)
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // releaseList is where the rows keep their names list, and listedWord the one
@@ -38,6 +39,16 @@ func endsAs(t *testing.T, err error, word model.Word, says string, places ...str
 	}
 }
 
+// givenAndProven puts files both in the built ESLint check --checkers holds and
+// in the checkout's folder of it, which a release holds it to.
+func givenAndProven(t *testing.T, w *porttest.World, root model.Root, files map[string]string) {
+	t.Helper()
+	w.Seed(ownerESLint, files)
+	for name, text := range files {
+		writeInto(t, w, root, "checkers/house-eslint/"+name, text)
+	}
+}
+
 // TestAReleaseThatWouldHoldAListedNameIsRefused: a name on the names list, in the
 // rulebook, the release note or an owner's folder, refuses the plan, in words that
 // say which of them it came from and neither the name nor the place.
@@ -52,17 +63,19 @@ func TestAReleaseThatWouldHoldAListedNameIsRefused(t *testing.T) {
 		place       string
 		from        string
 	}{
-		"a pair":              {book: map[string]string{pair: "package a\n\n// " + listedWord + "\n"}, place: "pairs", from: "the rulebook"},
-		"the licence":         {book: map[string]string{"LICENSE": "Copyright " + listedWord + "\n"}, place: "LICENSE", from: "the rulebook"},
-		"the release note":    {note: "Made for " + listedWord + ".", place: "changelog", from: "the release note"},
-		"a check's file":      {owner: map[string]string{"index.js": "// " + listedWord + "\n"}, place: "index.js", from: "the owner's folder for a check"},
-		"a check's file name": {owner: map[string]string{listedWord + ".js": "export {}\n"}, place: "house-eslint", from: "the owner's folder for a check"},
+		"a pair":           {book: map[string]string{pair: "package a\n\n// " + listedWord + "\n"}, place: "pairs", from: "the rulebook"},
+		"the licence":      {book: map[string]string{"LICENSE": "Copyright " + listedWord + "\n"}, place: "LICENSE", from: "the rulebook"},
+		"the release note": {note: "Made for " + listedWord + ".", place: "changelog", from: "the release note"},
+		"a check's file":   {owner: map[string]string{"index.js": "// " + listedWord + "\n"}, place: "index.js", from: "the owner's folder for a check"},
+		"a check's file name": {owner: map[string]string{listedWord + ".js": "export {}\n"}, place: "house-eslint",
+			// a given file's name stands in the checkout's dist too, which is asked first
+			from: "the rulebook"},
 	} {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
 			w, ask := ownerWorldOf(t, "package wrap\n", c.book)
 			if c.owner != nil {
-				w.Seed(ownerESLint, c.owner)
+				givenAndProven(t, w, ask.Root, c.owner)
 			}
 			ask.Note = c.note
 			if _, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask); err != nil {
@@ -120,7 +133,7 @@ func TestAReleasePlanSaysWhatTheNamesListWasAskedOf(t *testing.T) {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
 			w, ask := ownerWorld(t, "package wrap\n")
-			w.Seed(ownerESLint, map[string]string{"logo.js": "\x00\x01"})
+			givenAndProven(t, w, ask.Root, map[string]string{"logo.js": "\x00\x01"})
 			w.SeedOutside(releaseList, c.list)
 			ask.NamesFile = c.file
 			plan := plannedOf(t, w, ask)

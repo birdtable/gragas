@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitrun"
 
+	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -45,7 +46,7 @@ func (g *Git) ExcludedEach(ctx context.Context, root model.Root, folder string, 
 			return nil, err
 		}
 	}
-	r, w, err := g.runnerIn(ctx, "the patterns' folder could not be made", dir)
+	r, w, err := g.runnerIn(ctx, "the patterns' folder could not be made", hosttrust.WorkTree(dir))
 	if err != nil {
 		return nil, err
 	}

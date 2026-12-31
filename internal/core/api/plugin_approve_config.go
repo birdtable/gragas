@@ -18,6 +18,9 @@ func configReads(c *modelplugin.ToolConfig, say func(string) string) []string {
 	if len(c.Beside) > 0 {
 		lines = append(lines, "nothing is compared where one of these is there: "+shownNames(c.Beside, say))
 	}
+	if c.AtRepository != nil && *c.AtRepository {
+		lines = append(lines, "in a project in a folder of its repository, those names are looked for at the repository's root too, and no file there is read")
+	}
 	if c.RuleFiles != nil {
 		lines = append(lines, ruleFileReads(c.RuleFiles, say)...)
 	}

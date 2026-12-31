@@ -36,7 +36,7 @@ func TestRunLinePatterns(t *testing.T) {
 	for _, p := range []struct {
 		name string
 		ok   func(string) bool
-	}{{"run_line", pattern7.MatchString}, {"run_line_all and baseline", pattern4.MatchString}} {
+	}{{"run_line", pattern9.MatchString}, {"run_line_all and baseline", pattern6.MatchString}, {"run_line_shown", pattern10.MatchString}} {
 		for _, line := range []string{`go vet -vettool=$(go tool {tool}) ./...`, `node_modules/.bin/stylelint "**/*.css"`, `x "a/{b,c}" .`} {
 			if !p.ok(line) {
 				t.Errorf("%s refuses %q", p.name, line)

@@ -81,10 +81,21 @@ func compileWithin(ctx context.Context, rt wazero.Runtime, wasm []byte, limit ti
 	case within.Err() != nil:
 		return nil, &plugin.LimitError{What: plugin.LimitTime, Compiling: limit}
 	case refused:
-		return nil, fmt.Errorf("its module was not compiled, since the system refused the compiler: %s", plugin.Shown(err.Error()))
+		return nil, uncompiled{why: plugin.Shown(err.Error())}
 	}
 	return nil, fmt.Errorf("%w: it does not compile: %s", port.ErrModule, plugin.Shown(err.Error()))
 }
+
+// uncompiled is a compile the system refused, which says nothing about the
+// module. It matches port.ErrNoCompiler.
+type uncompiled struct{ why string }
+
+func (u uncompiled) Error() string {
+	return "its module was not compiled, since the system refused the compiler: " + u.why
+}
+
+// Is reports whether target is port.ErrNoCompiler.
+func (uncompiled) Is(target error) bool { return target == port.ErrNoCompiler }
 
 // commandOfWASI is nil for a compiled module of n imports that imports WASI
 // preview 1's functions alone and is a command, and the refusal otherwise.

@@ -163,7 +163,7 @@ func installedServed(installed *plugins.ToolLocator, folder string, m plugin.Too
 	if err != nil {
 		return plugins.InstalledTool{}, false, fmt.Errorf("read the versions the plugin serves: %w", err)
 	}
-	got, err := installed.Locate(folder, m.InstalledAt)
+	got, err := installed.Locate(folder, plugins.PlacesOf(m))
 	if err != nil {
 		return got, false, fmt.Errorf("by the project's folders, %w", err)
 	}

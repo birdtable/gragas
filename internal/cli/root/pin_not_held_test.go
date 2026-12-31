@@ -20,7 +20,7 @@ func TestEveryCommandRefusesAMemberThePinDoesNotHold(t *testing.T) {
 	t.Parallel()
 	const entry = `"name":"demo","source":"` + lineFrom + `","version":"1.0.0"`
 	const top, inEntry = " is not a member of the pin: pin format 1 holds format, rulebooks and tags",
-		" is not a member of a rulebook's entry: pin format 1 holds name and source, and may hold version, places and publishers"
+		" is not a member of a rulebook's entry: pin format 1 holds name and source, and may hold version, places, publishers and take"
 	pins := map[string]struct{ pin, says string }{
 		"rulebook on top":           {strings.Replace(onePin(entry, `"part:base"`), `{`, `{"rulebook":"demo",`, 1), "rulebook" + top},
 		"a key":                     {onePin(entry+`,"key":"SHA256:aa"`, `"part:base"`), "key" + inEntry},
@@ -32,6 +32,7 @@ func TestEveryCommandRefusesAMemberThePinDoesNotHold(t *testing.T) {
 		"init --apply":  {"init", "--kind", "project", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--tags", "part:base", "--apply"},
 		"init --places": {"init", "--kind", "project", "--places", "places.json", "--apply"},
 		"upgrade":       {"upgrade", "--apply"},
+		"switch":        {"switch", "globex", "2.0.0", "--from", globexFrom, "--content-hash", "t2:" + strings.Repeat("0", 64), "--confirm", "globex", "--apply"},
 		"check":         {"check"},
 		"status":        {"status"},
 	}

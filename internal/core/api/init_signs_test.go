@@ -17,6 +17,8 @@ type listsOnly struct {
 	paths []string
 }
 
+func (manifests) Module(model.Root, string) (string, error) { return "", nil }
+
 func (h listsOnly) Files(context.Context, model.Root, string) ([]model.Entry, error) {
 	var out []model.Entry
 	for _, p := range h.paths {

@@ -96,8 +96,10 @@ type proveWriting struct {
 	stuck map[string]string
 	// switched writes a job's config with options flipped.
 	switched proof.Switched
-	planned  proof.Planned
-	old      []byte
+	// checks are the checkers of code the run loads.
+	checks  proveCheckers
+	planned proof.Planned
+	old     []byte
 }
 
 // write runs the plan and writes the grid. A plan with nothing to run whose
@@ -152,7 +154,12 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 	if err != nil {
 		return out, fmt.Errorf("run the held jobs: %w", err)
 	}
-	cells := proof.Join(w.planned.Kept, ran)
+	// a checker that changed while the run went on keys no cell, kept or new
+	cells, changed, err := w.checks.after(proof.Join(w.planned.Kept, ran))
+	if err != nil {
+		return out, err
+	}
+	out.Unconfigured = append(out.Unconfigured, changed...)
 	data, err := w.gridBytes(cells, &out)
 	if err != nil {
 		return out, err

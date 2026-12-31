@@ -446,7 +446,7 @@ func TestTheContractFixtureWaitsForARead(t *testing.T) {
 	p := w.Ports()
 	p.Assets = oneFile{p.Assets}
 	p.Lock = freedOnWait{p.Lock, func() { w.FreeLock(root, model.RootLock) }}
-	if _, err := coreapi.ContractFixture(t.Context(), p, "/out", true); err != nil {
+	if _, err := coreapi.ContractFixture(t.Context(), p, model.FixtureRequest{Out: "/out", Apply: true, Here: w.Seed("/here", nil), Run: "run-1"}); err != nil {
 		t.Error(err)
 	}
 }

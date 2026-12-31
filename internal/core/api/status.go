@@ -87,6 +87,26 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 	return out, nil
 }
 
+// projectGrid is the proof grid of the project's rulebook: its release's, or
+// that of the folder dir the pin follows. proofs is false where the release
+// holds none.
+func projectGrid(p port.Ports, l project.Loaded, got *pinnedRelease, dir string, contracts port.Schema) (grid model.ProofGrid, proofs bool, err error) {
+	proofs = true
+	if got != nil {
+		grid, proofs, err = releaseGrid(p.Tree, got.held, gridDecoder(p, contracts))
+	} else {
+		read, refused := heldRulebook(p, l)
+		grid, err = proof.Read(read.Tree, l.Rulebook, dir, gridDecoder(p, contracts))
+		if r := refused(); r != nil {
+			return grid, proofs, r
+		}
+	}
+	if err != nil {
+		return grid, proofs, fmt.Errorf("read the proof grid: %w", err)
+	}
+	return grid, proofs, nil
+}
+
 // statusRead is StatusAt before the mask is laid on its answer. names is for
 // the reasons that quote a word, which are masked where they are made.
 func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask StatusAsk, names *format.Names) (model.ProjectStatus, error) {
@@ -105,19 +125,9 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 	if err != nil {
 		return none, err
 	}
-	var grid model.ProofGrid
-	proofs := true
-	if got != nil {
-		grid, proofs, err = releaseGrid(p.Tree, got.held, gridDecoder(p, ask.Contracts))
-	} else {
-		read, refused := heldRulebook(p, l)
-		grid, err = proof.Read(read.Tree, l.Rulebook, rep.Dir, gridDecoder(p, ask.Contracts))
-		if r := refused(); r != nil {
-			return none, r
-		}
-	}
+	grid, proofs, err := projectGrid(p, l, got, rep.Dir, ask.Contracts)
 	if err != nil {
-		return none, fmt.Errorf("read the proof grid: %w", err)
+		return none, err
 	}
 	held, err := ViewStanding(ctx, p, rep.files, rep.Book, proof.Truths(rep.Book, grid.Cells), model.Chain{})
 	if err != nil {
@@ -148,7 +158,7 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 		return none, err
 	}
 	out.Warnings = append(out.Warnings, pkg...)
-	out.Holds = statusHolds(p, l, ask.Files, ask.Contracts, loginsThen(names.Mask))
+	out.Holds = statusHolds(p, l, ask.Files, ask.Contracts, rep.Book, loginsThen(names.Mask))
 	if out.ProjectChecks, err = heldIn(ctx, p, l, asked, rep.Book); err != nil {
 		return none, err
 	}

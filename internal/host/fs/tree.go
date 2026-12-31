@@ -654,7 +654,8 @@ func (t *Tree) ReadOwned(path string) ([]byte, error) {
 // OpenIn opens the folder at dir in root as a root of its own: os.Root's
 // OpenRoot on root's store, so the system's own walk refuses a dir that
 // leaves root, by .. or through a link that leads out, and follows a link
-// that stays inside. The new root is named as Open names one,
+// that stays inside. An absolute link or a junction that stays inside is
+// followed as followed resolves it. The new root is named as Open names one,
 // by its folder's absolute, link-free path in the system's own spelling, and that path is held to be the
 // folder opened, so a link swapped between the open and the naming is
 // refused, never named.
@@ -667,6 +668,15 @@ func (t *Tree) OpenIn(root model.Root, dir string) (model.Root, error) {
 		return root, nil
 	}
 	sub, err := s.root.OpenRoot(name)
+	if err != nil {
+		// os.Root follows no absolute link, and so no junction, wherever it
+		// leads. Where dir resolves inside root to another path, that one is
+		// opened, by the root's own walk again; else the first error stands.
+		if to, ferr := t.followed(root, dir); ferr == nil && filepath.FromSlash(to) != filepath.FromSlash(name) {
+			name = filepath.FromSlash(to)
+			sub, err = s.root.OpenRoot(name)
+		}
+	}
 	if err != nil {
 		if info, serr := s.root.Stat(name); serr == nil && !info.IsDir() {
 			return "", fmt.Errorf("open %s: it is a %s, not a folder", dir, kindOf(info.Mode()))

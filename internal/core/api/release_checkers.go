@@ -27,7 +27,9 @@ const checkersTable = "checkers.jsonl"
 // below dir: it is listed here and not among the folders answered, which the
 // owner's inputs already write. A rulebook that holds checkers and is given no
 // folder is refused, and so is that row without --go-analyzers, and
-// --go-analyzers without the row.
+// --go-analyzers without the row. So is a folder below dir whose files are not
+// those of checkers/<name>/dist at root, which a proof of the checker is keyed
+// by.
 func compiledCheckers(ctx context.Context, p port.Ports, root model.Root, bookDir, dir, analyzers string) ([]OwnerFolder, []model.CheckerRecord, error) {
 	rows, err := builtCheckerRows(ctx, p, root, bookDir)
 	if err != nil {
@@ -55,7 +57,7 @@ func compiledCheckers(ctx context.Context, p port.Ports, root model.Root, bookDi
 		}
 		delete(built, r.Name)
 		at := path.Join(dir, r.Name)
-		if r.Digest, err = checkerDigest(p, r.Name, at); err != nil {
+		if r.Digest, err = provenDigest(p, root, r, at); err != nil {
 			return nil, nil, err
 		}
 		folders, code = append(folders, OwnerFolder{Name: r.Name, Dir: at}), append(code, r)
@@ -103,7 +105,7 @@ func analyzersRow(p port.Ports, rows []model.CheckerRecord, analyzers string) (c
 			"%s names %s, and no --go-analyzers folder is given", checkersTable, release.GoAnalyzers)
 	case at >= 0:
 		r := rows[at]
-		if r.Digest, err = checkerDigest(p, r.Name, analyzers); err != nil {
+		if r.Digest, _, err = checkerDigest(p, r.Name, analyzers); err != nil {
 			return nil, nil, err
 		}
 		return []model.CheckerRecord{r}, slices.Delete(rows, at, at+1), nil
@@ -145,24 +147,24 @@ func checkerRefusal(hint, format string, args ...any) error {
 }
 
 // checkerDigest is the digest of the files of the checker name in the folder
-// typed, which holds no .git.
-func checkerDigest(p port.Ports, name, typed string) (string, error) {
+// typed, which holds no .git, and those files.
+func checkerDigest(p port.Ports, name, typed string) (string, []model.File, error) {
 	root, shown, err := openTyped(p.Tree, "checker folder", typed)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if err := holdsNoGit(p, root, typed, shown); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	files, err := filesBelow(p, root, "", "")
 	if err != nil {
-		return "", fmt.Errorf("read the checker folder %s: %w", shown, folderCause(typed, err))
+		return "", nil, fmt.Errorf("read the checker folder %s: %w", shown, folderCause(typed, err))
 	}
 	d, err := release.CodeDigest(files)
 	if err != nil {
-		return "", &release.Refusal{Msg: fmt.Sprintf("the checker %s: %s", model.ShownApart(name), err), Hint: "give the checker's built files", Advice: true}
+		return "", nil, &release.Refusal{Msg: fmt.Sprintf("the checker %s: %s", model.ShownApart(name), err), Hint: "give the checker's built files", Advice: true}
 	}
-	return d, nil
+	return d, files, nil
 }
 
 // checkerRowNames are the names the rows of checkers.jsonl at the root give,

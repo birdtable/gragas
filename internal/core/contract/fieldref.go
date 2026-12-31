@@ -169,8 +169,15 @@ func collect(out *[]FieldRow, node *ordered.Map, prefix string) {
 	}
 }
 
-// notNull is the schema of a number or a list that may be null, without the
-// null, and any other member's as it is.
+// listedObject says value is an object whose members are rows of their own
+// though it may be null: its member p says so with x-listed.
+func listedObject(p, value *ordered.Map) bool {
+	listed, _ := p.Get("x-listed")
+	return listed == true && value.Str("type") == "object"
+}
+
+// notNull is the schema of a number, a list or a listed object that may be
+// null, without the null, and any other member's as it is.
 func notNull(p *ordered.Map) *ordered.Map {
 	branches, _ := p.Get("anyOf")
 	list, isList := branches.([]any)
@@ -179,7 +186,7 @@ func notNull(p *ordered.Map) *ordered.Map {
 	}
 	value, isMap := list[0].(*ordered.Map)
 	null, isNull := list[1].(*ordered.Map)
-	if !isMap || !isNull || null.Str("type") != "null" || value.Str("type") != "integer" && value.Str("type") != "array" {
+	if !isMap || !isNull || null.Str("type") != "null" || value.Str("type") != "integer" && value.Str("type") != "array" && !listedObject(p, value) {
 		return p
 	}
 	return value

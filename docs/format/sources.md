@@ -4,9 +4,9 @@ status: current
 as-of: 2026-11-09
 ---
 
-# Sources: sources.yaml
+# Sources: sources.jsonl
 
-A source is something a rule cites: a standard, a guide, a study, an incident, a decision record, a vendor's document, or the owner's own decision. A rule without a source is an opinion, so a rule leaves proposed only with one (S24). The index of [the format](README.md) says how to read a table.
+A source is something a rule cites: a standard, a guide, a study, an incident, a decision record, a vendor's document, or the owner's own decision. A rule without a source is an opinion, so a rule leaves proposed only with one (S24). gragas reads the sources from `sources.jsonl`, one row a source. The fields below are the schema's, and a row names some otherwise, such as `source_id` for `slug`. The index of [the format](README.md) says how to read a table.
 
 Schema: [sources.schema.json](../../internal/host/assets/format/schema/v3/sources.schema.json)
 

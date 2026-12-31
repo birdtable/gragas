@@ -87,6 +87,8 @@ func TestAPlacedFileWithNothingToNameItYetEndsNothing(t *testing.T) {
 					history := oldBase{History: p.History, broken: c.broken}
 					a.BaseRef = "old"
 					a.OpenHistory = func() (port.History, error) { return history, nil }
+				} else {
+					a.OpenHistory = func() (port.History, error) { return basedOn{History: p.History}, nil }
 				}
 			}}
 			if c.at {

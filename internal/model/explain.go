@@ -57,6 +57,9 @@ type ExplainedRule struct {
 	Rule RuleID `json:"rule"`
 	// Status is the status people typed. Display only.
 	Status Status `json:"status"`
+	// NoTool is why no tool can judge the rule, "" where it does not say.
+	// Display only.
+	NoTool string `json:"no_tool,omitempty"`
 	// Standing and Marks are the derived standing. Display only.
 	Standing Standing `json:"standing"`
 	Marks    []Mark   `json:"marks"`

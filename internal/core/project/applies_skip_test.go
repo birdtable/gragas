@@ -30,7 +30,7 @@ func TestARuleUnderASkipReadsLeftOut(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			s := project.ScopeFrom([]string{"part:go"}).Under("svc", []model.Skip{c.skip}, c.day)
+			s := project.ScopeFrom([]string{"part:go"}).Under("svc", nil, []model.Skip{c.skip}, c.day)
 			a := s.Applies(model.Rule{ID: "go.errors.1"})
 			if a.Verdict != c.whole || a.By.Reason != c.wholeSaidAs {
 				t.Errorf("verdict %v %q, want %v %q", a.Verdict, a.By.Reason, c.whole, c.wholeSaidAs)

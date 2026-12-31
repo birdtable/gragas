@@ -9,7 +9,7 @@ ruled-by: the maintainers
 
 # The common-git-dir row goes: the common git dir is read where it is used
 
-The common-git-dir row in `gate/shared.yaml` is removed, with its package and the platformgap layer that held it.
+The common-git-dir row in `gate/shared.json` is removed, with its package and the platformgap layer that held it.
 
 The row waited for go-gitrun's gitenv to give the common git dir, so that the swap from the gap package would be one import. Nothing waits on that any more. go-gitrun v0.3.0 reads the common git dir inside its own verbs, where it needs it. gragas's one other user, a docs test, reads it itself, in the environment gitenv gives: no `GIT_` name of the caller's, no system or global config, with git reading the folder alone and answering the path absolute.
 

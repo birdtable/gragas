@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/spf13/cobra"
+
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 )
@@ -20,9 +22,11 @@ import (
 // line the tree cannot parse names none here, and the run then ends on the
 // usage error. A relative path is from the working folder, since a person
 // typed it there. An address that may hold a login (coreapi.ShownArgs) is
-// answered as typed: made a path, it would be a clean one, and shown.
-func ConfigFile(ctx context.Context, args []string) string {
-	tree := (&session{}).newRoot(ctx)
+// answered as typed: made a path, it would be a clean one, and shown. flags
+// gives the tree the output flags, as Process.Flags does: without them a line
+// that has one cannot be parsed.
+func ConfigFile(ctx context.Context, args []string, flags func(tree *cobra.Command)) string {
+	tree := (&session{p: Process{Flags: flags}}).newRoot(ctx)
 	c, rest, err := tree.Find(args)
 	if err != nil || c == nil {
 		c, rest = tree, args

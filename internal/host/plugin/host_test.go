@@ -237,6 +237,8 @@ func TestOpenRefusesBeforeAnyCodeRuns(t *testing.T) {
 		{name: "another contract", module: good, replace: []string{`"contract": 4`, `"contract": 1`}, want: port.ErrContract},
 		{name: "an unknown key", module: good, replace: []string{`"warning": false`, `"warning": false, "later": true`}, want: port.ErrManifest},
 		{name: "a feature the engine lacks", module: good, replace: []string{`"needs": []`, `"needs": ["streams"]`}, want: port.ErrFeature},
+		// a gragas from before the two members refuses a plugin that holds them, at its needs
+		{name: "an engine without installed-link and version-ends-at", module: good, replace: []string{`"needs": []`, `"needs": ["installed-link", "version-ends-at"]`}, want: port.ErrFeature},
 		{name: "the engine's judgement refuses it", module: good, plant: func(r *rig) error { r.judge = errors.New("planted"); return nil }, want: port.ErrManifest},
 		{name: "not approved", module: good, plant: func(r *rig) error { r.trust.no = true; return nil }, want: port.ErrNotApproved, trusted: true},
 		{name: "the approvals cannot be read", module: good, plant: func(r *rig) error { r.trust.err = errors.New("planted"); return nil }, want: port.ErrNotApproved, trusted: true},

@@ -73,7 +73,7 @@ func TestAPinWithNoLockReadsNoRelease(t *testing.T) {
 		},
 		"switch": func(t *testing.T, w *porttest.World) error {
 			t.Helper()
-			_, r, err := coreapi.Switch(t.Context(), w.Ports(), model.ChangeAsk{Command: "gragas switch"}, coreapi.SwitchAsk{
+			_, r, err := coreapi.Switch(t.Context(), w.Ports(), model.ChangeAsk{Command: "gragas switch", Who: testWho}, coreapi.SwitchAsk{
 				Start: upRepo, PinFile: pinFile, Rulebook: "globex", Source: switchTarget, Version: "0.9.0",
 				Project: coreapi.ProjectAsk{Releases: releases(w)},
 			})

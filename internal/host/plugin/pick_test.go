@@ -119,8 +119,8 @@ func TestARefusedCompileIsNotThePluginsFault(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			t.Parallel()
 			_, err := compileWithin(ctx, row.rt, echo().bytes(), TimeLimit)
-			if err == nil || errors.Is(err, port.ErrModule) != row.theirOwn {
-				t.Errorf("compileWithin = %v; want port.ErrModule matched: %v", err, row.theirOwn)
+			if err == nil || errors.Is(err, port.ErrModule) != row.theirOwn || errors.Is(err, port.ErrNoCompiler) == row.theirOwn {
+				t.Errorf("compileWithin = %v; want port.ErrModule matched: %v, and port.ErrNoCompiler where not", err, row.theirOwn)
 			}
 		})
 	}

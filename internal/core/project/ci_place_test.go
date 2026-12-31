@@ -370,3 +370,23 @@ func TestAnActionHandedTheFileIsAnUnsafePlace(t *testing.T) {
 		})
 	}
 }
+
+// TestAQuotedGlobInAQuotedRunIsTheSameStep: YAML takes its own quotes off a
+// run: before the shell reads it, so a step written as a quoted string is the
+// line with the glob in either quote.
+func TestAQuotedGlobInAQuotedRunIsTheSameStep(t *testing.T) {
+	t.Parallel()
+	const command = `node_modules/.bin/stylelint "**/*.css"`
+	for _, run := range []string{
+		`'node_modules/.bin/stylelint "**/*.css"'`,
+		`"node_modules/.bin/stylelint \"**/*.css\""`,
+		`"node_modules/.bin/stylelint '**/*.css'"`,
+	} {
+		places, unread := ciWords(t).ReadCIPlaces([]byte(changed(t, safeFlow, tableLine, run)), project.CILine{
+			Text: command, Start: "node_modules/.bin/stylelint", Check: "gragas check", Folder: ".",
+		})
+		if unread != "" || len(places) != 1 || !places[0].Stands || !places[0].Held() {
+			t.Errorf("%s: %+v, not read: %q", run, places, unread)
+		}
+	}
+}

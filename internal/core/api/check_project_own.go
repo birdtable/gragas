@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -155,13 +154,33 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 	if own == "" && len(linters) > 0 {
 		own = linters[0].Path
 	}
-	entries, _, err := completedWith(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, projectBooked{book: c.read.book, pinned: c.l.Pin.Places, units: c.units},
+	entries, _, err := completedWith(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, projectBooked{book: c.read.book, pinned: c.l.Pin.Places, units: c.units, modules: c.modules},
 		plugin.Tool{Tool: tool, Targets: c.from.targets[tool]})
 	if err != nil {
 		return req, "", err
 	}
 	packages, err := buildPackages(c.read.book, tool, c.units, entries)
-	req.Packages = withoutLeftOut(packages, pinLeftOut(c.read.book, c.l.Folder, c.l.Pin.Skips, dateOf(c.ask.Today)))
+	if err != nil {
+		return req, "", err
+	}
+	// the built file has the globs as frameFor's tool counts them (frame.ask), so
+	// compare is handed the same; check names the rules of a glob that could not
+	// be written so (fromTheRoot)
+	f, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{say: c.say}).frameFor(tool)
+	if err != nil {
+		return req, "", err
+	}
+	if f.below != "" {
+		for i := range packages {
+			packages[i].Entries, _ = f.globs(packages[i], nil)
+		}
+	}
+	packages, levels, _ := levelled(c.read.book, c.l.Folder, c.l.Pin.Levels, dateOf(c.ask.Today), packages)
+	req.Packages = withoutLeftOut(asDecided(packages, levels), pinLeftOut(c.read.book, c.l.Folder, c.l.Pin.Take, c.l.Pin.Skips, dateOf(c.ask.Today)))
+	if err == nil {
+		m := c.from.manifests[tool]
+		_, err = c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{again: presetLine, say: c.say}).placeCheckers(ctx, m, c.in, entries, req.Packages)
+	}
 	return req, own, err
 }
 
@@ -256,33 +275,4 @@ func (a ProjectAsk) entriesOf(ctx context.Context, tested *model.Tested, tool st
 	}
 	got, err := call(ctx, req)
 	return got.Entries, err
-}
-
-// canonText is v as canonical JSON, so that equal values have one text, and ""
-// for a null or no value.
-func canonText(v canon.Value) string {
-	switch v.(type) {
-	case nil, canon.Null:
-		return ""
-	}
-	b, err := canon.Encode(v, canon.Canonical)
-	if err != nil {
-		return err.Error()
-	}
-	return string(b)
-}
-
-// inFolders says where a rule is missing. The project's own folder has an empty
-// name: alone it is not said.
-func inFolders(folders []string, show func(string) string) string {
-	if len(folders) == 0 || len(folders) == 1 && folders[0] == "" {
-		return ""
-	}
-	named := make([]string, len(folders))
-	for i, f := range folders {
-		if named[i] = f; f == "" {
-			named[i] = "the root"
-		}
-	}
-	return " in " + show(strings.Join(named, ", "))
 }

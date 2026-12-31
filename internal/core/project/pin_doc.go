@@ -44,6 +44,9 @@ func pinTree(p model.Pin) *ordered.Map {
 	if p.Places != nil {
 		entry.Set("places", orderedValue(p.Places), 0)
 	}
+	if len(p.Take) > 0 {
+		entry.Set("take", takeTree(p.Take), 0)
+	}
 	format := p.Format
 	if format == 0 {
 		format = PinFormat
@@ -52,6 +55,39 @@ func pinTree(p model.Pin) *ordered.Map {
 	out.Set("format", int64(format), 0)
 	out.Set("rulebooks", []any{entry}, 0)
 	out.Set("tags", texts(p.Tags), 0)
+	if len(p.Levels) > 0 {
+		out.Set(levelMember, levelTree(p.Levels), 0)
+	}
+	if len(p.NotOurRenderings) > 0 {
+		entries := make([]any, len(p.NotOurRenderings))
+		for i, e := range p.NotOurRenderings {
+			m := ordered.NewMap(0)
+			m.Set("folder", e.Folder, 0)
+			if e.Reason != "" {
+				m.Set("reason", e.Reason, 0)
+			}
+			entries[i] = m
+		}
+		out.Set(renderingsKey, entries, 0)
+	}
+	return out
+}
+
+// takeTree is the take member as the pin holds it, a member left empty left out.
+func takeTree(takes []model.Take) []any {
+	out := make([]any, len(takes))
+	for i, k := range takes {
+		m := ordered.NewMap(0)
+		if k.Rule != "" {
+			m.Set("rule", k.Rule, 0)
+		} else {
+			m.Set("subject", k.Subject, 0)
+		}
+		if len(k.In) > 0 {
+			m.Set("in", texts(k.In), 0)
+		}
+		out[i] = m
+	}
 	return out
 }
 

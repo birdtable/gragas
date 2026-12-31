@@ -38,7 +38,8 @@ func releaseShown(args []string, r result, dir string) string {
 // releasable is the base fixture as a rulebook a release is planned from, in
 // the form a release is made from (testdata/releasable): the proof grid the
 // fixture's facts hold, the one binding that blocks a key set apart, and no
-// rule map, whose parent import is a release this journey does not fetch.
+// rule map, whose import is a release this journey does not fetch. It extends
+// no rulebook: a release over a parent is overlayOf's.
 func releasable(t *testing.T) map[string]string {
 	t.Helper()
 	files := releasableBook(t)
@@ -69,7 +70,9 @@ const conflicting = `"entry":"wrapcheck","value":false`
 
 // releasableBook is the base fixture's book: its files a release is planned
 // from as they are, and testdata/releasable in the place of those it writes
-// otherwise. The release states no terms and no rule map.
+// otherwise. The release states no terms and no rule map. Its checker stands
+// built in the checkout's folder, as builtCheckers holds it, and no binding names
+// it: the fixture holds no proof a release would take for one.
 func releasableBook(t *testing.T) map[string]string {
 	t.Helper()
 	files := fixtureCopy(t, "base")
@@ -77,6 +80,12 @@ func releasableBook(t *testing.T) map[string]string {
 		return strings.HasPrefix(name, "rulemap/") || name == "terms.jsonl"
 	})
 	maps.Copy(files, folderFiles(t, filepath.Join(moduleRoot(), "internal", "journeys", "testdata", "releasable")))
+	const bound, named = "language/go/rules/errors.jsonl", `,"checker":"wrapcheck-plugin"`
+	if strings.Count(files[bound], named) != 1 {
+		t.Fatalf("%s no longer holds the binding that names a checker", bound)
+	}
+	files[bound] = strings.Replace(files[bound], named, "", 1)
+	files["checkers/wrapcheck-plugin/main.wasm"] = ownCode
 	return files
 }
 
@@ -84,11 +93,14 @@ func releasableBook(t *testing.T) map[string]string {
 // that folder.
 const ownBuilt = "wrapcheck-plugin/main.wasm"
 
+// ownCode is what a built checker of these journeys holds.
+const ownCode = "a checker's compiled output\n"
+
 // builtCheckers is a --checkers folder with the book's own checker built.
 func builtCheckers(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
-	put(t, dir, map[string]string{ownBuilt: "a checker's compiled output\n"})
+	put(t, dir, map[string]string{ownBuilt: ownCode})
 	return dir
 }
 
@@ -111,6 +123,7 @@ func withOwnerCheckers(files map[string]string) map[string]string {
 		`{"name":"sample","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"a_test.go"}` + "\n" + files["checkers.jsonl"]
 	files["checkers/go-analyzers/a_test.go"] = "package analyzers\n"
 	files["checkers/sample/a_test.go"] = "package sample\n"
+	files["checkers/sample/main.wasm"] = ownCode
 	return files
 }
 
@@ -129,7 +142,7 @@ func TestAReleaseOfAnOpenConflictIsRefusedAndWritesNothing(t *testing.T) {
 	put(t, book, files)
 	committedBook(t, book)
 	checkers := filepath.Join(dir, "checkers")
-	put(t, checkers, map[string]string{ownBuilt: "a checker's compiled output\n"})
+	put(t, checkers, map[string]string{ownBuilt: ownCode})
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}

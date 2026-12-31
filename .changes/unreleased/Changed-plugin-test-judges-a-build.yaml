@@ -1,0 +1,3 @@
+kind: Changed
+body: "`gragas plugin test` holds the answer of a `build` case to what a project's build holds it to. A case whose answer a project would refuse fails C9, with the refusal's words."
+time: 2026-12-30T19:50:00Z

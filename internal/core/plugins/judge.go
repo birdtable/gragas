@@ -50,11 +50,12 @@ func (e *ManifestError) Error() string {
 
 // Judge refuses what the manifest schema cannot hold, with a *ManifestError,
 // and answers nil for a manifest it has nothing against. It is pure: it reads
-// no file and asks no port, so the opener and the approval screen ask it
-// before anything of the bundle is read further, and both get one answer
-// (port.ManifestJudge is its type).
+// no file and asks no port, so the opener asks it before anything of the
+// bundle is read further (port.ManifestJudge is its type). The approval
+// screen asks JudgeName alone.
 //
-// It refuses, the first it meets in the manifest's own order:
+// It refuses gragas's own name as the tool before anything else (JudgeName),
+// then, the first it meets in the manifest's own order:
 //
 //   - a grant whose id an earlier grant has: a screen that shows the first
 //     and a run that takes the last is the hole;
@@ -91,6 +92,9 @@ func (e *ManifestError) Error() string {
 // .git on every system. A grant that holds none of the three forms, or more
 // than one, is a value no schema read, and is refused where it stands.
 func Judge(m plugin.Tool) error {
+	if err := JudgeName(m); err != nil {
+		return err
+	}
 	first := map[string]int{}
 	tool := false
 	for i, p := range m.Programs {
@@ -275,6 +279,9 @@ func manifestPaths(m plugin.Tool) []atPath {
 	for i, p := range m.InstalledAt {
 		out = append(out, atPath{fmt.Sprintf("/installed_at/%d", i), p})
 	}
+	if m.InstalledLink != nil {
+		out = append(out, atPath{"/installed_link", *m.InstalledLink})
+	}
 	return out
 }
 
@@ -360,7 +367,7 @@ var cacheVarName = regexp.MustCompile(`^([A-Z][A-Z0-9_]*)?CACHE[A-Z0-9_]*$`)
 
 // judgeFeatures holds each feature and what needs it to each other.
 func judgeFeatures(m plugin.Tool) error {
-	for _, judge := range []func(plugin.Tool) error{judgeNoProgram, judgeCacheFeature, judgeBaselineFeature} {
+	for _, judge := range []func(plugin.Tool) error{judgeNoProgram, judgeGoModule, judgeCacheFeature, judgeBaselineFeature, judgeAtRepository} {
 		if err := judge(m); err != nil {
 			return err
 		}

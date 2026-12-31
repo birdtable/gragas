@@ -34,7 +34,7 @@ import (
 // line from one root end in the same files and the journey holds every end to
 // a golden; it is never a terminal. Those are its differences from cmd/gragas.
 
-const runUsage = `usage: gragas-crash run [-stop n] [-at unix] [-plant intent-late] [-tag name]... [-releases folder] [-copy version] [-git-fails words]
+const runUsage = `usage: gragas-crash run [-stop n] [-at unix] [-plant intent-late] [-tag name]... [-releases folder] [-copy version] [-git-fails words] [-no-record]
                         -- <gragas arguments>
 
   run the gragas command line in this folder as cmd/gragas runs it, with the
@@ -45,7 +45,9 @@ const runUsage = `usage: gragas-crash run [-stop n] [-at unix] [-plant intent-la
   "stopped n planted"
   once its first file is written, and waits to be killed; each -tag names a
   tag of the one commit the run's history holds; -releases is the folder every
-  rulebook source is read from, <version>/ and <version>.tag for each release`
+  rulebook source is read from, <version>/ and <version>.tag for each release;
+  -no-record says the command keeps no history line, so a history file it
+  writes is a file as any other`
 
 // fixedAt is the clock of a run when -at is not given: a moment in 2026.
 const fixedAt = 1794132000
@@ -77,6 +79,7 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 	var tags []string
 	fl.Func("tag", "a tag of the one commit", func(s string) error { tags = append(tags, s); return nil })
 	releases := fl.String("releases", "", "the folder every rulebook source is read from")
+	noRecord := fl.Bool("no-record", false, "the command keeps no history line: a history file it writes is a file as any other")
 	copyOf := fl.String("copy", stamped, "the version the stand-in explorer is built for; none for no built explorer")
 	gitSays := fl.String("git-fails", "", "what a git that cannot answer for the history says")
 	if err := fl.Parse(args); err != nil || fl.NArg() == 0 || (*plant != "" && *plant != "intent-late") {
@@ -85,8 +88,8 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 	}
 	line := fl.Args()
 	clk := fixedClock{at: time.Unix(*when, 0).UTC()}
-	b := &bounds{stop: *at, out: errs, record: recordPath, open: true, intentLate: *plant == "intent-late"}
-	cfg, problem := config.Load(getenv, root.ConfigFile(ctx, line), hosttrust.ReadOwned)
+	b := &bounds{stop: *at, out: errs, record: recordPath, open: true, noRecord: *noRecord, intentLate: *plant == "intent-late"}
+	cfg, problem := config.Load(getenv, root.ConfigFile(ctx, line, term.AddFlags), hosttrust.ReadOwned)
 	// Never a terminal, as the journey starts it: the look the environment and
 	// the flags say, as cmd/gragas draws a pipe.
 	l := cfg.Look(false, 0, root.Flags(line))
@@ -122,6 +125,7 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 		Remote:      remote,
 		Medium:      medium,
 		Draw:        out.Execute,
+		Flags:       out.AddFlags,
 	})
 	for i, s := range b.stages {
 		errs.line("point %d %s", i, s)

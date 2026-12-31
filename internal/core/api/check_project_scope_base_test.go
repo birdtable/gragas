@@ -125,6 +125,8 @@ func TestAScopeThatGotNarrowerSinceTheMergeBaseIsAFinding(t *testing.T) {
 		"a tag added": {scopeCase{was: map[string]string{scopePinFile: scopePin(goOnly, "")}}, nil, ""},
 		"no pin at the base": {scopeCase{was: map[string]string{scopePinFile: ""},
 			now: map[string]string{scopePinFile: scopePin(goOnly, "")}}, nil, ""},
+		"the pin, a package left as it was": {scopeCase{was: map[string]string{scopeManifest: narrow},
+			now: map[string]string{scopeManifest: narrow, scopePinFile: scopePin(goOnly, "")}}, []string{scopePinFile}, ""},
 		"a manifest narrowed": {scopeCase{was: map[string]string{scopeManifest: wide}, now: map[string]string{scopeManifest: narrow}},
 			[]string{"pkg"}, ""},
 		"a manifest added to a folder that was there": {scopeCase{now: map[string]string{scopeManifest: narrow}}, []string{"pkg"}, ""},
@@ -287,6 +289,172 @@ func TestATagAddedThatLiftsMustRulesIsALine(t *testing.T) {
 			}
 			if f := lost(got); len(f) != c.lost {
 				t.Errorf("findings of the scope = %+v, want %d", f, c.lost)
+			}
+		})
+	}
+}
+
+// takePin is scopePin of both parts whose entry holds take, "" for none.
+func takePin(take, skip string) string {
+	pin := scopePin(`"part:go","part:ts"`, skip)
+	if take != "" {
+		pin = strings.Replace(pin, `"source":"book"`, `"source":"book","take":[`+take+`]`, 1)
+	}
+	return pin
+}
+
+// TestATakeThatDropsAMustRuleIsAFinding: a must rule that the merge base took
+// and the pin no longer takes is a finding, unless a line of skip answers, and
+// a line of take removed or narrowed later is one again.
+// Risk: a project shortens its take and must rules go quiet.
+func TestATakeThatDropsAMustRuleIsAFinding(t *testing.T) {
+	t.Parallel()
+	const all, goOnly = `{"rule":"go.errors.1"},{"rule":"ts.style.1"}`, `{"rule":"go.errors.1"}`
+	const skip = `{"rule":"ts.style.1","reason":"Not ours."}`
+	for name, c := range map[string]struct {
+		was, now, skip string
+		dropped        bool
+	}{
+		"dropped":                    {"", goOnly, "", true},
+		"dropped, answered":          {"", goOnly, skip, false},
+		"a line removed":             {all, goOnly, "", true},
+		"a line narrowed":            {all, goOnly + `,{"rule":"ts.style.1","in":["pkg"]}`, "", true},
+		"the same take":              {goOnly, goOnly, "", false},
+		"taken more than it was":     {goOnly, all, "", false},
+		"the take taken out, so all": {goOnly, "", "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := scopeCase{
+				was: map[string]string{scopePinFile: takePin(c.was, "")},
+				now: map[string]string{scopePinFile: takePin(c.now, c.skip)},
+			}.checked(t)
+			dropped := slices.ContainsFunc(got.Findings, func(f model.GateFinding) bool {
+				return strings.Contains(f.Msg, "no longer takes") && strings.Contains(f.Msg, "ts.style.1")
+			})
+			if dropped != c.dropped {
+				t.Errorf("findings = %+v, want the dropped rule: %v", got.Findings, c.dropped)
+			}
+			if c.skip != "" && !slices.ContainsFunc(got.Exempt, func(m string) bool { return strings.HasPrefix(m, "skip of ts.style.1") }) {
+				t.Errorf("exempt = %q, want the line listed", got.Exempt)
+			}
+		})
+	}
+}
+
+// TestALineThatNamesNothingIsAFinding: a line of take or skip that names a
+// subject or rule the release lacks is a finding.
+// Risk: a mistyped subject takes or leaves out nothing and nobody is told.
+func TestALineThatNamesNothingIsAFinding(t *testing.T) {
+	t.Parallel()
+	pin := takePin(`{"rule":"go.errors.1"},{"rule":"ts.style.1"},{"subject":"nothing"}`, `{"subject":"nowhere","reason":"None."}`)
+	got := scopeCase{was: map[string]string{scopePinFile: pin}, now: map[string]string{scopePinFile: pin}}.checked(t)
+	for _, entity := range []string{"take of subject nothing", "skip of subject nowhere"} {
+		if !slices.ContainsFunc(got.Findings, func(f model.GateFinding) bool { return f.Entity == entity && f.Kind == model.GateOrphanedWaiver }) {
+			t.Errorf("no finding for %s: %+v", entity, got.Findings)
+		}
+	}
+}
+
+// TestATagAndATakeThatDropTheSameRuleSayIt: a must rule whose tag and whose
+// line of take go in one change is the lost tag's finding, which the tag's line
+// of skip answers.
+// Risk: each comparison leaves the rule to the other and it goes quiet.
+func TestATagAndATakeThatDropTheSameRuleSayIt(t *testing.T) {
+	t.Parallel()
+	const all, goOnly = `{"rule":"go.errors.1"},{"rule":"ts.style.1"}`, `{"rule":"go.errors.1"}`
+	const line, inPkg = `{"tag":"part:ts","reason":"None left."}`, `{"tag":"part:ts","in":["pkg"],"reason":"None left."}`
+	narrow, wide := jsonLine("format: 1\nparts: [go]\n"), jsonLine("format: 1\nparts: [go, ts]\n")
+	without := func(take, skip string) string {
+		return strings.Replace(takePin(take, skip), `,"part:ts"`, "", 1)
+	}
+	for name, c := range map[string]struct {
+		scopeCase
+		in []string
+	}{
+		"both from all": {scopeCase{now: map[string]string{scopePinFile: without(goOnly, "")}}, []string{scopePinFile}},
+		"both from a take": {scopeCase{was: map[string]string{scopePinFile: takePin(all, "")},
+			now: map[string]string{scopePinFile: without(goOnly, "")}}, []string{scopePinFile}},
+		"both, with the tag's line": {scopeCase{now: map[string]string{scopePinFile: without(goOnly, line)}}, nil},
+		"a package's part and the take": {scopeCase{was: map[string]string{scopeManifest: wide},
+			now: map[string]string{scopeManifest: narrow, scopePinFile: takePin(goOnly, "")}}, []string{"pkg"}},
+		"a package's, with the tag's line": {scopeCase{was: map[string]string{scopeManifest: wide},
+			now: map[string]string{scopeManifest: narrow, scopePinFile: takePin(goOnly, inPkg)}}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := c.checked(t)
+			var in []string
+			for _, f := range lost(got) {
+				in = append(in, f.Entity)
+			}
+			if !slices.Equal(in, c.in) {
+				t.Errorf("findings of %q, want %q: %+v", in, c.in, got.Findings)
+			}
+		})
+	}
+}
+
+// TestARuleNotTakenIsNotAskedFor: check asks no config for a rule the pin does
+// not take, and asks for one taken in a folder in that folder alone.
+// Risk: a project with a take is red for each rule it left in the rulebook.
+func TestARuleNotTakenIsNotAskedFor(t *testing.T) {
+	t.Parallel()
+	const bare = "version: '3'\ntasks: {}\n"
+	const goOnly, inPkg = `{"rule":"go.errors.1"}`, `{"rule":"go.errors.1"},{"rule":"ts.style.1","in":["pkg"]}`
+	manifest := jsonLine("format: 1\nparts: [go, ts]\n")
+	for name, c := range map[string]struct {
+		take  string
+		files map[string]string
+		asked []string // the files whose findings name ts.style.1
+	}{
+		"taken":     {"", map[string]string{"Taskfile.yml": bare}, []string{"Taskfile.yml"}},
+		"not taken": {goOnly, map[string]string{"Taskfile.yml": bare}, nil},
+		"taken in pkg only": {inPkg, map[string]string{"Taskfile.yml": bare, "pkg/Taskfile.yml": bare, scopeManifest: manifest},
+			[]string{"pkg/Taskfile.yml"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := maps.Clone(c.files)
+			files[scopePinFile] = takePin(c.take, "")
+			got := scopeCase{was: files, now: files}.checked(t)
+			var asked []string
+			for _, f := range got.Findings {
+				if strings.Contains(f.Msg, "ts.style.1") {
+					asked = append(asked, f.File)
+				}
+			}
+			slices.Sort(asked)
+			if asked = slices.Compact(asked); !slices.Equal(asked, c.asked) {
+				t.Errorf("asked in %q, want %q: %+v", asked, c.asked, got.Findings)
+			}
+		})
+	}
+}
+
+// TestARuleNotTakenIsInNoCountOfTheHolds: the record of holds, and the list,
+// count a rule the pin does not take neither as held nor as open.
+// Risk: status says a rule is open beside the same rule counted as not taken.
+func TestARuleNotTakenIsInNoCountOfTheHolds(t *testing.T) {
+	t.Parallel()
+	bare := map[string]string{"Taskfile.yml": "version: '3'\ntasks: {}\n"}
+	for name, c := range map[string]struct {
+		take string
+		open bool
+	}{"taken": {"", true}, "not taken": {`{"rule":"go.errors.1"}`, false}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := maps.Clone(bare)
+			files[scopePinFile] = takePin(c.take, "")
+			got := scopeCase{was: files, now: files}.checked(t)
+			if got.Holds == nil {
+				t.Fatalf("no record of holds: %q", messages(got))
+			}
+			if open := slices.ContainsFunc(got.Holds.Open, func(o model.OpenRuleRecord) bool { return o.Rule == "ts.style.1" }); open != c.open {
+				t.Errorf("open = %+v, want ts.style.1 there: %v", got.Holds.Open, c.open)
+			}
+			if listed := slices.ContainsFunc(got.Listed, func(r model.ListedRule) bool { return r.Rule == "ts.style.1" }); listed != c.open {
+				t.Errorf("listed = %+v, want ts.style.1 there: %v", got.Listed, c.open)
 			}
 		})
 	}

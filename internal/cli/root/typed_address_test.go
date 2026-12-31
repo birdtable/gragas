@@ -92,7 +92,7 @@ func runsWith(c *cobra.Command, login string, args, more []string) [][]string {
 // arguments.
 func changing() map[string][]string {
 	return map[string][]string{
-		"waive": {"go.style.1"}, "baseline": {"old"}, "withdraw": {"1.0.0"}, "upgrade": nil, "preset": nil, "release": nil, "release review": {"no-loops"},
+		"waive": {"go.style.1"}, "baseline": {"old"}, "withdraw": {"1.0.0"}, "upgrade": nil, "switch": {"globex", "2.0.0"}, "preset": nil, "release": nil, "release review": {"no-loops"},
 		"rule new": nil, "rule edit": {"go.style.1"}, "rule promote": {"go.style.1"}, "rule demote": {"go.style.1"}, "rule retire": {"go.style.1"},
 		"plugin add": {"bundle"}, "plugin upgrade": {"bundle", "demo"}, "plugin record": {"bundle"},
 		"tags add": {"language:go"}, "tags remove": {"language:go"},
@@ -104,6 +104,7 @@ func changing() map[string][]string {
 func needed() map[string][]string {
 	return map[string][]string{
 		"release review":  {"--reviewer", "me"},
+		"switch":          {"--from", "https://example.test/globex.git", "--content-hash", "t2:" + strings.Repeat("0", 64)},
 		"rule new":        {"--concern", "go.style", "--statement", "Name returns.", "--strength", "should"},
 		"rule demote":     {"--reason", "It is not ready."},
 		"rule retire":     {"--reason", "It is not ready."},

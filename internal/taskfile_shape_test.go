@@ -50,8 +50,9 @@ func shapeExceptions() map[string]map[string]string {
 		// secrets-scan needs none: the pass is the pinned hatch secrets.
 		// hooks and armed spell the folder out: a template is a place a command line could
 		// steer which program arms the clone.
-		"hooks": {".tools/bin/hatch": "the arming tasks hold no template and take no variable"},
-		"armed": {".tools/bin/hatch": "the arming tasks hold no template and take no variable"},
+		"hooks":    {".tools/bin/hatch": "the arming tasks hold no template and take no variable"},
+		"armed":    {".tools/bin/hatch": "the arming tasks hold no template and take no variable"},
+		"fuzz-one": {"bash": "gate/fuzz-one.sh checks a dispatch's two inputs and fuzzes that one target, on a hosted runner alone"},
 		// The night's release rows set a hosted runner up (tini, the browsers' libraries, a short temp folder) before the tier runs, which the
 		// old workflow did in steps: gate/ci-release.sh does it, run by the target alone, never by a member of a tier.
 		"ci-release-tests":            {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},

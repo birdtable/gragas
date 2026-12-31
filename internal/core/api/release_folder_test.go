@@ -71,7 +71,10 @@ func ownerWorldOf(t *testing.T, analyzer string, change map[string]string) (*por
 	// and the built check of the fixture by --checkers
 	rows := map[string]string{"checkers.jsonl": `{"name":"go-analyzers","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"wrap_test.go"}` + "\n",
 		"checkers/go-analyzers/wrap_test.go": "package wrap\n",
-		"checkers/house-eslint/no-x.test.js": "test\n"}
+		"checkers/house-eslint/no-x.test.js": "test\n",
+		// the checkout's dist, which the files given below are held to
+		"checkers/house-eslint/index.js":      "export default {}\n",
+		"checkers/house-eslint/rules/no-x.js": "export const x = 1\n"}
 	maps.Copy(rows, change)
 	// each built check of the fixture has its row, in a changed table too
 	for _, row := range []string{
@@ -159,6 +162,7 @@ func TestAReleaseIsWrittenAtItsVersionAndSumsToThePlannedFingerprint(t *testing.
 		format.RulebookFile:                   "",
 		coreapi.FolderChangelog:               "",
 		coreapi.FolderHealth:                  "",
+		coreapi.FolderHealthResolved:          "",
 		coreapi.FolderProof:                   "",
 		release.PackageFile:                   "",
 		release.AttributesFile:                release.Attributes,

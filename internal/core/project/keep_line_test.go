@@ -45,7 +45,7 @@ func TestAWeakerLineIsAskedAboutUntilASkipCoversIt(t *testing.T) {
 		t.Errorf("after its last day: open %v", got)
 	}
 	// a folder kept to a day keeps it: the skip names the other one alone
-	open, err := inTwo.Kept([]model.Skip{{Rule: "a", In: []string{"web"}, Until: "2027-01-01"}}, "", "", "", today)
+	open, err := inTwo.Kept([]model.Skip{{Rule: "a", In: []string{"web"}, Until: "2027-01-01"}}, "", "r", "", today)
 	if err != nil || len(open) != 1 || !slices.Equal(open[0].In, []string{"api"}) {
 		t.Errorf("kept beside a dated folder: %+v, %v", open, err)
 	}
@@ -53,8 +53,11 @@ func TestAWeakerLineIsAskedAboutUntilASkipCoversIt(t *testing.T) {
 	if err != nil || len(root) != 1 || root[0].In != nil {
 		t.Errorf("a line at the root: %+v, %v", root, err)
 	}
-	// for good: no day or owner, a reason or none, and no date asks again
-	for _, reason := range []string{"", "two report files"} {
+	// for good: no day or owner, a reason, and no date asks again
+	if _, err := whole.Kept(nil, "", "", "", today); err == nil {
+		t.Error("kept for good with no reason")
+	}
+	for _, reason := range []string{"two report files"} {
 		good, err := whole.Kept(nil, "", reason, "nobody", today)
 		if err != nil || len(good) != 2 || good[0].Until != "" || good[0].Owner != "" || good[0].Reason != reason {
 			t.Errorf("for good with %q: %+v, %v", reason, good, err)

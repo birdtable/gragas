@@ -123,6 +123,7 @@
       "anchors": [
         "keeping-a-project-current",
         "move-to-a-newer-release",
+        "move-to-another-rulebook",
         "write-the-placed-files-again",
         "change-the-projects-tags",
         "record-an-exception",
@@ -133,8 +134,8 @@
       "omitted": [],
       "path": "handbook/keeping-a-project-current.md",
       "rules": [],
-      "source_hash": "sha256:b7412a0998dc481b5770a5ec09d4f56c8336fe38043a4813b1b707431d9df951",
-      "written_hash": "sha256:b7412a0998dc481b5770a5ec09d4f56c8336fe38043a4813b1b707431d9df951"
+      "source_hash": "sha256:fdd2cec57eeaeb708e5144f523dd374a3ed7b855d2dcbc7b5c1e0bdc02ecf92a",
+      "written_hash": "sha256:fdd2cec57eeaeb708e5144f523dd374a3ed7b855d2dcbc7b5c1e0bdc02ecf92a"
     },
     {
       "anchors": [
@@ -145,8 +146,8 @@
       "omitted": [],
       "path": "handbook/lines-init-prints.md",
       "rules": [],
-      "source_hash": "sha256:7da83585a8c72855421f4daca24fa985a054ca03230498d970f5cb7758ead004",
-      "written_hash": "sha256:7da83585a8c72855421f4daca24fa985a054ca03230498d970f5cb7758ead004"
+      "source_hash": "sha256:993e7021d9e79b2e106e3e4d5b53cfd52aee1c89643a8cb9a531731ae3e396ad",
+      "written_hash": "sha256:993e7021d9e79b2e106e3e4d5b53cfd52aee1c89643a8cb9a531731ae3e396ad"
     },
     {
       "anchors": [
@@ -217,6 +218,7 @@
         "the-commands",
         "what-you-see",
         "what-can-stop-you",
+        "what-a-built-checker-is-held-to",
         "a-checker-that-needs-a-review",
         "opening-the-explorer"
       ],
@@ -225,8 +227,8 @@
       "omitted": [],
       "path": "handbook/releasing-a-rulebook.md",
       "rules": [],
-      "source_hash": "sha256:d34d44dbb28b7c71a0ee1dd88aff90c518a96edb93ff8a01ad3c0ee4be5a262f",
-      "written_hash": "sha256:d34d44dbb28b7c71a0ee1dd88aff90c518a96edb93ff8a01ad3c0ee4be5a262f"
+      "source_hash": "sha256:c7cb60c7021e4470f8c7dbbad662346e56140f6bace01c6652668189ae8f819d",
+      "written_hash": "sha256:c7cb60c7021e4470f8c7dbbad662346e56140f6bace01c6652668189ae8f819d"
     },
     {
       "anchors": [

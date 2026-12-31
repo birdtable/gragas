@@ -1,0 +1,8 @@
+$ gragas rule new --concern rust.errors --statement Wrap errors. --strength must
+--- exit 5
+--- stdout
+gragas  v0.0.0-crash (ccccccc) go<version>
+
+  refused    the part "rust" has no rule file yet, and its tag does not say one layer
+    the rulebook's layers are core; run, with one of them: gragas rule new --concern rust.errors --statement 'Wrap errors.' --strength must --layer '<layer>'
+--- stderr

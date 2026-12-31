@@ -226,8 +226,8 @@ func TestRekeyedSkipsKeepEveryOtherByte(t *testing.T) {
 	in := upgradeIn()
 	in.Skips = []model.Skip{upgradeSkip("go.dead.3"), upgradeSkip("go.wrap.1"), upgradeSkip("go.tight.5")}
 	const was = `{"skip": [ {"rule":"go.dead.3","reason":"r"},
-  { "rule" : "go.wrap.1", "in":["internal/legacy"]},
-{"rule":"go.tight.5"} ], "format":1}` + "\n"
+  { "rule" : "go.wrap.1", "in":["internal/legacy"],"reason":"r"},
+{"rule":"go.tight.5","reason":"r"} ], "format":1}` + "\n"
 	got, err := project.RekeySkips([]byte(was), project.SkipMoves(in))
 	if err != nil {
 		t.Fatal(err)
@@ -244,8 +244,8 @@ func TestARekeyOfAChangedPinIsRefused(t *testing.T) {
 	t.Parallel()
 	moves := []project.SkipMove{{At: 1, Skip: model.Skip{Rule: "go.wrap.1"}, To: "go.errors.7"}}
 	for name, was := range map[string]string{
-		"another rule": `{"skip":[{"rule":"go.wrap.1"},{"rule":"go.tight.5"}]}`,
-		"no such line": `{"skip":[{"rule":"go.wrap.1"}]}`,
+		"another rule": `{"skip":[{"rule":"go.wrap.1","reason":"r"},{"rule":"go.tight.5","reason":"r"}]}`,
+		"no such line": `{"skip":[{"rule":"go.wrap.1","reason":"r"}]}`,
 		"no skip":      `{"format":1}`,
 	} {
 		out, err := project.RekeySkips([]byte(was), moves)

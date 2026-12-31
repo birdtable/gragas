@@ -4,9 +4,9 @@ status: current
 as-of: 2026-11-09
 ---
 
-# Terms: terms.yaml
+# Terms: terms.jsonl
 
-A term is a word the rulebook defines once, so a statement can use it and mean one thing. Another language's definition is not a field here: translations are [designed only](designed.md). The index of [the format](README.md) says how to read a table.
+A term is a word the rulebook defines once, so a statement can use it and mean one thing. Another language's definition is not a field here: translations are [designed only](designed.md). gragas reads the terms from `terms.jsonl`, one row a term. The fields below are the schema's, and a row names some otherwise, such as `term_id` for `slug`. The index of [the format](README.md) says how to read a table.
 
 Schema: [terms.schema.json](../../internal/host/assets/format/schema/v3/terms.schema.json)
 
@@ -21,7 +21,7 @@ Schema: [terms.schema.json](../../internal/host/assets/format/schema/v3/terms.sc
 
 ## How a statement uses a term
 
-A statement uses a term by writing its slug in braces, `{slug}`. A slug that terms.yaml does not define is a finding (the undefined-term check). A term's literal written bare is the one name a rulebook may use, so the names check takes literals and `{slug}` references out of the text before it looks. The names check reads every line of every file the load reads, comments included, and each file's path, not the rule text alone. A finding says the file and line, and never the name it found.
+A statement uses a term by writing its slug in braces, `{slug}`. A slug that `terms.jsonl` does not define is a finding (the undefined-term check). A term's literal written bare is the one name a rulebook may use, so the names check takes literals and `{slug}` references out of the text before it looks. The names check reads every line of every file the load reads, comments included, and each file's path, not the rule text alone. A finding says the file and line, and never the name it found.
 
 ## Example
 

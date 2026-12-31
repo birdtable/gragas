@@ -155,6 +155,12 @@
           "usage": "The same code made right, for a rule with no pair"
         },
         {
+          "name": "no-tool",
+          "type": "string",
+          "default": "",
+          "usage": "Why no tool can judge the rule, at --rung 6 alone"
+        },
+        {
           "name": "option",
           "type": "stringArray",
           "default": "[]",
@@ -959,7 +965,7 @@
           "name": "confirm",
           "type": "string",
           "default": "",
-          "usage": "The name of what is removed, again, as it cannot be taken back"
+          "usage": "The name the plan shows, typed again, to say yes to it"
         },
         {
           "name": "content-hash",
@@ -1013,7 +1019,7 @@
           "name": "layer",
           "type": "string",
           "default": "core",
-          "usage": "The slug of the first layer"
+          "usage": "The slug of the layer a new part lies in"
         },
         {
           "name": "licence",
@@ -2270,6 +2276,12 @@
           "usage": "The concern, as part.concern"
         },
         {
+          "name": "layer",
+          "type": "string",
+          "default": "",
+          "usage": "The slug of the layer a new part lies in"
+        },
+        {
           "name": "source",
           "type": "stringArray",
           "default": "[]",
@@ -2579,6 +2591,71 @@
         }
       ],
       "json_kind": "status"
+    },
+    {
+      "path": "gragas switch",
+      "state": "built",
+      "positionals": "\u003crulebook\u003e \u003cversion\u003e",
+      "context": "project",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "confirm",
+          "type": "string",
+          "default": "",
+          "usage": "The name the plan shows, typed again, to say yes to it"
+        },
+        {
+          "name": "content-hash",
+          "type": "string",
+          "default": "",
+          "usage": "The hash the release's tree must have, t2:\u003c64 hex digits\u003e; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none"
+        },
+        {
+          "name": "from",
+          "type": "string",
+          "default": "",
+          "usage": "Where a release is fetched from: the one a project pins, or the one whose plugins are approved"
+        },
+        {
+          "name": "publisher",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A publisher whose checks the project takes, as the plan names it (repeat for more)"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
     },
     {
       "path": "gragas tags",
@@ -2943,7 +3020,7 @@
           "name": "confirm",
           "type": "string",
           "default": "",
-          "usage": "The name of what is removed, again, as it cannot be taken back"
+          "usage": "The name the plan shows, typed again, to say yes to it"
         },
         {
           "name": "reason",

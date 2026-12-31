@@ -254,8 +254,9 @@ type RuleTag struct {
 type RuleScope struct {
 	// Parts are part slugs.
 	Parts []string `json:"parts,omitempty"`
-	// Paths are slash-separated globs from the repository's root, matched
-	// case-sensitively against a tracked path.
+	// Paths are slash-separated globs from the project's folder, but one with
+	// .github from the repository's root, matched case-sensitively against a
+	// tracked path.
 	Paths []string `json:"paths,omitempty"`
 	// Kinds are kind slugs of the structure.
 	Kinds []string `json:"kinds,omitempty"`
@@ -266,8 +267,9 @@ type RuleScope struct {
 
 // Exemption is a scope exception by path or kind.
 type Exemption struct {
-	// Paths are slash-separated globs from the repository's root, matched
-	// case-sensitively against a tracked path. Decides.
+	// Paths are slash-separated globs from the project's folder, but one with
+	// .github from the repository's root, matched case-sensitively against a
+	// tracked path. Decides.
 	Paths []string `json:"paths,omitempty"`
 	// Kinds are kind slugs of the structure. Decides.
 	Kinds []string `json:"kinds,omitempty"`
@@ -344,6 +346,9 @@ type Binding struct {
 	// Misses is what of the rule the entry does not check, prose a reader
 	// weighs the binding by; refused at severity off. Decides: any miss is half.
 	Misses string `json:"misses,omitempty"`
+	// NoTool is why no tool can judge the rule, on a binding at the review
+	// rung alone, and on no rule a tool's check holds.
+	NoTool string `json:"no_tool,omitempty"`
 	// Fills says which of the entry's values a project's places fill, kept as
 	// written. Decides.
 	Fills any `json:"fills,omitempty"`

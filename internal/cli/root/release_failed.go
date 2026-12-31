@@ -17,5 +17,10 @@ func (s *session) releaseFailed(err error) int {
 	if errors.Is(err, coreapi.ErrFolderBusy) {
 		return s.end(s.apart(ending{word: model.Busy, what: err.Error(), next: "let it finish, then run this again", prose: true}))
 	}
-	return s.end(s.apart(s.notProved(err)))
+	ended := s.notProved(err)
+	if _, ok := errors.AsType[*coreapi.ParentError](err); ok {
+		// a release that could not be read: no journal holds what is missing
+		ended.next = coreapi.NextOf(err, "gragas status")
+	}
+	return s.end(s.apart(ended))
 }

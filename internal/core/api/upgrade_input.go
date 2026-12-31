@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"github.com/birdtable/gragas/internal/port"
 	"maps"
 	"path"
 	"slices"
@@ -133,4 +134,14 @@ func (r upgradeRead) owesRecord(from pinnedRelease) bool {
 		return !slices.Contains(record.Tools, tool) && places.recordable(tool) ||
 			!slices.Contains(record.CommentTools, tool) && commented(r.ask.Readers.Rows, tool)
 	})
+}
+
+// pinBytes is the pin's file, nil where it cannot be read: such a pin is
+// written anew, and the plan's digest guards what was there.
+func pinBytes(tree port.Tree, root model.Root, path string) []byte {
+	data, err := tree.Read(root, path)
+	if err != nil {
+		return nil
+	}
+	return data
 }

@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  gragas check says in one line for each tool which folders hold a config it did not read, and what to do: add `.gragas/manifest.json` in the folder. It names up to twenty folders and counts the rest. Where the packages of a config in a folder of the project are not installed, it says to install them in that folder.
+time: 2026-12-30T21:30:00Z

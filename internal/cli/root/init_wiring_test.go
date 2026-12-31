@@ -42,7 +42,8 @@ func wiringOfTheGolden(t *testing.T) model.ProjectWiring {
 	}
 	// a form that names no tool opens no plugin, so it asks the tree alone; the
 	// first line of a new hook is in the shipped words
-	own, err := coreapi.ProjectWiringOf(t.Context(), port.Ports{Tree: unsaidIgnore{}}, coreapi.ProjectWiringAsk{Ignore: ".gragas/state.json", Line: line, Words: shippedReaders(t).Words})
+	own, err := coreapi.ProjectWiringOf(t.Context(), port.Ports{Tree: unsaidIgnore{}}, coreapi.ProjectWiringAsk{Ignore: ".gragas/state.json", Line: line, Words: shippedReaders(t).Words,
+		Env: (&session{p: Process{}}).envLine, OpenHistory: func() (port.History, error) { return mergesInto{ref: "origin/main"}, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}

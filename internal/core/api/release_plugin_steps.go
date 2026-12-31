@@ -172,7 +172,8 @@ func guideSteps(p port.Ports, ask ReleaseAsk, dir string, s, last model.Structur
 }
 
 // shippedSteps is what differs of the plugins, their inputs, the checker code
-// and the guides draft ships from those of prev, none for a first release.
+// and the guides draft ships from those of prev, and of the parent it is released
+// over, none for a first release.
 func shippedSteps(ctx context.Context, p port.Ports, ask ReleaseAsk, dir string, draft model.Bundle, prev *model.Bundle) ([]release.PluginStep, error) {
 	if prev == nil {
 		return nil, nil
@@ -185,7 +186,8 @@ func shippedSteps(ctx context.Context, p port.Ports, ask ReleaseAsk, dir string,
 	if err != nil {
 		return nil, err
 	}
-	return slices.Concat(plugins, release.CodeSteps(prev.Code, draft.Code), guides), nil
+	parent := release.ParentSteps(prev.Book.Identity, draft.Book.Identity)
+	return slices.Concat(parent, plugins, release.CodeSteps(prev.Code, draft.Code), guides), nil
 }
 
 // sameRelease is whether draft, with the steps of what it ships, differs from

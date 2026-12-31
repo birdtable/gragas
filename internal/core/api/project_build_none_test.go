@@ -80,7 +80,7 @@ func TestAToolWithNothingOnPlacesNoFile(t *testing.T) {
 		skips, why string
 	}{
 		"no entry":            {ofServices, "", "none of the release's rules for it applies here"},
-		"every rule left out": {asItIs, `{"rule": "go.errors.1"}`, "the pin leaves out every rule of it that is given an entry here"},
+		"every rule left out": {asItIs, `{"rule": "go.errors.1","reason":"r"}`, "the pin leaves out every rule of it that is given an entry here"},
 		"every entry off":     {switchedOff, "", "every entry of it is off"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -104,6 +104,41 @@ func TestAToolWithNothingOnPlacesNoFile(t *testing.T) {
 			}
 			if strings.Contains(said, "builds no") || strings.Contains(said, "take the lines") {
 				t.Errorf("check says: %s", said)
+			}
+		})
+	}
+}
+
+// TestARuleAtReportKeepsTheSecondFile: a tool whose rules are all at report has
+// something on, so its second file is placed with no file to load beside it.
+// Planted failure: it is dropped, "places none here".
+func TestARuleAtReportKeepsTheSecondFile(t *testing.T) {
+	t.Parallel()
+	const shown = ".gragas/presets/standin/shown.json"
+	for name, c := range map[string]struct {
+		files map[string]string
+		want  string // what is said of the file, "" for nothing
+	}{
+		"as placed": {map[string]string{shown: "{}\n"}, ""},
+		"gone":      {nil, "is gone"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := nothingBuilt(t, asItIs, "")
+			p.levels = `{"for":"all","is":"report"}`
+			p.bare, p.gone, p.shownHeld, p.files = true, true, "{}\n", c.files
+			got, _, err := p.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var said []string
+			for _, f := range got.Findings {
+				if strings.HasSuffix(f.File, "shown.json") {
+					said = append(said, f.Msg)
+				}
+			}
+			if all := strings.Join(said, "\n"); (c.want == "") != (all == "") || !strings.Contains(all, c.want) {
+				t.Errorf("of %s check says %q, want %q: %s", shown, all, c.want, everythingSaid(got))
 			}
 		})
 	}
@@ -205,7 +240,7 @@ func TestCheckAsksNoRunLineForAToolWithNothingOn(t *testing.T) {
 	for name, c := range map[string]struct {
 		skips string
 		asked bool
-	}{"on": {"", true}, "left out": {`{"rule": "go.errors.1"}`, false}} {
+	}{"on": {"", true}, "left out": {`{"rule": "go.errors.1","reason":"r"}`, false}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			p := nothingBuilt(t, asItIs, c.skips)
@@ -240,7 +275,7 @@ func TestCheckAsksNoCIStepForAToolWithNothingOn(t *testing.T) {
 	}{
 		"every entry off": {switchedOff, ""},
 		// the rule applies in the package a alone, a service
-		"left out by folder": {ofServices, `{"rule": "go.errors.1", "in": ["a"]}`},
+		"left out by folder": {ofServices, `{"rule": "go.errors.1", "in": ["a"],"reason":"r"}`},
 	} {
 		for kind, line := range map[string]string{"a plain line": "{tool} ./...", "a table line": tabledLine} {
 			t.Run(name+", "+kind, func(t *testing.T) {
@@ -330,7 +365,7 @@ func plannedWithNothingOn(t *testing.T, approved bool) string {
 		files["presets/"+tabledTool+"/"+tabledTool+".conf"], files["checkers.jsonl"] = placedText, ""
 	}}
 	u.files = map[string]string{pinFile: strings.Replace(strings.Replace(upPin("1.0.0"), "part:base", "part:std", 1),
-		`"tags"`, `"skip": [{"rule": "std.errors.1"}, {"rule": "std.errors.4"}], "tags"`, 1)}
+		`"tags"`, `"skip": [{"rule": "std.errors.1","reason":"r"}, {"rule": "std.errors.4","reason":"r"}], "tags"`, 1)}
 	u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 		s := servedBy(w, rootOf(t, w), tabledTool, "1.0.0", tabledTool)
 		own := "project.json"

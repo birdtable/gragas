@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  A plugin now says that its tool needs a Go module, with `go_module: true` in the manifest's `wiring` and `go-module` in `needs`, and gragas no longer guesses it from a `go install` line and a source target. A tool whose plugin does not say so gets its hook line and `check` asks for its CI step in a project with no `go.mod` too. `gragas plugin approve` and `gragas plugin upgrade` show what the plugin says.
+time: 2026-12-30T19:50:00Z

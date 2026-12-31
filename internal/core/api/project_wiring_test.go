@@ -56,6 +56,7 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 	}
 	want := []model.WiringLine{
 		{Kind: model.WiringInstall, Tool: "eslint", Text: "line<npm install --save-dev eslint>", Where: "a shell, run once, to get eslint"},
+		{Kind: model.WiringEnv, Text: noBaseRefText, Where: "the shell that runs check"},
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<git -c core.quotePath=false diff --cached --name-only --relative --diff-filter=ACMR> | line<gragas query rules-for-files --files-from - --hook>", Where: rulesSays, Optional: true},
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<gragas check>", Where: "the pre-commit hook"},
 		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: "line<gragas check>", Where: "the pre-push hook"},
@@ -128,7 +129,7 @@ func TestAnAdapterWithNoWiringGetsNoLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Without) != 0 || len(unscripted(t, got.Lines)) != 7 {
+	if len(got.Without) != 0 || len(unscripted(t, got.Lines)) != 8 {
 		t.Errorf("value = %+v", got)
 	}
 }
@@ -150,14 +151,14 @@ func TestAShellThatGivesNoLineForTheInstallStepGetsItInWords(t *testing.T) {
 	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 		Root: root, Tools: []string{"eslint"}, Ignore: ".gragas/state.json", Line: onlyGragas,
 	}))
-	if err != nil || len(unscripted(t, got.Lines)) != 7 {
+	if err != nil || len(unscripted(t, got.Lines)) != 8 {
 		t.Fatalf("got %+v, err %v; want the whole wiring", got, err)
 	}
 	want := `run the program "npm" "install" "--save-dev" "eslint" (the program, then its words), by hand`
 	if l := got.Lines[0]; l.Kind != model.WiringInstall || l.Text != want {
 		t.Errorf("install line = %+v; want its words %s", l, want)
 	}
-	if l := unscripted(t, got.Lines)[3]; l.Text != "line<gragas check --ci>" {
+	if l := unscripted(t, got.Lines)[4]; l.Text != "line<gragas check --ci>" {
 		t.Errorf("a gragas line = %+v; want the maker's", l)
 	}
 }
@@ -306,8 +307,8 @@ func TestAnInstallStepWithAnAddressIsSaidWithoutIt(t *testing.T) {
 		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 			Root: root, Tools: []string{"tool-a", "eslint"}, Ignore: ".gragas/state.json", Line: refusing,
 		}))
-		if err != nil || len(unscripted(t, got.Lines)) != 9 {
-			t.Fatalf("%s: %+v, %v, want the nine lines of two tools", address, got.Lines, err)
+		if err != nil || len(unscripted(t, got.Lines)) != 10 {
+			t.Fatalf("%s: %+v, %v, want the ten lines of two tools", address, got.Lines, err)
 		}
 		if l := got.Lines[1]; l.Kind != model.WiringInstall || !strings.HasPrefix(l.Text, "install tool-a by hand") || !strings.HasSuffix(l.Text, "so it is not shown") || strings.Contains(l.Text, "host.example") {
 			t.Errorf("%s: %+v, want the step in words without the address", address, l)

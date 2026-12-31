@@ -27,6 +27,9 @@ const (
 	HoleRule = "rule"
 	// HoleFile is the placed file's path, in setting.argv.
 	HoleFile = "file"
+	// HoleShown is the path of the built file of the role shown, in
+	// wiring.run_line_shown.
+	HoleShown = "shown"
 	// HoleName and HoleVersions are a required package's name and version
 	// range, in wiring.install_plugin.
 	HoleName     = "name"

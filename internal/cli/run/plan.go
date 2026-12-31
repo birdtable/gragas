@@ -118,11 +118,14 @@ type Plan struct {
 	Here model.Root
 	// Line is argv as one line to paste, or an error where no line carries it.
 	Line func(argv []string) (string, error)
-	// Name is the thing a step that cannot be taken back removes, which is
+	// Name is the thing a step that is hard to take back is about, which is
 	// asked for besides the yes (cli.commands.3): typed at a terminal, or given
 	// by --confirm, whose words are Confirmed. What says what it is, as
 	// "release". "" for a plan a history entry reverses, which asks once.
 	Name, What, Confirmed string
+	// Hard is why the name is asked for, a clause in small letters; "" says
+	// the step cannot be taken back.
+	Hard string
 	// Mask hides the listed names in a text that is drawn; nil hides nothing.
 	// What is applied, digested or compared is never masked.
 	Mask func(string) string
@@ -172,6 +175,7 @@ func Run(ctx context.Context, h Host, p Plan) int {
 		return applying(ctx, h, p)
 	}
 	out, ok := p.Change.Preview(ctx)
+	out, ok = askedRoots(ctx, h, p, out, ok)
 	if !ok {
 		return endOutcome(h, p, out)
 	}
@@ -262,7 +266,8 @@ func typed(ctx context.Context, h Host, p Plan, shown model.Plan) (int, bool) {
 	if p.Name == "" {
 		return 0, true
 	}
-	answer, err := h.Ask(ctx, "This cannot be taken back. Type the "+p.What+" to go on: ")
+	why := p.hard()
+	answer, err := h.Ask(ctx, strings.ToUpper(why[:1])+why[1:]+". Type the "+p.What+" to go on: ")
 	if err != nil && !errors.Is(err, io.EOF) {
 		return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error(), Steps: model.StepsOf(err)}), false
 	}
@@ -283,16 +288,24 @@ func unconfirmed(ctx context.Context, h Host, p Plan) int {
 		return endOutcome(h, p, out)
 	}
 	name := p.What + " " + p.masked(p.Name)
-	what := "this cannot be taken back, and --confirm did not name the " + name + ": nothing was changed"
+	what := p.hard() + ", and --confirm did not name the " + name + ": nothing was changed"
 	if p.Confirmed != "" {
-		what = "this cannot be taken back, and --confirm named " + p.masked(p.Confirmed) + ", not the " + name + ": nothing was changed"
+		what = p.hard() + ", and --confirm named " + p.masked(p.Confirmed) + ", not the " + name + ": nothing was changed"
 	}
 	h.SetChanges(p.wouldWrite(out.Plan))
 	blocks, _ := p.planBlocks(out.Plan)
 	return h.End(p.declined(what), blocks...)
 }
 
-// confirm hands the change the name given for what it removes.
+// hard is why p asks for a name, as a clause.
+func (p Plan) hard() string {
+	if p.Hard != "" {
+		return p.Hard
+	}
+	return "this cannot be taken back"
+}
+
+// confirm hands the change the name given for what it is about.
 func confirm(p Plan, name string) {
 	if c, ok := p.Change.(confirmer); ok && p.Name != "" {
 		c.Confirm(name)

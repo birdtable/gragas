@@ -17,7 +17,6 @@ import (
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/contract"
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
@@ -61,6 +60,12 @@ type holdsFrom struct {
 	suppressed []model.SuppressedRule
 	// counted says own holds every own line (model.ProjectCheck.OwnCounted)
 	counted bool
+	// proven are the bindings the release records a pass for, nil where its
+	// proofs could not be read.
+	proven model.Grid
+	// noPlugin says of a tool that neither the release nor this machine has a
+	// plugin for it.
+	noPlugin func(string) bool
 }
 
 // whyNoRecord is why holdsRecord has no record of from.
@@ -84,15 +89,16 @@ func holdsRecord(l project.Loaded, from holdsFrom) *model.HoldsRecord {
 	if err != nil {
 		return nil
 	}
-	skips := project.SkipsByRuleID(l.Pin.Skips, from.book.Rules)
-	sum := project.SumHolds(from.book.Rules, func(r model.Rule) bool {
+	skips := project.LineSkips(l.Pin.Take, l.Pin.Skips, from.book.Rules)
+	applies := func(r model.Rule) bool {
 		if leftOutForGood(skips, r.ID) {
 			return false
 		}
 		return slices.ContainsFunc(from.units, func(u unit) bool {
 			return u.scope.Applies(r).Verdict == project.InScope
 		})
-	}, notHeldIn(from))
+	}
+	sum := project.SumHolds(from.book.Rules, applies, notHeldIn(from))
 	out := &model.HoldsRecord{
 		Format: model.FormatVersion, Rulebook: l.Pin.Rulebook, Version: l.Pin.Version,
 		Held: sum.Held, Half: sum.Half, Reader: sum.Reader,
@@ -100,6 +106,8 @@ func holdsRecord(l project.Loaded, from holdsFrom) *model.HoldsRecord {
 		LeftOut: leftForGood(skips, from),
 		Places:  places, Unjudged: from.others,
 		Suppressed: from.suppressed,
+		Required:   requiredHolds(from, applies),
+		ReaderBy:   &model.ReaderSplit{NoTool: sum.NoTool, NoCheckYet: sum.Reader - sum.NoTool},
 	}
 	if from.counted {
 		n := 0
@@ -174,7 +182,7 @@ func recordedHeld(from holdsFrom, rule string) string {
 // group of a set as the place's id, a dot and the group's name.
 func filledPlaces(book model.Book, pinned map[string]any, mask func(string) string) ([]model.FilledPlace, error) {
 	_, groups := examples(book.Vocabulary.Places)
-	places, err := link.Named(pinned, book.Vocabulary.Places, groups)
+	places, err := namedPlaces(pinned, book.Vocabulary.Places, groups)
 	if err != nil {
 		return nil, fmt.Errorf("the pin's places: %w", err)
 	}

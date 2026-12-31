@@ -9,7 +9,7 @@ ruled-by: the maintainers
 
 # The common-git-dir row waits on go-gitrun's gitenv, not go-proc's
 
-The common-git-dir row in `gate/shared.yaml` is `later`. It stays so while the platform library that holds gitenv does not give the common git dir. With it, the swap from the gap package that held the read is one import.
+The common-git-dir row in `gate/shared.json` is `later`. It stays so while the platform library that holds gitenv does not give the common git dir. With it, the swap from the gap package that held the read is one import.
 
 The shared libraries moved gitenv from go-proc to go-gitrun, and gragas pins go-gitrun v0.3.0. The wait it names was "go-proc's gitenv gives the common git dir", and no longer can be met, because go-proc no longer holds gitenv. It becomes "go-gitrun's gitenv gives the common git dir".
 

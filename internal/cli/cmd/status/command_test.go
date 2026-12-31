@@ -47,6 +47,16 @@ func TestStatusDrawsHowFarTheRulesAreHeld(t *testing.T) {
 	counts := func(open ...model.StatusOpen) *model.StatusHolds {
 		return &model.StatusHolds{Counts: &model.HoldsCounts{Held: 5, Half: 4, Reader: 3, Open: open}}
 	}
+	required := func(r model.RequiredHolds) *model.StatusHolds {
+		h := counts()
+		h.Counts.Required = &r
+		return h
+	}
+	uncounted := model.Note{Text: "The last check did not count how many required rules can fail the project. Run gragas check."}
+	four := model.List{Items: []string{"held by a tool: 5", "held in part: 4", "a reader judges: 3, not split: run gragas check", "open: 0"}}
+	causes := func(rows ...[]string) model.Table {
+		return model.Table{Columns: []model.Column{{Title: "a required rule can't fail it for", Priority: 9}, {Title: "rules", Priority: 7}}, Rows: rows}
+	}
 	for name, c := range map[string]struct {
 		groups []model.StatusGroup
 		holds  *model.StatusHolds
@@ -56,16 +66,32 @@ func TestStatusDrawsHowFarTheRulesAreHeld(t *testing.T) {
 			applying,
 			counts(model.StatusOpen{Rule: "go.errors.1", Why: "no tool is bound"}, model.StatusOpen{Rule: "go.errors.2", Why: "its tool did not run"}),
 			[]model.Block{
-				model.List{Items: []string{"held by a tool: 5", "held in part: 4", "a reader judges: 3", "open: 2"}},
+				model.List{Items: []string{"held by a tool: 5", "held in part: 4", "a reader judges: 3, not split: run gragas check", "open: 2"}},
 				model.Table{
 					Columns: []model.Column{{Title: "open rule", Priority: 9}, {Title: "why", Priority: 7}},
 					Rows:    [][]string{{"go.errors.1", "no tool is bound"}, {"go.errors.2", "its tool did not run"}},
 				},
+				uncounted,
 			},
 		},
-		"counts, none open": {applying, counts(), []model.Block{
-			model.List{Items: []string{"held by a tool: 5", "held in part: 4", "a reader judges: 3", "open: 0"}},
-		}},
+		"counts, none open": {applying, counts(), []model.Block{four, uncounted}},
+		"the required rules, one of each cause": {
+			applying, required(model.RequiredHolds{CanFail: 2, NoCheck: 3, OnlyWarns: 4, NoPlugin: 5, NotProven: 6, Reader: 7, NotHeld: 8, Waived: 9, NotCompared: 10}),
+			[]model.Block{
+				four,
+				model.List{Items: []string{"required rules: 54, of which 2 can fail the project, 34 can't, 8 are not held now and 10 were not compared"}},
+				causes([]string{"no check", "3"}, []string{"only warns", "4"}, []string{"no plugin", "5"}, []string{"not proven", "6"}, []string{"judged by a reader", "7"},
+					[]string{"waived", "9"}),
+			},
+		},
+		"the required rules, none of three causes": {
+			applying, required(model.RequiredHolds{CanFail: 1, Reader: 1}),
+			[]model.Block{
+				four,
+				model.List{Items: []string{"required rules: 2, of which 1 can fail the project and 1 can't"}},
+				causes([]string{"no check", "0"}, []string{"only warns", "0"}, []string{"no plugin", "0"}, []string{"not proven", "0"}, []string{"judged by a reader", "1"}),
+			},
+		},
 		"no counts": {applying, &model.StatusHolds{Reason: "not compared: it cannot be read"}, []model.Block{
 			model.Note{Text: "How many rules hold is not compared: it cannot be read. Run gragas check."},
 		}},

@@ -34,7 +34,7 @@
       {"tool": "tool-b", "target": "container", "key": "entry", "value": ["a", "b"], "severity": "error", "rung": 3, "run_point": "land"},
       {"tool": "tool-b", "target": "workflow", "key": "entry", "value": {"a": 1}, "severity": "warning", "rung": 4, "run_point": "review"},
       {"tool": "tool-b", "target": "iac", "key": "entry", "severity": "info", "rung": 5, "run_point": "release"},
-      {"tool": "reviewer", "target": "api-spec", "key": "Does the error say where it came from?", "value": "when the function returns an error", "severity": "error", "rung": 6, "run_point": "deploy"},
+      {"tool": "reviewer", "target": "api-spec", "key": "Does the error say where it came from?", "value": "when the function returns an error", "severity": "error", "rung": 6, "run_point": "deploy", "no_tool": "Whether a message helps is a judgement."},
       {"tool": "tool-b", "target": "prose", "key": "entry", "severity": "warning", "rung": 0, "run_point": "edit"},
       {"tool": "tool-b", "target": "commit", "key": "entry", "severity": "info", "rung": 1, "run_point": "commit"},
       {"tool": "tool-b", "target": "telemetry-registry", "key": "entry", "severity": "error", "rung": 2, "run_point": "push"},

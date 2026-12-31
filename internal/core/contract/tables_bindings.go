@@ -46,6 +46,14 @@ func misses() ddl.Column {
 	return c
 }
 
+// noTool is why no tool can judge a binding's rule, which the review alone may
+// say.
+func noTool() ddl.Column {
+	c := optional("no_tool", "why no tool can judge the rule, on a review binding, and empty where a tool may come to check it")
+	c.Check = "no_tool IS NULL OR no_tool <> ''"
+	return c
+}
+
 func bindings() ddl.Table {
 	n := required("n", "the binding's position in the rule's list, from 1")
 	n.Type, n.Check = ddl.Integer, "n >= 1"
@@ -72,6 +80,7 @@ func bindings() ddl.Table {
 			severity,
 			reason,
 			misses(),
+			noTool(),
 			{Name: "fills", Type: ddl.JSON, Nullable: true, Comment: "the options a project's places fill, as JSON: the place's id by the option's path"},
 			{Name: "shown_by", Type: ddl.JSON, Nullable: true, Comment: "what shows that a project has what a waiting binding is about, as JSON: a list of path patterns and dependency names"},
 			rung,

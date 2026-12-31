@@ -215,9 +215,9 @@ func planGiven(u upProject, version string) upProject {
 func TestAPlanOfAnEditComparesWithTheCommittedPin(t *testing.T) {
 	t.Parallel()
 	const (
-		web  = `{"rule": "std.errors.2", "in": ["apps/web"]}`
-		all  = `{"rule": "std.errors.2"}`
-		four = `{"rule": "std.errors.4", "in": ["docs"]}`
+		web  = `{"rule": "std.errors.2", "in": ["apps/web"],"reason":"r"}`
+		all  = `{"rule": "std.errors.2","reason":"r"}`
+		four = `{"rule": "std.errors.4", "in": ["docs"],"reason":"r"}`
 	)
 	bare := stdPin("1.0.0", "")
 	for _, c := range []struct {
@@ -226,7 +226,7 @@ func TestAPlanOfAnEditComparesWithTheCommittedPin(t *testing.T) {
 	}{
 		{"put in", bare, stdPin("1.0.0", all), map[string]string{"Loosen (1)": "std.errors.2 (should, active): now left out; skip for the whole project put in for good"}},
 		{"taken away", stdPin("1.0.0", web), bare, map[string]string{"Tighten (1)": "std.errors.2 (should, active): skip in apps/web taken away"}},
-		{"beside one that stands", stdPin("1.0.0", web+","+four), stdPin("1.0.0", `{"rule": "std.errors.2", "in": ["apps/web", "docs"]},`+four), map[string]string{
+		{"beside one that stands", stdPin("1.0.0", web+","+four), stdPin("1.0.0", `{"rule": "std.errors.2", "in": ["apps/web", "docs"],"reason":"r"},`+four), map[string]string{
 			"Loosen (1)":                "std.errors.2 (should, active): skip in docs put in for good",
 			"Your decisions it touches": "skip of std.errors.2 in apps/web, for good: the rule is loosened"}},
 		{"a part given up", bare, strings.Replace(bare, "part:std", "part:other", 1), map[string]string{"Add (0)": "", "Drop (5)": "std.errors.1 (must, active): not taken\nstd.errors.2 (should, active): not taken\nstd.errors.3 (should, active): not taken\nstd.errors.4 (must, active): not taken\nstd.errors.6 (should, active): not taken"}},
@@ -299,7 +299,7 @@ func TestAPlanThatCannotCompareIsNotReady(t *testing.T) {
 // customer's name. Planted: the headings made with no mask.
 func TestAPlanHidesAListedName(t *testing.T) {
 	t.Parallel()
-	u := underList(planned120(t, stdPin("1.0.0", ""), stdPin("1.0.0", `{"rule": "std.errors.2", "in": ["apps/web"]}`)), hashOf("web"))
+	u := underList(planned120(t, stdPin("1.0.0", ""), stdPin("1.0.0", `{"rule": "std.errors.2", "in": ["apps/web"],"reason":"r"}`)), hashOf("web"))
 	_, out := shownPlan(t, upWorld(t, u), u, "")
 	for _, s := range out.Plan.Sections {
 		if s.Title != "Loosen (1)" {
@@ -343,7 +343,7 @@ func TestAPlanTitlesANestedProjectsRules(t *testing.T) {
 func TestAPlanNamesTheOwnLineOfARuleItMoves(t *testing.T) {
 	t.Parallel()
 	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: mergesOwn()}
-	pin := strings.TrimSuffix(upPin("1.0.0"), "\n}\n") + ",\n  \"skip\": [{\"rule\": \"base.errors.9\", \"in\": [\"docs\"]}]\n}\n"
+	pin := strings.TrimSuffix(upPin("1.0.0"), "\n}\n") + ",\n  \"skip\": [{\"rule\": \"base.errors.9\", \"in\": [\"docs\"],\"reason\":\"r\"}]\n}\n"
 	u.files = map[string]string{upLock: presetHolds(t, u, ""), pinFile: pin, ownAt: ownThree}
 	w, root, _, change := presetIn(t, u)
 	comparingBound(w, root)
@@ -363,5 +363,38 @@ func TestAPlanNamesTheOwnLineOfARuleItMoves(t *testing.T) {
 	built, _ := ch.Preview(t.Context())
 	if len(built.Plan.Files) == 0 || !slices.EqualFunc(out.Plan.Files, built.Plan.Files, func(a, b model.Target) bool { return a.Path == b.Path && string(a.Data) == string(b.Data) }) {
 		t.Errorf("the plan would write %+v, and preset %+v", out.Plan.Files, built.Plan.Files)
+	}
+}
+
+// TestAPlanSaysWhatALineOfTakeOrOfASubjectChanges: a rule a new take leaves
+// out, or a line of a subject skips, is in the plan, with the line of take.
+// Risk: a change drops rules by take or by subject and the plan shows none.
+func TestAPlanSaysWhatALineOfTakeOrOfASubjectChanges(t *testing.T) {
+	t.Parallel()
+	bare := stdPin("1.0.0", "")
+	subject := func(_ string, _ map[string]any, byID map[string]map[string]any) {
+		byID["std.errors.2"]["tags"] = []any{map[string]any{"tag": "subject.errors", "dimension": "subject"}}
+	}
+	for _, c := range []struct {
+		name, now string
+		want      map[string]string
+	}{
+		{"a take put in", strings.Replace(bare, `"source"`, `"take": [{"rule": "std.errors.1"}], "source"`, 1),
+			map[string]string{"The pin": "take: rule std.errors.1 put in",
+				"Drop (4)": "std.errors.2 (should, active): not taken\nstd.errors.3 (should, active): not taken\nstd.errors.4 (must, active): not taken\nstd.errors.6 (should, active): not taken"}},
+		{"a subject skipped", stdPin("1.0.0", `{"subject": "errors","reason":"r"}`),
+			map[string]string{"Loosen (1)": "std.errors.2 (should, active): now left out; skip for the whole project put in for good"}},
+	} {
+		if !strings.Contains(c.now, "errors") {
+			t.Fatalf("%s: the pin was not written: %s", c.name, c.now)
+		}
+		u := planned120(t, bare, c.now, subject)
+		_, out := shownPlan(t, upWorld(t, u), u, "")
+		got, _ := under(out.Plan)
+		for title, lines := range c.want {
+			if strings.Join(got[title], "\n") != lines {
+				t.Errorf("%s: %s says\n%s\nwant\n%s\nof %q", c.name, title, strings.Join(got[title], "\n"), lines, got)
+			}
+		}
 	}
 }

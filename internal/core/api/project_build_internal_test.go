@@ -48,7 +48,10 @@ func TestNothingOfABuildsAnswerIsDroppedInSilence(t *testing.T) {
 	if len(to.files) != 1 || to.files[0].Name != "built.json" {
 		t.Errorf("the plan places %+v, want the built file alone", to.files)
 	}
-	for _, want := range []string{"shown.json", "needed", "tool.yml", "go.b.1"} {
+	if len(to.shown) != 1 || to.shown[0].Name != "shown.json" {
+		t.Errorf("the plan places beside %+v, want the second file", to.shown)
+	}
+	for _, want := range []string{"needed", "tool.yml", "go.b.1"} {
 		if !slices.ContainsFunc(to.notes, func(n string) bool { return strings.Contains(n, want) }) {
 			t.Errorf("no note names %s: %q", want, to.notes)
 		}

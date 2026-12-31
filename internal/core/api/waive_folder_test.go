@@ -50,7 +50,7 @@ func TestAWaiveBelowTheRootIsTakenByTheNextCheck(t *testing.T) {
 // nothing.
 func TestAWaiveOfAPathUnderALineWithNoEndWritesItsLine(t *testing.T) {
 	t.Parallel()
-	const whole, atPin = `{"rule":"std.errors.2"}`, `{"rule":"std.errors.2","in":[".gragas/pin.json"]}`
+	const whole, atPin = `{"rule":"std.errors.2","reason":"r"}`, `{"rule":"std.errors.2","in":[".gragas/pin.json"],"reason":"r"}`
 	for name, c := range map[string]struct {
 		standing, path string
 		written        bool

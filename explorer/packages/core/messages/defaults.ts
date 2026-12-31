@@ -205,6 +205,7 @@ export const defaultMessages = {
   "health.reason.no-review-by": "no live rule has a review-by date",
   "health.reason.no-activation":
     "no rule went from proposed to active in the history",
+  "health.reason.parent-history": "the parent's release holds no history",
 
   "absent.none-in-part": "no live rules or no entries in this part",
 

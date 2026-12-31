@@ -27,8 +27,9 @@ type Toward struct {
 // Derivation is everything the bump, the changelog and the rule maps are
 // derived from, beside the bundle they are derived for.
 type Derivation struct {
-	// Plugins are how the plugins the release ships differ from the last
-	// release's. The largest step of them and of the rules is the bump.
+	// Plugins are how what the release ships beside its rules, and the parent
+	// it is over, differ from the last release's. The largest step of them and
+	// of the rules is the bump.
 	Plugins []PluginStep
 	// Previous is the bundle of the last release. Its version is what the
 	// bump is counted from.

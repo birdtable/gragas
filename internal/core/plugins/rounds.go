@@ -156,19 +156,28 @@ type apart interface {
 // Entries reads the entries of a config: the rounds with for "config", then
 // one entries call with everything gathered. in is the first plan's request:
 // its For, Round and Have are the engine's to write, whatever in holds there.
-func Entries(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest) (plugin.EntriesResponse, error) {
+// placed are the files gragas placed for the tool, each as the request's config
+// names a file; only a plugin that needs placed-held is sent them.
+func Entries(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest, placed ...string) (plugin.EntriesResponse, error) {
 	var ran []plugin.Result
-	return entriesKeeping(ctx, p, r, in, &ran)
+	return entriesKeeping(ctx, p, r, in, &ran, placed)
 }
 
 // entriesKeeping is Entries, and writes to have the results the entries call was handed.
-func entriesKeeping(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest, have *[]plugin.Result) (plugin.EntriesResponse, error) {
+func entriesKeeping(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest, have *[]plugin.Result, placed []string) (plugin.EntriesResponse, error) {
 	in.For = plugin.ForConfig
+	if len(placed) == 0 || !slices.Contains(p.Manifest().Needs, plugin.FeaturePlacedHeld) {
+		placed = nil
+	}
 	call := func(ctx context.Context, q plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+		q.Placed = placed
 		*have = q.Have
 		got, err := p.Entries(ctx, q)
 		if err == nil {
 			err = exceptAsNeeded(p.Manifest(), got)
+		}
+		if err == nil {
+			err = heldAsAsked(placed, got.Held)
 		}
 		if err == nil && slices.ContainsFunc(q.Have, func(r plugin.Result) bool { return r.LeftOut != nil }) {
 			notWhole(got)
@@ -181,10 +190,10 @@ func entriesKeeping(ctx context.Context, p port.Plugin, r Runner, in plugin.Plan
 // EntriesRun is Entries and every step the read ran, in order, each with its
 // round, step and kind as the read placed it, a run that failed among them:
 // what a compare hands the plugin of its own prints.
-func EntriesRun(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest) (plugin.EntriesResponse, []plugin.Result, error) {
+func EntriesRun(ctx context.Context, p port.Plugin, r Runner, in plugin.PlanRequest, placed ...string) (plugin.EntriesResponse, []plugin.Result, error) {
 	// what the entries call is handed is every step's result, in order
 	var ran []plugin.Result
-	got, err := entriesKeeping(ctx, p, r, in, &ran)
+	got, err := entriesKeeping(ctx, p, r, in, &ran, placed)
 	if err != nil {
 		return plugin.EntriesResponse{}, nil, err
 	}
@@ -199,6 +208,21 @@ func notWhole(got plugin.EntriesResponse) {
 	for i := range got.Entries {
 		got.Entries[i].Except = append(got.Entries[i].Except, plugin.Except{Partial: &partial, At: &at})
 	}
+}
+
+// heldAsAsked holds the held member of an entries answer to the request: it is
+// an answer to placed alone, and names paths of placed alone. A path named
+// twice is refused where the answer is read.
+func heldAsAsked(placed, held []string) error {
+	if held != nil && placed == nil {
+		return &plugin.AnswerError{Path: "/ok/held", Why: "held answers placed, and the request held no placed"}
+	}
+	for i, h := range held {
+		if !slices.Contains(placed, h) {
+			return &plugin.AnswerError{Path: "/ok/held/" + strconv.Itoa(i), Why: "held names only paths of placed, each as it was sent"}
+		}
+	}
+	return nil
 }
 
 // exceptAsNeeded holds the except member of an entries answer to the

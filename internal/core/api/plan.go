@@ -216,9 +216,9 @@ func (pl *planner) add(ctx context.Context, dir string, was, now planSide, own [
 
 // stand is how each rule of s stands to its pin, in the true words.
 func (pl *planner) stand(s planSide) map[model.RuleID]model.RuleStanding {
-	skips := project.SkipsByRuleID(s.l.Pin.Skips, s.book.Rules)
+	skips := project.LineSkips(s.l.Pin.Take, s.l.Pin.Skips, s.book.Rules)
 	from := holdsFrom{date: pl.date, mask: asIs}
-	return project.Standings(s.book.Rules, s.l.Pin.Parts(),
+	return project.Standings(s.book.Rules, s.l.Pin.Parts(), s.l.Pin.Take,
 		func(id model.RuleID) bool { return leftOutForGood(skips, id) },
 		func(id model.RuleID) []model.RuleDifference { return differencesOn(id, skips, from) })
 }

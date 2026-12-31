@@ -44,8 +44,7 @@
             "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
             "maxLength": 64
           },
-          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: built-results, a compare request holds what the plugin's own plan printed for the project's files of one folder, in results, and for the built files, in built_results, each folder that holds a config is a request of its own, and a plugin that does not need it is sent neither and gets every folder's files in one; cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; compare-unseen, a compare answer may hold unseen, which the engine refuses from a plugin that does not need it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; quoted-glob, a glob in double quotes in run_line, run_line_all or baseline.command, each held with the other (an engine from before this one refuses such a line by its form, with ErrManifest and not ErrFeature, since it judges the form first); waive-rule, {rule} in waive.comment, each held with the other; installed-at, the member installed_at, each held with the other; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone; judges, wiring.judges; a manifest that holds wiring.judges needs it, and one that needs it holds wiring.judges, or the opener refuses it; members-add, members_add, each held with the other; no-program, the plugin starts no program: programs is empty, each held with the other, and the manifest holds resolve_from and an npm locate, or the opener refuses it (an engine from before this one refuses the empty programs by its form, with ErrManifest and not ErrFeature, since it judges the form first)"
-        },
+          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: built-results, a compare request holds what the plugin's own plan printed for the project's files of one folder, in results, and for the built files, in built_results, each folder that holds a config is a request of its own, and a plugin that does not need it is sent neither and gets every folder's files in one; cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; compare-unseen, a compare answer may hold unseen, which the engine refuses from a plugin that does not need it; placed-held, an entries request holds placed and the answer may hold held (entries.request.placed, entries.response.held); off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; run-line-shown, wiring.run_line_shown, each held with the other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; quoted-glob, a glob in double quotes in run_line, run_line_all or baseline.command, each held with the other (an engine from before this one refuses such a line by its form, with ErrManifest and not ErrFeature, since it judges the form first); waive-rule, {rule} in waive.comment, each held with the other; installed-at, the member installed_at, each held with the other; installed-link, the member installed_link, each held with the other and only beside installed_at; version-ends-at, the member version_ends_at, held the same way; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-checker, the engine sends the plugin the checker of an entry's rules (preset_entry, checker); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone; judges, wiring.judges; a manifest that holds wiring.judges needs it, and one that needs it holds wiring.judges, or the opener refuses it; go-module, wiring.go_module, each held with the other; members-add, members_add, each held with the other; config-at-repository, config.at_repository, each held with the other; no-program, the plugin starts no program: programs is empty, each held with the other, and the manifest holds resolve_from and an npm locate, or the opener refuses it (an engine from before this one refuses the empty programs by its form, with ErrManifest and not ErrFeature, since it judges the form first); root-file, the member root_file, each held with the other"        },
         "kind": {
           "const": "tool",
           "description": "a plugin of a tool; the other kind is a harness"
@@ -66,7 +65,7 @@
           "type": "string",
           "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
           "maxLength": 64,
-          "description": "the name a binding uses"
+          "description": "the name a binding uses; gragas is gragas's own, and no plugin takes it"
         },
         "tool_versions": {
           "type": "string",
@@ -211,6 +210,13 @@
               "pattern": "^(\"[A-Za-z0-9._/,-]*(\\*|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})([A-Za-z0-9._/,*-]|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})*\"|([A-Za-z0-9@._/:,=+-]|\\{tool\\}|\\{build\\}|\\{table\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+)?( +(\"[A-Za-z0-9._/,-]*(\\*|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})([A-Za-z0-9._/,*-]|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})*\"|([A-Za-z0-9@._/:,=+-]|\\{tool\\}|\\{build\\}|\\{table\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+)?)*$",
               "description": "the run line gragas prints for a person to read, never runs: words and globs in double quotes (a * or a set in braces with a comma, among letters, digits and . / _ - , alone; it needs the feature quoted-glob), a space between them, and one command substitution such as $(go tool {tool}); {tool} is the tool's name, which gragas fills. Where the plugin's own run is not what a person is shown (go vet). gragas also fills {table}, the digest of the release's checkers.jsonl as the lock writes it (sha256: and hex), and {build}, the release's package name; a line with {table} takes no substitution. A line with {table} needs locate (manifest, name and version), resolve_from and the text <resolve_from>/{build}/, so that it names the copy check holds; {build} stands only there. Which word of the line is the program is not judged: the approval of the plugin covers that. It goes into no hook"
             },
+            "run_line_shown": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^(\"[A-Za-z0-9._/,-]*(\\*|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})([A-Za-z0-9._/,*-]|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})*\"|([A-Za-z0-9@._/:,=+-]|\\{tool\\}|\\{build\\}|\\{table\\}|\\{shown\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+)?( +(\"[A-Za-z0-9._/,-]*(\\*|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})([A-Za-z0-9._/,*-]|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})*\"|([A-Za-z0-9@._/:,=+-]|\\{tool\\}|\\{build\\}|\\{table\\}|\\{shown\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+)?)*$",
+              "description": "the line that runs the tool with the second file, a config of the tool with the rules at report and the values that wait, and no other rule: in the words of run_line, with {shown} in it once, outside a substitution, which gragas fills with that file's path; {tool}, {build} and {table} are held as in run_line, and {shown} stands in no other line. A plugin that has it answers one file of the role shown at most for each folder, the project's own included. gragas prints the line and never runs it. It needs the feature run-line-shown, each held with the other"
+            },
             "run_line_all": {
               "type": "string",
               "minLength": 1,
@@ -280,6 +286,10 @@
                 "maxLength": 256
               },
               "description": "the files the tool's run_line collects by itself when it names none: globs in gragas's glob grammar (names that may hold * and ?, and ** alone for any number of folders), from the project's root and, where the project is a folder of a repository, from the repository's root too, case exact. gragas asks for no run line of the tool while no tracked or untracked file matches one, and says so; a file git ignores doesn't count, nor does one inside a submodule or an untracked repository in the folder. It only tells gragas when the line has something to judge: it neither runs the tool nor chooses its files. Left out: the line is always asked for. It needs the feature judges, each held with the other"
+            },
+            "go_module": {
+              "type": "boolean",
+              "description": "the tool needs a Go module: where no go.mod lies in the project's folder or above it, up to the repository's root, gragas prints no hook line and no run line of the tool, asks for no CI step of it, and says why. Only true is a value: a tool that needs none leaves the member out, and the opener refuses false. It needs the feature go-module, each held with the other"
             }
           },
           "description": "how a project wires a preset in, and what gragas prints about it; absent where the tool needs neither an import, an install nor a run line"
@@ -300,6 +310,10 @@
             "$ref": "#/$defs/placeName"
           },
           "description": "the files gragas places in the project, each at .gragas/presets/<tool>/<name>, for a tool whose config cannot extend an installed build, or one that extends and also reads a placed file of the entries. Each name is one step: no separator, no . or .., and no two that one disk would hold as one name, which the opener refuses. Absent where there is nothing to place; an empty list is refused, leave the key out. The names are what the plugin's build answers files by; gragas writes them, never the plugin"
+        },
+        "root_file": {
+          "$ref": "#/$defs/placeName",
+          "description": "one of build.names that a project may also have at its own root, for an editor or a fork that reads the tool's config there: one of config.files, so the tool takes it by itself, and a file that holds at the root as it is. gragas asks before it writes it, holds it by the lock as a placed file, and never reads it as the project's own lines. Refused of a plugin that extends. What the plugin has to say of the file, it says in the build for the files at place: of the build for the root, gragas takes this one file. It needs the feature root-file, each held with the other"
         },
         "setting": {
           "oneOf": [
@@ -433,6 +447,21 @@
           },
           "description": "where a project's package manager puts this tool, one path a layout, relative to the project's folder, with {version} once, inside one step. gragas reads the names of files and folders there and starts nothing. Exactly one match over all paths is the installed version; none or more is not known, and check says so. The name is the project's own claim. A path holds no other wildcard, so one that names a Python version, as .venv/lib/python3.13/site-packages/tool-{version}.dist-info does, serves that Python alone: a new Python version needs a new release of the plugin, and until a path names it the tool's version is not known there. Held with the feature installed-at in needs, and not without it"
         },
+        "installed_link": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^\\.{0,2}[A-Za-z0-9_@+-][A-Za-z0-9._@+-]*(/\\.{0,2}[A-Za-z0-9_@+-][A-Za-z0-9._@+-]*)*$",
+          "$ref": "#/$defs/shown",
+          "description": "where the project's own link to this tool lies, as node_modules/name or node_modules/@scope/name, relative to the project's folder. One fixed path: no {version} and no pattern. Where it is there, the installed version is that of the one match of installed_at that leads to the same folder, and none or more than one is not known. The link is looked for in the unit's folder and then in each above it, and the match from the link's folder upwards, never above the project. At most 64 matches are opened, past which it is not known. Where no such link lies there, one match alone says the version, as without this member. Held only beside installed_at, with the feature installed-link in needs"
+        },
+        "version_ends_at": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1,
+          "pattern": "^[^A-Za-z0-9.+/\\\\:-]$",
+          "$ref": "#/$defs/shown",
+          "description": "the character at which the version ends in the name of a file or a folder of installed_at, as _ where a package manager writes a peer after it; the first one ends the version. No letter, digit, ., -, +, /, \\ or :, which a version or a path may hold. What stands before it must be a whole version, else the version is not known. Held only beside installed_at, with the feature version-ends-at in needs"
+        },
         "waive": {
           "type": "object",
           "additionalProperties": false,
@@ -483,6 +512,10 @@
               "items": {
                 "$ref": "#/$defs/configName"
               }
+            },
+            "at_repository": {
+              "type": "boolean",
+              "description": "true: the tool takes files by itself from the root of the repository too, whatever folder of it the project is, so in a project in a folder check looks for them there and reads none of them. Only true is a value: the opener refuses false. With it, needs holds config-at-repository"
             },
             "rule_files": {
               "type": "object",
@@ -1139,7 +1172,7 @@
             "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
             "maxLength": 64
           },
-          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: built-results, a compare request holds what the plugin's own plan printed for the project's files of one folder, in results, and for the built files, in built_results, each folder that holds a config is a request of its own, and a plugin that does not need it is sent neither and gets every folder's files in one; cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; compare-unseen, a compare answer may hold unseen, which the engine refuses from a plugin that does not need it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it"
+          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: built-results, a compare request holds what the plugin's own plan printed for the project's files of one folder, in results, and for the built files, in built_results, each folder that holds a config is a request of its own, and a plugin that does not need it is sent neither and gets every folder's files in one; cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; compare-unseen, a compare answer may hold unseen, which the engine refuses from a plugin that does not need it; placed-held, an entries request holds placed and the answer may hold held (entries.request.placed, entries.response.held); off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it"
         },
         "kind": {
           "const": "harness",

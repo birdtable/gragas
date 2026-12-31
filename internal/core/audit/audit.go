@@ -97,6 +97,9 @@ type NotChecked struct {
 	Untracked string `json:"-"`
 	// Base says the merge base failed to be read, so that the run is not ready.
 	Base bool `json:"-"`
+	// Rule is the one rule of the tier contract a Partial row leaves unjudged,
+	// "" for a row about anything else.
+	Rule string `json:"-"`
 }
 
 // NotRun is whether err is a plugin whose module did not compile at its first
@@ -479,10 +482,10 @@ func judgeSource(ctx context.Context, in Input, src Source, bs []Binding, res *R
 // The reasons a binding does not hold. Each is a fixed sentence, since it is
 // kept where nothing of the project is quoted.
 const (
-	whyNotHeld    = "its tool config does not hold it"
+	WhyNotHeld    = "its tool config does not hold it"
 	whyNotJudged  = "a setting of it was not judged"
 	whyUncompared = "it could not be compared"
-	whyWaived     = "waived until "
+	WhyWaived     = "waived until "
 )
 
 // saidCounts is how much a result said at one moment.
@@ -504,17 +507,17 @@ func judgedRow(in Input, src Source, b Binding, read rowRead, before saidCounts,
 	of := func(f Finding) bool { return f.Rule == b.Rule && f.Tool == b.Tool && f.Key == b.Key }
 	switch {
 	case read.missing != "":
-		out.Why = whyNotHeld
+		out.Why = WhyNotHeld
 		if until, ok := lookup(in, b.Rule, read.file); ok && !byPath(src.Kind) {
-			out.Why = whyWaived + until
+			out.Why = WhyWaived + until
 		}
 	case slices.ContainsFunc(res.Findings[before.findings:], of):
-		out.Why = whyNotHeld
+		out.Why = WhyNotHeld
 	case slices.ContainsFunc(res.Unjudged[before.unjudged:], of):
 		out.Why = whyNotJudged
 	default:
 		if i := slices.IndexFunc(res.Exempt[before.exempt:], func(e Exempt) bool { return of(e.Finding) }); i >= 0 {
-			out.Why = whyWaived + res.Exempt[before.exempt+i].Until
+			out.Why = WhyWaived + res.Exempt[before.exempt+i].Until
 		}
 	}
 	return out

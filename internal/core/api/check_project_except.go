@@ -243,6 +243,12 @@ func trackedFiles(ctx context.Context, root model.Root, open func() (port.Histor
 			out.Submodules = append(out.Submodules, e.Path)
 		case !e.Dir:
 			out.Paths = append(out.Paths, e.Path)
+			if e.Exec {
+				out.Runs = append(out.Runs, e.Path)
+			}
+			if e.Link {
+				out.Links = append(out.Links, e.Path)
+			}
 		}
 	}
 	return out

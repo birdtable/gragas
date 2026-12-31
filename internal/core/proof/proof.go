@@ -241,7 +241,7 @@ func index(cells []model.Cell) map[string][]model.Cell {
 // when it holds nothing: no cell, and no tested version missing.
 func behind(book model.Book, byText map[string][]model.Cell, r model.Rule, b model.Binding) (Behind, bool) {
 	got := Behind{Cells: byText[BindingText(b.Ref(r.ID))]}
-	if computed(b) {
+	if Computed(b) {
 		return behindComputed(book.Identity.Tested, len(got.Cells) > 0)
 	}
 	if b.Rung < model.MaxRung && book.Identity.Tested.NamesTools() {

@@ -19,8 +19,8 @@ const (
 
 // The reasons HoldOf gives of its own for a rule that is open.
 const (
-	openUnbound = "the rulebook has no check for it"
-	openWarns   = "its checks only warn"
+	OpenUnbound = "the rulebook has no check for it"
+	OpenWarns   = "its checks only warn"
 )
 
 // HoldOf is the rule's word, by the best of its bindings that holds here.
@@ -38,7 +38,7 @@ func HoldOf(r model.Rule, notHeld func(model.Binding) string) (word Hold, why st
 		}
 		reason := notHeld(b)
 		if reason == "" && r.Status == model.Active && r.Strength == model.Must && b.Severity != "" && b.Severity != model.SeverityError {
-			reason = openWarns
+			reason = OpenWarns
 		}
 		switch {
 		case reason != "":
@@ -59,12 +59,24 @@ func HoldOf(r model.Rule, notHeld func(model.Binding) string) (word Hold, why st
 	case reader:
 		return HoldReader, ""
 	}
-	return HoldOpen, openUnbound
+	return HoldOpen, OpenUnbound
+}
+
+// NoTool is why no tool can judge r, "" where its bindings don't say.
+func NoTool(r model.Rule) string {
+	for _, b := range r.Bindings {
+		if b.NoTool != "" {
+			return b.NoTool
+		}
+	}
+	return ""
 }
 
 // HoldSum is how many of the rules that apply to a project got each word.
 type HoldSum struct {
 	Held, Half, Reader int
+	// NoTool are those of Reader no tool can judge.
+	NoTool int
 	// Open are the rules that are open, in the book's order.
 	Open []OpenRule
 }
@@ -90,6 +102,9 @@ func SumHolds(rules []model.Rule, applies func(model.Rule) bool, notHeld func(mo
 			out.Half++
 		case HoldReader:
 			out.Reader++
+			if NoTool(r) != "" {
+				out.NoTool++
+			}
 		case HoldOpen:
 			out.Open = append(out.Open, OpenRule{r.ID, why})
 		}

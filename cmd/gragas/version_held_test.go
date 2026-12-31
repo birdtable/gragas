@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -123,7 +124,9 @@ func TestOneStartCheckServesEveryVersionRunAndTheSandboxedLevel(t *testing.T) {
 }
 
 // blockHere is why this machine gives no block, as the start check of main's
-// own Sandbox says, nil where it gives one.
+// own Sandbox says, nil where it gives one. A hosted runner of a system that
+// has a block must give it: there no block is a red, so a green run says the
+// held half ran. sandbox.ErrNoSystem is a system that has none.
 func blockHere(t *testing.T) error {
 	t.Helper()
 	box := sandboxFor(config.Config{CacheDir: filestest.Private(t), Settings: config.Settings{Sandbox: netblock}}, nil)
@@ -131,6 +134,9 @@ func blockHere(t *testing.T) error {
 	if err != nil {
 		if !errors.Is(err, port.ErrUnavailable) {
 			t.Fatalf("Prepare at the sandboxed level = %v, want a folder or port.ErrUnavailable", err)
+		}
+		if os.Getenv("GITHUB_ACTIONS") == "true" && !errors.Is(err, sandbox.ErrNoSystem) {
+			t.Fatalf("no block on a hosted runner of a system that has one: %v", err)
 		}
 		return err
 	}

@@ -73,9 +73,9 @@ approvals alone and writes nothing in the project.
 		RunE:        func(c *cobra.Command, args []string) error { return s.Exit(f.run(c, s, args)) },
 	}
 	c.Flags().BoolVar(&f.fromLock, "from-lock", false, "Approve every plugin the lock names")
-	c.Flags().StringVar(&f.release.Source, "from", "", "Where a release is fetched from: the one a project pins, or the one whose plugins are approved")
+	c.Flags().StringVar(&f.release.Source, "from", "", kit.FromUsage)
 	c.Flags().StringVar(&f.release.Version, "version", "", "The version of a release: the one a new rulebook starts at, or the one whose plugins are approved")
-	c.Flags().StringVar(&f.release.ContentHash, "content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none")
+	c.Flags().StringVar(&f.release.ContentHash, "content-hash", "", kit.ContentHashUsage)
 	c.Flags().StringVar(&f.digest, "digest", "", "The digest of the bundle shown, or with --from-lock or --from of all the plugins shown, which --apply records")
 	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
 	return c
@@ -198,6 +198,44 @@ func approveEnding(s kit.Session, plan string, err error) int {
 	return s.End(kit.Ending{Word: model.Failed, What: "the plugin could not be approved: " + err.Error(), Steps: model.StepsOf(err)})
 }
 
+// installedFacts are the rows of where the plugin says the tool is installed.
+func installedFacts(a model.PluginApproval) []string {
+	var rows []string
+	for _, p := range a.InstalledAt {
+		rows = append(rows, "installed at "+p+" (names read, nothing run)")
+	}
+	if a.InstalledLink != "" {
+		rows = append(rows, "installed link "+a.InstalledLink+" (where it leads picks the match)")
+	}
+	if a.VersionEndsAt != "" {
+		rows = append(rows, "version ends at "+a.VersionEndsAt)
+	}
+	return rows
+}
+
+// lineFacts are the rows of the lines that run the tool.
+func lineFacts(a model.PluginApproval) []string {
+	var facts []string
+	switch {
+	case strings.Contains(a.RunLine, "{table}"):
+		// an approval has no release, so the line is shown as written
+		facts = append(facts, "CI line      "+a.RunLine+" (gragas fills {build} and {table} from the release; printed, never run)")
+	case a.RunLine != "":
+		facts = append(facts, "hook line    "+a.RunLine+" (printed, never run)")
+	}
+	if a.RunLineAll != "" {
+		facts = append(facts, "CI line      "+a.RunLineAll+" (printed, never run)")
+	}
+	if a.RunLineShown != "" {
+		filled := "{shown} with the second file's path"
+		if strings.Contains(a.RunLineShown, "{table}") {
+			filled = "{build} and {table} from the release and " + filled
+		}
+		facts = append(facts, "report line  "+a.RunLineShown+" (gragas fills "+filled+"; printed, never run)")
+	}
+	return facts
+}
+
 // approvalScreen is what the approval covers, as blocks above the closing word.
 func approvalScreen(a model.PluginApproval) []model.Block {
 	if a.Harness != nil {
@@ -221,22 +259,14 @@ func approvalScreen(a model.PluginApproval) []model.Block {
 	if a.ResolveFrom != "" {
 		facts = append(facts, "resolve from "+a.ResolveFrom)
 	}
-	for _, p := range a.InstalledAt {
-		facts = append(facts, "installed at "+p+" (names read, nothing run)")
-	}
+	facts = append(facts, installedFacts(a)...)
 	if len(a.Install) > 0 {
 		facts = append(facts, "install      "+strings.Join(a.Install, " ")+" (printed, never run)")
 	}
-	switch {
-	case strings.Contains(a.RunLine, "{table}"):
-		// an approval has no release, so the line is shown as written
-		facts = append(facts, "CI line      "+a.RunLine+" (gragas fills {build} and {table} from the release; printed, never run)")
-	case a.RunLine != "":
-		facts = append(facts, "hook line    "+a.RunLine+" (printed, never run)")
+	if a.GoModule != "" {
+		facts = append(facts, "go module    "+a.GoModule)
 	}
-	if a.RunLineAll != "" {
-		facts = append(facts, "CI line      "+a.RunLineAll+" (printed, never run)")
-	}
+	facts = append(facts, lineFacts(a)...)
 	if a.BaselineCommand != "" {
 		facts = append(facts, "baseline     "+a.BaselineCommand+" (printed, never run)")
 	}

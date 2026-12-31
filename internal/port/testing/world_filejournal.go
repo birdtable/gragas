@@ -231,6 +231,8 @@ func (x fileJournalPort) Forget(root model.Root, run string) error {
 	}
 	i := slices.IndexFunc(j.runs, func(r *fileRun) bool { return r.id == run })
 	switch {
+	case run == "": // the fake removes a run and its bytes at once, so none are left
+		return nil
 	case i < 0:
 		return fmt.Errorf("the journal of %s holds no run %q: %w", root, run, fs.ErrNotExist)
 	case j.runs[i].outcome == "":
