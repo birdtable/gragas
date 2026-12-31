@@ -1458,8 +1458,26 @@ external:
       - {owner: internal/host/treepin, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/host/trust, why: "its tests plant links through testenv.Link", files: [tests]}
       - {owner: internal/journeys, why: "its tests plant links through testenv.Link", files: [tests]}
-      - {owner: internal/repo/repotest, why: "its test of List plants a link through testenv.Link", files: [tests]}
+      - {owner: internal/repo/repotest, why: "its test of List plants a link through testenv.Link, and GateBinary builds gragas-dev into a folder of testenv.TempDir, as its tests make theirs", files: [tests, repotest.go]}
       - {owner: internal/journeys/overflow, why: "its one test builds the binary through testenv.Build, as the journeys do", files: [tests]}
+      # testenv.TempDir: a test that leaves a file open under its folder is red.
+      - {owner: cmd/gragas-crash, why: "its tests stop a write and read what is left in folders of testenv.TempDir", files: [tests]}
+      - {owner: cmd/gragas-names, why: "its tests write the list and the texts it reads into folders of testenv.TempDir", files: [tests]}
+      - {owner: cmd/gragas-new, why: "its tests copy the tree and write new commands into folders of testenv.TempDir", files: [tests]}
+      - {owner: cmd/gragas-release, why: "its tests build and pack into folders of testenv.TempDir", files: [tests]}
+      - {owner: internal/cli/root, why: "its tests run commands over folders of testenv.TempDir", files: [tests]}
+      - {owner: internal/config, why: "its tests write the settings they load into folders of testenv.TempDir", files: [tests]}
+      - {owner: internal/core/api, why: "its tests plant the projects they check in folders of testenv.TempDir", files: [tests]}
+      - {owner: internal/core/audit, why: "its tests plant the members they audit in folders of testenv.TempDir", files: [tests]}
+      - {owner: internal/core/proof, why: "its tests plant the trees and links of a run in folders of testenv.TempDir", files: [tests]}
+      - {owner: internal/dev/gate, why: "its tests plant the trees the gate reads in folders of testenv.TempDir", files: [tests]}
+      - {owner: internal/dev/pinned, why: "its tests place tools in folders of testenv.TempDir", files: [tests]}
+      - {owner: internal/exit, why: "its test of a held stream writes into a folder of testenv.TempDir", files: [tests]}
+      - {owner: internal/port/contracttest, why: "the sandbox and file-name contract cases make their folders with testenv.TempDir; they are a stand-in's files, not test files", files: [portable.go, sandbox.go]}
+      - {owner: internal/port/testing, why: "the tests of the fakes make their folders with testenv.TempDir", files: [tests]}
+      - {owner: internal/repo/docs, why: "the docs tests plant their repositories in folders of testenv.TempDir", files: [tests]}
+      - {owner: internal/repo/gatetest, why: "its tests build what ships into folders of testenv.TempDir", files: [tests]}
+      - {owner: internal/repo/tools, why: "its tests run the tasks over folders of testenv.TempDir", files: [tests]}
   - path: github.com/birdtable/go-testkit/census
     owner: internal/dev/census
     pure: true
