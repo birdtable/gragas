@@ -22,6 +22,9 @@ type ahead struct {
 	// has ended. Both are nil while none runs.
 	stop context.CancelFunc
 	done chan struct{}
+	// again is that an earlier run kept an answer of an opened plugin's module,
+	// after which nothing is compiled ahead in this one.
+	again bool
 	// over is that StopAhead was called, after which nothing starts.
 	over bool
 }
@@ -53,6 +56,9 @@ func (h *Host) asked() {
 // does or at StopAhead. A call asks for it once its own module is ready, so a
 // command whose every answer was kept compiles nothing. It does so only where
 // Compile was asked for: any other command opens plugins for too little work.
+// Nor does it where an earlier run kept answers of an opened module: one with
+// answers kept is probably served by them, and one with none was not asked then
+// either, so each is left to its own call.
 // It opens nothing: what it compiles was judged and approved at its Open.
 func (h *Host) compileAhead(ctx context.Context) {
 	h.mu.Lock()
@@ -71,6 +77,16 @@ func (h *Host) compileAhead(ctx context.Context) {
 		for h.oneAhead(ctx) {
 		}
 	}()
+}
+
+// answeredBefore is whether an earlier run kept an answer of the module of a
+// plugin opened so far. h.mu is held.
+func (h *Host) answeredBefore() bool {
+	a := &h.ahead
+	a.again = a.again || slices.ContainsFunc(a.waiting, func(o *opened) bool {
+		return o.answers != nil && o.answers.Answered(o.manifest)
+	})
+	return a.again
 }
 
 // oneAhead compiles the next module ahead, and is whether there may be another.
@@ -134,16 +150,18 @@ func (h *Host) untilIdle() chan struct{} {
 // nextAhead takes the largest module still waiting, since it is the longest
 // wait for the call that needs it, with a context that its plugin's Close
 // ends. It passes over one whose bytes the host already holds compiled. With
-// none left it is nil, and the goroutine that asked has ended.
+// none left, or once a plugin is opened that an earlier run kept answers of, it
+// is nil, and the goroutine that asked has ended.
 func (h *Host) nextAhead(ctx context.Context) (context.Context, *opened) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	a := &h.ahead
+	again := h.answeredBefore()
 	a.waiting = slices.DeleteFunc(a.waiting, func(o *opened) bool {
 		_, held := h.held[o.sum]
 		return held
 	})
-	if len(a.waiting) == 0 {
+	if again || len(a.waiting) == 0 {
 		a.stop, a.done = nil, nil
 		return ctx, nil
 	}

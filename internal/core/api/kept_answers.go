@@ -32,7 +32,15 @@ type keptAnswers struct {
 	reads *Reads
 	bound bool
 	wrote bool
+	// before is the modules, by moduleOf, that an earlier check of the project
+	// kept an answer of.
+	before map[string]bool
 }
+
+// moduleDigits is how many digits of an answer's key say which module gave it,
+// the rest saying what it was asked. The whole is as long as one digest, the
+// name config.CachePath takes.
+const moduleDigits = 16
 
 // NewKeptAnswers is the store for a gragas of build, nil for "", a build that
 // does not say what it was made from: an answer it kept could be read by another.
@@ -87,6 +95,39 @@ func (s *keptAnswers) bind(p port.Ports, k Kept, root model.Root, reads *Reads) 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.cache, s.root, s.reads, s.bound = c, root, reads, true
+	s.before = map[string]bool{}
+	for _, key := range c.AnswerKeys(root) {
+		s.before[key[:min(moduleDigits, len(key))]] = true
+	}
+}
+
+// Answered is whether a check before this one kept an answer of m's module, by
+// the same manifest and build (port.Answers).
+func (s *keptAnswers) Answered(m plugin.Tool) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	module, _, err := s.moduleOf(m)
+	return err == nil && s.before[module]
+}
+
+// moduleOf is the first digits of the key of every answer of m's module, and
+// the manifest they are made of.
+func (s *keptAnswers) moduleOf(m plugin.Tool) (string, []byte, error) {
+	manifest, err := canon.Encode(m.ToCanon(), canon.Canonical)
+	if err != nil {
+		return "", nil, fmt.Errorf("the manifest of %s: %w", m.Name, err)
+	}
+	return digestOfParts(manifest, []byte(s.build))[:moduleDigits], manifest, nil
+}
+
+// digestOfParts is the digest of parts, each written after its length.
+func digestOfParts(parts ...[]byte) string {
+	var whole bytes.Buffer
+	for _, part := range parts {
+		fmt.Fprintf(&whole, "%d:", len(part))
+		whole.Write(part)
+	}
+	return digest.Hex(whole.Bytes())
 }
 
 // trim holds the project's answers to their bounds, where this check added one.
@@ -134,13 +175,13 @@ func (s *keptAnswers) Keep(m plugin.Tool, request []byte, scratch string, answer
 	}
 }
 
-// key is the digest of the manifest, the build and the request, each written
-// after its length. The scratch folder is new for each read, so its path stands
-// as one word.
+// key is the module's digits (moduleOf), then those of the digest of the
+// manifest, the build and the request. The scratch folder is new for each read,
+// so its path stands as one word.
 func (s *keptAnswers) key(m plugin.Tool, request []byte, scratch string) (string, error) {
-	manifest, err := canon.Encode(m.ToCanon(), canon.Canonical)
+	module, manifest, err := s.moduleOf(m)
 	if err != nil {
-		return "", fmt.Errorf("the manifest of %s: %w", m.Name, err)
+		return "", err
 	}
 	if scratch != "" {
 		named, err := inString(scratch)
@@ -149,12 +190,7 @@ func (s *keptAnswers) key(m plugin.Tool, request []byte, scratch string) (string
 		}
 		request = bytes.ReplaceAll(request, named, []byte("\x00scratch"))
 	}
-	var whole bytes.Buffer
-	for _, part := range [][]byte{manifest, []byte(s.build), request} {
-		fmt.Fprintf(&whole, "%d:", len(part))
-		whole.Write(part)
-	}
-	return digest.Hex(whole.Bytes()), nil
+	return module + digestOfParts(manifest, []byte(s.build), request)[moduleDigits:], nil
 }
 
 // namesAFolder says answer names the scratch folder or a folder the check made,

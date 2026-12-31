@@ -286,6 +286,60 @@ func TestKeptAnswersCompileNothingAhead(t *testing.T) {
 	}
 }
 
+// TestAnswersOfAnEarlierRunLeaveEachModuleToItsCall: where an earlier run kept
+// an answer of one opened plugin, a call that none serves compiles its own
+// module alone: not the one with answers, nor one with none. With no answer of
+// an earlier run, the others are compiled ahead.
+// Planted failure: nextAhead not asking answeredBefore.
+func TestAnswersOfAnEarlierRunLeaveEachModuleToItsCall(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		before   []string
+		compiles int
+	}{
+		"of none":             {nil, 3},
+		"of another":          {[]string{"large"}, 1},
+		"of the one it calls": {[]string{"small"}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r, o := opensOf(t, small(), middle(), large())
+			s := &shelf{before: c.before}
+			var keepers []port.Keeper
+			for _, one := range o {
+				keepers = append(keepers, one.Keeping(s))
+			}
+			for range 2 {
+				if _, err := keepers[0].Entries(t.Context(), plugin.EntriesRequest{}); err != nil {
+					t.Fatal(err)
+				}
+				aheadEnded(r.host)
+			}
+			if r.host.compiles != c.compiles {
+				t.Errorf("%d compiles, want %d", r.host.compiles, c.compiles)
+			}
+		})
+	}
+}
+
+// TestAPluginOpenedLaterWithAnswersEndsWhatCompilesAhead: a plugin that is
+// opened while others compile ahead, and has answers of an earlier run, leaves
+// itself and those still waiting to their calls.
+// Planted failure: nextAhead not asking answeredBefore.
+func TestAPluginOpenedLaterWithAnswersEndsWhatCompilesAhead(t *testing.T) {
+	t.Parallel()
+	r, o := opensOf(t, small(), middle(), large())
+	if _, first := r.host.nextAhead(t.Context()); first != o[2] {
+		t.Fatal("the control: the largest module is not the first ahead")
+	}
+	r.host.leaveNow()
+	o[1].Keeping(&shelf{before: []string{"middle"}})
+	if _, next := r.host.nextAhead(t.Context()); next != nil {
+		t.Errorf("%s is compiled ahead, want none", next.manifest.Name)
+		r.host.leaveNow()
+	}
+}
+
 // TestNothingIsCompiledAheadWithNoWishForTheCompiler: a command that did not
 // ask for it opens plugins for too little work, so a call compiles its own
 // module alone.

@@ -30,6 +30,8 @@ type opened struct {
 	// compiled copy, and size the length of the module's bytes.
 	sum  string
 	size int
+	// answers is what Keeping gave it, nil for none, under the host's mu.
+	answers port.Answers
 
 	// mu is held over the compile, and taken before the host's. wasm is the
 	// module's bytes until it has compiled or been refused; rt, cm, least and
@@ -178,7 +180,12 @@ type fromKept struct {
 var _ port.Keeper = (*opened)(nil)
 
 // Keeping is o answering from a (port.Keeper).
-func (o *opened) Keeping(a port.Answers) port.Keeper { return fromKept{o, a} }
+func (o *opened) Keeping(a port.Answers) port.Keeper {
+	o.host.mu.Lock()
+	defer o.host.mu.Unlock()
+	o.answers = a
+	return fromKept{o, a}
+}
 
 func (k fromKept) Plan(ctx context.Context, in plugin.PlanRequest) (plugin.PlanResponse, error) {
 	return k.plan(ctx, in, k.kept)
