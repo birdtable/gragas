@@ -19,8 +19,13 @@ import (
 // wiring makes it, so its fill runs on the empty rulebook too. Risk: the tests
 // of the core pass on the fake while the view says another standing, or the
 // fill reads a table that load did not declare.
+//
+// It has no t.Parallel, as TestStandingAnswersAtScaleRules has none: the
+// product's limit on a query is the wall clock's, and under the race detector
+// two of these queries beside each other on a hosted runner pass it.
+//
+//nolint:paralleltest // serial: its queries run beside no other test of the package; the limit is the store's
 func TestTheFakeStoreAnswersTheStandingQueryAsTheViewDoes(t *testing.T) {
-	t.Parallel()
 	rules, grid, chain := scaletest.StandingRules()
 	answer := func(s port.Store) []model.Held {
 		held, err := coreapi.ViewStanding(t.Context(), port.Ports{Store: s}, nil, model.Book{Rules: rules}, grid, chain)
@@ -59,8 +64,9 @@ func TestTheFakeStoreAnswersTheStandingQueryAsTheViewDoes(t *testing.T) {
 // each rule, binding and fact as a value, answer for scaleRules rules through
 // the real store, inside its limits on a query. The time is said. Risk: check,
 // coverage and release all end with an error on a large rulebook.
+//
+//nolint:paralleltest // serial: its queries run beside no other test of the package; the limit is the store's
 func TestStandingAnswersAtScaleRules(t *testing.T) {
-	t.Parallel()
 	each, grid, chain := scaletest.StandingRules()
 	rules := make([]model.Rule, scaleRules)
 	for i := range rules {
