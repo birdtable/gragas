@@ -101,12 +101,13 @@ func (realToolchain) BuildInfo(data []byte) (*debug.BuildInfo, error) { return r
 // SBOM runs the cyclonedx-gomod at r.program in the go command's environment
 // with GOOS and GOARCH of r.target: the tool asks go env for the system it
 // names in each package URL, so it is told the one the binary was built for,
-// not the one it runs on.
+// not the one it runs on. Its go env needs a build cache folder, which not
+// every system's names in where lead to, so it is given r.cache.
 func (t realToolchain) SBOM(ctx context.Context, r sbomTool) error {
 	if !filepath.IsAbs(r.program) {
 		return fmt.Errorf("cyclonedx-gomod %q is not an absolute path", r.program)
 	}
-	env := over(baseEnv(t.getenv), "GOOS="+r.target.OS, "GOARCH="+r.target.Arch)
+	env := over(baseEnv(t.getenv), "GOOS="+r.target.OS, "GOARCH="+r.target.Arch, "GOCACHE="+r.cache)
 	res, err := progRun{path: r.program, args: r.args, env: env, limit: readLimit, stdout: r.output, stderr: r.output}.do(ctx)
 	if err = ended(res, err); err != nil {
 		return fmt.Errorf("cyclonedx-gomod: %w", err)

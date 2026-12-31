@@ -248,3 +248,54 @@ func TestVerifyTakesAnSBOMThePinnedToolWrote(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// TestTheSBOMNamesItsSystemWhereNoBuildCacheIsFound: sbom run by a person
+// whose environment leads the go command to no build cache writes what verify
+// takes. Risk: the SBOM tool's own go env fails, the tool says nothing of it,
+// and each package URL names no system.
+func TestTheSBOMNamesItsSystemWhereNoBuildCacheIsFound(t *testing.T) {
+	t.Parallel()
+	tool := repotest.PinnedPath(t, repoRoot, configtest.Inherited(), "cyclonedx-gomod")
+	bin, err := os.ReadFile(tool)
+	if err != nil {
+		t.Fatal("the pinned cyclonedx-gomod is not installed: run task tools: ", err)
+	}
+	bi, err := readBuildInfo(bin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	of, err := target(bi)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	archive, name := filepath.Join(dir, "a.tar.gz"), archiveName(testTag, of)
+	write(t, archive, string(archivetest.TarGz(t, archivetest.Entry{Name: "tool/" + proc.FileName(of.OS, "gragas"), Type: '0', Mode: int64(fs.FileMode(0o755)), Body: bin})))
+	env := map[string]string{}
+	for _, kv := range configtest.Inherited() {
+		k, v, _ := strings.Cut(kv, "=")
+		env[k] = v
+	}
+	homeless := newToolchain(func(k string) string {
+		if k == "HOME" {
+			return ""
+		}
+		return env[k]
+	}, nil)
+	var stdout, errs bytes.Buffer
+	out := filepath.Join(dir, name+sbomSuffix)
+	if code := run(t.Context(), []string{"sbom", "-C", repoRoot, "-tool", tool, "-archive", archive, "-out", out, "-version", testTag}, &stdout, &errs, homeless); code != exit.Done {
+		t.Fatalf("sbom: exit %d\n%s", code, errs.String())
+	}
+	raw, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check, err := newSBOMCheck(newToolchain(func(k string) string { return env[k] }, nil), request{repo: repoRoot, dist: dir, tag: testTag}, map[string]string{name + sbomSuffix: sum(raw)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := check.held(name, of, bi); err != nil {
+		t.Error(err)
+	}
+}

@@ -44,11 +44,13 @@ const (
 )
 
 // sbomTool is one run of cyclonedx-gomod: the program at program, an absolute
-// path, with args, its target the system the binary was built for.
+// path, with args, its target the system the binary was built for and cache
+// the folder its go commands build in.
 type sbomTool struct {
 	program string
 	args    []string
 	target  system
+	cache   string
 	output  io.Writer
 }
 
@@ -167,6 +169,7 @@ func sbomStep(ctx context.Context, tc toolchain, req sbomRequest, diag *say.Spea
 		program: req.tool,
 		args:    []string{"bin", "-json", "-notimestamp", "-serial", serialOf(bin.Data), "-version", req.tag, "-output", read, name},
 		target:  s,
+		cache:   filepath.Join(dir, "gocache"),
 		output:  diag.W,
 	}); err != nil {
 		return fmt.Errorf("%s: %w", req.archive, err)
