@@ -1,5 +1,5 @@
-# A trial, on its own branch, never merged: the pty member ten times over on one Windows runner, one round after
-# the other, beside a watcher that says who holds the journeys' built gragas.exe. A red round ends no other.
+# A trial, on its own branch, never merged: the pty member on one Windows runner, beside the other members of the
+# release tier's tests and then alone, with a watcher that asks who holds a file only after its removal was refused.
 name: long-runs
 
 on:
@@ -18,37 +18,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version: '1.27.5'
           cache: false
-      - name: task, and the journeys compiled once
+      - name: the watcher names the holder of a held file
         shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $PSNativeCommandUseErrorActionPreference = $true
-          go build -C tools/task -o "$env:RUNNER_TEMP\task.exe" github.com/go-task/task/v3/cmd/task
-          go mod download
-          go test -timeout 30m -run '^$' ./internal/journeys
-      - name: ten rounds of the pty member, watched
-        shell: pwsh
-        run: |
-          pwsh -NoProfile -File .github/scripts/trial-holder.ps1 -Probe
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          $seen = "$env:RUNNER_TEMP\seen.txt"
-          $watcher = Start-Process pwsh -NoNewWindow -PassThru -ArgumentList '-NoProfile', '-File', '.github/scripts/trial-holder.ps1', '-Seen', $seen
-          $red = @()
-          try {
-            foreach ($round in 1..10) {
-              Write-Output "round ${round}: $([DateTime]::UtcNow.ToString('HH:mm:ss.fff')) starts"
-              & "$env:RUNNER_TEMP\task.exe" pty
-              $code = $LASTEXITCODE
-              Write-Output "round ${round}: $([DateTime]::UtcNow.ToString('HH:mm:ss.fff')) ended with $code"
-              if ($code -ne 0) { $red += $round }
-              if ($round -eq 1 -and -not (Test-Path $seen)) { Write-Output 'round 1 built no gragas.exe the watcher saw: the setup is at fault, the other rounds are not run'; break }
-            }
-          } finally { Stop-Process -Id $watcher.Id -Force -ErrorAction SilentlyContinue }
-          if (-not (Test-Path $seen)) { Write-Output 'watcher: it never saw a built gragas.exe, so this run says nothing of who holds it'; exit 1 }
-          Write-Output "watcher: saw $(@(Get-Content $seen).Count) built program(s)"
-          if ($red) { Write-Output "red rounds: $red"; exit 1 }
-          Write-Output 'ten rounds green'
+        run: pwsh -NoProfile -File .github/scripts/trial-holder.ps1 -Self
+      - name: the tools, as every job of the long run prepares them
+        shell: bash
+        run: bash gate/ci-prepare.sh
+      - name: the pty member beside the release tier's other members, watched
+        shell: bash
+        run: bash .github/scripts/trial-holder.sh "$RUNNER_TEMP/gragas-task-run/task.exe"

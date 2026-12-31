@@ -672,6 +672,12 @@ tasks:
       - task: gate-tests
       - task: pty
 
+  # The trial's own door to a member that is internal: never merged.
+  trial-test-apart:
+    desc: "A trial: test-uncached-apart as the load beside pty"
+    cmds:
+      - task: test-uncached-apart
+
   release-gragas-part:
     desc: "A part of the release tier: test-uncached's cmd/gragas but GRAGAS_HALF, and after it internal/core/api; the night's ci-release-gragas runs it"
     cmds:
