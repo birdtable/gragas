@@ -482,6 +482,50 @@ describe("what the packed packages owe others", () => {
   });
 });
 
+// keepBuilds makes the build of each package but the element do nothing in the
+// copy, and returns what puts the manifests back. The set-up has built all four
+// by the same script, and building them again took most of the dry run's time.
+// The element is built again: the pack step's own production build is asserted.
+function keepBuilds(): () => void {
+  const ScriptsSchema = z.looseObject({
+    scripts: z.record(z.string(), z.string()),
+  });
+  const held = names
+    .filter((name) => name !== "element")
+    .map((name) => {
+      const path = join(workspace, "packages", name, "package.json");
+      const text = readFileSync(path, "utf8");
+      const manifest = ScriptsSchema.parse(JSON.parse(text));
+      manifest.scripts["build"] = "node -e 0";
+      writeFileSync(path, JSON.stringify(manifest));
+      return { path, text };
+    });
+  return () => {
+    for (const { path, text } of held) writeFileSync(path, text);
+  };
+}
+
+// stepLine is what a script of the release prints as a step of it ends.
+const stepLine = /built in|prepack|\.tgz$|nothing is published/;
+
+// timed runs a script of the release and writes the line of each step with the
+// time since its start, so a slow run's log says which step took the time.
+async function timed(args: string[], env?: NodeJS.ProcessEnv): Promise<string> {
+  const start = performance.now();
+  const say = (line: string): void => {
+    const ms = Math.round(performance.now() - start);
+    process.stdout.write(`${String(ms)} ms: ${line}\n`);
+  };
+  const running = run(process.execPath, args, { env });
+  running.child.stdout?.on("data", (data: Buffer | string) => {
+    for (const line of data.toString().split("\n"))
+      if (stepLine.test(line.trim())) say(line);
+  });
+  const { stdout } = await running;
+  say(`${basename(args[0] ?? "")} ended`);
+  return stdout;
+}
+
 // The release's own two steps, as its workflow runs them, in the copy. While all
 // four are private the publish step publishes nothing, so no registry is asked.
 describe("a dry run of the release over the packed archives", () => {
@@ -498,11 +542,15 @@ describe("a dry run of the release over the packed archives", () => {
     const script = (name: string): string => join(workspace, "scripts", name);
     // Nothing listens here, so no run of this test asks the public registry.
     const nowhere = ["--registry", "http://127.0.0.1:9"];
-    await run(
-      process.execPath,
-      [script("npm-pack.ts"), "--tag", "v1.2.3", "--out", out, ...nowhere],
-      { env },
-    );
+    const restore = keepBuilds();
+    try {
+      await timed(
+        [script("npm-pack.ts"), "--tag", "v1.2.3", "--out", out, ...nowhere],
+        env,
+      );
+    } finally {
+      restore();
+    }
     expect(readdirSync(out).sort()).toEqual([
       `gragas-contract-${CURRENT_MAJOR}.${CURRENT_MINOR}.0.tgz`,
       "gragas-element-1.2.3.tgz",
@@ -517,14 +565,14 @@ describe("a dry run of the release over the packed archives", () => {
     expect(staged.get("dist/index.js")?.toString("utf8")).not.toContain(
       "jsxDEV",
     );
-    const done = await run(process.execPath, [
+    const said = await timed([
       script("npm-publish.ts"),
       "--in",
       out,
       "--dry-run",
       ...nowhere,
     ]);
-    expect(done.stdout).toContain("nothing is published");
+    expect(said).toContain("nothing is published");
   });
 });
 
