@@ -105,6 +105,10 @@ func beforeRun() []string {
 		// version comes from the binary's own build record. It goes away with
 		// the first wazero release that sets its version at init (its #2536)
 		firstRuntime,
+		// internal/journeys' line on who holds the built gragas, handed the
+		// code of the run as its argument, so it runs after it: it reads nothing
+		// of the tree.
+		"holdersSaid",
 	}
 }
 

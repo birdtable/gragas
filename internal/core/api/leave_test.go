@@ -24,7 +24,7 @@ const (
 	leaveChecks     = ".gragas/checks.json"
 	leaveState      = "{\"format\":2}\n"
 	leaveOwn        = `{"checks":[],"format":1}` + "\n"
-	leaveHistory    = `{"entity":"rule:go.errors.9","format":3,"kind":"waive","number":1,"when":"2026-12-30T00:00:00Z","who":"a"}` + "\n"
+	leaveHistory    = `{"entity":"rule:go.errors.9","format":3,"kind":"waive","number":1,"plan":"sha256:0000000000000000000000000000000000000000000000000000000000000000","when":"2026-12-30T00:00:00Z","who":"a"}` + "\n"
 
 	leaveFiles   = "what is written where"
 	leaveStays   = "what stays"

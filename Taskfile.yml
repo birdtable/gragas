@@ -2042,7 +2042,7 @@ tasks:
     env:
       CRASH_POINTS: "400"
     cmds:
-      - cmd: go test -count=1 -shuffle=on -timeout {{.TEST_TIMEOUT}} -run '^(TestACrash(AtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart[1-4]|InsideTheRollBackIsRolledBackAgain)|TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter)$' ./internal/journeys
+      - cmd: go test -count=1 -shuffle=on -timeout {{.TEST_TIMEOUT}} -run '^(TestACrash(AtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart[1-4]|InsideTheRollBackIsRolledBackAgain)|TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfterPart[1-6])$' ./internal/journeys
         timeout: 30m
 
   # The pty journeys are built only where a pty is (their file's build line), so on another system go test ran none and

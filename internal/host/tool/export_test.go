@@ -242,3 +242,13 @@ func HeldEndOf(t *Tool, ctx context.Context, version bool, code *os.File, res pr
 func StepResultOf(root *os.Root, out model.Output, err error) (plugin.Result, error) {
 	return stepResult(root, nil, out, err)
 }
+
+// LiesApart is whether err, a refusal of confine.Below's, lets a folder be
+// taken as apart from a path.
+func LiesApart(err error) bool { return liesApart(err) }
+
+// TooWide is tooWide.
+func TooWide(dir, root, home string) error { return tooWide(dir, root, home) }
+
+// BelowOutside is what a refusal of a path outside matches.
+func BelowOutside() error { return errBelowOutside }

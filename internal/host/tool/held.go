@@ -555,7 +555,7 @@ func tooWide(dir, root, home string) error {
 		switch {
 		case err == nil:
 			return fmt.Errorf("holds %s %s", held.what, hosttrust.Quote(held.p))
-		case !errors.Is(err, confine.ErrOutside):
+		case !liesApart(err):
 			return fmt.Errorf("cannot be compared with %s %s: %w", held.what, hosttrust.Quote(held.p), err)
 		}
 	}
@@ -570,6 +570,27 @@ func tooWide(dir, root, home string) error {
 	}
 	return nil
 }
+
+// liesApart is whether err, a refusal of confine.Below's, says that the path
+// does not lie in the folder, so it is apart from it: it matches
+// confine.ErrOutside with no other error beside that. A path the system could
+// not look at is not apart, since Below puts the system's error beside
+// ErrOutside, whatever that error is: on Windows a file link to what is now a
+// folder gives one, and so does a link of a kind that is switched off. The
+// account's home is the one path here that may hold a link.
+func liesApart(err error) bool {
+	_, beside := errors.AsType[severalErrors](err)
+	return errors.Is(err, errBelowOutside) && !beside
+}
+
+// severalErrors is an error that wraps more than one.
+type severalErrors interface {
+	error
+	Unwrap() []error
+}
+
+// errBelowOutside is what confine.Below's refusal of a path outside matches.
+var errBelowOutside = confine.ErrOutside
 
 // probeWait is how long the start check's run may take.
 const probeWait = 30 * time.Second

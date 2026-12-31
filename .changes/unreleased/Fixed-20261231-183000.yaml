@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  On Windows, a file link that points to a folder outside the project is refused as a path that leads outside.
+time: 2026-12-31T18:30:00Z

@@ -81,6 +81,8 @@ type World struct {
 	// Prepare made and Release has not is held, as the adapter's are.
 	stopped map[model.Root]bool
 	schemas map[string]bool
+	// history is the embedded schemas, compiled at the first line checked.
+	history func() port.Schema
 	plants  []plant
 	clock   *clock
 	assets  map[string]string
@@ -149,7 +151,7 @@ func NewWorld(t Reporter) *World {
 		repos: map[model.Root]Repo{}, releases: map[string]map[string]map[string]string{}, tips: map[string]*tipRepo{}, gone: map[model.Root]bool{}, unopened: map[model.Root]bool{}, held: map[model.Root]bool{},
 		tools: map[string]model.Found{},
 		reach: map[model.Level]model.Level{}, missing: map[model.Level]bool{},
-		schemas: map[string]bool{}, assets: map[string]string{},
+		schemas: map[string]bool{}, assets: map[string]string{}, history: embeddedSchemas(),
 	}
 }
 

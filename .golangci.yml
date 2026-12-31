@@ -2768,11 +2768,13 @@ linters:
           files: ["**/internal/port/testing/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.10: a stand-in imports what the layer it stands in for may; shared package of the row: internal/config/testing; internal/canon reads and writes the plugin cases of the suite and the stand-in's answers in the one canonical form; internal/pluginbundle is the one bundle digest, which the fake's bundles and the Bundles suite sum by"
+              desc: "arch.layers.10: a stand-in imports what the layer it stands in for may; its schema check holds a history line to the real schema, so it reads the embedded file through host/assets and checks it through host/jsonschema, the one validator, in place of a second one or a copy; a row of its own, so no other stand-in may import a host adapter"
           allow:
             - github.com/birdtable/gragas/internal/canon$
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/digest$
+            - github.com/birdtable/gragas/internal/host/assets$
+            - github.com/birdtable/gragas/internal/host/jsonschema$
             - github.com/birdtable/gragas/internal/model$
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/pluginbundle$
