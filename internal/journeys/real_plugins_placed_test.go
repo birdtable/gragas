@@ -329,8 +329,9 @@ func toolOutput(t *testing.T, dir string, host []string, tool string, lines []wi
 // pasted runs a printed line in dir in a shell whose environment is host alone.
 func pasted(t *testing.T, dir string, host []string, line string) (string, error) {
 	t.Helper()
-	c := exec.CommandContext(t.Context(), "sh", "-c", line) //nolint:gosec // a line gragas printed, on a hosted runner
-	c.Dir, c.Env = dir, host
+	// the line is read from stdin: a line gragas printed, run on a hosted runner alone
+	c := exec.CommandContext(t.Context(), "sh")
+	c.Dir, c.Env, c.Stdin = dir, host, strings.NewReader(line+"\n")
 	out, err := c.CombinedOutput()
 	return string(out), err
 }

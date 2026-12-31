@@ -36,6 +36,6 @@ code=0
 go test -count=1 -v -timeout 7m -run '^TestRealPlugins' ./internal/journeys ./internal/host/plugin > "$log" 2>&1 || code=$?
 cat "$log"
 [ "$code" -eq 0 ] || exit "$code"
-for name in TestRealPluginsAreApproved TestRealPluginsGolangciLintBuildsASecondFile TestRealPluginsTscReadsABaseInAPackageBeside TestRealPluginsGolangciLintOldFindingsAreRecorded TestRealPluginsInAFolderBookReleases TestRealPluginsInAFolderSayWhatTheyPrint TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead; do
+for name in TestRealPluginsAreApproved TestRealPluginsGolangciLintBuildsASecondFile TestRealPluginsTscReadsABaseInAPackageBeside TestRealPluginsGolangciLintOldFindingsAreRecorded TestRealPluginsInAFolderBookReleases TestRealPluginsInAFolderSayWhatTheyPrint TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead TestRealPluginsAReviewListsTheRulesOfTheFiles TestRealPluginsAstGrepTimesAnUntouchedProject TestRealPluginsEslintTimesANewProject; do
   grep -q -e "--- PASS: $name " "$log" || { echo "gate/ci-real-plugins.sh: $name was not reported as passed" >&2; exit 1; }
 done
