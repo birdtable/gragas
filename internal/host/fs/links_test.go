@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,10 +21,13 @@ import (
 	"github.com/birdtable/gragas/internal/port/contracttest"
 )
 
-// plant puts each link of links under dir, its target as given.
+// plant puts each link of links under dir, its target as given, in
+// plantOrder's order: Windows makes a link to a folder only where the folder
+// is there to be seen, and a link to a file otherwise.
 func plant(t *testing.T, dir string, links map[string]string) {
 	t.Helper()
-	for p, target := range links {
+	for _, p := range plantOrder(links) {
+		target := links[p]
 		full := filepath.Join(dir, filepath.FromSlash(p))
 		if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
 			t.Fatal(err)
@@ -30,6 +36,47 @@ func plant(t *testing.T, dir string, links map[string]string) {
 			target = filepath.ToSlash(dir) + "/" + rest
 		}
 		testenv.Link(t, filepath.Clean(filepath.FromSlash(target)), full)
+	}
+}
+
+// plantOrder is the paths of links by name, each after the link it leads to.
+// Links that lead to each other keep one of them first.
+func plantOrder(links map[string]string) []string {
+	order := make([]string, 0, len(links))
+	seen := map[string]bool{}
+	var add func(p string)
+	add = func(p string) {
+		target, link := links[p]
+		if !link || seen[p] {
+			return
+		}
+		seen[p] = true
+		if rest, ok := strings.CutPrefix(target, contracttest.FromRoot); ok {
+			add(path.Clean(rest))
+		} else {
+			add(path.Join(path.Dir(p), target))
+		}
+		order = append(order, p)
+	}
+	for _, p := range slices.Sorted(maps.Keys(links)) {
+		add(p)
+	}
+	return order
+}
+
+// TestALinkIsPlantedAfterTheLinkItLeadsTo: by a relative target and by one
+// from the root, whatever the names' order; a round of links is planted whole.
+// Risk: on Windows a suite meets a link of another kind than it means to, on
+// some runs and not on others.
+func TestALinkIsPlantedAfterTheLinkItLeadsTo(t *testing.T) {
+	t.Parallel()
+	got := plantOrder(map[string]string{
+		"a": "b", "b": "real", "c": contracttest.FromRoot + "d", "d": "gone",
+		"deep/e": "../f", "f": "real", "round": "about", "about": "round",
+	})
+	want := []string{"b", "a", "round", "about", "d", "c", "f", "deep/e"}
+	if !slices.Equal(got, want) {
+		t.Errorf("plantOrder = %q, want %q", got, want)
 	}
 }
 
