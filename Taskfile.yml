@@ -499,6 +499,7 @@ tasks:
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       - task: full-checks
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      - task: lint
       - task: test
     # self-check fetches into this tree's .gragas/, so it runs after the tests, never beside them.
     cmds:
@@ -506,7 +507,8 @@ tasks:
       - task: plugin-limits
 
   # Every full member but test, which the release tier leaves out: test-uncached runs the same packages again,
-  # -race, shuffled, from nothing. The release tier takes these, push-checks and its own.
+  # -race, shuffled, from nothing, and but lint, which the release runs apart from its members, since beside them it
+  # ran past its time limit on a hosted macOS runner. The release tier takes these, push-checks and its own.
   # wide-packages is the first, so it runs beside them.
   full-checks:
     internal: true
@@ -516,7 +518,6 @@ tasks:
       - task: vuln
       - task: licences
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
-      - task: lint
       - task: journeys-smoke
       - task: journeys-goldens
       - task: explorer-typecheck
@@ -614,6 +615,9 @@ tasks:
         timeout: 10m
       - task: release-members
         timeout: 113m
+      # lint runs alone, after the members: beside them it ran past its time limit.
+      - task: lint
+        timeout: 10m
       # self-check fetches into this tree's .gragas/, so it runs after the members, never beside the tests.
       - task: self-check
         timeout: 10m
@@ -711,6 +715,8 @@ tasks:
         timeout: 10m
       - task: release-checks-members
         timeout: 60m
+      - task: lint
+        timeout: 10m
       - task: self-check
         timeout: 10m
 
