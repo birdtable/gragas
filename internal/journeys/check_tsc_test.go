@@ -25,10 +25,17 @@ func TestCheckReadsATscBaseInAPackageBeside(t *testing.T) {
 		t.Log("left out: no tsc plugin was fetched (" + configtest.JourneyPluginVar + " is not set); gragas-dev plugin-limits fetches it, on GitHub Actions")
 		return
 	}
-	dir, env := builtProject(t, func(t *testing.T, s builtSource) {
+	tscBaseBesideIsRead(t, func(t *testing.T, s builtSource) {
 		t.Helper()
 		tscBound(t, s, bundle)
 	})
+}
+
+// tscBaseBesideIsRead runs that project over a book that install has given a
+// tsc plugin and a rule bound to it.
+func tscBaseBesideIsRead(t *testing.T, install func(t *testing.T, s builtSource)) {
+	t.Helper()
+	dir, env := builtProject(t, install)
 	// the plugin's program is run by the node that task tools placed
 	env["PATH"] = filepath.Join(moduleRoot(), ".tools", "bin") + string(os.PathListSeparator) + os.Getenv("PATH")
 	tscPackages(t, dir)
@@ -68,9 +75,8 @@ func TestCheckReadsATscBaseInAPackageBeside(t *testing.T) {
 	}
 }
 
-// tscBound binds base.errors.1 to tsc's strict beside its task binding, and
-// installs the plugin of the folder bundle in the book.
-func tscBound(t *testing.T, s builtSource, bundle string) {
+// tscRuleBound binds base.errors.1 to tsc's strict beside its task binding.
+func tscRuleBound(t *testing.T, s builtSource) {
 	t.Helper()
 	const (
 		errs  = "core/base/rules/errors.jsonl"
@@ -82,6 +88,13 @@ func tscBound(t *testing.T, s builtSource, bundle string) {
 		`{"description":"tsc","hand_written_presets":false,"tool_id":"tsc"}`+"\n"+last, 1))
 	write(t, s.book, errs, replaced(t, read(t, s.book, errs), bound,
 		`{"tool":"tsc","target":"source","entry":"strict","value":true,"severity":"error","rung":2,"run_point":"push"},`+bound, 1))
+}
+
+// tscBound binds base.errors.1 to tsc's strict beside its task binding, and
+// installs the plugin of the folder bundle in the book.
+func tscBound(t *testing.T, s builtSource, bundle string) {
+	t.Helper()
+	tscRuleBound(t, s)
 	// a copy inside the book, as a rulebook's author adds a plugin, of the two
 	// files a release ships: the digest approved here is then the release's
 	folder := filepath.Join("vendor", "tsc", "5.0.0")
