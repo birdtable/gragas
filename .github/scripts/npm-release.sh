@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The tag's npm packages, in two parts that no workflow calls:
+# The tag's npm packages, in two parts that release.yml's npm job has birdtable/ci's npm-release.yml call:
 #   pack     installs the explorer, builds the four packages other code imports and writes their
 #            archives, each with the release's versions, to $RUNNER_TEMP/npm-archives
 #            (explorer/scripts/npm-pack.ts). It needs no credential to publish with.
