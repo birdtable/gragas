@@ -8,6 +8,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -51,10 +52,12 @@ func toolsWorld(t *testing.T, files map[string]string) (*porttest.World, model.R
 }
 
 // servedBy installs at root a stand-in plugin named name at version whose
-// manifest names tool, and answers it.
+// manifest names tool and serves both targets the fixture books bind at, and
+// answers it.
 func servedBy(w *porttest.World, root model.Root, name, version, tool string) *porttest.StandinPlugin {
 	p := porttest.NewStandinPlugin()
 	p.Facts.Name, p.Facts.Version, p.Facts.Tool = name, version, tool
+	p.Facts.Targets = []plugin.Target{plugin.TargetSource, plugin.TargetConfig}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: name, Version: version}, p)
 	return p
 }

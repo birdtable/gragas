@@ -2,7 +2,6 @@ package journeys
 
 import (
 	"encoding/json"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // gitObject is a git object's full name, which a commit's time and author
@@ -70,20 +70,15 @@ func repoState(t *testing.T, repo string, env map[string]string) (refs map[strin
 func folderFiles(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	files := map[string]string{}
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
+	for _, e := range repotest.ListOrNone(t, dir, "") {
+		if e.Dir {
+			continue
 		}
-		rel, err := filepath.Rel(dir, p)
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(e.Path)))
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
-		b, err := os.ReadFile(p)
-		files[filepath.ToSlash(rel)] = string(b)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
+		files[e.Path] = string(b)
 	}
 	return files
 }

@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"io/fs"
 	"maps"
-	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -17,6 +15,7 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // folderSandbox gives a config read a real folder to run in and runs nothing.
@@ -150,19 +149,14 @@ func checkWithAReadStep(t *testing.T, project, conf, submodule string, extra map
 	}
 	maps.Copy(files, extra)
 	// the whole book: rulebook.json, the tables and the rule files
-	err := fs.WalkDir(os.DirFS(made), ".", func(at string, d fs.DirEntry, err error) error {
-		switch {
-		case err != nil:
-			return err
-		case d.IsDir() && at != "." && strings.HasPrefix(at, "."):
-			return fs.SkipDir
-		case !d.IsDir() && (path.Ext(at) == ".json" || path.Ext(at) == ".jsonl"):
+	for _, e := range repotest.List(t, made, "") {
+		at := e.Path
+		if top, _, inFolder := strings.Cut(at, "/"); e.Dir || inFolder && strings.HasPrefix(top, ".") {
+			continue
+		}
+		if path.Ext(at) == ".json" || path.Ext(at) == ".jsonl" {
 			files["book/"+at] = readIn(t, made, at)
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	writeFiles(t, dir, files)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "gc.auto", "0"}, {"config", "maintenance.auto", "false"}, {"add", "-A"}} {
@@ -191,6 +185,8 @@ func checkWithAReadStep(t *testing.T, project, conf, submodule string, extra map
 	w := porttest.NewWorld(t)
 	stand := porttest.NewStandinPlugin()
 	stand.Facts.Tool = tool
+	// the binding is at config: a plugin that does not serve it is not planned
+	stand.Facts.Targets = []plugin.Target{plugin.TargetConfig}
 	stand.Facts.Config = &plugin.ToolConfig{Files: []string{".golangci.yaml"}, Project: new(true)}
 	stand.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 	rounds := 0

@@ -22,10 +22,12 @@ const OwnWorkflow = ownWorkflow
 // project up, added to out: the file ownWorkflow whole, where it is there, was
 // read and no CI file runs the line; the first call without --ci of each; and
 // what of them could not be judged. It answers whether a file has the line
-// already. No workflow is given then, since a second job would stand beside that
-// one; where the line stands after a step that spoils it, and no other file runs
-// it, the step is said, in the words of check. Below the repository's root there
-// is no whole file, since its steps run at the root.
+// already. No workflow is given then: a second job that runs check would stand
+// beside that one, and as for the weekly one, the project's CI is set up already
+// and docs/checks.md holds the file. Where the line stands after a step that
+// spoils it, and no other file runs it, the step is said, in the words of check.
+// Below the repository's root there is no whole file, since its steps run at the
+// root.
 func (w wired) workflowsThere(words project.Words, places []string, out *model.ProjectWiring) bool {
 	repo, folder := w.repo, "."
 	if w.above != nil {

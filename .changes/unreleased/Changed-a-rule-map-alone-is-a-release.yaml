@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+    `gragas release` counts a rule map that is new, has other contents or is no longer shipped as a change since the last release, a patch at least, and names it by its path in the plan and in the changelog. A rulebook whose only change is its rule map can be released, as one that is archived needs.
+time: 2026-12-30T23:20:00Z

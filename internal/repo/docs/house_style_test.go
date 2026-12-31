@@ -1,8 +1,8 @@
 package docs
 
 import (
-	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"unicode"
+
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // The docs write British English and sentence-case headings. Code spans,
@@ -79,14 +81,11 @@ func TestTheDocsWriteBritishEnglishAndSentenceCase(t *testing.T) {
 	t.Parallel()
 	read := []string{filepath.Join(root, "README.md")}
 	for _, dir := range []string{"docs", "internal/host/assets/handbook"} {
-		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d fs.DirEntry, err error) error {
-			if err == nil && !d.IsDir() && strings.HasSuffix(path, ".md") && filepath.Base(path) != "surface.md" {
-				read = append(read, path)
+		top := filepath.Join(root, dir)
+		for _, e := range repotest.List(t, top, "") {
+			if !e.Dir && strings.HasSuffix(e.Path, ".md") && path.Base(e.Path) != "surface.md" {
+				read = append(read, filepath.Join(top, filepath.FromSlash(e.Path)))
 			}
-			return err
-		})
-		if err != nil {
-			t.Fatal(err)
 		}
 	}
 	for _, path := range read {

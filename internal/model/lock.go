@@ -48,6 +48,10 @@ type LockRecord struct {
 	// Provenance is the last move of the project to another release, nil where
 	// the lock holds none. It is there to be read: nothing is decided by it.
 	Provenance *LockProvenance `json:"provenance,omitzero"`
+	// Waits are the rules an upgrade found new, stricter or looser and no
+	// person has raised, a row an entry, in order of rule, tool, target and
+	// key. A lock where nothing waits has no such member.
+	Waits []LockWait `json:"waits,omitempty"`
 }
 
 // LockProvenance is the last upgrade or switch of a project: from what to what,
@@ -70,6 +74,48 @@ type LockRelease struct {
 	Release string `json:"release"`
 	// Version is a semantic version written whole with no v.
 	Version string `json:"version"`
+}
+
+// LockWait is one entry of a rule that waits.
+type LockWait struct {
+	Rule RuleID `json:"rule"`
+	// Tool, Target and Key name the entry.
+	Tool   string     `json:"tool"`
+	Target TargetType `json:"target"`
+	Key    string     `json:"key"`
+	// Since is the day the rule began to wait.
+	Since string `json:"since"`
+	// Held is what is in force until the rule is raised, or nil for a rule
+	// that was not in force: it waits at the level the pin says for such.
+	Held *LockSetting `json:"held,omitempty"`
+	// Waiting is what the release holds, in force once the rule is raised.
+	Waiting LockSetting `json:"waiting"`
+	// Looser says that Waiting reports less than Held.
+	Looser bool `json:"looser,omitzero"`
+	// Changed says that nothing could compare the two, so that Waiting may
+	// report less than Held, or more.
+	Changed bool `json:"changed,omitzero"`
+}
+
+// LockSetting is how an entry is held: its severity, and the value and the
+// options it has.
+type LockSetting struct {
+	Severity Severity `json:"severity"`
+	// Value and Options are left out only where the entry has none: false, 0
+	// and [] are values.
+	Value   any            `json:"value,omitzero"`
+	Options map[string]any `json:"options,omitzero"`
+	// Filled are the bindings behind an entry whose options the project's
+	// places fill, as their release writes them: each build fills them anew, so
+	// that Options follows a place the pin moves.
+	Filled []LockFill `json:"filled,omitempty"`
+}
+
+// LockFill is one binding of an entry that places fill.
+type LockFill struct {
+	Rule    RuleID         `json:"rule"`
+	Options map[string]any `json:"options,omitzero"`
+	Fills   any            `json:"fills,omitempty"`
 }
 
 // ChecksumsLimit is the most bytes a release's checksums.txt may hold.
@@ -158,4 +204,13 @@ func (l *LockRecord) WrittenFiles() []WrittenFile {
 		return nil
 	}
 	return l.Written
+}
+
+// WaitRows are the rows of the rules that wait, as the lock lists them, or
+// none when there is no lock.
+func (l *LockRecord) WaitRows() []LockWait {
+	if l == nil {
+		return nil
+	}
+	return l.Waits
 }

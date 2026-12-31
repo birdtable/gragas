@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "baseline.schema.json",
+  "title": "A line of a project's .gragas/baseline.jsonl (format 1)",
+  "description": "The record of weaker lines, switching-off comments and old findings, one line for each. A project with no file has recorded none. internal/core/project reads it in Go and holds each kind to the keys it needs, with the file and line of each refusal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "kind",
+    "tool"
+  ],
+  "properties": {
+    "count": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "findings: how many there were"
+    },
+    "file": {
+      "type": "string",
+      "pattern": "^(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+)(?:/(?:[^/:\\\\.][^/:\\\\]*|\\.[^/:\\\\.][^/:\\\\]*|\\.\\.[^/:\\\\]+))*$",
+      "description": "the file, from the project's root, slash-separated"
+    },
+    "folder": {
+      "type": "string",
+      "description": "weaker-value: the folder the value holds in"
+    },
+    "format": {
+      "type": "integer",
+      "const": 1,
+      "description": "the line's own version; the first is 1, and a newer one ends not ready"
+    },
+    "kind": {
+      "enum": [
+        "tool",
+        "weaker",
+        "weaker-value",
+        "comment-tool",
+        "comment",
+        "findings-tool",
+        "findings"
+      ]
+    },
+    "rule": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "text": {
+      "type": "string"
+    },
+    "theirs": {
+      "type": "string"
+    },
+    "tool": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  }
+}

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"file\":\"a.cfg\",\"format\":1,\"kind\":\"weaker\",\"rule\":\"a.1\",\"text\":\"x\",\"theirs\":\"off\",\"tool\":\"lint\"}\n")

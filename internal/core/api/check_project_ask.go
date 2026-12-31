@@ -45,6 +45,9 @@ type ProjectAsk struct {
 	WithdrawnDays int
 	// Kept is where the explain index is kept; its zero value keeps none.
 	Kept Kept
+	// Answers is where check keeps the plugins' answers for its next run, nil to
+	// keep none and read none. Its Plugins are beneath the OpenOnce of Plugins.
+	Answers port.Answers
 	// Releases is the releases cache a book's parent is read from, to resolve
 	// the chain the explain index keeps its preset of.
 	Releases Releases

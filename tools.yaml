@@ -7,8 +7,8 @@
 # `task tools` needs the network. A release tool is
 # fetched over https, its archive checked against the publisher's checksum
 # below before it is opened, and the program in it checked against its own
-# sha256 before it is placed. A go tool is built from the tools module
-# (tools/go.mod, verified against the checksum database when it is added) with
+# sha256 before it is placed. A go tool is built from its own module in
+# tools (<id>.mod, hatch's go.mod; verified against the checksum database when added) with
 # the toolchain go.mod pins, and the program checked against its sha256 before
 # it is placed. A program whose sum differs is refused and never run
 # (supply.provenance.7). A release archive is a .tar.gz or a .zip, and its
@@ -17,7 +17,7 @@
 #
 # The stated build of a go tool: task tools runs, from the root,
 #   CGO_ENABLED=0 GOAMD64=v1 GOARM64=v8.0 GOEXPERIMENT= GOFIPS140=off \
-#     go build -C tools -trimpath -buildvcs=false [-ldflags=<the row's ldflags>] -o .tools/bin/<id> <package>
+#     go build -C <the module's folder> [-modfile=<id>.mod] -trimpath -buildvcs=false [-ldflags=<the row's ldflags>] -o .tools/bin/<id> <package>
 # with GOTOOLCHAIN=go1.27.5 (the toolchain go.mod pins, which the Taskfile's
 # guard holds), GOFLAGS=-mod=readonly and GOWORK=off. That build prints the same
 # file on every machine of a system, so the platform's sha256 is the sha256 of
@@ -74,7 +74,7 @@
 # where it runs it.
 #
 # To bump a tool: change its version, its urls and archive sums from the
-# publisher's checksums, and its tools/go.mod line for a go tool; then put each
+# publisher's checksums, and the line of its module in tools for a go tool; then put each
 # platform's program sha256 here, from a build or an unpacked archive, and run
 # task tools. For a node tool, change its version in tools/.node/package.json
 # and run pnpm install there with the pnpm below, so pnpm-lock.yaml moves with
@@ -153,6 +153,42 @@ tools:
         member: goreleaser.exe
         sha256: 3dff4294558a0e7f417e8c21ff99321ea845640bc5e0d67944a7843caa4e3d62
 
+  # The archive's licence is Apache-2.0. The archive is checked against the
+  # publisher's checksums.txt of the release.
+  - id: cyclonedx-gomod
+    why: the SBOM of each release archive, read from its binary, .goreleaser.yaml sboms
+    version: 1.12.0
+    released: "2026-08-22"
+    from: release
+    run: [version]
+    says: "v1.12.0"
+    platforms:
+      darwin/amd64:
+        url: https://github.com/CycloneDX/cyclonedx-gomod/releases/download/v1.12.0/cyclonedx-gomod_1.12.0_darwin_amd64.tar.gz
+        archive: 94ab2d999341e4bc8d26767bffda2823ac4507c2f17c01af6d3738f5341b9e85
+        member: cyclonedx-gomod
+        sha256: e831af9438200f05bd444a74d7e97d1b5e8a689a3043eb251e944987c51947ac
+      darwin/arm64:
+        url: https://github.com/CycloneDX/cyclonedx-gomod/releases/download/v1.12.0/cyclonedx-gomod_1.12.0_darwin_arm64.tar.gz
+        archive: 43dcd58b7a7ef9d84a2d21df9c6eeeb907d5b4ee2b1fe6c1330e5bc9b478281e
+        member: cyclonedx-gomod
+        sha256: 3e9882931fac47e625b27715da2221521f488da6f86b6d146fff29f4e29e9716
+      linux/amd64:
+        url: https://github.com/CycloneDX/cyclonedx-gomod/releases/download/v1.12.0/cyclonedx-gomod_1.12.0_linux_amd64.tar.gz
+        archive: 004b9f5cc595b797fb5423e2ae4c97bcf0f18c712ed2faee1640b09e5efd6d15
+        member: cyclonedx-gomod
+        sha256: 2238adac4b5e36926d388461e72ef1ae8caaf4ac11c221ac5fab4e76d7a29861
+      linux/arm64:
+        url: https://github.com/CycloneDX/cyclonedx-gomod/releases/download/v1.12.0/cyclonedx-gomod_1.12.0_linux_arm64.tar.gz
+        archive: b6dd6424755e61c0f7fcd36074fbb78798a33c52f1bd35dd177ba62eccadf404
+        member: cyclonedx-gomod
+        sha256: 896bd0edde78aa87e80a228aa5612950bae1ebfb1889b54e89f234c11bd2675b
+      windows/amd64:
+        url: https://github.com/CycloneDX/cyclonedx-gomod/releases/download/v1.12.0/cyclonedx-gomod_1.12.0_windows_amd64.zip
+        archive: b5d2fc679928a0e1ff6d8d6f76e273c1c801f3b69d9d1cf71920f41e5661bcb7
+        member: cyclonedx-gomod.exe
+        sha256: fed00bff09fdbb1b25894e1782273cb22a40f785b138474eb9e2b4f7274a10e0
+
   - id: gitleaks
     why: the secret scanner, task secrets
     version: v8.30.1
@@ -193,7 +229,7 @@ tools:
     run: [--version]
     says: "3.54.0"
     no-windows: "task is held by its build info, with no sha256 pinned on any system"
-    no-sha256: "task is held by its build info against tools/go.sum on every system, with no sha256 pinned"
+    no-sha256: "task is held by its build info against tools/task/go.sum on every system, with no sha256 pinned"
 
   # go-licenses prints no version, so its build info is the read-back, and
   # the run proves it starts.

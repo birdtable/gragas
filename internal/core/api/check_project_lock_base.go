@@ -45,6 +45,9 @@ func lockBaseChecks(ctx context.Context, l project.Loaded, list NameList, ask Pr
 		return out
 	}
 	out.NotChecked = append(out.NotChecked, placeLost(list, file, was.Package, now.Package)...)
+	if was.ReleaseVersion() == now.ReleaseVersion() {
+		out.Findings = append(out.Findings, waitsAtBase(file, was.Waits, now.Waits)...)
+	}
 	if was.ReleaseVersion() != now.ReleaseVersion() || was.Fingerprint == now.Fingerprint {
 		return out
 	}

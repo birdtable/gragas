@@ -86,6 +86,11 @@ jobs:
       tools-key-files: |
         tools.yaml
         tools/go.sum
+        tools/task/go.sum
+        tools/gitleaks.sum
+        tools/govulncheck/go.sum
+        tools/go-licenses/go.sum
+        tools/dupl/go.sum
         tools.lock
       # This long because the shipped plugins run in both engines in these tests.
       test-timeout: 90m
@@ -98,7 +103,8 @@ jobs:
       # plugin still runs where the system refuses a program the code it writes at run time: on Linux the guard is
       # MemoryDenyWriteExecute, and a project's check says the line (.github/scripts/compiler-refused.sh); on Windows it is
       # the block on dynamic code, set for a test binary's name (.github/scripts/compiler-refused-windows.sh). The row
-      # ci-measure times the store at 20,000 rules on GitHub's Linux runner, the machine its floors are of.
+      # ci-measure times the store at 20,000 rules on GitHub's Linux runner, the machine its floors are of. The row
+      # ci-edit-lint times the explorer's edit lint through its warm server (gate/ci-edit-lint.sh).
       extra-checks: |
         [{"task": "ci-release-tests", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-gragas", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
@@ -108,6 +114,7 @@ jobs:
          {"task": "ci-release-secrets", "timeout": 60},
          {"task": "ci-try-empty", "timeout": 45},
          {"task": "ci-measure", "timeout": 30},
+         {"task": "ci-edit-lint", "timeout": 30},
          {"task": "ci-compiler-refused", "systems": ["ubuntu-latest", "ubuntu-24.04-arm"], "timeout": 30},
          {"task": "ci-compiler-refused-windows", "systems": ["windows-latest"], "timeout": 30}]
       # The eight packages of the core domain that hold no test file: four cli command packages, the command
@@ -160,7 +167,10 @@ jobs:
       prebuild-command: bash .github/scripts/release-build.sh prebuild
       build-command: bash .github/scripts/release-build.sh build
       check-command: bash .github/scripts/release-build.sh check
-      assets: '*.tar.gz'
+      # each archive and its SBOM, one glob a line
+      assets: |-
+        *.tar.gz
+        *.cdx.json
       install: >-
         [{"os": "ubuntu-latest", "archive": "linux_amd64.tar.gz"},
         {"os": "macos-latest", "archive": "darwin_arm64.tar.gz"}]

@@ -30,14 +30,6 @@ func TestALedgersRefusalHidesAListedName(t *testing.T) {
 			return coreapi.Waive(t.Context(), p, model.ChangeAsk{Command: "gragas waive", Applies: "gragas waive --apply", Who: testWho, Run: "run-2"}, la, req)
 		}
 	}
-	count := func(edit func(*model.CountBaseline)) func(*testing.T, port.Ports, coreapi.LedgerAsk) (*coreapi.Change, *model.Refusal, error) {
-		req := firstCount()
-		edit(&req)
-		return func(t *testing.T, p port.Ports, la coreapi.LedgerAsk) (*coreapi.Change, *model.Refusal, error) {
-			t.Helper()
-			return coreapi.Baseline(t.Context(), p, model.ChangeAsk{Command: "gragas baseline", Applies: "gragas baseline --apply", Who: testWho, Run: "run-2"}, la, req)
-		}
-	}
 	for name, c := range map[string]struct {
 		of         func(*testing.T, port.Ports, coreapi.LedgerAsk) (*coreapi.Change, *model.Refusal, error)
 		word       string
@@ -48,12 +40,6 @@ func TestALedgersRefusalHidesAListedName(t *testing.T) {
 			"no rule of the release the lock names has the id or alias <name>", "gragas waive --help"},
 		"a waiver's path": {waive(func(r *model.WaiveRule) { r.Path = "/work/" + madeUpName + "/a.go" }), madeUpName, nil,
 			`--path "/work/<name>/a.go" is not`, project.WaiveLine},
-		"a baseline's rule": {count(func(r *model.CountBaseline) { r.Rule = madeUpName }), madeUpName, nil,
-			"no rule of the release the lock names has the id or alias <name>", "gragas baseline --help"},
-		"a baseline that is not there": {count(func(r *model.CountBaseline) { *r = model.CountBaseline{ID: madeUpName, Count: 1, Counted: true} }), madeUpName, nil,
-			"the baselines file holds no baseline <name>, and a new one gives --rule", project.BaselineLine},
-		"an old record's folder": {count(func(*model.CountBaseline) {}), madeUpName, map[string]string{".gragas/" + madeUpName + "/b.yaml": "a\n"},
-			".gragas/<name>/b.yaml is not read any more", "save it as .gragas/<name>/b.json"},
 	} {
 		for list, hidden := range map[string]bool{hashOf(c.word): true, "^" + c.word + "$\n": true, otherHash(): false} {
 			p, la := ledgerIn(t, list, ledgerFiles(madeUpName))

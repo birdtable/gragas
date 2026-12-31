@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -37,29 +39,37 @@ func Preset(ctx context.Context, p port.Ports, ask model.ChangeAsk) (*Change, *m
 }
 
 // PresetWithLists is Preset that writes too the upstream lists ReadUpstreamLists
-// read into rep. A names list that cannot be read ends it before a plan.
+// read into rep. It may write where a rulebook's presets and its lists lie
+// (presetScope), whatever the plan names. A list saved after rep was read ends
+// an applied run refused (planLists), and a names list that cannot be read ends
+// it before a plan.
 func PresetWithLists(ctx context.Context, p port.Ports, ask model.ChangeAsk, rep PresetReport) (*Change, *model.Refusal, error) {
 	mask, err := planWords(p.Owned, ask.NamesFile)
 	if err != nil {
 		return nil, nil, err
 	}
-	plan := func(ctx context.Context) (presetPlanned, error) {
+	plan := func(ctx context.Context, again string) (presetPlanned, error) {
 		m, err := presetPlan(ctx, p, ask.Root, mask)
 		if err != nil {
 			return m, err
 		}
-		return m, rep.planLists(p, ask.Root, mask, &m)
+		return m, rep.planLists(p, ask.Root, mask, again, &m)
 	}
-	first, err := plan(ctx)
+	first, err := plan(ctx, "")
 	if err != nil {
 		return nil, nil, err
 	}
 	var cur presetPlanned
+	var c *Change
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run,
-		Scope: first.paths,
+		Scope: presetScope(first.dir),
 		Plan: func(ctx context.Context) (model.Plan, error) {
-			m, err := plan(ctx)
+			again := ""
+			if c.applying {
+				again = ask.Applies
+			}
+			m, err := plan(ctx, again)
 			if err != nil {
 				return model.Plan{}, err
 			}
@@ -68,18 +78,26 @@ func PresetWithLists(ctx context.Context, p port.Ports, ask model.ChangeAsk, rep
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return cur.targets, nil },
 	}
-	c := NewChange(p, ask.Root, spec)
+	c = NewChange(p, ask.Root, spec)
 	// an applied run names each file it wrote, on the screen as in --json, and
 	// says of one that was there that it differed
 	c.closing = func() (string, string) { return strings.Join(eachSaid(cur.wrote, mask), "; "), "" }
 	return c, nil, nil
 }
 
+// presetScope is where gragas preset may write or remove a file in a rulebook
+// whose rulebook.json lies in the folder dir: below the folder of a tool in
+// presets/, never in presets/ itself, and the upstream list of a tool.
+func presetScope(dir string) []string {
+	return []string{path.Join(presetsDir, "*", "**", "*"), path.Join(dir, contract.UpstreamFile("*"))}
+}
+
 // presetPlanned is what a read of the tree decides: the targets to write, the
 // delta and the sections that say so, and the inputs read.
 type presetPlanned struct {
+	// dir is the folder of rulebook.json below the root, "" for the root
+	dir      string
 	targets  []model.Target
-	paths    []string
 	delta    model.Delta
 	sections []model.Section
 	inputs   []model.Input
@@ -92,7 +110,7 @@ func presetPlan(ctx context.Context, p port.Ports, root model.Root, mask func(st
 	if err != nil {
 		return presetPlanned{}, err
 	}
-	var out presetPlanned
+	out := presetPlanned{dir: made.dir}
 	files, lines := made.toWrite()
 	for _, f := range files {
 		have, err := p.Tree.Read(root, f.Path)
@@ -113,7 +131,6 @@ func presetPlan(ctx context.Context, p port.Ports, root model.Root, mask func(st
 			return presetPlanned{}, fmt.Errorf("%s could not be read: %w", f.Path, err)
 		}
 		out.inputs = append(out.inputs, in)
-		out.paths = append(out.paths, f.Path)
 		out.targets = append(out.targets, model.Target{Path: f.Path, Before: in.Digest, Data: f.Data})
 		out.delta.Changes = append(out.delta.Changes, model.Change{Entity: "file:" + f.Path, Field: "content", After: "the preset of " + f.Tool})
 	}

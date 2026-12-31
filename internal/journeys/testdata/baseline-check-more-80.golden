@@ -1,0 +1,9 @@
+$ gragas baseline report.txt --tool golangci-lint --check
+--- exit 1
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+more findings than recorded
+  base.errors.1 in internal/a.go: 2 recorded, 3 now
+
+  findings   the report holds more findings than recorded
+--- stderr

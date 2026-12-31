@@ -105,7 +105,7 @@ func unjudgedKeys(rules map[string]string, released bool, must []string) []model
 	var out []model.NotChecked
 	for _, k := range slices.Sorted(maps.Keys(rules)) {
 		// the baseline checks say under this key what they could not judge
-		if k == audit.KeyBaselines || released && (k == audit.KeyInstalled || k == audit.KeyPlaced) {
+		if released && (k == audit.KeyInstalled || k == audit.KeyPlaced) {
 			continue
 		}
 		if !slices.Contains(repoKeys(), k) {
@@ -134,7 +134,7 @@ func repoRules(b model.Book, parts []string) map[string]string {
 			continue
 		}
 		id := string(r.ID)
-		if part, _, _ := strings.Cut(id, "."); !slices.Contains(parts, part) {
+		if !followedRule(r, parts) {
 			continue
 		}
 		for _, bd := range r.Bindings {
@@ -175,11 +175,25 @@ func mustRules(b model.Book, parts []string, sets []model.FolderSet, cleared fun
 	return out
 }
 
+// followedRule is whether a project that follows parts is held to r: its part
+// is followed, or it is the project's own, as Scope.Applies has it.
+func followedRule(r model.Rule, parts []string) bool {
+	part, _, _ := strings.Cut(string(r.ID), ".")
+	return r.Own || slices.Contains(parts, part)
+}
+
+// followedID is followedRule for the id of a rule that the book may not hold:
+// an own rule's id is one that starts with the pin's name.
+func followedID(pin model.Pin, id string) bool {
+	part, _, _ := strings.Cut(id, ".")
+	return followedRule(model.Rule{ID: model.RuleID(id), Own: part == pin.Name}, pin.Parts())
+}
+
 // mustOfParts are the must rules in force of the parts.
 func mustOfParts(b model.Book, parts []string) []model.Rule {
 	var out []model.Rule
 	for _, r := range b.Rules {
-		if part, _, _ := strings.Cut(string(r.ID), "."); r.Status == model.Active && isMust(r) && slices.Contains(parts, part) {
+		if r.Status == model.Active && isMust(r) && followedRule(r, parts) {
 			out = append(out, r)
 		}
 	}

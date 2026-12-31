@@ -25,6 +25,9 @@ import (
 // writtenBook is the rulebook a change writes its records to, as it was read.
 type writtenBook struct {
 	format.Loaded
+	// found is what the load found wrong with a rulebook the store took, each
+	// as it may be said.
+	found []model.Finding
 }
 
 // loadWritten reads the rulebook under root from its tables. A
@@ -47,7 +50,7 @@ func loadWritten(ctx context.Context, p port.Ports, root model.Root, names *form
 	if _, err := p.Tree.Read(root, below(dir, format.RulebookFile)); err == nil {
 		l.Files = []string{below(dir, format.RulebookFile)}
 	}
-	return writtenBook{l}, nil
+	return writtenBook{Loaded: l, found: r.Findings}, nil
 }
 
 // recordRelease is the record function of a yes over a release: the history
@@ -65,6 +68,22 @@ func (b writtenBook) releaseFiles() []string {
 	}
 	files := contract.TableFiles()
 	return []string{below(b.Dir, files["rulebook"]), below(b.Dir, files["tested_tools"]), below(b.Dir, files["tested_plugins"]), below(b.Dir, files["tested_adapters"])}
+}
+
+// RulebookName is the name of the rulebook under root, as its tables say it,
+// and empty where no rulebook there reads: what a step that is hard to take
+// back asks a person to type. It is for the asking alone, and the plan of the
+// step holds the name it read itself.
+func RulebookName(ctx context.Context, p port.Ports, root model.Root) string {
+	at, err := findBook(p.Tree, root)
+	if err != nil {
+		return ""
+	}
+	l, err := at.read(ctx, p, p.Tree, root)
+	if err != nil {
+		return ""
+	}
+	return l.Book.Identity.Name
 }
 
 // identityName is the name of the file that says who the rulebook under root

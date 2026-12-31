@@ -222,8 +222,8 @@ func Terminal(t *testing.T, build func(t *testing.T, lines []string) port.Termin
 		saysEach(t, "Line", lines, func() (string, error) { return term.Line(t.Context()) })
 	})
 	t.Run("a pick with nothing to choose from picks nothing", func(t *testing.T) {
-		if v, ok := build(t, nil).Pick("What now?", nil, "gragas <command>"); ok || v != "" {
-			t.Errorf("Pick with no choice = %q, %v, want nothing picked", v, ok)
+		if v, how := build(t, nil).Pick("What now?", nil, "gragas <command>"); how != model.PickNotAsked || v != "" {
+			t.Errorf("Pick with no choice = %q, %v, want a menu not asked", v, how)
 		}
 		_ = build(t, nil).CanAsk()
 	})

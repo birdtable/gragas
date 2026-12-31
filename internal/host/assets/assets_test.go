@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/birdtable/gragas/internal/host/assets"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/port/contracttest"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
@@ -28,20 +30,17 @@ func dataFolders() []string {
 func diskFiles(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || d.Name() == ".placeholder" || d.Name() == ".gitkeep" {
-			return err
+	for _, e := range repotest.List(t, dir, "") {
+		if name := path.Base(e.Path); e.Dir || name == ".placeholder" || name == ".gitkeep" {
+			continue
 		}
+		p := filepath.Join(dir, filepath.FromSlash(e.Path))
 		b, err := os.ReadFile(p)
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
 		rel, _ := filepath.Rel(dir, p)
 		out[filepath.ToSlash(rel)] = string(b)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	return out
 }
@@ -112,14 +111,10 @@ func TestThePlaceholderIsADataPageWithAMarkerTheReleaseCanRefuse(t *testing.T) {
 			t.Errorf("the placeholder lacks %q", want)
 		}
 	}
-	err = filepath.WalkDir("explorer-placeholder", func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && strings.HasSuffix(p, ".go") {
-			t.Errorf("%s: code in the placeholder's folder; it is a data page", p)
+	for _, e := range repotest.List(t, "explorer-placeholder", "") {
+		if !e.Dir && strings.HasSuffix(e.Path, ".go") {
+			t.Errorf("%s: code in the placeholder's folder; it is a data page", e.Path)
 		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 }
 

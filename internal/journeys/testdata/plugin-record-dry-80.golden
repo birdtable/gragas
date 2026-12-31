@@ -16,6 +16,5 @@ what is written where
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
-    gragas plugin record author/standin/1.0.0 --fixture src/a.txt --op findings
---apply
+    gragas plugin record author/standin/1.0.0 --fixture src/a.txt --op findings --apply
 --- stderr

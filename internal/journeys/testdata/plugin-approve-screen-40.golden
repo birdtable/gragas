@@ -70,8 +70,5 @@ changes.
   done       nothing was recorded yet:
   read what the approval covers, and
   approve the digest shown
-    gragas plugin approve lint-a@1.0.0
---digest
-<lint-a@1.0.0>
---apply
+    gragas plugin approve lint-a@1.0.0 --digest <lint-a@1.0.0> --apply
 --- stderr

@@ -2,13 +2,14 @@ package journeys
 
 import (
 	"encoding/json"
-	"io/fs"
 	"maps"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // ruleFiles are the rule files that hold lines, each a rule as its file holds
@@ -40,13 +41,14 @@ func ruleFiles(t *testing.T, layer string, lines ...string) map[string]string {
 func editRule(t *testing.T, book, id string, keys map[string]any) {
 	t.Helper()
 	edited := 0
-	err := filepath.WalkDir(book, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || filepath.Base(filepath.Dir(p)) != "rules" || filepath.Ext(p) != ".jsonl" {
-			return err
+	for _, e := range repotest.ListOrNone(t, book, "") {
+		p := filepath.Join(book, filepath.FromSlash(e.Path))
+		if e.Dir || filepath.Base(filepath.Dir(p)) != "rules" || filepath.Ext(p) != ".jsonl" {
+			continue
 		}
 		data, err := os.ReadFile(p)
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
 		lines := strings.SplitAfter(string(data), "\n")
 		for i, line := range lines {
@@ -55,7 +57,7 @@ func editRule(t *testing.T, book, id string, keys map[string]any) {
 			}
 			var row map[string]any
 			if err := json.Unmarshal([]byte(line), &row); err != nil {
-				return err
+				t.Fatal(err)
 			}
 			if row["id"] != id {
 				continue
@@ -63,15 +65,14 @@ func editRule(t *testing.T, book, id string, keys map[string]any) {
 			maps.Copy(row, keys)
 			next, err := json.Marshal(row)
 			if err != nil {
-				return err
+				t.Fatal(err)
 			}
 			lines[i] = string(next) + "\n"
 			edited++
 		}
-		return os.WriteFile(p, []byte(strings.Join(lines, "")), 0o600)
-	})
-	if err != nil {
-		t.Fatal(err)
+		if err := os.WriteFile(p, []byte(strings.Join(lines, "")), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if edited != 1 {
 		t.Fatalf("%d lines of the rulebook's rule files are the rule %s, want one", edited, id)

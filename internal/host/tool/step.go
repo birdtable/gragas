@@ -260,6 +260,9 @@ func (b *bound) launchOf(j judgedStep) (launch, func(), error) {
 		env: j.path.path, wait: b.t.wait, mib: scratch.MemoryMiB, stdin: j.stdin, max: plugin.MaxStream, cache: cache.vars, homeCache: cache.home,
 		stood: slices.Concat(b.stood, cache.stood)}
 	l.wait = min(l.wait, time.Duration(scratch.Seconds)*time.Second) // Bind held Seconds to 1 or more
+	if told := b.scope.Ran; told != nil {
+		l.ran = func() { told(j.level) }
+	}
 	end, err = b.housed(&l, j.f, j.level)
 	return l, end, err
 }
@@ -296,7 +299,7 @@ func (b *bound) housed(l *launch, f model.Found, level plugin.Level) (end func()
 	if b.t.cfg.Home == "" {
 		home, ended, herr := b.t.runHome("step", hosttrust.WorkTree(string(b.scope.Root)), hosttrust.Apart{Name: "the step's scratch folder", Dir: made(b.scope.Scratch)})
 		if herr != nil {
-			return end, herr
+			return end, homeRefusal(herr)
 		}
 		end, l.home = ended, filepath.ToSlash(home)
 		at, err := standing("the step's Home", home)

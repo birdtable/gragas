@@ -67,18 +67,29 @@ func levelEnded(k model.PinLevel, day string) bool {
 // from the project's root, "" for no path in particular. Of two lines as near,
 // the louder holds.
 func LevelAt(levels []model.PinLevel, r model.Rule, day, at string) (model.PinLevel, bool) {
+	// Where the lock's line holds with a package's lines for all and for a
+	// subject left out, the rule waits there, and they do not move it.
+	if k, found := holding(levels, r, day, at, true); found && k.Waiting {
+		return k, true
+	}
+	return holding(levels, r, day, at, false)
+}
+
+// holding is LevelAt among levels, without a package's lines that name r less
+// narrowly than a rule where waiting is true.
+func holding(levels []model.PinLevel, r model.Rule, day, at string, waiting bool) (model.PinLevel, bool) {
 	var best model.PinLevel
 	found, names, depth := false, 0, 0
 	for _, k := range levels {
 		n, ok := levelNames(k, r)
-		if !ok || levelEnded(k, day) {
+		if !ok || levelEnded(k, day) || waiting && !movesWaiting(k, n) {
 			continue
 		}
 		d, covers := line{in: k.In}.depth(at)
 		if !covers {
 			continue
 		}
-		c := nearer(n, d, names, depth)
+		c := cmp.Or(compareLayers(k, best), nearer(n, d, names, depth))
 		if !found || c > 0 || c == 0 && loudness(k.Is) > loudness(best.Is) {
 			best, found, names, depth = k, true, n, d
 		}
@@ -163,8 +174,8 @@ func levelPlaces(is model.Loudness, places, asked []string, word map[string]mode
 func LevelFaults(levels []model.PinLevel, rules []model.Rule) []Finding {
 	var out []Finding
 	for _, k := range levels {
-		if k.For != model.LevelForAll && !slices.ContainsFunc(rules, func(r model.Rule) bool { _, ok := levelNames(k, r); return ok }) {
-			out = append(out, finding(".gragas/pin.json", k.Line, "a line of level is for %q, which names no rule of the release", k.For))
+		if k.For != model.LevelForAll && k.For != model.LevelForNew && !slices.ContainsFunc(rules, func(r model.Rule) bool { _, ok := levelNames(k, r); return ok }) {
+			out = append(out, finding(cmp.Or(k.File, ".gragas/pin.json"), k.Line, "a line of level is for %q, which names no rule of the release", k.For))
 		}
 	}
 	return out

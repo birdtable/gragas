@@ -206,6 +206,29 @@ func toolCILine(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wir
 	return []model.WiringLine{atPlace(model.WiringLine{Kind: model.WiringCI, Tool: tool, Text: ci}, files.ci(), "one step of your CI, after the install")}
 }
 
+// askedHere is why init prints no line of m, "" where it prints them.
+// forWorkflow is set where the only file m has to judge is the workflow init is
+// about to give.
+func askedHere(m modelplugin.Tool, ask ProjectWiringAsk, files wired) (why string, forWorkflow bool) {
+	why = files.judged.nothing(m)
+	if why != "" && ask.wholeWorkflow && judgesNewWorkflow(m, ask, files) {
+		return "", true
+	}
+	return why, false
+}
+
+// givesWorkflow says whether every CI line of tools can be a step of the
+// workflow init gives: with one that cannot (ciFacts.fill), it gives none.
+func givesWorkflow(tools []string, ask ProjectWiringAsk, files wired) bool {
+	return !slices.ContainsFunc(tools, func(tool string) bool {
+		return slices.ContainsFunc(toolCILine(tool, ask.Released[tool], ask, files), func(l model.WiringLine) bool { return !stepOfWorkflow(l.Text) })
+	})
+}
+
+// stepOfWorkflow says whether text, a tool's CI line, can be a step of the
+// whole workflow.
+func stepOfWorkflow(text string) bool { return !strings.Contains(text, "sha256:") && !unwritable(text) }
+
 // judgesNewWorkflow says whether m judges the workflow init is about to give
 // whole: once that is saved, check asks for the step of the tool.
 func judgesNewWorkflow(m modelplugin.Tool, ask ProjectWiringAsk, files wired) bool {

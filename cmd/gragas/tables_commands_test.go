@@ -62,7 +62,7 @@ func TestEveryCommandRunsOverARulebookKeptAsTables(t *testing.T) {
 	for _, args := range [][]string{
 		{"validate"}, {"check"}, {"explain", "base.general.1"}, {"coverage"}, {"tools"}, {"preset"}, {"fetch"},
 		{"release", "--releases", releases},
-		{"withdraw", "v1.0.0", "--reason", "wrong"}, {"status"}, {"baseline"}, {"prove"},
+		{"withdraw", "v1.0.0", "--reason", "wrong"}, {"archive", "globex"}, {"status"}, {"baseline"}, {"prove"},
 		{"waive", "base.general.1", "--reason", "later"}, {"explain", "--project"}, {"check", "--project"}, {"upgrade"},
 		{"rule", "edit", "base.general.1", "--statement", "Say why not."},
 		{"tags", "add", "language:go"},

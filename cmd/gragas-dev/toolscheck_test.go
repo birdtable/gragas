@@ -17,7 +17,7 @@ import (
 
 // checkedRepo is a repository folder for tools-check: tools.yaml holding task,
 // a go tool, by the lock alone (its no-sha256, as the repository's own row
-// says), tools/go.sum copied from the repository's own, and in
+// says), tools/task/go.sum copied from the repository's own, and in
 // .tools/bin the repository's pinned task and a placeholder for each other name
 // of stale. The pinned task is the one program built from the lock that every
 // clone has once its tools are installed.
@@ -32,7 +32,7 @@ func checkedRepo(t *testing.T, stale ...string) string {
 	if err != nil {
 		t.Fatal("the pinned task is not installed: run task tools")
 	}
-	sum, err := os.ReadFile(filepath.Join("..", "..", "tools", "go.sum"))
+	sum, err := os.ReadFile(filepath.Join("..", "..", "tools", "task", "go.sum"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func checkedRepo(t *testing.T, stale ...string) string {
 	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), []byte("tools:"+taskByTheLock), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for name, body := range map[string][]byte{"tools/go.sum": sum, ".tools/bin/task": pinnedTask} {
+	for name, body := range map[string][]byte{"tools/task/go.sum": sum, ".tools/bin/task": pinnedTask} {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
@@ -84,7 +84,7 @@ func TestToolsCheckHoldsEveryPinInOneRunAndNamesEachThatIsNot(t *testing.T) {
 
 	stale := checkedRepo(t, "gotestsum")
 	got, _ = check(stale, "task", "gotestsum")
-	if len(got) != 1 || !strings.Contains(got[0], "tools-check: gotestsum in .tools/bin is not built from tools/go.sum") || !strings.HasSuffix(got[0], "run task tools") {
+	if len(got) != 1 || !strings.Contains(got[0], "tools-check: gotestsum in .tools/bin is not built from tools/gotestsum/go.sum") || !strings.HasSuffix(got[0], "run task tools") {
 		t.Errorf("a go tool built outside the lock: %q, want it named alone, task being the pinned one", got)
 	}
 }
@@ -109,16 +109,16 @@ func TestToolsCheckEndsOnTheClosingCodes(t *testing.T) {
 	}
 }
 
-// TestToolsCheckReadsItsPathsFromItsFlags: the lock file, the
+// TestToolsCheckReadsItsPathsFromItsFlags: the folder of the module files, the
 // file pinning the release tools and the folder of the tools are the flags'
-// --lock, --pins and --bin, each read from -C when it is not absolute, so a
+// --module, --pins and --bin, each read from -C when it is not absolute, so a
 // repository that keeps them elsewhere, or a preset another repository
 // includes, needs no gragas path. The same repository with the defaults
 // finds none of them and is red.
 func TestToolsCheckReadsItsPathsFromItsFlags(t *testing.T) {
 	t.Parallel()
 	dir := checkedRepo(t)
-	moves := map[string]string{"tools/go.sum": "locks/tools.sum", "tools.yaml": "pins/release.yaml", ".tools/bin": "bin"}
+	moves := map[string]string{"tools/task/go.sum": "locks/task/go.sum", "tools.yaml": "pins/release.yaml", ".tools/bin": "bin"}
 	for from, to := range moves {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, to)), 0o755); err != nil {
 			t.Fatal(err)
@@ -128,13 +128,28 @@ func TestToolsCheckReadsItsPathsFromItsFlags(t *testing.T) {
 		}
 	}
 	var out, errOut bytes.Buffer
-	args := []string{"-C", dir, "--platform", "linux/amd64", "--lock", "locks/tools.sum", "--pins", "pins/release.yaml", "--bin", filepath.Join(dir, "bin"), "--go", "task"}
+	args := []string{"-C", dir, "--platform", "linux/amd64", "--module", "locks", "--pins", "pins/release.yaml", "--bin", filepath.Join(dir, "bin"), "--go", "task"}
 	if code := runToolsCheck(t.Context(), os.Environ(), args, &out, &errOut); code != exitDone {
 		t.Errorf("paths given by flags: exit %d, stderr %q", code, errOut.String())
 	}
 	errOut.Reset()
 	if code := runToolsCheck(t.Context(), os.Environ(), []string{"-C", dir, "--platform", "linux/amd64", "--go", "task"}, &out, &errOut); code != exitFailed {
 		t.Errorf("the default paths in a repository that keeps them elsewhere: exit %d, want red", code)
+	}
+}
+
+// TestAToolIsHeldToItsOwnModulesSumFile: task built from the lines of
+// tools/task/go.sum is red when those lines are only hatch's tools/go.sum, and
+// the refusal names the file it was held to.
+func TestAToolIsHeldToItsOwnModulesSumFile(t *testing.T) {
+	t.Parallel()
+	dir := checkedRepo(t)
+	if err := os.Rename(filepath.Join(dir, "tools", "task", "go.sum"), filepath.Join(dir, "tools", "go.sum")); err != nil {
+		t.Fatal(err)
+	}
+	got := toolsCheck(t.Context(), toolsCheckJob{environ: os.Environ(), dir: dir, platform: "linux/amd64", goTools: []string{"task"}}, &say.Speaker{W: &bytes.Buffer{}})
+	if len(got) != 1 || !strings.Contains(got[0], "is not built from tools/task/go.sum") {
+		t.Errorf("task with its lines in another module's sum file: %q, want it red, naming tools/task/go.sum", got)
 	}
 }
 

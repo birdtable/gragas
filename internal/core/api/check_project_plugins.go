@@ -257,10 +257,10 @@ func addUnread(res *audit.Result, tool string, unread []string) {
 	}
 }
 
-// judges is whether the group's bindings hold rule's binding bd and it waits
-// for no place.
+// judges is whether the group's bindings hold rule's binding bd, at a target its
+// tool's plugin serves, and it waits for no place.
 func (p pluginTools) judges(g configGroup, rule model.RuleID, bd model.Binding) bool {
-	return !p.waits[waitingBinding{string(rule), bd.Tool, bd.Key}] && slices.ContainsFunc(g.bindings, func(b audit.Binding) bool {
+	return !p.unserved(bd) && !p.waits[waitingBinding{string(rule), bd.Tool, bd.Key}] && slices.ContainsFunc(g.bindings, func(b audit.Binding) bool {
 		return b.Rule == string(rule) && b.Tool == bd.Tool && b.Key == bd.Key
 	})
 }

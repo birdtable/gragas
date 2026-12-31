@@ -162,7 +162,8 @@ func TestAFindingTheRunNamedIsSaidAsOneThatEndsTheCheck(t *testing.T) {
 		s = found(asked)
 		s.sarif = true
 		runCheck(t, s)
-		if doc := strings.Join(strings.Fields(string(*s.encoded)), ""); strings.Contains(doc, `"level":"note"`) == asked || !strings.Contains(doc, "counts") {
+		result := `"ruleId":"` + model.ProjectCheckID(model.GateCounts) + `"`
+		if doc := strings.Join(strings.Fields(string(*s.encoded)), ""); strings.Contains(doc, `"level":"note"`) == asked || !strings.Contains(doc, result) {
 			t.Errorf("asked %t: the SARIF document is %s", asked, doc)
 		}
 	}

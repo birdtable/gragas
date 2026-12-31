@@ -67,6 +67,10 @@ func checkProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	ask.start, ask.pinFile = start, pinFile
 	// taken before anything is judged
 	ask.read = newHeldInputs(p, l, ask.Files)
+	if store, ok := ask.Answers.(*keptAnswers); ok {
+		store.bind(p, ask.Kept, l.Root, ask.Plugins.Reads)
+		defer store.trim()
+	}
 	out, got, err := checkProject(ctx, p, l, ask)
 	if err != nil {
 		return out, err

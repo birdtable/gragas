@@ -17,6 +17,17 @@ The plan names the rules of your project that change, with each tool setting tha
 
 Below the plan, `gragas upgrade` prints the lines of your own files that the new release asks for otherwise: the ones to add, each changed one over what it was, and the ones it asks for no more. It writes none of them. A place the rulebook declares and your pin doesn't name is in the plan, with the rules that wait for it.
 
+## Take a rule that waits into force
+
+An upgrade turns no build red and loosens none. A new rule waits at report, and a rule that got stricter or looser keeps the value it had. The plan lists them under "Rules that wait", and the lock keeps both values. Take the one that waits, a rule at a time:
+
+```text
+gragas raise <rule>            what the waiting value changes, and nothing written
+gragas raise <rule> --apply    take it, and write the placed files again
+```
+
+A rule of which nothing waits is refused.
+
 ## Move to another rulebook
 
 ```text
@@ -41,6 +52,14 @@ gragas preset --check    fail where a placed file differs
 gragas preset --apply    write what is missing
 ```
 
+## Test that your settings hold the rules
+
+```text
+gragas verify
+```
+
+It runs the rulebook's example pairs through your project's own tools with your project's own config files, and says of each bound rule whether it holds, doesn't hold, with the file and the setting, or is not checked, with why. A rule that was not run never counts as holding. No source file of yours is read into the run, and nothing is written below the project. `gragas check` does not start it, so run it after you change a tool's config.
+
 ## Change the project's tags
 
 The pin's tags say what kind of program the project is, and so which rules apply. A bare `gragas tags` suggests the tags your files show and the pin does not hold, each with the file it is seen by, the number of rules that would begin to apply and the command that adds it. It writes nothing. It also names a tag of the pin that nothing shows any more.
@@ -64,16 +83,28 @@ gragas waive <rule-id> --path internal/legacy --reason "old code, rewritten in s
   --waiver-owner platform --expiry 2027-03-31 --apply
 ```
 
+A new `skip`, and a new `replaces` of an own rule, is listed by `gragas check` and not held to the merge base: put your own folder among the paths your project asks a review for.
+
 No suppression is ever written into your code. The plan prints what each bound tool needs, for you to write.
 
-## Count a debt down
+## Count old findings down
 
-A baseline records how many findings of one tool a rule has today, who answers for them, the day the count must reach zero and the ticket the debt is followed on, written `owner/repo#N`. You count them: gragas runs no tool to do it.
+A project that had findings before it took a rule records them once, by rule and file, so that only new ones are seen. Run your linter so that it writes a report, then give that report to gragas, which runs no linter and reads it through the tool's plugin.
 
 ```text
-gragas baseline go-errors-legacy --rule <rule-id> --tool <tool> --count 42 \
-  --baseline-owner platform --zero-by 2027-06-30 --ticket acme/api#12 --apply
-gragas baseline go-errors-legacy --count 30 --apply
+gragas baseline golangci-report.json
+gragas baseline golangci-report.json --apply
+gragas baseline golangci-report.json --check
 ```
 
-A count only goes down. A count of zero closes the baseline, and its record stays.
+The plan shows the rules of the subject bugs first, and `--apply` writes `.gragas/baseline.jsonl`. A count only goes down: a report with fewer findings makes the record smaller, and one with more is refused. `--new-rules` takes in the findings of rules counted for the first time, and `--moved` those of a moved file. `--check` writes nothing and ends with findings where the report holds more than the record, so run it in your pipeline after the linter. `gragas check` counts no findings.
+
+## Leave the rulebook
+
+```text
+gragas leave                            what goes, what stays and why, and nothing written
+gragas leave --apply                    take out the files gragas wrote
+gragas leave --keep-settings --apply    the same, and your linters keep their placed files
+```
+
+A file goes only where it is as gragas wrote it, and every other file stays. The plan names what is lost with the records, such as each skip with its reason, and says which records git has no copy of. It lists the lines you wrote for gragas in a linter's config, a task or a CI file: take those out yourself. A linter whose config still names a file that is gone fails until you do.

@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A package may say how loud rules are: a `.gragas/pin.json` below the project's folder that holds `format`, lines of `level` and no `rulebooks`. Its lines hold for its folder and beat the project's. A wrong pin of this kind is not ready.
+time: 2026-12-31T00:30:00Z

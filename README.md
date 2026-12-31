@@ -44,7 +44,7 @@ It is not a linter, a hook manager, a CI system or a tool installer. Projects ke
 
 ## Install
 
-A release holds one archive for each system, `gragas_<version>_<system>_<arch>.tar.gz`, and `checksums.txt`, the SHA-256 of each. Take both from the [release page](https://github.com/birdtable/gragas/releases), check the sum, and put the program in a folder on your `PATH`. There is no installer and no package manager. Set `VERSION` to the release's version without its `v`.
+A release holds one archive for each system, `gragas_<version>_<system>_<arch>.tar.gz`, and `checksums.txt`, the SHA-256 of each. Take both from the [release page](https://github.com/birdtable/gragas/releases), check the sum, and put the program in a folder on your `PATH`. There is no installer and no package manager. Set `VERSION` to the release's version without its `v`. Beside each archive, and listed in `checksums.txt`, is its software bill of materials, `<archive>.cdx.json`, a CycloneDX JSON file any CycloneDX reader opens: it lists the Go modules read from the binary and the npm packages the explorer's packages declare, which is not a reading of the built bundle, and it does not list the C and C++ code inside `libduckdb`.
 
 Linux (`linux_amd64`; on arm, write `linux_arm64`):
 
@@ -84,6 +84,14 @@ if ($sum -and (Select-String -Quiet -SimpleMatch "$sum  $name.tar.gz" checksums.
 }
 ```
 
+The sum shows that the archive is the one `checksums.txt` names, and both come from the same page. You can also ask GitHub whether the archive is the one that release holds, with [GitHub's CLI](https://cli.github.com/manual/gh_release_verify-asset). To ask before anything is installed, run the two download lines of your system alone, then this line, then the rest. `gh` wants a login for it (`gh auth login`), though the release is public. Name the archive of your system; in PowerShell, write `${env:VERSION}` for `${VERSION}`:
+
+```sh
+gh release verify-asset "v${VERSION}" "gragas_${VERSION}_linux_amd64.tar.gz" -R birdtable/gragas
+```
+
+Exit 0 says that the archive is a file of that release, unchanged; on any other exit, don't install it. It does not show who built the archive, or that anybody reviewed it.
+
 The folder on Linux and macOS is `~/.local/bin`, and on Windows `%LOCALAPPDATA%\Programs\gragas`. Add it to your `PATH` where it is not on it.
 
 In CI, run `gragas check --ci`. `gragas init` prints a GitHub workflow that installs the gragas your lock names and runs it ([Plugins on CI](docs/checks.md#plugins-on-ci-and-on-a-new-machine)). gragas runs no linter on your code, so your CI has to run your linters itself, over the whole tree.
@@ -120,6 +128,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas tools` | List the tools the rules bind to |
 | `gragas plugin` | Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks. Takes test, contract, list, approve, add, upgrade, record |
 | `gragas explain` | Explain a rule or a tool entry by what is bound to it |
+| `gragas verify` | Test that this project's own tool settings still hold the rules |
 | `gragas query` | Answer one question about the rules, asked in SQL |
 | `gragas schema` | List the tables and columns a query reads |
 | `gragas tags` | Suggest, add or remove a tag of the project's pin. Takes add, remove |
@@ -130,6 +139,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas prove` | Run every rule's pairs through its tool and write the proof grid |
 | `gragas release` | Write the rulebook's release folder and print its fingerprint. Takes tag, review |
 | `gragas withdraw` | Withdraw a release that should not be used |
+| `gragas archive` | Archive this rulebook in favour of another |
 | `gragas init` | Set up a project or a rulebook |
 | `gragas status` | Say what applies to this project and which versions are in play |
 | `gragas check` | Check a project against its rules, or a rulebook against its gate |
@@ -138,6 +148,8 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas upgrade` | Move a project to a newer release of its rulebook |
 | `gragas plan` | Show what a change of the pin or a new release would do |
 | `gragas switch` | Move a project to another rulebook |
+| `gragas raise` | Take the value of a rule that waits into force |
+| `gragas leave` | Take what gragas wrote out of a project |
 | `gragas fetch` | Fetch the rulebook release a project's pin or a rulebook's parent names |
 | `gragas contract` | Check documents, read fields, write a fixture. Takes validate, fields, fixture |
 | `gragas help` | Show the help of a command |

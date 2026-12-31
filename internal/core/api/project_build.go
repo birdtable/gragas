@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
@@ -31,6 +32,13 @@ type projectBooked struct {
 	// levels are the pin's lines of level, judged on day.
 	levels []model.PinLevel
 	day    string
+	// changes are the pin's lines of change.
+	changes []project.Changed
+	// waits are the rules that wait, as the lock the build is for has them.
+	waits []model.LockWait
+	// packages are the pins of the project's packages, which what is compared
+	// with the build reads their level lines from.
+	packages []project.PackagePin
 	// checkers says where the checker code of an entry stands.
 	checkers checkerSite
 	// modules reads the project's module, for a place filled as imports
@@ -45,14 +53,25 @@ func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAs
 	if err != nil {
 		return projectBooked{}, projectNotReady(err)
 	}
-	units, _, _, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(got.book.Vocabulary))
+	units, _, nested, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(got.book.Vocabulary))
 	if err != nil {
 		return projectBooked{}, projectNotReady(err)
 	}
-	of.release, of.book, of.units = got.held, got.book, units
+	book, err := withOwnRules(ctx, p, l, ask, got.book)
+	if err != nil {
+		return projectBooked{}, err
+	}
+	of.release, of.book, of.units = got.held, book, units
+	l.Packages, of.packages = nested.Pins, nested.Pins
 	of.checkers = checkerSiteOf(l, got, nil)
-	of.leftOut = pinLeftOut(got.book, l.Folder, l.Pin.Take, l.Pin.Skips, dateOf(ask.Today))
-	of.levels, of.day = l.Pin.Levels, dateOf(ask.Today)
+	of.leftOut = pinLeftOut(book, l.Folder, l.Pin.Take, l.Pin.Skips, dateOf(ask.Today))
+	of.levels, of.day = l.Levels(), dateOf(ask.Today)
+	if of.changes, err = changesOf(l.PinPath, l.Pin, book.Rules, of.day); err != nil {
+		return projectBooked{}, projectNotReady(err)
+	}
+	if of.waits == nil {
+		of.waits = refilled(l.Records.Lock.WaitRows(), of.book, of.pinned)
+	}
 	return of, nil
 }
 
@@ -150,132 +169,28 @@ func (o ownSettings) askBuild(ctx context.Context, pl port.Plugin, req plugin.Bu
 	return got, nil
 }
 
-// buildTool replaces the files of pl's tool in to with those pl builds, and adds
-// what it says it can't do.
-func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBooked, to *toPlace) error {
-	m := pl.Manifest()
-	failed := func(err error) error {
-		why := "the file placed for " + m.Tool + " could not be built: " + err.Error()
-		return &maskedError{err: err, text: saidSentence(why, o.say)}
-	}
-	if m.Build == nil || !slices.Contains(m.Provides, plugin.OpBuild) {
-		way := o.wayTo(nil, "gragas upgrade")
-		return &apply.NotReadyError{Hint: way.hint, Advice: way.advice,
-			Reason: "the plugin of " + o.say(m.Tool) + " builds nothing, so the file placed for it cannot be written"}
-	}
-	inputs, err := listedInputs(o.tree, in.release, m, "the file placed for "+m.Tool+" cannot be built")
+// heldPackages are tool's packages as a build is handed them, each rule that
+// waits at the value in force, with what is shown beside.
+func heldPackages(in projectBooked, tool string, entries []link.Entry) ([]plugin.BuildPackage, []plugin.RuleChange, error) {
+	packages, err := buildPackages(in.book, tool, in.units, entries)
 	if err != nil {
-		return failed(err)
+		return nil, nil, err
 	}
-	entries, out, err := completedWith(ctx, o.plugins, o.at, in, m)
-	if err != nil {
-		return failed(err)
-	}
-	req, err := buildRequest(m.Tool, m, inputs, entries)
-	if err != nil {
-		return failed(err)
-	}
-	if req.Packages, err = buildPackages(in.book, m.Tool, in.units, entries); err != nil {
-		return failed(err)
-	}
+	return heldBack(in.waits, ownBound(ownRules(in.book), entries), leftOutWhole(in.leftOut), trialRules(in.book), tool, packages)
+}
+
+// underPin puts on req, the build of tool, its packages as the pin's lines say
+// them: of level, of skip and of change. It returns the lines of level that are
+// still to be said.
+func (o ownSettings) underPin(tool string, in projectBooked, entries []link.Entry, req *plugin.BuildRequest, to *toPlace) ([]project.Levelled, error) {
 	var unsaid []project.Levelled
-	req.Packages, req.Level, unsaid = levelled(in.book, o.folder, in.levels, in.day, req.Packages)
+	var err error
+	if req.Packages, req.Shown, err = heldPackages(in, tool, entries); err != nil {
+		return nil, err
+	}
+	req.Packages, req.Level, unsaid = levelled(in.book, o.folder, project.WaitingLevels(in.levels, in.waits, in.day), in.day, req.Packages)
 	req.LeftOut = append(req.LeftOut, in.leftOut...)
-	checked, err := o.placeCheckers(ctx, m, in, entries, req.Packages)
-	if err != nil {
-		return err
-	}
-	own, err := o.intoBuild(m, in, &req, to)
-	if err != nil {
-		return err
-	}
-	got, err := o.askBuild(ctx, pl, req)
-	if err != nil {
-		return o.buildFailed(own.path, err, failed)
-	}
-	if err := o.reachedFrom(in.checkers, m.Tool, checked, got.Files); err != nil {
-		return err
-	}
-	left := unbuilt(m.Tool, to.files, got.Files)
-	none := len(left) > 0 && o.placesNone(m, in, req, got.Files, to)
-	if !none {
-		o.noteNoRule(m, in, req.Packages, to)
-	}
-	o.noteLeftOut(m, in, req.Packages, out, to)
-	o.noteClashes(m.Tool, clashes(in.book, m.Tool, in.units, entries), to)
-	// a placed file the answer leaves out would be taken away, whatever the
-	// answer says it does not do
-	if !none && len(left) > 0 {
-		return failed(&plugin.AnswerError{Path: "/files", Why: "the plugin " + m.Name + " builds no " + left[0].Name +
-			", which the release places for the tool"})
-	}
-	if none && !anyOn(withoutLeftOut(req.Packages, in.leftOut)) {
-		// nothing is on at any level, so a second file would run no rule; a rule
-		// at report alone keeps it
-		got.Files = nil
-	}
-	to.replace(m.Tool, own.path, got.Files)
-	if err := builtBeside(&got, none, func() error { return o.buildRoot(ctx, pl, in, req, own.path, to) }); err != nil {
-		return failed(err)
-	}
-	if err := o.servedIn(m.Tool, got.Lines); err != nil {
-		return err
-	}
-	o.noteRequires(m, in.units, got, to)
-	noteUnacted(m.Tool, got, to)
-	o.noteUnsaidLevels(m.Tool, req.Packages, unsaid, to)
-	to.keepBuilt(m.Tool, got.Lines, rulesByFolder(req.Packages))
-	if err := o.noteBuilt(m, in, got.Lines, to); err != nil {
-		return failed(err)
-	}
-	if err := o.noteUnread(m.Tool, m.Build.Own, in.held, to); err != nil {
-		return failed(err)
-	}
-	return nil
-}
-
-// placesNone says whether no file is placed for m's tool, whose plugin answered
-// built, and notes it in to and o where so. With nothing on, a plugin may answer
-// no file to load. That nothing is on is counted from what gragas sent, never
-// taken from the answer.
-func (o ownSettings) placesNone(m plugin.Tool, in projectBooked, req plugin.BuildRequest, built []plugin.BuiltFile, to *toPlace) bool {
-	packages := req.Packages
-	if anyOn(withoutLeftOut(asDecided(packages, req.Level), in.leftOut)) ||
-		slices.ContainsFunc(built, func(f plugin.BuiltFile) bool { return f.Role == plugin.RoleBuilt }) {
-		return false
-	}
-	if to.off == nil {
-		to.off = map[string]bool{}
-	}
-	to.off[m.Tool] = true
-	if o.none != nil {
-		o.none[m.Tool] = true
-	}
-	o.noteNoFile(m, in, packages, to)
-	return true
-}
-
-// replace puts the files of built in the place of those of tool: the ones to
-// load, and apart from them the ones only shown. own is the project's own file
-// they are built from, "" for none.
-func (to *toPlace) replace(tool, own string, built []plugin.BuiltFile) {
-	ofTool := func(f project.PlaceFile) bool { return f.Tool == tool }
-	to.files, to.shown = slices.DeleteFunc(to.files, ofTool), slices.DeleteFunc(to.shown, ofTool)
-	for _, f := range built {
-		switch f.Role {
-		case plugin.RoleBuilt:
-			to.files = append(to.files, project.PlaceFile{Tool: tool, Name: f.Path, Data: []byte(f.Text), Own: own})
-		case plugin.RoleShown:
-			to.shown = append(to.shown, project.PlaceFile{Tool: tool, Name: f.Path, Data: []byte(f.Text)})
-		}
-	}
-}
-
-// anyOn says whether an entry of packages is on.
-func anyOn(packages []plugin.BuildPackage) bool {
-	return slices.ContainsFunc(packages, func(p plugin.BuildPackage) bool {
-		return slices.ContainsFunc(p.Entries, func(e plugin.BuildEntry) bool { return e.Off == nil || !*e.Off })
-	})
+	return unsaid, o.changeBuild(tool, in, req, to)
 }
 
 // intoBuild gives req the file of the project's own that m reads, where the
@@ -297,4 +212,44 @@ func (o ownSettings) intoBuild(m plugin.Tool, in projectBooked, req *plugin.Buil
 	req.Own = []plugin.File{{Path: f.path, Data: bytesOfFile(f.data)}}
 	to.inputs = append(to.inputs, input)
 	return f, nil
+}
+
+// withOwnRules is rulebook with the project's own rules in it, less the rules
+// they replace, as check reads the two: what is built holds them.
+func withOwnRules(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, rulebook model.Book) (model.Book, error) {
+	l, err := project.OpenOwn(p.Tree, l)
+	if err != nil {
+		return model.Book{}, projectNotReady(maskedRefusal(p.Owned, ask.NamesFile, err))
+	}
+	if l.Own == "" {
+		return rulebook, nil
+	}
+	own, err := ownRulesBook(ctx, p, l, ask.NamesFile, rulebook)
+	if err != nil {
+		return model.Book{}, MaskRefusal(p.Owned, ask.NamesFile, err)
+	}
+	book, _ := withOwn(rulebook, own)
+	return book, nil
+}
+
+// trialRules are the ids of the rules of book that are on trial.
+func trialRules(book model.Book) map[model.RuleID]bool {
+	out := map[model.RuleID]bool{}
+	for _, r := range book.Rules {
+		if r.Status == model.Trial {
+			out[r.ID] = true
+		}
+	}
+	return out
+}
+
+// ownRules are the ids of the project's own rules in book.
+func ownRules(book model.Book) map[model.RuleID]bool {
+	out := map[model.RuleID]bool{}
+	for _, r := range book.Rules {
+		if r.Own {
+			out[r.ID] = true
+		}
+	}
+	return out
 }

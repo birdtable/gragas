@@ -33,8 +33,8 @@ func TestCacheListSaysAtWhatAgeCacheClearRemovesEachKind(t *testing.T) {
 	build := version.Read().With(version.Stamp{Version: j.p.Stamped, Commit: j.p.Commit}).String()
 	indexed := map[string]string{}
 	// The 5 is the cache files' format: a file of another one is removed at any
-	// age, which turns the rows of these two kinds red.
-	for _, kind := range []string{"explain", "config"} {
+	// age, which turns the rows of these three kinds red.
+	for _, kind := range []string{"explain", "config", "answers"} {
 		whole := fmt.Sprintf("gragas-cache %s 5 %s %d %s\n{}", kind, coreapi.CacheVersion(build), young, digest.Hex([]byte("{}")))
 		indexed[kind+"/"+d] = whole
 		w.SeedOutside(j.p.Config.CacheFile(kind+"/"+d), whole)
@@ -74,6 +74,7 @@ func TestCacheListSaysAtWhatAgeCacheClearRemovesEachKind(t *testing.T) {
 		},
 		"explain":  func() bool { return gone(parent, filepath.Base(fakeCache())+"/explain/"+d) },
 		"config":   func() bool { return gone(parent, filepath.Base(fakeCache())+"/config/"+d) },
+		"answers":  func() bool { return gone(parent, filepath.Base(fakeCache())+"/answers/"+d) },
 		"releases": func() bool { return gone(cache, "releases/r/f") },
 		"scratch":  func() bool { _, there := w.Scratch(scratch); return !there },
 		"copy":     func() bool { return gone(cache, "copy/v1/x.duckdb") },

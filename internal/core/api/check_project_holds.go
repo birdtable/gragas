@@ -34,6 +34,8 @@ type holdsFrom struct {
 	// contract says whether the tier contract was judged and holds rule
 	contract func(rule string) bool
 	book     model.Book
+	// replaced are the rules an own rule takes out of book.
+	replaced []replacedRule
 	units    []unit
 	judged   []audit.Judged
 	// unread are the must rules no installed build judged.
@@ -85,6 +87,8 @@ func holdsRecord(l project.Loaded, from holdsFrom) *model.HoldsRecord {
 	if from.refused != "" || len(from.unopened) > 0 {
 		return nil
 	}
+	// the record is of the pinned rulebook's rules alone
+	from.book.Rules = slices.DeleteFunc(slices.Clone(from.book.Rules), func(r model.Rule) bool { return r.Own })
 	places, err := filledPlaces(from.book, l.Pin.Places, from.mask)
 	if err != nil {
 		return nil
@@ -103,7 +107,7 @@ func holdsRecord(l project.Loaded, from holdsFrom) *model.HoldsRecord {
 		Format: model.FormatVersion, Rulebook: l.Pin.Rulebook, Version: l.Pin.Version,
 		Held: sum.Held, Half: sum.Half, Reader: sum.Reader,
 		Open: []model.OpenRuleRecord{}, Waivers: liveWaivers(l, from),
-		LeftOut: leftForGood(skips, from),
+		LeftOut: withReplaced(leftForGood(skips, from), from),
 		Places:  places, Unjudged: from.others,
 		Suppressed: from.suppressed,
 		Required:   requiredHolds(from, applies),

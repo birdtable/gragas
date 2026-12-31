@@ -1,0 +1,7 @@
+#!/bin/sh
+# Stands in for date: the n-th timed lint takes the n-th time of WARM.
+echo d >> "$LOG.date"
+n=$(grep -c d "$LOG.date")
+if [ $((n % 2)) = 1 ]; then echo 1000000000; exit 0; fi
+ms=$(echo "$WARM" | cut -d' ' -f$((n / 2)))
+echo $((1000000000 + ms * 1000000))

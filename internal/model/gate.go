@@ -155,7 +155,7 @@ type GateFinding struct {
 func failingKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles,
 		GateWithdrawn, GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression, GateUpgradeOwed,
-		GateInstalledFileDiffers, GateBaselinePastZeroBy, GateBaselineGrown, GateBaselineNoTicket, GateProjectCheckMissing,
+		GateInstalledFileDiffers, GateProjectCheckMissing,
 		GateRenderingEdited, GateRenderingMissing, GateWiringMissing, GatePlacedOutOfDate, GateNotJudged,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened,
 		GateCheckPublisher, GatePackageNotTaken, GateLockChanged, GateNoBuildInstalled, GatePackageNotThere,
@@ -172,7 +172,7 @@ func (f GateFinding) Fails() bool {
 // are only listed for a should or may rule and a rule on trial (S40), but for a
 // new weaker line, which a should or may rule ends on too (New).
 func SoftenedKinds() []GateKind {
-	return []GateKind{GateToolConfig, GateTierContract, GateProjectCheckMissing, GateNotJudged, GateBaselineNoTicket,
+	return []GateKind{GateToolConfig, GateTierContract, GateProjectCheckMissing, GateNotJudged,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedAskWeakened}
 }
 
@@ -283,15 +283,6 @@ const (
 	// It ends no check. With a must rule the version is a row of CauseVersion,
 	// which ends the check not ready.
 	GateUntestedVersion GateKind = "untested-version"
-	// GateBaselinePastZeroBy is a baseline of the project's that still counts
-	// something past its zero-by (spec 16.7).
-	GateBaselinePastZeroBy GateKind = "baseline-past-zero-by"
-	// GateBaselineGrown is a baseline whose count is above the one it holds at
-	// the merge base: a count may only shrink (spec 16.7).
-	GateBaselineGrown GateKind = "baseline-grown"
-	// GateBaselineNoTicket is a baseline that still counts something and names
-	// no ticket. It fails only where a must rule binds the baselines key.
-	GateBaselineNoTicket GateKind = "baseline-no-ticket"
 	// GateNoBuildInstalled is a project with a lock and no installed build of
 	// the release, where a tool reads its release from one: its plugin says
 	// where a build lies and builds nothing. It names those tools and says that
@@ -371,21 +362,27 @@ func ProjectKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles, GateCounts, GateWithdrawn,
 		GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression,
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
-		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord, GateProjectCheckMissing,
+		GateNoBuildInstalled, GateUnreadRecord, GateProjectCheckMissing,
 		GateRenderingStale, GateRenderingEdited, GateRenderingMissing, GateWiringMissing,
 		GatePlacedOutOfDate, GateNotJudged, GateCitedRuleMissing,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened, GateCheckPublisher,
 		GatePackageNotTaken, GatePackageNotThere, GateLockChanged, GateReleaseNotHeld,
-		GateBaselineNoTicket, GateRenderingLeftOut}
+		GateRenderingLeftOut}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
 // k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
 func ProjectCheckID(k GateKind) string {
-	if i := slices.Index(ProjectKinds(), k); i >= 0 {
-		return EnginePart + ".project." + strconv.Itoa(i+1)
+	i := slices.Index(ProjectKinds(), k)
+	if i < 0 {
+		return ""
 	}
-	return ""
+	n := i + 1
+	// a release gave 15 and 16 to kinds that are gone: they are not used again
+	if n > slices.Index(ProjectKinds(), GateUntestedVersion)+1 {
+		n += 2
+	}
+	return EnginePart + ".project." + strconv.Itoa(n)
 }
 
 // The kinds of a proof finding of check in a rulebook (S13, S32): a closed

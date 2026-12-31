@@ -24,6 +24,9 @@ type PresetFile struct {
 	Data     []byte
 	CopyOnce bool
 	Mark     string
+	// from is the digest of the file an upstream list took its sets from, ""
+	// for a list that was not there.
+	from model.Digest
 }
 
 // owned is whether have, the copy of f in the tree, is a project's own: a

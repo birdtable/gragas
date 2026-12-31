@@ -80,13 +80,21 @@ var errPluginClosed = errors.New("the plugin is closed")
 func (o *opened) Manifest() plugin.Tool { return o.manifest }
 
 func (o *opened) Plan(ctx context.Context, in plugin.PlanRequest) (plugin.PlanResponse, error) {
-	return answer(ctx, o, plugin.OpPlan, in.ToCanon(), func(out []byte) (plugin.PlanResponse, error) {
+	return o.plan(ctx, in, nil)
+}
+
+func (o *opened) plan(ctx context.Context, in plugin.PlanRequest, kept port.Answers) (plugin.PlanResponse, error) {
+	return keptAnswer(ctx, o, plugin.OpPlan, in.ToCanon(), from{kept, scratchOf(in.Scratch)}, func(out []byte) (plugin.PlanResponse, error) {
 		return o.host.cfg.Codec.DecodePlan(out, in.Round, grants(o.manifest))
 	})
 }
 
 func (o *opened) Entries(ctx context.Context, in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-	return answer(ctx, o, plugin.OpEntries, in.ToCanon(), o.host.cfg.Codec.DecodeEntries)
+	return o.entries(ctx, in, nil)
+}
+
+func (o *opened) entries(ctx context.Context, in plugin.EntriesRequest, kept port.Answers) (plugin.EntriesResponse, error) {
+	return keptAnswer(ctx, o, plugin.OpEntries, in.ToCanon(), from{kept, scratchOf(in.Scratch)}, o.host.cfg.Codec.DecodeEntries)
 }
 
 func (o *opened) Findings(ctx context.Context, in plugin.FindingsRequest) (plugin.FindingsResponse, error) {
@@ -111,25 +119,72 @@ func (o *opened) onlyAListItWasToldOf(err error) error {
 }
 
 func (o *opened) Build(ctx context.Context, in plugin.BuildRequest) (plugin.BuildResponse, error) {
+	return o.build(ctx, in, nil)
+}
+
+func (o *opened) build(ctx context.Context, in plugin.BuildRequest, kept port.Answers) (plugin.BuildResponse, error) {
 	mark := ""
 	if in.Mark != nil {
 		mark = *in.Mark
 	}
-	return answer(ctx, o, plugin.OpBuild, in.ToCanon(), func(out []byte) (plugin.BuildResponse, error) {
+	return keptAnswer(ctx, o, plugin.OpBuild, in.ToCanon(), from{kept: kept}, func(out []byte) (plugin.BuildResponse, error) {
 		res, err := o.host.cfg.Codec.DecodeBuild(out, mark)
 		return res, o.onlyAListItWasToldOf(err)
 	})
 }
 
 func (o *opened) Compare(ctx context.Context, in plugin.CompareRequest) (plugin.CompareResponse, error) {
-	out, err := answer(ctx, o, plugin.OpCompare, in.SentTo(o.manifest.Needs).ToCanon(), o.host.cfg.Codec.DecodeCompare)
-	if err != nil {
-		return out, err
+	return o.compare(ctx, in, nil)
+}
+
+func (o *opened) compare(ctx context.Context, in plugin.CompareRequest, kept port.Answers) (plugin.CompareResponse, error) {
+	return keptAnswer(ctx, o, plugin.OpCompare, in.SentTo(o.manifest.Needs).ToCanon(), from{kept: kept}, func(data []byte) (plugin.CompareResponse, error) {
+		out, err := o.host.cfg.Codec.DecodeCompare(data)
+		if err != nil {
+			return out, fmt.Errorf("%w", err)
+		}
+		if err := out.HeldTo(o.manifest.Needs); err != nil {
+			return plugin.CompareResponse{}, fmt.Errorf("%w", err)
+		}
+		return out, nil
+	})
+}
+
+// scratchOf is the scratch folder a request names, "" for none.
+func scratchOf(dir *string) string {
+	if dir == nil {
+		return ""
 	}
-	if err := out.HeldTo(o.manifest.Needs); err != nil {
-		return plugin.CompareResponse{}, fmt.Errorf("%w", err)
-	}
-	return out, nil
+	return *dir
+}
+
+// fromKept is an opened plugin whose plan, entries, compare and build are
+// answered from kept where it has the answer. Findings, rank, report and
+// comments are asked of the module.
+type fromKept struct {
+	*opened
+	kept port.Answers
+}
+
+var _ port.Keeper = (*opened)(nil)
+
+// Keeping is o answering from a (port.Keeper).
+func (o *opened) Keeping(a port.Answers) port.Keeper { return fromKept{o, a} }
+
+func (k fromKept) Plan(ctx context.Context, in plugin.PlanRequest) (plugin.PlanResponse, error) {
+	return k.plan(ctx, in, k.kept)
+}
+
+func (k fromKept) Entries(ctx context.Context, in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+	return k.entries(ctx, in, k.kept)
+}
+
+func (k fromKept) Compare(ctx context.Context, in plugin.CompareRequest) (plugin.CompareResponse, error) {
+	return k.compare(ctx, in, k.kept)
+}
+
+func (k fromKept) Build(ctx context.Context, in plugin.BuildRequest) (plugin.BuildResponse, error) {
+	return k.build(ctx, in, k.kept)
 }
 
 func (o *opened) Report(ctx context.Context, in plugin.ReportRequest) (plugin.ReportResponse, error) {
@@ -143,12 +198,39 @@ func (o *opened) Comments(ctx context.Context, in plugin.CommentsRequest) (plugi
 // answer is one call of op with body, its answer read by decode, the codec's;
 // a refusal of the call or of the codec is passed on as it is.
 func answer[T any](ctx context.Context, o *opened, op plugin.Op, body canon.Value, decode func([]byte) (T, error)) (T, error) {
-	out, err := o.call(ctx, op, body)
+	return keptAnswer(ctx, o, op, body, from{}, decode)
+}
+
+// from is where a call's answer may be found kept: nowhere when kept is nil.
+// scratch is the request's scratch folder (port.Answers).
+type from struct {
+	kept    port.Answers
+	scratch string
+}
+
+// keptAnswer is answer, taken from kept in place of the module where kept has
+// one. A kept answer is read by decode as a live one is, and only an answer
+// decode passes is kept. No module is compiled for a kept one.
+func keptAnswer[T any](ctx context.Context, o *opened, op plugin.Op, body canon.Value, at from, decode func([]byte) (T, error)) (T, error) {
+	var none T
+	req, err := o.request(ctx, op, body)
 	if err != nil {
-		var none T
 		return none, err
 	}
-	return decode(out)
+	if at.kept != nil {
+		if out, ok := at.kept.Kept(o.manifest, req, at.scratch); ok {
+			return decode(out)
+		}
+	}
+	out, err := o.call(ctx, op, req)
+	if err != nil {
+		return none, err
+	}
+	got, err := decode(out)
+	if err == nil && at.kept != nil {
+		at.kept.Keep(o.manifest, req, at.scratch, out)
+	}
+	return got, err
 }
 
 // Close frees the compiled module, under the context it was opened in, with
@@ -184,11 +266,10 @@ func grants(m plugin.Tool) []string {
 	return ids
 }
 
-// call writes the request of op with body through the codec, which refuses
-// one over its cap, and runs one instance of the module on it, answering what
-// the module wrote to stdout. No call is retried. A call on a ctx that has
-// ended is the ctx's own error, and writes no request and runs nothing.
-func (o *opened) call(ctx context.Context, op plugin.Op, body canon.Value) ([]byte, error) {
+// request writes the request of op with body through the codec, which refuses
+// one over its cap. On a ctx that has ended, or a closed plugin, it writes
+// none.
+func (o *opened) request(ctx context.Context, op plugin.Op, body canon.Value) ([]byte, error) {
 	if o.closed.Load() {
 		return nil, errPluginClosed
 	}
@@ -202,6 +283,16 @@ func (o *opened) call(ctx context.Context, op plugin.Op, body canon.Value) ([]by
 	req, err := o.host.cfg.Codec.EncodeRequest(plugin.Request{Features: o.host.cfg.Features, Op: op, Body: obj})
 	if err != nil {
 		return nil, fmt.Errorf("codec encode request: %w", err)
+	}
+	return req, nil
+}
+
+// call runs one instance of the module on req, the request of op, and answers
+// what the module wrote to stdout. No call is retried. A call on a ctx that
+// has ended is the ctx's own error, and runs nothing.
+func (o *opened) call(ctx context.Context, op plugin.Op, req []byte) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	if err := o.ready(ctx); err != nil {
 		return nil, err
@@ -240,7 +331,10 @@ type input struct {
 // run is one call: a fresh instance of cm, with
 // stdin the request, stdout the answer and stderr a log, and nothing else: no
 // argument, no environment variable, no folder, no socket, wazero's fixed
-// clocks in place of the system's and its fixed random source. The instance is
+// clocks in place of the system's and its fixed random source. So one request
+// to one module has one answer, which a check may keep (port.Answers): a clock,
+// random source, variable or folder that differed between runs would have to be
+// part of the key it is kept under. The instance is
 // closed when run returns, so nothing of it is seen by another call. It is
 // held to the limits of limit and ResponseLimit, and the answer is the
 // module's only when it exits with code 0.
@@ -313,8 +407,22 @@ func ended(ctx, callCtx context.Context, err error, mem *memory, out, log *cappe
 	if exit, ok := errors.AsType[*sys.ExitError](err); ok && exit.ExitCode() == 0 {
 		return nil
 	}
-	return fmt.Errorf("%w: %s; its log ends %s", port.ErrTrap, plugin.Shown(err.Error()), plugin.Shown(string(log.tail())))
+	return &crash{why: err.Error(), log: string(log.tail())}
 }
+
+// crash is a module that crashed or left with another code than 0: it matches
+// port.ErrTrap. The plugin was told its scratch folder, and its log can name
+// it, so the parts are kept apart for a caller that says them another way.
+type crash struct{ why, log string }
+
+func (e *crash) Error() string { return e.Crashed(func(part string) string { return part }) }
+
+// Crashed is the error's sentence with each part as say answers it, shown.
+func (e *crash) Crashed(say func(part string) string) string {
+	return port.ErrTrap.Error() + ": " + plugin.Shown(say(e.why)) + "; its log ends " + plugin.Shown(say(e.log))
+}
+
+func (e *crash) Is(target error) bool { return target == port.ErrTrap }
 
 // capped is a writer that keeps at most limit bytes and counts every byte it
 // was handed. Past its limit it refuses the write, or, when cut, keeps the

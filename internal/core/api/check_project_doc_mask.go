@@ -133,7 +133,7 @@ func maskedDifferences(all []model.RuleDifference, say func(string) string) []mo
 		// the kind is one of gragas's own words, which no names list hides
 		d.Kind = sayNoLogin(d.Kind)
 		d.Path, d.Reason, d.Owner = say(d.Path), say(d.Reason), say(d.Owner)
-		d.ApprovedBy, d.Until = say(d.ApprovedBy), say(d.Until)
+		d.ApprovedBy, d.Until, d.Value = say(d.ApprovedBy), say(d.Until), say(d.Value)
 	}
 	return out
 }

@@ -25,12 +25,8 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	// read of it from here on is read as it was walked
 	p, refused := heldUncontained(p, l, got)
 	ask.Plugins = ask.Plugins.following(atRelease(p.Tree, l.Rulebook, got))
-	engineRow, err := engineReady(engineMinimum(rep.Book), ask.Engine, asIs)
+	engineRow, ships, err := mayRun(ctx, p, l, ask, rep.Book, got)
 	if err != nil {
-		return model.ProjectCheck{}, nil, err
-	}
-	ships := checkedList(l, got)
-	if err := lockApproved(ctx, p, ask.Plugins.Root, ships); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
 	rep.Book = toldBook(ctx, ask.Plugins.Plugins, ask.Plugins.Root, rep.Book)
@@ -44,6 +40,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return model.ProjectCheck{}, nil, projectNotReady(err)
 	}
+	l.Packages = nested.Pins
 	l.Pin.Skips = project.LineSkips(l.Pin.Take, l.Pin.Skips, rep.Book.Rules)
 	// the merge base is compared with the scopes as the files declare them;
 	// everything else judges under the pin's take
@@ -60,6 +57,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.NotChecked = append(out.NotChecked, narrowedRows(now.declared, units, loginsThen(rep.names.Mask))...)
 	out.Findings = append(out.Findings, noKindFindings(sc, units, l.PinPath)...)
 	out.NotChecked, out.Nested = append(out.NotChecked, nestedRows(nested, loginsThen(rep.names.Mask))...), nested.Projects
+	out.Findings = append(out.Findings, brokenPackages(nested, projectPinPath, loginsThen(rep.names.Mask))...)
 	out.NotChecked = append(out.NotChecked, linkedFolderRows(ctx, p.Tree, repo, l, ask.OpenHistory)...)
 	if out, err = oldManifestChecks(ctx, p, repo, l, ask, out); err != nil {
 		return model.ProjectCheck{}, nil, err
@@ -131,7 +129,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		rows = append(rows, unjudgedTools(notByContract(bs), read, noReader(ask))...)
 		out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, rows)...)
 	}
-	out.NotChecked = append(out.NotChecked, toolRuleRows(rep.Book, units, bs, l.Pin.Parts())...)
+	out.NotChecked = append(out.NotChecked, toolRuleRows(rep.Book, units, sc.by, bs, l.Pin.Parts())...)
 	// a rule a skip leaves out of the whole project is judged by nothing; skipChecks lists the skip
 	skipped := orSkipped(noRow, l.Pin.Skips, date)
 	toolFound := func(f audit.Finding) model.GateFinding {
@@ -162,18 +160,17 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out, holds := judged.addTo(out, repo, ask, bs, l.Pin.Parts())
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date, memberSay(rep.names))...)
 	out.Findings = append(out.Findings, oldShared(repo)...)
-	out = skipChecks(l, rep.Book.Rules, date, out)
+	out = listReplaced(skipChecks(l, rep.Book.Rules, date, out), rep.replaced, rep.Book.Rules)
 	out = levelChecks(l, rep.Book.Rules, date, out)
-	baselineFound, baselineRows := len(out.Findings), len(out.NotChecked)
-	out = baselineChecks(ctx, p, l, date, ask, out)
-	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
-	ruleBaselines(out.Findings[baselineFound:], out.NotChecked[baselineRows:], repoRules(rep.Book, l.Pin.Parts())[audit.KeyBaselines],
-		slices.Contains(mustKeys(rep.Book, l.Pin.Parts()), audit.KeyBaselines))
-	seat := heldSeat(l, rep.Book, units, ask, ask.Tiers.holdsIn(repo), configs...)
+	if out, err = changeChecks(l, rep.Book.Rules, date, func(s string) string { return textSaid(rep.names, s) }, out); err != nil {
+		return out, got, projectNotReady(err)
+	}
+	out = waitChecks(l, date, out)
+	seat := sc.by.heldSeat(l, rep.Book, units, ask, ask.Tiers.holdsIn(repo), configs...)
 	unlaid := l // as the base would seat it, with no layout of the project's own
 	unlaid.Records.Layout = nil
 	out = placesRefused(rep.Book, l, rep.listed(), out)
-	out = baseChecks(ctx, l, baseRules{rep.Book, seat, heldSeat(unlaid, rep.Book, units, ask, ask.Tiers.holdsIn(repo), configs...), rep.listed(), rep.names}, ask, out)
+	out = baseChecks(ctx, l, baseRules{rep.Book, seat, sc.by.heldSeat(unlaid, rep.Book, units, ask, ask.Tiers.holdsIn(repo), configs...), rep.listed(), rep.names}, ask, out)
 	out = scopeBaseChecks(ctx, p, now, ask, rep.listed(), out)
 	rulebook := atRelease(p.Tree, l.Rulebook, got)
 	byDigest := len(out.Findings)
@@ -202,7 +199,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	onDisk := judgedAt(ctx, p.Tree, l.Root, ask.OpenHistory)
 	out, unheld := placedChecks(ctx, p, repo, placedCheck{modules: moduleImports(p.Dependencies, p.Tree, l.Root, l.Folder), judged: onDisk, bare: bare, stricter: stricter, recorded: recorded, boundKeys: keysBound(bs), judgedEntries: tool.Judged, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf, tracked: tracked, off: off})
 	halt = errors.Join(halt, maskedRefusal(p.Owned, ask.NamesFile, unheld))
-	out = agentChecks(ctx, p, l, ask, rep.names, out)
+	out = agentChecks(ctx, p, l, ask, rep, out)
 	ruleByDigest(out.Findings[byDigest:], repoRules(rep.Book, l.Pin.Parts()))
 	out.Findings = ownDifferences(out.Findings, &tool, stricter, toolFound)
 	listRecorded(out.Findings, tool.Findings, recorded, toolFound)
@@ -267,6 +264,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		return model.ProjectCheck{}, nil, err
 	}
 	from := holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, outside: outside, refused: ask.Readers.Refused, unopened: sc.by.shut, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others, own: out.Own, suppressed: out.Suppressed, counted: out.OwnCounted, noPlugin: noPluginOf(locked, sc.by.installed)}
+	from.replaced = rep.replaced
 	from.proven = provenBy(p, l, got, rep, ask.Releases.Contracts)
 	out.Holds = holdsRecord(l, from)
 	if err := listRules(ctx, p, l, ask, from, &out); err != nil {

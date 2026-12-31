@@ -171,10 +171,30 @@ func guideSteps(p port.Ports, ask ReleaseAsk, dir string, s, last model.Structur
 	return release.GuideSteps(before, now), nil
 }
 
-// shippedSteps is what differs of the plugins, their inputs, the checker code
-// and the guides draft ships from those of prev, and of the parent it is released
-// over, none for a first release.
-func shippedSteps(ctx context.Context, p port.Ports, ask ReleaseAsk, dir string, draft model.Bundle, prev *model.Bundle) ([]release.PluginStep, error) {
+// ruleMapSteps is how the rule maps a release of book would write, toward the
+// rulebooks of toward, differ from those in the folder of the last release.
+func ruleMapSteps(p port.Ports, ask ReleaseAsk, book model.Book, toward []release.Toward) ([]release.PluginStep, error) {
+	root, name, err := openTyped(p.Tree, "previous release", ask.Previous)
+	if err != nil {
+		return nil, err
+	}
+	p.Tree = typedTree{Tree: p.Tree, dir: name}
+	before, err := filesBelow(p, root, release.RuleMapDir, release.RuleMapDir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("read the previous release's rule maps: %w", err)
+	}
+	steps, err := release.RuleMapSteps(before, book, toward)
+	if err != nil {
+		return nil, fmt.Errorf("compare the rule maps with the previous release's: %w", err)
+	}
+	return steps, nil
+}
+
+// shippedSteps is what differs of the plugins, their inputs, the checker code,
+// the guides and the rule maps draft ships from those of the release d is derived
+// from, and of the parent it is released over, none for a first release.
+func shippedSteps(ctx context.Context, p port.Ports, ask ReleaseAsk, dir string, draft model.Bundle, d release.Derivation) ([]release.PluginStep, error) {
+	prev := d.Previous
 	if prev == nil {
 		return nil, nil
 	}
@@ -186,8 +206,12 @@ func shippedSteps(ctx context.Context, p port.Ports, ask ReleaseAsk, dir string,
 	if err != nil {
 		return nil, err
 	}
+	ruleMaps, err := ruleMapSteps(p, ask, draft.Book, d.Toward)
+	if err != nil {
+		return nil, err
+	}
 	parent := release.ParentSteps(prev.Book.Identity, draft.Book.Identity)
-	return slices.Concat(parent, plugins, release.CodeSteps(prev.Code, draft.Code), guides), nil
+	return slices.Concat(parent, plugins, release.CodeSteps(prev.Code, draft.Code), guides, ruleMaps), nil
 }
 
 // sameRelease is whether draft, with the steps of what it ships, differs from

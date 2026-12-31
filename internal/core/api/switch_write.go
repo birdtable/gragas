@@ -8,7 +8,6 @@ package coreapi
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"path"
 	"slices"
@@ -28,9 +27,9 @@ type switchWrite struct {
 	// left is the project as it stands, at the release it leaves.
 	left  project.Loaded
 	moves project.SwitchMoves
-	// ledger is the baselines file, and have what it holds.
+	// ledger is the record of old findings, and record what it holds.
 	ledger ledgerFile
-	have   model.Baselines
+	record project.WeakerRecord
 }
 
 // leftRelease is the release the project l leaves, as its lock holds it, read
@@ -46,56 +45,6 @@ func leftRelease(ctx context.Context, p port.Ports, rs Releases, l project.Loade
 	return got, heldAs(got.book.Identity.Name, pin)
 }
 
-// switchedTo is the target the reading's pin names, held to hash, with the yes
-// to its checks. Its source is asked first what it lists and withdraws, and
-// before that a hash that holds nothing is refused.
-func (r upgradeRead) switchedTo(ctx context.Context, hash string) (upgradeGot, error) {
-	to := pinned{role: "target", rulebook: r.l.Pin.Rulebook, version: r.l.Pin.Version, source: r.l.Pin.Source,
-		hash: hash, field: "the switch's content hash", engine: &r.ask.Engine, say: r.say}
-	if refused := to.formRefused(""); refused != nil {
-		return upgradeGot{}, heldOr(refused, to)
-	}
-	src, err := r.source(ctx)
-	if err != nil {
-		return upgradeGot{}, err
-	}
-	other := advise("name another release to switch to")
-	if w, out := release.Listed(src.list, to.version); out {
-		return upgradeGot{}, refusedUpgrade(other, "%s", withdrawnTarget(to.version, w.Date, "the one the switch names", r.said.say(w.Reason)))
-	}
-	if !slices.Contains(src.versions, to.version) {
-		return upgradeGot{}, refusedUpgrade(other, "the source of %s lists no release %s", to.rulebook, to.version)
-	}
-	got, err := r.fetched(ctx, to, holdHint(to), readPinned)
-	if err != nil {
-		return upgradeGot{}, err
-	}
-	if err := heldAs(got.book.Identity.Name, to); err != nil {
-		return upgradeGot{}, err
-	}
-	if err := r.judgedBy(got); err != nil {
-		return upgradeGot{}, err
-	}
-	code, err := answerCode(to.rulebook, to.version, project.CodeAsk{Given: r.publishers, Code: codeOf(got.code)}, r.say)
-	return upgradeGot{code: code, src: src, to: got}, err
-}
-
-// judgedBy is nil when the target to can judge the project, as check asks it of
-// the rulebook a pin names, and a stop that is not ready otherwise.
-func (r upgradeRead) judgedBy(to pinnedRelease) error {
-	l, what := r.l, "release "+to.pin.version+" of "+to.pin.rulebook
-	l.Tried = what
-	err := bookReady(BookReport{Book: to.book, say: r.say}, l)
-	if err == nil {
-		return nil
-	}
-	way := r.maintainer("to mend release " + to.pin.version)
-	if len(partsLacking(to.book, l.Pin.Parts()))+len(kindsLacking(to.book, l.Pin.Kinds()))+len(tagsLacking(to.book, l.Pin.Tags)) > 0 {
-		way = "name in " + l.PinPath + " only parts, kinds and tags both rulebooks have, " + r.again()
-	}
-	return notReadyUpgrade(advise(way), "%s cannot judge the project: %v", what, err)
-}
-
 // made is the switch that moves the project to got, its files made.
 func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error) {
 	r, left, to := w.r, w.left, w.r.l.Pin
@@ -106,7 +55,7 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 		Guess: func(rule model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool) {
 			return link.Guess(rank, rule, arrived)
 		},
-		Skips: left.Pin.Skips, Baselines: w.have.Baselines, BaselinesFile: w.ledger.file,
+		Skips: left.Pin.Skips, Baselines: w.record.Findings, BaselinesFile: w.ledger.file,
 		Fingerprint: got.to.held.Hash, Behind: vouched(got.to.held, to.Rulebook, to.Version, got.to.held.Hash),
 		Engine: engineLines(got.to.held, r.ask.Engine, asIs), Bumped: left.Bumped, Taken: len(got.code.answer.Taken),
 	}}
@@ -116,7 +65,7 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 	w.moves = project.SwitchRecords(s.move)
 	w.r.skips = rekeyed(left.Pin.Skips, w.moves.Skips)
 	w.r.l.Pin.Skips, w.r.l.Pin.Publishers = w.r.skips, got.code.answer.Publishers
-	if err := w.place(ctx, got.to); err != nil {
+	if err := w.place(ctx, got.from, got.to); err != nil {
 		return switching{}, err
 	}
 	if err := w.harnesses(ctx, got.to); err != nil {
@@ -184,6 +133,9 @@ func (w switchWrite) files(ctx context.Context, got upgradeGot, s *switching) er
 	s.targets = slices.Concat(s.targets, []model.Target{pin}, w.placed.Targets, w.agents.targets, []model.Target{w.lockAt.target(data)})
 	s.writeOwn(w.r.p.Tree, l.Root, l.Folder)
 	s.writeWeaker(w.seen, w.r.p.Tree, l.Root, l.Folder, w.r.say)
+	if err := w.oneRecord(s); err != nil {
+		return err
+	}
 	s.move.Own = s.in.Own
 	return nil
 }
@@ -203,22 +155,41 @@ func (w upgradeWrite) withdrawals(src upgradeSource) (model.Target, bool, error)
 	return w.state.target(data), write, nil
 }
 
-// nextBaselines is the baselines file with each baseline the switch re-keys or
-// drops, which is written whole: one laid out by hand is refused.
+// nextBaselines is the record with each old finding the switch re-keys or
+// drops, its other lines as they were.
 func (w switchWrite) nextBaselines() (model.Target, error) {
-	if err := project.BaselinesInForm(w.ledger.file, w.ledger.data, w.have); err != nil {
-		if refused, ok := errors.AsType[*project.BaselineRefused](err); ok {
-			return model.Target{}, refusedOver(err, wayOn{refused.Hint, refused.Advice}, "%s", refused.Msg)
-		}
-		return model.Target{}, fmt.Errorf("switch: %w", err)
-	}
-	next := w.have
-	next.Baselines = w.moves.Baselines
-	data, err := project.RenderBaselines(next)
+	record := w.record
+	record.Findings = w.moves.Baselines
+	data, err := recordBytes(w.ledger.file, record)
 	if err != nil {
 		return model.Target{}, fmt.Errorf("switch: %w", err)
 	}
 	return w.ledger.target(data), nil
+}
+
+// oneRecord makes one write of the record where s has two, that of its weaker
+// lines, which comes first, and that of the old findings the switch moves: a
+// plan writes a file once.
+func (w switchWrite) oneRecord(s *switching) error {
+	of := func(t model.Target) bool { return t.Path == w.ledger.file }
+	first := slices.IndexFunc(s.targets, of)
+	if first < 0 {
+		return nil
+	}
+	moved := slices.IndexFunc(s.targets[first+1:], of)
+	if moved < 0 {
+		return nil
+	}
+	record, err := project.ParseWeakerRecord(w.ledger.file, s.targets[first].Data)
+	if err == nil {
+		record.Findings = w.moves.Baselines
+		s.targets[first].Data, err = recordBytes(w.ledger.file, record)
+	}
+	if err != nil {
+		return fmt.Errorf("switch: %w", err)
+	}
+	s.targets = slices.Delete(s.targets, first+1+moved, first+moved+2)
+	return nil
 }
 
 // nextPin is the pin that names the target, with the publishers of the yes and

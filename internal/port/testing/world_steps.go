@@ -186,7 +186,17 @@ func (r stepRunner) Run(ctx context.Context, round, step int, s plugin.Step) (pl
 	if err := r.stands(); err != nil {
 		return plugin.Result{}, err
 	}
-	return r.answer("run "+run.Program, "StepRunner.Run", "no run of %s was seeded; call SeedStep", run.Program)
+	return r.ran(n, "StepRunner.Run")
+}
+
+// ran is the result of the journalled step n, whose level the scope's Ran is
+// told where a result was seeded: the step then ran.
+func (r stepRunner) ran(n plugin.Noted, call string) (plugin.Result, error) {
+	res, err := r.answer("run "+n.Grant, call, "no run of %s was seeded; call SeedStep", n.Grant)
+	if err == nil && r.scope.Ran != nil {
+		r.scope.Ran(n.Level)
+	}
+	return res, err
 }
 
 // Ready is port.StepRunner's Ready. The fake places nothing and keeps no
@@ -225,7 +235,7 @@ func (r stepRunner) Ready(ctx context.Context, round int, steps []plugin.Step) (
 			if err := ctx.Err(); err != nil {
 				return plugin.Result{}, err
 			}
-			return r.answer("run "+n.Grant, "Readied.Start", "no run of %s was seeded; call SeedStep", n.Grant)
+			return r.ran(n, "Readied.Start")
 		}
 	}
 	return all, 0, r.stands()

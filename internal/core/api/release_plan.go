@@ -161,7 +161,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	if err != nil {
 		return ReleasePlan{}, err
 	}
-	if derive.Plugins, err = shippedSteps(ctx, p, ask, rep.Dir, draft, prev); err != nil {
+	if derive.Plugins, err = shippedSteps(ctx, p, ask, rep.Dir, draft, derive); err != nil {
 		return ReleasePlan{}, err
 	}
 	if sameRelease(prev, draft, derive) {

@@ -54,9 +54,10 @@ func TestAHarnessOfABuiltReleaseIsOffUntilTheProjectOptsIn(t *testing.T) {
 
 	shown := run(t, dir, env, "plugin", "approve", "--from-lock")
 	ends(t, "the approval's screen", shown, 0, moveHarness+"@"+moveHarnessVersion, ".helper")
-	// the screen breaks its lines, so they are joined before they are read
+	// the screen breaks its sentences, so they are joined before they are read;
+	// its line to type is whole
 	screen := strings.Join(strings.Fields(shown.stdout+shown.stderr), " ")
-	line := lockLine.FindStringSubmatch(screen)
+	line := lockLine.FindStringSubmatch(shown.stdout + shown.stderr)
 	if line == nil || !strings.Contains(screen, "nothing of it is written until the project opts in") {
 		t.Fatalf("the approval does not say the harness is off, or ends on no line with a digest\n%s", screen)
 	}

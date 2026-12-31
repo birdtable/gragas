@@ -5,6 +5,7 @@
   "description": "Three members every pin holds. rulebooks lists one entry, the project's rulebook: its name, its source, the version of the release it follows, the places the project names and the publishers it said yes to. With a version, source is where the release is fetched from and never a folder of the repository; without one, source is a folder of the repository. A pin holds no content hash: the lock's fingerprint holds the release. tags are what the project declares. format is an integer from 1, named and numbered as the lock's is. internal/core/project reads the pin in Go, in any layout, and holds it to these rules, with the file and line of each refusal",
   "type": "object",
   "additionalProperties": false,
+  "dependentRequired": {"own": ["name"], "name": ["own"]},
   "required": [
     "rulebooks",
     "tags",
@@ -148,7 +149,7 @@
         "additionalProperties": false,
         "required": ["for", "is"],
         "properties": {
-          "for": {"type": "string", "pattern": "^(all|(subject|rule):[\\s\\S]*[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000][\\s\\S]*)$"},
+          "for": {"type": "string", "pattern": "^(all|new|(subject|rule):[\\s\\S]*[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000][\\s\\S]*)$"},
           "is": {"enum": ["report", "warn", "error"]},
           "in": {
             "type": "array",
@@ -169,6 +170,51 @@
           },
           "reason": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
           "until": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+        }
+      }
+    },
+    "change": {
+      "type": "array",
+      "minItems": 1,
+      "description": "the values the project gives rules, a line each: one rule, another value, stricter or looser, in the whole project or in its folders, with a reason and no last day. tool and key name the setting of a rule that has several. The reader alone refuses a line that the release does not hold to: a rule or a setting it lacks, a value of another kind, a rule left out in the same place, or two lines that meet in one folder",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule", "value", "reason"],
+        "dependentRequired": {
+          "tool": [
+            "key"
+          ],
+          "key": [
+            "tool"
+          ]
+        },
+        "properties": {
+          "rule": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "tool": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "key": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "value": {"not": {"type": "null"}},
+          "in": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "allOf": [
+                {
+                  "pattern": "^(?:[^/:*?\\\\.][^/:*?\\\\]*|\\.[^/:*?\\\\.][^/:*?\\\\]*|\\.\\.[^/:*?\\\\]+)(?:/(?:[^/:*?\\\\.][^/:*?\\\\]*|\\.[^/:*?\\\\.][^/:*?\\\\]*|\\.\\.[^/:*?\\\\]+))*$"
+                },
+                {
+                  "pattern": "^[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000](?:[\\s\\S]*[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])?$"
+                }
+              ]
+            },
+            "description": "folders or files of the project, no patterns, relative and slash-separated, none twice"
+          },
+          "reason": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "owner": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "approved_by": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "review_by": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
         }
       }
     },
@@ -252,6 +298,19 @@
           "reason": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"}
         }
       }
+    },
+    "own": {
+      "type": "string",
+      "allOf": [
+        {"pattern": "^(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+)(?:/(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+))*$"}
+      ],
+      "description": "the folder of the project's own rules, in a rulebook's own form, relative to the folder holding .gragas/: inside it, slash-separated, never the folder itself"
+    },
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z]+$",
+      "not": {"const": "gragas"},
+      "description": "the first word of the ids of the project's own rules, a part's form; the reader alone holds it apart from the rulebook's parts"
     },
     "format": {
       "type": "integer",

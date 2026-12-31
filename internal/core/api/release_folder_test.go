@@ -33,18 +33,13 @@ func (a absentTree) Open(dir string) (model.Root, error) {
 	return a.Tree.Open(dir)
 }
 
-// noCommitRemote is a remote that fails the test on a commit or a tag.
-type noCommitRemote struct {
+// noTagRemote is a remote that fails the test on a tag.
+type noTagRemote struct {
 	port.Remote
 	t *testing.T
 }
 
-func (r noCommitRemote) Commit(context.Context, model.Root, []string, string) (string, error) {
-	r.t.Error("the release made a commit")
-	return "", errors.New("no commit")
-}
-
-func (r noCommitRemote) TagFolder(context.Context, model.Root, string, string, string) (model.FolderTag, error) {
+func (r noTagRemote) TagFolder(context.Context, model.Root, string, string, string) (model.FolderTag, error) {
 	r.t.Error("the release made a tag")
 	return model.FolderTag{}, errors.New("no tag")
 }
@@ -381,7 +376,7 @@ func TestAReleaseReadsOnlyHeadOfGit(t *testing.T) {
 	w, ask := ownerWorld(t, "package wrap\n")
 	p := w.Ports()
 	p.History = headOnly{of: p.History}
-	p.Remote = noCommitRemote{Remote: p.Remote, t: t}
+	p.Remote = noTagRemote{Remote: p.Remote, t: t}
 	plan, err := coreapi.PlanRelease(t.Context(), p, ask)
 	if err != nil || plan.Fingerprint == "" {
 		t.Fatalf("PlanRelease reading HEAD alone: fingerprint %q, %v", plan.Fingerprint, err)

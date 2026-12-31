@@ -440,27 +440,6 @@ func regular(files []entry) []entry {
 	return slices.DeleteFunc(files, func(e entry) bool { return e.link || e.gitlink })
 }
 
-// tree is the regular files, links and submodules of the commit rev names
-// in dir, the top of its work tree, each held to this adapter's rules
-// again.
-func (g *Git) tree(ctx context.Context, dir string, rev value) ([]entry, error) {
-	r, err := g.runner(ctx)
-	if err != nil {
-		return nil, err
-	}
-	listed, err := r.Entries(ctx, dir, rev.text)
-	if err != nil {
-		return nil, g.answer("git ls-tree failed", err)
-	}
-	files := make([]entry, len(listed))
-	for i, e := range listed {
-		if files[i], err = entryOf(g.cfg.Say, e); err != nil {
-			return nil, g.failed("git ls-tree printed what it does not print", err)
-		}
-	}
-	return files, nil
-}
-
 // resolve is the full object name of the commit rev names in dir. A rev
 // that names none is a *Missing, or not ready in a shallow clone, where it
 // may be past the cut.

@@ -150,11 +150,13 @@ func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask l
 	return r, nil
 }
 
-// targetsOf are the targets the release's preset binds tool at, in its order.
-func (r *projectRead) targetsOf(tool string) []model.TargetType {
+// targetsOf are the targets the release's preset binds tool at, in its order,
+// without those that the tool's plugin in by does not serve: no release ships
+// an entry there, so the project's config is not read for one.
+func (r *projectRead) targetsOf(tool string, by pluginTools) []model.TargetType {
 	var out []model.TargetType
 	for _, b := range r.idx.Preset {
-		if t := model.TargetType(b.Target); b.Tool == tool && !slices.Contains(out, t) {
+		if t := model.TargetType(b.Target); b.Tool == tool && !slices.Contains(out, t) && !by.unserved(model.Binding{Tool: tool, Target: t}) {
 			out = append(out, t)
 		}
 	}

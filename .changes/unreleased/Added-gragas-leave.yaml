@@ -1,0 +1,3 @@
+kind: Added
+body: "`gragas leave` takes what gragas wrote out of a project. The plan shows what goes, what stays and why, what is lost with the records, and the lines to take out by hand; `--apply` does it. `--keep-settings` leaves the linters' placed files where they are, without gragas's line at their top. A file you changed stays, and no folder is removed."
+time: 2026-12-30T22:00:00Z

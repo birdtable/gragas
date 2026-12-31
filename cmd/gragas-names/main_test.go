@@ -26,6 +26,7 @@ import (
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
@@ -75,16 +76,15 @@ func hashOf(word string) string {
 func fixture(t *testing.T) map[string]string {
 	t.Helper()
 	m := map[string]string{}
-	err := fs.WalkDir(os.DirFS(fixtureDir), ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
+	for _, e := range repotest.List(t, fixtureDir, "") {
+		if e.Dir {
+			continue
 		}
-		data, err := os.ReadFile(filepath.Join(fixtureDir, filepath.FromSlash(p)))
-		m[p] = string(data)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
+		b, err := os.ReadFile(filepath.Join(fixtureDir, filepath.FromSlash(e.Path)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		m[e.Path] = string(b)
 	}
 	return m
 }

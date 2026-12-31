@@ -37,6 +37,7 @@ func TestCheckReadsAPackagesConfigFromItsOwnFolder(t *testing.T) {
 	_, a, p, sb := closureWorld(t, nil, nil, "*.none", model.Sandboxed)
 	rf := "node_modules"
 	p.Facts.ResolveFrom = &rf
+	p.Facts.Targets = []plugin.Target{plugin.TargetConfig}
 	readsTheProject(p, "sgconfig.js")
 	a.Root = l.Root
 	p.OnPlan = func(in plugin.PlanRequest) (plugin.PlanResponse, error) {

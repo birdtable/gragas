@@ -175,5 +175,8 @@ UpgradeAsk
 UpstreamNotReady
 UpstreamRefused
 Validation
+# VerifyDoc: verify's answer under --json; a result type with json names stands
+# here and not in the command tree.
+VerifyDoc
 Version
 Words

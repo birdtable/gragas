@@ -38,24 +38,32 @@ func agentsPlan(ctx context.Context, p port.Ports, root model.Root, open []harne
 	if err != nil {
 		return agentFiles{}, err
 	}
-	return agentsFrom(ctx, p, agentSource{root: root, start: string(root), open: open, lock: lock, tables: tables, names: ask.Files, namesFile: ask.NamesFile, today: ask.Today, pairs: lockPairs(p, l)})
+	book, err := bookAtLock(ctx, p, l, ask)
+	if err != nil {
+		return agentFiles{}, err
+	}
+	changed, err := agentChanged(ctx, p.Owned, ask.NamesFile, l, book, dateOf(ask.Today))
+	if err != nil {
+		return agentFiles{}, err
+	}
+	return agentsFrom(ctx, p, agentSource{changed: changed, root: root, start: string(root), open: open, lock: lock, tables: tables, ask: ask, pairs: lockPairs(p, l)})
 }
 
 // agentSource is what the files of the harnesses are planned from: the harnesses
 // opened, in root, the folder of the project found from start, the lock whose
 // lists they join and the rules' tables.
 type agentSource struct {
-	root      model.Root
-	start     string
-	open      []harnessHere
-	lock      model.LockRecord
-	tables    []model.StoreFile
-	names     ProjectNames
-	namesFile string        // of the list a refusal is masked by
-	today     func() string // the day a skip of the pin is judged on
-	added     []model.Skip  // answered for in this run, for the pin to take
-	skips     []model.Skip  // the pin's own as the run leaves them, nil for as they are
-	pairs     pairsFunc     // of the release the tables are of
+	root   model.Root
+	start  string
+	open   []harnessHere
+	lock   model.LockRecord
+	tables []model.StoreFile
+	added  []model.Skip // answered for in this run, for the pin to take
+	skips  []model.Skip // the pin's own as the run leaves them, nil for as they are
+	pairs  pairsFunc    // of the release the tables are of
+	ask    ProjectAsk   // the run's own, all of it
+	// changed says by rule id what the pin's lines of change say of it
+	changed map[string]string
 }
 
 // agentFileFault is a fault of the project's own files, not of a plugin or of what
@@ -67,7 +75,15 @@ func (f agentFileFault) Unwrap() error { return f.error }
 // agentsFrom plans the files of each harness of src.
 func agentsFrom(ctx context.Context, p port.Ports, src agentSource) (out agentFiles, err error) {
 	root, lock := src.root, src.lock
-	facts, err := loadFacts(ctx, p, factsFrom{ask: ProjectAsk{NamesFile: src.namesFile, Today: src.today}, start: src.start, added: src.added, skips: src.skips}, src.names, src.tables, namedFiles{})
+	own, replaced, err := ownForAgents(ctx, p, src.start, src.ask.NamesFile)
+	if err != nil {
+		return out, projectNotReady(err)
+	}
+	said, _, err := readBookNames(p.Owned, src.ask.NamesFile)
+	if err != nil {
+		return out, maskErr(said, err)
+	}
+	facts, err := loadFacts(ctx, p, factsFrom{ask: ProjectAsk{NamesFile: src.ask.NamesFile, Today: src.ask.Today}, start: src.start, added: slices.Concat(src.added, replaced), skips: src.skips}, src.ask.Files, src.tables, namedFiles{})
 	if err != nil {
 		return out, storeNotReady(err)
 	}
@@ -75,12 +91,16 @@ func agentsFrom(ctx context.Context, p port.Ports, src agentSource) (out agentFi
 	if err := wholeBook(ctx, facts.rb, "the rulebook the pin names"); err != nil {
 		return out, err
 	}
+	if err := checkOwnForAgents(ctx, p, src.start, src.ask, facts.rb, own); err != nil {
+		return out, err
+	}
 	out.plugins, out.written = slices.Clone(lock.Plugins), lock.Written
 	for _, h := range src.open {
-		fresh, err := AgentFresh(ctx, p.Assets, facts.rb, src.pairs, h.spec)
+		fresh, err := AgentFresh(ctx, p.Assets, facts.rb, src.pairs, h.spec, src.changed)
 		if err != nil {
 			return out, err
 		}
+		fresh = withOwnAgentFile(fresh, h.spec.Folder, h.spec.Index, h.spec.FilePattern == nil && h.spec.Hook == nil, own, func(t string) string { return textSaid(said, t) })
 		if err := plainPaths(p.Tree, root, fresh, out.written, h.entry.Name); err != nil {
 			return out, agentFileFault{err}
 		}

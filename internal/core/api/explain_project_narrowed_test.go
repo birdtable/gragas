@@ -60,7 +60,7 @@ func TestExplainAndCheckAskTheOptionsOfTheRulesTheProjectFollows(t *testing.T) {
 				takeInPin(t, e, c.take)
 			}
 			p := porttest.NewStandinPlugin()
-			p.Facts.Tool = tool
+			p.Facts.Tool, p.Facts.Targets = tool, []plugin.Target{plugin.Target(b.Target)}
 			p.Facts.MembersAdd = []plugin.MembersAdd{{Key: key, Options: []string{"rules"}}}
 			p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 			p.Facts.Place = []string{"golangci.yml"}

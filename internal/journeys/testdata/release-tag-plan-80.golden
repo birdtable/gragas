@@ -23,7 +23,5 @@ message
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
-    gragas release tag
-<repo>/out/1.2.0
---apply
+    gragas release tag <repo>/out/1.2.0 --apply
 --- stderr

@@ -69,13 +69,9 @@ func serveTool(t *testing.T, dir string, do func(args ...string) result, name, t
 // with nothing around them.
 type servedPlugin struct{ name, tool, provides, wiring string }
 
-// servePlugin serves the presets of the plugin p. A wiring that names what
-// judges a rule, or says where the tool is installed, has the manifest name that
-// feature.
-func servePlugin(t *testing.T, dir string, do func(args ...string) result, p servedPlugin) {
-	t.Helper()
+// servedManifest is the manifest of p with module as its wasm.
+func servedManifest(p servedPlugin, module []byte) string {
 	name, tool, provides, wiring := p.name, p.tool, p.provides, p.wiring
-	module := configtest.StandinWasm(t)
 	own := ""
 	if strings.Contains(wiring, `"extends": false`) {
 		own = `, "own": "project.conf"`
@@ -87,8 +83,18 @@ func servePlugin(t *testing.T, dir string, do func(args ...string) result, p ser
 	if strings.Contains(wiring, `"judges"`) {
 		needs = append(needs, `"judges"`)
 	}
-	manifest := `{"contract": 4, "needs": [` + strings.Join(needs, ", ") + `], "kind": "tool", "name": "` + name + `", "version": "1.0.0", "tool": "` + tool + `", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": [` + provides + `], ` + wiring + `, "warning": false, ` +
+	return `{"contract": 4, "needs": [` + strings.Join(needs, ", ") + `], "kind": "tool", "name": "` + name + `", "version": "1.0.0", "tool": "` + tool + `", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": [` + provides + `], ` + wiring + `, "warning": false, ` +
 		`"programs": [{"id": "` + tool + `", "path": "bin/` + tool + `", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "build": {"requires": [], "names": ["` + presetFile + `"], "inputs": [], "mark": true` + own + `}, "wasm": "` + sha256Of(module) + `"}` + "\n"
+}
+
+// servePlugin serves the presets of the plugin p. A wiring that names what
+// judges a rule, or says where the tool is installed, has the manifest name that
+// feature.
+func servePlugin(t *testing.T, dir string, do func(args ...string) result, p servedPlugin) {
+	t.Helper()
+	name := p.name
+	module := configtest.StandinWasm(t)
+	manifest := servedManifest(p, module)
 	from := path.Join("author", name, "1.0.0")
 	folder := filepath.Join(dir, filepath.FromSlash(from))
 	if err := os.MkdirAll(folder, 0o755); err != nil {

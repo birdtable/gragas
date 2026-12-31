@@ -3,12 +3,10 @@ package coreapi
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -194,7 +192,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		units := initUnits(ctx, p, root, f, got.book)
 		readers := LoadReaders(p.Assets)
 		asked.offers = nil
-		targets, pl, notes, err = initPlan(ctx, ownSettings{rooted: asked, none: none, day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(readers.Rows), folders: readers.Folders, keep: kept, line: l.Line, modules: moduleImports(p.Dependencies, p.Tree, root, ""), comments: f.commentsOf(p, root, say)}, f, got, inputs, units)
+		targets, pl, notes, err = initPlan(ctx, ownSettings{rooted: asked, none: none, day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(readers.Rows), folders: readers.Folders, keep: kept, line: l.Line, modules: moduleImports(p.Dependencies, p.Tree, root, ""), comments: f.commentsOf(p, root, say), ownIDs: f.ownIDsOf(p, root), join: f.ownJoin(p, root)}, f, got, inputs, units)
 		_, ch.nothingToAdd = errors.AsType[*unserved](err)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
@@ -207,11 +205,12 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	record := func(y model.Yes) (model.Target, error) {
 		return format.ProjectRecord(p.Tree, p.Schema, root, "", format.Entry{Kind: "init", Entity: "release:" + f.Rulebook + "@" + f.Version}, code.entries()...)(y)
 	}
-	scope := append(projectInitFiles(), placeScope(""), stateIgnorePath, recordsAttributesPath, weakerRecordPath)
 	ch = NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run,
-		Scope: append(scope, rootScope(p.Tree, root, "", projectLockPath)...), Plan: plan, Render: render, Record: record,
+		Scope: append(projectInitFiles(), placeScope(""), stateIgnorePath, recordsAttributesPath, weakerRecordPath),
+		Plan:  plan, Render: render, Record: record,
 	})
+	ch.lateScope(func() []string { return rootScope(p.Tree, root, "", projectLockPath) })
 	ch.unanswered = func() (string, wayOn) { return firstOpen(code, l.Applies, brings) }
 	ch.notes = func() []string { return notes }
 	ch.ways, ch.none, ch.filled = ways, none, ci
@@ -242,33 +241,3 @@ func initUnits(ctx context.Context, p port.Ports, root model.Root, f ProjectInit
 		return out, nested, err
 	}
 }
-
-func lockPath() string { return projectLockPath }
-
-// readRelease is the release the form names, read by the one path that holds a
-// pinned release to its hash: fetched into the cache when the form's releases
-// say so, and otherwise read from it alone. A named installed package may stand
-// for the source (InitPackage.read). The hash of a move of the parts is the
-// lock's, which nobody typed, and a refusal of it says so.
-func readRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedRelease, error) {
-	if f.unread != nil {
-		return pinnedRelease{}, f.unread
-	}
-	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: contentHashFlag, commit: f.lockCommit, engine: &f.Engine}
-	if f.moved != nil {
-		pin.field = lockFingerprint
-	}
-	got, err := f.Installed.read(ctx, p, f.Releases, pin, f.moved != nil)
-	if name := got.book.Identity.Name; err == nil && name != f.Rulebook {
-		return pinnedRelease{}, &release.Refusal{
-			Msg:    fmt.Sprintf("what the source gives as release %s of %s is the rulebook %s", f.Version, f.Rulebook, name),
-			Hint:   "name the rulebook the release holds with --rulebook, or ask the maintainer of " + f.Rulebook + " about release " + f.Version,
-			Advice: true,
-		}
-	}
-	return got, err
-}
-
-// releaseBook is the release's rules, with their scope and the bindings the
-// release gives them, and its structure.
-func releaseBook(r pinnedRelease) model.Book { return r.book }

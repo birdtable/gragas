@@ -1,0 +1,25 @@
+$ gragas archive fixture-parent --apply
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+what changes
+  rulebook example: active, then archived on <day> with the successor
+  fixture-parent
+
+where its rules go
+  rulemap/fixture-parent.json: each active rule has a row, 2 in all
+
+what is written where
+  withdrawn.json: the archive added
+  history.jsonl: appends one entry (archive)
+
+what you do next
+  1. release this rulebook, so that the rule map is published: gragas release
+  with --releases, and with --previous, the folder of the last release
+  2. push withdrawn.json, which tells each project to switch
+
+  declined   this cannot be taken back, and --confirm did not name the rulebook
+  example: nothing was changed
+    gragas archive fixture-parent --confirm example --apply
+--- stderr

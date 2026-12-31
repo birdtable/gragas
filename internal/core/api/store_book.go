@@ -67,6 +67,7 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 			return BookReport{}, maskErr(names, err)
 		}
 	}
+	_, composed.BesideRulebook = p.Tree.(ownTree)
 	if err := format.CheckTables(p.Tree, root, &l, r.sites); err != nil {
 		return BookReport{}, maskErr(names, err)
 	}

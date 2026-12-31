@@ -47,6 +47,10 @@ type Composed struct {
 	// not hold to the recorded fingerprint or to its digest list, which a fetch
 	// does not mend. It is a finding, not a notice.
 	ParentRefused bool
+	// BesideRulebook says the book is a project's own folder, set beside the
+	// rulebook its pin names: a tightening may name a rule the book does not
+	// hold, which the join with that rulebook checks.
+	BesideRulebook bool
 	// ImportRefused says which imports left out were refused, by "rulebook
 	// version".
 	ImportRefused map[string]bool
@@ -126,7 +130,7 @@ func Contracts(l Loaded, c Composed) ([]Finding, []Finding, error) {
 		return nil, nil, nil
 	}
 	idFile := join(l.Dir, RulebookFile)
-	ck := contract{l: l, idFile: idFile, extendsFile: idFile, importsFile: idFile, holders: map[model.RuleID][]string{}}
+	ck := contract{beside: c.BesideRulebook, l: l, idFile: idFile, extendsFile: idFile, importsFile: idFile, holders: map[model.RuleID][]string{}}
 	if at := l.at; at != nil && at.extends != "" {
 		ck.extendsFile, ck.importsFile = at.extends, at.imported
 	}
@@ -162,7 +166,7 @@ type contract struct {
 	extendsFile, importsFile string
 	parent                   *Foreign
 	imports                  []*Foreign
-	unread                   bool
+	unread, beside           bool
 	holders                  map[model.RuleID][]string
 	findings                 []Finding
 	notices                  []Finding
@@ -347,7 +351,7 @@ func (ck *contract) subject(t ref) {
 		ck.add(t, fmt.Sprintf("%s names %s, this rulebook's own rule: a tightening names a rule of the parent or of an import, and an own rule is bound in place", t.what, t.id))
 	case len(who) > 1:
 		ck.add(t, fmt.Sprintf("%s names %s, which %s all hold, so it cannot say which is meant", t.what, t.id, strings.Join(who, " and ")))
-	case len(who) == 1:
+	case len(who) == 1, ck.beside:
 	case id.Extends == nil && len(id.Imports) == 0:
 		ck.add(t, fmt.Sprintf("%s names %s, and this rulebook extends none and imports none, so it has no rule to tighten but its own", t.what, t.id))
 	case !ck.unread:

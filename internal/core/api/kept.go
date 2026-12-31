@@ -1,8 +1,8 @@
 package coreapi
 
-// The explain index and the config cache as cache clear reaches them: the
-// files past the keep age, counted and removed. The store itself is
-// project.Cache's.
+// The explain index, the config cache and the plugins' kept answers as cache
+// clear reaches them: the files of the first two past the keep age and every
+// kept answer, counted and removed. The store itself is project.Cache's.
 
 import (
 	"context"

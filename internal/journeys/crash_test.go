@@ -12,6 +12,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -23,6 +24,7 @@ import (
 
 	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // The crash journey's settings, read from the environment, which this
@@ -169,15 +171,17 @@ func TestTheCrashCheckerGoesRedWhenItHasNoRunToJudge(t *testing.T) {
 func emptyJournals(t *testing.T, dir string) {
 	t.Helper()
 	n := 0
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || d.Name() != "journal" || !strings.HasSuffix(filepath.Dir(p), ".files") {
-			return err
+	for _, e := range repotest.ListOrNone(t, dir, "") {
+		if e.Dir || path.Base(e.Path) != "journal" || !strings.HasSuffix(path.Dir(e.Path), ".files") {
+			continue
 		}
 		n++
-		return os.WriteFile(p, nil, 0o600)
-	})
-	if err != nil || n == 0 {
-		t.Fatalf("emptied %d journals under %s (%v); want at least one", n, dir, err)
+		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(e.Path)), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n == 0 {
+		t.Fatalf("no journal to empty under %s", dir)
 	}
 }
 
@@ -808,21 +812,10 @@ func (w *crashRoot) strays(t *testing.T) []string {
 	t.Helper()
 	known := append(crashData(w.files), crashRecord)
 	var bad []string
-	err := filepath.WalkDir(w.root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
+	for _, e := range repotest.ListOrNone(t, w.root, "") {
+		if !e.Dir && !slices.Contains(known, e.Path) {
+			bad = append(bad, fmt.Sprintf("%s is in the root and the plan names no such file", filepath.FromSlash(e.Path)))
 		}
-		rel, err := filepath.Rel(w.root, p)
-		if err != nil {
-			return err
-		}
-		if !slices.Contains(known, filepath.ToSlash(rel)) {
-			bad = append(bad, fmt.Sprintf("%s is in the root and the plan names no such file", rel))
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	return bad
 }

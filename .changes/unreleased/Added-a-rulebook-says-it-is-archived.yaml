@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+    `gragas archive <successor>` says in a rulebook's `withdrawn.json` that the rulebook takes no further changes and which rulebook takes its place, with a line in `history.jsonl`. It takes `--apply` and `--confirm <this rulebook>`, or a yes and the name typed at a terminal. It is refused until `rulemap/<successor>.json` has a row for each active rule, it names the rules that have none, and an archive is never taken back or changed. `gragas fetch --apply` now warns when the withdrawn list says that the rulebook is archived and names the successor, as `check` does; `--json` has it as `withdrawn.archived`.
+time: 2026-12-30T22:40:00Z

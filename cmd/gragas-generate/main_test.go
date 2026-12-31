@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,6 +11,7 @@ import (
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/generate"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // copySchemas is the contract schemas, the consumers' lists and the fixture's
@@ -20,28 +20,7 @@ func copySchemas(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	for _, folder := range []string{generate.SchemaDir, generate.ConsumersDir, generate.FixtureDir} {
-		from := filepath.Join("..", "..", filepath.FromSlash(folder))
-		err := filepath.WalkDir(from, func(p string, e fs.DirEntry, err error) error {
-			if err != nil || e.IsDir() {
-				return err
-			}
-			data, err := os.ReadFile(p)
-			if err != nil {
-				return err
-			}
-			rel, err := filepath.Rel(from, p)
-			if err != nil {
-				return err
-			}
-			to := filepath.Join(dir, filepath.FromSlash(folder), rel)
-			if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
-				return err
-			}
-			return os.WriteFile(to, data, 0o644)
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
+		repotest.CopyTree(t, filepath.Join("..", ".."), strings.TrimSuffix(folder, "/"), dir)
 	}
 	return dir
 }

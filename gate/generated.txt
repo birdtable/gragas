@@ -1,0 +1,60 @@
+# The files a generator owns, one line each: <kind> <pattern>. `task take` reads
+# this list from the ref it takes, never from the branch that takes it.
+# A pattern is a glob of internal/pathglob: *, ? and **.
+#
+#   hand    written by a person, though a line below would hold it
+#   gen     written whole by task gen
+#   block   written in part by task gen, between its markers
+#   preset  made by the plugins
+#   golden  written by a test
+#   other   written by another tool
+#
+# A file two lines hold has the kind that comes first in the list above.
+
+hand internal/dev/templates/**
+
+gen .golangci.yml
+gen contract/field-reference.md
+gen docs/command-tree.json
+gen docs/commands.md
+gen docs/explorer-boundaries.json
+gen docs/layers.md
+gen docs/shared.md
+gen docs/surface.md
+gen explorer/packages/contract/exports.gen.json
+gen explorer/packages/contract/src/*.gen.ts
+gen explorer/packages/contract/src/index.ts
+gen explorer/packages/core/data/rows.gen.ts
+gen explorer/packages/core/test/shared-sql.gen.ts
+gen explorer/packages/tokens/src/theme.gen.css
+gen explorer/packages/tokens/src/tokens.gen.css
+gen gate/race.txt
+gen internal/cli/root/join_gen.go
+gen internal/cli/root/testdata/help-commands.golden
+gen internal/host/assets/contract/fixture/**
+gen internal/host/term/palette.json
+gen internal/journeys/testdata/help-40.golden
+gen internal/journeys/testdata/help-60.golden
+gen internal/journeys/testdata/help-80.golden
+gen internal/journeys/testdata/help-all-40.golden
+gen internal/journeys/testdata/help-all-60.golden
+gen internal/journeys/testdata/help-all-80.golden
+gen internal/journeys/testdata/json-help-40.golden
+gen internal/journeys/testdata/json-help-60.golden
+gen internal/journeys/testdata/json-help-80.golden
+gen internal/journeys/testdata/menu-piped-both.golden
+gen internal/journeys/testdata/menu-piped-neither.golden
+gen internal/journeys/testdata/menu-piped-project.golden
+gen internal/journeys/testdata/menu-piped-rulebook.golden
+gen internal/model/contract/*.gen.go
+gen internal/model/plugin/*.gen.go
+
+block README.md
+
+preset presets/eslint/eslint.config.js
+preset presets/golangci-lint/golangci.yml
+preset presets/tsc/tsconfig.json
+
+golden **/*.golden
+
+other explorer/packages/standalone/src/routeTree.gen.ts

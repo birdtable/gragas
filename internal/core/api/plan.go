@@ -171,7 +171,12 @@ func (pl *planner) moved(ctx context.Context, all upgradingAll) {
 // add adds what differs between was and now for the project in dir, "" for the
 // one the plan is run in, after a line on what is compared.
 func (pl *planner) add(ctx context.Context, dir string, was, now planSide, own []project.PlanOwn, compared project.Said) {
-	before := pl.stand(was)
+	before, err := pl.stand(was)
+	after, errNow := pl.stand(now)
+	if err = errors.Join(err, errNow); err != nil {
+		pl.unread = fmt.Errorf("tell how the rules stand: %w", err)
+		return
+	}
 	diff := release.Diff(rulesAlone(was.book.Rules), rulesAlone(now.book.Rules), nil).Rules
 	for _, d := range diff {
 		// a rule with a new id is one rule, not one dropped and one added
@@ -180,7 +185,7 @@ func (pl *planner) add(ctx context.Context, dir string, was, now planSide, own [
 			before[d.ID] = stood
 		}
 	}
-	in := project.PlanInput{Was: before, Now: pl.stand(now), Own: own, Say: pl.mask,
+	in := project.PlanInput{Was: before, Now: after, Own: own, Say: pl.mask,
 		Settings: settingsBetween(diff, was.book.Rules, now.book.Rules), Scopes: scopesBetween(diff, was.book.Rules, now.book.Rules)}
 	byTags, err := pl.applies(ctx, &in, was, now, diff)
 	if err != nil {
@@ -215,12 +220,16 @@ func (pl *planner) add(ctx context.Context, dir string, was, now planSide, own [
 }
 
 // stand is how each rule of s stands to its pin, in the true words.
-func (pl *planner) stand(s planSide) map[model.RuleID]model.RuleStanding {
+func (pl *planner) stand(s planSide) (map[model.RuleID]model.RuleStanding, error) {
 	skips := project.LineSkips(s.l.Pin.Take, s.l.Pin.Skips, s.book.Rules)
 	from := holdsFrom{date: pl.date, mask: asIs}
+	differences, err := pinDifferences(s.l, s.book, from)
+	if err != nil {
+		return nil, err
+	}
 	return project.Standings(s.book.Rules, s.l.Pin.Parts(), s.l.Pin.Take,
 		func(id model.RuleID) bool { return leftOutForGood(skips, id) },
-		func(id model.RuleID) []model.RuleDifference { return differencesOn(id, skips, from) })
+		differences), nil
 }
 
 // committed is the pin at pinPath as HEAD has it.

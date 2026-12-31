@@ -7,6 +7,7 @@ Kind      Files  Size  Oldest closed
 journal   0      0 B   none
 explain   0      0 B   none
 config    0      0 B   none
+answers   0      0 B   none
 releases  0      0 B   none
 scratch   0      0 B   none
 copy      0      0 B   none
@@ -15,11 +16,12 @@ tools     0      0 B   none
 journal: nothing is kept
 explain: nothing is kept
 config: nothing is kept
+answers: nothing is kept
 releases: this build keeps none: it is
 filled by a later release
 scratch: nothing is kept
 copy: nothing is kept
 tools: nothing is kept
 
-  done       7 kinds listed
+  done       8 kinds listed
 --- stderr

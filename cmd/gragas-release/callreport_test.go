@@ -1,11 +1,12 @@
 package main
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // holdsTheMark is the first of the Go sources, test files aside, under each
@@ -14,26 +15,32 @@ func holdsTheMark(t *testing.T, roots []string, skip map[string]bool) string {
 	t.Helper()
 	found := ""
 	for _, root := range roots {
-		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-			switch {
-			case err != nil:
-				return err
-			case d.IsDir() && skip[filepath.ToSlash(p)]:
-				return filepath.SkipDir
-			case d.IsDir() || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") || found != "":
-				return nil
+		for _, e := range repotest.List(t, root, "") {
+			p := filepath.Join(root, filepath.FromSlash(e.Path))
+			if e.Dir || !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") || found != "" || skipped(e.Path, root, skip) {
+				continue
 			}
 			b, err := os.ReadFile(p)
-			if err == nil && strings.Contains(string(b), callReportMark) {
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(b), callReportMark) {
 				found = filepath.ToSlash(p)
 			}
-			return err
-		})
-		if err != nil {
-			t.Fatal(err)
 		}
 	}
 	return found
+}
+
+// skipped is whether a folder on the way to the slash path below root is one
+// skip names.
+func skipped(path, root string, skip map[string]bool) bool {
+	for dir := range skip {
+		if strings.HasPrefix(filepath.ToSlash(root)+"/"+path, dir+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // TestOnlyACallReportStampPutsTheMarkInABinary: the mark verify refuses is the

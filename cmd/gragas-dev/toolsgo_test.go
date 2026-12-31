@@ -103,7 +103,7 @@ func (l *buildLog) built() []string {
 // TestToolsGoBuildsOnlyAToolThatFailsItsPinsAndRemovesItFirst: a go tool that holds its pins, here the
 // clone's task held by the lock alone, is not built; one that is missing and one that
 // is not built from the lock are each built, the second removed before its build, with
-// the row's ldflags from tools.yaml and in the tools module. A build that fails names
+// the row's ldflags from tools.yaml and in the tool's own module. A build that fails names
 // the tool and the command, and the others are still built.
 func TestToolsGoBuildsOnlyAToolThatFailsItsPinsAndRemovesItFirst(t *testing.T) {
 	t.Parallel()
@@ -135,8 +135,13 @@ func TestToolsGoBuildsOnlyAToolThatFailsItsPinsAndRemovesItFirst(t *testing.T) {
 		t.Errorf("%q was still there when go build ran: a tool that fails its pins is removed first", log.kept)
 	}
 	for _, b := range log.builds {
-		if b.module != filepath.Join(dir, "tools") || !filepath.IsAbs(b.out) {
-			t.Errorf("%s was built in %q into %q, want the tools module and an absolute target", b.pkg, b.module, b.out)
+		// each tool has a module of its own below tools, but for gitleaks, whose module file is beside them
+		folder, modfile := filepath.Join(dir, "tools", filepath.Base(b.out)), "go.mod"
+		if filepath.Base(b.out) == "gitleaks" {
+			folder, modfile = filepath.Join(dir, "tools"), "gitleaks.mod"
+		}
+		if b.module != folder || b.modfile != modfile || !filepath.IsAbs(b.out) {
+			t.Errorf("%s was built in %q by %q into %q, want its own module, %q in %q, and an absolute target", b.pkg, b.module, b.modfile, b.out, modfile, folder)
 		}
 		want := ""
 		if strings.HasSuffix(b.out, "gitleaks") {
@@ -146,7 +151,7 @@ func TestToolsGoBuildsOnlyAToolThatFailsItsPinsAndRemovesItFirst(t *testing.T) {
 			t.Errorf("%s was built with ldflags %q, want its row's %q, trimmed", filepath.Base(b.out), b.ldflags, want)
 		}
 	}
-	if len(problems) != 1 || !strings.Contains(problems[0], "tools-go: broken did not build: go build -trimpath -buildvcs=false -o ") || !strings.Contains(problems[0], "example.com/broken (in tools)") {
+	if len(problems) != 1 || !strings.Contains(problems[0], "tools-go: broken did not build: go build -trimpath -buildvcs=false -o ") || !strings.Contains(problems[0], "example.com/broken (in tools/broken)") {
 		t.Errorf("a build that fails: %q, want it alone named with its command", problems)
 	}
 	if !strings.Contains(out.String(), "tools-go: task holds its pins") {
@@ -202,6 +207,32 @@ func TestToolsGoRefusesAWordThatIsNotIdEqualsPackage(t *testing.T) {
 	}
 }
 
+// TestEachGoToolIsBuiltFromItsOwnModuleFile: tools-go asks go build for the
+// tool's own module file, and for none for hatch, whose module is go.mod.
+func TestEachGoToolIsBuiltFromItsOwnModuleFile(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	row := func(id string) string { return "  - id: " + id + "\n    from: go\n    no-sha256: \"a plant\"\n" }
+	put(t, dir, "tools.yaml", "tools:\n"+row("dupl")+row("gitleaks")+row("hatch"))
+	var got []string
+	j := toolsGoJob{
+		check: toolsCheckJob{environ: os.Environ(), dir: dir, platform: "linux/amd64"},
+		tools: []goTool{{id: "dupl", pkg: "example.com/dupl"}, {id: "gitleaks", pkg: "example.com/gitleaks"}, {id: "hatch", pkg: "example.com/hatch"}},
+		build: func(_ context.Context, b goToolBuild) error {
+			folder, err := filepath.Rel(dir, b.module)
+			got = append(got, filepath.ToSlash(folder)+": "+strings.Join(b.words()[:len(b.words())-3], " "))
+			return err
+		},
+	}
+	if problems := toolsGo(t.Context(), j, &say.Speaker{W: &bytes.Buffer{}}); len(problems) != 0 {
+		t.Fatalf("tools-go: %q", problems)
+	}
+	want := []string{"tools/dupl: build -trimpath -buildvcs=false", "tools: build -modfile=gitleaks.mod -trimpath -buildvcs=false", "tools: build -trimpath -buildvcs=false"}
+	if !slices.Equal(got, want) {
+		t.Errorf("the builds were %q, want %q", got, want)
+	}
+}
+
 // TestTheStatedBuildIsTheHeadersOfToolsYaml holds the build tools-go runs to the one
 // tools.yaml's header states, word for word, so a change to either is a
 // change to both.
@@ -212,11 +243,11 @@ func TestTheStatedBuildIsTheHeadersOfToolsYaml(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := strings.Join(statedBuildEnv(), " ")
-	if !strings.Contains(string(header), "#   "+env+" \\\n#     go build -C tools -trimpath -buildvcs=false [-ldflags=<the row's ldflags>] -o .tools/bin/<id> <package>\n") {
-		t.Errorf("tools.yaml's header does not state the build tools-go runs: %s go build -C tools -trimpath -buildvcs=false [-ldflags=...] -o ... <package>", env)
+	if !strings.Contains(string(header), "#   "+env+" \\\n#     go build -C <the module's folder> [-modfile=<id>.mod] -trimpath -buildvcs=false [-ldflags=<the row's ldflags>] -o .tools/bin/<id> <package>\n") {
+		t.Errorf("tools.yaml's header does not state the build tools-go runs: %s go build -C <the module's folder> [-modfile=<id>.mod] -trimpath -buildvcs=false [-ldflags=...] -o ... <package>", env)
 	}
-	b := goToolBuild{module: "tools", ldflags: "-X=a.b=c", pkg: "example.com/x", out: "/work/x"}
-	if got, want := strings.Join(b.words(), " "), "build -trimpath -buildvcs=false -ldflags=-X=a.b=c -o /work/x example.com/x"; got != want {
+	b := goToolBuild{module: "tools", modfile: "x.mod", ldflags: "-X=a.b=c", pkg: "example.com/x", out: "/work/x"}
+	if got, want := strings.Join(b.words(), " "), "build -modfile=x.mod -trimpath -buildvcs=false -ldflags=-X=a.b=c -o /work/x example.com/x"; got != want {
 		t.Errorf("the build's words are %q, want %q", got, want)
 	}
 }

@@ -102,12 +102,19 @@ func TestASkipAndAnOwnFileHoldThroughUpgradeAndAFreshCopy(t *testing.T) {
 // compares, so that check can end 0 on a release with a placed preset.
 func judgedByStandin(t *testing.T, s builtSource) {
 	t.Helper()
+	judgedProviding(t, s, `"entries", "build", "compare"`)
+}
+
+// judgedProviding is judgedByStandin with a plugin whose operations are
+// provides, as its manifest lists them.
+func judgedProviding(t *testing.T, s builtSource, provides string) {
+	t.Helper()
 	const errs, grid = "core/base/rules/errors.jsonl", "proof/grid.json"
 	write(t, s.book, errs, replaced(t, read(t, s.book, errs), `"tool":"task","target":"config","entry":"gate"`,
 		`"tool":"golangci-lint","target":"source","entry":"errorlint"`, 1))
 	write(t, s.book, grid, replaced(t, read(t, s.book, grid), "base.errors.1/task/gate", "base.errors.1/golangci-lint/errorlint", 1))
 	servePresetsProviding(t, s.book, func(args ...string) result { return run(t, s.book, s.env, args...) },
-		"golangci-lint", `"entries", "build", "compare"`, placedWiring)
+		"golangci-lint", provides, placedWiring)
 }
 
 // linterServed gives check what it needs to read a config by the plugin of

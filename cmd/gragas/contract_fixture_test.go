@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // fixtureFile is one file every fixture holds.
@@ -172,14 +172,10 @@ func TestAContractFixtureThatFailsPutsTheFolderBack(t *testing.T) {
 func filesBelow(t *testing.T, dir string) []string {
 	t.Helper()
 	var out []string
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			out = append(out, p)
+	for _, e := range repotest.ListOrNone(t, dir, "") {
+		if !e.Dir {
+			out = append(out, filepath.Join(dir, filepath.FromSlash(e.Path)))
 		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	return out
 }

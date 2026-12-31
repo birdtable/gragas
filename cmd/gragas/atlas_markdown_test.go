@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -16,6 +15,7 @@ import (
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/host/jsonschema"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // markdownView is a view of the atlas with the cell that says which pages the
@@ -202,15 +202,10 @@ func markdownPages(t *testing.T) map[string]string {
 		t.Fatalf("docs: %v %+v", err, got)
 	}
 	written := map[string]string{}
-	err = fs.WalkDir(os.DirFS(out), ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
+	for _, e := range repotest.List(t, out, "") {
+		if !e.Dir {
+			written[e.Path] = outFile(t, out, e.Path)
 		}
-		written[p] = outFile(t, out, p)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	return written
 }

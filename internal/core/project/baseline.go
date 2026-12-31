@@ -1,272 +1,129 @@
 package project
 
 import (
+	"cmp"
 	"slices"
-	"strings"
-	"unicode"
 
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// Counted is what one baseline request makes of the baselines file.
+// ParseBaseline is the old findings of the record at file (spec 16.7), by
+// tool, rule and file.
+func ParseBaseline(file string, data []byte) ([]model.BaselineRow, error) {
+	record, err := ParseWeakerRecord(file, data)
+	return record.Findings, err
+}
+
+type baselineKey struct{ tool, rule, path string }
+
+func keyOf(r model.BaselineRow) baselineKey { return baselineKey{r.Tool, r.Rule, r.Path} }
+
+func byBaselineKey(a, b model.BaselineRow) int {
+	return cmp.Or(cmp.Compare(a.Tool, b.Tool), cmp.Compare(a.Rule, b.Rule), cmp.Compare(a.Path, b.Path))
+}
+
+// Counted is what a report holds against the record, for the report's tool.
 type Counted struct {
-	// Next is the baselines file with the baseline recorded or lowered; the
-	// file as it was when Already is set.
-	Next model.Baselines
-	// Baseline is the baseline as the request leaves it.
-	Baseline model.Baseline
-	// Was is the baseline as the file held it, when Recorded is set.
-	Was model.Baseline
-	// Recorded says the file held the baseline already: the request lowers
-	// it or changes its owner or zero-by, and adds none.
-	Recorded bool
-	// Already says the request changes nothing the file holds, so there is
-	// nothing to write (cli.commands.2).
-	Already bool
+	// Next is the whole record as a yes would leave it.
+	Next []model.BaselineRow
+	// Grown are the rows of the report no flag lets in, each above what the
+	// record holds.
+	Grown []Growth
+	// Added are the rows that go up and are let in.
+	Added []Growth
+	// Fewer is how many findings the record holds that the report does not.
+	Fewer int
 }
 
-// Closed says the baseline counts nothing: closed at zero, the record kept.
-func (c Counted) Closed() bool { return c.Baseline.Count == 0 }
-
-// Unchanged says the request changes nothing the file holds.
-func (c Counted) Unchanged() bool { return c.Already }
-
-// BaselineRefused is a request baseline refuses before it plans: a field
-// missing or not what the baselines file holds, a rule the release does not
-// hold, a count above the recorded one, or a recorded field the request may
-// not change.
-type BaselineRefused struct{ askRefused }
-
-func baselineRefused(field bool, hint wayOn, format string, args ...any) error {
-	return &BaselineRefused{refusedAsk("gragas baseline", field, hint, said{format, args})}
+// Growth is a rule in a file with more findings than recorded.
+type Growth struct {
+	Rule, Path string
+	Was, Now   int
 }
 
-// wrongCount refuses a field of a baseline's request.
-func wrongCount(format string, args ...any) error {
-	return baselineRefused(true, toType(BaselineLine), format, args...)
+// Recording is how a report may raise the record.
+type Recording struct {
+	// First says there is no record: every finding is old.
+	First bool
+	// NewRules lets in rules the record holds nothing of for the tool, and
+	// Moved files it holds nothing of: for each rule, no more in all than the
+	// record holds in files where the report now finds nothing.
+	NewRules, Moved bool
 }
 
-// The most bytes a baseline's id, tool or owner may hold.
-const (
-	maxBaselineID   = 64
-	maxBaselineName = 200
-)
-
-// BaselineLine is the line a refused baseline points to.
-const BaselineLine = `gragas baseline <id> --rule <rule> --tool <tool> --count <n> --baseline-owner <who> --zero-by <YYYY-MM-DD> --ticket <owner/repo#n>`
-
-// CountBaseline records the baseline req asks for in b, the baselines file as
-// it stands, or lowers the one of the same id. rules are the rules of the
-// release the lock names, today is the date, YYYY-MM-DD, and who is what the
-// record keeps as having counted, the command.
-//
-// A new baseline gives its rule, tool, count, owner, zero-by and ticket; its rule is
-// an id or alias of the release, its count is above zero and its zero-by is
-// today or later. A recorded baseline takes a count no larger than its own:
-// a larger one is refused with the growth named, since a count may only
-// shrink (gates.ratchets.1). Its zero-by may only come earlier, and its rule
-// and tool are its own: one named that is not its own is refused. A count of
-// zero closes it and the record stays. A baseline that points at the tool's
-// own file is counted from that file and never by hand, so it is refused. A
-// request that changes nothing is Already.
-func CountBaseline(b model.Baselines, req model.CountBaseline, rules []model.Rule, today, who string) (Counted, error) {
-	if err := BaselineFields(req, today); err != nil {
-		return Counted{}, err
-	}
-	at := slices.IndexFunc(b.Baselines, func(x model.Baseline) bool { return x.ID == req.ID })
-	if at < 0 {
-		add, err := newBaseline(req, rules, today, who)
-		if err != nil {
-			return Counted{}, err
+// recordedOf is what have holds for tool: the count of each rule and file, and
+// the rules and files it names.
+func recordedOf(have []model.BaselineRow, tool string) (counts map[baselineKey]int, rules, files map[string]bool) {
+	counts, rules, files = map[baselineKey]int{}, map[string]bool{}, map[string]bool{}
+	for _, row := range have {
+		if row.Tool == tool {
+			counts[keyOf(row)] = row.Count
+			rules[row.Rule], files[row.Path] = true, true
 		}
-		next := model.Baselines{Format: BaselinesFormat, Baselines: append(slices.Clone(b.Baselines), add)}
-		return Counted{Next: next, Baseline: add}, nil
 	}
-	was := b.Baselines[at]
-	now, err := lowered(was, req, rules, today, who)
-	if err != nil {
-		return Counted{}, err
-	}
-	if now == was {
-		return Counted{Next: b, Baseline: was, Was: was, Recorded: true, Already: true}, nil
-	}
-	next := model.Baselines{Format: BaselinesFormat, Baselines: slices.Clone(b.Baselines)}
-	next.Baselines[at] = now
-	return Counted{Next: next, Baseline: now, Was: was, Recorded: true}, nil
+	return counts, rules, files
 }
 
-// BaselineFields holds each field req gives to what the baselines file
-// holds, in the order the command's flags are listed: a *BaselineRefused
-// with Field set, or nil. It reads nothing, so a request that cannot be a
-// baseline is refused before the project is. Which fields a new baseline
-// needs is CountBaseline's to say, since only the file says whether it is
-// new.
-func BaselineFields(req model.CountBaseline, today string) error {
-	refuse := wrongCount
-	switch {
-	case req.ID == "":
-		return refuse("a baseline names its id, a slug")
-	case !isSlug(req.ID, maxBaselineID):
-		return refuse("baseline id %q is not a slug: lower-case letters and digits in words joined by single hyphens, at most %d bytes", req.ID, maxBaselineID)
-	case req.Rule != "" && strings.TrimSpace(req.Rule) != req.Rule:
-		return refuse("--rule %q has spaces around it: write the rule's id or alias alone", req.Rule)
-	case req.Rule != "" && strings.IndexFunc(req.Rule, unicode.IsControl) >= 0:
-		return refuse("--rule is one line, with no line break or control character")
-	case req.Tool != "" && !isSlug(req.Tool, maxBaselineName):
-		return refuse("--tool %q is not a tool's slug: lower-case letters and digits in words joined by single hyphens, as gragas tools shows", req.Tool)
-	case req.Counted && req.Count < 0:
-		return refuse("--count %d is below zero: a count is a whole number of findings", req.Count)
+// goneCounts is, for each rule, the findings the record holds in files where
+// found holds nothing: what a move may bring into another file.
+func goneCounts(recorded map[baselineKey]int, found []model.BaselineRow) map[string]int {
+	now := map[string]bool{}
+	for _, row := range found {
+		now[row.Path] = true
 	}
-	if req.Owner != "" {
+	out := map[string]int{}
+	for k, n := range recorded {
+		if !now[k.path] {
+			out[k.rule] += n
+		}
+	}
+	return out
+}
+
+// CountReport is what found, the rows a report of tool holds, make of the
+// record have. Rows of other tools stay. A row goes down or away with no
+// flag; it goes up only as how lets it, and where one may not, Next is have.
+func CountReport(have, found []model.BaselineRow, tool string, how Recording) Counted {
+	recorded, rules, files := recordedOf(have, tool)
+	moved := goneCounts(recorded, found)
+	out := Counted{Next: []model.BaselineRow{}}
+	for _, row := range have {
+		if row.Tool != tool {
+			out.Next = append(out.Next, row)
+		}
+	}
+	for _, row := range slices.SortedFunc(slices.Values(found), byBaselineKey) {
+		was := recorded[keyOf(row)]
+		delete(recorded, keyOf(row))
+		out.Next = append(out.Next, row)
+		if row.Count <= was {
+			out.Fewer += was - row.Count
+			continue
+		}
+		g := Growth{Rule: row.Rule, Path: row.Path, Was: was, Now: row.Count}
 		switch {
-		case strings.TrimSpace(req.Owner) == "":
-			return refuse("--baseline-owner is empty: name the person or team who answers for the debt")
-		case strings.IndexFunc(req.Owner, unicode.IsControl) >= 0:
-			return refuse("--baseline-owner is one line, with no line break or control character")
-		case len(req.Owner) > maxBaselineName:
-			return refuse("--baseline-owner is %d bytes, over the %d one line of the baselines file holds", len(req.Owner), maxBaselineName)
+		case how.First || was == 0 && how.NewRules && !rules[row.Rule]:
+			out.Added = append(out.Added, g)
+		case was == 0 && how.Moved && !files[row.Path] && row.Count <= moved[row.Rule]:
+			moved[row.Rule] -= row.Count
+			out.Added = append(out.Added, g)
+		default:
+			out.Grown = append(out.Grown, g)
 		}
 	}
-	if req.Ticket != "" && !issue.MatchString(req.Ticket) {
-		return refuse("--ticket %q names no issue: write it owner/repo#N", req.Ticket)
+	for _, n := range recorded {
+		out.Fewer += n
 	}
-	switch {
-	case req.ZeroBy == "":
-	case !isDate(req.ZeroBy):
-		return refuse("--zero-by %q is not a date: write it YYYY-MM-DD, a real day", req.ZeroBy)
-	case !isDate(today):
-		return refuse("the date is not known, so whether --zero-by %s is past is not", req.ZeroBy)
-	case req.ZeroBy < today:
-		return refuse("--zero-by %s is before today, %s: the baseline would be past its zero-by as it is written", req.ZeroBy, ownWord(today))
+	slices.SortFunc(out.Next, byBaselineKey)
+	if len(out.Grown) > 0 {
+		out.Next = have
 	}
-	return nil
+	return out
 }
 
-// newBaseline is the baseline req records under an id the file does not
-// hold: every field given, the rule one the release holds, the count above
-// zero.
-func newBaseline(req model.CountBaseline, rules []model.Rule, today, who string) (model.Baseline, error) {
-	refuse := wrongCount
-	var missing []string
-	for _, f := range []struct {
-		flag  string
-		given bool
-	}{
-		{"--rule", req.Rule != ""}, {"--tool", req.Tool != ""}, {"--count", req.Counted},
-		{"--baseline-owner", req.Owner != ""}, {"--zero-by", req.ZeroBy != ""},
-		{"--ticket", req.Ticket != ""},
-	} {
-		if !f.given {
-			missing = append(missing, f.flag)
-		}
-	}
-	switch {
-	case len(missing) > 0:
-		return model.Baseline{}, refuse("the baselines file holds no baseline %s, and a new one gives %s: %s missing",
-			req.ID, ownList([]string{"--rule", "--tool", "--count", "--baseline-owner", "--zero-by", "--ticket"}), ownList(missing))
-	case req.Count == 0:
-		return model.Baseline{}, refuse("a new baseline counts at least one finding: a count of 0 is no debt to record")
-	}
-	if _, ok := ruleNamed(rules, req.Rule); !ok {
-		return model.Baseline{}, baselineRefused(false, toType("gragas explain %s", req.Rule),
-			"no rule of the release the lock names has the id or alias %s", req.Rule)
-	}
-	stamp := model.Stamp{By: who, On: today}
-	return model.Baseline{
-		ID: req.ID, Rule: req.Rule, Tool: req.Tool, Count: req.Count, Owner: req.Owner, ZeroBy: req.ZeroBy, Ticket: req.Ticket,
-		Created: stamp, Counted: stamp,
-	}, nil
-}
-
-// lowered is was as req leaves it: the count lowered, the owner changed, the
-// zero-by brought earlier. A count above was's, a later zero-by, a rule or
-// tool not was's own, a request that gives none of the three, and a baseline
-// the tool's own file counts are each a *BaselineRefused.
-func lowered(was model.Baseline, req model.CountBaseline, rules []model.Rule, today, who string) (model.Baseline, error) {
-	says := said{"baseline %s for %s (%s)", []any{was.ID, was.Rule, was.Tool}}
-	refuse := func(hint wayOn, format string, args ...any) error {
-		return baselineRefused(false, hint, format, args...)
-	}
-	switch {
-	case was.ToolFile != "":
-		return model.Baseline{}, refuse(advise("leave its count as it stands: gragas check reports when it grows"),
-			"%s points at %s, the tool's own baseline file, so gragas baseline takes no count for this record, and gragas check reads that file", says, pathWord(was.ToolFile))
-	case req.Rule != "" && !sameRule(rules, req.Rule, was.Rule):
-		return model.Baseline{}, refuse(advise("record %s's debt under an id of its own", req.Rule),
-			"%s counts %s, not %s: a baseline's rule is its own", says, was.Rule, req.Rule)
-	case req.Tool != "" && req.Tool != was.Tool:
-		return model.Baseline{}, refuse(advise("record %s's findings under an id of its own", req.Tool),
-			"%s counts %s's findings, not %s's: a baseline's tool is its own", says, was.Tool, req.Tool)
-	case !req.Counted && req.Owner == "" && req.ZeroBy == "" && req.Ticket == "":
-		return model.Baseline{}, baselineRefused(true, toType("gragas baseline %s --count <n>", was.ID),
-			"%s is recorded at %d: give --count to lower it, or --baseline-owner, --zero-by or --ticket to change them", says, was.Count)
-	case req.Counted && req.Count > was.Count:
-		return model.Baseline{}, refuse(advise("fix the new %s findings rather than count them, and give a count of %d or less", was.Tool, was.Count),
-			"%s would grow from %d to %d; a count may only shrink", says, was.Count, req.Count)
-	case req.ZeroBy != "" && req.ZeroBy > was.ZeroBy:
-		return model.Baseline{}, refuse(advise("write the later zero_by by hand in the baselines file, with its reason, where a reviewer reads it"),
-			"--zero-by %s is later than %s, the zero-by %s holds: a zero-by may only come earlier", req.ZeroBy, was.ZeroBy, says)
-	}
-	now := was
-	if req.Counted && req.Count != was.Count {
-		now.Count, now.Counted = req.Count, model.Stamp{By: who, On: today}
-	}
-	if req.Owner != "" {
-		now.Owner = req.Owner
-	}
-	if req.ZeroBy != "" {
-		now.ZeroBy = req.ZeroBy
-	}
-	if req.Ticket != "" {
-		now.Ticket = req.Ticket
-	}
-	return now, nil
-}
-
-// sameRule says a and b name one rule: the same text, or an id and alias of
-// one rule of rules.
-func sameRule(rules []model.Rule, a, b string) bool {
-	if a == b {
-		return true
-	}
-	x, ok := ruleNamed(rules, a)
-	y, oky := ruleNamed(rules, b)
-	return ok && oky && x.ID == y.ID
-}
-
-// isSlug holds s to lower-case letters and digits in words joined by single
-// hyphens, at most most bytes.
-func isSlug(s string, most int) bool {
-	if s == "" || len(s) > most || s[0] == '-' || s[len(s)-1] == '-' || strings.Contains(s, "--") {
-		return false
-	}
-	return strings.Trim(s, "abcdefghijklmnopqrstuvwxyz0123456789-") == ""
-}
-
-// BaselinesInForm is nil when data, the baselines file at file as it was
-// read, is what RenderBaselines makes of have, its parsed form, and otherwise
-// a *BaselineRefused naming the first line that differs. A baseline writes
-// the file whole, so a file laid out by hand is
-// refused rather than rewritten: the plan owns the baseline it
-// records and no other line (cli.commands.23).
-func BaselinesInForm(file string, data []byte, have model.Baselines) error {
-	want, err := RenderBaselines(have)
-	if err != nil {
-		return err
-	}
-	return ownForm{"baseline", "baseline", "change the baseline"}.refuses(file, data, want, baselineRefused)
-}
-
-// firstLineOff is the line, from 1, where got first differs from want, and
-// true when they do not differ at all.
-func firstLineOff(got, want []byte) (int, bool) {
-	if string(got) == string(want) {
-		return 0, true
-	}
-	g, w := strings.Split(string(got), "\n"), strings.Split(string(want), "\n")
-	n := 0
-	for n < len(g) && n < len(w) && g[n] == w[n] {
-		n++
-	}
-	return n + 1, false
+// OfBugs is whether r is a rule of the subject bugs, whose old findings are
+// shown first and apart.
+func OfBugs(r model.Rule) bool {
+	_, ok := bearsOn(r, "", "bugs")
+	return ok
 }

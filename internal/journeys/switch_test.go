@@ -97,6 +97,11 @@ func switchableRepo(t *testing.T) string {
 	return dir
 }
 
+// legacyRecord is a record of old findings of std.errors.4, which the rule map
+// of leftRelease moves.
+const legacyRecord = `{"format":1,"kind":"findings-tool","tool":"golangci-lint"}` + "\n" +
+	`{"count":12,"file":"internal/legacy/a.go","format":1,"kind":"findings","rule":"std.errors.4","tool":"golangci-lint"}` + "\n"
+
 // switching is a project locked at release 0.9.0 of fixture-parent, which it
 // has fetched, with twoSkips and a baseline of std.errors.4, committed. Both
 // rulebooks are versions folders beside it. It answers the project and the line
@@ -120,8 +125,7 @@ func switching(t *testing.T, env map[string]string, mapped bool) (dir string, li
 	upgradeLock(t, dir, "fixture-parent", "0.9.0", left)
 	leftPin(t, dir, filepath.ToSlash(filepath.Join(base, "parent")))
 	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0)
-	ends(t, "baseline --apply", run(t, dir, env, "baseline", "legacy-errors", "--rule", "std.errors.4", "--tool", "golangci-lint", "--count", "12",
-		"--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--ticket", "acme/api#12", "--apply"), 0, "done")
+	put(t, dir, map[string]string{".gragas/baseline.jsonl": legacyRecord})
 	commitAll(t, dir, env)
 	return dir, []string{"switch", "globex", "2.0.0", "--from", filepath.ToSlash(filepath.Join(base, "globex")), "--content-hash", fingerprintOf(t, globex)}
 }
@@ -213,7 +217,7 @@ func TestASwitchByARuleMapIsPlannedThenMovesTheProject(t *testing.T) {
 	if strings.Contains(pin, `"std.errors.2"`) || !strings.Contains(lock, `"release":"globex"`) {
 		t.Errorf("the pin or the lock is not moved:\n%s\n%s", pin, lock)
 	}
-	if got := read(t, dir, filepath.Join(".gragas", "baselines.json")); !strings.Contains(got, "std.errors.40") {
+	if got := read(t, dir, filepath.Join(".gragas", "baseline.jsonl")); !strings.Contains(got, "std.errors.40") {
 		t.Errorf("the baseline is not moved:\n%s", got)
 	}
 
@@ -236,7 +240,7 @@ func TestASwitchWithNoRuleMapMarksEveryMatchAGuess(t *testing.T) {
 	ends(t, "switch", plan, 6, "no rule map", "a guess, kept: std.errors.1 is std.errors.1", "std.errors.4 becomes std.errors.40", "nothing was changed")
 	goldenShown(t, "switch-guess-80", switchShown(line, plan, dir))
 
-	was, err := os.ReadFile(filepath.Join(dir, ".gragas", "baselines.json"))
+	was, err := os.ReadFile(filepath.Join(dir, ".gragas", "baseline.jsonl"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +249,8 @@ func TestASwitchWithNoRuleMapMarksEveryMatchAGuess(t *testing.T) {
 	if !strings.Contains(pin, `"std.errors.2"`) || !strings.Contains(pin, `"std.errors.3"`) || strings.Contains(pin, "std.errors.20") {
 		t.Errorf("a guess moved a skip:\n%s", pin)
 	}
-	if now := read(t, dir, filepath.Join(".gragas", "baselines.json")); now != string(was) {
+	// the switch names the tool's comments as compared, and moves no finding
+	if now := read(t, dir, filepath.Join(".gragas", "baseline.jsonl")); !strings.HasSuffix(now, string(was)) {
 		t.Errorf("a guess moved a baseline:\n%s\nwas\n%s", now, was)
 	}
 }

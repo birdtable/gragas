@@ -103,9 +103,18 @@ func bookReady(rep BookReport, l project.Loaded) error {
 		return err
 	}
 	if rule, why := globsUnread(rep.Book, project.DeclaredScope(rep.Book, l.Pin.Tags).Parts); why != nil {
-		return fmt.Errorf("%w: rule %s gives a path gragas cannot read: %w; fix it in the rulebook", ErrNotReady, rule, why)
+		return fmt.Errorf("%w: rule %s gives a path gragas cannot read: %w; fix it in %s", ErrNotReady, rule, why, holderOf(l, rule))
 	}
 	return nil
+}
+
+// holderOf is where the rule of id is written: the folder of the project's own
+// rules for an id under the pin's name, else the rulebook.
+func holderOf(l project.Loaded, id string) string {
+	if l.Own != "" && strings.HasPrefix(id, l.Pin.Name+".") {
+		return ownFolder
+	}
+	return "the rulebook"
 }
 
 // tagsLacking is the pin's tags of other dimensions than part and kind, in its

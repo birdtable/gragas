@@ -24,21 +24,3 @@ func ruleByDigest(found []model.GateFinding, rules map[string]string) {
 		}
 	}
 }
-
-// ruleBaselines puts on the baseline findings and rows the rule that binds the
-// baselines key, where one does. must is whether a must rule does: a baseline
-// with no ticket fails only then, and a row is then counted as not judged.
-func ruleBaselines(found []model.GateFinding, rows []model.NotChecked, rule string, must bool) {
-	for i, f := range found {
-		found[i].Rule = model.RuleID(rule)
-		if f.Kind == model.GateBaselineNoTicket && !must {
-			found[i].Advisory = true
-		}
-	}
-	if rule == "" {
-		return
-	}
-	for i, r := range rows {
-		rows[i] = model.NotChecked{Msg: audit.Unjudged(audit.KeyBaselines, r.Msg).String(), Counted: must}
-	}
-}

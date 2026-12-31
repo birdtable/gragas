@@ -5,8 +5,8 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -23,6 +23,7 @@ import (
 	"github.com/birdtable/gragas/internal/host/toml"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // loadsOf runs one command in dir over the adapters main wires and answers how
@@ -140,14 +141,14 @@ func TestTheStoreMainWiresLoadsOnce(t *testing.T) {
 }
 
 // storeFolders is every folder of a loaded rulebook under temp.
-func storeFolders(temp string) []string {
+func storeFolders(t *testing.T, temp string) []string {
+	t.Helper()
 	var found []string
-	_ = filepath.WalkDir(temp, func(p string, d fs.DirEntry, err error) error {
-		if err == nil && d.IsDir() && strings.HasPrefix(d.Name(), "store-") {
-			found = append(found, p)
+	for _, e := range repotest.ListOrNone(t, temp, "") {
+		if e.Dir && strings.HasPrefix(path.Base(e.Path), "store-") {
+			found = append(found, filepath.Join(temp, filepath.FromSlash(e.Path)))
 		}
-		return nil
-	})
+	}
 	return found
 }
 
@@ -195,7 +196,7 @@ func TestACommandLeavesNoLoadedRulebook(t *testing.T) {
 		ctx, stop := context.WithCancel(t.Context())
 		var seen []string
 		watched := porttest.AfterLoad(hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...), func() {
-			seen = append(seen, storeFolders(temp)...)
+			seen = append(seen, storeFolders(t, temp)...)
 			if c.interrupted {
 				stop()
 			}
@@ -208,7 +209,7 @@ func TestACommandLeavesNoLoadedRulebook(t *testing.T) {
 		if len(seen) == 0 {
 			t.Errorf("%s: no rulebook's folder was there during the run, so this proves nothing\n%s", c.name, said)
 		}
-		if left := storeFolders(temp); len(left) != 0 {
+		if left := storeFolders(t, temp); len(left) != 0 {
 			t.Errorf("%s: left %v", c.name, left)
 		}
 	}

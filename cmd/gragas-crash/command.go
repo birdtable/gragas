@@ -93,7 +93,7 @@ func runTree(ctx context.Context, args []string, getenv func(string) string, std
 	// Never a terminal, as the journey starts it: the look the environment and
 	// the flags say, as cmd/gragas draws a pipe.
 	l := cfg.Look(false, 0, root.Flags(line))
-	out := term.New(term.Options{Out: stdout, Columns: l.Columns, ColorBits: l.ColorBits, Accessible: l.Accessible})
+	out := term.New(term.Options{Out: stdout, Columns: l.Columns, Piped: true, ColorBits: l.ColorBits, Accessible: l.Accessible})
 	w := world(out, cfg, clk, b)
 	// Block and Self are set as cmd/gragas sets them. This binary is no held
 	// child and its Sandbox has no start check, so with the sandbox setting on

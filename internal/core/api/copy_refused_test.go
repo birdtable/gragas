@@ -92,8 +92,14 @@ func TestACopyThatChangesBeforeThePlanIsRefused(t *testing.T) {
 		}
 	}
 	for name, change := range map[string]func(t *testing.T) (*porttest.World, *coreapi.Change, *model.Refusal, error){
-		"waive":    ledger(waiving),
-		"baseline": ledger(counting),
+		"waive": ledger(waiving),
+		"baseline": func(t *testing.T) (*porttest.World, *coreapi.Change, *model.Refusal, error) {
+			t.Helper()
+			c := countedProject(t)
+			c.report([]string{"std.errors.1 a.go 1"})
+			ch, r, err := counting(t, c.p, c.la.Project)
+			return c.w, ch, r, err
+		},
 		"preset": func(t *testing.T) (*porttest.World, *coreapi.Change, *model.Refusal, error) {
 			t.Helper()
 			u := builtFor(upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}, "1.0.0")

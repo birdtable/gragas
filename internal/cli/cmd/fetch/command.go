@@ -159,7 +159,8 @@ func pinned(f model.Fetch) string {
 }
 
 // withdrawn are the lines a run with --apply says of the withdrawn list: a
-// warning when it withdraws the pin's release, the commit it was read at and,
+// warning when it withdraws the pin's release and one when it says the
+// rulebook is archived, which names the successor, the commit it was read at and,
 // for a list read from the cache, how old it is, and the line that says it
 // does not speak for this machine when it does not. A live tip with no list
 // says nothing of it; a kept one says it is from the cache and how old.
@@ -171,6 +172,9 @@ func withdrawn(f model.Fetch) []model.Block {
 	var out []model.Block
 	if r := w.Release; r != nil {
 		out = append(out, model.Note{Text: fmt.Sprintf("warning: release %s of %s is withdrawn, since %s: %s", f.Version, f.Rulebook, r.Date, r.Reason)})
+	}
+	if a := w.Archived; a != nil {
+		out = append(out, model.Note{Text: fmt.Sprintf("warning: the rulebook %s is archived, since %s, with the successor %q: it takes no further changes", f.Rulebook, a.Date, a.Successor)})
 	}
 	switch {
 	case w.Commit == "":

@@ -17,12 +17,12 @@ func TestProjectKinds(t *testing.T) {
 		model.GateNames, model.GateTrackedFiles, model.GateCounts, model.GateWithdrawn,
 		model.GateExpiredWaiver, model.GateOrphanedWaiver, model.GateWaiverSuppression,
 		model.GateArchived, model.GateUpgradeOwed, model.GateInstalledFileDiffers, model.GateUntestedVersion,
-		model.GateBaselinePastZeroBy, model.GateBaselineGrown, model.GateNoBuildInstalled, model.GateUnreadRecord, model.GateProjectCheckMissing,
+		model.GateNoBuildInstalled, model.GateUnreadRecord, model.GateProjectCheckMissing,
 		model.GateRenderingStale, model.GateRenderingEdited, model.GateRenderingMissing, model.GateWiringMissing,
 		model.GatePlacedOutOfDate, model.GateNotJudged, model.GateCitedRuleMissing,
 		model.GateRecordedRunRefused, model.GateRecordedRunFault, model.GateRecordedRunMissing, model.GateRecordedAskWeakened, model.GateCheckPublisher,
 		model.GatePackageNotTaken, model.GatePackageNotThere, model.GateLockChanged, model.GateReleaseNotHeld,
-		model.GateBaselineNoTicket, model.GateRenderingLeftOut}
+		model.GateRenderingLeftOut}
 	if !slices.Equal(got, want) {
 		t.Fatalf("ProjectKinds = %q, want %q", got, want)
 	}

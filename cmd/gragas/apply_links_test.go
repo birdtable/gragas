@@ -15,26 +15,27 @@ import (
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // gitFolder is every entry under dir by path, a file as its bytes.
 func gitFolder(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	got := map[string]string{}
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
+	for _, e := range repotest.List(t, dir, "") {
+		p := filepath.Join(dir, filepath.FromSlash(e.Path))
+		switch {
+		case e.Dir:
 			got[p+"/"] = ""
-			return nil
+		case e.Special:
+			t.Fatalf("%s: a link or other special file", p)
+		default:
+			b, err := os.ReadFile(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got[p] = string(b)
 		}
-		b, err := os.ReadFile(p)
-		got[p] = string(b)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	return got
 }

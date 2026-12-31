@@ -93,6 +93,7 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 			got, _, err := placedProject{own: own, have: c.have, files: files, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 				p := readsPlaced(w, root)
 				p.Facts.Needs = append(p.Facts.Needs, plugin.FeatureCompareUnseen)
+				p.Facts.Targets = append(p.Facts.Targets, plugin.TargetConfig)
 				answer := p.OnEntries
 				p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
 					if c.refuses != "" && in.Target == c.refuses {

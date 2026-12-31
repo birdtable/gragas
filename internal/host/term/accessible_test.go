@@ -167,9 +167,10 @@ func TestAFindingsListingHasAccessibleGoldens(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain, rich := map[int]string{}, map[int]string{}
 	for _, width := range []int{80, 60, 40} {
 		t.Run(strconv.Itoa(width)+" columns", func(t *testing.T) {
+			t.Parallel()
+			var plain, rich string
 			acc := accessibleLook()
 			acc.Width = width
 			for name, look := range map[string]term.Look{"plain": {Width: width}, "accessible": acc} {
@@ -179,16 +180,16 @@ func TestAFindingsListingHasAccessibleGoldens(t *testing.T) {
 				}
 				uitest.Golden(t, "findings-"+name+"-"+strconv.Itoa(width), got)
 				if name == "plain" {
-					plain[width] = got
+					plain = got
 				} else {
-					rich[width] = got
+					rich = got
 				}
 			}
-			if !strings.Contains(rich[width], "! findings") {
-				t.Errorf("no symbol beside the word:\n%s", rich[width])
+			if !strings.Contains(rich, "! findings") {
+				t.Errorf("no symbol beside the word:\n%s", rich)
 			}
-			if strings.Join(strings.Fields(strings.Replace(rich[width], "! findings", "findings", 1)), " ") != strings.Join(strings.Fields(plain[width]), " ") {
-				t.Errorf("the accessible listing carries other facts than the plain one:\n%s\n--- plain\n%s", rich[width], plain[width])
+			if strings.Join(strings.Fields(strings.Replace(rich, "! findings", "findings", 1)), " ") != strings.Join(strings.Fields(plain), " ") {
+				t.Errorf("the accessible listing carries other facts than the plain one:\n%s\n--- plain\n%s", rich, plain)
 			}
 		})
 	}

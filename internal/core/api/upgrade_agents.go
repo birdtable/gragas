@@ -46,7 +46,11 @@ func (w *upgradeWrite) harnesses(ctx context.Context, to pinnedRelease) error {
 	if err != nil {
 		return err
 	}
-	if w.agents, err = agentsFrom(ctx, r.p, agentSource{root: root, start: start, open: o.open, lock: *r.lock, tables: tables, names: r.ask.Files, namesFile: r.ask.NamesFile, today: r.ask.Today, added: r.keep.added, skips: r.skips, pairs: releasePairs(r.p, to)}); err != nil {
+	changed, err := agentChanged(ctx, r.p.Owned, r.ask.NamesFile, l, w.book, dateOf(r.ask.Today))
+	if err != nil {
+		return err
+	}
+	if w.agents, err = agentsFrom(ctx, r.p, agentSource{changed: changed, root: root, start: start, open: o.open, lock: *r.lock, tables: tables, ask: r.ask, added: r.keep.added, skips: r.skips, pairs: releasePairs(r.p, to)}); err != nil {
 		return err
 	}
 	w.agentSections = agentsInPlan(o.open, w.agents.targets, w.agents, r.ask.Line, r.say)

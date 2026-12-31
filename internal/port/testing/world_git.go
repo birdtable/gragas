@@ -501,14 +501,6 @@ func (x historyPort) Who(_ context.Context, root model.Root) (model.Identity, er
 	return *r.Who, nil
 }
 
-// Commit is one commit the Remote made.
-type Commit struct {
-	Root    model.Root
-	ID      string
-	Paths   []string
-	Message string
-}
-
 // TagMade is one folder the Remote tagged: the repository, the folder, what
 // TagFolder answered and the message of its commit and tag.
 type TagMade struct {
@@ -516,12 +508,6 @@ type TagMade struct {
 	Folder  string
 	Made    model.FolderTag
 	Message string
-}
-
-// commitLog is the content last committed in a root, for "no change".
-type commitLog struct {
-	last map[string]string
-	head string
 }
 
 // SeedRelease makes the tag of the source from fetchable, holding files.
@@ -782,50 +768,6 @@ func (x remotePort) Discard(_ context.Context, root model.Root) error {
 
 // releasesFolder is the world's releases cache, the folder Fetch places in.
 const releasesFolder = "/cache/releases/"
-
-func (x remotePort) Commit(_ context.Context, root model.Root, paths []string, message string) (string, error) {
-	x.w.mu.Lock()
-	defer x.w.mu.Unlock()
-	if err := x.w.unreadyRemote("Remote.Commit"); err != nil {
-		return "", err
-	}
-	t, err := x.w.rootOf("Remote.Commit", root)
-	if err != nil {
-		return "", err
-	}
-	if len(paths) == 0 || message == "" {
-		return "", errors.New("a commit names paths and has a message")
-	}
-	log := x.w.commits[root]
-	if log == nil {
-		log = &commitLog{last: map[string]string{}}
-		x.w.commits[root] = log
-	}
-	changed := false
-	parts := []string{string(root), log.head, message}
-	for _, p := range paths {
-		if err := inside(p); err != nil || p == "" {
-			return "", firstErr(err, errors.New("a path is named"))
-		}
-		c, ok := t.files[p]
-		if !ok {
-			return "", notExist("commit", p)
-		}
-		prev, had := log.last[p]
-		changed = changed || !had || prev != c
-		parts = append(parts, p, c)
-	}
-	if !changed {
-		return "", errors.New("nothing to commit: the paths hold what was last committed")
-	}
-	id := digestOf(parts...)[:40]
-	for _, p := range paths {
-		log.last[p] = t.files[p]
-	}
-	log.head = id
-	x.w.Commits = append(x.w.Commits, Commit{Root: root, ID: id, Paths: slices.Clone(paths), Message: message})
-	return id, nil
-}
 
 func (x remotePort) TagFolder(_ context.Context, root model.Root, folder, name, message string) (model.FolderTag, error) {
 	x.w.mu.Lock()

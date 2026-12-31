@@ -21,10 +21,9 @@ func runToolsCross(ctx context.Context, environ, args []string, stdout, stderr i
 	fl := flag.NewFlagSet("tools-cross", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	dir := fl.String("C", ".", "the folder the other paths are read from")
-	lock := fl.String("lock", "tools/go.sum", "the lock file the go tools are built from, as go.sum lines")
 	pins := fl.String("pins", "tools.yaml", "the file pinning the go tools' builds by sha256, and their ldflags")
 	bin := fl.String("bin", ".tools/cross", "the folder each system's tools are built under, one folder a system")
-	module := fl.String("module", "tools", "the folder of the tools module, which go build runs in")
+	module := fl.String("module", "tools", "the folder of the go tools' module files, which go build runs in")
 	platforms := fl.String("platforms", "", "the systems, goos/goarch, comma separated")
 	pairs, err := parseInterspersed(fl, args)
 	list := commaList(*platforms)
@@ -54,7 +53,7 @@ func runToolsCross(ctx context.Context, environ, args []string, stdout, stderr i
 			talk.Text("tools-cross: " + err.Error() + "\n")
 			return exitFailed
 		}
-		check := toolsCheckJob{dir: *dir, lock: *lock, pins: *pins, bin: folder, platform: p, environ: environ}
+		check := toolsCheckJob{dir: *dir, module: *module, pins: *pins, bin: folder, platform: p, environ: environ}
 		build := check
 		build.environ = overVars(environ, []string{"GOOS=" + goos, "GOARCH=" + goarch})
 		problems := toolsGo(ctx, toolsGoJob{check: build, module: *module, tools: tools, build: goBuild}, out)

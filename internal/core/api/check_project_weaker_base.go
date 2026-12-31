@@ -1,13 +1,13 @@
 package coreapi
 
-// The record of weaker lines and comments against the one at the merge base:
-// it gains no line and loses no tool it names.
+// The record of weaker lines, comments and old findings against the one at the
+// merge base: it gains no line, raises no count and loses no tool it names.
 
 import (
 	"context"
 	"fmt"
 	"slices"
-	"strings"
+	"strconv"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -21,12 +21,12 @@ type recordAtBase struct {
 }
 
 // recordSinceBase holds the record to the one at the merge base, tool by tool,
-// and adds a finding for each line a tool named there has gained, for each such
-// tool the record no longer names, and for a record that is gone. A tool the
-// base's record does not name may be written whole.
+// and adds a finding for each line or count a tool named there has gained, for
+// each such tool the record no longer names, and for a record that is gone. A
+// tool the base's record does not name may be written whole.
 func (c *placedCheck) recordSinceBase(ctx context.Context, file string, now project.WeakerRecord, here bool) recordAtBase {
 	unheld := func(why string) {
-		c.unchecked("whether " + file + " gained a line or lost a tool since the merge base was not checked: " + c.say(why))
+		c.unchecked("whether " + file + " gained a line, raised a count or lost a tool since the merge base was not checked: " + c.say(why))
 	}
 	data, why, based, linked := fileAtBase(ctx, c.l, file, c.ask)
 	switch {
@@ -34,7 +34,7 @@ func (c *placedCheck) recordSinceBase(ctx context.Context, file string, now proj
 		// nothing says there ever was one
 		return recordAtBase{}
 	case !here && why == "":
-		c.recordGone(file, file+" is at the merge base and not here: the record of weaker lines was taken away", "file "+file)
+		c.recordGone(file, file+" is at the merge base and not here: the record was taken away", "file "+file)
 		return recordAtBase{lost: true}
 	case linked != "":
 		unheld(linked + " is a symbolic link at the merge base")
@@ -59,6 +59,12 @@ func (c *placedCheck) recordSinceBase(ctx context.Context, file string, now proj
 		if !slices.Contains(now.CommentTools, tool) {
 			c.recordGone(file, file+" no longer says the comments of "+c.say(tool)+" are written, as it does at the merge base", "record "+c.say(tool))
 		}
+	}
+	for _, tool := range base.FindingTools {
+		if !slices.Contains(now.FindingTools, tool) {
+			c.recordGone(file, file+" no longer says the old findings of "+c.say(tool)+" are recorded, as it does at the merge base", "record "+c.say(tool))
+		}
+		c.raised(file, tool, base.Findings, now.Findings)
 	}
 	c.gained(file, base.CommentTools, base.Comments, now.Comments, "a comment that switches %s off in %s")
 	c.gained(file, base.Tools, base.Lines, now.Lines, "a weaker line of %s in %s")
@@ -87,9 +93,27 @@ func (c *placedCheck) gained(file string, marked []string, was, now []project.We
 			"take the line out of "+file+": the record only shrinks")
 		// a line of a part not followed cites no rule and still fails: once on
 		// the merge base it would count as recorded when the part is followed
-		if part, _, _ := strings.Cut(l.Rule, "."); slices.Contains(c.l.Pin.Parts(), part) {
+		if followedID(c.l.Pin, l.Rule) {
 			f = ruleFinding(l.Rule, f)
 		}
+		f.New = true
+		c.out.Findings = append(c.out.Findings, f)
+	}
+}
+
+// raised adds a finding for each count of tool in now that the merge base's
+// record, which holds was, would not let in: by the rule of gragas baseline,
+// with a rule counted for the first time and a moved file let in.
+func (c *placedCheck) raised(file, tool string, was, now []model.BaselineRow) {
+	mine := slices.DeleteFunc(slices.Clone(now), func(r model.BaselineRow) bool { return r.Tool != tool })
+	for _, g := range project.CountReport(was, mine, tool, project.Recording{NewRules: true, Moved: true}).Grown {
+		before := "none"
+		if g.Was > 0 {
+			before = strconv.Itoa(g.Was)
+		}
+		f := gateFinding(model.GateToolConfig, "record "+c.say(g.Rule), file, 0,
+			file+" counts "+strconv.Itoa(g.Now)+" of "+c.say(g.Rule)+" in "+c.say(g.Path)+", where the merge base counted "+before,
+			"put the count back in "+file+": a count only goes down")
 		f.New = true
 		c.out.Findings = append(c.out.Findings, f)
 	}

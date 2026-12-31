@@ -1,8 +1,7 @@
-// Package baseline is the baseline command: it records one baseline, a
-// rule's counted debt for one tool, in the project's baselines file, or
-// lowers the count of one recorded, checked against the release the
-// project's lock names. It lives in a package of its own below
-// internal/cli/cmd; the root joins it from the generated join_gen.go.
+// Package baseline is the baseline command: it records the findings a linter's
+// report holds, by rule and file, so that only new ones are seen. It lives in
+// a package of its own below internal/cli/cmd; the root joins it from the
+// generated join_gen.go.
 package baseline
 
 import (
@@ -21,11 +20,11 @@ func Row() kit.Command {
 		Name: "baseline", Order: Order, Spec: true, Context: kit.InProject, Ends: kit.EndsPlan, State: kit.Built,
 		Summary: "Record today's findings so only new ones fail",
 		Examples: [2]kit.Example{
-			{Line: "gragas baseline <id> --count <n>", Does: "show the plan"},
-			{Line: "gragas baseline <id> --count <n> --apply", Does: "lower the count"},
+			{Line: "gragas baseline report.json --apply", Does: "record what the report holds"},
+			{Line: "gragas baseline report.json --check", Does: "fail on more"},
 		},
-		Writes:   []string{".gragas/baselines.json"},
-		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
+		Writes:   []string{".gragas/baseline.jsonl"},
+		Exits:    []model.Word{model.Done, model.Findings, model.Declined, model.Refused, model.NotReady},
 		JSONKind: "plan",
 	}
 }
@@ -33,42 +32,42 @@ func Row() kit.Command {
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
 	c := &cobra.Command{
-		Use:   "baseline <id>",
+		Use:   "baseline <report>",
 		Short: "Record today's findings so only new ones fail",
-		Long: `Record one baseline in the project's baselines file,
-.gragas/baselines.json, or change the one of that id: a rule's
-findings of one tool, counted, with who answers for them and the
-day the count must reach zero. The count is yours: gragas runs no
-tool to count it.
+		Long: `Count the findings a report of your own linter run holds, by rule and
+file, and record them in .gragas/baseline.jsonl. gragas runs no
+linter: the report is a file your run wrote, read through the tool's
+plugin. The plan shows the rules of the subject bugs first.
 
-A new baseline gives its rule, by its id or an alias in the release
-the lock names, the tool, a count above zero, the owner, the zero-by
-and the ticket the debt is followed on. A recorded one takes a lower
-count, a new owner or ticket, or an earlier zero-by. A count may only shrink: a larger one is refused,
-naming the growth. A count of 0 closes the baseline, and the record
-stays. A request that changes nothing ends done, with nothing to do.
-A baselines file not in gragas's own form is refused, since a
-baseline writes the file whole.
+A count only goes down. A report with fewer findings makes the record
+smaller; one with more is refused. --new-rules takes in the findings
+of rules counted for the first time, and --moved those of a moved
+file. --check writes nothing and ends with findings where the report
+holds more than the record: run it in CI after the linter.
 
-  gragas baseline go-errors-legacy --rule <id> --tool linter \
-    --count 42 --baseline-owner platform --zero-by 2027-06-30 \
-    --ticket acme/api#12
-  gragas baseline go-errors-legacy --count 30 --apply`,
+A linter's own baseline file is never written: where the tool has one,
+the plan says the command or setting to use.
+
+  gragas baseline report.json
+  gragas baseline report.json --apply
+  gragas baseline report.json --check`,
 		Args:        cobra.ExactArgs(1),
 		Annotations: map[string]string{"writes": "with --apply"},
 	}
-	var req model.CountBaseline
+	var req model.CountReport
+	var check bool
 	c.RunE = func(cmd *cobra.Command, args []string) error {
-		req.ID, req.Counted = args[0], cmd.Flags().Changed("count")
-		return s.Exit(s.Baseline(cmd.Context(), cmd, req))
+		req.Name = args[0]
+		return s.Exit(s.Baseline(cmd.Context(), cmd, req, check))
 	}
 	f := c.Flags()
-	f.StringVar(&req.Rule, "rule", "", "The rule whose debt is counted, by its id or alias; a new baseline gives it")
-	f.StringVar(&req.Tool, "tool", "", "The tool's slug, as gragas tools shows")
-	f.IntVar(&req.Count, "count", 0, "The count of the rule's findings now; no more than the recorded one")
-	f.StringVar(&req.Owner, "baseline-owner", "", "The person or team who answers for the debt")
-	f.StringVar(&req.ZeroBy, "zero-by", "", "The zero-by date, YYYY-MM-DD")
-	f.StringVar(&req.Ticket, "ticket", "", "The issue the debt is followed on, owner/repo#N; a new baseline gives it")
+	f.StringVar(&req.Tool, "tool", "", "The tool that wrote the report, where more than one plugin reads reports")
+	f.BoolVar(&check, "check", false, "Compare and write nothing; end with findings where the comparison fails")
+	f.BoolVar(&req.NewRules, "new-rules", false, "Take in the findings of rules counted for the first time")
+	f.BoolVar(&req.Moved, "moved", false, "Take in the findings of files the record does not hold, where one it holds is gone")
 	f.Bool("apply", false, "Write the files")
+	for _, other := range []string{"apply", "new-rules", "moved"} {
+		c.MarkFlagsMutuallyExclusive("check", other)
+	}
 	return c
 }

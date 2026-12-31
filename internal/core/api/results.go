@@ -29,8 +29,14 @@ type Result struct {
 	// Weaker is the lines of the project's own that the plan names as weaker
 	// than a rule, as a screen says them.
 	Weaker []string `json:"weaker,omitempty"`
-	Data   any      `json:"data,omitempty"`
-	Error  *Error   `json:"error,omitempty"`
+	// Drafts is the drafts of own rules the plan of init offers for lines no
+	// rule explains, as a screen says them.
+	Drafts []string `json:"drafts,omitempty"`
+	// Dropped is the change, level, skip and take lines of a pin the plan of init
+	// replaces, which the new pin lacks, as a screen says them.
+	Dropped []string `json:"dropped,omitempty"`
+	Data    any      `json:"data,omitempty"`
+	Error   *Error   `json:"error,omitempty"`
 }
 
 // Error is why a run did not get there.

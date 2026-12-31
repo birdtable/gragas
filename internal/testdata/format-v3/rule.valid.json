@@ -5,6 +5,7 @@
     "statement": "Wrap an error with context before returning it.",
     "strength": "must",
     "status": "active",
+    "replaces": {"rule": "go.errors.2", "reason": "this project wraps with its own helper"},
     "scope": {"parts": ["go"], "paths": ["internal/**"], "kinds": ["service", "library"]},
     "files": ["**/*.go"],
     "exemptions": [

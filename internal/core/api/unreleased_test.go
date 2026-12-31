@@ -496,38 +496,3 @@ func TestAFolderPinsTriedQueryNamesNoRelease(t *testing.T) {
 		t.Errorf("the check's first line is of %+v, want the project %s and a folder pin", u, root)
 	}
 }
-
-// TestAFolderRunsCheckOffersNoPluginToAdd: a check of a folder reads only the
-// plugins the lock names, so a baseline file of a tool that has none is said as
-// not counted, with no line that adds one.
-//
-// Risk: the run tells a person to change the lock for a folder that is tried.
-func TestAFolderRunsCheckOffersNoPluginToAdd(t *testing.T) {
-	t.Parallel()
-	w := tableWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
-	w.Seed("/tried", projBook(goRules(rule("go.errors.1", "active", "task", "lint"))))
-	root := w.Seed("/proj", map[string]string{
-		".git":              "gitdir: elsewhere\n",
-		".gragas/pin.json":  onePin(`"name":"example","source":"`+bookFrom+`","version":"1.1.0"`, `"part:go"`),
-		".gragas/lock.json": lockOfRelease("1.1.0", digest.Prefixed([]byte("bundle")), digest.Prefixed([]byte("tree"))),
-		baselinesFile:       baselinesOf(baselineRow("b-1", 5, "2027-06-01") + "    tool_file: " + toolFile + "\n"),
-		toolFile:            toolFileText,
-		"Taskfile.yml":      taskfileWith,
-	})
-	ports := w.Ports()
-	ask := coreapi.ProjectAsk{Today: today, Engine: "v1.0.0", Unreleased: "/tried",
-		Files:    coreapi.ProjectNames{Lock: lockPath, Holds: holdsName, State: ".gragas/state.json", Baselines: baselinesFile},
-		Releases: coreapi.Releases{Cache: releasesCache, Contracts: ports.Schema},
-		Readers:  coreapi.Readers{Words: coreapi.ShippedWords()},
-		Plugins: coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
-			Root: root, Command: "check", Engine: "v1.0.0", Tree: ports.Tree, Writer: ports.Writer}}
-	got, err := coreapi.CheckProjectAt(t.Context(), ports, string(root), pinFile, ask)
-	if err != nil {
-		t.Fatal(err)
-	}
-	all := fmt.Sprintf("%+v", got)
-	if !strings.Contains(all, "its baseline file cannot be counted") || strings.Contains(all, "plugin add") {
-		t.Errorf("want the file said as not counted and no line that adds a plugin, got:\n%s", all)
-	}
-}

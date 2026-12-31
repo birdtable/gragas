@@ -30,8 +30,6 @@ var artifact = regexp.MustCompile(`^(?:` + issueForm + `|[A-Za-z0-9._][A-Za-z0-9
 // issueForm is how a project file names a ticket: an issue of the estate.
 const issueForm = `[a-z][a-z0-9-]*/[a-z][a-z0-9-]*#[0-9]+`
 
-var issue = regexp.MustCompile(`^` + issueForm + `$`)
-
 // Finding is one problem with a row: the file, the line of the row (0 for
 // the whole file) and what is wrong, as the rulebook's findings are.
 type Finding struct {

@@ -157,6 +157,7 @@ type Proved struct {
 // cell as it stands.
 func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err error) {
 	defer func() { out = out.said() }()
+	p = asOwnFolder(p, ask.Root)
 	rep, dir, err := proveBook(ctx, p, ask.Root, ask.Say, &out)
 	if err != nil {
 		return out, err

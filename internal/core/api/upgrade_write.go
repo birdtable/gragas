@@ -10,7 +10,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"path"
 	"slices"
 
@@ -20,7 +19,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/port"
 )
 
 // upgradeScope are the files an upgrade of the project in folder may write.
@@ -52,6 +50,8 @@ type upgradeWrite struct {
 	placedFrom []model.Input
 	// installed is the package the next lock names.
 	installed string
+	// held are the rules that wait, as the next lock has them.
+	held []model.LockWait
 	// off are the tools the target builds to no file, and waits those whose first
 	// build waits for an approval, so that no one can tell yet.
 	off, waits map[string]bool
@@ -64,25 +64,8 @@ type upgradeWrite struct {
 	agents        agentFiles
 	agentSections model.Plan
 	folders, kept []string
-}
-
-// projectFile reads file in root, which may be absent.
-func projectFile(tree port.Tree, root model.Root, file string) (ledgerFile, error) {
-	out := ledgerFile{root: root, file: file}
-	data, err := tree.Read(root, file)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return out, nil
-	case err != nil:
-		return out, fmt.Errorf("read %s: %w", file, err)
-	}
-	out.data, out.exists = data, true
-	return out, nil
-}
-
-// target is the file replaced whole by data, held to the bytes it was read as.
-func (r ledgerFile) target(data []byte) model.Target {
-	return model.Target{Path: r.file, Data: data, Before: r.input().Digest}
+	// book is the target's rulebook with the project's own rules.
+	book model.Book
 }
 
 // read reads the files the yes may write, as they are before the source is
@@ -110,7 +93,7 @@ func (w *upgradeWrite) read() error {
 // place decides what becomes of the files the release to places in the
 // project, with the project's own settings merged in: the one placing init and
 // preset do. A file someone changed or wrote is refused by name.
-func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
+func (w *upgradeWrite) place(ctx context.Context, from, to pinnedRelease) error {
 	r, l, held := w.r, w.r.l, w.r.lock.Tools
 	// a file changed in this machine's cache is no fault of the release
 	unfit := func(err error) error {
@@ -141,7 +124,7 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	r.keep.pin, r.keep.say = w.pinAt.file, own.say
 	in, err := bookedAt(ctx, r.p, l, r.ask, to, projectBooked{pinned: l.Pin.Places, held: held})
 	if err != nil {
-		return err
+		return inOneCommit(err, from.book)
 	}
 	// a place the pin names that the release does not declare is said as init
 	// says it: a release that places no file builds nothing that would read it
@@ -150,6 +133,10 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	}
 	in.checkers = checkerSiteOf(l, to, r.publishers)
 	in.checkers.place = w.installed
+	if w.held, err = w.heldRules(ctx, own, from, to, in, files); err != nil {
+		return err
+	}
+	in.waits = w.held
 	if files, err = own.built(ctx, files, in); err != nil {
 		if _, changed := errors.AsType[*release.Refused](err); changed {
 			return unfit(err)
@@ -164,9 +151,14 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 		w.asked = askedSaid(words.say, files.asked)
 	}
 	at := l
-	at.Pin.Version, at.Records.Lock = to.pin.version, &model.LockRecord{Tools: held}
+	at.Packages = in.packages
+	at.Pin.Version, at.Records.Lock = to.pin.version, &model.LockRecord{Tools: held, Waits: w.held}
 	w.seen = &weakerSeen{}
-	compare := weakerLines{seen: w.seen, own: own, l: at, got: to, from: files, in: in.units}
+	// the project's lines, and what agents are told of them, are read with its
+	// own rules among the release's
+	owned := to
+	owned.book, w.book = in.book, in.book
+	compare := weakerLines{seen: w.seen, own: own, l: at, got: owned, from: files, in: in.units}
 	// a run that moves the release runs no tool, and a switch always does
 	if to.pin.version == r.lock.ReleaseVersion() && r.word != switchWord {
 		run := r.ask
@@ -175,7 +167,7 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	}
 	w.seen.comments = commentsSeen(ctx, commentsRead{tree: own.tree, root: l.Root, folder: l.Folder, open: r.ask.OpenHistory, rows: r.ask.Readers.Rows,
 		book: in.book, units: in.units, pin: l.Pin, day: dateOf(r.ask.Today), say: own.say})
-	w.weaker = slices.Concat(compare.section(ctx), compare.unrecorded())
+	w.weaker = slices.Concat(compare.section(ctx), compare.unrecorded(), cannotChange(files, words.say))
 	w.notes = compare.withLaterStep(w.notes)
 	return err
 }
@@ -284,6 +276,7 @@ func (w upgradeWrite) nextLock(in project.UpgradeInput, held release.Fetched) mo
 	next.Release, next.Version, next.Fingerprint = in.Rulebook, in.To, held.Hash
 	next.Commit = heldCommit(*w.r.lock, next.Release, next.Version, next.Fingerprint, held.Commit)
 	next.Tools = slices.Concat([]model.LockFile{}, w.placed.Tools)
+	next.Waits = w.held
 	next.Files = make([]model.LockFile, 0, len(held.List.Files))
 	for _, f := range held.List.Files {
 		next.Files = append(next.Files, model.LockFile{Path: f.Path, Digest: digest.Prefix + f.Digest})

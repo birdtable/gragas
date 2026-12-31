@@ -4,12 +4,17 @@
 // source, a test, a build's own notes, turns this red, and so does a listed
 // file the archive lacks. A new module of the contract is a new line here.
 //
+// The archives are run too, as a project that installed them: the contract
+// parses the fixture bundle, the element registers in a plain page in each
+// engine, and no entry does anything at import.
+//
 // Nothing is published and no network is used. The build and the archives are
 // written to a copy of the workspace under the system's temp folder, since a
 // member that writes under explorer/ while the typecheck's write-nothing guard
 // runs beside it makes that guard red.
 import { execFile } from "node:child_process";
 import {
+  appendFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -21,10 +26,12 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { chromium, webkit } from "playwright";
 import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as z from "zod";
@@ -35,10 +42,15 @@ import {
 import { unpack } from "../scripts/npm-registry.ts";
 import { pnpmEnv } from "../scripts/pnpm-env.ts";
 import { readUstar } from "../scripts/ustar.ts";
+import { engines, type Engine } from "./engines.ts";
 
 const run = promisify(execFile);
 const explorer = fileURLToPath(new URL("..", import.meta.url));
 const rootLicence = fileURLToPath(new URL("../../LICENSE", import.meta.url));
+// The fixture bundle the engine ships, read from the checkout as data.
+const fixtures = fileURLToPath(
+  new URL("../../internal/host/assets/contract/fixture", import.meta.url),
+);
 
 const contractModules = [
   "common.gen",
@@ -156,6 +168,12 @@ const ManifestSchema = z.object({
   version: z.string(),
   license: z.string().optional(),
   repository: z.unknown(),
+  exports: z
+    .record(
+      z.string(),
+      z.union([z.string(), z.object({ default: z.string() })]),
+    )
+    .optional(),
   dependencies: z.record(z.string(), z.string()).optional(),
   peerDependencies: z.record(z.string(), z.string()).optional(),
   peerDependenciesMeta: z
@@ -235,6 +253,10 @@ async function pnpm(name: Package, args: string[]): Promise<void> {
       pnpm_config_offline: "true",
       // Else pnpm may install before it runs a script, through the links.
       pnpm_config_verify_deps_before_run: "false",
+      // The test runner sets NODE_ENV=test, under which vite builds React's
+      // development JSX: a user's production build of that archive fails at
+      // its first render. The release's build has no NODE_ENV.
+      NODE_ENV: "production",
     },
   });
 }
@@ -489,6 +511,11 @@ describe("a dry run of the release over the packed archives", () => {
     // The release's archive holds the files the lists above name, no other.
     const staged = unpack(readFileSync(join(out, "gragas-element-1.2.3.tgz")));
     expect(offList(staged.keys(), lists.element)).toEqual([]);
+    // This run's NODE_ENV is test: the release's pack is a production build
+    // all the same, with none of React's development JSX.
+    expect(staged.get("dist/index.js")?.toString("utf8")).not.toContain(
+      "jsxDEV",
+    );
     const done = await run(process.execPath, [
       script("npm-publish.ts"),
       "--in",
@@ -528,4 +555,217 @@ describe("a project that installed the packed packages", () => {
     );
     expect(typecheck(project, "element").join("\n")).toContain("./define.ts");
   });
+});
+
+// runIn is what a script of the installed project prints: plain Node, which
+// finds the packages by their names, with no condition and no alias.
+async function runIn(
+  project: string,
+  script: string,
+  args: string[],
+): Promise<unknown> {
+  const { stdout } = await run(process.execPath, [script, ...args], {
+    cwd: project,
+    env: { PATH: process.env["PATH"], NODE_ENV: "production" },
+  });
+  return JSON.parse(stdout);
+}
+
+// Each document of a folder, read by the packed contract's schema of its name:
+// rendering-manifest.json by RenderingManifestDocument.
+const parser = `import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import * as contract from "@gragas/contract";
+const folder = process.argv[2];
+const read = readdirSync(folder)
+  .filter((file) => file.endsWith(".json"))
+  .sort()
+  .map((file) => {
+    const name = file.slice(0, -5).replace(/(?:^|-)(.)/g, (_, c) => c.toUpperCase()) + "Document";
+    if (contract[name] === undefined) return [file, "no " + name];
+    const document = JSON.parse(readFileSync(join(folder, file), "utf8"));
+    return [file, contract.parse(contract[name], document).status];
+  });
+process.stdout.write(JSON.stringify(read));
+`;
+
+function parseFixtures(project: string): Promise<unknown> {
+  writeFileSync(join(project, "parse.mjs"), parser);
+  return runIn(project, "parse.mjs", [fixtures]);
+}
+
+// entriesOf is every entry the packed manifests export, by the name a user
+// imports it by.
+function entriesOf(name: Package): string[] {
+  return Object.keys(manifestOf(name).exports ?? {}).map(
+    (key) => `@gragas/${name}${key.slice(1)}`,
+  );
+}
+
+// atImport is what import-entry.ts records as the project imports the entry.
+function atImport(project: string, entry: string): Promise<unknown> {
+  const file = join(project, "entry.mjs");
+  writeFileSync(file, `import ${JSON.stringify(entry)};\n`);
+  return runIn(project, join(explorer, "test", "import-entry.ts"), [file]);
+}
+
+// The fixture release's rows, which the element reads from where `src` says.
+const rows = join(explorer, "packages/core/test/fixtures/rows.json");
+
+const page = `<!doctype html>
+<meta charset="utf-8">
+<title>a plain page</title>
+<body>
+<script type="module" src="./main.js"></script>
+`;
+const main = `import { define } from "@gragas/element";
+define();
+const element = document.createElement("gragas-explorer");
+element.setAttribute("src", "/data/");
+element.setAttribute("view", "rules");
+document.body.append(element);
+`;
+
+// bundle builds the project's page as a user's bundler does: vite, with no
+// config file, so nothing but the installed packages answers an import.
+async function bundle(project: string): Promise<string> {
+  writeFileSync(join(project, "index.html"), page);
+  writeFileSync(join(project, "main.js"), main);
+  const vite = join(explorer, "packages/element/node_modules/vite/bin/vite.js");
+  const env = { ...process.env };
+  delete env["NODE_ENV"];
+  await run(process.execPath, [vite, "build"], { cwd: project, env });
+  return join(project, "dist");
+}
+
+const types: Record<string, string> = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".json": "application/json",
+};
+
+// opened is what the engine finds on the built page: whether the element is
+// registered, whether it drew its view of the fixture rulebook, and what the
+// page threw.
+async function opened(
+  built: string,
+  engine: Engine,
+): Promise<{ registered: boolean; drawn: boolean; errors: string[] }> {
+  const server = createServer((request, response) => {
+    const { pathname } = new URL(request.url ?? "/", "http://localhost");
+    const file =
+      pathname === "/data/rows.json"
+        ? rows
+        : join(built, pathname === "/" ? "index.html" : pathname);
+    if (!existsSync(file)) {
+      response.writeHead(404).end();
+      return;
+    }
+    response.setHeader("Content-Type", types[extname(file)] ?? "text/plain");
+    response.end(readFileSync(file));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const browser = await { chromium, webkit }[engine].launch();
+  try {
+    const address = server.address();
+    if (address === null || typeof address === "string")
+      throw new Error("the server has no port");
+    const tab = await browser.newPage();
+    const errors: string[] = [];
+    tab.on("pageerror", (error) => errors.push(error.message));
+    // The load event comes after the page's module has run, or failed.
+    await tab.goto(`http://127.0.0.1:${String(address.port)}/`);
+    const registered = await tab.evaluate(
+      () => customElements.get("gragas-explorer") !== undefined,
+    );
+    if (!registered) return { registered, drawn: false, errors };
+    const view = tab.locator(
+      'gragas-explorer [data-part="rules-view"][data-state="ready"]',
+    );
+    // A view that never comes is reported with what the page threw.
+    await view.waitFor({ timeout: 10_000 }).catch(() => undefined);
+    return { registered, drawn: (await view.count()) === 1, errors };
+  } finally {
+    await browser.close();
+    server.close();
+  }
+}
+
+describe("the packed contract in an installed project", () => {
+  it("parses every document of the fixture bundle", async () => {
+    const documents = readdirSync(fixtures)
+      .filter((file) => file.endsWith(".json"))
+      .sort();
+    expect(documents.length).toBeGreaterThan(0);
+    expect(await parseFixtures(install())).toEqual(
+      documents.map((file) => [file, "ok"]),
+    );
+  });
+
+  it("fails where the archive lacks a file", async () => {
+    const project = install();
+    rmSync(join(project, "node_modules/@gragas/contract/dist/parse.js"));
+    await expect(parseFixtures(project)).rejects.toThrow(/parse\.js/);
+  });
+});
+
+describe("an entry of the packed packages", () => {
+  it("does nothing as an installed project imports it", async () => {
+    const project = install();
+    const found: Record<string, unknown> = {};
+    for (const name of names) {
+      expect(entriesOf(name).length).toBeGreaterThan(0);
+      for (const entry of entriesOf(name)) {
+        found[entry] = await atImport(project, entry);
+      }
+    }
+    const nothing = { found: [], styles: [] };
+    expect(found).toEqual(
+      Object.fromEntries(Object.keys(found).map((entry) => [entry, nothing])),
+    );
+  });
+
+  it("is told of where it reads the environment as it loads", async () => {
+    const project = install();
+    appendFileSync(
+      join(project, "node_modules/@gragas/plugin-docs/dist/index.js"),
+      "\nprocess.env.HOME;\n",
+    );
+    expect(await atImport(project, "@gragas/plugin-docs")).toEqual({
+      found: ["environment read: HOME"],
+      styles: [],
+    });
+  });
+});
+
+describe("the packed element in a plain page", () => {
+  it.each(engines)(
+    "registers through its define() and draws, in %s",
+    async (engine) => {
+      expect(await opened(await bundle(install()), engine)).toEqual({
+        registered: true,
+        drawn: true,
+        errors: [],
+      });
+    },
+  );
+
+  it.each(engines)(
+    "is seen not to register where define() registers nothing, in %s",
+    async (engine) => {
+      const project = install();
+      const file = join(project, "node_modules/@gragas/element/dist/index.js");
+      const code = readFileSync(file, "utf8");
+      expect(code).toContain("customElements.define(");
+      writeFileSync(
+        file,
+        code.replace("customElements.define(", "(() => undefined)("),
+      );
+      expect(await opened(await bundle(project), engine)).toEqual({
+        registered: false,
+        drawn: false,
+        errors: [],
+      });
+    },
+  );
 });

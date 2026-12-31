@@ -220,7 +220,8 @@ func runClear(c *cobra.Command, s kit.Session) int {
 
 // folderItems are the plan's lines of the folders a clear removes besides the
 // runs: the scratch folders, the tools' cache folders and the files of the
-// explain index and the config cache and of the speed copies, each when there
+// explain index, the config cache and the plugins' answers and of the speed
+// copies, each when there
 // are any.
 func folderItems(s kit.Session, scratch, tools, index, copies int) []string {
 	var items []string
@@ -231,7 +232,7 @@ func folderItems(s kit.Session, scratch, tools, index, copies int) []string {
 		items = append(items, s.Change("remove", model.Plural(tools, "tools' cache folder")+" of every project of this account"))
 	}
 	if index > 0 {
-		items = append(items, s.Change("remove", model.Plural(index, "explain index and config cache file")+" past keep, not whole or not trusted"))
+		items = append(items, s.Change("remove", model.Plural(index, "file")+" of the explain index, the config cache and the plugins' answers"))
 	}
 	if copies > 0 {
 		items = append(items, s.Change("remove", model.Plural(copies, "speed copy file")+" of rulebook tables"))
@@ -251,7 +252,7 @@ func removedText(got model.Cleared) string {
 		also = append(also, model.Plural(got.Tools, "tools' cache folder"))
 	}
 	if got.Index > 0 {
-		also = append(also, model.Plural(got.Index, "explain index and config cache file"))
+		also = append(also, model.Plural(got.Index, "file")+" of the explain index, the config cache and the plugins' answers")
 	}
 	if got.Copies > 0 {
 		also = append(also, model.Plural(got.Copies, "speed copy file"))

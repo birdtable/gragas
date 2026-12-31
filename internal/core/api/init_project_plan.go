@@ -164,7 +164,7 @@ func vouched(got release.Fetched, rulebook, version, hash string) string {
 
 // projectPlan is the files, those the release places first and the lock last,
 // and the plan for the release got. The lock holds the plugins of was, those of
-// the release and of the harnesses; these, the files written through them and the
+// the release and of the harnesses; these, the rules that wait, the files written through them and the
 // package's place stay, but for a package the form names and takes, whose place
 // is the one written.
 func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed project.Placing, was model.LockRecord) ([]model.Target, model.Plan, error) {
@@ -178,7 +178,7 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	}
 	lock := model.LockRecord{
 		Release: f.Rulebook, Version: f.Version, Commit: heldCommit(was, f.Rulebook, f.Version, f.ContentHash, got.Commit), Fingerprint: f.ContentHash, Package: f.taken.over(was.Package),
-		Files: files, Gragas: f.row, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: slices.Concat([]model.LockPlugin{}, was.Plugins), Written: was.Written,
+		Files: files, Gragas: f.row, Waits: was.Waits, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: slices.Concat([]model.LockPlugin{}, was.Plugins), Written: was.Written,
 	}
 	targets := slices.Concat(placed.Targets, own)
 	pl := model.Plan{Delta: model.Delta{Changes: slices.Clone(placed.Changes)}}
@@ -219,6 +219,9 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.movedLines(was)...)
 	if f.kept {
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.keptLine(own))
+	}
+	if f.replaced != nil {
+		pl.Sections = append(pl.Sections, droppedSections(f.replaced, f.say)...)
 	}
 	pl.Sections = append(pl.Sections, placedSection(placed, f.say)...)
 	pl.Sections = append(pl.Sections, f.code.sections()...)

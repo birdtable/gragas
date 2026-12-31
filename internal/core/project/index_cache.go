@@ -142,7 +142,8 @@ func RootDigest(root model.Root) string { return digest.Hex([]byte(root)) }
 // (S59), and only reading every file would show it, which is the cost the
 // index is kept to save. A folder book is built on each need and never kept.
 func BookKey(l Loaded) (string, bool) {
-	if l.Pin.Version == "" {
+	// a project's own rules change with no lock or pin, so no index of them is kept
+	if l.Pin.Version == "" || l.Own != "" {
 		return "", false
 	}
 	return "release " + l.Pin.Version + " " + l.Sum.Fingerprint, true
@@ -265,18 +266,24 @@ func (c Cache) Config(l Loaded, set string, read func() ([]plugin.Entry, error))
 }
 
 // Stale lists, of the files the kinds' folders hold, each written more than
-// keepSeconds ago and each that cannot be trusted whole, relative to Folder:
-// what Sweep removes. A folder not there holds none.
+// keepSeconds ago, each that cannot be trusted whole and every kept answer of a
+// plugin, whatever its age, relative to Folder: what Sweep removes. A folder
+// not there holds none.
 func (c Cache) Stale(keepSeconds int64) ([]string, error) {
-	stale, _, err := c.judged(keepSeconds)
+	stale, _, err := c.judged(keepSeconds, true)
 	return stale, err
 }
 
-// judged is what Stale lists, and the sealed name of each file left.
-func (c Cache) judged(keepSeconds int64) (stale, left []string, err error) {
+// judged is what Stale lists, and the sealed name of each file left. With
+// clearing false a kept answer is judged by its age, as the other kinds are.
+func (c Cache) judged(keepSeconds int64, clearing bool) (stale, left []string, err error) {
 	cutoff := c.Clock.Now().Unix() - keepSeconds
-	for _, kind := range []string{kindExplain, kindConfig} {
-		rel := c.Rel(kind, RootDigest(""))
+	for _, kind := range []string{kindExplain, kindConfig, kindAnswers} {
+		name := RootDigest("")
+		if kind == kindAnswers {
+			name = answerName("", name)
+		}
+		rel := c.Rel(kind, name)
 		if rel == "" {
 			continue
 		}
@@ -288,7 +295,7 @@ func (c Cache) judged(keepSeconds int64) (stale, left []string, err error) {
 			if e.Dir {
 				continue
 			}
-			if _, made, ok := c.read(e.Path, kind); !ok || made <= cutoff {
+			if _, made, ok := c.read(e.Path, kind); !ok || made <= cutoff || clearing && kind == kindAnswers {
 				stale = append(stale, e.Path)
 			} else {
 				left = append(left, sealName(e.Path, kind))
@@ -304,7 +311,7 @@ func (c Cache) judged(keepSeconds int64) (stale, left []string, err error) {
 // next need. A digest that cannot be removed holds nothing up: it lets no file
 // through but the one it was made of, and the next sweep tries again.
 func (c Cache) Sweep(keepSeconds int64) (int, error) {
-	stale, left, err := c.judged(keepSeconds)
+	stale, left, err := c.judged(keepSeconds, true)
 	if err != nil {
 		return 0, err
 	}

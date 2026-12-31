@@ -71,8 +71,7 @@ type Glob func(glob, at string) bool
 // Files never put a folder out: they are answered in Files and Except, and
 // File judges one.
 func (s Scope) Applies(r model.Rule) Applied {
-	part, _, _ := strings.Cut(string(r.ID), ".")
-	if !slices.Contains(s.Parts, part) {
+	if !s.takes(r) {
 		return Applied{}
 	}
 	out := Applied{Verdict: InScope}
@@ -233,4 +232,11 @@ func shared(named, have []string) string {
 		}
 	}
 	return ""
+}
+
+// takes is whether the scope takes the part r is of. A project's own rule needs
+// no part of the pin's tags.
+func (s Scope) takes(r model.Rule) bool {
+	part, _, _ := strings.Cut(string(r.ID), ".")
+	return r.Own || slices.Contains(s.Parts, part)
 }

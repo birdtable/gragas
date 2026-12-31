@@ -29,6 +29,10 @@ func (s *session) hidden(kind string, doc []byte, had coreapi.Result) ([]byte, b
 		command = strings.TrimSpace(strings.TrimPrefix(c.CommandPath(), c.Root().Name()))
 	}
 	mask, err := coreapi.DocumentMask(s.p.World.Owned, s.p.Config.NamesFile)
+	if err == nil && s.json {
+		// before the mask, which hides a listed name in it as in the rest
+		doc, err = coreapi.SayUnblocked(doc, s.ranUnblocked())
+	}
 	if err == nil {
 		var out []byte
 		if out, _, err = mask(kind, command, doc, s.json); err == nil {
@@ -55,6 +59,9 @@ func (s *session) hidden(kind string, doc []byte, had coreapi.Result) ([]byte, b
 		// the run may have written: "not ready" alone would have it run again
 		r.Apply = &s.applied
 		r.Msg += "; the change may have been made: the run's record says what was"
+	}
+	if len(s.ranUnblocked()) > 0 {
+		r.Msg += "; " + someUnblocked
 	}
 	r.Error = &coreapi.Error{Kind: kindOf(codeOf(s.unsaid), string(s.unsaid)), Msg: r.Msg, Hint: r.Next}
 	s.alone(r)

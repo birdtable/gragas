@@ -28,6 +28,6 @@ func (noTerminal) Banner(string) error                         { return errNoTer
 func (noTerminal) Line(context.Context) (string, error)        { return "", errNoTerminal }
 
 func (noTerminal) CanAsk() bool { return false }
-func (noTerminal) Pick(string, []model.Choice, string) (string, bool) {
-	return "", false
+func (noTerminal) Pick(string, []model.Choice, string) (string, model.PickOutcome) {
+	return "", model.PickNotAsked
 }

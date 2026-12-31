@@ -1,0 +1,2 @@
+{"format":1,"kind":"findings-tool","tool":"golangci-lint"}
+{"count":9,"file":"packages/api/legacy/errors.go","format":1,"kind":"findings","rule":"go.errors.1","tool":"golangci-lint"}

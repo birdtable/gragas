@@ -37,17 +37,17 @@ func hasVerb(verbs []string, want string) bool { return slices.Contains(verbs, w
 
 // projectVerbs are the commands a project's help must name.
 func projectVerbs() []string {
-	return []string{"init", "status", "explain", "check", "waive", "baseline", "upgrade", "switch", "preset", "fetch"}
+	return []string{"init", "status", "explain", "check", "waive", "baseline", "upgrade", "switch", "preset", "leave", "fetch"}
 }
 
 // rulebookVerbs are the commands a rulebook's help must name.
 func rulebookVerbs() []string {
-	return []string{"prove", "release", "withdraw"}
+	return []string{"prove", "release", "archive", "withdraw"}
 }
 
 // TestHelpInAProjectListsTheProjectsCommandsAndNotTheRulebooks: in a project
 // the root's help names init, status, explain, check, waive, baseline, upgrade,
-// switch, preset and fetch, and none of prove, release or withdraw.
+// switch, preset, leave and fetch, and none of prove, release, archive or withdraw.
 // Risk: help that prints the whole tree where a project only needs its own.
 func TestHelpInAProjectListsTheProjectsCommandsAndNotTheRulebooks(t *testing.T) {
 	t.Parallel()
@@ -232,11 +232,11 @@ type offered struct {
 	values *[]string
 }
 
-func (o offered) Pick(_ string, choices []model.Choice, _ string) (string, bool) {
+func (o offered) Pick(_ string, choices []model.Choice, _ string) (string, model.PickOutcome) {
 	for _, c := range choices {
 		*o.values = append(*o.values, c.Value)
 	}
-	return "", false
+	return "", model.PickBackedOut
 }
 
 // TestAPinAboveTheFolderCountsForHelpAndTheMenu: in a subfolder of a project

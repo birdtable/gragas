@@ -241,13 +241,6 @@ func verbFetchSSH() verb {
 	return v
 }
 
-// The writes of a commit and a tag. Each is a Writes verb, so gitrun puts
-// core.hooksPath at the run's own empty folder and turns every hook event
-// off, and none stages a path that was not named. Each reads its blobs
-// from stdin or the index by object name, so no attribute's filter runs:
-// hash-object has --no-filters, update-index --index-info takes a mode, an
-// object and a path, and read-tree without -u writes no work tree.
-
 // verbBases is every merge base of two commits, one object name a line. It
 // reads objects and writes nothing; Bases runs it only after gitrun's Base
 // has held the clone to not shallow and resolved both commits.
@@ -262,69 +255,22 @@ func verbPrefix() verb {
 	return verb{v: gitrun.Verb{Name: "show-prefix", Args: words("rev-parse", "--show-prefix"), Max: maxStdout}}
 }
 
-// verbFileMode is the repository's core.fileMode. git config takes its
-// action anywhere among its arguments, so gitrun runs it only as a write.
-func verbFileMode() verb {
-	return verb{v: gitrun.Verb{Name: "config-filemode", Args: words("config", "--type=bool", "--get", "core.fileMode"),
-		Max: maxStdout, Writes: true}}
-}
-
-// verbHash stores the bytes on stdin as a blob, with no filter.
-func verbHash() verb {
-	return verb{v: gitrun.Verb{Name: "hash-blob", Args: words("hash-object", "-w", "--no-filters", "--stdin"),
-		Max: maxStdout, Objects: true, Stdin: true, Writes: true}}
-}
-
-// verbReadTree fills the run's own index from a commit's tree.
-func verbReadTree() verb {
-	return verb{v: gitrun.Verb{Name: "read-tree", Args: []gitrun.Arg{gitrun.Word("read-tree"), gitrun.Slot(gitrun.OID())},
-		Max: maxStdout, Objects: true, Index: true, Writes: true}, kinds: []gitrun.Kind{gitrun.OID()}}
-}
-
-// verbIndexInfo sets the named paths in the run's own index.
-func verbIndexInfo() verb {
-	return verb{v: gitrun.Verb{Name: "index-info", Args: words("update-index", "-z", "--index-info"),
-		Max: maxStdout, Objects: true, Stdin: true, Index: true, Writes: true}}
-}
-
-// verbIndexReal sets the named paths in the repository's index, after the
-// commit, so it holds what the commit holds for them and nothing else of
-// it changes.
-func verbIndexReal() verb {
-	return verb{v: gitrun.Verb{Name: "index-info-real", Args: words("update-index", "-z", "--index-info"),
-		Max: maxStdout, Objects: true, Stdin: true, Writes: true}}
-}
-
-// verbWriteTree writes the run's own index as a tree.
-func verbWriteTree() verb {
-	return verb{v: gitrun.Verb{Name: "write-tree", Args: words("write-tree"),
-		Max: maxStdout, Objects: true, Index: true, Writes: true}}
-}
-
-// verbCommitTree makes the commit of a tree on its parent, unsigned.
-func verbCommitTree() verb {
-	return verb{v: gitrun.Verb{Name: "commit-tree",
-		Args: []gitrun.Arg{gitrun.Word("commit-tree"), gitrun.Word("--no-gpg-sign"), gitrun.Word("-p"), gitrun.Slot(gitrun.OID()),
-			gitrun.Word("-F"), gitrun.Word("-"), gitrun.Slot(gitrun.OID())},
-		Max: maxStdout, Objects: true, Stdin: true, Writes: true}, kinds: []gitrun.Kind{gitrun.OID(), gitrun.OID()}}
-}
-
-// verbUpdateRef moves HEAD to the new commit only if it still names the
-// parent.
-func verbUpdateRef() verb {
-	return verb{v: gitrun.Verb{Name: "update-ref",
-		Args: append(words("update-ref", "-m", "gragas commit", "HEAD"), gitrun.Slot(gitrun.OID()), gitrun.Slot(gitrun.OID())),
-		Max:  maxStdout, Objects: true, Writes: true}, kinds: []gitrun.Kind{gitrun.OID(), gitrun.OID()}}
+// verbTreeNames is the path of every file, link and submodule of a tree, by
+// the tree's own name, each ended by NUL and unquoted.
+func verbTreeNames() verb {
+	return verb{v: gitrun.Verb{Name: "tree-names",
+		Args: append(words("ls-tree", "-r", "-z", "--name-only", "--full-tree", "--end-of-options"), gitrun.Slot(gitrun.OID())),
+		Max:  maxListing, Objects: true}, kinds: []gitrun.Kind{gitrun.OID()}}
 }
 
 // input is what a run is handed besides its slots: its stdin, the paths of
-// its own index, its empty hooks folder and the home of a fetch with no
-// credential, each a value parsePath made ("" when not handed), and the
-// environment the verb may add (the ssh agent's socket).
+// its empty hooks folder and of the home of a fetch with no credential, each a
+// value parsePath made ("" when not handed), and the environment the verb may
+// add (the ssh agent's socket).
 type input struct {
-	stdin              []byte
-	index, hooks, home value
-	env                []string
+	stdin       []byte
+	hooks, home value
+	env         []string
 }
 
 // gitrunInput is in as gitrun takes it, each path made a value of gitrun's
@@ -334,7 +280,7 @@ func gitrunInput(in input) (gitrun.Input, error) {
 	for _, p := range []struct {
 		v  value
 		to *gitrun.Value
-	}{{in.index, &out.Index}, {in.hooks, &out.Hooks}, {in.home, &out.Home}} {
+	}{{in.hooks, &out.Hooks}, {in.home, &out.Home}} {
 		if p.v.text == "" {
 			continue
 		}

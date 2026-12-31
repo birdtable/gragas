@@ -36,7 +36,7 @@ func TestToolsGoBuildsAgainAGoToolChangedPastItsBuildID(t *testing.T) {
 		t.Fatal("the pinned dupl is not installed: run task tools")
 	}
 	dir := t.TempDir()
-	for _, name := range []string{"Taskfile.yml", "tools.yaml", "tools/go.mod", "tools/go.sum",
+	for _, name := range []string{"Taskfile.yml", "tools.yaml", "tools/go.mod", "tools/go.sum", "tools/dupl/go.mod", "tools/dupl/go.sum",
 		"internal/journeys/smoke.txt", "internal/journeys/goldens.txt"} {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {

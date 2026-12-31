@@ -51,4 +51,4 @@ It ends findings, with exit code 1, when it finds that or anything else it count
 
 No run of the check flags a review date that has passed, and the trial window takes releases and {{trial-days}} days.
 
-A project's waivers, baselines and written exceptions also run out by date. The check there ends findings on a waiver or a written exception past its day, and on a baseline past its zero-by.
+A project's waivers and written exceptions also run out by date. The check there ends findings on a waiver or a written exception past its day.

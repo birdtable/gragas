@@ -72,9 +72,6 @@ func TestNoHintAddsAPluginToAProject(t *testing.T) {
 			if !errors.Is(read, ErrNoPlugin) || !strings.HasSuffix(read.Error(), c.ends) {
 				t.Errorf("a config not read says %q, want it to end %q", read, c.ends)
 			}
-			if got := countingOf(t.Context(), a, "zed", nil); got.how != nil || !strings.HasSuffix(got.why, c.ends) {
-				t.Errorf("a file not counted says %q, want it to end %q", got.why, c.ends)
-			}
 			got, ok := errors.AsType[*apply.NotReadyError](harnessesFrom{bundles: c.b}.missing(t.Context(), "/proj", "fixture"))
 			if !ok || !strings.Contains(got.Reason, c.reason) || got.Hint != c.hint || got.Advice != c.advice {
 				t.Errorf("a harness not there ends %+v, want %q on %q, advice %v", got, c.reason, c.hint, c.advice)
@@ -96,7 +93,6 @@ func TestAPinThatCannotBeReadGivesNoWayToAPlugin(t *testing.T) {
 	a := AuditPlugins{Root: model.Root("/proj"), Bundles: b}
 	for name, err := range map[string]error{
 		"a config":  a.none(t.Context(), "zed", noConfigRead),
-		"a count":   errors.New(countingOf(t.Context(), a, "zed", nil).why),
 		"a harness": harnessesFrom{bundles: b}.missing(t.Context(), "/proj", "fixture"),
 	} {
 		if !strings.Contains(err.Error(), unread.Error()) || strings.Contains(err.Error(), "gragas ") || errors.Is(err, ErrNoPlugin) {

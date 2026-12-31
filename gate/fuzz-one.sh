@@ -4,10 +4,15 @@
 # With no argument it only checks them (the hunt's prepare, whose output is shown); with run it checks them
 # and fuzzes that one target (task fuzz-one, whose output the hunt holds back in a public repository).
 # Fuzzing runs on GitHub, never on a person's machine, so run refuses anywhere else.
+# A run that stopped trying inputs ends in PASS all the same, so run reads Go's progress lines from what it
+# added to CI_TEST_JSON, and is red when the count of execs did not grow over the last 30 s of the fuzz time.
 set -euo pipefail
 
 # The time one target is fuzzed for: the hunt's job has 10 minutes, the build of the package included.
-fuzztime=4m
+fuzzminutes=4
+fuzztime=${fuzzminutes}m
+# The end of the fuzz time over which the count of execs has to grow, in seconds.
+quiet=30
 
 refuse() {
   echo "fuzz-one: refused: $*" >&2
@@ -44,4 +49,46 @@ if [ "$mode" = check ]; then
 fi
 [ "${GITHUB_ACTIONS:-}" = true ] || refuse "fuzzing runs on GitHub, never on a person's machine: dispatch fuzz-one.yml"
 [ -n "${CI_TEST_JSON:-}" ] || refuse "CI_TEST_JSON is not set: the hunt counts the run's events from it"
-exec go test -json -count=1 -run '^$' -fuzz "^$name\$" -fuzztime "$fuzztime" -timeout "${CI_TEST_TIMEOUT:-7m}" "$package" >>"$CI_TEST_JSON"
+before=0
+[ ! -f "$CI_TEST_JSON" ] || before=$(wc -c <"$CI_TEST_JSON")
+status=0
+go test -json -count=1 -run '^$' -fuzz "^$name\$" -fuzztime "$fuzztime" -timeout "${CI_TEST_TIMEOUT:-7m}" "$package" >>"$CI_TEST_JSON" || status=$?
+# A failing run keeps its own exit code, and is not judged a second time.
+[ "$status" -eq 0 ] || exit "$status"
+
+# "none" for a run with no progress line, the time the count stopped at for one that stood still, else nothing.
+stalled=$(tail -c "+$((before + 1))" "$CI_TEST_JSON" |
+  jq -Rr 'fromjson? | objects | select(.Action == "output") | .Output // empty' |
+  awk -v cut="$((fuzzminutes * 60 - quiet))" '
+    function seconds(d, total, n, unit) {
+      while (match(d, /^[0-9]+[hms]/)) {
+        n = substr(d, 1, RLENGTH - 1) + 0
+        unit = substr(d, RLENGTH, 1)
+        total += unit == "h" ? n * 3600 : unit == "m" ? n * 60 : n
+        d = substr(d, RLENGTH + 1)
+      }
+      return total
+    }
+    /^fuzz: elapsed: [0-9hms]+, execs: [0-9]+ / {
+      elapsed = $3
+      sub(/,$/, "", elapsed)
+      execs = $5 + 0
+      if (seconds(elapsed) <= cut) base = execs
+      if (!lines++ || execs > last) at = elapsed
+      last = execs
+    }
+    END {
+      if (!lines) print "none"
+      else if (last <= base + 0) print at
+    }')
+case $stalled in
+"") ;;
+none)
+  echo "fuzz-one: not checked: the fuzz run printed no progress line" >&2
+  exit 1
+  ;;
+*)
+  echo "fuzz-one: not checked: the fuzz run stopped trying inputs at $stalled" >&2
+  exit 1
+  ;;
+esac

@@ -397,6 +397,26 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/scaletest$
+        layer-cli-cmd-archive:
+          list-mode: lax
+          files: ["**/internal/cli/cmd/archive/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
+          allow:
+            - github.com/birdtable/gragas/internal/cli/cmd/archive$
+            - github.com/birdtable/gragas/internal/cli/kit$
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/exit$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-baseline:
           list-mode: lax
           files: ["**/internal/cli/cmd/baseline/**"]
@@ -697,6 +717,26 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/scaletest$
+        layer-cli-cmd-leave:
+          list-mode: lax
+          files: ["**/internal/cli/cmd/leave/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
+          allow:
+            - github.com/birdtable/gragas/internal/cli/cmd/leave$
+            - github.com/birdtable/gragas/internal/cli/kit$
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/exit$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-plan:
           list-mode: lax
           files: ["**/internal/cli/cmd/plan/**"]
@@ -785,6 +825,26 @@ linters:
               desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
           allow:
             - github.com/birdtable/gragas/internal/cli/cmd/query$
+            - github.com/birdtable/gragas/internal/cli/kit$
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/exit$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
+        layer-cli-cmd-raise:
+          list-mode: lax
+          files: ["**/internal/cli/cmd/raise/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
+          allow:
+            - github.com/birdtable/gragas/internal/cli/cmd/raise$
             - github.com/birdtable/gragas/internal/cli/kit$
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/api$
@@ -985,6 +1045,26 @@ linters:
               desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
           allow:
             - github.com/birdtable/gragas/internal/cli/cmd/validate$
+            - github.com/birdtable/gragas/internal/cli/kit$
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/exit$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
+        layer-cli-cmd-verify:
+          list-mode: lax
+          files: ["**/internal/cli/cmd/verify/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
+          allow:
+            - github.com/birdtable/gragas/internal/cli/cmd/verify$
             - github.com/birdtable/gragas/internal/cli/kit$
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/api$
@@ -1401,6 +1481,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/generate/pluginwire$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
@@ -1425,6 +1506,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/generate/pluginwire$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
@@ -1449,6 +1531,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/generate/pluginwire$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
@@ -1473,6 +1556,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
@@ -1497,6 +1581,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/layers$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
@@ -1521,6 +1606,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/newcommand$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
@@ -1545,6 +1631,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/surface$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
@@ -1569,6 +1656,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/templates/command$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
@@ -1593,6 +1681,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/tokens$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/rendered$
@@ -1679,6 +1768,23 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/scaletest$
+        layer-dev-take:
+          list-mode: lax
+          files: ["**/internal/dev/take/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "supply.intake.2, arch.layers.13: internal/dev/take is imported by cmd/gragas-dev alone, never by cmd/gragas or the product; it imports the one leaf that reads a pattern"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/dev/take$
+            - github.com/birdtable/gragas/internal/pathglob$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cmd-gragas-dev:
           list-mode: lax
           files: ["**/cmd/gragas-dev/**"]
@@ -1697,6 +1803,7 @@ linters:
             - github.com/birdtable/gragas/internal/dev/pinned$
             - github.com/birdtable/gragas/internal/dev/say$
             - github.com/birdtable/gragas/internal/dev/surface$
+            - github.com/birdtable/gragas/internal/dev/take$
             - github.com/birdtable/gragas/internal/dev/tokens$
             - github.com/birdtable/gragas/internal/digest$
             - github.com/birdtable/gragas/internal/exit$
@@ -4205,6 +4312,34 @@ linters:
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
             - pkg: plugin
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+        pure-dev-take:
+          list-mode: strict
+          files: ["**/internal/dev/take/**", "!$test"]
+          allow:
+            - bytes$
+            - fmt$
+            - io/fs$
+            - path$
+            - regexp$
+            - slices$
+            - strconv$
+            - strings$
+            - github.com/birdtable/gragas
+          deny:
+            - pkg: os
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: os/exec
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net$
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net/http
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: syscall
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: unsafe
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: plugin
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
         pure-port:
           list-mode: strict
           files: ["**/internal/port/**", "!**/internal/port/testing/**", "!**/internal/port/contracttest/**", "!$test"]
@@ -5006,12 +5141,12 @@ linters:
             - pkg: github.com/birdtable/go-run/version/
               desc: "arch.ports.6: github.com/birdtable/go-run/version is imported by internal/cli/root only"
         own-birdtable-go-testkit:
-          files: ["$all", "!**/internal/config/testing/*.go", "!**/cmd/gragas/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-docs/*_test.go", "!**/cmd/gragas-generate/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/*_test.go", "!**/internal/host/fs/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/*_test.go", "!**/internal/host/store/*_test.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/treepin/*_test.go", "!**/internal/host/trust/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/journeys/overflow/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/config/testing/*.go", "!**/cmd/gragas/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-docs/*_test.go", "!**/cmd/gragas-generate/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/*_test.go", "!**/internal/host/fs/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/*_test.go", "!**/internal/host/store/*_test.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/treepin/*_test.go", "!**/internal/host/trust/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/repo/repotest/*_test.go", "!**/internal/journeys/overflow/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-testkit$
               desc: "arch.ports.6: github.com/birdtable/go-testkit is imported by internal/config/testing only"
         own-birdtable-go-testkit-below:
-          files: ["$all", "!**/internal/config/testing/*.go", "!**/cmd/gragas/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-docs/*_test.go", "!**/cmd/gragas-generate/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/*_test.go", "!**/internal/host/fs/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/*_test.go", "!**/internal/host/store/*_test.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/treepin/*_test.go", "!**/internal/host/trust/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/journeys/overflow/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go", "!**/internal/dev/census/*.go", "!**/cmd/gragas-dev/census.go"]
+          files: ["$all", "!**/internal/config/testing/*.go", "!**/cmd/gragas/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-docs/*_test.go", "!**/cmd/gragas-generate/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/*_test.go", "!**/internal/host/fs/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/*_test.go", "!**/internal/host/store/*_test.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/treepin/*_test.go", "!**/internal/host/trust/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/repo/repotest/*_test.go", "!**/internal/journeys/overflow/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go", "!**/internal/dev/census/*.go", "!**/cmd/gragas-dev/census.go"]
           deny:
             - pkg: github.com/birdtable/go-testkit/
               desc: "arch.ports.6: github.com/birdtable/go-testkit is imported by internal/config/testing only"
@@ -5953,10 +6088,10 @@ linters:
       - path: '(^|/)internal/host/fs/[^/]+\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: atomic-write belongs to "
-      # test files may make atomic-write's calls until the test files' raw calls move onto go-files' write helper: test files make the raw calls
+      # test files may call os.Rename for good: a test moves a file that exists, to set a state up or to swap it under a reader, and the owner's helper writes content
       - path: '_test\.go$'
         linters: [forbidigo]
-        text: "arch\\.shared\\.8: atomic-write belongs to "
+        text: "\\.Rename` .*arch\\.shared\\.8: atomic-write belongs to "
       # internal/host/fs owns capped-read, so it makes the calls.
       - path: '(^|/)internal/host/fs/[^/]+\.go$'
         linters: [forbidigo]
@@ -5965,7 +6100,7 @@ linters:
       - path: '(^|/)internal/core/api/[^/]+\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: capped-read belongs to "
-      # internal/host/git may make capped-read's calls too: a named file is compared with the one checked, by SameFile, before it is read
+      # internal/host/git may make capped-read's calls too: the withdrawn list is read through the versions folder it was looked up in, and a release file from git archive's tar, neither a file confine opens by name
       - path: '(^|/)internal/host/git/[^/]+\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: capped-read belongs to "
@@ -5973,8 +6108,77 @@ linters:
       - path: '(^|/)internal/host/fs/[^/]+\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: walk belongs to "
-      # test files may make walk's calls until the test files that walk the temp trees they build call host/fs Tree.List: test files walk the temp trees they build
-      - path: '_test\.go$'
+      # test files may make walk's calls in these files alone, `cmd/gragas-new/copy_test.go`, `cmd/gragas/rollback_test.go`, `internal/cli/root/plan_test.go`, `internal/config/testing/gitrun_test.go`, `internal/create_statements_test.go`, `internal/dev/pinned/pinned_test.go`, `internal/host/git/remote_test.go`, `internal/host/git/tagmessage_test.go`, `internal/journeys/cache_test.go`, `internal/journeys/pty_fresh_test.go`, `internal/layers_test.go`, `internal/npmrc_test.go`, `internal/repo/docs/docs_test.go`, `internal/repo/gocode/linedirective_test.go`, `internal/tracked_links_test.go`, `internal/tracked_test.go`, `internal/tree_os_files_test.go`, `internal/tree_parallel_test.go`: each needs the walk itself, for the reason by its name
+      # cmd/gragas-new/copy_test.go: reads a mode, a link or a time, which an entry of Tree.List does not carry
+      - path: '^cmd/gragas-new/copy_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # cmd/gragas/rollback_test.go: reads a mode, a link or a time, which an entry of Tree.List does not carry
+      - path: '^cmd/gragas/rollback_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/cli/root/plan_test.go: walks from the repository root, below which node_modules folders lie, and Tree.List would list them all
+      - path: '^internal/cli/root/plan_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/config/testing/gitrun_test.go: walks from the repository root, below which node_modules folders lie, and Tree.List would list them all
+      - path: '^internal/config/testing/gitrun_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/create_statements_test.go: walks from the repository root, below which node_modules folders lie, and Tree.List would list them all
+      - path: '^internal/create_statements_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/dev/pinned/pinned_test.go: reads a mode, a link or a time, which an entry of Tree.List does not carry
+      - path: '^internal/dev/pinned/pinned_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/host/git/remote_test.go: reads a mode, a link or a time, which an entry of Tree.List does not carry
+      - path: '^internal/host/git/remote_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/host/git/tagmessage_test.go: reads a mode, a link or a time, which an entry of Tree.List does not carry
+      - path: '^internal/host/git/tagmessage_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/journeys/cache_test.go: reads a mode, a link or a time, which an entry of Tree.List does not carry
+      - path: '^internal/journeys/cache_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/journeys/pty_fresh_test.go: walks before any test runs, with none to give the helper that lists
+      - path: '^internal/journeys/pty_fresh_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/layers_test.go: walks from the repository root, below which node_modules folders lie, and Tree.List would list them all
+      - path: '^internal/layers_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/npmrc_test.go: walks from the repository root, below which node_modules folders lie, and Tree.List would list them all
+      - path: '^internal/npmrc_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/repo/docs/docs_test.go: walks from the repository root, below which node_modules folders lie, and Tree.List would list them all
+      - path: '^internal/repo/docs/docs_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/repo/gocode/linedirective_test.go: walks from the repository root, below which node_modules folders lie, and Tree.List would list them all
+      - path: '^internal/repo/gocode/linedirective_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/tracked_links_test.go: walks from the repository root, below which node_modules folders lie, and Tree.List would list them all
+      - path: '^internal/tracked_links_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/tracked_test.go: walks from the repository root, below which node_modules folders lie, and Tree.List would list them all
+      - path: '^internal/tracked_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/tree_os_files_test.go: walks from the repository root, below which node_modules folders lie, and Tree.List would list them all
+      - path: '^internal/tree_os_files_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk belongs to "
+      # internal/tree_parallel_test.go: walks from the repository root, below which node_modules folders lie, and Tree.List would list them all
+      - path: '^internal/tree_parallel_test\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: walk belongs to "
       # internal/host/fs owns walk-fs, so it makes the calls.
@@ -6021,8 +6225,77 @@ linters:
       - path: '(^|/)internal/port/contracttest/[^/]+\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: walk-fs belongs to "
-      # test files may make walk-fs's calls until the test files that walk an fs.FS list it through one helper: test files walk the trees and the views they build
-      - path: '_test\.go$'
+      # test files may make walk-fs's calls in these files alone, `cmd/gragas-new/copy_test.go`, `internal/cli/root/pin_not_held_test.go`, `internal/cli/root/typed_folder_test.go`, `internal/core/format/conformance_test.go`, `internal/core/link/views_proposed_test.go`, `internal/host/jsonschema/conformance_test.go`, `internal/journeys/check_release_source_test.go`, `internal/journeys/goldens_shape_test.go`, `internal/nosec_test.go`, `internal/oscode_test.go`, `internal/repo/docs/docs_pages_test.go`, `internal/repo/docs/docs_test.go`, `internal/repo/docs/named_commands_test.go`, `internal/repo/explorer/boards_test.go`, `internal/repo/gocode/toolnames_test.go`, `internal/repo/rulebook/retired_tools_test.go`, `internal/scaletest/scaletest_test.go`, `internal/txtar_lint_test.go`: each walks an fs.FS, which Tree.List does not take
+      # cmd/gragas-new/copy_test.go: it walks the command's embedded files, which no path on the disk names
+      - path: '^cmd/gragas-new/copy_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/cli/root/pin_not_held_test.go: it walks the view a Tree hands out, and Tree.List takes no fs.FS
+      - path: '^internal/cli/root/pin_not_held_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/cli/root/typed_folder_test.go: it walks and reads one fs.FS of a folder, so the walk and the reads see the same files
+      - path: '^internal/cli/root/typed_folder_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/core/format/conformance_test.go: it walks and reads one fs.FS of a folder, so the walk and the reads see the same files
+      - path: '^internal/core/format/conformance_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/core/link/views_proposed_test.go: it walks and reads one fs.FS of a folder, so the walk and the reads see the same files
+      - path: '^internal/core/link/views_proposed_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/host/jsonschema/conformance_test.go: its second reader takes the suite as an fs.FS, which a test builds in memory
+      - path: '^internal/host/jsonschema/conformance_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/journeys/check_release_source_test.go: it walks and reads one fs.FS of a folder, so the walk and the reads see the same files
+      - path: '^internal/journeys/check_release_source_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/journeys/goldens_shape_test.go: it walks and reads one fs.FS of a folder, so the walk and the reads see the same files
+      - path: '^internal/journeys/goldens_shape_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/nosec_test.go: its check takes an fs.FS, so that a planted tree in memory goes through it too
+      - path: '^internal/nosec_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/oscode_test.go: its check takes an fs.FS, so that a planted tree in memory goes through it too
+      - path: '^internal/oscode_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/repo/docs/docs_pages_test.go: it walks and reads one fs.FS of a folder, so the walk and the reads see the same files
+      - path: '^internal/repo/docs/docs_pages_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/repo/docs/docs_test.go: it walks and reads one fs.FS of a folder, so the walk and the reads see the same files
+      - path: '^internal/repo/docs/docs_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/repo/docs/named_commands_test.go: it walks and reads one fs.FS of a folder, so the walk and the reads see the same files
+      - path: '^internal/repo/docs/named_commands_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/repo/explorer/boards_test.go: it walks and reads one fs.FS of a folder, so the walk and the reads see the same files
+      - path: '^internal/repo/explorer/boards_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/repo/gocode/toolnames_test.go: its check takes an fs.FS, so that a planted tree in memory goes through it too
+      - path: '^internal/repo/gocode/toolnames_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/repo/rulebook/retired_tools_test.go: its check takes an fs.FS, so that a planted tree in memory goes through it too
+      - path: '^internal/repo/rulebook/retired_tools_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/scaletest/scaletest_test.go: it walks the embedded seeds, which no path on the disk names
+      - path: '^internal/scaletest/scaletest_test\.go$'
+        linters: [forbidigo]
+        text: "arch\\.shared\\.8: walk-fs belongs to "
+      # internal/txtar_lint_test.go: its check takes an fs.FS, so that a planted tree in memory goes through it too
+      - path: '^internal/txtar_lint_test\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: walk-fs belongs to "
       # internal/core/contract owns table-references, so it makes the calls.
@@ -6284,5 +6557,5 @@ linters:
       # go.cycle.2, tests.runners.4: the packages whose tests still run one at a
       # time, as gate/serial-packages.txt lists them; the list only shrinks, and
       # TestTheSerialPackagesAreTheLintsExclusion holds the two together.
-      - path: ^(cmd/gragas-dev|cmd/gragas-new|cmd/gragas-release|internal|internal/dev/generate|internal/host/fs|internal/host/git|internal/host/term|internal/journeys|internal/ordered)/[^/]+_test\.go$
+      - path: ^(cmd/gragas-dev|cmd/gragas-new|cmd/gragas-release|internal|internal/dev/generate|internal/host/fs|internal/host/git|internal/journeys|internal/ordered)/[^/]+_test\.go$
         linters: [paralleltest, tparallel]

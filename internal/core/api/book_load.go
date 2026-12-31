@@ -41,6 +41,8 @@ type BookReport struct {
 	// say hides listed names in what proof cuts of the book's words, before
 	// the cut; nil for a book loaded with no names file.
 	say proof.Say
+	// replaced are the rules of the rulebook a project's own rules take out.
+	replaced []replacedRule
 	// Findings are the problems, each entity "file:line" (or the file when
 	// no line is known).
 	Findings []model.Finding

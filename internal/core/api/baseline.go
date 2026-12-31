@@ -1,116 +1,132 @@
 package coreapi
 
-// gragas baseline: the plan that records one baseline in the project's
-// baselines file, or lowers the count of one recorded (spec 16.7), checked
-// against the release the project's lock names. The count is the person's:
-// gragas runs no tool to count it, and a count may only fall
-// (gates.ratchets.1). A tool's own baseline file is read, never written (S60).
+// gragas baseline: the findings a project had when a person said yes, counted
+// by tool, rule and file and kept in .gragas/baseline.jsonl (spec 16.7). The
+// counts are of a report the project's own linter run wrote, read through the
+// tool's plugin: gragas runs no linter, and writes no linter's own baseline
+// file (S60). A count only goes down, unless a flag and a yes let it up.
 
 import (
 	"context"
-	"strconv"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// Baseline is the change that records the baseline count asks for in the
-// project la names, or lowers the one of its id. A request with a field
-// missing or not what the baselines file holds is refused as usage; a rule
-// no id or alias of the locked release names, a count above the recorded
-// one, a later zero-by, a baseline the tool's own file counts and a
-// baselines file not in gragas's own form when it is to change are refused;
-// none reads further. A request that changes nothing is a plan with nothing
-// to do.
-func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk, count model.CountBaseline) (*Change, *model.Refusal, error) {
-	at := la.at(la.Project.Files.Baselines, "baseline "+count.ID)
-	return ledgerChange(ctx, p, ask, ledgerAsk[model.Baselines, model.CountBaseline, project.Counted]{kind: baselinesLedger(), at: at, req: count}, ledgerWrite[project.Counted]{
-		plan: func(_ context.Context, r ledgerRead[project.Counted], command string, mask func(string) string) (model.Plan, error) {
-			return planBaseline(r, command, mask), nil
-		},
-		render: func(_ []byte, g project.Counted) ([]byte, error) { return project.RenderBaselines(g.Next) },
-		closing: func(g project.Counted, say func(string) string) string {
-			x := g.Baseline
-			if g.Closed() {
-				return "baseline " + say(x.ID) + " is closed at zero for " + say(x.Rule)
+const (
+	// maxReport is the most of a linter's report gragas reads, so that it and
+	// the rules sent with it fit in one request.
+	maxReport = 16 << 20
+	// maxShownRows is how many rows one section of a plan shows.
+	maxShownRows = 500
+	// maxShownUnknown is how many names of a tool's own rules are shown.
+	maxShownUnknown = 50
+	// unreadReport is what cannot be done without a plugin that reads reports.
+	unreadReport = "its report cannot be read"
+)
+
+// reportRead is one reading of a report against the record.
+type reportRead struct {
+	ledgerFile
+	ref     model.PluginRef
+	tool    string
+	have    []model.BaselineRow
+	counted project.Counted
+	found   []model.BaselineRow
+	bugs    map[string]bool
+	// record is the whole file, its lines of the other kinds too
+	record  project.WeakerRecord
+	unknown []string
+	own     *plugin.WiringBaseline
+	// after is the record a yes would leave.
+	after []byte
+}
+
+// Baseline is the change that records the counts of the report count names in
+// the project la names, or makes the record smaller. A report that holds more
+// than the record is refused, unless count lets it in.
+func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk, count model.CountReport) (*Change, *model.Refusal, error) {
+	mask, err := planWords(p.Owned, la.Project.NamesFile)
+	if err != nil {
+		return nil, nil, err
+	}
+	read := func(ctx context.Context) (reportRead, error) {
+		if _, err := recorded(ask.Who); err != nil {
+			return reportRead{}, err
+		}
+		r, err := readReport(ctx, p, la, count, mask)
+		if err != nil {
+			return r, err
+		}
+		if len(r.counted.Grown) > 0 {
+			return r, grownRefused(r, mask)
+		}
+		// recordable weighed the report's counts alone, not the record whole
+		if r.after, err = r.next(); err != nil {
+			return r, &ledgerStop{msg: "nothing is written: " + shownBy(mask)(err.Error()),
+				wayOn: advise("make the record smaller: take out lines it no longer needs"), cause: err}
+		}
+		return r, nil
+	}
+	first, err := read(ctx)
+	if r, refused, err := ledgerRefusal(err); refused || err != nil {
+		return nil, r, err
+	}
+	var cur reportRead
+	spec := Spec{
+		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
+		Scope: []string{first.file},
+		Plan: func(ctx context.Context) (model.Plan, error) {
+			r, err := read(ctx)
+			if err != nil {
+				return model.Plan{}, err
 			}
-			return "baseline " + say(x.ID) + " is recorded at " + strconv.Itoa(x.Count) + " for " + say(x.Rule)
+			cur = r
+			return planBaseline(r, ask.Command, mask), nil
 		},
-	})
+		Render: func(d model.Delta) ([]model.Target, error) {
+			if len(d.Changes) == 0 {
+				return nil, nil
+			}
+			t := model.Target{Path: cur.file, Data: cur.after}
+			if cur.exists {
+				t.Before = apply.DigestBytes(cur.data)
+			}
+			return []model.Target{t}, nil
+		},
+	}
+	ch := NewChange(p, first.root, spec)
+	ch.closing = func() (string, string) {
+		return "recorded " + totalOf(cur.found) + " in " + saidBy("/", cur.file, mask), ""
+	}
+	return ch, nil, nil
 }
 
-// planBaseline is the plan of b for command: nothing to do when the request
-// changes nothing the file holds, and otherwise the one baseline recorded
-// or changed. The delta names the baseline by its id and what changed, never
-// a path: a path names the project's files, and the delta is what the
-// journal keeps (S13). Each word of the sections is shown as mask has it.
-func planBaseline(b ledgerRead[project.Counted], command string, mask func(string) string) model.Plan {
-	out := model.Plan{Command: command, Inputs: []model.Input{b.input()}}
-	if b.got.Already {
-		return out
+// CheckBaseline is what the report count names holds against the record, with
+// nothing written: the plan that says it, and whether it holds more findings
+// than recorded.
+func CheckBaseline(ctx context.Context, p port.Ports, command string, la LedgerAsk, count model.CountReport) (model.Plan, bool, *model.Refusal, error) {
+	mask, err := planWords(p.Owned, la.Project.NamesFile)
+	if err != nil {
+		return model.Plan{}, false, nil, err
 	}
-	x, was := b.got.Baseline, b.got.Was
-	entity := "baseline:" + x.ID
-	var changes []model.Change
-	if !b.got.Recorded {
-		changes = append(changes, model.Change{Entity: entity, Field: "count", After: strconv.Itoa(x.Count)})
-	} else {
-		if x.Count != was.Count {
-			changes = append(changes, model.Change{Entity: entity, Field: "count", Before: strconv.Itoa(was.Count), After: strconv.Itoa(x.Count)})
-		}
-		if x.Owner != was.Owner {
-			changes = append(changes, model.Change{Entity: entity, Field: "owner", Before: was.Owner, After: x.Owner})
-		}
-		if x.ZeroBy != was.ZeroBy {
-			changes = append(changes, model.Change{Entity: entity, Field: "zero_by", Before: was.ZeroBy, After: x.ZeroBy})
-		}
-		if x.Ticket != was.Ticket {
-			changes = append(changes, model.Change{Entity: entity, Field: "ticket", Before: was.Ticket, After: x.Ticket})
-		}
+	r, err := readReport(ctx, p, la, count, mask)
+	if refusal, refused, err := ledgerRefusal(err); refused || err != nil {
+		return model.Plan{}, false, refusal, err
 	}
-	out.Delta = model.Delta{Changes: changes}
-	out.Sections = inBothForms(mask, func(say func(string) string) []model.Section { return baselineSections(b, say) })
-	return out
-}
-
-// baselineSections are the sections of b's plan as say lets their words be said.
-func baselineSections(b ledgerRead[project.Counted], say func(string) string) []model.Section {
-	x, was := b.got.Baseline, b.got.Was
-	counted := "baseline " + say(x.ID) + ": " + say(x.Rule) + " counted for " + say(x.Tool)
-	var lines []string
-	where := saidBy("/", b.file, say)
-	switch {
-	case !b.got.Recorded:
-		lines = append(lines, counted+" at "+strconv.Itoa(x.Count), "owner "+say(x.Owner)+", zero by "+x.ZeroBy+", ticket "+say(x.Ticket))
-		if b.exists {
-			where += ": one baseline added"
-		} else {
-			where += ": made, with one baseline"
-		}
-	default:
-		where += ": baseline " + say(x.ID) + " changed"
-		lines = append(lines, counted)
-		if x.Count != was.Count {
-			lines = append(lines, "count "+strconv.Itoa(was.Count)+" -> "+strconv.Itoa(x.Count))
-		}
-		if x.Owner != was.Owner {
-			lines = append(lines, "owner "+say(was.Owner)+" -> "+say(x.Owner))
-		}
-		if x.ZeroBy != was.ZeroBy {
-			lines = append(lines, "zero by "+was.ZeroBy+" -> "+x.ZeroBy)
-		}
-		if x.Ticket != was.Ticket {
-			lines = append(lines, "ticket "+say(was.Ticket)+" -> "+say(x.Ticket))
-		}
+	// a tool never recorded is not one recorded with no findings, which a
+	// pass would leave unsaid
+	if !r.recorded() {
+		refusal, _, err := ledgerRefusal(&ledgerStop{msg: "the record holds no findings of " + shownBy(mask)(r.tool) + " yet, so there is nothing to hold the report against",
+			wayOn: toType("gragas baseline <report> --apply")})
+		return model.Plan{}, false, refusal, err
 	}
-	state := "open: the count may only shrink"
-	if b.got.Closed() {
-		state = "closed at zero: the record stays"
-	}
-	lines = append(lines, "state "+state, "last counted by "+say(x.Counted.By)+" on "+x.Counted.On)
-	return []model.Section{
-		{Title: "what changes", Lines: lines},
-		{Title: "what is written where", Lines: []string{where}},
-	}
+	// with no flag, and as though there were a record, so nothing is let in
+	got := project.CountReport(r.have, r.found, r.tool, project.Recording{})
+	out := model.Plan{Command: command, Inputs: []model.Input{r.input()}}
+	out.Sections = inBothForms(mask, func(say func(string) string) []model.Section { return checkedSections(r, got, say) })
+	return out, len(got.Grown) > 0, nil, nil
 }

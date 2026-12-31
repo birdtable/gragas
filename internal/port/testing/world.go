@@ -70,7 +70,6 @@ type World struct {
 	// host/fs refuses a root its Tree did not open; Tree.Open, and the git
 	// ports, which reach a folder by its path, do not.
 	unopened map[model.Root]bool
-	commits  map[model.Root]*commitLog
 	tools    map[string]model.Found
 	reach    map[model.Level]model.Level
 	missing  map[model.Level]bool
@@ -124,9 +123,8 @@ type World struct {
 	// Writes is every Replace and Remove the Writer took, and every write a run of the
 	// FileJournal took, in order.
 	Writes []Write
-	// Commits is every commit Remote made, and Tags every tag.
-	Commits []Commit
-	Tags    []TagMade
+	// Tags is every folder Remote tagged, in order.
+	Tags []TagMade
 	// Prepared is every Sandbox.Prepare, in order.
 	Prepared []model.Prepare
 	// Asked is every question Terminal.Ask wrote; Said is every line Say wrote.
@@ -145,7 +143,7 @@ func NewWorld(t Reporter) *World {
 		t: t, roots: map[model.Root]*tree{}, outside: map[string]string{}, refused: map[string]Refused{}, writeErr: map[string]error{},
 		locks: map[lockKey]int64{}, taken: map[lockKey]int64{}, fileJournals: map[model.Root]*fileJournal{},
 		repos: map[model.Root]Repo{}, releases: map[string]map[string]map[string]string{}, tips: map[string]*tipRepo{}, gone: map[model.Root]bool{}, unopened: map[model.Root]bool{}, held: map[model.Root]bool{},
-		commits: map[model.Root]*commitLog{}, tools: map[string]model.Found{},
+		tools: map[string]model.Found{},
 		reach: map[model.Level]model.Level{}, missing: map[model.Level]bool{},
 		schemas: map[string]bool{}, assets: map[string]string{},
 	}

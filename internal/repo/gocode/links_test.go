@@ -10,12 +10,15 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // linkMaker is the one call shipped code makes a link with.
@@ -71,29 +74,16 @@ func allGoSources(t *testing.T) map[string]string {
 	t.Helper()
 	out := map[string]string{}
 	for _, top := range []string{"cmd", "internal"} {
-		err := filepath.WalkDir(filepath.Join(root, top), func(p string, d fs.DirEntry, err error) error {
+		for _, e := range repotest.List(t, filepath.Join(root, top), "") {
+			if e.Dir || slices.Contains(strings.Split(e.Path, "/"), "testdata") || !strings.HasSuffix(e.Path, ".go") {
+				continue
+			}
+			rel := path.Join(top, e.Path)
+			data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 			if err != nil {
-				return err
+				t.Fatal(err)
 			}
-			if d.IsDir() && d.Name() == "testdata" {
-				return filepath.SkipDir
-			}
-			if d.IsDir() || !strings.HasSuffix(p, ".go") {
-				return nil
-			}
-			data, err := os.ReadFile(p)
-			if err != nil {
-				return err
-			}
-			rel, err := filepath.Rel(root, p)
-			if err != nil {
-				return err
-			}
-			out[filepath.ToSlash(rel)] = string(data)
-			return nil
-		})
-		if err != nil {
-			t.Fatal(err)
+			out[rel] = string(data)
 		}
 	}
 	return out

@@ -175,8 +175,15 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 			packages[i].Entries, _ = f.globs(packages[i], nil)
 		}
 	}
-	packages, levels, _ := levelled(c.read.book, c.l.Folder, c.l.Pin.Levels, dateOf(c.ask.Today), packages)
-	req.Packages = withoutLeftOut(asDecided(packages, levels), pinLeftOut(c.read.book, c.l.Folder, c.l.Pin.Take, c.l.Pin.Skips, dateOf(c.ask.Today)))
+	waits, day := refilled(c.l.Records.Lock.WaitRows(), c.read.book, c.l.Pin.Places), dateOf(c.ask.Today)
+	leftOut := pinLeftOut(c.read.book, c.l.Folder, c.l.Pin.Take, c.l.Pin.Skips, dateOf(c.ask.Today))
+	packages, _, err = heldBack(waits, ownBound(ownRules(c.read.book), entries), leftOutWhole(leftOut), trialRules(c.read.book), tool, packages)
+	if err != nil {
+		return req, "", err
+	}
+	packages, err = c.comparedChanged(tool, packages, err)
+	packages, levels, _ := levelled(c.read.book, c.l.Folder, project.WaitingLevels(c.l.Levels(), waits, day), day, packages)
+	req.Packages = withoutLeftOut(asDecided(packages, levels), leftOut)
 	if err == nil {
 		m := c.from.manifests[tool]
 		_, err = c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{again: presetLine, say: c.say}).placeCheckers(ctx, m, c.in, entries, req.Packages)

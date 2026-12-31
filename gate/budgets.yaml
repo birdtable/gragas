@@ -263,7 +263,17 @@ budgets:
   # case and usage lines in main.go, 6)
   # raised by 33, from 12583 to 12616: plugin-limits also writes each released module's recorded cases, so that both
   # engines are held to the same bytes on them (cmd/gragas-dev/pluginlimits.go)
-    limit: 12616
+  # raised by 698, from 12616 to 13314, the count on this branch. Cut first: gragas-dev affected, which no task, workflow or
+  # hook calls (cmd/gragas-dev/affected.go, 474, and its case and usage in main.go, 7). Added since main, which held 12431, so
+  # 185 of these fit under the old ceiling: task take (cmd/gragas-dev/take.go, 597; takegen.go, 89; main.go, 4), the release's
+  # bill of materials (cmd/gragas-release/sbom.go, 303; sbomheld.go, 190), cmd/gragas-release's verify.go (33), toolchain.go
+  # (20), main.go (12), pin.go (9) and build.go (8), pseudo-versions over the tools' modules (cmd/gragas-dev/pseudo.go, 59), a
+  # module per tool (toolmodules.go, 25; toolsgo.go, 5) and cmd/gragas-crash/main.go (11)
+  # raised by 45, from 13314 to 13359, the count with the bill of materials' mends: sbom holds the binary's name to its
+  # system and reads the vendored fonts through a reader a fuzz target can take (cmd/gragas-release/sbom.go, 14), the
+  # SBOM check reads a file the same way (sbomheld.go, 11), and verify and sbom share one writer of a binary and of a
+  # whole file (verify.go, 20)
+    limit: 13359
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
 
@@ -391,6 +401,9 @@ budgets:
   - {id: ci-try-empty, kind: task, unit: seconds, limit: 2700}
   # The night's measure of the store (long-runs.yml): it builds cmd/gragas's test and runs the one test that times it.
   - {id: ci-measure, kind: task, unit: seconds, limit: 1800}
+  # The night's time of the explorer's edit lint (long-runs.yml). No night has run it yet: lower it to the first night's
+  # time, times 1.5, with that run's url.
+  - {id: ci-edit-lint, kind: task, unit: seconds, limit: 1800}
   # The night's rows where the system refuses the compiler (long-runs.yml): each builds gragas or two packages'
   # tests and runs one check. Lower them to the first night's time, times 1.5, with that run's url.
   - {id: ci-compiler-refused, kind: task, unit: seconds, limit: 1800}

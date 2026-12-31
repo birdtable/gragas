@@ -117,10 +117,19 @@ func fetchShown(owned port.Owned, namesFile string, f model.Fetch, err error) (m
 	for _, member := range []*string{&f.Pin, &f.Rulebook, &f.Version, &f.Source, &f.Why} {
 		shown(member)
 	}
-	if f.Withdrawn != nil && f.Withdrawn.Release != nil {
-		list, release := *f.Withdrawn, *f.Withdrawn.Release
-		shown(&release.Reason)
-		list.Release, f.Withdrawn = &release, &list
+	if f.Withdrawn != nil {
+		list := *f.Withdrawn
+		if list.Release != nil {
+			release := *list.Release
+			shown(&release.Reason)
+			list.Release = &release
+		}
+		if list.Archived != nil {
+			archive := *list.Archived
+			shown(&archive.Successor)
+			list.Archived = &archive
+		}
+		f.Withdrawn = &list
 	}
 	return f, err
 }

@@ -94,7 +94,7 @@ func folderFiles(ctx context.Context, p port.Ports, plan ReleasePlan, f folderAs
 	}
 	for _, m := range f.maps {
 		data, err := m.Encode()
-		if err := add(path.Join(release.RuleMapDir, m.Toward+".json"), data, err); err != nil {
+		if err := add(m.Path(), data, err); err != nil {
 			return nil, nil, err
 		}
 	}

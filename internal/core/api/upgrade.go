@@ -57,22 +57,6 @@ type UpgradeAsk struct {
 // whose pin names a folder: it ends done, saying why.
 var ErrNothingToUpgrade = errors.New("nothing to upgrade")
 
-// upgradeStop is a project an upgrade will not plan for: the word it ends on,
-// what it found, and what to do.
-type upgradeStop struct {
-	word model.Word
-	msg  string
-	wayOn
-	// cause is what errors.Is finds in the stop, nil for none.
-	cause error
-}
-
-// errNoLock is the cause of the stop of a project that has no lock.
-var errNoLock = errors.New("the project has no lock")
-
-func (e *upgradeStop) Error() string { return e.msg }
-func (e *upgradeStop) Unwrap() error { return e.cause }
-
 // statusLine is the line an upgrade refused on a project's own files names:
 // status says what the pin and the lock hold.
 const statusLine = "gragas status"
@@ -127,8 +111,10 @@ type upgrading struct {
 // listed, an installed build that is not the release chosen, a release or an
 // installed file that is not the one a record holds, and a placed file someone
 // changed or wrote are refused. A target the
-// lock holds, or a pin that names a folder, is ErrNothingToUpgrade. What the run
-// says is masked by the names list, and one that cannot be read ends it first.
+// lock holds, or a pin that names a folder, is ErrNothingToUpgrade, and a yes to
+// a publisher there is refused, but for a project with an open run, which is not
+// ready. What the run says is masked by the names list, and one that cannot be
+// read ends it first.
 func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeAsk) (*Change, *model.Refusal, error) {
 	who, err := recorded(ask.Who)
 	if err != nil {
@@ -141,21 +127,16 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	ua.packages, ua.keep = &upgradePackages{}, newKeeping(p, "", names.Mask)
 	run := upgradeRun{p: p, who: who, ua: ua, names: names}
 	first, err := run.read(ctx)
-	if r, stopped, err := upgradeEnding(err); stopped || err != nil {
-		return nil, r, err
+	if err != nil {
+		return upgradeStopped(ctx, p, ask, ua, first.root, err)
 	}
-	// the line to apply names the release the plan is of and its fingerprint,
-	// so a tag moved after the plan is refused by it, not followed
-	if ua.HeldLine != nil {
-		if ask.Applies, err = ua.HeldLine(first.each[0].in.To, first.each[0].in.Fingerprint); err != nil {
-			return nil, nil, fmt.Errorf("the line to apply: %w", err)
-		}
+	if ask.Applies, err = ua.lineToApply(first, ask.Applies); err != nil {
+		return nil, nil, err
 	}
 	cur := first
 	var ch *Change
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
-		Scope: first.scope(ua, p.Tree),
 		Plan: func(ctx context.Context) (model.Plan, error) {
 			u, err := run.read(ctx)
 			if err != nil && !errors.Is(err, ErrNothingToUpgrade) {
@@ -191,6 +172,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 		},
 	}
 	ch = NewChange(p, first.each[0].root, spec)
+	ch.lateScope(func() []string { return cur.scope(ua, p.Tree) })
 	if !first.nests(first.each[0]) {
 		// only the project the run is in is asked about its weaker lines
 		ch.ask(ua.keep)
@@ -202,6 +184,20 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	ch.asked = func() []model.WiringLine { return cur.asked(names.Mask) }
 	ch.unanswered = func() (string, wayOn) { return cur.firstOpen(ask.Applies) }
 	return ch, nil, nil
+}
+
+// lineToApply is the line that applies the plan of all, or line where the ask
+// makes none. It names the release the plan is of and its fingerprint, so a tag
+// moved after the plan is refused by it, not followed.
+func (ua UpgradeAsk) lineToApply(all upgradingAll, line string) (string, error) {
+	if ua.HeldLine == nil {
+		return line, nil
+	}
+	held, err := ua.HeldLine(all.each[0].in.To, all.each[0].in.Fingerprint)
+	if err != nil {
+		return "", fmt.Errorf("the line to apply: %w", err)
+	}
+	return held, nil
 }
 
 // readUpgrade is what readMove reads. Where it stops on what init would cure, in
@@ -256,7 +252,7 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	}
 	// the lock will name the installed build of the release it takes
 	w.installed = got.place
-	if err := w.place(ctx, got.to); err != nil {
+	if err := w.place(ctx, got.from, got.to); err != nil {
 		return upgrading{}, err
 	}
 	if err := w.harnesses(ctx, got.to); err != nil {
@@ -273,11 +269,7 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	if err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
 	}
-	if len(opened.Lines) > 0 {
-		u.places = []model.Section{opened}
-	}
-	if shown := r.shownParts(ctx, got.to); len(shown.Lines) > 0 {
-		u.places = append(u.places, shown)
-	}
+	u.places = r.belowMoves(ctx, got.to, opened)
+	u.places = append(u.places, waitSections(w.held, say)...)
 	return u, nil
 }

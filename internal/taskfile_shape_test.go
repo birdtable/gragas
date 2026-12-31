@@ -61,6 +61,7 @@ func shapeExceptions() map[string]map[string]string {
 		"ci-release-heavy":            {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
 		"ci-release-checks":           {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
 		"ci-release-secrets":          {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
+		"ci-edit-lint":                {"sh": "gate/ci-edit-lint.sh times the edit lint through its server and stops it, on a hosted runner alone"},
 		"ci-try-empty":                {"sh": "gate/ci-try-empty.sh takes the rulebook by its commit into a new temporary folder and runs its try, on a hosted runner alone"},
 		"ci-compiler-refused":         {"bash": "the night's row runs .github/scripts/compiler-refused.sh, on a hosted runner alone"},
 		"ci-compiler-refused-windows": {"bash": "the night's row runs .github/scripts/compiler-refused-windows.sh, on a hosted runner alone"},

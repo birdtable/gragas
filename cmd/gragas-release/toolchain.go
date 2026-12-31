@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -40,7 +41,7 @@ func runName(goos string) string {
 // git calls (build.go) are fixed there but the absolute folders of its clones
 // and the commit git itself named; goreleaser's are fixed there but the
 // absolute path of the tag's notes, and it runs from the absolute path build
-// held to tools.yaml's sha256 for this host (heldGoreleaser) before anything
+// held to tools.yaml's sha256 for this host (heldTools) before anything
 // started.
 type realToolchain struct {
 	getenv func(string) string
@@ -90,6 +91,25 @@ func (t realToolchain) Release(ctx context.Context, r goreleaserRun) error {
 	res, err := progRun{path: r.program, dir: r.dir, args: r.args, env: over(t.environ, r.extra...), limit: releaseLimit, stdout: r.stdout, stderr: r.stderr}.do(ctx)
 	if err = ended(res, err); err != nil {
 		return fmt.Errorf("goreleaser %s in %s: %w", strings.Join(r.args, " "), r.dir, err)
+	}
+	return nil
+}
+
+// BuildInfo reads the build info with the standard library.
+func (realToolchain) BuildInfo(data []byte) (*debug.BuildInfo, error) { return readBuildInfo(data) }
+
+// SBOM runs the cyclonedx-gomod at r.program in the go command's environment
+// with GOOS and GOARCH of r.target: the tool asks go env for the system it
+// names in each package URL, so it is told the one the binary was built for,
+// not the one it runs on.
+func (t realToolchain) SBOM(ctx context.Context, r sbomTool) error {
+	if !filepath.IsAbs(r.program) {
+		return fmt.Errorf("cyclonedx-gomod %q is not an absolute path", r.program)
+	}
+	env := over(baseEnv(t.getenv), "GOOS="+r.target.OS, "GOARCH="+r.target.Arch)
+	res, err := progRun{path: r.program, args: r.args, env: env, limit: readLimit, stdout: r.output, stderr: r.output}.do(ctx)
+	if err = ended(res, err); err != nil {
+		return fmt.Errorf("cyclonedx-gomod: %w", err)
 	}
 	return nil
 }

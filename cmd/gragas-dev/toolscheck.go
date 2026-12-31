@@ -7,6 +7,7 @@ import (
 	"io"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -29,11 +30,11 @@ func runToolsCheck(ctx context.Context, environ, args []string, stdout, stderr i
 	fl := flag.NewFlagSet("tools-check", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	dir := fl.String("C", ".", "the folder the other paths are read from")
-	lock := fl.String("lock", "tools/go.sum", "the lock file the go tools are built from, as go.sum lines")
+	module := fl.String("module", "tools", "the folder of the go tools' module files, one <id>.mod and <id>.sum a tool, hatch's go.mod")
 	pins := fl.String("pins", "tools.yaml", "the file pinning the release tools by sha256")
 	bin := fl.String("bin", ".tools/bin", "the folder the tools are in")
 	platform := fl.String("platform", "", "the system, goos/goarch, whose pins are read")
-	goTools := fl.String("go", "", "the go tools, comma separated, built into .tools/bin from tools/go.mod")
+	goTools := fl.String("go", "", "the go tools, comma separated, built into .tools/bin, each from its module file in --module")
 	pnpmTrees := fl.String("pnpm", "", "the folders, comma separated, whose node_modules pnpm installs from their pnpm-lock.yaml")
 	nodeVersion := fl.String("node-version", "", "the file that pins the node .tools/bin holds, as its version without the v (.node-version)")
 	words, err := parseInterspersed(fl, args)
@@ -41,7 +42,7 @@ func runToolsCheck(ctx context.Context, environ, args []string, stdout, stderr i
 		talk.Text(usage)
 		return exitUsage
 	}
-	problems := toolsCheck(ctx, toolsCheckJob{dir: *dir, lock: *lock, pins: *pins, bin: *bin, platform: *platform, goTools: commaList(*goTools), pnpmTrees: commaList(*pnpmTrees), nodeVersion: *nodeVersion, environ: environ}, &say.Speaker{W: stdout})
+	problems := toolsCheck(ctx, toolsCheckJob{dir: *dir, module: *module, pins: *pins, bin: *bin, platform: *platform, goTools: commaList(*goTools), pnpmTrees: commaList(*pnpmTrees), nodeVersion: *nodeVersion, environ: environ}, &say.Speaker{W: stdout})
 	for _, p := range problems {
 		talk.Text(p + "\n")
 	}
@@ -65,8 +66,8 @@ func commaList(s string) []string {
 // toolsCheckJob is one tools-check: the repository, the platform, the go tools,
 // and the pnpm trees to hold to their pins; hatch tools check holds the release tools.
 type toolsCheckJob struct {
-	dir, lock, pins, bin, platform string
-	goTools, pnpmTrees             []string
+	dir, module, pins, bin, platform string
+	goTools, pnpmTrees               []string
 	// nodeVersion is the file .node-version, when node's version is held to it.
 	nodeVersion string
 	// environ is the environment main read, the whole of what node and go run with.
@@ -82,11 +83,11 @@ func under(dir, p string) string {
 }
 
 // toolsCheck answers a line for each go tool that is missing or is not built
-// from the lock, and for each release tool that is not the pinned program; none
+// from its lock, and for each release tool that is not the pinned program; none
 // when every pin holds. A release tool that holds says so on out.
 func toolsCheck(ctx context.Context, j toolsCheckJob, out *say.Speaker) (problems []string) {
-	if j.lock == "" {
-		j.lock = "tools/go.sum"
+	if j.module == "" {
+		j.module = "tools"
 	}
 	if j.bin == "" {
 		j.bin = ".tools/bin"
@@ -95,7 +96,6 @@ func toolsCheck(ctx context.Context, j toolsCheckJob, out *say.Speaker) (problem
 		j.pins = "tools.yaml"
 	}
 	var files goToolFiles
-	files.sums, files.sumErr = lockLines(under(j.dir, j.lock))
 	files.pins, files.pinsErr = readPinsFile(under(j.dir, j.pins))
 	if files.pinsErr != nil && len(j.goTools) > 0 {
 		problems = append(problems, "tools-check: "+j.pins+" cannot be read, so no go tool is held to its sha256: "+files.pinsErr.Error())
@@ -158,25 +158,25 @@ func nodeVersionProblem(ctx context.Context, j toolsCheckJob) string {
 	return ""
 }
 
-// goToolFiles is what toolsCheck reads once for every go tool: the lines of the
-// lock and the text of tools.yaml, each with the error of its read.
+// goToolFiles is what toolsCheck reads once for every go tool: the text of
+// tools.yaml, with the error of its read.
 type goToolFiles struct {
-	sums    map[string]bool
-	sumErr  error
 	pins    []byte
 	pinsErr error
 }
 
 // goToolProblem is why the go tool name in j's folder is not the one task tools
-// builds, or "": it is missing, not built from the lock, or not its pin. With
+// builds, or "": it is missing, not built from its module's sum file, or not its pin. With
 // tools.yaml unread (pinsErr, said once by the caller) the pin is not judged.
 func goToolProblem(ctx context.Context, j toolsCheckJob, name string, f goToolFiles) string {
 	bin := filepath.Join(under(j.dir, j.bin), programName(name, j.platform))
 	if _, err := os.Stat(bin); err != nil {
 		return name + " is not in " + j.bin + ": run task tools"
 	}
-	if f.sumErr != nil || !builtFromTheLock(ctx, j.environ, j.dir, bin, f.sums) {
-		return name + " in " + j.bin + " is not built from " + j.lock + " (go version -m names a module, dependency or replacement that is not a line of it): run task tools"
+	lock := path.Join(filepath.ToSlash(j.module), toolSumFile(name))
+	sums, err := lockLines(under(j.dir, filepath.FromSlash(lock)))
+	if err != nil || !builtFromTheLock(ctx, j.environ, j.dir, bin, sums) {
+		return name + " in " + j.bin + " is not built from " + lock + " (go version -m names a module, dependency or replacement that is not a line of it): run task tools"
 	}
 	if f.pinsErr != nil {
 		return ""

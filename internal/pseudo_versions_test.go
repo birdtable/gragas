@@ -12,7 +12,7 @@ const pseudoStep = "      - cmd: \"{{.GATE}} pseudo-versions\"\n"
 
 // pseudoWiringProblems holds of the text of tidy and commit-checks that the
 // commit tier runs the hold: commit-checks calls tidy, and tidy runs the hold
-// after go mod tidy's diff of the three modules, which keeps the // indirect marks
+// after go mod tidy's diff of each module, which keeps the // indirect marks
 // the hold leaves out the ones go writes.
 func pseudoWiringProblems(tidy, checks string) []string {
 	var bad []string
@@ -23,7 +23,7 @@ func pseudoWiringProblems(tidy, checks string) []string {
 	if at < 0 {
 		return append(bad, "tidy does not run gragas-dev pseudo-versions")
 	}
-	for _, diff := range []string{"      - cmd: go mod tidy -diff\n", "      - cmd: cd tools && go mod tidy -diff\n"} {
+	for _, diff := range []string{"      - cmd: go mod tidy -diff\n", "      - cmd: cd tools && go mod tidy -diff\n", "      - cmd: cd tools && go mod tidy -diff -modfile=gitleaks.mod\n", "        cmd: cd tools/{{.ITEM}} && go mod tidy -diff\n"} {
 		if i := strings.Index(tidy, diff); i < 0 || i > at {
 			bad = append(bad, "tidy does not run "+strings.TrimSpace(strings.TrimPrefix(diff, "      - cmd:"))+" ahead of the hold")
 		}

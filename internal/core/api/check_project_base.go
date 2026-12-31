@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -28,9 +27,8 @@ type baseRules struct {
 
 // inForce is whether a set of the rule id is held here.
 func (b baseRules) inForce(l project.Loaded, id string) bool {
-	part, _, _ := strings.Cut(id, ".")
-	return slices.Contains(l.Pin.Parts(), part) && slices.ContainsFunc(b.book.Rules, func(r model.Rule) bool {
-		return string(r.ID) == id && (r.Status == model.Active || r.Status == model.Trial)
+	return slices.ContainsFunc(b.book.Rules, func(r model.Rule) bool {
+		return string(r.ID) == id && (r.Status == model.Active || r.Status == model.Trial) && followedRule(r, l.Pin.Parts())
 	})
 }
 
@@ -63,16 +61,9 @@ func baseChecks(ctx context.Context, l project.Loaded, rules baseRules, ask Proj
 // not compared, which baseFound looks for.
 const tagsUnbased = "its tags or a package's parts got fewer, since the merge base was not checked: "
 
-// unbased says that neither file was compared, nor the tags, in the line the
-// baselines gave for the same reason where there is one.
+// unbased says that neither file was compared, nor the tags.
 func unbased(list NameList, why string, out model.ProjectCheck) model.ProjectCheck {
 	const both = "a file set or a check of the project's was taken out, or " + tagsUnbased
-	for i, n := range out.NotChecked {
-		if rest, ok := strings.CutPrefix(n.Msg, notCheckedGrowth); ok {
-			out.NotChecked[i].Msg = "whether a baseline grew, or " + both + rest
-			return out
-		}
-	}
 	out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether " + both + maskName(list, why)})
 	return out
 }

@@ -145,8 +145,11 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 		in = withdrawnFor(ctx, p, l, in, ask, names)
 	}
 	asked := ProjectAsk{Files: ask.Files, Readers: ask.Readers, Tiers: ask.Tiers, OpenHistory: ask.OpenHistory, NamesFile: ask.NamesFile}
-	units := readUnits(ctx, p, l, asked, rep.Book)
-	in.Units = scopesOf(units)
+	units, packages, err := readUnits(ctx, p, l, asked, rep.Book)
+	if err != nil {
+		return none, err
+	}
+	l.Packages, in.Loaded.Packages, in.Units = packages, packages, scopesOf(units)
 	out := project.Status(in)
 	out.NotChecked = append(out.NotChecked, undecidedRows(rep.Book, units, l.PinPath)...)
 	out.NotChecked = append(out.NotChecked, placesSaid(rep.Book, l.Pin.Places, out.Groups)...)
@@ -159,7 +162,7 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 	}
 	out.Warnings = append(out.Warnings, pkg...)
 	out.Holds = statusHolds(p, l, ask.Files, ask.Contracts, rep.Book, loginsThen(names.Mask))
-	if out.ProjectChecks, err = heldIn(ctx, p, l, asked, rep.Book); err != nil {
+	if out.ProjectChecks, err = heldIn(ctx, p, l, asked, rep.Book, &pluginsShut{got}); err != nil {
 		return none, err
 	}
 	left, lines, err := statusLeft(ctx, p, l, asked, rep.Book, got)

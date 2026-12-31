@@ -1,12 +1,14 @@
 package journeys
 
 import (
-	"fmt"
-	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // TestNoWriterOfHistoryPutsTheRunnersGitIdentityIntoTheBook: each command
@@ -35,29 +37,19 @@ func TestNoWriterOfHistoryPutsTheRunnersGitIdentityIntoTheBook(t *testing.T) {
 			if r := run(t, dir, env, append(tc.args, "--apply")...); r.code != 0 {
 				t.Fatalf("%s --apply: exit %d\n%s%s", tc.name, r.code, r.stdout, r.stderr)
 			}
-			err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-				switch {
-				case err != nil:
-					return err
-				case d.IsDir() && d.Name() == ".git":
-					return filepath.SkipDir
-				case d.IsDir():
-					return nil
+			for _, e := range repotest.ListOrNone(t, dir, "") {
+				if e.Dir || slices.Contains(strings.Split(path.Dir(e.Path), "/"), ".git") {
+					continue
 				}
-				b, err := os.ReadFile(p)
+				b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(e.Path)))
 				if err != nil {
-					return fmt.Errorf("%s: %w", p, err)
+					t.Fatal(err)
 				}
 				for _, part := range person {
 					if strings.Contains(string(b), part) {
-						rel, _ := filepath.Rel(dir, p)
-						t.Errorf("%s holds %q, a part of the runner's git identity", filepath.ToSlash(rel), part)
+						t.Errorf("%s holds %q, a part of the runner's git identity", e.Path, part)
 					}
 				}
-				return nil
-			})
-			if err != nil {
-				t.Fatal(err)
 			}
 			hist := strings.TrimSpace(read(t, dir, "history.jsonl"))
 			if hist == "" {

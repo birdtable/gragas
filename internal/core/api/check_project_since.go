@@ -87,17 +87,25 @@ func standingsAt(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 	}
 	book := rep.Book
 	skips := project.LineSkips(then.Pin.Take, then.Pin.Skips, book.Rules)
+	differences, err := pinDifferences(then, book, from)
+	if err != nil {
+		return fail("the pin is refused", err)
+	}
 	return fromOf(book, project.Standings(book.Rules, then.Pin.Parts(), then.Pin.Take,
 		func(id model.RuleID) bool { return leftOutForGood(skips, id) },
-		func(id model.RuleID) []model.RuleDifference { return differencesOn(id, skips, from) })), commit, nil
+		differences)), commit, nil
 }
 
 // standingsNow is how each rule stands in the run's own release and pin.
-func standingsNow(l project.Loaded, from holdsFrom) map[model.RuleID]model.RuleStanding {
+func standingsNow(l project.Loaded, from holdsFrom) (map[model.RuleID]model.RuleStanding, error) {
 	skips := project.LineSkips(l.Pin.Take, l.Pin.Skips, from.book.Rules)
-	return fromOf(from.book, project.Standings(from.book.Rules, l.Pin.Parts(), l.Pin.Take,
+	differences, err := pinDifferences(l, from.book, from)
+	if err != nil {
+		return nil, err
+	}
+	return fromOf(from.book, project.Standings(releasedRules(from), l.Pin.Parts(), l.Pin.Take,
 		func(id model.RuleID) bool { return leftOutForGood(skips, id) },
-		func(id model.RuleID) []model.RuleDifference { return differencesOn(id, skips, from) }))
+		differences)), nil
 }
 
 // fromOf names on each standing the rulebook of book its rule is taken from.
@@ -113,7 +121,11 @@ func fromOf(book model.Book, stand map[model.RuleID]model.RuleStanding) map[mode
 // --since, only the rules that stand otherwise than at the ref.
 func listRules(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, from holdsFrom, out *model.ProjectCheck) error {
 	out.PinRulebook, out.PinVersion = l.Pin.Rulebook, l.Pin.Version
-	out.Listed = listedRules(l, from)
+	listed, err := listedRules(l, from)
+	if err != nil {
+		return err
+	}
+	out.Listed = listed
 	if ask.Since == "" {
 		return nil
 	}
@@ -122,7 +134,11 @@ func listRules(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectA
 		return err
 	}
 	unasked := out.Listed == nil
-	out.Listed = project.Since(out.Listed, standingsNow(l, from), was)
+	now, err := standingsNow(l, from)
+	if err != nil {
+		return err
+	}
+	out.Listed = project.Since(out.Listed, now, was)
 	out.ListedSince = &model.ListedSince{Ref: from.mask(ask.Since), Commit: commit, Unasked: unasked}
 	return nil
 }

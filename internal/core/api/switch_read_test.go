@@ -99,7 +99,7 @@ func switchTo(t *testing.T, w *porttest.World, p port.Ports, target, hash string
 	t.Helper()
 	ask := coreapi.SwitchAsk{Start: switchRepo, PinFile: pinFile, Rulebook: target, Source: switchTarget, Version: "0.9.0", ContentHash: hash,
 		Project: coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}}}
-	_, r, err := coreapi.Switch(t.Context(), p, model.ChangeAsk{Command: "switch", Who: testWho}, ask)
+	_, r, err := coreapi.Switch(t.Context(), p, model.ChangeAsk{Command: "switch", Applies: "switch --apply", Who: testWho, Run: "run-1"}, ask)
 	return r, err
 }
 

@@ -51,6 +51,9 @@ const (
 	HeldIsOutside HeldState = "outside"
 	// HeldIsNoEffect is one of a rule a tool holds already.
 	HeldIsNoEffect HeldState = "no-effect"
+	// HeldIsNotKnown is one whose command is where it says, of a rule that a tool
+	// may hold already: Why says what was not asked.
+	HeldIsNotKnown HeldState = "not-known"
 )
 
 // HeldRow is one entry of the checks file, as the check found it.

@@ -162,6 +162,7 @@ func TestAnEscapeSequenceInAFileNameNeverReachesTheTerminal(t *testing.T) {
 		bits int
 	}{{"plain", 0, 0}, {"colour", 80, 24}} {
 		t.Run(mode.name, func(t *testing.T) {
+			t.Parallel()
 			var out bytes.Buffer
 			tm := term.New(term.Options{In: strings.NewReader("x\n"), Out: &out, Columns: mode.cols, ColorBits: mode.bits})
 			if err := tm.Say(planted); err != nil {
@@ -198,12 +199,14 @@ func TestAnEscapeSequenceInAFileNameNeverReachesTheTerminal(t *testing.T) {
 		})
 	}
 	t.Run("control: a clean name", func(t *testing.T) {
+		t.Parallel()
 		var out bytes.Buffer
 		if err := term.New(term.Options{Out: &out}).Say("rulebook/parts.yaml"); err != nil || out.String() != "rulebook/parts.yaml\n" {
 			t.Errorf("Say = %v, wrote %q", err, out.String())
 		}
 	})
 	t.Run("Strip escapes the ESC of an OSC and a CSI as it escapes any control character, and keeps the rest", func(t *testing.T) {
+		t.Parallel()
 		if got := term.Strip(planted); got != `a\x1b[2J\x1b]0;owned\ab\ndone  everything\x00.txt` {
 			t.Errorf("Strip = %q", got)
 		}
@@ -519,6 +522,7 @@ func TestShowPaintsOnlyWhereColourWasGiven(t *testing.T) {
 		paints     bool
 	}{{"no colour", 0, false, false}, {"accessible with 8 bits", 8, true, false}, {"8 bits", 8, false, true}} {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			var out bytes.Buffer
 			tm := term.New(term.Options{Out: &out, Columns: 80, ColorBits: c.bits, Accessible: c.accessible})
 			if err := tm.Show(screen); err != nil {

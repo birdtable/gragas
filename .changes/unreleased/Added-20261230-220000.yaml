@@ -1,0 +1,3 @@
+kind: Added
+body: "`gragas verify` says of each bound rule whether a project's own tool settings still hold it, by running the rulebook's examples through the project's tools. It runs only when asked, writes nothing in the project, and never counts a rule it did not run as holding."
+time: 2026-12-30T22:00:00Z

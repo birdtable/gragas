@@ -1,6 +1,7 @@
 package project
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -28,12 +29,17 @@ type Loaded struct {
 	// Folder is the folder that holds .gragas/, slash-separated and relative
 	// to Root, "" for the root itself.
 	Folder string
+	// Packages are the pins of the project's packages, in path order.
+	Packages []PackagePin
 	// Records are the files beside the pin, once ReadRecords read them.
 	Records Records
 	// Rulebook is the rulebook's root: a folder opened inside Root, never
 	// above it, or, for a pinned release, the cache's copy of the tag the lock
 	// names, which AtLock opens: "" until then.
 	Rulebook model.Root
+	// Own is the folder of the project's own rules, opened inside Root, ""
+	// where the pin names none. LoadPin opens none.
+	Own model.Root
 	// Sum is the one walk that held a pinned release's copy to its hash, with
 	// the digest of each file it read; the zero value for a folder pin.
 	// Decides: a file of Rulebook is held to its digest here, so the bytes
@@ -115,12 +121,29 @@ func Load(tree port.Tree, names port.FileNames, start, pinFile string) (Loaded, 
 		return Loaded{}, err
 	}
 	l := Loaded{Root: root, Pin: pin, PinPath: pinPath, Folder: folder, read: r}
+	if l, err = OpenOwn(tree, l); err != nil {
+		return Loaded{}, err
+	}
 	if pin.Version != "" {
 		return l, nil
 	}
-	if l.Rulebook, err = openSource(tree, root, pinPath, path.Join(folder, pin.Source)); err != nil {
+	if l.Rulebook, err = openFolder(tree, root, pinPath, "the rulebook's source", path.Join(folder, pin.Source)); err != nil {
 		return Loaded{}, err
 	}
+	return l, nil
+}
+
+// OpenOwn is l with the folder of its own rules open, as Load opens it, for a
+// project LoadPin read.
+func OpenOwn(tree port.Tree, l Loaded) (Loaded, error) {
+	if l.Pin.Own == "" || l.Own != "" {
+		return l, nil
+	}
+	own, err := openFolder(tree, l.Root, l.PinPath, "the folder of your own rules", path.Join(l.Folder, l.Pin.Own))
+	if err != nil {
+		return Loaded{}, err
+	}
+	l.Own = own
 	return l, nil
 }
 
@@ -135,6 +158,13 @@ func LoadPin(tree port.Tree, names port.FileNames, start, pinFile string) (Loade
 		return Loaded{}, err
 	}
 	return Loaded{Root: root, Pin: pin, PinPath: pinPath, Folder: folder}, nil
+}
+
+// packagePinAt says whether the file at p, read with no link followed, has the
+// form of a package's pin.
+func packagePinAt(tree port.Tree, root model.Root, p string) bool {
+	data, err := tree.ReadWithin(root, p, maxPinLine+1, port.AnyName)
+	return err == nil && isPackagePin(p, data)
 }
 
 // AtLock is l read at the release its lock names (S14): until upgrade runs, a
@@ -313,6 +343,8 @@ func place(tree port.Tree, root model.Root, start string) (string, error) {
 // root, nearest first, and answers the pin's path and the folder that holds
 // it. Only a pin that is not there is passed over.
 func findPin(tree port.Tree, root model.Root, here, pinFile string) (pinPath, folder string, err error) {
+	// the nearest package's pin below the root that was passed over
+	below := ""
 	for dir := here; ; dir = up(dir) {
 		p := path.Join(dir, pinFile)
 		e, err := tree.Stat(root, p)
@@ -322,12 +354,17 @@ func findPin(tree port.Tree, root model.Root, here, pinFile string) (pinPath, fo
 			return "", "", &PinError{finding(p, 0, "cannot be read: %v", err)}
 		case e.Dir:
 			return "", "", &PinError{Finding{Path: p, Msg: "is a folder: a pin is a file"}}
+		case dir != "" && packagePinAt(tree, root, p):
+			below = cmp.Or(below, p)
 		default:
 			return p, dir, nil
 		}
 		if dir == "" {
 			break
 		}
+	}
+	if below != "" {
+		return "", "", &NotReady{Why: fmt.Sprintf("%s is a package's pin, with no rulebooks member, and no project's pin is in a folder above it, up to the repository's root %s: a project's pin names its rulebooks", shown(below), root)}
 	}
 	return "", "", &NotReady{Why: fmt.Sprintf("no %s in %s or a folder above it, up to the repository's root %s: run gragas init", pinFile, shown(here), root), Next: InitLine}
 }
@@ -348,12 +385,12 @@ func shown(dir string) string {
 	return dir
 }
 
-// openSource opens the rulebook's folder dir, relative to the root, as a
+// openFolder opens the rulebook's folder dir, relative to the root, as a
 // root of its own. A dir that is not there, or is a file, is not ready. A
 // folder may be spelled as an address with a login in it, so a dir that does
 // not open is named only when it may be shown (model.SecretFault), and what
 // the tree says of it, which names it, is then cut to its cause.
-func openSource(tree port.Tree, root model.Root, pinPath, dir string) (model.Root, error) {
+func openFolder(tree port.Tree, root model.Root, pinPath, what, dir string) (model.Root, error) {
 	book, err := tree.OpenIn(root, dir)
 	if err == nil {
 		return book, nil
@@ -364,14 +401,14 @@ func openSource(tree port.Tree, root model.Root, pinPath, dir string) (model.Roo
 	}
 	switch {
 	case errors.Is(err, port.ErrOutside):
-		return "", fmt.Errorf("%s: the rulebook's source%s leaves the repository, and only a folder in it is read: %w", pinPath, name, err)
+		return "", fmt.Errorf("%s: %s%s leaves the repository, and only a folder in it is read: %w", pinPath, what, name, err)
 	case errors.Is(err, fs.ErrNotExist):
-		return "", &NoSource{NotReady{Why: fmt.Sprintf("%s: the rulebook's source%s is not there", pinPath, name), Err: err}}
+		return "", &NoSource{NotReady{Why: fmt.Sprintf("%s: %s%s is not there", pinPath, what, name), Err: err}}
 	}
 	if e, serr := tree.Stat(root, dir); serr == nil && !e.Dir {
-		return "", &NoSource{NotReady{Why: fmt.Sprintf("%s: the rulebook's source%s is a file, not a folder", pinPath, name), Err: err}}
+		return "", &NoSource{NotReady{Why: fmt.Sprintf("%s: %s%s is a file, not a folder", pinPath, what, name), Err: err}}
 	}
-	return "", fmt.Errorf("%s: open the rulebook's source%s: %w", pinPath, name, err)
+	return "", fmt.Errorf("%s: open %s%s: %w", pinPath, what, name, err)
 }
 
 // CauseOf is what err, a port's answer for a folder, says without the folder's

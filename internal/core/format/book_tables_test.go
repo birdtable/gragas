@@ -343,7 +343,8 @@ func TestTheTablesAreListedInAtMostTheirFileCap(t *testing.T) {
 	}{{"at the cap", MaxTableFiles, true}, {"one over", MaxTableFiles + 1, false}} {
 		files := make(map[string]string, c.count)
 		for i := range c.count {
-			files[fmt.Sprintf("lang/go/rules/%05d.jsonl", i)] = "x"
+			// a line that reads as JSON: the loader reads each for what it replaces
+			files[fmt.Sprintf("lang/go/rules/%05d.jsonl", i)] = "0"
 		}
 		_, w, err := loadTables(t, files, tablesOf(model.Book{}, "", nil))
 		loads := w.StoreLoaded()

@@ -225,8 +225,9 @@ func TestTheProjectDocumentHoldsEmptyListsNeverNil(t *testing.T) {
 func sprint(blocks []model.Block) string { return fmt.Sprint(blocks) }
 
 // TestARuleTheProjectsOwnCheckHoldsIsCountedApart: the listing counts and
-// names the rules held that way, says an entry with no effect, and the
-// document holds every entry. Risk: the project's word read as a tool's.
+// names the rules held that way, says an entry with no effect and one that is
+// not known to count, and the document holds every entry. Risk: the project's
+// word read as a tool's.
 func TestARuleTheProjectsOwnCheckHoldsIsCountedApart(t *testing.T) {
 	t.Parallel()
 	rows := []model.HeldRow{
@@ -237,6 +238,7 @@ func TestARuleTheProjectsOwnCheckHoldsIsCountedApart(t *testing.T) {
 		{Rule: "go.errors.3", Command: "make x", File: "Taskfile.yml", Name: "check", State: model.HeldIsWired},
 		{Rule: "go.errors.3", Command: "make y", File: "Taskfile.yml", Name: "check", State: model.HeldIsMissing},
 		{Rule: "go.errors.4", Command: "make restore", File: "Taskfile.yml", Name: "check", State: model.HeldIsWired, WordAlone: true},
+		{Rule: "go.errors.5", Command: "make z", File: "Taskfile.yml", Name: "check", State: model.HeldIsNotKnown, Why: "no plugin was opened"},
 	}
 	s := inProject(model.ProjectCheck{ProjectChecks: rows})
 	runCheck(t, s)
@@ -244,7 +246,8 @@ func TestARuleTheProjectsOwnCheckHoldsIsCountedApart(t *testing.T) {
 	for _, want := range []string{"Held by the project's own check (2 rules; the wiring was read, not the result)", "go.errors.2: make authz, run by check in Taskfile.yml",
 		"go.errors.4: make restore, run by check in Taskfile.yml; the entry asks for no recorded run, so the project's word alone holds the rule",
 		"go.errors.2: make authz, run by job lint of .github/workflows/ci.yml",
-		"go.errors.1: the entry for check in Taskfile.yml has no effect: a tool holds the rule"} {
+		"go.errors.1: the entry for check in Taskfile.yml has no effect: a tool holds the rule",
+		"Checks not known to count", "go.errors.5: make z, run by check in Taskfile.yml: no plugin was opened"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the listing holds %s; want %q", text, want)
 		}

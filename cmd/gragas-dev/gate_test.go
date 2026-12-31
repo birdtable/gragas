@@ -18,6 +18,7 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/gate"
 	"github.com/birdtable/gragas/internal/repo/gatetest"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // gateFiles are what the gate check reads from the repository, from the
@@ -33,24 +34,22 @@ func copyGate(t *testing.T) string {
 	dir := t.TempDir()
 	for _, f := range gateFiles() {
 		src := filepath.Join("..", "..", f)
-		err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return err
-			}
-			rel, _ := filepath.Rel(filepath.Join("..", ".."), p)
-			data, err := os.ReadFile(p)
-			if err != nil {
-				return fmt.Errorf("read %s: %w", p, err)
-			}
-			if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, rel)), 0o755); err != nil {
-				return fmt.Errorf("make the folder of %s: %w", rel, err)
-			}
-			if err := os.WriteFile(filepath.Join(dir, rel), data, 0o644); err != nil {
-				return fmt.Errorf("write %s: %w", rel, err)
-			}
-			return nil
-		})
+		info, err := os.Stat(src)
 		if err != nil {
+			t.Fatal(err)
+		}
+		if info.IsDir() {
+			repotest.CopyTree(t, filepath.Join("..", ".."), f, dir)
+			continue
+		}
+		data, err := os.ReadFile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, f)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, f), data, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -142,9 +141,9 @@ func TestAMalformedRowInEachRegistryFileFailsTheGate(t *testing.T) {
 		{gate.Exemptions, `"expires": "2027-03-31"`, `"expires": "soon"`, "expires"},
 		{gate.Standins, "example.org  # the second domain, for a library or a mirror", "example.org  # short", "reason"},
 		{gate.ClosureList, "go.yaml.in/yaml/v3", "NOT A MODULE", "value"},
-		{gate.Crash, `"exit": "when the releases cache is written through a journalled path of its own"`, `"exit": "soon"`, "crash/9"},
-		{gate.Crash, `"exit": "when the releases cache is written through a journalled path of its own"`, `"exit": "owner/repo#12"`, "crash/9/exit: 'owner/repo#12' does not match"},
-		{gate.Crash, `"exit": "when the releases cache is written through a journalled path of its own"`, `"exit": "when the journalled path takes it, as #12 says"`, "crash/9/exit: 'when the journalled path takes it, as #12 says' does not match"},
+		{gate.Crash, `"exit": "when the releases cache is written through a journalled path of its own"`, `"exit": "soon"`, "crash/10"},
+		{gate.Crash, `"exit": "when the releases cache is written through a journalled path of its own"`, `"exit": "owner/repo#12"`, "crash/10/exit: 'owner/repo#12' does not match"},
+		{gate.Crash, `"exit": "when the releases cache is written through a journalled path of its own"`, `"exit": "when the journalled path takes it, as #12 says"`, "crash/10/exit: 'when the journalled path takes it, as #12 says' does not match"},
 		{gate.Crash, `"points": 6`, `"points": 6, "outside": "a command run outside the write path"`, "crash/0"},
 		{gate.Subsets, `"decision": "explorer-iframe-build-entry",`, `"decision": "explorer-iframe-build-entry", "no_embeds": true,`, "subsets/1"},
 		{gate.Subsets, `"decision": "embedded-data-folders",`, `"decision": "A999",`, "docs/reasons holds no file named A999.md"},

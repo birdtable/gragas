@@ -1,7 +1,6 @@
 package plugin
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -11,6 +10,7 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // interpreterPkg is the package of wazero's interpreter engine, at the
@@ -156,19 +156,9 @@ func compileAndCallWritingNoFile(t *testing.T) {
 func pathsUnder(t *testing.T, root string) []string {
 	t.Helper()
 	var paths []string
-	err := filepath.WalkDir(root, func(path string, _ fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-		paths = append(paths, rel)
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
+	paths = append(paths, ".")
+	for _, e := range repotest.ListOrNone(t, root, "") {
+		paths = append(paths, filepath.FromSlash(e.Path))
 	}
 	return paths
 }

@@ -17,8 +17,8 @@ func FuzzMaskDocument(f *testing.F) {
 		f.Add([]byte(s))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
-		if json.Valid(data) && !json.Valid(markHidden(data)) {
-			t.Fatalf("%q: marked, it is not JSON: %q", data, markHidden(data))
+		if marked := withMember(data, "names_hidden", []byte("true")); json.Valid(data) && !json.Valid(marked) {
+			t.Fatalf("%q: marked, it is not JSON: %q", data, marked)
 		}
 		none := documentMask{mask: func(s string) string { return s }}
 		got, changed, err := none.hide(data)

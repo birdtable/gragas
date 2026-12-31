@@ -9,9 +9,10 @@ import (
 )
 
 // HeldBlocks counts and lists the rules the project's own check holds, apart
-// from those a tool holds, then names each entry that counts for nothing.
+// from those a tool holds, then names each entry that counts for nothing, and
+// each that is not known to count, with why.
 func HeldBlocks(checks []model.HeldRow) []model.Block {
-	var held, idle []string
+	var held, idle, unknown []string
 	rules := model.HeldByOwnCheck(checks)
 	for _, r := range checks {
 		at := WiredAt(r)
@@ -20,6 +21,8 @@ func HeldBlocks(checks []model.HeldRow) []model.Block {
 			held = append(held, fmt.Sprintf("%s: %s, run by %s", r.Rule, r.Command, at)+ByWord(r))
 		case r.State == model.HeldIsNoEffect:
 			idle = append(idle, fmt.Sprintf("%s: the entry for %s has no effect: a tool holds the rule", r.Rule, at))
+		case r.State == model.HeldIsNotKnown:
+			unknown = append(unknown, fmt.Sprintf("%s: %s, run by %s: %s", r.Rule, r.Command, at, r.Why))
 		}
 	}
 	var out []model.Block
@@ -28,6 +31,9 @@ func HeldBlocks(checks []model.HeldRow) []model.Block {
 	}
 	if len(idle) > 0 {
 		out = append(out, model.Heading{Text: "Checks with no effect"}, model.List{Items: idle})
+	}
+	if len(unknown) > 0 {
+		out = append(out, model.Heading{Text: "Checks not known to count"}, model.List{Items: unknown})
 	}
 	return out
 }

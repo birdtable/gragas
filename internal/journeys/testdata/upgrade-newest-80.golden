@@ -37,8 +37,6 @@ Your comments that switch a rule off, not recorded
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
-    gragas upgrade --content-hash
-t2:006a0c20dc08adc1a92d82f15a7a1ba9815a39f11ee322fc8d5e2d323ec8224e --to 1.0.0
---apply
+    gragas upgrade --content-hash t2:006a0c20dc08adc1a92d82f15a7a1ba9815a39f11ee322fc8d5e2d323ec8224e --to 1.0.0 --apply
 --- stderr
 gragas: fetching release 1.0.0 of <source>; this may take up to 10 minutes

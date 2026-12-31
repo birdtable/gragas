@@ -193,6 +193,8 @@ func readSource(ctx context.Context, of configsOf, src audit.Source) sourceRead 
 	var configs []saidConfig
 	var bindings []audit.Binding
 	for _, g := range groups {
+		// what is left out here is said of the group as not compared (unspoken)
+		g.bindings = of.sc.by.servedOf(g.bindings)
 		if _, ok := of.sc.by.manifests[src.Tool]; ok {
 			got, said := of.sc.by.group(ctx, read, of.l, src, g)
 			out.got, configs, bindings = append(out.got, got), append(configs, said...), append(bindings, g.bindings...)

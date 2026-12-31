@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port/contracttest"
 )
@@ -192,6 +193,42 @@ func TestAFolderTaggedInARepositoryWithNoCommitHasNoParent(t *testing.T) {
 	}
 	if _, _, err := storyTry(t, home, dir, "", "rev-parse", "--verify", "-q", "HEAD"); err == nil {
 		t.Error("HEAD names a commit after the tag; want none, as before")
+	}
+}
+
+// TestAFolderTheTreeLacksAFileOfIsNotTagged: git leaves a path it does not
+// take out of an index with exit 0, so the tree it writes can lack a file of
+// the folder. Here the file is put in the folder after git has read the
+// others, so the tree lacks it on every system. TagFolder is an error that
+// names it, and makes no commit and no tag. Planted failure: treeOf answers the tree without asking holdsAll.
+func TestAFolderTheTreeLacksAFileOfIsNotTagged(t *testing.T) {
+	t.Parallel()
+	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+	dir := string(w.root)
+	head := story(t, w.home, dir, "rev-parse", "HEAD")
+	folder := folderOf(t, releaseFiles())
+	var verbs []string
+	g := git.AfterEachRun(t, w.adapter(t), func(verb string) {
+		verbs = append(verbs, verb)
+		if verb == "tree-blobs" {
+			writeFile(t, filepath.Join(folder, "rules", "std", "left-out.yaml"), "id: std.left-out\n")
+		}
+	})
+	made, err := g.TagFolder(t.Context(), w.root, folder, "v1.0.0", "release")
+	if err == nil || !strings.Contains(err.Error(), "lacks 1 of its files") || !strings.Contains(err.Error(), `"rules/std/left-out.yaml"`) {
+		t.Errorf("TagFolder = %+v, %v; want an error that names rules/std/left-out.yaml", made, err)
+	}
+	if !slices.Contains(verbs, "tree-blobs") {
+		t.Fatalf("git ran %q; want tree-blobs among them, or no file was left out", verbs)
+	}
+	if got := story(t, w.home, dir, "tag", "-l"); got != "" {
+		t.Errorf("the tags are %q, want none", got)
+	}
+	if got := story(t, w.home, dir, "rev-parse", "HEAD"); got != head {
+		t.Errorf("HEAD moved from %s to %s", head, got)
+	}
+	if got := story(t, w.home, dir, "cat-file", "--batch-all-objects", "--batch-check=%(objecttype)"); strings.Count(got, "commit") != 1 {
+		t.Errorf("the objects are %q; want the first commit alone", got)
 	}
 }
 

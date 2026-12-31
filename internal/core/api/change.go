@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/birdtable/gragas/internal/apply"
@@ -71,8 +72,14 @@ type Change struct {
 	unanswered func() (why string, way wayOn)
 	// applying is whether the plan is made to be applied, not to be shown.
 	applying bool
+	// agreed is the plan a person said yes to, "" where nobody was asked
+	agreed model.Digest
 	// weaker is what the plan made last names as weaker than a rule.
 	weaker []string
+	// drafts is the drafts of own rules that plan holds.
+	drafts []string
+	// dropped is the lines of a replaced pin that plan names.
+	dropped []string
 	// question, when set, is the weaker lines to ask about and the answers.
 	question *keeping
 	// rooted, when set, is the files at the root to ask about and the answers.
@@ -170,16 +177,75 @@ func NewChange(p port.Ports, root model.Root, s Spec) *Change {
 	if made := s.Plan; made != nil {
 		c.spec.Plan = func(ctx context.Context) (model.Plan, error) {
 			pl, err := made(ctx)
-			c.weaker = weakerNamed(pl.Sections)
+			c.weaker, c.drafts, c.dropped = weakerNamed(pl.Sections), draftsNamed(pl.Sections), droppedNamed(pl.Sections)
+			if err == nil && c.applying && c.agreed == "" {
+				err = unaskedChange(pl)
+			}
 			return pl, err
 		}
 	}
 	return c
 }
 
+// lateScope adds to the files c may write those more names, asked each time a
+// plan is made. A list that the project's lock holds is read this way: when c is
+// made the lock may still be what a killed run left, which the run rolls back
+// before it plans.
+func (c *Change) lateScope(more func() []string) {
+	c.spec.ScopeFrom = func() []string { return slices.Concat(c.spec.Scope, more()) }
+}
+
+// nothingToChange ends a change of root that has no plan: with why, the error
+// that says so, or, while a run of root is open, as a reading command ends
+// there. What was read may be what a killed run left, and only a change that is
+// applied rolls that run back, so the way on is the line that recovers and not
+// the command again.
+func nothingToChange(ctx context.Context, p port.Ports, root model.Root, ask model.ChangeAsk, why error) (*Change, *model.Refusal, error) {
+	out, ok := readyToChange(ctx, p, root, ask)
+	if ok {
+		return nil, nil, why
+	}
+	return nil, out.Refusal, out.Cause
+}
+
+// readyToChange is whether root is free of an open run for ask's change, and
+// how the change ends where it is not.
+func readyToChange(ctx context.Context, p port.Ports, root model.Root, ask model.ChangeAsk) (Outcome, bool) {
+	return apply.Ready(ctx, p, root, apply.Check{Run: ask.Run, Command: ask.Command, Recover: RecoverLine, Said: saidCommand})
+}
+
+// openAtPin is how nothingToChange ends over an open run of the project whose pin
+// is found from start, nil with none: for a command that is refused before it
+// knows the project's root. With no pin that can be read it is nil, and what
+// refused the command stands.
+func openAtPin(ctx context.Context, p port.Ports, ask model.ChangeAsk, namesFile, start, pinFile string) (*model.Refusal, error) {
+	if l, unread := loadPin(p, namesFile, start, pinFile); unread == nil {
+		_, open, err := nothingToChange(ctx, p, l.Root, ask, nil)
+		return open, err
+	}
+	return nil, nil
+}
+
+// runOpen says whether a run of root is open, so that what was read before the
+// roll-back may be what a killed run left. The change is then made all the same:
+// its preview ends not ready, and applied it rolls that run back and reads again.
+func runOpen(ctx context.Context, p port.Ports, root model.Root, ask model.ChangeAsk) bool {
+	// a journal that can't be read is said by the change
+	out, ready := readyToChange(ctx, p, root, ask)
+	return !ready && out.Refusal != nil
+}
+
 // Weaker is the lines of the project's own that the plan made last names as
 // weaker than a rule, as a screen says them.
 func (c *Change) Weaker() []string { return c.weaker }
+
+// Drafts is the drafts of own rules that the plan made last holds, as a screen
+// says them.
+func (c *Change) Drafts() []string { return c.drafts }
+
+// Dropped is the lines of a replaced pin that the plan made last says go, as a
+// screen says them.
+func (c *Change) Dropped() []string { return c.dropped }
 
 // recorded is who a plan records as making it: the command's own name, which
 // the command hands in. It is never read from git: a rulebook is shared and
@@ -205,7 +271,7 @@ func (c *Change) Preview(ctx context.Context) (Outcome, bool) {
 // its journal under a run id of its own, since a run id names one run: the
 // first under the spec's, each later one under the spec's with its try.
 func (c *Change) Apply(ctx context.Context, agreed model.Digest) Outcome {
-	c.applying = true
+	c.applying, c.agreed = true, agreed
 	defer func() { c.applying = false }()
 	s := c.spec
 	if c.tries++; c.tries > 1 {
@@ -215,50 +281,4 @@ func (c *Change) Apply(ctx context.Context, agreed model.Digest) Outcome {
 	c.ran = s.Run
 	s.TakeRoot = waitForRoot(c.lockWait, c.waiting)
 	return apply.Run(ctx, c.p, c.root, s)
-}
-
-// LockWait is how long an apply waits for another run that holds the root
-// lock before it ends busy: a command typed while another ends
-// within the time it takes is not refused.
-const LockWait = 2 * time.Second
-
-// OnWaiting sets what an apply calls once when it has waited a while for the
-// root lock, a line for the person; none by default.
-func (c *Change) OnWaiting(f func()) { c.waiting = f }
-
-// WaitFor sets how long an apply waits for the root lock; LockWait by default,
-// and zero takes it at once.
-func (c *Change) WaitFor(d time.Duration) { c.lockWait = d }
-
-// waitForRoot is the take of the root lock that waits up to wait for another
-// run to put it back: a quarter of wait, then waiting() once, then the rest,
-// then one Take more, so a lock still held answers what Take answers and the
-// busy that follows says the same words as a run that never waited. A wait
-// of zero is Take.
-//
-// A part whose own time ran out is a part that found the lock held, whatever
-// the lock answers: a Wait that begins after its deadline, as a loaded machine
-// may have it, answers the context's error alone, and
-// that is no failure of this run. Only the caller's ctx ending ends the take.
-func waitForRoot(wait time.Duration, waiting func()) func(context.Context, port.Lock, model.Root) (model.Hold, error) {
-	return func(ctx context.Context, l port.Lock, root model.Root) (model.Hold, error) {
-		hold, err := l.Take(ctx, root, model.RootLock)
-		if !errors.Is(err, port.ErrHeld) || wait <= 0 {
-			return hold, err
-		}
-		notice := wait / 4
-		for i, limit := range []time.Duration{notice, wait - notice} {
-			if i == 1 && waiting != nil {
-				waiting()
-			}
-			wctx, cancel := context.WithTimeout(ctx, limit)
-			hold, err = l.Wait(wctx, root, model.RootLock)
-			held := errors.Is(err, port.ErrHeld) || wctx.Err() != nil
-			cancel()
-			if err == nil || ctx.Err() != nil || !held {
-				return hold, err
-			}
-		}
-		return l.Take(ctx, root, model.RootLock)
-	}
 }

@@ -1,0 +1,185 @@
+$ gragas init --kind project --rulebook example --from ssh://git@127.0.0.1:2222/book.git --version 1.0.0 --tags part:go
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+what changes
+  the project follows example 1.0.0, fetched from
+  ssh://git@127.0.0.1:2222/book.git and held to
+  t2:48da9abc298d04481e174dbc419228f871e844b1afa33d5134eb68d129220f64, which its
+  tag states
+  its parts are go
+  the lock names no gragas release: name the checksums.txt of gragas 1.2.3 with
+  --gragas-checksums to write it
+
+wiring
+  --tools names no tool, so the rules of the parts and kinds choose them: task
+  the release ships no adapter for task, so no import and no install line is
+  printed for them
+
+the rules that apply
+  1 rule applies to the parts followed
+  1 is bound to a tool, which enforces it when the project runs it
+  0 are held only by review text
+  the release is placed in the releases cache, outside this folder, then
+  verified before any use; a mismatch is discarded
+  part:go brings: go.errors.1
+
+what is written where
+  make .gragas/.gitignore
+  make .gragas/.gitattributes
+  make .gragas/pin.json
+  make .gragas/state.json
+  make .gragas/lock.json
+  append to .gragas/history.jsonl
+
+Add these to the project, which init prints and does not write:
+  (from the manifests of example 1.0.0; no plugin was run)
+  hook pre-commit  #!/bin/sh
+    goes in the first line of .git/hooks/pre-commit, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; git skips a hook that may not be executed
+  hook pre-commit  set -e
+    goes in a line of .git/hooks/pre-commit before every command, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; so that a failing command fails the hook
+  hook pre-commit  git -c core.quotePath=false diff --cached --name-only --relative --diff-filter=ACMR | gragas query rules-for-files --files-from - --hook
+    goes in a line of .git/hooks/pre-commit, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; above check's line so that check's result is the hook's, if you want the rules of the staged files printed: it ends 0, and check does not ask for it. git's own hook is not in the repository, so check cannot see it
+  hook pre-commit  gragas check
+    goes in a line of .git/hooks/pre-commit, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; git's own hook is not in the repository, so check cannot see it. check reads a hook in the repository alone, so one in .git/hooks does not count. To have both there, save the pre-commit and the pre-push file in .githooks at the repository's root in place of .git/hooks, make them executable, and run once in each clone: git config core.hooksPath .githooks. Git runs a hook in .githooks only once that is set, and from then on runs none that lies in .git/hooks. It then runs whatever hooks the checked-out branch holds, another person's branch too
+  hook pre-push    #!/bin/sh
+    goes in the first line of .git/hooks/pre-push, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; git skips a hook that may not be executed
+  hook pre-push    set -e
+    goes in a line of .git/hooks/pre-push before every command, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; so that a failing command fails the hook
+  hook pre-push    gragas check
+    goes in a line of .git/hooks/pre-push, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; git's own hook is not in the repository, so check cannot see it
+  ci               gragas check --ci
+    goes in an entry of the list at /jobs/gragas/steps in .github/workflows/gragas.yml, which is not there yet; on GitHub Actions, give that step the env GRAGAS_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }} and the checkout fetch-depth: 0, or check finds no merge base; after the install
+  pointer          This project's rules come from gragas: `gragas query` answers a question over them, `gragas schema` says what a query can ask, `gragas status` says where the project stands, and `gragas explain <id>` explains one rule.
+    goes in a line of AGENTS.md, which is not there yet; the line that points the agent at the rules
+Or save .git/hooks/pre-commit whole, and make it executable:
+  | #!/bin/sh
+  | set -e
+  | gragas check
+Or save .git/hooks/pre-push whole, and make it executable:
+  | #!/bin/sh
+  | set -e
+  | gragas check
+Or save .github/workflows/gragas.yml whole:
+  | name: gragas
+  | on: [push, pull_request]
+  | permissions:
+  |   contents: read
+  | jobs:
+  |   gragas:
+  |     # Linux and macOS runners. The job holds no secret.
+  |     runs-on: ubuntu-latest
+  |     permissions:
+  |       contents: read
+  |     env:
+  |       GRAGAS_GIT: /usr/bin/git
+  |     steps:
+  |       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  |         with:
+  |           persist-credentials: false
+  |           fetch-depth: 0
+  |       - name: install the gragas the lock names, held to the lock's sum
+  |         run: |
+  |           set -eu
+  |           stop() { echo "::error::$1"; exit 1; }
+  |           lock=.gragas/lock.json
+  |           command -v jq > /dev/null || stop "this runner has no jq to read $lock with"
+  |           case "$(uname -s)_$(uname -m)" in
+  |             Linux_x86_64) system=linux_amd64 ;;
+  |             Linux_aarch64) system=linux_arm64 ;;
+  |             Darwin_arm64) system=darwin_arm64 ;;
+  |             *) stop "gragas has no release for this kind of runner that these lines install" ;;
+  |           esac
+  |           version=$(jq -er '.gragas.version | select(test("\\A[0-9]+\\.[0-9]+\\.[0-9]+\\z"))' "$lock") ||
+  |             stop "$lock names no gragas release: gragas upgrade writes its row, from the release's checksums.txt named with --gragas-checksums"
+  |           want=$(jq -er --arg s "$system" '.gragas.sums[$s] | select(test("\\A[0-9a-f]{64}\\z"))' "$lock") ||
+  |             stop "$lock holds no sum of gragas for $system"
+  |           archive="$RUNNER_TEMP/gragas.tar.gz"
+  |           curl -fsSL -o "$archive" "https://github.com/birdtable/gragas/releases/download/v$version/gragas_${version}_$system.tar.gz" ||
+  |             stop "gragas $version could not be downloaded"
+  |           if command -v sha256sum > /dev/null; then got=$(sha256sum < "$archive"); else got=$(shasum -a 256 < "$archive"); fi
+  |           [ "${got%% *}" = "$want" ] || stop "the archive of gragas $version has another sum than $lock holds, so nothing was unpacked"
+  |           mkdir "$RUNNER_TEMP/gragas-release"
+  |           install -d -m 755 "$RUNNER_TEMP/gragas-bin"
+  |           tar -xzf - -C "$RUNNER_TEMP/gragas-release" < "$archive"
+  |           install -m 755 "$RUNNER_TEMP/gragas-release/gragas_${version}_$system/gragas" "$RUNNER_TEMP/gragas-bin/gragas"
+  |           echo "$RUNNER_TEMP/gragas-bin" >> "$GITHUB_PATH"
+  |       - name: a state folder made for this run
+  |         run: |
+  |           mkdir "$RUNNER_TEMP/gragas-state"
+  |           echo "XDG_STATE_HOME=$RUNNER_TEMP/gragas-state" >> "$GITHUB_ENV"
+  |       - name: fetch the rulebook's release
+  |         run: gragas fetch --apply
+  |       # gragas check asks for a step for each linter and names it.
+  |       - name: check
+  |         run: gragas check --ci
+  |         env:
+  |           GRAGAS_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}
+Save .github/workflows/gragas-upgrade.yml whole too:
+  | name: gragas-upgrade
+  | # Once a week: is a newer release of the rulebook out than the one the lock
+  | # holds? A red run is the notice. The job writes nothing to the project and
+  | # approves no plugin.
+  | on:
+  |   schedule:
+  |     - cron: '23 5 * * 1'
+  | permissions:
+  |   contents: read
+  | jobs:
+  |   gragas:
+  |     # Linux and macOS runners. The job holds no secret.
+  |     runs-on: ubuntu-latest
+  |     permissions:
+  |       contents: read
+  |     env:
+  |       GRAGAS_GIT: /usr/bin/git
+  |     steps:
+  |       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+  |         with:
+  |           persist-credentials: false
+  |           fetch-depth: 0
+  |       - name: install the gragas the lock names, held to the lock's sum
+  |         run: |
+  |           set -eu
+  |           stop() { echo "::error::$1"; exit 1; }
+  |           lock=.gragas/lock.json
+  |           command -v jq > /dev/null || stop "this runner has no jq to read $lock with"
+  |           case "$(uname -s)_$(uname -m)" in
+  |             Linux_x86_64) system=linux_amd64 ;;
+  |             Linux_aarch64) system=linux_arm64 ;;
+  |             Darwin_arm64) system=darwin_arm64 ;;
+  |             *) stop "gragas has no release for this kind of runner that these lines install" ;;
+  |           esac
+  |           version=$(jq -er '.gragas.version | select(test("\\A[0-9]+\\.[0-9]+\\.[0-9]+\\z"))' "$lock") ||
+  |             stop "$lock names no gragas release: gragas upgrade writes its row, from the release's checksums.txt named with --gragas-checksums"
+  |           want=$(jq -er --arg s "$system" '.gragas.sums[$s] | select(test("\\A[0-9a-f]{64}\\z"))' "$lock") ||
+  |             stop "$lock holds no sum of gragas for $system"
+  |           archive="$RUNNER_TEMP/gragas.tar.gz"
+  |           curl -fsSL -o "$archive" "https://github.com/birdtable/gragas/releases/download/v$version/gragas_${version}_$system.tar.gz" ||
+  |             stop "gragas $version could not be downloaded"
+  |           if command -v sha256sum > /dev/null; then got=$(sha256sum < "$archive"); else got=$(shasum -a 256 < "$archive"); fi
+  |           [ "${got%% *}" = "$want" ] || stop "the archive of gragas $version has another sum than $lock holds, so nothing was unpacked"
+  |           mkdir "$RUNNER_TEMP/gragas-release"
+  |           install -d -m 755 "$RUNNER_TEMP/gragas-bin"
+  |           tar -xzf - -C "$RUNNER_TEMP/gragas-release" < "$archive"
+  |           install -m 755 "$RUNNER_TEMP/gragas-release/gragas_${version}_$system/gragas" "$RUNNER_TEMP/gragas-bin/gragas"
+  |           echo "$RUNNER_TEMP/gragas-bin" >> "$GITHUB_PATH"
+  |       - name: a state folder made for this run
+  |         run: |
+  |           mkdir "$RUNNER_TEMP/gragas-state"
+  |           echo "XDG_STATE_HOME=$RUNNER_TEMP/gragas-state" >> "$GITHUB_ENV"
+  |       # Where the rulebook's source needs a login, give this step alone, in its
+  |       # env, a credential that reads that one repository. It is then the one
+  |       # secret the job holds.
+  |       - name: red where a newer release is out, or where the source could not be read
+  |         run: gragas upgrade
+So that findings recorded with gragas baseline never grow, run this in your pipeline after the linter writes its report:
+  gragas baseline <report> --check
+Once these are in, check names any step still to add.
+This was a dry run and nothing was changed. Add --apply to make these changes.
+
+  declined   nothing was changed
+    gragas init --kind project --content-hash t2:48da9abc298d04481e174dbc419228f871e844b1afa33d5134eb68d129220f64 --from ssh://git@127.0.0.1:2222/book.git --rulebook example --tags part:go --version 1.0.0 --apply
+--- stderr
+gragas: fetching release 1.0.0 of ssh://git@127.0.0.1:2222/book.git; this may take up to 10 minutes

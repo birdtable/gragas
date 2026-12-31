@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync"
@@ -68,6 +69,9 @@ type fakeChain struct {
 	ran      []string
 	tests    []startTest
 	tree     string
+	// what the SBOM tool was asked, and how it answers
+	sboms                []sbomTool
+	sbomFails, sbomEmpty bool
 }
 
 // Tree lists the tree of the fake: the three sources .goreleaser.yaml names,
@@ -94,6 +98,55 @@ func (*fakeChain) Git(context.Context, string, ...string) (string, int, error) {
 // Release is no goreleaser: build's tests run their own (build_test.go).
 func (*fakeChain) Release(context.Context, goreleaserRun) error {
 	return errors.New("the fake toolchain runs no goreleaser")
+}
+
+// BuildInfo reads a planted binary, "binary for <os>/<arch>": one dependency,
+// and the settings a Go build of that system holds.
+func (*fakeChain) BuildInfo(data []byte) (*debug.BuildInfo, error) {
+	of, ok := strings.CutPrefix(string(data), "binary for ")
+	goos, arch, cut := strings.Cut(of, "/")
+	if !ok || !cut {
+		return nil, errors.New("not a Go binary")
+	}
+	return &debug.BuildInfo{
+		GoVersion: fakeGo,
+		Main:      debug.Module{Path: fakeMain},
+		Deps:      []*debug.Module{{Path: "example.com/dep", Version: "v1.0.0"}},
+		Settings:  []debug.BuildSetting{{Key: "GOARCH", Value: arch}, {Key: "GOOS", Value: goos}},
+	}, nil
+}
+
+// SBOM is cyclonedx-gomod's run: it writes what the tool writes of the planted
+// binary, told r.target, to the file -output names.
+func (f *fakeChain) SBOM(_ context.Context, r sbomTool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sboms = append(f.sboms, r)
+	if f.sbomFails {
+		return errors.New("cyclonedx-gomod: exit status 1")
+	}
+	out := r.args[slices.Index(r.args, "-output")+1]
+	tag := r.args[slices.Index(r.args, "-version")+1]
+	components := fmt.Sprintf(`{"type":"library","name":"example.com/dep","version":"v1.0.0","purl":"pkg:golang/example.com/dep@v1.0.0?goarch=%s&goos=%s&type=module"}`, r.target.Arch, r.target.OS)
+	if f.sbomEmpty {
+		components = ""
+	}
+	return os.WriteFile(out, []byte(fmt.Sprintf(`{"bomFormat":"CycloneDX","specVersion":"1.6","metadata":{"component":{"type":"application","name":%q,"version":%q},"properties":[{"name":"cdx:gomod:build:env:GOARCH","value":%q},{"name":"cdx:gomod:build:env:GOOS","value":%q},{"name":"cdx:gomod:build:env:GOVERSION","value":%q}]},"components":[%s]}`,
+		fakeMain, tag, r.target.Arch, r.target.OS, fakeGo, components)), 0o600)
+}
+
+const (
+	fakeGo   = "go1.26.0"
+	fakeMain = "github.com/birdtable/gragas"
+)
+
+// plantExplorer writes the explorer's declared packages and the closure list
+// into repo, as the fake's binaries agree with them.
+func plantExplorer(t *testing.T, repo string) {
+	t.Helper()
+	write(t, filepath.Join(repo, filepath.FromSlash(noticesFile)), "# Notices\n\n## @scope/ui@1.2.0\n\nLicence: MIT\n\n```\ntext\n```\n\n## left@2.0.0\n\nLicence: ISC\n\n```\ntext\n```\n")
+	write(t, filepath.Join(repo, filepath.FromSlash(fontsFile)), `{"copies":[{"package":"@ibm/plex-sans","version":"1.1.0","license":"OFL-1.1"}]}`)
+	write(t, filepath.Join(repo, filepath.FromSlash(closureFile)), "# the list\nexample.com/dep\n")
 }
 
 // Getenv is an empty environment.
@@ -219,6 +272,7 @@ func newFixture(t *testing.T) *fixture {
 	for _, f := range carried() {
 		write(t, filepath.Join(fx.repo, filepath.FromSlash(f)), carriedText(f))
 	}
+	plantExplorer(t, repo)
 	var built []artifact
 	for _, s := range testSystems() {
 		fx.archives[archiveName(testTag, s)] = tarGz(t, goodFiles(s))
@@ -227,6 +281,10 @@ func newFixture(t *testing.T) *fixture {
 			artifact{Name: archiveName(testTag, s), Path: "dist/" + archiveName(testTag, s), GOOS: s.OS, GOARCH: s.Arch, Type: "Archive"})
 	}
 	fx.writeArtifacts(built)
+	fx.writeAll(t)
+	for name := range fx.archives {
+		fx.writeSBOM(name)
+	}
 	fx.writeAll(t)
 	return fx
 }
@@ -250,7 +308,18 @@ func (fx *fixture) writeArtifacts(as []artifact) {
 	write(fx.t, filepath.Join(fx.dist, artifactsName), "["+strings.Join(rows, ",")+"]")
 }
 
-// writeAll writes every archive and a checksum file that lists each one.
+// writeSBOM writes the SBOM of the archive name, by the sbom step itself.
+func (fx *fixture) writeSBOM(name string) {
+	fx.t.Helper()
+	var out, errs bytes.Buffer
+	archive := filepath.Join(fx.dist, name)
+	if code := run(fx.t.Context(), []string{"sbom", "-C", fx.repo, "-tool", filepath.Join(fx.repo, "tool"), "-archive", archive, "-out", archive + sbomSuffix, "-version", testTag}, &out, &errs, goodChain()); code != exit.Done {
+		fx.t.Fatalf("sbom %s = %d, %s", name, code, errs.String())
+	}
+}
+
+// writeAll writes every archive and a checksum file that lists each one and
+// each SBOM beside one.
 func (fx *fixture) writeAll(t *testing.T) {
 	t.Helper()
 	var sums strings.Builder
@@ -263,6 +332,9 @@ func (fx *fixture) writeAll(t *testing.T) {
 	}) {
 		write(t, filepath.Join(fx.dist, name), string(fx.archives[name]))
 		sums.WriteString(sum(fx.archives[name]) + "  " + name + "\n")
+		if sbom, err := os.ReadFile(filepath.Join(fx.dist, name+sbomSuffix)); err == nil {
+			sums.WriteString(sum(sbom) + "  " + name + sbomSuffix + "\n")
+		}
 	}
 	write(t, filepath.Join(fx.dist, sumsName), sums.String())
 }
@@ -303,7 +375,7 @@ func TestTheUnpackStepPassesAGoodReleaseAndRunsOnlyTheHostsBinary(t *testing.T) 
 	if code != exit.Done {
 		t.Fatalf("verify = %d, want %d\n%s", code, exit.Done, errs)
 	}
-	if want := "verify: 3 archives unpacked, each with its licence and notices, and each binary is the one built; the linux/amd64 binary printed v1.2.3, started and wrote the fixture, behind the fake's block\n"; out != want {
+	if want := "verify: 3 archives unpacked, each with its licence, notices and SBOM, and each binary is the one built; the linux/amd64 binary printed v1.2.3, started and wrote the fixture, behind the fake's block\n"; out != want {
 		t.Errorf("verify said %q, want %q", out, want)
 	}
 	if !slices.Equal(tc.ran, []string{builtName, builtName, builtName, builtName}) || !slices.Equal(tc.tests, []startTest{startVersion, startExplorer, startHelp, startFixture}) {
@@ -520,13 +592,16 @@ func TestUsageAndExitCodes(t *testing.T) {
 	}
 }
 
-// release is the source test: no SBOM, provenance or signing code is left under
+// release is the source test: no provenance or signing code is left under
 // cmd/gragas-release; they are held for a later release.
-var releaseExtras = regexp.MustCompile(`(?i)sbom|provenance|signer|signature|cyclonedx|spdx|in-toto|slsa|\bsign\(`)
+var releaseExtras = regexp.MustCompile(`(?i)provenance|signer|signature|in-toto|slsa|\bsign\(`)
 
 func extrasIn(src map[string]string) []string {
 	var out []string
 	for name, text := range src {
+		// the vendored fonts' own record of where each was copied from, which
+		// the SBOM reads its packages from, is no release provenance
+		text = strings.ReplaceAll(text, "fonts/PROVENANCE.json", "")
 		for _, m := range releaseExtras.FindAllString(text, -1) {
 			out = append(out, name+": "+m)
 		}
@@ -535,7 +610,7 @@ func extrasIn(src map[string]string) []string {
 	return out
 }
 
-func TestNoSBOMProvenanceOrSigningCodeIsLeft(t *testing.T) {
+func TestNoProvenanceOrSigningCodeIsLeft(t *testing.T) {
 	t.Parallel()
 	names, err := filepath.Glob("*.go")
 	if err != nil {
@@ -556,10 +631,10 @@ func TestNoSBOMProvenanceOrSigningCodeIsLeft(t *testing.T) {
 		t.Fatalf("read %d source files, want the command's", len(src))
 	}
 	if got := extrasIn(src); len(got) > 0 {
-		t.Errorf("cmd/gragas-release holds release extras it no longer makes: %q", got)
+		t.Errorf("cmd/gragas-release holds release extras it does not make: %q", got)
 	}
 	planted := extrasIn(map[string]string{
-		"a.go": "func sbom() {}", "b.go": "// the provenance", "c.go": "s port.Signer", "d.go": "x := sign(sums)",
+		"a.go": "// an in-toto statement", "b.go": "// the provenance", "c.go": "s port.Signer", "d.go": "x := sign(sums)",
 	})
 	if len(planted) != 4 {
 		t.Errorf("the plants found %q, want all four", planted)

@@ -1,0 +1,6 @@
+bom-1.6.schema.json is the CycloneDX 1.6 JSON schema, unchanged, from
+https://github.com/CycloneDX/specification, folder schema, at tag 1.6.1.
+Licence: Apache-2.0, Copyright OWASP Foundation.
+
+internal/sbom_tool_test.go holds a release's SBOM to it. The two schemas it
+names (spdx, jsf) are not copied: the test stands in for each.

@@ -147,6 +147,12 @@ func pinAstGrepRelease(t *testing.T, w projWorld, l *project.Loaded, a *coreapi.
 	if body == "shared" {
 		preset = releaseRules
 	}
+	pinAstGrepBook(t, w, l, a, doc, preset)
+}
+
+// pinAstGrepBook pins l to a release of doc that holds preset as ast-grep's.
+func pinAstGrepBook(t *testing.T, w projWorld, l *project.Loaded, a *coreapi.ProjectAsk, doc model.Book, preset string) {
+	t.Helper()
 	tag := map[string]string{format.RulebookFile: releaseJSON(bookText(t, doc)), "presets/ast-grep/rules.yml": preset}
 	hash := porttest.TreeSum(tag)
 	readStandIns(w.World)
@@ -184,6 +190,14 @@ func astGrepCheckReading(t *testing.T, entries func(plugin.EntriesRequest) (plug
 
 // astGrepCheckWith is astGrepCheckOf with the stand-in plugin made up by set.
 func astGrepCheckWith(t *testing.T, set func(*porttest.StandinPlugin), rules []model.Rule,
+	files map[string]string, links ...[2]string) model.ProjectCheck {
+	t.Helper()
+	return astGrepCheckPinned(t, set, nil, rules, files, links...)
+}
+
+// astGrepCheckPinned is astGrepCheckWith with the release pinned by pin, nil for
+// the one the rules ask for.
+func astGrepCheckPinned(t *testing.T, set func(*porttest.StandinPlugin), pin func(projWorld, *project.Loaded, *coreapi.ProjectAsk), rules []model.Rule,
 	files map[string]string, links ...[2]string) model.ProjectCheck {
 	t.Helper()
 	const tool = "ast-grep"
@@ -226,7 +240,12 @@ func astGrepCheckWith(t *testing.T, set func(*porttest.StandinPlugin), rules []m
 	if slices.ContainsFunc(rules, func(r model.Rule) bool { return r.ID == "go.errors.3" }) {
 		body = "shared"
 	}
-	pinAstGrepRelease(t, w, &l, &a, body, slices.ContainsFunc(rules, func(r model.Rule) bool { return r.ID == "go.errors.2" }))
+	if pin == nil {
+		pin = func(w projWorld, l *project.Loaded, a *coreapi.ProjectAsk) {
+			pinAstGrepRelease(t, w, l, a, body, slices.ContainsFunc(rules, func(r model.Rule) bool { return r.ID == "go.errors.2" }))
+		}
+	}
+	pin(w, &l, &a)
 	got, err := checkIn(t, w, l, a)
 	if err != nil {
 		t.Fatal(err)

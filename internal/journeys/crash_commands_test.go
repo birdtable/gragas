@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -22,6 +23,7 @@ import (
 
 	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // The crash injection of every writing command (store.recovery.2).
@@ -112,15 +114,12 @@ func (r *commandRoot) seedSwitch(t *testing.T, w workload) {
 	if w.Seed != "switchable" {
 		return
 	}
-	for _, line := range [][]string{
-		{"fetch", "--apply"},
-		{"baseline", "legacy-errors", "--rule", "std.errors.4", "--tool", "golangci-lint", "--count", "12",
-			"--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--ticket", "acme/api#12", "--apply"},
-	} {
-		if res := r.runTo(t, nil, line...); res.code != 0 {
-			t.Fatalf("%v: exit %d\n%s%s", line, res.code, res.stdout, res.stderr)
-		}
+	if res := r.runTo(t, nil, "fetch", "--apply"); res.code != 0 {
+		t.Fatalf("fetch --apply: exit %d\n%s%s", res.code, res.stdout, res.stderr)
 	}
+	// the record is written as gragas baseline writes it: making it from a
+	// report would take a plugin that reads one
+	put(t, r.dir, map[string]string{".gragas/baseline.jsonl": legacyRecord})
 }
 
 // seeded is a root of w's seed with an environment of its own: the account's
@@ -131,10 +130,8 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	switch w.Seed {
 	case "empty":
 		dir = newFolder(t)
-	case "tables":
+	case "tables", "tables-by-hand", "exported", "explored":
 		// init makes the tables, in the crash child below
-		dir = newFolder(t)
-	case "tables-by-hand", "exported", "explored":
 		dir = newFolder(t)
 	case "fixture":
 		// a folder with an older file of the fixture: the write replaces it
@@ -156,21 +153,37 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		// the same project with a book that declares one tag the pin does
 		// not hold, which tags add puts in it
 		dir = projectRepoOf(t, serviceBook(), bookPin, "gate")
-	case "behind":
-		dir = behindRepo(t)
+	case "behind", "placed":
+		dir = behindRepo(t, nextRelease(t, parentFiles(t)))
 	case "switchable":
 		dir = switchableRepo(t)
+	case "archivable":
+		dir = archivableRepo(t)
+	case "waiting":
+		// the next release also turns std.errors.1 louder. Both releases ship
+		// the plugin of its tool: a rule waits for a tool the release places
+		// a file for, and for no other. The rules of fixture-parent are of the
+		// part std, so the pin names it beside go
+		old := shipping(t, parentFiles(t))
+		next := nextRelease(t, old)
+		moveRule(t, next, "std.errors.1", `"severity":"warning"`, `"severity":"error"`)
+		dir = behindRepoOf(t, old, next)
+		upgradePin(t, dir, "https://rules.example.test/parent.git", "0.9.0", "std")
+		skipping(t, dir, "std.errors.3")
 	default:
 		t.Fatalf("%s: the seed %q is none the journey knows", w.Command, w.Seed)
 	}
 	env := ruleEnv(t)
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
 	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env, noRecord: w.Seed == "fixture"}
-	if w.Seed == "behind" || w.Seed == "switchable" {
+	if slices.Contains([]string{"behind", "waiting", "switchable", "archivable", "placed"}, w.Seed) {
 		root.releases = "../releases"
 	}
 	root.seedSwitch(t, w)
+	root.seedArchive(t, w)
+	root.seedWaiting(t, w)
 	root.seedPlugin(t, w)
+	root.seedPlaced(t, w)
 	if w.Seed == "tables" {
 		if r := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--part", "go", "--apply")...); r.code != 0 {
 			t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
@@ -231,20 +244,71 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	return root
 }
 
+// seedPlaced gives the placed seed what it holds beyond a project behind its
+// release. Any other seed is left as it is.
+func (r *commandRoot) seedPlaced(t *testing.T, w workload) {
+	t.Helper()
+	if w.Seed != "placed" {
+		return
+	}
+	// a project after an upgrade, with no baseline, no holds file and no
+	// harness file, then two placed files its lock holds, one with gragas's
+	// line at its top
+	if res := r.runTo(t, nil, "upgrade", "--apply"); res.code != 0 {
+		t.Fatalf("upgrade --apply: exit %d\n%s%s", res.code, res.stdout, res.stderr)
+	}
+	placeFiles(t, r.dir)
+}
+
+// seedWaiting gives the waiting seed its row: the plugin that writes
+// golangci-lint's file, placed in the project, then the upgrade that leaves the
+// louder rule waiting, both in the crash child, so each root holds the same
+// history. Any other seed is left as it is.
+func (r *commandRoot) seedWaiting(t *testing.T, w workload) {
+	t.Helper()
+	if w.Seed != "waiting" {
+		return
+	}
+	do := func(args ...string) result { return r.runTo(t, nil, args...) }
+	servePresetsWired(t, r.dir, do, "golangci-lint", placedWiring)
+	if res := do("upgrade", "--apply"); res.code != 0 {
+		t.Fatalf("upgrade --apply: exit %d\n%s%s", res.code, res.stdout, res.stderr)
+	}
+}
+
 // behindRepo is a project whose pin and lock are at release 0.9.0 of the
-// parent stand-in, with a skip of the rule release 1.0.0 retires. The
+// parent stand-in, with next as release 1.0.0 and a skip of the rule that
+// release retires. The
 // pin names a URL, the same in every root, and the crash child answers it from
 // the folder releases beside the root: inside it, each release's rulebook.json
 // would be a second rulebook of the project.
-func behindRepo(t *testing.T) string {
+func behindRepo(t *testing.T, next map[string]string) string {
 	t.Helper()
-	old := parentFiles(t)
+	return behindRepoOf(t, parentFiles(t), next)
+}
+
+// shipping is files with the stand-in as golangci-lint's plugin and the file it
+// places: the plugin seedWaiting installs, byte for byte, so its yes holds for
+// the release's.
+func shipping(t *testing.T, files map[string]string) map[string]string {
+	t.Helper()
+	out := maps.Clone(files)
+	module := configtest.StandinWasm(t)
+	manifest := servedManifest(servedPlugin{"golangci-lint", "golangci-lint", `"build"`, placedWiring}, module)
+	out["plugins/golangci-lint/1.0.0/plugin.json"], out["plugins/golangci-lint/1.0.0/plugin.wasm"] = manifest, string(module)
+	out["presets/golangci-lint/"+presetFile] = "the lines of the release\n"
+	return out
+}
+
+// behindRepoOf is behindRepo with old as release 0.9.0.
+func behindRepoOf(t *testing.T, old, next map[string]string) string {
+	t.Helper()
 	base := t.TempDir()
 	dir := filepath.Join(base, "root")
 	// the pin is written over below, and put makes its folder
 	files := map[string]string{".git": "gitdir: elsewhere\n", ".gragas/pin.json": "{}\n"}
 	releases := map[string]string{}
-	for v, release := range map[string]map[string]string{"0.9.0": old, "1.0.0": nextRelease(t, old)} {
+	for v, release := range map[string]map[string]string{"0.9.0": old, "1.0.0": next} {
 		for name, body := range release {
 			releases["releases/"+v+"/"+name] = body
 		}
@@ -256,6 +320,24 @@ func behindRepo(t *testing.T) string {
 	skipping(t, dir, "std.errors.3")
 	upgradeLock(t, dir, "fixture-parent", "0.9.0", old)
 	return dir
+}
+
+// placeFiles puts two placed files in the project at dir, one with gragas's
+// line at its top, and their digests in its lock.
+func placeFiles(t *testing.T, dir string) {
+	t.Helper()
+	const below = ".gragas/presets/standin/"
+	files := map[string]string{
+		below + "bare.conf":   "level: 1\n",
+		below + "marked.conf": "# Generated by gragas from the rulebook. Regenerate it, never change it by hand.\nlevel: 2\n",
+	}
+	put(t, dir, files)
+	rows := make([]string, 0, len(files))
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		rows = append(rows, `{"digest":"sha256:`+hex.EncodeToString(sumOf(files[name]))+`","path":`+strconv.Quote(name)+`}`)
+	}
+	lock := filepath.Join(".gragas", "lock.json")
+	write(t, dir, lock, replaced(t, read(t, dir, lock), `"tools":[]`, `"tools":[`+strings.Join(rows, ",")+`]`, 1))
 }
 
 // byHand rewrites the file at path as a person would, with a space the
@@ -436,30 +518,16 @@ func (h holder) end(t *testing.T) {
 func (r *commandRoot) snapshot(t *testing.T) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	err := filepath.WalkDir(r.dir, func(p string, d fs.DirEntry, err error) error {
+	for _, e := range repotest.ListOrNone(t, r.dir, "") {
+		if e.Dir || slices.Contains(strings.Split(path.Dir(e.Path), "/"), ".git") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(r.dir, filepath.FromSlash(e.Path)))
 		if err != nil {
-			return err
-		}
-		if d.IsDir() && d.Name() == ".git" {
-			return filepath.SkipDir
-		}
-		if d.IsDir() {
-			return nil
-		}
-		data, err := os.ReadFile(p)
-		if err != nil {
-			return fmt.Errorf("%s: %w", p, err)
-		}
-		rel, err := filepath.Rel(r.dir, p)
-		if err != nil {
-			return fmt.Errorf("%s: %w", p, err)
+			t.Fatalf("%s: %v", e.Path, err)
 		}
 		sum := sha256.Sum256(data)
-		out[filepath.ToSlash(rel)] = hex.EncodeToString(sum[:])
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
+		out[e.Path] = hex.EncodeToString(sum[:])
 	}
 	return out
 }
@@ -469,17 +537,13 @@ func (r *commandRoot) snapshot(t *testing.T) map[string]string {
 func (r *commandRoot) hasJournal(t *testing.T) bool {
 	t.Helper()
 	found := false
-	err := filepath.WalkDir(r.state, func(p string, d fs.DirEntry, err error) error {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil
-		}
-		if err == nil && !d.IsDir() && d.Name() == "journal" && strings.HasSuffix(filepath.Dir(p), ".files") {
+	if _, err := os.Stat(r.state); errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	for _, e := range repotest.ListOrNone(t, r.state, "") {
+		if !e.Dir && path.Base(e.Path) == "journal" && strings.HasSuffix(path.Dir(e.Path), ".files") {
 			found = true
 		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	return found
 }
@@ -866,6 +930,10 @@ func TestTheCrashGoldens(t *testing.T) {
 		t.Run(w.Name, func(t *testing.T) {
 			t.Parallel()
 			whole := runWhole(t, w)
+			if w.Seed == "waiting" && whole.before[lockFile] == whole.after[lockFile] {
+				// the golden shows dashes for it, so it cannot say this
+				t.Errorf("%s is the same before and after", lockFile)
+			}
 			var b strings.Builder
 			fmt.Fprintf(&b, "$ gragas %s\n", strings.Join(w.Args, " "))
 			for _, side := range []struct {
@@ -887,7 +955,8 @@ func TestTheCrashGoldens(t *testing.T) {
 						// edit of the contract an edit of this golden
 						sum = strings.Repeat("-", len(sum))
 					}
-					if strings.HasPrefix(p, "author/") || strings.HasPrefix(p, "plugins/") || p == proofGrid {
+					if strings.HasPrefix(p, "author/") || strings.HasPrefix(p, "plugins/") || p == proofGrid ||
+						w.Seed == "waiting" && (p == lockFile || p == ".gragas/history.jsonl") {
 						// the stand-in's bundle, its lock and its approval: the module is
 						// built from this tree at test time, so its sum, and the sums of
 						// the files that carry its digest, move with any change to the
@@ -895,7 +964,9 @@ func TestTheCrashGoldens(t *testing.T) {
 						// the stand-in's imports and the rule map too, code outside the
 						// command, so a golden byte of it would go red on every change
 						// there: TestTheProofGridsSumFollowsTheGridAlone holds it instead.
-						// The path stays in the golden.
+						// The path stays in the golden. The waiting seed's releases
+						// ship the module, so its lock holds the digest, and its
+						// history the digest of a plan that writes the lock.
 						sum = strings.Repeat("-", len(sum))
 					}
 					fmt.Fprintf(&b, "%s %s\n", sum, p)
@@ -906,6 +977,9 @@ func TestTheCrashGoldens(t *testing.T) {
 		})
 	}
 }
+
+// lockFile is the project's lock, by slash path in a root.
+const lockFile = ".gragas/lock.json"
 
 // fixtureOut is the folder the crash journey writes the fixture into.
 const fixtureOut = "out/"

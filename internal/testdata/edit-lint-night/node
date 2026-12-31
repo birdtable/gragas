@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stands in for node: writes down the stop.
+echo "stop $*" >> "$LOG"

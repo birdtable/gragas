@@ -251,12 +251,11 @@ if [ "$rows" -ne 1 ] || [ "$approved" -ne 0 ]; then
 fi
 
 # The approval screen ends on the line to type; its digest must be the one the lock and tools.yaml
-# pin, and that line, with --apply, records it. Off a terminal gragas breaks that line at a space
-# whatever COLUMNS says ("--digest" ends one line, "sha256:..." starts the next), so the screen's
-# lines are joined before the line is read.
+# pin, and that line, with --apply, records it. Off a terminal a line to type is one line, so it is
+# read as it is printed.
 shown=$(gragas plugin approve "golangci-lint@$plugin_version")
 printf '%s\n' "$shown"
-line=$(printf '%s\n' "$shown" | tr -d '\r' | tr '\n' ' ' | tr -s ' ' | grep -oE "gragas plugin approve golangci-lint@${plugin_version//./\\.} --digest sha256:[0-9a-f]{64} --apply" || true)
+line=$(printf '%s\n' "$shown" | tr -d '\r' | grep -oE "gragas plugin approve golangci-lint@${plugin_version//./\\.} --digest sha256:[0-9a-f]{64} --apply" || true)
 [ "$(printf '%s\n' "$line" | grep -c .)" -eq 1 ] || fail "the approval screen ends on no one line to type"
 shown_digest=$(printf '%s\n' "$line" | grep -oE 'sha256:[0-9a-f]{64}')
 [ "$shown_digest" = "$pinned" ] || fail "the screen shows $shown_digest, and tools.yaml pins $pinned, so nothing is approved"
@@ -323,7 +322,7 @@ done
 from=(plugin approve --from "$work/book.git" --version 1.0.0 --content-hash "$hash")
 shown=$(gragas "${from[@]}")
 printf '%s\n' "$shown"
-closing=$(printf '%s\n' "$shown" | tr -d '\r' | tr '\n' ' ' | tr -s ' ' | grep -oE -- '--digest sha256:[0-9a-f]{64} --apply' || true)
+closing=$(printf '%s\n' "$shown" | tr -d '\r' | grep -oE -- '--digest sha256:[0-9a-f]{64} --apply' || true)
 [ "$closing" = "--digest $rows_digest --apply" ] ||
   fail "the approval screen of the release ends on another digest than init named, so nothing is approved"
 gragas "${from[@]}" --digest "$rows_digest" --apply

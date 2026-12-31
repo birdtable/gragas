@@ -16,7 +16,5 @@ what is written where
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
-    gragas plugin add
-<bundles>/lint-a/1.0.0
---apply
+    gragas plugin add <bundles>/lint-a/1.0.0 --apply
 --- stderr

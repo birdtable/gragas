@@ -55,15 +55,31 @@ func (t *Terminal) CanAsk() bool {
 }
 
 // Pick offers choices in the kit's menu and answers the Value of the one
-// picked; picked is false off a terminal, with no choice and on backing out.
-func (t *Terminal) Pick(title string, choices []model.Choice, flag string) (string, bool) {
+// picked, with how the menu ended. A menu that could not be shown has already
+// said why, on Err.
+func (t *Terminal) Pick(title string, choices []model.Choice, flag string) (string, model.PickOutcome) {
+	s, err := t.asking()
+	if err != nil {
+		return "", model.PickNotAsked
+	}
+	return pick(s, title, choices, flag)
+}
+
+// pick is the menu on the kit's session s, in the port's words.
+func pick(s *ui.Session, title string, choices []model.Choice, flag string) (string, model.PickOutcome) {
 	rows := make([]ui.Choice, len(choices))
 	for i, c := range choices {
 		rows[i] = ui.Choice{Label: c.Label, Blurb: c.Blurb, Value: c.Value, Gap: c.Gap}
 	}
-	s, err := t.asking()
-	if err != nil {
-		return "", false
+	value, how := s.PickOutcome(title, rows, flag)
+	switch how {
+	case ui.PickAnswered:
+		return value, model.PickAnswered
+	case ui.PickBackedOut:
+		return "", model.PickBackedOut
+	case ui.PickFailed:
+		return "", model.PickFailed
+	case ui.PickNotAsked:
 	}
-	return s.Pick(title, rows, flag)
+	return "", model.PickNotAsked
 }

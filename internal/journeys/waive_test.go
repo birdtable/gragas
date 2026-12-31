@@ -3,16 +3,10 @@ package journeys
 import (
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
 )
-
-// createdOn is the day the binary records a baseline as made on, which its
-// clock gives and no test sets: a day of this century before 2090, so a day
-// given far ahead, 2099-12-31, is kept.
-var createdOn = regexp.MustCompile(`\b20[0-8]\d-\d{2}-\d{2}\b`)
 
 // waiveArgs is a whole waive of go.errors.1, the fixture book's must rule, for
 // internal/legacy, with expiry and any more flags.
