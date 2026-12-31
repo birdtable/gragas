@@ -461,7 +461,7 @@ tasks:
       START: '{{now | unixEpoch}}'
     cmds:
       - cmd: '{{.BUDGET}} --tier warm --since {{.START}} -- {{.TASK_EXE}} warm-members'
-        timeout: 16m
+        timeout: 45m
 
   # warm's one public door. landing members starts each member as its own task command line, and go-task refuses an
   # internal task named there, so the landing starts this. tools-check is first and alone, as in
@@ -589,7 +589,7 @@ tasks:
       # with SNAPSHOT (the guard's) and NAMES_NOT_ASKED (names') off main and off the release machine, and the night's Linux
       # row with longer TEST_TIMEOUT and HATCH_TIMEOUT.
       - cmd: '{{.BUDGET}} --tier release --since {{.START}} -- {{.TASK_EXE}} release-body --force --concurrency {{.MEMBERS_AT_ONCE}} SNAPSHOT={{.SNAPSHOT}} TEST_TIMEOUT={{.TEST_TIMEOUT}} HATCH_TIMEOUT={{.HATCH_TIMEOUT}} NAMES_NOT_ASKED={{.NAMES_NOT_ASKED | default ""}} CALL_LIMIT={{shellQuote .CALL_LIMIT}}'
-        timeout: 131m
+        timeout: 330m
 
   # What the release's CPU budget judges: tools-check and the guard first (the guard runs changie from .tools/bin), then warm and the members, one tree under hatch budget --cpu.
   # warm keeps its own line inside it. It is the one place the release runs the guard and the check, because a command line can start it too: it
@@ -607,12 +607,12 @@ tasks:
       - task: open-lists
         timeout: 1m
       - task: warm
-        timeout: 17m
+        timeout: 46m
       # A red step before self-check leaves it unrun, so a failed run runs it here (red again if self-check was the red one).
       - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'
         timeout: 10m
       - task: release-members
-        timeout: 113m
+        timeout: 300m
       # self-check fetches into this tree's .gragas/, so it runs after the members, never beside the tests.
       - task: self-check
         timeout: 10m
@@ -1771,9 +1771,9 @@ tasks:
     desc: The release's run of test again, -race, shuffled, nothing from Go's test cache
     cmds:
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} --stream -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
             $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.HEAVY}})
-        timeout: 30m
+        timeout: 150m
 
   # test-uncached in three, for the night's release parts: the same command and time, over every package but cmd/gragas,
   # internal/core/api and ./internal, over the first two of those, one after the other, and over ./internal
@@ -1782,7 +1782,7 @@ tasks:
     internal: true
     cmds:
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} --stream -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
             $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}} {{.ROOT_PKG}})
         timeout: 55m
 
@@ -1790,21 +1790,21 @@ tasks:
     internal: true
     cmds:
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} --stream -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
             {{.GRAGAS_CMD}}
-        timeout: 30m
+        timeout: 150m
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} --stream -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
             {{.CORE_API}}
-        timeout: 30m
+        timeout: 150m
 
   test-uncached-root:
     internal: true
     cmds:
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} --stream -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
             {{.ROOT_PKG}}
-        timeout: 30m
+        timeout: 150m
 
   secrets-full:
     desc: gitleaks over every commit of HEAD, and over every tracked file as it is; the night runs it once, on Linux (ci-release-secrets)

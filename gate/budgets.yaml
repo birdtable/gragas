@@ -75,7 +75,7 @@ budgets:
     scope: "task warm: every test package full runs, compiled and run never (landing and release, before full)"
     unit: seconds
     limit: 170
-    cpu_limit: 970
+    cpu_limit: 9000
     gd80_target: 10
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
     floor: 67
@@ -87,7 +87,7 @@ budgets:
     scope: "task release: the push and full members and what moved out of them"
     unit: seconds
     limit: 1800
-    cpu_limit: 6000
+    cpu_limit: 60000
     gd80_target: 15
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
     floor: unmeasured

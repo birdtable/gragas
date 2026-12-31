@@ -666,9 +666,9 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 	}
 	const testsMembers = "  release-tests-members:\n    internal: true\n    deps:\n      - task: test-uncached-apart\n      - task: gate-tests\n      - task: pty\n"
 	const checksMembers = "  release-checks-members:\n    internal: true\n    deps:\n      - task: push-checks\n        vars: {SKIP_UNCHANGED: \"0\"}\n      - task: full-checks\n        vars: {SKIP_UNCHANGED: \"0\"}\n      - task: names\n"
-	const run = "      - cmd: |\n          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            "
-	const gragasRun, apiRun = run + "{{.GRAGAS_CMD}}\n        timeout: 30m\n", run + "{{.CORE_API}}\n        timeout: 30m\n"
-	const rootRun = run + "{{.ROOT_PKG}}\n        timeout: 30m\n"
+	const run = "      - cmd: |\n          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} --stream -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            "
+	const gragasRun, apiRun = run + "{{.GRAGAS_CMD}}\n        timeout: 150m\n", run + "{{.CORE_API}}\n        timeout: 150m\n"
+	const rootRun = run + "{{.ROOT_PKG}}\n        timeout: 150m\n"
 	const apartPackages = "tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}} {{.ROOT_PKG}}"
 	for _, plant := range []struct{ name, from, to string }{
 		{"internal/core/api run by no share", apiRun, ""},
@@ -683,7 +683,7 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 		{"the package apart run by no part", "      - task: test-uncached-gragas\n", ""},
 		{"a share without -race", "-- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            {{.GRAGAS_CMD}}", "-- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            {{.GRAGAS_CMD}}"},
 		{"a package left out of every share", apartPackages, apartPackages + " ./internal/core"},
-		{"the tests part's share at test-uncached's time", apartPackages + ")\n        timeout: " + apartTimeout, apartPackages + ")\n        timeout: 30m"},
+		{"the tests part's share at test-uncached's time", apartPackages + ")\n        timeout: " + apartTimeout, apartPackages + ")\n        timeout: 150m"},
 		{"the open lists left out of the checks part", "      - task: open-lists\n        timeout: 1m\n      # A red step", "      # A red step"},
 		{"the heavy part left out", "      - task: test-heavy\n\n  release-checks-part:", "\n  release-checks-part:"},
 		{"a member in two parts", testsMembers, testsMembers + "      - task: names\n"},
