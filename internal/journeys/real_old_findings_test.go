@@ -1,7 +1,9 @@
 package journeys
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -29,6 +31,7 @@ func TestRealPluginsGolangciLintOldFindingsAreRecorded(t *testing.T) {
 	source := newBuiltSource(t, env)
 	taskBound(t, source)
 	judgedAlone(t, source)
+	goRulesUnbound(t, source)
 	const errs, bound = "core/base/rules/errors.jsonl", `{"tool":"task","target":"config","entry":"gate"`
 	write(t, source.book, errs, replaced(t, read(t, source.book, errs), bound,
 		`{"tool":"golangci-lint","target":"config","entry":"errorlint","value":true,"severity":"error","rung":0,"run_point":"edit"},`+bound, 1))
@@ -86,4 +89,48 @@ func TestRealPluginsGolangciLintOldFindingsAreRecorded(t *testing.T) {
 	baseline(13, "--check", 1, "base.errors.1 in main.go: 12 recorded, 13 now")
 	baseline(2, "--apply", 0, "done")
 	holds("base.errors.1 main.go 2")
+}
+
+// goRulesUnbound takes every binding out of the fixture's Go rules, with their
+// proof cells, as judgedAlone does for the base part: one of them names
+// staticcheck.SA4006, which is no linter the real golangci-lint plugin can
+// enable.
+func goRulesUnbound(t *testing.T, s builtSource) {
+	t.Helper()
+	const rules, grid = "language/go/rules", "proof/grid.json"
+	files, err := os.ReadDir(filepath.Join(s.book, filepath.FromSlash(rules)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		name := rules + "/" + f.Name()
+		lines := strings.SplitAfter(read(t, s.book, name), "\n")
+		for i, line := range lines {
+			if head, _, found := strings.Cut(line, `,"bindings":[`); found {
+				// a pair is of a binding, so it goes with them
+				head, _, _ = strings.Cut(head, `,"pairs":[`)
+				lines[i] = head + "}\n"
+			}
+		}
+		write(t, s.book, name, strings.Join(lines, ""))
+	}
+
+	var proof map[string]any
+	if err := json.Unmarshal([]byte(read(t, s.book, grid)), &proof); err != nil {
+		t.Fatalf("read the proof grid: %v", err)
+	}
+	cells, ok := proof["cells"].([]any)
+	if !ok {
+		t.Fatal("the proof grid holds no list of cells")
+	}
+	proof["cells"] = slices.DeleteFunc(cells, func(c any) bool {
+		cell, _ := c.(map[string]any)
+		binding, _ := cell["binding"].(string)
+		return strings.HasPrefix(binding, "go.")
+	})
+	body, err := json.MarshalIndent(proof, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, s.book, grid, string(body)+"\n")
 }

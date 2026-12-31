@@ -34,27 +34,32 @@ func realBundle(t *testing.T, plugins, name string) (dir, version string) {
 }
 
 // realApproved adds the real plugin to the book, approves it in the run's own state folder and commits the book.
+// The book is at the repository's root or in its folder rulebook.
 func realApproved(t *testing.T, s builtSource, plugins, name string) {
 	t.Helper()
 	bundle, version := realBundle(t, plugins, name)
 	const tools = "tools.jsonl"
-	if rows := read(t, s.book, tools); !strings.Contains(rows, `"tool_id":"`+name+`"`) {
-		write(t, s.book, tools, rows+`{"description":"`+name+`","hand_written_presets":false,"tool_id":"`+name+`"}`+"\n")
+	book := s.book
+	if _, err := os.Stat(filepath.Join(book, "rulebook", "rulebook.json")); err == nil {
+		book = filepath.Join(book, "rulebook")
+	}
+	if rows := read(t, book, tools); !strings.Contains(rows, `"tool_id":"`+name+`"`) {
+		write(t, book, tools, rows+`{"description":"`+name+`","hand_written_presets":false,"tool_id":"`+name+`"}`+"\n")
 	}
 	// the two files a release ships, so that the digest approved here is the release's
 	folder := filepath.Join("vendor", name, version)
-	put(t, filepath.Join(s.book, folder), map[string]string{
+	put(t, filepath.Join(book, folder), map[string]string{
 		"plugin.json": read(t, bundle, "plugin.json"),
 		"plugin.wasm": read(t, bundle, "plugin.wasm"),
 	})
-	ends(t, "plugin add "+name, run(t, s.book, s.env, "plugin", "add", folder, "--apply"), 0, "done")
+	ends(t, "plugin add "+name, run(t, book, s.env, "plugin", "add", folder, "--apply"), 0, "done")
 	ref := name + "@" + version
-	shown := run(t, s.book, s.env, "plugin", "approve", ref)
+	shown := run(t, book, s.env, "plugin", "approve", ref)
 	digest := recordDigest.FindString(shown.stdout + shown.stderr)
 	if digest == "" {
 		t.Fatalf("plugin approve %s shows no digest\n%s%s", ref, shown.stdout, shown.stderr)
 	}
-	ends(t, "plugin approve "+name, run(t, s.book, s.env, "plugin", "approve", ref, "--digest", digest, "--apply"), 0, "done")
+	ends(t, "plugin approve "+name, run(t, book, s.env, "plugin", "approve", ref, "--digest", digest, "--apply"), 0, "done")
 	commitAll(t, s.book, s.env)
 }
 
