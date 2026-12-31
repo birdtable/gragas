@@ -14,7 +14,7 @@ A project pins a rulebook release by the hash of its content, the way `go.sum` p
 - **The first pin and every re-pin:** `init` fetches the release, computes its content hash and shows it in the plan. The hash is pinned only after the user's yes. An upgrade shows a new hash as a re-pin and makes it only after a yes. An unpinned release is taken only with that yes, recorded in the lock.
 - **What the hash says:** that nothing changed since the user's yes. It does not say who published the release, and nothing in v1 does. It holds because the fetch computes the fingerprint of the whole tree it hands on and refuses the release when it is not the pinned one, so a file that differs, or one more or fewer, changes it. The withdrawn list is the one file read from outside the pinned tree.
 - **A mismatch** is refused: a release whose content does not hash to the pinned value ends "refused".
-- **No signing for v1:** no signer, no key, no signature on a release or on the withdrawn list. "Signing infrastructure" stays in the spec's "not built" lists.
+- **No signing for v1:** no signer, no key, no signature on a release or on the withdrawn list. "Signing infrastructure" stays in the spec's "not built" lists. gragas's own release is another matter: it is signed, by GitHub's attestation and with no key of ours.
 - **The hash:** the release's content hash is computed through `internal/digest`.
 - **The withdrawn list:** it is read unsigned, from the rulebook's own repository at the pinned source and over the fetch's own transport. A withdrawal warns at status and blocks an upgrade to the release it names. It never changes anything by itself.
 

@@ -92,6 +92,14 @@ gh release verify-asset "v${VERSION}" "gragas_${VERSION}_linux_amd64.tar.gz" -R 
 
 Exit 0 says that the archive is a file of that release, unchanged; on any other exit, don't install it. It does not show who built the archive, or that anybody reviewed it.
 
+For who built it, check the attestation that the release run signs. This works for the releases after v0.12.0; v0.12.0 and older have no signature. Name the archive of your system, as above:
+
+```sh
+gh attestation verify "gragas_${VERSION}_linux_amd64.tar.gz" --repo birdtable/gragas --signer-workflow birdtable/ci/.github/workflows/go-release.yml --source-ref "refs/tags/v${VERSION}"
+```
+
+Exit 0 says that birdtable/ci's release workflow, run for this repository at that tag, built these bytes; on any other exit, don't install the archive. It does not say that anybody reviewed them.
+
 The folder on Linux and macOS is `~/.local/bin`, and on Windows `%LOCALAPPDATA%\Programs\gragas`. Add it to your `PATH` where it is not on it.
 
 In CI, run `gragas check --ci`. `gragas init` prints a GitHub workflow that installs the gragas your lock names and runs it ([Plugins on CI](docs/checks.md#plugins-on-ci-and-on-a-new-machine)). gragas runs no linter on your code, so your CI has to run your linters itself, over the whole tree.

@@ -154,9 +154,10 @@ jobs:
   # The release's build as a dry run, through birdtable/ci's go-release with dry-run: main's head, no tag, built twice on two
   # runners and the two checksum files held to each other; the archive of each install runner is installed. It publishes nothing: guard's
   # publish is false, and verdict (the tag's proof) is not asked. The called workflow may not hold more than its caller, so the job
-  # holds contents: write, which go-release's publish job asks for, and id-token: write with attestations: write, which this call
-  # turns nothing on to use. release.yml's tag run is the same call with a tag, but for what only this run does, every night:
-  # it builds the macOS and Windows engines twice and installs on macOS.
+  # holds contents: write, which go-release's publish job asks for, and id-token: write with attestations: write. This call
+  # gives attest: true as the tag's run does, and signs nothing: go-release signs nothing in a dry run. release.yml's tag run
+  # is the same call with a tag, and signs what it releases; only this run, every night, builds the macOS and Windows engines
+  # twice and installs on macOS.
   release-dry-run:
     if: ${{ !inputs.scan }}
     permissions:
@@ -167,6 +168,7 @@ jobs:
     uses: birdtable/ci/.github/workflows/go-release.yml@main
     with:
       dry-run: true
+      attest: true
       workflow-paths: '[".github/workflows/test.yml"]'
       # Each target's binary is built with cgo (the engine job, once for the build and once for the rebuild), since
       # DuckDB needs cgo: on a runner of its own system, but Windows, which is built on ubuntu-latest in go-release's
