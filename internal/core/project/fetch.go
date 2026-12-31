@@ -83,6 +83,8 @@ type fetching struct {
 	folder string
 	pin    model.Pin
 	out    model.Fetch
+	// relisted is Loaded.Relisted of the entry fetched.
+	relisted bool
 }
 
 // readRelease finds the pin around start as Load does and answers what fetch
@@ -96,7 +98,7 @@ func readRelease(tree port.Tree, names port.FileNames, from *FetchFrom, start, p
 	// of a pin of several, one entry and the lock of its release alone
 	of := Loaded{Pin: pin, Records: Records{Lock: from.Lock}}.Of(from.Entry)
 	pin, from.Lock = of.Pin, of.Records.Lock
-	f := fetching{medium: from.Medium, remote: from.Remote, r: r, folder: folder, pin: pin,
+	f := fetching{medium: from.Medium, remote: from.Remote, r: r, folder: folder, pin: pin, relisted: of.Relisted,
 		out: model.Fetch{Schema: model.FetchSchema, Pin: pinPath, Rulebook: pin.Rulebook}}
 	if pin.Version == "" {
 		f.out.State = model.FetchFolder
@@ -110,7 +112,7 @@ func readRelease(tree port.Tree, names port.FileNames, from *FetchFrom, start, p
 // reads: fetch brings it, held to the lock's fingerprint. No lock is not
 // ready, and a lock of another rulebook is refused, as AtLock says both.
 func (f *fetching) atLock(lock *model.LockRecord) error {
-	if err := lockOf(f.out.Pin, f.folder, f.pin, lock); err != nil {
+	if err := lockOf(f.out.Pin, f.folder, f.pin, lock, f.relisted); err != nil {
 		return err
 	}
 	f.out.Version, f.out.ContentHash = lock.ReleaseVersion(), lock.First().Fingerprint

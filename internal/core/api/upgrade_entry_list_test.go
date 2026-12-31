@@ -235,6 +235,92 @@ func TestARulebookWhoseSourceIsGoneIsTakenOutByItsName(t *testing.T) {
 	}
 }
 
+// setUpThree is a project set up on three rulebooks.
+func setUpThree(t *testing.T) severalProject {
+	t.Helper()
+	w, root, f := twoRulebooks(t)
+	const thirdFrom = "https://example.com/third.git"
+	book := followedBook(t)
+	book.Identity.Name = "third"
+	book.Rules = slices.Clone(book.Rules)
+	book.Rules[0].Statement += " Third."
+	tree, _ := parentRelease(bookText(t, book))
+	hash := w.SeedAnnotatedRelease(thirdFrom, "v1.0.0", "third", tree)
+	w.CommitTip(thirdFrom, "README.md", "a rulebook\n")
+	f.More = append(f.More, coreapi.FurtherRulebook{Rulebook: "third", Source: thirdFrom, Version: "1.0.0", ContentHash: hash})
+	f.Parts = []string{"base", "std"}
+	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
+		t.Fatalf("init %+v %v", done.Refusal, done.Cause)
+	}
+	seededRepo(w, root, nil)
+	return severalProject{w: w, root: root}
+}
+
+// putFirst lists the second rulebook before the pin's others.
+func (s severalProject) putFirst(t *testing.T) {
+	t.Helper()
+	s.repin(t, func(pin map[string]any) {
+		entry := map[string]any{"name": "second", "source": secondFrom, "version": "1.1.0"}
+		pin["rulebooks"] = append([]any{entry}, pin["rulebooks"].([]any)...)
+	})
+}
+
+// TestCheckNamesUpgradeUnderANamesListThatCannotBeRead: every word quoted from
+// the pin and the lock is hidden then, and the command is none of them. Risk:
+// the message says to run a hidden word.
+func TestCheckNamesUpgradeUnderANamesListThatCannotBeRead(t *testing.T) {
+	t.Parallel()
+	s := setUpSeveral(t)
+	s.drop(t, 0)
+	s.w.SeedOutside("/names", "(\n")
+	a := severalAsk(s.w)
+	a.NamesFile = "/names"
+	_, err := coreapi.CheckProjectAt(t.Context(), s.w.Ports(), string(s.root), ".gragas/pin.json", a)
+	if err == nil || !strings.Contains(err.Error(), "run gragas upgrade") {
+		t.Fatalf("check says %v", err)
+	}
+	for _, name := range []string{"second", "fixture-parent"} {
+		if strings.Contains(err.Error(), name) {
+			t.Errorf("the name %s is shown: %v", name, err)
+		}
+	}
+}
+
+// TestCheckSendsAListWithTheSameOrOneOtherRulebookToThePin: the same
+// rulebooks in another order, and one rulebook against another, are refused at
+// the pin. Risk: upgrade is named for a list it does not take.
+func TestCheckSendsAListWithTheSameOrOneOtherRulebookToThePin(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(t *testing.T) severalProject{
+		"another order": func(t *testing.T) severalProject {
+			t.Helper()
+			s := setUpSeveral(t)
+			s.repin(t, func(pin map[string]any) { slices.Reverse(pin["rulebooks"].([]any)) })
+			return s
+		},
+		"one other": func(t *testing.T) severalProject {
+			t.Helper()
+			s := setUpOne(t)
+			s.putFirst(t)
+			s.drop(t, 1)
+			return s
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := change(t)
+			_, err := coreapi.CheckProjectAt(t.Context(), s.w.Ports(), string(s.root), ".gragas/pin.json", severalAsk(s.w))
+			if err == nil || !strings.Contains(err.Error(), "put the pin back to fixture-parent") {
+				t.Fatalf("check says %v", err)
+			}
+			line := func(argv []string) (string, error) { return strings.Join(argv, " "), nil }
+			if next := coreapi.ProjectNext(err, "gragas check", line); next != "edit .gragas/pin.json, then run gragas check" {
+				t.Errorf("the line to type is %q", next)
+			}
+		})
+	}
+}
+
 // TestCheckSendsAnEntryThatCameOrWentToUpgrade: check fails on a rulebook the
 // pin added or took out, and its way out names gragas upgrade. Risk: the
 // person is left with no command for the list they changed.
@@ -253,6 +339,24 @@ func TestCheckSendsAnEntryThatCameOrWentToUpgrade(t *testing.T) {
 			s.add(t)
 			return s
 		},
+		"the first went, two stay": func(t *testing.T) severalProject {
+			t.Helper()
+			s := setUpThree(t)
+			s.drop(t, 0)
+			return s
+		},
+		"the first went, one stays": func(t *testing.T) severalProject {
+			t.Helper()
+			s := setUpSeveral(t)
+			s.drop(t, 0)
+			return s
+		},
+		"a new one is first": func(t *testing.T) severalProject {
+			t.Helper()
+			s := setUpOne(t)
+			s.putFirst(t)
+			return s
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -260,9 +364,24 @@ func TestCheckSendsAnEntryThatCameOrWentToUpgrade(t *testing.T) {
 			got, err := coreapi.CheckProjectAt(t.Context(), s.w.Ports(), string(s.root), ".gragas/pin.json", severalAsk(s.w))
 			// an entry the lock has no row of is not read, so check is not ready
 			// there and says so in its error; one that went is a finding
-			if name == "came" {
+			// a first entry that is not the lock's first is refused
+			if name != "went" {
 				if err == nil || !strings.Contains(err.Error(), "run gragas upgrade") {
-					t.Errorf("check says %v, %+v", err, got.Findings)
+					t.Fatalf("check says %v, %+v", err, got.Findings)
+				}
+				line := func(argv []string) (string, error) { return strings.Join(argv, " "), nil }
+				if next := coreapi.ProjectNext(err, "gragas check", line); next != "gragas upgrade" {
+					t.Errorf("the line to type is %q", next)
+				}
+				_, ferr := coreapi.FetchPlanAt(t.Context(), s.w.Ports(), string(s.root), ".gragas/pin.json", coreapi.FetchAsk{})
+				if ferr == nil || !strings.Contains(ferr.Error(), "run gragas upgrade") {
+					t.Fatalf("fetch says %v", ferr)
+				}
+				if next := coreapi.ProjectNext(ferr, "gragas fetch", line); next != "gragas upgrade" {
+					t.Errorf("the line to type after fetch is %q", next)
+				}
+				if _, r, err := s.askOn(t, s.w.Ports(), ""); refusedOr(r, err) != "" {
+					t.Errorf("upgrade ends %q", refusedOr(r, err))
 				}
 				return
 			}

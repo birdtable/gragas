@@ -69,7 +69,7 @@ func TestTheHoldersOfAFileLeftBehindAreSaid(t *testing.T) {
 	want := "journeys: " + bin + " was not removed, and it is used by \"a b\", process 7\n" +
 		"journeys: " + bin + " was not removed, and it is used by \"c\", process 9"
 	if named != want {
-		t.Errorf("two programs: %q, want %q", named, want)
+		t.Errorf("two holders: %q, want %q", named, want)
 	}
 	if got := holders(bin, answer(nil, nil)); !strings.HasSuffix(got, "no holder was named") {
 		t.Errorf("an empty list: %q", got)

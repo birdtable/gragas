@@ -61,6 +61,10 @@ type Loaded struct {
 	// Copies are what is held of the pin's entries past the first, in their
 	// order, once AtLock read each through Of; nil for a pin of one.
 	Copies []EntryCopy
+	// Relisted says, of one entry's view (Of), that the pin of several it is
+	// a view of lists other rulebooks than its lock holds (ListMoved), which
+	// the view has lost.
+	Relisted bool
 	// read is the reader of the pin, whose file and line AtLock names.
 	read pinReader
 }
@@ -75,6 +79,9 @@ func (l Loaded) BookName() string {
 
 // InitLine is the line that pins a project that has no pin.
 const InitLine = "gragas init"
+
+// UpgradeLine is the line that takes a changed list of rulebooks into the lock.
+const UpgradeLine = "gragas upgrade"
 
 // NotReady is a project that is not there to load: no repository around
 // the working folder, no pin in it, or no folder at the pin's source. Why
@@ -201,7 +208,7 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 	if l.Pin.Version == "" {
 		return l, nil
 	}
-	if err := lockOf(l.PinPath, l.Folder, l.Pin, lock); err != nil {
+	if err := lockOf(l.PinPath, l.Folder, l.Pin, lock, l.Relisted); err != nil {
 		return Loaded{}, err
 	}
 	held := lock.ReleaseVersion()
@@ -267,18 +274,22 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 
 // lockOf refuses a pin of a release, at pinPath in folder, that lock does not
 // stand for: no lock that holds a release is not ready, and a lock of another
-// rulebook is refused at the pin.
-func lockOf(pinPath, folder string, pin model.Pin, lock *model.LockRecord) error {
+// rulebook is refused at the pin. relisted is Loaded.Relisted: where the pin
+// lists other rulebooks than the lock holds, that refusal is a ListRefused.
+func lockOf(pinPath, folder string, pin model.Pin, lock *model.LockRecord, relisted bool) error {
 	// a lock read from a file holds a release, so one with no row is the view of
 	// an entry it has none of: a rulebook that came to the pin
 	if lock != nil && len(lock.Rulebooks) == 0 {
-		return &NotReady{Why: fmt.Sprintf("%s: release %s of %s is not read: %s holds no release of it: run gragas upgrade to take the rulebook in", pinPath, pin.Version, pin.Rulebook, path.Join(folder, LockPath))}
+		return &NotReady{Why: fmt.Sprintf("%s: release %s of %s is not read: %s holds no release of it: run %s to take the rulebook in", pinPath, pin.Version, pin.Rulebook, path.Join(folder, LockPath), UpgradeLine), Next: UpgradeLine}
 	}
 	if lock.ReleaseVersion() == "" {
 		return &NotReady{Why: fmt.Sprintf("%s: release %s of %s is not read: no lock beside the pin holds a release, and none is read without it: put %s back as it was committed, and run %s only for a project that was never locked", pinPath, pin.Version, pin.Rulebook, path.Join(folder, LockPath), InitLine)}
 	}
 	held := lock.First()
 	if held.Release != pin.Rulebook {
+		if _, moved := ListMoved(pin, lock); relisted || moved {
+			return &ListRefused{PinError{finding(pinPath, 0, "the pin names the rulebook %s first, and the lock's first release is of %s: the pin's list of rulebooks is not the lock's, so neither is read: run "+UpgradeLine+" to take the new list in, or put the pin's list back as the lock has it", pin.Rulebook, plainWord(held.Release))}}
+		}
 		return &PinError{finding(pinPath, 0, "the pin names the rulebook %s, and the lock holds a release of %s: the lock holds no release of the pin's rulebook, so neither is read: put the pin back to %s", pin.Rulebook, plainWord(held.Release), plainWord(held.Release))}
 	}
 	return nil
