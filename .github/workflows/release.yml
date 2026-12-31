@@ -122,8 +122,8 @@ jobs:
       install-command: DIR="$PWD/$DIST" bash .github/scripts/install-leg.sh
       install-digest: '[]'
   # The npm packages, once the release is public: birdtable/ci's npm-release at main, with the two parts of
-  # npm-release.sh. npm's trust entry names this file, release.yml, and the environment npm, which only this job
-  # takes; the release job holds id-token: write too, with no environment.
+  # npm-release.sh. npm's trust entries, made before the first publish, are to name this file, release.yml, and the
+  # environment npm, which only this job takes; the release job holds id-token: write too, with no environment.
   npm:
     needs: release
     permissions:
