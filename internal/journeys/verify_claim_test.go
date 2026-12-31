@@ -39,7 +39,10 @@ func TestVerifyOfAClaimRunsNothingUnapprovedAndNothingUnboxed(t *testing.T) {
 	before := filesBelow(t, dir)
 
 	digest := regexp.MustCompile(`command-sha256:[0-9a-f]{64}`)
-	named := strings.NewReplacer(rootName(t, dir), "<project>", dir, "<project>", tools, "<tools>")
+	root := rootName(t, dir)
+	// a path is shown with slashes on every system, and a program with its suffix
+	named := strings.NewReplacer(root, "<project>", filepath.ToSlash(root), "<project>", dir, "<project>", filepath.ToSlash(dir), "<project>",
+		tools, "<tools>", filepath.ToSlash(tools), "<tools>", "ktlint.exe", "ktlint")
 	golden := func(name string, r result, args ...string) {
 		t.Helper()
 		const masked = "command-sha256:<digest>"
@@ -54,6 +57,13 @@ func TestVerifyOfAClaimRunsNothingUnapprovedAndNothingUnboxed(t *testing.T) {
 	env["COLUMNS"] = "80"
 	r := run(t, dir, env, "verify")
 	ends(t, "verify with no yes", r, 4, "claim", "verify approve")
+	// the rows above the claims say where a tool was looked for, in folders of
+	// this run
+	_, claims, ok := strings.Cut(r.stdout, "\nClaims\n")
+	if !ok {
+		t.Fatalf("verify lists no claims:\n%s", r.stdout)
+	}
+	r.stdout = "Claims\n" + claims
 	golden("verify-claim-unapproved-80", r, "verify")
 
 	env["COLUMNS"] = "200"
@@ -66,9 +76,6 @@ func TestVerifyOfAClaimRunsNothingUnapprovedAndNothingUnboxed(t *testing.T) {
 	golden("verify-approve-apply-200", r, "verify", "approve", "--digest", shown, "--apply")
 
 	ends(t, "verify with the block off", run(t, dir, env, "verify"), 4, "sandbox missing")
-	if got := flat(run(t, dir, env, "check").stdout); !strings.Contains(got, "claimed by ktlint no-x") || strings.Contains(got, "proven on this machine") {
-		t.Errorf("check says of the claim:\n%s", got)
-	}
 	after := filesBelow(t, dir)
 	for path, text := range before {
 		if after[path] != text {
@@ -79,6 +86,10 @@ func TestVerifyOfAClaimRunsNothingUnapprovedAndNothingUnboxed(t *testing.T) {
 		if _, ok := before[path]; !ok {
 			t.Errorf("verify wrote %s", path)
 		}
+	}
+	// check writes its own record into the project, so it goes last
+	if got := flat(run(t, dir, env, "check").stdout); !strings.Contains(got, "claimed by ktlint no-x") || strings.Contains(got, "proven on this machine") {
+		t.Errorf("check says of the claim:\n%s", got)
 	}
 }
 
