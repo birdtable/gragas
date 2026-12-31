@@ -1,0 +1,159 @@
+# A trial on its own branch, never merged: main's tests with go-testkit at one commit that has no tag yet.
+# Every job checks out main's commit and takes that commit of go-testkit in its own checkout, so no commit holds the pin.
+# count: every test of the packages whose test files call testkit's Link, ten times in all, with nothing else changed.
+# rows: two tests, each with one edit, on runners of their own.
+name: trial-testkit
+
+on:
+  push:
+    branches: [trial/testkit-link]
+
+permissions:
+  contents: read
+
+env:
+  BASE: 43fa927713bcdc917dc418f0693c98f0f6491c98
+  TESTKIT: f8e81988fbd70a2a23d2b76578caddefd31e9ce1
+  CGO_ENABLED: '1'
+  GOWORK: 'off'
+
+jobs:
+  count:
+    name: count ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include:
+          - {name: cmd-gragas 1, count: 3, pkgs: ./cmd/gragas}
+          - {name: cmd-gragas 2, count: 3, pkgs: ./cmd/gragas}
+          - {name: cmd-gragas 3, count: 2, pkgs: ./cmd/gragas}
+          - {name: cmd-gragas 4, count: 2, pkgs: ./cmd/gragas}
+          - {name: journeys 1, count: 4, pkgs: ./internal/journeys}
+          - {name: journeys 2, count: 3, pkgs: ./internal/journeys}
+          - {name: journeys 3, count: 3, pkgs: ./internal/journeys}
+          - {name: internal 1, count: 5, pkgs: ./internal}
+          - {name: internal 2, count: 5, pkgs: ./internal}
+          - name: the rest
+            count: 10
+            pkgs: >-
+              ./cmd/gragas-dev ./cmd/gragas-docs ./cmd/gragas-generate ./cmd/gragas-tmp ./internal/config/testing
+              ./internal/host/fs ./internal/host/git ./internal/host/sandbox ./internal/host/store ./internal/host/tool
+              ./internal/host/treepin ./internal/host/trust ./internal/repo/repotest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BASE }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: take go-testkit at the commit
+        run: |
+          GOFLAGS=-mod=mod go get "github.com/birdtable/go-testkit@$TESTKIT"
+          GOFLAGS=-mod=mod go mod tidy
+          git diff --stat
+          git diff go.mod
+      - name: prepare
+        run: |
+          sh gate/ci-prepare.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends tini
+      - name: test
+        env:
+          COUNT: ${{ matrix.count }}
+          PKGS: ${{ matrix.pkgs }}
+        run: |
+          GRAGAS_GIT=$(command -v git)
+          export GRAGAS_GIT
+          export GOFLAGS=-mod=readonly
+          read -ra pkgs <<< "$PKGS"
+          status=0
+          go test -p 2 -count="$COUNT" -timeout 330m -json "${pkgs[@]}" > "$RUNNER_TEMP/run.json" || status=$?
+          echo "go test ended with $status after -count=$COUNT"
+          jq -R -c 'fromjson? // empty' "$RUNNER_TEMP/run.json" > "$RUNNER_TEMP/events.json"
+          echo "--- tests red, by name: runs, red with the link text, red without it"
+          jq -n -r '
+            reduce inputs as $e ({hit: {}, sum: {}};
+              if $e.Test == null then .
+              elif $e.Action == "output" and ($e.Output | contains("was made before its target")) then
+                reduce ($e.Test | split("/") | . as $p | range(1; length + 1) | $p[0:.] | join("/")) as $t (.; .hit[$e.Package + " " + $t] = true)
+              elif $e.Action == "pass" or $e.Action == "fail" or $e.Action == "skip" then
+                ($e.Package + " " + $e.Test) as $k
+                | (.hit[$k] // false) as $h
+                | .sum[$k] |= ((. // {runs: 0, link: 0, other: 0})
+                    | .runs += 1
+                    | if $e.Action != "fail" then . elif $h then .link += 1 else .other += 1 end)
+                | .hit[$k] = false
+              else . end)
+            | .sum | to_entries[] | select(.value.link + .value.other > 0)
+            | "\(.key): runs \(.value.runs), link \(.value.link), other \(.value.other)"
+          ' "$RUNNER_TEMP/events.json"
+          echo "--- packages"
+          jq -r 'select(.Test == null and (.Action == "pass" or .Action == "fail")) | "\(.Package) \(.Action) \(.Elapsed)s"' "$RUNNER_TEMP/events.json"
+          echo "--- the link text, a time limit or a panic"
+          jq -r 'select(.Action == "output" and (.Output | test("was made before its target|test timed out|^panic:"))) | "\(.Package) \(.Test // "-"): \(.Output | rtrimstr("\n"))"' "$RUNNER_TEMP/events.json" | head -200
+          exit "$status"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: count ${{ matrix.name }}
+          path: ${{ runner.temp }}/run.json
+
+  rows:
+    name: row ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: link proof
+            package: ./internal/host/fs
+            test: TestTheAdaptersPassTheAbsoluteLinksSuite
+            file: internal/host/fs/links_test.go
+            edit: 's/range plantOrder\(links\)/range slices.Backward(slices.Sorted(maps.Keys(links)))/'
+          - name: set temp
+            package: ./internal/host/trust
+            test: TestARefusedTempFolderIsNamedByTheFolderItMeets
+            file: internal/host/trust/apart_test.go
+            edit: 's/\tnames := configtest\.TempNames\(t\)\n//; s/for _, name := range names \{\n\t\t\tt\.Setenv\(name, dir\)\n\t\t\}/testenv.SetTemp(t, dir)/; s/\n\n\tconfigtest "[^"\n]*"\n/\n/'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BASE }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: take go-testkit at the commit
+        run: |
+          GOFLAGS=-mod=mod go get "github.com/birdtable/go-testkit@$TESTKIT"
+          GOFLAGS=-mod=mod go mod tidy
+      - name: prepare
+        run: |
+          sh gate/ci-prepare.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends tini
+      - name: the one edit
+        env:
+          EDIT: ${{ matrix.edit }}
+          FILE: ${{ matrix.file }}
+        run: |
+          perl -0pi -e "$EDIT" "$FILE"
+          if git diff --quiet -- "$FILE"; then echo "the edit changed nothing"; exit 1; fi
+          git diff -- "$FILE"
+      - name: the test
+        env:
+          PACKAGE: ${{ matrix.package }}
+          TEST: ${{ matrix.test }}
+        run: |
+          GRAGAS_GIT=$(command -v git)
+          export GRAGAS_GIT
+          GOFLAGS=-mod=readonly go test -v -count=1 -run "^$TEST\$" "$PACKAGE"
