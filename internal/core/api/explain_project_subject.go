@@ -237,7 +237,7 @@ func (r *projectRead) rowsOf(asked string) []project.IndexRow {
 func (r *projectRead) rowsAt(ctx context.Context, asked string) (rows []project.IndexRow, found bool, err error) {
 	rel := path.Join(r.here, asked)
 	isDir := strings.HasSuffix(asked, "/")
-	if rel == ".." || strings.HasPrefix(rel, "../") || strings.HasPrefix(asked, "/") || r.p.FileNames.Absolute(asked) {
+	if rel == ".." || strings.HasPrefix(rel, "../") || path.IsAbs(asked) {
 		return nil, false, nil
 	}
 	if rel == "." {

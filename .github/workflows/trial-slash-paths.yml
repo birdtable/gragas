@@ -1,0 +1,65 @@
+# A trial, and not for main: path.IsAbs and path.Clean are put back where this branch's commit shows them, and the
+# task lint runs once, alone, on Linux, where it is expected to be red. It is set up as go-lib's extra-check job sets
+# up a task for test.yml, at the commit of birdtable/ci named below, without that job's call count and its upload.
+# It holds no secret, writes no cache and keeps no artifact.
+name: trial-slash-paths
+
+on:
+  push:
+    branches: [trial-slash-paths]
+
+permissions:
+  contents: read
+
+jobs:
+  extra-check:
+    if: ${{ !github.event.repository.private && !github.event.deleted }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: birdtable/ci
+          ref: dd6dcedeccf8e1e8c1f2481d87774b8c97012ab0
+          path: .birdtable-ci
+          persist-credentials: false
+      - name: move go-lib out of the tree
+        run: |
+          mv .birdtable-ci "$RUNNER_TEMP/birdtable-ci"
+          echo "testing $(git rev-parse HEAD)"
+      - name: set up Go, the cache (read) and the tools
+        uses: birdtable/ci/actions/setup-go-lib@dd6dcedeccf8e1e8c1f2481d87774b8c97012ab0
+        with:
+          cache: read
+          cgo: true
+          shared-tools: .tools/bin
+          shared-tools-key-files: |
+            tools.yaml
+            tools/go.sum
+            tools/task/go.sum
+            tools/gitleaks.sum
+            tools/govulncheck/go.sum
+            tools/go-licenses/go.sum
+            tools/dupl/go.sum
+            tools.lock
+          scope: unit
+      - name: prepare
+        run: bash gate/ci-prepare.sh
+      - name: let a test make a user namespace
+        env:
+          LABEL: ubuntu-latest
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: bash "$RUNNER_TEMP/birdtable-ci/go-lib/userns.sh"
+      - name: the check
+        timeout-minutes: 15
+        env:
+          JOB: extra-check lint ubuntu-latest
+          TASK: lint
+          MINUTES: 15
+          CI_FULL: true
+          CI_TEST_TIMEOUT: 1200s
+        run: bash "$RUNNER_TEMP/birdtable-ci/go-lib/extra-check.sh"

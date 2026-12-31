@@ -142,7 +142,7 @@ func upgradeAddAsk(p port.Ports, source, name, version string, ask model.ChangeA
 	if err != nil {
 		return PluginAddAsk{}, err
 	}
-	at, err := bundleSource(p, ask.Root, strings.TrimSuffix(string(src), "/")+"/"+folder, shown+"/"+folder)
+	at, err := bundleSource(p, ask.Root, path.Join(path.Clean(string(src)), folder), shown+"/"+folder)
 	if err != nil {
 		return PluginAddAsk{}, err
 	}

@@ -3,6 +3,7 @@ package proof
 import (
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -149,7 +150,7 @@ func overLink(say Say, pl Placement, config []model.File, link model.Link) error
 // backslash, colon or control character, and at most 4096 bytes. Anything
 // else matches ErrPath.
 func Confine(p string) error {
-	if p == "" || len(p) > 4096 {
+	if p == "" || len(p) > 4096 || path.IsAbs(p) || path.Clean(p) != p {
 		return ErrPath
 	}
 	for _, r := range p {

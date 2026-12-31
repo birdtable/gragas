@@ -266,7 +266,7 @@ func Persisted() []Kept {
 // one does. A pattern is a glob of internal/pathglob, so a package's manifest
 // is held at any depth.
 func Holds(table []Kept, place Place, name string) (Kept, bool) {
-	name = strings.TrimPrefix(filepath.ToSlash(filepath.Clean(name)), "./")
+	name = strings.TrimPrefix(path.Clean(filepath.ToSlash(name)), "./")
 	for _, k := range table {
 		if k.Place != place {
 			continue

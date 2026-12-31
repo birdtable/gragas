@@ -407,12 +407,11 @@ func endsCleanly(rest string) bool {
 // is above the folder a tool reads.
 func (t *Tool) versionFolder(dir string, root model.Root) error {
 	d := filepath.ToSlash(dir)
-	clean := filepath.ToSlash(filepath.Clean(dir))
 	what := "the folder " + hosttrust.Quote(d) + " a version run is made in"
 	if !filepath.IsAbs(dir) {
 		return refused(what+" is not an absolute path, so it would be read from the folder gragas runs in", "set TMPDIR to an absolute folder outside the project")
 	}
-	in, err := t.folderInRoot(clean, root, what)
+	in, err := t.folderInRoot(path.Clean(d), root, what)
 	if err != nil {
 		return err
 	}

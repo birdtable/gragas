@@ -962,6 +962,9 @@ func within(say Say, sc model.Scratch, fs []plugin.Finding) ([]found, error) {
 		first, _, _ := strings.Cut(p, "/")
 		rooted := !under && (strings.HasPrefix(p, "/") || strings.Contains(first, ":"))
 		p = strings.TrimPrefix(p, "./")
+		if path.IsAbs(p) {
+			rooted = true
+		}
 		if err := Confine(p); err != nil {
 			if rooted {
 				return nil, fmt.Errorf("%w: a finding names %s, outside the folder", ErrOutput, clip(say, said))
