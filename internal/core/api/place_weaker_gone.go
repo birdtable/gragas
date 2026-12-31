@@ -4,7 +4,6 @@ package coreapi
 // keeps so that gragas leave can print them. They excuse nothing.
 
 import (
-	"cmp"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -66,11 +65,7 @@ func (s *weakerSeen) goneLines(tree port.Tree, root model.Root, record project.W
 	for _, i := range dropped {
 		all = append(all, record.Lines[i])
 	}
-	slices.SortFunc(all, func(a, b project.WeakerLine) int {
-		return cmp.Or(cmp.Compare(a.Tool, b.Tool), cmp.Compare(a.File, b.File), cmp.Compare(a.Rule, b.Rule),
-			cmp.Compare(a.Text, b.Text), cmp.Compare(a.Folder, b.Folder), cmp.Compare(a.Theirs, b.Theirs))
-	})
-	texts, values := textAndValues(slices.Compact(all))
+	texts, values := textAndValues(project.EachOnce(all))
 	stayTexts, stayValues := textAndValues(next)
 	var out []project.WeakerLine
 	missing, _ := unheldWeaker(tree, root, slices.Concat(stayTexts, texts))

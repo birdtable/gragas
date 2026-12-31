@@ -194,12 +194,8 @@ func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 // then the gone ones in that order, each once, then the same for its comments, a comment's line marking no tool, and then
 // for its counts, by tool, rule and file.
 func RenderWeakerRecord(r WeakerRecord) ([]byte, error) {
-	order := func(a, b WeakerLine) int {
-		return cmp.Or(cmp.Compare(a.Tool, b.Tool), cmp.Compare(a.File, b.File), cmp.Compare(a.Rule, b.Rule),
-			cmp.Compare(a.Text, b.Text), cmp.Compare(a.Folder, b.Folder), cmp.Compare(a.Theirs, b.Theirs))
-	}
-	lines, comments := slices.SortedFunc(slices.Values(r.Lines), order), slices.SortedFunc(slices.Values(r.Comments), order)
-	gone := slices.Compact(slices.SortedFunc(slices.Values(r.Gone), order))
+	lines, comments := slices.SortedFunc(slices.Values(r.Lines), weakerOrder), slices.SortedFunc(slices.Values(r.Comments), weakerOrder)
+	gone := EachOnce(r.Gone)
 	tools := slices.Clone(r.Tools)
 	for _, l := range slices.Concat(lines, gone) {
 		tools = append(tools, l.Tool)
@@ -228,6 +224,18 @@ func RenderWeakerRecord(r WeakerRecord) ([]byte, error) {
 		out = append(out, data...)
 	}
 	return out, nil
+}
+
+// weakerOrder is the order the record holds its weaker lines in.
+func weakerOrder(a, b WeakerLine) int {
+	return cmp.Or(cmp.Compare(a.Tool, b.Tool), cmp.Compare(a.File, b.File), cmp.Compare(a.Rule, b.Rule),
+		cmp.Compare(a.Text, b.Text), cmp.Compare(a.Folder, b.Folder), cmp.Compare(a.Theirs, b.Theirs))
+}
+
+// EachOnce is lines in the record's order, each held once, as the record holds
+// the lines that are gone.
+func EachOnce(lines []WeakerLine) []WeakerLine {
+	return slices.Compact(slices.SortedFunc(slices.Values(lines), weakerOrder))
 }
 
 // weakerRows are the lines of lines as the file holds them: one with a text of

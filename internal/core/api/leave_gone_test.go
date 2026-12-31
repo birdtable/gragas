@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -50,9 +51,7 @@ func TestLeavingPrintsARecordedLineThatWasTakenOut(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{recordFile: standinRow + c.record}
-			for at, text := range c.files {
-				files[at] = text
-			}
+			maps.Copy(files, c.files)
 			u := leaver(t).with(files)
 			p := planOf(t, u.leaves(t, upWorld(t, u), upRepo, false, "leave-1"))
 			if got := saidIn(p, putBack); !slices.Equal(got, c.want) {
@@ -93,10 +92,7 @@ func TestLeavingPrintsARecordedLineThatWasTakenOut(t *testing.T) {
 	t.Run("a project below the repository's root", func(t *testing.T) {
 		t.Parallel()
 		u := leaver(t)
-		below := map[string]string{}
-		for at, text := range u.files {
-			below[at] = text
-		}
+		below := maps.Clone(u.files)
 		// the record's paths are from the repository's root
 		below[recordFile] = standinRow + goneRecordLine("weaker", "svc/own.conf", a, "a off") + goneRecordLine("weaker", "svc/held.conf", a, "c off")
 		below["held.conf"] = "c off\n"

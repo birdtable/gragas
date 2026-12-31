@@ -32,19 +32,19 @@ func Unheld(data []byte, want []WeakerLine) []int {
 // and says whether there is one.
 func takeText(lines []string, taken []bool, text string) bool {
 	for start := range lines {
-		said := ""
+		var said strings.Builder
 		for end := start; end < len(lines) && !taken[end]; end++ {
 			if end > start {
-				said += " "
+				said.WriteByte(' ')
 			}
-			said += lines[end]
-			if said == text {
+			said.WriteString(lines[end])
+			if said.String() == text {
 				for i := start; i <= end; i++ {
 					taken[i] = true
 				}
 				return true
 			}
-			if len(said) >= len(text) {
+			if said.Len() >= len(text) {
 				break
 			}
 		}
