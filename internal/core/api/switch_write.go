@@ -4,7 +4,8 @@ package coreapi
 // S71). The files are an upgrade's, made by the same functions from a pin that names the
 // target: what the target's source withdraws, the pin, the files the target
 // places, the harnesses' files and the lock. The baselines are written beside
-// them. A rule map re-keys the skips and the baselines; a guess re-keys none.
+// them. A rule map re-keys the skips, the lines of change and the baselines; a
+// guess re-keys none.
 
 import (
 	"context"
@@ -55,7 +56,7 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 		Guess: func(rule model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool) {
 			return link.Guess(rank, rule, arrived)
 		},
-		Skips: left.Pin.Skips, Baselines: w.record.Findings, BaselinesFile: w.ledger.file,
+		Skips: left.Pin.Skips, Changes: left.Pin.Changes, Baselines: w.record.Findings, BaselinesFile: w.ledger.file,
 		Fingerprint: got.to.held.Hash, Behind: vouched(got.to.held, to.Rulebook, to.Version, got.to.held.Hash),
 		Engine: engineLines(got.to.held, r.ask.Engine, asIs), Bumped: left.Bumped, Taken: len(got.code.answer.Taken),
 	}}
@@ -65,6 +66,10 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 	w.moves = project.SwitchRecords(s.move)
 	w.r.skips = rekeyed(left.Pin.Skips, w.moves.Skips)
 	w.r.l.Pin.Skips, w.r.l.Pin.Publishers = w.r.skips, got.code.answer.Publishers
+	if err := w.judgeSwitched(w.moves.Changes, got.from.book, got.to.book); err != nil {
+		return switching{}, err
+	}
+	s.move.Values = w.values
 	if err := w.place(ctx, got.from, got.to); err != nil {
 		return switching{}, err
 	}
@@ -92,7 +97,8 @@ func rekeyed(skips []model.Skip, moves []project.SkipMove) []model.Skip {
 func (w switchWrite) files(ctx context.Context, got upgradeGot, s *switching) error {
 	l := w.r.l
 	s.upgrading = upgrading{root: l.Root, folder: l.Folder, code: got.code, plugins: w.brings, notes: w.notes, asked: w.asked, weaker: w.weaker,
-		in:     project.UpgradeInput{Rulebook: l.Pin.Rulebook, To: l.Pin.Version, Say: w.r.say},
+		in:     project.UpgradeInput{Rulebook: l.Pin.Rulebook, To: l.Pin.Version, Say: w.r.say, Moved: w.moved, Values: w.values},
+		open:   w.openRows,
 		inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs),
 		agents: w.agentSections, folders: w.folders, lost: lostFiles(l.Folder, w.agents, w.r.say), kept: w.kept}
 	s.move.Files = project.UpgradeFiles{Pin: w.pinAt.file, Lock: w.lockAt.file, History: path.Join(l.Folder, format.ProjectHistoryFile)}
@@ -115,7 +121,7 @@ func (w switchWrite) files(ctx context.Context, got upgradeGot, s *switching) er
 		}
 		s.targets = append(s.targets, baselines)
 	}
-	pin, err := w.nextPin()
+	pin, err := w.nextPin(s.in.ChangeEdits())
 	if err != nil {
 		return err
 	}
@@ -193,16 +199,21 @@ func (w switchWrite) oneRecord(s *switching) error {
 }
 
 // nextPin is the pin that names the target, with the publishers of the yes and
-// each skip a rule map re-keys. It is read back, so a pin the next command could
+// each skip and line of change a rule map re-keys, and edits made to the
+// latter. It is read back, so a pin the next command could
 // not read is refused, and never written.
-func (w switchWrite) nextPin() (model.Target, error) {
+func (w switchWrite) nextPin(edits []project.ChangeEdit) (model.Target, error) {
 	pin := w.r.l.Pin
-	pin.Skips = w.left.Pin.Skips // each is re-keyed in its own place below
+	// each line is re-keyed in its own place below
+	pin.Skips, pin.Changes = w.left.Pin.Skips, w.left.Pin.Changes
 	data, err := plannedPin(w.r.l.PinPath, w.pinAt.data, pin)
 	if err != nil {
 		return model.Target{}, err
 	}
 	if data, err = project.RekeySkips(data, w.moves.Skips); err == nil {
+		data, err = project.EditChanges(data, edits)
+	}
+	if err == nil {
 		_, err = project.ParsePin(w.r.p.FileNames, w.r.l.PinPath, data)
 	}
 	if err != nil {

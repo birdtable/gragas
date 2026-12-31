@@ -49,6 +49,8 @@ type UpgradeAsk struct {
 	packages *upgradePackages
 	// keep takes the weaker lines open to ask.
 	keep *keeping
+	// values takes the values of the pin's change open to ask.
+	values *valuesAsked
 	// seen is given each reading a plan is made of, nil but for gragas plan.
 	seen func(upgradingAll)
 }
@@ -73,6 +75,8 @@ type upgrading struct {
 	plugins *pluginsYes
 	// onCI says the line CI approves the lock's plugins with, where it changes.
 	onCI []model.Section
+	// open are the questions about a changed value the plan leaves open.
+	open []string
 	// weaker names each of the project's lines that is weaker than a rule.
 	weaker  []model.Section
 	targets []model.Target
@@ -125,6 +129,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 		return nil, nil, unreadNotReady(err)
 	}
 	ua.packages, ua.keep = &upgradePackages{}, newKeeping(p, "", names.Mask)
+	ua.values = &valuesAsked{}
 	run := upgradeRun{p: p, who: who, ua: ua, names: names}
 	first, err := run.read(ctx)
 	if err != nil {
@@ -176,7 +181,9 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	if !first.nests(first.each[0]) {
 		// only the project the run is in is asked about its weaker lines
 		ch.ask(ua.keep)
+		ch.values = ua.values
 	}
+	ch.elsewhere = func() []string { return cur.openBelow(names.Mask) }
 	ch.closing = func() (string, string) { return cur.closing(ch.ran) }
 	ch.notes = func() []string { return cur.notes(names.Mask) }
 	ch.ci = func() model.ProjectWiring { return cur.ci() }
@@ -250,6 +257,9 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	if err != nil {
 		return upgrading{}, err
 	}
+	if err := w.judgeChanges(ua.values, got.from, got.to); err != nil {
+		return upgrading{}, err
+	}
 	// the lock will name the installed build of the release it takes
 	w.installed = got.place
 	if err := w.place(ctx, got.from, got.to); err != nil {
@@ -262,6 +272,7 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	if err != nil {
 		return upgrading{}, err
 	}
+	u.open = w.openRows
 	if u.moved, err = w.movedLines(ctx, got, u.ci); err != nil {
 		return upgrading{}, err
 	}

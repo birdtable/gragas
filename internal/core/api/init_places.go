@@ -221,7 +221,20 @@ func (r projectPlaces) naming(targets []model.Target, pl model.Plan, say func(st
 		return nil, model.Plan{}, &apply.RefusedError{Reason: saidSentence(err.Error(), say)}
 	}
 	pl.Sections = slices.Insert(pl.Sections, 0, section)
-	data, err := plannedPin(r.l.PinPath, r.pinWas, r.l.Pin)
+	after := "the places the project names"
+	if _, lacks := project.FillWas(r.l.Pin.Changes, r.book.Rules); lacks {
+		after += ", and was in its lines of change"
+	}
+	return r.writingPin(targets, pl, after)
+}
+
+// writingPin is targets with the pin written first where its bytes move, and pl
+// saying after of it. gragas writes was, the release's value a line of change
+// replaces, whenever it writes the pin so.
+func (r projectPlaces) writingPin(targets []model.Target, pl model.Plan, after string) ([]model.Target, model.Plan, error) {
+	pin := r.l.Pin
+	pin.Changes, _ = project.FillWas(pin.Changes, r.book.Rules)
+	data, err := plannedPin(r.l.PinPath, r.pinWas, pin)
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
@@ -229,6 +242,6 @@ func (r projectPlaces) naming(targets []model.Target, pl model.Plan, say func(st
 	if apply.DigestBytes(data) == r.inputs[0].Digest {
 		return targets, pl, nil
 	}
-	pl.Delta.Changes = append(slices.Clone(pl.Delta.Changes), model.Change{Entity: "file:" + r.l.PinPath, Field: "content", After: "the places the project names"})
+	pl.Delta.Changes = append(slices.Clone(pl.Delta.Changes), model.Change{Entity: "file:" + r.l.PinPath, Field: "content", After: after})
 	return append([]model.Target{{Path: r.l.PinPath, Before: r.inputs[0].Digest, Data: data}}, targets...), pl, nil
 }

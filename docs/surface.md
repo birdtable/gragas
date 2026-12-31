@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:d9f16efb991b770fcf469f35bec420f4c8bdb39dae89bfd7133339b7d5f9a3c3`
+Listing digest: `sha256:f3f59347d50d041794b394a9075cbd4ea1fa60f2da0d2d5b041129dd63c381ad`
 
-Listing sum: `c1ed1abbe1a42d78a184e1eee88a14f7f7b41e034037c366c49f4a7cdfda0c62`
+Listing sum: `40626e9d1bf859a37ab15e44db0d8d76e1e82932af7f2b972ce8f97c83238762`
 
 ## internal/port
 
@@ -238,7 +238,7 @@ Listing sum: `c1ed1abbe1a42d78a184e1eee88a14f7f7b41e034037c366c49f4a7cdfda0c62`
 
 ## internal/model
 
-1130 exported names.
+1134 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -767,12 +767,14 @@ Listing sum: `c1ed1abbe1a42d78a184e1eee88a14f7f7b41e034037c366c49f4a7cdfda0c62`
 - `ListedSince` (type) **internal**: `struct{Ref, Commit string; Unasked bool}` - ListedSince is the ref a list is narrowed to, as the run was given it and masked, and the full name of the commit it stood for.
 - `LiveRule` (func) **internal**: `func(r Rule) bool` - LiveRule says whether a rule is a rule of the release: active or trial.
 - `Lock` (type) **internal**: `string` - Lock names one of the three locks a run takes.
+- `LockAsked` (type) **internal**: `` struct{Tool string `json:"tool"`; Key string `json:"key"`; Was string `json:"was"`} `` - LockAsked is one setting whose question is open.
 - `LockFile` (type) **internal**: `` struct{Path string `json:"path"`; Digest string `json:"digest"`} `` - LockFile is a file the lock holds by digest.
 - `LockFill` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Options map[string]any `json:"options,omitzero"`; Fills any `json:"fills,omitempty"`} `` - LockFill is one binding of an entry that places fill.
 - `LockGragas` (type) **internal**: `` struct{Version string `json:"version"`; Sums GragasSums `json:"sums"`} `` - LockGragas is one release of gragas, held by the sums its checksums.txt stated when the lock was written.
 - `LockPlugin` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest string `json:"digest"`} `` - LockPlugin is a plugin entry of the lock.
 - `LockProvenance` (type) **internal**: `` struct{From LockRelease `json:"from"`; To LockRelease `json:"to"`; On string `json:"on"`; Map string `json:"map"`} `` - LockProvenance is the last upgrade or switch of a project: from what to what, on what day, and what matched the rules of one to the other's.
-- `LockRecord` (type) **internal**: `` struct{Format int `json:"format"`; Release string `json:"release"`; Version string `json:"version"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Package string `json:"package"`; Files []LockFile `json:"files"`; Tools []LockFile `json:"tools"`; Plugins []LockPlugin `json:"plugins"`; Written []WrittenFile `json:"written"`; Gragas LockGragas `json:"gragas"`; Provenance *LockProvenance `json:"provenance,omitzero"`; Waits []LockWait `json:"waits,omitempty"`} `` - LockRecord is the lock of a project in its final form: what the release resolved to and the digests that hold it, read from and written to .gragas/lock.json.
+- `LockRecord` (type) **internal**: `` struct{Format int `json:"format"`; Release string `json:"release"`; Version string `json:"version"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Package string `json:"package"`; Files []LockFile `json:"files"`; Tools []LockFile `json:"tools"`; Plugins []LockPlugin `json:"plugins"`; Written []WrittenFile `json:"written"`; Gragas LockGragas `json:"gragas"`; Provenance *LockProvenance `json:"provenance,omitzero"`; Waits []LockWait `json:"waits,omitempty"`; Asked []LockAsked `json:"asked,omitempty"`} `` - LockRecord is the lock of a project in its final form: what the release resolved to and the digests that hold it, read from and written to .gragas/lock.json.
+- `LockRecord.AskedRows` (method) **internal**: `func() []LockAsked` - AskedRows are the open questions about a value, as the lock lists them, or none when there is no lock.
 - `LockRecord.PlacedFiles` (method) **internal**: `func() []LockFile` - PlacedFiles are the files gragas placed, as the lock lists them, or none when there is no lock.
 - `LockRecord.ReleaseFingerprint` (method) **internal**: `func() string` - ReleaseFingerprint is the fingerprint the lock holds its release to, or "" when there is no lock.
 - `LockRecord.ReleaseVersion` (method) **internal**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
@@ -894,7 +896,7 @@ Listing sum: `c1ed1abbe1a42d78a184e1eee88a14f7f7b41e034037c366c49f4a7cdfda0c62`
 - `Pin` (type) **internal**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Tags []string `json:"tags"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; Places map[string]any `json:"places,omitzero"`; Publishers []string `json:"publishers,omitzero"`; Skips []Skip `json:"skip,omitzero"`; Levels []PinLevel `json:"level,omitzero"`; Changes []PinChange `json:"change,omitzero"`; NotOurRenderings []NotOurRendering `json:"not_our_renderings,omitzero"`; Take []Take `json:"take,omitzero"`; Own string `json:"own,omitzero"`; Name string `json:"name,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json).
 - `Pin.Kinds` (method) **internal**: `func() []string` - Kinds are the names of the pin's kind tags, in its order; nil when none.
 - `Pin.Parts` (method) **internal**: `func() []string` - Parts are the names of the pin's part tags, in its order.
-- `PinChange` (type) **internal**: `` struct{Rule string `json:"rule"`; Value any `json:"value"`; Tool string `json:"tool,omitzero"`; Key string `json:"key,omitzero"`; In []string `json:"in,omitzero"`; Reason string `json:"reason"`; Owner string `json:"owner,omitzero"`; ApprovedBy string `json:"approved_by,omitzero"`; ReviewBy string `json:"review_by,omitzero"`; Line int `json:"-"`} `` - PinChange is one line of the pin's change member: one rule with another value than the release gives it, for good.
+- `PinChange` (type) **internal**: `` struct{Rule string `json:"rule"`; Value any `json:"value"`; Was any `json:"was,omitzero"`; Tool string `json:"tool,omitzero"`; Key string `json:"key,omitzero"`; In []string `json:"in,omitzero"`; Reason string `json:"reason"`; Owner string `json:"owner,omitzero"`; ApprovedBy string `json:"approved_by,omitzero"`; ReviewBy string `json:"review_by,omitzero"`; Line int `json:"-"`} `` - PinChange is one line of the pin's change member: one rule with another value than the release gives it, for good.
 - `PinLevel` (type) **internal**: `` struct{For string `json:"for"`; Is Loudness `json:"is"`; In []string `json:"in,omitzero"`; Reason string `json:"reason,omitzero"`; Until string `json:"until,omitzero"`; Line int `json:"-"`; Package string `json:"-"`; File string `json:"-"`; Waiting bool `json:"-"`} `` - PinLevel is one line of the pin's level member: how loud the project has the rules For names.
 - `Place` (type) **internal**: `struct{ID string; Shape string; Line string; Example string; Exempts bool; One bool; OwnGroups bool}` - Place is one thing a project says about itself, for the options of a binding.
 - `PlaceConfig` (const) **internal**: `Placeholder = "{config}"` - PlaceConfig is the config path.
@@ -1306,6 +1308,8 @@ Listing sum: `c1ed1abbe1a42d78a184e1eee88a14f7f7b41e034037c366c49f4a7cdfda0c62`
 - `ValidateCheck` (const) **internal**: `= EnginePart + ".validate.1"` - ValidateCheck is the id every result of validate carries in SARIF, listed once in the tool's rules.
 - `Validation` (type) **internal**: `` struct{Dir string; Rules int; Findings []Finding; Notices []Notice; Held int; Refused bool `json:"-"`} `` - A Validation is what validate found in a rulebook: where its files are, how many rules it holds, what is wrong with it and what is only worth saying.
 - `Validation.Word` (method) **internal**: `func() Word` - Word is how validate ends on v: findings when there is one, otherwise done.
+- `ValueFollow` (const) **internal**: `= "follow"` - The answers to the question about a value of a line of change; "" is none, and leaves it open.
+- `ValueKeep` (const) **internal**: `= "keep"` - The answers to the question about a value of a line of change; "" is none, and leaves it open.
 - `ValueScale` (type) **internal**: `` struct{Off []any `json:"off_values,omitempty"`; Order []any `json:"order,omitempty"`; Keys []KeyScale `json:"keys,omitempty"`} `` - ValueScale is how a tool's entry values stand against one another: each a scalar as the adapter writes it (a bool, a number or a text), none twice, and none both off and in the order.
 - `Verify` (type) **internal**: `` struct{Tools []VerifyTool `json:"tools"`; Rules []VerifyRule `json:"rules"`} `` - Verify is what a verify of a project came to: the answer for each rule that has a binding, and how each tool of those bindings was run.
 - `Verify.Count` (method) **internal**: `func(answer string) int` - Count is how many rules got answer.
@@ -2832,6 +2836,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `6ec3a9eef6be2735a644b22dc0f102f0b5e81392a07da3086d19314c642c0fef` model gains ArchiveRulebook, the request of gragas archive: the rulebook that takes this one's place. FetchWithdrawn gains archived, the archive the withdrawn list names, so fetch names the successor as check does: additive in the fetch document. LockRecord gains PlacedFiles, the files gragas placed as the lock lists them. Internal.
 - step `cdf3421dd07b37eba65779fbcbbda5ccd746ce8612807b9207aabd4fc4553f31` The archive command joined with the pieces before it: its exported names beside theirs.
 - step `784833c5a0974e85303928b44113f7a3fdcd2da79fa69a06243675f0c2c688ca` Rules that wait (spec S39): the lock gains waits, core/project gains the values in force, NextWaits and their words, and the new command gragas raise takes a waiting value. Additive.
+- step `2a0bdec090bac7f62f3f0185919c2e7c8464eeaa42eecfe1ffa87d0cdc30674b` a rule with another value in the pin: Pin gains Changes, the lock gains asked and changed waits, and the diff and documents name a changed value. Internal.
 - step `2db7e99b9dcbca2a4db060377d513ae9803a8f71747c34613374e2a071f46a35` Rules that wait joined with the pieces before it: their exported names beside switch and archive. A switch leaves nothing waiting.
 - step `efeb61e5cdc5e64cf6c229eaa582ffe80b7dc83c60dc504db1cfa7c6c60d3a1f` model.VerifyBreak names every config file the run gave the tool: File becomes Files, a list. The command is not released. Experimental.
 - step `7acb7f56e850ea45e17d2b26bf384f852a09cc5ea9871ede2757edf021a469fb` gragas baseline takes a report file with --check, --new-rules, --moved and --tool in place of a baseline id and its flags; the baselines document and its gate kinds are gone, and the record of weaker lines holds old findings.
@@ -2847,3 +2852,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `40e6aaa90746e276b247c25c648441fa15b7f49b67226885e7441f4114694415` The drafts of own rules joined with rules that wait, the pin's lines of change and the levels a package sets: the surface of both lines, and the step for rules that wait, which both held, counted once.
 - step `592330a9d8a2017c84eec15f23379ee01bcda5bd7656a9c6af146b4d1371be60` model.HeldIsNotKnown, the state of a project's own check of a rule whose tool a plugin alone may read, which status does not open. Internal.
 - step `7c46d087e9f9ac5312ce399f092860acb3b15373f19e82d274acab50d195a4bc` model.LockRecord gains WaitRows, the rows of the rules that wait, none without a lock. Internal.
+- step `4c9a7bebb96ce904e065e21ed76bd8f2c04256166f5636a2c216bc28be9bf2d8` A change line's open question joined with what has landed since: model.LockAsked and the lock's and the lines' members that hold the rulebook's value a line replaced. Internal.
+- step `07cef934f02c7b2fc98798b1897b710fa58cc66ebd0261aba68a75ca087d20dd` model.ValueKeep and model.ValueFollow, the answers to the question about a value, and LockRecord.AskedRows, the open questions, none without a lock. Internal.
