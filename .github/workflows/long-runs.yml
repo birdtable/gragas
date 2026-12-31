@@ -27,10 +27,11 @@ jobs:
             tools/go.sum
             tools.lock
       # The repository's own tests hold this file to main's words, so the tree that is measured has main's copy back,
-      # in a commit of the runner's own: main 399cd77270 and the two files of raised limits.
+      # in a commit of the runner's own: main 399cd77270 and the three files of raised limits.
       - name: put main's workflow back
         shell: bash
         run: |
+          git checkout -q --detach
           git checkout 399cd77270f539c5c553c1adaa5d774dc3441fde -- .github/workflows/long-runs.yml
           git -c user.name=trial -c user.email=trial@users.noreply.github.com commit -q -m 'ci: put the workflow back for the trial'
           git status --porcelain
