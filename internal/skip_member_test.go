@@ -703,8 +703,9 @@ func TestTheCommitRunsAFormatMemberOnlyWhenAnInputIsStaged(t *testing.T) {
 }
 
 // TestAStaleGoldenIsRedAtPush is a plant: in a scratch module whose journeys package
-// compares a command's output with a golden, the push member journeys-goldens (run with --force, the
-// tree being the base's) is green over the golden and red over one that no longer matches the output.
+// compares a command's output with a golden, one test in each half of the goldens, the push member
+// journeys-goldens (run with --force, the tree being the base's) is green over the goldens and red over
+// either one that no longer matches the output.
 func TestAStaleGoldenIsRedAtPush(t *testing.T) {
 	t.Parallel()
 	dir := skipRepo(t)
@@ -723,7 +724,7 @@ func main() {
 	fmt.Println(d)
 }
 `)
-	if err := os.WriteFile(filepath.Join(dir, "internal", "journeys", "goldens.txt"), []byte("TestTheOutput\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "internal", "journeys", "goldens.txt"), []byte("TestAnOutput\nTestTheOutput\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	appendTo(t, dir, "internal/journeys/j_test.go", `package journeys
@@ -735,8 +736,12 @@ import (
 
 func output() string { return "the output\n" }
 
-func TestTheOutput(t *testing.T) {
-	want, err := os.ReadFile("testdata/a.golden")
+func TestAnOutput(t *testing.T) { compare(t, "testdata/a.golden") }
+
+func TestTheOutput(t *testing.T) { compare(t, "testdata/t.golden") }
+
+func compare(t *testing.T, name string) {
+	want, err := os.ReadFile(name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -746,19 +751,25 @@ func TestTheOutput(t *testing.T) {
 }
 `)
 	appendTo(t, dir, "go.mod", "go 1.27\n")
-	if err := os.WriteFile(filepath.Join(dir, "internal", "journeys", "testdata", "a.golden"), []byte("the output\n"), 0o600); err != nil {
-		t.Fatal(err)
+	golden := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, "internal", "journeys", "testdata", name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
+	golden("a.golden", "the output\n")
+	golden("t.golden", "the output\n")
 	gate, env := goldensTools(t, dir)
 	if out, ok := taskWith(t, dir, env, "--force", "journeys-goldens", gate); !ok {
-		t.Fatalf("journeys-goldens is red over a matching golden:\n%s", out)
+		t.Fatalf("journeys-goldens is red over matching goldens:\n%s", out)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "internal", "journeys", "testdata", "a.golden"), []byte("the old output\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	out, ok := taskWith(t, dir, env, "--force", "journeys-goldens", gate)
-	if ok || !strings.Contains(out, "golden differs") {
-		t.Fatalf("journeys-goldens is not red over a stale golden (ok=%v):\n%s", ok, out)
+	for _, name := range []string{"a.golden", "t.golden"} {
+		golden(name, "the old output\n")
+		out, ok := taskWith(t, dir, env, "--force", "journeys-goldens", gate)
+		if ok || !strings.Contains(out, "golden differs") {
+			t.Fatalf("journeys-goldens is not red over a stale %s (ok=%v):\n%s", name, ok, out)
+		}
+		golden(name, "the output\n")
 	}
 }
 
