@@ -18,7 +18,7 @@ for n in 1 2; do
   echo "run $n: the plant was reached $marks times"
   if [ "$marks" -eq 0 ]; then bad=1; fi
   head -20 "/tmp/plant$n.names"
-  grep -m 12 -E 'seed 4242|boundary' "/tmp/plant$n.log"
+  grep -m 4 -A 4 -E 'seed 4242, point' "/tmp/plant$n.log"
 done
 if [ -s /tmp/plant1.names ] && diff /tmp/plant1.names /tmp/plant2.names; then echo "both runs are red at the same boundaries"; else bad=1; fi
 git apply -R "$d/write-path.patch" || exit 1
