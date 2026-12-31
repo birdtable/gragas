@@ -24,6 +24,13 @@ func TestALinkMadeBeforeItsFolderThatLeadsOutIsOutside(t *testing.T) {
 		t.Fatal(err)
 	}
 	testenv.Link(t, away, filepath.Join(dir, "late"))
+	// The link made before its folder is the case under test, which testenv.Link
+	// refuses at the test's end where the folder is there: it is gone by then.
+	t.Cleanup(func() {
+		if err := os.Remove(away); err != nil {
+			t.Error(err)
+		}
+	})
 	if err := os.Mkdir(away, 0o750); err != nil {
 		t.Fatal(err)
 	}
