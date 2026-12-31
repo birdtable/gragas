@@ -45,6 +45,33 @@ type weakerSeen struct {
 	named map[seenLine]bool
 	// comments are what the plan read of the comments that switch a rule off
 	comments commentSeen
+	// top is the repository's root and below the project's folder in it, for
+	// init, whose comparisons name files from that folder; both are "" where
+	// they name them from the root already
+	top   model.Root
+	below string
+}
+
+// fromTop is lines, as a comparison named them, with each file named from the
+// repository's root, as check and upgrade name it, and each folder too where
+// the comparison named folders.
+func (s *weakerSeen) fromTop(lines []project.WeakerLine, folders bool) []project.WeakerLine {
+	for i := range lines {
+		lines[i].File = path.Join(s.below, lines[i].File)
+		if folders {
+			lines[i].Folder = path.Join(s.below, lines[i].Folder)
+		}
+	}
+	return lines
+}
+
+// linesAt is the root the recorded files are read from, root where they are
+// named from it.
+func (s *weakerSeen) linesAt(root model.Root) model.Root {
+	if s.below == "" {
+		return root
+	}
+	return s.top
 }
 
 type seenLine struct {
@@ -63,7 +90,7 @@ func (s *weakerSeen) read(tool string, req plugin.CompareRequest, got plugin.Com
 		s.whole = map[toolFile]bool{}
 	}
 	for _, f := range req.Own {
-		s.whole[toolFile{tool, f.Path}] = len(got.Unread) == 0 && len(got.Unseen) == 0
+		s.whole[toolFile{tool, path.Join(s.below, f.Path)}] = len(got.Unread) == 0 && len(got.Unseen) == 0
 	}
 	s.ran(tool)
 }
@@ -143,10 +170,11 @@ func (s *weakerSeen) weakerRecordWrite(tree port.Tree, root model.Root, folder s
 	}
 	added := s.unwritten(record)
 	// the old findings stay as they are: gragas baseline alone counts them
-	next := project.WeakerRecord{Tools: slices.Concat(record.Tools, added), Lines: s.stillThere(tree, root, record.Lines),
+	at := s.linesAt(root)
+	next := project.WeakerRecord{Tools: slices.Concat(record.Tools, added), Lines: s.stillThere(tree, at, record.Lines),
 		FindingTools: record.FindingTools, Findings: record.Findings}
 	gone := len(record.Lines) - len(next.Lines)
-	next.Gone = s.goneLines(tree, root, record, next.Lines)
+	next.Gone = s.goneLines(tree, at, record, next.Lines)
 	back, _ := project.MatchWeaker(next.Gone, record.Gone)
 	comments := s.comments.write(record, &next)
 	if len(added) == 0 && gone == 0 && len(back) == 0 && len(comments) == 0 {

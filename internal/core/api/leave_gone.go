@@ -62,7 +62,7 @@ func (r *leaveRun) putBackSaid(say func(string) string) []string {
 	}
 	for _, l := range values {
 		where := at(l.File)
-		if l.Folder != "" {
+		if l.Folder != "" && l.Folder != below {
 			where += ", in " + at(l.Folder)
 		}
 		said := where + ": the value " + saidLine(l.Theirs, say) + " was recorded and is gone, and gragas can't tell whether it is back"

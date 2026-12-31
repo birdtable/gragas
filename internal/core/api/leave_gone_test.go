@@ -8,6 +8,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -96,6 +97,7 @@ func TestLeavingPrintsARecordedLineThatWasTakenOut(t *testing.T) {
 		// the record's paths are from the repository's root
 		below[recordFile] = standinRow + goneRecordLine("weaker", "svc/own.conf", a, "a off") + goneRecordLine("weaker", "svc/held.conf", a, "c off")
 		below["held.conf"] = "c off\n"
+		below[recordFile] += `{"file":"svc/code.conf","folder":"svc","format":1,"kind":"weaker-value-gone","rule":"base.errors.9","theirs":"\"warn\"","tool":"standin"}` + "\n"
 		files := map[string]string{}
 		for at, text := range below {
 			files["svc/"+at] = text
@@ -104,7 +106,7 @@ func TestLeavingPrintsARecordedLineThatWasTakenOut(t *testing.T) {
 		w := upWorld(t, u)
 		w.SeedRepo(w.Seed(upRepo+"/svc", below), porttest.Repo{Bases: noBaseRef()})
 		p := planOf(t, u.leaves(t, w, upRepo+"/svc", false, "leave-1"))
-		if got, want := saidIn(p, putBack), []string{`own.conf, which is gone: "a off"`}; !slices.Equal(got, want) {
+		if got, want := saidIn(p, putBack), []string{`own.conf, which is gone: "a off"`, `code.conf: the value "\"warn\"" was recorded and is gone, and gragas can't tell whether it is back`}; !slices.Equal(got, want) {
 			t.Errorf("leave says %q, want %q", got, want)
 		}
 	})
@@ -144,5 +146,96 @@ func TestAWriteOfTheRecordKeepsTheLinesThatAreGone(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestLeavingAProjectInAFolderReadsWhatInitRecorded: init run in svc/ of a
+// repository names its record's files from the repository's root, so leave says
+// nothing of a recorded line that is still there, prints one that was taken out,
+// and a second init keeps the record as it is.
+// Risk: a line that is still in its file is said to be gone, and then kept so.
+func TestLeavingAProjectInAFolderReadsWhatInitRecorded(t *testing.T) {
+	t.Parallel()
+	const dir = upRepo + "/svc"
+	tree := placingRelease(t)
+	shipsPlugin(t, tree, "standin", places, mergesOwn()...)
+	w, _, f := projectInitWorldOf(t, tree, "")
+	repo := w.Seed(upRepo, map[string]string{".git": "gitdir: elsewhere\n", "svc/" + ownAt: ownThree})
+	root := w.Seed(dir, map[string]string{ownAt: ownThree})
+	w.SeedRepo(repo, porttest.Repo{Bases: noBaseRef()})
+	w.SeedRepo(root, porttest.Repo{Bases: noBaseRef()})
+	p := comparingBound(w, root)
+	servedBy(w, root, "other", "1.0.0", "other")
+	approvesShipped(w, tree)
+	initiates := func() {
+		t.Helper()
+		if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done {
+			t.Fatalf("init ended %+v (%s), want done", out, said(out.Refusal))
+		}
+	}
+	u := leaver(t)
+	leaveSaid := func(run string) []string {
+		t.Helper()
+		return saidIn(planOf(t, u.leaves(t, w, dir, false, run)), putBack)
+	}
+
+	initiates()
+	recorded, _ := w.File(root, weakerFile)
+	if !strings.Contains(recorded, `"file":"svc/`+ownAt+`","format":1,"kind":"weaker"`) {
+		t.Errorf("the record holds %q, want its file named from the repository's root", recorded)
+	}
+	if got := leaveSaid("leave-1"); got != nil {
+		t.Errorf("with the line there leave says %q", got)
+	}
+	initiates()
+	if have, _ := w.File(root, weakerFile); have != recorded {
+		t.Errorf("after a second init the record holds %q, want %q", have, recorded)
+	}
+	// a comparison that stops naming a line leaves it to its file
+	every := p.OnCompare
+	p.OnCompare = func(in plugin.CompareRequest) (plugin.CompareResponse, error) {
+		out, err := every(in)
+		out.Lines = []plugin.CompareLine{}
+		return out, err
+	}
+	initiates()
+	if have, _ := w.File(root, weakerFile); strings.Contains(have, "weaker") {
+		t.Errorf("with the line in its file the record holds %q, want it gone from it", have)
+	}
+	p.OnCompare = every
+	write(t, w, root, weakerFile, recorded)
+	write(t, w, repo, "svc/"+ownAt, "b on\n")
+	write(t, w, root, ownAt, "b on\n")
+	if got, want := leaveSaid("leave-2"), []string{ownAt + `: "a off"`}; !slices.Equal(got, want) {
+		t.Errorf("taken out, leave says %q, want %q", got, want)
+	}
+}
+
+// TestInitThatCannotTellItsFolderWritesNoRecord: where the repository around the
+// folder cannot be looked for, init writes no record and says why.
+// Risk: a record whose files are named from the wrong folder.
+func TestInitThatCannotTellItsFolderWritesNoRecord(t *testing.T) {
+	t.Parallel()
+	tree := placingRelease(t)
+	shipsPlugin(t, tree, "standin", places, mergesOwn()...)
+	w, _, f := projectInitWorldOf(t, tree, "")
+	root := w.Seed("/repo/svc", map[string]string{ownAt: ownThree})
+	comparingBound(w, root)
+	servedBy(w, root, "other", "1.0.0", "other")
+	approvesShipped(w, tree)
+	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
+	p := w.Ports()
+	p.Tree = blind{p.Tree}
+	ch, err := coreapi.InitProject(p, root, f, coreapi.Lines{Command: "c", Applies: "c --apply", Who: "w"}, "run-1", "v0.0.0-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown, _ := ch.Preview(t.Context())
+	if got := saidIn(shown.Plan, "The record of your weaker lines is not written"); len(got) != 1 {
+		t.Errorf("the plan says %q of the record, want one reason", got)
+	}
+	ch.Apply(t.Context(), "")
+	if have, there := w.File(root, weakerFile); there {
+		t.Errorf("init wrote the record %q", have)
 	}
 }
