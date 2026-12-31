@@ -36,10 +36,15 @@ func (c *placedCheck) above(repo fs.FS, tool string) {
 			c.unjudgedTool(tool, "a config of "+tool+" at the repository's root was not looked for, "+plugin.Shown(name)+": "+err.Error())
 			continue
 		}
-		if stop == "" || said[stop] || c.placedAbove(stop) {
+		if stop == "" || said[stop] {
 			continue
 		}
 		said[stop] = true
+		// the lock may name the file as the plugin spells it, where the disk
+		// takes that for the spelling it shows; behind a link no file was seen
+		if c.placedAbove(stop) || !onWay && c.placedAbove(name) {
+			continue
+		}
 		msg := tool + " takes " + plugin.Shown(stop) + " when it runs without " + plugin.Shown(words)
 		fix := "delete it, so that the placed file is the one config of " + tool
 		if own, ok := c.from.owns[tool]; ok {
