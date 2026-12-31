@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 )
 
@@ -14,7 +15,7 @@ import (
 // interface.
 func TestTheWorldLoadsARulebookKeptInTables(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, text := range map[string]string{
 		"rulebook.json": `{"checker_proof":null,"checker_second_reviewer":false,"contract":3,"contribution":"proposals","decision_required":true,"docs_url":null,` +
 			`"kind":"base","language":"en","licence_checker_code":null,"licence_presets":"MIT","licence_rules":"CC-BY-4.0","name":"demo","reasoning_words":0,` +
@@ -37,7 +38,7 @@ func TestTheWorldLoadsARulebookKeptInTables(t *testing.T) {
 		}
 	})
 	// A made-up word of the statement, listed.
-	list := filepath.Join(t.TempDir(), "names.txt")
+	list := filepath.Join(testenv.TempDir(t), "names.txt")
 	if err := os.WriteFile(list, []byte("\\bquorvex\\b\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

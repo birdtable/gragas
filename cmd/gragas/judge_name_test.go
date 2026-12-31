@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -19,7 +20,7 @@ import (
 func TestMainsPluginHostRefusesAToolNamedGragas(t *testing.T) {
 	t.Parallel()
 	ref := model.PluginRef{Name: "standin", Version: "1.0.0"}
-	names := testWorld(t, nil, config.Config{StateDir: t.TempDir()}).FileNames
+	names := testWorld(t, nil, config.Config{StateDir: testenv.TempDir(t)}).FileNames
 	for name, says := range map[string]string{"gragas": "gragas's own name", "Gragas": "/tool"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

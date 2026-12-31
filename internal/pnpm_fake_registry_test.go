@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/repo/archivetest"
 	"github.com/birdtable/gragas/internal/repo/nettest"
@@ -176,7 +177,7 @@ func (p pnpmRun) as(t *testing.T, dir string, cmd *exec.Cmd, registry, px string
 	t.Helper()
 	home := p.home
 	if home == "" {
-		home = t.TempDir()
+		home = testenv.TempDir(t)
 	}
 	// The caller's exec.Command looked pnpm up on this process's PATH, which is not the run's.
 	if cmd.Args[0] != "pnpm" {
@@ -250,7 +251,7 @@ const pnpmDeadline = 2 * time.Minute
 // asks is nil when pnpm, so set up, says it will ask the fake registry.
 func (p pnpmRun) asks(t *testing.T, registry, px string) error {
 	t.Helper()
-	out, err := p.as(t, t.TempDir(), exec.CommandContext(t.Context(), "pnpm", "config", "get", "registry"), registry, px)
+	out, err := p.as(t, testenv.TempDir(t), exec.CommandContext(t.Context(), "pnpm", "config", "get", "registry"), registry, px)
 	if err != nil {
 		return fmt.Errorf("the pinned pnpm would not say which registry it asks: %w\n%s", err, out)
 	}
@@ -286,9 +287,9 @@ type freeze struct {
 func (p pnpmRun) frozen(t *testing.T, px string, f freeze) (string, string, error) {
 	t.Helper()
 	if f.warm {
-		p.home = t.TempDir()
+		p.home = testenv.TempDir(t)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	pj := `{"name": "plant", "version": "0.0.0", "private": true, "dependencies": {"` + f.dep + `": "1.0.0"}}` + "\n"
 	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(pj), 0o600); err != nil {
 		t.Fatal(err)

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/confine"
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
@@ -137,7 +138,7 @@ func TestALockWhoseStateFolderIsALinkTurnedBeforeTheTakeIsTakenInTheCheckedFolde
 		for _, which := range []model.Lock{model.RunLock, model.RootLock, model.LogLock} {
 			t.Run(caller.name+" "+string(which), func(t *testing.T) {
 				t.Parallel()
-				base := t.TempDir()
+				base := testenv.TempDir(t)
 				first, second := filepath.Join(base, "first"), filepath.Join(base, "second")
 				for _, d := range []string{first, second} {
 					if err := os.Mkdir(d, 0o700); err != nil {
@@ -150,7 +151,7 @@ func TestALockWhoseStateFolderIsALinkTurnedBeforeTheTakeIsTakenInTheCheckedFolde
 				}
 				dir := filepath.Join(base, "state")
 				a, b := &hostfs.Lock{Dir: dir, Clock: lockInstant()}, &hostfs.Lock{Dir: dir, Clock: lockInstant()}
-				root := model.Root(filepath.Join(t.TempDir(), "r1"))
+				root := model.Root(filepath.Join(testenv.TempDir(t), "r1"))
 				h, err := caller.take(a, t.Context(), root, which)
 				if err != nil {
 					t.Fatalf("control: %s before the turn: %v", caller.name, err)

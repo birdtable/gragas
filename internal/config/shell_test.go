@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-shell/shell"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 )
 
@@ -108,7 +109,7 @@ func TestTheShellRefusalNamesEveryDialectTheKitHas(t *testing.T) {
 // here: a layout spelled here turned the shell key tests red on Windows.
 func shellSettings(t *testing.T) (e map[string]string, file string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	e = moving(t, map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}, func(f string) string { return filepath.Join(dir, f) })
 	return e, filepath.Join(folders(t, e).Config, "settings.json")
 }

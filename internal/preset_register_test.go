@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/layers"
 	"github.com/birdtable/gragas/internal/ordered"
@@ -179,7 +180,7 @@ func lintMod(t *testing.T, bin, dir string) (string, bool) {
 	// A planted module is never resolved: the cache is a cold folder of its own,
 	// so a module the host's cache holds loads from nowhere, and the checksum
 	// lookup is off, so go never dials sum.golang.org.
-	cmd.Env = []string{"GOFLAGS=-mod=mod", "GOPROXY=off", "GOSUMDB=off", "GOMODCACHE=" + t.TempDir()}
+	cmd.Env = []string{"GOFLAGS=-mod=mod", "GOPROXY=off", "GOSUMDB=off", "GOMODCACHE=" + testenv.TempDir(t)}
 	return lint(t, bin, dir, cmd)
 }
 

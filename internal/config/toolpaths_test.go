@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 )
 
@@ -20,7 +21,7 @@ import (
 // unchecked.
 func TestAToolPathIsCheckedAsWrittenAndHeldInTheSlashForm(t *testing.T) {
 	t.Parallel()
-	root, tool := filepath.Join(t.TempDir(), "app"), filepath.Join(t.TempDir(), "bin", "lint")
+	root, tool := filepath.Join(testenv.TempDir(t), "app"), filepath.Join(testenv.TempDir(t), "bin", "lint")
 	s, err := config.Parse("/repo/c/settings.json", []byte(doc(fmt.Sprintf(`"tool-paths": {%q: {"lint@1.2.3": %q}}`, root, tool))))
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +50,7 @@ func TestAToolPathIsCheckedAsWrittenAndHeldInTheSlashForm(t *testing.T) {
 // setting, or a slash form letting a climb through.
 func TestAProgramInTheModelFormIsClean(t *testing.T) {
 	t.Parallel()
-	slash := filepath.ToSlash(filepath.Join(t.TempDir(), "usr", "git"))
+	slash := filepath.ToSlash(filepath.Join(testenv.TempDir(t), "usr", "git"))
 	for name, c := range map[string]struct {
 		path string
 		ok   bool

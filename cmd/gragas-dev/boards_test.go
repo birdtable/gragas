@@ -5,13 +5,15 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestTheBoardsCheckIsRedOnATreeWithNothingToRebuild holds the fail closed: a root with
 // no Relations page in canvas/ is an error, never a pass.
 func TestTheBoardsCheckIsRedOnATreeWithNothingToRebuild(t *testing.T) {
 	t.Parallel()
-	root := t.TempDir()
+	root := testenv.TempDir(t)
 	for _, d := range []string{"explorer/boards", "docs/explorer-boards/canvas", "explorer/core"} {
 		if err := os.MkdirAll(filepath.Join(root, d), 0o700); err != nil {
 			t.Fatal(err)

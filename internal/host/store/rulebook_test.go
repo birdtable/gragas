@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/go-sql/ddl"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -149,7 +150,7 @@ func TestADefinitionIsAViewOverTheTablesAndOnlyOneSelectIsTaken(t *testing.T) {
 // than the lockdown, a missing file among them, is not the permission error.
 func TestADefinitionThatReadsAFileIsRefusedByTheWritersLockdown(t *testing.T) {
 	t.Parallel()
-	csv := filepath.Join(t.TempDir(), "outside.csv")
+	csv := filepath.Join(testenv.TempDir(t), "outside.csv")
 	if err := os.WriteFile(csv, []byte("secret\nfound\n"), 0o600); err != nil {
 		t.Fatalf("write the outside file: %v", err)
 	}

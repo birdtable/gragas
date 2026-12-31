@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 )
 
@@ -92,7 +93,7 @@ func read(t testing.TB, name string) []byte {
 // TestTheToolsFileIsReadAtEveryKey: a file that sets every key gives exactly
 // what it says, and one with the version alone gives no tools.
 func TestTheToolsFileIsReadAtEveryKey(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	lint15 := filepath.Join(dir, "opt", "golangci-lint", "2.15.0", "golangci-lint")
 	lint14 := filepath.Join(dir, "opt", "golangci-lint", "2.14.1", "golangci-lint")
@@ -119,7 +120,7 @@ func TestTheToolsFileIsReadAtEveryKey(t *testing.T) {
 // value of each key, an unknown key and a key written twice are each refused
 // naming the file and the line; a newer version is not ready, naming both.
 func TestEveryToolsKeyIsRefusedAtItsLine(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	keys := config.ToolsKeys()
 	bad := map[string]string{
@@ -155,7 +156,7 @@ func TestEveryToolsKeyIsRefusedAtItsLine(t *testing.T) {
 // container or a sandbox table is refused at its line as any unknown key is.
 // Risk: a file that names a container runtime and is read as if one ran.
 func TestTheToolsFileNamesNoSandbox(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	file := filepath.Join(dir, "c", "tools.json")
 	for name, table := range map[string]string{
@@ -183,7 +184,7 @@ func TestTheToolsFilesListingIsTheGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	var b strings.Builder
 	for _, e := range entries {
 		data, shown := underDir(dir, read(t, e.Name()))
@@ -228,7 +229,7 @@ func FuzzParseTools(f *testing.F) {
 	if err != nil {
 		f.Fatal(err)
 	}
-	dir := f.TempDir()
+	dir := testenv.TempDir(f)
 	for _, e := range entries {
 		f.Add(bytes.ReplaceAll(read(f, e.Name()), []byte(rootToken), []byte(filepath.ToSlash(dir))))
 	}

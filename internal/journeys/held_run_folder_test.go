@@ -42,7 +42,7 @@ func (h held) holding(more []string, ro string, tool ...string) []string {
 func TestAStepInAFolderOfTheMadeOneWritesThereAlone(t *testing.T) {
 	t.Parallel()
 	h := newHeldRun(t)
-	made, linked := noLink(t, t.TempDir()), noLink(t, t.TempDir())
+	made, linked := noLink(t, testenv.TempDir(t)), noLink(t, testenv.TempDir(t))
 	h.rw = filepath.Join(made, "pkg")
 	if err := os.Mkdir(h.rw, 0o700); err != nil {
 		t.Fatal(err)

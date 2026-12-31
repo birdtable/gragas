@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/digest"
 )
@@ -35,7 +36,7 @@ func TestToolsGoBuildsAgainAGoToolChangedPastItsBuildID(t *testing.T) {
 	if err != nil {
 		t.Fatal("the pinned dupl is not installed: run task tools")
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, name := range []string{"Taskfile.yml", "tools.yaml", "tools/go.mod", "tools/go.sum", "tools/dupl/go.mod", "tools/dupl/go.sum",
 		"internal/journeys/smoke.txt", "internal/journeys/goldens.txt"} {
 		p := filepath.Join(dir, filepath.FromSlash(name))

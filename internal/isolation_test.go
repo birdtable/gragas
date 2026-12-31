@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/layers"
 )
@@ -74,7 +75,7 @@ func TestATestLinkingAnAdapterFromTheCoreFails(t *testing.T) {
 // package clause: go test -overlay.
 func vacuous(t *testing.T, mod, dir, name string, files []string) bool {
 	t.Helper()
-	tmp := t.TempDir()
+	tmp := testenv.TempDir(t)
 	replace := map[string]string{}
 	empty := filepath.Join(tmp, "empty.go")
 	if err := os.WriteFile(empty, []byte("package "+name+"\n"), 0o600); err != nil {
@@ -117,7 +118,7 @@ const vacuousCheckVar = configtest.VacuousCheckVar
 // v, or "" when it runs. It builds and runs every package that has tests, a
 // run of the whole tree, which belongs on a runner alone: so only the word
 // here runs it, and a go test by hand does not. One system is enough:
-// gragas has no code of one system (oscode_test.go), so an emptied package is
+// gragas has no code of one system (the os-code check), so an emptied package is
 // the same package on each. Where it does not run, the test passes and logs
 // why, since a skip needs an allow-list entry (tests.admission.5).
 func vacuousLeftOut(v string) string {
@@ -173,7 +174,7 @@ func TestTheVacuousCheckRunsOnlyWhereItIsToldHere(t *testing.T) {
 // own fixture, and its control, whose test calls the code.
 func TestAVacuousSuiteIsSeen(t *testing.T) {
 	t.Parallel()
-	mod := t.TempDir()
+	mod := testenv.TempDir(t)
 	write := func(name, body string) {
 		t.Helper()
 		p := filepath.Join(mod, filepath.FromSlash(name))

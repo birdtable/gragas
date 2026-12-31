@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/gate"
 	"github.com/birdtable/gragas/internal/repo/gatetest"
@@ -661,7 +662,7 @@ func TestTheDocsChecksFireOnAPlantedBreach(t *testing.T) {
 func TestAFreshCloneReadsTheDocsAsAUsedOne(t *testing.T) {
 	t.Parallel()
 	fresh := func(gitignore string) docWorld {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		if gitignore != "" {
 			if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(gitignore), 0o644); err != nil {
 				t.Fatal(err)
@@ -709,7 +710,7 @@ func TestAnUnrootedIgnoreLineIsReadAsGitReadsIt(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			dir := t.TempDir()
+			dir := testenv.TempDir(t)
 			if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(tc.gitignore), 0o644); err != nil {
 				t.Fatal(err)
 			}
@@ -725,7 +726,7 @@ func TestAnUnrootedIgnoreLineIsReadAsGitReadsIt(t *testing.T) {
 // beside it does: .gitx and a path below .git are looked up like any other.
 func TestAnExportedTreeHasNoGitFolderAndTheDocsStillCiteIt(t *testing.T) {
 	t.Parallel()
-	exists := existsIn(t, t.TempDir())
+	exists := existsIn(t, testenv.TempDir(t))
 	if !exists(".git") {
 		t.Error(".git did not resolve in a tree with no .git folder")
 	}
@@ -757,7 +758,7 @@ func TestAnIgnoreLineOverATrackedFolderExcusesNothing(t *testing.T) {
 		files := map[string]string{"docs/gone.md": "gone\n", "docs/kept.md": "kept\n", "tools/.node/package.json": "{}\n", ".gitignore": "/times/\n"}
 		var dir string
 		if form == "export" {
-			dir = t.TempDir()
+			dir = testenv.TempDir(t)
 			for name, text := range files {
 				p := filepath.Join(dir, filepath.FromSlash(name))
 				if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -809,14 +810,14 @@ func TestAnIgnoreLineOverATrackedFolderExcusesNothing(t *testing.T) {
 // package panic, and the other tests of this package report nothing.
 func TestABrokenGitListingIsAnErrorOfTheAskerAndNotAPackagePanic(t *testing.T) {
 	t.Parallel()
-	broken := t.TempDir()
+	broken := testenv.TempDir(t)
 	if err := os.WriteFile(filepath.Join(broken, ".git"), []byte("gitdir: /nowhere/at/all\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := listTracked(t, broken); err == nil || !strings.Contains(err.Error(), "list the files git tracks") {
 		t.Errorf("a .git that points nowhere listed %v with error %v, want the listing error", got, err)
 	}
-	plain := t.TempDir()
+	plain := testenv.TempDir(t)
 	if err := os.WriteFile(filepath.Join(plain, "a.md"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/canon"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -94,7 +95,7 @@ func weakerSaid(p model.Plan) []string {
 // plan's lines.
 func TestAWeakerLineUnderANamesListIsMaskedOnTheScreenAlone(t *testing.T) {
 	t.Parallel()
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	for command, run := range placersUnder(names, "^zorbquux$\n") {
 		t.Run(command, func(t *testing.T) {
 			t.Parallel()

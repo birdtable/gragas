@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/ordered"
@@ -926,7 +927,7 @@ func TestTheReleaseBuildHoldsTheTreeToItsCommit(t *testing.T) {
 		"a tag":                   {"", "v1.2.3", "v1.2.3", "", ".tools/bin/goreleaser"},
 		"a dry run":               {"1", "", "0.0.0-dry.0a1b2c3", "", ".tools/bin/goreleaser"},
 	} {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		gitOut(t, dir, "init", "-q")
 		if tc.added != "" {
 			if err := os.WriteFile(filepath.Join(dir, tc.added), []byte("left\n"), 0o600); err != nil {
@@ -951,7 +952,7 @@ func TestTheReleaseBuildHoldsTheTreeToItsCommit(t *testing.T) {
 func TestTheReleaseEngineHoldsTheBinaryToTheCopyOfItsTag(t *testing.T) {
 	t.Parallel()
 	script := read(t, releaseBuildScript)
-	bin := t.TempDir()
+	bin := testenv.TempDir(t)
 	for _, name := range []string{"ldd", "go", "true", "task", "binary"} {
 		text := read(t, "internal/testdata/release-stubs/"+name)
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(text), 0o700); err != nil {
@@ -968,7 +969,7 @@ func TestTheReleaseEngineHoldsTheBinaryToTheCopyOfItsTag(t *testing.T) {
 		"a file a step left":     {says: "marked", leaves: "left.txt", refused: "the tree is not its commit's before go build"},
 		"a module changed":       {says: "marked", changed: "yes", refused: "a module has been modified"},
 	} {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		gitOut(t, dir, "init", "-q")
 		if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("/.tools/\n/internal/host/assets/explorer-copy/\n"), 0o600); err != nil {
 			t.Fatal(err)
@@ -1091,7 +1092,7 @@ func TestNoLinkOfOursDropsTheUUID(t *testing.T) {
 func TestTheReleasesNpmToolsAreThePinnedOnes(t *testing.T) {
 	t.Parallel()
 	script := read(t, npmReleaseScript)
-	bin := t.TempDir()
+	bin := testenv.TempDir(t)
 	stub := read(t, "internal/testdata/release-stubs/curl")
 	if err := os.WriteFile(filepath.Join(bin, "curl"), []byte(stub), 0o700); err != nil {
 		t.Fatal(err)
@@ -1103,7 +1104,7 @@ func TestTheReleasesNpmToolsAreThePinnedOnes(t *testing.T) {
 		"no digest of npm":   {"linux/amd64", sound, "", "holds no digest of npm 9.9.9"},
 		"no node for system": {"plan9/amd64", sound, "AAAA", "pins no node for plan9/amd64"},
 	} {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		lock := "packages:\n\n  npm@9.9.9:\n    resolution: {integrity: sha512-" + tc.integrity + "}\n"
 		if tc.integrity == "" {
 			lock = "packages:\n"

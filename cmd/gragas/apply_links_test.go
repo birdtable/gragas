@@ -61,7 +61,7 @@ func TestALinkInsideTheRootThatLeadsIntoDotGitIsRefusedByTheWritePath(t *testing
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			dir := t.TempDir()
+			dir := testenv.TempDir(t)
 			for p, data := range map[string]string{".git/config": "[core]\n\tbare = false\n", ".git/HEAD": "ref: refs/heads/main\n"} {
 				if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(p)), 0o755); err != nil {
 					t.Fatal(err)
@@ -86,8 +86,8 @@ func TestALinkInsideTheRootThatLeadsIntoDotGitIsRefusedByTheWritePath(t *testing
 			w := hostfs.Writer{Tree: tr}
 			ports := port.Ports{
 				Tree: tr, FileNames: tr, Writer: w,
-				Lock:        &hostfs.Lock{Dir: t.TempDir(), Clock: clock.Clock{}},
-				FileJournal: hostfs.FileJournal{Tree: tr, Dir: t.TempDir()},
+				Lock:        &hostfs.Lock{Dir: testenv.TempDir(t), Clock: clock.Clock{}},
+				FileJournal: hostfs.FileJournal{Tree: tr, Dir: testenv.TempDir(t)},
 			}
 			o := apply.Run(t.Context(), ports, root, apply.Spec{
 				Command: "gragas test --apply", Engine: "v0.0.0-test", Run: "run-1", Scope: []string{"state/*", "history.jsonl"},

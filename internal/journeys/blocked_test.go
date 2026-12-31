@@ -110,7 +110,7 @@ func buildGate(t *testing.T) gate {
 // there, only a code).
 func (g gate) row(t *testing.T, blocked bool, args ...string) (said string, ran bool, out string, code int, runErr error) {
 	t.Helper()
-	report := filepath.Join(t.TempDir(), "row")
+	report := filepath.Join(testenv.TempDir(t), "row")
 	line := append([]string{report}, args...)
 	var b []byte
 	if blocked {

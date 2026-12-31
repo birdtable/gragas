@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestTheStoresRowsAreSaidUnderTheNamesMask: a check of the tables that finds
@@ -24,7 +26,7 @@ func TestTheStoresRowsAreSaidUnderTheNamesMask(t *testing.T) {
 		`"sources":[`+cite+`,`+cite+`]}`)
 	files["sources.jsonl"] = `{"source_id":"s1","kind":"own-decision","title":"t","locator":"decision:d1"}` + "\n"
 	put(t, dir, files)
-	list := filepath.Join(t.TempDir(), "names")
+	list := filepath.Join(testenv.TempDir(t), "names")
 	if err := os.WriteFile(list, []byte(listed+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

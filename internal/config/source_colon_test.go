@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-files/appdirs"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 )
 
@@ -30,7 +31,7 @@ const colonWords = "it holds a colon where a login has one, so it is not shown"
 // one, and a file URL read with a host after two forward slashes alone.
 func TestASourceWithALoginsColonIsRefusedAndNotShown(t *testing.T) {
 	t.Parallel()
-	src := filepath.Join(t.TempDir(), "src")
+	src := filepath.Join(testenv.TempDir(t), "src")
 	// A file URL of these forms is refused for the host and the path it has not,
 	// with no word of its text.
 	files := []string{"file:someone:made-up/r", "file:someone:made-up", turned("file://someone:made-up/r"), "file:" + turned("/") + "/someone:made-up/r"}
@@ -75,7 +76,7 @@ func TestASourceWithALoginsColonIsRefusedAndNotShown(t *testing.T) {
 // as a host, a file URL asked for a host, and the address said as it is.
 func TestASourceWithNoHostIsRefused(t *testing.T) {
 	t.Parallel()
-	src := filepath.Join(t.TempDir(), "src")
+	src := filepath.Join(testenv.TempDir(t), "src")
 	forms := map[string]string{"a source": `"mirrors": {%[1]q: %[2]q}`, "a mirror": `"mirrors": {%[2]q: %[1]q}`, "a list's only source": `"mirrors": {%[1]q: [%[2]q]}`}
 	for _, address := range []string{
 		"https:/host.example/r", "https:///host.example/r", "https:host.example/r", "https:", "https://", "https://:8443/r", "HTTPS:/host.example/r",
@@ -111,7 +112,7 @@ func TestASourceWithNoHostIsRefused(t *testing.T) {
 // value with a colon hidden.
 func TestAPlainMistakeInASourceIsStillSaid(t *testing.T) {
 	t.Parallel()
-	src := filepath.Join(t.TempDir(), "src")
+	src := filepath.Join(testenv.TempDir(t), "src")
 	for name, row := range map[string]struct{ data, says string }{
 		"a relative source":        {`"mirrors": {"rules": "/a"}`, `it is "rules"`},
 		"a relative mirror":        {fmt.Sprintf(`"mirrors": {%q: "books/rules"}`, src), `it is "books/rules"`},
@@ -137,7 +138,7 @@ func TestAPlainMistakeInASourceIsStillSaid(t *testing.T) {
 // two refusals quoting its value.
 func TestAShellThatMayHoldASecretIsNotShown(t *testing.T) {
 	t.Parallel()
-	home := filepath.Join(t.TempDir(), "h")
+	home := filepath.Join(testenv.TempDir(t), "h")
 	for _, address := range append(addresses(), "https://someone:made-up@host.example/r", "made-up@host.example") {
 		for _, form := range []string{`"shell": %q`, `"shell": [%q]`, `"shell": {%q: 1}`} {
 			_, err := config.Parse("s.yaml", []byte(doc(fmt.Sprintf(form, address))))

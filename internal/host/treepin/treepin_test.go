@@ -17,7 +17,7 @@ func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 
 func plant(t *testing.T, files map[string]string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, body := range files {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
@@ -163,7 +163,7 @@ func TestTheMetadataFolderIsNotPinnedAndALooseFileBesideTheFoldersIsRefused(t *t
 // boundary: MaxFolders
 func TestAFolderOfFoldersAtItsCapPassesAndOneOverIsRefused(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for i := range treepin.MaxFolders {
 		if err := os.MkdirAll(filepath.Join(dir, "f"+strconv.Itoa(i)), 0o750); err != nil {
 			t.Fatal(err)

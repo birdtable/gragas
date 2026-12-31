@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // builtRelease is one release of the base fixture as gragas release wrote it
@@ -39,7 +40,7 @@ func newBuiltSource(t *testing.T, env map[string]string) builtSource {
 // builtSourceOf is newBuiltSource for a rulebook of files.
 func builtSourceOf(t *testing.T, env, files map[string]string) builtSource {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	s := builtSource{book: filepath.Join(dir, "book"), bare: filepath.ToSlash(filepath.Join(dir, "book.git")), env: env, added: map[string]string{}}
 	put(t, s.book, files)
 	gitIn(t, s.book, env, "init", "-q", "-b", "main")
@@ -62,7 +63,7 @@ func declaring(version string) string {
 // ownerPackage is a package file of the owner's own, outside the book.
 func ownerPackage(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	put(t, dir, map[string]string{"rulebook.pkg": "the owner's package\n"})
 	return filepath.Join(dir, "rulebook.pkg")
 }
@@ -72,7 +73,7 @@ func ownerPackage(t *testing.T) string {
 // publishes the tag to the bare repository.
 func (s builtSource) release(t *testing.T, previous string) builtRelease {
 	t.Helper()
-	out := t.TempDir()
+	out := testenv.TempDir(t)
 	args := []string{"release", "--releases", out, "--checkers", builtCheckers(t), "--package", ownerPackage(t)}
 	if previous != "" {
 		args = append(args, "--previous", previous)
@@ -197,7 +198,7 @@ func TestAReleaseRefusesAVersionThatIsNeitherTheLastNorTheNext(t *testing.T) {
 
 	typed := replaced(t, declared, declaring("2.0.0"), declaring("1.7.0"), 1)
 	write(t, source.book, "rulebook.json", typed)
-	out := t.TempDir()
+	out := testenv.TempDir(t)
 	ends(t, "release of a typed version", run(t, source.book, env, "release", "--releases", out, "--checkers", builtCheckers(t), "--package", ownerPackage(t),
 		"--previous", first.folder, "--apply"), 5, "refused", "rulebook.json", "1.7.0", first.version, "2.0.0")
 	if written, err := os.ReadDir(out); err != nil || len(written) != 0 {

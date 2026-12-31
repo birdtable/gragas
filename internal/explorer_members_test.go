@@ -12,13 +12,15 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestTheFormatMemberIsRedOnAPlantedFileAndGreenOnAFormattedOne: the commit's
 // explorer-format lists an unformatted file and leaves it as it was
 // (ts.cycle.1, the format half).
 func TestTheFormatMemberIsRedOnAPlantedFileAndGreenOnAFormattedOne(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	file := filepath.Join(dir, "x.ts")
 	if err := os.WriteFile(file, []byte("const a   =  1\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -53,7 +55,7 @@ func TestTheFormatMemberIsRedOnAPlantedFileAndGreenOnAFormattedOne(t *testing.T)
 // runs in alone, so a plant outside a root holding them would test nothing.
 func formatRoot(t *testing.T, ignore, authored string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, name := range []string{"Taskfile.yml", ".gitignore", "internal/journeys/goldens.txt"} {
 		b, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
@@ -124,7 +126,7 @@ func TestTheFormatMemberReadsNoBuildOutputAndNoGeneratedFile(t *testing.T) {
 }
 
 func TestTheBoardsMemberIsRedOnAPlantedEditAndGreenOnACleanCopy(t *testing.T) {
-	copyDir := t.TempDir()
+	copyDir := testenv.TempDir(t)
 	copyTree(t, "docs/explorer-boards", copyDir)
 	copyTree(t, "explorer/boards", copyDir)
 	copyTree(t, "explorer/core", copyDir)

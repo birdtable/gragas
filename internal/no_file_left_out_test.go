@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -98,7 +99,7 @@ func TestNoFileIsLeftOut(t *testing.T) {
 		t.Errorf("%s: one lint run would not read it", p)
 	}
 	plant := func(files map[string]string) string {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		files["go.mod"] = "module plant\n\ngo 1.24\n"
 		for name, body := range files {
 			put(t, dir, name, []byte(body))

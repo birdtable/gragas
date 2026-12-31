@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -26,7 +27,7 @@ func TestTheHistorySchemaTakesTheLineOfEveryGovernanceSetting(t *testing.T) {
 		"contribution": "proposals", "checker_publishers": "ada", "checker_second_reviewer": "true",
 		"checker_proof": "sandboxed", "decision_required": "true", "trial_releases": "3", "review_days": "90",
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	identity := strings.Replace(realIdentity, `"reasoning_words":0}`, `"reasoning_words":0,"owners":[{"owner_id":"ada","checker_publishers":false}]}`, 1)
 	for name, text := range map[string]string{"rulebook.json": identity, realFile: realRules, "history.jsonl": ""} {
 		full := filepath.Join(dir, filepath.FromSlash(name))
@@ -35,7 +36,7 @@ func TestTheHistorySchemaTakesTheLineOfEveryGovernanceSetting(t *testing.T) {
 		}
 		filestest.WriteFile(t, full, []byte(text))
 	}
-	p := testWorld(t, nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})
+	p := testWorld(t, nil, config.Config{StateDir: filepath.Join(testenv.TempDir(t), "state")})
 	root := opened(t, p, dir)
 	say := func(argv []string) (string, error) { return strings.Join(argv, " "), nil }
 	applied := func(plan *model.RuleStorePlan, err error) {
@@ -94,7 +95,7 @@ func TestTheHistorySchemaTakesTheLineOfAMovedBase(t *testing.T) {
 	t.Parallel()
 	_, baseDir, baseRun, _ := tablesProject(t)
 	edit(t, baseDir, "rulebook.json", `"my-rules"`, `"company"`)
-	versions := t.TempDir()
+	versions := testenv.TempDir(t)
 	released := func(previous ...string) []string {
 		t.Helper()
 		args := append([]string{"release", "--releases", versions, "--apply"}, previous...)

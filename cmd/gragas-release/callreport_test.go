@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
@@ -59,7 +60,7 @@ func TestOnlyACallReportStampPutsTheMarkInABinary(t *testing.T) {
 	if want := `callReportName = "` + callReportMark + `"`; !strings.Contains(string(b), want) {
 		t.Errorf("gragas-dev's callreport.go holds no %s; the mark verify refuses is not the name run-gragas stamps", want)
 	}
-	plant := t.TempDir()
+	plant := testenv.TempDir(t)
 	write(t, filepath.Join(plant, "p", "p.go"), "package p\n\nconst name = \""+callReportMark+"\"\n")
 	if got := holdsTheMark(t, []string{plant}, nil); got == "" {
 		t.Fatal("the planted source that holds the mark was not found; the walk is blind")

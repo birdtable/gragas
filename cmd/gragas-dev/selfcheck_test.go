@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -125,7 +126,7 @@ func TestARunThatFetchesNamesGitInItsSettings(t *testing.T) {
 		{"fetches", true, `{"programs":{"git":` + strconv.Quote(git) + `},"version":1}` + "\n"},
 		{"does not fetch", false, `{"version":1}` + "\n"},
 	} {
-		file := filepath.Join(t.TempDir(), "settings.json")
+		file := filepath.Join(testenv.TempDir(t), "settings.json")
 		if err := writeRunSettings(file, c.fetches); err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -144,7 +145,7 @@ func TestARunThatFetchesNamesGitInItsSettings(t *testing.T) {
 // Risk: a person's machine approving plugins through the full tier.
 func TestTheSelfCheckRunsOnGitHubAlone(t *testing.T) {
 	t.Parallel()
-	root := t.TempDir()
+	root := testenv.TempDir(t)
 	for _, c := range []struct {
 		name    string
 		environ []string
@@ -171,7 +172,7 @@ func TestTheSelfCheckRunsOnGitHubAlone(t *testing.T) {
 // brings the bundles to contract 3 deletes the skip and this test.
 func TestTheSelfCheckWaitsForContract3WhenOnlyTheYAMLLockIsHeld(t *testing.T) {
 	t.Parallel()
-	root := t.TempDir()
+	root := testenv.TempDir(t)
 	if err := os.MkdirAll(filepath.Join(root, "plugins"), 0o755); err != nil {
 		t.Fatal(err)
 	}

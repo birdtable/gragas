@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -218,7 +219,7 @@ func TestABuildScriptMakesTheToolsInstallRed(t *testing.T) {
 			p := p
 			p.env = c.env
 			if c.global != "" {
-				p.home = t.TempDir()
+				p.home = testenv.TempDir(t)
 				for _, cfg := range configHomes(p.home) {
 					if err := os.MkdirAll(filepath.Join(cfg, "pnpm"), 0o700); err != nil {
 						t.Fatal(err)

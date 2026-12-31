@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/birdtable/go-files/trust/trusttest"
 	testenv "github.com/birdtable/go-testkit"
 
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
@@ -20,7 +21,7 @@ import (
 // Tree whose roots it writes in.
 func fileJournalOf(t *testing.T) (hostfs.FileJournal, *hostfs.Tree, string) {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "state")
+	dir := filepath.Join(testenv.TempDir(t), "state")
 	tree := newTree(t)
 	return hostfs.FileJournal{Tree: tree, Dir: dir}, tree, dir
 }
@@ -147,19 +148,8 @@ func TestAForgetOfNoRunRemovesWhatAStoppedOneLeft(t *testing.T) {
 	})
 	t.Run("what cannot be removed is an error", func(t *testing.T) {
 		t.Parallel()
-		if !testenv.KeepsModes(t) {
-			return
-		}
 		j, root, copies := seed(t)
-		stuck := filepath.Join(copies, "stopped")
-		if err := os.Chmod(stuck, 0o500); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if err := os.Chmod(stuck, 0o700); err != nil {
-				t.Error(err)
-			}
-		})
+		trusttest.DenyWrite(t, filepath.Join(copies, "stopped"))
 		if err := j.Forget(root, ""); !errors.Is(err, fs.ErrPermission) || errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("Forget of no run = %v, want the folder it could not remove and no word of a missing run", err)
 		}
@@ -224,7 +214,7 @@ func TestAFileJournalInACarriedFolderMakesNothingThere(t *testing.T) {
 	t.Parallel()
 	tree := newTree(t)
 	root := openRoot(t, tree, "a")
-	carried := t.TempDir()
+	carried := testenv.TempDir(t)
 	roots := func() ([]string, error) { return []string{carried}, nil }
 	for name, dir := range map[string]string{
 		"inside the root":        filepath.Join(string(root), "state"),
@@ -244,7 +234,7 @@ func TestAFileJournalInACarriedFolderMakesNothingThere(t *testing.T) {
 			}
 		})
 	}
-	c, err := (hostfs.FileJournal{Tree: tree, Dir: filepath.Join(t.TempDir(), "state"), Roots: roots}).Begin(root, "first", nil)
+	c, err := (hostfs.FileJournal{Tree: tree, Dir: filepath.Join(testenv.TempDir(t), "state"), Roots: roots}).Begin(root, "first", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +246,7 @@ func TestAFileJournalInACarriedFolderMakesNothingThere(t *testing.T) {
 // openRoot makes and opens a folder for a file journal to keep runs of.
 func openRoot(t *testing.T, tree *hostfs.Tree, name string) model.Root {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), name)
+	dir := filepath.Join(testenv.TempDir(t), name)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}

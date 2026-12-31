@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestASettingNotAppliedToTheChecksIsSaid: validate and release say in one line
@@ -43,11 +45,11 @@ func TestASettingNotAppliedToTheChecksIsSaid(t *testing.T) {
 // Risk: a listed name goes out in a release, or in the words that refuse it.
 func TestAListedNameForAPublisherIsNotShown(t *testing.T) {
 	t.Parallel()
-	lists := t.TempDir()
+	lists := testenv.TempDir(t)
 	writeIn(t, lists, "names", "zorbquux\n")
 	dir, run := lineBookUnder(t, filepath.Join(lists, "names"))
 	writeIn(t, dir, "checkers.jsonl", `{"name":"no-loops","tool":"lint","publisher":"zorbquux","licence":"MIT","tests":"testdata"}`+"\n")
-	built, out := t.TempDir(), t.TempDir()
+	built, out := testenv.TempDir(t), testenv.TempDir(t)
 	if err := os.Mkdir(filepath.Join(built, "no-loops"), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +108,7 @@ func TestAReleaseHoldsTheAnalyzersToTheirRow(t *testing.T) {
 				writeIn(t, dir, "checkers.jsonl", c.rows)
 				checkedBy(t, dir, "go-analyzers")
 			}
-			code, out := t.TempDir(), t.TempDir()
+			code, out := testenv.TempDir(t), testenv.TempDir(t)
 			writeIn(t, code, "go.mod", "module house/analyzers\n")
 			args := []string{"release", "--releases", out, "--apply"}
 			if c.given {

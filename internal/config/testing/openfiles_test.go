@@ -36,7 +36,7 @@ func (e *ending) end() {
 func opens(t *testing.T, e *ending, closes bool) {
 	t.Helper()
 	configtest.NoOpenFiles(e)
-	f, err := os.Create(filepath.Join(t.TempDir(), "held"))
+	f, err := os.Create(filepath.Join(testenv.TempDir(t), "held"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func opens(t *testing.T, e *ending, closes bool) {
 // where it cannot.
 func faultsOfOneHeld(t *testing.T) int {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	f, err := os.Create(filepath.Join(dir, "held"))
 	if err != nil {
 		t.Fatal(err)

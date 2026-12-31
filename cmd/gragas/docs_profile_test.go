@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -51,7 +52,7 @@ func docsStore(t *testing.T) (port.Ports, port.Rulebook) {
 // docsRoot is a root whose profiles folder holds files.
 func docsRoot(t *testing.T, p port.Ports, files map[string]string) model.Root {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.MkdirAll(filepath.Join(dir, "profiles"), 0o755); err != nil {
 		t.Fatal(err)
 	}

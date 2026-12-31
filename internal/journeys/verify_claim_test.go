@@ -30,7 +30,7 @@ func TestVerifyOfAClaimRunsNothingUnapprovedAndNothingUnboxed(t *testing.T) {
 	files, _ := twelveOwnRules()
 	put(t, dir, files)
 	commitAll(t, dir, env)
-	tools, err := confine.Resolve(t.TempDir())
+	tools, err := confine.Resolve(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func TestAClaimsCommandReadsAndWritesNothingOfTheProjectBehindTheBlock(t *testin
 	files, _ := twelveOwnRules()
 	put(t, dir, files)
 	commitAll(t, dir, env)
-	tools, err := confine.Resolve(t.TempDir())
+	tools, err := confine.Resolve(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/dev/gate"
 )
 
@@ -87,7 +88,7 @@ func TestRulesRefusesWhatItCannotReadAndSaysWhat(t *testing.T) {
 		{"a file with no rules key", one("format: 3\npart: go\nconcern: style\n"), "the file has no rules list"},
 		{"a file whose rules is not a list", one("format: 3\npart: go\nconcern: style\nrules: none\n"), "the file has no rules list"},
 		{"a file with an empty list", one(head + "  []\n"), "no rule read"},
-		{"a folder that is not there", os.DirFS(filepath.Join(t.TempDir(), "absent")), "the rulebook folder is not read"},
+		{"a folder that is not there", os.DirFS(filepath.Join(testenv.TempDir(t), "absent")), "the rulebook folder is not read"},
 	}
 	for _, r := range rows {
 		got, err := gate.ReadRules(r.fsys)

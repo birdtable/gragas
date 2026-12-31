@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -17,7 +18,7 @@ func helpSaid(t *testing.T, line string, args ...string) (int, string, string) {
 	t.Helper()
 	cfg, dir, _, commit := tablesProject(t)
 	if line != "" {
-		cfg.NamesFile = filepath.Join(t.TempDir(), "names")
+		cfg.NamesFile = filepath.Join(testenv.TempDir(t), "names")
 		writeIn(t, filepath.Dir(cfg.NamesFile), "names", line+"\n")
 	}
 	commit()
@@ -67,7 +68,7 @@ func TestHelpStaysAsItWasWhereNothingIsToHide(t *testing.T) {
 	cfg, dir, _, commit := tablesProject(t)
 	commit()
 	code, out, diag := ranHelp(t, cfg, dir, "explain")
-	cfg.NamesFile = filepath.Join(t.TempDir(), "names")
+	cfg.NamesFile = filepath.Join(testenv.TempDir(t), "names")
 	writeIn(t, filepath.Dir(cfg.NamesFile), "names", "explain\n")
 	listedCode, listedOut, listedDiag := ranHelp(t, cfg, dir, "explain")
 	if listedCode != code || listedOut != out || listedDiag != diag {
@@ -85,7 +86,7 @@ func TestHelpOfTheCommandsTheKitAddsIsTheSameUnderAList(t *testing.T) {
 	t.Parallel()
 	cfg, dir, _, commit := tablesProject(t)
 	commit()
-	lists := t.TempDir()
+	lists := testenv.TempDir(t)
 	for _, c := range []struct {
 		words []string
 		says  string

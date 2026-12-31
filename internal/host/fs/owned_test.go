@@ -27,7 +27,7 @@ type refusal interface {
 // write is planted through go-files' trusttest, never a mode written here.
 func TestReadOwnedRefusesAFileItsGroupCanWrite(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write(t, dir, map[string]string{"list": "a\n"})
 	path := filepath.Join(dir, "list")
 	tr := newTree(t)
@@ -57,7 +57,7 @@ func TestReadOwnedRefusesAFileItsGroupCanWrite(t *testing.T) {
 // is the clean path to the same file.
 func TestReadOwnedRefusesAPathThatIsNotClean(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write(t, dir, map[string]string{"list": "a\n"})
 	tr := newTree(t)
 	if _, err := tr.ReadOwned(filepath.Join(dir, "list")); err != nil {
@@ -121,7 +121,7 @@ func TestAnOwnedReadsRefusalMatchesItsReason(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			dir := t.TempDir()
+			dir := testenv.TempDir(t)
 			write(t, dir, map[string]string{"list": "a\n"})
 			path := filepath.Join(dir, "list")
 			tr := newTree(t)

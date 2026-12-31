@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // A new tool is data only. A change
@@ -462,7 +463,7 @@ func TestAChangeIsHeldToGD139OnPlantedRepositories(t *testing.T) {
 		}
 	})
 	t.Run("a folder that is no checkout is no base", func(t *testing.T) {
-		problems := toolIsDataIn(t, t.TempDir(), adapters)
+		problems := toolIsDataIn(t, testenv.TempDir(t), adapters)
 		if len(problems) != 1 || !strings.HasPrefix(problems[0], "could not run: ") {
 			t.Errorf("problems = %q, want the one that says could not run", problems)
 		}

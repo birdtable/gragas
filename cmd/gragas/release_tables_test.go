@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestAReleaseOfARulebookKeptAsTablesHoldsItsTableFiles: the release folder of
@@ -17,7 +19,7 @@ func TestAReleaseOfARulebookKeptAsTablesHoldsItsTableFiles(t *testing.T) {
 	_, dir, run, _ := tablesProject(t)
 	release := func(args ...string) (string, string) {
 		t.Helper()
-		out := t.TempDir()
+		out := testenv.TempDir(t)
 		code, said := run(append([]string{"release", "--releases", out}, args...)...)
 		// a dry run ends 6: it declines to change anything
 		if code != 0 && (len(args) > 0 || code != 6) {

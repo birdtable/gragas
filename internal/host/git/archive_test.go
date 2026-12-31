@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitrun"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -47,7 +48,7 @@ func placing(t *testing.T) (*Git, *os.Root, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	root := configtest.Root(t, dir)
 	return g, root, dir
 }
@@ -120,7 +121,7 @@ func TestThePlacedFilesAreTheListedObjects(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := New(Config{Git: path, Home: t.TempDir(), Run: "run-1"})
+	g, err := New(Config{Git: path, Home: testenv.TempDir(t), Run: "run-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +130,7 @@ func TestThePlacedFilesAreTheListedObjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { g.done(w, &err) })
-	repo := t.TempDir()
+	repo := testenv.TempDir(t)
 	if err := g.cache(t.Context(), repo, w); err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -15,7 +16,7 @@ import (
 // answers what the script said, what the stand-ins were asked for, in order, and how it ended.
 func editLintNight(t *testing.T, env ...string) (out, asked string, err error) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for path, text := range map[string]string{
 		"gate/ci-edit-lint.sh": read(t, "gate/ci-edit-lint.sh"),
 		"bin/task":             read(t, "internal/testdata/edit-lint-night/task"),
@@ -150,7 +151,7 @@ func TestTheNightRunsTheEditLintTime(t *testing.T) {
 // run here is the Taskfile's own, with a stand-in for the program that would start the server.
 func TestTheEditLintTaskRefusesAFileThatReadsAsAnOption(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	taskfile := "version: '3'\nvars:\n  GATE: sh stand-in.sh\n  TOOLS: tools\ntasks:\n  explorer-edit-lint:\n" +
 		targetSection(read(t, "Taskfile.yml"), "explorer-edit-lint")
 	for path, text := range map[string]string{"Taskfile.yml": taskfile, "stand-in.sh": "echo \"$@\" >>asked\n"} {

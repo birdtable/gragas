@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -169,7 +170,7 @@ type fetchedProject struct {
 func projectOfTables(t *testing.T, change func(release string)) fetchedProject {
 	t.Helper()
 	const fixture = "../../internal/core/release/testdata/folder/1.0.0"
-	versions := t.TempDir()
+	versions := testenv.TempDir(t)
 	if err := os.CopyFS(filepath.Join(versions, "1.0.0"), os.DirFS(fixture)); err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +187,7 @@ func projectOfTables(t *testing.T, change func(release string)) fetchedProject {
 		t.Fatal(err)
 	}
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}} {
 		configtest.MustGit(t, dir, nil, args...)
 	}

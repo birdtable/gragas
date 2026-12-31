@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/generate"
 	"github.com/birdtable/gragas/internal/repo/repotest"
@@ -18,7 +19,7 @@ import (
 // documents in a folder of the test's own, which generate then fills.
 func copySchemas(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, folder := range []string{generate.SchemaDir, generate.ConsumersDir, generate.FixtureDir} {
 		repotest.CopyTree(t, filepath.Join("..", ".."), strings.TrimSuffix(folder, "/"), dir)
 	}

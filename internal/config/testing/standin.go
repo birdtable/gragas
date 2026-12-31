@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-proc/proc"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // standinSource is the folder of standin.wasm's source, from the module's root.
@@ -92,7 +93,7 @@ func buildStandin(t testing.TB, file, old, replacement string) []byte {
 		}
 	}
 	env := append(Inherited(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0")
-	out := filepath.Join(t.TempDir(), "standin.wasm")
+	out := filepath.Join(testenv.TempDir(t), "standin.wasm")
 	args := []string{"build", "-trimpath", "-buildvcs=false", "-ldflags=-buildid="}
 	if file != "" {
 		path := filepath.Join(src, file)
@@ -103,9 +104,9 @@ func buildStandin(t testing.TB, file, old, replacement string) []byte {
 		if !strings.Contains(string(text), old) {
 			t.Fatalf("%s holds no %q, so the planted change changes nothing", file, old)
 		}
-		changed := filepath.Join(t.TempDir(), file)
+		changed := filepath.Join(testenv.TempDir(t), file)
 		filestest.WriteFile(t, changed, []byte(strings.Replace(string(text), old, replacement, 1)))
-		overlay := filepath.Join(t.TempDir(), "overlay.json")
+		overlay := filepath.Join(testenv.TempDir(t), "overlay.json")
 		doc, err := json.Marshal(map[string]map[string]string{"Replace": {path: changed}})
 		if err != nil {
 			t.Fatal(err)

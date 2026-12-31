@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/host/store"
 )
 
@@ -13,9 +14,9 @@ import (
 // speed copy is ever kept by a moved cache.
 func TestTheCopyFolderCleansTheFoldersKeptApart(t *testing.T) {
 	t.Parallel()
-	carried := t.TempDir()
+	carried := testenv.TempDir(t)
 	apart := []string{carried + "/."}
-	if err := store.CopyFolder(filepath.Join(t.TempDir(), "copies"), nil, apart); err != nil {
+	if err := store.CopyFolder(filepath.Join(testenv.TempDir(t), "copies"), nil, apart); err != nil {
 		t.Errorf("a folder outside: %v", err)
 	}
 	if err := store.CopyFolder(filepath.Join(carried, "copies"), nil, apart); err == nil {

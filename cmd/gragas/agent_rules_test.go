@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -37,7 +38,7 @@ func TestARuleFileIsAttachedByEveryPathTagOfItsScope(t *testing.T) {
 			book[i].Data = append(book[i].Data, `{"rule_id":"go.a.1","scope_id":"go-or-docs"}`+"\n"...)
 		}
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	writeFiles(t, dir, map[string]string{
 		".git/HEAD":             "ref: refs/heads/main\n",
 		".gragas/pin.json":      onePin(`"name":"fixture-base","source":"book"`, `"part:go","kind:cli"`),
@@ -121,7 +122,7 @@ func TestARuleFileLeavesOutARuleAToolHoldsAndARuleOutsideTheProjectsTags(t *test
 				model.StoreFile{Name: "binding_proofs.jsonl", Data: []byte(`{"rule_id":"go.a.2","n":1}` + "\n")},
 				rowsFile("tools", `{"tool_id":"lint","description":"d","hand_written_presets":false}`),
 				rowsFile("bindings", `{"rule_id":"go.a.2","n":1,"tool_id":"lint","target":"go","entry":"two","severity":"error","rung":1,"run_point":"commit"}`))
-			dir := t.TempDir()
+			dir := testenv.TempDir(t)
 			writeFiles(t, dir, map[string]string{
 				".git/HEAD":             "ref: refs/heads/main\n",
 				".gragas/pin.json":      onePin(`"name":"fixture-base","source":"book"`, `"part:go","kind:`+tc.kind+`"`),

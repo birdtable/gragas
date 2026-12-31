@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 const pinFixture = `tools:
@@ -46,7 +48,7 @@ func TestTheBrowsersPinIsReadForItsPlatformAndNoOther(t *testing.T) {
 
 func TestTheBrowsersFolderIsHeldToItsPinAndAPlantedFileIsRefused(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	folder := filepath.Join(dir, ".tools", "playwright-1.0.0")
 	if err := os.MkdirAll(filepath.Join(folder, "x"), 0o750); err != nil {
 		t.Fatal(err)
@@ -118,7 +120,7 @@ func TestEverySystemToolsYamlListsHasABrowsersRow(t *testing.T) {
 // or a wrong digest, or a refusal that no longer names the row.
 func TestTheToolsStepEndsGreenOnAnUnmeasuredSystemAndTheMembersStillRefuseIt(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	yaml := "browsers:\n  playwright: 1.0.0\n  platforms:\n    plan9/arm64: {unmeasured: no session of that system has run the install}\n    linux/amd64: {tree: browsers2:" + strings.Repeat("0", 64) + "}\n"
 	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), []byte(yaml), 0o600); err != nil {
 		t.Fatal(err)

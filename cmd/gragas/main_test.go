@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -77,7 +78,7 @@ func newTree(t testing.TB) *hostfs.Tree {
 // them (red here).
 func TestTheStateFolderWalksTrustTheConfiguredMounts(t *testing.T) {
 	t.Parallel()
-	cfg := config.Config{StateDir: t.TempDir(), Mounts: []string{"/work/disk"}}
+	cfg := config.Config{StateDir: testenv.TempDir(t), Mounts: []string{"/work/disk"}}
 	w := testWorld(t, nil, cfg)
 	l, lok := w.Lock.(*hostfs.Lock)
 	f, fok := w.FileJournal.(hostfs.FileJournal)
@@ -127,7 +128,7 @@ func TestTheStepsPortLooksWhereTheSettingsSayFirst(t *testing.T) {
 	t.Parallel()
 	// A root no folder is at: absolute, and nonexistent. A root and the paths under it are in the
 	// slash form the model holds them in.
-	root := filepath.ToSlash(filepath.Join(t.TempDir(), "nowhere"))
+	root := filepath.ToSlash(filepath.Join(testenv.TempDir(t), "nowhere"))
 	at, machine := path.Join(root, "lint-a"), path.Join(root, "machine", "lint-a")
 	cfg := config.Config{Settings: config.Settings{ToolPaths: map[string]map[string]string{root: {"lint-a@1.0.0": at}}},
 		Machine: config.Machine{Tools: map[string]string{"lint-a@1.0.0": machine}}}
@@ -135,7 +136,7 @@ func TestTheStepsPortLooksWhereTheSettingsSayFirst(t *testing.T) {
 	scope := func(m plugin.Tool) plugin.Scope {
 		return plugin.Scope{Manifest: m, Root: model.Root(root), OwnPlace: true, Floor: plugin.LevelIsolated,
 			Note:    func(context.Context, plugin.Noted) error { return nil },
-			Scratch: model.Scratch{Dir: filepath.ToSlash(t.TempDir()), Level: model.Isolated, Seconds: 60}}
+			Scratch: model.Scratch{Dir: filepath.ToSlash(testenv.TempDir(t)), Level: model.Isolated, Seconds: 60}}
 	}
 	_, err := tools(cfg, 0, nil, sandboxFor(cfg, nil), nil).Bind(t.Context(), scope(grant))
 	if tried := "tried settings " + at + ", tools-file " + machine; !errors.Is(err, port.ErrStepNotReady) || !strings.Contains(err.Error(), tried) {
@@ -168,7 +169,7 @@ func TestARunWithNoGitNamesItsSettingsFile(t *testing.T) {
 // where the system keeps it), which historyFor reads from the process (main.go),
 // so it runs before the package's parallel tests resume.
 func TestHistoryForReachesTheRealGitTheSettingsName(t *testing.T) {
-	home := t.TempDir()
+	home := testenv.TempDir(t)
 	filestest.WriteFile(t, filepath.Join(home, ".gitconfig"), []byte("[user]\n\tname = A Person\n\temail = a@example.test\n"))
 	// The home variable appdirs names is set, and git is handed its home by
 	// value alone, go-gitrun's gitenv.Home of the Home historyFor gives
@@ -177,7 +178,7 @@ func TestHistoryForReachesTheRealGitTheSettingsName(t *testing.T) {
 	// TestTheChildsEnvironmentIsBare), so a Home read from another name, or
 	// none, hands git no home, and Who answers no name.
 	t.Setenv(config.HomeVar, home)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	root, err := newTree(t).Open(dir)
 	if err != nil {
 		t.Fatal(err)
@@ -214,7 +215,7 @@ func TestHistoryForWithNoGitInTheSettingsIsErrNoGit(t *testing.T) {
 // serial: it sets the home variable appdirs names, which historyFor reads from
 // the process (main.go), so it runs before the package's parallel tests resume.
 func TestARelativeHomeGivesGitNoAccountConfig(t *testing.T) {
-	repo := t.TempDir()
+	repo := testenv.TempDir(t)
 	if err := os.Mkdir(filepath.Join(repo, "planted"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +240,7 @@ func TestARelativeHomeGivesGitNoAccountConfig(t *testing.T) {
 // git. Planted failure: returning h as it is.
 func TestAccountHomeIsAnAbsoluteCleanPathOrNone(t *testing.T) {
 	t.Parallel()
-	home := filepath.Join(t.TempDir(), "a")
+	home := filepath.Join(testenv.TempDir(t), "a")
 	const sep = "/"
 	for h, want := range map[string]string{home: home, "planted": "", "./a": "", home + sep + ".." + sep + "a": "", home + sep: "", home + "\n": "", home + "\x1b[0m": ""} {
 		if got := accountHome(h); got != want {
@@ -254,7 +255,7 @@ func TestAccountHomeIsAnAbsoluteCleanPathOrNone(t *testing.T) {
 // (an empty list, port.ErrNotInstalled on an Open), not a nil port.
 func TestMainHandsTheWorldAPluginHost(t *testing.T) {
 	t.Parallel()
-	if testWorld(t, nil, config.Config{StateDir: t.TempDir()}).Plugins == nil {
+	if testWorld(t, nil, config.Config{StateDir: testenv.TempDir(t)}).Plugins == nil {
 		t.Error("main's world has no Plugins; want host's")
 	}
 }

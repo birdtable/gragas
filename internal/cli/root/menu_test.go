@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/spf13/cobra"
 
 	"github.com/birdtable/gragas/internal/cli/kit"
@@ -209,7 +210,7 @@ func TestTheBareCommandAtATerminalOffersTheMenuAndRunsThePick(t *testing.T) {
 	t.Parallel()
 	f := world(t)
 	p, _ := process(t, f)
-	p.Config = config.Config{StateDir: t.TempDir()}
+	p.Config = config.Config{StateDir: testenv.TempDir(t)}
 	p, sc := attach(t, p)
 	sc.out.SeedTerminal(porttest.Term{Asking: true, Picks: []string{"version"}})
 	sc.out.Seed(".", map[string]string{".gragas/pin.json": "x"})
@@ -246,7 +247,7 @@ func TestACommandPickedAfterAStopIsNotRun(t *testing.T) {
 	t.Parallel()
 	f := world(t)
 	p, out := process(t, f)
-	p.Config = config.Config{StateDir: t.TempDir()}
+	p.Config = config.Config{StateDir: testenv.TempDir(t)}
 	p, sc := attach(t, p)
 	cause := errors.New("planted signal received")
 	p.Stopped = func(ctx context.Context) bool { return errors.Is(context.Cause(ctx), cause) }

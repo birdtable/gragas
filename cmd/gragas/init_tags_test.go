@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/repo/repotest"
@@ -36,7 +37,7 @@ func libraryRows() map[string]string {
 func TestInitTakesTheTagsOfAProject(t *testing.T) {
 	t.Parallel()
 	cfg, first, bare, version := releasedBookWith(t, libraryRows())
-	second := t.TempDir()
+	second := testenv.TempDir(t)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "gc.auto", "0"}, {"config", "maintenance.auto", "false"}} {
 		configtest.MustGit(t, second, nil, args...)
 	}

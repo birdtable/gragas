@@ -3,6 +3,8 @@ package journeys
 import (
 	"maps"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestASourceAndADecisionArePlannedThenWritten: in a new rulebook source new
@@ -11,7 +13,7 @@ import (
 // Risk: a plan that writes, or an apply that writes nothing.
 func TestASourceAndADecisionArePlannedThenWritten(t *testing.T) {
 	t.Parallel()
-	dir, env := t.TempDir(), ruleEnv(t)
+	dir, env := testenv.TempDir(t), ruleEnv(t)
 	do := func(code int, args ...string) {
 		t.Helper()
 		if r := run(t, dir, env, args...); r.code != code {

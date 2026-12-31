@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -57,7 +58,7 @@ func gitIn(t *testing.T, dir string, env map[string]string, args ...string) stri
 // commitAll stages every file and commits it.
 func commitAll(t *testing.T, dir string, env map[string]string) {
 	t.Helper()
-	msg := filepath.Join(t.TempDir(), "message")
+	msg := filepath.Join(testenv.TempDir(t), "message")
 	filestest.WriteFile(t, msg, []byte("a step of the journey\n"))
 	gitIn(t, dir, env, "add", "-A")
 	gitIn(t, dir, env, "commit", "-q", "-F", msg)

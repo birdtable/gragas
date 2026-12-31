@@ -10,6 +10,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/core/link"
 )
 
@@ -17,7 +18,7 @@ import (
 // the lock that writes presets/lint-g/lint.yml, and the files named.
 func shippedFixture(t *testing.T, files map[string]string) Book {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	all := map[string]string{
 		"plugins/lock.yaml":                "version: 1\nplugins:\n  -\n    name: lint-g\n    version: 1.0.0\n    source: local\n",
 		"plugins/lint-g/1.0.0/plugin.yaml": "name: lint-g\nversion: 1.0.0\ntool: lint-g\npreset:\n  path: lint.yml\n  mark: true\n",

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/dev/layers"
 )
 
@@ -310,7 +311,7 @@ func TestTheModuleFileReplacesNoModule(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			file := filepath.Join(t.TempDir(), "go.mod")
+			file := filepath.Join(testenv.TempDir(t), "go.mod")
 			if err := os.WriteFile(file, []byte(head+"\n"+tc.body), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -327,7 +328,7 @@ func TestTheModuleFileReplacesNoModule(t *testing.T) {
 			}
 		})
 	}
-	bad := filepath.Join(t.TempDir(), "go.mod")
+	bad := filepath.Join(testenv.TempDir(t), "go.mod")
 	if err := os.WriteFile(bad, []byte("module\nreplace =>\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -41,7 +42,7 @@ func releasedBookWith(t *testing.T, more map[string]string) (cfg config.Config, 
 		writeIn(t, book, name, string(was)+rows)
 	}
 	commit()
-	releases := t.TempDir()
+	releases := testenv.TempDir(t)
 	if code, said := run("release", "--releases", releases, "--apply"); code != 0 {
 		t.Fatalf("release: exit %d\n%s", code, said)
 	}
@@ -53,12 +54,12 @@ func releasedBookWith(t *testing.T, more map[string]string) (cfg config.Config, 
 		t.Fatalf("release tag: exit %d\n%s", code, said)
 	}
 	version = written[0].Name()
-	bare = filepath.ToSlash(filepath.Join(t.TempDir(), "book.git"))
+	bare = filepath.ToSlash(filepath.Join(testenv.TempDir(t), "book.git"))
 	// The clone and the init write both keys into their own configuration, so
 	// the product's git in them runs no auto gc or maintenance.
 	configtest.MustGit(t, book, nil, append([]string{"clone", "-q", "--bare", "-c", "gc.auto=0", "-c", "maintenance.auto=false"}, book, bare)...)
 	configtest.MustGit(t, bare, nil, "fetch", "-q", book, "refs/tags/v"+version+":refs/tags/v"+version)
-	dir = t.TempDir()
+	dir = testenv.TempDir(t)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "gc.auto", "0"}, {"config", "maintenance.auto", "false"}} {
 		configtest.MustGit(t, dir, nil, args...)
 	}
@@ -84,7 +85,7 @@ func TestAProjectsExplorerIsMadeFromThePinnedRelease(t *testing.T) {
 	t.Parallel()
 	cfg, dir, version := pinnedProject(t)
 
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	writeIn(t, filepath.Dir(names), "names", listedName+"\n")
 	w := testWorld(t, nil, cfg)
 	host, _ := w.Tree.(*hostfs.Tree)
@@ -109,7 +110,7 @@ func TestAProjectsExplorerIsMadeFromThePinnedRelease(t *testing.T) {
 			t.Fatalf("explorer %s: %v %+v", packaging, err, got)
 		}
 	}
-	out := filepath.Join(t.TempDir(), "out")
+	out := filepath.Join(testenv.TempDir(t), "out")
 	export("iframe", out)
 	// the release's bundle counts its trials: the page holds them and says
 	// nothing is unchecked

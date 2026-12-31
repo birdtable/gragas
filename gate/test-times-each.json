@@ -462,7 +462,6 @@
         "TestSyscallSigtermIsRefusedEverywhere": 1.61,
         "TestTaskHooksArmsAFreshCloneAndTaskArmedIsRedUntilItDoes": 16.39,
         "TestTheAccountBanSparesNoFile": 2.43,
-        "TestTheBansOutsideATestSpareATestAlone": 1.72,
         "TestTheBoardsMemberIsRedOnAPlantedEditAndGreenOnACleanCopy": 1.05,
         "TestTheCommitRunsAFormatMemberOnlyWhenAnInputIsStaged": 8.33,
         "TestTheCountsOwnerTextIsTheGeneratorsForEveryRow": 1.73,
@@ -764,10 +763,6 @@
     "./internal/core/wire": {
       "tests": {},
       "rest": 1.53
-    },
-    "./internal/dev/census": {
-      "tests": {},
-      "rest": 0
     },
     "./internal/dev/gate": {
       "tests": {},

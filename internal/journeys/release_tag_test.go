@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-shell/shell"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -100,14 +101,14 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 	env := ruleEnv(t)
 	env["COLUMNS"] = "80"
 	shortFolders(t, env)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	book := filepath.Join(dir, "book")
 	put(t, book, releasable(t))
 	gitIn(t, book, env, "init", "-q", "-b", "main")
 	gittest.SetConfig(t, book, "gc.auto", "0")
 	gittest.SetConfig(t, book, "maintenance.auto", "false")
 	commitAll(t, book, env)
-	source := filepath.Join(t.TempDir(), "book.git")
+	source := filepath.Join(testenv.TempDir(t), "book.git")
 	gitIn(t, book, env, "clone", "-q", "--bare", book, source)
 	gittest.SetConfig(t, source, "gc.auto", "0")
 	gittest.SetConfig(t, source, "maintenance.auto", "false")

@@ -226,7 +226,7 @@ func TestAScriptGrantRunsItsScript(t *testing.T) {
 	t.Parallel()
 	const pj = "node_modules/lint-a/package.json"
 	// the scripts are keyed under tools, not bin, so no pointer reads as a
-	// rooted path of a system (the os-knowledge gate, kind D)
+	// rooted path of a system (hatch oscode words, kind D)
 	body := `{"tools": {"lint-a": "bin/lint.js", "up": "../up.js", "deep": {"x": 1}}}`
 	t.Run("the script first", func(t *testing.T) {
 		t.Parallel()

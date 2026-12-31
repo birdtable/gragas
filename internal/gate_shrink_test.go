@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // shrinking are the lists of gate/ read against the list at the merge base.
@@ -76,7 +77,7 @@ func TestAGrownGateListIsRed(t *testing.T) {
 	t.Parallel()
 	for _, file := range shrinking() {
 		const a, b = "x/a.maxA", "x/b.maxB"
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		write := func(lines ...string) {
 			p := filepath.Join(dir, filepath.FromSlash(file))
 			if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {

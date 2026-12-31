@@ -20,7 +20,7 @@ func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 // repo is a folder with a README that has the markers and nothing else.
 func repo(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	readme := "# x\n\n" + root.ReadmeBegin + "\n\nold\n" + root.ReadmeEnd + "\n\ntail\n"
 	if err := os.MkdirAll(filepath.Join(dir, "docs"), 0o755); err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestGenWritesTheDocumentsAndCheckPassesOnThemAndFailsOnADrift(t *testing.T)
 
 func TestAReadmeWithoutMarkersAndAnUnknownFlagFail(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.WriteFile(filepath.Join(dir, root.ReadmeFile), []byte("# x\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestAReadmeWithoutMarkersAndAnUnknownFlagFail(t *testing.T) {
 // the root.
 func TestALinkOutOfTheTreeIsNeitherReadNorWritten(t *testing.T) {
 	t.Parallel()
-	dir, outside := repo(t), t.TempDir()
+	dir, outside := repo(t), testenv.TempDir(t)
 	if err := os.RemoveAll(filepath.Join(dir, "docs")); err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestALinkOutOfTheTreeIsNeitherReadNorWritten(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "docs"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	other := t.TempDir()
+	other := testenv.TempDir(t)
 	if err := os.Rename(filepath.Join(dir, root.ReadmeFile), filepath.Join(other, root.ReadmeFile)); err != nil {
 		t.Fatal(err)
 	}

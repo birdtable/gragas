@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 const longRunsFile = ".github/workflows/long-runs.yml"
@@ -883,7 +885,7 @@ func TestTheTryRefusesAMachineThatIsNotAHostedRunner(t *testing.T) {
 		"hosted alone":         {"RUNNER_ENVIRONMENT=github-hosted"},
 		"a self-hosted runner": {"GITHUB_ACTIONS=true", "RUNNER_ENVIRONMENT=self-hosted"},
 	} {
-		empty := t.TempDir()
+		empty := testenv.TempDir(t)
 		cmd := exec.CommandContext(t.Context(), "sh", "gate/ci-try-empty.sh")
 		cmd.Dir = ".."
 		cmd.Env = append([]string{"PATH=" + empty, "RUNNER_TEMP=" + empty}, words...)

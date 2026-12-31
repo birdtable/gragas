@@ -58,9 +58,9 @@ func TestTheTreeAdapterPassesTheTreeSuite(t *testing.T) {
 	t.Parallel()
 	contracttest.Tree(t, func(t *testing.T, files map[string]string) (port.Tree, string, contracttest.Outside) {
 		t.Helper()
-		dir := filepath.Join(t.TempDir(), "root")
+		dir := filepath.Join(testenv.TempDir(t), "root")
 		write(t, dir, files)
-		out := t.TempDir()
+		out := testenv.TempDir(t)
 		write(t, out, map[string]string{"names": "outside\n"})
 		tr := newTree(t)
 		at := func(p string) string { return filepath.Join(dir, filepath.FromSlash(p)) }
@@ -79,7 +79,7 @@ func TestTheTreeAdapterPassesTheOwnedSuite(t *testing.T) {
 	t.Parallel()
 	contracttest.Owned(t, func(t *testing.T) (port.Owned, contracttest.Outside) {
 		t.Helper()
-		out := t.TempDir()
+		out := testenv.TempDir(t)
 		write(t, out, map[string]string{"names": "outside\n", "loose": "outside\n"})
 		trusttest.Loosen(t, filepath.Join(out, "loose"), trusttest.GroupWrites)
 		return newTree(t), contracttest.Outside{File: filepath.Join(out, "names"), Refused: filepath.Join(out, "loose")}
@@ -90,7 +90,7 @@ func TestTheWriterAdapterPassesTheWriterSuite(t *testing.T) {
 	t.Parallel()
 	contracttest.Writer(t, func(t *testing.T, files map[string]string) (port.Tree, port.Writer, string) {
 		t.Helper()
-		dir := filepath.Join(t.TempDir(), "root")
+		dir := filepath.Join(testenv.TempDir(t), "root")
 		write(t, dir, files)
 		tr := newTree(t)
 		return tr, hostfs.Writer{Tree: tr}, dir
@@ -101,7 +101,7 @@ func TestTheWriterAdapterPassesTheWriterSuite(t *testing.T) {
 // is refused, and the control, one it opened, writes.
 func TestAWriterWritesOnlyInTheRootsItsTreeOpened(t *testing.T) {
 	t.Parallel()
-	dir, other := t.TempDir(), t.TempDir()
+	dir, other := testenv.TempDir(t), testenv.TempDir(t)
 	tr := newTree(t)
 	root, err := tr.Open(dir)
 	if err != nil {
@@ -121,7 +121,7 @@ func TestAWriterWritesOnlyInTheRootsItsTreeOpened(t *testing.T) {
 
 func TestALinkThatLeavesTheRootIsOutside(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	write(t, base, map[string]string{"secret": "s", "root/a": "a"})
 	testenv.Link(t, "../secret", filepath.Join(base, "root", "link"))
 	tr := newTree(t)
@@ -147,7 +147,7 @@ func TestARootThatWasNotOpenedHereIsRefused(t *testing.T) {
 func TestTheDiskListsOnlyEveryFile(t *testing.T) {
 	t.Parallel()
 	tr := newTree(t)
-	root, err := tr.Open(t.TempDir())
+	root, err := tr.Open(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestTheDiskListsOnlyEveryFile(t *testing.T) {
 func TestTheDiskListsALinkAsSpecialAndAFileOrFolderAsNot(t *testing.T) {
 	t.Parallel()
 	testenv.Links(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.MkdirAll(filepath.Join(dir, "rules", "sub"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestTheDiskListsALinkAsSpecialAndAFileOrFolderAsNot(t *testing.T) {
 }
 
 func TestAnEmptyDirIsTheWorkingFolder(t *testing.T) {
-	t.Chdir(t.TempDir())
+	t.Chdir(testenv.TempDir(t))
 	tr := newTree(t)
 	root, err := tr.Open("")
 	if err != nil {
@@ -223,7 +223,7 @@ func mustGetwd(t *testing.T) string {
 // reason is held here, by value.
 func TestAListThroughAFileIsRefusedAsNotAFolder(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write(t, dir, map[string]string{"a": "x", "d/b": "x"})
 	tr := newTree(t)
 	root, err := tr.Open(dir)

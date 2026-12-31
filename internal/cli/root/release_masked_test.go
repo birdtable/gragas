@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
@@ -50,7 +51,7 @@ func releasingNamed(t *testing.T, list string, args ...string) *typedRun {
 	ref, sum := model.PluginRef{Name: "stylelint", Version: "1.0.0"}, "sha256:"+model.Digest(strings.Repeat("c2", 32))
 	w.PluginsOf().Install(string(r.root), ref, p)
 	w.SeedBundles(string(r.root), map[model.PluginRef]model.PluginBundle{ref: {Locked: sum, Read: sum}})
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	w.SeedOutside(names, list)
 	r.p.Config.NamesFile = names
 	return r
@@ -158,7 +159,7 @@ func TestAReleasesLineToTypeIsNotGivenWithAListedName(t *testing.T) {
 				t.Parallel()
 				r := releasing(t, c.typed, slices.Concat([]string{"release", "--releases", c.typed, "--checkers", c.dir}, mode)...)
 				seedBuilt(r.sc.out, c.dir, "wrapcheck-plugin")
-				names := filepath.Join(t.TempDir(), "names")
+				names := filepath.Join(testenv.TempDir(t), "names")
 				r.sc.out.SeedOutside(names, c.list)
 				r.p.Config.NamesFile = names
 				code := r.run()
@@ -203,7 +204,7 @@ func TestAReleaseThatChangesNothingHidesTheVersionBefore(t *testing.T) {
 		later := map[string]string{rulebookFile: strings.Replace(readFile(t, "../../host/assets/fixture/base/rulebook.json"), `"version": "1.2.0"`, `"version": "1.3.0"`, 1)}
 		r := releasingOver(t, "/out", later, append([]string{"release", "--releases", "/out", "--previous", before}, mode...)...)
 		r.sc.out.Seed(before, files)
-		names := filepath.Join(t.TempDir(), "names")
+		names := filepath.Join(testenv.TempDir(t), "names")
 		r.sc.out.SeedOutside(names, "^1\\.2\\.0$\n")
 		r.p.Config.NamesFile = names
 		code := r.run()

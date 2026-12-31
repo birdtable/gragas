@@ -1,0 +1,16 @@
+cmd/gragas/names_quoted_test.go	code-backslashes	1	found when hatch oscode was first run
+internal/config/config_test.go	env-XDG	1	found when hatch oscode was first run
+internal/core/api/page_mask_read_test.go	code-drive	1	found when hatch oscode was first run
+internal/core/api/typed_login_test.go	code-drive	2	found when hatch oscode was first run
+internal/core/format/names_read_test.go	code-drive	4	found when hatch oscode was first run
+internal/host/store/temp_test.go	code-separator	1	found when hatch oscode was first run
+internal/host/trust/fix_test.go	code-drive	26	found when hatch oscode was first run
+internal/host/trust/fix_test.go	code-octal	11	found when hatch oscode was first run
+internal/host/trust/fix_test.go	path-opt	12	found when hatch oscode was first run
+internal/journeys/main_test.go	code-separator	1	found when hatch oscode was first run
+internal/journeys/query_hostile_test.go	code-backslashes	1	found when hatch oscode was first run
+internal/model/shown_test.go	code-backslashes	1	found when hatch oscode was first run
+internal/preset_gosec_family_plants_test.go	path-tmp	1	found when hatch oscode was first run
+internal/source_test.go	code-drive	2	found when hatch oscode was first run
+internal/taskfile_test.go	end-exe	1	found when hatch oscode was first run
+internal/taskfile_test.go	path-dev	1	found when hatch oscode was first run

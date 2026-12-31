@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -51,7 +52,7 @@ func TestAReleaseWritesTheDigestOfEachCheckItLists(t *testing.T) {
 				writeIn(t, dir, "checkers.jsonl", c.rows)
 				checkedBy(t, dir, "no-loops")
 			}
-			built, out := t.TempDir(), t.TempDir()
+			built, out := testenv.TempDir(t), testenv.TempDir(t)
 			if c.given {
 				if err := os.Mkdir(filepath.Join(built, "no-loops"), 0o750); err != nil {
 					t.Fatal(err)
@@ -134,7 +135,7 @@ func lineBookOver(t *testing.T, cfg config.Config) (string, func(...string) (int
 		t.Fatal(err)
 	}
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}, {"commit", "-qm", "start", "--allow-empty"}} {
 		configtest.MustGit(t, dir, nil, args...)
 	}

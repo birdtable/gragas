@@ -3,6 +3,8 @@ package journeys
 import (
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestThePtyOpensAndShowsTheBannerOnEverySystem: the binary run under
@@ -15,7 +17,7 @@ func TestThePtyOpensAndShowsTheBannerOnEverySystem(t *testing.T) {
 	t.Parallel()
 	env, _ := folders(t)
 	r := runPTY(t, ptyJourney{
-		dir:   t.TempDir(),
+		dir:   testenv.TempDir(t),
 		env:   env,
 		cols:  80,
 		args:  []string{"--help"},
@@ -37,7 +39,7 @@ func TestAPluginApproveOnATerminalPrintsNoBanner(t *testing.T) {
 	t.Parallel()
 	env, _ := folders(t)
 	r := runPTY(t, ptyJourney{
-		dir:   t.TempDir(),
+		dir:   testenv.TempDir(t),
 		env:   env,
 		cols:  80,
 		args:  []string{"plugin", "approve", "nosuch"},

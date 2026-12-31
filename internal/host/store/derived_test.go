@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-sql/ddl"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -78,7 +79,7 @@ func TestADerivedTableIsFilledOnEveryLoadBeforeTheChecks(t *testing.T) {
 func TestAFillThatFailsFailsTheLoadAndIsNoRefusalOfTheRulebook(t *testing.T) {
 	t.Parallel()
 	const hostFile = "a file of the host"
-	held := filepath.Join(t.TempDir(), "held.txt")
+	held := filepath.Join(testenv.TempDir(t), "held.txt")
 	if err := os.WriteFile(held, []byte("p1"), 0o600); err != nil {
 		t.Fatal(err)
 	}

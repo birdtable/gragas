@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/dev/take"
 )
 
@@ -47,7 +48,7 @@ func commitTree(t *testing.T, dir string, files tree, message string) {
 // whose branch work, checked out, holds start and then ours.
 func landed(t *testing.T, start, ours tree, theirs ...tree) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	gitIn(t, dir, "init", "-q", "-b", "main")
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")

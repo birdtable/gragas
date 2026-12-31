@@ -21,6 +21,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/proc"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -52,7 +53,7 @@ func skipMembers() []skipMember {
 // the files the members name as inputs, one commit, and origin/main at it.
 func skipRepo(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	put := func(rel, text string) {
 		p := filepath.Join(dir, rel)
 		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
@@ -76,9 +77,9 @@ func skipRepo(t *testing.T) string {
 	put("gate/two-LICENSE", "text\n")
 	put("LICENSE", "text\n")
 	put("tools.yaml", "tools: []\n")
-	put("gate/os-code-allowlist.txt", "# rows\n")
-	put("gate/os-api.txt", "# rows\n")
-	put("gate/os-knowledge-allowlist.txt", "# rows\n")
+	put("gate/oscode-words.txt", "# rows\n")
+	put("gate/oscode-rows.txt", "# rows\n")
+	put("scripts/a.sh", "set -eu\n")
 	put(".golangci.yml", "version: \"2\"\n")
 	put("lint/project.yml", "linters: {}\n")
 	put("layers.yaml", "layers: []\n")
@@ -182,21 +183,19 @@ func TestAMemberIsSkippedOnlyWhenItsInputsAreTheBasesAndAnyChangeRunsIt(t *testi
 			appendTo(t, d, "pkg/a.go", "var Y = 2\n")
 			wideGit(t, d, "commit", "-q", "-a", "-m", "change")
 		}, func(i int) bool { return skipMembers()[i].goFile }},
-		// The two members the Go files do not alone key: the allowlist runs os-code, and each file the lint
-		// config is rendered from, or the tool's pin, runs the lint of the diff.
-		{"the os-code allowlist edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "gate/os-code-allowlist.txt", "row\n") }, func(i int) bool {
+		// The two members the Go files do not alone key: os-code's list, its rows and a script run it, and each file
+		// the lint config is rendered from, or the tool's pin, runs the lint of the diff.
+		{"the os-code list edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "gate/oscode-words.txt", "row\n") }, func(i int) bool {
 			return skipMembers()[i].goFile && skipMembers()[i].name == "os-code"
 		}},
-		// The census's list and the lint config it is held to run os-code too.
-		{"the os-api list edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "gate/os-api.txt", "row\n") }, func(i int) bool {
+		{"the os-code rows edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "gate/oscode-rows.txt", "row\n") }, func(i int) bool {
 			return skipMembers()[i].goFile && skipMembers()[i].name == "os-code"
 		}},
-		// The OS-knowledge list runs it as well.
-		{"the os-knowledge list edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "gate/os-knowledge-allowlist.txt", "row\n") }, func(i int) bool {
+		{"a shell script edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "scripts/a.sh", "true\n") }, func(i int) bool {
 			return skipMembers()[i].goFile && skipMembers()[i].name == "os-code"
 		}},
 		{"the rendered lint config edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, ".golangci.yml", "# x\n") }, func(i int) bool {
-			return skipMembers()[i].name == "lint-diff-system" || skipMembers()[i].name == "os-code"
+			return skipMembers()[i].name == "lint-diff-system"
 		}},
 		{"a lint rule file edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "lint/project.yml", "# x\n") }, func(i int) bool { return skipMembers()[i].name == "lint-diff-system" }},
 		{"the layers edited", func(t *testing.T, d string) { t.Helper(); appendTo(t, d, "layers.yaml", "# x\n") }, func(i int) bool { return skipMembers()[i].name == "lint-diff-system" }},
@@ -833,7 +832,7 @@ func quietGit(args []string) []string {
 // each helper of this package that runs git, in a repository that sets neither.
 func TestEveryGitHelperTurnsAutoMaintenanceOff(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	gitOut(t, dir, "init", "-q")
 	for key, want := range map[string]string{"gc.auto": "0", "maintenance.auto": "false"} {
 		tried, err := gitTry(t, dir, nil, "config", "--get", key)
@@ -886,12 +885,13 @@ func gitTry(t *testing.T, dir string, env []string, args ...string) (string, err
 	return strings.TrimSpace(string(res.Stdout)), nil
 }
 
-// osCodeTests is the tests os-code must run over ./internal, by what each reads: the OS-code allowlist, the
-// census's list, the change against the bases and the OS-knowledge list;
-// before it, no member ran the last three, so a file that knew a system was red only at landing.
+// osCodeTests is the tests os-code must run over ./internal: the hold that a change that adds a file under the
+// adapters folder touches no Go. osCodeWords is the run of hatch oscode words the member makes beside it.
 func osCodeTests() []string {
-	return []string{"TestNoNewOsCode", "TestTheOsCodeCheckSeesEachKindRed", "TestTheOsCodeAllowlistOnlyShrinks", "TestTheOsCodeAllowlistNamesItsRows", "TestEveryIdentifierThatDiffersBySystemIsDecided", "TestAChangeThatAddsAnAdapterFileTouchesNoGo", "TestNoNewOsKnowledge", "TestTheOsKnowledgeCheckSeesEachKindRed", "TestTheOsKnowledgeListIsExact"}
+	return []string{"TestAChangeThatAddsAnAdapterFileTouchesNoGo"}
 }
+
+const osCodeWords = "oscode words --words gate/oscode-rows.txt --list gate/oscode-words.txt\""
 
 // osCodeRunProblems is what is wrong with the run of the member os-code: a run that is not one ^(…)$ pattern over
 // ./internal, a test of osCodeTests it leaves out, and a name no test file defines, which would run nothing.
@@ -902,6 +902,9 @@ func osCodeRunProblems(member, tests string) []string {
 	}
 	names := strings.Split(m[1], "|")
 	var bad []string
+	if !strings.Contains(member, osCodeWords) {
+		bad = append(bad, "os-code does not run hatch oscode words with gragas's rows and list")
+	}
 	for _, want := range osCodeTests() {
 		if !slices.Contains(names, want) {
 			bad = append(bad, "os-code does not run "+want+", so no member of the push holds what it reads")
@@ -916,12 +919,11 @@ func osCodeRunProblems(member, tests string) []string {
 }
 
 // TestTheOsCodeAndLintInputsNameWhatTheirMembersRead holds the two lists a push skips on:
-// os-code runs the tests of osCodeTests over ./internal, which read every Go file of the tree and
-// the adapters folder (both in the Go members' list), the allowlist, gate/os-api.txt with the lint config it is held to and the OS-knowledge
-// list, so its list is the Go members' own with those four, and its run names each of
-// those tests, as a plant of each drop shows; the lint of the diff reads the Go files, and the
-// config it is rendered from and the pin of the tool, so its list is the Go members' with them. Each
-// list names every file of the folders it points at, and a planted file outside it is refused.
+// os-code runs hatch oscode words, which reads the Go files, scripts, Taskfiles and workflows, with its rows and its
+// list, and the adapter-file test, which reads the Go files and the adapters folder (both in the Go members' list),
+// so its list is the Go members' own with those, and its run is held, as a plant of each drop shows; the lint of
+// the diff reads the Go files, and the config it is rendered from and the pin of the tool, so its list is the Go
+// members' with them. Each list names every file of the folders it points at, and a planted file outside it is refused.
 func TestTheOsCodeAndLintInputsNameWhatTheirMembersRead(t *testing.T) {
 	t.Parallel()
 	goSpecs := strings.Fields(taskVar(t, "GO_INPUTS"))
@@ -936,7 +938,7 @@ func TestTheOsCodeAndLintInputsNameWhatTheirMembersRead(t *testing.T) {
 	osSpecs := strings.Fields(taskVar(t, "OS_CODE_INPUTS"))
 	// The adapters folder is among os-code's inputs, and so is every Go file: the adapter-file test runs when either changes.
 	adapterFile := adaptersFolder(t) + "/newtool/1.0.0.yaml"
-	if got := uncovered(osSpecs, []string{"gate/os-code-allowlist.txt", "gate/os-api.txt", "gate/os-knowledge-allowlist.txt", ".golangci.yml", "internal/x/y.go", "internal/oscode_test.go", adapterFile}); got != nil {
+	if got := uncovered(osSpecs, []string{"gate/oscode-words.txt", "gate/oscode-rows.txt", "Taskfile.yml", "scripts/a.sh", ".github/workflows/test.yml", "hooks/pre-push", "internal/x/y.go", adapterFile}); got != nil {
 		t.Errorf("os-code's list leaves out %v", got)
 	}
 	if got := uncovered(osSpecs, []string{"docs/checks.md"}); len(got) != 1 {
@@ -951,16 +953,16 @@ func TestTheOsCodeAndLintInputsNameWhatTheirMembersRead(t *testing.T) {
 		t.Error(p)
 	}
 	for _, drop := range osCodeTests() {
-		cut := strings.Replace(strings.Replace(member, "|"+drop+"|", "|", 1), "|"+drop+")", ")", 1)
-		if cut == member {
-			cut = strings.Replace(member, "^("+drop+"|", "^(", 1)
-		}
+		cut := strings.Replace(member, "^("+drop, "^(TestGone", 1)
 		if !slices.ContainsFunc(osCodeRunProblems(cut, tests), func(p string) bool { return strings.Contains(p, "does not run "+drop+",") }) {
 			t.Errorf("os-code's run with %s dropped is not red", drop)
 		}
 	}
-	if p := osCodeRunProblems(strings.Replace(member, "TestNoNewOsKnowledge|", "TestNoSuchOsTest|TestNoNewOsKnowledge|", 1), tests); !slices.ContainsFunc(p, func(p string) bool { return strings.Contains(p, "TestNoSuchOsTest, which no test file defines") }) {
+	if p := osCodeRunProblems(strings.Replace(member, "^(", "^(TestNoSuchOsTest|", 1), tests); !slices.ContainsFunc(p, func(p string) bool { return strings.Contains(p, "TestNoSuchOsTest, which no test file defines") }) {
 		t.Errorf("os-code's run with a name that is no test: %q, want it red", p)
+	}
+	if p := osCodeRunProblems(strings.Replace(member, "oscode words ", "oscode gone ", 1), tests); !slices.ContainsFunc(p, func(p string) bool { return strings.Contains(p, "hatch oscode words") }) {
+		t.Errorf("os-code's run with words dropped: %q, want it red", p)
 	}
 	lint := strings.Fields(taskVar(t, "LINT_INPUTS"))
 	files := []string{".golangci.yml", "layers.yaml", "tools.yaml", "go.mod"}

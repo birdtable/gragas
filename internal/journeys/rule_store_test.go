@@ -27,7 +27,7 @@ import (
 func TestTheRuleCommandGoldens(t *testing.T) {
 	t.Parallel()
 	for _, cols := range []string{"80", "60", "40"} {
-		dir, env := t.TempDir(), ruleEnv(t)
+		dir, env := testenv.TempDir(t), ruleEnv(t)
 		env["COLUMNS"] = cols
 		r := run(t, dir, env, "rule")
 		if r.code != 0 {

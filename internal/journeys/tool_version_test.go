@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -44,7 +45,7 @@ func newKilnSource(t *testing.T, env map[string]string) builtSource {
 // write the file ran when they are run. ran lies outside the project.
 func kilnProject(t *testing.T, s builtSource, r builtRelease, version string) (dir, ran string) {
 	t.Helper()
-	dir, ran = newFolder(t), filepath.Join(t.TempDir(), "ran")
+	dir, ran = newFolder(t), filepath.Join(testenv.TempDir(t), "ran")
 	put(t, dir, map[string]string{kilnCell(version): "a package kiln installed\n"})
 	for _, folder := range []string{".", "bin", "kiln/bin", "kiln/cells/" + kilnTool + "-" + version, "node_modules/.bin"} {
 		at := filepath.Join(dir, filepath.FromSlash(folder))

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestTheBindGoldens: what bind says of itself at each width, and of a full
@@ -16,7 +17,7 @@ func TestTheBindGoldens(t *testing.T) {
 	for _, cols := range []string{"80", "60", "40"} {
 		env := ruleEnv(t)
 		env["COLUMNS"] = cols
-		r := run(t, t.TempDir(), env, "bind", "--help")
+		r := run(t, testenv.TempDir(t), env, "bind", "--help")
 		if r.code != 0 || !strings.Contains(r.stdout, "--run-point") {
 			t.Fatalf("%s columns: exit %d\n%s%s", cols, r.code, r.stdout, r.stderr)
 		}
@@ -31,7 +32,7 @@ func TestTheBindGoldens(t *testing.T) {
 	for name, line := range map[string][]string{"bind-no-rulebook-80": args, "bind-pairs-no-rulebook-80": pairs, "bind-value-no-rulebook-80": value, "bind-no-tool-no-rulebook-80": noTool} {
 		env := ruleEnv(t)
 		env["COLUMNS"] = "80"
-		r := run(t, t.TempDir(), env, line...)
+		r := run(t, testenv.TempDir(t), env, line...)
 		if r.code == 0 {
 			t.Errorf("%v ran with no rulebook\n%s%s", line, r.stdout, r.stderr)
 		}

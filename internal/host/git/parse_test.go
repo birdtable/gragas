@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitrun"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -262,7 +263,7 @@ func slotTakes(v value) bool {
 // the system's separator is not the slash.
 func TestASourceInSlashFormIsTheFolderThisSystemNames(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(t.TempDir(), "book.git")
+	dir := filepath.Join(testenv.TempDir(t), "book.git")
 	slash := filepath.ToSlash(dir)
 	if v, err := parseSource(nil, slash); err != nil || v.kind != kindPath || v.text != dir {
 		t.Errorf("parseSource(nil, %q) = %+v, %v, want the path %q", slash, v, err, dir)

@@ -21,6 +21,7 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/exit"
 )
@@ -267,7 +268,7 @@ func goodFiles(s system) []file {
 // folder it was built to and artifacts.json naming each.
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	repo := t.TempDir()
+	repo := testenv.TempDir(t)
 	fx := &fixture{t: t, repo: repo, dist: filepath.Join(repo, "dist"), archives: map[string][]byte{}}
 	for _, f := range carried() {
 		write(t, filepath.Join(fx.repo, filepath.FromSlash(f)), carriedText(f))
@@ -481,7 +482,7 @@ func writeSums(t *testing.T, archives map[string][]byte) string {
 	}) {
 		b.WriteString(sum(archives[n]) + "  " + n + "\n")
 	}
-	path := filepath.Join(t.TempDir(), sumsName)
+	path := filepath.Join(testenv.TempDir(t), sumsName)
 	write(t, path, b.String())
 	return path
 }
@@ -555,7 +556,7 @@ func TestAChecksumFileThatIsNotOneLinePerArchiveFailsTheCompare(t *testing.T) {
 		"an archive listed twice":      {line + linux + "\n" + line + linux + "\n", "it lists " + linux + " twice"},
 		"an empty file":                {"", "it lists no archive"},
 	} {
-		bad := filepath.Join(t.TempDir(), sumsName)
+		bad := filepath.Join(testenv.TempDir(t), sumsName)
 		write(t, bad, c.text)
 		for _, files := range [][2]string{{good, bad}, {bad, good}} {
 			code, out, errs := runCompare(t, files[0], files[1])

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
@@ -86,7 +87,7 @@ func pinnedToARelease(t *testing.T, dir string, run func(folder string, args ...
 ) (string, func(folder string, args ...string) string) {
 	t.Helper()
 	// The rulebook is released from a repository of its own.
-	source := t.TempDir()
+	source := testenv.TempDir(t)
 	book := filepath.Join(dir, "book")
 	copied := map[string]string{}
 	for _, e := range repotest.List(t, book, "") {
@@ -113,7 +114,7 @@ func pinnedToARelease(t *testing.T, dir string, run func(folder string, args ...
 	if prepare != nil {
 		prepare(source, in)
 	}
-	out := t.TempDir()
+	out := testenv.TempDir(t)
 	in(source, "release", "--releases", out, "--apply")
 	written, err := os.ReadDir(out)
 	if err != nil || len(written) != 1 {
@@ -122,7 +123,7 @@ func pinnedToARelease(t *testing.T, dir string, run func(folder string, args ...
 	folder := filepath.Join(out, written[0].Name())
 	in(source, "release", "tag", folder, "--apply")
 
-	project := t.TempDir()
+	project := testenv.TempDir(t)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "gc.auto", "0"}, {"config", "maintenance.auto", "false"}} {
 		configtest.MustGit(t, project, nil, args...)
 	}

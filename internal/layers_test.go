@@ -24,6 +24,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/layers"
 )
@@ -636,7 +637,7 @@ func TestTheSystemFileCheckSeesAnImportTheReadMissed(t *testing.T) {
 	if !slices.Contains(oses, "linux") {
 		t.Fatalf("the list of systems %q names no linux, which the fixture's file is named for", oses)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, text := range map[string]string{
 		"x.go":       "package x\n\nimport _ \"encoding/csv\"\n",
 		"x_linux.go": "package x\n\nimport _ \"os/user\"\n",

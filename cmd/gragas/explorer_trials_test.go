@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -40,7 +41,7 @@ func TestThePublishedPageNamesNoFolderOfAGitError(t *testing.T) {
 		"git holds no such commit here":                   port.ErrNoRev,
 	} {
 		w.History = failingHistory{w.History, fmt.Errorf("open %s: %w", filepath.Join(dir, folder), cause)}
-		out := t.TempDir()
+		out := testenv.TempDir(t)
 		if _, err := export(t, w, root, "iframe", out); err != nil {
 			t.Fatalf("%s: %v", want, err)
 		}

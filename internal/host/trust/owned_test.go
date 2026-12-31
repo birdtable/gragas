@@ -30,7 +30,7 @@ import (
 // in place of the first's.
 func TestWindowsRootsFileIsReadOnceRootsReadIsRefused(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	me, err := gotrust.Account()
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +134,7 @@ func TestARealSystemFileIsReadForItsOwnerAlone(t *testing.T) {
 // refusal's words and fix are go-files' own for that file on this system.
 func TestTheSettingsAreReadOnlyFromThisAccountOrRoot(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	me, err := gotrust.Account()
 	if err != nil {
 		t.Fatal(err)
@@ -348,7 +348,7 @@ func refusedAsGoFiles(t *testing.T, err error, p, owner string) {
 // boundary: MaxOwned
 func TestAnOwnedFileIsReadUpToItsLimit(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, n := range []int{MaxOwned, MaxOwned + 1} {
 		p := filepath.Join(dir, strconv.Itoa(n)+".yaml")
 		if err := os.WriteFile(p, []byte(strings.Repeat("a", n)), 0o600); err != nil {
@@ -375,7 +375,7 @@ func TestAnOwnedFileIsReadUpToItsLimit(t *testing.T) {
 // Planted: the mount entry asked after the mount (its row OnMount, red).
 func TestEachRefusalOfTheOwnedReadHasItsReason(t *testing.T) {
 	t.Parallel()
-	path := filepath.Join(t.TempDir(), "list")
+	path := filepath.Join(testenv.TempDir(t), "list")
 	for _, c := range []struct {
 		err  error
 		want Reason

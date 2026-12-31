@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
@@ -125,7 +126,7 @@ func stateRead(source, day string, releases ...string) string {
 // of the bare repository source.
 func withdrawAtSource(t *testing.T, env map[string]string, source string) {
 	t.Helper()
-	work := t.TempDir()
+	work := testenv.TempDir(t)
 	gitIn(t, work, env, "clone", "-q", source, ".")
 	gittest.SetConfig(t, work, "gc.auto", "0")
 	gittest.SetConfig(t, work, "maintenance.auto", "false")
@@ -231,7 +232,7 @@ func TestStatusOfAReleaseWhoseSourceIsOutOfReachSaysWithdrawnIsNotChecked(t *tes
 func TestStatusWithNoPinEndsNotReadyOnInit(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	filestest.WriteFile(t, filepath.Join(dir, ".git"), []byte("gitdir: elsewhere\n"))
 	ends(t, "status", run(t, dir, env, "status"), 4, "not ready", "gragas init")
 }

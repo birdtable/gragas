@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
@@ -27,7 +28,7 @@ func optsInAgain(t *testing.T, list string, args ...string) (j *journalProcess, 
 		t.Fatal(err)
 	}
 	if list != "" {
-		j.p.Config.NamesFile = filepath.Join(t.TempDir(), "names")
+		j.p.Config.NamesFile = filepath.Join(testenv.TempDir(t), "names")
 		j.sc.out.SeedOutside(j.p.Config.NamesFile, list)
 	}
 	j.p.Args = append([]string{"init"}, args...)
@@ -156,7 +157,7 @@ func TestInitsLineToApproveIsNotGivenWithAListedName(t *testing.T) {
 					}
 				}
 				if c.list != "" {
-					j.p.Config.NamesFile = filepath.Join(t.TempDir(), "names")
+					j.p.Config.NamesFile = filepath.Join(testenv.TempDir(t), "names")
 					j.sc.out.SeedOutside(j.p.Config.NamesFile, c.list)
 				}
 				var out strings.Builder

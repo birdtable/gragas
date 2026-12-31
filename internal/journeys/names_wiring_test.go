@@ -26,7 +26,7 @@ func TestTheBuiltNamesToolTakesTheAccountsHomeFromTheSystem(t *testing.T) {
 	if bin == "" {
 		t.Fatalf("could not build gragas-names:\n%s", configtest.GoSaid(built.Run().Stderr))
 	}
-	out, err := commandOf(t, bin, t.TempDir(), nil, "-not-asked").CombinedOutput()
+	out, err := commandOf(t, bin, testenv.TempDir(t), nil, "-not-asked").CombinedOutput()
 	code := 0
 	if ee, ok := errors.AsType[*exec.ExitError](err); ok {
 		code = ee.ExitCode()

@@ -388,6 +388,8 @@ budgets:
   # The members rest on the drain run's group times, each with the floor of five minutes, the lint group a minute over it.
   - {id: ci-lists, kind: task, unit: seconds, limit: 480}
   - {id: ci-standin, kind: task, unit: seconds, limit: 480}
+  # hatch oscode calls loads the module once for each system. No run has timed it yet, so it takes the most a row may.
+  - {id: ci-os-calls, kind: task, unit: seconds, limit: 600}
   # The scan of a branch's commits is seconds; the row is the floor.
   - {id: ci-secrets-self-check, kind: task, unit: seconds, limit: 480}
   - {id: ci-plugin-limits, kind: task, unit: seconds, limit: 480}

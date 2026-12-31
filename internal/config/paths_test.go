@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 )
 
@@ -35,7 +36,7 @@ func TestCachePathNamesOnlyTheKindsAndDigests(t *testing.T) {
 // machine with no cache folder has neither.
 func TestTheCacheFileIsUnderTheCacheFolderAndItsParentHoldsIt(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(t.TempDir(), "gragas")
+	dir := filepath.Join(testenv.TempDir(t), "gragas")
 	c := config.Config{CacheDir: dir}
 	d := strings.Repeat("0", 64)
 	rel := config.CachePath(config.ExplainFolder, d)

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-proc/sandbox"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // A step's read-write folders are the scratch folder it runs in, its Home and
@@ -71,7 +72,7 @@ func TestAStepEmptiesItsGrantedFolderAndCannotTakeItAway(t *testing.T) {
 	if entries, err := os.ReadDir(h.rw); err != nil || len(entries) != 0 {
 		t.Errorf("the granted folder holds %v, %v; want it there and empty", entries, err)
 	}
-	open := filepath.Join(noLink(t, t.TempDir()), "open")
+	open := filepath.Join(noLink(t, testenv.TempDir(t)), "open")
 	fill(open)
 	c := commandOf(t, h.writer, h.ro, map[string]string{"GONE": open})
 	c.Stdout = nil

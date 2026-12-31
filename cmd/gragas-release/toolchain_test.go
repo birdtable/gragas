@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/proc"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -41,7 +42,7 @@ func TestOverSetsEachExtraVariableOnceAtItsValue(t *testing.T) {
 func TestTheToolchainsGitReadsTheFolderItIsGiven(t *testing.T) {
 	t.Parallel()
 	env := gitEnv(t)
-	work, other := t.TempDir(), t.TempDir()
+	work, other := testenv.TempDir(t), testenv.TempDir(t)
 	heads := make([]string, 2)
 	for i, dir := range []string{work, other} {
 		repoGit(t, env, dir, "init", "-q", "-b", "main")

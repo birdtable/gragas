@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-gitrun/gitenv"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -112,7 +113,7 @@ func TestEveryTierMemberOfTheTaskfileHasATimeout(t *testing.T) {
 // back at the task level, turns the tier's limits into fiction again.
 func TestAnEntrysTimeoutIsHeldByGoTask(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	taskfile := "version: '3'\n\ntasks:\n  held:\n    cmds:\n      - cmd: while true; do :; done\n        timeout: 1s\n"
 	if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(taskfile), 0o600); err != nil {
 		t.Fatal(err)
@@ -611,7 +612,7 @@ func TestTheListVarsKeepALastLineThatHasNoNewline(t *testing.T) {
 		{"GOLDEN_RUN", "internal/journeys/goldens.txt", "# note\nTestA\nTestB", `^(TestA|TestB)$`},
 	}
 	for _, c := range cases {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(c.file)), 0o750); err != nil {
 			t.Fatal(err)
 		}
@@ -688,7 +689,7 @@ func TestAToolNotBuiltFromTheLockIsRedAndThePinnedTaskIsNot(t *testing.T) {
 	pinned := pinnedTask(t)
 	// Each tool by the name tools-check looks for: task.exe on Windows.
 	exe := goEXE(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, text := range withToolSums(t, map[string]string{"Taskfile.yml": read(t, "Taskfile.yml"),
 		"internal/journeys/smoke.txt": read(t, "internal/journeys/smoke.txt"), "internal/journeys/goldens.txt": read(t, "internal/journeys/goldens.txt")}, "") {
 		p := filepath.Join(dir, filepath.FromSlash(name))
@@ -700,7 +701,7 @@ func TestAToolNotBuiltFromTheLockIsRedAndThePinnedTaskIsNot(t *testing.T) {
 		}
 	}
 	// A module of one file, built with go build: no sum in its go version -m.
-	src := filepath.Join(t.TempDir(), "stale")
+	src := filepath.Join(testenv.TempDir(t), "stale")
 	if err := os.MkdirAll(src, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -776,7 +777,7 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 		t.Fatalf("tools/task/go.sum has %d module lines", len(lock))
 	}
 	tab := func(line string) string { return strings.ReplaceAll(line, " ", "\t") }
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	bin := filepath.Join(dir, ".tools", "bin")
 	fakeBin := filepath.Join(dir, "fakebin")
 	for _, d := range []string{bin, fakeBin, filepath.Join(dir, "tools")} {
@@ -800,7 +801,7 @@ func TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot
 	// succeeds. It is a built program, not a shell script, so it is the go
 	// tools-check finds on PATH on Windows too, where a program is go.exe and a
 	// shell script is not run; fakeTool is that program.
-	fakeSrc := t.TempDir()
+	fakeSrc := testenv.TempDir(t)
 	for name, text := range map[string]string{"go.mod": "module example.com/fakego\n\ngo 1.24\n", "main.go": fakeTool} {
 		if err := os.WriteFile(filepath.Join(fakeSrc, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
@@ -979,7 +980,7 @@ func pnpmPin(t *testing.T, yaml string) string {
 func TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed(t *testing.T) {
 	t.Parallel()
 	pinned := pinnedTask(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(read(t, "Taskfile.yml")), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1075,7 +1076,7 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 	}
 	exe := goEXE(t)
 	pinned := pinnedTask(t)
-	src, fake := t.TempDir(), t.TempDir()
+	src, fake := testenv.TempDir(t), testenv.TempDir(t)
 	for name, text := range map[string]string{"go.mod": "module example.com/maxprocs\n\ngo 1.24\n", "main.go": maxprocsGo} {
 		if err := os.WriteFile(filepath.Join(src, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
@@ -1098,7 +1099,7 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 		return out
 	}
 	given := func(taskfile, goflags string) ([]string, string) {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(taskfile), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -1110,7 +1111,7 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 				t.Fatal(err)
 			}
 		}
-		log, flagsLog := filepath.Join(t.TempDir(), "maxprocs.log"), filepath.Join(t.TempDir(), "goflags.log")
+		log, flagsLog := filepath.Join(testenv.TempDir(t), "maxprocs.log"), filepath.Join(testenv.TempDir(t), "goflags.log")
 		path := fake + string(os.PathListSeparator) + filepath.Dir(pinned) + string(os.PathListSeparator) + inheritedPath()
 		env := append(configtest.Inherited(), toolchainPin(t), "GOFLAGS="+goflags, "GOMAXPROCS=2", "MAXPROCS_LOG="+log, "GOFLAGS_LOG="+flagsLog, "PATH="+path)
 		// GATE is the binary gate-build builds, and this folder has none: tools-check's gate call is the
@@ -1160,11 +1161,11 @@ func TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn(t *testing.
 		{"a caller who sets no GOMAXPROCS is given the push default", "", "4"},
 		{"a caller's own GOMAXPROCS wins over the push default", "2", "2"},
 	} {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(push), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		log := filepath.Join(t.TempDir(), "maxprocs.log")
+		log := filepath.Join(testenv.TempDir(t), "maxprocs.log")
 		env := slices.DeleteFunc(configtest.Inherited(), func(e string) bool { return strings.HasPrefix(e, "GOMAXPROCS=") })
 		if tc.caller != "" {
 			env = append(env, "GOMAXPROCS="+tc.caller)
@@ -2093,7 +2094,7 @@ func TestVulnLicencesAndVetRunTheirSystemsSideBySide(t *testing.T) {
 		if cmd == system {
 			t.Fatalf("%s-system has no command to plant a red in", name)
 		}
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		file := "version: \"3\"\nvars:\n  CROSS: [linux/amd64, plan9/arm64]\n  GATE: \"true\"\n  LAP: \"true\"\ntasks:\n  " + name + ":\n" + strings.SplitN(member, "\n", 2)[1] + "\n  " + name + "-system:\n" + strings.SplitN(cmd, "\n", 2)[1]
 		if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(file), 0o600); err != nil {
 			t.Fatal(err)
@@ -2771,7 +2772,7 @@ func TestGeneratedFilesRunsItsEightChecksSideBySideAndARedOneStillTurnsItRed(t *
 		}
 		file += "\n  " + c[1] + ":\n    cmds:\n      - " + cmd + "\n"
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(file), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -2845,7 +2846,7 @@ func TestAnUnverifiedHatchNeverRunsBeforeToolsCheckRefusesIt(t *testing.T) {
 	}
 	build := func(name, main string) []byte {
 		t.Helper()
-		src := filepath.Join(t.TempDir(), name)
+		src := filepath.Join(testenv.TempDir(t), name)
 		if err := os.MkdirAll(src, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -2873,7 +2874,7 @@ func TestAnUnverifiedHatchNeverRunsBeforeToolsCheckRefusesIt(t *testing.T) {
 	// The tiers, and every public door the Taskfile gives hatch to start: a command line can
 	// start each, so each ends red at tools-check with the stub unrun, and the release's door is given the --force it needs.
 	for _, tier := range []string{"pre-commit", "pre-push", "pre-commit-run", "pre-push-run", "full-run", "warm-members", "landing-warm", "landing-goldens", "release-body --force"} {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		// The folder holds no go.mod to build the gate's program from: the tier's first step, gate-build, is left
 		// out, and the claim is that no tier runs the unverified hatch before tools-check refuses it.
 		noBuild := strings.ReplaceAll(read(t, "Taskfile.yml"), "      - task: gate-build\n        timeout: 5m\n", "")

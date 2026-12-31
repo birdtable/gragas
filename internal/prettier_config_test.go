@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // explorer/.prettierrc.yaml is the format the explorer's files are held to, so
@@ -28,7 +30,7 @@ func prettierRoot(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	copyTree(t, "tools/.node/node_modules/prettier", dir)
 	cmd := exec.CommandContext(t.Context(), "node", "tools/.node/node_modules/prettier/bin/prettier.cjs", "--version")
 	out, err := runIn(t, node, dir, cmd)

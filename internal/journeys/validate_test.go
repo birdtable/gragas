@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // gone, as a file's body, leaves that file out of the rulebook.
@@ -19,7 +20,7 @@ const gone = "-"
 // private names list unset so the run is the same on every machine.
 func rulebook(t *testing.T, files map[string]string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	all := bookOf(vIdentity, vRules)
 	// the settings input the golangci-lint adapter names, which a rulebook that binds the tool holds
 	all["presets/golangci-lint/settings.yml"] = "version: \"2\"\nlinters:\n  enable:\n    # generated:linters:begin\n    # generated:linters:end\n"

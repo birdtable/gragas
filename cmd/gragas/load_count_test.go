@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -97,7 +98,7 @@ func TestEveryCommandThatReadsTheRulebookLoadsItOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	must := func(args ...string) {
 		t.Helper()
 		if _, code, said := loadsOf(t, cfg, dir, args...); code != 0 {
@@ -114,7 +115,7 @@ func TestEveryCommandThatReadsTheRulebookLoadsItOnce(t *testing.T) {
 	must("init", "--kind", "rulebook", "--name", "my-rules", "--owner", "me", "--apply")
 	must("rule", "new", "--concern", "base.general", "--statement", "Say why.", "--strength", "must", "--apply")
 	commit()
-	releases := t.TempDir()
+	releases := testenv.TempDir(t)
 	for _, args := range [][]string{
 		{"validate"}, {"validate", "--json"}, {"coverage"}, {"tools"},
 		{"explain", "base.general.1"}, {"preset"},
@@ -156,7 +157,7 @@ func storeFolders(t *testing.T, temp string) []string {
 // refused and one that is interrupted each remove the folder of the rulebook
 // it loaded. Risk: every run leaves a copy of the rulebook on disk.
 func TestACommandLeavesNoLoadedRulebook(t *testing.T) {
-	temp := t.TempDir()
+	temp := testenv.TempDir(t)
 	if err := os.Chmod(temp, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +168,7 @@ func TestACommandLeavesNoLoadedRulebook(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}, {"commit", "-qm", "state", "--allow-empty"}} {
 		configtest.MustGit(t, dir, nil, args...)
 	}

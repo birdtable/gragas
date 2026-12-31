@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/pinned"
 	"github.com/birdtable/gragas/internal/host/treepin"
@@ -32,7 +33,7 @@ func writePin(t *testing.T, root, line string) {
 // release, and the content hash that release sums to.
 func world(t *testing.T) (root, dir, sum string) {
 	t.Helper()
-	root = t.TempDir()
+	root = testenv.TempDir(t)
 	dir = filepath.Join(root, filepath.FromSlash(pinned.Releases), "0123456789abcdef", "c0ffee")
 	write(t, filepath.Join(dir, "rulebook", "rulebook.yaml"), "name: book\nversion: 1.0.0\n")
 	write(t, filepath.Join(dir, "presets", "a", "a.yml"), "a: 1\n")
@@ -91,7 +92,7 @@ func TestBookIsTheReleaseAtThePinsHash(t *testing.T) {
 	}
 	t.Run("none placed", func(t *testing.T) {
 		t.Parallel()
-		root := t.TempDir()
+		root := testenv.TempDir(t)
 		writePin(t, root, sum+"\n")
 		if _, err := pinned.BookIn(root, inClone(root)); err == nil || !strings.Contains(err.Error(), pinned.FetchLine) {
 			t.Errorf("BookIn with no releases folder = %v; want an error naming %q", err, pinned.FetchLine)
@@ -189,7 +190,7 @@ func snapshot(t *testing.T, root string) map[string]string {
 // clone a relative value lands in.
 func TestTheReleasesVarNamesAnAbsoluteCleanFolderOrIsRefused(t *testing.T) {
 	t.Parallel()
-	root, abs := t.TempDir(), t.TempDir()
+	root, abs := testenv.TempDir(t), testenv.TempDir(t)
 	slash := filepath.ToSlash(abs)
 	for _, c := range []struct{ name, set, want string }{
 		{"unset", "", inClone(root)},
@@ -220,7 +221,7 @@ func TestTheReleasesVarNamesAnAbsoluteCleanFolderOrIsRefused(t *testing.T) {
 // the fetch there.
 func TestARefusalSaysTheVariableNamedTheFolder(t *testing.T) {
 	t.Parallel()
-	root, abs := t.TempDir(), t.TempDir()
+	root, abs := testenv.TempDir(t), testenv.TempDir(t)
 	if got := pinned.Named(root, inClone(root)); got != "" {
 		t.Errorf("Named of the clone's own folder = %q, want none", got)
 	}

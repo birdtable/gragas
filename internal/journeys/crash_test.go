@@ -620,7 +620,7 @@ type crashRoot struct {
 // replaces holds its before, and no file the plan makes is there.
 func newCrashRoot(t *testing.T, n int) *crashRoot {
 	t.Helper()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	w := &crashRoot{root: filepath.Join(base, "root"), journal: filepath.Join(base, "journal"), files: n}
 	for _, d := range []string{"rules", "state"} {
 		if err := os.MkdirAll(filepath.Join(w.root, d), 0o755); err != nil {

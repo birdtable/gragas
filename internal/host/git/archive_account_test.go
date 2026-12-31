@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
 	"github.com/birdtable/gragas/internal/host/git"
@@ -78,7 +79,7 @@ func readsNoSettings(t *testing.T, g *git.Git, home string) {
 func TestAFetchRunsNoFilterOfTheAccounts(t *testing.T) {
 	t.Parallel()
 	w, want := accountRelease(t, "filter=lfs")
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	mark := filepath.Join(dir, "filter-ran")
 	program := filepath.ToSlash(fake.Program(t, dir, "filter", fake.AppendFile(mark, "ran\n")))
 	provesMark(t, filepath.FromSlash(program), mark)
@@ -195,7 +196,7 @@ func TestAFetchedFileIsTheTreesWhateverItsAttributes(t *testing.T) {
 func TestAFetchRefusesAnAttributesFileThatIsALink(t *testing.T) {
 	t.Parallel()
 	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
-	target := filepath.Join(t.TempDir(), "target")
+	target := filepath.Join(testenv.TempDir(t), "target")
 	writeFile(t, target, ".gitattributes export-ignore")
 	oid := story(t, w.home, w.src, "hash-object", "-w", "--no-filters", "--", filepath.ToSlash(target))
 	story(t, w.home, w.src, "update-index", "--add", "--cacheinfo", "120000,"+oid+",.gitattributes")

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -39,7 +40,7 @@ func TestAnUpgradeUnderAListThatFailsToReadEndsNotReady(t *testing.T) {
 	}
 	// each stream is cut at its own length: all of them grow
 	stdout, stderr, shown := len(j.sc.output()), len(j.sc.diag.Said), len(sayOf(j))
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	j.p.World.Owned = namesUnreadable{j.p.World.Owned, names}
 	j.p.Config.NamesFile = names
 	j.p.Args = []string{"upgrade"}

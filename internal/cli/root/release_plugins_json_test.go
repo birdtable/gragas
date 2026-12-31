@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/exit"
@@ -49,7 +50,7 @@ func TestAPlansDocumentNamesTheFileItCannotShow(t *testing.T) {
 			j.sc.out.PluginsOf().Install(string(j.root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)
 			file := ".gragas/presets/" + tool + "/standin.conf of the tool " + tool
 			if listed {
-				names := filepath.Join(t.TempDir(), "names")
+				names := filepath.Join(testenv.TempDir(t), "names")
 				j.sc.out.SeedOutside(names, "^"+tool+"$\n")
 				j.p.Config.NamesFile = names
 				file = strings.ReplaceAll(file, tool, "<name>")

@@ -35,6 +35,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -139,7 +140,7 @@ func scrub(out string, body []string) string {
 // secretsBase is a repository of one commit, the clones' origin/main.
 func secretsBase(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	wideGit(t, dir, "init", "-q", "-b", "main")
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
@@ -265,7 +266,7 @@ func TestTheSecretScanIsRedOnAThrowawayKeyAtEveryPathInEveryPass(t *testing.T) {
 		t.Run(p.name, func(t *testing.T) {
 			t.Parallel()
 			private, public, body := throwawayKey(t)
-			dir := filepath.Join(t.TempDir(), "clone")
+			dir := filepath.Join(testenv.TempDir(t), "clone")
 			wideGit(t, filepath.Dir(dir), "clone", "-q", base, dir)
 			gittest.SetConfig(t, dir, "gc.auto", "0")
 			gittest.SetConfig(t, dir, "maintenance.auto", "false")
@@ -390,7 +391,7 @@ func TestTheSecretScanReadsAnUnstagedEditAndADeletedKey(t *testing.T) {
 	t.Parallel()
 	base := secretsBase(t)
 	private, _, body := throwawayKey(t)
-	dir := filepath.Join(t.TempDir(), "clone")
+	dir := filepath.Join(testenv.TempDir(t), "clone")
 	wideGit(t, filepath.Dir(dir), "clone", "-q", base, dir)
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
@@ -417,14 +418,14 @@ func TestTheSecretScanIsRedOnAHistoryItCannotReadWhole(t *testing.T) {
 	t.Parallel()
 	base := secretsBase(t)
 	wideGit(t, base, "commit", "-q", "--allow-empty", "-m", "second")
-	shallow := filepath.Join(t.TempDir(), "shallow")
+	shallow := filepath.Join(testenv.TempDir(t), "shallow")
 	wideGit(t, filepath.Dir(shallow), "clone", "-q", "--depth", "1", "file://"+filepath.ToSlash(base), shallow)
 	gittest.SetConfig(t, shallow, "gc.auto", "0")
 	gittest.SetConfig(t, shallow, "maintenance.auto", "false")
 	if out, ok := scanPass(t, shallow, "HEAD"); ok || !strings.Contains(out, "the clone is shallow") {
 		t.Errorf("a shallow clone: ok %v, want red naming it:\n%s", ok, out)
 	}
-	grafts := filepath.Join(t.TempDir(), "grafts")
+	grafts := filepath.Join(testenv.TempDir(t), "grafts")
 	wideGit(t, filepath.Dir(grafts), "clone", "-q", base, grafts)
 	gittest.SetConfig(t, grafts, "gc.auto", "0")
 	gittest.SetConfig(t, grafts, "maintenance.auto", "false")
@@ -446,7 +447,7 @@ func TestTheFullSecretScanReadsHeadsHistoryAndNoOtherRef(t *testing.T) {
 	t.Parallel()
 	base := secretsBase(t)
 	private, _, body := throwawayKey(t)
-	dir := filepath.Join(t.TempDir(), "clone")
+	dir := filepath.Join(testenv.TempDir(t), "clone")
 	wideGit(t, filepath.Dir(dir), "clone", "-q", base, dir)
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
@@ -487,7 +488,7 @@ func TestTheFullSecretScanReadsHeadsHistoryAndNoOtherRef(t *testing.T) {
 func TestTheSecretScanIsRedWhenGitleaksScansFewerCommitsThanGitsLogHolds(t *testing.T) {
 	t.Parallel()
 	base := secretsBase(t)
-	dir := filepath.Join(t.TempDir(), "clone")
+	dir := filepath.Join(testenv.TempDir(t), "clone")
 	wideGit(t, filepath.Dir(dir), "clone", "-q", base, dir)
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")

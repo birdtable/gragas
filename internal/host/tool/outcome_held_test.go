@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-proc/proc"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/host/tool"
@@ -21,7 +22,7 @@ import (
 // codeFile is a held child's code file holding said, open.
 func codeFile(t *testing.T, said string) *os.File {
 	t.Helper()
-	name := filepath.Join(t.TempDir(), "code")
+	name := filepath.Join(testenv.TempDir(t), "code")
 	if err := os.WriteFile(name, []byte(said), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -90,7 +91,7 @@ func TestAHeldRunItsDeadlineEndsBeforeItArmsIsToldAsTheDeadline(t *testing.T) {
 // never started reaches the plugin as one that ran.
 func TestAHeldRunEndedAtItsCapBeforeItArmsIsNoResultOfAStep(t *testing.T) {
 	t.Parallel()
-	root := configtest.Root(t, t.TempDir())
+	root := configtest.Root(t, testenv.TempDir(t))
 	cancelled, cancel := context.WithCancel(t.Context())
 	cancel()
 	for name, c := range map[string]struct {

@@ -70,7 +70,7 @@ func TestGenerateReadsTheSchemasThroughTheRoot(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			dir := copySchemas(t)
-			outside := filepath.Join(t.TempDir(), "schemas")
+			outside := filepath.Join(testenv.TempDir(t), "schemas")
 			at := filepath.Join(dir, filepath.FromSlash(generate.SchemaDir[:len(generate.SchemaDir)-1]))
 			if err := os.MkdirAll(filepath.Dir(outside), 0o755); err != nil {
 				t.Fatal(err)
@@ -104,7 +104,7 @@ func TestGenerateWritesThroughTheRoot(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			dir := copySchemas(t)
-			outside := t.TempDir()
+			outside := testenv.TempDir(t)
 			linkOut(t, outside, filepath.Join(dir, filepath.FromSlash(generate.GoDir[:len(generate.GoDir)-1])), tc.climb)
 			code, _, errs := do("-C", dir)
 			if code != exitFailed {
@@ -134,7 +134,7 @@ func TestGenerateRemovesNothingThroughALinkedFolder(t *testing.T) {
 				t.Fatalf("the control: exit %d\n%s", code, errs)
 			}
 			at := filepath.Join(dir, filepath.FromSlash(generate.TSDir[:len(generate.TSDir)-1]))
-			outside := filepath.Join(t.TempDir(), "ts")
+			outside := filepath.Join(testenv.TempDir(t), "ts")
 			if err := os.Rename(at, outside); err != nil {
 				t.Fatal(err)
 			}
@@ -186,7 +186,7 @@ func TestGenerateReadsEachSchemaFileThroughTheRoot(t *testing.T) {
 // returns where it went, leaving nothing at its old place.
 func moveOut(t *testing.T, dir, name string) string {
 	t.Helper()
-	outside := filepath.Join(t.TempDir(), filepath.Base(name))
+	outside := filepath.Join(testenv.TempDir(t), filepath.Base(name))
 	if err := os.Rename(filepath.Join(dir, filepath.FromSlash(name)), outside); err != nil {
 		t.Fatal(err)
 	}

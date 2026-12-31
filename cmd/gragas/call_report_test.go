@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	testenv "github.com/birdtable/go-testkit"
 	hostplugin "github.com/birdtable/gragas/internal/host/plugin"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -21,7 +22,7 @@ import (
 // none. The 1 s and second 7 s calls are the in-test controls: no write.
 func TestTheSlowestCallIsWrittenWholeThroughTheWriter(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	report := filepath.Join(dir, "report.json")
 	// The tree lets go of dir before it is removed: Windows refuses to remove a folder held open.
 	tree := newTree(t)
@@ -66,7 +67,7 @@ func TestTheSlowestCallIsWrittenWholeThroughTheWriter(t *testing.T) {
 func TestATimedBuildPrintsALineOfEachCall(t *testing.T) {
 	t.Parallel()
 	var said strings.Builder
-	calls := callsOf(newTree(t), &said, "", filepath.Join(t.TempDir(), "no such folder", "report.json"))
+	calls := callsOf(newTree(t), &said, "", filepath.Join(testenv.TempDir(t), "no such folder", "report.json"))
 	for _, c := range []hostplugin.Call{
 		{Plugin: "eslint", Op: plugin.OpPlan, Target: "config", Round: 1, Request: "sha256:ab", Bytes: 1234, Module: 250 * time.Millisecond, Took: 1800 * time.Millisecond},
 		{Plugin: "tsc", Op: plugin.OpBuild, Round: -1, Request: "sha256:cd", Bytes: 7, Took: 1500 * time.Microsecond},

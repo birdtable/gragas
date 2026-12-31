@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -103,7 +104,7 @@ func checkJudgesWhatTheViewsHold(t *testing.T, made string, kinds []string, pgx 
 	for _, k := range kinds {
 		tags, named = append(tags, `"kind:`+k+`"`), append(named, `"`+k+`"`)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	files := map[string]string{
 		".git/HEAD":             "ref: refs/heads/main\n",
 		".gragas/pin.json":      onePin(`"name":"my-rules","source":"book"`, strings.Join(tags, ",")),
@@ -139,7 +140,7 @@ func checkJudgesWhatTheViewsHold(t *testing.T, made string, kinds []string, pgx 
 	book = append(book, model.StoreFile{Name: "rule_lines.jsonl", Data: lines})
 	writeFiles(t, dir, files)
 
-	p := testWorld(t, nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})
+	p := testWorld(t, nil, config.Config{StateDir: filepath.Join(testenv.TempDir(t), "state")})
 	checked, err := coreapi.CheckProjectAt(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectAsk{Readers: coreapi.LoadReaders(p.Assets), Today: func() string { return "2026-11-22" }})
 	if err != nil {
 		t.Fatalf("CheckProjectAt: %v", err)

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/host/term"
@@ -60,7 +61,7 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 // read handed to config.Load as it is.
 func TestCtrlCEndsASettingsReadThatNeverAnswers(t *testing.T) {
 	t.Parallel()
-	file := filepath.ToSlash(filepath.Join(t.TempDir(), "settings.json"))
+	file := filepath.ToSlash(filepath.Join(testenv.TempDir(t), "settings.json"))
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
 	code, out, err := configtest.RerunInterrupted(ctx, hungRead, file)

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/exit"
@@ -34,14 +35,14 @@ func TestContractValidateSARIFPlacesItsDocumentInTheProject(t *testing.T) {
 		t.Fatal("the changelog has no releases member to plant beside")
 	}
 	const above = "folderabove"
-	top := filepath.Join(t.TempDir(), above)
+	top := filepath.Join(testenv.TempDir(t), above)
 	writeIn(t, top, "project/.git/HEAD", "ref: refs/heads/main\n")
 	for _, name := range []string{"project/sub/a b.json", "project/docs/b.json", "project/bli vet/c.json", "else/out doc.json", "else/bli vet.json"} {
 		writeIn(t, top, name, faulty)
 	}
 	writeIn(t, top, "project/good.json", string(minimal))
 	cfg := lockConfig(t)
-	cfg.NamesFile = filepath.Join(t.TempDir(), "names")
+	cfg.NamesFile = filepath.Join(testenv.TempDir(t), "names")
 	if err := os.WriteFile(cfg.NamesFile, []byte("bli vet\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

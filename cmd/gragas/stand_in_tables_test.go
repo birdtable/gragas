@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -99,7 +100,7 @@ func TestTheStandInReadsTablesAsTheStoreDoes(t *testing.T) {
 // Both stores refuse a line that names a member twice.
 func TestTheStandInRefusesAMemberNamedTwiceAsTheStoreDoes(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, text := range porttest.BookFiles(model.Book{Identity: model.RulebookIdentity{Name: "twice", Version: "1.0.0", Licences: model.Licences{Rules: "MIT"},
 		Owners: []string{"alex"}, Governance: model.Governance{Contribution: model.ContributionOpen, TrialReleases: 2, ReviewDays: 180}}}) {
 		writeIn(t, dir, name, strings.Replace(text, `"name":`, `"name":"twice","name":`, 1))
@@ -139,7 +140,7 @@ func TestTheStoreLoadsAStatedBook(t *testing.T) {
 			Sources:    []model.Citation{{Ref: "guide", Backs: model.BacksStatement}},
 			Bindings:   []model.Binding{{Tool: "golangci-lint", Target: model.TargetConfig, Key: "wrapcheck", Value: true, Severity: model.SeverityError, Rung: 1, RunPoint: model.RunPush}}}},
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, text := range porttest.BookFiles(book) {
 		writeIn(t, dir, name, text)
 	}
@@ -169,7 +170,7 @@ func TestTheStoreLoadsAStatedBook(t *testing.T) {
 // tables do not describe it.
 func TestANewerRulebookKeptAsTablesIsNotReady(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, text := range porttest.BookFiles(model.Book{Identity: model.RulebookIdentity{Name: "newer", Version: "1.0.0"}}) {
 		writeIn(t, dir, name, strings.Replace(text, `"contract":3`, `"contract":4`, 1))
 	}
@@ -194,7 +195,7 @@ func TestANewerRulebookKeptAsTablesIsNotReady(t *testing.T) {
 // store that finds it, so the real one is asked.
 func TestLoadBookListsFindingsWithFileAndLine(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	book := model.Book{Identity: model.RulebookIdentity{Name: "faulty", Version: "1.0.0", Licences: model.Licences{Rules: "MIT"}, Owners: []string{"alex"},
 		Governance: model.Governance{Contribution: model.ContributionOpen, TrialReleases: 1, ReviewDays: 30}}}
 	for name, text := range porttest.BookFiles(book) {

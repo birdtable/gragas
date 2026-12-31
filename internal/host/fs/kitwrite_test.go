@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // kitWrite is the shared kit's write helper, which only the files named in
@@ -80,7 +82,7 @@ func TestOnlyTheWriterImportsTheKitsWriteHelperInHostFs(t *testing.T) {
 		t.Errorf("%s is imported by %v, want %v", kitWrite, got, want)
 	}
 	t.Run("a second use is found", func(t *testing.T) {
-		plant := t.TempDir()
+		plant := testenv.TempDir(t)
 		write(t, plant, map[string]string{
 			"a.go":       "package a\n\nimport \"" + kitWrite + "\"\n",
 			"b/c.go":     "package c\n\nimport (\n\t\"os\"\n\tkit \"" + kitWrite + "\"\n)\n",

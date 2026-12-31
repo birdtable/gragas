@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
@@ -31,7 +32,7 @@ func pinnedExplorer(t *testing.T, cfg config.Config, dir, names string) (model.E
 		t.Fatal(err)
 	}
 	w.Assets = builtFor(w.Assets, "v1.2.3")
-	out := filepath.Join(t.TempDir(), "out")
+	out := filepath.Join(testenv.TempDir(t), "out")
 	got, err := coreapi.ExplorerExport(t.Context(), w, model.ExplorerRequest{
 		Packaging: "iframe", Out: filepath.ToSlash(out), Here: root, Pinned: true, PinFile: config.PinFile,
 		NamesFile: names, Engine: "v1.2.3", Run: nextRun(),
@@ -119,7 +120,7 @@ func TestTheExplorerOfSeveralRulebooksHidesAListedName(t *testing.T) {
 	writeIn(t, release, "changelog.json", `{"contract":"3.3","rulebook":"example","releases":[{"version":"1.0.0","bump":"minor","date":"2026-01-02","entries":[`+
 		`{"release":"1.0.0","entity":"rule:go.errors.1","change":"added","sentence":"A rule is added."}]}]}`)
 	cfg, dir := projectOfReleases(t, froms[:], []string{"example", listedName})
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	writeIn(t, filepath.Dir(names), "names", listedName+"\n")
 	_, out := pinnedExplorer(t, cfg, dir, names)
 	disk := testWorld(t, nil, cfg).Tree

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -80,7 +81,7 @@ func TestTheAgentIndexListsEverySubjectWithWhatNoToolChecks(t *testing.T) {
 	for _, subject := range []string{"concern:errors", "concern:names"} {
 		t.Run(subject, func(t *testing.T) {
 			t.Parallel()
-			dir := t.TempDir()
+			dir := testenv.TempDir(t)
 			writeFiles(t, dir, map[string]string{
 				".git/HEAD":             "ref: refs/heads/main\n",
 				".gragas/pin.json":      onePin(`"name":"fixture-base","source":"book"`, `"part:go","kind:cli"`),

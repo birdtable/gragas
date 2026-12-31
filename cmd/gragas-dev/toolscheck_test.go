@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/go-proc/proc"
 
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/dev/say"
 	"github.com/birdtable/gragas/internal/digest"
 )
@@ -36,7 +37,7 @@ func checkedRepo(t *testing.T, stale ...string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.WriteFile(filepath.Join(dir, "tools.yaml"), []byte("tools:"+taskByTheLock), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +213,7 @@ func pnpmTree(t *testing.T, dir, locked, installed string) {
 // installed from its lockfile, and the same with CRLF line ends, is green.
 func TestToolsCheckHoldsEachPnpmTreeToItsLockfile(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	pnpmTree(t, filepath.Join(dir, "web"), "1.3.0", "1.3.0")
 	pnpmTree(t, filepath.Join(dir, "lint", ".node"), "1.3.0", "1.3.0")
 	check := func() []string {

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // replaced is s with old put as with exactly n times, failing the journey if
@@ -71,7 +72,7 @@ func skipping(t *testing.T, dir, rule string) {
 // out one. It answers the bare repository's path as a pin's source spells it.
 func upgradeRepo(t *testing.T, env map[string]string, releases map[string]map[string]string) string {
 	t.Helper()
-	work := t.TempDir()
+	work := testenv.TempDir(t)
 	gitIn(t, work, env, "init", "-q")
 	gittest.SetConfig(t, work, "gc.auto", "0")
 	gittest.SetConfig(t, work, "maintenance.auto", "false")
@@ -83,7 +84,7 @@ func upgradeRepo(t *testing.T, env map[string]string, releases map[string]map[st
 		gitIn(t, work, env, "-c", "core.autocrlf=false", "commit", "-q", "-m", "release "+v)
 		gitIn(t, work, env, "tag", "-a", "-m", "release fixture-parent "+v+"\n\nfingerprint: "+fingerprintOf(t, releases[v]), "v"+v)
 	}
-	bare := filepath.Join(t.TempDir(), "parent.git")
+	bare := filepath.Join(testenv.TempDir(t), "parent.git")
 	gitIn(t, work, env, "clone", "-q", "--bare", work, bare)
 	gittest.SetConfig(t, bare, "gc.auto", "0")
 	gittest.SetConfig(t, bare, "maintenance.auto", "false")

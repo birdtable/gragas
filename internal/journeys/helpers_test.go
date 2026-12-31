@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/go-files/treesum"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -61,7 +62,7 @@ func parentFiles(t *testing.T) map[string]string {
 // its root has: the content hash its publisher gives.
 func fingerprintOf(t *testing.T, files map[string]string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, body := range files {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, filepath.FromSlash(name))), 0o755); err != nil {
 			t.Fatal(err)
@@ -87,7 +88,7 @@ func fingerprintOf(t *testing.T, files map[string]string) string {
 func parentRepo(t *testing.T, env map[string]string, files map[string]string) (source, hash string) {
 	t.Helper()
 	hash = fingerprintOf(t, files)
-	work := t.TempDir()
+	work := testenv.TempDir(t)
 	put(t, work, files)
 	gitIn(t, work, env, "init", "-q")
 	gittest.SetConfig(t, work, "gc.auto", "0")
@@ -97,7 +98,7 @@ func parentRepo(t *testing.T, env map[string]string, files map[string]string) (s
 	gitIn(t, work, env, "-c", "core.autocrlf=false", "add", "-A")
 	gitIn(t, work, env, "-c", "core.autocrlf=false", "commit", "-q", "-m", "release")
 	gitIn(t, work, env, "tag", "-a", "-m", "release fixture-parent 0.9.0\n\nfingerprint: "+hash, "v0.9.0")
-	bare := filepath.Join(t.TempDir(), "parent.git")
+	bare := filepath.Join(testenv.TempDir(t), "parent.git")
 	gitIn(t, work, env, "clone", "-q", "--bare", work, bare)
 	gittest.SetConfig(t, bare, "gc.auto", "0")
 	gittest.SetConfig(t, bare, "maintenance.auto", "false")
@@ -282,7 +283,7 @@ func handDecisionNew(t *testing.T, dir, slug string) {
 // testdata/history, or none: the rulebook itself is the same each time.
 func historyRepo(t *testing.T, history string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	copyTree(t, filepath.Join(moduleRoot(), "internal", "journeys", "testdata", "history", "rulebook"), dir)
 	if history != "" {
 		copyFile(t, filepath.Join(moduleRoot(), "internal", "journeys", "testdata", "history", history), filepath.Join(dir, "history.jsonl"))

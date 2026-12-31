@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // The three repository checks below a pin: the names, the
@@ -34,7 +35,7 @@ func repoBook() map[string]string {
 // the names list of the environment holds the one name zorbquux.
 func repoProject(t *testing.T) (dir string, env map[string]string) {
 	t.Helper()
-	dir, env = t.TempDir(), ruleEnv(t)
+	dir, env = testenv.TempDir(t), ruleEnv(t)
 	copyTree(t, filepath.Join(moduleRoot(), "internal", "core", "api", "testdata", "tiers", "clean"), dir)
 	files := map[string]string{
 		".gragas/pin.json": bookPin,

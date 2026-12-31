@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -24,7 +25,7 @@ func landingFixture(t *testing.T) (origin, clone string) {
 	gittest.SetConfig(t, origin, "maintenance.auto", "false")
 	git(t, origin, "add", "-A")
 	git(t, origin, "commit", "-q", "-m", "one")
-	clone = t.TempDir()
+	clone = testenv.TempDir(t)
 	git(t, clone, "clone", "-q", origin, ".")
 	gittest.SetConfig(t, clone, "gc.auto", "0")
 	gittest.SetConfig(t, clone, "maintenance.auto", "false")
@@ -107,7 +108,7 @@ func TestLandingRunGivesTaskNoSwitchOfATool(t *testing.T) {
 func TestLandingRunGivesTaskNoIndexOfTheCallers(t *testing.T) {
 	t.Parallel()
 	dir, log := taskClone(t, fakeTaskConfig{Show: []string{"GIT_INDEX_FILE"}})
-	environ := append(slices.DeleteFunc(configtest.Inherited(), isSwitch), "GIT_INDEX_FILE="+filepath.Join(t.TempDir(), "callers-index"))
+	environ := append(slices.DeleteFunc(configtest.Inherited(), isSwitch), "GIT_INDEX_FILE="+filepath.Join(testenv.TempDir(t), "callers-index"))
 	if code, out := landingUnder(t, environ, landingGH{}, "run", "-C", dir); code != exitDone {
 		t.Fatalf("landing run of a green tree: %d\n%s", code, out)
 	}

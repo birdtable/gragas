@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -22,7 +23,7 @@ func TestATagOfAnyDimensionIsDeclaredWithoutItsDimensionsName(t *testing.T) {
 	t.Parallel()
 	_, dir := languageProject(t, onePin(`"name":"my-rules","source":"book"`, `"part:base","language:go"`))
 
-	p := testWorld(t, nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})
+	p := testWorld(t, nil, config.Config{StateDir: filepath.Join(testenv.TempDir(t), "state")})
 	checked, err := coreapi.CheckProjectAt(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectAsk{Readers: coreapi.LoadReaders(p.Assets), Today: func() string { return "2026-11-22" }})
 	if err != nil {
 		t.Fatalf("CheckProjectAt: %v", err)
@@ -72,7 +73,7 @@ func languageProject(t *testing.T, pin string) (config.Config, string) {
 		}
 		files[path.Join("book", e.Path)] = string(b)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	writeFiles(t, dir, files)
 
 	return cfg, dir

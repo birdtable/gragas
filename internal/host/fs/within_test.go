@@ -25,7 +25,7 @@ import (
 // through a link is judged as the wrong file, or as no file of the rulebook's.
 func TestWithinFollowsALinkBothWays(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	dir, away := filepath.Join(base, "book"), filepath.Join(base, "away")
 	write(t, dir, map[string]string{"rules/a.yaml": "a: 1\n"})
 	write(t, away, map[string]string{"x.yaml": "x: 1\n", "sub/y.yaml": "y\n"})
@@ -82,7 +82,7 @@ func TestWithinFollowsALinkBothWays(t *testing.T) {
 // the one the spelling names.
 func TestWithinRefusesAPathThatIsNotClean(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	dir, away := filepath.Join(base, "book"), filepath.Join(base, "away")
 	write(t, dir, map[string]string{"rules/a.yaml": "a: 1\n", "x/rules/a.yaml": "a: 2\n", "x/y/b.yaml": "b: 1\n"})
 	write(t, away, map[string]string{"x.yaml": "x: 1\n", "sub/y.yaml": "y\n"})
@@ -115,7 +115,7 @@ func TestWithinRefusesAPathThatIsNotClean(t *testing.T) {
 // file the link leads to, and the host writes a new file at the link's name.
 func TestWithinRefusesALinkAsTheLastPart(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	dir, away := filepath.Join(base, "book"), filepath.Join(base, "away")
 	write(t, dir, map[string]string{"rules/a.yaml": "a: 1\n", "x/rules/a.yaml": "a: 2\n", "x/y/b.yaml": "b: 1\n"})
 	write(t, away, map[string]string{"x.yaml": "x: 1\n"})
@@ -171,7 +171,7 @@ func TestWithinRefusesALinkAsTheLastPart(t *testing.T) {
 // Windows).
 func TestWrittenResolvesTheRootAloneKeepingTheRestAsWritten(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	dir, away := filepath.Join(base, "book"), filepath.Join(base, "away")
 	write(t, dir, map[string]string{"rules/a.yaml": "a: 1\n"})
 	write(t, away, map[string]string{"x.yaml": "x: 1\n"})

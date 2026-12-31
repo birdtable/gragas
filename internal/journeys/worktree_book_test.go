@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestARulebookInALinkedWorktreeIsReleasedAsFromItsRepository: at the top of a
@@ -22,20 +23,20 @@ func TestARulebookInALinkedWorktreeIsReleasedAsFromItsRepository(t *testing.T) {
 	files := projectBook()
 	// a release names the oldest gragas that reads it: here the built binary's own
 	files["rulebook.json"] = strings.Replace(files["rulebook.json"], `"name":"example"`, `"min_engine":"1.2.3","name":"example"`, 1)
-	book := t.TempDir()
+	book := testenv.TempDir(t)
 	gitIn(t, book, env, "init", "-q")
 	gittest.SetConfig(t, book, "gc.auto", "0")
 	gittest.SetConfig(t, book, "maintenance.auto", "false")
 	put(t, book, files)
 	commitAll(t, book, env)
-	linked := filepath.Join(t.TempDir(), "linked")
+	linked := filepath.Join(testenv.TempDir(t), "linked")
 	gitIn(t, book, env, "worktree", "add", "-q", "--detach", linked)
 	if info, err := os.Lstat(filepath.Join(linked, ".git")); err != nil || !info.Mode().IsRegular() {
 		t.Fatalf("control: .git of a linked worktree is %v (%v); want a file", info, err)
 	}
 	released := func(dir string) map[string]string {
 		ends(t, "validate", run(t, dir, env, "validate"), 0, "0 findings")
-		out := t.TempDir()
+		out := testenv.TempDir(t)
 		ends(t, "release", run(t, dir, env, "release", "--releases", out, "--apply"), 0, "done")
 		got := folderFiles(t, filepath.Join(out, "1.0.0"))
 		for p, data := range got {

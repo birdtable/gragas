@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestCannotFailAgreesWithTheGoTaskThatRunsTheMember: the check says a tier
@@ -37,7 +38,7 @@ func TestCannotFailAgreesWithTheGoTaskThatRunsTheMember(t *testing.T) {
 		if f[1] == "p" {
 			set = "    set: [pipefail]\n"
 		}
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		member := strings.ReplaceAll(strings.ReplaceAll(f[2], "{root}", filepath.ToSlash(dir)), "; ", "\n")
 		file := "version: '3'\ntasks:\n  member:\n" + set + "    cmds:\n      - |\n        " + strings.ReplaceAll(member, "\n", "\n        ") + "\n"
 		if err := os.WriteFile(filepath.Join(dir, "Taskfile.yml"), []byte(file), 0o600); err != nil {
@@ -68,7 +69,7 @@ func TestCannotFailAgreesWithTheGoTaskThatRunsTheMember(t *testing.T) {
 func TestAProgramNotBuiltFromTheToolsLockIsRefused(t *testing.T) {
 	// A plain file with no build info is read and never run, so the row holds
 	// on every system, Windows included.
-	script := filepath.Join(t.TempDir(), "task")
+	script := filepath.Join(testenv.TempDir(t), "task")
 	filestest.WriteFile(t, script, []byte("3.54.0\n"))
 	self, err := os.Executable()
 	if err != nil {

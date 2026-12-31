@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -62,7 +63,7 @@ func reviewFile(t *testing.T, book []model.StoreFile, pairs func(model.RuleID, i
 // renderReview is reviewFile with the render's own error.
 func renderReview(t *testing.T, book []model.StoreFile, pairs func(model.RuleID, int) (*model.RulePair, error), harness plugin.HarnessSpec) (model.AgentFile, error) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	writeFiles(t, dir, map[string]string{
 		".git/HEAD":             "ref: refs/heads/main\n",
 		".gragas/pin.json":      onePin(`"name":"fixture-base","source":"book"`, `"part:go","kind:cli"`),
@@ -228,7 +229,7 @@ func partImplied(t *testing.T, declared string) {
 	if declared == "base" {
 		pinned += `,"part:base"`
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	writeFiles(t, dir, map[string]string{
 		".git/HEAD":               "ref: refs/heads/main\n",
 		".gragas/pin.json":        onePin(`"name":"fixture-base","source":"book"`, pinned+`,"kind:cli"`),
@@ -345,7 +346,7 @@ func TestTheReviewQueriesForFilesAndForAllAgree(t *testing.T) {
 			}
 		}
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	writeFiles(t, dir, map[string]string{
 		".git/HEAD":             "ref: refs/heads/main\n",
 		".gragas/pin.json":      onePin(`"name":"fixture-base","source":"book"`, `"part:go","kind:cli"`),

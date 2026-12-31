@@ -8,6 +8,7 @@ import (
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-proc/sandbox"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -33,7 +34,7 @@ func TestCheckReadsATscBaseInAPackageBeside(t *testing.T) {
 	tscPackages(t, dir)
 	// check reads a config by its plugin only behind the network block, and
 	// starts no program below the project: the settings name a TypeScript outside it
-	tools, err := confine.Resolve(t.TempDir())
+	tools, err := confine.Resolve(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}

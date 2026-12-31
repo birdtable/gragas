@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // npmrcFiles lists the .npmrc files under dir, outside the folders no one
@@ -49,7 +51,7 @@ func TestNoNpmrcIsTrackedInTheRepository(t *testing.T) {
 // The check fires on a planted .npmrc, below a package folder too.
 func TestAPlantedNpmrcIsFound(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	deep := filepath.Join(dir, "explorer", "packages", "x")
 	if err := os.MkdirAll(deep, 0o755); err != nil {
 		t.Fatal(err)

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -93,7 +94,7 @@ func TestAStoppedRunSaysNothingOfThePackage(t *testing.T) {
 func TestThePackageReasonShowsNoLogin(t *testing.T) {
 	t.Parallel()
 	const login = "node_modules/someone:zq12pw@host.example"
-	folder := t.TempDir()
+	folder := testenv.TempDir(t)
 	for _, at := range []string{packagePlace, login} {
 		for name, why := range map[string]error{
 			"not there":      fmt.Errorf("%w: open %s/zorbquux/%s", errNotThere, folder, at),

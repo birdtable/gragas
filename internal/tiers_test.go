@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -87,7 +88,7 @@ func TestBothHooksAreCommittedExecutable(t *testing.T) {
 // vetOS is go vet of a module of one file for one system, and what it said.
 func vetOS(t *testing.T, goos, source string) (string, error) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, text := range map[string]string{"go.mod": "module example.com/core\n\ngo 1.24\n", "core.go": source} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
@@ -211,7 +212,7 @@ func TestAPipefailScriptThatPipesIntoGrepQHeadOrReadFails(t *testing.T) {
 // pushed commit's, and a shell script with a carriage return fails.
 func TestTheHooksAreCheckedOutWithLineFeeds(t *testing.T) {
 	t.Parallel()
-	stdout, stderr, code, err := configtest.GitRun(t, root, gittest.Git(t.TempDir()), "check-attr", "text", "eol", "--", "hooks/pre-commit", "hooks/pre-push")
+	stdout, stderr, code, err := configtest.GitRun(t, root, gittest.Git(testenv.TempDir(t)), "check-attr", "text", "eol", "--", "hooks/pre-commit", "hooks/pre-push")
 	out := append(stdout, stderr...)
 	if err != nil || code != 0 {
 		t.Fatalf("git check-attr: exit %d, %v\n%s", code, err, out)

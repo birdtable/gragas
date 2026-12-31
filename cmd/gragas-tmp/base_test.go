@@ -24,7 +24,7 @@ const private = 0x1c0
 func TestTheCommandMakesItsFolderUnderTheBaseTheCallerGivesAndRefusesTheThreeWays(t *testing.T) {
 	// not parallel: it points the temp folder at each base through the environment (one variable is set
 	// here first so the test is read as one that sets it, then every one go-proc names, under each base).
-	t.Setenv(split(proc.HomeEnv(t.TempDir())[0]))
+	t.Setenv(split(proc.HomeEnv(testenv.TempDir(t))[0]))
 	// baseUnder points every home and temp variable go-proc names at a folder of its own under root,
 	// so no system's variable is named here, and makes and answers the base the walk then reads,
 	// os.TempDir.
@@ -43,8 +43,8 @@ func TestTheCommandMakesItsFolderUnderTheBaseTheCallerGivesAndRefusesTheThreeWay
 		code := run(&out, &errb, func() (string, error) { return hosttrust.StableTemp([]hosttrust.Apart{hosttrust.WorkTree(work)}) })
 		return code, out.String(), errb.String()
 	}
-	work := t.TempDir()
-	root, err := filepath.EvalSymlinks(t.TempDir())
+	work := testenv.TempDir(t)
+	root, err := filepath.EvalSymlinks(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,8 +58,8 @@ func TestTheCommandMakesItsFolderUnderTheBaseTheCallerGivesAndRefusesTheThreeWay
 	trusttest.Perm(t, folder, private)
 
 	// A link where the account's folder goes.
-	linkBase := baseUnder(t.TempDir())
-	elsewhere := t.TempDir()
+	linkBase := baseUnder(testenv.TempDir(t))
+	elsewhere := testenv.TempDir(t)
 	// A link is made in its one place, go-testkit (tests.admission.5).
 	testenv.Link(t, elsewhere, filepath.Join(linkBase, filepath.Base(filepath.Dir(folder))))
 	if code, out, errs := try(work); code != 1 || out != "" || !strings.Contains(errs, "not trusted") {
@@ -67,7 +67,7 @@ func TestTheCommandMakesItsFolderUnderTheBaseTheCallerGivesAndRefusesTheThreeWay
 	}
 
 	// A base others can write: the mode bit on Unix, an allow entry for Everyone on Windows.
-	open := baseUnder(t.TempDir())
+	open := baseUnder(testenv.TempDir(t))
 	trusttest.Loosen(t, open, trusttest.OthersWrite)
 	if code, out, errs := try(work); code != 1 || out != "" || !strings.Contains(errs, "not trusted") {
 		t.Errorf("a base others can write: exit %d, stdout %q, stderr %q: want 1, none, the walk's refusal", code, out, errs)

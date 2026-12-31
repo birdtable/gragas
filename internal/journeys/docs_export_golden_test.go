@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest/golden"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
@@ -48,7 +49,7 @@ func TestTheDocsExportOfTheFixtureIsTheGoldens(t *testing.T) {
 	if len(files) == 0 {
 		t.Fatalf("no book in %s", exportBook)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	put(t, dir, files)
 	if r := docsRun(t, dir, "80", "--profile", "docusaurus", "--out", "pages"); r.code != 0 {
 		t.Fatalf("docs: exit %d\n%s%s", r.code, r.stdout, r.stderr)

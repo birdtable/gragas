@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/digest"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
@@ -337,7 +338,7 @@ func GateBinary(t *testing.T, abs string, inherited []string) string {
 	// program is found only under its .exe on Windows; the path is
 	// built with that suffix and handed back slash-separated. GoEXE and ToSlash
 	// are identity on Unix.
-	out := filepath.Join(t.TempDir(), "gragas-dev"+GoEXE(t, inherited))
+	out := filepath.Join(testenv.TempDir(t), "gragas-dev"+GoEXE(t, inherited))
 	msg, code := combined(t, proc.Cmd{Path: goPath(t), Args: []string{"build", "-trimpath", "-o", out, "./cmd/gragas-dev"}, Dir: abs, Env: inherited, Timeout: runTimeout, Drain: proc.DefaultDrain})
 	if code != 0 {
 		t.Fatalf("go build gragas-dev: exit status %d\n%s", code, msg)

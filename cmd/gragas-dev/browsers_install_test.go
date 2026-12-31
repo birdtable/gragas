@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // hostSeen runs the pnpm command as the browsers install does, over a
@@ -14,7 +16,7 @@ import (
 // the child was given PLAYWRIGHT_HOST_PLATFORM_OVERRIDE, and its value.
 func hostSeen(t *testing.T, row string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	bin := filepath.Join(dir, "bin")
 	installAs(t, bin, "node")
 	put(t, dir, "tools.yaml", "browsers:\n  platforms:\n    planted/one: "+row+"\n")
