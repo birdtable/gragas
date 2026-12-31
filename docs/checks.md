@@ -668,8 +668,10 @@ is the fallback: before running it by hand, look up the same jobs and see each g
   `publish`. npm trades that job's `id-token` for the right to publish, so no secret
   is stored. The release job holds `id-token` and `attestations` to write too, as
   do the two other calls of go-release (the dry run of
-  `.github/workflows/long-runs.yml` and `.github/workflows/install-run.yml`), and
-  none of them turns on a use of either. The packages are `private: true`, so the
+  `.github/workflows/long-runs.yml` and `.github/workflows/install-run.yml`). The
+  release job gives go-release `attest: true`, so the tag's run signs what it
+  releases. The dry run gives it too and signs nothing; the install run does not
+  give it. The packages are `private: true`, so the
   publish part says so and ends green with none published.
   The workflow holds no other job.
   `internal/release_workflow_test.go` holds the file and the script.
@@ -730,6 +732,8 @@ reads each binary's build info itself and holds the SBOM to it: the tag, the Go
 version, the system and the modules, with the explorer's packages, and all the
 SBOMs together to `gate/closure.txt`.
 
-The release writes no provenance and signs nothing: a release is pinned by its
-content hash (release-pin-by-hash), and gragas has no signing step. A source
-test of `cmd/gragas-release` finds no such code.
+`gragas-release` writes no provenance and signs nothing, and a source test of
+`cmd/gragas-release` finds no such code. The release run signs what it releases,
+by GitHub's attestation and with no key of ours:
+`.github/workflows/release.yml` gives go-release `attest: true`. A rulebook release is not signed: it is pinned by its content
+hash (release-pin-by-hash).

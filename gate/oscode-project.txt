@@ -1,14 +1,9 @@
-# gragas's own bans for hatch oscode calls: "<name> ban <instead>". Each name
-# below is one hatch v0.35.0 only reports; gragas bans it until hatch does, in
-# v0.36.0, and its line goes with that release. A ban here stands over the
-# report, tests included.
-os.Chmod ban write a new file with its mode by go-files' write.File and write.Mode; in a test use trusttest.Deny, DenyWrite or Loosen (goes with hatch v0.36.0)
-os.File.Chmod ban write a new file with its mode by go-files' write.File and write.Mode (goes with hatch v0.36.0)
-os.Link ban nothing of ours makes a hard link (goes with hatch v0.36.0)
-os.Rename ban write a fresh file with go-files' write.File or write.Swap, or move to a new name with confine.RenameNoReplace (goes with hatch v0.36.0)
-os.Symlink ban make a link to an absolute target with go-files' confine.LinkFile or LinkFolder, or testkit.Link in a test (goes with hatch v0.36.0)
-os.TempDir ban take a scratch folder from the caller; in a test, testkit.TempDir (goes with hatch v0.36.0)
-os.Root.Chmod ban write a new file with its mode by go-files' write.File and write.Mode (goes with hatch v0.36.0)
-os.Root.Link ban nothing of ours makes a hard link (goes with hatch v0.36.0)
-os.Root.Rename ban write a fresh file with go-files' write.File or write.Swap, or move to a new name with confine.RenameNoReplace (goes with hatch v0.36.0)
-os.Root.Symlink ban make a link to an absolute target with go-files' confine.LinkFile or LinkFolder, or testkit.Link in a test (goes with hatch v0.36.0)
+# gragas's own bans for hatch oscode calls: "<name> ban <instead>". hatch only
+# reports each name below outside a test file, and the Chmod ones in tests too;
+# gragas bans it until hatch refuses the call outside tests, and then its line
+# goes. A ban here stands over the report, tests included.
+os.Chmod ban write a new file with its mode by go-files' write.File and write.Mode; in a test use trusttest.Deny, DenyWrite or Loosen
+os.File.Chmod ban write a new file with its mode by go-files' write.File and write.Mode
+os.Rename ban write a fresh file with go-files' write.File or write.Swap, or move to a new name with confine.RenameNoReplace
+os.TempDir ban take a scratch folder from the caller; in a test, testkit.TempDir
+os.Root.Chmod ban write a new file with its mode by go-files' write.File and write.Mode

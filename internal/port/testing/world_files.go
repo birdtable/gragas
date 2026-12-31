@@ -51,7 +51,7 @@ func (x treePort) Open(dir string) (model.Root, error) {
 	if dir == "" {
 		dir = x.w.standing
 	}
-	r := model.Root(path.Clean(dir))
+	r := model.Root(path.Clean(filepath.ToSlash(dir)))
 	if _, err := x.w.rootOf("Tree.Open", r); err != nil {
 		return "", err
 	}
@@ -75,7 +75,7 @@ func (x treePort) Stand(dir string) error {
 func (x treePort) Locate(start, marker string) (model.Root, error) {
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()
-	for d := path.Clean(start); ; d = path.Dir(d) {
+	for d := path.Clean(filepath.ToSlash(start)); ; d = path.Dir(d) {
 		if t := x.w.roots[model.Root(d)]; t != nil {
 			if _, ok := t.files[marker]; ok {
 				return model.Root(d), nil
