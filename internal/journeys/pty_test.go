@@ -22,9 +22,13 @@ import (
 // journey's last column stays one row to be measured (tests.journeys.8); and it keeps ptyScrollback
 // rows that scroll off the top of its 24, so the page a journey compares is every row the program drew.
 
-// ptyWait bounds the steps of a pty journey together, so a program that never
+// ptyWait bounds each step of a pty journey by itself, so a program that never
 // draws what a step waits for fails the test with what it had printed and does
-// not hold the suite.
+// not hold the suite. It is not one limit for the steps together: a step's time
+// is the program's work after the keys before it, and upgrade makes its whole
+// plan before its first question and again after the answer.
+// Measured for that journey on macOS: 3.5 s at most to the first question, 1.5 s
+// from the answer to "apply?".
 const ptyWait = 20 * time.Second
 
 // ptyEnd bounds the rest: the program's own work after the last step, its exit
@@ -61,7 +65,7 @@ type ptyStep struct {
 	// one the step is after, and otherwise what it still lacks. A quiet
 	// screen alone does not say it: the program draws its menu twice, the rows
 	// cut at the edge first and wrapped after, and under load it is quiet for
-	// longer than ptyQuiet between the two. The wait has the journey's deadline
+	// longer than ptyQuiet between the two. The wait has the step's bound
 	// (ptyWait), and past it the step fails with the screen it last had and what that lacked.
 	until func(screen string) string
 	snap  string // a title; the screen is added to the transcript under it
@@ -141,17 +145,13 @@ func runPTY(t *testing.T, j ptyJourney) ptyResult {
 	defer p.Close()
 	pageOf := func(screen string) string { return page(t, p.Scrollback(), screen) }
 
-	journey, cancel := context.WithTimeout(t.Context(), ptyWait)
-	defer cancel()
-	deadline, _ := journey.Deadline()
 	var out bytes.Buffer
 	var over []overrun
 	out.WriteString(strings.TrimSpace("$ gragas "+strings.Join(j.args, " ")) + "\n--- " + strconv.Itoa(j.cols) + " columns\n")
-	for _, s := range j.steps {
-		shot, lacking, ok := settle(p, pageOf, time.Until(deadline), s.waitFor, s.until)
-		if !ok {
-			t.Fatalf("waited %s for %q on the screen, and for the step's condition (%s):\n%s", ptyWait, s.waitFor, lacking, pageOf(p.Screen()))
-		}
+	// These lines say how long each step took: go test -json stamps each with the time it was written.
+	t.Logf("gragas %s started", strings.Join(j.args, " "))
+	stepThrough(t, p, pageOf, j.steps, func(s ptyStep, shot string) {
+		t.Logf("%q is on the screen", s.waitFor)
 		if s.snap != "" {
 			// shot is the screen settle judged, so the picture is the one that was held to the condition.
 			if f := stepFinding(s, shot); f != "" {
@@ -160,12 +160,7 @@ func runPTY(t *testing.T, j ptyJourney) ptyResult {
 			over = addOverruns(over, overrunsOf(shot, j.cols))
 			out.WriteString("--- " + s.snap + "\n" + shot)
 		}
-		if s.send != "" {
-			if err := p.Send(s.send); err != nil {
-				t.Fatalf("could not send keys: %v", err)
-			}
-		}
-	}
+	})
 	// Wait is the exit, and then every byte the program wrote read: go-console marks the end of the output on a
 	// pty and closes a ConPTY to flush it, so nothing races the exit. It has ptyEnd for both, so it is never
 	// open-ended.
@@ -187,6 +182,31 @@ func runPTY(t *testing.T, j ptyJourney) ptyResult {
 	over = addOverruns(over, overrunsOf(end, j.cols))
 	out.WriteString("--- screen at the end\n" + end + "--- exit " + strconv.Itoa(code) + "\n")
 	return ptyResult{transcript: out.String(), code: code, overruns: over}
+}
+
+// terminal is what the steps of a journey are taken at: uitest.Pty.
+type terminal interface {
+	waiter
+	Send(keys string) error
+	Screen() string
+}
+
+// stepThrough takes the steps at p in their order: it waits for each, within ptyWait of its own, hands the screen it
+// judged to took, and sends the step's keys.
+func stepThrough(tb testing.TB, p terminal, pageOf func(screen string) string, steps []ptyStep, took func(s ptyStep, shot string)) {
+	tb.Helper()
+	for _, s := range steps {
+		shot, lacking, ok := settle(p, pageOf, ptyWait, s.waitFor, s.until)
+		if !ok {
+			tb.Fatalf("waited %s for %q on the screen, and for the step's condition (%s):\n%s", ptyWait, s.waitFor, lacking, pageOf(p.Screen()))
+		}
+		took(s, shot)
+		if s.send != "" {
+			if err := p.Send(s.send); err != nil {
+				tb.Fatalf("could not send keys: %v", err)
+			}
+		}
+	}
 }
 
 // page is what a person can read of the terminal, scrolled back to its top: the rows that scrolled off it and then
