@@ -14,7 +14,7 @@ require (
 	github.com/birdtable/go-sql v0.8.0
 	github.com/birdtable/go-testkit v0.21.0
 	github.com/birdtable/go-testkit/contain v0.1.5
-	github.com/birdtable/hatch v0.35.0
+	github.com/birdtable/hatch v0.36.0
 	github.com/bmatcuk/doublestar/v4 v4.10.7
 	github.com/duckdb/duckdb-go/v2 v2.20001.0
 	github.com/dustin/go-humanize v1.1.0

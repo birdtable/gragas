@@ -264,11 +264,11 @@ tools:
       windows/amd64: {sha256: 8bda696e90259921e9a494343329b9c0420e5c5d457762941c22973a0e3a6ec9}
 
   # Our own module: a release tag of github.com/birdtable/ is no young release. hatch is a go tool of tools/go.mod, which
-  # carries the go-proc (v0.49.0), go-files (v0.32.2) and go-gitrun (v0.9.1) that hatch v0.35.0 requires. It prints no
+  # carries the go-proc (v0.49.0), go-files (v0.32.2) and go-gitrun (v0.9.1) that hatch v0.36.0 requires. It prints no
   # version through a flag, so the build info is the read-back.
   # Since go-gitrun v0.3.3 the hook's throwaway-tree checkout refuses an index-writing git where the
   # repository's own settings define a filter or an include, and the pre-push reads a patch through it.
-  # v0.35.0's four sums were built on darwin/arm64 with the stated build, once for each platform: darwin/arm64 is built
+  # v0.36.0's four sums were built on darwin/arm64 with the stated build, once for each platform: darwin/arm64 is built
   # there, and darwin/amd64, linux/amd64 and linux/arm64 are built across from it; no run on those systems measured its
   # own. The same build of v0.28.1 printed the sum this row held for darwin/arm64. Since v0.19.3 hatch leak
   # reads each binary file a push adds or changes raw by its blob id, in pieces, against the patterns and the names list,
@@ -296,21 +296,22 @@ tools:
   # Since v0.29.0 hatch secrets and hatch leak refuse a gitleaks.toml or a .gitleaksignore anywhere in the tree but at
   # its root, and a file over the size cap. Since v0.31.0 and v0.32.0 the public-text step finds more home paths, and
   # since v0.33.0 it answers as the check on GitHub does. Since v0.35.0 hatch oscode finds code that knows one operating
-  # system; no push check runs it by itself.
+  # system; no push check runs it by itself. Since v0.36.0 hatch oscode refuses the plain link calls, some renames and
+  # temporary folder calls, its words half reads which commands a script calls, and the push check has 60 seconds.
   # hatch and go-proc come from their public tags, so tools/go.mod has no replace by a private repository for either.
   - id: hatch
     why: the tier's closing budget line, its CPU time against gate/budgets.yaml (hatch budget --cpu)
-    version: v0.35.0
+    version: v0.36.0
     from: go
     module: github.com/birdtable/hatch
     package: github.com/birdtable/hatch/cmd/hatch
     run: [budget, --load, --window, "1"]
     no-windows: "the sha256 of a GOOS=windows build with the flags task tools builds with, which waits for a Windows run of task tools"
     platforms:
-      darwin/arm64: {sha256: 022993ea48b743ed21497fa3b7e635b7e22a3e6ef9ecf1e11e2de361f818b206}
-      darwin/amd64: {sha256: 4a8c9e523d777ae311485df506c846ef9c2a6ddc7b8d39e3c58d282184e45fb3}
-      linux/amd64: {sha256: f3ad0e83c5c57ad617458264d38adcaa075a1694cd07d4196132511edcfbc110}
-      linux/arm64: {sha256: 1e28bd02e84eef556768f33752067a9e517e57260ac16da83b29b52cc4c67fea}
+      darwin/arm64: {sha256: 843baea6d86d26b9492c3ec23a42a0cdf4350f5a80c1ebb3885a9c2b895cb306}
+      darwin/amd64: {sha256: e718b9fec7c432c8054e6fd2cdb98fe88c4f26f1dc861bd76ba0f8b628385f4e}
+      linux/amd64: {sha256: 9dedffecca53d18eea2f782032c204e979f3aafac79e9e7f3961b6d8c66a995a}
+      linux/arm64: {sha256: 14a5b069d711ed3842fa740700790ed9a47b6750cb8b4ae476e297c3d26ec354}
 
   - id: changie
     why: the changelog writer, which loads the changie preset and batches a fixture, and the changelog and the next version, .changie.yaml

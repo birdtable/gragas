@@ -12,3 +12,8 @@ gragas-SysctlByname-call | A | SysctlByname | name | - | one system's settings, 
 gragas-sysctl-program | A | (?i)(^|/)sysctl(byname)?$ | text | - | the program of one system's settings | a platform library that answers the question
 gragas-filepath.Separator | C | path/filepath.Separator | selector | - | this system's separator | filepath.ToSlash and filepath.FromSlash, or path/filepath's own functions
 gragas-os.PathSeparator | C | os.PathSeparator | selector | - | this system's separator | filepath.ToSlash and filepath.FromSlash, or path/filepath's own functions
+gragas-model-root | C | github.com/birdtable/gragas/internal/model.Root | convert | internal/model | a path kept with slashes, made from text that may be spelled the system's way | the Root a port answered with (Tree.Open, Tree.Locate)
+tool | gragas | our own program, which the script built or was handed
+tool | sudo | asked only where the script runs on Linux
+tool | cygpath | Git Bash's own, asked only on Windows
+tool | ldd | asked only where the script runs on Linux
