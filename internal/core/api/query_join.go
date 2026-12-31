@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
@@ -22,6 +21,8 @@ import (
 type namedTables struct {
 	name  string
 	files []model.StoreFile
+	// cut is set on a private rulebook's in a project not marked private.
+	cut bool
 }
 
 // tableRow is one line of a table file, its values as the file writes them.
@@ -59,20 +60,18 @@ func to(m map[string]string, id string) string {
 // joinTables is the table files of the rulebooks as one, with the table that
 // says which rulebook a row is from. rules are the joined book's.
 func joinTables(books []namedTables, rules []model.Rule) ([]model.StoreFile, error) {
-	read := make([]map[string][]tableRow, len(books))
-	for i, b := range books {
-		read[i] = map[string][]tableRow{}
-		for _, f := range b.files {
-			rows, err := rowsIn(f)
-			if err != nil {
-				return nil, fmt.Errorf("%s of the rulebook %s: %w", f.Name, b.name, err)
-			}
-			read[i][f.Name] = rows
-		}
+	read, err := readBooks(books)
+	if err != nil {
+		return nil, err
 	}
 	j := &joining{books: books, keys: keyedBy(), out: map[string][]tableRow{}, held: map[string]heldRow{}, said: map[string]bool{}}
 	for i := range books {
 		r := j.renamesOf(i, read, rules)
+		// a cut rulebook holds no row of a rule it shares, so it is not the
+		// one a later rulebook's rows are left to
+		if slices.ContainsFunc(books[:i], func(b namedTables) bool { return b.cut }) {
+			r.ownAfterCut(books, i, rules)
+		}
 		if i > 0 {
 			if err := pathsApart(books, read, i); err != nil {
 				return nil, err
@@ -204,6 +203,22 @@ func (r renames) ruleNames(book string, rules []model.Rule) {
 	}
 }
 
+// ownAfterCut takes out of the shared rules each one that no rulebook before
+// the i-th holds uncut: its rows are then this rulebook's to give.
+func (r renames) ownAfterCut(books []namedTables, i int, rules []model.Rule) {
+	whole := map[string]bool{}
+	for _, b := range books[:i] {
+		if !b.cut {
+			whole[b.name] = true
+		}
+	}
+	for _, rule := range rules {
+		if !slices.ContainsFunc(rule.Books, func(name string) bool { return whole[name] }) {
+			delete(r.shared, string(rule.ID))
+		}
+	}
+}
+
 // differing puts in into each id of the last rulebook of read whose contents,
 // as of gives them, an earlier one holds otherwise.
 func differing(into map[string]string, prefix string, read []map[string][]tableRow, of func(map[string][]tableRow) map[string]string) {
@@ -235,59 +250,4 @@ func oneTag(dimension string) bool {
 		return true
 	}
 	return false
-}
-
-// matchersOf are each tag of t with its dimension and its matchers, sorted.
-func matchersOf(t map[string][]tableRow) (dimension map[string]string, matchers map[string][][2]string) {
-	dimension, matchers = map[string]string{}, map[string][][2]string{}
-	for _, row := range t["tags.jsonl"] {
-		dimension[text(row["tag_id"])] = text(row["dimension_id"])
-	}
-	for _, row := range t["tag_matchers.jsonl"] {
-		id := text(row["tag_id"])
-		matchers[id] = append(matchers[id], [2]string{text(row["matcher_kind"]), text(row["pattern"]) + text(row["name"])})
-	}
-	for _, of := range matchers {
-		slices.SortFunc(of, func(a, b [2]string) int { return slices.Compare(a[:], b[:]) })
-	}
-	return dimension, matchers
-}
-
-// tagPaths are each tag that may be two, with what tells it from another of its
-// id: all its matchers where a path gives it, since the patterns of an agent
-// file are summed by the tag's id, and nothing where none does.
-func tagPaths(t map[string][]tableRow) map[string]string {
-	dimension, matchers := matchersOf(t)
-	out := map[string]string{}
-	for id, of := range dimension {
-		if oneTag(of) {
-			continue
-		}
-		out[id] = ""
-		if slices.ContainsFunc(matchers[id], isPath) {
-			out[id] = canonical(matchers[id])
-		}
-	}
-	return out
-}
-
-func isPath(m [2]string) bool { return m[0] == "path" }
-
-// sharedPaths are each tag that is one in every rulebook with the paths that
-// give it.
-func sharedPaths(t map[string][]tableRow) map[string]string {
-	dimension, matchers := matchersOf(t)
-	out := map[string]string{}
-	for id, of := range dimension {
-		if oneTag(of) {
-			var paths []string
-			for _, m := range matchers[id] {
-				if isPath(m) {
-					paths = append(paths, m[1])
-				}
-			}
-			out[id] = strings.Join(paths, "\x00")
-		}
-	}
-	return out
 }

@@ -126,6 +126,10 @@
         }
       }
     },
+    "private": {
+      "type": "boolean",
+      "description": "true: the project is private, and a private rulebook's texts are built into it; left out or false: they are not"
+    },
     "tags": {
       "type": "array",
       "minItems": 1,
@@ -181,6 +185,20 @@
       "uniqueItems": true,
       "items": {"type": "string", "minLength": 1},
       "description": "rulebooks the pin lists, the one that goes first before the others where they want one setting differently. The reader alone refuses a name the pin does not list"
+    },
+    "same": {
+      "type": "array",
+      "minItems": 1,
+      "description": "rules that are one for the project: the decisions, own changes and recorded findings of old count for new. old is a number no followed rule goes by, or one new already had. The reader alone refuses old given twice or equal to new; a command that reads the release refuses a new that no followed rulebook has, and an old that another rule goes by",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["old", "new"],
+        "properties": {
+          "old": {"type": "string", "minLength": 1},
+          "new": {"type": "string", "minLength": 1}
+        }
+      }
     },
     "change": {
       "type": "array",

@@ -14,7 +14,6 @@ export * from "./entity-binding.gen.js";
 export * from "./entity-changelog-entry.gen.js";
 export * from "./entity-checker-code.gen.js";
 export * from "./entity-decision.gen.js";
-export * from "./entity-exclusion.gen.js";
 export * from "./entity-finding.gen.js";
 export * from "./entity-health.gen.js";
 export * from "./entity-history-entry.gen.js";

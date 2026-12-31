@@ -30,7 +30,13 @@ type heldNames struct {
 func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir string, list heldNames) (BookReport, error) {
 	names, notice := list.names, list.notice
 	var files []model.StoreFile
-	load := storeLoad(p)
+	load := ownLoad(p)
+	// a project's folder of own rules stands on no base, and a release a
+	// project pins holds every rule its own name
+	switch p.Tree.(type) {
+	case ownTree, *heldTree:
+		load = storeLoad(p)
+	}
 	kept := func(ctx context.Context, f []model.StoreFile) (port.Rulebook, error) {
 		files = f
 		return load(ctx, f)

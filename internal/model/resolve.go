@@ -13,19 +13,17 @@ type ChainLayer struct {
 // Resolution is the provenance word of a resolved entry: what its layer did to it.
 type Resolution string
 
-// The three things a layer does to an entry (S3, S8).
+// The two things a layer does to an entry (S3, S8).
 const (
 	// ResolvedSet is an entry the layer set.
 	ResolvedSet Resolution = "set"
-	// ResolvedChanged is a parent's entry an overlay tightened.
+	// ResolvedChanged is a parent's entry a layer above tightened.
 	ResolvedChanged Resolution = "changed"
-	// ResolvedExcluded is a parent's entry an overlay dropped with a decision.
-	ResolvedExcluded Resolution = "excluded"
 )
 
 // Resolutions is the closed set, in the order the spec gives them.
 func Resolutions() []Resolution {
-	return []Resolution{ResolvedSet, ResolvedChanged, ResolvedExcluded}
+	return []Resolution{ResolvedSet, ResolvedChanged}
 }
 
 // ResolvedEntry is one binding of the effective rulebook and where it came
@@ -38,10 +36,9 @@ type ResolvedEntry struct {
 	Binding Binding `json:"binding"`
 	// Layer is the layer that set the entry, or last changed it. Display only.
 	Layer string `json:"layer"`
-	// How is what that layer did. Decides: an excluded entry is no part of a
-	// preset.
+	// How is what that layer did. Display only.
 	How Resolution `json:"how"`
-	// Decision is the decision behind a change or an exclusion, "" for none.
+	// Decision is the decision behind a change, "" for none.
 	// Display only.
 	Decision string `json:"decision,omitempty"`
 }

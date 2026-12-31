@@ -95,10 +95,6 @@
       "light": "#5a5850",
       "dark": "#aba99f"
     },
-    "excluded": {
-      "light": "#6d28d9",
-      "dark": "#c4b5fd"
-    },
     "tighter": {
       "light": "#14532d",
       "dark": "#93d6a9"

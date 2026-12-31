@@ -30,9 +30,24 @@ const (
 	npmRelease = "birdtable/ci/.github/workflows/npm-release.yml@main"
 )
 
+// releaseRights is the token of a job that calls go-release, whose jobs may hold no more: contents for its publish,
+// actions for its verdict, and id-token and attestations, which are granted together or not at all.
+func releaseRights() map[string]string {
+	return map[string]string{"contents": "write", "actions": "read", "id-token": "write", "attestations": "write"}
+}
+
 // engineTargets are the engine rows every caller of go-release gives: the cgo build of each target of the
 // release on a runner of its own system, the Linux rows on the oldest images, so the glibc floor is 2.35.
 const engineTargets = `[{"target": "linux_amd64", "os": "ubuntu-22.04", "cgo": true}, {"target": "linux_arm64", "os": "ubuntu-22.04-arm", "cgo": true}, {"target": "darwin_arm64", "os": "macos-latest", "cgo": true}, {"target": "windows_amd64", "os": "windows-latest", "cgo": true}]`
+
+// tagEngineTargets gives release.yml's rows: engineTargets, with the macOS and Windows rows built once on a tag
+// and twice in a dry run.
+func tagEngineTargets() string {
+	return strings.NewReplacer(
+		`"os": "macos-latest", "cgo": true}`, `"os": "macos-latest", "cgo": true, "rebuild": "dry-run"}`,
+		`"os": "windows-latest", "cgo": true}`, `"os": "windows-latest", "cgo": true, "rebuild": "dry-run"}`,
+	).Replace(engineTargets)
+}
 
 // engineCopyScript is the gobinary-less tool .goreleaser.yaml names in place of go.
 const engineCopyScript = ".github/scripts/engine-copy.sh"
@@ -105,7 +120,7 @@ func decodeWorkflow(text string, v any) error {
 }
 
 // releaseWorkflowProblems is what is wrong with release.yml's text.
-func releaseWorkflowProblems(release string) []string {
+func releaseWorkflowProblems(release string, parts []string) []string {
 	var out []string
 	var w releaseWorkflow
 	if err := decodeWorkflow(release, &w); err != nil {
@@ -123,21 +138,21 @@ func releaseWorkflowProblems(release string) []string {
 	}
 	out = append(out, releaseTokenProblems(w)...)
 	out = append(out, releaseCallProblems(w)...)
+	out = append(out, nightlyListProblems(w, parts)...)
 	out = append(out, npmCallProblems(w)...)
 	slices.Sort(out)
 	return out
 }
 
-// releaseTokenProblems: the workflow's token reads contents alone; the release job's, which go-release's
-// jobs take no more than, writes contents and reads the Actions runs; npm's reads contents and may ask for
-// id-token, which no other may.
+// releaseTokenProblems: the workflow's token reads contents alone; the release job's is releaseRights'; npm's
+// reads contents and may ask for id-token. No other job of release.yml holds a right of its own.
 func releaseTokenProblems(w releaseWorkflow) []string {
 	var out []string
 	if !maps.Equal(w.Permissions, map[string]string{"contents": "read"}) {
 		out = append(out, "release.yml's token is not contents: read alone")
 	}
 	want := map[string]map[string]string{
-		"release": {"contents": "write", "actions": "read"},
+		"release": releaseRights(),
 		"npm":     {"contents": "read", "id-token": "write"},
 	}
 	for name, j := range w.Jobs {
@@ -148,17 +163,71 @@ func releaseTokenProblems(w releaseWorkflow) []string {
 	return out
 }
 
-// nightlyJobsInput is what release.yml asks go-release to find passed in the nightly's run of the tag's commit.
-const nightlyJobsInput = `{"workflow": "long-runs.yml", "jobs": ["nightly / extra-check ci-try-empty ubuntu-latest"]}`
+// releaseScript sets a runner up and runs one part of the release tier: its case names every part.
+const releaseScript = "gate/ci-release.sh"
 
-// nightlyNameProblems is what is wrong with the names of nightlyJobsInput against long-runs.yml: each is the job
+// releaseScriptParts are the parts releaseScript's case takes, in its order.
+func releaseScriptParts(t *testing.T, script string) []string {
+	t.Helper()
+	_, arms, _ := strings.Cut(script, "\ncase \"$part\" in\n")
+	arms, _, _ = strings.Cut(arms, "\nesac\n")
+	var parts []string
+	for line := range strings.SplitSeq(arms, "\n") {
+		labels, _, ok := strings.Cut(strings.TrimSpace(line), ")")
+		if !ok || strings.HasPrefix(labels, "*") {
+			continue
+		}
+		for label := range strings.SplitSeq(labels, "|") {
+			parts = append(parts, strings.TrimSpace(label))
+		}
+	}
+	if len(parts) == 0 {
+		t.Fatalf("%s: no part read from its case", releaseScript)
+	}
+	return parts
+}
+
+// nightlyAsked is release.yml's nightly-jobs, read.
+type nightlyAsked struct {
+	Workflow string   `json:"workflow"`
+	Jobs     []string `json:"jobs"`
+}
+
+// nightlyListProblems: nightly-jobs names long-runs.yml and, each on Linux, the try in empty projects and one
+// job for every part of the release tier, and no other.
+func nightlyListProblems(w releaseWorkflow, parts []string) []string {
+	var asked nightlyAsked
+	if err := json.Unmarshal([]byte(w.Jobs["release"].With["nightly-jobs"]), &asked); err != nil || asked.Workflow != "long-runs.yml" {
+		return []string{"release.yml's release job gives go-release nightly-jobs '" + w.Jobs["release"].With["nightly-jobs"] + "', not the jobs of long-runs.yml"}
+	}
+	want := []string{"nightly / extra-check ci-try-empty ubuntu-latest"}
+	for _, part := range parts {
+		want = append(want, "nightly / extra-check ci-release-"+part+" ubuntu-latest")
+	}
+	var out []string
+	for _, name := range want {
+		if !slices.Contains(asked.Jobs, name) {
+			out = append(out, "release.yml's nightly-jobs does not ask for "+name)
+		}
+	}
+	for _, name := range asked.Jobs {
+		if !slices.Contains(want, name) {
+			out = append(out, "release.yml's nightly-jobs asks for "+name+", which no part makes")
+		}
+	}
+	return out
+}
+
+// nightlyNameProblems is what is wrong with the names release.yml asks for against long-runs.yml: each is the job
 // go-nightly makes of one of the nightly's extra checks on one of its systems, ubuntu-latest where a row names none,
 // under the caller job's id, which a name of the job's own would replace.
-func nightlyNameProblems(t *testing.T, longRuns string) []string {
+func nightlyNameProblems(t *testing.T, release, longRuns string) []string {
 	t.Helper()
-	var asked struct{ Jobs []string }
-	if err := json.Unmarshal([]byte(nightlyJobsInput), &asked); err != nil {
-		t.Fatal(err)
+	var r releaseWorkflow
+	ciDocInto(t, release, &r)
+	var asked nightlyAsked
+	if err := json.Unmarshal([]byte(r.Jobs["release"].With["nightly-jobs"]), &asked); err != nil || len(asked.Jobs) == 0 {
+		t.Fatalf("release.yml's nightly-jobs names no job: %v", err)
 	}
 	var w struct {
 		Jobs map[string]struct {
@@ -187,33 +256,69 @@ func nightlyNameProblems(t *testing.T, longRuns string) []string {
 	return out
 }
 
-// TestTheReleaseAsksForAJobTheNightlyHas: the job release.yml asks go-release for by its full name is one
-// long-runs.yml makes. Planted: the check renamed or moved to another system, and the caller job
-// given a name of its own. Risk: a renamed job is found only when a tag is red.
+// TestTheReleaseAsksForAJobTheNightlyHas: each job release.yml asks go-release for by its full name is one
+// long-runs.yml makes. Planted: the try renamed or moved to another system, a part without its Linux row, and the
+// caller job given a name of its own. Risk: a renamed job is found only when a tag is red.
 func TestTheReleaseAsksForAJobTheNightlyHas(t *testing.T) {
 	t.Parallel()
-	workflow := read(t, longRunsFile)
-	for _, p := range nightlyNameProblems(t, workflow) {
+	release, workflow := read(t, releaseWorkflowFile), read(t, longRunsFile)
+	for _, p := range nightlyNameProblems(t, release, workflow) {
 		t.Error(p)
 	}
 	for name, plant := range map[string][2]string{
 		"the check renamed":           {`{"task": "ci-try-empty",`, `{"task": "ci-try-projects",`},
 		"the check on another system": {`{"task": "ci-try-empty",`, `{"task": "ci-try-empty", "systems": ["macos-latest"],`},
-		"the caller job named":        {"\n  nightly:\n", "\n  nightly:\n    name: The night\n"},
+		"a part without its Linux row": {
+			`"ci-release-root", "systems": ["ubuntu-latest", `, `"ci-release-root", "systems": [`,
+		},
+		"the caller job named": {"\n  nightly:\n", "\n  nightly:\n    name: The night\n"},
 	} {
 		if !strings.Contains(workflow, plant[0]) {
 			t.Fatalf("%s: the plant finds no %q", name, plant[0])
 		}
-		if len(nightlyNameProblems(t, strings.Replace(workflow, plant[0], plant[1], 1))) == 0 {
+		if len(nightlyNameProblems(t, release, strings.Replace(workflow, plant[0], plant[1], 1))) == 0 {
 			t.Errorf("%s: judged sound", name)
 		}
 	}
 }
 
+// nightlyDryRunProblems: a tag builds the macOS and Windows engines once and installs on Linux alone, which holds
+// only while long-runs.yml's dry run, every night, builds both twice and installs on Linux and macOS.
+func nightlyDryRunProblems(longRuns string) []string {
+	var w struct {
+		On   map[string]json.RawMessage `json:"on"`
+		Jobs map[string]struct {
+			If   string  `json:"if"`
+			Uses string  `json:"uses"`
+			With ciTexts `json:"with"`
+		} `json:"jobs"`
+	}
+	if err := decodeWorkflow(longRuns, &w); err != nil {
+		return []string{"long-runs.yml: " + err.Error()}
+	}
+	var out []string
+	j := w.Jobs["release-dry-run"]
+	if w.On["schedule"] == nil || j.Uses != goRelease || j.If != "${{ !inputs.scan }}" || j.With["dry-run"] != "true" {
+		out = append(out, "long-runs.yml does not run go-release's dry run every night")
+	}
+	want := ciTexts{
+		"engine-targets":  engineTargets,
+		"install":         `[{"os": "ubuntu-latest", "archive": "linux_amd64.tar.gz"}, {"os": "macos-latest", "archive": "darwin_arm64.tar.gz"}]`,
+		"install-command": `DIR="$PWD/$DIST" bash ` + installLegScript,
+		"install-digest":  `["ubuntu-latest", "macos-latest"]`,
+	}
+	for _, k := range slices.Sorted(maps.Keys(want)) {
+		if j.With[k] != want[k] {
+			out = append(out, "long-runs.yml's dry run gives go-release "+k+" '"+j.With[k]+"', not '"+want[k]+"'")
+		}
+	}
+	return out
+}
+
 // releaseCallProblems: the release job calls go-release at main, waiting for nothing,
 // with the tag, the tree proof of test.yml's runs and the drains', the nightly's vuln job of
 // long-runs.yml, the build of release-build.sh in its three parts, the archives and their SBOMs as assets, and
-// install-leg.sh run on Linux and macOS over the tag's own archives, the two held to one digest.
+// install-leg.sh run on Linux over the tag's own archive. nightly-jobs is nightlyListProblems's.
 func releaseCallProblems(w releaseWorkflow) []string {
 	j, ok := w.Jobs["release"]
 	if !ok || j.Uses != goRelease {
@@ -223,14 +328,14 @@ func releaseCallProblems(w releaseWorkflow) []string {
 	if len(j.Needs) > 0 || j.If != "" || len(j.Steps) > 0 {
 		out = append(out, "release.yml's release job waits for a job, has an if or has steps: it is the call alone")
 	}
-	install := `[{"os": "ubuntu-latest", "archive": "linux_amd64.tar.gz"}, {"os": "macos-latest", "archive": "darwin_arm64.tar.gz"}]`
+	install := `[{"os": "ubuntu-latest", "archive": "linux_amd64.tar.gz"}]`
 	want := ciTexts{
 		"tag":              "${{ github.ref_name }}",
 		"workflow-paths":   `[".github/workflows/test.yml"]`,
 		"batch-branch":     "drain-*",
 		"nightly-vuln":     "long-runs.yml",
-		"nightly-jobs":     nightlyJobsInput,
-		"engine-targets":   engineTargets,
+		"nightly-jobs":     j.With["nightly-jobs"],
+		"engine-targets":   tagEngineTargets(),
 		"engine-command":   "bash " + releaseBuildScript + " engine",
 		"prebuild-command": "bash " + releaseBuildScript + " prebuild",
 		"build-command":    "bash " + releaseBuildScript + " build",
@@ -238,7 +343,7 @@ func releaseCallProblems(w releaseWorkflow) []string {
 		"assets":           releaseAssets,
 		"install":          install,
 		"install-command":  `DIR="$PWD/$DIST" bash ` + installLegScript,
-		"install-digest":   `["ubuntu-latest", "macos-latest"]`,
+		"install-digest":   `[]`,
 	}
 	for _, k := range slices.Sorted(maps.Keys(want)) {
 		if j.With[k] != want[k] {
@@ -290,19 +395,22 @@ func releaseBuildProblems(script string, cross []string) []string {
 
 // installCallProblems: install-run.yml is dispatched by hand with a required tag, and is one call of
 // go-release at main, refused at a tag's own ref so its publish never runs, that runs
-// install-leg.sh on Linux and macOS and holds the two legs to one approved digest.
+// install-leg.sh on Linux and macOS and holds the two legs to one approved digest. The workflow's token
+// reads contents alone, and the call's is releaseRights'.
 func installCallProblems(text string) []string {
 	var w struct {
-		On map[string]struct {
+		Permissions map[string]string `json:"permissions"`
+		On          map[string]struct {
 			Inputs map[string]struct {
 				Required bool   `json:"required"`
 				Type     string `json:"type"`
 			} `json:"inputs"`
 		} `json:"on"`
 		Jobs map[string]struct {
-			If    string            `json:"if"`
-			Uses  string            `json:"uses"`
-			Steps []json.RawMessage `json:"steps"`
+			If          string            `json:"if"`
+			Uses        string            `json:"uses"`
+			Permissions map[string]string `json:"permissions"`
+			Steps       []json.RawMessage `json:"steps"`
 		} `json:"jobs"`
 	}
 	if err := decodeWorkflow(text, &w); err != nil {
@@ -319,6 +427,12 @@ func installCallProblems(text string) []string {
 	}
 	if call.If != "github.ref_type != 'tag'" {
 		out = append(out, "install-run.yml may run at a tag's own ref, where go-release publishes")
+	}
+	if !maps.Equal(w.Permissions, map[string]string{"contents": "read"}) {
+		out = append(out, "install-run.yml's token is not contents: read alone")
+	}
+	if !maps.Equal(call.Permissions, releaseRights()) {
+		out = append(out, "install-run.yml's call is given a token other than its own")
 	}
 	for _, want := range []string{
 		"      tag: ${{ inputs.tag }}\n",
@@ -366,10 +480,10 @@ func npmCallProblems(w releaseWorkflow) []string {
 	return out
 }
 
-// engineRowsProblems: each call of go-release in the workflow file gives engineTargets as its engine
+// engineRowsProblems: each call of go-release in the workflow file gives want as its engine
 // rows, so the release, its dry run and the install run build the same targets on the same runners;
 // a file with no call of go-release is a problem too, so the check never passes over nothing.
-func engineRowsProblems(file, text string) []string {
+func engineRowsProblems(file, text, want string) []string {
 	var w struct {
 		Jobs map[string]struct {
 			Uses string  `json:"uses"`
@@ -386,7 +500,7 @@ func engineRowsProblems(file, text string) []string {
 			continue
 		}
 		calls++
-		if got := j.With["engine-targets"]; got != engineTargets {
+		if got := j.With["engine-targets"]; got != want {
 			out = append(out, file+": job "+name+" gives engine-targets "+strconv.Quote(got)+", not the release's rows")
 		}
 	}
@@ -458,21 +572,57 @@ func testTagProblems(test string) []string {
 	return nil
 }
 
+// testNightlyDryRun holds the dry run of long-runs.yml to nightlyDryRunProblems, and wants each failure plant
+// makes there named.
+func testNightlyDryRun(t *testing.T, plant func(text, from, to string) string) {
+	t.Helper()
+	longRuns := read(t, longRunsFile)
+	for _, p := range nightlyDryRunProblems(longRuns) {
+		t.Error(p)
+	}
+	_, dryRun, _ := strings.Cut(longRuns, "\n  release-dry-run:\n")
+	inDryRun := func(from, to string) string {
+		t.Helper()
+		return strings.Replace(longRuns, dryRun, plant(dryRun, from, to), 1)
+	}
+	for claim, c := range map[string]struct {
+		longRuns, says string
+	}{
+		"no schedule":                    {plant(longRuns, "  schedule:\n    - cron: '17 2 * * *'\n", ""), "dry run every night"},
+		"the dry run off the schedule":   {inDryRun("if: ${{ !inputs.scan }}", "if: github.event_name == 'workflow_dispatch'"), "dry run every night"},
+		"not a dry run":                  {inDryRun("dry-run: true", "dry-run: false"), "dry run every night"},
+		"the nightly's macOS row gone":   {inDryRun("\n        {\"target\": \"darwin_arm64\", \"os\": \"macos-latest\", \"cgo\": true},", ""), "dry run gives go-release engine-targets"},
+		"the nightly's Windows row once": {inDryRun("\"os\": \"windows-latest\", \"cgo\": true", "\"os\": \"windows-latest\", \"cgo\": true, \"rebuild\": \"dry-run\""), "dry run gives go-release engine-targets"},
+		"no macOS install in the night":  {inDryRun(",\n        {\"os\": \"macos-latest\", \"archive\": \"darwin_arm64.tar.gz\"}]", "]"), "dry run gives go-release install '"},
+		"the night's digests not held":   {inDryRun("      install-digest: '[\"ubuntu-latest\", \"macos-latest\"]'\n", ""), "dry run gives go-release install-digest"},
+	} {
+		if got := strings.Join(nightlyDryRunProblems(c.longRuns), "\n"); !strings.Contains(got, c.says) {
+			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
+		}
+	}
+}
+
 // TestTheReleaseWorkflowProvesATagAndPublishesItLast: release.yml runs on a v* tag's push alone and
 // runs no test, and test.yml runs on no tag, so go-release's verdict is the one verdict on a tag. Its
 // job release calls go-release at main with the nightly's vuln job of
-// long-runs.yml, release-build.sh's build, and install-leg.sh on Linux and macOS held to one digest.
-// Its token reads contents, and release's writes contents and reads the Actions runs; it reads no
+// long-runs.yml, release-build.sh's build, and install-leg.sh on Linux alone, the macOS and Windows engines
+// built once. It asks the nightly, at the tag's commit, for the try in empty projects and every part of
+// gate/ci-release.sh, each on Linux; and long-runs.yml's dry run builds every row twice and installs on macOS.
+// Its token reads contents, and release's is releaseRights'; it reads no
 // secret. Its other job, npm, waits for release and calls npm-release at main with the two parts of
-// npm-release.sh, and it alone may ask for id-token. release-build.sh builds for the Taskfile's systems, publishing nothing, with a cold cache in
+// npm-release.sh, with a token that reads contents and may ask for id-token.
+// release-build.sh builds for the Taskfile's systems, publishing nothing, with a cold cache in
 // the rebuild, and checks then verifies. install-run.yml, dispatched by hand with a tag, is one
 // call of go-release that never runs at the tag itself, with install-leg.sh on Linux and macOS and one
 // digest for both; install-leg.sh installs the tag's own archive and writes the digest it approved.
 // The file holds no third job.
-// Planted failures, each named: a token that writes, a third job, id-token asked
-// by the workflow or the release job, npm without needs, behind an if, at another ref, with one more
-// right, another command, another environment or a secret, go-release called at another ref, the call behind an if, a build-command of its own, no install on macOS, an input of its
-// own, the release reading no runs, the nightly's read dropped, the digests not held, a secret read, a
+// Planted failures, each named: a token that writes, a third job, id-token or attestations asked
+// by the workflow, one of the two without the other on the release job or install-run's call, a right more on either,
+// attestations on npm, npm without needs, behind an if, at another ref, with one more
+// right, another command, another environment or a secret, go-release called at another ref, the call behind an if, a build-command of its own, an install on macOS, a
+// macOS or Windows engine built twice, an input of its own, the release reading no runs, the nightly's read
+// dropped, a ninth part, a part not asked for or asked on macOS, a name no part makes, a digest of two runners,
+// a nightly without its schedule, its dry run, a row, a second build, the macOS install or its digests, a secret read, a
 // snapshot build, the proxy on, a system dropped, a warm rebuild, verify ahead of the check, no
 // verify, test.yml run on a tag again, install-run.yml run on a push, go-release at a tag there, run
 // at the tag itself, its leg not install-leg.sh or its digests not held, and install-leg.sh naming the
@@ -484,11 +634,13 @@ func testTagProblems(test string) []string {
 func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	t.Parallel()
 	release, script, test := read(t, releaseWorkflowFile), read(t, releaseBuildScript), read(t, testWorkflowFile)
+	tier := read(t, releaseScript)
+	parts := releaseScriptParts(t, tier)
 	cross, err := systems()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := releaseWorkflowProblems(release); len(p) > 0 {
+	if p := releaseWorkflowProblems(release, parts); len(p) > 0 {
 		t.Errorf("release.yml:\n%s", strings.Join(p, "\n"))
 	}
 	if p := releaseBuildProblems(script, cross); len(p) > 0 {
@@ -521,27 +673,43 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"npm without needs":            {plant(release, "    needs: release\n", ""), "does not wait for release"},
 		"npm behind an if":             {plant(release, "    needs: release\n", "    needs: release\n    if: always()\n"), "has an if"},
 		"npm at another ref":           {plant(release, "npm-release.yml@main", "npm-release.yml@v1"), "does not call birdtable/ci"},
-		"npm with one more right":      {plant(release, "      id-token: write\n", "      id-token: write\n      packages: write\n"), "npm job is given a token other than its own"},
+		"npm with one more right":      {plant(release, "      contents: read\n      id-token: write\n", "      contents: read\n      id-token: write\n      packages: write\n"), "npm job is given a token other than its own"},
+		"npm asks attestations":        {plant(release, "      contents: read\n      id-token: write\n", "      contents: read\n      id-token: write\n      attestations: write\n"), "npm job is given a token other than its own"},
+		"the workflow asks to attest":  {plant(release, "permissions:\n  contents: read\n\njobs:", "permissions:\n  contents: read\n  attestations: write\n\njobs:"), "token is not contents: read alone"},
 		"npm with another command":     {plant(release, "npm-release.sh publish", "npm-release.sh pack"), "gives npm-release publish-command"},
 		"npm with another environment": {release + "      environment: release\n", "gives npm-release environment, which"},
 		"npm with a secret":            {release + "    secrets: inherit\n", "hands npm-release secrets"},
-		"the release given id-token":   {plant(release, "      actions: read\n", "      actions: read\n      id-token: write\n"), "release job is given a token other than its own"},
+		"the release without id-token": {plant(release, "      id-token: write\n      attestations: write\n", "      attestations: write\n"), "release job is given a token other than its own"},
+		"the release cannot attest":    {plant(release, "      attestations: write\n", ""), "release job is given a token other than its own"},
+		"the release with one more":    {plant(release, "      attestations: write\n", "      attestations: write\n      packages: write\n"), "release job is given a token other than its own"},
 		"go-release at another ref":    {plant(release, "go-release.yml@main", "go-release.yml@v1"), "does not call birdtable/ci"},
 		"the call behind an if":        {plant(release, "  release:\n    uses:", "  release:\n    if: github.ref_type == 'tag'\n    uses:"), "has an if"},
 		"a build of its own":           {plant(release, "build-command: bash .github/scripts/release-build.sh build", "build-command: go build ./..."), "gives go-release build-command"},
-		"no install on macOS":          {plant(release, ",\n        {\"os\": \"macos-latest\", \"archive\": \"darwin_arm64.tar.gz\"}]", "]"), "gives go-release install"},
+		"an install on macOS again":    {plant(release, "\"linux_amd64.tar.gz\"}]", "\"linux_amd64.tar.gz\"}, {\"os\": \"macos-latest\", \"archive\": \"darwin_arm64.tar.gz\"}]"), "gives go-release install '"},
+		"macOS built twice on a tag":   {plant(release, "\"os\": \"macos-latest\", \"cgo\": true, \"rebuild\": \"dry-run\"", "\"os\": \"macos-latest\", \"cgo\": true"), "gives go-release engine-targets"},
+		"Windows built twice on a tag": {plant(release, "\"os\": \"windows-latest\", \"cgo\": true, \"rebuild\": \"dry-run\"", "\"os\": \"windows-latest\", \"cgo\": true"), "gives go-release engine-targets"},
 		"an input of its own":          {plant(release, "      assets: |-\n", "      os: '[\"windows-latest\"]'\n      assets: |-\n"), "gives go-release os, which"},
 		"the release reads no actions": {plant(release, "      contents: write\n      actions: read\n", "      contents: write\n"), "release job is given a token other than its own"},
 		"the nightly's read dropped":   {plant(release, "      nightly-vuln: long-runs.yml\n", ""), "gives go-release nightly-vuln ''"},
-		"the nightly's jobs not named": {plant(release, "      nightly-jobs: '"+nightlyJobsInput+"'\n", ""), "gives go-release nightly-jobs ''"},
-		"the digests not held":         {plant(release, "      install-digest: '[\"ubuntu-latest\", \"macos-latest\"]'\n", ""), "gives go-release install-digest ''"},
+		"the nightly's jobs not named": {plant(release, "      nightly-jobs: >-\n", "      nightly-other: >-\n"), "gives go-release nightly-jobs ''"},
+		"a part taken out":             {plant(release, "        \"nightly / extra-check ci-release-root ubuntu-latest\",\n", ""), "does not ask for nightly / extra-check ci-release-root ubuntu-latest"},
+		"a name no part makes":         {plant(release, "ci-release-root ubuntu", "ci-release-roots ubuntu"), "ci-release-roots ubuntu-latest, which no part makes"},
+		"a part asked on macOS":        {plant(release, "ci-release-root ubuntu-latest", "ci-release-root macos-latest"), "ci-release-root macos-latest, which no part makes"},
+		"a digest of two runners":      {plant(release, "      install-digest: '[]'\n", "      install-digest: '[\"ubuntu-latest\", \"macos-latest\"]'\n"), "gives go-release install-digest"},
 		"a secret read":                {plant(release, "tag: ${{ github.ref_name }}", "tag: ${{ secrets.RELEASE_TAG }}"), "reads a secret"},
 	} {
-		got := strings.Join(releaseWorkflowProblems(c.release), "\n")
+		got := strings.Join(releaseWorkflowProblems(c.release, parts), "\n")
 		if !strings.Contains(got, c.says) {
 			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
 		}
 	}
+	const lastArm = "  secrets) target=release-secrets-part ;;\n"
+	ninth := releaseScriptParts(t, plant(tier, lastArm, lastArm+"  ninth) target=release-ninth-part ;;\n"))
+	const unasked = "does not ask for nightly / extra-check ci-release-ninth ubuntu-latest"
+	if got := strings.Join(releaseWorkflowProblems(release, ninth), "\n"); !strings.Contains(got, unasked) {
+		t.Errorf("a ninth part: want a problem saying %q, got:\n%s", unasked, got)
+	}
+	testNightlyDryRun(t, plant)
 	for claim, c := range map[string]struct {
 		script, says string
 	}{
@@ -590,6 +758,10 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	for claim, c := range map[string]struct {
 		install, says string
 	}{
+		"no id-token":          {plant(install, "      id-token: write\n", ""), "call is given a token other than its own"},
+		"no attestations":      {plant(install, "      attestations: write\n", ""), "call is given a token other than its own"},
+		"one right more":       {plant(install, "      attestations: write\n", "      attestations: write\n      packages: write\n"), "call is given a token other than its own"},
+		"the workflow attests": {plant(install, "permissions:\n  contents: read\n\njobs:", "permissions:\n  contents: read\n  attestations: write\n\njobs:"), "token is not contents: read alone"},
 		"run on a push":        {plant(install, "on:\n  workflow_dispatch:\n", "on:\n  push:\n  workflow_dispatch:\n"), "is not dispatched by hand alone"},
 		"go-release at a tag":  {plant(install, "go-release.yml@main", "go-release.yml@v1"), "not one call of go-release at main"},
 		"run at the tag":       {plant(install, "    if: github.ref_type != 'tag'\n", ""), "may run at a tag's own ref"},
@@ -635,17 +807,20 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		}
 	}
 	callers := map[string]string{releaseWorkflowFile: release, installRunFile: install, longRunsFile: read(t, longRunsFile)}
+	rows := map[string]string{releaseWorkflowFile: tagEngineTargets(), installRunFile: engineTargets, longRunsFile: engineTargets}
 	for file, text := range callers {
-		if p := engineRowsProblems(file, text); len(p) > 0 {
+		if p := engineRowsProblems(file, text, rows[file]); len(p) > 0 {
 			t.Errorf("%s", strings.Join(p, "\n"))
 		}
 		if p := assetsProblems(file, text); len(p) > 0 {
 			t.Errorf("%s", strings.Join(p, "\n"))
 		}
 	}
-	const darwinRow = "\n        {\"target\": \"darwin_arm64\", \"os\": \"macos-latest\", \"cgo\": true},"
+	const darwinRow = "\n        {\"target\": \"darwin_arm64\", \"os\": \"macos-latest\", \"cgo\": true"
 	for file, text := range callers {
-		got := strings.Join(engineRowsProblems(file, plant(text, darwinRow, "")), "\n")
+		_, rest, _ := strings.Cut(plant(text, darwinRow, darwinRow), darwinRow)
+		tail, _, _ := strings.Cut(rest, "\n")
+		got := strings.Join(engineRowsProblems(file, plant(text, darwinRow+tail, ""), rows[file]), "\n")
 		if !strings.Contains(got, file+": job ") || !strings.Contains(got, "not the release's rows") {
 			t.Errorf("%s with a row dropped: want a problem saying its engine-targets are not the release's rows, got:\n%s", file, got)
 		}

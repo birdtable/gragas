@@ -41,11 +41,15 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		return model.ProjectCheck{}, nil, projectNotReady(err)
 	}
 	l = l.WithPackages(nested.Pins)
+	written := l
 	l.Pin.Skips = project.LineSkips(project.TakeOf(l.Pin, rep.Book.Rules), l.Pin.Skips, rep.Book.Rules)
 	// the merge base is compared with the scopes as the files declare them;
 	// everything else judges under the pin's take
 	declared := units
 	units = underTake(units, l, rep.Book.Rules)
+	// a record written under a rule's old id is read as one of the rule
+	current := project.CurrentIDs(rep.Book.Rules)
+	l.Records.Checks = renamedRecord(l.Records.Checks, current)
 	sc := scopeBook(rep.Book, units)
 	sc.read = ask.read
 	bs := sc.all
@@ -93,7 +97,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
 		owned, found, open = ownersSinceBase(ctx, l, ask, owned, rep.names)
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
-		sc.by = pluginTools{book: rep.Book, bundles: p.Bundles, exempt: liveRowsAt(repo, date), show: show, pinned: l.Pin.Places, judged: followed,
+		sc.by = pluginTools{book: rep.Book, bundles: p.Bundles, exempt: underFormer(liveRowsAt(repo, date), rep.Book.Rules), show: show, pinned: l.Pin.Places, judged: followed,
 			modules: moduleImports(p.Dependencies, p.Tree, l.Root, l.Folder), placed: placedByTool(l),
 			pinOut: pinLeftOut(rep.Book, l.Folder, project.TakeOf(l.Pin, rep.Book.Rules), l.Pin.Skips, date)}
 		var said []audit.Source
@@ -115,9 +119,9 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, refusedRows(bad, bs)...)
 		out.NotChecked = append(out.NotChecked, others...)
 		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
-			Repo: repo, Follow: followIn(p.Tree, l.Root), Sources: configs, Exempt: liveRowsAt(repo, date),
-			ExemptAt:     liveRowsNamed(repo, date),
-			ExemptFolder: liveRowsOfFolder(repo, date), Entries: reading.entries(rep.Book.Identity.Tested, configs), TOML: audit.TOML(ask.TOML),
+			Repo: repo, Follow: followIn(p.Tree, l.Root), Sources: configs, Exempt: underFormer(liveRowsAt(repo, date), rep.Book.Rules),
+			ExemptAt:     underFormer(liveRowsNamed(repo, date), rep.Book.Rules),
+			ExemptFolder: underFormer(liveRowsOfFolder(repo, date), rep.Book.Rules), Entries: reading.entries(rep.Book.Identity.Tested, configs), TOML: audit.TOML(ask.TOML),
 			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
 			Weigh: weigh(rep.Book, show, followed), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,
 			Skipped: func(rule string) bool {
@@ -140,8 +144,9 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		return ruleFinding(f.Rule, gateFinding(model.GateToolConfig, cf.where(), cf.File, cf.Line, f.Rule+" ("+strings.TrimSpace(f.Tool+" "+f.Key)+"): "+f.Missing, toolFix(toolKind(configs, f.Tool), f)))
 	}
 	out.Findings = append(out.Findings, unskipped(tool.Findings, skipped, toolFound)...)
+	out.NotChecked = append(out.NotChecked, privateRows(rep.Book, rep.unchecked, skipped)...)
 	notJudged(&out, tool)
-	clears := wholeClears(repo, date)
+	clears := renamedClears(wholeClears(repo, date), current)
 	mustOf := func(tool string) []model.RuleID {
 		return mustHeldBy(rep.Book, bs, []string{tool}, orSkipped(rowOf(clears), l.Pin.Skips, date))
 	}
@@ -151,25 +156,15 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 
 	words := ask.Readers.Words.read
 	out.NotChecked = append(out.NotChecked, wordsRows(words)...)
-	judged := tierInput{repo: repo, ask: ask, words: words, sources: sources, date: date, names: rep.names, atBase: workflowsAtBase(ctx, l, ask), tracked: tracked}.judge()
+	judged := tierInput{rules: rep.Book.Rules, repo: repo, ask: ask, words: words, sources: sources, date: date, names: rep.names, atBase: workflowsAtBase(ctx, l, ask), tracked: tracked}.judge()
 	out.NotChecked = append(out.NotChecked, judged.rows...)
 	halt = errors.Join(halt, judged.result.Halt)
 	out, holds := judged.addTo(out, repo, ask, bs, l.Pin.Parts())
-	out = hooksLook{l, ask, repo, tracked, date}.addTo(ctx, out)
+	out = hooksLook{l, ask, repo, tracked, date, rep.Book.Rules}.addTo(ctx, out)
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date, memberSay(rep.names))...)
 	out.Findings = append(out.Findings, oldShared(repo)...)
-	out = listReplaced(skipChecks(l, rep.Book.Rules, date, out), rep.replaced, rep.Book.Rules)
-	out = levelChecks(l, rep.Book.Rules, date, out)
-	proven := claimsProven(ctx, p, l, rep.Book, ask, loginsThen(rep.names.Mask))
-	out = requiredChecks(l, rep.Book, date, out)
-	out.Exempt = append(out.Exempt, conflictRows(rep.settledBooks, rep.staleLines, func(s string) string { return textSaid(rep.names, s) })...)
-	if out, err = changeChecks(withoutStale(l, rep.staleLines), rep.Book, date, claimsSaid{func(s string) string { return textSaid(rep.names, s) }, proven}, out); err != nil {
-		return out, got, projectNotReady(err)
-	}
-	if out, err = wordsChecks(p, l, rep.Book.Rules, func(s string) string { return textSaid(rep.names, s) }, out); err != nil {
-		return out, got, projectNotReady(err)
-	}
-	if out, err = ownExampleChecks(ctx, ownOf{p, l, ask.OpenHistory}, rep.Book, date, func(s string) string { return textSaid(rep.names, s) }, out); err != nil {
+	out, proven, err := pinChecks(ctx, p, l, ask, rep, out)
+	if err != nil {
 		return out, got, projectNotReady(err)
 	}
 	// the rows of the rules that wait are said here, once the placed files have
@@ -180,7 +175,13 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	unlaid := l // as the base would seat it, with no layout of the project's own
 	unlaid.Records.Layout = nil
 	out = placesRefused(rep.Book, l, rep.listed(), out)
-	out = baseChecks(ctx, l, baseRules{rep.Book, seat, sc.by.heldSeat(unlaid, rep.Book, units, ask, ask.Tiers.holdsIn(repo), configs...), rep.listed(), rep.names}, ask, out)
+	say := func(s string) string { return textSaid(rep.names, s) }
+	comments := func() commentSeen {
+		return commentsSeen(ctx, commentsRead{tree: p.Tree, root: l.Root, folder: l.Folder, open: ask.OpenHistory, rows: ask.Readers.Rows,
+			book: rep.Book, units: units, pin: l.Pin, day: date, say: say})
+	}
+	out = oldIDChecks(ctx, p, oldIDAsk{l: written, ask: ask, rules: rulebookRules(rep), own: onlyOwn(rep.Book.Rules), releases: releasesRead(rep, got), today: got, comments: comments, say: say}, out)
+	out = baseChecks(ctx, l, baseRules{rep.Book, seat, sc.by.heldSeat(unlaid, rep.Book, units, ask, ask.Tiers.holdsIn(repo), configs...), rep.listed(), rep.names, p.FileNames}, ask, out)
 	out = scopeBaseChecks(ctx, p, now, ask, rep.listed(), out)
 	rulebook := atRelease(p.Tree, l.Rulebook, got)
 	byDigest := len(out.Findings)
@@ -204,13 +205,14 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	rulesOf := func(tool string) (int, []model.RuleID) {
 		return countOf(bs, tool), mustOf(tool)
 	}
-	bare, stricter, recorded := map[string]bareBuild{}, map[builtEntry]bool{}, map[builtEntry]bool{}
+	bare, stricter, recorded, weaker := map[string]bareBuild{}, map[builtEntry]bool{}, map[builtEntry]bool{}, map[ownWeaker]bool{}
 	off := map[string]bool{} // the tools built to no file, which CI is asked no command of
 	onDisk := judgedAt(ctx, p.Tree, l.Root, ask.OpenHistory)
-	out, unheld := placedChecks(ctx, p, repo, placedCheck{said: &waits, modules: moduleImports(p.Dependencies, p.Tree, l.Root, l.Folder), judged: onDisk, bare: bare, stricter: stricter, recorded: recorded, boundKeys: keysBound(bs), judgedEntries: tool.Judged, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, declared: declared, hooks: &hooks, rulesOf: rulesOf, tracked: tracked, off: off})
+	out, unheld := placedChecks(ctx, p, repo, placedCheck{ports: p, said: &waits, modules: moduleImports(p.Dependencies, p.Tree, l.Root, l.Folder), judged: onDisk, bare: bare, stricter: stricter, recorded: recorded, weakerSeen: weaker, boundKeys: keysBound(bs), judgedEntries: tool.Judged, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, declared: declared, hooks: &hooks, rulesOf: rulesOf, tracked: tracked, off: off})
 	out.Exempt = slices.Insert(out.Exempt, waitsAt, waitsSaid(waits, date)...)
 	halt = errors.Join(halt, maskedRefusal(p.Owned, ask.NamesFile, unheld))
 	out = agentChecks(ctx, p, l, ask, rep, out)
+	out.NotChecked = append(out.NotChecked, writtenStill(repo, l, rep.texts, maskedShown(rep.names))...)
 	ruleByDigest(out.Findings[byDigest:], repoRules(rep.Book, l.Pin.Parts()))
 	out.Findings = ownDifferences(out.Findings, &tool, stricter, toolFound)
 	listRecorded(out.Findings, tool.Findings, recorded, toolFound)
@@ -218,7 +220,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	pkg, stopped := packageChecks(ctx, p.Tree, l, ask.Files.Lock, rep.names)
 	out.Findings, halt = append(out.Findings, pkg...), errors.Join(halt, stopped)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
-	ignoring := suppressions{ask.Readers.Rows, rep.Book.Rules, bs, l.Pin.Skips, l.Folder, date, loginsThen(rep.names.Mask), unitVerdicts(rep.Book, units), commentRecordOf(ctx, p.Tree, l, ask)}
+	ignoring := suppressions{ask.Readers.Rows, rep.Book.Rules, bs, l.Pin.Skips, l.Folder, date, loginsThen(rep.names.Mask), unitVerdicts(rep.Book, units), commentRecordOf(ctx, p.Tree, l, ask, current)}
 	var ignored *ignoreLines
 	if ignoring.judges() {
 		ignored = &ignoreLines{clears: ignoring.clears, binds: ignoring.binds}
@@ -233,7 +235,9 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	tools := found.states(rep.Book.Identity.Tested)
 	out, taken := stateChecks(ctx, p, l, stateRun{date, tools, rep.names}, ask, out)
 	books := entryBooks(rep.Book, got)
+	out.PrivateRulebooks = privateRulebooks(got, rep.Book, l.Pin.Private)
 	out = releaseChecks(l, books, ask.Files.Lock, tools, taken, out)
+	out = droppedRulebooks(l, ask.Files.Lock, loginsThen(rep.names.Mask), out)
 	out, outside := versionChecks(p.Tree, l.Root, versionLook{units: units, inUnit: sc.inUnit, gone: gone, opened: copies.opened, found: tools, pinPath: l.PinPath, show: maskedShown(rep.names), rulesOf: rulesOf}, out)
 	for _, id := range mustHeldBy(rep.Book, bs, outside, orSkipped(noRow, l.Pin.Skips, date)) {
 		out.Exempt, _ = cleared(out.Exempt, id, clears)
@@ -269,6 +273,10 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	for _, id := range slices.Sorted(maps.Keys(stood)) {
 		out.Exempt, _ = cleared(out.Exempt, id, clears)
 	}
+	out, err = lockedChecks(ctx, lockedCheck{l: l, book: rep.Book, replaced: rep.replaced, weaker: weaker, repo: repo, plugins: ask.Plugins.Plugins, root: ask.Plugins.Root, today: date, mask: mask}, out)
+	if err != nil {
+		return model.ProjectCheck{}, nil, err
+	}
 	rules := slices.Concat(unjudged, unrecorded, unplaced, unrun)
 	out = notJudgedByAny(out, rules)
 	out = presetLines(out, ask.Tiers, sc.by.inCI, rulebook.words(), mask)
@@ -276,7 +284,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		return model.ProjectCheck{}, nil, err
 	}
 	from := holdsFrom{book: rep.Book, claimProofs: proven, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, outside: outside, refused: ask.Readers.Refused, unopened: sc.by.shut, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, own: out.Own, suppressed: out.Suppressed, counted: out.OwnCounted, noPlugin: noPluginOf(locked, sc.by.installed)}
-	from.replaced = rep.replaced
+	from.replaced, from.unchecked = rep.replaced, rep.unchecked
 	from.proven = provenBy(p, l, got, rep, ask.Releases.Contracts)
 	out.Holds = holdsRecord(l, from)
 	if err := listRules(ctx, p, l, ask, from, &out); err != nil {
@@ -289,9 +297,4 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	showRows(out.NotChecked, maskedShown(rep.names))
 	out.Names = rep.names
 	return out, got, halt
-}
-
-// waitsOf are the rules l's lock says wait.
-func waitsOf(l project.Loaded) []model.LockWait {
-	return l.Records.Lock.WaitRows()
 }

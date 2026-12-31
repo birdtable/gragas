@@ -15,9 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
@@ -139,6 +137,9 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	if err := namesMinEngine(p, ask, rep); err != nil {
 		return ReleasePlan{}, err
 	}
+	if err := saysPrivate(taken, rep); err != nil {
+		return ReleasePlan{}, err
+	}
 	version := rep.Book.Identity.Version
 	prev := before.bundle
 	if prev != nil {
@@ -153,7 +154,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 		return ReleasePlan{}, err
 	}
 	ask.Inputs.Checkers, bundleAsk.Code = append(ask.Inputs.Checkers, folders...), code
-	bundleAsk.taken = taken
+	bundleAsk.taken, bundleAsk.under = taken, taken.under
 	draft, err := AssembleBundle(ctx, p, bundleAsk)
 	if err != nil {
 		return ReleasePlan{}, err
@@ -194,7 +195,11 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	// the bundle carries what was derived for it, as the writer requires
 	plan.Bundle.Derived, plan.Bundle.Gaps, plan.Bundle.Bump = true, nil, got.Bumped.Level.String()
 	plan.Bundle.Changelog, plan.Bundle.RuleMaps = got.Changelog, got.RuleMaps
-	plan.Refused = slices.Concat(refusedOf(plan, got), versionRefusals(rep, plan), noteRefusals(plan))
+	won, err := wonOverLocks(ctx, p.Plugins, ask.Root, plan.Bundle.Book, taken.under)
+	if err != nil {
+		return ReleasePlan{}, err
+	}
+	plan.Refused = slices.Concat(refusedOf(plan, got), lockRefusals(won), versionRefusals(rep, plan), noteRefusals(plan), renamedRefusals(prev, plan.Bundle))
 	plan.LeftOut = len(aged.stale)
 	plan.Unproven = unproven(plan.Bundle, aged)
 	plan.said = append(byWords(told(plan.Bundle, aged, got.Bumped, expected)), notes...)
@@ -204,7 +209,13 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 		// a refused release has nothing a yes could write, so no folder
 		return plan, nil
 	}
-	f := folderAsk{ask: ask, taken: taken, proven: aged.atBase, judged: code, dir: rep.Dir, maps: got.Maps, before: before.changelog}
+	return withFolder(ctx, p, rep, plan, folderAsk{ask: ask, taken: taken, proven: aged.atBase, judged: code, dir: rep.Dir, maps: got.Maps, before: before.changelog})
+}
+
+// withFolder is plan with the files of the folder f says, the names held to
+// what they may not say and the folder's fingerprint.
+func withFolder(ctx context.Context, p port.Ports, rep BookReport, plan ReleasePlan, f folderAsk) (ReleasePlan, error) {
+	var err error
 	if plan.Files, plan.Inputs, err = folderFiles(ctx, p, plan, f); err != nil {
 		return ReleasePlan{}, err
 	}
@@ -269,31 +280,4 @@ func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model
 	}
 	d.LostWarning, err = lostWarningOf(p, ask, d.Previous, d.NoWarning)
 	return d, err
-}
-
-// refusedOf is what the release is refused over: what the derivation refuses,
-// what the bundle's checker code and its resolved chain are refused over, and
-// each open entry conflict of the book, its base's lines with it.
-// One a decision settles passes: the release holds the decision, and a project
-// takes the winner from it.
-func refusedOf(plan ReleasePlan, got release.Derived) []model.BundleRefusal {
-	out := slices.Concat(got.Refusals, plan.Bundle.Refusals)
-	for _, c := range plan.Bundle.Chain.Conflicts {
-		if c.Open() {
-			out = append(out, link.ConflictRefusal(c))
-		}
-	}
-	return out
-}
-
-// noteRefusals is the refusal of an empty note on a release that is not the
-// first: a note of blanks takes the place of the proposed one and says nothing.
-func noteRefusals(plan ReleasePlan) []model.BundleRefusal {
-	if plan.First || strings.TrimSpace(plan.Changelog.Note) != "" {
-		return nil
-	}
-	return []model.BundleRefusal{{
-		Subject: "release " + plan.Version,
-		Why:     "its note is empty: write what the release changes, or give no note and take the proposed one",
-	}}
 }

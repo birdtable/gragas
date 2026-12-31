@@ -5,7 +5,7 @@
 # What follows CALL_LIMIT replaces the Taskfile's own test limits for this run.
 # The setup is what a runner has not got and tools.yaml does not pin: tini and the browsers' system libraries on Linux, a short
 # temp folder on Windows, and the runner's git on the others. The Taskfile hands CALL_LIMIT down as the third argument (CI's call limit, as the landing sets it): a part's members
-# run at once on a hosted runner, and a plugin call that takes a person's 5 s alone goes over it there. SNAPSHOT=1 takes a detached
+# run at once on a hosted runner, and there a plugin call can go over the 30 s a person's gragas gives it. SNAPSHOT=1 takes a detached
 # checkout of any commit, and NAMES_NOT_ASKED=1 says the names member was not asked, since a runner holds no private list.
 set -eu
 

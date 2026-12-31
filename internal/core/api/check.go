@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/format"
@@ -105,6 +106,18 @@ func checkBook(ctx context.Context, p port.Ports, ask CheckAsk, dir string) (mod
 		// There is no book to hold to anything: the finding is the answer.
 		maskBook(rep.names, &out)
 		return out, nil, ctx.Err()
+	}
+	rs := Releases{Cache: ask.Cache, Contracts: ask.Contracts, Say: say}
+	found, err := ownHeldToBase(ctx, p, rs, ask.Root, ask.NamesFile, rep)
+	if err != nil {
+		return out, nil, MaskRefusal(p.Owned, ask.NamesFile, err)
+	}
+	for _, f := range found {
+		// these come after the load hid the names in what it found
+		f = saidWhole(f, loginsThen(rep.names.Mask))
+		if !slices.Contains(out.Validation.Findings, f) {
+			out.Validation.Findings = append(slices.Clip(out.Validation.Findings), f)
+		}
 	}
 	if err := proofFindings(ctx, p, ask, rep, &out); err != nil {
 		return out, nil, err

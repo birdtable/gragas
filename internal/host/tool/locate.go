@@ -217,9 +217,11 @@ var versionRE = regexp.MustCompile(`(?:^|[^0-9A-Za-z.])v?((?:0|[1-9][0-9]*)\.(?:
 
 // versionAsk is what versionBy asks a program found at a place: the name it
 // is known by, want for a refusal, the argv that asks its version, the
-// pattern its version is read by and env, the PATH it is given.
+// pattern its version is read by, env, the PATH it is given, and runs, the
+// interpreter its grant names for a script, "" for none.
 type versionAsk struct {
 	name, want string
+	runs       string
 	argv       []string
 	pattern    *regexp.Regexp
 	env        string
@@ -267,7 +269,7 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 	if err := t.versionFolder(dir, root); err != nil {
 		return "", err
 	}
-	l := launch{name: name, shape: shapeVersion, path: path, argv: argv, script: script != "", dir: filepath.ToSlash(dir), root: string(root), env: env, wait: cmp.Or(t.cfg.VersionWait, versionDeadline)}
+	l := launch{name: name, shape: shapeVersion, path: path, argv: argv, script: script != "", runs: q.runs, dir: filepath.ToSlash(dir), root: string(root), env: env, wait: cmp.Or(t.cfg.VersionWait, versionDeadline)}
 	own, err := standing("its folder", dir)
 	if err != nil {
 		return "", err
@@ -405,11 +407,12 @@ func endsCleanly(rest string) bool {
 // is above the folder a tool reads.
 func (t *Tool) versionFolder(dir string, root model.Root) error {
 	d := filepath.ToSlash(dir)
+	clean := filepath.ToSlash(filepath.Clean(dir))
 	what := "the folder " + hosttrust.Quote(d) + " a version run is made in"
 	if !filepath.IsAbs(dir) {
 		return refused(what+" is not an absolute path, so it would be read from the folder gragas runs in", "set TMPDIR to an absolute folder outside the project")
 	}
-	in, err := t.folderInRoot(path.Clean(d), root, what)
+	in, err := t.folderInRoot(clean, root, what)
 	if err != nil {
 		return err
 	}

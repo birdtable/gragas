@@ -64,6 +64,9 @@ func pinTree(p model.Pin) *ordered.Map {
 	out.Set("format", int64(format), 0)
 	out.Set("rulebooks", books, 0)
 	out.Set("tags", texts(p.Tags), 0)
+	if p.Private {
+		out.Set(privateKey, true, 0)
+	}
 	if p.Own != "" {
 		out.Set(ownKey, p.Own, 0)
 		out.Set(nameKey, p.Name, 0)
@@ -73,6 +76,9 @@ func pinTree(p model.Pin) *ordered.Map {
 	}
 	if len(p.Changes) > 0 {
 		out.Set(changeMember, changeTree(p.Changes), 0)
+	}
+	if len(p.Same) > 0 {
+		out.Set(sameMember, sameTree(p.Same), 0)
 	}
 	if len(p.Prefer) > 0 {
 		out.Set(preferMember, texts(p.Prefer), 0)

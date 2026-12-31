@@ -71,7 +71,7 @@ describe("the stories", () => {
 });
 
 describe("the default story", () => {
-  test("shows seven tiles in one set with no set heading", () => {
+  test("shows seven tiles in one set with no heading of its own", () => {
     shown = render(draw(args("Default")));
     const sets = shown.container.querySelectorAll('[data-part="health-set"]');
     expect(sets).toHaveLength(1);

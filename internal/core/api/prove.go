@@ -40,8 +40,8 @@ type ProveAsk struct {
 	LevelNamed bool
 	Force      bool
 	Apply      bool
-	// Only holds the run to the rules it names, each word a rule's id or a
-	// part's slug, or an alias of either; empty is every rule. The cells of the
+	// Only holds the run to the rules it names, each word a rule's id, an
+	// old one too, or a part's slug; empty is every rule. The cells of the
 	// rules it leaves out are kept as they stand. A word that names neither is
 	// ErrNotInBook.
 	Only []string

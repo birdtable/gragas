@@ -11,7 +11,7 @@ import (
 
 // rulebookLists are the keys of rulebook.json that hold lists and objects.
 func rulebookLists() []string {
-	return []string{"owners", "base", "bases", "skip", "level", "change", "tested_tools", "tested_plugins", "tested_adapters", "checker_modules", "guides", "layers", "parts", "waivers"}
+	return []string{"owners", "base", "bases", "skip", "level", "change", "tested_tools", "tested_plugins", "tested_adapters", "checker_modules", "guides", "layers", "parts", "waivers", "allow"}
 }
 
 // checkerModuleChecks judge the list checker_modules, the module each Go
@@ -116,7 +116,8 @@ func RulebookFileChecks() []port.TableCheck {
 	}
 	out = append(out, baseChecks()...)
 	out = append(out, checkerModuleChecks()...)
-	return append(out, requireChecks()...)
+	out = append(out, requireChecks()...)
+	return append(out, lockChecks()...)
 }
 
 // baseChecks judge base: its keys and the type of each, take's aside, which is
@@ -169,6 +170,84 @@ func requireChecks() []port.TableCheck {
 	}
 }
 
+// lockChecks judge lock, the rulebook's locked rules, and allow, the lines
+// that open one. A lock may name a rule of the rulebook's base, so which rules
+// it names is judged where the load holds them: where rulebook_file names no
+// base, or lists its bases, as the rulebook read over its base does.
+func lockChecks() []port.TableCheck {
+	const (
+		locked = "(SELECT unnest(lock) AS e FROM rulebook_file)"
+		// a rule a project can take: a proposed or retired one binds nobody
+		inForce = "SELECT rule_id FROM rules WHERE status IN ('active', 'trial')"
+		// the rules the lock covers, by number and by subject
+		covered = "SELECT r.rule_id FROM (" + inForce + ") r WHERE r.rule_id IN " + locked +
+			" OR r.rule_id IN (SELECT rt.rule_id FROM rule_tags rt JOIN tags t USING (tag_id)" +
+			" WHERE t.dimension_id = 'subject' AND replace(rt.tag_id, 'subject.', 'subject:') IN " + locked + ")"
+		lines = "(SELECT unnest(from_json(allow, '[\"json\"]')) AS v FROM rulebook_file)"
+		// a field of a line, '' where the line leaves it out
+		rule    = "coalesce(v->>'$.rule', '')"
+		project = "coalesce(v->>'$.project', '')"
+		day     = "coalesce(v->>'$.until', '')"
+		// the load holds every rule a lock may name
+		whole = "NOT EXISTS (SELECT 1 FROM rulebook_file WHERE base IS NOT NULL AND bases IS NULL)"
+	)
+	asked := func(field string) string {
+		return "(list_contains((SELECT require FROM rulebook_file), '" + field + "') AND coalesce(v->>'$." + field + "', '') = '')"
+	}
+	return []port.TableCheck{
+		{
+			Name:    "a row of lock is an active or trial rule, or subject:<name> of one",
+			Comment: "A lock of no rule in force holds nothing, and reads as if it held.",
+			Query: "SELECT e FROM " + locked + " WHERE " + whole + " AND (e IS NULL OR (e NOT IN (" + inForce + ") AND e NOT IN (SELECT replace(rt.tag_id, 'subject.', 'subject:')" +
+				" FROM rule_tags rt JOIN tags t USING (tag_id) WHERE t.dimension_id = 'subject' AND rt.rule_id IN (" + inForce + ")))) ORDER BY e;",
+		},
+		{
+			Name:    "lock names a rule or a subject once",
+			Comment: "A name written twice is a list nobody read.",
+			Query:   "SELECT e FROM " + locked + " GROUP BY e HAVING count(*) > 1 ORDER BY e;",
+		},
+		{
+			Name:    "lock names a rule where rulebook.json writes it",
+			Comment: "An empty list locks nothing and reads as if it did: leave the key out.",
+			Query:   "SELECT name FROM rulebook_file WHERE lock IS NOT NULL AND len(lock) = 0;",
+		},
+		{
+			Name:    "a row of allow holds rule, project, reason and until, and owner, approved_by and review_by, and no more",
+			Comment: "A key the load does not read would be lost without a word.",
+			Query: "SELECT k FROM (SELECT unnest(json_keys(v)) AS k FROM " + lines +
+				") WHERE k NOT IN ('rule', 'project', 'reason', 'until', 'owner', 'approved_by', 'review_by') ORDER BY k;",
+		},
+		{
+			Name:    "a row of allow leaves none of rule, project, reason and until out",
+			Comment: "An opening says which rule, for whom, why and until when.",
+			Query: "SELECT " + rule + " AS r FROM " + lines + " WHERE " + rule + " = '' OR " + project + " = '' OR coalesce(v->>'$.reason', '') = ''" +
+				" OR " + day + " = '' ORDER BY r;",
+		},
+		{
+			Name:    "the until and the review_by of a row of allow are days, as YYYY-MM-DD",
+			Comment: "A day that is none ends nothing.",
+			Query: "SELECT d FROM (SELECT unnest([" + day + ", coalesce(v->>'$.review_by', '')]) AS d FROM " + lines +
+				") WHERE d <> '' AND (NOT regexp_full_match(d, '[0-9]{4}-[0-9]{2}-[0-9]{2}') OR try_cast(d AS DATE) IS NULL) ORDER BY d;",
+		},
+		{
+			Name:    "a row of allow opens a rule the rulebook locks",
+			Comment: "It opens one rule by its number: a rule that is not locked needs no opening.",
+			Query:   "SELECT " + rule + " AS r FROM " + lines + " WHERE " + whole + " AND " + rule + " NOT IN (" + covered + ") ORDER BY r;",
+		},
+		{
+			Name:    "allow holds one row for a rule and a project",
+			Comment: "Of two days for one opening, neither is the one it ends on.",
+			Query:   "SELECT " + rule + " AS r FROM " + lines + " GROUP BY r, " + project + " HAVING count(*) > 1 ORDER BY r;",
+		},
+		{
+			Name:    "a row of allow holds each field require asks for",
+			Comment: "The rulebook's own opening is a line that lets a rule off, as a project's is.",
+			Query: "SELECT " + rule + " AS r FROM " + lines + " WHERE " + asked("owner") + " OR " + asked("approved_by") +
+				" OR " + asked("review_by") + " ORDER BY r;",
+		},
+	}
+}
+
 // GuideFiles is the table the guides are read into, one row a part's guide.md,
 // whole.
 func GuideFiles() ddl.Table {
@@ -200,8 +279,10 @@ func FillRulebookFile() []string {
 	out := []string{
 		"INSERT INTO rulebook (" + columns + ") SELECT " + columns + " FROM rulebook_file",
 		"INSERT INTO rulebook_owners (owner_id, checker_publishers) SELECT v->>'$.owner_id', CAST(v->>'$.checker_publishers' AS BOOLEAN) FROM " + each("owners"),
+		"INSERT INTO rulebook_allows (rule_id, project, reason, until_day, owner, approved_by, review_by) SELECT v->>'$.rule', v->>'$.project', v->>'$.reason', v->>'$.until', v->>'$.owner', v->>'$.approved_by', v->>'$.review_by' FROM " + each("allow"),
 		"INSERT INTO rulebook_base (other_rulebook, version, source, fingerprint, publishers) SELECT base->>'$.name', base->>'$.version', base->>'$.source', base->>'$.fingerprint', coalesce(from_json(base->'$.publishers', '[\"VARCHAR\"]'), []) FROM rulebook_file WHERE base IS NOT NULL",
-		"INSERT INTO rulebook_bases (other_rulebook, version, fingerprint) SELECT v->>'$.name', v->>'$.version', v->>'$.fingerprint' FROM " + each("bases"),
+		"INSERT INTO rulebook_bases (other_rulebook, version, fingerprint, lock, require, require_rules) SELECT v->>'$.name', v->>'$.version', v->>'$.fingerprint', from_json(v->'$.lock', '[\"VARCHAR\"]'), from_json(v->'$.require', '[\"VARCHAR\"]'), from_json(v->'$.require_rules', '[\"VARCHAR\"]') FROM " + each("bases"),
+		"INSERT INTO rulebook_base_allows (other_rulebook, rule_id, project, reason, until_day, owner, approved_by, review_by) SELECT b, v->>'$.rule', v->>'$.project', v->>'$.reason', v->>'$.until', v->>'$.owner', v->>'$.approved_by', v->>'$.review_by' FROM (SELECT v->>'$.name' AS b, unnest(from_json(v->'$.allow', '[\"json\"]')) AS v FROM " + each("bases") + ")",
 		"INSERT INTO tested_tools (tool_id, version) SELECT v->>'$.tool_id', v->>'$.version' FROM " + each("tested_tools"),
 		"INSERT INTO tested_plugins (name, version) SELECT v->>'$.name', v->>'$.version' FROM " + each("tested_plugins"),
 		"INSERT INTO tested_adapters (name, version) SELECT v->>'$.name', v->>'$.version' FROM " + each("tested_adapters"),

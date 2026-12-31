@@ -25,18 +25,18 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 	row := "the own lines of " + tool + " were not held to release " + c.l.Pin.Version + "'s: "
 	req, own, err := c.compareRequest(ctx, tool, built, filesOf(configs))
 	if err != nil {
-		c.failedBy(tool, row+err.Error(), err, nil)
+		c.failedBy(tool, row, err.Error(), err, nil)
 		return false, notHeld(err)
 	}
 	chosen, err := chosenPlugins(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, c.from.tested)
 	if err != nil {
-		c.failedBy(tool, row+err.Error(), err, nil)
+		c.failedBy(tool, row, err.Error(), err, nil)
 		return false, notHeld(err)
 	}
 	pl := c.ask.Plugins.Reads.once(chosen[tool])
 	answers, all, err := c.answersOf(ctx, tool, pl, req, own, configs)
 	if err = errors.Join(err, closePresetPlugins(chosen)); err != nil {
-		c.failedBy(tool, row+err.Error(), err, nil)
+		c.failedBy(tool, row, err.Error(), err, nil)
 		return false, notHeld(err)
 	}
 	// a folder that was not compared may hold a line nobody saw
@@ -71,7 +71,9 @@ func (c *placedCheck) judgeCompared(tool, own string, files []plugin.File, got p
 	missed, weak := len(c.missed), len(c.weak)
 	for _, m := range got.Missing {
 		c.missed = append(c.missed, missedRule{rule: builtEntry{tool: tool, rule: m.Rule}, folders: m.Folders, onFinding: len(c.out.Findings)})
-		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+inFolders(m.Folders, show))
+		in := inFolders(m.Folders, show)
+		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+in)
+		c.noteLocked(ownWeaker{rule: m.Rule, file: own, without: tool + in})
 	}
 	for _, line := range got.Lines {
 		where := line.File + ":" + strconv.Itoa(line.Line) + ": " + tool + " " + show(line.Rule)
@@ -81,6 +83,7 @@ func (c *placedCheck) judgeCompared(tool, own string, files []plugin.File, got p
 			c.noteWeaker(tool, files, line)
 		case line.Looser == nil && line.Verdict != plugin.VerdictCovered && line.Verdict != plugin.VerdictExtra:
 			found(line.Rule, line.File, line.Line, where+" is not judged: the plugin can't tell whether it is weaker than "+release+"'s")
+			c.noteLocked(ownWeaker{rule: line.Rule, file: line.File, line: line.Line, unsure: true})
 		}
 		if e := c.ownLine(tool, line); !slices.Contains(c.out.Own, e) {
 			c.out.Own = append(c.out.Own, e)
@@ -154,13 +157,13 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 	if own == "" && len(linters) > 0 {
 		own = linters[0].Path
 	}
-	leftOut := pinLeftOut(c.read.book, c.l.Folder, project.TakeOf(c.l.Pin, c.read.book.Rules), c.l.Pin.Skips, dateOf(c.ask.Today))
-	entries, _, err := completedWith(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, projectBooked{book: c.read.book, pinned: c.l.Pin.Places, units: c.units, modules: c.modules, leftOut: leftOut},
+	leftOut := pinLeftOut(c.read.book(), c.l.Folder, project.TakeOf(c.l.Pin, c.read.book().Rules), c.l.Pin.Skips, dateOf(c.ask.Today))
+	entries, _, err := completedWith(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, projectBooked{book: c.read.book(), pinned: c.l.Pin.Places, units: c.units, modules: c.modules, leftOut: leftOut},
 		plugin.Tool{Tool: tool, Targets: c.from.targets[tool]})
 	if err != nil {
 		return req, "", err
 	}
-	packages, err := buildPackages(c.read.book, tool, c.units, entries)
+	packages, err := buildPackages(c.read.book(), tool, c.units, entries)
 	if err != nil {
 		return req, "", err
 	}
@@ -177,13 +180,13 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 		}
 	}
 	waits, day := c.in.waits, dateOf(c.ask.Today)
-	packages, _, err = heldBack(waits, ownBound(ownRules(c.read.book), entries), leftOutWhole(leftOut), trialRules(c.read.book), tool, packages)
+	packages, _, err = heldBack(waits, ownBound(ownRules(c.read.book()), entries), leftOutWhole(leftOut), trialRules(c.read.book()), tool, packages)
 	if err != nil {
 		return req, "", err
 	}
 	packages, err = c.comparedChanged(tool, packages, err)
-	packages, levels, _ := levelled(c.read.book, c.l.Folder, project.WaitingLevels(c.l.Levels(), waits, day), day, packages)
-	parted := partedBy(c.read.book, c.l.Folder, project.TakeOf(c.l.Pin, c.read.book.Rules), c.l.Pin.Skips, day)
+	packages, levels, _ := levelled(c.read.book(), c.l.Folder, project.WaitingLevels(c.l.Levels(), waits, day), day, packages)
+	parted := partedBy(c.read.book(), c.l.Folder, project.TakeOf(c.l.Pin, c.read.book().Rules), c.l.Pin.Skips, day)
 	req.Packages = parted.apply(withoutLeftOut(asDecided(packages, levels), leftOut))
 	if err == nil {
 		m := c.from.manifests[tool]

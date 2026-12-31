@@ -32,6 +32,7 @@ func CheckTables(tree port.Tree, root model.Root, l *Loaded, sites map[string]Si
 			prose = append(prose, proseItem{file: at.File, line: at.Line, text: t, statement: i == 0, rule: rule.ID, origin: rule.Origin})
 		}
 	}
+	r.oldIDs(l.Book.Rules, sites)
 	if err := r.lockedIDs(); err != nil {
 		return err
 	}

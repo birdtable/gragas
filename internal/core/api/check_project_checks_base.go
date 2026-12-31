@@ -48,6 +48,7 @@ func checksBaseChecks(ctx context.Context, l project.Loaded, rules baseRules, as
 		unjudged(refusedAtBase(rules.list, err), true)
 		return out
 	}
+	base.Checks = project.RenamedChecks(base.Checks, idsAtBase(pairsAtBase(ctx, l, ask, rules.files), project.CurrentIDs(rules.book.Rules), nil))
 	var now []model.HeldCheck
 	if l.Records.Checks != nil {
 		now = l.Records.Checks.Checks

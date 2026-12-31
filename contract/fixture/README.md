@@ -122,7 +122,7 @@ a major.
   carried.
 - The release is the 1.2.0 set of `fixture-base` alone. The imported
   `ui.forms.1` and the parent's `std.*` rules are not rules of this release;
-  `std.*` appears only in its exclusions. Rule map rows: `go.errors.1` to
+  Rule map rows: `go.errors.1` to
   `go.errors.1` weaker, `go.errors.2` to `go.errors.2` tighter, `go.layout.1`
   to nothing (`none`), `web.forms.1` to `ui.forms.1` same.
 - A tool outside the tested set has `tool_version` `none`.

@@ -1,6 +1,5 @@
 // The health view's selectors over the fixture release, in node:
-// the seven numbers as the release computed them, in S29's order; the two sets
-// of an overlay with the missing one a dash that cites the contract gap; the
+// the seven numbers as the release computed them, in S29's order; the
 // proof pass rate's honest counts; the changes of the release from the
 // changelog; and, by absence, no number that the release does not hold.
 import { HealthNumbersReason } from "@gragas/contract";
@@ -17,11 +16,10 @@ import {
 const page = rowsOf();
 const view = healthView(page);
 
-describe("the fixture overlay", () => {
-  it("has the own set with the seven numbers in the order of S29", () => {
-    const own = view.sets.find((s) => s.role === "own");
-    expect(own?.tiles.kind).toBe("value");
-    const tiles = own?.tiles.kind === "value" ? own.tiles.value : [];
+describe("the fixture release", () => {
+  it("has the seven numbers in the order of S29", () => {
+    expect(view.tiles.kind).toBe("value");
+    const tiles = view.tiles.kind === "value" ? view.tiles.value : [];
     expect(tiles.map((t) => t.name)).toEqual([...healthNames]);
     expect(tiles.map((t) => t.value)).toEqual(
       [0.8462, 1, 0.75, 0.2727, 1, 11, 1].map((value) => ({
@@ -31,14 +29,10 @@ describe("the fixture overlay", () => {
     );
   });
 
-  it("has one set, over all the rules the release holds", () => {
-    expect(view.sets.map((s) => s.role)).toEqual(["own"]);
-  });
-
   it("states the proof pass rate with how many ran and how many did not", () => {
-    const own = view.sets[0]?.tiles;
+    const own = view.tiles;
     const rate =
-      own?.kind === "value"
+      own.kind === "value"
         ? own.value.find((t) => t.name === "proof-pass-rate")
         : undefined;
     expect(rate?.proof).toEqual({
@@ -48,8 +42,8 @@ describe("the fixture overlay", () => {
   });
 
   it("shows no change against the previous release as a dash", () => {
-    const own = view.sets[0]?.tiles;
-    const changes = own?.kind === "value" ? own.value.map((t) => t.change) : [];
+    const own = view.tiles;
+    const changes = own.kind === "value" ? own.value.map((t) => t.change) : [];
     expect(changes).toHaveLength(7);
     for (const c of changes) {
       expect(c).toEqual({ kind: "dash", reason: "absent.contract-gap" });
@@ -70,14 +64,6 @@ describe("the fixture overlay", () => {
   });
 });
 
-describe("a base rulebook", () => {
-  it("has one set and no second set to dash", () => {
-    const identity = page.rows.identity.map((i) => ({ ...i, kind: "base" }));
-    const base = healthView({ ...page, rows: { ...page.rows, identity } });
-    expect(base.sets.map((s) => s.role)).toEqual(["own"]);
-  });
-});
-
 describe("a number the release has no value for", () => {
   const held = (
     name: string,
@@ -93,8 +79,8 @@ describe("a number the release has no value for", () => {
     });
   };
   const tile = (seen: ReturnType<typeof healthView>, name: string): unknown => {
-    const own = seen.sets[0]?.tiles;
-    return own?.kind === "value"
+    const own = seen.tiles;
+    return own.kind === "value"
       ? own.value.find((t) => t.name === name)?.value
       : undefined;
   };
@@ -130,9 +116,9 @@ describe("a number the release has no value for", () => {
 describe("the release's own words", () => {
   it("shows no number the release does not hold", () => {
     const held = new Set(page.documents.health.map((n) => n.value));
-    const shown = view.sets
-      .flatMap((s) => (s.tiles.kind === "value" ? s.tiles.value : []))
-      .flatMap((t) => (t.value.kind === "value" ? [t.value.value] : []));
+    const shown = (view.tiles.kind === "value" ? view.tiles.value : []).flatMap(
+      (t) => (t.value.kind === "value" ? [t.value.value] : []),
+    );
     expect(shown.filter((v) => !held.has(v))).toEqual([]);
   });
 });
@@ -157,9 +143,9 @@ describe("healthViews", () => {
       },
     });
     const held = views.map(({ rulebook, view }) => {
-      const tiles = view.sets[0]?.tiles;
+      const { tiles } = view;
       const tile =
-        tiles?.kind === "value"
+        tiles.kind === "value"
           ? tiles.value.find((t) => t.name === "rules-held")
           : undefined;
       return [rulebook, tile?.value];

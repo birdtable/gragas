@@ -52,6 +52,9 @@ type Pin struct {
 	// Prefer are rulebooks of the pin, the one that goes first before the
 	// others where they want one setting differently.
 	Prefer []string `json:"prefer,omitzero"`
+	// Same pairs an old rule id with a new one, in the pin's order: what names
+	// the old rule counts for the new one. No writer of the whole pin adds one.
+	Same []PinPair `json:"same,omitzero"`
 	// Require are the fields every skip, change and level line of the project
 	// and its packages must hold, in the pin's order; nil asks for none.
 	Require []string `json:"require,omitzero"`
@@ -67,9 +70,18 @@ type Pin struct {
 	// Name is the word the ids of the project's own rules begin with, set
 	// with Own and never without it.
 	Name string `json:"name,omitzero"`
+	// Private is whether the project says it is private: only then are a
+	// private rulebook's texts built into it.
+	Private bool `json:"private,omitzero"`
 	// More are the pin's second and later entries of rulebooks, in the pin's
 	// order; nil for a pin of one. Entries gives all of them.
 	More []PinEntry `json:"more,omitzero"`
+}
+
+// PinPair is one line of the pin's same.
+type PinPair struct {
+	Old string `json:"old"`
+	New string `json:"new"`
 }
 
 // PinEntry is one entry of a pin's rulebooks, its members as Pin's of the same

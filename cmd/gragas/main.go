@@ -51,8 +51,10 @@ import (
 // run-gragas -call-limit, for a test or a CI landing that bounds its own call;
 // empty, as a person's run and every release build leave it, is the product's
 // TimeLimit. callReport is the path of a file the run writes its slowest plugin
-// call to (call_report.go), stamped only by gragas-dev's run-gragas for a CI
-// landing; empty, as every other build leaves it, times no call. No release
+// call to, and has it print a line of each call and each tool's run on stderr
+// (call_report.go, tool_report.go), stamped only by gragas-dev's run-gragas for
+// a CI landing and by a timed run of a new project; empty, as every other build
+// leaves it, times neither. No release
 // names either (TestNoReleaseBuildStampsACallLimit), and gragas-release
 // refuses a binary that holds a report's name. commit, callLimit and
 // callReport share a line, so the one suppression of them is the list's one
@@ -98,7 +100,7 @@ func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config, say word
 	lock := &hostfs.Lock{Dir: cfg.StateDir, Mounts: cfg.Mounts, Clock: clock.Clock{}, Roots: judged}
 	trust := hostfs.NewApprovals(writer, clock.Clock{}, cfg.StateDir, cfg.Mounts, roots)
 	bundles := bundlesOf(tree, cfg, say)
-	calls := callsOf(tree, callLimit, callReport)
+	calls := callsOf(tree, os.Stderr, callLimit, callReport)
 	calls.say = say
 	calls.interpreting = func(cause error) {
 		aside(os.Stderr, "gragas: plugins run slower, on the interpreter, since the compiler did not start:", cause)
@@ -229,6 +231,18 @@ func compileOf(p port.Plugins) func() error {
 	return nil
 }
 
+// aheadOf is the end of what the host p is or wraps in coreapi.LockedPlugins
+// compiles ahead of its calls, which does nothing where p is no such host.
+func aheadOf(p port.Plugins) func() {
+	if locked, ok := p.(coreapi.LockedPlugins); ok {
+		p = locked.Plugins
+	}
+	if host, ok := p.(interface{ StopAhead() }); ok {
+		return host.StopAhead
+	}
+	return func() {}
+}
+
 // Requires answers what the adapter of the manifest's ecosystem answers, and
 // false where none reads such a file.
 func (d dependencies) Requires(path string, data []byte) (model.DependencyManifest, bool, error) {
@@ -249,7 +263,7 @@ func (d dependencies) Requires(path string, data []byte) (model.DependencyManife
 // runtime go. calls.limit is the host's time limit of one call: world passes
 // zero, the product's TimeLimit, unless the binary was stamped with a
 // callLimit for a test; only a test passes another. calls.done, set only by a
-// callReport stamp, is told each call's time by the system clock.
+// callReport stamp, is told of each call, timed by the system clock.
 func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, calls hostCalls) port.Plugins {
 	host, err := hostplugin.New(hostplugin.Config{
 		Bundles:   bundles,
@@ -498,7 +512,7 @@ func run(ctx context.Context, args []string, read readOwned) int {
 		steps = 0
 	}
 	report := func(msg string) { hiddenAside(os.Stderr, w.Owned, cfg.NamesFile, "gragas:", msg) }
-	w.Steps = tools(cfg, steps, report, w.Sandbox, say)
+	w.Steps = stepsOf(tools(cfg, steps, report, w.Sandbox, say), os.Stderr, clock.Clock{}, callReport)
 	kept := hoststore.Once(copiedStore(tree, cfg, w.Lock, report))
 	return runTree(ctx, root.Process{
 		ReadStore:   kept,
@@ -571,12 +585,14 @@ func aside(w io.Writer, a ...any) {
 	}
 }
 
-// runTree is the command tree's run, and then the letting go of the rulebook
-// the store kept: main ends on os.Exit, which runs no deferred call, so this is
+// runTree is the command tree's run, and then the end of a plugin's module that
+// still compiles ahead of a call, and the letting go of the rulebook the store
+// kept: main ends on os.Exit, which runs no deferred call, so this is
 // where the loaded rulebook's folder is removed, however the command ended. A
 // removal that fails is said on stderr, and the command's ending stands.
 func runTree(ctx context.Context, p root.Process) int {
 	code := root.Execute(ctx, p)
+	aheadOf(p.World.Plugins)()
 	for _, s := range []port.Store{p.World.Store, p.ReadStore} {
 		if kept, ok := s.(io.Closer); ok {
 			if err := kept.Close(); err != nil {

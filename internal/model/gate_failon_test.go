@@ -24,7 +24,7 @@ func TestEveryProjectKindFailsOrIsPrinted(t *testing.T) {
 		model.GateRecordedRunRefused: true, model.GateRecordedRunFault: true, model.GateRecordedRunMissing: true,
 		model.GateRecordedAskWeakened: true, model.GateCheckPublisher: true, model.GatePackageNotTaken: true,
 		model.GateLockChanged: true, model.GateNoBuildInstalled: true, model.GatePackageNotThere: true,
-		model.GateReleaseNotHeld: true, model.GateRenderingLeftOut: true, model.GateRequiredField: true,
+		model.GateReleaseNotHeld: true, model.GateRenderingLeftOut: true, model.GateRequiredField: true, model.GateLockedRule: true,
 
 		model.GateCounts: false, model.GateArchived: false, model.GateUntestedVersion: false,
 		model.GateUnreadRecord: false, model.GateRenderingStale: false,

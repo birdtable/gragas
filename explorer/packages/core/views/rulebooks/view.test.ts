@@ -9,8 +9,8 @@ import { ruleMapRows, rulebooksView } from "./model/selectors.ts";
 const { rows, documents } = rowsOf();
 const view = rulebooksView(rows);
 
-describe("the fixture overlay", () => {
-  it("shows the layers, the base and the overlay with their pins and fingerprints", () => {
+describe("the fixture rulebook on a base", () => {
+  it("shows the layers, the base and the rulebook on it with their pins and fingerprints", () => {
     expect(view?.chain.map((b) => [b.role, b.name, b.version])).toEqual([
       ["layer", "fixture-root", "0.3.0"],
       ["base", "fixture-parent", "0.9.0"],

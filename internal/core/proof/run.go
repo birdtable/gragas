@@ -934,11 +934,10 @@ func Unplaced(sc model.Scratch) func(text string) string {
 // A backslash in dir or in a path is read as a slash, on every system: a tool
 // may print either, and no fixture's name holds one.
 //
-// The folder's own prefix is judged first, in whatever spelling dir has:
-// package path calls a folder with a drive letter relative, so asking IsAbs
-// first refused every finding inside such a folder. What is
-// left after the prefix, and any path without it, still goes through Confine,
-// which refuses a climb, a drive letter and a rooted path.
+// The folder's own prefix is cut first, in whatever spelling dir has, so a
+// finding inside a folder on a drive is read inside it. What is left after the
+// prefix, and any path without it, goes through Confine, which refuses a climb,
+// a drive letter and a rooted path on every system.
 func within(say Say, sc model.Scratch, fs []plugin.Finding) ([]found, error) {
 	dir := strings.ReplaceAll(sc.Dir, `\`, "/")
 	unplaced := Unplaced(sc)
@@ -954,23 +953,25 @@ func within(say Say, sc model.Scratch, fs []plugin.Finding) ([]found, error) {
 		if u := unplaced(p); u != p {
 			said = cmp.Or(u, "the scratch folder")
 		}
-		if rel, ok := strings.CutPrefix(p, dir+"/"); ok && dir != "" {
+		rel, under := strings.CutPrefix(p, dir+"/")
+		if under = under && dir != ""; under {
 			p = rel
-		} else if path.IsAbs(p) || onADrive(p) {
-			return nil, fmt.Errorf("%w: a finding names %s, outside the folder", ErrOutput, clip(say, said))
 		}
+		// Without the folder's prefix, a path that starts at a root or names a
+		// drive is said to be outside the folder, the folder itself included.
+		first, _, _ := strings.Cut(p, "/")
+		rooted := !under && (strings.HasPrefix(p, "/") || strings.Contains(first, ":"))
 		p = strings.TrimPrefix(p, "./")
 		if err := Confine(p); err != nil {
+			if rooted {
+				return nil, fmt.Errorf("%w: a finding names %s, outside the folder", ErrOutput, clip(say, said))
+			}
 			return nil, fmt.Errorf("%w: a finding names %s: %w", ErrOutput, clip(say, said), err)
 		}
 		out = append(out, found{key: d.Key, path: p})
 	}
 	return out, nil
 }
-
-// onADrive says p, its backslashes read as slashes, is a path from the root of
-// a drive, which is absolute on Windows and which package path calls relative.
-func onADrive(p string) bool { return len(p) > 2 && p[1] == ':' && p[2] == '/' }
 
 // checkConfigPath refuses a config path the tool would be told to load that is
 // not a clean path inside the folder, or that names no file of the config set:

@@ -155,6 +155,10 @@ func explorerPage(ctx context.Context, p port.Ports, req model.ExplorerRequest, 
 	if got == nil {
 		return pageMade{}, docsNotReady("the pin names no release that holds a bundle, and the explorer is made from one: pin such a release")
 	}
+	// the page holds each release's own files, which hold the texts
+	if textsHeld(l, rep.Book) {
+		return pageMade{}, docsNotReady("the rulebook %s is private and %s does not say private, so no explorer is made of it", privateName(rep.Book), l.PinPath)
+	}
 	if got.entries != nil {
 		return severalPage(ctx, p, l, got, rep.Book, ask)
 	}

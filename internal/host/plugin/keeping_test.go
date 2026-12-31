@@ -2,17 +2,20 @@ package plugin
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// shelf is an Answers of one answer at most.
+// shelf is an Answers of one answer at most. before names the plugins an
+// earlier run kept an answer of.
 type shelf struct {
-	has   []byte
-	asked []string
-	kept  []string
+	before []string
+	has    []byte
+	asked  []string
+	kept   []string
 }
 
 func (s *shelf) Kept(_ plugin.Tool, request []byte, scratch string) ([]byte, bool) {
@@ -23,6 +26,8 @@ func (s *shelf) Kept(_ plugin.Tool, request []byte, scratch string) ([]byte, boo
 func (s *shelf) Keep(_ plugin.Tool, _ []byte, _ string, answer []byte) {
 	s.kept = append(s.kept, string(answer))
 }
+
+func (s *shelf) Answered(m plugin.Tool) bool { return slices.Contains(s.before, m.Name) }
 
 func keptRig(t *testing.T, s *shelf) (*rig, port.Plugin) {
 	t.Helper()

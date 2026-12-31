@@ -68,7 +68,7 @@ func (w *upgradeWrite) judgeChanges(asked *valuesAsked, from, to pinnedRelease) 
 	if len(w.changesWere) == 0 || to.pin.version == w.r.lock.ReleaseVersion() {
 		return nil
 	}
-	w.moved = project.ChangeMoves(w.changesWere, from.book.Rules, to.book.Rules, to.pin.version)
+	w.moved = project.ChangeMoves(w.changesWere, from.book().Rules, to.book().Rules, to.pin.version)
 	after := rekeyedChanges(w.changesWere, w.moved)
 	grouped, err := w.judgeWords(asked, from, to, after)
 	if err != nil {
@@ -79,7 +79,7 @@ func (w *upgradeWrite) judgeChanges(asked *valuesAsked, from, to pinnedRelease) 
 		if grouped[i] {
 			continue
 		}
-		v, moved, err := movedValue(line, after[i], from.book, to.book, w.r.lock.Asked)
+		v, moved, err := movedValue(line, after[i], from.book(), to.book(), w.r.lock.Asked)
 		if err != nil {
 			return err
 		}
@@ -132,7 +132,7 @@ func (w *upgradeWrite) judgeSwitched(moved []project.ChangeMove, from, to pinned
 		if grouped[i] {
 			continue
 		}
-		v, gave, err := movedValue(line, after[i], from.book, to.book, w.r.lock.Asked)
+		v, gave, err := movedValue(line, after[i], from.book(), to.book(), w.r.lock.Asked)
 		if err != nil {
 			return err
 		}
@@ -181,15 +181,15 @@ func (w *upgradeWrite) followWords(after []model.PinChange) []int {
 // are the lines with the ids their rules have under to, and gives the places of
 // the lines those are about.
 func (w *upgradeWrite) judgeWords(asked *valuesAsked, from, to pinnedRelease, after []model.PinChange) (map[int]bool, error) {
-	before, err := exampleDigests(w.r.p, w.r.say, releaseExamples(from), from.book.Rules, w.changesWere)
+	before, err := exampleDigests(w.r.p, w.r.say, releaseExamples(from), from.book().Rules, w.changesWere)
 	if err != nil {
 		return nil, err
 	}
-	is, err := exampleDigests(w.r.p, w.r.say, releaseExamples(to), to.book.Rules, after)
+	is, err := exampleDigests(w.r.p, w.r.say, releaseExamples(to), to.book().Rules, after)
 	if err != nil {
 		return nil, err
 	}
-	questions, grouped := project.WordsMove{Was: w.changesWere, Now: after, Old: from.book.Rules, New: to.book.Rules,
+	questions, grouped := project.WordsMove{Was: w.changesWere, Now: after, Old: from.book().Rules, New: to.book().Rules,
 		OldExamples: before, NewExamples: is, Asked: w.r.lock.Asked}.Questions()
 	for _, q := range questions {
 		at := q.Lines[0].At

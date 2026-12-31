@@ -31,15 +31,14 @@ const examples = "../../internal/testdata/format-v3"
 // kinds are the file kinds of section 7.1 and the schema of each.
 func kinds() map[string]string {
 	return map[string]string{
-		"identity":   "v3/identity.schema.json",
-		"structure":  "v3/structure.schema.json",
-		"terms":      "v3/terms.schema.json",
-		"rule":       "v3/rule.schema.json",
-		"sources":    "v3/sources.schema.json",
-		"decisions":  "v3/decisions.schema.json",
-		"exclusions": "v3/exclusions.schema.json",
-		"rulemap":    "v3/rulemap.schema.json",
-		"history":    "v3/history.schema.json",
+		"identity":  "v3/identity.schema.json",
+		"structure": "v3/structure.schema.json",
+		"terms":     "v3/terms.schema.json",
+		"rule":      "v3/rule.schema.json",
+		"sources":   "v3/sources.schema.json",
+		"decisions": "v3/decisions.schema.json",
+		"rulemap":   "v3/rulemap.schema.json",
+		"history":   "v3/history.schema.json",
 	}
 }
 

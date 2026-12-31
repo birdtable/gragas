@@ -108,6 +108,9 @@ type Plan struct {
 	Change    Changer
 	// Next is the command line with --apply, the line a declined run ends on.
 	Next string
+	// Upgrade is how upgrade is typed where the folder needs the subject said,
+	// else "": a shown plan's next line.
+	Upgrade string
 	// Rulebook is the rulebook of the pin a shown plan was asked of by name,
 	// "" for none; Look writes it in the line that applies a move.
 	Rulebook string

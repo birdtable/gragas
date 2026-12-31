@@ -199,7 +199,7 @@ func TestAKeptValueIsOfTheSettingTheLineGives(t *testing.T) {
 			waits: []model.LockWait{{Rule: "base.errors.9", Tool: "standin", Target: model.TargetSource, Key: "a",
 				Held: &model.LockSetting{Value: int64(5)}}}},
 	} {
-		w := weakerLines{own: ownSettings{keep: &keeping{today: "2026-12-31"}}, got: pinnedRelease{book: model.Book{Rules: []model.Rule{rule}}}}
+		w := weakerLines{own: ownSettings{keep: &keeping{today: "2026-12-31"}}, got: pinnedRelease{whole: model.Whole(model.Book{Rules: []model.Rule{rule}})}}
 		w.l.Pin.Changes, w.l.Records.Lock = row.changes, &model.LockRecord{Waits: row.waits}
 		kept := w.valueOf(project.WeakLine{Rules: []model.RuleID{rule.ID}, Folders: []string{""}}, "standin",
 			plugin.CompareLine{Ours: canon.Int(row.ours), Theirs: canon.Int(9)})

@@ -15,7 +15,7 @@ import (
 // before that a hash that holds nothing is refused.
 func (r upgradeRead) switchedTo(ctx context.Context, hash string) (upgradeGot, error) {
 	to := pinned{role: "target", rulebook: r.l.Pin.Rulebook, version: r.l.Pin.Version, source: r.l.Pin.Source,
-		hash: hash, field: "the switch's content hash", engine: &r.ask.Engine, say: r.say}
+		hash: hash, field: "the switch's content hash", engine: &r.ask.Engine, say: r.say, marked: r.l.Pin.Private}
 	if refused := to.formRefused(""); refused != nil {
 		return upgradeGot{}, heldOr(refused, to)
 	}
@@ -34,7 +34,7 @@ func (r upgradeRead) switchedTo(ctx context.Context, hash string) (upgradeGot, e
 	if err != nil {
 		return upgradeGot{}, err
 	}
-	if err := heldAs(got.book.Identity.Name, to); err != nil {
+	if err := heldAs(got.book().Identity.Name, to); err != nil {
 		return upgradeGot{}, err
 	}
 	// one of several rulebooks judges the project with the others, once joined
@@ -52,12 +52,12 @@ func (r upgradeRead) switchedTo(ctx context.Context, hash string) (upgradeGot, e
 func (r upgradeRead) judgedBy(to pinnedRelease) error {
 	l, what := r.l, "release "+to.pin.version+" of "+to.pin.rulebook
 	l.Tried = what
-	err := bookReady(BookReport{Book: to.book, say: r.say}, l)
+	err := bookReady(BookReport{Book: to.book(), say: r.say}, l)
 	if err == nil {
 		return nil
 	}
 	way := r.maintainer("to mend release " + to.pin.version)
-	if len(partsLacking(to.book, l.Pin.Parts()))+len(kindsLacking(to.book, l.Pin.Kinds()))+len(tagsLacking(to.book, l.Pin.Tags)) > 0 {
+	if len(partsLacking(to.book(), l.Pin.Parts()))+len(kindsLacking(to.book(), l.Pin.Kinds()))+len(tagsLacking(to.book(), l.Pin.Tags)) > 0 {
 		way = "name in " + l.PinPath + " only parts, kinds and tags both rulebooks have, " + r.again()
 	}
 	return notReadyUpgrade(advise(way), "%s cannot judge the project: %v", what, err)

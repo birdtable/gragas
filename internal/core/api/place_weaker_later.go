@@ -56,7 +56,7 @@ func (w weakerLines) recordThere() (project.WeakerRecord, bool) {
 			return record, false
 		}
 	}
-	return record, true
+	return record.Renamed(project.CurrentIDs(w.got.book().Rules)), true
 }
 
 // unmadeSection says of each tool the record does not name why its lines are

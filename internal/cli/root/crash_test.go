@@ -171,7 +171,11 @@ func (crashingTree) Open(string) (model.Root, error) { panic(boom) }
 // settings read's. The plugin host's three answer a panic of wazero's as an
 // error: its compiler panics where the system refuses it memory, so started
 // covers the making of a runtime and recovered the compile of a module;
-// instantiated covers the instantiation of one.
+// instantiated covers the instantiation of one. Its compileAhead, which works
+// beside the calls, drops a panic of gragas's own passes over a module and
+// leaves the plugin as it was: the call that needs the module meets that panic
+// on the command's goroutine, where Execute says it, and with no recover there
+// it would end the program past the command's defers, its lock's among them.
 func TestNoCommandRecoversBesideTheRoot(t *testing.T) {
 	t.Parallel()
 	top := filepath.Join("..", "..", "..")
@@ -207,6 +211,7 @@ func TestNoCommandRecoversBesideTheRoot(t *testing.T) {
 		"cmd/gragas/main.go under",
 		"internal/cli/root/root.go caught",
 		"internal/core/api/side_by_side.go sideBySide",
+		"internal/host/plugin/ahead.go compileAhead",
 		"internal/host/plugin/call.go instantiated",
 		"internal/host/plugin/pick.go recovered",
 		"internal/host/plugin/pick.go started",

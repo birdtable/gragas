@@ -138,7 +138,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	seen := &weakerSeen{}
 	untold := o.seeFromTop(seen)
 	weaker := weakerLines{seen: seen, own: o, got: built, from: files, in: in.units, l: held.WithPackages(nested.Pins)}
-	seen.comments = o.commentsFor(ctx, got.book, in.units, f.pin())
+	seen.comments = o.commentsFor(ctx, got.book(), in.units, f.pin())
 	weaker.drafts = o.draftsFor(ctx, f.pin())
 	pl.Sections = slices.Concat(pl.Sections, weaker.section(ctx), weaker.unrecorded(), cannotChange(files, o.say), weaker.saidSection(nestedTitle, initNested(nested)))
 	targets, pl = withOwnWrites(o, targets, pl)
@@ -235,11 +235,12 @@ func (o ownSettings) initBooked(ctx context.Context, f ProjectInit, got pinnedRe
 	units func(model.Pin) ([]unit, project.Nested, error),
 ) (projectBooked, pinnedRelease, project.Nested, error) {
 	built := got
-	var err error
-	if built.book, err = o.join(ctx, f.pin(), book); err != nil {
+	own, err := o.join(ctx, f.pin(), book)
+	built.built = &own
+	if err != nil {
 		return projectBooked{}, built, project.Nested{}, err
 	}
-	in := projectBooked{release: got.held, book: built.book, pinned: f.pin().Places, held: lock.Tools,
+	in := projectBooked{release: got.held, book: built.book(), pinned: f.pin().Places, held: lock.Tools,
 		day: o.day, waits: lock.Waits,
 		checkers: checkerSite{rulebook: f.Rulebook, version: f.Version, listed: got.code,
 			publishers: slices.Concat(f.pin().Publishers, f.Publishers), place: f.taken.over(lock.First().Package)}}
@@ -255,7 +256,7 @@ func (o ownSettings) initBooked(ctx context.Context, f ProjectInit, got pinnedRe
 		in.checkers = checkerSiteOf(l, got, f.Publishers)
 	}
 	var nested project.Nested
-	if in.changes, in.units, nested, err = pinRead(f.pin(), built.book, o.day, units); err != nil {
+	if in.changes, in.units, nested, err = pinRead(f.pin(), built.book(), o.day, units); err != nil {
 		return in, built, nested, projectNotReady(err)
 	}
 	return in, built, nested, nil

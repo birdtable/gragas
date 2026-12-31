@@ -26,8 +26,11 @@ func pinKeys() []string { return []string{"format", "rulebooks", "tags"} }
 
 // topMay are the members a pin may hold beside pinKeys.
 func topMay() []string {
-	return []string{"skip", levelMember, changeMember, preferMember, requireMember, renderingsKey, ownKey, nameKey}
+	return []string{"skip", levelMember, changeMember, sameMember, preferMember, requireMember, renderingsKey, ownKey, nameKey, privateKey}
 }
+
+// privateKey is the pin's member that says the project is private.
+const privateKey = "private"
 
 // entryKeys are the members every rulebook's entry holds.
 func entryKeys() []string { return []string{"name", "source"} }
@@ -259,6 +262,9 @@ func (r pinReader) parse(data []byte) (model.Pin, pinReader, error) {
 		return model.Pin{}, r, err
 	}
 	if pin.Prefer, err = r.prefer(top, listed); err != nil {
+		return model.Pin{}, r, err
+	}
+	if pin.Same, err = r.same(top); err != nil {
 		return model.Pin{}, r, err
 	}
 	if pin.Require, err = r.require(top); err != nil {
@@ -547,7 +553,25 @@ func (r pinReader) values() (model.Pin, error) {
 	if err != nil {
 		return model.Pin{}, err
 	}
-	return model.Pin{Own: own, Name: name, Rulebook: e.Rulebook, Source: e.Source, Tags: tags, Format: PinFormat, Version: e.Version, Places: e.Places, Publishers: e.Publishers, NotOurRenderings: left}, nil
+	private, err := r.on(privateKey).private()
+	if err != nil {
+		return model.Pin{}, err
+	}
+	return model.Pin{Own: own, Name: name, Rulebook: e.Rulebook, Source: e.Source, Tags: tags, Format: PinFormat, Version: e.Version, Places: e.Places, Publishers: e.Publishers, NotOurRenderings: left, Private: private}, nil
+}
+
+// private is whether the pin marks the project private: true or false, and
+// false where the pin says nothing.
+func (r pinReader) private() (bool, error) {
+	raw, ok := r.doc[privateKey]
+	if !ok {
+		return false, nil
+	}
+	v, ok := raw.(bool)
+	if !ok {
+		return false, r.refuse(r.at, "private must be true or false, and it is %s", kindOf(raw))
+	}
+	return v, nil
 }
 
 // tags is the pin's list of declared tags: each dimension:name, neither half

@@ -1,0 +1,3 @@
+kind: Added
+body: A rule that gets a new id keeps its old ones, listed under `aliases` in its line, so a project's lines that name an old id still hold after `gragas upgrade`.
+time: 2026-12-31T08:00:00Z

@@ -255,7 +255,7 @@ func TestCompareReadsTheGlobsTheBuiltFileHolds(t *testing.T) {
 		Bindings: []model.Binding{{Tool: "standin", Target: model.TargetType(plugin.TargetSource), Key: "k", Severity: model.SeverityError, Rung: 1}}}}}
 	w := porttest.NewWorld(t)
 	for from, want := range map[string]string{countsRepository: "svc/src/**", countsProject: "src/**"} {
-		c := placedCheck{tree: noRepository{}, read: &pinnedRelease{book: book}, l: project.Loaded{Folder: "svc"}, from: toPlace{targets: map[string][]plugin.Target{"standin": {plugin.TargetSource}}},
+		c := placedCheck{tree: noRepository{}, read: &pinnedRelease{whole: model.Whole(book)}, l: project.Loaded{Folder: "svc"}, from: toPlace{targets: map[string][]plugin.Target{"standin": {plugin.TargetSource}}},
 			units: []unit{{dir: "svc", root: "svc", scope: project.Scope{Parts: []string{"server"}}}}}
 		c.ask.Plugins.Plugins, c.ask.Plugins.Root = noPlugins{}, w.Seed("/proj-"+from, nil)
 		c.ask.Readers.Folders = map[string]string{"standin": from}

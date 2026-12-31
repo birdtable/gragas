@@ -5,6 +5,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -33,6 +34,8 @@ type commentSeen struct {
 	// there is each comment in the work tree, once for each rule it silences,
 	// with no rule where it names no entry, and open those no skip covers
 	there, open []project.WeakerLine
+	// found is each comment of the project's that was read
+	found []audit.Counted
 }
 
 // commentsRead is what commentsSeen reads the comments with.
@@ -122,10 +125,13 @@ func unholdable(line, root string) string {
 func (c *commentSeen) take(s suppressions, forms map[string]ignoreForm, takes []take, own, root string) {
 	for _, t := range takes {
 		for _, found := range t.Counted {
-			if !isIgnore(found) || forms[found.Kind].file || strings.HasPrefix(found.File, own) || !project.Nameable(s.within(found.File)) {
+			if !isIgnore(found) || forms[found.Kind].file || strings.HasPrefix(found.File, own) {
 				continue
 			}
-			c.add(s, found, root)
+			c.found = append(c.found, found)
+			if project.Nameable(s.within(found.File)) {
+				c.add(s, found, root)
+			}
 		}
 	}
 }
@@ -176,6 +182,10 @@ func commented(rows []Reader, tool string) bool {
 	return false
 }
 
+// noneTracked is why nothing was read where git never tracked a file: no merge
+// base then holds a comment, where any other reason leaves that open.
+const noneTracked = "no file is tracked by git yet"
+
 // commentFiles are the project's tracked files that are no links, and the work
 // tree to read them through, or why they cannot be listed.
 func commentFiles(ctx context.Context, in commentsRead) ([]audit.Tracked, readFS, string) {
@@ -198,7 +208,7 @@ func commentFiles(ctx context.Context, in commentsRead) ([]audit.Tracked, readFS
 		}
 	}
 	if len(out) == 0 {
-		return none("no file is tracked by git yet")
+		return none(noFileWhy(ctx, history, in.root, len(listed)))
 	}
 	src, err := in.tree.FS(in.root)
 	if err != nil {
@@ -207,84 +217,21 @@ func commentFiles(ctx context.Context, in commentsRead) ([]audit.Tracked, readFS
 	return out, readFS{src}, ""
 }
 
-// added are the tools whose comments this plan writes: those counted that
-// record does not mark.
-func (s commentSeen) added(record project.WeakerRecord) []string {
-	if s.why != "" || s.unheld != "" {
-		return nil
+// noFileWhy is why no comment was read where the index, of entries entries,
+// lists no file: noneTracked only where it lists nothing at all and no commit
+// holds a file.
+func noFileWhy(ctx context.Context, history port.History, root model.Root, entries int) string {
+	if entries > 0 {
+		return "git tracks links or submodules here and no file"
 	}
-	return slices.DeleteFunc(slices.Clone(s.tools), func(tool string) bool { return slices.Contains(record.CommentTools, tool) })
-}
-
-// kept are the recorded comments that stay: a counted tool's goes with its
-// comment, and none comes in.
-func (s commentSeen) kept(recorded []project.WeakerLine) []project.WeakerLine {
-	left := map[project.WeakerLine]int{}
-	for _, l := range s.there {
-		left[l]++
-	}
-	var out []project.WeakerLine
-	for _, l := range recorded {
-		if s.why == "" && slices.Contains(s.tools, l.Tool) {
-			at := l
-			if left[at] == 0 {
-				at.Rule = ""
-			}
-			if left[at] == 0 {
-				continue
-			}
-			left[at]--
-		}
-		out = append(out, l)
-	}
-	return out
-}
-
-// write puts into next the comments of record that stay and those of the tools
-// written now, and answers the plan's words for what changes.
-func (s commentSeen) write(record project.WeakerRecord, next *project.WeakerRecord) []string {
-	added := s.added(record)
-	next.CommentTools = slices.Concat(record.CommentTools, added)
-	next.Comments = s.kept(record.Comments)
-	gone := len(record.Comments) - len(next.Comments)
-	news := 0
-	for _, l := range s.open {
-		if slices.Contains(added, l.Tool) {
-			next.Comments, news = append(next.Comments, l), news+1
-		}
-	}
-	var said []string
+	committed, err := history.Files(ctx, root, "HEAD")
 	switch {
-	case len(added) == 0:
-	case news > 0:
-		said = append(said, fmt.Sprintf("records your comments that switch a rule off (%d) for %s: each fails nothing until it changes", news, strings.Join(added, ", ")))
-	default:
-		said = append(said, "records no comment that switches a rule off for "+strings.Join(added, ", ")+": one fails from now on")
+	case errors.Is(err, port.ErrNoRev):
+		return noneTracked
+	case err != nil:
+		return "the files of the last commit could not be read"
+	case len(committed) > 0:
+		return "git tracks none of the last commit's files until git add lists them"
 	}
-	if gone > 0 {
-		said = append(said, fmt.Sprintf("drops recorded comments that are gone from your files (%d)", gone))
-	}
-	return said
-}
-
-const commentsUncounted = "Your comments that switch a rule off, not recorded"
-
-// unrecorded says why a tool gets no mark, nothing where the comments were
-// counted.
-func (w weakerLines) unrecorded() []model.Section {
-	if w.seen == nil {
-		return nil
-	}
-	c := w.seen.comments
-	why := c.why
-	if why == "" {
-		why = c.unheld
-	}
-	tools := slices.DeleteFunc(slices.Clone(c.tools), func(tool string) bool { return slices.Contains(c.marked, tool) })
-	if why == "" || len(tools) == 0 {
-		return nil
-	}
-	return w.saidSection(commentsUncounted, []project.Said{func(say func(string) string) string {
-		return strings.Join(tools, ", ") + ": " + say(why) + ", so they are judged by the merge base alone"
-	}})
+	return noneTracked
 }

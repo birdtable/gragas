@@ -61,6 +61,7 @@ func TestARulebooksLinesOnItsBase(t *testing.T) {
 	for name, c := range map[string]struct{ lines, says string }{
 		"no base":          {`"skip":[{"rule":"go.names.1","reason":"r"}]`, "names no base"},
 		"a folder":         {on + `"skip":[{"rule":"go.names.1","reason":"r","in":["a"]}]`, "take in out"},
+		"an answer over":   {on + `"change":[{"rule":"go.names.1","value":1,"reason":"r","over":[{"book":"a","value":1},{"book":"b","value":2}]}]`, "take over out"},
 		"a folder of take": {`"base":{"name":"acme","take":[{"rule":"go.names.1","in":["a"]}]}`, "take in out"},
 		"a last day":       {on + `"level":[{"for":"all","is":"warn","reason":"r","until":"2030-01-01"}]`, "take until out"},
 		"a new rule":       {on + `"level":[{"for":"new","is":"warn","reason":"r"}]`, "is for all, subject"},

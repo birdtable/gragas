@@ -83,12 +83,10 @@ func TestTheHealthSchemaListsTheModelsNamesAndReasons(t *testing.T) {
 		t.Errorf("the schema names %q, the model %q", got, model.HealthNames())
 	}
 	var want []string
-	for _, reasons := range []func(string) []string{model.HealthReasons, model.ResolvedHealthReasons} {
-		for _, n := range model.HealthNames() {
-			for _, why := range reasons(n) {
-				if !slices.Contains(want, why) {
-					want = append(want, why)
-				}
+	for _, n := range model.HealthNames() {
+		for _, why := range model.HealthReasons(n) {
+			if !slices.Contains(want, why) {
+				want = append(want, why)
 			}
 		}
 	}

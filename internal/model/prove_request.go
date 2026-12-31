@@ -4,8 +4,8 @@ package model
 // level, whether fresh cells run again, and whether it only shows the last
 // grid.
 type ProveRequest struct {
-	// Only are the words of the filter: each a rule's id or a part's slug, or
-	// an alias of either. Empty is every rule.
+	// Only are the words of the filter: each a rule's id, an old one too, or
+	// a part's slug. Empty is every rule.
 	Only []string
 	// Level is the run level, isolated or sandboxed.
 	Level Level

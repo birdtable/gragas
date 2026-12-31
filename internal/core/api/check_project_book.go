@@ -4,6 +4,7 @@ package coreapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -34,11 +35,17 @@ func pinnedBook(ctx context.Context, p port.Ports, l project.Loaded, namesFile s
 		}
 	}
 	rep, err := LoadBookNamed(ctx, read, l.Rulebook, namesFile)
+	// a folder rulebook that may be private is quoted to no pin that is not
+	// marked: a refused book holds no identity, so its rulebook.json is asked
+	unquoted := l.Pin.Version == "" && !l.Pin.Private && !folderSaysPublic(p, l.Rulebook)
 	if r := refused(); r != nil {
 		return BookReport{}, r
 	}
 	if errors.Is(err, ErrNoBook) && l.Pin.Version != "" {
 		return BookReport{}, noTable(l, err)
+	}
+	if err != nil && unquoted && !errors.Is(err, ErrNoBook) && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {
+		return BookReport{}, fmt.Errorf("%w: %s could not be read, and why is %s; run gragas check in it", ErrNotReady, l.BookName(), model.HeldText)
 	}
 	if err != nil {
 		// a load says its file below the rulebook, and not which rulebook
@@ -47,9 +54,14 @@ func pinnedBook(ctx context.Context, p port.Ports, l project.Loaded, namesFile s
 		}
 		return BookReport{}, err
 	}
+	rep.Book.Identity.Private = rep.Book.Identity.Private || rep.Refused && unquoted
 	if err := bookReady(rep, l); err != nil {
 		return BookReport{}, err
 	}
+	// a folder never meets readPinned, so its texts are held back here, once
+	// it was judged whole
+	shown := model.Whole(rep.Book).Shown(l.Pin.Private)
+	rep.Book, rep.unchecked, rep.texts = shown.Book, shown.Unchecked, shown.Texts
 	return rep, nil
 }
 
@@ -69,7 +81,12 @@ func noTable(l project.Loaded, err error) error {
 // (globsUnread).
 func bookReady(rep BookReport, l project.Loaded) error {
 	if len(rep.Findings) > 0 {
-		return fmt.Errorf("%w: %s has %d finding(s), the first: %s: %s; run gragas check in it", ErrNotReady, l.BookName(), len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
+		// a finding's message may quote the rule it is about
+		msg := rep.Findings[0].Msg
+		if rep.Book.Identity.Private && !l.Pin.Private {
+			msg = model.HeldText
+		}
+		return fmt.Errorf("%w: %s has %d finding(s), the first: %s: %s; run gragas check in it", ErrNotReady, l.BookName(), len(rep.Findings), rep.Findings[0].Entity, msg)
 	}
 	if len(rep.Book.Rules) == 0 {
 		return fmt.Errorf("%w: %s holds no rule", ErrNotReady, l.BookName())
@@ -84,6 +101,10 @@ func bookReady(rep BookReport, l project.Loaded) error {
 		return err
 	}
 	if rule, why := globsUnread(rep.Book, project.DeclaredScope(rep.Book, l.Pin.Tags).Parts); why != nil {
+		// why quotes the pattern, a text of the rule
+		if rep.Book.Identity.Private && !l.Pin.Private {
+			why = errors.New(model.HeldText)
+		}
 		return fmt.Errorf("%w: rule %s gives a path gragas cannot read: %w; fix it in %s", ErrNotReady, rule, why, holderOf(l, rule))
 	}
 	return nil
@@ -133,4 +154,19 @@ func partsLacking(b model.Book, parts []string) []string {
 		}
 	}
 	return out
+}
+
+// folderSaysPublic is whether the rulebook.json of the folder at root can be
+// read and does not say private.
+func folderSaysPublic(p port.Ports, root model.Root) bool {
+	data, err := p.Tree.ReadWithin(root, release.RulebookTable, contract.MaxDocument, port.AnyName)
+	return err == nil && tableSaysPublic(data)
+}
+
+// tableSaysPublic is whether table, a rulebook.json, reads and does not say private.
+func tableSaysPublic(table []byte) bool {
+	var identity struct {
+		Private bool `json:"private"`
+	}
+	return json.Unmarshal(table, &identity) == nil && !identity.Private
 }

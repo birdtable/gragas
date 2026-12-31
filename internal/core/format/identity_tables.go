@@ -13,15 +13,21 @@ import (
 // The queries that answer who the rulebook is, each in the order its rows are
 // read.
 const (
-	rulebookQuery       = `SELECT kind, name, version, language, min_engine, docs_url, explorer_url, docs_profile, contribution, checker_proof, licence_rules, licence_checker_code, licence_presets, statement_words, reasoning_words, trial_releases, review_days, agents_max_file_bytes, checker_second_reviewer, decision_required, presets_in_tree FROM rulebook`
+	rulebookQuery       = `SELECT kind, name, version, language, min_engine, docs_url, explorer_url, docs_profile, contribution, checker_proof, licence_rules, licence_checker_code, licence_presets, statement_words, reasoning_words, trial_releases, review_days, agents_max_file_bytes, checker_second_reviewer, decision_required, presets_in_tree, private FROM rulebook`
 	ownersQuery         = `SELECT owner_id, checker_publishers FROM rulebook_owners ORDER BY owner_id`
 	baseQuery           = `SELECT other_rulebook, version, source, fingerprint FROM rulebook_base ORDER BY other_rulebook`
 	basesQuery          = `SELECT other_rulebook, version, fingerprint FROM rulebook_bases ORDER BY other_rulebook`
+	baseLocksQuery      = `SELECT other_rulebook, unnest(lock) AS entry FROM rulebook_bases ORDER BY other_rulebook, entry`
+	baseRequireQuery    = `SELECT other_rulebook, unnest(require) AS field FROM rulebook_bases ORDER BY other_rulebook, field`
+	baseRulesQuery      = `SELECT other_rulebook, unnest(require_rules) AS rule_id FROM rulebook_bases ORDER BY other_rulebook, rule_id`
+	baseAllowsQuery     = `SELECT other_rulebook, rule_id, project, reason, until_day, owner, approved_by, review_by FROM rulebook_base_allows ORDER BY other_rulebook, rule_id, project`
 	publishersQuery     = `SELECT unnest(publishers) AS publisher FROM rulebook_base ORDER BY publisher`
 	testedToolsQuery    = `SELECT tool_id, version FROM tested_tools ORDER BY tool_id`
 	testedPluginsQuery  = `SELECT name, version FROM tested_plugins ORDER BY name`
 	testedAdaptersQuery = `SELECT name, version FROM tested_adapters ORDER BY name`
 	requireQuery        = `SELECT generate_subscripts(require, 1) AS n, unnest(require) AS field FROM rulebook ORDER BY n`
+	lockQuery           = `SELECT generate_subscripts(lock, 1) AS n, unnest(lock) AS entry FROM rulebook ORDER BY n`
+	allowQuery          = `SELECT rule_id, project, reason, until_day, owner, approved_by, review_by FROM rulebook_allows ORDER BY rule_id, project`
 	handPresetToolQuery = `SELECT tool_id FROM tools WHERE hand_written_presets ORDER BY tool_id`
 	toolPartsQuery      = `SELECT tool_id, unnest(parts) AS part FROM tools ORDER BY tool_id, part`
 	// A path matcher alone makes a tag a file tag, which no pin declares, so it
@@ -35,7 +41,7 @@ const (
 func rulebookColumns() (text, numbers, flags []string) {
 	return []string{"kind", "name", "version", "language", "min_engine", "docs_url", "explorer_url", "docs_profile", "contribution", "checker_proof", "licence_rules", "licence_checker_code", "licence_presets"},
 		[]string{"statement_words", "reasoning_words", "trial_releases", "review_days", "agents_max_file_bytes"},
-		[]string{"checker_second_reviewer", "decision_required", "presets_in_tree"}
+		[]string{"checker_second_reviewer", "decision_required", "presets_in_tree", "private"}
 }
 
 // saidFlag is the flag of that name, nil where its cell was left out.
@@ -62,7 +68,7 @@ func readIdentity(ctx context.Context, rb port.Rulebook) (model.RulebookIdentity
 	if err != nil {
 		return model.RulebookIdentity{}, err
 	}
-	for _, step := range []func(context.Context, port.Rulebook, *model.RulebookIdentity) error{readOwners, readBase, readTested, readRequire} {
+	for _, step := range []func(context.Context, port.Rulebook, *model.RulebookIdentity) error{readOwners, readBase, readTested, readRequire, readLock} {
 		if err := step(ctx, rb, &id); err != nil {
 			return model.RulebookIdentity{}, err
 		}
@@ -108,6 +114,7 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 		},
 		Tested:        &model.Tested{MinEngine: text["min_engine"]},
 		PresetsInTree: saidFlag(flag, "presets_in_tree"),
+		Private:       flag["private"],
 	}
 	if n := number["agents_max_file_bytes"]; n != 0 {
 		id.Settings = &model.AuthoredSettings{AgentsMaxFileBytes: n}
@@ -139,8 +146,9 @@ func rulebookValues(row []any) (text map[string]string, number map[string]int, f
 			ok = ok || c == nil && name == "agents_max_file_bytes"
 			number[name] = int(v)
 		default:
-			// left out, the key stays left out
-			if c == nil && name == "presets_in_tree" {
+			// left out, the key stays left out, and a rulebook that does not
+			// say it is private is public
+			if c == nil && (name == "presets_in_tree" || name == "private") {
 				continue
 			}
 			flag[name], ok = c.(bool)
@@ -225,6 +233,44 @@ func readBase(ctx context.Context, rb port.Rulebook, id *model.RulebookIdentity)
 		}
 		id.Bases = append(id.Bases, model.Base{Name: r[0], Version: r[1], Fingerprint: model.Digest(r[2])})
 	}
+	return readBaseLocks(ctx, rb, id)
+}
+
+// readBaseLocks reads what each layer below the rulebook locks, allows and
+// requires.
+func readBaseLocks(ctx context.Context, rb port.Rulebook, id *model.RulebookIdentity) error {
+	of := func(name string) *model.Base {
+		for i := range id.Bases {
+			if id.Bases[i].Name == name {
+				return &id.Bases[i]
+			}
+		}
+		return &model.Base{}
+	}
+	for _, list := range []struct {
+		query, column string
+		into          func(*model.Base, string)
+	}{
+		{baseLocksQuery, "entry", func(b *model.Base, v string) { b.Lock = append(b.Lock, v) }},
+		{baseRequireQuery, "field", func(b *model.Base, v string) { b.Require = append(b.Require, v) }},
+		{baseRulesQuery, "rule_id", func(b *model.Base, v string) { b.RequireRules = append(b.RequireRules, v) }},
+	} {
+		rows, err := ask(ctx, rb, "rulebook_bases", list.query, "other_rulebook", list.column)
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			list.into(of(r[0]), r[1])
+		}
+	}
+	rows, err := ask(ctx, rb, "rulebook_base_allows", baseAllowsQuery, "other_rulebook", "rule_id", "project", "reason", "until_day", "owner", "approved_by", "review_by")
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		b := of(r[0])
+		b.Allow = append(b.Allow, model.Allow{Rule: r[1], Project: r[2], Reason: r[3], Until: r[4], Owner: r[5], ApprovedBy: r[6], ReviewBy: r[7]})
+	}
 	return nil
 }
 
@@ -292,4 +338,30 @@ func readTested(ctx context.Context, rb port.Rulebook, id *model.RulebookIdentit
 // ReadSigns are the files and dependencies rb says show a tag.
 func ReadSigns(ctx context.Context, rb port.Rulebook) ([]model.Sign, error) {
 	return readSigns(ctx, rb)
+}
+
+// readLock reads the rulebook's locked rules and the lines that open one.
+func readLock(ctx context.Context, rb port.Rulebook, id *model.RulebookIdentity) error {
+	got, err := rb.Select(ctx, lockQuery)
+	if err != nil {
+		return fmt.Errorf("reading rulebook's lock: %w", err)
+	}
+	if want := []string{"n", "entry"}; !slices.Equal(got.Columns, want) {
+		return fmt.Errorf("%w: rulebook's lock answered the columns %v, want %v", ErrBadTables, got.Columns, want)
+	}
+	for i, r := range got.Rows {
+		entry, ok := r[1].(string)
+		if !ok {
+			return fmt.Errorf("%w: rulebook's lock row %d is %T, want text", ErrBadTables, i+1, r[1])
+		}
+		id.Lock = append(id.Lock, entry)
+	}
+	rows, err := ask(ctx, rb, "rulebook_allows", allowQuery, "rule_id", "project", "reason", "until_day", "owner", "approved_by", "review_by")
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		id.Allow = append(id.Allow, model.Allow{Rule: r[0], Project: r[1], Reason: r[2], Until: r[3], Owner: r[4], ApprovedBy: r[5], ReviewBy: r[6]})
+	}
+	return nil
 }

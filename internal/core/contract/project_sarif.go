@@ -67,6 +67,8 @@ func projectText(k model.GateKind) string {
 // and recordedText for the rest.
 func lockText(k model.GateKind) string {
 	switch k {
+	case model.GateLockedRule:
+		return "A way round a rule that a rulebook locks"
 	case model.GateRequiredField:
 		return "A line of the project lacks a field that is asked for, or its review_by has passed"
 	case model.GateHooksNotRun:
@@ -74,7 +76,7 @@ func lockText(k model.GateKind) string {
 	case model.GateRenderingLeftOut:
 		return "A folder the pin leaves out of the check of exports since the merge base gives no reason"
 	case model.GateUpgradeOwed:
-		return "The lock holds another release than the pin: an upgrade's yes is owed"
+		return "The lock holds another release than the pin, or a rulebook the pin no longer names"
 	case model.GateReleaseNotHeld:
 		return "A tool's CI line runs a file of the installed release, and that copy could not be held to the lock"
 	case model.GateLockChanged:

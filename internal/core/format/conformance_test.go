@@ -251,11 +251,12 @@ func coveredBooks(t *testing.T) []model.Book {
 			Governance: model.Governance{Contribution: model.ContributionOpen, TrialReleases: 2, ReviewDays: 180},
 			Base:       &model.Base{Name: "below", Version: "1.0.0", Source: "below", Fingerprint: "sha256:aa"},
 			Bases:      []model.Base{{Name: "lowest", Version: "1.0.0", Fingerprint: "sha256:bb"}},
-			Require:    []string{"reason"}},
+			Require:    []string{"reason"}, Private: true, Lock: []string{"go.errors.1"},
+			Allow: []model.Allow{{Rule: "go.errors.1", Project: "shop", Reason: "It moves in spring.", Until: "2027-03-01"}}},
 		Structure: model.Structure{Layers: []model.Layer{{Slug: "language", Name: "Language", Parts: []model.Part{{Slug: "go", Name: "Go",
 			Concerns: []model.Concern{{Slug: "errors", Name: "Errors"}}}}}}},
 		Sources: []model.Source{{Slug: "guide", Kind: "guide", Title: "A guide", Locator: "https://example.com/guide"}},
-		Rules: []model.Rule{{ID: "go.errors.1", Statement: "Wrap an error.", Strength: model.Must, Status: model.Active, Origin: model.Authored,
+		Rules: []model.Rule{{ID: "go.errors.1", Aliases: []model.RuleID{"go.wrapping.1"}, Statement: "Wrap an error.", Strength: model.Must, Status: model.Active, Origin: model.Authored,
 			Scope:   &model.RuleScope{Parts: []string{"go"}, Paths: []string{"**/*.go"}},
 			Files:   []string{"**/*.go"},
 			Sources: []model.Citation{{Ref: "guide", Backs: model.BacksStatement}},
@@ -273,8 +274,8 @@ func coveredBooks(t *testing.T) []model.Book {
 // inNoTable are the fields a rulebook kept as tables has nowhere to hold.
 func inNoTable() []string {
 	return []string{
-		"Book.anchors", "Concern.aliases", "Layer.aliases", "Part.aliases", "Part.owners",
-		"Rule.aliases", "Rule.owner", "RulebookIdentity.committed_generated", "Tested.kits",
+		"Book.anchors", "Part.owners",
+		"Rule.owner", "RulebookIdentity.committed_generated", "Tested.kits",
 	}
 }
 

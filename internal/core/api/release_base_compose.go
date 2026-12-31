@@ -104,9 +104,11 @@ func (c baseCompose) identity(data []byte) ([]byte, error) {
 	}
 	layers := canon.Array{}
 	for _, b := range chain {
-		layers = append(layers, canon.Object{
-			"name": canon.String(b.Name), "version": canon.String(b.Version), "fingerprint": canon.String(b.Fingerprint),
-		})
+		layer, err := layerRow(b)
+		if err != nil {
+			return nil, err
+		}
+		layers = append(layers, layer)
 	}
 	row["bases"] = layers
 	out, err := canon.Encode(row, canon.Document)
@@ -114,6 +116,20 @@ func (c baseCompose) identity(data []byte) ([]byte, error) {
 		return nil, fmt.Errorf("write it with its bases: %w", err)
 	}
 	return out, nil
+}
+
+// layerRow is the row of bases for b: which release it is, and what it locks,
+// allows and requires.
+func layerRow(b model.Base) (canon.Value, error) {
+	b.Source, b.Publishers = "", nil
+	data, err := json.Marshal(b)
+	if err == nil {
+		var out canon.Value
+		if out, err = canon.Decode(data); err == nil {
+			return out, nil
+		}
+	}
+	return nil, fmt.Errorf("write the layer %s: %w", model.Shown(b.Name), err)
 }
 
 // mostBases is how many rulebooks a rulebook may stand on, so that eight are

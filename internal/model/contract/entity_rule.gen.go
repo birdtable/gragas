@@ -6,10 +6,10 @@ import "github.com/birdtable/gragas/internal/canon"
 
 // Rule is Rule (entity, spec 16.1).
 type Rule struct {
-	// Decides: which parent rule an overlay's exclusion names, so an id the parent does not hold is refused.
+	// Decides: which rule a line of skip or change names.
 	// Since contract 1.0.
 	ID ID `json:"id"`
-	// Decides: which ids name a parent's rule besides its own, so an overlay that tightens, excludes or includes it by an old id finds the rule.
+	// Decides: which ids name a parent's rule besides its own, so a line that names the rule by an old id finds it.
 	// Since contract 1.0.
 	// Absent means [].
 	Aliases []ID `json:"aliases,omitempty"`
@@ -19,7 +19,7 @@ type Rule struct {
 	// Display only.
 	// Since contract 1.0.
 	Strength Strength `json:"strength"`
-	// Decides: whether a parent's rule is retired, so including it in an overlay ends not ready (S4).
+	// Decides: whether the rule is retired, so a line that names it is said to be redundant (S71).
 	// Since contract 1.0.
 	Status Status `json:"status"`
 	// Display only.

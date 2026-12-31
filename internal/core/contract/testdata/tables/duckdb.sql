@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS decisions (
   PRIMARY KEY (decision_id)
 );
 COMMENT ON TABLE decisions IS 'decisions are what was decided, with the reasons. What a decision cites, the sources, the rules and the bindings, are lists of names.';
-COMMENT ON COLUMN decisions.decision_id IS 'the decision''s slug, which history, exclusions and rules name';
+COMMENT ON COLUMN decisions.decision_id IS 'the decision''s slug, which history and rules name';
 COMMENT ON COLUMN decisions.title IS 'what it is called';
 COMMENT ON COLUMN decisions.text IS 'what was decided and why';
 COMMENT ON COLUMN decisions.rejected IS 'the options that were not taken, [] when none';
@@ -238,6 +238,14 @@ COMMENT ON COLUMN row_rulebooks.table_name IS 'the table the row is of';
 COMMENT ON COLUMN row_rulebooks.row_id IS 'the row''s key in that table, its values parted by a space';
 COMMENT ON COLUMN row_rulebooks.rulebook IS 'a rulebook that holds the row';
 COMMENT ON COLUMN row_rulebooks.content IS 'the row as that rulebook holds it, where the rulebooks differ; null otherwise';
+CREATE TABLE IF NOT EXISTS rule_aliases (
+  alias VARCHAR NOT NULL,
+  rule_id VARCHAR NOT NULL,
+  PRIMARY KEY (alias)
+);
+COMMENT ON TABLE rule_aliases IS 'rule_aliases are the ids a rule had before it was renumbered.';
+COMMENT ON COLUMN rule_aliases.alias IS 'an id the rule had before';
+COMMENT ON COLUMN rule_aliases.rule_id IS 'the rule';
 CREATE TABLE IF NOT EXISTS rule_reasoning (
   rule_id VARCHAR NOT NULL,
   definition VARCHAR CHECK (definition <> ''),
@@ -316,11 +324,13 @@ CREATE TABLE IF NOT EXISTS rulebook (
   trial_releases BIGINT NOT NULL CHECK (trial_releases >= 1),
   review_days BIGINT NOT NULL CHECK (review_days >= 1),
   presets_in_tree BOOLEAN,
+  private BOOLEAN,
   size_guard_tokens BIGINT CHECK (size_guard_tokens >= 1),
   copy_threshold_rows BIGINT CHECK (copy_threshold_rows >= 1),
   agents_max_file_bytes BIGINT CHECK (agents_max_file_bytes >= 1),
   review_max_file_bytes BIGINT CHECK (review_max_file_bytes >= 1),
   require VARCHAR[],
+  lock VARCHAR[],
   licence_rules VARCHAR NOT NULL CHECK (licence_rules <> ''),
   licence_checker_code VARCHAR CHECK (licence_checker_code <> ''),
   licence_presets VARCHAR CHECK (licence_presets <> ''),
@@ -347,14 +357,34 @@ COMMENT ON COLUMN rulebook.decision_required IS 'true: a change of a rule names 
 COMMENT ON COLUMN rulebook.trial_releases IS 'the releases a rule is on trial for';
 COMMENT ON COLUMN rulebook.review_days IS 'the days between reviews of a rule';
 COMMENT ON COLUMN rulebook.presets_in_tree IS 'false: the release makes the generated presets and none lies in the tree; left out or true: they lie in the tree';
+COMMENT ON COLUMN rulebook.private IS 'true: the rules'' texts are built into no project whose pin does not say private';
 COMMENT ON COLUMN rulebook.size_guard_tokens IS 'the size guard of an answer, in tokens; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.copy_threshold_rows IS 'the rows of a rulebook from which the store keeps a copy of it; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.agents_max_file_bytes IS 'the most bytes of the agent index and of each rule file for agents; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.review_max_file_bytes IS 'the most bytes of each file written for a reviewer; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.require IS 'the fields every line of a project that touches a rule of this rulebook must hold: reason, owner, approved_by, review_by; left out: none';
+COMMENT ON COLUMN rulebook.lock IS 'the locked rules, each a rule''s id or subject:<name>, which a project takes as they are; left out: none';
 COMMENT ON COLUMN rulebook.licence_rules IS 'the licence of the rules';
 COMMENT ON COLUMN rulebook.licence_checker_code IS 'the licence of the checker code';
 COMMENT ON COLUMN rulebook.licence_presets IS 'the licence of the presets';
+CREATE TABLE IF NOT EXISTS rulebook_allows (
+  rule_id VARCHAR NOT NULL CHECK (rule_id <> ''),
+  project VARCHAR NOT NULL CHECK (project <> ''),
+  reason VARCHAR NOT NULL CHECK (reason <> ''),
+  until_day VARCHAR NOT NULL CHECK (until_day <> ''),
+  owner VARCHAR CHECK (owner <> ''),
+  approved_by VARCHAR CHECK (approved_by <> ''),
+  review_by VARCHAR CHECK (review_by <> ''),
+  PRIMARY KEY (rule_id, project)
+);
+COMMENT ON TABLE rulebook_allows IS 'rulebook_allows are the lines of allow, each of which opens one locked rule for one project until a day.';
+COMMENT ON COLUMN rulebook_allows.rule_id IS 'the locked rule it opens';
+COMMENT ON COLUMN rulebook_allows.project IS 'the name in the pin of the project it opens the rule for';
+COMMENT ON COLUMN rulebook_allows.reason IS 'why';
+COMMENT ON COLUMN rulebook_allows.until_day IS 'the last day it holds, YYYY-MM-DD';
+COMMENT ON COLUMN rulebook_allows.owner IS 'who answers for it';
+COMMENT ON COLUMN rulebook_allows.approved_by IS 'who agreed to it, a recorded name that nothing verifies';
+COMMENT ON COLUMN rulebook_allows.review_by IS 'the day to look at it again, YYYY-MM-DD';
 CREATE TABLE IF NOT EXISTS rulebook_base (
   only_row BIGINT DEFAULT 1 NOT NULL CHECK (only_row = 1),
   other_rulebook VARCHAR NOT NULL CHECK (other_rulebook <> ''),
@@ -371,16 +401,42 @@ COMMENT ON COLUMN rulebook_base.version IS 'the release of it that is read';
 COMMENT ON COLUMN rulebook_base.source IS 'where it is fetched from';
 COMMENT ON COLUMN rulebook_base.fingerprint IS 'the hash of its files, empty until a person writes it';
 COMMENT ON COLUMN rulebook_base.publishers IS 'the publishers of its checker code said yes to';
+CREATE TABLE IF NOT EXISTS rulebook_base_allows (
+  other_rulebook VARCHAR NOT NULL CHECK (other_rulebook <> ''),
+  rule_id VARCHAR NOT NULL CHECK (rule_id <> ''),
+  project VARCHAR NOT NULL CHECK (project <> ''),
+  reason VARCHAR NOT NULL CHECK (reason <> ''),
+  until_day VARCHAR NOT NULL CHECK (until_day <> ''),
+  owner VARCHAR CHECK (owner <> ''),
+  approved_by VARCHAR CHECK (approved_by <> ''),
+  review_by VARCHAR CHECK (review_by <> ''),
+  PRIMARY KEY (other_rulebook, rule_id, project)
+);
+COMMENT ON TABLE rulebook_base_allows IS 'rulebook_base_allows are the lines of allow of the layers below a release made on a base, each of which opens one lock of its own layer for one project until a day.';
+COMMENT ON COLUMN rulebook_base_allows.other_rulebook IS 'the layer that wrote it';
+COMMENT ON COLUMN rulebook_base_allows.rule_id IS 'the rule that layer locks and it opens';
+COMMENT ON COLUMN rulebook_base_allows.project IS 'the name in the pin of the project it opens the rule for';
+COMMENT ON COLUMN rulebook_base_allows.reason IS 'why';
+COMMENT ON COLUMN rulebook_base_allows.until_day IS 'the last day it holds, YYYY-MM-DD';
+COMMENT ON COLUMN rulebook_base_allows.owner IS 'who answers for it';
+COMMENT ON COLUMN rulebook_base_allows.approved_by IS 'who agreed to it, a recorded name that nothing verifies';
+COMMENT ON COLUMN rulebook_base_allows.review_by IS 'the day to look at it again, YYYY-MM-DD';
 CREATE TABLE IF NOT EXISTS rulebook_bases (
   other_rulebook VARCHAR NOT NULL CHECK (other_rulebook <> ''),
   version VARCHAR NOT NULL CHECK (version <> ''),
   fingerprint VARCHAR NOT NULL CHECK (fingerprint <> ''),
+  lock VARCHAR[],
+  require VARCHAR[],
+  require_rules VARCHAR[],
   PRIMARY KEY (other_rulebook)
 );
 COMMENT ON TABLE rulebook_bases IS 'rulebook_bases are the layers below a release made on a base, one row each.';
 COMMENT ON COLUMN rulebook_bases.other_rulebook IS 'the layer';
 COMMENT ON COLUMN rulebook_bases.version IS 'the release of it that was built on';
 COMMENT ON COLUMN rulebook_bases.fingerprint IS 'the hash of its files';
+COMMENT ON COLUMN rulebook_bases.lock IS 'the rules it locks, each by its id; left out: none';
+COMMENT ON COLUMN rulebook_bases.require IS 'the fields it asks of every line of a project that touches one of its rules; left out: none';
+COMMENT ON COLUMN rulebook_bases.require_rules IS 'the rules of its release, which are those it asks the fields of';
 CREATE TABLE IF NOT EXISTS rulebook_owners (
   owner_id VARCHAR NOT NULL CHECK (owner_id <> ''),
   checker_publishers BOOLEAN NOT NULL,

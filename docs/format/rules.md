@@ -27,6 +27,7 @@ Keys of a rule line:
 | Key | Required | Meaning |
 |---|---|---|
 | `id` | yes | `part.concern.number`. Frozen at birth and never reused: a rule that goes away is retired with `replaced_by`, and the id stays ([ids](ids.md)). Never starts with `gragas`, the word the engine's own check ids start with, whatever the rule's status (see [structure](structure.md)) |
+| `aliases` | no | The ids the rule had before it was renumbered ([ids](ids.md#a-new-id)) |
 | `statement` | yes | One sentence in the imperative. It uses terms as [terms](terms.md) defines them |
 | `strength` | at bindings | `must`, `should` or `may`. Left out of a rule with no binding, it reads as `should` |
 | `status` | at bindings | `proposed`, `trial`, `active` or `retired`; left out of a rule with no binding, it reads as `proposed`. Typed by people. Standing is derived from the status, the bindings and their proof, and is never a key |
@@ -77,7 +78,7 @@ Keys of a rule line:
 | `bindings[].tightens` | no | In a project's own rule, the id of the followed rule this binding tightens. A rulebook's own binding with it is a finding |
 | `bindings[].checker` | no | The name of a row of `checkers.jsonl` whose check the binding's entry comes from: a row of the rulebook's own, or one a release copied from its base ([checkers](checkers.md)) |
 | `bindings[].owner` | no | The rule gives what the entry bans to one place. A ban that states none holds in every file. A rulebook on a base adds none to a base's rule and changes none. An object: `what`, required, says in words what the place is; `place` is `file` (when left out) or `folder`; `per` is `repository`, the only value yet. A project names the place in `.gragas/owners.json`; `check` lists what is given to it and says where that is new or changed since the merge base, and a new or changed folder is a finding until the base has it |
-| `from` | no | The rulebook the rule was written in, in a release made on a base ([on a base](composition.md)). `release` writes it, for showing alone, and a rulebook on a base is refused an own line that has it |
+| `from` | no | The rulebook the rule was written in, in a release made on a base ([on a base](composition.md)). `release` writes it, `upgrade` and `check` decide by it whether a project's line still names the same rule ([ids](ids.md#a-new-id)), and a rulebook on a base is refused an own line that has it |
 | `level` | no | `report`, `warn` or `error`: how loud a rulebook on a base made the rule by its `level` line. `release` writes it, and a rulebook on a base is refused an own line that has it |
 
 Authoring guidance, which no command holds: S24 asks for a statement that is one sentence in the imperative, within the rulebook's `budgets.statement_words`, that uses defined terms as defined, and that names no tool, organisation or project except through the rulebook's own terms and no "we". The prose lint that holds this is designed.
@@ -92,7 +93,7 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 
 | Field | Required | Meaning |
 |---|---|---|
-| `aliases` | no | Ids the rule had before. A release's history gives them; no line holds them |
+| `aliases` | no | The ids the rule had before it was renumbered, a list in the rule's line. [Ids](ids.md#a-new-id) says how |
 | `bindings` | no | The checks that hold the rule |
 | `bindings[].checker` | no | The row of `checkers.jsonl` the entry comes from |
 | `bindings[].fills` | no | Which of the entry's values a project's places fill |

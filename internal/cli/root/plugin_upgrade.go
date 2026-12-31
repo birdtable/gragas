@@ -2,6 +2,7 @@ package root
 
 import (
 	"context"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -21,6 +22,7 @@ func (k kitSession) PluginUpgrade(ctx context.Context, cmd kit.Cmd, source, ref 
 		return s.die("the plugin upgrade command was run with %T, not a cobra command", cmd)
 	}
 	s.applied = applyGiven(c)
+	source = filepath.ToSlash(source)
 	if code, ok := s.noFolderUnkept(c, source); !ok {
 		return code
 	}

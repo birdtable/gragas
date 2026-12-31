@@ -62,6 +62,7 @@ type placedProject struct {
 	top       map[string]string            // files of the repository's root, where folder is set
 	members   string                       // members put in the pin, each with its comma
 	skips     string                       // the lines of the pin's skip
+	same      string                       // the pairs of the pin's same
 	levels    string                       // the lines of the pin's level
 	changes   string                       // the lines of the pin's change
 	locked    []string                     // files of the release the lock holds beside its rulebook file, in order
@@ -124,7 +125,7 @@ func (c placedProject) lockHeld(t *testing.T, tree map[string]string, sum, place
 
 // withLines is pin with the lines of level, change and skip that c gives it.
 func (c placedProject) withLines(pin string) string {
-	for _, m := range []struct{ name, lines string }{{"level", c.levels}, {"change", c.changes}, {"skip", c.skips}} {
+	for _, m := range []struct{ name, lines string }{{"level", c.levels}, {"change", c.changes}, {"skip", c.skips}, {"same", c.same}} {
 		if m.lines != "" {
 			pin = strings.Replace(pin, `"tags":`, `"`+m.name+`":[`+m.lines+`],"tags":`, 1)
 		}

@@ -125,6 +125,9 @@ func (d RuleDifference) ChangeSaid() string {
 // mostSaid is the most bytes of one word of a line of change that is shown.
 const mostSaid = 200
 
+// CutShown is cutShown, for the words of another rulebook.
+func CutShown(text string) string { return cutShown(text) }
+
 // cutShown is text as Shown, cut after mostSaid bytes of it at a whole
 // character, with "..." where it is cut.
 func cutShown(text string) string {

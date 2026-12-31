@@ -25,6 +25,7 @@ type hooksLook struct {
 	repo    fs.FS
 	tracked func() audit.TrackedFiles
 	date    string
+	rules   []model.Rule
 }
 
 // addTo is out with a finding for each hook of the project's that git does not
@@ -34,7 +35,7 @@ type hooksLook struct {
 // that is not in the project's tree: an error of git's can name one, so none is
 // quoted.
 func (look hooksLook) addTo(ctx context.Context, out model.ProjectCheck) model.ProjectCheck {
-	l, ask, repo, tracked, date := look.l, look.ask, look.repo, look.tracked, look.date
+	l, ask, repo, tracked, date, rules := look.l, look.ask, look.repo, look.tracked, look.date, look.rules
 	rule := ask.Tiers.table.Rules.HookMode
 	part, _, _ := strings.Cut(rule, ".")
 	if ask.CI || ask.NeedInstall || ask.OpenHistory == nil || !slices.Contains(l.Pin.Parts(), part) || !tracked().Known {
@@ -62,7 +63,7 @@ func (look hooksLook) addTo(ctx context.Context, out model.ProjectCheck) model.P
 		notRun, more = audit.JudgeHooks(own, here)
 		unjudged, noAccount = append(unjudged, more...), here.NoAccount
 	}
-	exempt := liveRowsAt(repo, date)
+	exempt := underFormer(liveRowsAt(repo, date), rules)
 	// the machine's settings are never read, so a finding says which it rests on
 	by := "the clone's and the account's git settings"
 	if noAccount {

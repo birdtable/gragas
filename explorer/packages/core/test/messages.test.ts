@@ -22,11 +22,8 @@ describe("the message function", () => {
       msg("standing.marked", { standing: "planned", mark: "unproven" }),
     ).toBe("planned, unproven");
     expect(
-      msg("observation.unmapped-excluded", {
-        overlay: "strict",
-        decision: "ruling-1",
-      }),
-    ).toBe("unmapped, was excluded by strict (ruling-1)");
+      msg("health.proof.counts", { passed: "3", ran: "4", notRun: "13" }),
+    ).toBe("3 of 4 that ran; 13 not run");
   });
 
   it("picks the plural through the one function", () => {

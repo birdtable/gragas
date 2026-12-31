@@ -62,7 +62,8 @@ func TestADocumentIsNamedByNoAddress(t *testing.T) {
 	t.Parallel()
 	for _, typed := range []string{"https://someone:made-up@host.example/r", "someone:made-up@host.example/r.json", "/none/r.json"} {
 		p := porttest.NewWorld(t).Ports()
-		p.Tree = typedAs{Tree: p.Tree, typed: path.Dir(typed), at: ""}
+		dir, _ := path.Split(typed)
+		p.Tree = typedAs{Tree: p.Tree, typed: dir, at: ""}
 		_, err := coreapi.ContractValidate(p, typed, "")
 		if err == nil || strings.Contains(err.Error(), "made-up") || !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("%s: %v, want an error that no file is there, without a login", typed, err)
@@ -74,7 +75,8 @@ func TestADocumentIsNamedByNoAddress(t *testing.T) {
 	const typed = "https://someone:made-up@host.example/r"
 	w := porttest.NewWorld(t)
 	p := w.Ports()
-	p.Tree = typedAs{Tree: p.Tree, typed: path.Dir(typed), at: w.Seed("/book", map[string]string{"r": "{}"})}
+	dir, _ := path.Split(typed)
+	p.Tree = typedAs{Tree: p.Tree, typed: dir, at: w.Seed("/book", map[string]string{"r": "{}"})}
 	got, err := coreapi.ContractValidate(p, typed, "")
 	if err != nil || !strings.Contains(got.Usage, "the kind of (not shown) cannot be told") {
 		t.Errorf("a file that is there: %+v, %v, want its kind asked for without its name", got, err)

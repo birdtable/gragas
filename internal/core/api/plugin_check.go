@@ -15,7 +15,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"path"
 	"slices"
 	"strings"
 
@@ -40,14 +39,11 @@ func PluginTest(ctx context.Context, p port.Ports, dir string, say func(string) 
 	}
 	// A folder whose two names hold a login is no plugin's, as plugin add and
 	// plugin record say, and one typed with a login keeps its shown name.
-	ref, err := refOfFolder(path.Clean(string(root)), dir, name)
+	ref, err := refOfFolder(string(root), dir, name)
 	if err != nil {
 		return out, err
 	}
 	p.Tree = typedTree{Tree: p.Tree, dir: dir}
-	if name == dir { // as typed
-		out.Bundle = path.Clean(dir)
-	}
 	b := plugintest.Bundle{Version: ref.Version, Name: ref.Name}
 	if b.Manifest, err = readOptional(p, root, pluginbundle.ManifestFile); err != nil {
 		return out, err

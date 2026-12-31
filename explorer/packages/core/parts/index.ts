@@ -1,4 +1,4 @@
-// The parts: the twenty the explorer's views draw with. A view
+// The parts: the twenty-one the explorer's views draw with. A view
 // imports a part from here and nothing from a part's own folder; the parts take
 // plain props and their words from the message module, with no provider.
 export type { Meta, Story } from "./stories.ts";
@@ -37,6 +37,10 @@ export {
   FilterChip,
   type FilterChipProps,
 } from "./filter-chip/filter-chip.tsx";
+export {
+  HeadedSection,
+  type HeadedSectionProps,
+} from "./headed-section/headed-section.tsx";
 export { Identifier, type IdentifierProps } from "./identifier/identifier.tsx";
 export { Link, type LinkProps } from "./link/link.tsx";
 export {

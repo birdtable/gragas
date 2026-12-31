@@ -1,18 +1,20 @@
 # The long runs no tier holds (docs/checks.md, On demand): every night on main, by hand at a branch's
-# head, never on a push, a pull request or a label (ci:full is the pull request's whole tree, not a long run), and nothing
-# waits for them. birdtable/ci's go-nightly runs the Go part (docs/go-nightly.md there): the whole suite
+# head, never on a push, a pull request or a label (ci:full is the pull request's whole tree, not a long run), and only
+# a tag waits for them (below). birdtable/ci's go-nightly runs the Go part (docs/go-nightly.md there): the whole suite
 # on Linux, Windows and macOS (Intel macOS report-only, never a gate), each test three times in a shuffled
 # order, every package under the race detector, every Fuzz function for a minute, the live tests and the
 # known vulnerabilities of each system. The release tier runs in it as extra checks (ci-release*), and the release build as its own dry run. The report job, on
 # the nightly alone, comments on the one standing issue birdtable/ci's nightly-report keeps: a red night
 # opens it, a green one closes it, and its keeper enables this workflow again each night, so GitHub's 60
 # days without repository activity never stop the schedule. No job holds a secret. The token reads the
-# repository's contents and its runs alone, but in report (issues: write, actions: write).
+# repository's contents and its runs alone, but in report (issues: write, actions: write) and in release-dry-run,
+# whose comment says what it holds and why.
 #
 # The run's title names the commit its jobs read. release.yml's go-release reads the run's job
-# "nightly / deps" at the run's head commit for a tag (birdtable/ci docs/go-release.md, nightly-vuln), and the job
-# "nightly / extra-check ci-try-empty ubuntu-latest" of the newest completed run at the tag's commit (nightly-jobs). So
-# before a tag, one dispatch with scan off on the commit to be tagged, and wait for its end. A dispatch with scan on
+# "nightly / deps" at the run's head commit for a tag (birdtable/ci docs/go-release.md, nightly-vuln), and the jobs
+# "nightly / extra-check ci-try-empty ubuntu-latest" and each "nightly / extra-check ci-release-<part> ubuntu-latest"
+# of the newest completed run at the tag's commit (nightly-jobs).
+# So before a tag, one dispatch with scan off on the commit to be tagged, and wait for its end. A dispatch with scan on
 # runs go-nightly's deps and vulnerability legs and no unit job or extra check, and release-dry-run is skipped: as the
 # newest run at that commit, it makes the release red.
 name: long-runs
@@ -94,7 +96,7 @@ jobs:
         tools.lock
       # This long because the shipped plugins run in both engines in these tests.
       test-timeout: 90m
-      # The release tier, which no tag waits for, on each system, a row of its own for each, held by
+      # The release tier, whose Linux jobs a tag waits for, on each system, a row of its own for each, held by
       # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Each system runs the tier in seven parts side
       # by side, the tests, the two halves of cmd/gragas's with internal/core/api's and internal/host/git's, ./internal's, the journeys'
       # tests, the tests of cmd/gragas-new and cmd/gragas-dev and the checks, which together are longer than an hour; the scan of the whole history is an eighth, on Linux
@@ -147,13 +149,17 @@ jobs:
 
   # The release's build as a dry run, through birdtable/ci's go-release with dry-run: main's head, no tag, built twice on two
   # runners and the two checksum files held to each other; the archive of each install runner is installed. It publishes nothing: guard's
-  # publish is false, and verdict (the tag's proof) is not asked. The job holds contents: write only because go-release's publish job
-  # asks for it, and the called workflow may not hold more than its caller. release.yml's tag run is the same call with a tag.
+  # publish is false, and verdict (the tag's proof) is not asked. The called workflow may not hold more than its caller, so the job
+  # holds contents: write, which go-release's publish job asks for, and id-token: write with attestations: write, which this call
+  # turns nothing on to use. release.yml's tag run is the same call with a tag, but for what only this run does, every night:
+  # it builds the macOS and Windows engines twice and installs on macOS.
   release-dry-run:
     if: ${{ !inputs.scan }}
     permissions:
       contents: write
       actions: read
+      id-token: write
+      attestations: write
     uses: birdtable/ci/.github/workflows/go-release.yml@main
     with:
       dry-run: true

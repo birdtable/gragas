@@ -204,6 +204,24 @@ func rowLookup(src fs.FS, today string, bare, dot bool) func(rule, file string) 
 	}
 }
 
+// underFormer is at with a rule cleared by a row under a number it had before
+// too, as a row under the number it has now clears it.
+func underFormer(at func(rule, file string) (string, bool), rules []model.Rule) func(rule, file string) (string, bool) {
+	former := map[string][]model.RuleID{}
+	for _, r := range rules {
+		former[string(r.ID)] = r.Aliases
+	}
+	return func(rule, file string) (string, bool) {
+		until, ok := at(rule, file)
+		for _, old := range former[rule] {
+			if other, has := at(string(old), file); has && other > until {
+				until, ok = other, true
+			}
+		}
+		return until, ok
+	}
+}
+
 // rowsBelow is at asked of a file of the folder dir. No file stays none.
 func rowsBelow(at func(rule, file string) (string, bool), dir string) func(rule, file string) (string, bool) {
 	return func(rule, file string) (string, bool) {

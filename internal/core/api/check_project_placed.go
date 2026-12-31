@@ -24,6 +24,8 @@ import (
 // placedCheck is one reading of a project's placed files, and what it adds to
 // the check.
 type placedCheck struct {
+	// ports are what reads the merge base's release
+	ports port.Ports
 	// judged is what a manifest's wiring.judges is held against.
 	judged toJudge
 	tree   port.Tree
@@ -65,6 +67,8 @@ type placedCheck struct {
 	// stricter is filled with the entries of a built file that the project's own
 	// lines make no looser than the release's.
 	stricter map[builtEntry]bool
+	// weakerSeen takes each weaker line, for the locked rules.
+	weakerSeen map[ownWeaker]bool
 	// recorded is filled with the entries of a built file that the project's
 	// recorded weaker lines alone make weaker.
 	recorded map[builtEntry]bool
@@ -152,27 +156,29 @@ func (c *placedCheck) beforeRecord(ctx context.Context, p port.Ports, repo fs.FS
 	}
 	if err == nil {
 		// the files are built with the project's own rules, as every build is
-		c.release = read.book
+		c.release = read.book()
 		joined := *read
-		joined.book, err = withOwnRules(ctx, p, l, ask, read.book)
+		var own model.Book
+		own, err = withOwnRules(ctx, p, l, ask, read.book())
+		joined.built = &own
 		read = &joined
 	}
 	c.read = read
 	if err == nil {
-		c.book = read.book.Identity
+		c.book = read.book().Identity
 		c.from, err = placesOf(p.Tree, *read, l.Pin.Parts(), placedProject{root: l.Root, folder: l.Folder})
 	}
 	if err == nil {
 		pinned := l.Pin.Places
-		if _, refused := newPlaceFill(read.book, pinned); refused != nil {
-			c.unheld, pinned = toolsWithPlaces(read.book), nil
+		if _, refused := newPlaceFill(read.book(), pinned); refused != nil {
+			c.unheld, pinned = toolsWithPlaces(read.book()), nil
 		}
-		c.in = projectBooked{release: read.held, book: read.book, units: c.units, pinned: pinned, held: rec.Tools,
-			leftOut: pinLeftOut(read.book, c.l.Folder, project.TakeOf(c.l.Pin, read.book.Rules), c.l.Pin.Skips, dateOf(c.ask.Today)),
-			levels:  c.l.Levels(), day: dateOf(c.ask.Today), waits: refilled(rec.Waits, read.book, pinned),
-			parted:   partedBy(read.book, c.l.Folder, project.TakeOf(c.l.Pin, read.book.Rules), c.l.Pin.Skips, dateOf(c.ask.Today)),
+		c.in = projectBooked{release: read.held, book: read.book(), units: c.units, pinned: pinned, held: rec.Tools,
+			leftOut: pinLeftOut(read.book(), c.l.Folder, project.TakeOf(c.l.Pin, read.book().Rules), c.l.Pin.Skips, dateOf(c.ask.Today)),
+			levels:  c.l.Levels(), day: dateOf(c.ask.Today), waits: refilled(rec.Waits, read.book(), pinned),
+			parted:   partedBy(read.book(), c.l.Folder, project.TakeOf(c.l.Pin, read.book().Rules), c.l.Pin.Skips, dateOf(c.ask.Today)),
 			checkers: checkerSiteOf(l, *read, nil)}
-		c.in.changes, err = changesOf(l.PinPath, l.Pin, read.book, c.in.day)
+		c.in.changes, err = changesOf(l.PinPath, l.Pin, read.book(), c.in.day)
 	}
 	if err != nil {
 		c.notHeldToRelease(err, kept, "the placed files were not held to release "+l.Pin.Version+": "+err.Error())
@@ -190,7 +196,7 @@ func (c *placedCheck) beforeRecord(ctx context.Context, p port.Ports, repo fs.FS
 	if c.off == nil {
 		c.off = map[string]bool{}
 	}
-	c.hookLines(repo, hookTiers(read.book, packageScopes(ctx, p, l, ask, read.book)))
+	c.hookLines(repo, hookTiers(read.book(), packageScopes(ctx, p, l, ask, read.book())))
 	// every other way out of this function leaves unsaid whether all was looked at
 	looked, halt := c.eachTool(ctx, repo)
 	c.namedFiles(ctx, repo)

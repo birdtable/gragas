@@ -17,7 +17,7 @@ func theTables() []string {
 	return []string{
 		"dimensions", "tags", "tag_relations", "tag_terms", "tag_matchers", "scopes", "scope_tags",
 		"rules", "rule_reasoning", "rulebook", "rule_tags", "rule_scopes", "exemptions",
-		"exemption_sources", "rule_sources", "rule_relations",
+		"exemption_sources", "rule_sources", "rule_relations", "rule_aliases",
 	}
 }
 

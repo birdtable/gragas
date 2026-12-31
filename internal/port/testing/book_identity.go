@@ -34,8 +34,9 @@ func (t bookTables) identity(book model.Book) {
 	t.add("rulebook", cmp.Or(string(id.Kind), "base"), id.Name, id.Version, cmp.Or(id.Language, "en"), nullable(tested.MinEngine),
 		nullable(id.DocsURL), nullable(id.ExplorerURL), nullable(id.DocsProfile), string(g.Contribution), nullable(string(g.CheckerProof)),
 		id.Licences.Rules, nullable(id.Licences.CheckerCode), nullable(id.Licences.Presets),
-		words, reasoning, int64(g.TrialReleases), int64(g.ReviewDays), file, g.CheckerSecondReviewer, g.DecisionRequired, presetsInTree)
+		words, reasoning, int64(g.TrialReleases), int64(g.ReviewDays), file, g.CheckerSecondReviewer, g.DecisionRequired, presetsInTree, id.Private)
 	t.asks(id.Require)
+	t.locks(id.Lock, id.Allow)
 	for _, o := range id.Owners {
 		t.add("owners", o, slices.Contains(g.CheckerPublishers, o))
 	}
@@ -143,11 +144,33 @@ func vocabularyOf(s model.Structure, v model.Vocabulary) model.Vocabulary {
 	return v
 }
 
+// locks are the rulebook's locked rules and the lines that open one.
+func (t bookTables) locks(entries []string, allow []model.Allow) {
+	for i, entry := range entries {
+		t.add("lock", int64(i+1), entry)
+	}
+	for _, a := range allow {
+		t.add("allow", a.Rule, a.Project, a.Reason, a.Until, nullable(a.Owner), nullable(a.ApprovedBy), nullable(a.ReviewBy))
+	}
+}
+
 // base adds the rows of a rulebook's base, none for a rulebook with none, and
 // of the layers below it.
 func (t bookTables) base(b *model.Base, below []model.Base) {
 	for _, l := range below {
 		t.add("bases", l.Name, l.Version, string(l.Fingerprint))
+		for _, entry := range l.Lock {
+			t.add("base locks", l.Name, entry)
+		}
+		for _, field := range l.Require {
+			t.add("base require", l.Name, field)
+		}
+		for _, id := range l.RequireRules {
+			t.add("base rules", l.Name, id)
+		}
+		for _, a := range l.Allow {
+			t.add("base allows", l.Name, a.Rule, a.Project, a.Reason, a.Until, nullable(a.Owner), nullable(a.ApprovedBy), nullable(a.ReviewBy))
+		}
 	}
 	if b == nil {
 		return

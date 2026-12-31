@@ -75,7 +75,7 @@ func Validate(ctx context.Context, p port.Ports, root model.Root, namesFile stri
 
 // ValidateReleased is Validate with the parent and the imports the rulebook
 // pins read from the releases rs names, fetched when rs.Fetch says so, and
-// the overlay and import contracts checked against them. A pin that cannot
+// the parent and import contracts checked against them. A pin that cannot
 // be read is a notice naming why, and one refused is a finding; neither is
 // the run's error. A rulebook on a base is read over the base's release, as
 // its own release would hold it; a base that can't be read is the run's error,

@@ -100,10 +100,23 @@ type RulebookIdentity struct {
 	// Decides: under false a generated preset that is not in the tree is no
 	// finding, one that is there is one, and preset --apply writes none.
 	PresetsInTree *bool `json:"presets_in_tree,omitempty"`
+	// Private is whether the rulebook's texts are kept out of a project whose
+	// pin does not say private; left out, it is public.
+	// Decides: a project that is not marked private is told a rule's number and
+	// not its text, and a release on a private base that does not say it too is
+	// refused.
+	Private bool `json:"private,omitempty"`
 	// Require are the fields every skip, change and level line of a project
 	// that touches a rule of the rulebook must hold; nil asks for none.
 	// Decides: check fails on such a line without one.
 	Require []string `json:"require,omitempty"`
+	// Lock are the rulebook's locked rules, each a rule id or subject:<name>;
+	// nil locks none. Decides: a project that takes the rulebook takes them as
+	// they are, and check fails on each way round one.
+	Lock []string `json:"lock,omitempty"`
+	// Allow are the lines that open a locked rule for one project until a day.
+	// Decides: check lists an open rule and does not fail on it.
+	Allow []Allow `json:"allow,omitempty"`
 	// CommittedGenerated are the generated files the repository commits, by
 	// name: ids.lock, and rules.json unless the list leaves it out. Empty is
 	// both. Decides: gen --check holds these to the sources and no other;
@@ -142,6 +155,44 @@ type Base struct {
 	// Publishers are the publishers of the base's checker code said yes to.
 	// Decides.
 	Publishers []string `json:"publishers,omitempty"`
+	// Lock are the rules this layer of a release made on a base locks, each by
+	// its id, and Allow the lines that open one. Decides.
+	Lock  []string `json:"lock,omitempty"`
+	Allow []Allow  `json:"allow,omitempty"`
+	// Require are the fields this layer asks of a line of a project, and
+	// RequireRules the rules of its release, which are those it asks them of.
+	// Decides.
+	Require      []string `json:"require,omitempty"`
+	RequireRules []string `json:"require_rules,omitempty"`
+}
+
+// LockedBy are the locks the rulebook brings, under name, the one a project
+// gives it: its own, and those of each layer below it, under the layer's name.
+func (id RulebookIdentity) LockedBy(name string) []BookLock {
+	var out []BookLock
+	if len(id.Lock) > 0 {
+		out = append(out, BookLock{Rulebook: name, Lock: id.Lock, Allow: id.Allow})
+	}
+	for _, b := range id.Bases {
+		if len(b.Lock) > 0 {
+			out = append(out, BookLock{Rulebook: b.Name, Of: name, Lock: b.Lock, Allow: b.Allow})
+		}
+	}
+	return out
+}
+
+// AskedBy is LockedBy for require.
+func (id RulebookIdentity) AskedBy(name string) []BookAsks {
+	var out []BookAsks
+	if len(id.Require) > 0 {
+		out = append(out, BookAsks{Rulebook: name, Require: id.Require})
+	}
+	for _, b := range id.Bases {
+		if len(b.Require) > 0 {
+			out = append(out, BookAsks{Rulebook: b.Name, Of: name, Require: b.Require, Rules: b.RequireRules})
+		}
+	}
+	return out
 }
 
 // Governance is what a rulebook publishes about changing it.
@@ -206,4 +257,18 @@ type Budgets struct {
 	StatementWords int `json:"statement_words,omitempty"`
 	// ReasoningWords is the most words a rule's reasoning has. Decides.
 	ReasoningWords int `json:"reasoning_words,omitempty"`
+}
+
+// Allow opens one locked rule for one project, the one whose pin holds the
+// name Project, until the day Until. The name is what that project wrote of
+// itself: the line is a record and no proof of who asks.
+type Allow struct {
+	Rule    string `json:"rule"`
+	Project string `json:"project"`
+	Reason  string `json:"reason"`
+	Until   string `json:"until"`
+	// Owner, ApprovedBy and ReviewBy are held where require asks for them.
+	Owner      string `json:"owner,omitempty"`
+	ApprovedBy string `json:"approved_by,omitempty"`
+	ReviewBy   string `json:"review_by,omitempty"`
 }

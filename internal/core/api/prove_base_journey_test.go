@@ -15,13 +15,22 @@ import (
 // and what reads that release.
 func overABaseWorld(t *testing.T) (proveWorld, coreapi.Releases) {
 	t.Helper()
+	return overABaseMarked(t, false, false)
+}
+
+// overABaseMarked is overABaseWorld with the base, the rulebook or both
+// saying they are private.
+func overABaseMarked(t *testing.T, privateBase, private bool) (proveWorld, coreapi.Releases) {
+	t.Helper()
 	base := proveBookValue()
 	base.Identity.Name, base.Identity.Version = "company", "0.9.0"
+	base.Identity.Private = privateBase
 	released := porttest.BookFiles(base)
 	released["pairs/go.errors.1/1/good.go"] = "package x\n"
 	released["pairs/go.errors.1/1/bad.go"] = "package x // bad\n"
 	own := proveBookValue()
 	own.Rules = nil
+	own.Identity.Private = private
 	files := map[string]string{}
 	for name, text := range porttest.BookFiles(own) {
 		files["book/"+name] = text

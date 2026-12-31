@@ -18,13 +18,13 @@ const Order = 440
 func Row() kit.Command {
 	return kit.Command{
 		Name: "upgrade", Order: Order, Spec: true, Context: kit.InBoth, Ends: kit.EndsPlan, State: kit.Built,
-		Summary: "Move a project to a newer release of its rulebook",
+		Summary: "Move a project or a rulebook to a newer release",
 		Examples: [2]kit.Example{
 			{Line: "gragas upgrade", Does: "show the plan"},
 			{Line: "gragas upgrade --to 1.2.0 --apply", Does: "move the project to that release"},
 		},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
-		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/presets/<tool>/ files", "this machine's state file, .gragas/state.json", ".gragas/.gitignore and .gragas/.gitattributes where one is missing", ".gragas/history.jsonl", ".gragas/baseline.jsonl"},
+		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/presets/<tool>/ files", "this machine's state file, .gragas/state.json", ".gragas/.gitignore and .gragas/.gitattributes where one is missing", ".gragas/history.jsonl", ".gragas/baseline.jsonl", "rulebook.json and history.jsonl of a rulebook"},
 		JSONKind: "plan",
 	}
 }
@@ -32,8 +32,8 @@ func Row() kit.Command {
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
 	c := &cobra.Command{
-		Use:   "upgrade",
-		Short: "Move a project to a newer release of its rulebook",
+		Use:   "upgrade [rulebook|project]",
+		Short: "Move a project or a rulebook to a newer release",
 		Long: `Move a project from the release its lock, .gragas/lock.json, holds
 to a newer one of the same rulebook. Without --apply it shows the plan
 and writes nothing in the project.
@@ -110,13 +110,22 @@ With --apply it writes, in the project's .gragas folder:
 Every file is written or none is. A file that changed after the plan
 was made is refused.
 
+In a rulebook's folder it moves the base instead: base.version and
+base.fingerprint in rulebook.json and a line in history.jsonl, nothing
+else. --content-hash gives the new release's fingerprint; left out, the
+refusal says the one the fetched release has. A line that names a rule
+the new release no longer holds is named, and the yes is refused until
+it is taken out. A folder that is both a rulebook and a project says
+which of the two moves: upgrade rulebook or upgrade project.
+
 With no newer release it ends done. A release older than the lock's,
 or another rulebook, is refused; a project with no lock is not ready.
 
   gragas upgrade
   gragas upgrade --to 1.2.0 --apply
   gragas upgrade --json`,
-		Args:        cobra.NoArgs,
+		Args:        cobra.MaximumNArgs(1),
+		ValidArgs:   []string{"rulebook", "project"},
 		Annotations: map[string]string{kit.Writes: "with --apply"},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return s.Exit(s.Upgrade(cmd.Context(), cmd))

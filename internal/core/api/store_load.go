@@ -28,6 +28,21 @@ func loadedTables() []contract.Table {
 // context declares, the derived tables among them, and the views the link
 // context keeps, which only core/api may bring together (arch.ports.6).
 func loadTables(ctx context.Context, s port.Store, files []model.StoreFile) (port.Rulebook, error) {
+	return loadChecked(ctx, s, files, loadChecks)
+}
+
+// loadOwnTables is loadTables for a rulebook's own files, in the working folder
+// or at a commit, never a release's: on a base, a rule of theirs may be related
+// to one of the base's (contract.OpenRelations).
+func loadOwnTables(ctx context.Context, s port.Store, files []model.StoreFile) (port.Rulebook, error) {
+	return loadChecked(ctx, s, files, func() ([]port.TableCheck, error) {
+		checks, err := loadChecks()
+		return contract.OpenRelations(checks), err
+	})
+}
+
+// loadChecked is loadTables under the checks read answers.
+func loadChecked(ctx context.Context, s port.Store, files []model.StoreFile, read func() ([]port.TableCheck, error)) (port.Rulebook, error) {
 	if err := readRuleLines(files); err != nil {
 		return nil, err
 	}
@@ -35,7 +50,7 @@ func loadTables(ctx context.Context, s port.Store, files []model.StoreFile) (por
 	if err := readTableRows(tables, files); err != nil {
 		return nil, err
 	}
-	checks, err := loadChecks()
+	checks, err := read()
 	if err != nil {
 		return nil, err
 	}
@@ -53,6 +68,13 @@ func loadTables(ctx context.Context, s port.Store, files []model.StoreFile) (por
 func storeLoad(p port.Ports) format.StoreLoad {
 	return func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		return loadTables(ctx, p.Store, files)
+	}
+}
+
+// ownLoad binds format.StoreLoad to loadOwnTables.
+func ownLoad(p port.Ports) format.StoreLoad {
+	return func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
+		return loadOwnTables(ctx, p.Store, files)
 	}
 }
 

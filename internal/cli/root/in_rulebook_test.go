@@ -46,22 +46,44 @@ func inFolderOf(t *testing.T, files map[string]string, book string, args ...stri
 }
 
 // TestNoCommandMakesAProjectOfARulebooksFolder: in a folder that holds a
-// rulebook.jsonl or a rulebook.yaml of its own, init --kind project and upgrade
-// both end not ready, with the same words, over each pin with no lock and over
-// none; neither names a line of init, and the pin stays.
+// rulebook.jsonl or a rulebook.yaml of its own, over each pin with no lock and
+// over none, neither init --kind project nor upgrade names a line of init or
+// writes a lock, and the pin stays. init ends not ready, and so does upgrade
+// over a rulebook.yaml, with the same words. Over a rulebook.jsonl, which can
+// name a base, upgrade with a pin asks which of the two moves, upgrade project
+// ends not ready with init's words, and with no pin upgrade moves the
+// rulebook's base, which here can't be read.
 // Risk: upgrade names init, and init the folder, for ever; or init writes a pin
 // that upgrade follows and check never reads.
 func TestNoCommandMakesAProjectOfARulebooksFolder(t *testing.T) {
 	t.Parallel()
 	for name, pin := range pinsByHand(t) {
 		for _, book := range []string{"rulebook.jsonl", "rulebook.yaml"} {
-			for _, args := range [][]string{{"init", "--kind", "project"}, {"upgrade"}} {
-				t.Run(name+", "+book+", "+args[0], func(t *testing.T) {
+			runs := [][]string{{"init", "--kind", "project"}, {"upgrade"}}
+			if book == "rulebook.jsonl" && len(pin) > 0 {
+				runs = append(runs, []string{"upgrade", "project"})
+			}
+			for _, args := range runs {
+				t.Run(name+", "+book+", "+strings.Join(args, " "), func(t *testing.T) {
 					t.Parallel()
+					code, word, says := exit.NotReady, model.NotReady, []string{pinsNothingHere}
+					switch {
+					case book != "rulebook.jsonl" || len(args) != 1:
+					case len(pin) > 0:
+						code, word, says = exit.Usage, model.Usage, []string{"upgrade rulebook or", "upgrade project"}
+					default:
+						says = []string{"the rulebook here could not be read", "gragas validate"}
+					}
 					j := inFolderOf(t, pin, book, args...)
-					code := j.run()
-					if said := j.told() + sayOf(j); code != exit.NotReady || j.sc.closing() != model.NotReady || !strings.Contains(said, pinsNothingHere) || strings.Contains(said, "gragas init") {
-						t.Errorf("exit %d, want not ready, saying %q and no line of init\n%s", code, pinsNothingHere, said)
+					got := j.run()
+					said := j.told() + sayOf(j)
+					if got != code || j.sc.closing() != word || strings.Contains(said, "gragas init") {
+						t.Errorf("exit %d, want %d and %s, with no line of init\n%s", got, code, word, said)
+					}
+					for _, want := range says {
+						if !strings.Contains(said, want) {
+							t.Errorf("the run does not say %q\n%s", want, said)
+						}
 					}
 					for p, want := range pin {
 						if j.file(p) != want {

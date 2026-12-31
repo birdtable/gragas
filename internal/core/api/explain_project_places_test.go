@@ -31,7 +31,6 @@ func placedWorldOf(t *testing.T, config string, places map[string]any, more map[
 	t.Helper()
 	const tool, rule = "lint-a", "go.errors.1"
 	doc := releasedBook(t)
-	doc.Exclusions = nil
 	at := slices.IndexFunc(doc.Rules, func(r model.Rule) bool { return r.ID == rule })
 	b := doc.Rules[at].Bindings[0]
 	b.Tool, b.Target, b.Key, b.Rung, b.Value = tool, model.TargetType(plugin.TargetSource), "deny", 0, true

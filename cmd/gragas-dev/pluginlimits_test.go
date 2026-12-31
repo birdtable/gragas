@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // TestPluginLimitsOpensNothingOffGitHubAndNamesTheUnopened: off GitHub Actions the step is left
@@ -30,6 +32,36 @@ func TestPluginLimitsOpensNothingOffGitHubAndNamesTheUnopened(t *testing.T) {
 	got := unopened(said, []string{"a/1.0.0/plugin.wasm", "b/1.0.0/plugin.wasm", "c/1.0.0/plugin.wasm"})
 	if want := []string{"b/1.0.0/plugin.wasm", "c/1.0.0/plugin.wasm"}; !slices.Equal(got, want) {
 		t.Errorf("unopened = %q; want %q", got, want)
+	}
+}
+
+// A row of the tsc journey that is not reported as passed is named: a journey
+// that was left out passes and reports none. Risk: a step that ends green with
+// nothing judged.
+func TestUnjudgedNamesEveryRowTheTscJourneyDidNotPass(t *testing.T) {
+	t.Parallel()
+	held, weaker := tscTest+"/held", tscTest+"/weaker"
+	for name, c := range map[string]struct {
+		said string
+		want []string
+	}{
+		"left out":    {"--- PASS: " + tscTest + " (0.00s)\n", []string{held, weaker}},
+		"one skipped": {"    --- PASS: " + held + " (1.0s)\n    --- SKIP: " + weaker + " (0.0s)\n", []string{weaker}},
+		"both passed": {"    --- PASS: " + held + " (1.0s)\n    --- PASS: " + weaker + " (1.0s)\n", nil},
+	} {
+		if got := unjudged(c.said); !slices.Equal(got, c.want) {
+			t.Errorf("%s: unjudged = %q; want %q", name, got, c.want)
+		}
+	}
+}
+
+// The variable the journeys keep from their run is the one plugin-limits sets.
+// Risk: a step that names the bundle it fetched, and a journey that never sees
+// it and is left out.
+func TestTheJourneysKeepTheJourneyPluginVar(t *testing.T) {
+	t.Parallel()
+	if configtest.JourneyPluginVar != journeyPluginVar {
+		t.Errorf("the journeys keep %q, and plugin-limits sets %q", configtest.JourneyPluginVar, journeyPluginVar)
 	}
 }
 

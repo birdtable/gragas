@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A rulebook may say `private: true`. Its rules' texts are written and printed only in a project whose pin says `private: true` too; elsewhere a rule is said by its number, and `check` ends not ready for a must rule that can't be checked without the rulebook's text. `gragas check --json` names each such rulebook under `private_rulebooks`, with `texts_left_out`.
+time: 2026-12-31T09:10:00Z

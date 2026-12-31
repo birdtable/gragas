@@ -38,9 +38,12 @@ const (
 	pointsVar   = configtest.CrashPointsVar
 	shortPoints = 20
 	// maxFiles is the largest plan the points are drawn over: a plan of n
-	// data files has 12+8n boundaries, so the plans of 1 to 12 files have
-	// 768 between them.
+	// data files has 6+2n boundaries, so the plans of 1 to 12 files have
+	// 228 between them.
 	maxFiles = 12
+	// crashParts is how many tests the draw of the points is cut into, so
+	// that CI can give them to different jobs.
+	crashParts = 4
 	// killDeadline bounds a child started to be killed: testenv ends one
 	// that outlives it, so no stopped child is left running.
 	killDeadline = 2 * time.Minute
@@ -62,7 +65,7 @@ func (p point) String() string {
 	return fmt.Sprintf("files %d, boundary %d (%s)", p.files, p.at, p.stage)
 }
 
-// TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlan is the crash
+// crashAtPart is one part of the crash
 // injection (store.recovery.2, A37, architecture 5.2 and 13). The child runs
 // one scripted plan through the write path over the real file system and
 // stops at a numbered boundary between two effects; the test kills it with
@@ -70,16 +73,18 @@ func (p point) String() string {
 // itself: every data file before the plan and no record of the yes, or every
 // one after it with the record, and no run left open. The points are drawn
 // from a seed, spread over the five stages; a failure names the seed and the
-// point. Risk: a write path that leaves a root half written, or a record
+// point. Every part draws the whole of the points from the one seed and takes
+// its own of them (cutPart). Risk: a write path that leaves a root half written, or a record
 // open, when the process dies between two of its effects.
-func TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlan(t *testing.T) {
-	t.Parallel()
+func crashAtPart(t *testing.T, part int) {
+	t.Helper()
 	seed, count := crashSettings(t)
-	points := drawPoints(seed, count, boundaryMap(t))
+	m := boundaryMap(t)
+	points := drawPoints(seed, count, m)
 	t.Logf("crash: seed %d, %d points (%s=%d %s=%d go test ./internal/journeys -run '^%s$' runs them again)",
 		seed, len(points), seedVar, seed, pointsVar, count, t.Name())
-	if len(points) != count {
-		t.Fatalf("seed %d: drew %d points, want %d", seed, len(points), count)
+	if want := wantPoints(count, m); len(points) != want {
+		t.Fatalf("seed %d: drew %d points, want %d", seed, len(points), want)
 	}
 	if count >= len(stages()) {
 		for _, s := range stages() {
@@ -88,9 +93,11 @@ func TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlan(t *testing.T) {
 			}
 		}
 	}
+	mine := cutPart(len(points), part)
 	judged, proved := make([]bool, len(points)), make([]bool, len(points))
 	t.Run("points", func(t *testing.T) {
-		for i, p := range points {
+		for _, i := range mine {
+			p := points[i]
 			t.Run(fmt.Sprintf("killed %s at boundary %d of %d files, point %d", p.stage, p.at, p.files, i), func(t *testing.T) {
 				t.Parallel()
 				w := newCrashRoot(t, p.files)
@@ -107,9 +114,83 @@ func TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlan(t *testing.T) {
 	// zero boundaries proved is a red, not a pass: a checker that found no
 	// run-1 to judge proved nothing
 	j, n := trues(judged), trues(proved)
-	t.Logf("crash: seed %d, killed at %d boundaries, %d with run-1 to judge, %d proved", seed, len(points), j, n)
+	t.Logf("crash: seed %d, killed at %d of %d boundaries, %d with run-1 to judge, %d proved", seed, len(mine), len(points), j, n)
 	if n == 0 {
-		t.Errorf("seed %d: killed at %d boundaries and none left run-1 in the journal that the checker proved", seed, len(points))
+		t.Errorf("seed %d: killed at %d boundaries and none left run-1 in the journal that the checker proved", seed, len(mine))
+	}
+}
+
+// TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart1 is part
+// 1 of the crash injection (crashAtPart).
+func TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart1(t *testing.T) {
+	t.Parallel()
+	crashAtPart(t, 0)
+}
+
+// TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart2 is part
+// 2 of the crash injection (crashAtPart).
+func TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart2(t *testing.T) {
+	t.Parallel()
+	crashAtPart(t, 1)
+}
+
+// TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart3 is part
+// 3 of the crash injection (crashAtPart).
+func TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart3(t *testing.T) {
+	t.Parallel()
+	crashAtPart(t, 2)
+}
+
+// TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart4 is part
+// 4 of the crash injection (crashAtPart).
+func TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart4(t *testing.T) {
+	t.Parallel()
+	crashAtPart(t, 3)
+}
+
+// cutPart is the places, among n drawn points, of those part takes: each
+// point whose place leaves part when divided by crashParts.
+func cutPart(n, part int) []int {
+	var out []int
+	for i := part; i < n; i += crashParts {
+		out = append(out, i)
+	}
+	return out
+}
+
+// TestTheCrashPartsTakeEveryPointOnce counts the cut without a kill: over the
+// short draw and task crash's, the draw is as long as crashAtPart wants it,
+// each point is in exactly one part, and each part has a point in every
+// stage, so parts run from different draws would still cover all five. Risk:
+// a cut that drops or repeats a boundary, so fewer are tried, or a draw
+// refused before its first kill.
+func TestTheCrashPartsTakeEveryPointOnce(t *testing.T) {
+	t.Parallel()
+	seed, _ := crashSettings(t)
+	m := boundaryMap(t)
+	for _, count := range []int{shortPoints, 400} {
+		points := drawPoints(seed, count, m)
+		taken, sum := make([]int, len(points)), 0
+		for part := range crashParts {
+			has := map[string]bool{}
+			for _, i := range cutPart(len(points), part) {
+				taken[i]++
+				sum++
+				has[points[i].stage] = true
+			}
+			if len(has) != len(stages()) {
+				t.Errorf("seed %d, %d points: part %d has points in %d stages, want %d", seed, count, part+1, len(has), len(stages()))
+			}
+		}
+		if want := wantPoints(count, m); len(points) != want || sum != want {
+			t.Errorf("seed %d, %d points asked for: drew %d, the parts hold %d, want %d", seed, count, len(points), sum, want)
+		}
+		t.Logf("%d points asked for: the parts hold %d", count, sum)
+		for i, n := range taken {
+			if n != 1 {
+				t.Errorf("seed %d, %d points: point %d is in %d parts, want 1", seed, count, i, n)
+			}
+		}
 	}
 }
 
@@ -381,6 +462,17 @@ func cutsAt(t *testing.T, seed string) {
 	})
 }
 
+// drawnSeed is the seed of a process that was given none, drawn on the first
+// call.
+func drawnSeed() (uint64, error) {
+	b.seedOnce.Do(func() {
+		var raw [8]byte
+		_, b.seedErr = rand.Read(raw[:])
+		b.seed = binary.LittleEndian.Uint64(raw[:]) | 1
+	})
+	return b.seed, b.seedErr
+}
+
 // crashSettings reads the seed and the count from the environment, drawing
 // a seed when none is given.
 func crashSettings(t *testing.T) (seed uint64, count int) {
@@ -401,11 +493,10 @@ func crashSettings(t *testing.T) (seed uint64, count int) {
 		count = max(n, shortPoints)
 	}
 	if seed == 0 {
-		var b [8]byte
-		if _, err := rand.Read(b[:]); err != nil {
+		var err error
+		if seed, err = drawnSeed(); err != nil {
 			t.Fatal(err)
 		}
-		seed = binary.LittleEndian.Uint64(b[:]) | 1
 	}
 	return seed, count
 }
@@ -467,6 +558,16 @@ func fullRun(t *testing.T, n int) []string {
 		t.Fatalf("the full run of %d files left:\n%s", n, strings.Join(bad, "\n"))
 	}
 	return out
+}
+
+// wantPoints is how long a draw of count points from m is: count, or every
+// boundary of m where there are fewer.
+func wantPoints(count int, m map[int][]string) int {
+	all := 0
+	for _, at := range m {
+		all += len(at)
+	}
+	return min(count, all)
 }
 
 // drawPoints draws count points from seed, taking each stage in turn so

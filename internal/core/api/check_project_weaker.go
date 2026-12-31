@@ -43,6 +43,14 @@ func (c *placedCheck) noteWeaker(tool string, files []plugin.File, line plugin.C
 		found.lines = weakerOf(tool, line, files, string(c.l.Root))
 	}
 	c.weak = append(c.weak, found)
+	c.noteLocked(ownWeaker{rule: line.Rule, file: line.File, line: line.Line, unsure: line.Looser == nil})
+}
+
+// noteLocked keeps k for the locked rules, where the check holds any.
+func (c *placedCheck) noteLocked(k ownWeaker) {
+	if c.weakerSeen != nil {
+		c.weakerSeen[k] = true
+	}
 }
 
 // weakerOf is what the record holds of line, which the plugin of tool named: a
@@ -219,6 +227,7 @@ func (c *placedCheck) weakerRecord(file string) (out project.WeakerRecord, there
 	default:
 		c.ask.read.noteBytes(file, data)
 		out, err = project.ParseWeakerRecord(file, data)
+		out = out.Renamed(project.CurrentIDs(c.in.book.Rules))
 	}
 	if err != nil {
 		c.out.Findings = append(c.out.Findings, gateFinding(model.GateToolConfig, "file "+file, file, 0,

@@ -43,6 +43,11 @@ func (w *upgradeWrite) harnesses(ctx context.Context, to pinnedRelease) error {
 	if len(names) == 0 {
 		return nil
 	}
+	if agentsHeld(l, to.book()) {
+		// no file is planned, so the lock keeps the list of those written before
+		w.kept = append(w.kept, r.say(heldAgents(l, r.lock.WrittenFiles())))
+		return nil
+	}
 	start := path.Join(string(l.Root), l.Folder)
 	root, err := r.p.Tree.Open(start)
 	if err != nil {
@@ -53,22 +58,22 @@ func (w *upgradeWrite) harnesses(ctx context.Context, to pinnedRelease) error {
 	if o.refused != nil {
 		return o.refused
 	}
-	tables, _, err := bookOfRelease(r.p, to, to.book, pin, r.ask.Releases.Contracts)
+	tables, _, err := bookOfRelease(r.p, to, to.book(), pin, r.ask.Releases.Contracts)
 	if err != nil {
 		return err
 	}
 	// the lines of change are judged as check judges them
 	kept := l.WithPackages(w.packages)
 	kept.Pin.Changes = slices.Concat(l.Pin.Changes, r.keep.changed)
-	changed, err := agentChanged(ctx, r.p.Owned, r.ask.NamesFile, kept, to.book, dateOf(r.ask.Today))
+	changed, err := agentChanged(ctx, r.p.Owned, r.ask.NamesFile, kept, to.book(), dateOf(r.ask.Today))
 	if err != nil {
 		return err
 	}
-	pairs, err := changed.withOwnPairs(ctx, ownOf{r.p, kept, r.ask.OpenHistory}, releaseExamples(to), to.book, dateOf(r.ask.Today), releasePairs(r.p, to))
+	pairs, err := changed.withOwnPairs(ctx, ownOf{r.p, kept, r.ask.OpenHistory}, releaseExamples(to), to.book(), dateOf(r.ask.Today), releasePairs(r.p, to))
 	if err != nil {
 		return err
 	}
-	if w.agents, err = agentsFrom(ctx, r.p, agentSource{said: changed, root: root, start: start, pin: left, open: o.open, lock: lock, tables: tables, joined: joinedOf(to, to.book), ask: r.ask, added: r.keep.added, skips: r.skips, pairs: pairs}); err != nil {
+	if w.agents, err = agentsFrom(ctx, r.p, agentSource{said: changed, root: root, start: start, pin: left, open: o.open, lock: lock, tables: tables, joined: joinedOf(to, to.book()), ask: r.ask, added: r.keep.added, skips: r.skips, pairs: pairs}); err != nil {
 		return err
 	}
 	w.agentSections = agentsInPlan(o.open, w.agents.targets, w.agents, r.ask.Line, r.say)

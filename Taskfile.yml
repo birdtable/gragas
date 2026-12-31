@@ -110,11 +110,14 @@ vars:
   # The commit's skip is off here too, declared where gragas check reads it: the commit's call passes STAGED_ONLY 1
   # down to its four members and the push's passes 0, so this default decides nothing and the environment cannot turn it on.
   STAGED_ONLY: "0"
-  # explorer-test runs whole unless a caller shards it: explorer-test-a and -b pass SHARD 1/2 and 2/2 down, ci-explorer-test-a, -b and -c 1/3 to 3/3,
+  # task tools installs the explorer's npm packages and the browsers unless its call says otherwise: gate/ci-prepare.sh
+  # passes 1 in a unit job, and declared here the environment cannot leave them out.
+  NO_EXPLORER: "0"
+  # explorer-test runs whole unless a caller shards it: explorer-test-a and -b pass SHARD 1/2 and 2/2 down, ci-explorer-test-a, -b, -c and -d 1/4 to 4/4,
   # and no other caller passes one, so this default decides nothing and the environment (the test job's own SHARD
   # among it) cannot make a tier run part of the explorer's vitest files.
   SHARD: ""
-  # explorer-test runs every engine unless a caller names one: ci-explorer-test-a, -b and -c pass chromium down, the one engine whose
+  # explorer-test runs every engine unless a caller names one: ci-explorer-test-a, -b, -c and -d pass chromium down, the one engine whose
   # libraries the caller's runner installs, and no other caller passes one, so this default decides nothing and the
   # environment cannot narrow a tier's explorer-test.
   BROWSER_ENGINES: ""
@@ -511,6 +514,7 @@ tasks:
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
       - task: full-checks
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      - task: lint
       - task: test
     # self-check fetches into this tree's .gragas/, so it runs after the tests, never beside them.
     cmds:
@@ -518,7 +522,8 @@ tasks:
       - task: plugin-limits
 
   # Every full member but test, which the release tier leaves out: test-uncached runs the same packages again,
-  # -race, shuffled, from nothing. The release tier takes these, push-checks and its own.
+  # -race, shuffled, from nothing, and but lint, which the release runs apart from its members, since beside them it
+  # ran past its time limit on a hosted macOS runner. The release tier takes these, push-checks and its own.
   # wide-packages is the first, so it runs beside them.
   full-checks:
     internal: true
@@ -528,7 +533,6 @@ tasks:
       - task: vuln
       - task: licences
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
-      - task: lint
       - task: journeys-smoke
       - task: journeys-goldens
       - task: explorer-typecheck
@@ -626,6 +630,9 @@ tasks:
         timeout: 10m
       - task: release-members
         timeout: 113m
+      # lint runs alone, after the members: beside them it ran past its time limit.
+      - task: lint
+        timeout: 10m
       # self-check fetches into this tree's .gragas/, so it runs after the members, never beside the tests.
       - task: self-check
         timeout: 10m
@@ -727,7 +734,7 @@ tasks:
       - task: test-heavy-commands
 
   release-checks-part:
-    desc: "A part of the release tier: the guard, the checks (push-checks, full-checks, names) and the self-check; the night's ci-release-checks runs it"
+    desc: "A part of the release tier: the guard, the checks (push-checks, full-checks, names), lint and the self-check; the night's ci-release-checks runs it"
     cmds:
       - task: gate-build
         timeout: 5m
@@ -742,6 +749,8 @@ tasks:
         timeout: 10m
       - task: release-checks-members
         timeout: 60m
+      - task: lint
+        timeout: 10m
       - task: self-check
         timeout: 10m
 
@@ -849,10 +858,12 @@ tasks:
       # file to a checked tree.
       # A pin row with a host names the platform its tree was measured as; the install passes it on.
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok >/dev/null 2>&1 || test -e .tools/playwright-1.65.0 || ({{.GATE}} pnpm -C explorer --tools \"{{.TOOLS}}\" --program node --env \"PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0\" --browsers-row {{OS}}/{{ARCH}} -- node_modules/playwright/cli.js install chromium-headless-shell webkit && cd \"{{.ROOT_DIR}}/.tools/playwright-1.65.0\" && for d in */; do : >> \"${d}DEPENDENCIES_VALIDATED\"; done)"
+        if: '[ "{{.NO_EXPLORER}}" != 1 ]'
         timeout: 20m
       # A system whose row says unmeasured places no browser and ends here green with one line; the members
       # that run a browser call browsers without the flag and refuse it by name.
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok"
+        if: '[ "{{.NO_EXPLORER}}" != 1 ]'
         timeout: 20m
       # The rulebook release .gragas/pin.json names, fetched into .tools/releases and kept only on the pin's
       # fingerprint (.gragas/pin-fingerprint); a copy already there with it is left as it is. The tests and the gate read it from there.
@@ -885,6 +896,7 @@ tasks:
     desc: The explorer's and tools/.node's pnpm installs, frozen to their locks; the pre-push hook runs it in the throwaway tree it checks a pushed commit in
     cmds:
       - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- install --frozen-lockfile --ignore-scripts'
+        if: '[ "{{.NO_EXPLORER}}" != 1 ]'
         timeout: 20m
       - cmd: '{{.GATE}} pnpm -C tools/.node --tools "{{.TOOLS}}" -- install --frozen-lockfile --config.dangerously-allow-all-builds=false --config.strict-dep-builds=true'
         timeout: 20m
@@ -1114,10 +1126,11 @@ tasks:
       - cmd: "{{.GATE}} self-check"
         timeout: 10m
 
-  # No limit of the host refuses a released plugin. It loads modules fetched from other repositories, so it runs on
-  # GitHub Actions alone: anywhere else gragas-dev leaves it out and says so.
+  # No limit of the host refuses a released plugin, and gragas judges a config that extends a base in a package beside
+  # it by the released tsc plugin, approved in a state folder of the journey's own. It runs code fetched from other
+  # repositories, so it runs on GitHub Actions alone: anywhere else gragas-dev leaves it out and says so.
   plugin-limits:
-    desc: Every released plugin opens under the host's limits and answers alike in both engines
+    desc: Every released plugin opens under the host's limits and answers alike in both engines, and gragas judges a config by the released tsc plugin
     cmds:
       - cmd: "{{.GATE}} plugin-limits"
         timeout: 8m
@@ -2025,11 +2038,11 @@ tasks:
         timeout: 2m
 
   crash:
-    desc: Crash injection at 400 seeded boundaries, 100 recoveries in their roll-back, and every boundary of each writing command of gate/crash.json
+    desc: Crash injection at every boundary, drawn from a seed (400 asked for), 100 recoveries in their roll-back, and every boundary of each writing command of gate/crash.json
     env:
       CRASH_POINTS: "400"
     cmds:
-      - cmd: go test -count=1 -shuffle=on -timeout {{.TEST_TIMEOUT}} -run '^(TestACrash(AtAnyBoundaryLeavesTheRootBeforeOrAfterThePlan|InsideTheRollBackIsRolledBackAgain)|TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter)$' ./internal/journeys
+      - cmd: go test -count=1 -shuffle=on -timeout {{.TEST_TIMEOUT}} -run '^(TestACrash(AtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart[1-4]|InsideTheRollBackIsRolledBackAgain)|TestEveryWritingCommandKilledAtABoundaryIsBeforeOrAfter)$' ./internal/journeys
         timeout: 30m
 
   # The pty journeys are built only where a pty is (their file's build line), so on another system go test ran none and
@@ -2152,33 +2165,40 @@ tasks:
     cmds:
       - task: plugin-limits
 
-  # explorer-test in Chromium alone, in three jobs, each a third of the explorer's own vitest run: two came too close
-  # to their ten minutes. The packages' own tests run in the last third only (scripts/test-all.ts), the lightest.
+  # explorer-test in Chromium alone, in four jobs, each a quarter of the explorer's own vitest run's files: the longest
+  # of three made the full run long. The packages' own tests run in the last part only (scripts/test-all.ts).
   ci-explorer-test-a:
-    desc: The first third of explorer-test in Chromium, as the caller's extra check until the shared web input holds it (WebKit runs in the night's ci-release-checks, the release tier)
+    desc: The first quarter of explorer-test in Chromium, as the caller's extra check until the shared web input holds it (WebKit runs in the night's ci-release-checks, the release tier)
+    cmds:
+      - task: explorer-test
+        vars: {BROWSER_ENGINES: chromium, SHARD: "1/4"}
+        timeout: 10m
+
+  ci-explorer-test-b:
+    desc: The second quarter of explorer-test in Chromium, as ci-explorer-test-a
+    cmds:
+      - task: explorer-test
+        vars: {BROWSER_ENGINES: chromium, SHARD: "2/4"}
+        timeout: 10m
+
+  ci-explorer-test-c:
+    desc: The third quarter of explorer-test in Chromium, the shortest, with pack-paths, as ci-explorer-test-a
     cmds:
       # A red page test leaves pack-paths unrun, so a failed run runs it here (red again if pack-paths was the red one).
       - defer: '{{if .EXIT_CODE}}{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --program node -- scripts/pack-paths.ts{{end}}'
         timeout: 5m
       - task: explorer-test
-        vars: {BROWSER_ENGINES: chromium, SHARD: "1/3"}
+        vars: {BROWSER_ENGINES: chromium, SHARD: "3/4"}
         timeout: 10m
       # After the tests, never beside them: it writes each package's dist. It fails anywhere but on GitHub Actions.
       - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --program node -- scripts/pack-paths.ts'
         timeout: 5m
 
-  ci-explorer-test-b:
-    desc: The second third of explorer-test in Chromium, as ci-explorer-test-a
+  ci-explorer-test-d:
+    desc: The last quarter of explorer-test in Chromium, with the packages' own tests, as ci-explorer-test-a
     cmds:
       - task: explorer-test
-        vars: {BROWSER_ENGINES: chromium, SHARD: "2/3"}
-        timeout: 10m
-
-  ci-explorer-test-c:
-    desc: The last third of explorer-test in Chromium, with the packages' own tests, as ci-explorer-test-a
-    cmds:
-      - task: explorer-test
-        vars: {BROWSER_ENGINES: chromium, SHARD: "3/3"}
+        vars: {BROWSER_ENGINES: chromium, SHARD: "4/4"}
         timeout: 10m
 
   ci-explorer-typecheck:

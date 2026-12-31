@@ -67,10 +67,13 @@ type BundleAsk struct {
 	Toward []model.Book
 	// aged, when not nil, is set to what the age of the grid's cells came to.
 	aged *proofAge
-	// notes, when not nil, is set to what the presets' generation noted.
+	// notes, when not nil, is added what a lock of the base kept in a preset
+	// and what the presets' generation noted.
 	notes *[]project.Said
 	// taken are the checks of the rulebook's base
 	taken takenCode
+	// under is the base's own book, whose locks hold in the release's presets
+	under model.Book
 }
 
 // AssembleBundle is the bundle of the rulebook at ask.Root: its book, the
@@ -106,6 +109,13 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	rk := newRankers(p.Plugins, ask.Root).reading(book.Identity)
 	book = rk.told(ctx, book)
 	chain := link.ChainOf(book, rk.of(ctx))
+	var kept []project.Said
+	if ask.under.Identity.Name != "" {
+		kept = keptByLock(&chain, book, ask.under, link.ChainOf(rk.told(ctx, ask.under), rk.of(ctx)))
+	}
+	if ask.notes != nil {
+		*ask.notes = append(*ask.notes, kept...)
+	}
 	rk.open(ctx)
 	adapters := adaptersOf(book, rk.by)
 	if err := rk.close(); err != nil {

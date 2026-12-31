@@ -24,7 +24,6 @@
   --color-mark-warns: var(--gr-mark-warns);
   --color-observation-absent: var(--gr-observation-absent);
   --color-observation-as-set: var(--gr-observation-as-set);
-  --color-observation-excluded: var(--gr-observation-excluded);
   --color-observation-tighter: var(--gr-observation-tighter);
   --color-observation-unmapped: var(--gr-observation-unmapped);
   --color-observation-weaker: var(--gr-observation-weaker);

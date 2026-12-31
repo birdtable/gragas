@@ -40,7 +40,6 @@ const (
 func lineWorld(t *testing.T, c lineTool) *explained {
 	t.Helper()
 	doc := releasedBook(t)
-	doc.Exclusions = nil
 	at := slices.IndexFunc(doc.Rules, func(r model.Rule) bool { return r.ID == lineRule })
 	b := doc.Rules[at].Bindings[0]
 	b.Tool, b.Target, b.Key, b.Rung, b.Value, b.Options = c.tool, model.TargetType(c.target), lineKey, 0, true, nil

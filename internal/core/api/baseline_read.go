@@ -45,8 +45,10 @@ func readReport(ctx context.Context, p port.Ports, la LedgerAsk, count model.Cou
 	if err := out.readRecord(p, la, mask); err != nil {
 		return none, err
 	}
+	out.record = out.record.Renamed(project.CurrentIDs(got.book().Rules))
+	out.have = out.record.Findings
 	plugins := la.Project.Plugins
-	chosen, err := chosenPlugins(ctx, plugins.Plugins, plugins.Root, got.book.Identity.Tested)
+	chosen, err := chosenPlugins(ctx, plugins.Plugins, plugins.Root, got.book().Identity.Tested)
 	if err != nil {
 		return none, err
 	}

@@ -56,6 +56,40 @@ func (c Cache) Answer(root model.Root, key string) ([]byte, bool) {
 	return []byte(answer), true
 }
 
+// AnswerKeys is the keys of root's answers by the names of their files, with no
+// file read: whether one is believed is Answer's to say. A folder that cannot
+// be listed has none.
+func (c Cache) AnswerKeys(root model.Root) []string {
+	files, err := c.answerFiles(root)
+	if err != nil {
+		return nil
+	}
+	keys := make([]string, 0, len(files))
+	for _, rel := range files {
+		keys = append(keys, strings.TrimPrefix(path.Base(rel), answerName(root, "")))
+	}
+	return keys
+}
+
+// answerFiles is the files of root's answers, by their names.
+func (c Cache) answerFiles(root model.Root) ([]string, error) {
+	folder := c.Rel(kindAnswers, answerName(root, RootDigest("")))
+	if folder == "" {
+		return nil, nil
+	}
+	entries, err := c.Tree.List(c.Folder, path.Dir(folder), model.Every)
+	if err != nil {
+		return nil, fmt.Errorf("the %s cache could not be listed: %w", kindAnswers, err)
+	}
+	var files []string
+	for _, e := range entries {
+		if !e.Dir && strings.HasPrefix(path.Base(e.Path), answerName(root, "")) {
+			files = append(files, e.Path)
+		}
+	}
+	return files, nil
+}
+
 // KeepAnswer keeps answer for root under key, and says whether it did. One
 // that cannot be kept, for any reason, is asked again the next time.
 func (c Cache) KeepAnswer(root model.Root, key string, answer []byte) bool {
@@ -69,17 +103,13 @@ func (c Cache) KeepAnswer(root model.Root, key string, answer []byte) bool {
 	return err == nil && len(written) <= AnswerLimit && c.write(rel, kindAnswers, body) == nil
 }
 
-// TrimAnswers removes the oldest of root's answers until at most files of them
+// TrimAnswers removes the oldest of root's answers until at most count of them
 // are left, holding at most size bytes, and each that cannot be read; and
 // forgets the digest of every file removed.
-func (c Cache) TrimAnswers(root model.Root, files, size int) error {
-	folder := c.Rel(kindAnswers, answerName(root, RootDigest("")))
-	if folder == "" {
-		return nil
-	}
-	entries, err := c.Tree.List(c.Folder, path.Dir(folder), model.Every)
+func (c Cache) TrimAnswers(root model.Root, count, size int) error {
+	files, err := c.answerFiles(root)
 	if err != nil {
-		return fmt.Errorf("the %s cache could not be listed: %w", kindAnswers, err)
+		return err
 	}
 	type file struct {
 		rel  string
@@ -87,22 +117,19 @@ func (c Cache) TrimAnswers(root model.Root, files, size int) error {
 		size int
 	}
 	var kept []file
-	for _, e := range entries {
-		if e.Dir || !strings.HasPrefix(path.Base(e.Path), RootDigest(root)+"-") {
-			continue
-		}
-		body, made, ok := c.read(e.Path, kindAnswers)
+	for _, rel := range files {
+		body, made, ok := c.read(rel, kindAnswers)
 		answer, isAnswer := body["answer"].(canon.String)
 		if !ok || !isAnswer {
 			made = 0 // first to go
 		}
-		kept = append(kept, file{e.Path, made, len(answer)})
+		kept = append(kept, file{rel, made, len(answer)})
 	}
 	slices.SortFunc(kept, func(a, b file) int { return cmp.Or(cmp.Compare(b.made, a.made), strings.Compare(a.rel, b.rel)) })
 	held, over := 0, len(kept)
 	for i, f := range kept {
 		held += f.size
-		if f.made == 0 || i >= files || held > size {
+		if f.made == 0 || i >= count || held > size {
 			over = i
 			break
 		}

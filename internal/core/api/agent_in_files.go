@@ -34,7 +34,7 @@ func agentsPlan(ctx context.Context, p port.Ports, root model.Root, open []harne
 	if err != nil {
 		return agentFiles{}, err
 	}
-	_, tables, joined, _, err := pinnedTables(ctx, p, l, ask)
+	_, tables, joined, _, err := agentTables(ctx, p, l, ask)
 	if err != nil {
 		return agentFiles{}, err
 	}
@@ -51,7 +51,7 @@ func agentsPlan(ctx context.Context, p port.Ports, root model.Root, open []harne
 	if err != nil {
 		return agentFiles{}, err
 	}
-	pairs, err := changed.withOwnPairs(ctx, ownOf{p, l, ask.OpenHistory}, projectExamples(l), book, dateOf(ask.Today), lockPairs(p, l))
+	pairs, err := changed.withOwnPairs(ctx, ownOf{p, l, ask.OpenHistory}, projectExamples(l), book, dateOf(ask.Today), lockPairs(p, l, book))
 	if err != nil {
 		return agentFiles{}, err
 	}

@@ -51,7 +51,7 @@ func unfetched(t *testing.T, more ...string) *journalProcess {
 		`"rows":[{"left":"go.errors.1","mark":"none","reason":"demo has none"}]}` + "\n"
 	w := j.sc.out
 	w.ReadTables(coreapi.LoadQueries())
-	w.SeedSchemas("v3/rulemap.schema.json", "v3/exclusions.schema.json")
+	w.SeedSchemas("v3/rulemap.schema.json")
 	w.Seed(".", files)
 	j.p.Args = append([]string{"archive", "demo"}, more...)
 	return j

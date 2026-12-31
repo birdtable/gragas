@@ -31,7 +31,7 @@ func severalChain(ctx context.Context, p port.Ports, root model.Root, got *pinne
 	id := joinedIDs(*got)
 	var out model.Chain
 	for i, e := range got.entries {
-		own, chain, err := presetChain(ctx, p, e.held.Root, e.book)
+		own, chain, err := presetChain(ctx, p, e.held.Root, e.book())
 		if err != nil {
 			return model.Book{}, model.Chain{}, err
 		}

@@ -13,6 +13,10 @@ type Answers interface {
 	Kept(m plugin.Tool, request []byte, scratch string) ([]byte, bool)
 	// Keep keeps answer, a good one, for that request.
 	Keep(m plugin.Tool, request []byte, scratch string, answer []byte)
+	// Answered is whether an earlier run kept an answer of the module of m,
+	// whatever it was asked. It says what will probably be asked and nothing
+	// of what an answer holds: Kept alone says whether one is believed.
+	Answered(m plugin.Tool) bool
 }
 
 // Keeper is a plugin that can answer from Answers in place of its module.

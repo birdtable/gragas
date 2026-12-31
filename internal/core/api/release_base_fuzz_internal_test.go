@@ -164,3 +164,47 @@ func FuzzOnBase(f *testing.F) {
 		}
 	})
 }
+
+// FuzzReadBaseRow (tests.generated.1): whatever a rulebook.json holds, its base
+// row is read with a base or not at all, and one that is no JSON object is
+// refused.
+func FuzzReadBaseRow(f *testing.F) {
+	for _, s := range []string{
+		"", "{", "null", "[]", `{"name":"a"}`, `{"base":7}`, `{"base":{}}`,
+		`{"name":"a","base":{"name":"b","version":"1.0.0","source":"https://example.invalid/b"}}`,
+	} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		w := porttest.NewWorld(t)
+		root := w.Seed("/book", map[string]string{format.RulebookFile: text})
+		row, err := readBaseRow(w.Ports(), root, func(s string) string { return s })
+		if err == nil && row.base == nil {
+			t.Errorf("%q is read with no base", text)
+		}
+		var top map[string]json.RawMessage
+		if json.Unmarshal([]byte(text), &top) != nil && err == nil {
+			t.Errorf("%q is no JSON object and is read", text)
+		}
+	})
+}
+
+// FuzzDifferencesIn (tests.generated.1): whatever a differences.json holds, it
+// is read or refused, never both, and only JSON is read.
+func FuzzDifferencesIn(f *testing.F) {
+	for _, s := range []string{
+		"", "{", "null", "[]", `{"differences":null}`, `{"differences":[null]}`, `{"differences":[{"rule":7}]}`,
+		`{"differences":[{"rulebook":"b","rule":"a.b.1","kind":"value","was":1,"is":{"x":[2]}}]}`,
+	} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		rows, err := differencesIn(data)
+		if err != nil && rows != nil {
+			t.Errorf("%q gives %d rows beside %v", data, len(rows), err)
+		}
+		if err == nil && !json.Valid(data) {
+			t.Errorf("%q is not JSON and is read", data)
+		}
+	})
+}

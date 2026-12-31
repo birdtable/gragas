@@ -49,11 +49,13 @@ func rulebook() ddl.Table {
 			{Name: "trial_releases", Type: ddl.Integer, Check: "trial_releases >= 1", Comment: "the releases a rule is on trial for"},
 			{Name: "review_days", Type: ddl.Integer, Check: "review_days >= 1", Comment: "the days between reviews of a rule"},
 			{Name: "presets_in_tree", Type: ddl.Bool, Nullable: true, Comment: "false: the release makes the generated presets and none lies in the tree; left out or true: they lie in the tree"},
+			{Name: "private", Type: ddl.Bool, Nullable: true, Comment: "true: the rules' texts are built into no project whose pin does not say private"},
 			setting(model.SettingSizeGuard, "the size guard of an answer, in tokens; left out: gragas's own"),
 			setting(model.SettingCopyThreshold, "the rows of a rulebook from which the store keeps a copy of it; left out: gragas's own"),
 			setting("agents_max_file_bytes", "the most bytes of the agent index and of each rule file for agents; left out: gragas's own"),
 			setting("review_max_file_bytes", "the most bytes of each file written for a reviewer; left out: gragas's own"),
 			{Name: "require", Type: ddl.List, Nullable: true, Comment: "the fields every line of a project that touches a rule of this rulebook must hold: reason, owner, approved_by, review_by; left out: none"},
+			{Name: "lock", Type: ddl.List, Nullable: true, Comment: "the locked rules, each a rule's id or subject:<name>, which a project takes as they are; left out: none"},
 			required("licence_rules", "the licence of the rules"),
 			optional("licence_checker_code", "the licence of the checker code"),
 			optional("licence_presets", "the licence of the presets"),
@@ -78,6 +80,24 @@ func rulebookOwners() ddl.Table {
 			{Name: "checker_publishers", Type: ddl.Bool, Comment: "true: the owner may publish checker code"},
 		},
 		PrimaryKey: []string{"owner_id"},
+	}
+}
+
+// rulebookAllows are the lines that open a locked rule for one project.
+func rulebookAllows() ddl.Table {
+	return ddl.Table{
+		Name:    "rulebook_allows",
+		Comment: "rulebook_allows are the lines of allow, each of which opens one locked rule for one project until a day.",
+		Columns: []ddl.Column{
+			required("rule_id", "the locked rule it opens"),
+			required("project", "the name in the pin of the project it opens the rule for"),
+			required("reason", "why"),
+			required("until_day", "the last day it holds, YYYY-MM-DD"),
+			optional("owner", "who answers for it"),
+			optional("approved_by", "who agreed to it, a recorded name that nothing verifies"),
+			optional("review_by", "the day to look at it again, YYYY-MM-DD"),
+		},
+		PrimaryKey: []string{"rule_id", "project"},
 	}
 }
 
@@ -108,8 +128,32 @@ func rulebookBases() ddl.Table {
 			required("other_rulebook", "the layer"),
 			required("version", "the release of it that was built on"),
 			required("fingerprint", "the hash of its files"),
+			{Name: "lock", Type: ddl.List, Nullable: true, Comment: "the rules it locks, each by its id; left out: none"},
+			{Name: "require", Type: ddl.List, Nullable: true, Comment: "the fields it asks of every line of a project that touches one of its rules; left out: none"},
+			{Name: "require_rules", Type: ddl.List, Nullable: true, Comment: "the rules of its release, which are those it asks the fields of"},
 		},
 		PrimaryKey: []string{"other_rulebook"},
+	}
+}
+
+// rulebookBaseAllows are the lines of allow of the layers below a release made
+// on a base.
+func rulebookBaseAllows() ddl.Table {
+	return ddl.Table{
+		Name:    "rulebook_base_allows",
+		Comment: "rulebook_base_allows are the lines of allow of the layers below a release made on a base, each of which opens one lock of its own layer for one project until a day.",
+		Columns: []ddl.Column{
+			required("other_rulebook", "the layer that wrote it"),
+			required("rule_id", "the rule that layer locks and it opens"),
+			required("project", "the name in the pin of the project it opens the rule for"),
+			required("reason", "why"),
+			required("until_day", "the last day it holds, YYYY-MM-DD"),
+			optional("owner", "who answers for it"),
+			optional("approved_by", "who agreed to it, a recorded name that nothing verifies"),
+			optional("review_by", "the day to look at it again, YYYY-MM-DD"),
+		},
+		PrimaryKey:  []string{"other_rulebook", "rule_id", "project"},
+		ForeignKeys: []ddl.ForeignKey{refer("rulebook_bases", "other_rulebook")},
 	}
 }
 

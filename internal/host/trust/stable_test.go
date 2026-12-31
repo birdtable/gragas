@@ -105,19 +105,12 @@ func TestTheStableTempFolderIsTmpInTheTempFolderOfTheAccount(t *testing.T) {
 }
 
 // ownHomes makes a temporary folder of the test's own, so no other test's sweep
-// is in its Homes, and answers the variable and the value that the test sets
-// itself, as t.Setenv(ownHomes(t)): paralleltest reads there that the test is
-// not parallel. Where the system reads more than one, the others are set here.
-// A Home that another sweep is still removing is there and has a new time, so a
-// sweep leaves it to that one, and a look finds it.
+// is in its Homes, and answers what SetTemp answers, for the test to say as
+// t.Setenv(ownHomes(t)). A Home that another sweep is still removing is there
+// and has a new time, so a sweep leaves it to that one, and a look finds it.
 func ownHomes(t *testing.T) (name, dir string) {
 	t.Helper()
-	dir = filestest.Private(t)
-	names := configtest.TempNames(t)
-	for _, other := range names[1:] {
-		t.Setenv(other, dir)
-	}
-	return names[0], dir
+	return configtest.SetTemp(t, filestest.Private(t))
 }
 
 // TestSweepHomesRemovesTheHomesNoRunHolds: a Home whose run has
@@ -288,11 +281,7 @@ func TestAFreshFolderIsItsCallersAloneAndGoesWithItsRemoval(t *testing.T) {
 func TestARunHomeThroughALinkedTempFolderIsGivenByItsRealPath(t *testing.T) {
 	real, link := filestest.Private(t), filepath.Join(filestest.Private(t), "link")
 	testenv.Link(t, real, link)
-	names := configtest.TempNames(t)
-	t.Setenv(names[0], link)
-	for _, name := range names[1:] {
-		t.Setenv(name, link)
-	}
+	t.Setenv(configtest.SetTemp(t, link))
 	home, remove, err := RunHome(nil, nil)
 	if err != nil {
 		t.Fatal(err)

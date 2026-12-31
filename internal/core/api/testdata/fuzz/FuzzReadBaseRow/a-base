@@ -1,0 +1,2 @@
+go test fuzz v1
+string("{\"name\":\"a\",\"base\":{\"name\":\"b\",\"version\":\"1.0.0\",\"source\":\"https://example.invalid/b\"}}")

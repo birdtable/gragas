@@ -17,7 +17,7 @@ const Order = 441
 // Row is the one declaration of plan.
 func Row() kit.Command {
 	return kit.Command{
-		Name: "plan", Order: Order, Spec: true, Context: kit.InProject, Ends: kit.EndsReport, State: kit.Built,
+		Name: "plan", Order: Order, Spec: true, Context: kit.InBoth, Ends: kit.EndsReport, State: kit.Built,
 		Summary: "Show what a change of the pin or a new release would do",
 		Examples: [2]kit.Example{
 			{Line: "gragas plan", Does: "what an edit of the pin would change"},
@@ -31,7 +31,7 @@ func Row() kit.Command {
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
 	c := &cobra.Command{
-		Use:   "plan",
+		Use:   "plan [rulebook|project]",
 		Short: "Show what a change of the pin or a new release would do",
 		Long: `Show what a change would do to a project's rules before it is made.
 It writes nothing in the project, and it fetches a release into the
@@ -57,10 +57,17 @@ Each rule that differs stands under one heading:
 It names the skips and the project's own lines that stand on a rule the
 change moves, and counts the new rules of subjects the pin does not take.
 
+In a rulebook's folder it shows what a newer release of its base brings:
+the rules added, changed and gone, and what each does to the rulebook's
+own skip, level and change lines. Without --to it is the newest release
+the base's source lists. A folder that is both a rulebook and a project
+says which: plan rulebook or plan project.
+
   gragas plan
   gragas plan --to 1.2.0
   gragas plan --json`,
-		Args: cobra.NoArgs,
+		Args:      cobra.MaximumNArgs(1),
+		ValidArgs: []string{"rulebook", "project"},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return s.Exit(s.WouldChange(cmd.Context(), cmd))
 		},

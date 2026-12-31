@@ -79,8 +79,8 @@ afterEach(() => {
 });
 
 describe("the registry", () => {
-  test("holds the twenty parts", () => {
-    expect(parts).toHaveLength(20);
+  test("holds the twenty-one parts", () => {
+    expect(parts).toHaveLength(21);
   });
 
   test("excuses no more than the shrink-only list allows", () => {

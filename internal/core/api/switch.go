@@ -261,7 +261,10 @@ func readSwitched(ctx context.Context, p port.Ports, who string, sa SwitchAsk, s
 	}
 	// before the pin is read back with the rulebook that arrives, which would
 	// refuse such a line with other words
-	if err := leftNamed(ctx, w.r, l, from.book, sa.Rulebook); err != nil {
+	if w.packages, err = leftNamed(ctx, w.r, l, from.book(), sa.Rulebook); err != nil {
+		return switching{}, err
+	}
+	if w.own, err = switchOwnRules(ctx, w.r, l); err != nil {
 		return switching{}, err
 	}
 	if several != nil {
@@ -279,21 +282,4 @@ func readSwitched(ctx context.Context, p port.Ports, who string, sa SwitchAsk, s
 	}
 	got.from = from
 	return w.made(ctx, got)
-}
-
-// readLedger reads the record of old findings beside l's pin, where there is
-// one.
-func (w *switchWrite) readLedger(p port.Ports, l project.Loaded, sa SwitchAsk) error {
-	file := besidePin(l, sa.Project.Files.Baselines)
-	if file == "" {
-		return nil
-	}
-	var err error
-	if w.ledger, err = projectFile(p.Tree, l.Root, file); err != nil || !w.ledger.exists {
-		return err
-	}
-	if w.record, err = parseRecord(p.Owned, sa.Project.NamesFile, w.ledger.file, w.ledger.data); err != nil {
-		return projectNotReady(err)
-	}
-	return nil
 }

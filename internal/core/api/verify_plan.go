@@ -112,6 +112,7 @@ func planVerify(ctx context.Context, p port.Ports, start, pinFile string, ask ve
 	if err != nil {
 		return verifyPlanned{}, err
 	}
+	out.faults = faultsHeld(out.faults, book.Rules, out.plan.Jobs)
 	return out, nil
 }
 

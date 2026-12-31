@@ -35,6 +35,10 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 			return strings.Replace(boundStandin(t)(book), end, `"run_point": "commit"}, {"tool": "standin", "target": "`+target+`", "key": "`+key+`", "value": true, "severity": "error", "rung": 1, "run_point": "commit"}]},`, 1)
 		}
 	}
+	// renumbered is the book where the rule was go.errors.8 before
+	renumbered := func(book string) string {
+		return strings.Replace(boundStandin(t)(book), `"id": "go.errors.9",`, `"id": "go.errors.9", "aliases": ["go.errors.8"],`, 1)
+	}
 	secondKey := func(key string) func(string) string { return boundAt("source", key) }
 	recorded := standinRow + row("a off")
 	for name, c := range map[string]struct {
@@ -54,6 +58,7 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 		"recorded":                                 {record: recorded, listed: true},
 		"recorded, two entries of which a off":     {record: recorded, bundle: secondKey("b"), listed: true},
 		"recorded in the folder it is missing":     {record: recorded, lines: []plugin.CompareLine{weaker(1, "x")}, missing: []string{"x"}, listed: true},
+		"recorded under the rule's old id":         {record: strings.ReplaceAll(recorded, "go.errors.9", "go.errors.8"), bundle: renumbered, listed: true},
 		"no record":                                {upgrade: true},
 		"no weaker line of the rule":               {record: recorded, lines: []plugin.CompareLine{}},
 		"one of two weaker lines recorded":         {record: recorded, own: "a off\nb off\n", lines: []plugin.CompareLine{weaker(1), weaker(2)}},

@@ -2,6 +2,7 @@ package root
 
 import (
 	"context"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -58,6 +59,13 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 	if err != nil {
 		return s.uncheckedFolder(err)
 	}
+	base, at, typed, code, ok := s.subject(ctx, c, c.Flags().Args(), here)
+	if !ok {
+		return code
+	}
+	if base {
+		return k.upgradeBase(ctx, c, coreapi.BaseUpgradeAsk{Root: at, Version: given["to"], ContentHash: given["content-hash"], Typed: typed})
+	}
 	pask := k.projectAsk(string(here))
 	pask.Releases, pask.Fresh = s.releases(true, ""), freshGiven(c)
 	if pask.Books, err = s.bookAnswers(c); err != nil {
@@ -69,13 +77,13 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 			return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
 		}
 	}
-	return s.ruleChange(ctx, c, nil, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
+	return s.ruleChange(ctx, c, c.Flags().Args(), func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
 		w, err := s.withRemote(w, "upgrade")
 		if err != nil {
 			return nil, nil, err
 		}
 		held := func(version, fingerprint string) (string, error) {
-			_, line, err := s.planLines(commandArgv(c, "gragas upgrade", nil, map[string][]string{"to": {version}, "content-hash": {fingerprint}}))
+			_, line, err := s.planLines(commandArgv(c, strings.Join(append([]string{"gragas upgrade"}, c.Flags().Args()...), " "), nil, map[string][]string{"to": {version}, "content-hash": {fingerprint}}))
 			s.heldLine = line
 			return line, err
 		}

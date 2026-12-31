@@ -5,7 +5,6 @@ e3707d41e7e309452560ffb819d0e7a51e0a92a7462ad55a7970ecc404d13da3 out/README.md
 ---------------------------------------------------------------- out/README.md
 ---------------------------------------------------------------- out/changelog.json
 ---------------------------------------------------------------- out/fixture/README.md
----------------------------------------------------------------- out/fixture/accepted/exclusions.yaml
 ---------------------------------------------------------------- out/fixture/base/checkers.jsonl
 ---------------------------------------------------------------- out/fixture/base/checkers/wrapcheck-plugin/testdata/README.md
 ---------------------------------------------------------------- out/fixture/base/core/base/rules/errors.jsonl
@@ -68,7 +67,6 @@ e3707d41e7e309452560ffb819d0e7a51e0a92a7462ad55a7970ecc404d13da3 out/README.md
 ---------------------------------------------------------------- out/fixture/projects/weakened/packages/api/.gragas/manifest.json
 ---------------------------------------------------------------- out/fixture/projects/weakened/packages/web/.gragas/manifest.json
 ---------------------------------------------------------------- out/fixture/refused/decisions-no-title.yaml
----------------------------------------------------------------- out/fixture/refused/exclusions-number-zero.yaml
 ---------------------------------------------------------------- out/fixture/refused/history-no-who.jsonl
 ---------------------------------------------------------------- out/fixture/refused/identity-no-version.yaml
 ---------------------------------------------------------------- out/fixture/refused/pin-unknown-field.json
@@ -78,7 +76,6 @@ e3707d41e7e309452560ffb819d0e7a51e0a92a7462ad55a7970ecc404d13da3 out/README.md
 ---------------------------------------------------------------- out/fixture/refused/terms-unknown-field.yaml
 ---------------------------------------------------------------- out/format/schema/v3/decisions.schema.json
 ---------------------------------------------------------------- out/format/schema/v3/defs.schema.json
----------------------------------------------------------------- out/format/schema/v3/exclusions.schema.json
 ---------------------------------------------------------------- out/format/schema/v3/history.schema.json
 ---------------------------------------------------------------- out/format/schema/v3/identity.schema.json
 ---------------------------------------------------------------- out/format/schema/v3/rule.schema.json
@@ -106,12 +103,6 @@ e3707d41e7e309452560ffb819d0e7a51e0a92a7462ad55a7970ecc404d13da3 out/README.md
 before-intent
 after-intent
 after-intent
-between-files
-between-files
-between-files
-between-files
-between-files
-between-files
 between-files
 between-files
 between-files

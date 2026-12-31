@@ -33,9 +33,6 @@ const (
 	HealthNoReviewBy = "no live rule has a review-by"
 	// HealthNoActivation is days-to-active-median's.
 	HealthNoActivation = "no rule went from proposed to active in the history"
-	// HealthNoHistory is a resolved set's, for each number that is read from
-	// the history: a release holds none, so the parent's part of it is unknown.
-	HealthNoHistory = "the parent's release holds no history"
 )
 
 // HealthNames are the names of the seven numbers, in S29's order.
@@ -66,15 +63,4 @@ func HealthReasons(name string) []string {
 		out = append(out, HealthStaleProof)
 	}
 	return out
-}
-
-// ResolvedHealthReasons are HealthReasons for the set an overlay presents over
-// its resolved chain (S54): a number that needs the history of every rule in it
-// is absent for the parent's, and for no reason of its own.
-func ResolvedHealthReasons(name string) []string {
-	switch name {
-	case HealthCompleteness, HealthAttentionSize, HealthDaysToActive:
-		return []string{HealthNoRules, HealthNoHistory}
-	}
-	return HealthReasons(name)
 }

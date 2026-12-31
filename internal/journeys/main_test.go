@@ -53,6 +53,12 @@ var b struct { //nolint:gochecknoglobals // one build for the whole run, made by
 	boundsOnce sync.Once
 	bounds     map[int][]string
 	failed     string
+
+	// seed is the crash injection's seed of a run that was given none, drawn
+	// once (drawnSeed), so the parts run in one process cut one draw.
+	seedOnce sync.Once
+	seed     uint64
+	seedErr  error
 }
 
 // gragas is the binary built from the tree for this run, the path to it: built
@@ -225,8 +231,10 @@ func suiteEnv(t *testing.T, env map[string]string) []string {
 	t.Helper()
 	set := map[string]string{"COLUMNS": "80", stateKey: stateHome(t), "GRAGAS_SHELL": "posix"}
 	maps.Copy(set, env)
-	// the word of GitHub Actions is the suite's to read, never the binary's
-	out := slices.DeleteFunc(configtest.Inherited(), func(e string) bool { return strings.HasPrefix(e, "GITHUB_ACTIONS=") })
+	// the words of GitHub Actions and of plugin-limits are the suite's to read, never the binary's
+	out := slices.DeleteFunc(configtest.Inherited(), func(e string) bool {
+		return strings.HasPrefix(e, "GITHUB_ACTIONS=") || strings.HasPrefix(e, configtest.JourneyPluginVar+"=")
+	})
 	for _, k := range slices.Sorted(maps.Keys(placed(set))) {
 		out = append(out, k+"="+placed(set)[k])
 	}

@@ -159,7 +159,7 @@ $ gragas --help --all
                                            wrote here
     leave [--flags]                        Take what gragas wrote out of a
                                            project
-    plan [--flags]                         Show what a change of the pin or a
+    plan [rulebook|project] [--flags]      Show what a change of the pin or a
                                            new release would do
     plugin [command]                       Prove, list, approve, add or upgrade
                                            a plugin, or say which contract this
@@ -185,8 +185,8 @@ $ gragas --help --all
     tags [command]                         Suggest, add or remove a tag of the
                                            project's pin
     tools                                  List the tools the rules bind to
-    upgrade [--flags]                      Move a project to a newer release of
-                                           its rulebook
+    upgrade [rulebook|project] [--flags]   Move a project or a rulebook to a
+                                           newer release
     validate [--flags]                     Check a rulebook and list what is
                                            wrong in it
     verify [command]                       Test that this project's own tool

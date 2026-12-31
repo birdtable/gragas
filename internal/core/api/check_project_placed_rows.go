@@ -182,13 +182,13 @@ func (c *placedCheck) mustUnread(must []model.RuleID) {
 	}
 }
 
-// failedBy is failed for err, with the plugin cause where the plugin was not
-// run. Where the packages the tool loads are not installed, the row says what
+// failedBy is failed for err, which the row says as said after lead, with the
+// plugin cause where the plugin was not run. Where the packages the tool loads are not installed, the row says what
 // the audit's says of them (auditRows): no row of the audit may stand beside
 // it, as for a tool whose plugin names no config. of is the config the row is
 // of, nil for the tool as a whole.
-func (c *placedCheck) failedBy(tool, msg string, err error, of *model.ConfigAt) {
-	c.failed(tool, msg)
+func (c *placedCheck) failedBy(tool, lead, said string, err error, of *model.ConfigAt) {
+	c.failed(tool, toolSaid(c.in.book, tool, lead, said))
 	row := &c.out.NotChecked[len(c.out.NotChecked)-1]
 	if unrun, refused := audit.NotRun(err); unrun {
 		row.Cause, row.Refused = model.CausePlugin, refused

@@ -21,6 +21,7 @@ func (k kitSession) ReleaseReview(ctx context.Context, cmd kit.Cmd, checker, rev
 	if !ok {
 		return s.die("the release command was run with %T, not a cobra command", cmd)
 	}
+	req = slashedFolders(req)
 	for _, dir := range []string{req.Checkers, req.GoAnalyzers} {
 		if dir == "" {
 			continue

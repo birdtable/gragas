@@ -138,6 +138,12 @@ func binds(book model.Book, w model.LockWait) bool {
 	})
 }
 
+// renamedSince is what each id of old, the rules of from, is followed to in
+// is, today's, whose rulebooks are came.
+func renamedSince(from pinnedRelease, today *pinnedRelease, came []model.RulebookIdentity, old, is []model.Rule) map[model.RuleID][]model.RuleID {
+	return project.IDsAfter(old, is, sameAsWritten(from, today, came))
+}
+
 // waitsSince holds the rows of a lock that moved a release since the merge
 // base: a row the base's lock has keeps what it holds, and any other holds
 // what the base's releases, joined, have at its entry, as upgrade and switch
@@ -179,23 +185,28 @@ func (c *placedCheck) waitsSince(ctx context.Context, p port.Ports, file string,
 		unchecked(err.Error())
 		return
 	}
-	books, basePin, err := c.settledAtBase(ctx, p.FileNames, at, from.book)
+	books, basePin, err := c.settledAtBase(ctx, p.FileNames, at, from.book())
 	if err != nil {
 		unchecked(err.Error())
 		return
 	}
-	from.book = books.whole[0]
-	old, is := ofBook(from.book.Rules, was.First().Release), ofBook(c.in.book.Rules, now.First().Release)
-	renamed := project.IDsAfter(old, is)
+	base := books.whole[0]
+	from.built = &base
+	old, is := ofBook(from.book().Rules, was.First().Release), ofBook(c.in.book.Rules, now.First().Release)
+	came := []model.RulebookIdentity{c.in.book.Identity}
+	if c.read != nil {
+		came = releaseIdentities(*c.read)
+	}
+	renamed := renamedSince(from, c.read, came, old, is)
 	pinned := c.l.Pin.Places
-	if _, unfit := newPlaceFill(from.book, pinned); unfit != nil {
+	if _, unfit := newPlaceFill(base, pinned); unfit != nil {
 		pinned = nil
 	}
 	read := settingsRead{plugins: c.ask.Plugins.Plugins, root: c.ask.Plugins.Root, tools: c.from.tools(), targets: c.from.targets,
 		renamed: renamed}
 	left := unfollowedIDs(is, followedOld(is, pinLeftOut(c.in.book, c.l.Folder, project.TakeOf(c.l.Pin, c.in.book.Rules), c.l.Pin.Skips, dateOf(c.ask.Today)), c.units))
-	take := project.TakeBefore(c.l.Pin, from.book.Rules, c.in.book.Rules, renamed)
-	read.leftOut = c.baseLeftOut(from.book, take, renamed, func(id model.RuleID) bool {
+	take := project.TakeBefore(c.l.Pin, from.book().Rules, c.in.book.Rules, renamed)
+	read.leftOut = c.baseLeftOut(from.book(), take, renamed, is, func(id model.RuleID) bool {
 		return !left[id] && slices.ContainsFunc(is, func(r model.Rule) bool { return r.ID == id })
 	})
 	then := underLines(c.declared, c.l.Folder, take)
@@ -247,11 +258,19 @@ func splitByFollowed(was model.LockRecord, recorded []model.LockWait, left map[m
 
 // baseLeftOut is what the pin's lines leave out of the merge base's release,
 // whose take is take. A line of skip with a rule names it by the id it has now,
-// so it leaves none out that stands under another id and is followed there. One
-// with a subject goes by the tags of the release it is laid over.
-func (c *placedCheck) baseLeftOut(book model.Book, take []model.Take, renamed map[model.RuleID][]model.RuleID, followed func(model.RuleID) bool) []plugin.RuleLeftOut {
+// so it leaves none out that stands under another id and is followed there. A
+// line whose id no rule of is has, as where a base went back, still leaves out
+// what it did. One with a subject goes by the tags of the release it is laid
+// over.
+func (c *placedCheck) baseLeftOut(book model.Book, take []model.Take, renamed map[model.RuleID][]model.RuleID, is []model.Rule, followed func(model.RuleID) bool) []plugin.RuleLeftOut {
 	moved := func(rule string) bool {
 		ids := idsOf(renamed, model.RuleID(rule))
+		named := slices.ContainsFunc(is, func(r model.Rule) bool {
+			return r.ID == model.RuleID(rule) || slices.Contains(r.Aliases, model.RuleID(rule))
+		})
+		if !named {
+			return false
+		}
 		return !slices.Equal(ids, []model.RuleID{model.RuleID(rule)}) && slices.ContainsFunc(ids, followed)
 	}
 	skips := slices.DeleteFunc(project.SkipsByRuleID(c.l.Pin.Skips, book.Rules), func(k model.Skip) bool {

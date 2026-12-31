@@ -79,7 +79,7 @@ describe("spec 17", () => {
 
   it("17.4 observations: word and symbol", () => {
     const table = rows("17.4");
-    expect(table).toHaveLength(6);
+    expect(table).toHaveLength(5);
     for (const row of table) {
       const [name = ""] = row;
       expect(msg(`observation.${name}`)).toBe(name);

@@ -5,7 +5,6 @@ package coreapi
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -14,7 +13,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -125,120 +123,89 @@ func (t overlaid) List(root model.Root, dir string, scope model.Scope) ([]model.
 // onBase are p where the rulebook at root names a base: its folder then holds
 // the base's files under its own, as a release over the base holds them. It is
 // p for a rulebook on no base, and for one whose rulebook.json is no JSON
-// object: the load says why. It also answers the checks taken from the base.
+// object: the load says why. It also answers the checks taken from the base. A
+// rulebook that goes round what its base locks or asks for is refused.
 func onBase(ctx context.Context, p port.Ports, rs Releases, root model.Root) (port.Ports, takenCode, error) {
+	over, taken, broke, err := overBase(ctx, p, rs, root)
+	if refused := refusedBroken(broke); refused != nil {
+		err = refused
+	}
+	if err != nil {
+		return p, takenCode{}, err
+	}
+	return over, taken, nil
+}
+
+// overBase is onBase with what goes round the base said and not refused.
+func overBase(ctx context.Context, p port.Ports, rs Releases, root model.Root) (port.Ports, takenCode, []model.Finding, error) {
 	var none takenCode
+	var broke []model.Finding
 	at, err := findBook(p.Tree, root)
 	if err != nil || !at.tables {
-		return p, none, nil
+		return p, none, nil, nil
 	}
-	file := path.Join(at.dir, format.RulebookFile)
-	data, err := p.Tree.ReadWithin(root, file, contract.MaxDocument, port.SoleName)
-	if err != nil {
-		return p, none, nil
+	on, err := linesOnBase(ctx, p, rs, root, at.dir)
+	if on == nil || err != nil {
+		return p, none, broke, err
 	}
-	name, named, err := namedBase(p.FileNames, file, data)
-	if err != nil {
-		return p, none, &ParentError{Msg: rs.said(err.Error()), Err: err}
-	}
-	if named == nil {
-		return p, none, nil
-	}
-	base, err := readBase(ctx, p, rs, model.Book{Identity: model.RulebookIdentity{Base: named}})
-	if err != nil {
-		return p, none, err
-	}
-	lines, err := project.ParseBaseLines(p.FileNames, file, data)
-	if err != nil {
-		return p, none, fmt.Errorf("read the lines on the base: %w", err)
-	}
-	kept, diffs, err := project.OverBase(file, lines, base.book.Rules)
-	if err != nil {
-		return p, none, fmt.Errorf("apply the lines on the base: %w", err)
-	}
-	compose := baseCompose{at: *named, below: base.book.Identity.Bases, kept: kept, diffs: diffs}
+	identity, base, kept, diffs := on.named, on.base, on.kept, on.diffs
+	layer := project.LayerOf(*identity, base.whole.Unshown())
+	compose := baseCompose{at: layer, below: base.whole.Unshown().Identity.Bases, kept: kept, diffs: diffs}
 	paths, err := format.BookFiles(p.Tree, root, at.dir)
 	if err != nil {
-		return p, none, fmt.Errorf("list the rulebook's files: %w", err)
+		return p, none, nil, fmt.Errorf("list the rulebook's files: %w", err)
 	}
 	own, err := bookData(p.Tree, root, at.dir, paths)
 	if err != nil {
-		return p, none, err
+		return p, none, broke, err
 	}
-	if err := ownLinesHold(own, base.book.Rules); err != nil {
-		return p, none, &ParentError{Msg: err.Error()}
+	if broke, err = linesHeldToBase(ctx, on.locked(p, root)); err != nil {
+		return p, none, nil, err
+	}
+	if err := ownLinesHold(own, identity.Name, base.whole.Unshown()); err != nil {
+		return p, none, broke, &ParentError{Msg: err.Error()}
 	}
 	held, err := releaseFiles(p, base)
 	if err != nil {
-		return p, none, err
+		return p, none, broke, err
 	}
 	below, err := baseRows(p, base)
 	if err != nil {
-		return p, none, err
+		return p, none, broke, err
 	}
-	checks, table, err := takenOfBase(*named, own, held, kept, diffs)
+	checks, table, err := takenOfBase(*identity, own, held, kept, diffs)
 	if err != nil {
-		return p, none, err
+		return p, none, broke, err
 	}
 	if checks, err = checks.withCode(p, root, base); err != nil {
-		return p, none, err
+		return p, none, broke, err
 	}
 	cells, err := holdOfBase(p, rs, base, kept, held, table)
 	if err != nil {
-		return p, none, err
+		return p, none, broke, err
 	}
-	checks.cells, checks.tested, checks.at = cells, base.book.Identity.Tested, *named
+	checks.cells, checks.tested, checks.at = cells, base.whole.Unshown().Identity.Tested, *identity
+	checks.under = base.whole.Unshown()
+	checks.privateBase = base.whole.Unshown().Identity.Private
 	files, err := compose.files(own, held)
 	if err != nil {
-		return p, none, err
+		return p, none, broke, err
 	}
-	checks.differ, checks.own = differenceRows(below, name, diffs), name
+	checks.differ, checks.own = differenceRows(below, on.own, diffs), on.own
 	if p.Tree, err = (baseLay{read: p.Tree, root: root, dir: at.dir, checks: checks, compose: compose, own: own, held: held}).tree(files, fallbacks(diffs, below, kept)); err != nil {
-		return p, none, err
+		return p, none, broke, err
 	}
-	return p, checks, nil
+	return p, checks, broke, nil
 }
 
-// namedBase is the name and the base of the rulebook.json data, at file: nil
-// where it has no key base, or is no JSON object. A base that is not read
-// whole, or whose address is not shown, is an error that names the key and
-// never its value.
-func namedBase(names port.FileNames, file string, data []byte) (string, *model.Base, error) {
-	var top map[string]json.RawMessage
-	if json.Unmarshal(data, &top) != nil {
-		return "", nil, nil
-	}
-	if _, has := top["base"]; !has {
-		return "", nil, nil
-	}
-	name, named, err := project.BaseNamed(names, file, data)
-	if err != nil {
-		return "", nil, fmt.Errorf("read the base: %w", err)
-	}
-	for _, l := range []struct{ key, value string }{{"name", named.Name}, {"source", named.Source}} {
-		if fault := model.SecretFault(l.value); fault != "" {
-			return "", nil, fmt.Errorf("%s: base.%s %s; %s", file, l.key, fault, model.SourceMend)
-		}
-	}
-	return name, named, nil
-}
-
-// said is s as the run may say it.
-func (rs Releases) said(s string) string {
-	if rs.Say == nil {
-		return s
-	}
-	return rs.Say(s)
-}
-
-// ownLinesHold is whether the rulebook's own lines can stand over the base's
-// rules.
-func ownLinesHold(own map[string][]byte, rules []model.Rule) error {
+// ownLinesHold is whether the rulebook's own lines can stand over the rules of
+// the base called name, whose release holds book.
+func ownLinesHold(own map[string][]byte, name string, book model.Book) error {
 	lines, err := baseOwnLines(own)
 	if err != nil {
 		return err
 	}
-	return ownOverBase(lines, rules)
+	return overLayers(lines, name, book)
 }
 
 // takenOfBase are the checks taken from the base's table with the rulebook's

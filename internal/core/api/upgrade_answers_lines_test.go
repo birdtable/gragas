@@ -97,3 +97,18 @@ func TestASwitchWritesTheAnswerAndTheMovedLine(t *testing.T) {
 		t.Errorf("the pin holds %+v", got)
 	}
 }
+
+// TestAnAnswerAndAMovedLineAreBothWritten: a run that answers a setting anew
+// and renames the rule another line of change is of writes that line under the
+// new id, with the new answer. Risk: one edit of the pin overwrites the other,
+// or the answer takes the line that moved.
+func TestAnAnswerAndAMovedLineAreBothWritten(t *testing.T) {
+	t.Parallel()
+	s, next := answeredBefore(t, "errcheck")
+	next.Rules[1].Aliases = []model.RuleID{next.Rules[1].ID}
+	next.Rules[1].ID = "std.errors.22"
+	got := s.answeredAgain(t, next)
+	if len(got) != 2 || got[0].Rule != "std.errors.22" || got[0].Key != "errcheck" || got[1].Rule != "std.errors.4" || got[1].Value != false {
+		t.Errorf("the pin holds %+v", got)
+	}
+}

@@ -9,7 +9,6 @@ package coreapi
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"path"
 	"slices"
@@ -18,7 +17,6 @@ import (
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
@@ -48,7 +46,7 @@ type placedProject struct {
 // the pin's, hold one of them.
 func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProject) (toPlace, error) {
 	got := from.held
-	out := toPlace{unused: map[string]bool{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, roots: map[string]string{}, manifests: map[string]plugin.Tool{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book.Identity.Tested}
+	out := toPlace{unused: map[string]bool{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, roots: map[string]string{}, manifests: map[string]plugin.Tool{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book().Identity.Tested}
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -67,7 +65,7 @@ func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProje
 				out.roots[name] = m.Tool
 			}
 		}
-		if toolUnused(from.book.ToolParts, m.Tool, parts) {
+		if toolUnused(from.book().ToolParts, m.Tool, parts) {
 			out.unused[m.Tool] = true
 			continue
 		}
@@ -100,10 +98,19 @@ func placeTool(tree port.Tree, from pinnedRelease, m plugin.Tool, out *toPlace) 
 	if m.Build != nil && m.Build.Own != nil {
 		out.owns[m.Tool] = *m.Build.Own
 	}
-	if m.Build != nil {
+	// a build's inputs are files of the release, so where one can't be written
+	// the tool is not built either
+	kept := filesKept(from)
+	ofKept := func(name string) bool { return kept[path.Join(presetsDir, m.Tool, name)] }
+	if m.Build != nil && !slices.ContainsFunc(m.Build.Inputs, ofKept) {
 		out.builds = append(out.builds, m.Tool)
 	}
+	// a file a release ships is not cut, so none that only a private rulebook
+	// ships is placed where its texts are not
 	for _, name := range m.Place {
+		if ofKept(name) {
+			continue
+		}
 		data, err := listedFile(tree, from.held, path.Join(presetsDir, m.Tool, name), "the file its plugin places for "+m.Tool+" cannot be placed")
 		if err != nil {
 			return err
@@ -111,6 +118,62 @@ func placeTool(tree port.Tree, from pinnedRelease, m plugin.Tool, out *toPlace) 
 		out.files = append(out.files, project.PlaceFile{Tool: m.Tool, Name: name, Data: data})
 	}
 	return nil
+}
+
+// filesKept are the paths of from's release files that are not written: those a
+// private rulebook lists, its pin not saying private. A path a join shares is
+// written only where a rulebook whose texts may be shown lists it with the
+// bytes the join took.
+func filesKept(from pinnedRelease) map[string]bool {
+	took := map[string]string{}
+	for _, f := range from.held.List.Files {
+		took[f.Path] = f.Digest
+	}
+	kept, shown := map[string]bool{}, map[string]bool{}
+	for _, e := range releasesOf(from) {
+		cut := !e.pin.marked && e.whole.Unshown().Identity.Private
+		for _, f := range e.held.List.Files {
+			if cut {
+				kept[f.Path] = true
+			} else if f.Digest == took[f.Path] {
+				shown[f.Path] = true
+			}
+		}
+	}
+	for at := range shown {
+		delete(kept, at)
+	}
+	return kept
+}
+
+// uncutRules are the rules of book bound to a tool filesKept leaves a file of
+// got out of: one it places, or one built from a file of its release.
+func uncutRules(tree port.Tree, got pinnedRelease, book model.Book) (map[model.RuleID]bool, error) {
+	out := map[model.RuleID]bool{}
+	kept := filesKept(got)
+	if len(kept) == 0 {
+		return out, nil
+	}
+	withheld := map[string]bool{}
+	for _, e := range releasesOf(got) {
+		tools, err := releasedTools(tree, e.held)
+		if err != nil {
+			return nil, err
+		}
+		for name, m := range tools {
+			files := m.Place
+			if m.Build != nil {
+				files = slices.Concat(files, m.Build.Inputs)
+			}
+			withheld[name] = withheld[name] || slices.ContainsFunc(files, func(f string) bool { return kept[path.Join(presetsDir, m.Tool, f)] })
+		}
+	}
+	for _, r := range book.Rules {
+		if slices.ContainsFunc(r.Bindings, func(b model.Binding) bool { return withheld[b.Tool] && b.Severity != model.SeverityOff }) {
+			out[r.ID] = true
+		}
+	}
+	return out, nil
 }
 
 // placeWords are the words of a refusal to place: the line to type after it,
@@ -213,73 +276,4 @@ func wouldGo(f project.PlaceRefusal, say func(string) string, most int) string {
 		shown = append(shown, saidLine(line, say))
 	}
 	return ", and what it holds that would go is " + strings.Join(shown, ", ") + more
-}
-
-// placedNow reads what is at each path a file is or was placed at. A link, a
-// file with a second name, a folder and a file over a release file's bound are
-// answered as refused, each with why: a write would go through them, or lose
-// what they hold.
-func placedNow(tree port.Tree, root model.Root, folder string, files []project.PlaceFile, held []model.LockFile, roots map[string]string) (map[string][]byte, []model.Input, []project.PlaceRefusal, error) {
-	var paths []string
-	for _, f := range files {
-		paths = append(paths, f.Path())
-	}
-	for _, h := range held {
-		if project.Placed(h.Path) || roots[h.Path] != "" {
-			paths = append(paths, h.Path)
-		}
-	}
-	slices.Sort(paths)
-	have := map[string][]byte{}
-	var inputs []model.Input
-	var refused []project.PlaceRefusal
-	for _, at := range slices.Compact(paths) {
-		shown := path.Join(folder, at)
-		data, there, why, err := readPlaced(tree, root, shown)
-		switch {
-		case err != nil:
-			return nil, nil, nil, err
-		case why != "":
-			refused = append(refused, project.PlaceRefusal{Path: shown, Why: why})
-		case !there:
-			inputs = append(inputs, model.Input{Path: shown})
-		default:
-			have[at] = data
-			inputs = append(inputs, model.Input{Path: shown, Digest: apply.DigestBytes(data)})
-		}
-	}
-	return have, inputs, refused, nil
-}
-
-// readPlaced is what is at a placed path, and whether anything is. why is not
-// "" where it is no file gragas placed, and says so.
-func readPlaced(tree port.Tree, root model.Root, at string) (data []byte, there bool, why string, err error) {
-	data, err = tree.ReadWithin(root, at, release.MaxFile, port.SoleName)
-	switch {
-	case err == nil:
-		return data, true, "", nil
-	case errors.Is(err, fs.ErrNotExist):
-		return nil, false, "", nil
-	}
-	if why = notPlain(tree, root, at, err); why != "" {
-		return nil, true, why, nil
-	}
-	return nil, false, "", fmt.Errorf("%s could not be read: %w", at, err)
-}
-
-// notPlain is why what is at a placed path is no file gragas placed, "" when
-// err is the read's own failure.
-func notPlain(tree port.Tree, root model.Root, at string, err error) string {
-	switch {
-	case errors.Is(err, port.ErrOutside):
-		return "is a link, or lies below one, and gragas places no file through a link"
-	case errors.Is(err, port.ErrManyNames):
-		return "has a second name, by a hard link, and gragas places no file through one"
-	case errors.Is(err, pluginbundle.ErrOverBound):
-		return "is larger than any file of a release, so gragas did not place it"
-	}
-	if e, serr := tree.Stat(root, at); serr == nil && e.Dir {
-		return "is a folder, and gragas did not place it"
-	}
-	return ""
 }

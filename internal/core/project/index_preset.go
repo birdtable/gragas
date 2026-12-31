@@ -3,9 +3,7 @@ package project
 // The preset an explain index keeps: each entry of the book's resolved chain
 // with the fields link.Observe reads, so a warm explain names an observation
 // without opening the bundle. It is built with the rows, from the same
-// resolved chain, and keyed by what keys them (BookKey): an exclusion's
-// overlay and decision are inside the book the key names, never copied under
-// another.
+// resolved chain, and keyed by what keys them (BookKey).
 
 import (
 	"github.com/birdtable/gragas/internal/canon"
@@ -22,30 +20,16 @@ type IndexBinding struct {
 	Value, Options              any
 	// Layer and Decision are the provenance of the entry.
 	Layer, Decision string
-	// Excluded says an overlay dropped the rule that holds the entry; Overlay
-	// and Dropped are then the overlay and the decision that dropped it.
-	Excluded         bool
-	Dropped, Overlay string
 }
 
 // presetOf is the index's preset of book over its resolved chain: every
-// entry in the chain's order, an excluded one with the exclusion that
-// dropped its rule, read from the book's own standing exclusions.
-func presetOf(book model.Book, resolved model.Resolved) []IndexBinding {
+// entry in the chain's order.
+func presetOf(resolved model.Resolved) []IndexBinding {
 	out := make([]IndexBinding, 0, len(resolved.Entries))
 	for _, e := range resolved.Entries {
 		b := IndexBinding{Rule: string(e.Rule), Tool: e.Binding.Tool, Target: string(e.Binding.Target), Key: e.Binding.Key,
 			Severity: string(e.Binding.Severity), Value: e.Binding.Value, Options: optionsOf(e.Binding.Options),
 			Layer: e.Layer, Decision: e.Decision}
-		if e.How == model.ResolvedExcluded {
-			b.Excluded = true
-			for _, x := range book.Exclusions {
-				if x.Lifted == nil && x.Rule == e.Rule {
-					b.Overlay, b.Dropped = x.Overlay, x.Decision
-				}
-			}
-			b.Decision = ""
-		}
 		out = append(out, b)
 	}
 	return out
@@ -67,7 +51,7 @@ func (i Index) PresetEntries() []model.PresetEntry {
 	}
 	active := map[[3]string]bool{} // by tool, target and key, as a build settles an entry
 	for _, b := range i.Preset {
-		if !b.Excluded && status[b.Rule] == model.Active {
+		if status[b.Rule] == model.Active {
 			active[[3]string{b.Tool, b.Target, b.Key}] = true
 		}
 	}
@@ -82,9 +66,6 @@ func (i Index) PresetEntries() []model.PresetEntry {
 				Value: b.Value, Options: opts},
 			Layer: b.Layer, Decision: b.Decision,
 			Trial: status[b.Rule] == model.Trial && !active[[3]string{b.Tool, b.Target, b.Key}],
-		}
-		if b.Excluded {
-			e.Excluded = &model.ExcludedBy{Overlay: b.Overlay, Decision: b.Dropped}
 		}
 		out = append(out, e)
 	}

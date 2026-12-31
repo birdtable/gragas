@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"sync"
 	"sync/atomic"
-	"time"
 	"unicode"
 
 	"github.com/tetratelabs/wazero"
@@ -20,16 +19,19 @@ import (
 )
 
 // opened is one plugin the host opened: its manifest, as judged, and its
-// module, compiled once, at its first call. Each call is a fresh instance of
-// the module.
+// module, compiled once, at its first call or ahead of it (Host.compileAhead).
+// Each call is a fresh instance of the module.
 type opened struct {
 	host     *Host
 	opened   context.Context
 	manifest plugin.Tool
 	closed   atomic.Bool
 	// sum is the manifest's digest of the module, by which the host holds its
-	// compiled copy.
-	sum string
+	// compiled copy, and size the length of the module's bytes.
+	sum  string
+	size int
+	// answers is what Keeping gave it, nil for none, under the host's mu.
+	answers port.Answers
 
 	// mu is held over the compile, and taken before the host's. wasm is the
 	// module's bytes until it has compiled or been refused; rt, cm, least and
@@ -62,6 +64,15 @@ func (o *opened) ready(ctx context.Context) error {
 		return ctx.Err()
 	}
 	return fmt.Errorf("the plugin %s %s could not be opened: %w", o.manifest.Name, o.manifest.Version, notCompiled{err})
+}
+
+// readyThenAhead is ready, and then the start of what is compiled ahead.
+func (o *opened) readyThenAhead(ctx context.Context) error {
+	if err := o.ready(ctx); err != nil {
+		return err
+	}
+	o.host.compileAhead(ctx)
+	return nil
 }
 
 // notCompiled is why a module did not compile at its first call, in its own
@@ -169,7 +180,12 @@ type fromKept struct {
 var _ port.Keeper = (*opened)(nil)
 
 // Keeping is o answering from a (port.Keeper).
-func (o *opened) Keeping(a port.Answers) port.Keeper { return fromKept{o, a} }
+func (o *opened) Keeping(a port.Answers) port.Keeper {
+	o.host.mu.Lock()
+	defer o.host.mu.Unlock()
+	o.answers = a
+	return fromKept{o, a}
+}
 
 func (k fromKept) Plan(ctx context.Context, in plugin.PlanRequest) (plugin.PlanResponse, error) {
 	return k.plan(ctx, in, k.kept)
@@ -222,7 +238,7 @@ func keptAnswer[T any](ctx context.Context, o *opened, op plugin.Op, body canon.
 			return decode(out)
 		}
 	}
-	out, err := o.call(ctx, op, req)
+	out, err := o.call(ctx, req, func() Call { return o.told(op, body, req, at.scratch) })
 	if err != nil {
 		return none, err
 	}
@@ -239,6 +255,7 @@ func (o *opened) Close() error {
 	if o.closed.Swap(true) {
 		return nil
 	}
+	o.host.notAhead(o)
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if o.cm == nil || o.held {
@@ -287,32 +304,82 @@ func (o *opened) request(ctx context.Context, op plugin.Op, body canon.Value) ([
 	return req, nil
 }
 
-// call runs one instance of the module on req, the request of op, and answers
-// what the module wrote to stdout. No call is retried. A call on a ctx that
-// has ended is the ctx's own error, and runs nothing.
-func (o *opened) call(ctx context.Context, op plugin.Op, req []byte) ([]byte, error) {
+// call runs one instance of the module on req, a request, and answers what the
+// module wrote to stdout. No call is retried. A call on a ctx that has ended is
+// the ctx's own error, and runs nothing. told is the call as CallDone is told of
+// it, asked for only where it is. Once the module is ready, the others the host
+// has opened are compiled beside the call.
+func (o *opened) call(ctx context.Context, req []byte, told func() Call) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if err := o.ready(ctx); err != nil {
-		return nil, err
-	}
-	return timed(o.host.cfg.Clock, o.host.cfg.CallDone, o.manifest.Name, op, func() ([]byte, error) {
+	return timed(o.host.cfg.Clock, o.host.cfg.CallDone, told, func() error { return o.readyThenAhead(ctx) }, func() ([]byte, error) {
 		return run(ctx, callsWithin(o.host.cfg.TimeLimit), o.rt, o.cm, o.least, input{stdin: req, say: o.host.cfg.Say})
 	})
 }
 
-// timed runs call and answers what it answered. With done set, it tells done
-// the plugin's name, the operation and how long call took by clock, whatever
-// call answered; with none, it reads no clock.
-func timed(clock port.Clock, done func(string, plugin.Op, time.Duration), name string, op plugin.Op, call func() ([]byte, error)) ([]byte, error) {
+// timed readies the module, runs call and answers what it answered; a module
+// that is refused is the refusal, and nothing runs. With done set, it tells
+// done of the call, with how long it waited for the module and how long it
+// took by clock, whatever call answered; with none, it reads no clock and
+// asks for no told.
+func timed(clock port.Clock, done func(Call), told func() Call, ready func() error, call func() ([]byte, error)) ([]byte, error) {
 	if done == nil {
+		if err := ready(); err != nil {
+			return nil, err
+		}
 		return call()
+	}
+	asked := clock.Now()
+	if err := ready(); err != nil {
+		return nil, err
 	}
 	start := clock.Now()
 	out, err := call()
-	done(name, op, clock.Now().Sub(start))
+	end := clock.Now()
+	c := told()
+	c.Module, c.Took = start.Sub(asked), end.Sub(start)
+	done(c)
 	return out, err
+}
+
+// told is the call of op with body, written as req, as CallDone is told of it,
+// with no time yet.
+func (o *opened) told(op plugin.Op, body canon.Value, req []byte, scratch string) Call {
+	c := Call{Plugin: o.manifest.Name, Op: op, Round: -1, Request: requestDigest(req, scratch), Bytes: len(req)}
+	obj, ok := body.(canon.Object)
+	if !ok {
+		return c
+	}
+	if target, ok := obj["target"].(canon.String); ok {
+		c.Target = string(target)
+	}
+	if round, ok := obj["round"].(canon.Int); ok {
+		c.Round = int(round)
+	}
+	return c
+}
+
+// requestDigest is the digest of req, which the codec wrote in canonical form,
+// with the path of scratch, where it is set, as one word wherever a string
+// holds it; "" for a req that has no digest.
+func requestDigest(req []byte, scratch string) string {
+	if scratch != "" {
+		named, err := canon.Encode(canon.String(scratch), canon.Canonical)
+		if err != nil {
+			return ""
+		}
+		req = bytes.ReplaceAll(req, bytes.Trim(named, `"`), []byte("<scratch>"))
+	}
+	v, err := canon.Decode(req)
+	if err != nil {
+		return ""
+	}
+	d, err := canon.DigestOf(v)
+	if err != nil {
+		return ""
+	}
+	return d.String()
 }
 
 // limited is what makes one call's context: within, the one place the

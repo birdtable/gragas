@@ -19,9 +19,9 @@ A change meets six moments, each with one question and one owner. A tier's wall 
 | Push | Is what leaves the machine clean, and are the commit messages, branch name, pushed ref names and the lines each pushed commit adds read by the public text's check (`shapes`), and has each fuzz target of the tree a checked-in seed? | the author, on their machine, by the pre-push hook: `task pre-push` | `pre-push`, the leak tier: `hatch leak`, the secrets and `shapes`, which also refuses a fuzz target with no seed in `testdata/fuzz/<name>` beside it; no lint and no test, which `full` and CI hold | `tier-pre-push` |
 | Review | Does a second reader, who did not write it, find a hole? | a second reader | none: it holds no member | rounds, not seconds |
 | Landing | Does the merged candidate pass once? | CI: the one run of the combined pull request; `.github/workflows/test.yml` has no landing job, its tests and checks being birdtable/ci's go-lib call and its `extra-checks`. A person can also run `task landing`, whole, on one machine, or `task landing-group` for a group of the members of `LANDING_FULL` | `landing`: `warm` (by `landing-warm`, its public door, `tools-check` first), which compiles full's tests and runs none, then `full`, every member the push leaves out, then the goldens journeys afresh; each runs whatever the one before it ended, and the landing ends failed, naming each red member, when any was red | none of its own: `tier-warm`'s and `tier-full`'s lines run inside it |
-| Release | Does the tagged commit pass what only a release proves, with every member of full? | the night, by long-runs.yml's extra checks `ci-release-tests`, `ci-release-gragas`, `ci-release-gragas2`, `ci-release-root`, `ci-release-heavy`, `ci-release-commands` and `ci-release-checks` (Linux, Windows and macOS) and `ci-release-secrets` (Linux), and its extra checks `ci-try-empty` (Linux), which tries the commit in empty projects, `ci-edit-lint` (Linux), which times the explorer's edit lint, `ci-compiler-refused` (Linux, x86-64 and arm64) and `ci-compiler-refused-windows` (Windows), which hold that a plugin still runs where the system refuses a program the code it writes at run time, or a dispatch of long-runs.yml at the commit | `release` | `tier-release` |
-| Tag | Does a pushed `v*` tag stand on a proved tree, build to the same bytes twice, and ship its licences and notices? | CI: `.github/workflows/release.yml`, on the tag's push; the one verdict on a tag, since the test workflow runs on no tag; birdtable/ci's go-release reads the nightly's vuln job, then finds a green whole-tree run of the tagged tree (a drain's, or the merge queue's once main has one: a push to main runs no job, and the test workflow has no schedule), Linux being what that run proves, builds each system's binary with cgo on a runner of that system (the engine job, on `ubuntu-22.04` and `ubuntu-22.04-arm` for a glibc 2.35 floor; there is no local cgo cross build, so `task release-build` joins the binaries it is given in `.tools/engine` and holds each archive to them), builds the archives twice at once from those and compares, checks and verifies the archives, installs the tag's own archives with `.github/scripts/install-leg.sh` on Linux and macOS, and last publishes the held archives with the tag's notes, a draft first and undrafted only when every asset is there; after it the `npm` job packs the npm packages, and publishes none while they are private | not a tier: it runs no test again | none |
-| On demand | The long runs: what does a long run find? The suite on Linux, Windows and both macOS pools, each test three times shuffled, race on every package, the long fuzz run, the known vulnerabilities, the release tier and the release dry run | CI: `.github/workflows/long-runs.yml`, birdtable/ci's go-nightly, every night on main, by dispatch at a branch's head, never on a pull request or a label (`ci:full` is the pull request's whole tree); before a tag, dispatch it once on main with `scan` off, at the commit to be tagged, and wait for its end, since release.yml reads that run (a dispatch with `scan` on runs the vulnerability scan and go-nightly's Linux unit jobs, nothing else of the night); the report job comments each night on one standing issue (birdtable/ci's nightly-report) that a lead owns and routes each red from, its keeper re-enables the workflow each night so GitHub's 60 days without activity never stop it, and nothing waits for it. The release tier runs in it as extra checks: the heavy tests are a member of `ci-release-heavy`, the explorer in both engines and the licences members of `ci-release-checks`, the secrets in every commit a member of `ci-release-secrets` alone (the history is the same on every system, so it is scanned once a night, on Linux; Windows and macOS run `secrets` in the push tier), and the dry run is the workflow's `release-dry-run` call of birdtable/ci's go-release | not a tier | none |
+| Release | Does the tagged commit pass what only a release proves, with every member of full? | the night, by long-runs.yml's extra checks `ci-release-tests`, `ci-release-gragas`, `ci-release-gragas2`, `ci-release-root`, `ci-release-heavy`, `ci-release-commands` and `ci-release-checks` (Linux, Windows and macOS) and `ci-release-secrets` (Linux), and its extra checks `ci-try-empty` (Linux), which tries the commit in empty projects, `ci-edit-lint` (Linux), which times the explorer's edit lint, `ci-compiler-refused` (Linux, x86-64 and arm64) and `ci-compiler-refused-windows` (Windows), which hold that a plugin still runs where the system refuses a program the code it writes at run time, or a dispatch of long-runs.yml at the commit; `.github/workflows/release.yml` asks for the Linux jobs of the eight parts and of `ci-try-empty` at the tagged commit | `release` | `tier-release` |
+| Tag | Does a pushed `v*` tag stand on a proved tree, build to the same bytes twice, and ship its licences and notices? | CI: `.github/workflows/release.yml`, on the tag's push; the one verdict on a tag, since the test workflow runs on no tag; birdtable/ci's go-release reads the nightly's vuln job, then finds a green whole-tree run of the tagged tree (a drain's, or the merge queue's once main has one: a push to main runs no job, and the test workflow has no schedule), Linux being what that run proves, builds each system's binary with cgo on a runner of that system (the engine job, on `ubuntu-22.04` and `ubuntu-22.04-arm` for a glibc 2.35 floor; there is no local cgo cross build, so `task release-build` joins the binaries it is given in `.tools/engine` and holds each archive to them), builds the archives twice at once from those (the macOS and Windows engines are built once, and twice in the nightly's dry run) and compares, checks and verifies the archives, installs the tag's own archive with `.github/scripts/install-leg.sh` on Linux, and last publishes the held archives with the tag's notes, a draft first and undrafted only when every asset is there; after it the `npm` job packs the npm packages, and publishes none while they are private | not a tier: it runs no test again | none |
+| On demand | The long runs: what does a long run find? The suite on Linux, Windows and both macOS pools, each test three times shuffled, race on every package, the long fuzz run, the known vulnerabilities, the release tier and the release dry run | CI: `.github/workflows/long-runs.yml`, birdtable/ci's go-nightly, every night on main, by dispatch at a branch's head, never on a pull request or a label (`ci:full` is the pull request's whole tree); before a tag, dispatch it once on main with `scan` off, at the commit to be tagged, and wait for its end, since release.yml reads that run (a dispatch with `scan` on runs the vulnerability scan and go-nightly's Linux unit jobs, nothing else of the night); the report job comments each night on one standing issue (birdtable/ci's nightly-report) that a lead owns and routes each red from, its keeper re-enables the workflow each night so GitHub's 60 days without activity never stop it, and only a tag waits for it (Release, above). The release tier runs in it as extra checks: the heavy tests are a member of `ci-release-heavy`, the explorer in both engines and the licences members of `ci-release-checks`, the secrets in every commit a member of `ci-release-secrets` alone (the history is the same on every system, so it is scanned once a night, on Linux; Windows and macOS run `secrets` in the push tier), and the dry run is the workflow's `release-dry-run` call of birdtable/ci's go-release | not a tier | none |
 
 An author's hand-in is the push tier. `full` holds every member the push leaves out: `task landing`, a command a person can run on a merged tree, runs it. CI proves a change. Nobody runs a later moment's tier as their hand-in, and no moment has a tier of its own below push. A member that cannot meet its tier's budget moves only to a later blocking tier, never to a timer, never to on demand and never out of the gate.
 
@@ -95,7 +95,7 @@ A test joins the set when it reads a list of the whole tree and its lap is a sec
 
 ## The tiers
 
-`Taskfile.yml` is the four tiers, `task pre-commit`, `task pre-push`, `task full` and `task release`. Each tier runs its preflight in order (`pre-commit` checks the tools are built; `pre-push`, `full` and `release` build them, and `full` and `release` run the wide-package guard), then its members as deps of one internal task (`pre-commit-members`, `pre-push-members` and `push-checks`, `full-members` and `full-checks`, `release-members`), side by side, then the budget. `pre-push` is the leak tier: `leak`, `secrets` and `shapes`. After `hatch leak`, the `leak` member runs `gate/home-paths.sh`, which reads every commit of the push, its message included, and refuses an absolute home path with an account name, naming the file and the line and never the name; a made-up name passes when the class `home` of `gate/public-text/patterns.json`, the pinned copy of the public-text list, allows it. `full` runs `push-checks`, which takes the check-only members of `pre-commit` (`commit-checks`) and leaves the staged-file members out, then `full-checks` and `test`; `secrets` runs in both tiers. `release` takes `push-checks` and `full-checks` and adds the release members, and the cached `test` of full is not among them (`test-uncached` is) (the whole-tree `lint` is). A member that is red names itself, and the others still finish. `vuln`, `licences` and `vet` run one dep for each system of the list (go-task's `for` over `CROSS`), each a `-system` task that names the system when it is red. `task release-recipe` runs the release tier and then the recipe's own steps, and `task release-publish` publishes from the tag (Releases, below). go-task and hatch are pinned tools (`tools.yaml`), run from `.tools/bin`; every test member runs go test through `hatch tests`, which is red when go test fails, when no test ran and when every test skipped, and kills the run at `TEST_TIMEOUT`. Every `cmds` entry of a task has a `timeout:` (go-task ignores one on the task itself, and the audit refuses it), none starts a background command, and every `go test` line passes the one `-timeout {{.TEST_TIMEOUT}}`.
+`Taskfile.yml` is the four tiers, `task pre-commit`, `task pre-push`, `task full` and `task release`. Each tier runs its preflight in order (`pre-commit` checks the tools are built; `pre-push`, `full` and `release` build them, and `full` and `release` run the wide-package guard), then its members as deps of one internal task (`pre-commit-members`, `pre-push-members` and `push-checks`, `full-members` and `full-checks`, `release-members`), side by side, then the budget. `pre-push` is the leak tier: `leak`, `secrets` and `shapes`. After `hatch leak`, the `leak` member runs `gate/home-paths.sh`, which reads every commit of the push, its message included, and refuses an absolute home path with an account name, naming the file and the line and never the name; a made-up name passes when the class `home` of `gate/public-text/patterns.json`, the pinned copy of the public-text list, allows it. `full` runs `push-checks`, which takes the check-only members of `pre-commit` (`commit-checks`) and leaves the staged-file members out, then `full-checks` and `test`; `secrets` runs in both tiers. `release` takes `push-checks` and `full-checks` and adds the release members, and the cached `test` of full is not among them (`test-uncached` is); the whole-tree `lint` it runs alone, after its members, since beside them it ran past its time limit. A member that is red names itself, and the others still finish. `vuln`, `licences` and `vet` run one dep for each system of the list (go-task's `for` over `CROSS`), each a `-system` task that names the system when it is red. `task release-recipe` runs the release tier and then the recipe's own steps, and `task release-publish` publishes from the tag (Releases, below). go-task and hatch are pinned tools (`tools.yaml`), run from `.tools/bin`; every test member runs go test through `hatch tests`, which is red when go test fails, when no test ran and when every test skipped, and kills the run at `TEST_TIMEOUT`. Every `cmds` entry of a task has a `timeout:` (go-task ignores one on the task itself, and the audit refuses it), none starts a background command, and every `go test` line passes the one `-timeout {{.TEST_TIMEOUT}}`.
 
 Each go tool is built from a module of its own in `tools/`, so a bump of one tool's dependencies moves no other tool's build: `tools/<id>.mod` with `tools/<id>.sum`, and `tools/go.mod` for hatch, which the hooks run from there.
 
@@ -152,7 +152,7 @@ The test's comment cites go-task v3.54.0's source for each path, by file and lin
 | `vars` | `TOOLS` | `{{.ROOT_DIR}}/.tools/bin` | the pinned tools `task tools` builds |
 | `tasks.release-build.env` | `GOPROXY` | `off` | the release build fetches no module |
 | `tasks.release-build.env` | `GOFLAGS` | `-mod=readonly` | the release build writes no `go.mod` or `go.sum` |
-| `tasks.crash.env` | `CRASH_POINTS` | `400` | the crash run's seeded boundaries |
+| `tasks.crash.env` | `CRASH_POINTS` | `400` | the crash run's seeded boundaries asked for; there are 228, so it takes every one |
 | `tasks.ci-measure.env` | `CGO_ENABLED` | `1` | the store's DuckDB engine is linked through cgo |
 | `tasks.fuzz-one.env` | `CGO_ENABLED` | `1` | a fuzz test may stand in a package that links the store's DuckDB engine through cgo |
 | `tasks.ci-measure.env` | `GRAGAS_MEASURE_MACHINE` | `github-ubuntu-latest` | the machine whose floors the store's times are held to |
@@ -162,8 +162,8 @@ The test's comment cites go-task v3.54.0's source for each path, by file and lin
 | `tasks.*.vars` | `NO_NETWORK` | `*` | the commit's calls pass `1` down to their members |
 | `tasks.*.vars` | `SKIP_UNCHANGED` | `*` | the push and `full` pass the skip down their calls; the tiers audit holds what each call may pass |
 | `tasks.*.vars` | `STAGED_ONLY` | `*` | the commit's skip, passed down to its members |
-| `tasks.*.vars` | `SHARD` | `*` | the shard of the explorer's own Vitest run that `explorer-test-a` and `explorer-test-b` , and `ci-explorer-test-a`, `-b` and `-c`, pass down to `explorer-test`; the file's vars set it empty, so the environment cannot shard a tier's `explorer-test` |
-| `tasks.*.vars` | `BROWSER_ENGINES` | `*` | the engine `ci-explorer-test-a`, `-b` and `-c` (CI runs `explorer-test` as three jobs, a third each) pass down to `explorer-test` (`chromium`, the one whose libraries the caller's runner installs), which hands it to the explorer's tests as `GRAGAS_BROWSER_ENGINES` (`explorer/test/engines.ts`); the file's vars set it empty, so the environment cannot narrow a tier's `explorer-test`, and WebKit runs in the night's `ci-release-checks` rows |
+| `tasks.*.vars` | `SHARD` | `*` | the shard of the explorer's own Vitest run that `explorer-test-a` and `explorer-test-b` , and `ci-explorer-test-a`, `-b`, `-c` and `-d`, pass down to `explorer-test`; the file's vars set it empty, so the environment cannot shard a tier's `explorer-test` |
+| `tasks.*.vars` | `BROWSER_ENGINES` | `*` | the engine `ci-explorer-test-a`, `-b`, `-c` and `-d` (CI runs `explorer-test` as four jobs, a quarter each) pass down to `explorer-test` (`chromium`, the one whose libraries the caller's runner installs), which hands it to the explorer's tests as `GRAGAS_BROWSER_ENGINES` (`explorer/test/engines.ts`); the file's vars set it empty, so the environment cannot narrow a tier's `explorer-test`, and WebKit runs in the night's `ci-release-checks` rows |
 | `tasks.*.vars` | `CALL_LIMIT` | `*` | the time one plugin call of a real preset check is held to: `generated-files` hands `ci-generated`'s value to `generated-presets`, the same limit `task landing-group` gives each member |
 | `tasks.*.vars` | `SCAN` | `*` | the range `secrets-scan` reads: the staged changes, or `pushed` for the push's commits and then the stage |
 | `tasks.*.vars` | `PLATFORM` | `*` | the system a cross member runs for, one call for each |
@@ -373,7 +373,7 @@ Where the rulebook binds `uncalled-scripts` and `.gragas/checks.json` names fold
 
 **gragas does not check itself today:** the `self-check` member runs nothing and judges nothing. The full tier's `self-check` member is to run the engine's own `gragas check` over gragas through its pin: `gragas-dev self-check` then builds gragas from the tree, approves the plugins `tools.yaml` pins and fetches the pinned release with `gragas fetch --apply`, in a state, a cache and a settings file made for its run and never the account's, then runs `gragas --json check` at the root and is red unless it ends done. While the tree holds `plugins/lock.yaml` and no `plugins/lock.json`, `self-check` runs nothing and passes, as it does now. Each finding gragas does not meet yet is a row of `gate/exemptions.json`, whose exit is the file whose change retires it: `Taskfile.yml` for a finding on the tiers, `.gragas/pin.json` for one a change to the rule retires (it reaches gragas by a re-pin), and otherwise the file that changes. A change to `gate/exemptions.json` needs a review, since a row excuses a finding.
 
-The full tier's `plugin-limits` member holds the host's limits and its two engines to the released plugins: `gragas-dev plugin-limits` opens, with `TestNoLimitRefusesAShippedPlugin` of `internal/host/plugin`, the module of every plugin the rulebook's lock names at the commit `cmd/gragas-dev/pluginlimits.go` pins, each from a bundle that has the lock's digest, and the ESLint module pinned there by commit and sha256. With `TestTheReleasedPluginsAnswerAlikeInBothModes` it then calls each of those modules with the request of each case recorded in its bundle, under the interpreter and under the compiler, and wants the same bytes from both. It approves none. It is red when the lock cannot be read or names none, when a digest differs, when a bundle holds no case, or when a module is not opened or does not answer alike. It runs on GitHub Actions alone, as `self-check` does. The first test run by hand holds gragas's own `plugins/` folder alone.
+The full tier's `plugin-limits` member holds the host's limits and its two engines to the released plugins: `gragas-dev plugin-limits` opens, with `TestNoLimitRefusesAShippedPlugin` of `internal/host/plugin`, the module of every plugin the rulebook's lock names at the commit `cmd/gragas-dev/pluginlimits.go` pins, each from a bundle that has the lock's digest, and the ESLint module pinned there by commit and sha256. With `TestTheReleasedPluginsAnswerAlikeInBothModes` it then calls each of those modules with the request of each case recorded in its bundle, under the interpreter and under the compiler, and wants the same bytes from both. It then runs `TestCheckReadsATscBaseInAPackageBeside` of `internal/journeys` over the fetched bundle of `tsc` 5.0.0: the journey approves that plugin in a state folder of its own, and `check`, with the TypeScript of `tools/.node`, holds a rule set in a base that a package's config extends in the package beside it, and finds it weaker once the base loosens it. Without the bundle, anywhere else the journeys run, that journey says it is left out. The step is red when the lock cannot be read or names none, when a digest differs, when a bundle holds no case, when a module is not opened or does not answer alike, or when the lock does not name `tsc` 5.0.0 or either row of the journey is not reported as passed. It runs on GitHub Actions alone, as `self-check` does. The first test run by hand holds gragas's own `plugins/` folder alone.
 
 **A config that extends a shared base.** Where a tool's configs extend files and load no code, as TypeScript's do, `check` reads a base the config names by its path, above the config's folder or in a folder beside it, such as `"extends": "../tsconfig/base.json"`. Two forms are not read:
 
@@ -601,15 +601,31 @@ gragas releases with GoReleaser and changie, both pinned in `tools.yaml`, from
 as extra checks of long-runs.yml's go-nightly call each night (`ci-release-tests`, `ci-release-gragas`, `ci-release-gragas2`,
 `ci-release-root`, `ci-release-heavy`, `ci-release-commands` and `ci-release-checks` on Linux, Windows and macOS, side by side, since the whole is longer than an hour, and
 `ci-release-secrets` on Linux alone),
-or by a dispatch of long-runs.yml at a branch's head; a tag may read the nightly run. The same
+or by a dispatch of long-runs.yml at a branch's head; a tag reads the Linux jobs of the eight parts. The same
 call's extra check `ci-try-empty` (Linux) tries the commit as a user meets it: `gate/ci-try-empty.sh` takes
 birdtable/rulebook at the one commit it names and runs its try, which builds this gragas and sets up empty projects.
-It approves plugins, so it runs on a GitHub-hosted runner alone. release.yml asks go-release for its job,
-`nightly / extra-check ci-try-empty ubuntu-latest`: the newest completed run of long-runs.yml on main at the
-tag's commit, by the schedule or a dispatch, holds it passed, or the tag is red. So before a tag, whoever makes
-it dispatches long-runs.yml once with `scan` off on that commit and waits for its end. Only
-release.yml's go-release publishes a release, after every proving job; a person's
-`task release-publish` is the fallback.
+It approves plugins, so it runs on a GitHub-hosted runner alone.
+
+A release rests on the eight parts and the try, at the tag's own commit. release.yml asks go-release for their
+Linux jobs, `nightly / extra-check ci-try-empty ubuntu-latest` and `nightly / extra-check ci-release-<part>
+ubuntu-latest`: the newest completed run of long-runs.yml on main at the tag's commit, by the schedule or a
+dispatch, holds each passed, or the tag is red. A part that is red, missing, skipped or cancelled stops the tag.
+So before a tag, whoever makes it dispatches long-runs.yml once with `scan` off on that commit and waits for its
+end. No tag waits for a macOS or Windows job: the nightly runs those.
+
+Green parts do not prove:
+
+- the tier's budget (`tier-release` in `gate/budgets.yaml`): no part is held to it, and nothing judges their sum;
+- the product's own time limit on a plugin call: the parts build gragas with a longer one.
+  `TestWorldsHostHoldsACallToTheProductsTimeLimit` and `TestC24AnEndlessLoopEndsWithinTheTimeLimit` show that a
+  call is ended at the product's limit; no check shows that every shipped plugin stays under it on a large project;
+- `names`, which no hosted runner asks: whoever tags runs `task names` before each tag;
+- the two checks of `release-guard` that a snapshot leaves out, that HEAD is main as the remote holds it and that
+  the version changie batched last is no tag yet. go-release's guard does neither in that form: it holds the tag's
+  commit to be on main, at its head or behind it, and the tag's version to have the latest notes in `.changes/`.
+
+Only release.yml's go-release publishes a release, after every proving job. A person's `task release-publish`
+is the fallback: before running it by hand, look up the same jobs and see each green at that commit.
 
 - `.github/workflows/release.yml` proves a pushed `v*` tag and publishes it, with a
   token that reads, writes contents only in go-release's publish job, and holds no secret,
@@ -623,19 +639,18 @@ release.yml's go-release publishes a release, after every proving job; a person'
   main at its own commit, so every Go file but a test's, and every `go.mod`, `go.sum`,
   `go.work` and `go.work.sum` there, must be the tag's, path and blob; with no vuln job,
   or other code or another graph, the tag is red and nothing is built. With `nightly-jobs`, the verdict also takes the newest
-  completed run of long-runs.yml on main at the tag's own commit, and `nightly / extra-check ci-try-empty ubuntu-latest`
-  must be there once and passed, or the tag is red. Its build and rebuild build the tag twice on two runners at once,
+  completed run of long-runs.yml on main at the tag's own commit, and the Linux job of `ci-try-empty` and of each
+  `ci-release-<part>` must be there once and passed, or the tag is red. Its build and rebuild build the tag twice on two runners at once,
   each from a clean checkout, by `.github/scripts/release-build.sh`: goreleaser held
   to its pin, the modules of every system of `CROSS`, the sources held to plain
   files, then goreleaser with the module proxy off, the rebuild with a cold build
   cache; build then runs `hatch release check` and `verify` over its folder as
-  `release-build` does. Its install installs the tag's own archive on Linux and
-  macOS and runs `.github/scripts/install-leg.sh`, the install run's leg, on each:
-  each from a new, empty home, the plugin approved by digest, then the plugin a
-  release ships approved from that release, before a fresh project is pinned to it,
+  `release-build` does. Its install installs the tag's own archive on Linux
+  and runs `.github/scripts/install-leg.sh`, the install run's leg: from a new, empty home, the plugin approved by
+  digest, then the plugin a release ships approved from that release, before a fresh project is pinned to it,
   and `gragas check` over that project ending green, and on a finding with govet
-  switched off, writing the digest of the plugin's bundle it approved.
-  Its check holds the two legs' digests to each other, and the two
+  switched off.
+  Its check holds the two
   checksum files to each other and stages the archives and the checksum file,
   and its publish, last, runs only when each job before it is green, creates the
   tag's release as a draft with the notes, uploads them, and undrafts it only
@@ -644,18 +659,21 @@ release.yml's go-release publishes a release, after every proving job; a person'
   Its second job, `npm`, runs once the release has ended green and calls
   birdtable/ci's npm-release workflow at main (its page is docs/npm-release.md in
   birdtable/ci), which runs `.github/scripts/npm-release.sh pack` and then
-  `publish`. That job alone asks for `id-token`, which npm trades for the right to
-  publish, so no secret is stored. The packages are `private: true`, so the publish
-  part says so and ends green with none published.
+  `publish`. npm trades that job's `id-token` for the right to publish, so no secret
+  is stored. The release job holds `id-token` and `attestations` to write too, as
+  do the two other calls of go-release (the dry run of
+  `.github/workflows/long-runs.yml` and `.github/workflows/install-run.yml`), and
+  none of them turns on a use of either. The packages are `private: true`, so the
+  publish part says so and ends green with none published.
   The workflow holds no other job.
   `internal/release_workflow_test.go` holds the file and the script.
 
-- `task release` is the tier a tree must pass before a tag: `hatch tag`,
+- `task release` is a person's local run of the release tier: `hatch tag`,
   then the checks of full without its `test`, the heavy tests, the tests again uncached with `-race`, the
   secret scan over every commit, and the pty tests. The guard refuses a tree that is
   not clean, a HEAD that is not main, a main behind, ahead of or apart from the
   remote's, and a version, the one changie batched last, that is a tag here or on the
-  remote.
+  remote. A tag rests on the parts above, not on this run, which was red twice on a hosted runner with 4 CPUs.
 - `task release-recipe` runs the one fetch (`go mod download` for each system, the
   only step with the network open), the release tier, then its own steps: the cross
   build, crash injection and `release-build`. `SNAPSHOT=1` makes it a dry release at

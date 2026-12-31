@@ -187,6 +187,10 @@ const MaxRung Rung = 6
 // Rule is one rule, as gragas holds it once a rulebook is read. It carries no
 // anchor: no rule is read from a guide.
 type Rule struct {
+	// Held says the rule's texts were left out, its example pairs with them.
+	// WholeBook.Shown alone sets it, and no file holds it. Decides: what a tool
+	// prints is not shown where its config holds a setting of such a rule.
+	Held bool `json:"-"`
 	// ID is the rule's frozen id. Decides.
 	ID RuleID `json:"id"`
 	// Aliases are the ids the rule had before it was renumbered. Decides.
@@ -239,8 +243,9 @@ type Rule struct {
 	Replaces *Replaces `json:"replaces,omitempty"`
 	// Own says the rule is the project's own, from the folder its pin names.
 	Own bool `json:"-"`
-	// From is the rulebook the rule was born in, "" for the rulebook's own. It
-	// is for showing alone: nothing is allowed or trusted because of it.
+	// From is the rulebook the rule was born in, "" for the rulebook's own. An
+	// upgrade, a release and check decide by it whether a line of a project still names the rule it
+	// was written for; nothing else is allowed or trusted because of it.
 	From string `json:"-"`
 	// Level is how loud the rulebook's line on its base has the rule, "" as
 	// the release has it.
@@ -389,7 +394,7 @@ type Binding struct {
 	// Decides.
 	PairPath string `json:"pair_path,omitempty"`
 	// Tightens is the parent's or imported rule this binding tightens, in an
-	// overlay or an importer. Decides.
+	// child rulebook or an importer. Decides.
 	Tightens RuleID `json:"tightens,omitempty"`
 	// Checker is the name of the rulebook's checker-code declaration,
 	// checkers/<name>/, the binding's entry comes from, when the entry is the

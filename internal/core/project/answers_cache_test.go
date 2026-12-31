@@ -90,6 +90,23 @@ func TestAnAnswerOverTheLimitIsNotKept(t *testing.T) {
 	}
 }
 
+// TestTheKeysOfAProjectsAnswersAreItsOwn: the keys are those of the root's own
+// files, and a machine with no cache folder yet has none.
+// Planted failure: answerFiles taking every file of the folder.
+func TestTheKeysOfAProjectsAnswersAreItsOwn(t *testing.T) {
+	t.Parallel()
+	if got := newCacheWorld(t).cache("1.0.0").AnswerKeys("/none"); len(got) != 0 {
+		t.Errorf("with nothing kept, the keys %q", got)
+	}
+	c := kept(t)
+	if !c.cache("1.0.0").KeepAnswer("/another", keyTwo, []byte("{}")) {
+		t.Fatal("the other project's answer was not kept")
+	}
+	if got := c.cache("1.0.0").AnswerKeys(c.l.Root); len(got) != 1 || got[0] != keyOne {
+		t.Errorf("the keys %q, want %s alone", got, keyOne)
+	}
+}
+
 func TestTheOldestAnswersGoPastTheBounds(t *testing.T) {
 	t.Parallel()
 	for name, bound := range map[string]struct{ files, size int }{"files": {1, 100}, "bytes": {9, 3}} {

@@ -34,6 +34,8 @@ func TestAMoveOfThePartsChangesThePartsOfThePinAlone(t *testing.T) {
 		Name:             "us",
 		Prefer:           []string{"r"},
 		Require:          []string{"std.errors.1"},
+		Same:             []model.PinPair{{Old: "std.errors.4", New: "std.errors.5"}},
+		Private:          true,
 		More:             []model.PinEntry{{Rulebook: "q", Source: "t", Version: "2.0.0", Publishers: []string{"ash"}}},
 	}
 	for i := range reflect.TypeOf(was).NumField() {

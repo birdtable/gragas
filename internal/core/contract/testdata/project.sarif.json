@@ -1686,6 +1686,50 @@
             }
           },
           "ruleId": "gragas.project.38"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it"
+            }
+          },
+          "ruleId": "gragas.project.39"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "ruleId": "gragas.project.39"
+        },
+        {
+          "message": {
+            "text": "a finding with no file"
+          },
+          "ruleId": "gragas.project.39"
         }
       ],
       "tool": {
@@ -1761,7 +1805,7 @@
             {
               "id": "gragas.project.12",
               "shortDescription": {
-                "text": "The lock holds another release than the pin: an upgrade's yes is owed"
+                "text": "The lock holds another release than the pin, or a rulebook the pin no longer names"
               }
             },
             {
@@ -1906,6 +1950,12 @@
               "id": "gragas.project.38",
               "shortDescription": {
                 "text": "A hook of the project's is one git does not start in this clone"
+              }
+            },
+            {
+              "id": "gragas.project.39",
+              "shortDescription": {
+                "text": "A way round a rule that a rulebook locks"
               }
             }
           ],

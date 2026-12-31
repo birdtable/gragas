@@ -28,6 +28,10 @@ type switchWrite struct {
 	// left is the project as it stands, at the release it leaves.
 	left  project.Loaded
 	moves project.SwitchMoves
+	// packages are the packages' pins, for the lines of theirs that name a rule.
+	packages []project.PackagePin
+	// own are the project's own rules, which may name a rule of the rulebook.
+	own []model.Rule
 	// ledger is the record of old findings, and record what it holds.
 	ledger ledgerFile
 	record project.WeakerRecord
@@ -38,21 +42,30 @@ type switchWrite struct {
 func leftRelease(ctx context.Context, p port.Ports, rs Releases, l project.Loaded) (pinnedRelease, error) {
 	rs.Fetch = false
 	pin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source,
-		hash: l.Records.Lock.First().Fingerprint, commit: lockCommit(l, l.Records.Lock), field: lockFingerprint}
+		hash: l.Records.Lock.First().Fingerprint, commit: lockCommit(l, l.Records.Lock), field: lockFingerprint, marked: l.Pin.Private}
 	got, err := readPinned(ctx, p, rs, pin)
 	if err != nil {
 		return pinnedRelease{}, heldOr(err, pin)
 	}
-	return got, heldAs(got.book.Identity.Name, pin)
+	return got, heldAs(got.book().Identity.Name, pin)
+}
+
+// placeByID places the files of got's target, then refuses the switch where a
+// line names a rule by an old id: place reads the code's comments first.
+func (w *switchWrite) placeByID(ctx context.Context, got upgradeGot) error {
+	if err := w.place(ctx, got.from, got.to); err != nil {
+		return err
+	}
+	return w.oldIDStop(got.to.book().Rules)
 }
 
 // made is the switch that moves the project to got, its files made.
 func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error) {
 	r, left, to := w.r, w.left, w.r.l.Pin
-	rank := newRankers(r.p.Plugins, left.Root).reading(got.from.book.Identity).of(ctx)
+	rank := newRankers(r.p.Plugins, left.Root).reading(got.from.book().Identity).of(ctx)
 	s := switching{move: project.SwitchInput{
-		From: project.SwitchSide{Rulebook: left.Pin.Rulebook, Version: left.Pin.Version, Rules: got.from.book.Rules, Maps: got.from.maps, Source: ShownWord(left.Pin.Source)},
-		To:   project.SwitchSide{Rulebook: to.Rulebook, Version: to.Version, Rules: got.to.book.Rules, Maps: got.to.maps, Source: ShownWord(to.Source)},
+		From: project.SwitchSide{Rulebook: left.Pin.Rulebook, Version: left.Pin.Version, Rules: got.from.book().Rules, Maps: got.from.maps, Source: ShownWord(left.Pin.Source)},
+		To:   project.SwitchSide{Rulebook: to.Rulebook, Version: to.Version, Rules: got.to.book().Rules, Maps: got.to.maps, Source: ShownWord(to.Source)},
 		Guess: func(rule model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool) {
 			return link.Guess(rank, rule, arrived)
 		},
@@ -73,10 +86,10 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 		if err := r.judgedJoined(got.to); err != nil {
 			return switching{}, err
 		}
-		s.move = project.SwitchOfSeveral(s.move, got.from.book.Rules, got.to.book.Rules)
+		s.move = project.SwitchOfSeveral(s.move, got.from.book().Rules, got.to.book().Rules)
 		follow := project.FollowSwitch(s.move)
 		s.move.Several = slices.Concat([]string{"only the rulebook " + left.Pin.Rulebook + " is left: every other rulebook of " + left.PinPath + " keeps its release"},
-			project.Sharing(got.from.book.Rules, got.to.book.Rules, follow), project.Reassigned(got.from.book.Rules, got.to.book.Rules, follow, left.Pin.Rulebook))
+			project.Sharing(got.from.book().Rules, got.to.book().Rules, follow), project.Reassigned(got.from.book().Rules, got.to.book().Rules, follow, left.Pin.Rulebook))
 	}
 	w.moves = project.SwitchRecords(s.move)
 	w.r.skips = rekeyed(left.Pin.Skips, w.moves.Skips)
@@ -93,7 +106,7 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 		for _, m := range w.moves.Changes {
 			after[m.Line.Rule] = string(m.To)
 		}
-		if err := several.readPackages(ctx, w.r, got.to.book); err != nil {
+		if err := several.readPackages(ctx, w.r, got.to.book()); err != nil {
 			return switching{}, err
 		}
 		if err := reboundStop(w.r, left.Pin.Rulebook, namingLines(several.whole, after), got.from, got.to, project.FollowSwitch(s.move)); err != nil {
@@ -107,7 +120,7 @@ func (w switchWrite) made(ctx context.Context, got upgradeGot) (switching, error
 		return switching{}, err
 	}
 	s.move.Values, s.move.Words = w.values, w.words
-	if err := w.place(ctx, got.from, got.to); err != nil {
+	if err := w.placeByID(ctx, got); err != nil {
 		return switching{}, err
 	}
 	if err := w.harnesses(ctx, got.to); err != nil {
@@ -200,95 +213,4 @@ func (w upgradeWrite) withdrawals(src upgradeSource) (model.Target, bool, error)
 		return model.Target{}, false, projectNotReady(err)
 	}
 	return w.state.target(data), write, nil
-}
-
-// nextBaselines is the record with each old finding the switch re-keys or
-// drops, its other lines as they were.
-func (w switchWrite) nextBaselines() (model.Target, error) {
-	record := w.record
-	record.Findings = w.moves.Baselines
-	data, err := recordBytes(w.ledger.file, record)
-	if err != nil {
-		return model.Target{}, fmt.Errorf("switch: %w", err)
-	}
-	return w.ledger.target(data), nil
-}
-
-// oneRecord makes one write of the record where s has two, that of its weaker
-// lines, which comes first, and that of the old findings the switch moves: a
-// plan writes a file once.
-func (w switchWrite) oneRecord(s *switching) error {
-	of := func(t model.Target) bool { return t.Path == w.ledger.file }
-	first := slices.IndexFunc(s.targets, of)
-	if first < 0 {
-		return nil
-	}
-	moved := slices.IndexFunc(s.targets[first+1:], of)
-	if moved < 0 {
-		return nil
-	}
-	record, err := project.ParseWeakerRecord(w.ledger.file, s.targets[first].Data)
-	if err == nil {
-		record.Findings = w.moves.Baselines
-		s.targets[first].Data, err = recordBytes(w.ledger.file, record)
-	}
-	if err != nil {
-		return fmt.Errorf("switch: %w", err)
-	}
-	s.targets = slices.Delete(s.targets, first+1+moved, first+moved+2)
-	return nil
-}
-
-// nextPin is the pin that names the target, with the publishers of the yes and
-// each skip and line of change a rule map re-keys, and edits made to the
-// latter. It is read back, so a pin the next command could
-// not read is refused, and never written.
-func (w switchWrite) nextPin(edits []project.ChangeEdit) (model.Target, error) {
-	pin := w.r.l.Pin
-	if s := w.r.several; s != nil {
-		pin = pinWith(s.whole.Pin, s.at, w.r.moved())
-	}
-	// each line is re-keyed in its own place below
-	pin.Skips, pin.Changes = w.left.Pin.Skips, w.left.Pin.Changes
-	// the order given again, as the one written may name the rulebook left,
-	// which the pin is not read back with
-	if w.answered != nil {
-		pin.Prefer = w.answered.pin.Prefer
-	}
-	data, err := plannedPin(w.r.l.PinPath, w.pinAt.data, pin)
-	if err != nil {
-		return model.Target{}, err
-	}
-	if data, err = project.RekeySkips(data, w.moves.Skips); err == nil {
-		data, err = project.EditChanges(data, edits)
-	}
-	if err == nil {
-		data, err = w.withAnswers(data)
-	}
-	if err == nil {
-		_, err = project.ParsePin(w.r.p.FileNames, w.r.l.PinPath, data)
-	}
-	if err != nil {
-		way, why := "name a release to switch to that a pin can hold", err.Error()
-		// the reader's own words for such a source name a login, and a text that
-		// does is not said
-		if fault := model.SecretFault(pin.Source); fault != "" {
-			way = "write an ssh:// source with no secret in it, or a clone's absolute path"
-			why = w.r.l.PinPath + ": source " + fault + ", so it is not shown"
-		}
-		return model.Target{}, refusedOver(err, advise(way), "the pin the switch would write is refused: %s", why)
-	}
-	return w.pinAt.target(data), nil
-}
-
-// nextLock is the lock moved to the target, as an upgrade moves it, with where
-// the project came from. It names no package: the one before was of the
-// rulebook left.
-func (w switchWrite) nextLock(in project.UpgradeInput, got upgradeGot) (model.LockRecord, error) {
-	next := w.upgradeWrite.nextLock(in, got.one.held)
-	next.Head().Package = ""
-	next.Head().Provenance = &model.LockProvenance{
-		From: model.LockRelease{Release: w.left.Pin.Rulebook, Version: w.left.Pin.Version},
-		To:   model.LockRelease{Release: in.Rulebook, Version: in.To}, On: w.by.On, Map: w.moves.Map}
-	return w.withPlugins(next), nil
 }

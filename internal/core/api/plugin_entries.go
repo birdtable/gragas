@@ -177,7 +177,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 			err = unstated(p.Manifest(), names, reached, err)
 		}
 	}()
-	dir := path.Dir(path.Clean(name))
+	dir := path.Dir(name)
 	if dir == "." || dir == "/" {
 		dir = ""
 	}

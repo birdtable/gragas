@@ -166,6 +166,15 @@ func (c *Change) MovesTo() string {
 	return c.movesTo()
 }
 
+// NextLine is the line a plan that is only shown ends on, where the change has
+// one of its own, else "".
+func (c *Change) NextLine() string {
+	if c.nextLine == nil {
+		return ""
+	}
+	return c.nextLine()
+}
+
 // clear takes away what pl made of the reading before.
 func (pl *planner) clear() {
 	pl.delta, pl.sections, pl.unproven, pl.unread = model.Delta{}, nil, nil, nil

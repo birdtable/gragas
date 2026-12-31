@@ -287,18 +287,6 @@ Held by: [document-changelog](#document-changelog).
 | title | text | 1.0 | required | authored: its title |
 | who | text | 1.0 | required | authored: who made it |
 
-## entity-exclusion
-
-| Field | Type | Since | Default | Derivation |
-|---|---|---|---|---|
-| decision | slug | 1.0 | required | authored: the decision that says why |
-| lifted |  | 1.0 | `null` | authored: when the exclusion was lifted |
-| number | integer | 1.0 | required | authored: the exclusion's number |
-| overlay | slug | 1.0 | required | authored: the rulebook that leaves it out |
-| rule | id | 1.0 | required | authored: the parent's or imported rule left out |
-| when | timestamp | 1.0 | required | authored: when |
-| who | text | 1.0 | required | authored: who excluded it |
-
 ## entity-finding
 
 | Field | Type | Since | Default | Derivation |
@@ -318,11 +306,10 @@ Held by: [entity-release](#entity-release).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| numbers | array | 1.0 | required | seven numbers in S29's order: rules-held, entries-explained, proof-pass-rate, completeness, review-currency, attention-size, days-to-active-median; a release folder holds them in `health.json`, and an overlay's holds the set of its resolved chain in `health-resolved.json` beside it. Each is derived from the rulebook, the proof grid and the history alone, and from no clock: the release date is an authored input (S57) |
+| numbers | array | 1.0 | required | seven numbers in S29's order: rules-held, entries-explained, proof-pass-rate, completeness, review-currency, attention-size, days-to-active-median; a release folder holds them in `health.json`. Each is derived from the rulebook, the proof grid and the history alone, and from no clock: the release date is an authored input (S57) |
 | numbers[].name | enum | 1.0 | required | one of the seven names above, in that order; each stands once in every release, whether or not it has a value |
-| numbers[].reason |  | 2.0 | `null` | why the number has no value; a number has a value or a reason, exactly one of them. Any number: "no rules", for a rulebook with no rules. rules-held: "no rule is active or trial". entries-explained: "the rulebook has no entries". proof-pass-rate: "no proof ran" or "a proof is out of date". completeness: "no rule is active". review-currency: "no live rule has a review-by". days-to-active-median: "no rule went from proposed to active in the history". In a resolved set completeness, attention-size and days-to-active-median have no value and say "the parent's release holds no history", which no other set says. A number with another number's reason is refused |
+| numbers[].reason |  | 2.0 | `null` | why the number has no value; a number has a value or a reason, exactly one of them. Any number: "no rules", for a rulebook with no rules. rules-held: "no rule is active or trial". entries-explained: "the rulebook has no entries". proof-pass-rate: "no proof ran" or "a proof is out of date". completeness: "no rule is active". review-currency: "no live rule has a review-by". days-to-active-median: "no rule went from proposed to active in the history". A number with another number's reason is refused |
 | numbers[].value |  | 1.0 | `null` | the number, shown no finer than its source resolves. A ratio is the exact decimal of its numerator over its denominator to 4 places, rounded half to even; attention-size and days-to-active-median are whole numbers. A live rule is one that is active or trial. rules-held: live rules held by at least one binding, over live rules. entries-explained: entries that map to a rule, over all entries, an upstream entry no rule explains included. proof-pass-rate: grid results `pass` over those that ran (`pass` and `fail`); `not run` and `reviewed` did not run. completeness: active rules with a source, an example pair and a decision (a history entry naming one), over active rules. review-currency: live rules whose review-by is on or after the release date, over live rules that have one. attention-size: rules with at least one item of seven kinds, once however many apply: an unproven binding; a missing source, example pair or decision, asked of live rules only; an overdue review-by; planned past its zero-by; a blocked binding. days-to-active-median: whole UTC days from a rule's `proposed` to its `active` in the history, the median, the lower middle of an even count. A number that cannot be established, because its denominator is empty or no rule went active, has a reason in place of a value and is never 0 |
-| resolved | boolean | 1.0 | `false` | true for the set an overlay presents over its resolved chain, false for the set of its own rules and for a rulebook's only set (S54) |
 
 ## entity-history-entry
 
@@ -574,7 +561,7 @@ Holds: [entity-translation](#entity-translation).
 | layers[].order | integer | 1.0 | required | the layer's place in the order the structure gives them, from 1 |
 | layers[].slug | slug | 1.0 | required | authored: a layer's id |
 | parts | array | 1.0 | required | authored: the parts the rules are grouped in |
-| parts[].aliases | array | 1.0 | `[]` | authored: its other ids |
+| parts[].aliases | array | 1.0 | `[]` | nothing writes this yet: other ids of it, which gragas does not read |
 | parts[].concerns | array | 1.0 | `[]` | authored: the concerns within it |
 | parts[].concerns[].name | text | 1.0 | required | authored: its name |
 | parts[].concerns[].order | integer | 1.0 | required | the concern's place in its part, from 1 |

@@ -42,6 +42,9 @@ type pinned struct {
 	// sayHash asks a pin with no hash to be fetched and refused with the one
 	// its release has (readSaid).
 	sayHash bool
+	// marked says the project the release is read for has private in its pin.
+	// Left out it is false, and a private rulebook's texts are held back.
+	marked bool
 }
 
 // engineHolds is *olderEngine for a release, listed as l or ended on err, that

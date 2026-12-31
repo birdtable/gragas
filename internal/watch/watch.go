@@ -1,5 +1,6 @@
-// Package watch runs one piece of work beside a look that may end it, for an
-// adapter, which starts no goroutine or ticker of its own (go.concurrency.7).
+// Package watch runs one piece of work beside a look that may end it (While), or
+// beside its caller, who ends it (Beside), for an adapter, which starts no
+// goroutine or ticker of its own (go.concurrency.7).
 package watch
 
 import (
@@ -79,4 +80,24 @@ func While(ctx context.Context, every time.Duration, run func(context.Context) e
 		ended = look()
 	}
 	return ended, err
+}
+
+// Beside runs run beside its caller, under a context that ends with ctx, and
+// answers what ends it: end cancels that context and returns once run has
+// ended. A run that is over already is ended by it too, and it may be called
+// again. Whoever calls Beside calls end, or knows that run ends by itself. No
+// caller stands behind run, so a panic it does not recover ends the program.
+func Beside(ctx context.Context, run func(context.Context)) (end func()) {
+	ctx, stop := context.WithCancel(ctx)
+	done := make(chan struct{})
+	// measured: a whole check of a new TypeScript project with no kept answer, 14.16 s with its plugins' modules compiled beside the calls against 17.49 s, hosted run 52924617014
+	go func() {
+		defer close(done)
+		defer stop()
+		run(ctx)
+	}()
+	return func() {
+		stop()
+		<-done
+	}
 }

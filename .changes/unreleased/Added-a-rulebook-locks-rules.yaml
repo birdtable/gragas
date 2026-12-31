@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A rulebook may lock rules: `lock` in `rulebook.json` lists rule ids and `subject:<name>` entries. In a project that takes the rulebook, `gragas check` fails on each line that goes round a locked rule and names the rulebook. A line of `allow` in the same file opens one rule for one project, with a reason and a last day.
+time: 2026-12-31T12:50:00Z

@@ -534,3 +534,24 @@ func TestAnUpgradeThatCannotReadIsNotReady(t *testing.T) {
 		})
 	}
 }
+
+// TestAnUpgradeHoldsBackAPrivateRulebooksReason: the reason of a withdrawal is
+// a text of the rulebook, so a pin that does not say private is not told it.
+//
+// Risk: the source's list is quoted whoever asks. Planted: the list as read.
+func TestAnUpgradeHoldsBackAPrivateRulebooksReason(t *testing.T) {
+	t.Parallel()
+	const reason = "a rule that refuses good code"
+	_, _, r, err := upgraded(t, upProject{lists: []string{"1.0.0", "1.2.0"}, pin: "1.2.0", lock: "1.0.0",
+		withdrawn: "format: 1\nwithdrawn:\n  - release: 1.2.0\n    reason: " + reason + "\n    date: 2026-11-20\n",
+		ships: func(files map[string]string) {
+			// the identity's version, which is spaced; the bundle's own is not
+			files[format.RulebookFile] = strings.Replace(files[format.RulebookFile], `"version": `, `"private": true, "version": `, 1)
+		}})
+	if err != nil || r == nil {
+		t.Fatalf("got %+v, %v; want a refusal", r, err)
+	}
+	if said := r.Observed(); strings.Contains(said, reason) || !strings.Contains(said, model.HeldText) {
+		t.Errorf("says %q, want %q and no reason", said, model.HeldText)
+	}
+}

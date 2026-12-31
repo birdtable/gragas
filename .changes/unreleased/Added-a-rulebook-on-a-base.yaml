@@ -1,4 +1,4 @@
 kind: Added
 body: |-
-  A rulebook can stand on a base: `rulebook.json` names one with `base`, and takes, skips, levels and changes its rules in the words a project uses. `gragas release` builds the combined rules in, so a project needs only that rulebook. Parents, imports and the kind `overlay` are gone: a `rulebook.json` that holds `extends` or `imports` is refused, and so is a rulebook's own binding with `tightens`.
+  A rulebook can stand on a base: `rulebook.json` names one with `base`, and takes, skips, levels and changes its rules in the words a project uses. `gragas release` builds the combined rules in, so a project needs only that rulebook.
 time: 2026-12-31T06:00:00.000000000Z

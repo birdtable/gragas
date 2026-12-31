@@ -44,8 +44,8 @@ that would run and the file, and ends on the apply line. A cell whose
 inputs have not changed is kept and not run again; --rerun runs it again.
 A cell of a tool this machine cannot run is kept as it stands.
 
-Name rules or parts to prove only theirs: each word is a rule's id or a
-part's slug, or an alias of either. The other rules' cells are kept, but a
+Name rules or parts to prove only theirs: each word is a rule's id, an
+old one too, or a part's slug. The other rules' cells are kept, but a
 tool's examples share folders: the folders that hold an example of yours
 are run as a run of every rule makes them, and no other. What is left to
 prove is said, and a release asks for it: gragas prove --apply.

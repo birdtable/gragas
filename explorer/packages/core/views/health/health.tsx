@@ -1,7 +1,7 @@
 // The health view: the seven numbers a release claims about its
 // rulebook, with how each is derived written out as text (and as the tile's
-// title, for the pointer), the change of the release from the changelog, and,
-// for an overlay, two labelled sets. `HealthRegion` is plain props: it imports
+// title, for the pointer), and the change of the release from the changelog.
+// `HealthRegion` is plain props: it imports
 // no data layer, so the element and the iframe mount it with the rows in hand
 // (react.components.1). `HealthPage` is the one orchestrator that asks the
 // cache. Every word is the message module's, every number the formatter's.
@@ -36,7 +36,6 @@ import {
 import { hasRelease } from "../../selectors/index.ts";
 import {
   healthViews,
-  type HealthSet,
   type HealthTile,
   type HealthView as HealthData,
 } from "./model/selectors.ts";
@@ -101,31 +100,18 @@ function TileItem({ tile }: Readonly<{ tile: HealthTile }>): ReactElement {
   );
 }
 
-function SetBlock({
-  set,
-  labelled,
-  within,
-}: Readonly<{
-  set: HealthSet;
-  labelled: boolean;
-  within: string;
-}>): ReactElement {
-  const heading = say(`health.set.${set.role}`);
-  const id = `${within}health-set-${set.role}`;
+function Numbers({
+  tiles,
+}: Readonly<{ tiles: HealthData["tiles"] }>): ReactElement {
   return (
-    <section
-      data-part="health-set"
-      aria-labelledby={labelled ? id : undefined}
-      aria-label={labelled ? undefined : say("health.tiles")}
-    >
-      {labelled ? <h2 id={id}>{heading}</h2> : null}
-      {set.tiles.kind === "dash" ? (
+    <section data-part="health-set" aria-label={say("health.tiles")}>
+      {tiles.kind === "dash" ? (
         <p>
-          <Dash reason={say(set.tiles.reason)} />
+          <Dash reason={say(tiles.reason)} />
         </p>
       ) : (
         <ul className="gr-health-tiles">
-          {set.tiles.value.map((tile) => (
+          {tiles.value.map((tile) => (
             <TileItem key={tile.name} tile={tile} />
           ))}
         </ul>
@@ -189,7 +175,7 @@ function Content({
       {/* ids by place: a name may hold a space, which splits aria-labelledby */}
       {healthViews(page).map(({ rulebook, view }, i) =>
         rulebook === undefined ? (
-          <Numbers key="" view={view} within="" />
+          <Release key="" view={view} within="" />
         ) : (
           <section
             key={rulebook}
@@ -197,7 +183,7 @@ function Content({
             aria-labelledby={`health-release-${String(i)}`}
           >
             <h2 id={`health-release-${String(i)}`}>{rulebook}</h2>
-            <Numbers view={view} within={`release-${String(i)}-`} />
+            <Release view={view} within={`release-${String(i)}-`} />
           </section>
         ),
       )}
@@ -205,20 +191,13 @@ function Content({
   );
 }
 
-function Numbers({
+function Release({
   view,
   within,
 }: Readonly<{ view: HealthData; within: string }>): ReactElement {
   return (
     <>
-      {view.sets.map((set) => (
-        <SetBlock
-          key={set.role}
-          set={set}
-          labelled={view.sets.length > 1}
-          within={within}
-        />
-      ))}
+      <Numbers tiles={view.tiles} />
       <Changes view={view} within={within} />
     </>
   );

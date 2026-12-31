@@ -16,8 +16,14 @@ import (
 
 // levelChecks is out with the pin's lines of level, judged on today.
 func levelChecks(l project.Loaded, rules []model.Rule, today string, out model.ProjectCheck) model.ProjectCheck {
+	current := project.CurrentIDs(rules)
 	for _, k := range l.Levels() {
-		entity, file := "level of "+model.Shown(k.For), l.PinPath
+		named := k.For
+		// a rule is said under the number it has now, beside the one written
+		if id, ofRule := strings.CutPrefix(k.For, "rule:"); ofRule && current(id) != id {
+			named = "rule:" + current(id) + " (written " + id + ")"
+		}
+		entity, file := "level of "+model.Shown(named), l.PinPath
 		if k.Package != "" {
 			entity, file = entity+", package "+model.Shown(k.Package), k.File
 		}

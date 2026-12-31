@@ -275,13 +275,17 @@ tried there. On any other system, Windows included, there is none. gragas then s
 gives no block, or that this machine could not set it, and the tool is not run
 ([The sandboxed level](checks.md#the-sandboxed-level)).
 
-Two things stop a node tool behind the block, and the refusal names each:
+Three things stop a node tool behind the block, and the refusal names each:
 
 - **A shim in place of the script.** Some package managers write `node_modules/.bin/eslint` as a shell
   script. Name the package's own script, the file `node_modules/eslint/package.json` names under
   `bin`: `node_modules/eslint/bin/eslint.js` in the folder you installed it in.
 - **A shim in place of node.** A version manager may put a script named `node` first on PATH. Put the
   folder of node's own program before it.
+- **A script in place of a program.** Some npm packages ship a program and a small script that starts
+  it, and `bin` names the script. When the plugin's grant names no interpreter, no script is started
+  for that tool. Name the program: for agnix it is `agnix-binary`, beside the `agnix` script in the
+  package's `bin` folder.
 
 ### Which reads need the block
 

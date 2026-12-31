@@ -1,13 +1,12 @@
 package journeys
 
 import (
-	"context"
 	"errors"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-proc/sandbox"
@@ -21,30 +20,31 @@ const ownPreset = ".gragas/presets/golangci-lint/project.conf"
 type reply struct{ asked, answer string }
 
 // answeredAt runs gragas at a terminal, types each reply once its question
-// shows, and wants the run to end 0.
+// shows, and wants the run to end 0. Each reply is a step of its own, with a
+// step's bound, and the exit has the end's.
 func answeredAt(t *testing.T, dir string, env map[string]string, replies []reply, args ...string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), ptyWait)
-	defer cancel()
 	cmd := command(t, dir, env, args...)
 	cmd.Env = append(cmd.Env, "TERM=xterm-256color")
-	p, err := startPty(ctx, cmd, 200, ptyRows)
+	p, err := startPty(t.Context(), cmd, 200, ptyRows)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer p.Close()
 	// a screen wraps a long question, so the spaces are left out of both
 	joined := func(s string) string { return strings.Join(strings.Fields(s), "") }
+	asScreen := func(screen string) string { return screen }
+	steps := make([]ptyStep, 0, len(replies))
 	for _, r := range replies {
-		screen, ok := p.WaitFor(ptyWait, func(screen string, _ time.Duration) bool {
-			return strings.Contains(joined(screen), joined(r.asked))
-		})
-		if !ok {
-			t.Fatalf("gragas %s asks nothing with %q:\n%s", strings.Join(args, " "), r.asked, screen)
-		}
-		p.Send(r.answer + "\r")
+		steps = append(steps, ptyStep{send: r.answer + "\r", until: func(screen string) string {
+			if strings.Contains(joined(screen), joined(r.asked)) {
+				return ""
+			}
+			return "gragas " + strings.Join(args, " ") + " asks nothing with " + strconv.Quote(r.asked)
+		}})
 	}
-	if code := p.Wait(); code != 0 {
+	stepThrough(t, p, asScreen, steps, func(ptyStep, string) {})
+	if code := waitEnd(t, p, asScreen); code != 0 {
 		t.Fatalf("gragas %s ends %d at the terminal", strings.Join(args, " "), code)
 	}
 }

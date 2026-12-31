@@ -29,6 +29,12 @@ func exclusions(t *testing.T) []exclusion {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return exclusionsOf(t, data)
+}
+
+// exclusionsOf is exclusions of a lint config's text.
+func exclusionsOf(t *testing.T, data []byte) []exclusion {
+	t.Helper()
 	v, err := ordered.ParseYAML(data)
 	if err != nil {
 		t.Fatal(err)

@@ -28,7 +28,10 @@ type launch struct {
 	name, shape, path string
 	argv              []string
 	// script is whether path is the interpreter of a script, argv's first.
-	script    bool
+	script bool
+	// runs is the interpreter the grant names for a script, "" for a grant that
+	// names none: only a refusal reads it.
+	runs      string
 	dir, root string
 	// env is the PATH the run is given: the config's, or a pinned find's
 	// with the project's folders left out (pinnedPath).

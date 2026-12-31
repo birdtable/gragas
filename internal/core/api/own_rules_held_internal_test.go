@@ -57,6 +57,10 @@ func TestAnOwnRuleMayNotPassUnderAnAlias(t *testing.T) {
 	if err := ownFaults([]model.Rule{{ID: "acme.errors.1", Replaces: &model.Replaces{Rule: "acme.old.1", Reason: "r"}}}, "acme", book); err != nil {
 		t.Errorf("replaces by an alias: %v", err)
 	}
+	own := model.Book{Rules: []model.Rule{{ID: "acme.errors.1", Own: true, Status: model.Active, Replaces: &model.Replaces{Rule: "acme.old.1", Reason: "r"}}}}
+	if _, replaced := withOwn(book, own); len(replaced) != 1 || replaced[0].rule.ID != "go.errors.1" {
+		t.Errorf("replaces by an alias leaves %v replaced", replaced)
+	}
 }
 
 // TestOnlyAnActiveOwnRuleReplaces: the rulebook's rule stays where the own

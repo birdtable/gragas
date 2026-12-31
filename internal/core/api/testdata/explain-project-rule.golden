@@ -76,26 +76,6 @@
       "rules": [],
       "provenance": {},
       "text": "unmapped: no rule explains this entry (golangci-lint)"
-    },
-    {
-      "tool": "golangci-lint",
-      "target": "config",
-      "key": "linters.errcheck",
-      "word": "excluded",
-      "rules": [
-        "go.errors.1"
-      ],
-      "provenance": {
-        "layer": "base",
-        "decision": "d1",
-        "excluded_by": {
-          "overlay": "acme",
-          "decision": "dec-7"
-        }
-      },
-      "text": "excluded: rule go.errors.1 was dropped by the overlay acme, decision dec-7; the effective config does not hold the entry",
-      "page": "https://docs.example/rules/go.errors.1",
-      "explorer": "https://explore.example#/rules/go.errors.1"
     }
   ],
   "rules": [],

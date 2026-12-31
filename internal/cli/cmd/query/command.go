@@ -8,6 +8,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -452,7 +454,7 @@ func settingFlags(c *cobra.Command, in typed) (map[string]int, error) {
 // asked is the query as the arguments give it. Standard input is read last,
 // once nothing else of the line is wrong.
 func asked(c *cobra.Command, s kit.Session, sql string, in typed) (model.QueryAsk, error) {
-	q := model.QueryAsk{SQL: sql, Files: in.files, Offset: in.offset}
+	q := model.QueryAsk{SQL: sql, Files: slashed(in.files), Offset: in.offset}
 	if in.offset < 0 {
 		return q, &model.QueryUsage{Msg: fmt.Sprintf("--%s takes a number of rows, 0 or more, and not %d", fromFlag, in.offset)}
 	}
@@ -477,8 +479,18 @@ func asked(c *cobra.Command, s kit.Session, sql string, in typed) (model.QueryAs
 	if err != nil {
 		return q, fmt.Errorf("read --%s: %w", filesFlag, err)
 	}
-	q.Files = append(append([]string{}, q.Files...), more...)
+	q.Files = append(append([]string{}, q.Files...), slashed(more)...)
 	return q, nil
+}
+
+// slashed is the paths of a query with a slash for each of the system's
+// separators: core reads a path by the slash alone.
+func slashed(paths []string) []string {
+	out := slices.Clone(paths)
+	for i := range out {
+		out[i] = filepath.ToSlash(out[i])
+	}
+	return out
 }
 
 // notAnswered ends the run on a query that has no answer: one typed wrong, one

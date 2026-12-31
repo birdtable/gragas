@@ -1,8 +1,8 @@
 #!/bin/sh
 # The night's try of this commit in empty projects runs this (the ci-try-empty target of the Taskfile): the whole check of a new
 # project within its speed rows, then a good and some bad states of a TypeScript, a Go and an ast-grep project. The script
-# that does it is birdtable/rulebook's, at the one commit named below, and what each row asks is written there. Whoever makes
-# a tag reads this try at the commit first; release.yml does not check it.
+# that does it is birdtable/rulebook's, at the one commit named below, and what each row asks is written there. release.yml
+# checks this try through nightly-jobs: a tag fails unless it passed at the tag's own commit.
 # It approves plugins, so it runs on a GitHub-hosted runner of GitHub Actions alone.
 #   usage: gate/ci-try-empty.sh
 set -eu
@@ -13,7 +13,7 @@ if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-ho
 fi
 
 # The one line that names the rulebook the try sets up. It moves with the contract the two share.
-rulebook=a5144a06f7b08756811c188a9d579abdb8168964
+rulebook=b7cf0fdfb6b6c8c08729611cb950ce8694d4a742
 
 sha=$(git rev-parse HEAD)
 dir=$(mktemp -d "${RUNNER_TEMP:?}/rulebook.XXXXXX")

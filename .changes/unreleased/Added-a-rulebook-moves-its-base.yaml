@@ -1,0 +1,4 @@
+kind: Added
+body: |-
+  In a rulebook on a base, `gragas plan` shows what a new release of the base brings, and `gragas upgrade` moves to it after a yes, keeping the rulebook's own lines. In a folder that is both a rulebook and a project, say which moves: `gragas upgrade rulebook` or `gragas upgrade project`.
+time: 2026-12-31T09:00:00.000000000Z

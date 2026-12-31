@@ -240,7 +240,7 @@ func (r upgradeRead) givenHeld(version, hash, file string) error {
 // names it or not. Every installed build is held to its files, and the one whose
 // place the next lock names is held whole.
 func (r upgradeRead) target(ctx context.Context, t upgradeTarget, builds []installedBuild) (pinnedRelease, error) {
-	pin := pinned{role: "project", rulebook: r.l.Pin.Rulebook, version: t.version, source: r.l.Pin.Source, engine: &r.ask.Engine}
+	pin := pinned{role: "project", rulebook: r.l.Pin.Rulebook, version: t.version, source: r.l.Pin.Source, engine: &r.ask.Engine, marked: r.l.Pin.Private}
 	hint := r.maintainer("for release " + t.version + " as its tag's message states it")
 	if r.givenHash != "" {
 		pin.hash, pin.field = r.givenHash, contentHashFlag
@@ -255,7 +255,7 @@ func (r upgradeRead) target(ctx context.Context, t upgradeTarget, builds []insta
 	if err != nil {
 		return pinnedRelease{}, err
 	}
-	if id := got.book.Identity; id.Name != pin.rulebook || id.Version != t.version {
+	if id := got.book().Identity; id.Name != pin.rulebook || id.Version != t.version {
 		return pinnedRelease{}, refusedUpgrade(advise(hint), "what the source gives as release %s of %s is the rulebook %s %s", t.version, pin.rulebook, id.Name, id.Version)
 	}
 	files := make([]model.LockFile, 0, len(got.held.List.Files))

@@ -915,3 +915,48 @@ func TestCheckHoldsTheAgentFilesOfSeveralRulebooks(t *testing.T) {
 		t.Errorf("check found %v, want the edited agent file alone", found)
 	}
 }
+
+// TestASecondRulebooksLockHoldsItsOwnRule: the second rulebook locks a rule
+// whose id the first has too, with other words, so the project has it as
+// second:<id>. A skip of that is a finding that names the second rulebook, and
+// a skip of the first's rule is none. Risk: the lock is held under an id no rule
+// of the project has, or under the first rulebook's.
+func TestASecondRulebooksLockHoldsItsOwnRule(t *testing.T) {
+	t.Parallel()
+	w, root, f := twoRulebooksOf(t, func(_ int, tree map[string]string) map[string]string { return tree }, func(b *model.Book) {
+		b.Identity.Lock = []string{"std.errors.2"}
+	})
+	f.Parts = []string{"base", "std"}
+	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
+		t.Fatalf("init ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
+	}
+	files := gitDir()
+	for _, path := range []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/history.jsonl"} {
+		files[path], _ = w.File(root, path)
+	}
+	pin := files[".gragas/pin.json"]
+	w.SeedRepo(root, porttest.Repo{})
+	w.SeedOutside("/names", "zorbquux\n")
+	a := asked()
+	a.Readers = coreapi.Readers{Words: coreapi.ShippedWords()}
+	a.Files.Lock = ".gragas/lock.json"
+	a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
+	for rule, want := range map[string][]string{
+		"second:std.errors.2": {"second:std.errors.2 is locked by the rulebook second, and the line of skip for second:std.errors.2 leaves it out"},
+		"std.errors.2":        nil,
+	} {
+		files[".gragas/pin.json"] = strings.Replace(pin, "{", `{"skip": [{"rule": "`+rule+`", "reason": "r"}],`, 1)
+		w.Seed(string(root), files)
+		got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(root), ".gragas/pin.json", a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var found []string
+		for _, x := range ofKind(got, model.GateLockedRule) {
+			found = append(found, x.Msg)
+		}
+		if !slices.Equal(found, want) {
+			t.Errorf("a skip of %s: check finds %q, want %q", rule, found, want)
+		}
+	}
+}

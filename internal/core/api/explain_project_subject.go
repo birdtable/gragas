@@ -55,6 +55,9 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 		return model.ProjectExplained{}, err
 	}
 	out := model.ProjectExplained{Asked: strings.Join(asked, " "), Release: r.l.Pin.Version, Observations: []model.ObservedEntry{}, Rules: []model.PathRule{}}
+	if left, err := r.saysLeftOut(asked, &out); left || err != nil {
+		return out, err
+	}
 	subject, rule, rows, wanted, tools, err := r.subjectOf(ctx, asked)
 	if err != nil {
 		return model.ProjectExplained{}, err
@@ -70,6 +73,32 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 	if err := r.addRules(ctx, &out, subject, rows); err != nil {
 		return model.ProjectExplained{}, err
 	}
+	read := r.observeWanted(ctx, tools, wanted, &out)
+	if err := r.addHeld(ctx, &out); err != nil {
+		return model.ProjectExplained{}, err
+	}
+	r.addPlaces(ctx, &out)
+	if out.Subject == model.SubjectEntry && len(out.Observations) == 0 && len(out.NotRead) == 0 {
+		out.Observations = append(out.Observations, r.unobserved(asked[0], asked[1]))
+	}
+	r.addElsewhere(ctx, read, out.Observations)
+	return out, r.addWaysOut(ctx, out.Observations)
+}
+
+// saysRule gives out the text of the rule of row and its lines on the base.
+func (r *projectRead) saysRule(ctx context.Context, row project.IndexRow, out *model.ProjectExplained) error {
+	says, err := r.heldRuleText(ctx, row)
+	if err != nil {
+		return err
+	}
+	out.Says = &says
+	out.Base, err = r.baseOfRule(says.Rule)
+	return err
+}
+
+// observeWanted gives out the observations of the entries wanted of each tool,
+// and the tools that were read.
+func (r *projectRead) observeWanted(ctx context.Context, tools []string, wanted map[string][]string, out *model.ProjectExplained) []model.ProjectTool {
 	var read []model.ProjectTool
 	for _, tool := range tools {
 		row := r.toolRow(ctx, tool, r.unit)
@@ -84,15 +113,7 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 			}
 		}
 	}
-	if err := r.addHeld(ctx, &out); err != nil {
-		return model.ProjectExplained{}, err
-	}
-	r.addPlaces(ctx, &out)
-	if out.Subject == model.SubjectEntry && len(out.Observations) == 0 && len(out.NotRead) == 0 {
-		out.Observations = append(out.Observations, r.unobserved(asked[0], asked[1]))
-	}
-	r.addElsewhere(ctx, read, out.Observations)
-	return out, r.addWaysOut(ctx, out.Observations)
+	return read
 }
 
 // unobserved is the entry key of tool that was looked for and is in no
@@ -103,7 +124,7 @@ func (r *projectRead) unobserved(tool, key string) model.ObservedEntry {
 	out := model.ObservedEntry{Tool: tool, Key: key, Word: model.ObservedUnmapped, Rules: []model.RuleID{}, Text: "unmapped: no rule explains this entry (" + tool + ")"}
 	var at []string
 	for _, b := range r.idx.Preset {
-		if b.Tool == tool && b.Key == key && !b.Excluded {
+		if b.Tool == tool && b.Key == key {
 			out.Rules, at = addNew(out.Rules, []model.RuleID{model.RuleID(b.Rule)}), addNew(at, []string{b.Target})
 		}
 	}
@@ -122,11 +143,9 @@ func (r *projectRead) addRules(ctx context.Context, out *model.ProjectExplained,
 		out.Rules = pathRules(r.shippedRows(ctx, rows))
 	}
 	if subject == model.SubjectRule {
-		says, err := r.heldRuleText(ctx, r.shippedRows(ctx, rows)[0])
-		if err != nil {
+		if err := r.saysRule(ctx, r.shippedRows(ctx, rows)[0], out); err != nil {
 			return err
 		}
-		out.Says = &says
 	}
 	return r.addWords(ctx, out)
 }
@@ -218,7 +237,7 @@ func (r *projectRead) rowsOf(asked string) []project.IndexRow {
 func (r *projectRead) rowsAt(ctx context.Context, asked string) (rows []project.IndexRow, found bool, err error) {
 	rel := path.Join(r.here, asked)
 	isDir := strings.HasSuffix(asked, "/")
-	if rel == ".." || strings.HasPrefix(rel, "../") || path.IsAbs(asked) {
+	if rel == ".." || strings.HasPrefix(rel, "../") || strings.HasPrefix(asked, "/") || r.p.FileNames.Absolute(asked) {
 		return nil, false, nil
 	}
 	if rel == "." {
@@ -264,24 +283,4 @@ func (r *projectRead) rowsAt(ctx context.Context, asked string) (rows []project.
 		}
 	}
 	return rows, true, nil
-}
-
-// layerSaid names the package whose line decides the rule of row at the path
-// rel, and what the line does; "" where no package's line does.
-func layerSaid(sc project.Scope, row project.IndexRow, rel string) string {
-	v, by, ok := sc.InForce(ruleOfIndexed(row), rel)
-	if !ok || by.Package == "" {
-		return ""
-	}
-	does := " takes " + row.ID
-	switch {
-	case by.Lift:
-		does = " lifts the project's skip of " + row.ID
-	case v == project.LeftOut:
-		does = " leaves " + row.ID + " out"
-	}
-	if by.Reason != "" {
-		does += ": " + by.Reason
-	}
-	return "package " + by.Package + does
 }

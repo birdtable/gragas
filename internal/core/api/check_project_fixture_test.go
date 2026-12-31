@@ -43,7 +43,7 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/terms.schema.json",
-		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
+		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/history.schema.json",
 		"v3/rulemap.schema.json")
 	fetched, sum := fixtureRelease(t, w)
 	files := filesBelow(t, path.Join(fixtureProjects, name))

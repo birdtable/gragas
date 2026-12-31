@@ -1,6 +1,7 @@
 package run
 
 import (
+	"cmp"
 	"context"
 	"strings"
 
@@ -17,6 +18,9 @@ const (
 // mover is a change that says which release it moves the project to, "" for
 // none.
 type mover interface{ MovesTo() string }
+
+// liner is a change that says its own next line, "" for none.
+type liner interface{ NextLine() string }
 
 // Look shows the plan of p, which nothing applies, and gives it to keep. It
 // ends done and names the line that would apply it, none where no file would
@@ -37,10 +41,14 @@ func Look(ctx context.Context, h Host, p Plan, keep func(model.Plan)) int {
 	made := out.Plan
 	next := "gragas preset --apply"
 	if m, moves := p.Change.(mover); moves && m.MovesTo() != "" {
-		next = "gragas upgrade --to " + m.MovesTo() + " --apply"
+		next = cmp.Or(p.Upgrade, "gragas upgrade")
 		if p.Rulebook != "" {
-			next = "gragas upgrade --rulebook " + p.masked(p.Rulebook) + " --to " + m.MovesTo() + " --apply"
+			next += " --rulebook " + p.masked(p.Rulebook)
 		}
+		next += " --to " + m.MovesTo() + " --apply"
+	}
+	if l, says := p.Change.(liner); says && l.NextLine() != "" {
+		next = l.NextLine()
 	}
 	if len(made.Files) == 0 {
 		// the line of a yes is written only beside a file

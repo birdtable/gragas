@@ -118,9 +118,16 @@ func TestAWeakerLineFailsUnlessItIsRecorded(t *testing.T) {
 // history.
 func weakerChecked(t *testing.T, files, base map[string]string, bundle func(string) string, lines ...plugin.CompareLine) model.ProjectCheck {
 	t.Helper()
+	return weakerCheckedPaired(t, "", files, base, bundle, lines...)
+}
+
+// weakerCheckedPaired is weakerChecked of a project whose pin has the pairs
+// same.
+func weakerCheckedPaired(t *testing.T, same string, files, base map[string]string, bundle func(string) string, lines ...plugin.CompareLine) model.ProjectCheck {
+	t.Helper()
 	var world *porttest.World
 	var at0 model.Root
-	got, _, err := placedProject{own: weakerText + "\n", files: files, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+	got, _, err := placedProject{own: weakerText + "\n", same: same, files: files, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 		world, at0 = w, root
 		p := readsPlaced(w, root)
 		p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {

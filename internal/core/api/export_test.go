@@ -442,6 +442,14 @@ func ProvenDifferences(line []project.BaseDifference, own string, value any) (st
 	return string(data), err
 }
 
+// PinnedBook reads the rulebook at root for a project pinned to it: to the
+// release of version, whose files sum names, or to the folder for "".
+func PinnedBook(ctx context.Context, p port.Ports, root model.Root, version string, sum map[string]string) error {
+	l := project.Loaded{Rulebook: root, Pin: model.Pin{Rulebook: "company", Version: version}, Sum: model.TreeSum{Files: sum}}
+	_, err := pinnedBook(ctx, p, l, "")
+	return err
+}
+
 // PairOfPin is pair n of the rule id as the agent files read it for the project
 // at start.
 func PairOfPin(ctx context.Context, p port.Ports, start string, ask ProjectAsk, id model.RuleID, n int) (*model.RulePair, error) {
@@ -449,5 +457,5 @@ func PairOfPin(ctx context.Context, p port.Ports, start string, ask ProjectAsk, 
 	if err != nil {
 		return nil, err
 	}
-	return lockPairs(p, l)(id, n)
+	return lockPairs(p, l, model.Book{})(id, n)
 }

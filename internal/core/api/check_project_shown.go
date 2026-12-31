@@ -90,7 +90,7 @@ func (c *placedCheck) mustShare(tool string, rule model.RuleID) []model.RuleID {
 	_, must := c.rulesOf(tool)
 	var counted map[model.RuleID][]project.Changed
 	if c.read != nil {
-		counted = project.ChangedRules(c.in.changes, c.read.book.Rules)
+		counted = project.ChangedRules(c.in.changes, c.read.book().Rules)
 	}
 	keys := map[string]bool{}
 	for _, o := range counted[rule] {

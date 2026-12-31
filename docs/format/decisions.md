@@ -14,7 +14,7 @@ Schema: [decisions.schema.json](../../internal/host/assets/format/schema/v3/deci
 |---|---|---|
 | `format` | yes | The format version, always 3 here |
 | `decisions` | yes | The decisions. May be empty |
-| `decisions[].slug` | yes | The decision's slug. A rule's `reasoning.decision`, a history entry and an exclusion refer to it |
+| `decisions[].slug` | yes | The decision's slug. A rule's `reasoning.decision` and a history entry refer to it |
 | `decisions[].title` | yes | A short title |
 | `decisions[].text` | yes | What was decided and why |
 | `decisions[].rejected` | no | The options that lost, at least one, each in a sentence |

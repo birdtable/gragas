@@ -1,6 +1,6 @@
 package coreapi
 
-// The one read of a pinned release's content (A50): the parent an overlay
+// The one read of a pinned release's content (A50): the parent a rulebook
 // extends, and each import, at the version and content hash rulebook.json
 // pins. Every command that reads what a parent or an import says reads it
 // through readPinned, and nothing else in the engine calls release.Fetch,
@@ -64,6 +64,9 @@ type ParentError struct {
 	// unheld says a pin refused for its content hash's form names a
 	// release the cache does not hold, or that no git could read.
 	unheld bool
+	// said is the content hash of the release, fetched, that a pin with none
+	// is refused with, "" for any other refusal.
+	said string
 }
 
 func (e *ParentError) Error() string { return e.Msg }
@@ -138,6 +141,24 @@ type pinnedRelease struct {
 	// ids are, in such a join, what the joined book writes each entry's rule
 	// ids as (link.JoinNamed).
 	ids []map[model.RuleID]model.RuleID
+	// built is the book with the project's own rules in it, made from book's
+	// own answer; nil for the release's book alone.
+	built *model.Book
+}
+
+// book is the release's rulebook as its project is shown it.
+func (r pinnedRelease) book() model.Book {
+	if r.built != nil {
+		return *r.built
+	}
+	return r.whole.Shown(r.pin.marked).Book
+}
+
+// paired is r with its book read by those of the pin's pairs it bears out.
+func (r pinnedRelease) paired(pairs []model.PinPair) pinnedRelease {
+	book := project.PairedWhere(r.book(), pairs)
+	r.built = &book
+	return r
 }
 
 // readPinned is the bundle of the release pin names, held to its content
@@ -208,6 +229,7 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 		return pinnedRelease{pin: pin, source: want.Source, fresh: got.Fresh, held: got, moved: got.Moved}, nil
 	}
 	content, err := tableContent(ctx, p, rs, got)
+	err = pin.holdBack(err, got.List.FormBytes)
 	got.List.FormBytes = nil // and this too
 	if ref, ok := errors.AsType[*release.Refused](err); ok && ref.Cause == release.CheckerBad {
 		return pinnedRelease{held: release.Fetched{Tag: got.Tag}}, pin.unread(err, rs.Again)

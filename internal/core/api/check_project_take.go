@@ -15,7 +15,7 @@ func entryBooks(book model.Book, got *pinnedRelease) []model.Book {
 	}
 	var books []model.Book
 	for _, e := range got.entries {
-		books = append(books, e.book)
+		books = append(books, e.book())
 	}
 	return books
 }

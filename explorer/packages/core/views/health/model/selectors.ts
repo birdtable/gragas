@@ -1,6 +1,6 @@
 // The health view's selectors: the seven numbers the release
 // claims, in the order the spec names them, each with its unit and the key of
-// the words that derive it; the sets (an overlay has two, S54); the proof pass
+// the words that derive it; the proof pass
 // rate's honest counts; and the changes of this release from the changelog.
 // They read the page's rows and documents and take nothing else. A number is the one
 // the release computed, never recomputed here; one the release has no value
@@ -75,7 +75,6 @@ export const reasonKeys = {
   "no live rule has a review-by": "health.reason.no-review-by",
   "no rule went from proposed to active in the history":
     "health.reason.no-activation",
-  "the parent's release holds no history": "health.reason.parent-history",
 } as const satisfies Readonly<Record<HealthNumbersReason, MessageKey>>;
 
 /** What the proof grid says about the pass rate: only a run that passed or failed counts. */
@@ -98,14 +97,6 @@ export interface HealthTile {
   readonly proof: Dashable<ProofCounts> | null;
 }
 
-export type SetRole = "own" | "resolved";
-
-export interface HealthSet {
-  readonly role: SetRole;
-  /** Seven tiles, or a dash for the whole set when the release does not carry it. */
-  readonly tiles: Dashable<readonly HealthTile[]>;
-}
-
 export interface ChangeCount {
   readonly change: (typeof kinds)[number];
   readonly count: number;
@@ -122,8 +113,8 @@ export interface ChangeSummary {
 
 export interface HealthView {
   readonly release: string;
-  readonly kind: string;
-  readonly sets: readonly HealthSet[];
+  /** Seven tiles, or a dash for all of them when the release does not carry them. */
+  readonly tiles: Dashable<readonly HealthTile[]>;
   readonly changes: ChangeSummary;
 }
 
@@ -214,31 +205,19 @@ function changesOf(
   };
 }
 
-export function healthView({ rows, documents }: RowsDocumentValue): HealthView {
-  const kind = rows.identity[0]?.kind ?? "";
+export function healthView({ documents }: RowsDocumentValue): HealthView {
   // The newest release of the changelog is the one the page was made with.
   const release = documents.changelog
     .map((r) => r.version)
     .sort(earlier)
     .at(-1);
-  // health.json holds the release's own set.
-  const own: HealthSet = {
-    role: "own",
+  return {
+    release: release ?? "",
+    // health.json holds the release's numbers.
     tiles: {
       kind: "value",
       value: tilesOf(documents.health, proofCounts(documents.proof)),
     },
-  };
-  // An overlay publishes two labelled sets (S54); the release holds one set,
-  // so the other is a dash until the contract names it.
-  const sets: readonly HealthSet[] =
-    kind === "overlay"
-      ? [own, { role: "resolved", tiles: dash("absent.contract-gap") }]
-      : [own];
-  return {
-    release: release ?? "",
-    kind,
-    sets,
     changes: changesOf(documents.changelog, release ?? ""),
   };
 }
@@ -270,16 +249,16 @@ export function healthViews(page: RowsDocumentValue): readonly BookHealth[] {
         health: page.documents.health.filter((n) => n.rulebook === rulebook),
       },
     });
-    return { rulebook, view: { ...view, sets: view.sets.map(uncounted) } };
+    return { rulebook, view: { ...view, tiles: uncounted(view.tiles) } };
   });
 }
 
-function uncounted(set: HealthSet): HealthSet {
-  if (set.tiles.kind === "dash") return set;
-  const value = set.tiles.value.map((tile) =>
+function uncounted(tiles: HealthView["tiles"]): HealthView["tiles"] {
+  if (tiles.kind === "dash") return tiles;
+  const value = tiles.value.map((tile) =>
     tile.proof === null
       ? tile
       : { ...tile, proof: dash("absent.contract-gap") },
   );
-  return { ...set, tiles: { kind: "value", value } };
+  return { kind: "value", value };
 }

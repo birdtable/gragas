@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,7 +10,11 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	hostfs "github.com/birdtable/gragas/internal/host/fs"
+	"github.com/birdtable/gragas/internal/host/jsonschema"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -262,4 +267,108 @@ func TestAQueryReadsTheValueThatHoldsOfTwoRulebooks(t *testing.T) {
 	edit(t, dir, ".gragas/pin.json", `"value": 5,`, `"value": 8,`)
 	commitHead(t, dir)
 	queriesHold(t, cfg, dir, []queried{{ask, []string{"go.errors.1=8 second:go.errors.1=8"}}})
+}
+
+// TestAnAgentFileOfTwoRulebooksStandsAPrivateRuleByNumber: in a project whose
+// pin is not marked private, the agent opt-in over the real store writes the
+// rule of a private rulebook by its number, and a rule both hold alike once
+// with the public words, in either order of the pin.
+// Risk: the private words are written to a file, or the public ones are cut.
+func TestAnAgentFileOfTwoRulebooksStandsAPrivateRuleByNumber(t *testing.T) {
+	t.Parallel()
+	const shared = `{"id":"go.errors.2","statement":"An error names what failed.","strength":"should","status":"active","origin":"authored","scopes":["go-files"],"tags":["go","go.errors"],"reasoning":{"definition":"The error says which step failed.","pros":["a failure is found"],"cons":[]}}` + "\n"
+	for _, c := range []struct {
+		names []string
+		want  string
+	}{{[]string{"example", "second"}, agentFilesWithOneCut}, {[]string{"second", "example"}, agentFilesCutFirst}} {
+		names := c.names
+		froms := [2]string{fixtureRelease(t), fixtureRelease(t)}
+		for i, from := range froms {
+			release := filepath.Join(from, "1.0.0")
+			rules := readIn(t, release, "code/go/rules/errors.jsonl")
+			writeIn(t, release, "code/go/rules/errors.jsonl", rules+shared)
+			if names[i] == "second" {
+				edit(t, release, "rulebook.json", `"name": "example"`, `"name": "second", "private": true`)
+				edit(t, release, "code/go/rules/errors.jsonl", "handled or passed on", "never dropped")
+			}
+		}
+		cfg, dir := projectOfReleases(t, froms[:], names)
+		if got := agentFilesWritten(t, cfg, dir); got != c.want {
+			t.Errorf("pin %v: the files for agents are\n%q\nwant\n%q", names, got, c.want)
+		}
+	}
+}
+
+// agentFilesWithOneCut is what they hold where the public rulebook stands
+// first in the pin, and agentFilesCutFirst where the private one does: the
+// first one's rule keeps its bare id.
+const (
+	agentFilesWithOneCut = agentIndexHead +
+		"- go.errors: 3 not checked by a tool\n" + oneCutLines +
+		"- go: 3 not checked by a tool\n" + oneCutLines +
+		"== .harness/example-go-lang-go.md\n" + agentRuleHead + "go.errors.1: A returned error is handled or passed on.\ngo.errors.2: An error names what failed.\n" +
+		"== .harness/second-go-lang-go.md\n" + agentRuleHead + "second:go.errors.1: " + model.HeldText + "\n"
+
+	agentFilesCutFirst = agentIndexHead +
+		"- go.errors: 3 not checked by a tool\n" + cutFirstLines +
+		"- go: 3 not checked by a tool\n" + cutFirstLines +
+		"== .harness/example-go-lang-go.md\n" + agentRuleHead + "example:go.errors.1: A returned error is handled or passed on.\n" +
+		"== .harness/second-go-lang-go.md\n" + agentRuleHead + "go.errors.1: " + model.HeldText + "\ngo.errors.2: An error names what failed.\n"
+
+	agentIndexHead = "== .harness/rules.md\n# The rules of this project\n\ngragas holds them. `gragas explain <path>` gives the rules a file is held to, and `gragas explain <id>` explains one rule.\n" +
+		"Each subject says how many of its rules no tool checks: those are yours to hold.\n\n## Source files\n\n"
+	agentRuleHead = "---\nglobs:\n  - \"**/*.go\"\n---\n# Rules no tool is proven to check\n\nFor files tagged lang-go. No tool is proven to check these: hold them yourself.\n\n"
+	oneCutLines   = "  - go.errors.1: A returned error is handled or passed on.\n  - go.errors.2: An error names what failed.\n  - second:go.errors.1: " + model.HeldText + "\n"
+	cutFirstLines = "  - example:go.errors.1: A returned error is handled or passed on.\n  - go.errors.1: " + model.HeldText + "\n  - go.errors.2: An error names what failed.\n"
+)
+
+// trusting is a Trust under which every plugin is approved, so no approval is
+// recorded on the machine.
+type trusting struct{ port.Trust }
+
+func (trusting) Approved(context.Context, model.Digest) (bool, error) { return true, nil }
+
+// agentFilesWritten opts the project in dir in to a stand-in harness, over
+// main's ports and the real store, and returns every file it wrote.
+func agentFilesWritten(t *testing.T, cfg config.Config, dir string) string {
+	t.Helper()
+	wasm := []byte("\x00asm\x01\x00\x00\x00standin")
+	bundles := &porttest.Bundles{}
+	bundles.Put(dir, model.PluginRef{Name: "fixture", Version: "1.0.0"}, []byte(`{"contract": 4, "needs": [], "kind": "harness", "name": "fixture", "version": "1.0.0", `+
+		`"harness": {"folder": ".harness", "index": "rules.md", "file_pattern": {"field": "globs", "form": "list"}, "hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]}}, "wasm": "`+porttest.Wasm(wasm)+`"}`+"\n"), wasm)
+	w := testWorld(t, nil, cfg)
+	w.Bundles, w.Trust = bundles, trusting{w.Trust}
+	history, err := historyFor(cfg, coreapi.SayBeforeCut(w.Owned, cfg.NamesFile))("opt-in")
+	if err != nil {
+		t.Fatal(err)
+	}
+	remote, err := remoteFor(cfg, w.Tree.(*hostfs.Tree), coreapi.SayBeforeCut(w.Owned, cfg.NamesFile))("opt-in")
+	if err != nil {
+		t.Fatal(err)
+	}
+	medium, err := mediumFor(cfg, w.Tree.(*hostfs.Tree), coreapi.SayBeforeCut(w.Owned, cfg.NamesFile))("opt-in")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.History, w.Remote, w.Medium = history, remote, medium
+	ask := coreapi.ProjectAsk{Files: coreapi.ProjectNames{Lock: ".gragas/lock.json", Manifest: config.ProjectPath(config.ProjectManifest, "")}, NamesFile: cfg.NamesFile,
+		Today:       func() string { return "2026-11-22" },
+		Releases:    coreapi.Releases{Cache: config.ReleasesDir(cfg.CacheDir), Contracts: jsonschema.Embedded(w.Assets, contractSchemas)},
+		Line:        func(argv []string) (string, error) { return strings.Join(argv, " "), nil },
+		OpenHistory: func() (port.History, error) { return history, nil }}
+	lines := coreapi.Lines{Command: "gragas init --agents fixture", Applies: "gragas init --agents fixture --apply", Who: "gragas init", NamesFile: cfg.NamesFile}
+	if _, err := w.Tree.Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	out := coreapi.AgentsIn(t.Context(), w, model.Root(dir), []string{"fixture"}, ask)(lines, "opt-in", "v1.2.3").Apply(t.Context(), "")
+	if out.Word != model.Done {
+		t.Fatalf("the opt-in: %s, refusal %+v, cause %v", out.Word, out.Refusal, out.Cause)
+	}
+	var text strings.Builder
+	for _, at := range out.Changes {
+		if strings.HasSuffix(at, ".md") {
+			text.WriteString("== " + at + "\n" + readIn(t, dir, at))
+		}
+	}
+	return text.String()
 }

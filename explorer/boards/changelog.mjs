@@ -47,7 +47,7 @@ const RELEASES = [
         kind: "retired",
         s: "retired",
         action:
-          "Drop the rule from your overlay. It is replaced by go.naming.4.",
+          "Take your lines for the rule out. It is replaced by go.naming.4.",
         remedy: "Rebind to go.naming.4.",
       },
     ],

@@ -106,6 +106,28 @@ func ownOverBase(own, base []model.Rule) error {
 	return nil
 }
 
+// overLayers holds own, the rulebook's rules, and the rules of the base called
+// name, whose release holds book, to what a release over it needs.
+func overLayers(own []model.Rule, name string, book model.Book) error {
+	if err := ownOverBase(own, book.Rules); err != nil {
+		return err
+	}
+	return fromLayers(book.Rules, name, book.Identity.Bases)
+}
+
+// fromLayers refuses a rule of rules, those of the base called base, that says
+// it is from a rulebook that is neither that base nor one of below, the layers
+// it lists: upgrade tells rules apart by where they are from.
+func fromLayers(rules []model.Rule, base string, below []model.Base) error {
+	for _, r := range rules {
+		if r.From != "" && r.From != base && !slices.ContainsFunc(below, func(b model.Base) bool { return b.Name == r.From }) {
+			return fmt.Errorf("the rule %s of the base says it is from %s, which is neither the base nor a layer it lists: the base's release is wrong, so take one that is not",
+				model.Shown(string(r.ID)), model.Shown(r.From))
+		}
+	}
+	return nil
+}
+
 // unlink takes out of obj, a rule line of the base, each link to a rule that is
 // not among kept, so the release holds no link to nothing.
 func unlink(obj canon.Object, kept []model.Rule) {

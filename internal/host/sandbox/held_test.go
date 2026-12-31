@@ -45,7 +45,7 @@ func (c heldCase) setenv(k, v string) error {
 func newHeld(t *testing.T) heldCase {
 	t.Helper()
 	w, s, bin := cache(t), cache(t), cache(t)
-	h := exit.Held{Code: filepath.Join(w, "code"), Temp: w, TempNames: configtest.TempNames(t), ReadWrite: []string{s}, ReadOnly: []string{bin},
+	h := exit.Held{Code: filepath.Join(w, "code"), Temp: w, TempNames: slices.Collect(configtest.TempNames(t)), ReadWrite: []string{s}, ReadOnly: []string{bin},
 		Path: filepath.Join(bin, "tool"), Args: []string{"--flag", "x"}}
 	if err := os.WriteFile(h.Code, nil, 0o600); err != nil {
 		t.Fatal(err)

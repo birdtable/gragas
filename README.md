@@ -145,7 +145,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas check` | Check a project against its rules, or a rulebook against its gate |
 | `gragas waive` | Waive a rule for a path, with a reason and an end date |
 | `gragas baseline` | Record today's findings so only new ones fail |
-| `gragas upgrade` | Move a project to a newer release of its rulebook |
+| `gragas upgrade` | Move a project or a rulebook to a newer release |
 | `gragas plan` | Show what a change of the pin or a new release would do |
 | `gragas switch` | Move a project to another rulebook |
 | `gragas raise` | Take the value of a rule that waits into force |

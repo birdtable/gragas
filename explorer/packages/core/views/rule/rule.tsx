@@ -36,6 +36,7 @@ import {
   Dash,
   EmptyFrame,
   ErrorFrame,
+  HeadedSection,
   Link,
   StandingMarks,
   ServerText,
@@ -93,10 +94,9 @@ function Panel({
   children: ReactElement | readonly ReactElement[];
 }>): ReactElement {
   return (
-    <section data-part={`rule-${name}`} aria-label={title}>
-      <h2>{title}</h2>
+    <HeadedSection part={`rule-${name}`} title={title}>
       {children}
-    </section>
+    </HeadedSection>
   );
 }
 

@@ -166,6 +166,27 @@ func entryReleaseChecks(of project.Loaded, i int, b model.Book, lockName string,
 	return out
 }
 
+// droppedRulebooks adds a finding for each rulebook the lock holds and the pin
+// no longer names: no rule of it was checked. An entry taken out of the lock as
+// well is not seen.
+func droppedRulebooks(l project.Loaded, lockName string, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
+	entries := l.Pin.Entries()
+	file := l.PinPath
+	if lockName != "" {
+		file = path.Join(l.Folder, lockName)
+	}
+	for _, held := range l.Records.Lock.LockedBooks() {
+		if slices.ContainsFunc(entries, func(e model.PinEntry) bool { return e.Rulebook == held.Release }) {
+			continue
+		}
+		name, version := mask(model.Shown(held.Release)), model.Shown(held.Version)
+		out.Findings = append(out.Findings, gateFinding(model.GateUpgradeOwed, "release "+version+" of "+name, file, 0,
+			"the rulebook "+name+": the lock holds release "+version+", and the pin no longer names the rulebook, so none of its rules was checked",
+			"put its entry back in "+l.PinPath))
+	}
+	return out
+}
+
 // releaseEntity is what a finding of the release version of the pin's entry i
 // is keyed by.
 func releaseEntity(l project.Loaded, i int, version string) string {

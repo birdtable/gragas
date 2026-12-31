@@ -18,11 +18,12 @@ func TestExplainSaysWhatHoldsARuleByItsIdAndAnUnknownOneIsNamed(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	w, root := completed(t)
-	e, err := coreapi.ExplainRule(ctx, w.Ports(), root, "go.errors.1", coreapi.ExplainAsk{})
+	ask := explainsBase(t, w, root)
+	e, err := coreapi.ExplainRule(ctx, w.Ports(), root, "go.errors.1", ask)
 	if err != nil || len(e.Rules) != 1 || string(e.Rules[0].Rule) != "go.errors.1" {
 		t.Fatalf("explained %+v, err %v", e, err)
 	}
-	_, err = coreapi.ExplainRule(ctx, w.Ports(), root, "go.nothing.9", coreapi.ExplainAsk{})
+	_, err = coreapi.ExplainRule(ctx, w.Ports(), root, "go.nothing.9", ask)
 	if _, ok := errors.AsType[*coreapi.UnknownRule](err); !ok {
 		t.Errorf("err = %v, want an UnknownRule", err)
 	}
@@ -51,7 +52,7 @@ func completedWith(t *testing.T, tag map[string]string) (*porttest.World, model.
 func completedHolding(t *testing.T, tag, extra map[string]string, edit ...func(*model.Book)) (*porttest.World, model.Root) {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	w.SeedSchemas(append(allSchemas(), "v3/exclusions.schema.json")...)
+	w.SeedSchemas(allSchemas()...)
 	readStandIns(w)
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))

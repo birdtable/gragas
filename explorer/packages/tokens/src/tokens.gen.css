@@ -26,7 +26,6 @@
   --gr-mark-warns: #5a5850;
   --gr-observation-absent: #6b6962;
   --gr-observation-as-set: #5a5850;
-  --gr-observation-excluded: #6d28d9;
   --gr-observation-tighter: #14532d;
   --gr-observation-unmapped: #1e3a8a;
   --gr-observation-weaker: #92400e;
@@ -81,7 +80,6 @@
     --gr-mark-warns: #aba99f;
     --gr-observation-absent: #8e8c83;
     --gr-observation-as-set: #aba99f;
-    --gr-observation-excluded: #c4b5fd;
     --gr-observation-tighter: #93d6a9;
     --gr-observation-unmapped: #a8bbf5;
     --gr-observation-weaker: #f2c27a;
@@ -117,7 +115,6 @@
   --gr-mark-warns: #aba99f;
   --gr-observation-absent: #8e8c83;
   --gr-observation-as-set: #aba99f;
-  --gr-observation-excluded: #c4b5fd;
   --gr-observation-tighter: #93d6a9;
   --gr-observation-unmapped: #a8bbf5;
   --gr-observation-weaker: #f2c27a;

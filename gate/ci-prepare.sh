@@ -22,12 +22,14 @@ fi
 
 # go-lib's changes job lists packages and runs none of the tools, and no cache holds them for it.
 # That job also cuts the unit jobs by each package's test time (test.yml's split). The times a long run on main measures are
-# kept in a cache GitHub may evict, so gate/test-times.json holds a set of them: go-lib restores its cache after this
-# step, and newer times from there are written over these.
+# kept in a cache GitHub may evict, so gate/test-times.json holds a set of them, and gate/test-times-each.json the times of
+# single tests: go-lib restores its caches after this step, and newer times from there are written over these.
 if [ "${GITHUB_JOB:-}" = changes ]; then
   if [ -n "${RUNNER_TEMP:-}" ]; then
     mkdir -p "$RUNNER_TEMP/go-lib-times"
     cp gate/test-times.json "$RUNNER_TEMP/go-lib-times/times.json"
+    mkdir -p "$RUNNER_TEMP/go-lib-test-times"
+    cp gate/test-times-each.json "$RUNNER_TEMP/go-lib-test-times/tests.json"
   fi
   echo "changes only lists packages: no tools here"
   exit 0
@@ -41,12 +43,21 @@ exe=$(go env GOEXE)
 if [ ! -x ".tools/bin/task$exe" ]; then
   CGO_ENABLED=0 go build -C tools/task -o "../../.tools/bin/task$exe" github.com/go-task/task/v3/cmd/task
 fi
+# No Go test reads the explorer's npm packages or a browser, so a unit job installs neither.
+no_explorer=
+if [ "${GITHUB_JOB:-}" = unit ]; then
+  no_explorer=1
+fi
 # The tools run from a copy of task outside the folder: tools-go replaces a task that fails the pins (the release one of tools.lock
 # does, as it is not the module's build), and a system that will not delete an exe while it runs could not replace this one under its own run.
 task_run=${RUNNER_TEMP:-${TMPDIR:-/tmp}}/gragas-task-run
 mkdir -p "$task_run"
 cp ".tools/bin/task$exe" "$task_run/task$exe"
-"$task_run/task$exe" tools
+"$task_run/task$exe" tools NO_EXPLORER="$no_explorer"
+# The crash injection is cut into tests that run in different unit jobs: one seed for the run, so they cut one draw.
+if [ "${GITHUB_JOB:-}" = unit ] && [ -n "${GITHUB_RUN_ID:-}" ] && [ -n "${GITHUB_ENV:-}" ]; then
+  echo "CRASH_SEED=$GITHUB_RUN_ID" >> "$GITHUB_ENV"
+fi
 go mod download
 # The tools modules too: a job that restores the built tools has built none of them, so nothing else fetches their
 # modules, and a test that builds one with the module proxy off finds no source (the nightly's macOS legs).

@@ -41,8 +41,9 @@ func inBooks(r model.Rule) []BookRule {
 
 // FollowUpgrade follows a rule through the upgrade of the rulebook moved, to
 // the joined rules now: one of another rulebook stays as it is, and one of
-// moved is the rule that has its id there, or has it as an alias.
-func FollowUpgrade(moved string, now []model.Rule) Follow {
+// moved is the rule that has its id there, or has it as an alias, where that
+// is the same rule as in old.
+func FollowUpgrade(moved string, old, now []model.Rule, same SameRule) Follow {
 	return func(at BookRule) (BookRule, bool) {
 		if at.Book != moved {
 			return at, true
@@ -59,7 +60,35 @@ func FollowUpgrade(moved string, now []model.Rule) Follow {
 		if i < 0 {
 			return BookRule{}, false
 		}
+		j := slices.IndexFunc(old, func(r model.Rule) bool {
+			return slices.Contains(r.Books, moved) && bareID(r.ID) == at.ID
+		})
+		if j >= 0 && !same(old[j], now[i]) {
+			return BookRule{}, false
+		}
 		return BookRule{moved, bareID(now[i].ID)}, true
+	}
+}
+
+// FollowSame is follow, and where that finds no rule after the move, the rule
+// of now in the same rulebook that is the same rule as the one in old. So is a
+// rule found that has its old id back, as where a base goes back: the id it had
+// before the move stands among no rule's old ids.
+func FollowSame(follow Follow, old, now []model.Rule, same SameRule) Follow {
+	return func(at BookRule) (BookRule, bool) {
+		if to, ok := follow(at); ok {
+			return to, true
+		}
+		here := func(r model.Rule) bool { return slices.Contains(r.Books, at.Book) }
+		i := slices.IndexFunc(old, func(r model.Rule) bool { return here(r) && bareID(r.ID) == at.ID })
+		if i < 0 {
+			return BookRule{}, false
+		}
+		j := slices.IndexFunc(now, func(r model.Rule) bool { return here(r) && same(old[i], r) })
+		if j < 0 {
+			return BookRule{}, false
+		}
+		return BookRule{at.Book, bareID(now[j].ID)}, true
 	}
 }
 
@@ -72,6 +101,8 @@ type NamingLine struct {
 	// Name is the id or alias the line names, and After the one it names once
 	// the move is made, "" for Name.
 	Name, After string
+	// Book is the rulebook a line of take writes before the id, "" for none.
+	Book string
 }
 
 // NamingLines are the lines of skip, level and change that name a rule by id,
@@ -104,22 +135,86 @@ func NamingLines(file string, pin model.Pin, packages []PackagePin) []NamingLine
 // follow makes of old into now, with the rules it names before and after, and
 // false where every line names the same ones. A rule the move leaves out is
 // named by no line after it; one the move adds under an id that a line names is
-// one more rule that the line would cover, so the line is rebound.
-func Rebound(old, now []model.Rule, follow Follow, lines []NamingLine) (NamingLine, []BookRule, []BookRule, bool) {
+// one more rule that the line would cover, so the line is rebound. A line also
+// stands where the rules it named are, one for one and each in its rulebook,
+// the rules it names after, as FollowSame finds them with same.
+func Rebound(old, now []model.Rule, follow Follow, same SameRule, lines []NamingLine) (NamingLine, []BookRule, []BookRule, bool) {
+	back := FollowSame(follow, old, now, same)
 	for _, line := range lines {
-		var before []BookRule
 		was := namedWas(old, line.Name)
-		for _, at := range was {
-			if to, ok := follow(at); ok {
-				before = append(before, to)
-			}
-		}
 		named := namedIn(now, cmp.Or(line.After, line.Name))
-		if !sameRules(before, named) {
+		if all := followed(was, back); len(all) == len(was) && sameRules(all, named) {
+			continue
+		}
+		if !sameRules(followed(was, follow), named) {
 			return line, was, named, true
 		}
 	}
 	return NamingLine{}, nil, nil, false
+}
+
+// Untaken is the first line of take that takes a rule of the rulebook moved
+// in old, and not the rule that one is after the move follow makes into now,
+// with the rule it takes before and, where the line would take that rule today
+// by the id it has after the move too, that id. False where no line lets a rule
+// go so. A line of a rule that the move leaves out takes nothing after it,
+// which is not this. Each line's Name is the id the rulebook moved writes.
+func Untaken(old, now []model.Rule, follow Follow, moved string, lines []NamingLine) (NamingLine, BookRule, string, bool) {
+	for _, line := range lines {
+		k := model.Take{Rule: line.Name}
+		for _, r := range old {
+			if !slices.Contains(r.Books, moved) || !takesOwn(r, k) {
+				continue
+			}
+			at := BookRule{moved, bareID(r.ID)}
+			to, ok := follow(at)
+			taken := func(n model.Rule) bool {
+				return slices.Contains(n.Books, moved) && bareID(n.ID) == to.ID && takesOwn(n, k)
+			}
+			if !ok || slices.ContainsFunc(now, taken) {
+				continue
+			}
+			if !takesOwn(r, model.Take{Rule: to.ID}) {
+				return line, at, "", true
+			}
+			return line, at, to.ID, true
+		}
+	}
+	return NamingLine{}, BookRule{}, "", false
+}
+
+// TakeLines are the lines of take that name a rule of the rulebook moved by id:
+// those of take, of the project's pin at file, and those of each package's,
+// which name a rule of another rulebook than the first as <book>:<id>.
+func TakeLines(file string, take []model.Take, packages []PackagePin, moved string, first bool) []NamingLine {
+	var out []NamingLine
+	for _, k := range take {
+		if k.Rule != "" {
+			out = append(out, NamingLine{File: file, Line: k.Line, What: "take", Name: k.Rule})
+		}
+	}
+	for _, p := range packages {
+		for _, k := range p.Pin.Take {
+			book, local, booked := model.RuleID(k.Rule).Booked()
+			switch {
+			case booked && book == moved:
+				out = append(out, NamingLine{File: p.Path, Line: k.Line, What: "take", Name: string(local), Book: book + ":"})
+			case !booked && first && k.Rule != "":
+				out = append(out, NamingLine{File: p.Path, Line: k.Line, What: "take", Name: k.Rule})
+			}
+		}
+	}
+	return out
+}
+
+// followed are the rules of was that follow finds after the move.
+func followed(was []BookRule, follow Follow) (out []BookRule) {
+	for _, at := range was {
+		if to, ok := follow(at); ok {
+			out = append(out, to)
+		}
+	}
+	return out
 }
 
 // namedIn are the rules of each rulebook that name means among rules.
@@ -155,7 +250,7 @@ func sameRules(a, b []BookRule) bool {
 // that stays writes where another drops it. A rule that a rulebook has no more
 // keeps its old id too, where no rule of now takes it, so that what was in force
 // there is still known.
-func IDsAfter(old, now []model.Rule) map[model.RuleID][]model.RuleID {
+func IDsAfter(old, now []model.Rule, same SameRule) map[model.RuleID][]model.RuleID {
 	held := map[BookRule]model.RuleID{}
 	for _, r := range now {
 		for _, at := range inBooks(r) {
@@ -166,7 +261,7 @@ func IDsAfter(old, now []model.Rule) map[model.RuleID][]model.RuleID {
 		if !slices.ContainsFunc(now, func(r model.Rule) bool { return slices.Contains(r.Books, at.Book) }) {
 			return BookRule{}, false
 		}
-		return FollowUpgrade(at.Book, now)(at)
+		return FollowSame(FollowUpgrade(at.Book, old, now, same), old, now, same)(at)
 	}
 	out := map[model.RuleID][]model.RuleID{}
 	taken := map[model.RuleID]bool{}

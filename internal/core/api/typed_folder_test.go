@@ -124,7 +124,8 @@ func TestAnAnswerRepeatsNoAddressTyped(t *testing.T) {
 	for word, want := range map[string]string{"https://someone:made-up@host.example/r": "(not shown)", "@scope/no-such%20rule#1": "@scope/no-such%20rule#1"} {
 		w, root := completed(t)
 		p := w.Ports()
-		_, rule := coreapi.ExplainRule(t.Context(), p, root, word, coreapi.ExplainAsk{})
+		ask := explainsBase(t, w, root)
+		_, rule := coreapi.ExplainRule(t.Context(), p, root, word, ask)
 		_, restore := coreapi.JournalRestore(t.Context(), p, root, coreapi.RestoreAsk{Run: word}, wordsLine)
 		says := map[string]string{"explain": refusedWith(nil, rule), "journal restore": refusedWith(nil, restore)}
 		up := upProject{lists: []string{"1.0.0", "1.2.0"}, pin: "1.0.0", lock: "1.0.0", given: word}
@@ -137,7 +138,7 @@ func TestAnAnswerRepeatsNoAddressTyped(t *testing.T) {
 		_, _, r, err = upgraded(t, up)
 		says["upgrade --content-hash beside the pin's"] = refusedWith(r, err)
 		if want != word {
-			_, entry := coreapi.ExplainEntry(t.Context(), p, root, "eslint", word, coreapi.ExplainAsk{})
+			_, entry := coreapi.ExplainEntry(t.Context(), p, root, "eslint", word, ask)
 			_, there := coreapi.ExplainProject(t.Context(), p, string(root), pinFile, []string{word}, coreapi.ProjectAsk{})
 			says["explain of an entry"], says["explain in a project"] = refusedWith(nil, entry), refusedWith(nil, there)
 		}

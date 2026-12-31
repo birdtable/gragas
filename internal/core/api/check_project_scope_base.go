@@ -148,6 +148,13 @@ func scopeAtBase(ctx context.Context, p port.Ports, s scopeNow, ask ProjectAsk, 
 	then := project.Loaded{Pin: pin}.WithPackages(packages).Pin
 	b.take = project.TakeOf(then, s.rules)
 	b.lifts = slices.DeleteFunc(then.Skips, func(k model.Skip) bool { return !k.Lift })
+	// a line there is read by the pairs there, which today's pin may not have
+	for i := range b.take {
+		b.take[i].Rule = pairedID(pin.Same, b.take[i].Rule)
+	}
+	for i := range b.lifts {
+		b.lifts[i].Rule = pairedID(pin.Same, b.lifts[i].Rule)
+	}
 	return b, "", true
 }
 

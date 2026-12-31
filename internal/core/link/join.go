@@ -198,19 +198,17 @@ func JoinedPreset(preset []model.PresetEntry, byTarget []string, judged func(i i
 	}
 	behind := map[[3]string][]model.Binding{}
 	for i, e := range preset {
-		if e.Excluded == nil && judged(i) {
+		if judged(i) {
 			behind[of(e.Binding)] = append(behind[of(e.Binding)], e.Binding)
 		}
 	}
 	out := slices.Clone(preset)
 	for i, e := range out {
-		if e.Excluded == nil {
-			with := behind[of(e.Binding)]
-			if !judged(i) {
-				with = append(slices.Clip(with), e.Binding)
-			}
-			out[i].Binding = Joined(e.Binding, with)
+		with := behind[of(e.Binding)]
+		if !judged(i) {
+			with = append(slices.Clip(with), e.Binding)
 		}
+		out[i].Binding = Joined(e.Binding, with)
 	}
 	return out
 }

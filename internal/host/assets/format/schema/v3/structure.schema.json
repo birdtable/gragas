@@ -17,7 +17,6 @@
         "properties": {
           "slug": {"$ref": "defs.schema.json#/$defs/slug"},
           "name": {"$ref": "defs.schema.json#/$defs/text"},
-          "aliases": {"$ref": "defs.schema.json#/$defs/slugs", "description": "slugs the layer had before it was renamed"},
           "parts": {
             "type": "array",
             "minItems": 1,
@@ -28,7 +27,6 @@
               "properties": {
                 "slug": {"$ref": "defs.schema.json#/$defs/part"},
                 "name": {"$ref": "defs.schema.json#/$defs/text"},
-                "aliases": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "defs.schema.json#/$defs/part"}},
                 "owners": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "defs.schema.json#/$defs/text"}},
                 "concerns": {
                   "type": "array",
@@ -39,8 +37,7 @@
                     "required": ["slug", "name"],
                     "properties": {
                       "slug": {"$ref": "defs.schema.json#/$defs/slug"},
-                      "name": {"$ref": "defs.schema.json#/$defs/text"},
-                      "aliases": {"$ref": "defs.schema.json#/$defs/slugs"}
+                      "name": {"$ref": "defs.schema.json#/$defs/text"}
                     }
                   }
                 }

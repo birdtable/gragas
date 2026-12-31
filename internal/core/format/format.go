@@ -122,13 +122,14 @@ type Loaded struct {
 	Checkers []model.CheckerRecord
 }
 
-// skipped is whether a file's path lies where the go tool does not look for
-// packages: below a folder named testdata, or one whose name starts with "."
-// or "_". A rulebook there is a fixture or a hidden copy, never the book.
+// skipped is whether a file's path lies below a folder a search passes over:
+// testdata, vendor, node_modules, or one whose name starts with "." or "_". A
+// rulebook there is a fixture, a hidden copy or another's that was placed, never
+// the book. The folders counted are those below the one the search starts in.
 func skipped(file string) bool {
 	folders := strings.Split(file, "/")
 	for _, f := range folders[:len(folders)-1] {
-		if f == "testdata" || strings.HasPrefix(f, ".") || strings.HasPrefix(f, "_") {
+		if f == "testdata" || f == "vendor" || f == "node_modules" || strings.HasPrefix(f, ".") || strings.HasPrefix(f, "_") {
 			return true
 		}
 	}
@@ -137,8 +138,7 @@ func skipped(file string) bool {
 
 // Find answers the folder, relative to root, that holds the one rulebook.yaml
 // of the repository, "" when it is the root's own. A rulebook.yaml below a
-// testdata folder, or a folder starting with "." or "_", is not a book (the
-// set the go tool skips). Of what is left the shallowest wins, the one with
+// folder skipped passes over is not a book. Of what is left the shallowest wins, the one with
 // the fewest path segments: a deeper one is an embedded fixture, not a book,
 // and nothing reports it. None is ErrNoBook, and two at the shallowest depth
 // are ErrTwoBooks naming both.

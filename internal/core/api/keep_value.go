@@ -29,7 +29,7 @@ func (w weakerLines) valueOf(at project.WeakLine, tool string, line plugin.Compa
 	if len(at.Rules) != 1 || theirs == "" || ours == "" {
 		return nil
 	}
-	kept, of, key, ok := project.KeptValue(w.got.book.Rules, at.Rules[0], tool, theirs, func(v any) bool {
+	kept, of, key, ok := project.KeptValue(w.got.book().Rules, at.Rules[0], tool, theirs, func(v any) bool {
 		c, err := link.Canon(v)
 		return err == nil && canonText(c) == ours
 	})
@@ -39,7 +39,7 @@ func (w weakerLines) valueOf(at project.WeakLine, tool string, line plugin.Compa
 	if !slices.Contains(at.Folders, "") {
 		kept.In = slices.Clone(at.Folders)
 	}
-	pin, path, rules, day := w.l.Pin, w.l.PinPath, w.got.book.Rules, w.own.keep.today
+	pin, path, rules, day := w.l.Pin, w.l.PinPath, w.got.book().Rules, w.own.keep.today
 	return &valueKept{line: kept, tool: of, key: key, settle: func(line model.PinChange, added []model.PinChange, skips []model.Skip) ([]project.Changed, error) {
 		all, err := project.Changes(path, slices.Concat(pin.Changes, added, []model.PinChange{line}), rules,
 			project.TakeOf(pin, rules), slices.Concat(pin.Skips, skips), day)
@@ -61,12 +61,12 @@ func (w weakerLines) valueMoved(rule model.RuleID, tool, key, ours string) bool 
 		c, err := link.Canon(v)
 		return err != nil || (canonText(c) == ours) != (at == key)
 	}
-	all, err := project.Changes(w.l.PinPath, slices.Concat(w.l.Pin.Changes, w.own.keep.changed), w.got.book.Rules,
-		project.TakeOf(w.l.Pin, w.got.book.Rules), w.l.Pin.Skips, w.own.keep.today)
+	all, err := project.Changes(w.l.PinPath, slices.Concat(w.l.Pin.Changes, w.own.keep.changed), w.got.book().Rules,
+		project.TakeOf(w.l.Pin, w.got.book().Rules), w.l.Pin.Skips, w.own.keep.today)
 	if err != nil {
 		return true
 	}
-	for _, c := range project.ChangedRules(all, w.got.book.Rules)[rule] {
+	for _, c := range project.ChangedRules(all, w.got.book().Rules)[rule] {
 		if c.Tool == tool && hides(c.Key, c.Line.Value) {
 			return true
 		}

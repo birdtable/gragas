@@ -109,7 +109,10 @@
     },
     "committed_generated": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["ids.lock", "rules.json"]}, "description": "the generated files the repository commits, a file the list leaves out is a build output; the loader refuses a list without ids.lock, and with the key left out both are"},
     "hand_written_presets": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "defs.schema.json#/$defs/slug"}, "description": "the tools whose presets the rulebook's owners write by hand: no plugin is asked to rank or write them"},
-    "require": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["reason", "owner", "approved_by", "review_by"]}, "description": "the fields every skip, change and level line of a project that touches a rule of this rulebook must hold; an approval is a recorded name, which gragas does not verify"},
+    "private": {"type": "boolean", "description": "true: the rules' texts are built into no project whose pin does not say private; left out or false: the rulebook is public"},
+    "require": {"$ref": "#/$defs/require", "description": "the fields every skip, change and level line of a project that touches a rule of this rulebook must hold; an approval is a recorded name, which gragas does not verify"},
+    "lock": {"$ref": "#/$defs/lock", "description": "the locked rules, each a rule's id or subject:<name>: a project that takes the rulebook takes them as they are, and check fails on each way round one"},
+    "allow": {"$ref": "#/$defs/allow", "description": "the lines that open a locked rule for one project, by the name its pin holds, until a day"},
     "presets_in_tree": {"type": "boolean", "description": "false: the release makes the generated presets and none lies in the tree; left out or true: they lie in the tree"},
     "settings": {
       "type": "object",
@@ -165,9 +168,16 @@
         "version": {"$ref": "defs.schema.json#/$defs/semver"},
         "source": {"type": "string", "description": "where its releases come from, absent for its name"},
         "fingerprint": {"type": "string", "pattern": "^(t2:[0-9a-f]{64})?$", "description": "the content hash of that release, empty until a person writes it"},
-        "publishers": {"type": "array", "uniqueItems": true, "items": {"$ref": "defs.schema.json#/$defs/text"}, "description": "the publishers of its checker code said yes to"}
+        "publishers": {"type": "array", "uniqueItems": true, "items": {"$ref": "defs.schema.json#/$defs/text"}, "description": "the publishers of its checker code said yes to"},
+        "lock": {"$ref": "#/$defs/lock", "description": "the rules this layer of a release made on a base locks, each by its id"},
+        "allow": {"$ref": "#/$defs/allow", "description": "the lines that open one of them"},
+        "require": {"$ref": "#/$defs/require", "description": "the fields this layer asks of a line of a project"},
+        "require_rules": {"type": "array", "uniqueItems": true, "items": {"type": "string", "minLength": 1}, "description": "the rules of its release, which are those it asks them of"}
       }
     },
+    "lock": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}},
+    "allow": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["rule", "project", "reason", "until"], "properties": {"rule": {"type": "string", "minLength": 1}, "project": {"type": "string", "minLength": 1}, "reason": {"type": "string", "minLength": 1}, "until": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}, "owner": {"type": "string", "minLength": 1}, "approved_by": {"type": "string", "minLength": 1}, "review_by": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}}}},
+    "require": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"enum": ["reason", "owner", "approved_by", "review_by"]}},
     "versions": {
       "type": "array",
       "minItems": 1,

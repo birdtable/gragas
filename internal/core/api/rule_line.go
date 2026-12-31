@@ -25,6 +25,7 @@ import (
 // ruleLine is one rule's line.
 type ruleLine struct {
 	ID         model.RuleID    `json:"id"`
+	Aliases    []model.RuleID  `json:"aliases,omitzero"`
 	Statement  string          `json:"statement"`
 	Strength   model.Strength  `json:"strength,omitzero"`
 	Status     model.Status    `json:"status,omitzero"`
@@ -158,8 +159,10 @@ func exactKeys(v canon.Value) error {
 // store drops a key no column takes and keeps one of two, without a word, and
 // takes some lines that are no JSON the same way. Only an empty line is passed
 // over. A line is named by its rule file and its number in it, and by its rule
-// where the id reads.
+// where the id reads. An old id used twice is refused here by name: the store
+// would refuse the row with no word of which it is.
 func readRuleLines(files []model.StoreFile) error {
+	holder := map[model.RuleID]model.RuleID{}
 	for _, f := range files {
 		if f.Name != format.RuleLinesFile {
 			continue
@@ -170,7 +173,11 @@ func readRuleLines(files []model.StoreFile) error {
 			if len(bytes.TrimSpace(line)) == 0 {
 				continue
 			}
-			if r, err := readRuleLine(line); err != nil {
+			r, err := readRuleLine(line)
+			if err == nil {
+				err = takeOldIDs(holder, r)
+			}
+			if err != nil {
 				named := ""
 				if r.ID != "" {
 					named = ", rule " + string(r.ID)
@@ -179,6 +186,20 @@ func readRuleLines(files []model.StoreFile) error {
 				return fmt.Errorf("%w: rule line %d of %s%s: %w", port.ErrRulebookRefused, at, file, named, err)
 			}
 		}
+	}
+	return nil
+}
+
+// takeOldIDs adds r's old ids to holder, which gives the rule that holds each.
+func takeOldIDs(holder map[model.RuleID]model.RuleID, r ruleLine) error {
+	for _, old := range r.Aliases {
+		switch first, taken := holder[old]; {
+		case taken && first == r.ID:
+			return fmt.Errorf("%s is listed twice in the aliases of %s", old, r.ID)
+		case taken:
+			return fmt.Errorf("%s is an old id of %s and of %s: an id is used once, so leave it on one of them", old, first, r.ID)
+		}
+		holder[old] = r.ID
 	}
 	return nil
 }

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/dev/say"
@@ -40,10 +41,21 @@ const (
 	releasedModules = ".gragas/limit-modules"
 )
 
+// tscTest is the journey of internal/journeys that runs gragas with the released
+// tsc plugin, whose bundle's folder it takes from journeyPluginVar. It reads
+// tscVersion of the plugin, the one the rulebook's lock names.
+const (
+	tscTest          = "TestCheckReadsATscBaseInAPackageBeside"
+	journeyPluginVar = "GRAGAS_DEV_JOURNEY_PLUGIN"
+	tscVersion       = "tsc/5.0.0"
+)
+
 // runPluginLimits is `plugin-limits`: no limit of the host refuses a released
 // plugin, and each answers its recorded cases with the same bytes in both
-// engines. It approves none. It runs code fetched from another repository, so
-// it runs on GitHub Actions alone.
+// engines. With the released tsc plugin, gragas then judges a config that
+// extends a base in a package beside it, in a journey that approves that
+// plugin in a state folder of its own. It runs code fetched from another
+// repository, so it runs on GitHub Actions alone.
 func runPluginLimits(ctx context.Context, environ []string, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	fl := flag.NewFlagSet("plugin-limits", flag.ContinueOnError)
@@ -66,9 +78,10 @@ func runPluginLimits(ctx context.Context, environ []string, args []string, stdou
 }
 
 // pluginLimits writes the released modules and their recorded cases under
-// releasedModules in root and runs shippedTest and alikeTest over them. It
-// answers how many passed both, and an error unless every one did: a module a
-// test does not report as passed is never passed over.
+// releasedModules in root and runs shippedTest and alikeTest over them, then
+// tscTest over the fetched tsc bundle. It answers how many modules passed
+// both, and an error unless every one did and tscTest passed: what a test does
+// not report as passed is never passed over.
 func pluginLimits(ctx context.Context, environ []string, root string, stdout io.Writer) (n int, err error) {
 	work, err := os.MkdirTemp("", "gragas-plugin-limits-")
 	if err != nil {
@@ -82,6 +95,9 @@ func pluginLimits(ctx context.Context, environ []string, root string, stdout io.
 	modules, err := lockedModules(ctx, environ, work, into)
 	if err != nil {
 		return 0, err
+	}
+	if !slices.Contains(modules, tscVersion+"/plugin.wasm") {
+		return 0, fmt.Errorf("the rulebook's plugin lock does not name %s, which %s reads", tscVersion, tscTest)
 	}
 	wasm, bundle, err := eslintModule(ctx, environ, work)
 	if err != nil {
@@ -110,7 +126,45 @@ func pluginLimits(ctx context.Context, environ []string, root string, stdout io.
 	if missing := unopened(said, modules); len(missing) != 0 {
 		return 0, fmt.Errorf("the tests passed and did not report %s", strings.Join(missing, ", "))
 	}
+	// lockedModules held this folder to the lock's digest, and work holds it
+	// until this function returns
+	tsc := filepath.Join(work, "rulebook", "plugins", filepath.FromSlash(tscVersion))
+	if err := tscJudged(ctx, environ, root, tsc, stdout); err != nil {
+		return 0, err
+	}
 	return len(modules), nil
+}
+
+// tscJudged runs tscTest of the tree at root over the tsc bundle in folder.
+func tscJudged(ctx context.Context, environ []string, root, folder string, stdout io.Writer) error {
+	res, err := progRun{
+		name: "go", dir: root, env: overVars(environ, append(goEnv(), journeyPluginVar+"="+folder)), timeout: outputTimeout,
+		args: []string{"test", "-count=1", "-v", "-run", "^" + tscTest + "$", "./internal/journeys"},
+	}.do(ctx)
+	if err != nil {
+		return fmt.Errorf("go test: %w", err)
+	}
+	said := string(res.Stdout)
+	(&say.Speaker{W: stdout}).Text(said)
+	if res.Code != 0 {
+		return fmt.Errorf("gragas did not judge a config by the released tsc plugin: %s", strings.TrimSpace(string(res.Stderr)))
+	}
+	if missing := unjudged(said); len(missing) != 0 {
+		return fmt.Errorf("the journey passed and did not report %s", strings.Join(missing, ", "))
+	}
+	return nil
+}
+
+// unjudged is the rows of tscTest that said, a verbose run of it, does not
+// report as passed. A journey that was left out reports no row.
+func unjudged(said string) []string {
+	var missing []string
+	for _, row := range []string{"held", "weaker"} {
+		if name := tscTest + "/" + row; !strings.Contains(said, "--- PASS: "+name+" (") {
+			missing = append(missing, name)
+		}
+	}
+	return missing
 }
 
 // lockedModules writes under into the module of every plugin the rulebook's

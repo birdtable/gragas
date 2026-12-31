@@ -53,7 +53,7 @@ func Manifests(tree port.Tree, names port.FileNames, l Loaded, name string) ([]M
 // as the book holds it and the paths it is scoped to, and the book's resolved
 // chain as the preset a warm explain observes against.
 func IndexOf(book model.Book, manifests []ManifestDigest, resolved model.Resolved) Index {
-	idx := Index{Manifests: manifests, Rows: make([]IndexRow, 0, len(book.Rules)), Preset: presetOf(book, resolved),
+	idx := Index{Manifests: manifests, Rows: make([]IndexRow, 0, len(book.Rules)), Preset: presetOf(resolved),
 		ByHand:  book.Identity.HandWrittenPresets,
 		DocsURL: book.Identity.DocsURL, ExplorerURL: book.Identity.ExplorerURL, Implies: ImplicationsOf(book.Vocabulary)}
 	for name, other := range book.Others {

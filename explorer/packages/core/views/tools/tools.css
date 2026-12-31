@@ -37,7 +37,7 @@
   margin-block-end: var(--gr-space-4);
 }
 
-.gr-tools-group {
+[data-view="tools"] [data-region="group"] > h2 {
   margin: 0;
   font-size: var(--gr-size-lg);
 }

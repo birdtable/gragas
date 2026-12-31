@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  In `check`, `preset`, `upgrade` and `init`, gragas gets a project's other plugins ready beside the first one's work, the largest first. A check that finds answers kept by an earlier check of the project gets each plugin ready when it needs it.
+time: 2026-12-31T05:50:00Z

@@ -47,8 +47,8 @@ func anyRows[T any](rows []T) []any {
 }
 
 // skippedScope is the scope of a package's tags under the lines of take and
-// skip of the pin and of the packages' pins.
-// The tables hold no aliases, so a line is matched by its rule's id.
+// skip of the pin and of the packages' pins. A line may name a rule by an id it
+// had before.
 func skippedScope(l project.Loaded, rules []model.Rule, day string, imp project.Implications) func([]string) project.Scope {
 	skips := project.SkipsByRuleID(l.Pin.Skips, rules)
 	return func(tags []string) project.Scope {

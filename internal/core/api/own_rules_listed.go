@@ -51,9 +51,34 @@ func listedOwn(rows []model.ListedRule, name string, from holdsFrom) []model.Lis
 // releasedRules are the rules of the pinned release alone: no own rule, and
 // each replaced one as it was. A list since a ref compares releases.
 func releasedRules(from holdsFrom) []model.Rule {
-	out := slices.DeleteFunc(slices.Clone(from.book.Rules), func(r model.Rule) bool { return r.Own })
-	for _, r := range from.replaced {
+	return asReleased(from.book.Rules, from.replaced)
+}
+
+// rulebookRules are the rules of rep's rulebooks, those that the project's own
+// rules replace among them.
+func rulebookRules(rep BookReport) []model.Rule {
+	return asReleased(rep.Book.Rules, rep.replaced)
+}
+
+// asReleased are rules without the project's own, and with each of replaced.
+func asReleased(rules []model.Rule, replaced []replacedRule) []model.Rule {
+	out := slices.DeleteFunc(slices.Clone(rules), func(r model.Rule) bool { return r.Own })
+	for _, r := range replaced {
 		out = append(out, r.rule)
 	}
 	return out
+}
+
+// onlyOwn are the project's own rules among rules.
+func onlyOwn(rules []model.Rule) []model.Rule {
+	return slices.DeleteFunc(slices.Clone(rules), func(r model.Rule) bool { return !r.Own })
+}
+
+// releasesRead are the identities of the rulebooks of rep, read from got, which
+// is nil where no release was.
+func releasesRead(rep BookReport, got *pinnedRelease) []model.RulebookIdentity {
+	if got != nil && len(got.entries) > 0 {
+		return releaseIdentities(*got)
+	}
+	return []model.RulebookIdentity{rep.Book.Identity}
 }

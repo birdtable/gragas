@@ -60,7 +60,7 @@ func unmaskedPlaces() map[string]string {
 		"internal/core/api.heldRulebook: coreapi.pinned with no say":               whyPinRead,
 		"internal/core/api.leftRelease: coreapi.pinned with no say":                whyPinRead,
 		"internal/core/api.sourceOf: coreapi.pinned with no say":                   whyPinRead,
-		"internal/core/api.upgradeRead.locked: coreapi.pinned with no say":         whyPinRead,
+		"internal/core/api.upgradeRead.lockedPin: coreapi.pinned with no say":      whyPinRead,
 		"internal/core/api.upgradeRead.target: coreapi.pinned with no say":         whyPinRead,
 		"internal/core/api.ContractValidate: contract.Schemas with no say":         whySchema,
 		"internal/core/api.ReadRenderingManifest: contract.Schemas with no say":    whySchema,

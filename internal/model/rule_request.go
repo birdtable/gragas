@@ -11,9 +11,8 @@ import (
 // core/api hands it to the context.
 
 // PlanFiles are the paths a rule plan writes to, relative to the root: the
-// file the rule is written in, the terms, the files of sources and decisions,
-// the history and an overlay's exclusions. The plan screen names them (spec
-// 15.3).
+// file the rule is written in, the terms, the files of sources and decisions
+// and the history. The plan screen names them (spec 15.3).
 type PlanFiles struct {
 	Rules, Sources, Decisions, History string
 	// Terms is the terms file; only the term plans name it.
@@ -25,9 +24,6 @@ type PlanFiles struct {
 	// RuleSites says where each of those rules lives, one "<rule id> <file>" to a
 	// line, so a plan lists only the files of the rules it moves.
 	RuleSites string
-	// Exclusions is an overlay's exclusions file; only the exclusion plans
-	// name it.
-	Exclusions string
 	// Bindings is the folder of the rulebook's binding records; only the
 	// binding plans of a borrowed rule name it (S34, S70).
 	Bindings string
@@ -157,18 +153,6 @@ type RestoreRule struct {
 	// ReviewBy is the date the restored rule is next confirmed, YYYY-MM-DD.
 	ReviewBy string
 	// Why is the decision the restore stands on.
-	Why Why
-	// Files are the paths the plan writes to.
-	Files PlanFiles
-}
-
-// RenumberRule is the request of rule renumber: the rule gets the next free
-// number of its concern as its id, and keeps the id it had as an alias for
-// good. Where two rules took one id, the later one is the rule renumbered.
-type RenumberRule struct {
-	// ID is the rule's current id.
-	ID string
-	// Why is the decision the renumber stands on.
 	Why Why
 	// Files are the paths the plan writes to.
 	Files PlanFiles

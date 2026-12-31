@@ -5,6 +5,7 @@ package project
 // package's; a take is free.
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -81,8 +82,8 @@ func (a Asking) Unwritten() Asking {
 // the releases joined, that the project takes.
 func AskingOf(pin model.Pin, book model.Book) Asking {
 	books := book.Asks
-	if len(books) == 0 && len(book.Identity.Require) > 0 {
-		books = []model.BookAsks{{Rulebook: pin.Rulebook, Require: book.Identity.Require}}
+	if len(books) == 0 {
+		books = book.Identity.AskedBy(pin.Rulebook)
 	}
 	return Asking{pin: pin, books: books, rules: book.Rules, take: TakeOf(pin, book.Rules), implied: ImplicationsOf(book.Vocabulary)}
 }
@@ -155,14 +156,15 @@ func (a Asking) Level(k model.PinLevel) []Asked {
 // that names its rule by number is of that rule whether take takes it or not;
 // any other is of the rules it covers that the project takes.
 func (a Asking) asked(byNumber bool, covers func(model.Rule) bool) []Asked {
-	of := func(rulebook string) bool {
+	of := func(b model.BookAsks) bool {
 		return slices.ContainsFunc(a.rules, func(r model.Rule) bool {
-			return !r.Own && ofRulebook(a.pin, r, rulebook) && covers(r) && (byNumber || a.taken(r))
+			return !r.Own && ofRulebook(a.pin, r, cmp.Or(b.Of, b.Rulebook)) && (b.Rules == nil || slices.Contains(b.Rules, string(r.ID))) &&
+				covers(r) && (byNumber || a.taken(r))
 		})
 	}
 	var touched []model.BookAsks
 	for _, b := range a.books {
-		if of(b.Rulebook) {
+		if of(b) {
 			touched = append(touched, b)
 		}
 	}
@@ -170,7 +172,7 @@ func (a Asking) asked(byNumber bool, covers func(model.Rule) bool) []Asked {
 	for _, field := range RequireFields() {
 		one := Asked{Field: field, Project: slices.Contains(a.pin.Require, field)}
 		for _, b := range touched {
-			if slices.Contains(b.Require, field) {
+			if slices.Contains(b.Require, field) && !slices.Contains(one.Rulebooks, b.Rulebook) {
 				one.Rulebooks = append(one.Rulebooks, b.Rulebook)
 			}
 		}

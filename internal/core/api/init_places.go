@@ -74,13 +74,13 @@ func OpenPlaces(ctx context.Context, p port.Ports, start, pinFile string, ask Pr
 	if err != nil {
 		return 0
 	}
-	f, err := newPlaceFill(got.book, l.Pin.Places)
+	f, err := newPlaceFill(got.book(), l.Pin.Places)
 	if err != nil {
 		return 0
 	}
 	open := 0
 	for id, place := range f.places {
-		if len(place.Values) == 0 && len(place.Groups) == 0 && filledFrom(got.book, l.Pin, id) {
+		if len(place.Values) == 0 && len(place.Groups) == 0 && filledFrom(got.book(), l.Pin, id) {
 			open++
 		}
 	}

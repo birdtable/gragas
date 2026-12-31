@@ -13,13 +13,15 @@ import (
 // never null. What the project's own settings add to the placed files is there
 // when there is any.
 type ProjectDoc struct {
-	Schema     int                `json:"schema"`
-	Contract   string             `json:"contract"`
-	Command    string             `json:"command"`
-	Word       string             `json:"word"`
-	Findings   []DocFinding       `json:"findings"`
-	Exempt     []string           `json:"exempt"`
-	NotChecked []model.NotChecked `json:"not_checked"`
+	Schema   int    `json:"schema"`
+	Contract string `json:"contract"`
+	Command  string `json:"command"`
+	Word     string `json:"word"`
+	// PrivateRulebooks is absent where no followed rulebook is private.
+	PrivateRulebooks []model.PrivateRulebook `json:"private_rulebooks,omitempty"`
+	Findings         []DocFinding            `json:"findings"`
+	Exempt           []string                `json:"exempt"`
+	NotChecked       []model.NotChecked      `json:"not_checked"`
 	// NotInstalled is absent where the release is installed, or need not be.
 	NotInstalled *model.NotInstalled `json:"nothing_installed,omitempty"`
 	// NotJudged is the last line's own number (model.ProjectCheck.NotJudged).
@@ -58,7 +60,8 @@ func ProjectDocOf(p model.ProjectCheck, word model.Word) ProjectDoc {
 		found[i] = DocFinding{GateFinding: f, Fails: f.Fails()}
 	}
 	return ProjectDoc{Schema: CheckSchema, Contract: model.ContractVersion, Command: "check", Word: string(word),
-		Findings: found, NotInstalled: p.NotInstalled, NotJudged: p.NotJudged(), MustNotInCI: p.MustNotInCI, Exempt: append([]string{}, p.Exempt...),
+		PrivateRulebooks: slices.Clone(p.PrivateRulebooks),
+		Findings:         found, NotInstalled: p.NotInstalled, NotJudged: p.NotJudged(), MustNotInCI: p.MustNotInCI, Exempt: append([]string{}, p.Exempt...),
 		NotChecked: append([]model.NotChecked{}, p.NotChecked...), Own: slices.Clone(p.Own),
 		Suppressed:    slices.Clone(p.Suppressed),
 		ProjectChecks: slices.Clone(p.ProjectChecks), FileSets: slices.Clone(p.FileSets), Given: slices.Clone(p.Given), RunShown: slices.Clone(p.RunShown),

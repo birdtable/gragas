@@ -55,7 +55,7 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 		TaskFiles: ask.Tiers.table.Taskfiles, Tiers: tiers, Hooks: ask.Tiers.hookAndCIFiles(), FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
 		Rules: rules, Must: mustKeys(rep.Book, l.Pin.Parts()), MustRules: mustRules(rep.Book, l.Pin.Parts(), sets, ask.cleared), Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows), ProgramEnds: ask.Readers.Words.read.ProgramEnds,
 		Shipped: shipped, Pin: l.PinPath, TOML: audit.TOML(ask.TOML),
-		Exempt: liveRowsNamed(src, dateOf(ask.Today)),
+		Exempt: underFormer(liveRowsNamed(src, dateOf(ask.Today)), rep.Book.Rules),
 		Sets:   sets, Folder: l.Folder, Apart: ask.apart,
 		Lines: ask.lines, Bare: ask.bare,
 	})

@@ -41,6 +41,19 @@ func (k kitSession) WouldChange(ctx context.Context, cmd kit.Cmd) int {
 	if err != nil {
 		return s.uncheckedFolder(err)
 	}
+	base, at, typed, code, ok := s.subject(ctx, c, c.Flags().Args(), here)
+	if !ok {
+		return code
+	}
+	if base {
+		if code, ok := s.baseTakes(c); !ok {
+			return code
+		}
+		move := k.baseMove(coreapi.BaseUpgradeAsk{Root: at, Version: to, Look: true, Typed: typed}, "plan")
+		return s.changeRun(ctx, c, c.Flags().Args(), func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
+			return move(ctx, w, ask)
+		}, planRun{look: true})
+	}
 	pask := k.projectAsk(string(here))
 	pask.Releases = s.releases(true, "")
 	if !book {
@@ -48,11 +61,11 @@ func (k kitSession) WouldChange(ctx context.Context, cmd kit.Cmd) int {
 			return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
 		}
 	}
-	return s.changeRun(ctx, c, nil, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
+	return s.changeRun(ctx, c, c.Flags().Args(), func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
 		w, err := s.withRemote(w, "plan")
 		if err != nil {
 			return nil, nil, err
 		}
 		return coreapi.ProjectPlan(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Rulebook: rulebook, Version: to, Build: s.build.Version, Project: pask, Line: s.line})
-	}, planRun{look: true})
+	}, planRun{look: true, upgrade: typed})
 }

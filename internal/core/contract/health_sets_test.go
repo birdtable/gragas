@@ -23,41 +23,21 @@ func sevenNumbers(without map[string]string) []model.BundleNumber {
 	return out
 }
 
-// TestEachHealthSetHoldsItsOwnReasons (S54): an overlay's two sets are told
-// apart by what the file says of itself, and a number is absent in each only for
-// a reason that set can have. Risk: the numbers of the chain are read as the
-// overlay's own, or the overlay's own set hides its history as the parent's.
-func TestEachHealthSetHoldsItsOwnReasons(t *testing.T) {
+// TestAHealthFileSaysNothingOfASecondSet: a rulebook has one set of numbers, so
+// its file has no member that tells two apart, and one that has is refused.
+// Risk: the numbers of another set are read as the release's own.
+func TestAHealthFileSaysNothingOfASecondSet(t *testing.T) {
 	t.Parallel()
-	noHistory := map[string]string{model.HealthCompleteness: model.HealthNoHistory, model.HealthAttentionSize: model.HealthNoHistory, model.HealthDaysToActive: model.HealthNoHistory}
-	for name, c := range map[string]struct {
-		encode  func([]model.BundleNumber) ([]byte, error)
-		without map[string]string
-		marked  bool
-		says    string
-	}{
-		"the overlay's own":                       {EncodeHealth, nil, false, ""},
-		"the chain's":                             {EncodeResolvedHealth, noHistory, true, ""},
-		"the chain's, with stale proof":           {EncodeResolvedHealth, map[string]string{model.HealthProofPassRate: model.HealthStaleProof}, true, ""},
-		"the overlay's own, for want of history":  {EncodeHealth, noHistory, false, "whose reason"},
-		"the chain's, with no active rule judged": {EncodeResolvedHealth, map[string]string{model.HealthCompleteness: model.HealthNoActiveRule}, true, "whose reason"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			got, err := c.encode(sevenNumbers(c.without))
-			if c.says != "" {
-				if err == nil || !strings.Contains(err.Error(), c.says) {
-					t.Fatalf("encoded as %s, %v; want a refusal that says %q", got, err, c.says)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if marked := strings.Contains(string(got), `"resolved": true`); marked != c.marked {
-				t.Errorf("the set says it is the resolved one: %t, want %t:\n%s", marked, c.marked, got)
-			}
-		})
+	own, err := EncodeHealth(sevenNumbers(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(own), "resolved") {
+		t.Errorf("the file speaks of a resolved set:\n%s", own)
+	}
+	old := strings.Replace(string(own), "{", `{"resolved": false,`, 1)
+	if got, err := ReadHealth([]byte(old)); err == nil || !strings.Contains(err.Error(), "resolved") {
+		t.Errorf("read as %+v, %v; want a refusal that names resolved", got, err)
 	}
 }
 
@@ -73,12 +53,7 @@ func TestReadHealthReadsAReleasesOwnSetAlone(t *testing.T) {
 	if got, err := ReadHealth(own); err != nil || !reflect.DeepEqual(got, numbers) {
 		t.Errorf("read back as %+v, %v; want %+v", got, err, numbers)
 	}
-	chain, err := EncodeResolvedHealth(numbers)
-	if err != nil {
-		t.Fatal(err)
-	}
 	for name, c := range map[string]struct{ data, says string }{
-		"the resolved set":           {string(chain), "the resolved chain's"},
 		"no JSON":                    {"{", "no JSON document"},
 		"another document":           {`{"cells":[]}`, "fail their schema"},
 		"a number that lacks":        {strings.Replace(string(own), model.HealthRulesHeld, model.HealthCompleteness, 1), "a second time"},

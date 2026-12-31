@@ -4,15 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/proof"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -28,12 +27,27 @@ func bookTables(tree port.Tree, root model.Root) (string, []model.StoreFile, err
 // pinnedTables are the table files of the rulebook l's pin names, once it can
 // judge the project: a folder's own, or those a release lists at its root,
 // each with the digest the list gives it. A release that lists none holds its
-// rules in its bundle alone.
+// rules in its bundle alone. A project that is shown no texts gets none.
 func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (dir string, out []model.StoreFile, joined *model.Book, unheld model.QueryUnheld, err error) {
+	return projectTables(ctx, p, l, ask, textsHeld)
+}
+
+// agentTables are pinnedTables for the agent files, which a join writes with
+// its private rules cut.
+func agentTables(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (dir string, out []model.StoreFile, joined *model.Book, unheld model.QueryUnheld, err error) {
+	return projectTables(ctx, p, l, ask, agentsHeld)
+}
+
+// projectTables are pinnedTables, refused where refused says the project is not
+// to have them.
+func projectTables(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, refused func(project.Loaded, model.Book) bool) (dir string, out []model.StoreFile, joined *model.Book, unheld model.QueryUnheld, err error) {
 	if l.Pin.Version == "" {
 		rep, err := pinnedBook(ctx, p, l, ask.NamesFile)
 		if err != nil {
 			return "", nil, nil, unheld, err
+		}
+		if refused(l, rep.Book) {
+			return "", nil, nil, unheld, tablesHeld(l)
 		}
 		dir, files, err := bookTables(p.Tree, l.Rulebook)
 		if err != nil {
@@ -63,6 +77,9 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	}
 	if book, _, _, err = booksAgree(ctx, p, l, dateOf(ask.Today), book); err != nil {
 		return "", nil, nil, unheld, err
+	}
+	if refused(l, book) {
+		return "", nil, nil, unheld, tablesHeld(l)
 	}
 	files, unheld, err := bookOfRelease(p, got, book, l.Pin, ask.Releases.Contracts)
 	return "", files, joinedOf(got, book), unheld, err
@@ -121,6 +138,10 @@ func bookOfRelease(p port.Ports, got pinnedRelease, book model.Book, pin model.P
 // rulebooks are each one's own, its history among them, joined.
 func releaseBookTables(p port.Ports, got pinnedRelease, book model.Book, pin model.Pin) ([]model.StoreFile, error) {
 	if got.entries == nil {
+		// one private rulebook's tables are its texts and nothing else
+		if !pin.Private && book.Identity.Private {
+			return nil, &apply.NotReadyError{Reason: "the rulebook " + pin.Rulebook + " is private and the pin does not say private, so no table of it is read"}
+		}
 		return releaseTables(p.Tree, got.held, pin)
 	}
 	books := make([]namedTables, 0, len(got.entries))
@@ -134,7 +155,10 @@ func releaseBookTables(p port.Ports, got pinnedRelease, book model.Book, pin mod
 		if err != nil {
 			return nil, err
 		}
-		books = append(books, namedTables{name: name, files: append(files, history...)})
+		books = append(books, namedTables{name: name, files: append(files, history...), cut: !pin.Private && e.book().Identity.Private})
+	}
+	if err := cutPrivate(books, book.Rules); err != nil {
+		return nil, err
 	}
 	return joinTables(books, book.Rules)
 }
@@ -254,35 +278,4 @@ func onBindings(line tableRow, put func(row tableRow, rule, tool, member string)
 	var err error
 	line["bindings"], err = encoded(bindings)
 	return err
-}
-
-// releaseTables are the files the Store loads the held release's tables from,
-// each read again and held to the digest the release's list gives it.
-func releaseTables(tree port.Tree, held release.Fetched, pin model.Pin) ([]model.StoreFile, error) {
-	if held.Owner != nil {
-		return nil, &queryNotReady{msg: "a release of several rulebooks is read one rulebook at a time"}
-	}
-	if listedDigest(held, format.RulebookFile) == "" {
-		return nil, &queryNotReady{msg: fmt.Sprintf("the release %s of %s holds no %s, and a query reads a rulebook kept as tables", pin.Version, pin.Rulebook, format.RulebookFile)}
-	}
-	read := map[string]bool{}
-	files, err := format.ReleaseStoreFiles(listedTree{Tree: tree, held: held, read: read}, held.Root, standingTables(), contract.MaxDocument)
-	if err == nil {
-		err = everyListedRead(held, read)
-	}
-	if refused, ok := errors.AsType[*release.Refused](err); ok {
-		return nil, &ParentError{Msg: fmt.Sprintf("%s (the release %s of %s)", refused.Msg, pin.Version, pin.Rulebook), Err: err}
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read the tables of the release %s of %s: %w", pin.Version, pin.Rulebook, err)
-	}
-	return files, nil
-}
-
-// listedTree reads a held release's files only at the digest its list gives.
-type listedTree struct {
-	port.Tree
-	held release.Fetched
-	// read are the paths read so far.
-	read map[string]bool
 }

@@ -38,7 +38,7 @@ func (r fetchCount) Release(ctx context.Context, from, version string) (model.Pl
 // copy ("" keeps it). The releases cache holds the pinned release, as a
 // project's load requires, and the target only when target is true. It answers the world and the content hash of each
 // source's copy.
-func switchWorld(t *testing.T, pinned, renamed string, target bool) (w *porttest.World, fromHash, toHash string) {
+func switchWorld(t *testing.T, pinned, renamed string, target bool, arrived ...func(string) string) (w *porttest.World, fromHash, toHash string) {
 	t.Helper()
 	w = porttest.NewWorld(t)
 	readStandIns(w)
@@ -48,6 +48,9 @@ func switchWorld(t *testing.T, pinned, renamed string, target bool) (w *porttest
 	fromTag, _ := parentRelease(bundle)
 	if renamed != "" {
 		bundle = strings.Replace(bundle, `"name": "fixture-parent"`, `"name": "`+renamed+`"`, 1)
+	}
+	for _, edit := range arrived {
+		bundle = edit(bundle)
 	}
 	toTag, _ := parentRelease(bundle)
 	fromHash, toHash = sumOf(t, switchFrom, fromTag), sumOf(t, switchTarget, toTag)
@@ -167,5 +170,30 @@ func TestASwitchFetchesItsTargetIntoTheCacheAlone(t *testing.T) {
 		if now, _ := w.File(switchRepo, lockPath); now != lock {
 			t.Errorf("%s: the lock is now\n%s", c.name, now)
 		}
+	}
+}
+
+// TestASwitchPlanLeavesTheCachedCopyOfTheTargetsSource: the releases cache holds
+// the target's source at the version the project leaves, fetched for another
+// project. A switch planned over a target that withdraws a release asks nothing
+// of that version, and the copy is still there. Risk: another project's good
+// copy discarded as a mismatch of this one's lock.
+func TestASwitchPlanLeavesTheCachedCopyOfTheTargetsSource(t *testing.T) {
+	t.Parallel()
+	other := upRelease(t, "1.0.0")
+	sum := porttest.TreeSum(other)
+	s := swProject{withdrawn: "format: 1\nwithdrawn:\n  - release: 1.5.0\n    reason: a bad rule\n    date: 2026-11-20\n",
+		plant: func(w *porttest.World) { w.SeedFolderRelease(swSource, "v1.0.0", other) }}
+	w := s.world(t)
+	fetchedFrom(t, w, swSource, sum)
+	if _, r, err := s.over(t, w.Ports(), w); r != nil || err != nil {
+		t.Fatalf("got %s, %v; want a plan", said(r), err)
+	}
+	n := 0
+	p := w.Ports()
+	p.Medium = fetchCount{Medium: p.Medium, n: &n}
+	want := release.Want{Source: swSource, Version: "1.0.0", ContentHash: sum}
+	if _, err := release.Fetch(t.Context(), port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, releasesCache, want, nil); err != nil || n != 0 {
+		t.Errorf("after the plan the copy is read with %d fetches, %v; want it still cached", n, err)
 	}
 }

@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A project's pin may pair two rule numbers under `same`, a list of `old` and `new`. The project's lines of `skip`, `take`, `level` and `change` for `old`, its waivers and its recorded findings count for `new`, in `check` as in `upgrade`.
+time: 2026-12-31T12:45:00Z

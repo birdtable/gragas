@@ -29,7 +29,6 @@ export const observationSymbols = {
   weaker: "<",
   absent: "_",
   unmapped: ".",
-  excluded: "/",
 } as const;
 
 export const proofSymbols = {

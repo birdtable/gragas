@@ -131,19 +131,19 @@ export const view = {
     conveys: [
       "Each tool, with how many entries and rules it has and the version range its plugin describes.",
       "How projects set each tool: the observation counts, as a word and a symbol.",
-      "A key to the six observations.",
+      "A key to the five observations.",
     ],
     layout: {
       390: "One column. The tools first, as stacked rows with their observation counts under the name. The key is on the observation chips themselves.",
       900: "One column. Tools, then the key of observations.",
-      1440: "The key of the six observations as a rail on the left, the tools on the right.",
+      1440: "The key of the five observations as a rail on the left, the tools on the right.",
     },
     standing:
-      "Tools have no standing. An observation (as-set, tighter, weaker, absent, unmapped, excluded) is drawn as a word and a symbol (= > < _ . /), never colour alone.",
+      "Tools have no standing. An observation (as-set, tighter, weaker, absent, unmapped) is drawn as a word and a symbol (= > < _ .), never colour alone.",
   },
   differs: [
     'S38 names this view "tools and unmapped entries". The page holds no entry of a config that no rule explains, so no list of them is drawn.',
-    "Standing words and symbols: observations are the six of 17.4, a word and a symbol each. The canvas used coloured chips only.",
+    "Standing words and symbols: observations are the five of 17.4, a word and a symbol each. The canvas used coloured chips only.",
     "Navigation: Tools is in the header at 1440 and the pages menu below it. The canvas header also named Guides and Handbook.",
   ],
   parts: [
@@ -164,8 +164,8 @@ export const view = {
     },
     {
       name: "tools-key",
-      purpose: "the six observations as word and symbol",
-      measured: { count: m(null, 6, 6), width: m(null, 852, 264) },
+      purpose: "the five observations as word and symbol",
+      measured: { count: m(null, 5, 5), width: m(null, 852, 264) },
     },
     {
       name: "tools-crumb",

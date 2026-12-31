@@ -186,7 +186,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		}
 		pinned := project.Loaded{Root: root, Pin: f.pin(), PinPath: projectPinPath}
 		day := p.Clock.Now().UTC().Format(time.DateOnly)
-		if f, pinned.Pin, err = f.answeredOverBook(ctx, p, pinned, answeredOver{day, got.book, say, len(f.pinWas) == 0}); err != nil {
+		if f, pinned.Pin, err = f.answeredOverBook(ctx, p, pinned, answeredOver{day, got.book(), say, len(f.pinWas) == 0}); err != nil {
 			return model.Plan{}, f.refusedPlan(MaskRefusal(p.Owned, f.NamesFile, err), l.Command, say)
 		}
 		if f.row, f.rowLines, err = gragasRow(f.Engine, f.Checksums, heldLock(p.Tree, root).Gragas); err != nil {
@@ -202,7 +202,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		f.shown = partsShown{p: p, l: project.Loaded{Root: root}, rows: LoadReaders(p.Assets).Rows, open: f.OpenHistory,
 			take: func(tags string) string { return "take the part with " + tags + " in --tags" }}
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
-		units := initUnits(ctx, p, root, f, got.book)
+		units := initUnits(ctx, p, root, f, got.book())
 		readers := LoadReaders(p.Assets)
 		asked.offers = nil
 		targets, pl, notes, err = initPlan(ctx, ownSettings{rooted: asked, none: none, day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(readers.Rows), folders: readers.Folders, keep: kept, line: l.Line, modules: moduleImports(p.Dependencies, p.Tree, root, ""), comments: f.commentsOf(p, root, say), ownIDs: f.ownIDsOf(p, root), join: f.ownJoin(p, root)}, f, got, inputs, units)
@@ -275,7 +275,7 @@ func (f ProjectInit) listedAnswers(ctx context.Context, p port.Ports, root model
 	for i, v := range f.each() {
 		// each source's list is read over what the reads before it keep
 		v.list = f.list
-		v, err := v.readingList(ctx, p, root, releasesOf(got)[i].book.Identity.Kind)
+		v, err := v.readingList(ctx, p, root, releasesOf(got)[i].book().Identity)
 		if err != nil {
 			return f, err
 		}

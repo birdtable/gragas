@@ -84,7 +84,7 @@ func deeper(dir string) int {
 
 // read loads the tables of the book at b from tree.
 func (b bookAt) read(ctx context.Context, p port.Ports, tree port.Tree, root model.Root) (format.Loaded, error) {
-	l, err := format.LoadTables(ctx, tree, root, b.dir, format.TableStore{Load: storeLoad(p), Value: jsonValue, Schema: p.Schema}, contract.MaxDocument)
+	l, err := format.LoadTables(ctx, tree, root, b.dir, format.TableStore{Load: ownLoad(p), Value: jsonValue, Schema: p.Schema}, contract.MaxDocument)
 	if err != nil {
 		return l, fmt.Errorf("the tables: %w", err)
 	}

@@ -715,3 +715,51 @@ func TestAnUpgradeOfSeveralWithATakeWritesByThePinItLeaves(t *testing.T) {
 		})
 	}
 }
+
+// TestAnUpgradeOfAJoinWritesNoTextOfThePrivateRulebook: the public rulebook of
+// a join moves and then the private one, and after each the files for agents
+// hold the public words and none of the private ones, and check finds nothing.
+// Risk: a new release of either writes the private rulebook's text.
+func TestAnUpgradeOfAJoinWritesNoTextOfThePrivateRulebook(t *testing.T) {
+	t.Parallel()
+	s := setUpSeveralOf(t, func(i int, tree map[string]string) map[string]string {
+		if i == 0 {
+			shipsHarness(tree)
+		}
+		return tree
+	}, func(b *model.Book) { b.Identity.Private = true })
+	s.optInSeveral(t)
+	// private is what the private rulebook alone says, in each of its releases.
+	private := []string{"Apart.", "Hidden.", "Secret."}
+	holdsNone := func(after string) {
+		t.Helper()
+		written := s.lock(t).Written
+		if len(written) == 0 {
+			t.Fatalf("%s: no file is written for agents", after)
+		}
+		for _, f := range written {
+			for _, text := range private {
+				if strings.Contains(mustFile(t, s.w, s.root, f.Path), text) {
+					t.Errorf("%s: %s holds %q", after, f.Path, text)
+				}
+			}
+		}
+	}
+	holdsNone("after the opt-in")
+
+	s.upgradesAgents(t, s.nextRelease(t, 0, "1.0.0", " Again.", shipsHarness))
+	s.agentsHeld(t, []bool{true, false}, " Again.")
+	holdsNone("after the public rulebook moved")
+
+	next := secondBook(t)
+	next.Identity.Private = true
+	next.Rules[0].Statement += " Hidden."
+	next.Rules[1].Statement += " Secret."
+	s.releases(t, secondFrom, "1.1.0", next)
+	s.upgradesAgents(t, "second")
+	s.agentsHeld(t, []bool{true, false}, " Again.")
+	holdsNone("after the private rulebook moved")
+	if now := s.lock(t).Rulebooks; now[1].Version != "1.1.0" {
+		t.Errorf("the private rulebook is at %s, not moved", now[1].Version)
+	}
+}
