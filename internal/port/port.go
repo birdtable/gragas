@@ -578,6 +578,15 @@ type Lock interface {
 // may be a folder of its repository and HEAD may name no commit. No
 // configuration of the account's has a say. It is a capability as Bases is:
 // what asks it takes every file for present without an answer.
+//
+// Every History of this module also answers HooksHere(ctx context.Context,
+// root model.Root, names []string) (model.HooksHere, error): what the folder
+// this clone's git takes hooks from holds under each of names. root is the top
+// of a work tree. The account's configuration has its say where there is a
+// home to read it from, and the machine's never; NoAccount says which. No hook
+// runs and nothing is written. The answer holds no path of that folder; an
+// error may quote git's own words, and a caller shows none of them. It is a
+// capability as Bases is.
 type History interface {
 	// Base answers the full object name of the merge base of revs a and b.
 	// Histories with no common commit, or with more than one merge base, are

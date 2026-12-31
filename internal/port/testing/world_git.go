@@ -62,6 +62,9 @@ type Repo struct {
 	// Head is what HeadTree answers; nil is a repository no test seeded it
 	// for, and the call fails.
 	Head *model.HeadTree
+	// Hooks is what HooksHere answers, its files cut to the names asked; nil is
+	// a repository no test seeded it for, and the call fails.
+	Hooks *model.HooksHere
 	// Merging are the commits a merge in progress brings in; nil is none.
 	Merging []string
 	// Logs are the messages of each range the test seeded, by its base and
@@ -411,6 +414,26 @@ func (x historyPort) HeadTree(_ context.Context, root model.Root) (model.HeadTre
 	}
 	out := *r.Head
 	out.Untracked = append([]string{}, r.Head.Untracked...)
+	return out, nil
+}
+
+func (x historyPort) HooksHere(_ context.Context, root model.Root, names []string) (model.HooksHere, error) {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	r, err := x.w.repoOf("History.HooksHere", root)
+	if err != nil {
+		return model.HooksHere{}, err
+	}
+	if r.Hooks == nil {
+		return model.HooksHere{}, x.w.unseeded("History.HooksHere", "the root %q holds no seeded hooks folder; set Repo.Hooks", root)
+	}
+	out := *r.Hooks
+	out.Files = map[string]model.HookThere{}
+	for _, name := range names {
+		if there, ok := r.Hooks.Files[name]; ok {
+			out.Files[name] = there
+		}
+	}
 	return out, nil
 }
 
