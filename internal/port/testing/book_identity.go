@@ -35,18 +35,11 @@ func (t bookTables) identity(book model.Book) {
 		nullable(id.DocsURL), nullable(id.ExplorerURL), nullable(id.DocsProfile), string(g.Contribution), nullable(string(g.CheckerProof)),
 		id.Licences.Rules, nullable(id.Licences.CheckerCode), nullable(id.Licences.Presets),
 		words, reasoning, int64(g.TrialReleases), int64(g.ReviewDays), file, g.CheckerSecondReviewer, g.DecisionRequired, presetsInTree)
+	t.asks(id.Require)
 	for _, o := range id.Owners {
 		t.add("owners", o, slices.Contains(g.CheckerPublishers, o))
 	}
-	if e := id.Extends; e != nil {
-		t.add("extends", e.Rulebook, e.Version, nullable(e.Source), nullable(string(e.ContentHash)))
-	}
-	for _, m := range id.Imports {
-		t.add("imports", m.Rulebook, m.Version, nullable(m.Source), nullable(string(m.ContentHash)))
-		for i, take := range m.Parts {
-			t.add("takes", m.Rulebook, int64(i+1), take)
-		}
-	}
+	t.base(id.Base, id.Bases)
 	for _, v := range tested.Tools {
 		t.add("testedTools", v.Name, v.Version)
 	}
@@ -148,4 +141,26 @@ func vocabularyOf(s model.Structure, v model.Vocabulary) model.Vocabulary {
 		}
 	}
 	return v
+}
+
+// base adds the rows of a rulebook's base, none for a rulebook with none, and
+// of the layers below it.
+func (t bookTables) base(b *model.Base, below []model.Base) {
+	for _, l := range below {
+		t.add("bases", l.Name, l.Version, string(l.Fingerprint))
+	}
+	if b == nil {
+		return
+	}
+	t.add("base", b.Name, b.Version, nullable(b.Source), nullable(string(b.Fingerprint)))
+	for _, p := range b.Publishers {
+		t.add("publishers", p)
+	}
+}
+
+// asks is the rows of the fields the rulebook asks of a project's lines.
+func (t bookTables) asks(fields []string) {
+	for i, field := range fields {
+		t.add("require", int64(i+1), field)
+	}
 }

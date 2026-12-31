@@ -24,7 +24,7 @@ func listedRules(l project.Loaded, from holdsFrom) ([]model.ListedRule, error) {
 	if err != nil {
 		return nil, err
 	}
-	skips := project.LineSkips(l.Pin.Take, l.Pin.Skips, from.book.Rules)
+	skips := project.LineSkips(project.TakeOf(l.Pin, from.book.Rules), l.Pin.Skips, from.book.Rules)
 	waiting := waitingPlaces(from.book, l.Pin.Places)
 	out := project.ListRules(from.book.Rules, project.Listing{
 		Applies: func(r model.Rule) bool {
@@ -70,7 +70,7 @@ func waitingPlaces(book model.Book, pinned map[string]any) map[waitingBinding][]
 func differencesOn(rule model.RuleID, skips []model.Skip, from holdsFrom) []model.RuleDifference {
 	var out []model.RuleDifference
 	for _, s := range skips {
-		if s.Rule != string(rule) || s.Until != "" && (from.date == "" || s.Until < from.date) {
+		if s.Lift || s.Rule != string(rule) || s.Until != "" && (from.date == "" || s.Until < from.date) {
 			continue
 		}
 		kind := model.DiffLeftOut
@@ -83,6 +83,7 @@ func differencesOn(rule model.RuleID, skips []model.Skip, from holdsFrom) []mode
 		}
 		for _, f := range folders {
 			out = append(out, model.RuleDifference{
+				Package: from.mask(s.Package), Lifted: from.mask(strings.Join(s.Except, ", ")),
 				Kind: kind, Path: from.mask(strings.TrimSpace(f)), Reason: from.mask(s.Reason), Owner: from.mask(s.Owner),
 				ApprovedBy: from.mask(s.ApprovedBy), Until: s.Until,
 			})
@@ -91,14 +92,12 @@ func differencesOn(rule model.RuleID, skips []model.Skip, from holdsFrom) []mode
 	return out
 }
 
-// ruleFrom is the rulebook id is taken from: the import of book whose parts
-// hold the rule's part, else book itself.
+// ruleFrom is the rulebook id is taken from: the first of the pin's rulebooks
+// that has it where the pin lists several, else book itself.
 func ruleFrom(book model.Book, id model.RuleID) string {
-	part, _, _ := strings.Cut(string(id), ".")
-	for _, im := range book.Identity.Imports {
-		if slices.Contains(im.Parts, part) {
-			return im.Rulebook
-		}
+	i := slices.IndexFunc(book.Rules, func(r model.Rule) bool { return r.ID == id })
+	if i >= 0 && len(book.Rules[i].Books) > 0 && book.Rules[i].Books[0] != book.Identity.Name {
+		return book.Rules[i].Books[0]
 	}
 	return book.Identity.Name
 }

@@ -49,6 +49,12 @@ type Pin struct {
 	// Changes are the values the project gives rules, in the pin's order. No
 	// writer of the whole pin writes them.
 	Changes []PinChange `json:"change,omitzero"`
+	// Prefer are rulebooks of the pin, the one that goes first before the
+	// others where they want one setting differently.
+	Prefer []string `json:"prefer,omitzero"`
+	// Require are the fields every skip, change and level line of the project
+	// and its packages must hold, in the pin's order; nil asks for none.
+	Require []string `json:"require,omitzero"`
 	// NotOurRenderings are folders of the project whose exported pages check
 	// doesn't judge: what they hold renders another book, as test data.
 	NotOurRenderings []NotOurRendering `json:"not_our_renderings,omitzero"`
@@ -61,6 +67,25 @@ type Pin struct {
 	// Name is the word the ids of the project's own rules begin with, set
 	// with Own and never without it.
 	Name string `json:"name,omitzero"`
+	// More are the pin's second and later entries of rulebooks, in the pin's
+	// order; nil for a pin of one. Entries gives all of them.
+	More []PinEntry `json:"more,omitzero"`
+}
+
+// PinEntry is one entry of a pin's rulebooks, its members as Pin's of the same
+// names are.
+type PinEntry struct {
+	Rulebook   string         `json:"rulebook"`
+	Source     string         `json:"source"`
+	Version    string         `json:"version,omitzero"`
+	Places     map[string]any `json:"places,omitzero"`
+	Publishers []string       `json:"publishers,omitzero"`
+	Take       []Take         `json:"take,omitzero"`
+}
+
+// Entries are the pin's rulebooks, the first among them, in the pin's order.
+func (p Pin) Entries() []PinEntry {
+	return append([]PinEntry{{Rulebook: p.Rulebook, Source: p.Source, Version: p.Version, Places: p.Places, Publishers: p.Publishers, Take: p.Take}}, p.More...)
 }
 
 // The dimensions whose tags choose rules: a rule's scope names parts and kinds.

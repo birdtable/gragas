@@ -308,6 +308,7 @@ CREATE TABLE IF NOT EXISTS rulebook (
   copy_threshold_rows BIGINT CHECK (copy_threshold_rows >= 1),
   agents_max_file_bytes BIGINT CHECK (agents_max_file_bytes >= 1),
   review_max_file_bytes BIGINT CHECK (review_max_file_bytes >= 1),
+  require VARCHAR[],
   licence_rules VARCHAR NOT NULL CHECK (licence_rules <> ''),
   licence_checker_code VARCHAR CHECK (licence_checker_code <> ''),
   licence_presets VARCHAR CHECK (licence_presets <> ''),
@@ -338,6 +339,7 @@ COMMENT ON COLUMN rulebook.size_guard_tokens IS 'the size guard of an answer, in
 COMMENT ON COLUMN rulebook.copy_threshold_rows IS 'the rows of a rulebook from which the store keeps a copy of it; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.agents_max_file_bytes IS 'the most bytes of the agent index and of each rule file for agents; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.review_max_file_bytes IS 'the most bytes of each file written for a reviewer; left out: gragas''s own';
+COMMENT ON COLUMN rulebook.require IS 'the fields every line of a project that touches a rule of this rulebook must hold: reason, owner, approved_by, review_by; left out: none';
 COMMENT ON COLUMN rulebook.licence_rules IS 'the licence of the rules';
 COMMENT ON COLUMN rulebook.licence_checker_code IS 'the licence of the checker code';
 COMMENT ON COLUMN rulebook.licence_presets IS 'the licence of the presets';

@@ -16,25 +16,49 @@ import (
 
 // pin is the pin this form writes.
 func (f ProjectInit) pin() model.Pin {
+	pin := f.unanswered()
+	if f.answered != nil {
+		pin.Prefer, pin.Changes = f.answered.Prefer, f.answered.Changes
+	}
+	return pin
+}
+
+// unanswered is pin with no answer for the rulebooks written into it.
+func (f ProjectInit) unanswered() model.Pin {
 	if f.kept {
-		pin := f.keeps
-		pin.Publishers = f.code.answer.Publishers
-		return pin
+		return f.code.on(f.keeps)
 	}
 	if f.moved != nil {
 		// the pin as it was read but for its parts' tags and the publishers
 		// this yes adds, so that nothing it holds is dropped by a move
 		pin := *f.moved
 		pin.Tags = f.tags()
-		pin.Publishers = f.code.answer.Publishers
-		return pin
+		return f.code.on(pin)
 	}
-	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: f.tags(), Version: f.Version, Places: f.Places, Publishers: f.code.answer.Publishers}
+	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: f.tags(), Version: f.Version, Places: f.Places, Publishers: f.code.publishersOf(0)}
+	for i, m := range f.More {
+		pin.More = append(pin.More, model.PinEntry{Rulebook: m.Rulebook, Source: m.Source, Version: m.Version, Publishers: f.code.publishersOf(i + 1)})
+	}
 	if f.replaced != nil {
 		// a pin replaced keeps what the project named about itself
-		pin.Own, pin.Name = f.replaced.Own, f.replaced.Name
+		pin.Own, pin.Name, pin.Require = f.replaced.Own, f.replaced.Name, f.replaced.Require
 		if pin.Places == nil {
 			pin.Places = f.replaced.Places
+		}
+		// the lines that stay, which the file keeps as they stand, so that init
+		// builds with the pin it writes
+		stays := f.linesThat(false)
+		pin.Changes, pin.Levels, pin.Skips = stays.Changes, stays.Levels, stays.Skips
+		pin.NotOurRenderings = f.replaced.NotOurRenderings
+		// an entry that stays keeps what it takes
+		for i, e := range f.replaced.Entries() {
+			switch {
+			case i < len(f.replacedWhy) && f.replacedWhy[i] != "":
+			case i == 0:
+				pin.Take = e.Take
+			default:
+				pin.More[i-1].Take = e.Take
+			}
 		}
 	}
 	return pin
@@ -62,6 +86,51 @@ func (f ProjectInit) problem() string {
 // releaseProblem is the first thing wrong with the answers that name the
 // release, as problem says it, "" when there is none.
 func (f ProjectInit) releaseProblem() string {
+	if len(f.More) == 0 {
+		if why := f.oneReleaseProblem(); why != "" {
+			return why
+		}
+		return f.installedProblem()
+	}
+	named := map[string]bool{}
+	for _, v := range f.each() {
+		if why := v.oneReleaseProblem(); why != "" {
+			return why
+		}
+		if named[v.Rulebook] {
+			return "the rulebook " + v.Rulebook + " is named twice, and a project follows one release of each"
+		}
+		named[v.Rulebook] = true
+	}
+	return f.installedProblem()
+}
+
+// installedProblem is what is wrong with which rulebook the package is named
+// for, "" when nothing is. It is not guessed from the package.
+func (f ProjectInit) installedProblem() string {
+	book, name, _ := f.Installed.split()
+	switch {
+	case name == "":
+		return ""
+	case book == "" && len(f.More) > 0:
+		return installedFlag + " names no rulebook, and the command names " + f.named() + ": write it as " + installedFlag + " NAME=PACKAGE"
+	case book != "" && !slices.ContainsFunc(f.each(), func(v ProjectInit) bool { return v.Rulebook == book }):
+		return installedFlag + " names the rulebook " + book + ", and the command names " + f.named()
+	}
+	return ""
+}
+
+// named are the rulebooks the form names.
+func (f ProjectInit) named() string {
+	names := []string{}
+	for _, v := range f.each() {
+		names = append(names, v.Rulebook)
+	}
+	return strings.Join(names, ", ")
+}
+
+// oneReleaseProblem is releaseProblem of a form that names one rulebook.
+func (f ProjectInit) oneReleaseProblem() string {
 	switch {
 	case strings.TrimSpace(f.Rulebook) == "":
 		return "name the rulebook with --rulebook"
@@ -72,7 +141,7 @@ func (f ProjectInit) releaseProblem() string {
 	case f.ContentHash != "" && !strings.HasPrefix(f.ContentHash, release.TreeHash):
 		return "--content-hash is the sum of the release's tree, t2: and 64 hex digits: a pin holds no other"
 	}
-	if f.Installed.named() != "" {
+	if f.Installed.given() {
 		if err := f.Installed.Check(); err != nil {
 			return err.Error()
 		}
@@ -130,6 +199,17 @@ func (f ProjectInit) checkPin(p port.Ports) error {
 		return fmt.Errorf("the pin this form would write is refused: %w", err)
 	}
 	// the pin states no hash, so a typed one is judged here, before any fetch
+	for _, v := range f.each() {
+		v.say = f.say
+		if err := v.hashForm(p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// hashForm judges the form of a typed hash of the one rulebook f names.
+func (f ProjectInit) hashForm(p port.Ports) error {
 	if f.ContentHash == "" || f.Source == "" {
 		return nil
 	}

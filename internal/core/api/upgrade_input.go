@@ -81,7 +81,65 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 	if code.moves() {
 		in.Publishers = &project.PublishersMove{File: r.l.PinPath, From: r.l.Pin.Publishers, To: code.answer.Publishers}
 	}
-	return upgradeGot{in: in, code: code, src: src, from: from, to: to, place: buildPlace(builds, r.lock.Package)}, nil
+	got := upgradeGot{in: in, code: code, src: src, from: from, to: to, one: to, place: buildPlace(builds, r.lock.First().Package)}
+	if r.several == nil {
+		return got, nil
+	}
+	return r.joinedGot(ctx, got)
+}
+
+// joinedGot is got of one rulebook of several with the releases joined, and the
+// plan's input made of those.
+func (r upgradeRead) joinedGot(ctx context.Context, got upgradeGot) (upgradeGot, error) {
+	s, moved := r.several, r.l.Pin.Rulebook
+	from, to, err := s.join(ctx, r, got.from, got.to)
+	if err != nil {
+		return upgradeGot{}, err
+	}
+	got.from, got.to = from, to
+	in := &got.in
+	in.Old, in.New = from.book.Rules, to.book.Rules
+	in.OldScopes, in.NewScopes = unitScopes(ctx, r.p, s.whole, r.ask, from.book), unitScopes(ctx, r.p, s.whole, r.ask, to.book)
+	in.OtherTools = otherTools(from.book, to.book, in.OldScopes, in.NewScopes)
+	in.Changelog = writtenChangelog(in.Changelog, moved, to.book.Rules)
+	follow := project.FollowUpgrade(moved, in.New)
+	in.Several = slices.Concat([]string{"only the rulebook " + moved + " moves: every other rulebook of " + s.whole.PinPath + " keeps its release"},
+		project.Sharing(in.Old, in.New, follow), project.Reassigned(in.Old, in.New, follow, moved))
+	return got, nil
+}
+
+// writtenChangelog is log with each rule of the rulebook moved under the id
+// the join writes it by, as rules has them.
+func writtenChangelog(log *model.Changelog, moved string, rules []model.Rule) *model.Changelog {
+	if log == nil {
+		return nil
+	}
+	written := map[string]model.RuleID{}
+	for _, r := range rules {
+		if !slices.Contains(r.Books, moved) {
+			continue
+		}
+		_, local, _ := r.ID.Booked()
+		written[string(local)] = r.ID
+	}
+	out := *log
+	out.Releases = slices.Clone(out.Releases)
+	for i := range out.Releases {
+		release := &out.Releases[i]
+		release.Entries = slices.Clone(release.Entries)
+		for j, e := range release.Entries {
+			if id, ok := written[e.Entity]; ok {
+				release.Entries[j].Entity = string(id)
+			}
+		}
+		release.OnTrial = slices.Clone(release.OnTrial)
+		for j, id := range release.OnTrial {
+			if to, ok := written[string(id)]; ok {
+				release.OnTrial[j] = to
+			}
+		}
+	}
+	return &out
 }
 
 // otherTools are the tools that was and now, the books of the two releases, give

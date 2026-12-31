@@ -47,7 +47,7 @@ func (f *ciFacts) then(targets []model.Target, say func(string) string, refused 
 	if err != nil {
 		return fmt.Errorf("init: the lock of the plan: %w", err)
 	}
-	step, sum, err := ciApproval(lock.Plugins, say)
+	step, sum, err := ciApproval(lockPlugins(lock), say)
 	if err != nil {
 		return err
 	}

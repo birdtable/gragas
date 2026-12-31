@@ -102,11 +102,11 @@ type ReleasePlan struct {
 // rulebook with findings is ErrNotReady, as AssembleBundle says. The version
 // is never typed: identity's for a first release, the bump of the diff from
 // the previous release after it. A release with nothing changed since the
-// previous one is Nothing, and has no further plan. An overlay is released over
-// its parent's release, and one that is not read here is not ready; a pin of
-// another release of the parent is a change. Refused: a blocked entry,
+// previous one is Nothing, and has no further plan. A rulebook on a base is
+// released over the base's release, and one that is not read here is not ready;
+// another release of a base under it is a change. Refused: a blocked entry,
 // an entry conflict a decision settles (nothing assembled says which rule
-// won), an overlay whose chain does not resolve, what the checker code is
+// won), a chain that does not resolve, what the checker code is
 // refused over, a version
 // that cannot be the bump's, and a declared version that is neither the
 // previous release's nor this one's. A name on the names list, in the rulebook or
@@ -125,8 +125,8 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	}
 	base := release.Derivation{Actions: actions, Words: release.Words{Note: ask.Note, Sentences: ask.Sentences}}
 	plan := ReleasePlan{First: ask.Previous == ""}
-	var before previousRelease
-	if before, err = releasedBefore(ctx, p, ask); err != nil {
+	p, before, taken, err := releaseStart(ctx, p, ask)
+	if err != nil {
 		return ReleasePlan{}, err
 	}
 	rep, err := bookToRelease(ctx, p, ask)
@@ -148,12 +148,13 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	base.Previous, base.First = prev, plan.First
 	bundleAsk := BundleAsk{Root: ask.Root, Say: ask.Releases.Say, Engine: ask.Engine, Released: true, Contracts: ask.Releases.Contracts, Shipped: before.trial}
 	bundleAsk.Release = model.BundleRelease{Version: version, Date: ask.Date, Note: ask.Note}
-	folders, code, err := plannedCheckers(ctx, p, ask, rep.Dir)
+	folders, code, err := plannedCheckers(ctx, p, ask, rep.Dir, taken)
 	if err != nil {
 		return ReleasePlan{}, err
 	}
 	ask.Inputs.Checkers, bundleAsk.Code = append(ask.Inputs.Checkers, folders...), code
-	draft, err := draftOver(ctx, p, ask.Releases, rep.Book, &bundleAsk)
+	bundleAsk.taken = taken
+	draft, err := AssembleBundle(ctx, p, bundleAsk)
 	if err != nil {
 		return ReleasePlan{}, err
 	}
@@ -197,13 +198,13 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	plan.LeftOut = len(aged.stale)
 	plan.Unproven = unproven(plan.Bundle, aged)
 	plan.said = append(byWords(told(plan.Bundle, aged, got.Bumped, expected)), notes...)
-	plan.said = append(plan.said, stepsSaid(derive.Plugins)...)
+	plan.said = append(plan.said, slices.Concat(stepsSaid(derive.Plugins), atBaseSaid(aged.atBase), taken.said(plan.Bundle.Book))...)
 	plan.Told = eachSaid(plan.said, asIs)
 	if len(plan.Refused) > 0 {
 		// a refused release has nothing a yes could write, so no folder
 		return plan, nil
 	}
-	f := folderAsk{ask: ask, judged: code, dir: rep.Dir, maps: got.Maps, before: before.changelog}
+	f := folderAsk{ask: ask, taken: taken, proven: aged.atBase, judged: code, dir: rep.Dir, maps: got.Maps, before: before.changelog}
 	if plan.Files, plan.Inputs, err = folderFiles(ctx, p, plan, f); err != nil {
 		return ReleasePlan{}, err
 	}
@@ -236,6 +237,18 @@ func WriteRelease(ctx context.Context, p port.Ports, out string, plan ReleasePla
 	return writeFolder(ctx, p, out, plan.Version, plan.Files, plan.Fingerprint)
 }
 
+// releaseStart reads the release before this one, and answers the ports the
+// rulebook is then read through: for one on a base, its folder holds the base's
+// files under its own.
+func releaseStart(ctx context.Context, p port.Ports, ask ReleaseAsk) (port.Ports, previousRelease, takenCode, error) {
+	before, err := releasedBefore(ctx, p, ask)
+	if err != nil {
+		return p, before, takenCode{}, err
+	}
+	p, taken, err := onBase(ctx, p, ask.Releases, ask.Root)
+	return p, before, taken, err
+}
+
 // derivationOf is what the release's change is derived from: how bindings
 // compare by the rank of the plugins that serve their tools, and the books the
 // rule maps are made toward. A tool no plugin serves is compared as written.
@@ -260,7 +273,7 @@ func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model
 
 // refusedOf is what the release is refused over: what the derivation refuses,
 // what the bundle's checker code and its resolved chain are refused over, and
-// each open entry conflict of the book and of the parent it is released over.
+// each open entry conflict of the book, its base's lines with it.
 // One a decision settles passes: the release holds the decision, and a project
 // takes the winner from it.
 func refusedOf(plan ReleasePlan, got release.Derived) []model.BundleRefusal {

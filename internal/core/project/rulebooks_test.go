@@ -73,7 +73,7 @@ func packageReaders(w *porttest.World, files map[string]string) (port.Readers, *
 func lockNaming(t *testing.T, sum string) string {
 	t.Helper()
 	l := aLock()
-	l.Release, l.Version, l.Fingerprint, l.Package = "rulebook", "1.0.0", sum, packageAt
+	l.Head().Release, l.Head().Version, l.Head().Fingerprint, l.Head().Package = "rulebook", "1.0.0", sum, packageAt
 	data, err := project.WriteLockRecord(l)
 	if err != nil {
 		t.Fatal(err)
@@ -142,11 +142,11 @@ func TestTheRulebooksOfAProjectAreWhatItRecorded(t *testing.T) {
 		lock *model.LockRecord
 		want []model.ProjectRelease
 	}{
-		"a folder's pin":             {pin: model.Pin{Rulebook: "rulebook", Source: "book"}, lock: &model.LockRecord{Release: "rulebook", Package: packageAt}},
+		"a folder's pin":             {pin: model.Pin{Rulebook: "rulebook", Source: "book"}, lock: &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: "rulebook", Package: packageAt}}}},
 		"no lock":                    {pin: pin, want: []model.ProjectRelease{bare}},
-		"a lock of the version":      {pin: pin, lock: &model.LockRecord{Release: "rulebook", Version: "1.0.0", Fingerprint: "t2:2", Package: packageAt}, want: []model.ProjectRelease{heldAt}},
-		"a lock of another version":  {pin: pin, lock: &model.LockRecord{Release: "rulebook", Version: "0.9.0", Fingerprint: "t2:2", Package: packageAt}, want: []model.ProjectRelease{placed}},
-		"a lock of another rulebook": {pin: pin, lock: &model.LockRecord{Release: "other", Version: "1.0.0", Fingerprint: "t2:2", Package: packageAt}, want: []model.ProjectRelease{bare}},
+		"a lock of the version":      {pin: pin, lock: &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: "rulebook", Version: "1.0.0", Fingerprint: "t2:2", Package: packageAt}}}, want: []model.ProjectRelease{heldAt}},
+		"a lock of another version":  {pin: pin, lock: &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: "rulebook", Version: "0.9.0", Fingerprint: "t2:2", Package: packageAt}}}, want: []model.ProjectRelease{placed}},
+		"a lock of another rulebook": {pin: pin, lock: &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: "other", Version: "1.0.0", Fingerprint: "t2:2", Package: packageAt}}}, want: []model.ProjectRelease{bare}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -238,8 +238,8 @@ func TestAtLockHoldsThePackageToTheLocksFingerprint(t *testing.T) {
 	t.Parallel()
 	w, l := bumpedPin(t, false)
 	lock := lockOf("1.0.0")
-	lock.Fingerprint, lock.Package = releaseSum(t), packageAt
-	want := model.ProjectRelease{Root: l.Root, Rulebook: "rulebook", Source: releaseFrom, Version: "1.0.0", Fingerprint: lock.Fingerprint, Package: packageAt}
+	lock.Head().Fingerprint, lock.Head().Package = releaseSum(t), packageAt
+	want := model.ProjectRelease{Root: l.Root, Rulebook: "rulebook", Source: releaseFrom, Version: "1.0.0", Fingerprint: lock.First().Fingerprint, Package: packageAt}
 	pins := map[string]string{"parts.yaml": "layers: []\n", "added.yaml": "x: 1\n"}
 	// in this order: the second fills the copy the first must not find
 	for _, c := range []struct {

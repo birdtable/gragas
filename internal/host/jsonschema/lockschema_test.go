@@ -16,8 +16,10 @@ func TestLockSchemaTakesWhatTheReaderDoes(t *testing.T) {
 	t.Parallel()
 	s := projectSchema(t)
 	digest := func(c string) string { return "sha256:" + strings.Repeat(c, 64) }
-	one := `{"commit":"","files":[],"fingerprint":"t2:` + strings.Repeat("0", 64) + `","format":4,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"package":"","plugins":[{"digest":"` + digest("b") +
-		`","name":"docs","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.4.0","written":[]}`
+	one := `{"format":5,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"rulebooks":[{"commit":"","files":[],"fingerprint":"t2:` + strings.Repeat("0", 64) + `","package":"","plugins":[{"digest":"` + digest("b") +
+		`","name":"docs","version":"1.0.0"}],"release":"demo","version":"1.4.0"}],"tools":[],"written":[]}`
+	from, to := strings.Index(one, `{"commit"`), strings.Index(one, `],"tools"`)
+	emptied, doubled := one[:from]+one[to:], one[:to]+","+one[from:to]+one[to:]
 	entry := func(p, c string) string { return `{"digest":"` + digest(c) + `","path":"` + p + `","plugin":"docs"}` }
 	change := func(doc, old, new string) string { return strings.Replace(doc, old, new, 1) }
 	two := change(one, `"written":[]`, `"written":[`+entry(".claude/rules/a.md", "a")+","+entry("AGENTS.md", "c")+"]")
@@ -35,8 +37,10 @@ func TestLockSchemaTakesWhatTheReaderDoes(t *testing.T) {
 		"an unknown level":   {waits(change(row, `"error"`, `"loud"`)), false},
 		"two written":        {two, true},
 		"no list":            {change(one, `,"written":[]`, ""), false},
-		"a lower form":       {change(one, `"format":4`, `"format":3`), false},
-		"a higher form":      {change(one, `"format":4`, `"format":5`), false},
+		"a lower form":       {change(one, `"format":5`, `"format":4`), false},
+		"a higher form":      {change(one, `"format":5`, `"format":6`), false},
+		"no release":         {emptied, false},
+		"two releases":       {doubled, false},
 		"a row half filled":  {change(one, `"version":""}`, `"version":"0.8.0"}`), false},
 		"no package member":  {change(one, `"package":"",`, ""), false},
 		"a package":          {at("node_modules/@house/rules"), true},

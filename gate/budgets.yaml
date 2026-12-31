@@ -66,10 +66,15 @@ budgets:
   # 144161017611, 144223891244, 144268824485, 144380556834, 144381262960, 144386944884, 144393866524,
   # 144406616938). In seconds, CPU 237.9 to 405.1 and wall 67 to 111. The wall limit is the worst with a
   # margin of half again, 170. The floor is the best wall time.
-  # The CPU limit is measured on the hosted Windows runner, where warm costs more: thirteen runs of 25 to 27
-  # Dec 2026 took 364.1 to 645.1 CPU seconds, the worst CI job 159968013174. It is the worst with a margin of
-  # half again: 970.
-  # Why the runs lie so far apart is not known.
+  # The CPU limit is one for every system, 970. warm costs what its build cache does not already hold, so
+  # the limit is judged against a cold run, with no cache: 881.6 CPU seconds on hosted Windows (run
+  # 52876159713), which leaves a margin of a tenth, not half, and 771.7 on hosted Linux (run 52881320938),
+  # which leaves a quarter. Both are of 31 Dec 2026. A second Windows run on the first one's cache took 26.2,
+  # and Windows runs of 25 to 30 Dec 2026 took 364.1 to 654.8, the worst CI job 161718325158.
+  # Cold on Linux it has grown from at most 405.1, on 3 Dec, to 771.7. From that tree to the one of 31 Dec,
+  # outside testdata and tools: packages went from 107 to 124, packages with tests from 99 to 118, Go lines
+  # outside tests from 131289 to 286730 and in tests from 175958 to 395551. The modules go.mod requires went
+  # from 74 to 96.
   - id: tier-warm
     kind: tier
     scope: "task warm: every test package full runs, compiled and run never (landing and release, before full)"
@@ -401,9 +406,10 @@ budgets:
   - {id: ci-try-empty, kind: task, unit: seconds, limit: 2700}
   # The night's measure of the store (long-runs.yml): it builds cmd/gragas's test and runs the one test that times it.
   - {id: ci-measure, kind: task, unit: seconds, limit: 1800}
-  # The night's time of the explorer's edit lint (long-runs.yml). No night has run it yet: lower it to the first night's
-  # time, times 1.5, with that run's url.
-  - {id: ci-edit-lint, kind: task, unit: seconds, limit: 1800}
+  # The night's time of the explorer's edit lint (long-runs.yml). The whole job of the first run on main took 142 s. Times
+  # 1.5 is under the floor of five minutes, so the limit is that floor and the three of setup:
+  # https://github.com/birdtable/gragas/actions/runs/52905094698/job/163789049836
+  - {id: ci-edit-lint, kind: task, unit: seconds, limit: 480}
   # The night's rows where the system refuses the compiler (long-runs.yml): each builds gragas or two packages'
   # tests and runs one check. Lower them to the first night's time, times 1.5, with that run's url.
   - {id: ci-compiler-refused, kind: task, unit: seconds, limit: 1800}

@@ -34,6 +34,9 @@ type placedCheck struct {
 	ask    ProjectAsk
 	from   toPlace
 	out    model.ProjectCheck
+	// said are the rows of the rules that wait that check says: the lock's, and
+	// of several rulebooks today's once they are worked out
+	said *[]model.LockWait
 	// rootLock is the lock of the repository's root, read the first time above
 	// meets a config there
 	rootLock *model.LockRecord
@@ -45,12 +48,17 @@ type placedCheck struct {
 	unheld map[string]bool
 	// book is that release's identity, whose tested set a value is ranked at
 	book model.RulebookIdentity
+	// release is the release as read, before any line of the pin settles it
+	release model.Book
 	// names is the list a listed name is masked by
 	names *format.Names
 	// sources are the tools check reads configs of, rows and plugins.
 	sources []audit.Source
 	// units are the project's packages, each with what it declares.
 	units []unit
+	// declared are units before the pin's take, for a merge base that had
+	// another.
+	declared []unit
 	// modules reads the project's module, for a place filled as imports.
 	modules func(string) (string, error)
 	// in is what the placed files are built from.
@@ -147,6 +155,7 @@ func (c *placedCheck) beforeRecord(ctx context.Context, p port.Ports, repo fs.FS
 	}
 	if err == nil {
 		// the files are built with the project's own rules, as every build is
+		c.release = read.book
 		joined := *read
 		joined.book, err = withOwnRules(ctx, p, l, ask, read.book)
 		read = &joined
@@ -162,10 +171,11 @@ func (c *placedCheck) beforeRecord(ctx context.Context, p port.Ports, repo fs.FS
 			c.unheld, pinned = toolsWithPlaces(read.book), nil
 		}
 		c.in = projectBooked{release: read.held, book: read.book, units: c.units, pinned: pinned, held: rec.Tools,
-			leftOut: pinLeftOut(read.book, c.l.Folder, c.l.Pin.Take, c.l.Pin.Skips, dateOf(c.ask.Today)),
+			leftOut: pinLeftOut(read.book, c.l.Folder, project.TakeOf(c.l.Pin, read.book.Rules), c.l.Pin.Skips, dateOf(c.ask.Today)),
 			levels:  c.l.Levels(), day: dateOf(c.ask.Today), waits: refilled(rec.Waits, read.book, pinned),
+			parted:   partedBy(read.book, c.l.Folder, project.TakeOf(c.l.Pin, read.book.Rules), c.l.Pin.Skips, dateOf(c.ask.Today)),
 			checkers: checkerSiteOf(l, *read, nil)}
-		c.in.changes, err = changesOf(l.PinPath, l.Pin, read.book.Rules, c.in.day)
+		c.in.changes, err = changesOf(l.PinPath, l.Pin, read.book, c.in.day)
 	}
 	if err != nil {
 		c.notHeldToRelease(err, kept, "the placed files were not held to release "+l.Pin.Version+": "+err.Error())
@@ -216,6 +226,14 @@ func (c *placedCheck) eachTool(ctx context.Context, repo fs.FS) (looked bool, ha
 	// a tool built to no file has no line that runs it
 	*c.hooks = slices.DeleteFunc(*c.hooks, func(l model.WiringLine) bool { return c.off[l.Tool] })
 	return looked, halt
+}
+
+// saidOneConfig lists what a tool with one config for the whole repository
+// holds in every folder though a package's line parts it.
+func (c *placedCheck) saidOneConfig(built toPlace) {
+	if built.oneConfig != nil {
+		c.unchecked(built.oneConfig(c.say))
+	}
 }
 
 // tool holds the files placed for tool to what the release and the project's
@@ -273,6 +291,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 	}
 	c.lines[tool] = built.lines[tool]
 	c.ruled[tool] = built.ruled[tool]
+	c.saidOneConfig(built)
 	c.unshown(tool)
 	c.runShown(tool, built.shown, built.undone[tool])
 	c.keepBare(tool, own, one, built.files)

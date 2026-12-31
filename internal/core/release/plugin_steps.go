@@ -133,19 +133,24 @@ func releaseNote(b Bumped, rules Level, entries int, steps []PluginStep) string 
 }
 
 // CodeSteps is how the checker code of now differs from that of before, by
-// name and digest: each artifact that does is a patch.
+// name, publisher and digest: each artifact that does is a patch.
 func CodeSteps(before, now []model.CheckerRecord) []PluginStep {
-	digests := func(code []model.CheckerRecord) map[string]string {
-		out := map[string]string{}
+	codes := func(code []model.CheckerRecord) (digests, publishers map[string]string) {
+		digests, publishers = map[string]string{}, map[string]string{}
 		for _, c := range code {
-			out[c.Name] = c.Digest
+			digests[c.Name], publishers[c.Name] = c.Digest, c.Publisher
 		}
-		return out
+		return digests, publishers
 	}
-	was, is := digests(before), digests(now)
+	was, wasBy := codes(before)
+	is, isBy := codes(now)
 	var out []PluginStep
 	for _, name := range bothKeys(was, is) {
-		if how := differs(was, is, name, "has other contents"); how != "" {
+		how := differs(was, is, name, "has other contents")
+		if how == "" && wasBy[name] != isBy[name] {
+			how = "has another publisher"
+		}
+		if how != "" {
 			out = append(out, PluginStep{"the checker code " + name + " " + how, LevelPatch})
 		}
 	}

@@ -23,21 +23,21 @@ const (
 	rowRetired   = `{"left":"go.errors.2","arrived":"std.errors.5","mark":"same","reason":"the same demand"}`
 )
 
-// towardSuccessor is a rule map of example toward fixture-parent with rows.
-func towardSuccessor(rows ...string) string {
-	return `{"format":3,"toward":"fixture-parent","rows":[` + strings.Join(rows, ",") + "]}\n"
+// towardSuccessor is a rule map of example toward release 0.9.0 of
+// fixture-parent from source, its content hash being hash, with rows.
+func towardSuccessor(source, hash string, rows ...string) string {
+	return fmt.Sprintf(`{"format":3,"toward":"fixture-parent","version":"0.9.0","source":%q,"fingerprint":%q,"rows":[%s]}`+"\n",
+		source, hash, strings.Join(rows, ","))
 }
 
-// archivableBook is the rulebook example with two active rules, which imports
-// release 0.9.0 of fixture-parent from source, its content hash being hash, and
-// has the whole rule map toward it.
+// archivableBook is the rulebook example with two active rules and the whole
+// rule map toward release 0.9.0 of fixture-parent from source, its content hash
+// being hash.
 func archivableBook(source, hash string) map[string]string {
 	book := projectBook()
-	pin := fmt.Sprintf(`"imports":[{"content_hash":%q,"other_rulebook":"fixture-parent","source":%q,"takes":["part:std"],"version":"0.9.0"}]`, hash, source)
 	return plus(book, map[string]string{
-		"rulebook.json": strings.Replace(book["rulebook.json"], `"imports":[]`, pin, 1),
-		rulesFile:       book[rulesFile] + secondRule,
-		successorMap:    towardSuccessor(rowOne, rowTwo),
+		rulesFile:    book[rulesFile] + secondRule,
+		successorMap: towardSuccessor(source, hash, rowOne, rowTwo),
 	})
 }
 
@@ -52,20 +52,20 @@ func archiveShown(line []string, r result, dir string) string {
 // archiving is the rulebook example, committed with its release tagged v1.0.0,
 // which then declared fixture-parent and a rule map toward it. The first
 // archive fetched that release of fixture-parent into the releases cache.
-func archiving(t *testing.T, env map[string]string) string {
+func archiving(t *testing.T, env map[string]string) (dir, source, hash string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir = t.TempDir()
 	gitIn(t, dir, env, "init", "-q")
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	put(t, dir, projectBook())
 	commitAll(t, dir, env)
 	gitIn(t, dir, env, "tag", "v1.0.0")
-	source, hash := parentRepo(t, env, parentFiles(t))
+	source, hash = parentRepo(t, env, parentFiles(t))
 	put(t, dir, archivableBook(source, hash))
 	ends(t, "archive --apply with nothing fetched", run(t, dir, env, "archive", "fixture-parent", "--apply"), 6, "--confirm did not name the rulebook example")
 	commitAll(t, dir, env)
-	return dir
+	return dir, source, hash
 }
 
 // archivableRepo is archivableBook in a folder root, which declares
@@ -111,7 +111,7 @@ func (r *commandRoot) seedArchive(t *testing.T, w workload) {
 func TestAnArchiveIsPlannedThenWrittenAndNamesTheSuccessorToAProject(t *testing.T) {
 	t.Parallel()
 	env := switchEnv(t)
-	book := archiving(t, env)
+	book, _, _ := archiving(t, env)
 	before := filesBelow(t, book)
 
 	line := []string{"archive", "fixture-parent"}
@@ -210,15 +210,15 @@ func TestTheReleaseAnArchiveAsksForHoldsTheRuleMap(t *testing.T) {
 func TestAnArchiveWithoutAWholeRuleMapIsRefusedByName(t *testing.T) {
 	t.Parallel()
 	env := switchEnv(t)
-	book := archiving(t, env)
+	book, source, hash := archiving(t, env)
 	line := []string{"archive", "fixture-parent", "--apply", "--confirm", "example"}
 	for _, c := range []struct {
 		golden, rows string
 		says         []string
 	}{
 		{"archive-no-map-80", "", []string{successorMap + " is not there"}},
-		{"archive-rule-without-a-row-80", towardSuccessor(rowOne), []string{successorMap + " has no row for these active rules: go.errors.2"}},
-		{"archive-row-to-a-retired-rule-80", towardSuccessor(rowOne, rowRetired), []string{successorMap, "std.errors.5", "retired"}},
+		{"archive-rule-without-a-row-80", towardSuccessor(source, hash, rowOne), []string{successorMap + " has no row for these active rules: go.errors.2"}},
+		{"archive-row-to-a-retired-rule-80", towardSuccessor(source, hash, rowOne, rowRetired), []string{successorMap, "std.errors.5", "retired"}},
 	} {
 		if err := os.RemoveAll(filepath.Join(book, "rulemap")); err != nil {
 			t.Fatal(err)

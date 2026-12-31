@@ -16,6 +16,8 @@ func TestAProjectKindKeepsTheSARIFIdAReleaseGaveIt(t *testing.T) {
 		model.GateNoBuildInstalled: "gragas.project.17",
 		model.GateReleaseNotHeld:   "gragas.project.35",
 		model.GateRenderingLeftOut: "gragas.project.36",
+		model.GateRequiredField:    "gragas.project.37",
+		model.GateHooksNotRun:      "gragas.project.38",
 	} {
 		if got := model.ProjectCheckID(kind); got != want {
 			t.Errorf("%s has the id %q, want %q", kind, got, want)

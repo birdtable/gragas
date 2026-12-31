@@ -213,6 +213,7 @@ CREATE TABLE IF NOT EXISTS rulebook (
   copy_threshold_rows INTEGER CHECK (copy_threshold_rows >= 1),
   agents_max_file_bytes INTEGER CHECK (agents_max_file_bytes >= 1),
   review_max_file_bytes INTEGER CHECK (review_max_file_bytes >= 1),
+  require TEXT,
   licence_rules TEXT NOT NULL CHECK (licence_rules <> ''),
   licence_checker_code TEXT CHECK (licence_checker_code <> ''),
   licence_presets TEXT CHECK (licence_presets <> ''),

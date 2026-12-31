@@ -23,10 +23,18 @@ func followed() (model.Pin, model.LockRecord) {
 	sum := porttest.TreeSum(lookingFiles("one\n"))
 	d := digest.Prefixed([]byte("one"))
 	return model.Pin{Rulebook: "example", Source: lookingFrom, Tags: []string{"part:go"}, Version: "1.0.0"},
-		model.LockRecord{Release: "example", Version: "1.0.0", Commit: strings.Repeat("c", 40), Fingerprint: sum, Package: "vendor/rules",
-			Files:   []model.LockFile{{Path: "rules.json", Digest: d}},
-			Tools:   []model.LockFile{{Path: "tools/a", Digest: d}},
-			Plugins: []model.LockPlugin{{Name: "one", Version: "1.0.0", Digest: d}}}
+		model.LockRecord{
+			Rulebooks: []model.LockRulebook{{
+				Release:     "example",
+				Version:     "1.0.0",
+				Commit:      strings.Repeat("c", 40),
+				Fingerprint: sum,
+				Package:     "vendor/rules",
+				Files:       []model.LockFile{{Path: "rules.json", Digest: d}},
+				Plugins:     []model.LockPlugin{{Name: "one", Version: "1.0.0", Digest: d}},
+			}},
+			Tools: []model.LockFile{{Path: "tools/a", Digest: d}},
+		}
 }
 
 // followedFiles is the pin's and the lock's file, edited by edit, nil for none.
@@ -94,18 +102,20 @@ func TestAChangedPinOrLockIsNotTheBasesRelease(t *testing.T) {
 		"the files written": {func(_ *model.Pin, l *model.LockRecord) {
 			l.Written = []model.WrittenFile{{Path: "a.md", Digest: model.Digest(other), Plugin: "one"}}
 		}, true},
-		"the pin's tags":        {func(p *model.Pin, _ *model.LockRecord) { p.Tags = []string{"part:go", "part:web"} }, true},
-		"the pin's rulebook":    {func(p *model.Pin, _ *model.LockRecord) { p.Rulebook = "another" }, false},
-		"the pin's source":      {func(p *model.Pin, _ *model.LockRecord) { p.Source += "-two" }, false},
-		"the pin's version":     {func(p *model.Pin, _ *model.LockRecord) { p.Version = "1.0.1" }, false},
-		"the lock's release":    {func(_ *model.Pin, l *model.LockRecord) { l.Release = "another" }, false},
-		"the lock's version":    {func(_ *model.Pin, l *model.LockRecord) { l.Version = "1.0.1" }, false},
-		"the lock's commit":     {func(_ *model.Pin, l *model.LockRecord) { l.Commit = strings.Repeat("d", 40) }, false},
-		"the lock's hash":       {func(_ *model.Pin, l *model.LockRecord) { l.Fingerprint = porttest.TreeSum(lookingFiles("two\n")) }, false},
-		"the package's place":   {func(_ *model.Pin, l *model.LockRecord) { l.Package = "vendor/other" }, false},
-		"a file of the release": {func(_ *model.Pin, l *model.LockRecord) { l.Files[0].Digest = other }, false},
+		"the pin's tags":     {func(p *model.Pin, _ *model.LockRecord) { p.Tags = []string{"part:go", "part:web"} }, true},
+		"the pin's rulebook": {func(p *model.Pin, _ *model.LockRecord) { p.Rulebook = "another" }, false},
+		"the pin's source":   {func(p *model.Pin, _ *model.LockRecord) { p.Source += "-two" }, false},
+		"the pin's version":  {func(p *model.Pin, _ *model.LockRecord) { p.Version = "1.0.1" }, false},
+		"the lock's release": {func(_ *model.Pin, l *model.LockRecord) { l.Head().Release = "another" }, false},
+		"the lock's version": {func(_ *model.Pin, l *model.LockRecord) { l.Head().Version = "1.0.1" }, false},
+		"the lock's commit":  {func(_ *model.Pin, l *model.LockRecord) { l.Head().Commit = strings.Repeat("d", 40) }, false},
+		"the lock's hash": {func(_ *model.Pin, l *model.LockRecord) {
+			l.Head().Fingerprint = porttest.TreeSum(lookingFiles("two\n"))
+		}, false},
+		"the package's place":   {func(_ *model.Pin, l *model.LockRecord) { l.Head().Package = "vendor/other" }, false},
+		"a file of the release": {func(_ *model.Pin, l *model.LockRecord) { l.First().Files[0].Digest = other }, false},
 		"a tool":                {func(_ *model.Pin, l *model.LockRecord) { l.Tools[0].Digest = other }, false},
-		"a plugin":              {func(_ *model.Pin, l *model.LockRecord) { l.Plugins[0].Digest = other }, false},
+		"a plugin":              {func(_ *model.Pin, l *model.LockRecord) { l.First().Plugins[0].Digest = other }, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -182,6 +192,25 @@ func TestNoBaseIsNotTheSameRelease(t *testing.T) {
 //
 // Risk: a moved pin opens the road on which the source is not asked. Planted:
 // the look at Rulebook and Bumped taken out.
+// TestALaterEntryMovedIsNotTheBasesRelease: each entry of a pin of several is
+// compared, not the first alone. Risk: a later rulebook is read from another
+// source and its tag is not asked.
+func TestALaterEntryMovedIsNotTheBasesRelease(t *testing.T) {
+	t.Parallel()
+	two := func(source string) func(*model.Pin, *model.LockRecord) {
+		return func(p *model.Pin, _ *model.LockRecord) {
+			p.More = []model.PinEntry{{Rulebook: "second", Source: source, Version: "1.0.0"}}
+		}
+	}
+	base := workFrom(porttest.Rev{Files: followedFiles(t, two(lookingFrom+"-second"))})
+	if !sameNow(t, followedFiles(t, two(lookingFrom+"-second")), base, askedOfMain()) {
+		t.Error("the same two entries are not the base's releases")
+	}
+	if sameNow(t, followedFiles(t, two(lookingFrom+"-other")), base, askedOfMain()) {
+		t.Error("with the second entry's source changed the releases are the base's")
+	}
+}
+
 func TestAPinRewrittenOnLoadIsNotTheBasesRelease(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)

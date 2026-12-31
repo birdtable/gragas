@@ -2,8 +2,10 @@ package coreapi
 
 import (
 	"context"
+	"fmt"
 	"io/fs"
 	"reflect"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -38,12 +40,6 @@ const MaxPackageFile = maxPackageFile
 // operation publishes a map yet, and none carries a domain's type.
 func RuleMapCompare(rank func(tool string) link.Rank) release.Compare {
 	return ruleMapCompare(rank)
-}
-
-// LoadBookComposed is the book load over the parent and the imports handed
-// in, for a test of the contract checks apart from the fetch.
-func LoadBookComposed(ctx context.Context, p port.Ports, root model.Root, c format.Composed) (BookReport, error) {
-	return loadBookComposed(ctx, p, root, "", func(model.Book) (format.Composed, error) { return c, nil })
 }
 
 // LiveRowsAt is the per-file lookup of the exemptions file's live rows, which
@@ -177,11 +173,6 @@ func HeldRelease(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 // ReleaseGrid is the proof grid of a held release, and whether it holds one.
 func ReleaseGrid(tree port.Tree, got release.Fetched, decode proof.Decode) (model.ProofGrid, bool, error) {
 	return releaseGrid(tree, got, decode)
-}
-
-// ResolvedOf is the chain of a release's book resolved through its parent.
-func ResolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Book) (model.Resolved, error) {
-	return resolvedOf(ctx, p, ask, book, true)
 }
 
 // Told is what a release of b is listed with and not refused over.
@@ -369,4 +360,94 @@ func WeakerOf(tool string, line plugin.CompareLine, files []plugin.File, root st
 func VerifyApart(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (map[string]string, error) {
 	planned, err := planVerify(ctx, p, start, pinFile, verifyAsk{ProjectAsk: ask, Say: func(s string) string { return s }})
 	return planned.apart, err
+}
+
+// RevFoldersOver is a rev tree of rev that opens folders below its root.
+func RevFoldersOver(ctx context.Context, tree port.Tree, h port.History, root model.Root, rev string) (port.Tree, error) {
+	t, err := newRevTree(ctx, tree, h, root, rev, false)
+	if err != nil {
+		return nil, err
+	}
+	return newRevFolders(t), nil
+}
+
+// ListedAtLock is the bytes of the file at in what l holds at the lock.
+func ListedAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, at string) ([]byte, error) {
+	got, err := heldAtLock(ctx, p, l, ask)
+	if err != nil {
+		return nil, err
+	}
+	return listedFile(p.Tree, got.held, at, "")
+}
+
+// ReadBase is readBase: whether there is a base read, or why not.
+func ReadBase(ctx context.Context, p port.Ports, rs Releases, b model.Book) (bool, error) {
+	got, err := readBase(ctx, p, rs, b)
+	return got != nil, err
+}
+
+// ValuedAt is tree as onBase hands it on where the base's value of the setting
+// key of tool in rule can be fallen back to: at holds that value.
+func ValuedAt(tree, at port.Tree, rule, tool, key string, value any) port.Tree {
+	return baseValued{Tree: tree, at: at, values: map[baseSetting]any{{model.RuleID(rule), tool, key}: value}}
+}
+
+// Fallbacks are the values the kept rules fall back to, each as "rule tool
+// key value", over the lines of a rulebook, diffs, and the rows of its base,
+// each a rule's setting and the value it says it was proven at.
+func Fallbacks(diffs []project.BaseDifference, rows []project.BaseDifference, proven []any, kept []model.Rule) []string {
+	below := make([]differenceRow, len(rows))
+	for i, r := range rows {
+		below[i] = differenceRow{Kind: r.Kind, Rule: string(r.Rule), Tool: r.Tool, Key: r.Key, ProvenAt: proven[i]}
+	}
+	var out []string
+	for _, d := range fallbacks(diffs, below, kept) {
+		out = append(out, fmt.Sprintf("%s %s %s %v", d.Rule, d.Tool, d.Key, d.Is))
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Unhealed is the messages of named that stay once the failed cases, those of
+// the rules of failed, of which held passed at the base's value, are counted.
+func Unhealed(named []string, tool, version string, failed []model.RuleID, held []bool) []string {
+	job := proof.Job{Tool: tool, Version: version}
+	fails, at := map[model.CellKey]bool{}, map[model.CellKey]model.Cell{}
+	for i, rule := range failed {
+		c := proof.Case{Rule: rule, Binding: model.Binding{Tool: tool, Key: fmt.Sprint(i)}}
+		job.Cases = append(job.Cases, c)
+		key := cellKey(job, c)
+		fails[key] = true
+		if held[i] {
+			at[key] = model.Cell{}
+		}
+	}
+	var found []model.GateFinding
+	for _, msg := range named {
+		found = append(found, model.GateFinding{Msg: msg})
+	}
+	var out []string
+	for _, f := range unhealed(found, []proof.Job{job}, fails, at) {
+		out = append(out, f.Msg)
+	}
+	return out
+}
+
+// ProvenDifferences is differences.json of line, as the rows of a layer below
+// and as those of the rulebook own, where the setting of its first was proven
+// at value.
+func ProvenDifferences(line []project.BaseDifference, own string, value any) (string, error) {
+	rows := differenceRows(differenceRows(nil, "below", line), own, line)
+	data, err := differencesFile(rows, own, map[baseSetting]any{{line[0].Rule, line[0].Tool, line[0].Key}: value})
+	return string(data), err
+}
+
+// PairOfPin is pair n of the rule id as the agent files read it for the project
+// at start.
+func PairOfPin(ctx context.Context, p port.Ports, start string, ask ProjectAsk, id model.RuleID, n int) (*model.RulePair, error) {
+	l, err := loadAtLock(ctx, p, start, ".gragas/pin.json", ask)
+	if err != nil {
+		return nil, err
+	}
+	return lockPairs(p, l)(id, n)
 }

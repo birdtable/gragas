@@ -97,8 +97,8 @@ func TestCheckAndStatusNameACheckNobodySaidYesTo(t *testing.T) {
 			finding: "release 1.0.0 of fixture-parent has the check no-dots by birch" + unsaid,
 			warning: "release 1.0.0 of fixture-parent has the check no-dots by birch" + unsaid, next: "gragas upgrade --publisher birch --apply"},
 		"a pin moved by hand to a check of another rulebook": {h: heldTo{recorded: []string{"@oak"}, next: []bookCheck{oak, elsewhere}},
-			finding: "release 1.0.0 of fixture-parent has the check no-dots by birch, from rulebook globex" + unsaid,
-			warning: "release 1.0.0 of fixture-parent has the check no-dots by birch, from rulebook globex" + unsaid, next: "gragas upgrade --publisher birch --apply"},
+			finding: "release 1.0.0 of fixture-parent has the check no-dots by birch, as globex's release says" + unsaid,
+			warning: "release 1.0.0 of fixture-parent has the check no-dots by birch, as globex's release says" + unsaid, next: "gragas upgrade --publisher birch --apply"},
 		// status holds no release beside the pin's, so it can't say who the check was by
 		"a pin moved by hand, from one named publisher to another": {h: heldTo{recorded: []string{"@oak", "birch"}, next: []bookCheck{given}},
 			finding: "release 1.0.0 of fixture-parent has the check no-loops by birch" + unsaid, next: "gragas upgrade --publisher birch --apply"},

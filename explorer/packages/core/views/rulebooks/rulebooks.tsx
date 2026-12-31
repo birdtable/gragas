@@ -1,5 +1,5 @@
 // The rulebooks view: the chain this rulebook belongs to as boxes with their
-// pins, its imports by part, the rule maps in and out per mapped rulebook, its
+// pins and fingerprints, the rule maps in and out per mapped rulebook, its
 // governance and its licences. It reads the page's rows and documents: gragas
 // never knows which projects pin the chain, and the withdrawn list is a
 // separate signed file, so neither is drawn here. `RulebooksRegion` is plain props: it imports no data layer
@@ -48,11 +48,6 @@ import "./rulebooks.css";
 
 type Documents = RowsDocumentValue["documents"];
 
-const partsLine = (parts: readonly string[]): string =>
-  parts.length === 0
-    ? say("rulebooks.imports.parts.all")
-    : say("rulebooks.imports.parts", { parts: parts.join(", ") });
-
 export const rulebooksSearchSchema = z.strictObject({});
 
 const say = createSay(catalogueLanguage);
@@ -85,36 +80,14 @@ function Chain({
             </p>
             <p className="gr-rulebooks-name">{box.name}</p>
             <p>{say("rulebooks.chain.pin", { version: box.version })}</p>
-            {box.parts === null ? null : <p>{partsLine(box.parts)}</p>}
+            {box.fingerprint === null ? null : (
+              <p data-part="rulebooks-hash">
+                {say("rulebooks.chain.hash", { hash: box.fingerprint })}
+              </p>
+            )}
           </li>
         ))}
       </ol>
-    </section>
-  );
-}
-
-function Imports({ view }: Readonly<{ view: RulebooksView }>): ReactElement {
-  return (
-    <section data-part="rulebooks-imports" aria-labelledby="rulebooks-imports">
-      <h2 id="rulebooks-imports">{say("rulebooks.imports")}</h2>
-      {view.imports.length === 0 ? (
-        <p>{say("rulebooks.imports.none")}</p>
-      ) : (
-        <ul className="gr-rulebooks-list">
-          {view.imports.map((imp) => (
-            <li key={imp.rulebook}>
-              <strong>{imp.rulebook}</strong>{" "}
-              {say("part.sentences", {
-                first: say("rulebooks.chain.pin", { version: imp.version }),
-                next: partsLine(imp.parts),
-              })}
-              <span data-part="rulebooks-hash">
-                {say("rulebooks.imports.hash", { hash: imp.contentHash })}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }
@@ -124,6 +97,9 @@ function RuleMap({ row }: Readonly<{ row: RuleMapRow }>): ReactElement {
   return (
     <li data-part="rulebooks-map">
       <strong>{row.rulebook}</strong>
+      {row.book === undefined ? null : (
+        <p>{say("rulebooks.maps.of", { rulebook: row.book })}</p>
+      )}
       <p>
         {say("rulebooks.maps.counts", {
           kept: n(row.kept),
@@ -157,7 +133,7 @@ function Maps({ documents }: Readonly<{ documents: Documents }>): ReactElement {
       ) : (
         <ul className="gr-rulebooks-list">
           {rows.map((row) => (
-            <RuleMap key={row.rulebook} row={row} />
+            <RuleMap key={`${row.book ?? ""}/${row.rulebook}`} row={row} />
           ))}
         </ul>
       )}
@@ -237,7 +213,6 @@ function Content({
   return (
     <>
       <Chain chain={view.chain} />
-      <Imports view={view} />
       <Maps documents={page.documents} />
       <Governance view={view} />
       <Licences view={view} />

@@ -93,7 +93,7 @@ func pinnedSource(ctx context.Context, p port.Ports, ask docsAsk) (docsSource, e
 	}
 	var grid model.ProofGrid
 	if got != nil {
-		grid, _, err = releaseGrid(p.Tree, got.held, gridDecoder(p, ask.contracts))
+		grid, _, err = gridOf(p.Tree, *got, gridDecoder(p, ask.contracts))
 	} else {
 		grid, err = proof.Read(p.Tree, l.Rulebook, rep.Dir, gridDecoder(p, ask.contracts))
 	}

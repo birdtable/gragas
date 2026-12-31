@@ -67,6 +67,8 @@ type pluginTools struct {
 	// out for a place it does not.
 	pinned map[string]any
 	waits  map[waitingBinding]bool
+	// pinOut is what the pin's lines of skip and take leave out.
+	pinOut []plugin.RuleLeftOut
 }
 
 // pluginManifests are the manifests of the approved plugins of the tools bs

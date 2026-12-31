@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/format"
 )
 
 // TestACheckerDeclarationsFindingSaysNoLogin: a cell of a row that a finding
@@ -60,7 +59,7 @@ func checkerRowSaid(t *testing.T, cells string) (string, error) {
 		"book/checkers.jsonl":           `{"name":"own-plugin",` + cells + "}\n",
 		"book/checkers/own-plugin/x.sh": "exit 0\n",
 	})
-	r, err := coreapi.LoadBookComposed(t.Context(), w.Ports(), root, format.Composed{})
+	r, err := coreapi.LoadBook(t.Context(), w.Ports(), root)
 	got := ""
 	for _, f := range r.Findings {
 		got += f.Msg + "\n"

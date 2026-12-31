@@ -88,7 +88,7 @@
         ],
         "properties": {
           "rule": {
-            "$ref": "common.schema.json#/$defs/id",
+            "$ref": "common.schema.json#/$defs/projectRule",
             "x-decides": "which rules a person or an agent works on next",
             "x-introduced": "3.3"
           },
@@ -171,9 +171,12 @@
                   "enum": [
                     "left_out",
                     "waived",
-                    "own_line"
+                    "own_line",
+                    "claimed",
+                    "proven",
+                    "changed"
                   ],
-                  "description": "how the project differs: left_out with no last day, waived until a day, or own_line, a line of its own linter file that gives the rule something else than the release does",
+                  "description": "how the project differs: left_out with no last day, waived until a day, own_line, a line of its own linter file that gives the rule something else than the release does, claimed, a line of its pin that names a rule of a tool gragas does not run, proven, a claimed line whose command proved the rule on this machine; neither holds anything, or changed, a line of the pin's change that gives it another value or the project's own words",
                   "x-decides": "which rules a person or an agent works on next",
                   "x-introduced": "3.3"
                 },
@@ -204,6 +207,13 @@
                 "until": {
                   "$ref": "common.schema.json#/$defs/textOrEmpty",
                   "description": "the last day it stands, empty where it has none",
+                  "x-decides": "which rules a person or an agent works on next",
+                  "x-introduced": "3.3"
+                },
+                "value": {
+                  "$ref": "common.schema.json#/$defs/textOrEmpty",
+                  "default": "",
+                  "description": "what a line of change gives the rule, in words, or of claimed and proven the tool and its rule that a claim names; absent for the other kinds",
                   "x-decides": "which rules a person or an agent works on next",
                   "x-introduced": "3.3"
                 }
@@ -264,9 +274,11 @@
                           "type": "string",
                           "enum": [
                             "left_out",
-                            "waived"
+                            "waived",
+                            "claimed",
+                            "changed"
                           ],
-                          "description": "how the project differs: left_out with no last day or waived until a day; own lines are not told under was",
+                          "description": "how the project differs: left_out with no last day, waived until a day, claimed, or changed by a line of the pin's change; own lines are not told under was",
                           "x-decides": "which rules a person or an agent works on next",
                           "x-introduced": "3.3"
                         },
@@ -297,6 +309,13 @@
                         "until": {
                           "$ref": "common.schema.json#/$defs/textOrEmpty",
                           "description": "the last day it stands, empty where it has none",
+                          "x-decides": "which rules a person or an agent works on next",
+                          "x-introduced": "3.3"
+                        },
+                        "value": {
+                          "$ref": "common.schema.json#/$defs/textOrEmpty",
+                          "default": "",
+                          "description": "what a line of change gives the rule, in words, or of claimed and proven the tool and its rule that a claim names; absent for the other kinds",
                           "x-decides": "which rules a person or an agent works on next",
                           "x-introduced": "3.3"
                         }

@@ -1,5 +1,7 @@
 package model
 
+import "strings"
+
 // The rulebook's types: what a rulebook's files describe once they are read
 // (format v3, docs/architecture.md section 7.1). They are types only (A4,
 // arch.layers.11): no method reads a disk, and loading files into them is
@@ -10,6 +12,11 @@ package model
 // to each other in both directions. A field that carries text a person wrote
 // says "display only", or "decides" when the engine acts on it (arch.ports.19):
 // nothing a file says decides anything unless its comment says so.
+
+// ProjectRulePattern is the form of a rule as a project names it: its id,
+// after <book>: for a rule of a later rulebook of the pin. It is
+// common.schema.json's projectRule; a rulebook's own id has no book.
+const ProjectRulePattern = `^([^\n]+:)?[a-z]+\.[a-z0-9]+(-[a-z0-9]+)*\.[1-9][0-9]*$`
 
 // FormatVersion is the format version these types and schemas describe. A
 // file carries its version inside it; a reader that finds an older one
@@ -32,6 +39,25 @@ const ContractVersion = "3.3"
 // RuleID is a rule's id, part.concern.number, frozen at birth and never
 // reused. Decides: it is the key every reference to a rule uses.
 type RuleID string
+
+// Part is the part of the rule of id, its first word. The rulebook's name a
+// pin of several writes before a later one's ids is no word of it.
+func (id RuleID) Part() string {
+	s := string(id)
+	part, _, _ := strings.Cut(s[strings.LastIndexByte(s, ':')+1:], ".")
+	return part
+}
+
+// Booked splits id at its last ":", as a rulebook's name may hold one: the
+// rulebook it is written under, and the id as that rulebook writes it. later is
+// false for a bare id, which is local itself.
+func (id RuleID) Booked() (book string, local RuleID, later bool) {
+	at := strings.LastIndexByte(string(id), ':')
+	if at < 0 {
+		return "", id, false
+	}
+	return string(id)[:at], id[at+1:], true
+}
 
 // Book is one rulebook as the format context loads it: the identity and the
 // structure, and every entity of the other files. It is assembled, not read
@@ -75,6 +101,29 @@ type Book struct {
 	Signs []Sign `json:"-"`
 	// Vocabulary is what a tag can be, in a book loaded from the tables.
 	Vocabulary Vocabulary `json:"-"`
+	// Asks are the fields each rulebook joined into this book requires of a
+	// project's lines; nil for a book of one rulebook, whose Identity says it.
+	Asks []BookAsks `json:"-"`
+	// Others are, by name, the identities of the later rulebooks of a join,
+	// whose rules are written <name>:<id>; none in a book of one.
+	Others map[string]RulebookIdentity `json:"-"`
+}
+
+// BookAsks is the require of one rulebook, under the name the project gives it.
+type BookAsks struct {
+	Rulebook string
+	Require  []string
+}
+
+// Own is the identity of the rulebook that writes the rule, and the id it
+// writes it under: a site of that rulebook knows no <name>:.
+func (b Book) Own(id RuleID) (RulebookIdentity, RuleID) {
+	if name, own, later := id.Booked(); later {
+		if other, held := b.Others[name]; held {
+			return other, own
+		}
+	}
+	return b.Identity, id
 }
 
 // Opaque is a file kept opaque: its path below the book's folder, the digest

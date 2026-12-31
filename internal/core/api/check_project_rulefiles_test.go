@@ -171,7 +171,7 @@ func pinAstGrepBook(t *testing.T, w projWorld, l *project.Loaded, a *coreapi.Pro
 	}
 	l.Rulebook = got.Root
 	l.Pin.Source, l.Pin.Version = parentSource, "0.9.0"
-	l.Records.Lock = &model.LockRecord{Release: l.Pin.Rulebook, Version: "0.9.0", Fingerprint: hash}
+	l.Records.Lock = &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: l.Pin.Rulebook, Version: "0.9.0", Fingerprint: hash}}}
 	a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
 }
 

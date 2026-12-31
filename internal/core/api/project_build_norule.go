@@ -28,8 +28,7 @@ func (o ownSettings) noteNoRule(m plugin.Tool, in projectBooked, packages []plug
 	for _, u := range in.units {
 		parts = append(parts, u.scope.Parts...)
 		have = have || slices.ContainsFunc(served, func(r model.Rule) bool {
-			part, _, _ := strings.Cut(string(r.ID), ".")
-			return slices.Contains(u.scope.Parts, part)
+			return slices.Contains(u.scope.Parts, r.ID.Part())
 		})
 	}
 	slices.Sort(parts)

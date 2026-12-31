@@ -8,9 +8,9 @@ import (
 )
 
 // TestRowsOfTheShapeOfTheRulebooksOwnFactsLoadIntoTheirTables: the rulebook row
-// of each kind, an owner, an extended and an imported rulebook, and a tested
+// of each kind, an owner, a base and the layers below, and a tested
 // tool and plugin load. A kind that is none of the five, a contract, a count of
-// trial releases or of review days below 1, a rulebook named twice as an owner, as the one extended or as an import, and a
+// trial releases or of review days below 1, a rulebook named twice as an owner, as the base or as a layer, and a
 // tool tested twice are refused.
 // Risk: a closed set drifts from the model's, or a key lets one fact be kept
 // twice.
@@ -25,9 +25,12 @@ func TestRowsOfTheShapeOfTheRulebooksOwnFactsLoadIntoTheirTables(t *testing.T) {
 			"contribution": "closed", "checker_proof": "isolated",
 		}
 	}
-	refer := func(name string) row {
-		return row{"other_rulebook": name, "version": "1.0.0", "content_hash": "t2:aa", "takes": []string{"go:style"}}
+	layer := func(name string) row {
+		return row{"other_rulebook": name, "version": "1.0.0", "fingerprint": "t2:aa"}
 	}
+	base := layer("base")
+	base["publishers"] = []string{"acme"}
+	base["only_row"] = 1
 	cases := []struct {
 		table string
 		good  []row
@@ -40,8 +43,8 @@ func TestRowsOfTheShapeOfTheRulebooksOwnFactsLoadIntoTheirTables(t *testing.T) {
 		}, []row{
 			{"owner_id": "sam", "checker_publishers": true}, {"owner_id": "sam", "checker_publishers": false},
 		}, []string{"repeats the primary key"}},
-		{"rulebook_extends", []row{refer("base")}, []row{refer("base"), refer("base")}, []string{"repeats the primary key"}},
-		{"rulebook_imports", []row{refer("a"), refer("b")}, []row{refer("a"), refer("a")}, []string{"repeats the primary key"}},
+		{"rulebook_base", []row{base}, []row{base, base}, []string{"repeats the primary key"}},
+		{"rulebook_bases", []row{layer("a"), layer("b")}, []row{layer("a"), layer("a")}, []string{"repeats the primary key"}},
 		{"tested_tools", []row{
 			{"tool_id": "lint", "version": "1.2.3"},
 		}, []row{
@@ -85,33 +88,6 @@ func TestRowsOfTheShapeOfTheRulebooksOwnFactsLoadIntoTheirTables(t *testing.T) {
 		if got := loaded(tb, []row{r}); !strings.Contains(got, "at least 1") {
 			t.Errorf("a %s of 0 loaded: %q", column, got)
 		}
-	}
-}
-
-// extendsHeld is whether q refuses a second row of rulebook_extends: it reads
-// that table, counts it against 1, and answers the rows it finds.
-func extendsHeld(q string) bool {
-	return strings.Contains(q, "FROM rulebook_extends") && strings.Contains(q, "SELECT COUNT(*) FROM rulebook_extends) > 1")
-}
-
-// TestARulebookExtendsAtMostOneRulebook: the check refuses a second row of
-// rulebook_extends, and a check broken by hand (the bound moved to 0, or the
-// count read from another table) is not taken for it.
-// Risk: the check is loosened and a rulebook with two parents loads clean.
-func TestARulebookExtendsAtMostOneRulebook(t *testing.T) {
-	t.Parallel()
-	q := checkNamed(TableChecks(), "a rulebook extends at most one rulebook")
-	if q == "" {
-		t.Fatal("no check refuses a second row of rulebook_extends")
-	}
-	if !extendsHeld(q) {
-		t.Errorf("the check is %q: it must count rulebook_extends against 1", q)
-	}
-	if extendsHeld(strings.Replace(q, "> 1", "> 0", 1)) {
-		t.Error("a check that refuses the one row too was taken for the one that holds")
-	}
-	if extendsHeld(strings.ReplaceAll(q, "rulebook_extends", "rulebook_imports")) {
-		t.Error("a check that reads another table was taken for the one that holds")
 	}
 }
 

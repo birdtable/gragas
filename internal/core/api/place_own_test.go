@@ -132,8 +132,13 @@ func placersShipping(ships func(*testing.T, map[string]string)) map[string]func(
 	return placersWith("", "", ships, func(*coreapi.Change) {})
 }
 
-func placersWith(names, list string, ships func(*testing.T, map[string]string), keep func(*coreapi.Change)) map[string]func(t *testing.T, files map[string]string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) placed {
-	under := func(a *coreapi.ProjectAsk) { a.NamesFile = names }
+func placersWith(names, list string, ships func(*testing.T, map[string]string), keep func(*coreapi.Change), also ...func(*coreapi.ProjectAsk)) map[string]func(t *testing.T, files map[string]string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) placed {
+	under := func(a *coreapi.ProjectAsk) {
+		a.NamesFile = names
+		for _, ask := range also {
+			ask(a)
+		}
+	}
 	listed := func(w *porttest.World) {
 		if names != "" {
 			w.SeedOutside(names, list)

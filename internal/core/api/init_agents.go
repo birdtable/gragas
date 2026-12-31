@@ -20,7 +20,7 @@ const agentIndexQuery = "agent-index"
 // AgentIndex is the index file of harness for the project rb was loaded with
 // (LoadFacts): the harness says where it goes, and the rows of the shipped
 // query what it holds. It writes nothing.
-func AgentIndex(ctx context.Context, assets port.Assets, rb port.Rulebook, harness plugin.HarnessSpec, changed map[string]string) (model.AgentFile, error) {
+func AgentIndex(ctx context.Context, assets port.Assets, rb port.Rulebook, harness plugin.HarnessSpec, said AgentSaid) (model.AgentFile, error) {
 	got, err := RunSaved(ctx, assets, rb, nil, agentIndexQuery)
 	if err != nil {
 		return model.AgentFile{}, fmt.Errorf("the agent index: %w", err)
@@ -31,8 +31,8 @@ func AgentIndex(ctx context.Context, assets port.Assets, rb port.Rulebook, harne
 			return model.AgentFile{}, fmt.Errorf("the agent index: %w", err)
 		}
 		for j, open := range subjects[i].Open {
-			id, _, _ := strings.Cut(open, ": ")
-			subjects[i].Open[j] = project.WithChange(open, changed[id])
+			id, statement, _ := strings.Cut(open, ": ")
+			subjects[i].Open[j] = id + ": " + said.statement(id, statement)
 		}
 	}
 	budget, err := agentFileBudget(ctx, rb, project.AgentIndexBudget)
@@ -55,7 +55,7 @@ const reviewRulesQuery = "review-rules"
 // check. rb holds the standing facts where its loader handed the proof rows
 // over; without them nothing reads as proven, so a loader with no proof grid
 // says so. It writes nothing.
-func AgentRules(ctx context.Context, assets port.Assets, rb port.Rulebook, harness plugin.HarnessSpec, changed map[string]string) ([]model.AgentFile, error) {
+func AgentRules(ctx context.Context, assets port.Assets, rb port.Rulebook, harness plugin.HarnessSpec, said AgentSaid) ([]model.AgentFile, error) {
 	got, err := RunSaved(ctx, assets, rb, nil, agentRulesQuery)
 	if err != nil {
 		return nil, fmt.Errorf("the agent rule files: %w", err)
@@ -79,7 +79,7 @@ func AgentRules(ctx context.Context, assets port.Assets, rb port.Rulebook, harne
 		}
 		tags, excluded := cellLines(c[2]), cellLines(c[3])
 		of := model.RuleGroup{Rulebook: c[0], Part: c[1], Tags: tags, Excluded: excluded, Patterns: cellLines(c[4])}
-		groups = inGroup(groups, of, model.GroupRule{ID: c[5], Statement: project.WithChange(c[6], changed[c[5]]), Page: model.RulePage(c[7], model.RuleID(c[5]))})
+		groups = inGroup(groups, of, model.GroupRule{ID: c[5], Statement: said.statement(c[5], c[6]), Page: model.RulePage(c[7], model.RuleID(strings.TrimPrefix(c[5], c[0]+":")))})
 	}
 	budget, err := agentFileBudget(ctx, rb, project.AgentRulesBudget)
 	if err != nil {
@@ -114,7 +114,7 @@ func leftOutEverywhere(ctx context.Context, rb port.Rulebook) (map[string]bool, 
 // inGroup is groups with rule in the last of them, which of begins where it has
 // another part or other tags. The rows come ordered by both.
 func inGroup(groups []model.RuleGroup, of model.RuleGroup, rule model.GroupRule) []model.RuleGroup {
-	if n := len(groups); n == 0 || groups[n-1].Part != of.Part || !slices.Equal(groups[n-1].Tags, of.Tags) || !slices.Equal(groups[n-1].Excluded, of.Excluded) {
+	if n := len(groups); n == 0 || groups[n-1].Rulebook != of.Rulebook || groups[n-1].Part != of.Part || !slices.Equal(groups[n-1].Tags, of.Tags) || !slices.Equal(groups[n-1].Excluded, of.Excluded) {
 		groups = append(groups, of)
 	}
 	last := &groups[len(groups)-1]
@@ -165,7 +165,7 @@ func agentFileBudget(ctx context.Context, rb port.Rulebook, own int) (int, error
 // give. A pair it cannot read
 // ends the render, so a passing fault never writes another file. It writes
 // nothing.
-func ReviewFile(ctx context.Context, assets port.Assets, rb port.Rulebook, pair func(model.RuleID, int) (*model.RulePair, error), harness plugin.HarnessSpec, changed map[string]string) (model.AgentFile, error) {
+func ReviewFile(ctx context.Context, assets port.Assets, rb port.Rulebook, pair func(model.RuleID, int) (*model.RulePair, error), harness plugin.HarnessSpec, said AgentSaid) (model.AgentFile, error) {
 	got, err := RunSaved(ctx, assets, rb, nil, reviewRulesQuery)
 	if err != nil {
 		return model.AgentFile{}, fmt.Errorf("the review file: %w", err)
@@ -196,10 +196,10 @@ func ReviewFile(ctx context.Context, assets port.Assets, rb port.Rulebook, pair 
 				// the reader's words may hold a full path, so none are passed on.
 				return model.AgentFile{}, fmt.Errorf("the review file: the example pair %d of %s could not be read", number, id)
 			}
-			rules = append(rules, model.ReviewRule{ID: id, ToolChecked: checked, Pair: got})
+			rules = append(rules, model.ReviewRule{ID: id, ToolChecked: checked, Words: said.Words[id], Pair: got})
 		}
 		last := &rules[len(rules)-1]
-		last.Questions = append(last.Questions, model.ReviewQuestion{Question: project.WithChange(oneLine(question), changed[id]), When: oneLine(entryText(value))})
+		last.Questions = append(last.Questions, model.ReviewQuestion{Question: project.WithChange(oneLine(question), said.Changed[id]), When: oneLine(entryText(value))})
 	}
 	groups, err := fileGroups(ctx, rb)
 	if err != nil {

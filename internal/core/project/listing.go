@@ -33,7 +33,7 @@ func ListRules(rules []model.Rule, ask Listing) []model.ListedRule {
 			continue
 		}
 		row := model.ListedRule{Rule: r.ID, Strength: r.Strength, Status: r.Status, NoTool: NoTool(r), Own: r.Own}
-		part, _, _ := strings.Cut(string(r.ID), ".")
+		part := r.ID.Part()
 		switch {
 		case ask.LeftOut(r.ID):
 			row.State = model.StateLeftOut

@@ -13,6 +13,10 @@ type Take struct {
 	In []string `json:"in,omitzero"`
 	// Line is the line of the pin the element starts on.
 	Line int `json:"-"`
+	// Package is the folder of the package whose pin holds the line, and File
+	// that pin, both "" for a line of the project's pin.
+	Package string `json:"-"`
+	File    string `json:"-"`
 }
 
 // SubjectDimension is the dimension whose tags say what a rule is about.

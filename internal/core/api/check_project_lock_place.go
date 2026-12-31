@@ -26,7 +26,7 @@ func placeLost(list NameList, file, was, now string) []model.NotChecked {
 // release are installed at the paths at. It names no command: only an upgrade
 // to a newer release writes the place into a lock that has none.
 func placeUnnamed(lock *model.LockRecord, at []string) []model.NotChecked {
-	if lock.Package != "" || len(at) == 0 {
+	if lock.First().Package != "" || len(at) == 0 {
 		return nil
 	}
 	return []model.NotChecked{{Msg: noPlace + ", and one is installed at " + copyPath(at[0]) +

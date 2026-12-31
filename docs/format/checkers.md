@@ -8,7 +8,7 @@ as-of: 2026-12-30
 
 Checker code is code a consumer's tools load: a plugin, an analyzer, a pattern rule or a policy that a rule's binding needs beyond a tool's own entries (S23, S3). A rulebook keeps each artifact in a folder of its own, `checkers/<name>/`, with its own tests, and declares it by a row of the table `checkers.jsonl`, which makes it known by name and publisher. The declaration is no trust: gragas reads it and lists it, and never loads or runs the code, and the release digests it. The index of [the format](README.md) says how to read a table.
 
-A check is the rulebook's own, or one taken from a rulebook it extends or imports, by a row with `from`, and the release carries its files as that rulebook released them. Either way an import brings checker code only when the importer declares it by name and publisher (S3). An overlay publishes only its own checker code as its own: its parent's stays the parent's, which the parent's release lists. A name the parent carries is the parent's: the overlay holds it only by a row from the parent itself, by the parent's publisher, never as its own and never from an import, and a name the parent and an import both carry is a finding until the overlay takes it from the parent. A binding names the check its entry comes from in its `checker` key ([rules](rules.md)), so an overlay's rule is checked by its parent's checker code through a row from the parent.
+A check is the rulebook's own, or, in a release made on a base ([on a base](composition.md)), one copied from the base, by a row with `from`. A release runs none of a copied check's code, so its bindings are proven only where the base proved them ([on a base](composition.md)). A binding names the check its entry comes from in its `checker` key ([rules](rules.md)).
 
 ## The table
 
@@ -19,12 +19,12 @@ A rulebook lists its checker code in one table, `checkers.jsonl` in its folder, 
 | `name` | yes | The check's name, in small letters, digits and hyphens, and its folder in the release's `checkers/`. It begins with no hyphen and is no name a system keeps for a device, such as `con`. No two rows have one name |
 | `tool` | yes | The tool the check is for |
 | `publisher` | yes | Who publishes it: small letters, digits, `.`, `_` and `-`, with one `@` at the start or none, at most 64 characters, and neither `-` nor `.` first |
-| `from` | no | The rulebook the check is taken from, one this rulebook extends or imports; absent for its own |
+| `from` | no | The rulebook a release copied the check from; `release` writes it. Absent for the rulebook's own, and a rulebook on a base is refused a row that has it |
 | `tests` | for a release | The check's tests, a path below `checkers/<name>/` at the repository's root. `gragas release` refuses a row that gives none, or whose path holds no committed file with more than white space in it |
 | `licence` | no | The check's licence |
 | `digest` | no | The digest of the check's files. The release works it out and writes it; one written by hand is replaced |
 
-`gragas validate` holds the rows to what a binding names and to what the parent and the imports carry, [as below](#what-validate-finds). `gragas release` holds them to the files, and a project holds the release to the same points before it takes it:
+`gragas validate` holds the rows to what a binding names, [as below](#what-validate-finds). `gragas release` holds them to the files, and a project holds the release to the same points before it takes it:
 
 - each row has its folder with a file in it, one with `from` too, each folder has its row, and no file stands straight in `checkers/`;
 - the digest of a row is the digest of its folder's files;
@@ -65,9 +65,6 @@ The identity's two settings for checker code, an owner's `checker_publishers` an
 
 - a file under `checkers/<name>/` that no row declares, or a file straight in `checkers/`;
 - a `.git` anywhere in `checkers/`, a repository's folder or the file that stands for one, such as a submodule's: no release can hold it, so the code is kept as plain files of the rulebook;
-- an import's checker code the rulebook does not declare by its name and publisher, a row from a rulebook it neither extends nor imports, and one from an import that carries no such artifact;
-- an overlay's row by a name its parent carries, its own or one from an import, unless it is from the parent by the parent's publisher;
-- a name more than one carries, as one finding: the parent and an import, the rulebook's own check and an import's, or two imports. A rulebook holds one artifact by a name, so the fix keeps one: the parent's, taken from the parent; the rulebook's own, renamed, with the import's taken by a row under the name it leaves; or one import's, the others dropped. Where the rulebook's own code sits under the name, the fix never takes anything by a row there, from an import or from the parent: yours is renamed, or theirs dropped;
 - a binding whose `checker` names no row, or one of another tool.
 
 A row of `checkers.jsonl` declares the folder `checkers/<name>/` at the repository's root. So in a rulebook whose folder is below the root, a folder under the rulebook's own `checkers/` is a finding, with a row or without.
@@ -101,7 +98,7 @@ The release lists checker code in two places:
 - **The release's tree**, whose fingerprint the tag states, holds every file of each row's folder, `checkers/<name>/`, one with `from` too, so the fingerprint covers each.
 - **`changelog.json`** lists, under each release's `checker_code`, each artifact, the rulebook's own and those declared by reference, by name and publisher at the artifact's digest above, with its tool, whether it has tests and its licence. An artifact declared by reference is `by_reference`, at the digest its own rulebook's release gives. A reader of a release finds a review, with its reviewer and the digest it is of, in the `checker-review` entries of the release's `history.jsonl`.
 
-When a parent withdraws the release a carried check came from, the overlay's owner has to act: a project reads the withdrawn list of the rulebook it pins and no other, so it isn't told. `gragas fetch --apply` in the overlay warns that the release it extends is withdrawn; the owner releases the overlay over another release of the parent, and withdraws the one that carries the check with `gragas withdraw`.
+When a base withdraws the release a copied check came from, the owner of the rulebook on it has to act: a project reads the withdrawn list of the rulebook it pins and no other, so it isn't told. The owner releases over another release of the base and withdraws their own with `gragas withdraw`.
 
 ## The modules of Go checkers
 
@@ -119,7 +116,7 @@ A release's `rulebook.json` can hold `checker_modules`, a list with one item for
 
 ## Fetched code
 
-A parent's and an import's checker code are read from their releases in the releases cache. A release the cache does not hold is left out with a notice, so on that run neither the import's half nor the overlay's rule against its parent is checked; a declaration by reference, the rulebook's own file, is read and listed now. No fix sends the author back to the finding they came from.
+A base's checker code is read from its release in the releases cache.
 
 ## Who runs the checks
 

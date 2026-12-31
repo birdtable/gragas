@@ -82,7 +82,7 @@ func renderReview(t *testing.T, book []model.StoreFile, pairs func(model.RuleID,
 			t.Error(err)
 		}
 	})
-	return coreapi.ReviewFile(t.Context(), p.Assets, rb, pairs, harness, nil)
+	return coreapi.ReviewFile(t.Context(), p.Assets, rb, pairs, harness, coreapi.AgentSaid{})
 }
 
 // reviewer is a made-up one-file harness.
@@ -250,14 +250,14 @@ func partImplied(t *testing.T, declared string) {
 			t.Error(err)
 		}
 	})
-	got, err := coreapi.ReviewFile(t.Context(), p.Assets, rb, noPairs, reviewer(".reviewer", "REVIEW.md"), nil)
+	got, err := coreapi.ReviewFile(t.Context(), p.Assets, rb, noPairs, reviewer(".reviewer", "REVIEW.md"), coreapi.AgentSaid{})
 	if err != nil {
 		t.Fatalf("ReviewFile: %v", err)
 	}
 	if want := "\n## For files of the base part: \"a/**\", \"b/**\"\n\n### base.errors.1\n"; !strings.Contains(got.Text, want) {
 		t.Errorf("the review file holds no %q:\n%s", want, got.Text)
 	}
-	files, err := coreapi.AgentRules(t.Context(), p.Assets, rb, listHarness(), nil)
+	files, err := coreapi.AgentRules(t.Context(), p.Assets, rb, listHarness(), coreapi.AgentSaid{})
 	if err != nil {
 		t.Fatalf("AgentRules: %v", err)
 	}
@@ -399,7 +399,7 @@ func TestTheReviewQueriesForFilesAndForAllAgree(t *testing.T) {
 			t.Errorf("%s is left out for a file and not one of review-rules: %q", id, all)
 		}
 	}
-	page, err := coreapi.ReviewFile(t.Context(), p.Assets, rb, noPairs, reviewer(".reviewer", "REVIEW.md"), nil)
+	page, err := coreapi.ReviewFile(t.Context(), p.Assets, rb, noPairs, reviewer(".reviewer", "REVIEW.md"), coreapi.AgentSaid{})
 	if err != nil {
 		t.Fatalf("ReviewFile: %v", err)
 	}

@@ -240,28 +240,23 @@
         {
           "id": "chain",
           "says": "The chain",
-          "spec": "rulebooks (chain, imports, rule maps, archived successors)"
-        },
-        {
-          "id": "imports",
-          "says": "The imports",
-          "spec": "rulebooks (chain, imports, rule maps, archived successors)"
+          "spec": "rulebooks (chain of bases, rule maps, archived successors)"
         },
         {
           "id": "rule-maps",
           "says": "The rule maps",
-          "spec": "rulebooks (chain, imports, rule maps, archived successors)"
+          "spec": "rulebooks (chain of bases, rule maps, archived successors)"
         },
         {
           "id": "archived",
           "says": "Archived successors",
-          "spec": "rulebooks (chain, imports, rule maps, archived successors)",
+          "spec": "rulebooks (chain of bases, rule maps, archived successors)",
           "waits": "the successor stands in the withdrawal list, which no page reads"
         }
       ],
       "cannot": [],
       "markdown": {
-        "none": "the docs export writes no page of the chain, the imports or the rule maps"
+        "none": "the docs export writes no page of the chain of bases or the rule maps"
       },
       "data": {
         "identity": [
@@ -276,9 +271,8 @@
           "licence_checker_code",
           "licence_presets"
         ],
-        "extends": ["rulebook", "version"],
-        "imports": ["rulebook", "version", "content_hash"],
-        "import-parts": ["rulebook", "part"]
+        "base": ["rulebook", "version", "fingerprint"],
+        "bases": ["rulebook", "version", "fingerprint"]
       }
     },
     {
@@ -365,7 +359,7 @@
         "rules-held": ["id"],
         "coverage-entries": ["id", "tool", "entry", "traced"],
         "parts": ["slug", "name", "layer"],
-        "extends": ["rulebook", "version"],
+        "base": ["rulebook", "version"],
         "rules-imported": ["id"],
         "identity": ["version"]
       }

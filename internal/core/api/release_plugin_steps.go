@@ -192,7 +192,7 @@ func ruleMapSteps(p port.Ports, ask ReleaseAsk, book model.Book, toward []releas
 
 // shippedSteps is what differs of the plugins, their inputs, the checker code,
 // the guides and the rule maps draft ships from those of the release d is derived
-// from, and of the parent it is released over, none for a first release.
+// from, none for a first release.
 func shippedSteps(ctx context.Context, p port.Ports, ask ReleaseAsk, dir string, draft model.Bundle, d release.Derivation) ([]release.PluginStep, error) {
 	prev := d.Previous
 	if prev == nil {
@@ -210,8 +210,8 @@ func shippedSteps(ctx context.Context, p port.Ports, ask ReleaseAsk, dir string,
 	if err != nil {
 		return nil, err
 	}
-	parent := release.ParentSteps(prev.Book.Identity, draft.Book.Identity)
-	return slices.Concat(parent, plugins, release.CodeSteps(prev.Code, draft.Code), guides, ruleMaps), nil
+	bases := release.BaseSteps(prev.Book.Identity, draft.Book.Identity)
+	return slices.Concat(bases, plugins, release.CodeSteps(prev.Code, draft.Code), guides, ruleMaps), nil
 }
 
 // sameRelease is whether draft, with the steps of what it ships, differs from

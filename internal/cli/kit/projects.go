@@ -69,10 +69,21 @@ type Projects interface {
 	// records, with the tool entries that hold it or none, against the lock's
 	// release, as a rulebook's coverage is listed.
 	CoverageProject(ctx context.Context) (model.Coverage, error)
+	// Verifies are the operations of verify in a project.
+	Verifies
+}
+
+// Verifies are the operations of verify and verify approve, in a project.
+type Verifies interface {
 	// VerifyProject says of each bound rule of the project around the working
 	// folder whether its own config holds it, running its tools only. It
 	// writes nothing below the project.
 	VerifyProject(ctx context.Context) (model.Verify, error)
+	// ShowClaimCommands is each command of the claims of the project around
+	// the working folder, with the digest a yes would record.
+	ShowClaimCommands(ctx context.Context) ([]model.ClaimCommand, error)
+	// ApproveClaimCommand records this machine's yes to the command of digest.
+	ApproveClaimCommand(ctx context.Context, digest model.Digest) (model.ClaimCommand, error)
 }
 
 // Releases are the operations of fetch: the release a project's pin names,

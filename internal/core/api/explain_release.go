@@ -51,10 +51,28 @@ func releaseAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Proj
 	return got, book, bundleReady(book, l)
 }
 
-// heldAtLock is the release l holds, a release pin's, as the releases cache has
+// heldAtLock is the releases l holds, those of each entry of its pin joined, as
+// releaseOfOne reads each.
+func heldAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (pinnedRelease, error) {
+	if len(l.Pin.More) == 0 {
+		return releaseOfOne(ctx, p, l, ask)
+	}
+	var names []string
+	var entries []pinnedRelease
+	for i, e := range l.Pin.Entries() {
+		got, err := releaseOfOne(ctx, p, l.Of(i), ask)
+		if err != nil {
+			return pinnedRelease{}, err
+		}
+		names, entries = append(names, e.Rulebook), append(entries, got)
+	}
+	return joinedRelease(p.Tree, names, entries)
+}
+
+// releaseOfOne is the release l holds, a release pin's of one entry, as the releases cache has
 // it, with its book not read: what a run that places or compares files needs.
 // One that is not there, or is not the one held, is ErrNotReady.
-func heldAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (pinnedRelease, error) {
+func releaseOfOne(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (pinnedRelease, error) {
 	// The copy is read through readPinned, the one path: held to the content
 	// hash of the pin AtLock gave it, and to its digest list. Nothing is
 	// fetched: the cache is read, and the installed package can fill it for a

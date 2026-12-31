@@ -1,0 +1,11 @@
+$ gragas plan --rulebook demo
+--- exit 4
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  not ready  no .gragas/pin.json in the repository's root or a folder above it,
+  up to the repository's root
+  <folder>:
+  run gragas init
+    gragas validate
+--- stderr

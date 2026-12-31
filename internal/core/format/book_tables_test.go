@@ -291,7 +291,7 @@ func TestBadTablesAreRefused(t *testing.T) {
 			push(m, bindingsQuery, cells...)
 		}), "which is not JSON"},
 		{"a rule twice", edit(func(m map[string]model.StoreRows) {
-			push(m, rulesQuery, "a.b.1", "c", "must", "active", "authored", nil, nil, nil)
+			push(m, rulesQuery, "a.b.1", "c", "must", "active", "authored", nil, nil, nil, nil, nil)
 		}), `the rule "a.b.1" twice`},
 		{"reasoning twice", edit(func(m map[string]model.StoreRows) {
 			push(m, reasoningQuery, "a.b.1", nil, nil)
@@ -436,16 +436,16 @@ func TestAFileThatGrewPastItsListingIsRefusedByTheRead(t *testing.T) {
 }
 
 // identityRows is the rows the identity's tables hold for one rulebook that
-// extends one, imports one and was tested.
+// is built on one, which is built on another, and was tested.
 func identityRows() map[string]model.StoreRows {
 	return map[string]model.StoreRows{
 		rulebookQuery: {Columns: slices.Concat(rulebookColumns()), Rows: [][]any{{
 			"base", "base", "1.2.0", "de-CH", "0.9.0", "https://docs.example", nil, "house-style", "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT",
 			int64(40), int64(0), int64(2), int64(180), int64(8192), true, false, nil}}},
 		ownersQuery:         {Columns: []string{"owner_id", "checker_publishers"}, Rows: [][]any{{"ann", true}, {"bo", false}}},
-		extendsQuery:        {Columns: []string{"other_rulebook", "version", "source", "content_hash"}, Rows: [][]any{{"root", "2.0.0", "dir:../root", "sha256:aa"}}},
-		importsQuery:        {Columns: []string{"other_rulebook", "version", "source", "content_hash"}, Rows: [][]any{{"web", "1.0.0", nil, "sha256:bb"}}},
-		takesQuery:          {Columns: []string{"other_rulebook", "n", "take"}, Rows: [][]any{{"web", int64(1), "part:go"}, {"web", int64(2), "part:cli"}, {"web", int64(3), "part:ui"}}},
+		baseQuery:           {Columns: []string{"other_rulebook", "version", "source", "fingerprint"}, Rows: [][]any{{"root", "2.0.0", "dir:../root", "sha256:aa"}}},
+		publishersQuery:     {Columns: []string{"publisher"}, Rows: [][]any{{"@oak"}}},
+		basesQuery:          {Columns: []string{"other_rulebook", "version", "fingerprint"}, Rows: [][]any{{"web", "1.0.0", "sha256:bb"}}},
 		testedToolsQuery:    {Columns: []string{"tool_id", "version"}, Rows: [][]any{{"lint", "1.0.0"}}},
 		testedPluginsQuery:  {Columns: []string{"name", "version"}, Rows: [][]any{{"go", "0.2.0"}}},
 		testedAdaptersQuery: {Columns: []string{"name", "version"}, Rows: [][]any{{"lint-adapter", "2.0.0"}}},
@@ -469,8 +469,8 @@ func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
 		DocsProfile: "house-style",
 		Licences:    model.Licences{Rules: "CC-BY-4.0", CheckerCode: "Apache-2.0", Presets: "MIT"},
 		Owners:      []string{"ann", "bo"},
-		Extends:     &model.Extends{Rulebook: "root", Version: "2.0.0", Source: "dir:../root", ContentHash: "sha256:aa"},
-		Imports:     []model.Import{{Rulebook: "web", Version: "1.0.0", ContentHash: "sha256:bb", Parts: []string{"go", "cli", "ui"}}},
+		Base:        &model.Base{Name: "root", Version: "2.0.0", Source: "dir:../root", Fingerprint: "sha256:aa", Publishers: []string{"@oak"}},
+		Bases:       []model.Base{{Name: "web", Version: "1.0.0", Fingerprint: "sha256:bb"}},
 		Governance: model.Governance{Contribution: "open", CheckerPublishers: []string{"ann"}, CheckerProof: "tested",
 			CheckerSecondReviewer: true, TrialReleases: 2, ReviewDays: 180},
 		Tested: &model.Tested{MinEngine: "0.9.0", Tools: []model.Version{{Name: "lint", Version: "1.0.0"}},
@@ -508,17 +508,17 @@ func TestARulebookTableThatSaysItsPresetsAreNotInTheTreeIsReadSo(t *testing.T) {
 	}
 }
 
-// TestAnAddressWithAPortIsReadFromTheTables: a parent and an import whose address
-// has a port, after a name or an IPv6 address, are read as they are. Risk: a colon
-// alone is read as a login's.
+// TestAnAddressWithAPortIsReadFromTheTables: a base whose address has a port,
+// after a name or an IPv6 address, is read as it is. Risk: a colon alone is read
+// as a login's.
 func TestAnAddressWithAPortIsReadFromTheTables(t *testing.T) {
 	t.Parallel()
 	for _, address := range []string{"https://host.example:443/r", "https://[::1]:8443/r"} {
 		rows := tablesOf(model.Book{}, "", nil)
-		rows[extendsQuery].Rows[0][2], rows[importsQuery].Rows[0][2] = address, address
+		rows[baseQuery].Rows[0][2] = address
 		got, _, err := loadTables(t, map[string]string{"tags.jsonl": "{}\n"}, rows)
-		if err != nil || got.Identity.Extends == nil || got.Identity.Extends.Source != address || len(got.Identity.Imports) != 1 || got.Identity.Imports[0].Source != address {
-			t.Errorf("a parent and an import at %q are read as %+v, %v, want them as they are", address, got.Identity, err)
+		if err != nil || got.Identity.Base == nil || got.Identity.Base.Source != address {
+			t.Errorf("a base at %q is read as %+v, %v, want it as it is", address, got.Identity, err)
 		}
 	}
 }
@@ -537,29 +537,27 @@ func TestAnIdentityThatDoesNotReadIsRefused(t *testing.T) {
 		{"no name", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][1] = nil; return r }, "has <nil> in name"},
 		{"no language", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][3] = ""; return r }, `language ""`},
 		{"a language that is no tag", rulebookQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][3] = "English"; return r }, `language "English"`},
-		{"two parents", extendsQuery, func(r model.StoreRows) model.StoreRows { r.Rows = append(r.Rows, r.Rows[0]); return r }, "rulebook_extends has 2 rows"},
-		{"a parent's address with a password in it", extendsQuery, func(r model.StoreRows) model.StoreRows {
-			r.Rows[0][2] = "https://someone:kumquat/x@host.example/r"
-			return r
-		}, "rulebook_extends row 1: source holds "},
-		{"a parent named by such an address", extendsQuery, func(r model.StoreRows) model.StoreRows {
-			r.Rows[0][0] = "https://someone:kumquat@host.example/r"
-			return r
-		}, "rulebook_extends row 1: other_rulebook holds "},
-		{"an import's address with a password in it", importsQuery, func(r model.StoreRows) model.StoreRows {
+		{"a base's address with a password in it", baseQuery, func(r model.StoreRows) model.StoreRows {
 			r.Rows[0][2] = "https://someone:kumquat@host.example/r"
 			return r
-		}, "rulebook_imports row 1: source holds "},
-		{"an import named by such an address", importsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "kumquat@host.example:org/r"; return r }, "rulebook_imports row 1: other_rulebook holds "},
-		{"a parent's address with two slashes first", extendsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][2] = "//someone:kumquat/r"; return r }, "rulebook_extends row 1: source holds "},
-		{"a parent named by such an address", extendsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "//someone:kumquat/r"; return r }, "rulebook_extends row 1: other_rulebook holds "},
-		{"an import's address with two slashes first", importsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][2] = "//someone:kumquat/r"; return r }, "rulebook_imports row 1: source holds "},
-		{"a parent's address with a colon and no port", extendsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][2] = "https://someone:kumquat/r"; return r }, "rulebook_extends row 1: source holds "},
-		{"a parent named by an address with a colon and no port", extendsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "https://bob:kumquat"; return r }, "rulebook_extends row 1: other_rulebook holds "},
-		{"an import's address with a colon and no port", importsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][2] = "https://someone:kumquat/r"; return r }, "rulebook_imports row 1: source holds "},
-		{"an import named by an address with a colon and no port", importsQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "https://bob:kumquat"; return r }, "rulebook_imports row 1: other_rulebook holds "},
-		{"a take that is no part", takesQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][2] = "layer:x"; return r }, `takes "layer:x" from "web", and only a part is taken`},
-		{"a take of no import", takesQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "other"; return r }, "names no import"},
+		}, "rulebook_base row 1: source holds "},
+		{"a base's address with a password and a slash in it", baseQuery, func(r model.StoreRows) model.StoreRows {
+			r.Rows[0][2] = "https://someone:kumquat/x@host.example/r"
+			return r
+		}, "rulebook_base row 1: source holds "},
+		{"a base named by such an address", baseQuery, func(r model.StoreRows) model.StoreRows {
+			r.Rows[0][0] = "https://someone:kumquat@host.example/r"
+			return r
+		}, "rulebook_base row 1: other_rulebook holds "},
+		{"a base named by an address of a login", baseQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "kumquat@host.example:org/r"; return r }, "rulebook_base row 1: other_rulebook holds "},
+		{"a base's address with two slashes first", baseQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][2] = "//someone:kumquat/r"; return r }, "rulebook_base row 1: source holds "},
+		{"a base named by an address with two slashes first", baseQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "//someone:kumquat/r"; return r }, "rulebook_base row 1: other_rulebook holds "},
+		{"a base's address with a colon and no port", baseQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][2] = "https://someone:kumquat/r"; return r }, "rulebook_base row 1: source holds "},
+		{"a base named by an address with a colon and no port", baseQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = "https://bob:kumquat"; return r }, "rulebook_base row 1: other_rulebook holds "},
+		{"a base beneath named by an address with a password in it", basesQuery, func(r model.StoreRows) model.StoreRows {
+			r.Rows[0][0] = "https://someone:kumquat@host.example/r"
+			return r
+		}, "rulebook_bases row 1: other_rulebook holds "},
 		{"an owner who is no text", ownersQuery, func(r model.StoreRows) model.StoreRows { r.Rows[0][0] = int64(1); return r }, "rulebook_owners row 1"},
 	} {
 		rows := tablesOf(model.Book{}, "", nil)

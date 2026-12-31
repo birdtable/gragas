@@ -178,7 +178,7 @@ func mustRules(b model.Book, parts []string, sets []model.FolderSet, cleared fun
 // followedRule is whether a project that follows parts is held to r: its part
 // is followed, or it is the project's own, as Scope.Applies has it.
 func followedRule(r model.Rule, parts []string) bool {
-	part, _, _ := strings.Cut(string(r.ID), ".")
+	part := r.ID.Part()
 	return r.Own || slices.Contains(parts, part)
 }
 

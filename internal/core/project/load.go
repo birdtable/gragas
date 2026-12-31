@@ -29,6 +29,9 @@ type Loaded struct {
 	// Folder is the folder that holds .gragas/, slash-separated and relative
 	// to Root, "" for the root itself.
 	Folder string
+	// Untagged says that a caller looks for folders before it has the pin's
+	// tags, so a package's tags are held to none. Every other use holds them.
+	Untagged bool
 	// Packages are the pins of the project's packages, in path order.
 	Packages []PackagePin
 	// Records are the files beside the pin, once ReadRecords read them.
@@ -55,6 +58,9 @@ type Loaded struct {
 	// Tried is the rulebook folder read in the pin's place, as a message
 	// names it; "" where Rulebook is the one the pin names.
 	Tried string
+	// Copies are what is held of the pin's entries past the first, in their
+	// order, once AtLock read each through Of; nil for a pin of one.
+	Copies []EntryCopy
 	// read is the reader of the pin, whose file and line AtLock names.
 	read pinReader
 }
@@ -211,7 +217,7 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 		if err != nil {
 			return Loaded{}, fmt.Errorf("%s: open the cached copy of release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, err)
 		}
-		if sum.Fingerprint != lock.Fingerprint {
+		if sum.Fingerprint != lock.First().Fingerprint {
 			if err := hold(root, sum); err != nil {
 				return Loaded{}, notHeld(l, held, err)
 			}
@@ -251,7 +257,7 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 	if sumErr != nil {
 		return Loaded{}, fmt.Errorf("%s: sum the cached release %s of %s: %w", l.PinPath, held, l.Pin.Rulebook, sumErr)
 	}
-	if sum.Fingerprint != lock.Fingerprint {
+	if sum.Fingerprint != lock.First().Fingerprint {
 		return Loaded{}, notLocked(l, held, sum, lock)
 	}
 	l.Bumped, l.Unasked = l.Pin.Version, got.Filled
@@ -266,8 +272,9 @@ func lockOf(pinPath, folder string, pin model.Pin, lock *model.LockRecord) error
 	if lock.ReleaseVersion() == "" {
 		return &NotReady{Why: fmt.Sprintf("%s: release %s of %s is not read: no lock beside the pin holds a release, and none is read without it: put %s back as it was committed, and run %s only for a project that was never locked", pinPath, pin.Version, pin.Rulebook, path.Join(folder, LockPath), InitLine)}
 	}
-	if lock.Release != pin.Rulebook {
-		return &PinError{finding(pinPath, 0, "the pin names the rulebook %s, and the lock holds a release of %s: the lock holds no release of the pin's rulebook, so neither is read: put the pin back to %s", pin.Rulebook, plainWord(lock.Release), plainWord(lock.Release))}
+	held := lock.First()
+	if held.Release != pin.Rulebook {
+		return &PinError{finding(pinPath, 0, "the pin names the rulebook %s, and the lock holds a release of %s: the lock holds no release of the pin's rulebook, so neither is read: put the pin back to %s", pin.Rulebook, plainWord(held.Release), plainWord(held.Release))}
 	}
 	return nil
 }
@@ -280,7 +287,7 @@ func notHeld(l Loaded, held string, err error) error {
 // notLocked refuses a copy of release held whose tree is not the one the
 // lock's fingerprint names.
 func notLocked(l Loaded, held string, sum model.TreeSum, lock *model.LockRecord) error {
-	return &CopyRefused{PinError: PinError{finding(l.PinPath, 0, "the cached release %s of %s has content hash %s, and the lock's fingerprint is %s: the copy is not the tree the lock accepted, and is not read", held, l.Pin.Rulebook, sum.Fingerprint, plainWord(lock.Fingerprint))}}
+	return &CopyRefused{PinError: PinError{finding(l.PinPath, 0, "the cached release %s of %s has content hash %s, and the lock's fingerprint is %s: the copy is not the tree the lock accepted, and is not read", held, l.Pin.Rulebook, sum.Fingerprint, plainWord(lock.First().Fingerprint))}}
 }
 
 // readPin finds the repository around start and the nearest pin in it, as

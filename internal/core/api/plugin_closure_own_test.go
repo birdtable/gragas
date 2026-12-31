@@ -144,9 +144,17 @@ func ownLock(t *testing.T) string {
 	t.Helper()
 	sum := func(s string) string { return digest.Prefixed([]byte(s)) }
 	data, err := project.WriteLockRecord(model.LockRecord{
-		Format: project.LockFormat, Release: "house", Version: "1.4.0", Commit: strings.Repeat("ab", 20), Fingerprint: "SHA256:abc",
-		Files: []model.LockFile{}, Plugins: []model.LockPlugin{}, Written: []model.WrittenFile{},
-		Tools: []model.LockFile{{Path: ".gragas/presets/tsc/other.json", Digest: sum("as built")}, {Path: ownBuilt, Digest: sum("{}")}},
+		Rulebooks: []model.LockRulebook{{
+			Release:     "house",
+			Version:     "1.4.0",
+			Commit:      strings.Repeat("ab", 20),
+			Fingerprint: "SHA256:abc",
+			Files:       []model.LockFile{},
+			Plugins:     []model.LockPlugin{},
+		}},
+		Format:  project.LockFormat,
+		Written: []model.WrittenFile{},
+		Tools:   []model.LockFile{{Path: ".gragas/presets/tsc/other.json", Digest: sum("as built")}, {Path: ownBuilt, Digest: sum("{}")}},
 	})
 	if err != nil {
 		t.Fatal(err)

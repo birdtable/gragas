@@ -86,12 +86,7 @@ const views = [
 /** The parts of the board each view draws under the same name in the code. */
 const matched: Readonly<Record<string, readonly string[]>> = {
   rules: ["rules-count", "rules-filters"],
-  rulebooks: [
-    "rulebooks-chain",
-    "rulebooks-imports",
-    "rulebooks-map",
-    "rulebooks-archived",
-  ],
+  rulebooks: ["rulebooks-chain", "rulebooks-map", "rulebooks-archived"],
   changelog: [
     "changelog-release",
     "changelog-bump",
@@ -252,7 +247,6 @@ const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
       "rulebooks-chain: spans # to #, the gutter is #",
       "rulebooks-chain: width #, the board's #",
       "rulebooks-governance: spans # to #, the gutter is #",
-      "rulebooks-imports: spans # to #, the gutter is #",
       "rulebooks-licences: spans # to #, the gutter is #",
       "rulebooks-map: spans # to #, the gutter is #",
       "rulebooks-map: width #, the board's #",
@@ -372,7 +366,6 @@ const gaps: Readonly<Record<Width, Record<string, readonly string[]>>> = {
       "rulebooks-chain: width #, the board's #",
       "rulebooks-governance: spans # to #, the gutter is #",
       "rulebooks-hash: spans # to #, the gutter is #",
-      "rulebooks-imports: spans # to #, the gutter is #",
       "rulebooks-licences: spans # to #, the gutter is #",
       "rulebooks-map: spans # to #, the gutter is #",
       "rulebooks-map: width #, the board's #",

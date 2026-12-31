@@ -102,6 +102,12 @@
       "why": "an approval is one record of the machine, outside every root and its journal, replaced whole by one rename under a lock of its own: the scripted test kills the process that approves before the rename and after it"
     },
     {
+      "command": "verify",
+      "covers": ["verify approve"],
+      "scripted": "TestACrashOfAnApproveLeavesTheOldRecordOrTheNew",
+      "why": "a command's yes is a record of the machine beside the plugins' approvals, outside every root and its journal, written by the same store code: replaced whole by one rename under its lock, which the scripted test kills before the rename and after it"
+    },
+    {
       "command": "tags",
       "covers": ["tags add", "tags remove"],
       "seed": "project-tags",

@@ -64,11 +64,29 @@ func recordable(rows []model.BaselineRow) error {
 	return err
 }
 
+// entryUnread is atLock's error, and which entry of the pin it is of.
+type entryUnread struct {
+	at int
+	error
+}
+
+func (e *entryUnread) Unwrap() error { return e.error }
+
 // atLock is project.AtLock through rd with the lock's own check, a refusal
-// masked.
+// masked, for each entry of the pin.
 func atLock(ctx context.Context, p port.Ports, rd port.Readers, namesFile string, l project.Loaded, lock *model.LockRecord) (project.Loaded, error) {
-	out, err := project.AtLock(ctx, p.Tree, rd, l, lock, heldToLock(p.Tree, lock))
-	return out, maskedRefusal(p.Owned, namesFile, err)
+	held := l
+	held.Records.Lock = lock
+	for i := range l.Pin.Entries() {
+		view := held.Of(i)
+		at, err := project.AtLock(ctx, p.Tree, rd, view, view.Records.Lock, heldToLock(p.Tree, view.Records.Lock))
+		if err != nil {
+			return project.Loaded{}, &entryUnread{at: i, error: maskedRefusal(p.Owned, namesFile, err)}
+		}
+		held = held.Holding(i, at)
+	}
+	held.Records = l.Records
+	return held, nil
 }
 
 // scopeOf is project.ScopeOf, a refusal masked. A path outside the project is
@@ -97,27 +115,35 @@ func fetchNames(owned port.Owned, namesFile string) error {
 
 // fetchLock is the lock beside the pin around start, nil for a project with none
 // and for a pin of a folder, which has none to read.
-func fetchLock(p port.Ports, namesFile, start, pinFile string) (*model.LockRecord, error) {
+func fetchLock(p port.Ports, namesFile, start, pinFile string) (*model.LockRecord, int, error) {
 	l, err := project.LoadPin(p.Tree, p.FileNames, start, pinFile)
 	if err != nil || l.Pin.Version == "" {
-		return nil, maskedRefusal(p.Owned, namesFile, err)
+		return nil, 1, maskedRefusal(p.Owned, namesFile, err)
 	}
 	rec, err := projectRecords(p, namesFile, l, ProjectNames{Lock: project.LockPath})
-	return rec.Lock, err
+	return rec.Lock, len(l.Pin.Entries()), err
 }
 
 // fetchRun is project.Fetch or project.FetchPlan.
 type fetchRun func(ctx context.Context, tree port.Tree, names port.FileNames, from project.FetchFrom, start, pinFile string) (model.Fetch, error)
 
-// lockedFetch is run held to the project's lock, a refusal masked.
+// lockedFetch is run for each rulebook of the pin, held to the project's lock,
+// a refusal masked: the first rulebook's answer, with the later ones in
+// Further.
 func lockedFetch(ctx context.Context, run fetchRun, p port.Ports, namesFile, start, pinFile string) (model.Fetch, error) {
 	from := fetchFrom(p)
-	lock, err := fetchLock(p, namesFile, start, pinFile)
+	lock, entries, err := fetchLock(p, namesFile, start, pinFile)
 	if err != nil {
 		return model.Fetch{}, err
 	}
 	from.Lock = lock
 	got, err := run(ctx, p.Tree, p.FileNames, from, start, pinFile)
+	for i := 1; i < entries && err == nil; i++ {
+		from.Entry = i
+		var next model.Fetch
+		next, err = run(ctx, p.Tree, p.FileNames, from, start, pinFile)
+		got.Further = append(got.Further, next)
+	}
 	return got, maskedRefusal(p.Owned, namesFile, err)
 }
 

@@ -9,6 +9,9 @@ import (
 // the program's answers the read needs, the clock, and the names list's path.
 // Nothing in it is read from the repository.
 type ProjectAsk struct {
+	// Books are what the command answers for the rulebooks of the pin, nil for
+	// nothing.
+	Books *BookAnswers
 	// Since is the ref the list of rules compares with, "" for none.
 	Since string
 	// Publishers are the publishers PublishersIn gives a yes to.

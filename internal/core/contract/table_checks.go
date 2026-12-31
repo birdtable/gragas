@@ -40,9 +40,19 @@ func TableChecks() []port.TableCheck {
 				`ORDER BY r.rule_id, r.n;`,
 		},
 		{
-			Name:    "a rulebook extends at most one rulebook",
-			Comment: "A rulebook has one parent; a second row would leave two to read the rules from.",
-			Query:   `SELECT other_rulebook FROM rulebook_extends WHERE (SELECT COUNT(*) FROM rulebook_extends) > 1 ORDER BY other_rulebook;`,
+			Name:    "a rulebook that lists the layers below it names a base",
+			Comment: "The layers are those of a base.",
+			Query:   `SELECT other_rulebook FROM rulebook_bases WHERE NOT EXISTS (SELECT 1 FROM rulebook_base) ORDER BY other_rulebook;`,
+		},
+		{
+			Name:    "a rulebook is no layer below itself",
+			Comment: "A chain of bases that comes back to a rulebook has no bottom.",
+			Query:   `SELECT b.other_rulebook FROM rulebook_bases b JOIN rulebook r ON r.name = b.other_rulebook UNION SELECT b.other_rulebook FROM rulebook_base b JOIN rulebook r ON r.name = b.other_rulebook ORDER BY 1;`,
+		},
+		{
+			Name:    "a rulebook stands on at most seven layers",
+			Comment: "Each layer's rules, plugins and owners are read by every one above it.",
+			Query:   `SELECT count(*) AS layers FROM rulebook_bases HAVING count(*) > 7;`,
 		},
 		{
 			Name:    "an exemption cites a source once without a place",

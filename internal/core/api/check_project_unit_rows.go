@@ -112,6 +112,7 @@ func unitName(u unit, pinPath string) string {
 // names in a folder.
 func narrowedRows(pin project.Scope, units []unit, mask func(string) string) []model.NotChecked {
 	var named []string
+	said, of := "manifest", "the pin"
 	for _, u := range units {
 		if u.scope.Manifest == "" {
 			continue
@@ -130,6 +131,9 @@ func narrowedRows(pin project.Scope, units []unit, mask func(string) string) []m
 			}
 		}
 		if len(out) > 0 {
+			if u.scope.Pinned {
+				said, of = "manifest or pin", "the root's pin"
+			}
 			dir := u.dir
 			if dir == "" {
 				dir = "."
@@ -140,5 +144,5 @@ func narrowedRows(pin project.Scope, units []unit, mask func(string) string) []m
 	if len(named) == 0 {
 		return nil
 	}
-	return []model.NotChecked{{Msg: "packages whose manifest names less than the pin, so of the rest only the repository-wide rules are held there: " + strings.Join(named, ", ")}}
+	return []model.NotChecked{{Msg: "packages whose " + said + " names less than " + of + ", so of the rest only the repository-wide rules are held there: " + strings.Join(named, ", ")}}
 }

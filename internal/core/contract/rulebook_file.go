@@ -11,7 +11,7 @@ import (
 
 // rulebookLists are the keys of rulebook.json that hold lists and objects.
 func rulebookLists() []string {
-	return []string{"owners", "extends", "imports", "tested_tools", "tested_plugins", "tested_adapters", "checker_modules", "guides", "layers", "parts", "waivers"}
+	return []string{"owners", "base", "bases", "skip", "level", "change", "tested_tools", "tested_plugins", "tested_adapters", "checker_modules", "guides", "layers", "parts", "waivers"}
 }
 
 // checkerModuleChecks judge the list checker_modules, the module each Go
@@ -114,7 +114,31 @@ func RulebookFileChecks() []port.TableCheck {
 				", '[\"json\"]')) AS v FROM rulebook_file)) WHERE k NOT IN ('" + l.id + "', 'version') ORDER BY k;",
 		})
 	}
-	return append(out, checkerModuleChecks()...)
+	out = append(out, checkerModuleChecks()...)
+	return append(out, requireChecks()...)
+}
+
+// requireChecks judge the list require, the fields the rulebook asks of a
+// project's lines.
+func requireChecks() []port.TableCheck {
+	const items = "(SELECT unnest(require) AS f FROM rulebook_file)"
+	return []port.TableCheck{
+		{
+			Name:    "a row of require is one of reason, owner, approved_by and review_by",
+			Comment: "No line holds another field, so a rulebook that asked for one could never be met.",
+			Query:   "SELECT f FROM " + items + " WHERE f IS NULL OR f NOT IN ('reason', 'owner', 'approved_by', 'review_by') ORDER BY f;",
+		},
+		{
+			Name:    "require names a field once",
+			Comment: "A field named twice is a list nobody read.",
+			Query:   "SELECT f FROM " + items + " GROUP BY f HAVING count(*) > 1 ORDER BY f;",
+		},
+		{
+			Name:    "require names a field where rulebook.json writes it",
+			Comment: "An empty list asks for nothing and reads as if it asked: leave the key out.",
+			Query:   "SELECT name FROM rulebook_file WHERE require IS NOT NULL AND len(require) = 0;",
+		},
+	}
 }
 
 // GuideFiles is the table the guides are read into, one row a part's guide.md,
@@ -148,8 +172,8 @@ func FillRulebookFile() []string {
 	out := []string{
 		"INSERT INTO rulebook (" + columns + ") SELECT " + columns + " FROM rulebook_file",
 		"INSERT INTO rulebook_owners (owner_id, checker_publishers) SELECT v->>'$.owner_id', CAST(v->>'$.checker_publishers' AS BOOLEAN) FROM " + each("owners"),
-		"INSERT INTO rulebook_extends (other_rulebook, version, source, content_hash) SELECT v->>'$.other_rulebook', v->>'$.version', v->>'$.source', v->>'$.content_hash' FROM " + each("extends"),
-		"INSERT INTO rulebook_imports (other_rulebook, version, source, content_hash, takes) SELECT v->>'$.other_rulebook', v->>'$.version', v->>'$.source', v->>'$.content_hash', from_json(v->'$.takes', '[\"VARCHAR\"]') FROM " + each("imports"),
+		"INSERT INTO rulebook_base (other_rulebook, version, source, fingerprint, publishers) SELECT base->>'$.name', base->>'$.version', base->>'$.source', base->>'$.fingerprint', coalesce(from_json(base->'$.publishers', '[\"VARCHAR\"]'), []) FROM rulebook_file WHERE base IS NOT NULL",
+		"INSERT INTO rulebook_bases (other_rulebook, version, fingerprint) SELECT v->>'$.name', v->>'$.version', v->>'$.fingerprint' FROM " + each("bases"),
 		"INSERT INTO tested_tools (tool_id, version) SELECT v->>'$.tool_id', v->>'$.version' FROM " + each("tested_tools"),
 		"INSERT INTO tested_plugins (name, version) SELECT v->>'$.name', v->>'$.version' FROM " + each("tested_plugins"),
 		"INSERT INTO tested_adapters (name, version) SELECT v->>'$.name', v->>'$.version' FROM " + each("tested_adapters"),

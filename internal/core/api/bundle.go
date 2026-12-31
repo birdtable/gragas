@@ -44,27 +44,6 @@ type Releases struct {
 	Say func(word string) string
 }
 
-// parentPin is the pin of the book's parent, false for a book that is no
-// overlay with a parent.
-func parentPin(b model.Book) (pinned, bool) {
-	e := b.Identity.Extends
-	if b.Identity.Kind != model.KindOverlay || e == nil {
-		return pinned{}, false
-	}
-	return pinned{role: "parent", rulebook: e.Rulebook, version: e.Version, source: e.Source, hash: string(e.ContentHash),
-		field: format.RulebookFile + ": extends.content_hash"}, true
-}
-
-// importPins are the pins of the book's imports, in the identity's order.
-func importPins(b model.Book) []pinned {
-	out := make([]pinned, 0, len(b.Identity.Imports))
-	for i, im := range b.Identity.Imports {
-		out = append(out, pinned{role: "import", rulebook: im.Rulebook, version: im.Version, source: im.Source, hash: string(im.ContentHash),
-			field: fmt.Sprintf("%s: imports[%d].content_hash", format.RulebookFile, i)})
-	}
-	return out
-}
-
 // ParentError is a pinned release a command cannot read: one not in the
 // releases cache of a run that fetches nothing, one that could not be
 // fetched or was refused, a pin that is not a version, or a bundle in a
@@ -153,6 +132,12 @@ type pinnedRelease struct {
 	// moved is set when the lock held the tag at another commit than it
 	// names now: a warning, the release is the same one.
 	moved *release.Moved
+	// entries are, in a join of the releases of a pin, each entry's release,
+	// in the pin's order; nil for one.
+	entries []pinnedRelease
+	// ids are, in such a join, what the joined book writes each entry's rule
+	// ids as (link.JoinNamed).
+	ids []map[model.RuleID]model.RuleID
 }
 
 // readPinned is the bundle of the release pin names, held to its content
@@ -228,7 +213,6 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 		}
 		return pinnedRelease{}, pin.unread(err, rs.Again)
 	}
-	releasedParent(content.book.Identity.Extends)
 	return pinnedRelease{releaseContent: content, pin: pin, source: want.Source, fresh: got.Fresh, held: got, moved: got.Moved}, nil
 }
 
@@ -246,36 +230,12 @@ func heldCopy(ctx context.Context, p port.Ports, rs Releases, pin pinned) (relea
 // absent is the error for a release the cache does not hold, on a run that
 // fetches nothing: it says what would fetch it.
 func (pin pinned) absent(err error, again, source string) error {
-	if again == "" && pin.role == "parent" {
-		return &ParentError{Err: err, Next: FetchParentLine,
-			Msg: fmt.Sprintf("the parent %s is not in the releases cache, and this command fetches nothing: release %s of %s from %s, held to %s %s, is fetched by %s",
-				pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash, FetchParentLine) + project.PackageLeft(err)}
-	}
 	if again == "" {
 		return &ParentError{Err: err,
-			Msg: fmt.Sprintf("the %s %s is not in the releases cache, and this command fetches nothing: release %s of %s from %s, held to %s %s, is fetched by a command that reads it run with --apply (rule exclude, rule include, bind, rebind or unbind)",
+			Msg: fmt.Sprintf("the %s %s is not in the releases cache, and this command fetches nothing: release %s of %s from %s, held to %s %s, is fetched by a command that reads it run with --apply",
 				pin.role, pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash) + project.PackageLeft(err)}
 	}
 	return &ParentError{Err: err, Next: again,
 		Msg: fmt.Sprintf("the %s %s is not in the releases cache, and a run without --apply fetches nothing: the first step of the plan is to fetch release %s of %s from %s, held to %s %s",
 			pin.role, pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash) + project.PackageLeft(err)}
-}
-
-// parentBundle is the bundle of the book's parent: nil for a book that is no
-// overlay with a parent, a *ParentError for one that cannot be read.
-func parentBundle(ctx context.Context, p port.Ports, rs Releases, b model.Book) (*pinnedRelease, error) {
-	pin, ok := parentPin(b)
-	if !ok {
-		return nil, nil
-	}
-	if b.Identity.Extends.SourceRefused {
-		// the value is another party's and may hold a secret, so it is not said
-		return nil, &ParentError{Msg: "parent not fetched: identity.extends.source of the release is no https:// or ssh:// address a release carries, so nothing is fetched from it for the parent " +
-			pin.rulebook + " " + pin.version}
-	}
-	r, err := readPinned(ctx, p, rs, pin)
-	if err != nil {
-		return nil, err
-	}
-	return &r, nil
 }

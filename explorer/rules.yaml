@@ -970,7 +970,10 @@ rules:
     status: active
     # `task explorer-edit-lint FILE=<path from explorer/>` is the edit tier: eslint_d
     # with eslint.edit.config.js. The night times it warm, red at two seconds
-    # (gate/ci-edit-lint.sh, long-runs.yml); no night has run it yet. Not held:
+    # (gate/ci-edit-lint.sh, long-runs.yml); the best warm time of its first run on
+    # main was 154 ms:
+    # https://github.com/birdtable/gragas/actions/runs/52905094698/job/163789049836
+    # The server stays warm on Linux and macOS; on Windows it ends with each call. Not held:
     # nothing starts the task by itself.
     check: explorer/test/edit-lint.test.ts
   - id: ts.lint-config.5

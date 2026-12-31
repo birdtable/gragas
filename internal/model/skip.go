@@ -30,6 +30,15 @@ type Skip struct {
 	ReviewBy string `json:"review_by,omitzero"`
 	// Line is the line of the pin the element starts on.
 	Line int `json:"-"`
+	// Lift is a line of a package's pin that lifts a skip of the project's pin
+	// in the package.
+	Lift bool `json:"-"`
+	// Except are the folders in which a package's lift takes this line back.
+	Except []string `json:"-"`
+	// Package is the folder of the package whose pin holds the line, and File
+	// that pin, both "" for a line of the project's pin.
+	Package string `json:"-"`
+	File    string `json:"-"`
 }
 
 // The fields of a skip a person is asked for.

@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
@@ -49,7 +48,7 @@ func TestAProjectOnAReleaseWithNoRulebookIsMovedByTheStepsItIsTold(t *testing.T)
 // will not write over.
 func TestAProjectWithAHarnessIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold(t *testing.T) {
 	t.Parallel()
-	env, source, first, dir := onBuiltRelease(t, takesFromNone, harnessAdded)
+	env, source, first, dir := onBuiltRelease(t, harnessAdded)
 	asPlanned(t, dir, env, "init --agents", "init", "--agents", moveHarness)
 	index := filepath.Join(dir, ".helper", "RULES.md")
 	if _, err := os.Stat(index); err != nil {
@@ -142,25 +141,15 @@ func initOnBuiltRelease(t *testing.T, edits ...func(*testing.T, builtSource)) (m
 	for _, edit := range edits {
 		edit(t, source)
 	}
-	commitAll(t, source.book, env)
+	// an edit may commit what it wrote, and then nothing is left to commit here
+	if gitIn(t, source.book, env, "status", "--porcelain") != "" {
+		commitAll(t, source.book, env)
+	}
 	first := source.release(t, "")
 	dir := newFolder(t)
 	ends(t, "init on the first release", run(t, dir, env, append(source.initArgs(first), "--apply")...), 0, "done")
 	write(t, dir, "Taskfile.yml", gateTaskfile)
 	return env, source, first, dir
-}
-
-// takesFromNone takes the imports out of the source's rulebook, which extends none:
-// gragas writes no files for agents for a rulebook that takes rules from
-// another, whose own tables hold a part of its rules.
-func takesFromNone(t *testing.T, s builtSource) {
-	t.Helper()
-	body := read(t, s.book, "rulebook.json")
-	from, to := strings.Index(body, `  "imports": [`), strings.Index(body, `  "tested_tools": [`)
-	if from < 0 || to < from {
-		t.Fatalf("rulebook.json holds no imports before its tested_tools:\n%s", body)
-	}
-	write(t, s.book, "rulebook.json", body[:from]+body[to:])
 }
 
 // movedRelease releases the source again, after its rules moved on.

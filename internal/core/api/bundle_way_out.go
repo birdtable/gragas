@@ -25,7 +25,7 @@ func wayOut(err error, pin pinned, hint string) string {
 // moves a project is for the release notes to say; a rulebook that pins its
 // parent or an import is no project, and is not told of them.
 func newerRelease(pin pinned) string {
-	if pin.role == "parent" || pin.role == "import" {
+	if pin.role == "parent" || pin.role == "import" || pin.role == "base" {
 		return "pin a newer release of " + pin.rulebook + ", or ask its maintainer for one"
 	}
 	return "take a newer release of " + pin.rulebook + ", or ask its maintainer for one (the release notes of gragas say how a project on an older one is moved)"

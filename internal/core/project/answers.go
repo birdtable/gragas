@@ -51,12 +51,19 @@ type GlobFileRow struct {
 func Answered(rules []model.Rule, folder string, pkgs []Package, scopeOf func(tags []string) Scope, rows Rows, match Glob) Rows {
 	match = InFolder(folder, match)
 	globs := map[string]bool{}
+	held := map[int64][]string{}
+	for _, f := range rows.Files {
+		held[f.Package] = append(held[f.Package], path.Join(folder, f.Path))
+	}
 	for _, p := range pkgs {
 		scope := scopeOf(p.Tags)
 		for _, r := range rules {
 			a := scope.Applies(r)
-			if why, out := a.LeftOutAt(path.Join(folder, p.Path)); out {
+			at := path.Join(folder, p.Path)
+			if why, out := a.LeftOutAt(at); out {
 				a = Applied{Verdict: LeftOut, By: model.Exemption{Reason: why}}
+			} else if !a.TakenAt(at, held[p.ID]) {
+				a = Applied{Verdict: NotTaken}
 			}
 			rows.answer(p.ID, string(r.ID), a, globs)
 		}

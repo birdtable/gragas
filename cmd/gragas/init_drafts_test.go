@@ -44,7 +44,7 @@ func TestADraftedRowIsReadAsAnOwnRule(t *testing.T) {
 			`{"description":"Drafts","dimension_id":"concern","name":"Drafts","position":3,"tag_id":"myproject.drafts"}` + "\n",
 		"tag_relations.jsonl": `{"related_tag_id":"language","relation":"implies","tag_id":"myproject"}` + "\n" +
 			`{"related_tag_id":"myproject","relation":"implies","tag_id":"myproject.drafts"}` + "\n",
-		"rulebook.json": `{"checker_second_reviewer":false,"contract":3,"contribution":"open","decision_required":false,"extends":[],"imports":[],` +
+		"rulebook.json": `{"checker_second_reviewer":false,"contract":3,"contribution":"open","decision_required":false,` +
 			`"kind":"base","language":"en","licence_rules":"proprietary","name":"myproject","owners":[{"checker_publishers":false,"owner_id":"myproject"}],` +
 			`"reasoning_words":0,"review_days":365,"rule_file_dimensions":["layer","part","concern"],"statement_words":0,"trial_releases":1,"version":"0.0.0"}` + "\n",
 		"language/myproject/rules/drafts.jsonl": strings.Join(rows, "\n") + "\n",

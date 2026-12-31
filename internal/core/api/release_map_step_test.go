@@ -2,7 +2,9 @@ package coreapi_test
 
 import (
 	"errors"
+	"github.com/birdtable/gragas/internal/model"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -107,4 +109,14 @@ func TestAShippedRuleMapWhoseSuccessorIsNoLongerPinnedIsRefused(t *testing.T) {
 	if _, refused := errors.AsType[*release.Refusal](err); !refused || !strings.Contains(err.Error(), "the rule map toward other-rules is made toward a rulebook that is not held: rulebook.json pins no parent or import of that name") {
 		t.Errorf("PlanRelease: %v; want a refusal that names the map and says its rulebook is not held", err)
 	}
+}
+
+// plannedFile is the file of plan at the path at.
+func plannedFile(t *testing.T, plan coreapi.ReleasePlan, at string) string {
+	t.Helper()
+	i := slices.IndexFunc(plan.Files, func(f model.File) bool { return f.Path == at })
+	if i < 0 {
+		t.Fatalf("the release holds no %s", at)
+	}
+	return string(plan.Files[i].Data)
 }

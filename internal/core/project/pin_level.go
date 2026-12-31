@@ -48,22 +48,24 @@ func (r pinReader) levels(top *ordered.Map) ([]model.PinLevel, error) {
 // level is one line of level.
 func (r pinReader) level(m *ordered.Map) (model.PinLevel, error) {
 	entry := pinReader{file: r.file, names: r.names, doc: map[string]any{}, lines: map[string]int{}}
-	if err := entry.members(m, "a line of level", []string{"for", "is"}, []string{"in", "reason", "until"}); err != nil {
+	if err := entry.members(m, "a line of level", []string{"for", "is"}, []string{"in", "reason", "until", "owner", "approved_by", "review_by"}); err != nil {
 		return model.PinLevel{}, err
 	}
 	k := model.PinLevel{Line: m.Line}
 	var is string
-	if err := r.lineWords(entry, "level", []lineWord{{"for", &k.For}, {"is", &is}, {"reason", &k.Reason}, {"until", &k.Until}}); err != nil {
+	if err := r.lineWords(entry, "level", []lineWord{{"for", &k.For}, {"is", &is}, {"reason", &k.Reason}, {"until", &k.Until}, {"owner", &k.Owner}, {"approved_by", &k.ApprovedBy}, {"review_by", &k.ReviewBy}}); err != nil {
 		return model.PinLevel{}, err
 	}
 	k.Is = model.Loudness(is)
 	switch {
 	case !levelFor(k.For):
-		return model.PinLevel{}, r.refuse(entry.lines["for"], "a level's for takes all, new, subject:<name> or rule:<id>")
+		return model.PinLevel{}, r.refuse(entry.lines["for"], "a level's for takes all, new, book:<name>, subject:<name> or rule:<id>")
 	case !slices.Contains([]model.Loudness{model.LoudReport, model.LoudWarn, model.LoudError}, k.Is):
 		return model.PinLevel{}, r.refuse(entry.lines["is"], "a level's is takes report, warn or error")
 	case k.Until != "" && !isDate(k.Until):
 		return model.PinLevel{}, r.refuse(entry.lines["until"], "a level's until must be a day, as YYYY-MM-DD")
+	case k.ReviewBy != "" && !isDate(k.ReviewBy):
+		return model.PinLevel{}, r.refuse(entry.lines["review_by"], "a level's review_by must be a day, as YYYY-MM-DD")
 	}
 	if v, has := entry.doc["in"]; has {
 		in, err := entry.on("in").folders("level", v)
@@ -75,12 +77,27 @@ func (r pinReader) level(m *ordered.Map) (model.PinLevel, error) {
 	return k, nil
 }
 
+// levelBooks refuses the first line of levels, the file's, that is for a
+// rulebook pin, the project's, does not follow.
+func (r pinReader) levelBooks(levels []model.PinLevel, pin model.Pin) error {
+	var follows []string
+	for _, e := range pin.Entries() {
+		follows = append(follows, e.Rulebook)
+	}
+	for _, k := range levels {
+		if name, ok := strings.CutPrefix(k.For, model.LevelForBook); ok && !slices.Contains(follows, name) {
+			return r.refuse(k.Line, "a level's for names the rulebook %s, which the project does not follow: it follows %s", model.Shown(name), strings.Join(follows, ", "))
+		}
+	}
+	return nil
+}
+
 // levelFor says whether text is what a line of level may be for.
 func levelFor(text string) bool {
 	if text == model.LevelForAll || text == model.LevelForNew {
 		return true
 	}
-	for _, p := range []string{model.LevelForSubject, model.LevelForRule} {
+	for _, p := range []string{model.LevelForBook, model.LevelForSubject, model.LevelForRule} {
 		if name, ok := strings.CutPrefix(text, p); ok {
 			return strings.TrimSpace(name) != ""
 		}
@@ -104,6 +121,11 @@ func levelTree(levels []model.PinLevel) []any {
 		}
 		if k.Reason != "" {
 			m.Set("reason", k.Reason, 0)
+		}
+		for _, f := range []lineWord{{"owner", &k.Owner}, {"approved_by", &k.ApprovedBy}, {"review_by", &k.ReviewBy}} {
+			if *f.into != "" {
+				m.Set(f.key, *f.into, 0)
+			}
 		}
 		out[i] = m
 	}

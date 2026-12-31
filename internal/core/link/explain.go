@@ -17,7 +17,7 @@ func ExplainRule(book model.Book, grid model.Grid, held []model.Held, shipped []
 		if string(r.ID) != asked && !slices.Contains(r.Aliases, model.RuleID(asked)) {
 			continue
 		}
-		out := model.Explained{Asked: asked, Rules: []model.ExplainedRule{explained(book.Identity, r, grid, held, shipped)}}
+		out := model.Explained{Asked: asked, Rules: []model.ExplainedRule{explained(book, r, grid, held, shipped)}}
 		if string(r.ID) != asked {
 			out.Alias = r.ID
 		}
@@ -33,16 +33,17 @@ func ExplainEntry(book model.Book, grid model.Grid, held []model.Held, shipped [
 	out := model.Explained{Asked: tool + " " + key, Tool: tool, Entry: key, Rules: []model.ExplainedRule{}}
 	for _, r := range book.Rules {
 		if slices.ContainsFunc(r.Bindings, func(b model.Binding) bool { return b.Tool == tool && b.Key == key }) {
-			out.Rules = append(out.Rules, explained(book.Identity, r, grid, held, shipped))
+			out.Rules = append(out.Rules, explained(book, r, grid, held, shipped))
 		}
 	}
 	out.Unmapped = len(out.Rules) == 0
 	return out
 }
 
-func explained(id model.RulebookIdentity, r model.Rule, grid model.Grid, held []model.Held, shipped []Shipped) model.ExplainedRule {
-	out := model.ExplainedRule{Rule: r.ID, Status: r.Status, Standing: model.Standing(r.Status), Marks: []model.Mark{}, Bindings: []model.ExplainedBinding{},
-		Page: model.RulePage(id.DocsURL, r.ID), Explorer: model.ExplorerLink(id.ExplorerURL, r.ID)}
+func explained(book model.Book, r model.Rule, grid model.Grid, held []model.Held, shipped []Shipped) model.ExplainedRule {
+	id, own := book.Own(r.ID)
+	out := model.ExplainedRule{Rulebooks: r.Books, Rule: r.ID, Status: r.Status, Standing: model.Standing(r.Status), Marks: []model.Mark{}, Bindings: []model.ExplainedBinding{},
+		Page: model.RulePage(id.DocsURL, own), Explorer: model.ExplorerLink(id.ExplorerURL, own)}
 	if i := slices.IndexFunc(held, func(h model.Held) bool { return h.Rule == r.ID }); i >= 0 {
 		out.Standing, out.Marks = held[i].Standing, append(out.Marks, held[i].Marks...)
 	}

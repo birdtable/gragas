@@ -74,36 +74,68 @@ func standingsAt(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 		return nil, "", fmt.Errorf("%w: the pin at %s names a folder, whose rules of then are not held", ErrNotReady, from.mask(ref))
 	}
 	// the release is loaded as the run loads its own, bundle or source files
-	then, err = atLock(ctx, p, ask.readers(p), ask.NamesFile, then, &lock)
+	read, err := atLock(ctx, p, ask.readers(p), ask.NamesFile, then, &lock)
 	if err != nil {
-		if errors.Is(err, port.ErrNotFetched) {
-			return nil, "", &refReleaseNotHeld{Ref: from.mask(ref), Version: lock.ReleaseVersion(), Rulebook: lock.Release}
+		if unread := (*entryUnread)(nil); errors.As(err, &unread) && errors.Is(err, port.ErrNotFetched) {
+			missing := then.Of(unread.at)
+			return nil, "", &refReleaseNotHeld{Ref: from.mask(ref), Version: missing.Records.Lock.ReleaseVersion(), Rulebook: missing.Records.Lock.First().Release}
 		}
 		return fail("the release is not read", err)
 	}
+	then = read
 	rep, _, err := projectBook(ctx, p, then, ask)
 	if err != nil {
 		return fail("the release is not read", err)
 	}
 	book := rep.Book
-	skips := project.LineSkips(then.Pin.Take, then.Pin.Skips, book.Rules)
+	packages, err := packagePinsAt(ctx, p, h, l, commit)
+	if err != nil {
+		return fail("a package's pin is not read", err)
+	}
+	then = then.WithPackages(packages)
+	skips := project.LineSkips(project.TakeOf(then.Pin, book.Rules), then.Pin.Skips, book.Rules)
+	from.claimProofs = nil
 	differences, err := pinDifferences(then, book, from)
 	if err != nil {
 		return fail("the pin is refused", err)
 	}
-	return fromOf(book, project.Standings(book.Rules, then.Pin.Parts(), then.Pin.Take,
+	return fromOf(book, project.Standings(book.Rules, then.Pin.Parts(), project.TakeOf(then.Pin, book.Rules),
 		func(id model.RuleID) bool { return leftOutForGood(skips, id) },
 		differences)), commit, nil
 }
 
+// packagePinsAt are the pins of l's packages at commit.
+func packagePinsAt(ctx context.Context, p port.Ports, h port.History, l project.Loaded, commit string) ([]project.PackagePin, error) {
+	entries, err := h.Files(ctx, l.Root, commit)
+	if err != nil {
+		return nil, fmt.Errorf("list the files: %w", err)
+	}
+	paths := make([]string, len(entries))
+	for i, e := range entries {
+		paths[i] = e.Path
+	}
+	at := func(file string) ([]byte, error) { return h.Blob(ctx, l.Root, commit, file) }
+	nested, err := project.NestedAt(p.FileNames, l, paths, at)
+	if err != nil {
+		return nil, fmt.Errorf("find the nested projects: %w", err)
+	}
+	pins, err := project.PackagePinsAt(p.FileNames, l, nested, paths, at)
+	if err != nil {
+		return nil, fmt.Errorf("read them: %w", err)
+	}
+	return pins, nil
+}
+
 // standingsNow is how each rule stands in the run's own release and pin.
 func standingsNow(l project.Loaded, from holdsFrom) (map[model.RuleID]model.RuleStanding, error) {
-	skips := project.LineSkips(l.Pin.Take, l.Pin.Skips, from.book.Rules)
+	// a proof is of this tree, so it is no difference from another one
+	from.claimProofs = nil
+	skips := project.LineSkips(project.TakeOf(l.Pin, from.book.Rules), l.Pin.Skips, from.book.Rules)
 	differences, err := pinDifferences(l, from.book, from)
 	if err != nil {
 		return nil, err
 	}
-	return fromOf(from.book, project.Standings(releasedRules(from), l.Pin.Parts(), l.Pin.Take,
+	return fromOf(from.book, project.Standings(releasedRules(from), l.Pin.Parts(), project.TakeOf(l.Pin, from.book.Rules),
 		func(id model.RuleID) bool { return leftOutForGood(skips, id) },
 		differences)), nil
 }

@@ -43,6 +43,8 @@ upgrade plans it. Without either, the change is the edit of the pin:
 the pin as it is, held against the pin committed at HEAD, on the
 release the lock names, and planned as preset plans it. Without a
 committed pin it is not ready. It does not look for a newer release.
+Where the pin lists several rulebooks, --rulebook names the one that
+moves, as for upgrade.
 
 Each rule that differs stands under one heading:
   Add      taken after the change and not before
@@ -63,6 +65,7 @@ change moves, and counts the new rules of subjects the pin does not take.
 			return s.Exit(s.WouldChange(cmd.Context(), cmd))
 		},
 	}
+	c.Flags().String("rulebook", "", "The rulebook of the pin that moves, where the pin lists several")
 	c.Flags().String("to", "", "The release to move to")
 	return c
 }

@@ -47,13 +47,13 @@ func TestEveryFileForAgentsStaysWithinItsBudgetAtScale(t *testing.T) {
 		}
 	}
 
-	index, err := coreapi.AgentIndex(t.Context(), assets.New(), rb, listHarness(), nil)
+	index, err := coreapi.AgentIndex(t.Context(), assets.New(), rb, listHarness(), coreapi.AgentSaid{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	held(index, project.AgentIndexBudget)
 
-	files, err := coreapi.AgentRules(t.Context(), assets.New(), rb, listHarness(), nil)
+	files, err := coreapi.AgentRules(t.Context(), assets.New(), rb, listHarness(), coreapi.AgentSaid{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestEveryFileForAgentsStaysWithinItsBudgetAtScale(t *testing.T) {
 	pair := func(_ model.RuleID, number int) (*model.RulePair, error) {
 		return &model.RulePair{Number: number, Good: code, Bad: code}, nil
 	}
-	review, err := coreapi.ReviewFile(t.Context(), assets.New(), rb, pair, plugin.HarnessSpec{Folder: ".harness", Index: "review.md"}, nil)
+	review, err := coreapi.ReviewFile(t.Context(), assets.New(), rb, pair, plugin.HarnessSpec{Folder: ".harness", Index: "review.md"}, coreapi.AgentSaid{})
 	if err != nil {
 		t.Fatal(err)
 	}

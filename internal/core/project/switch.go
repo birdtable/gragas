@@ -58,6 +58,8 @@ type SwitchInput struct {
 	// gives another value: nobody is asked at a switch, so each is left open.
 	Changes []model.PinChange
 	Values  []ChangeValue
+	// Words are the questions about the lines that word a rule, all left open.
+	Words []WordsQuestion
 	// Fingerprint is the one the lock takes for To, and Behind what stands
 	// behind it, in the words init's plan uses.
 	Fingerprint, Behind string
@@ -81,6 +83,41 @@ type SwitchInput struct {
 	// that holds Baselines.
 	Files         UpgradeFiles
 	BaselinesFile string
+	// Left, where the pin lists several rulebooks, is the id a record of the
+	// project's names as the rulebook left writes it, and false for a record the
+	// switch leaves as it is. As is the id a rule of To is written by. Both are
+	// nil for a pin of one (SwitchOfSeveral).
+	Left func(name string) (string, bool)
+	As   func(model.RuleID) model.RuleID
+	// Stays is, for a pin of several, the id after the switch of the rule that
+	// name names, where a rulebook that stays has it, and false for any other.
+	Stays func(name string) (model.RuleID, bool)
+	// Several is what the plan of a pin of several rulebooks adds.
+	Several []string
+}
+
+// left is the name the rulebook left has for the record that names name.
+func (in SwitchInput) left(name string) (string, bool) {
+	if in.Left == nil {
+		return name, true
+	}
+	return in.Left(name)
+}
+
+// stays is where the record that names name goes with a rulebook that stays.
+func (in SwitchInput) stays(name string) (model.RuleID, bool) {
+	if in.Stays == nil {
+		return "", false
+	}
+	return in.Stays(name)
+}
+
+// as is the id the project writes the rule id of To by.
+func (in SwitchInput) as(id model.RuleID) model.RuleID {
+	if in.As == nil {
+		return id
+	}
+	return in.As(id)
 }
 
 // SwitchMoves is what a switch does to the project's records.
@@ -135,14 +172,14 @@ func PlanSwitch(in SwitchInput) (model.Delta, []model.Section) {
 	for _, m := range moves.Skips {
 		delta.Changes = append(delta.Changes, m.change())
 	}
-	delta.Changes = append(delta.Changes, changeLines(moves.Changes, in.Values)...)
+	delta.Changes = append(delta.Changes, changeLines(moves.Changes, in.Values, in.Words)...)
 	delta.Changes = append(append(append(delta.Changes, moves.changes...), in.Placed.Changes...), in.Own...)
 	out := []model.Section{
-		{Title: SwitchMap, Lines: slices.Concat([]string{source}, in.heldLine(), in.sourceLine(), in.Engine)},
+		{Title: SwitchMap, Lines: slices.Concat([]string{source}, in.heldLine(), in.sourceLine(), in.Several, in.Engine)},
 		{Title: SwitchRules, Lines: switchRuleLines(in, rows)},
 		{Title: SwitchWritten, Lines: switchWritten(in, moves)},
 	}
-	if len(in.Values) > 0 {
+	if len(in.Values)+len(in.Words) > 0 {
 		out = append(out, model.Section{Title: UpgradeValues, Lines: in.ValueLines(asHeld)})
 	}
 	if lines := switchRekeyed(in, rows); len(lines) > 0 {
@@ -156,7 +193,11 @@ func PlanSwitch(in SwitchInput) (model.Delta, []model.Section) {
 
 // ValueLines says each open question of the switch, its words as say has them.
 func (in SwitchInput) ValueLines(say func(string) string) []string {
-	return valueLines(in.Values, say)
+	out := valueLines(in.Values, say)
+	for _, q := range in.Words {
+		out = append(out, q.said(say))
+	}
+	return out
 }
 
 // pinned is the version the pin's file names before the switch.
@@ -192,7 +233,7 @@ func switchWritten(in SwitchInput, moves SwitchMoves) []string {
 		own = append([]model.Change{{Entity: "file:" + in.BaselinesFile, After: baselinesMoved(moves)}}, own...)
 	}
 	return writtenLines(UpgradeInput{To: in.To.Version + " of " + in.To.Rulebook, Own: own, Files: in.Files, Placed: in.Placed,
-		Moved: moves.Changes, Values: in.Values,
+		Moved: moves.Changes, Values: in.Values, Words: in.Words,
 		Pin: &PinMove{File: in.Files.Pin, From: in.pinned()}, Publishers: in.Publishers, Taken: in.Taken}, moves.Skips, asHeld)
 }
 
@@ -220,15 +261,38 @@ func SwitchRecords(in SwitchInput) SwitchMoves {
 		if s.Rule == "" {
 			continue // a line of a tag, which names no rule to move
 		}
-		if to, _ := switchSkip(in, rows, s.Rule, ""); to != "" {
+		name, ok := in.left(s.Rule)
+		if !ok {
+			continue
+		}
+		// the written id is compared: in a pin of several the rulebook's name
+		// is part of it, and changes where the rule's own id does not
+		if to, _ := switchTo(in, rows, name); to != "" && string(in.as(to)) != s.Rule {
+			to = in.as(to)
 			out.Skips = append(out.Skips, SkipMove{At: i, Skip: s, To: to, Why: whyMoved(model.RuleID(s.Rule), " is ", to, in.To.name())})
 		}
 	}
+	switchBaselines(in, rows, &out)
+	return out
+}
+
+// switchBaselines puts into out the old findings of the record after the switch
+// in, and what re-keys or drops one.
+func switchBaselines(in SwitchInput, rows map[model.RuleID]switchRow, out *SwitchMoves) {
 	// the record counts by tool, rule and file: a move is said once for a tool
 	// and a rule, and rows that meet under one rule and file are added up
 	said, at := map[[2]string]bool{}, map[baselineKey]int{}
 	for _, b := range in.Baselines {
-		to, _ := switchBaseline(in, rows, b.Rule)
+		to := model.RuleID(b.Rule)
+		if id, ok := in.stays(b.Rule); ok {
+			to = id
+		} else if name, ok := in.left(b.Rule); ok {
+			if mapped, _ := switchTo(in, rows, name); mapped != "" {
+				to = in.as(mapped)
+			} else if moved, _ := switchBaseline(in, rows, name); moved == "" {
+				to = ""
+			}
+		}
 		if to != model.RuleID(b.Rule) && !said[[2]string{b.Tool, b.Rule}] {
 			said[[2]string{b.Tool, b.Rule}] = true
 			change := model.Change{Entity: "baseline:" + b.Tool + ":" + b.Rule, Before: b.Rule}
@@ -251,14 +315,18 @@ func SwitchRecords(in SwitchInput) SwitchMoves {
 		at[keyOf(b)] = len(out.Baselines)
 		out.Baselines = append(out.Baselines, b)
 	}
-	return out
 }
 
 // switchChanges are the lines of change the switch re-keys.
 func switchChanges(in SwitchInput, rows map[model.RuleID]switchRow) []ChangeMove {
 	var out []ChangeMove
 	for i, k := range in.Changes {
-		if to, _ := switchTo(in, rows, k.Rule); to != "" && string(to) != k.Rule {
+		name, ok := in.left(k.Rule)
+		if !ok {
+			continue
+		}
+		if to, _ := switchTo(in, rows, name); to != "" && string(in.as(to)) != k.Rule {
+			to = in.as(to)
 			out = append(out, ChangeMove{At: i, Line: k, To: to})
 		}
 	}
@@ -414,13 +482,23 @@ func switchRuleOf(rules []model.Rule, name string) model.RuleID {
 // the same id in To is not listed.
 func switchRekeyed(in SwitchInput, rows map[model.RuleID]switchRow) []string {
 	var out []string
-	say := func(of, name string, folders []string, does string) {
-		if _, line := switchSkip(in, rows, name, does); line != "" {
+	say := func(of, written string, folders []string, does string) {
+		name, ok := in.left(written)
+		if !ok {
+			return
+		}
+		_, line := switchSkip(in, rows, name, does)
+		if to, _ := switchTo(in, rows, name); to != "" {
+			if line = ""; string(in.as(to)) != written {
+				line = "re-keyed to " + string(in.as(to))
+			}
+		}
+		if line != "" {
 			where := "the whole project"
 			if len(folders) > 0 {
 				where = strings.Join(folders, ", ")
 			}
-			out = append(out, of+" of "+name+" for "+where+": "+line)
+			out = append(out, of+" of "+written+" for "+where+": "+line)
 		}
 	}
 	for _, s := range in.Skips {
@@ -435,11 +513,34 @@ func switchRekeyed(in SwitchInput, rows map[model.RuleID]switchRow) []string {
 	said := map[string]bool{}
 	for _, b := range in.Baselines {
 		of := "baseline of " + b.Rule + " (" + b.Tool + ")"
-		if _, line := switchBaseline(in, rows, b.Rule); line != "" && !said[of] {
+		line := switchRecordSaid(in, rows, b.Rule)
+		if line != "" && !said[of] {
 			out, said[of] = append(out, of+": "+line), true
 		}
 	}
 	return out
+}
+
+// switchRecordSaid is what the plan says of the old findings recorded under
+// rule, "" for nothing.
+func switchRecordSaid(in SwitchInput, rows map[model.RuleID]switchRow, rule string) string {
+	if id, ok := in.stays(rule); ok {
+		if string(id) == rule {
+			return ""
+		}
+		return "re-keyed to " + string(id) + ", the rule of a rulebook that stays"
+	}
+	name, ok := in.left(rule)
+	if !ok {
+		return ""
+	}
+	_, line := switchBaseline(in, rows, name)
+	if to, _ := switchTo(in, rows, name); to != "" {
+		if line = ""; string(in.as(to)) != rule {
+			line = "re-keyed to " + string(in.as(to))
+		}
+	}
+	return line
 }
 
 // switchBaseline is what the switch makes of a baseline of the rule name: the

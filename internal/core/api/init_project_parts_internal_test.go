@@ -41,7 +41,7 @@ func TestAMoveOfThePartsChangesThePartsOfThePinAlone(t *testing.T) {
 	want := was
 	want.Tags = []string{"part:base", "kind:cli"}
 	yes := codeYes{answer: project.CodeAnswer{Publishers: []string{"birch"}}}
-	got := ProjectInit{Parts: []string{"base"}, moved: &was, code: yes}.pin()
+	got := ProjectInit{Parts: []string{"base"}, moved: &was, code: codeYeses{yes}}.pin()
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the pin is %+v, want %+v", got, want)
 	}

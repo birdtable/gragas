@@ -116,7 +116,7 @@ func (r *projectRead) pairPlace(ctx context.Context, tested *model.Tested) pairP
 		if err != nil {
 			continue
 		}
-		if len(heldInstalled(r.p.Tree, r.l.Root, c.at, r.l.Records.Lock.Files, theLock)) > 0 {
+		if len(heldInstalled(r.p.Tree, r.l.Root, c.at, r.l.Records.Lock.First().Files, theLock)) > 0 {
 			continue
 		}
 		return pairPlace{root: r.l.Root, dir: c.at, names: port.LinkedName, installed: c.at}
@@ -128,7 +128,8 @@ func (r *projectRead) pairPlace(ctx context.Context, tested *model.Tested) pairP
 // is none, in the words of the first that is not whole. The pair files say which
 // pairs there are: the bundle's own list of them is for display alone.
 func (r *projectRead) pairOf(ctx context.Context, id model.RuleID, tested *model.Tested) (pair *model.RulePair, why string) {
-	files, err := r.pairFiles(id)
+	r, local := r.releaseWriting(id)
+	files, err := r.pairFiles(local)
 	if err != nil {
 		return nil, "the release's example pairs could not be listed: " + err.Error()
 	}
@@ -158,6 +159,23 @@ func (r *projectRead) pairOf(ctx context.Context, id model.RuleID, tested *model
 	return nil, why
 }
 
+// releaseWriting is r over the release that the rule id is written for, and id
+// as that release writes it: a later rulebook's rule is <book>:<id>, and its
+// release names it id.
+func (r *projectRead) releaseWriting(id model.RuleID) (*projectRead, model.RuleID) {
+	book, local, later := id.Booked()
+	if !later {
+		return r, id
+	}
+	i := slices.IndexFunc(r.l.Pin.Entries(), func(e model.PinEntry) bool { return e.Rulebook == book })
+	if i < 0 {
+		return r, id
+	}
+	of := *r
+	of.l = r.l.Of(i)
+	return &of, local
+}
+
 // pairFiles are the pair files of the rule id by their paths in the release:
 // the ones the lock names, each with its digest, so a file added to a build is
 // never read as the release's; with no lock, and for a folder's pin, the ones
@@ -165,7 +183,7 @@ func (r *projectRead) pairOf(ctx context.Context, id model.RuleID, tested *model
 func (r *projectRead) pairFiles(id model.RuleID) ([]model.LockFile, error) {
 	var all []model.LockFile
 	if r.l.Pin.Version != "" && r.l.Records.Lock.ReleaseVersion() != "" {
-		all = r.l.Records.Lock.Files
+		all = r.l.Records.Lock.First().Files
 	} else {
 		entries, err := proof.PairEntries(r.p.Tree, r.l.Rulebook, id)
 		if err != nil {

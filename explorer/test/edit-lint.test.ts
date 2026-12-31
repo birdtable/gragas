@@ -20,7 +20,10 @@ const TaskfileSchema = z.object({
   tasks: z.object({
     "explorer-edit-lint": z.object({
       desc: z.string(),
-      cmds: z.tuple([z.object({ cmd: z.string() })]),
+      cmds: z.tuple([
+        z.object({ cmd: z.string() }),
+        z.object({ cmd: z.string() }),
+      ]),
     }),
   }),
 });
@@ -56,7 +59,9 @@ describe("edit tier lint", () => {
       ),
     );
     const task = taskfile.tasks["explorer-edit-lint"];
-    const [{ cmd }] = task.cmds;
+    // the first command refuses a FILE that reads as an option
+    // (internal/edit_lint_night_test.go)
+    const [, { cmd }] = task.cmds;
     expect(cmd).toContain(
       "-- node_modules/eslint_d/bin/eslint_d.js --config eslint.edit.config.js ",
     );

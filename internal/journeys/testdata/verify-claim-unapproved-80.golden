@@ -1,0 +1,13 @@
+$ gragas verify
+--- exit 4
+--- stdout
+Claims
+rule           claimed by   answer       why
+acme.errors.5  ktlint no-x  not checked  this machine holds no yes to its
+                                         command: read it with `gragas verify
+                                         approve`
+
+  not ready  of 9 rules: 0 hold, 0 do not, 9 not checked; of 1 claim: 0 proven,
+  0 claimed alone, 1 not checked
+    gragas verify approve
+--- stderr

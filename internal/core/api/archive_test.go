@@ -116,22 +116,6 @@ func TestAnArchiveWritesTheListAndOneHistoryLine(t *testing.T) {
 	}
 }
 
-// TestAnArchivedOverlayKeepsItsKindAndItsParentsRules: an archive leaves
-// rulebook.json as it was, since its kind also says whether a parent is read.
-// Planted failure: a kind of archived written into it.
-func TestAnArchivedOverlayKeepsItsKindAndItsParentsRules(t *testing.T) {
-	t.Parallel()
-	before, broot := archiveWorld(t, map[string]string{archiveMap: mapOf(mapOne, mapTwo)})
-	w, root := archived(t)
-	if got, want := read(t, w, root, "rulebook.json"), read(t, before, broot, "rulebook.json"); got != want {
-		t.Errorf("the archive changed rulebook.json:\n%s\nwant\n%s", got, want)
-	}
-	r, err := coreapi.ResolveChain(t.Context(), w.Ports(), root, coreapi.ChainAsk{Cache: releasesCache, Contracts: w.Ports().Schema})
-	if err != nil || strings.Join(r.Resolved.Layers, ",") != "fixture-parent,house" {
-		t.Errorf("an archived overlay resolves to %v, %v; want its parent's rules and its own", r.Resolved.Layers, err)
-	}
-}
-
 // TestTheSameArchiveAgainHasNothingToDoAndAnotherSuccessorIsRefused: planted
 // failure: the archived list planned again, or the recorded successor not
 // compared.

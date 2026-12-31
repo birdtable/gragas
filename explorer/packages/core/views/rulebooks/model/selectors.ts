@@ -1,34 +1,27 @@
 // The rulebooks view's selectors: the chain this rulebook belongs to, as boxes
-// with pins; its imports by part; governance and licences per kind, all from the
+// with pins and fingerprints; governance and licences per kind, all from the
 // page's rows; the rule maps from the release's documents on the page. Nothing
 // names a project that pins the chain, and the withdrawn list is a separate
 // signed file, so neither is here.
 import type { RowsDocumentValue } from "../../../data/rows.gen.ts";
 import { dashable, type Dashable } from "../../../messages/index.ts";
-import { groupById } from "../../../selectors/by-id.ts";
 
 type RuleMaps = RowsDocumentValue["documents"]["rule_maps"];
 type Rows = RowsDocumentValue["rows"];
 
 export interface ChainBox {
-  readonly role: "parent" | "this" | "import";
+  readonly role: "layer" | "base" | "this";
   readonly name: string;
   /** The pin: the version this release was built against. */
   readonly version: string;
-  /** For an import, the parts taken, none written meaning every part; null for the others. */
-  readonly parts: readonly string[] | null;
-}
-
-export interface ImportRow {
-  readonly rulebook: string;
-  readonly version: string;
-  /** The parts taken; none written means every part. */
-  readonly parts: readonly string[];
-  readonly contentHash: string;
+  /** The content hash of that release; null for this rulebook and where none is written. */
+  readonly fingerprint: string | null;
 }
 
 /** The counts of one rule map: rows kept, tighter, weaker, gone and new. */
 export interface RuleMapRow {
+  /** Whose map it is, on a project of several rulebooks alone. */
+  readonly book: string | undefined;
   readonly rulebook: string;
   readonly kept: number;
   readonly tighter: number;
@@ -50,7 +43,6 @@ export interface RulebooksView {
   readonly version: string;
   readonly kind: string;
   readonly chain: readonly ChainBox[];
-  readonly imports: readonly ImportRow[];
   readonly governance: {
     readonly contribution: string;
     readonly decisionRequired: boolean;
@@ -64,6 +56,7 @@ function ruleMapRow(map: RuleMaps[number]): RuleMapRow {
   const count = (test: (row: (typeof map.rows)[number]) => boolean): number =>
     map.rows.filter(test).length;
   return {
+    book: map.rulebook,
     rulebook: map.toward,
     kept: count((r) => r.mark === "same"),
     tighter: count((r) => r.mark === "tighter"),
@@ -86,38 +79,33 @@ const licence = (value: string): Dashable<string> =>
 export function rulebooksView(rows: Rows): RulebooksView | null {
   const [identity] = rows.identity;
   if (identity === undefined) return null;
-  const parts = groupById(rows["import-parts"], (p) => p.rulebook);
-  const imports = rows.imports.map((imp) => ({
-    rulebook: imp.rulebook,
-    version: imp.version,
-    parts: (parts.get(imp.rulebook) ?? []).map((p) => p.part),
-    contentHash: imp.content_hash,
-  }));
+  const below = (
+    role: "layer" | "base",
+    row: Rows["bases"][number],
+  ): ChainBox => ({
+    role,
+    name: row.rulebook,
+    version: row.version,
+    fingerprint: row.fingerprint === "" ? null : row.fingerprint,
+  });
+  const [base] = rows.base;
   return {
     name: identity.name,
     version: identity.version,
     kind: identity.kind,
     chain: [
-      ...rows.extends.map((parent) => ({
-        role: "parent" as const,
-        name: parent.rulebook,
-        version: parent.version,
-        parts: null,
-      })),
+      // The layers under the base come first, furthest first, as written.
+      ...rows.bases
+        .filter((row) => row.rulebook !== base?.rulebook)
+        .map((row) => below("layer", row)),
+      ...rows.base.map((row) => below("base", row)),
       {
         role: "this",
         name: identity.name,
         version: identity.version,
-        parts: null,
+        fingerprint: null,
       },
-      ...imports.map((imp) => ({
-        role: "import" as const,
-        name: imp.rulebook,
-        version: imp.version,
-        parts: imp.parts,
-      })),
     ],
-    imports,
     governance: {
       contribution: identity.contribution,
       decisionRequired: identity.decision_required,

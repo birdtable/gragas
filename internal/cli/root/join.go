@@ -340,13 +340,13 @@ func inProjectOf[T any](ctx context.Context, k kitSession, command string, op fu
 	return op(ctx, world, string(here))
 }
 
-// FetchPlan is fetch's dry run: for the parent the rulebook of the working
-// folder pins, when the folder holds one, as check tells its forms; else for
+// FetchPlan is fetch's dry run: for the base the rulebook of the working
+// folder names, when the folder holds one, as check tells its forms; else for
 // the project around the working folder.
 func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
 	if book, err := k.HoldsRulebook(ctx); err != nil || book {
-		return k.fetchParent(ctx, err, func(ctx context.Context, p port.Ports, r model.Root, rs coreapi.Releases) (model.Fetch, error) {
-			return coreapi.FetchParentPlan(ctx, p, r, rs, coreapi.FetchAsk{NamesFile: k.s.p.Config.NamesFile})
+		return k.fetchBase(ctx, err, func(ctx context.Context, p port.Ports, r model.Root, rs coreapi.Releases) (model.Fetch, error) {
+			return coreapi.FetchBasePlan(ctx, p, r, rs, coreapi.FetchAsk{NamesFile: k.s.p.Config.NamesFile})
 		})
 	}
 	return k.fetch(ctx, func(ctx context.Context, p port.Ports, start, pinFile string) (model.Fetch, error) {
@@ -354,15 +354,15 @@ func (k kitSession) FetchPlan(ctx context.Context) (model.Fetch, error) {
 	})
 }
 
-// Fetch is fetch with --apply: the parent the rulebook of the working folder
-// pins into the releases cache, when the folder holds one; else the release
+// Fetch is fetch with --apply: the base the rulebook of the working folder
+// names into the releases cache, when the folder holds one; else the release
 // of the project around the working folder, which reads the withdrawn list
 // into this machine's state file.
 func (k kitSession) Fetch(ctx context.Context) (model.Fetch, error) {
 	ask := coreapi.FetchAsk{State: config.ProjectPath(config.ProjectState, ""), Today: k.s.today, WithdrawnDays: k.withdrawnDays(), NamesFile: k.s.p.Config.NamesFile}
 	if book, err := k.HoldsRulebook(ctx); err != nil || book {
-		return k.fetchParent(ctx, err, func(ctx context.Context, p port.Ports, r model.Root, rs coreapi.Releases) (model.Fetch, error) {
-			return coreapi.FetchParent(ctx, p, r, rs, ask)
+		return k.fetchBase(ctx, err, func(ctx context.Context, p port.Ports, r model.Root, rs coreapi.Releases) (model.Fetch, error) {
+			return coreapi.FetchBase(ctx, p, r, rs, ask)
 		})
 	}
 	return k.fetch(ctx, func(ctx context.Context, p port.Ports, start, pinFile string) (model.Fetch, error) {
@@ -383,9 +383,9 @@ func (k kitSession) fetch(ctx context.Context, op func(context.Context, port.Por
 	return op(ctx, world, string(here), pinPath)
 }
 
-// fetchParent runs op, fetch's rulebook form, on the working folder with the
+// fetchBase runs op, fetch's rulebook form, on the working folder with the
 // run's Remote and releases cache, unless held, the folder's stat, failed.
-func (k kitSession) fetchParent(ctx context.Context, held error, op func(context.Context, port.Ports, model.Root, coreapi.Releases) (model.Fetch, error)) (model.Fetch, error) {
+func (k kitSession) fetchBase(ctx context.Context, held error, op func(context.Context, port.Ports, model.Root, coreapi.Releases) (model.Fetch, error)) (model.Fetch, error) {
 	if held != nil {
 		return model.Fetch{}, held
 	}
@@ -394,7 +394,7 @@ func (k kitSession) fetchParent(ctx context.Context, held error, op func(context
 		if err != nil {
 			return model.Fetch{}, err
 		}
-		return op(ctx, p, r, k.s.releases(false, coreapi.FetchParentLine))
+		return op(ctx, p, r, k.s.releases(false, coreapi.FetchBaseLine))
 	})
 }
 

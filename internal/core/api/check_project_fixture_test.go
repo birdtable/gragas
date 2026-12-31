@@ -72,7 +72,7 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 	if err != nil {
 		t.Fatalf("the %s fixture's lock: %v", name, err)
 	}
-	base[".gragas/lock.json"] = strings.ReplaceAll(base[".gragas/lock.json"], rec.Fingerprint, sum)
+	base[".gragas/lock.json"] = strings.ReplaceAll(base[".gragas/lock.json"], rec.First().Fingerprint, sum)
 	// the merge base holds the clean project's counts, so a higher one grew
 	const record = ".gragas/baseline.jsonl"
 	base[record] = filesBelow(t, path.Join(fixtureProjects, "clean"))[record]
@@ -96,7 +96,7 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 		t.Fatalf("the %s fixture's files beside the pin: %v", name, err)
 	}
 	// the release is held to the lock's fingerprint: that of the tree fetched
-	l.Records.Lock.Fingerprint = sum
+	l.Records.Lock.Head().Fingerprint = sum
 	got, err := coreapi.CheckProjectLoaded(t.Context(), w.Ports(), l, a)
 	if err != nil {
 		t.Fatalf("the check of the %s fixture: %v", name, err)
@@ -162,17 +162,10 @@ func fixtureRelease(t *testing.T, w *porttest.World) (release.Fetched, string) {
 		}
 		return got, sum
 	}
-	// the parent has no rule of its own, so none goes unjudged
-	parent := releasedBook(t)
-	parentless(&parent)
-	parent.Rules, parent.Identity.Name = nil, "fixture-parent"
-	parentTree, _ := parentRelease(bookText(t, parent))
-	_, parentSum := fetch("https://example.com/fixture-parent.git", "0.9.0", parentTree)
 	released := filesBelow(t, fixtureBase)
 	maps.DeleteFunc(released, func(p, _ string) bool { return strings.HasPrefix(p, release.RuleMapDir+"/") })
 	released[release.CheckerTable] = listedCheck(t, released, "wrapcheck-plugin")
 	base := releasedBook(t)
-	base.Identity.Extends.ContentHash = model.Digest(parentSum)
 	released[format.RulebookFile] = releaseJSON(bookText(t, base))
 	return fetch("https://example.com/fixture-base.git", "1.2.0", released)
 }

@@ -27,12 +27,19 @@ type unit struct {
 	root string
 }
 
+// takeOfBook is what a book says of a unit's scope: what its tags imply, and the
+// rules the pin's take names.
+type takeOfBook struct {
+	implies project.Implications
+	rules   []model.Rule
+}
+
 // takenUnits are projectUnits under the pin's take (underTake): what a command
 // asks that judges a project by its units. check takes the two apart, for its
 // merge base.
-func takenUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loaded, ask ProjectAsk, imp project.Implications) ([]unit, int, project.Nested, error) {
-	units, walked, nested, err := projectUnits(ctx, p, repo, l, ask, imp)
-	return underTake(units, l), walked, nested, err
+func takenUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loaded, ask ProjectAsk, by takeOfBook) ([]unit, int, project.Nested, error) {
+	units, walked, nested, err := projectUnits(ctx, p, repo, l, ask, by.implies)
+	return underTake(units, l, by.rules), walked, nested, err
 }
 
 // projectUnits are the project's units, the pin's folder first, then the
@@ -57,6 +64,7 @@ func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 	if err != nil {
 		return nil, 0, nested, err
 	}
+	l.Packages = nested.Pins
 	out := make([]unit, 0, len(dirs)+1)
 	for _, dir := range append([]string{l.Folder}, dirs...) {
 		s, err := scopeOf(p, ask.NamesFile, l, names, dir)
@@ -84,7 +92,7 @@ func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 }
 
 // manifestDirs are the folders below the pin's folder, in path order, that
-// hold a manifest named manifest: from the index when the history opens and
+// hold a manifest named manifest or a package's pin with tags: from the index when the history opens and
 // reads, else from a walk of the work tree, and whether they came from the
 // walk. A folder of a nested project is left out, and the nested projects are
 // answered too, with the paths they were found among. A project whose pin the
@@ -108,6 +116,11 @@ func manifestDirs(ctx context.Context, ports port.Ports, repo fs.FS, l project.L
 			continue
 		}
 		out = append(out, dir)
+	}
+	for _, p := range nested.Pins {
+		if len(p.Pin.Tags) > 0 {
+			out = append(out, path.Join(l.Folder, p.Folder))
+		}
 	}
 	slices.Sort(out)
 	return slices.Compact(out), paths, nested, walked, nil

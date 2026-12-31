@@ -44,11 +44,11 @@ func installedWorld(t *testing.T, located bool, files map[string]string) (projWo
 		pl.Facts.ResolveFrom = &from
 		pl.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
 	}
-	lock := &model.LockRecord{Release: "example", Version: "1.0.0"}
+	lock := &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: "example", Version: "1.0.0"}}}
 	for p, data := range installedFiles("1.0.0") {
-		lock.Files = append(lock.Files, model.LockFile{Path: p, Digest: digest.Prefixed([]byte(data))})
+		lock.Head().Files = append(lock.First().Files, model.LockFile{Path: p, Digest: digest.Prefixed([]byte(data))})
 	}
-	slices.SortFunc(lock.Files, func(a, b model.LockFile) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortFunc(lock.First().Files, func(a, b model.LockFile) int { return strings.Compare(a.Path, b.Path) })
 	l.Records.Lock = lock
 	installedRelease(t, w, &l, &a, book)
 	return w, l, a

@@ -1,0 +1,24 @@
+$ gragas explain go.errors.3
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+go.errors.3 (trial)
+  Keep the cause of an error. [this project's words]
+reasoning
+  Our logs are read by the cause.
+The rulebook says:
+  Check an error before the value it came with.
+  examples: pairs/go.errors.3/1/good.go.txt and pairs/go.errors.3/1/bad.go.txt
+good, examples/good.go of this project's words
+  package examples
+bad, examples/bad.go of this project's words
+  package examples // bad
+golangci-lint: the config was not read: read the config of golangci-lint: no
+plugin is installed for golangci-lint, so its config cannot be read; a project's
+plugins come with the release it pins, and one that ships it comes by `gragas
+upgrade`
+against release 1.2.0, which the lock names
+
+  done       go.errors.3: 0 entries, against release 1.2.0
+--- stderr

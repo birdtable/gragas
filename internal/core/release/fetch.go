@@ -78,6 +78,9 @@ type Moved struct {
 type Fetched struct {
 	// Root is the release's folder in the releases cache, opened.
 	Root model.Root
+	// Owner is set in a join of releases (Join), where Root is "": the folder
+	// of each file it lists.
+	Owner map[string]model.Root
 	// Hash is the fingerprint its tree has, which the tag's message or the
 	// content hash gave.
 	Hash string

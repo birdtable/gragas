@@ -278,6 +278,29 @@ func (s *countedStore) Load(ctx context.Context, tables []ddl.Table, checks []po
 	return s.Store.Load(ctx, tables, checks, definitions, files)
 }
 
+// KeepLoad is s keeping what the Load handed the most files was handed, and a
+// load of the same again, for a caller that reads the store a command made and closed.
+func KeepLoad(s port.Store) (port.Store, func(context.Context) (port.Rulebook, error)) {
+	k := &keptStore{Store: s}
+	return k, func(ctx context.Context) (port.Rulebook, error) { return k.again(ctx) }
+}
+
+type keptStore struct {
+	port.Store
+	most  int
+	again func(context.Context) (port.Rulebook, error)
+}
+
+func (s *keptStore) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
+	if len(files) > s.most {
+		s.most = len(files)
+		s.again = func(ctx context.Context) (port.Rulebook, error) {
+			return s.Store.Load(ctx, tables, checks, definitions, files)
+		}
+	}
+	return s.Store.Load(ctx, tables, checks, definitions, files)
+}
+
 // Reanswer is s with every answer of a rulebook's Select handed to as with
 // its query, to be changed in place before the caller reads it.
 func Reanswer(s port.Store, as func(query string, got model.StoreRows)) port.Store {

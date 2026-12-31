@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
@@ -34,8 +33,7 @@ func proveChosen(book model.Book, only []string) (map[model.RuleID]bool, error) 
 			return nil, fmt.Errorf("%q %w", ShownWord(w), ErrNotInBook)
 		}
 		for _, r := range book.Rules {
-			first, _, _ := strings.Cut(string(r.ID), ".")
-			if slices.Contains(slugs, first) {
+			if slices.Contains(slugs, r.ID.Part()) {
 				chosen[r.ID] = true
 			}
 		}

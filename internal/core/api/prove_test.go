@@ -217,7 +217,11 @@ func gridAssets(t *testing.T) map[string]string {
 // side, answered with bad. scopes is what each runner was bound with.
 type sidedSteps struct {
 	port.Steps
-	bad    string
+	bad string
+	// bads, when not nil, answers the bad sides in turn in place of bad.
+	bads []string
+	// onBind, when not nil, hears how many runners are bound.
+	onBind func(n int)
 	bound  int
 	scopes []plugin.Scope
 }
@@ -232,6 +236,12 @@ func (s *sidedSteps) Bind(ctx context.Context, sc plugin.Scope) (port.StepRunner
 	out := ""
 	if s.bound%2 == 0 {
 		out = s.bad
+		if at := s.bound/2 - 1; at < len(s.bads) {
+			out = s.bads[at]
+		}
+	}
+	if s.onBind != nil {
+		s.onBind(s.bound)
 	}
 	return sidedRunner{StepRunner: r, out: out}, nil
 }

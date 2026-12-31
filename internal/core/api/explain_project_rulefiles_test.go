@@ -21,7 +21,7 @@ func astGrepWorld(t *testing.T, severity model.Severity, files map[string]string
 	t.Helper()
 	const tool, rule = "ast-grep", "go.errors.1"
 	doc := releasedBook(t)
-	doc.Identity.Extends, doc.Exclusions = nil, nil
+	doc.Exclusions = nil
 	at := slices.IndexFunc(doc.Rules, func(r model.Rule) bool { return r.ID == rule })
 	b := doc.Rules[at].Bindings[0]
 	b.Tool, b.Key, b.Rung, b.Severity = tool, "no-eval", 0, severity
@@ -133,7 +133,7 @@ func TestExplainLeadsALineOfEachToolsFileToItsRule(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			doc := releasedBook(t)
-			doc.Identity.Extends, doc.Exclusions = nil, nil
+			doc.Exclusions = nil
 			at := slices.IndexFunc(doc.Rules, func(r model.Rule) bool { return r.ID == rule })
 			b := doc.Rules[at].Bindings[0]
 			b.Tool, b.Key, b.Rung, b.Value, b.Options = c.tool, key, 0, true, nil

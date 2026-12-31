@@ -68,13 +68,13 @@ const (
 	fixtureBase = "../../host/assets/fixture/base"
 )
 
-// overlayIdentity is an overlay of fixture-parent 0.9.0, the pin the parent
+// overlayIdentity is a rulebook on fixture-parent 0.9.0, the pin the parent
 // stand-in in testdata/parent answers, held to the content hash hash. The
 // pin names no source, so the rulebook's name is its source.
 func overlayIdentity(hash string) model.RulebookIdentity {
 	id := statedBook().Identity
-	id.Name, id.Kind = "house", model.KindOverlay
-	id.Extends = &model.Extends{Rulebook: "fixture-parent", Version: "0.9.0", ContentHash: model.Digest(hash)}
+	id.Name = "house"
+	id.Base = &model.Base{Name: "fixture-parent", Version: "0.9.0", Fingerprint: model.Digest(hash)}
 	return id
 }
 
@@ -326,6 +326,6 @@ func releasePinFrom(t *testing.T, source string, edit func(*model.Book), more ma
 	root := w.Seed("/proj", map[string]string{})
 	l := project.Loaded{Root: root, Rulebook: copied, PinPath: ".gragas/pin.json",
 		Pin:     model.Pin{Rulebook: "example", Source: source, Version: "0.9.0", Format: 1},
-		Records: project.Records{Lock: &model.LockRecord{Release: "example", Version: "0.9.0", Fingerprint: hash}}}
+		Records: project.Records{Lock: &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: "example", Version: "0.9.0", Fingerprint: hash}}}}}
 	return w, l, coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}
 }

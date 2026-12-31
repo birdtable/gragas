@@ -7,6 +7,8 @@ import "slices"
 type Verify struct {
 	Tools []VerifyTool `json:"tools"`
 	Rules []VerifyRule `json:"rules"`
+	// Claims are the answers for the claims that have a command.
+	Claims []VerifyClaim `json:"claims,omitempty"`
 }
 
 // VerifyTool is one tool of a verify: the version and the level it was run at,
@@ -35,6 +37,25 @@ type VerifyRule struct {
 	Unrun  bool          `json:"-"`
 }
 
+// The answers a verify gives for a claim with a command, beside
+// VerifyNotChecked.
+const (
+	ClaimProven    = "proven"
+	ClaimNotProven = "claimed"
+)
+
+// VerifyClaim is the answer for one claim that has a command: the rule, the
+// tool and that tool's rule the claim names, and Why on any answer but
+// "proven". Unrun is that the command was to run and did not.
+type VerifyClaim struct {
+	Rule     RuleID `json:"rule"`
+	Tool     string `json:"tool"`
+	ToolRule string `json:"tool_rule"`
+	Answer   string `json:"answer"`
+	Why      string `json:"why,omitempty"`
+	Unrun    bool   `json:"-"`
+}
+
 // VerifyBreak is a binding whose example pair the project's own config did not
 // judge as the rulebook says: the tool, every file of the project's config the
 // run gave it, none where the project has none for it, and the setting. Which of
@@ -49,9 +70,11 @@ type VerifyBreak struct {
 // else not ready where a tool that was to judge one could not, else done.
 func (v Verify) Word() Word {
 	switch {
-	case slices.ContainsFunc(v.Rules, func(r VerifyRule) bool { return r.Answer == VerifyNotHolding }):
+	case slices.ContainsFunc(v.Rules, func(r VerifyRule) bool { return r.Answer == VerifyNotHolding }),
+		slices.ContainsFunc(v.Claims, func(c VerifyClaim) bool { return c.Answer == ClaimNotProven }):
 		return Findings
 	case slices.ContainsFunc(v.Rules, func(r VerifyRule) bool { return r.Unrun }),
+		slices.ContainsFunc(v.Claims, func(c VerifyClaim) bool { return c.Unrun }),
 		slices.ContainsFunc(v.Tools, func(t VerifyTool) bool { return t.Why != "" }):
 		return NotReady
 	}

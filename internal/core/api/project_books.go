@@ -5,6 +5,7 @@ package coreapi
 // asks for the pin's one rulebook.
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -20,10 +21,42 @@ type heldBook struct {
 	lock *model.LockRecord
 }
 
-// heldBooks is the rulebooks the project l holds, said through say. A pin names
-// one rulebook, so it is one entry; this function alone says so.
+// heldBooks is the rulebooks the project l holds, one for each the pin lists,
+// said through say.
 func heldBooks(l project.Loaded, say func(string) string) []heldBook {
-	return []heldBook{bookOf(lockedPin(l, say), l.Records.Lock)}
+	var out []heldBook
+	for i := range l.Pin.Entries() {
+		view := l.Of(i)
+		lock := view.Records.Lock
+		if lock != nil && i > 0 && len(lock.Rulebooks) == 0 {
+			lock = nil
+		}
+		out = append(out, bookOf(lockedPin(view, say), lock))
+	}
+	return out
+}
+
+// lockPlugins are the plugins of every release lock holds, each once: two
+// releases that ship one plugin ship the same files, or are refused.
+func lockPlugins(lock model.LockRecord) []model.LockPlugin {
+	if len(lock.Rulebooks) < 2 {
+		return lock.First().Plugins
+	}
+	var out []model.LockPlugin
+	for _, r := range lock.Rulebooks {
+		out = appendNewPlugins(out, r.Plugins)
+	}
+	return out
+}
+
+// appendNewPlugins is out with each of rows that it does not hold.
+func appendNewPlugins(out, rows []model.LockPlugin) []model.LockPlugin {
+	for _, row := range rows {
+		if !slices.Contains(out, row) {
+			out = append(out, row)
+		}
+	}
+	return out
 }
 
 // bookOf is the rulebook pin holds, with what the project recorded of it.
@@ -36,14 +69,14 @@ func (h heldBook) rows() []model.LockPlugin {
 	if h.lock == nil {
 		return nil
 	}
-	return h.lock.Plugins
+	return h.lock.First().Plugins
 }
 
 // release is the rulebook and the version the project holds of it, by its lock,
 // and by its pin where it has no lock yet.
 func (h heldBook) release() (rulebook, version string) {
 	if h.lock != nil {
-		return h.lock.Release, h.lock.Version
+		return h.lock.First().Release, h.lock.First().Version
 	}
 	return h.pin.rulebook, h.pin.version
 }

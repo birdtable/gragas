@@ -33,8 +33,8 @@ func InitProblem(f model.InitForm) string {
 	switch {
 	case !slugRE.MatchString(f.Name):
 		return "the name " + quoted(f.Name) + " is not a slug such as my-rules (--name)"
-	case f.Kind != model.KindBase && f.Kind != model.KindOverlay && f.Kind != model.KindCompanion && f.Kind != model.KindFork:
-		return "the kind " + quoted(string(f.Kind)) + " is not base, overlay, companion or fork (--rulebook-kind)"
+	case f.Kind != model.KindBase && f.Kind != model.KindCompanion && f.Kind != model.KindFork:
+		return "the kind " + quoted(string(f.Kind)) + " is not base, companion or fork (--rulebook-kind)"
 	case !semverRE.MatchString(f.Version):
 		return "the starting version " + quoted(f.Version) + " is not MAJOR.MINOR.PATCH (--version)"
 	case f.Language == "" || !langRE.MatchString(f.Language):
@@ -45,20 +45,6 @@ func InitProblem(f model.InitForm) string {
 		return "a rulebook has at least one owner (--owner)"
 	case addressProblem(f) != "":
 		return addressProblem(f)
-	case f.Kind == model.KindOverlay && (f.Extends == nil || f.Extends.Rulebook == "" || f.Extends.Version == ""):
-		return "an overlay names its parent and the pin (--parent, --parent-version)"
-	case f.Kind == model.KindOverlay && f.Extends.ContentHash == "":
-		return "an overlay names the content hash of its parent's release (--parent-hash)"
-	case f.Kind != model.KindOverlay && f.Extends != nil:
-		return "only an overlay has a parent (--parent)"
-	case f.Extends != nil && hasControl(f.Extends.Rulebook):
-		return "the parent's name holds a control character (--parent)"
-	case f.Extends != nil && !semverRE.MatchString(f.Extends.Version):
-		return "the parent's version " + quoted(f.Extends.Version) + " is not MAJOR.MINOR.PATCH (--parent-version)"
-	case f.Extends != nil && !digestRE.MatchString(string(f.Extends.ContentHash)):
-		return "the parent's content hash " + quoted(string(f.Extends.ContentHash)) + " is not t2: and 64 lowercase hex digits (--parent-hash)"
-	case importProblem(f.Imports) != "":
-		return importProblem(f.Imports)
 	case !slugRE.MatchString(f.Layer.Slug) || !partRE.MatchString(f.Part.Slug):
 		return "the first layer is a slug and the first part lowercase letters only (--layer, --part)"
 	case f.Layer.Slug == f.Part.Slug:
@@ -126,56 +112,6 @@ func addressProblem(f model.InitForm) string {
 	if AddressLogin(f.DocsURL) {
 		return "the address of the published pages holds a user or a password before its host, so it is not shown: write it without one (--docs-url)"
 	}
-	if f.Extends != nil {
-		if _, why := hiddenField(f.Extends.Rulebook, ""); why != "" {
-			return "the parent's name " + why + ", so it is not shown (--parent)"
-		}
-	}
-	return ""
-}
-
-// importProblem is the first thing wrong with the imports, "" when there is
-// none: each names a rulebook, a version, at least one part and a content
-// hash of the shape the digest has. It counts the import and quotes nothing of
-// it: an address with a login that lacks a version or a part is cut at the
-// login's own @ or =, so any of the values may hold a piece of it.
-func importProblem(imports []model.Import) string {
-	for n, i := range imports {
-		nth := fmt.Sprintf("import %d", n+1)
-		_, hidden := hiddenField(i.Rulebook, "")
-		switch {
-		case i.Rulebook == "" || i.Version == "" || len(i.Parts) == 0:
-			return nth + " does not name its rulebook, its version and its parts (--import)"
-		case hidden != "":
-			return "the name of " + nth + " " + hidden + ", so it is not shown (--import)"
-		case hasControl(i.Rulebook):
-			return "the name of " + nth + " holds a control character (--import)"
-		case !semverRE.MatchString(i.Version):
-			return "the version of " + nth + " is not MAJOR.MINOR.PATCH (--import)"
-		case partProblem(i.Parts) != "":
-			return "the parts of " + nth + " " + partProblem(i.Parts) + " (--import)"
-		case i.ContentHash == "":
-			return nth + " names no content hash (--import)"
-		case !digestRE.MatchString(string(i.ContentHash)):
-			return "the content hash of " + nth + " is not t2: and 64 lowercase hex digits (--import)"
-		}
-	}
-	return ""
-}
-
-// partProblem is what is wrong with the parts of an import, "" when
-// nothing: each is lowercase letters only, and none is named twice.
-func partProblem(parts []string) string {
-	seen := map[string]bool{}
-	for _, p := range parts {
-		switch {
-		case !partRE.MatchString(p):
-			return "hold one that is not lowercase letters only"
-		case seen[p]:
-			return "name one twice"
-		}
-		seen[p] = true
-	}
 	return ""
 }
 
@@ -204,17 +140,11 @@ func noSpace(s string) string {
 	}, s)
 }
 
-// hasControl says s holds a control character, which a name is never given.
-func hasControl(s string) bool {
-	return strings.ContainsFunc(s, unicode.IsControl)
-}
-
 // The shapes the schemas hold a name, a version, a language and a part to.
 var (
 	urlRE    = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:[/\\]`)
 	slugRE   = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 	partRE   = regexp.MustCompile(`^[a-z]+$`)
-	digestRE = regexp.MustCompile(`^t2:[0-9a-f]{64}$`)
 	semverRE = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 	// docsStartRE is what stands before a host: a scheme, and slashes
 	docsStartRE = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9+.-]*:[/\\]|[/\\])[/\\]*`)

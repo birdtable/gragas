@@ -14,6 +14,9 @@ import (
 // as the pinned release got lists them in its changelog.json. A release with
 // none lists none, which is said where a rule is on trial.
 func releaseTrials(p port.Ports, got *pinnedRelease, contracts port.Schema, rules []model.Rule) (model.Trials, error) {
+	if got.entries != nil {
+		return joinedTrials(p, got, contracts)
+	}
 	out := model.Trials{}
 	if listedDigest(got.held, FolderChangelog) == "" {
 		if anyOnTrial(rules) {

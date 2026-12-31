@@ -61,8 +61,10 @@ func checkProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	if l, err = atLock(ctx, p, rd, ask.NamesFile, l, l.Records.Lock); err != nil {
 		return uncheckedFor(p, pinned, ask, err)
 	}
-	if err := heldAtPin(p.Tree, l); err != nil {
-		return model.ProjectCheck{}, projectNotReady(maskedRefusal(p.Owned, ask.NamesFile, err))
+	for i := range l.Pin.Entries() {
+		if err := heldAtPin(p.Tree, l.Of(i)); err != nil {
+			return model.ProjectCheck{}, projectNotReady(maskedRefusal(p.Owned, ask.NamesFile, err))
+		}
 	}
 	ask.start, ask.pinFile = start, pinFile
 	// taken before anything is judged
@@ -75,7 +77,7 @@ func checkProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	if err != nil {
 		return out, err
 	}
-	if w := movedTagWarning(l, got); w != "" {
+	for _, w := range movedTagWarnings(l, got) {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: w})
 	}
 	if row := keepHolds(ctx, p, l, ask, out.Holds); row != "" {

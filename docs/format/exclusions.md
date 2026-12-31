@@ -6,7 +6,7 @@ as-of: 2026-11-09
 
 # Exclusions: exclusions.yaml
 
-An overlay may drop a rule of its parent. Each drop is an exclusion: it names the rule, the decision that allows it, and who did it and when. An exclusion is lifted by a later decision, and the lifted record stays, marked lifted (S4). The index of [the format](README.md) says how to read a table.
+An older layout recorded here the rules of another rulebook that one left out. A rulebook now leaves a base's rule out with a `skip` line ([on a base](composition.md)). The index of [the format](README.md) says how to read a table.
 
 No build of gragas reads this file: a rulebook that holds `exclusions.yaml` gets a finding, so that a release never drops its rows without a word. The page describes the schema.
 

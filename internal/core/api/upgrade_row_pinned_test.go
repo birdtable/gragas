@@ -57,7 +57,7 @@ func TestAnUpgradeOfTheRowAloneKeepsTheLocksRelease(t *testing.T) {
 			m := packageMoveOf(t, func(u *upProject) {
 				u.lists, u.installed = []string{"1.0.0"}, ""
 				r := u.release(t, "1.0.0")
-				u.files = map[string]string{upLock: lockWith(t, upLockOf("1.0.0", porttest.TreeSum(r), r), func(l *model.LockRecord) { l.Commit = c.held })}
+				u.files = map[string]string{upLock: lockWith(t, upLockOf("1.0.0", porttest.TreeSum(r), r), func(l *model.LockRecord) { l.Head().Commit = c.held })}
 			})
 			m.SeedTag(upFrom, "v1.0.0", c.tag, porttest.TagMessage("fixture-parent", "1.0.0", porttest.TreeSum(m.u.release(t, "1.0.0"))))
 			m.fill(t, "1.0.0")
@@ -83,13 +83,13 @@ func TestAnUpgradeOfTheRowAloneKeepsTheLocksRelease(t *testing.T) {
 			}
 			now := m.lock(t)
 			if c.otherTree {
-				if r == nil || r.Word() != model.Refused || now.Fingerprint != was.Fingerprint || now.Gragas != was.Gragas {
-					t.Errorf("a moved tag ended %+v, and the lock holds %s", r, now.Fingerprint)
+				if r == nil || r.Word() != model.Refused || now.First().Fingerprint != was.First().Fingerprint || now.Gragas != was.Gragas {
+					t.Errorf("a moved tag ended %+v, and the lock holds %s", r, now.First().Fingerprint)
 				}
 				return
 			}
-			if r != nil || now.Gragas.Version != "9.0.0" || now.Commit != c.want {
-				t.Fatalf("got %s, the row %+v and the commit %q, want %q", said(r), now.Gragas, now.Commit, c.want)
+			if r != nil || now.Gragas.Version != "9.0.0" || now.First().Commit != c.want {
+				t.Fatalf("got %s, the row %+v and the commit %q, want %q", said(r), now.Gragas, now.First().Commit, c.want)
 			}
 			warns := slices.ContainsFunc(plan.Sections, func(s model.Section) bool {
 				return s.Title == "warning" && len(s.Lines) == 1 && strings.Contains(s.Lines[0], "the lock holds it at "+c.held+" and it names "+c.tag+" now")
@@ -99,7 +99,7 @@ func TestAnUpgradeOfTheRowAloneKeepsTheLocksRelease(t *testing.T) {
 			}
 			now.Gragas = was.Gragas
 			if c.held == "" {
-				now.Commit = ""
+				now.Head().Commit = ""
 			}
 			if a, b := recordText(t, was), recordText(t, now); a != b {
 				t.Errorf("more than the row differs:\n%s\n%s", a, b)

@@ -5,7 +5,11 @@ package project
 // refusing it, since a pin it reads makes a project.
 
 import (
+	"path"
+	"strings"
+
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -26,8 +30,11 @@ func isPackagePin(file string, data []byte) bool {
 }
 
 // ParsePackagePin reads the pin of a package, at file, of the project whose
-// pin is at projectPin. It holds format and level, and any other member is
-// refused, naming the project's pin. A fault is a *PinError, and a format
+// pin is at projectPin. It holds format, level, tags, take and skip, and any
+// other member is refused, naming the project's pin. Its tags are a part at
+// least and any kinds, which stand in the folder where a manifest's would. A
+// skip may be a lift, which takes back a skip of the project's: rule, lift and
+// reason. A fault is a *PinError, and a format
 // newer than PinFormat a *PinNotReady.
 func ParsePackagePin(names port.FileNames, file, projectPin string, data []byte) (model.Pin, error) {
 	r := pinReader{file: file, names: names, data: data}
@@ -39,10 +46,56 @@ func ParsePackagePin(names port.FileNames, file, projectPin string, data []byte)
 		return model.Pin{}, err
 	}
 	for _, k := range top.Keys() {
-		if k != "format" && k != levelMember {
-			return model.Pin{}, r.refuse(top.KeyLine(k), "%s is not a member of a package's pin, which holds format and %s: the rest is the project's, in %s", memberWord(k), levelMember, projectPin)
+		if k != "format" && k != levelMember && k != tagsMember && k != "take" && k != "skip" {
+			return model.Pin{}, r.refuse(top.KeyLine(k), "%s is not a member of a package's pin, which holds format, %s, %s, take and skip: the rest is the project's, in %s", memberWord(k), levelMember, tagsMember, projectPin)
 		}
 	}
-	levels, err := r.levels(top)
-	return model.Pin{Format: PinFormat, Levels: levels}, err
+	r.ofPackage = true
+	out := model.Pin{Format: PinFormat}
+	if out.Levels, err = r.levels(top); err != nil {
+		return model.Pin{}, err
+	}
+	if out.Take, err = r.takes(top); err != nil {
+		return model.Pin{}, err
+	}
+	if out.Skips, err = r.skips(top); err != nil {
+		return model.Pin{}, err
+	}
+	out.Tags, err = r.packageTags(top, projectPin)
+	return out, err
+}
+
+// TaggedPin is the pin that data, the package's pin file of the project l,
+// holds, where it has tags: false where data has no package's form or no tags.
+func TaggedPin(names port.FileNames, l Loaded, file string, data []byte) (model.Pin, bool, error) {
+	if !isPackagePin(file, data) {
+		return model.Pin{}, false, nil
+	}
+	pin, err := ParsePackagePin(names, file, l.PinPath, data)
+	return pin, err == nil && len(pin.Tags) > 0, err
+}
+
+// PinIn is where the folder dir, from the repository's root, holds a pin.
+func (l Loaded) PinIn(dir string) string { return path.Join(dir, l.pinName()) }
+
+const tagsMember = "tags"
+
+// packageTags are the tags of a package's pin, nil where it has none: as the
+// project's pin writes them, of the two dimensions a folder has of its own.
+func (r pinReader) packageTags(top *ordered.Map, projectPin string) ([]string, error) {
+	raw, ok := top.Get(tagsMember)
+	if !ok {
+		return nil, nil
+	}
+	r.doc, r.at = map[string]any{tagsMember: plainPin(raw)}, top.KeyLine(tagsMember)
+	tags, err := r.tags()
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range tags {
+		if d, _, _ := strings.Cut(t, ":"); d != model.PartDimension && d != model.KindDimension {
+			return nil, r.refuse(r.at, "the tag %s is not a part or a kind, which are all a package's tags hold: the rest is the project's, in %s", asJSON(t), projectPin)
+		}
+	}
+	return tags, nil
 }

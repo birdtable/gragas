@@ -221,6 +221,9 @@ func lead(e model.Explained) []model.Block {
 // that is an old one, in an answer of several, and the reason of a demote.
 func before(r model.ExplainedRule) []model.Block {
 	var out []model.Block
+	if len(r.Rulebooks) > 0 {
+		out = append(out, model.Note{Text: "from " + strings.Join(r.Rulebooks, " and ")})
+	}
 	if r.Asked != "" && r.Asked != string(r.Rule) {
 		out = append(out, model.Note{Text: fmt.Sprintf("%s is now %s", r.Asked, r.Rule)})
 	}

@@ -62,6 +62,9 @@ type Repo struct {
 	// Head is what HeadTree answers; nil is a repository no test seeded it
 	// for, and the call fails.
 	Head *model.HeadTree
+	// Hooks is what HooksHere answers, its files cut to the names asked; nil is
+	// a clone set up to start the project's own hooks (armedHooks).
+	Hooks *model.HooksHere
 	// Merging are the commits a merge in progress brings in; nil is none.
 	Merging []string
 	// Logs are the messages of each range the test seeded, by its base and
@@ -81,6 +84,26 @@ func (w *World) SeedRepo(root model.Root, r Repo) {
 }
 
 type historyPort struct{ w *World }
+
+// armedHooks is the hooks folder of a clone set up as husky sets one: a file of
+// each name, with the bytes of the tree's own hook of that name where it has
+// one. The caller holds w.mu.
+func (w *World) armedHooks(root model.Root, names []string) model.HooksHere {
+	out := model.HooksHere{Below: ".husky/_", Files: map[string]model.HookThere{}}
+	for _, name := range names {
+		var there model.HookThere
+		if t := w.roots[root]; t != nil {
+			for _, folder := range []string{".husky", ".githooks", "hooks"} {
+				if data, ok := t.files[folder+"/"+name]; ok {
+					there.Bytes = []byte(data)
+					break
+				}
+			}
+		}
+		out.Files[name] = there
+	}
+	return out
+}
 
 // repoOf is the seeded repository of root, or fails the test for call.
 func (w *World) repoOf(call string, root model.Root) (Repo, error) {
@@ -411,6 +434,26 @@ func (x historyPort) HeadTree(_ context.Context, root model.Root) (model.HeadTre
 	}
 	out := *r.Head
 	out.Untracked = append([]string{}, r.Head.Untracked...)
+	return out, nil
+}
+
+func (x historyPort) HooksHere(_ context.Context, root model.Root, names []string) (model.HooksHere, error) {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	r, err := x.w.repoOf("History.HooksHere", root)
+	if err != nil {
+		return model.HooksHere{}, err
+	}
+	if r.Hooks == nil {
+		return x.w.armedHooks(root, names), nil
+	}
+	out := *r.Hooks
+	out.Files = map[string]model.HookThere{}
+	for _, name := range names {
+		if there, ok := r.Hooks.Files[name]; ok {
+			out.Files[name] = there
+		}
+	}
 	return out, nil
 }
 

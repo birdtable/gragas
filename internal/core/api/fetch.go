@@ -51,6 +51,12 @@ func FetchAt(ctx context.Context, p port.Ports, start, pinFile string, ask Fetch
 		return fetchShown(p.Owned, ask.NamesFile, got, projectNotReady(err))
 	}
 	got, err = withdrawnAt(ctx, p, start, pinFile, ask, got)
+	// each rulebook's own list, at its own source
+	for i := 0; i < len(got.Further) && err == nil; i++ {
+		if got.Further[i].State != model.FetchFolder {
+			got.Further[i], err = withdrawnAt(ctx, p, start, pinFile, ask, got.Further[i])
+		}
+	}
 	return fetchShown(p.Owned, ask.NamesFile, got, err)
 }
 

@@ -52,10 +52,17 @@ type loadedFacts struct {
 type factsFrom struct {
 	ask   ProjectAsk
 	start string
+	// pin is the pin a run is about to write, nil for the one on disk. A take
+	// goes by its entries' names, which a switch changes.
+	pin *model.Pin
 	// added are skips the pin is about to take, judged with its own
 	added []model.Skip
 	// skips are the pin's own skips as the run leaves them, nil for as they are
 	skips []model.Skip
+	// joined is the book of a pin of several rulebooks, nil for one. The
+	// rules' scopes and what a tag implies are read from it, as check reads
+	// them: each release wrote its own rules' scopes by its own tags.
+	joined *model.Book
 }
 
 // namedFiles are the files a run names, paths from the project's folder: those
@@ -68,13 +75,19 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 	if err != nil {
 		return loadedFacts{}, projectNotReady(err)
 	}
+	if from.pin != nil {
+		l.Pin = *from.pin
+	}
 	if from.skips != nil {
 		l.Pin.Skips = from.skips
 	}
 	l.Pin.Skips = slices.Concat(l.Pin.Skips, from.added)
-	matchers, dims, rules, patterns, vocabulary, err := readTagging(ctx, p.Store, book)
+	matchers, dims, rules, patterns, vocabulary, err := readTagging(ctx, p.Store, checksOf(l), book, l.Pin.Entries()[1:])
 	if err != nil {
 		return loadedFacts{}, err
+	}
+	if from.joined != nil {
+		rules, vocabulary = from.joined.Rules, from.joined.Vocabulary
 	}
 	// A tag the rulebook lacks would put rules out of scope with no word.
 	if err := pinTagRefusal(model.Book{Vocabulary: vocabulary}, l); err != nil {
@@ -89,6 +102,15 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 		return loadedFacts{}, fmt.Errorf("facts: %w", err)
 	}
 	facts := belowFolder(all, l.Folder)
+	fromRoot := make([]string, len(facts.Paths))
+	for i, f := range facts.Paths {
+		fromRoot[i] = path.Join(l.Folder, f)
+	}
+	nested, err := project.NestedOf(p.Tree, p.FileNames, l, fromRoot).Packaged(p.Tree, p.FileNames, l)
+	if err != nil {
+		return loadedFacts{}, projectNotReady(maskedRefusal(p.Owned, from.ask.NamesFile, err))
+	}
+	l = l.WithPackages(nested.Pins)
 	pkgs, err := projectPackages(p, from.ask.NamesFile, l, project.Names(names), facts.Paths)
 	if err != nil {
 		// In check's words, which reads the same manifests.
@@ -104,11 +126,22 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 	if err != nil {
 		return loadedFacts{}, err
 	}
-	rb, err := p.Store.Load(ctx, slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables()), contract.TableChecks(), link.Definitions(), append(slices.Clone(book), files...))
+	rb, err := p.Store.Load(ctx, slices.Concat(contract.Tables(), contract.ProjectTables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables()), checksOf(l), link.Definitions(), append(slices.Clone(book), files...))
 	if err != nil {
 		return loadedFacts{}, fmt.Errorf("facts: load: %w", err)
 	}
 	return loadedFacts{rb: rb, pinPath: l.PinPath, pkgs: pkgs, missing: project.Undeclared(dims, pkgs), release: l.Pin.Version}, nil
+}
+
+// checksOf are the checks the tables of l's rulebooks are held to at a load.
+// The joined tables of several are held to none: each release holds its own, and
+// what holds of one rulebook need not of their sum, as that it extends at most
+// one, which two rulebooks that each extend one do not.
+func checksOf(l project.Loaded) []port.TableCheck {
+	if len(l.Pin.More) > 0 {
+		return nil
+	}
+	return contract.TableChecks()
 }
 
 // factPaths are the paths of the facts, from the project's root, in order and
@@ -171,8 +204,8 @@ func belowFolder(f project.Facts, folder string) project.Facts {
 // readTagging reads the rulebook's matchers, dimensions and rules, with the
 // patterns of the rules' own files, out of a load of its files alone, so they
 // are the rows the store accepts.
-func readTagging(ctx context.Context, s port.Store, book []model.StoreFile) (m project.Matchers, dims []project.Dimension, rules []model.Rule, patterns []string, vocabulary model.Vocabulary, err error) {
-	rb, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables()), contract.TableChecks(), link.StandingDefinitions(), book)
+func readTagging(ctx context.Context, s port.Store, checks []port.TableCheck, book []model.StoreFile, later []model.PinEntry) (m project.Matchers, dims []project.Dimension, rules []model.Rule, patterns []string, vocabulary model.Vocabulary, err error) {
+	rb, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables()), checks, link.StandingDefinitions(), book)
 	if err != nil {
 		return m, nil, nil, nil, vocabulary, fmt.Errorf("facts: the rulebook does not load: %w", err)
 	}
@@ -189,7 +222,7 @@ func readTagging(ctx context.Context, s port.Store, book []model.StoreFile) (m p
 	if m, err = project.NewMatchers(rows); err != nil {
 		return m, nil, nil, nil, vocabulary, fmt.Errorf("facts: %w", err)
 	}
-	declares, err := declarable(ctx, rb)
+	declares, err := declarable(ctx, rb, later)
 	if err != nil {
 		return m, nil, nil, nil, vocabulary, err
 	}
@@ -217,17 +250,27 @@ func readTagging(ctx context.Context, s port.Store, book []model.StoreFile) (m p
 	return m, dims, rules, patterns, vocabulary, nil
 }
 
-// declarable is the tag of each value of the rulebook by the name a project
-// declares it with (model.TagName).
-func declarable(ctx context.Context, rb port.Rulebook) (map[string]string, error) {
+// declarable are the tags of the rulebook by the name a project declares them
+// with (model.TagName). A later rulebook's own tag of a name, <book>:<tag> in
+// joined tables, is declared by the same name; later are those rulebooks, and
+// every other colon is part of the tag's id.
+func declarable(ctx context.Context, rb port.Rulebook, later []model.PinEntry) (map[string][]string, error) {
 	got, err := rb.Select(ctx, "SELECT dimension_id, tag_id FROM tags ORDER BY tag_id")
 	if err != nil {
 		return nil, fmt.Errorf("facts: the tags: %w", err)
 	}
-	out := map[string]string{}
+	out := map[string][]string{}
 	for _, r := range got.Rows {
 		dimension, tag := cell[string](r[0]), cell[string](r[1])
-		out[model.TagName(dimension, tag)] = tag
+		own := tag
+		for _, e := range later {
+			if rest, renamed := strings.CutPrefix(tag, e.Rulebook+":"); renamed {
+				own = rest
+				break
+			}
+		}
+		name := model.TagName(dimension, own)
+		out[name] = append(out[name], tag)
 	}
 	return out, nil
 }
@@ -278,11 +321,12 @@ func anyRows[T any](rows []T) []any {
 	return out
 }
 
-// skippedScope is the scope of a package's tags under the pin's lines of skip.
+// skippedScope is the scope of a package's tags under the lines of take and
+// skip of the pin and of the packages' pins.
 // The tables hold no aliases, so a line is matched by its rule's id.
 func skippedScope(l project.Loaded, rules []model.Rule, day string, imp project.Implications) func([]string) project.Scope {
 	skips := project.SkipsByRuleID(l.Pin.Skips, rules)
 	return func(tags []string) project.Scope {
-		return project.ScopeFrom(tags).Implying(imp).Under(l.Folder, l.Pin.Take, skips, day)
+		return project.ScopeFrom(tags).Implying(imp).Under(l.Folder, project.TakeOf(l.Pin, rules), skips, day)
 	}
 }

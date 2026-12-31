@@ -73,6 +73,9 @@ func ReadRecords(tree port.Tree, l Loaded, names Names) (Records, error) {
 	if err != nil {
 		return Records{}, err
 	}
+	if err := ClaimsHeld(tree, l, out.Lock); err != nil {
+		return Records{}, err
+	}
 	return out, nil
 }
 

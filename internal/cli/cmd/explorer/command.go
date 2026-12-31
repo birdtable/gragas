@@ -97,7 +97,13 @@ func run(s kit.Session, got model.ExplorerExport, err error) int {
 		return s.End(kit.Ending{Word: got.Word, What: got.Why, Next: got.Hint, Prose: true})
 	}
 	said := fmt.Sprintf("%s written, %d removed", model.Plural(len(got.Written), "file"), len(got.Removed))
-	if got.Released {
+	if len(got.Releases) > 0 {
+		var shown []string
+		for _, r := range got.Releases {
+			shown = append(shown, r.Rulebook+" "+r.Version)
+		}
+		said += "; the page shows the rules of the pinned releases " + strings.Join(shown, ", ")
+	} else if got.Released {
 		said += "; the page shows the rules of the pinned release " + got.Version
 	} else {
 		said += "; the page shows the rules of the working files, unreleased"

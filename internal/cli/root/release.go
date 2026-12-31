@@ -215,9 +215,6 @@ func releaseBlocks(plan coreapi.ReleasePlan, folder string) []model.Block {
 		model.Heading{Text: "changelog"}, model.List{Items: changes},
 		model.Heading{Text: "proof"}, model.List{Items: proof},
 	}
-	if chain := releaseChain(plan.Bundle); len(chain) > 0 {
-		blocks = append(blocks, model.Heading{Text: "chain"}, model.List{Items: chain})
-	}
 	blocks = append(blocks,
 		model.Heading{Text: "owner inputs"}, model.List{Items: inputs},
 		model.Heading{Text: "folder"}, model.List{Items: files},
@@ -287,4 +284,18 @@ func ownerInputs(req model.ReleaseRequest) coreapi.OwnerInputs {
 		in.Package = coreapi.OwnerFile{Dir: filepath.Dir(req.Package), Name: filepath.Base(req.Package)}
 	}
 	return in
+}
+
+// healthSaid is a line for each health number: its value, or why it has none,
+// so an absent number is never read as a 0 or as left out.
+func healthSaid(numbers []model.BundleNumber) []string {
+	out := make([]string, 0, len(numbers))
+	for _, h := range numbers {
+		said := h.Reason
+		if h.Value != nil {
+			said = fmt.Sprint(*h.Value)
+		}
+		out = append(out, h.Name+": "+said)
+	}
+	return out
 }

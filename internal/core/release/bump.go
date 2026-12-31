@@ -180,6 +180,17 @@ func ruleReasons(r RuleDiff) []BumpReason {
 	return out
 }
 
+// levelReason is the reason a line of level gives, as a check that got looser
+// or stricter does.
+func levelReason(r RuleDiff, must bool) BumpReason {
+	out := BumpReason{Rule: r.ID, Why: WhyRuleChanged, Level: LevelMinor}
+	onTrial := r.WasStatus == model.Trial && r.Status == model.Trial
+	if r.Level.Rank() < r.WasLevel.Rank() && must && !onTrial {
+		out.Why, out.Level = WhyMustWeakened, LevelMajor
+	}
+	return out
+}
+
 // changeReason is the reason one change of a rule gives.
 func changeReason(r RuleDiff, c RuleChange) BumpReason {
 	wasMust := r.WasStrength == model.Must
@@ -230,6 +241,8 @@ func changeReason(r RuleDiff, c RuleChange) BumpReason {
 		return reason(LevelMinor, WhyRuleChanged)
 	case RuleExplanation, RuleRemedy:
 		return reason(LevelPatch, WhyProse)
+	case RuleLevel:
+		return levelReason(r, wasMust || mustNow)
 	case RuleReplaced, RuleStatement:
 		return reason(LevelMinor, WhyRuleChanged)
 	}

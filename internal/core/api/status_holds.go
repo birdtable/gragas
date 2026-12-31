@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -61,7 +62,26 @@ func statusHolds(p port.Ports, l project.Loaded, files ProjectNames, contracts p
 		out.Counts.Open = append(out.Counts.Open, model.StatusOpen{Rule: o.Rule, Why: o.Why})
 	}
 	withStrength(out, book)
+	withLayers(out, project.SkipsByRuleID(l.Pin.Skips, book.Rules), say)
 	return out
+}
+
+// withLayers notes on each row left out the package whose line it is, and where
+// a package lifts it.
+func withLayers(h *model.StatusHolds, skips []model.Skip, say func(string) string) {
+	for i, row := range h.Counts.LeftOut {
+		var notes []string
+		for _, k := range skips {
+			switch {
+			case k.Package == "" || k.Rule != string(row.Rule):
+			case k.Lift:
+				notes = append(notes, "lifted in "+say(k.Package))
+			case slices.Contains(k.In, row.Path):
+				notes = append(notes, "package "+say(k.Package))
+			}
+		}
+		h.Counts.LeftOut[i].Note = strings.Join(notes, ", ")
+	}
 }
 
 // withStrength gives each rule h names its strength in book, by the id as

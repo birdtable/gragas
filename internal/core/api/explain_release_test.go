@@ -18,7 +18,6 @@ func TestAReleasePinsBookIsReadFromItsBundleAlone(t *testing.T) {
 	// No parent and no imported rule: the copy holds no record to read, and
 	// none is asked of it.
 	w, l, ask := releasePin(t, func(d *model.Book) {
-		d.Identity.Extends = nil
 		for i := range d.Rules {
 			if d.Rules[i].Origin == model.Imported {
 				d.Rules[i].Origin = model.Authored
@@ -41,7 +40,6 @@ func TestAReleasePinsBookIsReadFromItsBundleAlone(t *testing.T) {
 func TestAReleasePinsBookKeepsAnImportedRule(t *testing.T) {
 	t.Parallel()
 	w, l, ask := releasePin(t, func(d *model.Book) {
-		d.Identity.Extends = nil
 		d.Rules[0].Origin = model.Imported
 	}, nil)
 	book, err := coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)

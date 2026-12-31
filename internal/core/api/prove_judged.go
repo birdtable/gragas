@@ -43,6 +43,12 @@ func withoutUnconfigurable(say proof.Say, book model.Book, noPreset map[string]b
 	runnable.Rules = slices.Clone(book.Rules)
 	for i, r := range runnable.Rules {
 		runnable.Rules[i].Bindings = slices.DeleteFunc(slices.Clone(r.Bindings), func(b model.Binding) bool {
+			if b.Taken {
+				if chosen == nil || chosen[r.ID] {
+					said = append(said, fmt.Sprintf("%s (%s %s): its check is a base's, so its proof is the base's and no code of a base runs here", r.ID, b.Tool, b.Key))
+				}
+				return true
+			}
 			cannot := b.Rung < model.MaxRung && noPreset[b.Tool] && proof.NeedsConfig(b)
 			if cannot && (chosen == nil || chosen[r.ID]) {
 				said = append(said, fmt.Sprintf("%s (%s %s): %s", r.ID, b.Tool, b.Key, proof.NoConfigSays(say, b.Tool)))
@@ -59,4 +65,20 @@ func joinNames(names []string) string {
 		return "none"
 	}
 	return strings.Join(names, ", ")
+}
+
+// onlyTaken says of a tool that every binding of book that names it is on a
+// check taken from a base, and one is.
+func onlyTaken(book model.Book) func(string) bool {
+	taken, own := map[string]bool{}, map[string]bool{}
+	for _, r := range book.Rules {
+		for _, b := range r.Bindings {
+			if b.Taken {
+				taken[b.Tool] = true
+			} else {
+				own[b.Tool] = true
+			}
+		}
+	}
+	return func(tool string) bool { return taken[tool] && !own[tool] }
 }

@@ -27,7 +27,7 @@ type heldNames struct {
 // folder dir holds the table files. The book is read through the Store, and a
 // rulebook the store refuses is one finding in the store's words, which name
 // the file and the line.
-func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir string, list heldNames, compose func(model.Book) (format.Composed, error)) (BookReport, error) {
+func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir string, list heldNames) (BookReport, error) {
 	names, notice := list.names, list.notice
 	var files []model.StoreFile
 	load := storeLoad(p)
@@ -61,13 +61,6 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 	if r.sites, err = ruleSites(dir, files); err != nil {
 		return BookReport{}, maskErr(names, err)
 	}
-	var composed format.Composed
-	if compose != nil {
-		if composed, err = compose(l.Book); err != nil {
-			return BookReport{}, maskErr(names, err)
-		}
-	}
-	_, composed.BesideRulebook = p.Tree.(ownTree)
 	if err := format.CheckTables(p.Tree, root, &l, r.sites); err != nil {
 		return BookReport{}, maskErr(names, err)
 	}
@@ -77,17 +70,14 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 		r.add(found)
 		r.prose = append(r.prose, found.Prose)
 	}
-	// The same contract with the parent and the imports as in the old form.
-	broken, unchecked, err := format.TableContracts(l, composed, r.sites, format.TableFiles{
-		Extends: format.RulebookFile, Imports: format.RulebookFile})
-	if err != nil {
-		return BookReport{}, maskErr(names, err)
+	// a project's own folder may tighten a rule of the rulebook beside it,
+	// which the join with that rulebook checks
+	if _, own := p.Tree.(ownTree); !own {
+		for _, f := range tightenedInPlace(l.Book.Rules, r.sites) {
+			r.add(f)
+			r.prose = append(r.prose, f.Prose)
+		}
 	}
-	for _, f := range broken {
-		r.add(f)
-		r.prose = append(r.prose, f.Prose)
-	}
-	r.note(unchecked)
 	r.Notices = append(r.Notices, r.settingsNotices()...)
 	listed, unlisted := handWrittenFindings(ctx, p, root, l, below(dir, format.RulebookFile))
 	for _, f := range slices.Concat(bad, listed, namesInTables(names, l.Book, read())) {
@@ -98,7 +88,7 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 		file, line := placeOf(n)
 		r.Notices = append(r.Notices, model.Notice{Entity: entityOf(n), Msg: n.Msg, File: file, Line: line})
 	}
-	code, written, err := tableCode(p, root, l, composed)
+	code, written, err := tableCode(p, root, l)
 	if err != nil {
 		return BookReport{}, maskErr(names, err)
 	}
@@ -111,6 +101,23 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 	r.Findings = append(r.Findings, inDir(dir, held)...)
 	masked(names, &r)
 	return r, nil
+}
+
+// tightenedInPlace is a finding for each binding that names a rule it
+// tightens: a rulebook's rules are its own, and an own rule is bound in place.
+func tightenedInPlace(rules []model.Rule, sites map[string]format.Site) []format.Finding {
+	var out []format.Finding
+	for _, r := range rules {
+		for _, b := range r.Bindings {
+			if b.Tightens != "" {
+				// a binding stands on its rule's line
+				s := sites["rule:"+string(r.ID)]
+				out = append(out, format.Finding{File: s.File, Line: s.Line,
+					Msg: fmt.Sprintf("tightens names %s, and a rulebook tightens no rule: drop tightens, and state the binding as it is meant", b.Tightens)})
+			}
+		}
+	}
+	return out
 }
 
 // unlisted notes that the names check did not run, for a report that holds no

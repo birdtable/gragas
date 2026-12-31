@@ -34,9 +34,17 @@ func (e *packageProject) based() {
 // book, as edit changes it.
 func (e *packageProject) relock(t *testing.T, book map[string]string, version string, edit func(*model.LockRecord)) {
 	t.Helper()
-	r := model.LockRecord{Release: "example", Version: version, Fingerprint: porttest.TreeSum(book), Package: packageIn,
-		Files: []model.LockFile{{Path: format.RulebookFile, Digest: digest.Prefixed([]byte(book[format.RulebookFile]))}},
-		Tools: []model.LockFile{}, Plugins: []model.LockPlugin{}}
+	r := model.LockRecord{
+		Rulebooks: []model.LockRulebook{{
+			Release:     "example",
+			Version:     version,
+			Fingerprint: porttest.TreeSum(book),
+			Package:     packageIn,
+			Files:       []model.LockFile{{Path: format.RulebookFile, Digest: digest.Prefixed([]byte(book[format.RulebookFile]))}},
+			Plugins:     []model.LockPlugin{},
+		}},
+		Tools: []model.LockFile{},
+	}
 	if edit != nil {
 		edit(&r)
 	}
@@ -126,7 +134,7 @@ func TestCheckTakesAPackageSomeoneVouchesFor(t *testing.T) {
 		{name: "a lock changed by itself", tags: 1, says: "has to confirm it", prepare: func(t *testing.T, e *packageProject) {
 			t.Helper()
 			e.based()
-			e.relock(t, e.book, "1.0.0", func(r *model.LockRecord) { r.Commit = strings.Repeat("d", 40) })
+			e.relock(t, e.book, "1.0.0", func(r *model.LockRecord) { r.Head().Commit = strings.Repeat("d", 40) })
 		}},
 		{name: "no merge base", tags: 1, says: "has to confirm it", prepare: func(*testing.T, *packageProject) {}},
 		{name: "no merge base, and a tag that states it", tags: 1, ready: true, prepare: func(_ *testing.T, e *packageProject) { e.states("1.0.0", e.book) }},
@@ -235,7 +243,7 @@ func TestAMovedTagWarnsBesideAPackageToo(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			e := packageProjectOf(t)
-			e.relock(t, e.book, "1.0.0", func(r *model.LockRecord) { r.Commit = locked })
+			e.relock(t, e.book, "1.0.0", func(r *model.LockRecord) { r.Head().Commit = locked })
 			if c.based {
 				e.based()
 			}

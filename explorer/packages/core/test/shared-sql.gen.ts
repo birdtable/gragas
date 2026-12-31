@@ -166,6 +166,12 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     rung: "BIGINT",
     result: "VARCHAR",
   },
+  row_rulebooks: {
+    table_name: "VARCHAR",
+    row_id: "VARCHAR",
+    rulebook: "VARCHAR",
+    content: "JSON",
+  },
   rule_answers: {
     package_id: "BIGINT",
     rule_id: "VARCHAR",
@@ -246,22 +252,23 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     copy_threshold_rows: "BIGINT",
     agents_max_file_bytes: "BIGINT",
     review_max_file_bytes: "BIGINT",
+    require: "VARCHAR[]",
     licence_rules: "VARCHAR",
     licence_checker_code: "VARCHAR",
     licence_presets: "VARCHAR",
   },
-  rulebook_extends: {
+  rulebook_base: {
+    only_row: "BIGINT",
     other_rulebook: "VARCHAR",
     version: "VARCHAR",
     source: "VARCHAR",
-    content_hash: "VARCHAR",
+    fingerprint: "VARCHAR",
+    publishers: "VARCHAR[]",
   },
-  rulebook_imports: {
+  rulebook_bases: {
     other_rulebook: "VARCHAR",
     version: "VARCHAR",
-    source: "VARCHAR",
-    content_hash: "VARCHAR",
-    takes: "VARCHAR[]",
+    fingerprint: "VARCHAR",
   },
   rulebook_owners: {
     owner_id: "VARCHAR",
@@ -277,6 +284,8 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     review_by: "VARCHAR",
     zero_by: "VARCHAR",
     files: "VARCHAR[]",
+    from: "VARCHAR",
+    level: "VARCHAR",
   },
   saved_queries: {
     name: "VARCHAR",
@@ -405,7 +414,7 @@ export const views: readonly { readonly name: string; readonly sql: string }[] =
   },
   {
     "name": "rule_file_groups",
-    "sql": "WITH of_packages AS (SELECT DISTINCT rule_id FROM rule_scopes WHERE rule_id NOT IN (SELECT rule_id FROM rule_globs WHERE NOT is_exemption)), reached AS (SELECT DISTINCT rule_id, scope_id FROM file_rules), told AS (SELECT rule_id, scope_id FROM reached WHERE rule_id NOT IN (SELECT rule_id FROM of_packages)), asked AS (SELECT o.rule_id, coalesce(string_agg(t.tag_id, chr(10) ORDER BY t.tag_id) FILTER (WHERE NOT t.is_excluded), '') AS tags, coalesce(string_agg(t.tag_id, chr(10) ORDER BY t.tag_id) FILTER (WHERE t.is_excluded), '') AS excluded FROM told o LEFT JOIN (SELECT s.scope_id, s.tag_id, s.is_excluded FROM scope_tags s JOIN tag_levels l ON l.tag_id = s.tag_id AND l.field = 'path') t ON t.scope_id = o.scope_id GROUP BY o.rule_id, o.scope_id), grouped AS (SELECT DISTINCT split_part(rule_id, '.', 1) AS part, tags, excluded, rule_id FROM asked), of_tags AS (SELECT g.tags, string_agg(DISTINCT m.pattern, chr(10) ORDER BY m.pattern) AS patterns FROM (SELECT DISTINCT tags FROM grouped) g JOIN tag_matchers m ON m.matcher_kind = 'path' AND list_contains(string_split(g.tags, chr(10)), m.tag_id) GROUP BY g.tags), folders AS (SELECT t.tag_id AS part, CASE WHEN p.path = '.' THEN '**' ELSE p.path || '/' || '**' END AS pattern FROM packages p JOIN (SELECT package_id, tag_id FROM package_tags UNION SELECT d.package_id, c.implied_tag_id FROM package_tags d JOIN tag_closure c USING (tag_id)) t USING (package_id) JOIN tag_levels l ON l.tag_id = t.tag_id AND l.field = 'part'), whole AS (SELECT part, CASE WHEN bool_or(pattern = '**') THEN '**' ELSE string_agg(DISTINCT pattern, chr(10) ORDER BY pattern) END AS patterns FROM folders GROUP BY part) SELECT g.rule_id, g.part, g.tags, g.excluded, coalesce(o.patterns, w.patterns) AS patterns FROM grouped g JOIN whole w ON w.part = g.part LEFT JOIN of_tags o ON o.tags = g.tags"
+    "sql": "WITH of_packages AS (SELECT DISTINCT rule_id FROM rule_scopes WHERE rule_id NOT IN (SELECT rule_id FROM rule_globs WHERE NOT is_exemption)), reached AS (SELECT DISTINCT rule_id, scope_id FROM file_rules), told AS (SELECT rule_id, scope_id FROM reached WHERE rule_id NOT IN (SELECT rule_id FROM of_packages)), asked AS (SELECT o.rule_id, coalesce(string_agg(t.tag_id, chr(10) ORDER BY t.tag_id) FILTER (WHERE NOT t.is_excluded), '') AS tags, coalesce(string_agg(t.tag_id, chr(10) ORDER BY t.tag_id) FILTER (WHERE t.is_excluded), '') AS excluded FROM told o LEFT JOIN (SELECT s.scope_id, s.tag_id, s.is_excluded FROM scope_tags s JOIN tag_levels l ON l.tag_id = s.tag_id AND l.field = 'path') t ON t.scope_id = o.scope_id GROUP BY o.rule_id, o.scope_id), grouped AS (SELECT DISTINCT split_part(regexp_replace(rule_id, '^.*:', ''), '.', 1) AS part, tags, excluded, rule_id FROM asked), of_tags AS (SELECT g.tags, string_agg(DISTINCT m.pattern, chr(10) ORDER BY m.pattern) AS patterns FROM (SELECT DISTINCT tags FROM grouped) g JOIN tag_matchers m ON m.matcher_kind = 'path' AND list_contains(string_split(g.tags, chr(10)), m.tag_id) GROUP BY g.tags), folders AS (SELECT t.tag_id AS part, CASE WHEN p.path = '.' THEN '**' ELSE p.path || '/' || '**' END AS pattern FROM packages p JOIN (SELECT package_id, tag_id FROM package_tags UNION SELECT d.package_id, c.implied_tag_id FROM package_tags d JOIN tag_closure c USING (tag_id)) t USING (package_id) JOIN tag_levels l ON l.tag_id = t.tag_id AND l.field = 'part'), whole AS (SELECT part, CASE WHEN bool_or(pattern = '**') THEN '**' ELSE string_agg(DISTINCT pattern, chr(10) ORDER BY pattern) END AS patterns FROM folders GROUP BY part) SELECT g.rule_id, g.part, g.tags, g.excluded, coalesce(o.patterns, w.patterns) AS patterns FROM grouped g JOIN whole w ON w.part = g.part LEFT JOIN of_tags o ON o.tags = g.tags"
   }
 ]
 ;
@@ -415,7 +424,7 @@ export const savedQueries: readonly { readonly name: string; readonly descriptio
   {
     "name": "agent-rules",
     "description": "the rules in force that no tool is proven to check, each under the part and the file tags its scope asks for, with the patterns that attach them",
-    "sql": "SELECT coalesce(b.name, 'rules') AS rulebook, g.part, g.tags, g.excluded, g.patterns, g.rule_id, regexp_replace(u.statement, '\\s+', ' ', 'g') AS statement, coalesce(b.docs_url, '') AS docs_url FROM rule_file_groups g JOIN rules u USING (rule_id) LEFT JOIN rulebook b ON true WHERE g.rule_id NOT IN (SELECT rule_id FROM rule_standing WHERE standing = 'enforced') ORDER BY g.part, g.tags, g.excluded, g.rule_id"
+    "sql": "SELECT coalesce(o.rulebook, b.name, 'rules') AS rulebook, g.part, g.tags, g.excluded, g.patterns, g.rule_id, regexp_replace(u.statement, '\\s+', ' ', 'g') AS statement, CASE WHEN o.rulebook IS NULL THEN coalesce(b.docs_url, '') ELSE coalesce(d.content->>'$.docs_url', '') END AS docs_url FROM rule_file_groups g JOIN rules u USING (rule_id) LEFT JOIN rulebook b ON true LEFT JOIN row_rulebooks o ON o.table_name = 'rules' AND o.row_id = g.rule_id AND regexp_replace(g.rule_id, ':[^:]*$', '') = o.rulebook LEFT JOIN row_rulebooks d ON d.table_name = 'rulebook' AND d.row_id = o.rulebook WHERE g.rule_id NOT IN (SELECT rule_id FROM rule_standing WHERE standing = 'enforced') ORDER BY g.part, rulebook, g.tags, g.excluded, g.rule_id"
   },
   {
     "name": "agent-index",

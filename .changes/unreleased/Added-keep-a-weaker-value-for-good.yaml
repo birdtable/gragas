@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  Where `init`, `preset` and `upgrade` ask about a weaker line of your own, you can now keep its value for good: the pin gets a line of `change` with that value and your reason, the rule stays on, and the plan names the line to take out of your file.
+time: 2026-12-31T01:50:00Z

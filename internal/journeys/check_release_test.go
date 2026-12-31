@@ -125,26 +125,19 @@ func builtProject(t *testing.T, edits ...func(*testing.T, builtSource)) (dir str
 	return dir, env
 }
 
-// TestEveryProjectCommandReadsABuiltRelease: on one release of an overlay made
+// TestEveryProjectCommandReadsABuiltRelease: on one release made
 // by gragas release, the project's commands each read the release from its bundle, and
 // check then finds a breach put into the project.
 // Risk: a command that reads a built release as a source rulebook ends not
 // ready right after init, and a check that ends done on it judges nothing.
 func TestEveryProjectCommandReadsABuiltRelease(t *testing.T) {
 	t.Parallel()
-	dir, env := builtProject(t, overParent)
+	dir, env := builtProject(t)
 	ends(t, "check with no breach", run(t, dir, env, "check"), 0, "done")
 	// status names a rule on the screen only where nothing holds it
 	ends(t, "status", run(t, dir, env, "status", "--json"), 0, "base.errors.1")
-	// the parent was released from a folder of this machine, which a release
-	// does not name, so explain and tools say what is missing and fetch nothing
-	ends(t, "explain", run(t, dir, env, "explain", "base.errors.1"), 4, "not ready", "fixture-parent 0.9.0", "names no source for its parent")
-	ends(t, "tools", run(t, dir, env, "tools"), 4, "not ready", "fixture-parent 0.9.0", "names no source for its parent")
-	for _, name := range []string{"check", "status", "explain", "tools", "coverage"} {
-		if r := run(t, dir, env, name); strings.Contains(flat(r.stdout+r.stderr), "gragas fetch") {
-			t.Errorf("%s names gragas fetch, which fetches no parent in a project:\n%s%s", name, r.stdout, r.stderr)
-		}
-	}
+	ends(t, "explain", run(t, dir, env, "explain", "base.errors.1"), 0, "base.errors.1")
+	ends(t, "tools", run(t, dir, env, "tools"), 0, "done")
 	ends(t, "coverage", run(t, dir, env, "coverage"), 0, "done")
 	// the release places no file in a project, and preset says so once it is read
 	ends(t, "preset", run(t, dir, env, "preset"), 4, "not ready", "places no file in a project")

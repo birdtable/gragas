@@ -29,7 +29,12 @@ func (r upgradeRead) installed(ctx context.Context, old pinnedRelease) ([]instal
 	if err != nil {
 		return nil, fmt.Errorf("read the project %s: %w", r.l.Root, err)
 	}
-	units, _, _, err := projectUnits(ctx, r.p, repo, r.l, r.ask, nil)
+	// a package's level line may name another rulebook of the pin than the one that moves
+	l := r.l
+	if r.several != nil {
+		l = r.several.whole
+	}
+	units, _, _, err := projectUnits(ctx, r.p, repo, l, r.ask, nil)
 	if err != nil {
 		return nil, projectNotReady(err)
 	}

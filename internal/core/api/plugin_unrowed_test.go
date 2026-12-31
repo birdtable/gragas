@@ -112,10 +112,10 @@ func TestALockWithoutAPluginsRowIsRefused(t *testing.T) {
 			}
 			held, b, _, _ := pinnedWith(t, ships, rows, func(files map[string]string) {
 				files[unrowedLock] = lockWith(t, files[unrowedLock], func(l *model.LockRecord) {
-					had := l.Files[0].Digest
-					l.Files = nil
+					had := l.First().Files[0].Digest
+					l.Head().Files = nil
 					for _, at := range lists {
-						l.Files = append(l.Files, model.LockFile{Path: at, Digest: had})
+						l.Head().Files = append(l.First().Files, model.LockFile{Path: at, Digest: had})
 					}
 				})
 			})
@@ -187,7 +187,7 @@ func TestAnUpgradeOverALockWithoutARowAsksForItsTarget(t *testing.T) {
 	u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: map[string]string{"1.0.0": placedText, "1.1.0": placedText},
 		spoil: mergesOwn(), files: map[string]string{ownAt: ownText}, ask: func(a *coreapi.ProjectAsk) { a.Line = spaced }}
 	from := u.release(t, "1.0.0")
-	u.files[upLock] = lockWith(t, upLockOf("1.0.0", porttest.TreeSum(from), from), func(l *model.LockRecord) { l.Plugins = nil })
+	u.files[upLock] = lockWith(t, upLockOf("1.0.0", porttest.TreeSum(from), from), func(l *model.LockRecord) { l.Head().Plugins = nil })
 	tree := u.release(t, "1.1.0")
 	shipsPlugin(t, tree, "other", extending)
 	u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
@@ -206,7 +206,7 @@ func TestAnUpgradeOverALockWithoutARowAsksForItsTarget(t *testing.T) {
 		return ch
 	}
 	before, _ := w.File(b.root, upLock)
-	if lock, err := project.ReadLockRecord(upLock, []byte(before)); err != nil || len(lock.Plugins) != 0 || !strings.Contains(before, "plugins/standin/1.0.0/plugin.json") {
+	if lock, err := project.ReadLockRecord(upLock, []byte(before)); err != nil || len(lock.First().Plugins) != 0 || !strings.Contains(before, "plugins/standin/1.0.0/plugin.json") {
 		t.Fatalf("the lock before is %s, %v; want one that lists a plugin's files and has no row", before, err)
 	}
 
@@ -229,10 +229,10 @@ func TestAnUpgradeOverALockWithoutARowAsksForItsTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	ships := shippedIn(tree)
-	if len(ships) != 2 || len(lock.Plugins) != len(ships) {
-		t.Fatalf("the lock has the rows %+v; want one for each of the %d plugins", lock.Plugins, len(ships))
+	if len(ships) != 2 || len(lock.First().Plugins) != len(ships) {
+		t.Fatalf("the lock has the rows %+v; want one for each of the %d plugins", lock.First().Plugins, len(ships))
 	}
-	for _, row := range lock.Plugins {
+	for _, row := range lock.First().Plugins {
 		if want := string(pluginbundle.BundleOf(ships[model.PluginRef{Name: row.Name, Version: row.Version}]).Read); row.Digest != want {
 			t.Errorf("the row of %s %s is at %s; want %s", row.Name, row.Version, row.Digest, want)
 		}

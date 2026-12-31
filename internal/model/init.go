@@ -6,7 +6,7 @@ package model
 type InitForm struct {
 	// Name is the rulebook's short name, a slug.
 	Name string
-	// Kind is base, overlay, companion or fork. An archived rulebook is
+	// Kind is base, companion or fork. An archived rulebook is
 	// never started.
 	Kind IdentityKind
 	// Version is the starting version the first release publishes unchanged.
@@ -22,13 +22,6 @@ type InitForm struct {
 	Owners []string
 	// Governance is how the rulebook takes changes.
 	Governance Governance
-	// Extends is the parent of an overlay at a pin, with the content hash of
-	// that release as given. Nothing fetches the parent here, so the hash is
-	// not verified.
-	Extends *Extends
-	// Imports are the parts taken from other rulebooks, each at a pin and
-	// with its content hash as given.
-	Imports []Import
 	// Layer and Part are the first layer and part of the structure.
 	Layer, Part Named
 }

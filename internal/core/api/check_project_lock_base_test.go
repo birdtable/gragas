@@ -16,8 +16,23 @@ import (
 // release's own version, and check stays green.
 func TestALockWithAnotherFingerprintAtOneVersionIsAFinding(t *testing.T) {
 	t.Parallel()
-	was := model.LockRecord{Release: "example", Version: "1.0.0", Commit: strings.Repeat("ab", 20), Fingerprint: "t2:" + strings.Repeat("a", 64),
-		Files: []model.LockFile{}, Tools: []model.LockFile{}, Plugins: []model.LockPlugin{}}
+	was := model.LockRecord{
+		Rulebooks: []model.LockRulebook{{
+			Release:     "example",
+			Version:     "1.0.0",
+			Commit:      strings.Repeat("ab", 20),
+			Fingerprint: "t2:" + strings.Repeat("a", 64),
+			Files:       []model.LockFile{},
+			Plugins:     []model.LockPlugin{},
+		}, {
+			Release:     "second",
+			Version:     "1.0.0",
+			Fingerprint: "t2:" + strings.Repeat("c", 64),
+			Files:       []model.LockFile{},
+			Plugins:     []model.LockPlugin{},
+		}},
+		Tools: []model.LockFile{},
+	}
 	other := "t2:" + strings.Repeat("b", 64)
 	for name, c := range map[string]struct {
 		version, sum string
@@ -28,13 +43,17 @@ func TestALockWithAnotherFingerprintAtOneVersionIsAFinding(t *testing.T) {
 		atBase      string
 		link, noRef bool
 		unchecked   string
+		// ofSecond moves the second rulebook's release, and not the first's.
+		ofSecond bool
 	}{
-		"the same":        {version: "1.0.0", sum: was.Fingerprint},
-		"another sum":     {version: "1.0.0", sum: other, findings: 1},
-		"another version": {version: "1.2.0", sum: other},
-		"no base ref":     {version: "1.0.0", sum: other, noRef: true, unchecked: "no base ref is named"},
-		"a link at base":  {version: "1.0.0", sum: other, link: true, unchecked: project.LockPath + " is a symbolic link at the merge base"},
-		"unreadable":      {version: "1.0.0", sum: other, atBase: "{", unchecked: project.LockPath + " at the merge base could not be read"},
+		"the same":                           {version: "1.0.0", sum: was.First().Fingerprint},
+		"another sum":                        {version: "1.0.0", sum: other, findings: 1},
+		"another version":                    {version: "1.2.0", sum: other},
+		"another sum of the second rulebook": {version: "1.0.0", sum: other, findings: 1, ofSecond: true},
+		"no base ref":                        {version: "1.0.0", sum: other, noRef: true, unchecked: "no base ref is named"},
+		"a link at base":                     {version: "1.0.0", sum: other, link: true, unchecked: project.LockPath + " is a symbolic link at the merge base"},
+		"unreadable":                         {version: "1.0.0", sum: other, atBase: "{", unchecked: project.LockPath + " at the merge base could not be read"},
+		"the form before":                    {version: "1.0.0", sum: other, atBase: `{"format":4,"release":"example"}` + "\n", unchecked: "written by another gragas than this one (the lock is of format 4, and this gragas reads format 5 alone), so this run cannot compare with it: the rules that wait and the files gragas wrote were not held to it either"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -45,7 +64,12 @@ func TestALockWithAnotherFingerprintAtOneVersionIsAFinding(t *testing.T) {
 			files := map[string]string{"a.go": "package p\n"}
 			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "gragas", "record-store-mutation-1")), files, "go")
 			now := was
-			now.Version, now.Fingerprint = c.version, c.sum
+			now.Rulebooks = slices.Clone(was.Rulebooks)
+			at := 0
+			if c.ofSecond {
+				at = 1
+			}
+			now.Rulebooks[at].Version, now.Rulebooks[at].Fingerprint = c.version, c.sum
 			l.Records.Lock = &now
 			rev := porttest.Rev{Commit: "c0", Files: map[string]string{project.LockPath: string(base)}}
 			if c.atBase != "" {
@@ -95,8 +119,18 @@ func TestALockWhoseGragasRowNoRunWritesIsAFinding(t *testing.T) {
 		s := strings.Repeat(c, 64)
 		return model.LockGragas{Version: version, Sums: model.GragasSums{DarwinArm64: s, LinuxAmd64: s, LinuxArm64: s, WindowsAmd64: s}}
 	}
-	was := model.LockRecord{Release: "example", Version: "1.0.0", Commit: strings.Repeat("ab", 20), Fingerprint: "t2:" + strings.Repeat("a", 64),
-		Files: []model.LockFile{}, Tools: []model.LockFile{}, Plugins: []model.LockPlugin{}, Gragas: row("0.9.0", "a")}
+	was := model.LockRecord{
+		Rulebooks: []model.LockRulebook{{
+			Release:     "example",
+			Version:     "1.0.0",
+			Commit:      strings.Repeat("ab", 20),
+			Fingerprint: "t2:" + strings.Repeat("a", 64),
+			Files:       []model.LockFile{},
+			Plugins:     []model.LockPlugin{},
+		}},
+		Tools:  []model.LockFile{},
+		Gragas: row("0.9.0", "a"),
+	}
 	for name, c := range map[string]struct {
 		release, version string
 		now              model.LockGragas
@@ -118,7 +152,8 @@ func TestALockWhoseGragasRowNoRunWritesIsAFinding(t *testing.T) {
 			files := map[string]string{"a.go": "package p\n"}
 			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "gragas", "record-store-mutation-1")), files, "go")
 			now := was
-			now.Release, now.Version, now.Gragas = c.release, c.version, c.now
+			now.Rulebooks = slices.Clone(was.Rulebooks)
+			now.Head().Release, now.Head().Version, now.Gragas = c.release, c.version, c.now
 			l.Records.Lock = &now
 			w.SeedRepo(l.Root, porttest.Repo{Index: files,
 				Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0", {"HEAD", "HEAD"}: "head"},

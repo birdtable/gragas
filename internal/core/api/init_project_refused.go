@@ -15,6 +15,9 @@ import (
 // that asks for a newer gragas. Any other error, a disk or a network that
 // failed, is itself and ends it failed.
 func (f ProjectInit) refusedPlan(err error, again string, say func(string) string) error {
+	if e, ok := errors.AsType[*entryFault](err); ok {
+		f, err = e.of, e.err
+	}
 	if ref, ok := errors.AsType[*release.Refusal](err); ok {
 		if ref.Word == model.NotReady {
 			return &apply.NotReadyError{Reason: ref.Msg, Hint: ref.Hint, Advice: ref.Advice}

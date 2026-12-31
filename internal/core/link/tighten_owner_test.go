@@ -72,18 +72,3 @@ func TestAChildThatAddsAnOwnerTightensNothing(t *testing.T) {
 		}
 	}
 }
-
-// TestResolveRefusesAChildThatAddsAnOwner: the parent's entry stands, and the
-// error names the layer and the rule.
-func TestResolveRefusesAChildThatAddsAnOwner(t *testing.T) {
-	t.Parallel()
-	parent, child := ownerChain(model.SeverityError, model.SeverityError)
-	got, err := Resolve(model.Book{Identity: model.RulebookIdentity{Name: "over"}, Rules: []model.Rule{child}},
-		[]model.ChainLayer{{Name: "base", Book: model.Book{Rules: []model.Rule{parent}}}})
-	if err == nil || !strings.Contains(err.Error(), "layer over: rule c.a.1") {
-		t.Errorf("error %v", err)
-	}
-	if len(got.Entries) != 1 || got.Entries[0].Rule != "p.a.1" || got.Entries[0].Binding.Owner != nil {
-		t.Errorf("entries %+v", got.Entries)
-	}
-}

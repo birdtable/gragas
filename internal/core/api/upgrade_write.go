@@ -37,6 +37,10 @@ func upgradeScope(folder string, ua UpgradeAsk) []string {
 // what place made of the files the target places, with what it was decided
 // from.
 type upgradeWrite struct {
+	// answered is the pin with what the command answered for its rulebooks, nil
+	// for no answer, and bookRows what the plan says of their settings.
+	answered             *commandAnswers
+	bookRows             []string
 	r                    upgradeRead
 	by                   model.Stamp
 	pinAt, lockAt, state ledgerFile
@@ -48,6 +52,8 @@ type upgradeWrite struct {
 	// seen is what the record of weaker lines is written from
 	seen       *weakerSeen
 	placedFrom []model.Input
+	// packages are the pins of the project's packages.
+	packages []project.PackagePin
 	// installed is the package the next lock names.
 	installed string
 	// changesWere are the pin's lines of change as it holds them, and moved and
@@ -55,14 +61,20 @@ type upgradeWrite struct {
 	changesWere []model.PinChange
 	moved       []project.ChangeMove
 	values      []project.ChangeValue
+	words       []project.WordsQuestion
 	openRows    []string
 	// held are the rules that wait, as the next lock has them.
 	held []model.LockWait
 	// off are the tools the target builds to no file, and waits those whose first
 	// build waits for an approval, so that no one can tell yet.
 	off, waits map[string]bool
-	// shipped are the plugins of the release the upgrade moves to.
+	// shipped are the plugins of the release the upgrade moves to, and each
+	// those of each entry's where the pin lists several.
 	shipped []releasedPlugin
+	each    []releasePlugged
+	// yes are the publishers of the moved rulebook's checks as the yes leaves
+	// them.
+	yes []string
 	// brings is the approvals those want on this machine.
 	brings *pluginsYes
 	// agents is what becomes of the harnesses' files, agentSections what the
@@ -101,12 +113,13 @@ func (w *upgradeWrite) read() error {
 // preset do. A file someone changed or wrote is refused by name.
 func (w *upgradeWrite) place(ctx context.Context, from, to pinnedRelease) error {
 	r, l, held := w.r, w.r.l, w.r.lock.Tools
+	moved := r.moved()
 	// a file changed in this machine's cache is no fault of the release
 	unfit := func(err error) error {
 		if ref, refused := errors.AsType[*release.Refused](err); refused && ref.Cause == release.FileChanged {
 			return r.manifestsUnread(to, err)
 		}
-		return refusedOver(err, advise(r.maintainer("to mend release "+to.pin.version)), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
+		return refusedOver(err, advise(r.maintainer("to mend release "+to.pin.version)), "release %s of %s: %v", to.pin.version, to.pin.rulebook, err)
 	}
 	// read first: what is no refusal here is a copy that cannot be read
 	var err error
@@ -122,12 +135,19 @@ func (w *upgradeWrite) place(ctx context.Context, from, to pinnedRelease) error 
 	}
 	words := placeWords{again: r.command(), say: r.say}
 	w.brings = &pluginsYes{trust: r.p.Trust, line: r.ask.Line, say: r.say}
-	if err := w.brings.ask(ctx, w.shipped, harnessRelease{rulebook: l.Pin.Rulebook, source: l.Pin.Source, version: to.pin.version, hash: to.held.Hash}); err != nil {
+	if err := w.approvals(ctx, to, moved); err != nil {
 		return err
 	}
 	own := r.ask.own(r.p.Tree, l.Root, l.Folder, words).over(w.shipped, w.brings)
 	own.keep = r.keep
 	r.keep.pin, r.keep.say = w.pinAt.file, own.say
+	over := l.Pin.Changes
+	if l.Pin, w.bookRows, err = answeredPin(ctx, r.p, l, answeredOver{day: dateOf(r.ask.Today), book: to.book, say: own.say}, r.ask.Books); err != nil {
+		return err
+	}
+	if r.ask.Books.given() {
+		w.answered = &commandAnswers{pin: l.Pin, over: over}
+	}
 	in, err := bookedAt(ctx, r.p, l, r.ask, to, projectBooked{pinned: l.Pin.Places, held: held})
 	if err != nil {
 		return inOneCommit(err, from.book)
@@ -137,7 +157,7 @@ func (w *upgradeWrite) place(ctx context.Context, from, to pinnedRelease) error 
 	if _, err := newPlaceFill(in.book, l.Pin.Places); err != nil {
 		return &apply.NotReadyError{Reason: saidSentence(err.Error(), r.say), Hint: "name in .gragas/pin.json only places the release declares", Advice: true}
 	}
-	in.checkers = checkerSiteOf(l, to, r.publishers)
+	in.checkers = w.checkers(l, to)
 	in.checkers.place = w.installed
 	if w.held, err = w.heldRules(ctx, own, from, to, in, files); err != nil {
 		return err
@@ -156,9 +176,13 @@ func (w *upgradeWrite) place(ctx context.Context, from, to pinnedRelease) error 
 	if len(w.notes) > 0 {
 		w.asked = askedSaid(words.say, files.asked)
 	}
-	at := l
-	at.Packages = in.packages
-	at.Pin.Version, at.Records.Lock = to.pin.version, &model.LockRecord{Tools: held, Waits: w.held}
+	w.packages = in.packages
+	at := l.WithPackages(in.packages)
+	moved.Version = to.pin.version
+	at.Pin, at.Records.Lock = pinWith(at.Pin, r.at, moved), &model.LockRecord{Tools: held, Waits: w.held}
+	if r.several != nil {
+		at.Records.Lock.Rulebooks = l.Records.Lock.Rulebooks
+	}
 	w.seen = &weakerSeen{}
 	// the project's lines, and what agents are told of them, are read with its
 	// own rules among the release's
@@ -178,6 +202,37 @@ func (w *upgradeWrite) place(ctx context.Context, from, to pinnedRelease) error 
 	return err
 }
 
+// approvals asks this machine for the approval of the plugins of the release
+// to, of every entry's where the pin lists several.
+func (w *upgradeWrite) approvals(ctx context.Context, to pinnedRelease, moved model.PinEntry) error {
+	s := w.r.several
+	if s == nil {
+		return w.brings.ask(ctx, w.shipped, harnessRelease{rulebook: moved.Rulebook, source: moved.Source, version: to.pin.version, hash: to.held.Hash})
+	}
+	var err error
+	if w.each, err = pluginRows(w.r.p.Tree, to); err != nil {
+		return err
+	}
+	var of [][]releasedPlugin
+	var each []harnessRelease
+	for i, at := range s.tos {
+		of, each = append(of, w.each[i].shipped), append(each, harnessRelease{rulebook: at.pin.rulebook, source: at.pin.source, version: at.pin.version, hash: w.each[i].hash})
+	}
+	return w.brings.askEach(ctx, of, each)
+}
+
+// checkers is where the checkers of the release to come from. A yes on the
+// command counts for the rulebook that moves alone.
+func (w upgradeWrite) checkers(l project.Loaded, to pinnedRelease) checkerSite {
+	if w.r.several == nil {
+		return checkerSiteOf(l, to, w.r.publishers)
+	}
+	moved := w.r.moved()
+	moved.Publishers = w.yes
+	l.Pin = pinWith(l.Pin, w.r.at, moved)
+	return checkerSiteOf(l, to, nil)
+}
+
 // besidePin is name in the project's folder, "" for no name.
 func besidePin(l project.Loaded, name string) string {
 	if name == "" {
@@ -186,21 +241,44 @@ func besidePin(l project.Loaded, name string) string {
 	return path.Join(l.Folder, name)
 }
 
+// withPlugins is next, the lock of the rulebook that moves, with the plugins of
+// its new release and the files the harnesses write; over a pin of several it is
+// the whole lock.
+func (w upgradeWrite) withPlugins(next model.LockRecord) model.LockRecord {
+	s := w.r.several
+	written := w.folders != nil
+	if written {
+		next.Written = w.agents.written
+	}
+	if s == nil {
+		if written {
+			next.Head().Plugins = w.agents.plugins
+		}
+		next.Head().Plugins = lockedPlugins(w.shipped, next)
+		return next
+	}
+	held := s.whole.Records.Lock.First().Plugins
+	if written {
+		held = w.agents.plugins
+	}
+	return lockRows(s.withRow(next), w.each, held)
+}
+
 // files is the reading of an upgrade that read got: its plan's input, the
 // files it depends on and the files it writes, the lock last.
 func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, error) {
 	l := w.r.l
 	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, plugins: w.brings, notes: w.notes, asked: w.asked, weaker: w.weaker, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
-	u.in.Skips, u.in.Placed, u.held = l.Pin.Skips, w.placed, planHeld{l: l, was: got.from.book, now: got.to.book, own: w.r.keep.own}
+	u.in.Skips, u.in.Placed, u.held = l.Pin.Skips, w.placed, planHeld{l: l.WithPackages(w.packages), was: got.from.book, now: got.to.book, own: w.r.keep.own}
 	scopes := packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book)
 	lines, err := upgradedRunLines(w.r.p.Tree, got.to, scopes, func(tool string) bool { return w.off[tool] || w.waits[tool] }, w.r.say)
 	if err != nil {
-		return upgrading{}, refusedOver(err, advise(w.r.maintainer("to mend release "+got.to.pin.version)), "release %s of %s: %v", got.to.pin.version, l.Pin.Rulebook, err)
+		return upgrading{}, refusedOver(err, advise(w.r.maintainer("to mend release "+got.to.pin.version)), "release %s of %s: %v", got.to.pin.version, got.to.pin.rulebook, err)
 	}
 	u.runLines = lines
 	u.in.Files = project.UpgradeFiles{Pin: w.pinAt.file, Lock: w.lockAt.file, History: path.Join(l.Folder, format.ProjectHistoryFile)}
-	u.in.Moved, u.in.Values = w.moved, w.values
+	u.in.Moved, u.in.Values, u.in.Words = w.moved, w.values, w.words
 	moves := project.Rekeys(project.SkipMoves(u.in))
 	state, write, err := w.withdrawals(got.src)
 	if err != nil {
@@ -211,7 +289,8 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 		u.inputs = append(u.inputs, w.state.input())
 		u.targets = append(u.targets, state)
 	}
-	if u.in.Pin != nil || u.in.Publishers != nil || len(moves) > 0 || len(u.in.ChangeEdits()) > 0 {
+	u.books = bookSections(w.bookRows, w.r.say)
+	if u.in.Pin != nil || u.in.Publishers != nil || len(moves) > 0 || len(u.in.ChangeEdits()) > 0 || w.answered != nil {
 		pin, err := w.nextPin(u.in, got, moves)
 		if err != nil {
 			return upgrading{}, err
@@ -219,9 +298,9 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 		u.targets = append(u.targets, pin)
 	}
 	u.targets = append(append(u.targets, w.placed.Targets...), w.agents.targets...)
-	next := w.nextLock(u.in, got.to.held)
-	next.Package = got.place
-	u.warning = movedTagSection(u.in.To, got.to.moved)
+	next := w.nextLock(u.in, got.one.held)
+	next.Head().Package = got.place
+	u.warning = movedTagSection(u.in.To, got.one.moved)
 	var rowLines []string
 	if next.Gragas, rowLines, err = gragasRow(w.r.stamp, w.r.checksums, next.Gragas); err != nil {
 		return upgrading{}, err
@@ -229,11 +308,12 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	if u.in.Gragas, u.ci, err = w.gragasMoves(next.Gragas.Version, got.to, scopes); err != nil {
 		return upgrading{}, err
 	}
-	if w.folders != nil {
-		next.Plugins, next.Written = w.agents.plugins, w.agents.written
+	was := *w.r.lock
+	if s := w.r.several; s != nil {
+		was = *s.whole.Records.Lock
 	}
-	next.Plugins = lockedPlugins(w.shipped, next)
-	if u.onCI, err = ciSections(w.r.lock.Plugins, next.Plugins, w.r.say); err != nil {
+	next = w.withPlugins(next)
+	if u.onCI, err = ciSections(lockPlugins(was), lockPlugins(next), w.r.say); err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
 	}
 	// no line of it holds a word of the project or its source, so the shown
@@ -254,12 +334,13 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 // nextPin is the pin with the publishers of the yes, and with the release got
 // where the upgrade moves it.
 func (w upgradeWrite) nextPin(in project.UpgradeInput, got upgradeGot, moves []project.SkipMove) (model.Target, error) {
-	pin := w.r.l.Pin
-	pin.Changes = w.changesWere
-	pin.Publishers = got.code.answer.Publishers
+	moved := w.r.moved()
+	moved.Publishers = got.code.answer.Publishers
 	if in.Pin != nil {
-		pin.Version = in.To
+		moved.Version = in.To
 	}
+	pin := pinWith(w.r.l.Pin, w.r.at, moved)
+	pin.Changes = w.changesWere
 	// a pin that no longer reads is refused by RewritePin
 	data, err := plannedPin(w.r.l.PinPath, w.pinAt.data, pin)
 	if err != nil {
@@ -267,6 +348,9 @@ func (w upgradeWrite) nextPin(in project.UpgradeInput, got upgradeGot, moves []p
 	}
 	if data, err = project.RekeySkips(data, moves); err == nil {
 		data, err = project.EditChanges(data, in.ChangeEdits())
+	}
+	if err == nil {
+		data, err = w.withAnswers(data)
 	}
 	if err != nil {
 		return model.Target{}, fmt.Errorf("the pin the upgrade would write is refused: %w", pinRefused(err))
@@ -282,17 +366,18 @@ func (w upgradeWrite) nextPin(in project.UpgradeInput, got upgradeGot, moves []p
 // said (movedTagSaid), and never written over the lock's.
 func (w upgradeWrite) nextLock(in project.UpgradeInput, held release.Fetched) model.LockRecord {
 	next := *w.r.lock
-	next.Provenance = w.upgraded(in)
-	next.Release, next.Version, next.Fingerprint = in.Rulebook, in.To, held.Hash
-	next.Commit = heldCommit(*w.r.lock, next.Release, next.Version, next.Fingerprint, held.Commit)
+	next.Rulebooks = slices.Clone(next.Rulebooks)
+	next.Head().Provenance = w.upgraded(in)
+	next.Head().Release, next.Head().Version, next.Head().Fingerprint = in.Rulebook, in.To, held.Hash
+	next.Head().Commit = heldCommit(*w.r.lock, next.First().Release, next.First().Version, next.First().Fingerprint, held.Commit)
 	next.Tools = slices.Concat([]model.LockFile{}, w.placed.Tools)
 	next.Waits = w.held
 	if in.From != in.To {
 		next.Asked = in.Asked()
 	}
-	next.Files = make([]model.LockFile, 0, len(held.List.Files))
+	next.Head().Files = make([]model.LockFile, 0, len(held.List.Files))
 	for _, f := range held.List.Files {
-		next.Files = append(next.Files, model.LockFile{Path: f.Path, Digest: digest.Prefix + f.Digest})
+		next.Head().Files = append(next.First().Files, model.LockFile{Path: f.Path, Digest: digest.Prefix + f.Digest})
 	}
 	return next
 }

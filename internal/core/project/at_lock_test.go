@@ -23,13 +23,13 @@ func loadLocked(t *testing.T, tree port.Tree, names port.FileNames, rd port.Read
 	}
 	var lock *model.LockRecord
 	if l.Pin.Version != "" {
-		lock = &model.LockRecord{Release: l.Pin.Rulebook, Version: l.Pin.Version, Fingerprint: noTree}
+		lock = &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: l.Pin.Rulebook, Version: l.Pin.Version, Fingerprint: noTree}}}
 		if got, err := rd.Medium.Held(t.Context(), l.Pin.Source, l.Pin.Version); err == nil {
 			sum, err := rd.Remote.SumFiles(t.Context(), got.Root)
 			if err != nil {
 				t.Fatal(err)
 			}
-			lock.Fingerprint = sum.Fingerprint
+			lock.Head().Fingerprint = sum.Fingerprint
 		}
 	}
 	return project.AtLock(t.Context(), tree, rd, l, lock, held)
@@ -63,7 +63,7 @@ func bumpedPin(t *testing.T, fetchLocked bool) (*porttest.World, project.Loaded)
 }
 
 func lockOf(version string) *model.LockRecord {
-	return &model.LockRecord{Release: "rulebook", Version: version}
+	return &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: "rulebook", Version: version}}}
 }
 
 // lockHolding is the lock of release version whose fingerprint is the sum of
@@ -79,7 +79,7 @@ func lockHolding(t *testing.T, w *porttest.World, version string) *model.LockRec
 		t.Fatal(err)
 	}
 	lock := lockOf(version)
-	lock.Fingerprint = sum
+	lock.Head().Fingerprint = sum
 	return lock
 }
 
@@ -95,7 +95,7 @@ func TestAtLockReadsTheReleaseTheLockNamesNotThePins(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AtLock = %v", err)
 	}
-	if got.Pin.Version != "1.0.0" || got.Bumped != "1.1.0" || got.Sum.Fingerprint != locked.Fingerprint {
+	if got.Pin.Version != "1.0.0" || got.Bumped != "1.1.0" || got.Sum.Fingerprint != locked.First().Fingerprint {
 		t.Errorf("AtLock = version %q, bumped %q, sum %q, want 1.0.0, 1.1.0 and the sum of the lock's tree", got.Pin.Version, got.Bumped, got.Sum.Fingerprint)
 	}
 	if _, err := p.Tree.Read(got.Rulebook, "added.yaml"); err == nil {
@@ -157,7 +157,7 @@ func TestAtLockRefusesALockOfAnotherRulebook(t *testing.T) {
 			w, l := bumpedPin(t, true)
 			p := w.Ports()
 			lock := lockOf(version)
-			lock.Release = "other"
+			lock.Head().Release = "other"
 			got, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, held)
 			var pe *project.PinError
 			if !errors.As(err, &pe) || !strings.Contains(err.Error(), "the pin names the rulebook rulebook, and the lock holds a release of other") {
@@ -169,7 +169,7 @@ func TestAtLockRefusesALockOfAnotherRulebook(t *testing.T) {
 	p := w.Ports()
 	l.Pin.Version = ""
 	lock := lockOf("1.0.0")
-	lock.Release = "other"
+	lock.Head().Release = "other"
 	if got, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, held); err != nil || got.Rulebook != l.Rulebook {
 		t.Errorf("a folder pin: AtLock = %+v, %v, want it as Load read it", got.Pin, err)
 	}
@@ -195,11 +195,11 @@ func TestAtLockRefusesACopyWhoseSumIsNotTheLocksFingerprint(t *testing.T) {
 	w.Seed(string(book), map[string]string{"planted.yaml": "x: 1\n"})
 	got, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, held)
 	var refused *project.CopyRefused
-	if !errors.As(err, &refused) || !strings.Contains(err.Error(), "the lock's fingerprint is "+lock.Fingerprint) || !strings.Contains(err.Error(), "has content hash t2:") {
+	if !errors.As(err, &refused) || !strings.Contains(err.Error(), "the lock's fingerprint is "+lock.First().Fingerprint) || !strings.Contains(err.Error(), "has content hash t2:") {
 		t.Fatalf("AtLock = %+v, %v, want a *project.CopyRefused naming the copy's sum and the lock's fingerprint", got.Pin, err)
 	}
 	// a fingerprint is any text that is not empty, so a login too
-	lock.Fingerprint = lockLogin
+	lock.Head().Fingerprint = lockLogin
 	_, err = project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, held)
 	if !errors.As(err, &refused) || strings.Contains(err.Error(), "bob:zq") {
 		t.Errorf("a login as the fingerprint: %v", err)

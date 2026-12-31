@@ -78,6 +78,41 @@ func TestACellIsStaleUnderAnotherLevelOrEngine(t *testing.T) {
 	}
 }
 
+// TestACellProvenAtTheBasesValueIsKeptUntilEitherValueChanges: a cell keyed by
+// both values is fresh while both stand, and a cell of the base's value alone,
+// as one proven before the line of change was written, is not.
+// Risk: a rule goes out as proven whose new value was never tried.
+func TestACellProvenAtTheBasesValueIsKeptUntilEitherValueChanges(t *testing.T) {
+	t.Parallel()
+	changed, base := world()[:1], world()[:1]
+	base[0].Config = []model.File{{Path: "lint.yaml", Data: []byte("x: 2\n")}}
+	at := func(of []proof.Job) []proof.Job {
+		jobs := slices.Clone(changed)
+		jobs[0].Cases = slices.Clone(jobs[0].Cases)
+		for i := range jobs[0].Cases {
+			jobs[0].Cases[i].AtBase = &proof.AtBase{Job: of[0], Case: of[0].Cases[i]}
+		}
+		return jobs
+	}
+	cells := proven(at(base))
+	for i, c := range at(base)[0].Cases {
+		cells[i].Inputs = proof.AtBaseInputs(at(base)[0], c)
+	}
+	if p := proof.Plan(at(base), cells, false); len(p.Jobs) != 0 {
+		t.Errorf("both values as they were: the plan runs %s", stale(p))
+	}
+	other := slices.Clone(base)
+	other[0].Config = []model.File{{Path: "lint.yaml", Data: []byte("x: 3\n")}}
+	for name, jobs := range map[string][]proof.Job{"the base's value changed": at(other), "no line of change": changed} {
+		if p := proof.Plan(jobs, cells, false); len(p.Kept) != 0 {
+			t.Errorf("%s: the plan keeps %d cells", name, len(p.Kept))
+		}
+	}
+	if p := proof.Plan(at(base), proven(base), false); len(p.Kept) != 0 {
+		t.Errorf("cells of the base's value alone: the plan keeps %d", len(p.Kept))
+	}
+}
+
 // world is a plan's inputs: three bindings with a pair each and a fourth at
 // the reviewed rung, under two versions of one tool, with one config file.
 func world() []proof.Job {

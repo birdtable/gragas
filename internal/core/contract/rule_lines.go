@@ -38,7 +38,7 @@ func RuleLines() ddl.Table {
 		Columns: []ddl.Column{
 			{Name: "id", Type: ddl.Text, Comment: "the rule's own name"},
 			text("statement"), text("strength"), text("status"), text("replaced_by"), text("origin"),
-			text("review_by"), text("zero_by"),
+			text("review_by"), text("zero_by"), text("from"), text("level"),
 			nested("files"), nested("scopes"), nested("tags"), nested("reasoning"), nested("sources"),
 			nested("relations"), nested("exemptions"), nested("pairs"), nested("bindings"), nested("replaces"),
 		},
@@ -60,12 +60,12 @@ func FillRuleLines() []string {
 	)
 	list := func(column string) string { return listed + column + ofRules }
 	return []string{
-		`INSERT INTO rules (rule_id, statement, strength, status, origin, replaced_by_rule_id, review_by, zero_by, files)
+		`INSERT INTO rules (rule_id, statement, strength, status, origin, replaced_by_rule_id, review_by, zero_by, files, "from", level)
 SELECT id, statement,
   CASE WHEN bindings IS NULL THEN coalesce(strength, 'should') ELSE strength END,
   CASE WHEN bindings IS NULL THEN coalesce(status, 'proposed') ELSE status END,
   CASE WHEN bindings IS NULL THEN coalesce(origin, 'authored') ELSE origin END,
-  replaced_by, review_by, zero_by, from_json(files, '["VARCHAR"]') FROM rule_lines`,
+  replaced_by, review_by, zero_by, from_json(files, '["VARCHAR"]'), "from", level FROM rule_lines`,
 		`INSERT INTO rule_scopes (rule_id, scope_id) SELECT rule_id, v->>'$' FROM ` + list("scopes"),
 		`INSERT INTO rule_tags (rule_id, tag_id) SELECT rule_id, v->>'$' FROM ` + list("tags"),
 		`INSERT INTO rule_reasoning (rule_id, definition, pros, cons, decision)

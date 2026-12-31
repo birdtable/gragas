@@ -31,7 +31,7 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 		}
 	}
 	p.Findings = saidFindings(p.Findings, say)
-	p.Exempt = slices.Clone(p.Exempt)
+	p.Exempt, p.Claimed = slices.Clone(p.Exempt), slices.Clone(p.Claimed)
 	p.NotChecked, p.Own, p.ProjectChecks = slices.Clone(p.NotChecked), slices.Clone(p.Own), slices.Clone(p.ProjectChecks)
 	p.Recorded = slices.Clone(p.Recorded)
 	p.Suppressed = slices.Clone(p.Suppressed)
@@ -45,6 +45,9 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 	}
 	for i := range p.Exempt {
 		text(&p.Exempt[i])
+	}
+	for i := range p.Claimed {
+		text(&p.Claimed[i])
 	}
 	p.Unread = slices.Clone(p.Unread)
 	for i := range p.Unread {

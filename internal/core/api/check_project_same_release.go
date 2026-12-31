@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"path"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -39,7 +40,7 @@ func sameReleaseAtBase(ctx context.Context, p port.Ports, l project.Loaded, ask 
 		return false
 	}
 	pin, err := project.ParsePin(p.FileNames, l.PinPath, was)
-	if err != nil || pin.Version == "" || releaseNamed(pin) != releaseNamed(l.Pin) {
+	if err != nil || pin.Version == "" || !slices.Equal(releasesNamed(pin), releasesNamed(l.Pin)) {
 		return false
 	}
 	file := path.Join(l.Folder, project.LockPath)
@@ -55,11 +56,16 @@ func sameReleaseAtBase(ctx context.Context, p port.Ports, l project.Loaded, ask 
 	return read && readNow && bytes.Equal(before, after)
 }
 
-// pinRelease is what a pin says of the release it names.
+// pinRelease is what an entry of a pin says of the release it names.
 type pinRelease struct{ rulebook, source, version string }
 
-func releaseNamed(pin model.Pin) pinRelease {
-	return pinRelease{pin.Rulebook, pin.Source, pin.Version}
+// releasesNamed is what each entry of pin says of its release, in its order.
+func releasesNamed(pin model.Pin) []pinRelease {
+	var out []pinRelease
+	for _, e := range pin.Entries() {
+		out = append(out, pinRelease{e.Rulebook, e.Source, e.Version})
+	}
+	return out
 }
 
 // lockedRelease is the lock data, of file, as the lock's own bytes without the

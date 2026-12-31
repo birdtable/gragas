@@ -63,6 +63,9 @@ type Pair struct {
 	// pair never answers for another. A contract document fixes a cell's key,
 	// binding and tool version, and this is no part of it.
 	Digest model.Digest
+	// Own are the paths of the project's examples where they are in place of
+	// the rulebook's, and nil for the rulebook's own.
+	Own *model.PinExamples
 }
 
 // Finding is something wrong in the pairs of a rulebook that does not stop the

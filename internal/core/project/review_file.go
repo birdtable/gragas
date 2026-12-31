@@ -188,6 +188,9 @@ func reviewMore(left int) string {
 func reviewEntry(r model.ReviewRule, code bool) string {
 	var out strings.Builder
 	out.WriteString("\n### " + r.ID + "\n\n")
+	if r.Words != "" {
+		out.WriteString("This project's words: " + r.Words + "\n")
+	}
 	if r.ToolChecked {
 		out.WriteString(reviewTool)
 	}

@@ -98,6 +98,9 @@ type ProjectExplained struct {
 	// project of its own, so this project answers; "" where there is none. For
 	// the listing alone.
 	NoProject string `json:"-"`
+	// Layers name, for a path, each package whose line of take or skip decides
+	// a rule there. For the listing alone.
+	Layers []string `json:"-"`
 	// SourceUnasked says that the release was read from the installed package and
 	// its source was not asked for it; "" for a fetched one. For the listing
 	// alone.
@@ -112,13 +115,19 @@ type ProjectExplained struct {
 	// Changes are what the pin's lines of change say of the rules named above,
 	// one sentence a rule.
 	Changes []string `json:"changes,omitempty"`
+	// Levels are, for the rules named above, each line of level that says how
+	// loud one is, one sentence a line and a rule.
+	Levels []string `json:"levels,omitempty"`
 }
 
 // RuleText is what a release says of one rule. Display only.
 type RuleText struct {
 	Rule RuleID `json:"rule"`
-	// Statement is what the rule says.
+	// Statement is what the rule says in the project.
 	Statement string `json:"statement"`
+	// Rulebook is what the rulebook says where the project's own words stand
+	// instead, nil for a rule the project words nothing of.
+	Rulebook *RulebookWords `json:"rulebook,omitempty"`
 	// Status is the rule's status in the release.
 	Status string `json:"status"`
 	// NoTool is why no tool can judge the rule, "" where the release does not
@@ -159,8 +168,10 @@ type PairText struct {
 // PathRule is a rule that applies to a path, and how it is held.
 type PathRule struct {
 	Rule RuleID `json:"rule"`
-	// Statement is what the rule says. Display only.
+	// Statement is what the rule says in the project. Display only.
 	Statement string `json:"statement"`
+	// Rulebook is as a RuleText's, with the statement alone.
+	Rulebook *RulebookWords `json:"rulebook,omitempty"`
 	// Status is the rule's status in the release: proposed, trial or active.
 	Status string `json:"status"`
 	// HeldBy are the tools that hold the rule and the entry keys each holds
@@ -168,6 +179,18 @@ type PathRule struct {
 	HeldBy []HeldBy `json:"held_by"`
 	// ProjectChecks are the project's own checks of the rule.
 	ProjectChecks []HeldRow `json:"project_checks,omitzero"`
+}
+
+// RulebookWords are what the rulebook says of a rule where the project's own
+// words stand instead. What the project doesn't replace is left out.
+type RulebookWords struct {
+	Statement string     `json:"statement,omitempty"`
+	Reasoning *Reasoning `json:"reasoning,omitempty"`
+	// Examples are the rulebook's example files the project's stand for, by
+	// their paths in the release, and Stay those it has in other languages,
+	// which the project's replace nothing of.
+	Examples *PinExamples `json:"examples,omitempty"`
+	Stay     []string     `json:"stay,omitempty"`
 }
 
 // HeldBy is a tool and the entry keys of it that hold a rule.

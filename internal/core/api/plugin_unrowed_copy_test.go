@@ -276,10 +276,10 @@ func TestAnOptOutReadsWhatTheCopyShips(t *testing.T) {
 			}
 			held, b, copied, _ := pinnedWith(t, ships, rows, func(files map[string]string) {
 				files[unrowedLock] = lockWith(t, files[unrowedLock], func(l *model.LockRecord) {
-					had := l.Files[0].Digest
-					l.Files = nil
+					had := l.First().Files[0].Digest
+					l.Head().Files = nil
 					for _, at := range c.lists {
-						l.Files = append(l.Files, model.LockFile{Path: at, Digest: had})
+						l.Head().Files = append(l.First().Files, model.LockFile{Path: at, Digest: had})
 					}
 					l.Written = []model.WrittenFile{{Path: ".zed/a.md", Digest: model.Digest(had), Plugin: "zed"}}
 				})

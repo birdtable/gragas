@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A package's pin takes `tags`, its parts and kinds, in place of a `manifest.json` in that folder. They are never wider than the project's, a folder with both is refused, and `check` holds them to the merge base as it holds a manifest's. `tags add` and `tags remove`, typed in such a folder, say that they change the project's pin and not the folder's.
+time: 2026-12-31T00:45:00Z

@@ -12,6 +12,7 @@ import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import * as z from "zod";
 import {
+  destinationPath,
   keys,
   retryLoad,
   type HoldsValue,
@@ -298,7 +299,9 @@ function Numbers({
           <ul className="gr-coverage-list">
             {holds.open.map((o) => (
               <li key={o.rule}>
-                <Link href={`#/rules/${o.rule}`}>
+                <Link
+                  href={`#${destinationPath({ route: "rule", id: o.rule })}`}
+                >
                   <Identifier value={o.rule} />
                 </Link>{" "}
                 <ServerText text={o.why} lang="en" />

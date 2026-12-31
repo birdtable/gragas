@@ -14,8 +14,7 @@ import (
 // table here.
 func naturalKeys() []string {
 	return []string{"files.path", "lock_files.path", "lock_tools.path", "lock_plugins.name",
-		"project_holds.project", "rulebook_extends.other_rulebook",
-		"rulebook_imports.other_rulebook", "saved_queries.name",
+		"project_holds.project", "rulebook_bases.other_rulebook", "saved_queries.name",
 		"tested_adapters.name", "tested_plugins.name"}
 }
 

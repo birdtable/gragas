@@ -155,6 +155,13 @@ func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, files [
 	if err != nil {
 		return nil, err
 	}
+	return pageRows(ctx, assets, rb, pageDocument{Program: program, Released: released, Documents: documents}, nil)
+}
+
+// pageRows is doc, with the page queries' rows of rb.
+// several, for a pin of several rulebooks alone, adds its two sets of rows, so
+// the page of one reads as it did.
+func pageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, doc pageDocument, several *model.PageSeveral) ([]byte, error) {
 	queries, err := assets.Read(asking.PageQueriesFile)
 	if err != nil {
 		return nil, fmt.Errorf("the page queries: %w", err)
@@ -166,7 +173,17 @@ func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, files [
 	if b, ok := rb.(pageBook); ok {
 		rows["not-checked"] = b.notChecked
 	}
-	out, err := json.Marshal(pageDocument{Program: program, Released: released, Rows: rows, Documents: documents})
+	if several != nil {
+		rows["releases"], rows["rule-rulebooks"] = []map[string]any{}, []map[string]any{}
+		for _, r := range several.Releases {
+			rows["releases"] = append(rows["releases"], map[string]any{"rulebook": r.Rulebook, "version": r.Version})
+		}
+		for _, r := range several.Rules {
+			rows["rule-rulebooks"] = append(rows["rule-rulebooks"], map[string]any{"id": r.ID, "rulebook": r.Rulebook})
+		}
+	}
+	doc.Rows = rows
+	out, err := json.Marshal(doc)
 	if err != nil {
 		return nil, fmt.Errorf("write the page's rows: %w", err)
 	}

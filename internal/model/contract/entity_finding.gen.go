@@ -26,7 +26,7 @@ type Finding struct {
 	// Display only.
 	// Since contract 1.0.
 	// Absent means null.
-	Rule *ID `json:"rule,omitempty"`
+	Rule *ProjectRule `json:"rule,omitempty"`
 	// Display only.
 	// Since contract 1.0.
 	// Absent means false.
@@ -46,7 +46,7 @@ func (v Finding) ToCanon() canon.Value {
 	keep(o, "location", v.Location.ToCanon(), v.Location != "")
 	o["message"] = v.Message.ToCanon()
 	keep(o, "fix", v.Fix.ToCanon(), v.Fix != "")
-	keepPtr(o, "rule", v.Rule, ID.ToCanon)
+	keepPtr(o, "rule", v.Rule, ProjectRule.ToCanon)
 	keep(o, "refusal", truthOf(v.Refusal), v.Refusal)
 	keep(o, "notice", truthOf(v.Notice), v.Notice)
 	return o
@@ -68,7 +68,7 @@ func (v *Finding) fromAt(c canon.Value, at string) error {
 		field(o, at, "location", &v.Location, readVia[TextOrEmpty]),
 		field(o, at, "message", &v.Message, readVia[Text]),
 		field(o, at, "fix", &v.Fix, readVia[TextOrEmpty]),
-		field(o, at, "rule", &v.Rule, ptrRead(readVia[ID])),
+		field(o, at, "rule", &v.Rule, ptrRead(readVia[ProjectRule])),
 		field(o, at, "refusal", &v.Refusal, readTruth),
 		field(o, at, "notice", &v.Notice, readTruth),
 	)

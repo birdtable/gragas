@@ -27,10 +27,12 @@ import (
 type SwitchAsk struct {
 	Start, PinFile string
 	Project        ProjectAsk
-	Rulebook       string
-	Source         string
-	Version        string
-	ContentHash    string
+	// Left is the rulebook of the pin that is left, "" for the only one.
+	Left        string
+	Rulebook    string
+	Source      string
+	Version     string
+	ContentHash string
 	// Publishers are those whose checks in the target the command says yes to.
 	Publishers []string
 	// HeldLine is the line to apply with the target's version and its
@@ -193,7 +195,7 @@ func (s switching) planned(say func(string) string) (model.Delta, []model.Sectio
 		sections[i].Shown = &shown
 	}
 	delta.Changes = append(delta.Changes, s.agents.Delta.Changes...)
-	sections = slices.Concat(sections, s.code.sections(), s.agents.Sections, s.plugins.sections(), s.places, s.onCI, s.weaker)
+	sections = slices.Concat(sections, s.code.sections(), s.agents.Sections, s.plugins.sections(), s.places, s.onCI, s.books, s.weaker)
 	if len(s.runLines.Lines) > 0 {
 		sections = append(sections, s.runLines)
 	}
@@ -225,11 +227,19 @@ func readSwitched(ctx context.Context, p port.Ports, who string, sa SwitchAsk, s
 	if err != nil {
 		return switching{}, projectNotReady(err)
 	}
-	if err := switchable(l, sa); err != nil {
+	at, err := leftEntry(l, sa, said)
+	if err != nil {
+		return switching{}, err
+	}
+	if err := switchable(l.Of(at), sa); err != nil {
 		return switching{}, err
 	}
 	if l.Records, err = projectRecords(p, sa.Project.NamesFile, l, sa.Project.Files); err != nil {
 		return switching{}, projectNotReady(err)
+	}
+	several, l, err := leftSeveral(l, at)
+	if err != nil {
+		return switching{}, err
 	}
 	from, err := leftRelease(ctx, p, sa.Project.Releases, l)
 	if err != nil {
@@ -239,21 +249,24 @@ func readSwitched(ctx context.Context, p port.Ports, who string, sa SwitchAsk, s
 	to.Rulebook, to.Source, to.Version = sa.Rulebook, sa.Source, sa.Version
 	w := switchWrite{left: l,
 		by: model.Stamp{By: who, On: p.Clock.Now().UTC().Format(time.DateOnly)},
-		r: upgradeRead{word: switchWord, p: p, lock: l.Records.Lock, lockFile: path.Join(l.Folder, project.LockPath),
+		r: upgradeRead{several: several, word: switchWord, p: p, lock: l.Records.Lock, lockFile: path.Join(l.Folder, project.LockPath),
 			l:   project.Loaded{Root: l.Root, Pin: to, PinPath: l.PinPath, Folder: l.Folder, Records: l.Records},
 			ask: sa.Project, publishers: sa.Publishers, keep: sa.keep, said: said, say: say, line: sa.Line},
 	}
 	if err := w.read(); err != nil {
 		return switching{}, err
 	}
-	if file := besidePin(l, sa.Project.Files.Baselines); file != "" {
-		if w.ledger, err = projectFile(p.Tree, l.Root, file); err != nil {
-			return switching{}, err
-		}
+	if err := w.readLedger(p, l, sa); err != nil {
+		return switching{}, err
 	}
-	if w.ledger.exists {
-		if w.record, err = parseRecord(p.Owned, sa.Project.NamesFile, w.ledger.file, w.ledger.data); err != nil {
-			return switching{}, projectNotReady(err)
+	// before the pin is read back with the rulebook that arrives, which would
+	// refuse such a line with other words
+	if err := leftNamed(ctx, w.r, l, from.book, sa.Rulebook); err != nil {
+		return switching{}, err
+	}
+	if several != nil {
+		if w.answered, err = rankedSwitchStop(w.r, sa.Rulebook); err != nil {
+			return switching{}, err
 		}
 	}
 	// a source with a secret in it is one no pin holds, and is not asked
@@ -266,6 +279,50 @@ func readSwitched(ctx context.Context, p port.Ports, who string, sa SwitchAsk, s
 	}
 	got.from = from
 	return w.made(ctx, got)
+}
+
+// readLedger reads the record of old findings beside l's pin, where there is
+// one.
+func (w *switchWrite) readLedger(p port.Ports, l project.Loaded, sa SwitchAsk) error {
+	file := besidePin(l, sa.Project.Files.Baselines)
+	if file == "" {
+		return nil
+	}
+	var err error
+	if w.ledger, err = projectFile(p.Tree, l.Root, file); err != nil || !w.ledger.exists {
+		return err
+	}
+	if w.record, err = parseRecord(p.Owned, sa.Project.NamesFile, w.ledger.file, w.ledger.data); err != nil {
+		return projectNotReady(err)
+	}
+	return nil
+}
+
+// leftSeveral is, for a pin of several rulebooks, the move of the entry at, and
+// the project as that rulebook alone sees it, which the lock has to hold. For a
+// pin of one it is nil and l.
+func leftSeveral(l project.Loaded, at int) (*severalMove, project.Loaded, error) {
+	if len(l.Pin.More) == 0 {
+		return nil, l, nil
+	}
+	several := &severalMove{whole: l, at: at}
+	if l = several.view(); l.Records.Lock == nil || len(l.Records.Lock.Rulebooks) == 0 {
+		return nil, l, refusedUpgrade(toType(statusLine), "the lock holds no release of %s, which %s lists: a switch needs every rulebook locked", l.Pin.Rulebook, l.PinPath)
+	}
+	return several, l, nil
+}
+
+// leftNamed reads the packages' pins of the whole project under book, and
+// refuses the switch while a line of level is for the rulebook l leaves.
+func leftNamed(ctx context.Context, r upgradeRead, l project.Loaded, book model.Book, came string) (err error) {
+	whole := l
+	if r.several != nil {
+		whole = r.several.whole
+	}
+	if whole.Packages, err = packagePins(ctx, r, whole, book); err != nil {
+		return err
+	}
+	return leftBookStop(r, whole, l.Pin.Rulebook, came)
 }
 
 // switchEnding is how a switch that read err ends, as an upgrade ends: nothing

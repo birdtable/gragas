@@ -252,7 +252,7 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 		argv = append([]string{script}, argv...)
 	}
 	if t.cfg.Block {
-		if err := t.blockWorks(ctx, name); err != nil {
+		if err := t.blockWorks(ctx, name, shapeVersion); err != nil {
 			return "", err
 		}
 	}

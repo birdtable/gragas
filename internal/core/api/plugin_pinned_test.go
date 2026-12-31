@@ -53,8 +53,14 @@ func pinnedWith(t *testing.T, ships map[string]string, rows []model.LockPlugin, 
 		t.Fatal(err)
 	}
 	lock, err := project.WriteLockRecord(model.LockRecord{
-		Release: l.Pin.Rulebook, Version: l.Pin.Version, Fingerprint: l.Records.Lock.Fingerprint,
-		Files: []model.LockFile{{Path: format.RulebookFile, Digest: digest.Prefixed(doc)}}, Tools: []model.LockFile{}, Plugins: rows,
+		Rulebooks: []model.LockRulebook{{
+			Release:     l.Pin.Rulebook,
+			Version:     l.Pin.Version,
+			Fingerprint: l.Records.Lock.First().Fingerprint,
+			Files:       []model.LockFile{{Path: format.RulebookFile, Digest: digest.Prefixed(doc)}},
+			Plugins:     rows,
+		}},
+		Tools: []model.LockFile{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +177,7 @@ func TestAPinnedProjectThatCannotBeReadHasNoOtherPlugins(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			f[".gragas/lock.json"] = strings.Replace(f[".gragas/lock.json"], held.Fingerprint, digest.Prefixed([]byte("another")), 1)
+			f[".gragas/lock.json"] = strings.Replace(f[".gragas/lock.json"], held.First().Fingerprint, digest.Prefixed([]byte("another")), 1)
 		}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -316,9 +322,9 @@ func TestThePluginsOfEachRulebookAreItsOwnReleases(t *testing.T) {
 		lacks, unread bool
 	}{
 		"both whole":                  {func(*model.LockRecord) {}, false, false},
-		"no row in the second":        {func(l *model.LockRecord) { l.Plugins = nil }, true, true},
-		"nor its files":               {func(l *model.LockRecord) { l.Plugins, l.Files = nil, nil }, true, true},
-		"the second at another print": {func(l *model.LockRecord) { l.Fingerprint = digest.Prefixed([]byte("another")) }, false, true},
+		"no row in the second":        {func(l *model.LockRecord) { l.Head().Plugins = nil }, true, true},
+		"nor its files":               {func(l *model.LockRecord) { l.Head().Plugins, l.Head().Files = nil, nil }, true, true},
+		"the second at another print": {func(l *model.LockRecord) { l.Head().Fingerprint = digest.Prefixed([]byte("another")) }, false, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -335,9 +341,15 @@ func TestThePluginsOfEachRulebookAreItsOwnReleases(t *testing.T) {
 			if _, err := release.Fetch(t.Context(), port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, releasesCache, release.Want{Source: from, Version: "0.9.0", ContentHash: hash}, nil); err != nil {
 				t.Fatal(err)
 			}
-			lock := model.LockRecord{Release: "other", Version: "0.9.0", Fingerprint: hash,
-				Files:   []model.LockFile{{Path: table}, {Path: at + "plugin.json"}, {Path: at + "plugin.wasm"}},
-				Plugins: []model.LockPlugin{{Name: "yak", Version: "2.0.0", Digest: string(bundle.Read)}}}
+			lock := model.LockRecord{
+				Rulebooks: []model.LockRulebook{{
+					Release:     "other",
+					Version:     "0.9.0",
+					Fingerprint: hash,
+					Files:       []model.LockFile{{Path: table}, {Path: at + "plugin.json"}, {Path: at + "plugin.wasm"}},
+					Plugins:     []model.LockPlugin{{Name: "yak", Version: "2.0.0", Digest: string(bundle.Read)}},
+				}},
+			}
 			c.edit(&lock)
 			other := project.Loaded{PinPath: l.PinPath, Pin: model.Pin{Rulebook: "other", Source: from, Version: "0.9.0", Format: 1}}
 			other.Records.Lock = &lock

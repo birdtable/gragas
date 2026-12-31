@@ -1,5 +1,5 @@
 // The rulebooks view's selectors over the fixture's rows, in node: the chain
-// with its pins, the imports by part, the counts of the rule map, governance and
+// with its pins and fingerprints, the counts of the rule map, governance and
 // licences per kind; and, by absence, no list of projects that pin the chain and
 // no withdrawn list.
 import { describe, expect, it } from "vitest";
@@ -10,37 +10,30 @@ const { rows, documents } = rowsOf();
 const view = rulebooksView(rows);
 
 describe("the fixture overlay", () => {
-  it("shows the parent, the overlay and the import with their pins", () => {
+  it("shows the layers, the base and the overlay with their pins and fingerprints", () => {
     expect(view?.chain.map((b) => [b.role, b.name, b.version])).toEqual([
-      ["parent", "fixture-parent", "0.9.0"],
+      ["layer", "fixture-root", "0.3.0"],
+      ["base", "fixture-parent", "0.9.0"],
       ["this", "fixture-base", "1.2.0"],
-      ["import", "fixture-other", "0.3.0"],
     ]);
-    expect(view?.kind).toBe("overlay");
+    expect(view?.chain.map((b) => b.fingerprint)).toEqual([
+      rows.bases[0]?.fingerprint,
+      rows.base[0]?.fingerprint,
+      null,
+    ]);
+    expect(view?.kind).toBe("companion");
   });
 
-  it("lists the import with the parts it took, joined by its rulebook", () => {
-    expect(view?.imports).toEqual([
-      {
-        rulebook: "fixture-other",
-        version: "0.3.0",
-        parts: ["ui"],
-        contentHash: rows.imports[0]?.content_hash,
-      },
-    ]);
-    const two = rulebooksView({
+  it("shows a base whose layers are not written yet, with no fingerprint where none is", () => {
+    const fresh = rulebooksView({
       ...rows,
-      imports: ["a", "b"].map((rulebook) => ({
-        rulebook,
-        version: "1.0.0",
-        content_hash: "h",
-      })),
-      "import-parts": [
-        { rulebook: "b", part: "go" },
-        { rulebook: "b", part: "sql" },
-      ],
+      base: [{ rulebook: "a", version: "1.0.0", fingerprint: "" }],
+      bases: [],
     });
-    expect(two?.imports.map((i) => i.parts)).toEqual([[], ["go", "sql"]]);
+    expect(fresh?.chain.map((b) => [b.role, b.name, b.fingerprint])).toEqual([
+      ["base", "a", null],
+      ["this", "fixture-base", null],
+    ]);
   });
 
   it("counts the rule map as kept, tighter, weaker, gone and new", () => {
@@ -82,17 +75,20 @@ describe("the fixture overlay", () => {
 });
 
 describe("a rulebook with nothing to chain", () => {
-  it("shows itself alone, with no parent and no import", () => {
+  it("shows itself alone, with no base", () => {
     const alone = rulebooksView({
       ...rows,
-      extends: [],
-      imports: [],
-      "import-parts": [],
+      base: [],
+      bases: [],
     });
     expect(alone?.chain).toEqual([
-      { role: "this", name: "fixture-base", version: "1.2.0", parts: null },
+      {
+        role: "this",
+        name: "fixture-base",
+        version: "1.2.0",
+        fingerprint: null,
+      },
     ]);
-    expect(alone?.imports).toEqual([]);
     expect(ruleMapRows([])).toEqual([]);
   });
 
@@ -116,7 +112,6 @@ describe("what the view does not show", () => {
     expect(Object.keys(view ?? {}).sort()).toEqual([
       "chain",
       "governance",
-      "imports",
       "kind",
       "licences",
       "name",

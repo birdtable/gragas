@@ -63,19 +63,12 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 	if r.l.Unasked {
 		out.SourceUnasked = sourceUnasked
 	}
-	out.Undecided = r.undecided
+	out.Undecided, out.Layers = r.undecided, r.layers
 	if out.Unit, err = r.unitsFor(ctx, subject, asked); err != nil {
 		return model.ProjectExplained{}, err
 	}
-	if subject == model.SubjectPath {
-		out.Rules = pathRules(r.shippedRows(ctx, rows))
-	}
-	if subject == model.SubjectRule {
-		says, err := r.heldRuleText(ctx, r.shippedRows(ctx, rows)[0])
-		if err != nil {
-			return model.ProjectExplained{}, err
-		}
-		out.Says = &says
+	if err := r.addRules(ctx, &out, subject, rows); err != nil {
+		return model.ProjectExplained{}, err
 	}
 	var read []model.ProjectTool
 	for _, tool := range tools {
@@ -94,7 +87,7 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 	if err := r.addHeld(ctx, &out); err != nil {
 		return model.ProjectExplained{}, err
 	}
-	r.addPlaces(&out)
+	r.addPlaces(ctx, &out)
 	if out.Subject == model.SubjectEntry && len(out.Observations) == 0 && len(out.NotRead) == 0 {
 		out.Observations = append(out.Observations, r.unobserved(asked[0], asked[1]))
 	}
@@ -120,6 +113,22 @@ func (r *projectRead) unobserved(tool, key string) model.ObservedEntry {
 		out.Page, out.Explorer = pageLink(r.idx.DocsURL, out.Rules[0]), model.ExplorerLink(r.idx.ExplorerURL, out.Rules[0])
 	}
 	return out
+}
+
+// addRules puts into out what it says of the rules of rows: each rule a path
+// answers with, or the one rule asked, in the project's words where it has some.
+func (r *projectRead) addRules(ctx context.Context, out *model.ProjectExplained, subject model.ExplainSubject, rows []project.IndexRow) error {
+	if subject == model.SubjectPath {
+		out.Rules = pathRules(r.shippedRows(ctx, rows))
+	}
+	if subject == model.SubjectRule {
+		says, err := r.heldRuleText(ctx, r.shippedRows(ctx, rows)[0])
+		if err != nil {
+			return err
+		}
+		out.Says = &says
+	}
+	return r.addWords(ctx, out)
 }
 
 // heldRuleText is ruleText with the example pair read of the release as it was
@@ -218,6 +227,9 @@ func (r *projectRead) rowsAt(ctx context.Context, asked string) (rows []project.
 	if err := r.nestedAt(ctx, rel, isDir); err != nil {
 		return nil, false, err
 	}
+	if r.l, err = project.WithPackagesAbove(r.p.Tree, r.p.FileNames, r.l, rel); err != nil {
+		return nil, false, projectNotReady(maskedRefusal(r.p.Owned, r.ask.NamesFile, err))
+	}
 	sc, err := scopeOf(r.p, r.ask.NamesFile, r.l, project.Names(r.ask.Files), rel)
 	switch {
 	case errors.Is(err, port.ErrOutside):
@@ -228,7 +240,7 @@ func (r *projectRead) rowsAt(ctx context.Context, asked string) (rows []project.
 	if err := oldManifestAbove(r.p.Tree, r.l, r.ask.Files.Manifest, rel); err != nil {
 		return nil, false, err
 	}
-	sc = sc.Implying(r.idx.Implies).Under(r.l.Folder, r.l.Pin.Take, project.SkipsByRuleID(r.l.Pin.Skips, namedRows(r.idx.Rows)), dateOf(r.ask.Today))
+	sc = sc.Implying(r.idx.Implies).Under(r.l.Folder, project.TakeOf(r.l.Pin, namedRows(r.idx.Rows)), project.SkipsByRuleID(r.l.Pin.Skips, namedRows(r.idx.Rows)), dateOf(r.ask.Today))
 	dirs, err := r.dirsOf(rel, isDir)
 	if err != nil {
 		return nil, false, err
@@ -241,6 +253,9 @@ func (r *projectRead) rowsAt(ctx context.Context, asked string) (rows []project.
 		if row.Standing == string(model.Retired) {
 			continue
 		}
+		if said := layerSaid(sc, row, rel); said != "" {
+			r.layers = append(r.layers, loginsThen(r.names.Mask)(said))
+		}
 		if appliesTo(sc, row, r.l.Folder, file) && !leftOutAt(sc, row, rel) {
 			rows = append(rows, row)
 		}
@@ -249,6 +264,26 @@ func (r *projectRead) rowsAt(ctx context.Context, asked string) (rows []project.
 		}
 	}
 	return rows, true, nil
+}
+
+// layerSaid names the package whose line decides the rule of row at the path
+// rel, and what the line does; "" where no package's line does.
+func layerSaid(sc project.Scope, row project.IndexRow, rel string) string {
+	v, by, ok := sc.InForce(ruleOfIndexed(row), rel)
+	if !ok || by.Package == "" {
+		return ""
+	}
+	does := " takes " + row.ID
+	switch {
+	case by.Lift:
+		does = " lifts the project's skip of " + row.ID
+	case v == project.LeftOut:
+		does = " leaves " + row.ID + " out"
+	}
+	if by.Reason != "" {
+		does += ": " + by.Reason
+	}
+	return "package " + by.Package + does
 }
 
 // nestedAt refuses a path of a nested project, as check leaves one out, with
@@ -261,6 +296,12 @@ func (r *projectRead) nestedAt(ctx context.Context, rel string, isDir bool) erro
 		return projectNotReady(err)
 	}
 	if len(n.Projects) == 0 {
+		// the pins of the packages that hold the path
+		packaged, err := n.Packaged(r.p.Tree, r.p.FileNames, r.l)
+		if err != nil {
+			return projectNotReady(err)
+		}
+		r.l = r.l.WithPackages(packaged.Pins)
 		r.noProject = answeredHere(n, loginsThen(r.names.Mask))
 		return nil
 	}

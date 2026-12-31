@@ -135,7 +135,7 @@ export function coverageView(rows: Rows, chosen: Chosen): CoverageView {
     };
   });
 
-  const extended = rows.extends[0];
+  const extended = rows.base[0];
   const imported = rows["rules-imported"].filter((r) => wanted(r.id));
   const upstream: Dashable<UpstreamSet> =
     extended === undefined || imported.length === 0

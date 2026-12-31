@@ -34,7 +34,7 @@ func TestAnUpgradeAsksForThePublisherOfACheck(t *testing.T) {
 		"from one named publisher to another": {m: codeMove{was: []bookCheck{oak}, now: []bookCheck{given}, recorded: []string{"@oak", "birch"}},
 			lines: []string{"no-loops by birch, which was by @oak, "}, next: "gragas upgrade --apply --publisher birch"},
 		"a check of another rulebook": {m: codeMove{now: []bookCheck{elsewhere}},
-			lines: []string{"no-dots by birch, from rulebook globex, "}, next: "gragas upgrade --apply --publisher birch"},
+			lines: []string{"no-dots by birch, as globex's release says, "}, next: "gragas upgrade --apply --publisher birch"},
 		"a pin moved by hand": {m: codeMove{now: []bookCheck{birch}, moved: true},
 			lines: []string{"no-dots by birch, "}, next: "gragas upgrade --apply --publisher birch"},
 		"a publisher the names list holds": {m: codeMove{now: []bookCheck{{name: "no-dots", publisher: madeUpName, text: "b"}}, names: madeUpHash()},

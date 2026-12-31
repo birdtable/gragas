@@ -155,8 +155,8 @@ func TestUpgradeTakesThePackageItsTagStates(t *testing.T) {
 				t.Errorf("the source was asked %q; want %q", got, c.calls)
 			}
 			sum := porttest.TreeSum(m.u.release(t, "1.2.0"))
-			if lock := m.lock(t); lock.Package != c.place || lock.Fingerprint != sum || lock.Version != "1.2.0" || m.u.git && lock.Commit == "" {
-				t.Errorf("the lock names %q at %s, release %s, commit %q; want %q at %s and a git source's commit", lock.Package, lock.Fingerprint, lock.Version, lock.Commit, c.place, sum)
+			if lock := m.lock(t); lock.First().Package != c.place || lock.First().Fingerprint != sum || lock.First().Version != "1.2.0" || m.u.git && lock.First().Commit == "" {
+				t.Errorf("the lock names %q at %s, release %s, commit %q; want %q at %s and a git source's commit", lock.First().Package, lock.First().Fingerprint, lock.First().Version, lock.First().Commit, c.place, sum)
 			}
 		})
 	}

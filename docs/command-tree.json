@@ -1004,6 +1004,12 @@
           "usage": "Write the files"
         },
         {
+          "name": "choose",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A project: whose value holds where two rulebooks set a setting two ways, as \u003crulebook\u003e:\u003crule\u003e, with :\u003creason\u003e after it where the value is looser (repeat for more)"
+        },
+        {
           "name": "confirm",
           "type": "string",
           "default": "",
@@ -1034,16 +1040,10 @@
           "usage": "The checksums.txt of this gragas release, as a file: the lock's gragas row is written from it; without it the row stays as it is"
         },
         {
-          "name": "import",
-          "type": "stringArray",
-          "default": "[]",
-          "usage": "A part taken from another rulebook, RULEBOOK@VERSION=PART,PART=t2:\u003c64 hex digits\u003e (repeat for more)"
-        },
-        {
           "name": "installed",
           "type": "string",
           "default": "",
-          "usage": "A project: the installed package to take the release from, by its name; without it init fetches the release from its source"
+          "usage": "A project: the installed package to take the release from, by its name, as RULEBOOK=NAME over several rulebooks; without it init fetches the release from its source"
         },
         {
           "name": "kind",
@@ -1088,24 +1088,6 @@
           "usage": "Who owns the rulebook, shown in its views; a review of checker code counts only by an owner (repeat for more)"
         },
         {
-          "name": "parent",
-          "type": "string",
-          "default": "",
-          "usage": "An overlay's parent rulebook"
-        },
-        {
-          "name": "parent-hash",
-          "type": "string",
-          "default": "",
-          "usage": "The content hash of the parent's pinned release, t2:\u003c64 hex digits\u003e"
-        },
-        {
-          "name": "parent-version",
-          "type": "string",
-          "default": "",
-          "usage": "The parent's version the overlay pins"
-        },
-        {
           "name": "part",
           "type": "string",
           "default": "base",
@@ -1116,6 +1098,12 @@
           "type": "string",
           "default": "",
           "usage": "A project: a file naming its places, in the pin's own shape: {\"places\":{...}}"
+        },
+        {
+          "name": "prefer",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A project: a rulebook of the pin that goes first where two set a setting two ways, written as the pin's prefer (repeat, first one first)"
         },
         {
           "name": "presets-licence",
@@ -1133,13 +1121,13 @@
           "name": "rulebook",
           "type": "string",
           "default": "",
-          "usage": "A project: the short name of the rulebook it follows"
+          "usage": "A project: the short name of a rulebook it follows (repeat for more, each with its --from)"
         },
         {
           "name": "rulebook-kind",
           "type": "string",
           "default": "base",
-          "usage": "base, overlay, companion or fork"
+          "usage": "base, companion or fork"
         },
         {
           "name": "tags",
@@ -1368,6 +1356,12 @@
       "positionals": "",
       "context": "project",
       "flags": [
+        {
+          "name": "rulebook",
+          "type": "string",
+          "default": "",
+          "usage": "The rulebook of the pin that moves, where the pin lists several"
+        },
         {
           "name": "to",
           "type": "string",
@@ -2735,6 +2729,12 @@
           "usage": "Write the files"
         },
         {
+          "name": "choose",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "Whose value holds where two rulebooks set a setting two ways, as \u003crulebook\u003e:\u003crule\u003e, with :\u003creason\u003e after it where the value is looser (repeat for more)"
+        },
+        {
           "name": "confirm",
           "type": "string",
           "default": "",
@@ -2753,10 +2753,22 @@
           "usage": "Where a release is fetched from: the one a project pins, or the one whose plugins are approved"
         },
         {
+          "name": "prefer",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A rulebook of the pin that goes first where two set a setting two ways, written as the pin's prefer (repeat, first one first)"
+        },
+        {
           "name": "publisher",
           "type": "stringArray",
           "default": "[]",
           "usage": "A publisher whose checks the project takes, as the plan names it (repeat for more)"
+        },
+        {
+          "name": "rulebook",
+          "type": "string",
+          "default": "",
+          "usage": "The rulebook of the pin that is left, where the pin lists several"
         }
       ],
       "exits": [
@@ -2942,6 +2954,12 @@
           "usage": "Write the files"
         },
         {
+          "name": "choose",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "Whose value holds where two rulebooks set a setting two ways, as \u003crulebook\u003e:\u003crule\u003e, with :\u003creason\u003e after it where the value is looser (repeat for more)"
+        },
+        {
           "name": "content-hash",
           "type": "string",
           "default": "",
@@ -2960,10 +2978,22 @@
           "usage": "The checksums.txt of this gragas release, as a file: the lock's gragas row is written from it; without it the row stays as it is"
         },
         {
+          "name": "prefer",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A rulebook of the pin that goes first where two set a setting two ways, written as the pin's prefer (repeat, first one first)"
+        },
+        {
           "name": "publisher",
           "type": "stringArray",
           "default": "[]",
           "usage": "A publisher whose checks the project takes, as the plan names it (repeat for more)"
+        },
+        {
+          "name": "rulebook",
+          "type": "string",
+          "default": "",
+          "usage": "The rulebook of the pin that moves, where the pin lists several"
         },
         {
           "name": "to",
@@ -3049,6 +3079,53 @@
       "positionals": "",
       "context": "project",
       "flags": null,
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "findings",
+          "code": 1
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        }
+      ],
+      "json_kind": "verify"
+    },
+    {
+      "path": "gragas verify approve",
+      "state": "built",
+      "positionals": "",
+      "context": "project",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "digest",
+          "type": "string",
+          "default": "",
+          "usage": "The digest of the command shown, which --apply records"
+        }
+      ],
       "exits": [
         {
           "word": "done",

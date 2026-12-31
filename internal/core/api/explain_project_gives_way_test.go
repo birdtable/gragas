@@ -33,7 +33,7 @@ func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
 	} {
 		tool, held, folder := c.tool, c.held, "plugins/"+c.tool+"/1.0.0/"
 		doc := releasedBook(t)
-		doc.Identity.Extends, doc.Exclusions = nil, nil
+		doc.Exclusions = nil
 		for i := range doc.Rules {
 			if doc.Rules[i].Origin == model.Imported {
 				doc.Rules[i].Origin = model.Authored

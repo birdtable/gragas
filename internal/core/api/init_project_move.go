@@ -47,12 +47,23 @@ func (f ProjectInit) movingParts(p port.Ports, root model.Root) (ProjectInit, er
 	}
 	lock := heldLock(p.Tree, root)
 	if f.ContentHash == "" {
-		f.ContentHash = lock.Fingerprint
+		f.ContentHash = lock.First().Fingerprint
+	}
+	f.More = slices.Clone(f.More)
+	sameHashes := true
+	for i := range f.More {
+		if i+1 >= len(lock.Rulebooks) {
+			break
+		}
+		if f.More[i].ContentHash == "" {
+			f.More[i].ContentHash = lock.Rulebooks[i+1].Fingerprint
+		}
+		sameHashes = sameHashes && f.More[i].ContentHash == lock.Rulebooks[i+1].Fingerprint
 	}
 	asPinned := f
 	asPinned.Parts = pin.Parts()
 	other := asPinned.otherThan(pin)
-	if f.ContentHash != lock.Fingerprint {
+	if f.ContentHash != lock.First().Fingerprint || !sameHashes {
 		other = append(other, contentHashFlag)
 	}
 	if f.Installed.named() != "" {
@@ -65,7 +76,9 @@ func (f ProjectInit) movingParts(p port.Ports, root model.Root) (ProjectInit, er
 			Hint: leaveOutWays(other), Advice: true,
 		}
 	}
-	if lock.Release != pin.Rulebook || lock.Version != pin.Version {
+	if !slices.EqualFunc(lock.Rulebooks, pin.Entries(), func(r model.LockRulebook, e model.PinEntry) bool {
+		return r.Release == e.Rulebook && r.Version == e.Version
+	}) {
 		return f, &apply.NotReadyError{
 			Reason: fmt.Sprintf("%s does not hold the release %s names, so the parts are not moved", projectLockPath, projectPinPath),
 			Hint:   "gragas upgrade",
@@ -82,9 +95,9 @@ func (f ProjectInit) otherThan(pin model.Pin) []string {
 		flag string
 		same bool
 	}{
-		{"--rulebook", f.Rulebook == pin.Rulebook},
-		{"--from", f.Source == pin.Source},
-		{"--version", f.Version == pin.Version},
+		{"--rulebook", sameEntries(f, pin, func(e model.PinEntry) string { return e.Rulebook })},
+		{"--from", sameEntries(f, pin, func(e model.PinEntry) string { return e.Source })},
+		{"--version", sameEntries(f, pin, func(e model.PinEntry) string { return e.Version })},
 		{"--tags", sameWords(f.Parts, pin.Parts()) && (len(f.Kinds) == 0 || sameWords(f.Kinds, pin.Kinds())) &&
 			(len(f.Others) == 0 || sameWords(f.Others, inDimensionsOf(project.ScopeFrom(pin.Tags).Tags, f.Others)))},
 		{"--places", f.Places == nil || samePlaces(f, pin)},
@@ -94,6 +107,20 @@ func (f ProjectInit) otherThan(pin model.Pin) []string {
 		}
 	}
 	return other
+}
+
+// sameEntries reports whether the rulebooks f names answer of as the entries of
+// pin do, in the pin's order.
+func sameEntries(f ProjectInit, pin model.Pin, of func(model.PinEntry) string) bool {
+	var said []string
+	for _, v := range f.each() {
+		said = append(said, of(model.PinEntry{Rulebook: v.Rulebook, Source: v.Source, Version: v.Version}))
+	}
+	var held []string
+	for _, e := range pin.Entries() {
+		held = append(held, of(e))
+	}
+	return slices.Equal(said, held)
 }
 
 // samePlaces reports whether the places f names are those pin holds: the two

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
@@ -56,6 +57,8 @@ type ProveAsk struct {
 	// Reads, when set, has the apply's lock and the version asks wait their
 	// turn on a root another run holds.
 	Reads *Reads
+	// Releases reads the release of the rulebook's base, from the cache.
+	Releases Releases
 }
 
 // Proved is what Prove came to. Word is its closing word: done (the grid
@@ -73,6 +76,9 @@ type Proved struct {
 	// folder, relative to the root: a report write's plan is its file set and
 	// nothing else.
 	File string
+	// AtBase says of each rule of a base proven at the base's value, and not
+	// at the value a line of change gave it.
+	AtBase []string
 	// Nothing is a rulebook with no binding, or no binding among the rules
 	// Only names: there is nothing to prove.
 	Nothing bool
@@ -158,6 +164,10 @@ type Proved struct {
 func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err error) {
 	defer func() { out = out.said() }()
 	p = asOwnFolder(p, ask.Root)
+	// the cases of a rulebook on a base are those of the rules it releases
+	if p, _, err = onBase(ctx, p, ask.Releases, ask.Root); err != nil {
+		return out, err
+	}
 	rep, dir, err := proveBook(ctx, p, ask.Root, ask.Say, &out)
 	if err != nil {
 		return out, err
@@ -224,7 +234,8 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	if err != nil {
 		return out, err
 	}
-	out.Unserved = unserved
+	// a tool only a base's checks bind is not one this run had to serve
+	out.Unserved = slices.DeleteFunc(unserved, onlyTaken(book))
 	w := proveWriting{p: p, ask: ask, rep: rep, runnable: runnable, served: served, noPreset: noPreset, checks: checks, stuck: map[string]string{}}
 	w.switched = parts.switched(p, ask.Root)
 	jobs = w.byName(jobs)
@@ -238,6 +249,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 // them is for a tool this machine runs, else the plan, and with Apply the
 // write.
 func (w proveWriting) run(ctx context.Context, jobs []proof.Job, chosen map[model.RuleID]bool, out Proved) (Proved, error) {
+	w.jobs = jobs
 	jobs, stuck := w.ready(jobs, chosen, &out)
 	held, outside := proveOnly(jobs, chosen)
 	// a run whose every binding needs a config still writes the grid without

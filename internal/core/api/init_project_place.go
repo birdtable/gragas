@@ -10,13 +10,14 @@ import (
 )
 
 // pinRead reads what init's build takes of pin: its lines of change under
-// rules on day, and the units and nested projects units finds.
-func pinRead(pin model.Pin, rules []model.Rule, day string, units func(model.Pin) ([]unit, project.Nested, error)) ([]project.Changed, []unit, project.Nested, error) {
-	changes, err := changesOf(projectPinPath, pin, rules, day)
-	if err != nil {
-		return nil, nil, project.Nested{}, err
-	}
+// book on day, and the units and nested projects units finds.
+func pinRead(pin model.Pin, book model.Book, day string, units func(model.Pin) ([]unit, project.Nested, error)) ([]project.Changed, []unit, project.Nested, error) {
 	found, nested, err := units(pin)
+	if err != nil {
+		return nil, found, nested, err
+	}
+	// the lines of change are judged as check judges them
+	changes, err := changesOf(projectPinPath, project.Loaded{Pin: pin}.WithPackages(nested.Pins).Pin, book, day)
 	return changes, found, nested, err
 }
 
@@ -63,15 +64,20 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		return nil, model.Plan{}, nil, err
 	}
 	lock := heldLock(o.tree, o.root)
-	was := lock.Plugins
-	lock.Plugins = lockedPlugins(shipped, lock)
-	onCI, err := ciSections(was, lock.Plugins, o.say)
+	was := lockPlugins(lock)
+	lock.Head().Plugins = lockedPlugins(shipped, lock)
+	onCI, err := ciSections(was, lock.First().Plugins, o.say)
 	if err != nil {
 		return nil, model.Plan{}, nil, err
 	}
 	locked := lock.Tools
 	brings := o.release
-	if err := brings.ask(ctx, shipped, harnessRelease{rulebook: f.Rulebook, source: f.Source, version: f.Version, hash: got.held.Hash}); err != nil {
+	each, err := pluginRows(o.tree, got)
+	if err != nil {
+		return nil, model.Plan{}, nil, err
+	}
+	err = f.askPlugins(ctx, brings, got, shipped, each)
+	if err != nil {
 		return nil, model.Plan{}, nil, err
 	}
 	o = o.over(shipped, brings)
@@ -81,6 +87,9 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	}
 	held := project.Loaded{Root: o.root, Folder: o.folder, Pin: f.pin(), Packages: nested.Pins, Records: project.Records{Lock: &model.LockRecord{Tools: locked, Waits: lock.Waits}}}
 	in.levels = held.Levels()
+	lines := held.WithPackages(nested.Pins).Pin
+	in.leftOut = pinLeftOut(in.book, o.folder, project.TakeOf(lines, in.book.Rules), lines.Skips, o.day)
+	in.parted = partedBy(in.book, o.folder, project.TakeOf(lines, in.book.Rules), lines.Skips, o.day)
 	if files, err = o.built(ctx, files, in); err != nil {
 		return nil, model.Plan{}, nil, err
 	}
@@ -89,7 +98,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		return nil, model.Plan{}, nil, err
 	}
 	f.gone = f.goneTools(book)
-	targets, pl, err := projectPlan(f, got.held, made, placed, lock)
+	targets, pl, err := projectPlan(f, got, each, made, placed, lock)
 	if err != nil {
 		return nil, model.Plan{}, nil, err
 	}
@@ -122,13 +131,13 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if same {
 		// only what is gone is written, and with nothing gone the run ends
 		// done and writes no yes
-		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed, o.say), f.code.sections(), brings.sections(), movedTagSection(f.Version, got.held.Moved))
+		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed, o.say), f.code.sections(), brings.sections(), movedTagSections(f, got))
 		lockToo(own, targets, added, &placed.Targets, &pl.Delta.Changes)
 		targets = placed.Targets
 	}
 	seen := &weakerSeen{}
 	untold := o.seeFromTop(seen)
-	weaker := weakerLines{seen: seen, own: o, got: built, from: files, in: in.units, l: held}
+	weaker := weakerLines{seen: seen, own: o, got: built, from: files, in: in.units, l: held.WithPackages(nested.Pins)}
 	seen.comments = o.commentsFor(ctx, got.book, in.units, f.pin())
 	weaker.drafts = o.draftsFor(ctx, f.pin())
 	pl.Sections = slices.Concat(pl.Sections, weaker.section(ctx), weaker.unrecorded(), cannotChange(files, o.say), weaker.saidSection(nestedTitle, initNested(nested)))
@@ -137,6 +146,20 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	notes := weaker.withLaterStep(saidNotes(placed, files.said, o.say))
 	notes = append(notes, rowsSaid(initNested(nested), o.say)...)
 	return targets, pl, notes, nil
+}
+
+// askPlugins asks for the plugins of the release, or of each rulebook's where
+// each holds them apart.
+func (f ProjectInit) askPlugins(ctx context.Context, brings *pluginsYes, got pinnedRelease, shipped []releasedPlugin, each []releasePlugged) error {
+	if each == nil {
+		return brings.ask(ctx, shipped, harnessRelease{rulebook: f.Rulebook, source: f.Source, version: f.Version, hash: got.held.Hash})
+	}
+	var of [][]releasedPlugin
+	var to []harnessRelease
+	for i, v := range f.each() {
+		of, to = append(of, each[i].shipped), append(to, harnessRelease{rulebook: v.Rulebook, source: v.Source, version: v.Version, hash: each[i].hash})
+	}
+	return brings.askEach(ctx, of, to)
 }
 
 // saidNotes are the notes on the placed files, which are lines of the plan's
@@ -217,12 +240,22 @@ func (o ownSettings) initBooked(ctx context.Context, f ProjectInit, got pinnedRe
 		return projectBooked{}, built, project.Nested{}, err
 	}
 	in := projectBooked{release: got.held, book: built.book, pinned: f.pin().Places, held: lock.Tools,
-		leftOut: pinLeftOut(built.book, o.folder, f.pin().Take, f.pin().Skips, o.day),
-		day:     o.day, waits: lock.Waits,
+		day: o.day, waits: lock.Waits,
 		checkers: checkerSite{rulebook: f.Rulebook, version: f.Version, listed: got.code,
-			publishers: slices.Concat(f.pin().Publishers, f.Publishers), place: f.taken.over(lock.Package)}}
+			publishers: slices.Concat(f.pin().Publishers, f.Publishers), place: f.taken.over(lock.First().Package)}}
+	if got.entries != nil {
+		// each check is its own entry's, as at every later build
+		l := project.Loaded{Root: o.root, Pin: f.pin()}
+		of := lock
+		of.Rulebooks = nil
+		for _, v := range f.each() {
+			of.Rulebooks = append(of.Rulebooks, model.LockRulebook{Release: v.Rulebook, Version: v.Version, Package: f.packageOf(lock, v.Rulebook)})
+		}
+		l.Records.Lock = &of
+		in.checkers = checkerSiteOf(l, got, f.Publishers)
+	}
 	var nested project.Nested
-	if in.changes, in.units, nested, err = pinRead(f.pin(), built.book.Rules, o.day, units); err != nil {
+	if in.changes, in.units, nested, err = pinRead(f.pin(), built.book, o.day, units); err != nil {
 		return in, built, nested, projectNotReady(err)
 	}
 	return in, built, nested, nil

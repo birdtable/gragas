@@ -17,10 +17,10 @@ func Rulebooks(root model.Root, pin model.Pin, lock *model.LockRecord) []model.P
 		return nil
 	}
 	at := model.ProjectRelease{Root: root, Rulebook: pin.Rulebook, Source: pin.Source, Version: pin.Version}
-	if lock != nil && lock.Release == pin.Rulebook {
-		at.Package = lock.Package
+	if lock != nil && lock.First().Release == pin.Rulebook {
+		at.Package = lock.First().Package
 		if lock.ReleaseVersion() == pin.Version {
-			at.Fingerprint = lock.Fingerprint
+			at.Fingerprint = lock.First().Fingerprint
 		}
 	}
 	return []model.ProjectRelease{at}

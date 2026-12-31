@@ -25,6 +25,10 @@ const (
 // clears. A skip with no until needs no date.
 func SkipMisses(s model.Skip, rule model.RuleID, file, today string) SkipMiss {
 	switch {
+	case s.Lift:
+		return SkipOtherRule
+	case len(s.Except) > 0 && (file == "" || slices.ContainsFunc(s.Except, func(folder string) bool { return below(folder, file) })):
+		return SkipOtherPath
 	case s.Until != "" && !isDate(today):
 		return SkipNoDay
 	case s.Until != "" && s.Until < today:
@@ -79,5 +83,5 @@ func LineSkips(take []model.Take, skips []model.Skip, rules []model.Rule) []mode
 			out = append(out, bySubject(take, k, rules)...)
 		}
 	}
-	return out
+	return lifted(out)
 }

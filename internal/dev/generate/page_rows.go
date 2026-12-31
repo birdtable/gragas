@@ -63,6 +63,7 @@ func zodType(t string) (string, bool) {
 // it to the type.
 const pageDocumentsSchema = `z.strictObject({
     changelog: z.array(z.strictObject({
+      rulebook: z.string().exactOptional(),
       version: z.string(),
       date: z.string(),
       bump: z.string(),
@@ -76,6 +77,7 @@ const pageDocumentsSchema = `z.strictObject({
       })),
     })),
     health: z.array(z.strictObject({
+      rulebook: z.string().exactOptional(),
       name: z.string(),
       value: z.number().nullable(),
       reason: z.string(),
@@ -85,6 +87,7 @@ const pageDocumentsSchema = `z.strictObject({
       result: z.string(),
     })),
     rule_maps: z.array(z.strictObject({
+      rulebook: z.string().exactOptional(),
       toward: z.string(),
       rows: z.array(z.strictObject({
         left: z.string(),
@@ -104,6 +107,22 @@ const pageDocumentsSchema = `z.strictObject({
       hash: z.string(),
     })),
   })`
+
+// pageSeveralRows are the two sets of rows the page of a pin of several
+// rulebooks holds beside its queries', which no query gives.
+const pageSeveralRows = `    "releases": z.array(
+      z.strictObject({
+        "rulebook": z.string(),
+        "version": z.string(),
+      }),
+    ).exactOptional(),
+    "rule-rulebooks": z.array(
+      z.strictObject({
+        "id": z.string(),
+        "rulebook": z.string(),
+      }),
+    ).exactOptional(),
+`
 
 // PageRowsModule writes the TypeScript module of the page queries.
 func PageRowsModule(queries []PageQuery) ([]byte, error) {
@@ -129,6 +148,7 @@ func PageRowsModule(queries []PageQuery) ([]byte, error) {
 		}
 		b.WriteString("      }),\n    ),\n")
 	}
+	b.WriteString(pageSeveralRows)
 	b.WriteString("  }),\n  documents: " + pageDocumentsSchema + ",\n});\n")
 	b.WriteString("\nexport type RowsDocumentValue = z.output<typeof RowsDocument>;\n")
 	return []byte(b.String()), nil

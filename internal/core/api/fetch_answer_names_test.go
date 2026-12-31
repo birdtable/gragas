@@ -32,11 +32,11 @@ func TestAFetchAnswersWithNoListedName(t *testing.T) {
 	pw, root := completedWith(t, tag)
 	pw.SeedOutside("/names", strings.Join(listed, "\n")+"\n")
 	pw.CommitTip(parentSource, "withdrawn.json", jsonLine("format: 1\nwithdrawn: []\n"))
-	parentPlan, err := coreapi.FetchParentPlan(t.Context(), pw.Ports(), root, parentReleases(pw), ask)
+	parentPlan, err := coreapi.FetchBasePlan(t.Context(), pw.Ports(), root, parentReleases(pw), ask)
 	if err != nil {
 		t.Fatal(err)
 	}
-	parent, err := coreapi.FetchParent(t.Context(), pw.Ports(), root, parentReleases(pw), ask)
+	parent, err := coreapi.FetchBase(t.Context(), pw.Ports(), root, parentReleases(pw), ask)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +45,7 @@ func TestAFetchAnswersWithNoListedName(t *testing.T) {
 		t.Fatal(err)
 	}
 	pw.Seed(string(held), map[string]string{format.RulebookFile: "{}\n"})
-	changed, err := coreapi.FetchParentPlan(t.Context(), pw.Ports(), root, parentReleases(pw), ask)
+	changed, err := coreapi.FetchBasePlan(t.Context(), pw.Ports(), root, parentReleases(pw), ask)
 	if err != nil || changed.State != model.FetchChanged || changed.Why == "" {
 		t.Fatalf("plan of a changed copy = %+v, %v", changed, err)
 	}

@@ -28,6 +28,13 @@ func (k kitSession) Switch(ctx context.Context, cmd kit.Cmd, req model.SwitchRul
 	}
 	pask := k.projectAsk(string(here))
 	pask.Releases = s.releases(true, "")
+	if pask.Books, err = s.bookAnswers(c); err != nil {
+		return s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})
+	}
+	left, err := c.Flags().GetString("rulebook")
+	if err != nil {
+		return s.die("%v", err)
+	}
 	s.applied = applyGiven(c)
 	if err := s.askCompiler(); err != nil {
 		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
@@ -38,7 +45,7 @@ func (k kitSession) Switch(ctx context.Context, cmd kit.Cmd, req model.SwitchRul
 		if err != nil {
 			return nil, nil, err
 		}
-		return coreapi.Switch(ctx, w, ask, coreapi.SwitchAsk{Start: string(here), PinFile: pinPath, Project: pask,
+		return coreapi.Switch(ctx, w, ask, coreapi.SwitchAsk{Start: string(here), PinFile: pinPath, Project: pask, Left: left,
 			Rulebook: req.Rulebook, Source: req.Source, Version: req.Version, ContentHash: req.ContentHash, Publishers: req.Publishers, Line: s.line})
 	}, pr)
 }

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -198,9 +199,48 @@ func (n Nested) Packaged(tree port.Tree, names port.FileNames, l Loaded) (Nested
 		if err != nil {
 			return n, err
 		}
+		for _, t := range pin.Tags {
+			if !l.Untagged && !slices.Contains(l.Pin.Tags, t) {
+				return n, &PinError{finding(file, 0, "has the tag %s, which %s does not: a package's tags are never wider than the project's: take it out, or add it there", t, l.PinPath)}
+			}
+		}
+		if len(pin.Take) > 0 && !slices.ContainsFunc(l.Pin.Entries(), func(e model.PinEntry) bool { return len(e.Take) > 0 }) {
+			return n, &PinError{finding(file, pin.Take[0].Line, "take adds to the take of %s, which has none: every rule is taken already, so take this one out, or write the project's take in %s", l.PinPath, l.PinPath)}
+		}
+		if err := (pinReader{file: file, names: names}).levelBooks(pin.Levels, l.Pin); err != nil {
+			return n, err
+		}
 		n.Pins = append(n.Pins, PackagePin{Folder: folder, Path: file, Pin: pin})
 	}
 	return n, nil
+}
+
+// PackagePinsAt are the pins of l's own packages at a commit that holds the
+// files paths and the nested projects of n: at reads one of them, as Since asks
+// it. A package's pin that is wrong is an error.
+func PackagePinsAt(names port.FileNames, l Loaded, n Nested, paths []string, at func(pin string) ([]byte, error)) ([]PackagePin, error) {
+	var out []PackagePin
+	for _, dir := range nestedDirs(l, paths) {
+		if n.Holds(dir) {
+			continue
+		}
+		file := path.Join(dir, l.pinName())
+		data, err := at(file)
+		switch {
+		case errors.Is(err, fs.ErrNotExist) || errors.Is(err, port.ErrLinked):
+			continue
+		case err != nil:
+			return nil, fmt.Errorf("%s could not be read: %w", file, err)
+		case !isPackagePin(file, data):
+			continue
+		}
+		pin, err := ParsePackagePin(names, file, l.PinPath, data)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, PackagePin{Folder: strings.TrimPrefix(dir, l.Folder+"/"), Path: file, Pin: pin})
+	}
+	return out, nil
 }
 
 // NestedAbove is NestedOf over dir and the folders above it, so what it finds
@@ -217,6 +257,14 @@ func NestedAbove(tree port.Tree, names port.FileNames, l Loaded, dir string) Nes
 		}
 	}
 	return NestedOf(tree, names, l, paths)
+}
+
+// WithPackagesAbove is l with the packages of dir and of the folders above it,
+// which is what ScopeOf needs to answer for dir.
+func WithPackagesAbove(tree port.Tree, names port.FileNames, l Loaded, dir string) (Loaded, error) {
+	nested, err := NestedAbove(tree, names, l, dir).Packaged(tree, names, l)
+	l.Packages = nested.Pins
+	return l, err
 }
 
 // InNested is a path of a nested project asked for from the outer one, which

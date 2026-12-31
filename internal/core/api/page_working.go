@@ -33,6 +33,8 @@ type pageMade struct {
 	files   []model.File
 	names   *format.Names
 	version string
+	// releases are those of a pin of several, in its order; none for one.
+	releases []model.PageBookRelease
 }
 
 // rulebookPage is RulebookPageRows with the rulebook's table files.
@@ -159,6 +161,13 @@ type pageFacts struct {
 	// trials are a release's, counted when it was made; nil counts them by the
 	// tags at root.
 	trials *model.Trials
+	// chain is that of a pin of several, whose book is told already; nil
+	// works it out from book.
+	chain *model.Chain
+	// documents and several are set for a pin of several, whose documents are
+	// not read from files here.
+	documents *model.PageDocuments
+	several   *model.PageSeveral
 }
 
 // standingPageRows answers the page's rows of facts' tables, with what its grid
@@ -170,11 +179,12 @@ type pageFacts struct {
 // it holds no bundle.
 func standingPageRows(ctx context.Context, p port.Ports, facts pageFacts) (out []byte, err error) {
 	defer func() { err = maskErr(facts.names, err) }()
-	book, chain, err := presetChain(ctx, p, facts.root, facts.book)
-	if err != nil {
+	var chain model.Chain
+	if facts.chain != nil {
+		chain = *facts.chain
+	} else if facts.book, chain, err = presetChain(ctx, p, facts.root, facts.book); err != nil {
 		return nil, err
 	}
-	facts.book = book
 	proven, blocked := link.StandingFacts(facts.book.Rules, proof.Truths(facts.book, facts.cells), chain)
 	var trials model.Trials
 	if facts.trials != nil {
@@ -198,5 +208,13 @@ func standingPageRows(ctx context.Context, p port.Ports, facts pageFacts) (out [
 	if err != nil {
 		return nil, err
 	}
-	return PageRows(ctx, p.Assets, maskedPage(rb, facts.names), files, facts.program, facts.released)
+	documents := facts.documents
+	if documents == nil {
+		read, err := pageDocuments(files)
+		if err != nil {
+			return nil, err
+		}
+		documents = &read
+	}
+	return pageRows(ctx, p.Assets, maskedPage(rb, facts.names), pageDocument{Program: facts.program, Released: facts.released, Documents: *documents}, facts.several)
 }

@@ -8,13 +8,15 @@ import (
 )
 
 // TestAReplacedPinKeepsItsOwnRules: the pin written over another keeps the
-// folder of own rules and the name they start with. Risk: init drops the
-// project's own rules.
+// folder of own rules, the name they start with and the folders
+// not_our_renderings names. Risk: init drops the project's own rules, or
+// builds without what the file says.
 func TestAReplacedPinKeepsItsOwnRules(t *testing.T) {
 	t.Parallel()
-	got := ProjectInit{replaced: &model.Pin{Own: "own", Name: "acme"}}.pin()
-	if got.Own != "own" || got.Name != "acme" {
-		t.Errorf("the pin keeps own %q and name %q", got.Own, got.Name)
+	old := &model.Pin{Own: "own", Name: "acme", Require: []string{"owner"}, NotOurRenderings: []model.NotOurRendering{{Folder: "testdata"}}}
+	got := ProjectInit{replaced: old}.pin()
+	if got.Own != "own" || got.Name != "acme" || len(got.NotOurRenderings) != 1 || !slices.Equal(got.Require, old.Require) {
+		t.Errorf("the pin keeps own %q, name %q, require %v and renderings %v", got.Own, got.Name, got.Require, got.NotOurRenderings)
 	}
 }
 

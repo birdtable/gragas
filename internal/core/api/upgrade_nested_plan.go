@@ -83,7 +83,7 @@ func (a upgradingAll) plan(pl model.Plan, mask func(string) string) model.Plan {
 func (u upgrading) plan() (model.Delta, []model.Section) {
 	delta, sections := project.PlanUpgrade(u.in)
 	delta.Changes = append(delta.Changes, u.agents.Delta.Changes...)
-	sections = slices.Concat(sections, u.code.sections(), u.agents.Sections, u.plugins.sections(), u.places, u.onCI, []model.Section{u.row}, u.warning)
+	sections = slices.Concat(sections, u.code.sections(), u.agents.Sections, u.plugins.sections(), u.places, u.onCI, []model.Section{u.row}, u.books, u.warning)
 	return delta, sections
 }
 

@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+    A project follows several rulebooks: `gragas init --kind project` takes `--rulebook`, `--from`, `--version` and `--content-hash` once for each, the pin lists one entry each and the lock holds a release of each. A yes to a publisher counts for the rulebooks whose checks it has, and each release has its own line to approve its plugins. A take in an entry covers that rulebook. Places are named once, in the first entry, for every rulebook. `init` takes `--installed NAME=PACKAGE` and `--places` there, and replaces an entry at a release that is not built, keeping the others. `upgrade --rulebook` moves one of them, and `switch --rulebook` leaves one for another. `gragas query` and the agent files read the tables of all of them joined, and `row_rulebooks` names the rulebooks of a row.
+time: 2026-12-31T03:00:00Z

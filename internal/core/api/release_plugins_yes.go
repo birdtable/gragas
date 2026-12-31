@@ -29,6 +29,10 @@ type pluginsYes struct {
 	// say is a word as the names list lets it be said.
 	say func(string) string
 	to  harnessRelease
+	// first is how many of open the release to ships, and also the further
+	// releases that ship one with no approval.
+	first int
+	also  []harnessRelease
 	// open are the plugins with no approval, a harness's among them, since one
 	// approval covers the release.
 	open []model.PluginRef
@@ -45,7 +49,7 @@ type unshownFile struct {
 // ask asks this machine for the approval of each of shipped, the plugins of the
 // release to. It opens none of them.
 func (y *pluginsYes) ask(ctx context.Context, shipped []releasedPlugin, to harnessRelease) error {
-	y.to, y.open, y.unshown = to, nil, nil
+	y.to, y.open, y.unshown, y.first, y.also = to, nil, nil, 0, nil
 	if len(shipped) == 0 {
 		return nil
 	}
@@ -63,6 +67,37 @@ func (y *pluginsYes) ask(ctx context.Context, shipped []releasedPlugin, to harne
 	var err error
 	if y.to.rows, err = pluginbundle.RowsDigest(rows); err != nil {
 		return fmt.Errorf("the plugins of the release: %w", err)
+	}
+	y.first = len(y.open)
+	return nil
+}
+
+// askEach asks for the plugins of each of several releases, to[i] being the one
+// that ships shipped[i]. A plugin two of them ship is approved once.
+func (y *pluginsYes) askEach(ctx context.Context, shipped [][]releasedPlugin, to []harnessRelease) error {
+	var open []model.PluginRef
+	var lines []harnessRelease
+	first := 0
+	for i := range shipped {
+		if err := y.ask(ctx, shipped[i], to[i]); err != nil {
+			return err
+		}
+		n := len(open)
+		for _, ref := range y.open {
+			if !slices.Contains(open, ref) {
+				open = append(open, ref)
+			}
+		}
+		if len(open) > n {
+			if len(lines) == 0 {
+				first = len(open) - n
+			}
+			lines = append(lines, y.to)
+		}
+	}
+	y.open, y.first = open, first
+	if len(lines) > 0 {
+		y.to, y.also = lines[0], lines[1:]
 	}
 	return nil
 }
@@ -155,11 +190,19 @@ func (y *pluginsYes) lines(say func(string) string) []string {
 	for _, f := range y.unshown {
 		out = append(out, saidFolder(f.shown, say)+" is not shown: the plugin of "+say(f.tool)+" builds it, and no plugin of the release runs before all of them are approved")
 	}
-	way := y.way()
-	if way.advice {
-		return append(out, way.hint)
+	for _, to := range append([]harnessRelease{y.to}, y.also...) {
+		of := *y
+		of.to = to
+		way := of.way()
+		line := way.hint
+		if !way.advice {
+			line = "see what they may do, and approve them: " + way.hint
+		}
+		if !slices.Contains(out, line) {
+			out = append(out, line)
+		}
 	}
-	return append(out, "see what they may do, and approve them: "+way.hint)
+	return out
 }
 
 // unanswered is why the plan can't be applied, and the line that approves the
@@ -176,7 +219,7 @@ func (y *pluginsYes) unanswered() (why string, way wayOn) {
 			out = append(out, at)
 		}
 	}
-	return "release " + y.say(y.to.version) + " of " + y.say(y.to.rulebook) + " has " + model.Plural(len(y.open), "plugin") +
+	return "release " + y.say(y.to.version) + " of " + y.say(y.to.rulebook) + " has " + model.Plural(y.first, "plugin") +
 		" not approved on this machine, and no file of theirs can be built without them; not shown and not written: " + strings.Join(out, ", "), y.way()
 }
 
@@ -189,9 +232,15 @@ func (y *pluginsYes) refusal() error {
 	return &apply.NotReadyError{Reason: why, Hint: way.hint, Advice: way.advice}
 }
 
+// publisherYes is the yes to publishers of one release, or of several.
+type publisherYes interface {
+	unanswered(applies string) (string, wayOn)
+	refusal(applies string) error
+}
+
 // firstOpen is what stops a plan first: a check whose publisher has no yes, and
 // then a plugin with no approval. Each is a yes of its own.
-func firstOpen(code codeYes, applies string, y *pluginsYes) (why string, way wayOn) {
+func firstOpen(code publisherYes, applies string, y *pluginsYes) (why string, way wayOn) {
 	if why, way := code.unanswered(applies); why != "" {
 		return why, way
 	}
@@ -200,7 +249,7 @@ func firstOpen(code codeYes, applies string, y *pluginsYes) (why string, way way
 
 // refusedOpen is firstOpen as the refusal of a plan that applies applies, nil
 // for none.
-func refusedOpen(applies string, code codeYes, y *pluginsYes) error {
+func refusedOpen(applies string, code publisherYes, y *pluginsYes) error {
 	if err := code.refusal(applies); err != nil {
 		return err
 	}
@@ -211,7 +260,7 @@ func refusedOpen(applies string, code codeYes, y *pluginsYes) error {
 // targets: for one made to be applied, and for one that is only shown where it
 // has nothing to write. That one would end as if nothing were left to do, and a
 // file it could not show may well want writing.
-func refusedInit(ch *Change, changes []model.Change, targets []model.Target, code codeYes, y *pluginsYes) error {
+func refusedInit(ch *Change, changes []model.Change, targets []model.Target, code publisherYes, y *pluginsYes) error {
 	if !ch.applying && len(changes)+len(targets) > 0 {
 		return nil
 	}

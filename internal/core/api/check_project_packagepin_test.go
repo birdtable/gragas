@@ -201,3 +201,32 @@ func TestAPackagesLineReachesThePreset(t *testing.T) {
 		t.Errorf("built %+v", built)
 	}
 }
+
+// TestExplainReadsAPackagesTags. Risk: check judges a folder by its
+// package's tags, and explain answers by the root's.
+func TestExplainReadsAPackagesTags(t *testing.T) {
+	t.Parallel()
+	pin, err := project.RenderPin(model.Pin{Rulebook: "example", Source: explainSource, Version: "0.9.0", Tags: model.DeclaredTags([]string{"go", "ts"}, []string{"service"}), Format: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	more := func(b *model.Book) {
+		layer := &b.Structure.Layers[0]
+		ts := layer.Parts[0]
+		ts.Slug = "ts"
+		layer.Parts = append(layer.Parts, ts)
+	}
+	e := explainWorldOfBook(t, more, func(map[string]string) {}, map[string]string{".gragas/pin.json": string(pin), "y.go": "package y\n",
+		"x/y.go": "package x\n", nestedPinFile: `{"format":1,"tags":["part:ts"]}` + "\n"})
+	if _, err := e.explain(t, "", untooled); err != nil {
+		t.Fatal(err)
+	}
+	root, err := e.explain(t, "", "y.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	below, err := e.explain(t, "", "x/y.go")
+	if err != nil || len(below.Rules) >= len(root.Rules) || below.Unit != "x" {
+		t.Errorf("unit %q, %d rules below and %d at the root, %v", below.Unit, len(below.Rules), len(root.Rules), err)
+	}
+}

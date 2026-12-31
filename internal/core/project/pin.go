@@ -26,7 +26,7 @@ func pinKeys() []string { return []string{"format", "rulebooks", "tags"} }
 
 // topMay are the members a pin may hold beside pinKeys.
 func topMay() []string {
-	return []string{"skip", levelMember, changeMember, renderingsKey, ownKey, nameKey}
+	return []string{"skip", levelMember, changeMember, preferMember, requireMember, renderingsKey, ownKey, nameKey}
 }
 
 // entryKeys are the members every rulebook's entry holds.
@@ -180,6 +180,9 @@ type pinReader struct {
 	names port.FileNames
 	// data is the file's bytes, for the line of an element that is no object.
 	data []byte
+	// ofPackage reads a package's pin, where a skip may be a lift and a line
+	// of take may name a rulebook.
+	ofPackage bool
 }
 
 // refuse is a refusal of the file at line. What it quotes of the file's own
@@ -233,13 +236,32 @@ func (r pinReader) parse(data []byte) (model.Pin, pinReader, error) {
 	if pin.Take, err = r.takes(entryOf(top)); err != nil {
 		return model.Pin{}, r, err
 	}
+	if pin.More, err = r.more(top, pin.Rulebook); err != nil {
+		return model.Pin{}, r, err
+	}
+	if err := r.eachReleased(pin); err != nil {
+		return model.Pin{}, r, err
+	}
 	if pin.Skips, err = r.skips(top); err != nil {
 		return model.Pin{}, r, err
 	}
 	if pin.Levels, err = r.levels(top); err != nil {
 		return model.Pin{}, r, err
 	}
-	if pin.Changes, err = r.changes(top); err != nil {
+	if err := r.levelBooks(pin.Levels, pin); err != nil {
+		return model.Pin{}, r, err
+	}
+	var listed []string
+	for _, e := range pin.Entries() {
+		listed = append(listed, e.Rulebook)
+	}
+	if pin.Changes, err = r.changes(top, listed); err != nil {
+		return model.Pin{}, r, err
+	}
+	if pin.Prefer, err = r.prefer(top, listed); err != nil {
+		return model.Pin{}, r, err
+	}
+	if pin.Require, err = r.require(top); err != nil {
 		return model.Pin{}, r, err
 	}
 	return pin, r, nil
@@ -329,14 +351,63 @@ func (r *pinReader) keys(top *ordered.Map) error {
 	raw, _ := top.Get("rulebooks")
 	r.at = top.KeyLine("rulebooks")
 	books, ok := raw.([]any)
-	var entry *ordered.Map
-	if ok && len(books) == 1 {
-		entry, ok = books[0].(*ordered.Map)
+	ok = ok && len(books) > 0 && !slices.ContainsFunc(books, func(v any) bool { _, object := v.(*ordered.Map); return !object })
+	if !ok {
+		return r.refuse(r.at, "rulebooks must be a list of rulebooks, at least one, each an object that holds %s", listOf(entryKeys()))
 	}
-	if !ok || entry == nil {
-		return r.refuse(r.at, "rulebooks must be a list of one rulebook, an object that holds %s", listOf(entryKeys()))
+	return r.members(entryOf(top), entryWhat, entryKeys(), declaredKeys())
+}
+
+// more reads the second and later entries of rulebooks, each as the first is
+// read, and refuses a name two of them have.
+func (r pinReader) more(top *ordered.Map, first string) ([]model.PinEntry, error) {
+	raw, _ := top.Get("rulebooks")
+	books, listed := raw.([]any)
+	if !listed {
+		return nil, nil // the first entry's reading has refused this
 	}
-	return r.members(entry, entryWhat, entryKeys(), declaredKeys())
+	var out []model.PinEntry
+	names := []string{first}
+	for _, v := range books[min(1, len(books)):] {
+		m, held := v.(*ordered.Map)
+		if !held {
+			return nil, r.refuse(r.at, "rulebooks must be a list of rulebooks, at least one, each an object that holds %s", listOf(entryKeys()))
+		}
+		at := pinReader{file: r.file, names: r.names, data: r.data, at: max(m.Line, 1), doc: map[string]any{}, lines: map[string]int{}}
+		if err := at.members(m, entryWhat, entryKeys(), declaredKeys()); err != nil {
+			return nil, err
+		}
+		e, err := at.entry()
+		if err != nil {
+			return nil, err
+		}
+		if e.Take, err = at.takes(m); err != nil {
+			return nil, err
+		}
+		if e.Places != nil {
+			return nil, at.on("places").refuse(at.lines["places"], "the rulebook %s has places: a project names its places once, in the entry of the first rulebook, %s, where they fill the places of every rulebook; write them there and take these out", e.Rulebook, first)
+		}
+		if slices.Contains(names, e.Rulebook) {
+			return nil, at.on("rulebook").refuse(at.lines["rulebook"], "rulebooks names %s twice: a project follows one release of a rulebook", e.Rulebook)
+		}
+		names = append(names, e.Rulebook)
+		out = append(out, e)
+	}
+	return out, nil
+}
+
+// eachReleased refuses a pin of several rulebooks with an entry that names no
+// version: a folder rulebook is read alone, so the others would go unread.
+func (r pinReader) eachReleased(pin model.Pin) error {
+	if len(pin.More) == 0 {
+		return nil
+	}
+	for _, e := range pin.Entries() {
+		if e.Version == "" {
+			return r.refuse(r.at, "the rulebook %s has no version: where rulebooks lists several, each is a release; write its version, or follow that folder alone", e.Rulebook)
+		}
+	}
+	return nil
 }
 
 // entryOf is the one entry of rulebooks, which keys has held to its form.
@@ -417,43 +488,52 @@ func (r pinReader) nameList(k, what string) (list []string, bad *said) {
 	return list, nil
 }
 
-// values judges each member's value, once keys has passed: format is then a
-// version this gragas reads.
-func (r pinReader) values() (model.Pin, error) {
+// entry judges the values of one entry of rulebooks.
+func (r pinReader) entry() (model.PinEntry, error) {
 	r = r.on("rulebook")
 	rulebook, ok := r.str("rulebook")
 	switch {
 	case !ok:
-		return model.Pin{}, r.refuse(r.at, "name must be the rulebook's name, a string, and it is %s", kindOf(r.doc["rulebook"]))
+		return model.PinEntry{}, r.refuse(r.at, "name must be the rulebook's name, a string, and it is %s", kindOf(r.doc["rulebook"]))
 	case strings.TrimSpace(rulebook) == "":
-		return model.Pin{}, r.refuse(r.at, "name is empty: write the rulebook's name")
+		return model.PinEntry{}, r.refuse(r.at, "name is empty: write the rulebook's name")
 	case model.SecretFault(rulebook) != "":
-		return model.Pin{}, r.refuse(r.at, "name is an address that may hold a secret, so it is not shown: write the rulebook's name, and its address as source")
+		return model.PinEntry{}, r.refuse(r.at, "name is an address that may hold a secret, so it is not shown: write the rulebook's name, and its address as source")
 	}
 	r = r.on("source")
 	source, ok := r.str("source")
 	if !ok {
-		return model.Pin{}, r.refuse(r.at, "source must be a folder of the repository or where a release is fetched from, a string, and it is %s, not shown, since a secret in it would be", kindOf(r.doc["source"]))
+		return model.PinEntry{}, r.refuse(r.at, "source must be a folder of the repository or where a release is fetched from, a string, and it is %s, not shown, since a secret in it would be", kindOf(r.doc["source"]))
 	}
 	// A folder of the repository may have any character in its name but a
 	// colon, so only a source that is none, or has a version, is an address.
 	_, released := r.doc["version"]
 	if why := model.SecretFault(source); why != "" && (released || sourceFault(source) != "") {
-		return model.Pin{}, r.refuse(r.at, "source %s: the pin names where a secret is asked for, never the secret, so source is not shown; %s", why, model.SourceMend)
+		return model.PinEntry{}, r.refuse(r.at, "source %s: the pin names where a secret is asked for, never the secret, so source is not shown; %s", why, model.SourceMend)
 	}
 	version, err := r.on("version").releaseValue(source)
+	if err != nil {
+		return model.PinEntry{}, err
+	}
+	places, err := r.on("places").places()
+	if err != nil {
+		return model.PinEntry{}, err
+	}
+	publishers, err := r.on("publishers").publishers(version)
+	if err != nil {
+		return model.PinEntry{}, err
+	}
+	return model.PinEntry{Rulebook: rulebook, Source: source, Version: version, Places: places, Publishers: publishers}, nil
+}
+
+// values judges each member's value, once keys has passed: format is then a
+// version this gragas reads.
+func (r pinReader) values() (model.Pin, error) {
+	e, err := r.entry()
 	if err != nil {
 		return model.Pin{}, err
 	}
 	tags, err := r.on("tags").tags()
-	if err != nil {
-		return model.Pin{}, err
-	}
-	places, err := r.on("places").places()
-	if err != nil {
-		return model.Pin{}, err
-	}
-	publishers, err := r.on("publishers").publishers(version)
 	if err != nil {
 		return model.Pin{}, err
 	}
@@ -467,7 +547,7 @@ func (r pinReader) values() (model.Pin, error) {
 	if err != nil {
 		return model.Pin{}, err
 	}
-	return model.Pin{Own: own, Name: name, Rulebook: rulebook, Source: source, Tags: tags, Format: PinFormat, Version: version, Places: places, Publishers: publishers, NotOurRenderings: left}, nil
+	return model.Pin{Own: own, Name: name, Rulebook: e.Rulebook, Source: e.Source, Tags: tags, Format: PinFormat, Version: e.Version, Places: e.Places, Publishers: e.Publishers, NotOurRenderings: left}, nil
 }
 
 // tags is the pin's list of declared tags: each dimension:name, neither half

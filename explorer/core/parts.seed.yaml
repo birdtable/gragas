@@ -291,7 +291,6 @@ views:
       A rulebook owner or a project owner opens this view to see where their rules come from. It answers: what do I inherit, from whom, and what changed between releases?
     conveys:
       - "The chain, base first, with the rulebook this project reads marked."
-      - "What each rulebook imports or cites."
       - "How rules moved between two releases: the rule map, row by row, with its mark and reason."
       - "Archived rulebooks and their successors."
     breakpoints: { phone: 390, tablet: 900, desktop: 1440 }
@@ -306,9 +305,6 @@ views:
       - name: rulebooks-link
         purpose: "one rulebook in the chain, with kind, version and rule count"
         measured: { min-height: { phone: 64, tablet: 56, desktop: 52 } }
-      - name: rulebooks-imports
-        purpose: "the rulebooks imported or cited"
-        measured: { count: { phone: 2, tablet: 2, desktop: 2 }, row-min-height: { phone: 64, tablet: 56, desktop: 52 } }
       - name: rulebooks-map
         purpose: "the rule map between two releases, row by row"
         measured: { columns: { phone: 4, tablet: 4, desktop: 4 }, rows: { phone: 3, tablet: 3, desktop: 3 }, width: { phone: 358, tablet: 852, desktop: 520 } }
@@ -322,10 +318,10 @@ views:
         purpose: "names the view the reader is in"
         measured: { count: { phone: 1, tablet: 1, desktop: 1 } }
       - name: rulebooks-empty
-        purpose: "a base rulebook with no parent and no imports"
+        purpose: "a rulebook on no base"
         measured: { max-width: { phone: "56ch", tablet: "56ch", desktop: "56ch" } }
       - name: rulebooks-error
-        purpose: "an overlay whose parent release is not in the bundle"
+        purpose: "a rulebook whose base release is not in the bundle"
         measured: { max-width: { phone: "56ch", tablet: "56ch", desktop: "56ch" } }
   - view: terms
     route: /terms

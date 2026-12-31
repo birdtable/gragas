@@ -188,9 +188,7 @@ func TestThePresetHoldsTheTighterBindingOfTheImporter(t *testing.T) {
 	t.Parallel()
 	rules := judgedRules(judgedBound("go.errors.1", "active", func(r *model.Rule) { r.Origin = model.Imported }, judgedKey("source", "warning")),
 		judgedBound("go.errors.2", "active", nil, judgedKey("source", "error", func(b *model.Binding) { b.Tightens = "go.errors.1" })))
-	got, out := judgedShipped(t, rules, func(b *model.Book) {
-		b.Identity.Imports = []model.Import{{Rulebook: "shared-go", Version: "2.0.0", Parts: []string{"go"}}}
-	}, plugin.TargetSource)
+	got, out := judgedShipped(t, rules, func(*model.Book) {}, plugin.TargetSource)
 	if len(out.Gate) != 0 {
 		t.Errorf("check found %+v, want none: the tighter binding wins", out.Gate)
 	}

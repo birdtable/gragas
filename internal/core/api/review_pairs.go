@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/proof"
@@ -21,12 +22,28 @@ type pairsFunc = func(model.RuleID, int) (*model.RulePair, error)
 // lockPairs reads the pairs of the release l was loaded at, from the copy the
 // project was read at.
 func lockPairs(p port.Ports, l project.Loaded) pairsFunc {
-	r := &projectRead{p: p, l: l}
-	return reviewPairs(p, pairPlace{root: l.Rulebook, names: port.AnyName}, r.pairFiles)
+	all := &projectRead{p: p, l: l}
+	return func(id model.RuleID, n int) (*model.RulePair, error) {
+		// a later rulebook's rule is in that rulebook's release
+		r, local := all.releaseWriting(id)
+		return reviewPairs(p, pairPlace{root: r.l.Rulebook, names: port.AnyName}, r.pairFiles)(local, n)
+	}
 }
 
-// releasePairs reads the pairs of the release got, which an upgrade moves to.
+// releasePairs reads the pairs of the release got, which an upgrade moves to. A
+// join holds no pair, so each is read from the release of the rulebook its
+// rule's id names.
 func releasePairs(p port.Ports, got pinnedRelease) pairsFunc {
+	if got.entries != nil {
+		return func(id model.RuleID, n int) (*model.RulePair, error) {
+			if book, local, later := id.Booked(); later {
+				if i := slices.IndexFunc(got.entries, func(e pinnedRelease) bool { return e.pin.rulebook == book }); i > 0 {
+					return releasePairs(p, got.entries[i])(local, n)
+				}
+			}
+			return releasePairs(p, got.entries[0])(id, n)
+		}
+	}
 	return reviewPairs(p, pairPlace{root: got.held.Root, names: port.AnyName}, func(id model.RuleID) ([]model.LockFile, error) {
 		var out []model.LockFile
 		for _, f := range got.held.List.Files {

@@ -133,6 +133,22 @@ func (o opened) again(ctx context.Context, trust port.Trust, root model.Root) er
 	return nil
 }
 
+// planned are the files of the harnesses opened, and lock with them and with
+// its rows.
+func (o opened) planned(ctx context.Context, p port.Ports, root model.Root, ask ProjectAsk, lock model.LockRecord) (agentFiles, model.LockRecord, error) {
+	files, err := agentsPlan(ctx, p, root, o.open, lock, ask)
+	if err != nil {
+		return files, lock, err
+	}
+	releases, err := eachShipped(ctx, o.from.bundles, root)
+	if err != nil {
+		return files, lock, err
+	}
+	lock.Rulebooks = slices.Clone(lock.Rulebooks)
+	lock.Head().Plugins, lock.Written = files.plugins, files.written
+	return files, lockRows(lock, releases, files.plugins), nil
+}
+
 // change is the change that writes the files of the harnesses opened.
 func (o opened) change(p port.Ports, root model.Root, ask ProjectAsk, l Lines, run, engine string) *Change {
 	var targets []model.Target
@@ -157,12 +173,11 @@ func (o opened) change(p port.Ports, root model.Root, ask ProjectAsk, l Lines, r
 		if err := o.again(ctx, p.Trust, root); err != nil {
 			return model.Plan{}, saidRefused(err, say)
 		}
-		files, err := agentsPlan(ctx, p, root, o.open, lock, ask)
+		was := lock.First().Plugins
+		files, lock, err := o.planned(ctx, p, root, ask, lock)
 		if err != nil {
 			return model.Plan{}, saidRefused(err, say)
 		}
-		was := lock.Plugins
-		lock.Plugins, lock.Written = files.plugins, files.written
 		onCI, err := o.from.onCI(ctx, root, was, lock, say)
 		if err != nil {
 			return model.Plan{}, saidRefused(err, say)
@@ -230,8 +245,8 @@ func approveHint(line LineMaker, name, version string) string {
 // lines were kept: the plan writes the pin and leaves those files. The name is
 // the lock's, so the line maker quotes it; where it makes no line, or say hides
 // the name, the note holds no command.
-func staleAgents(lock model.LockRecord, added []model.Skip, line LineMaker, say func(string) string) (out []string) {
-	if len(added) == 0 {
+func staleAgents(lock model.LockRecord, answers int, line LineMaker, say func(string) string) (out []string) {
+	if answers == 0 {
 		return nil
 	}
 	for _, name := range lockedIn(lock) {

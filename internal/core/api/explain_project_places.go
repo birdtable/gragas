@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -41,7 +42,8 @@ func (r *projectRead) releaseSideOf(ctx context.Context, tool string, m plugin.T
 	}
 	out.presets, out.unlisted = releaseFilesOf(r.p.Tree, got.held, m)
 	by := pluginTools{book: book, show: maskedShown(r.names), pinned: r.l.Pin.Places,
-		modules: moduleImports(r.ask.Plugins.Dependencies, r.p.Tree, r.l.Root, r.l.Folder), placed: placedByTool(r.l)}
+		modules: moduleImports(r.ask.Plugins.Dependencies, r.p.Tree, r.l.Root, r.l.Folder), placed: placedByTool(r.l),
+		pinOut: pinLeftOut(book, r.l.Folder, project.TakeOf(r.l.Pin, book.Rules), r.l.Pin.Skips, dateOf(r.ask.Today))}
 	fill, _ := by.placeFillOf(ctx, r.ask.Plugins, &got)
 	if fill == nil {
 		return out, nil

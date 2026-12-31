@@ -189,7 +189,7 @@ $ gragas --help --all
                                            its rulebook
     validate [--flags]                     Check a rulebook and list what is
                                            wrong in it
-    verify                                 Test that this project's own tool
+    verify [command]                       Test that this project's own tool
                                            settings still hold the rules
     version                                Print this build
     waive <rule> [--flags]                 Waive a rule for a path, with a

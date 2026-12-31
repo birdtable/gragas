@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A package may take, skip or lift a rule for itself. Its `.gragas/pin.json` takes lines of `take` and `skip`: `take` adds to the project's, `skip` leaves a rule out in the package, and `{"rule": "id", "lift": true, "reason": "..."}` takes back a skip of the project's there. The list, `status` and `explain` name the package, and a must rule a package loses since the merge base is a finding.
+time: 2026-12-31T01:00:00Z

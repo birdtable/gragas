@@ -49,6 +49,9 @@ func (r reader) ruleMaps() error {
 		if err != nil {
 			return err
 		}
+		if doc != nil && r.hiddenMap(e.Path, doc) {
+			continue
+		}
 		r.out.Findings = append(r.out.Findings, bad...)
 		if doc == nil {
 			continue
@@ -59,6 +62,26 @@ func (r reader) ruleMaps() error {
 		r.out.Book.RuleMaps = append(r.out.Book.RuleMaps, r.ruleMapOf(e.Path, doc))
 	}
 	return nil
+}
+
+// hiddenMap is whether the rule map doc at file names the rulebook it maps
+// toward by an address that is not shown, with a finding that says no part of
+// it. Nothing else of such a map is said or kept.
+func (r reader) hiddenMap(file string, doc *ordered.Map) bool {
+	field, why := hiddenField(doc.Str("toward"), doc.Str("source"))
+	if why == "" {
+		return false
+	}
+	if field == "rulebook" {
+		field = "toward"
+	}
+	line := lineOfKey(doc, field)
+	// a map is named for its toward, so the file's name may hold the address
+	if model.SecretFault(strings.TrimSuffix(path.Base(file), path.Ext(file))) != "" {
+		file = join(r.dir, RuleMapDir)
+	}
+	r.add(file, line, notShown(field, why)+"; "+model.SourceMend)
+	return true
 }
 
 // tableRuleMaps reads into out the rule maps beside the tables of the folder
@@ -75,7 +98,8 @@ func tableRuleMaps(tree port.Tree, schema port.Schema, root model.Root, dir stri
 
 // ruleMapOf reads one rule map and keeps each row's left to be checked.
 func (r reader) ruleMapOf(file string, doc *ordered.Map) model.RuleMapDecl {
-	d := model.RuleMapDecl{Format: model.FormatVersion, Toward: doc.Str("toward")}
+	d := model.RuleMapDecl{Format: model.FormatVersion, Toward: doc.Str("toward"),
+		Version: doc.Str("version"), Source: doc.Str("source"), Fingerprint: model.Digest(doc.Str("fingerprint"))}
 	first := map[model.RuleID]int{}
 	for _, m := range ordered.Maps(doc.List("rows")) {
 		row := model.RuleMapRow{Left: model.RuleID(m.Str("left")), Arrived: model.RuleID(m.Str("arrived")),

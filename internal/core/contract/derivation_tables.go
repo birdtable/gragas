@@ -67,6 +67,7 @@ func derivationRules() map[string]string {
 		"document-rules/rules[].differences[].owner":                                        "who owns the difference",
 		"document-rules/rules[].differences[].approved_by":                                  "who agreed to it",
 		"document-rules/rules[].differences[].until":                                        "the last day it stands",
+		"document-rules/rules[].differences[].value":                                        "what a line of change gives the rule",
 		"document-rules/rules[].was":                                                        "how the rule stood at the ref; null for a rule the release there did not hold, and not written in the whole list",
 		"document-rendering-manifest/contract":                                              "the version of the contract the manifest is written in",
 		"document-rendering-manifest/profile":                                               "the docs profile the export ran with; a folder holding pages of another profile is refused",

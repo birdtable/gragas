@@ -1,7 +1,6 @@
 package journeys
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -186,7 +185,6 @@ func writtenBy(t *testing.T, dir string) string {
 // so following it writes a different rulebook than the one the plan showed.
 func TestInitTheApplyLineItPrintsWritesThePlanItWasMadeFor(t *testing.T) {
 	t.Parallel()
-	overlay := []string{"--rulebook-kind", "overlay", "--parent", "base-rules", "--parent-version", "2.0.0", "--parent-hash", hashA}
 	for _, tc := range []struct {
 		name string
 		args []string
@@ -200,9 +198,7 @@ func TestInitTheApplyLineItPrintsWritesThePlanItWasMadeFor(t *testing.T) {
 		{"layer", []string{"--layer", "language"}},
 		{"part", []string{"--part", "go"}},
 		{"owners, one with a space", []string{"--owner", "A B", "--owner", "it's me"}},
-		{"parent, version and hash", overlay},
-		{"two imports", []string{"--import", "other@1.0.0=go=" + hashB, "--import", "third@2.1.0=ts,go=" + hashA}},
-		{"every one together", append([]string{"--version", "2.3.4", "--language", "de", "--licence", "CC0-1.0", "--presets-licence", "Apache-2.0", "--docs-url", "https://example.test/docs", "--layer", "language", "--part", "go", "--owner", "A B"}, overlay...)},
+		{"every one together", []string{"--version", "2.3.4", "--language", "de", "--licence", "CC0-1.0", "--presets-licence", "Apache-2.0", "--docs-url", "https://example.test/docs", "--layer", "language", "--part", "go", "--owner", "A B", "--rulebook-kind", "companion"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			args := append([]string{"--kind", "rulebook", "--name", "demo"}, tc.args...)
@@ -234,76 +230,6 @@ func TestInitTheApplyLineItPrintsWritesThePlanItWasMadeFor(t *testing.T) {
 			}
 			if got, want := writtenBy(t, dir), writtenBy(t, typed); got != want {
 				t.Errorf("the printed line %q wrote another rulebook\n--- printed\n%s\n--- typed\n%s", doc.Next, got, want)
-			}
-		})
-	}
-}
-
-// The two content hashes the overlay and import journeys name.
-const (
-	hashA = "t2:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	hashB = "t2:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-)
-
-// TestInitAnOverlayNeedsTheHashOfItsParentsRelease (S67): an overlay
-// with its parent's hash writes it into identity with the imports' hashes; an
-// overlay with none, a hash that is no sha256 digest and an import with a bad
-// one each end on a usage line that names the flag, and write nothing.
-// Planted failure: a form that takes any text as the hash.
-func TestInitAnOverlayNeedsTheHashOfItsParentsRelease(t *testing.T) {
-	t.Parallel()
-	overlay := append(initFlags(), "--rulebook-kind", "overlay", "--parent", "base", "--parent-version", "1.0.0")
-	t.Run("with its hashes", func(t *testing.T) {
-		t.Parallel()
-		dir := newFolder(t)
-		args := append(slices.Clone(overlay), "--parent-hash", hashA, "--import", "other@2.0.0=go,ts="+hashB, "--apply")
-		if r := initRun(t, dir, "80", args...); r.code != 0 {
-			t.Fatalf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
-		}
-		if v := validateRun(t, dir, "80"); v.code != 0 {
-			t.Fatalf("validate: exit %d\n%s%s", v.code, v.stdout, v.stderr)
-		}
-		b, err := os.ReadFile(filepath.Join(dir, "rulebook.json"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var held bytes.Buffer
-		if err := json.Compact(&held, b); err != nil {
-			t.Fatal(err)
-		}
-		for _, want := range []string{
-			`"content_hash":"` + hashA + `"`, `"content_hash":"` + hashB + `"`,
-			`"other_rulebook":"other"`, `"takes":["part:go","part:ts"]`,
-		} {
-			if !strings.Contains(held.String(), want) {
-				t.Errorf("rulebook.json lacks %s:\n%s", want, b)
-			}
-		}
-	})
-	for _, tc := range []struct {
-		name, flag string
-		extra      []string
-	}{
-		{"no hash", "--parent-hash", nil},
-		{"a malformed hash", "--parent-hash", []string{"--parent-hash", "t2:xyz"}},
-		{"a digest that is no content hash", "--parent-hash", []string{"--parent-hash", "sha256:" + strings.Repeat("a", 64)}},
-		{"an import with a bad hash", "--import", []string{"--parent-hash", hashA, "--import", "other@2.0.0=go=nothex"}},
-		{"an import with no hash", "--import", []string{"--parent-hash", hashA, "--import", "other@2.0.0=go="}},
-		{"an import that is no pin", "--import", []string{"--parent-hash", hashA, "--import", "other"}},
-		{"a parent version that is two numbers", "--parent-version", []string{"--parent-hash", hashA, "--parent-version", "1.0"}},
-		{"an import version that is two numbers", "--import", []string{"--parent-hash", hashA, "--import", "other@1.0=go=" + hashB}},
-		{"an import part in capitals", "--import", []string{"--parent-hash", hashA, "--import", "other@1.0.0=Go=" + hashB}},
-		{"an import part named twice", "--import", []string{"--parent-hash", hashA, "--import", "other@1.0.0=go,go=" + hashB}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			dir := newFolder(t)
-			r := initRun(t, dir, "80", append(slices.Clone(overlay), append(slices.Clone(tc.extra), "--apply")...)...)
-			if r.code == 0 || !strings.Contains(r.stdout+r.stderr, tc.flag) {
-				t.Fatalf("exit %d, want a usage line naming %s\n%s%s", r.code, tc.flag, r.stdout, r.stderr)
-			}
-			if _, err := os.Stat(filepath.Join(dir, "rulebook.json")); err == nil {
-				t.Error("a refused init wrote rulebook.json")
 			}
 		})
 	}

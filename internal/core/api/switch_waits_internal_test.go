@@ -12,7 +12,10 @@ import (
 func TestASwitchLeavesNothingWaiting(t *testing.T) {
 	t.Parallel()
 	w := &upgradeWrite{r: upgradeRead{word: switchWord, lock: &model.LockRecord{
-		Version: "1.0.0", Waits: []model.LockWait{{Rule: "go.errors.1"}},
+		Rulebooks: []model.LockRulebook{{
+			Version: "1.0.0",
+		}},
+		Waits: []model.LockWait{{Rule: "go.errors.1"}},
 	}}}
 	got, err := w.heldRules(t.Context(), ownSettings{}, pinnedRelease{}, pinnedRelease{pin: pinned{version: "1.0.0"}},
 		projectBooked{}, toPlace{})

@@ -103,7 +103,7 @@ func EncodeHolds(h model.HoldsRecord) ([]byte, error) {
 	if h.Suppressed != nil {
 		rows := []mc.HoldsDocumentSuppressed{}
 		for _, r := range slices.SortedFunc(slices.Values(h.Suppressed), func(a, b model.SuppressedRule) int { return cmp.Compare(a.Rule, b.Rule) }) {
-			rows = append(rows, mc.HoldsDocumentSuppressed{Rule: mc.ID(r.Rule), Count: r.Count, Uncited: r.Uncited})
+			rows = append(rows, mc.HoldsDocumentSuppressed{Rule: mc.ProjectRule(r.Rule), Count: r.Count, Uncited: r.Uncited})
 		}
 		doc.Suppressed = &rows
 	}
@@ -119,17 +119,17 @@ func EncodeHolds(h model.HoldsRecord) ([]byte, error) {
 		return mc.HoldsDocumentMadeOver{Path: mc.Path(m.Path), Digest: mc.DigestOrEmpty(m.Digest)}
 	})...)
 	for _, o := range slices.SortedFunc(slices.Values(h.Open), func(a, b model.OpenRuleRecord) int { return cmp.Compare(a.Rule, b.Rule) }) {
-		doc.Holds.Open = append(doc.Holds.Open, mc.HoldsDocumentHoldsOpen{Rule: mc.ID(o.Rule), Why: mc.Text(o.Why)})
+		doc.Holds.Open = append(doc.Holds.Open, mc.HoldsDocumentHoldsOpen{Rule: mc.ProjectRule(o.Rule), Why: mc.Text(o.Why)})
 	}
 	for _, w := range slices.SortedFunc(slices.Values(h.Waivers), func(a, b model.WaivedRule) int {
 		return cmp.Or(cmp.Compare(a.Rule, b.Rule), cmp.Compare(a.Path, b.Path), cmp.Compare(a.Until, b.Until))
 	}) {
-		doc.Waivers = append(doc.Waivers, mc.HoldsDocumentWaivers{Rule: mc.ID(w.Rule), Path: mc.TextOrEmpty(w.Path), Until: mc.Date(w.Until)})
+		doc.Waivers = append(doc.Waivers, mc.HoldsDocumentWaivers{Rule: mc.ProjectRule(w.Rule), Path: mc.TextOrEmpty(w.Path), Until: mc.Date(w.Until)})
 	}
 	for _, r := range slices.SortedFunc(slices.Values(h.LeftOut), func(a, b model.LeftOutRule) int {
 		return cmp.Or(cmp.Compare(a.Rule, b.Rule), cmp.Compare(a.Path, b.Path))
 	}) {
-		doc.LeftOut = append(doc.LeftOut, mc.HoldsDocumentLeftOut{Rule: mc.ID(r.Rule), Path: mc.Text(r.Path)})
+		doc.LeftOut = append(doc.LeftOut, mc.HoldsDocumentLeftOut{Rule: mc.ProjectRule(r.Rule), Path: mc.Text(r.Path)})
 	}
 	for _, p := range slices.SortedFunc(slices.Values(h.Places), func(a, b model.FilledPlace) int { return cmp.Compare(a.Place, b.Place) }) {
 		doc.Places = append(doc.Places, mc.HoldsDocumentPlaces{Place: mc.Text(p.Place), Values: mapped(p.Values, func(v string) mc.Text { return mc.Text(v) })})

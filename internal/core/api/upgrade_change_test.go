@@ -112,6 +112,58 @@ func TestAValueTheReleaseLeavesIsNotAsked(t *testing.T) {
 	}
 }
 
+// TestWordsWhoseRuleMovedAreAskedOnce: a release that moves a value of a rule
+// the pin words asks once, though the line changes no value. Unanswered, the
+// words hold and the lock keeps the question; kept writes was_words; followed
+// takes out the value and the sentence together.
+// Planted failure: only a line with a value is asked about.
+func TestWordsWhoseRuleMovedAreAskedOnce(t *testing.T) {
+	t.Parallel()
+	const words = `{"rule": "std.errors.1", "sentence": "Keep the limit.", "reason": "r"}`
+	const both = `{"rule": "std.errors.1", "value": 20, "sentence": "Keep the limit.", "reason": "r"}`
+	for name, c := range map[string]struct {
+		line, answer string
+		pin          []string
+		asked        int
+	}{
+		"nobody to ask":                 {words, "", []string{`"sentence": "Keep the limit."`, `"was_words"`}, 1},
+		"kept":                          {words, model.ValueKeep, []string{`"sentence": "Keep the limit."`, `"was_words"`}, 0},
+		"followed":                      {words, model.ValueFollow, nil, 0},
+		"a value and a sentence follow": {both, model.ValueFollow, nil, 0},
+		"a value and a sentence wait":   {both, "", []string{`"value": 20`, `"was": 10`, `"sentence": "Keep the limit."`}, 1},
+	} {
+		u := limits(t, c.line, 12)
+		w := upWorld(t, u)
+		ch := planned(t, w, u)
+		out, ok := ch.Preview(t.Context())
+		open := ch.OpenValues()
+		if !ok || len(open) != 1 || !strings.Contains(open[0], "std.errors.1's value; follow takes out") {
+			t.Fatalf("%s: open %+v (%v)", name, open, out)
+		}
+		if c.answer != "" {
+			ch.AnswerValue(0, c.answer)
+			if out, ok = ch.Preview(t.Context()); !ok || len(ch.OpenValues()) != 0 {
+				t.Fatalf("%s: still open %+v (%v)", name, ch.OpenValues(), out)
+			}
+		}
+		if done := ch.Apply(t.Context(), ""); done.Word != model.Done {
+			t.Fatalf("%s: the upgrade ended %+v (%v)", name, done, done.Refusal)
+		}
+		pin := upFiles(w)[pinFile]
+		for _, want := range c.pin {
+			if !strings.Contains(pin, want) {
+				t.Errorf("%s: want %s in the pin\n%s", name, want, pin)
+			}
+		}
+		if c.pin == nil && strings.Contains(pin, "change") {
+			t.Errorf("%s: the line is still in the pin\n%s", name, pin)
+		}
+		if got := askedRows(t, w); len(got) != c.asked {
+			t.Errorf("%s: the lock keeps %+v, want %s rows", name, got, strconv.Itoa(c.asked))
+		}
+	}
+}
+
 func titledLines(p model.Plan, title string) []string {
 	for _, s := range p.Sections {
 		if s.Title == title {

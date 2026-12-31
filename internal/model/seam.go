@@ -228,6 +228,9 @@ type Found struct {
 	// Step is the step of the locate order that held it: settings,
 	// adapter or tools-file.
 	Step string
+	// Digest is the digest of the file at Path as it was read, set by
+	// Steps.ClaimProgram alone.
+	Digest string
 }
 
 // Identity is the name and address a repository commits as.

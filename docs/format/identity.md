@@ -1,21 +1,21 @@
 ---
 type: spec
 status: current
-as-of: 2026-11-09
+as-of: 2026-12-31
 ---
 
 # Identity: rulebook.json
 
-The identity says what a rulebook is: its name, its version, its kind, who owns it, how it is governed, what it extends and imports, and the set it was tested with. gragas reads it from `rulebook.json`, at the root of a rulebook. The fields below are the schema's, and the file names some otherwise, such as `contract` for `format`. The index of [the format](README.md) says how to read a table.
+The identity says what a rulebook is: its name, its version, its kind, who owns it, how it is governed, the base it stands on, and the set it was tested with. gragas reads it from `rulebook.json`, at the root of a rulebook. The fields below are the schema's, and the file names some otherwise, such as `contract` for `format`. The index of [the format](README.md) says how to read a table.
 
 Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/identity.schema.json)
 
 | Field | Required | Meaning |
 |---|---|---|
 | `format` | yes | The format version, always 3 here. gragas reads 3 alone: an older one is a finding, and a newer one stops it and names both |
-| `name` | yes | The rulebook's slug. Its releases, pins and the overlay field of an exclusion refer to it |
+| `name` | yes | The rulebook's slug. Its releases and pins refer to it |
 | `version` | yes | A semver, declared once at init for the first release. Every later release computes its own, and `gragas release --apply` writes it here, or into the rulebook's own table in the table form. A release refuses any other version than the last release's or the one it computes |
-| `kind` | yes | One of `base`, `overlay`, `companion`, `fork`, `archived`. A base stands alone; an overlay extends a parent at a pin; a companion is a base that cites a guide its owner does not control, by anchor, and never copies it; a fork records its origin; an archived rulebook is frozen, with a successor and a rule map |
+| `kind` | yes | One of `base`, `companion`, `fork`, `archived`. A companion is a base that cites a guide its owner does not control, by anchor, and never copies it; a fork records its origin; an archived rulebook is frozen, with a successor and a rule map |
 | `licences` | yes | The licence of each thing the rulebook ships |
 | `licences.rules` | yes | An SPDX expression for the rules and their prose |
 | `licences.checker_code` | no | An SPDX expression for the hand-written checkers. Absent when the rulebook ships none |
@@ -26,17 +26,41 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 | `docs_profile` | no | The docs profile taken when none is asked for, a name as `gragas docs --profile` takes one |
 | `settings` | no | What the rulebook sets for the projects it judges, over gragas's own values; at least one member |
 | `settings.agents_max_file_bytes` | no | The most bytes of the agent index and of each rule file for agents, at least 1. Left out: gragas's own |
-| `extends` | no | The parent of an overlay, at a pin. Absent in a base |
-| `extends.rulebook` | yes | The parent's short name or a full location |
-| `extends.version` | yes | The pin: the parent's version |
-| `extends.source` | no | Where to fetch the parent from |
-| `extends.content_hash` | no | The content hash of the pinned parent release, `t2:` and 64 lower-case hexadecimal digits, the release's fingerprint. You give it: `gragas init` asks for it (`--parent-hash`) and refuses an overlay without one. A fetched release that does not hash to it is refused. Absent only until that check is built |
-| `imports` | no | Parts taken from other rulebooks, each at a pin. Absent when nothing is imported |
-| `imports[].rulebook` | yes | The imported rulebook |
-| `imports[].version` | yes | The pin |
-| `imports[].source` | no | Where to fetch it from |
-| `imports[].content_hash` | no | The content hash of the pinned release, as `extends.content_hash` is. `gragas init` takes it with each `--import`; an import you add later is an edit of this file with its hash written in (S69) |
-| `imports[].parts` | yes | The part slugs taken, at least one |
+| `base` | no | The rulebook this one stands on ([on a base](composition.md)). Absent without one |
+| `base.name` | yes | The base's name |
+| `base.version` | yes | The release of it |
+| `base.source` | no | Where to fetch it from; absent for its name |
+| `base.fingerprint` | no | The content hash of that release, `t2:` and 64 lower-case hexadecimal digits. Empty or left out, `release --apply` is refused and shows the fetched one |
+| `base.publishers` | no | The publishers of the base's checker code said yes to |
+| `bases` | no | The layers below a release made on a base; `release` writes it and no person does |
+| `bases[].name` | yes | A layer's name |
+| `bases[].version` | yes | The release of it |
+| `bases[].source` | no | Not in a row `release` writes |
+| `bases[].fingerprint` | no | The content hash of that release |
+| `bases[].publishers` | no | Not in a row `release` writes |
+| `base.take` | no | The rules or subjects of the base taken; left out: every rule |
+| `base.take[].rule` | no | A rule taken; a line holds it or `subject` |
+| `base.take[].subject` | no | A subject whose rules are taken |
+| `skip` | no | The base's rules left out, a line each |
+| `skip[].rule` | no | The rule left out; a line holds it or `subject` |
+| `skip[].subject` | no | The subject left out |
+| `skip[].reason` | yes | Why |
+| `skip[].owner` | no | Who answers for the line |
+| `skip[].approved_by` | no | Who approved it |
+| `skip[].review_by` | no | The day it is looked at again |
+| `change` | no | Values the rulebook gives the base's rules, a line each |
+| `change[].rule` | yes | The rule |
+| `change[].tool` | no | The tool of the setting, with `key` |
+| `change[].key` | no | The setting, with `tool` |
+| `change[].value` | yes | The value |
+| `change[].reason` | yes | Why |
+| `change[].owner` | no | Who answers for the line |
+| `change[].approved_by` | no | Who approved it |
+| `change[].review_by` | no | The day it is looked at again |
+| `level` | no | How loud the base's rules are, a line each |
+| `level[].for` | yes | `all`, `subject:<name>` or `rule:<id>` |
+| `level[].is` | yes | `report`, `warn` or `error` |
+| `level[].reason` | no | Why; a quieter line states it |
 | `owners` | yes | The people or teams that own the rulebook, at least one. A review of checker code counts only by one of them ([checkers](checkers.md)). |
 | `governance` | yes | How the rulebook takes change |
 | `governance.contribution` | yes | `open`, `proposals` or `closed`: who may propose a change |
@@ -46,6 +70,7 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 | `governance.decision_required` | yes | Whether a promotion to trial or active needs a recorded decision |
 | `governance.trial_releases` | yes | The releases a trial's window takes, at least 1; the window takes 30 days too |
 | `governance.review_days` | yes | The default cadence of a rule's `review_by`, in days, at least 1 |
+| `require` | no | The fields a project's `skip`, `change` and `level` lines that touch a rule of this rulebook must hold: at least one of `reason`, `owner`, `approved_by` and `review_by`, each once (spec S39). Left out, the rulebook asks for none. An approval is a recorded name, which gragas does not verify |
 | `tested` | no | The set a release was proven with. Proposed by the proof and fixed at the release's yes |
 | `tested.tools` | no | The tools and the version of each |
 | `tested.tools[].name` | yes | A tool's slug |
@@ -69,8 +94,7 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 
 ## Rules the fields come with
 
-- `extends` is for an overlay, and an imported rule or a parent's rule can only be tightened by a binding that names it in `tightens` (see [rules](rules.md)).
-- An `imports` entry names parts by slug; ids stay namespaced by the prefix of the rulebook that owns them.
+- [On a base](composition.md) says what `take`, `skip`, `change` and `level` do.
 - A rulebook may be named `gragas`. That word is reserved only as a part name (see [structure](structure.md)): a rule id is three words and starts with a part, never with a rulebook's name, so no rule id meets an engine check's, such as `gragas.validate.1`.
 - `budgets` sets the limits of the prose lint (S24): a statement is one sentence in the imperative within `statement_words`.
 - `committed_generated` says which of the generated files the repository commits. A file the list leaves out is a build output, so a rulebook that commits only `rulebook/ids.lock` keeps `rulebook/rules.json` a build output written when asked, and two pull requests that each add a rule do not conflict in it. `rulebook/ids.lock` is never left out: a list without it is refused, since a new id that reaches the book without its lock line would be issued twice. A list that leaves out `rulebook/rules.json` while the repository tracks it is a finding at the key: list it, or stop tracking it. Tracking is read through the history, and `rulebook/rules.json` is a build output only where the history says it is not tracked: with no git, or a history that cannot be read, it is treated as listed. With the key left out, both files are committed, as before the key.
@@ -78,13 +102,13 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 
 ## Example
 
-The base fixture is an overlay of a stand-in parent, with one import:
+The base fixture's identity, here with a base:
 
 ```yaml identity.schema.json
 format: 3
 name: fixture-base
 version: 1.2.0
-kind: overlay
+kind: base
 licences:
   rules: CC-BY-4.0
   checker_code: Apache-2.0
@@ -92,17 +116,11 @@ licences:
 language: en
 docs_url: https://example.com/fixture-base/
 explorer_url: https://example.org/fixture-base/explorer/
-extends:
-  rulebook: fixture-parent
+base:
+  name: fixture-parent
   version: 0.9.0
   source: https://example.com/fixture-parent.git
-  content_hash: t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640
-imports:
-  - rulebook: fixture-other
-    version: 0.3.0
-    source: https://example.org/fixture-other.git
-    content_hash: t2:b77b6a5859c584ff1f1acf5fc4f59e3d19d9a213e8bcf5a944a130fb0b3fa6c2
-    parts: [ui]
+  fingerprint: t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640
 owners: [alex]
 governance:
   contribution: proposals

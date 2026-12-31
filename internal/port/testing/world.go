@@ -86,7 +86,11 @@ type World struct {
 	assets  map[string]string
 	term    *term
 	trust   *trust
-	steps   map[string]plugin.Result
+	// programs are where SeedClaimProgram put a claim's program, by name.
+	programs   map[string]string
+	binaries   map[string]string
+	tryCommand func(model.TryCommand) (model.Output, error)
+	steps      map[string]plugin.Result
 	// folders is, for a scratch folder's path, how often ReplaceFolder put
 	// another folder there.
 	folders map[string]int
@@ -156,7 +160,7 @@ func (w *World) Ports() port.Ports {
 		Tree: treePort{w}, Writer: writerPort{w}, Lock: lockPort{w},
 		History: historyPort{w}, Remote: remotePort{w}, Medium: mediumPort{w}, Sandbox: sandboxPort{w},
 		Schema: schemaPort{w}, Clock: clockPort{w}, Assets: assetsPort{w}, Terminal: terminalPort{w},
-		Owned: ownedPort{w}, FileNames: fileNamesPort{}, Trust: trustPort{w}, Steps: stepsPort{w}, Bundles: bundlesPort{w},
+		Owned: ownedPort{w}, FileNames: fileNamesPort{}, Trust: trustPort{w: w}, Steps: stepsPort{w}, Bundles: bundlesPort{w},
 		Plugins: &w.plugins, FileJournal: fileJournalPort{w},
 		Dependencies: dependenciesPort{w}, Store: storePort{w}, Seals: sealsPort{w},
 	}

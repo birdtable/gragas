@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+    Where two rulebooks of a project set one setting to two values, the stricter holds and `check` says so, instead of refusing the project. `prefer` in the pin says which rulebook goes first, and a line of `change` with `over` gives the value for as long as the rulebooks' values stand. A looser value holds only by such a line, with a reason. `init`, `upgrade` and the switch take `--prefer` and `--choose`, and at a terminal ask where only a person can decide. `explain` says which rulebook holds.
+time: 2026-12-31T06:00:00Z

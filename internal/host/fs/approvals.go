@@ -2,6 +2,7 @@ package fs
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -27,8 +28,14 @@ import (
 // nothing but a new approval moves a version 1 record to version 2.
 const ApprovalsVersion = 2
 
-// approvalsName is the record's name in the state folder.
-const approvalsName = "approvals.json"
+// approvalsName is the record's name in the state folder, and commandsName
+// that of the record of the commands claims name, and proofsName that of the
+// record of what those commands proved.
+const (
+	approvalsName = "approvals.json"
+	commandsName  = "commands.json"
+	proofsName    = "proofs.json"
+)
 
 // errRecord is the refusal of a record that is not whole JSON of its form:
 // it is never read as an answer, and never written over.
@@ -56,6 +63,9 @@ type Approvals struct {
 	// noClone is set by NewApprovalsOfNoClone alone: there is no clone to
 	// hold the state folder against.
 	noClone bool
+	// record is the file of the record Commands or Proofs answers, "" for
+	// the plugins'.
+	record string
 	// waiting is told, once a change finds the state folder's lock held by
 	// another run, before it waits for that run to put it back (OnWaiting).
 	waiting func()
@@ -65,6 +75,38 @@ type Approvals struct {
 // folder's lock, before it waits for it: the run says it waits, as an apply
 // does for a project's lock. A nil f says nothing.
 func (a *Approvals) OnWaiting(f func()) { a.waiting = f }
+
+// Commands is the Trust of the commands claims name: a record of its own,
+// commands.json, beside this one, read and written the same way. Its digests
+// are of a form of their own, so a yes there approves no plugin and a
+// plugin's approves no command.
+func (a *Approvals) Commands() port.Trust {
+	c := *a
+	c.record = commandsName
+	return &c
+}
+
+// Proofs is the Trust of what the claims' commands proved: a record of its
+// own, proofs.json, read and written as Commands' is, so a proof is no yes to
+// anything.
+func (a *Approvals) Proofs() port.Trust {
+	c := *a
+	c.record = proofsName
+	return &c
+}
+
+// name is the record's file in the state folder.
+func (a *Approvals) name() string {
+	return cmp.Or(a.record, approvalsName)
+}
+
+// formed is whether d is a digest of the form this record holds.
+func (a *Approvals) formed(d model.Digest) bool {
+	if a.record != "" {
+		return d.CommandFormed()
+	}
+	return d.Formed()
+}
 
 // NewApprovals is the Trust of the record in dir, the state folder, written
 // through w, its time from clock, the folders above it judged with mounts.
@@ -90,7 +132,7 @@ func (a *Approvals) Approved(ctx context.Context, d model.Digest) (bool, error) 
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	if !d.Formed() {
+	if !a.formed(d) {
 		return false, notFormed("the digest", d)
 	}
 	if _, err := a.where(); err != nil {
@@ -110,7 +152,7 @@ func (a *Approvals) Approve(ctx context.Context, ap model.Approval) error {
 		return err
 	}
 	switch {
-	case !ap.Digest.Formed():
+	case !a.formed(ap.Digest):
 		return notFormed("the module's digest", ap.Digest)
 	case !ap.Grants.Formed():
 		return notFormed("the grants' digest", ap.Grants)
@@ -176,7 +218,7 @@ func (a *Approvals) Revoke(ctx context.Context, d model.Digest) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if !d.Formed() {
+	if !a.formed(d) {
 		return notFormed("the digest", d)
 	}
 	apart, err := a.where()
@@ -263,7 +305,7 @@ func (a *Approvals) trusted() error {
 // hold a second name, as FAT, reports one for every file, so there this
 // refuses nothing.
 func (a *Approvals) read() ([]approval, error) {
-	judged, err := a.writer.Tree.ReadOwned(filepath.Join(a.dir, approvalsName))
+	judged, err := a.writer.Tree.ReadOwned(filepath.Join(a.dir, a.name()))
 	if err != nil {
 		return nil, fmt.Errorf("trust: %w", err)
 	}
@@ -271,14 +313,18 @@ func (a *Approvals) read() ([]approval, error) {
 	if err != nil {
 		return nil, fmt.Errorf("trust: the state folder could not be opened: %w", err)
 	}
-	b, err := a.writer.Tree.ReadWithin(state, approvalsName, hosttrust.MaxOwned, port.SoleName)
+	b, err := a.writer.Tree.ReadWithin(state, a.name(), hosttrust.MaxOwned, port.SoleName)
 	if err != nil {
 		return nil, fmt.Errorf("trust: %w", err)
 	}
 	if !bytes.Equal(b, judged) {
-		return nil, fmt.Errorf("trust: the record %s changed while it was read", filepath.Join(a.dir, approvalsName))
+		return nil, fmt.Errorf("trust: the record %s changed while it was read", filepath.Join(a.dir, a.name()))
 	}
-	return decodeApprovals(b)
+	out, err := decodeApprovals(b, a.formed)
+	if err != nil {
+		return nil, fmt.Errorf("trust: %s: %w", a.name(), err)
+	}
+	return out, nil
 }
 
 // held is read, with no record read as the empty one: every reader of the
@@ -351,7 +397,7 @@ func (a *Approvals) change(ctx context.Context, apart []string, edit func([]appr
 	if err != nil {
 		return err
 	}
-	if err := a.writer.Replace(state, approvalsName, b); err != nil {
+	if err := a.writer.Replace(state, a.name(), b); err != nil {
 		return fmt.Errorf("trust: %w", err)
 	}
 	return nil
@@ -377,7 +423,7 @@ func entryKeysHeld() []string { return []string{"at", "digest", "grants", "held"
 // reads and a list of entries, each of exactly a digest, a reference, a
 // grants' digest and a time, no digest twice. Anything else is refused whole,
 // matching errRecord; a newer version is refused naming both.
-func decodeApprovals(b []byte) ([]approval, error) {
+func decodeApprovals(b []byte, formed func(model.Digest) bool) ([]approval, error) {
 	v, err := canon.Decode(b)
 	if err != nil {
 		return nil, refuseRecord("it is not JSON one way: %v", err)
@@ -405,7 +451,7 @@ func decodeApprovals(b []byte) ([]approval, error) {
 	}
 	out := make([]approval, 0, len(list))
 	for i, item := range list {
-		e, err := decodeEntry(item, at2)
+		e, err := decodeEntry(item, at2, formed)
 		if err != nil {
 			return nil, refuseRecord("entry %d: %v", i, err)
 		}
@@ -418,7 +464,7 @@ func decodeApprovals(b []byte) ([]approval, error) {
 }
 
 // decodeEntry reads one entry of the record.
-func decodeEntry(v canon.Value, v2 bool) (approval, error) {
+func decodeEntry(v canon.Value, v2 bool, formed func(model.Digest) bool) (approval, error) {
 	o, ok := v.(canon.Object)
 	_, has := o["held"]
 	switch {
@@ -432,8 +478,8 @@ func decodeEntry(v canon.Value, v2 bool) (approval, error) {
 	r, rok := o["ref"].(canon.String)
 	at, aok := o["at"].(canon.Int)
 	switch {
-	case !dok || !model.Digest(d).Formed():
-		return approval{}, errors.New("digest is not of the form sha256:<64 hex>")
+	case !dok || !formed(model.Digest(d)):
+		return approval{}, errors.New("digest is not of the record's form")
 	case !gok || !model.Digest(g).Formed():
 		return approval{}, errors.New("grants is not of the form sha256:<64 hex>")
 	case !rok || r == "":
@@ -486,7 +532,7 @@ func exactly(o canon.Object, keys []string) bool {
 
 // refuseRecord is a refusal of the record, matching errRecord.
 func refuseRecord(format string, args ...any) error {
-	return fmt.Errorf("trust: %s: %s: %w", approvalsName, fmt.Sprintf(format, args...), errRecord)
+	return fmt.Errorf("%s: %w", fmt.Sprintf(format, args...), errRecord)
 }
 
 // notFormed is the refusal of a digest that is not in the digest's form.

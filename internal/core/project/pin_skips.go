@@ -49,7 +49,12 @@ func (r pinReader) skipForm(m *ordered.Map) (what string, must, may []string, er
 	what, must, may = "a skip", []string{"rule"}, skipKeys()
 	_, ofRule := m.Get("rule")
 	_, ofSubject := m.Get("subject")
+	_, ofLift := m.Get("lift")
 	switch _, ofTag := m.Get("tag"); {
+	case r.ofPackage && ofTag:
+		return "", nil, nil, r.refuse(m.KeyLine("tag"), "a package's skip names a rule or a subject: a tag's line is the project's")
+	case r.ofPackage && ofLift:
+		what, must, may = "a lift", []string{"rule", "lift", "reason"}, []string{"in"}
 	case ofTag && ofRule:
 		return "", nil, nil, r.refuse(m.KeyLine("tag"), "a skip holds rule or tag, not both: write a line for each")
 	case ofSubject && (ofRule || ofTag):
@@ -66,6 +71,16 @@ func (r pinReader) skipForm(m *ordered.Map) (what string, must, may []string, er
 	return what, must, may, nil
 }
 
+// lift is whether the line r holds lifts a skip: a lift that is not true says
+// nothing, and is refused.
+func (r pinReader) lift() (bool, error) {
+	v, has := r.doc["lift"]
+	if has && v != true {
+		return false, r.refuse(r.lines["lift"], "a lift's lift is true: take the line out to lift nothing")
+	}
+	return has, nil
+}
+
 // skip is one line of skip.
 func (r pinReader) skip(m *ordered.Map) (model.Skip, error) {
 	entry := pinReader{file: r.file, names: r.names, doc: map[string]any{}, lines: map[string]int{}}
@@ -77,6 +92,9 @@ func (r pinReader) skip(m *ordered.Map) (model.Skip, error) {
 		return model.Skip{}, err
 	}
 	s := model.Skip{Line: m.Line}
+	if s.Lift, err = entry.lift(); err != nil {
+		return model.Skip{}, err
+	}
 	for _, f := range []struct {
 		key  string
 		into *string

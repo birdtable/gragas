@@ -20,6 +20,13 @@ import (
 // repository holds under checkers/ at its root.
 const checkersTable = "checkers.jsonl"
 
+// checkerDirs are what a release takes its checks from: the folders typed for
+// --checkers and --go-analyzers, and the base.
+type checkerDirs struct {
+	built, analyzers string
+	taken            takenCode
+}
+
 // compiledCheckers reads the checkers the release holds: a folder below dir,
 // the one --checkers names, for each row of the rulebook's checkers.jsonl, and
 // no other. It answers the folders, and each checker as the changelog lists it.
@@ -30,20 +37,25 @@ const checkersTable = "checkers.jsonl"
 // --go-analyzers without the row. So is a folder below dir whose files are not
 // those of checkers/<name>/dist at root, which a proof of the checker is keyed
 // by.
-func compiledCheckers(ctx context.Context, p port.Ports, root model.Root, bookDir, dir, analyzers string) ([]OwnerFolder, []model.CheckerRecord, error) {
+func compiledCheckers(ctx context.Context, p port.Ports, root model.Root, bookDir string, of checkerDirs) ([]OwnerFolder, []model.CheckerRecord, error) {
+	dir, analyzers, taken := of.built, of.analyzers, of.taken
 	rows, err := builtCheckerRows(ctx, p, root, bookDir)
 	if err != nil {
 		return nil, nil, err
 	}
+	// a check taken from a base is listed, and built by nobody here
+	rows = slices.DeleteFunc(rows, func(r model.CheckerRecord) bool {
+		return slices.ContainsFunc(taken.rows, func(b model.CheckerRecord) bool { return b.Name == r.Name })
+	})
 	code, rows, err := analyzersRow(p, rows, analyzers)
 	if err != nil {
 		return nil, nil, err
 	}
 	if dir == "" {
-		if err := needsNoFolder(p.Tree, root, rows, code); err != nil {
+		if err := needsNoFolder(p.Tree, root, rows, code, len(taken.rows) > 0); err != nil {
 			return nil, nil, err
 		}
-		return nil, code, nil
+		return nil, withTaken(code, taken), nil
 	}
 	built, name, err := builtFolders(p, dir)
 	if err != nil {
@@ -73,19 +85,25 @@ func compiledCheckers(ctx context.Context, p port.Ports, root model.Root, bookDi
 		return nil, nil, checkerRefusal("add its row to "+checkersTable+", or take its folder out",
 			"%s holds %s, which no row of %s names", name, model.ShownApart(extra[0]), checkersTable)
 	}
+	return folders, withTaken(code, taken), nil
+}
+
+// withTaken is code with the checks taken from a base, by name.
+func withTaken(code []model.CheckerRecord, taken takenCode) []model.CheckerRecord {
+	code = append(code, taken.rows...)
 	slices.SortFunc(code, func(a, b model.CheckerRecord) int { return strings.Compare(a.Name, b.Name) })
-	return folders, code, nil
+	return code
 }
 
 // needsNoFolder refuses a rulebook whose checkers, the rows but the analyzers'
 // in code, are to be released and are given no --checkers folder.
-func needsNoFolder(tree port.Tree, root model.Root, rows, code []model.CheckerRecord) error {
+func needsNoFolder(tree port.Tree, root model.Root, rows, code []model.CheckerRecord, taken bool) error {
 	held, err := tree.Stat(root, folderCheckers)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("look for %s: %w", folderCheckers, err)
 	}
 	// a checkers/ whose one row is the analyzers' needs no --checkers
-	if len(rows) > 0 || err == nil && held.Dir && len(code) == 0 {
+	if len(rows) > 0 || err == nil && held.Dir && len(code) == 0 && !taken {
 		return checkerRefusal("give each checker a row in "+checkersTable+", build the checkers, then give --checkers the folder that holds one folder for each, an empty one where none is to be released",
 			"the rulebook holds checkers, and no --checkers folder is given")
 	}
@@ -190,7 +208,7 @@ func checkerRowNames(tree port.Tree, root model.Root) ([]string, error) {
 
 // plannedCheckers is compiledCheckers for the plan of ask, with the history
 // ask opens where a row of the rulebook's checkers.jsonl names tests.
-func plannedCheckers(ctx context.Context, p port.Ports, ask ReleaseAsk, bookDir string) ([]OwnerFolder, []model.CheckerRecord, error) {
+func plannedCheckers(ctx context.Context, p port.Ports, ask ReleaseAsk, bookDir string, taken takenCode) ([]OwnerFolder, []model.CheckerRecord, error) {
 	if ask.OpenHistory != nil {
 		named, err := rowsNameTests(p.Tree, ask.Root, bookDir)
 		if err != nil {
@@ -200,7 +218,7 @@ func plannedCheckers(ctx context.Context, p port.Ports, ask ReleaseAsk, bookDir 
 			p.History = ask.OpenHistory()
 		}
 	}
-	return compiledCheckers(ctx, p, ask.Root, bookDir, ask.Inputs.CheckersDir, ask.Inputs.GoAnalyzers)
+	return compiledCheckers(ctx, p, ask.Root, bookDir, checkerDirs{built: ask.Inputs.CheckersDir, analyzers: ask.Inputs.GoAnalyzers, taken: taken})
 }
 
 // rowsNameTests says whether a row of the rulebook's checkers.jsonl names

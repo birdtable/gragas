@@ -83,6 +83,14 @@ same source, to the same release. The plan names each one it leaves
 alone, and why. If one of them is refused, nothing is written in any.
 Their weaker lines are listed, and only this project's are asked about.
 
+Where the pin lists several rulebooks, --rulebook names the one that
+moves. The others keep their release, their fingerprint and their row of
+the lock, and without the name nothing is written. The plan says which
+rules are shared no longer and which are shared now. A move after which
+a skip, a level or a change line of the pin would name other rules is
+refused with the line, and so is one after which two rulebooks do not
+agree.
+
 With --apply it writes, in the project's .gragas folder:
   pin.json        a skip of a rule with a new id names that id, and
                  one the release leaves without a rule stays as it is;
@@ -114,10 +122,13 @@ or another rulebook, is refused; a project with no lock is not ready.
 			return s.Exit(s.Upgrade(cmd.Context(), cmd))
 		},
 	}
+	c.Flags().String("rulebook", "", "The rulebook of the pin that moves, where the pin lists several")
 	c.Flags().String("to", "", "The release to move to")
 	c.Flags().String("content-hash", "", kit.ContentHashUsage)
 	c.Flags().String("gragas-checksums", "", "The checksums.txt of this gragas release, as a file: the lock's gragas row is written from it; without it the row stays as it is")
 	c.Flags().StringArray("publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")
+	c.Flags().StringArray("prefer", nil, "A rulebook of the pin that goes first where two set a setting two ways, written as the pin's prefer (repeat, first one first)")
+	c.Flags().StringArray("choose", nil, "Whose value holds where two rulebooks set a setting two ways, as <rulebook>:<rule>, with :<reason> after it where the value is looser (repeat for more)")
 	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
 	c.Flags().Bool("fresh", false, "In a project, replace a changed placed file by the release's, after a yes at a terminal")
 	c.MarkFlagsMutuallyExclusive("fresh", "apply")

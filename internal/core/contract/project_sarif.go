@@ -67,6 +67,10 @@ func projectText(k model.GateKind) string {
 // and recordedText for the rest.
 func lockText(k model.GateKind) string {
 	switch k {
+	case model.GateRequiredField:
+		return "A line of the project lacks a field that is asked for, or its review_by has passed"
+	case model.GateHooksNotRun:
+		return "A hook of the project's is one git does not start in this clone"
 	case model.GateRenderingLeftOut:
 		return "A folder the pin leaves out of the check of exports since the merge base gives no reason"
 	case model.GateUpgradeOwed:

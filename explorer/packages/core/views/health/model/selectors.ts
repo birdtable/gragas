@@ -242,3 +242,44 @@ export function healthView({ rows, documents }: RowsDocumentValue): HealthView {
     changes: changesOf(documents.changelog, release ?? ""),
   };
 }
+
+/** One rulebook's numbers on a project of several, and its name. */
+export interface BookHealth {
+  readonly rulebook: string | undefined;
+  readonly view: HealthView;
+}
+
+/**
+ * One view for each release the page shows: several rulebooks' numbers are not
+ * added up. A shared rule's proof cells do not say whose they are, so no
+ * rulebook of several counts them.
+ */
+export function healthViews(page: RowsDocumentValue): readonly BookHealth[] {
+  const { releases } = page.rows;
+  if (releases === undefined) {
+    return [{ rulebook: undefined, view: healthView(page) }];
+  }
+  return releases.map(({ rulebook }) => {
+    const view = healthView({
+      ...page,
+      documents: {
+        ...page.documents,
+        changelog: page.documents.changelog.filter(
+          (r) => r.rulebook === rulebook,
+        ),
+        health: page.documents.health.filter((n) => n.rulebook === rulebook),
+      },
+    });
+    return { rulebook, view: { ...view, sets: view.sets.map(uncounted) } };
+  });
+}
+
+function uncounted(set: HealthSet): HealthSet {
+  if (set.tiles.kind === "dash") return set;
+  const value = set.tiles.value.map((tile) =>
+    tile.proof === null
+      ? tile
+      : { ...tile, proof: dash("absent.contract-gap") },
+  );
+  return { ...set, tiles: { kind: "value", value } };
+}

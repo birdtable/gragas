@@ -42,6 +42,10 @@ type ruleLine struct {
 	Exemptions []lineExemption `json:"exemptions,omitzero"`
 	Pairs      []linePair      `json:"pairs,omitzero"`
 	Bindings   []lineBinding   `json:"bindings,omitzero"`
+	// From and Level are what a release over a base writes: the rulebook the
+	// rule was written in, and the level a rulebook on a base gave it.
+	From  string         `json:"from,omitzero"`
+	Level model.Loudness `json:"level,omitzero"`
 }
 
 // lineReasoning is why a rule is there.

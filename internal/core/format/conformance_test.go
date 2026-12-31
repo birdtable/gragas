@@ -98,7 +98,7 @@ func TestEveryFixtureHistoryLineIsCanonicalAndNamesTheLineBeforeIt(t *testing.T)
 // coveredTypes are the types of the rulebook. A field is named Type.json_tag.
 func coveredTypes() []any {
 	return []any{
-		model.RulebookIdentity{}, model.Licences{}, model.Extends{}, model.Import{}, model.Governance{}, model.Tested{},
+		model.RulebookIdentity{}, model.Licences{}, model.Governance{}, model.Tested{},
 		model.Version{}, model.Budgets{}, model.AuthoredSettings{}, model.Structure{}, model.Layer{}, model.Part{}, model.Concern{}, model.ProgramKind{},
 		model.Rule{}, model.RuleScope{}, model.Exemption{}, model.Reasoning{}, model.Pair{}, model.Relations{}, model.Citation{},
 		model.Binding{}, model.Term{}, model.Source{}, model.Decision{}, model.Cites{},

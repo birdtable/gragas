@@ -101,9 +101,20 @@ func (t fileRows) read(f model.StoreFile) error {
 // rulebook is rulebook.json as the rows of the tables it is read into.
 func (t fileRows) rulebook(file map[string]any) {
 	t["rulebook"] = append(t["rulebook"], file)
-	for key, table := range map[string]string{"owners": "rulebook_owners", "extends": "rulebook_extends", "imports": "rulebook_imports",
+	for key, table := range map[string]string{"owners": "rulebook_owners",
 		"tested_tools": "tested_tools", "tested_plugins": "tested_plugins", "tested_adapters": "tested_adapters"} {
 		t[table] = append(t[table], objects(file[key])...)
+	}
+	// base is one object, and its name is the row's other_rulebook
+	if base, ok := file["base"].(map[string]any); ok {
+		row := maps.Clone(base)
+		row["other_rulebook"] = base["name"]
+		t["rulebook_base"] = append(t["rulebook_base"], row)
+	}
+	for _, row := range objects(file["bases"]) {
+		row = maps.Clone(row)
+		row["other_rulebook"] = row["name"]
+		t["rulebook_bases"] = append(t["rulebook_bases"], row)
 	}
 }
 
@@ -115,7 +126,7 @@ func (t fileRows) rule(line map[string]any) {
 		t[table] = append(t[table], row)
 	}
 	add("rules", map[string]any{"statement": line["statement"], "strength": line["strength"], "status": line["status"], "origin": line["origin"],
-		"replaced_by_rule_id": line["replaced_by"], "review_by": line["review_by"], "zero_by": line["zero_by"], "files": line["files"]})
+		"replaced_by_rule_id": line["replaced_by"], "review_by": line["review_by"], "zero_by": line["zero_by"], "files": line["files"], "from": line["from"], "level": line["level"]})
 	for _, s := range list(line["scopes"]) {
 		add("rule_scopes", map[string]any{"scope_id": s})
 	}
@@ -358,7 +369,7 @@ func tableQueries() map[string]tableQuery {
 		return kind == "file_present" || kind == "dependency" || kind == "path" && (dimension == "part" || dimension == "kind")
 	})
 	return map[string]tableQuery{
-		"rules":          {"rule_id statement strength status origin replaced_by_rule_id review_by zero_by", table("rules"), "rule_id"},
+		"rules":          {"rule_id statement strength status origin replaced_by_rule_id review_by zero_by from level", table("rules"), "rule_id"},
 		"reasoning":      {"rule_id definition decision", table("rule_reasoning"), "rule_id"},
 		"files":          {"rule_id n file", unnest(table("rules"), "files", "file"), "rule_id n"},
 		"pros":           {"rule_id n pro", unnest(table("rule_reasoning"), "pros", "pro"), "rule_id n"},
@@ -378,12 +389,13 @@ func tableQueries() map[string]tableQuery {
 		"decisionLists":  {"decision_id list n item", decisionItems, "decision_id list n"},
 		"rulebook":       {"kind name version language min_engine docs_url explorer_url docs_profile contribution checker_proof licence_rules licence_checker_code licence_presets statement_words reasoning_words trial_releases review_days agents_max_file_bytes checker_second_reviewer decision_required presets_in_tree", table("rulebook"), ""},
 		"owners":         {"owner_id checker_publishers", table("rulebook_owners"), "owner_id"},
-		"extends":        {"other_rulebook version source content_hash", table("rulebook_extends"), "other_rulebook"},
-		"imports":        {"other_rulebook version source content_hash", table("rulebook_imports"), "other_rulebook"},
-		"takes":          {"other_rulebook n take", unnest(table("rulebook_imports"), "takes", "take"), "other_rulebook n"},
+		"base":           {"other_rulebook version source fingerprint", table("rulebook_base"), "other_rulebook"},
+		"bases":          {"other_rulebook version fingerprint", table("rulebook_bases"), "other_rulebook"},
+		"publishers":     {"publisher", unnest(table("rulebook_base"), "publishers", "publisher"), "publisher"},
 		"testedTools":    {"tool_id version", table("tested_tools"), "tool_id"},
 		"testedPlugins":  {"name version", table("tested_plugins"), "name"},
 		"testedAdapters": {"name version", table("tested_adapters"), "name"},
+		"require":        {"n field", unnest(table("rulebook"), "require", "field"), "n"},
 		"handPresetTool": {"tool_id", where(table("tools"), func(row map[string]any) bool { return row["hand_written_presets"] == true }), "tool_id"},
 		"toolParts":      {"tool_id part", unnest(table("tools"), "parts", "part"), "tool_id part"},
 		"signs":          {"dimension_id tag_id pattern name", signs, "dimension_id tag_id matcher_id"},

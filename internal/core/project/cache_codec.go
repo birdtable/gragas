@@ -35,8 +35,17 @@ func encodeIndex(idx Index) (canon.Object, error) {
 		}
 		preset = append(preset, o)
 	}
-	return canon.Object{"lock": canon.String(idx.Lock), "book": canon.String(idx.Book), "manifests": ms, "rows": rows, "preset": preset, "by_hand": canonStrs(idx.ByHand), "implies": encodeImplications(idx.Implies),
-		"docs_url": canon.String(idx.DocsURL), "explorer_url": canon.String(idx.ExplorerURL)}, nil
+	out := canon.Object{"lock": canon.String(idx.Lock), "book": canon.String(idx.Book), "manifests": ms, "rows": rows, "preset": preset, "by_hand": canonStrs(idx.ByHand), "implies": encodeImplications(idx.Implies),
+		"docs_url": canon.String(idx.DocsURL), "explorer_url": canon.String(idx.ExplorerURL)}
+	// written for a pin of several alone, so the index of one reads as it did
+	if len(idx.Others) > 0 {
+		others := canon.Object{}
+		for name, site := range idx.Others {
+			others[name] = canonStrs([]string{site.DocsURL, site.ExplorerURL})
+		}
+		out["others"] = others
+	}
+	return out, nil
 }
 
 // encodeImplications is what each tag implies, as an object.
@@ -147,6 +156,27 @@ func decodeImplies(v canon.Value) (Implications, bool) {
 	return out, true
 }
 
+// decodeOthers is the addresses of the later rulebooks, nil where the index
+// names none, and whether what it names is whole.
+func decodeOthers(body any) (map[string]Site, bool) {
+	if body == nil {
+		return nil, true
+	}
+	others, ok := body.(canon.Object)
+	if !ok {
+		return nil, false
+	}
+	out := map[string]Site{}
+	for name, v := range others {
+		site, ok := strList(v)
+		if !ok || len(site) != 2 {
+			return nil, false
+		}
+		out[name] = Site{DocsURL: site[0], ExplorerURL: site[1]}
+	}
+	return out, true
+}
+
 // decodeIndex is the index body holds, and whether it is one whole.
 func decodeIndex(body canon.Object) (Index, bool) {
 	var idx Index
@@ -167,6 +197,9 @@ func decodeIndex(body canon.Object) (Index, bool) {
 		return Index{}, false
 	}
 	if idx.ExplorerURL, ok = str(body["explorer_url"]); !ok {
+		return Index{}, false
+	}
+	if idx.Others, ok = decodeOthers(body["others"]); !ok {
 		return Index{}, false
 	}
 	if idx.Implies, ok = decodeImplies(body["implies"]); !ok {

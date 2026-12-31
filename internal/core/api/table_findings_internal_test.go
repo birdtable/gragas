@@ -50,8 +50,8 @@ func TestARowIsNamedOnItsOwnLine(t *testing.T) {
 func TestAFindingOfARowSaysOnlyWhatMayBeShown(t *testing.T) {
 	t.Parallel()
 	const at = "https://someone:kumquat@host.example/r"
-	checks := []port.TableCheck{{Name: "one", Query: "SELECT other_rulebook, version FROM rulebook_extends"}}
-	files := []model.StoreFile{{Name: "rulebook_extends.jsonl", Data: []byte(`{"other_rulebook":"` + at + `","version":"1"}` + "\n")}}
+	checks := []port.TableCheck{{Name: "one", Query: "SELECT other_rulebook, version FROM rulebook_base"}}
+	files := []model.StoreFile{{Name: "rulebook_base.jsonl", Data: []byte(`{"other_rulebook":"` + at + `","version":"1"}` + "\n")}}
 	refusal := &model.BrokenChecks{Checks: []model.BrokenCheck{{Check: "one", Rows: [][]string{{strconv.Quote(at), `"1"`}}}}}
 	got := refusedTables("", files, nil, checks, refusal)
 	if want := `the check "one" found this row: (not shown) "1"`; len(got) != 1 || got[0].Line != 1 || got[0].Msg != want {

@@ -20,7 +20,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 | tools | B | listing | nothing | done | tools |
 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve, and approve --from-lock for every plugin the lock names), plugins/<name>/<version>/ files and plugins/lock.json (add), plugins/<name>/<version>/ files and plugins/lock.json, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |
 | explain | B | listing | nothing | done | explain |
-| verify | P | listing | nothing | done, findings, refused, not ready, busy | verify |
+| verify (approve) | P | listing | this machine's record of approved commands (approve) | done, findings, refused, not ready, busy | verify |
 | query | B | listing | nothing | done, refused, not ready | query |
 | schema | A | listing | nothing | done | schema |
 | tags (add, remove) | P | plan | .gragas/pin.json, .gragas/presets/<tool>/ files and lock.json where a part tag changes | done, declined, refused, not ready | tags |

@@ -56,6 +56,12 @@ func IndexOf(book model.Book, manifests []ManifestDigest, resolved model.Resolve
 	idx := Index{Manifests: manifests, Rows: make([]IndexRow, 0, len(book.Rules)), Preset: presetOf(book, resolved),
 		ByHand:  book.Identity.HandWrittenPresets,
 		DocsURL: book.Identity.DocsURL, ExplorerURL: book.Identity.ExplorerURL, Implies: ImplicationsOf(book.Vocabulary)}
+	for name, other := range book.Others {
+		if idx.Others == nil {
+			idx.Others = map[string]Site{}
+		}
+		idx.Others[name] = Site{DocsURL: other.DocsURL, ExplorerURL: other.ExplorerURL}
+	}
 	for _, r := range book.Rules {
 		row := IndexRow{ID: string(r.ID), Statement: r.Statement, Standing: string(r.Status),
 			Aliases: []string{}, Entries: []string{}, Scope: []string{}, ScopeParts: []string{}, ScopeKinds: []string{}, ScopeTags: []string{}, Exemptions: []IndexExemption{}, Subjects: []string{}}

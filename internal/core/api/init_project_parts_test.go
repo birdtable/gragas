@@ -78,8 +78,8 @@ func TestAMoveOfThePartsNeedsTheLockOfThePin(t *testing.T) {
 		move func(*model.LockRecord)
 		ends model.Word
 	}{
-		"another version":     {func(l *model.LockRecord) { l.Version = "0.0.1" }, model.NotReady},
-		"another fingerprint": {func(l *model.LockRecord) { l.Fingerprint = "t2:" + strings.Repeat("0", 64) }, model.Refused},
+		"another version":     {func(l *model.LockRecord) { l.Head().Version = "0.0.1" }, model.NotReady},
+		"another fingerprint": {func(l *model.LockRecord) { l.Head().Fingerprint = "t2:" + strings.Repeat("0", 64) }, model.Refused},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

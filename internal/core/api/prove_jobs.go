@@ -98,8 +98,7 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 // key sets on each job what its cells are keyed by beside the tool: the
 // engine as the ask judges, the run level, the ask's for a job that has none
 // of its own (byName), the digest of the checker code the
-// book's bindings name, read where checkerHome says, with the pin of the
-// rulebook a checker is taken from (proof.PinCheckers), the digest
+// book's bindings name, read where checkerHome says, the digest
 // of the bundle of the job's plugin, as the lock of the root names it under
 // the ref the plugin was opened by (refOf), and, for a plugin that names
 // resolve_from, the folder a run links and the pinned packages found in it
@@ -114,7 +113,6 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 	if err != nil {
 		return nil, fmt.Errorf("read the checkers' code: %w", err)
 	}
-	proof.PinCheckers(code, w.rep.Checkers, w.rep.Book.Identity)
 	bundle := map[string]model.Digest{}
 	for i, j := range jobs {
 		if j.Tool == proof.Program {

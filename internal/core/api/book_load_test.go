@@ -133,39 +133,3 @@ func TestLoadBookNamedWithoutAListIsANoticeAndABadPatternIsNotReady(t *testing.T
 		t.Errorf("err = %v; want ErrNotReady naming line 2", err)
 	}
 }
-
-// TestLoadBookOfAnOverlayNotesItsParentNotFetched: nothing fetches a parent
-// yet, so an overlay's report holds the notice naming the pin and the checks
-// skipped, and no finding: the closing word is the one its files make. A
-// tightening of the book's own rule is still a finding. Planted failure:
-// the contracts not checked by LoadBook.
-func TestLoadBookOfAnOverlayNotesItsParentNotFetched(t *testing.T) {
-	t.Parallel()
-	overlay := func(b *model.Book) {
-		b.Identity.Kind, b.Identity.Extends = "overlay", &model.Extends{Rulebook: "base", Version: "2.1.0"}
-	}
-	w := tableWorld(t)
-	root := w.Seed("repo", tableBook("book/", overlay))
-	r, err := coreapi.LoadBook(t.Context(), w.Ports(), root)
-	if err != nil || len(r.Findings) != 0 {
-		t.Fatalf("LoadBook = %+v, %v", r.Findings, err)
-	}
-	var parent []model.Notice
-	for _, n := range r.Notices {
-		if n.Entity == "book/rulebook.json" {
-			parent = append(parent, n)
-		}
-	}
-	if len(parent) != 1 || !strings.HasPrefix(parent[0].Msg, "parent not fetched: base 2.1.0, so the overlay contract against it was not checked") {
-		t.Errorf("Notices = %+v; want one, the parent not fetched", r.Notices)
-	}
-	w2 := tableWorld(t)
-	root = w2.Seed("repo", tableBook("book/", overlay, func(b *model.Book) {
-		b.Rules[0].Bindings = []model.Binding{{Tool: "golangci-lint", Target: model.TargetConfig, Key: "wrapcheck", Severity: model.SeverityError,
-			Rung: 1, RunPoint: model.RunPush, Tightens: "go.errors.1"}}
-	}))
-	r, err = coreapi.LoadBook(t.Context(), w2.Ports(), root)
-	if err != nil || len(r.Findings) != 1 || !strings.Contains(r.Findings[0].Msg, "this rulebook's own rule") {
-		t.Errorf("LoadBook of a tightening of its own rule = %+v, %v; want one finding", r.Findings, err)
-	}
-}

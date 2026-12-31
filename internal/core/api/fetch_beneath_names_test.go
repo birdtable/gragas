@@ -70,7 +70,7 @@ func TestARefusalBeneathAFetchErrorIsSaidMasked(t *testing.T) {
 		tag, _ := parentRelease(standIn(t))
 		book, root := completedWith(t, tag)
 		book.SeedOutside("/names", madeUpName+"\n")
-		_, rulebooks := coreapi.FetchParent(t.Context(), refusing(book.Ports()), root, parentReleases(book), coreapi.FetchAsk{NamesFile: "/names"})
+		_, rulebooks := coreapi.FetchBase(t.Context(), refusing(book.Ports()), root, parentReleases(book), coreapi.FetchAsk{NamesFile: "/names"})
 		for form, got := range map[string]error{"a project": projects, "a rulebook": rulebooks} {
 			ref, ok := coreapi.AsRefusal(got)
 			if !ok || !errors.Is(got, fs.ErrPermission) {
@@ -110,7 +110,7 @@ func TestTheStepsBeneathAFetchErrorAreSaidMasked(t *testing.T) {
 	tag, _ := parentRelease(standIn(t))
 	book, root := completedWith(t, tag)
 	book.SeedOutside("/names", madeUpName+"\n")
-	_, rulebooks := coreapi.FetchParent(t.Context(), refusing(book.Ports()), root, parentReleases(book), coreapi.FetchAsk{NamesFile: "/names"})
+	_, rulebooks := coreapi.FetchBase(t.Context(), refusing(book.Ports()), root, parentReleases(book), coreapi.FetchAsk{NamesFile: "/names"})
 	for form, got := range map[string]error{"a project": projects, "a rulebook": rulebooks} {
 		steps := strings.Join(model.StepsOf(got), "\n")
 		if !errors.Is(got, fs.ErrPermission) || !strings.Contains(steps, "<name>") || !strings.Contains(steps, "may hold a login") {

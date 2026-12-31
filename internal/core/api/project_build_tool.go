@@ -41,6 +41,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err != nil {
 		return failed(err)
 	}
+	noteOneConfig(m, in.parted, req.Packages, to)
 	checked, err := o.placeCheckers(ctx, m, in, entries, req.Packages)
 	if err != nil {
 		return err
@@ -53,7 +54,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err != nil {
 		return o.buildFailed(own.path, err, failed)
 	}
-	if err := o.reachedFrom(in.checkers, m.Tool, checked, got.Files); err != nil {
+	if err := o.reachedFrom(checked, m.Tool, got.Files); err != nil {
 		return err
 	}
 	left := unbuilt(m.Tool, to.files, got.Files)

@@ -23,6 +23,8 @@ import (
 // pin at PinFile, read through Project.
 type UpgradeAsk struct {
 	Start, PinFile string
+	// Rulebook is the rulebook of the pin that moves, "" for the only one.
+	Rulebook string
 	// InRulebook says Start holds a rulebook of its own, so check reads that and
 	// no pin there: the upgrade then sends nobody to init (notByInit).
 	InRulebook bool
@@ -67,6 +69,8 @@ const statusLine = "gragas status"
 // files the plan depends on, what the plan is made of, and the files its yes
 // writes.
 type upgrading struct {
+	// books says the settings the pin's rulebooks set two ways.
+	books   []model.Section
 	root    model.Root
 	folder  string
 	inputs  []model.Input
@@ -241,13 +245,21 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 		return upgrading{}, projectNotReady(err)
 	}
 	lockFile := path.Join(l.Folder, pask.Files.Lock)
-	if err := upgradable(l, rec.Lock, lockFile, ua.Version, said); err != nil {
+	at, err := movingEntry(l, ua.Rulebook, said)
+	if err != nil {
+		return upgrading{}, err
+	}
+	several, view, lock, err := movingView(l, rec, at, lockFile)
+	if err != nil {
+		return upgrading{}, err
+	}
+	if err := upgradable(view, lock, lockFile, ua.Version, said); err != nil {
 		if errors.Is(err, errNoLock) {
-			err = unlocked(ctx, p, pask.Releases, l, err)
+			err = unlocked(ctx, p, pask.Releases, view, err)
 		}
 		return upgrading{}, err
 	}
-	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash, publishers: ua.Publishers, packages: ua.packages, keep: ua.keep, said: said, say: say, line: ua.Line}
+	r := upgradeRead{several: several, p: p, l: view, lock: lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash, publishers: ua.Publishers, packages: ua.packages, keep: ua.keep, said: said, say: say, line: ua.Line}
 	r.stamp, r.checksums = ua.Build, ua.Checksums
 	w := upgradeWrite{r: r, by: model.Stamp{By: who, On: p.Clock.Now().UTC().Format(time.DateOnly)}}
 	if err := w.read(); err != nil {
@@ -261,7 +273,12 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 		return upgrading{}, err
 	}
 	// the lock will name the installed build of the release it takes
-	w.installed = got.place
+	w.installed, w.yes = got.place, got.code.answer.Publishers
+	if several != nil {
+		if err := w.wholeAgain(ctx, rec.Lock, view.Pin.Rulebook, got); err != nil {
+			return upgrading{}, err
+		}
+	}
 	if err := w.place(ctx, got.from, got.to); err != nil {
 		return upgrading{}, err
 	}
@@ -276,11 +293,54 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	if u.moved, err = w.movedLines(ctx, got, u.ci); err != nil {
 		return upgrading{}, err
 	}
-	opened, err := openedSection(got.from.book, got.to.book, l.Pin, say)
+	opened, err := openedSection(got.from.book, got.to.book, w.r.l.Pin, say)
 	if err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
 	}
-	u.places = r.belowMoves(ctx, got.to, opened)
+	u.places = w.r.belowMoves(ctx, got.to, opened)
 	u.places = append(u.places, waitSections(w.held, say)...)
 	return u, nil
+}
+
+// movingView is, for a pin of several rulebooks, the move of the entry at, and
+// the project and lock as that rulebook alone sees them. For a pin of one they
+// are l and the lock of rec, with no move of several.
+func movingView(l project.Loaded, rec project.Records, at int, lockFile string) (*severalMove, project.Loaded, *model.LockRecord, error) {
+	if len(l.Pin.More) == 0 {
+		return nil, l, rec.Lock, nil
+	}
+	several := &severalMove{whole: l, at: at}
+	several.whole.Records = rec
+	view := several.view()
+	lock := view.Records.Lock
+	if lock != nil && len(lock.Rulebooks) == 0 {
+		return nil, view, nil, refusedUpgrade(toType(statusLine), "%s holds no release of %s, which %s lists: a move needs every rulebook locked", lockFile, view.Pin.Rulebook, l.PinPath)
+	}
+	return several, view, lock, nil
+}
+
+// wholeAgain turns w from the view of the rulebook moved to the whole project,
+// keeping the lines of change as they were judged, and refuses a move after
+// which a line would name other rules.
+func (w *upgradeWrite) wholeAgain(ctx context.Context, lock *model.LockRecord, moved string, got upgradeGot) error {
+	several, changes := w.r.several, w.r.l.Pin.Changes
+	if err := several.readPackages(ctx, w.r, got.to.book); err != nil {
+		return err
+	}
+	w.r.l, _ = several.project(lock, "", got.place)
+	w.r.l.Pin.Changes, w.r.at = changes, several.at
+	after := map[string]string{}
+	got.in.Skips = w.r.l.Pin.Skips
+	for _, m := range project.Rekeys(project.SkipMoves(got.in)) {
+		after[m.Skip.Rule] = string(m.To)
+	}
+	for _, m := range w.moved {
+		if m.To != "" {
+			after[m.Line.Rule] = string(m.To)
+		}
+	}
+	// the lines of the project's pin as it was written, before a followed one went
+	stood := w.r.l
+	stood.Pin.Changes = w.changesWere
+	return reboundStop(w.r, moved, namingLines(stood, after), got.from, got.to, project.FollowUpgrade(moved, got.to.book.Rules))
 }

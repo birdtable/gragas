@@ -30,44 +30,6 @@ func TestReleasePrintsWhyAHealthNumberIsAbsent(t *testing.T) {
 	t.Errorf("no list of the plan is %q:\n%+v", want, releaseBlocks(plan, ""))
 }
 
-// TestReleaseShowsAnOverlaysChain: the plan of an overlay names its layers, the
-// parent first, counts what each did to an entry, and lists the second set of
-// numbers apart from the first; a rulebook that is no overlay has no such block.
-// Risk: the owner reads the overlay's own numbers as those of what a project
-// gets.
-func TestReleaseShowsAnOverlaysChain(t *testing.T) {
-	t.Parallel()
-	half, one := 0.5, 1.0
-	var plan coreapi.ReleasePlan
-	plan.Bundle.Health = []model.BundleNumber{{Name: "rules-held", Value: &one}}
-	chain := func(p coreapi.ReleasePlan) []string {
-		blocks := releaseBlocks(p, "")
-		at := slices.IndexFunc(blocks, func(b model.Block) bool {
-			h, ok := b.(model.Heading)
-			return ok && h.Text == "chain"
-		})
-		if at < 0 {
-			return nil
-		}
-		l, _ := blocks[at+1].(model.List)
-		return l.Items
-	}
-	if got := chain(plan); got != nil {
-		t.Errorf("a rulebook with no parent has the chain %q", got)
-	}
-	plan.Bundle.Resolved = model.Resolved{Layers: []string{"base", "house", "bare"}, Entries: []model.ResolvedEntry{
-		{Layer: "base", How: model.ResolvedSet}, {Layer: "house", How: model.ResolvedExcluded},
-		{Layer: "house", How: model.ResolvedSet}, {Layer: "base", How: model.ResolvedSet},
-		{Layer: "house", How: model.ResolvedChanged},
-	}}
-	plan.Bundle.HealthResolved = []model.BundleNumber{{Name: "rules-held", Value: &half}, {Name: "completeness", Reason: model.HealthNoHistory}}
-	want := []string{"base, then house, then bare", "entries by base: 2 set", "entries by house: 1 set, 1 changed, 1 excluded",
-		"entries by bare: none", "rules-held: 0.5", "completeness: the parent's release holds no history"}
-	if got := chain(plan); !slices.Equal(got, want) {
-		t.Errorf("the chain says %q, want %q", got, want)
-	}
-}
-
 // TestReleaseSaysHowManyResultsItLeftOut: the plan's proof list counts the
 // results left out as out of date and says the pass rate does not count
 // them, and says nothing when none was. Risk: a pass rate read as covering

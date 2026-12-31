@@ -52,9 +52,37 @@ func run(args []string) int {
 		// check <fixture>...: a line holding BAD is path:line:no-bad:message,
 		// as the standin plugin reads a finding
 		return check(args[1:])
+	case "claim":
+		// claim <file of the project> <example>: a claim's command
+		if len(args) != 3 {
+			return 2
+		}
+		return claim(args[1], args[2])
 	default:
 		fmt.Fprintf(os.Stderr, "standin: no command %s\n", cmd)
 		return 2
+	}
+	return 0
+}
+
+// claim tries to read the project's file and to write beside it, and names no-x
+// on the bad example only where both were denied: a claim is proven by it only
+// behind the block.
+func claim(project, example string) int {
+	_, read := os.ReadFile(project)                      //nolint:gosec // the file the test names, which the block denies
+	wrote := os.WriteFile(project+".beside", nil, 0o600) //nolint:gosec // the same
+	if !errors.Is(read, fs.ErrPermission) || !errors.Is(wrote, fs.ErrPermission) {
+		fmt.Fprintf(os.Stderr, "standin: the project was not held: read %v, write %v\n", read, wrote)
+		return 3
+	}
+	b, err := os.ReadFile(example) //nolint:gosec // the example the run names
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "standin:", err)
+		return 2
+	}
+	if strings.Contains(string(b), "bad") {
+		fmt.Println(example + ":1: (no-x)")
+		return 1
 	}
 	return 0
 }

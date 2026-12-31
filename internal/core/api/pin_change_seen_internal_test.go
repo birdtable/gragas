@@ -28,7 +28,7 @@ func TestALineThatDoesNothingIsSaid(t *testing.T) {
 	for i, r := range rules {
 		l.Pin.Changes = append(l.Pin.Changes, model.PinChange{Rule: string(r.ID), Value: int64(2), Reason: "why", Line: i + 1})
 	}
-	got, err := changeChecks(l, rules, "2026-12-31", asIs, model.ProjectCheck{})
+	got, err := changeChecks(l, model.Book{Rules: rules}, "2026-12-31", claimsSaid{mask: asIs}, model.ProjectCheck{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,6 +39,35 @@ func TestALineThatDoesNothingIsSaid(t *testing.T) {
 	}
 	if strings.Join(got.Exempt, "\n") != strings.Join(want, "\n") {
 		t.Errorf("check says %q, want %q", got.Exempt, want)
+	}
+}
+
+// TestOfTwoChangedSettingsOnOneLineOnlyTheMustRulesIsSaid: a pin written on
+// one line changes two settings of a should rule, and a must rule holds one of
+// them: check says that one, and nothing of the other.
+// Planted failure: a line is found by its line in the file and its rule, so the
+// other setting is said as a must rule's too.
+func TestOfTwoChangedSettingsOnOneLineOnlyTheMustRulesIsSaid(t *testing.T) {
+	t.Parallel()
+	of := func(key string) model.Binding {
+		return model.Binding{Tool: "lint", Key: key, Value: 1.0, Severity: model.SeverityError}
+	}
+	rules := []model.Rule{
+		{ID: "go.a.1", Strength: model.Should, Status: model.Active, Bindings: []model.Binding{of("a"), of("b")}},
+		{ID: "go.b.1", Strength: model.Must, Status: model.Active, Bindings: []model.Binding{of("b")}},
+	}
+	var l project.Loaded
+	l.Pin.Changes = []model.PinChange{
+		{Rule: "go.a.1", Tool: "lint", Key: "a", Value: int64(2), Reason: "why", Line: 1},
+		{Rule: "go.a.1", Tool: "lint", Key: "b", Value: int64(3), Reason: "why", Line: 1},
+	}
+	got, err := changeChecks(l, model.Book{Rules: rules}, "2026-12-31", claimsSaid{mask: asIs}, model.ProjectCheck{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "change of go.a.1: changed lint b to 3 in . because why"
+	if said := strings.Join(got.Exempt, "\n"); said != want {
+		t.Errorf("check says %q, want %q", said, want)
 	}
 }
 

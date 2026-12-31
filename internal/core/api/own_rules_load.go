@@ -25,7 +25,7 @@ const ownFolder = "the folder of your own rules"
 
 // ownIdentity is the rulebook.json an own folder without one is read with: the
 // pin's name, which is letters alone, and nothing else of its own.
-const ownIdentity = `{"checker_second_reviewer":false,"contract":3,"contribution":"open","decision_required":false,"extends":[],"imports":[],` +
+const ownIdentity = `{"checker_second_reviewer":false,"contract":3,"contribution":"open","decision_required":false,` +
 	`"kind":"base","language":"en","licence_rules":"proprietary","name":"%s","owners":[{"checker_publishers":false,"owner_id":"%s"}],` +
 	`"reasoning_words":0,"review_days":365,"rule_file_dimensions":["layer","part","concern"],"statement_words":0,"trial_releases":1,"version":"0.0.0"}` + "\n"
 

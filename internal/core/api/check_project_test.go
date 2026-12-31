@@ -455,7 +455,7 @@ func releasedPin(t *testing.T, w projWorld, l *project.Loaded, files map[string]
 		t.Fatal(err)
 	}
 	l.Pin.Version, l.Rulebook = version, got.Root
-	l.Records.Lock = &model.LockRecord{Release: l.Pin.Rulebook, Version: version, Fingerprint: sum}
+	l.Records.Lock = &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: l.Pin.Rulebook, Version: version, Fingerprint: sum}}}
 	walkedPin(t, w, l)
 	return coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
 }

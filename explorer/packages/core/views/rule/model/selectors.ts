@@ -68,6 +68,8 @@ export interface RuleView {
   readonly status: string;
   readonly standing: Rows["rules"][number]["standing"];
   readonly marks: readonly Rows["marks"][number]["mark"][];
+  /** The rulebooks that hold the rule; none on the page of one rulebook. */
+  readonly books: readonly string[];
   /** The anatomy: the rows state a definition and a reasoning; the rest is not on the page yet. */
   readonly anatomy: {
     readonly definition: string;
@@ -136,6 +138,7 @@ export function ruleView(rows: Rows, id: string): RuleView | null {
     status: rule.status,
     standing: rule.standing,
     marks: own(rows.marks).map((m) => m.mark),
+    books: own(rows["rule-rulebooks"] ?? []).map((b) => b.rulebook),
     anatomy: {
       definition: prose.statement,
       reasoning: dashable(

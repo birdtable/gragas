@@ -16,7 +16,7 @@ import (
 // and reads no second time: a later read that went well would make a plan
 // whose lines name no hash.
 func (f ProjectInit) AtItsHash(ctx context.Context, p port.Ports, root model.Root) ProjectInit {
-	if f.ContentHash != "" {
+	if f.hashesGiven() {
 		return f
 	}
 	// a form the pin refuses reads nothing, its --from source least of all
@@ -30,8 +30,7 @@ func (f ProjectInit) AtItsHash(ctx context.Context, p port.Ports, root model.Roo
 		f.unread = err
 		return f
 	}
-	f.ContentHash = got.held.Hash
-	return f
+	return f.hashed(got)
 }
 
 // Tried is f once the release its plan is of was read, and why it could not

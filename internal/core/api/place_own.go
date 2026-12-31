@@ -90,6 +90,9 @@ type toPlace struct {
 	// the names such a file may have, each with its tool.
 	rooted []project.PlaceFile
 	roots  map[string]string
+	// oneConfig says of a tool with one config that the packages' parted rules
+	// hold in every folder, nil where it doesn't; check says it too
+	oneConfig func(say func(string) string) string
 }
 
 // lackingLine is one line on rules a tool's file lacks.

@@ -78,7 +78,7 @@ func TestCheckHoldsCIsApprovalToTheLock(t *testing.T) {
 				mask = asIs
 			}
 			l := project.Loaded{Folder: "."}
-			l.Records.Lock = &model.LockRecord{Plugins: c.rows, Fingerprint: held}
+			l.Records.Lock = &model.LockRecord{Rulebooks: []model.LockRulebook{{Plugins: c.rows, Fingerprint: held}}}
 			ships := whole
 			if c.ships != nil {
 				ships = *c.ships

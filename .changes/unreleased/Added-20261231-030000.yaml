@@ -1,0 +1,3 @@
+kind: Added
+body: "A line of the pin's `change` can give a rule the project's own sentence, reasoning and examples. Agents, reviewers, `explain` and `check --list` show them as the project's, `gragas verify` proves the examples with the project's tools, and an upgrade asks once where the rulebook moved what they replace."
+time: 2026-12-31T03:00:00Z

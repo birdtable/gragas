@@ -130,7 +130,7 @@ func TestAParentWithNoTableIsToBePinnedNewer(t *testing.T) {
 	t.Parallel()
 	older := sourceTree()
 	w, root := completedHolding(t, older, map[string]string{"rulebook.json": overlayFiles(porttest.TreeSum(older))["rulebook.json"]})
-	_, err := coreapi.FetchParent(t.Context(), w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
+	_, err := coreapi.FetchBase(t.Context(), w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	var r interface {
 		error
 		Word() model.Word
@@ -139,7 +139,7 @@ func TestAParentWithNoTableIsToBePinnedNewer(t *testing.T) {
 	if !errors.As(err, &r) || r.Word() != model.Refused || !strings.Contains(r.Error(), release.NoTable) {
 		t.Fatalf("the parent's fetch ends on %v, want it refused saying %q", err, release.NoTable)
 	}
-	if want := "pin a newer release of fixture-parent, or ask its maintainer for one, then run " + coreapi.FetchParentLine; r.Hint() != want {
+	if want := "pin a newer release of fixture-parent, or ask its maintainer for one, then run " + coreapi.FetchBaseLine; r.Hint() != want {
 		t.Errorf("it says to do %q, want %q", r.Hint(), want)
 	}
 }

@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"testing"
 
@@ -19,7 +20,7 @@ func TestADotfileNameHasNoExtensionAboveTheConfig(t *testing.T) {
 	t.Parallel()
 	m := plugin.Tool{Tool: "lint-a", Config: &plugin.ToolConfig{Files: []string{".toolrc"}}}
 	a := aboveFor(nil, "", m, model.Sandboxed)
-	if why := a.kind("pkg/a", ".toolrc"); !strings.Contains(why, "extension") {
+	if why := a.kind(".toolrc"); !strings.Contains(why, "extension") {
 		t.Errorf(".toolrc above the config: %q, want a refusal for its extension", why)
 	}
 }
@@ -73,9 +74,17 @@ func TestAReadOfAPackagesConfigReadsAboveIt(t *testing.T) {
 	t.Parallel()
 	const built = ".gragas/presets/lint-a/base.json"
 	lock, err := project.WriteLockRecord(model.LockRecord{
-		Format: project.LockFormat, Release: "house", Version: "1.4.0", Commit: strings.Repeat("ab", 20), Fingerprint: "SHA256:abc",
-		Files: []model.LockFile{}, Plugins: []model.LockPlugin{}, Written: []model.WrittenFile{},
-		Tools: []model.LockFile{{Path: built, Digest: digest.Prefixed([]byte("{}"))}},
+		Rulebooks: []model.LockRulebook{{
+			Release:     "house",
+			Version:     "1.4.0",
+			Commit:      strings.Repeat("ab", 20),
+			Fingerprint: "SHA256:abc",
+			Files:       []model.LockFile{},
+			Plugins:     []model.LockPlugin{},
+		}},
+		Format:  project.LockFormat,
+		Written: []model.WrittenFile{},
+		Tools:   []model.LockFile{{Path: built, Digest: digest.Prefixed([]byte("{}"))}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -85,18 +94,21 @@ func TestAReadOfAPackagesConfigReadsAboveIt(t *testing.T) {
 	}{
 		{name: "the built file, with dependencies", glob: built, deps: "node_modules"},
 		{name: "a script above, at the isolated level", glob: "base.js", refused: "isolated"},
+		{name: "an untracked file of the installed packages", glob: "node_modules/y/y.json", deps: "node_modules", refused: "installed packages"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{
 				"pkg/a/a.json": "{}", "pkg/a/node_modules/x/x.json": "{}", "base.js": "js",
-				built: "{}", project.LockPath: string(lock),
+				built: "{}", project.LockPath: string(lock), "node_modules/y/y.json": "{}",
 			}
 			w := porttest.NewWorld(t)
 			root := w.Seed("/repo", files)
 			tracked := []string{"pkg/a/a.json", "base.js", built, project.LockPath}
 			w.Track(root, tracked...)
-			w.SeedRepo(root, porttest.Repo{Index: files})
+			index := maps.Clone(files)
+			delete(index, "node_modules/y/y.json")
+			w.SeedRepo(root, porttest.Repo{Index: index})
 			ports := w.Ports()
 			no, yes := false, true
 			m := plugin.Tool{Tool: "lint-a", Extends: true, ConfigLoadsCode: &no,

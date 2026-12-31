@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/gragas/internal/cli/run"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -239,24 +240,34 @@ func TestAFailureWithNoRecordEndsFailedWithTheBareWords(t *testing.T) {
 	}
 }
 
-// refusedRelease is the way on and the error of a rulebook read over a
-// parent's release that is refused, for its pin gives no content hash.
+// refusedRelease is the way on and the error of a project check over a release
+// that is refused, for its copy, though the one the lock holds, holds no digest
+// list, as a release gragas did not make.
 func refusedRelease(t *testing.T) (string, error) {
 	t.Helper()
 	w := porttest.NewWorld(t)
+	w.Instant(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
 	w.ReadTables(coreapi.LoadQueries())
-	for _, name := range []string{"identity", "structure", "rules", "rule", "block", "sources", "decisions", "history", "common"} {
-		w.SeedSchemas("v3/" + name + ".schema.json")
-	}
-	root := w.Seed("book", map[string]string{
-		"rulebook.json": `{"contract":3,"kind":"overlay","name":"house","version":"1.0.0","language":"en","licence_rules":"CC-BY-4.0",` +
-			`"contribution":"open","decision_required":false,"checker_second_reviewer":false,"trial_releases":1,"review_days":30,` +
-			`"rule_file_dimensions":[],"statement_words":0,"reasoning_words":0,` +
-			`"extends":[{"other_rulebook":"fixture-parent","version":"0.9.0","source":"","content_hash":""}]}` + "\n",
+	const source, said = "https://example.com/demo.git", "t2:1ee93231531bb2b6091cb30afbc44d374c0c3ea63ace5c80a18c91f636a579e8"
+	root := w.Seed("app", map[string]string{
+		".git":             "gitdir: elsewhere\n",
+		".gragas/pin.json": `{"format":1,"rulebooks":[{"name":"demo","source":"` + source + `","version":"0.9.0"}],"tags":["part:go"]}` + "\n",
+		".gragas/lock.json": `{"format":5,"gragas":{"sums":{"darwin_arm64":"` + said[3:] +
+			`","linux_amd64":"` + said[3:] + `","linux_arm64":"` + said[3:] + `","windows_amd64":"` + said[3:] + `"},"version":"1.0.0"},"rulebooks":[{"commit":"","files":[{"digest":"sha256:29969b29040148fd526aedec66419eb967d4a5369fc3e870148f512ef1f68f0a","path":"rulebook.json"}],` +
+			`"fingerprint":"` + said + `","package":"","plugins":[],"release":"demo","version":"0.9.0"}],"tools":[],"written":[]}` + "\n",
 	})
 	w.Seed("/releases", nil)
-	w.SeedRelease("fixture-parent", "v0.9.0", map[string]string{"README.md": "a rulebook\n"})
-	_, err := coreapi.ResolveChain(t.Context(), w.Ports(), root, coreapi.ChainAsk{Cache: "/releases", Contracts: w.Ports().Schema})
+	w.SeedRelease(source, "v0.9.0", map[string]string{"rulebook.json": `{"contract":3,"name":"demo","version":"0.9.0"}` + "\n"})
+	w.SeedTag(source, "v0.9.0", strings.Repeat("ab", 20), porttest.TagMessage("demo", "0.9.0", said))
+	// the copy is in the releases cache, which a check reads and never fills
+	if _, err := w.Ports().Medium.Release(t.Context(), source, "0.9.0"); err != nil {
+		t.Fatal(err)
+	}
+	ask := coreapi.ProjectAsk{
+		Releases: coreapi.Releases{Cache: "/releases", Contracts: w.Ports().Schema, Fetch: true},
+		Files:    coreapi.ProjectNames{Lock: ".gragas/lock.json"},
+	}
+	_, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(root), ".gragas/pin.json", ask)
 	if !coreapi.RefusedRelease(err) {
 		t.Fatalf("got %v, want a release refused", err)
 	}

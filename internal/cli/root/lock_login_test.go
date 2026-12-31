@@ -93,7 +93,7 @@ func lockWithALogin(t *testing.T, bumped bool) *journalProcess {
 	if err := json.Unmarshal([]byte(text), &record); err != nil {
 		t.Fatal(err)
 	}
-	named := strings.Replace(text, `"`+record.Files[0].Path+`"`, `"`+login+`"`, 1)
+	named := strings.Replace(text, `"`+record.First().Files[0].Path+`"`, `"`+login+`"`, 1)
 	if named == text {
 		t.Fatalf("the lock's first path was not found in it:\n%s", text)
 	}

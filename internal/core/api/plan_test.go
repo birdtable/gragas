@@ -378,17 +378,29 @@ func TestAPlanSaysWhatALineOfTakeOrOfASubjectChanges(t *testing.T) {
 	for _, c := range []struct {
 		name, now string
 		want      map[string]string
+		web       string
 	}{
 		{"a take put in", strings.Replace(bare, `"source"`, `"take": [{"rule": "std.errors.1"}], "source"`, 1),
 			map[string]string{"The pin": "take: rule std.errors.1 put in",
-				"Drop (4)": "std.errors.2 (should, active): not taken\nstd.errors.3 (should, active): not taken\nstd.errors.4 (must, active): not taken\nstd.errors.6 (should, active): not taken"}},
+				"Drop (4)": "std.errors.2 (should, active): not taken\nstd.errors.3 (should, active): not taken\nstd.errors.4 (must, active): not taken\nstd.errors.6 (should, active): not taken"}, ""},
+		{name: "a take that a package adds to", now: strings.Replace(bare, `"source"`, `"take": [{"rule": "std.errors.1"}], "source"`, 1),
+			web:  `{"format": 1, "take": [{"rule": "std.errors.2"}]}` + "\n",
+			want: map[string]string{"Drop (3)": "std.errors.3 (should, active): not taken\nstd.errors.4 (must, active): not taken\nstd.errors.6 (should, active): not taken"}},
+		{name: "a skip that a package lifts", now: stdPin("1.0.0", `{"rule": "std.errors.2","reason":"r"}`),
+			web:  `{"format": 1, "skip": [{"rule": "std.errors.2", "lift": true, "reason": "r"}]}` + "\n",
+			want: map[string]string{"Loosen (1)": "std.errors.2 (should, active): skip for the whole project put in for good"}},
 		{"a subject skipped", stdPin("1.0.0", `{"subject": "errors","reason":"r"}`),
-			map[string]string{"Loosen (1)": "std.errors.2 (should, active): now left out; skip for the whole project put in for good"}},
+			map[string]string{"Loosen (1)": "std.errors.2 (should, active): now left out; skip for the whole project put in for good"}, ""},
 	} {
 		if !strings.Contains(c.now, "errors") {
 			t.Fatalf("%s: the pin was not written: %s", c.name, c.now)
 		}
 		u := planned120(t, bare, c.now, subject)
+		if c.web != "" {
+			u.files["web/.gragas/pin.json"], u.files["web/a.go"] = c.web, "package web\n"
+			u.files["web/"+upManifest] = jsonLine("format: 1\nparts: [std]\n")
+			u.ask = func(a *coreapi.ProjectAsk) { a.Files.Manifest = upManifest }
+		}
 		_, out := shownPlan(t, upWorld(t, u), u, "")
 		got, _ := under(out.Plan)
 		for title, lines := range c.want {

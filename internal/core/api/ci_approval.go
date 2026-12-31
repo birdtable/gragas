@@ -73,7 +73,7 @@ func harnessOnCI(was []model.LockPlugin, lock model.LockRecord, ships heldList, 
 	if ships.state == listUnread || gapOf(&lock, ships) != nil {
 		return nil, nil
 	}
-	return ciSections(was, lock.Plugins, say)
+	return ciSections(was, lockPlugins(lock), say)
 }
 
 // ciApprovals are the lines that approve a lock's plugins in the CI files that
@@ -87,12 +87,14 @@ type ciApprovals struct {
 
 // rowsOnCI are the plugins of lock that CI approves: none without a lock, and
 // none of a lock that lacks a row of its release, whose files ships lists, or
-// where that is not known, since no digest over it is one CI needs.
+// where that is not known, since no digest over it is one CI needs. The rows of
+// several releases are those of each: check has held each to its own release
+// before this is asked (lockApproved), and ships lists none of them alone.
 func rowsOnCI(lock *model.LockRecord, ships heldList) []model.LockPlugin {
-	if lock == nil || ships.state == listUnread || gapOf(lock, ships) != nil {
+	if lock == nil || len(lock.Rulebooks) < 2 && (ships.state == listUnread || gapOf(lock, ships) != nil) {
 		return nil
 	}
-	return lock.Plugins
+	return lockPlugins(*lock)
 }
 
 // ciApprovalChecks adds to out what the project's CI files say of the approval

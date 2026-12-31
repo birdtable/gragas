@@ -15,7 +15,8 @@ import (
 )
 
 // What the project check says of a scope that got narrower since the merge
-// base: the pin's tags, and the parts and kinds of each package's manifest.
+// base: the pin's tags, and the parts and kinds of each package's manifest or
+// pin.
 
 // scopeBase is the tree of the merge base, as the comparison of scopes asks it.
 type scopeBase struct {
@@ -27,8 +28,12 @@ type scopeBase struct {
 	take     []model.Take
 	nested   project.Nested
 	manifest string
-	// manifests are the scopes read, or why one was not, by its path.
+	names    port.FileNames
+	// manifests are the scopes read, or why one was not, by the path of the
+	// manifest or the package's pin.
 	manifests map[string]scopeRead
+	// lifts are the lifts of the packages' pins there.
+	lifts []model.Skip
 }
 
 type scopeRead struct {
@@ -36,7 +41,8 @@ type scopeRead struct {
 	err   error
 }
 
-// at is the scope of a folder at the merge base, by the nearest manifest there.
+// at is the scope of a folder at the merge base, by the nearest manifest, or
+// package's pin with tags, there.
 func (b scopeBase) at(l project.Loaded, dir string) (project.Scope, error) {
 	for ; ; dir = path.Dir(dir) {
 		if dir == "." {
@@ -54,10 +60,42 @@ func (b scopeBase) at(l project.Loaded, dir string) (project.Scope, error) {
 			}
 			return got.scope, got.err
 		}
+		if got, ok := b.pinned(l, dir); ok {
+			return got.scope, got.err
+		}
 		if dir == l.Folder || dir == "" {
 			return b.declared, nil
 		}
 	}
+}
+
+// pinned is the scope of the tags of the package's pin that dir had at the
+// merge base, and whether it had such a pin, or one that was not read. A link
+// is no package's pin, there as here.
+func (b scopeBase) pinned(l project.Loaded, dir string) (scopeRead, bool) {
+	file := l.PinIn(dir)
+	if dir == l.Folder || !slices.Contains(b.paths, file) {
+		return scopeRead{}, false
+	}
+	if got, ok := b.manifests[file]; ok {
+		return got, true
+	}
+	var got scopeRead
+	data, err := b.read(file)
+	if errors.Is(err, port.ErrLinked) {
+		return scopeRead{}, false
+	}
+	if got.err = err; err == nil {
+		var tagged bool
+		var pin model.Pin
+		pin, tagged, got.err = project.TaggedPin(b.names, l, file, data)
+		if got.err == nil && !tagged {
+			return scopeRead{}, false
+		}
+		got.scope = b.declared.Packaged(file, pin)
+	}
+	b.manifests[file] = got
+	return got, true
 }
 
 // has says whether the merge base has a file in dir.
@@ -73,7 +111,7 @@ func scopeAtBase(ctx context.Context, p port.Ports, s scopeNow, ask ProjectAsk, 
 	if none != "" {
 		return b, "", false
 	}
-	b = scopeBase{manifest: ask.Files.Manifest, manifests: map[string]scopeRead{}}
+	b = scopeBase{manifest: ask.Files.Manifest, names: p.FileNames, manifests: map[string]scopeRead{}}
 	b.read = func(file string) ([]byte, error) {
 		data, err := h.Blob(ctx, s.l.Root, base, file)
 		if err != nil {
@@ -92,7 +130,7 @@ func scopeAtBase(ctx context.Context, p port.Ports, s scopeNow, ask ProjectAsk, 
 	if err != nil {
 		return b, baseUnread(s, list, s.l.PinPath, err), false
 	}
-	b.declared, b.take = project.ScopeFrom(pin.Tags), pin.Take
+	b.declared = project.ScopeFrom(pin.Tags)
 	entries, err := h.Files(ctx, s.l.Root, base)
 	if err != nil {
 		return b, "the files at the merge base could not be listed: " + s.show(err.Error()), false
@@ -103,6 +141,13 @@ func scopeAtBase(ctx context.Context, p port.Ports, s scopeNow, ask ProjectAsk, 
 	if b.nested, err = project.NestedAt(p.FileNames, s.l, b.paths, b.read); err != nil {
 		return b, s.show(err.Error()), false
 	}
+	packages, err := project.PackagePinsAt(p.FileNames, s.l, b.nested, b.paths, b.read)
+	if err != nil {
+		return b, baseUnread(s, list, "a package's pin", err), false
+	}
+	then := project.Loaded{Pin: pin}.WithPackages(packages).Pin
+	b.take = project.TakeOf(then, s.rules)
+	b.lifts = slices.DeleteFunc(then.Skips, func(k model.Skip) bool { return !k.Lift })
 	return b, "", true
 }
 
@@ -115,7 +160,7 @@ func baseUnread(s scopeNow, list NameList, file string, err error) string {
 }
 
 // packages are the folders whose scope is compared, in path order: each that
-// has a manifest now or had one at the merge base, and is in no nested project
+// has a manifest or a pin with tags now or had one at the merge base, and is in no nested project
 // on either side. A folder that is gone is none.
 func (s scopeNow) packages(b scopeBase) []string {
 	var out []string
@@ -124,20 +169,31 @@ func (s scopeNow) packages(b scopeBase) []string {
 			out = append(out, u.dir)
 		}
 	}
+	// found in the base's own files, since a pin that went is in none of today's
+	pinName := strings.TrimPrefix(s.l.PinPath, s.l.Folder+"/")
 	for _, file := range b.paths {
 		dir, ok := strings.CutSuffix("/"+file, "/"+b.manifest)
-		dir = strings.TrimPrefix(dir, "/")
-		if b.manifest == "" || !ok || !within(s.l.Folder, dir) || s.nested.Holds(dir) {
-			continue
+		ok = ok && b.manifest != ""
+		if !ok {
+			if dir, ok = strings.CutSuffix("/"+file, "/"+pinName); ok {
+				_, ok = b.pinned(s.l, strings.TrimPrefix(dir, "/"))
+			}
 		}
-		if slices.ContainsFunc(s.units, func(u unit) bool {
-			return slices.ContainsFunc(u.files, func(f string) bool { return within(dir, f) })
-		}) {
+		dir = strings.TrimPrefix(dir, "/")
+		if ok && within(s.l.Folder, dir) && s.isPlace(dir) {
 			out = append(out, dir)
 		}
 	}
 	slices.Sort(out)
 	return slices.DeleteFunc(slices.Compact(out), b.nested.Holds)
+}
+
+// isPlace says whether the folder dir holds a file of the project today and is
+// in no project of its own.
+func (s scopeNow) isPlace(dir string) bool {
+	return !s.nested.Holds(dir) && slices.ContainsFunc(s.units, func(u unit) bool {
+		return slices.ContainsFunc(u.files, func(f string) bool { return within(dir, f) })
+	})
 }
 
 // scopeBaseChecks adds a finding for the pin, and one for each package, whose
@@ -184,7 +240,7 @@ func scopeBaseChecks(ctx context.Context, p port.Ports, s scopeNow, ask ProjectA
 			continue
 		}
 		if !b.has(dir) {
-			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: name + ": a package whose folder is new since the merge base: its manifest leaves out " +
+			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: name + ": a package whose folder is new since the merge base: its " + narrows(now) + " leaves out " +
 				s.tags(lost.Tags) + ", so " + model.Plural(len(lost.Rules), "must rule") + " of the project's are not in play there"})
 			continue
 		}
@@ -198,19 +254,34 @@ func scopeBaseChecks(ctx context.Context, p port.Ports, s scopeNow, ask ProjectA
 	return takeDroppedChecks(s, b, pinPath, out)
 }
 
+// narrows is what a line calls the file that narrows the scope of a package.
+func narrows(s project.Scope) string {
+	if s.Pinned {
+		return "pin"
+	}
+	return "manifest"
+}
+
 // takeDroppedChecks adds a finding for each folder, or the whole project, in
 // which the pin's lines of take no longer take must rules that the merge
 // base's took there, with no line of skip that answers for them. A take with a
 // reason of its own would answer for every later change of the list, so it has
 // none.
 func takeDroppedChecks(s scopeNow, b scopeBase, pinPath string, out model.ProjectCheck) model.ProjectCheck {
-	were := project.ScopeFrom(nil).Under(s.l.Folder, b.take, s.l.Pin.Skips, s.day)
-	now := project.ScopeFrom(nil).Under(s.l.Folder, s.l.Pin.Take, s.l.Pin.Skips, s.day)
+	// a skip of today answers a take that went; a lift that went is one that was
+	skips := slices.DeleteFunc(slices.Clone(s.l.Pin.Skips), func(k model.Skip) bool { return k.Lift })
+	were := project.ScopeFrom(nil).Under(s.l.Folder, b.take, append(skips, b.lifts...), s.day)
+	now := project.ScopeFrom(nil).Under(s.l.Folder, project.TakeOf(s.l.Pin, s.rules), s.l.Pin.Skips, s.day)
 	fits := []project.Scope{s.declared}
 	for _, u := range s.units {
 		fits = append(fits, u.scope)
 	}
 	for _, d := range project.DroppedSince(were, now, fits, s.rules) {
+		// a folder that is gone, or is a project of its own now, has nothing a
+		// line of this project could hold
+		if d.In != "" && (!s.isPlace(d.In) || (project.Nested{Projects: s.nested.New}).Holds(d.In)) {
+			continue
+		}
 		where, in := "", ""
 		if d.In != "" {
 			where = " in " + s.show(d.In)
@@ -220,9 +291,21 @@ func takeDroppedChecks(s scopeNow, b scopeBase, pinPath string, out model.Projec
 		for i, id := range d.Rules {
 			ids[i] = string(id)
 		}
-		out.Findings = append(out.Findings, gateFinding(model.GateTierContract, pinPath, pinPath, 0,
-			pinPath+" no longer takes "+model.Plural(len(ids), "must rule")+where+" that it took at the merge base: "+strings.Join(ids, ", "),
-			`take them again, or write a line for each in the skip of `+pinPath+`: {"rule": "`+ids[0]+`"`+in+`, "reason": "why it is no longer taken"}; one line of subject answers for its rules`))
+		file, named := pinPath, strings.Join(ids, ", ")
+		if d.File != "" {
+			file = s.show(d.File)
+		}
+		msg := file + " no longer takes " + model.Plural(len(ids), "must rule") + where + " that it took at the merge base: " + named
+		fix := `take them again, or write a line for each in the skip of ` + pinPath + `: {"rule": "` + ids[0] + `"` + in + `, "reason": "why it is no longer taken"}; one line of subject answers for its rules`
+		if d.Lifted {
+			msg = file + " no longer lifts the skip of " + model.Plural(len(ids), "must rule") + where + " that it lifted at the merge base: " + named
+			given := ""
+			if rel, below := strings.CutPrefix(d.In, path.Dir(path.Dir(d.File))+"/"); below {
+				given = `, "in": ["` + s.show(rel) + `"]`
+			}
+			fix = `write the line in ` + file + ` again: {"rule": "` + ids[0] + `", "lift": true, "reason": "why the rule holds here"}; to give the lift up, write a skip there instead: {"rule": "` + ids[0] + `"` + given + `, "reason": "why it is left out here"}`
+		}
+		out.Findings = append(out.Findings, gateFinding(model.GateTierContract, file, file, 0, msg, fix))
 	}
 	return out
 }

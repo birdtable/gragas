@@ -1,12 +1,12 @@
 package root
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
@@ -16,16 +16,18 @@ import (
 // demoMap is the rule map of the rulebook example toward demo.
 const demoMap = "rulemap/demo.json"
 
-// archivable is the rulebook example over release 1.0.0 of demo, which the
-// releases cache holds, with a whole rule map toward it, asked to archive itself
-// in favour of demo.
+// archivable is the rulebook example with a whole rule map toward release 1.0.0
+// of demo, which the releases cache holds, asked to archive itself in favour of
+// demo.
 func archivable(t *testing.T, more ...string) *journalProcess {
 	t.Helper()
-	j := unfetched(t, more...)
-	rs := coreapi.Releases{Cache: config.ReleasesDir(j.p.Config.CacheDir), Contracts: j.p.Contract, Fetch: true}
-	if _, err := coreapi.FetchParent(t.Context(), j.p.World, j.root, rs, coreapi.FetchAsk{}); err != nil {
-		t.Fatal(err)
+	j := unfetched(t)
+	// an archive that is not confirmed fetches the successor and writes nothing
+	j.p.Args = []string{"archive", "demo", "--apply"}
+	if code := j.run(); code != exit.Declined {
+		t.Fatalf("the archive that fetches ends %d\n%s", code, j.told())
 	}
+	j.p.Args = append([]string{"archive", "demo"}, more...)
 	return j
 }
 
@@ -35,10 +37,9 @@ func unfetched(t *testing.T, more ...string) *journalProcess {
 	j, hash := releasedInit(t, nil)
 	book := statedBook()
 	book.Rules[0].Status = model.Active
-	book.Identity.Kind = model.KindOverlay
-	book.Identity.Extends = &model.Extends{Rulebook: "demo", Source: lineFrom, Version: "1.0.0", ContentHash: model.Digest(hash)}
 	files := bookTables("", book)
-	files[demoMap] = `{"format":3,"toward":"demo","rows":[{"left":"go.errors.1","mark":"none","reason":"demo has none"}]}` + "\n"
+	files[demoMap] = fmt.Sprintf(`{"format":3,"toward":"demo","version":"1.0.0","source":%q,"fingerprint":%q,`, lineFrom, hash) +
+		`"rows":[{"left":"go.errors.1","mark":"none","reason":"demo has none"}]}` + "\n"
 	w := j.sc.out
 	w.ReadTables(coreapi.LoadQueries())
 	w.SeedSchemas("v3/rulemap.schema.json", "v3/exclusions.schema.json")

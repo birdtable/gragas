@@ -23,7 +23,7 @@ import (
 // and the harness left out of the release.
 func TestAHarnessOfABuiltReleaseIsOffUntilTheProjectOptsIn(t *testing.T) {
 	t.Parallel()
-	author, _, first, dir := onBuiltRelease(t, takesFromNone, harnessAdded)
+	author, _, first, dir := onBuiltRelease(t, harnessAdded)
 	at := "plugins/" + moveHarness + "/" + moveHarnessVersion + "/"
 	var ships []string
 	for name := range first.files {
@@ -82,7 +82,7 @@ func TestAHarnessOfABuiltReleaseIsOffUntilTheProjectOptsIn(t *testing.T) {
 // Risk: an edited agent file goes unseen under a check that ends done.
 func TestCheckHoldsPlacedAgentFilesOnAMachineThatApprovedNoHarness(t *testing.T) {
 	t.Parallel()
-	author, _, _, dir := onBuiltRelease(t, takesFromNone, harnessAdded)
+	author, _, _, dir := onBuiltRelease(t, harnessAdded)
 	// a machine with the same project, the release fetched and nothing approved
 	unapproved := func() result {
 		t.Helper()

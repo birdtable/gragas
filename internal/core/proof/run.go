@@ -70,6 +70,16 @@ type Case struct {
 	// is of the job, so its place in the others' folders and keys stands
 	// (Narrow).
 	Left bool
+	// AtBase, for a case whose value a rulebook's line of change gave a rule of
+	// its base, is the case as it stands with the value the base has: where the
+	// examples do not hold at the changed value, they are run at that one.
+	AtBase *AtBase
+}
+
+// AtBase is a case and the job that runs it, with the values of a base.
+type AtBase struct {
+	Job  Job
+	Case Case
 }
 
 // Job is every case of one tool at one version, read by one plugin.

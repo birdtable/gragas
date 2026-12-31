@@ -67,7 +67,7 @@ func PlanCheckerReview(ctx context.Context, p port.Ports, ask model.ChangeAsk, g
 		first := textSaid(b.names, rep.Findings[0].Entity+": "+rep.Findings[0].Msg)
 		return nil, fmt.Errorf("%w: the rulebook has %d finding(s), the first: %s; run gragas check", ErrNotReady, len(rep.Findings), first)
 	}
-	_, rows, err := compiledCheckers(ctx, p, ask.Root, b.dir, req.CheckersDir, req.GoAnalyzers)
+	_, rows, err := compiledCheckers(ctx, p, ask.Root, b.dir, checkerDirs{built: req.CheckersDir, analyzers: req.GoAnalyzers})
 	if err != nil {
 		return nil, err
 	}

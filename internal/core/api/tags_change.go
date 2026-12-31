@@ -34,6 +34,9 @@ type tagChange struct {
 	data          []byte
 	begin, cease  []string
 	partsAreOther bool
+	// keeps is the manifest or package's pin that narrows the folder the
+	// command was typed in, "" where none does: it is not changed.
+	keeps string
 }
 
 // TagsProject is the change at asks. A tag the rulebook does not declare is
@@ -128,6 +131,26 @@ func (t *tagRun) plan(ctx context.Context) (model.Plan, error) {
 	return plan, nil
 }
 
+// narrowedBy is the manifest or package's pin that narrows the folder at was
+// typed in, "" where none does.
+func narrowedBy(p port.Ports, l project.Loaded, at PlacesAsk) (string, error) {
+	if at.Project.Files.Manifest == "" {
+		return "", nil
+	}
+	here, err := hereOf(p.Tree, l.Root, at.Start)
+	if err != nil {
+		return "", err
+	}
+	if l, err = project.WithPackagesAbove(p.Tree, p.FileNames, l, here); err != nil {
+		return "", projectNotReady(maskedRefusal(p.Owned, at.Project.NamesFile, err))
+	}
+	s, err := scopeOf(p, at.Project.NamesFile, l, project.Names(at.Project.Files), here)
+	if errors.Is(err, port.ErrOutside) {
+		return "", nil
+	}
+	return s.Manifest, err
+}
+
 // readTagChange reads the project and what asking for at would do to it.
 func readTagChange(ctx context.Context, p port.Ports, at PlacesAsk, mask func(string) string) (tagChange, *model.Refusal, error) {
 	var out tagChange
@@ -189,6 +212,9 @@ func readTagChange(ctx context.Context, p port.Ports, at PlacesAsk, mask func(st
 		return out, nil, projectNotReady(err)
 	}
 	out.partsAreOther = !slices.Equal(was.Parts(), out.after.Parts())
+	if out.keeps, err = narrowedBy(p, l, at); err != nil {
+		return out, nil, err
+	}
 	before, err := rulesInForce(ctx, p, l, at.Project, rep.Book)
 	if err != nil {
 		return out, nil, err

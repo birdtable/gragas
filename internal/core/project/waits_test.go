@@ -80,7 +80,8 @@ func TestWhatASecondFileCanCarry(t *testing.T) {
 }
 
 // TestAMoveWritesWhatWaits: a new rule, a changed entry and a key a rule did
-// not bind wait; an entry as it was does not; a row that stands keeps what is
+// not bind wait, and a key a rule that waits as new gains waits as new too; an
+// entry as it was does not; a row that stands keeps what is
 // in force and its day; and it ends where the release is back at that, or
 // holds the entry no more.
 func TestAMoveWritesWhatWaits(t *testing.T) {
@@ -107,7 +108,7 @@ func TestAMoveWritesWhatWaits(t *testing.T) {
 		at("go/same", "a"): set(1), at("go/stricter", "a"): set(9), at("go/looser", "a"): set(9), at("go/keyed", "a"): set(1),
 	}
 	now := map[project.WaitEntry]model.LockSetting{
-		at("go/back", "a"): set(5), at("go/stands", "a"): set(3), at("go/stillnew", "a"): set(3),
+		at("go/back", "a"): set(5), at("go/stands", "a"): set(3), at("go/stillnew", "a"): set(3), at("go/stillnew", "b"): set(6),
 		at("go/same", "a"): set(1), at("go/stricter", "a"): set(8), at("go/looser", "a"): set(10),
 		at("go/keyed", "a"): set(1), at("go/keyed", "b"): set(2), at("go/new", "a"): set(7), at("go/unranked", "a"): set(2),
 	}
@@ -128,6 +129,7 @@ func TestAMoveWritesWhatWaits(t *testing.T) {
 		row("go/new", "a", "2026-12-30", nil, 7),
 		row("go/stands", "a", "2026-01-01", held(5), 3),
 		row("go/stillnew", "a", "2026-01-01", nil, 3),
+		row("go/stillnew", "b", "2026-12-30", nil, 6),
 		row("go/stricter", "a", "2026-12-30", held(9), 8),
 		unranked,
 	}

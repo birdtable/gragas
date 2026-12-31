@@ -20,9 +20,9 @@ func withWritten(t *testing.T, data string) string {
 	t.Helper()
 	l := lockOf(t, data)
 	sum := digest.Prefixed([]byte("x"))
-	l.Plugins = append(l.Plugins, model.LockPlugin{Name: "zz-helper", Version: "1.0.0", Digest: sum})
+	l.Head().Plugins = append(l.First().Plugins, model.LockPlugin{Name: "zz-helper", Version: "1.0.0", Digest: sum})
 	l.Written = []model.WrittenFile{{Path: "AGENTS.md", Digest: model.Digest(sum), Plugin: "zz-helper"}}
-	l.Package = "node_modules/house-rules"
+	l.Head().Package = "node_modules/house-rules"
 	out, err := project.WriteLockRecord(l)
 	if err != nil {
 		t.Fatal(err)
@@ -50,8 +50,8 @@ func carried(t *testing.T, before, after string) {
 	if !slices.Equal(is.Written, was.Written) {
 		t.Errorf("the lock lists %v, want %v", is.Written, was.Written)
 	}
-	if was.Package == "" || is.Package != was.Package {
-		t.Errorf("the lock names the package's place %q, want %q", is.Package, was.Package)
+	if was.First().Package == "" || is.First().Package != was.First().Package {
+		t.Errorf("the lock names the package's place %q, want %q", is.First().Package, was.First().Package)
 	}
 }
 
@@ -125,12 +125,12 @@ func TestOnlyTheAgentFilesCodeMakesAWrittenFile(t *testing.T) {
 func TestUpgradeKeepsTheFilesWrittenInTheLockItMoves(t *testing.T) {
 	t.Parallel()
 	sum := model.Digest(digest.Prefixed([]byte("x")))
-	lock := model.LockRecord{Package: "node_modules/house-rules", Written: []model.WrittenFile{{Path: "AGENTS.md", Digest: sum, Plugin: "zz-helper"}}}
+	lock := model.LockRecord{Rulebooks: []model.LockRulebook{{Package: "node_modules/house-rules"}}, Written: []model.WrittenFile{{Path: "AGENTS.md", Digest: sum, Plugin: "zz-helper"}}}
 	got := coreapi.NextLock(lock)
 	if !slices.Equal(got.Written, lock.Written) {
 		t.Errorf("the moved lock lists %v, want %v", got.Written, lock.Written)
 	}
-	if got.Package != lock.Package {
-		t.Errorf("the moved lock names the package's place %q, want %q", got.Package, lock.Package)
+	if got.First().Package != lock.First().Package {
+		t.Errorf("the moved lock names the package's place %q, want %q", got.First().Package, lock.First().Package)
 	}
 }

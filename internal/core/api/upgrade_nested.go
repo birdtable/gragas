@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
@@ -76,7 +77,12 @@ func (r upgradeRun) read(ctx context.Context) (upgradingAll, error) {
 		return upgradingAll{}, projectNotReady(err)
 	}
 	all := upgradingAll{root: l.Root, folder: l.Folder}
-	to := upgradeTo{rulebook: l.Pin.Rulebook, source: l.Pin.Source, version: outer.in.To, hash: outer.in.Fingerprint}
+	at, err := movingEntry(l, r.ua.Rulebook, r.names.Mask)
+	if err != nil {
+		return upgradingAll{}, err
+	}
+	moved := l.Pin.Entries()[at]
+	to := upgradeTo{rulebook: moved.Rulebook, source: moved.Source, version: outer.in.To, hash: outer.in.Fingerprint}
 	if idle == nil {
 		all.each = []upgrading{outer}
 	} else {
@@ -84,12 +90,13 @@ func (r upgradeRun) read(ctx context.Context) (upgradingAll, error) {
 		if err != nil {
 			return upgradingAll{}, projectNotReady(err)
 		}
-		at, hash, locked := lockedAt(rec.Lock)
-		if l.Pin.Version == "" || !locked {
+		l.Records = rec
+		version, hash, locked := lockedAt(l.Of(at).Records.Lock)
+		if moved.Version == "" || !locked {
 			// a folder read as it stands: there is no release to move anyone to
 			return upgradingAll{root: l.Root}, idle
 		}
-		to.version, to.hash = at, hash
+		to.version, to.hash = version, hash
 	}
 	if err := r.nested(ctx, l, to, &all); err != nil {
 		return upgradingAll{}, err
@@ -169,9 +176,11 @@ func (r upgradeRun) nested(ctx context.Context, l project.Loaded, to upgradeTo, 
 func (r upgradeRun) below(l project.Loaded, dir string, to upgradeTo) (UpgradeAsk, error) {
 	ua := r.ua
 	ua.Start, ua.InRulebook = path.Join(string(l.Root), dir), false
-	ua.Version, ua.ContentHash = to.version, to.hash
+	ua.Version, ua.ContentHash, ua.Rulebook = to.version, to.hash, to.rulebook
 	ua.keep = newKeeping(r.p, "", r.names.Mask)
 	ua.values = nil
+	// an answer of the command is given for the project it is run in
+	ua.Project.Books = nil
 	if ua.Project.Plugins.Root == "" {
 		return ua, nil
 	}
@@ -194,11 +203,15 @@ func (r upgradeRun) stays(outer project.Loaded, dir string, to upgradeTo) projec
 		return byWords([]string{err.Error()})[0]
 	case l.Root != outer.Root || l.Folder != dir:
 		return plainly("it is in a repository of its own")
-	case l.Pin.Rulebook != to.rulebook:
+	}
+	i := slices.IndexFunc(l.Pin.Entries(), func(e model.PinEntry) bool { return e.Rulebook == to.rulebook })
+	if i < 0 {
 		return func(say func(string) string) string { return "its pin names another rulebook, " + say(l.Pin.Rulebook) }
-	case l.Pin.Version == "":
+	}
+	switch e := l.Pin.Entries()[i]; {
+	case e.Version == "":
 		return plainly("its pin names a folder, read as it stands")
-	case l.Pin.Source != to.source:
+	case e.Source != to.source:
 		// the source is not said: an address can hold a login
 		return plainly("its pin names another source")
 	}
@@ -206,7 +219,8 @@ func (r upgradeRun) stays(outer project.Loaded, dir string, to upgradeTo) projec
 	if err != nil {
 		return byWords([]string{err.Error()})[0]
 	}
-	at, hash, locked := lockedAt(rec.Lock)
+	l.Records = rec
+	at, hash, locked := lockedAt(l.Of(i).Records.Lock)
 	if !locked {
 		return plainly("it has no lock")
 	}
@@ -277,8 +291,8 @@ func stoppedIn(err error, said string) error {
 // lockedAt is the release a project's lock names and its fingerprint, and
 // whether there is a lock.
 func lockedAt(held *model.LockRecord) (version, hash string, locked bool) {
-	if held == nil {
+	if held == nil || len(held.Rulebooks) == 0 {
 		return "", "", false
 	}
-	return held.ReleaseVersion(), held.Fingerprint, true
+	return held.ReleaseVersion(), held.First().Fingerprint, true
 }

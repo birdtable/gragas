@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -20,15 +21,32 @@ import (
 
 // changesOf are the lines of change of pin, the file at pinPath, under rules,
 // judged on day.
-func changesOf(pinPath string, pin model.Pin, rules []model.Rule, day string) ([]project.Changed, error) {
+func changesOf(pinPath string, pin model.Pin, book model.Book, day string) ([]project.Changed, error) {
 	if len(pin.Changes) == 0 {
 		return nil, nil
 	}
-	changes, err := project.Changes(pinPath, pin.Changes, rules, pin.Take, pin.Skips, day)
+	changed, err := project.Changes(pinPath, pin.Changes, book.Rules, project.TakeOf(pin, book.Rules), pin.Skips, day)
 	if err != nil {
 		return nil, fmt.Errorf("%w", err)
 	}
-	return changes, nil
+	if _, err := wordedBy(pinPath, pin, book, day); err != nil {
+		return nil, err
+	}
+	if _, err := project.Claims(pinPath, pin.Changes, book.Rules, project.TakeOf(pin, book.Rules), pin.Skips, day); err != nil {
+		return nil, fmt.Errorf("%w", err)
+	}
+	return changed, nil
+}
+
+// wordedBy is the line of change that words each rule of book, by rule, of pin,
+// the file at pinPath, judged on day.
+func wordedBy(pinPath string, pin model.Pin, book model.Book, day string) (map[model.RuleID]model.PinChange, error) {
+	fault := func(sentence string) string { return format.Sentence(sentence, book.Terms) }
+	worded, err := project.Worded(pinPath, pin, book.Rules, day, fault)
+	if err != nil {
+		return nil, fmt.Errorf("%w", err)
+	}
+	return worded, nil
 }
 
 // changedRows is a row for each line of changes that names a setting of an
@@ -37,7 +55,8 @@ func changesOf(pinPath string, pin model.Pin, rules []model.Rule, day string) ([
 func changedRows(changes []project.Changed, folder, tool string, packages []plugin.BuildPackage) ([]plugin.RuleChange, error) {
 	rows := []plugin.RuleChange{}
 	for _, c := range changes {
-		if c.Tool != tool {
+		// a line with over is in the book already, or no longer answers (booksAgree)
+		if c.Tool != tool || len(c.Line.Over) > 0 {
 			continue
 		}
 		at := settingAt(c, packages)
@@ -198,7 +217,7 @@ func (c *placedCheck) comparedChanged(tool string, packages []plugin.BuildPackag
 	// a run resolves the lines once: check did as it placed, and a plan's
 	// comparison of the project's own lines does it here, for every tool
 	if c.in.changes == nil && len(c.l.Pin.Changes) > 0 {
-		if c.in.changes, err = changesOf(c.l.PinPath, c.l.Pin, c.read.book.Rules, dateOf(c.ask.Today)); err != nil {
+		if c.in.changes, err = changesOf(c.l.PinPath, c.l.Pin, c.read.book, dateOf(c.ask.Today)); err != nil {
 			return packages, err
 		}
 	}

@@ -54,7 +54,7 @@ func TestInitKeepsTheCommitItsLockHolds(t *testing.T) {
 			}
 			if c.held == "" {
 				data, _ := w.File(root, ".gragas/lock.json")
-				if err := w.Ports().Writer.Replace(root, ".gragas/lock.json", []byte(lockWith(t, data, func(l *model.LockRecord) { l.Commit = "" }))); err != nil {
+				if err := w.Ports().Writer.Replace(root, ".gragas/lock.json", []byte(lockWith(t, data, func(l *model.LockRecord) { l.Head().Commit = "" }))); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -77,7 +77,7 @@ func TestInitKeepsTheCommitItsLockHolds(t *testing.T) {
 				if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
 					t.Fatalf("the %s run ends %s: %+v, %v", run, done.Word, done.Refusal, done.Cause)
 				}
-				if got := lockNow().Commit; got != c.want {
+				if got := lockNow().First().Commit; got != c.want {
 					t.Errorf("after the %s run the lock names %q, want %q", run, got, c.want)
 				}
 			}

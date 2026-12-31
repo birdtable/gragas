@@ -14,8 +14,8 @@ import (
 // map acme publishes.
 func switchedLock() model.LockRecord {
 	l := aLock()
-	l.Provenance = &model.LockProvenance{
-		From: model.LockRelease{Release: "acme", Version: "1.2.0"}, To: model.LockRelease{Release: l.Release, Version: l.Version},
+	l.Head().Provenance = &model.LockProvenance{
+		From: model.LockRelease{Release: "acme", Version: "1.2.0"}, To: model.LockRelease{Release: l.First().Release, Version: l.First().Version},
 		On: "2026-12-30", Map: "acme",
 	}
 	return l
@@ -36,7 +36,7 @@ func TestALockKeepsItsProvenance(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			l := switchedLock()
-			change(l.Provenance)
+			change(l.First().Provenance)
 			data, err := project.WriteLockRecord(l)
 			if err != nil {
 				t.Fatal(err)
@@ -94,7 +94,7 @@ func TestALockWithAWrongProvenanceIsRefused(t *testing.T) {
 		})
 	}
 	l := switchedLock()
-	l.Provenance.To.Version = "1.5.0"
+	l.First().Provenance.To.Version = "1.5.0"
 	if data, err := project.WriteLockRecord(l); err == nil {
 		t.Errorf("a provenance of another release is written: %s", data)
 	}

@@ -74,9 +74,9 @@ type Fetch struct {
 	// when no tree was summed: a dry run in a rulebook would remove the copy
 	// and fetch the release again.
 	Why string `json:"why,omitempty"`
-	// Parent says the release is the parent a rulebook pins, and Pin its
-	// rulebook.json: no withdrawn list is read for it.
-	Parent bool `json:"parent,omitempty"`
+	// Base says the release is the base a rulebook names, and Pin its
+	// rulebook.json.
+	Base bool `json:"base,omitempty"`
 	// Again is whether a cached copy that had changed was removed before the
 	// release was fetched afresh.
 	Again bool `json:"again,omitempty"`
@@ -87,6 +87,9 @@ type Fetch struct {
 	// Withdrawn is the rulebook's withdrawn list as a run with --apply read
 	// it; nil for a dry run, which reaches no network, and for a folder's pin.
 	Withdrawn *FetchWithdrawn `json:"withdrawn,omitempty"`
+	// Further are the releases of a pin's later rulebooks, in the pin's
+	// order, each as this one is; none for a pin of one.
+	Further []Fetch `json:"further,omitempty"`
 }
 
 // FetchPinned is where the release a bumped pin names stands.

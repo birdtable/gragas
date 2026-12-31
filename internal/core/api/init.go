@@ -22,19 +22,12 @@ const InitSchema = 1
 type Init struct {
 	Schema int    `json:"schema"`
 	Ignore string `json:"ignore"`
-	// HashNote says the content hashes were recorded as given and not
-	// verified.
-	HashNote string `json:"hash_note,omitempty"`
 }
 
 // InitDoc is the Init of a form: ignore is the line for the state file, which
 // the config's one path function names.
 func InitDoc(f model.InitForm, ignore string) Init {
-	d := Init{Schema: InitSchema, Ignore: ignore}
-	if f.Extends != nil || len(f.Imports) > 0 {
-		d.HashNote = "the content hashes were recorded as given and not verified: a command that reads the parent or an import holds it to its hash"
-	}
-	return d
+	return Init{Schema: InitSchema, Ignore: ignore}
 }
 
 // Lines are the two lines a plan command is made with.

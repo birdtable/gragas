@@ -101,7 +101,7 @@ func TestTheAgentIndexListsEverySubjectWithWhatNoToolChecks(t *testing.T) {
 				}
 			})
 
-			got, err := coreapi.AgentIndex(t.Context(), p.Assets, rb, plugin.HarnessSpec{Folder: ".harness", Index: "rules.md"}, nil)
+			got, err := coreapi.AgentIndex(t.Context(), p.Assets, rb, plugin.HarnessSpec{Folder: ".harness", Index: "rules.md"}, coreapi.AgentSaid{})
 			if err != nil {
 				t.Fatalf("AgentIndex: %v", err)
 			}
@@ -136,7 +136,7 @@ func TestTheAgentIndexListsEverySubjectWithWhatNoToolChecks(t *testing.T) {
 // part's file, attached to the folders of its packages.
 func wantRuleFiles(t *testing.T, assets port.Assets, rb port.Rulebook) {
 	t.Helper()
-	got, err := coreapi.AgentRules(t.Context(), assets, rb, listHarness(), nil)
+	got, err := coreapi.AgentRules(t.Context(), assets, rb, listHarness(), coreapi.AgentSaid{})
 	if err != nil || len(got) != 2 {
 		t.Fatalf("AgentRules = %q, %v; want two files", got, err)
 	}

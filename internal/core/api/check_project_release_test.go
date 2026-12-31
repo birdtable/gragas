@@ -195,7 +195,7 @@ func TestCheckFindsALockBehindThePin(t *testing.T) {
 			l.Pin.Version = c.pin
 			l.Bumped = c.bumped
 			if c.lock != "" {
-				l.Records.Lock = &model.LockRecord{Release: "example", Version: c.lock}
+				l.Records.Lock = &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: "example", Version: c.lock}}}
 			}
 			if c.pin != "" {
 				heldAs(t, w, &l, &a, c.pin, releaseStated(testedIdentity("0.1.0"), "k"))

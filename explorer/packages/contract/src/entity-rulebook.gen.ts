@@ -1,9 +1,9 @@
 // Written by gragas-generate from internal/host/assets/contract/schema/v3/entity-rulebook.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
-import { ContentHashOrEmpty, Language, Semver, Slug, Text, TextOrEmpty, Url } from "./common.gen.js";
+import { Language, Semver, Slug, Text, TextOrEmpty, Url } from "./common.gen.js";
 
-export const RulebookKind = z.enum(["base", "overlay", "companion", "fork", "archived"]);
+export const RulebookKind = z.enum(["base", "companion", "fork", "archived"]);
 export type RulebookKind = z.infer<typeof RulebookKind>;
 
 export const RulebookLicences = z.strictObject({
@@ -12,22 +12,6 @@ export const RulebookLicences = z.strictObject({
   presets: TextOrEmpty.default(""),
 });
 export type RulebookLicences = z.infer<typeof RulebookLicences>;
-
-export const RulebookExtends = z.strictObject({
-  rulebook: Text,
-  version: Semver,
-  content_hash: ContentHashOrEmpty.default(""),
-  source: TextOrEmpty.default(""),
-});
-export type RulebookExtends = z.infer<typeof RulebookExtends>;
-
-export const RulebookImports = z.strictObject({
-  rulebook: Text,
-  version: Semver,
-  parts: z.array(Slug),
-  content_hash: ContentHashOrEmpty.default(""),
-});
-export type RulebookImports = z.infer<typeof RulebookImports>;
 
 export const RulebookGovernanceContribution = z.enum(["open", "proposals", "closed"]);
 export type RulebookGovernanceContribution = z.infer<typeof RulebookGovernanceContribution>;
@@ -58,8 +42,6 @@ export const Rulebook = z.strictObject({
   language: Language,
   docs_url: Url.nullable().default(null),
   explorer_url: Url.nullable().default(null),
-  extends: RulebookExtends.nullable().default(null),
-  imports: z.array(RulebookImports).default([]),
   owners: z.array(Text),
   governance: RulebookGovernance,
   format: z.number().int().min(1),

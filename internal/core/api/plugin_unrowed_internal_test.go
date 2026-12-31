@@ -17,8 +17,8 @@ import (
 func TestEachLockIsHeldToTheListOfItsOwnRelease(t *testing.T) {
 	t.Parallel()
 	const plugin = "plugins/zed/1.0.0/plugin.json"
-	first := &model.LockRecord{Version: "1.0.0", Fingerprint: "sha256:a"}
-	second := &model.LockRecord{Version: "1.0.0", Fingerprint: "sha256:b"}
+	first := &model.LockRecord{Rulebooks: []model.LockRulebook{{Version: "1.0.0", Fingerprint: "sha256:a"}}}
+	second := &model.LockRecord{Rulebooks: []model.LockRulebook{{Version: "1.0.0", Fingerprint: "sha256:b"}}}
 	own := heldList{hash: "sha256:a", state: listHad}
 	reader := func(books ...heldBook) bundlesAt {
 		return bundlesAt{is: pluginsAt{pinned: true, books: books}, lists: []string{plugin}}
@@ -41,7 +41,7 @@ func TestEachLockIsHeldToTheListOfItsOwnRelease(t *testing.T) {
 func TestAnOpeningOverAnUnreadListIsStillNotApproved(t *testing.T) {
 	t.Parallel()
 	why := errors.New("the copy can't be read")
-	b := bundlesAt{is: pluginsAt{pinned: true, books: []heldBook{{lock: &model.LockRecord{Fingerprint: "sha256:a"}}}}, unread: why}
+	b := bundlesAt{is: pluginsAt{pinned: true, books: []heldBook{{lock: &model.LockRecord{Rulebooks: []model.LockRulebook{{Fingerprint: "sha256:a"}}}}}}, unread: why}
 	_, err := LockedPlugins{Plugins: opensNone{why: port.ErrNotApproved}, Bundles: b, Trust: approvals{}}.Open(t.Context(), "/proj", model.PluginRef{Name: "zed", Version: "1.0.0"})
 	if !errors.Is(err, port.ErrNotApproved) || !errors.Is(err, why) {
 		t.Errorf("the opening ends on %v, want it not approved, with why", err)

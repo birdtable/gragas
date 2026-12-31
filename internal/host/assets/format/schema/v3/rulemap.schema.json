@@ -4,10 +4,13 @@
   "title": "rulemap/<name>.json: the rules of this rulebook and the rules of another that replace them (format v3)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "toward", "rows"],
+  "required": ["format", "toward", "version", "source", "fingerprint", "rows"],
   "properties": {
     "format": {"$ref": "defs.schema.json#/$defs/format"},
     "toward": {"$ref": "defs.schema.json#/$defs/slug", "description": "the name of the mapped rulebook; the file is named for it"},
+    "version": {"$ref": "defs.schema.json#/$defs/semver", "description": "the release of the mapped rulebook the map was made against"},
+    "source": {"type": "string", "description": "where its releases come from, empty for its name"},
+    "fingerprint": {"type": "string", "pattern": "^(t2:[0-9a-f]{64})?$", "description": "the content hash of that release, empty until a person writes it"},
     "rows": {
       "type": "array",
       "items": {

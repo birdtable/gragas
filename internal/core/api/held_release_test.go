@@ -27,10 +27,10 @@ func heldAs(t *testing.T, w projWorld, l *project.Loaded, a *coreapi.ProjectAsk,
 	l.Rulebook = got.Root
 	l.Pin.Source, l.Pin.Version = bookFrom, version
 	if l.Records.Lock == nil {
-		l.Records.Lock = &model.LockRecord{Version: version}
+		l.Records.Lock = &model.LockRecord{Rulebooks: []model.LockRulebook{{Version: version}}}
 	}
 	// the version of a lock the test wrote is the one it is about
-	l.Records.Lock.Release, l.Records.Lock.Fingerprint = "example", hash
+	l.Records.Lock.Head().Release, l.Records.Lock.Head().Fingerprint = "example", hash
 	a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
 }
 

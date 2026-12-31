@@ -108,6 +108,11 @@ func (h NoHistory) ExcludedEach(context.Context, model.Root, string, [][]byte, b
 	return nil, h.fail()
 }
 
+// HooksHere answers the error of the history.
+func (h NoHistory) HooksHere(context.Context, model.Root, []string) (model.HooksHere, error) {
+	return model.HooksHere{}, h.fail()
+}
+
 // HeadTree answers the error of the history.
 func (h NoHistory) HeadTree(context.Context, model.Root) (model.HeadTree, error) {
 	return model.HeadTree{}, h.fail()

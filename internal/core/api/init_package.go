@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/birdtable/gragas/internal/core/plugins"
@@ -43,18 +44,38 @@ type tagVouch struct {
 	err   error
 }
 
+// split is the flag's two parts: the rulebook it names the package for, "" where
+// it names none, and the package's name. NAME=PACKAGE names both, as a project
+// of several rulebooks must.
+func (i *InitPackage) split() (rulebook, name string, parted bool) {
+	if i == nil {
+		return "", "", false
+	}
+	if before, after, ok := strings.Cut(i.Name, "="); ok {
+		return before, after, true
+	}
+	return "", i.Name, false
+}
+
 // named is the package's name, "" for no package.
 func (i *InitPackage) named() string {
-	if i == nil {
-		return ""
-	}
-	return i.Name
+	_, name, _ := i.split()
+	return name
+}
+
+// given says whether the command names a package, in a form that reads or not.
+func (i *InitPackage) given() bool { return i != nil && i.Name != "" }
+
+// takes says whether the release of rulebook may be taken from the package.
+func (i *InitPackage) takes(rulebook string) bool {
+	book, name, _ := i.split()
+	return name != "" && (book == "" || book == rulebook)
 }
 
 // Check judges the name a command gave, and reads nothing: a path or an address
 // is no package's name. A command calls it before it reads the project.
 func (i *InitPackage) Check() error {
-	if !plugins.IsPackageName(i.named()) {
+	if book, name, parted := i.split(); parted && book == "" || !plugins.IsPackageName(name) {
 		return errors.New(installedFlag + " is the name of an installed package, as its package.json says it")
 	}
 	return nil
@@ -89,7 +110,7 @@ func (i *InitPackage) vouched(ctx context.Context, medium port.Medium, want rele
 // find is the place of the named package: the root's, else that of the first
 // unit in path order that has one.
 func (i *InitPackage) find(ctx context.Context, p port.Ports) (string, error) {
-	at, err := findPackage(p.Tree, i.Root, "", i.Name)
+	at, err := findPackage(p.Tree, i.Root, "", i.named())
 	if at != "" || err != nil {
 		return at, err
 	}
@@ -97,12 +118,12 @@ func (i *InitPackage) find(ctx context.Context, p port.Ports) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dirs, _, _, _, err := manifestDirs(ctx, p, repo, project.Loaded{Root: i.Root, PinPath: projectPinPath}, i.Files.Manifest, ProjectAsk{OpenHistory: i.OpenHistory})
+	dirs, _, _, _, err := manifestDirs(ctx, p, repo, project.Loaded{Root: i.Root, PinPath: projectPinPath, Untagged: true}, i.Files.Manifest, ProjectAsk{OpenHistory: i.OpenHistory})
 	if err != nil {
 		return "", err
 	}
 	for _, dir := range dirs {
-		if at, err = findPackage(p.Tree, i.Root, dir, i.Name); at != "" || err != nil {
+		if at, err = findPackage(p.Tree, i.Root, dir, i.named()); at != "" || err != nil {
 			return at, err
 		}
 	}
@@ -119,7 +140,7 @@ func (i *InitPackage) place(ctx context.Context, p port.Ports) (string, error) {
 		return "", &release.Refusal{Msg: err.Error(), Hint: packageOut, Advice: true}
 	case at == "":
 		return "", &release.Refusal{
-			Msg:  installedFlag + " names " + i.Name + ", and no such package is installed in the project",
+			Msg:  installedFlag + " names " + i.named() + ", and no such package is installed in the project",
 			Hint: "install the project's packages, or " + packageOut, Advice: true, Word: model.NotReady,
 		}
 	}
@@ -140,6 +161,9 @@ const packageOut = "leave " + installedFlag + " out, and init fetches the releas
 // is not the release is a refusal, and never passed over in silence.
 func (i *InitPackage) read(ctx context.Context, p port.Ports, rs Releases, pin pinned, locked bool) (pinnedRelease, error) {
 	name := i.named()
+	if !i.takes(pin.rulebook) {
+		name = ""
+	}
 	if name == "" && !locked || rs.Cache == "" || !rs.Fetch {
 		return readPinned(ctx, p, rs, pin)
 	}
@@ -185,13 +209,19 @@ func (i *InitPackage) read(ctx context.Context, p port.Ports, rs Releases, pin p
 	rs.Fetch = false
 	got, err := readPinned(ctx, p, rs, pin)
 	if ref, ok := errors.AsType[*release.Refused](err); ok && (ref.Cause == release.HashMismatch || ref.Cause == release.FileChanged) {
-		hint := packageOut
-		if at == "" {
-			hint = "run gragas fetch --apply, which reads the release from its source"
-		}
-		return pinnedRelease{}, &release.Refusal{Msg: err.Error(), Hint: hint, Advice: true}
+		return pinnedRelease{}, copyRefused(err, at)
 	}
 	return got, err
+}
+
+// copyRefused is err of a release read from a package's copy, with the way
+// on: at is where the package was, "" for a copy already there.
+func copyRefused(err error, at string) *release.Refusal {
+	hint := packageOut
+	if at == "" {
+		hint = "run gragas fetch --apply, which reads the release from its source"
+	}
+	return &release.Refusal{Msg: err.Error(), Hint: hint, Advice: true}
 }
 
 // copied is the copy in the releases cache of the release want names, as

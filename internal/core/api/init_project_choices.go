@@ -78,8 +78,18 @@ func summarySection(f ProjectInit, book model.Book, tools map[string]plugin.Tool
 		sayCount(c.Review, "is held only by review text", "are held only by review text"),
 		"the release is placed in the releases cache, outside this folder, then verified before any use; a mismatch is discarded",
 	}
+	if len(f.More) > 0 {
+		// after the count, each rulebook's share: a rule two hold is in both
+		var shares []string
+		for _, v := range f.each() {
+			name, own := v.Rulebook, book
+			own.Rules = slices.DeleteFunc(slices.Clone(book.Rules), func(r model.Rule) bool { return !slices.Contains(r.Books, name) })
+			shares = append(shares, sayCount(project.Count(own, scopes...).Apply, "of them is of the rulebook "+name, "of them are of the rulebook "+name))
+		}
+		lines = slices.Insert(lines, 1, shares...)
+	}
 	if unserved > 0 {
-		lines = slices.Insert(lines, 2, sayCount(unserved, "is bound to a tool at a target its plugin doesn't serve, so no tool enforces it", "are bound to a tool at a target its plugin doesn't serve, so no tool enforces them"))
+		lines = slices.Insert(lines, slices.IndexFunc(lines, func(l string) bool { return strings.HasSuffix(l, "held only by review text") }), sayCount(unserved, "is bound to a tool at a target its plugin doesn't serve, so no tool enforces it", "are bound to a tool at a target its plugin doesn't serve, so no tool enforces them"))
 	}
 	if n := project.UndecidedRules(book, scopes...); n > 0 {
 		where := "with --tags, as kind:<name>"

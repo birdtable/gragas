@@ -29,6 +29,8 @@ type projectBooked struct {
 	held    []model.LockFile
 	// leftOut is what the pin's lines of skip leave out of the build.
 	leftOut []plugin.RuleLeftOut
+	// parted is what the packages' lines part between the folders.
+	parted parts
 	// levels are the pin's lines of level, judged on day.
 	levels []model.PinLevel
 	day    string
@@ -61,12 +63,17 @@ func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAs
 	if err != nil {
 		return projectBooked{}, err
 	}
-	of.release, of.book, of.units = got.held, book, units
-	l.Packages, of.packages = nested.Pins, nested.Pins
+	settledBook, _, _, err := booksAgree(ctx, p, l, dateOf(ask.Today), book)
+	if err != nil {
+		return projectBooked{}, projectNotReady(err)
+	}
+	of.release, of.book, of.units = got.held, settledBook, units
+	l, of.packages = l.WithPackages(nested.Pins), nested.Pins
 	of.checkers = checkerSiteOf(l, got, nil)
-	of.leftOut = pinLeftOut(book, l.Folder, l.Pin.Take, l.Pin.Skips, dateOf(ask.Today))
+	of.leftOut = pinLeftOut(book, l.Folder, project.TakeOf(l.Pin, book.Rules), l.Pin.Skips, dateOf(ask.Today))
+	of.parted = partedBy(book, l.Folder, project.TakeOf(l.Pin, book.Rules), l.Pin.Skips, dateOf(ask.Today))
 	of.levels, of.day = l.Levels(), dateOf(ask.Today)
-	if of.changes, err = changesOf(l.PinPath, l.Pin, book.Rules, of.day); err != nil {
+	if of.changes, err = changesOf(l.PinPath, l.Pin, book, of.day); err != nil {
 		return projectBooked{}, projectNotReady(err)
 	}
 	if of.waits == nil {
@@ -94,6 +101,9 @@ func (o ownSettings) built(ctx context.Context, from toPlace, in projectBooked) 
 		return from, o.noteNoRuleUnbuilt(tools, in, &from)
 	}
 	in.leftOut, in.modules = o.withKept(in.book, in.leftOut), o.modules
+	if o.keep != nil {
+		in.changes = slices.Concat(in.changes, o.keep.settled)
+	}
 	chosen, err := chosenPlugins(ctx, o.plugins, o.at, from.tested)
 	if err != nil {
 		return toPlace{}, o.unopened(err)
@@ -190,6 +200,7 @@ func (o ownSettings) underPin(tool string, in projectBooked, entries []link.Entr
 	}
 	req.Packages, req.Level, unsaid = levelled(in.book, o.folder, project.WaitingLevels(in.levels, in.waits, in.day), in.day, req.Packages)
 	req.LeftOut = append(req.LeftOut, in.leftOut...)
+	req.Packages = in.parted.apply(req.Packages)
 	return unsaid, o.changeBuild(tool, in, req, to)
 }
 
@@ -220,6 +231,10 @@ func withOwnRules(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	l, err := project.OpenOwn(p.Tree, l)
 	if err != nil {
 		return model.Book{}, projectNotReady(maskedRefusal(p.Owned, ask.NamesFile, err))
+	}
+	rulebook, _, _, err = booksAgree(ctx, p, l, dateOf(ask.Today), rulebook)
+	if err != nil {
+		return model.Book{}, MaskRefusal(p.Owned, ask.NamesFile, err)
 	}
 	if l.Own == "" {
 		return rulebook, nil

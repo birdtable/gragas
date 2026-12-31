@@ -69,7 +69,7 @@ func explainWorldOf(t *testing.T, edit func(release map[string]string), extra ..
 func explainWorldOfBook(t *testing.T, ofBook func(*model.Book), edit func(release map[string]string), extra ...map[string]string) *explained {
 	t.Helper()
 	doc := releasedBook(t)
-	doc.Identity.Extends, doc.Exclusions = nil, nil
+	doc.Exclusions = nil
 	for i := range doc.Rules {
 		if doc.Rules[i].Origin == model.Imported {
 			doc.Rules[i].Origin = model.Authored
@@ -100,9 +100,9 @@ func explainWorldOfBook(t *testing.T, ofBook func(*model.Book), edit func(releas
 	if err != nil {
 		t.Fatal(err)
 	}
-	lock := model.LockRecord{Release: "example", Version: "0.9.0", Fingerprint: porttest.TreeSum(e.release), Files: []model.LockFile{}, Tools: []model.LockFile{}, Plugins: []model.LockPlugin{}}
+	lock := model.LockRecord{Rulebooks: []model.LockRulebook{{Release: "example", Version: "0.9.0", Fingerprint: porttest.TreeSum(e.release), Files: []model.LockFile{}, Plugins: []model.LockPlugin{}}}, Tools: []model.LockFile{}}
 	for _, p := range slices.Sorted(maps.Keys(e.release)) {
-		lock.Files = append(lock.Files, model.LockFile{Path: p, Digest: digest.Prefixed([]byte(e.release[p]))})
+		lock.Head().Files = append(lock.First().Files, model.LockFile{Path: p, Digest: digest.Prefixed([]byte(e.release[p]))})
 	}
 	locked, err := project.WriteLockRecord(lock)
 	if err != nil {

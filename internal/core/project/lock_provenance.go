@@ -7,7 +7,7 @@ import "github.com/birdtable/gragas/internal/model"
 // to being the one the lock holds, a day, and a map as the move has one. An
 // upgrade stays in one rulebook and names no map; a switch names the one of its
 // two rulebooks that published the map it read, or PresetDiff.
-func provenanceFault(l model.LockRecord) fault {
+func provenanceFault(l model.LockRulebook) fault {
 	p := l.Provenance
 	if p == nil {
 		return fault{}

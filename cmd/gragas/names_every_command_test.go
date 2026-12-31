@@ -37,14 +37,6 @@ func TestNoCommandSaysARefusedRowWithoutTheNamesMaskAtTheMergeBase(t *testing.T)
 		t.Errorf("check over a refused base says nothing of it:\n%s", said)
 	}
 	p.sayNot(t, "check", "--sarif")
-	// A base whose rows do not read, which no store refused.
-	p.spoil(t, unreadTake)
-	p.commit()
-	p.mend(t)
-	commitHead(t, p.dir)
-	if said := p.sayNot(t, "check"); !strings.Contains(said, "only a part is taken") {
-		t.Errorf("check over a base that does not read says nothing of it:\n%s", said)
-	}
 }
 
 func TestNoCommandSaysARefusedRowWithoutTheNamesMaskRefusedInHEADAndTheFolder(t *testing.T) {
@@ -62,27 +54,8 @@ func TestNoCommandSaysARefusedRowWithoutTheNamesMaskRefusedInTheFolderAlone(t *t
 	sayNotOver(t, badPlace{bad: refusedRows, says: rulesFile, head: false, folder: true})
 }
 
-func TestNoCommandSaysARefusedRowWithoutTheNamesMaskUnreadInHEADAndTheFolder(t *testing.T) {
-	t.Parallel()
-	sayNotOver(t, badPlace{bad: unreadTake, says: partSaid, head: true, folder: true})
-}
-
-func TestNoCommandSaysARefusedRowWithoutTheNamesMaskUnreadInHEADAlone(t *testing.T) {
-	t.Parallel()
-	sayNotOver(t, badPlace{bad: unreadTake, says: partSaid, head: true, folder: false})
-}
-
-func TestNoCommandSaysARefusedRowWithoutTheNamesMaskUnreadInTheFolderAlone(t *testing.T) {
-	t.Parallel()
-	sayNotOver(t, badPlace{bad: unreadTake, says: partSaid, head: false, folder: true})
-}
-
-// What check says of each kind of bad row: the table it refused, or that only
-// a part of one that does not read is taken.
-const (
-	rulesFile = "rules/general.jsonl"
-	partSaid  = "only a part is taken"
-)
+// What check says of each kind of bad row: the table it refused.
+const rulesFile = "rules/general.jsonl"
 
 // badPlace is one bad row and where it stands.
 type badPlace struct {
@@ -225,11 +198,6 @@ type badRow func(t *testing.T, dir string)
 func refusedRows(t *testing.T, dir string) {
 	t.Helper()
 	writeIn(t, dir, "rules.jsonl", strings.Replace(readIn(t, dir, "rules.jsonl"), "base.general.1", listedName+".general.x", 1))
-}
-
-func unreadTake(t *testing.T, dir string) {
-	t.Helper()
-	edit(t, dir, "rulebook.json", "{", `{"imports":[{"other_rulebook":"web","version":"1.0.0","content_hash":"t2:`+strings.Repeat("b", 64)+`","takes":["layer:`+listedName+`.general"]}],`)
 }
 
 // named is a project of tables whose names list holds listedName.

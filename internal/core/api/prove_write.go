@@ -68,6 +68,7 @@ func (w *proveWriting) plan(jobs, held []proof.Job, chosen map[model.RuleID]bool
 		return nil
 	}
 	out.Cells, out.Word = grid.Cells, model.Done
+	out.AtBase = provenSaid(provenAtBase(w.p.Tree, w.jobs, grid.Cells))
 	if out.Run == 0 {
 		var would Proved
 		data, err := w.gridBytes(proof.Join(w.planned.Kept, nil), &would)
@@ -100,6 +101,8 @@ type proveWriting struct {
 	checks  proveCheckers
 	planned proof.Planned
 	old     []byte
+	// jobs are every case of the run, planned or kept.
+	jobs []proof.Job
 }
 
 // write runs the plan and writes the grid. A plan with nothing to run whose
@@ -121,6 +124,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 			return out, err
 		}
 		if bytes.Equal(w.old, data) {
+			out.AtBase = provenSaid(provenAtBase(w.p.Tree, w.jobs, cells))
 			out.Word, out.Why, out.Findings = proveWord(w.rep, cells, w.noPreset)
 			return out, nil
 		}
@@ -149,10 +153,14 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 	if err != nil {
 		return out, err
 	}
-	ran, err := proof.RunHeld(ctx, w.p, proof.Request{Root: w.ask.Root, Run: run, Engine: w.ask.Engine, Level: w.ask.Level,
-		Jobs: w.planned.Jobs, Findings: r.findings, Rows: exampleRows(w.p.Dependencies), Systems: systems, Switched: w.switched, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell, Named: name, Say: w.rep.say})
+	req := proof.Request{Root: w.ask.Root, Run: run, Engine: w.ask.Engine, Level: w.ask.Level,
+		Jobs: w.planned.Jobs, Findings: r.findings, Rows: exampleRows(w.p.Dependencies), Systems: systems, Switched: w.switched, Hint: w.ask.Hint, Judged: w.judged(out.Run), Failed: tell, Named: name, Say: w.rep.say}
+	ran, err := proof.RunHeld(ctx, w.p, req)
 	if err != nil {
 		return out, fmt.Errorf("run the held jobs: %w", err)
+	}
+	if ran, named, err = fallBack(ctx, w.p, req, ran, named); err != nil {
+		return out, err
 	}
 	// a checker that changed while the run went on keys no cell, kept or new
 	cells, changed, err := w.checks.after(proof.Join(w.planned.Kept, ran))
@@ -164,6 +172,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 	if err != nil {
 		return out, err
 	}
+	out.AtBase = provenSaid(provenAtBase(w.p.Tree, w.jobs, cells))
 	if !bytes.Equal(w.old, data) {
 		if err := w.replace(run, out, data); err != nil {
 			return out, err

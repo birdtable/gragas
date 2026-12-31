@@ -27,7 +27,6 @@
       "type": "string",
       "enum": [
         "base",
-        "overlay",
         "companion",
         "fork",
         "archived"
@@ -85,82 +84,6 @@
       ],
       "x-introduced": "1.0",
       "default": null
-    },
-    "extends": {
-      "anyOf": [
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "rulebook",
-            "version"
-          ],
-          "properties": {
-            "rulebook": {
-              "$ref": "common.schema.json#/$defs/text",
-              "x-introduced": "1.0"
-            },
-            "version": {
-              "$ref": "common.schema.json#/$defs/semver",
-              "x-introduced": "1.0"
-            },
-            "content_hash": {
-              "$ref": "common.schema.json#/$defs/contentHashOrEmpty",
-              "x-introduced": "1.0",
-              "x-decides": "the content hash the parent's release must have, so whether the fetched parent is accepted",
-              "default": ""
-            },
-            "source": {
-              "$ref": "common.schema.json#/$defs/textOrEmpty",
-              "x-introduced": "2.0",
-              "x-decides": "where the parent's release is fetched from",
-              "default": ""
-            }
-          }
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "x-introduced": "1.0",
-      "default": null
-    },
-    "imports": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": [
-          "rulebook",
-          "version",
-          "parts"
-        ],
-        "properties": {
-          "rulebook": {
-            "$ref": "common.schema.json#/$defs/text",
-            "x-introduced": "1.0"
-          },
-          "version": {
-            "$ref": "common.schema.json#/$defs/semver",
-            "x-introduced": "1.0"
-          },
-          "parts": {
-            "type": "array",
-            "items": {
-              "$ref": "common.schema.json#/$defs/slug"
-            },
-            "x-introduced": "1.0"
-          },
-          "content_hash": {
-            "$ref": "common.schema.json#/$defs/contentHashOrEmpty",
-            "x-introduced": "1.0",
-            "x-decides": "the content hash the import's release must have, so whether the fetched import is accepted",
-            "default": ""
-          }
-        }
-      },
-      "x-introduced": "1.0",
-      "default": []
     },
     "owners": {
       "type": "array",

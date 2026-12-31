@@ -124,7 +124,7 @@ func TestABadTableIsTakenByNoRoadOverAPin(t *testing.T) {
 				typed = hash
 			}
 			rs := coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
-			_, built, err := coreapi.UnlockedPin(t.Context(), w.Ports(), root, coreapi.ProjectInit{Releases: rs, ContentHash: typed})
+			_, built, _, err := coreapi.UnlockedPin(t.Context(), w.Ports(), root, coreapi.ProjectInit{Releases: rs, ContentHash: typed})
 			if built || err == nil || !strings.Contains(err.Error(), c.says) || strings.Contains(err.Error(), c.not) {
 				t.Errorf("got built %v and %v; want a refusal saying %q and no %q", built, err, c.says, c.not)
 			}

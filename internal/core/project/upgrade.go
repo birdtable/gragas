@@ -44,6 +44,9 @@ type GragasMove struct{ From, To string }
 // the pin's skip lines; and what the source's withdrawn list says of To.
 type UpgradeInput struct {
 	Rulebook, From, To string
+	// Several is what a pin of several rulebooks adds: that one of them moves,
+	// and what the move does to the rules they share.
+	Several []string
 	// Gragas is the move of the lock's gragas row, nil when it stays.
 	Gragas   *GragasMove
 	Old, New []model.Rule
@@ -60,6 +63,8 @@ type UpgradeInput struct {
 	// and Values those whose setting To gives another value.
 	Moved  []ChangeMove
 	Values []ChangeValue
+	// Words are the questions about the lines that word a rule.
+	Words []WordsQuestion
 	// Changelog is the changelog of release To, nil when it ships none.
 	Changelog *model.Changelog
 	// Withdrawn is what the withdrawn list says of To, in the plan's words.
@@ -167,7 +172,7 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	if len(in.Placed.Lines) > 0 {
 		delta.Changes = append(delta.Changes, in.Placed.Changes...)
 	}
-	delta.Changes = append(delta.Changes, changeLines(in.Moved, in.Values)...)
+	delta.Changes = append(delta.Changes, changeLines(in.Moved, in.Values, in.Words)...)
 	delta.Changes = append(delta.Changes, in.Own...)
 	out := in.sections(moves, asHeld)
 	if in.Say != nil {
@@ -190,8 +195,12 @@ func (in UpgradeInput) sections(moves []SkipMove, names func(string) string) []m
 		out = append(out, model.Section{Title: UpgradeActions, Lines: lines})
 	}
 	out = append(out, model.Section{Title: UpgradeWritten, Lines: writtenLines(in, moves, say)})
-	if len(in.Values) > 0 {
-		out = append(out, model.Section{Title: UpgradeValues, Lines: valueLines(in.Values, say)})
+	if len(in.Values)+len(in.Words) > 0 {
+		lines := valueLines(in.Values, say)
+		for _, q := range in.Words {
+			lines = append(lines, q.said(say))
+		}
+		out = append(out, model.Section{Title: UpgradeValues, Lines: lines})
 	}
 	if len(moves)+len(in.Moved) > 0 {
 		lines := make([]string, 0, len(moves)+len(in.Moved))
@@ -233,6 +242,9 @@ func (in UpgradeInput) noLogin(text string) string {
 func (in UpgradeInput) changes(say func(string) string) ([]string, unlistedRules) {
 	to := say(in.To)
 	out := []string{in.lockLine(say)}
+	for _, line := range in.Several {
+		out = append(out, say(line))
+	}
 	if in.Chosen != "" {
 		chosen := in.ChosenSaid
 		if chosen == nil {

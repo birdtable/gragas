@@ -1,0 +1,26 @@
+$ gragas check --list
+--- exit 4
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  base.errors.1 (must, active): not taken
+  base.errors.2 (should, trial): not taken
+  base.naming.1 (may, active): not taken
+  base.targets.1 (should, active): not taken
+  base.targets.2 (should, active): not taken
+  go.errors.3 (must, trial): not checked, it could not be compared; changed
+  sentence to Keep the cause of an error. in . because Our logs.; changed
+  reasoning to Our logs are read by the cause. in . because Our logs.; changed
+  examples to examples/good.go and examples/bad.go in . because Our logs.
+  go.layout.1 (must, active): text only, a reader judges it
+  go.layout.2 (must, active): not checked, it could not be compared
+  go.layout.3 (should, active): not checked, it could not be compared
+  web.forms.1 (must, active): not taken
+  web.forms.2 (should, active): not taken
+  web.forms.3 (should, active): not taken
+
+  not ready  golangci-lint: 3 bindings not judged; container-lint: 1 binding not
+  judged; 2 findings, 0 exempt, 11 not checked, 0 not judged, 1 MUST rule not
+  known to run in CI
+    gragas tools
+--- stderr

@@ -91,7 +91,9 @@ func CheckRulebook(ctx context.Context, p port.Ports, ask CheckAsk) (model.Ruleb
 // working folder.
 func checkBook(ctx context.Context, p port.Ports, ask CheckAsk, dir string) (model.RulebookCheck, *model.Refusal, error) {
 	say := SayBeforeCut(p.Owned, ask.NamesFile) // one func for the run, so the list is read once
-	rep, v, err := validated(ctx, p, ask.Root, ask.NamesFile, Releases{Cache: ask.Cache, Contracts: ask.Contracts, Say: say})
+	rep, v, err := validated(ctx, p, ask.Root, ask.NamesFile, Releases{Cache: ask.Cache, Contracts: ask.Contracts, Say: say},
+		// check holds the rulebook's own lines, as the history it compares with does
+		func() (port.Ports, error) { return p, nil })
 	if err != nil {
 		return model.RulebookCheck{}, nil, err
 	}

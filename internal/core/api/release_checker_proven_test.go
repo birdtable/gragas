@@ -49,7 +49,7 @@ func TestAReleaseHoldsNoCheckerButTheCheckoutsFiles(t *testing.T) {
 		}
 		dir := string(w.Seed("/built", built))
 		w.Seed(dir+"/house", c.given)
-		_, code, err := compiledCheckers(t.Context(), w.Ports(), root, "", dir, "")
+		_, code, err := compiledCheckers(t.Context(), w.Ports(), root, "", checkerDirs{built: dir, analyzers: ""})
 		if c.says == "" {
 			if err != nil || len(code) != 1 {
 				t.Errorf("%s: %+v, %v; want the one checker", how, code, err)

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
 )
 
@@ -51,7 +52,7 @@ type Result struct {
 }
 
 var (
-	idText     = regexp.MustCompile(`^[a-z]+\.[a-z0-9]+(-[a-z0-9]+)*\.[1-9][0-9]*$`)
+	idText     = regexp.MustCompile(model.ProjectRulePattern)
 	semverText = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 )
 
@@ -76,7 +77,7 @@ func EncodeFindings(tool Tool, results []Result) ([]byte, error) {
 		}
 		ids = append(ids, c.ID)
 		driver.Rules = append(driver.Rules, mc.SarifDocumentRunsToolDriverRules{
-			ID: mc.ID(c.ID), ShortDescription: &mc.SarifDocumentRunsToolDriverRulesShortDescription{Text: mc.Text(c.Text)},
+			ID: mc.ProjectRule(c.ID), ShortDescription: &mc.SarifDocumentRunsToolDriverRulesShortDescription{Text: mc.Text(c.Text)},
 		})
 	}
 	run := mc.SarifDocumentRuns{Tool: mc.SarifDocumentRunsTool{Driver: driver}, Results: []mc.SarifDocumentRunsResults{}}
@@ -98,7 +99,7 @@ func result(r Result, ids []string) (mc.SarifDocumentRunsResults, error) {
 	if r.Msg == "" {
 		return mc.SarifDocumentRunsResults{}, fmt.Errorf("it has no message")
 	}
-	out := mc.SarifDocumentRunsResults{RuleID: mc.ID(r.Check), Message: mc.SarifDocumentRunsResultsMessage{Text: mc.Text(r.Msg)}}
+	out := mc.SarifDocumentRunsResults{RuleID: mc.ProjectRule(r.Check), Message: mc.SarifDocumentRunsResultsMessage{Text: mc.Text(r.Msg)}}
 	if r.File != "" {
 		loc := mc.SarifDocumentRunsResultsLocationsPhysicalLocation{
 			ArtifactLocation: mc.SarifDocumentRunsResultsLocationsPhysicalLocationArtifactLocation{URI: mc.Path(uriOf(r.File))},

@@ -238,6 +238,15 @@ type Rule struct {
 	Replaces *Replaces `json:"replaces,omitempty"`
 	// Own says the rule is the project's own, from the folder its pin names.
 	Own bool `json:"-"`
+	// From is the rulebook the rule was born in, "" for the rulebook's own. It
+	// is for showing alone: nothing is allowed or trusted because of it.
+	From string `json:"-"`
+	// Level is how loud the rulebook's line on its base has the rule, "" as
+	// the release has it.
+	Level Loudness `json:"-"`
+	// Books are the rulebooks of the pin the rule came from, where the pin
+	// names two or more; none in a book of one.
+	Books []string `json:"-"`
 	// Tags is what the rule is about, as the tag rows the store gives it: a
 	// context asks a rule's tags, never a layer, part or concern of it. Like
 	// Standing it comes from the tables, so no file format writes it.
@@ -398,6 +407,10 @@ type Binding struct {
 	// Owner says the rule itself gives what the entry bans to one place, which
 	// a project may name; nil where it gives it to none. Decides.
 	Owner *BindingOwner `json:"owner,omitempty"`
+	// Taken says the entry's check is a base's, whose proof a release took with
+	// it: the rulebook's own tested set asks nothing of the entry. No rulebook
+	// writes it: the load of a rulebook on a base sets it. Decides.
+	Taken bool `json:"-"`
 }
 
 // BindingOwner is the one place a ban does not hold, as the rulebook says it.

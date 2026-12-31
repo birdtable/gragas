@@ -676,23 +676,57 @@ func TestShapesReadsWhatAMergeOfAnOriginBranchAdds(t *testing.T) {
 	}
 }
 
-// TestShapesReadsTheMessageOfAPushedCommitThatIsNotHead pushes a commit whose message holds a plan id from a checkout
-// whose HEAD has the same tree and a clean message (the commit amended in its message only): the hook runs the task
-// once on the checkout, and the pushed commit's own message is red.
-func TestShapesReadsTheMessageOfAPushedCommitThatIsNotHead(t *testing.T) {
+// TestShapesRefusesAPushedCommitThatIsNotHead runs shapes alone on a push of another ref than the checkout: HEAD is
+// clean, and the pushed ref ends on HEAD's tree after one commit that adds a plan id and one that removes it. It is
+// red in one line that names the commit to check out, prints none of the text, and comes before anything is read (a
+// base that is no commit is never reached).
+func TestShapesRefusesAPushedCommitThatIsNotHead(t *testing.T) {
+	t.Parallel()
+	id := "g" + "12.3"
+	dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
+	git(t, dir, "switch", "-q", "--create", "other")
+	if err := os.WriteFile(filepath.Join(dir, "note.txt"), []byte("see "+id+" here\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "add", "note.txt")
+	git(t, dir, "commit", "-q", "-m", "Add the note")
+	git(t, dir, "rm", "-q", "note.txt")
+	git(t, dir, "commit", "-q", "-m", "Drop the note")
+	other := strings.TrimSpace(gitIn(t, dir, "rev-parse", "HEAD"))
+	git(t, dir, "switch", "-q", "fine-branch")
+	env := []string{"HATCH_HOOK_REFS=" + other + ":" + strings.Repeat("0", 40) + ":" + hex.EncodeToString([]byte("refs/heads/other"))}
+	for _, base := range []string{"refs/remotes/origin/main", "refs/heads/no-such-base"} {
+		var stdout, stderr strings.Builder
+		code := runShapes(t.Context(), shapesEnv(t, env), []string{"-C", dir, "--base", base, "--tools", tools, "--check"}, &stdout, &stderr)
+		out := stdout.String() + stderr.String()
+		if code == 0 || strings.Count(out, "\n") != 1 || !strings.Contains(out, "git switch --detach "+other) || strings.Contains(out, id) {
+			t.Errorf("base %s: a pushed commit that is not HEAD is not refused in one line that says what to check out, or the text is printed (%d): %q", base, code, out)
+		}
+	}
+}
+
+// TestShapesCountsAPushedTagByItsCommitAndADeletedRefAsNone pushes an annotated tag of HEAD beside a deleted ref,
+// which is green, and then an annotated tag of a commit that is not HEAD, which is refused naming that commit.
+func TestShapesCountsAPushedTagByItsCommitAndADeletedRefAsNone(t *testing.T) {
 	t.Parallel()
 	dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
-	git(t, dir, "branch", "other")
-	git(t, dir, "switch", "-q", "other")
-	git(t, dir, "commit", "-q", "--amend", "--allow-empty", "-m", "Note about "+"g"+"12.3")
-	bad := strings.TrimSpace(gitIn(t, dir, "rev-parse", "HEAD"))
-	git(t, dir, "switch", "-q", "fine-branch")
-	ref := hex.EncodeToString([]byte("refs/heads/other"))
-	var stdout, stderr strings.Builder
-	code := runShapes(t.Context(), shapesEnv(t, []string{"HATCH_HOOK_REFS=" + bad + ":" + strings.Repeat("0", 40) + ":" + ref}), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
-	out := stdout.String() + stderr.String()
-	if code == 0 || !strings.Contains(out, "message") || strings.Contains(out, "g"+"12.3") {
-		t.Errorf("the message of a pushed commit that is not HEAD is not red, or the text is printed (%d): %q", code, out)
+	git(t, dir, "tag", "-a", "-m", "A version", "v1")
+	git(t, dir, "tag", "-a", "-m", "An older version", "v0", "main")
+	rev := func(name string) string { return strings.TrimSpace(gitIn(t, dir, "rev-parse", name)) }
+	zero := strings.Repeat("0", 40)
+	entry := func(local, remote, name string) string {
+		return local + ":" + remote + ":" + hex.EncodeToString([]byte(name))
+	}
+	run := func(entries ...string) (int, string) {
+		var stdout, stderr strings.Builder
+		code := runShapes(t.Context(), shapesEnv(t, []string{"HATCH_HOOK_REFS=" + strings.Join(entries, ",")}), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr)
+		return code, stdout.String() + stderr.String()
+	}
+	if code, out := run(entry(rev("v1"), zero, "refs/tags/v1"), entry(zero, rev("main"), "refs/heads/gone")); code != 0 {
+		t.Errorf("a tag of HEAD beside a deleted ref is red (%d): %q", code, out)
+	}
+	if code, out := run(entry(rev("v0"), zero, "refs/tags/v0")); code == 0 || !strings.Contains(out, "git switch --detach "+rev("main")) {
+		t.Errorf("a tag of another commit than HEAD is not refused by its commit (%d): %q", code, out)
 	}
 }
 

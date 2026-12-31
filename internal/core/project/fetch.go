@@ -67,6 +67,8 @@ type FetchFrom struct {
 	// to. Hash is what FetchAt holds the pin's release to, "" for none.
 	Lock *model.LockRecord
 	Hash string
+	// Entry is the pin's rulebook whose release is brought, 0 for the first.
+	Entry int
 }
 
 // errNoStated is a release fetched by a caller that handed no reader of the
@@ -86,12 +88,15 @@ type fetching struct {
 // readRelease finds the pin around start as Load does and answers what fetch
 // reads. A pin of a folder answers done with FetchFolder, and reaches no
 // Remote.
-func readRelease(tree port.Tree, names port.FileNames, medium port.Medium, remote port.Remote, start, pinFile string) (fetching, bool, error) {
+func readRelease(tree port.Tree, names port.FileNames, from *FetchFrom, start, pinFile string) (fetching, bool, error) {
 	_, pinPath, folder, pin, r, err := readPin(tree, start, pinFile, pinReader{names: names})
 	if err != nil {
 		return fetching{}, false, err
 	}
-	f := fetching{medium: medium, remote: remote, r: r, folder: folder, pin: pin,
+	// of a pin of several, one entry and the lock of its release alone
+	of := Loaded{Pin: pin, Records: Records{Lock: from.Lock}}.Of(from.Entry)
+	pin, from.Lock = of.Pin, of.Records.Lock
+	f := fetching{medium: from.Medium, remote: from.Remote, r: r, folder: folder, pin: pin,
 		out: model.Fetch{Schema: model.FetchSchema, Pin: pinPath, Rulebook: pin.Rulebook}}
 	if pin.Version == "" {
 		f.out.State = model.FetchFolder
@@ -108,7 +113,7 @@ func (f *fetching) atLock(lock *model.LockRecord) error {
 	if err := lockOf(f.out.Pin, f.folder, f.pin, lock); err != nil {
 		return err
 	}
-	f.out.Version, f.out.ContentHash = lock.ReleaseVersion(), lock.Fingerprint
+	f.out.Version, f.out.ContentHash = lock.ReleaseVersion(), lock.First().Fingerprint
 	return nil
 }
 
@@ -128,11 +133,11 @@ func Place(tree port.Tree, names port.FileNames, start, pinFile string) (model.R
 // FetchHeld, and one with another, FetchChanged, naming its Sum. A pin that
 // names another version than the lock has that release in Pinned.
 func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, from FetchFrom, start, pinFile string) (model.Fetch, error) {
-	lock := from.Lock
-	f, done, err := readRelease(tree, names, from.Medium, from.Remote, start, pinFile)
+	f, done, err := readRelease(tree, names, &from, start, pinFile)
 	if err != nil || done {
 		return f.out, err
 	}
+	lock := from.Lock
 	if err := f.atLock(lock); err != nil {
 		return model.Fetch{}, err
 	}
@@ -142,7 +147,7 @@ func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, from F
 		return model.Fetch{}, err
 	case got.Root == "":
 		f.out.State = model.FetchMissing
-	case sum == lock.Fingerprint:
+	case sum == lock.First().Fingerprint:
 		f.out.State, f.out.Sum = model.FetchHeld, sum
 	default:
 		f.out.State, f.out.Sum = model.FetchChanged, sum
@@ -169,15 +174,15 @@ func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, from F
 // fetched for it is not kept and one already cached stays. A release that is
 // not what its tag states is a *TagRefused.
 func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, from FetchFrom, start, pinFile string) (model.Fetch, error) {
-	lock := from.Lock
-	f, done, err := readRelease(tree, names, from.Medium, from.Remote, start, pinFile)
+	f, done, err := readRelease(tree, names, &from, start, pinFile)
 	if err != nil || done {
 		return f.out, err
 	}
+	lock := from.Lock
 	if err := f.atLock(lock); err != nil {
 		return model.Fetch{}, err
 	}
-	got, err := f.bring(ctx, f.out.Version, lock.Fingerprint, from.Stated, false)
+	got, err := f.bring(ctx, f.out.Version, lock.First().Fingerprint, from.Stated, false)
 	if err != nil {
 		return f.out, err
 	}
@@ -200,7 +205,7 @@ func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, from Fetch
 // and HeldTo says whether the tag states a fingerprint at all.
 func FetchAt(ctx context.Context, tree port.Tree, names port.FileNames, from FetchFrom, start, pinFile string) (model.Fetch, error) {
 	hash := from.Hash
-	f, done, err := readRelease(tree, names, from.Medium, from.Remote, start, pinFile)
+	f, done, err := readRelease(tree, names, &from, start, pinFile)
 	if err != nil || done {
 		return f.out, err
 	}

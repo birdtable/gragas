@@ -14,6 +14,7 @@ import (
 
 // keeper is a change with two open lines, which holds what was kept of them.
 type keeper struct {
+	offers bool
 	change
 	lines []coreapi.OpenLine
 	kept  []string
@@ -38,6 +39,14 @@ func (k *keeper) Keep(line coreapi.OpenLine, until, reason, owner string) error 
 	return nil
 }
 
+// Offers has the value of the line "one" offered.
+func (k *keeper) Offers(line coreapi.OpenLine) bool { return k.offers && line.Row == "one" }
+
+func (k *keeper) KeepValue(line coreapi.OpenLine, reason string) error {
+	k.kept = append(k.kept, line.Row+"|value|"+reason)
+	return nil
+}
+
 // TestEachWeakerLineIsAskedAboutBeforeThePlan: follow, keep for good or keep
 // to a day, one line at a time; no answer and the end of the input decide
 // nothing, and nothing is asked where nobody can answer.
@@ -51,7 +60,7 @@ func TestEachWeakerLineIsAskedAboutBeforeThePlan(t *testing.T) {
 	}
 	for name, c := range map[string]struct {
 		answers, kept, said []string
-		ask                 bool
+		ask, offers         bool
 	}{
 		"follow": {
 			answers: []string{"follow", "follow", "y"}, ask: true,
@@ -73,11 +82,18 @@ func TestEachWeakerLineIsAskedAboutBeforeThePlan(t *testing.T) {
 		"no answer, and a day with no owner": {
 			answers: []string{"", "date", "2027-03-01", "why", "", "y"}, ask: true,
 		},
-		"the input ends": {answers: nil, ask: true},
-		"nobody to ask":  {answers: []string{"keep", ""}},
+		"its value for good": {
+			answers: []string{"value", "too big", "value", "y"}, ask: true, offers: true,
+			kept: []string{"one|value|too big"},
+			said: []string{"keeping this value for good adds a change of size.file.1 to pin.json: the rule stays on, with your line's value of this project"},
+		},
+		"its value with no reason": {answers: []string{"value", "", "", "y"}, ask: true, offers: true},
+		"a value not offered":      {answers: []string{"value", "why", "y"}, ask: true},
+		"the input ends":           {answers: nil, ask: true},
+		"nobody to ask":            {answers: []string{"keep", ""}},
 	} {
 		h := &host{answers: c.answers}
-		k := &keeper{applied: coreapi.Outcome{Word: model.Done}, lines: lines}
+		k := &keeper{applied: coreapi.Outcome{Word: model.Done}, lines: lines, offers: c.offers}
 		run.Run(context.Background(), h, plan(k, func(p *run.Plan) { p.Ask = c.ask }))
 		if !slices.Equal(k.kept, c.kept) {
 			t.Errorf("%s: kept %q, want %q", name, k.kept, c.kept)

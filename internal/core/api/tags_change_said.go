@@ -127,6 +127,9 @@ func (c tagChange) sections(ctx context.Context, p port.Ports, at PlacesAsk, ver
 		{Title: "pin", Lines: []string{mask(c.l.PinPath) + ": tags " + verb + " " + mask(at.Tag) + ", for the whole project"}},
 		{Title: "rules", Lines: []string{rules("begin to apply", c.begin), rules("cease to apply", c.cease)}},
 	}
+	if c.keeps != "" {
+		out[0].Lines = append(out[0].Lines, mask(c.keeps)+" is not changed: the package there keeps its own")
+	}
 	if !at.Remove {
 		return out
 	}

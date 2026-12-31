@@ -129,12 +129,12 @@ func TestTheNightRunsTheEditLintTime(t *testing.T) {
 	t.Parallel()
 	rows := 0
 	for _, e := range nightlyEntries(t, read(t, longRunsFile)) {
-		if e.Task == "ci-edit-lint" && len(e.Systems) == 0 && string(e.Timeout) == "30" {
+		if e.Task == "ci-edit-lint" && len(e.Systems) == 0 && string(e.Timeout) == "8" {
 			rows++
 		}
 	}
 	if rows != 1 {
-		t.Errorf("the nightly has %d extra checks ci-edit-lint on Linux alone, of 30 minutes, want 1", rows)
+		t.Errorf("the nightly has %d extra checks ci-edit-lint on Linux alone, of 8 minutes, want 1", rows)
 	}
 	if !strings.Contains(targetSection(read(t, "Taskfile.yml"), "ci-edit-lint"), "      - cmd: sh gate/ci-edit-lint.sh {{.TASK_EXE}}\n") {
 		t.Error("ci-edit-lint does not run gate/ci-edit-lint.sh with the task it was started by")
@@ -143,4 +143,38 @@ func TestTheNightRunsTheEditLintTime(t *testing.T) {
 		t.Error("the script times another file than the tests stand in for")
 	}
 	read(t, "explorer/packages/core/data/load.ts")
+}
+
+// TestTheEditLintTaskRefusesAFileThatReadsAsAnOption holds that a FILE beginning with - ends explorer-edit-lint before the
+// lint: eslint_d looks for some options anywhere in its arguments, after a -- too, so the task refuses the name. The task
+// run here is the Taskfile's own, with a stand-in for the program that would start the server.
+func TestTheEditLintTaskRefusesAFileThatReadsAsAnOption(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	taskfile := "version: '3'\nvars:\n  GATE: sh stand-in.sh\n  TOOLS: tools\ntasks:\n  explorer-edit-lint:\n" +
+		targetSection(read(t, "Taskfile.yml"), "explorer-edit-lint")
+	for path, text := range map[string]string{"Taskfile.yml": taskfile, "stand-in.sh": "echo \"$@\" >>asked\n"} {
+		if err := os.WriteFile(filepath.Join(dir, path), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	asked := func() string {
+		got, err := os.ReadFile(filepath.Join(dir, "asked"))
+		if err != nil && !os.IsNotExist(err) {
+			t.Fatal(err)
+		}
+		return string(got)
+	}
+	for _, file := range []string{"--debug", "--stdin", "--fix-to-stdout", "-x y.ts", "-'.ts"} {
+		out, ok := taskIn(t, dir, "explorer-edit-lint", "FILE="+file)
+		if ok || !strings.Contains(out, "FILE begins with -") || asked() != "" {
+			t.Errorf("FILE=%s: ok %v\n%s\nasked for:\n%s\nwant a refusal and no lint", file, ok, out, asked())
+		}
+	}
+	for _, file := range []string{"packages/core/data/load.ts", "./-x.ts"} {
+		out, ok := taskIn(t, dir, "explorer-edit-lint", "FILE="+file)
+		if !ok || !strings.HasSuffix(asked(), " "+file+"\n") {
+			t.Errorf("FILE=%s: ok %v\n%s\nasked for:\n%s\nwant it linted", file, ok, out, asked())
+		}
+	}
 }

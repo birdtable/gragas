@@ -51,7 +51,7 @@ func TestALocksRefusalSaysNoLogin(t *testing.T) {
 func TestAnotherRulebooksLockSaysNoLogin(t *testing.T) {
 	t.Parallel()
 	l := project.Loaded{PinPath: ".gragas/pin.json", Pin: model.Pin{Rulebook: "house", Version: "1.4.0"}}
-	_, err := project.AtLock(context.Background(), nil, port.Readers{}, l, &model.LockRecord{Release: lockLogin, Version: "1.4.0"}, nil)
+	_, err := project.AtLock(context.Background(), nil, port.Readers{}, l, &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: lockLogin, Version: "1.4.0"}}}, nil)
 	var pe *project.PinError
 	if !errors.As(err, &pe) || strings.Contains(pe.Error(), "bob:zq") {
 		t.Errorf("got %v", err)

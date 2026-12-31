@@ -17,7 +17,7 @@ func Standings(rules []model.Rule, parts []string, take []model.Take, leftOut fu
 			continue
 		}
 		s := model.RuleStanding{Taken: model.TakenYes, Strength: r.Strength, Status: r.Status, Differences: differences(r.ID)}
-		part, _, _ := strings.Cut(string(r.ID), ".")
+		part := r.ID.Part()
 		switch {
 		case leftOut(r.ID):
 			s.Taken = model.TakenLeftOut
@@ -30,9 +30,9 @@ func Standings(rules []model.Rule, parts []string, take []model.Take, leftOut fu
 }
 
 // takes says whether take, the pin's lines, takes r somewhere: all rules do
-// where there are none.
+// where the project has none, as a package's line only adds to the project's.
 func takes(take []model.Take, r model.Rule) bool {
-	return len(take) == 0 || slices.ContainsFunc(take, func(k model.Take) bool { return LineNames(r, k.Rule, k.Subject) })
+	return !slices.ContainsFunc(take, func(k model.Take) bool { return k.Package == "" }) || slices.ContainsFunc(take, func(k model.Take) bool { return LineNames(r, k.Rule, k.Subject) })
 }
 
 // Since is the rows of the rules that stand otherwise now than at the ref, the

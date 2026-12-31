@@ -18,7 +18,7 @@ func TestALockOfAnUnreadFormReadsAndFetchesNothing(t *testing.T) {
 	t.Parallel()
 	e := packageProjectOf(t)
 	e.install(nil)
-	e.files[project.LockPath] = strings.Replace(e.files[project.LockPath], `"format":4`, `"format":99`, 1)
+	e.files[project.LockPath] = strings.Replace(e.files[project.LockPath], `"format":5`, `"format":99`, 1)
 	e.Seed(string(e.root), e.files)
 	p := e.Ports()
 	source := &sourceAsked{Medium: p.Medium, of: map[string]int{}}

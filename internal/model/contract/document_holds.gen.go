@@ -210,7 +210,7 @@ func (v *HoldsDocumentHoldsReaderBy) fromAt(c canon.Value, at string) error {
 type HoldsDocumentHoldsOpen struct {
 	// Display only.
 	// Since contract 3.0.
-	Rule ID `json:"rule"`
+	Rule ProjectRule `json:"rule"`
 	// one of gragas's own sentences, never the project's words.
 	// Display only.
 	// Since contract 3.0.
@@ -236,7 +236,7 @@ func (v *HoldsDocumentHoldsOpen) fromAt(c canon.Value, at string) error {
 		return err
 	}
 	return first(
-		field(o, at, "rule", &v.Rule, readVia[ID]),
+		field(o, at, "rule", &v.Rule, readVia[ProjectRule]),
 		field(o, at, "why", &v.Why, readVia[Text]),
 	)
 }
@@ -475,7 +475,7 @@ func (v *HoldsDocumentPlaces) fromAt(c canon.Value, at string) error {
 type HoldsDocumentSuppressed struct {
 	// Display only.
 	// Since contract 3.1.
-	Rule ID `json:"rule"`
+	Rule ProjectRule `json:"rule"`
 	// Display only.
 	// Since contract 3.1.
 	// Constraints: at least 1.
@@ -507,7 +507,7 @@ func (v *HoldsDocumentSuppressed) fromAt(c canon.Value, at string) error {
 		return err
 	}
 	return first(
-		field(o, at, "rule", &v.Rule, readVia[ID]),
+		field(o, at, "rule", &v.Rule, readVia[ProjectRule]),
 		field(o, at, "count", &v.Count, readWhole),
 		field(o, at, "uncited", &v.Uncited, readWhole),
 	)
@@ -584,7 +584,7 @@ func (v *HoldsDocumentUnjudged) fromAt(c canon.Value, at string) error {
 type HoldsDocumentLeftOut struct {
 	// Display only.
 	// Since contract 3.2.
-	Rule ID `json:"rule"`
+	Rule ProjectRule `json:"rule"`
 	// Display only.
 	// Since contract 3.2.
 	Path Text `json:"path"`
@@ -609,7 +609,7 @@ func (v *HoldsDocumentLeftOut) fromAt(c canon.Value, at string) error {
 		return err
 	}
 	return first(
-		field(o, at, "rule", &v.Rule, readVia[ID]),
+		field(o, at, "rule", &v.Rule, readVia[ProjectRule]),
 		field(o, at, "path", &v.Path, readVia[Text]),
 	)
 }
@@ -618,7 +618,7 @@ func (v *HoldsDocumentLeftOut) fromAt(c canon.Value, at string) error {
 type HoldsDocumentWaivers struct {
 	// Display only.
 	// Since contract 3.0.
-	Rule ID `json:"rule"`
+	Rule ProjectRule `json:"rule"`
 	// Display only.
 	// Since contract 3.0.
 	Path TextOrEmpty `json:"path"`
@@ -647,7 +647,7 @@ func (v *HoldsDocumentWaivers) fromAt(c canon.Value, at string) error {
 		return err
 	}
 	return first(
-		field(o, at, "rule", &v.Rule, readVia[ID]),
+		field(o, at, "rule", &v.Rule, readVia[ProjectRule]),
 		field(o, at, "path", &v.Path, readVia[TextOrEmpty]),
 		field(o, at, "until", &v.Until, readVia[Date]),
 	)

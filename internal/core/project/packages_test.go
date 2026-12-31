@@ -109,6 +109,46 @@ func packagesOf(t *testing.T, w *porttest.World, file string) ([]project.Package
 	return project.Packages(p.Tree, l, names(), []string{file})
 }
 
+// TestAFolderWithAPinAloneHasTheTagsAbove: a folder with a package's pin and no
+// manifest is a package of the answers with the tags of the package above it,
+// and is asked for no tag of its own; what is missing is said of the one above.
+// Risk: the folder has the pin's tags past a manifest that narrows them, or a
+// project is asked for the kind of a folder that declares nothing.
+func TestAFolderWithAPinAloneHasTheTagsAbove(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	w.Seed(repoDir, monorepo())
+	p := w.Ports()
+	l, err := loadLocked(t, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, repoDir, pinName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.Packages = []project.PackagePin{{Folder: "packages/api"}, {Folder: "packages/api/internal"}, {Folder: "tools"}}
+	got, err := project.Packages(p.Tree, l, names(), []string{"packages/api/.gragas/manifest.json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := []string{"part:base", "part:go", "part:web", "kind:cli", "kind:service"}
+	api := []string{"part:go", "kind:cli", "kind:service"}
+	want := []project.Package{
+		{ID: 1, Path: ".", Tags: all},
+		{ID: 2, Path: "packages/api", Tags: api},
+		{ID: 3, Path: "packages/api/internal", Tags: api, Above: "packages/api"},
+		{ID: 4, Path: "tools", Tags: all, Above: "."},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Packages = %+v\nwant %+v", got, want)
+	}
+	missing := []model.MissingTag{{Package: ".", Dimension: "layer"}, {Package: "packages/api", Dimension: "layer"}}
+	if rows := project.Undeclared([]project.Dimension{{ID: "layer", WhenMissing: "refuse"}}, got); !reflect.DeepEqual(rows, missing) {
+		t.Errorf("Undeclared = %+v, want %+v", rows, missing)
+	}
+	folders := []string{"packages/api/internal"}
+	if d := project.Declarers(got, folders); !reflect.DeepEqual(d, []string{"packages/api/internal", "packages/api"}) {
+		t.Errorf("Declarers(%q) = %q", folders, d)
+	}
+}
+
 // TestAPathIsHeldByTheNearestPackage: a file is held by the package it is in, a
 // package's own folder by that package, and a path in none by the root's; each
 // package is named once, in the packages' order.

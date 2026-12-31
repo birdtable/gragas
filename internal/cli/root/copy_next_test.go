@@ -21,7 +21,7 @@ func lockedFiles(t *testing.T, w *porttest.World, root model.Root, text string) 
 		t.Fatal(err)
 	}
 	out := map[string]string{}
-	for _, f := range lock.Files {
+	for _, f := range lock.First().Files {
 		data, ok := w.File(root, f.Path)
 		if !ok {
 			t.Fatalf("the copy holds no %s", f.Path)

@@ -46,9 +46,6 @@ const (
 	// GateUnrecorded is a rule added or gone, a field of a rule or a release
 	// of the withdrawn list that the history's entries do not account for.
 	GateUnrecorded GateKind = "change with no entry"
-	// GatePin is a parent or import pin that changed since the merge base
-	// with no upgrade entry (S64).
-	GatePin GateKind = "pin changed without its upgrade entry"
 	// GateGovernance is a field of the governance that changed since the
 	// merge base with no entry of history.jsonl that records it, as
 	// decision govern writes one: a change made by hand.
@@ -118,7 +115,7 @@ func LinkCheck(kind GateKind) string {
 // GateKinds are the kinds in the order a listing groups them: the history's,
 // then the link's.
 func GateKinds() []GateKind {
-	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GateUnrecorded, GatePin, GateGovernance, GateLoosened, GateTrial}, LinkKinds()...)
+	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GateUnrecorded, GateGovernance, GateLoosened, GateTrial}, LinkKinds()...)
 }
 
 // GateFinding is one finding of the gate. Its Finding says what it is about
@@ -159,7 +156,7 @@ func failingKinds() []GateKind {
 		GateRenderingEdited, GateRenderingMissing, GateWiringMissing, GatePlacedOutOfDate, GateNotJudged,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened,
 		GateCheckPublisher, GatePackageNotTaken, GateLockChanged, GateNoBuildInstalled, GatePackageNotThere,
-		GateReleaseNotHeld, GateRenderingLeftOut}
+		GateReleaseNotHeld, GateRenderingLeftOut, GateRequiredField}
 }
 
 // Fails says whether f ends a project's check on findings. It alone decides:
@@ -307,6 +304,9 @@ const (
 	// GateRenderingLeftOut is a folder the pin leaves out of the check of
 	// exports since the merge base, with no reason.
 	GateRenderingLeftOut GateKind = "rendering-left-out"
+	// GateHooksNotRun is a hook of the project's that git does not start in
+	// this clone.
+	GateHooksNotRun GateKind = "hooks-not-run"
 	// GateWiringMissing is a hook or CI line init prints that no file the
 	// check looks for it in holds.
 	GateWiringMissing GateKind = "wiring-missing"
@@ -354,6 +354,10 @@ const (
 	// release, and a check that could not hold that copy to the lock. It always
 	// ends the run on findings.
 	GateReleaseNotHeld GateKind = "release-not-held"
+	// GateRequiredField is a skip, change or level line without a field the
+	// project or a rulebook asks for, or one whose review_by has passed where
+	// one is asked for.
+	GateRequiredField GateKind = "required-field"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -367,7 +371,8 @@ func ProjectKinds() []GateKind {
 		GatePlacedOutOfDate, GateNotJudged, GateCitedRuleMissing,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened, GateCheckPublisher,
 		GatePackageNotTaken, GatePackageNotThere, GateLockChanged, GateReleaseNotHeld,
-		GateRenderingLeftOut}
+		GateRenderingLeftOut, GateRequiredField,
+		GateHooksNotRun}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -528,6 +533,12 @@ type ProjectCheck struct {
 	Findings []GateFinding `json:"findings"`
 	// Exempt says which findings an exemption row excuses, one sentence each.
 	Exempt []string `json:"exempt"`
+	// Claimed says of each rule in force that the pin claims for another
+	// tool, one sentence a rule. No claim holds a rule.
+	Claimed []string `json:"claimed,omitempty"`
+	// ClaimedProven counts the rules of Claimed whose every claim has a proof
+	// recorded on this machine. It moves no exit code.
+	ClaimedProven int `json:"claimed_proven,omitempty"`
 	// NotChecked are the rows that say something was not judged.
 	NotChecked []NotChecked `json:"not_checked"`
 	// MustNotInCI counts the must rules CI is not known to run: the tool that

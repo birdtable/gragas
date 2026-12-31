@@ -36,12 +36,13 @@ func TestALocksProvenanceIsOfTheMoveThatMadeIt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			held := was
-			w := upgradeWrite{by: model.Stamp{On: "2026-12-31"}, r: upgradeRead{lock: &model.LockRecord{Release: c.names, Version: "1.4.0", Provenance: &held}}}
-			got := w.nextLock(c.to, release.Fetched{}).Provenance
+			w := upgradeWrite{by: model.Stamp{On: "2026-12-31"}, r: upgradeRead{lock: &model.LockRecord{Rulebooks: []model.LockRulebook{{Release: c.names, Version: "1.4.0", Provenance: &held}}}}}
+			next := w.nextLock(c.to, release.Fetched{})
+			got := next.First().Provenance
 			if (got != nil) != (c.want != nil) || got != nil && *got != *c.want {
 				t.Errorf("the next lock's provenance is %+v, want %+v", got, c.want)
 			}
-			if w.r.lock.Provenance == nil || *w.r.lock.Provenance != was {
+			if w.r.lock.First().Provenance == nil || *w.r.lock.First().Provenance != was {
 				t.Error("the lock that was read lost its provenance")
 			}
 		})

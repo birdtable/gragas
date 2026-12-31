@@ -1,6 +1,6 @@
 // The rules view's selectors and filters, in node over the fixture
-// release: counts agree with the Markdown part page, the eight filter names are
-// the spec's eight, and the selectors read fields and compute nothing.
+// release: counts agree with the Markdown part page, the filter names are
+// the spec's, and the selectors read fields and compute nothing.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -24,7 +24,7 @@ import { rowsOf } from "./rows.ts";
 const here = (relative: string): string =>
   fileURLToPath(new URL(relative, import.meta.url));
 
-/** The spec's eight `find` filters, read from the spec's own sentence. */
+/** The spec's filters, read from the spec's own sentence. */
 function specFilters(): readonly string[] {
   const text = readFileSync(here("../../../../docs/spec.md"), "utf8");
   const found = /rules by filter: ([a-z, ]+)\)/.exec(text);
@@ -46,7 +46,7 @@ function pageRows(page: string): readonly { id: string; strength: string }[] {
 }
 
 describe("the filter names", () => {
-  it("are the spec's eight, in the spec's order", () => {
+  it("are the spec's, in the spec's order", () => {
     expect([...filterNames]).toEqual(specFilters());
   });
 
@@ -84,6 +84,28 @@ describe("filterRules and countsFor", () => {
   it("shows every rule under no filter", () => {
     expect(filterRules(rules, {}, parts)).toHaveLength(rules.length);
     expect(countsFor(rules, {}, parts).shown).toBe(rules.length);
+  });
+
+  it("finds a shared rule under each rulebook that holds it", () => {
+    const [first, second] = rows.rules.map((r) => r.id);
+    const held = rulesOf({
+      ...rows,
+      "rule-rulebooks": [
+        { id: first ?? "", rulebook: "example" },
+        { id: first ?? "", rulebook: "second" },
+        { id: second ?? "", rulebook: "second" },
+      ],
+    });
+    const of = (rulebook: string) =>
+      filterRules(held, { rulebook }, parts).map((r) => r.id);
+    expect(of("example")).toEqual([first]);
+    expect(of("second")).toEqual([first, second]);
+    expect([...countsFor(held, {}, parts).facets.rulebook]).toEqual([
+      ["example", 1],
+      ["second", 2],
+    ]);
+    // one rulebook: no value, so the view draws no filter
+    expect(countsFor(rules, {}, parts).facets.rulebook.size).toBe(0);
   });
 
   it("agrees with the Markdown page's rows for the same filter", () => {

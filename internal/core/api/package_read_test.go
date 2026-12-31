@@ -91,9 +91,15 @@ func packageProjectWith(t *testing.T, ships map[string]string, rows []model.Lock
 	w.CommitTip(bookFrom, "README.md", "a rulebook\n")
 	sum := porttest.TreeSum(book)
 	lock, err := project.WriteLockRecord(model.LockRecord{
-		Release: "example", Version: "1.0.0", Fingerprint: sum, Package: packageIn,
-		Files: []model.LockFile{{Path: format.RulebookFile, Digest: digest.Prefixed([]byte(bundle))}},
-		Tools: []model.LockFile{}, Plugins: rows,
+		Rulebooks: []model.LockRulebook{{
+			Release:     "example",
+			Version:     "1.0.0",
+			Fingerprint: sum,
+			Package:     packageIn,
+			Files:       []model.LockFile{{Path: format.RulebookFile, Digest: digest.Prefixed([]byte(bundle))}},
+			Plugins:     rows,
+		}},
+		Tools: []model.LockFile{},
 	})
 	if err != nil {
 		t.Fatal(err)

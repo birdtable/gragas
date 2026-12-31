@@ -128,17 +128,17 @@ func placesSection(book model.Book, was, now map[string]any, files []string, say
 	for _, id := range slices.Sorted(maps.Keys(after.places)) {
 		switch place := after.places[id]; {
 		case len(place.Values) > 0:
-			lines = append(lines, id+": "+said(id, place.Values))
+			lines = append(lines, id+askedBy(book, id)+": "+said(id, place.Values))
 		case len(place.Groups) > 0:
 			for _, group := range slices.Sorted(maps.Keys(place.Groups)) {
-				label := id + "." + group
+				label := id + "." + group + askedBy(book, id)
 				if !slices.Contains(known[id], group) {
 					label += ", the project's own"
 				}
 				lines = append(lines, label+": "+said(id, place.Groups[group]))
 			}
 		default:
-			open = append(open, id)
+			open = append(open, id+askedBy(book, id))
 		}
 	}
 	if len(open) > 0 {
@@ -149,6 +149,26 @@ func placesSection(book model.Book, was, now map[string]any, files []string, say
 		lines[i] = saidSentence(line, say)
 	}
 	return model.Section{Title: "places", Lines: lines}, nil
+}
+
+// askedBy says which rulebooks of a pin of several have a rule that fills from
+// the place id, "" for one rulebook.
+func askedBy(book model.Book, id string) string {
+	var names []string
+	for _, r := range book.Rules {
+		if (r.Status != model.Active && r.Status != model.Trial) || !slices.ContainsFunc(r.Bindings, func(b model.Binding) bool { return fillsFrom(b, id) }) {
+			continue
+		}
+		for _, name := range r.Books {
+			if !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return " (asked by " + strings.Join(names, ", ") + ")"
 }
 
 // withCounts is each pattern with the number of files it takes in.

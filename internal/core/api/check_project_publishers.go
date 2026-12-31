@@ -29,7 +29,7 @@ func (o openChecks) lines(say func(string) string) []string {
 	for _, c := range o.code {
 		from := ""
 		if c.From != "" {
-			from = ", from rulebook " + say(c.From)
+			from = ", as " + say(c.From) + "'s release says"
 		}
 		out = append(out, "release "+say(o.version)+" of "+say(o.rulebook)+" has the check "+say(c.Name)+" by "+say(c.Publisher)+from+
 			", and this project has not said yes to that")
@@ -53,6 +53,41 @@ func releaseAtPin(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		return nil
 	}
 	return &got
+}
+
+// entryRelease is the release of the pin's entry i in got: got itself for a
+// pin of one, and nil where none was read.
+func entryRelease(got *pinnedRelease, i int) *pinnedRelease {
+	if got == nil || i >= len(got.entries) {
+		return got
+	}
+	return &got.entries[i]
+}
+
+// atPin is a loaded pin and the release the run reads of it.
+type atPin struct {
+	l   project.Loaded
+	got *pinnedRelease
+}
+
+// eachPublisherChecks is publisherChecks of each entry of at's pin, by its own
+// release and the publishers its own entry names.
+func eachPublisherChecks(ctx context.Context, p port.Ports, at atPin, ask ProjectAsk, say func(string) string, out model.ProjectCheck) model.ProjectCheck {
+	for i := range at.l.Pin.Entries() {
+		view := at.l.Of(i)
+		out = publisherChecks(p.Tree, view, entryRelease(at.got, i), releaseAtPin(ctx, p, view, ask), say, out)
+	}
+	return out
+}
+
+// eachPublisherWarnings is publisherWarnings of each entry of l's pin.
+func eachPublisherWarnings(ctx context.Context, p port.Ports, l project.Loaded, got *pinnedRelease, ask ProjectAsk, say func(string) string) []model.StatusWarning {
+	var out []model.StatusWarning
+	for i := range l.Pin.Entries() {
+		view := l.Of(i)
+		out = append(out, publisherWarnings(p.Tree, view, entryRelease(got, i), releaseAtPin(ctx, p, view, ask), say)...)
+	}
+	return out
 }
 
 // publisherChecks adds to out a finding for each check by a publisher l's pin

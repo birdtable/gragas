@@ -75,7 +75,7 @@ func TestCodeLinesSayWhoseCheckItIs(t *testing.T) {
 	t.Parallel()
 	was := []project.CheckerCode{{Name: "budgets", Publisher: "elm"}}
 	got := project.CodeLines(twoPublishers(), was, strings.ToUpper)
-	want := []string{"NO-LOOPS by OAK, sha256:c", "LINKS by ASH, from rulebook GROVE, sha256:b", "BUDGETS by OAK, which was by ELM, sha256:a"}
+	want := []string{"NO-LOOPS by OAK, sha256:c", "LINKS by ASH, as GROVE's release says, sha256:b", "BUDGETS by OAK, which was by ELM, sha256:a"}
 	if !slices.Equal(got, want) {
 		t.Errorf("CodeLines =\n%q\nwant\n%q", got, want)
 	}

@@ -9,6 +9,7 @@ package verify
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -24,12 +25,13 @@ const Order = 231
 // Row is the one declaration of verify (cli.commands.20, .26).
 func Row() kit.Command {
 	return kit.Command{
-		Name: "verify", Order: Order, Spec: true, Context: kit.InProject, Ends: kit.EndsListing, State: kit.Built,
+		Name: "verify", Then: []string{"approve"}, Order: Order, Spec: true, Context: kit.InProject, Ends: kit.EndsListing, State: kit.Built,
 		Summary: "Test that this project's own tool settings still hold the rules",
 		Examples: [2]kit.Example{
 			{Line: "gragas verify", Does: "test the settings"},
 			{Line: "gragas verify --json", Does: "as one JSON document"},
 		},
+		Writes:   []string{"this machine's record of approved commands (approve)"},
 		Exits:    []model.Word{model.Done, model.Findings, model.Refused, model.NotReady, model.Busy},
 		JSONKind: "verify",
 	}
@@ -46,15 +48,21 @@ counts as holding. It ends with findings where a rule doesn't hold, and
 not ready where a tool cannot be run. It runs only when asked: check does
 not start it. In a rulebook's folder, gragas prove tests the examples.
 
+A claim can name a command that tries its rule's examples. verify runs it
+only after a person said yes to it on this machine: gragas verify approve
+shows each one.
+
   gragas verify
   gragas verify --json`
 
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
-	return &cobra.Command{
+	c := &cobra.Command{
 		Use: "verify", Short: Row().Summary, Long: long, Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error { return s.Exit(run(c, s)) },
 	}
+	c.AddCommand(approve(s))
+	return c
 }
 
 func run(c *cobra.Command, s kit.Session) int {
@@ -100,11 +108,30 @@ func notReady(s kit.Session, err error) int {
 // said is the sentence beside the closing word: every answer is counted, so
 // what was not checked is never read as holding.
 func said(v model.Verify) string {
-	if len(v.Rules) == 0 {
+	var out []string
+	if len(v.Rules) != 0 {
+		out = append(out, fmt.Sprintf("of %s: %d hold, %d do not, %d not checked",
+			model.Plural(len(v.Rules), "rule"), v.Count(model.VerifyHolds), v.Count(model.VerifyNotHolding), v.Count(model.VerifyNotChecked)))
+	}
+	if len(v.Claims) != 0 {
+		out = append(out, fmt.Sprintf("of %s: %d proven, %d claimed alone, %d not checked",
+			model.Plural(len(v.Claims), "claim"), claimed(v, model.ClaimProven), claimed(v, model.ClaimNotProven), claimed(v, model.VerifyNotChecked)))
+	}
+	if len(out) == 0 {
 		return "nothing to verify: no rule that applies to this project is bound to a tool"
 	}
-	return fmt.Sprintf("of %s: %d hold, %d do not, %d not checked",
-		model.Plural(len(v.Rules), "rule"), v.Count(model.VerifyHolds), v.Count(model.VerifyNotHolding), v.Count(model.VerifyNotChecked))
+	return strings.Join(out, "; ")
+}
+
+// claimed is how many claims got answer.
+func claimed(v model.Verify, answer string) int {
+	n := 0
+	for _, c := range v.Claims {
+		if c.Answer == answer {
+			n++
+		}
+	}
+	return n
 }
 
 // next is the line to type after the answer, none after done.
@@ -113,6 +140,14 @@ func next(v model.Verify) string {
 		if r.Answer == model.VerifyNotHolding {
 			return "gragas explain " + string(r.Rule)
 		}
+	}
+	for _, c := range v.Claims {
+		if c.Answer == model.ClaimNotProven {
+			return "gragas explain " + string(c.Rule)
+		}
+	}
+	if slices.ContainsFunc(v.Claims, func(c model.VerifyClaim) bool { return c.Unrun }) {
+		return "gragas verify approve"
 	}
 	if v.Word() == model.NotReady {
 		return "gragas tools"
@@ -124,7 +159,7 @@ func next(v model.Verify) string {
 // answer for each rule.
 func lead(v model.Verify) []model.Block {
 	if len(v.Rules) == 0 {
-		return nil
+		return claimsListed(v)
 	}
 	var out []model.Block
 	if len(v.Tools) > 0 {
@@ -143,7 +178,21 @@ func lead(v model.Verify) []model.Block {
 			t.Rows = append(t.Rows, []string{string(r.Rule), r.Answer, broken(b)})
 		}
 	}
-	return append(out, model.Heading{Text: "Rules"}, t)
+	out = append(out, model.Heading{Text: "Rules"}, t)
+	return append(out, claimsListed(v)...)
+}
+
+// claimsListed is the answer for each claim that has a command, nothing where
+// there is none.
+func claimsListed(v model.Verify) []model.Block {
+	if len(v.Claims) == 0 {
+		return nil
+	}
+	t := model.Table{Columns: []model.Column{{Title: "rule", Priority: 9}, {Title: "claimed by", Priority: 6}, {Title: "answer", Priority: 8}, {Title: "why", Priority: 7}}}
+	for _, c := range v.Claims {
+		t.Rows = append(t.Rows, []string{string(c.Rule), c.Tool + " " + c.ToolRule, c.Answer, c.Why})
+	}
+	return []model.Block{model.Heading{Text: "Claims"}, t}
 }
 
 // ran is the level a tool was run at, or why it is not ready.

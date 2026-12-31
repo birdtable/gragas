@@ -1,5 +1,5 @@
 health of the fixture at 1.2.0
-set release resolved=false no-rules=false
+set release no-rules=false
 rules-held	0.8462	11/13
 entries-explained	1	16/16
 proof-pass-rate	0.75	3/4

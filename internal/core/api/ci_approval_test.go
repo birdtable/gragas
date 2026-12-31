@@ -34,7 +34,7 @@ func TestInitAndUpgradeSayTheLineOfCI(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			sum, err := pluginbundle.RowsDigest(lock.Plugins)
+			sum, err := pluginbundle.RowsDigest(lock.First().Plugins)
 			if err != nil {
 				t.Fatal(err)
 			}

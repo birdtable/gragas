@@ -22,7 +22,7 @@ func levelled(book model.Book, folder string, levels []model.PinLevel, day strin
 	packages []plugin.BuildPackage,
 ) (out []plugin.BuildPackage, rows []plugin.RuleLevel, unsaid []project.Levelled) {
 	rows = []plugin.RuleLevel{}
-	if len(levels) == 0 {
+	if len(levels) == 0 && !slices.ContainsFunc(book.Rules, func(r model.Rule) bool { return r.Level != "" }) {
 		return packages, rows, nil
 	}
 	if folder == "." {

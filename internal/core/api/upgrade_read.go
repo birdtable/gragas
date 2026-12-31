@@ -56,6 +56,11 @@ type upgradeRead struct {
 	checksums []byte
 	// skips are the pin's skips as a switch leaves them, nil for as they are.
 	skips []model.Skip
+	// several is the move of one rulebook of several, nil for a pin of one. l
+	// is the moved entry's view (Loaded.Of) while the releases are read, and
+	// the whole project once the files are made, with at the entry's place.
+	several *severalMove
+	at      int
 	// recordOwed says the record of weaker lines lacks a tool of the lock's
 	// release that upgrade can compare, which is work of its own
 	recordOwed bool
@@ -78,6 +83,9 @@ type machineState struct {
 	own  bool
 }
 
+// moved is the entry of the pin that the move is of.
+func (r upgradeRead) moved() model.PinEntry { return r.l.Pin.Entries()[r.at] }
+
 // newest is the highest version the source lists and does not withdraw, ""
 // when there is none.
 func (s upgradeSource) newest() string {
@@ -95,6 +103,9 @@ type upgradeGot struct {
 	code     codeYes
 	src      upgradeSource
 	from, to pinnedRelease
+	// one is the target alone, which to is joined from where the pin lists
+	// several.
+	one pinnedRelease
 	// place is where the target is installed, for the next lock.
 	place string
 }
@@ -204,7 +215,7 @@ func holdHint(pin pinned) string {
 func (r upgradeRead) locked(ctx context.Context) (pinnedRelease, error) {
 	version := r.lock.ReleaseVersion()
 	pin := pinned{role: "release", rulebook: r.l.Pin.Rulebook, version: version, source: r.l.Pin.Source,
-		hash: r.lock.Fingerprint, field: r.lockFile + ": fingerprint", commit: r.lock.Commit}
+		hash: r.lock.First().Fingerprint, field: r.lockFile + ": fingerprint", commit: r.lock.First().Commit}
 	got, err := r.fetched(ctx, pin, "put "+r.lockFile+" back as it was committed, or "+r.maintainer("whether release "+version+" was changed"), r.packages.ofLock)
 	if err != nil {
 		return pinnedRelease{}, err

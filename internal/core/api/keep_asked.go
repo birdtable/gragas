@@ -6,6 +6,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -43,6 +44,10 @@ type OpenLine struct {
 	line project.WeakLine
 	// standing are the skips the pin holds
 	standing []model.Skip
+	// value keeps its value for good, nil where no line of change can
+	value *valueKept
+	// asking is what is asked of a line that keeps it
+	asking project.Asking
 }
 
 // keeping is what a change holds of the question: the lines its last plan
@@ -53,6 +58,13 @@ type keeping struct {
 	today string
 	open  []OpenLine
 	added []model.Skip
+	// changed are the lines of change answered for, settled as their rules
+	// read them by settle
+	changed []model.PinChange
+	settled []project.Changed
+	settle  func(model.PinChange, []model.PinChange, []model.Skip) ([]project.Changed, error)
+	// taken are the lines of the project's own that a kept value has said again
+	taken []string
 	// own are the project's lines that are weaker than the release, or of an
 	// effect that can't be told, as the plan made last compared them
 	own []project.PlanOwn
@@ -106,13 +118,35 @@ func (c *Change) Keep(line OpenLine, until, reason, owner string) error {
 	if err != nil {
 		return fmt.Errorf("%w", err)
 	}
+	for _, s := range skips {
+		if err := line.asking.RefuseSkip(s); err != nil {
+			return lineRefused(err, c.question.say)
+		}
+	}
+	if err := c.question.skipsHeld(slices.Concat(c.question.added, skips)); err != nil {
+		return fmt.Errorf("%w", err)
+	}
 	c.question.added = append(c.question.added, skips...)
 	return nil
+}
+
+// lineRefused is err, the refusal of a line a question would add, with the line
+// to write beside what it says, as mask has its words.
+func lineRefused(err error, mask func(string) string) error {
+	refused, ok := errors.AsType[*project.WaiveRefused](err)
+	if !ok {
+		return err
+	}
+	refused.Mask(mask)
+	return fmt.Errorf("%w: %s", refused, refused.Hint)
 }
 
 // StillOpen is line with the rules no skip leaves out yet, and false where an
 // answer for another line has covered them all.
 func (c *Change) StillOpen(line OpenLine) (OpenLine, bool) {
+	if c.question.valueHeld(line) {
+		return line, false
+	}
 	open := line.line.Open(slices.Concat(line.standing, c.question.added), c.question.today)
 	if len(open) == len(line.line.Rules) {
 		return line, true
@@ -141,7 +175,7 @@ func (c *Change) ask(k *keeping) {
 	c.spec.Plan = func(ctx context.Context) (model.Plan, error) {
 		k.open = nil
 		pl, err := plan(ctx)
-		if err == nil && len(k.added) > 0 {
+		if err == nil && k.answers() > 0 {
 			pl.Delta.Changes = append(pl.Delta.Changes, k.changes()...)
 			pl.Sections = append(pl.Sections, k.section()...)
 		}
@@ -149,14 +183,14 @@ func (c *Change) ask(k *keeping) {
 	}
 	c.spec.Render = func(d model.Delta) ([]model.Target, error) {
 		targets, err := render(d)
-		if err != nil || len(k.added) == 0 {
+		if err != nil || k.answers() == 0 {
 			return targets, err
 		}
 		return k.written(c.p.Tree, c.root, targets)
 	}
 }
 
-// written is targets with the skips added to the pin: to the pin the change
+// written is targets with the skips and changes added to the pin: to the pin the change
 // writes anyway, or else to the one that is there.
 func (k *keeping) written(tree port.Tree, root model.Root, targets []model.Target) ([]model.Target, error) {
 	out := slices.Clone(targets)
@@ -175,6 +209,13 @@ func (k *keeping) written(tree port.Tree, root model.Root, targets []model.Targe
 		}
 		out[at].Data = data
 	}
+	for _, c := range k.changed {
+		data, err := project.AddChange(out[at].Data, c)
+		if err != nil {
+			return nil, fmt.Errorf("add the change to the pin: %w", pinRefused(err))
+		}
+		out[at].Data = data
+	}
 	return out, nil
 }
 
@@ -182,6 +223,9 @@ func (k *keeping) changes() []model.Change {
 	out := make([]model.Change, len(k.added))
 	for i, s := range k.added {
 		out[i] = model.Change{Entity: "skip:" + s.Rule, Field: "rule", After: s.Rule}
+	}
+	for _, c := range k.changed {
+		out = append(out, model.Change{Entity: "change:" + c.Rule, Field: "value", Before: valueText(c.Was), After: valueText(c.Value)})
 	}
 	return out
 }
@@ -207,6 +251,12 @@ func (k *keeping) section() []model.Section {
 				continue
 			}
 			lines[i] = row + " to " + s.Until + ", owner " + say(s.Owner) + ": " + reason
+		}
+		for _, c := range k.changed {
+			lines = append(lines, changeRow(c, say))
+		}
+		for _, take := range k.taken {
+			lines = append(lines, say(take))
 		}
 		return []model.Section{{Title: "Lines you keep", Lines: lines}}
 	})
