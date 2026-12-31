@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -47,13 +48,18 @@ func TestCheckSaysWhichHookGitDoesNotStart(t *testing.T) {
 		parts   []string
 		found   []string
 		rows    int
+		ci      bool
 	}{
-		"nothing there":        {hooksFolder{listedIndex: index}, []string{"gates", "go", "supply"}, []string{"lefthook install"}, 0},
-		"armed":                {hooksFolder{listedIndex: index, here: model.HooksHere{Files: map[string]model.HookThere{"pre-commit": {}}}}, []string{"gates", "go", "supply"}, nil, 0},
-		"the part not pinned":  {hooksFolder{listedIndex: index}, []string{"go", "supply"}, nil, 0},
-		"git would not answer": {hooksFolder{listedIndex: index, err: errors.New("fatal: /home/someone/elsewhere")}, []string{"gates", "go", "supply"}, nil, 1},
+		"nothing there":        {hooksFolder{listedIndex: index}, []string{"gates", "go", "supply"}, []string{"lefthook install"}, 0, false},
+		"on CI":                {hooksFolder{listedIndex: index}, []string{"gates", "go", "supply"}, nil, 0, true},
+		"armed":                {hooksFolder{listedIndex: index, here: model.HooksHere{Files: map[string]model.HookThere{"pre-commit": {}}}}, []string{"gates", "go", "supply"}, nil, 0, false},
+		"the part not pinned":  {hooksFolder{listedIndex: index}, []string{"go", "supply"}, nil, 0, false},
+		"git would not answer": {hooksFolder{listedIndex: index, err: errors.New("fatal: /home/someone/elsewhere")}, []string{"gates", "go", "supply"}, nil, 1, false},
 	} {
-		got := heldUnderIndex(t, c.parts, files, nil, func() (port.History, error) { return c.history, nil })
+		got := heldUnderAsk(t, c.parts, files, nil, func(a *coreapi.ProjectAsk) {
+			a.CI = c.ci
+			a.OpenHistory = func() (port.History, error) { return c.history, nil }
+		})
 		var found []string
 		for _, f := range ofKind(got, model.GateHooksNotRun) {
 			found = append(found, f.Fix)

@@ -42,6 +42,12 @@ func heldUnderParts(t *testing.T, parts []string, files map[string]string, bound
 // heldUnderIndex is heldUnderParts with the history open opens, nil for none.
 func heldUnderIndex(t *testing.T, parts []string, files map[string]string, bound []string, open func() (port.History, error), rules ...string) model.ProjectCheck {
 	t.Helper()
+	return heldUnderAsk(t, parts, files, bound, func(a *coreapi.ProjectAsk) { a.OpenHistory = open }, rules...)
+}
+
+// heldUnderAsk is heldUnderIndex with the ask set by set.
+func heldUnderAsk(t *testing.T, parts []string, files map[string]string, bound []string, set func(*coreapi.ProjectAsk), rules ...string) model.ProjectCheck {
+	t.Helper()
 	stated := func(id string) model.Rule {
 		r := gatesRule(id)
 		bind := model.Binding{Tool: "gragas", Target: "config", Key: "tiers", Severity: "error", Rung: 0, RunPoint: "push"}
@@ -91,7 +97,8 @@ func heldUnderIndex(t *testing.T, parts []string, files map[string]string, bound
 		t.Fatalf("the checks file was refused: %v", err)
 	}
 	a := asked()
-	a.Files, a.Tiers, a.OpenHistory = names, tt, open
+	a.Files, a.Tiers = names, tt
+	set(&a)
 	got, err := coreapi.CheckProjectLoaded(t.Context(), w.Ports(), l, a)
 	if err != nil {
 		t.Fatal(err)
