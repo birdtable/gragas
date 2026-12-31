@@ -40,7 +40,9 @@ type leaveRun struct {
 	findings int
 	lines    map[string]int
 	from     leavesRelease
-	out      project.Leave
+	// record is the record of weaker lines, empty where it does not read
+	record project.WeakerRecord
+	out    project.Leave
 	// lost are the records git has no copy of as they are, and nested the
 	// projects below this one; unlooked is why those could not be looked for.
 	lost, nested []string
@@ -191,6 +193,9 @@ func (r *leaveRun) records() error {
 	r.ask.Records = []project.LeaveRecord{
 		fault(weakerRecordPath, func(data []byte) error {
 			record, err := parseRecord(r.p.Owned, r.la.Project.NamesFile, weakerRecordPath, data)
+			if err == nil {
+				r.record = record
+			}
 			for _, row := range record.Findings {
 				r.findings += row.Count
 			}

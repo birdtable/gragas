@@ -17,8 +17,10 @@ import (
 )
 
 const (
-	offLine      = `{"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"base.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
-	recordedOff  = standinRow + offLine
+	offLine     = `{"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"base.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	recordedOff = standinRow + offLine
+	// keptGone is that line as a write keeps it once it is gone
+	keptGone     = `{"file":"` + ownAt + `","format":1,"kind":"weaker-gone","rule":"base.errors.9","text":"e off","theirs":"\"off\"","tool":"standin"}` + "\n"
 	recordedGone = standinRow + `{"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"base.errors.9","text":"e off","theirs":"\"off\"","tool":"standin"}` + "\n"
 )
 
@@ -82,8 +84,8 @@ func TestInitAndUpgradeWriteTheRecordOfWeakerLines(t *testing.T) {
 			"a tool named with no line":      {own: ownThree, record: new(standinRow), want: new(standinRow)},
 			"only another tool named":        {own: ownThree, record: new(otherTool), want: new(otherTool + recordedOff)},
 			"old findings stay":              {own: ownThree, record: new(otherTool + foundRows), want: new(otherTool + recordedOff + foundRows)},
-			"a line gone, a new one unadded": {own: ownThree, record: new(recordedGone), want: new(standinRow)},
-			"a line gone, one stays":         {own: ownThree, record: new(recordedOff + strings.TrimPrefix(recordedGone, standinRow)), want: new(recordedOff)},
+			"a line gone, a new one unadded": {own: ownThree, record: new(recordedGone), want: new(standinRow + keptGone)},
+			"a line gone, one stays":         {own: ownThree, record: new(recordedOff + strings.TrimPrefix(recordedGone, standinRow)), want: new(recordedOff + keptGone)},
 			"failed, the record stays":       {own: ownThree, record: new(recordedGone), install: failing, want: new(recordedGone)},
 			"values that are the same":       {own: ownThree, install: printing(says("warn"), says("warn")), want: new(standinRow + warnRow + warnRow)},
 			"no value":                       {own: ownThree, install: printing(nil), want: new(standinRow)},

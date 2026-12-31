@@ -2,7 +2,7 @@ package coreapi
 
 // The record of weaker lines (.gragas/baseline.jsonl) as init and upgrade
 // write it: a tool it does not name is written once, whole, and after that the
-// tool's lines only shrink.
+// tool's lines only shrink, and each that goes is kept as gone.
 
 import (
 	"errors"
@@ -146,8 +146,10 @@ func (s *weakerSeen) weakerRecordWrite(tree port.Tree, root model.Root, folder s
 	next := project.WeakerRecord{Tools: slices.Concat(record.Tools, added), Lines: s.stillThere(tree, root, record.Lines),
 		FindingTools: record.FindingTools, Findings: record.Findings}
 	gone := len(record.Lines) - len(next.Lines)
+	next.Gone = s.goneLines(tree, root, record, next.Lines)
+	back, _ := project.MatchWeaker(next.Gone, record.Gone)
 	comments := s.comments.write(record, &next)
-	if len(added) == 0 && gone == 0 && len(comments) == 0 {
+	if len(added) == 0 && gone == 0 && len(back) == 0 && len(comments) == 0 {
 		return none()
 	}
 	news := 0
@@ -161,7 +163,7 @@ func (s *weakerSeen) weakerRecordWrite(tree port.Tree, root model.Root, folder s
 		return model.Target{}, model.Change{}, model.Input{}, false, []model.Section{{Title: unwrittenTitle, Lines: []string{say(err.Error())}}}
 	}
 	t.Path, t.Data, in.Path = file, bytes, file
-	c = model.Change{Entity: "file:" + file, Field: "content", After: recordSaid(there, added, news, gone, comments)}
+	c = model.Change{Entity: "file:" + file, Field: "content", After: recordSaid(there, added, news, gone, len(back), comments)}
 	return t, c, in, true, nil
 }
 
@@ -182,9 +184,9 @@ func recordBytes(file string, record project.WeakerRecord) ([]byte, error) {
 }
 
 // recordSaid is the plan's line for a write of the record: there says one was
-// there, added the tools it names from now on, news their weaker lines and gone
-// the recorded lines that go.
-func recordSaid(there bool, added []string, news, gone int, comments []string) string {
+// there, added the tools it names from now on, news their weaker lines, gone
+// the recorded lines that go and back the gone ones that are there again.
+func recordSaid(there bool, added []string, news, gone, back int, comments []string) string {
 	var said []string
 	switch {
 	case len(added) == 0:
@@ -195,6 +197,9 @@ func recordSaid(there bool, added []string, news, gone int, comments []string) s
 	}
 	if there && gone > 0 {
 		said = append(said, fmt.Sprintf("drops recorded lines that are gone from your files (%d)", gone))
+	}
+	if back > 0 {
+		said = append(said, fmt.Sprintf("forgets lines it kept as gone that are back (%d)", back))
 	}
 	said = append(said, comments...)
 	return strings.Join(said, "; ")
