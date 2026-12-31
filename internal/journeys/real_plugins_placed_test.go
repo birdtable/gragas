@@ -29,7 +29,7 @@ func placedBook() map[string]string {
 		return `{"description":"` + name + `","hand_written_presets":false,"parts":[],"tool_id":"` + name + `"}` + "\n"
 	}
 	return map[string]string{
-		"rulebook.json": `{"contract":3,"name":"example","version":"1.0.0","kind":"base","language":"en","min_engine":"0.1.0",` +
+		"rulebook.json": `{"contract":3,"name":"example","version":"1.0.0","kind":"base","language":"en","min_engine":"0.13.0",` +
 			`"licence_rules":"CC-BY-4.0","licence_presets":"CC-BY-4.0","contribution":"open","decision_required":false,"trial_releases":1,` +
 			`"review_days":30,"statement_words":0,"reasoning_words":0,"checker_second_reviewer":true,"checker_proof":"sandboxed",` +
 			`"presets_in_tree":false,"rule_file_dimensions":["layer","part","concern"],"owners":[{"checker_publishers":false,"owner_id":"team-a"}],` +
