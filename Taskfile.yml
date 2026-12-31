@@ -164,6 +164,9 @@ vars:
   # the job's TEST_TIMEOUT on Windows.
   GRAGAS_CMD: github.com/birdtable/gragas/cmd/gragas
   GRAGAS_HALF: ^TestA
+  # The one test of cmd/gragas that the release's -race runs leave out and test-heavy-commands runs, alone and without
+  # -race: each query it asks is limited by the wall clock (cmd/gragas/standing_store_test.go).
+  SCALE_ALONE: ^TestStandingAnswersAtScaleRules$
   # The package that job tests after cmd/gragas has ended: its large-file test holds its own two minutes, which it
   # outran under -race on a runner it shared with the rest of the tests.
   CORE_API: github.com/birdtable/gragas/internal/core/api
@@ -1860,7 +1863,7 @@ tasks:
     desc: The release's run of test again, -race, shuffled, nothing from Go's test cache
     cmds:
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '{{.SCALE_ALONE}}' \
             $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.HEAVY}})
         timeout: 30m
 
@@ -1872,7 +1875,7 @@ tasks:
     internal: true
     cmds:
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '{{.SCALE_ALONE}}' \
             $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}} {{.GIT_PKG}} {{.ROOT_PKG}})
         timeout: 55m
 
@@ -1880,11 +1883,11 @@ tasks:
     internal: true
     cmds:
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
-            -skip '{{.GRAGAS_HALF}}' {{.GRAGAS_CMD}}
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '{{.GRAGAS_HALF}}|{{.SCALE_ALONE}}' \
+            {{.GRAGAS_CMD}}
         timeout: 30m
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '{{.SCALE_ALONE}}' \
             {{.CORE_API}}
         timeout: 30m
 
@@ -1892,11 +1895,11 @@ tasks:
     internal: true
     cmds:
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '{{.SCALE_ALONE}}' \
             -run '{{.GRAGAS_HALF}}' {{.GRAGAS_CMD}}
         timeout: 30m
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '{{.SCALE_ALONE}}' \
             {{.GIT_PKG}}
         timeout: 30m
 
@@ -1904,7 +1907,7 @@ tasks:
     internal: true
     cmds:
       - cmd: |
-          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '{{.SCALE_ALONE}}' \
             {{.ROOT_PKG}}
         timeout: 30m
 
@@ -1944,6 +1947,9 @@ tasks:
       # One package a command, one after another.
       - for: {var: HEAVY_CMDS}
         cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.ITEM}}"
+        timeout: 30m
+      # The test test-uncached leaves to this step (SCALE_ALONE).
+      - cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -run '{{.SCALE_ALONE}}' {{.GRAGAS_CMD}}"
         timeout: 30m
 
   release-guard:

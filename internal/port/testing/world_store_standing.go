@@ -12,7 +12,7 @@ import (
 // the rules bound to it as WITH tables (link.StandingQuery). The fake runs no
 // SQL, so it answers from the bound rows, as the view would. That the view and
 // these words agree is held over a real store by cmd/gragas
-// (TestTheStandingQueries).
+// (TestTheFakeStoreAnswersTheStandingQueryAsTheViewDoes).
 const standingHead = "WITH rules(rule_id, status, strength) AS ("
 
 // standingRows answers the standing query, or says it is another one.

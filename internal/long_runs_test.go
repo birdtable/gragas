@@ -180,7 +180,12 @@ func releaseSharesProblems(tasks map[string]releaseTfTask) []string {
 		}
 		want := make([]line, len(runs))
 		for i, packages := range runs {
-			want[i] = line{Cmd: strings.Replace(whole[0].Cmd, rest, packages, 1), Timeout: timeout}
+			cmd := strings.Replace(whole[0].Cmd, rest, packages, 1)
+			// go test keeps the last -skip alone, so the half of cmd/gragas names both patterns in one.
+			if half, ok := strings.CutPrefix(packages, "-skip '{{.GRAGAS_HALF}}' "); ok {
+				cmd = strings.Replace(strings.Replace(whole[0].Cmd, rest, half, 1), "-skip '{{.SCALE_ALONE}}'", "-skip '{{.GRAGAS_HALF}}|{{.SCALE_ALONE}}'", 1)
+			}
+			want[i] = line{Cmd: cmd, Timeout: timeout}
 		}
 		if !slices.Equal(lines(name), want) {
 			out = append(out, name+" is not test-uncached's command over "+strings.Join(runs, ", then ")+", with a timeout of "+timeout)
@@ -239,7 +244,13 @@ func releasePartsProblems(tasks map[string]releaseTfTask) []string {
 	}
 	once := releaseLeaves(tasks, "release-members", lists)
 	for _, task := range releaseAlone() {
-		once[task]++
+		if !lists[task] {
+			once[task]++
+			continue
+		}
+		for leaf := range releaseLeaves(tasks, task, lists) {
+			once[leaf]++
+		}
 	}
 	for task := range once {
 		if n := runs(task); n != 1 {
@@ -677,8 +688,9 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 	}
 	const testsMembers = "  release-tests-members:\n    internal: true\n    deps:\n      - task: test-uncached-apart\n      - task: gate-tests\n      - task: pty\n"
 	const checksMembers = "  release-checks-members:\n    internal: true\n    deps:\n      - task: push-checks\n        vars: {SKIP_UNCHANGED: \"0\"}\n      - task: full-checks\n        vars: {SKIP_UNCHANGED: \"0\"}\n      - task: names\n"
-	const run = "      - cmd: |\n          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            "
-	const gragasRun, apiRun = run + "-skip '{{.GRAGAS_HALF}}' {{.GRAGAS_CMD}}\n        timeout: 30m\n", run + "{{.CORE_API}}\n        timeout: 30m\n"
+	const flags = "      - cmd: |\n          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} "
+	const run = flags + "-skip '{{.SCALE_ALONE}}' \\\n            "
+	const gragasRun, apiRun = flags + "-skip '{{.GRAGAS_HALF}}|{{.SCALE_ALONE}}' \\\n            {{.GRAGAS_CMD}}\n        timeout: 30m\n", run + "{{.CORE_API}}\n        timeout: 30m\n"
 	const halfRun, gitRun = run + "-run '{{.GRAGAS_HALF}}' {{.GRAGAS_CMD}}\n        timeout: 30m\n", run + "{{.GIT_PKG}}\n        timeout: 30m\n"
 	const rootRun = run + "{{.ROOT_PKG}}\n        timeout: 30m\n"
 	const apartPackages = "tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}} {{.GIT_PKG}} {{.ROOT_PKG}}"
@@ -698,7 +710,7 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 		{"a member left out of the checks part", checksMembers, strings.Replace(checksMembers, "      - task: names\n", "", 1)},
 		{"the whole scan in the checks part too", checksMembers, checksMembers + "      - task: secrets-full\n"},
 		{"the package apart run by no part", "      - task: test-uncached-gragas\n\n", "\n"},
-		{"a share without -race", "-- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            -skip", "-- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            -skip"},
+		{"a share without -race", gragasRun, strings.Replace(gragasRun, "-race ", "", 1)},
 		{"a package left out of every share", apartPackages, apartPackages + " ./internal/core"},
 		{"the tests part's share at test-uncached's time", apartPackages + ")\n        timeout: " + apartTimeout, apartPackages + ")\n        timeout: 30m"},
 		{"the open lists left out of the checks part", "      - task: open-lists\n        timeout: 1m\n      # A red step", "      # A red step"},

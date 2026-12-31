@@ -13,23 +13,13 @@ import (
 	"github.com/birdtable/gragas/internal/scaletest"
 )
 
-// TestTheStandingQueries asks both sets of the queries that judge standing
-// of the real store, one set after the other: the product's limit on a query is
-// the wall clock's, and under the race detector the two sets beside each other
-// on a hosted runner pass it.
-func TestTheStandingQueries(t *testing.T) {
-	t.Parallel()
-	theFakeAnswersAsTheViewDoes(t)
-	theStandingQueriesAnswerAtScale(t)
-}
-
-// theFakeAnswersAsTheViewDoes holds the fake of port/testing, which judges standing in Go, to rule_standing on a rule for
+// TestTheFakeStoreAnswersTheStandingQueryAsTheViewDoes holds the fake of port/testing, which judges standing in Go, to rule_standing on a rule for
 // each way a binding counts, blocked ones among them. The store is made as the
 // wiring makes it, so its fill runs on the empty rulebook too. Risk: the tests
 // of the core pass on the fake while the view says another standing, or the
 // fill reads a table that load did not declare.
-func theFakeAnswersAsTheViewDoes(t *testing.T) {
-	t.Helper()
+func TestTheFakeStoreAnswersTheStandingQueryAsTheViewDoes(t *testing.T) {
+	t.Parallel()
 	rules, grid, chain := scaletest.StandingRules()
 	answer := func(s port.Store) []model.Held {
 		held, err := coreapi.ViewStanding(t.Context(), port.Ports{Store: s}, nil, model.Book{Rules: rules}, grid, chain)
@@ -64,12 +54,19 @@ func theFakeAnswersAsTheViewDoes(t *testing.T) {
 	}
 }
 
-// theStandingQueriesAnswerAtScale: the queries that judge standing, which bind
+// TestStandingAnswersAtScaleRules: the queries that judge standing, which bind
 // each rule, binding and fact as a value, answer for scaleRules rules through
 // the real store, inside its limits on a query. The time is said. Risk: check,
 // coverage and release all end with an error on a large rulebook.
-func theStandingQueriesAnswerAtScale(t *testing.T) {
-	t.Helper()
+//
+// A query is limited by the wall clock, so the test runs beside no other of
+// the package, and the release tier leaves it out of its -race run
+// (SCALE_ALONE) and asks it in test-heavy, which runs alone. The same code
+// runs under -race on a small book
+// (TestTheFakeStoreAnswersTheStandingQueryAsTheViewDoes).
+//
+//nolint:paralleltest // serial: the wall clock limit of a query, which tests beside it use up
+func TestStandingAnswersAtScaleRules(t *testing.T) {
 	each, grid, chain := scaletest.StandingRules()
 	rules := make([]model.Rule, scaleRules)
 	for i := range rules {

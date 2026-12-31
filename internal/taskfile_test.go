@@ -2533,6 +2533,14 @@ func TestThePushesTestRunsEveryPackageHeavyOnesToo(t *testing.T) {
 		t.Errorf("test-heavy-commands does not run each heavy package beneath hatch, with -count=1 and shuffle: want the line %q", want)
 	}
 	taskfile := read(t, "Taskfile.yml")
+	// What the release's -race run leaves out by name is a test that exists, and test-heavy asks it.
+	alone := strings.Trim(varLine(taskfile, "SCALE_ALONE"), "^$")
+	if !strings.Contains(read(t, "cmd/gragas/standing_store_test.go"), "func "+alone+"(t *testing.T)") {
+		t.Errorf("SCALE_ALONE names %q, no test of cmd/gragas/standing_store_test.go", alone)
+	}
+	if want := "      - cmd: \"" + hatchTestsRun + "-shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -run '{{.SCALE_ALONE}}' {{.GRAGAS_CMD}}\"\n"; !strings.Contains(taskSection(t, "test-heavy-commands"), want) {
+		t.Errorf("test-heavy-commands does not ask what test-uncached leaves out: want the line %q", want)
+	}
 	if got, want := varLine(taskfile, "JOURNEYS")+" "+varLine(taskfile, "HEAVY_CMDS"), varLine(taskfile, "HEAVY"); got != want {
 		t.Errorf("JOURNEYS and HEAVY_CMDS are %q, not HEAVY's %q", got, want)
 	}
