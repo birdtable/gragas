@@ -36,8 +36,8 @@ func TestTheReleaseTierKeepsWhatATreeMustPassBeforeATag(t *testing.T) {
 		want []string
 	}{
 		{"release", []string{"gate-build"}},
-		{"release-body", []string{"tools-check", "release-guard", "open-lists", "warm", "release-members", "lint", "self-check"}},
-		{"release-members", []string{"push-checks", "full-checks", "test-uncached", "gate-tests", "test-heavy", "names", "secrets-full", "pty"}},
+		{"release-body", []string{"tools-check", "release-guard", "open-lists", "warm", "release-members", "lint", "test-heavy", "secrets-full", "self-check"}},
+		{"release-members", []string{"push-checks", "full-checks", "test-uncached", "gate-tests", "names", "pty"}},
 		{"release-recipe", []string{"release-fetch", "release", "cross", "crash", "release-build"}},
 		{"release-publish", []string{"gate-build", "release-fetch", "tools-check", "release-guard-tagged", "release-build", "release-undraft"}},
 	} {

@@ -615,9 +615,15 @@ tasks:
         timeout: 10m
       - task: release-members
         timeout: 113m
-      # lint runs alone, after the members: beside them it ran past its time limit.
+      # lint, test-heavy and secrets-full run alone, one after another, after the members: beside them lint ran past its
+      # time limit on a hosted macOS runner, and on Linux the scan ran past its own and a journey's terminal step past
+      # its wait.
       - task: lint
         timeout: 10m
+      - task: test-heavy
+        timeout: 60m
+      - task: secrets-full
+        timeout: 40m
       # self-check fetches into this tree's .gragas/, so it runs after the members, never beside the tests.
       - task: self-check
         timeout: 10m
@@ -634,9 +640,7 @@ tasks:
         vars: {SKIP_UNCHANGED: "0"}
       - task: test-uncached
       - task: gate-tests
-      - task: test-heavy
       - task: names
-      - task: secrets-full
       - task: pty
 
   # The tier in parts for the night's rows, which together are longer than one job may run: the tests, cmd/gragas's and internal/core/api's, ./internal's, the

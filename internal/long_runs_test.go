@@ -188,7 +188,7 @@ func releaseSharesProblems(tasks map[string]releaseTfTask) []string {
 
 // releasePartsProblems is what is wrong with the parts of the release tier against release-body, which a person's release runs whole:
 // a task of release-body that no part runs, one a part runs that release-body does not (gate-build, which a part builds the
-// gate with, aside), and a member of release-members that the parts do not run exactly once; test-uncached stands for its
+// gate with, aside), and a member of release-members, or a task release-body runs alone, that the parts do not run exactly once; test-uncached stands for its
 // shares, each run once. Without it a member added to release-members and to no part drops out of the night, red nowhere.
 func releasePartsProblems(tasks map[string]releaseTfTask) []string {
 	var out []string
@@ -234,7 +234,11 @@ func releasePartsProblems(tasks map[string]releaseTfTask) []string {
 			out = append(out, task+" is run by release-body but by no part of the tier")
 		}
 	}
-	for task := range releaseLeaves(tasks, "release-members", lists) {
+	once := releaseLeaves(tasks, "release-members", lists)
+	for _, task := range releaseAlone() {
+		once[task]++
+	}
+	for task := range once {
 		if n := runs(task); n != 1 {
 			out = append(out, "member "+task+" of release-members is run "+strconv.Itoa(n)+" times by the parts, not 1")
 		}
@@ -763,7 +767,7 @@ func TestTheNightScansTheWholeHistoryOnLinux(t *testing.T) {
 		{"the scan's part runs no scan", workflow, cut(taskfile, "      - task: secrets-full\n\n", "\n"), script},
 		{"the scan's script run by another target", workflow, cut(taskfile, "\n  ci-release-secrets:\n", "\n  ci-release-other:\n"), script},
 		{"release runs no release-body", workflow, cut(taskfile, "-- {{.TASK_EXE}} release-body --force ", "-- {{.TASK_EXE}} release-checks-part --force "), script},
-		{"secrets-full left out of the members", workflow, cut(taskfile, "      - task: secrets-full\n      - task: pty\n", "      - task: pty\n"), script},
+		{"secrets-full left out of release-body", workflow, cut(taskfile, "      - task: secrets-full\n        timeout: 40m\n      # self-check", "      # self-check"), script},
 	} {
 		if len(wholeScanProblems(t, plant.wf, plant.tf, plant.sh)) == 0 {
 			t.Errorf("plant %q: judged sound", plant.name)

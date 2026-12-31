@@ -1715,14 +1715,19 @@ func TestPreCommitRunsItsMembersAsDeps(t *testing.T) {
 // releaseMembers are the members only a release proves, deps of release-members beside
 // push-checks and full-checks.
 func releaseMembers() []string {
-	return []string{"test-uncached", "gate-tests", "test-heavy", "names", "secrets-full", "pty"}
+	return []string{"test-uncached", "gate-tests", "names", "pty"}
+}
+
+// releaseAlone are what release-body runs one after another, after the members: each ran past a limit beside them.
+func releaseAlone() []string {
+	return []string{"lint", "test-heavy", "secrets-full"}
 }
 
 // releaseShapeProblems holds of the text of release, release-members and push-checks with full-checks
 // that release calls no task and ends on the budget, whose release-body calls tools-check,
 // release-guard, warm and release-members, in that order (TestTheReleaseTierKeepsWhatATreeMustPassBeforeATag); that release-members is deps alone; that its deps are push-checks, full-checks and
 // every release member, test-uncached among them; that neither it nor push-checks holds
-// the cached test, which test-uncached covers; and that lint, which release-body runs alone, is beside no member.
+// the cached test, which test-uncached covers; and that what release-body runs alone is beside no member.
 func releaseShapeProblems(release, members, checks string) []string {
 	var bad []string
 	if got := callsIn(release); len(got) != 0 {
@@ -1744,8 +1749,10 @@ func releaseShapeProblems(release, members, checks string) []string {
 	if slices.Contains(deps, "test") || slices.Contains(callsIn(checks), "test") || slices.Contains(callsIn(release), "test") || slices.Contains(callsIn(release), "pre-push") || slices.Contains(callsIn(release), "full") {
 		bad = append(bad, "the release runs the cached test, or the whole push tier or full: test-uncached covers test's packages")
 	}
-	if slices.Contains(deps, "lint") || slices.Contains(callsIn(checks), "lint") {
-		bad = append(bad, "the release runs lint beside its members: it runs alone, after them")
+	for _, name := range releaseAlone() {
+		if slices.Contains(deps, name) || slices.Contains(callsIn(checks), name) {
+			bad = append(bad, "the release runs "+name+" beside its members: it runs alone, after them")
+		}
 	}
 	return bad
 }
@@ -1779,9 +1786,11 @@ func TestReleaseRunsItsMembersAsDepsAndTheCachedTestIsNotAmongThem(t *testing.T)
 	if len(releaseShapeProblems(release, members, inChecks)) == 0 {
 		t.Error("the cached test in push-checks, which the release takes, is not red")
 	}
-	lintBeside := strings.Replace(checks, "    deps:\n", "    deps:\n      - task: lint\n", 1)
-	if len(releaseShapeProblems(release, members, lintBeside)) == 0 {
-		t.Error("lint among the release's members is not red")
+	for _, name := range releaseAlone() {
+		beside := strings.Replace(members, "    deps:\n", "    deps:\n      - task: "+name+"\n", 1)
+		if len(releaseShapeProblems(release, beside, checks)) == 0 {
+			t.Errorf("%s among the release's members is not red", name)
+		}
 	}
 	noUncached := strings.Replace(members, "      - task: test-uncached\n", "", 1)
 	if len(releaseShapeProblems(release, noUncached, checks)) == 0 {
