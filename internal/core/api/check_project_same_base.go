@@ -112,9 +112,11 @@ func (c *placedCheck) ruleAtBase(ctx context.Context, pair model.PinPair) (model
 	}
 	now := book.Rules[i]
 	data, why, _, linked := fileAtBase(ctx, c.l, path.Join(c.l.Folder, project.LockPath), c.ask)
-	if why == "" && linked == "" && data != nil && c.l.Records.Lock != nil {
+	// a lock that holds no release is a lock too
+	lock := c.l.Records.Lock
+	if why == "" && linked == "" && data != nil && (lock.ReleaseVersion() != "" || lock.NoRelease()) {
 		was, err := project.ReadLockRecord(project.LockPath, data)
-		if err == nil && lockMoved(was, *c.l.Records.Lock) {
+		if err == nil && lockMoved(was, *lock) {
 			at, err := c.atBase(ctx, c.ports.FileNames, was)
 			if err != nil {
 				return model.Book{}, nil, err

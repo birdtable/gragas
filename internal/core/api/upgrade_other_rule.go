@@ -14,7 +14,9 @@ import (
 
 // otherRuleStop refuses an upgrade after which a line or a record of the
 // project would name another rule than the one it was written for, by the
-// rule's id or an old one.
+// rule's id or an old one. A replaces or a tightens of the project's own rule
+// that names, by its own id, a rule the release adds is taken: it goes in one
+// commit with the upgrade.
 func (w upgradeWrite) otherRuleStop(ctx context.Context, got upgradeGot) error {
 	from := namedFrom{l: w.r.l, packages: w.packages}
 	// the pin whole: a later rulebook's take is named by its entry
@@ -45,8 +47,13 @@ func (w upgradeWrite) otherRuleStop(ctx context.Context, got upgradeGot) error {
 	if err != nil {
 		return err
 	}
+	// check takes the id of an added rule in the own folder, and so does this
+	written := namedInRules(from.own)
 	var reached []string
 	for _, n := range named {
+		if slices.Contains(written, n) && addedRule(got.from.book().Rules, got.to.book().Rules, n.name) {
+			continue
+		}
 		if to, other := project.Reached(got.from.book().Rules, got.to.book().Rules, sameAcross(got.from, got.to), n.name); other {
 			line := fmt.Sprintf("%s names %s, which would be read as %s", n.where, w.r.said.say(n.name), w.r.said.say(string(to)))
 			if !slices.Contains(reached, line) {
@@ -59,6 +66,14 @@ func (w upgradeWrite) otherRuleStop(ctx context.Context, got upgradeGot) error {
 	}
 	return refusedUpgrade(advise("take out what is named, run "+w.r.command()+" again and write it anew for the rule meant; a release between the two may be moved to first with --to"),
 		"after the upgrade these would name another rule than the one each was written for: %s", strings.Join(reached, "; "))
+}
+
+// addedRule is whether name is the id of a rule of now that no rule of old has,
+// as its id or an old one.
+func addedRule(old, now []model.Rule, name string) bool {
+	id := model.RuleID(name)
+	return slices.ContainsFunc(now, func(r model.Rule) bool { return r.ID == id }) &&
+		!slices.ContainsFunc(old, func(r model.Rule) bool { return hasID(r, id) })
 }
 
 // ownIDTaken is the first of the project's own rules whose id a rule of rules

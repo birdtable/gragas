@@ -374,7 +374,7 @@ func TestAFolderRunsRefusalNamesTheFolder(t *testing.T) {
 		yaml  bool
 	}{
 		"a finding":    {rules: goRules(one, one), want: "finding(s)"},
-		"kept as YAML": {yaml: true, want: "write it as tables"},
+		"kept as YAML": {yaml: true, want: "run gragas check in it"},
 		"no rule":      {want: "holds no rule"},
 	} {
 		t.Run(name, func(t *testing.T) {

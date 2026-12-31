@@ -8,8 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/go-proc/proc"
-
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/port"
@@ -26,7 +24,7 @@ import (
 // Risk: a person moves the temp folder out of a work tree it was never in.
 func TestAStepsRefusedTempFolderIsNamedByTheFolderItIsIn(t *testing.T) {
 	// serial: it sets the temp folder of this process, which the step is judged by
-	t.Setenv(configtest.TempNames(t)[0], os.TempDir()) // set again below, by setTemp
+	t.Setenv(configtest.SetTemp(t, os.TempDir())) // set again below, by setTemp
 	for _, c := range []struct{ name, home string }{
 		{"the step's scratch folder", ""},
 		{"a folder the run is granted", private(t)},
@@ -64,7 +62,7 @@ func TestAStepsRefusedTempFolderIsNamedByTheFolderItIsIn(t *testing.T) {
 // error is answered as it came.
 func TestAStepWithNoSafeHomeIsRefused(t *testing.T) {
 	// serial: it sets the temp folder of this process, which the step is judged by
-	t.Setenv(configtest.TempNames(t)[0], os.TempDir()) // set again below, by setTemp
+	t.Setenv(configtest.SetTemp(t, os.TempDir())) // set again below, by setTemp
 	r, _, s, mark := heldStep(t, "")
 	setTemp(t, filepath.Join(filepath.FromSlash(s.Scratch.Dir), "tmp"))
 	_, err := stepRunOf(t, r)
@@ -84,15 +82,11 @@ func TestAStepWithNoSafeHomeIsRefused(t *testing.T) {
 	}
 }
 
-// setTemp sets this process's temp folder to one in base, made here: every
-// variable a system reads for it, as go-proc gives a run's.
+// setTemp sets this process's temp folder to base, made here.
 func setTemp(t *testing.T, base string) {
 	t.Helper()
-	for _, kv := range proc.HomeEnv(base) {
-		name, value, _ := strings.Cut(kv, "=")
-		t.Setenv(name, value)
-	}
-	if err := os.MkdirAll(os.TempDir(), 0o700); err != nil {
+	if err := os.MkdirAll(base, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	configtest.SetTemp(t, base)
 }

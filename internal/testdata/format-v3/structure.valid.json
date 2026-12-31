@@ -5,15 +5,13 @@
       {
         "slug": "language",
         "name": "Language",
-        "aliases": ["lang"],
         "parts": [
           {
             "slug": "go",
             "name": "Go",
-            "aliases": ["golang"],
             "owners": ["alex"],
             "concerns": [
-              {"slug": "errors", "name": "Errors", "aliases": ["failures"]},
+              {"slug": "errors", "name": "Errors"},
               {"slug": "naming", "name": "Naming"}
             ]
           }

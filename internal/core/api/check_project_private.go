@@ -15,21 +15,21 @@ import (
 // of got's entries, or, where no release was read, the one book was read from.
 // marked is the pin of that read.
 func privateRulebooks(got *pinnedRelease, book model.Book, marked bool) []model.PrivateRulebook {
-	var entries []pinnedRelease
+	var out []model.PrivateRulebook
+	add := func(id model.RulebookIdentity, marked bool) {
+		if id.Private {
+			out = append(out, model.PrivateRulebook{Rulebook: id.Name, TextsLeftOut: !marked})
+		}
+	}
 	switch {
 	case got == nil:
-		entries = []pinnedRelease{{built: &book, pin: pinned{marked: marked}}}
+		add(book.Identity, marked)
 	case got.entries != nil:
-		entries = got.entries
-	default:
-		entries = []pinnedRelease{*got}
-	}
-	var out []model.PrivateRulebook
-	for _, e := range entries {
-		id := e.book().Identity
-		if id.Private {
-			out = append(out, model.PrivateRulebook{Rulebook: id.Name, TextsLeftOut: !e.pin.marked})
+		for _, e := range got.entries {
+			add(e.book().Identity, e.pin.marked)
 		}
+	default:
+		add(got.book().Identity, got.pin.marked)
 	}
 	return out
 }

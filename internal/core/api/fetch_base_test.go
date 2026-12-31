@@ -21,6 +21,16 @@ func parentReleases(w *porttest.World) coreapi.Releases {
 	return coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
 }
 
+// explainsBase fetches the base of the rulebook at root, which explain reads
+// and does not fetch, and is what explain is asked with there.
+func explainsBase(t *testing.T, w *porttest.World, root model.Root) coreapi.ExplainAsk {
+	t.Helper()
+	if _, err := coreapi.FetchBase(t.Context(), w.Ports(), root, parentReleases(w), coreapi.FetchAsk{}); err != nil {
+		t.Fatal(err)
+	}
+	return coreapi.ExplainAsk{Contracts: w.Ports().Schema, Releases: parentReleases(w)}
+}
+
 // TestFetchBasePlansWithoutFetchingThenFetches: in a rulebook whose base the
 // releases cache does not hold, the plan names the pin and fetches nothing; the
 // fetch places the release; and a second fetch, or the plan, finds it held.

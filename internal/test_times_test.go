@@ -7,15 +7,27 @@ import (
 )
 
 // preparedTimesProblems is what is wrong with how gate/ci-prepare.sh gives go-lib's changes job the test times: inside
-// that job's block, before it leaves, gate/test-times.json is copied to the file split reads.
+// that job's block, before it leaves, gate/test-times.json and gate/test-times-each.json are each copied to the file
+// split reads.
 func preparedTimesProblems(script string) []string {
-	const from, copied = `if [ "${GITHUB_JOB:-}" = changes ]; then`, `cp gate/test-times.json "$RUNNER_TEMP/go-lib-times/times.json"`
+	const from = `if [ "${GITHUB_JOB:-}" = changes ]; then`
 	_, block, found := strings.Cut(script, from)
 	block, _, left := strings.Cut(block, "exit 0")
-	if !found || !left || !strings.Contains(block, copied) {
-		return []string{"the changes job does not get the times of gate/test-times.json"}
+	var problems []string
+	for file, line := range preparedTimesCopies() {
+		if !found || !left || !strings.Contains(block, line) {
+			problems = append(problems, "the changes job does not get the times of "+file)
+		}
 	}
-	return nil
+	return problems
+}
+
+// preparedTimesCopies is each file of times and the line that hands it to split.
+func preparedTimesCopies() map[string]string {
+	return map[string]string{
+		"gate/test-times.json":      `cp gate/test-times.json "$RUNNER_TEMP/go-lib-times/times.json"`,
+		"gate/test-times-each.json": `cp gate/test-times-each.json "$RUNNER_TEMP/go-lib-test-times/tests.json"`,
+	}
 }
 
 // TestTheSplitHasTestTimesWithNoCache: the unit jobs are cut by package time, and a package with no time weighs its
@@ -36,13 +48,14 @@ func TestTheSplitHasTestTimesWithNoCache(t *testing.T) {
 	for _, p := range preparedTimesProblems(prepare) {
 		t.Errorf("gate/ci-prepare.sh: %s", p)
 	}
-	const cp = `cp gate/test-times.json "$RUNNER_TEMP/go-lib-times/times.json"`
-	for _, planted := range []string{
-		strings.Replace(prepare, cp, "true", 1),
-		strings.Replace(prepare, cp, "true", 1) + "\n" + cp + "\n",
-	} {
-		if len(preparedTimesProblems(planted)) == 0 {
-			t.Error("a plant with no copy in the changes job is judged sound: the test reads nothing")
+	for file, cp := range preparedTimesCopies() {
+		for _, planted := range []string{
+			strings.Replace(prepare, cp, "true", 1),
+			strings.Replace(prepare, cp, "true", 1) + "\n" + cp + "\n",
+		} {
+			if len(preparedTimesProblems(planted)) == 0 {
+				t.Errorf("a plant with no copy of %s in the changes job is judged sound: the test reads nothing", file)
+			}
 		}
 	}
 }

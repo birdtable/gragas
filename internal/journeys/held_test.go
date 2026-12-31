@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -54,7 +55,7 @@ func newHeldRun(t *testing.T) held {
 	h := held{temp: shortTemp(t), rw: noLink(t, t.TempDir()), ro: noLink(t, t.TempDir()), outside: noLink(t, t.TempDir())}
 	h.code = filepath.Join(h.temp, "code")
 	h.writer = writer(t, h.ro)
-	h.tempNames = configtest.TempNames(t)
+	h.tempNames = slices.Collect(configtest.TempNames(t))
 	return h
 }
 

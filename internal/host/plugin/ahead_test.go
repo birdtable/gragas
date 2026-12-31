@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/api"
+
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -49,13 +52,12 @@ func middle() named { return named{"middle", say(strings.Repeat("a", 500)).bytes
 func large() named  { return named{"large", say(strings.Repeat("b", 5000)).bytes()} }
 func broken() named { return named{"broken", []byte("no module")} }
 
-// aheadEnded waits for the goroutine that compiles ahead, where one runs.
+// aheadEnded waits until nothing compiles ahead, and ends nothing itself.
 func aheadEnded(h *Host) {
-	h.mu.Lock()
-	done := h.ahead.done
-	h.mu.Unlock()
-	if done != nil {
-		<-done
+	for running := true; running; runtime.Gosched() {
+		h.mu.Lock()
+		running = h.ahead.end != nil
+		h.mu.Unlock()
 	}
 }
 
@@ -72,7 +74,7 @@ func entriesOf(t *testing.T, o *opened) error {
 func TestTheOtherModulesAreCompiledAheadOfTheirCalls(t *testing.T) {
 	t.Parallel()
 	r, o := opensOf(t, small(), middle(), large())
-	if r.host.rt != nil || r.host.ahead.done != nil {
+	if r.host.rt != nil || r.host.ahead.end != nil {
 		t.Fatal("an Open made the runtime or began to compile ahead")
 	}
 	if err := entriesOf(t, o[0]); err != nil {
@@ -173,10 +175,48 @@ func TestAModuleRefusedAheadIsSaidByItsCall(t *testing.T) {
 	}
 }
 
+// faulty is a runtime that compiles, and whose compiled modules make a pass of
+// gragas's own panic, which is no panic of the compile (recovered).
+type faulty struct{ wazero.Runtime }
+
+func (r faulty) CompileModule(ctx context.Context, wasm []byte) (wazero.CompiledModule, error) {
+	cm, err := r.Runtime.CompileModule(ctx, wasm)
+	return faultyModule{cm}, err
+}
+
+type faultyModule struct{ wazero.CompiledModule }
+
+func (faultyModule) ImportedFunctions() []api.FunctionDefinition { panic("planted fault") }
+
+// TestAPanicAheadIsMetByTheCall: a panic in gragas's own pass over a module that
+// compiles ahead ends nothing and leaves the plugin as it was, with no refusal,
+// and the call that needs the module meets the same panic, on its own goroutine.
+// Planted failure: the panic ahead kept as the module's refusal.
+func TestAPanicAheadIsMetByTheCall(t *testing.T) {
+	t.Parallel()
+	r, o := opensOf(t, small())
+	rt, _, err := r.host.runtime(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.host.rt = faulty{rt}
+	r.host.compileAhead(t.Context())
+	aheadEnded(r.host)
+	if r.host.compiles != 1 || o[0].cm != nil || o[0].refused != nil {
+		t.Fatalf("after the panic ahead: %d compiles, compiled %t, refused %v; want 1 and neither", r.host.compiles, o[0].cm != nil, o[0].refused)
+	}
+	defer func() {
+		if got := recover(); got != "planted fault" {
+			t.Errorf("the call met %v, want the panic of the pass", got)
+		}
+	}()
+	t.Errorf("the call = %v, want the panic of the pass", entriesOf(t, o[0]))
+}
+
 // TestTheEndStopsWhatCompilesAhead: StopAhead, and a context that ended, stop
 // the module that compiles ahead and wait for it. It is not refused, so a call
 // could compile it still, and nothing starts after StopAhead.
-// Planted failure: StopAhead not ending the goroutine's context.
+// Planted failure: StopAhead not ending the work's context.
 func TestTheEndStopsWhatCompilesAhead(t *testing.T) {
 	t.Parallel()
 	r, o := opensOf(t, named{"many", manyBodies()})
@@ -189,7 +229,7 @@ func TestTheEndStopsWhatCompilesAhead(t *testing.T) {
 		t.Errorf("%d compiles, compiled %t, refused %v; want none", h.compiles, o[0].cm != nil, o[0].refused)
 	}
 	h.compileAhead(t.Context())
-	if h.ahead.done != nil {
+	if h.ahead.end != nil {
 		t.Error("a compile ahead began after StopAhead")
 	}
 
@@ -209,7 +249,7 @@ func TestTheEndStopsWhatCompilesAhead(t *testing.T) {
 // its plugin's Close stopped while it ran leaves no refusal, and has ended when
 // StopAhead returns.
 // Planted failure: the stopped compile's end kept as the module's refusal, and
-// StopAhead not waiting for the goroutine.
+// StopAhead not waiting for the work.
 func TestAModuleStoppedAsItCompilesAheadIsNotRefused(t *testing.T) {
 	t.Parallel()
 	for name, end := range map[string]func(*Host, *opened){
@@ -229,7 +269,7 @@ func TestAModuleStoppedAsItCompilesAheadIsNotRefused(t *testing.T) {
 			r.host.compileAhead(t.Context())
 			for running := false; !running; runtime.Gosched() {
 				r.host.mu.Lock()
-				running = r.host.ahead.now != nil || r.host.ahead.done == nil
+				running = r.host.ahead.now != nil || r.host.ahead.end == nil
 				r.host.mu.Unlock()
 			}
 			end(r.host, o[0])
@@ -281,8 +321,8 @@ func TestKeptAnswersCompileNothingAhead(t *testing.T) {
 	if _, err := k.Build(t.Context(), plugin.BuildRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	if r.host.rt != nil || r.host.compiles != 0 || r.host.ahead.done != nil {
-		t.Errorf("kept answers: the runtime made %t, %d compiles, one ahead %t; want none", r.host.rt != nil, r.host.compiles, r.host.ahead.done != nil)
+	if r.host.rt != nil || r.host.compiles != 0 || r.host.ahead.end != nil {
+		t.Errorf("kept answers: the runtime made %t, %d compiles, one ahead %t; want none", r.host.rt != nil, r.host.compiles, r.host.ahead.end != nil)
 	}
 }
 
@@ -321,7 +361,7 @@ func TestAnswersOfAnEarlierRunLeaveEachModuleToItsCall(t *testing.T) {
 			r.host.turn <- struct{}{} // so that one that starts stays to be seen
 			r.host.compileAhead(t.Context())
 			r.host.mu.Lock()
-			started := r.host.ahead.done != nil
+			started := r.host.ahead.end != nil
 			r.host.mu.Unlock()
 			<-r.host.turn
 			aheadEnded(r.host)

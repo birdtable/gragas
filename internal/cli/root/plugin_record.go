@@ -3,6 +3,7 @@ package root
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -23,6 +24,7 @@ func (k kitSession) PluginRecord(ctx context.Context, cmd kit.Cmd, dir string) i
 		return s.die("the plugin record command was run with %T, not a cobra command", cmd)
 	}
 	s.applied = applyGiven(c)
+	dir = filepath.ToSlash(dir)
 	if code, ok := s.noFolderUnkept(c, dir); !ok {
 		return code
 	}
@@ -60,6 +62,11 @@ func recordFlagsOf(c *cobra.Command) (f recordFlags, err error) {
 	}
 	if f.caseName, err = c.Flags().GetString("case"); err != nil {
 		return f, fmt.Errorf("read case flag: %w", err)
+	}
+	for _, typed := range [][]string{f.config, f.fixtures} {
+		for i := range typed {
+			typed[i] = filepath.ToSlash(typed[i])
+		}
 	}
 	return f, nil
 }

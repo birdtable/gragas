@@ -87,9 +87,9 @@ func manifestScript(root model.Root, s *plugin.ProgramScript, mounts []string) (
 // cleaned. A climb out of the folder is the caller's to refuse, by its own
 // words, so ./NUL and a/../C:x are asked as NUL and C:x.
 func relFault(rel string) bool {
-	clean := path.Clean(rel)
+	clean := filepath.ToSlash(filepath.Clean(rel))
 	climbs := clean == ".." || strings.HasPrefix(clean, "../")
-	return rel == "" || strings.ContainsAny(rel, "\\\x00") || path.IsAbs(rel) || (!climbs && !filepath.IsLocal(clean))
+	return rel == "" || strings.ContainsAny(rel, "\\\x00") || strings.HasPrefix(rel, "/") || (!climbs && !filepath.IsLocal(clean))
 }
 
 // scriptBelow is the script rel names below the folder dir, the trust walk's
@@ -177,7 +177,7 @@ func (t *Tool) interpreterIn(dir, name string, in within) (string, error) {
 	}
 	// the program's file name on this system, as go-proc spells it.
 	file := proc.LocalFileName(name)
-	target, err := trust(interpreterSubject(name), path.Join(path.Clean(slash), file), t.cfg.Mounts)
+	target, err := trust(interpreterSubject(name), filepath.ToSlash(filepath.Join(dir, file)), t.cfg.Mounts)
 	if err != nil {
 		return "", err
 	}
@@ -185,7 +185,7 @@ func (t *Tool) interpreterIn(dir, name string, in within) (string, error) {
 		return "", err
 	}
 	if in.root != "" {
-		if err := t.envOutside(target, file, path.Dir(target), in.root); err != nil {
+		if err := t.envOutside(target, file, filepath.ToSlash(filepath.Dir(target)), in.root); err != nil {
 			return "", err
 		}
 	}

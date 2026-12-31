@@ -30,7 +30,7 @@ type BaseMove struct {
 // said.
 func PlanBaseMove(file string, l BaseLines, old, rules []model.Rule, to string, say func(string) string) BaseMove {
 	var out BaseMove
-	changed, _ := ruleChanges(UpgradeInput{Old: old, New: rules, To: to}, say)
+	changed, _ := ruleChanges(UpgradeInput{Old: old, New: rules, To: to, Say: say}, say)
 	out.Rules = append(changed, looseningChanges(old, rules, say)...)
 
 	g := &goneLines{out: &out, rules: rules, to: to, say: say}

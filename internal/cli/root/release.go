@@ -34,6 +34,7 @@ func (k kitSession) Release(ctx context.Context, cmd kit.Cmd, req model.ReleaseR
 	if !ok {
 		return s.die("the release command was run with %T, not a cobra command", cmd)
 	}
+	req = slashedFolders(req)
 	// judged here, for the records' own line is made after the folder is written
 	argv, _ := ruleArgv(c, nil)
 	if code, ok := s.noAddressTyped(c, argv); !ok {
@@ -281,9 +282,18 @@ func (s *session) releaseApplyLine(c *cobra.Command) (line, unread string) {
 func ownerInputs(req model.ReleaseRequest) coreapi.OwnerInputs {
 	in := coreapi.OwnerInputs{GoAnalyzers: req.GoAnalyzers, CheckersDir: req.Checkers}
 	if req.Package != "" {
-		in.Package = coreapi.OwnerFile{Dir: filepath.Dir(req.Package), Name: filepath.Base(req.Package)}
+		in.Package = coreapi.OwnerFile{Dir: filepath.ToSlash(filepath.Dir(req.Package)), Name: filepath.Base(req.Package)}
 	}
 	return in
+}
+
+// slashedFolders is req with each folder and file it names read with a slash
+// for each of the system's separators.
+func slashedFolders(req model.ReleaseRequest) model.ReleaseRequest {
+	for _, typed := range []*string{&req.Releases, &req.Previous, &req.Package, &req.Checkers, &req.GoAnalyzers} {
+		*typed = filepath.ToSlash(*typed)
+	}
+	return req
 }
 
 // healthSaid is a line for each health number: its value, or why it has none,

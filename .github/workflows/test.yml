@@ -118,6 +118,7 @@ jobs:
          {"task": "ci-explorer-test-a", "timeout": 10, "paths": ["explorer/**", ".node-version", "tools/.node/**", "internal/testdata/contract-v1/**", "internal/host/assets/contract/fixture/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-test-b", "timeout": 10, "paths": ["explorer/**", ".node-version", "tools/.node/**", "internal/testdata/contract-v1/**", "internal/host/assets/contract/fixture/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-test-c", "timeout": 10, "paths": ["explorer/**", ".node-version", "tools/.node/**", "internal/testdata/contract-v1/**", "internal/host/assets/contract/fixture/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
+         {"task": "ci-explorer-test-d", "timeout": 10, "paths": ["explorer/**", ".node-version", "tools/.node/**", "internal/testdata/contract-v1/**", "internal/host/assets/contract/fixture/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-typecheck", "timeout": 9, "paths": ["explorer/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]},
          {"task": "ci-explorer-lint", "timeout": 9, "paths": ["explorer/**", ".node-version", "tools/.node/**", "Taskfile.yml", "tools.yaml", ".github/**"]}]
 

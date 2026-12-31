@@ -161,11 +161,7 @@ func TestACommandLeavesNoLoadedRulebook(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The store's private folders are made under the temp folder these name.
-	names := configtest.TempNames(t)
-	t.Setenv(names[0], temp)
-	for _, v := range names[1:] {
-		t.Setenv(v, temp)
-	}
+	t.Setenv(configtest.SetTemp(t, temp))
 	cfg := lockConfig(t)
 	if err := os.Chmod(filepath.Dir(cfg.StateDir), 0o700); err != nil {
 		t.Fatal(err)

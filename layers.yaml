@@ -732,7 +732,7 @@ layers:
       - internal/port
       - internal/watch
       - internal/wcag
-    why: "arch.layers.7, arch.ports.6, go.concurrency.7: what every adapter may, and internal/watch, which this adapter alone imports: it starts no goroutine of its own, and a fetch is held to its bound by a look beside it"
+    why: "arch.layers.7, arch.ports.6, go.concurrency.7: what every adapter may, and internal/watch, which this adapter and host-plugin alone import: it starts no goroutine of its own, and a fetch is held to its bound by a look beside it"
 
   - layer: host-clock
     kind: host
@@ -804,7 +804,8 @@ layers:
       - internal/model/plugin
       - internal/pluginbundle
       - internal/port
-    why: "arch.layers.7, arch.ports.6: wazero is this package's library alone (the external table below); it imports the port, the leaves of the messages and the one bundle judge, and never the core: the codec, the features and the manifest judge are handed in by main; shared package of the row: internal/host/plugin"
+      - internal/watch
+    why: "arch.layers.7, arch.ports.6, go.concurrency.7: wazero is this package's library alone (the external table below); it imports the port, the leaves of the messages and the one bundle judge, and never the core: the codec, the features and the manifest judge are handed in by main; and internal/watch, since it starts no goroutine of its own and compiles modules beside the calls; shared package of the row: internal/host/plugin"
 
   - layer: host-trust
     kind: host
@@ -1073,9 +1074,9 @@ layers:
     kind: pure
     packages:
       - internal/watch
-    holds: "watch: one piece of work run beside a look that may end it, the one goroutine and ticker an adapter needs, which it may not start itself"
+    holds: "watch: one piece of work run beside a look that may end it, or beside its caller, who ends it and waits for it: the goroutines and the ticker an adapter needs, which it may not start itself"
     template: "a leaf package"
-    product: "gragas's: the watch on what a fetch writes; no platform home is named in this table"
+    product: "gragas's: the watch on what a fetch writes, and the compile of plugins' modules beside the calls; no platform home is named in this table"
     may: []
     std:
       - context
@@ -1083,7 +1084,7 @@ layers:
       - runtime
       - sync
       - time
-    why: "arch.layers.7, go.concurrency.7: internal/watch, a leaf, imports nothing of gragas's; no adapter starts a goroutine or a ticker, so the one an adapter needs lives here, with its package's leak check"
+    why: "arch.layers.7, go.concurrency.7: internal/watch, a leaf, imports nothing of gragas's; no adapter starts a goroutine or a ticker, so those an adapter needs live here, with their package's leak check"
 
   - layer: answer
     kind: pure

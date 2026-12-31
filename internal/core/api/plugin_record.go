@@ -172,7 +172,7 @@ func recordFolder(p port.Ports, ask PluginRecordAsk) (recordPlace, *model.Refusa
 	if err != nil {
 		return recordPlace{}, nil, err
 	}
-	folder := path.Clean(string(root))
+	folder := string(root)
 	ref, err := refOfFolder(folder, ask.Dir, name)
 	if err != nil {
 		return recordPlace{}, nil, err
@@ -207,7 +207,7 @@ type recordIn struct {
 // recordLinks are the links of the first of configs that has any.
 func recordLinks(tree port.Tree, m plugin.Tool, root model.Root, configs []string) (depLinks, bool, error) {
 	for _, name := range configs {
-		dir := path.Dir(path.Clean(name))
+		dir := path.Dir(name)
 		if dir == "." || dir == "/" {
 			dir = ""
 		}

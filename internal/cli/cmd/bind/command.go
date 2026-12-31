@@ -75,7 +75,7 @@ rule's line in the same plan.
 		if (bad == "") != (good == "") || (bad != "" && pair != 0) {
 			return s.Exit(s.End(kit.Ending{Word: model.Usage, What: "--bad and --good come together, and without --pair", Next: "gragas bind --help"}))
 		}
-		bound := model.Binding{Tool: args[1], Key: args[2], Target: model.TargetType(target), Severity: model.Severity(severity), Rung: model.Rung(rung), RunPoint: model.RunPoint(runPoint), Pair: pair, PairPath: pairPath, NoTool: noTool}
+		bound := model.Binding{Tool: args[1], Key: args[2], Target: model.TargetType(target), Severity: model.Severity(severity), Rung: model.Rung(rung), RunPoint: model.RunPoint(runPoint), Pair: pair, PairPath: filepath.ToSlash(pairPath), NoTool: noTool}
 		var err error
 		if bound.Options, err = optionsOf(options); err != nil {
 			return s.Exit(s.End(kit.Ending{Word: model.Usage, What: err.Error(), Next: "gragas bind --help"}))

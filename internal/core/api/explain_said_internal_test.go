@@ -37,7 +37,7 @@ func TestAnExplainedRuleSaysNoLoginInAnyOfItsWords(t *testing.T) {
 	for name, said := range map[string]string{
 		"what was asked": got.Asked, "the tool": got.Tool, "the entry": got.Entry,
 		"the page": r.Page, "the explorer": r.Explorer, "a demote's reason": r.Demoted,
-		"the key": b.Key, "the preset": b.Preset, "a version not tested": b.Untested[0], "a version of a cell": b.Cells[0].ToolVersion,
+		"what the base says": r.Base[0], "a rule left out": got.LeftOut[0], "the key": b.Key, "the preset": b.Preset, "a version not tested": b.Untested[0], "a version of a cell": b.Cells[0].ToolVersion,
 	} {
 		if said != kept {
 			t.Errorf("%s is said %q, want %q", name, said, kept)

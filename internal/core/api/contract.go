@@ -42,7 +42,7 @@ func ContractValidate(p port.Ports, name, kind string) (model.ContractCheck, err
 		called = "the file " + called
 	}
 	dir, base := path.Split(name)
-	root, err := p.Tree.Open(path.Clean(dirOrDot(dir)))
+	root, err := p.Tree.Open(dirOrDot(dir))
 	if err != nil {
 		return out, fmt.Errorf("the folder of %s could not be opened: %w", called, cause(err))
 	}
@@ -173,7 +173,7 @@ func writeFixture(ctx context.Context, p port.Ports, ask model.FixtureRequest, r
 			targets = nil
 			var delta model.Delta
 			for _, f := range files {
-				t := model.Target{Path: path.Clean(f.Path), Data: f.Data}
+				t := model.Target{Path: f.Path, Data: f.Data}
 				have, held, err := docsHeld(p, root, t.Path)
 				if err != nil {
 					return model.Plan{}, err

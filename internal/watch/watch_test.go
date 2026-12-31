@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -61,6 +63,44 @@ func TestARefusedRunIsWaitedFor(t *testing.T) {
 	if !over {
 		t.Error("While answered before the run had ended")
 	}
+}
+
+// TestTheEndOfAWorkBesideWaitsForIt: the end Beside answers cancels the work and
+// returns only once it is over, and a second call of it returns too.
+// Planted failure: an end that cancels and does not wait.
+func TestTheEndOfAWorkBesideWaitsForIt(t *testing.T) {
+	t.Parallel()
+	var over atomic.Bool
+	end := watch.Beside(t.Context(), func(ctx context.Context) {
+		<-ctx.Done()
+		for range 100 {
+			runtime.Gosched() // an end that does not wait returns in this time
+		}
+		over.Store(true)
+	})
+	end()
+	if !over.Load() {
+		t.Error("the end returned before the work was over")
+	}
+	end()
+}
+
+// TestAWorkBesideEndsWithItsCallersContext: a context that ended ends the work
+// under it with no call of its end, which returns after it all the same.
+// Planted failure: a work run under a context of its own.
+func TestAWorkBesideEndsWithItsCallersContext(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	over := make(chan error, 1)
+	end := watch.Beside(ctx, func(ctx context.Context) {
+		<-ctx.Done()
+		over <- ctx.Err()
+	})
+	cancel()
+	if err := <-over; !errors.Is(err, context.Canceled) {
+		t.Errorf("the work ended on %v, want its caller's cancel", err)
+	}
+	end()
 }
 
 // TestACallersCancelIsKept: the run's own error stands where every look

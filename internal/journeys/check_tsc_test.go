@@ -5,12 +5,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-proc/sandbox"
-)
 
-// tscBundleVar is the folder of the released tsc plugin, which gragas-dev
-// plugin-limits fetches and names for this journey.
-const tscBundleVar = "GRAGAS_DEV_TSC_BUNDLE"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
+)
 
 // TestCheckReadsATscBaseInAPackageBeside: a package's tsconfig.json extends a
 // base in the package beside it, which extends a file of its own folder. The
@@ -20,9 +19,9 @@ const tscBundleVar = "GRAGAS_DEV_TSC_BUNDLE"
 // judged by nothing, or stays held after it is turned off.
 func TestCheckReadsATscBaseInAPackageBeside(t *testing.T) {
 	t.Parallel()
-	bundle := os.Getenv(tscBundleVar)
+	bundle := os.Getenv(configtest.TscBundleVar)
 	if bundle == "" {
-		t.Log("left out: no tsc plugin was fetched (" + tscBundleVar + " is not set); gragas-dev plugin-limits fetches it, on GitHub Actions")
+		t.Log("left out: no tsc plugin was fetched (" + configtest.TscBundleVar + " is not set); gragas-dev plugin-limits fetches it, on GitHub Actions")
 		return
 	}
 	dir, env := builtProject(t, func(t *testing.T, s builtSource) {
@@ -32,8 +31,16 @@ func TestCheckReadsATscBaseInAPackageBeside(t *testing.T) {
 	// the plugin's program is run by the node that task tools placed
 	env["PATH"] = filepath.Join(moduleRoot(), ".tools", "bin") + string(os.PathListSeparator) + os.Getenv("PATH")
 	tscPackages(t, dir)
-	// check reads a config by its plugin only behind the network block
-	addSettings(t, env["GRAGAS_CONFIG"], map[string]any{"sandbox": "netblock"})
+	// check reads a config by its plugin only behind the network block, and
+	// starts no program below the project: the settings name a TypeScript outside it
+	tools, err := confine.Resolve(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	addSettings(t, env["GRAGAS_CONFIG"], map[string]any{
+		"sandbox":    "netblock",
+		"tool-paths": map[string]any{rootName(t, dir): map[string]string{"tsc@6.0.3": filepath.Join(typescriptIn(t, tools), "bin", "tsc")}},
+	})
 	// the plugin builds a file for the root and one for each package, which
 	// their configs extend; init built before packages/a was there, and gragas
 	// takes the packages from git's index
@@ -89,6 +96,18 @@ func tscBound(t *testing.T, s builtSource, bundle string) {
 	commitAll(t, s.book, s.env)
 }
 
+// typescriptIn copies the pinned TypeScript of tools/.node into the
+// node_modules of dir and answers the package's folder there.
+func typescriptIn(t *testing.T, dir string) string {
+	t.Helper()
+	installed := filepath.Join(moduleRoot(), "tools", ".node", "node_modules", "typescript")
+	into := filepath.Join(dir, "node_modules", "typescript")
+	if err := os.CopyFS(into, os.DirFS(installed)); err != nil {
+		t.Fatalf("the node tools are not installed (task tools): %v", err)
+	}
+	return into
+}
+
 // tscPackages writes two packages into the project at dir: a, whose
 // tsconfig.json extends the file gragas builds for it and then the base of the
 // package tsconfig beside it, whose value wins, and the pinned TypeScript of
@@ -96,10 +115,7 @@ func tscBound(t *testing.T, s builtSource, bundle string) {
 // unit has one to be read.
 func tscPackages(t *testing.T, dir string) {
 	t.Helper()
-	installed := filepath.Join(moduleRoot(), "tools", ".node", "node_modules", "typescript")
-	if err := os.CopyFS(filepath.Join(dir, "node_modules", "typescript"), os.DirFS(installed)); err != nil {
-		t.Fatalf("the node tools are not installed (task tools): %v", err)
-	}
+	typescriptIn(t, dir)
 	for name, body := range map[string]string{
 		".gitignore":                       "node_modules\n",
 		"package.json":                     `{"private":true,"devDependencies":{"typescript":"6.0.3"}}` + "\n",

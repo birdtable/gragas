@@ -53,5 +53,5 @@ func (pin pinned) unwritten(got release.Fetched, err error, again, source string
 	if err != nil {
 		return pin.unread(err, again)
 	}
-	return &ParentError{Msg: fmt.Sprintf("%s is empty: release %s of %s from %s has %s. Write it in once you know it is the release meant", pin.field, pin.version, pin.rulebook, source, got.Hash)}
+	return &ParentError{Msg: fmt.Sprintf("%s is empty: release %s of %s from %s has %s. Write it in once you know it is the release meant", pin.field, pin.version, pin.rulebook, source, got.Hash), said: got.Hash}
 }

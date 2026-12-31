@@ -28,6 +28,7 @@ import {
   ErrorFrame,
   FilterBar,
   FilterSheet,
+  HeadedSection,
   Link,
   ListTable,
   SidePanel,
@@ -183,8 +184,12 @@ function FoldView({
 
 function GroupView({ group }: { readonly group: Group }): ReactElement {
   return (
-    <section data-region="group" data-group={group.key} aria-label={group.key}>
-      <h2 className="gr-tools-group">{group.key}</h2>
+    <HeadedSection
+      region="group"
+      group={group.key}
+      title={group.key}
+      headingClass="gr-tools-group"
+    >
       {group.entries.length === 0 ? null : (
         <ListTable
           caption={say("tools.entries.caption", { group: group.key })}
@@ -195,7 +200,7 @@ function GroupView({ group }: { readonly group: Group }): ReactElement {
       {group.folds.map((fold) => (
         <FoldView key={fold.rule} fold={fold} group={group.key} />
       ))}
-    </section>
+    </HeadedSection>
   );
 }
 

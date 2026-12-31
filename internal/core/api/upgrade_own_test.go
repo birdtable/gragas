@@ -10,6 +10,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -413,5 +414,83 @@ func ownFolderFiles(t *testing.T, document string, set map[string]any) map[strin
 		"own/rulebook.json":                  string(out),
 		"own/pairs/acme.errors.1/1/good.txt": "good\n",
 		"own/pairs/acme.errors.1/1/bad.txt":  "bad\n",
+	}
+}
+
+// TestAnUpgradeTakesOnlyTheOwnRulesLineOfARuleItAdds: the own folder names a
+// rule the release adds, by its id, in replaces or in tightens, and the upgrade
+// takes it. Any other line or record that names that id is refused. Planted:
+// every name of an added rule taken.
+func TestAnUpgradeTakesOnlyTheOwnRulesLineOfARuleItAdds(t *testing.T) {
+	t.Parallel()
+	const added, limit = "std.errors.9", "own/acme/errors/rules/limit.jsonl"
+	const replacing = `{"id":"acme.errors.1","statement":"Return an error.","strength":"must","status":"active","origin":"authored",` +
+		`"replaces":{"rule":"std.errors.9","reason":"ours is enough"},` +
+		`"bindings":[{"tool":"standin","target":"source","entry":"own-limit","value":7,"severity":"error","rung":1,"run_point":"commit","pair":1}],` +
+		`"pairs":[{"number":1,"target":"source"}]}`
+	tightening := strings.Replace(replacing, `"replaces":{"rule":"std.errors.9","reason":"ours is enough"},`, "", 1)
+	tightening = strings.Replace(tightening, `"pair":1`, `"pair":1,"tightens":"std.errors.9"`, 1)
+	pinned := func(member string) func(*upProject) {
+		return func(u *upProject) {
+			u.files[pinFile] = strings.Replace(u.files[pinFile], `"tags":`, member+`,"tags":`, 1)
+		}
+	}
+	for name, c := range map[string]struct {
+		own     string
+		line    func(u *upProject)
+		comment bool
+		taken   bool
+	}{
+		"replaces": {own: replacing, taken: true},
+		"tightens": {own: tightening, taken: true},
+		"a skip":   {own: replacing, line: pinned(`"skip":[{"rule":"` + added + `","reason":"r"}]`)},
+		"a change": {own: replacing, line: pinned(`"change":[{"rule":"` + added + `","tool":"standin","key":"own-limit","value":5,"reason":"r"}]`)},
+		"a level":  {own: replacing, line: pinned(`"level":[{"for":"rule:` + added + `","is":"report"}]`)},
+		"a take": {own: replacing, line: func(u *upProject) {
+			u.files[pinFile] = strings.Replace(u.files[pinFile], `"source": `, `"take": [{"rule":"`+added+`"}], "source": `, 1)
+		}},
+		"a comment": {own: replacing, comment: true},
+		"a record":  {own: replacing, line: func(u *upProject) { u.files[baselinesFile] = swBaselines(t, added) }},
+		"exemption": {own: replacing, line: func(u *upProject) {
+			u.files[project.ExemptionsFile] = `{"exemptions":[{"rule":"` + added + `","path":"lib","expires":"2027-06-30"}]}`
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			u := ownUpgrade(t, map[string]any{"key": "own-limit", "value": 7}, func(rules []any, next bool) []any {
+				if !next {
+					return nil
+				}
+				return []any{limitRule(t, rules, 9)}
+			})
+			delete(u.files, "own/rulebook.json")
+			u.files[limit] = c.own + "\n"
+			if c.line != nil {
+				c.line(&u)
+			}
+			ask := u.ask
+			u.ask = func(a *coreapi.ProjectAsk) {
+				if ask != nil {
+					ask(a)
+				}
+				a.Files.Baselines = baselinesFile
+				a.Readers.Rows = []coreapi.Reader{{Tool: "standin", Directive: "nolint"}}
+			}
+			w := upWorld(t, u)
+			w.ReadTables(format.LoadQueries())
+			if c.comment {
+				const code = "package main //nolint:a // " + added + "\n"
+				write(t, w, rootOf(t, w), "main.go", code)
+				w.SeedRepo(rootOf(t, w), porttest.Repo{Index: map[string]string{"main.go": code}})
+			}
+			ch, r, err := upgradeIn(t, w, u)
+			refused := strings.Contains(said(r), "names "+added+", which would be read as "+added)
+			switch {
+			case c.taken && (ch == nil || r != nil || err != nil):
+				t.Errorf("got %s, %v; want a plan", said(r), err)
+			case !c.taken && !refused:
+				t.Errorf("got %s, %v; want the upgrade refused by the line", said(r), err)
+			}
+		})
 	}
 }

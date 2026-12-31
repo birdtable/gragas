@@ -2,6 +2,7 @@ package root
 
 import (
 	"context"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -21,6 +22,7 @@ func (k kitSession) PluginAdd(ctx context.Context, cmd kit.Cmd, dir string) int 
 		return s.die("the plugin add command was run with %T, not a cobra command", cmd)
 	}
 	s.applied = applyGiven(c)
+	dir = filepath.ToSlash(dir)
 	if code, ok := s.noFolderUnkept(c, dir); !ok {
 		return code
 	}

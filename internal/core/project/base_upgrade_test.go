@@ -15,15 +15,18 @@ func TestAMoveNamesANeedlessLevelLine(t *testing.T) {
 	t.Parallel()
 	rule := model.Rule{ID: "go.errors.3", Statement: "Return early.", Status: model.Active}
 	lines := project.BaseLines{Levels: []model.PinLevel{{For: "rule:go.errors.3", Is: model.LoudError, Line: 1}}}
-	for is, want := range map[model.Loudness]string{
-		model.LoudError: "level rule:go.errors.3 (line 1): needless, since the new base has this level itself: a person can take it out",
-		"":              "level rule:go.errors.3 (line 1): stays",
+	for name, c := range map[string]struct {
+		is   model.Loudness
+		want string
+	}{
+		"the line's own level": {model.LoudError, "level rule:go.errors.3 (line 1): needless, since the new base has this level itself: a person can take it out"},
+		"no level":             {"", "level rule:go.errors.3 (line 1): stays"},
 	} {
 		next := rule
-		next.Level = is
+		next.Level = c.is
 		got := project.PlanBaseMove("rulebook.json", lines, []model.Rule{rule}, []model.Rule{next}, "0.10.0", func(s string) string { return s })
-		if !slices.Contains(got.Own, want) || len(got.Open) != 0 {
-			t.Errorf("at level %q: %q, open %q; want %q", is, got.Own, got.Open, want)
+		if !slices.Contains(got.Own, c.want) || len(got.Open) != 0 {
+			t.Errorf("%s: %q, open %q; want %q", name, got.Own, got.Open, c.want)
 		}
 	}
 }
@@ -35,12 +38,15 @@ func TestAMoveNamesANeedlessLevelLine(t *testing.T) {
 func TestAMoveNamesALineOnARetiredRule(t *testing.T) {
 	t.Parallel()
 	rule := model.Rule{ID: "go.size.1", Status: model.Active, Bindings: []model.Binding{{Tool: "lint", Key: "lines", Value: 80, Severity: "error", Rung: 1}}}
-	for by, end := range map[model.RuleID]string{
-		"":          "its rule is retired in 0.10.0: a person can take it out",
-		"go.size.2": "its rule is retired in 0.10.0, replaced by go.size.2: a person can take it out",
+	for name, r := range map[string]struct {
+		by  model.RuleID
+		end string
+	}{
+		"nothing took over": {"", "its rule is retired in 0.10.0: a person can take it out"},
+		"another took over": {"go.size.2", "its rule is retired in 0.10.0, replaced by go.size.2: a person can take it out"},
 	} {
 		retired := rule
-		retired.Status, retired.ReplacedBy = model.Retired, by
+		retired.Status, retired.ReplacedBy = model.Retired, r.by
 		for of, c := range map[string]struct {
 			lines project.BaseLines
 			said  string
@@ -50,8 +56,8 @@ func TestAMoveNamesALineOnARetiredRule(t *testing.T) {
 			"change": {project.BaseLines{Changes: []model.PinChange{{Rule: "go.size.1", Value: int64(120), Reason: "r", Line: 4}}}, "change go.size.1 (line 4): "},
 		} {
 			got := project.PlanBaseMove("rulebook.json", c.lines, []model.Rule{rule}, []model.Rule{retired}, "0.10.0", func(s string) string { return s })
-			if !slices.Equal(got.Own, []string{c.said + end}) || len(got.Open) != 0 {
-				t.Errorf("%s, replaced by %q: %q, open %q; want %q", of, by, got.Own, got.Open, c.said+end)
+			if !slices.Equal(got.Own, []string{c.said + r.end}) || len(got.Open) != 0 {
+				t.Errorf("%s, %s: %q, open %q; want %q", of, name, got.Own, got.Open, c.said+r.end)
 			}
 		}
 	}

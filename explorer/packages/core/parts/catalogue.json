@@ -171,6 +171,24 @@
     }
   },
   {
+    "part": "headed-section",
+    "component": "HeadedSection",
+    "file": "headed-section/headed-section.tsx",
+    "stack": ["react"],
+    "states": ["default"],
+    "props": {
+      "children": "ReactNode",
+      "group?": "string",
+      "headingClass?": "string",
+      "part?": "string",
+      "region?": "string",
+      "title": "string"
+    },
+    "accessibility": {
+      "excused": 0
+    }
+  },
+  {
     "part": "identifier",
     "component": "Identifier",
     "file": "identifier/identifier.tsx",

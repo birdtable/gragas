@@ -168,14 +168,14 @@ func (t *Tool) envTakes(target string, chain []string, in within, depth int) err
 		// The program env takes is the chain's next, in env's own place: it is
 		// followed at the depth of the programs before env, those of this chain
 		// counted, so the total of every level stays within maxHops.
-		err := t.follow(path.Join(path.Clean(dir), fields[1]), in, depth+len(chain)-1)
+		err := t.follow(filepath.ToSlash(filepath.Join(dir, fields[1])), in, depth+len(chain)-1)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
 		}
 		if err != nil {
 			return err
 		}
-		return t.envOutside(target, line, path.Clean(dir), in.root)
+		return t.envOutside(target, line, filepath.ToSlash(filepath.Clean(dir)), in.root)
 	}
 	if err := t.leftOut("the tool at "+hosttrust.Quote(target)+" starts "+hosttrust.Quote(line), fields[1], in); err != nil {
 		return err
@@ -191,7 +191,7 @@ func pathFolderHeld(dir string) error {
 		return refused("the PATH a run is given holds "+hosttrust.Quote(dir)+", which is empty or relative, and env reads it from the folder the run is in",
 			"give the run a PATH of absolute folders")
 	}
-	if slices.Contains(strings.Split(dir, "/"), "..") {
+	if slices.Contains(strings.Split(filepath.ToSlash(dir), "/"), "..") {
 		return refused("the PATH a run is given holds "+hosttrust.Quote(dir)+", which has a .. segment, and env reaches it through any link before it",
 			"give the run a PATH of absolute folders without ..")
 	}

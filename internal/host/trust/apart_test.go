@@ -52,16 +52,9 @@ func sayings(a Apart, apart []Apart) (seen, step string) {
 // and is refused again.
 func TestARefusedTempFolderIsNamedByTheFolderItMeets(t *testing.T) {
 	t.Setenv(ownHomes(t))
-	names := configtest.TempNames(t)
-	// each name of the temp folder, as Windows reads TMP before TMPDIR
-	setTemp := func(dir string) {
-		for _, name := range names {
-			t.Setenv(name, dir)
-		}
-	}
 	apart := kinds(t)
 	for i, a := range apart {
-		setTemp(a.Dir)
+		configtest.SetTemp(t, a.Dir)
 		_, made, err := FreshFolder(apart, nil, testPrefix)
 		if err == nil {
 			defer func() { _ = made() }()
@@ -75,7 +68,7 @@ func TestARefusedTempFolderIsNamedByTheFolderItMeets(t *testing.T) {
 			t.Errorf("the temp folder in %s: %v, %v is in it; want nothing made", a.Name, err, left)
 		}
 		// the temp folder of the account holds the folder of this row alone
-		setTemp(filestest.Private(t))
+		configtest.SetTemp(t, filestest.Private(t))
 		holds, remove, err := FreshFolder(nil, nil, testPrefix)
 		if err != nil {
 			t.Fatal(err)

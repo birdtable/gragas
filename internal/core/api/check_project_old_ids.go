@@ -38,7 +38,7 @@ type oldIDAsk struct {
 // said.
 func oldIDChecks(ctx context.Context, p port.Ports, in oldIDAsk, out model.ProjectCheck) model.ProjectCheck {
 	now := in.l.Records.Lock
-	if in.ask.BaseRef == "" || now == nil {
+	if in.ask.BaseRef == "" || now.ReleaseVersion() == "" {
 		return out
 	}
 	was, read := lockAtMergeBase(ctx, in)
@@ -161,17 +161,9 @@ func bornIn(rules []model.Rule, first string) []model.Rule {
 }
 
 // namedAtBase are the ids the project writes, and the release the lock of the
-// merge base, was, holds.
+// merge base, was, holds. The release is read only where the project writes an
+// id to compare with it.
 func namedAtBase(ctx context.Context, p port.Ports, in oldIDAsk, was model.LockRecord) ([]namedInProject, pinnedRelease, error) {
-	c := &placedCheck{l: in.l, ask: in.ask}
-	at, err := c.atBase(ctx, p.FileNames, was)
-	if err != nil {
-		return nil, pinnedRelease{}, err
-	}
-	base, err := heldAtLock(ctx, p, at, in.ask)
-	if err != nil {
-		return nil, pinnedRelease{}, err
-	}
 	from := namedFrom{l: in.l, packages: in.l.Packages}
 	if err := ledgerOf(p, in.ask.NamesFile, in.ask.Files.Baselines, &from); err != nil {
 		return nil, pinnedRelease{}, err
@@ -185,5 +177,17 @@ func namedAtBase(ctx context.Context, p port.Ports, in oldIDAsk, was model.LockR
 		return nil, pinnedRelease{}, err
 	}
 	named := slices.Concat(namedInPins(from), namedInRules(in.own), namedInRecords(from), exempt, commentWords(seen.found, in.say))
+	if len(named) == 0 {
+		return nil, pinnedRelease{}, nil
+	}
+	c := &placedCheck{l: in.l, ask: in.ask}
+	at, err := c.atBase(ctx, p.FileNames, was)
+	if err != nil {
+		return nil, pinnedRelease{}, err
+	}
+	base, err := heldAtLock(ctx, p, at, in.ask)
+	if err != nil {
+		return nil, pinnedRelease{}, err
+	}
 	return named, base, nil
 }

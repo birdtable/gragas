@@ -13,13 +13,19 @@ import (
 
 func TestACheckSaysARulebookIsPrivateAndItsTextsLeftOut(t *testing.T) {
 	t.Parallel()
-	for mark, leftOut := range map[string]bool{"": true, `"private":true,`: false} {
+	for name, c := range map[string]struct {
+		mark    string
+		leftOut bool
+	}{
+		"a pin without the mark": {"", true},
+		"a pin marked private":   {`"private":true,`, false},
+	} {
 		w := tableWorld(t)
 		w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 		w.Seed("/tried", projBook(goRules(rule("go.errors.1", "active", "task", "gate")), func(b *model.Book) { b.Identity.Private = true }))
 		root := w.Seed("/proj", map[string]string{
 			".git":              "gitdir: elsewhere\n",
-			".gragas/pin.json":  strings.Replace(onePin(`"name":"example","source":"`+bookFrom+`","version":"1.1.0"`, `"part:go"`), "{", "{"+mark, 1),
+			".gragas/pin.json":  strings.Replace(onePin(`"name":"example","source":"`+bookFrom+`","version":"1.1.0"`, `"part:go"`), "{", "{"+c.mark, 1),
 			".gragas/lock.json": lockOfRelease("1.1.0", digest.Prefixed([]byte("bundle")), digest.Prefixed([]byte("tree"))),
 		})
 		ask := coreapi.ProjectAsk{Today: today, Engine: "v1.0.0", Unreleased: "/tried",
@@ -30,9 +36,9 @@ func TestACheckSaysARulebookIsPrivateAndItsTextsLeftOut(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := []model.PrivateRulebook{{Rulebook: "example", TextsLeftOut: leftOut}}
+		want := []model.PrivateRulebook{{Rulebook: "example", TextsLeftOut: c.leftOut}}
 		if doc := coreapi.ProjectDocOf(got, got.Word()); !reflect.DeepEqual(doc.PrivateRulebooks, want) {
-			t.Errorf("a pin with %q: private_rulebooks = %+v, want %+v", mark, doc.PrivateRulebooks, want)
+			t.Errorf("%s: private_rulebooks = %+v, want %+v", name, doc.PrivateRulebooks, want)
 		}
 	}
 }

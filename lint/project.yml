@@ -277,34 +277,61 @@ overrides: |
         - path-except: ^internal/host/fs/[^/]*_test\.go$|([^t]|[^s]t|[^e]st|[^t]est|[^_]test)\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a test of host/fs resolves a root"
-        # path.IsAbs and path.Clean are banned for the code of a local path; each
-        # exclusion is slash-path code, which the model's tree and a URL spell with slashes.
-        # The command layer and the proof judge slash paths of the model's tree.
-        - path: ^internal/(core/api/(contract|explain_project_subject|plugin_(add_from|check|entries|record|upgrade)|rev_tree(_reads)?)|core/proof/(place|run)|apply/apply)\.go$
+        # path.IsAbs and path.Clean are banned for the code of a local path. Each
+        # file spared is named by itself, with why its paths are none, and judges
+        # no path of the disk, typed or of a tool. The list only shrinks: a file
+        # the list at the merge base with origin/main does not spare is red
+        # (TestTheSlashPathRowOnlyShrinks).
+        # a plan's or journal's slash path; each name of it then refuses a backslash and a colon.
+        - path: ^internal/apply/apply\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
-        # The in-memory world's names and the sandbox's one file of names are slash paths too.
-        - path: ^internal/(port/testing/world(_files|_git|_steps)?|host/sandbox/sandbox)\.go$
+        # a value in a tool's config text, which is slash text.
+        - path: ^internal/config/tools_test\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
-        # The contract test's sandbox check and the deprecation reader name slash paths of the contract.
-        - path: ^internal/(port/contracttest/sandbox|core/contract/deprecated)\.go$
+        # a path below a rev's root, looked up in git's slash names only.
+        - path: ^internal/core/api/rev_tree\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
-        # The audit's extension reads slash paths of the tracked tree.
+        # a path below a rev's root, looked up in git's slash names only.
+        - path: ^internal/core/api/rev_tree_reads\.go$
+          linters: [forbidigo]
+          text: "arch\\.ports\\.24: a local path is judged with filepath"
+        # [extend] path in a file; a volume, a backslash and a leading slash are refused first.
         - path: ^internal/core/audit/extend\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
-        # The tool adapter judges the slash paths of a package's files and of a script's interpreter chain.
-        - path: ^internal/host/tool/(packagebin|locate|trust)\.go$
+        # a $ref of an embedded schema; a colon is refused first.
+        - path: ^internal/core/contract/deprecated\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
-        # The persisted name is the model's slash name.
-        - path: ^internal/config/(persisted|tools_test)\.go$
+        # fixtures, config and links in slash form; a backslash and a colon are refused first.
+        - path: ^internal/host/sandbox/sandbox\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
-        # The root package's os-code test reads the slash names of the allow-lists.
+        # lines of gate/os-code-allowlist.txt, which it holds to be slash paths.
         - path: ^internal/oscode_test\.go$
+          linters: [forbidigo]
+          text: "arch\\.ports\\.24: a local path is judged with filepath"
+        # the fake's slash folders or the host's: it asks path and filepath both.
+        - path: ^internal/port/contracttest/sandbox\.go$
+          linters: [forbidigo]
+          text: "arch\\.ports\\.24: a local path is judged with filepath"
+        # the in-memory world's slash names.
+        - path: ^internal/port/testing/world\.go$
+          linters: [forbidigo]
+          text: "arch\\.ports\\.24: a local path is judged with filepath"
+        # the in-memory world's slash names, and where a path may be the host's it asks both.
+        - path: ^internal/port/testing/world_files\.go$
+          linters: [forbidigo]
+          text: "arch\\.ports\\.24: a local path is judged with filepath"
+        # the fake's slash folders or the host's: it asks path and filepath both.
+        - path: ^internal/port/testing/world_git\.go$
+          linters: [forbidigo]
+          text: "arch\\.ports\\.24: a local path is judged with filepath"
+        # the fake's slash folders or the host's: it asks path and filepath both.
+        - path: ^internal/port/testing/world_steps\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.24: a local path is judged with filepath"
         # cli.output.2: answer.go is the root command's renderer, the one place

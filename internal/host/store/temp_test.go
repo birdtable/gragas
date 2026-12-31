@@ -24,8 +24,7 @@ func TestATempFolderTheDatabaseOpensNothingInIsNotReady(t *testing.T) {
 	loadWith(t, c, "p2") // the copy, built while the temp folder is an ordinary one
 	c.Report = func(msg string) { t.Errorf("the copy: %s", msg) }
 	top := t.TempDir()
-	names := configtest.TempNames(t)
-	t.Setenv(names[0], top) // said here, so that no linter asks for t.Parallel
+	t.Setenv(configtest.SetTemp(t, top))
 	parted := []string{"a;b", "a%b", "a#b", "a'b"}
 	if os.PathListSeparator != ';' {
 		parted = append(parted, "a:b", "a?b") // Windows takes neither in a folder's name
@@ -35,9 +34,7 @@ func TestATempFolderTheDatabaseOpensNothingInIsNotReady(t *testing.T) {
 		if err := os.Mkdir(temp, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		for _, name := range names {
-			t.Setenv(name, temp)
-		}
+		configtest.SetTemp(t, temp)
 		for name, s := range map[string]port.Store{"the files": New(fileOf(), nil), "a copy": WithCache(fileOf(), c)} {
 			rb, err := s.Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, threeRows("p2"))
 			if !errors.Is(err, port.ErrNotReady) {

@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -82,6 +83,61 @@ func TestTheSlashPathRowSparesFilesByName(t *testing.T) {
 	}
 }
 
+// newlySpared is each file of files that now spares the slash-path row and
+// base does not.
+func newlySpared(t *testing.T, files []string, now, base []exclusion) []string {
+	t.Helper()
+	var out []string
+	for _, file := range files {
+		if silenced(t, now, file, rowSlash) && !silenced(t, base, file, rowSlash) {
+			out = append(out, file)
+		}
+	}
+	return out
+}
+
+// TestTheSlashPathRowOnlyShrinks: each exclusion of the row names one file,
+// and no file is spared that the lint config at the merge base with
+// origin/main does not spare, so a new file, a rename and a wider pattern are
+// refused and a removal passes. With no merge base to read it is red.
+// Planted failure: a second file in the list, and an exclusion of a folder.
+func TestTheSlashPathRowOnlyShrinks(t *testing.T) {
+	t.Parallel()
+	one := regexp.MustCompile(`^\^internal/[a-z0-9_/]+\\\.go\$$`)
+	rules := exclusions(t)
+	for _, r := range rules {
+		if r.text != "" && regexp.MustCompile(r.text).MatchString(rowSlash) && !one.MatchString(r.path) {
+			t.Errorf("the exclusion of %q does not name one file: the slash-path row is spared file by file", r.path)
+		}
+	}
+	text, why, _ := osListBase(t, root, repoLintConfig)
+	if why != "" {
+		t.Fatal(why)
+	}
+	every, err := osFilesBy(os.DirFS(root), func(string, []byte) []string { return []string{"a Go file"} })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range newlySpared(t, slices.Sorted(maps.Keys(every)), rules, exclusionsOf(t, []byte(text))) {
+		t.Errorf("%s is spared the ban on path.IsAbs and path.Clean, and is not at the merge base with origin/main: the list only shrinks; judge the path with filepath or the FileNames port", file)
+	}
+
+	files := []string{"internal/a/listed.go", "internal/a/new.go"}
+	spare := func(path string) exclusion { return exclusion{path: path, text: "arch\\.ports\\.24: a local path"} }
+	base := []exclusion{spare(`^internal/a/listed\.go$`)}
+	for name, now := range map[string][]exclusion{
+		"a file more": append(slices.Clone(base), spare(`^internal/a/new\.go$`)),
+		"a folder":    {spare(`^internal/a/`)},
+	} {
+		if got := newlySpared(t, files, now, base); !slices.Equal(got, files[1:]) {
+			t.Errorf("%s: newly spared %q, want %q", name, got, files[1:])
+		}
+	}
+	if got := newlySpared(t, files, nil, base); len(got) != 0 {
+		t.Errorf("a list with a file taken off: newly spared %q, want none", got)
+	}
+}
+
 // TestThePathRowsFireOnTheirPlants runs the pinned golangci-lint with the
 // repository's .golangci.yml over a plant of each row and the spellings
 // beside them that stay allowed.
@@ -102,6 +158,9 @@ func TestThePathRowsFireOnTheirPlants(t *testing.T) {
 		{"internal/host/sandbox/plant.go", "package sandbox" + clean, rowSlash},
 		{"internal/core/api/plant.go", "package api" + isAbs, rowSlash},
 		{"internal/core/proof/plant.go", "package proof" + clean, rowSlash},
+		// Files the row spared once, and spares no longer.
+		{"internal/core/proof/run.go", "package proof" + strings.ReplaceAll(isAbs, "Name", "Run"), rowSlash},
+		{"internal/host/tool/trust.go", "package tool" + strings.ReplaceAll(clean, "Name", "Trust"), rowSlash},
 		{"internal/apply/plant.go", "package apply" + isAbs, rowSlash},
 		{"internal/port/testing/plant.go", "package testing" + clean, rowSlash},
 		{"internal/host/fs/local.go", "package fs" + resolve, rowResolve},
@@ -112,8 +171,8 @@ func TestThePathRowsFireOnTheirPlants(t *testing.T) {
 	allowed := map[string]string{
 		"internal/core/proof/resolve_test.go": "package proof" + resolve,
 		"internal/host/store/ok.go":           "package store" + local,
-		"internal/core/proof/run.go":          "package proof" + strings.ReplaceAll(clean, "Name", "Run"),
-		"internal/host/tool/trust.go":         "package tool" + strings.ReplaceAll(isAbs, "Name", "Trust"),
+		"internal/core/audit/extend.go":       "package audit" + strings.ReplaceAll(clean, "Name", "Extend"),
+		"internal/apply/apply.go":             "package apply" + strings.ReplaceAll(isAbs, "Name", "Apply"),
 	}
 	maps.Copy(files, allowed)
 	out, ok := lint(t, pinnedLint(t), writeModule(t, files), exec.CommandContext(t.Context(), "golangci-lint", "run",

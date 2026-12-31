@@ -66,7 +66,7 @@ internal/core/api/release_base_compose.go	baseCompose.ofKept	FuzzKeptLines
 internal/core/api/release_base_record.go	baseRows	FuzzBaseRows
 internal/core/api/release_base_tree_own.go	baseOwnLines	FuzzBaseOwnLines
 internal/core/api/release_base_tree_lines.go	namedBase	FuzzOnBase
-internal/core/api/base_upgrade.go	readBaseRow	FuzzReadBaseRow
+internal/core/api/base_upgrade_read.go	readBaseRow	FuzzReadBaseRow
 internal/core/api/explain_base.go	differencesIn	FuzzDifferencesIn
 internal/core/api/check_project_book.go	tableSaysPublic	FuzzTableSaysPublic
 internal/core/api/query_cut.go	heldColumn	FuzzHeldColumn

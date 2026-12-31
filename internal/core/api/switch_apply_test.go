@@ -410,7 +410,7 @@ func TestASwitchStopsBeforeItWrites(t *testing.T) {
 		lost  bool // the cache loses the release left once it is loaded
 	}{
 		"withdrawn": {s: swProject{withdrawn: "format: 1\nwithdrawn:\n  - release: 2.0.0\n    reason: a bad rule\n    date: 2026-11-20\n"},
-			word: model.Refused, says: "a bad rule"},
+			word: model.Refused, says: model.HeldText},
 		"not listed": {s: swProject{version: "2.1.0"}, word: model.Refused, says: "the source of globex lists no release 2.1.0"},
 		"no hash":    {s: swProject{ask: func(a *coreapi.SwitchAsk) { a.ContentHash = "" }}, word: model.Refused, says: "content hash", early: true},
 		"a source with a secret": {s: swProject{ask: func(a *coreapi.SwitchAsk) { a.Source = "https://someone:made-up@host.example/r" }},
@@ -440,7 +440,8 @@ func TestASwitchStopsBeforeItWrites(t *testing.T) {
 				t.Errorf("the medium was asked for %d lists and %d releases, want %d releases and no list: %v", lists, n, c.fetch, c.early)
 			}
 			secret := strings.Contains(c.says, "holds a")
-			if got := said(r); strings.Contains(got, "made-up") || secret != strings.Contains(got, "write an ssh:// source with no secret in it") {
+			// the release is never read, so it may be private: its reason is held back
+			if got := said(r); strings.Contains(got, "a bad rule") || strings.Contains(got, "made-up") || secret != strings.Contains(got, "write an ssh:// source with no secret in it") {
 				t.Errorf("the stop says the secret, or not what to write instead: %s", got)
 			}
 			if after := swFiles(w); !maps.Equal(after, before) {
@@ -904,8 +905,15 @@ func TestASwitchSaysNoListedName(t *testing.T) {
 		ask: func(a *coreapi.SwitchAsk) { a.Project.NamesFile = "/names" }}
 	w := s.world(t)
 	w.SeedOutside("/names", "zorbquux\n")
-	if _, r, err := s.over(t, w.Ports(), w); err != nil || r == nil || strings.Contains(said(r), "zorbquux") || !strings.Contains(said(r), "<name>") {
+	if _, r, err := s.over(t, w.Ports(), w); err != nil || r == nil || strings.Contains(said(r), "held by") || !strings.Contains(said(r), model.HeldText) {
 		t.Errorf("a withdrawn target is said as %s, %v", said(r), err)
+	}
+	// a pin marked private is told the reason, the listed name still hidden
+	s.files = map[string]string{pinFile: strings.Replace(skippedPin("1.0.0"), "{", `{"private": true,`, 1)}
+	w = s.world(t)
+	w.SeedOutside("/names", "zorbquux\n")
+	if _, r, err := s.over(t, w.Ports(), w); err != nil || r == nil || strings.Contains(said(r), "zorbquux") || !strings.Contains(said(r), "held by <name>") {
+		t.Errorf("a withdrawn target of a private pin is said as %s, %v", said(r), err)
 	}
 	s = swProject{ask: func(a *coreapi.SwitchAsk) { a.Rulebook, a.Project.NamesFile = listed, "/names" }}
 	w = s.world(t)

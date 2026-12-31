@@ -57,6 +57,13 @@ const ReleasesVar = "GRAGAS_DEV_RELEASES"
 // TestTheTestsKeepTheMeasuresMachine holds the two names equal.
 const MeasureMachineVar = "GRAGAS_MEASURE_MACHINE"
 
+// TscBundleVar is gragas-dev plugin-limits' word to one journey, which approves
+// a plugin, on the folder of the released tsc plugin it fetched.
+// internal/journeys alone keeps it, through MainCrash. It is written here, not
+// imported, since gragas-dev is a program;
+// TestTheJourneysKeepTheTscBundlesVar holds the two names equal.
+const TscBundleVar = "GRAGAS_DEV_TSC_BUNDLE"
+
 // noWorkspaceVar is the one go setting gragas keeps beside testenv.GoOffline,
 // set to off before testenv.Main : no workspace, so a
 // go.work beside the clone never changes the build. testenv.GoOffline's

@@ -172,3 +172,28 @@ func TestASwitchFetchesItsTargetIntoTheCacheAlone(t *testing.T) {
 		}
 	}
 }
+
+// TestASwitchPlanLeavesTheCachedCopyOfTheTargetsSource: the releases cache holds
+// the target's source at the version the project leaves, fetched for another
+// project. A switch planned over a target that withdraws a release asks nothing
+// of that version, and the copy is still there. Risk: another project's good
+// copy discarded as a mismatch of this one's lock.
+func TestASwitchPlanLeavesTheCachedCopyOfTheTargetsSource(t *testing.T) {
+	t.Parallel()
+	other := upRelease(t, "1.0.0")
+	sum := porttest.TreeSum(other)
+	s := swProject{withdrawn: "format: 1\nwithdrawn:\n  - release: 1.5.0\n    reason: a bad rule\n    date: 2026-11-20\n",
+		plant: func(w *porttest.World) { w.SeedFolderRelease(swSource, "v1.0.0", other) }}
+	w := s.world(t)
+	fetchedFrom(t, w, swSource, sum)
+	if _, r, err := s.over(t, w.Ports(), w); r != nil || err != nil {
+		t.Fatalf("got %s, %v; want a plan", said(r), err)
+	}
+	n := 0
+	p := w.Ports()
+	p.Medium = fetchCount{Medium: p.Medium, n: &n}
+	want := release.Want{Source: swSource, Version: "1.0.0", ContentHash: sum}
+	if _, err := release.Fetch(t.Context(), port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, releasesCache, want, nil); err != nil || n != 0 {
+		t.Errorf("after the plan the copy is read with %d fetches, %v; want it still cached", n, err)
+	}
+}

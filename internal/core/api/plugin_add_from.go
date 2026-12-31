@@ -50,7 +50,7 @@ func addAskFrom(p port.Ports, dir string, ask model.ChangeAsk) (PluginAddAsk, er
 	if err != nil {
 		return PluginAddAsk{}, err
 	}
-	folder := path.Clean(string(root))
+	folder := string(root)
 	ref, err := refOfFolder(folder, dir, name)
 	if err != nil {
 		return PluginAddAsk{}, err
@@ -163,7 +163,7 @@ func openTyped(tree port.Tree, what, dir string) (model.Root, string, error) {
 // relative to the project in slash form, or LocalSource outside it and for a
 // path that fileFault refuses. shown names the folder in a refusal.
 func bundleSource(p port.Ports, project model.Root, folder, shown string) (string, error) {
-	if folder == path.Clean(string(project)) {
+	if folder == string(project) {
 		return "file:.", nil
 	}
 	rel, err := p.Tree.Within(project, folder)

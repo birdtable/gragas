@@ -31,7 +31,7 @@ func (k kitSession) Baseline(ctx context.Context, cmd kit.Cmd, req model.CountRe
 		report = filepath.Join(string(here), report)
 	}
 	dir, name := filepath.Split(filepath.Clean(report))
-	req.Dir, req.Name = filepath.Clean(dir), name
+	req.Dir, req.Name = filepath.ToSlash(filepath.Clean(dir)), name
 	at := coreapi.LedgerAsk{Start: string(here), PinFile: pinPath, Project: k.projectAsk(string(here))}
 	if check {
 		return k.checkBaseline(ctx, c, at, req)

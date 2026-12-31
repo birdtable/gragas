@@ -90,9 +90,7 @@ func TestTheWorldsStoreTakesTheConfiguredMounts(t *testing.T) {
 	configtest.NoOpenFiles(t)
 	trusttest.BindRun(t, trusttest.Nosuid, func(entry, dir string) {
 		checkTakesAToolOnANamedDisk(t, entry, dir)
-		for _, name := range configtest.TempNames(t) {
-			t.Setenv(name, dir)
-		}
+		t.Setenv(configtest.SetTemp(t, dir))
 		tables := slices.Concat(contract.Tables(), contract.CopyTables(), contract.LineTables())
 		rb, err := testWorld(t, nil, config.Config{Mounts: []string{entry}}).Store.Load(t.Context(), tables, nil, nil, nil)
 		if err != nil {

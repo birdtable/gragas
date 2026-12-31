@@ -282,8 +282,9 @@ func TestCheckHoldsAnIDAsTheReleaseMovedToReadsIt(t *testing.T) {
 }
 
 // TestCheckSaysTheIDsWereNotHeldWhereTheBasesReleaseCannotBeRead: the lock of
-// the merge base names a release that is not to be had. Risk: check is green
-// with nothing held and nothing said.
+// the merge base names a release that is not to be had, and the project writes
+// an id to compare with it. Risk: check is green with nothing held and nothing
+// said.
 func TestCheckSaysTheIDsWereNotHeldWhereTheBasesReleaseCannotBeRead(t *testing.T) {
 	t.Parallel()
 	s := setUpSeveral(t)
@@ -291,6 +292,7 @@ func TestCheckSaysTheIDsWereNotHeldWhereTheBasesReleaseCannotBeRead(t *testing.T
 	next := secondBook(t)
 	s.releases(t, secondFrom, "1.1.0", next)
 	s.moved(t, "second")
+	s.holds(t, "", nil, map[string]string{project.ExemptionsFile: `{"exemptions":[{"rule":"second:std.errors.2","reason":"r","owner":"o","expires":"2027-01-31"}]}` + "\n"})
 	const held = `"version":"1.0.0"`
 	if !strings.Contains(was[1], held) {
 		t.Fatalf("the lock of the merge base is %s", was[1])

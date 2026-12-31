@@ -34,7 +34,7 @@ func modules() []struct{ path, why string } {
 }
 
 // judgedAs is Judging and the digest of the files it was last answered for.
-const judgedAs = "judging-17 9bea21cfbd1fbb01b4780877e015f5664955a76c603b54710059dfeb7c825554"
+const judgedAs = "judging-17 64387fdead7e363dd7f927eedaa4ef506032b8372284aafcd5611745145008a7"
 
 // TestAChangeToHowAVerdictIsJudgedIsAnswered holds Judging to the sources that
 // decide a verdict. A forgotten raise would read an old cell as current, so
@@ -185,6 +185,7 @@ func excused() []struct{ path, why string } {
 		{"core/format", "reads the book, whose bytes move a cell's key"},
 		{"core/project", "the project's own files; the ones that read an example's line are listed by name"},
 		{"core/link", "writes the presets, which every cell is keyed by the bytes of, but for the one with an option off"},
+		{"watch", "runs the compile of modules beside the calls and ends it: when a module is compiled, never what one answers"},
 	}
 }
 

@@ -1,4 +1,4 @@
-// CI runs the explorer's tests as three shards of one vitest run (ci-explorer-test-a, -b and -c),
+// CI runs the explorer's tests as four shards of one vitest run (ci-explorer-test-a, -b, -c and -d),
 // and the landing as two. What that rests on is held here on a made-up workspace: the shards are every test file, each in
 // one, and a shard with no file ends red.
 import { spawnSync } from "node:child_process";
@@ -41,7 +41,7 @@ function shard(at: string): { status: number | null; ran: string[] } {
   return { status: done.status, ran: [...ran] };
 }
 
-describe.each([2, 3])("%i shards", { timeout: 60_000 }, (count) => {
+describe.each([2, 4])("%i shards", { timeout: 60_000 }, (count) => {
   const all = (): ReturnType<typeof shard>[] =>
     Array.from({ length: count }, (_, i) =>
       shard(`${String(i + 1)}/${String(count)}`),

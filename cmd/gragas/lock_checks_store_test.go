@@ -51,6 +51,7 @@ func TestARulebookFileLocksOnlyRulesInForceAndOpensOnlyThose(t *testing.T) {
 		"no day":                {allow(strings.Replace(line, `,"until":"2027-03-01"`, "", 1)), "leaves none of"},
 		"a day that is none":    {allow(strings.Replace(line, "2027-03-01", "2027-02-30", 1)), "are days"},
 		"a rule not locked":     {allow(strings.Replace(line, "go.a.1", "go.c.1", 1)), "opens a rule the rulebook locks"},
+		"an opening of no rule": {allow(strings.Replace(line, "go.a.1", "go.z.1", 1)), "opens a rule the rulebook locks"},
 		"two days for one":      {allow(line, strings.Replace(line, "2027-03-01", "2027-04-01", 1)), "one row for a rule and a project"},
 		"without an asked name": {`,"require":["approved_by"]` + allow(line), "holds each field require asks for"},
 	} {
@@ -64,6 +65,38 @@ func TestARulebookFileLocksOnlyRulesInForceAndOpensOnlyThose(t *testing.T) {
 		}
 		if c.says == "" && err != nil || c.says != "" && (err == nil || !strings.Contains(err.Error(), c.says)) {
 			t.Errorf("%s: %v, want %q", name, err, c.says)
+		}
+	}
+}
+
+// TestARulebookFilesBaseTakesNothingOfALayer: base, which a person writes, holds
+// no lock, allow, require or require_rules: a release alone writes those, into a
+// layer of bases.
+//
+// Risk: a person locks or opens a rule of the base from over it. Planted: the
+// check of base's keys left out.
+func TestARulebookFilesBaseTakesNothingOfALayer(t *testing.T) {
+	t.Parallel()
+	checks := slices.DeleteFunc(contract.RulebookFileChecks(), func(c port.TableCheck) bool {
+		return !strings.HasPrefix(c.Name, "base holds name")
+	})
+	names := contract.TableFiles()
+	names["rulebook_file"] = "rulebook_file.jsonl"
+	for name, members := range map[string]string{
+		"a base alone":    "",
+		"a lock":          `,"lock":["go.a.1"]`,
+		"an allow":        `,"allow":[]`,
+		"a require":       `,"require":["reason"]`,
+		"a require_rules": `,"require_rules":["go.a.1"]`,
+	} {
+		base := `{"name":"parent","version":"1.0.0"` + members
+		files := []model.StoreFile{{Name: "rulebook_file.jsonl", Data: []byte(`{"name":"acme","base":` + base + "}}\n")}}
+		rb, err := store.New(names, nil).Load(t.Context(), append(contract.Tables(), contract.RulebookFile()), checks, nil, files)
+		if err == nil {
+			_ = rb.Close()
+		}
+		if members == "" && err != nil || members != "" && (err == nil || !strings.Contains(err.Error(), "and no more")) {
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 }

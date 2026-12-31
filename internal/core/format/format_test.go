@@ -55,7 +55,6 @@ layers:
             name: Errors
           - slug: layout
             name: Layout
-            aliases: [folders]
 kinds:
   - slug: service
     name: Service

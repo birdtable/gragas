@@ -13,6 +13,7 @@ import * as errorFrame from "./error-frame/error-frame.stories.tsx";
 import * as filterBar from "./filter-bar/filter-bar.stories.tsx";
 import * as filterSheet from "./filter-sheet/filter-sheet.stories.tsx";
 import * as filterChip from "./filter-chip/filter-chip.stories.tsx";
+import * as headedSection from "./headed-section/headed-section.stories.tsx";
 import * as identifier from "./identifier/identifier.stories.tsx";
 import * as link from "./link/link.stories.tsx";
 import * as listTable from "./list-table/list-table.stories.tsx";
@@ -39,6 +40,7 @@ export const catalogue: Readonly<Record<string, StoryModule>> = {
   "filter-bar": filterBar,
   "filter-sheet": filterSheet,
   "filter-chip": filterChip,
+  "headed-section": headedSection,
   identifier,
   link,
   "list-table": listTable,

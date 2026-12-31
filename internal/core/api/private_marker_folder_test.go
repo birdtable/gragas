@@ -16,14 +16,20 @@ func TestAFolderOfAPrivateRulebookGivesNoText(t *testing.T) {
 		"a folder pin":   {onePin(`"name":"example","source":"book"`, `"part:go"`), ""},
 		"--try-rulebook": {onePin(`"name":"example","source":"`+bookFrom+`","version":"1.1.0"`, `"part:go"`), "/tried"},
 	} {
-		for mark, shown := range map[string]bool{"": false, `"private":true,`: true} {
+		for marked, m := range map[string]struct {
+			mark  string
+			shown bool
+		}{
+			"not marked": {"", false},
+			"marked":     {`"private":true,`, true},
+		} {
 			w := tableWorld(t)
 			w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/sources.schema.json")
 			book := projBook(goRules(changed(rule("go.errors.1", "active", "task", "gate"), func(r *model.Rule) {
 				r.Statement = marker + " says this"
 			})), func(b *model.Book) { b.Identity.Private = true })
 			w.Seed("/tried", book)
-			files := map[string]string{".git": "gitdir: elsewhere\n", ".gragas/pin.json": strings.Replace(c.pin, "{", "{"+mark, 1)}
+			files := map[string]string{".git": "gitdir: elsewhere\n", ".gragas/pin.json": strings.Replace(c.pin, "{", "{"+m.mark, 1)}
 			if c.try != "" {
 				files[".gragas/lock.json"] = lockOfRelease("1.1.0", "sha256:"+strings.Repeat("0", 64), "sha256:"+strings.Repeat("1", 64))
 			}
@@ -37,10 +43,10 @@ func TestAFolderOfAPrivateRulebookGivesNoText(t *testing.T) {
 				Readers:  coreapi.Readers{Words: coreapi.ShippedWords()}}
 			got, err := coreapi.ExplainProject(t.Context(), w.Ports(), string(root), pinFile, []string{"go.errors.1"}, ask)
 			if err != nil {
-				t.Fatalf("%s, marked %v: %v", name, shown, err)
+				t.Fatalf("%s, %s: %v", name, marked, err)
 			}
-			if said := printed(t, got); strings.Contains(said, marker) != shown {
-				t.Errorf("%s, marked %v: explain says %.400s", name, shown, said)
+			if said := printed(t, got); strings.Contains(said, marker) != m.shown {
+				t.Errorf("%s, %s: explain says %.400s", name, marked, said)
 			}
 		}
 	}

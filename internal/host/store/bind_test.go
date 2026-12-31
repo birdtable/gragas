@@ -26,9 +26,7 @@ func TestALoadsPrivateFolderMayLieOnADiskTheMountsName(t *testing.T) {
 	loadWith(t, c, "p2") // the copy, built while the temp folder is an ordinary one
 	c.Report = func(msg string) { t.Errorf("the copy: %s", msg) }
 	trusttest.BindRun(t, trusttest.Nosuid, func(entry, dir string) {
-		for _, name := range configtest.TempNames(t) {
-			t.Setenv(name, dir)
-		}
+		t.Setenv(configtest.SetTemp(t, dir))
 		_, err := New(fileOf(), nil).Load(t.Context(), testTables(), nil, nil, threeRows("p2"))
 		if u, ok := errors.AsType[*trust.Unsafe](err); !ok || !u.Unjudged {
 			t.Errorf("a load with the temp folder on a nosuid disk, no mounts named: %v; want the disk's refusal", err)

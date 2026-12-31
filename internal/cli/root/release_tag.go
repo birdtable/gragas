@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -31,6 +32,7 @@ func (k kitSession) ReleaseTag(ctx context.Context, cmd kit.Cmd, folder string) 
 		return exit.Failed
 	}
 	s.applied = applyGiven(c)
+	folder = filepath.ToSlash(folder)
 	world, code, ok := s.tagWorld()
 	if !ok {
 		return code

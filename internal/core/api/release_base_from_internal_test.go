@@ -12,10 +12,18 @@ import (
 func TestABaseRuleIsFromItsBaseOrALayerItLists(t *testing.T) {
 	t.Parallel()
 	below := []model.Base{{Name: "under"}}
-	for from, refused := range map[string]bool{"": false, "base": false, "under": false, "other": true} {
-		err := fromLayers([]model.Rule{{ID: "std.a", From: from}}, "base", below)
-		if (err != nil) != refused {
-			t.Errorf("from %q: %v", from, err)
+	for name, c := range map[string]struct {
+		from    string
+		refused bool
+	}{
+		"a rule with no layer":             {"", false},
+		"a rule from the base":             {"base", false},
+		"a rule from a layer the base has": {"under", false},
+		"a rule from another layer":        {"other", true},
+	} {
+		err := fromLayers([]model.Rule{{ID: "std.a", From: c.from}}, "base", below)
+		if (err != nil) != c.refused {
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 }

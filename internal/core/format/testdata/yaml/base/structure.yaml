@@ -2,16 +2,13 @@ format: 3
 layers:
   - slug: core
     name: Core
-    aliases: [foundation]
     parts:
       - slug: base
         name: Base
-        aliases: [root]
         owners: [alex]
         concerns:
           - slug: errors
             name: Errors
-            aliases: [faults]
           - slug: naming
             name: Naming
           - slug: targets

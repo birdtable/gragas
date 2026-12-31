@@ -3,6 +3,8 @@ package plugin
 import (
 	"context"
 	"slices"
+
+	"github.com/birdtable/gragas/internal/watch"
 )
 
 // ahead is what a host needs to compile the modules of its opened plugins
@@ -18,10 +20,9 @@ type ahead struct {
 	// compile.
 	now   *opened
 	leave context.CancelFunc
-	// stop ends the goroutine that compiles ahead, and done is closed once it
-	// has ended. Both are nil while none runs.
-	stop context.CancelFunc
-	done chan struct{}
+	// end ends what compiles ahead and waits for it (watch.Beside), and is nil
+	// while nothing does.
+	end func()
 	// again is that an earlier run kept an answer of an opened plugin's module,
 	// after which nothing is compiled ahead in this one.
 	again bool
@@ -52,7 +53,7 @@ func (h *Host) asked() {
 }
 
 // compileAhead compiles the modules of the opened plugins beside the calls,
-// one after the other, in a goroutine that ends when none is left, when ctx
+// one after the other, in work that ends when none is left, when ctx
 // does or at StopAhead. A call asks for it once its own module is ready, so a
 // command whose every answer was kept compiles nothing. It does so only where
 // Compile was asked for: any other command opens plugins for too little work.
@@ -64,19 +65,13 @@ func (h *Host) compileAhead(ctx context.Context) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	a := &h.ahead
-	if !h.wanted || a.over || a.again || a.done != nil || len(a.waiting) == 0 {
+	if !h.wanted || a.over || a.again || a.end != nil || len(a.waiting) == 0 {
 		return
 	}
-	ctx, stop := context.WithCancel(ctx)
-	done := make(chan struct{})
-	a.stop, a.done = stop, done
-	// measured: check of a new TypeScript project waited 12.3 s of its 26.2 s for modules compiled at their first calls, hosted 4-processor run 52906146479
-	go func() {
-		defer close(done)
-		defer stop()
+	a.end = watch.Beside(ctx, func(ctx context.Context) {
 		for h.oneAhead(ctx) {
 		}
-	}()
+	})
 }
 
 // answeredBefore is whether an earlier run kept an answer of the module of a
@@ -94,7 +89,7 @@ func (h *Host) oneAhead(ctx context.Context) bool {
 	if !h.turnAhead(ctx) {
 		h.mu.Lock()
 		defer h.mu.Unlock()
-		h.ahead.stop, h.ahead.done = nil, nil
+		h.ahead.end = nil
 		return false
 	}
 	defer func() { <-h.turn }()
@@ -151,7 +146,7 @@ func (h *Host) untilIdle() chan struct{} {
 // wait for the call that needs it, with a context that its plugin's Close
 // ends. It passes over one whose bytes the host already holds compiled. With
 // none left, or once a plugin is opened that an earlier run kept answers of, it
-// is nil, and the goroutine that asked has ended.
+// is nil, and the work that asked is over.
 func (h *Host) nextAhead(ctx context.Context) (context.Context, *opened) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -162,7 +157,7 @@ func (h *Host) nextAhead(ctx context.Context) (context.Context, *opened) {
 		return held
 	})
 	if again || len(a.waiting) == 0 {
-		a.stop, a.done = nil, nil
+		a.end = nil
 		return ctx, nil
 	}
 	at := 0
@@ -205,13 +200,11 @@ func (h *Host) notAhead(o *opened) {
 func (h *Host) StopAhead() {
 	h.mu.Lock()
 	h.ahead.over = true
-	stop, done := h.ahead.stop, h.ahead.done
+	end := h.ahead.end
 	h.mu.Unlock()
-	if done == nil {
-		return
+	if end != nil {
+		end()
 	}
-	stop()
-	<-done
 }
 
 // compileAhead compiles o's module before a call needs it, under the host's
@@ -224,7 +217,7 @@ func (o *opened) compileAhead(ctx context.Context) {
 		return
 	}
 	defer o.mu.Unlock()
-	// A panic on this goroutine would end the program past every defer of the
+	// A panic here, beside the calls, would end the program past every defer of the
 	// command's. o is left as it was, so the first call that needs the module
 	// meets it again, where the command says it. A panic in a compile worker is
 	// not caught here either (recovered): it ends the program, though no call

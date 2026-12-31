@@ -642,7 +642,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 8 | waive | P | plan, ending with the suppression text to add | done; declined; refused; not ready |
 | 8 | baseline | P | plan | done; findings; declined; refused; not ready |
 | 8 (or 2) | upgrade | B: the project's pin, `--to` for the release to move to, or a rulebook's own base and upstream pins | plan | done; declined; refused; not ready |
-| 8 | plan | P | report (the rules a release or an edit of the pin would add, drop, tighten, loosen or change; never applied) | done; refused; not ready |
+| 8 | plan | B: the project's pin, or a rulebook's own base | report (the rules a release or an edit of the pin would add, drop, tighten, loosen or change; never applied) | done; refused; not ready |
 | 8 | switch | P | plan | done; declined; refused; not ready |
 | 8 | raise | P | plan | done; declined; refused; not ready |
 | 8 | leave | P | plan (each file gragas wrote that goes, and what stays) | done; declined; refused |
@@ -654,7 +654,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | all | journal (list, recover, restore) | A | listing; recover rolls an interrupted run back; restore prints the lines and runs nothing | done; refused |
 | all | cache (list, clear) | A | listing | done; refused |
 
-Thirty-seven named commands and the bare menu, counting each family once. Seventeen of them end in a plan: rule, bind, source, decision, tags, preset, release, withdraw, archive, init, waive, baseline, upgrade, switch, raise, leave and fetch. The contract family has three subcommands, and the rule family five. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and fetch (the release a project's pin names, or the base a rulebook stands on); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40).
+Thirty-seven named commands and the bare menu, counting each family once. Seventeen of them end in a plan: rule, bind, source, decision, tags, preset, release, withdraw, archive, init, waive, baseline, upgrade, switch, raise, leave and fetch. The contract family has three subcommands, and the rule family five. Three commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64), plan (the same two, S64) and fetch (the release a project's pin names, or the base a rulebook stands on); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40).
 
 ### 15.2 The five reading commands in a project
 

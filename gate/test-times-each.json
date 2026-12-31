@@ -1,0 +1,1270 @@
+{
+  "ubuntu-latest": {
+    "./cmd/gragas": {
+      "tests": {
+        "TestABaseIsReadWholeOrRefusedByItsKey": 4.31,
+        "TestABundleOfTablesDoesNotHangOnTheirRowOrder": 7.78,
+        "TestACacheMovedIntoWhatACloneCarriesKeepsNoCopy": 2.75,
+        "TestACommandLeavesNoLoadedRulebook": 4.83,
+        "TestADocsProfileIsRefusedNamingTheLine": 1.36,
+        "TestAFetchHandsSSHTheAccountsAgent": 1.32,
+        "TestAFreshMachineOpensAPluginOnlyOnceApproved": 10.4,
+        "TestAGuidePageOfASectionWithThreeRules": 2.16,
+        "TestAHookAnswersTheEventsFileInItsOwnDocument": 20.85,
+        "TestAHookGivesTheNumberOfRulesItCouldNotDecide": 3.27,
+        "TestAHookOfThePrintedLinesEndsAsCheckDoes": 9.51,
+        "TestAHookSaysNothingOfAnEventItHasNoAnswerFor": 1.66,
+        "TestAHooksDocumentMasksAListedName": 2.83,
+        "TestAHooksLineMasksAListedName": 3.2,
+        "TestAHooksPrintedAnswerIsHeldToTheSizeGuard": 77.51,
+        "TestAListedNameForAPublisherIsNotShown": 1.98,
+        "TestALoginForAPublisherIsRefusedAndNotShown": 2.88,
+        "TestANarrowProfilesPageNamesWhatItLeavesOut": 2.09,
+        "TestANewFileThatIsNamedIsInTheFacts": 1.67,
+        "TestANewRulebookCanMakeItsFirstRelease": 2.78,
+        "TestAPairThatCannotBeReadEndsTheRender": 1.54,
+        "TestAPinnedReleasesRuleTrialsAreWhatItsBundleLists": 9.22,
+        "TestAPinnedReleasesStandingIsWhatStatusSays": 12.6,
+        "TestAProjectClonedWithCRLFEndsIsReadOnceItsRecordsAreCheckedOutAgain": 9.33,
+        "TestAProjectMadeByInitIsReadInACloneThatWritesCRLF": 9.8,
+        "TestAProjectReadsAReleaseOfTableFilesHeldFileByFile": 5.28,
+        "TestAProjectTakesAReleaseWhoseChecksAgreeWithItsTable": 1.32,
+        "TestAProjectsExplorerIsMadeFromThePinnedRelease": 6.85,
+        "TestAProjectsFactsAreLoadedForEachOfItsPackages": 2.76,
+        "TestAProjectsProfileBeatsTheRulebooksAndThatTheShippedOne": 1.01,
+        "TestAProjectsQuerySaysWhichRulesApplyToAFile": 10.57,
+        "TestAQueryCanSayWhichExemptionByPathLiftedNoRule": 2.39,
+        "TestAQueryCountsTheUndecidedRulesAsCheckDoes": 9.53,
+        "TestAQueryInAHookEndsZeroWhateverIsWrong": 7.94,
+        "TestAQueryInAHookPrintsTheSame": 40.24,
+        "TestAQueryIsJudgedByWhetherItReadsTheTags": 62.23,
+        "TestAQueryIsNotReadyWhereAManifestWidensThePin": 8.24,
+        "TestAQueryKeepsACopyFromTheRowsItsSettingsSay": 26.91,
+        "TestAQueryOfAFileNotThereSaysSoOnce": 6.62,
+        "TestAQueryOfAProjectIsNotReadyInARulebooksFolder": 7.85,
+        "TestAQueryOfFilesAloneAnswersTheirRules": 17,
+        "TestAQueryOnOneRulebookNamesNoRulebookBesideItsRows": 13.34,
+        "TestAQueryReadsAPackagesTags": 3.95,
+        "TestAQueryReadsTheJoinedTablesOfTwoRulebooks": 44.49,
+        "TestAQueryReadsTheValueThatHoldsOfTwoRulebooks": 12.08,
+        "TestAQueryRefusesAPinTagTheRulebookLacks": 1.2,
+        "TestAQuerySaysATableReleasesHistoryWasNotRead": 10.14,
+        "TestAQuerySaysATableReleasesTrialsWereNotCounted": 8.71,
+        "TestAQuerySaysWhereTheReleasesOfARuleOnTrialWereNotCounted": 33.6,
+        "TestAQueryThatCannotRunKeepsItsOwnRefusal": 5.72,
+        "TestAQueryWithALoginIsAnsweredWithoutIt": 42.2,
+        "TestAQuerysEntryConflictsAreTheOpenConflicts": 4.61,
+        "TestAQuerysRowsShowNoLoginInAnAddress": 3.64,
+        "TestAQuerysRuleHistoryIsTheHistorysLines": 4.68,
+        "TestAQuerysRuleTrialsAreTheReleasesThatShippedARuleOnTrial": 6.49,
+        "TestAQuerysStandingIsWhatStatusAndExplainSay": 34.84,
+        "TestAQuestionByNameIsOfferedWhatASelectIs": 5.78,
+        "TestAReadStepsScratchFolderIsLetGoOfBeforeItIsReleased": 1.65,
+        "TestARefusedReleaseIsRefusedInTheSameWordsWhenReadAgain": 2.74,
+        "TestAReleaseFetchedAgainIsReadFromItsNewFolder": 3.4,
+        "TestAReleaseFromTablesKeepsTheAdaptersItWasTestedOn": 2.04,
+        "TestAReleaseKeepsItsTestedAdapters": 5.12,
+        "TestAReleaseOfARulebookKeptAsTablesHoldsItsTableFiles": 7.44,
+        "TestAReleaseOfARulebookWithNoMinEngineSaysSo": 3.21,
+        "TestAReleaseOverABaseCountsItsLevelLines": 36.69,
+        "TestAReleaseOverABaseHoldsTheBasesRulesAndItsOwn": 32.44,
+        "TestAReleaseOverABaseTakesTheCheckARuleStillBinds": 38.04,
+        "TestAReleaseWhoseFolderIsEmptyIsNotFetchedAndNeverRefused": 1.27,
+        "TestAReleaseWithARecordedReviewPasses": 4.21,
+        "TestAReleaseWithNoReviewIsRefused": 1.37,
+        "TestAReviewCountsForItsBytesAlone": 1.93,
+        "TestAReviewWhereGitIsSetToThePublisherIsRefused": 1.22,
+        "TestAReviewWithNoFolderSaysWhichFlagGivesIt": 1.16,
+        "TestAReviewWithNoGitIdentitySaysSo": 1.23,
+        "TestAReviewWithoutApplyWritesNothing": 1.64,
+        "TestARuleAToolNowHoldsIsMarkedInTheReviewFile": 3.72,
+        "TestARuleFileIsAttachedByEveryPathTagOfItsScope": 1.86,
+        "TestARuleIsInForceOrProposedOrNeither": 17.11,
+        "TestARuleLivesItsLifeInTables": 17.65,
+        "TestARuleOfTablesExemptedByAPathTagIsLiftedOnlyThere": 2.75,
+        "TestARulebookFileAsksOnlyForFieldsALineHolds": 1.56,
+        "TestARulebookInASubfolderExportsItsExamples": 2.86,
+        "TestARulebookInBothFormsIsRefused": 1.72,
+        "TestARulebookMadeByInitIsReadInACloneThatWritesCRLF": 4.42,
+        "TestARulebookOnABaseInASubfolderIsReadOverIt": 10.8,
+        "TestARulebooksCheckerModulesAreRead": 7.75,
+        "TestARulebooksExplorerHoldsItsRowsMarkedUnreleased": 5.97,
+        "TestARulebooksExplorerSaysNoLoginInItsFiles": 3.49,
+        "TestARulebooksOwnSavedQueryIsHeldToOneSelectThatReads": 3.53,
+        "TestARulebooksPageRowsSayWhatIsProvenAndBlocked": 11.35,
+        "TestARulesPageCarriesItsReasoningAndExamplesAsText": 6.14,
+        "TestASavedQueryIsRunByItsName": 8.2,
+        "TestAStoreRefusalIsSaidOnOneLine": 1.71,
+        "TestATableTightensNoRuleWhateverItsOrigin": 2.89,
+        "TestATagIsAddedAndRemovedAndThePinKeepsItsBytes": 9.56,
+        "TestATagOfAnyDimensionIsDeclaredWithoutItsDimensionsName": 1.91,
+        "TestATagOfNoRuleIsRefusedByItsKey": 1.07,
+        "TestAnAgentFileOfTwoRulebooksHoldsTheRulesOfEach": 7.93,
+        "TestAnAgentThatIsNoCleanPathIsHandedOnAsNone": 2.53,
+        "TestAnAnchoredLineHidesAListedNameInAQuotedValue": 18.27,
+        "TestAnExemptionByPathLiftsInAQueryWhatItLiftsInCheck": 9.8,
+        "TestAnIDBothBranchesTookIsSettledByMakingOneAgain": 14.4,
+        "TestAnIDWithABadShapeIsAFindingFromTheRealSchema": 2.71,
+        "TestAnUnknownDocsProfileNamesTheKnownOnes": 1,
+        "TestBareTagsSeesADependencyAndASignAsWritten": 10.65,
+        "TestBareTagsSuggestsAFrameworkOnePageShows": 10.97,
+        "TestBareTagsSuggestsWhatTheFilesShow": 20,
+        "TestCheckFindsABaseEntryRemoved": 3.57,
+        "TestCheckFindsARulesLineGoneSinceTheBase": 6.04,
+        "TestCheckHoldsAHandEditToTheHistory": 4.24,
+        "TestCheckHoldsARulesOwner": 6.88,
+        "TestCheckJudgesAMendOfARefusedBase": 3.85,
+        "TestCheckNamesARulePastItsZeroByDate": 3.81,
+        "TestCheckOverAMoveOfForm": 3.54,
+        "TestCheckOverTwoMergeBasesIsNotReadyUntilTheBaseIsMerged": 18.3,
+        "TestCheckSaysAKeptCommandWithALoginInWords": 6.93,
+        "TestCheckTakesWhatTheRuleCommandsChange": 7.05,
+        "TestEachQuestionOfTheScaleMeasureFindsRows": 5.65,
+        "TestEveryCommandRunsOverARulebookKeptAsTables": 17.28,
+        "TestEveryCommandThatReadsTheRulebookLoadsItOnce": 9.78,
+        "TestEveryFileForAgentsStaysWithinItsBudgetAtScale": 22.32,
+        "TestEveryTableAndColumnOfTheSchemaAnswersAQuery": 3.02,
+        "TestFindAnswersTheFiveRulesHereThatMatchTheWordsBest": 1.77,
+        "TestHelpDoesNotRepeatAnAddressWithALogin": 16.23,
+        "TestHelpOfACommandSaysNothingOfAListedWordAfterIt": 1.9,
+        "TestHelpOfAWordThatIsNoTopicHidesAListedName": 13.71,
+        "TestHelpOfTheCommandsTheKitAddsIsTheSameUnderAList": 4.36,
+        "TestHelpSaysNoListedNameBesideALogin": 14.25,
+        "TestHelpStaysAsItWasWhereNothingIsToHide": 2.56,
+        "TestInitDrawsTheLinesToAddWholeOffATerminal": 7.69,
+        "TestInitTakesTheTagsOfAProject": 20.7,
+        "TestMinEngineAloneAsksForNoProof": 2.37,
+        "TestNoCommandSaysAListedNameAWordOfADocumentHolds": 11.66,
+        "TestNoCommandSaysARefusedRowWithoutTheNamesMaskAtTheMergeBase": 3.88,
+        "TestNoCommandSaysARefusedRowWithoutTheNamesMaskRefusedInHEADAlone": 42.16,
+        "TestNoCommandSaysARefusedRowWithoutTheNamesMaskRefusedInHEADAndTheFolder": 4.57,
+        "TestNoCommandSaysARefusedRowWithoutTheNamesMaskRefusedInTheFolderAlone": 15.81,
+        "TestNoWaiverFindingSaysTheWaiversPath": 2.38,
+        "TestOneRuleMovedTwoWaysOnTwoBranchesIsAFindingWithAWayThrough": 13.15,
+        "TestOnlyAReadCommandLoadsTheSpeedCopy": 17.51,
+        "TestPresetUnderAListThatCannotBeReadSaysWhatValidateSays": 11.2,
+        "TestReleaseFixtureLoadsWithARuleForAFileAndOneForAPackage": 1.48,
+        "TestSeveralRulebooksThatEachExtendOneAreRefusedForThat": 5.2,
+        "TestTablesAreHeldToIDsLockAndTheProseLint": 3.31,
+        "TestTablesBreakingAContractAreAFinding": 1.72,
+        "TestTheAnalyzersAreReviewedByTheirFolder": 6.23,
+        "TestTheAtlasNamesTheDocsPagesOfEachView": 3.82,
+        "TestTheCRLFRefusalHoldsForAProjectWithItsOwnAttributes": 7.98,
+        "TestTheDecisionAndTermPagesNameTheirRules": 2.18,
+        "TestTheDocsPagesSayTheStandingStatusSays": 6.92,
+        "TestTheDocusaurusProfileIsTheSpecsPlacement": 1.18,
+        "TestTheEmbeddedFixtureRulebooksLoadWithNoFinding": 2.59,
+        "TestTheExplorerIsNotReadyWithoutItsCopy": 3.75,
+        "TestTheExplorerOfOneRulebookNamesNoRulebook": 2.78,
+        "TestTheExplorerOfSeveralRulebooksBlocksNoSideOfASkippedConflict": 7.47,
+        "TestTheExplorerOfSeveralRulebooksHidesAListedName": 4.59,
+        "TestTheExplorerOfSeveralRulebooksNamesEachRulesOwn": 4.38,
+        "TestTheExplorerWritesOverNoFolderOfAnother": 5.2,
+        "TestTheHistorySchemaTakesTheLineOfEveryGovernanceSetting": 6.45,
+        "TestTheHookLineInitPrintsAnswersForTheStagedFiles": 4.52,
+        "TestTheHostServesStandinWasmAsTheCasesSay": 11.06,
+        "TestTheLayersBelowARulebookAreHeld": 2.21,
+        "TestTheLoadHoldsBaseToItsKeysAndTypes": 1.35,
+        "TestTheNavigationAndTheRowsOfTheFixtureExport": 3.83,
+        "TestThePageReadsWhatTheEngineDerived": 1.61,
+        "TestThePageRowsCountCoverageAsTheBundleDoes": 3.58,
+        "TestThePageRowsOfAReleaseWithAnEmptyProofGrid": 4.19,
+        "TestThePageTakesFromAReleaseWhatItDraws": 1.06,
+        "TestThePlanOfOneOfSeveralRulebooksNamesItInItsLine": 15.49,
+        "TestThePublishedPageNamesNoFolderOfAGitError": 3.97,
+        "TestTheQueriesOfALargeRulebookAnswerTheSameRows": 1.75,
+        "TestTheReadStoreMainWiresKeepsACopy": 2.41,
+        "TestTheReviewFileAsksOfEachRuleAReviewHolds": 3.63,
+        "TestTheReviewFileHasItsGoldens": 3.51,
+        "TestTheReviewFileKeepsToTheProjectsRules": 1.56,
+        "TestTheReviewKeepsNothingOfGitsIdentity": 2.19,
+        "TestTheReviewQueriesForFilesAndForAllAgree": 1.92,
+        "TestTheReviewsPlanCoversTheBytesRead": 2.14,
+        "TestTheRuleCommandsChangeTheRulebooksOwnTables": 5.45,
+        "TestTheRulesForAFileAreGroupedByEachScopeThatHeld": 1.31,
+        "TestTheRulesForAFileSayWhereTheyAreExcept": 7.14,
+        "TestTheRulesForTheRealPathAreGroupedInFull": 1.81,
+        "TestTheSchemaNamesWhatTheStoreHolds": 4.78,
+        "TestTheShallowerOfTwoFormsIsTheRulebook": 4.99,
+        "TestTheSharedQueriesGiveTheExplorersRowsOnTheEnginesStore": 1.09,
+        "TestTheSpeedCopyIsKeptAndReadThroughTheHostsWriter": 1.33,
+        "TestTheStandInReadsTablesAsTheStoreDoes": 1.14,
+        "TestTheStandingQueries": 23.47,
+        "TestTheStoreRefusesAnExclusionWrittenTwice": 3.21,
+        "TestTheTablesRefuseWhatTheirColumnsAndKeysDoNotTake": 26.19,
+        "TestTheViewsHoldTheRulesCheckHoldsInForce": 13.99,
+        "TestTheWorldsStoreTakesTheConfiguredMounts": 5.73,
+        "TestTwoBranchesThatEachChangeARuleMergeWithNoHandStep": 15.26,
+        "TestTwoRulesOnOneKeyOfGragasAreRefused": 1.15,
+        "TestUpgradeOfAProjectClonedWithCRLFIsRefusedWithTheRemedy": 5.42,
+        "TestValidateNamesTheFileAndLineOfARowOfTables": 4.83,
+        "TestValidateRewritesALineWrittenByHandOnApply": 2.98,
+        "TestValidateSaysTwoRulesOnOneKeyAtEachRule": 1.75,
+        "TestWorldsHostHoldsACallToTheProductsTimeLimit": 30.05
+      },
+      "rest": 26.03
+    },
+    "./cmd/gragas-crash": {
+      "tests": {
+        "TestTheWorldsStoreFillsTheWordTable": 1.16
+      },
+      "rest": 0.75
+    },
+    "./cmd/gragas-dev": {
+      "tests": {
+        "TestACancelledRunEndsItsTask": 2.14,
+        "TestACheckFailsOnAStaleFileAndWritesNothing": 1.31,
+        "TestAMissingRegistryFileOrSchemaFailsTheGateClosed": 2.56,
+        "TestATaskThatHangsIsEndedAtItsTimeoutAndSaysSo": 2.14,
+        "TestLandingBeginOnAReleaseTreeNeedsItsBase": 1.79,
+        "TestLandingMembersRefusesWhatIsNoMemberList": 1.57,
+        "TestLandingMembersRunsEveryMemberPastARedOne": 2,
+        "TestLandingMergeTakesTheBaseFromThePullRequest": 1.05,
+        "TestLandingRefusesAnEnvironmentThatHoldsASwitch": 1,
+        "TestPinPlaceHoldsTheTagToTheCommittedLine": 2.32,
+        "TestRacePackagesOverTheTreeNamesEveryPatternAndKeepsMost": 2.27,
+        "TestRunGragasStampsTheCallLimitAndPassesTheRunThrough": 1.11,
+        "TestShapesCheckReadsTheLinesEachCommitAdds": 4.71,
+        "TestShapesCountsAPushedTagByItsCommitAndADeletedRefAsNone": 1.3,
+        "TestShapesDoesNotReadAnOriginBranchMergedIn": 2.39,
+        "TestShapesDoesNotReadTheBaseBranchMergedIn": 3.4,
+        "TestShapesDoesNotTrustAStaleTrackingRef": 1.9,
+        "TestShapesFallsBackToTheBaseWhenTheRemoteCannotBeListed": 1,
+        "TestShapesGivesGitNoCommandLineWindowsCannotTake": 3.22,
+        "TestShapesLeavesOutWhatThePushOfADetachedHeadFindsHeld": 1.48,
+        "TestShapesReadsARunsCheckoutOfADispatchedBranch": 2.45,
+        "TestShapesReadsOnlyWhatAPushNewlyPublishes": 7.33,
+        "TestShapesReadsTheMessageOfAPushedAnnotatedTag": 1.12,
+        "TestShapesReadsWhatAMergeOfAnOriginBranchAdds": 2.07,
+        "TestShapesRefusesAFuzzTargetWithNoSeeds": 1.41,
+        "TestTakeNamesAPresetAndAGoldenBothChanged": 1.51,
+        "TestTakeRecordsASquashTheBranchHolds": 5.18,
+        "TestTakeRunsTheGeneratorOfHead": 6.53,
+        "TestTakeSaysWhetherTheChangeIsTheOneRead": 2.04,
+        "TestTakeStopsAtAConflictAndAtJudgedAs": 3.87,
+        "TestTakeWritesWhatTaskGenWritesFromTheRef": 3.18,
+        "TestTheApprovalStaysOutOfTheAccountsStateFolder": 1.42,
+        "TestTheGateHoldsTheHeadToEveryBaseAndSaysAFindingOnce": 1.78,
+        "TestTheGeneratedListNamesEveryGeneratedFile": 1.2,
+        "TestTheMembersCallLimitIsStampedOnTheGragasItBuilds": 2.81,
+        "TestTheRaceFileIsWhatRacePackagesPrints": 2.47,
+        "TestTheRaceListIsWrittenAndChecked": 1.55,
+        "TestTheRepositorysGateHolds": 3.02,
+        "TestTheSharedRegistryIsHeldToTheRepositorysSchema": 1.49,
+        "TestTheSubsetListIsHeldToTheBase": 2.4,
+        "TestTheWriteRunsApplyNamesGitInItsSettings": 2,
+        "TestToolsCheckHoldsAGoToolToItsPinnedSha256": 1.61
+      },
+      "rest": 24.69
+    },
+    "./cmd/gragas-docs": {
+      "tests": {
+        "TestGenWritesTheDocumentsAndCheckPassesOnThemAndFailsOnADrift": 1.24
+      },
+      "rest": 0.32
+    },
+    "./cmd/gragas-generate": {
+      "tests": {
+        "TestAColumnTakenFromAPageQueryFailsTheCheck": 4.23,
+        "TestAPageQueryWithoutItsColumnOfWordsIsRefused": 1.14,
+        "TestTheRepositorysGeneratedFilesAreCurrent": 1.97
+      },
+      "rest": 1.04
+    },
+    "./cmd/gragas-names": {
+      "tests": {
+        "TestACleanRulebookWithAListPassesAndSaysWhatItRead": 2.25,
+        "TestAListAnotherAccountCanWriteIsRefusedAndTheScanIsRed": 1.89,
+        "TestAWarningIsSaidOnceTheRepositoryIsLetGoOf": 8.14,
+        "TestTheHomeIsTheAccountsAndNeverTheVariables": 2.56,
+        "TestTheSettingsFileIsTheOwnersAlone": 4.77,
+        "TestTheWorldLoadsARulebookKeptInTables": 1.4,
+        "TestTheWorldReadsNoHistoryAndLoadsTheBook": 1.83
+      },
+      "rest": 0.88
+    },
+    "./cmd/gragas-new": {
+      "tests": {
+        "TestANewCommandChangesNoHandWrittenFileOutsideItsPackage": 17.25,
+        "TestTheGeneratedCopyBuildsVetsLintsAndFailsItsStubs": 167.84
+      },
+      "rest": 0.07
+    },
+    "./cmd/gragas-release": {
+      "tests": {
+        "TestTheSBOMNamesItsSystemWhereNoBuildCacheIsFound": 2.34,
+        "TestVerifyTakesAnSBOMThePinnedToolWrote": 2.99
+      },
+      "rest": 2.7
+    },
+    "./cmd/gragas-subset": {
+      "tests": {},
+      "rest": 0
+    },
+    "./cmd/gragas-tmp": {
+      "tests": {},
+      "rest": 0.03
+    },
+    "./internal": {
+      "tests": {
+        "TestACallersGOMAXPROCSReachesTheGoCommandsAndNoMemberSetsItsOwn": 2.32,
+        "TestACallersGoFlagsAreRefusedBeforeAnyMemberAndAMemberThatRanNoTestIsRed": 3.48,
+        "TestAChangeIsHeldToGD139OnPlantedRepositories": 1.3,
+        "TestAChangedStandinSourceIsRedAgainstTheHeldDigest": 14.29,
+        "TestADeadExclusionFailsTheLint": 2.63,
+        "TestAFilesChownIsRefusedEverywhere": 2.97,
+        "TestAGateReaderThatTakesADuplicateKeyIsRefused": 20.23,
+        "TestAGrownGateListIsRed": 1.41,
+        "TestAListedPackageStillHasASerialTest": 29.46,
+        "TestAMergeIsHeldToWhatTheMergeItselfChanges": 3.03,
+        "TestAModuleWithNoLicenceAndNoRowIsRed": 6.08,
+        "TestANewBrowsersPinInstallsBesideTheOldFolder": 3.05,
+        "TestAPlantedOtherHooksPathIsRefusedAndNeverReplaced": 1.62,
+        "TestAProductFileImportingATestHelperIsRedInEachTestOnlyFolder": 4.31,
+        "TestAReadBeforeMRunIsInNoCacheKey": 1.93,
+        "TestASeparatorInAPathFires": 1.63,
+        "TestASquashsTextIsReadForBothWhileNoCommitHoldsIt": 45.79,
+        "TestAStaleGoldenIsRedAtPush": 5.82,
+        "TestATierIsJudgedByItsOwnCPUTime": 14.69,
+        "TestATierWaitingPastItsWallLimitIsGreenOnCPUAndAHangIsRed": 24.7,
+        "TestAToolBuiltAgainstOtherDependenciesThanTheLockIsRedAndTheLocksDepsAreNot": 2.47,
+        "TestAToolNotBuiltFromTheLockIsRedAndThePinnedTaskIsNot": 4.14,
+        "TestAWalkReplaysFromTheCacheUntilAProbeMovesAFolderItLists": 2.02,
+        "TestAWorktreeAtABranchRunsNoneOfThatBranchsHooks": 23.85,
+        "TestAnAlsoRowThatNamesTestFilesSparesNoProductFile": 4.93,
+        "TestAnEntrysTimeoutIsHeldByGoTask": 1.18,
+        "TestAnExecCmdLiteralRunInANonTestFileIsRefusedAndLookPathIsNot": 1.28,
+        "TestAnImportBetweenTwoContextsFailsTheLint": 3.6,
+        "TestAnOSSpecificCallInTheCoreFailsTheVetOfAnotherSystem": 12.77,
+        "TestAnUnusedDirectiveFailsTheLint": 2.52,
+        "TestAnUnverifiedHatchNeverRunsBeforeToolsCheckRefusesIt": 22.61,
+        "TestCannotFailAgreesWithTheGoTaskThatRunsTheMember": 3.46,
+        "TestDevIsClosed": 5.84,
+        "TestEachBlockedModuleOfThePresetFailsWithItsRecommendation": 1.55,
+        "TestEachDeniedImportAndForbiddenCallOfThePresetFailsWithItsReason": 1.16,
+        "TestEachGosecRuleThePresetTurnsOnFindsItsPlantAndSparesItsControl": 4.8,
+        "TestEachOsBanThatTurnedOnFiresOnItsPlant": 2.1,
+        "TestEachSharedCallRowIsRedOutsideItsOwner": 37.66,
+        "TestEachSharedImportRowIsRedOutsideItsOwner": 35.36,
+        "TestEveryAlsoFileExistsAndImportsItsLibrary": 3.25,
+        "TestEveryCommandPackageTakesTheUpdateFlag": 16.96,
+        "TestEveryDecodeCallHasAFuzzTarget": 5.01,
+        "TestEveryGosecRuleRunsAndTheFourNamedFamiliesFire": 1.05,
+        "TestEveryIdentifierThatDiffersBySystemIsDecided": 6.31,
+        "TestEveryQueryAndViewGragasShipsPassesTheCheckBeforeAQuery": 2.45,
+        "TestFuzzOneIsRedForARunThatStoppedTryingInputs": 4.08,
+        "TestFuzzOneRefusesWhatIsNotOneTargetOfThisModule": 1.44,
+        "TestHatchListsTheLightPackagesTheHeavyOnesLeaveAndIsRedOnNone": 5.22,
+        "TestNoDecisionReadsAContractFieldThatIsDisplayOnly": 3.15,
+        "TestNoFileIsLeftOut": 7.75,
+        "TestNoNewOsCode": 1.93,
+        "TestNoNewOsKnowledge": 12.18,
+        "TestNoPackageButTheRowsModuleLiesUnderARowsPath": 14.48,
+        "TestNoToolIsNamedInGragasGo": 1.01,
+        "TestOnePathReadsAPinnedRelease": 1.62,
+        "TestOnlyNamedFunctionsAskForATagsMessage": 46.17,
+        "TestOnlyPluginTestReachesTry": 45.73,
+        "TestStandingIsAFunctionOfTheRulesOwnStatusBindingsAndCells": 38.44,
+        "TestSyscallAndXSysAreRefusedInEveryFile": 1.02,
+        "TestSyscallSigtermIsRefusedEverywhere": 4.09,
+        "TestTaskHooksArmsAFreshCloneAndTaskArmedIsRedUntilItDoes": 14.13,
+        "TestTheBansOutsideATestSpareATestAlone": 1.3,
+        "TestTheBoardsMemberIsRedOnAPlantedEditAndGreenOnACleanCopy": 3.4,
+        "TestTheBrowsersLinesOfTheTaskfile": 1.02,
+        "TestTheDomainsFileHoldsEveryPackageOnce": 1.79,
+        "TestTheExplorersPrettierConfigHoldsEachOfItsKeys": 5.64,
+        "TestTheFormatMemberFailsClosedOnAWalkThatReadNothing": 3.91,
+        "TestTheFullSecretScanReadsHeadsHistoryAndNoOtherRef": 2.98,
+        "TestTheGoInputsNameEveryFileTheModuleReads": 1.76,
+        "TestTheHomePathPlantsAreRed": 3.29,
+        "TestTheLicencesMemberIsRedOnAnEmptyListAndOnAListThatFailsTheTree": 5.76,
+        "TestTheNamesAreHiddenBeforeACutButInTheListedPlaces": 10.74,
+        "TestTheOsCodeAndLintInputsNameWhatTheirMembersRead": 1.41,
+        "TestThePinnedSBOMToolWritesOneFileForOneBinary": 10.01,
+        "TestThePresetShowsASerialTestRedAndOneWithItsReasonGreen": 2.2,
+        "TestTheProjectCheckDecidesOnNoDisplayOnlyField": 1.24,
+        "TestThePushHookRefusesPrivateTextInATagAndInABranchName": 75.37,
+        "TestTheSecretScanFindsTheCanaryInEveryMemberAndPass": 1.54,
+        "TestTheSecretScanIsRedOnAHistoryItCannotReadWhole": 1.66,
+        "TestTheSecretScanIsRedWhenGitleaksScansFewerCommitsThanGitsLogHolds": 5.38,
+        "TestTheSecretScanReadsAnUnstagedEditAndADeletedKey": 3.58,
+        "TestTheSharedRegistryChecksFireOnAPlantedBreach": 1.27,
+        "TestTheSlashPathRowSparesFilesByName": 8.01,
+        "TestTheSnapshotIsTheTreeAsAFreshReadSaysIt": 1.16,
+        "TestTheStandinModuleIsTheOneTheTreeHolds": 10.11,
+        "TestTheTreeKeepsTheTable": 131.18,
+        "TestTheVacuousFlagReachesTheIsolatedTests": 5.36,
+        "TestTheWalkFSRowAllowsOnlyPackagesThatWalk": 3.44,
+        "TestUnprovenIsNeverEnforced": 6.8
+      },
+      "rest": 41.24
+    },
+    "./internal/answer": {
+      "tests": {},
+      "rest": 0.1
+    },
+    "./internal/apply": {
+      "tests": {},
+      "rest": 0.08
+    },
+    "./internal/canon": {
+      "tests": {},
+      "rest": 0.91
+    },
+    "./internal/cli/cmd/archive": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/baseline": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/bind": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/check": {
+      "tests": {},
+      "rest": 0.16
+    },
+    "./internal/cli/cmd/contract": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/coverage": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/decision": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/docs": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/explain": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/explorer": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/fetch": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/handbook": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/help": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/init": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/journal": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/leave": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/plan": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/plugin": {
+      "tests": {},
+      "rest": 0.1
+    },
+    "./internal/cli/cmd/preset": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/prove": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/query": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/raise": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/release": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/rule": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/schema": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/source": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/status": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/switch": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/tags": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/tools": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/validate": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/verify": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/version": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/waive": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/cmd/withdraw": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/kit": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/cli/root": {
+      "tests": {
+        "TestAListThatFailsToReadIsNotSaidAsANameFound": 1.63,
+        "TestAReleaseRefusedInItsWriteSaysNothingWasWrittenInItsDocument": 22.02,
+        "TestAReleaseTagRefusedKeepsItsAdviceAndGivesNoLineWithAHiddenWord": 1.32,
+        "TestAReleaseThatIsNotPlannedDoesNotSayAChangeMayBeMade": 2.81,
+        "TestAReleaseWhoseNamesListCannotBeReadDoesNotSayAChangeMayBeMade": 1.49,
+        "TestEveryJSONAnswerSaysTheNamesListHidesInIt": 2.89,
+        "TestInitWithALineWithheldWritesNothing": 2.75,
+        "TestInitWithAnAnswersLineWithheldWritesNothing": 1.41,
+        "TestNoCommandRecoversBesideTheRoot": 1.82,
+        "TestTheOneYesIsApply": 4.31
+      },
+      "rest": 14.91
+    },
+    "./internal/cli/run": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/config": {
+      "tests": {},
+      "rest": 0.16
+    },
+    "./internal/config/testing": {
+      "tests": {
+        "TestNoTestMakesARepositoryItLeavesLoud": 1.67,
+        "TestNoTestStartsGitThroughOsExec": 1.68,
+        "TestTheMeasuresMachineReachesTheIsolatedTests": 2.5
+      },
+      "rest": 0.17
+    },
+    "./internal/core/api": {
+      "tests": {
+        "TestACheckerFolderThatOpensAndCannotBeReadIsNamedAsTyped": 1.43,
+        "TestAFolderWrittenIntoIsNamedAsItMayBeShown": 4.56,
+        "TestAHeldLockOfAFolderNotShownSaysSinceWhen": 1.06,
+        "TestAReadOfNamesSaysWhatItLeftOut": 5.65,
+        "TestARecordThatCannotBeWrittenIsSaid": 2.37,
+        "TestARecordedRunOverTheBoundSaysWhereToLook": 1.08,
+        "TestAReleasesFoldersNameNoAddress": 3.3,
+        "TestARunOverManyFilesJustUnderTheCapHoldsOneTextAtATime": 3.12,
+        "TestEveryDocumentTypeHidesAPlantedName": 1.45,
+        "TestNoAdviceIsALineToType": 1.8,
+        "TestTheCutMovesOverEveryPlaceOfAComment": 10.39
+      },
+      "rest": 52.39
+    },
+    "./internal/core/asking": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/core/audit": {
+      "tests": {
+        "TestALongLineIsCountedInPiecesThatDoNotGrow": 2.78
+      },
+      "rest": 0.45
+    },
+    "./internal/core/contract": {
+      "tests": {},
+      "rest": 1.72
+    },
+    "./internal/core/format": {
+      "tests": {},
+      "rest": 0.86
+    },
+    "./internal/core/link": {
+      "tests": {},
+      "rest": 3.31
+    },
+    "./internal/core/plugins": {
+      "tests": {
+        "TestEveryReadEnds": 8.06
+      },
+      "rest": 1.14
+    },
+    "./internal/core/plugintest": {
+      "tests": {},
+      "rest": 4.14
+    },
+    "./internal/core/project": {
+      "tests": {},
+      "rest": 4.92
+    },
+    "./internal/core/proof": {
+      "tests": {
+        "TestEveryReaderOfARecordedRunIsJudged": 1.67
+      },
+      "rest": 6.89
+    },
+    "./internal/core/publish": {
+      "tests": {},
+      "rest": 0.16
+    },
+    "./internal/core/release": {
+      "tests": {},
+      "rest": 2.55
+    },
+    "./internal/core/wire": {
+      "tests": {},
+      "rest": 1.53
+    },
+    "./internal/dev/census": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/dev/gate": {
+      "tests": {},
+      "rest": 0.03
+    },
+    "./internal/dev/generate": {
+      "tests": {
+        "TestTheCodecOfEveryKindTypeChecks": 2.43
+      },
+      "rest": 2.21
+    },
+    "./internal/dev/generate/pluginwire": {
+      "tests": {},
+      "rest": 0.53
+    },
+    "./internal/dev/join": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/dev/layers": {
+      "tests": {},
+      "rest": 0.8
+    },
+    "./internal/dev/newcommand": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/dev/pinned": {
+      "tests": {},
+      "rest": 0.07
+    },
+    "./internal/dev/say": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/dev/standin": {
+      "tests": {},
+      "rest": 0.01
+    },
+    "./internal/dev/surface": {
+      "tests": {},
+      "rest": 0.1
+    },
+    "./internal/dev/take": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/dev/tokens": {
+      "tests": {},
+      "rest": 0.01
+    },
+    "./internal/digest": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/exit": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/host/assets": {
+      "tests": {},
+      "rest": 0.02
+    },
+    "./internal/host/clock": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/host/fs": {
+      "tests": {
+        "TestAFolderInTheViewGivesNoMoreNamesThanItIsAsked": 7.83,
+        "TestTheApprovalsAdapterPassesTheTrustSuite": 1.19
+      },
+      "rest": 5.61
+    },
+    "./internal/host/git": {
+      "tests": {
+        "TestACacheLargerThanTheBoundStillTakesASmallRelease": 1.19,
+        "TestAFetchAtItsDeadlineEndsItsSSH": 12.18,
+        "TestAFetchAtItsDeadlineSaysTheHostWasNotInTime": 24.16,
+        "TestAFetchFromAnHTTPSHostIsTheTagsFiles": 1.31,
+        "TestAFetchIsSaidBeforeItRuns": 24.11,
+        "TestAFetchIsTheTagsFilesAloneFromAPathOrAMirror": 1.4,
+        "TestAFetchPastTheBoundIsEndedWhileGitRuns": 15.69,
+        "TestAFetchRunsNoFilterOfTheAccounts": 3.25,
+        "TestAFetchTakesAFilePastAListingsCap": 1.89,
+        "TestAFetchWaitsForAnotherRunsLockAndNotWithoutEnd": 1.04,
+        "TestAFetchWithTheParentDeepensACachedRelease": 1.36,
+        "TestAGraftFileSwapsNoParent": 1.34,
+        "TestAKeptTipSaysWhyTheOneReceivedWasNotTakenIn": 1.63,
+        "TestALateFetchLeavesNoReleaseAndGoesThroughNextTime": 24.51,
+        "TestALinkIsMarkedAndASubmoduleIsNotAFile": 2.2,
+        "TestAListingAtItsDeadlineSaysTheHostWasNotInTime": 12.07,
+        "TestAMergeInProgressIsNotReady": 1.15,
+        "TestAMergeStateGitDoesNotWriteIsFailed": 2.1,
+        "TestAMergeStoppedBeforeItsCommitIsMerging": 1.41,
+        "TestANameGitWouldQuoteIsListedAndRead": 1.04,
+        "TestAPartialCloneFetchesNothing": 1.26,
+        "TestAReleaseWhoseTarIsPast64MiBIsFetched": 3.04,
+        "TestARevTheRepositoryLacksIsMissingNotNotExist": 1.55,
+        "TestAShallowCloneIsNotReady": 1.22,
+        "TestATaggedFolderIsOneCommitAndOneTagAndNothingElse": 1.61,
+        "TestATipPastTheBoundIsNotAnsweredFromTheKeptTip": 1.13,
+        "TestATipReadBringsTheOneFileAlone": 1.81,
+        "TestATipReadRefusesAListPastTheCap": 1.56,
+        "TestATipReceivedAndNotTakenInIsNotSaidToBeUnreached": 1.23,
+        "TestAnHTTPSFetchAsksTheNamedHelperAlone": 2.23,
+        "TestAnHTTPSFetchIsRefusedWhatItDoesNotPin": 1.1,
+        "TestEveryHistoryReadOfObjectsTakesNoLazyFetch": 1.2,
+        "TestExcludedBlamesTheCaseOfNamesOnlyWithFold": 1.23,
+        "TestExcludedByExactCaseIsTheSameWhateverIgnoreCaseSays": 1.06,
+        "TestExcludedByExactCaseTakesWhatGitTakes": 1.39,
+        "TestExcludedEachMakesTheIndexOnce": 1.63,
+        "TestExcludedMasksThePathGitDidNotTake": 1.52,
+        "TestExcludedReadsAClassAsGitDoes": 1.26,
+        "TestExcludedRefusesAPathGitDidNotTake": 2.35,
+        "TestFilesRunsNoNewVerb": 1.42,
+        "TestTheAgentGoesToTheFetchOfAnSSHSourceAlone": 1.74,
+        "TestTheGitAdapterPassesTheHistorySuite": 1.92,
+        "TestTheGitAdapterPassesTheRemoteSuite": 16.21,
+        "TestTwoMergeBasesAreAnErrorAndNoneIsPicked": 1.36
+      },
+      "rest": 36.73
+    },
+    "./internal/host/gomod": {
+      "tests": {},
+      "rest": 0.31
+    },
+    "./internal/host/jsonschema": {
+      "tests": {},
+      "rest": 3.3
+    },
+    "./internal/host/npm": {
+      "tests": {},
+      "rest": 0.2
+    },
+    "./internal/host/plugin": {
+      "tests": {
+        "TestACallersListenerStandsBesideTheStop": 1,
+        "TestAHostUnderBlockedDynamicCode": 5.11,
+        "TestARecursionOfTheWidestBodyEndsAsAnOverflow": 4.38,
+        "TestBothModesAnswerAlike": 2.39,
+        "TestC24AnEndlessLoopEndsWithinTheTimeLimit": 30.02,
+        "TestModulesAreCompiledOneAtATime": 3.01,
+        "TestThePassMovesTheStackAsWazeroDoes": 1.75
+      },
+      "rest": 4.86
+    },
+    "./internal/host/sandbox": {
+      "tests": {},
+      "rest": 1.01
+    },
+    "./internal/host/store": {
+      "tests": {
+        "TestACallerPassingAnotherThresholdMovesTheLine": 1.13,
+        "TestADefinitionIsAViewOverTheTablesAndOnlyOneSelectIsTaken": 1.5,
+        "TestADerivedTableIsFilledOnEveryLoadBeforeTheChecks": 1.94,
+        "TestAGeneratedBookAnswersWhichRulesApply": 4.77,
+        "TestAQueryPastALimitIsRefusedAndTheNextIsAnswered": 10.4,
+        "TestARefusedLineNamesWhatIsAtFault": 1.52,
+        "TestASweepBetweenACopysLookupAndItsOpenFailsNoLoad": 3.1,
+        "TestAWordSearchFindsTheFiveBestRulesFromTheFilesAndFromTheCopy": 5.01,
+        "TestAnAnswerOfMaxBytesIsWholeAndOneMoreIsRefused": 2.72,
+        "TestTheRulesOfAFileAreThoseOfThePlainQuery": 1.75
+      },
+      "rest": 19.68
+    },
+    "./internal/host/term": {
+      "tests": {
+        "TestStripEscapesOnlyWhatQuoteRefuses": 2.46
+      },
+      "rest": 1.01
+    },
+    "./internal/host/toml": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/host/tool": {
+      "tests": {
+        "TestACacheFolderAnEarlierStepLeftOpenToOthersIsRefusedByTheNext": 1.64,
+        "TestAClaimsInterpreterIsFollowedThroughItsLinks": 1.08,
+        "TestAGrantWithNoCacheVarsOrNoToolsCacheMakesNothing": 1.68,
+        "TestAHeldRoundAfterAProcessLeftBeforeItEndsAtItsFirstStep": 1.36,
+        "TestAHeldRunIsMadeAfterARunThatLeftNothing": 1.2,
+        "TestAHeldVersionRunThatIsEndedSaysItWasBehindTheBlock": 16.35,
+        "TestAReadOfNamesGivesPathsAndNoBytes": 4.64,
+        "TestAStepPastItsDeadlineIsEndedAndTheRunSaysSo": 1.66,
+        "TestAStepsEnvironmentIsPathLangAndTheHomeAlone": 1.7,
+        "TestAStepsPinnedPathLeavesOutEveryFolderTheProjectCouldHold": 2.53,
+        "TestAStepsTwoRunsAtOnceDoNotShareATempFolder": 1.25,
+        "TestAStepsVersionRunIsHeldToTheDeadlineTheConfigGives": 3.42,
+        "TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed": 1.93,
+        "TestAVersionRunTheBlockDidNotHoldIsRefusedAndNothingFollows": 1.2,
+        "TestNoHeldRunIsMadeAfterARunThatMayHaveLeftAProcess": 8.45,
+        "TestWithTheBlockSetEveryVersionRunIsHeld": 1.95
+      },
+      "rest": 21.19
+    },
+    "./internal/host/treepin": {
+      "tests": {
+        "TestAFolderAtItsByteCapPassesAndOneOverIsRefused": 1.6,
+        "TestAFolderAtItsEntryCapPassesAndOneOverIsRefused": 3.37
+      },
+      "rest": 0
+    },
+    "./internal/host/trust": {
+      "tests": {},
+      "rest": 0.83
+    },
+    "./internal/journeys": {
+      "tests": {
+        "TestABuildWithNoTagSaysSo": 8.7,
+        "TestAClaimsCommandReadsAndWritesNothingOfTheProjectBehindTheBlock": 15.99,
+        "TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart1": 64.3975,
+        "TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart2": 64.3975,
+        "TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart3": 64.3975,
+        "TestACrashAtAnyBoundaryLeavesTheRootBeforeOrAfterThePlanPart4": 64.3975,
+        "TestACrashInsideTheRollBackIsRolledBackAgain": 149.15,
+        "TestADocsExportIsAcceptedEditedAndChecked": 18.2,
+        "TestAForcedColourPipeKeepsALineToTypeWhole": 1.42,
+        "TestAFreshPlanShowsWhatGoesAndWritesNothing": 23.63,
+        "TestAGoProjectListsNoPackageOfAReleaseInstalledBelowIt": 2.76,
+        "TestAHarnessOfABuiltReleaseIsOffUntilTheProjectOptsIn": 27.14,
+        "TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas": 47.17,
+        "TestAHostileQueryOfAProjectIsRefusedAndLeavesItAsItWas": 98.42,
+        "TestAKeptLineIsAppliedAndCheckEndsDone": 59.56,
+        "TestALinterOfAnUnnamedPackageManagerIsHeldByItsPluginAlone": 17.89,
+        "TestAMovedValueUnderAChangeIsKeptOrFollowedAtATerminal": 39.18,
+        "TestANoToolWhereItCantStandIsRefused": 1.75,
+        "TestAPartsFirstRuleIsWrittenByCommand": 3.69,
+        "TestAPersonWritesARuleBindsPromotesAndProvesIt": 13.07,
+        "TestAPlainGitAddAfterInitDoesNotTakeTheStateFile": 11.5,
+        "TestAPlanMadeInPowerShellIsThePlanPOSIXChecks": 1.09,
+        "TestAPluginIsAddedListedApprovedAndUpgraded": 1.88,
+        "TestAPrivateRulebookIsFetchedOverSSHByTheSSHTheSettingsName": 1.37,
+        "TestAProjectFindsItsRulesByWords": 4.65,
+        "TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply": 23.34,
+        "TestAProjectOnAReleaseWithNoRulebookIsMovedByTheStepsItIsTold": 25.26,
+        "TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit": 22.64,
+        "TestAProjectWithAHarnessIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold": 70.42,
+        "TestAProjectWithAPlacedPresetIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold": 81.49,
+        "TestAProjectWithTwelveOwnRules": 70.56,
+        "TestAProjectsWordsAreShownAsItsOwn": 11.07,
+        "TestAQueryLeavesAFileOfANestedProjectToIt": 13.9,
+        "TestAQueryOfAPathNoFileCanHaveIsRefusedEveryWay": 78.17,
+        "TestAQueryOfAProjectBelowItsRepositorysRootNamesWhatIsNotThereYet": 85.16,
+        "TestAQueryPastEachLimitIsRefusedByTheBinary": 158.28,
+        "TestAQuerySaysNoListedName": 27.15,
+        "TestARecoveryThatCannotPutAFileBackLeavesTheRunOpenAndTheCheckerRed": 13.38,
+        "TestARefWhoseReleaseIsNotHeldSaysHowToBringIt": 8.89,
+        "TestARefusedUpstreamFileEndsRefusedWithTheLineToType": 2.17,
+        "TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag": 4.81,
+        "TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease": 12.1,
+        "TestAReleaseOfAnOpenConflictIsRefusedAndWritesNothing": 1.62,
+        "TestAReleaseRefusesAVersionThatIsNeitherTheLastNorTheNext": 13.86,
+        "TestAReleaseSaysWhatItsSourceSays": 26.29,
+        "TestAReleaseWithNoGoModStillInstallsAndUpgrades": 11.3,
+        "TestAReleaseWritesItsRecordsAsFilesAndMakesNoCommit": 62.12,
+        "TestAReplacesInTheRulebookSwitchesNothingOff": 1.2,
+        "TestAReportsFindingsAreRecordedAndOnlyAFlagLetsMoreIn": 88.93,
+        "TestAReviewOfACheckersBuiltFilesIsPlannedThenRecordedAsOneLine": 2.87,
+        "TestARulebookInALinkedWorktreeIsReleasedAsFromItsRepository": 4.66,
+        "TestARulebookMayHoldADraftAndAReplacesThatDoesNothing": 35.46,
+        "TestARulebookWhoseShippedPluginAloneMovedIsReleasedAsItsStep": 22.27,
+        "TestARunThatFindsTheLockHeldIsBusy": 1.09,
+        "TestASecondReleaseIsTaggedFromTheBookTheFirstLeft": 5.8,
+        "TestASkipAndAnOwnFileHoldThroughUpgradeAndAFreshCopy": 35.92,
+        "TestASourceAndADecisionArePlannedThenWritten": 4.79,
+        "TestAStoredProofOfOtherInputsIsProvedBackToItsBytes": 16.19,
+        "TestASwitchByARuleMapIsPlannedThenMovesTheProject": 16.15,
+        "TestASwitchWithNoRuleMapMarksEveryMatchAGuess": 5.04,
+        "TestATagNamedInSQLIsOnlyARow": 8.8,
+        "TestATerminateStopsTheRunCleanly": 8.51,
+        "TestATriedCheckOfAnotherFolderNamesBothFoldersFirst": 1.23,
+        "TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule": 10.38,
+        "TestAWithdrawnReleaseIsWrittenOnceAndWarnsTheProjectThatPinsIt": 5.22,
+        "TestAYoungRulebookIsReleasedWithTheReasonsOfItsAbsentHealthNumbers": 2.09,
+        "TestAnAnswerOverTheSizeGuardSaysWhatIsLeftOutAndTheNextCommand": 14.35,
+        "TestAnArchiveIsPlannedThenWrittenAndNamesTheSuccessorToAProject": 17.85,
+        "TestAnArchiveWithoutAWholeRuleMapIsRefusedByName": 7.99,
+        "TestAnExemptionsExitLearnsNothingOfAFileOutsideTheProject": 9.9,
+        "TestAnExplorerAddressWithAHashIsAFindingOfValidateAndOfDocs": 4.34,
+        "TestAnInterruptStopsTheRunCleanly": 7.83,
+        "TestAnOldManifestIsNamed": 4.71,
+        "TestAnOldStateFileIsNamedAsALeftover": 61.16,
+        "TestAnOwnRuleThatMayNotStandIsRefused": 8.75,
+        "TestAnOwnSettingAgainstTheRulebooks": 5.8,
+        "TestAnUpgradeIsPlannedAndWritesNothingInTheProject": 19.93,
+        "TestBaselineWithNoReleaseWritesNothing": 3.07,
+        "TestC15ProbesALiveModuleForAnOperationTheManifestLeavesOut": 35.71,
+        "TestCheckBelowAPinJudgesTheProjectAgainstTheBook": 3.13,
+        "TestCheckBelowAPinListsACitedRuleThatIsNotThere": 1.18,
+        "TestCheckBelowAPinListsTheThreeRepositoryChecks": 16.24,
+        "TestCheckBelowAPinNamesALinkedFolder": 1.53,
+        "TestCheckFailsOnOneChangedByteOfTheInstalledPackage": 5.48,
+        "TestCheckHoldsAChangedFileLargerThanOneRead": 3.86,
+        "TestCheckHoldsPlacedAgentFilesOnAMachineThatApprovedNoHarness": 26.24,
+        "TestCheckIsNotReadyBeforeThePackagesAreInstalled": 8.55,
+        "TestCheckIsNotReadyOverAMustRuleItsScriptCheckCouldNotMake": 3.62,
+        "TestCheckIsNotReadyWithNoBaseToHoldTheHistoryTo": 1.67,
+        "TestCheckJudgesAConfigByItsPluginAgainstTheReleasesPreset": 25.76,
+        "TestCheckKnowsEveryIDARulebookHasIssued": 6.07,
+        "TestCheckListHoldsAProjectsOwnRules": 37.99,
+        "TestCheckListSinceSaysTheRulesThatStandOtherwise": 18.28,
+        "TestCheckListsACitedRuleThatIsNotThere": 6.99,
+        "TestCheckListsALineOfTheBaseRemovedFromTheHistory": 3.07,
+        "TestCheckListsTheExportsOfAProject": 64.22,
+        "TestCheckListsTheExportsOfARulebook": 28.77,
+        "TestCheckNamesARefusedPlaceAndStillHoldsAPlacedFile": 18.6,
+        "TestCheckNamesATempFolderItCannotMatchIn": 2.57,
+        "TestCheckNotesAFileANewIgnoreLineLeavesOut": 3.36,
+        "TestCheckNotesANewIgnoreLineInACaseExactClone": 2.87,
+        "TestCheckOfABuiltReleaseFindsAListedName": 8.83,
+        "TestCheckOfABuiltReleaseSaysWhenTheNamesListIsNotThere": 11.04,
+        "TestCheckOfAProjectByItsFolderAnswersAsCheckInsideIt": 22.86,
+        "TestCheckOpensNoFileAPlantedManifestLists": 12.86,
+        "TestCheckPassesACommandsChange": 3.21,
+        "TestCheckQuotesTheFolderInItsFixLine": 10.26,
+        "TestCheckStartsNoLinter": 2.25,
+        "TestCheckTakesADeeperRulebookForNoBook": 1.75,
+        "TestCheckUnderJSONIsOneDocumentWithTheGateAndWhatIsNotAvailable": 3.47,
+        "TestCheckWithTheNetworkBlockedAnswersAsWithItOpen": 6.91,
+        "TestCheckWithUnchangedIgnoreFilesInACaseExactClone": 34.29,
+        "TestCheckWithUnchangedIgnoreFilesNotesNoFileLeftOut": 2.61,
+        "TestCoverageInAProjectListsTheReleasesRulesAndTheToolsThatHoldThem": 3.1,
+        "TestCoverageReadsAndWritesNothing": 1.26,
+        "TestDocsAcceptSaysNoListedName": 6.53,
+        "TestDocsAcceptsTheOmissionsOfAProject": 75.76,
+        "TestDocsAcceptsTheOmissionsOfARulebook": 31.55,
+        "TestDocsOfAProjectWritesThePinnedRelease": 8.28,
+        "TestDocsOfTheNarrowProfileEndsOnTheFieldsItLeavesOut": 4.77,
+        "TestDocsRemovesNoFileAnExportCouldNotHaveWritten": 7.62,
+        "TestDocsRemovesTheUntouchedPageAndKeepsTheEditedOne": 6.2,
+        "TestDocsSaysAManifestsPathWithTheListedNamesHidden": 3.35,
+        "TestDocsWritesTheExportAndRefusesWhatIsNotItsOwn": 22.62,
+        "TestEveryExitCodeIsTheOneTheTableNames": 4.58,
+        "TestEveryHelpFitsEightyColumnsPiped": 14.74,
+        "TestEveryProjectCommandReadsABuiltRelease": 16.36,
+        "TestEveryPtyJourneyFailsOnAPlantedExtraLine": 15.13,
+        "TestExplainIsOneDocumentUnderJSON": 1,
+        "TestExplorerMarksABindingInAnOpenConflictBlocked": 6.94,
+        "TestExplorerSaysInItsOwnWordsThatGitFailed": 12.43,
+        "TestExplorerShowsARecordedPassAsEnforced": 8.33,
+        "TestExplorerWithNoCopyOfItsOwnVersionWritesNothing": 3.28,
+        "TestExplorerWritesAPinnedReleaseInTheStandalonePage": 8.21,
+        "TestExplorerWritesARulebookMarkedUnreleased": 21.95,
+        "TestExplorerWritesEachPackagingAndNoPlugin": 39.22,
+        "TestFetchKeepsAReleaseAtTheLocksFingerprintAndFetchesAChangedCopyAgain": 6.03,
+        "TestFetchSaysNoNameOfTheNamesList": 1.68,
+        "TestFixtureWritesTheGoldensAndTheGateComparesThemWithoutWriting": 1.18,
+        "TestInitAndCheckAskForNoLineOfAToolWithNothingToJudge": 20.1,
+        "TestInitAsksForTheIgnoreLineWhereGitWouldTakeTheStateFile": 84.66,
+        "TestInitGoldens": 9.3,
+        "TestInitJSONCarriesTheIgnoreLine": 61.61,
+        "TestInitNamesTheBlockWhereThisMachineHasOne": 20.6,
+        "TestInitOverAnAddressPrintsBothWorkflowFilesWhole": 5.25,
+        "TestInitPlacesAPresetThatPresetKeepsInAProject": 92.42,
+        "TestInitSaysNoLineToAPersonWhoWroteNone": 15.13,
+        "TestInitTheApplyLineItPrintsWritesThePlanItWasMadeFor": 5.7,
+        "TestInitThenValidateEndsDoneWithZeroRules": 1.61,
+        "TestInitWithTheLockThereAndThePinGoneSaysWhichFileToBringBack": 18.56,
+        "TestLeaveIsPlannedThenTakesOnlyWhatGragasWrote": 43.58,
+        "TestNoCommandRunsAProjectsProgramToLearnItsVersion": 31.26,
+        "TestOneRulePromotedOnBothBranchesIsAGateFindingNamingBothEntries": 8.14,
+        "TestPlainAndAccessibleSayTheSame": 10.47,
+        "TestPlanSaysWhatAnEditAndANewReleaseWouldChange": 26.28,
+        "TestPluginAddJSONApply": 31.04,
+        "TestPluginAddRefusals": 1.62,
+        "TestPluginApproveRefusalsAndScreenGoldens": 1.96,
+        "TestPluginApproveShowsWhatItCoversAndWritesOnlyWithApply": 1.43,
+        "TestPluginListInAFolderWithNoLockAndInAClone": 34.84,
+        "TestPluginRecordFilesTheCaseAndTheRawOutputAndTheDryRunWritesNothing": 9.77,
+        "TestPluginTestPassesAHarnessWhoseModuleIsAnEmptyGoProgram": 4.8,
+        "TestPresetCheckHoldsAMarkedFileAndNamesAHandWrittenTool": 17.33,
+        "TestPresetInAProjectWhoseReleasePlacesNothingEndsNotReady": 8.51,
+        "TestPresetJSONSaysWrittenOnlyForARunThatEndedDone": 9.93,
+        "TestPresetStartsNoListInAProject": 10.77,
+        "TestProveAtTheSandboxedLevelWithNoSandboxIsNotRunSandboxMissing": 1.94,
+        "TestProveAtTheSandboxedLevelWithNoSandboxOrTestedSetIsNotReady": 2.07,
+        "TestProveBesideAWriterThatHoldsOnlyTheRootLockIsBusy": 70.25,
+        "TestProveEndsFindingsOnAPairItsToolDoesNotJudge": 7.58,
+        "TestProveOnARulebookWithNoBindingHasNothingToProve": 1.18,
+        "TestProveRefusesALevelAndAWordItDoesNotKnow": 2.89,
+        "TestProveRunsAPluginThatNamesNoConfigFilesOnlyAtALevelGiven": 16.05,
+        "TestProveShowsItsCasesWritesTheGridWithApplyAndShowsItAgain": 7.21,
+        "TestProveWithNoPluginSaysWhatItHasAndRefusesWhatItDoesNotKnow": 2.62,
+        "TestProveWithNoToolOfTheTestedSetIsNotReady": 11.34,
+        "TestRaiseOfARuleThatDoesNotWaitIsRefused": 2.6,
+        "TestRuleNewThenValidateIsCleanAndOnlyApplyWrites": 34.12,
+        "TestSettleWaitsForItsConditionAndGivesUpAtItsDeadline": 2.22,
+        "TestStatusAfterACheckSaysTheRequiredRulesThatCantFail": 6.86,
+        "TestStatusDoesNotTakeTheWordOfAStateFileGitTracks": 2.27,
+        "TestStatusGivesNoCountForAHoldsFileWithNoLeftOut": 2.89,
+        "TestStatusOfAListThatTakesAWithdrawalBackIsNotCheckedAndWritesNothing": 3.8,
+        "TestStatusOfAReleaseThatAListWithdrawsWarnsAndEndsDone": 3.26,
+        "TestStatusOfAReleaseWhoseSourceIsOutOfReachSaysWithdrawnIsNotChecked": 4.12,
+        "TestStatusReadsTheListAgainWhenTheLastFetchIsOldAndWritesOnlyTheStateFile": 3.97,
+        "TestStatusSaysThatOneByteOfTheInstalledPackageChanged": 5.51,
+        "TestStatusSaysWhatAppliesAndEndsDone": 3.3,
+        "TestStatusSaysWhichRulesNoToolCanJudge": 11.04,
+        "TestTagsAreAddedToThePinAndOnlyDeclaredOnes": 36.59,
+        "TestTagsWritesTheLinterFilesOfAPartAndLeavesTheProjectsOwn": 35.02,
+        "TestTheAdoptedSetIsOneUnitInTheListingAndInTheJSON": 1.1,
+        "TestTheBindGoldens": 3.77,
+        "TestTheBlockedChildRefusesTheLoopbackAndAPathSocket": 2.6,
+        "TestTheBuiltNamesToolTakesTheAccountsHomeFromTheSystem": 6.53,
+        "TestTheCacheListGoldens": 1.12,
+        "TestTheCheckGoldens": 10.9,
+        "TestTheCheckLinkFindingsGoldens": 57.62,
+        "TestTheCommandCrashCheckerGoesRedOnItsPlants": 20.21,
+        "TestTheCoverageGoldens": 3.71,
+        "TestTheCrashCheckerFindsTheRunOfTheFolderACommandWrites": 4.68,
+        "TestTheCrashCheckerGoesRedOnAPlantedRecordFirstWrite": 62.7,
+        "TestTheCrashCheckerGoesRedWhenItHasNoRunToJudge": 2.11,
+        "TestTheDocsCommandGoldens": 22.26,
+        "TestTheDocsExportOfTheFixtureIsTheGoldens": 2.67,
+        "TestTheExplainGoldens": 3.14,
+        "TestTheGoldensHoldWhatAPersonReads": 2.39,
+        "TestTheJournalGoldens": 8.61,
+        "TestTheJournalJSONDocuments": 1.22,
+        "TestTheListNamesEachWayARuleStandsOnceWithItsReason": 16.21,
+        "TestTheListOfRulesIsAGolden": 1.73,
+        "TestTheOwnersGateTranscripts": 3,
+        "TestThePluginTestGoldens": 83.08,
+        "TestTheProjectCheckOfTheWiringIsAGoldenAt80Columns": 1.25,
+        "TestTheProjectCoverageGolden": 35.62,
+        "TestTheProofGridsSumFollowsTheGridAlone": 11.67,
+        "TestThePtyJourneysHoldAtNarrowWidths": 35.59,
+        "TestThePtyLink": 6.17,
+        "TestThePtyMenuInEachContext": 33.67,
+        "TestThePtyProve": 5.2,
+        "TestTheQueryCases": 37.41,
+        "TestTheQueryGoldens": 31.99,
+        "TestTheRefusedFlagGoldens": 11.95,
+        "TestTheReleaseAnArchiveAsksForHoldsTheRuleMap": 12.17,
+        "TestTheRuleEditAndRetireGoldens": 8.9,
+        "TestTheRulePromoteAndDemoteGoldens": 7.1,
+        "TestTheRulesForAFileOfAProjectWithNoKind": 11.24,
+        "TestTheSourceAndDecisionGoldens": 12.71,
+        "TestTheStatusGoldens": 3.65,
+        "TestTheStoresRowsAreSaidUnderTheNamesMask": 3.71,
+        "TestTheTagsTranscripts": 7.07,
+        "TestTheTerminalRows": 5.72,
+        "TestTheToolsGoldens": 2.38,
+        "TestTheToolsListingFitsTheScreenAt60And40Columns": 2.4,
+        "TestTheTriedRulebookTranscripts": 7.81,
+        "TestTheValidateGoldens": 9.67,
+        "TestToolsJSONCarriesTheContractVersionAndEveryEntryWithItsRules": 2.59,
+        "TestToolsReadsAndWritesNothing": 2.1,
+        "TestTwoBranchesThatEachPromoteARuleMergeAndEndDone": 4.86,
+        "TestTwoBuildsFromTwoFoldersPrintTheSameBytes": 21.32,
+        "TestTwoChecksOfOneTreeAnswerByteForByteTheSame": 53.27,
+        "TestUpgradeAndPresetNameALeftOutRuleOverARightFile": 54.77,
+        "TestUpgradeSaysAPlacedFileHoldsNoRuleOfItsTool": 33.92,
+        "TestValidateJSONCarriesTheSameWordsAndTheContractVersion": 2.55,
+        "TestValidateNamesTheFileAndLineOfASecondRowOfOneKey": 1.56,
+        "TestValidateOnABadNamesLineEndsNotReadyAndItsJSONHoldsNeitherThePatternNorThePath": 1.71,
+        "TestValidateOnANamesFilePathThatIsNotCleanHoldsNoPartOfIt": 2.65,
+        "TestValidateOnEachGoldenEndsDoneAndOnAPlantedOneFindings": 2.34,
+        "TestValidateOnTheFixtureRulebooksEndsDone": 3.38,
+        "TestValidatePassesOnAnOwnFolderWithARulebook": 1.01,
+        "TestValidateReadsAndWritesNothing": 1.32,
+        "TestValidateSARIFIsTheDocumentAloneOnStdout": 1.64,
+        "TestVerifyOfAClaimRunsNothingUnapprovedAndNothingUnboxed": 25.09,
+        "TestVerifyOfAProjectWhoseToolIsMissingIsNotReadyAndWritesNothing": 15.48,
+        "TestVerifyOfAToolNoPluginServesIsNotReadyAndWritesNothing": 1.08,
+        "TestVerifyRunsAPairOverTheProjectsConfig": 33.88,
+        "TestWithoutTheLineTheMergeConflictsAndCheckNamesIt": 1.74
+      },
+      "rest": 28.23
+    },
+    "./internal/journeys/overflow": {
+      "tests": {
+        "TestTheProgramRefusesARootTheOverflowAccountOwns": 38.98
+      },
+      "rest": 0
+    },
+    "./internal/markdown": {
+      "tests": {},
+      "rest": 0.01
+    },
+    "./internal/model": {
+      "tests": {},
+      "rest": 0.19
+    },
+    "./internal/model/contract": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/model/plugin": {
+      "tests": {},
+      "rest": 1.22
+    },
+    "./internal/ordered": {
+      "tests": {
+        "TestADocumentOverALimitIsRefused": 2.63,
+        "TestYAMLRoundTripsNestedValuesAndRandomStrings": 1.44
+      },
+      "rest": 1.29
+    },
+    "./internal/pathglob": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/pinedit": {
+      "tests": {},
+      "rest": 0.06
+    },
+    "./internal/pluginbundle": {
+      "tests": {},
+      "rest": 0.93
+    },
+    "./internal/port": {
+      "tests": {},
+      "rest": 0.03
+    },
+    "./internal/port/contracttest": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/port/testing": {
+      "tests": {
+        "TestABundlesThatBreaksItsContractFailsTheSuite": 12.36,
+        "TestAClockFrozenAtTheEpochFailsTheClockSuite": 2.85,
+        "TestAHistoryThatReadsTheWrongTreeFailsTheHistorySuite": 35.78,
+        "TestAPluginsAdapterThatBreaksAPromiseFailsThePluginsSuite": 26.97,
+        "TestAReadOwnedThatReadsAFileAnotherAccountCanWriteFailsTheOwnedSuite": 1.73,
+        "TestAStandinThatServesMoreThanTheModuleFailsTheSuiteOfCases": 5.4,
+        "TestATrialThatAnswersOtherwiseFailsTheTrialSuite": 11.21,
+        "TestAWhoThatAnswersNobodyOrAConstantFailsTheWhoSuite": 5.51,
+        "TestAnAdapterThatFollowsALinkInsideTheRootFailsTheLinksSuite": 2.47,
+        "TestAnAdapterThatPlacesALinkAtItsOwnNameFailsTheLinksSuite": 3.7,
+        "TestAnAdapterThatReadsAFileByAnyOfItsNamesFailsTheNamesSuite": 3.61,
+        "TestAnAdapterThatReadsPastItsBoundFailsTheNamesSuite": 6.13,
+        "TestAnAdapterWhoseAnyNameCountsNamesFailsTheNamesSuite": 2.29,
+        "TestAnAdapterWhoseLinkedNameIsWrongFailsTheLinksSuite": 3.8,
+        "TestReadOwnedAcceptingARelativePathFailsTheOwnedSuite": 1.84,
+        "TestThePlantRunnerSeesASuiteThatPassesAndOneThatFailsForItsReason": 1.74
+      },
+      "rest": 0.23
+    },
+    "./internal/rendered": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/repo/docs": {
+      "tests": {
+        "TestEveryCommandAMessageNamesIsOfTheTree": 1.31
+      },
+      "rest": 4.58
+    },
+    "./internal/repo/explorer": {
+      "tests": {},
+      "rest": 0.13
+    },
+    "./internal/repo/gatetest": {
+      "tests": {},
+      "rest": 0.1
+    },
+    "./internal/repo/gocode": {
+      "tests": {
+        "TestALinkIsMadeInItsOnePlace": 4.42,
+        "TestNoAdapterToolIsNamedInTheLinkOrTheCommandTree": 3.45,
+        "TestNoGoFileHoldsALineDirective": 2.79,
+        "TestOnlyMainExitsAndOnlyExitDeclaresACode": 3.17
+      },
+      "rest": 0.01
+    },
+    "./internal/repo/repotest": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/repo/rulebook": {
+      "tests": {},
+      "rest": 0.69
+    },
+    "./internal/repo/tools": {
+      "tests": {
+        "TestAHungTestEndsWithItsStacksUnderHatch": 10.88,
+        "TestTheGeneratedPresetsMemberHoldsThePinnedPluginsAndIsRedOnEachPlant": 62.79,
+        "TestToolsGoBuildsAgainAGoToolChangedPastItsBuildID": 28.07
+      },
+      "rest": 0.07
+    },
+    "./internal/scaletest": {
+      "tests": {},
+      "rest": 0.1
+    },
+    "./internal/sharedrow": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/slots": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/watch": {
+      "tests": {},
+      "rest": 0
+    },
+    "./internal/wcag": {
+      "tests": {},
+      "rest": 0.01
+    },
+    "./internal/wording": {
+      "tests": {},
+      "rest": 0.01
+    }
+  }
+}

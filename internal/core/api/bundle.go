@@ -16,7 +16,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -65,6 +64,9 @@ type ParentError struct {
 	// unheld says a pin refused for its content hash's form names a
 	// release the cache does not hold, or that no git could read.
 	unheld bool
+	// said is the content hash of the release, fetched, that a pin with none
+	// is refused with, "" for any other refusal.
+	said string
 }
 
 func (e *ParentError) Error() string { return e.Msg }
@@ -226,7 +228,8 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	if pin.copyAlone {
 		return pinnedRelease{pin: pin, source: want.Source, fresh: got.Fresh, held: got, moved: got.Moved}, nil
 	}
-	content, err := pin.content(ctx, p, rs, got)
+	content, err := tableContent(ctx, p, rs, got)
+	err = pin.holdBack(err, got.List.FormBytes)
 	got.List.FormBytes = nil // and this too
 	if ref, ok := errors.AsType[*release.Refused](err); ok && ref.Cause == release.CheckerBad {
 		return pinnedRelease{held: release.Fetched{Tag: got.Tag}}, pin.unread(err, rs.Again)
@@ -275,43 +278,4 @@ func (pin pinned) absent(err error, again, source string) error {
 	return &ParentError{Err: err, Next: again,
 		Msg: fmt.Sprintf("the %s %s is not in the releases cache, and a run without --apply fetches nothing: the first step of the plan is to fetch release %s of %s from %s, held to %s %s",
 			pin.role, pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash) + project.PackageLeft(err)}
-}
-
-// content is tableContent of the release got, why it was not read said as the
-// project of pin may be told it.
-func (pin pinned) content(ctx context.Context, p port.Ports, rs Releases, got release.Fetched) (releaseContent, error) {
-	content, err := tableContent(ctx, p, rs, got)
-	if err != nil && heldFrom(pin, got.List.FormBytes) {
-		err = heldCause(err)
-	}
-	return content, err
-}
-
-// heldFrom is whether why a release could not be read is a text the
-// project may not be told: a project's pin that is not marked, and a release
-// that may be private by table, its rulebook.json. A rulebook reads its base and a mapped rulebook in its
-// own repository, which is told.
-func heldFrom(pin pinned, table []byte) bool {
-	return !pin.marked && pin.role != "base" && pin.role != "mapped rulebook" && !tableSaysPublic(table)
-}
-
-// heldCause is err, why a release's tables were not read, with its words held
-// back and its kind kept. A run that was stopped says so.
-func heldCause(err error) error {
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-		return err
-	}
-	if r, ok := errors.AsType[*release.Refused](err); ok {
-		return &release.Refused{Cause: r.Cause, NotBuilt: r.NotBuilt, Given: r.Given, Msg: model.HeldText}
-	}
-	// it holds the document's kind and two contract versions, and no more
-	if newer, ok := errors.AsType[*contract.NotReady](err); ok {
-		return newer
-	}
-	for _, kind := range []error{port.ErrRulebookRefused, format.ErrBadTables} {
-		if errors.Is(err, kind) {
-			return fmt.Errorf("%w: %s", kind, model.HeldText)
-		}
-	}
-	return errors.New("the release's tables were not read, and why is " + model.HeldText)
 }

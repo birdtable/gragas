@@ -208,8 +208,8 @@ func TestCheckHidesAListedNameInWhatItFindsOfALineOnTheBase(t *testing.T) {
 		`"level":[{"for":"rule:` + id("6") + `","is":"error","reason":"ours"}],`
 	base := lockedBase(10, func(b *model.Book) {
 		b.Identity.Lock, b.Identity.Require = nil, []string{"owner"}
-		// a skip and a level name a rule the base holds
-		for _, n := range []string{"5", "6"} {
+		// each line names a rule the base holds
+		for _, n := range []string{"1", "2", "3", "4", "5", "6"} {
 			r := b.Rules[0]
 			r.ID, r.Bindings, r.Pairs = model.RuleID(id(n)), nil, nil
 			b.Rules = append(b.Rules, r)

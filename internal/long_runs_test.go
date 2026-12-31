@@ -631,7 +631,7 @@ func TestEveryWorkflowThatPlacesTheReleaseNamesItsFolder(t *testing.T) {
 		{"the prepare script without the line", prepare, "gragas-releases", "releases", preparedReleasesFolderProblems},
 		{"the prepare script without the export", prepare, "export GRAGAS_DEV_RELEASES\n", "", preparedReleasesFolderProblems},
 		{"the prepare script without the write to GITHUB_ENV", prepare, "=$GRAGAS_DEV_RELEASES\"", "=$GRAGAS_DEV_RELEASES_\"", preparedReleasesFolderProblems},
-		{"the prepare script with the line after the tools task", prepare, "task$exe\" tools\n", "task$exe\" tools\n" + releasesFolderExport, func(s string) []string {
+		{"the prepare script with the line after the tools task", prepare, "tools NO_EXPLORER=\"$no_explorer\"\n", "tools NO_EXPLORER=\"$no_explorer\"\n" + releasesFolderExport, func(s string) []string {
 			// the real export moved below the task: drop the first copy, keep the planted one
 			return preparedReleasesFolderProblems(strings.Replace(s, releasesFolderExport, "", 1))
 		}},

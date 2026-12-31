@@ -170,15 +170,12 @@ func entryReleaseChecks(of project.Loaded, i int, b model.Book, lockName string,
 // no longer names: no rule of it was checked. An entry taken out of the lock as
 // well is not seen.
 func droppedRulebooks(l project.Loaded, lockName string, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
-	if l.Records.Lock == nil {
-		return out
-	}
 	entries := l.Pin.Entries()
 	file := l.PinPath
 	if lockName != "" {
 		file = path.Join(l.Folder, lockName)
 	}
-	for _, held := range l.Records.Lock.Rulebooks {
+	for _, held := range l.Records.Lock.LockedBooks() {
 		if slices.ContainsFunc(entries, func(e model.PinEntry) bool { return e.Rulebook == held.Release }) {
 			continue
 		}

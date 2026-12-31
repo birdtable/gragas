@@ -2,6 +2,7 @@ package root
 
 import (
 	"context"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -16,6 +17,7 @@ import (
 // releases cache as the lock names it. The words live in
 // internal/cli/cmd/waive.
 func (k kitSession) Waive(ctx context.Context, cmd kit.Cmd, req model.WaiveRule) int {
+	req.Path = filepath.ToSlash(req.Path)
 	return ledgerChange(ctx, k, cmd, req.Rule, req, coreapi.Waive)
 }
 

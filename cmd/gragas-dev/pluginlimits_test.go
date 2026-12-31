@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // TestPluginLimitsOpensNothingOffGitHubAndNamesTheUnopened: off GitHub Actions the step is left
@@ -50,6 +52,16 @@ func TestUnjudgedNamesEveryRowTheTscJourneyDidNotPass(t *testing.T) {
 		if got := unjudged(c.said); !slices.Equal(got, c.want) {
 			t.Errorf("%s: unjudged = %q; want %q", name, got, c.want)
 		}
+	}
+}
+
+// The variable the journeys keep from their run is the one plugin-limits sets.
+// Risk: a step that names the bundle it fetched, and a journey that never sees
+// it and is left out.
+func TestTheJourneysKeepTheTscBundlesVar(t *testing.T) {
+	t.Parallel()
+	if configtest.TscBundleVar != tscBundleVar {
+		t.Errorf("the journeys keep %q, and plugin-limits sets %q", configtest.TscBundleVar, tscBundleVar)
 	}
 }
 

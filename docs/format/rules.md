@@ -27,6 +27,7 @@ Keys of a rule line:
 | Key | Required | Meaning |
 |---|---|---|
 | `id` | yes | `part.concern.number`. Frozen at birth and never reused: a rule that goes away is retired with `replaced_by`, and the id stays ([ids](ids.md)). Never starts with `gragas`, the word the engine's own check ids start with, whatever the rule's status (see [structure](structure.md)) |
+| `aliases` | no | The ids the rule had before it was renumbered ([ids](ids.md#a-new-id)) |
 | `statement` | yes | One sentence in the imperative. It uses terms as [terms](terms.md) defines them |
 | `strength` | at bindings | `must`, `should` or `may`. Left out of a rule with no binding, it reads as `should` |
 | `status` | at bindings | `proposed`, `trial`, `active` or `retired`; left out of a rule with no binding, it reads as `proposed`. Typed by people. Standing is derived from the status, the bindings and their proof, and is never a key |

@@ -70,9 +70,7 @@ func TestANameOnANosuidDiskIsTrustedOnlyWithItsMountNamed(t *testing.T) {
 // refused).
 func tempFoldersTakeTheMounts(t *testing.T, entry, dir string) {
 	t.Helper()
-	for _, name := range configtest.TempNames(t) {
-		t.Setenv(name, dir)
-	}
+	configtest.SetTemp(t, dir)
 	mounts := []string{entry}
 	calls := map[string]func(mounts []string) error{
 		"FreshFolder": func(mounts []string) error {

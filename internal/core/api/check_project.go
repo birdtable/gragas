@@ -163,18 +163,8 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = hooksLook{l, ask, repo, tracked, date, rep.Book.Rules}.addTo(ctx, out)
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date, memberSay(rep.names))...)
 	out.Findings = append(out.Findings, oldShared(repo)...)
-	out = listReplaced(skipChecks(l, rep.Book.Rules, date, out), rep.replaced, rep.Book.Rules)
-	out = levelChecks(l, rep.Book.Rules, date, out)
-	proven := claimsProven(ctx, p, l, rep.Book, ask, loginsThen(rep.names.Mask))
-	out = requiredChecks(l, rep.Book, date, out)
-	out.Exempt = append(out.Exempt, conflictRows(rep.settledBooks, rep.staleLines, func(s string) string { return textSaid(rep.names, s) })...)
-	if out, err = changeChecks(withoutStale(l, rep.staleLines), rep.Book, date, claimsSaid{func(s string) string { return textSaid(rep.names, s) }, proven}, out); err != nil {
-		return out, got, projectNotReady(err)
-	}
-	if out, err = wordsChecks(p, l, rep.Book.Rules, func(s string) string { return textSaid(rep.names, s) }, out); err != nil {
-		return out, got, projectNotReady(err)
-	}
-	if out, err = ownExampleChecks(ctx, ownOf{p, l, ask.OpenHistory}, rep.Book, date, func(s string) string { return textSaid(rep.names, s) }, out); err != nil {
+	out, proven, err := pinChecks(ctx, p, l, ask, rep, out)
+	if err != nil {
 		return out, got, projectNotReady(err)
 	}
 	// the rows of the rules that wait are said here, once the placed files have
@@ -307,9 +297,4 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	showRows(out.NotChecked, maskedShown(rep.names))
 	out.Names = rep.names
 	return out, got, halt
-}
-
-// waitsOf are the rules l's lock says wait.
-func waitsOf(l project.Loaded) []model.LockWait {
-	return l.Records.Lock.WaitRows()
 }

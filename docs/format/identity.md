@@ -38,6 +38,17 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 | `bases[].source` | no | Not in a row `release` writes |
 | `bases[].fingerprint` | no | The content hash of that release |
 | `bases[].publishers` | no | Not in a row `release` writes |
+| `bases[].lock` | no | The rules the layer locks, each by its id |
+| `bases[].allow` | no | The lines that open one of them |
+| `bases[].allow[].rule` | yes | The id of one rule the layer locks |
+| `bases[].allow[].project` | yes | As `allow[].project` |
+| `bases[].allow[].reason` | yes | Why |
+| `bases[].allow[].until` | yes | The last day it opens the rule, as YYYY-MM-DD |
+| `bases[].allow[].owner` | no | As on a project's line |
+| `bases[].allow[].approved_by` | no | As on a project's line |
+| `bases[].allow[].review_by` | no | As on a project's line |
+| `bases[].require` | no | The fields the layer asks of a line of a project |
+| `bases[].require_rules` | no | The rules of its release, which are those it asks them of |
 | `base.take` | no | The rules or subjects of the base taken; left out: every rule |
 | `base.take[].rule` | no | A rule taken; a line holds it or `subject` |
 | `base.take[].subject` | no | A subject whose rules are taken |

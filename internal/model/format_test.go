@@ -264,6 +264,7 @@ func TestEveryFieldOfTheModelIsInASchemaAndEveryFieldOfASchemaIsInTheModel(t *te
 			goPaths(c.typ, "", got)
 			if c.ptr == "" {
 				dropLeftToTheReader(t, want, c.file)
+				dropOfALayerAlone(t, got, c.file)
 			}
 			for _, p := range sorted(got) {
 				if !want[p] {
@@ -293,6 +294,29 @@ func TestEveryFieldOfTheModelIsInASchemaAndEveryFieldOfASchemaIsInTheModel(t *te
 // the file's own reader: of rulebook.json, the lines on a base's rules.
 func leftToTheReader() map[string][]string {
 	return map[string][]string{"v3/identity.schema.json": {"base.take", "change", "level", "skip"}}
+}
+
+// ofALayerAlone are the fields of a type that its file does not take, though the
+// type has them: one Go type serves base and a layer of bases, and a release
+// alone writes these, into a layer. A person may not write them in base.
+func ofALayerAlone() map[string][]string {
+	return map[string][]string{"v3/identity.schema.json": {"base.allow", "base.lock", "base.require", "base.require_rules"}}
+}
+
+// dropOfALayerAlone takes out of got each field ofALayerAlone lists for file,
+// with all it holds, and fails for one the type doesn't have.
+func dropOfALayerAlone(t *testing.T, got map[string]bool, file string) {
+	t.Helper()
+	for _, member := range ofALayerAlone()[file] {
+		if !got[member] {
+			t.Errorf("the type of %s has no field %s", file, member)
+		}
+		for p := range got {
+			if p == member || strings.HasPrefix(p, member+"[]") || strings.HasPrefix(p, member+".") {
+				delete(got, p)
+			}
+		}
+	}
 }
 
 // dropLeftToTheReader takes out of want each member leftToTheReader lists for
