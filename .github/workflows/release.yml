@@ -2,6 +2,9 @@
 # by birdtable/ci's go-release at main, with GITHUB_TOKEN and no secret. The
 # workflow's token reads the repository's contents; the release job's, which go-release's jobs take no
 # more than, also reads the Actions runs and writes contents, which go-release's publish job alone uses.
+# A second job, npm, follows the release: birdtable/ci's npm-release at main packs the npm packages
+# and publishes them by npm's trusted publishing, so it too takes no secret. That job alone may ask for
+# id-token. The packages are private, so its publish says so and publishes none of them.
 # It runs no test again:
 # the tree was proved before it was tagged. go-release's jobs, in order:
 # - its guard holds the tag (vX.Y.Z or vX.Y.Z-rc.N, annotated, on main, the latest) and its notes,
@@ -25,7 +28,7 @@
 #   (supply.release.11), and stages the archives and the checksum file; and its publish, the last,
 #   uploads them to a draft release with the notes, and undrafts it only once the draft holds each.
 # The release tier and the full-history secrets scan are the nightly's, not the tag's.
-# What each job does and every setting: birdtable/ci docs/go-release.md
+# What each job does and every setting: birdtable/ci docs/go-release.md and docs/npm-release.md
 # internal/release_workflow_test.go holds this file.
 name: release
 
@@ -92,3 +95,16 @@ jobs:
         {"os": "macos-latest", "archive": "darwin_arm64.tar.gz"}]
       install-command: DIR="$PWD/$DIST" bash .github/scripts/install-leg.sh
       install-digest: '["ubuntu-latest", "macos-latest"]'
+  # The npm packages, once the release is public: birdtable/ci's npm-release at main, with the two parts of
+  # npm-release.sh. npm's trust entry names this file, release.yml, and the environment npm. id-token: write is
+  # granted here and nowhere else.
+  npm:
+    needs: release
+    permissions:
+      contents: read
+      id-token: write
+    uses: birdtable/ci/.github/workflows/npm-release.yml@main
+    with:
+      tag: ${{ github.ref_name }}
+      pack-command: bash .github/scripts/npm-release.sh pack
+      publish-command: bash .github/scripts/npm-release.sh publish
