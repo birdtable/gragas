@@ -29,6 +29,9 @@ type Result struct {
 	// Weaker is the lines of the project's own that the plan names as weaker
 	// than a rule, as a screen says them.
 	Weaker []string `json:"weaker,omitempty"`
+	// OpenQuestions are the lines of change whose value the rulebook moved and
+	// nobody has answered for, each with its three values.
+	OpenQuestions []string `json:"open_questions,omitempty"`
 	// Drafts is the drafts of own rules the plan of init offers for lines no
 	// rule explains, as a screen says them.
 	Drafts []string `json:"drafts,omitempty"`

@@ -42,7 +42,7 @@ func (r pinReader) change(m *ordered.Map) (model.PinChange, error) {
 	if _, has := m.Get("until"); has {
 		return model.PinChange{}, r.refuse(m.KeyLine("until"), "a line of change has no until, as it holds for good: a rule left out until a day is a line of skip")
 	}
-	if err := entry.members(m, "a line of change", []string{"rule", "value", "reason"}, []string{"tool", "key", "in", "owner", "approved_by", "review_by"}); err != nil {
+	if err := entry.members(m, "a line of change", []string{"rule", "value", "reason"}, []string{"tool", "key", "was", "in", "owner", "approved_by", "review_by"}); err != nil {
 		return model.PinChange{}, err
 	}
 	k := model.PinChange{Line: m.Line}
@@ -59,6 +59,11 @@ func (r pinReader) change(m *ordered.Map) (model.PinChange, error) {
 		return model.PinChange{}, r.refuse(max(m.Line, 1), "a line of change names a setting by tool and key, both or neither")
 	case k.ReviewBy != "" && !isDate(k.ReviewBy):
 		return model.PinChange{}, r.refuse(entry.lines["review_by"], "a change's review_by must be a day, as YYYY-MM-DD")
+	}
+	if was, has := m.Get("was"); has {
+		if k.Was = changeValue(was); k.Was == nil {
+			return model.PinChange{}, r.refuse(entry.lines["was"], "a change's was is null, which is no value: take it out, and gragas writes it")
+		}
 	}
 	if v, has := entry.doc["in"]; has {
 		in, err := entry.on("in").folders("change", v)
@@ -103,6 +108,9 @@ func changeTree(changes []model.PinChange) []any {
 			}
 		}
 		m.Set("value", orderedValue(k.Value), 0)
+		if k.Was != nil {
+			m.Set("was", orderedValue(k.Was), 0)
+		}
 		if len(k.In) > 0 {
 			m.Set("in", texts(k.In), 0)
 		}

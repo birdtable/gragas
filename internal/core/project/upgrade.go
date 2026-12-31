@@ -28,6 +28,7 @@ const (
 	UpgradeActions = "Consumer actions"
 	UpgradeWritten = "What is written where"
 	UpgradeRekeyed = "Re-keyed or orphaned"
+	UpgradeValues  = "Values the rulebook moved"
 	UpgradePlaced  = "Files the release places"
 	UpgradeInstall = "What to install"
 	UpgradeCode    = "Checker-code changes"
@@ -55,6 +56,10 @@ type UpgradeInput struct {
 	OtherTools       []string
 	OldCode, NewCode []CheckerCode
 	Skips            []model.Skip
+	// Moved are the lines of change whose rule To holds otherwise (ChangeMoves),
+	// and Values those whose setting To gives another value.
+	Moved  []ChangeMove
+	Values []ChangeValue
 	// Changelog is the changelog of release To, nil when it ships none.
 	Changelog *model.Changelog
 	// Withdrawn is what the withdrawn list says of To, in the plan's words.
@@ -162,6 +167,7 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	if len(in.Placed.Lines) > 0 {
 		delta.Changes = append(delta.Changes, in.Placed.Changes...)
 	}
+	delta.Changes = append(delta.Changes, changeLines(in.Moved, in.Values)...)
 	delta.Changes = append(delta.Changes, in.Own...)
 	out := in.sections(moves, asHeld)
 	if in.Say != nil {
@@ -184,9 +190,15 @@ func (in UpgradeInput) sections(moves []SkipMove, names func(string) string) []m
 		out = append(out, model.Section{Title: UpgradeActions, Lines: lines})
 	}
 	out = append(out, model.Section{Title: UpgradeWritten, Lines: writtenLines(in, moves, say)})
-	if len(moves) > 0 {
-		lines := make([]string, 0, len(moves))
+	if len(in.Values) > 0 {
+		out = append(out, model.Section{Title: UpgradeValues, Lines: valueLines(in.Values, say)})
+	}
+	if len(moves)+len(in.Moved) > 0 {
+		lines := make([]string, 0, len(moves)+len(in.Moved))
 		for _, m := range moves {
+			lines = append(lines, m.line(say))
+		}
+		for _, m := range in.Moved {
 			lines = append(lines, m.line(say))
 		}
 		out = append(out, model.Section{Title: UpgradeRekeyed, Lines: lines})
@@ -273,6 +285,9 @@ func writtenLines(in UpgradeInput, moves []SkipMove, say func(string) string) []
 	}
 	if n := len(Rekeys(moves)); n > 0 {
 		out = append(out, SaidBy("/", in.Files.Pin, say)+": "+model.Plural(n, "skip")+" re-keyed")
+	}
+	if n := len(in.ChangeEdits()); n > 0 {
+		out = append(out, SaidBy("/", in.Files.Pin, say)+": "+model.Plural(n, "line")+" of change rewritten")
 	}
 	if in.Files.State != "" {
 		out = append(out, SaidBy("/", in.Files.State, say)+": what the source withdraws, as read today")
@@ -468,27 +483,35 @@ func SkipMoves(in UpgradeInput) []SkipMove {
 	old, now := indexRules(in.Old), indexRules(in.New)
 	var out []SkipMove
 	for i, s := range in.Skips {
-		was := old.find(model.RuleID(s.Rule))
-		if was == nil || was.Status == model.Retired {
-			continue
+		if to, why, moved := ruleMove(old, now, s.Rule, in.To); moved {
+			out = append(out, SkipMove{At: i, Skip: s, To: to, Why: why})
 		}
-		m := SkipMove{At: i, Skip: s}
-		r := now.find(was.ID)
-		switch {
-		case r == nil:
-			m.Why = whyMoved(was.ID, " is gone from ", "", in.To)
-		case r.Status == model.Retired && r.ReplacedBy != "":
-			m.Why = whyMoved(was.ID, " is replaced by ", r.ReplacedBy, in.To)
-		case r.Status == model.Retired:
-			m.Why = whyMoved(was.ID, " is retired in ", "", in.To)
-		case r.ID != was.ID:
-			m.To, m.Why = r.ID, whyMoved(was.ID, " is ", r.ID, in.To)
-		default:
-			continue
-		}
-		out = append(out, m)
 	}
 	return out
+}
+
+// ruleMove is what the move to release version does with the rule a line of the
+// pin names, by id or alias (S71): why, and the id to holds it under where the
+// line is re-keyed. moved is false where the line stays as it is and there is
+// nothing to say of it.
+func ruleMove(old, now ruleIndex, name, version string) (to model.RuleID, why Said, moved bool) {
+	was := old.find(model.RuleID(name))
+	if was == nil || was.Status == model.Retired {
+		return "", nil, false
+	}
+	switch r := now.find(was.ID); {
+	case r == nil:
+		why = whyMoved(was.ID, " is gone from ", "", version)
+	case r.Status == model.Retired && r.ReplacedBy != "":
+		why = whyMoved(was.ID, " is replaced by ", r.ReplacedBy, version)
+	case r.Status == model.Retired:
+		why = whyMoved(was.ID, " is retired in ", "", version)
+	case r.ID != was.ID:
+		to, why = r.ID, whyMoved(was.ID, " is ", r.ID, version)
+	default:
+		return "", nil, false
+	}
+	return to, why, true
 }
 
 // Rekeys are the moves that change the pin.
@@ -501,30 +524,40 @@ func Rekeys(moves []SkipMove) []SkipMove {
 // of is a *FileError: the pin changed since the moves were made.
 func RekeySkips(was []byte, moves []SkipMove) ([]byte, error) {
 	for _, m := range Rekeys(moves) {
-		if !skipHolds(was, m.At, m.Skip.Rule) {
-			return nil, &FileError{finding(".gragas/pin.json", ordered.ElementLine(was, "skip", m.At),
-				"skip %d no longer holds the rule %s, so it is not re-keyed: run the command again", m.At+1, m.Skip.Rule)}
-		}
-		out, err := pinedit.Set(was, "/skip/"+strconv.Itoa(m.At), "rule", []byte(ordered.JSON(string(m.To), -1)), readsAsJSON)
+		out, err := rekey(was, "skip", m.At, m.Skip.Rule, m.To)
 		if err != nil {
-			return nil, fmt.Errorf("re-key a skip: %w", err)
+			return nil, err
 		}
 		was = out
 	}
 	return pinFits(was)
 }
 
-// skipHolds says whether the skip at place at of the pin data names rule.
-func skipHolds(data []byte, at int, rule string) bool {
+// rekey is the pin was with the rule of the line at place at of list, which
+// names rule, changed to to.
+func rekey(was []byte, list string, at int, rule string, to model.RuleID) ([]byte, error) {
+	if !lineHolds(was, list, at, rule) {
+		return nil, &FileError{finding(".gragas/pin.json", ordered.ElementLine(was, list, at),
+			"%s %d no longer holds the rule %s, so it is not re-keyed: run the command again", list, at+1, rule)}
+	}
+	out, err := pinedit.Set(was, "/"+list+"/"+strconv.Itoa(at), "rule", []byte(ordered.JSON(string(to), -1)), readsAsJSON)
+	if err != nil {
+		return nil, fmt.Errorf("re-key a %s: %w", list, err)
+	}
+	return out, nil
+}
+
+// lineHolds says whether the line at place at of the pin's list names rule.
+func lineHolds(data []byte, list string, at int, rule string) bool {
 	doc, _, err := pinJSON(data)
 	if err != nil {
 		return false
 	}
 	top, ok := doc.(*ordered.Map)
-	if !ok || at >= len(top.List("skip")) {
+	if !ok || at >= len(top.List(list)) {
 		return false
 	}
-	line, ok := top.List("skip")[at].(*ordered.Map)
+	line, ok := top.List(list)[at].(*ordered.Map)
 	return ok && line.Str("rule") == rule
 }
 
