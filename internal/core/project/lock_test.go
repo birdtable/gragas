@@ -69,7 +69,7 @@ func TestTheLockWritesAndReadsBackByteEqual(t *testing.T) {
 	if bytes.Count(first, []byte("\n")) != 1 || !bytes.HasSuffix(first, []byte("\n")) {
 		t.Errorf("the lock is not one line: %q", first)
 	}
-	if !strings.HasPrefix(string(first), `{"commit":`) {
+	if !strings.HasPrefix(string(first), `{"format":`) {
 		t.Errorf("members are not in key order: %s", first)
 	}
 }

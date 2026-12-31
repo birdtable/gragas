@@ -217,7 +217,7 @@ func namedBase(names port.FileNames, file string, data []byte) (string, *model.B
 	}
 	for _, l := range []struct{ key, value string }{{"name", named.Name}, {"source", named.Source}} {
 		if fault := model.SecretFault(l.value); fault != "" {
-			return "", nil, fmt.Errorf("%s: base.%s %s", file, l.key, fault)
+			return "", nil, fmt.Errorf("%s: base.%s %s; %s", file, l.key, fault, model.SourceMend)
 		}
 	}
 	return name, named, nil

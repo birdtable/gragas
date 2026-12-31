@@ -31,8 +31,8 @@ func saysHidden(said string) bool {
 }
 
 // TestAnAddressNotShownStopsEveryReadOfThePins: a rulebook whose base is named by an address with a user or a password in it is not
-// released, and its base is not fetched; validate names the table, its row,
-// the column and what to write. None of the four says a part of the address, in what
+// released, and its base is not fetched; validate stops too, and names the
+// file, the key and what to write. None of the four says a part of the address, in what
 // they answer or in the error. Planted failure: the address judged by its
 // first slash alone, or not at all.
 func TestAnAddressNotShownStopsEveryReadOfThePins(t *testing.T) {
@@ -61,23 +61,15 @@ func TestAnAddressNotShownStopsEveryReadOfThePins(t *testing.T) {
 				w.Seed(releasesCache, nil)
 				p, rs := w.Ports(), parentReleases(w)
 
-				rep, err := coreapi.ValidateReleased(t.Context(), p, ask.Root, "", rs)
-				if err != nil {
-					t.Fatalf("ValidateReleased: %v", err)
-				}
-				column := map[string]string{"source": "source", "name": "other_rulebook"}[field]
-				wants := fmt.Sprintf("rulebook_base row 1: %s holds ", column)
-				var named bool
-				for _, f := range rep.Findings {
-					named = named || strings.Contains(f.Msg, wants) && strings.HasSuffix(f.Msg, model.SourceMend)
-				}
-				if !named {
-					t.Errorf("validate finds %+v; want %s named with what to write", rep.Findings, column)
+				rep, validated := coreapi.ValidateReleased(t.Context(), p, ask.Root, "", rs)
+				wants := fmt.Sprintf("rulebook.json: base.%s holds ", field)
+				if validated == nil || !strings.Contains(validated.Error(), wants) || !strings.HasSuffix(validated.Error(), model.SourceMend) {
+					t.Errorf("validate ends %v; want %q named with what to write", validated, field)
 				}
 				plan, released := coreapi.PlanRelease(t.Context(), p, ask)
 				held, planned := coreapi.FetchBasePlan(t.Context(), p, ask.Root, rs, coreapi.FetchAsk{})
 				got, fetched := coreapi.FetchBase(t.Context(), p, ask.Root, rs, coreapi.FetchAsk{})
-				for name, err := range map[string]error{"release": released, "fetch's plan": planned, "fetch": fetched} {
+				for name, err := range map[string]error{"validate": validated, "release": released, "fetch's plan": planned, "fetch": fetched} {
 					if err == nil || saysHidden(err.Error()) {
 						t.Errorf("%s ends %v; want it stopped, with no part of the address", name, err)
 					}

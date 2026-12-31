@@ -238,8 +238,9 @@ func OverBase(file string, l BaseLines, rules []model.Rule) ([]model.Rule, []Bas
 	return kept, diffs, nil
 }
 
-// namesBase refuses the first line of take, skip or level that names no rule of
-// rules, the base's.
+// namesBase refuses the first line of take, skip, level or change that names no
+// rule of rules, the base's. A line of change that names a rule by another form
+// of its id is left to Changes, which says the form.
 func namesBase(file string, l BaseLines, rules []model.Rule) error {
 	refuse := func(line int, of, name string) error {
 		return &PinError{finding(file, line, "a line of %s names %s, and the base holds no such rule: take the line out", of, model.Shown(name))}
@@ -260,6 +261,11 @@ func namesBase(file string, l BaseLines, rules []model.Rule) error {
 	for _, k := range l.Levels {
 		if k.For != model.LevelForAll && !slices.ContainsFunc(rules, func(r model.Rule) bool { _, ok := levelNames(k, r); return ok }) {
 			return refuse(k.Line, "level", k.For)
+		}
+	}
+	for _, k := range l.Changes {
+		if _, ok := ruleNamed(rules, k.Rule); !ok && OtherForm(rules, k.Rule) == "" {
+			return refuse(k.Line, "change", k.Rule)
 		}
 	}
 	return nil
