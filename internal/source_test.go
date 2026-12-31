@@ -529,8 +529,7 @@ func Helper() int { return 1 }
 }
 
 // procFile is a system root path the plants name, joined at run time so the
-// check of operating-system code (oscode_test.go), which folds a constant
-// "a" + "b", finds none in this file.
+// check of operating-system code, which reads what a file says, finds none in this file.
 func procFile() string { return strings.Join([]string{"/pro", "c/meminfo"}, "") }
 
 func TestPlatformWordsInTheCoreFail(t *testing.T) {

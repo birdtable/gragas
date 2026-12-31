@@ -133,3 +133,34 @@ func TestAPlantedSilencerFailsTheTreeCheck(t *testing.T) {
 		t.Errorf("found %q, want %q", got, want)
 	}
 }
+
+// osFilesBy is each Go file of repo that why gives a reason for, by slash path. Hidden folders, testdata,
+// vendor and node_modules, and files whose names start with a dot or _, are not read, as go build reads none of
+// them.
+func osFilesBy(repo fs.FS, reasons func(name string, body []byte) []string) (map[string][]string, error) {
+	found := map[string][]string{}
+	err := fs.WalkDir(repo, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		n := d.Name()
+		if d.IsDir() {
+			if p != "." && (strings.HasPrefix(n, ".") || strings.HasPrefix(n, "_") || n == "testdata" || n == "vendor" || n == "node_modules") {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(n, ".go") || strings.HasPrefix(n, ".") || strings.HasPrefix(n, "_") {
+			return nil
+		}
+		body, err := fs.ReadFile(repo, p)
+		if err != nil {
+			return err
+		}
+		if why := reasons(n, body); len(why) > 0 {
+			found[p] = why
+		}
+		return nil
+	})
+	return found, err
+}

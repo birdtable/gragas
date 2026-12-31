@@ -17,7 +17,7 @@
 # internal/journeys/smoke.txt. -count=1 belongs to the release tier
 # (test-uncached, gate-tests, test-heavy and secrets-full),
 # and in the push and full to two members alone, whose tests read what Go's test cache cannot
-# see: os-code (git merge-base, and the census's go list of std) and subset-build (go list). Each says so on its line.
+# see: os-code (git merge-base) and subset-build (go list). Each says so on its line.
 version: "3"
 
 vars:

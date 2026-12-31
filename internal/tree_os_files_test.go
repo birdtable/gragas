@@ -41,10 +41,9 @@ func osRows(t *testing.T) []string {
 // so lint/project.yml's os-host row spares no
 // folder, and every Go file that names an operating system, by the test
 // gragas check makes (audit.NamesAnOS), internal/host included, has its
-// arch.ports.24 row in gate/exemptions.json or its line in
-// gate/os-code-allowlist.txt, the list, which only shrinks. The rows
+// arch.ports.24 row in gate/exemptions.json. The rows
 // name each file once, and each file the os-host row spares alone has one.
-// Planted failure: an operating-system file with neither, a row whose file is
+// Planted failure: an operating-system file with no row, a row whose file is
 // gone or names no system, a file listed twice, a file the lint spares with
 // no row, or a folder the os-host row spares.
 func TestTheOsFilesOutsideTheHostLayerAreTheRows(t *testing.T) {
@@ -88,10 +87,9 @@ func TestTheOsFilesOutsideTheHostLayerAreTheRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	held := osCodeHeld(t)
 	for _, f := range found {
-		if !slices.Contains(rows, f) && !held[f] {
-			t.Errorf("%s names an operating system and has no arch.ports.24 row in gate/exemptions.json nor a line in %s: the code belongs to a platform library", f, osCodeAllowlist)
+		if !slices.Contains(rows, f) {
+			t.Errorf("%s names an operating system and has no arch.ports.24 row in gate/exemptions.json: the code belongs to a platform library", f)
 		}
 	}
 	for _, f := range rows {
@@ -117,21 +115,4 @@ func TestTheOsFilesOutsideTheHostLayerAreTheRows(t *testing.T) {
 	if folders := regexp.MustCompile(`"!\*\*/([^"*]+)/\*\*"`).FindAllStringSubmatch(slot, -1); len(folders) != 0 {
 		t.Errorf("lint/project.yml's os-host row spares the folders %v: gragas has no host layer", folders)
 	}
-}
-
-// osCodeHeld is each path of gate/os-code-allowlist.txt, the list of
-// the files that carry operating-system code today.
-func osCodeHeld(t *testing.T) map[string]bool {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join(root, osCodeAllowlist))
-	if err != nil {
-		t.Fatal(err)
-	}
-	held := map[string]bool{}
-	for line := range strings.SplitSeq(string(data), "\n") {
-		if path, _, _ := strings.Cut(line, " "); path != "" && !strings.HasPrefix(path, "#") {
-			held[path] = true
-		}
-	}
-	return held
 }

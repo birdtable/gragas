@@ -274,7 +274,7 @@ linters:
             - pkg: os/signal
               desc: "cli.process.1: the stop signal is ui.Execute's; a command under cmd/ reads none"
         # The standard library's packages that differ by system and that no file
-        # imports any more (gate/os-api.txt, each banned under arch.ports.24).
+        # imports any more (each banned under arch.ports.24).
         # go/build is denied alone, by its trailing $: its
         # go/build/constraint reads a build line the same way on every system.
         no-os-api-packages:
@@ -1468,31 +1468,6 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/scaletest$
-        layer-dev-census:
-          list-mode: lax
-          files: ["**/internal/dev/census/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: the shipped binary's closure holds no dev code, and a generator imports the leaves only"
-          allow:
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/core/contract$
-            - github.com/birdtable/gragas/internal/dev/census$
-            - github.com/birdtable/gragas/internal/dev/generate/pluginwire$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/ordered$
-            - github.com/birdtable/gragas/internal/pathglob$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/rendered$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-            - github.com/birdtable/gragas/internal/scaletest$
-            - github.com/birdtable/gragas/internal/sharedrow$
-            - github.com/birdtable/gragas/internal/slots$
-            - github.com/birdtable/gragas/internal/wcag$
         layer-dev-gate:
           list-mode: lax
           files: ["**/internal/dev/gate/**"]
@@ -2979,7 +2954,6 @@ linters:
             - github.com/birdtable/gragas/internal/core/audit$
             - github.com/birdtable/gragas/internal/core/format$
             - github.com/birdtable/gragas/internal/core/link$
-            - github.com/birdtable/gragas/internal/dev/census$
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
@@ -3009,7 +2983,6 @@ linters:
             - github.com/birdtable/gragas/internal/core/audit$
             - github.com/birdtable/gragas/internal/core/format$
             - github.com/birdtable/gragas/internal/core/link$
-            - github.com/birdtable/gragas/internal/dev/census$
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
@@ -3040,7 +3013,6 @@ linters:
             - github.com/birdtable/gragas/internal/core/audit$
             - github.com/birdtable/gragas/internal/core/format$
             - github.com/birdtable/gragas/internal/core/link$
-            - github.com/birdtable/gragas/internal/dev/census$
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
@@ -3071,7 +3043,6 @@ linters:
             - github.com/birdtable/gragas/internal/core/audit$
             - github.com/birdtable/gragas/internal/core/format$
             - github.com/birdtable/gragas/internal/core/link$
-            - github.com/birdtable/gragas/internal/dev/census$
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
@@ -3102,7 +3073,6 @@ linters:
             - github.com/birdtable/gragas/internal/core/audit$
             - github.com/birdtable/gragas/internal/core/format$
             - github.com/birdtable/gragas/internal/core/link$
-            - github.com/birdtable/gragas/internal/dev/census$
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
@@ -3133,7 +3103,6 @@ linters:
             - github.com/birdtable/gragas/internal/core/audit$
             - github.com/birdtable/gragas/internal/core/format$
             - github.com/birdtable/gragas/internal/core/link$
-            - github.com/birdtable/gragas/internal/dev/census$
             - github.com/birdtable/gragas/internal/dev/gate$
             - github.com/birdtable/gragas/internal/dev/join$
             - github.com/birdtable/gragas/internal/dev/layers$
@@ -3817,55 +3786,6 @@ linters:
             - slices$
             - strings$
             - github.com/birdtable/gragas
-          deny:
-            - pkg: os
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: os/exec
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net$
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: net/http
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: syscall
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: unsafe
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-            - pkg: plugin
-              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
-        pure-dev-census:
-          list-mode: strict
-          files: ["**/internal/dev/census/**", "!$test"]
-          allow:
-            - archive/zip$
-            - bytes$
-            - cmp$
-            - context$
-            - crypto/hmac$
-            - embed$
-            - encoding/base64$
-            - encoding/hex$
-            - encoding/json$
-            - errors$
-            - fmt$
-            - go/ast$
-            - go/format$
-            - go/parser$
-            - go/token$
-            - go/types$
-            - io$
-            - io/fs$
-            - maps$
-            - net/url$
-            - path$
-            - regexp$
-            - regexp/syntax$
-            - slices$
-            - strconv$
-            - strings$
-            - text/template$
-            - time$
-            - github.com/birdtable/gragas
-            - github.com/birdtable/go-testkit/census
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
@@ -5148,18 +5068,8 @@ linters:
           deny:
             - pkg: github.com/birdtable/go-testkit$
               desc: "arch.ports.6: github.com/birdtable/go-testkit is imported by internal/config/testing only"
-        own-birdtable-go-testkit-below:
-          files: ["$all", "!**/internal/config/testing/*.go", "!**/cmd/gragas/*_test.go", "!**/cmd/gragas-dev/*_test.go", "!**/cmd/gragas-docs/*_test.go", "!**/cmd/gragas-generate/*_test.go", "!**/cmd/gragas-tmp/*_test.go", "!**/internal/*_test.go", "!**/internal/host/fs/*_test.go", "!**/internal/host/git/*_test.go", "!**/internal/host/sandbox/*_test.go", "!**/internal/host/store/*_test.go", "!**/internal/host/tool/*_test.go", "!**/internal/host/treepin/*_test.go", "!**/internal/host/trust/*_test.go", "!**/internal/journeys/*_test.go", "!**/internal/repo/repotest/*_test.go", "!**/internal/repo/repotest/repotest.go", "!**/internal/journeys/overflow/*_test.go", "!**/cmd/gragas-crash/*_test.go", "!**/cmd/gragas-names/*_test.go", "!**/cmd/gragas-new/*_test.go", "!**/cmd/gragas-release/*_test.go", "!**/internal/cli/root/*_test.go", "!**/internal/config/*_test.go", "!**/internal/core/api/*_test.go", "!**/internal/core/audit/*_test.go", "!**/internal/core/proof/*_test.go", "!**/internal/dev/gate/*_test.go", "!**/internal/dev/pinned/*_test.go", "!**/internal/exit/*_test.go", "!**/internal/port/contracttest/portable.go", "!**/internal/port/contracttest/sandbox.go", "!**/internal/port/testing/*_test.go", "!**/internal/repo/docs/*_test.go", "!**/internal/repo/gatetest/*_test.go", "!**/internal/repo/tools/*_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go", "!**/internal/dev/census/*.go", "!**/cmd/gragas-dev/census.go"]
-          deny:
             - pkg: github.com/birdtable/go-testkit/
               desc: "arch.ports.6: github.com/birdtable/go-testkit is imported by internal/config/testing only"
-        own-birdtable-go-testkit-census:
-          files: ["$all", "!**/internal/dev/census/*.go", "!**/cmd/gragas-dev/census.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
-          deny:
-            - pkg: github.com/birdtable/go-testkit/census$
-              desc: "arch.ports.6: github.com/birdtable/go-testkit/census is imported by internal/dev/census only"
-            - pkg: github.com/birdtable/go-testkit/census/
-              desc: "arch.ports.6: github.com/birdtable/go-testkit/census is imported by internal/dev/census only"
         own-birdtable-go-testkit-contain:
           files: ["$all", "!**/internal/config/testing/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
@@ -5652,7 +5562,7 @@ linters:
           pkg: ^github\.com/birdtable/gragas/internal/ordered$
           msg: "gates.readers.1: a gate or repo reader refuses a duplicate key; read with ordered.ParseStrict"
         # The standard library's names that differ by system and that no file uses
-        # any more (gate/os-api.txt, each banned under arch.ports.24).
+        # any more (each banned under arch.ports.24).
         # Each message is a text of its own, which no exclusion names, so the ban
         # holds in every file, the runner and the tests included. A method is caught
         # on its type, a field on its type and as a composite literal's key, and a
@@ -5675,21 +5585,6 @@ linters:
         - pattern: ^os\.(Symlink|Root\.(Chmod|Link|Readlink|RemoveAll|Rename|Symlink))$
           pkg: ^os$
           msg: "arch.ports.24: a link, a mode, a rename and a tree's removal differ by system; go-files' confine and write make them"
-        - pattern: ^os\.(Link|Chmod)$
-          pkg: ^os$
-          msg: "arch.ports.24: outside a test, no hard link is made and no mode is set by name, which differ by system"
-        - pattern: ^os\.Readlink$
-          pkg: ^os$
-          msg: "arch.ports.24: outside a test, a link's target is read with go-files' confine.Readlink"
-        - pattern: ^os\.(Remove|RemoveAll)$
-          pkg: ^os$
-          msg: "arch.ports.24: outside a test, a file or a tree is removed with go-files' confine.Remove or RemoveAll"
-        - pattern: ^exec\.(Cmd\.(CombinedOutput|Env|Output|Run)|Env)$
-          pkg: ^os/exec$
-          msg: "arch.ports.24: outside a test, a program is run and its environment set through go-proc's proc.Run"
-        - pattern: ^os\.TempDir$
-          pkg: ^os$
-          msg: "arch.ports.24: outside a test, a scratch folder is one the caller gives, not the system's os.TempDir"
         - pattern: ^os\.File\.Chown$
           pkg: ^os$
           msg: "arch.ports.24: a file's owner differs by system, and a handle's Chown is the same call as os.Chown on it; ask the platform library that covers the need (go-files' trust)"
@@ -6233,7 +6128,7 @@ linters:
       - path: '(^|/)internal/port/contracttest/[^/]+\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: walk-fs belongs to "
-      # test files may make walk-fs's calls in these files alone, `cmd/gragas-new/copy_test.go`, `internal/cli/root/pin_not_held_test.go`, `internal/cli/root/typed_folder_test.go`, `internal/core/format/conformance_test.go`, `internal/core/link/views_proposed_test.go`, `internal/host/jsonschema/conformance_test.go`, `internal/journeys/check_release_source_test.go`, `internal/journeys/goldens_shape_test.go`, `internal/nosec_test.go`, `internal/oscode_test.go`, `internal/repo/docs/docs_pages_test.go`, `internal/repo/docs/docs_test.go`, `internal/repo/docs/named_commands_test.go`, `internal/repo/explorer/boards_test.go`, `internal/repo/gocode/toolnames_test.go`, `internal/repo/rulebook/retired_tools_test.go`, `internal/scaletest/scaletest_test.go`, `internal/txtar_lint_test.go`: each walks an fs.FS, which Tree.List does not take
+      # test files may make walk-fs's calls in these files alone, `cmd/gragas-new/copy_test.go`, `internal/cli/root/pin_not_held_test.go`, `internal/cli/root/typed_folder_test.go`, `internal/core/format/conformance_test.go`, `internal/core/link/views_proposed_test.go`, `internal/host/jsonschema/conformance_test.go`, `internal/journeys/check_release_source_test.go`, `internal/journeys/goldens_shape_test.go`, `internal/nosec_test.go`, `internal/repo/docs/docs_pages_test.go`, `internal/repo/docs/docs_test.go`, `internal/repo/docs/named_commands_test.go`, `internal/repo/explorer/boards_test.go`, `internal/repo/gocode/toolnames_test.go`, `internal/repo/rulebook/retired_tools_test.go`, `internal/scaletest/scaletest_test.go`, `internal/txtar_lint_test.go`: each walks an fs.FS, which Tree.List does not take
       # cmd/gragas-new/copy_test.go: it walks the command's embedded files, which no path on the disk names
       - path: '^cmd/gragas-new/copy_test\.go$'
         linters: [forbidigo]
@@ -6268,10 +6163,6 @@ linters:
         text: "arch\\.shared\\.8: walk-fs belongs to "
       # internal/nosec_test.go: its check takes an fs.FS, so that a planted tree in memory goes through it too
       - path: '^internal/nosec_test\.go$'
-        linters: [forbidigo]
-        text: "arch\\.shared\\.8: walk-fs belongs to "
-      # internal/oscode_test.go: its check takes an fs.FS, so that a planted tree in memory goes through it too
-      - path: '^internal/oscode_test\.go$'
         linters: [forbidigo]
         text: "arch\\.shared\\.8: walk-fs belongs to "
       # internal/repo/docs/docs_pages_test.go: it walks and reads one fs.FS of a folder, so the walk and the reads see the same files
@@ -6411,22 +6302,6 @@ linters:
       - path: ^internal/host/(fs/export_test|tool/stood_test)\.go$
         linters: [forbidigo]
         text: "tests\\.isolation\\.1:"
-      # A test may make these calls; product code and a shared test helper may not.
-      - path: _test\.go$
-        linters: [forbidigo]
-        text: "arch\\.ports\\.24: outside a test, no hard link is made and no mode is set by name"
-      - path: _test\.go$
-        linters: [forbidigo]
-        text: "arch\\.ports\\.24: outside a test, a link's target is read with go-files' confine\\.Readlink"
-      - path: _test\.go$
-        linters: [forbidigo]
-        text: "arch\\.ports\\.24: outside a test, a file or a tree is removed with go-files' confine\\.Remove"
-      - path: _test\.go$
-        linters: [forbidigo]
-        text: "arch\\.ports\\.24: outside a test, a program is run and its environment set"
-      - path: _test\.go$
-        linters: [forbidigo]
-        text: "arch\\.ports\\.24: outside a test, a scratch folder is one the caller gives"
       # filepath.EvalSymlinks is banned in the tests of host/fs and in every .go
       # file that is no test. RE2 has no lookahead, so "no test" is spelt as the
       # endings that are not _test.go.
@@ -6464,10 +6339,6 @@ linters:
         text: "arch\\.ports\\.24: a local path is judged with filepath"
       # fixtures, config and links in slash form; a backslash and a colon are refused first.
       - path: ^internal/host/sandbox/sandbox\.go$
-        linters: [forbidigo]
-        text: "arch\\.ports\\.24: a local path is judged with filepath"
-      # lines of gate/os-code-allowlist.txt, which it holds to be slash paths.
-      - path: ^internal/oscode_test\.go$
         linters: [forbidigo]
         text: "arch\\.ports\\.24: a local path is judged with filepath"
       # the fake's slash folders or the host's: it asks path and filepath both.

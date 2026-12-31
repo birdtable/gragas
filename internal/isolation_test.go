@@ -118,7 +118,7 @@ const vacuousCheckVar = configtest.VacuousCheckVar
 // v, or "" when it runs. It builds and runs every package that has tests, a
 // run of the whole tree, which belongs on a runner alone: so only the word
 // here runs it, and a go test by hand does not. One system is enough:
-// gragas has no code of one system (oscode_test.go), so an emptied package is
+// gragas has no code of one system (the os-code check), so an emptied package is
 // the same package on each. Where it does not run, the test passes and logs
 // why, since a skip needs an allow-list entry (tests.admission.5).
 func vacuousLeftOut(v string) string {

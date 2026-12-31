@@ -67,7 +67,6 @@
     "./internal/core/publish": 0.427,
     "./internal/core/release": 2.067,
     "./internal/core/wire": 0.614,
-    "./internal/dev/census": 0.021,
     "./internal/dev/gate": 0.039,
     "./internal/dev/generate": 6.249,
     "./internal/dev/generate/pluginwire": 0.72,
