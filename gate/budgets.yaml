@@ -393,6 +393,7 @@ budgets:
   # The scan of a branch's commits is seconds; the row is the floor.
   - {id: ci-secrets-self-check, kind: task, unit: seconds, limit: 480}
   - {id: ci-plugin-limits, kind: task, unit: seconds, limit: 480}
+  - {id: ci-real-plugins, kind: task, unit: seconds, limit: 480}
   - {id: ci-explorer-typecheck, kind: task, unit: seconds, limit: 540}
   - {id: ci-explorer-lint, kind: task, unit: seconds, limit: 540}
   - {id: ci-generated, kind: task, unit: seconds, limit: 480}
