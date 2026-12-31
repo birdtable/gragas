@@ -14,7 +14,7 @@ import (
 // path, with whether the line or the item needs it: every key that is never
 // left out, and the three the tables require that are.
 func linePaths(t reflect.Type, prefix string, out map[string]bool) {
-	needed := []string{"origin", "sources[].backs", "pairs[].target"}
+	needed := []string{"sources[].backs", "pairs[].target"}
 	for f := range t.Fields() {
 		name, opts, _ := strings.Cut(f.Tag.Get("json"), ",")
 		path := prefix + name

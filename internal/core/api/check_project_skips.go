@@ -235,6 +235,18 @@ func leftForGood(skips []model.Skip, from holdsFrom) []model.LeftOutRule {
 	return slices.Compact(out)
 }
 
+// withReplaced is left with each rule an own rule takes out of the rulebook,
+// named for the whole project as a skip for good is.
+func withReplaced(left []model.LeftOutRule, from holdsFrom) []model.LeftOutRule {
+	for _, r := range from.replaced {
+		left = append(left, model.LeftOutRule{Rule: r.rule.ID, Path: from.mask(".")})
+	}
+	slices.SortFunc(left, func(a, b model.LeftOutRule) int {
+		return strings.Compare(string(a.Rule)+"\x00"+a.Path, string(b.Rule)+"\x00"+b.Path)
+	})
+	return slices.Compact(left)
+}
+
 // liveWaivers are the pin's waivers of the book's rules that are live on the
 // check's day, one row a folder: the rule, the folder and the last day, never
 // the reason.

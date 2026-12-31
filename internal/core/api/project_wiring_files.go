@@ -42,8 +42,8 @@ func newFiles(lines []model.WiringLine, workflow string) []model.WiringFile {
 
 // wholeAgain are the whole files of lines that changed after files was made of them. A hook script stays as it was:
 // it may be held back for its first line, and no build changes it. A CI file stays too, the one that goes in place of
-// a file already there among them: it is one shipped text, not made of its lines. One that files does not hold is not
-// made here.
+// a file already there among them, and the weekly one, which no line goes into: each is one shipped text, not made of
+// lines. One that files does not hold is not made here.
 func wholeAgain(files []model.WiringFile, lines []model.WiringLine) []model.WiringFile {
 	var out []model.WiringFile
 	for _, f := range newFiles(lines, "") {
@@ -57,7 +57,9 @@ func wholeAgain(files []model.WiringFile, lines []model.WiringLine) []model.Wiri
 			out = append(out, f)
 		}
 	}
-	return append(out, slices.DeleteFunc(slices.Clone(files), func(old model.WiringFile) bool { return !old.Instead })...)
+	return append(out, slices.DeleteFunc(slices.Clone(files), func(old model.WiringFile) bool {
+		return !old.Instead && old.File != upgradeWorkflowFile
+	})...)
 }
 
 const noForm = "gragas makes no whole file of this form: put its lines in by their places"
@@ -85,7 +87,7 @@ func newFile(name string, lines []model.WiringLine) model.WiringFile {
 	switch ext := path.Ext(name); {
 	case lines[0].Kind == model.WiringHook && all(model.WiringAsHead, model.WiringAsFirst, model.WiringAsLine):
 		out.Text, out.Executable, ok = script(lines), lines[0].Place.Executable, true
-	case slices.Contains([]string{".js", ".mjs", ".ts"}, ext) && all(model.WiringAsImport, model.WiringAsExported):
+	case isModule(name) && all(model.WiringAsImport, model.WiringAsExported):
 		out.Text, ok = module(lines), true
 	case (ext == ".json" || ext == ".jsonc") && all(model.WiringAsValue, model.WiringAsEntry):
 		out.Text, ok = document(lines)
@@ -96,6 +98,11 @@ func newFile(name string, lines []model.WiringLine) model.WiringFile {
 		out.Text, out.Unknown = "", noForm
 	}
 	return out
+}
+
+// isModule says whether the config file name is a program.
+func isModule(name string) bool {
+	return slices.Contains([]string{".js", ".mjs", ".ts"}, path.Ext(name))
 }
 
 // script is a hook script: the line that names its shell, the one that stops it at a failure, then its commands.

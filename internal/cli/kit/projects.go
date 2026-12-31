@@ -29,8 +29,8 @@ const (
 	RulebookEmpty   = "--try-rulebook takes the path of a rulebook folder, and was given an empty one"
 )
 
-// Projects are the operations of check in a project, each one operation of
-// the core, called once. They read the project and change nothing.
+// Projects are the operations of check and verify in a project, each one operation of
+// the core, called once. They read the project and change nothing below it.
 type Projects interface {
 	// HoldsRulebook is whether the working folder itself holds a
 	// rulebook, in any of the forms one is written in: the first thing check asks, so that inside rulebook/ the
@@ -69,6 +69,10 @@ type Projects interface {
 	// records, with the tool entries that hold it or none, against the lock's
 	// release, as a rulebook's coverage is listed.
 	CoverageProject(ctx context.Context) (model.Coverage, error)
+	// VerifyProject says of each bound rule of the project around the working
+	// folder whether its own config holds it, running its tools only. It
+	// writes nothing below the project.
+	VerifyProject(ctx context.Context) (model.Verify, error)
 }
 
 // Releases are the operations of fetch: the release a project's pin names,
@@ -86,4 +90,8 @@ type Releases interface {
 	// list. It cannot be taken back, so besides the yes it asks for the
 	// release by name: typed at a terminal, or confirmed, --confirm's words.
 	Withdraw(ctx context.Context, cmd Cmd, req model.WithdrawRelease, confirmed string) int
+	// Archive plans archiving this rulebook in favour of the one req names, in
+	// the same list. It cannot be taken back either, so it asks for this
+	// rulebook by name: typed at a terminal, or confirmed, --confirm's words.
+	Archive(ctx context.Context, cmd Cmd, req model.ArchiveRulebook, confirmed string) int
 }

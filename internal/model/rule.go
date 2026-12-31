@@ -233,6 +233,11 @@ type Rule struct {
 	Bindings []Binding `json:"bindings,omitempty"`
 	// ReplacedBy is the rule that took this one's place. Decides.
 	ReplacedBy RuleID `json:"replaced_by,omitempty"`
+	// Replaces is the rule of the rulebook an own rule of a project switches
+	// off there; in a rulebook it has no effect.
+	Replaces *Replaces `json:"replaces,omitempty"`
+	// Own says the rule is the project's own, from the folder its pin names.
+	Own bool `json:"-"`
 	// Tags is what the rule is about, as the tag rows the store gives it: a
 	// context asks a rule's tags, never a layer, part or concern of it. Like
 	// Standing it comes from the tables, so no file format writes it.
@@ -241,6 +246,12 @@ type Rule struct {
 	// it, read and never derived here; it is empty in a book not loaded from
 	// the tables.
 	Standing string `json:"-"`
+}
+
+// Replaces names the rule another one takes the place of, and why.
+type Replaces struct {
+	Rule   RuleID `json:"rule"`
+	Reason string `json:"reason"`
 }
 
 // RuleTag is one tag a rule carries, with the dimension the tag is of.

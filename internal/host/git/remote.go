@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -20,7 +19,6 @@ import (
 
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/treesum"
-	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/go-gitrun/gitrun"
 
 	"github.com/birdtable/gragas/internal/digest"
@@ -33,10 +31,8 @@ import (
 // parsed form before anything runs, and runs only gragas's verbs (verbs.go)
 // and gitrun's readers; each write runs with core.hooksPath at an empty
 // folder of the run's own, so no hook runs.
-// None of them pushes, and none stages a path that was not named.
-
-// errNoChange is a commit whose named paths hold what HEAD holds.
-var errNoChange = errors.New("the path holds what HEAD holds, so there is nothing to commit")
+// None of them pushes, and none writes the index or the work tree of a
+// repository it is handed.
 
 // fetch fetches the tag of the repository at from into the releases cache
 // and answers the folder holding the files of its commit. from is an
@@ -370,22 +366,32 @@ func (g *Git) Sum(ctx context.Context, root model.Root) (string, error) {
 // releaseBytes. root is the slash
 // form a model.Root has on every system, turned to this system's own
 // (filepath.FromSlash) and then held to an absolute, clean path.
-func (g *Git) SumFiles(_ context.Context, root model.Root) (sum model.TreeSum, err error) {
+func (g *Git) SumFiles(_ context.Context, root model.Root) (model.TreeSum, error) {
 	dir, err := parsePath(g.cfg.Say, filepath.FromSlash(string(root)))
 	if err != nil {
 		return model.TreeSum{}, err
 	}
-	tree, err := os.OpenRoot(dir.text)
+	fingerprint, listing, err := sumFolder(dir.text)
 	if err != nil {
-		return model.TreeSum{}, fmt.Errorf("sum the release folder: %w", err)
+		return model.TreeSum{}, err
+	}
+	return model.TreeSumOf(root, fingerprint, listing), nil
+}
+
+// sumFolder is treesum's digest of the folder at dir and the listing it
+// hashes, under the caps and with the names left out that SumFiles says.
+func sumFolder(dir string) (fingerprint string, listing []byte, err error) {
+	tree, err := os.OpenRoot(dir)
+	if err != nil {
+		return "", nil, fmt.Errorf("sum the release folder: %w", err)
 	}
 	defer func() { err = errors.Join(err, tree.Close()) }()
 	skip := func(rel string) bool { return rel == ".git" || strings.HasPrefix(rel, ".git/") }
-	fingerprint, listing, err := treesum.Sum(tree, ".", treesum.Caps{Entries: releaseEntries, Bytes: releaseBytes, Skip: skip})
+	fingerprint, listing, err = treesum.Sum(tree, ".", treesum.Caps{Entries: releaseEntries, Bytes: releaseBytes, Skip: skip})
 	if err != nil {
-		return model.TreeSum{}, fmt.Errorf("sum the release folder: %w", err)
+		return "", nil, fmt.Errorf("sum the release folder: %w", err)
 	}
-	return model.TreeSumOf(root, fingerprint, listing), nil
+	return fingerprint, listing, nil
 }
 
 // Discard removes the folder Fetch placed at root from the releases cache,
@@ -903,13 +909,12 @@ func (g *Git) fetchInput(w work, fetch verb) (in input, ssh bool) {
 }
 
 // work is a run's own folder of a write: hooks, an empty folder git
-// takes as core.hooksPath, so no hook runs, home, an empty folder a verb
-// with no home takes as its home, and index, the path of an index of the
-// run's own.
+// takes as core.hooksPath, so no hook runs, and home, an empty folder a verb
+// with no home takes as its home.
 type work struct {
-	dir                string
-	hooks, home, index value
-	remove             func() error
+	dir         string
+	hooks, home value
+	remove      func() error
 }
 
 // newWork makes a work folder in parent, fresh and private by go-files'
@@ -930,15 +935,14 @@ func newWork(mounts []string, parent string, apart ...hosttrust.Apart) (_ work, 
 	}
 	hooks, herr := parsePath(nil, filepath.Join(dir, "hooks"))
 	home, merr := parsePath(nil, filepath.Join(dir, "home"))
-	index, ierr := parsePath(nil, filepath.Join(dir, "index"))
-	err = errors.Join(herr, merr, ierr)
+	err = errors.Join(herr, merr)
 	if err == nil {
 		err = errors.Join(private(root, "hooks"), private(root, "home"))
 	}
 	if err = errors.Join(err, root.Close()); err != nil {
 		return work{}, errors.Join(err, remove())
 	}
-	return work{dir: dir, hooks: hooks, home: home, index: index, remove: remove}, nil
+	return work{dir: dir, hooks: hooks, home: home, remove: remove}, nil
 }
 
 // workFolder makes the folder of newWork and answers the call that removes it.
@@ -1020,529 +1024,6 @@ func (g *Git) runnerIn(ctx context.Context, what string, apart ...hosttrust.Apar
 	return nil, work{}, err
 }
 
-// change is one named path of a commit: its line of index info, and
-// whether it is a removal.
-type change struct {
-	path, mode string
-	oid        value
-	gone       bool
-}
-
-// Commit commits the named paths of root, the top of its repository, on
-// HEAD, with message, and answers the new commit. Each path is checked on
-// its parsed form; none enters an argv. Each file is read once, through a
-// root no name leaves, and refused when any folder on its way or the file
-// itself is a link or is no regular file; a path with no file is its
-// removal. A path HEAD holds as a link or a submodule, or one below a folder
-// HEAD holds as either, is refused, as nothing is committed over one.
-// The commit is made by plumbing alone: the blobs are stored with
-// no filter, the tree is HEAD's with the named paths set in an index of
-// the run's own, so nothing else staged or changed is in it, and HEAD is
-// moved only if it still names the parent. No hook runs. Then the
-// repository's index is set for the named paths alone; a repository whose
-// own configuration defines a filter is not ready (noFilter), and nothing is
-// read or written. No path, a path named twice, a
-// path whose content is HEAD's, or an empty message is an error and makes
-// no commit.
-func (g *Git) Commit(ctx context.Context, root model.Root, paths []string, message string) (_ string, err error) {
-	dir, err := dirOf(root)
-	if err != nil {
-		return "", err
-	}
-	if err := checkMessage(message); err != nil {
-		return "", err
-	}
-	if len(paths) == 0 {
-		return "", errors.New("a commit names at least one path")
-	}
-	for i, p := range paths {
-		if err := checkPath(g.cfg.Say, p); err != nil {
-			return "", err
-		}
-		if slices.Contains(paths[:i], p) {
-			return "", fmt.Errorf("the path %q is named twice", p)
-		}
-	}
-	if _, err := g.Who(ctx, root); err != nil {
-		return "", err
-	}
-	if err := g.ready(ctx, dir); err != nil {
-		return "", err
-	}
-	if err := g.atTop(ctx, dir); err != nil {
-		return "", err
-	}
-	if err := g.noFilter(ctx, dir); err != nil {
-		return "", err
-	}
-	headRev, err := parseRev("HEAD")
-	if err != nil {
-		return "", err
-	}
-	head, err := g.resolve(ctx, dir, headRev)
-	if err != nil {
-		return "", err
-	}
-	// before keeps HEAD's links: a file at a path HEAD holds as one is
-	// refused by its mode, 120000
-	before, err := g.tree(ctx, dir, headRev)
-	if err != nil {
-		return "", err
-	}
-	w, err := newWork(g.cfg.Mounts, "", hosttrust.WorkTree(dir))
-	if refused := tempRefused(err); refused != nil {
-		return "", refused
-	}
-	if err != nil {
-		return "", g.failed("the commit's folder could not be made", err)
-	}
-	defer g.done(w, &err)
-	changes, err := g.changes(ctx, dir, w, paths, before, len(head.text))
-	if err != nil {
-		return "", err
-	}
-	return g.commitOn(ctx, dir, w, head, changes, message)
-}
-
-// commitOn makes the commit of changes on head and moves HEAD to it.
-func (g *Git) commitOn(ctx context.Context, dir string, w work, head value, changes []change, message string) (string, error) {
-	info := indexInfo(changes, len(head.text))
-	own := input{index: w.index, hooks: w.hooks}
-	steps := []struct {
-		v    verb
-		what string
-		in   input
-		vals []value
-	}{
-		{verbReadTree(), "git read-tree failed", own, []value{head}},
-		{verbIndexInfo(), "git update-index failed", input{index: w.index, hooks: w.hooks, stdin: info}, nil},
-	}
-	for _, s := range steps {
-		if _, err := g.run(ctx, dir, s.v, s.in, s.vals...); err != nil {
-			return "", g.answer(s.what, err)
-		}
-	}
-	out, err := g.run(ctx, dir, verbWriteTree(), own)
-	if err != nil {
-		return "", g.answer("git write-tree failed", err)
-	}
-	tree, err := parseOIDLine(g.cfg.Say, out)
-	if err != nil {
-		return "", g.failed("git write-tree printed what it does not print", err)
-	}
-	msg := strings.TrimRight(message, "\n") + "\n"
-	out, err = g.run(ctx, dir, verbCommitTree(), input{stdin: []byte(msg), hooks: w.hooks}, head, tree)
-	if err != nil {
-		return "", g.answer("git commit-tree failed", err)
-	}
-	commit, err := parseOIDLine(g.cfg.Say, out)
-	if err != nil {
-		return "", g.failed("git commit-tree printed what it does not print", err)
-	}
-	if _, err := g.run(ctx, dir, verbUpdateRef(), input{hooks: w.hooks}, commit, head); err != nil {
-		return "", g.answer("git update-ref failed, so HEAD is as it was", err)
-	}
-	if _, err := g.run(ctx, dir, verbIndexReal(), input{stdin: info, hooks: w.hooks}); err != nil {
-		return commit.text, g.failed("the commit "+commit.text+" is made, but the index could not be set to it for the named paths", err)
-	}
-	return commit.text, nil
-}
-
-// noFilter is nil when the repository's own configuration (local or worktree
-// scope, include.path followed), as gitrun's Programs reads it, defines no
-// filter: no filter.<driver>.clean, smudge or process. A commit's last step
-// writes the repository's index, and gitrun has no index write that holds a
-// filter off, so a commit refuses first. That write is asked of gitrun, and
-// it lifts this refusal. A filter found is gitrun's *NotReady, FilterConfig, naming the key, and
-// nothing is written. A filter of the account's or the system's runs as git
-// runs it, as gitrun's Status holds. A setting written between this read
-// and the commit is not held.
-func (g *Git) noFilter(ctx context.Context, dir string) error {
-	r, err := g.runner(ctx)
-	if err != nil {
-		return err
-	}
-	set, err := r.Programs(ctx, dir)
-	if err != nil {
-		return g.answer("git config could not be read", err)
-	}
-	for _, s := range set {
-		if (s.Scope == "local" || s.Scope == "worktree") && filterKey(s.Key) {
-			return notReadyOf(&gitrun.NotReady{Reason: gitrun.FilterConfig, Found: s.Key})
-		}
-	}
-	return nil
-}
-
-// filterKey is whether key, as git prints it (section and name in lower
-// case), is filter.<driver>.clean, smudge or process.
-func filterKey(key string) bool {
-	section, rest, ok := strings.Cut(key, ".")
-	i := strings.LastIndexByte(rest, '.')
-	if !ok || section != "filter" || i < 0 {
-		return false
-	}
-	return slices.Contains([]string{"clean", "smudge", "process"}, rest[i+1:])
-}
-
-// atTop is nil when dir is the top of its repository: a named path is
-// relative to it, as HEAD's tree is.
-func (g *Git) atTop(ctx context.Context, dir string) error {
-	out, err := g.run(ctx, dir, verbPrefix(), input{})
-	if err != nil {
-		return g.answer("git rev-parse --show-prefix failed", err)
-	}
-	if string(out) != "\n" {
-		return fmt.Errorf("the root %s is not the top of its repository, so its paths are not the tree's", dir)
-	}
-	return nil
-}
-
-// changes reads each named path once and stores it as a blob, or notes its
-// removal, and refuses a path whose content and mode are HEAD's. The mode
-// of a file is go-gitrun's gitenv.CommitMode, git's own rule, of the entry
-// read, the repository's core.fileMode and HEAD's mode for the path,
-// which refuses a file at a path HEAD holds as a link or a
-// submodule. No commit changes the kind of what HEAD holds: a path below
-// what HEAD holds as a link, a submodule or a file is refused before it is
-// read, and a file where HEAD holds a folder is
-// refused once it is read. before is HEAD's files, links and submodules, in
-// git's order, which parseTree holds it to.
-func (g *Git) changes(ctx context.Context, dir string, w work, paths []string, before []entry, width int) (_ []change, err error) {
-	fileMode, err := g.fileMode(ctx, dir, w)
-	if err != nil {
-		return nil, err
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return nil, g.failed("the root could not be opened", err)
-	}
-	defer func() { err = errors.Join(err, root.Close()) }()
-	out := make([]change, 0, len(paths))
-	for _, p := range paths {
-		c, err := g.changeOf(ctx, named{dir: dir, w: w, root: root, fileMode: fileMode, width: width}, before, p)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, c)
-	}
-	return out, nil
-}
-
-// named is what changes reads every path with: the repository's folder, the
-// run's work, the root no name leaves, core.fileMode and the width of an
-// object name.
-type named struct {
-	dir      string
-	w        work
-	root     *os.Root
-	fileMode bool
-	width    int
-}
-
-// changeOf is the one change of the named path p, as changes says.
-func (g *Git) changeOf(ctx context.Context, n named, before []entry, p string) (change, error) {
-	if err := underHeld(before, p); err != nil {
-		return change{}, err
-	}
-	i, had := slices.BinarySearchFunc(before, p, byPath)
-	data, info, err := g.readNamed(n.root, p)
-	if err != nil {
-		return change{}, err
-	}
-	if info == nil {
-		// a link or a submodule HEAD holds and the tree does not is no
-		// change, never its removal
-		if !had || before[i].link || before[i].gitlink {
-			return change{}, fmt.Errorf("commit %s: %w", p, errNoChange)
-		}
-		return change{path: p, gone: true}, nil
-	}
-	if err := overHeld(before, p); err != nil {
-		return change{}, err
-	}
-	if err := foldedOnto(n.root, before, p); err != nil {
-		return change{}, err
-	}
-	oid, err := g.hash(ctx, n.dir, n.w, data, n.width)
-	if err != nil {
-		return change{}, err
-	}
-	head := ""
-	if had {
-		head = before[i].fileMode()
-	}
-	// the mode is judged on info, the entry checked and found the same
-	// file as the one opened, never by a second lookup of the name, which
-	// would follow a link swapped in after the check
-	mode, err := gitenv.CommitMode(info, n.fileMode, head)
-	if err != nil {
-		return change{}, fmt.Errorf("commit %s: %w", p, err)
-	}
-	if had && before[i].oid.text == oid.text && head == mode {
-		return change{}, fmt.Errorf("commit %s: %w", p, errNoChange)
-	}
-	return change{path: p, mode: mode, oid: oid}, nil
-}
-
-// underHeld refuses p when a folder above it is one HEAD holds as a link
-// (120000), a submodule (160000) or a file. git's index takes the new file
-// in place of what HEAD holds there and drops that, unnamed: a commit of
-// ld/y where HEAD's ld is a link replaces the link with a folder, one of
-// sub/y puts a file of this repository where the submodule was,
-// and one of f/y where HEAD's f is a file drops f.
-// The check reads HEAD's tree listing, before, in git's
-// order, and nothing on the disk.
-func underHeld(before []entry, p string) error {
-	for i := range len(p) {
-		if p[i] != '/' {
-			continue
-		}
-		j, ok := slices.BinarySearchFunc(before, p[:i], byPath)
-		switch {
-		case !ok:
-		case before[j].link || before[j].gitlink:
-			return fmt.Errorf("commit %s: HEAD holds %s as %s, and no file is committed over one or below it", p, p[:i], heldAs(before[j]))
-		default:
-			return fmt.Errorf("commit %s: HEAD holds %s as a file, %s, and no folder is committed where it stands: remove %s first, by its own name", p, p[:i], before[j].fileMode(), p[:i])
-		}
-	}
-	return nil
-}
-
-// overHeld refuses a file at p where HEAD holds a folder, so where HEAD
-// holds paths below p. git's index would drop each of them, unnamed, the
-// links and submodules among them. The first one, in git's
-// order, is named. Paths below p/ stand together in before, from where p/
-// would be.
-func overHeld(before []entry, p string) error {
-	k, _ := slices.BinarySearchFunc(before, p+"/", byPath)
-	if k < len(before) && strings.HasPrefix(before[k].path, p+"/") {
-		return fmt.Errorf("commit %s: HEAD holds %s as a folder, with %s in it, and no file is committed where it stands: remove what it holds first, each by its own name", p, p, before[k].path)
-	}
-	return nil
-}
-
-// foldedOnto refuses p when a name on its way, a folder above it or its own,
-// is spelled otherwise than a name HEAD holds in the same folder that this
-// volume reads as the same file, as a disk that folds case reads LD and ld.
-// git's index compares by bytes and would take both, so LD/y would commit
-// beside HEAD's link ld, and the tree would then hold one folder under two
-// spellings, one of them the link. Which names are one is the
-// volume's and the folder's to say, so go-files' confine.Collide judges it,
-// one name against one name in the folder that holds both. Each
-// name of p is on the disk when it runs, as p was just read through each,
-// so Collide makes no probe. A folder below one HEAD holds in no spelling
-// is not read, as HEAD holds nothing in it.
-func foldedOnto(root *os.Root, before []entry, p string) (err error) {
-	parts := strings.Split(p, "/")
-	dir := root
-	defer func() {
-		if dir != root {
-			err = errors.Join(err, dir.Close())
-		}
-	}()
-	for k, name := range parts {
-		held := heldIn(before, strings.Join(parts[:k], "/"))
-		if len(held) == 0 {
-			return nil
-		}
-		if err := spelledApart(dir, p, parts[:k], name, held); err != nil {
-			return err
-		}
-		if k == len(parts)-1 {
-			return nil
-		}
-		below, err := openBelow(dir, name)
-		if err != nil {
-			return fmt.Errorf("commit %s: %w", p, err)
-		}
-		if dir != root {
-			if err := dir.Close(); err != nil {
-				return errors.Join(fmt.Errorf("commit %s: %w", p, err), below.Close())
-			}
-		}
-		dir = below
-	}
-	return nil
-}
-
-// spelledApart refuses name, a name of p in the folder dir that the names
-// above holds, when the folder reads it as one of held, HEAD's names there,
-// spelled otherwise, naming HEAD's spelling.
-func spelledApart(dir *os.Root, p string, above []string, name string, held []string) error {
-	at := func(n string) string { return strings.Join(append(slices.Clip(above), n), "/") }
-	for _, h := range held {
-		if h == name {
-			continue
-		}
-		same, err := confine.Collide(dir, name, h)
-		if err != nil {
-			return fmt.Errorf("commit %s: %w", p, err)
-		}
-		if same {
-			return fmt.Errorf("commit %s: HEAD holds %s, a name this folder reads as %s, and no second spelling of one name is committed beside it: name it as HEAD spells it", p, at(h), at(name))
-		}
-	}
-	return nil
-}
-
-// heldIn is the names HEAD holds in the folder under, "" for the top: the
-// first part of each path below it, each once, in git's order.
-func heldIn(before []entry, under string) []string {
-	prefix := ""
-	if under != "" {
-		prefix = under + "/"
-	}
-	var names []string
-	k, _ := slices.BinarySearchFunc(before, prefix, byPath)
-	for _, e := range before[k:] {
-		rest, ok := strings.CutPrefix(e.path, prefix)
-		if !ok {
-			break
-		}
-		name, _, _ := strings.Cut(rest, "/")
-		if n := len(names); n == 0 || names[n-1] != name {
-			names = append(names, name)
-		}
-	}
-	return names
-}
-
-// openBelow opens the folder name in dir as a root of its own, refusing a
-// link or no folder there, and one changed between the look and the open,
-// as readNamed opens a file.
-func openBelow(dir *os.Root, name string) (*os.Root, error) {
-	seen, err := dir.Lstat(name)
-	if err != nil {
-		return nil, fmt.Errorf("look at %s: %w", name, err)
-	}
-	if !seen.IsDir() {
-		return nil, fmt.Errorf("%s is a link or no folder, and no link is followed on a named path", name)
-	}
-	below, err := dir.OpenRoot(name)
-	if err != nil {
-		return nil, fmt.Errorf("open %s: %w", name, err)
-	}
-	opened, err := below.Stat(".")
-	if err == nil && !os.SameFile(seen, opened) {
-		err = fmt.Errorf("%s changed between the check and the open", name)
-	}
-	if err != nil {
-		return nil, errors.Join(err, below.Close())
-	}
-	return below, nil
-}
-
-// byPath orders an entry against a path as git's listing does, by bytes.
-func byPath(e entry, p string) int { return strings.Compare(e.path, p) }
-
-// heldAs names what HEAD holds e as, with git's mode for it.
-func heldAs(e entry) string {
-	if e.gitlink {
-		return "a submodule, 160000"
-	}
-	return "a link, 120000"
-}
-
-// hash stores data as a blob and answers its object id, which is width hex
-// digits long, the repository's hash's.
-func (g *Git) hash(ctx context.Context, dir string, w work, data []byte, width int) (value, error) {
-	o, err := g.run(ctx, dir, verbHash(), input{stdin: data, hooks: w.hooks})
-	if err != nil {
-		return value{}, g.answer("git hash-object failed", err)
-	}
-	oid, err := parseOIDLine(g.cfg.Say, o)
-	if err != nil || len(oid.text) != width {
-		return value{}, g.failed("git hash-object printed what it does not print", errors.Join(err, fmt.Errorf("%q", clip(g.cfg.Say, o))))
-	}
-	return oid, nil
-}
-
-// fileMode is the repository's core.fileMode as git reads it: true or
-// false, and true when it is not set, git's default, as git config exits 1
-// and prints nothing. It runs with w's empty hooks folder: gitrun holds
-// every verb run in a work tree's git dir to one.
-func (g *Git) fileMode(ctx context.Context, dir string, w work) (bool, error) {
-	out, err := g.run(ctx, dir, verbFileMode(), input{hooks: w.hooks})
-	if ex, ok := errors.AsType[*gitrun.Exited](err); ok && ex.Code == 1 && len(ex.Stderr) == 0 {
-		return true, nil
-	}
-	if err != nil {
-		return false, g.answer("git config could not be read", err)
-	}
-	switch string(out) {
-	case "true\n":
-		return true, nil
-	case "false\n":
-		return false, nil
-	}
-	return false, g.failed("git config printed what it does not print", fmt.Errorf("%q", clip(g.cfg.Say, out)))
-}
-
-// readNamed reads the regular file at the slash path p in root, and answers
-// its entry: each folder on the way and the file are read with Lstat, and a
-// link or anything but a folder or a file refuses it; the file opened must
-// be the one read. A path with nothing at it is no entry and no error.
-func (g *Git) readNamed(root *os.Root, p string) (data []byte, _ fs.FileInfo, err error) {
-	parts := strings.Split(p, "/")
-	var info fs.FileInfo
-	for i := range parts {
-		name := filepath.Join(parts[:i+1]...)
-		got, err := root.Lstat(name)
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil, nil
-		}
-		if err != nil {
-			return nil, nil, fmt.Errorf("commit %s: %w", p, err)
-		}
-		switch last := i == len(parts)-1; {
-		case !last && !got.IsDir():
-			return nil, nil, fmt.Errorf("commit %s: %s is a link or no folder, and no link is followed on a named path", p, filepath.ToSlash(name))
-		case last && !got.Mode().IsRegular():
-			return nil, nil, fmt.Errorf("commit %s: it is a link or no regular file, and no link is followed on a named path", p)
-		}
-		info = got
-	}
-	if g.opening != nil && testing.Testing() {
-		g.opening(filepath.FromSlash(p))
-	}
-	f, err := root.Open(filepath.FromSlash(p))
-	if err != nil {
-		return nil, nil, fmt.Errorf("commit %s: %w", p, err)
-	}
-	defer func() { err = errors.Join(err, f.Close()) }()
-	opened, err := f.Stat()
-	if err != nil {
-		return nil, nil, fmt.Errorf("commit %s: %w", p, err)
-	}
-	if !os.SameFile(opened, info) {
-		return nil, nil, fmt.Errorf("commit %s: it changed between the check and the open", p)
-	}
-	if info.Size() > maxListing {
-		return nil, nil, fmt.Errorf("commit %s: %w: it is %d bytes", p, gitrun.ErrPastCap, info.Size())
-	}
-	data, err = io.ReadAll(io.LimitReader(f, maxListing+1))
-	if err != nil {
-		return nil, nil, fmt.Errorf("commit %s: %w", p, err)
-	}
-	return data, info, nil
-}
-
-// indexInfo is the index lines of changes, NUL-ended (update-index -z
-// --index-info): mode, object and path; a removal is mode 0.
-func indexInfo(changes []change, width int) []byte {
-	var b strings.Builder
-	for _, c := range changes {
-		if c.gone {
-			b.WriteString("0 " + strings.Repeat("0", width) + "\t" + c.path + "\x00")
-			continue
-		}
-		b.WriteString(c.mode + " " + c.oid.text + "\t" + c.path + "\x00")
-	}
-	return []byte(b.String())
-}
-
 // checkMessage holds a commit's or a tag's message to one text of lines:
 // UTF-8, not blank, and no control character but a newline or a tab.
 func checkMessage(m string) error {
@@ -1569,6 +1050,8 @@ func checkMessage(m string) error {
 // is written and the error names what is missing. A tag of that name
 // already there is refused before anything is written, and one made
 // meanwhile is refused by MakeTag, matching fs.ErrExist; it is not moved.
+// A file of folder that the tree lacks is an error before the commit and the
+// tag are made (treeOf).
 // No hook runs: each write is gitrun's, with an empty hooks folder.
 func (g *Git) TagFolder(ctx context.Context, root model.Root, folder, name, message string) (model.FolderTag, error) {
 	dir, err := dirOf(root)
@@ -1648,7 +1131,55 @@ func (g *Git) treeOf(ctx context.Context, dir, folder string) (tree string, err 
 	if err != nil {
 		return "", g.answer("the folder's tree could not be written", err)
 	}
+	if err := g.holdsAll(ctx, dir, tree, folder); err != nil {
+		return "", err
+	}
 	return tree, nil
+}
+
+// holdsAll is an error unless the tree in the repository at dir holds a file
+// or a link at the path of each of folder's. git leaves a path it does not
+// take out of an index, with a line on stderr and exit 0, and which paths it
+// takes differs by system, so TreeOf's tree may lack one with no error. The
+// folder is walked after the tree is written, so a file put in it meanwhile is
+// found too.
+func (g *Git) holdsAll(ctx context.Context, dir, tree, folder string) error {
+	_, listing, err := sumFolder(folder)
+	if err != nil {
+		return err
+	}
+	oid, err := parseOID(g.cfg.Say, tree)
+	if err != nil {
+		return g.failed("git write-tree printed what it does not print", err)
+	}
+	out, err := g.run(ctx, dir, verbTreeNames(), input{}, oid)
+	if err != nil {
+		return g.answer("git ls-tree failed, so no tag is made", err)
+	}
+	names, err := records(out)
+	if err != nil {
+		return g.failed("git ls-tree printed what it does not print", err)
+	}
+	held := make(map[string]bool, len(names))
+	for _, n := range names {
+		held[string(n)] = true
+	}
+	count, first := 0, ""
+	for line := range strings.Lines(string(listing)) {
+		kind, rest, _ := strings.Cut(line, "\t")
+		at, _, _ := strings.Cut(rest, "\t")
+		if kind == "folder" || held[at] {
+			continue
+		}
+		if count++; count == 1 {
+			first = at
+		}
+	}
+	if count == 0 {
+		return nil
+	}
+	return g.failed("the release folder was not stored whole, so no tag is made", fmt.Errorf("the tree git wrote lacks %d of its files, the first %q: git takes no file of that name here, or the folder changed meanwhile",
+		count, clip(g.cfg.Say, []byte(first))))
 }
 
 // tagThere is the refusal of a tag already there: it matches fs.ErrExist,

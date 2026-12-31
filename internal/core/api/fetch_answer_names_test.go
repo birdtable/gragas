@@ -16,8 +16,8 @@ import (
 // reason reaches the screen and --json.
 func TestAFetchAnswersWithNoListedName(t *testing.T) {
 	t.Parallel()
-	listed := []string{"example", "refuses", "fixture-parent"}
-	w := pinnedWorld(t, listOf100)
+	listed := []string{"example", "refuses", "fixture-parent", "next-rules"}
+	w := pinnedWorld(t, listOf100+"archived:\n  successor: next-rules\n  date: 2026-11-21\n")
 	w.SeedOutside("/names", strings.Join(listed, "\n")+"\n")
 	ask := coreapi.FetchAsk{State: stateFile, NamesFile: "/names"}
 	planned, err := coreapi.FetchPlanAt(t.Context(), w.Ports(), fetchRepo, pinFile, ask)
@@ -25,8 +25,8 @@ func TestAFetchAnswersWithNoListedName(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := coreapi.FetchAt(t.Context(), w.Ports(), fetchRepo, pinFile, ask)
-	if err != nil || got.Withdrawn == nil || got.Withdrawn.Release == nil {
-		t.Fatalf("fetch = %+v, %v; want the withdrawal", got, err)
+	if err != nil || got.Withdrawn == nil || got.Withdrawn.Release == nil || got.Withdrawn.Archived == nil {
+		t.Fatalf("fetch = %+v, %v; want the withdrawal and the archive", got, err)
 	}
 	tag, _ := parentRelease(standIn(t))
 	pw, root := completedWith(t, tag)
@@ -78,10 +78,12 @@ func TestAFetchAnswerHidesALoginAndKeepsASource(t *testing.T) {
 		"https://bob:zq1x@host.example/o/book": hidden,
 	} {
 		reason := &model.FetchWithdrawal{Reason: "log in with --password zq1x"}
-		in := model.Fetch{Source: source, Why: reason.Reason, Withdrawn: &model.FetchWithdrawn{Release: reason}}
+		archive := &model.StateArchive{Successor: "https://bob:zq1x@host.example/o/next"}
+		in := model.Fetch{Source: source, Why: reason.Reason, Withdrawn: &model.FetchWithdrawn{Release: reason, Archived: archive}}
 		got, err := coreapi.FetchShown(w.Ports().Owned, "", in)
-		if err != nil || got.Source != want || got.Why != hidden || got.Withdrawn.Release.Reason != hidden || reason.Reason == hidden {
-			t.Errorf("%s: %q %q %+v, %v", source, got.Source, got.Why, got.Withdrawn.Release, err)
+		if err != nil || got.Source != want || got.Why != hidden || got.Withdrawn.Release.Reason != hidden || reason.Reason == hidden ||
+			got.Withdrawn.Archived.Successor != hidden || archive.Successor == hidden {
+			t.Errorf("%s: %q %q %+v %+v, %v", source, got.Source, got.Why, got.Withdrawn.Release, got.Withdrawn.Archived, err)
 		}
 	}
 }

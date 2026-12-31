@@ -145,6 +145,24 @@ func TestABuildLeavesTheCIFilesAsTheyWere(t *testing.T) {
 	}
 }
 
+// TestABuildLeavesTheWeeklyWorkflow: no line goes into the workflow that asks for a newer release, and a build that
+// makes the files again leaves it whole, after the others. Risk: init makes the file and never prints it. Planted
+// failure: the files made again of the lines alone.
+func TestABuildLeavesTheWeeklyWorkflow(t *testing.T) {
+	t.Parallel()
+	config := model.WiringLine{Kind: model.WiringImport, Tool: "a", Text: "import a;", Place: model.WiringPlace{How: model.WiringAsImport, File: "eslint.config.mjs", New: true}}
+	check := model.WiringFile{File: ".github/workflows/gragas.yml", Text: "the workflow\n"}
+	weekly := model.WiringFile{File: ".github/workflows/gragas-upgrade.yml", Text: "the weekly one\n"}
+	change := &Change{ways: &lineWays{"a": {config}}}
+	got := change.OneWayIn(model.ProjectWiring{
+		Lines: []model.WiringLine{{Kind: model.WiringCI, Text: "gragas check --ci", Place: model.WiringPlace{How: model.WiringAsEntry, File: check.File, New: true}}},
+		Files: []model.WiringFile{check, weekly},
+	}).Files
+	if len(got) != 3 || got[0].File != config.Place.File || got[1] != check || got[2] != weekly {
+		t.Errorf("files: %+v, want the config, %+v and %+v", got, check, weekly)
+	}
+}
+
 // TestABuildBringsNoWorkflowBack: init gives no whole workflow where a step spoils the line a CI file has, and a build
 // that makes the files again gives none either. Planted failure: the workflow made again of the CI line.
 func TestABuildBringsNoWorkflowBack(t *testing.T) {

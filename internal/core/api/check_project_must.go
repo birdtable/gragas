@@ -13,7 +13,7 @@ import (
 // say a rule is not held are so marked, and a finding whose rule the book does
 // not have keeps failing.
 func mustOnly(book model.Book, findings []model.GateFinding) {
-	held := []model.GateKind{model.GateToolConfig, model.GateTierContract, model.GateProjectCheckMissing, model.GateNotJudged, model.GateBaselineNoTicket}
+	held := []model.GateKind{model.GateToolConfig, model.GateTierContract, model.GateProjectCheckMissing, model.GateNotJudged}
 	// a new weaker line fails for a should and a may rule too
 	soft, trial := map[model.RuleID]bool{}, map[model.RuleID]bool{}
 	for _, r := range book.Rules {

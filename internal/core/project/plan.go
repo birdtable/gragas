@@ -305,6 +305,7 @@ func (r *planRow) settings(all []PlanSetting) {
 // skip put in loosens and one taken away tightens.
 func (r *planRow) skips(was, now model.RuleStanding) {
 	gone, came := without(was.Differences, now.Differences), without(now.Differences, was.Differences)
+	gone, came = r.changed(gone, false), r.changed(came, true)
 	for _, d := range came {
 		at := slices.IndexFunc(gone, func(g model.RuleDifference) bool { return g.Path == d.Path })
 		if at < 0 {
@@ -329,6 +330,25 @@ func (r *planRow) skips(was, now model.RuleStanding) {
 		r.skip(d.Path, skipLasts(d), "", "taken away")
 		r.tighter = true
 	}
+}
+
+// changed says the lines of change among lines, put in or taken away, and
+// gives back the rest. Which value is stricter only a plugin knows, so the row
+// is neither looser nor tighter.
+func (r *planRow) changed(lines []model.RuleDifference, put bool) []model.RuleDifference {
+	return slices.DeleteFunc(lines, func(d model.RuleDifference) bool {
+		if d.Kind != model.DiffChanged {
+			return false
+		}
+		before, after, what := d.Value, "", "taken away"
+		if put {
+			before, after, what = "", d.Value, "put in"
+		}
+		r.said = append(r.said, func(say func(string) string) string { return d.Masked(say).ChangeSaid() + ": " + what })
+		r.change("change", before, after)
+		r.unknown = true
+		return true
+	})
 }
 
 // skip says one line of the pin at a folder.
@@ -379,6 +399,9 @@ func (r *planRow) touches(was, now model.RuleStanding, own []PlanOwn) {
 	}
 	for _, d := range stay {
 		r.decisions = append(r.decisions, func(say func(string) string) string {
+			if d.Kind == model.DiffChanged {
+				return "change of " + say(string(r.id)) + ", " + d.Masked(say).ChangeSaid() + ": " + became
+			}
 			return "skip of " + say(string(r.id)) + " " + skipPlace(d.Path, say) + ", " + skipLasts(d) + ": " + became
 		})
 	}

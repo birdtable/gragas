@@ -36,7 +36,9 @@ import (
 // named, an installed bundle that is not what its lock entry pins, and a
 // version in the lock or the source that is not semver (02.0.0) are refused,
 // each with the line to type. So is an upgrade in a project whose plugins are
-// the rulebook's it pins, before the source is opened (addedElsewhere).
+// the rulebook's it pins, before the source is opened (addedElsewhere). The plan
+// made under the lock asks both again, after the roll-back of a killed run, and
+// is refused in the same words.
 func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, ask model.ChangeAsk) (*Change, *model.Refusal, error) {
 	mask, err := planWords(p.Owned, ask.NamesFile)
 	if err != nil {
@@ -50,7 +52,7 @@ func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, as
 		}
 		return nil, &r, nil
 	}
-	if r, err := addedElsewhere(ctx, p, ask, toType("gragas upgrade")); r != nil || err != nil {
+	if r, err := addedElsewhere(ctx, p, ask, upgradesHeld()); r != nil || err != nil {
 		return nil, r, err
 	}
 	add, err := upgradeAddAsk(p, source, name, version, ask)
@@ -61,30 +63,38 @@ func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, as
 		}
 		return nil, nil, err
 	}
-	first, err := pluginUpgradePlan(p, add, named)
-	if err != nil {
+	// what is refused over an open run is said by the plan made after the roll-back
+	if _, err := pluginUpgradePlan(p, add, named); err != nil && !runOpen(ctx, p, ask.Root, ask) {
 		if r, ok := upgradeRefusal(err, source, add.Ref, ask.Line, mask); ok {
 			return nil, &r, nil
 		}
 		return nil, nil, err
 	}
-	return upgradeChange(p, add, first, named, mask), nil, nil
+	return upgradeChange(p, source, add, named, mask), nil, nil
 }
 
-// upgradeChange is the change that writes the upgrade add, first its plan as it
-// was read to find what it writes.
-func upgradeChange(p port.Ports, add PluginAddAsk, first plugins.UpgradePlan, named bool, mask func(string) string) *Change {
+// upgradesHeld is the way on of an upgrade refused in a project that pins a
+// release.
+func upgradesHeld() wayOn { return toType("gragas upgrade") }
+
+// upgradeChange is the change that writes the upgrade add, its bundle read from
+// source. It may write what an add of the new version may, and the folder of the
+// version it replaces, which the lock names: of that plugin alone, whatever the
+// plan names. A plan that is refused ends it refused, with the line to type.
+func upgradeChange(p port.Ports, source string, add PluginAddAsk, named bool, mask func(string) string) *Change {
 	ask := add.Ask
 	var cur plugins.UpgradePlan
-	paths := make([]string, 0, len(first.Targets))
-	for _, t := range first.Targets {
-		paths = append(paths, t.Path)
-	}
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run,
-		Scope: paths,
-		Plan: func(context.Context) (model.Plan, error) {
+		Scope: bundleScope(add.Ref),
+		Plan: func(ctx context.Context) (model.Plan, error) {
+			if err := stillOwn(ctx, p, ask, upgradesHeld()); err != nil {
+				return model.Plan{}, err
+			}
 			u, err := pluginUpgradePlan(p, add, named)
+			if r, ok := upgradeRefusal(err, source, add.Ref, ask.Line, mask); ok {
+				return model.Plan{}, refusedPlan(r)
+			}
 			if err != nil {
 				return model.Plan{}, err
 			}
@@ -98,6 +108,9 @@ func upgradeChange(p port.Ports, add PluginAddAsk, first plugins.UpgradePlan, na
 		Render: func(model.Delta) ([]model.Target, error) { return cur.Targets, nil },
 	}
 	c := NewChange(p, ask.Root, spec)
+	c.lateScope(func() []string {
+		return []string{bundleFiles(model.PluginRef{Name: add.Ref.Name, Version: cur.Old.Version})}
+	})
 	c.closing = func() (string, string) {
 		if cur.Nothing {
 			return "", ""

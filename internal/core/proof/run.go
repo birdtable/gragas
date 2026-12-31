@@ -561,9 +561,22 @@ func filled(out []verdict, n int, why model.Reason) []verdict {
 	return out
 }
 
+// CaseError is the fault of one case, as Request.Failed is told it: a caller
+// finds the case by its rule and pair, never by the text.
+type CaseError struct {
+	Rule model.RuleID
+	// Pair is the pair's number.
+	Pair int
+	Err  error
+}
+
+func (e *CaseError) Error() string { return fmt.Sprintf("%s pair %d: %v", e.Rule, e.Pair, e.Err) }
+
+func (e *CaseError) Unwrap() error { return e.Err }
+
 // ofCase is err as the fault of the pair of p.
 func ofCase(p placed, err error) error {
-	return fmt.Errorf("%s pair %d: %w", p.c.Rule, p.c.Pair.Number, err)
+	return &CaseError{Rule: p.c.Rule, Pair: p.c.Pair.Number, Err: err}
 }
 
 // judged tells Judged that n cases of j were judged, when it is set and n is
@@ -719,7 +732,7 @@ func runSide(ctx context.Context, ports port.Ports, req Request, j Job, batch []
 	if err := unread(side, paths); err != nil {
 		return nil, "", err
 	}
-	got, err := within(req.Say, sc.Dir, side.Findings)
+	got, err := within(req.Say, sc, side.Findings)
 	return got, "", err
 }
 
@@ -889,6 +902,20 @@ func prepare(ctx context.Context, sb port.Sandbox, req Request, j Job, fixtures 
 	return sc, nil
 }
 
+// Unplaced takes the name of the scratch folder sc out of a text, since it
+// differs from run to run: a path in the folder is said from the folder on. A
+// file's fault on Windows names the folder with that system's separator.
+func Unplaced(sc model.Scratch) func(text string) string {
+	var pairs []string
+	for _, dir := range []string{sc.Dir, sc.Made} {
+		if dir != "" {
+			back := strings.ReplaceAll(dir, "/", `\`)
+			pairs = append(pairs, dir+"/", "", back+`\`, "", dir, "the scratch folder", back, "the scratch folder")
+		}
+	}
+	return strings.NewReplacer(pairs...).Replace
+}
+
 // within makes each finding's path relative to dir. A path that is not
 // inside dir, or climbs out of it, refuses the whole output. A finding that
 // names no file is left out: it flags no binding, which names a path, and it
@@ -902,22 +929,29 @@ func prepare(ctx context.Context, sb port.Sandbox, req Request, j Job, fixtures 
 // first refused every finding inside such a folder. What is
 // left after the prefix, and any path without it, still goes through Confine,
 // which refuses a climb, a drive letter and a rooted path.
-func within(say Say, dir string, fs []plugin.Finding) ([]found, error) {
-	dir = strings.ReplaceAll(dir, `\`, "/")
+func within(say Say, sc model.Scratch, fs []plugin.Finding) ([]found, error) {
+	dir := strings.ReplaceAll(sc.Dir, `\`, "/")
+	unplaced := Unplaced(sc)
 	out := make([]found, 0, len(fs))
 	for _, d := range fs {
 		if d.Path == nil {
 			continue
 		}
 		p := strings.ReplaceAll(*d.Path, `\`, "/")
+		// The refusal alone is said without the folder's name: the path itself
+		// is judged as it came.
+		said := *d.Path
+		if u := unplaced(p); u != p {
+			said = cmp.Or(u, "the scratch folder")
+		}
 		if rel, ok := strings.CutPrefix(p, dir+"/"); ok && dir != "" {
 			p = rel
 		} else if path.IsAbs(p) {
-			return nil, fmt.Errorf("%w: a finding names %s, outside the folder", ErrOutput, clip(say, *d.Path))
+			return nil, fmt.Errorf("%w: a finding names %s, outside the folder", ErrOutput, clip(say, said))
 		}
 		p = strings.TrimPrefix(p, "./")
 		if err := Confine(p); err != nil {
-			return nil, fmt.Errorf("%w: a finding names %s: %w", ErrOutput, clip(say, *d.Path), err)
+			return nil, fmt.Errorf("%w: a finding names %s: %w", ErrOutput, clip(say, said), err)
 		}
 		out = append(out, found{key: d.Key, path: p})
 	}

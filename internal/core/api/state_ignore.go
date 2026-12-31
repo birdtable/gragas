@@ -57,6 +57,11 @@ func ignores(data string, names ...string) bool {
 	return named
 }
 
+// stateIgnoreText is that file as gragas writes it.
+func stateIgnoreText() string {
+	return stateIgnoreName + "\n" + holdsIgnoreName + "\n" + runsIgnoreName() + "\n"
+}
+
 // stateIgnoreWrite is the write of that file below folder and the plan's line
 // for it, and whether there is one to make: only where it is missing.
 func stateIgnoreWrite(tree port.Tree, root model.Root, folder string) (model.Target, model.Change, bool) {
@@ -64,6 +69,6 @@ func stateIgnoreWrite(tree port.Tree, root model.Root, folder string) (model.Tar
 		return model.Target{}, model.Change{}, false
 	}
 	file := path.Join(folder, stateIgnorePath)
-	return model.Target{Path: file, Data: []byte(stateIgnoreName + "\n" + holdsIgnoreName + "\n" + runsIgnoreName() + "\n")},
+	return model.Target{Path: file, Data: []byte(stateIgnoreText())},
 		model.Change{Entity: "file:" + file, Field: "content", After: "git does not take this machine's state file, " + stateIgnoreName + ", " + holdsIgnoreName + ", which check makes, or the folder " + runsIgnoreName()}, true
 }

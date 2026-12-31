@@ -3,6 +3,7 @@ package coreapi
 // What of the index applies to a path, and the answer a path is given.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
 // appliesTo is whether the rule of row applies in the package sc is of: to
@@ -93,6 +95,37 @@ func (r *projectRead) dirsOf(rel string, isDir bool) ([]string, error) {
 		return []string{rel}, nil
 	}
 	return []string{rel, up}, nil
+}
+
+// shippedRows are rows without each entry that its rule has only at targets the
+// tool's plugin does not serve: no release ships it, so the tool does not hold
+// the rule by it. Of a tool whose plugin is not known here every entry stays.
+func (r *projectRead) shippedRows(ctx context.Context, rows []project.IndexRow) []project.IndexRow {
+	type entry struct{ rule, tool, key string }
+	by, asked, shipped := pluginTools{bound: map[string]plugin.Tool{}}, map[string]bool{}, map[entry]bool{}
+	for _, b := range r.idx.Preset {
+		if !slices.ContainsFunc(rows, func(row project.IndexRow) bool { return row.ID == b.Rule }) {
+			continue
+		}
+		if !asked[b.Tool] {
+			asked[b.Tool] = true
+			// why a plugin does not open is said in the row of its tool
+			if m, found, err := r.manifestOf(ctx, b.Tool); err == nil && found {
+				by.bound[b.Tool] = m
+			}
+		}
+		at := entry{b.Rule, b.Tool, b.Key}
+		shipped[at] = shipped[at] || !by.unserved(model.Binding{Tool: b.Tool, Target: model.TargetType(b.Target)})
+	}
+	out := slices.Clone(rows)
+	for i, row := range out {
+		out[i].Entries = slices.DeleteFunc(slices.Clone(row.Entries), func(e string) bool {
+			tool, key, _ := strings.Cut(e, ":")
+			ships, known := shipped[entry{row.ID, tool, key}]
+			return known && !ships
+		})
+	}
+	return out
 }
 
 // pathRules are the rows as the rules a path answers with, each with the

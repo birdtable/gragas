@@ -98,6 +98,9 @@ func manifestDirs(ctx context.Context, ports port.Ports, repo fs.FS, l project.L
 	if err != nil {
 		return nil, nil, nested, false, err
 	}
+	if nested, err = nested.Packaged(ports.Tree, ports.FileNames, l); err != nil {
+		return nil, nil, nested, false, maskedRefusal(ports.Owned, ask.NamesFile, err)
+	}
 	var out []string
 	for _, p := range paths {
 		dir, ok := strings.CutSuffix(p, "/"+manifest)
@@ -139,63 +142,13 @@ func repoPaths(ctx context.Context, repo fs.FS, root model.Root, folder string, 
 	return paths, true, nil
 }
 
-// unitRows are the not-checked rows of the units: a row for each unit that
-// declares no kind while a rule there turns on one, then the walk's row when the packages were found by a walk of the work tree.
-// Each names what the check could not narrow or vouch for, so neither passes
-// in silence.
-func unitRows(sc scoped, units []unit, pinPath string, walked int) []model.NotChecked {
-	var out []model.NotChecked
-	for i, ids := range sc.undecided {
-		if len(ids) > 0 {
-			out = append(out, model.NotChecked{Msg: fmt.Sprintf("kinds: %s names no kind, so these rules are undecided: %s", unitName(units[i], pinPath), strings.Join(ids, ", "))})
-		}
-	}
-	if walked > 0 {
-		out = append(out, model.NotChecked{Msg: walkedRow(walked)})
-	}
-	return out
-}
-
-// nestedRows name each nested project, which was not checked here, and each
-// folder whose pin makes none or is new, with why. mask hides the listed names
-// in a folder and in what the reason quotes, before the reason is escaped.
-func nestedRows(n project.Nested, mask func(string) string) []model.NotChecked {
-	var out []model.NotChecked
-	for _, dir := range n.Projects {
-		row := mask(dir) + ": a project of its own, not checked here"
-		if slices.Contains(n.OldForm, dir) {
-			row += ": its pin has the old form, with no rulebooks member. In that folder, " + pinAnew
-		}
-		out = append(out, model.NotChecked{Msg: row})
-	}
-	for _, dir := range n.New {
-		out = append(out, model.NotChecked{Msg: mask(dir) + ": its pin is new since the merge base, so the folder is checked here: " + landThePin})
-	}
-	if n.Unasked != "" {
-		out = append(out, model.NotChecked{Msg: "whether the pin of " + mask(strings.Join(n.Projects, ", ")) + " is new since the merge base was not checked: " + mask(n.Unasked)})
-	}
-	for _, r := range n.Refused {
-		r.Mask(mask)
-		out = append(out, model.NotChecked{Msg: mask(r.Path) + ": " + r.Msg + "; it is no project of its own, so it is checked here"})
-	}
-	return out
-}
-
-// walkedRow says that n packages were found by a walk of the work tree, not
-// from git's index, as check says of a history it cannot open: with no reason,
-// which would name the host.
-func walkedRow(n int) string {
-	return fmt.Sprintf("packages: git's index could not be read, so %d package(s) were found by a walk of the work tree, which counts a manifest git does not track", n)
-}
-
-// globsUnread is the first rule of the parts named, active or on trial, whose
+// globsUnread is the first followed rule (followedRule), active or on trial, whose
 // scope or exemption gives a path pathglob does not read, and pathglob's
 // refusal, which names the glob; "" and nil when every path reads. Such a glob would match no folder: in a
 // scope that drops the rule in silence, and in an exemption it lifts nothing.
 func globsUnread(b model.Book, parts []string) (string, error) {
 	for _, r := range b.Rules {
-		part, _, _ := strings.Cut(string(r.ID), ".")
-		if r.Status != model.Active && r.Status != model.Trial || !slices.Contains(parts, part) {
+		if r.Status != model.Active && r.Status != model.Trial || !followedRule(r, parts) {
 			continue
 		}
 		var paths []string
@@ -240,61 +193,3 @@ func trackedPaths(ctx context.Context, root model.Root, open func() (port.Histor
 // folderGlob is the matcher check judges a folder with. No glob outside the
 // grammar reaches it: bookReady refuses the book first (globsUnread).
 func folderGlob(glob, dir string) bool { return project.PathGlob(glob, dir) }
-
-// noKindFindings are one red finding for each unit that names no kind while a
-// rule there depends on one, with the line that declares it.
-func noKindFindings(sc scoped, units []unit, pinPath string) []model.GateFinding {
-	var out []model.GateFinding
-	for i, ids := range sc.undecided {
-		if len(ids) > 0 {
-			at := unitName(units[i], pinPath)
-			out = append(out, gateFinding(model.GateTierContract, at, pinPath, 0, fmt.Sprintf("%s names no kind, and %d rule(s) depend on it", at, len(ids)), "add kind:<name> to the tags in "+pinPath+", naming a kind of the rulebook"))
-		}
-	}
-	return out
-}
-
-// unitName is what a finding calls u: its folder, or the pin for the root.
-func unitName(u unit, pinPath string) string {
-	if u.dir == "" {
-		return pinPath
-	}
-	return u.dir
-}
-
-// narrowedRows is one row for the packages whose manifest names fewer parts or
-// kinds than pin, each with what it leaves out, in path order: the rules of the
-// rest are not held there, and nothing else says so. mask hides the listed
-// names in a folder.
-func narrowedRows(pin project.Scope, units []unit, mask func(string) string) []model.NotChecked {
-	var named []string
-	for _, u := range units {
-		if u.scope.Manifest == "" {
-			continue
-		}
-		var out []string
-		for _, side := range []struct {
-			what       string
-			pins, held []string
-		}{{"part", pin.Parts, u.scope.Parts}, {"kind", pin.Kinds, u.scope.Kinds}} {
-			left := slices.DeleteFunc(slices.Clone(side.pins), func(n string) bool { return slices.Contains(side.held, n) })
-			switch {
-			case len(left) == 1:
-				out = append(out, side.what+" "+left[0])
-			case len(left) > 1:
-				out = append(out, side.what+"s "+strings.Join(left, ", "))
-			}
-		}
-		if len(out) > 0 {
-			dir := u.dir
-			if dir == "" {
-				dir = "."
-			}
-			named = append(named, mask(dir)+"/ ("+strings.Join(out, "; ")+")")
-		}
-	}
-	if len(named) == 0 {
-		return nil
-	}
-	return []model.NotChecked{{Msg: "packages whose manifest names less than the pin, so of the rest only the repository-wide rules are held there: " + strings.Join(named, ", ")}}
-}

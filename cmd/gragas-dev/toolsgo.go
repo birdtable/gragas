@@ -7,13 +7,14 @@ import (
 	"github.com/birdtable/gragas/internal/dev/say"
 	"io"
 	"io/fs"
+	"path"
 	"path/filepath"
 	"strings"
 )
 
 // runToolsGo is `tools-go --platform goos/goarch id=package...`: the go tools'
 // part of task tools in one process. Each tool that is
-// missing from .tools/bin, is not built from tools/go.sum or is not the sha256
+// missing from .tools/bin, is not built from its module's sum file or is not the sha256
 // tools.yaml pins (tools-check's own judgement, goToolProblem) is removed and
 // built again with the stated build of tools.yaml's header. The file is
 // removed first: go reads the build ID inside an existing target and, when
@@ -26,10 +27,9 @@ func runToolsGo(ctx context.Context, environ, args []string, stdout, stderr io.W
 	fl := flag.NewFlagSet("tools-go", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	dir := fl.String("C", ".", "the folder the other paths are read from")
-	lock := fl.String("lock", "tools/go.sum", "the lock file the go tools are built from, as go.sum lines")
 	pins := fl.String("pins", "tools.yaml", "the file pinning the go tools' builds by sha256, and their ldflags")
 	bin := fl.String("bin", ".tools/bin", "the folder the tools are built into")
-	module := fl.String("module", "tools", "the folder of the tools module, which go build runs in")
+	module := fl.String("module", "tools", "the folder of the go tools' module files, which go build runs in")
 	platform := fl.String("platform", "", "the system, goos/goarch, whose pins are read")
 	pairs, err := parseInterspersed(fl, args)
 	if err != nil || *platform == "" || len(pairs) == 0 {
@@ -42,7 +42,7 @@ func runToolsGo(ctx context.Context, environ, args []string, stdout, stderr io.W
 		return exitUsage
 	}
 	j := toolsGoJob{
-		check:  toolsCheckJob{dir: *dir, lock: *lock, pins: *pins, bin: *bin, platform: *platform, environ: environ},
+		check:  toolsCheckJob{dir: *dir, module: *module, pins: *pins, bin: *bin, platform: *platform, environ: environ},
 		module: *module,
 		tools:  tools,
 		build:  goBuild,
@@ -76,7 +76,7 @@ func goToolPairs(words []string) ([]goTool, error) {
 }
 
 // toolsGoJob is one tools-go: the paths and platform tools-check reads, the
-// tools module's folder, the tools, and the build it runs for each that does
+// folder of the tools' module files, the tools, and the build it runs for each that does
 // not hold (goBuild, or a test's stand-in).
 type toolsGoJob struct {
 	check  toolsCheckJob
@@ -85,16 +85,20 @@ type toolsGoJob struct {
 	build  func(ctx context.Context, b goToolBuild) error
 }
 
-// goToolBuild is one stated build: go build in module, the row's ldflags, the
-// package, and the file it writes, under environ, the environment main read.
+// goToolBuild is one stated build: go build in module, the folder of the tool's
+// module file, that file, the row's ldflags, the package, and the file it writes, under environ, the environment main read.
 type goToolBuild struct {
-	module, ldflags, pkg, out string
-	environ                   []string
+	module, modfile, ldflags, pkg, out string
+	environ                            []string
 }
 
 // words is the go build command line of b, as tools.yaml's header states it.
 func (b goToolBuild) words() []string {
-	w := []string{"build", "-trimpath", "-buildvcs=false"}
+	w := []string{"build"}
+	if b.modfile != hatchModule {
+		w = append(w, "-modfile="+b.modfile)
+	}
+	w = append(w, "-trimpath", "-buildvcs=false")
 	if b.ldflags != "" {
 		w = append(w, "-ldflags="+b.ldflags)
 	}
@@ -120,9 +124,10 @@ func goBuild(ctx context.Context, b goToolBuild) error {
 // was built. What holds and what was built is said on out.
 func toolsGo(ctx context.Context, j toolsGoJob, out *say.Speaker) (problems []string) {
 	c := j.check
-	if c.lock == "" {
-		c.lock = "tools/go.sum"
+	if j.module == "" {
+		j.module = "tools"
 	}
+	c.module = j.module
 	if c.bin == "" {
 		c.bin = ".tools/bin"
 	}
@@ -130,7 +135,6 @@ func toolsGo(ctx context.Context, j toolsGoJob, out *say.Speaker) (problems []st
 		c.pins = "tools.yaml"
 	}
 	var files goToolFiles
-	files.sums, files.sumErr = lockLines(under(c.dir, c.lock))
 	files.pins, files.pinsErr = readPinsFile(under(c.dir, c.pins))
 	if files.pinsErr != nil && len(j.tools) > 0 {
 		return []string{"tools-go: " + c.pins + " cannot be read, so no go tool is built from it: " + files.pinsErr.Error()}
@@ -139,7 +143,6 @@ func toolsGo(ctx context.Context, j toolsGoJob, out *say.Speaker) (problems []st
 	if err != nil {
 		return []string{"tools-go: " + err.Error()}
 	}
-	module := under(c.dir, j.module)
 	for _, tool := range j.tools {
 		name := programName(tool.id, c.platform)
 		if goToolProblem(ctx, c, tool.id, files) == "" {
@@ -151,9 +154,11 @@ func toolsGo(ctx context.Context, j toolsGoJob, out *say.Speaker) (problems []st
 			problems = append(problems, "tools-go: "+name+" fails its pins and cannot be removed before its build: "+err.Error())
 			continue
 		}
-		b := goToolBuild{module: module, ldflags: goToolLdflags(files.pins, tool.id), pkg: tool.pkg, out: target, environ: c.environ}
+		folder, modfile := path.Split(toolModFile(tool.id))
+		folder = path.Join(j.module, folder)
+		b := goToolBuild{module: under(c.dir, filepath.FromSlash(folder)), modfile: modfile, ldflags: goToolLdflags(files.pins, tool.id), pkg: tool.pkg, out: target, environ: c.environ}
 		if err := j.build(ctx, b); err != nil {
-			problems = append(problems, "tools-go: "+name+" did not build: go "+strings.Join(b.words(), " ")+" (in "+j.module+"): "+err.Error())
+			problems = append(problems, "tools-go: "+name+" did not build: go "+strings.Join(b.words(), " ")+" (in "+folder+"): "+err.Error())
 			continue
 		}
 		out.Text("tools-go: built " + name + "\n")

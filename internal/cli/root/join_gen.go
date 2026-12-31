@@ -3,6 +3,7 @@
 package root
 
 import (
+	archivecmd "github.com/birdtable/gragas/internal/cli/cmd/archive"
 	baselinecmd "github.com/birdtable/gragas/internal/cli/cmd/baseline"
 	bindcmd "github.com/birdtable/gragas/internal/cli/cmd/bind"
 	cachecmd "github.com/birdtable/gragas/internal/cli/cmd/cache"
@@ -18,11 +19,13 @@ import (
 	helpcmd "github.com/birdtable/gragas/internal/cli/cmd/help"
 	initcmd "github.com/birdtable/gragas/internal/cli/cmd/init"
 	journalcmd "github.com/birdtable/gragas/internal/cli/cmd/journal"
+	leavecmd "github.com/birdtable/gragas/internal/cli/cmd/leave"
 	plancmd "github.com/birdtable/gragas/internal/cli/cmd/plan"
 	plugincmd "github.com/birdtable/gragas/internal/cli/cmd/plugin"
 	presetcmd "github.com/birdtable/gragas/internal/cli/cmd/preset"
 	provecmd "github.com/birdtable/gragas/internal/cli/cmd/prove"
 	querycmd "github.com/birdtable/gragas/internal/cli/cmd/query"
+	raisecmd "github.com/birdtable/gragas/internal/cli/cmd/raise"
 	releasecmd "github.com/birdtable/gragas/internal/cli/cmd/release"
 	rulecmd "github.com/birdtable/gragas/internal/cli/cmd/rule"
 	schemacmd "github.com/birdtable/gragas/internal/cli/cmd/schema"
@@ -33,6 +36,7 @@ import (
 	toolscmd "github.com/birdtable/gragas/internal/cli/cmd/tools"
 	upgradecmd "github.com/birdtable/gragas/internal/cli/cmd/upgrade"
 	validatecmd "github.com/birdtable/gragas/internal/cli/cmd/validate"
+	verifycmd "github.com/birdtable/gragas/internal/cli/cmd/verify"
 	versioncmd "github.com/birdtable/gragas/internal/cli/cmd/version"
 	waivecmd "github.com/birdtable/gragas/internal/cli/cmd/waive"
 	withdrawcmd "github.com/birdtable/gragas/internal/cli/cmd/withdraw"
@@ -42,6 +46,7 @@ import (
 // declares and the cobra command it makes.
 func built() []builtCommand {
 	return []builtCommand{
+		{Row: archivecmd.Row(), New: archivecmd.New},
 		{Row: baselinecmd.Row(), New: baselinecmd.New},
 		{Row: bindcmd.Row(), New: bindcmd.New},
 		{Row: cachecmd.Row(), New: cachecmd.New},
@@ -57,11 +62,13 @@ func built() []builtCommand {
 		{Row: helpcmd.Row(), New: helpcmd.New},
 		{Row: initcmd.Row(), New: initcmd.New},
 		{Row: journalcmd.Row(), New: journalcmd.New},
+		{Row: leavecmd.Row(), New: leavecmd.New},
 		{Row: plancmd.Row(), New: plancmd.New},
 		{Row: plugincmd.Row(), New: plugincmd.New},
 		{Row: presetcmd.Row(), New: presetcmd.New},
 		{Row: provecmd.Row(), New: provecmd.New},
 		{Row: querycmd.Row(), New: querycmd.New},
+		{Row: raisecmd.Row(), New: raisecmd.New},
 		{Row: releasecmd.Row(), New: releasecmd.New},
 		{Row: rulecmd.Row(), New: rulecmd.New},
 		{Row: schemacmd.Row(), New: schemacmd.New},
@@ -72,6 +79,7 @@ func built() []builtCommand {
 		{Row: toolscmd.Row(), New: toolscmd.New},
 		{Row: upgradecmd.Row(), New: upgradecmd.New},
 		{Row: validatecmd.Row(), New: validatecmd.New},
+		{Row: verifycmd.Row(), New: verifycmd.New},
 		{Row: versioncmd.Row(), New: versioncmd.New},
 		{Row: waivecmd.Row(), New: waivecmd.New},
 		{Row: withdrawcmd.Row(), New: withdrawcmd.New},

@@ -28,10 +28,6 @@ type tempAsker struct {
 func tempAskers(t *testing.T, w remoteWorld, release string) []tempAsker {
 	t.Helper()
 	return []tempAsker{
-		{"the commit", func(g *git.Git) error {
-			_, err := g.Commit(t.Context(), w.root, []string{"rules.yaml"}, "release two")
-			return err
-		}},
 		{"the reading of a tag", func(g *git.Git) error {
 			_, err := g.Tag(t.Context(), w.src, "1.0.0")
 			return err
@@ -60,7 +56,7 @@ func tempAskers(t *testing.T, w remoteWorld, release string) []tempAsker {
 // as not ready, in words that name the folder and with the trust walk's fix as
 // the step, and it leaves no commit, no tag and no folder behind. It sets the
 // temp folder, so it cannot be parallel. Planted failures: tempRefused left out
-// of the commit, of the reading of a tag, and of what a fetch is received in.
+// of the reading of a tag, and of what a fetch is received in.
 func TestEveryCallThatNeedsTheTempFolderSaysTheWayOut(t *testing.T) {
 	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
 	release := folderOf(t, releaseFiles())
@@ -116,7 +112,6 @@ func TestATempFolderInAFolderKeptApartIsRefusedByThatFoldersName(t *testing.T) {
 	rels, src := "the releases cache "+hosttrust.Quote(w.rels), "the source folder "+hosttrust.Quote(w.src)
 	folder := "the release folder " + hosttrust.Quote(release)
 	for _, c := range []struct{ call, in, named, outside string }{
-		{"the commit", string(w.root), root, root},
 		{"the reading of a tag", w.rels, rels, rels + " and " + src},
 		{"the reading of a tag", w.src, src, rels + " and " + src},
 		{"the fetch of a release", w.rels, rels, rels + " and " + src},
@@ -149,7 +144,7 @@ func TestATempFolderInAFolderKeptApartIsRefusedByThatFoldersName(t *testing.T) {
 		}
 	}
 	tempIn(t, outside, "tmp")
-	for _, call := range []string{"the commit", "the reading of a tag", "the fetch of a release", "a match", "a tagged folder"} {
+	for _, call := range []string{"the reading of a tag", "the fetch of a release", "a match", "a tagged folder"} {
 		if err := asks[call](w.adapter(t)); err != nil {
 			t.Errorf("%s, with the temp folder set as the step says = %v; want it made", call, err)
 		}

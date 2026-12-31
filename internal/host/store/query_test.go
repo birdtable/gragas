@@ -17,6 +17,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // The hostile cases of the protected query, each taken through the adapter
@@ -54,16 +55,16 @@ func guardedFor(t *testing.T, limit time.Duration) (*rulebook, map[string]string
 func folder(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	files := map[string]string{}
-	err := filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
+	for _, e := range repotest.ListOrNone(t, dir, "") {
+		if e.Dir {
+			continue
 		}
+		path := filepath.Join(dir, filepath.FromSlash(e.Path))
 		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read the private folder: %v", err)
+		}
 		files[path] = string(b)
-		return err
-	})
-	if err != nil {
-		t.Fatalf("read the private folder: %v", err)
 	}
 	return files
 }

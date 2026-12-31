@@ -7,7 +7,6 @@ package journeys
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"os/exec"
@@ -22,6 +21,7 @@ import (
 	"github.com/birdtable/go-files/appdirs"
 	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // The build the binary is stamped with, so a golden does not move with the
@@ -243,20 +243,15 @@ func fixture(t *testing.T) string {
 func copyTree(t *testing.T, src, dst string) {
 	t.Helper()
 	n := 0
-	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		rel, err := filepath.Rel(src, p)
-		if err != nil {
-			return fmt.Errorf("%s: %w", p, err)
+	for _, e := range repotest.ListOrNone(t, src, "") {
+		if e.Dir {
+			continue
 		}
 		n++
-		copyFile(t, p, filepath.Join(dst, rel))
-		return nil
-	})
-	if err != nil || n == 0 {
-		t.Fatalf("copy %s: %v (%d files)", src, err, n)
+		copyFile(t, filepath.Join(src, filepath.FromSlash(e.Path)), filepath.Join(dst, filepath.FromSlash(e.Path)))
+	}
+	if n == 0 {
+		t.Fatalf("copy %s: no files", src)
 	}
 }
 

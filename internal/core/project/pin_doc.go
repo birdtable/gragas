@@ -55,8 +55,15 @@ func pinTree(p model.Pin) *ordered.Map {
 	out.Set("format", int64(format), 0)
 	out.Set("rulebooks", []any{entry}, 0)
 	out.Set("tags", texts(p.Tags), 0)
+	if p.Own != "" {
+		out.Set(ownKey, p.Own, 0)
+		out.Set(nameKey, p.Name, 0)
+	}
 	if len(p.Levels) > 0 {
 		out.Set(levelMember, levelTree(p.Levels), 0)
+	}
+	if len(p.Changes) > 0 {
+		out.Set(changeMember, changeTree(p.Changes), 0)
 	}
 	if len(p.NotOurRenderings) > 0 {
 		entries := make([]any, len(p.NotOurRenderings))

@@ -32,12 +32,6 @@ func projectText(k model.GateKind) string {
 		return "An installed file, of the release's build or below .gragas/presets, does not have the digest the lock holds for it, or is gone"
 	case model.GateUntestedVersion:
 		return "A tool runs at a version the pinned release's tested set does not hold, or is installed at one its plugin does not serve"
-	case model.GateBaselinePastZeroBy:
-		return "A baseline still counts something past its zero-by"
-	case model.GateBaselineGrown:
-		return "A baseline's count is above the one the merge base holds"
-	case model.GateBaselineNoTicket:
-		return "A baseline still counts something and names no ticket"
 	case model.GateNoBuildInstalled:
 		return "The project has a lock and no installed build of the release, so no installed file was held to the lock"
 	case model.GatePackageNotTaken:

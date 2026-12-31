@@ -102,6 +102,8 @@ type ledgerStop struct {
 	msg string
 	wayOn
 	cause error
+	// field says the request is what is wrong: it ends as usage.
+	field bool
 }
 
 func (e *ledgerStop) Error() string { return e.msg }

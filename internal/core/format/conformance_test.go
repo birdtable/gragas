@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // These tests read the fixture the program embeds. Each reads it into a copy of
@@ -221,16 +222,18 @@ func fixtureBooks(t *testing.T) []model.Book {
 	var out []model.Book
 	for _, dir := range []string{"base", "other"} {
 		files := map[string]string{}
-		err := fs.WalkDir(os.DirFS(onDisk(dir)), ".", func(p string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return err
+		for _, e := range repotest.List(t, onDisk(dir), "") {
+			if e.Dir {
+				continue
 			}
-			b, err := os.ReadFile(onDisk(dir + "/" + p))
-			files[p] = string(b)
-			return err
-		})
-		if err != nil || len(files) == 0 {
-			t.Fatalf("fixture/%s: %d files, %v", dir, len(files), err)
+			b, err := os.ReadFile(onDisk(dir + "/" + e.Path))
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[e.Path] = string(b)
+		}
+		if len(files) == 0 {
+			t.Fatalf("fixture/%s: no file", dir)
 		}
 		out = append(out, loadTableBook(t, files))
 	}
@@ -255,7 +258,8 @@ func coveredBooks(t *testing.T) []model.Book {
 			Bindings: []model.Binding{{Tool: "lint", Target: "source", Key: "wrapped", Options: map[string]any{"packages": []any{nil}}, Severity: "error", Rung: 1, RunPoint: "commit",
 				Fills: map[string]any{"/packages/0": "module-root"}, ShownBy: []model.ShownMark{{Path: "**/errors.go"}, {Dependency: "example.com/errors"}}}}},
 			{ID: "go.errors.2", Statement: "Name it aptly.", Strength: model.Must, Status: model.Active, Origin: model.Authored,
-				Sources: []model.Citation{{Ref: "guide", Backs: model.BacksStatement}},
+				Replaces: &model.Replaces{Rule: "go.errors.1", Reason: "Names are read here."},
+				Sources:  []model.Citation{{Ref: "guide", Backs: model.BacksStatement}},
 				Bindings: []model.Binding{{Tool: "review", Target: "prose", Key: "apt names", Severity: "error", Rung: 6, RunPoint: "review",
 					NoTool: "only a person can say whether a name is apt"}}}},
 	}

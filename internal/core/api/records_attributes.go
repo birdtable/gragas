@@ -23,7 +23,16 @@ const recordsAttributesPath = ".gragas/.gitattributes"
 // its folder. The placed files are not among them: their line ends are read
 // alike.
 func recordsHeld() []string {
-	return []string{"baseline.jsonl", "baselines.json", "checks.json", "history.jsonl", "lock.json", "pin.json"}
+	return []string{"baseline.jsonl", "checks.json", "history.jsonl", "lock.json", "pin.json"}
+}
+
+// recordsAttributesText is that file as gragas writes it.
+func recordsAttributesText() string {
+	var data strings.Builder
+	for _, record := range recordsHeld() {
+		data.WriteString("/" + record + " text eol=lf\n")
+	}
+	return data.String()
 }
 
 // recordsAttributesWrite is the write of that file below folder and the
@@ -34,11 +43,7 @@ func recordsAttributesWrite(tree port.Tree, root model.Root, folder string) (mod
 	if _, err := tree.Read(root, file); !errors.Is(err, fs.ErrNotExist) {
 		return model.Target{}, model.Change{}, false
 	}
-	var data strings.Builder
-	for _, record := range recordsHeld() {
-		data.WriteString("/" + record + " text eol=lf\n")
-	}
-	return model.Target{Path: file, Data: []byte(data.String())},
+	return model.Target{Path: file, Data: []byte(recordsAttributesText())},
 		model.Change{Entity: "file:" + file, Field: "content", After: "git checks out gragas's records with LF line ends"}, true
 }
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# The tag's npm packages, in release.yml's two jobs after the release:
+# The tag's npm packages, in two parts that no workflow calls:
 #   pack     installs the explorer, builds the four packages other code imports and writes their
 #            archives, each with the release's versions, to $RUNNER_TEMP/npm-archives
-#            (explorer/scripts/npm-pack.ts). This job holds no credential to publish with.
-#   publish  publishes those archives (explorer/scripts/npm-publish.ts). Its job holds id-token:
+#            (explorer/scripts/npm-pack.ts). It needs no credential to publish with.
+#   publish  publishes those archives (explorer/scripts/npm-publish.ts). Its job needs id-token:
 #            write, which npm trades for the right to publish, so it installs no package and builds
 #            nothing: it fetches the pinned node and npm alone, by the part below.
 #   tools    <folder> <os>/<arch>: the node of tools.yaml's row, held to its sha256, and the npm of

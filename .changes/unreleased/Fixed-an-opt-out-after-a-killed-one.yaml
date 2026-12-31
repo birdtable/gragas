@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  `gragas init --no-agents` typed again after a run of it was killed takes the files away and ends done.
+time: 2026-12-31T01:20:00Z

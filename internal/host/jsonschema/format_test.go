@@ -3,11 +3,9 @@ package jsonschema_test
 import (
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"path"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -16,6 +14,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/host/jsonschema"
 	"github.com/birdtable/gragas/internal/port"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // The format schemas of v3 (docs/architecture.md section 7.1) against
@@ -35,20 +34,20 @@ const schemaRoot = "format/schema"
 const examples = "../../testdata/format-v3"
 
 // disk is an Assets port over the folder host/assets embeds.
-type disk struct{}
+type disk struct{ t *testing.T }
 
 func (disk) Read(p string) ([]byte, error) { return os.ReadFile(path.Join(assetsDir, p)) }
 
-func (disk) List(dir string) ([]string, error) {
+func (d disk) List(dir string) ([]string, error) {
 	var out []string
-	err := filepath.WalkDir(path.Join(assetsDir, dir), func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			out = append(out, strings.TrimPrefix(filepath.ToSlash(p), assetsDir+"/"))
+	from := path.Join(assetsDir, dir)
+	for _, e := range repotest.ListOrNone(d.t, from, "") {
+		if !e.Dir {
+			out = append(out, strings.TrimPrefix(path.Join(from, e.Path), assetsDir+"/"))
 		}
-		return err
-	})
+	}
 	sort.Strings(out)
-	return out, err
+	return out, nil
 }
 
 // fileKinds are the file kinds of section 7.1 and the adapter of section 4.1, and the schema of each.
@@ -90,7 +89,7 @@ func readJSON(t *testing.T, p string) any {
 
 func formatSchema(t *testing.T) port.Schema {
 	t.Helper()
-	s, err := jsonschema.FromAssets(disk{}, schemaRoot)
+	s, err := jsonschema.FromAssets(disk{t}, schemaRoot)
 	if err != nil {
 		t.Fatalf("the format schemas do not compile: %v", err)
 	}

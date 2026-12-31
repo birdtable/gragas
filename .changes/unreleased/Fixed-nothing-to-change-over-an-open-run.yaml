@@ -1,0 +1,5 @@
+kind: Fixed
+body: >-
+  `gragas tags add`, `gragas tags remove`, `gragas upgrade` and `gragas switch` end not ready over what a killed run left,
+  and name the line that recovers.
+time: 2026-12-31T01:40:00Z

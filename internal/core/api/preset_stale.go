@@ -75,7 +75,6 @@ func (m presetsMade) planUnbuilt(p port.Ports, root model.Root, out *presetPlann
 		}
 		digest := apply.DigestBytes(have)
 		out.inputs = append(out.inputs, model.Input{Path: at, Digest: digest})
-		out.paths = append(out.paths, at)
 		out.targets = append(out.targets, model.Target{Path: at, Before: digest, Delete: true})
 		out.delta.Changes = append(out.delta.Changes, model.Change{Entity: "file:" + at, Field: "content", After: "removed: no longer built"})
 		lines = append(lines, ofFile("", at, ": no longer built, to be removed"))

@@ -2,7 +2,6 @@ package jsonschema_test
 
 import (
 	"encoding/json"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // The code fences of the format spec (docs/format) held to the
@@ -113,16 +113,19 @@ func fileKindSchema(name string) bool {
 func formatDocs(t *testing.T) map[string]string {
 	t.Helper()
 	out := map[string]string{}
-	err := filepath.WalkDir(formatDocsDir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".md") {
-			return err
+	for _, e := range repotest.List(t, formatDocsDir, "") {
+		p := filepath.Join(formatDocsDir, filepath.FromSlash(e.Path))
+		if e.Dir || !strings.HasSuffix(p, ".md") {
+			continue
 		}
 		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
 		out[filepath.ToSlash(p)] = string(b)
-		return err
-	})
-	if err != nil || len(out) == 0 {
-		t.Fatalf("docs/format: %d documents, %v", len(out), err)
+	}
+	if len(out) == 0 {
+		t.Fatal("docs/format: no document")
 	}
 	return out
 }

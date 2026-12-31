@@ -36,7 +36,7 @@ func (s summing) Sum(ctx context.Context, dir model.Root) (string, error) {
 }
 
 func (summing) SumFiles(_ context.Context, dir model.Root) (model.TreeSum, error) {
-	sum, listing, err := treepin.Listed(filepath.FromSlash(string(dir)), 100, 1<<20)
+	sum, listing, err := treepin.Listed(filepath.FromSlash(string(dir)), 100, 256<<20)
 	if err != nil {
 		return model.TreeSum{}, fmt.Errorf("sum the release: %w", err)
 	}

@@ -17,9 +17,8 @@ import (
 // The formats of the project's files beside the pin and the lock: the newest
 // each gragas reads.
 const (
-	StateFormat     = 2
-	ManifestFormat  = 1
-	BaselinesFormat = 1
+	StateFormat    = 2
+	ManifestFormat = 1
 )
 
 // locateSteps are the steps of the order a tool is located by, as
@@ -28,6 +27,9 @@ func locateSteps() []string { return []string{"settings", "adapter", "tools-file
 
 // maxFileLine is the longest line read of one of these files, in bytes.
 const maxFileLine = 16 << 20
+
+// MaxToolFile is the most of a tool's own file the engine reads, in bytes.
+const MaxToolFile = 8 << 20
 
 // readFile reads data as one of the project's JSON files into out: one
 // canonical line, as go-files' jsonl writes it, its format member judged
@@ -257,89 +259,3 @@ func ParseManifest(file string, data []byte) (model.PackageManifest, error) {
 
 // RenderManifest writes m as a manifest's bytes.
 func RenderManifest(m model.PackageManifest) ([]byte, error) { return render("the manifest", m) }
-
-// ownForm is a records file whose command writes it whole: the command by
-// name, one of the file's records, and what a person does by hand instead.
-type ownForm struct{ what, noun, byHand ownWord }
-
-// refuses is the refusal, by refused, to write over data, whose form is want,
-// and nil when they are the same.
-func (f ownForm) refuses(file string, data, want []byte, refused func(bool, wayOn, string, ...any) error) error {
-	n, ok := firstLineOff(data, want)
-	if ok {
-		return nil
-	}
-	return refused(false, advise("move the file's own layout out of it, or %s by hand", f.byHand),
-		"%s is not in gragas's own form from line %d, and a %s writes the file whole, "+
-			"so it would change lines no %s of this plan owns; nothing is written", pathWord(file), n, f.what, f.noun)
-}
-
-// writesCount is whether the i-th row of the parsed list writes its count, so
-// a count left out is not read as 0.
-func writesCount(list any, i int) bool {
-	rows, ok := list.([]any)
-	if !ok || i >= len(rows) {
-		return false
-	}
-	row, ok := rows[i].(map[string]any)
-	return ok && row["count"] != nil
-}
-
-// ParseBaselines reads a project's baselines (spec 16.7). The list is
-// required, written empty as [] when there is none. Each baseline needs its
-// id, rule, tool, count, owner, zero_by, created and last_counted; tool_file,
-// where the tool keeps its own, makes the record a pointer and a count. An id
-// is not written twice. A project with no baselines file has no baselines: the
-// caller does not call this then.
-func ParseBaselines(file string, data []byte) (model.Baselines, error) {
-	var out model.Baselines
-	members, err := readFile(file, "the baselines file", BaselinesFormat, data, &out)
-	if err != nil {
-		return model.Baselines{}, err
-	}
-	c := &faults{file: file}
-	if members["baselines"] == nil {
-		c.fail("", "has no baselines: write it")
-	}
-	seen := map[string]bool{}
-	for i, b := range out.Baselines {
-		what := named("baseline", b.ID, i)
-		c.str(what, "id", b.ID)
-		c.str(what, "rule", b.Rule)
-		c.str(what, "tool", b.Tool)
-		if !writesCount(members["baselines"], i) {
-			c.fail(what, "has no count: write it")
-		}
-		if b.Count < 0 {
-			c.fail(what, "count must be a whole number, 0 or more, and it is %d", b.Count)
-		}
-		c.str(what, "owner", b.Owner)
-		c.date(what, "zero_by", b.ZeroBy)
-		if b.Ticket != "" && !issue.MatchString(b.Ticket) {
-			c.fail(what, "ticket %s names no issue: write it owner/repo#N", plainWord(b.Ticket))
-		}
-		if b.ToolFile != "" {
-			c.path(what, "tool_file", b.ToolFile)
-		}
-		c.stamp(what+" created", b.Created)
-		c.stamp(what+" last_counted", b.Counted)
-		if seen[b.ID] {
-			c.fail(what, "id %s is written twice: an id is a baseline's alone", plainWord(b.ID))
-		}
-		seen[b.ID] = true
-	}
-	if c.err != nil {
-		return model.Baselines{}, c.err
-	}
-	out.Baselines = some(out.Baselines)
-	return out, nil
-}
-
-// RenderBaselines writes b as the baselines file's bytes.
-func RenderBaselines(b model.Baselines) ([]byte, error) { return render("the baselines file", b) }
-
-// stamp refuses a who-and-when with either one missing or a day that is none.
-func (c *faults) stamp(what string, s model.Stamp) {
-	c.str(what, "who", s.By)
-	c.date(what, "when", s.On)
-}

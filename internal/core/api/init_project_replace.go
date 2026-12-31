@@ -209,6 +209,73 @@ func replacedLines(old *model.Pin, say func(string) string) []string {
 	return lines
 }
 
+// droppedTitle says of the lines it heads that the new pin lacks them. They are
+// not carried over, since the new release may not have the rules they name.
+const droppedTitle = "The lines of the old pin that go: who still wants one writes it into the new pin"
+
+// mostDropped is how many of those lines are named.
+const mostDropped = 20
+
+// droppedLines names the change, level, skip and take lines of a replaced pin, each by
+// its word and what it names; init writes no such line. Nil for a pin with none.
+func droppedLines(old *model.Pin, say func(string) string) []string {
+	var lines []string
+	add := func(word, names string) {
+		if say != nil {
+			names = say(names)
+		}
+		lines = append(lines, word+" "+release.Shown(names))
+	}
+	subject := func(name string) string { return model.SubjectDimension + ":" + name }
+	for _, c := range old.Changes {
+		add("change", c.Rule)
+	}
+	for _, l := range old.Levels {
+		add("level", l.For)
+	}
+	for _, s := range old.Skips {
+		switch {
+		case s.Rule != "":
+			add("skip", s.Rule)
+		case s.Tag != "":
+			add("skip", s.Tag)
+		default:
+			add("skip", subject(s.Subject))
+		}
+	}
+	for _, t := range old.Take {
+		if t.Rule != "" {
+			add("take", t.Rule)
+		} else {
+			add("take", subject(t.Subject))
+		}
+	}
+	if more := len(lines) - mostDropped; more > 0 {
+		lines = append(lines[:mostDropped], fmt.Sprintf("and %d more", more))
+	}
+	return lines
+}
+
+// droppedSections is the section of a plan that names those lines, none where
+// the pin has none.
+func droppedSections(old *model.Pin, say func(string) string) []model.Section {
+	lines := droppedLines(old, say)
+	if lines == nil {
+		return nil
+	}
+	return []model.Section{{Title: droppedTitle, Lines: droppedLines(old, nil), Shown: &model.Section{Title: droppedTitle, Lines: lines}}}
+}
+
+// droppedNamed is the dropped lines sections name, as the screen says them.
+func droppedNamed(sections []model.Section) []string {
+	for _, s := range sections {
+		if s.Title == droppedTitle && s.Shown != nil {
+			return s.Shown.Lines
+		}
+	}
+	return nil
+}
+
 // replacedReason says why the pin of version goes: why, as holdsSource says it.
 func replacedReason(version, why string) string {
 	if why == notMade {

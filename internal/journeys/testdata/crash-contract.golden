@@ -50,7 +50,7 @@ e3707d41e7e309452560ffb819d0e7a51e0a92a7462ad55a7970ecc404d13da3 out/README.md
 ---------------------------------------------------------------- out/fixture/other/tags.jsonl
 ---------------------------------------------------------------- out/fixture/other/tools.jsonl
 ---------------------------------------------------------------- out/fixture/projects/clean/.golangci.yml
----------------------------------------------------------------- out/fixture/projects/clean/.gragas/baselines.json
+---------------------------------------------------------------- out/fixture/projects/clean/.gragas/baseline.jsonl
 ---------------------------------------------------------------- out/fixture/projects/clean/.gragas/lock.json
 ---------------------------------------------------------------- out/fixture/projects/clean/.gragas/pin.json
 ---------------------------------------------------------------- out/fixture/projects/clean/.gragas/presets/stylelint/base.json
@@ -58,9 +58,8 @@ e3707d41e7e309452560ffb819d0e7a51e0a92a7462ad55a7970ecc404d13da3 out/README.md
 ---------------------------------------------------------------- out/fixture/projects/clean/REVIEW.md
 ---------------------------------------------------------------- out/fixture/projects/clean/packages/api/.gragas/manifest.json
 ---------------------------------------------------------------- out/fixture/projects/clean/packages/web/.gragas/manifest.json
----------------------------------------------------------------- out/fixture/projects/weakened/.golangci-baseline.json
 ---------------------------------------------------------------- out/fixture/projects/weakened/.golangci.yml
----------------------------------------------------------------- out/fixture/projects/weakened/.gragas/baselines.json
+---------------------------------------------------------------- out/fixture/projects/weakened/.gragas/baseline.jsonl
 ---------------------------------------------------------------- out/fixture/projects/weakened/.gragas/lock.json
 ---------------------------------------------------------------- out/fixture/projects/weakened/.gragas/pin.json
 ---------------------------------------------------------------- out/fixture/projects/weakened/.gragas/presets/stylelint/base.json
@@ -92,7 +91,7 @@ e3707d41e7e309452560ffb819d0e7a51e0a92a7462ad55a7970ecc404d13da3 out/README.md
 ---------------------------------------------------------------- out/pages/fr/go/errors.md
 ---------------------------------------------------------------- out/pages/go/errors.md
 ---------------------------------------------------------------- out/plan.json
----------------------------------------------------------------- out/project/schema/v1/baselines.schema.json
+---------------------------------------------------------------- out/project/schema/v1/baseline.schema.json
 ---------------------------------------------------------------- out/project/schema/v1/checks.schema.json
 ---------------------------------------------------------------- out/project/schema/v1/lock.schema.json
 ---------------------------------------------------------------- out/project/schema/v1/manifest.schema.json
@@ -107,8 +106,6 @@ e3707d41e7e309452560ffb819d0e7a51e0a92a7462ad55a7970ecc404d13da3 out/README.md
 before-intent
 after-intent
 after-intent
-between-files
-between-files
 between-files
 between-files
 between-files

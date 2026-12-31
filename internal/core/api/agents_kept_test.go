@@ -55,7 +55,7 @@ func TestTheSkipsAnsweredForAreLeftOutOfTheAgentFilesBuild(t *testing.T) {
 		fetchedInto(t, w, porttest.TreeSum(u.release(t, "1.0.0")))
 		seedsBookQueries(w)
 		book := []model.StoreFile{{Name: format.RulebookFile, Data: []byte(u.release(t, "1.0.0")[format.RulebookFile])}}
-		if err := coreapi.AgentsBuiltWith(t.Context(), w.Ports(), upRepo, book, added); err != nil {
+		if err := coreapi.AgentsBuiltWith(t.Context(), w.Ports(), upRepo, u.asked(w), book, added); err != nil {
 			t.Fatal(err)
 		}
 		return answersLoaded(t, w)
@@ -65,6 +65,44 @@ func TestTheSkipsAnsweredForAreLeftOutOfTheAgentFilesBuild(t *testing.T) {
 	asked, written := answers(base, []model.Skip{{Rule: rule, Reason: "r"}}), answers(skipped, nil)
 	if asked != written || asked == answers(base, nil) {
 		t.Errorf("the files are built from\n%s\nand a check of the written pin judges\n%s", asked, written)
+	}
+}
+
+// TestTheAgentFilesOfAProjectWithOwnRulesReadThePinnedRelease: the own rules
+// are held to the pinned release, read from the cache the run was asked with.
+//
+// Risk: a project with own rules and agent files is never ready.
+func TestTheAgentFilesOfAProjectWithOwnRulesReadThePinnedRelease(t *testing.T) {
+	t.Parallel()
+	pin := strings.Replace(strings.Replace(upPin("1.0.0"), "part:base", "part:std", 1), "{", `{"own":"own","name":"acme",`, 1)
+	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", lock: "1.0.0", files: map[string]string{
+		pinFile: pin, "go.mod": "module demo\n\ngo 1.26\n", "a.go": "package demo\n",
+		"own/dimensions.jsonl": `{"description":"layer","dimension_id":"layer","when_missing":"nothing"}
+{"description":"part","dimension_id":"part","when_missing":"nothing"}
+{"description":"concern","dimension_id":"concern","when_missing":"nothing"}
+{"description":"kind","dimension_id":"kind","when_missing":"nothing"}
+`,
+		"own/tags.jsonl": `{"description":"Language","dimension_id":"layer","name":"Language","position":1,"tag_id":"language"}
+{"description":"Acme","dimension_id":"part","name":"Acme","position":2,"tag_id":"acme"}
+{"description":"Errors","dimension_id":"concern","name":"Errors","position":3,"tag_id":"acme.errors"}
+`,
+		"own/tag_relations.jsonl": `{"related_tag_id":"language","relation":"implies","tag_id":"acme"}
+{"related_tag_id":"acme","relation":"implies","tag_id":"acme.errors"}
+`,
+		"own/language/acme/rules/errors.jsonl": `{"id":"acme.errors.1","statement":"Name the caller."}` + "\n",
+	}}
+	// the stand-in release names no part, and the pin's is held to its parts
+	u.ships = func(files map[string]string) {
+		files[format.RulebookFile] = strings.Replace(files[format.RulebookFile], "\"format\": 0\n", `"format": 0, "layers": [{"slug": "language", "name": "Language", "parts": [{"slug": "std", "name": "Std"}]}]`+"\n", 1)
+	}
+	w := upWorld(t, u)
+	w.SeedRepo(rootOf(t, w), porttest.Repo{Heads: map[string]porttest.Rev{"HEAD": {Files: u.files}}})
+	fetchedInto(t, w, porttest.TreeSum(u.release(t, "1.0.0")))
+	seedsBookQueries(w)
+	w.ReadTables(coreapi.LoadQueries())
+	book := []model.StoreFile{{Name: format.RulebookFile, Data: []byte(u.release(t, "1.0.0")[format.RulebookFile])}}
+	if err := coreapi.AgentsBuiltWith(t.Context(), w.Ports(), upRepo, u.asked(w), book, nil); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -126,7 +164,7 @@ func TestALineKeptAtUpgradeIsLeftOutOfTheAgentFilesItWrites(t *testing.T) {
 		t.Fatalf("the pin holds no skip:\n%s", pin)
 	}
 	book := []model.StoreFile{{Name: format.RulebookFile, Data: []byte(u.release(t, "1.1.0")[format.RulebookFile])}}
-	if err := coreapi.AgentsBuiltWith(t.Context(), w.Ports(), upRepo, book, nil); err != nil {
+	if err := coreapi.AgentsBuiltWith(t.Context(), w.Ports(), upRepo, u.asked(w), book, nil); err != nil {
 		t.Fatal(err)
 	}
 	if judged := answersLoaded(t, w); judged != written {

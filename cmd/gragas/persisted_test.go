@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +14,7 @@ import (
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // applied runs the write path over a root seeded with files, writing each of
@@ -85,7 +85,7 @@ func TestEveryPathTheWritePathWritesIsInThePersistedFilesTable(t *testing.T) {
 	rulebook := applied(t, map[string]string{"history.jsonl": "{}\n", "rulebook/rules.json": "{}\n"},
 		[]string{"rulebook/rules.json", "rulebook/ids.lock"}, "history.jsonl", true)
 	project := applied(t, map[string]string{".gragas/lock.json": "x: 1\n"},
-		[]string{".gragas/pin.json", ".gragas/baselines.json"}, ".gragas/lock.json", false)
+		[]string{".gragas/pin.json", ".gragas/baseline.jsonl"}, ".gragas/lock.json", false)
 
 	if len(rulebook) != 3 || len(project) != 3 {
 		t.Fatalf("wrote %v and %v: the walk below checks too little", rulebook, project)
@@ -175,14 +175,13 @@ func TestEveryDigestOfAKeptFileIsInThePersistedFilesTable(t *testing.T) {
 		}
 	}
 	var made []string
-	err := fs.WalkDir(os.DirFS(state), ".", func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			made = append(made, p)
+	for _, e := range repotest.List(t, state, "") {
+		if !e.Dir {
+			made = append(made, e.Path)
 		}
-		return err
-	})
-	if err != nil || len(made) != 2 {
-		t.Fatalf("the state folder holds %v, %v; want the two digests", made, err)
+	}
+	if len(made) != 2 {
+		t.Fatalf("the state folder holds %v; want the two digests", made)
 	}
 	table := config.Persisted()
 	if m := unheldBy(table, config.InState, made); len(m) != 0 {

@@ -29,15 +29,20 @@ func bookOthers() []string {
 	}
 }
 
+// gitName is git's own at the top of a source: a folder in a repository, and a
+// file in a linked worktree or a submodule. No table is read from either.
+const gitName = ".git"
+
 // pairsFolder holds the example pairs, under the rulebook's folder.
 const pairsFolder = "pairs"
 
 // listed refuses, by name, a file of the rulebook folder dir that has no place
 // there. A source holds at its top the files of bookTables and bookOthers and
-// no other. A release folder, which also says the tables release it holds,
-// keeps files that are not tables there, its owner's package file among them,
-// so there the tables alone are held to the list. One step down, a layer's
-// folder holds no table but its rule files, and pairs/ none above an example.
+// no other, and git's own beside them, which nothing reads. A release folder,
+// which also says the tables release it holds, keeps files that are not tables
+// there, its owner's package file among them, so there the tables alone are held
+// to the list. One step down, a layer's folder holds no table but its rule files,
+// and pairs/ none above an example.
 func listed(dir string, entries []model.Entry, release []string) error {
 	layers := map[string]bool{}
 	for _, e := range entries {
@@ -72,6 +77,9 @@ func misplaced(dir string, e model.Entry, rest string, release []string, layers 
 	switch {
 	case depth == 0 && (slices.Contains(bookTables(), rest) || slices.Contains(release, rest) || slices.Contains(bookOthers(), rest)):
 		return e.Dir || e.Link
+	case release == nil && rest == gitName:
+		// the disk lists a link as Special, and a commit as Link
+		return e.Link || e.Special
 	case depth == 0:
 		return !e.Dir && (release == nil || table)
 	case first(rest) == pairsFolder:

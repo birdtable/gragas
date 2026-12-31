@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/model"
 )
 
 // TestARefusedRequestsLineGivesHelpWhereItsWordIsHidden: under a mask that
@@ -19,11 +18,6 @@ func TestARefusedRequestsLineGivesHelpWhereItsWordIsHidden(t *testing.T) {
 	t.Parallel()
 	waive := waiveReq()
 	waive.Rule = "zorbquux"
-	first, other := baselineReq(), lower(3)
-	first.ID, first.Rule = "new-one", "zorbquux"
-	other.Tool = "zorbquux"
-	held := recordedBaseline()
-	held.Baselines[0].ID = "zorbquux"
 	for name, c := range map[string]struct {
 		made         func() error
 		advice       bool
@@ -33,18 +27,6 @@ func TestARefusedRequestsLineGivesHelpWhereItsWordIsHidden(t *testing.T) {
 			_, err := project.Waive(nil, waive, waiveRules(), waiveToday)
 			return err
 		}, false, "gragas explain zorbquux", "gragas waive --help"},
-		"a baseline's line": {func() error {
-			_, err := project.CountBaseline(recordedBaseline(), first, waiveRules(), waiveToday, "o")
-			return err
-		}, false, "gragas explain zorbquux", "gragas baseline --help"},
-		"a line with a place in it": {func() error {
-			_, err := project.CountBaseline(held, model.CountBaseline{ID: "zorbquux"}, waiveRules(), waiveToday, "o")
-			return err
-		}, false, "gragas baseline zorbquux --count <n>", "gragas baseline --help"},
-		"advice": {func() error {
-			_, err := project.CountBaseline(recordedBaseline(), other, waiveRules(), waiveToday, "o")
-			return err
-		}, true, "record zorbquux's findings under an id of its own", "record <name>'s findings under an id of its own"},
 	} {
 		for word, want := range map[string]string{"zorbquux": c.hidden, "elsewhere": c.hint} {
 			err := c.made()
@@ -52,9 +34,6 @@ func TestARefusedRequestsLineGivesHelpWhereItsWordIsHidden(t *testing.T) {
 			var advice bool
 			mask := func(s string) string { return strings.ReplaceAll(s, word, "<name>") }
 			if r, ok := errors.AsType[*project.WaiveRefused](err); ok {
-				r.Mask(mask)
-				got, advice = r.Hint, r.Advice
-			} else if r, ok := errors.AsType[*project.BaselineRefused](err); ok {
 				r.Mask(mask)
 				got, advice = r.Hint, r.Advice
 			} else {

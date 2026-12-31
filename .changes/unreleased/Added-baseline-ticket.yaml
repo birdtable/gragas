@@ -1,3 +1,0 @@
-kind: Added
-body: A baseline names its ticket, `gragas baseline` takes `--ticket` and writes no new baseline without one, a counted baseline with none is a finding, and a rule can bind the `baselines` key to the baseline findings.
-time: 2026-12-30T15:35:00Z

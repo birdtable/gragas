@@ -59,7 +59,7 @@ func (r pinReader) level(m *ordered.Map) (model.PinLevel, error) {
 	k.Is = model.Loudness(is)
 	switch {
 	case !levelFor(k.For):
-		return model.PinLevel{}, r.refuse(entry.lines["for"], "a level's for takes all, subject:<name> or rule:<id>")
+		return model.PinLevel{}, r.refuse(entry.lines["for"], "a level's for takes all, new, subject:<name> or rule:<id>")
 	case !slices.Contains([]model.Loudness{model.LoudReport, model.LoudWarn, model.LoudError}, k.Is):
 		return model.PinLevel{}, r.refuse(entry.lines["is"], "a level's is takes report, warn or error")
 	case k.Until != "" && !isDate(k.Until):
@@ -77,7 +77,7 @@ func (r pinReader) level(m *ordered.Map) (model.PinLevel, error) {
 
 // levelFor says whether text is what a line of level may be for.
 func levelFor(text string) bool {
-	if text == model.LevelForAll {
+	if text == model.LevelForAll || text == model.LevelForNew {
 		return true
 	}
 	for _, p := range []string{model.LevelForSubject, model.LevelForRule} {

@@ -144,26 +144,35 @@ type Ending struct {
 // stripped on its own and nothing is split, so a newline a path or a name holds
 // is drawn escaped, inside its step. A word outside the eight
 // is drawn as failed: the closed set stays closed. In the accessible form
-// the kit draws the word's symbol before it.
+// the kit draws the word's symbol before it. Off a terminal no step is broken,
+// whatever the width: a line to type is copied or read by a script, and half a
+// command is no command. The kit breaks its line at the width, so there every
+// step is written here, after the kit's ending.
 func (l Look) Closing(e Ending) string {
 	word := string(displayWord(e.Word))
 	table, err := exit.NewTable()
 	if err != nil { // main runs nothing on a table that is not whole
 		return "  " + word + "  " + Strip(e.What) + "\n"
 	}
-	first, rest := "", e.Next
-	if len(rest) > 0 {
+	first, rest, whole := "", e.Next, l.Terminal == 0
+	if !whole && len(rest) > 0 {
 		first, rest = Strip(rest[0]), rest[1:]
 	}
 	end := table.End(word, e.What, first)
-	return l.draw(func(s *ui.Session) {
+	var steps strings.Builder
+	drawn := l.draw(func(s *ui.Session) {
 		if err := s.End(end); err != nil { // the kit answers nil
 			s.Log("  %s  %s", word, Strip(e.What))
 		}
 		for _, step := range rest {
+			if whole {
+				steps.WriteString("    " + s.Action(Strip(step)) + "\n")
+				continue
+			}
 			s.Log("    %s", s.Action(Strip(step)))
 		}
 	}, ui.Endings(table, endKinds()), ui.NoHelpLine())
+	return drawn + steps.String()
 }
 
 // displayWord is the word as drawn: outside the eight it is failed.

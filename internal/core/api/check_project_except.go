@@ -123,16 +123,16 @@ func exceptLines(tracked audit.TrackedFiles, base, key string, entries []plugin.
 	return out
 }
 
-// boundAt is the rung 0 binding of b's rule, tool and key in book, and whether
-// its entry is on trial.
+// boundAt is the rung 0 binding of b's rule, tool and key in book, at a target
+// that is served, and whether its entry is on trial.
 func boundAt(book model.Book, b audit.Binding, judged func(model.RuleID) bool) (bound model.Binding, trial, ok bool) {
 	for _, r := range book.Rules {
 		if string(r.ID) != b.Rule {
 			continue
 		}
 		for _, bd := range r.Bindings {
-			if bd.Rung < model.MaxRung && bd.Tool == b.Tool && bd.Key == b.Key {
-				held, trial := behind(book, r.ID, bd, judged)
+			if bd.Rung < model.MaxRung && bd.Tool == b.Tool && bd.Key == b.Key && servedFor(b, bd) {
+				held, trial := behind(book, r.ID, b, bd, judged)
 				return link.Joined(bd, held), trial, true
 			}
 		}
@@ -141,13 +141,14 @@ func boundAt(book model.Book, b audit.Binding, judged func(model.RuleID) bool) (
 }
 
 // behind is the bindings that hold the entry of bd: those of the active and
-// trial rules of its tool and key below the review rung, and of its target for
-// a tool whose presets are written by hand. The entry is on trial where all of
+// trial rules of its tool and key below the review rung, at a target that is
+// served (servedFor b), and of its target for a tool whose presets are written
+// by hand. The entry is on trial where all of
 // those rules at bd's target are, as a build decides by key and target: a rule
 // active at another target has its own entry and takes nothing from the trial. A
 // rule that is not judged brings no binding, save own, the rule of bd; it still
 // counts for the trial.
-func behind(book model.Book, own model.RuleID, bd model.Binding, judged func(model.RuleID) bool) (out []model.Binding, trial bool) {
+func behind(book model.Book, own model.RuleID, b audit.Binding, bd model.Binding, judged func(model.RuleID) bool) (out []model.Binding, trial bool) {
 	byTarget := slices.Contains(book.Identity.HandWrittenPresets, bd.Tool)
 	found, active := false, false
 	for _, r := range book.Rules {
@@ -155,7 +156,7 @@ func behind(book model.Book, own model.RuleID, bd model.Binding, judged func(mod
 			continue
 		}
 		for _, o := range r.Bindings {
-			if o.Rung < model.MaxRung && o.Tool == bd.Tool && o.Key == bd.Key && (!byTarget || o.Target == bd.Target) {
+			if o.Rung < model.MaxRung && o.Tool == bd.Tool && o.Key == bd.Key && servedFor(b, o) && (!byTarget || o.Target == bd.Target) {
 				if r.ID == own || judged(r.ID) {
 					out = append(out, o)
 				}

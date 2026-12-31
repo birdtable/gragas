@@ -102,9 +102,5 @@ told
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
-    gragas release --checkers
-<repo>/checkers
---releases
-<repo>/second
---apply
+    gragas release --checkers <repo>/checkers --releases <repo>/second --apply
 --- stderr

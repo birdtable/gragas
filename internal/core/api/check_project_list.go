@@ -16,9 +16,13 @@ import (
 
 // listedRules are the rows of the list, nil where a tool could not be asked:
 // then no state is known, as no record is written.
-func listedRules(l project.Loaded, from holdsFrom) []model.ListedRule {
+func listedRules(l project.Loaded, from holdsFrom) ([]model.ListedRule, error) {
 	if from.refused != "" || len(from.unopened) > 0 {
-		return nil
+		return nil, nil
+	}
+	differences, err := pinDifferences(l, from.book, from)
+	if err != nil {
+		return nil, err
 	}
 	skips := project.LineSkips(l.Pin.Take, l.Pin.Skips, from.book.Rules)
 	waiting := waitingPlaces(from.book, l.Pin.Places)
@@ -39,9 +43,9 @@ func listedRules(l project.Loaded, from holdsFrom) []model.ListedRule {
 	owned := project.OwnDifferences(from.own, from.mask)
 	for i := range out {
 		out[i].From = ruleFrom(from.book, out[i].Rule)
-		out[i].Differences = append(differencesOn(out[i].Rule, skips, from), owned[out[i].Rule]...)
+		out[i].Differences = append(differences(out[i].Rule), owned[out[i].Rule]...)
 	}
-	return out
+	return listedOwn(out, l.Pin.Name, from), nil
 }
 
 // waitingPlaces are the places each binding of book waits for, as status says

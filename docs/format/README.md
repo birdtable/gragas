@@ -108,7 +108,7 @@ The fixture rulebooks under `internal/host/assets/fixture/` are the suite; its [
 
 `gragas contract fixture --out <dir> --apply` writes the suite with the schemas its cases name into a folder that exists, so a second implementation needs no checkout of the engine. The list of cases is cases.json in the folder it writes named fixture.
 
-The files a project holds, such as `.gragas/pin.json`, are no part of the rulebook format: [section 16 of the spec](../spec.md#16-entities-and-formats) describes them.
+The files a project holds, such as `.gragas/pin.json`, with its lines of `skip`, `level` and `change`, are no part of the rulebook format: [section 16 of the spec](../spec.md#16-entities-and-formats) describes them.
 
 ## Changing the format
 

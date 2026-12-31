@@ -222,6 +222,27 @@ func (k kitSession) HoldsPin(context.Context) (bool, error) {
 // pinPath is the project's pin, relative to the folder that holds .gragas/.
 const pinPath = ".gragas/pin.json"
 
+// checkAsk is what check below a pin is asked with: the project's ask, with
+// what the command line added to the run.
+func (k kitSession) checkAsk(here string, run kit.CheckRun) coreapi.ProjectAsk {
+	ask := k.projectAsk(here)
+	ask.RunPoint, ask.NeedInstall = run.At, run.CI
+	ask.Since, ask.FailOn = run.Since, run.FailOn
+	// --ci is a CI run too, which no unreleased rulebook judges
+	if ask.Unreleased != "" {
+		ask.CI = ask.CI || run.CI
+	}
+	// only this command reads an answer a check kept. A CI run does not, nor
+	// one of an unreleased rulebook.
+	if !ask.CI && !run.CI && ask.Unreleased == "" {
+		if store := coreapi.NewKeptAnswers(answersBuild(k.s.p.BuildInfo)); store != nil {
+			ask.Answers = store
+			ask.Plugins.Plugins = coreapi.OpenOnce(coreapi.KeepingPlugins(k.s.p.World.Plugins, store))
+		}
+	}
+	return ask
+}
+
 // CheckProject is check below a pin: the project is found from the working
 // folder, and held to the rulebook its pin names (coreapi.CheckProject). A pin
 // or a book not ready to read is the error; a tool that could not be vouched
@@ -235,16 +256,10 @@ func (k kitSession) CheckProject(ctx context.Context, run kit.CheckRun) (model.P
 	if err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
-	ask := k.projectAsk(string(here))
+	ask := k.checkAsk(string(here), run)
 	if ask.Plugins.Root == "" {
 		// a check that goes on would read every tool without its plugin
 		return model.ProjectCheck{}, nil, errors.New("the working folder could not be opened: it opened once and not again")
-	}
-	ask.RunPoint, ask.NeedInstall = run.At, run.CI
-	ask.Since, ask.FailOn = run.Since, run.FailOn
-	// --ci is a CI run too, which no unreleased rulebook judges
-	if ask.Unreleased != "" {
-		ask.CI = ask.CI || run.CI
 	}
 	if err := k.s.askCompiler(); err != nil {
 		return model.ProjectCheck{}, nil, err

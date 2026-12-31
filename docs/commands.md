@@ -20,6 +20,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 | tools | B | listing | nothing | done | tools |
 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve, and approve --from-lock for every plugin the lock names), plugins/<name>/<version>/ files and plugins/lock.json (add), plugins/<name>/<version>/ files and plugins/lock.json, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |
 | explain | B | listing | nothing | done | explain |
+| verify | P | listing | nothing | done, findings, refused, not ready, busy | verify |
 | query | B | listing | nothing | done, refused, not ready | query |
 | schema | A | listing | nothing | done | schema |
 | tags (add, remove) | P | plan | .gragas/pin.json, .gragas/presets/<tool>/ files and lock.json where a part tag changes | done, declined, refused, not ready | tags |
@@ -30,14 +31,17 @@ Every command gragas has, from the one registry the program is built from. Any c
 | prove | R | report | proof/grid.json | done, findings, declined, not ready, busy | report |
 | release (tag, review) | R | plan | <releases>/<version>/, the version and the tested set in the rulebook, and a line of history.jsonl (release), the tag v<version> and its commit (release tag), a line of history.jsonl (release review) | done, declined, refused, not ready, busy | plan |
 | withdraw | R | plan | the withdrawn list, history.jsonl | done, declined, refused, not ready | plan |
+| archive | R | plan | the withdrawn list, history.jsonl | done, declined, refused, not ready | plan |
 | init | A | plan | the pin, the lock, the .gragas/presets/<tool>/ files, the state file, its .gragas/.gitignore and .gragas/.gitattributes where one is missing and the history line of a project, a built file at the root on a yes, the release placed in the releases cache, then verified before any use (a mismatch is discarded), outside the folder, a dry run too, rulebook.json, the table files, the first part's rule file, .gitattributes and the first line of history.jsonl of a rulebook | done, declined, refused, not ready | plan |
 | status | P | listing | nothing | done, not ready | status |
 | check | B | listing | in a project, .gragas/holds.json only when every tool's plugin could be asked and git does not track it, .gragas/state.json where git does not track it and there is something new | done, findings, refused | check |
 | waive | P | plan | .gragas/pin.json | done, declined, refused, not ready | plan |
-| baseline | P | plan | .gragas/baselines.json | done, declined, refused, not ready | plan |
+| baseline | P | plan | .gragas/baseline.jsonl | done, findings, declined, refused, not ready | plan |
 | upgrade | B | plan | .gragas/pin.json, .gragas/lock.json, .gragas/presets/<tool>/ files, this machine's state file, .gragas/state.json, .gragas/.gitignore and .gragas/.gitattributes where one is missing, .gragas/history.jsonl, .gragas/baseline.jsonl | done, declined, refused, not ready | plan |
 | plan | P | report | nothing | done, refused, not ready | plan |
-| switch | P | plan | .gragas/pin.json, .gragas/lock.json, .gragas/baselines.json, .gragas/baseline.jsonl, .gragas/presets/<tool>/ files, the files the release ships for your agents, this machine's state file, .gragas/state.json, .gragas/.gitignore and .gragas/.gitattributes where one is missing, .gragas/history.jsonl | done, declined, refused, not ready | plan |
+| switch | P | plan | .gragas/pin.json, .gragas/lock.json, .gragas/baseline.jsonl, .gragas/presets/<tool>/ files, the files the release ships for your agents, this machine's state file, .gragas/state.json, .gragas/.gitignore and .gragas/.gitattributes where one is missing, .gragas/history.jsonl | done, declined, refused, not ready | plan |
+| raise | P | plan | .gragas/lock.json, .gragas/presets, .gragas/history.jsonl | done, declined, refused, not ready | plan |
+| leave | P | plan | the files gragas wrote in the project, which it removes, with --keep-settings, the placed files, without gragas's line at their top | done, declined, refused | plan |
 | fetch | B | plan | the releases cache, in a project, or a rulebook that pins a parent, this machine's state file, .gragas/state.json | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |
 | help | A | listing | nothing | done | help |

@@ -28,7 +28,7 @@ func listedLead(rules []model.ListedRule, ref model.ListedSince) []model.Block {
 				state = "taken, applies to no folder here"
 			}
 		}
-		said := []string{fmt.Sprintf("%s (%s, %s): %s", r.Rule, r.Strength, r.Status, state)}
+		said := []string{fmt.Sprintf("%s (%s, %s%s): %s", r.Rule, r.Strength, r.Status, ownSaid(r), state)}
 		if r.Partial {
 			said[0] += " in part"
 		}
@@ -117,6 +117,9 @@ func differenceSaid(d model.RuleDifference) string {
 	if d.Kind == model.DiffOwnLine {
 		return ownLineSaid(d)
 	}
+	if d.Kind == model.DiffChanged {
+		return d.ChangeSaid()
+	}
 	said := []string{"skipped in " + d.Path}
 	if d.Until != "" {
 		said = append(said, "until "+d.Until)
@@ -153,4 +156,16 @@ func ownLineSaid(d model.RuleDifference) string {
 	case model.OwnAdded, model.OwnDiffers, model.OwnCovered, model.OwnTwice:
 	}
 	return fmt.Sprintf("own line %s at %s:%d", how, d.Path, d.Line)
+}
+
+// ownSaid marks a rule of the project's own, and one not yet in force as its
+// draft.
+func ownSaid(r model.ListedRule) string {
+	switch {
+	case !r.Own:
+		return ""
+	case r.Status == model.Proposed:
+		return ", your own draft"
+	}
+	return ", your own"
 }

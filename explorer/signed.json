@@ -1,0 +1,106 @@
+{
+  "signed": [
+    {
+      "surface": "explorer/packages/standalone/src/routes/__root.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/standalone/src/routes/attention.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/standalone/src/routes/changelog.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/standalone/src/routes/coverage.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/standalone/src/routes/health.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/standalone/src/routes/relations.$kind.$id.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/standalone/src/routes/rulebooks.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/standalone/src/routes/rules.$id.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/standalone/src/routes/rules.index.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/standalone/src/routes/standing.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/standalone/src/routes/terms.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/standalone/src/routes/tools.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/standalone/embed.html",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/standalone/index.html",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/element/src/explorer.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/plugin-docs/src/docs-explorer.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    },
+    {
+      "surface": "explorer/packages/plugin-portal/src/portal-explorer.tsx",
+      "by": null,
+      "date": null,
+      "commit": null
+    }
+  ]
+}

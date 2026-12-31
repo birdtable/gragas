@@ -46,12 +46,21 @@ type Pin struct {
 	// Levels are how loud the project has its rules, in the pin's order. No
 	// writer of the whole pin writes them.
 	Levels []PinLevel `json:"level,omitzero"`
+	// Changes are the values the project gives rules, in the pin's order. No
+	// writer of the whole pin writes them.
+	Changes []PinChange `json:"change,omitzero"`
 	// NotOurRenderings are folders of the project whose exported pages check
 	// doesn't judge: what they hold renders another book, as test data.
 	NotOurRenderings []NotOurRendering `json:"not_our_renderings,omitzero"`
 	// Take is what the project takes from the rulebook, in the pin's order;
 	// nil takes every rule that fits.
 	Take []Take `json:"take,omitzero"`
+	// Own is the folder of the project's own rules, in a rulebook's own form,
+	// relative to the folder that holds .gragas/; empty when it has none.
+	Own string `json:"own,omitzero"`
+	// Name is the word the ids of the project's own rules begin with, set
+	// with Own and never without it.
+	Name string `json:"name,omitzero"`
 }
 
 // The dimensions whose tags choose rules: a rule's scope names parts and kinds.

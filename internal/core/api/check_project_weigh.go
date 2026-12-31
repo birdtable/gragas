@@ -22,10 +22,10 @@ func weigh(book model.Book, show func(string) string, judged func(model.RuleID) 
 				continue
 			}
 			for _, bd := range r.Bindings {
-				if bd.Rung >= model.MaxRung || bd.Tool != b.Tool || bd.Key != b.Key {
+				if bd.Rung >= model.MaxRung || bd.Tool != b.Tool || bd.Key != b.Key || !servedFor(b, bd) {
 					continue
 				}
-				held, trial := behind(book, r.ID, bd, judged)
+				held, trial := behind(book, r.ID, b, bd, judged)
 				got := link.Observe(bd.Tool, bd.Target, []plugin.Entry{e}, []model.PresetEntry{{Binding: link.Joined(bd, held), Trial: trial}}).Entries[0]
 				switch {
 				case got.Word == model.ObservedWeaker && !e.On:

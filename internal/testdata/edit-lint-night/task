@@ -1,0 +1,7 @@
+#!/bin/sh
+# Stands in for task: writes down each lint and keeps a server file as eslint_d does.
+echo "lint $1 $2" >> "$LOG"
+n=$(grep -c '^lint' "$LOG")
+[ "$n" != "${FAIL_AT:-}" ] || exit 1
+[ -z "${NO_SERVER:-}" ] || exit 0
+[ "$n" != 1 ] && [ "$n" != "${RESTART_AT:-}" ] || echo "port token $n" > explorer/node_modules/.pnpm/eslint@0/node_modules/eslint/.eslint_d

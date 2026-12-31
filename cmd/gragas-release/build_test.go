@@ -52,7 +52,9 @@ type buildChain struct {
 	dist string
 	// program is the goreleaser build is given, a file tools.yaml pins.
 	program string
-	calls   []releaseCall
+	// sbom is the cyclonedx-gomod build is given, pinned the same way.
+	sbom  string
+	calls []releaseCall
 }
 
 func (b *buildChain) Git(ctx context.Context, dir string, args ...string) (string, int, error) {
@@ -83,15 +85,21 @@ func buildRepo(t *testing.T) (string, *buildChain) {
 	}
 	program := filepath.Join(t.TempDir(), "goreleaser")
 	write(t, program, "the pinned goreleaser\n")
-	write(t, filepath.Join(work, toolsName), pinsOf(goreleaserID, "linux/amd64", "the pinned goreleaser\n"))
+	write(t, filepath.Join(work, toolsName), pinsOf(goreleaserID, "linux/amd64", "the pinned goreleaser\n")+
+		strings.TrimPrefix(pinsOf(sbomToolID, "linux/amd64", "the pinned cyclonedx-gomod\n"), "tools:\n"))
+	sbom := filepath.Join(t.TempDir(), "cyclonedx-gomod")
+	write(t, sbom, "the pinned cyclonedx-gomod\n")
 	repoGit(t, env, work, "add", ".")
 	repoGit(t, env, work, "commit", "-q", "-m", "base")
-	return work, &buildChain{fakeChain: goodChain(), git: newToolchain(func(string) string { return "" }, env), dist: newFixture(t).dist, program: program}
+	return work, &buildChain{fakeChain: goodChain(), git: newToolchain(func(string) string { return "" }, env), dist: newFixture(t).dist, program: program, sbom: sbom}
 }
 
 func runBuild(t *testing.T, tc toolchain, args ...string) (int, string) {
 	t.Helper()
 	var out, errs bytes.Buffer
+	if b, ok := tc.(*buildChain); ok && !slices.Contains(args, "-sbom-tool") {
+		args = append([]string{"-sbom-tool", b.sbom}, args...)
+	}
 	code := run(t.Context(), append([]string{"build"}, args...), &out, &errs, tc)
 	return code, out.String() + errs.String()
 }
@@ -123,8 +131,8 @@ func TestTheBuildPublishesFromTwoClonesOfHead(t *testing.T) {
 	}
 	first, second := tc.calls[0], tc.calls[1]
 	want := []releaseCall{
-		{dir: filepath.Join(out, "a"), program: tc.program, args: []string{"release", "--clean", "--release-notes", filepath.Join(notes, testTag+".md")}},
-		{dir: filepath.Join(out, "b"), program: tc.program, args: []string{"release", "--clean", "--skip=publish"}, extra: []string{"GOCACHE=" + filepath.Join(out, "cache-b"), "GITHUB_TOKEN="}},
+		{dir: filepath.Join(out, "a"), program: tc.program, args: []string{"release", "--clean", "--release-notes", filepath.Join(notes, testTag+".md")}, extra: []string{sbomEnv + "=" + tc.sbom}},
+		{dir: filepath.Join(out, "b"), program: tc.program, args: []string{"release", "--clean", "--skip=publish"}, extra: []string{sbomEnv + "=" + tc.sbom, "GOCACHE=" + filepath.Join(out, "cache-b"), "GITHUB_TOKEN="}},
 	}
 	for i, got := range []releaseCall{first, second} {
 		if got.dir != want[i].dir || got.program != want[i].program || !slices.Equal(got.args, want[i].args) || !slices.Equal(got.extra, want[i].extra) {
@@ -167,10 +175,10 @@ func TestTheBuildSnapshotsBothClones(t *testing.T) {
 		t.Fatalf("goreleaser ran %d times, want twice", len(tc.calls))
 	}
 	snap := []string{"release", "--clean", "--snapshot"}
-	if !slices.Equal(tc.calls[0].args, snap) || tc.calls[0].extra != nil {
-		t.Errorf("the first start was %+v, want %q with nothing over the environment", tc.calls[0], snap)
+	if !slices.Equal(tc.calls[0].args, snap) || !slices.Equal(tc.calls[0].extra, []string{sbomEnv + "=" + tc.sbom}) {
+		t.Errorf("the first start was %+v, want %q with the SBOM tool over the environment", tc.calls[0], snap)
 	}
-	if !slices.Equal(tc.calls[1].args, snap) || !slices.Equal(tc.calls[1].extra, []string{"GOCACHE=" + filepath.Join(out, "cache-b")}) {
+	if !slices.Equal(tc.calls[1].args, snap) || !slices.Equal(tc.calls[1].extra, []string{sbomEnv + "=" + tc.sbom, "GOCACHE=" + filepath.Join(out, "cache-b")}) {
 		t.Errorf("the second start was %+v, want %q with a cold cache", tc.calls[1], snap)
 	}
 }
@@ -216,7 +224,7 @@ func TestTheBuildRefusesBeforeItEmptiesAnything(t *testing.T) {
 // A line build does not take is a usage fault that names what is wrong.
 func TestTheBuildsFlags(t *testing.T) {
 	t.Parallel()
-	ok := []string{"-out", "o", "-goreleaser", fakeGoreleaser}
+	ok := []string{"-out", "o", "-goreleaser", fakeGoreleaser, "-sbom-tool", "/pinned/sbom-tool"}
 	for claim, c := range map[string]struct {
 		args []string
 		want string
@@ -224,6 +232,7 @@ func TestTheBuildsFlags(t *testing.T) {
 		"an argument":           {append(slices.Clone(ok), "x"), `was given "x"`},
 		"no folder":             {[]string{"-goreleaser", fakeGoreleaser}, "-out names no folder"},
 		"no goreleaser":         {[]string{"-out", "o"}, "-goreleaser names no program"},
+		"no SBOM tool":          {[]string{"-out", "o", "-goreleaser", fakeGoreleaser}, "-sbom-tool names no program"},
 		"a publish with no tag": {append(slices.Clone(ok), "-publish", "-notes", "n"), "is not a release tag"},
 		"a publish, no notes":   {append(slices.Clone(ok), "-publish", "-tag", testTag), "-notes names no folder"},
 		"a snapshot with a tag": {append(slices.Clone(ok), "-tag", testTag), "a snapshot takes neither"},
@@ -286,6 +295,12 @@ func TestABuildStartsNoGoreleaserButThePinnedOne(t *testing.T) {
 			t.Errorf("%s: exit %d, said %q; want failed, naming %q", claim, code, said, c.want)
 		}
 	}
+	// cyclonedx-gomod is held the same way, before anything is touched
+	other := filepath.Join(t.TempDir(), "cyclonedx-gomod")
+	write(t, other, "FAKE CYCLONEDX\n")
+	if code, said := runBuild(t, tc, "-C", work, "-out", out, "-goreleaser", tc.program, "-sbom-tool", other); code != exit.Failed || !strings.Contains(said, "is not the pinned cyclonedx-gomod") {
+		t.Errorf("another SBOM tool: exit %d, said %q; want failed", code, said)
+	}
 	if len(tc.calls) != 0 {
 		t.Errorf("a goreleaser that is not the pin was started: %+v", tc.calls)
 	}
@@ -305,8 +320,10 @@ func TestThePinIsTheHostsSumOfOneReleaseRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, host := range []system{{"darwin", "arm64"}, {"linux", "amd64"}} {
-		if sum, err := pinnedSum(real, goreleaserID, host); err != nil || !sumForm.MatchString(sum) {
-			t.Errorf("gragas's tools.yaml for %v: %q, %v; want goreleaser's pin", host, sum, err)
+		for _, id := range []string{goreleaserID, sbomToolID} {
+			if sum, err := pinnedSum(real, id, host); err != nil || !sumForm.MatchString(sum) {
+				t.Errorf("gragas's tools.yaml for %v: %q, %v; want %s's pin", host, sum, err, id)
+			}
 		}
 	}
 	host := system{OS: "linux", Arch: "amd64"}

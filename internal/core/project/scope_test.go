@@ -15,7 +15,7 @@ import (
 
 func names() project.Names {
 	return project.Names{
-		Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.jsonl", Baselines: ".gragas/baselines.json",
+		Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.jsonl", Baselines: ".gragas/baseline.jsonl",
 		State: ".gragas/state.json", Manifest: ".gragas/manifest.json",
 	}
 }
@@ -109,7 +109,7 @@ func TestReadRecordsTakesAnAbsentFileAsNone(t *testing.T) {
 		refused          bool
 	}{
 		{"no files", "", "", false},
-		{"a refused file", ".gragas/baselines.json", "- a\n", true},
+		{"a refused file", ".gragas/lock.json", "- a\n", true},
 		{"a waivers file", ".gragas/waivers.jsonl", "- a\n", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {

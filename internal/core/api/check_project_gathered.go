@@ -88,22 +88,28 @@ type heldOff struct {
 	clears    map[model.RuleID]string
 }
 
+// judged is whether anything but a tool's entry not judged yet holds or fails
+// the rule: another binding, a row of the project's checks, or a recorded run.
+func (h heldOff) judged(id model.RuleID, out model.ProjectCheck) bool {
+	r := string(id)
+	return h.elsewhere(id) ||
+		slices.ContainsFunc(out.ProjectChecks, func(row model.HeldRow) bool { return row.Rule == r }) ||
+		slices.ContainsFunc(out.Recorded, func(row model.RecordedRow) bool { return row.Rule == r && row.State != model.RecordedIsNotChecked })
+}
+
 // unplacedRules are the must rules in force that wait for a place the pin does
-// not name, and that nothing else judged: no tool read, no row of the project's
-// checks and no recorded run.
+// not name, or that are bound only where no plugin serves them (unservedRules),
+// and that nothing else judged: no tool read, no row of the project's checks and
+// no recorded run.
 func unplacedRules(book model.Book, inPlay []audit.Binding, by pluginTools, out model.ProjectCheck, held heldOff, look waitingLook) ([]unjudgedRule, []string, []model.NotChecked) {
+	found, exempt := unservedRules(book, inPlay, by, out, held)
 	f, err := newPlaceFill(book, by.pinned)
 	if err != nil {
-		return nil, nil, nil
+		return found, exempt, nil
 	}
 	var said []model.NotChecked
-	var found []unjudgedRule
-	var exempt []string
 	for _, id := range mustHeldBy(book, inPlay, toolsInPlay(inPlay), held.skipped) {
-		r := string(id)
-		if held.elsewhere(id) ||
-			slices.ContainsFunc(out.ProjectChecks, func(row model.HeldRow) bool { return row.Rule == r }) ||
-			slices.ContainsFunc(out.Recorded, func(row model.RecordedRow) bool { return row.Rule == r && row.State != model.RecordedIsNotChecked }) {
+		if held.judged(id, out) {
 			continue
 		}
 		if places := waitedFor(book, id, by.waits, f.places); len(places) > 0 {

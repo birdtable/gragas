@@ -1,7 +1,6 @@
 package coreapi_test
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // withWritten is the lock data with one file written through a plugin, and the
@@ -101,18 +101,18 @@ func TestOnlyTheAgentFilesCodeMakesAWrittenFile(t *testing.T) {
 	t.Parallel()
 	own := []string{"core/project/agent_plan.go"}
 	var made []string
-	err := filepath.WalkDir("../..", func(at string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(at, ".go") || strings.HasSuffix(at, "_test.go") {
-			return err
+	for _, e := range repotest.List(t, "../..", "") {
+		at := filepath.Join("..", "..", filepath.FromSlash(e.Path))
+		if e.Dir || !strings.HasSuffix(at, ".go") || strings.HasSuffix(at, "_test.go") {
+			continue
 		}
 		data, err := os.ReadFile(at)
-		if err == nil && strings.Contains(string(data), "WrittenFile{") {
-			made = append(made, strings.TrimPrefix(filepath.ToSlash(at), "../../"))
+		if err != nil {
+			t.Fatal(err)
 		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
+		if strings.Contains(string(data), "WrittenFile{") {
+			made = append(made, e.Path)
+		}
 	}
 	if !slices.Equal(made, own) {
 		t.Errorf("entries of the files written are made in %v, want %v alone", made, own)

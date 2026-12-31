@@ -1,0 +1,2 @@
+go test fuzz v1
+string("{\"bomFormat\":\"CycloneDX\",\"metadata\":{\"component\":{\"name\":\"example.com/tiny\",\"version\":\"v1.2.3\"},\"properties\":[{\"name\":\"cdx:gomod:build:env:GOOS\",\"value\":\"linux\"}]},\"components\":[{\"name\":\"example.com/a\",\"version\":\"v1.0.0\",\"purl\":\"pkg:golang/example.com/a@v1.0.0\"}]}")

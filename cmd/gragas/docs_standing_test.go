@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"io/fs"
 	"maps"
 	"os"
 	"path"
@@ -16,6 +15,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/contract"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // Each rule's row in the docs export of the tables a project pins says the
@@ -36,23 +36,19 @@ func TestTheDocsPagesSayTheStandingStatusSays(t *testing.T) {
 	writeIn(t, dir, "bindings.jsonl", `{"rule_id":"base.general.3","n":1,"tool_id":"review","target":"source","entry":"Is it named?","severity":"warning","rung":6,"run_point":"review","pair":1}`+"\n")
 	files := bookFiles(t, dir)
 	// the book moves to the folder the pin names
-	err := fs.WalkDir(os.DirFS(dir), ".", func(at string, d fs.DirEntry, err error) error {
-		switch {
-		case err != nil:
-			return err
-		case d.IsDir() && (at == "book" || at != "." && strings.HasPrefix(at, ".")):
-			return fs.SkipDir
-		case d.IsDir() || path.Ext(at) != ".json" && path.Ext(at) != ".jsonl":
-			return nil
+	for _, e := range repotest.List(t, dir, "") {
+		at := e.Path
+		top, _, inFolder := strings.Cut(at, "/")
+		if e.Dir || inFolder && (top == "book" || strings.HasPrefix(top, ".")) || path.Ext(at) != ".json" && path.Ext(at) != ".jsonl" {
+			continue
 		}
 		to := filepath.Join(dir, "book", filepath.FromSlash(at))
 		if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
-			return err
+			t.Fatal(err)
 		}
-		return os.Rename(filepath.Join(dir, filepath.FromSlash(at)), to)
-	})
-	if err != nil {
-		t.Fatal(err)
+		if err := os.Rename(filepath.Join(dir, filepath.FromSlash(at)), to); err != nil {
+			t.Fatal(err)
+		}
 	}
 	writeIn(t, dir, ".gragas/pin.json", onePin(`"name":"my-rules","source":"book"`, `"part:base"`))
 	commit()

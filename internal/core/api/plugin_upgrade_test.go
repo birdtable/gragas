@@ -499,7 +499,7 @@ func TestPluginUpgradeTakesOnlyAVersionFolderThatHoldsAFile(t *testing.T) {
 // the lock moved between the two, and ends failed on it; and an old bundle with files beyond its
 // manifest and module has every one of them removed. Planted: an old bundle
 // with no files left unjudged (planned); the second plan told the version was
-// named (refused only for its scope); only the manifest and the module removed.
+// named (planned); only the manifest and the module removed.
 func TestPluginUpgradeGuardsTheOldFolderTheSecondPlanAndEveryOldFile(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
@@ -525,11 +525,10 @@ func TestPluginUpgradeGuardsTheOldFolderTheSecondPlanAndEveryOldFile(t *testing.
 	// between the first plan and the one made under the lock, 1.2.0 is
 	// installed beside 1.0.0, so 1.1.0 is a step back from the newest
 	installUp(t, w, moving, "/work/src", "1.2.0")
-	// a plan that cannot be made under the lock ends failed, its cause the
-	// first plan's refusal (apply's planFailed); told it was named, the plan
-	// is made, and is refused only for files outside the first one's scope
-	if out, ok := c.Preview(ctx); ok || out.Word != model.Failed || out.Cause == nil || !strings.Contains(out.Cause.Error(), "name the version to take an older one") {
-		t.Errorf("the second plan = %q, ok %v, cause %v, refusal %v; want it to end on the older version not named", out.Word, ok, out.Cause, out.Refusal)
+	// what the plan made under the lock refuses ends refused, in the words and
+	// with the way on of the first plan's refusal
+	if out, ok := c.Preview(ctx); ok || out.Word != model.Refused || out.Refusal == nil || !strings.Contains(out.Refusal.Observed(), "name the version to take an older one") || out.Refusal.Hint() != "gragas plugin list" {
+		t.Errorf("the second plan = %q, ok %v, cause %v, refusal %v; want it refused on the older version not named", out.Word, ok, out.Cause, out.Refusal)
 	}
 
 	extra := upBundle("1.0.0", grantsOld)

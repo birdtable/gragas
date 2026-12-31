@@ -71,7 +71,7 @@ case "${1:-}" in
     exe=$(go env GOEXE)
     go tool -modfile=tools/go.mod hatch tools fetch --pins tools.yaml --bin .tools/bin --platform "$(go env GOOS)/$(go env GOARCH)" node pnpm
     go mod download
-    go build -C tools -o "../.tools/bin/task$exe" github.com/go-task/task/v3/cmd/task
+    go build -C tools/task -o "../../.tools/bin/task$exe" github.com/go-task/task/v3/cmd/task
     go build -trimpath -o ".tools/bin/gragas-dev$exe" ./cmd/gragas-dev
     ".tools/bin/gragas-dev$exe" pnpm -C explorer --tools "$root/.tools/bin" -- install --frozen-lockfile --ignore-scripts
     export GOPROXY=off
@@ -124,6 +124,7 @@ case "${1:-}" in
     ;;
   prebuild)
     go tool -modfile=tools/go.mod hatch tools fetch --pins tools.yaml --bin .tools/bin --platform "$(go env GOOS)/$(go env GOARCH)" goreleaser
+    go tool -modfile=tools/go.mod hatch tools fetch --pins tools.yaml --bin .tools/bin --platform "$(go env GOOS)/$(go env GOARCH)" cyclonedx-gomod
     for s in ${SYSTEMS//,/ }; do
       GOOS=${s%/*} GOARCH=${s#*/} go mod download
     done
@@ -140,6 +141,8 @@ case "${1:-}" in
     # here: what a tag would be refused for is red in the dry run first.
     dirty=$(git status --porcelain)
     [ -z "$dirty" ] || { echo "release-build.sh: the tree is not its commit's before the build:"; echo "$dirty"; exit 1; }
+    # goreleaser's sboms runs this cyclonedx-gomod, as prebuild fetched it
+    export GRAGAS_CYCLONEDX="$PWD/.tools/bin/cyclonedx-gomod"
     if [ -n "${DRY_RUN:-}" ]; then
       GOPROXY=off ./.tools/bin/goreleaser release --snapshot --clean --skip=publish
     else
@@ -150,7 +153,8 @@ case "${1:-}" in
     v=${TAG#v}
     names=()
     for s in ${SYSTEMS//,/ }; do
-      names+=("gragas_${v}_${s%/*}_${s#*/}.tar.gz")
+      archive="gragas_${v}_${s%/*}_${s#*/}.tar.gz"
+      names+=("$archive" "$archive.cdx.json")
     done
     go tool -modfile=tools/go.mod hatch release check --dist dist --wrapped "${names[@]}"
     sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0

@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -108,6 +109,14 @@ func refusedRows(refused []refusedManifest, bs []audit.Binding) []model.NotCheck
 // installed and fails for another cause: check then leaves every tool as it
 // was, and status, which opens none, still counts them.
 func releasedManifests(tree port.Tree, got *pinnedRelease) (out map[string]plugin.Tool, refused []refusedManifest) {
+	out, refused = heldManifests(tree, got)
+	maps.DeleteFunc(out, func(_ string, m plugin.Tool) bool { return !readByPlugin(m) })
+	return out, refused
+}
+
+// heldManifests is releasedManifests with those of the plugins that do not read
+// their tool's config too.
+func heldManifests(tree port.Tree, got *pinnedRelease) (out map[string]plugin.Tool, refused []refusedManifest) {
 	out = map[string]plugin.Tool{}
 	if got == nil {
 		return out, nil
@@ -129,7 +138,7 @@ func releasedManifests(tree port.Tree, got *pinnedRelease) (out map[string]plugi
 			refused = append(refused, refusedManifest{tool: steps[1], why: err})
 			continue
 		}
-		if m != nil && readByPlugin(*m) {
+		if m != nil {
 			out[m.Tool] = *m
 		}
 	}
@@ -157,16 +166,19 @@ func absentManifests(tree port.Tree, got *pinnedRelease, bound map[string]plugin
 
 // readUnits are the project's packages, none where they cannot be read:
 // status then answers by the pin's scope, as statusLeft says why.
-func readUnits(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) []unit {
+func readUnits(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) ([]unit, []project.PackagePin, error) {
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {
-		return nil
+		return nil, nil, nil
 	}
-	units, _, _, err := takenUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
+	units, _, nested, err := takenUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
+	if _, wrong := errors.AsType[*project.PinError](err); wrong {
+		return nil, nil, projectNotReady(err)
+	}
 	if err != nil {
-		return nil
+		return nil, nil, nil
 	}
-	return units
+	return units, nested.Pins, nil
 }
 
 // scopesOf are the scopes of units.
@@ -191,7 +203,11 @@ func undecidedRows(book model.Book, units []unit, pinPath string) []string {
 // unitScopes are the scopes of the project's packages, none where they cannot
 // be read.
 func unitScopes(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) []project.Scope {
-	return scopesOf(readUnits(ctx, p, l, ask, book))
+	units, _, err := readUnits(ctx, p, l, ask, book)
+	if err != nil {
+		return nil
+	}
+	return scopesOf(units)
 }
 
 // packageScopes are the scopes of the packages of the project at l, or the scope

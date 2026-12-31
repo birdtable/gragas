@@ -22,7 +22,8 @@ version: "3"
 
 vars:
   TOOLS: "{{.ROOT_DIR}}/.tools/bin"
-  # The go tools, built from tools/go.mod's tool block into .tools/bin, pinned by tools/go.sum (supply.install.10). golangci-lint is
+  # The go tools, each built into .tools/bin from a module of its own (tools/<id>, hatch's tools/go.mod, gitleaks' tools/gitleaks.mod) and pinned by its sum file
+  # (supply.install.10), so a bump of one tool's dependencies moves no other tool's build. golangci-lint is
   # not among them: upstream ships release binaries only, so its one pin is the sha256 of tools.yaml, and hatch tools holds it.
   GO_TOOLS: [task=github.com/go-task/task/v3/cmd/task, gitleaks=github.com/zricethezav/gitleaks/v8, govulncheck=golang.org/x/vuln/cmd/govulncheck, go-licenses=github.com/google/go-licenses/v2, dupl=github.com/mibk/dupl, hatch=github.com/birdtable/hatch/cmd/hatch]
   # The gate's own program, built once by each tier's first step (gate-build) and run by every gate call after it
@@ -39,13 +40,13 @@ vars:
   # note: hatch lap exits 0 whatever becomes of its log, and only a hatch that cannot start fails the step. hatch
   # keeps the laps in .tools/lap. The path is quoted for sh, which reads an unquoted Windows path's backslashes as escapes.
   LAP: "'{{.TOOLS}}/hatch{{exeExt}}' lap"
-  # The files tools-check reads, each from the repository root: the lock the go tools are built against, and the file pinning the release tools.
-  LOCK_FILE: tools/go.sum
+  # What tools-check reads, each from the repository root: the folder of the go tools' modules and sum files, and the file pinning the release tools.
+  TOOL_MODULES: tools
   PINS_FILE: tools.yaml
   # the folders task tools installs with pnpm, frozen; tools-check holds each node_modules to its pnpm-lock.yaml
   PNPM_TREES: explorer,tools/.node
   # The release programs of tools.yaml that tools-check holds to their sha256 pins (each is fetched by task tools).
-  RELEASE_TOOLS: golangci-lint node ast-grep goreleaser changie vale pnpm actionlint zizmor
+  RELEASE_TOOLS: golangci-lint node ast-grep goreleaser cyclonedx-gomod changie vale pnpm actionlint zizmor
   # How task tools fetches one of them: held to its sha256 pins before it is opened and before it is placed.
   TOOLS_FETCH: "'{{.TOOLS}}/hatch{{exeExt}}' tools fetch --pins {{.PINS_FILE}} --bin '{{.TOOLS}}'"
   # How many members full and the release run at once. A tier's members are the deps of a task of its own go-task,
@@ -127,7 +128,7 @@ vars:
   EXPLORER_INPUTS: explorer tools.yaml .node-version Taskfile.yml
   # What the commit's four members read: the commit runs one only when a path of its inputs is staged (the commit's call
   # passes STAGED_ONLY=1 down to them and the push's passes 0, so the environment decides nothing). The Go files and modules, of any module in the tree.
-  STAGED_GO_INPUTS: "'*.go' '*go.mod' '*go.sum' Taskfile.yml"
+  STAGED_GO_INPUTS: "'*.go' '*go.mod' '*go.sum' 'tools/*.mod' 'tools/*.sum' Taskfile.yml"
   STAGED_FORMAT_INPUTS: "{{.FORMAT_DIRS}} tools.yaml .node-version Taskfile.yml"
   STAGED_BOARDS_INPUTS: docs/explorer-boards explorer/boards explorer/core tools.yaml .node-version Taskfile.yml
   EXPLORER_TEST_INPUTS: "{{.EXPLORER_INPUTS}} internal/testdata/contract-v1 internal/host/assets/contract/fixture LICENSE gate/licences.txt gate/subsets.json docs/explorer-boundaries.json docs/explorer-boards/canvas docs/spec.md gate/budgets.yaml gate/baselines.yaml tools/.node/pnpm-workspace.yaml .github/workflows"
@@ -293,7 +294,7 @@ tasks:
     cmds:
       - cmd: "{{.GOFLAGS_GUARD}}"
         timeout: 1m
-      - cmd: 'go build -trimpath -o "{{.TOOLS}}/gragas-dev{{exeExt}}" ./cmd/gragas-dev'
+      - cmd: 'CGO_ENABLED=0 go build -trimpath -o "{{.TOOLS}}/gragas-dev{{exeExt}}" ./cmd/gragas-dev'
         timeout: 5m
       - cmd: 'echo "lap: gate-build built gragas-dev in $(( {{now | unixEpoch}} - {{.START}} )) s"'
         timeout: 1m
@@ -728,7 +729,7 @@ tasks:
       # Red when a list holds more than the count accepted here, so a count that grew is read before a tag; a row swapped
       # for another at the same count is not seen. A list not named here must be empty.
       # Why the waivers remain: docs/reasons/waivers-before-the-first-release.md.
-      - cmd: "{{.GATE}} open --accept waivers=20 --accept experimental=818"
+      - cmd: "{{.GATE}} open --accept waivers=20 --accept experimental=831"
         timeout: 1m
 
   # ---- the release recipe: the tier, then the recipe's own steps ----
@@ -758,7 +759,7 @@ tasks:
   # ---- pre-commit members ----
 
   tools:
-    desc: Fetch the modules of every system of CROSS into the module cache, build the go tools into .tools/bin when one is missing or is not the pinned build, fetch the pinned golangci-lint, node, ast-grep, goreleaser, changie, vale, pnpm, actionlint and zizmor releases, and check node against .node-version; a tool that is not there fails the tier (supply.install.10)
+    desc: Fetch the modules of every system of CROSS into the module cache, build the go tools into .tools/bin when one is missing or is not the pinned build, fetch the pinned golangci-lint, node, ast-grep, goreleaser, cyclonedx-gomod, changie, vale, pnpm, actionlint and zizmor releases, and check node against .node-version; a tool that is not there fails the tier (supply.install.10)
     cmds:
       - task: gate-build
         timeout: 5m
@@ -770,10 +771,17 @@ tasks:
       - for: {matrix: {PLATFORM: {ref: .CROSS}}}
         cmd: GOOS={{index (splitList "/" .ITEM.PLATFORM) 0}} GOARCH={{index (splitList "/" .ITEM.PLATFORM) 1}} GOFLAGS=-mod=readonly go mod download
         timeout: 20m
+      # Each go tool's own module, hatch's go.mod first: its modules are fetched and held to its sum file before anything is built.
+      - for: [go, gitleaks]
+        cmd: cd tools && GOFLAGS=-mod=readonly go mod download -modfile={{.ITEM}}.mod && GOFLAGS=-mod=readonly go mod verify -modfile={{.ITEM}}.mod
+        timeout: 20m
+      - for: [task, govulncheck, go-licenses, dupl]
+        cmd: cd tools/{{.ITEM}} && GOFLAGS=-mod=readonly go mod download && GOFLAGS=-mod=readonly go mod verify
+        timeout: 20m
       - task: tools-go
         timeout: 20m
       # A go tool whose file is not the sha256 tools.yaml pins for this system fails the run, as a release tool does at its fetch (supply.provenance.7).
-      - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} --go {{range $i, $e := .GO_TOOLS}}{{if $i}},{{end}}{{splitList "=" $e | first}}{{end}}'
+      - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --module {{.TOOL_MODULES}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} --go {{range $i, $e := .GO_TOOLS}}{{if $i}},{{end}}{{splitList "=" $e | first}}{{end}}'
         timeout: 20m
       - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} golangci-lint"
         timeout: 20m
@@ -782,6 +790,8 @@ tasks:
       - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} ast-grep"
         timeout: 20m
       - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} goreleaser"
+        timeout: 20m
+      - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} cyclonedx-gomod"
         timeout: 20m
       - cmd: "{{.TOOLS_FETCH}} --platform {{OS}}/{{ARCH}} changie"
         timeout: 20m
@@ -860,7 +870,7 @@ tasks:
         timeout: 20m
       # gragas-dev tools-cross builds, per system, each tool as tools-go does with GOOS and GOARCH of that system, into a folder
       # of its own under .tools/cross, and runs tools-check over it for that system's pins. It is Go, as tools-go is.
-      - cmd: '{{.GATE}} tools-cross --platforms {{join "," .TOOL_PLATFORMS}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin .tools/cross {{join " " .GO_TOOLS}}'
+      - cmd: '{{.GATE}} tools-cross --platforms {{join "," .TOOL_PLATFORMS}} --module {{.TOOL_MODULES}} --pins {{.PINS_FILE}} --bin .tools/cross {{join " " .GO_TOOLS}}'
         timeout: 40m
 
   # cross-tools for the systems of PLATFORMS (a comma-separated list), the target of each of the three parts: the same build, into the same folder.
@@ -869,7 +879,7 @@ tasks:
     cmds:
       - cmd: "{{.GOFLAGS_GUARD}}"
         timeout: 20m
-      - cmd: '{{.GATE}} tools-cross --platforms {{.PLATFORMS}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin .tools/cross {{join " " .GO_TOOLS}}'
+      - cmd: '{{.GATE}} tools-cross --platforms {{.PLATFORMS}} --module {{.TOOL_MODULES}} --pins {{.PINS_FILE}} --bin .tools/cross {{join " " .GO_TOOLS}}'
         timeout: 40m
 
   cross-tools-1:
@@ -891,7 +901,7 @@ tasks:
         vars: {PLATFORMS: '{{join "," .TOOL_PLATFORMS_3}}'}
 
   tools-go:
-    desc: The go tools' part of task tools, which runs it, with no download once the tools module is in the module cache. Each tool of GO_TOOLS that is missing from .tools/bin, is not built from tools/go.sum or is not the sha256 tools.yaml pins is removed and built again with the stated build, so a changed file whose build ID go still reads as current is replaced rather than kept (supply.install.10)
+    desc: The go tools' part of task tools, which runs it, with no download once the tools' modules are in the module cache. Each tool of GO_TOOLS that is missing from .tools/bin, is not built from its module's sum file in tools or is not the sha256 tools.yaml pins is removed and built again with the stated build, so a changed file whose build ID go still reads as current is replaced rather than kept (supply.install.10)
     cmds:
       - cmd: "{{.GOFLAGS_GUARD}}"
         timeout: 20m
@@ -902,16 +912,16 @@ tasks:
       # with grep and rm, and is Go so it runs the same on every system.
       # One call a tool, as for: takes GO_TOOLS whether it is the list above or a word list of the command line.
       - for: {var: GO_TOOLS}
-        cmd: "{{.GATE}} tools-go --platform {{OS}}/{{ARCH}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} {{.ITEM}}"
+        cmd: "{{.GATE}} tools-go --platform {{OS}}/{{ARCH}} --module {{.TOOL_MODULES}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} {{.ITEM}}"
         timeout: 20m
 
   tools-check:
     silent: true
-    desc: Every go tool is in .tools/bin and built from the module, version and sum tools/go.sum pins, golangci-lint, node, ast-grep, goreleaser, changie, vale, pnpm, actionlint and zizmor are the sha256 tools.yaml pins, and each pnpm tree's node_modules is the install of its pnpm-lock.yaml; red when one is missing or is not, never an install (supply.install.10)
+    desc: Every go tool is in .tools/bin and built from the module, version and sum its module's sum file in tools pins, golangci-lint, node, ast-grep, goreleaser, cyclonedx-gomod, changie, vale, pnpm, actionlint and zizmor are the sha256 tools.yaml pins, and each pnpm tree's node_modules is the install of its pnpm-lock.yaml; red when one is missing or is not, never an install (supply.install.10)
     cmds:
       - cmd: "{{.GOFLAGS_GUARD}}"
         timeout: 1m
-      - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} --pnpm={{.PNPM_TREES}} --go {{range $i, $e := .GO_TOOLS}}{{if $i}},{{end}}{{splitList "=" $e | first}}{{end}}'
+      - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --module {{.TOOL_MODULES}} --pins {{.PINS_FILE}} --bin {{.TOOLS}} --pnpm={{.PNPM_TREES}} --go {{range $i, $e := .GO_TOOLS}}{{if $i}},{{end}}{{splitList "=" $e | first}}{{end}}'
         timeout: 1m
       # The release programs, each held to its sha256 pin by hatch, which reads no network.
       - cmd: "{{if .RELEASE_TOOLS}}'{{.TOOLS}}/hatch{{exeExt}}' tools check --platform {{OS}}/{{ARCH}} --pins {{.PINS_FILE}} --bin '{{.TOOLS}}' {{.RELEASE_TOOLS}} || { echo 'tools-check: run task tools' >&2; exit 1; }{{end}}"
@@ -1108,6 +1118,26 @@ tasks:
       - cmd: go run -trimpath ./cmd/gragas-docs
         timeout: 5m
 
+  # Merges a ref into the branch it stands on, the files of gate/generated.txt taken from the ref and written
+  # again by task gen. It leaves the merge staged, commits nothing and never fetches or pushes.
+  take:
+    desc: "Take a landed change into this branch: task take -- <ref>"
+    cmds:
+      - task: take-build
+        timeout: 5m
+      - cmd: "{{.GATE}} take {{.CLI_ARGS}}"
+        timeout: 30m
+
+  # A merge that stands open can leave a tree that does not compile, so the program
+  # the first call built is the one that goes on.
+  take-build:
+    internal: true
+    cmds:
+      - cmd: "{{.GOFLAGS_GUARD}}"
+        timeout: 1m
+      - cmd: 'git rev-parse -q --verify MERGE_HEAD && test -x "{{.GATE}}" || CGO_ENABLED=0 go build -trimpath -o "{{.TOOLS}}/gragas-dev{{exeExt}}" ./cmd/gragas-dev'
+        timeout: 5m
+
   explorer-format:
     desc: Prettier (the pinned copy of tools/.node, default options, reading only) lists nothing over the explorer and the boards' scripts (ts.cycle.1)
     vars:
@@ -1140,11 +1170,11 @@ tasks:
       - cmd: "{{.GATE}} boards check --node {{.TOOLS}}/node{{exeExt}} -C {{.BOARDS_ROOT}}"
         timeout: 2m
 
-  # tidy holds the two modules (the root, which holds the store, and tools): go mod tidy would change nothing, which keeps each // indirect mark the one go
+  # tidy holds the root module (which holds the store) and each built tool's module in tools: go mod tidy would change nothing, which keeps each // indirect mark the one go
   # writes, and then, read from the files alone, no require that is not // indirect and no replace names a
   # pseudo-version, a commit and not a tag, or a prerelease (supply.health.2, cmd/gragas-dev/pseudo.go).
   tidy:
-    desc: go mod tidy would change nothing in the root and tools modules, and none requires a pseudo-version or a prerelease directly
+    desc: go mod tidy would change nothing in the root module and each built tool's module, and none requires a pseudo-version or a prerelease directly
     vars:
       INPUTS: "{{.STAGED_GO_INPUTS}}"
     status:
@@ -1159,6 +1189,11 @@ tasks:
       - cmd: go mod tidy -diff
         timeout: 2m
       - cmd: cd tools && go mod tidy -diff
+        timeout: 2m
+      - cmd: cd tools && go mod tidy -diff -modfile=gitleaks.mod
+        timeout: 2m
+      - for: [task, govulncheck, go-licenses, dupl]
+        cmd: cd tools/{{.ITEM}} && go mod tidy -diff
         timeout: 2m
       - cmd: "{{.GATE}} pseudo-versions"
         timeout: 1m
@@ -1252,7 +1287,7 @@ tasks:
       vars: [TEXT]
     deps: [gate-build]
     cmds:
-      - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --lock {{.LOCK_FILE}} --pins {{.PINS_FILE}} --bin "{{.TOOLS}}" --go hatch,gitleaks'
+      - cmd: '{{.GATE}} tools-check --platform {{OS}}/{{ARCH}} --module {{.TOOL_MODULES}} --pins {{.PINS_FILE}} --bin "{{.TOOLS}}" --go hatch,gitleaks'
         timeout: 1m
       - cmd: '{{.GATE}} secrets-text --tools "{{.TOOLS}}" -C "{{.ROOT_DIR}}" -- {{shellQuote .TEXT}}'
         timeout: 11m
@@ -1665,6 +1700,17 @@ tasks:
       - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" -- run lint --concurrency="${GATE_WEIGHT:-auto}"'
         timeout: 5m
 
+  # Holds ts.lint-config.4. eslint_d keeps a server on this machine alone (127.0.0.1) that ends by itself when no
+  # request comes, and it takes over its caller's whole environment. It keeps its port and token in .eslint_d
+  # in the installed eslint package until it ends. Two requests at once share one output, so it takes one file.
+  explorer-edit-lint:
+    desc: Lint one changed explorer file (FILE, from explorer/) through a warm server, with no type information; it does not replace explorer-lint
+    requires:
+      vars: [FILE]
+    cmds:
+      - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --program node --env ESLINT_D_MISS=fail --env ESLINT_D_IDLE=15 --env ESLINT_D_PPID= --env ESLINT_D_ROOT= -- node_modules/eslint_d/bin/eslint_d.js --config eslint.edit.config.js --max-warnings 0 {{shellQuote .FILE}}'
+        timeout: 1m
+
   explorer-test:
     desc: Run the explorer workspace's tests, whole (full and release run them as explorer-test-parts), or one shard of the explorer's own vitest run when SHARD sets one (explorer-test-a and -b). Never a changed-only run, because conformance.test.ts reads the Go contract fixtures outside vitest's module graph, so a changed-only run would miss a contract change
     deps: [explorer-contract]
@@ -1876,7 +1922,7 @@ tasks:
       # gragas-release build (cmd/gragas-release/build.go) empties the folder,
       # clones, runs sources, goreleaser twice and compare; it was a sh script
       # of rm, mkdir and a clone loop
-      - cmd: go run -trimpath ./cmd/gragas-release build -out '{{.RELEASE_DIR}}' -goreleaser '{{.TOOLS}}/goreleaser{{exeExt}}' -prebuilt '{{.ROOT_DIR}}/.tools/engine'{{if .PUBLISH}} -publish -tag "$('{{.TOOLS}}/changie{{exeExt}}' latest)" -notes '{{.ROOT_DIR}}/.changes'{{end}}
+      - cmd: go run -trimpath ./cmd/gragas-release build -out '{{.RELEASE_DIR}}' -goreleaser '{{.TOOLS}}/goreleaser{{exeExt}}' -sbom-tool '{{.TOOLS}}/cyclonedx-gomod{{exeExt}}' -prebuilt '{{.ROOT_DIR}}/.tools/engine'{{if .PUBLISH}} -publish -tag "$('{{.TOOLS}}/changie{{exeExt}}' latest)" -notes '{{.ROOT_DIR}}/.changes'{{end}}
         timeout: 20m
       # the first folder against its checksum file, both ways, and every entry a
       # plain file or a folder with a safe name under its archive's one folder:
@@ -1885,7 +1931,7 @@ tasks:
           set -eu
           tag={{if .PUBLISH}}$('{{.TOOLS}}/changie{{exeExt}}' latest){{else}}v0.0.0-snapshot{{end}}
           v=${tag#v}
-          '{{.TOOLS}}/hatch{{exeExt}}' release check --dist '{{.RELEASE_DIR}}/a/dist' --wrapped{{range .CROSS}} "gragas_${v}_{{replace "/" "_" .}}.tar.gz"{{end}}
+          '{{.TOOLS}}/hatch{{exeExt}}' release check --dist '{{.RELEASE_DIR}}/a/dist' --wrapped{{range .CROSS}} "gragas_${v}_{{replace "/" "_" .}}.tar.gz" "gragas_${v}_{{replace "/" "_" .}}.tar.gz.cdx.json"{{end}}
         timeout: 5m
       # then each archive unpacked, the host's binary started, and the record
       - cmd: |
@@ -2137,6 +2183,14 @@ tasks:
     cmds:
       - cmd: sh gate/ci-try-empty.sh
         timeout: 44m
+
+  # The night's time of the edit lint (long-runs.yml's go-nightly extra-checks), on GitHub's Linux runner alone: the
+  # script refuses any other machine, because the server it starts keeps its caller's environment.
+  ci-edit-lint:
+    desc: the explorer's edit lint timed warm, two seconds at most, as the night's extra check on Linux
+    cmds:
+      - cmd: sh gate/ci-edit-lint.sh {{.TASK_EXE}}
+        timeout: 29m
 
   # The night's measure (long-runs.yml's go-nightly extra-checks): what the store costs at 20,000 rules, on GitHub's
   # Linux runner, the machine the floors in gate/budgets.yaml name. -v shows every figure in the log.

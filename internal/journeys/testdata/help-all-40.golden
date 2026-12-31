@@ -46,6 +46,10 @@ $ gragas --help --all
   say what a rule is bound to
     gragas explain <tool> <key>
   say which rules are bound to it
+    gragas verify
+  test the settings
+    gragas verify --json
+  as one JSON document
     gragas query "SELECT rule_id FROM
   rules"               list the rules
     gragas query --file main.go
@@ -96,6 +100,11 @@ $ gragas --help --all
     gragas withdraw <v> --apply
   --confirm <v>              withdraw
   it, for good
+    gragas archive <successor>
+  show the plan
+    gragas archive <successor> --apply
+  --confirm <this>    archive it, for
+  good
     gragas init --kind rulebook
   show the plan for a rulebook
     gragas init --kind rulebook --apply
@@ -112,10 +121,10 @@ $ gragas --help --all
   show the plan
     gragas waive <id> ... --apply
   record the waiver
-    gragas baseline <id> --count <n>
-  show the plan
-    gragas baseline <id> --count <n>
-  --apply               lower the count
+    gragas baseline report.json --apply
+  record what the report holds
+    gragas baseline report.json --check
+  fail on more
     gragas upgrade
   show the plan
     gragas upgrade --to 1.2.0 --apply
@@ -128,6 +137,14 @@ $ gragas --help --all
   <url> ...              show the plan
     gragas switch <name> <v> ... --apply
   --confirm <name>  move the project
+    gragas raise <rule>
+  show the plan
+    gragas raise <rule> --apply
+  take the value that waits
+    gragas leave
+  show what would go and what stays
+    gragas leave --keep-settings --apply
+  leave, and keep the linters' settings
     gragas fetch
   say what it would fetch
     gragas fetch --apply
@@ -177,7 +194,13 @@ $ gragas --help --all
 
   COMMANDS
 
-    baseline <id> [--flags]
+    archive <successor> [--flags]
+                         Archive this
+                         rulebook in
+                         favour of
+                         another, for
+                         good
+    baseline <report> [--flags]
                          Record today's
                          findings so
                          only new ones
@@ -237,6 +260,10 @@ $ gragas --help --all
     journal [command]    List, recover
                          or restore runs
                          that wrote here
+    leave [--flags]      Take what
+                         gragas wrote
+                         out of a
+                         project
     plan [--flags]       Show what a
                          change of the
                          pin or a new
@@ -265,6 +292,11 @@ $ gragas --help --all
                          question about
                          the rules,
                          asked in SQL
+    raise <rule> [--flags]
+                         Take the value
+                         of a rule that
+                         waits into
+                         force
     release [command] [--flags]
                          Write the
                          rulebook's
@@ -303,6 +335,11 @@ $ gragas --help --all
                          rulebook and
                          list what is
                          wrong in it
+    verify               Test that this
+                         project's own
+                         tool settings
+                         still hold the
+                         rules
     version              Print this
                          build
     waive <rule> [--flags]

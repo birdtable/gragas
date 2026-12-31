@@ -79,8 +79,12 @@ Files the release places
   doesn't cover
   golangci-lint can't do value of go.errors.3: the standin writes none
   .gragas/presets/golangci-lint/standin.conf is replaced by the release's, and
-  what it holds that would go is "staticcheck.SA4006 error", "# a line of the
-  team's own", "# and one more"
+  what it holds that would go is "# a line of the team's own", "# and one more"
+
+Rules that wait
+  looser: go.errors.3 (golangci-lint staticcheck.SA4006) stays at error 3.5;
+  warning 3.5 waits
+  none of these changes a build result until gragas raise takes it
 
 The gragas release the lock names
   the lock names no gragas release: name the checksums.txt of gragas 1.2.3 with

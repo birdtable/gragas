@@ -53,6 +53,7 @@ func conftestCheckOf(t *testing.T, glob string, files map[string]string, links .
 	w.SeedRepo(l.Root, porttest.Repo{Index: files, IndexLinks: indexed})
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = tool
+	p.Facts.Targets = []plugin.Target{plugin.TargetConfig}
 	readsTheProject(p, "conftest.toml")
 	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=0.1.0", VersionArgv: []string{"--version"}}}}
 	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))

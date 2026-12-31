@@ -1,6 +1,7 @@
 internal/answer
 internal/apply
 internal/canon
+internal/cli/cmd/archive
 internal/cli/cmd/baseline
 internal/cli/cmd/bind
 internal/cli/cmd/cache
@@ -16,11 +17,13 @@ internal/cli/cmd/handbook
 internal/cli/cmd/help
 internal/cli/cmd/init
 internal/cli/cmd/journal
+internal/cli/cmd/leave
 internal/cli/cmd/plan
 internal/cli/cmd/plugin
 internal/cli/cmd/preset
 internal/cli/cmd/prove
 internal/cli/cmd/query
+internal/cli/cmd/raise
 internal/cli/cmd/release
 internal/cli/cmd/rule
 internal/cli/cmd/schema
@@ -31,6 +34,7 @@ internal/cli/cmd/tags
 internal/cli/cmd/tools
 internal/cli/cmd/upgrade
 internal/cli/cmd/validate
+internal/cli/cmd/verify
 internal/cli/cmd/version
 internal/cli/cmd/waive
 internal/cli/cmd/withdraw
@@ -63,6 +67,7 @@ internal/dev/pinned
 internal/dev/say
 internal/dev/standin
 internal/dev/surface
+internal/dev/take
 internal/dev/templates/command
 internal/dev/tokens
 internal/digest

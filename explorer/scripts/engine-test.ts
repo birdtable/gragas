@@ -7,8 +7,9 @@
 // at the first that fails:
 //   - the workspace's browser projects in that engine (vitest.config.ts: browser-<engine> and plugins-<engine>);
 //   - the browser plants (test/browser-plants.test.ts), which prove that project reports each fault;
-//   - the standalone page opened from a file (packages/standalone/test/file-journey.test.ts).
-// The node tests and the packages' own tests start no browser; `pnpm run test` runs them.
+//   - the standalone page opened from a file (packages/standalone/test/file-journey.test.ts);
+//   - the packed element in a plain page (test/packed-packages.test.ts).
+// The other node tests and the packages' own tests start no browser; `pnpm run test` runs them.
 //
 // It is a gate (ts.gates.1): the guard is imported first, a name that is not one engine is
 // refused, and the exit code is set, never process.exit.
@@ -53,6 +54,17 @@ const runs: { cwd: string; args: string[] }[] = [
   {
     cwd: join(root, "packages", "standalone"),
     args: ["run", "test/file-journey.test.ts"],
+  },
+  {
+    cwd: root,
+    args: [
+      "run",
+      "--project",
+      "node",
+      "test/packed-packages.test.ts",
+      "-t",
+      "in a plain page",
+    ],
   },
 ];
 

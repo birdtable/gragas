@@ -25,6 +25,7 @@ func freshPrefixes() []string {
 		"store-",
 		".gragas-",
 		"gragas-release-run-",
+		"gragas-release-sbom-",
 		"gragas-boards-",
 		"gragas-version-",
 		"probe-",

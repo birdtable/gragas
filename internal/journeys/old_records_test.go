@@ -20,16 +20,6 @@ func oldRecord(t *testing.T, name string) (string, map[string]string) {
 	return dir, env
 }
 
-// refusedBeside runs args, which would start the record new beside old, and
-// holds the refusal: it names old and nothing is written.
-func refusedBeside(t *testing.T, dir string, env map[string]string, old, record string, args ...string) {
-	t.Helper()
-	ends(t, args[0]+" beside "+old, run(t, dir, env, args...), 5, ".gragas/"+old, "is not read any more")
-	if _, err := os.Stat(filepath.Join(dir, ".gragas", record)); !os.IsNotExist(err) {
-		t.Errorf("%s beside %s wrote %s (%v)", args[0], old, record, err)
-	}
-}
-
 // TestAWaiversFileIsNamedAndWaiveWritesThePin: check gives a finding for a
 // waivers file of either name, by its name alone, and waive writes its skip in
 // the pin and leaves the file.
@@ -61,15 +51,19 @@ func TestAWaiversFileIsNamedAndWaiveWritesThePin(t *testing.T) {
 	}
 }
 
-// TestAnOldBaselinesFileIsNamedAndBaselineRefuses: check gives a finding for
-// baselines.yaml, and baseline writes no second record beside it.
+// TestAnOldBaselinesFileIsNamed: check gives one finding for a baselines file
+// of either name, which says what to do, and reads none of it.
 // Risk: a project loses its baselines without a word.
-func TestAnOldBaselinesFileIsNamedAndBaselineRefuses(t *testing.T) {
+func TestAnOldBaselinesFileIsNamed(t *testing.T) {
 	t.Parallel()
-	dir, env := oldRecord(t, "baselines.yaml")
-	ends(t, "check", run(t, dir, env, "check"), 0,
-		".gragas/baselines.yaml", "is not read any more", ".gragas/baselines.json")
-	refusedBeside(t, dir, env, "baselines.yaml", "baselines.json", baselineArgs("12", "--apply")...)
+	for _, name := range []string{"baselines.json", "baselines.yaml"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, env := oldRecord(t, name)
+			ends(t, "check", run(t, dir, env, "check"), 0,
+				".gragas/"+name+" is not read", "gragas baseline <report> --apply")
+		})
+	}
 }
 
 // TestAnOldStateFileIsNamedAsALeftover: state.yaml holds nothing a person

@@ -1,0 +1,9 @@
+$ gragas archive fixture-parent --apply --confirm example
+--- exit 5
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  refused    rulemap/fixture-parent.json is not there, so a project would not be
+  told where its rules go
+    write rulemap/fixture-parent.json with a row for each active rule, then archive again
+--- stderr

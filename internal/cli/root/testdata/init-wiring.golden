@@ -49,4 +49,6 @@ These files run check without --ci, with the gragas their own job installs. The 
   .github/workflows/test.yml:9
 Whether your CI runs check without --ci elsewhere is not known:
   .github/workflows/old.yml cannot be read as a mapping
+So that findings recorded with gragas baseline never grow, run this in your pipeline after the linter writes its report:
+  gragas baseline <report> --check
 Once these are in, check names any step still to add.

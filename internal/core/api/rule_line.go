@@ -26,9 +26,10 @@ import (
 type ruleLine struct {
 	ID         model.RuleID    `json:"id"`
 	Statement  string          `json:"statement"`
-	Strength   model.Strength  `json:"strength"`
-	Status     model.Status    `json:"status"`
+	Strength   model.Strength  `json:"strength,omitzero"`
+	Status     model.Status    `json:"status,omitzero"`
 	ReplacedBy model.RuleID    `json:"replaced_by,omitzero"`
+	Replaces   *model.Replaces `json:"replaces,omitzero"`
 	ReviewBy   string          `json:"review_by,omitzero"`
 	ZeroBy     string          `json:"zero_by,omitzero"`
 	Origin     model.Origin    `json:"origin,omitzero"`

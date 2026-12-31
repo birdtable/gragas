@@ -17,6 +17,7 @@ import (
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // plantOpenRun writes, into the state folder at state, the file journal of an
@@ -69,28 +70,24 @@ func plantOpen(t *testing.T, root model.Root, dir, state string, write func(port
 	if err := write(c); err != nil {
 		t.Fatal(err)
 	}
-	err = filepath.WalkDir(elsewhere, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(elsewhere, p)
-		if err != nil {
-			return err
-		}
-		to := filepath.Join(state, rel)
-		if d.IsDir() {
-			return os.MkdirAll(to, 0o700)
+	for _, e := range repotest.List(t, elsewhere, "") {
+		from := filepath.Join(elsewhere, filepath.FromSlash(e.Path))
+		to := filepath.Join(state, filepath.FromSlash(e.Path))
+		if e.Dir {
+			if err := os.MkdirAll(to, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			continue
 		}
 		var b []byte
-		if d.Name() != "lock" {
-			if b, err = os.ReadFile(p); err != nil {
-				return err
+		if filepath.Base(from) != "lock" {
+			if b, err = os.ReadFile(from); err != nil {
+				t.Fatal(err)
 			}
 		}
-		return os.WriteFile(to, b, 0o600)
-	})
-	if err != nil {
-		t.Fatal(err)
+		if err := os.WriteFile(to, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

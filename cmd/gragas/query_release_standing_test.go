@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +10,7 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // TestAPinnedReleasesStandingIsWhatStatusSays: in a project pinned to a
@@ -89,13 +89,10 @@ func pinnedToARelease(t *testing.T, dir string, run func(folder string, args ...
 	source := t.TempDir()
 	book := filepath.Join(dir, "book")
 	copied := map[string]string{}
-	if err := fs.WalkDir(os.DirFS(book), ".", func(name string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			copied[name] = readIn(t, book, name)
+	for _, e := range repotest.List(t, book, "") {
+		if !e.Dir {
+			copied[e.Path] = readIn(t, book, e.Path)
 		}
-		return err
-	}); err != nil {
-		t.Fatal(err)
 	}
 	writeFiles(t, source, copied)
 	for _, args := range [][]string{{"init", "-q", "-b", "main"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}, {"add", "-A"}, {"commit", "-qm", "rules"}} {

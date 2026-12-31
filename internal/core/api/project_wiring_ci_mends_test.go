@@ -1,12 +1,14 @@
 package coreapi
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -142,6 +144,71 @@ func TestAToolWithNothingToJudgeHasNoCILine(t *testing.T) {
 		}
 		if n != c.want {
 			t.Errorf("%s: %d CI lines in %+v, want %d", name, n, got, c.want)
+		}
+	}
+}
+
+// TestAWorkflowToolHasItsHookLineBesideTheWorkflowInitGives: in a project with
+// no CI of its own, the workflow init prints is what check judges once it is
+// saved, so every line of a tool that judges it is printed with it, and the hook
+// line says which file it is for. With no whole workflow there is none.
+// Risk: check asks, after the workflow is saved, for a line init left out.
+func TestAWorkflowToolHasItsHookLineBesideTheWorkflowInitGives(t *testing.T) {
+	t.Parallel()
+	run, fixed := "lint run", "other --table sha256:00"
+	lint := plugin.Tool{Tool: "lint", Setting: &plugin.Setting{Argv: &plugin.SettingArgv{File: "c.json", Argv: []string{"--config", "{file}"}}},
+		Wiring: &plugin.Wiring{RunLine: &run, Judges: []string{".github/workflows/*.yml"}}}
+	other := plugin.Tool{Tool: "other", Wiring: &plugin.Wiring{RunLine: &fixed, Judges: []string{"go.mod"}}}
+	const saved = "; it is for " + ownWorkflow + ", once that is saved"
+	for name, c := range map[string]struct {
+		files         []string
+		tools         []string
+		lines, saysIt bool
+	}{
+		"no CI":                           {files: []string{"go.mod"}, tools: []string{"lint"}, lines: true, saysIt: true},
+		"a workflow of its own":           {files: []string{"go.mod", ".github/workflows/a.yml"}, tools: []string{"lint"}, lines: true},
+		"another CI":                      {files: []string{"go.mod", ".gitlab-ci.yml"}, tools: []string{"lint"}},
+		"no whole workflow for the lines": {files: []string{"go.mod"}, tools: []string{"lint", "other"}},
+	} {
+		w := porttest.NewWorld(t)
+		seed := map[string]string{".git": ""}
+		for _, f := range c.files {
+			seed[f] = "x"
+		}
+		root := w.Seed("proj", seed)
+		// init also names the base ref, and finds none here
+		bases := map[[2]string]string{}
+		for _, ref := range baseRefs() {
+			bases[[2]string{ref, "HEAD"}] = ""
+		}
+		w.SeedRepo(root, porttest.Repo{Bases: bases, Head: &model.HeadTree{Untracked: c.files}})
+		world := w.Ports()
+		history := world.History
+		got, err := ProjectWiringOf(t.Context(), world, ProjectWiringAsk{
+			OpenHistory: func() (port.History, error) { return history, nil },
+			Root:        root, Tools: c.tools, Released: map[string]plugin.Tool{"lint": lint, "other": other}, Words: ShippedWords(),
+			Line:  func(argv []string) (string, error) { return strings.Join(argv, " "), nil },
+			Hooks: map[string]string{"lint": "pre-commit"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var kinds []model.WiringKind
+		says := false
+		for _, l := range got.Lines {
+			if l.Tool == "lint" && l.Kind != model.WiringCI {
+				kinds = append(kinds, l.Kind)
+				says = says || l.Kind == model.WiringHook && strings.HasSuffix(l.Where, saved)
+			}
+		}
+		slices.Sort(kinds)
+		var want []model.WiringKind
+		if c.lines {
+			want = []model.WiringKind{model.WiringHook, model.WiringRun, model.WiringSetting}
+			slices.Sort(want)
+		}
+		if !slices.Equal(kinds, want) || says != c.saysIt {
+			t.Errorf("%s: lines %v, want %v; the hook line says the workflow %v; lines %+v, no hook %+v", name, kinds, want, says, got.Lines, got.NoHook)
 		}
 	}
 }

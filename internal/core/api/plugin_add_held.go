@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -47,4 +48,24 @@ func addedElsewhere(ctx context.Context, p port.Ports, ask model.ChangeAsk, next
 		return nil, err
 	}
 	return out, nil
+}
+
+// addsHeld is the way on of an add refused in a project that pins a release.
+func addsHeld() wayOn { return toType("gragas plugin approve --from-lock") }
+
+// stillOwn is addedElsewhere as a plan asks it: a pin that the roll-back of a
+// killed run brought back, or that came after the first question, refuses the
+// write too.
+func stillOwn(ctx context.Context, p port.Ports, ask model.ChangeAsk, next wayOn) error {
+	r, err := addedElsewhere(ctx, p, ask, next)
+	if r != nil {
+		return refusedPlan(*r)
+	}
+	return err
+}
+
+// refusedPlan is r as the error of a plan, which ends the run refused in its
+// words.
+func refusedPlan(r model.Refusal) error {
+	return &apply.RefusedError{Reason: r.Observed(), Hint: r.Hint(), Advice: r.Advice()}
 }

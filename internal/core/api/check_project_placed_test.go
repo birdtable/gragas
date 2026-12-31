@@ -63,6 +63,7 @@ type placedProject struct {
 	members   string                       // members put in the pin, each with its comma
 	skips     string                       // the lines of the pin's skip
 	levels    string                       // the lines of the pin's level
+	changes   string                       // the lines of the pin's change
 	locked    []string                     // files of the release the lock holds beside its rulebook file, in order
 	// atRef, when set, makes the folder a repository whose tag old holds the
 	// project's files as atRef changes them.
@@ -74,6 +75,10 @@ type placedProject struct {
 	// those of changed in their place.
 	installedAt []string
 	changed     map[string]string
+	// after, when set, is run once the check has answered: check makes the same
+	// check again, over the same world. home is the folder /kept, made before
+	// the first check.
+	after func(w *porttest.World, home model.Root, ports port.Ports, first model.ProjectCheck, check func() (model.ProjectCheck, error))
 }
 
 // lockHeld is the project's lock of the release tree, whose sum is sum, with
@@ -115,6 +120,16 @@ func (c placedProject) lockHeld(t *testing.T, tree map[string]string, sum, place
 		}
 	}
 	return lock
+}
+
+// withLines is pin with the lines of level, change and skip that c gives it.
+func (c placedProject) withLines(pin string) string {
+	for _, m := range []struct{ name, lines string }{{"level", c.levels}, {"change", c.changes}, {"skip", c.skips}} {
+		if m.lines != "" {
+			pin = strings.Replace(pin, `"tags":`, `"`+m.name+`":[`+m.lines+`],"tags":`, 1)
+		}
+	}
+	return pin
 }
 
 // check runs gragas check in the project.
@@ -207,12 +222,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	}
 	files[".gragas/lock.json"] = lock
 	files[".gragas/pin.json"] = onePin(c.members+`"name":"example","source":"`+bookFrom+`","version":"1.0.0"`, `"part:go"`+c.tags)
-	if c.levels != "" {
-		files[".gragas/pin.json"] = strings.Replace(files[".gragas/pin.json"], `"tags":`, `"level":[`+c.levels+`],"tags":`, 1)
-	}
-	if c.skips != "" {
-		files[".gragas/pin.json"] = strings.Replace(files[".gragas/pin.json"], `"tags":`, `"skip":[`+c.skips+`],"tags":`, 1)
-	}
+	files[".gragas/pin.json"] = c.withLines(files[".gragas/pin.json"])
 	start := string(l.Root)
 	if c.folder != "" {
 		repo := map[string]string{".git": "gitdir: elsewhere\n"}
@@ -238,11 +248,21 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	for at, target := range c.links {
 		w.Link(l.Root, at, target)
 	}
+	var home model.Root
+	if c.after != nil {
+		home = w.Seed("/kept", map[string]string{})
+		w.Instant(time.Unix(1_800_000_000, 0))
+	}
 	ports := w.Ports()
 	if c.wrap != nil {
 		c.wrap(&ports, &a)
 	}
 	got, err := coreapi.CheckProjectAt(t.Context(), ports, start, ".gragas/pin.json", a)
+	if c.after != nil && err == nil {
+		c.after(w.World, home, ports, got, func() (model.ProjectCheck, error) {
+			return coreapi.CheckProjectAt(t.Context(), ports, start, ".gragas/pin.json", a)
+		})
+	}
 	return got, pl, err
 }
 

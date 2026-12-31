@@ -36,7 +36,7 @@ func TestAScratchFolderPreparedWithNoConfigHoldsNoFile(t *testing.T) {
 	if sc.Level != model.Isolated {
 		t.Errorf("the scratch folder is at %v, want isolated", sc.Level)
 	}
-	if got, ok := files(filepath.FromSlash(sc.Dir)); !ok || len(got) != 0 {
+	if got, ok := files(t, filepath.FromSlash(sc.Dir)); !ok || len(got) != 0 {
 		t.Errorf("the scratch folder holds %v (made: %v), want it made and empty", got, ok)
 	}
 }

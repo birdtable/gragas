@@ -41,6 +41,8 @@ type PlacesAsk struct {
 	// Tag is the tag tags add writes into the pin, or with Remove takes out.
 	Tag    string
 	Remove bool
+	// raise is the rule gragas raise takes the waiting value of, "" for none.
+	raise string
 	// tags are the pin's tags as tags add or remove is about to write them,
 	// nil for the rest.
 	tags []string

@@ -68,18 +68,4 @@ func TestAStopHandsOnWhetherItsHintIsAdvice(t *testing.T) {
 	if hint, advice := ended(upgradeEnding)(t, &apply.RefusedError{Reason: "no", Advice: true}); hint != statusLine || advice {
 		t.Errorf("a refusal with no hint: %q, advice %v; want %q to type", hint, advice, statusLine)
 	}
-	rules := []model.Rule{{ID: "go.errors.1", Strength: model.Must}}
-	for name, c := range map[string]struct {
-		req    model.CountBaseline
-		advice bool
-	}{
-		"a ledger's line":   {model.CountBaseline{ID: "a", Rule: "go.none.1", Tool: "linter", Count: 1, Counted: true, Owner: "o", ZeroBy: "2027-06-30", Ticket: "acme/api#12"}, false},
-		"a ledger's advice": {model.CountBaseline{ID: "held", Count: 9, Counted: true}, true},
-	} {
-		have := model.Baselines{Format: project.BaselinesFormat, Baselines: []model.Baseline{{ID: "held", Rule: "go.errors.1", Tool: "linter", Count: 2, Owner: "o", ZeroBy: "2027-06-30"}}}
-		_, err := project.CountBaseline(have, c.req, rules, "2026-12-09", "o")
-		if hint, advice := ended(ledgerRefusal)(t, err); advice != c.advice {
-			t.Errorf("%s: %q, advice %v, want %v", name, hint, advice, c.advice)
-		}
-	}
 }

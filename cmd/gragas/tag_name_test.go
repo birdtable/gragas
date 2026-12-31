@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -12,6 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // TestATagOfAnyDimensionIsDeclaredWithoutItsDimensionsName: a tag language.go
@@ -62,21 +62,15 @@ func languageProject(t *testing.T, pin string) (config.Config, string) {
 		".gragas/manifest.json": `{"format":1,"kinds":[],"parts":["base"]}` + "\n",
 		"Taskfile.yml":          "version: '3'\ntasks:\n  lint: {cmds: [echo]}\n",
 	}
-	err := fs.WalkDir(os.DirFS(made), ".", func(name string, d fs.DirEntry, err error) error {
-		switch {
-		case err != nil:
-			return err
-		case d.IsDir() && d.Name() == ".git":
-			return fs.SkipDir
-		case d.IsDir():
-			return nil
+	for _, e := range repotest.List(t, made, "") {
+		if e.Dir || slices.Contains(strings.Split(path.Dir(e.Path), "/"), ".git") {
+			continue
 		}
-		b, err := os.ReadFile(filepath.Join(made, filepath.FromSlash(name)))
-		files[path.Join("book", name)] = string(b)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
+		b, err := os.ReadFile(filepath.Join(made, filepath.FromSlash(e.Path)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[path.Join("book", e.Path)] = string(b)
 	}
 	dir := t.TempDir()
 	writeFiles(t, dir, files)

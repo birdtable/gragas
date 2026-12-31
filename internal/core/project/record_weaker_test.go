@@ -64,17 +64,20 @@ func TestTheRecordOfWeakerLinesRefusesWhatItDoesNotHold(t *testing.T) {
 	t.Parallel()
 	const good = `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}` + "\n"
 	for name, bad := range map[string]string{
-		"another kind":       `{"file":"a.js","format":1,"kind":"count","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
-		"no rule":            `{"file":"a.js","format":1,"kind":"weaker","rule":"","text":"x","theirs":"1","tool":"eslint"}`,
-		"no text":            `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":" ","theirs":"1","tool":"eslint"}`,
-		"no value":           `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","tool":"eslint"}`,
-		"a line, no tool":    `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1"}`,
-		"a tool's row, none": `{"format":1,"kind":"tool","tool":""}`,
-		"a path outside":     `{"file":"../a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
-		"a key it has not":   `{"file":"a.js","format":1,"kind":"weaker","line":3,"rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
-		"not one canonical":  `{"rule":"js.style.1","file":"a.js","format":1,"kind":"weaker","text":"x","theirs":"1","tool":"eslint"}`,
-		"no format":          `{"file":"a.js","kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
-		"format as a string": `{"file":"a.js","format":"1","kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"another kind":         `{"file":"a.js","format":1,"kind":"count","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"no rule":              `{"file":"a.js","format":1,"kind":"weaker","rule":"","text":"x","theirs":"1","tool":"eslint"}`,
+		"no text":              `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":" ","theirs":"1","tool":"eslint"}`,
+		"no value":             `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","tool":"eslint"}`,
+		"a line, no tool":      `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1"}`,
+		"a tool's row, none":   `{"format":1,"kind":"tool","tool":""}`,
+		"a path outside":       `{"file":"../a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"a key it has not":     `{"file":"a.js","format":1,"kind":"weaker","line":3,"rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"not one canonical":    `{"rule":"js.style.1","file":"a.js","format":1,"kind":"weaker","text":"x","theirs":"1","tool":"eslint"}`,
+		"no format":            `{"file":"a.js","kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"format as a string":   `{"file":"a.js","format":"1","kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"a count of none":      `{"count":0,"file":"a.js","format":1,"kind":"findings","rule":"js.style.1","tool":"eslint"}`,
+		"a count, no rule":     `{"count":1,"file":"a.js","format":1,"kind":"findings","tool":"eslint"}`,
+		"a counted tool, none": `{"format":1,"kind":"findings-tool","tool":""}`,
 	} {
 		_, err := project.ParseWeakerRecord(recordFile, []byte(good+bad+"\n"))
 		fileErr, ok := errors.AsType[*project.FileError](err)

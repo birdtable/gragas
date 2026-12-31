@@ -15,6 +15,6 @@ sudo apt-get install -y -qq --no-install-recommends tini
 
 version=$(go env GOVERSION)
 echo "GOTOOLCHAIN=$version" >> "$GITHUB_ENV"
-CGO_ENABLED=0 go build -C tools -o "../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
+CGO_ENABLED=0 go build -C tools/task -o "../../.tools/bin/task$(go env GOEXE)" github.com/go-task/task/v3/cmd/task
 GOTOOLCHAIN=$version ./.tools/bin/task tools
 go mod download

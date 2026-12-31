@@ -51,6 +51,19 @@ func projectRecords(p port.Ports, namesFile string, l project.Loaded, names Proj
 	return records, maskedRefusal(p.Owned, namesFile, err)
 }
 
+// parseRecord is project.ParseWeakerRecord, a refusal masked.
+func parseRecord(owned port.Owned, namesFile, file string, data []byte) (project.WeakerRecord, error) {
+	record, err := project.ParseWeakerRecord(file, data)
+	return record, maskedRefusal(owned, namesFile, err)
+}
+
+// recordable says why the record could not hold rows: what a read of it would
+// refuse.
+func recordable(rows []model.BaselineRow) error {
+	_, err := recordBytes("the counts", project.WeakerRecord{Findings: rows})
+	return err
+}
+
 // atLock is project.AtLock through rd with the lock's own check, a refusal
 // masked.
 func atLock(ctx context.Context, p port.Ports, rd port.Readers, namesFile string, l project.Loaded, lock *model.LockRecord) (project.Loaded, error) {
@@ -142,12 +155,6 @@ func rewrittenState(file string, data []byte) (model.ProjectState, error) {
 		return model.ProjectState{}, nil
 	}
 	return held, nil
-}
-
-// parseBaselines is project.ParseBaselines, a refusal masked.
-func parseBaselines(owned port.Owned, namesFile, file string, data []byte) (model.Baselines, error) {
-	held, err := project.ParseBaselines(file, data)
-	return held, maskedRefusal(owned, namesFile, err)
 }
 
 // quoting is a refusal that says which words of its sentence it quotes.

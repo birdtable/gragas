@@ -139,6 +139,9 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if err := readBindings(ctx, rb, rules, store.Value); err != nil {
 		return Loaded{}, err
 	}
+	if err := readReplaces(files, rules); err != nil {
+		return Loaded{}, err
+	}
 	id, err := readIdentity(ctx, rb)
 	if err != nil {
 		return Loaded{}, err

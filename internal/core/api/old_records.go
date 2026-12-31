@@ -110,17 +110,31 @@ func waiversUnreadChecks(tree port.Tree, l project.Loaded, name string, out mode
 	return out
 }
 
+// baselinesUnreadChecks adds a finding for each baselines file of an earlier
+// gragas the project holds, beside name, the record of old findings. Neither
+// is read.
+func baselinesUnreadChecks(tree port.Tree, l project.Loaded, name string, out model.ProjectCheck) model.ProjectCheck {
+	if name == "" {
+		return out
+	}
+	for _, old := range []string{"baselines.json", "baselines.yaml"} {
+		file := path.Join(l.Folder, path.Dir(name), old)
+		if _, err := tree.Stat(l.Root, file); errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		out.Findings = append(out.Findings, gateFinding(model.GateUnreadRecord, "baselines", file, 0,
+			unread(file)+", so the baselines in it count for nothing",
+			"delete "+file+" and record the findings with gragas baseline <report> --apply"))
+	}
+	return out
+}
+
 // oldRecordChecks adds what the old record files of l say: a finding for each
 // that a person wrote, and a row for the state file, which the next fetch
 // writes again.
 func oldRecordChecks(tree port.Tree, l project.Loaded, files ProjectNames, out model.ProjectCheck) model.ProjectCheck {
 	out = waiversUnreadChecks(tree, l, files.Waivers, out)
-	for _, r := range []struct{ what, name string }{{"baselines", files.Baselines}} {
-		if old, there := oldRecord(tree, l, r.name); there {
-			out.Findings = append(out.Findings, gateFinding(model.GateUnreadRecord, r.what, old, 0,
-				unread(old)+", so the "+r.what+" in it count for nothing", carryOver(old, path.Join(l.Folder, r.name))))
-		}
-	}
+	out = baselinesUnreadChecks(tree, l, files.Baselines, out)
 	if old, there := oldRecord(tree, l, files.State); there {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: old + " is left over from an earlier gragas and is not read: the next fetch writes " +
 			path.Join(l.Folder, files.State) + ", so delete it"})

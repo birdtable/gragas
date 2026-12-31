@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,6 +12,7 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // TestAProjectReadsAReleaseOfTableFilesHeldFileByFile: a release with table
@@ -63,18 +63,21 @@ func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 	}
 
 	var held string
-	err = filepath.WalkDir(cfg.CacheDir, func(at string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || filepath.Base(filepath.Dir(at)) != "rules" {
-			return err
+	for _, e := range repotest.List(t, cfg.CacheDir, "") {
+		at := filepath.Join(cfg.CacheDir, filepath.FromSlash(e.Path))
+		if e.Dir || filepath.Base(filepath.Dir(at)) != "rules" {
+			continue
 		}
 		data, err := os.ReadFile(at)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if strings.Contains(string(data), "handled or passed on") {
 			held = at
 		}
-		return err
-	})
-	if err != nil || held == "" {
-		t.Fatalf("no rule file in the cache holds the rule: %v", err)
+	}
+	if held == "" {
+		t.Fatal("no rule file in the cache holds the rule")
 	}
 	if err := os.Chmod(held, 0o600); err != nil {
 		t.Fatal(err)

@@ -268,6 +268,7 @@ func TestTheCompareJoinsTheRulesTheBuildJoins(t *testing.T) {
 	c := placedCheck{read: &pinnedRelease{book: book}, from: toPlace{targets: map[string][]plugin.Target{"standin": {plugin.TargetSource}}},
 		units: []unit{{dir: ".", scope: project.Scope{Parts: []string{"server"}}}}}
 	c.ask.Plugins.Plugins, c.ask.Plugins.Root = noPlugins{}, w.Seed("/proj", nil)
+	c.l.Records.Lock = &model.LockRecord{}
 	req, _, err := c.compareRequest(t.Context(), "standin", nil, nil)
 	if err != nil {
 		t.Fatal(err)

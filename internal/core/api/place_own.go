@@ -31,6 +31,9 @@ type toPlace struct {
 	shown []project.PlaceFile
 	// undone are, by tool, what its build answered it can't do.
 	undone map[string][]plugin.NotDone
+	// changing are, by tool, the rules its build was asked a changed value for,
+	// and those that share a key with one.
+	changing map[string]map[string]bool
 	// asked are the lines the builds ask a person to add, as the notes of
 	// preset and upgrade say them.
 	asked []model.WiringLine
@@ -148,8 +151,13 @@ type ownSettings struct {
 	// none is where init learns which tools get no file, nil for every other
 	// command.
 	none map[string]bool
+	// join adds the project's own rules to the release's, for init, which
+	// builds before it has a project to load
+	join func(context.Context, model.Pin, model.Book) (model.Book, error)
 	// comments reads the comments that switch a rule off, for init
 	comments func(context.Context, model.Book, []unit, model.Pin) commentSeen
+	// ownIDs reads the ids the project's own folder has, for init's drafts
+	ownIDs func(context.Context, model.Pin) []model.RuleID
 	// known names the config files of a tool whose manifest lists none.
 	known []audit.Source
 	// folders is, by tool, the folder its paths are counted from (frameFor).
@@ -167,7 +175,7 @@ type ownSettings struct {
 // own is where the project in folder keeps its settings, with the plugins the
 // command reads its tools through and the words its refusals are said in.
 func (a ProjectAsk) own(tree port.Tree, root model.Root, folder string, to placeWords) ownSettings {
-	return ownSettings{tree: tree, root: root, folder: folder, plugins: a.Plugins.Plugins, at: a.Plugins.Root, again: to.again, say: to.say, known: sourcesOf(a.Readers.Rows), folders: a.Readers.Folders, line: a.Line,
+	return ownSettings{tree: tree, root: root, folder: folder, plugins: a.Plugins.Plugins, at: a.Plugins.Root, again: to.again, say: to.say, known: sourcesOf(a.Readers.Rows), folders: a.Readers.Folders, line: a.Line, day: dateOf(a.Today),
 		modules: moduleImports(a.Plugins.Dependencies, tree, root, folder)}
 }
 

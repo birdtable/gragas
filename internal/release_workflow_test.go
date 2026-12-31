@@ -22,6 +22,8 @@ const (
 	installLegScript    = ".github/scripts/install-leg.sh"
 	npmReleaseScript    = ".github/scripts/npm-release.sh"
 	installRunFile      = ".github/workflows/install-run.yml"
+	// releaseAssets are the asset globs every caller of go-release gives: the archives and their SBOMs.
+	releaseAssets = "*.tar.gz\n*.cdx.json"
 	// goRelease is birdtable/ci's release workflow as release.yml calls it.
 	goRelease = "birdtable/ci/.github/workflows/go-release.yml@main"
 )
@@ -195,7 +197,7 @@ func TestTheReleaseAsksForAJobTheNightlyHas(t *testing.T) {
 
 // releaseCallProblems: the release job calls go-release at main, waiting for nothing,
 // with the tag, the tree proof of test.yml's runs and the drains', the nightly's vuln job of
-// long-runs.yml, the build of release-build.sh in its three parts, the archives alone as assets, and
+// long-runs.yml, the build of release-build.sh in its three parts, the archives and their SBOMs as assets, and
 // install-leg.sh run on Linux and macOS over the tag's own archives, the two held to one digest.
 func releaseCallProblems(w releaseWorkflow) []string {
 	j, ok := w.Jobs["release"]
@@ -218,7 +220,7 @@ func releaseCallProblems(w releaseWorkflow) []string {
 		"prebuild-command": "bash " + releaseBuildScript + " prebuild",
 		"build-command":    "bash " + releaseBuildScript + " build",
 		"check-command":    "bash " + releaseBuildScript + " check",
-		"assets":           "*.tar.gz",
+		"assets":           releaseAssets,
 		"install":          install,
 		"install-command":  `DIR="$PWD/$DIST" bash ` + installLegScript,
 		"install-digest":   `["ubuntu-latest", "macos-latest"]`,
@@ -471,7 +473,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"the call behind an if":          {plant(release, "  release:\n    uses:", "  release:\n    if: github.ref_type == 'tag'\n    uses:"), "has an if"},
 		"a build of its own":             {plant(release, "build-command: bash .github/scripts/release-build.sh build", "build-command: go build ./..."), "gives go-release build-command"},
 		"no install on macOS":            {plant(release, ",\n        {\"os\": \"macos-latest\", \"archive\": \"darwin_arm64.tar.gz\"}]", "]"), "gives go-release install"},
-		"an input of its own":            {plant(release, "      assets: '*.tar.gz'\n", "      assets: '*.tar.gz'\n      os: '[\"windows-latest\"]'\n"), "gives go-release os, which"},
+		"an input of its own":            {plant(release, "      assets: |-\n", "      os: '[\"windows-latest\"]'\n      assets: |-\n"), "gives go-release os, which"},
 		"the release reads no actions":   {plant(release, "      contents: write\n      actions: read\n", "      contents: write\n"), "release job is given a token other than its own"},
 		"the nightly's read dropped":     {plant(release, "      nightly-vuln: long-runs.yml\n", ""), "gives go-release nightly-vuln ''"},
 		"the nightly's jobs not named":   {plant(release, "      nightly-jobs: '"+nightlyJobsInput+"'\n", ""), "gives go-release nightly-jobs ''"},
@@ -580,6 +582,9 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		if p := engineRowsProblems(file, text); len(p) > 0 {
 			t.Errorf("%s", strings.Join(p, "\n"))
 		}
+		if p := assetsProblems(file, text); len(p) > 0 {
+			t.Errorf("%s", strings.Join(p, "\n"))
+		}
 	}
 	const darwinRow = "\n        {\"target\": \"darwin_arm64\", \"os\": \"macos-latest\", \"cgo\": true},"
 	for file, text := range callers {
@@ -588,6 +593,27 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 			t.Errorf("%s with a row dropped: want a problem saying its engine-targets are not the release's rows, got:\n%s", file, got)
 		}
 	}
+}
+
+// assetsProblems: each call of go-release in the workflow file gives releaseAssets as its assets, so
+// the dry run and the install run stage what the release publishes.
+func assetsProblems(file, text string) []string {
+	var w struct {
+		Jobs map[string]struct {
+			Uses string  `json:"uses"`
+			With ciTexts `json:"with"`
+		} `json:"jobs"`
+	}
+	if err := decodeWorkflow(text, &w); err != nil {
+		return []string{file + ": " + err.Error()}
+	}
+	var out []string
+	for name, j := range w.Jobs {
+		if strings.HasPrefix(j.Uses, "birdtable/ci/.github/workflows/go-release.yml@") && j.With["assets"] != releaseAssets {
+			out = append(out, file+": job "+name+"'s assets are not the archives and their SBOMs")
+		}
+	}
+	return out
 }
 
 // A job's with is read as text, as a step's is: a caller of a shared workflow passes a boolean and

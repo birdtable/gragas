@@ -25,9 +25,6 @@ type wayOn struct {
 // toType is the way on that is a line to type.
 func toType(format string, args ...any) wayOn { return wayOn{said: said{format, args}} }
 
-// advise is the way on that is words to act on.
-func advise(format string, args ...any) wayOn { return wayOn{said{format, args}, true} }
-
 func refusedAsk(command string, field bool, hint wayOn, msg said) askRefused {
 	return askRefused{Msg: msg.String(), Hint: hint.String(), Advice: hint.advice, Field: field, msg: msg, hint: hint.said, help: command + " --help"}
 }
@@ -56,6 +53,3 @@ func (w pathWord) masked(mask func(string) string) any {
 type ownWord string
 
 func (w ownWord) masked(func(string) string) any { return w }
-
-// ownList is a list of words of gragas's own.
-func ownList(words []string) ownWord { return ownWord(listOf(words)) }

@@ -160,12 +160,13 @@ func sayNotEach(t *testing.T, p named, onceOnly bool) {
 		"gragas decision govern": {"--decision", "wrap", "--setting", "review_days", "--new-value", "180"},
 		"gragas upgrade":         nil, "gragas validate": nil, "gragas version": nil,
 		"gragas waive":    {"base.general.1", "--reason", "later"},
-		"gragas withdraw": {"v1.0.0", "--reason", "wrong"},
+		"gragas withdraw": {"v1.0.0", "--reason", "wrong"}, "gragas archive": {name},
 		"gragas docs":     {"--profile", "docusaurus", "--out"}, // each run adds a folder of its own
 		"gragas explorer": {"--packaging", "standalone", "--out"},
 		"gragas cache":    nil, "gragas cache list": nil, "gragas cache clear": nil, "gragas contract": nil,
 		"gragas contract fields": {"rule"}, "gragas journal": nil, "gragas journal list": nil,
 		"gragas journal recover": nil, "gragas journal restore": {"0"}, "gragas init": {"--kind", "rulebook", "--name", "r", "--owner", "me"},
+		"gragas leave": nil, "gragas raise": {"base.general.1"}, "gragas verify": nil,
 	}
 	// The commands that are not run, and why.
 	notRun := map[string]string{

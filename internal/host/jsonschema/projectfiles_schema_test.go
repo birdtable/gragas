@@ -40,7 +40,7 @@ func fileJSON(t *testing.T, path string) string {
 func TestProjectFileSchemasTakeTheGoldens(t *testing.T) {
 	t.Parallel()
 	s := projectSchema(t)
-	for _, kind := range []string{"lock", "state", "manifest", "baselines"} {
+	for _, kind := range []string{"lock", "state", "manifest"} {
 		for _, name := range []string{"full.json", "least.json"} {
 			for doc := range strings.SplitSeq(goldenJSON(t, kind, name), "\n") {
 				if doc == "" {
@@ -73,7 +73,7 @@ func TestProjectFileSchemasTakeTheFixtureProjects(t *testing.T) {
 	s := projectSchema(t)
 	files := map[string]string{
 		".gragas/pin.json": "pin", ".gragas/lock.json": "lock", ".gragas/state.json": "state",
-		".gragas/baselines.json":             "baselines",
+		".gragas/baseline.jsonl":             "baseline",
 		"packages/api/.gragas/manifest.json": "manifest", "packages/web/.gragas/manifest.json": "manifest",
 	}
 	for _, p := range []string{"clean", "weakened"} {
@@ -90,7 +90,7 @@ func TestProjectFileSchemasTakeTheFixtureProjects(t *testing.T) {
 func TestProjectFileSchemasRefuse(t *testing.T) {
 	t.Parallel()
 	s := projectSchema(t)
-	baseline := `{"id": "b-1", "rule": "r", "tool": "eslint", "count": 3, "owner": "o", "zero_by": "2027-01-01", "created": {"who": "o", "when": "2026-01-01"}, "last_counted": {"who": "ci", "when": "2026-02-01"}}`
+	baseline := `{"count":3,"file":"a.go","format":1,"kind":"findings","rule":"r","tool":"eslint"}`
 	for _, c := range []struct{ kind, why, doc string }{
 		{"lock", "an engine", `{"engine":"1.0.0",` + strings.TrimPrefix(goldenJSON(t, "lock", "least.json"), "{")},
 		{"lock", "a bundle digest", `{"bundle_digest":"` + lockDigest + `",` + strings.TrimPrefix(goldenJSON(t, "lock", "least.json"), "{")},
@@ -106,9 +106,11 @@ func TestProjectFileSchemasRefuse(t *testing.T) {
 		{"state", "an unknown key in an archive", `{"format": 2, "withdrawn": [{"source": "a", "read": "2026-12-01", "archived": {"successor": "s", "date": "2026-11-10", "why": "w"}}]}`},
 		{"manifest", "no parts", `{"format": 1, "kinds": ["service"]}`},
 		{"manifest", "a part twice", `{"format": 1, "parts": ["base", "base"]}`},
-		{"baselines", "no owner", `{"format": 1, "baselines": [` + strings.Replace(baseline, `"owner": "o", `, "", 1) + `]}`},
-		{"baselines", "a negative count", `{"format": 1, "baselines": [` + strings.Replace(baseline, `"count": 3`, `"count": -1`, 1) + `]}`},
-		{"baselines", "a bad zero-by", `{"format": 1, "baselines": [` + strings.Replace(baseline, `"2027-01-01"`, `"2027-1-1"`, 1) + `]}`},
+		{"baseline", "no tool", strings.Replace(baseline, `,"tool":"eslint"`, "", 1)},
+		{"baseline", "a count of none", strings.Replace(baseline, `"count":3`, `"count":0`, 1)},
+		{"baseline", "a path outside", strings.Replace(baseline, `"a.go"`, `"../a.go"`, 1)},
+		{"baseline", "an unknown kind", strings.Replace(baseline, `"findings"`, `"other"`, 1)},
+		{"baseline", "an unknown key", strings.Replace(baseline, `"count":3`, `"count":3,"owner":"o"`, 1)},
 	} {
 		if probs, err := s.Check("v1/"+c.kind+".schema.json", []byte(c.doc), nil); err != nil || len(probs) == 0 {
 			t.Errorf("the %s schema takes a file with %s: %s (%v)", c.kind, c.why, c.doc, err)

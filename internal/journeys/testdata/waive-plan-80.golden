@@ -19,6 +19,5 @@ what is written where
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
-    gragas waive go.errors.1 --expiry 2099-12-31 --path internal/legacy --reason
-'old code, rewritten next quarter' --waiver-owner team-a --apply
+    gragas waive go.errors.1 --expiry 2099-12-31 --path internal/legacy --reason 'old code, rewritten next quarter' --waiver-owner team-a --apply
 --- stderr

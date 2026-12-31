@@ -26,9 +26,12 @@ func TestAMoveOfThePartsChangesThePartsOfThePinAlone(t *testing.T) {
 		Publishers:       []string{"birch"},
 		Places:           map[string]any{"places": map[string]any{}},
 		Skips:            []model.Skip{{Rule: "std.errors.2"}},
+		Changes:          []model.PinChange{{Rule: "std.errors.1", Value: int64(3)}},
 		Levels:           []model.PinLevel{{For: "all"}},
 		Take:             []model.Take{{Subject: "errors"}},
 		NotOurRenderings: []model.NotOurRendering{{Folder: "testdata"}},
+		Own:              "rules",
+		Name:             "us",
 	}
 	for i := range reflect.TypeOf(was).NumField() {
 		if reflect.ValueOf(was).Field(i).IsZero() {

@@ -68,3 +68,14 @@ func TestOwnLinesAreSaidAsNotListedWhereEveryStateIsKnown(t *testing.T) {
 		t.Errorf("own lines not said as not listed: %s", got)
 	}
 }
+
+// TestAChangedValueIsSaidNotAsASkip. Risk: the screen calls a rule with the
+// project's own value skipped.
+// Planted failure: the line is said as a skip.
+func TestAChangedValueIsSaidNotAsASkip(t *testing.T) {
+	t.Parallel()
+	got := differenceSaid(model.RuleDifference{Kind: model.DiffChanged, Value: "lint a to 5", Path: "a/b", Reason: "r"})
+	if want := "changed lint a to 5 in a/b because r"; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+}

@@ -41,7 +41,7 @@ func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, reads
 	if !in.hasBook || len(in.rep.Findings) > 0 {
 		return nil // preset says so itself
 	}
-	have, err := readUpstream(p.Tree, root, in.rep.Dir, p.Schema)
+	have, sums, err := readUpstreamSums(p.Tree, root, in.rep.Dir, p.Schema)
 	if err != nil {
 		return err
 	}
@@ -76,7 +76,7 @@ func ReadUpstreamLists(ctx context.Context, p port.Ports, root model.Root, reads
 			}
 			rep.listNotes = append(rep.listNotes, listNote(file, line, ""))
 		}
-		rep.lists = append(rep.lists, PresetFile{Tool: tool, Path: file, Data: data})
+		rep.lists = append(rep.lists, PresetFile{Tool: tool, Path: file, Data: data, from: sums[tool]})
 	}
 	rep.Notes = append(rep.Notes, eachSaid(rep.listNotes, asIs)...)
 	if len(rep.lists) == 0 {
@@ -150,8 +150,11 @@ func (a AuditPlugins) upstreamList(ctx context.Context, book model.Book, tool st
 }
 
 // planLists adds to m the targets of the lists that are new or differ, their
-// lines shown as mask has them.
-func (r PresetReport) planLists(p port.Ports, root model.Root, mask func(string) string, m *presetPlanned) error {
+// lines shown as mask has them. again is the line that applies the plan, "" for a
+// plan that is only shown: a list to be written that is there with other bytes
+// than its sets were read from was saved since, by a person or another run, and
+// the plan is refused, for what was saved would be lost.
+func (r PresetReport) planLists(p port.Ports, root model.Root, mask func(string) string, again string, m *presetPlanned) error {
 	var lines []project.Said
 	for _, f := range r.lists {
 		have, err := p.Tree.Read(root, f.Path)
@@ -159,6 +162,9 @@ func (r PresetReport) planLists(p port.Ports, root model.Root, mask func(string)
 		switch {
 		case err == nil:
 			in.Digest = apply.DigestBytes(have)
+			if again != "" && in.Digest != f.from {
+				return &apply.RefusedError{Reason: ofFile("", f.Path, " was saved after this run read it, and what was saved would be lost: nothing is written")(mask), Hint: again}
+			}
 			if string(have) == string(f.Data) {
 				m.inputs = append(m.inputs, in)
 				continue
@@ -172,7 +178,6 @@ func (r PresetReport) planLists(p port.Ports, root model.Root, mask func(string)
 			return fmt.Errorf("%s could not be read: %w", f.Path, err)
 		}
 		m.inputs = append(m.inputs, in)
-		m.paths = append(m.paths, f.Path)
 		m.targets = append(m.targets, model.Target{Path: f.Path, Before: in.Digest, Data: f.Data})
 		m.delta.Changes = append(m.delta.Changes, model.Change{Entity: "file:" + f.Path, Field: "content", After: "the list of " + f.Tool + "'s own entries"})
 	}

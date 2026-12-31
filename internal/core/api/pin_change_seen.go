@@ -1,0 +1,139 @@
+package coreapi
+
+// What a project differs on, for the outputs that show it: the pin's lines of
+// skip and of change.
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// pinDifferences are the pin's lines about each rule of book on from's day, as
+// from masks them: the skips that stand, then the lines of change.
+func pinDifferences(l project.Loaded, book model.Book, from holdsFrom) (func(model.RuleID) []model.RuleDifference, error) {
+	skips := project.LineSkips(l.Pin.Take, l.Pin.Skips, book.Rules)
+	changed, err := changeDifferences(l, book, from)
+	if err != nil {
+		return nil, err
+	}
+	return func(id model.RuleID) []model.RuleDifference {
+		return append(differencesOn(id, skips, from), changed[id]...)
+	}, nil
+}
+
+// changeDifferences are the pin's lines of change on each rule they count for,
+// one for each folder of a line.
+func changeDifferences(l project.Loaded, book model.Book, from holdsFrom) (map[model.RuleID][]model.RuleDifference, error) {
+	changes, err := changesOf(l.PinPath, l.Pin, book.Rules, from.date)
+	if err != nil {
+		return nil, err
+	}
+	out := map[model.RuleID][]model.RuleDifference{}
+	for id, lines := range project.ChangedRules(changes, book.Rules) {
+		for _, c := range lines {
+			value, err := valueSaid(c.Line.Value)
+			if err != nil {
+				return nil, fmt.Errorf("the value the pin's change gives %s cannot be said: %w", c.Key, err)
+			}
+			folders := slices.Clone(c.Line.In)
+			if len(folders) == 0 {
+				folders = []string{"."}
+			}
+			slices.Sort(folders)
+			for _, f := range folders {
+				out[id] = append(out[id], model.RuleDifference{
+					Kind: model.DiffChanged, Path: from.mask(f), Value: from.mask(c.Tool + " " + c.Key + " to " + value),
+					Reason: from.mask(c.Line.Reason), Owner: from.mask(c.Line.Owner), ApprovedBy: from.mask(c.Line.ApprovedBy),
+				})
+			}
+		}
+	}
+	return out, nil
+}
+
+// valueSaid is a value of a line of change, as JSON writes it.
+func valueSaid(value any) (string, error) {
+	v, err := link.Canon(value)
+	if err != nil {
+		return "", fmt.Errorf("%w", err)
+	}
+	b, err := canon.Encode(v, canon.Canonical)
+	return string(b), err
+}
+
+// agentChanged is changedLines for the files written for agents, which hide
+// the names of the list namesFile names.
+func agentChanged(ctx context.Context, owned port.Owned, namesFile string, l project.Loaded, book model.Book, day string) (map[string]string, error) {
+	if len(l.Pin.Changes) == 0 {
+		return nil, nil
+	}
+	names, err := projectNames(ctx, owned, namesFile)
+	if err != nil {
+		return nil, err
+	}
+	return changedLines(l, book, day, func(s string) string { return textSaid(names, s) })
+}
+
+// changedLines says, by rule id, what the pin's lines of change say of each
+// rule of book on day, as mask has their words said.
+func changedLines(l project.Loaded, book model.Book, day string, mask func(string) string) (map[string]string, error) {
+	changed, err := changeDifferences(l, book, holdsFrom{date: day, mask: mask})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(changed))
+	for id, lines := range changed {
+		said := make([]string, len(lines))
+		for i, d := range lines {
+			said[i] = d.ChangeSaid()
+		}
+		out[string(id)] = strings.Join(said, "; ")
+	}
+	return out, nil
+}
+
+// changeChecks adds to out a row for each line of the pin's change that does
+// nothing, as no rule it counts for is in force, and one for each that gives a
+// must rule another value, whoever wrote it, as mask has its words said.
+func changeChecks(l project.Loaded, rules []model.Rule, today string, mask func(string) string, out model.ProjectCheck) (model.ProjectCheck, error) {
+	changes, err := changesOf(l.PinPath, l.Pin, rules, today)
+	if err != nil {
+		return out, err
+	}
+	counted := project.ChangedRules(changes, rules)
+	for _, c := range changes {
+		var held, must bool
+		for _, r := range rules {
+			if (r.Status == model.Active || r.Status == model.Trial) && slices.ContainsFunc(counted[r.ID], func(o project.Changed) bool { return o.Line.Line == c.Line.Line && o.Rule == c.Rule }) {
+				held, must = true, must || r.Strength == model.Must
+			}
+		}
+		entity := "change of " + string(c.Rule)
+		if !held {
+			out.Exempt = append(out.Exempt, entity+": does nothing, as no rule that has the setting is in force")
+			continue
+		}
+		if !must {
+			continue
+		}
+		value, err := valueSaid(c.Line.Value)
+		if err != nil {
+			return out, err
+		}
+		place := strings.Join(c.Line.In, ", ")
+		if place == "" {
+			place = "."
+		}
+		said := model.RuleDifference{Value: mask(c.Tool + " " + c.Key + " to " + value), Path: mask(place), Reason: mask(c.Line.Reason), Owner: mask(c.Line.Owner), ApprovedBy: mask(c.Line.ApprovedBy)}
+		out.Exempt = append(out.Exempt, entity+": "+said.ChangeSaid())
+	}
+	return out, nil
+}

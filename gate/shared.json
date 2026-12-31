@@ -31,7 +31,7 @@
     },
     {
       "capability": "atomic-write",
-      "why": "The host's own write wraps the shared module's (go-files write.FileIn). No package beside the owner calls the raw primitives; test files do, as the row's tests reprieve says.",
+      "why": "The host's own write wraps the shared module's (go-files write.FileIn). No package beside the owner calls the raw primitives, and no test file calls os.CreateTemp; test files call os.Rename, as the row's tests key says.",
       "owner": "internal/host/fs",
       "export": "Writer.Replace",
       "shared": {"package": "github.com/birdtable/go-files/write", "export": "FileIn"},
@@ -39,7 +39,7 @@
         {"call": "os.CreateTemp"},
         {"call": "os.Rename"}
       ],
-      "tests": {"spared": "test files make the raw calls", "until": "the test files' raw calls move onto go-files' write helper"},
+      "tests": {"spared": "a test moves a file that exists, to set a state up or to swap it under a reader, and the owner's helper writes content", "calls": ["os.Rename"], "decision": "test-files-move-by-rename"},
       "status": "shared",
       "since": "0.1.0"
     },
@@ -55,7 +55,7 @@
       ],
       "allow": [
         {"package": "internal/core/api", "why": "the audit reads each file through an fs.FS its caller hands it, which confine cannot open"},
-        {"package": "internal/host/git", "why": "a named file is compared with the one checked, by SameFile, before it is read"}
+        {"package": "internal/host/git", "why": "the withdrawn list is read through the versions folder it was looked up in, and a release file from git archive's tar, neither a file confine opens by name"}
       ],
       "status": "shared",
       "since": "0.1.0"
@@ -107,13 +107,32 @@
     },
     {
       "capability": "walk",
-      "why": "Walking a folder by its path: host/fs lists a tree inside a root, judged and scoped, and no product file beside it calls filepath.WalkDir, so the ban is on. No shared module has a walk to own it (go-files walks only inside its own sums, copies and removals), so the row is local. Test files are spared, since they walk the temp trees they build.",
+      "why": "Walking a folder by its path: host/fs lists a tree inside a root, judged and scoped, and no product file beside it calls filepath.WalkDir, so the ban is on. No shared module has a walk to own it (go-files walks only inside its own sums, copies and removals), so the row is local. A test lists a tree through repotest, and the test files that need the walk itself are named here.",
       "owner": "internal/host/fs",
       "export": "Tree.List",
       "primitives": [
         {"call": "path/filepath.WalkDir"}
       ],
-      "tests": {"spared": "test files walk the temp trees they build", "until": "the test files that walk the temp trees they build call host/fs Tree.List", "decision": "walk-splits-by-what-it-walks"},
+      "tests": {"spared": "each needs the walk itself, for the reason by its name", "decision": "test-walks-stay-by-name", "files": [
+        {"file": "cmd/gragas-new/copy_test.go", "why": "reads a mode, a link or a time, which an entry of Tree.List does not carry"},
+        {"file": "cmd/gragas/rollback_test.go", "why": "reads a mode, a link or a time, which an entry of Tree.List does not carry"},
+        {"file": "internal/cli/root/plan_test.go", "why": "walks from the repository root, below which node_modules folders lie, and Tree.List would list them all"},
+        {"file": "internal/config/testing/gitrun_test.go", "why": "walks from the repository root, below which node_modules folders lie, and Tree.List would list them all"},
+        {"file": "internal/create_statements_test.go", "why": "walks from the repository root, below which node_modules folders lie, and Tree.List would list them all"},
+        {"file": "internal/dev/pinned/pinned_test.go", "why": "reads a mode, a link or a time, which an entry of Tree.List does not carry"},
+        {"file": "internal/host/git/remote_test.go", "why": "reads a mode, a link or a time, which an entry of Tree.List does not carry"},
+        {"file": "internal/host/git/tagmessage_test.go", "why": "reads a mode, a link or a time, which an entry of Tree.List does not carry"},
+        {"file": "internal/journeys/cache_test.go", "why": "reads a mode, a link or a time, which an entry of Tree.List does not carry"},
+        {"file": "internal/journeys/pty_fresh_test.go", "why": "walks before any test runs, with none to give the helper that lists"},
+        {"file": "internal/layers_test.go", "why": "walks from the repository root, below which node_modules folders lie, and Tree.List would list them all"},
+        {"file": "internal/npmrc_test.go", "why": "walks from the repository root, below which node_modules folders lie, and Tree.List would list them all"},
+        {"file": "internal/repo/docs/docs_test.go", "why": "walks from the repository root, below which node_modules folders lie, and Tree.List would list them all"},
+        {"file": "internal/repo/gocode/linedirective_test.go", "why": "walks from the repository root, below which node_modules folders lie, and Tree.List would list them all"},
+        {"file": "internal/tracked_links_test.go", "why": "walks from the repository root, below which node_modules folders lie, and Tree.List would list them all"},
+        {"file": "internal/tracked_test.go", "why": "walks from the repository root, below which node_modules folders lie, and Tree.List would list them all"},
+        {"file": "internal/tree_os_files_test.go", "why": "walks from the repository root, below which node_modules folders lie, and Tree.List would list them all"},
+        {"file": "internal/tree_parallel_test.go", "why": "walks from the repository root, below which node_modules folders lie, and Tree.List would list them all"}
+      ]},
       "status": "local",
       "decision": "walk-splits-by-what-it-walks",
       "since": "0.1.0"
@@ -133,7 +152,7 @@
     },
     {
       "capability": "walk-fs",
-      "why": "Walking an fs.FS: Tree.List takes a root and a path in it, and no fs.FS, so ten packages that hold an embed.FS, a view or a root's FS() walk it themselves, each named here with its why. The ban is on everywhere else. An allowance is a package's, so a second walk inside one of them passes; the list only shrinks, and a package whose last walk goes leaves it (internal/shared_walk_test.go). Test files are spared, as in the walk row.",
+      "why": "Walking an fs.FS: Tree.List takes a root and a path in it, and no fs.FS, so ten packages that hold an embed.FS, a view or a root's FS() walk it themselves, each named here with its why. The ban is on everywhere else. An allowance is a package's, so a second walk inside one of them passes; the list only shrinks, and a package whose last walk goes leaves it (internal/shared_walk_test.go). A test file that walks one is named by its path, as in the walk row.",
       "owner": "internal/host/fs",
       "export": "Tree.List",
       "primitives": [
@@ -151,7 +170,26 @@
         {"package": "internal/host/treepin", "why": "Package digests an installed package folder through the os.Root it opened, and an adapter imports no other adapter", "decision": "walk-fs-ban-allows-by-name"},
         {"package": "internal/port/contracttest", "why": "the contract test holds the fs.FS view of a tree to what Tree.List answers, so it walks the view itself", "decision": "walk-fs-ban-allows-by-name"}
       ],
-      "tests": {"spared": "test files walk the trees and the views they build", "until": "the test files that walk an fs.FS list it through one helper", "decision": "walk-fs-ban-allows-by-name"},
+      "tests": {"spared": "each walks an fs.FS, which Tree.List does not take", "decision": "test-walks-stay-by-name", "files": [
+        {"file": "cmd/gragas-new/copy_test.go", "why": "it walks the command's embedded files, which no path on the disk names"},
+        {"file": "internal/cli/root/pin_not_held_test.go", "why": "it walks the view a Tree hands out, and Tree.List takes no fs.FS"},
+        {"file": "internal/cli/root/typed_folder_test.go", "why": "it walks and reads one fs.FS of a folder, so the walk and the reads see the same files"},
+        {"file": "internal/core/format/conformance_test.go", "why": "it walks and reads one fs.FS of a folder, so the walk and the reads see the same files"},
+        {"file": "internal/core/link/views_proposed_test.go", "why": "it walks and reads one fs.FS of a folder, so the walk and the reads see the same files"},
+        {"file": "internal/host/jsonschema/conformance_test.go", "why": "its second reader takes the suite as an fs.FS, which a test builds in memory"},
+        {"file": "internal/journeys/check_release_source_test.go", "why": "it walks and reads one fs.FS of a folder, so the walk and the reads see the same files"},
+        {"file": "internal/journeys/goldens_shape_test.go", "why": "it walks and reads one fs.FS of a folder, so the walk and the reads see the same files"},
+        {"file": "internal/nosec_test.go", "why": "its check takes an fs.FS, so that a planted tree in memory goes through it too"},
+        {"file": "internal/oscode_test.go", "why": "its check takes an fs.FS, so that a planted tree in memory goes through it too"},
+        {"file": "internal/repo/docs/docs_pages_test.go", "why": "it walks and reads one fs.FS of a folder, so the walk and the reads see the same files"},
+        {"file": "internal/repo/docs/docs_test.go", "why": "it walks and reads one fs.FS of a folder, so the walk and the reads see the same files"},
+        {"file": "internal/repo/docs/named_commands_test.go", "why": "it walks and reads one fs.FS of a folder, so the walk and the reads see the same files"},
+        {"file": "internal/repo/explorer/boards_test.go", "why": "it walks and reads one fs.FS of a folder, so the walk and the reads see the same files"},
+        {"file": "internal/repo/gocode/toolnames_test.go", "why": "its check takes an fs.FS, so that a planted tree in memory goes through it too"},
+        {"file": "internal/repo/rulebook/retired_tools_test.go", "why": "its check takes an fs.FS, so that a planted tree in memory goes through it too"},
+        {"file": "internal/scaletest/scaletest_test.go", "why": "it walks the embedded seeds, which no path on the disk names"},
+        {"file": "internal/txtar_lint_test.go", "why": "its check takes an fs.FS, so that a planted tree in memory goes through it too"}
+      ]},
       "status": "local",
       "since": "0.1.0"
     },

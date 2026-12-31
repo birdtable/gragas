@@ -1,4 +1,7 @@
 #!/bin/sh
-# stands for go in gate/fuzz-one.sh: list is the real go's, any other call is written down
+# stands for go in gate/fuzz-one.sh: list is the real go's, any other call is written down, then the events
+# planted for it are printed and it ends with the planted exit code
 [ "$1" != list ] || exec "$REAL_GO" "$@"
 printf '%s\n' "$*"
+[ -z "${PLANTED_EVENTS:-}" ] || cat "$PLANTED_EVENTS"
+exit "${PLANTED_EXIT:-0}"

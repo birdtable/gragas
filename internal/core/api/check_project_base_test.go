@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -25,8 +24,6 @@ type basedCase struct {
 	unbased bool
 	// part is the part the project pins, go when empty.
 	part string
-	// baselines is the project's baselines file, "" for none.
-	baselines string
 }
 
 const basedLayout, basedChecks = ".gragas/layout.json", ".gragas/checks.json"
@@ -37,14 +34,6 @@ func (c basedCase) checked(t *testing.T) model.ProjectCheck {
 	files := map[string]string{"a.go": "package p\n", ".husky/pre-push": "sh run.sh\n"}
 	w, l := projectOf(t, c.rules, files, cmp.Or(c.part, "go"))
 	var names coreapi.ProjectNames
-	if c.baselines != "" {
-		files[baselinesFile], names.Baselines = c.baselines, baselinesFile
-		w, l = projectOf(t, c.rules, files, "go")
-		var err error
-		if l.Records, err = project.ReadRecords(w.Ports().Tree, l, project.Names(names)); err != nil {
-			t.Fatal(err)
-		}
-	}
 	l.Records.Layout, l.Records.Checks = c.layout, c.checks
 	repo := porttest.Repo{Index: files, Bases: map[[2]string]string{{"origin/main", "HEAD"}: "", {"HEAD", "HEAD"}: "head"}}
 	if !c.unbased {
@@ -100,7 +89,6 @@ func TestAComparisonWithTheMergeBaseIsSaidWhereItIsNotMade(t *testing.T) {
 		note string
 	}{
 		"no merge base is one line with neither file":      {basedCase{rules: held, unbased: true}, "was not checked: no merge base"},
-		"no merge base joins the line of the baselines":    {basedCase{rules: held, unbased: true, baselines: baselinesOf(baselineRow("b-1", 4, "2027-06-01"))}, "whether a baseline grew, or a file set or a check"},
 		"a check a set of the project's now holds is said": {basedCase{rules: layoutRule(`[]`), file: basedChecks, base: entry, layout: nowhere}, "its file set is to hold it now"},
 		"a layout base that is not read is said":           {basedCase{rules: held, file: basedLayout, base: "{\n"}, "a file set was loosened"},
 		"a checks base that is not read is said":           {basedCase{rules: held, file: basedChecks, base: "{\n"}, "a check of the project's was taken out"},

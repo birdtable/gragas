@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // TestTheViewsHoldTheRulesCheckHoldsInForce: over one rulebook with a rule of
@@ -115,18 +116,14 @@ func checkJudgesWhatTheViewsHold(t *testing.T, made string, kinds []string, pgx 
 	// of the views
 	var book []model.StoreFile
 	var lines []byte
-	err := fs.WalkDir(os.DirFS(made), ".", func(name string, d fs.DirEntry, err error) error {
-		switch {
-		case err != nil:
-			return err
-		case d.IsDir() && d.Name() == ".git":
-			return fs.SkipDir
-		case d.IsDir():
-			return nil
+	for _, e := range repotest.List(t, made, "") {
+		name := e.Path
+		if e.Dir || slices.Contains(strings.Split(path.Dir(name), "/"), ".git") {
+			continue
 		}
 		b, err := os.ReadFile(filepath.Join(made, filepath.FromSlash(name)))
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
 		files["book/"+name] = string(b)
 		switch {
@@ -138,10 +135,6 @@ func checkJudgesWhatTheViewsHold(t *testing.T, made string, kinds []string, pgx 
 		case path.Ext(name) == ".jsonl" && name != "history.jsonl":
 			book = append(book, model.StoreFile{Name: name, Data: b})
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	book = append(book, model.StoreFile{Name: "rule_lines.jsonl", Data: lines})
 	writeFiles(t, dir, files)

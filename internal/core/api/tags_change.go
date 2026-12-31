@@ -39,13 +39,18 @@ type tagChange struct {
 // TagsProject is the change at asks. A tag the rulebook does not declare is
 // refused, unless it is one the pin holds and Remove takes out. The change is
 // the pin, and where the parts it names change in a project of a release, the
-// files that release places, with their digests in the lock.
+// files that release places, with their digests in the lock. A tag that asks for
+// no change is ErrTagUnchanged, but for a project with an open run, which is not
+// ready.
 func TagsProject(ctx context.Context, p port.Ports, ask model.ChangeAsk, at PlacesAsk) (*Change, *model.Refusal, error) {
 	mask, err := planWords(p.Owned, at.Project.NamesFile)
 	if err != nil {
 		return nil, nil, err
 	}
 	first, ref, err := readTagChange(ctx, p, at, mask)
+	if errors.Is(err, ErrTagUnchanged) {
+		return nothingToChange(ctx, p, first.l.Root, ask, err)
+	}
 	if err != nil || ref != nil {
 		return nil, ref, err
 	}
@@ -58,7 +63,6 @@ func TagsProject(ctx context.Context, p port.Ports, ask model.ChangeAsk, at Plac
 	placedToo := first.partsAreOther && first.l.Pin.Version != ""
 	if placedToo {
 		scope = append(scope, placeScope(folder), path.Join(folder, at.Project.Files.Lock))
-		scope = append(scope, rootScope(p.Tree, first.l.Root, folder, at.Project.Files.Lock)...)
 	}
 	run := &tagRun{p: p, ask: ask, at: at, mask: mask, who: who, placedToo: placedToo}
 	spec := Spec{
@@ -69,6 +73,9 @@ func TagsProject(ctx context.Context, p port.Ports, ask model.ChangeAsk, at Plac
 		Record: format.ProjectRecord(p.Tree, p.Schema, first.l.Root, folder, format.Entry{Kind: "tags", Entity: "file:" + pinPath}),
 	}
 	ch := NewChange(p, first.l.Root, spec)
+	if placedToo {
+		ch.lateScope(func() []string { return rootScope(p.Tree, first.l.Root, folder, at.Project.Files.Lock) })
+	}
 	ch.notes = func() []string { return run.notes }
 	return ch, nil, nil
 }

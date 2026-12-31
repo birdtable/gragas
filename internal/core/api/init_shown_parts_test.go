@@ -125,12 +125,17 @@ func TestInitAndUpgradeNameTheToolsCheckAsksForByTheFiles(t *testing.T) {
 	const andConfig = ", or remove the file and the config of golangci-lint if they don't belong there"
 	const byTags = "take the part with part:go in --tags"
 	const byPin = "take the part with part:go in tags of .gragas/pin.json"
+	kept := map[string]string{"a.ts": "x\n", "go.mod": "module x\n", ".golangci.yml": "version: \"2\"\n"}
+	unlistedInit := []string{unlisted, config + byTags + ", or remove the config if it doesn't belong there"}
+	unlistedUpgrade := []string{unlisted, config + byPin + ", or remove the config if it doesn't belong there"}
 	for name, c := range map[string]struct {
 		files    map[string]string
 		unlisted bool
 		two      bool
-		init     []string
-		upgrade  []string
+		// planAlone is set where check of the same files has no row of the line
+		planAlone bool
+		init      []string
+		upgrade   []string
 	}{
 		"a file of the part": {
 			files:   map[string]string{"a.ts": "x\n", "go.mod": "module x\n"},
@@ -154,6 +159,12 @@ func TestInitAndUpgradeNameTheToolsCheckAsksForByTheFiles(t *testing.T) {
 			init:    []string{config + byTags + ", or remove the config if it doesn't belong there"},
 			upgrade: []string{config + byPin + ", or remove the config if it doesn't belong there"},
 		},
+		"a config of each tool of the part, and files that cannot be listed": {
+			files: kept, unlisted: true, planAlone: true, init: unlistedInit, upgrade: unlistedUpgrade,
+		},
+		"a config, a tool with none, and files that cannot be listed": {
+			files: kept, two: true, unlisted: true, init: unlistedInit, upgrade: unlistedUpgrade,
+		},
 		"the files cannot be listed": {
 			files: map[string]string{"a.ts": "x\n"}, unlisted: true,
 			init: []string{unlisted}, upgrade: []string{unlisted},
@@ -167,7 +178,9 @@ func TestInitAndUpgradeNameTheToolsCheckAsksForByTheFiles(t *testing.T) {
 			if c.unlisted {
 				f.OpenHistory = gone
 			}
-			askedByCheck(t, c.files, c.unlisted, c.two, c.init)
+			if !c.planAlone {
+				askedByCheck(t, c.files, c.unlisted, c.two, c.init)
+			}
 			if got := shownSaid(previewed(t, newProjectInit(t, w, root, f, true))); !slices.Equal(got, c.init) {
 				t.Errorf("init says %q, want %q", got, c.init)
 			}

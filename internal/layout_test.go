@@ -272,8 +272,9 @@ var (
 	gitCmd = regexp.MustCompile(`(^|[\s;(|&{])git\s`)
 	// cgoSetting is any setting of CGO_ENABLED, and its value.
 	cgoSetting = regexp.MustCompile(`CGO_ENABLED\s*[:?+]?=\s*["']?([^"'\s;)]*)`)
-	// goBuild is a go command that makes a binary.
-	goBuild = regexp.MustCompile(`(^|[\s;(|&{])go\s+(build|install)\b`)
+	// goBuild is a go command that makes a binary, one that opens a quoted
+	// cmd: or list item too.
+	goBuild = regexp.MustCompile(`(^|[\s;(|&{]|(\bcmd:\s*|^-\s+)["'])go\s+(build|install)\b`)
 	// yamlTags is a tags key in a release config.
 	yamlTags = regexp.MustCompile(`^\s*-?\s*tags\s*:`)
 )
@@ -442,6 +443,9 @@ func TestABuildTagOrCgoInARecipeFails(t *testing.T) {
 			"VERSION := $(shell git describe --tags)\n\t# go build in a comment\n",
 		"scripts/release.sh": "export GOFLAGS='-tags=stub'\n",
 		".goreleaser.yml":    "builds:\n  - env:\n      - CGO_ENABLED=1\n    tags:\n      - fake\n",
+		// a build that opens a quoted command; a desc that opens with the words is prose
+		"Taskfile.yml": "    desc: 'go build is what this says'\n    cmds:\n      - cmd: 'go build ./cmd/q'\n" +
+			"      - cmd: \"go install ./cmd/d\"\n      - 'go build ./cmd/l'\n      - cmd: 'CGO_ENABLED=0 go build ./cmd/off'\n",
 	})
 	for _, want := range []string{
 		"Makefile: CGO_ENABLED=0 go build --tags=x ./cmd/x: a build tag",
@@ -454,11 +458,14 @@ func TestABuildTagOrCgoInARecipeFails(t *testing.T) {
 		`.goreleaser.yml: - CGO_ENABLED=1: CGO_ENABLED set to "1"`,
 		".goreleaser.yml: tags:: a build tag",
 		".goreleaser.yml: a release config that does not set CGO_ENABLED=0",
+		"Taskfile.yml: - cmd: 'go build ./cmd/q': a build with cgo on",
+		`Taskfile.yml: - cmd: "go install ./cmd/d": a build with cgo on`,
+		"Taskfile.yml: - 'go build ./cmd/l': a build with cgo on",
 	} {
 		fires(t, f, want)
 	}
-	if len(f) != 10 {
-		t.Errorf("findings = %q; git describe --tags and a comment are no build", f)
+	if len(f) != 13 {
+		t.Errorf("findings = %q; git describe --tags, a comment and a desc are no build", f)
 	}
 }
 

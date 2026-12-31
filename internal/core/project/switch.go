@@ -53,7 +53,7 @@ type SwitchInput struct {
 	From, To  SwitchSide
 	Guess     func(left model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool)
 	Skips     []model.Skip
-	Baselines []model.Baseline
+	Baselines []model.BaselineRow
 	// Fingerprint is the one the lock takes for To, and Behind what stands
 	// behind it, in the words init's plan uses.
 	Fingerprint, Behind string
@@ -86,10 +86,11 @@ type SwitchMoves struct {
 	Map string
 	// Skips are the skip lines re-keyed. Every other line stays as it is.
 	Skips []SkipMove
-	// Baselines are the project's baselines after the switch: each one re-keyed
-	// or as it was, and none that is dropped, which only a rule map does.
-	Baselines []model.Baseline
-	// Rekeyed and Dropped are how many baselines are re-keyed and dropped.
+	// Baselines are the old findings of the record after the switch: each row
+	// re-keyed or as it was, and none that is dropped, which only a rule map does.
+	Baselines []model.BaselineRow
+	// Rekeyed and Dropped are how many baselines are re-keyed and dropped, one
+	// for a tool and a rule.
 	Rekeyed, Dropped int
 	changes          []model.Change
 }
@@ -198,7 +199,7 @@ func baselinesMoved(m SwitchMoves) string {
 // baselines, as its plan lists it, and what it matched the rules by.
 func SwitchRecords(in SwitchInput) SwitchMoves {
 	rows, _, by := switchRows(in)
-	out := SwitchMoves{Map: by, Baselines: []model.Baseline{}}
+	out := SwitchMoves{Map: by, Baselines: []model.BaselineRow{}}
 	for i, s := range in.Skips {
 		if s.Rule == "" {
 			continue // a line of a tag, which names no rule to move
@@ -207,18 +208,31 @@ func SwitchRecords(in SwitchInput) SwitchMoves {
 			out.Skips = append(out.Skips, SkipMove{At: i, Skip: s, To: to, Why: whyMoved(model.RuleID(s.Rule), " is ", to, in.To.name())})
 		}
 	}
+	// the record counts by tool, rule and file: a move is said once for a tool
+	// and a rule, and rows that meet under one rule and file are added up
+	said, at := map[[2]string]bool{}, map[baselineKey]int{}
 	for _, b := range in.Baselines {
 		to, _ := switchBaseline(in, rows, b.Rule)
-		switch {
-		case to == "":
-			out.Dropped++
-			out.changes = append(out.changes, model.Change{Entity: "baseline:" + b.ID, Before: b.Rule})
-			continue
-		case to != model.RuleID(b.Rule):
-			out.Rekeyed++
-			out.changes = append(out.changes, model.Change{Entity: "baseline:" + b.ID, Field: "rule", Before: b.Rule, After: string(to)})
-			b.Rule = string(to)
+		if to != model.RuleID(b.Rule) && !said[[2]string{b.Tool, b.Rule}] {
+			said[[2]string{b.Tool, b.Rule}] = true
+			change := model.Change{Entity: "baseline:" + b.Tool + ":" + b.Rule, Before: b.Rule}
+			if to == "" {
+				out.Dropped++
+			} else {
+				out.Rekeyed++
+				change.Field, change.After = "rule", string(to)
+			}
+			out.changes = append(out.changes, change)
 		}
+		if to == "" {
+			continue
+		}
+		b.Rule = string(to)
+		if i, ok := at[keyOf(b)]; ok {
+			out.Baselines[i].Count += b.Count
+			continue
+		}
+		at[keyOf(b)] = len(out.Baselines)
 		out.Baselines = append(out.Baselines, b)
 	}
 	return out
@@ -385,9 +399,12 @@ func switchRekeyed(in SwitchInput, rows map[model.RuleID]switchRow) []string {
 			out = append(out, "skip of "+s.Rule+" for "+folders+": "+line)
 		}
 	}
+	// one line for a tool and a rule, however many files the record holds
+	said := map[string]bool{}
 	for _, b := range in.Baselines {
-		if _, line := switchBaseline(in, rows, b.Rule); line != "" {
-			out = append(out, "baseline "+b.ID+" of "+b.Rule+" ("+b.Tool+"): "+line)
+		of := "baseline of " + b.Rule + " (" + b.Tool + ")"
+		if _, line := switchBaseline(in, rows, b.Rule); line != "" && !said[of] {
+			out, said[of] = append(out, of+": "+line), true
 		}
 	}
 	return out

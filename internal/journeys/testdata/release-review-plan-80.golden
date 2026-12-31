@@ -11,9 +11,5 @@ The reviewer's name is a statement of whoever runs this command. gragas asks no 
 history.jsonl adds: {"command":"gragas release review sample --reviewer sam","entity":"checker:sample","format":3,"kind":"checker-review","number":17,"plan":"sha256:<sum>","previous":"sha256:<sum>","reviewed":"sha256:<sum>","when":"<time>","who":"sam"}
 
   declined   record the review of sample by sam: nothing was written
-    gragas release review sample --reviewer sam --checkers
-<repo>/owner/checkers
---go-analyzers
-<repo>/owner/analyzers
---apply
+    gragas release review sample --reviewer sam --checkers <repo>/owner/checkers --go-analyzers <repo>/owner/analyzers --apply
 --- stderr

@@ -314,7 +314,7 @@ func TestTheSharedRegistryIsHeldToTheRepositorysSchema(t *testing.T) {
 		{"a later row that names no wait", "gate/shared.json", top, planted(`"status": "later"`), "'until' is a required property"},
 		{"an until on a row that is not later", "gate/shared.json", top, planted(`"status": "local", "until": "the old copies are gone"`), "/until: false schema"},
 		{"an until that names an issue by its number", "gate/shared.json", top, planted(`"status": "later", "until": "#1748"`), "until: '#1748' does not match '^[a-z][^#]*$'"},
-		{"a reprieve that ends on an issue number", "gate/shared.json", `"until": "the test files' raw calls move onto go-files' write helper"`, `"until": "go-files#374"`, "tests/until: 'go-files#374' does not match '^[a-z][^#]*$'"},
+		{"a reprieve that ends on an issue number", "gate/shared.json", `"calls": ["os.Rename"], "decision": "test-files-move-by-rename"`, `"until": "go-files#374"`, "tests/until: 'go-files#374' does not match '^[a-z][^#]*$'"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := copyRepo(t)
@@ -347,7 +347,7 @@ func TestTheDecisionKeysAreReadByLayersCheckToo(t *testing.T) {
 	plant := was
 	for _, c := range []struct{ from, to string }{
 		{`{"package": "internal/journeys", "why": `, `{"decision": "embedded-data-folders", "package": "internal/journeys", "why": `},
-		{`"until": "the test files' raw calls move onto go-files' write helper"`, `"until": "the test files' raw calls move onto go-files' write helper", "decision": "embedded-data-folders"`},
+		{`"calls": ["os.Rename"], "decision": "test-files-move-by-rename"`, `"calls": ["os.Rename"], "decision": "embedded-data-folders"`},
 		{`"capability": "digest",`, `"capability": "digest", "decision": "embedded-data-folders",`},
 		{`"removed": [`, `"removed": [{"capability": "sort", "decision": "embedded-data-folders", "why": "folded into digest"},`},
 	} {

@@ -10,7 +10,6 @@ gragas  v1.2.3 (abc1234) go<version>
   <source> has
   t2:<sum>: it is not
   the release that was meant, and it is not used
-    hold --content-hash to the content hash the maintainer of fixture-parent
-gives for release 1.0.0
+    hold --content-hash to the content hash the maintainer of fixture-parent gives for release 1.0.0
 --- stderr
 gragas: fetching release 1.0.0 of <source>; this may take up to 10 minutes

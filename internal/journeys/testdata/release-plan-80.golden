@@ -98,13 +98,5 @@ told
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
-    gragas release --checkers
-<repo>/owner/checkers
---go-analyzers
-<repo>/owner/analyzers
---package
-<repo>/owner/rulebook.pkg
---releases
-<repo>/out
---apply
+    gragas release --checkers <repo>/owner/checkers --go-analyzers <repo>/owner/analyzers --package <repo>/owner/rulebook.pkg --releases <repo>/out --apply
 --- stderr

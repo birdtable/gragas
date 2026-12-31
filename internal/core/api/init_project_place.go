@@ -2,17 +2,23 @@ package coreapi
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"io/fs"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/port"
 )
+
+// pinRead reads what init's build takes of pin: its lines of change under
+// rules on day, and the units and nested projects units finds.
+func pinRead(pin model.Pin, rules []model.Rule, day string, units func(model.Pin) ([]unit, project.Nested, error)) ([]project.Changed, []unit, project.Nested, error) {
+	changes, err := changesOf(projectPinPath, pin, rules, day)
+	if err != nil {
+		return nil, nil, project.Nested{}, err
+	}
+	found, nested, err := units(pin)
+	return changes, found, nested, err
+}
 
 // initPlan is what a project init writes for the release got, and its plan:
 // the files the release places, with the project's own settings merged in, the
@@ -69,14 +75,12 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		return nil, model.Plan{}, nil, err
 	}
 	o = o.over(shipped, brings)
-	in := projectBooked{release: got.held, book: book, pinned: f.pin().Places, held: locked,
-		leftOut: pinLeftOut(book, o.folder, f.pin().Take, f.pin().Skips, o.day),
-		checkers: checkerSite{rulebook: f.Rulebook, version: f.Version, listed: got.code,
-			publishers: slices.Concat(f.pin().Publishers, f.Publishers), place: f.taken.over(lock.Package)}}
-	var nested project.Nested
-	if in.units, nested, err = units(f.pin()); err != nil {
-		return nil, model.Plan{}, nil, projectNotReady(err)
+	in, built, nested, err := o.initBooked(ctx, f, got, book, lock, units)
+	if err != nil {
+		return nil, model.Plan{}, nil, err
 	}
+	held := project.Loaded{Root: o.root, Folder: o.folder, Pin: f.pin(), Packages: nested.Pins, Records: project.Records{Lock: &model.LockRecord{Tools: locked, Waits: lock.Waits}}}
+	in.levels = held.Levels()
 	if files, err = o.built(ctx, files, in); err != nil {
 		return nil, model.Plan{}, nil, err
 	}
@@ -123,9 +127,10 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		targets = placed.Targets
 	}
 	seen := &weakerSeen{}
-	weaker := weakerLines{seen: seen, own: o, got: got, from: files, in: in.units, l: project.Loaded{Root: o.root, Folder: o.folder, Pin: f.pin(), Records: project.Records{Lock: &model.LockRecord{Tools: locked}}}}
+	weaker := weakerLines{seen: seen, own: o, got: built, from: files, in: in.units, l: held}
 	seen.comments = o.commentsFor(ctx, got.book, in.units, f.pin())
-	pl.Sections = slices.Concat(pl.Sections, weaker.section(ctx), weaker.unrecorded(), weaker.saidSection(nestedTitle, initNested(nested)))
+	weaker.drafts = o.draftsFor(ctx, f.pin())
+	pl.Sections = slices.Concat(pl.Sections, weaker.section(ctx), weaker.unrecorded(), cannotChange(files, o.say), weaker.saidSection(nestedTitle, initNested(nested)))
 	targets, pl = withOwnWrites(o, targets, pl)
 	t, c, read, ok, unmade := seen.weakerRecordWrite(o.tree, o.root, "", o.say)
 	pl.Sections = slices.Concat(pl.Sections, unmade)
@@ -195,78 +200,34 @@ func withOwnWrites(o ownSettings, targets []model.Target, pl model.Plan) ([]mode
 	return targets, pl
 }
 
-// besideBook is what a first pin changes in a folder that keeps a rulebook in
-// its rulebook/ folder, one line, and none where no rulebook is there: check read
-// that rulebook from here, and reads the project once there is a pin. Inside
-// rulebook/ it still reads the rulebook, but not one in the old layout, which has
-// no identity file there.
-func besideBook(tree port.Tree, root model.Root) []string {
-	const reads = "gragas check in this folder reads the project from then on"
-	for _, at := range []struct{ file, line string }{
-		{"rulebook/rulebook.json", reads + ", and the rulebook from inside rulebook/"},
-		{"rulebook/rulebook.jsonl", reads + ", and the rulebook from inside rulebook/"},
-		{"rulebook/rulebook.yaml", reads + ", and the rulebook from inside rulebook/"},
-		{"rulebook/parts.yaml", reads + ", and not the rulebook in rulebook/"},
-	} {
-		if _, err := tree.Stat(root, at.file); err == nil {
-			return []string{at.line}
-		}
-	}
-	return nil
-}
-
-// heldLock is the lock in the root, the zero record when there is none or it
-// does not read: heldAlready then refuses it by name.
-func heldLock(tree port.Tree, root model.Root) model.LockRecord {
-	b, err := tree.Read(root, projectLockPath)
-	if err != nil {
-		return model.LockRecord{}
-	}
-	lock, err := project.ReadLockRecord(projectLockPath, b)
-	if err != nil {
-		return model.LockRecord{}
-	}
-	return lock
-}
-
-// otherLockForm is the refusal of init over a pin of a release whose lock is of
-// another form than this gragas reads, with the way out, and nil for any other
-// lock. init does not make the lock anew over one that is there: a person takes
-// it away.
-func otherLockForm(p port.Ports, root model.Root) error {
-	lock, err := p.Tree.Read(root, projectLockPath)
-	if err != nil {
-		return fmt.Errorf("%s could not be read: %w", projectLockPath, err)
-	}
-	why := project.OtherLockForm(lock)
-	if why == "" {
+// draftsFor are the drafts of a plan for pin, nil where the own folder is not
+// asked for its ids.
+func (o ownSettings) draftsFor(ctx context.Context, pin model.Pin) *drafts {
+	if o.ownIDs == nil {
 		return nil
 	}
-	pin, err := p.Tree.Read(root, projectPinPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("%s could not be read: %w", projectPinPath, err)
-	}
-	if _, ok := releasePin(p.FileNames, pin); !ok {
-		return nil
-	}
-	return &release.Refusal{Msg: projectLockPath + ": " + why, Hint: "use the gragas that wrote it, or " + project.LockAnew, Advice: true}
+	return newDrafts(pin.Name, o.ownIDs(ctx, pin))
 }
 
-// placedSection is the plan's section on the files the release places, none
-// when nothing becomes of them, and where say is given as say shows it: each
-// word is masked before a long line is cut.
-func placedSection(placed project.Placing, say func(string) string) []model.Section {
-	if len(placed.Lines) == 0 {
-		return nil
+// initBooked is what init builds the placed files from, the release it compares
+// the project's own lines with, and the pin's nested folders. Both hold the
+// project's own rules, as every build does.
+func (o ownSettings) initBooked(ctx context.Context, f ProjectInit, got pinnedRelease, book model.Book, lock model.LockRecord,
+	units func(model.Pin) ([]unit, project.Nested, error),
+) (projectBooked, pinnedRelease, project.Nested, error) {
+	built := got
+	var err error
+	if built.book, err = o.join(ctx, f.pin(), book); err != nil {
+		return projectBooked{}, built, project.Nested{}, err
 	}
-	s := model.Section{Title: "files the release places", Lines: placed.Lines}
-	if say != nil {
-		s.Shown = &model.Section{Title: s.Title, Lines: placed.LinesSaid(say)}
+	in := projectBooked{release: got.held, book: built.book, pinned: f.pin().Places, held: lock.Tools,
+		leftOut: pinLeftOut(built.book, o.folder, f.pin().Take, f.pin().Skips, o.day),
+		day:     o.day, waits: lock.Waits,
+		checkers: checkerSite{rulebook: f.Rulebook, version: f.Version, listed: got.code,
+			publishers: slices.Concat(f.pin().Publishers, f.Publishers), place: f.taken.over(lock.Package)}}
+	var nested project.Nested
+	if in.changes, in.units, nested, err = pinRead(f.pin(), built.book.Rules, o.day, units); err != nil {
+		return in, built, nested, projectNotReady(err)
 	}
-	return []model.Section{s}
+	return in, built, nested, nil
 }
-
-func isLock(t model.Target) bool { return t.Path == projectLockPath }

@@ -22,6 +22,40 @@ func (takenChange) Done() error { return nil }
 
 func (takenChange) Replace(string, []byte, string) error { return nil }
 
+func (takenChange) Remove(string) error { return nil }
+
+// takenWriter takes every delete and does none.
+type takenWriter struct{ port.Writer }
+
+func (takenWriter) Remove(model.Root, string) error { return nil }
+
+// TestADeleteOfTheHistoryIsNoRecord: a run that takes the history away among its
+// files, as leave does, is between its files after it, whichever way the delete
+// goes. Risk: a kill among the deletes that follow judged as after the record,
+// where a journal that holds no open run passes.
+func TestADeleteOfTheHistoryIsNoRecord(t *testing.T) {
+	t.Parallel()
+	b := &bounds{stop: -1, record: recordPath, open: true}
+	ch, err := countingFileJournal{FileJournal: takenJournal{}, b: b}.Begin("", "write-1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := countingWriter{Writer: takenWriter{}, b: b}
+	for name, remove := range map[string]func(string) error{
+		"through the journal": ch.Remove,
+		"past the journal":    func(p string) error { return w.Remove("", p) },
+	} {
+		for _, p := range []string{".gragas/lock.json", ".gragas/" + recordPath, recordPath, ".gragas/pin.json"} {
+			if err := remove(p); err != nil {
+				t.Fatal(err)
+			}
+			if got := b.stages[len(b.stages)-1]; got != stageBetween {
+				t.Errorf("%s: the stage after the delete of %s is %s, want %s", name, p, got, stageBetween)
+			}
+		}
+	}
+}
+
 // TestAHistoryFileOfARunWithNoRecordEndsNothing: a run that keeps no history
 // line and writes a rulebook's history file among its others is still between
 // its files after it, beside the control that keeps one and is after its

@@ -32,7 +32,9 @@ type upgradingAll struct {
 	// each are the projects that move, the one the run is in first where it
 	// moves, and then the nested ones in path order. It is never empty.
 	each []upgrading
-	// folder is the folder of the project the run is in.
+	// root and folder are those of the project the run is in, given beside
+	// ErrNothingToUpgrade too.
+	root   model.Root
 	folder string
 	// left says each project that stays as it is, and why.
 	left []project.Said
@@ -73,7 +75,7 @@ func (r upgradeRun) read(ctx context.Context) (upgradingAll, error) {
 	if err != nil {
 		return upgradingAll{}, projectNotReady(err)
 	}
-	all := upgradingAll{folder: l.Folder}
+	all := upgradingAll{root: l.Root, folder: l.Folder}
 	to := upgradeTo{rulebook: l.Pin.Rulebook, source: l.Pin.Source, version: outer.in.To, hash: outer.in.Fingerprint}
 	if idle == nil {
 		all.each = []upgrading{outer}
@@ -85,7 +87,7 @@ func (r upgradeRun) read(ctx context.Context) (upgradingAll, error) {
 		at, hash, locked := lockedAt(rec.Lock)
 		if l.Pin.Version == "" || !locked {
 			// a folder read as it stands: there is no release to move anyone to
-			return upgradingAll{}, idle
+			return upgradingAll{root: l.Root}, idle
 		}
 		to.version, to.hash = at, hash
 	}
@@ -94,7 +96,7 @@ func (r upgradeRun) read(ctx context.Context) (upgradingAll, error) {
 	}
 	switch {
 	case len(all.each) == 0:
-		return upgradingAll{}, leftBeside(idle, all.left, r.names.Mask)
+		return upgradingAll{root: l.Root}, leftBeside(idle, all.left, r.names.Mask)
 	case idle != nil:
 		all.left = append([]project.Said{func(say func(string) string) string {
 			return "this project: it is at release " + say(to.version) + " already"

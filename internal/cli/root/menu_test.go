@@ -231,9 +231,9 @@ type stoppedAt struct {
 
 func (s stoppedAt) CanAsk() bool { return true }
 
-func (s stoppedAt) Pick(string, []model.Choice, string) (string, bool) {
+func (s stoppedAt) Pick(string, []model.Choice, string) (string, model.PickOutcome) {
 	s.stop()
-	return "version", true
+	return "version", model.PickAnswered
 }
 
 // TestACommandPickedAfterAStopIsNotRun: a signal that comes while the menu is
@@ -269,6 +269,45 @@ func TestACommandPickedAfterAStopIsNotRun(t *testing.T) {
 	said := strings.Join(sc.diag.Said, "\n")
 	if n := strings.Count(said, fmt.Sprintf(stopHeard, cause)); n != 1 {
 		t.Errorf("the stop is said %d times, want once:\n%s", n, said)
+	}
+}
+
+// A menu that cannot be shown leaves the person with the help on standard
+// output and the usage ending, as where nobody can answer.
+// Risk: the run ends 0 and prints nothing but the warning, so a script reads a
+// menu that failed as done.
+func TestAMenuThatCannotBeShownPrintsHelpAndEndsUsage(t *testing.T) {
+	t.Parallel()
+	f := world(t)
+	p, out := process(t, f)
+	p, sc := attach(t, p)
+	sc.out.SeedTerminal(porttest.Term{Asking: true, PickFails: true})
+	if code := Execute(context.Background(), p); code != exit.Usage {
+		t.Fatalf("exit %d, want %d (usage)", code, exit.Usage)
+	}
+	if !strings.Contains(out.String(), "Usage:") {
+		t.Errorf("standard output = %q, want the help", out.String())
+	}
+	if got := strings.Join(sc.diag.Said, "\n"); !strings.Contains(got, "no command given") || !strings.Contains(got, "gragas --help") {
+		t.Errorf("standard error = %q, want the reason and the line to type", got)
+	}
+}
+
+// A menu a person backs out of is an answer: nothing is said and the run ends 0.
+func TestAMenuBackedOutOfSaysNothingAndEndsOK(t *testing.T) {
+	t.Parallel()
+	f := world(t)
+	p, out := process(t, f)
+	p, sc := attach(t, p)
+	sc.out.SeedTerminal(porttest.Term{Asking: true, Picks: []string{""}})
+	if code := Execute(context.Background(), p); code != exit.Done {
+		t.Fatalf("exit %d, want %d", code, exit.Done)
+	}
+	if len(sc.out.Picked) != 1 {
+		t.Errorf("picked = %v, want the menu offered once", sc.out.Picked)
+	}
+	if out.String() != "" || sc.output() != "" || len(sc.diag.Said) > 0 {
+		t.Errorf("a menu backed out of said %q %q %q", out.String(), sc.output(), sc.diag.Said)
 	}
 }
 

@@ -6,7 +6,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,6 +15,7 @@ import (
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // steppedErr is a refusal of the state folder as host/fs words one: a fix of
@@ -248,19 +248,19 @@ var d = ending{word: model.Failed, what: "no error's words"}
 		t.Fatalf("the planted endings gave %v of %d, %v; want 2 of 3", bad, read, err)
 	}
 	total := 0
-	err = filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return err
+	for _, e := range repotest.List(t, "..", "") {
+		path := filepath.Join("..", filepath.FromSlash(e.Path))
+		if e.Dir || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			continue
 		}
 		bad, read, err := stepless(path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
 		total += read
 		for _, at := range bad {
 			t.Errorf("%s: a failure worded by an error carries no steps: add model.StepsOf of that error", at)
 		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	if total == 0 {
 		t.Fatal("no ending worded by an error was read; the check read nothing")

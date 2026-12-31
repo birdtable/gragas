@@ -25,7 +25,9 @@ const PinFormat = 1
 func pinKeys() []string { return []string{"format", "rulebooks", "tags"} }
 
 // topMay are the members a pin may hold beside pinKeys.
-func topMay() []string { return []string{"skip", levelMember, renderingsKey} }
+func topMay() []string {
+	return []string{"skip", levelMember, changeMember, renderingsKey, ownKey, nameKey}
+}
 
 // entryKeys are the members every rulebook's entry holds.
 func entryKeys() []string { return []string{"name", "source"} }
@@ -237,6 +239,9 @@ func (r pinReader) parse(data []byte) (model.Pin, pinReader, error) {
 	if pin.Levels, err = r.levels(top); err != nil {
 		return model.Pin{}, r, err
 	}
+	if pin.Changes, err = r.changes(top); err != nil {
+		return model.Pin{}, r, err
+	}
 	return pin, r, nil
 }
 
@@ -283,24 +288,36 @@ func plainOrJSON(s string) string {
 	return asJSONText(s)
 }
 
+// format judges the pin's format member, where it has one.
+func (r *pinReader) format(top *ordered.Map) error {
+	raw, ok := top.Get("format")
+	if !ok {
+		return nil
+	}
+	r.at = top.KeyLine("format")
+	n, isNumber := plainPin(raw).(float64)
+	// 2^53 bounds the integers a double holds exactly, and so a whole
+	// format any JSON reader reads alike.
+	if !isNumber || n >= 1<<53 || n <= -(1<<53) || n != float64(int64(n)) {
+		return r.refuse(r.at, "format must be a whole number, %d, and it is %s", PinFormat, asJSON(plainPin(raw)))
+	}
+	switch format := int64(n); {
+	case format < 1:
+		return r.refuse(r.at, "format %d is not a pin format: write format %d", format, PinFormat)
+	case format > PinFormat:
+		return &PinNotReady{Path: r.file, Line: r.at, Found: format, Reads: PinFormat}
+	}
+	return nil
+}
+
 // keys judges the members of the pin and of its one rulebook's entry, and
 // gathers their values in r.doc, the rulebook's name as rulebook, each with
 // its line in r.lines.
 func (r *pinReader) keys(top *ordered.Map) error {
-	if raw, ok := top.Get("format"); ok {
-		r.at = top.KeyLine("format")
-		n, isNumber := plainPin(raw).(float64)
-		// 2^53 bounds the integers a double holds exactly, and so a whole
-		// format any JSON reader reads alike.
-		if !isNumber || n >= 1<<53 || n <= -(1<<53) || n != float64(int64(n)) {
-			return r.refuse(r.at, "format must be a whole number, %d, and it is %s", PinFormat, asJSON(plainPin(raw)))
-		}
-		switch format := int64(n); {
-		case format < 1:
-			return r.refuse(r.at, "format %d is not a pin format: write format %d", format, PinFormat)
-		case format > PinFormat:
-			return &PinNotReady{Path: r.file, Line: r.at, Found: format, Reads: PinFormat}
-		}
+	if err := r.format(top); err != nil {
+		return err
+	}
+	if _, ok := top.Get("format"); ok {
 		if _, listed := top.Get("rulebooks"); !listed {
 			return &RulebooksMissing{PinError{finding(r.file, max(top.Line, 1), "has no rulebooks member: the pin holds %s", listOf(pinKeys()))}}
 		}
@@ -319,7 +336,7 @@ func (r *pinReader) keys(top *ordered.Map) error {
 	if !ok || entry == nil {
 		return r.refuse(r.at, "rulebooks must be a list of one rulebook, an object that holds %s", listOf(entryKeys()))
 	}
-	return r.members(entry, "a rulebook's entry", entryKeys(), declaredKeys())
+	return r.members(entry, entryWhat, entryKeys(), declaredKeys())
 }
 
 // entryOf is the one entry of rulebooks, which keys has held to its form.
@@ -350,7 +367,8 @@ func (r *pinReader) members(m *ordered.Map, what string, must, may []string) err
 			return r.refuse(line, "%s is not a member of %s: pin format %d %s", memberWord(k), what, PinFormat, holds)
 		}
 		as := k
-		if k == "name" {
+		// an entry's name is the rulebook's, and the pin's own the project's
+		if k == nameKey && what == entryWhat {
 			as = "rulebook"
 		}
 		r.doc[as], r.lines[as] = plainPin(m.Val(k)), line
@@ -445,7 +463,11 @@ func (r pinReader) values() (model.Pin, error) {
 			return model.Pin{}, err
 		}
 	}
-	return model.Pin{Rulebook: rulebook, Source: source, Tags: tags, Format: PinFormat, Version: version, Places: places, Publishers: publishers, NotOurRenderings: left}, nil
+	own, name, err := r.own()
+	if err != nil {
+		return model.Pin{}, err
+	}
+	return model.Pin{Own: own, Name: name, Rulebook: rulebook, Source: source, Tags: tags, Format: PinFormat, Version: version, Places: places, Publishers: publishers, NotOurRenderings: left}, nil
 }
 
 // tags is the pin's list of declared tags: each dimension:name, neither half

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -15,6 +14,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // factsBook is a rulebook of three dimensions, one of them, language, refusing
@@ -70,14 +70,10 @@ func writeFiles(t *testing.T, dir string, files map[string]string) {
 func projectPaths(t *testing.T, dir string) []string {
 	t.Helper()
 	var out []string
-	err := fs.WalkDir(os.DirFS(dir), ".", func(p string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			out = append(out, p)
+	for _, e := range repotest.List(t, dir, "") {
+		if !e.Dir {
+			out = append(out, e.Path)
 		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	return out
 }

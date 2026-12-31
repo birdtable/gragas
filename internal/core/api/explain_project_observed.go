@@ -75,7 +75,8 @@ func sourcesNamed(m plugin.Tool) []string {
 }
 
 // toolRow is tool's row in the unit at dir: its config files and the
-// observation of each entry, at each target the release binds it at.
+// observation of each entry, at each target the release binds it at and the
+// tool's plugin, where it has one, serves.
 func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.ProjectTool {
 	row := model.ProjectTool{Tool: tool, Files: []string{}, Observations: []model.ObservedEntry{}}
 	if r.ask.Readers.Refused != "" {
@@ -83,13 +84,14 @@ func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.Proje
 		return row
 	}
 	var sources []string
+	by := pluginTools{bound: map[string]plugin.Tool{}}
 	if m, found, err := r.manifestOf(ctx, tool); err != nil {
 		row.Unknown = err.Error()
 		return row
 	} else if found && m.Config != nil && m.Config.RuleFiles != nil {
 		return r.ruleFileRow(ctx, row, m, dir)
 	} else if found {
-		sources = sourcesNamed(m)
+		sources, by.bound[tool] = sourcesNamed(m), m
 	}
 	files, err := r.configOf(ctx, tool, dir)
 	if err != nil {
@@ -108,7 +110,7 @@ func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.Proje
 	if len(files) > 0 && path.Dir(files[0].Path) != "." {
 		base = path.Dir(files[0].Path)
 	}
-	for _, target := range r.targetsOf(tool) {
+	for _, target := range r.targetsOf(tool, by) {
 		entries, err := r.entriesOf(ctx, tool, target, files)
 		if err != nil {
 			row.Unknown = err.Error()

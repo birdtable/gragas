@@ -35,7 +35,10 @@ type Process struct {
 	Stdout io.Writer
 	// Stamped and Commit are what the Taskfile stamped, "" in a plain build.
 	Stamped, Commit string
-	Config          config.Config
+	// BuildInfo is what the toolchain wrote into the program, nil to read it
+	// where it is asked. Tests hand one: a test binary names no commit.
+	BuildInfo *debug.BuildInfo
+	Config    config.Config
 	// Problem is what config.Load found wrong with the settings, nil when
 	// nothing: every command ends on it before it runs, and help still
 	// prints.
@@ -150,6 +153,9 @@ type session struct {
 	// elsewhere is the folder a run stands in that is not the working folder,
 	// as it is shown, "" for none.
 	elsewhere string
+	// unblocked is the tools that ran without the network block so far, nil
+	// where the settings turn no block on.
+	unblocked func() []string
 	// stop ends the context the commands hold; nil where no run is made of
 	// this session (the listings of the tree).
 	stop context.CancelFunc
@@ -203,6 +209,10 @@ type session struct {
 	data any
 	// weaker is the lines a plan names as weaker than a rule, for the answer.
 	weaker []string
+	// drafts is the drafts of own rules init's plan offers, for the answer.
+	drafts []string
+	// dropped is the lines of a replaced pin that init's plan names, for the answer.
+	dropped []string
 	// ended is the closing word the run drew, nil before one is; changes are
 	// the lines of what was, or would be, written; fault is the last failure
 	// said, and died the last error the tree said.
@@ -289,6 +299,9 @@ func executeBuilt(ctx context.Context, p Process, built func(*cobra.Command)) (c
 	s.p.World.Store = coreapi.MaskedStore(s.p.World.Store, s.p.World.Owned, s.p.Config.NamesFile)
 	if s.p.ReadStore != nil {
 		s.p.ReadStore = coreapi.MaskedStore(s.p.ReadStore, s.p.World.Owned, s.p.Config.NamesFile)
+	}
+	if s.p.Config.Settings.Sandbox == "netblock" {
+		s.p.World.Steps, s.unblocked = coreapi.UnblockedSteps(s.p.World.Steps)
 	}
 	// Every schema check says a document's words under it too.
 	s.p.World.Schema = coreapi.SaidSchema(s.p.World.Schema, s.p.World.Owned, s.p.Config.NamesFile)

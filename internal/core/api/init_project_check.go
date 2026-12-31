@@ -32,6 +32,7 @@ func (f ProjectInit) pin() model.Pin {
 	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: f.tags(), Version: f.Version, Places: f.Places, Publishers: f.code.answer.Publishers}
 	if f.replaced != nil {
 		// a pin replaced keeps what the project named about itself
+		pin.Own, pin.Name = f.replaced.Own, f.replaced.Name
 		if pin.Places == nil {
 			pin.Places = f.replaced.Places
 		}

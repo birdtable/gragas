@@ -20,7 +20,7 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 		return nil, err
 	}
 	// the words of a command line have no place where no line is asked for
-	if m.Setting != nil && m.Setting.Argv != nil && files.judged.nothing(m) != "" {
+	if why, _ := askedHere(m, ask, files); why != "" && m.Setting != nil && m.Setting.Argv != nil {
 		setting = nil
 	}
 	install, err := installLines(tool, m, ask, files)
@@ -38,7 +38,7 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 // the project has no module or nothing to judge for it.
 func toolRunLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired) ([]model.WiringLine, error) {
 	command, _, err := filledRunLine(tool, m, runWords{Package: ask.Package, Table: ask.Table})
-	if err != nil || command == "" || files.noModule(tool, m) != "" || files.judged.nothing(m) != "" {
+	if why, _ := askedHere(m, ask, files); err != nil || command == "" || why != "" || files.noModule(tool, m) != "" {
 		return nil, err
 	}
 	run := model.WiringLine{Kind: model.WiringRun, Tool: tool, Text: command}
@@ -166,8 +166,9 @@ func oneTool(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired,
 
 // toolHook is the hook line of one wired tool, or why it has none.
 func toolHook(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired) ([]model.WiringLine, string, error) {
-	if why := files.judged.nothing(m); why != "" {
-		return nil, why, nil
+	nothing, forWorkflow := askedHere(m, ask, files)
+	if nothing != "" {
+		return nil, nothing, nil
 	}
 	if why := files.noModule(tool, m); why != "" {
 		return nil, why + ": run it in the module's folder", nil
@@ -194,6 +195,9 @@ func toolHook(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired
 	note := "gragas prints it and never runs it; a slow one may go into the pre-push hook"
 	if strings.Contains(command, presetsAt) && (m.Build == nil || m.Build.Own == nil) {
 		note += "; with it the tool does not read the project's own config"
+	}
+	if forWorkflow {
+		note += "; it is for " + ownWorkflow + ", once that is saved"
 	}
 	place := files.hook(line.Tier, tool, ask.Tiers.table.Wired[line.Tier])
 	return []model.WiringLine{atPlace(line, place, note)}, "", nil

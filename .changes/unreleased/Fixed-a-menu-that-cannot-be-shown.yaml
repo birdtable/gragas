@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  A bare `gragas` whose menu cannot be shown prints the help and ends usage, as where nobody can answer, not 0 with a warning alone.
+time: 2026-12-30T21:30:00Z

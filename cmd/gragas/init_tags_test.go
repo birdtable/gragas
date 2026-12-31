@@ -1,15 +1,17 @@
 package main
 
 import (
-	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // libraryRows are two libraries of a dimension of their own: kit, which no file
@@ -102,21 +104,16 @@ func TestInitTakesTheTagsOfAProject(t *testing.T) {
 func filesOf(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	files := map[string]string{}
-	err := fs.WalkDir(os.DirFS(dir), ".", func(name string, d fs.DirEntry, err error) error {
-		switch {
-		case err != nil:
-			return err
-		case d.IsDir() && d.Name() == ".git":
-			return fs.SkipDir
-		case d.IsDir(), name == ".gragas/history.jsonl": // names the commands that ran
-			return nil
+	for _, e := range repotest.List(t, dir, "") {
+		// the history names the commands that ran
+		if e.Dir || slices.Contains(strings.Split(path.Dir(e.Path), "/"), ".git") || e.Path == ".gragas/history.jsonl" {
+			continue
 		}
-		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name)))
-		files[name] = string(b)
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(e.Path)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[e.Path] = string(b)
 	}
 	return files
 }

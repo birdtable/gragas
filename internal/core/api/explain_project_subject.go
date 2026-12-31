@@ -68,10 +68,10 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 		return model.ProjectExplained{}, err
 	}
 	if subject == model.SubjectPath {
-		out.Rules = pathRules(rows)
+		out.Rules = pathRules(r.shippedRows(ctx, rows))
 	}
 	if subject == model.SubjectRule {
-		says, err := r.heldRuleText(ctx, rows[0])
+		says, err := r.heldRuleText(ctx, r.shippedRows(ctx, rows)[0])
 		if err != nil {
 			return model.ProjectExplained{}, err
 		}
@@ -96,12 +96,30 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 	}
 	r.addPlaces(&out)
 	if out.Subject == model.SubjectEntry && len(out.Observations) == 0 && len(out.NotRead) == 0 {
-		// a line neither the release nor the config holds: no rule explains it
-		out.Observations = append(out.Observations, model.ObservedEntry{Tool: asked[0], Key: asked[1], Word: model.ObservedUnmapped, Rules: []model.RuleID{},
-			Text: "unmapped: no rule explains this entry (" + asked[0] + ")"})
+		out.Observations = append(out.Observations, r.unobserved(asked[0], asked[1]))
 	}
 	r.addElsewhere(ctx, read, out.Observations)
 	return out, r.addWaysOut(ctx, out.Observations)
+}
+
+// unobserved is the entry key of tool that was looked for and is in no
+// observation. A rule that binds it does so only where the tool's plugin serves
+// no target (targetsOf): the entry has no word then, and the text says why. A
+// line neither the release nor the config holds is one no rule explains.
+func (r *projectRead) unobserved(tool, key string) model.ObservedEntry {
+	out := model.ObservedEntry{Tool: tool, Key: key, Word: model.ObservedUnmapped, Rules: []model.RuleID{}, Text: "unmapped: no rule explains this entry (" + tool + ")"}
+	var at []string
+	for _, b := range r.idx.Preset {
+		if b.Tool == tool && b.Key == key && !b.Excluded {
+			out.Rules, at = addNew(out.Rules, []model.RuleID{model.RuleID(b.Rule)}), addNew(at, []string{b.Target})
+		}
+	}
+	if len(at) > 0 {
+		out.Word = ""
+		out.Text = "no release ships this entry (" + tool + "): it is bound only where the tool's plugin does not serve it, at " + strings.Join(at, ", ")
+		out.Page, out.Explorer = pageLink(r.idx.DocsURL, out.Rules[0]), model.ExplorerLink(r.idx.ExplorerURL, out.Rules[0])
+	}
+	return out
 }
 
 // heldRuleText is ruleText with the example pair read of the release as it was
@@ -274,24 +292,4 @@ func typedBelow(folder, rel string, isDir bool) string {
 	}
 	// no file name is read back as a flag or a rule id
 	return "./" + below
-}
-
-// ToolsProject is the tools of the project around start against the release
-// its lock names: each tool the release binds, the config files it reads, and
-// each entry's observation, the entries no rule explains among them. Its words
-// and those of its error are those the names list lets be shown.
-func ToolsProject(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectTools, error) {
-	names, err := projectNames(ctx, p.Owned, ask.NamesFile)
-	if err != nil {
-		return model.ProjectTools{}, err
-	}
-	r, err := readProject(ctx, p, start, pinFile, listedAsk{ask, names})
-	if err != nil {
-		return model.ProjectTools{}, maskedOut(err, names)
-	}
-	out := model.ProjectTools{Release: r.l.Pin.Version, Tools: []model.ProjectTool{}}
-	for _, tool := range r.toolsOf() {
-		out.Tools = append(out.Tools, r.toolRow(ctx, tool, ""))
-	}
-	return maskedTools(out, names), nil
 }

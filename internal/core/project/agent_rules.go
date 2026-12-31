@@ -92,6 +92,15 @@ func nameWord(w string) string {
 	return out.String()
 }
 
+// WithChange is text, a line of a file written for agents, and behind it what
+// the pin's change says of its rule, where it says anything.
+func WithChange(text, changed string) string {
+	if changed == "" {
+		return text
+	}
+	return text + " [this project: " + strings.Join(strings.Fields(changed), " ") + "]"
+}
+
 // groupOf says which files g's rules are for.
 func groupOf(g model.RuleGroup) string {
 	of := "For files of the " + g.Part + " part"

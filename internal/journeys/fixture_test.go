@@ -2,10 +2,11 @@ package journeys
 
 import (
 	"encoding/json"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // fixtureCopy is the fixture rulebook dir below internal/host/assets/fixture,
@@ -14,23 +15,18 @@ func fixtureCopy(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	base := filepath.Join(moduleRoot(), "internal", "host", "assets", "fixture", dir)
 	files := map[string]string{}
-	err := filepath.WalkDir(base, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
+	for _, e := range repotest.ListOrNone(t, base, "") {
+		if e.Dir {
+			continue
 		}
-		b, err := os.ReadFile(p)
+		b, err := os.ReadFile(filepath.Join(base, filepath.FromSlash(e.Path)))
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
-		rel, err := filepath.Rel(base, p)
-		if err != nil {
-			return err
-		}
-		files[filepath.ToSlash(rel)] = string(b)
-		return nil
-	})
-	if err != nil || len(files) == 0 {
-		t.Fatalf("fixture/%s: %d files, %v", dir, len(files), err)
+		files[e.Path] = string(b)
+	}
+	if len(files) == 0 {
+		t.Fatalf("fixture/%s: no files", dir)
 	}
 	return files
 }

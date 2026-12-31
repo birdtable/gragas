@@ -28,13 +28,16 @@ Keys of a rule line:
 |---|---|---|
 | `id` | yes | `part.concern.number`. Frozen at birth and never reused: a rule that goes away is retired with `replaced_by`, and the id stays ([ids](ids.md)). Never starts with `gragas`, the word the engine's own check ids start with, whatever the rule's status (see [structure](structure.md)) |
 | `statement` | yes | One sentence in the imperative. It uses terms as [terms](terms.md) defines them |
-| `strength` | yes | `must`, `should` or `may` |
-| `status` | yes | `proposed`, `trial`, `active` or `retired`. Typed by people. Standing is derived from the status, the bindings and their proof, and is never a key |
+| `strength` | at bindings | `must`, `should` or `may`. Left out of a rule with no binding, it reads as `should` |
+| `status` | at bindings | `proposed`, `trial`, `active` or `retired`; left out of a rule with no binding, it reads as `proposed`. Typed by people. Standing is derived from the status, the bindings and their proof, and is never a key |
 | `replaced_by` | no | The id of the rule that replaced this one, on a retired rule |
 | `review_by` | no | A date, `yyyy-mm-dd`. An active rule carries one |
 | `zero_by` | no | A date by which a binding is to hold the rule. A `must` or `should` still planned after it is a finding |
-| `origin` | yes | `authored`, `imported` or `migrated` |
+| `origin` | at bindings | `authored`, `imported` or `migrated`. Left out of a rule with no binding, it reads as `authored` |
 | `files` | no | The path patterns of the files the rule is about, or `repository` alone for the repository as a whole. Left out: not said. It does not change where the rule applies; it does narrow the changed files a review asks the rule of |
+| `replaces` | no | In a project's own folder, the rule of the rulebook this one switches off, once this one is active. In a rulebook it has no effect, and `gragas validate` says so |
+| `replaces.rule` | yes | That rule's id |
+| `replaces.reason` | yes | Why it is switched off |
 | `scopes` | no | The scope the rule applies in, by its id in the table `scopes`: a list of one. A rule applies only in its own part, the first word of its id. With no scope it applies wherever that part is. A rule's scope excludes no tag |
 | `tags` | no | The tags the rule is filed under |
 | `reasoning` | no | Why the rule exists |
@@ -119,7 +122,7 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 | `exemptions[].reason` | yes | Why |
 | `files` | no | The files the rule is about |
 | `id` | yes | `part.concern.number` |
-| `origin` | yes | `authored`, `imported` or `migrated` |
+| `origin` | at bindings | `authored`, `imported` or `migrated` |
 | `owner` | no | Who answers for the rule. No line holds it |
 | `pairs` | no | The example pairs |
 | `pairs[].number` | yes | The pair's folder, from 1 |
@@ -135,6 +138,9 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 | `relations.depends` | no | Rule ids |
 | `relations.relates` | no | Rule ids |
 | `replaced_by` | no | The rule that replaced this one |
+| `replaces` | no | The rule of the rulebook an own rule of a project switches off |
+| `replaces.reason` | yes | Why |
+| `replaces.rule` | yes | Its id |
 | `review_by` | no | A date |
 | `scope` | no | Where the rule applies, which a line gives by the scope ids of `scopes` |
 | `scope.kinds` | no | The kinds of that scope |
@@ -146,8 +152,8 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 | `sources[].says` | no | What the source says there |
 | `sources[].where` | no | The place inside the source |
 | `statement` | yes | The rule in one sentence |
-| `status` | yes | `proposed`, `trial`, `active` or `retired` |
-| `strength` | yes | `must`, `should` or `may` |
+| `status` | at bindings | `proposed`, `trial`, `active` or `retired` |
+| `strength` | at bindings | `must`, `should` or `may` |
 | `zero_by` | no | A date |
 
 ## Target types
@@ -166,7 +172,7 @@ A pair that proves a secret scanner needs a bad example holding a token the scan
 
 ## What a rule needs to leave proposed (S24)
 
-A rule line needs only `id`, `statement`, `strength`, `status` and `origin`. The rest is what S24 asks of a promotion, not of the line's shape. No command promotes a rule yet. A promotion is to refuse a rule that lacks a field and to name every one that is missing, and the list says what it asks for:
+A rule line needs only `id` and `statement`, and with a binding `strength`, `status` and `origin` too. Where a rule with no binding leaves those three out, it reads as `should`, `proposed` and `authored`: a draft. The rest is what S24 asks of a promotion, not of the line's shape. No command promotes a rule yet. A promotion is to refuse a rule that lacks a field and to name every one that is missing, and the list says what it asks for:
 
 - Every rule needs at least one source before it leaves proposed. The owner's own recorded decision counts as a source of kind `own-decision`.
 - A `must` or `should` becomes trial or active only with a source, a decision and an example pair. A `may` becomes active with a source and a decision, and needs a pair once it is bound. Without them the promotion is refused and the rule stays where it was.

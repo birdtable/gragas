@@ -31,25 +31,26 @@ type PluginAddAsk struct {
 // through the one write path, so a run that stops early is rolled back by the
 // journal and leaves no lock naming a half bundle. The plan is
 // plugins.PlanAdd, made from what the tree holds when Plan runs; nothing to do
-// is a plan with no target.
+// is a plan with no target. It may write the lock and the folder of the bundle
+// asked for, whatever the plan names. What the first reading refuses ends it,
+// but for a rulebook with an open run, which is read again after the roll-back.
+// Where that brings back a project's pin the plan is refused (addedElsewhere).
 func PluginAdd(ctx context.Context, p port.Ports, ask PluginAddAsk) (*Change, *model.Refusal, error) {
 	mask, err := planWords(p.Owned, ask.Ask.NamesFile)
 	if err != nil {
 		return nil, nil, err
 	}
-	first, err := pluginAddPlan(p, ask)
-	if err != nil {
+	if _, err := pluginAddPlan(p, ask); err != nil && !runOpen(ctx, p, ask.Ask.Root, ask.Ask) {
 		return nil, nil, err
 	}
 	var cur plugins.AddPlan
-	paths := make([]string, 0, len(first.Targets))
-	for _, t := range first.Targets {
-		paths = append(paths, t.Path)
-	}
 	spec := Spec{
 		Command: ask.Ask.Command, Applies: ask.Ask.Applies, Engine: ask.Ask.Engine, Run: ask.Ask.Run,
-		Scope: paths,
-		Plan: func(context.Context) (model.Plan, error) {
+		Scope: bundleScope(ask.Ref),
+		Plan: func(ctx context.Context) (model.Plan, error) {
+			if err := stillOwn(ctx, p, ask.Ask, addsHeld()); err != nil {
+				return model.Plan{}, err
+			}
 			m, err := pluginAddPlan(p, ask)
 			if err != nil {
 				return model.Plan{}, err
@@ -65,6 +66,15 @@ func PluginAdd(ctx context.Context, p port.Ports, ask PluginAddAsk) (*Change, *m
 	}
 	return NewChange(p, ask.Ask.Root, spec), nil, nil
 }
+
+// bundleScope is what adding the bundle ref may write: the plugin lock and every
+// file below the folder a bundle of that name and version lies in.
+func bundleScope(ref model.PluginRef) []string {
+	return []string{pluginbundle.PluginLockPath, bundleFiles(ref)}
+}
+
+// bundleFiles is every file below the folder of the bundle ref, as a scope.
+func bundleFiles(ref model.PluginRef) string { return path.Join(pluginbundle.FolderOf(ref), "**") }
 
 // addLines are the plan's lines: each file and the lock entry, and that the add
 // approves nothing, each word as say lets it be said.

@@ -14,12 +14,13 @@
 # file	function	target
 cmd/gragas-crash/plant.go	plant	FuzzPlant
 cmd/gragas-dev/taskrun.go	parseGoPrivate	FuzzParseGoPrivate
-cmd/gragas-dev/affected.go	affectedPackages	FuzzAffectedPackages
 cmd/gragas-dev/presetplugins.go	readPresetCheck	FuzzReadPresetCheck
 cmd/gragas-dev/selfcheck.go	judgeSelfCheck	FuzzJudgeSelfCheck
 cmd/gragas-dev/surface.go	withContractPackage	-	the surface diff's read of the export list gragas-generate writes in the tree
 cmd/gragas-release/built.go	readBuilt	FuzzReadBuilt
 cmd/gragas-release/draft.go	readReleases	FuzzReadReleases
+cmd/gragas-release/sbom.go	readFonts	FuzzReadFonts
+cmd/gragas-release/sbomheld.go	readSBOM	FuzzReadSBOM
 cmd/gragas-release/verify.go	marked	FuzzMarked
 internal/canon/decode.go	Decode	FuzzDecode
 internal/dev/generate/page_rows.go	PageQueries	FuzzPageQueries
@@ -41,7 +42,7 @@ internal/ordered/element.go	ElementLine	FuzzParseJSON
 internal/core/api/docs_profile.go	notJSON	FuzzNotJSON
 internal/core/api/explorer_copy.go	ReadExplorerCopy	FuzzExplorerCopy
 internal/core/api/mask_document.go	documentMask.hide	FuzzMaskDocument
-internal/core/api/mask_document.go	markHidden	FuzzMaskDocument
+internal/core/api/mask_document.go	withMember	FuzzMaskDocument
 internal/core/api/page_documents.go	readJSON	FuzzPageDocuments
 internal/core/api/page_mask.go	spelt	FuzzMaskedJSON
 internal/core/api/page_mask.go	walkedJSON	FuzzMaskedJSON

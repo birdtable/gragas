@@ -34,7 +34,7 @@ const LocalSource = "local"
 // project whose plugins are the rulebook's it pins, the add is refused before
 // the folder is opened (addedElsewhere).
 func PluginAddFrom(ctx context.Context, p port.Ports, dir string, ask model.ChangeAsk) (*Change, *model.Refusal, error) {
-	if r, err := addedElsewhere(ctx, p, ask, toType("gragas plugin approve --from-lock")); r != nil || err != nil {
+	if r, err := addedElsewhere(ctx, p, ask, addsHeld()); r != nil || err != nil {
 		return nil, r, err
 	}
 	add, err := addAskFrom(p, dir, ask)

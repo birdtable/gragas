@@ -17,6 +17,16 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// ListsAt is a report whose upstream lists lie at the paths given, for the test
+// of where preset may write.
+func ListsAt(paths ...string) PresetReport {
+	var rep PresetReport
+	for _, at := range paths {
+		rep.lists = append(rep.lists, PresetFile{Tool: "lint-a", Path: at, Data: []byte("{}\n")})
+	}
+	return rep
+}
+
 // MaxRead is the most a repository run reads of one tracked file, for the
 // tests of the capped read.
 const MaxRead = maxRead
@@ -338,18 +348,25 @@ type BareBuild = bareBuild
 
 // AgentsBuiltWith builds the facts the agent files of the project at start are
 // written from, with added for the pin to take. No harness is opened.
-func AgentsBuiltWith(ctx context.Context, p port.Ports, start string, tables []model.StoreFile, added []model.Skip) error {
+func AgentsBuiltWith(ctx context.Context, p port.Ports, start string, ask ProjectAsk, tables []model.StoreFile, added []model.Skip) error {
 	root, err := p.Tree.Open(start)
 	if err != nil {
 		return err
 	}
-	today := func() string { return "2026-11-22" }
-	_, err = agentsFrom(ctx, p, agentSource{root: root, start: start, tables: tables, today: today, added: added,
-		names: ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.json", State: ".gragas/state.json", Manifest: ".gragas/manifest.json"}})
+	ask.Today = func() string { return "2026-11-22" }
+	ask.Files = ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.json", State: ".gragas/state.json", Manifest: ".gragas/manifest.json"}
+	_, err = agentsFrom(ctx, p, agentSource{root: root, start: start, tables: tables, added: added, ask: ask})
 	return err
 }
 
 // WeakerOf is weakerOf, for the rows on what a record may hold.
 func WeakerOf(tool string, line plugin.CompareLine, files []plugin.File, root string) []project.WeakerLine {
 	return weakerOf(tool, line, files, root)
+}
+
+// VerifyApart is the packages a verify plan of the project at start found to
+// read their own config of each tool.
+func VerifyApart(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (map[string]string, error) {
+	planned, err := planVerify(ctx, p, start, pinFile, verifyAsk{ProjectAsk: ask, Say: func(s string) string { return s }})
+	return planned.apart, err
 }

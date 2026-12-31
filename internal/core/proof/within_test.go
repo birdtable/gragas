@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/proof"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // withinCase is one line of testdata/within_paths.txt.
@@ -77,6 +78,36 @@ func TestOneFindingOutsideTheFolderRefusesTheWholeOutput(t *testing.T) {
 			got, err := proof.Within(c.dir, []string{c.path, c.dir + "/../x.go"})
 			if !errors.Is(err, proof.ErrOutput) || got != nil {
 				t.Errorf("Within(%q, [%q, a climb]) = %q, %v, want ErrOutput", c.dir, c.path, got, err)
+			}
+		})
+	}
+}
+
+// TestARefusedFindingIsSaidWithoutTheScratchFoldersName: a path that is refused
+// is still refused, in words that hold neither the folder the tool ran in nor
+// the made folder it is in, in either separator or in both.
+//
+// Risk: a refusal says a name that differs from run to run. Planted failure:
+// the path is said as it came.
+func TestARefusedFindingIsSaidWithoutTheScratchFoldersName(t *testing.T) {
+	t.Parallel()
+	sc := model.Scratch{Dir: "/scratch/made-7/app", Made: "/scratch/made-7"}
+	for name, c := range map[string]struct{ path, says string }{
+		"the folder itself":              {sc.Dir, "names the scratch folder, outside the folder"},
+		"the folder and a slash":         {sc.Dir + "/", "names the scratch folder: "},
+		"a climb out of the folder":      {sc.Dir + "/../x.go", "names ../x.go: "},
+		"the made folder":                {sc.Made, "names the scratch folder, outside the folder"},
+		"a path beside the folder":       {sc.Made + "/other/x.go", "names other/x.go, outside the folder"},
+		"a path elsewhere":               {"/elsewhere/x.go", "names /elsewhere/x.go, outside the folder"},
+		"a relative climb, as it came":   {strings.ReplaceAll("../x.go", "/", "\\"), "names " + strings.ReplaceAll("../x.go", "/", "\\") + ": "},
+		"a path of both separators":      {strings.Replace(sc.Made+"/other/x.go", "/", "\\", 2), "names other/x.go, outside the folder"},
+		"a path of the other separators": {strings.ReplaceAll(sc.Made+"/other/x.go", "/", "\\"), "names other/x.go, outside the folder"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			err := proof.WithinScratch(sc, c.path)
+			if !errors.Is(err, proof.ErrOutput) || !strings.Contains(err.Error(), c.says) || strings.Contains(err.Error(), "made-7") {
+				t.Errorf("a finding on %q: %v; want it refused, saying %q and no scratch folder", c.path, err, c.says)
 			}
 		})
 	}

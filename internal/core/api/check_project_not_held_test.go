@@ -159,11 +159,6 @@ func TestNothingClearsAReleaseNotHeld(t *testing.T) {
 		"an exemption": func(files map[string]string, _ *project.Records, _ *[]model.Skip) {
 			files["gate/exemptions.json"] = exempt
 		},
-		"a baseline": func(_ map[string]string, r *project.Records, _ *[]model.Skip) {
-			for id, tool := range rules {
-				r.Baselines.Baselines = append(r.Baselines.Baselines, model.Baseline{ID: "b-" + id, Rule: id, Tool: tool, Count: 9, Owner: "o", ZeroBy: "2099-01-01"})
-			}
-		},
 	} {
 		for kind, c := range map[model.GateKind]struct {
 			copied map[string]string
@@ -179,7 +174,7 @@ func TestNothingClearsAReleaseNotHeld(t *testing.T) {
 				var skips []model.Skip
 				clear(files, &records, &skips)
 				w, l, a := tabledWorld(t, files, nil)
-				l.Pin.Skips, l.Records.Baselines = skips, records.Baselines
+				l.Pin.Skips = skips
 				if c.folder {
 					onFolder(w, &l)
 				}
@@ -190,7 +185,7 @@ func TestNothingClearsAReleaseNotHeld(t *testing.T) {
 				if f := ofKind(got, kind); len(f) != 1 || !f[0].Fails() {
 					t.Errorf("findings = %+v, want one of %s, which fails", got.Findings, kind)
 				}
-				for _, refused := range []model.GateKind{model.GateExemption, model.GateOrphanedWaiver, model.GateBaselineGrown} {
+				for _, refused := range []model.GateKind{model.GateExemption, model.GateOrphanedWaiver} {
 					if f := ofKind(got, refused); len(f) != 0 {
 						t.Errorf("findings = %+v, want the record taken", f)
 					}

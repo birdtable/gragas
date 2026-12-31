@@ -52,7 +52,7 @@ func ofOtherParts(book model.Book, units []unit, sc scoped, sources []audit.Sour
 	}
 	var rows []model.NotChecked
 	if unread != "" {
-		rows = append(rows, model.NotChecked{Msg: unread + ", so whether a unit shows a part is not known and tools of other parts are asked for as before"})
+		rows = append(rows, model.NotChecked{Msg: partsUnread(unread)})
 	}
 	for _, line := range slices.Sorted(maps.Keys(said)) {
 		rows = append(rows, model.NotChecked{Msg: line})
@@ -73,6 +73,12 @@ func ofOtherParts(book model.Book, units []unit, sc scoped, sources []audit.Sour
 		rows = append(rows, model.NotChecked{Tool: b.Tool, Left: left, Msg: b.Tool + ": no tool of these rules is for this project's parts, so they were not checked: " + strings.Join(rules, ", ")})
 	}
 	return out, rows
+}
+
+// partsUnread is the row of a look for the parts' signs that ended early, for
+// the reason unread.
+func partsUnread(unread string) string {
+	return unread + ", so whether a unit shows a part is not known and tools of other parts are asked for as before"
 }
 
 // askedOf is bs without the tools gone says are of no unit's parts.

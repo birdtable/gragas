@@ -3,8 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/contract"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // releaseFixture is a release folder as `gragas release` lays out its files:
@@ -31,30 +32,27 @@ func TestReleaseFixtureLoadsWithARuleForAFileAndOneForAPackage(t *testing.T) {
 	names := contract.TableFiles()
 	var files []model.StoreFile
 	var lines []byte
-	err := filepath.WalkDir(releaseFixture, func(at string, e fs.DirEntry, err error) error {
-		if err != nil || e.IsDir() {
-			return err
+	for _, e := range repotest.List(t, releaseFixture, "") {
+		if e.Dir {
+			continue
 		}
+		at, name := filepath.Join(releaseFixture, filepath.FromSlash(e.Path)), path.Base(e.Path)
 		data, err := os.ReadFile(at)
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
 		switch {
 		case filepath.Base(filepath.Dir(at)) == "rules":
 			lines = append(lines, data...)
-		case e.Name() == "rulebook.json":
+		case name == "rulebook.json":
 			var row bytes.Buffer
 			if err := json.Compact(&row, data); err != nil {
-				return err
+				t.Fatal(err)
 			}
 			files = append(files, model.StoreFile{Name: names["rulebook_file"], Data: append(row.Bytes(), '\n')})
 		default:
-			files = append(files, model.StoreFile{Name: e.Name(), Data: data})
+			files = append(files, model.StoreFile{Name: name, Data: data})
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	files = append(files, model.StoreFile{Name: names["rule_lines"], Data: lines})
 	store := hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)

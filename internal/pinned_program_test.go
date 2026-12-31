@@ -11,7 +11,7 @@ import (
 
 // pinnedProgram is the .tools/bin copy of a tool task tools places, held to
 // tools.yaml's pin: by the sha256 of its program when it is a downloaded release
-// program, and by its build info against tools/go.sum, as task tools-check holds
+// program, and by its build info against its sum file in tools, as task tools-check holds
 // it, when it is built from source (a source build matches no release sha).
 // It puts .tools/bin first on
 // PATH for the test, so a command built by name after it is the pinned program.

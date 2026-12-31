@@ -6,8 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
 // ruleEnv is the isolated environment of a rule command: fresh state folders
@@ -150,17 +151,14 @@ func localParent(t *testing.T, dir string, env map[string]string) string {
 func cachedParent(t *testing.T, env map[string]string) bool {
 	t.Helper()
 	found := false
-	err := filepath.WalkDir(filepath.Join(appFolders(t, env).Cache, "releases"), func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() && d.Name() == "rulebook.json" {
+	releases := filepath.Join(appFolders(t, env).Cache, "releases")
+	if _, err := os.Stat(releases); os.IsNotExist(err) {
+		return false
+	}
+	for _, e := range repotest.ListOrNone(t, releases, "") {
+		if !e.Dir && path.Base(e.Path) == "rulebook.json" {
 			found = true
 		}
-		return nil
-	})
-	if err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
 	}
 	return found
 }

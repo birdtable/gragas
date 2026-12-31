@@ -9,6 +9,13 @@
       "points": 6
     },
     {
+      "command": "raise",
+      "covers": ["raise"],
+      "seed": "waiting",
+      "args": ["raise", "std.errors.1", "--apply"],
+      "points": 6
+    },
+    {
       "command": "rule",
       "covers": ["rule demote", "rule edit", "rule new", "rule promote", "rule retire"],
       "seed": "tables",
@@ -145,9 +152,8 @@
     {
       "command": "baseline",
       "covers": ["baseline"],
-      "seed": "project",
-      "args": ["baseline", "legacy-errors", "--rule", "go.errors.1", "--tool", "linter", "--count", "3", "--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--ticket", "acme/api#12", "--apply"],
-      "points": 4
+      "outside": "baseline --apply writes the record of old findings through the journalled path every project plan writes by, but it first asks the tool's approved plugin to read the report, and no workload seeds a project with one yet",
+      "exit": "when a workload seeds a project with an approved plugin that reads a report"
     },
     {
       "command": "docs",
@@ -176,6 +182,20 @@
       "seed": "switchable",
       "args": ["switch", "globex", "2.0.0", "--from", "https://rules.example.test/globex.git", "--content-hash", "t2:b7f5bab06dec03494d305c4adabd46e88a1310e85c655ec6df12775bb15b6f66", "--confirm", "globex", "--apply"],
       "points": 6
+    },
+    {
+      "command": "archive",
+      "covers": ["archive"],
+      "seed": "archivable",
+      "args": ["archive", "fixture-parent", "--confirm", "example", "--apply"],
+      "points": 6
+    },
+    {
+      "command": "leave",
+      "covers": ["leave"],
+      "seed": "placed",
+      "args": ["leave", "--keep-settings", "--apply"],
+      "points": 18
     }
   ]
 }

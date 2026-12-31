@@ -18,7 +18,7 @@ import (
 // servedAt is whether bd is at one of targets, those its plugin's manifest
 // lists. An entry at another is left out, as a release leaves it out.
 func servedAt(targets []plugin.Target, bd model.Binding) bool {
-	return slices.Contains(targets, plugin.Target(bd.Target))
+	return link.Serves(targets, bd)
 }
 
 // heldPlaces reports whether lock, read from file, holds a placed file, and

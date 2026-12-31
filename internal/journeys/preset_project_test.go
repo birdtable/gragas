@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -127,6 +128,45 @@ func ownCommit(t *testing.T, dir string, env map[string]string) {
 	commitAll(t, dir, env)
 }
 
+// onlyTheUnservedRules: the one finding of the document that ends the check
+// names the release's two must rules no plugin serves, and no row says a kind
+// is unnamed.
+func onlyTheUnservedRules(t *testing.T, stdout string) {
+	t.Helper()
+	type finding struct {
+		Kind  string `json:"kind"`
+		Msg   string `json:"msg"`
+		Fails bool   `json:"fails"`
+	}
+	var doc struct {
+		Findings []finding `json:"findings"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+		t.Fatalf("check --json writes no document: %v\n%s", err, stdout)
+	}
+	var ending []finding
+	for _, f := range doc.Findings {
+		if f.Fails {
+			ending = append(ending, f)
+		}
+	}
+	if len(ending) != 1 || ending[0].Kind != "not-judged" {
+		t.Fatalf("the findings that end the check are %+v, want the one of the rules not judged", ending)
+	}
+	for _, want := range []string{
+		"2 must rules are not judged",
+		"base.errors.1: is bound only where no plugin of its tool serves it: golangci-lint at config",
+		"go.layout.2: is bound only where no plugin of its tool serves it: golangci-lint at config, golangci-lint at dependency",
+	} {
+		if !strings.Contains(ending[0].Msg, want) {
+			t.Errorf("the finding lacks %q: %q", want, ending[0].Msg)
+		}
+	}
+	if strings.Contains(stdout, "names no kind") {
+		t.Errorf("check after the git add says a kind is unnamed:\n%s", stdout)
+	}
+}
+
 // addedAsCheckSays: check names the git add of the folder of the placed file
 // git does not track, and once that line is run as printed it says so no more.
 // No plugin here reads the tool, so check stays not ready for that alone.
@@ -174,15 +214,12 @@ func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
 	ends(t, "init --apply", run(t, dir, env, append(args, "--apply")...), 0, "done", "git add -- .gragas/presets")
 	addedAsCheckSays(t, "after init", dir, env)
 	// No plugin here reads the tool the release binds, so check judges none of
-	// its rules and is not ready. That is its one reason: no finding, and no
-	// kind left unnamed. A first check that ends 0 is not shown here.
-	checked := run(t, dir, env, "check")
-	ends(t, "check after the git add", checked, 4, "golangci-lint: no reader is held for this tool")
-	for _, other := range []string{"Findings that end the check", "names no kind"} {
-		if said := flat(checked.stdout + checked.stderr); strings.Contains(said, other) {
-			t.Errorf("check after the git add says %q:\n%s", other, said)
-		}
-	}
+	// its rules and is not ready. Two of its must rules are bound only at
+	// targets the tool's plugin doesn't serve, which is the one finding that
+	// ends it; no kind is left unnamed. A first check that ends 0 is not shown
+	// here.
+	ends(t, "check after the git add", run(t, dir, env, "check"), 4, "golangci-lint: no reader is held for this tool")
+	onlyTheUnservedRules(t, run(t, dir, env, "check", "--json").stdout)
 	if got := read(t, dir, placedPreset); got != want {
 		t.Fatalf("init placed\n%s\nwant the release's\n%s", got, want)
 	}

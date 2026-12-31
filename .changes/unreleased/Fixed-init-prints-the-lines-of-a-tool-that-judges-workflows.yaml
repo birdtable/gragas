@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  In a project with no CI of its own, `gragas init` now prints the hook, run and setting lines of a tool that only judges workflows, as it already printed the tool's CI line: `gragas check` asks for them once the printed workflow is saved. The hook line says it is for that workflow.
+time: 2026-12-30T22:50:00Z

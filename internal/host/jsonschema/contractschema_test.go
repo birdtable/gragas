@@ -41,7 +41,7 @@ func contractDocuments() map[string]string {
 
 func contractSchema(t *testing.T) port.Schema {
 	t.Helper()
-	s, err := jsonschema.FromAssets(disk{}, contractRoot)
+	s, err := jsonschema.FromAssets(disk{t}, contractRoot)
 	if err != nil {
 		t.Fatalf("the contract schemas do not compile: %v", err)
 	}
@@ -50,7 +50,7 @@ func contractSchema(t *testing.T) port.Schema {
 
 func contractNames(t *testing.T) []string {
 	t.Helper()
-	l, err := disk{}.List(contractRoot)
+	l, err := disk{t}.List(contractRoot)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -30,6 +30,8 @@ const (
 // ListedRule is one rule of the list, each rule once.
 type ListedRule struct {
 	Rule RuleID
+	// Own says the rule is one of the project's own.
+	Own bool
 	// From is the rulebook the rule is taken from.
 	From     string
 	Strength Strength
@@ -58,6 +60,10 @@ const (
 	// DiffOwnLine is a line of the project's own linter file that gives the
 	// rule something else than the release does.
 	DiffOwnLine = "own_line"
+	// DiffChanged is a line of the pin's change: the rule holds with another
+	// value. check --list --json leaves it out, as the contract has no kind
+	// for it.
+	DiffChanged = "changed"
 )
 
 // RuleDifference is one line by which the project differs on a rule. What
@@ -65,10 +71,49 @@ const (
 type RuleDifference struct {
 	// Path is where, "." for the whole project.
 	Kind, Path, Reason, Owner, ApprovedBy, Until string
+	// Value says of a line of change which setting gets which value.
+	Value string
 	// Word and Line say of an own line how it stands to the release and where;
 	// the screen names them and the document does not.
 	Word OwnWord
 	Line int
+}
+
+// Masked is d with each word of a line of change as say has it. A word is asked
+// about whole, before ChangeSaid cuts it: a names list knows no half a name.
+func (d RuleDifference) Masked(say func(string) string) RuleDifference {
+	d.Value, d.Path, d.Reason, d.Owner, d.ApprovedBy = say(d.Value), say(d.Path), say(d.Reason), say(d.Owner), say(d.ApprovedBy)
+	return d
+}
+
+// ChangeSaid is a line of the pin's change in words: what, where, why and by
+// whom. The words are the project's, so each is escaped and a long one is cut.
+func (d RuleDifference) ChangeSaid() string {
+	out := "changed " + cutShown(d.Value) + " in " + cutShown(d.Path) + " because " + cutShown(d.Reason)
+	if d.Owner != "" {
+		out += " by " + cutShown(d.Owner)
+	}
+	if d.ApprovedBy != "" {
+		out += " approved by " + cutShown(d.ApprovedBy)
+	}
+	return out
+}
+
+// mostSaid is the most bytes of one word of a line of change that is shown.
+const mostSaid = 200
+
+// cutShown is text as Shown, cut after mostSaid bytes of it at a whole
+// character, with "..." where it is cut.
+func cutShown(text string) string {
+	if len(text) > mostSaid {
+		at := mostSaid
+		// a byte 10xxxxxx is inside a character, not its first
+		for at > 0 && text[at]&0xC0 == 0x80 {
+			at--
+		}
+		text = text[:at] + "..."
+	}
+	return Shown(text)
 }
 
 // Whether a project takes a rule, by its pin and release alone.

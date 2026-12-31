@@ -58,9 +58,35 @@
           "plugin": {"type": "string", "minLength": 1}
         }
       }
+    },
+    "waits": {
+      "type": "array",
+      "minItems": 1,
+      "description": "The rules an upgrade found new, stricter or looser and no person has raised, a row an entry. Left out where nothing waits.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["rule", "tool", "target", "key", "since", "waiting"],
+        "properties": {
+          "rule": {"type": "string", "minLength": 1},
+          "tool": {"type": "string", "minLength": 1},
+          "target": {"type": "string", "minLength": 1},
+          "key": {"type": "string", "minLength": 1},
+          "since": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "The day the rule began to wait."},
+          "held": {"$ref": "#/$defs/setting", "description": "What is in force until the rule is raised, left out for a rule that was not in force."},
+          "waiting": {"$ref": "#/$defs/setting", "description": "What the release holds, in force once the rule is raised."},
+          "looser": {"const": true, "description": "What waits reports less than what is in force."}
+        }
+      }
     }
   },
   "$defs": {
+    "setting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity"],
+      "properties": {"severity": {"enum": ["error", "warning", "info", "off"]}, "value": {}, "options": {"type": "object"}, "filled": {"type": "array", "description": "The bindings behind an entry that places fill, as the release writes them: each build fills them anew, so that options follows a place the pin moves.", "items": {"type": "object", "additionalProperties": false, "required": ["rule"], "properties": {"rule": {"type": "string"}, "options": {"type": "object"}, "fills": {"type": "object"}}}}}
+    },
     "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
     "release": {
       "type": "object",

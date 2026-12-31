@@ -109,6 +109,9 @@ type ProjectExplained struct {
 	// sentence for each that is not held somewhere, held everywhere for want of
 	// a name, or waiting.
 	Places []string `json:"places,omitempty"`
+	// Changes are what the pin's lines of change say of the rules named above,
+	// one sentence a rule.
+	Changes []string `json:"changes,omitempty"`
 }
 
 // RuleText is what a release says of one rule. Display only.

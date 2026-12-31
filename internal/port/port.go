@@ -692,11 +692,6 @@ type Remote interface {
 	// same way. A root outside the releases cache, or one in it that is
 	// neither, is refused by name, matching ErrOutside, and nothing is removed.
 	Discard(ctx context.Context, root model.Root) error
-	// Commit commits the named paths, relative to root and slash-separated,
-	// with message, and answers the full object name of the new commit. No
-	// path, or a path with no change, is an error and makes no commit; an
-	// empty message is refused.
-	Commit(ctx context.Context, root model.Root, paths []string, message string) (string, error)
 	// TagFolder stores folder, an absolute folder that may lie outside root's
 	// work tree, in the repository at root: one commit whose tree is every
 	// file under folder, whose one parent is the commit HEAD names (none when
@@ -708,7 +703,8 @@ type Remote interface {
 	// is the one ref it writes. A tag of that name already there is an error
 	// matching fs.ErrExist, and it is not moved; with no identity set it is
 	// an error naming what is missing, and nothing is made. An empty message
-	// is an error.
+	// is an error, and so is a file under folder that the tree written lacks:
+	// no commit and no tag is made then.
 	TagFolder(ctx context.Context, root model.Root, folder, name, message string) (model.FolderTag, error)
 }
 
@@ -895,10 +891,10 @@ type Terminal interface {
 	CanAsk() bool
 	// Pick offers choices, in order, under title and answers the Value of the one
 	// picked, one line each. It never fails. flag is what answers the pick without a terminal, shown under the title
-	// so a person learns the shorter way (cli.environment.14). picked is false
-	// when nobody can answer, when choices is empty and when the person backed
-	// out, which is an answer and says nothing.
-	Pick(title string, choices []model.Choice, flag string) (value string, picked bool)
+	// so a person learns the shorter way (cli.environment.14). outcome says how
+	// the menu ended, and value is empty for every outcome but
+	// model.PickAnswered.
+	Pick(title string, choices []model.Choice, flag string) (value string, outcome model.PickOutcome)
 }
 
 // Ports is every port gragas reaches the world through, filled once by

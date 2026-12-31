@@ -251,7 +251,7 @@ func TestEachSharedCallRowIsRedOutsideItsOwner(t *testing.T) {
 				for _, a := range c.Allow {
 					files[a.Package+"/allowed.go"] = callFile(path, name, isType, true)
 				}
-				if c.Tests != nil {
+				if c.Tests.Spares(pr.Call) {
 					files[outside+"/spared_test.go"] = callFile(path, name, isType, false)
 				}
 				says := layers.SharedRule + ": " + c.Name + " belongs to " + c.Owner
@@ -273,10 +273,10 @@ func TestEachSharedCallRowIsRedOutsideItsOwner(t *testing.T) {
 				files[outside+"/plant_test.go"] = callFile(path, name, isType, false)
 				delete(files, outside+"/spared_test.go")
 				out, ok = lint(t, bin, writeModule(t, files), forbidigo())
-				if c.Tests == nil && (ok || !said(out, outside+"/plant_test.go", says)) {
-					t.Errorf("a test file of %s naming %s gave ok=%v, want it refused saying %q, as the row spares no test file:\n%s", outside, pr.Call, ok, says, out)
+				if !c.Tests.Spares(pr.Call) && (ok || !said(out, outside+"/plant_test.go", says)) {
+					t.Errorf("a test file of %s naming %s gave ok=%v, want it refused saying %q, as the row spares no test file this call:\n%s", outside, pr.Call, ok, says, out)
 				}
-				if c.Tests != nil && strings.Contains(out, says) {
+				if c.Tests.Spares(pr.Call) && strings.Contains(out, says) {
 					t.Errorf("a test file of %s naming %s is refused saying %q, though the row spares test files:\n%s", outside, pr.Call, says, out)
 				}
 			})

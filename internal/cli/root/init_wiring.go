@@ -154,8 +154,12 @@ func wiringBlock(w model.ProjectWiring) []string {
 	for _, r := range w.Remove {
 		out = append(out, fmt.Sprintf("  %s:%d: %s", r.File, r.Line, r.Command))
 	}
+	// check counts no finding, so the line that does is said apart
+	out = append(append(out, plainCalls(w)...),
+		"So that findings recorded with gragas baseline never grow, run this in your pipeline after the linter writes its report:",
+		"  gragas baseline <report> --check")
 	// the lines above are not all that check asks for, so they end on it
-	return append(append(out, plainCalls(w)...), "Once these are in, check names any step still to add.")
+	return append(out, "Once these are in, check names any step still to add.")
 }
 
 // linesSaid is lines, each with its label and under it where it goes.

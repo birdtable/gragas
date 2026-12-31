@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+    Beside each release archive is its software bill of materials, `<archive>.cdx.json` in CycloneDX 1.6, listed in `checksums.txt`: the Go modules of the binary and the npm packages the explorer's packages declare. `--gragas-checksums` reads a `checksums.txt` that lists them.
+time: 2026-12-30T23:50:00Z
