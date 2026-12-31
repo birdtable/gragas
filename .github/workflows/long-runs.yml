@@ -30,7 +30,7 @@ on:
       scan:
         type: boolean
         default: false
-        description: Run the vulnerability scan alone; not before a tag, which reads the newest run
+        description: Run the vulnerability scan alone, as before a tag when Go code or module files changed since the night's scan
 
 # birdtable/ci's standard concurrency block: a newer run of a drain's ready pull request, or of
 # a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each

@@ -23,7 +23,17 @@ func releaseNightProblems(t *testing.T, release, longRuns string) []string {
 	if err := strict.Decode(&value); err != nil {
 		return []string{"release.yml's nightly-jobs cannot be read: " + err.Error()}
 	}
+	// The decoder takes a key in any case, and go-release takes it as written here alone.
+	var keys map[string]any
+	if err := json.Unmarshal([]byte(r.Jobs["release"].With["nightly-jobs"]), &keys); err != nil {
+		return []string{"release.yml's nightly-jobs cannot be read: " + err.Error()}
+	}
 	var out []string
+	for key := range keys {
+		if key != "workflow" && key != "jobs" && key != "night" {
+			out = append(out, "release.yml's nightly-jobs has the key '"+key+"', which go-release does not take")
+		}
+	}
 	if value.Workflow != "long-runs.yml" {
 		out = append(out, "release.yml's nightly-jobs reads '"+value.Workflow+"', not long-runs.yml")
 	}
@@ -42,7 +52,7 @@ func releaseNightProblems(t *testing.T, release, longRuns string) []string {
 
 // TestTheReleaseReadsTheNewestFullNight: a tag takes the long parts from the newest full night on main, so
 // release.yml says "night": "newest" and names only jobs long-runs.yml makes, each once. Planted: no night,
-// another value of it, the key misspelled, a name with no job, a name spelled another way and a name twice.
+// another value of it, the key misspelled or in another case, a name with no job, a name spelled another way and a name twice.
 // Risk: a tag waits for a night of its own, or is red on a name no night can show.
 func TestTheReleaseReadsTheNewestFullNight(t *testing.T) {
 	t.Parallel()
@@ -56,6 +66,7 @@ func TestTheReleaseReadsTheNewestFullNight(t *testing.T) {
 		"the commit's night":   {night, `"night": "commit", `, "has night 'commit'"},
 		"night in capitals":    {night, `"night": "Newest", `, "has night 'Newest'"},
 		"the key misspelled":   {night, `"nigth": "newest", `, `unknown field "nigth"`},
+		"the key in capitals":  {night, `"Night": "newest", `, "has the key 'Night'"},
 		"a name with no job":   {name, `"nightly / extra-check ci-release-roots ubuntu-latest",`, "long-runs.yml gives no job"},
 		"a second spelling":    {name, `"nightly/extra-check ci-release-root ubuntu-latest",`, "long-runs.yml gives no job"},
 		"the calling job gone": {name, `"extra-check ci-release-root ubuntu-latest",`, "long-runs.yml gives no job"},
@@ -71,13 +82,13 @@ func TestTheReleaseReadsTheNewestFullNight(t *testing.T) {
 	}
 }
 
-// windowsLibraries are what -static puts into the Windows program that NOTICE has to name.
+// windowsLibraries are what the link puts into the Windows program that NOTICE has to name.
 var windowsLibraries = []string{"libgcc", "libstdc++", "mingw-w64 runtime", "winpthreads"}
 
-// windowsNoticeProblems: while the release has a Windows row and release-build.sh links it with -static, NOTICE's
-// section on the Windows program names each library that link puts into it.
-func windowsNoticeProblems(release, script, notice string) []string {
-	if !strings.Contains(release, `"target": "windows_amd64"`) || !strings.Contains(script, `windows_*) ext="-static `) {
+// windowsNoticeProblems: while the release has a Windows row, NOTICE's section on the Windows program names each
+// library the cgo link puts into it.
+func windowsNoticeProblems(release, notice string) []string {
+	if !strings.Contains(release, `"target": "windows_amd64"`) {
 		return nil
 	}
 	_, section, found := strings.Cut(notice, "\nIn the Windows program\n")
@@ -98,15 +109,15 @@ func windowsNoticeProblems(release, script, notice string) []string {
 // program is published without the notices those libraries ask to go along.
 func TestTheNoticeNamesWhatTheWindowsProgramHolds(t *testing.T) {
 	t.Parallel()
-	release, script, notice := read(t, releaseWorkflowFile), read(t, releaseBuildScript), read(t, "NOTICE")
-	for _, p := range windowsNoticeProblems(release, script, notice) {
+	release, notice := read(t, releaseWorkflowFile), read(t, "NOTICE")
+	for _, p := range windowsNoticeProblems(release, notice) {
 		t.Error(p)
 	}
-	if len(windowsNoticeProblems(release, script, strings.Replace(notice, "\nIn the Windows program\n", "\n", 1))) == 0 {
+	if len(windowsNoticeProblems(release, strings.Replace(notice, "\nIn the Windows program\n", "\n", 1))) == 0 {
 		t.Error("the section gone: judged sound")
 	}
 	for _, library := range windowsLibraries {
-		if len(windowsNoticeProblems(release, script, strings.ReplaceAll(notice, library, "a library"))) == 0 {
+		if len(windowsNoticeProblems(release, strings.ReplaceAll(notice, library, "a library"))) == 0 {
 			t.Error(library + " unnamed: judged sound")
 		}
 	}
