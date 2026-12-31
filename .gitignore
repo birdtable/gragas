@@ -11,3 +11,6 @@ node_modules/
 # the stand-in the contract tests build
 /internal/host/tool/testdata/standin/standin
 /internal/host/tool/testdata/standin/standin.exe
+
+# the plugins the cases with real plugins fetch (gate/ci-real-plugins.sh)
+/.gragas/real-plugins/
