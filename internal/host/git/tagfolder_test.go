@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -35,7 +36,7 @@ func releaseFiles() map[string]string {
 // proved writable first, so a test that finds none is not vacuous.
 func failingHooks(t *testing.T, gitDir string) string {
 	t.Helper()
-	mark := filepath.Join(t.TempDir(), "hook-ran")
+	mark := filepath.Join(testenv.TempDir(t), "hook-ran")
 	hooks := filepath.Join(gitDir, "hooks")
 	if err := os.MkdirAll(hooks, 0o700); err != nil {
 		t.Fatal(err)

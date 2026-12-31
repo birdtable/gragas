@@ -16,7 +16,7 @@ import (
 // answers the folder of the dangling link.
 func TestAGoModThatIsADanglingLinkDoesNotAnchorTheModuleRoot(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(t.TempDir(), "top")
+	dir := filepath.Join(testenv.TempDir(t), "top")
 	deep := filepath.Join(dir, "near", "deep")
 	if err := os.MkdirAll(deep, 0o750); err != nil {
 		t.Fatal(err)

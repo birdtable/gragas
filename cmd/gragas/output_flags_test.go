@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/exit"
@@ -121,7 +122,7 @@ func TestALaterTreesHelpShowsNoFlagAsSet(t *testing.T) {
 // Planted: ConfigFile given no flags.
 func TestTheSettingsFileIsReadBesideTheOutputFlags(t *testing.T) {
 	t.Parallel()
-	file := filepath.Join(t.TempDir(), "s.yaml")
+	file := filepath.Join(testenv.TempDir(t), "s.yaml")
 	for _, flag := range []string{"--json", "--plain", "--no-color", "--accessible"} {
 		if got := root.ConfigFile(t.Context(), []string{flag, "version", "--config", file}, term.AddFlags); got != file {
 			t.Errorf("with %s the settings file is %q, want %q", flag, got, file)

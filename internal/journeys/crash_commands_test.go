@@ -307,7 +307,7 @@ func shipping(t *testing.T, files map[string]string) map[string]string {
 // behindRepoOf is behindRepo with old as release 0.9.0.
 func behindRepoOf(t *testing.T, old, next map[string]string) string {
 	t.Helper()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	dir := filepath.Join(base, "root")
 	// the pin is written over below, and put makes its folder
 	files := map[string]string{".git": "gitdir: elsewhere\n", ".gragas/pin.json": "{}\n"}

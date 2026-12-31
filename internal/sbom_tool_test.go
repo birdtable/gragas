@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -56,7 +57,7 @@ func TestThePinnedSBOMToolWritesOneFileForOneBinary(t *testing.T) {
 	if strings.TrimSpace(run(".", nil, "env", "GOHOSTOS")) == other {
 		other = "linux"
 	}
-	module := t.TempDir()
+	module := testenv.TempDir(t)
 	for path, text := range map[string]string{
 		"go.mod":     "module example.com/tiny\n\ngo 1.24\n\nrequire example.com/dep v0.0.0\n\nreplace example.com/dep => ./dep\n",
 		"main.go":    "package main\n\nimport \"example.com/dep\"\n\nfunc main() { dep.Do() }\n",

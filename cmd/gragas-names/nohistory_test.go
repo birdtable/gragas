@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -16,7 +17,7 @@ import (
 func TestTheWorldReadsNoHistoryAndLoadsTheBook(t *testing.T) {
 	t.Parallel()
 	files := fixture(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for p, text := range files {
 		at := filepath.Join(dir, filepath.FromSlash(p))
 		if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {

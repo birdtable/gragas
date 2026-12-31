@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -120,8 +121,8 @@ func TestWarmCompilesEveryTestPackageAndRunsNone(t *testing.T) {
 	env := append(configtest.Inherited(), "GOWORK=off", "GOFLAGS=-mod=mod")
 	module := func(t *testing.T) (dir, mark string) {
 		t.Helper()
-		dir = t.TempDir()
-		mark = filepath.Join(t.TempDir(), "ran")
+		dir = testenv.TempDir(t)
+		mark = filepath.Join(testenv.TempDir(t), "ran")
 		// The nonce, the temporary folder's random path, makes the package new to the build cache, which the run
 		// shares with the host.
 		nonce := dir

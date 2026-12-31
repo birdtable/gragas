@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 const withdrawReason = "a rule that refuses good code"
@@ -23,7 +24,7 @@ const withdrawReason = "a rule that refuses good code"
 func TestAWithdrawnReleaseIsWrittenOnceAndWarnsTheProjectThatPinsIt(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
-	book := t.TempDir()
+	book := testenv.TempDir(t)
 	gitIn(t, book, env, "init", "-q")
 	gittest.SetConfig(t, book, "gc.auto", "0")
 	gittest.SetConfig(t, book, "maintenance.auto", "false")
@@ -62,7 +63,7 @@ func TestAWithdrawnReleaseIsWrittenOnceAndWarnsTheProjectThatPinsIt(t *testing.T
 	}
 
 	commitAll(t, book, env)
-	bare := filepath.Join(t.TempDir(), "book.git")
+	bare := filepath.Join(testenv.TempDir(t), "book.git")
 	gitIn(t, book, env, "clone", "-q", "--bare", book, bare)
 	gittest.SetConfig(t, bare, "gc.auto", "0")
 	gittest.SetConfig(t, bare, "maintenance.auto", "false")

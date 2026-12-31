@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -57,7 +58,7 @@ func TestARunWithAResolveLinksItIntoEveryFolder(t *testing.T) {
 	ports := r.w.Ports()
 	ports.Sandbox = preparing{Sandbox: ports.Sandbox, asked: &asked}
 	req := r.request(model.Isolated, theCase(3, "src/a.go"))
-	req.Resolve = model.Link{Path: "deps", Dir: t.TempDir()}
+	req.Resolve = model.Link{Path: "deps", Dir: testenv.TempDir(t)}
 	if _, err := proof.Run(t.Context(), ports, req); err != nil {
 		t.Fatalf("the run: %v", err)
 	}
@@ -80,7 +81,7 @@ func TestARunThatWritesAGridRefusesAResolve(t *testing.T) {
 	ports := r.w.Ports()
 	ports.Sandbox = preparing{Sandbox: ports.Sandbox, asked: &asked}
 	req := r.request(model.Isolated, theCase(3, "src/a.go"))
-	req.Resolve = model.Link{Path: "deps", Dir: t.TempDir()}
+	req.Resolve = model.Link{Path: "deps", Dir: testenv.TempDir(t)}
 	if _, err := proof.RunHeld(t.Context(), ports, req); !errors.Is(err, proof.ErrResolveUnkeyed) {
 		t.Fatalf("err = %v, want ErrResolveUnkeyed", err)
 	}
@@ -95,7 +96,7 @@ func TestARunThatWritesAGridRefusesAResolve(t *testing.T) {
 // rests on a folder no key holds.
 func TestARunThatWritesAGridLinksOnlyAKeyedFolder(t *testing.T) {
 	t.Parallel()
-	link := model.Link{Path: "deps", Dir: t.TempDir()}
+	link := model.Link{Path: "deps", Dir: testenv.TempDir(t)}
 	for name, c := range map[string]struct {
 		resolved []string
 		folders  int

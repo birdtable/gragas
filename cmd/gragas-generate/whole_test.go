@@ -32,7 +32,7 @@ func putWhole(root *os.Root, path string, data []byte) error {
 func TestReplaceInHoldsTheWriteToTheRoot(t *testing.T) {
 	t.Parallel()
 	for _, climb := range []bool{false, true} {
-		above := t.TempDir()
+		above := testenv.TempDir(t)
 		dir, outside := filepath.Join(above, "repo"), filepath.Join(above, "outside")
 		for _, d := range []string{dir, outside} {
 			if err := os.Mkdir(d, 0o755); err != nil {
@@ -53,7 +53,7 @@ func TestReplaceInHoldsTheWriteToTheRoot(t *testing.T) {
 		}
 	}
 
-	above := t.TempDir()
+	above := testenv.TempDir(t)
 	dir := filepath.Join(above, "repo")
 	if err := os.MkdirAll(filepath.Join(dir, "a"), 0o755); err != nil {
 		t.Fatal(err)

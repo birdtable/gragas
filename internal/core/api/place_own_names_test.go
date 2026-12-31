@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
@@ -30,7 +31,7 @@ const ownMasked = ".gragas/presets/<name>/project.json"
 // finds only as a word of its own. Planted: each word said as it is.
 func TestARefusalOfAProjectsOwnSettingsHidesAListedName(t *testing.T) {
 	t.Parallel()
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	own := map[string]string{ownAt: ownText}
 	with := func(change func(p *porttest.StandinPlugin)) func(*porttest.World, model.Root) *porttest.StandinPlugin {
 		return func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
@@ -91,7 +92,7 @@ func TestARefusalOfAProjectsOwnSettingsHidesAListedName(t *testing.T) {
 // Risk and planted fault: as TestARefusalOfAProjectsOwnSettingsHidesAListedName.
 func TestASettingsFileTheLockHoldsHidesAListedName(t *testing.T) {
 	t.Parallel()
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: mergesOwn()}
 	lock := strings.Replace(presetHolds(t, u, ""), `"tools":[]`, `"tools":[{"digest":"`+digest.Prefixed([]byte(ownText))+`","path":"`+ownAt+`"}]`, 1)
 	u.files = map[string]string{upLock: lock, ownAt: ownText}
@@ -119,7 +120,7 @@ func TestASettingsFileTheLockHoldsHidesAListedName(t *testing.T) {
 // Planted: the path of that error said as it is.
 func TestASettingsFileThatCannotBeReadHidesAListedName(t *testing.T) {
 	t.Parallel()
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	tree := placingRelease(t)
 	shipsPlugin(t, tree, "standin", places, mergesOwn()...)
 	w, root, f := projectInitWorldOf(t, tree, "")
@@ -152,7 +153,7 @@ func TestASettingsFileThatCannotBeReadHidesAListedName(t *testing.T) {
 // as it was typed.
 func TestProjectInitsFileInTheWayHidesAListedName(t *testing.T) {
 	t.Parallel()
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	ended := func(t *testing.T, list, line string) coreapi.Outcome {
 		t.Helper()
 		tree := placingRelease(t)
@@ -208,7 +209,7 @@ func TestProjectInitsFileInTheWayHidesAListedName(t *testing.T) {
 // cut falls inside it. Planted: the refusal returned as it is.
 func TestARefusedTypedHashHidesAListedName(t *testing.T) {
 	t.Parallel()
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	long := "t2:" + strings.Repeat("a", 66) + " zorbquux quux"
 	for name, c := range map[string]struct{ list, hash string }{
 		"a listed word":              {"^zorbquux$\n", "t2:zorbquux"},
@@ -235,7 +236,7 @@ func TestARefusedTypedHashHidesAListedName(t *testing.T) {
 // refusal returned before the list's error.
 func TestARefusedTypedHashUnderAnUnreadListSaysTheListAlone(t *testing.T) {
 	t.Parallel()
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	ended := func(t *testing.T, list string) error {
 		t.Helper()
 		w, root, f := projectInitWorldOf(t, placingRelease(t), "")
@@ -266,7 +267,7 @@ func TestARefusedTypedHashUnderAnUnreadListSaysTheListAlone(t *testing.T) {
 // Risk: a person types the mask. Planted: the line given under each list.
 func TestAChecksRowGivesNoLineTheNamesListChanges(t *testing.T) {
 	t.Parallel()
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	const typed = "; type gragas upgrade"
 	for list, want := range map[string]string{
 		"^zorbquux$\n": "no plugin is installed for standin, so the file the release places for it cannot be built" + typed,
@@ -295,7 +296,7 @@ func TestAChecksRowGivesNoLineTheNamesListChanges(t *testing.T) {
 // the list read as it stands alone, which parts no word at its @.
 func TestAChecksRowGivesNoLineToApproveAListedPlugin(t *testing.T) {
 	t.Parallel()
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	const typed = "; type gragas plugin approve standin@1.0.0"
 	for list, given := range map[string]bool{"^zorbquux$\n": true, "^standin$\n": false, "^1.0.0$\n": false, "standin\n": false} {
 		in := placedProject{own: "d on\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {

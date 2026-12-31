@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
@@ -91,7 +92,7 @@ type rerun struct {
 // helper holds it until letGo; the test's end lets it go and waits for it.
 func holdElsewhere(t *testing.T, dir string, root model.Root, which model.Lock) *elsewhere {
 	t.Helper()
-	signals := t.TempDir()
+	signals := testenv.TempDir(t)
 	e := &elsewhere{gate: &hostfs.Lock{Dir: filepath.Join(signals, "gate"), Clock: lockInstant()}, done: make(chan rerun, 1)}
 	g, err := e.gate.Take(t.Context(), gateRoot, model.RootLock)
 	if err != nil {

@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // builtFile is where TestMain records what it built the binary from, in the
@@ -277,7 +278,7 @@ func TestAJourneyOnAStaleBinaryFails(t *testing.T) {
 		t.Error("a record of another toolchain passed")
 	}
 	// The tree moves with a file's content: one source file, one byte.
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	copyFile(t, filepath.Join(moduleRoot(), "go.mod"), filepath.Join(dir, "go.mod"))
 	if err := os.MkdirAll(filepath.Join(dir, "cmd", "x"), 0o755); err != nil {
 		t.Fatal(err)
@@ -317,7 +318,7 @@ func TestAnEmbeddedFileMovesTheTree(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			dir := t.TempDir()
+			dir := testenv.TempDir(t)
 			for rel, body := range map[string]string{
 				"go.mod":                "module example.com/m\n\ngo 1.24\n",
 				"internal/x/x.go":       "package x\n\nimport \"embed\"\n\n//go:embed a.txt all:sub\nvar files embed.FS\n",
@@ -402,7 +403,7 @@ func plantStale(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	plant := filepath.Join(dir, filepath.Base(real))
 	filestest.WriteProgram(t, plant, data)
 	tree := "0" + built.Tree[1:]

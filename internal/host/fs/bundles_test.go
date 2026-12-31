@@ -69,7 +69,7 @@ func TestBundlesAreAPort(t *testing.T) {
 	t.Parallel()
 	contracttest.Bundles(t, func(t *testing.T) contracttest.BundlesSetup {
 		t.Helper()
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		return contracttest.BundlesSetup{
 			Bundles: bundlesIn(t, testLimits()),
 			Root:    dir,
@@ -139,7 +139,7 @@ func TestTheLockIsStrict(t *testing.T) {
 
 func TestListNamesWhatTheLockHolds(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	put(t, dir, theStandin(), []byte("m"), []byte("w"))
 	// A folder the lock does not name is no plugin.
 	write(t, dir, map[string]string{"plugins/other/1.0.0/plugin.json": "name: other\n"})
@@ -149,7 +149,7 @@ func TestListNamesWhatTheLockHolds(t *testing.T) {
 		t.Fatalf("List = %v, %v", got, err)
 	}
 	// An entry with no folder is an error that names it.
-	lone := t.TempDir()
+	lone := testenv.TempDir(t)
 	write(t, lone, map[string]string{"plugins/lock.json": lockOf(aDigest)})
 	_, err = b.List(context.Background(), lone)
 	if err == nil || !strings.Contains(err.Error(), "standin@1.0.0") || !errors.Is(err, fs.ErrNotExist) {
@@ -159,7 +159,7 @@ func TestListNamesWhatTheLockHolds(t *testing.T) {
 
 func TestAnAmbiguousNameIsRefusedAndNoVersionIsPicked(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	two := `{"contract": 4, "plugins": [` + entryOf("standin", aDigest) + `, {"name": "standin", "version": "1.0.1", "source": "file:standin", "digest": "` + aDigest + `"}]}` + "\n"
 	write(t, dir, map[string]string{"plugins/lock.json": two})
 	b := bundlesIn(t, testLimits())
@@ -170,7 +170,7 @@ func TestAnAmbiguousNameIsRefusedAndNoVersionIsPicked(t *testing.T) {
 	if _, err := b.Find(t.Context(), dir, "absent"); !errors.Is(err, port.ErrNotInstalled) {
 		t.Errorf("Find of a name not held = %v", err)
 	}
-	one := t.TempDir()
+	one := testenv.TempDir(t)
 	write(t, one, map[string]string{"plugins/lock.json": lockOf(aDigest)})
 	if ref, err := b.Find(t.Context(), one, "standin"); err != nil || ref != theStandin() {
 		t.Errorf("Find of one version = %v, %v", ref, err)
@@ -220,7 +220,7 @@ func TestReadRefusesWhatItCannotReadAsTheBundlesOwn(t *testing.T) {
 		}(),
 		"a hard link to a file out of the root": {func(t *testing.T, dir string) {
 			t.Helper()
-			outside := filepath.Join(t.TempDir(), "secret.txt")
+			outside := filepath.Join(testenv.TempDir(t), "secret.txt")
 			if err := os.WriteFile(outside, []byte("the secret"), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -236,7 +236,7 @@ func TestReadRefusesWhatItCannotReadAsTheBundlesOwn(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			outside := filepath.Join(t.TempDir(), "lock.json")
+			outside := filepath.Join(testenv.TempDir(t), "lock.json")
 			if err := os.WriteFile(outside, raw, 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -249,7 +249,7 @@ func TestReadRefusesWhatItCannotReadAsTheBundlesOwn(t *testing.T) {
 		}, "lock.json"},
 		"the version folder linked out of the root": {func(t *testing.T, dir string) {
 			t.Helper()
-			elsewhere := t.TempDir()
+			elsewhere := testenv.TempDir(t)
 			write(t, elsewhere, map[string]string{"plugin.json": "m", "plugin.wasm": "w"})
 			folder := folderAt(dir, ref)
 			if err := os.RemoveAll(folder); err != nil {
@@ -261,7 +261,7 @@ func TestReadRefusesWhatItCannotReadAsTheBundlesOwn(t *testing.T) {
 	for name, row := range rows {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			dir := t.TempDir()
+			dir := testenv.TempDir(t)
 			put(t, dir, ref, []byte("m"), []byte("w"))
 			row.edit(t, dir)
 			l := limits

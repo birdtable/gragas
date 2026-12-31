@@ -21,6 +21,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/proc"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -52,7 +53,7 @@ func skipMembers() []skipMember {
 // the files the members name as inputs, one commit, and origin/main at it.
 func skipRepo(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	put := func(rel, text string) {
 		p := filepath.Join(dir, rel)
 		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
@@ -833,7 +834,7 @@ func quietGit(args []string) []string {
 // each helper of this package that runs git, in a repository that sets neither.
 func TestEveryGitHelperTurnsAutoMaintenanceOff(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	gitOut(t, dir, "init", "-q")
 	for key, want := range map[string]string{"gc.auto": "0", "maintenance.auto": "false"} {
 		tried, err := gitTry(t, dir, nil, "config", "--get", key)

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/dev/tokens"
 )
 
@@ -15,7 +16,7 @@ import (
 // repository, so a run writes the three files into it and nowhere else.
 func tokensTree(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	data, err := os.ReadFile(filepath.Join("..", "..", tokens.File))
 	if err != nil {
 		t.Fatal(err)

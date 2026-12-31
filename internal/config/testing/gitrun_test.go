@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestGitRunRunsGitWithAutoGCAndMaintenanceOff: the git GitRun starts reads
@@ -23,7 +25,7 @@ func TestGitRunRunsGitWithAutoGCAndMaintenanceOff(t *testing.T) {
 	t.Parallel()
 	env := append(Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 	for key, want := range map[string]string{"gc.auto": "0", "maintenance.auto": "false"} {
-		out, errOut, code, err := GitRun(t, t.TempDir(), env, "config", "--get", key)
+		out, errOut, code, err := GitRun(t, testenv.TempDir(t), env, "config", "--get", key)
 		if got := strings.TrimSpace(string(out)); err != nil || code != 0 || got != want {
 			t.Errorf("git config --get %s through GitRun = %q, exit %d, %v: %s; want %q", key, got, code, err, errOut, want)
 		}
@@ -38,7 +40,7 @@ func TestGitPipedGivesGitItsInputAndHandsOnItsOutput(t *testing.T) {
 	t.Parallel()
 	env := append(Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1")
 	var handed bytes.Buffer
-	out, errOut, code, err := GitPiped(t, t.TempDir(), env, Pipes{Stdin: strings.NewReader("a\n"), Stdout: &handed}, "hash-object", "--stdin")
+	out, errOut, code, err := GitPiped(t, testenv.TempDir(t), env, Pipes{Stdin: strings.NewReader("a\n"), Stdout: &handed}, "hash-object", "--stdin")
 	if err != nil || code != 0 {
 		t.Fatalf("git hash-object --stdin: exit %d, %v: %s", code, err, errOut)
 	}
@@ -79,7 +81,7 @@ func TestNoTestStartsGitThroughOsExec(t *testing.T) {
 // with another program, a "git" that is no program and a MustGit are not.
 func TestTheGitGuardNamesEachPlantedStart(t *testing.T) {
 	t.Parallel()
-	root := t.TempDir()
+	root := testenv.TempDir(t)
 	files := map[string]string{
 		"go.mod": "module example.test/plant\n",
 		"a/a_test.go": `package a
@@ -359,7 +361,7 @@ func TestNoTestMakesARepositoryItLeavesLoud(t *testing.T) {
 // git are not.
 func TestTheQuietGuardNamesEachPlantedRepository(t *testing.T) {
 	t.Parallel()
-	root := t.TempDir()
+	root := testenv.TempDir(t)
 	files := map[string]string{
 		"go.mod": "module example.test/plant\n",
 		"a/a_test.go": `package a

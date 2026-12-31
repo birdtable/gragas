@@ -21,7 +21,7 @@ func TestCheckListsACitedRuleThatIsNotThere(t *testing.T) {
 	write(t, dir, "quiet.md", "Real `go.errors.1`, bare go.errors.99, an unknown `go.nothing.3`, `go.errors.99()`.\n"+
 		"```\n`go.errors.98`\n```\n")
 	write(t, dir, "loud.md", "First line.\nSee `go.errors.99` and ``go.errors.97``.\n")
-	outside := filepath.Join(t.TempDir(), "outside.md")
+	outside := filepath.Join(testenv.TempDir(t), "outside.md")
 	if err := os.WriteFile(outside, []byte("`go.errors.96`\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

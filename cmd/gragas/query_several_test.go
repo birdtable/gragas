@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -185,7 +186,7 @@ const agentFilesOfTwo = "== .harness/example-go-lang-go.md\n---\nglobs:\n  - \"*
 // fixtureRelease is a folder source that holds the fixture's release as 1.0.0.
 func fixtureRelease(t *testing.T) string {
 	t.Helper()
-	from := t.TempDir()
+	from := testenv.TempDir(t)
 	if err := os.CopyFS(filepath.Join(from, "1.0.0"), os.DirFS("../../internal/core/release/testdata/folder/1.0.0")); err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +202,7 @@ func projectOfReleases(t *testing.T, froms, names []string, more ...string) (con
 		t.Fatal(err)
 	}
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}} {
 		configtest.MustGit(t, dir, nil, args...)
 	}

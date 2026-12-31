@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -69,7 +70,7 @@ func TestTheJourneysKeepTheJourneyPluginVar(t *testing.T) {
 // Risk: a reason that reads "<nil>".
 func TestRecordedSaysABundleHoldsNoCase(t *testing.T) {
 	t.Parallel()
-	err := recorded(t.TempDir(), "a/1.0.0", t.TempDir())
+	err := recorded(testenv.TempDir(t), "a/1.0.0", testenv.TempDir(t))
 	if want := "a/1.0.0: no recorded case"; err == nil || err.Error() != want {
 		t.Errorf("recorded = %v; want %q", err, want)
 	}

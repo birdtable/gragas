@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestAReleaseWritesItsRecordsAsFilesAndMakesNoCommit: in a repository whose
@@ -19,7 +20,7 @@ import (
 // records nowhere, and the owner has no pull request to land.
 func TestAReleaseWritesItsRecordsAsFilesAndMakesNoCommit(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	env := ruleEnv(t)
 	env["COLUMNS"] = "80"
 	book := filepath.Join(dir, "book")

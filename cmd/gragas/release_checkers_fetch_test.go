@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
@@ -37,7 +38,7 @@ func TestAProjectTakesAReleaseWhoseChecksAgreeWithItsTable(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			versions := t.TempDir()
+			versions := testenv.TempDir(t)
 			release := filepath.Join(versions, version)
 			if err := os.CopyFS(release, os.DirFS(written)); err != nil {
 				t.Fatal(err)
@@ -73,7 +74,7 @@ func releaseWithACheck(t *testing.T) (folder, version string) {
 	dir, run := lineBook(t)
 	writeIn(t, dir, "checkers.jsonl", `{"name":"no-loops","tool":"lint","publisher":"me","licence":"MIT","tests":"testdata"}`+"\n")
 	checkedBy(t, dir, "no-loops")
-	built, out := t.TempDir(), t.TempDir()
+	built, out := testenv.TempDir(t), testenv.TempDir(t)
 	if err := os.Mkdir(filepath.Join(built, "no-loops"), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +98,7 @@ func initOnRelease(t *testing.T, versions, version string) (string, int, string)
 		t.Fatal(err)
 	}
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}} {
 		configtest.MustGit(t, dir, nil, args...)
 	}

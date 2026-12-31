@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/birdtable/go-console/uitest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // boundRules is one part with two rules that bind to three tools, none of
@@ -56,7 +57,7 @@ func TestTheToolsGoldens(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
+			dir := testenv.TempDir(t)
 			if tc.files != nil {
 				dir = rulebook(t, tc.files)
 			}

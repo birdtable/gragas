@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
@@ -108,7 +109,7 @@ func TestAReleaseThatCannotBeWrittenHidesAListedName(t *testing.T) {
 				t.Parallel()
 				r := releasing(t, typed, append(append([]string{"release"}, c.args...), mode...)...)
 				c.plant(t, r)
-				names := filepath.Join(t.TempDir(), "names")
+				names := filepath.Join(testenv.TempDir(t), "names")
 				r.sc.out.SeedOutside(names, "^zorblax$\n")
 				r.p.Config.NamesFile = names
 				code := r.run()
@@ -138,7 +139,7 @@ func TestARefusedReleaseHidesAListedChecker(t *testing.T) {
 		// a tables rulebook ships the built code, so the file is planted there
 		r.sc.out.Seed("/built/"+checker, map[string]string{"built.js": "built\n", "a\nb.go": "package a\n"})
 		r.sc.out.Seed("/built", map[string]string{checker + "/built.js": "built\n", checker + "/a\nb.go": "package a\n"})
-		names := filepath.Join(t.TempDir(), "names")
+		names := filepath.Join(testenv.TempDir(t), "names")
 		r.sc.out.SeedOutside(names, list)
 		r.p.Config.NamesFile = names
 		code := r.run()
@@ -157,7 +158,7 @@ func TestAWaiversLineToTypeIsNotGivenWithANameThatQuotingSplits(t *testing.T) {
 	for list, given := range map[string]bool{"zor'blax\n": false, "elsewhere\n": true} {
 		j := waiveIn(t, "Ask zor'blax first.")
 		before := len(j.told())
-		names := filepath.Join(t.TempDir(), "names")
+		names := filepath.Join(testenv.TempDir(t), "names")
 		j.sc.out.SeedOutside(names, list)
 		j.p.Config.NamesFile = names
 		code := j.run()
@@ -209,7 +210,7 @@ func TestARefusedReleaseHidesItsRulebookFromAWaiver(t *testing.T) {
 		j := waiveIn(t, "Old code.")
 		before := len(j.told())
 		c.plant(t, j.sc.out)
-		names := filepath.Join(t.TempDir(), "names")
+		names := filepath.Join(testenv.TempDir(t), "names")
 		j.sc.out.SeedOutside(names, "^demo$\n")
 		j.p.Config.NamesFile = names
 		code := j.run()
@@ -247,7 +248,7 @@ func TestAListThatFailsToReadIsNotSaidAsANameFound(t *testing.T) {
 		for at := 1; ; at++ {
 			j := of(t)
 			before, read := len(j.told()), 0
-			names := filepath.Join(t.TempDir(), "names")
+			names := filepath.Join(testenv.TempDir(t), "names")
 			j.sc.out.SeedOutside(names, "elsewhere\n")
 			j.p.Config.NamesFile = names
 			j.p.World.Owned = onceUnread{j.p.World.Owned, at, &read}
@@ -294,7 +295,7 @@ func TestAReleasesEndingGivesHelpForALineToTypeAndKeepsAdvice(t *testing.T) {
 		}, "gragas --help", "mkdir"},
 	} {
 		j := newJournal(t, nil, "check")
-		names := filepath.Join(t.TempDir(), "names")
+		names := filepath.Join(testenv.TempDir(t), "names")
 		j.sc.out.SeedOutside(names, "zorbquux\nfinish\n")
 		j.p.Config.NamesFile = names
 		tc.end(&session{p: j.p})
@@ -315,7 +316,7 @@ func TestAReleaseWhoseNamesListCannotBeReadDoesNotSayAChangeMayBeMade(t *testing
 	unwritten := 0
 	for at := 1; ; at++ {
 		r := releasing(t, "/out/a", "release", "--releases", "/out/a", "--apply")
-		names, read := filepath.Join(t.TempDir(), "names"), 0
+		names, read := filepath.Join(testenv.TempDir(t), "names"), 0
 		r.sc.out.SeedOutside(names, "elsewhere\n")
 		r.p.Config.NamesFile = names
 		r.p.World.Owned = unreadFrom{r.p.World.Owned, at, &read}
@@ -370,7 +371,7 @@ func TestAReleaseThatIsNotPlannedDoesNotSayAChangeMayBeMade(t *testing.T) {
 		"records that are not planned": {func(*typedRun) {}, 3, true},
 	} {
 		r := releasing(t, "/out/a", "release", "--releases", "/out/a", "--apply")
-		names, read := filepath.Join(t.TempDir(), "names"), 0
+		names, read := filepath.Join(testenv.TempDir(t), "names"), 0
 		r.sc.out.SeedOutside(names, "elsewhere\n")
 		r.p.Config.NamesFile = names
 		r.p.World.Owned = unreadFrom{r.p.World.Owned, c.from, &read}

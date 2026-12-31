@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/spf13/cobra"
 
 	"github.com/spf13/pflag"
@@ -46,7 +47,7 @@ func process(t *testing.T, f *porttest.Fake, args ...string) (Process, *strings.
 	out := &strings.Builder{}
 	return Process{
 		Args: append([]string{}, args...), Stdout: out, Stamped: "v1.2.3", Commit: "abc1234",
-		Config: config.Config{StateDir: t.TempDir()},
+		Config: config.Config{StateDir: testenv.TempDir(t)},
 		Runs:   f.RunLog(), TOML: f.TOML(),
 		Readers: shippedReaders(t),
 		Flags:   outputFlags,

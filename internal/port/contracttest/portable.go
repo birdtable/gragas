@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -48,7 +49,7 @@ func FileNames(t *testing.T, build func(t *testing.T) port.FileNames) {
 // is a path from a working folder or an empty one.
 func absoluteFromTheSystemsRoot(t *testing.T, tr port.FileNames) {
 	t.Helper()
-	host := filepath.ToSlash(t.TempDir())
+	host := filepath.ToSlash(testenv.TempDir(t))
 	for _, p := range []string{host, host + "/rules/a.yaml", path.Dir(host) + "/no/such.git"} {
 		if !tr.Absolute(p) {
 			t.Errorf("Absolute(%q) = false, want true", p)

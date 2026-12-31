@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/dev/pinned"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -27,7 +28,7 @@ func TestABuiltReleasesSourceIsItsCommitsOneParent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	work := t.TempDir()
+	work := testenv.TempDir(t)
 	gitIn(t, work, "init", "-q", "-b", "main")
 	still := func(dir string) {
 		t.Helper()
@@ -61,7 +62,7 @@ func TestABuiltReleasesSourceIsItsCommitsOneParent(t *testing.T) {
 	merge := gitIn(t, work, "commit-tree", "HEAD^{tree}", "-p", source, "-p", built, "-m", "two parents")
 	gitIn(t, work, "branch", "merge", merge)
 
-	rels := t.TempDir()
+	rels := testenv.TempDir(t)
 	gitIn(t, work, "clone", "-q", "--bare", work, filepath.Join(rels, "s.git"))
 	gittest.SetConfig(t, filepath.Join(rels, "s.git"), "gc.auto", "0")
 	gittest.SetConfig(t, filepath.Join(rels, "s.git"), "maintenance.auto", "false")
@@ -171,7 +172,7 @@ func placedAgain(t *testing.T, program string, rel pinned.Release) {
 // and places the source of one that is. Risk: a pin-place that no longer asks.
 func TestPinPlaceHoldsTheTagToTheCommittedLine(t *testing.T) {
 	t.Parallel()
-	work, root := t.TempDir(), t.TempDir()
+	work, root := testenv.TempDir(t), testenv.TempDir(t)
 	gitIn(t, root, "init", "-q")
 	gittest.SetConfig(t, root, "gc.auto", "0")
 	gittest.SetConfig(t, root, "maintenance.auto", "false")

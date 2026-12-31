@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -73,7 +74,7 @@ func TestHelpAndVersionJSONAtThreeWidths(t *testing.T) {
 // (go.layout.4, cli.exit.3). Risk: a path or a timestamp in the version.
 func TestTwoBuildsFromTwoFoldersPrintTheSameBytes(t *testing.T) {
 	t.Parallel()
-	da, db := t.TempDir(), t.TempDir()
+	da, db := testenv.TempDir(t), testenv.TempDir(t)
 	a, b := printed(t, installedInto(t, da), da, "version"), printed(t, installedInto(t, db), db, "version")
 	if a != b {
 		t.Errorf("two builds print different bytes:\n%s\n%s", a, b)
@@ -88,7 +89,7 @@ func TestTwoBuildsFromTwoFoldersPrintTheSameBytes(t *testing.T) {
 // (cli.exit.3, cli.output.9). Risk: a build that passes for a release.
 func TestABuildWithNoTagSaysSo(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	bin := buildInto(t, dir)
 	if out := printed(t, bin, dir, "version"); !strings.Contains(out, "tag       none, no release tag reaches this build") {
 		t.Errorf("an unstamped build does not say it has no tag:\n%s", out)

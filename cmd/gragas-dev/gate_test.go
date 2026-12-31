@@ -15,6 +15,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/gate"
 	"github.com/birdtable/gragas/internal/host/clock"
@@ -32,7 +33,7 @@ func gateFiles() []string {
 // own.
 func copyGate(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, f := range gateFiles() {
 		src := filepath.Join("..", "..", f)
 		info, err := os.Stat(src)

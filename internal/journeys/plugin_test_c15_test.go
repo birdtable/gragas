@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -19,7 +20,7 @@ func standinWithout(t *testing.T, op string) (dir, bundle string) {
 	if manifest == standinManifest {
 		t.Fatal("the manifest has no provides line to change")
 	}
-	dir = t.TempDir()
+	dir = testenv.TempDir(t)
 	files := map[string]string{
 		"plugins/standin/1.0.0/plugin.json":                       manifest + wasmLine(module),
 		"plugins/standin/1.0.0/plugin.wasm":                       string(module),

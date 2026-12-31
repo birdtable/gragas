@@ -44,7 +44,7 @@ func names(t *testing.T, dir string) []string {
 
 func TestAReplaceLeavesNothingAside(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write(t, dir, map[string]string{"f": "old"})
 	_, w, root := opened(t, dir)
 	for range 3 {
@@ -62,7 +62,7 @@ func TestAReplaceLeavesNothingAside(t *testing.T) {
 // is replaced.
 func TestAReplaceWritesOnlyOverAFile(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write(t, dir, map[string]string{"folder/a": "a", "target": "t", "file": "f"})
 	testenv.Link(t, "target", filepath.Join(dir, "link"))
 	tr, w, root := opened(t, dir)
@@ -95,7 +95,7 @@ func holdsFile(t *testing.T, tr *hostfs.Tree, root model.Root, p, want string) {
 // inside, is written.
 func TestAWriteThroughALinkOutOfTheRootIsRefused(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	write(t, base, map[string]string{"outside/secret": "s", "root/in": "in"})
 	dir := filepath.Join(base, "root")
 	testenv.Link(t, filepath.Join(base, "outside"), filepath.Join(dir, "out"))
@@ -129,7 +129,7 @@ func TestAWriteThroughALinkOutOfTheRootIsRefused(t *testing.T) {
 // its folder flushed.
 func TestARemoveTakesAwayOnlyAFileAndNeverWhatALinkNames(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	write(t, base, map[string]string{"outside/secret": "s", "root/folder/a": "a", "root/target": "t", "root/file": "f"})
 	dir := filepath.Join(base, "root")
 	for link, to := range map[string]string{"link": "target", "secret": "../outside/secret", "out": filepath.Join(base, "outside")} {

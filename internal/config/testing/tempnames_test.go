@@ -4,6 +4,8 @@ import (
 	"os"
 	"slices"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestSettingTheTempFolderSetsEveryName: of three names handed in, each is
@@ -15,7 +17,7 @@ import (
 // alone.
 func TestSettingTheTempFolderSetsEveryName(t *testing.T) {
 	names := []string{"MADE_UP_FIRST", "MADE_UP_SECOND", "MADE_UP_THIRD"}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Setenv(names[0], "before")
 	t.Setenv(names[1], "before")
 	t.Setenv(names[2], "before")

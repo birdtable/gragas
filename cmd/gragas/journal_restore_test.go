@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-shell/shell"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 )
@@ -20,7 +21,7 @@ import (
 // printed line that points at nothing.
 func TestRestoreNamesTheCopyTheFileJournalStored(t *testing.T) {
 	t.Parallel()
-	dir, state := t.TempDir(), filepath.Join(t.TempDir(), "state")
+	dir, state := testenv.TempDir(t), filepath.Join(testenv.TempDir(t), "state")
 	filestest.WriteFile(t, filepath.Join(dir, "a.txt"), []byte("old"))
 	ports := testWorld(t, nil, config.Config{StateDir: state})
 	root := opened(t, ports, dir)

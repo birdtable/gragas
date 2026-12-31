@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // projectBook is a book of one part, go, with one active rule that binds the
@@ -76,7 +77,7 @@ func heldHook(t *testing.T) string {
 // projectRepoOf is projectRepo with the book and the pin given.
 func projectRepoOf(t *testing.T, book map[string]string, pin, tasks string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	files := map[string]string{
 		".git":             "gitdir: elsewhere\n",
 		".gragas/pin.json": pin,

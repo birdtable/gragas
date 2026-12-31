@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
@@ -39,11 +40,11 @@ func movedList(t *testing.T, observed, bound string, entries ...string) (string,
 	}
 
 	// the sandbox names its folders by the real path
-	cache, err := filepath.EvalSymlinks(t.TempDir())
+	cache, err := filepath.EvalSymlinks(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.CacheDir, cfg.StateDir = cache, filepath.Join(t.TempDir(), "state")
+	cfg.CacheDir, cfg.StateDir = cache, filepath.Join(testenv.TempDir(t), "state")
 	cfg.Settings.Programs.Git = configtest.Git(t)
 	stand := porttest.NewStandinPlugin()
 	stand.Facts.Tool = movedTool

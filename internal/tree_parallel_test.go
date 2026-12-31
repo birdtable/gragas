@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestTheSerialPackagesAreTheLintsExclusion: gate/serial-packages.txt lists
@@ -127,7 +129,7 @@ func TestAListedPackageStillHasASerialTest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	confDir := t.TempDir()
+	confDir := testenv.TempDir(t)
 	conf := filepath.Join(confDir, "golangci.yml")
 	if err := os.WriteFile(conf, []byte(bare), 0o600); err != nil {
 		t.Fatal(err)

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -36,7 +37,7 @@ func TestAReleaseOverABaseHoldsTheBasesRulesAndItsOwn(t *testing.T) {
 	writeIn(t, baseDir, "pairs/base.general.1/1/bad.txt", "no\n")
 	released := func(run func(...string) (int, string)) string {
 		t.Helper()
-		out := t.TempDir()
+		out := testenv.TempDir(t)
 		if code, said := run("release", "--releases", out, "--apply"); code != 0 {
 			t.Fatalf("gragas release --apply: exit %d\n%s", code, said)
 		}
@@ -67,7 +68,7 @@ func TestAReleaseOverABaseHoldsTheBasesRulesAndItsOwn(t *testing.T) {
 		writeIn(t, dir, "rulebook.json", strings.Replace(was, "{", "{\n  "+base, 1))
 	}
 	onBase("")
-	code, said := run("release", "--releases", t.TempDir(), "--apply")
+	code, said := run("release", "--releases", testenv.TempDir(t), "--apply")
 	printed := regexp.MustCompile(`t2:[0-9a-f]+`).FindString(said)
 	if code == 0 || printed == "" {
 		t.Fatalf("a base with no fingerprint: exit %d\n%s", code, said)
@@ -76,7 +77,7 @@ func TestAReleaseOverABaseHoldsTheBasesRulesAndItsOwn(t *testing.T) {
 	// an own rule under an id the base has is refused
 	own := readIn(t, dir, "rules.jsonl")
 	writeIn(t, dir, "rules.jsonl", rules)
-	if code, said := run("release", "--releases", t.TempDir(), "--apply"); code == 0 || !strings.Contains(said, "its base has a rule under that id") {
+	if code, said := run("release", "--releases", testenv.TempDir(t), "--apply"); code == 0 || !strings.Contains(said, "its base has a rule under that id") {
 		t.Errorf("an own rule under the base's id: exit %d\n%s", code, said)
 	}
 	writeIn(t, dir, "rules.jsonl", own)
@@ -137,7 +138,7 @@ func followsAlone(t *testing.T, folder, rulebook string, want map[string]string,
 		t.Fatal(err)
 	}
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	project := t.TempDir()
+	project := testenv.TempDir(t)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}} {
 		configtest.MustGit(t, project, nil, args...)
 	}
@@ -223,7 +224,7 @@ func TestAReleaseOverABaseTakesTheCheckARuleStillBinds(t *testing.T) {
 	writeIn(t, baseDir, "bindings.jsonl", `{"rule_id":"base.general.1","n":1,"tool_id":"lint","target":"source","entry":"no-loops","entry_value":"strict","severity":"off","reason":"not yet on","rung":1,"run_point":"commit","checker":"no-loops"}`+"\n")
 	proveNoLoops(t, baseDir)
 	writeIn(t, baseDir, "tools.jsonl", `{"tool_id":"lint","description":"A linter.","hand_written_presets":false}`+"\n")
-	built, versions := t.TempDir(), t.TempDir()
+	built, versions := testenv.TempDir(t), testenv.TempDir(t)
 	if err := os.Mkdir(filepath.Join(built, "no-loops"), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -248,11 +249,11 @@ func TestAReleaseOverABaseTakesTheCheckARuleStillBinds(t *testing.T) {
 		writeIn(t, dir, "rulebook.json", strings.Replace(was, "{", "{\n  "+base, 1))
 	}
 	onBase("", "")
-	_, said := run("release", "--releases", t.TempDir(), "--apply")
+	_, said := run("release", "--releases", testenv.TempDir(t), "--apply")
 	printed := regexp.MustCompile(`t2:[0-9a-f]+`).FindString(said)
 	released := func() string {
 		t.Helper()
-		out := t.TempDir()
+		out := testenv.TempDir(t)
 		if code, said := run("release", "--releases", out, "--apply"); code != 0 {
 			t.Fatalf("the release over the base: exit %d\n%s", code, said)
 		}
@@ -290,7 +291,7 @@ func TestAReleaseOverABaseTakesTheCheckARuleStillBinds(t *testing.T) {
 		}
 	}
 	holdsProof(folder, true)
-	_, said = run("release", "--releases", t.TempDir())
+	_, said = run("release", "--releases", testenv.TempDir(t))
 	if want := "their proof taken from release " + folders[0].Name() + " of company"; !strings.Contains(strings.Join(strings.Fields(said), " "), want) {
 		t.Errorf("the plan does not say %q:\n%s", want, said)
 	}
@@ -327,7 +328,7 @@ func TestAReleaseOverABaseTakesTheCheckARuleStillBinds(t *testing.T) {
 	// the check only a skipped rule binds isn't taken, so it isn't asked for
 	// a base that proved nothing leaves the binding unproven here
 	versions1, folders1 := versions, folders
-	versions = t.TempDir()
+	versions = testenv.TempDir(t)
 	if err := os.Remove(filepath.Join(baseDir, "proof", "grid.json")); err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +339,7 @@ func TestAReleaseOverABaseTakesTheCheckARuleStillBinds(t *testing.T) {
 		t.Fatalf("the releases of the base with no proof: %v (%v)", folders, err)
 	}
 	onBase("", "")
-	_, said = run("release", "--releases", t.TempDir(), "--apply")
+	_, said = run("release", "--releases", testenv.TempDir(t), "--apply")
 	onBase(regexp.MustCompile(`t2:[0-9a-f]+`).FindString(said), "")
 	holdsProof(released(), false)
 	versions, folders = versions1, folders1
@@ -391,7 +392,7 @@ func refusesToTouchTheTakenCheck(t *testing.T, dir string, run func(...string) (
 	t.Helper()
 	refused := func(what string) {
 		t.Helper()
-		code, said := run("release", "--releases", t.TempDir(), "--apply")
+		code, said := run("release", "--releases", testenv.TempDir(t), "--apply")
 		flat := strings.Join(strings.Fields(said), " ")
 		if code == 0 || !strings.Contains(flat, what) || !strings.Contains(flat, "bind an own check instead") {
 			t.Errorf("want a refusal that says %q: exit %d\n%s", what, code, said)
@@ -408,11 +409,11 @@ func refusesToTouchTheTakenCheck(t *testing.T, dir string, run func(...string) (
 func refusesAnOwnCheckAgainstTheTakenOne(t *testing.T, dir string, run func(...string) (int, string)) {
 	t.Helper()
 	writeIn(t, dir, "checkers.jsonl", `{"name":"no-loops","tool":"lint","publisher":"me","licence":"MIT","from":"company"}`+"\n")
-	if code, said := run("release", "--releases", t.TempDir(), "--apply"); code == 0 || !strings.Contains(said, "which a release over a base writes") {
+	if code, said := run("release", "--releases", testenv.TempDir(t), "--apply"); code == 0 || !strings.Contains(said, "which a release over a base writes") {
 		t.Errorf("an own row that says from: exit %d\n%s", code, said)
 	}
 	writeIn(t, dir, "checkers.jsonl", `{"name":"no-loops","tool":"lint","publisher":"me","licence":"MIT"}`+"\n")
-	if code, said := run("release", "--releases", t.TempDir(), "--apply"); code == 0 || !strings.Contains(said, "also its base's") {
+	if code, said := run("release", "--releases", testenv.TempDir(t), "--apply"); code == 0 || !strings.Contains(said, "also its base's") {
 		t.Errorf("an own row under the taken check's name: exit %d\n%s", code, said)
 	}
 	if err := os.Remove(filepath.Join(dir, "checkers.jsonl")); err != nil {
@@ -422,7 +423,7 @@ func refusesAnOwnCheckAgainstTheTakenOne(t *testing.T, dir string, run func(...s
 		t.Fatal(err)
 	}
 	writeIn(t, dir, "checkers/no-loops/index.js", "export default [1]\n")
-	if code, said := run("release", "--releases", t.TempDir(), "--apply"); code == 0 || !strings.Contains(said, "is its base's: rename yours") {
+	if code, said := run("release", "--releases", testenv.TempDir(t), "--apply"); code == 0 || !strings.Contains(said, "is its base's: rename yours") {
 		t.Errorf("an own folder under the taken check's name: exit %d\n%s", code, said)
 	}
 	if err := os.Remove(filepath.Join(dir, "checkers", "no-loops", "index.js")); err != nil {
@@ -442,12 +443,12 @@ func refusesAnOwnCheckAgainstTheTakenOne(t *testing.T, dir string, run func(...s
 	edit(t, dir, "rulebook.json", `"checker_publishers": true`, `"checker_publishers": false`)
 	writeIn(t, dir, "bindings.jsonl", `{"rule_id":"base.general.2","n":1,"tool_id":"lint","target":"source","entry":"ours","severity":"off","reason":"not yet on","rung":1,"run_point":"commit","checker":"ours"}`+"\n")
 	writeIn(t, dir, "tools.jsonl", `{"tool_id":"lint","description":"A linter.","hand_written_presets":false}`+"\n")
-	ours := t.TempDir()
+	ours := testenv.TempDir(t)
 	if err := os.Mkdir(filepath.Join(ours, "ours"), 0o750); err != nil {
 		t.Fatal(err)
 	}
 	writeIn(t, ours, "ours/index.js", noLoopsCode)
-	if code, said := run("release", "--releases", t.TempDir(), "--checkers", ours, "--apply"); code == 0 || !strings.Contains(said, "its publisher me is not among the governance's checker publishers") {
+	if code, said := run("release", "--releases", testenv.TempDir(t), "--checkers", ours, "--apply"); code == 0 || !strings.Contains(said, "its publisher me is not among the governance's checker publishers") {
 		t.Errorf("an own check under the base's publisher: exit %d\n%s", code, said)
 	}
 	writeIn(t, dir, "bindings.jsonl", "")
@@ -470,7 +471,7 @@ func TestAReleaseOverABaseCountsItsLevelLines(t *testing.T) {
 	// without any rule of the release moving
 	rule := readIn(t, baseDir, "rules.jsonl")
 	writeIn(t, baseDir, "rules.jsonl", rule+strings.NewReplacer("base.general.1", "base.general.3", "Say why.", "Say where.").Replace(rule))
-	versions := t.TempDir()
+	versions := testenv.TempDir(t)
 	if code, said := baseRun("release", "--releases", versions, "--apply"); code != 0 {
 		t.Fatalf("the base's release: exit %d\n%s", code, said)
 	}
@@ -491,7 +492,7 @@ func TestAReleaseOverABaseCountsItsLevelLines(t *testing.T) {
 		writeIn(t, dir, "rulebook.json", strings.Replace(now, "{", "{\n  "+base, 1))
 	}
 	fingerprint = printedOf(t, run, func(string) { onBase("") })
-	out := t.TempDir()
+	out := testenv.TempDir(t)
 	quiet := func(is string) string {
 		return `"level": [{"for": "rule:base.general.1", "is": "` + is + `", "reason": "not yet"}],`
 	}
@@ -551,9 +552,9 @@ func TestAReleaseOverABaseCountsItsLevelLines(t *testing.T) {
 func releasedOn(t *testing.T, run func(...string) (int, string), on func(fingerprint string)) string {
 	t.Helper()
 	on("")
-	_, said := run("release", "--releases", t.TempDir(), "--apply")
+	_, said := run("release", "--releases", testenv.TempDir(t), "--apply")
 	on(regexp.MustCompile(`t2:[0-9a-f]+`).FindString(said))
-	out := t.TempDir()
+	out := testenv.TempDir(t)
 	if code, said := run("release", "--releases", out, "--apply"); code != 0 {
 		t.Fatalf("the release over the base: exit %d\n%s", code, said)
 	}
@@ -582,7 +583,7 @@ func readsOverTheBase(t *testing.T, run func(...string) (int, string), exit int,
 func printedOf(t *testing.T, run func(...string) (int, string), on func(fingerprint string)) string {
 	t.Helper()
 	on("")
-	_, said := run("release", "--releases", t.TempDir(), "--apply")
+	_, said := run("release", "--releases", testenv.TempDir(t), "--apply")
 	return regexp.MustCompile(`t2:[0-9a-f]+`).FindString(said)
 }
 
@@ -590,7 +591,7 @@ func printedOf(t *testing.T, run func(...string) (int, string), on func(fingerpr
 // rulebook doesn't name is neither proved nor released, and writes nothing.
 func refusesAnUnnamedPublisher(t *testing.T, run func(...string) (int, string)) {
 	t.Helper()
-	out := t.TempDir()
+	out := testenv.TempDir(t)
 	for _, args := range [][]string{{"prove"}, {"release", "--releases", out}, {"release", "--releases", out, "--apply"}} {
 		code, said := run(args...)
 		if code == 0 || !strings.Contains(said, "no-loops by me") || !strings.Contains(said, `"me"`) {
@@ -613,7 +614,7 @@ func TestARulebookOnABaseInASubfolderIsReadOverIt(t *testing.T) {
 	edit(t, baseDir, "rulebook.json", `"my-rules"`, `"company"`)
 	writeIn(t, baseDir, "bindings.jsonl", `{"rule_id":"base.general.1","n":1,"tool_id":"lint","target":"source","entry":"max-len","entry_value":80,"severity":"error","rung":1,"run_point":"commit"}`+"\n")
 	writeIn(t, baseDir, "tools.jsonl", `{"tool_id":"lint","description":"A linter.","hand_written_presets":false}`+"\n")
-	versions := t.TempDir()
+	versions := testenv.TempDir(t)
 	if code, said := baseRun("release", "--releases", versions, "--apply"); code != 0 {
 		t.Fatalf("the base's release: exit %d\n%s", code, said)
 	}

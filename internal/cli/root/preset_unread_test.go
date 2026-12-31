@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/exit"
 )
 
@@ -30,7 +31,7 @@ func TestAPresetInAProjectUnderAListThatFailsToReadEndsNotReady(t *testing.T) {
 				t.Parallel()
 				j := made(t)
 				stdout, stderr, shown := len(j.sc.output()), len(j.sc.diag.Said), len(sayOf(j))
-				names := filepath.Join(t.TempDir(), "names")
+				names := filepath.Join(testenv.TempDir(t), "names")
 				j.p.World.Owned = namesUnreadable{j.p.World.Owned, names}
 				j.p.Config.NamesFile = names
 				j.p.Args = args

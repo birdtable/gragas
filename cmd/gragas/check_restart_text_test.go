@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -56,7 +57,7 @@ func TestCheckSaysARestartsTextWhole(t *testing.T) {
 				commitHead(t, dir)
 			}
 
-			names := t.TempDir()
+			names := testenv.TempDir(t)
 			writeIn(t, names, "names", "zorb\"quux\n")
 			for _, list := range []string{"", filepath.Join(names, "names")} {
 				if tc.listed && list == "" {

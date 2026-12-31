@@ -18,7 +18,7 @@ import (
 // person looks for a missing right and not at the link.
 func TestALinkMadeBeforeItsFolderThatLeadsOutIsOutside(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	dir, away := filepath.Join(base, "root"), filepath.Join(base, "away")
 	if err := os.Mkdir(dir, 0o750); err != nil {
 		t.Fatal(err)

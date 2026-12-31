@@ -26,7 +26,7 @@ import (
 // slash, which the lent Windows run of item 11 holds).
 func TestAStepsWordsAreLiteralButScratchAndNull(t *testing.T) {
 	t.Parallel()
-	scratch := filepath.Join(t.TempDir(), "scratch")
+	scratch := filepath.Join(testenv.TempDir(t), "scratch")
 	argv := []string{"-e", "lint", "--out=x", "{scratch}", "{scratch}/a/b.json", "{null}", "", "scratch}", "-"}
 	got, err := tool.StepWords(argv, scratch)
 	if err != nil {
@@ -46,7 +46,7 @@ func TestAStepsWordsAreLiteralButScratchAndNull(t *testing.T) {
 // the rest of {scratch}/ as written (the path rows red).
 func TestAStepsWordWithAnyOtherBraceIsRefused(t *testing.T) {
 	t.Parallel()
-	scratch := filepath.Join(t.TempDir(), "scratch")
+	scratch := filepath.Join(testenv.TempDir(t), "scratch")
 	for _, w := range []string{
 		"{home}", "{", "{scratch", "{null}x", "x{null}", "{Scratch}", "--out={scratch}", "{scratch}x",
 		"{scratch}/{null}", "{scratch}/a{b",

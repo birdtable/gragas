@@ -68,7 +68,7 @@ func TestTheTempFoldersRefusalsAreInTheWordsOfTheTempFolder(t *testing.T) {
 // folder passed on to go-files.
 func TestTheFoldersKeptApartAreAbsoluteAndThere(t *testing.T) {
 	t.Parallel()
-	here := t.TempDir()
+	here := testenv.TempDir(t)
 	got, err := theirs([]Apart{{}, WorkTree(here + "/."), WorkTree(here), WorkTree("")})
 	if err != nil || len(got) != 1 || got[0] != WorkTree(filepath.Clean(here)) {
 		t.Errorf("theirs(here) = %v, %v: want [%s]", got, err, here)
@@ -343,7 +343,7 @@ func TestARunHomeRemovalLeavesWhatALinkInItPointsAt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	outside := filepath.Join(t.TempDir(), "outside")
+	outside := filepath.Join(testenv.TempDir(t), "outside")
 	if err := os.Mkdir(outside, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -431,7 +431,7 @@ func TestTwoSweepsAtOnceOverTheSameOldHomesBothEndWithoutAnError(t *testing.T) {
 // more. The sweep removes it again until it is gone. Risk: an old Home stays.
 func TestASweepRemovesAgainAHomeItsRemovalLeft(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.MkdirAll(filepath.Join(dir, "run-left", "a"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -456,7 +456,7 @@ func TestASweepRemovesAgainAHomeItsRemovalLeft(t *testing.T) {
 // that can't be removed is taken for gone.
 func TestASweepSaysAHomeThatStays(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.Mkdir(filepath.Join(dir, "run-left"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -475,7 +475,7 @@ func TestASweepSaysAHomeThatStays(t *testing.T) {
 // Risk: a sweep that did its work is reported as one that failed.
 func TestALookThatCannotTellSendsTheSweepRoundAgain(t *testing.T) {
 	t.Parallel()
-	root := configtest.Root(t, t.TempDir())
+	root := configtest.Root(t, testenv.TempDir(t))
 	removals, looks := 0, 0
 	err := sweepHome(root, "run-left", func(*os.Root, string) error {
 		if removals++; removals > 1 {

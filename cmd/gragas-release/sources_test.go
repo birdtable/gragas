@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/exit"
 )
 
@@ -38,7 +39,7 @@ func realConfig(t *testing.T) string {
 // fake's tree.
 func runSources(t *testing.T, config, tree string) (int, string, string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.WriteFile(filepath.Join(dir, configName), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +153,7 @@ func TestASourceThatIsNotAPlainFileIsRefusedByName(t *testing.T) {
 func TestTheSourcesStepNeedsItsConfig(t *testing.T) {
 	t.Parallel()
 	var out, errs bytes.Buffer
-	if code := run(t.Context(), []string{"sources", "-C", t.TempDir()}, &out, &errs, goodChain()); code != exit.Failed || !strings.Contains(errs.String(), configName) {
+	if code := run(t.Context(), []string{"sources", "-C", testenv.TempDir(t)}, &out, &errs, goodChain()); code != exit.Failed || !strings.Contains(errs.String(), configName) {
 		t.Errorf("sources of a clone with no config = %d, %q", code, errs.String())
 	}
 }

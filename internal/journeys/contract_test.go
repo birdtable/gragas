@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
@@ -72,7 +73,7 @@ func suiteFixture(t *testing.T) map[string]string {
 func TestFixtureWritesTheGoldensAndTheGateComparesThemWithoutWriting(t *testing.T) {
 	t.Parallel()
 	want := suiteFixture(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.Mkdir(filepath.Join(dir, "out"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +133,7 @@ func TestFixtureWritesTheGoldensAndTheGateComparesThemWithoutWriting(t *testing.
 func TestValidateOnEachGoldenEndsDoneAndOnAPlantedOneFindings(t *testing.T) {
 	t.Parallel()
 	files := goldenFixture(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	put(t, dir, files)
 	for name := range files {
 		if !strings.HasSuffix(name, ".json") {
@@ -185,7 +186,7 @@ func TestValidateOnEachGoldenEndsDoneAndOnAPlantedOneFindings(t *testing.T) {
 // JSON answer that is more than one document.
 func TestFieldsRuleGoldens(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, cols := range []string{"80", "60", "40"} {
 		r := contractRun(t, dir, cols, "fields", "rule")
 		if r.code != 0 || !strings.Contains(r.stdout, "standing") {

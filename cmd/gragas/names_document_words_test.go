@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
@@ -57,7 +58,7 @@ func TestNoCommandSaysAListedNameAWordOfADocumentHolds(t *testing.T) {
 	for _, listed := range []bool{true, false} {
 		cfg, dir, _, commit := tablesProject(t)
 		if listed {
-			cfg.NamesFile = filepath.Join(t.TempDir(), "names")
+			cfg.NamesFile = filepath.Join(testenv.TempDir(t), "names")
 			writeIn(t, filepath.Dir(cfg.NamesFile), "names", listedName+"\n")
 		}
 		commit()

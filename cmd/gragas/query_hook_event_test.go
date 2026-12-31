@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
@@ -248,7 +249,7 @@ func TestAHookGivesTheNumberOfRulesItCouldNotDecide(t *testing.T) {
 func TestAHooksLineMasksAListedName(t *testing.T) {
 	t.Parallel()
 	dir, cfg, _ := queryProjectOver(t)
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	writeIn(t, filepath.Dir(names), "names", "zorblat\n")
 	cfg.NamesFile = names
 	store := hoststore.New(storeFiles(), nil, coreapi.StoreFill()...)
@@ -266,7 +267,7 @@ func TestAHooksLineMasksAListedName(t *testing.T) {
 func TestAHooksDocumentMasksAListedName(t *testing.T) {
 	t.Parallel()
 	dir, cfg, _ := queryProjectOver(t)
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	writeIn(t, filepath.Dir(names), "names", "zorblat\n")
 	cfg.NamesFile = names
 	// no file of the book may hold the name, so the statement joins it into each

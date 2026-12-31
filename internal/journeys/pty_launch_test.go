@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestThePtyLauncherChecksFreshnessBeforeItStarts: the launcher asks whether
@@ -50,7 +51,7 @@ func TestThePtyLauncherChecksFreshnessBeforeItStarts(t *testing.T) {
 func TestEveryJourneyLauncherIsWiredToTheFreshnessCheck(t *testing.T) {
 	t.Parallel()
 	bin := plantStale(t)
-	p, err := newPtyLauncherFor(bin).launch(t.Context(), ptyJourney{cols: 80}, commandOf(t, bin, t.TempDir(), nil, "--version"))
+	p, err := newPtyLauncherFor(bin).launch(t.Context(), ptyJourney{cols: 80}, commandOf(t, bin, testenv.TempDir(t), nil, "--version"))
 	if err == nil || !strings.Contains(err.Error(), "stale binary") {
 		t.Errorf("the journeys' launcher on a stale binary: %v, want a stale-binary failure", err)
 	}

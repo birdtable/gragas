@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -49,7 +50,7 @@ func (c cachedRemote) SumFiles(_ context.Context, root model.Root) (model.TreeSu
 // it did not open.
 func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 	t.Parallel()
-	repo, copied := t.TempDir(), t.TempDir()
+	repo, copied := testenv.TempDir(t), testenv.TempDir(t)
 	sum := "t2:" + strings.Repeat("0", 64)
 	pin := onePin(`"name":"rulebook","source":"https://example.com/rulebook.git","version":"1.0.0"`, `"part:base"`)
 	lock := `{"format":5,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"rulebooks":[{"commit":"","files":[],"fingerprint":"` + sum + `","package":"","plugins":[],"release":"rulebook","version":"1.0.0"}],"tools":[],"written":[]}` + "\n"
@@ -66,7 +67,7 @@ func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 	}
 	// A check reads the journal for an open run first, so the world has a state
 	// folder, as every real run does.
-	p := testWorld(t, nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})
+	p := testWorld(t, nil, config.Config{StateDir: filepath.Join(testenv.TempDir(t), "state")})
 	// The tree lets go of the folders it opened before they are removed: Windows refuses to remove
 	// a folder held open.
 	p.Medium = cachedMedium{dir: copied}

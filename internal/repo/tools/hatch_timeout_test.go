@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -20,7 +21,7 @@ const goStacks = "panic: test timed out after"
 // what the run printed and whether it was green.
 func hungRun(t *testing.T, hatchAfter, goAfter string) (string, bool) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	appendTo(t, dir, "go.mod", "module hung\n\ngo 1.21\n")
 	appendTo(t, dir, "hung_test.go", `package hung
 

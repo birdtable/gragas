@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -128,7 +129,7 @@ func TestAReleaseIsNamedByItsHash(t *testing.T) {
 // Risk: a listed name typed as a hash is shown.
 func TestApproveHidesAListedNameInARefusedHash(t *testing.T) {
 	t.Parallel()
-	names := filepath.Join(t.TempDir(), "names")
+	names := filepath.Join(testenv.TempDir(t), "names")
 	long := "t2:" + strings.Repeat("a", 66) + " zorbquux quux"
 	for name, c := range map[string]struct{ list, hash string }{
 		"a listed word":              {"^zorbquux$\n", "t2:zorbquux"},

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/exit"
 )
 
@@ -46,7 +47,7 @@ func listing(t *testing.T, pages ...[]release) string {
 		}
 		b.WriteString("[" + strings.Join(rs, ", ") + "]\n")
 	}
-	path := filepath.Join(t.TempDir(), "releases.json")
+	path := filepath.Join(testenv.TempDir(t), "releases.json")
 	write(t, path, b.String())
 	return path
 }
@@ -144,9 +145,9 @@ func TestADraftThatIsNotTheBuildStaysADraft(t *testing.T) {
 func TestTheDraftStepRefusesWhatItCannotRead(t *testing.T) {
 	t.Parallel()
 	sums, good := built(t)
-	empty := filepath.Join(t.TempDir(), "releases.json")
+	empty := filepath.Join(testenv.TempDir(t), "releases.json")
 	write(t, empty, "")
-	object := filepath.Join(t.TempDir(), "releases.json")
+	object := filepath.Join(testenv.TempDir(t), "releases.json")
 	write(t, object, `{"id": 1}`)
 	listsItself := writeSums(t, map[string][]byte{sumsName: []byte("x")})
 	for name, c := range map[string]struct{ list, sums, says string }{

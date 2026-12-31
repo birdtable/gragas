@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestTheHandbookReadsInAnyFolder: in a folder that is neither a rulebook
@@ -14,7 +15,7 @@ import (
 // pipe.
 func TestTheHandbookReadsInAnyFolder(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, tc := range []struct {
 		name string
 		args []string

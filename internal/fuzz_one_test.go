@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -114,7 +115,7 @@ func TestTheFuzzOneWorkflowRunsOneTargetAndShowsNoInput(t *testing.T) {
 // fuzzOne runs the script in the repository's root with an event that holds the two inputs.
 func fuzzOne(t *testing.T, mode, event string, env ...string) (string, error) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "event.json")
+	path := filepath.Join(testenv.TempDir(t), "event.json")
 	if err := os.WriteFile(path, []byte(event), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +181,7 @@ func plantedFuzz(t *testing.T, earlier, lines []string, exit int) (string, strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	stand, err := os.ReadFile(filepath.Join("testdata", "fuzz-one", "go"))
 	if err != nil {
 		t.Fatal(err)

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestCheckIsNotReadyOverAMustRuleItsScriptCheckCouldNotMake: a must rule on
@@ -70,7 +71,7 @@ func standinReadsItsBuild(t *testing.T, s builtSource) {
 	write(t, s.book, errs, replaced(t, read(t, s.book, errs), bound,
 		`{"tool":"standin","target":"source","entry":"errcheck","severity":"error","rung":2,"run_point":"push"},`+bound, 1))
 	commitAll(t, s.book, s.env)
-	apart := t.TempDir()
+	apart := testenv.TempDir(t)
 	copyTree(t, s.book, apart)
 	standinApproved(t, apart, s.env, does)
 	for name, body := range standinFiles(t, does) {

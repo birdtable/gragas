@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/host/jsonschema"
@@ -195,7 +196,7 @@ func markdownPages(t *testing.T) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := filepath.Join(t.TempDir(), "pages")
+	out := filepath.Join(testenv.TempDir(t), "pages")
 	got, err := coreapi.DocsExport(t.Context(), w, model.DocsRequest{Profile: "markdown", Out: filepath.ToSlash(out), Here: root, Engine: "v1.2.3", Run: "r" + strings.ToLower(rand.Text())},
 		coreapi.Releases{}, jsonschema.Embedded(w.Assets, contractSchemas), func([]string) (string, error) { return "", nil })
 	if err != nil || got.Word != model.Done && got.Word != model.Findings {

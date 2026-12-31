@@ -106,13 +106,13 @@ func TestTheSettingsAndToolsFilesAreReadOnlyBelowFoldersThisAccountHolds(t *test
 				// The base is named as the walk names it, with the links on
 				// the way resolved and, on Windows, in its long form, not its
 				// 8.3 short one, so the refusal names the folder as built.
-				base, err := filepath.EvalSymlinks(t.TempDir())
+				base, err := filepath.EvalSymlinks(testenv.TempDir(t))
 				if err != nil {
 					t.Fatal(err)
 				}
 				file, named := row.make(t, base)
 				flag := flagFor(t, base, file)
-				home := t.TempDir()
+				home := testenv.TempDir(t)
 				_, problem := config.Load(func(k string) string {
 					if k == config.HomeVar {
 						return home

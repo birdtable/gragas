@@ -85,7 +85,7 @@ func TestTheAdaptersPassTheAbsoluteLinksSuite(t *testing.T) {
 	testenv.Links(t)
 	contracttest.AbsoluteLinks(t, func(t *testing.T, files, links map[string]string) (port.Tree, port.Writer, string) {
 		t.Helper()
-		dir := filepath.Join(t.TempDir(), "root")
+		dir := filepath.Join(testenv.TempDir(t), "root")
 		write(t, dir, files)
 		write(t, filepath.Join(filepath.Dir(dir), contracttest.Beyond), contracttest.BeyondFiles())
 		plant(t, dir, links)
@@ -99,7 +99,7 @@ func TestTheAdaptersPassTheLinksSuite(t *testing.T) {
 	testenv.Links(t)
 	contracttest.Links(t, func(t *testing.T, files, links map[string]string) (port.Tree, port.Writer, string) {
 		t.Helper()
-		dir := filepath.Join(t.TempDir(), "root")
+		dir := filepath.Join(testenv.TempDir(t), "root")
 		write(t, dir, files)
 		write(t, filepath.Join(filepath.Dir(dir), contracttest.Beyond), contracttest.BeyondFiles())
 		plant(t, dir, links)
@@ -152,7 +152,7 @@ func snapshot(t *testing.T, dir string) map[string][]byte {
 func TestALinkIntoDotGitCarriesNoWrite(t *testing.T) {
 	t.Parallel()
 	for _, linked := range []bool{true, false} {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		before := dotGit(t, dir)
 		if linked {
 			plant(t, dir, map[string]string{"state": ".git", "history.jsonl": ".git/config"})
@@ -211,7 +211,7 @@ func equalTrees(a, b map[string][]byte) bool {
 // folder, which is the control.
 func TestALinkIsRefusedWhateverCaseNamesIt(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	before := dotGit(t, dir)
 	plant(t, dir, map[string]string{"state": ".git"})
 	folds := false
@@ -242,7 +242,7 @@ func TestALinkIsRefusedWhateverCaseNamesIt(t *testing.T) {
 // Path of its *fs.PathError, so no later step meets it.
 func TestAFileAsAMiddleComponentIsRefusedByTheWalk(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write(t, dir, map[string]string{"f": "f\n"})
 	tr := newTree(t)
 	root, err := tr.Open(dir)
@@ -269,7 +269,7 @@ func TestAFileAsAMiddleComponentIsRefusedByTheWalk(t *testing.T) {
 // two, and nothing is read or written. The control is the same file.
 func TestAFileSwappedAfterTheWalkIsRefused(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write(t, dir, map[string]string{"walked": "w\n", "opened": "o\n"})
 	walked, err := os.Lstat(filepath.Join(dir, "walked"))
 	if err != nil {
@@ -309,7 +309,7 @@ func TestAFileSwappedAfterTheWalkIsRefused(t *testing.T) {
 // included, which follow it (they are on no written or checked path).
 func TestALinkBesideTheRootIsNotOnThePath(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write(t, dir, map[string]string{"real/a": "a\n"})
 	plant(t, dir, map[string]string{"alias": "real"})
 	tr := newTree(t)
@@ -344,7 +344,7 @@ func TestALinkToAProgramOutsideIsNotRunnable(t *testing.T) {
 		t.Fatal(err)
 	}
 	prog := "prog" + filepath.Ext(self)
-	top := t.TempDir()
+	top := testenv.TempDir(t)
 	dir, away := filepath.Join(top, "tree"), filepath.Join(top, "away")
 	write(t, dir, map[string]string{"keep": "x"})
 	write(t, away, map[string]string{"keep": "x"})

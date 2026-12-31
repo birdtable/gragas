@@ -15,6 +15,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -188,7 +189,7 @@ func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 	t.Parallel()
 	dir, env := queryBook(t), ruleEnv(t)
 	const outsideWord = "found-outside"
-	outside := t.TempDir()
+	outside := testenv.TempDir(t)
 	csv, made := filepath.ToSlash(filepath.Join(outside, "outside.csv")), filepath.ToSlash(filepath.Join(outside, "made.csv"))
 	if err := os.WriteFile(filepath.FromSlash(csv), []byte("word\n"+outsideWord+"\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -356,7 +357,7 @@ func TestAQuerySaysNoListedName(t *testing.T) {
 	t.Parallel()
 	const listed = "zebraword"
 	dir, env := queryBook(t), ruleEnv(t)
-	list := filepath.Join(t.TempDir(), "names")
+	list := filepath.Join(testenv.TempDir(t), "names")
 	if err := os.WriteFile(list, []byte(listed+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
@@ -22,7 +23,7 @@ type declaredProject struct {
 // beside the rules, and holds the views to check over what was loaded.
 func factsHeldToCheck(t *testing.T, project declaredProject, rules []appliesRule, files []string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	disk := map[string]string{
 		".git/HEAD":        "ref: refs/heads/main\n",
 		".gragas/pin.json": onePin(`"name":"fixture-base","source":"book"`, `"`+strings.Join(project.pin, `","`)+`"`),

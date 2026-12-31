@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-files/trust/trusttest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -28,7 +29,7 @@ import (
 // kept is go-files' KeepOwner's, which its own tests hold.
 func TestAReplaceKeepsTheModeAndOwnerOfTheFileItReplaces(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write(t, dir, map[string]string{"f": "old"})
 	p := filepath.Join(dir, "f")
 	if err := os.Chmod(p, 0o640); err != nil {
@@ -66,7 +67,7 @@ func TestAReplaceKeepsTheModeAndOwnerOfTheFileItReplaces(t *testing.T) {
 // which their own tests hold.
 func TestTheStoreMakesFilesAndFoldersShared(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	_, w, root := opened(t, dir)
 	if err := w.Replace(root, "a/f", []byte("x")); err != nil {
 		t.Fatal(err)
@@ -82,7 +83,7 @@ func TestTheStoreMakesFilesAndFoldersShared(t *testing.T) {
 // root.
 func TestTheStoreTellsMissingAndUnreadableApart(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write(t, dir, map[string]string{"folder/a": "a"})
 	tr, _, root := opened(t, dir)
 	_, missing := tr.Read(root, "none")

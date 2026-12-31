@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-files/trust/trusttest"
 
+	testenv "github.com/birdtable/go-testkit"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -23,7 +24,7 @@ import (
 // a write that drops the old file's mode or leaves its temp file behind.
 func TestAReplaceFromStreamsUnderReplacesRules(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write(t, dir, map[string]string{"f": "old", "folder/a": "a"})
 	p := filepath.Join(dir, "f")
 	if err := os.Chmod(p, 0o640); err != nil {
@@ -65,7 +66,7 @@ func TestAReplaceFromStreamsUnderReplacesRules(t *testing.T) {
 // after Replace's walk has made the folders above the file.
 func TestAReplaceFromWithNoSourceMakesNothing(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write(t, dir, map[string]string{"f": "old"})
 	tr, w, root := opened(t, dir)
 

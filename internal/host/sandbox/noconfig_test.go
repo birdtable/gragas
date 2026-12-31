@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/host/sandbox"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -21,7 +22,7 @@ import (
 func TestAScratchFolderPreparedWithNoConfigHoldsNoFile(t *testing.T) {
 	t.Parallel()
 	c := cache(t)
-	root := t.TempDir()
+	root := testenv.TempDir(t)
 	for _, dir := range []string{root, filepath.Dir(c)} {
 		if err := os.WriteFile(filepath.Join(dir, "planted.json"), []byte("{}"), 0o600); err != nil {
 			t.Fatal(err)

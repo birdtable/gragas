@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/exit"
@@ -20,7 +21,7 @@ import (
 func TestPresetUnderAListThatCannotBeReadSaysWhatValidateSays(t *testing.T) {
 	t.Parallel()
 	cfg, project, _, _ := tablesProject(t)
-	book, at := t.TempDir(), t.TempDir()
+	book, at := testenv.TempDir(t), testenv.TempDir(t)
 	if err := os.CopyFS(book, os.DirFS("../../internal/host/assets/fixture/base")); err != nil {
 		t.Fatal(err)
 	}

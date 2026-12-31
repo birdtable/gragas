@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/model"
@@ -129,7 +130,7 @@ func TestHeadTreeRefusesAFilterOfTheRepositorysOwn(t *testing.T) {
 	// the same tree under an account with no such filter is changed
 	changed := want
 	changed.Changes = 1
-	if got, err := adapter(t, configtest.Git(t), t.TempDir()).HeadTree(t.Context(), root); err != nil || !reflect.DeepEqual(got, changed) {
+	if got, err := adapter(t, configtest.Git(t), testenv.TempDir(t)).HeadTree(t.Context(), root); err != nil || !reflect.DeepEqual(got, changed) {
 		t.Errorf("without the account's filter: %+v, %v; want %+v", got, err, changed)
 	}
 
@@ -147,7 +148,7 @@ func TestHeadTreeRefusesAFilterOfTheRepositorysOwn(t *testing.T) {
 func TestHeadTreeOfAHeadThatMovedIsNotReady(t *testing.T) {
 	t.Parallel()
 	home, root, _ := standsAt(t, nil)
-	real, dir := configtest.Git(t), t.TempDir()
+	real, dir := configtest.Git(t), testenv.TempDir(t)
 	older := story(t, home, string(root), "rev-parse", "HEAD~1")
 	moved := git.StandIn(t, dir,
 		git.Rule{Has: []string{" --others "}, Answer: git.Answer{Mark: filepath.Join(string(root), "moved.log"), Run: real}},
@@ -188,7 +189,7 @@ func TestHeadTreeCountsAConflict(t *testing.T) {
 func TestHeadTreeWithNoListOfUntrackedFilesIsNoAnswer(t *testing.T) {
 	t.Parallel()
 	home, root, _ := standsAt(t, nil)
-	failing := git.StandIn(t, t.TempDir(),
+	failing := git.StandIn(t, testenv.TempDir(t),
 		git.Rule{Has: []string{" --others "}, Answer: git.Answer{Err: "fatal: no\n", Code: 128}},
 		git.Always(git.Answer{Run: configtest.Git(t)}))
 	if got, err := adapter(t, failing, home).HeadTree(t.Context(), root); err == nil || !reflect.DeepEqual(got, model.HeadTree{}) {

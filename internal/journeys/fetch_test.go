@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/repo/repotest"
 )
 
@@ -26,7 +27,7 @@ func releaseRepo(t *testing.T, env map[string]string) string {
 // releaseRepoOf is releaseRepo with the book given.
 func releaseRepoOf(t *testing.T, env map[string]string, book map[string]string) string {
 	t.Helper()
-	work := t.TempDir()
+	work := testenv.TempDir(t)
 	gitIn(t, work, env, "init", "-q")
 	gittest.SetConfig(t, work, "gc.auto", "0")
 	gittest.SetConfig(t, work, "maintenance.auto", "false")
@@ -39,7 +40,7 @@ func releaseRepoOf(t *testing.T, env map[string]string, book map[string]string) 
 	}
 	commitAll(t, work, env)
 	gitIn(t, work, env, "tag", "-a", "-m", "release example 1.0.0\n\nfingerprint: "+fingerprintOf(t, book), "v1.0.0")
-	bare := filepath.Join(t.TempDir(), "book.git")
+	bare := filepath.Join(testenv.TempDir(t), "book.git")
 	gitIn(t, work, env, "clone", "-q", "--bare", work, bare)
 	gittest.SetConfig(t, bare, "gc.auto", "0")
 	gittest.SetConfig(t, bare, "maintenance.auto", "false")

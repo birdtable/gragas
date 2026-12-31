@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/go-files/confine"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -21,7 +22,7 @@ func unpacking(t *testing.T) (g *Git, cache *os.Root, dir, folder string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir = t.TempDir()
+	dir = testenv.TempDir(t)
 	cache = configtest.Root(t, dir)
 	return g, cache, dir, filepath.Join(dir, "r", "c")
 }

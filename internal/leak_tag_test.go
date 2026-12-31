@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -21,7 +22,7 @@ import (
 // can be refused: with such a word it is, and a clean one passes. No hook is armed: the script is run by name.
 func TestThePushHookRefusesPrivateTextInATagAndInABranchName(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	mustGit(t, dir, "init", "-q", "-b", "main")
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
@@ -52,7 +53,7 @@ func TestThePushHookRefusesPrivateTextInATagAndInABranchName(t *testing.T) {
 		t.Fatal(err)
 	}
 	filestest.WriteProgram(t, filepath.Join(dir, ".tools", "bin", filepath.Base(pinnedTask(t))), body)
-	names := filepath.Join(t.TempDir(), "names.txt")
+	names := filepath.Join(testenv.TempDir(t), "names.txt")
 	if err := os.WriteFile(names, []byte("zzdummyword\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

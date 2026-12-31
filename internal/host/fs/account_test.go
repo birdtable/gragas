@@ -145,11 +145,11 @@ func TestARemoveInARootAnotherAccountOwnsIsRefused(t *testing.T) {
 // ErrNotOwner naming the root and both accounts, with the root as it was.
 func refusedIn(t *testing.T, op, path string, do func(w hostfs.Writer, root model.Root, path string) error) {
 	t.Helper()
-	probe := t.TempDir()
+	probe := testenv.TempDir(t)
 	for name, tc := range accounts(t, ownerOf(t, probe)) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			dir := filepath.Join(systemNameOf(t, t.TempDir()), "root")
+			dir := filepath.Join(systemNameOf(t, testenv.TempDir(t)), "root")
 			write(t, dir, map[string]string{"sub/f": "old\n"})
 			owner := ownerOf(t, dir)
 			tr := newTree(t)
@@ -183,10 +183,10 @@ func refusedIn(t *testing.T, op, path string, do func(w hostfs.Writer, root mode
 // a file through the lock name.
 func TestALockInAStateFolderAnotherAccountOwnsIsRefused(t *testing.T) {
 	t.Parallel()
-	for name, tc := range accounts(t, ownerOf(t, t.TempDir())) {
+	for name, tc := range accounts(t, ownerOf(t, testenv.TempDir(t))) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			state, aim := t.TempDir(), filepath.Join(t.TempDir(), "precious")
+			state, aim := testenv.TempDir(t), filepath.Join(testenv.TempDir(t), "precious")
 			if err := os.WriteFile(aim, []byte("keep\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}

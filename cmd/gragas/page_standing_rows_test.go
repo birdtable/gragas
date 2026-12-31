@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
@@ -105,7 +106,7 @@ func releaseHalf(t *testing.T, w port.Ports, root model.Root, dir, grid string) 
 	}
 	writeIn(t, dir, "proof.json", grid)
 	writeIn(t, dir, "health.json", health)
-	list := filepath.Join(t.TempDir(), "names")
+	list := filepath.Join(testenv.TempDir(t), "names")
 	if err := os.WriteFile(list, []byte("zorbquux\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +186,7 @@ func digestsOf(t *testing.T, dir string) map[string]string {
 // Risk: a password in a rule's words is published on a page.
 func workingLogins(t *testing.T, w port.Ports, root model.Root, dir string) {
 	t.Helper()
-	list := filepath.Join(t.TempDir(), "names")
+	list := filepath.Join(testenv.TempDir(t), "names")
 	if err := os.WriteFile(list, []byte("zorbquux\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +213,7 @@ func workingLogins(t *testing.T, w port.Ports, root model.Root, dir string) {
 // rule's prose or a checker file ends with no page, and no error says it.
 func workingNames(t *testing.T, w port.Ports, root model.Root, dir string) {
 	t.Helper()
-	list := filepath.Join(t.TempDir(), "names")
+	list := filepath.Join(testenv.TempDir(t), "names")
 	if err := os.WriteFile(list, []byte("zorbquux\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

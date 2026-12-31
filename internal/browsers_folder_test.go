@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/repo/repotest"
 )
@@ -36,7 +37,7 @@ func TestANewBrowsersPinInstallsBesideTheOldFolder(t *testing.T) {
 	}
 	binary := gateBinary(t, abs)
 	try := func(lines []string) (string, bool) {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		write := func(rel, text string) {
 			p := filepath.Join(dir, filepath.FromSlash(rel))
 			if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {

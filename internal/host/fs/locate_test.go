@@ -26,7 +26,7 @@ func TestLocateGivesTheAnswersOfItsOsStatWalk(t *testing.T) {
 	t.Run("a marker that is a dangling link does not count, a link to a file does", func(t *testing.T) {
 		t.Parallel()
 		testenv.Links(t)
-		dir := filepath.Join(t.TempDir(), "top")
+		dir := filepath.Join(testenv.TempDir(t), "top")
 		write(t, dir, map[string]string{"near/deep/keep": "", "linked/deep/keep": "", ".mark": "above\n"})
 		plant(t, dir, map[string]string{"near/.mark": "gone", "linked/.mark": "../.mark"})
 		tr := newTree(t)
@@ -46,7 +46,7 @@ func TestLocateGivesTheAnswersOfItsOsStatWalk(t *testing.T) {
 			"a marker above": {"near/deep/keep": "", "near/.gragas": "a file\n", ".gragas/pin.json": "pin\n"},
 			"no marker":      {"near/deep/keep": "", "near/.gragas": "a file\n"},
 		} {
-			dir := filepath.Join(t.TempDir(), "top")
+			dir := filepath.Join(testenv.TempDir(t), "top")
 			write(t, dir, files)
 			got, err := newTree(t).Locate(filepath.Join(dir, "near", "deep"), ".gragas/pin.json")
 			if err == nil || errors.Is(err, fs.ErrNotExist) || errors.Is(err, port.ErrOutside) {
@@ -60,7 +60,7 @@ func TestLocateGivesTheAnswersOfItsOsStatWalk(t *testing.T) {
 			"a marker above": {"near/file": "a file\n", ".mark": "above\n"},
 			"no marker":      {"near/file": "a file\n"},
 		} {
-			dir := filepath.Join(t.TempDir(), "top")
+			dir := filepath.Join(testenv.TempDir(t), "top")
 			write(t, dir, files)
 			got, err := newTree(t).Locate(filepath.Join(dir, "near", "file"), ".mark")
 			if err == nil || errors.Is(err, fs.ErrNotExist) || errors.Is(err, port.ErrOutside) {
@@ -70,7 +70,7 @@ func TestLocateGivesTheAnswersOfItsOsStatWalk(t *testing.T) {
 	})
 	t.Run("no marker and a marker outside the folder are refused as before", func(t *testing.T) {
 		t.Parallel()
-		dir := filepath.Join(t.TempDir(), "top")
+		dir := filepath.Join(testenv.TempDir(t), "top")
 		write(t, dir, map[string]string{"near/deep/keep": ""})
 		tr := newTree(t)
 		if _, err := tr.Locate(filepath.Join(dir, "near", "deep"), "no-such-marker-2281"); !errors.Is(err, fs.ErrNotExist) {

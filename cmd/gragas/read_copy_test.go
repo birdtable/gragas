@@ -31,7 +31,7 @@ func TestOnlyAReadCommandLoadsTheSpeedCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	// loaded answers how often one command loaded by each store.
 	loaded := func(cfg config.Config, args ...string) (int, int, int, string) {
 		t.Helper()
@@ -83,7 +83,7 @@ func TestOnlyAReadCommandLoadsTheSpeedCopy(t *testing.T) {
 	if plain, copied, code, said := loaded(ci, ask...); plain == 0 || copied != 0 || code != 0 {
 		t.Errorf("gragas %v in CI: exit %d, loaded %d times by the plain store and %d by the copy's, want none by the copy's\n%s", ask, code, plain, copied, said)
 	}
-	releases := t.TempDir()
+	releases := testenv.TempDir(t)
 	for _, args := range [][]string{
 		{"check"}, {"fetch"}, {"release", "--releases", releases}, {"prove"},
 		{"rule", "new", "--concern", "base.general", "--statement", "Say how.", "--strength", "may"},

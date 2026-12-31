@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/host/treepin"
 )
 
@@ -14,7 +15,7 @@ import (
 // pnpm puts in node_modules is no part of it.
 func TestANodeToolsPackageIsHeldToItsPin(t *testing.T) {
 	t.Parallel()
-	tree := t.TempDir()
+	tree := testenv.TempDir(t)
 	put(t, tree, "node_modules/p/bin/p.js", "one\n")
 	sum, err := treepin.Package(filepath.Join(tree, "node_modules", "p"))
 	if err != nil {

@@ -147,7 +147,7 @@ func TestAChangedHookIsRedAgainstTheAllowlist(t *testing.T) {
 	names := slices.Sorted(maps.Keys(tree))
 	copyTo := func(t *testing.T) string {
 		t.Helper()
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		for n, b := range tree {
 			if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(n)), b, 0o600); err != nil {
 				t.Fatal(err)

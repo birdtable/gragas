@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // The cases of the pty journeys and the golden helpers they and their tests read: no terminal and no
@@ -64,7 +66,7 @@ func ptyCases() []ptyCase {
 	})
 	project := inFolder(func(t *testing.T) string {
 		t.Helper()
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		pinProject(t, dir)
 		return dir
 	})
@@ -76,7 +78,7 @@ func ptyCases() []ptyCase {
 	})
 	neither := inFolder(func(t *testing.T) string {
 		t.Helper()
-		return t.TempDir()
+		return testenv.TempDir(t)
 	})
 	closedRun := journalWorldOf(func(w *journalWorld) {
 		w.run("r1", "done", map[string]string{"a.txt": "new"})

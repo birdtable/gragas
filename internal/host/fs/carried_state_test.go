@@ -51,7 +51,7 @@ func TestTheFileJournalAndTheLockRefuseAStateFolderAProjectCarries(t *testing.T)
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			project := filepath.Join(t.TempDir(), "project")
+			project := filepath.Join(testenv.TempDir(t), "project")
 			if err := os.MkdirAll(project, 0o750); err != nil {
 				t.Fatal(err)
 			}
@@ -128,7 +128,7 @@ func volumeFolds(t *testing.T, dir string) bool {
 // folder in another case of a missing cache.
 func TestFoldsNamesARuleWhereTheProbeFolds(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	folding, err := confine.Folds(dir)
 	if !volumeFolds(t, dir) {
 		t.Logf("the probe folds nothing here; Folds(%s) = %v, %v", dir, folding, err)
@@ -170,7 +170,7 @@ func TestAStateFolderInACaseVariantOfAMissingCacheIsRefusedWhereTheVolumeFolds(t
 		for _, populated := range []bool{true, false} {
 			t.Run(fmt.Sprintf("%s, the folder populated %v", c.name, populated), func(t *testing.T) {
 				t.Parallel()
-				base := t.TempDir()
+				base := testenv.TempDir(t)
 				folds := volumeFolds(t, base)
 				caches := filepath.Join(base, "Caches")
 				if err := os.Mkdir(caches, 0o750); err != nil {
@@ -247,7 +247,7 @@ func TestAFreshHomeIsJudgedWithNothingWrittenInIt(t *testing.T) {
 	}
 	t.Run("a writable home", func(t *testing.T) {
 		t.Parallel()
-		home := t.TempDir()
+		home := testenv.TempDir(t)
 		judged(t, home)
 		if got := projectEntries(t, home); got != 0 {
 			t.Errorf("the home holds %d entries after the judgement, want 0", got)
@@ -258,7 +258,7 @@ func TestAFreshHomeIsJudgedWithNothingWrittenInIt(t *testing.T) {
 		if !testenv.KeepsModes(t) {
 			return
 		}
-		home := t.TempDir()
+		home := testenv.TempDir(t)
 		if err := os.Chmod(home, 0o500); err != nil {
 			t.Fatal(err)
 		}
@@ -275,7 +275,7 @@ func TestAFreshHomeIsJudgedWithNothingWrittenInIt(t *testing.T) {
 	t.Run("two judgements at once", func(t *testing.T) {
 		t.Parallel()
 		for range 200 {
-			home := t.TempDir()
+			home := testenv.TempDir(t)
 			dir, roots := freshHome(home)
 			start, errs := make(chan struct{}), make(chan error, 2)
 			for range 2 {
@@ -298,7 +298,7 @@ func TestAFreshHomeIsJudgedWithNothingWrittenInIt(t *testing.T) {
 	t.Run("another program making the home's .local at once", func(t *testing.T) {
 		t.Parallel()
 		for range 500 {
-			home := t.TempDir()
+			home := testenv.TempDir(t)
 			dir, roots := freshHome(home)
 			start, judged, made := make(chan struct{}), make(chan error, 1), make(chan error, 1)
 			go func() {
@@ -330,7 +330,7 @@ func TestAFreshHomeIsJudgedWithNothingWrittenInIt(t *testing.T) {
 // (the folding row taken, red here).
 func TestANameTheKeyCannotCompareIsRefusedWhereTheFolderMayFold(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	caches := filepath.Join(base, "Caches")
 	if err := os.Mkdir(caches, 0o750); err != nil {
 		t.Fatal(err)
@@ -361,11 +361,11 @@ func TestALinkMadeIntoAProjectAfterTheJudgementMakesNoLockThere(t *testing.T) {
 	t.Parallel()
 	setup := func(t *testing.T) (project, dir string, roots func() ([]string, error), tree *hostfs.Tree, root model.Root, link func()) {
 		t.Helper()
-		project = filepath.Join(t.TempDir(), "project")
+		project = filepath.Join(testenv.TempDir(t), "project")
 		if err := os.MkdirAll(project, 0o750); err != nil {
 			t.Fatal(err)
 		}
-		dir = filepath.Join(t.TempDir(), "state")
+		dir = filepath.Join(testenv.TempDir(t), "state")
 		roots = func() ([]string, error) { return []string{project}, nil }
 		tree = newTree(t)
 		root, err := tree.Open(project)

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/config"
 	"github.com/birdtable/gragas/internal/host/clock"
@@ -117,9 +118,9 @@ func TestEveryPathTheWritePathWritesIsInThePersistedFilesTable(t *testing.T) {
 // docs/settings.md does not say it keeps.
 func TestEveryLockFileIsInThePersistedFilesTable(t *testing.T) {
 	t.Parallel()
-	state := t.TempDir()
+	state := testenv.TempDir(t)
 	l := &hostfs.Lock{Dir: state, Clock: clock.Clock{}}
-	root := model.Root(t.TempDir())
+	root := model.Root(testenv.TempDir(t))
 	var holds []model.Hold
 	for _, which := range []model.Lock{model.RunLock, model.RootLock, model.LogLock} {
 		h, err := l.Take(t.Context(), root, which)
@@ -166,7 +167,7 @@ func TestEveryLockFileIsInThePersistedFilesTable(t *testing.T) {
 // file gragas makes that the table does not say it keeps.
 func TestEveryDigestOfAKeptFileIsInThePersistedFilesTable(t *testing.T) {
 	t.Parallel()
-	state := filepath.Join(t.TempDir(), "state")
+	state := filepath.Join(testenv.TempDir(t), "state")
 	tree := newTree(t)
 	s := hostfs.Seals{Tree: tree, Dir: state}
 	for _, name := range []string{config.ExplainFolder + "/0123abcd", config.ConfigFolder + "/0123abcd"} {

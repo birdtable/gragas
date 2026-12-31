@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestAQueryLeavesAFileOfANestedProjectToIt: a file of a folder with its own
@@ -72,7 +74,7 @@ func TestAQueryLeavesAFileOfANestedProjectToIt(t *testing.T) {
 		t.Errorf("two nested projects: exit %d\n%s", r.code, got)
 	}
 	// a line that would hold a listed name is not repeated
-	list := filepath.Join(t.TempDir(), "names")
+	list := filepath.Join(testenv.TempDir(t), "names")
 	if err := os.WriteFile(list, []byte("zorbquux\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

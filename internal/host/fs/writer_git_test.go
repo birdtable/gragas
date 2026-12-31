@@ -6,13 +6,15 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestNoWriterWritesOutsideTheRoot: a path that climbs out, deep or at once, and
 // an absolute one are refused by Replace and Remove, and nothing is made.
 func TestNoWriterWritesOutsideTheRoot(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	_, w, root := opened(t, dir)
 	for _, p := range []string{"../outside.txt", "sub/../../x", "/outside.txt"} {
 		if err := w.Replace(root, p, []byte("x\n")); err == nil {
@@ -32,7 +34,7 @@ func TestNoWriterWritesOutsideTheRoot(t *testing.T) {
 // back, and is gone after Remove.
 func TestAPathInAFolderIsWrittenAndRemoved(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	_, w, root := opened(t, dir)
 	const p = "sub/f"
 	if err := w.Replace(root, p, []byte("x\n")); err != nil {
@@ -56,7 +58,7 @@ func TestAPathInAFolderIsWrittenAndRemoved(t *testing.T) {
 // Planted failure: the Writer not going through the tree's local.
 func TestABackslashInANameIsRefusedOnEverySystem(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	_, w, root := opened(t, dir)
 	// built of parts: a literal of letters round a backslash reads as a path of
 	// another system to the os check.
@@ -79,7 +81,7 @@ func TestABackslashInANameIsRefusedOnEverySystem(t *testing.T) {
 // refusal gone from Writer.at, which writes .git/config and the hook.
 func TestNoWriterWritesUnderTheGitFolder(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write(t, dir, map[string]string{".git/config": "[core]\n", "a.txt": "a\n"})
 	_, w, root := opened(t, dir)
 	for _, p := range []string{".git/config", ".git/hooks/pre-commit", ".GIT/hooks/pre-commit", "sub/.git/config", "sub/.Git"} {

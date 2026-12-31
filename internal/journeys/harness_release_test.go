@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestAHarnessOfABuiltReleaseIsOffUntilTheProjectOptsIn: gragas release ships
@@ -108,7 +109,7 @@ func TestCheckHoldsPlacedAgentFilesOnAMachineThatApprovedNoHarness(t *testing.T)
 
 	// a fresh clone on another machine: the printed line is what cures it
 	commitAll(t, dir, author)
-	clone, env := t.TempDir(), maps.Clone(author)
+	clone, env := testenv.TempDir(t), maps.Clone(author)
 	shortFolders(t, env)
 	gitIn(t, clone, env, "clone", "-q", dir, ".")
 	gittest.SetConfig(t, clone, "gc.auto", "0")

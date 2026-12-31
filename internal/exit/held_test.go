@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/exit"
 )
 
@@ -13,7 +14,7 @@ import (
 // and clean on every system, a volume's included.
 func under(t *testing.T) func(p ...string) string {
 	t.Helper()
-	root := filepath.Clean(t.TempDir())
+	root := filepath.Clean(testenv.TempDir(t))
 	return func(p ...string) string { return filepath.Join(append([]string{root}, p...)...) }
 }
 

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/core/audit"
 )
 
@@ -21,7 +22,7 @@ func TestCannotFailHoldsToTheMembersGoTaskRuns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	root := filepath.ToSlash(t.TempDir())
+	root := filepath.ToSlash(testenv.TempDir(t))
 	rows := 0
 	for line := range strings.SplitSeq(string(data), "\n") {
 		if line == "" || strings.HasPrefix(line, "#") {

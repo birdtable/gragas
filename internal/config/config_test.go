@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/go-files/appdirs"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
@@ -78,7 +79,7 @@ func moving(t *testing.T, e map[string]string, at func(folder string) string) ma
 // Planted failure: folders() keeping a home appdirs does not read, or
 // joining the folders itself.
 func TestTheFoldersFollowXDG(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	home := map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}
 	under := func(f string) string { return filepath.Join(dir, f) }
@@ -117,7 +118,7 @@ func TestTheFoldersFollowXDG(t *testing.T) {
 // file and the tools file each come from Path, under its folder, and the
 // one variable and the one key that move a file move it.
 func TestEveryFileIsMadeByOneFunction(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	home := map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}
 	e := moving(t, home, func(f string) string { return filepath.Join(dir, f) })
@@ -152,7 +153,7 @@ func TestEveryFileIsMadeByOneFunction(t *testing.T) {
 func TestEveryVariableReadIsListed(t *testing.T) {
 	t.Parallel()
 	asked := map[string]bool{}
-	home := t.TempDir()
+	home := testenv.TempDir(t)
 	config.FromEnv(func(k string) string {
 		asked[k] = true
 		if k == appdirs.HomeVar {
@@ -192,7 +193,7 @@ func TestEveryVariableReadIsListed(t *testing.T) {
 // and its line (cli.config.6). The doc is held to the table in
 // TestTheDocSaysWhatTheTableSays.
 func TestEveryKeyHasADefaultAReaderADocRowAndARefusal(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	keys := config.Keys()
 	if len(keys) < 10 {
@@ -249,7 +250,7 @@ func TestEveryKeyHasADefaultAReaderADocRowAndARefusal(t *testing.T) {
 // TestEachKeyIsReadAtItsNonDefault: a file that sets every key to a value
 // that is not its default gives exactly those settings.
 func TestEachKeyIsReadAtItsNonDefault(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	data := `{
   "version": 1,
@@ -310,7 +311,7 @@ func equal(a, b config.Settings) bool { return reflect.DeepEqual(a, b) }
 // value is, naming the two there are, as an options table and as a program too.
 // Risk: a settings file that asks for a container and is read as holding one.
 func TestTheSandboxHasNoValueButNoneAndNetblock(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	file := filepath.Join(dir, "c", "s.yaml")
 	for _, name := range []string{"container", "userns", "macos"} {
@@ -336,7 +337,7 @@ func TestTheSandboxHasNoValueButNoneAndNetblock(t *testing.T) {
 // TestAnUnknownKeyIsRefusedNamingItAndItsLine (cli.config.2): at the top,
 // in a table, and in another case, which is told its spelling.
 func TestAnUnknownKeyIsRefusedNamingItAndItsLine(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	gitBin := filepath.Join(dir, "usr", "bin", "git")
 	t.Parallel()
 	tests := []struct{ name, data, says string }{
@@ -365,7 +366,7 @@ func TestAnUnknownKeyIsRefusedNamingItAndItsLine(t *testing.T) {
 // judged before any key, so a newer file's keys are not read by this
 // build's rules.
 func TestTheVersionIsInsideTheFile(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	tests := []struct {
 		name, data string
@@ -399,7 +400,7 @@ func TestTheVersionIsInsideTheFile(t *testing.T) {
 
 // TestAValueIsHeldToItsShape: the refusals beyond one per key.
 func TestAValueIsHeldToItsShape(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	// src and root are a mirror source and a tool-paths root under the test's
 	// folder, so the URL or tool under them reaches the shape check a subtest
@@ -464,7 +465,7 @@ func TestAValueIsHeldToItsShape(t *testing.T) {
 // Risk: the settings' first mistake puts a password in a log.
 func TestARefusedSettingIsNotShownWhenItMayHoldASecret(t *testing.T) {
 	t.Parallel()
-	src := filepath.Join(t.TempDir(), "src")
+	src := filepath.Join(testenv.TempDir(t), "src")
 	addresses := []string{
 		"https://someone:made-up@host.example/r", "https://someone:made/up@host.example/r", "https://made-up@host.example/a@made",
 		"http://someone:made-up@host.example/r", "http://someone:made/up@host.example/r", "someone:made-up@host.example/r",
@@ -522,7 +523,7 @@ func reader(files map[string]string, errs map[string]error) func(string, []strin
 // its fix, one this system cannot check is not ready, and the tools file is
 // held to the same.
 func TestLoadEndsOnWhatTheReaderFound(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	home := map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}
 	file := filepath.Join(folders(t, home).Config, "settings.json")
@@ -629,7 +630,7 @@ func TestLoadEndsOnWhatTheReaderFound(t *testing.T) {
 // one that a person names. A file named elsewhere leaves the folder alone.
 // Planted failure: a load that asks for settings.json only.
 func TestAYAMLSettingsFileIsRefusedByItsName(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	home := map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}
 	cfg := folders(t, home).Config
@@ -694,7 +695,7 @@ func TestAYAMLSettingsFileIsRefusedByItsName(t *testing.T) {
 // TestTheEnvironmentDecidesOverTheFile: GRAGAS_NAMES_FILE over names-file,
 // and NO_COLOR or CLICOLOR_FORCE over colour.
 func TestTheEnvironmentDecidesOverTheFile(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	file := filepath.Join(folders(t, map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}).Config, "settings.json")
 	files := map[string]string{file: doc(fmt.Sprintf(`"names-file": %q`, filepath.Join(dir, "from", "file")), `"colour": "always"`, `"base-ref": "origin/main"`)}
@@ -719,7 +720,7 @@ func TestTheEnvironmentDecidesOverTheFile(t *testing.T) {
 // programs.git; empty is unset, so the file's stays; it is no lookup on PATH. Risk: a runner that names git
 // by a variable and is still told no git is named, or a variable that a PATH walk answers for.
 func TestGragasGitNamesGitOverTheFile(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	h := map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}
 	file := filepath.Join(folders(t, h).Config, "settings.json")
@@ -852,7 +853,7 @@ func TestProjectPathConfinesOf(t *testing.T) {
 // TestTheTableHoldsWhatItLists: a kept file is held by its row in its place,
 // and a file no row lists is not held.
 func TestTheTableHoldsWhatItLists(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	table := config.Persisted()
 	for _, tc := range []struct {
@@ -946,7 +947,7 @@ func (r refusing) Refusal() (why string, fix []string) { return r.why, r.fix }
 // is ambiguous, so neither is taken, at the top and in a table (cli.config.2).
 // A newer file is still not ready first.
 func TestAKeyWrittenTwiceIsRefusedAtItsSecondLine(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	gitBin := filepath.Join(dir, "usr", "bin", "git")
 	t.Parallel()
 	tests := []struct{ name, data, says string }{
@@ -984,7 +985,7 @@ func TestAKeyWrittenTwiceIsRefusedAtItsSecondLine(t *testing.T) {
 // root, names the settings file over GRAGAS_CONFIG and the config folder's,
 // and a refusal about it names the flag (cli.config.5).
 func TestTheFlagNamesTheFileOverTheVariable(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	both := map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.ConfigVar: filepath.Join(dir, "e", "s.yaml")}
 	files := map[string]string{filepath.Join(dir, "e", "s.yaml"): doc(`"colour": "always"`), filepath.Join(dir, "f", "s.yaml"): doc(`"colour": "never"`)}
@@ -1122,7 +1123,7 @@ func TestOnlyTruecolorOr24bitIsDeepColour(t *testing.T) {
 // absolute HOME is the control run. Planted failure: Load's HOME check
 // removed, or the folders joined to HOME as it is.
 func TestAHomeThatIsNotAnAbsoluteCleanPathIsNotReady(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	xdg := func(home string) map[string]string {
 		return moving(t, map[string]string{appdirs.HomeVar: home}, func(f string) string { return filepath.Join(dir, f) })
@@ -1197,7 +1198,7 @@ func systemRowNames(t testing.TB) map[string]bool {
 // another file leaves the folder alone.
 // Planted failure: a load that asks for tools.json only.
 func TestAYAMLToolsFileIsRefusedByItsName(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	home := map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}
 	cfg := folders(t, home).Config
@@ -1259,7 +1260,7 @@ func TestAYAMLToolsFileIsRefusedByItsName(t *testing.T) {
 // sentence.
 func TestAFixOfTwoStepsIsNotInTheSentence(t *testing.T) {
 	t.Parallel()
-	home := map[string]string{appdirs.HomeVar: filepath.Join(t.TempDir(), "h")}
+	home := map[string]string{appdirs.HomeVar: filepath.Join(testenv.TempDir(t), "h")}
 	at := folders(t, home).Config
 	for _, name := range []string{"settings.json", "tools.json"} {
 		file := filepath.Join(at, name)
@@ -1287,7 +1288,7 @@ func TestASandboxKeyInTheFileIsSetWhateverItSays(t *testing.T) {
 		doc(`"sandbox": "netblock"`): true,
 		doc():                        false,
 	} {
-		s, err := config.Parse(filepath.Join(t.TempDir(), "settings.json"), []byte(data))
+		s, err := config.Parse(filepath.Join(testenv.TempDir(t), "settings.json"), []byte(data))
 		if err != nil || s.SandboxSet != want {
 			t.Errorf("%q: SandboxSet = %v, %v; want %v", data, s.SandboxSet, err, want)
 		}

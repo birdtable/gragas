@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/go-files/appdirs"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 )
 
@@ -17,7 +18,7 @@ import (
 // DefaultState answering true for any state folder, or comparing against the
 // home the variable names.
 func TestOnlyTheAccountsOwnStateFolderIsTheDefault(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	for _, tc := range accountRows(t, dir) {
 		t.Run(tc.name, func(t *testing.T) {
@@ -34,7 +35,7 @@ func TestOnlyTheAccountsOwnStateFolderIsTheDefault(t *testing.T) {
 // a copy is kept in it. Planted failure: DefaultCache answering true for any
 // cache folder.
 func TestOnlyTheAccountsOwnCacheFolderIsTheDefault(t *testing.T) {
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	t.Parallel()
 	for _, tc := range accountRows(t, dir) {
 		t.Run(tc.name, func(t *testing.T) {

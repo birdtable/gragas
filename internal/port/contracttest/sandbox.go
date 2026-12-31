@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -135,7 +136,7 @@ func sandboxLinking(t *testing.T, build SandboxMaker) {
 	t.Helper()
 	t.Run("a link to a folder absolute in this system's form is taken, and one to a relative folder is refused", func(t *testing.T) {
 		s := build(t)
-		prepared(t, s, model.Prepare{Level: model.Isolated, Resolve: model.Link{Path: "deps", Dir: filepath.ToSlash(t.TempDir())}})
+		prepared(t, s, model.Prepare{Level: model.Isolated, Resolve: model.Link{Path: "deps", Dir: filepath.ToSlash(testenv.TempDir(t))}})
 		if sc, err := s.Sandbox.Prepare(t.Context(), model.Prepare{Level: model.Isolated, Resolve: model.Link{Path: "deps", Dir: "deps"}}); err == nil {
 			t.Errorf("a link to the relative folder deps: Prepare = %+v, want refused", sc)
 		}

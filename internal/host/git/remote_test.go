@@ -175,7 +175,7 @@ func TestTheGitAdapterPassesTheRemoteSuite(t *testing.T) {
 // slash path, as a release step writes one.
 func folderOf(t *testing.T, files map[string]string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for p, c := range files {
 		full := filepath.Join(dir, filepath.FromSlash(p))
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {

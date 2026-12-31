@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -33,7 +34,7 @@ func TestAListedNameIsHiddenBeforeAMessageIsCut(t *testing.T) {
 			t.Parallel()
 			cfg, dir, _, _ := tablesProject(t)
 			if c.list != "" {
-				cfg.NamesFile = filepath.Join(t.TempDir(), "names")
+				cfg.NamesFile = filepath.Join(testenv.TempDir(t), "names")
 				writeIn(t, filepath.Dir(cfg.NamesFile), "names", c.list)
 			}
 			for _, form := range [][]string{nil, {"--json"}} {
@@ -68,9 +69,9 @@ func TestTheRunsGitHidesAListedNameBeforeItCuts(t *testing.T) {
 			t.Parallel()
 			var cfg config.Config
 			cfg.Settings.Programs.Git = configtest.Git(t)
-			cfg.CacheDir = t.TempDir()
+			cfg.CacheDir = testenv.TempDir(t)
 			if c.list != "" {
-				cfg.NamesFile = filepath.Join(t.TempDir(), "names")
+				cfg.NamesFile = filepath.Join(testenv.TempDir(t), "names")
 				writeIn(t, filepath.Dir(cfg.NamesFile), "names", c.list)
 			}
 			tree := newTree(t)

@@ -116,7 +116,7 @@ func installStandin(t *testing.T, dir, config string, by proofBy, do func(args .
 		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "build": {"requires": [], "names": ["standin.conf"], "inputs": [], "mark": true, "own": "project.conf"}, "wasm": "` + sha256Of(module) + `"}` + "\n"
 	put(t, filepath.Join(dir, authorFolder), map[string]string{"plugin.json": manifest, "plugin.wasm": string(module)})
 	physical := rootName(t, dir)
-	tools, err := confine.Resolve(t.TempDir())
+	tools, err := confine.Resolve(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}

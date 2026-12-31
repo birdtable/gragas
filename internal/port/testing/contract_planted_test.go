@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/port/contracttest"
@@ -128,7 +129,7 @@ var quietMu sync.Mutex
 // failure to make the file fails t.
 func runQuietly(t *testing.T, run func() bool) (bool, func() string) {
 	t.Helper()
-	out, err := os.Create(filepath.Join(t.TempDir(), "report"))
+	out, err := os.Create(filepath.Join(testenv.TempDir(t), "report"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +251,7 @@ func TestReadOwnedAcceptingARelativePathFailsTheOwnedSuite(t *testing.T) {
 // names, in a temporary folder at this system's absolute path.
 func refusedOutside(t *testing.T) contracttest.Outside {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	return contracttest.Outside{File: filepath.Join(dir, "names"), Refused: filepath.Join(dir, "loose")}
 }
 

@@ -20,7 +20,7 @@ import (
 // Tree whose roots it writes in.
 func fileJournalOf(t *testing.T) (hostfs.FileJournal, *hostfs.Tree, string) {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "state")
+	dir := filepath.Join(testenv.TempDir(t), "state")
 	tree := newTree(t)
 	return hostfs.FileJournal{Tree: tree, Dir: dir}, tree, dir
 }
@@ -224,7 +224,7 @@ func TestAFileJournalInACarriedFolderMakesNothingThere(t *testing.T) {
 	t.Parallel()
 	tree := newTree(t)
 	root := openRoot(t, tree, "a")
-	carried := t.TempDir()
+	carried := testenv.TempDir(t)
 	roots := func() ([]string, error) { return []string{carried}, nil }
 	for name, dir := range map[string]string{
 		"inside the root":        filepath.Join(string(root), "state"),
@@ -244,7 +244,7 @@ func TestAFileJournalInACarriedFolderMakesNothingThere(t *testing.T) {
 			}
 		})
 	}
-	c, err := (hostfs.FileJournal{Tree: tree, Dir: filepath.Join(t.TempDir(), "state"), Roots: roots}).Begin(root, "first", nil)
+	c, err := (hostfs.FileJournal{Tree: tree, Dir: filepath.Join(testenv.TempDir(t), "state"), Roots: roots}).Begin(root, "first", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +256,7 @@ func TestAFileJournalInACarriedFolderMakesNothingThere(t *testing.T) {
 // openRoot makes and opens a folder for a file journal to keep runs of.
 func openRoot(t *testing.T, tree *hostfs.Tree, name string) model.Root {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), name)
+	dir := filepath.Join(testenv.TempDir(t), name)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}

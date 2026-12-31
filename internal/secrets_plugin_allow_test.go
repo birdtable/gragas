@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // theAllowList is .gitleaks.toml's one allow-list, which ends the file. The
@@ -64,7 +65,7 @@ const otherShape = "Q7mZ2xK9" + "pL4vN8bR" + "1tW6yH3j" + "F5dC0gSe"
 // allowClone is a clone of a fresh base with path holding text, committed.
 func allowClone(t *testing.T, path, text string) string {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "clone")
+	dir := filepath.Join(testenv.TempDir(t), "clone")
 	wideGit(t, filepath.Dir(dir), "clone", "-q", secretsBase(t), dir)
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")

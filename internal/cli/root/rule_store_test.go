@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-shell/shell"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -258,7 +259,7 @@ func TestARulePlanShowsTheRowsThatChangeWithNoListedName(t *testing.T) {
 func TestANameThatQuotingSplitsIsHiddenInARulePlan(t *testing.T) {
 	t.Parallel()
 	// absolute as this system spells it, or the path is refused before it is read
-	list := filepath.Join(t.TempDir(), "list.txt")
+	list := filepath.Join(testenv.TempDir(t), "list.txt")
 	newRule := []string{"new", "--concern", "go.style", "--strength", "should", "--statement"}
 	editRule := []string{"edit", "go.style.1", "--statement"}
 	for _, tc := range []struct {
@@ -352,7 +353,7 @@ func TestARulesLineToTypeIsNotGivenWithAListedName(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			j := ruleStoreRun(t, "new", "--concern", "go.style", "--strength", "should", "--statement", tc.statement)
-			names := filepath.Join(t.TempDir(), "names")
+			names := filepath.Join(testenv.TempDir(t), "names")
 			j.sc.out.SeedOutside(names, tc.list)
 			j.p.Config.NamesFile = names
 			j.run()
@@ -376,7 +377,7 @@ func TestARulesLineToTypeIsNotGivenWithAListedName(t *testing.T) {
 func TestARuleWordWhosePlanCannotBeRecordedOrMaskedWritesNothing(t *testing.T) {
 	t.Parallel()
 	// absolute as this system spells it, or the path is refused before it is read
-	list := filepath.Join(t.TempDir(), "list.txt")
+	list := filepath.Join(testenv.TempDir(t), "list.txt")
 	for _, tc := range []struct {
 		name, statement string
 		seed            func(*journalProcess)

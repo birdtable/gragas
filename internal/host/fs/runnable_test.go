@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -23,7 +24,7 @@ func TestListLeavesARunnableFileToStat(t *testing.T) {
 		t.Fatal(err)
 	}
 	prog := path.Join("deep", "er", "prog"+filepath.Ext(self))
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	write(t, dir, map[string]string{"deep/er/keep": "x"})
 	filestest.WriteProgram(t, filepath.Join(dir, filepath.FromSlash(prog)), []byte("x\n"))
 	tr := newTree(t)
@@ -69,7 +70,7 @@ func TestStatOfALinkToAProgramInTheRootIsNotRunnable(t *testing.T) {
 		t.Fatal(err)
 	}
 	prog := "prog" + filepath.Ext(self)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	filestest.WriteProgram(t, filepath.Join(dir, prog), []byte("x\n"))
 	plant(t, dir, map[string]string{"via-" + prog: prog})
 	tr := newTree(t)

@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/proc"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/digest"
 )
 
@@ -72,7 +73,7 @@ func TestShapesJSONIsWhatTheReaderParses(t *testing.T) {
 func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	t.Parallel()
 	plan := "g" + "12.3"
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	git(t, dir, "init", "-q", "-b", "main")
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
@@ -82,7 +83,7 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	git(t, dir, "switch", "-q", "--create", plan+"-the-thing")
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Land "+plan+" the thing")
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Merge branch '"+plan+"-other' into main")
-	out := filepath.Join(t.TempDir(), "texts.json")
+	out := filepath.Join(testenv.TempDir(t), "texts.json")
 	var stdout, stderr strings.Builder
 	if code := runShapes(t.Context(), shapesEnv(t, nil), []string{"-C", dir, "--out", out}, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit %d: %s", code, stderr.String())
@@ -114,7 +115,7 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 	if n != 2 {
 		t.Errorf("the two commit messages are not entries: %q", got)
 	}
-	empty := t.TempDir()
+	empty := testenv.TempDir(t)
 	git(t, empty, "init", "-q", "-b", "main")
 	gittest.SetConfig(t, empty, "gc.auto", "0")
 	gittest.SetConfig(t, empty, "maintenance.auto", "false")
@@ -133,7 +134,7 @@ func TestShapesRunWritesTheEntriesAndPrintsNoText(t *testing.T) {
 func shapesEnv(t *testing.T, env []string) []string {
 	t.Helper()
 	base := proc.SystemEnv()
-	root := t.TempDir()
+	root := testenv.TempDir(t)
 	for _, kv := range proc.HomeEnv(root) {
 		// An entry that is no folder under root is a part of one that another entry names whole.
 		if _, dir, _ := strings.Cut(kv, "="); strings.HasPrefix(dir, root) {
@@ -164,7 +165,7 @@ func shapesCheckRepo(t *testing.T, branch, msg string) (string, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := os.MkdirAll(filepath.Join(dir, "gate", "public-text"), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +303,7 @@ func TestShapesCheckIsRedOnEachClassInEachPlace(t *testing.T) {
 		t.Parallel()
 		dir, _ := shapesCheckRepo(t, "fine-branch", "Fine")
 		var stdout, stderr strings.Builder
-		if code := runShapes(t.Context(), shapesEnv(t, nil), []string{"-C", dir, "--tools", t.TempDir(), "--check"}, &stdout, &stderr); code == 0 {
+		if code := runShapes(t.Context(), shapesEnv(t, nil), []string{"-C", dir, "--tools", testenv.TempDir(t), "--check"}, &stdout, &stderr); code == 0 {
 			t.Errorf("a missing node is green")
 		}
 	})
@@ -458,7 +459,7 @@ func TestShapesReadsOnlyWhatAPushNewlyPublishes(t *testing.T) {
 func TestShapesReaderIgnoresActionsVariables(t *testing.T) {
 	t.Parallel()
 	dir, tools := shapesCheckRepo(t, "fine-branch", "Fine message")
-	empty := filepath.Join(t.TempDir(), "event.json")
+	empty := filepath.Join(testenv.TempDir(t), "event.json")
 	if err := os.WriteFile(empty, []byte("{}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -544,7 +545,7 @@ func TestShapesDoesNotReadAnOriginBranchMergedIn(t *testing.T) {
 // shapesRemote makes a local bare repository the clone's origin, holding main: the live refs the check asks for.
 func shapesRemote(t *testing.T, dir string) string {
 	t.Helper()
-	bare := t.TempDir()
+	bare := testenv.TempDir(t)
 	git(t, bare, "init", "-q", "--bare")
 	gittest.SetConfig(t, bare, "gc.auto", "0")
 	gittest.SetConfig(t, bare, "maintenance.auto", "false")
@@ -576,7 +577,7 @@ func TestShapesGivesGitNoCommandLineWindowsCannotTake(t *testing.T) {
 	git(t, dir, "switch", "-q", "-C", "fine-branch", "held/0")
 	git(t, dir, "commit", "-q", "--allow-empty", "-m", "Fine message")
 	head := strings.TrimSpace(gitIn(t, dir, "rev-parse", "HEAD"))
-	trace := filepath.Join(t.TempDir(), "trace")
+	trace := filepath.Join(testenv.TempDir(t), "trace")
 	env := shapesEnv(t, []string{
 		"GIT_TRACE=" + trace,
 		"HATCH_HOOK_REFS=" + head + ":" + strings.Repeat("0", 40) + ":" + hex.EncodeToString([]byte("refs/heads/fine-branch")),
@@ -632,7 +633,7 @@ func TestShapesFallsBackToTheBaseWhenTheRemoteCannotBeListed(t *testing.T) {
 	t.Parallel()
 	id := "g" + "12.3"
 	dir, tools := shapesCheckRepo(t, "fine-branch", "Branch work")
-	git(t, dir, "remote", "add", "origin", filepath.Join(t.TempDir(), "absent"))
+	git(t, dir, "remote", "add", "origin", filepath.Join(testenv.TempDir(t), "absent"))
 	if err := os.WriteFile(filepath.Join(dir, "old.txt"), []byte("see "+id+" here\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -778,7 +779,7 @@ func TestShapesReadsARunsCheckoutOfADispatchedBranch(t *testing.T) {
 		code := runShapes(t.Context(), shapesEnv(t, nil), append([]string{"-C", dir, "--tools", tools}, mode...), &stdout, &stderr)
 		return code, stdout.String() + stderr.String()
 	}
-	file := filepath.Join(t.TempDir(), "texts.json")
+	file := filepath.Join(testenv.TempDir(t), "texts.json")
 	code, out := run("--out", file)
 	if code != 0 {
 		t.Fatalf("a dispatched branch is red (%d): %s", code, out)
@@ -804,7 +805,7 @@ func TestShapesReadsNothingOfMainInARunsCheckout(t *testing.T) {
 	if code := runShapes(t.Context(), shapesEnv(t, nil), []string{"-C", dir, "--tools", tools, "--check"}, &stdout, &stderr); code != 0 {
 		t.Errorf("main's checkout is red (%d): %s%s", code, stdout.String(), stderr.String())
 	}
-	if code := runShapes(t.Context(), shapesEnv(t, nil), []string{"-C", dir, "--out", filepath.Join(t.TempDir(), "texts.json")}, &stdout, &stderr); code == 0 {
+	if code := runShapes(t.Context(), shapesEnv(t, nil), []string{"-C", dir, "--out", filepath.Join(testenv.TempDir(t), "texts.json")}, &stdout, &stderr); code == 0 {
 		t.Errorf("an empty range written as a file is green")
 	}
 }

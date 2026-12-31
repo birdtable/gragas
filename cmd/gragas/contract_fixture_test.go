@@ -24,7 +24,7 @@ const fixtureFile = "fixture/cases.json"
 // elsewhere, both on the disk, and the request that writes the fixture.
 func fixtureWorld(t *testing.T) (p port.Ports, here, elsewhere string, ask model.FixtureRequest) {
 	t.Helper()
-	base, err := filepath.EvalSymlinks(t.TempDir())
+	base, err := filepath.EvalSymlinks(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}

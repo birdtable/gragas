@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitenv"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -43,7 +44,7 @@ func TestAPathBelowGitResolvesInAWorktree(t *testing.T) {
 	clone := gittest.Repo(t, map[string]string{"a.md": "a\n"}, nil)
 	// A folder beside the clone, in the test's own temp folder, named by a literal.
 	worktree := filepath.Join(clone, "..", "wt")
-	configtest.MustGit(t, clone, gittest.Git(t.TempDir()), "worktree", "add", "-q", "--detach", "../wt")
+	configtest.MustGit(t, clone, gittest.Git(testenv.TempDir(t)), "worktree", "add", "-q", "--detach", "../wt")
 	if fi, err := os.Lstat(filepath.Join(worktree, ".git")); err != nil || fi.IsDir() {
 		t.Fatalf("the worktree's .git is not a file: %v, %v", fi, err)
 	}

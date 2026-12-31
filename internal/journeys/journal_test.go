@@ -97,7 +97,7 @@ func (w *journalWorld) write(files map[string]string) {
 // the file's time is the one system clock the file journal stamps a run with.
 func fileClock(t *testing.T) int64 {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	put(t, dir, map[string]string{"now": ""})
 	info, err := os.Stat(filepath.Join(dir, "now"))
 	if err != nil {

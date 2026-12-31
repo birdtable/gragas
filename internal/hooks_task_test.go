@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/proc"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -48,7 +49,7 @@ func mustGit(t *testing.T, dir string, args ...string) string {
 // its .tools/bin, uncommitted, where the tasks run it.
 func hooksClone(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	mustGit(t, dir, "init", "-q", "-b", "main")
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
@@ -179,7 +180,7 @@ func TestTaskHooksArmsAFreshCloneAndTaskArmedIsRedUntilItDoes(t *testing.T) {
 func TestAWorktreeAtABranchRunsNoneOfThatBranchsHooks(t *testing.T) {
 	t.Parallel()
 	dir := hooksClone(t)
-	marker := filepath.Join(t.TempDir(), "ran")
+	marker := filepath.Join(testenv.TempDir(t), "ran")
 	mustGit(t, dir, "checkout", "-q", "-b", "planted")
 	shebang, _, _ := strings.Cut(read(t, "hooks/pre-commit"), "\n") // the line git already runs this repository's hooks by
 	filestest.WriteProgram(t, filepath.Join(dir, "hooks", "post-checkout"), []byte(shebang+"\necho ran > '"+filepath.ToSlash(marker)+"'\n"))
@@ -191,7 +192,7 @@ func TestAWorktreeAtABranchRunsNoneOfThatBranchsHooks(t *testing.T) {
 		t.Fatalf("task hooks: %s", out)
 	}
 	installed := hooksPathOf(t, dir)
-	mustGit(t, dir, "worktree", "add", "-q", "--detach", filepath.Join(t.TempDir(), "armed"), "planted")
+	mustGit(t, dir, "worktree", "add", "-q", "--detach", filepath.Join(testenv.TempDir(t), "armed"), "planted")
 	mustGit(t, dir, "checkout", "-q", "planted")
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
 		t.Fatalf("a worktree add or a checkout at the branch ran its post-checkout in a clone armed at %s: %v", installed, err)

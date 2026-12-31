@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/go-run/runlog"
 
+	testenv "github.com/birdtable/go-testkit"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -17,7 +18,7 @@ import (
 // build, and no way back: gragas writes none.
 func TestARunIsRecordedWithItsChangesAndEnding(t *testing.T) {
 	t.Parallel()
-	log := filepath.Join(t.TempDir(), "runs.jsonl")
+	log := filepath.Join(testenv.TempDir(t), "runs.jsonl")
 	r := hostfs.Runs{}.Begin(log, []string{"gragas", "gen", "--apply"}, "v1.2.3")
 	if r.ID() == "" {
 		t.Fatal("a run has no id")
@@ -66,7 +67,7 @@ type wayBack struct {
 // not written in.
 func TestALineGoRunV014WroteIsReadAsARunWithItsWayBack(t *testing.T) {
 	t.Parallel()
-	log := filepath.Join(t.TempDir(), "runs.jsonl")
+	log := filepath.Join(testenv.TempDir(t), "runs.jsonl")
 	old := `{"version":3,"id":"0123456789abcdef","argv":["gragas","gen","--apply"],"started":"2026-11-01T10:00:00Z","finished":"2026-11-01T10:00:01Z","code":0,"outcome":"done","summary":"wrote 1 generated file","changes":["write rulebook/rules.json"],"undo":[{"how":"printed","lines":["git restore rulebook/rules.json"],"why":"tracked"}],"extra":{"build":"v0.9.0"}}` + "\n"
 	if err := os.WriteFile(log, []byte(old), 0o600); err != nil {
 		t.Fatal(err)
@@ -105,7 +106,7 @@ func TestALineGoRunV014WroteIsReadAsARunWithItsWayBack(t *testing.T) {
 // says why, never stopping the run.
 func TestARecordThatCouldNotOpenSaysSoAndRecordsNothing(t *testing.T) {
 	t.Parallel()
-	file := filepath.Join(t.TempDir(), "file")
+	file := filepath.Join(testenv.TempDir(t), "file")
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}

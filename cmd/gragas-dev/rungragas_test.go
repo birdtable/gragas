@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -172,7 +173,7 @@ func TestRunGragasRefusesWhatItCannotRun(t *testing.T) {
 		}
 	}
 	var out, errb bytes.Buffer
-	code := gragasRun{src: t.TempDir(), args: []string{"check"}}.do(t.Context(), slices.Clone(configtest.Inherited()), &out, &errb)
+	code := gragasRun{src: testenv.TempDir(t), args: []string{"check"}}.do(t.Context(), slices.Clone(configtest.Inherited()), &out, &errb)
 	if code != exitFailed || out.Len() != 0 || !strings.Contains(errb.String(), "gragas was not built") {
 		t.Errorf("run-gragas over a folder with no module = %d, stdout %q, stderr %q; want failed, nothing run, and the build named", code, out.String(), errb.String())
 	}

@@ -7,12 +7,13 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // wideModule is a module of five packages: core, which a, b and c import (more than half), and a leaf.
 func wideModule(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	put(t, dir, "go.mod", "module example.com/m\n\ngo 1.24\n")
 	put(t, dir, "core/core.go", "package core\n\nconst X = 1\n")
 	for _, p := range []string{"a", "b", "c"} {

@@ -40,11 +40,11 @@ type machine struct {
 // newMachine is a machine whose state folder lies outside the project.
 func newMachine(t *testing.T) machine {
 	t.Helper()
-	project := filepath.Join(t.TempDir(), "project")
+	project := filepath.Join(testenv.TempDir(t), "project")
 	if err := os.MkdirAll(project, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	return machine{dir: filepath.Join(t.TempDir(), "state"), project: project}
+	return machine{dir: filepath.Join(testenv.TempDir(t), "state"), project: project}
 }
 
 // trust is a run's Trust over m, its roots the project alone.
@@ -212,7 +212,7 @@ func TestARecordThatIsNotWholeIsRefusedByEachMethod(t *testing.T) {
 	t.Run("a link at the record", func(t *testing.T) {
 		t.Parallel()
 		m := newMachine(t)
-		elsewhere := filepath.Join(t.TempDir(), "approvals.json")
+		elsewhere := filepath.Join(testenv.TempDir(t), "approvals.json")
 		if err := os.WriteFile(elsewhere, []byte(whole), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -403,27 +403,27 @@ func TestARecordAFolderOfACloneHoldsIsNotRead(t *testing.T) {
 		},
 		"inside a rulebook": func(t *testing.T, project string) (string, []string) {
 			t.Helper()
-			book := filepath.Join(t.TempDir(), "book")
+			book := filepath.Join(testenv.TempDir(t), "book")
 			return filepath.Join(book, "state"), []string{project, book}
 		},
 		"through a link into the project": func(t *testing.T, project string) (string, []string) {
 			t.Helper()
 			makeFolder(t, project)
-			link := filepath.Join(t.TempDir(), "link")
+			link := filepath.Join(testenv.TempDir(t), "link")
 			testenv.Link(t, project, link)
 			return filepath.Join(link, "state"), []string{project}
 		},
 		"beneath a second spelling of the root": func(t *testing.T, project string) (string, []string) {
 			t.Helper()
 			makeFolder(t, project)
-			second := filepath.Join(t.TempDir(), "second")
+			second := filepath.Join(testenv.TempDir(t), "second")
 			testenv.Link(t, project, second)
 			return filepath.Join(project, "state"), []string{second}
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			project := filepath.Join(t.TempDir(), "project")
+			project := filepath.Join(testenv.TempDir(t), "project")
 			dir, roots := place(t, project)
 			for _, r := range append([]string{project}, roots...) {
 				makeFolder(t, r)
@@ -658,7 +658,7 @@ func TestApprovalsMadeAtOnceAllHold(t *testing.T) {
 // a root that cannot be resolved is refused, never taken to be clear.
 func TestTheCarriedComparisonIsOneFunction(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	project := filepath.Join(base, "project")
 	if err := os.MkdirAll(project, 0o750); err != nil {
 		t.Fatal(err)

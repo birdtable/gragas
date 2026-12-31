@@ -28,7 +28,7 @@ const askedFile = "open-files-asked"
 func NoOpenFiles(t testing.TB, dirs ...string) {
 	t.Helper()
 	// the folder every t.TempDir of this test is made in
-	own := filepath.Dir(t.TempDir())
+	own := filepath.Dir(testenv.TempDir(t))
 	folder, err := os.OpenRoot(own)
 	if err != nil {
 		t.Fatal(err)

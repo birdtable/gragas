@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/scratch"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // testPrefix is the prefix of the folders the tests of this package make, one
@@ -131,7 +132,7 @@ func TestAVolumeWithNoFileLocksIsAPossibleReasonInTheRefusal(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			parent := t.TempDir()
+			parent := testenv.TempDir(t)
 			err := notMade(parent, tt.err)
 			if !errors.Is(err, tt.err) || !strings.Contains(err.Error(), "in the temp folder "+parent) {
 				t.Errorf("the refusal is %q, want one that names %s and carries %v", err, parent, tt.err)

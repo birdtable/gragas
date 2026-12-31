@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/host/term"
 )
 
@@ -16,7 +17,7 @@ import (
 func TestAsideKeepsAFoldersNameToOneShownLine(t *testing.T) {
 	t.Parallel()
 	name := "made\x1bup\nfolder"
-	_, missing := os.Open(filepath.Join(t.TempDir(), name))
+	_, missing := os.Open(filepath.Join(testenv.TempDir(t), name))
 	if missing == nil {
 		t.Fatal("the folder opened; want an error that names it")
 	}

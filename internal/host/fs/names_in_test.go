@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestAFolderInTheViewGivesNoMoreNamesThanItIsAsked: on a real disk, which
@@ -24,7 +26,7 @@ func TestAFolderInTheViewGivesNoMoreNamesThanItIsAsked(t *testing.T) {
 		holds, given int
 		end          bool
 	}{{10_000, 10_000, true}, {10_003, ask, false}} {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		for i := range c.holds {
 			if err := os.MkdirAll(filepath.Join(dir, "many", fmt.Sprintf("n%05d", i)), 0o750); err != nil {
 				t.Fatal(err)

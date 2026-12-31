@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/host/tool"
 )
 
@@ -13,7 +14,7 @@ import (
 func TestAManifestIsReadUpToItsCapAndNoFurther(t *testing.T) {
 	t.Parallel()
 	for size, wantErr := range map[int]bool{tool.MaxPackageJSON: false, tool.MaxPackageJSON + 1: true} {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		body := `{"x":"` + strings.Repeat("a", size-8) + `"}`
 		body += strings.Repeat(" ", size-len(body))
 		if err := os.WriteFile(dir+"/package.json", []byte(body), 0o600); err != nil {

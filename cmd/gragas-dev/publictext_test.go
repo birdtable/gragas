@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/digest"
 )
 
@@ -15,7 +16,7 @@ import (
 // copies and an old pin.
 func publicTextRoot(t *testing.T) (root, sha string) {
 	t.Helper()
-	root = t.TempDir()
+	root = testenv.TempDir(t)
 	sha = strings.Repeat("ab", 20)
 	put := func(rel, body string) {
 		p := filepath.Join(root, filepath.FromSlash(rel))

@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-files/trust/trusttest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/digest"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
@@ -31,10 +32,10 @@ func lockInstant() at { return at(time.Date(2026, 11, 8, 6, 0, 0, 0, time.UTC)) 
 // two roots they lock. The state folder is short (tests.isolation.5).
 func twoRuns(t *testing.T) (a, b *hostfs.Lock, root, other model.Root) {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "state")
+	dir := filepath.Join(testenv.TempDir(t), "state")
 	a = &hostfs.Lock{Dir: dir, Clock: lockInstant()}
 	b = &hostfs.Lock{Dir: dir, Clock: lockInstant()}
-	return a, b, model.Root(filepath.Join(t.TempDir(), "r1")), model.Root(filepath.Join(t.TempDir(), "r2"))
+	return a, b, model.Root(filepath.Join(testenv.TempDir(t), "r1")), model.Root(filepath.Join(testenv.TempDir(t), "r2"))
 }
 
 func TestTheLockAdapterPassesTheLockSuite(t *testing.T) {
@@ -128,7 +129,7 @@ func TestALockWithNoStateFolderOrAnUnknownLockIsRefused(t *testing.T) {
 // made is an error of its own, never ErrHeld.
 func TestAStateFolderThatCannotBeMadeIsAnErrorNotHeld(t *testing.T) {
 	t.Parallel()
-	file := filepath.Join(t.TempDir(), "a-file")
+	file := filepath.Join(testenv.TempDir(t), "a-file")
 	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +212,7 @@ func TestALockFileNameThatIsNoFileIsRefused(t *testing.T) {
 // a torn one, a time it cannot parse and an empty one are each an error.
 func TestTheStartTimeIsReadBackOnlyFromThisProcesssNote(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	pid := strconv.Itoa(os.Getpid())
 	then := time.Time(lockInstant()).UTC().Format(time.RFC3339)
 	for name, c := range map[string]struct {

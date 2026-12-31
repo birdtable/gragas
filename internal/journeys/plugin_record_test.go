@@ -118,7 +118,7 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 	// is named by the settings from a folder of its own. testkit places it under
 	// the file name this system starts a program by, and the root is keyed as
 	// gragas names it (rootName, arch.ports.24).
-	tools, err := confine.Resolve(t.TempDir())
+	tools, err := confine.Resolve(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}

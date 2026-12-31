@@ -161,7 +161,7 @@ func TestACrashOfACacheClearLeavesTheRestToTheNext(t *testing.T) {
 			// seed is a journal of the two runs, and lets, which gives the
 			// folder that stops a removal its mode back.
 			seed := func() (base string, p port.Ports, root model.Root, lets func()) {
-				base, err := filepath.EvalSymlinks(t.TempDir())
+				base, err := filepath.EvalSymlinks(testenv.TempDir(t))
 				if err != nil {
 					t.Fatal(err)
 				}

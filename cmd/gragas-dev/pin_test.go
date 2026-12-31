@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/dev/pinned"
 	"github.com/birdtable/gragas/internal/host/treepin"
 )
@@ -15,7 +16,7 @@ import (
 // pin and a fingerprint file at hash (the release's own sum when hash is empty).
 func pinWorld(t *testing.T, hash string) (root, dir string) {
 	t.Helper()
-	root = t.TempDir()
+	root = testenv.TempDir(t)
 	dir = filepath.Join(root, filepath.FromSlash(pinned.Releases), "0123456789abcdef", "c0ffee")
 	for name, text := range map[string]string{
 		filepath.Join(dir, "rulebook", "rulebook.yaml"): "name: book\nversion: 1.0.0\n",

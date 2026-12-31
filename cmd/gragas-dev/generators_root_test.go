@@ -24,7 +24,7 @@ import (
 // outsideWith makes a folder outside the repository, with one file in it.
 func outsideWith(t *testing.T, name, text string) string {
 	t.Helper()
-	out := t.TempDir()
+	out := testenv.TempDir(t)
 	if err := os.WriteFile(filepath.Join(out, name), []byte(text), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func link(t *testing.T, target, at string) {
 // command package, and the folder its file lands in.
 func joinTree(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	put := func(rel, from string) {
 		data, err := os.ReadFile(filepath.Join("..", "..", from))
 		if err != nil {
@@ -163,7 +163,7 @@ func TestGenCommandsFollowsNoLinkOutOfTheRepository(t *testing.T) {
 
 func TestTheSurfaceFollowsNoLinkOutOfTheRepository(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	root := configtest.Root(t, dir)
 	outside := outsideWith(t, "outside.txt", "x\n")
 	link(t, outside, filepath.Join(dir, "docs"))
@@ -184,7 +184,7 @@ func TestTheSurfaceFollowsNoLinkOutOfTheRepository(t *testing.T) {
 
 func TestTheSurfacedPackagesAreReadThroughTheRoot(t *testing.T) {
 	t.Parallel()
-	dir, outside := t.TempDir(), t.TempDir()
+	dir, outside := testenv.TempDir(t), testenv.TempDir(t)
 	// The packages are all outside, each with a file: a plain read through
 	// the link returns them.
 	for _, pkg := range surfaced() {

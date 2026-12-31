@@ -83,7 +83,7 @@ func TestDocsRefusesAFolderThatIsALinkOutOfTheExport(t *testing.T) {
 		t.Parallel()
 		dir, takeOut := twoPages(t)
 		takeOut()
-		outside := filepath.Join(t.TempDir(), "rules")
+		outside := filepath.Join(testenv.TempDir(t), "rules")
 		if err := os.Rename(filepath.Join(dir, "pages", "rules"), outside); err != nil {
 			t.Fatal(err)
 		}
@@ -98,7 +98,7 @@ func TestDocsRefusesAFolderThatIsALinkOutOfTheExport(t *testing.T) {
 	t.Run("nothing is behind it", func(t *testing.T) {
 		t.Parallel()
 		dir, _ := twoPages(t)
-		outside := t.TempDir()
+		outside := testenv.TempDir(t)
 		if err := os.RemoveAll(filepath.Join(dir, "pages", "rules")); err != nil {
 			t.Fatal(err)
 		}

@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // The hostile cases of query that TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas
@@ -160,7 +162,7 @@ func hostileQueryPart(t *testing.T, part int) {
 	env["GRAGAS_NAMES_FILE"] = ""
 	addTo(t, dir, "a/"+sqlName, "package main")
 	const outsideWord = "found-outside"
-	outside := t.TempDir()
+	outside := testenv.TempDir(t)
 	addTo(t, outside, "outside.csv", "word", outsideWord)
 	url, hits := visits(t)
 	objects := filepath.Join(dir, ".git", "objects")
@@ -233,7 +235,7 @@ func hostileQueryPart(t *testing.T, part int) {
 // those of everywhere.
 func answerable(t *testing.T, names []string, everywhere ...string) []string {
 	t.Helper()
-	empty := t.TempDir()
+	empty := testenv.TempDir(t)
 	out := slices.DeleteFunc(slices.Clone(names), func(n string) bool {
 		if !filepath.IsLocal(n) || filepath.ToSlash(n) != n {
 			return true
@@ -248,7 +250,7 @@ func answerable(t *testing.T, names []string, everywhere ...string) []string {
 		return !errors.Is(err, fs.ErrNotExist)
 	})
 	want := everywhere
-	if os.WriteFile(filepath.Join(t.TempDir(), "*"), nil, 0o600) == nil {
+	if os.WriteFile(filepath.Join(testenv.TempDir(t), "*"), nil, 0o600) == nil {
 		want = names
 	}
 	if !slices.Equal(out, want) {

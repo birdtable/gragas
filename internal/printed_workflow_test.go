@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/repo/archivetest"
@@ -135,7 +136,7 @@ func TestThePrintedInstallStepUnpacksTheLocksReleaseAlone(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			dir, stubs, temp := t.TempDir(), t.TempDir(), t.TempDir()
+			dir, stubs, temp := testenv.TempDir(t), testenv.TempDir(t), testenv.TempDir(t)
 			repotest.AppendTo(t, stubs, "archive", string(archive))
 			if c.lock != "" {
 				repotest.AppendTo(t, dir, ".gragas/lock.json", c.lock)

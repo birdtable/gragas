@@ -155,7 +155,7 @@ func (w writer) Remove(root model.Root, path string) error {
 func cacheOf(t *testing.T, threshold int, builds *atomic.Int32) *Cache {
 	t.Helper()
 	configtest.NoOpenFiles(t)
-	dir := model.Root(t.TempDir())
+	dir := model.Root(testenv.TempDir(t))
 	return &Cache{Dir: dir, Version: "v1", Threshold: func(context.Context, []model.StoreFile) int { return threshold }, Lock: &lock{}, Writer: writer{root: dir, builds: builds}}
 }
 
@@ -585,7 +585,7 @@ func TestAFolderOrALinkNamedLikeACopyIsPassedOverAndFailsNoLoad(t *testing.T) {
 	t.Parallel()
 	var builds atomic.Int32
 	c := cacheOf(t, 1, &builds)
-	target := filepath.Join(t.TempDir(), "target.duckdb")
+	target := filepath.Join(testenv.TempDir(t), "target.duckdb")
 	if err := os.WriteFile(target, []byte("not the cache's"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -663,7 +663,7 @@ func TestASweepThatCannotRemoveAStaleCopyFailsNoLoad(t *testing.T) {
 // file a Load opens.
 func TestAPrivateCopyIsThisAccountsAlone(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := private(dir, strings.NewReader("whole")); err != nil {
 		t.Fatal(err)
 	}
@@ -674,7 +674,7 @@ func TestAPrivateCopyIsThisAccountsAlone(t *testing.T) {
 // copy's name is refused and nothing is written through it.
 func TestAPrivateCopyIsWrittenWhereNothingIs(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	if err := private(dir, strings.NewReader("whole")); err != nil {
 		t.Fatal(err)
 	}
@@ -684,7 +684,7 @@ func TestAPrivateCopyIsWrittenWhereNothingIs(t *testing.T) {
 	if err := private(dir, strings.NewReader("second")); !errors.Is(err, fs.ErrExist) {
 		t.Errorf("a file at the name: %v; want it refused", err)
 	}
-	linked := t.TempDir()
+	linked := testenv.TempDir(t)
 	for _, target := range []string{"kept", "missing"} {
 		if target == "kept" {
 			if err := os.WriteFile(filepath.Join(linked, target), []byte("kept"), 0o600); err != nil {
@@ -717,7 +717,7 @@ func TestALinkAtTheVersionsFolderIsNoCopy(t *testing.T) {
 	var streamed folders
 	c := cacheOf(t, 1, &builds)
 	loadWith(t, c, "p2")
-	version, elsewhere := filepath.Join(string(c.Dir), c.Version), filepath.Join(t.TempDir(), "elsewhere")
+	version, elsewhere := filepath.Join(string(c.Dir), c.Version), filepath.Join(testenv.TempDir(t), "elsewhere")
 	if err := os.Rename(version, elsewhere); err != nil {
 		t.Fatal(err)
 	}

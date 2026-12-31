@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/apply"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
@@ -22,7 +23,7 @@ import (
 // does not, or one taken after the plan (store.consistency.1, A44).
 func TestUnderApplyOverHostFsACompetingProcessIsBusy(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	dir, state := filepath.Join(base, "root"), filepath.Join(base, "state")
 	if err := os.MkdirAll(filepath.Join(dir, "rules"), 0o750); err != nil {
 		t.Fatal(err)

@@ -278,7 +278,7 @@ func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
 		t.Error("a refused apply changed the project's files")
 	}
 
-	outside := filepath.Join(t.TempDir(), "outside.conf")
+	outside := filepath.Join(testenv.TempDir(t), "outside.conf")
 	filestest.WriteFile(t, outside, []byte("outside\n"))
 	if err := os.Remove(file); err != nil {
 		t.Fatal(err)

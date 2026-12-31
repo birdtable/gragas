@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -40,7 +41,7 @@ func reviewBookOver(t *testing.T, cfg config.Config, names ...string) (dir, buil
       "owner_id": "ann"
     },`)
 	edit(t, dir, "rulebook.json", `"checker_second_reviewer": false`, `"checker_second_reviewer": true`)
-	built = t.TempDir()
+	built = testenv.TempDir(t)
 	if err := os.Mkdir(filepath.Join(built, "no-loops"), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +52,7 @@ func reviewBookOver(t *testing.T, cfg config.Config, names ...string) (dir, buil
 // released runs gragas release --apply and says whether it wrote a folder.
 func released(t *testing.T, built string, run func(...string) (int, string)) (bool, string) {
 	t.Helper()
-	out := t.TempDir()
+	out := testenv.TempDir(t)
 	code, said := run("release", "--releases", out, "--checkers", built, "--apply")
 	folders, err := os.ReadDir(out)
 	if err != nil {
@@ -268,7 +269,7 @@ func TestAReviewWithNoGitIdentitySaysSo(t *testing.T) {
 func TestTheAnalyzersAreReviewedByTheirFolder(t *testing.T) {
 	t.Parallel()
 	_, built, run := reviewBookOver(t, lockConfig(t), "go-analyzers", "no-loops")
-	code, out := t.TempDir(), t.TempDir()
+	code, out := testenv.TempDir(t), testenv.TempDir(t)
 	writeIn(t, code, "go.mod", "module house/analyzers\n")
 	folders := []string{"--checkers", built, "--go-analyzers", code}
 	release := append([]string{"release", "--releases", out, "--apply"}, folders...)
@@ -390,7 +391,7 @@ func TestAReviewShowsNoListedNameOfAFinding(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			cfg, lists := lockConfig(t), t.TempDir()
+			cfg, lists := lockConfig(t), testenv.TempDir(t)
 			dir, built, _ := reviewBookOver(t, cfg, "no-loops")
 			rules, err := filepath.Glob(filepath.Join(dir, "*", "base", "rules"))
 			if err != nil || len(rules) != 1 {

@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/host/tool"
 )
 
@@ -19,7 +20,7 @@ func TestAPathTheSystemMayNotLookAtIsNotApart(t *testing.T) {
 	outside := tool.BelowOutside()
 	// go-files' own refusal of a folder beside another carries nothing beside
 	// ErrOutside, so three folders apart are not too wide
-	if err := tool.TooWide(t.TempDir(), t.TempDir(), t.TempDir()); err != nil {
+	if err := tool.TooWide(testenv.TempDir(t), testenv.TempDir(t), testenv.TempDir(t)); err != nil {
 		t.Errorf("three folders apart: TooWide = %v, want nil", err)
 	}
 	for name, c := range map[string]struct {

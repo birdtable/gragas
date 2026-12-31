@@ -17,7 +17,7 @@ import (
 // and what .git holds.
 func linkedCheckout(t *testing.T) (dir string, tr *hostfs.Tree, root model.Root, before map[string][]byte) {
 	t.Helper()
-	dir = t.TempDir()
+	dir = testenv.TempDir(t)
 	before = dotGit(t, dir)
 	write(t, dir, map[string]string{"history.jsonl": "{\"n\":1}\n"})
 	tr = newTree(t)
@@ -78,7 +78,7 @@ func TestALinkSwappedInAfterTheWalkIsRefused(t *testing.T) {
 func TestAnAppendToAHardLinkIsRefused(t *testing.T) {
 	t.Parallel()
 	j, tr, _ := fileJournalOf(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	before := dotGit(t, dir)
 	if err := os.Link(filepath.Join(dir, ".git", "config"), filepath.Join(dir, "history.jsonl")); err != nil {
 		t.Fatal(err)

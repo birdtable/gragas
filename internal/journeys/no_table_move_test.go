@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // The harness plugin of these journeys. Its version is one no release has, so
@@ -106,7 +107,7 @@ func TestAProjectWithAPlacedPresetIsMovedOffAReleaseWithNoRulebookByTheStepsItIs
 	if now := filesBelow(t, dir); !maps.Equal(now, before) {
 		t.Error("a refused init changed the project's files")
 	}
-	if err := os.Rename(filepath.Join(dir, filepath.FromSlash(placedPreset)), filepath.Join(t.TempDir(), presetFile)); err != nil {
+	if err := os.Rename(filepath.Join(dir, filepath.FromSlash(placedPreset)), filepath.Join(testenv.TempDir(t), presetFile)); err != nil {
 		t.Fatal(err)
 	}
 	asPlanned(t, dir, env, "init of the newer release", args...)
@@ -177,10 +178,10 @@ func ontoNoTable(t *testing.T, source builtSource, first builtRelease, dir strin
 	message := gitIn(t, source.bare, source.env, "tag", "-l", "--format=%(contents)", "v"+first.version)
 	message = replaced(t, message, first.version, version, 1)
 	message = replaced(t, message, first.fingerprint, sum, 1)
-	note := t.TempDir()
+	note := testenv.TempDir(t)
 	put(t, note, map[string]string{"message": message})
 
-	old := t.TempDir()
+	old := testenv.TempDir(t)
 	put(t, old, files)
 	gitIn(t, old, source.env, "init", "-q", "-b", "main")
 	gittest.SetConfig(t, old, "gc.auto", "0")

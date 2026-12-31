@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/host/clock"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
@@ -28,7 +29,7 @@ func copyingStore(t *testing.T) (port.Store, string) {
 func copyingStoreOf(t *testing.T, files map[string]string, fill ...string) (port.Store, string) {
 	t.Helper()
 	tree := newTree(t)
-	root, err := tree.Open(t.TempDir())
+	root, err := tree.Open(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +38,7 @@ func copyingStoreOf(t *testing.T, files map[string]string, fill ...string) (port
 		// the scale tests are not about time: under the race detector a
 		// query over 20,000 rules passes the product's 10 s
 		QueryTime: 2 * time.Minute,
-		Lock:      &hostfs.Lock{Dir: t.TempDir(), Clock: clock.Clock{}}, Writer: hostfs.Writer{Tree: tree},
+		Lock:      &hostfs.Lock{Dir: testenv.TempDir(t), Clock: clock.Clock{}}, Writer: hostfs.Writer{Tree: tree},
 		Report: func(msg string) { t.Errorf("the copy: %s", msg) },
 	}, fill...), string(root)
 }

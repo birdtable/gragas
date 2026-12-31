@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
@@ -31,7 +32,7 @@ func TestAReleaseKeepsItsTestedAdapters(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}, {"commit", "-qm", "start", "--allow-empty"}} {
 		configtest.MustGit(t, dir, nil, args...)
 	}
@@ -63,7 +64,7 @@ func TestAReleaseKeepsItsTestedAdapters(t *testing.T) {
 		return "{" + strings.Join(keys, ",") + "}\n"
 	}
 	writeIn(t, dir, "rulebook.json", with(`{"name":"vet-adapter","version":"3.0.0"},{"name":"lint-adapter","version":"1.0.0"}`))
-	out := t.TempDir()
+	out := testenv.TempDir(t)
 	if code, said := run("release", "--releases", out, "--apply"); code != 0 {
 		t.Fatalf("gragas release: exit %d\n%s", code, said)
 	}

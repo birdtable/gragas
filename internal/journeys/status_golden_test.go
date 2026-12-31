@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // TestTheStatusGoldens: status in a project that pins a folder of its
@@ -65,7 +66,7 @@ func TestTheStatusCaseGoldens(t *testing.T) {
 			// path, before the mask. The temp folder's name ends in a number
 			// whose length changes, so a name longer than the screen's 80
 			// columns keeps the words after it on the next line.
-			dir := filepath.Join(t.TempDir(), strings.Repeat("p", 80))
+			dir := filepath.Join(testenv.TempDir(t), strings.Repeat("p", 80))
 			if err := os.Mkdir(dir, 0o755); err != nil {
 				t.Fatal(err)
 			}

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // coverRules is a part with two active rules: one binds golangci-lint's errorlint,
@@ -58,7 +59,7 @@ func TestTheCoverageGoldens(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
+			dir := testenv.TempDir(t)
 			if tc.files != nil {
 				dir = rulebook(t, tc.files)
 			}

@@ -17,6 +17,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/audit"
@@ -115,7 +116,7 @@ func skippedRow(r coreapi.RepoFindings, path string) bool {
 // size; read counts every byte a reader of it is handed.
 func plantedAudit(t *testing.T) (a coreapi.RepoAudit, read *atomic.Int64) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	f, err := os.Create(filepath.Join(dir, "big.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -264,7 +265,7 @@ func (f liveFile) Close() error {
 // row.
 func liveAudit(t *testing.T, n int, ext string) (a coreapi.RepoAudit, peak *atomic.Uint64) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	files := map[string]string{}
 	for i := range n {
 		name := "f" + string(rune('a'+i)) + ext

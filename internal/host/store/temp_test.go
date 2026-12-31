@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -23,7 +24,7 @@ func TestATempFolderTheDatabaseOpensNothingInIsNotReady(t *testing.T) {
 	c := cacheOf(t, 1, &builds)
 	loadWith(t, c, "p2") // the copy, built while the temp folder is an ordinary one
 	c.Report = func(msg string) { t.Errorf("the copy: %s", msg) }
-	top := t.TempDir()
+	top := testenv.TempDir(t)
 	t.Setenv(configtest.SetTemp(t, top))
 	parted := []string{"a;b", "a%b", "a#b", "a'b"}
 	if os.PathListSeparator != ';' {

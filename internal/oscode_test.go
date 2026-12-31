@@ -40,6 +40,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/core/audit"
 )
 
@@ -479,7 +480,7 @@ func TestTheOsCodeAllowlistOnlyShrinks(t *testing.T) {
 	}
 
 	// The base, in a repository of one commit that holds the list.
-	repo := filepath.Join(t.TempDir(), "repo")
+	repo := filepath.Join(testenv.TempDir(t), "repo")
 	put(t, repo, osCodeAllowlist, []byte(a))
 	put(t, repo, "README", []byte("x\n"))
 	wideGit(t, repo, "init", "-q")
@@ -504,14 +505,14 @@ func TestTheOsCodeAllowlistOnlyShrinks(t *testing.T) {
 	put(t, repo, osCodeAllowlist, []byte(a+c))
 	wideGit(t, repo, "commit", "-q", "-am", "add")
 	baseIs("a branch past origin/main", repo, "")
-	baseIs("outside git", t.TempDir(), "the tree is not a git checkout")
-	shallow := filepath.Join(t.TempDir(), "shallow")
+	baseIs("outside git", testenv.TempDir(t), "the tree is not a git checkout")
+	shallow := filepath.Join(testenv.TempDir(t), "shallow")
 	wideGit(t, filepath.Dir(shallow), "clone", "-q", "--depth", "1", "file://"+filepath.ToSlash(repo), shallow)
 	gittest.SetConfig(t, shallow, "gc.auto", "0")
 	gittest.SetConfig(t, shallow, "maintenance.auto", "false")
 	wideGit(t, shallow, "update-ref", "refs/remotes/origin/main", "HEAD")
 	baseIs("a shallow clone", shallow, "the clone is shallow")
-	empty := filepath.Join(t.TempDir(), "empty")
+	empty := filepath.Join(testenv.TempDir(t), "empty")
 	put(t, empty, "README", []byte("x\n"))
 	wideGit(t, empty, "init", "-q")
 	gittest.SetConfig(t, empty, "gc.auto", "0")
@@ -550,7 +551,7 @@ func TestTheOsCodeAllowlistNamesItsRows(t *testing.T) {
 func TestTheOsCodeBaseOfAMergeIsTheNewerOfItsTwoParentsBases(t *testing.T) {
 	t.Parallel()
 	const a, c = "host/a_linux.go row 1a\n", "host/c_linux.go row 1c\n"
-	repo := filepath.Join(t.TempDir(), "repo")
+	repo := filepath.Join(testenv.TempDir(t), "repo")
 	put(t, repo, "README", []byte("x\n"))
 	wideGit(t, repo, "init", "-q", "-b", "main")
 	gittest.SetConfig(t, repo, "gc.auto", "0")
@@ -609,7 +610,7 @@ func TestAListIsHeldToTheNewestBaseOfMainAndARelease(t *testing.T) {
 	t.Parallel()
 	const list, a, c, d = "gate/a-list.txt", "a # one\n", "c # two\n", "d # three\n"
 	const rel = "refs/remotes/origin/release-1"
-	repo := filepath.Join(t.TempDir(), "repo")
+	repo := filepath.Join(testenv.TempDir(t), "repo")
 	commit := func(name, file, body string) {
 		t.Helper()
 		put(t, repo, file, []byte(body))
@@ -708,7 +709,7 @@ func TestAListIsHeldToTheNewestBaseOfMainAndARelease(t *testing.T) {
 func TestTheOsCodeBaseOfAMergeKeepsTheNewerOfTwoBases(t *testing.T) {
 	t.Parallel()
 	const a, b = "host/a_linux.go row 1a\n", "host/b_linux.go row 1b\n"
-	repo := filepath.Join(t.TempDir(), "repo")
+	repo := filepath.Join(testenv.TempDir(t), "repo")
 	put(t, repo, osCodeAllowlist, []byte(a+b))
 	put(t, repo, "README", []byte("x\n"))
 	wideGit(t, repo, "init", "-q", "-b", "main")

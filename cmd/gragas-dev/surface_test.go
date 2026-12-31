@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/layers"
 	"github.com/birdtable/gragas/internal/dev/surface"
@@ -28,7 +29,7 @@ func fixtureFiles() map[string]string {
 // fixture writes the files into a folder of the test's own.
 func fixture(t *testing.T, files map[string]string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for name, body := range files {
 		path := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -308,7 +309,7 @@ func FuzzTheContractExportsList(f *testing.F) {
 	f.Add([]byte(`[{"name":1}]`))
 	f.Add([]byte(`{`))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		dir := t.TempDir()
+		dir := testenv.TempDir(t)
 		path := filepath.Join(dir, filepath.FromSlash(contractExports))
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)

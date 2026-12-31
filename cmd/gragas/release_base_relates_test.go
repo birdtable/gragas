@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -68,7 +69,7 @@ func newRelatedOver(t *testing.T, lock, relation, other, severity string, more .
 	if code, said := baseRun("validate", "--apply"); code != 0 {
 		t.Fatalf("validate of the base: exit %d\n%s", code, said)
 	}
-	versions := t.TempDir()
+	versions := testenv.TempDir(t)
 	if code, said := baseRun("release", "--releases", versions, "--apply"); code != 0 {
 		t.Fatalf("the base's release: exit %d\n%s", code, said)
 	}
@@ -100,7 +101,7 @@ func newRelatedOver(t *testing.T, lock, relation, other, severity string, more .
 		writeIn(t, dir, "rulebook.json", strings.Replace(was, "{", "{\n  "+`"base": {"name": "company", "version": "`+folders[0].Name()+`", "source": "`+filepath.ToSlash(versions)+`", "fingerprint": "`+print+`"},`, 1))
 	}
 	on("")
-	_, said := run("release", "--releases", t.TempDir(), "--apply")
+	_, said := run("release", "--releases", testenv.TempDir(t), "--apply")
 	on(regexp.MustCompile(`t2:[0-9a-f]+`).FindString(said))
 	// as for the base; where the relation is refused this ends findings, and
 	// has written the rows all the same
@@ -128,7 +129,7 @@ func TestAnOwnRuleMayBeRelatedToARuleOfItsBase(t *testing.T) {
 		r := newRelatedOver(t, "", "conflicts", "base.general.1", "warning", related{winner: "base.general.2"})
 		done(t, r, "check")
 		done(t, r, "validate")
-		releases := t.TempDir()
+		releases := testenv.TempDir(t)
 		done(t, r, "release", "--releases", releases, "--apply")
 		if made, err := os.ReadDir(releases); err != nil || len(made) != 1 {
 			t.Errorf("the releases: %v (%v), want one", made, err)
@@ -143,7 +144,7 @@ func TestAnOwnRuleMayBeRelatedToARuleOfItsBase(t *testing.T) {
 		t.Parallel()
 		r := newRelatedOver(t, `"lock":["base.general.1"],`, "conflicts", "base.general.1", "warning", related{winner: "base.general.2"})
 		const want = "base.general.1 is locked by the rulebook company"
-		for _, args := range [][]string{{"check"}, {"release", "--releases", t.TempDir(), "--apply"}} {
+		for _, args := range [][]string{{"check"}, {"release", "--releases", testenv.TempDir(t), "--apply"}} {
 			if code, said := r.run(args...); code == 0 || !strings.Contains(said, want) {
 				t.Errorf("gragas %v: exit %d, want %q\n%s", args, code, want, said)
 			}
@@ -156,7 +157,7 @@ func TestAnOwnRuleMayBeRelatedToARuleOfItsBase(t *testing.T) {
 		r := newRelatedOver(t, "", "conflicts", "base.general.1", "warning", related{winner: "base.general.1"})
 		done(t, r, "check")
 		done(t, r, "validate")
-		releases := t.TempDir()
+		releases := testenv.TempDir(t)
 		done(t, r, "release", "--releases", releases, "--apply")
 		r.commit()
 		done(t, r, "check")
@@ -168,7 +169,7 @@ func TestAnOwnRuleMayBeRelatedToARuleOfItsBase(t *testing.T) {
 			if other == "base.general.1" {
 				edit(t, r.dir, "rulebook.json", "{", `{"skip":[{"rule":"base.general.1","reason":"r"}],`)
 			}
-			for _, args := range [][]string{{"check"}, {"validate"}, {"release", "--releases", t.TempDir(), "--apply"}} {
+			for _, args := range [][]string{{"check"}, {"validate"}, {"release", "--releases", testenv.TempDir(t), "--apply"}} {
 				code, said := r.run(args...)
 				if code == 0 || !strings.Contains(said, other) || !strings.Contains(said, "relates") || !strings.Contains(said, "base.general.2") {
 					t.Errorf("gragas %v: exit %d, want the relation of base.general.2 to %s\n%s", args, code, other, said)
@@ -183,7 +184,7 @@ func TestAnOwnRuleMayBeRelatedToARuleOfItsBase(t *testing.T) {
 			edit(t, folder, "rulebook.json", "{", `{"base":{"name":"group","version":"0.1.0","source":"https://example.com/group","fingerprint":"t2:`+strings.Repeat("0", 64)+`"},`)
 			edit(t, folder, "core/base/rules/general.jsonl", `"statement":`, `"relations":{"relates":["base.general.9"]},"statement":`)
 		}})
-		for _, args := range [][]string{{"check"}, {"release", "--releases", t.TempDir(), "--apply"}} {
+		for _, args := range [][]string{{"check"}, {"release", "--releases", testenv.TempDir(t), "--apply"}} {
 			if code, said := r.run(args...); code == 0 || !strings.Contains(said, "base.general.9") {
 				t.Errorf("gragas %v: exit %d, want base.general.9 refused\n%s", args, code, said)
 			}
@@ -211,7 +212,7 @@ func TestAnOwnRuleMayBeRelatedToARuleOfItsBase(t *testing.T) {
 func TestAProjectsExplainSaysNothingAgainstALockedStatementItsReleaseHolds(t *testing.T) {
 	t.Parallel()
 	r := newRelatedOver(t, `"lock":["base.general.1"],`, "", "", "warning", related{apart: true})
-	releases := t.TempDir()
+	releases := testenv.TempDir(t)
 	code, said := r.run("release", "--releases", releases, "--apply")
 	if code != 0 || !strings.Contains(said, "base.general.1") || !strings.Contains(said, "which the rulebook company locks") {
 		t.Fatalf("the release: exit %d, want the note of the locked statement\n%s", code, said)
@@ -247,7 +248,7 @@ func projectOfMyRules(t *testing.T, releases, version string) (string, func(...s
 		t.Fatal(err)
 	}
 	cfg.Settings.Programs.Git = configtest.Git(t)
-	project := t.TempDir()
+	project := testenv.TempDir(t)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}} {
 		configtest.MustGit(t, project, nil, args...)
 	}
@@ -282,7 +283,7 @@ func projectOfMyRules(t *testing.T, releases, version string) (string, func(...s
 func TestAProjectsOwnFolderMayNotRelateToARuleItDoesNotHold(t *testing.T) {
 	t.Parallel()
 	r := newRelatedOver(t, "", "relates", "base.general.1", "error")
-	releases := t.TempDir()
+	releases := testenv.TempDir(t)
 	if code, said := r.run("release", "--releases", releases, "--apply"); code != 0 {
 		t.Fatalf("the release: exit %d\n%s", code, said)
 	}

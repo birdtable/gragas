@@ -59,7 +59,7 @@ func TestTheRenderingManifestIsTheSameBytesEveryTime(t *testing.T) {
 // written.
 func exported(t *testing.T, files map[string]string) (port.Ports, model.Root, string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	m := model.RenderingManifest{Profile: "docusaurus"}
 	for name, content := range files {
 		m.Renderings = append(m.Renderings, rendered(name, content))
@@ -142,7 +142,7 @@ func TestARenderingPathThatLeavesTheFolderIsRefused(t *testing.T) {
 			t.Errorf("%s: read", path)
 		}
 	}
-	outside := t.TempDir()
+	outside := testenv.TempDir(t)
 	filestest.WriteFile(t, filepath.Join(outside, "o.md"), []byte("o"))
 	testenv.Link(t, outside, filepath.Join(dir, "out"))
 	m := model.RenderingManifest{Renderings: []model.Rendering{rendered("out/o.md", "o")}}
@@ -158,7 +158,7 @@ func TestTheManifestKeepsAPagesAnchorsInItsOrder(t *testing.T) {
 	t.Parallel()
 	page, include := rendered("rules/a.md", "a"), rendered("rules/b.md", "b")
 	page.Anchors = []string{"z", "a", "z-1"}
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	b, err := coreapi.EncodeRenderingManifest(nil, model.RenderingManifest{
 		Profile: "docusaurus", Renderings: []model.Rendering{page, include}})
 	if err != nil {

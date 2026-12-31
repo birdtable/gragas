@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/host/tool"
 )
 
@@ -33,7 +34,7 @@ func absHere(p, otherwise string) string {
 // relative to a current folder, and the adapter runs what lies there.
 func TestAPathIsAbsoluteByThisSystemsOwnWordAndClean(t *testing.T) {
 	t.Parallel()
-	here := filepath.ToSlash(t.TempDir())
+	here := filepath.ToSlash(testenv.TempDir(t))
 	for p, want := range map[string]string{
 		// The same on every system.
 		"repo":               notAbsClean,
@@ -82,7 +83,7 @@ func TestAPathIsAbsoluteByThisSystemsOwnWordAndClean(t *testing.T) {
 // and is not run here.
 func TestThePinnedPathLeavesOutAFolderThatHoldsTheSeparator(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir() + string(filepath.ListSeparator) + "b"
+	dir := testenv.TempDir(t) + string(filepath.ListSeparator) + "b"
 	if got, ok := tool.PathFolder(dir); ok || got != "" {
 		t.Errorf("%q: %q, %v; want it left out", dir, got, ok)
 	}
@@ -94,7 +95,7 @@ func TestThePinnedPathLeavesOutAFolderThatHoldsTheSeparator(t *testing.T) {
 // Planted: the check taken out, and the name is kept.
 func TestThePinnedPathLeavesOutAFolderThatHoldsAQuote(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir() + "\"b"
+	dir := testenv.TempDir(t) + "\"b"
 	if got, ok := tool.PathFolder(dir); ok || got != "" {
 		t.Errorf("%q: %q, %v; want it left out", dir, got, ok)
 	}
@@ -107,7 +108,7 @@ func TestThePinnedPathLeavesOutAFolderThatHoldsAQuote(t *testing.T) {
 // before its .. reaches through, and env finds the project's program there.
 func TestAPinnedFindKeepsAPATHFolderAbsoluteHereWithNoDotDot(t *testing.T) {
 	t.Parallel()
-	here := t.TempDir()
+	here := testenv.TempDir(t)
 	slash := filepath.ToSlash(here)
 	sep := "/"
 	type kept struct {

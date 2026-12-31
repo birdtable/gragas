@@ -37,6 +37,7 @@ import (
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/go-proc/proc"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -64,7 +65,7 @@ func canaryToken() string {
 func canaryClone(t *testing.T) (dir, token string) {
 	t.Helper()
 	base := secretsBase(t)
-	dir = filepath.Join(t.TempDir(), "clone")
+	dir = filepath.Join(testenv.TempDir(t), "clone")
 	wideGit(t, filepath.Dir(dir), "clone", "-q", base, dir)
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
@@ -165,7 +166,7 @@ func TestTheSecretScanFindsTheCanaryInEveryMemberAndPass(t *testing.T) {
 // first pass runs from. It answers the copy's Taskfile.
 func silencedRoot(t *testing.T, gitleaks string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	for _, name := range []string{"Taskfile.yml", ".gitleaks-key.toml", "internal/journeys/goldens.txt"} {
 		data, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
@@ -304,7 +305,7 @@ func TestAGateThatNeverStartsIsNeitherVerdict(t *testing.T) {
 	dir, token := canaryClone(t)
 	taskfile := silencedRoot(t, string(data))
 	m := canaryMember{name: "secrets-scan", scan: "tree"}
-	out, ok := runCanary(t, taskfile, dir, m.name, m.scan, "TOOLS="+filepath.ToSlash(t.TempDir()))
+	out, ok := runCanary(t, taskfile, dir, m.name, m.scan, "TOOLS="+filepath.ToSlash(testenv.TempDir(t)))
 	shown := strings.ReplaceAll(out, token[4:], "<the canary>")
 	if ok {
 		t.Fatalf("%s %s with a program that is not there: green, want red:\n%s", m.name, m.scan, shown)
@@ -334,13 +335,13 @@ func TestAGateThatNeverStartsIsNeitherVerdict(t *testing.T) {
 func TestASquashsTextIsReadForBothWhileNoCommitHoldsIt(t *testing.T) {
 	t.Parallel()
 	env := gitenv.Env(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_SYSTEM="+os.DevNull)
-	list := filepath.Join(t.TempDir(), "names.txt")
+	list := filepath.Join(testenv.TempDir(t), "names.txt")
 	if err := os.WriteFile(list, []byte("quill[a]mander\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	// The member builds gragas-dev beside the tools it runs, so it gets a folder of its own and writes nothing to this
 	// clone's, which other tests run from; the runs share it, so they are one after the other.
-	tools := t.TempDir()
+	tools := testenv.TempDir(t)
 	for _, tool := range []string{"gitleaks", "hatch"} {
 		from := pinnedPath(t, tool)
 		data, err := os.ReadFile(from)
@@ -386,13 +387,13 @@ func TestASquashsTextIsReadForBothWhileNoCommitHoldsIt(t *testing.T) {
 				text = "Land the change\n\nThe note: " + c.body + "\n"
 			}
 			// a space and a quote in the path, which the member must hand on whole
-			path := filepath.Join(t.TempDir(), "the lander's squash.txt")
+			path := filepath.Join(testenv.TempDir(t), "the lander's squash.txt")
 			if !c.noFile {
 				if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}
-			tmp := t.TempDir()
+			tmp := testenv.TempDir(t)
 			if err := os.Chmod(tmp, 0o700); err != nil { // hatch refuses a temp folder a group can write
 				t.Fatal(err)
 			}
@@ -400,7 +401,7 @@ func TestASquashsTextIsReadForBothWhileNoCommitHoldsIt(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			out, ok := runSecretsUnder(t, append(temp, toolchainPin(t), "GRAGAS_NAMES_FILE="+c.list), "", t.TempDir(), "secrets-text", "TEXT="+path, "TOOLS="+filepath.ToSlash(tools))
+			out, ok := runSecretsUnder(t, append(temp, toolchainPin(t), "GRAGAS_NAMES_FILE="+c.list), "", testenv.TempDir(t), "secrets-text", "TEXT="+path, "TOOLS="+filepath.ToSlash(tools))
 			shown := out
 			if !c.green && c.body != "" && c.body != clean {
 				shown = strings.ReplaceAll(out, c.body, "<the plant>")
@@ -438,7 +439,7 @@ func textToolsHeld(t *testing.T, tools, list string) {
 	// The program the member built, on a machine whose module cache is empty and whose module lookup is off: the
 	// readings need nothing but the installed tools, so the clean text is green here too.
 	t.Run("a clean text with no module to be had", func(t *testing.T) {
-		tmp := t.TempDir()
+		tmp := testenv.TempDir(t)
 		// The rules and the text go beside the tools, so every word of the command line is a constant.
 		for _, rules := range []string{".gitleaks.toml", ".gitleaks-key.toml"} {
 			b, err := os.ReadFile(filepath.Join(root, rules))
@@ -456,19 +457,19 @@ func textToolsHeld(t *testing.T, tools, list string) {
 		cmd := exec.CommandContext(t.Context(), "gragas-dev", "secrets-text", "--tools", ".", "-C", ".", "squash.txt")
 		cmd.Dir = tools
 		cmd.Path, cmd.Err = filepath.Join(tools, "gragas-dev"+goEXE(t)), nil // the member's build
-		cmd.Env = append(append(configtest.Inherited(), temp...), toolchainPin(t), "GRAGAS_NAMES_FILE="+list, "GOPROXY=off", "GOMODCACHE="+t.TempDir())
+		cmd.Env = append(append(configtest.Inherited(), temp...), toolchainPin(t), "GRAGAS_NAMES_FILE="+list, "GOPROXY=off", "GOMODCACHE="+testenv.TempDir(t))
 		if out, err := cmd.CombinedOutput(); err != nil || !strings.Contains(string(out), "both readings ran and found nothing") {
 			t.Errorf("not green with an empty module cache: %v\n%s", err, out)
 		}
 	})
 	// Last, as it spoils the shared folder: a gitleaks that is not the pinned one is never run.
 	t.Run("a gitleaks that is not the pinned one", func(t *testing.T) {
-		path, other := filepath.Join(t.TempDir(), "squash.txt"), filepath.Join(tools, filepath.Base(pinnedPath(t, "gitleaks")))
+		path, other := filepath.Join(testenv.TempDir(t), "squash.txt"), filepath.Join(tools, filepath.Base(pinnedPath(t, "gitleaks")))
 		data, err := os.ReadFile(other)
 		if err := errors.Join(err, os.WriteFile(other, append(data, '\n'), 0o700), os.WriteFile(path, []byte("Land the change\n"), 0o600)); err != nil {
 			t.Fatal(err)
 		}
-		out, ok := runSecretsUnder(t, []string{toolchainPin(t), "GRAGAS_NAMES_FILE=" + list}, "", t.TempDir(), "secrets-text", "TEXT="+path, "TOOLS="+filepath.ToSlash(tools))
+		out, ok := runSecretsUnder(t, []string{toolchainPin(t), "GRAGAS_NAMES_FILE=" + list}, "", testenv.TempDir(t), "secrets-text", "TEXT="+path, "TOOLS="+filepath.ToSlash(tools))
 		if ok || !strings.Contains(out, "tools-check: gitleaks") || strings.Contains(out, "commits scanned") {
 			t.Errorf("green %v, want red by tools-check with nothing read:\n%s", ok, out)
 		}

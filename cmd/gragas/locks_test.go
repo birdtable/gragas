@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	testenv "github.com/birdtable/go-testkit"
 	"github.com/birdtable/gragas/internal/cli/root"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -115,7 +116,7 @@ func (l *logHolds) Release(h model.Hold) error {
 // outside every root.
 func lockConfig(t *testing.T) config.Config {
 	t.Helper()
-	base := t.TempDir()
+	base := testenv.TempDir(t)
 	return config.Config{Settings: config.Defaults(), StateDir: filepath.Join(base, "state"), CacheDir: filepath.Join(base, "cache"), ConfigDir: filepath.Join(base, "config")}
 }
 
@@ -133,12 +134,12 @@ func lockConfig(t *testing.T) config.Config {
 func TestAWriterInTwoRootsAtOnceFinishesWhileTheLogLockIsTakenInALoop(t *testing.T) {
 	t.Parallel()
 	cfg := lockConfig(t)
-	dirs := []string{t.TempDir(), t.TempDir()}
+	dirs := []string{testenv.TempDir(t), testenv.TempDir(t)}
 
 	// The third process: its own Tree and Lock over the same state folder.
 	other := &hostfs.Lock{Dir: cfg.StateDir, Clock: clock.Clock{}}
 	tree := newTree(t)
-	third, err := tree.Open(t.TempDir())
+	third, err := tree.Open(testenv.TempDir(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +221,7 @@ func TestAWriterInTwoRootsAtOnceFinishesWhileTheLogLockIsTakenInALoop(t *testing
 func TestASecondWritingRunInOneRootIsBusyAndAnApplyRunTakesItsRootLock(t *testing.T) {
 	t.Parallel()
 	cfg := lockConfig(t)
-	dir := t.TempDir()
+	dir := testenv.TempDir(t)
 	first := &hostfs.Lock{Dir: cfg.StateDir, Clock: clock.Clock{}}
 	tree := newTree(t)
 	r, err := tree.Open(dir)

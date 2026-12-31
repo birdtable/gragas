@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
@@ -36,7 +37,7 @@ func installedOrBuilt(tracked []string) []string {
 // is that the check sees one.
 func TestNoInstalledOrBuiltFileIsTrackedInGit(t *testing.T) {
 	t.Parallel()
-	out := configtest.MustGit(t, root, gittest.Git(t.TempDir()), "ls-files", "-z")
+	out := configtest.MustGit(t, root, gittest.Git(testenv.TempDir(t)), "ls-files", "-z")
 	tracked := strings.FieldsFunc(string(out), func(r rune) bool { return r == 0 })
 	if len(tracked) < 100 {
 		t.Fatalf("git lists %d files; the check could not read the tree", len(tracked))
