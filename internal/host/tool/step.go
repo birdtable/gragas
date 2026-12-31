@@ -251,12 +251,16 @@ func (b *bound) journal(ctx context.Context, round, step int, j judgedStep) erro
 // err is.
 func (b *bound) launchOf(j judgedStep) (launch, func(), error) {
 	end := func() {}
+	g, err := grantOf(b.scope.Manifest, j.grant)
+	if err != nil {
+		return launch{}, end, err
+	}
 	cache, err := b.cacheEnv(j.grant)
 	if err != nil {
 		return launch{}, end, err
 	}
 	scratch := b.scope.Scratch
-	l := launch{name: j.grant, shape: shapeStep, path: j.f.Path, argv: j.argv, script: j.f.Script != "", dir: scratch.Dir, root: string(b.scope.Root),
+	l := launch{name: j.grant, shape: shapeStep, path: j.f.Path, argv: j.argv, script: j.f.Script != "", runs: g.runs(), dir: scratch.Dir, root: string(b.scope.Root),
 		env: j.path.path, wait: b.t.wait, mib: scratch.MemoryMiB, stdin: j.stdin, max: plugin.MaxStream, cache: cache.vars, homeCache: cache.home,
 		stood: slices.Concat(b.stood, cache.stood)}
 	l.wait = min(l.wait, time.Duration(scratch.Seconds)*time.Second) // Bind held Seconds to 1 or more

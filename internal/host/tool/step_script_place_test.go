@@ -172,22 +172,36 @@ func TestAScriptBelowTheProjectIsPassedOverThoughItsInterpreterIsNot(t *testing.
 // interpreter, a script that gives the grant's interpreter an option, a program
 // that is no script, and a script of the declared interpreter under a grant with no
 // script form are each started as the program they are, as before a place's
-// script was read; and behind the block, where the held child starts no #! script, the
-// refusal of a script says to name the package's own script, and that of a program does not.
-// Risk: a shim of a shell handed to node as if it were JavaScript, or an
-// option on the script's line dropped unseen.
-// Planted: any script taken for the interpreter's own (the first two rows red).
+// script was read; and behind the block, where the held child starts no #!
+// script, the refusal of a script, of the step and of the version ask, says to
+// name the package's own script, or, where the grant names no interpreter, that
+// it names none and to name the tool's own program; that of a program says
+// neither.
+// Risk: a shim of a shell handed to node as if it were JavaScript, an option
+// on the script's line dropped unseen, or a person told to name the very script
+// that was refused.
+// Planted: any script taken for the interpreter's own (the first two rows red);
+// the grant with no interpreter given the script's advice (the last row red).
 func TestAScriptOfAnotherInterpreterIsRunAsItself(t *testing.T) {
 	t.Parallel()
-	const advice = "name the package's own script"
+	const ofScript, ofProgram = "name the package's own script", "the plugin's grant names no interpreter for lint-a, so the block may start no script in its place: name lint-a's own program, not a script"
+	advised := func(t *testing.T, leg string, err error, want string) {
+		t.Helper()
+		for _, advice := range []string{ofScript, ofProgram} {
+			if says := strings.Contains(err.Error(), advice); says != (advice == want) {
+				t.Errorf("%s: the refusal %v; says %q: %v, want %v", leg, err, advice, says, advice == want)
+			}
+		}
+	}
 	for name, c := range map[string]struct {
 		line     func(node, sh string) string
 		manifest plugin.Tool
+		advice   string
 	}{
-		"a shim of another interpreter":   {func(_, sh string) string { return "#!" + sh }, scriptManifest()},
-		"an option of the interpreter":    {func(node, _ string) string { return "#!" + node + " --flag" }, scriptManifest()},
-		"no script":                       {nil, scriptManifest()},
-		"a grant that names no such form": {func(node, _ string) string { return "#!" + node }, stepManifest()},
+		"a shim of another interpreter":   {func(_, sh string) string { return "#!" + sh }, scriptManifest(), ofScript},
+		"an option of the interpreter":    {func(node, _ string) string { return "#!" + node + " --flag" }, scriptManifest(), ofScript},
+		"no script":                       {nil, scriptManifest(), ""},
+		"a grant that names no such form": {func(node, _ string) string { return "#!" + node }, stepManifest(), ofProgram},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -216,8 +230,16 @@ func TestAScriptOfAnotherInterpreterIsRunAsItself(t *testing.T) {
 			setMode(t, s.Scratch.Dir, "not started")
 			_, err = stepRunOf(t, r)
 			endsAs(t, err, "was not started behind the block", port.ErrRefused)
-			if says := strings.Contains(err.Error(), advice); says != (c.line != nil) {
-				t.Errorf("the refusal %v; says %q: %v, want %v", err, advice, says, c.line != nil)
+			advised(t, "the step", err, c.advice)
+
+			held := blocked(t, root, at)
+			held.Path = filepath.Dir(nodeAt)
+			asks := tool.New(held)
+			versionIn(t, asks, "not started")
+			_, err = asks.Bind(t.Context(), scriptScope(t, root, c.manifest, model.Sandboxed, &notes{}))
+			refusedBehind(t, "the version ask", err)
+			if err != nil {
+				advised(t, "the version ask", err, c.advice)
 			}
 		})
 	}
