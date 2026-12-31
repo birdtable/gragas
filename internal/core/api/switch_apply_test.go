@@ -225,6 +225,33 @@ func TestASwitchWritesTheMoveAndItsYes(t *testing.T) {
 	}
 }
 
+// TestASwitchLeavesTheLinesThatAreGone: a switch writes the record with the
+// recorded lines that are gone as they were.
+// Risk: the list leave prints from is lost at a switch.
+func TestASwitchLeavesTheLinesThatAreGone(t *testing.T) {
+	t.Parallel()
+	const gone = `{"file":"a.go","format":1,"kind":"weaker-gone","rule":"std.errors.1","text":"x off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	withGone := func(rules ...string) string {
+		have, err := project.ParseWeakerRecord(baselinesFile, []byte(swBaselines(t, rules...)+gone))
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := project.RenderWeakerRecord(have)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	s := swProject{files: map[string]string{baselinesFile: withGone("std.errors.1", "std.errors.2", "std.errors.3")}}
+	w := s.world(t)
+	if out := s.change(t, w).Apply(t.Context(), ""); out.Word != model.Done {
+		t.Fatalf("the switch ended %+v (%s), want done", out, said(out.Refusal))
+	}
+	if got, want := swFiles(w)[baselinesFile], withGone("std.errors.1", "std.errors.20"); got != want || !strings.Contains(got, gone) {
+		t.Errorf("the record is\n%s\nwant\n%s", got, want)
+	}
+}
+
 // TestASwitchByAGuessRekeysNothing: with no rule map every skip stays as it was
 // and the baselines file byte for byte, and the lock says the rules were matched
 // by a preset diff and names no rulebook's map.
