@@ -1,7 +1,7 @@
 # The -race time of each group of the repository's own checks, as measured.
 # A group whose -race time is over the line runs without -race at push and is in the
 # Taskfile's NO_RACE_PUSH; every other group keeps -race.
-# test-uncached runs every group under -race at release. Each group has a row, so a new
+# test-uncached runs every group under -race at release, but the one test SCALE_ALONE names. Each group has a row, so a new
 # one is measured before it is placed (TestNoRacePushIsTheGroupsOverTheLine).
 #
 # Measured at f1ec151b: linux-amd64, 20 CPUs, a fresh clone, -count=1,

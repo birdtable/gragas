@@ -729,7 +729,7 @@ tasks:
       - task: test-heavy-journeys
 
   release-commands-part:
-    desc: "A part of the release tier: test-heavy's commands; the night's ci-release-commands runs it"
+    desc: "A part of the release tier: test-heavy's commands, the large standing query of cmd/gragas among them; the night's ci-release-commands runs it"
     cmds:
       - task: gate-build
         timeout: 5m
@@ -1942,7 +1942,7 @@ tasks:
         timeout: 30m
 
   test-heavy-commands:
-    desc: The tests of cmd/gragas-new and cmd/gragas-dev, -count=1, shuffled
+    desc: The tests of cmd/gragas-new and cmd/gragas-dev, and the large standing query of cmd/gragas, -count=1, shuffled
     cmds:
       # One package a command, one after another.
       - for: {var: HEAVY_CMDS}
@@ -2246,7 +2246,7 @@ tasks:
         timeout: 59m
 
   ci-release-commands:
-    desc: a part of the release tier, the tests of cmd/gragas-new and cmd/gragas-dev, as the night's extra check
+    desc: a part of the release tier, the tests of cmd/gragas-new and cmd/gragas-dev and the large standing query of cmd/gragas, as the night's extra check
     vars: {CALL_LIMIT: 4m0s}
     cmds:
       - cmd: sh gate/ci-release.sh {{.TASK_EXE}} commands CALL_LIMIT={{shellQuote .CALL_LIMIT}}
