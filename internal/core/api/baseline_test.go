@@ -411,3 +411,43 @@ func TestAPackagesLevelsSayWhatIsNoOldFinding(t *testing.T) {
 		})
 	}
 }
+
+// shutTree reads in a folder of shut only once Open named it, as the tree of
+// internal/host/fs does with every folder.
+type shutTree struct {
+	port.Tree
+	shut, opened map[model.Root]bool
+}
+
+func (s shutTree) Open(dir string) (model.Root, error) {
+	r, err := s.Tree.Open(dir)
+	s.opened[r] = err == nil
+	return r, err
+}
+
+func (s shutTree) ReadWithin(r model.Root, p string, limit int64, names port.Names) ([]byte, error) {
+	if s.shut[r] && !s.opened[r] {
+		return nil, fmt.Errorf("root %q was not opened by this tree", r)
+	}
+	return s.Tree.ReadWithin(r, p, limit, names)
+}
+
+// TestAReportOutsideTheWorkingFolderIsRead: a report in a folder below the
+// project, and one named by an absolute path outside it, are read, though
+// nothing before the read opened their folder. Risk: baseline ends with a
+// refusal for every report that is not in the working folder itself.
+func TestAReportOutsideTheWorkingFolderIsRead(t *testing.T) {
+	t.Parallel()
+	for name, dir := range map[string]string{"in a subfolder": upRepo + "/out/lint", "outside the project": "/elsewhere"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c := countedProject(t)
+			c.w.Seed(dir, map[string]string{"r.txt": "std.errors.4 internal/a.go 2\n"})
+			c.p.Tree = shutTree{Tree: c.p.Tree, shut: map[model.Root]bool{model.Root(dir): true}, opened: map[model.Root]bool{}}
+			_, refusal := c.baseline(t, model.CountReport{Dir: dir, Name: "r.txt", Tool: "golangci-lint"})
+			if refusal != nil {
+				t.Fatalf("the report is refused: %+v", refusal)
+			}
+		})
+	}
+}
