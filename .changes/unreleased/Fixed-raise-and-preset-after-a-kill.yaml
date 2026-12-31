@@ -1,0 +1,6 @@
+kind: Fixed
+body: >-
+  `gragas raise` and `gragas upgrade --publisher` end not ready over what a killed run left, and name the line that
+  recovers. `gragas preset` in a rulebook writes the files that changed after it was planned. `gragas plugin add` and
+  `gragas plugin upgrade` read the project's pin again after a roll-back, and are refused where there is one.
+time: 2026-12-31T03:10:00Z

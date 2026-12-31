@@ -87,7 +87,7 @@ func newFile(name string, lines []model.WiringLine) model.WiringFile {
 	switch ext := path.Ext(name); {
 	case lines[0].Kind == model.WiringHook && all(model.WiringAsHead, model.WiringAsFirst, model.WiringAsLine):
 		out.Text, out.Executable, ok = script(lines), lines[0].Place.Executable, true
-	case slices.Contains([]string{".js", ".mjs", ".ts"}, ext) && all(model.WiringAsImport, model.WiringAsExported):
+	case isModule(name) && all(model.WiringAsImport, model.WiringAsExported):
 		out.Text, ok = module(lines), true
 	case (ext == ".json" || ext == ".jsonc") && all(model.WiringAsValue, model.WiringAsEntry):
 		out.Text, ok = document(lines)
@@ -98,6 +98,11 @@ func newFile(name string, lines []model.WiringLine) model.WiringFile {
 		out.Text, out.Unknown = "", noForm
 	}
 	return out
+}
+
+// isModule says whether the config file name is a program.
+func isModule(name string) bool {
+	return slices.Contains([]string{".js", ".mjs", ".ts"}, path.Ext(name))
 }
 
 // script is a hook script: the line that names its shell, the one that stops it at a failure, then its commands.

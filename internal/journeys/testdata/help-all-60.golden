@@ -122,6 +122,10 @@ $ gragas --help --all
   show the plan
     gragas raise <rule> --apply
   take the value that waits
+    gragas leave
+  show what would go and what stays
+    gragas leave --keep-settings --apply
+  leave, and keep the linters' settings
     gragas fetch
   say what it would fetch
     gragas fetch --apply
@@ -214,6 +218,9 @@ $ gragas --help --all
     journal [command]                      List, recover or
                                            restore runs that
                                            wrote here
+    leave [--flags]                        Take what gragas
+                                           wrote out of a
+                                           project
     plan [--flags]                         Show what a
                                            change of the pin
                                            or a new release

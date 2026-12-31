@@ -17,6 +17,7 @@ internal/cli/cmd/handbook
 internal/cli/cmd/help
 internal/cli/cmd/init
 internal/cli/cmd/journal
+internal/cli/cmd/leave
 internal/cli/cmd/plan
 internal/cli/cmd/plugin
 internal/cli/cmd/preset

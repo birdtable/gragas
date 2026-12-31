@@ -37,7 +37,7 @@ func hasVerb(verbs []string, want string) bool { return slices.Contains(verbs, w
 
 // projectVerbs are the commands a project's help must name.
 func projectVerbs() []string {
-	return []string{"init", "status", "explain", "check", "waive", "baseline", "upgrade", "switch", "preset", "fetch"}
+	return []string{"init", "status", "explain", "check", "waive", "baseline", "upgrade", "switch", "preset", "leave", "fetch"}
 }
 
 // rulebookVerbs are the commands a rulebook's help must name.
@@ -47,7 +47,7 @@ func rulebookVerbs() []string {
 
 // TestHelpInAProjectListsTheProjectsCommandsAndNotTheRulebooks: in a project
 // the root's help names init, status, explain, check, waive, baseline, upgrade,
-// switch, preset and fetch, and none of prove, release, archive or withdraw.
+// switch, preset, leave and fetch, and none of prove, release, archive or withdraw.
 // Risk: help that prints the whole tree where a project only needs its own.
 func TestHelpInAProjectListsTheProjectsCommandsAndNotTheRulebooks(t *testing.T) {
 	t.Parallel()

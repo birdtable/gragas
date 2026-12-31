@@ -74,7 +74,8 @@ type switching struct {
 // pin names is not ready, before anything is written. A yes to a publisher
 // counts for the rulebook it was said for, so each check of the target wants
 // one, and an apply without it is refused. A switch is hard to take back, so the
-// apply asks for the target's name (cli.commands.3). What the run says is masked
+// apply asks for the target's name (cli.commands.3). Any of these stops is not
+// ready instead where a run of the project is open. What the run says is masked
 // by the names list, and one that cannot be read ends it first.
 func Switch(ctx context.Context, p port.Ports, ask model.ChangeAsk, sa SwitchAsk) (*Change, *model.Refusal, error) {
 	who, err := recorded(ask.Who)
@@ -89,8 +90,8 @@ func Switch(ctx context.Context, p port.Ports, ask model.ChangeAsk, sa SwitchAsk
 	sa.Project.Files.Lock = project.LockPath
 	sa.keep = newKeeping(p, "", names.Mask)
 	first, err := readSwitch(ctx, p, who, sa, names)
-	if r, stopped, err := switchEnding(err); stopped || err != nil {
-		return nil, r, err
+	if err != nil {
+		return switchStopped(ctx, p, ask, sa, err)
 	}
 	// a tag moved after the plan is refused by the line, not followed
 	if sa.HeldLine != nil {
@@ -102,7 +103,7 @@ func Switch(ctx context.Context, p port.Ports, ask model.ChangeAsk, sa SwitchAsk
 	var ch *Change
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
-		Scope: append(switchScope(first.folder, sa), first.folders...),
+		Scope: switchScope(first.folder, sa),
 		Name:  sa.Rulebook,
 		Plan: func(ctx context.Context) (model.Plan, error) {
 			s, err := readSwitch(ctx, p, who, sa, names)
@@ -131,6 +132,9 @@ func Switch(ctx context.Context, p port.Ports, ask model.ChangeAsk, sa SwitchAsk
 		},
 	}
 	ch = NewChange(p, first.root, spec)
+	ch.lateScope(func() []string {
+		return append(rootScope(p.Tree, first.root, first.folder, sa.Project.Files.Lock), cur.folders...)
+	})
 	ch.ask(sa.keep)
 	ch.closing = func() (string, string) {
 		return cur.closing(ch.ran)
@@ -140,6 +144,18 @@ func Switch(ctx context.Context, p port.Ports, ask model.ChangeAsk, sa SwitchAsk
 	ch.asked = func() []model.WiringLine { return cur.asked }
 	ch.unanswered = func() (string, wayOn) { return firstOpen(cur.code, ask.Applies, cur.plugins) }
 	return ch, nil, nil
+}
+
+// switchStopped ends a switch whose first reading stopped on err: as err says,
+// or not ready while a run of the project is open. The pin is written before the
+// lock, so what a killed switch left reads as a pin to put back by hand or as a
+// project that is at the target.
+func switchStopped(ctx context.Context, p port.Ports, ask model.ChangeAsk, sa SwitchAsk, err error) (*Change, *model.Refusal, error) {
+	if open, unread := openAtPin(ctx, p, ask, sa.Project.NamesFile, sa.Start, sa.PinFile); open != nil || unread != nil {
+		return nil, open, unread
+	}
+	r, _, err := switchEnding(err)
+	return nil, r, err
 }
 
 // closing is an upgrade's closing words over the one project a switch moves.

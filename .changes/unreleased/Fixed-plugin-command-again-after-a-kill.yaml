@@ -1,0 +1,5 @@
+kind: Fixed
+body: >-
+  `gragas plugin add` and `gragas plugin upgrade` typed again after a killed run roll it back and end done. The history
+  line of `gragas init --places`, `gragas preset` and `gragas raise` is made from what the project holds after a roll-back.
+time: 2026-12-31T02:20:00Z

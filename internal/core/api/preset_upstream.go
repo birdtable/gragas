@@ -172,7 +172,6 @@ func (r PresetReport) planLists(p port.Ports, root model.Root, mask func(string)
 			return fmt.Errorf("%s could not be read: %w", f.Path, err)
 		}
 		m.inputs = append(m.inputs, in)
-		m.paths = append(m.paths, f.Path)
 		m.targets = append(m.targets, model.Target{Path: f.Path, Before: in.Digest, Data: f.Data})
 		m.delta.Changes = append(m.delta.Changes, model.Change{Entity: "file:" + f.Path, Field: "content", After: "the list of " + f.Tool + "'s own entries"})
 	}

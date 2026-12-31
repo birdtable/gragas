@@ -115,6 +115,22 @@ type upgrading struct {
 	held                planHeld
 }
 
+// upgradeStopped is how an upgrade ends that has no plan, over err, the stop of
+// its first reading: a project at its target, root, has nothing to upgrade, or a
+// yes nothing records, but for one with an open run, which is not ready.
+func upgradeStopped(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeAsk, root model.Root, err error) (*Change, *model.Refusal, error) {
+	if errors.Is(err, ErrNothingToUpgrade) {
+		return nothingToChange(ctx, p, root, ask, err)
+	}
+	if errors.Is(err, errYesAtLock) {
+		if open, unread := openAtPin(ctx, p, ask, ua.Project.NamesFile, ua.Start, ua.PinFile); open != nil || unread != nil {
+			return nil, open, unread
+		}
+	}
+	r, _, err := upgradeEnding(err)
+	return nil, r, err
+}
+
 // Upgrade is the change that moves the project ua names, and with it each
 // nested project on the same rulebook and source, from the release its
 // lock holds to its target: the skip lines the move re-keys, what the
@@ -127,8 +143,10 @@ type upgrading struct {
 // listed, an installed build that is not the release chosen, a release or an
 // installed file that is not the one a record holds, and a placed file someone
 // changed or wrote are refused. A target the
-// lock holds, or a pin that names a folder, is ErrNothingToUpgrade. What the run
-// says is masked by the names list, and one that cannot be read ends it first.
+// lock holds, or a pin that names a folder, is ErrNothingToUpgrade, and a yes to
+// a publisher there is refused, but for a project with an open run, which is not
+// ready. What the run says is masked by the names list, and one that cannot be
+// read ends it first.
 func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeAsk) (*Change, *model.Refusal, error) {
 	who, err := recorded(ask.Who)
 	if err != nil {
@@ -141,21 +159,16 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	ua.packages, ua.keep = &upgradePackages{}, newKeeping(p, "", names.Mask)
 	run := upgradeRun{p: p, who: who, ua: ua, names: names}
 	first, err := run.read(ctx)
-	if r, stopped, err := upgradeEnding(err); stopped || err != nil {
-		return nil, r, err
+	if err != nil {
+		return upgradeStopped(ctx, p, ask, ua, first.root, err)
 	}
-	// the line to apply names the release the plan is of and its fingerprint,
-	// so a tag moved after the plan is refused by it, not followed
-	if ua.HeldLine != nil {
-		if ask.Applies, err = ua.HeldLine(first.each[0].in.To, first.each[0].in.Fingerprint); err != nil {
-			return nil, nil, fmt.Errorf("the line to apply: %w", err)
-		}
+	if ask.Applies, err = ua.lineToApply(first, ask.Applies); err != nil {
+		return nil, nil, err
 	}
 	cur := first
 	var ch *Change
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
-		Scope: first.scope(ua, p.Tree),
 		Plan: func(ctx context.Context) (model.Plan, error) {
 			u, err := run.read(ctx)
 			if err != nil && !errors.Is(err, ErrNothingToUpgrade) {
@@ -191,6 +204,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 		},
 	}
 	ch = NewChange(p, first.each[0].root, spec)
+	ch.lateScope(func() []string { return cur.scope(ua, p.Tree) })
 	if !first.nests(first.each[0]) {
 		// only the project the run is in is asked about its weaker lines
 		ch.ask(ua.keep)
@@ -202,6 +216,20 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	ch.asked = func() []model.WiringLine { return cur.asked(names.Mask) }
 	ch.unanswered = func() (string, wayOn) { return cur.firstOpen(ask.Applies) }
 	return ch, nil, nil
+}
+
+// lineToApply is the line that applies the plan of all, or line where the ask
+// makes none. It names the release the plan is of and its fingerprint, so a tag
+// moved after the plan is refused by it, not followed.
+func (ua UpgradeAsk) lineToApply(all upgradingAll, line string) (string, error) {
+	if ua.HeldLine == nil {
+		return line, nil
+	}
+	held, err := ua.HeldLine(all.each[0].in.To, all.each[0].in.Fingerprint)
+	if err != nil {
+		return "", fmt.Errorf("the line to apply: %w", err)
+	}
+	return held, nil
 }
 
 // readUpgrade is what readMove reads. Where it stops on what init would cure, in

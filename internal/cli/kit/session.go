@@ -161,6 +161,11 @@ type Plans interface {
 	// it holds to the one its pin names, both from the releases cache. This
 	// build writes nothing: the plan is shown and the run ends declined.
 	Upgrade(ctx context.Context, cmd Cmd) int
+	// Leave plans the taking out of what gragas wrote in the project whose
+	// folder is the working one. With keep the linters' placed files stay,
+	// without gragas's line at their top. A folder with no record of gragas
+	// ends done, with nothing to do.
+	Leave(ctx context.Context, cmd Cmd, keep bool) int
 	// Switch plans moving the project from the rulebook its pin names to the
 	// one req names, at the release req names. confirmed is what --confirm
 	// gave: the plan is applied only when it names that rulebook, or a person

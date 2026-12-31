@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // wiringSide is what one release asks for: the lines of its tools, and those of
@@ -40,11 +41,17 @@ func (w upgradeWrite) projectWired() wired {
 // wiringAsk is what the lines of the release got are made from, for the tools
 // its rules use in scopes.
 func (w upgradeWrite) wiringAsk(got pinnedRelease, scopes []project.Scope) (ProjectWiringAsk, error) {
-	shipped, err := releasedTools(w.r.p.Tree, got.held)
+	return releaseWiring(w.r.p, w.r.line, w.r.ask.Tiers, got, scopes)
+}
+
+// releaseWiring is what the lines of the release got are made from, in a project
+// whose packages have scopes: its manifests, and the tools its rules use there.
+func releaseWiring(p port.Ports, line LineMaker, tiers TierTable, got pinnedRelease, scopes []project.Scope) (ProjectWiringAsk, error) {
+	shipped, err := releasedTools(p.Tree, got.held)
 	if err != nil {
 		return ProjectWiringAsk{}, err
 	}
-	ask := ProjectWiringAsk{Line: w.r.line, Tools: usedTools(got.book, scopes), Words: LoadCIWords(w.r.p.Assets), Tiers: w.r.ask.Tiers, Released: shipped, Hooks: hookTiers(got.book, scopes)}
+	ask := ProjectWiringAsk{Line: line, Tools: usedTools(got.book, scopes), Words: LoadCIWords(p.Assets), Tiers: tiers, Released: shipped, Hooks: hookTiers(got.book, scopes)}
 	if ask.Line == nil {
 		ask.Line = plainWords
 	}
@@ -142,7 +149,11 @@ func goneFolders(from, to ProjectWiringAsk, files wired) ([]model.WiringLine, ma
 		}
 		tools[tool] = true
 		wl := model.WiringLine{Kind: model.WiringSetting, Tool: tool, Text: path.Dir(project.PlaceFile{Tool: tool, Name: "x"}.Path()) + "/"}
-		out = append(out, atPlace(wl, files.config(m.Config, model.WiringAsLine, ""), "each line that names a file of this folder"))
+		place, note := files.config(m.Config, model.WiringAsLine, ""), "each line that names a file of this folder"
+		if isModule(place.File) {
+			note += ", and each entry of the exported list with the name such a line imports"
+		}
+		out = append(out, atPlace(wl, place, note))
 	}
 	return out, tools
 }

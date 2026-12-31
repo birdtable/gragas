@@ -245,6 +245,45 @@ func TestAConfirmThatDoesNotNameTheThingIsRefusedBeforeTheLock(t *testing.T) {
 	wantDone(t, f.run(s))
 }
 
+// TestTheScopeOfARunIsWhatScopeFromGives: a command whose scope is read when the
+// plan is made is held to what is read then, and to no pattern of Scope. Risk: a
+// scope that comes late is no scope, and a run writes where nothing named the file.
+func TestTheScopeOfARunIsWhatScopeFromGives(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		from []string
+		want model.Word
+	}{
+		{"none", nil, model.Refused},
+		{"another file", []string{"identity.yaml"}, model.Refused},
+		{"the file", []string{"rules/new.yaml"}, model.Done},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			s := f.plan().spec()
+			s.Scope = []string{"rules/*"}
+			s.ScopeFrom = func() []string { return tc.from }
+			s.Render = func(model.Delta) ([]model.Target, error) {
+				return []model.Target{{Path: "rules/new.yaml", Data: []byte("x")}}, nil
+			}
+			s.Plan = func(context.Context) (model.Plan, error) {
+				return model.Plan{Delta: model.Delta{Changes: []model.Change{{Entity: "file:rules/new.yaml"}}}}, nil
+			}
+
+			o := f.run(s)
+
+			if o.Word != tc.want {
+				t.Fatalf("ended %q, want %q", o.Word, tc.want)
+			}
+			if tc.want == model.Refused && (len(f.w.Writes) != 0 || len(f.runs()) != 0) {
+				t.Error("a refused run wrote or left a run")
+			}
+		})
+	}
+}
+
 // TestAPathOutsideTheScopeOrNotCleanIsRefusedBeforeTheIntent: every target is
 // vetted before anything is journalled. Risk: a plan that writes where the
 // command did not say, or into the repository's own folder, which runs hooks

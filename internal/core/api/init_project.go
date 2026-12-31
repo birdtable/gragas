@@ -207,11 +207,12 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	record := func(y model.Yes) (model.Target, error) {
 		return format.ProjectRecord(p.Tree, p.Schema, root, "", format.Entry{Kind: "init", Entity: "release:" + f.Rulebook + "@" + f.Version}, code.entries()...)(y)
 	}
-	scope := append(projectInitFiles(), placeScope(""), stateIgnorePath, recordsAttributesPath, weakerRecordPath)
 	ch = NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run,
-		Scope: append(scope, rootScope(p.Tree, root, "", projectLockPath)...), Plan: plan, Render: render, Record: record,
+		Scope: append(projectInitFiles(), placeScope(""), stateIgnorePath, recordsAttributesPath, weakerRecordPath),
+		Plan:  plan, Render: render, Record: record,
 	})
+	ch.lateScope(func() []string { return rootScope(p.Tree, root, "", projectLockPath) })
 	ch.unanswered = func() (string, wayOn) { return firstOpen(code, l.Applies, brings) }
 	ch.notes = func() []string { return notes }
 	ch.ways, ch.none, ch.filled = ways, none, ci

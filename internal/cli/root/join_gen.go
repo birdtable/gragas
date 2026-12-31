@@ -19,6 +19,7 @@ import (
 	helpcmd "github.com/birdtable/gragas/internal/cli/cmd/help"
 	initcmd "github.com/birdtable/gragas/internal/cli/cmd/init"
 	journalcmd "github.com/birdtable/gragas/internal/cli/cmd/journal"
+	leavecmd "github.com/birdtable/gragas/internal/cli/cmd/leave"
 	plancmd "github.com/birdtable/gragas/internal/cli/cmd/plan"
 	plugincmd "github.com/birdtable/gragas/internal/cli/cmd/plugin"
 	presetcmd "github.com/birdtable/gragas/internal/cli/cmd/preset"
@@ -60,6 +61,7 @@ func built() []builtCommand {
 		{Row: helpcmd.Row(), New: helpcmd.New},
 		{Row: initcmd.Row(), New: initcmd.New},
 		{Row: journalcmd.Row(), New: journalcmd.New},
+		{Row: leavecmd.Row(), New: leavecmd.New},
 		{Row: plancmd.Row(), New: plancmd.New},
 		{Row: plugincmd.Row(), New: plugincmd.New},
 		{Row: presetcmd.Row(), New: presetcmd.New},

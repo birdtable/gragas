@@ -71,7 +71,7 @@
           "name": "confirm",
           "type": "string",
           "default": "",
-          "usage": "The name of what is removed, again, as it cannot be taken back"
+          "usage": "The name the plan shows, typed again, to say yes to it"
         }
       ],
       "exits": [
@@ -1313,6 +1313,53 @@
         }
       ],
       "json_kind": "journal"
+    },
+    {
+      "path": "gragas leave",
+      "state": "built",
+      "positionals": "",
+      "context": "project",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "keep-settings",
+          "type": "bool",
+          "default": "false",
+          "usage": "Keep the linters' placed files, without gragas's line at their top"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
     },
     {
       "path": "gragas plan",

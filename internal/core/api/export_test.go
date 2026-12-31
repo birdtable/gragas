@@ -17,6 +17,16 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// ListsAt is a report whose upstream lists lie at the paths given, for the test
+// of where preset may write.
+func ListsAt(paths ...string) PresetReport {
+	var rep PresetReport
+	for _, at := range paths {
+		rep.lists = append(rep.lists, PresetFile{Tool: "lint-a", Path: at, Data: []byte("{}\n")})
+	}
+	return rep
+}
+
 // MaxRead is the most a repository run reads of one tracked file, for the
 // tests of the capped read.
 const MaxRead = maxRead

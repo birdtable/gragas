@@ -602,6 +602,10 @@ func (k killingChange) Append(p string, data []byte) error {
 	return k.tick(k.FileChange.Append(p, data))
 }
 
+func (k killingChange) Remove(p string) error {
+	return k.tick(k.FileChange.Remove(p))
+}
+
 func (k killingChange) tick(err error) error {
 	if err != nil {
 		return err

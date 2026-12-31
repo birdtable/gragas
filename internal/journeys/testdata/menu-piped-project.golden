@@ -46,6 +46,8 @@ $ gragas
     gragas switch <name> <v> ... --apply --confirm <name>  move the project
     gragas raise <rule>                                    show the plan
     gragas raise <rule> --apply                            take the value that waits
+    gragas leave                                           show what would go and what stays
+    gragas leave --keep-settings --apply                   leave, and keep the linters' settings
     gragas fetch                                           say what it would fetch
     gragas fetch --apply                                   fetch it
     gragas contract validate <file>                        check a document
@@ -89,6 +91,7 @@ $ gragas
     help [command]                         Help about any command
     init [--flags]                         Set up a project or a rulebook
     journal [command]                      List, recover or restore runs that wrote here
+    leave [--flags]                        Take what gragas wrote out of a project
     plan [--flags]                         Show what a change of the pin or a new release would do
     plugin [command]                       Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks
     preset [--flags]                       Write every tool's preset from the rulebook's bindings

@@ -93,11 +93,12 @@ func AgentsOut(p port.Ports, root model.Root, names []string, l Lines, run, engi
 	}
 	ch := NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run, Name: strings.Join(names, ","),
-		Scope:  append(writtenPaths(p.Tree, root), projectLockPath, format.ProjectHistoryFile),
+		Scope:  []string{projectLockPath, format.ProjectHistoryFile},
 		Plan:   plan,
 		Render: func(model.Delta) ([]model.Target, error) { return targets, nil },
 		Record: record,
 	})
+	ch.lateScope(func() []string { return writtenPaths(p.Tree, root) })
 	ch.closing = func() (string, string) { return strings.TrimPrefix(alsoLeft(kept), "; "), "" }
 	return pinFirst(ch)
 }

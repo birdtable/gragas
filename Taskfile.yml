@@ -729,7 +729,7 @@ tasks:
       # Red when a list holds more than the count accepted here, so a count that grew is read before a tag; a row swapped
       # for another at the same count is not seen. A list not named here must be empty.
       # Why the waivers remain: docs/reasons/waivers-before-the-first-release.md.
-      - cmd: "{{.GATE}} open --accept waivers=20 --accept experimental=818"
+      - cmd: "{{.GATE}} open --accept waivers=20 --accept experimental=831"
         timeout: 1m
 
   # ---- the release recipe: the tier, then the recipe's own steps ----

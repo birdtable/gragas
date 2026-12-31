@@ -1284,3 +1284,5 @@ changes:
     reason: "the join of the drafts of own rules with the rules that wait: Result and Change gain what a replaced pin drops, beyond each side's own steps."
   - step: "40e6aaa90746e276b247c25c648441fa15b7f49b67226885e7441f4114694415"
     reason: "The drafts of own rules joined with rules that wait, the pin's lines of change and the levels a package sets: the surface of both lines, and the step for rules that wait, which both held, counted once."
+  - step: "592330a9d8a2017c84eec15f23379ee01bcda5bd7656a9c6af146b4d1371be60"
+    reason: "model.HeldIsNotKnown, the state of a project's own check of a rule whose tool a plugin alone may read, which status does not open. Internal."

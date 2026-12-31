@@ -189,6 +189,13 @@
       "seed": "archivable",
       "args": ["archive", "fixture-parent", "--confirm", "example", "--apply"],
       "points": 6
+    },
+    {
+      "command": "leave",
+      "covers": ["leave"],
+      "seed": "placed",
+      "args": ["leave", "--keep-settings", "--apply"],
+      "points": 18
     }
   ]
 }

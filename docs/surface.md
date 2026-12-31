@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:ae9cd86e59929e205d53f0a432907e224c3ca2c1317fe7714df1b92d50ae274e`
+Listing digest: `sha256:80157a48d86e6fe231de917e806e71fdb3d6275f3e67d0d5581dcbcd5c73e352`
 
-Listing sum: `671a9f183c3b15d158c23c573c1f0fd2182886231cbbb82d6108a382c7cbc531`
+Listing sum: `c03dcfc214dd174dddb0fdb65f56aeb233f62be0931261f4101d0ecfdb3d8391`
 
 ## internal/port
 
@@ -238,7 +238,7 @@ Listing sum: `671a9f183c3b15d158c23c573c1f0fd2182886231cbbb82d6108a382c7cbc531`
 
 ## internal/model
 
-1119 exported names.
+1120 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -687,6 +687,7 @@ Listing sum: `671a9f183c3b15d158c23c573c1f0fd2182886231cbbb82d6108a382c7cbc531`
 - `HeldChecks` (type) **internal**: `` struct{Checks []HeldCheck `json:"checks"`; Format int `json:"format"`; CheckFolders []string `json:"check_folders,omitzero"`; Uncalled []UncalledScript `json:"uncalled,omitzero"`} `` - HeldChecks are the rules a project says a check of its own holds: .gragas/checks.json.
 - `HeldIsMissing` (const) **internal**: `HeldState = "missing"` - HeldIsMissing is one that holds nothing: Why says what is not there.
 - `HeldIsNoEffect` (const) **internal**: `HeldState = "no-effect"` - HeldIsNoEffect is one of a rule a tool holds already.
+- `HeldIsNotKnown` (const) **internal**: `HeldState = "not-known"` - HeldIsNotKnown is one whose command is where it says, of a rule that a tool may hold already: Why says what was not asked.
 - `HeldIsOutside` (const) **internal**: `HeldState = "outside"` - HeldIsOutside is one of a rule the project does not have in play.
 - `HeldIsWired` (const) **internal**: `HeldState = "wired"` - HeldIsWired is an entry whose command is where it says.
 - `HeldRecorded` (type) **internal**: `` struct{DaysOld int64 `json:"days_old,omitzero"`; Design string `json:"design,omitzero"`; Factors []string `json:"factors,omitzero"`; Floors map[string]int64 `json:"floors,omitzero"`; Forbidden string `json:"forbidden,omitzero"`; Folder string `json:"folder,omitzero"`; LongestWaitMillis int64 `json:"longest_wait_millis,omitzero"`; Migrations []string `json:"migrations,omitzero"`; Minimums map[string]int64 `json:"minimums,omitzero"`; Private string `json:"private,omitzero"`; Queries map[string]string `json:"queries,omitzero"`; RequestBudgets []RequestBudget `json:"request_budgets,omitzero"`; Shared string `json:"shared,omitzero"`; Source string `json:"source,omitzero"`; Workload string `json:"workload,omitzero"`} `` - HeldRecorded is what a project says for the recorded run that shows a rule: a row of the checks file that holds one asks for such a run, by the row's own command.
@@ -2832,3 +2833,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `cd255e7cee0740e20bbc44db3362cf40f4d7d699a34b55b3aebdcda837eba7e1` the surface of two branches joined: a package says how loud a rule is, and rules wait, baseline reads a report and a project holds rules of its own
 - step `bf195556f8b91d894db83da39b7bbe05ea480b6498dd977a18bbe0beeb96bbeb` the join of the drafts of own rules with the rules that wait: Result and Change gain what a replaced pin drops, beyond each side's own steps.
 - step `40e6aaa90746e276b247c25c648441fa15b7f49b67226885e7441f4114694415` The drafts of own rules joined with rules that wait, the pin's lines of change and the levels a package sets: the surface of both lines, and the step for rules that wait, which both held, counted once.
+- step `592330a9d8a2017c84eec15f23379ee01bcda5bd7656a9c6af146b4d1371be60` model.HeldIsNotKnown, the state of a project's own check of a rule whose tool a plugin alone may read, which status does not open. Internal.

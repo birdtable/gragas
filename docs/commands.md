@@ -38,8 +38,9 @@ Every command gragas has, from the one registry the program is built from. Any c
 | baseline | P | plan | .gragas/baseline.jsonl | done, findings, declined, refused, not ready | plan |
 | upgrade | B | plan | .gragas/pin.json, .gragas/lock.json, .gragas/presets/<tool>/ files, this machine's state file, .gragas/state.json, .gragas/.gitignore and .gragas/.gitattributes where one is missing, .gragas/history.jsonl, .gragas/baseline.jsonl | done, declined, refused, not ready | plan |
 | plan | P | report | nothing | done, refused, not ready | plan |
-| switch | P | plan | .gragas/pin.json, .gragas/lock.json, .gragas/baselines.json, .gragas/baseline.jsonl, .gragas/presets/<tool>/ files, the files the release ships for your agents, this machine's state file, .gragas/state.json, .gragas/.gitignore and .gragas/.gitattributes where one is missing, .gragas/history.jsonl | done, declined, refused, not ready | plan |
+| switch | P | plan | .gragas/pin.json, .gragas/lock.json, .gragas/baseline.jsonl, .gragas/presets/<tool>/ files, the files the release ships for your agents, this machine's state file, .gragas/state.json, .gragas/.gitignore and .gragas/.gitattributes where one is missing, .gragas/history.jsonl | done, declined, refused, not ready | plan |
 | raise | P | plan | .gragas/lock.json, .gragas/presets, .gragas/history.jsonl | done, declined, refused, not ready | plan |
+| leave | P | plan | the files gragas wrote in the project, which it removes, with --keep-settings, the placed files, without gragas's line at their top | done, declined, refused | plan |
 | fetch | B | plan | the releases cache, in a project, or a rulebook that pins a parent, this machine's state file, .gragas/state.json | done, refused, not ready | fetch |
 | contract (validate, fields, fixture) | A | listing | the fixture's documents, with --apply | done, findings, not ready | contract |
 | help | A | listing | nothing | done | help |

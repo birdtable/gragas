@@ -15,10 +15,15 @@ import (
 
 // Raise is the change that takes what waits of rule, named by its id or an
 // alias, out of the lock and places the files of the lock's release as that
-// makes them. A rule of which nothing waits is refused.
+// makes them. A rule of which nothing waits is refused, but for a project with an
+// open run, which is not ready: what waited may be what a killed run took.
 func Raise(ctx context.Context, p port.Ports, ask model.ChangeAsk, at LedgerAsk, rule string) (*Change, *model.Refusal, error) {
 	return projectPlacing(ctx, p, ask, PlacesAsk{Start: at.Start, PinFile: at.PinFile, Project: at.Project, raise: rule})
 }
+
+// errNothingWaits is the cause of the refusal of a raise of a rule of which
+// nothing waits.
+var errNothingWaits = errors.New("nothing of the rule waits to be raised")
 
 // raise takes the rows of rule out of the lock, and answers them; none for no
 // rule.
@@ -41,9 +46,8 @@ func raise(lock *model.LockRecord, book model.Book, rule string) ([]model.LockWa
 		}
 	}
 	if len(out) == 0 {
-		why := "nothing of rule " + rule + " waits to be raised"
 		// a stop with a cause is a refusal, not an error
-		return nil, &model.PresetStop{Word: model.Refused, Why: why, Next: "gragas status", Cause: errors.New(why)}
+		return nil, &model.PresetStop{Word: model.Refused, Why: "nothing of rule " + rule + " waits to be raised", Next: "gragas status", Cause: errNothingWaits}
 	}
 	lock.Waits, out = takenIn(out, rest)
 	return out, nil

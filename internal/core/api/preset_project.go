@@ -227,6 +227,11 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 		return nil, nil, err
 	}
 	first, err := readProjectPlaces(ctx, p, at, mask)
+	if errors.Is(err, errNothingWaits) {
+		if open, unread := openAtPin(ctx, p, ask, at.Project.NamesFile, at.Start, at.PinFile); open != nil || unread != nil {
+			return nil, open, unread
+		}
+	}
 	if err != nil {
 		return presetRefused(presetStop(err))
 	}
@@ -237,17 +242,11 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 	at.keep = newKeeping(p, first.l.PinPath, mask)
 	at.rooted = &rootAsk{folder: first.l.Folder, taken: map[string]bool{}}
 	var targets []model.Target
-	folder, pin := first.l.Folder, first.l.Pin
-	kind, scope := "preset", []string{placeScope(folder), first.lock, path.Join(folder, format.ProjectHistoryFile)}
+	cur, folder := first, first.l.Folder
+	scope := []string{placeScope(folder), first.lock, path.Join(folder, format.ProjectHistoryFile)}
 	if at.Named != nil {
-		kind, scope = "init", append(scope, first.l.PinPath)
+		scope = append(scope, first.l.PinPath)
 	}
-	entry := format.Entry{Entity: "release:" + pin.Rulebook + "@" + pin.Version}
-	if at.raise != "" {
-		kind, entry.Entity = "raise", "rule:"+string(first.raised[0].Rule)
-	}
-	entry.Kind = kind
-	scope = append(scope, rootScope(p.Tree, first.l.Root, folder, projectLockPath)...)
 	var notes []string
 	var asked []model.WiringLine
 	spec := Spec{
@@ -259,6 +258,7 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 			if err != nil {
 				return model.Plan{}, err
 			}
+			cur = r
 			var plan model.Plan
 			targets, plan, err = r.plan(p.Tree, mask)
 			if len(plan.Sections) > 0 {
@@ -281,9 +281,12 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 			return plan, err
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return targets, nil },
-		Record: format.ProjectRecord(p.Tree, p.Schema, first.l.Root, folder, entry),
+		Record: func(y model.Yes) (model.Target, error) {
+			return format.ProjectRecord(p.Tree, p.Schema, first.l.Root, folder, cur.entry())(y)
+		},
 	}
 	ch := NewChange(p, first.l.Root, spec)
+	ch.lateScope(func() []string { return rootScope(p.Tree, first.l.Root, folder, projectLockPath) })
 	ch.rooted = at.rooted
 	ch.ask(at.keep)
 	ch.notes = func() []string {
@@ -291,6 +294,19 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 	}
 	ch.asked = func() []model.WiringLine { return asked }
 	return ch, nil, nil
+}
+
+// entry is the line of the project's history for what r places: the release its
+// lock names, or for gragas raise the rule taken into force.
+func (r projectPlaces) entry() format.Entry {
+	if len(r.raised) > 0 {
+		return format.Entry{Kind: "raise", Entity: "rule:" + string(r.raised[0].Rule)}
+	}
+	kind := "preset"
+	if r.named != nil {
+		kind = "init"
+	}
+	return format.Entry{Kind: kind, Entity: "release:" + r.l.Pin.Rulebook + "@" + r.l.Pin.Version}
 }
 
 // plan is what is written of the placed files, and the lock after them when

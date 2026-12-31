@@ -413,7 +413,7 @@ func (c countingWriter) ReplaceFrom(r model.Root, path string, src io.Reader) er
 }
 
 func (c countingWriter) Remove(r model.Root, path string) error {
-	return c.write(path, func() error { return c.Writer.Remove(r, path) })
+	return c.b.remove(func() error { return c.Writer.Remove(r, path) })
 }
 
 // write is a step on each side of one write of path, which moves the run on
@@ -423,10 +423,21 @@ func (c countingWriter) write(path string, w func() error) error {
 }
 
 func (b *bounds) write(path string, w func() error) error {
+	return b.step(w, func() { b.wrote(path) })
+}
+
+// remove is a step on each side of one delete. A delete writes no record, the
+// history's own among them: the run is between its files until it ends.
+func (b *bounds) remove(w func() error) error {
+	return b.step(w, func() { b.written++ })
+}
+
+// step is a boundary on each side of w, with moved said in between once w is done.
+func (b *bounds) step(w func() error, moved func()) error {
 	b.at()
 	err := w()
 	if err == nil {
-		b.wrote(path)
+		moved()
 	}
 	if err == nil && b.heldIntent {
 		b.plantedStop()
@@ -523,7 +534,7 @@ func (c countingChange) Append(path string, data []byte) error {
 }
 
 func (c countingChange) Remove(path string) error {
-	return c.b.write(path, func() error { return c.FileChange.Remove(path) })
+	return c.b.remove(func() error { return c.FileChange.Remove(path) })
 }
 
 func (c countingChange) Done() error {

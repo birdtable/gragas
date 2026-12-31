@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/birdtable/gragas/internal/apply"
@@ -184,6 +185,47 @@ func NewChange(p port.Ports, root model.Root, s Spec) *Change {
 		}
 	}
 	return c
+}
+
+// lateScope adds to the files c may write those more names, asked each time a
+// plan is made. A list that the project's lock holds is read this way: when c is
+// made the lock may still be what a killed run left, which the run rolls back
+// before it plans.
+func (c *Change) lateScope(more func() []string) {
+	c.spec.ScopeFrom = func() []string { return slices.Concat(c.spec.Scope, more()) }
+}
+
+// nothingToChange ends a change of root that has no plan: with why, the error
+// that says so, or, while a run of root is open, as a reading command ends
+// there. What was read may be what a killed run left, and only a change that is
+// applied rolls that run back, so the way on is the line that recovers and not
+// the command again.
+func nothingToChange(ctx context.Context, p port.Ports, root model.Root, ask model.ChangeAsk, why error) (*Change, *model.Refusal, error) {
+	out, ok := apply.Ready(ctx, p, root, apply.Check{Run: ask.Run, Command: ask.Command, Recover: RecoverLine, Said: saidCommand})
+	if ok {
+		return nil, nil, why
+	}
+	return nil, out.Refusal, out.Cause
+}
+
+// openAtPin is how nothingToChange ends over an open run of the project whose pin
+// is found from start, nil with none: for a command that is refused before it
+// knows the project's root. With no pin that can be read it is nil, and what
+// refused the command stands.
+func openAtPin(ctx context.Context, p port.Ports, ask model.ChangeAsk, namesFile, start, pinFile string) (*model.Refusal, error) {
+	if l, unread := loadPin(p, namesFile, start, pinFile); unread == nil {
+		_, open, err := nothingToChange(ctx, p, l.Root, ask, nil)
+		return open, err
+	}
+	return nil, nil
+}
+
+// runOpen says whether a run of root is open, so that what was read before the
+// roll-back may be what a killed run left. The change is then made all the same:
+// its preview ends not ready, and applied it rolls that run back and reads again.
+func runOpen(ctx context.Context, p port.Ports, root model.Root, ask model.ChangeAsk) bool {
+	_, open, _ := nothingToChange(ctx, p, root, ask, nil) //nolint:errcheck // a journal that can't be read is said by the change
+	return open != nil
 }
 
 // Weaker is the lines of the project's own that the plan made last names as

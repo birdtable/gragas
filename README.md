@@ -148,6 +148,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas plan` | Show what a change of the pin or a new release would do |
 | `gragas switch` | Move a project to another rulebook |
 | `gragas raise` | Take the value of a rule that waits into force |
+| `gragas leave` | Take what gragas wrote out of a project |
 | `gragas fetch` | Fetch the rulebook release a project's pin or a rulebook's parent names |
 | `gragas contract` | Check documents, read fields, write a fixture. Takes validate, fields, fixture |
 | `gragas help` | Show the help of a command |

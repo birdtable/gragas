@@ -230,6 +230,12 @@ type Spec struct {
 	// lock still held ends "busy" with the same words either way. Nil takes
 	// the lock at once.
 	TakeRoot func(ctx context.Context, l port.Lock, root model.Root) (model.Hold, error)
+	// ScopeFrom, when set, gives the scope in place of Scope, for a command whose
+	// files a file of the project lists. It is asked each time a plan is made, once
+	// Plan has answered: in a run that is under the root lock and after an open run
+	// is rolled back, so the list is the one the plan read, and not what a killed
+	// run left of it. A command may answer from what its plan read.
+	ScopeFrom func() []string
 }
 
 // takeRoot takes the root lock as the spec says.
@@ -238,6 +244,14 @@ func (r *run) takeRoot(ctx context.Context) (model.Hold, error) {
 		return r.s.TakeRoot(ctx, r.p.Lock, r.root)
 	}
 	return r.p.Lock.Take(ctx, r.root, model.RootLock)
+}
+
+// scope is what the command may write, as it is now.
+func (r *run) scope() []string {
+	if r.s.ScopeFrom != nil {
+		return r.s.ScopeFrom()
+	}
+	return r.s.Scope
 }
 
 // An Outcome is how a run ended.
@@ -412,6 +426,7 @@ func (r *run) seal() (Outcome, bool) {
 	if err != nil {
 		return r.planFailed(err, "the plan could not be made"), false
 	}
+	r.s.Scope = r.scope()
 	plan.Command, plan.Record, plan.Further, plan.Digest, plan.Goal = r.s.Command, nil, nil, "", model.Goal{}
 	if plan.Files, err = r.s.Render(plan.Delta); err != nil {
 		return r.planFailed(err, "the plan could not be rendered"), false
