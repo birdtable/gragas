@@ -154,7 +154,7 @@ func (v *RulesDocumentRulesState) fromAt(c canon.Value, at string) error {
 	return err
 }
 
-// RulesDocumentRulesDifferencesKind is how the project differs: left_out with no last day, waived until a day, or own_line, a line of its own linter file that gives the rule something else than the release does.
+// RulesDocumentRulesDifferencesKind is how the project differs: left_out with no last day, waived until a day, own_line, a line of its own linter file that gives the rule something else than the release does, claimed, a line of its pin that names a rule of a tool gragas does not run, or proven, a claimed line whose command proved the rule on this machine; neither holds anything.
 type RulesDocumentRulesDifferencesKind string
 
 // The values of RulesDocumentRulesDifferencesKind.
@@ -162,6 +162,8 @@ const (
 	RulesDocumentRulesDifferencesKindLeftOut RulesDocumentRulesDifferencesKind = "left_out"
 	RulesDocumentRulesDifferencesKindWaived  RulesDocumentRulesDifferencesKind = "waived"
 	RulesDocumentRulesDifferencesKindOwnLine RulesDocumentRulesDifferencesKind = "own_line"
+	RulesDocumentRulesDifferencesKindClaimed RulesDocumentRulesDifferencesKind = "claimed"
+	RulesDocumentRulesDifferencesKindProven  RulesDocumentRulesDifferencesKind = "proven"
 )
 
 // ToCanon is v as canon's value tree, as encoding/json wrote RulesDocumentRulesDifferencesKind.
@@ -182,7 +184,7 @@ func (v *RulesDocumentRulesDifferencesKind) fromAt(c canon.Value, at string) err
 
 // RulesDocumentRulesDifferences is has the shape the schema gives it.
 type RulesDocumentRulesDifferences struct {
-	// how the project differs: left_out with no last day, waived until a day, or own_line, a line of its own linter file that gives the rule something else than the release does.
+	// how the project differs: left_out with no last day, waived until a day, own_line, a line of its own linter file that gives the rule something else than the release does, claimed, a line of its pin that names a rule of a tool gragas does not run, or proven, a claimed line whose command proved the rule on this machine; neither holds anything.
 	// Decides: which rules a person or an agent works on next.
 	// Since contract 3.3.
 	Kind RulesDocumentRulesDifferencesKind `json:"kind"`
@@ -266,13 +268,14 @@ func (v *RulesDocumentRulesWasTaken) fromAt(c canon.Value, at string) error {
 	return err
 }
 
-// RulesDocumentRulesWasDifferencesKind is how the project differs: left_out with no last day or waived until a day; own lines are not told under was.
+// RulesDocumentRulesWasDifferencesKind is how the project differs: left_out with no last day, waived until a day or claimed; own lines are not told under was.
 type RulesDocumentRulesWasDifferencesKind string
 
 // The values of RulesDocumentRulesWasDifferencesKind.
 const (
 	RulesDocumentRulesWasDifferencesKindLeftOut RulesDocumentRulesWasDifferencesKind = "left_out"
 	RulesDocumentRulesWasDifferencesKindWaived  RulesDocumentRulesWasDifferencesKind = "waived"
+	RulesDocumentRulesWasDifferencesKindClaimed RulesDocumentRulesWasDifferencesKind = "claimed"
 )
 
 // ToCanon is v as canon's value tree, as encoding/json wrote RulesDocumentRulesWasDifferencesKind.
@@ -293,7 +296,7 @@ func (v *RulesDocumentRulesWasDifferencesKind) fromAt(c canon.Value, at string) 
 
 // RulesDocumentRulesWasDifferences is has the shape the schema gives it.
 type RulesDocumentRulesWasDifferences struct {
-	// how the project differs: left_out with no last day or waived until a day; own lines are not told under was.
+	// how the project differs: left_out with no last day, waived until a day or claimed; own lines are not told under was.
 	// Decides: which rules a person or an agent works on next.
 	// Since contract 3.3.
 	Kind RulesDocumentRulesWasDifferencesKind `json:"kind"`

@@ -20,6 +20,7 @@ type session struct {
 	err      error
 	verified bool
 	ended    kit.Ending
+	apply    bool
 }
 
 func (s *session) HoldsRulebook(context.Context) (bool, error) { return s.book, nil }
@@ -30,6 +31,8 @@ func (s *session) VerifyProject(context.Context) (model.Verify, error) {
 }
 
 func (*session) JSON() bool { return false }
+
+func (s *session) ApplyFlag() *bool { return &s.apply }
 
 func (s *session) End(e kit.Ending) int {
 	s.ended = e
@@ -97,5 +100,27 @@ func TestVerifyEndsBusyWhileAnotherRunWrites(t *testing.T) {
 	s := &session{err: fmt.Errorf("%w (held)", coreapi.ErrVerifyBusy)}
 	if e := ran(t, s); e.Word != model.Busy || e.Next != "let it finish, then run this again: gragas verify" {
 		t.Fatalf("ended %+v; want busy, naming the line to type again", e)
+	}
+}
+
+// TestVerifyCountsEachClaimAndNamesTheWayOn: a claim is counted apart from the
+// rules, one not proven is a finding, and one not run is not ready and names
+// verify approve.
+// Planted failure: a claim that is not proven ends done.
+func TestVerifyCountsEachClaimAndNamesTheWayOn(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		claim       model.VerifyClaim
+		word        model.Word
+		said, after string
+	}{
+		"proven":     {model.VerifyClaim{Rule: "go.a.1", Answer: model.ClaimProven}, model.Done, "of 1 claim: 1 proven, 0 claimed alone, 0 not checked", ""},
+		"not proven": {model.VerifyClaim{Rule: "go.a.1", Answer: model.ClaimNotProven}, model.Findings, "of 1 claim: 0 proven, 1 claimed alone, 0 not checked", "gragas explain go.a.1"},
+		"not run":    {model.VerifyClaim{Rule: "go.a.1", Answer: model.VerifyNotChecked, Unrun: true}, model.NotReady, "of 1 claim: 0 proven, 0 claimed alone, 1 not checked", "gragas verify approve"},
+	} {
+		got := ran(t, &session{got: model.Verify{Claims: []model.VerifyClaim{c.claim}}})
+		if got.Word != c.word || got.What != c.said || got.Next != c.after || len(got.Lead) != 2 {
+			t.Errorf("%s: %+v", name, got)
+		}
 	}
 }

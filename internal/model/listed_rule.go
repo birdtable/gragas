@@ -64,6 +64,12 @@ const (
 	// value. check --list --json leaves it out, as the contract has no kind
 	// for it.
 	DiffChanged = "changed"
+	// DiffClaimed is a line of the pin's change that claims the rule for a
+	// rule of another tool, which gragas does not run. It holds nothing.
+	DiffClaimed = "claimed"
+	// DiffProven is a DiffClaimed line whose command proved the rule by its
+	// examples, as recorded on this machine. It holds nothing either.
+	DiffProven = "proven"
 )
 
 // RuleDifference is one line by which the project differs on a rule. What
@@ -71,7 +77,8 @@ const (
 type RuleDifference struct {
 	// Path is where, "." for the whole project.
 	Kind, Path, Reason, Owner, ApprovedBy, Until string
-	// Value says of a line of change which setting gets which value.
+	// Value says of a line of change which setting gets which value, or for
+	// a claim which tool's rule it names.
 	Value string
 	// Word and Line say of an own line how it stands to the release and where;
 	// the screen names them and the document does not.
@@ -86,10 +93,22 @@ func (d RuleDifference) Masked(say func(string) string) RuleDifference {
 	return d
 }
 
+// OfChange says d is a line of the pin's change.
+func (d RuleDifference) OfChange() bool {
+	return d.Kind == DiffChanged || d.Kind == DiffClaimed || d.Kind == DiffProven
+}
+
 // ChangeSaid is a line of the pin's change in words: what, where, why and by
 // whom. The words are the project's, so each is escaped and a long one is cut.
 func (d RuleDifference) ChangeSaid() string {
-	out := "changed " + cutShown(d.Value) + " in " + cutShown(d.Path) + " because " + cutShown(d.Reason)
+	word := "changed "
+	switch d.Kind {
+	case DiffClaimed:
+		word = "claimed by "
+	case DiffProven:
+		word = "proven on this machine by "
+	}
+	out := word + cutShown(d.Value) + " in " + cutShown(d.Path) + " because " + cutShown(d.Reason)
 	if d.Owner != "" {
 		out += " by " + cutShown(d.Owner)
 	}

@@ -176,7 +176,8 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.Findings = append(out.Findings, oldShared(repo)...)
 	out = listReplaced(skipChecks(l, rep.Book.Rules, date, out), rep.replaced, rep.Book.Rules)
 	out = levelChecks(l, rep.Book.Rules, date, out)
-	if out, err = changeChecks(l, rep.Book.Rules, date, func(s string) string { return textSaid(rep.names, s) }, out); err != nil {
+	proven := claimsProven(ctx, p, l, rep.Book, ask, loginsThen(rep.names.Mask))
+	if out, err = changeChecks(l, rep.Book.Rules, date, claimsSaid{func(s string) string { return textSaid(rep.names, s) }, proven}, out); err != nil {
 		return out, got, projectNotReady(err)
 	}
 	out = waitChecks(l, date, out)
@@ -277,7 +278,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
-	from := holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, outside: outside, refused: ask.Readers.Refused, unopened: sc.by.shut, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others, own: out.Own, suppressed: out.Suppressed, counted: out.OwnCounted, noPlugin: noPluginOf(locked, sc.by.installed)}
+	from := holdsFrom{book: rep.Book, claimProofs: proven, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, outside: outside, refused: ask.Readers.Refused, unopened: sc.by.shut, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others, own: out.Own, suppressed: out.Suppressed, counted: out.OwnCounted, noPlugin: noPluginOf(locked, sc.by.installed)}
 	from.replaced = rep.replaced
 	from.proven = provenBy(p, l, got, rep, ask.Releases.Contracts)
 	out.Holds = holdsRecord(l, from)

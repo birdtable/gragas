@@ -171,9 +171,11 @@
                   "enum": [
                     "left_out",
                     "waived",
-                    "own_line"
+                    "own_line",
+                    "claimed",
+                    "proven"
                   ],
-                  "description": "how the project differs: left_out with no last day, waived until a day, or own_line, a line of its own linter file that gives the rule something else than the release does",
+                  "description": "how the project differs: left_out with no last day, waived until a day, own_line, a line of its own linter file that gives the rule something else than the release does, claimed, a line of its pin that names a rule of a tool gragas does not run, or proven, a claimed line whose command proved the rule on this machine; neither holds anything",
                   "x-decides": "which rules a person or an agent works on next",
                   "x-introduced": "3.3"
                 },
@@ -264,9 +266,10 @@
                           "type": "string",
                           "enum": [
                             "left_out",
-                            "waived"
+                            "waived",
+                            "claimed"
                           ],
-                          "description": "how the project differs: left_out with no last day or waived until a day; own lines are not told under was",
+                          "description": "how the project differs: left_out with no last day, waived until a day or claimed; own lines are not told under was",
                           "x-decides": "which rules a person or an agent works on next",
                           "x-introduced": "3.3"
                         },

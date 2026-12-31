@@ -28,7 +28,7 @@ func TestALineThatDoesNothingIsSaid(t *testing.T) {
 	for i, r := range rules {
 		l.Pin.Changes = append(l.Pin.Changes, model.PinChange{Rule: string(r.ID), Value: int64(2), Reason: "why", Line: i + 1})
 	}
-	got, err := changeChecks(l, rules, "2026-12-31", asIs, model.ProjectCheck{})
+	got, err := changeChecks(l, rules, "2026-12-31", claimsSaid{mask: asIs}, model.ProjectCheck{})
 	if err != nil {
 		t.Fatal(err)
 	}

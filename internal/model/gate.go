@@ -528,6 +528,12 @@ type ProjectCheck struct {
 	Findings []GateFinding `json:"findings"`
 	// Exempt says which findings an exemption row excuses, one sentence each.
 	Exempt []string `json:"exempt"`
+	// Claimed says of each rule in force that the pin claims for another
+	// tool, one sentence a rule. No claim holds a rule.
+	Claimed []string `json:"claimed,omitempty"`
+	// ClaimedProven counts the rules of Claimed whose every claim has a proof
+	// recorded on this machine. It moves no exit code.
+	ClaimedProven int `json:"claimed_proven,omitempty"`
 	// NotChecked are the rows that say something was not judged.
 	NotChecked []NotChecked `json:"not_checked"`
 	// MustNotInCI counts the must rules CI is not known to run: the tool that

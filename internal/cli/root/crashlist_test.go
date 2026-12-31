@@ -226,12 +226,14 @@ const crashJourney = "journeys/crash_test.go"
 // source of its test under internal: journal recover is the roll-back the
 // scripted kill inside the roll-back exercises, plugin approve writes the
 // machine's trust record, outside every root and its journal, whole by one
-// rename, and cache clear only removes, so a stopped one has removed less and
+// rename,
+// verify approve writes the record of approved commands by the same store code, and cache clear only removes, so a stopped one has removed less and
 // the next takes the rest. A row of another command of either's family is killed as itself.
 func scriptedCommands() map[string]string {
 	return map[string]string{
 		"journal recover": crashJourney,
 		"plugin approve":  "host/fs/approvals_crash_test.go",
+		"verify approve":  "host/fs/approvals_crash_test.go",
 		"cache clear":     "../cmd/gragas/cache_clear_crash_test.go",
 	}
 }

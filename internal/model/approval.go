@@ -3,6 +3,7 @@ package model
 import (
 	"fmt"
 	"io/fs"
+	"strings"
 )
 
 // Approval is what a person said yes to when they approved a plugin to run
@@ -32,6 +33,18 @@ type Approval struct {
 	// none by id, as an older one did; Approved never reads it.
 	Held []GrantHeld
 }
+
+// CommandFormed is whether d is the digest of an approved command, of a kind
+// of its own, so it is never read as a plugin's: "command-" and a digest in
+// the form Formed takes.
+func (d Digest) CommandFormed() bool {
+	rest, ok := strings.CutPrefix(string(d), CommandPrefix)
+	return ok && Digest(rest).Formed()
+}
+
+// CommandPrefix is the word a command's digest begins with, before the form of
+// a digest.
+const CommandPrefix = "command-"
 
 // Formed is whether d is in the digest's text form: "sha256:" and exactly
 // sixty-four lower-case hexadecimal digits, nothing before or after. An empty

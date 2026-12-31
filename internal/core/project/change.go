@@ -29,7 +29,7 @@ type setting struct {
 	mixed bool
 }
 
-// Changes is each line of changes under rules, or the *PinError of the first
+// Changes is each line of changes with a value under rules, or the *PinError of the first
 // that says nothing of this release: a rule it lacks, a setting that is not
 // named or not there, a value of another kind than the entry's, a rule the pin
 // leaves out in a place of the line, or two lines that give one setting a value
@@ -41,6 +41,9 @@ func Changes(file string, changes []model.PinChange, rules []model.Rule, take []
 	// by setting, so a line is held only to the lines that give the same one
 	given := map[[2]string]*givenTo{}
 	for _, k := range changes {
+		if k.By != nil {
+			continue // a claim gives no setting a value: Claims reads it
+		}
 		refuse := func(format string, args ...any) ([]Changed, error) {
 			return nil, &PinError{finding(file, k.Line, format, args...)}
 		}

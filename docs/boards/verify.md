@@ -65,6 +65,45 @@ verify
 Ends: refused, exit 5.
 Answered by: nothing.
 
+A claim is a line of the pin that says another tool holds a rule. With a command, verify asks it too, and runs it only after a person said yes to it on this machine.
+
+```text
+verify
+
+Claims
+  rule           claimed by  answer       why
+  acme.errors.5  ktlint no-x  not checked  its command is not approved
+
+  not ready   of 1 claim: 0 proven, 0 claimed alone, 1 not checked
+    gragas verify approve
+```
+
+Ends: not ready, exit 4.
+Answered by: `gragas verify approve`, which shows the command.
+
+```text
+verify approve
+
+"acme.errors.5"
+  rule       "..."
+  claimed by "ktlint" "no-x"
+  project    "<project>"
+  program    "<places>/ktlint"
+  command    ["ktlint", "{file}"]
+  in         []
+  files      []
+  examples   1
+  digest     command-sha256:<digest>
+
+  Nothing was written. To record it, add --apply.
+  done   nothing was recorded yet: read each command whole, and approve the
+         digest of one you would run
+    gragas verify approve --digest command-sha256:<digest> --apply
+```
+
+Ends: done, exit 0.
+Answered by: the line it names, with `--apply`.
+
 A binding that names no example pair or no path, or whose pair did not load, leaves its rule not checked, with why, and doesn't by itself end the run not ready. While another run writes in the project, verify ends busy.
 
 Where a plugin refuses what it is given, a config of the project or an example, or fails to read it, the rules it ran for are not checked, with what it said, the other tools' rules are still answered, and the run ends not ready. An example refused beside others costs its own rule alone.

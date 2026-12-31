@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:f43e61de9af1fab8db220d0a2876255b869efd60f535df6137e1653c4e9ef262`
+Listing digest: `sha256:00e35cd772a388a2a86b12dd7fb0edd8fca7a39c9ea859e19f7532b595522bc7`
 
-Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
+Listing sum: `9586be5b29aa6672c6d7ddb1ecdd9069616968e15f7bed578819527d396fcc0d`
 
 ## internal/port
 
-211 exported names.
+215 exported names.
 
 - `Answers` (type) **internal**: `interface{}` - Answers is where a check keeps what a plugin's module answered to plan, entries, compare and build, for a later run to decode and judge again.
 - `Answers.Keep` (method) **internal**: `func(m plugin.Tool, request []byte, scratch string, answer []byte)` - Keep keeps answer, a good one, for that request.
@@ -196,7 +196,9 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 - `Steps` (type) **internal**: `interface{}` - Steps runs what a plugin's plan asks run or read, and only what its manifest grants.
 - `Steps.Bind` (method) **internal**: `func(ctx context.Context, s plugin.Scope) (StepRunner, error)` - Bind answers the runner of one read's steps under s: its manifest, the root the grants' programs are found for, the prepared scratch folder and the level it reached, the engine's floor, and the note each step is journalled by before it starts.
 - `Steps.CachesLeft` (method) **internal**: `func() (int, error)` - CachesLeft answers how many folders SweepCaches would remove now (each an absolute folder below the tools cache), by the same rule and judgement, and writes nothing: the count a clear's plan shows.
+- `Steps.ClaimProgram` (method) **internal**: `func(ctx context.Context, root model.Root, name string) (model.Found, error)` - ClaimProgram finds the program a claim's command names, a plain file name, by the pinned search of the PATH and the trust walk that a tool's program is found by, and starts nothing.
 - `Steps.SweepCaches` (method) **internal**: `func() (int, error)` - SweepCaches removes every folder the runner keeps a grant's caches in from one step to the next (each an absolute folder below the tools cache), and all each holds, a folder a program left read-only among them, and answers how many folders it removed.
+- `Steps.TryCommand` (method) **internal**: `func(ctx context.Context, c model.TryCommand) (model.Output, error)` - TryCommand runs a claim's command in its scratch folder, at the sandboxed level or not at all.
 - `Store` (type) **internal**: `interface{}` - Store makes a store the core asks questions of from table values and the bytes of files, both handed over by the caller: the port reads no folder, takes no path and holds no table, view or rule of the product.
 - `Store.Load` (method) **internal**: `func(ctx context.Context, tables []ddl.Table, checks []TableCheck, definitions []Definition, files []model.StoreFile) (Rulebook, error)` - Load makes the store from tables, the ddl values the contract context declares, checks, the rules over them that a table cannot hold, definitions, the named SELECTs kept over them, and files, the bytes of the files the Tree adapter listed and judged.
 - `TOML` (type) **internal**: `interface{}` - TOML reads a TOML document into maps and lists of the plain kinds (map[string]any, []any, string, bool, int64, float64): the one reader of the config checker, for the secrets scanner's config file.
@@ -228,7 +230,9 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 - `Trust` (type) **internal**: `interface{}` - Trust is the approvals of this machine: the plugins a person said yes to, each by its bundle's digest as the lock names it, kept outside every repository, so a clone carries none.
 - `Trust.Approve` (method) **internal**: `func(ctx context.Context, a model.Approval) error` - Approve records a, its digest, reference and grants' digest as they were shown at the yes, and the time in seconds, UTC, by the Clock.
 - `Trust.Approved` (method) **internal**: `func(ctx context.Context, d model.Digest) (bool, error)` - Approved answers whether the bundle whose digest is d, "sha256:" and sixty-four lower-case hexadecimal digits, was approved on this machine, digest for digest: one whose module or grant changed has another digest, and is not.
+- `Trust.Commands` (method) **internal**: `func() Trust` - Commands answers the Trust of the commands claims name: a record of its own, read and written as this one is, whose digests Digest.CommandFormed takes, so an approved command approves no plugin and a plugin's yes no command.
 - `Trust.Prior` (method) **internal**: `func(ctx context.Context, name string) (model.Approval, error)` - Prior answers the newest approval, by the time recorded, whose reference names the plugin name (the text of Ref before its "@", or all of it), with the grants it was shown with by id, sorted (model.Approval.Held, nil for one recorded before they were kept).
+- `Trust.Proofs` (method) **internal**: `func() Trust` - Proofs answers the Trust of what claims' commands proved: a third record, read and written as Commands' is and of the same form of digest, so a proof is a yes to nothing.
 - `Trust.Revoke` (method) **internal**: `func(ctx context.Context, d model.Digest) error` - Revoke removes the approval of the bundle whose digest is d, in the digest's text form Approved takes, waiting and replacing as Approve does.
 - `Writer` (type) **internal**: `interface{}` - Writer replaces files inside a root, and removes one, where no run of the file journal is wanted: a cache or a release folder.
 - `Writer.LetGo` (method) **internal**: `func(dir string) error` - LetGo lets go of the folder at dir and of every folder below it that is held open as a root, for whoever wrote there and is about to remove dir: none of those roots is usable after it.
@@ -238,7 +242,7 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 
 ## internal/model
 
-1129 exported names.
+1140 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -356,6 +360,10 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 - `Choice` (type) **internal**: `struct{Label, Blurb, Value string; Gap bool}` - Choice is one row of a menu: what it is called, what it does and the value picking it answers.
 - `Citation` (type) **internal**: `` struct{Ref string `json:"ref"`; Where string `json:"where,omitempty"`; Says string `json:"says,omitempty"`; Backs Backing `json:"backs"`} `` - Citation is one use of a source by a rule.
 - `Cites` (type) **internal**: `` struct{Sources []string `json:"sources,omitempty"`; Rules []RuleID `json:"rules,omitempty"`; Bindings []string `json:"bindings,omitempty"`} `` - Cites are what a decision rests on.
+- `ClaimBy` (type) **internal**: `` struct{Tool string `json:"tool"`; Rule string `json:"rule"`} `` - ClaimBy is the tool a claim names and that tool's own rule.
+- `ClaimCommand` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Tool string `json:"tool"`; ToolRule string `json:"tool_rule"`; Try []string `json:"try"`; In []string `json:"in"`; Files []string `json:"files"`; Project string `json:"project"`; Program string `json:"program"`; Examples int `json:"examples"`; Digest Digest `json:"digest"`; Why string `json:"why,omitempty"`; Approved bool `json:"approved"`} `` - ClaimCommand is the command one claim tries its examples with, as verify approve shows it for a person's yes.
+- `ClaimNotProven` (const) **internal**: `= "claimed"` - The answers a verify gives for a claim with a command, beside VerifyNotChecked.
+- `ClaimProven` (const) **internal**: `= "proven"` - The answers a verify gives for a claim with a command, beside VerifyNotChecked.
 - `ClearPlan` (type) **internal**: `` struct{Schema int `json:"schema"`; Runs []string `json:"runs"`; Remove int `json:"remove"`; Keep int `json:"keep"`; Open int `json:"open"`; Scratch int `json:"scratch"`; Tools int `json:"tools"`; Index int `json:"index"`; Copies int `json:"copies"`} `` - ClearPlan is what a clear would do: the closed runs older than the keep age, the closed runs it keeps, and the open runs it never touches.
 - `Cleared` (type) **internal**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Removed int `json:"removed"`; Scratch int `json:"scratch"`; InUse []string `json:"in_use,omitempty"`; Tools int `json:"tools"`; Index int `json:"index"`; Copies int `json:"copies"`; Observed string `json:"observed,omitempty"`} `` - Cleared is how a clear ended.
 - `Closing` (type) **internal**: `struct{}` - Closing is the last block of a screen: the word, the sentence beside it, and the line to type when the word asks for one, or the lines, one a step.
@@ -363,6 +371,7 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 - `Closing.What` (method) **internal**: `func() string` - What is the sentence beside the word.
 - `Closing.Word` (method) **internal**: `func() Word` - Word is the closing word.
 - `Column` (type) **internal**: `struct{Title string; Priority int}` - Column is one column of a Table.
+- `CommandPrefix` (const) **internal**: `= "command-"` - CommandPrefix is the word a command's digest begins with, before the form of a digest.
 - `CommentBlock` (const) **internal**: `CommentSyntax = "block"` - CommentBlock is a text between /* and */.
 - `CommentForm` (type) **internal**: `struct{Kind string; Words []string; After []string; Files []string; AnyCase bool; Between string; WholeWord bool; Closed bool; Leading bool}` - CommentForm is one way a tool's ignore comment is written: the kind it counts as, its words, what may stand before a word (After), the files it is read in (a glob with no slash is of the base name) and whether the tool reads it in any case.
 - `CommentHash` (const) **internal**: `CommentSyntax = "hash"` - CommentHash is a line that starts with #.
@@ -433,14 +442,17 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 - `DeviceName` (func) **internal**: `func(step string) bool` - DeviceName says that Windows opens a device by the step of a path, with any ending.
 - `Diagnostic` (type) **internal**: `struct{Key string; Message string; Path string; Line int; Column int; Severity string; URL string}` - Diagnostic is one finding an enforcer printed over fixtures.
 - `DiffChanged` (const) **internal**: `= "changed"` - DiffChanged is a line of the pin's change: the rule holds with another value.
+- `DiffClaimed` (const) **internal**: `= "claimed"` - DiffClaimed is a line of the pin's change that claims the rule for a rule of another tool, which gragas does not run.
 - `DiffLeftOut` (const) **internal**: `= "left_out"` - DiffLeftOut is a rule left out with no last day.
 - `DiffOptions` (const) **internal**: `= "options"` - What two bindings of an entry can differ in.
 - `DiffOwnLine` (const) **internal**: `= "own_line"` - DiffOwnLine is a line of the project's own linter file that gives the rule something else than the release does.
 - `DiffOwner` (const) **internal**: `= "owner"` - DiffOwner is a child's binding that gives an owner the rule it tightens does not.
+- `DiffProven` (const) **internal**: `= "proven"` - DiffProven is a DiffClaimed line whose command proved the rule by its examples, as recorded on this machine.
 - `DiffSeverity` (const) **internal**: `= "severity"` - What two bindings of an entry can differ in.
 - `DiffValue` (const) **internal**: `= "value"` - What two bindings of an entry can differ in.
 - `DiffWaived` (const) **internal**: `= "waived"` - DiffWaived is a rule left out until a day.
 - `Digest` (type) **internal**: `string` - Digest is a digest as canon writes it: "sha256:" and sixty-four lower-case hexadecimal digits.
+- `Digest.CommandFormed` (method) **internal**: `func() bool` - CommandFormed is whether d is the digest of an approved command, of a kind of its own, so it is never read as a plugin's: "command-" and a digest in the form Formed takes.
 - `Digest.Formed` (method) **internal**: `func() bool` - Formed is whether d is in the digest's text form: "sha256:" and exactly sixty-four lower-case hexadecimal digits, nothing before or after.
 - `Digest.Start` (method) **internal**: `func() string` - Start is d as a message names it: its algorithm and its first twelve digits.
 - `Dimension` (type) **internal**: `struct{ID string; Description string; WhenMissing string}` - Dimension is one way a tag says what a thing is.
@@ -567,7 +579,7 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 - `FolderTag` (type) **internal**: `struct{Tag string; Object string; Commit string; Tree string; Parent string}` - FolderTag is what Remote.TagFolder made of a release folder: one commit whose tree is the folder's, and the annotated tag on it.
 - `Format3Words` (func) **internal**: `func() []string` - Format3Words is every backs word format 3 takes, in its schema's order: the table's words, with threshold read only.
 - `FormatVersion` (const) **internal**: `= 3` - FormatVersion is the format version these types and schemas describe.
-- `Found` (type) **internal**: `struct{Path string; Script string; Version string; Step string}` - Found is a tool that was located.
+- `Found` (type) **internal**: `struct{Path string; Script string; Version string; Step string; Digest string}` - Found is a tool that was located.
 - `FromAddress` (const) **internal**: `RequirementSource = "address"` - FromAddress is a URL, a git reference, and every other spec with a colon or a slash that is none of the above, such as a package of the registry with a patch on it.
 - `FromDefault` (const) **internal**: `SettingSource = "default"` - The sources of a setting, each over the ones before it.
 - `FromFlag` (const) **internal**: `SettingSource = "flag"` - The sources of a setting, each over the ones before it.
@@ -893,7 +905,7 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 - `Pin` (type) **internal**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Tags []string `json:"tags"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; Places map[string]any `json:"places,omitzero"`; Publishers []string `json:"publishers,omitzero"`; Skips []Skip `json:"skip,omitzero"`; Levels []PinLevel `json:"level,omitzero"`; Changes []PinChange `json:"change,omitzero"`; NotOurRenderings []NotOurRendering `json:"not_our_renderings,omitzero"`; Take []Take `json:"take,omitzero"`; Own string `json:"own,omitzero"`; Name string `json:"name,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json).
 - `Pin.Kinds` (method) **internal**: `func() []string` - Kinds are the names of the pin's kind tags, in its order; nil when none.
 - `Pin.Parts` (method) **internal**: `func() []string` - Parts are the names of the pin's part tags, in its order.
-- `PinChange` (type) **internal**: `` struct{Rule string `json:"rule"`; Value any `json:"value"`; Tool string `json:"tool,omitzero"`; Key string `json:"key,omitzero"`; In []string `json:"in,omitzero"`; Reason string `json:"reason"`; Owner string `json:"owner,omitzero"`; ApprovedBy string `json:"approved_by,omitzero"`; ReviewBy string `json:"review_by,omitzero"`; Line int `json:"-"`} `` - PinChange is one line of the pin's change member: one rule with another value than the release gives it, for good.
+- `PinChange` (type) **internal**: `` struct{Rule string `json:"rule"`; Value any `json:"value,omitzero"`; By *ClaimBy `json:"by,omitzero"`; Files []string `json:"files,omitzero"`; Try []string `json:"try,omitzero"`; Tool string `json:"tool,omitzero"`; Key string `json:"key,omitzero"`; In []string `json:"in,omitzero"`; Reason string `json:"reason"`; Owner string `json:"owner,omitzero"`; ApprovedBy string `json:"approved_by,omitzero"`; ReviewBy string `json:"review_by,omitzero"`; Line int `json:"-"`} `` - PinChange is one line of the pin's change member: one rule with another value than the release gives it, for good, or claimed for another tool.
 - `PinLevel` (type) **internal**: `` struct{For string `json:"for"`; Is Loudness `json:"is"`; In []string `json:"in,omitzero"`; Reason string `json:"reason,omitzero"`; Until string `json:"until,omitzero"`; Line int `json:"-"`; Package string `json:"-"`; File string `json:"-"`; Waiting bool `json:"-"`} `` - PinLevel is one line of the pin's level member: how loud the project has the rules For names.
 - `Place` (type) **internal**: `struct{ID string; Shape string; Line string; Example string; Exempts bool; One bool; OwnGroups bool}` - Place is one thing a project says about itself, for the options of a binding.
 - `PlaceConfig` (const) **internal**: `Placeholder = "{config}"` - PlaceConfig is the config path.
@@ -945,7 +957,7 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 - `PresetYAML` (const) **internal**: `PresetFormat = "yaml"` - The three preset formats.
 - `Problem` (type) **internal**: `struct{Line int; Msg string}` - Problem is one way a document fails a schema: the line of the place in the document that failed (0 when unknown) and a sentence saying how.
 - `ProgramKind` (type) **internal**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Description string `json:"description,omitempty"`} `` - ProgramKind is a named trait of a program, such as service or library.
-- `ProjectCheck` (type) **internal**: `` struct{Unreleased *UnreleasedRulebook `json:"unreleased_rulebook,omitempty"`; Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Suppressed []SuppressedRule `json:"suppressed,omitzero"`; OwnCounted bool `json:"-"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; RunShown []string `json:"run_shown,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`; NotInstalled *NotInstalled `json:"nothing_installed,omitempty"`; Holds *HoldsRecord `json:"-"`; Listed []ListedRule `json:"-"`; PinRulebook string `json:"-"`; PinVersion string `json:"-"`; ListedSince *ListedSince `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
+- `ProjectCheck` (type) **internal**: `` struct{Unreleased *UnreleasedRulebook `json:"unreleased_rulebook,omitempty"`; Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; Claimed []string `json:"claimed,omitempty"`; ClaimedProven int `json:"claimed_proven,omitempty"`; NotChecked []NotChecked `json:"not_checked"`; MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Suppressed []SuppressedRule `json:"suppressed,omitzero"`; OwnCounted bool `json:"-"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; RunShown []string `json:"run_shown,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`; NotInstalled *NotInstalled `json:"nothing_installed,omitempty"`; Holds *HoldsRecord `json:"-"`; Listed []ListedRule `json:"-"`; PinRulebook string `json:"-"`; PinVersion string `json:"-"`; ListedSince *ListedSince `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.HeldByOwnCheck` (method) **internal**: `func() []string` - HeldByOwnCheck is HeldByOwnCheck of the check's rows.
 - `ProjectCheck.Left` (method) **internal**: `func(otherParts bool) (rules, must int)` - Left is how many rules the rows of p leave unchecked for the one reason, otherParts, and how many of those are a must.
 - `ProjectCheck.NotJudged` (method) **internal**: `func() int` - NotJudged is how much the check did not judge, the last line's own number: each setting that differs in no known direction, each must rule nothing judged, and each a missing build left unread, those of a tool outside its plugin's versions too.
@@ -1086,6 +1098,7 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 - `RuleDifference` (type) **internal**: `struct{Kind, Path, Reason, Owner, ApprovedBy, Until string; Value string; Word OwnWord; Line int}` - RuleDifference is one line by which the project differs on a rule.
 - `RuleDifference.ChangeSaid` (method) **internal**: `func() string` - ChangeSaid is a line of the pin's change in words: what, where, why and by whom.
 - `RuleDifference.Masked` (method) **internal**: `func(say func(string) string) RuleDifference` - Masked is d with each word of a line of change as say has it.
+- `RuleDifference.OfChange` (method) **internal**: `func() bool` - OfChange says d is a line of the pin's change.
 - `RuleFiles` (type) **internal**: `struct{Dirs string; Utils string; Ext []string; As string; Unsure []string}` - RuleFiles is the reading of a tool that keeps each rule in a file of its own, in folders its project config names.
 - `RuleGroup` (type) **internal**: `struct{Rulebook, Part string; Tags []string; Excluded []string; Patterns []string; Rules []GroupRule}` - RuleGroup is what one rule file of an agent's harness holds: the rules in force that apply to files of the same part and tags and that no tool is proven to check.
 - `RuleID` (type) **internal**: `string` - RuleID is a rule's id, part.concern.number, frozen at birth and never reused.
@@ -1286,6 +1299,7 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 - `TruthPass` (const) **internal**: `Truth = "pass"` - The four cells of the proof grid.
 - `TruthReviewed` (const) **internal**: `Truth = "reviewed"` - The four cells of the proof grid.
 - `Truths` (func) **internal**: `func() []Truth` - Truths is the closed set.
+- `TryCommand` (type) **internal**: `struct{Root Root; Name, Program string; Args []string; Scratch Scratch}` - TryCommand is one run of a claim's command over one example.
 - `Unavailable` (type) **internal**: `` struct{Name string `json:"name"`; Value *struct{} `json:"value"`; Reason string `json:"reason"`} `` - Unavailable is a value the gate does not give, null with the reason (cli.output.9).
 - `UnbindRule` (type) **internal**: `struct{ID string; Tool string; Target TargetType; Key string; Files PlanFiles}` - UnbindRule is the request of unbind: the binding of the rule at Tool, Target and Key is taken out of it.
 - `UncalledScript` (type) **internal**: `` struct{Path string `json:"path"`; Reason string `json:"reason"`; Until string `json:"until"`} `` - UncalledScript is a file that only people or another system call: why, and the last day the row holds.
@@ -1306,10 +1320,11 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 - `Validation` (type) **internal**: `` struct{Dir string; Rules int; Findings []Finding; Notices []Notice; Held int; Refused bool `json:"-"`} `` - A Validation is what validate found in a rulebook: where its files are, how many rules it holds, what is wrong with it and what is only worth saying.
 - `Validation.Word` (method) **internal**: `func() Word` - Word is how validate ends on v: findings when there is one, otherwise done.
 - `ValueScale` (type) **internal**: `` struct{Off []any `json:"off_values,omitempty"`; Order []any `json:"order,omitempty"`; Keys []KeyScale `json:"keys,omitempty"`} `` - ValueScale is how a tool's entry values stand against one another: each a scalar as the adapter writes it (a bool, a number or a text), none twice, and none both off and in the order.
-- `Verify` (type) **internal**: `` struct{Tools []VerifyTool `json:"tools"`; Rules []VerifyRule `json:"rules"`} `` - Verify is what a verify of a project came to: the answer for each rule that has a binding, and how each tool of those bindings was run.
+- `Verify` (type) **internal**: `` struct{Tools []VerifyTool `json:"tools"`; Rules []VerifyRule `json:"rules"`; Claims []VerifyClaim `json:"claims,omitempty"`} `` - Verify is what a verify of a project came to: the answer for each rule that has a binding, and how each tool of those bindings was run.
 - `Verify.Count` (method) **internal**: `func(answer string) int` - Count is how many rules got answer.
 - `Verify.Word` (method) **internal**: `func() Word` - Word is the closing word of the verify: findings where a rule doesn't hold, else not ready where a tool that was to judge one could not, else done.
 - `VerifyBreak` (type) **internal**: `` struct{Tool string `json:"tool"`; Files []string `json:"files,omitempty"`; Setting string `json:"setting"`} `` - VerifyBreak is a binding whose example pair the project's own config did not judge as the rulebook says: the tool, every file of the project's config the run gave it, none where the project has none for it, and the setting.
+- `VerifyClaim` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Tool string `json:"tool"`; ToolRule string `json:"tool_rule"`; Answer string `json:"answer"`; Why string `json:"why,omitempty"`; Unrun bool `json:"-"`} `` - VerifyClaim is the answer for one claim that has a command: the rule, the tool and that tool's rule the claim names, and Why on any answer but "proven".
 - `VerifyHolds` (const) **internal**: `= "holds"` - The three answers a verify gives for a rule.
 - `VerifyNotChecked` (const) **internal**: `= "not checked"` - The three answers a verify gives for a rule.
 - `VerifyNotHolding` (const) **internal**: `= "doesn't hold"` - The three answers a verify gives for a rule.
@@ -1372,7 +1387,7 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 
 ## internal/model/contract
 
-662 exported names.
+665 exported names.
 
 - `Binding` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Tool Text `json:"tool"`; Key Text `json:"key"`; TargetType TargetType `json:"target_type"`; Value canon.Value `json:"value,omitempty"`; Options canon.Object `json:"options,omitempty"`; Severity BindingSeverity `json:"severity"`; Reason *Text `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy TextOrEmpty `json:"remedy,omitempty"`; Pair *int `json:"pair,omitempty"`; NoPair *Text `json:"no_pair,omitempty"`; PairPath PathOrEmpty `json:"pair_path,omitempty"`; PairPathBad PathOrEmpty `json:"pair_path_bad,omitempty"`; Proof *ProofResult `json:"proof,omitempty"`; Tightens *ID `json:"tightens,omitempty"`; Checker *Slug `json:"checker,omitempty"`; Owner *BindingOwner `json:"owner,omitempty"`} `` - Binding is Binding of a rule to a tool key (entity, spec 16.1).
 - `Binding.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Binding has no field for, under its exact name, is refused.
@@ -1784,11 +1799,13 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 - `RulesDocumentRulesDifferences` (type) **experimental**: `` struct{Kind RulesDocumentRulesDifferencesKind `json:"kind"`; Path Text `json:"path"`; Reason TextOrEmpty `json:"reason"`; Owner TextOrEmpty `json:"owner"`; ApprovedBy TextOrEmpty `json:"approved_by"`; Until TextOrEmpty `json:"until"`} `` - RulesDocumentRulesDifferences is has the shape the schema gives it.
 - `RulesDocumentRulesDifferences.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RulesDocumentRulesDifferences has no field for, under its exact name, is refused.
 - `RulesDocumentRulesDifferences.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RulesDocumentRulesDifferences.
-- `RulesDocumentRulesDifferencesKind` (type) **experimental**: `string` - RulesDocumentRulesDifferencesKind is how the project differs: left_out with no last day, waived until a day, or own_line, a line of its own linter file that gives the rule something else than the release does.
+- `RulesDocumentRulesDifferencesKind` (type) **experimental**: `string` - RulesDocumentRulesDifferencesKind is how the project differs: left_out with no last day, waived until a day, own_line, a line of its own linter file that gives the rule something else than the release does, claimed, a line of its pin that names a rule of a tool gragas does not run, or proven, a claimed line whose command proved the rule on this machine; neither holds anything.
 - `RulesDocumentRulesDifferencesKind.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RulesDocumentRulesDifferencesKind has no field for, under its exact name, is refused.
 - `RulesDocumentRulesDifferencesKind.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RulesDocumentRulesDifferencesKind.
+- `RulesDocumentRulesDifferencesKindClaimed` (const) **experimental**: `RulesDocumentRulesDifferencesKind = "claimed"` - The values of RulesDocumentRulesDifferencesKind.
 - `RulesDocumentRulesDifferencesKindLeftOut` (const) **experimental**: `RulesDocumentRulesDifferencesKind = "left_out"` - The values of RulesDocumentRulesDifferencesKind.
 - `RulesDocumentRulesDifferencesKindOwnLine` (const) **experimental**: `RulesDocumentRulesDifferencesKind = "own_line"` - The values of RulesDocumentRulesDifferencesKind.
+- `RulesDocumentRulesDifferencesKindProven` (const) **experimental**: `RulesDocumentRulesDifferencesKind = "proven"` - The values of RulesDocumentRulesDifferencesKind.
 - `RulesDocumentRulesDifferencesKindWaived` (const) **experimental**: `RulesDocumentRulesDifferencesKind = "waived"` - The values of RulesDocumentRulesDifferencesKind.
 - `RulesDocumentRulesState` (type) **experimental**: `string` - RulesDocumentRulesState is has the shape the schema gives it.
 - `RulesDocumentRulesState.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RulesDocumentRulesState has no field for, under its exact name, is refused.
@@ -1808,9 +1825,10 @@ Listing sum: `45a64a33f7aa81258eb6a84fdf61b44b4402ca8f4e9940944ff29f2c0e4467a6`
 - `RulesDocumentRulesWasDifferences` (type) **experimental**: `` struct{Kind RulesDocumentRulesWasDifferencesKind `json:"kind"`; Path Text `json:"path"`; Reason TextOrEmpty `json:"reason"`; Owner TextOrEmpty `json:"owner"`; ApprovedBy TextOrEmpty `json:"approved_by"`; Until TextOrEmpty `json:"until"`} `` - RulesDocumentRulesWasDifferences is has the shape the schema gives it.
 - `RulesDocumentRulesWasDifferences.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RulesDocumentRulesWasDifferences has no field for, under its exact name, is refused.
 - `RulesDocumentRulesWasDifferences.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RulesDocumentRulesWasDifferences.
-- `RulesDocumentRulesWasDifferencesKind` (type) **experimental**: `string` - RulesDocumentRulesWasDifferencesKind is how the project differs: left_out with no last day or waived until a day; own lines are not told under was.
+- `RulesDocumentRulesWasDifferencesKind` (type) **experimental**: `string` - RulesDocumentRulesWasDifferencesKind is how the project differs: left_out with no last day, waived until a day or claimed; own lines are not told under was.
 - `RulesDocumentRulesWasDifferencesKind.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RulesDocumentRulesWasDifferencesKind has no field for, under its exact name, is refused.
 - `RulesDocumentRulesWasDifferencesKind.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RulesDocumentRulesWasDifferencesKind.
+- `RulesDocumentRulesWasDifferencesKindClaimed` (const) **experimental**: `RulesDocumentRulesWasDifferencesKind = "claimed"` - The values of RulesDocumentRulesWasDifferencesKind.
 - `RulesDocumentRulesWasDifferencesKindLeftOut` (const) **experimental**: `RulesDocumentRulesWasDifferencesKind = "left_out"` - The values of RulesDocumentRulesWasDifferencesKind.
 - `RulesDocumentRulesWasDifferencesKindWaived` (const) **experimental**: `RulesDocumentRulesWasDifferencesKind = "waived"` - The values of RulesDocumentRulesWasDifferencesKind.
 - `RulesDocumentRulesWasTaken` (type) **experimental**: `string` - RulesDocumentRulesWasTaken is has the shape the schema gives it.
@@ -2845,3 +2863,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `bf195556f8b91d894db83da39b7bbe05ea480b6498dd977a18bbe0beeb96bbeb` the join of the drafts of own rules with the rules that wait: Result and Change gain what a replaced pin drops, beyond each side's own steps.
 - step `40e6aaa90746e276b247c25c648441fa15b7f49b67226885e7441f4114694415` The drafts of own rules joined with rules that wait, the pin's lines of change and the levels a package sets: the surface of both lines, and the step for rules that wait, which both held, counted once.
 - step `592330a9d8a2017c84eec15f23379ee01bcda5bd7656a9c6af146b4d1371be60` model.HeldIsNotKnown, the state of a project's own check of a rule whose tool a plugin alone may read, which status does not open. Internal.
+- step `4fe0742731ffe54d382135620d7bdc1e1d669e5210e2acc33826b3512b2b6467` A claim that another tool holds a rule: the pin line gains by, files and try, a listed rule says claimed or proven, check says them, and the Steps and Trust ports gain what runs a claim's command after its yes and keeps what it proved. Internal but for the two new kinds of a difference.

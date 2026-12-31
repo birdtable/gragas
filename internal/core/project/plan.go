@@ -337,7 +337,7 @@ func (r *planRow) skips(was, now model.RuleStanding) {
 // is neither looser nor tighter.
 func (r *planRow) changed(lines []model.RuleDifference, put bool) []model.RuleDifference {
 	return slices.DeleteFunc(lines, func(d model.RuleDifference) bool {
-		if d.Kind != model.DiffChanged {
+		if !d.OfChange() {
 			return false
 		}
 		before, after, what := d.Value, "", "taken away"
@@ -399,7 +399,7 @@ func (r *planRow) touches(was, now model.RuleStanding, own []PlanOwn) {
 	}
 	for _, d := range stay {
 		r.decisions = append(r.decisions, func(say func(string) string) string {
-			if d.Kind == model.DiffChanged {
+			if d.OfChange() {
 				return "change of " + say(string(r.id)) + ", " + d.Masked(say).ChangeSaid() + ": " + became
 			}
 			return "skip of " + say(string(r.id)) + " " + skipPlace(d.Path, say) + ", " + skipLasts(d) + ": " + became

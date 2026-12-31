@@ -370,3 +370,12 @@ func VerifyApart(ctx context.Context, p port.Ports, start, pinFile string, ask P
 	planned, err := planVerify(ctx, p, start, pinFile, verifyAsk{ProjectAsk: ask, Say: func(s string) string { return s }})
 	return planned.apart, err
 }
+
+// RevFoldersOver is a rev tree of rev that opens folders below its root.
+func RevFoldersOver(ctx context.Context, tree port.Tree, h port.History, root model.Root, rev string) (port.Tree, error) {
+	t, err := newRevTree(ctx, tree, h, root, rev, false)
+	if err != nil {
+		return nil, err
+	}
+	return newRevFolders(t), nil
+}

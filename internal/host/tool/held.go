@@ -259,6 +259,9 @@ func (w *wrapper) verdict(l launch, said string, res proc.Result, say func(strin
 	if l.shape == shapeVersion {
 		fix = "install " + l.name + " so that it says its version with no file outside its own folder and its packages"
 	}
+	if l.shape == shapeClaim {
+		fix = "the command of a claim is given its scratch folder and its Home alone; name a program that needs no other folder"
+	}
 	switch {
 	case !isScript(l.path):
 	case l.script:
@@ -281,6 +284,9 @@ func (l launch) asksFor() string {
 	if l.shape == shapeVersion {
 		return l.name + " is asked its version behind the block, as the sandbox setting says"
 	}
+	if l.shape == shapeClaim {
+		return l.name + " is run behind the block, as the command of a claim always is"
+	}
 	return l.name + " asks for the sandboxed level"
 }
 
@@ -302,11 +308,11 @@ func (l launch) heldRun() string {
 	return l.name + "'s held run"
 }
 
-// orIsolated is the end of a fix that a step has and a version run has not:
+// orIsolated is the end of a fix that a step has and others have not:
 // the setting has the block set for every version run, whatever the level of
 // its step.
 func (l launch) orIsolated() string {
-	if l.shape == shapeVersion {
+	if l.shape == shapeVersion || l.shape == shapeClaim {
 		return ""
 	}
 	return ", or run the step at the isolated level"
@@ -370,7 +376,7 @@ func (b *bound) holding(l launch, f model.Found, linked []string) (*holding, err
 // version run, as it is not for a step. Any other answer, no check wired among
 // them, is the sandbox missing, and name is not asked its version. The
 // caller's cancel is itself.
-func (t *Tool) blockWorks(ctx context.Context, name string) error {
+func (t *Tool) blockWorks(ctx context.Context, name, shape string) error {
 	err := errors.New("this build wires no start check")
 	if t.cfg.BlockWorks != nil {
 		err = t.cfg.BlockWorks(ctx)
@@ -379,7 +385,7 @@ func (t *Tool) blockWorks(ctx context.Context, name string) error {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case err != nil:
-		return &noBlock{StepNotReady{Says: launch{name: name, shape: shapeVersion}.asksFor() + ", and the start check did not pass: " + err.Error(), Fix: blockFix}}
+		return &noBlock{StepNotReady{Says: launch{name: name, shape: shape}.asksFor() + ", and the start check did not pass: " + err.Error(), Fix: blockFix}}
 	}
 	return nil
 }

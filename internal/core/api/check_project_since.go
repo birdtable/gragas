@@ -87,6 +87,7 @@ func standingsAt(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 	}
 	book := rep.Book
 	skips := project.LineSkips(then.Pin.Take, then.Pin.Skips, book.Rules)
+	from.claimProofs = nil
 	differences, err := pinDifferences(then, book, from)
 	if err != nil {
 		return fail("the pin is refused", err)
@@ -98,6 +99,8 @@ func standingsAt(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 
 // standingsNow is how each rule stands in the run's own release and pin.
 func standingsNow(l project.Loaded, from holdsFrom) (map[model.RuleID]model.RuleStanding, error) {
+	// a proof is of this tree, so it is no difference from another one
+	from.claimProofs = nil
 	skips := project.LineSkips(l.Pin.Take, l.Pin.Skips, from.book.Rules)
 	differences, err := pinDifferences(l, from.book, from)
 	if err != nil {

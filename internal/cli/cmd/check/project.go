@@ -140,6 +140,12 @@ func projectSaid(p model.ProjectCheck) string {
 func countsSaid(p model.ProjectCheck) string {
 	said := fmt.Sprintf("%s, %s exempt, %s not checked, %s not judged", model.Plural(len(p.Findings), "finding"), model.Count(len(p.Exempt)),
 		model.Count(len(p.NotChecked)), model.Count(p.NotJudged()))
+	if n := len(p.Claimed); n > 0 {
+		said += ", " + model.Plural(n, "rule") + " claimed, not checked by gragas"
+		if p.ClaimedProven > 0 {
+			said += ", " + model.Count(p.ClaimedProven) + " of them proven"
+		}
+	}
 	if n, must := p.Left(false); n > 0 {
 		said += fmt.Sprintf(", %s not checked for want of a plugin in the release, %s of them MUST", model.Plural(n, "rule"), model.Count(must))
 	}
@@ -207,6 +213,9 @@ func projectLead(p model.ProjectCheck) []model.Block {
 	}
 	if len(p.Exempt) > 0 {
 		out = append(out, model.Heading{Text: "Exempt"}, model.List{Items: slices.Clone(p.Exempt)})
+	}
+	if len(p.Claimed) > 0 {
+		out = append(out, model.Heading{Text: "Claimed, not checked by gragas"}, model.List{Items: slices.Clone(p.Claimed)})
 	}
 	if len(p.Given) > 0 {
 		out = append(out, model.Heading{Text: "Given to an owner"}, model.List{Items: slices.Clone(p.Given)})

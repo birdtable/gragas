@@ -94,7 +94,7 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 	if err := r.addHeld(ctx, &out); err != nil {
 		return model.ProjectExplained{}, err
 	}
-	r.addPlaces(&out)
+	r.addPlaces(ctx, &out)
 	if out.Subject == model.SubjectEntry && len(out.Observations) == 0 && len(out.NotRead) == 0 {
 		out.Observations = append(out.Observations, r.unobserved(asked[0], asked[1]))
 	}

@@ -18,8 +18,8 @@ export type RulesDocumentSince = z.infer<typeof RulesDocumentSince>;
 export const RulesDocumentRulesState = z.enum(["checked", "recorded", "text_only", "not_checked", "waiting", "left_out", "not_taken", "gone", "unknown"]);
 export type RulesDocumentRulesState = z.infer<typeof RulesDocumentRulesState>;
 
-/** how the project differs: left_out with no last day, waived until a day, or own_line, a line of its own linter file that gives the rule something else than the release does. */
-export const RulesDocumentRulesDifferencesKind = z.enum(["left_out", "waived", "own_line"]);
+/** how the project differs: left_out with no last day, waived until a day, own_line, a line of its own linter file that gives the rule something else than the release does, claimed, a line of its pin that names a rule of a tool gragas does not run, or proven, a claimed line whose command proved the rule on this machine; neither holds anything. */
+export const RulesDocumentRulesDifferencesKind = z.enum(["left_out", "waived", "own_line", "claimed", "proven"]);
 export type RulesDocumentRulesDifferencesKind = z.infer<typeof RulesDocumentRulesDifferencesKind>;
 
 export const RulesDocumentRulesDifferences = z.strictObject({
@@ -35,8 +35,8 @@ export type RulesDocumentRulesDifferences = z.infer<typeof RulesDocumentRulesDif
 export const RulesDocumentRulesWasTaken = z.enum(["yes", "left_out", "not_taken"]);
 export type RulesDocumentRulesWasTaken = z.infer<typeof RulesDocumentRulesWasTaken>;
 
-/** how the project differs: left_out with no last day or waived until a day; own lines are not told under was. */
-export const RulesDocumentRulesWasDifferencesKind = z.enum(["left_out", "waived"]);
+/** how the project differs: left_out with no last day, waived until a day or claimed; own lines are not told under was. */
+export const RulesDocumentRulesWasDifferencesKind = z.enum(["left_out", "waived", "claimed"]);
 export type RulesDocumentRulesWasDifferencesKind = z.infer<typeof RulesDocumentRulesWasDifferencesKind>;
 
 export const RulesDocumentRulesWasDifferences = z.strictObject({

@@ -117,7 +117,7 @@ func differenceSaid(d model.RuleDifference) string {
 	if d.Kind == model.DiffOwnLine {
 		return ownLineSaid(d)
 	}
-	if d.Kind == model.DiffChanged {
+	if d.OfChange() {
 		return d.ChangeSaid()
 	}
 	said := []string{"skipped in " + d.Path}

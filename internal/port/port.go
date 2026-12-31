@@ -362,6 +362,15 @@ type FileNames interface {
 // error is answered, the answer is no, and a record that cannot be read whole
 // and trusted is never a yes.
 type Trust interface {
+	// Commands answers the Trust of the commands claims name: a record of its
+	// own, read and written as this one is, whose digests Digest.CommandFormed
+	// takes, so an approved command approves no plugin and a plugin's yes no
+	// command.
+	Commands() Trust
+	// Proofs answers the Trust of what claims' commands proved: a third
+	// record, read and written as Commands' is and of the same form of digest,
+	// so a proof is a yes to nothing.
+	Proofs() Trust
 	// Approved answers whether the bundle whose digest is d, "sha256:" and
 	// sixty-four lower-case hexadecimal digits, was approved on this machine,
 	// digest for digest: one whose module or grant changed has another digest,
@@ -407,6 +416,18 @@ type Trust interface {
 // a step names is a grant's, found by the grant's id as the host finds a
 // tool, never by what the project says the tool is.
 type Steps interface {
+	// ClaimProgram finds the program a claim's command names, a plain file
+	// name, by the pinned search of the PATH and the trust walk that a tool's
+	// program is found by, and starts nothing. Path is where it really lies,
+	// every link followed, and Digest that
+	// file's digest. One in no folder of the PATH matches
+	// fs.ErrNotExist; one at or below root, or run by an interpreter that
+	// lies there, matches ErrRefused.
+	ClaimProgram(ctx context.Context, root model.Root, name string) (model.Found, error)
+	// TryCommand runs a claim's command in its scratch folder, at the
+	// sandboxed level or not at all. A run ended by the deadline, a limit or
+	// the output cap is an error, and one a signal ended has the code -1.
+	TryCommand(ctx context.Context, c model.TryCommand) (model.Output, error)
 	// Bind answers the runner of one read's steps under s: its manifest, the
 	// root the grants' programs are found for, the prepared scratch folder
 	// and the level it reached, the engine's floor, and the note each step is

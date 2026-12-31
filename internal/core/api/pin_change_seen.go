@@ -56,6 +56,80 @@ func changeDifferences(l project.Loaded, book model.Book, from holdsFrom) (map[m
 			}
 		}
 	}
+	claims, err := project.Claims(l.PinPath, l.Pin.Changes, book.Rules, l.Pin.Take, l.Pin.Skips, from.date)
+	if err != nil {
+		return nil, fmt.Errorf("%w", err)
+	}
+	for _, c := range claims {
+		out[c.Rule] = append(out[c.Rule], claimDifferences(c, from.mask, from.claimProofs)...)
+	}
+	return out, nil
+}
+
+// claimDifferences are one claim's line on its rule, one for each folder.
+func claimDifferences(c project.Claimed, mask func(string) string, proven map[claimLine]bool) []model.RuleDifference {
+	kind := model.DiffClaimed
+	if proven[claimLineOf(c)] {
+		kind = model.DiffProven
+	}
+	folders := slices.Clone(c.Line.In)
+	if len(folders) == 0 {
+		folders = []string{"."}
+	}
+	slices.Sort(folders)
+	out := make([]model.RuleDifference, len(folders))
+	for i, f := range folders {
+		out[i] = model.RuleDifference{
+			Kind: kind, Path: mask(f), Value: mask(c.Line.By.Tool + " " + c.Line.By.Rule),
+			Reason: mask(c.Line.Reason), Owner: mask(c.Line.Owner), ApprovedBy: mask(c.Line.ApprovedBy),
+		}
+	}
+	return out
+}
+
+// claimsSaid is how a check says the claims: by mask, and which lines have a
+// proof that stands.
+type claimsSaid struct {
+	mask   func(string) string
+	proven map[claimLine]bool
+}
+
+// of is each line claims has on rule, as said, and whether every one has a proof.
+func (as claimsSaid) of(claims []project.Claimed, rule model.RuleID) (said []string, proven bool) {
+	proven = true
+	for _, c := range claims {
+		if c.Rule != rule {
+			continue
+		}
+		proven = proven && as.proven[claimLineOf(c)]
+		for _, d := range claimDifferences(c, as.mask, as.proven) {
+			said = append(said, d.ChangeSaid())
+		}
+	}
+	return said, proven
+}
+
+// claimChecks adds to out what each rule the pin claims is claimed by, proven
+// beside each line with a proof that stands, and a row for a claim of a rule
+// that is not in force. A rule counts as proven only where every line is.
+func claimChecks(l project.Loaded, rules []model.Rule, today string, as claimsSaid, out model.ProjectCheck) (model.ProjectCheck, error) {
+	claims, err := project.Claims(l.PinPath, l.Pin.Changes, rules, l.Pin.Take, l.Pin.Skips, today)
+	if err != nil {
+		return out, fmt.Errorf("%w", err)
+	}
+	for _, r := range rules {
+		said, proven := as.of(claims, r.ID)
+		switch {
+		case len(said) == 0:
+		case r.Status == model.Active || r.Status == model.Trial:
+			out.Claimed = append(out.Claimed, string(r.ID)+": "+strings.Join(said, "; "))
+			if proven {
+				out.ClaimedProven++
+			}
+		default:
+			out.Exempt = append(out.Exempt, "claim of "+string(r.ID)+": does nothing, as the rule is not in force")
+		}
+	}
 	return out, nil
 }
 
@@ -79,13 +153,13 @@ func agentChanged(ctx context.Context, owned port.Owned, namesFile string, l pro
 	if err != nil {
 		return nil, err
 	}
-	return changedLines(l, book, day, func(s string) string { return textSaid(names, s) })
+	return changedLines(l, book, holdsFrom{date: day, mask: func(s string) string { return textSaid(names, s) }})
 }
 
 // changedLines says, by rule id, what the pin's lines of change say of each
 // rule of book on day, as mask has their words said.
-func changedLines(l project.Loaded, book model.Book, day string, mask func(string) string) (map[string]string, error) {
-	changed, err := changeDifferences(l, book, holdsFrom{date: day, mask: mask})
+func changedLines(l project.Loaded, book model.Book, from holdsFrom) (map[string]string, error) {
+	changed, err := changeDifferences(l, book, from)
 	if err != nil {
 		return nil, err
 	}
@@ -102,10 +176,14 @@ func changedLines(l project.Loaded, book model.Book, day string, mask func(strin
 
 // changeChecks adds to out a row for each line of the pin's change that does
 // nothing, as no rule it counts for is in force, and one for each that gives a
-// must rule another value, whoever wrote it, as mask has its words said.
-func changeChecks(l project.Loaded, rules []model.Rule, today string, mask func(string) string, out model.ProjectCheck) (model.ProjectCheck, error) {
+// must rule another value, whoever wrote it, and the claims, as mask has their
+// words said.
+func changeChecks(l project.Loaded, rules []model.Rule, today string, as claimsSaid, out model.ProjectCheck) (model.ProjectCheck, error) {
 	changes, err := changesOf(l.PinPath, l.Pin, rules, today)
 	if err != nil {
+		return out, err
+	}
+	if out, err = claimChecks(l, rules, today, as, out); err != nil {
 		return out, err
 	}
 	counted := project.ChangedRules(changes, rules)
@@ -132,7 +210,7 @@ func changeChecks(l project.Loaded, rules []model.Rule, today string, mask func(
 		if place == "" {
 			place = "."
 		}
-		said := model.RuleDifference{Value: mask(c.Tool + " " + c.Key + " to " + value), Path: mask(place), Reason: mask(c.Line.Reason), Owner: mask(c.Line.Owner), ApprovedBy: mask(c.Line.ApprovedBy)}
+		said := model.RuleDifference{Value: as.mask(c.Tool + " " + c.Key + " to " + value), Path: as.mask(place), Reason: as.mask(c.Line.Reason), Owner: as.mask(c.Line.Owner), ApprovedBy: as.mask(c.Line.ApprovedBy)}
 		out.Exempt = append(out.Exempt, entity+": "+said.ChangeSaid())
 	}
 	return out, nil

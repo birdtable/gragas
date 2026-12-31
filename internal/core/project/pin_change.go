@@ -42,7 +42,7 @@ func (r pinReader) change(m *ordered.Map) (model.PinChange, error) {
 	if _, has := m.Get("until"); has {
 		return model.PinChange{}, r.refuse(m.KeyLine("until"), "a line of change has no until, as it holds for good: a rule left out until a day is a line of skip")
 	}
-	if err := entry.members(m, "a line of change", []string{"rule", "value", "reason"}, []string{"tool", "key", "in", "owner", "approved_by", "review_by"}); err != nil {
+	if err := entry.members(m, "a line of change", []string{"rule", "reason"}, []string{"value", "by", "files", "try", "tool", "key", "in", "owner", "approved_by", "review_by"}); err != nil {
 		return model.PinChange{}, err
 	}
 	k := model.PinChange{Line: m.Line}
@@ -50,10 +50,19 @@ func (r pinReader) change(m *ordered.Map) (model.PinChange, error) {
 	if err := r.lineWords(entry, "change", words); err != nil {
 		return model.PinChange{}, err
 	}
-	raw, _ := m.Get("value")
+	if err := r.claim(m, entry, &k); err != nil {
+		return model.PinChange{}, err
+	}
+	raw, valued := m.Get("value")
 	k.Value = changeValue(raw)
 	switch {
-	case k.Value == nil:
+	case valued && k.By != nil:
+		return model.PinChange{}, r.refuse(entry.lines["by"], "a line of change holds value or by, not both: value gives the rule another value, by claims it for another tool")
+	case k.By != nil && (k.Tool != "" || k.Key != ""):
+		return model.PinChange{}, r.refuse(entry.lines["by"], "a line with by names no tool or key of its own: by names the tool and its rule")
+	case !valued && k.By == nil:
+		return model.PinChange{}, r.refuse(max(m.Line, 1), "a line of change holds no value member, nor by: value gives the rule another value, by claims it for another tool")
+	case valued && k.Value == nil:
 		return model.PinChange{}, r.refuse(entry.lines["value"], "a change's value is null, which is no value: write one, or leave the rule out with a line of skip")
 	case (k.Tool == "") != (k.Key == ""):
 		return model.PinChange{}, r.refuse(max(m.Line, 1), "a line of change names a setting by tool and key, both or neither")
@@ -102,7 +111,11 @@ func changeTree(changes []model.PinChange) []any {
 				m.Set(f.key, f.text, 0)
 			}
 		}
-		m.Set("value", orderedValue(k.Value), 0)
+		if k.By != nil {
+			claimTree(m, k)
+		} else {
+			m.Set("value", orderedValue(k.Value), 0)
+		}
 		if len(k.In) > 0 {
 			m.Set("in", texts(k.In), 0)
 		}

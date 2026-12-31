@@ -617,7 +617,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 3 | coverage | B | listing | done |
 | 3 | tools | B | listing | done |
 | 3 | explain | B | listing | done |
-| 3 | verify | P | listing | done; findings; refused; not ready; busy |
+| 3 | verify (approve) | P | listing | done; findings; refused; not ready; busy |
 | 3 | query | B | listing | done; refused; not ready |
 | 3 | schema | A | listing | done |
 | 3 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing, one row to a check | done; findings; not ready; refused; declined |
@@ -742,6 +742,7 @@ The pin is `.gragas/pin.json`: one JSON object in any layout. It holds `format`,
 | take | optional, in the entry: what the project takes from the rulebook, a list of at least one line, each a `rule`, by id or alias, or a `subject`, the name of a tag of the `subject` dimension, with `in` as a skip has it. With no `take` every rule that fits is taken. With one, a rule that no line names is not taken: no config is asked for it, check and the list count it neither held nor open, and `gragas plan` shows it, with the lines of `take` that came and went. A rule taken in some folders is asked for there alone. Lines of `take` and `skip` that name one rule are ordered at each path: a line that names the rule wins over one that names its subject, then the narrower folder wins, then a skip wins over a take. Two lines of `take` that name the same in the same place are refused, and a line that names a subject or rule the release does not hold is a finding. `status --json` counts the rules not taken as `rules_not_taken` |
 | tags | a list of `dimension:name`, none twice: `part` (at least one) for the parts in play and `kind` for the kinds declared, and any other dimension the rulebook declares for a project's traits (S73); status and the agent files filter by the kinds; a monorepo's manifests narrow the tags per package |
 | skip | optional: the rules the project leaves out, and the tags it took out, a list of lines (16.6) |
+| change | optional: lines that each name one rule of the release and give a reason. A line with `value` gives the rule another value. A line with `by` claims the rule for a tool gragas has no plugin for, and holds no `value`, `tool` or `key` of its own (17.6): `by` holds the `tool` and its `rule`. Beside `by` it may hold `files`, the files of the project that tool reads for the rule, each relative, none under `.gragas`, no link, at most 1 MiB, and `try`, the command that tries the rule's examples, a list of words whose first is a program's name with no path, with `{file}` exactly once. It may hold `in`, `owner`, `approved_by` and `review_by`. A claim is refused where the release holds no such rule, where the pin leaves the rule out of a folder it claims, where two lines claim one rule in one folder, where the tool is one the lock has a plugin for, and where a file is not there |
 
 ### 16.3 The lock
 
@@ -910,6 +911,26 @@ An entry still present in the effective config whose only rule is excluded shows
 ### 17.5 Proof cells
 
 pass (+), fail (!), not run (.), reviewed (~); each with its run level, isolated (i) or sandboxed (s), as a suffix.
+
+### 17.6 Claims (a rule another tool holds)
+
+| Word | Meaning |
+|---|---|
+| claimed | a line of the pin says another tool holds the rule. Nothing ran that shows it |
+| proven | on this machine, the command the line names reported each rule-breaking example and passed each good one |
+| not checked | verify's answer where the command could not be run or judged |
+
+`check --list`, `explain` and `check` say claimed or proven. A claimed rule is never counted as held by a tool, and agent files say claimed alone.
+
+`verify` starts a claim's command only when a person approved it on this machine (`gragas verify approve`, which shows each word of the command and records a yes to a digest of it, the program found, the files, the rule and its examples), and only inside the sandbox. On CI the command of the merge base runs and no other. The command runs over the rule's examples alone, never over the project's source, and its output is not shown, since a command could print anything it read, in any spelling. A pair no run can judge, such as one whose path already says the name looked for or lies on a file of the claim, counts neither for nor against and is named. A run cut short by a signal, the cut of its output, the deadline or the sandbox leaves the claim not checked.
+
+A proof is this machine's and is written in no file of the repository. It stands while the command's digest and the program's own file are the same and, away from CI, the yes stands: a change of a claim's file, of the rule, of an example or an upgrade of the program says claimed again. On CI a rule reads proven only where `verify` ran earlier in the same job. What a proof does not show:
+
+- the digest of a starter script covers the script alone, not what it loads
+- a tool whose program or plugins live in the project, such as under `node_modules` or a virtual environment, is not checked
+- a person can approve a shell, and sees that they do
+- on CI a pull request that edits the workflow can name another base
+- an earlier step of the same job can write the state folder or the PATH
 
 ## 18. End-to-end flows
 

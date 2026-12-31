@@ -220,7 +220,7 @@ func (f *placeFill) filledFor(rule model.Rule, each func(model.Binding, link.Fil
 // and what the pin's places leave of
 // it: where it is not held, where it is held everywhere, and what it waits for.
 // A release that cannot be read is said, and the answer stands without them.
-func (r *projectRead) addPlaces(out *model.ProjectExplained) {
+func (r *projectRead) addPlaces(ctx context.Context, out *model.ProjectExplained) {
 	named := map[model.RuleID]bool{}
 	if out.Says != nil {
 		named[out.Says.Rule] = true
@@ -242,7 +242,9 @@ func (r *projectRead) addPlaces(out *model.ProjectExplained) {
 		return
 	}
 	out.Places = placesOfRules(book, r.l.Pin.Places, named)
-	changed, err := changedLines(r.l, book, dateOf(r.ask.Today), func(s string) string { return textSaid(r.names, s) })
+	mask := func(s string) string { return textSaid(r.names, s) }
+	proven := claimsProven(ctx, r.p, r.l, book, r.ask, loginsThen(r.names.Mask))
+	changed, err := changedLines(r.l, book, holdsFrom{date: dateOf(r.ask.Today), mask: mask, claimProofs: proven})
 	if err != nil {
 		out.Changes = []string{"the pin's lines of change were not read: " + err.Error()}
 		return

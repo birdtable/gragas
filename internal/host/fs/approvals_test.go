@@ -790,3 +790,51 @@ func makeFolder(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 }
+
+// TestAPluginDigestIsNoCommands: the commands' record takes no plugin's
+// digest, and the plugins' record no command's. Both are refusals, so nothing
+// is written.
+// Planted failure: one record takes, or answers for, the other's digest.
+func TestAPluginDigestIsNoCommands(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	plugins := m.trust(t)
+	ofPlugin := model.Digest("sha256:" + strings.Repeat("a", 64))
+	command := model.Digest(model.CommandPrefix) + ofPlugin
+	commands := plugins.Commands()
+	if err := commands.Approve(t.Context(), model.Approval{Digest: ofPlugin, Ref: "a b", Grants: ofPlugin}); err == nil {
+		t.Error("the commands' record took a plugin's digest")
+	}
+	if ok, err := commands.Approved(t.Context(), ofPlugin); ok || err == nil {
+		t.Errorf("the commands' record answers %v, %v for a plugin's digest", ok, err)
+	}
+	if ok, err := plugins.Approved(t.Context(), command); ok || err == nil {
+		t.Errorf("the plugins' record answers %v, %v for a command's digest", ok, err)
+	}
+	if err := plugins.Approve(t.Context(), model.Approval{Digest: command, Ref: "a b", Grants: ofPlugin}); err == nil {
+		t.Error("the plugins' record took a command's digest")
+	}
+	if _, err := os.Stat(m.dir); err == nil {
+		t.Error("a refused approval made the state folder")
+	}
+}
+
+// TestAProofIsNoYesToItsCommand: what commands proved is a record of its own,
+// so a proof recorded under a digest approves no command of that digest.
+// Planted failure: the proofs written into the commands' record.
+func TestAProofIsNoYesToItsCommand(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	plugins := m.trust(t)
+	of := model.Digest("sha256:" + strings.Repeat("a", 64))
+	d := model.Digest(model.CommandPrefix) + of
+	if err := plugins.Proofs().Approve(t.Context(), model.Approval{Digest: d, Ref: "a b", Grants: of}); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := plugins.Proofs().Approved(t.Context(), d); !ok || err != nil {
+		t.Errorf("the proof is read as %v, %v", ok, err)
+	}
+	if ok, err := plugins.Commands().Approved(t.Context(), d); ok || err != nil {
+		t.Errorf("the commands' record answers %v, %v for a proof", ok, err)
+	}
+}

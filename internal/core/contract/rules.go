@@ -25,7 +25,7 @@ func lineOf(d model.RuleDifference) ruleLine {
 }
 
 // linesOf is each difference of differences as the document writes it, none
-// for a line of change, which the document does not hold.
+// for a line of change with a value, which the document does not hold.
 func linesOf(differences []model.RuleDifference) []mc.RulesDocumentRulesDifferences {
 	out := []mc.RulesDocumentRulesDifferences{}
 	for _, d := range differences {

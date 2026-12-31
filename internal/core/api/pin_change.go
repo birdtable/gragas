@@ -28,6 +28,9 @@ func changesOf(pinPath string, pin model.Pin, rules []model.Rule, day string) ([
 	if err != nil {
 		return nil, fmt.Errorf("%w", err)
 	}
+	if _, err := project.Claims(pinPath, pin.Changes, rules, pin.Take, pin.Skips, day); err != nil {
+		return nil, fmt.Errorf("%w", err)
+	}
 	return changes, nil
 }
 

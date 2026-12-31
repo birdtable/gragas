@@ -1290,3 +1290,5 @@ changes:
     reason: "The drafts of own rules joined with rules that wait, the pin's lines of change and the levels a package sets: the surface of both lines, and the step for rules that wait, which both held, counted once."
   - step: "592330a9d8a2017c84eec15f23379ee01bcda5bd7656a9c6af146b4d1371be60"
     reason: "model.HeldIsNotKnown, the state of a project's own check of a rule whose tool a plugin alone may read, which status does not open. Internal."
+  - step: "4fe0742731ffe54d382135620d7bdc1e1d669e5210e2acc33826b3512b2b6467"
+    reason: "A claim that another tool holds a rule: the pin line gains by, files and try, a listed rule says claimed or proven, check says them, and the Steps and Trust ports gain what runs a claim's command after its yes and keeps what it proved. Internal but for the two new kinds of a difference."

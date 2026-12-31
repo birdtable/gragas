@@ -282,7 +282,7 @@ $ gragas --help --all
     validate [--flags]                     Check a rulebook
                                            and list what is
                                            wrong in it
-    verify                                 Test that this
+    verify [command]                       Test that this
                                            project's own
                                            tool settings
                                            still hold the

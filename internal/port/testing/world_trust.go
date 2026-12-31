@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // trust is the world's record of approvals: nil until the first
@@ -17,6 +18,8 @@ import (
 // machine that never approved anything has no file.
 type trust struct {
 	approvals map[model.Digest]model.Approval
+	// proofs is the record Proofs answers.
+	proofs map[model.Digest]bool
 	// seq is the order each approval was recorded in, the later the larger: the
 	// fake's own clock, for Prior.
 	seq  map[model.Digest]int
@@ -28,7 +31,66 @@ type trust struct {
 }
 
 // trustPort is the fake of port.Trust over the same world.
-type trustPort struct{ w *World }
+type trustPort struct {
+	w        *World
+	commands bool
+}
+
+// Commands is the record of approved commands: it takes a command's digest
+// alone, and the plugins' record none, which keeps their entries apart.
+func (x trustPort) Commands() port.Trust {
+	x.commands = true
+	return x
+}
+
+// proofPort is the record of what commands proved, apart from both others.
+type proofPort struct{ trustPort }
+
+// Proofs is that record: it takes a command's form of digest.
+func (x trustPort) Proofs() port.Trust {
+	x.commands = true
+	return proofPort{x}
+}
+
+// Approved is whether d was recorded as proven.
+func (x proofPort) Approved(ctx context.Context, d model.Digest) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if !x.formed(d) {
+		return false, fmt.Errorf("trust: %q is not a command's digest: %w", d, fs.ErrInvalid)
+	}
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	t := x.w.record()
+	return t.refused == nil && t.proofs[d], t.refused
+}
+
+// Approve records a's digest as proven.
+func (x proofPort) Approve(ctx context.Context, a model.Approval) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := x.approval(a); err != nil {
+		return err
+	}
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	t := x.w.record()
+	if t.refused != nil {
+		return t.refused
+	}
+	t.proofs[a.Digest] = true
+	return nil
+}
+
+// formed reports whether d is in this record's form.
+func (x trustPort) formed(d model.Digest) bool {
+	if x.commands {
+		return d.CommandFormed()
+	}
+	return d.Formed()
+}
 
 // SeedApproval records a as approved, as an earlier Approve would have.
 func (w *World) SeedApproval(a model.Approval) {
@@ -64,7 +126,7 @@ func (w *World) Approvals() []model.Approval {
 // caller holds w.mu.
 func (w *World) record() *trust {
 	if w.trust == nil {
-		w.trust = &trust{approvals: map[model.Digest]model.Approval{}, seq: map[model.Digest]int{}}
+		w.trust = &trust{approvals: map[model.Digest]model.Approval{}, proofs: map[model.Digest]bool{}, seq: map[model.Digest]int{}}
 	}
 	return w.trust
 }
@@ -76,7 +138,7 @@ func (x trustPort) Approved(ctx context.Context, d model.Digest) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	if !d.Formed() {
+	if !x.formed(d) {
 		return false, fmt.Errorf("trust: %q is not a digest of the form sha256:<64 hex>: %w", d, fs.ErrInvalid)
 	}
 	x.w.mu.Lock()
@@ -96,7 +158,7 @@ func (x trustPort) Approve(ctx context.Context, a model.Approval) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := formed(a); err != nil {
+	if err := x.approval(a); err != nil {
 		return err
 	}
 	x.w.mu.Lock()
@@ -116,7 +178,7 @@ func (x trustPort) Revoke(ctx context.Context, d model.Digest) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if !d.Formed() {
+	if !x.formed(d) {
 		return fmt.Errorf("trust: %q is not a digest of the form sha256:<64 hex>: %w", d, fs.ErrInvalid)
 	}
 	x.w.mu.Lock()
@@ -132,11 +194,11 @@ func (x trustPort) Revoke(ctx context.Context, d model.Digest) error {
 	return nil
 }
 
-// formed refuses an approval the adapter would not record: a digest that is
+// approval refuses an approval the adapter would not record: a digest that is
 // not in the digest's form, or an empty reference.
-func formed(a model.Approval) error {
+func (x trustPort) approval(a model.Approval) error {
 	switch {
-	case !a.Digest.Formed():
+	case !x.formed(a.Digest):
 		return fmt.Errorf("trust: the module's digest %q is not of the form sha256:<64 hex>: %w", a.Digest, fs.ErrInvalid)
 	case !a.Grants.Formed():
 		return fmt.Errorf("trust: the grants' digest %q is not of the form sha256:<64 hex>: %w", a.Grants, fs.ErrInvalid)

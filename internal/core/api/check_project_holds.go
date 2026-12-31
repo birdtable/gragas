@@ -34,6 +34,8 @@ type holdsFrom struct {
 	// contract says whether the tier contract was judged and holds rule
 	contract func(rule string) bool
 	book     model.Book
+	// claimProofs are the claims with a proof that stands.
+	claimProofs map[claimLine]bool
 	// replaced are the rules an own rule takes out of book.
 	replaced []replacedRule
 	units    []unit

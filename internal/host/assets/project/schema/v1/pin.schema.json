@@ -176,24 +176,37 @@
     "change": {
       "type": "array",
       "minItems": 1,
-      "description": "the values the project gives rules, a line each: one rule, another value, stricter or looser, in the whole project or in its folders, with a reason and no last day. tool and key name the setting of a rule that has several. The reader alone refuses a line that the release does not hold to: a rule or a setting it lacks, a value of another kind, a rule left out in the same place, or two lines that meet in one folder",
+      "description": "the values the project gives rules and the rules it claims for another tool, a line each: one rule, another value, stricter or looser, or by, in the whole project or in its folders, with a reason and no last day. tool and key name the setting of a rule that has several. The reader alone refuses a line that the release does not hold to: a rule or a setting it lacks, a value of another kind, a rule left out in the same place, or two lines that meet in one folder",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["rule", "value", "reason"],
+        "required": ["rule", "reason"],
+        "anyOf": [{"required": ["value"]}, {"required": ["by"]}],
+        "not": {"required": ["value", "by"]},
         "dependentRequired": {
           "tool": [
             "key"
           ],
           "key": [
             "tool"
-          ]
+          ],
+          "files": ["by"],
+          "try": ["by"]
         },
         "properties": {
           "rule": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
           "tool": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
           "key": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
           "value": {"not": {"type": "null"}},
+          "by": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool", "rule"],
+            "properties": {"tool": {"type": "string", "minLength": 1}, "rule": {"type": "string", "minLength": 1}},
+            "description": "in place of value: a claim that this rule of a tool gragas has no plugin for holds the rule"
+          },
+          "files": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string"}, "description": "beside by: the files of the project the tool reads"},
+          "try": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}, "description": "beside by: the program and its arguments, with {file} once where an example's file goes"},
           "in": {
             "type": "array",
             "minItems": 1,

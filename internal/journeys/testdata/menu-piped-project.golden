@@ -105,7 +105,7 @@ $ gragas
     tags [command]                         Suggest, add or remove a tag of the project's pin
     tools                                  List the tools the rules bind to
     upgrade [--flags]                      Move a project to a newer release of its rulebook
-    verify                                 Test that this project's own tool settings still hold the rules
+    verify [command]                       Test that this project's own tool settings still hold the rules
     version                                Print this build
     waive <rule> [--flags]                 Waive a rule for a path, with a reason and an end date
          

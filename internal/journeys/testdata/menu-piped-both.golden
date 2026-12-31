@@ -132,7 +132,7 @@ $ gragas
     tools                                  List the tools the rules bind to
     upgrade [--flags]                      Move a project to a newer release of its rulebook
     validate [--flags]                     Check a rulebook and list what is wrong in it
-    verify                                 Test that this project's own tool settings still hold the rules
+    verify [command]                       Test that this project's own tool settings still hold the rules
     version                                Print this build
     waive <rule> [--flags]                 Waive a rule for a path, with a reason and an end date
     withdraw <release> [--flags]           Withdraw a release, with the reason, for good
