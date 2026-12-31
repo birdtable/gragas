@@ -2170,6 +2170,13 @@ tasks:
     cmds:
       - task: plugin-limits
 
+  # It runs code fetched from another repository and approves it, so it runs on GitHub Actions alone, and no tier holds it.
+  ci-real-plugins:
+    desc: the cases with the real plugins and linters, as the caller's extra check
+    cmds:
+      - cmd: sh gate/ci-real-plugins.sh
+        timeout: 8m
+
   # hatch oscode calls over the whole module. It loads the module once for each system, so it is Linux CI's alone.
   ci-os-calls:
     desc: hatch oscode calls, as the caller's extra check
