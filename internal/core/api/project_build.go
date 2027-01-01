@@ -139,9 +139,14 @@ func keepsPeersWaiver(w *plugin.Wiring) bool {
 	return w != nil && (slices.Contains(w.Install, waiver) || slices.Contains(w.InstallPlugin, waiver))
 }
 
-// keepBuilt keeps the lines the build of tool gave and the rules each folder's
-// file holds.
-func (to *toPlace) keepBuilt(tool string, lines []plugin.AddLine, ruled map[string][]string) {
+// keepBuilt keeps the lines the build of m's tool gave, the rules each folder's
+// file holds and the endings the tool reads.
+func (to *toPlace) keepBuilt(m plugin.Tool, lines []plugin.AddLine, ruled map[string][]string) {
+	tool := m.Tool
+	if to.reads == nil {
+		to.reads = map[string]*plugin.FileEndings{}
+	}
+	to.reads[tool] = m.FileEndings
 	if to.lines == nil {
 		to.lines = map[string][]plugin.AddLine{}
 	}

@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
@@ -63,5 +64,99 @@ func TestAnEndingReadOnlyWhereNamedIsNamed(t *testing.T) {
 	}
 	if got := files(plain); len(got["a"]) != 0 {
 		t.Errorf("the packages given were changed: %q", got)
+	}
+}
+
+// TestAnEndingNoLinterListsIsNamed: an ending of a rule's files is a gap where
+// the project tracks it and no linter of the rule lists it; a linter that lists
+// nothing leaves it unknown, and one that reads it closes it. Risk: a rule is
+// read as held in files no linter opens.
+func TestAnEndingNoLinterListsIsNamed(t *testing.T) {
+	t.Parallel()
+	ruled := map[string]map[string][]string{}
+	rule := func(id model.RuleID, files []string, tools ...string) model.Rule {
+		for _, tool := range tools {
+			if ruled[tool] == nil {
+				ruled[tool] = map[string][]string{}
+			}
+			ruled[tool]["."] = append(ruled[tool]["."], string(id))
+		}
+		return model.Rule{ID: id, Files: files}
+	}
+	reads := map[string]*plugin.FileEndings{
+		"says":  {ByDefault: []string{".ts"}, WhereNamed: []string{".astro"}},
+		"also":  {ByDefault: []string{".css"}},
+		"quiet": nil,
+	}
+	scoped := rule("a.scoped.1", []string{"**/*.astro"}, "says")
+	scoped.Scope = &model.RuleScope{Paths: []string{"app/**"}}
+	got := gapsOf([]model.Rule{
+		rule("a.gap.1", []string{"**/*.ts", "**/*.scss", "**/*.astro"}, "says"),
+		rule("a.two.1", []string{"**/*.css"}, "says", "also"),
+		rule("a.quiet.1", []string{"**/*.go", "**/*.ts"}, "says", "quiet"),
+		rule("a.untracked.1", []string{"**/*.py"}, "says"),
+		rule("a.whole.1", []string{"repository"}, "says"),
+		scoped,
+	}, ruled, reads, func(ending string) bool { return ending != ".py" })
+	want := map[model.RuleID][]string{"a.gap.1": {".scss"}, "a.scoped.1": {".astro"}}
+	if !maps.EqualFunc(got.unread, want, slices.Equal) {
+		t.Errorf("unread = %q, want %q", got.unread, want)
+	}
+	if !maps.EqualFunc(got.unknown, map[string][]string{"quiet": {".go"}}, slices.Equal) {
+		t.Errorf("unknown = %q, want quiet .go alone", got.unknown)
+	}
+}
+
+// TestTheBuildSaysWhatNoLinterReads: a rule whose linters all say what they
+// read is named as not done in the files none lists, and a linter that says
+// nothing gets one line. Risk: a build leaves files unheld without a word.
+func TestTheBuildSaysWhatNoLinterReads(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Rules: []model.Rule{
+		{ID: "a.gap.1", Files: []string{"**/*.css"}},
+		{ID: "a.quiet.1", Files: []string{"**/*.go"}},
+	}}
+	to := toPlace{
+		ruled: map[string]map[string][]string{"says": {".": {"a.gap.1"}}, "quiet": {".": {"a.quiet.1"}}},
+		reads: map[string]*plugin.FileEndings{"says": {ByDefault: []string{".ts"}}, "quiet": nil},
+	}
+	ownSettings{say: asIs}.noteEndings(projectBooked{book: book, tracks: func(string) bool { return true }}, &to)
+	want := []string{
+		"a.gap.1 is not done in .css files: says can't read them",
+		"it isn't known whether quiet reads .go files, which a rule of its names: its plugin doesn't say which it reads",
+	}
+	if !slices.Equal(to.notes, want) || len(to.said) != len(want) {
+		t.Errorf("notes = %q, said %d, want %q", to.notes, len(to.said), want)
+	}
+}
+
+// TestCheckSaysByEndingAndHoldsNothingUnread: check names the endings a rule is
+// held in and those it is not, ends no run by it, and counts a rule no linter
+// reads a file of as not held by its linter. Risk: a run reads as all held.
+func TestCheckSaysByEndingAndHoldsNothingUnread(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Rules: []model.Rule{
+		{ID: "a.part.1", Files: []string{"**/*.ts", "**/*.css"}},
+		{ID: "a.none.1", Files: []string{"**/*.css"}},
+	}}
+	unlinted := map[model.RuleID][]string{}
+	c := placedCheck{
+		in: projectBooked{book: book, tracks: func(string) bool { return true }}, unlinted: unlinted,
+		ruled: map[string]map[string][]string{"says": {".": {"a.part.1", "a.none.1"}}},
+		reads: map[string]*plugin.FileEndings{"says": {ByDefault: []string{".ts"}}},
+	}
+	c.sayEndings()
+	want := "rules not held in every file they name, since their linters can't read them all (2): " +
+		"a.none.1 is held in no file, not in .css; a.part.1 is held in .ts, not in .css"
+	if len(c.out.NotChecked) != 1 || c.out.NotChecked[0].Msg != want || c.out.NotChecked[0].Tool != "" {
+		t.Errorf("rows = %+v, want one that names no tool: %q", c.out.NotChecked, want)
+	}
+	why := notHeldIn(holdsFrom{unlinted: unlinted})
+	b := model.Binding{Tool: "says", Key: "k"}
+	if got := why("a.none.1", b); got != whyNoEnding {
+		t.Errorf("a.none.1 = %q, want %q", got, whyNoEnding)
+	}
+	if got := why("a.part.1", b); got == whyNoEnding {
+		t.Errorf("a.part.1 is held in .ts, yet said %q", got)
 	}
 }

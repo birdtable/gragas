@@ -93,6 +93,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if files, err = o.built(ctx, files, in); err != nil {
 		return nil, model.Plan{}, nil, err
 	}
+	o.noteEndings(in, &files)
 	placed, inputs, err := brings.placing(o, files, locked, placeWords{again: o.again, say: o.say, noFresh: true})
 	if err != nil {
 		return nil, model.Plan{}, nil, err

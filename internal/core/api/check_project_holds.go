@@ -41,8 +41,10 @@ type holdsFrom struct {
 	// unchecked are the rules a private rulebook's held text leaves unchecked
 	// (BookReport), which count as held by nothing.
 	unchecked map[model.RuleID]bool
-	units     []unit
-	judged    []audit.Judged
+	// unlinted are, by rule, the linters that read none of its files.
+	unlinted map[model.RuleID][]string
+	units    []unit
+	judged   []audit.Judged
 	// unread are the must rules no installed build judged.
 	unread []model.RuleID
 	// outside are the tools installed at a version their plugin does not serve.
@@ -148,6 +150,8 @@ func notHeldIn(from holdsFrom) func(model.RuleID, model.Binding) string {
 		switch {
 		case from.unchecked[rule]:
 			return whyUncompared
+		case slices.Contains(from.unlinted[rule], b.Tool):
+			return whyNoEnding
 		case slices.ContainsFunc(from.held, func(h model.HeldRow) bool { return h.Rule == string(rule) && h.State == model.HeldIsMissing }):
 			return whyNoCheckHere
 		case b.Tool == "" || b.Key == "":

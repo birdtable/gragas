@@ -86,7 +86,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	o.noteRequires(m, in.units, got, to)
 	noteUnacted(m.Tool, got, to)
 	o.noteUnsaidLevels(m.Tool, req.Packages, unsaid, to)
-	to.keepBuilt(m.Tool, got.Lines, rulesByFolder(req.Packages))
+	to.keepBuilt(m, got.Lines, rulesByFolder(req.Packages))
 	if err := o.noteBuilt(m, in, got.Lines, to); err != nil {
 		return failed(err)
 	}

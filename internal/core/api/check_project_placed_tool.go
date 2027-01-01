@@ -68,6 +68,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 	}
 	c.lines[tool] = built.lines[tool]
 	c.ruled[tool] = built.ruled[tool]
+	c.reads[tool] = built.reads[tool]
 	c.saidOneConfig(built)
 	c.unshown(tool)
 	c.runShown(tool, built.shown, built.undone[tool])

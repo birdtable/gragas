@@ -48,6 +48,9 @@ type toPlace struct {
 	// ruled are, by tool built and package folder, the rules its build was
 	// asked for there.
 	ruled map[string]map[string][]string
+	// reads is, by tool built, what its plugin says its tool reads, nil where it
+	// says nothing.
+	reads map[string]*plugin.FileEndings
 	// unused are the tools the release has a file for and no part of the pin
 	// uses, so that none is placed.
 	unused map[string]bool
