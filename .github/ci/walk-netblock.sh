@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # A trial, read by a person and never merged: a project from an empty folder, checked and committed without the
-# setting "sandbox": "netblock", then with it, written the way init's own line says, then with "none". The projects are
+# setting "sandbox": "netblock", then with it, written the way init's own line says where it says one, then with
+# "none". The control does the first two with main's gragas and judges nothing. The projects are
 # set up by the functions of birdtable/rulebook's .github/ci, at the commit the workflow names. It approves plugins, so
 # it runs on a GitHub-hosted runner alone. It may end red: the red lines are what it is for.
 #
@@ -22,8 +23,8 @@ p=$work/project
 home=$work/home-project
 settings=$home/.config/gragas/settings.json
 
-# The functions' machine() turns the block on as it writes the tools file. Here only the workflow writes the setting,
-# so the tools file is written once and no settings file with it.
+# The functions' machine() turns the block on as it writes the tools file. Here the workflow writes the setting, and
+# the control writes its own, so the tools file is written once and no settings file with it.
 eval "helpers_$(declare -f machine)"
 machine() {
 	[ ! -f "$1/.config/gragas/tools.json" ] || return 0
@@ -47,6 +48,37 @@ run_check() {
 	cat "$work/$1.json" "$work/$1.err"
 	gg "$p" tools --json >"$work/$1.tools.json" 2>"$work/$1.tools.err" || true
 	cat "$work/$1.tools.json" "$work/$1.tools.err"
+}
+
+# not_run <document>: the tools check says it did not run, on one line.
+not_run() {
+	jq -r '[.not_checked[] | select(.tool != null and .left == null) | .tool] | unique | join(" ")' "$1"
+}
+
+# ran <run> <tool>: whether the tool ran in that run. check names no tool it ran, so: check does not say that it did
+# not, and gragas tools read its config or check's own line of the versions it found holds it.
+ran() {
+	[ -z "$(named "$work/$1.json" "$2")" ] || return 1
+	! jq -e --arg t "$2" 'any(.tools[]; .tool == $t and (.unknown // "") == "")' "$work/$1.tools.json" >/dev/null ||
+		return 0
+	jq -r '.not_checked[].msg | select(startswith("tool versions:") and contains(": found "))' "$work/$1.json" |
+		sed 's/.*: found //' | tr ',' '\n' | awk '{print $1}' | grep -q -x -F "$2"
+}
+
+# held_as_main <plain|back>: web with no block is not ready over eslint and tsc alone, the commit is held, and the
+# screen of that commit names both, the settings file and no platform that cannot.
+held_as_main() {
+	local tools screen
+	[ "$code" = 4 ] || fail "$1: web's check ends $code, not 4"
+	tools=$(not_run "$work/$1.json")
+	[ "$tools" = "eslint tsc" ] || fail "$1: check names '$tools' as not run, not eslint and tsc alone"
+	[ "$committed" != 0 ] || fail "$1: the commit goes through"
+	screen=$(tr -s '[:space:]' ' ' <"$work/commit.out")
+	local word
+	for word in eslint tsc "$settings"; do
+		grep -q -F -- "$word" <<<"$screen" || fail "$1: the held commit's screen does not name $word"
+	done
+	! grep -q -F 'cannot serve' <<<"$screen" || fail "$1: the held commit's screen says 'cannot serve'"
 }
 
 # commit <word>: one more line in the project, committed through a pre-commit hook that runs check. Sets committed.
@@ -86,6 +118,8 @@ setup() {
 		echo '{"check_folders":["scripts"],"checks":[],"format":1}' >"$p/.gragas/checks.json"
 		mkdir -p "$p/scripts"
 		echo 'go build ./...' >"$p/scripts/build.sh"
+		# a script nothing calls is a finding of its own: the CI workflow set_up wrote calls it
+		echo '      - run: bash scripts/build.sh' >>"$p/.github/workflows/ci.yml"
 		;;
 	*)
 		echo "no such project: $project"
@@ -102,16 +136,26 @@ setup() {
 plain() {
 	[ ! -e "$settings" ] || fail "a settings file is there before this walk wrote one"
 	run_check plain
-	[ "$code" = 0 ] || fail "without the setting, the first check ends $code, not 0"
 	commit_through_hook plain
+	if [ "$project" = web ]; then
+		held_as_main plain
+		return
+	fi
+	[ "$code" = 0 ] || fail "without the setting, the first check ends $code, not 0"
 	[ "$committed" = 0 ] || fail "without the setting, the first commit does not go through"
 }
 
-# said: init's line, and the file it names, which the next step of the workflow writes.
+# said: init's line, and the file it names, which the next step of the workflow writes. init says it only where a
+# tool runs behind the block alone, as web's do: with none in cli and goparts, the file is the same settings file.
 said() {
 	local joined file
 	cat "$work/init.screen"
 	joined=$(tr -s '[:space:]' ' ' <"$work/init.screen")
+	if [ "$project" != web ] && ! grep -q -F 'write "sandbox": "netblock" in' <<<"$joined"; then
+		echo "init says no line of the setting: no tool of $project runs behind the block alone"
+		echo "file=$settings" >>"${GITHUB_OUTPUT:?}"
+		return
+	fi
 	grep -q -F "one that can't work there is not run, and gragas check then ends not ready" <<<"$joined" ||
 		fail "init's screen does not hold the sentence on a tool that is not run"
 	file=$(sed -n -E 's/.*write "sandbox": "netblock" in ([^ ]+), a JSON object that also holds "version": 1\..*/\1/p' <<<"$joined")
@@ -120,31 +164,36 @@ said() {
 }
 
 with() {
-	local tool why before tools
+	local tool why had=0
 	grep -q netblock "$settings" || fail "the setting is not written"
 	run_check with
 	case $code in
 	0 | 4) ;;
 	*) fail "with the setting, check ends $code: neither 0 nor not ready" ;;
 	esac
-	# every tool of the project, as gragas tools lists it before and after, ran or is named
-	tools=$(jq -r '.tools[].tool' "$work/plain.tools.json" "$work/with.tools.json" | sort -u)
-	[ -n "$tools" ] || fail "gragas tools lists no tool, so no tool can be accounted for"
-	for tool in $tools; do
+	# a tool that ran without the setting runs with it, or is named with its reason and none or no way
+	for tool in $(jq -r '.tools[].tool' "$work/plain.tools.json" | sort -u); do
+		ran plain "$tool" || continue
+		had=1
 		why=$(named "$work/with.json" "$tool")
-		before=$(named "$work/plain.json" "$tool")
-		if [ -n "$why" ]; then
-			echo "TOOL $tool: not run: $why"
-			# a row the setting brought says how to run the tool, or that there is no way
-			if [ "$why" != "$before" ] && ! grep -q -E 'sandbox set to none|has no way' <<<"$why"; then
-				fail "$tool is not run with the setting, and its row names neither none nor that there is no way"
-			fi
-		elif jq -e --arg t "$tool" 'any(.tools[]; .tool == $t and (.unknown // "") == "")' "$work/with.tools.json" >/dev/null; then
+		if ran with "$tool"; then
 			echo "TOOL $tool: ran"
+		elif grep -q -E 'sandbox set to none|has no way' <<<"$why"; then
+			echo "TOOL $tool: not run: $why"
 		else
-			fail "$tool neither ran nor is named by check"
+			fail "$tool ran without the setting, and with it neither ran nor is named with none or no way: ${why:-not named}"
 		fi
 	done
+	[ "$had" = 1 ] || fail "no tool ran without the setting, so none can be accounted for"
+	if [ "$project" = web ]; then
+		for tool in eslint tsc; do
+			if ran with "$tool"; then
+				echo "TOOL $tool: ran"
+			else
+				fail "$tool does not run with the setting: $(named "$work/with.json" "$tool")"
+			fi
+		done
+	fi
 	commit_through_hook with
 	if [ "$code" = 0 ] && [ "$committed" != 0 ]; then
 		fail "check ends 0 with the setting, and the commit does not go through"
@@ -154,13 +203,15 @@ with() {
 back() {
 	grep -q '"none"' "$settings" || fail "the setting is not set to none"
 	run_check back
-	if [ "$code" != 0 ]; then
-		# none is no way out for a config that counts as code, as go's does: then the screen says so
-		if [ "$project" = web ] || ! tr -s '[:space:]' ' ' <"$work/back.txt" | grep -q -F 'has no way'; then
-			fail "with none, check ends $code and does not say that there is no way"
-		fi
-	fi
 	commit_through_hook back
+	if [ "$project" = web ]; then
+		held_as_main back
+		return
+	fi
+	# none is no way out for a config that counts as code, as go's does: then the screen says so
+	if [ "$code" != 0 ] && ! tr -s '[:space:]' ' ' <"$work/back.txt" | grep -q -F 'has no way'; then
+		fail "with none, check ends $code and does not say that there is no way"
+	fi
 }
 
 if [ "$phase" = setup ] || [ "$phase" = control ]; then
@@ -169,6 +220,10 @@ if [ "$phase" = setup ] || [ "$phase" = control ]; then
 	if [ "$phase" = control ]; then
 		run_check plain
 		echo "CONTROL: gragas ${GRAGAS_SHA}, without the setting: the first check ends $code"
+		mkdir -p "$(dirname "$settings")"
+		printf '{"version": 1, "sandbox": "netblock"}\n' >"$settings"
+		run_check with
+		echo "CONTROL: gragas ${GRAGAS_SHA}, with the setting: the check ends $code"
 	fi
 	exit
 fi

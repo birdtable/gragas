@@ -13,7 +13,7 @@ permissions:
 
 env:
   # The one line that names the gragas walked.
-  GRAGAS_SHA: a1cc86b5f1c2daaa8fefad96267651a283905211
+  GRAGAS_SHA: 8b00fcfc93d143ffba220ab4348f3780c3cc827e
   # The rulebook that sets the projects up: the commit gate/ci-try-empty.sh names.
   RULEBOOK_SHA: b7cf0fdfb6b6c8c08729611cb950ce8694d4a742
 
@@ -56,9 +56,9 @@ jobs:
       # the block needs a user namespace, which this image restricts by default
       - name: user namespaces for the block
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      # the same first check by main's gragas, in folders of its own: printed, and it judges nothing
-      - name: control, main without the setting
-        if: matrix.project == 'web'
+      # the first check by main's gragas, without the setting and with it, in folders of its own: printed, and it
+      # judges nothing
+      - name: control, main without the setting and with it
         continue-on-error: true
         env:
           GRAGAS_SHA: dc459a01e4a4eaf849cba58407038649ffb38f3c
@@ -75,7 +75,7 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: ${{ runner.temp }}/rulebook-src
         run: bash "$GITHUB_WORKSPACE/.github/ci/walk-netblock.sh" said ${{ matrix.project }}
-      - name: the setting, written the way that line says
+      - name: the setting, written in the file init names or would
         if: ${{ !cancelled() && steps.said.outputs.file != '' }}
         env:
           SETTINGS: ${{ steps.said.outputs.file }}
