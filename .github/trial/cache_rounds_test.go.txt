@@ -195,7 +195,7 @@ func trialNone(said string) bool {
 }
 
 // trialRound is one round: each build over each project, a fetch first where fetch is true, and a check.
-func trialRound(t *testing.T, round int, fetch bool, builds []trialBuild, projects []trialProject, counts map[string]*trialCount, shown map[string]bool) {
+func trialRound(t *testing.T, round int, fetch bool, builds []trialBuild, projects []trialProject, counts map[string]*trialCount, shown map[string]bool, before map[string]string) {
 	t.Helper()
 	for _, b := range builds {
 		for _, p := range projects {
@@ -224,11 +224,14 @@ func trialRound(t *testing.T, round int, fetch bool, builds []trialBuild, projec
 			}
 			code, said, took := trialRun(t, b, p, "check")
 			n.checks++
+			last := before[b.name+p.name]
+			before[b.name+p.name] = said
+			t.Logf("CHECK %s, round %d, project %s: %s, ended %d, answers kept %v", arm, round, p.name, took, code, !trialNone(said))
 			if trialNone(said) {
 				n.none++
 				if n.none <= trialShows {
-					t.Errorf("%s, round %d, project %s: no answer kept after a check that ended %d after %s\n%s\nTHE FETCH BEFORE\n%s",
-						arm, round, p.name, code, took, said, fetched)
+					t.Errorf("%s, round %d, project %s: no answer kept after a check that ended %d after %s\n%s\nTHE FETCH BEFORE\n%s\nTHE CHECK BEFORE\n%s",
+						arm, round, p.name, code, took, said, fetched, last)
 				}
 			}
 			if !trialBad(code, said) {
@@ -275,14 +278,14 @@ func TestTrialCacheRounds(t *testing.T) {
 			}
 		}
 	}
-	counts, shown := map[string]*trialCount{}, map[string]bool{}
+	counts, shown, before := map[string]*trialCount{}, map[string]bool{}, map[string]string{}
 	rounds := 0
 	for until := time.Now().Add(trialFor); time.Now().Before(until); {
 		rounds++
-		trialRound(t, rounds, true, builds, projects, counts, shown)
+		trialRound(t, rounds, true, builds, projects, counts, shown, before)
 	}
 	for round := 1; round <= rounds; round++ {
-		trialRound(t, round, false, builds, projects, counts, shown)
+		trialRound(t, round, false, builds, projects, counts, shown, before)
 	}
 	for _, arm := range slices.Sorted(maps.Keys(counts)) {
 		n := counts[arm]

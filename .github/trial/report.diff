@@ -1,8 +1,16 @@
 diff --git a/internal/core/api/kept_answers.go b/internal/core/api/kept_answers.go
-index 8c7212980..03e7cc29d 100644
+index 8c7212980..d62fbcfc4 100644
 --- a/internal/core/api/kept_answers.go
 +++ b/internal/core/api/kept_answers.go
-@@ -91,6 +91,7 @@ func (k keepingPlugins) keeping(p port.Plugin, err error) (port.Plugin, error) {
+@@ -84,6 +84,7 @@ func (k keepingPlugins) keeping(p port.Plugin, err error) (port.Plugin, error) {
+ 	if kept, ok := p.(port.Keeper); ok {
+ 		return kept.Keeping(k.answers), nil
+ 	}
++	trialSay("a plugin takes no store: %T", p)
+ 	return p, nil
+ }
+ 
+@@ -91,6 +92,7 @@ func (k keepingPlugins) keeping(p port.Plugin, err error) (port.Plugin, error) {
  // folders the check made.
  func (s *keptAnswers) bind(p port.Ports, k Kept, root model.Root, reads *Reads) {
  	c, ok, err := k.cache(p)
@@ -10,7 +18,7 @@ index 8c7212980..03e7cc29d 100644
  	if !ok || err != nil {
  		return // kept nowhere: every module is asked
  	}
-@@ -139,12 +140,14 @@ func digestOfParts(parts ...[]byte) string {
+@@ -139,12 +141,14 @@ func digestOfParts(parts ...[]byte) string {
  func (s *keptAnswers) trim() {
  	s.mu.Lock()
  	defer s.mu.Unlock()
@@ -25,7 +33,30 @@ index 8c7212980..03e7cc29d 100644
  		s.bound = false // a store that cannot be held to its bounds takes no more
  	}
  }
-@@ -173,9 +176,12 @@ func (s *keptAnswers) Keep(m plugin.Tool, request []byte, scratch string, answer
+@@ -154,13 +158,16 @@ func (s *keptAnswers) Kept(m plugin.Tool, request []byte, scratch string) ([]byt
+ 	s.mu.Lock()
+ 	defer s.mu.Unlock()
+ 	if !s.bound {
++		trialSay("not looked for: %s: no store", m.Name)
+ 		return nil, false
+ 	}
+ 	key, err := s.key(m, request, scratch)
+ 	if err != nil {
+ 		return nil, false
+ 	}
+-	return s.cache.Answer(s.root, key)
++	answer, found := s.cache.Answer(s.root, key)
++	trialSay("look for %s %s: found %v", m.Name, key, found)
++	return answer, found
+ }
+ 
+ // Keep keeps answer for this request, unless it names a folder of this run
+@@ -169,13 +176,17 @@ func (s *keptAnswers) Keep(m plugin.Tool, request []byte, scratch string, answer
+ 	s.mu.Lock()
+ 	defer s.mu.Unlock()
+ 	if !s.bound {
++		trialSay("not kept: %s: no store", m.Name)
+ 		return
  	}
  	key, err := s.key(m, request, scratch)
  	if err != nil || s.namesAFolder(answer, scratch) {
@@ -82,10 +113,24 @@ index 340e31aa1..8a089250e 100644
  		}
  		kept = append(kept, file{rel, made, len(answer)})
 diff --git a/internal/core/project/index_cache.go b/internal/core/project/index_cache.go
-index a4b55b7ac..24e5f7cc7 100644
+index a4b55b7ac..1a35fcf8e 100644
 --- a/internal/core/project/index_cache.go
 +++ b/internal/core/project/index_cache.go
-@@ -370,9 +370,11 @@ func (c Cache) read(rel, kind string) (body canon.Object, made int64, ok bool) {
+@@ -276,11 +276,13 @@ func (c Cache) Config(l Loaded, set string, read func() ([]plugin.Entry, error))
+ 	if body, _, ok := c.read(rel, kindConfig); ok {
+ 		if kept, ok := decodeSets(body); ok {
+ 			if got, ok := kept[set]; ok {
++				trialSay("config cache ready: %s", set)
+ 				return got, true, nil
+ 			}
+ 			sets = kept
+ 		}
+ 	}
++	trialSay("config cache not ready: %s", set)
+ 	entries, err = read()
+ 	if err != nil {
+ 		return nil, false, err
+@@ -370,9 +372,11 @@ func (c Cache) read(rel, kind string) (body canon.Object, made int64, ok bool) {
  	}
  	data, err := c.Owned.ReadOwned(c.Abs(rel))
  	if err != nil {
@@ -97,7 +142,7 @@ index a4b55b7ac..24e5f7cc7 100644
  		return nil, 0, false
  	}
  	head, rest, found := bytes.Cut(data, []byte("\n"))
-@@ -381,6 +383,7 @@ func (c Cache) read(rel, kind string) (body canon.Object, made int64, ok bool) {
+@@ -381,6 +385,7 @@ func (c Cache) read(rel, kind string) (body canon.Object, made int64, ok bool) {
  	}
  	f := strings.Split(string(head), " ")
  	if len(f) != 6 || f[0] != "gragas-cache" || f[1] != kind || f[2] != strconv.Itoa(CacheFormat) || f[3] != c.Version || f[5] != digest.Hex(rest) {
@@ -105,7 +150,7 @@ index a4b55b7ac..24e5f7cc7 100644
  		return nil, 0, false
  	}
  	made, err = strconv.ParseInt(f[4], 10, 64)
-@@ -410,9 +413,11 @@ func (c Cache) write(rel, kind string, body canon.Object) error {
+@@ -410,9 +415,11 @@ func (c Cache) write(rel, kind string, body canon.Object) error {
  	head := fmt.Sprintf("gragas-cache %s %d %s %d %s\n", kind, CacheFormat, c.Version, c.Clock.Now().Unix(), digest.Hex(rest))
  	data := append([]byte(head), rest...)
  	if err := c.Seals.Seal(sealName(rel, kind), model.Digest(digest.Prefixed(data))); err != nil {
