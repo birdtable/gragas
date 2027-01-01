@@ -236,6 +236,11 @@ func (c *placedCheck) takeRecorded(kept []bool, explained map[builtEntry]bool) {
 			take(builtEntry{w.tool, w.rule, w.file}, off)
 		}
 	}
+	c.markRecorded(all)
+}
+
+// markRecorded puts into c.recorded each entry that all says is recorded.
+func (c *placedCheck) markRecorded(all map[builtEntry]bool) {
 	for e, ok := range all {
 		if ok && c.recorded != nil {
 			c.recorded[e] = true

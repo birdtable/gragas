@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -77,14 +78,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 	// keeps is whether the project keeps a file of its own for the tool: then
 	// compare is asked, equal bytes or not, since a line may be in no placed
 	// file, or one the plugin could not read.
-	configs, all := c.linterConfigs(tool, placed)
-	if !all {
-		// answersOf counts this only for a tool that is handed what it prints
-		if c.uncompared == nil {
-			c.uncompared = map[string]bool{}
-		}
-		c.uncompared[tool] = true
-	}
+	configs, all := c.comparedConfigs(tool, placed)
 	keeps := len(filesOf(configs)) > 0
 	for _, f := range placed {
 		c.bytes(f)
@@ -95,4 +89,18 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 	}
 	compared, err := c.compare(ctx, tool, built.files, configs)
 	return all && compared, err
+}
+
+// comparedConfigs is linterConfigs, with a tool whose configs were not all read
+// marked as not compared.
+func (c *placedCheck) comparedConfigs(tool string, placed []project.PlaceFile) ([]unitConfig, bool) {
+	configs, all := c.linterConfigs(tool, placed)
+	if !all {
+		// answersOf counts this only for a tool that is handed what it prints
+		if c.uncompared == nil {
+			c.uncompared = map[string]bool{}
+		}
+		c.uncompared[tool] = true
+	}
+	return configs, all
 }
