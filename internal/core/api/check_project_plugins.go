@@ -69,6 +69,10 @@ type pluginTools struct {
 	waits  map[waitingBinding]bool
 	// pinOut is what the pin's lines of skip and take leave out.
 	pinOut []plugin.RuleLeftOut
+	// given are the values of the pin's change, and changed, by tool, the
+	// release's preset built with each of them.
+	given   givenValues
+	changed map[string]*changedSides
 }
 
 // pluginManifests are the manifests of the approved plugins of the tools bs
@@ -111,6 +115,17 @@ func (p pluginTools) pluginManifests(ctx context.Context, tree port.Tree, a Audi
 	return out, closePresetPlugins(chosen)
 }
 
+// compared is wanted, with each value the pin's change gives a setting of the
+// tool r reads, for the config of files in g.
+func (p pluginTools) compared(ctx context.Context, r toolReader, target model.TargetType, g configGroup, without bool, files []string) (toolConfig, error) {
+	tool := r.manifest.Tool
+	want, err := p.wanted(ctx, r, tool, target, g, without)
+	if err != nil {
+		return want, err
+	}
+	return p.changed[tool].asGiven(ctx, r, plugin.Target(target), folderOr(g.dir, r.l.Folder), placedFirst(p.placed[tool], files), want)
+}
+
 // group judges one plugin's tool in one config group: the project's config as
 // it applies there against the release's preset, target by target.
 func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded, src audit.Source, g configGroup) (audit.Result, []saidConfig) {
@@ -140,7 +155,7 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 			return res, nil
 		}
 		at, without := p.holding(&res, g, src.Tool, target, at, got)
-		want, err := p.wanted(ctx, r, src.Tool, target, g, without)
+		want, err := p.compared(ctx, r, target, g, without, got.Files)
 		if err != nil {
 			res.Halt = err
 			return res, nil

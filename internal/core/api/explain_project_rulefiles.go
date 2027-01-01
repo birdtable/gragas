@@ -41,6 +41,8 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 	if err != nil {
 		return unknown(err.Error())
 	}
+	given := r.given(book)
+	preset = given.preset(dir, preset)
 	for _, target := range r.targetsOf(row.Tool, pluginTools{bound: map[string]plugin.Tool{row.Tool: m}}) {
 		want, err := t.expected(ctx, plugin.Target(target), side.presets)
 		if err != nil {
@@ -53,8 +55,12 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 		if got.Uncompared != "" {
 			return unknown(got.Uncompared)
 		}
+		want, err = side.changed.asGiven(ctx, t, plugin.Target(target), dir, r.placedFile(row.Tool, got.Files), want)
+		if err != nil {
+			return unknown(err.Error())
+		}
 		r.dropUnjudged(book, row.Tool, target, &want, &got)
-		r.ruleFileEntries(&row, book, target, heldSides{want, got, side}, preset, tracked)
+		r.ruleFileEntries(&row, given.book(book, dir), target, heldSides{want, got, side}, preset, tracked)
 	}
 	return row
 }
@@ -83,10 +89,33 @@ func (r *projectRead) ruleFileEntries(row *model.ProjectTool, book model.Book, t
 	}
 }
 
-// heldWords are checkedWords of entries, the read of tool at target, where the
+// placedFile says whether the first of files, each from the repository's root,
+// is a placed file of tool.
+func (r *projectRead) placedFile(tool string, files []string) bool {
+	return placedFirst(placedByTool(r.l)[tool], files)
+}
+
+// given are the values the pin's change gives settings of book, as check holds
+// a config to them.
+func (r *projectRead) given(book model.Book) givenValues {
+	return givenBy(r.l.PinPath, r.l.Folder, r.l.Pin, book, dateOf(r.ask.Today))
+}
+
+// givenPreset is preset as a config of folder is held to it. Without a release
+// no line of the pin gives a value.
+func (r *projectRead) givenPreset(folder string, preset []model.PresetEntry) []model.PresetEntry {
+	book, err := r.book()
+	if err != nil {
+		return preset
+	}
+	return r.given(book).preset(folder, preset)
+}
+
+// heldWords are checkedWords of entries, the read of tool at target in the unit
+// at dir, where the
 // release pinned ships the file the tool is held to; none where it ships none,
 // which leaves the words of the rules' bindings.
-func (r *projectRead) heldWords(ctx context.Context, tool string, target model.TargetType, entries []plugin.Entry) (map[string]checkedWord, error) {
+func (r *projectRead) heldWords(ctx context.Context, tool, dir string, target model.TargetType, entries []plugin.Entry, placed bool) (map[string]checkedWord, error) {
 	m, found, err := r.manifestOf(ctx, tool)
 	if err != nil || !found || r.l.Pin.Version == "" {
 		return nil, err
@@ -108,9 +137,14 @@ func (r *projectRead) heldWords(ctx context.Context, tool string, target model.T
 	if _, err := r.preset(ctx); err != nil {
 		return nil, err
 	}
+	want, err = side.changed.asGiven(ctx, t, plugin.Target(target), dir, placed, want)
+	if err != nil {
+		return nil, err
+	}
 	got := toolConfig{Entries: entries}
+	given := r.given(book)
 	r.dropUnjudged(book, tool, target, &want, &got)
-	return checkedWords(book, tool, target, heldSides{want, got, side}), nil
+	return checkedWords(given.book(book, dir), tool, target, heldSides{want, got, side}), nil
 }
 
 // dropUnjudged takes from the two sides of tool at target what check takes

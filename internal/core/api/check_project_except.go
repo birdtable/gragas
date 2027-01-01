@@ -21,6 +21,13 @@ import (
 // escaped. done closes the plugins that ranked; a tool with none served is no
 // error, its differences being not judged.
 func against(ctx context.Context, book model.Book, plugins AuditPlugins, show func(string) string, judged func(model.RuleID) bool) (judge audit.Against, done func() error) {
+	judgeBy, done := againstBooks(ctx, book, plugins, show, judged)
+	return judgeBy(book), done
+}
+
+// againstBooks is against for books that differ from book in the values of
+// their bindings only, all ranked by the same plugins.
+func againstBooks(ctx context.Context, book model.Book, plugins AuditPlugins, show func(string) string, judged func(model.RuleID) bool) (judgeBy func(model.Book) audit.Against, done func() error) {
 	rk := newRankers(plugins.Plugins, plugins.Root).reading(book.Identity)
 	// a rank is asked while other tools are read, so it takes one of their slots
 	rk.calls = plugins.Reads.callSlots()
@@ -32,6 +39,11 @@ func against(ctx context.Context, book model.Book, plugins AuditPlugins, show fu
 		}
 		return err
 	}
+	return func(book model.Book) audit.Against { return judgeWith(book, value, options, show, judged) }, done
+}
+
+// judgeWith is the audit.Against of book, with the ranks of value and options.
+func judgeWith(book model.Book, value, options func(tool string) link.Rank, show func(string) string, judged func(model.RuleID) bool) audit.Against {
 	return func(b audit.Binding, e plugin.Entry) (string, string) {
 		bd, trial, ok := boundAt(book, b, judged)
 		if !ok {
@@ -49,7 +61,7 @@ func against(ctx context.Context, book model.Book, plugins AuditPlugins, show fu
 		// no word comes with its reason, which quotes the config, and every
 		// other word holds
 		return "", show(reason)
-	}, done
+	}
 }
 
 // maskedShown is text without its logins and the names of the list, then escaped

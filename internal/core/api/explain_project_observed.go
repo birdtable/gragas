@@ -87,6 +87,8 @@ func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.Proje
 		row.Unknown = err.Error()
 		return row
 	}
+	folder := folderOr(dir, r.l.Folder)
+	preset = r.givenPreset(folder, preset)
 	tracked, base := trackedFiles(ctx, r.l.Root, r.ask.OpenHistory), ""
 	if len(files) > 0 && path.Dir(files[0].Path) != "." {
 		base = path.Dir(files[0].Path)
@@ -98,7 +100,7 @@ func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.Proje
 			row.Observations = nil
 			return row
 		}
-		held, err := r.heldWords(ctx, tool, target, entries)
+		held, err := r.heldWords(ctx, tool, folder, target, entries, r.placedFile(tool, row.Files))
 		if err != nil {
 			row.Unknown, row.Observations = err.Error(), nil
 			return row

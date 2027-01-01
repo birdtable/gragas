@@ -99,13 +99,20 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
 		sc.by = pluginTools{book: rep.Book, bundles: p.Bundles, exempt: underFormer(liveRowsAt(repo, date), rep.Book.Rules), show: show, pinned: l.Pin.Places, judged: followed,
 			modules: moduleImports(p.Dependencies, p.Tree, l.Root, l.Folder), placed: placedByTool(l),
-			pinOut: pinLeftOut(rep.Book, l.Folder, project.TakeOf(l.Pin, rep.Book.Rules), l.Pin.Skips, date)}
+			pinOut: pinLeftOut(rep.Book, l.Folder, project.TakeOf(l.Pin, rep.Book.Rules), l.Pin.Skips, date),
+			given:  givenBy(l.PinPath, l.Folder, l.Pin, rep.Book, date)}
 		var said []audit.Source
 		reading := ask.Plugins.sharingReads(ctx)
 		sc.shared = reading.shared
 		configs, said, unopened = sc.by.add(ctx, p.Tree, reading, got, bs, sources)
 		reading.shared.name(configs)
-		judge, done := against(ctx, rep.Book, ask.Plugins, show, followed)
+		judgeBy, done := againstBooks(ctx, rep.Book, ask.Plugins, show, followed)
+		if given := sc.by.given; len(given) > 0 {
+			sc.judges = func(folder string) (audit.Weigh, audit.Against) {
+				book := given.book(rep.Book, folder)
+				return weigh(book, show, followed), judgeBy(book)
+			}
+		}
 		// a plugin of another language need not be installed: the release says
 		// its config files' names. An installed one that fails stops them all
 		absent, bad := absentManifests(p.Tree, got, sc.by.bound, sc.by.broken)
@@ -123,7 +130,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 			ExemptAt:     underFormer(liveRowsNamed(repo, date), rep.Book.Rules),
 			ExemptFolder: underFormer(liveRowsOfFolder(repo, date), rep.Book.Rules), Entries: reading.entries(rep.Book.Identity.Tested, configs), TOML: audit.TOML(ask.TOML),
 			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
-			Weigh: weigh(rep.Book, show, followed), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,
+			Weigh: weigh(rep.Book, show, followed), Against: judgeBy(rep.Book), Shown: show, Tracked: tracked(), Owners: owned,
 			Skipped: func(rule string) bool {
 				_, ok := orSkipped(noRow, l.Pin.Skips, date)(rule)
 				return ok

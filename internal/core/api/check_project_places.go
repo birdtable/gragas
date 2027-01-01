@@ -34,7 +34,11 @@ type placeFill struct {
 	// bare is, by tool, the release's side with no place filled, of each tool
 	// whose config says which placed files it holds.
 	bare map[string]releaseSide
-	rows []model.NotChecked
+	// given are the values of the pin's change, and changed, by tool, the
+	// release's preset built with each of them.
+	given   givenValues
+	changed map[string]*changedSides
+	rows    []model.NotChecked
 	// read reads a config by the tool's plugin, nil where none is read.
 	read audit.Entries
 	// imports reads the project's module, nil where nothing does.
@@ -53,7 +57,7 @@ func newPlaceFill(book model.Book, pinned map[string]any) (*placeFill, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the pin's places: %w", err)
 	}
-	return &placeFill{book: book, places: places, waits: map[waitingBinding]bool{}, onlyHeld: map[waitingBinding]bool{}, bare: map[string]releaseSide{}}, nil
+	return &placeFill{book: book, places: places, waits: map[waitingBinding]bool{}, onlyHeld: map[waitingBinding]bool{}, bare: map[string]releaseSide{}, changed: map[string]*changedSides{}}, nil
 }
 
 // examples are each declared place's example by its id, and each set's group
@@ -133,6 +137,7 @@ func (f *placeFill) complete(ctx context.Context, tree port.Tree, held release.F
 		return
 	}
 	m := pl.Manifest()
+	f.buildGiven(ctx, tree, held, pl, side)
 	entries, placed := f.entries(f.chain, func(rule model.RuleID, bd model.Binding) bool {
 		return standsFor(rule, bd, m.Tool, bs) && servedAt(m.Targets, bd)
 	})
