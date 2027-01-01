@@ -1,4 +1,4 @@
-$ gragas baseline report.txt --tool golangci-lint --owner ana --ticket https://example.test/t/1 --zero-by 2099-12-31 --apply
+$ gragas baseline report.txt --tool golangci-lint --findings-owner ana --ticket https://example.test/t/1 --zero-by 2099-12-31 --apply
 --- exit 0
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>

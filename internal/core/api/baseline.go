@@ -28,8 +28,8 @@ const (
 	unreadReport = "its report cannot be read"
 	// makeSmaller is how a record loses the findings that were fixed.
 	makeSmaller = "gragas baseline <report> --apply makes the record smaller"
-	// wayOutCommand is how a rule gets its way out.
-	wayOutCommand = "gragas baseline <report> --owner <who> --ticket <owner/repo#N> --zero-by <day or stage>"
+	// WayOutCommand is how a rule gets its way out.
+	WayOutCommand = "gragas baseline <report> --findings-owner <who> --ticket <owner/repo#N> --zero-by <day or stage>"
 )
 
 // reportRead is one reading of a report against the record.

@@ -84,7 +84,7 @@ func (p reportedProject) holds(t *testing.T, after string, want ...string) {
 // wayOut are the flags a rule counted for the first time needs. The day is far
 // off, so that no run of a journey finds the findings due.
 func wayOut() []string {
-	return []string{"--owner", "ana", "--ticket", "https://example.test/t/1", "--zero-by", "2099-12-31"}
+	return []string{"--findings-owner", "ana", "--ticket", "https://example.test/t/1", "--zero-by", "2099-12-31"}
 }
 
 // TestAReportsFindingsAreRecordedAndOnlyAFlagLetsMoreIn: the built binary in a

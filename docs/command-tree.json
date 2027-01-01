@@ -122,6 +122,12 @@
           "usage": "Compare and write nothing; end with findings where the comparison fails"
         },
         {
+          "name": "findings-owner",
+          "type": "string",
+          "default": "",
+          "usage": "Who owns the old findings of a rule with no way out yet"
+        },
+        {
           "name": "moved",
           "type": "bool",
           "default": "false",
@@ -132,12 +138,6 @@
           "type": "bool",
           "default": "false",
           "usage": "Take in the findings of rules counted for the first time"
-        },
-        {
-          "name": "owner",
-          "type": "string",
-          "default": "",
-          "usage": "Who owns the old findings of a rule with no way out yet"
         },
         {
           "name": "ticket",
@@ -155,7 +155,7 @@
           "name": "zero-by",
           "type": "string",
           "default": "",
-          "usage": "The day, YYYY-MM-DD, or the stage by which they are zero"
+          "usage": "When it is to be zero: a day, YYYY-MM-DD; baseline also takes a stage"
         }
       ],
       "exits": [
@@ -2368,7 +2368,7 @@
           "name": "zero-by",
           "type": "string",
           "default": "",
-          "usage": "The zero-by date, YYYY-MM-DD"
+          "usage": "When it is to be zero: a day, YYYY-MM-DD; baseline also takes a stage"
         }
       ],
       "exits": [

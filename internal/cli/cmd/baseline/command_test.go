@@ -48,7 +48,7 @@ func run(t *testing.T, args ...string) (*model.CountReport, bool, error) {
 func TestBaselineHandsTheRunTheReportAndEachFlag(t *testing.T) {
 	t.Parallel()
 	got, check, err := run(t, "report.json", "--tool", "linter", "--new-rules", "--moved",
-		"--owner", "ana", "--ticket", "acme/app#1", "--zero-by", "v1")
+		"--findings-owner", "ana", "--ticket", "acme/app#1", "--zero-by", "v1")
 	want := model.CountReport{Name: "report.json", Tool: "linter", NewRules: true, Moved: true, Owner: "ana", Ticket: "acme/app#1", ZeroBy: "v1"}
 	if err != nil || got == nil || *got != want || check {
 		t.Fatalf("the run got %+v, check %t, %v; want %+v", got, check, err, want)
@@ -58,7 +58,7 @@ func TestBaselineHandsTheRunTheReportAndEachFlag(t *testing.T) {
 	}
 	for _, args := range [][]string{{}, {"report.json", "--check", "--apply"},
 		{"report.json", "--check", "--new-rules"}, {"report.json", "--check", "--moved"},
-		{"report.json", "--owner", "ana"}, {"report.json", "--check", "--owner", "ana", "--ticket", "acme/app#1", "--zero-by", "v1"}} {
+		{"report.json", "--findings-owner", "ana"}, {"report.json", "--check", "--findings-owner", "ana", "--ticket", "acme/app#1", "--zero-by", "v1"}} {
 		if got, _, err := run(t, args...); err == nil || got != nil {
 			t.Errorf("%q: %v, the run got %+v; want a refusal before the run", args, err, got)
 		}

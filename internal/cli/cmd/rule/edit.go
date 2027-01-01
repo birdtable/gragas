@@ -54,7 +54,7 @@ the check too.
 	f.StringVar(&strength, "strength", "", "How firmly it binds: must, should or may")
 	f.StringVar(&owner, "rule-owner", "", "Who answers for it: the name in an owner tag")
 	f.StringVar(&reviewBy, "review-by", "", "The day it is to be reviewed by, YYYY-MM-DD")
-	f.StringVar(&zeroBy, "zero-by", "", "The zero-by date, YYYY-MM-DD")
+	f.StringVar(&zeroBy, "zero-by", "", "When it is to be zero: a day, YYYY-MM-DD; baseline also takes a stage")
 	f.StringArrayVar(&sources, "source", nil, "A source it rests on, by its slug")
 	f.Bool("apply", false, "Write the files")
 	return c

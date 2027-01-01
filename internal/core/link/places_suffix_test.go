@@ -74,7 +74,10 @@ func TestAnExcludedFolderIsWrittenFromTheRootForAnAbsolutePathTool(t *testing.T)
 		}
 		return got.Options["files"]
 	}
-	for folder, from := range map[string]string{"": "", ".": "", "svc": "svc/", "a/svc": "a/svc/"} {
+	for _, c := range []struct{ name, folder, from string }{
+		{"at the root", "", ""}, {"a dot is the root", ".", ""}, {"one folder down", "svc", "svc/"}, {"two folders down", "a/svc", "a/svc/"},
+	} {
+		folder, from := c.folder, c.from
 		got := filled(Standing(places("internal/store/**", "app/**"), folder), "!tests|base-path")
 		want := []any{"$all", "!${base-path}/" + from + "internal/store/**", "!${base-path}/" + from + "app/**"}
 		if !reflect.DeepEqual(got, want) {

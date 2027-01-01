@@ -43,8 +43,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	l = l.WithPackages(nested.Pins)
 	written := l
 	l.Pin.Skips = project.LineSkips(project.TakeOf(l.Pin, rep.Book.Rules), l.Pin.Skips, rep.Book.Rules)
-	// the merge base is compared with the scopes as the files declare them;
-	// everything else judges under the pin's take
+	// the merge base compares the scopes as declared; the rest judges under the pin's take
 	declared := units
 	units = underTake(units, l, rep.Book.Rules)
 	// a record written under a rule's old id is read as one of the rule

@@ -15,8 +15,8 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// exitFormat is the format of a line of an exit or of the stages.
-const exitFormat = 2
+// formatOfExits is the format of a line of an exit or of the stages.
+const formatOfExits = 2
 
 const (
 	kindExit   = "findings-exit"
@@ -62,8 +62,8 @@ func ofAnExit(kind string) bool { return kind == kindExit || kind == kindStages 
 func readRecordLine(file string, raw []byte, row *recordRow) (map[string]any, error) {
 	members, err := readFile(file, recordName, recordFormat, raw, row)
 	if newer, ok := errors.AsType[*NewerFile](err); ok {
-		if newer.Found == exitFormat {
-			second, err := readFile(file, recordName, exitFormat, raw, row)
+		if newer.Found == formatOfExits {
+			second, err := readFile(file, recordName, formatOfExits, raw, row)
 			if err != nil || ofAnExit(row.Kind) {
 				return second, err
 			}
@@ -85,8 +85,8 @@ func IsDayShaped(s string) bool {
 
 // exitLine puts the line row holds, of format 2, into out.
 func (c *faults) exitLine(row recordRow, members map[string]any, out *WeakerRecord) {
-	if row.Format != exitFormat {
-		c.fail("", `a %s line is written with "format":%d`, row.Kind, exitFormat)
+	if row.Format != formatOfExits {
+		c.fail("", `a %s line is written with "format":%d`, row.Kind, formatOfExits)
 	}
 	has := []string{"format", "kind", "owner", "rule", "ticket", "tool", "zero_by"}
 	if row.Kind == kindStages {
@@ -202,10 +202,10 @@ func (c *faults) stages(row recordRow, out *WeakerRecord) {
 func exitRows(r WeakerRecord) []any {
 	var rows []any
 	for _, e := range slices.SortedFunc(slices.Values(r.Exits), byExit) {
-		rows = append(rows, exitRow{exitFormat, kindExit, e.Tool, e.Rule, e.Owner, e.Ticket, e.ZeroBy})
+		rows = append(rows, exitRow{formatOfExits, kindExit, e.Tool, e.Rule, e.Owner, e.Ticket, e.ZeroBy})
 	}
 	if r.Stages != nil {
-		rows = append(rows, stagesRow{exitFormat, kindStages, r.Stages.Names, r.Stages.Now})
+		rows = append(rows, stagesRow{formatOfExits, kindStages, r.Stages.Names, r.Stages.Now})
 	}
 	return rows
 }

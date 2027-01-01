@@ -104,7 +104,7 @@ A project that had findings before it took a rule records them once, by rule and
 
 ```text
 gragas baseline golangci-report.json
-gragas baseline golangci-report.json --owner team-a --ticket acme/app#12 --zero-by 2027-06-30 --apply
+gragas baseline golangci-report.json --findings-owner team-a --ticket acme/app#12 --zero-by 2027-06-30 --apply
 gragas baseline golangci-report.json --check
 ```
 

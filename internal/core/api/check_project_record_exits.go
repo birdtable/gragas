@@ -79,7 +79,7 @@ func (c *placedCheck) dueExits(file string, r project.WeakerRecord) {
 					`","ticket":"<owner/repo#N>","tool":"`+c.say(of.tool)+`","zero_by":"<YYYY-MM-DD or a stage>"} with your own owner, ticket and end`)
 			continue
 		}
-		const fix = "fix what is counted and run gragas baseline; a rule that cannot end by then is skipped with gragas skip"
+		const fix = "fix what is counted and run gragas baseline; a rule that cannot end by then takes a skip line of the pin"
 		owned := "; " + c.say(e.Owner) + " owns them, in " + c.say(e.Ticket)
 		if fault := project.ExitFault(e, r.Stages); fault != "" {
 			c.exitFinding(file, name, held+" with an end that is none: "+c.say(fault), "write a day, or a stage of the record's stages line, in "+file)
@@ -108,7 +108,7 @@ func (c *placedCheck) putOff(file string, base, now project.WeakerRecord) {
 	if c.counts.rule == "" {
 		return
 	}
-	const back = " as it was at the merge base; a rule that cannot end by then is skipped with gragas skip"
+	const back = " as it was at the merge base; a rule that cannot end by then takes a skip line of the pin"
 	staged := false
 	for _, of := range countedRules(now) {
 		was, had := exitOf(base, of)

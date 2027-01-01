@@ -126,7 +126,7 @@ func (r *reportRead) waysOut(asked model.CountReport, mask func(string) string) 
 		// a rule is named by each line and by none of the flags
 		way.Rule = "any"
 		if fault := project.ExitFault(way, r.record.Stages); fault != "" {
-			return &ledgerStop{field: true, msg: "nothing is written: " + say(fault), wayOn: toType(wayOutCommand)}
+			return &ledgerStop{field: true, msg: "nothing is written: " + say(fault), wayOn: toType(WayOutCommand)}
 		}
 		way.Tool, way.Rule = "", ""
 	} else {
@@ -135,7 +135,7 @@ func (r *reportRead) waysOut(asked model.CountReport, mask func(string) string) 
 	exits, lacking := project.CountedExits(r.record.Exits, r.have, r.counted.Next, r.tool, way)
 	if len(lacking) > 0 {
 		return &ledgerStop{field: true, msg: "nothing is written: " + count(len(lacking), "rule") + " newly counted with no owner, ticket and end: " + say(strings.Join(lacking[:min(len(lacking), 10)], ", ")),
-			wayOn: toType(wayOutCommand)}
+			wayOn: toType(WayOutCommand)}
 	}
 	for _, e := range exits {
 		if !slices.Contains(r.record.Exits, e) {
