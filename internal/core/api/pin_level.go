@@ -15,15 +15,34 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// levelled is packages with each entry the pin has at error on day raised to
-// it, the rows build is handed for report and warn, their folders from the
-// repository's root, and what neither can say, from the project's. folder is
-// the project's, and a package's folder counts from the repository's root.
-func levelled(book model.Book, folder string, written []model.PinLevel, waits []model.LockWait, day string,
+// levelLines are the pin's lines of level, the rules it waits on, and the day
+// both are judged on.
+type levelLines struct {
+	written []model.PinLevel
+	waits   []model.LockWait
+	day     string
+}
+
+// keptOut is what the pin keeps out of packages: the rules its lines of skip
+// leave out, and those parted between the folders.
+type keptOut struct {
+	leftOut []plugin.RuleLeftOut
+	parted  parts
+}
+
+// levelled is packages, their parted rules parted, with each entry the pin has
+// at error raised to it, the rows build is handed for report and warn, their
+// folders from the repository's root, and what neither can say, from the
+// project's. folder is the project's, and a package's folder counts from the
+// repository's root. A line says something of an entry only through a rule
+// that is in force in its package: one left out of it moves no other rule.
+func levelled(book model.Book, folder string, pin levelLines, kept keptOut,
 	packages []plugin.BuildPackage,
 ) (out []plugin.BuildPackage, rows []plugin.RuleLevel, unsaid []project.Levelled) {
+	packages = kept.parted.apply(packages)
 	rows = []plugin.RuleLevel{}
-	levels := project.WaitingLevels(written, waits, day)
+	day := pin.day
+	levels := project.WaitingLevels(pin.written, pin.waits, day)
 	if len(levels) == 0 && !slices.ContainsFunc(book.Rules, func(r model.Rule) bool { return r.Level != "" }) {
 		return packages, rows, nil
 	}
@@ -38,9 +57,6 @@ func levelled(book model.Book, folder string, written []model.PinLevel, waits []
 	out = slices.Clone(packages)
 	for _, row := range said {
 		if row.Is == model.LoudError {
-			if below := belowPackages(row, at, out); len(below) > 0 {
-				unsaid = append(unsaid, project.Levelled{Rule: row.Rule, Is: row.Is, In: below})
-			}
 			continue
 		}
 		folders := make([]string, len(row.In))
@@ -57,17 +73,26 @@ func levelled(book model.Book, folder string, written []model.PinLevel, waits []
 		out[i].Entries = withSeverity(out[i].Entries, plugin.SeverityError, func(held []string) bool {
 			return slices.ContainsFunc(held, func(id string) bool {
 				k, ok := project.LevelAt(levels, rules[id], day, at[i])
-				return ok && k.Is == model.LoudError
+				return ok && k.Is == model.LoudError && !leftOutOf(kept.leftOut, out[i].Folder, id)
 			})
 		})
 	}
+	inForce := withoutLeftOut(out, kept.leftOut)
+	for _, row := range said {
+		if row.Is != model.LoudError {
+			continue
+		}
+		if below := belowPackages(row, at, inForce); len(below) > 0 {
+			unsaid = append(unsaid, project.Levelled{Rule: row.Rule, Is: row.Is, In: below})
+		}
+	}
 	lifts := func(rule, place string) bool {
-		return rules[rule].Status == model.Trial && project.LiftsTrial(written, levels, rules[rule], day, place)
+		return rules[rule].Status == model.Trial && project.LiftsTrial(pin.written, levels, rules[rule], day, place)
 	}
 	for i := range out {
-		liftTrials(out[i].Entries, func(rule string) bool { return lifts(rule, at[i]) })
+		liftTrials(out[i].Entries, func(rule string) bool { return lifts(rule, at[i]) && !leftOutOf(kept.leftOut, out[i].Folder, rule) })
 	}
-	return out, rows, unliftedBelow(written, book.Rules, at, out, lifts, unsaid)
+	return out, rows, unliftedBelow(pin.written, book.Rules, at, withoutLeftOut(out, kept.leftOut), lifts, unsaid)
 }
 
 // liftTrials takes the trial mark off each entry at error that has a rule lifts

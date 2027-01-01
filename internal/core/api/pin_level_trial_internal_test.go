@@ -84,7 +84,7 @@ func TestOnlyALineThatNamesATrialRuleLiftsItsTrial(t *testing.T) {
 		"ended":               {levels: []model.PinLevel{{For: "rule:go.t.1", Is: model.LoudError, Until: "2026-12-31"}}, want: warns},
 		"new, where it waits": {levels: []model.PinLevel{line("new", model.LoudError)}, waits: waiting, want: []string{"a one error trial", "a two error trial", "a mixed error", "b one error trial"}},
 	} {
-		got, _, unsaid := levelled(trialBook(), ".", c.levels, c.waits, day, trialPackages(plugin.SeverityWarning))
+		got, _, unsaid := levelled(trialBook(), ".", levelLines{c.levels, c.waits, day}, keptOut{}, trialPackages(plugin.SeverityWarning))
 		if !slices.Equal(marks(got), c.want) {
 			t.Errorf("%s: %q, want %q", name, marks(got), c.want)
 		}
@@ -105,10 +105,113 @@ func TestALiftThatAFolderInsideAPackageCannotHaveIsSaid(t *testing.T) {
 		"under all": {named, {For: "all", Is: model.LoudError}},
 	} {
 		for _, severity := range []plugin.Severity{plugin.SeverityWarning, plugin.SeverityError} {
-			_, _, unsaid := levelled(trialBook(), ".", levels, nil, "2027-01-01", trialPackages(severity))
+			_, _, unsaid := levelled(trialBook(), ".", levelLines{written: levels, day: "2027-01-01"}, keptOut{}, trialPackages(severity))
 			if !reflect.DeepEqual(unsaid, want) {
 				t.Errorf("%s, bound at %s: unsaid %+v, want %+v", name, severity, unsaid, want)
 			}
+		}
+	}
+}
+
+// TestARuleLeftOutOfAPackageMovesNoOtherRuleThere. Risk: a line names a rule
+// the project keeps out of a folder, and the rule that shares its entry there,
+// which no line names, turns the project red.
+func TestARuleLeftOutOfAPackageMovesNoOtherRuleThere(t *testing.T) {
+	t.Parallel()
+	const day = "2027-01-01"
+	book := trialBook()
+	packages := func() []plugin.BuildPackage {
+		warning := plugin.SeverityWarning
+		entry := func(key string, trial bool, rules ...string) plugin.BuildEntry {
+			return plugin.BuildEntry{Key: key, Severity: &warning, Trial: trial, Rules: rules}
+		}
+		var out []plugin.BuildPackage
+		for _, folder := range []string{"", "a"} {
+			out = append(out, plugin.BuildPackage{Folder: folder, Entries: []plugin.BuildEntry{
+				entry("two", true, "go.t.1", "go.t.2"), entry("mixed", false, "go.a.1", "go.t.1"),
+			}})
+		}
+		return out
+	}
+	pin := levelLines{written: []model.PinLevel{{For: "rule:go.t.1", Is: model.LoudError}}, day: day}
+	var (
+		lifted = []string{" two error", " mixed error"}
+		quiet  = []string{"a two warning trial", "a mixed warning"}
+	)
+	for name, c := range map[string]struct {
+		take  []model.Take
+		skips []model.Skip
+		want  []string
+	}{
+		"skipped in one folder": {skips: []model.Skip{{Rule: "go.t.1", In: []string{"a"}}}, want: slices.Concat(lifted, quiet)},
+		"skipped everywhere": {
+			skips: []model.Skip{{Rule: "go.t.1"}},
+			want:  slices.Concat([]string{" two warning trial", " mixed warning"}, quiet),
+		},
+		"taken by one package alone": {
+			take: []model.Take{{Rule: "go.t.2"}, {Rule: "go.a.1"}, {Rule: "go.t.1", Package: "a", In: []string{"a"}}},
+			want: []string{" two warning trial", " mixed warning", "a two error", "a mixed error"},
+		},
+		"skipped, lifted by one package": {
+			skips: []model.Skip{{Rule: "go.t.1"}, {Rule: "go.t.1", Lift: true, Package: "a", In: []string{"a"}}},
+			want:  []string{" two warning trial", " mixed warning", "a two error", "a mixed error"},
+		},
+	} {
+		kept := keptOut{pinLeftOut(book, ".", c.take, c.skips, day), partedBy(book, ".", c.take, c.skips, day)}
+		got, rows, unsaid := levelled(book, ".", pin, kept, packages())
+		// as compare is handed them, which holds no rule that is left out
+		compared := withoutLeftOut(asDecided(got, rows), kept.leftOut)
+		left := map[string]bool{}
+		for _, m := range marks(compared) {
+			left[m] = true
+		}
+		for _, m := range marks(got) {
+			if !slices.Contains(c.want, m) {
+				t.Errorf("%s: build is handed %q, want %q", name, marks(got), c.want)
+				break
+			}
+		}
+		for m := range left {
+			if !slices.Contains(c.want, m) {
+				t.Errorf("%s: compare is handed %q, which build is not: %q", name, m, c.want)
+			}
+		}
+		if len(marks(got)) != len(c.want) || unsaid != nil {
+			t.Errorf("%s: %q, unsaid %+v, want %q", name, marks(got), unsaid, c.want)
+		}
+	}
+}
+
+// TestARuleInForceIsNotRaisedByOneLeftOut: of two rules in force that share an
+// entry, the one named at error raises it where it is in force alone.
+// Risk: a folder turns red on the severity of a rule that no line names.
+func TestARuleInForceIsNotRaisedByOneLeftOut(t *testing.T) {
+	t.Parallel()
+	const day = "2027-01-01"
+	book := model.Book{Rules: []model.Rule{
+		{ID: "go.a.1", Status: model.Active, Books: []string{"go"}},
+		{ID: "go.a.2", Status: model.Active, Books: []string{"go"}},
+	}}
+	pin := levelLines{written: []model.PinLevel{{For: "rule:go.a.1", Is: model.LoudError}}, day: day}
+	for name, c := range map[string]struct {
+		in   []string
+		want []string
+	}{
+		"skipped in one folder": {in: []string{"a"}, want: []string{" two error", "a two warning"}},
+		"skipped everywhere":    {want: []string{" two warning", "a two warning"}},
+	} {
+		warning := plugin.SeverityWarning
+		var packages []plugin.BuildPackage
+		for _, folder := range []string{"", "a"} {
+			packages = append(packages, plugin.BuildPackage{Folder: folder, Entries: []plugin.BuildEntry{
+				{Key: "two", Severity: &warning, Rules: []string{"go.a.1", "go.a.2"}},
+			}})
+		}
+		skips := []model.Skip{{Rule: "go.a.1", In: c.in}}
+		kept := keptOut{pinLeftOut(book, ".", nil, skips, day), partedBy(book, ".", nil, skips, day)}
+		got, _, unsaid := levelled(book, ".", pin, kept, packages)
+		if !slices.Equal(marks(got), c.want) || unsaid != nil {
+			t.Errorf("%s: %q, unsaid %+v, want %q", name, marks(got), unsaid, c.want)
 		}
 	}
 }
