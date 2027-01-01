@@ -89,10 +89,14 @@ func TestASecondNodeStartsBehindTheBlock(t *testing.T) {
 	outside := filepath.Join(filestest.Private(t), "outside")
 	filestest.WriteFile(t, outside, []byte("x"))
 	const wanted = "second-status=7 signal=null error=none"
+	// A step's word may hold no brace, so the script is a file of the root.
+	root := filepath.ToSlash(filestest.Private(t))
+	script := root + "/first.js"
+	filestest.WriteFile(t, filepath.FromSlash(script), []byte(firstNode))
 
 	t.Run("control, no block", func(t *testing.T) {
 		addr, _ := loopback(t)
-		out, err := exec.CommandContext(t.Context(), node, "-e", firstNode, outside, addr).CombinedOutput()
+		out, err := exec.CommandContext(t.Context(), node, script, outside, addr).CombinedOutput()
 		t.Logf("control:\n%s", out)
 		if err != nil || !strings.Contains(string(out), "outside-read=allowed") || !strings.Contains(string(out), wanted) {
 			t.Fatalf("the control did not start its second Node: %v", err)
@@ -103,7 +107,6 @@ func TestASecondNodeStartsBehindTheBlock(t *testing.T) {
 		if none := blockHere(t); none != nil {
 			t.Fatalf("the sandboxed level was not reached, so this says nothing of a second Node: %v", none)
 		}
-		root := filepath.ToSlash(filestest.Private(t))
 		cfg := config.Config{CacheDir: filestest.Private(t), ChildPath: filepath.Dir(node), Settings: config.Settings{Sandbox: netblock,
 			ToolPaths: map[string]map[string]string{root: {"lint-a@1.0.0": filepath.ToSlash(node)}}}}
 		box := sandboxFor(cfg, nil)
@@ -126,7 +129,7 @@ func TestASecondNodeStartsBehindTheBlock(t *testing.T) {
 			t.Fatalf("Bind at the sandboxed level: %v", err)
 		}
 		addr, dialled := loopback(t)
-		res, err := bound.Run(t.Context(), 1, 1, plugin.Step{Run: &plugin.Run{Program: "lint-a", Argv: []string{"-e", firstNode, outside, addr}}})
+		res, err := bound.Run(t.Context(), 1, 1, plugin.Step{Run: &plugin.Run{Program: "lint-a", Argv: []string{script, outside, addr}}})
 		if err != nil {
 			t.Fatalf("the step: %v", err)
 		}
