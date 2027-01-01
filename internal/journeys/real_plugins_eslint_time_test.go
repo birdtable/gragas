@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	testenv "github.com/birdtable/go-testkit"
 )
 
@@ -45,6 +46,8 @@ func eslintProjectSetUp(t *testing.T, plugins string) (dir string, env map[strin
 		".gitignore":          "node_modules/\n",
 	})
 	gitIn(t, dir, env, "init", "-q", "-b", "main")
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	commitAll(t, dir, env)
 	args := []string{"init", "--kind", "project", "--rulebook", built.name, "--from", source.bare,
 		"--version", built.version, "--tags", "part:go"}

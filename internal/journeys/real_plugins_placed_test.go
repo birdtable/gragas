@@ -15,6 +15,7 @@ import (
 
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	testenv "github.com/birdtable/go-testkit"
 )
 
@@ -126,6 +127,8 @@ func inFolders(t *testing.T, first int) {
 			// the printed installs write node_modules, which no project commits
 			put(t, dir, map[string]string{".gitignore": "node_modules/\n"})
 			gitIn(t, dir, env, "init", "-q", "-b", "main")
+			gittest.SetConfig(t, dir, "gc.auto", "0")
+			gittest.SetConfig(t, dir, "maintenance.auto", "false")
 			commitAll(t, dir, env)
 			var ci []string
 			lines := map[string][]wiringLine{}
