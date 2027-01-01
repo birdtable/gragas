@@ -1,0 +1,439 @@
+# A throwaway run of the joined head on its branch: the static task, three tasks, named tests, and one check and two
+# proof shards of a public commit of birdtable/rulebook by a gragas built from this head. It is never landed.
+name: try-drain-join-9
+
+on:
+  push:
+    branches: [try-drain-join-9]
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: static
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: birdtable/ci
+          ref: 54d946078b519938b8fda827e099a7fc2b531dd4
+          path: .birdtable-ci
+          persist-credentials: false
+      - run: mv .birdtable-ci "$RUNNER_TEMP/birdtable-ci"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - if: ${{ !cancelled() }}
+        name: the packages of core
+        env:
+          DOMAIN: core
+          DOMAIN_PKGS: "{}"
+          DOMAINS_FILE: gate/domains.txt
+          MODULES: '["."]'
+        run: |
+          pkgs=$(bash "$RUNNER_TEMP/birdtable-ci/go-lib/pkgs.sh")
+          echo "CI_PKGS=$pkgs" >> "$GITHUB_ENV"
+      - if: ${{ !cancelled() }}
+        name: gofmt, go vet and golangci-lint on core
+        env:
+          DOMAIN: core
+          MODULES: '["."]'
+          WHOLE: "true"
+          LINT_SCOPE: changed
+          LINT_SUMMARY: "false"
+        run: bash "$RUNNER_TEMP/birdtable-ci/go-lib/static.sh"
+      - if: ${{ !cancelled() }}
+        name: the packages of internal
+        env:
+          DOMAIN: internal
+          DOMAIN_PKGS: "{}"
+          DOMAINS_FILE: gate/domains.txt
+          MODULES: '["."]'
+        run: |
+          pkgs=$(bash "$RUNNER_TEMP/birdtable-ci/go-lib/pkgs.sh")
+          echo "CI_PKGS=$pkgs" >> "$GITHUB_ENV"
+      - if: ${{ !cancelled() }}
+        name: gofmt, go vet and golangci-lint on internal
+        env:
+          DOMAIN: internal
+          MODULES: '["."]'
+          WHOLE: "true"
+          LINT_SCOPE: changed
+          LINT_SUMMARY: "false"
+        run: bash "$RUNNER_TEMP/birdtable-ci/go-lib/static.sh"
+      - if: ${{ !cancelled() }}
+        name: the packages of journeys
+        env:
+          DOMAIN: journeys
+          DOMAIN_PKGS: "{}"
+          DOMAINS_FILE: gate/domains.txt
+          MODULES: '["."]'
+        run: |
+          pkgs=$(bash "$RUNNER_TEMP/birdtable-ci/go-lib/pkgs.sh")
+          echo "CI_PKGS=$pkgs" >> "$GITHUB_ENV"
+      - if: ${{ !cancelled() }}
+        name: gofmt, go vet and golangci-lint on journeys
+        env:
+          DOMAIN: journeys
+          MODULES: '["."]'
+          WHOLE: "true"
+          LINT_SCOPE: changed
+          LINT_SUMMARY: "false"
+        run: bash "$RUNNER_TEMP/birdtable-ci/go-lib/static.sh"
+
+  try:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: ci-lists, run: .tools/bin/task ci-lists}
+          - {name: ci-os-calls, run: .tools/bin/task ci-os-calls}
+          - {name: ci-generated, run: .tools/bin/task ci-generated}
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - run: ${{ matrix.run }}
+
+  named:
+    name: named-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - if: ${{ !cancelled() }}
+        name: the named tests of ./internal
+        env:
+          PKG: ./internal
+          NAMES: "TestNoToolIsNamedInGragasGo|TestTheTreeKeepsTheTable|TestTheStandinModuleIsTheOneTheTreeHolds"
+        run: |
+          set -uo pipefail
+          code=0
+          go test -count=1 -v -timeout 20m -run "^($NAMES)\$" "$PKG" 2>&1 | tee "$RUNNER_TEMP/named.log" || code=$?
+          for name in ${NAMES//|/ }; do
+            if grep -q -- "^--- PASS: $name " "$RUNNER_TEMP/named.log"; then echo "TRIAL named: $name passed"; else echo "TRIAL named: $name did not pass"; code=1; fi
+          done
+          echo "TRIAL named: lines that say SKIP:"
+          grep -e '--- SKIP' "$RUNNER_TEMP/named.log" || echo "none"
+          exit "$code"
+      - if: ${{ !cancelled() }}
+        name: the named tests of ./internal/repo/gocode
+        env:
+          PKG: ./internal/repo/gocode
+          NAMES: "TestNoAdapterToolIsNamedInTheLinkOrTheCommandTree|TestOnlyMainExitsAndOnlyExitDeclaresACode"
+        run: |
+          set -uo pipefail
+          code=0
+          go test -count=1 -v -timeout 20m -run "^($NAMES)\$" "$PKG" 2>&1 | tee "$RUNNER_TEMP/named.log" || code=$?
+          for name in ${NAMES//|/ }; do
+            if grep -q -- "^--- PASS: $name " "$RUNNER_TEMP/named.log"; then echo "TRIAL named: $name passed"; else echo "TRIAL named: $name did not pass"; code=1; fi
+          done
+          echo "TRIAL named: lines that say SKIP:"
+          grep -e '--- SKIP' "$RUNNER_TEMP/named.log" || echo "none"
+          exit "$code"
+      - if: ${{ !cancelled() }}
+        name: the named tests of ./internal/core/api
+        env:
+          PKG: ./internal/core/api
+          NAMES: "TestBaselineCountsTheRuleThatStays|TestACopyThatChangesBeforeThePlanIsRefused|TestProjectInitWritesTheFileAtTheRootOnlyOnAYes|TestAPresetAfterAKilledRunWritesTheFileAtTheRoot"
+        run: |
+          set -uo pipefail
+          code=0
+          go test -count=1 -v -timeout 20m -run "^($NAMES)\$" "$PKG" 2>&1 | tee "$RUNNER_TEMP/named.log" || code=$?
+          for name in ${NAMES//|/ }; do
+            if grep -q -- "^--- PASS: $name " "$RUNNER_TEMP/named.log"; then echo "TRIAL named: $name passed"; else echo "TRIAL named: $name did not pass"; code=1; fi
+          done
+          echo "TRIAL named: lines that say SKIP:"
+          grep -e '--- SKIP' "$RUNNER_TEMP/named.log" || echo "none"
+          exit "$code"
+      - if: ${{ !cancelled() }}
+        name: the named tests of ./internal/host/jsonschema
+        env:
+          PKG: ./internal/host/jsonschema
+          NAMES: "TestNoFormatSchemaNamesATool"
+        run: |
+          set -uo pipefail
+          code=0
+          go test -count=1 -v -timeout 20m -run "^($NAMES)\$" "$PKG" 2>&1 | tee "$RUNNER_TEMP/named.log" || code=$?
+          for name in ${NAMES//|/ }; do
+            if grep -q -- "^--- PASS: $name " "$RUNNER_TEMP/named.log"; then echo "TRIAL named: $name passed"; else echo "TRIAL named: $name did not pass"; code=1; fi
+          done
+          echo "TRIAL named: lines that say SKIP:"
+          grep -e '--- SKIP' "$RUNNER_TEMP/named.log" || echo "none"
+          exit "$code"
+      - if: ${{ !cancelled() }}
+        name: the named tests of ./internal/repo/docs
+        env:
+          PKG: ./internal/repo/docs
+          NAMES: "TestEveryCommandAMessageNamesIsOfTheTree"
+        run: |
+          set -uo pipefail
+          code=0
+          go test -count=1 -v -timeout 20m -run "^($NAMES)\$" "$PKG" 2>&1 | tee "$RUNNER_TEMP/named.log" || code=$?
+          for name in ${NAMES//|/ }; do
+            if grep -q -- "^--- PASS: $name " "$RUNNER_TEMP/named.log"; then echo "TRIAL named: $name passed"; else echo "TRIAL named: $name did not pass"; code=1; fi
+          done
+          echo "TRIAL named: lines that say SKIP:"
+          grep -e '--- SKIP' "$RUNNER_TEMP/named.log" || echo "none"
+          exit "$code"
+      - if: ${{ !cancelled() }}
+        name: the named tests of ./internal/cli/root
+        env:
+          PKG: ./internal/cli/root
+          NAMES: "TestAPlanTakesNoAddressTyped|TestAFlagNameHasOneMeaningAndTypeInEveryCommand|TestTheLineForARuleWithNoWayOutParses"
+        run: |
+          set -uo pipefail
+          code=0
+          go test -count=1 -v -timeout 20m -run "^($NAMES)\$" "$PKG" 2>&1 | tee "$RUNNER_TEMP/named.log" || code=$?
+          for name in ${NAMES//|/ }; do
+            if grep -q -- "^--- PASS: $name " "$RUNNER_TEMP/named.log"; then echo "TRIAL named: $name passed"; else echo "TRIAL named: $name did not pass"; code=1; fi
+          done
+          echo "TRIAL named: lines that say SKIP:"
+          grep -e '--- SKIP' "$RUNNER_TEMP/named.log" || echo "none"
+          exit "$code"
+      - if: ${{ !cancelled() }}
+        name: the named tests of ./internal/journeys
+        env:
+          PKG: ./internal/journeys
+          NAMES: "TestASecondReaderHoldsTheManifestToTheCommittedFiles"
+        run: |
+          set -uo pipefail
+          code=0
+          go test -count=1 -v -timeout 20m -run "^($NAMES)\$" "$PKG" 2>&1 | tee "$RUNNER_TEMP/named.log" || code=$?
+          for name in ${NAMES//|/ }; do
+            if grep -q -- "^--- PASS: $name " "$RUNNER_TEMP/named.log"; then echo "TRIAL named: $name passed"; else echo "TRIAL named: $name did not pass"; code=1; fi
+          done
+          echo "TRIAL named: lines that say SKIP:"
+          grep -e '--- SKIP' "$RUNNER_TEMP/named.log" || echo "none"
+          exit "$code"
+
+  check:
+    name: rulebook-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: birdtable/rulebook
+          ref: 0d2e6ba289783938fafd0757d9f60d02c6a64d08
+          path: .rulebook-trial
+          fetch-depth: 0
+          persist-credentials: false
+      - run: mv .rulebook-trial "$RUNNER_TEMP/rulebook-trial"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: gragas of this head
+        env:
+          CGO_ENABLED: "1"
+          GOFLAGS: -mod=readonly
+          GOWORK: "off"
+        run: go build -trimpath -buildvcs=true -ldflags "-X main.commit=$GITHUB_SHA" -o "$RUNNER_TEMP/ours/gragas" ./cmd/gragas
+      - name: the rulebook's own prepare script, with this gragas in place of its pinned one
+        working-directory: ${{ runner.temp }}/rulebook-trial
+        run: |
+          set -euo pipefail
+          line='bash .github/ci/gragas-build.sh "$dir"'
+          [ "$(grep -c -x -F -- "$line" .github/ci/prepare.sh)" = 1 ]
+          sed 's#^bash \.github/ci/gragas-build\.sh "\$dir"$#cp -r "$RUNNER_TEMP/ours" "$dir"#' .github/ci/prepare.sh >"$RUNNER_TEMP/prepare-trial.sh"
+          if grep -q -x -F -- "$line" "$RUNNER_TEMP/prepare-trial.sh"; then exit 1; fi
+          bash "$RUNNER_TEMP/prepare-trial.sh"
+      - name: gragas check
+        working-directory: ${{ runner.temp }}/rulebook-trial
+        run: |
+          code=0
+          GRAGAS_BASE_REF=origin/main gragas check || code=$?
+          echo "TRIAL gragas check ended $code"
+          exit "$code"
+
+  eslint:
+    name: rulebook-eslint-2
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: birdtable/rulebook
+          ref: 0d2e6ba289783938fafd0757d9f60d02c6a64d08
+          path: .rulebook-trial
+          fetch-depth: 0
+          persist-credentials: false
+      - run: mv .rulebook-trial "$RUNNER_TEMP/rulebook-trial"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: a build of this head that says how long each plugin call and tool step took
+        run: |
+          mkdir "$RUNNER_TEMP/times"
+          python3 - "$RUNNER_TEMP/times" <<'PY'
+          import json, sys
+          out = sys.argv[1]
+
+          def once(text, old, new):
+              assert text.count(old) == 1, old
+              return text.replace(old, new)
+
+          call = open("internal/host/plugin/call.go").read()
+          call = once(call, '\t"fmt"\n', '\t"fmt"\n\t"os"\n\t"time"\n')
+          call = once(call, "\treturn timed(o.host.cfg.Clock,", """\tc := told()
+          \tid := fmt.Sprintf("plugin=%s op=%s target=%s round=%d bytes=%d", c.Plugin, c.Op, c.Target, c.Round, c.Bytes)
+          \tfmt.Fprintf(os.Stderr, "TRIAL call start %s\\n", id)
+          \tbegan := time.Now()
+          \tdefer func() {
+          \t\tfmt.Fprintf(os.Stderr, "TRIAL call end %s took=%s\\n", id, time.Since(began).Round(time.Millisecond))
+          \t}()
+          \treturn timed(o.host.cfg.Clock,""")
+          step = open("internal/host/tool/step.go").read()
+          step = once(step, "\tout, err := b.t.start(ctx, l)\n", """\tfmt.Fprintf(os.Stderr, "TRIAL tool start %s round=%d step=%d\\n", j.grant, round, step)
+          \tbegan := time.Now()
+          \tout, err := b.t.start(ctx, l)
+          \tfmt.Fprintf(os.Stderr, "TRIAL tool end %s round=%d step=%d took=%s\\n", j.grant, round, step, time.Since(began).Round(time.Millisecond))
+          """)
+          replace = {}
+          for name, text in (("internal/host/plugin/call.go", call), ("internal/host/tool/step.go", step)):
+              path = out + "/" + name.replace("/", "-")
+              open(path, "w").write(text)
+              replace[name] = path
+          json.dump({"Replace": replace}, open(out + "/overlay.json", "w"))
+          PY
+      - name: gragas of this head
+        env:
+          CGO_ENABLED: "1"
+          GOFLAGS: -mod=readonly
+          GOWORK: "off"
+        run: go build -overlay "$RUNNER_TEMP/times/overlay.json" -trimpath -buildvcs=true -ldflags "-X main.commit=$GITHUB_SHA" -o "$RUNNER_TEMP/ours/gragas" ./cmd/gragas
+      - name: the rulebook's own prepare script, with this gragas in place of its pinned one
+        working-directory: ${{ runner.temp }}/rulebook-trial
+        run: |
+          set -euo pipefail
+          line='bash .github/ci/gragas-build.sh "$dir"'
+          [ "$(grep -c -x -F -- "$line" .github/ci/prepare.sh)" = 1 ]
+          sed 's#^bash \.github/ci/gragas-build\.sh "\$dir"$#cp -r "$RUNNER_TEMP/ours" "$dir"#' .github/ci/prepare.sh >"$RUNNER_TEMP/prepare-trial.sh"
+          if grep -q -x -F -- "$line" "$RUNNER_TEMP/prepare-trial.sh"; then exit 1; fi
+          bash "$RUNNER_TEMP/prepare-trial.sh"
+      - name: ESLint shard 2 of 4, under the time its own CI gives it
+        working-directory: ${{ runner.temp }}/rulebook-trial
+        run: |
+          code=0
+          timeout 15m .github/ci/prove-eslint.sh 2 4 || code=$?
+          echo "TRIAL eslint shard 2 ended $code"
+          exit "$code"
+
+  ast-grep:
+    name: rulebook-ast-grep-1
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: birdtable/rulebook
+          ref: 0d2e6ba289783938fafd0757d9f60d02c6a64d08
+          path: .rulebook-trial
+          fetch-depth: 0
+          persist-credentials: false
+      - run: mv .rulebook-trial "$RUNNER_TEMP/rulebook-trial"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: a build of this head that says how long each plugin call and tool step took
+        run: |
+          mkdir "$RUNNER_TEMP/times"
+          python3 - "$RUNNER_TEMP/times" <<'PY'
+          import json, sys
+          out = sys.argv[1]
+
+          def once(text, old, new):
+              assert text.count(old) == 1, old
+              return text.replace(old, new)
+
+          call = open("internal/host/plugin/call.go").read()
+          call = once(call, '\t"fmt"\n', '\t"fmt"\n\t"os"\n\t"time"\n')
+          call = once(call, "\treturn timed(o.host.cfg.Clock,", """\tc := told()
+          \tid := fmt.Sprintf("plugin=%s op=%s target=%s round=%d bytes=%d", c.Plugin, c.Op, c.Target, c.Round, c.Bytes)
+          \tfmt.Fprintf(os.Stderr, "TRIAL call start %s\\n", id)
+          \tbegan := time.Now()
+          \tdefer func() {
+          \t\tfmt.Fprintf(os.Stderr, "TRIAL call end %s took=%s\\n", id, time.Since(began).Round(time.Millisecond))
+          \t}()
+          \treturn timed(o.host.cfg.Clock,""")
+          step = open("internal/host/tool/step.go").read()
+          step = once(step, "\tout, err := b.t.start(ctx, l)\n", """\tfmt.Fprintf(os.Stderr, "TRIAL tool start %s round=%d step=%d\\n", j.grant, round, step)
+          \tbegan := time.Now()
+          \tout, err := b.t.start(ctx, l)
+          \tfmt.Fprintf(os.Stderr, "TRIAL tool end %s round=%d step=%d took=%s\\n", j.grant, round, step, time.Since(began).Round(time.Millisecond))
+          """)
+          replace = {}
+          for name, text in (("internal/host/plugin/call.go", call), ("internal/host/tool/step.go", step)):
+              path = out + "/" + name.replace("/", "-")
+              open(path, "w").write(text)
+              replace[name] = path
+          json.dump({"Replace": replace}, open(out + "/overlay.json", "w"))
+          PY
+      - name: gragas of this head
+        env:
+          CGO_ENABLED: "1"
+          GOFLAGS: -mod=readonly
+          GOWORK: "off"
+        run: go build -overlay "$RUNNER_TEMP/times/overlay.json" -trimpath -buildvcs=true -ldflags "-X main.commit=$GITHUB_SHA" -o "$RUNNER_TEMP/ours/gragas" ./cmd/gragas
+      - name: the rulebook's own prepare script, with this gragas in place of its pinned one
+        working-directory: ${{ runner.temp }}/rulebook-trial
+        run: |
+          set -euo pipefail
+          line='bash .github/ci/gragas-build.sh "$dir"'
+          [ "$(grep -c -x -F -- "$line" .github/ci/prepare.sh)" = 1 ]
+          sed 's#^bash \.github/ci/gragas-build\.sh "\$dir"$#cp -r "$RUNNER_TEMP/ours" "$dir"#' .github/ci/prepare.sh >"$RUNNER_TEMP/prepare-trial.sh"
+          if grep -q -x -F -- "$line" "$RUNNER_TEMP/prepare-trial.sh"; then exit 1; fi
+          bash "$RUNNER_TEMP/prepare-trial.sh"
+      - name: ast-grep shard 1 of 4, under the time its own CI gives it
+        working-directory: ${{ runner.temp }}/rulebook-trial
+        run: |
+          code=0
+          timeout 55m .github/ci/prove-ast-grep.sh 1 4 || code=$?
+          echo "TRIAL ast-grep shard 1 ended $code"
+          exit "$code"
