@@ -25,6 +25,16 @@ func judgedByValue(t *testing.T, s builtSource) {
 		switch r := in.(type) {
 		case *plugin.BuildRequest:
 			packages, changed = r.Packages, r.Changed
+			// a config holds a key once: one the own file gives stands as its line alone
+			beside, _ := besideOf(r.Own)
+			for i := range packages {
+				packages[i].Entries = slices.DeleteFunc(slices.Clone(packages[i].Entries), func(e plugin.BuildEntry) bool {
+					return slices.ContainsFunc(strings.Split(beside, "\n"), func(l string) bool {
+						own, refused := entryOf(strings.TrimSpace(l), "")
+						return refused == nil && own.Key == e.Key
+					})
+				})
+			}
 		case *plugin.CompareRequest:
 			packages = r.Packages
 		}
