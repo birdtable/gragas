@@ -29,11 +29,19 @@ func offNamed(theirs canon.Value) plugin.CompareLine {
 		Verdict: plugin.VerdictWeaker, Looser: &yes, Theirs: theirs, Folders: []string{}}
 }
 
-// numbered is "a off" at the first line of the project's config, with its record.
+// numbered is "a off" at the first line of the project's config, holding in
+// folders, with a record of it in each, the project's own where none is named.
 func numbered(folders ...string) (plugin.CompareLine, string) {
 	line := offNamed(canon.String("off"))
 	line.Line, line.EndLine, line.Folders = 1, 1, folders
-	return line, `{"file":"` + ownConfigName + `","format":1,"kind":"weaker","rule":"go.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	if len(folders) == 0 {
+		folders = []string{""}
+	}
+	var rows string
+	for _, folder := range folders {
+		rows += `{"file":"` + ownConfigName + `","folder":"` + folder + `","format":2,"kind":"weaker","rule":"go.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	}
+	return line, rows
 }
 
 // ownOffCase is a project whose config switches go.errors.9 off, with what
@@ -131,7 +139,15 @@ func TestARecordedOffInTheProjectsOwnConfigFailsNothing(t *testing.T) {
 	t.Parallel()
 	object := canon.Object{"severity": canon.String("off"), "options": canon.Object{}}
 	ofObject := strings.Replace(offRecord(ownConfigName, "off"), `"theirs":"\"off\""`, `"theirs":"{\"options\":{},\"severity\":\"off\"}"`, 1)
+	line, lineRow := numbered()
+	second := line
+	second.Line, second.EndLine = 2, 2
+	both, bothRows := numbered("", "web")
 	for name, c := range map[string]ownOffCase{
+		"a line with a number":                {record: lineRow, lines: []plugin.CompareLine{line}},
+		"a line with a number, unseen":        {record: lineRow, lines: []plugin.CompareLine{line}, unseen: true},
+		"two lines with a number, held":       {config: "a off\na off\n", record: lineRow + lineRow, lines: []plugin.CompareLine{line, second}},
+		"a numbered line in two folders held": {record: bothRows, lines: []plugin.CompareLine{both}, unseen: true},
 		"nothing unseen":                      {},
 		"beside an unseen part":               {unseen: true},
 		"a value that is a setting":           {lines: []plugin.CompareLine{offNamed(object)}, record: ofObject},
@@ -166,18 +182,16 @@ func TestARecordedOffExcusesNothingElse(t *testing.T) {
 	ofLimited := strings.Replace(offRecord(ownConfigName, "off"), `"theirs":"\"off\""`, `"theirs":"{\"files\":[\"old/**\"],\"severity\":\"off\"}"`, 1)
 	line, lineRow := numbered()
 	moved, _ := numbered("", "web")
-	second := line
-	second.Line, second.EndLine = 2, 2
+	_, webRow := numbered("web")
 	for name, c := range map[string]ownOffCase{
 		"recorded warn, found off":        {record: offRecord(ownConfigName, "warn"), lines: []plugin.CompareLine{offNamed(off)}, unseen: true},
 		"a value of warn on that line":    {record: strings.Replace(offRecord(ownConfigName, "off"), `\"off\"`, `\"warn\"`, 1), lines: []plugin.CompareLine{offNamed(canon.String("warn"))}},
 		"recorded off, not off in effect": {config: "a off\na on false\n"},
 		"off in a second folder too":      {lines: []plugin.CompareLine{inFolders}},
 		"off for some files only":         {record: ofLimited, lines: []plugin.CompareLine{offNamed(limited)}},
-		"a line with a number":            {record: lineRow, lines: []plugin.CompareLine{line}},
-		"a line with a number, unseen":    {record: lineRow, lines: []plugin.CompareLine{line}, unseen: true},
-		"two lines with a number, held":   {config: "a off\na off\n", record: lineRow + lineRow, lines: []plugin.CompareLine{line, second}},
 		"a numbered line in two folders":  {record: lineRow, lines: []plugin.CompareLine{moved}},
+		"two folders, unseen":             {record: lineRow, lines: []plugin.CompareLine{moved}, unseen: true},
+		"recorded for another folder":     {record: webRow, lines: []plugin.CompareLine{line}},
 		"two settings, one recorded":      {lines: []plugin.CompareLine{offNamed(off), offNamed(off)}},
 		"a rule bound to two keys":        {config: "a off\nb on true\n", twoKey: true},
 		"recorded for a package's config": {record: offRecord("web/"+ownConfigName, "off")},

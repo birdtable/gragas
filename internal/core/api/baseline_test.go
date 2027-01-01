@@ -334,7 +334,7 @@ func TestACheckTellsAToolNeverRecordedFromOneRecordedWithNone(t *testing.T) {
 // Risk: the run says there is nothing to record, and nothing is written.
 func TestARecordThatCannotBeWrittenIsSaid(t *testing.T) {
 	t.Parallel()
-	head := `{"file":"a.go","format":1,"kind":"weaker","rule":"std.errors.1","text":"`
+	head := `{"file":"a.go","folder":"","format":2,"kind":"weaker","rule":"std.errors.1","text":"`
 	tail := `","theirs":"1","tool":"other"}` + "\n"
 	for room, fits := range map[int]bool{1: false, 4096: true} {
 		c := countedProject(t, head+strings.Repeat("x", release.MaxFile-len(head)-len(tail)-room)+tail)
@@ -457,7 +457,7 @@ func TestAReportOutsideTheWorkingFolderIsRead(t *testing.T) {
 // Risk: the list leave prints from is lost at the next gragas baseline.
 func TestBaselineLeavesTheLinesThatAreGone(t *testing.T) {
 	t.Parallel()
-	const gone = `{"file":"a.go","format":1,"kind":"weaker-gone","rule":"std.errors.4","text":"x off","theirs":"\"off\"","tool":"golangci-lint"}` + "\n"
+	const gone = `{"file":"a.go","folder":"","format":2,"kind":"weaker-gone","rule":"std.errors.4","text":"x off","theirs":"\"off\"","tool":"golangci-lint"}` + "\n"
 	const tool = `{"format":1,"kind":"tool","tool":"golangci-lint"}` + "\n"
 	c := countedProject(t, tool+gone)
 	c.record(t, c.report(findings()))

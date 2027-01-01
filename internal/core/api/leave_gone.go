@@ -33,7 +33,7 @@ func (r *leaveRun) putBackSaid(say func(string) string) []string {
 	type row struct{ file, text string }
 	type of struct {
 		row
-		tool, rule string
+		tool, rule, folder string
 	}
 	each, times := map[of]int{}, map[row]int{}
 	var rows []row
@@ -43,8 +43,8 @@ func (r *leaveRun) putBackSaid(say func(string) string) []string {
 		if times[k] == 0 {
 			rows = append(rows, k)
 		}
-		each[of{k, l.Tool, l.Rule}]++
-		times[k] = max(times[k], each[of{k, l.Tool, l.Rule}])
+		each[of{k, l.Tool, l.Rule, l.Folder}]++
+		times[k] = max(times[k], each[of{k, l.Tool, l.Rule, l.Folder}])
 	}
 	slices.SortStableFunc(rows, func(a, b row) int { return strings.Compare(a.file, b.file) })
 	var out []string

@@ -18,9 +18,9 @@ const (
 	weakerText = "b on {\"max\":9}"
 	// standinRow names the stand-in as a tool the record was written for
 	standinRow = `{"format":1,"kind":"tool","tool":"standin"}` + "\n"
-	weakerLine = `{"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"go.errors.9","text":"b on {\"max\":9}","theirs":"\"9\"","tool":"standin"}` + "\n"
+	weakerLine = `{"file":"` + ownAt + `","folder":"","format":2,"kind":"weaker","rule":"go.errors.9","text":"b on {\"max\":9}","theirs":"\"9\"","tool":"standin"}` + "\n"
 	weakerHeld = standinRow + weakerLine
-	weakerNone = standinRow + `{"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"go.errors.9","text":"b on {\"max\":3}","theirs":"\"9\"","tool":"standin"}` + "\n"
+	weakerNone = standinRow + `{"file":"` + ownAt + `","folder":"","format":2,"kind":"weaker","rule":"go.errors.9","text":"b on {\"max\":3}","theirs":"\"9\"","tool":"standin"}` + "\n"
 	// otherTool is a record that names another tool and not the stand-in
 	otherTool = `{"format":1,"kind":"tool","tool":"elsewhere"}` + "\n"
 )
@@ -110,6 +110,32 @@ func TestAWeakerLineFailsUnlessItIsRecorded(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestARecordWhoseLinesSayNoFolder: a row with a text in the form it had before
+// a line said its folder fails the check with its line and what to do, and one
+// such record at the merge base is a row saying it was not compared.
+// Risk: a project is red with no way said, or a folder gained since the base
+// passes in silence.
+func TestARecordWhoseLinesSayNoFolder(t *testing.T) {
+	t.Parallel()
+	old := strings.Replace(weakerHeld, `"folder":"","format":2`, `"format":1`, 1)
+	line := plugin.CompareLine{File: ownAt, Line: 1, EndLine: 1, Rule: "go.errors.9",
+		Verdict: plugin.VerdictWeaker, Looser: new(true), Theirs: canon.String("9"), Folders: []string{}}
+
+	here := weakerChecked(t, map[string]string{weakerFile: old}, nil, boundStandin(t), line)
+	if !slices.ContainsFunc(here.Findings, func(f model.GateFinding) bool {
+		return f.Fails() && f.File == weakerFile && strings.Contains(f.Msg, "has no folder") && strings.Contains(f.Fix, "each line of standin") && strings.Contains(f.Fix, "type gragas upgrade")
+	}) {
+		t.Errorf("no failing finding that says what to do: %+v", here.Findings)
+	}
+
+	since := weakerChecked(t, map[string]string{weakerFile: weakerHeld}, map[string]string{weakerFile: old}, boundStandin(t), line)
+	if !slices.ContainsFunc(since.NotChecked, func(n model.NotChecked) bool {
+		return strings.Contains(n.Msg, "since the merge base was not checked")
+	}) {
+		t.Errorf("no row says the record was not compared: %+v", since.NotChecked)
 	}
 }
 

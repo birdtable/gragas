@@ -16,7 +16,7 @@ const putBack = "recorded lines of yours that are no longer in your files, to pu
 
 // goneRecordLine is a line of the record of weaker lines in file.
 func goneRecordLine(kind, file, rule, text string) string {
-	return `{"file":"` + file + `","format":1,"kind":"` + kind + `","rule":"` + rule + `","text":"` + text + `","theirs":"\"off\"","tool":"standin"}` + "\n"
+	return `{"file":"` + file + `","folder":"","format":2,"kind":"` + kind + `","rule":"` + rule + `","text":"` + text + `","theirs":"\"off\"","tool":"standin"}` + "\n"
 }
 
 // TestLeavingPrintsARecordedLineThatWasTakenOut: leave prints each line the
@@ -28,6 +28,7 @@ func TestLeavingPrintsARecordedLineThatWasTakenOut(t *testing.T) {
 	const own, a = "own.conf", "base.errors.9"
 	weaker, goneRow := goneRecordLine("weaker", own, a, "a off"), goneRecordLine("weaker-gone", own, a, "a off")
 	value := `{"file":"` + own + `","folder":"","format":1,"kind":"weaker-value-gone","rule":"base.errors.9","theirs":"\"warn\"","tool":"standin"}` + "\n"
+	inWeb := strings.Replace(weaker, `"folder":""`, `"folder":"web"`, 1)
 	heldValue := strings.Replace(value, "weaker-value-gone", "weaker-value", 1)
 	for name, c := range map[string]struct {
 		record string
@@ -42,6 +43,8 @@ func TestLeavingPrintsARecordedLineThatWasTakenOut(t *testing.T) {
 		"one held, one kept as gone":      {record: weaker + goneRow, files: map[string]string{own: "a off\n"}, want: []string{`own.conf: "a off"`}},
 		"one line weaker than two rules":  {record: weaker + goneRecordLine("weaker", own, "base.errors.8", "a off"), files: map[string]string{own: "a off\n"}},
 		"taken out, weaker than two":      {record: weaker + goneRecordLine("weaker", own, "base.errors.8", "a off"), files: map[string]string{own: "b\n"}, want: []string{`own.conf: "a off"`}},
+		"one line in two folders":         {record: weaker + inWeb, files: map[string]string{own: "a off\n"}},
+		"taken out, in two folders":       {record: weaker + inWeb, files: map[string]string{own: "b\n"}, want: []string{`own.conf: "a off"`}},
 		"a value over several lines":      {record: goneRecordLine("weaker", own, a, "a: [ b ]"), files: map[string]string{own: "a: [\n  b\n]\n"}},
 		"a value over several, taken out": {record: goneRecordLine("weaker", own, a, "a: [ b ]"), files: map[string]string{own: "a: [\n]\n"}, want: []string{`own.conf: "a: [ b ]"`}},
 		"a file that is gone":             {record: weaker, want: []string{`own.conf, which is gone: "a off"`}},
@@ -181,7 +184,7 @@ func TestLeavingAProjectInAFolderReadsWhatInitRecorded(t *testing.T) {
 
 	initiates()
 	recorded, _ := w.File(root, weakerFile)
-	if !strings.Contains(recorded, `"file":"svc/`+ownAt+`","format":1,"kind":"weaker"`) {
+	if !strings.Contains(recorded, `"file":"svc/`+ownAt+`","folder":"","format":2,"kind":"weaker"`) {
 		t.Errorf("the record holds %q, want its file named from the repository's root", recorded)
 	}
 	if got := leaveSaid("leave-1"); got != nil {

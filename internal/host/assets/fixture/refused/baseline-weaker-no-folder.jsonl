@@ -1,0 +1,1 @@
+{"format":2,"kind":"weaker","tool":"golangci-lint","rule":"","file":".golangci.yml","text":"- internal/old/","theirs":"\"internal/old/\""}

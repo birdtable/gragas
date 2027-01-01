@@ -14,8 +14,27 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// recordFormat is the format of a line of the record.
-const recordFormat = 1
+// recordFormat is the format of a line of the record, and textFormat that of a
+// weaker or gone line with a text, which says the folder the line holds in.
+const (
+	recordFormat = 1
+	textFormat   = 2
+)
+
+// NoFolder is the refusal of a weaker or gone line of Tool with a text, written
+// before such a line said its folder. Nothing says which folder it was for.
+type NoFolder struct {
+	*FileError
+	Tool string
+}
+
+// Unwrap is the refusal of the line, for those that ask for a *FileError.
+func (e *NoFolder) Unwrap() error { return e.FileError }
+
+// NoFolderWay is what to do about a NoFolder of tool, which is said.
+func NoFolderWay(tool string) string {
+	return "take out of the record each line of " + tool + " whose kind is tool or begins with weaker, and type gragas upgrade, which writes them again"
+}
 
 // recordName names the record in a refusal.
 const recordName = "the record of weaker lines and old findings"
@@ -39,9 +58,9 @@ const (
 
 // WeakerLine is one weaker line: the Tool whose plugin named it, the rule it
 // is weaker than, "" for a setting no rule names, and the file it is in, from the project's root. A line of a
-// file is told by its Text and by Theirs, the value the plugin says, as the
-// text may be the line of the key alone. A value of a config that is code is
-// told by the Folder it holds in and by Theirs. Theirs is the value as
+// file is told by its Text, the Folder it holds in and Theirs, the value the
+// plugin says, as the text may be the line of the key alone. A value of a config
+// that is code has no text, and is told by Folder and Theirs. Theirs is the value as
 // canonical JSON. It holds no line number, so a line that moves in its file
 // stays the same one.
 type WeakerLine struct{ Tool, Rule, File, Text, Folder, Theirs string }
@@ -77,6 +96,7 @@ type textRow struct {
 	Tool   string `json:"tool"`
 	Rule   string `json:"rule"`
 	File   string `json:"file"`
+	Folder string `json:"folder"`
 	Text   string `json:"text"`
 	Theirs string `json:"theirs"`
 }
@@ -133,18 +153,34 @@ func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 	for raw := range bytes.Lines(data) {
 		n++
 		var row recordRow
-		if _, err := readFile(file, recordName, recordFormat, raw, &row); err != nil {
+		members, err := readFile(file, recordName, textFormat, raw, &row)
+		if err != nil {
 			return WeakerRecord{}, atLine(err, n)
 		}
 		c := &faults{file: file, line: n}
 		c.oneOf("", "kind", row.Kind, []string{kindTool, kindWeaker, kindWeakerValue, kindGone, kindGoneValue, kindCommentTool, kindComment, kindFindingTool, kindFindings})
 		c.str("", "tool", row.Tool)
 		l := WeakerLine{Tool: row.Tool, Rule: row.Rule, File: row.File, Theirs: row.Theirs}
+		saysFolder := row.Kind == kindWeaker || row.Kind == kindGone
+		switch {
+		case c.err != nil:
+		case saysFolder && row.Format != textFormat:
+			c.fail("", "has no folder: %s", NoFolderWay(plainWord(row.Tool).String()))
+			refused, _ := errors.AsType[*FileError](c.err)
+			return WeakerRecord{}, &NoFolder{FileError: refused, Tool: row.Tool}
+		case saysFolder:
+			if _, said := members["folder"]; !said {
+				c.fail("", "has no folder: write the folder the line holds in, \"\" for the project's own")
+			}
+		case row.Format != recordFormat:
+			c.fail("", "format %d is that of a weaker line with a text: write \"format\":%d", row.Format, recordFormat)
+		}
 		switch row.Kind {
 		case kindWeaker, kindGone, kindComment:
 			l.Text = row.Text
 			c.str("", "text", row.Text)
-		case kindWeakerValue, kindGoneValue:
+		}
+		if saysFolder || row.Kind == kindWeakerValue || row.Kind == kindGoneValue {
 			l.Folder = row.Folder
 			if row.Folder != "" {
 				c.path("", "folder", row.Folder)
@@ -250,7 +286,7 @@ func weakerRows(lines []WeakerLine, text, value string) []any {
 			rows = append(rows, valueRow{recordFormat, value, l.Tool, l.Rule, l.File, l.Folder, l.Theirs})
 			continue
 		}
-		rows = append(rows, textRow{recordFormat, text, l.Tool, l.Rule, l.File, l.Text, l.Theirs})
+		rows = append(rows, textRow{textFormat, text, l.Tool, l.Rule, l.File, l.Folder, l.Text, l.Theirs})
 	}
 	return rows
 }

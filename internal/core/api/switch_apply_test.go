@@ -238,7 +238,7 @@ func TestASwitchWritesTheMoveAndItsYes(t *testing.T) {
 // Risk: the list leave prints from is lost at a switch.
 func TestASwitchLeavesTheLinesThatAreGone(t *testing.T) {
 	t.Parallel()
-	const gone = `{"file":"a.go","format":1,"kind":"weaker-gone","rule":"std.errors.1","text":"x off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	const gone = `{"file":"a.go","folder":"","format":2,"kind":"weaker-gone","rule":"std.errors.1","text":"x off","theirs":"\"off\"","tool":"standin"}` + "\n"
 	withGone := func(rules ...string) string {
 		have, err := project.ParseWeakerRecord(baselinesFile, []byte(swBaselines(t, rules...)+gone))
 		if err != nil {

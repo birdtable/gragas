@@ -589,7 +589,7 @@ func TestRealPluginsAGoProjectKeepsItsOwnSettings(t *testing.T) {
 			ends(t, "preset as recorded", run(t, a.dir, a.env, "preset", "--apply"), 0, "done")
 			commitAll(t, a.dir, a.env)
 			a.env["GRAGAS_BASE_REF"] = "main"
-			byHand := `{"file":"` + ownGolangci + `","format":1,"kind":"weaker","rule":"","text":"added by hand","theirs":"\"x\"","tool":"golangci-lint"}` + "\n"
+			byHand := `{"file":"` + ownGolangci + `","folder":"","format":2,"kind":"weaker","rule":"","text":"added by hand","theirs":"\"x\"","tool":"golangci-lint"}` + "\n"
 			at := strings.Index(record, `{"file":`)
 			if at < 0 {
 				t.Fatalf("the record holds no line: %s", record)

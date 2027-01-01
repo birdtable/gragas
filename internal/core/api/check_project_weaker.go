@@ -57,9 +57,9 @@ func (c *placedCheck) noteLocked(k ownWeaker) {
 	}
 }
 
-// weakerOf is what the record holds of line, which the plugin of tool named: a
-// line of a file by its text and value, and a config that is code, which has no
-// line, by the value in force, once for each folder it holds in. A line
+// weakerOf is what the record holds of line, which the plugin of tool named, once
+// for each folder it holds in: a line of a file by its text and value, and a
+// config that is code, which has no line, by the value in force. A line
 // of no rule is held with an empty rule. There is none of a text that was not
 // read, and of no value or one
 // that holds a login or the project's place on this machine, since the record
@@ -69,12 +69,11 @@ func weakerOf(tool string, line plugin.CompareLine, files []plugin.File, root st
 	if theirs == "" || textLogin(theirs) || namesPlace(line.Theirs, root) {
 		return nil
 	}
+	text := ""
 	if line.Line > 0 {
-		text := heldText(files, line)
-		if text == "" {
+		if text = heldText(files, line); text == "" {
 			return nil
 		}
-		return []project.WeakerLine{{Tool: tool, Rule: line.Rule, File: line.File, Text: text, Theirs: theirs}}
 	}
 	folders := line.Folders
 	if len(folders) == 0 {
@@ -82,7 +81,7 @@ func weakerOf(tool string, line plugin.CompareLine, files []plugin.File, root st
 	}
 	var out []project.WeakerLine
 	for _, folder := range folders {
-		out = append(out, project.WeakerLine{Tool: tool, Rule: line.Rule, File: line.File, Folder: folder, Theirs: theirs})
+		out = append(out, project.WeakerLine{Tool: tool, Rule: line.Rule, File: line.File, Text: text, Folder: folder, Theirs: theirs})
 	}
 	return out
 }
@@ -243,8 +242,8 @@ func (c *placedCheck) takeRecorded(kept []bool, explained map[builtEntry]bool) {
 	}
 }
 
-// offAsRecorded says whether the entry of rule is off, and off is what lines,
-// all values of a config that is code, record of it. A finding carries no value, so this holds only of a rule bound
+// offAsRecorded says whether the entry of rule is off, and off is what lines
+// record of it, each in its folder. A finding carries no value, so this holds only of a rule bound
 // to one key, which a weaker line need not name, with every placed file of the
 // tool as built.
 func (c *placedCheck) offAsRecorded(rule builtEntry, lines []project.WeakerLine) bool {
@@ -258,8 +257,7 @@ func (c *placedCheck) offAsRecorded(rule builtEntry, lines []project.WeakerLine)
 			return false
 		}
 	}
-	// a line with a number is held by its text, not by the folders it holds in
-	if slices.ContainsFunc(lines, func(l project.WeakerLine) bool { return l.Text != "" || !saysOff(l.Theirs) }) {
+	if slices.ContainsFunc(lines, func(l project.WeakerLine) bool { return !saysOff(l.Theirs) }) {
 		return false
 	}
 	found := false
@@ -312,8 +310,12 @@ func (c *placedCheck) weakerRecord(file string) (out project.WeakerRecord, there
 		out = out.Renamed(project.CurrentIDs(c.in.book.Rules))
 	}
 	if err != nil {
+		fix := "put " + file + " back as git has it"
+		if old, ok := errors.AsType[*project.NoFolder](err); ok {
+			fix = project.NoFolderWay(c.say(old.Tool))
+		}
 		c.out.Findings = append(c.out.Findings, gateFinding(model.GateToolConfig, "file "+file, file, 0,
-			"no line of it is taken as recorded: "+c.say(err.Error()), "put "+file+" back as git has it"))
+			"no line of it is taken as recorded: "+c.say(err.Error()), fix))
 	}
 	return out, true, err == nil
 }

@@ -34,6 +34,15 @@ func TestAWeakerValueIsRecordedByWhatItIs(t *testing.T) {
 	login.Theirs = canon.String("https://me:s3cret@example.test/x")
 	ofLogin := strings.Replace(valueRecord, `\"warn\"`, `\"https://me:s3cret@example.test/x\"`, 1)
 	ofOff := strings.Replace(valueRecord, `\"warn\"`, `\"off\"`, 1)
+	numbered := func(folders ...string) plugin.CompareLine {
+		l := warn(folders...)
+		l.Line, l.EndLine, l.Theirs = 1, 1, canon.String("off")
+		return l
+	}
+	row := func(folder string) string {
+		return `{"file":"` + ownAt + `","folder":"` + folder + `","format":2,"kind":"weaker","rule":"go.errors.9","text":"b off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	}
+	unseen := []plugin.Unread{{File: ownAt, Why: "a part from a package"}}
 	for name, c := range map[string]struct {
 		line   plugin.CompareLine
 		two    bool // the line is named twice, as two settings of the rule
@@ -54,6 +63,9 @@ func TestAWeakerValueIsRecordedByWhatItIs(t *testing.T) {
 		"the same, a file not seen whole":     {line: warn(), record: valueRecord, own: "b off\n", unseen: []plugin.Unread{{File: ownAt, Why: "a part from a package"}}, fails: true},
 		"recorded off, found off":             {line: off, record: ofOff, own: "b off\n"},
 		"the same off, a file not seen whole": {line: off, record: ofOff, own: "b off\n", unseen: []plugin.Unread{{File: ownAt, Why: "a part from a package"}}},
+		"a numbered off, unseen":              {line: numbered(""), record: standinRow + row(""), own: "b off\n", unseen: unseen},
+		"a numbered off, a second folder":     {line: numbered("", "web"), record: standinRow + row(""), own: "b off\n", unseen: unseen, fails: true},
+		"a numbered off, both folders":        {line: numbered("", "web"), record: standinRow + row("") + row("web"), own: "b off\n", unseen: unseen},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -22,7 +22,7 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 	t.Parallel()
 	const off, upgrade = "a is off", "type gragas upgrade"
 	row := func(text string) string {
-		return `{"file":"` + ownAt + `","format":1,"kind":"weaker","rule":"go.errors.9","text":"` + text + `","theirs":"\"off\"","tool":"standin"}` + "\n"
+		return `{"file":"` + ownAt + `","folder":"","format":2,"kind":"weaker","rule":"go.errors.9","text":"` + text + `","theirs":"\"off\"","tool":"standin"}` + "\n"
 	}
 	weaker := func(at int, folders ...string) plugin.CompareLine {
 		return plugin.CompareLine{File: ownAt, Line: at, EndLine: at, Rule: "go.errors.9", Verdict: plugin.VerdictWeaker,

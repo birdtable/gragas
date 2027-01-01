@@ -679,7 +679,7 @@ func TestAWeakerLineOfAFoldersOwnConfigFailsUntilUpgradeRecordsIt(t *testing.T) 
 func TestAFolderThatWasNotComparedLeavesItsMissingRuleFailing(t *testing.T) {
 	t.Parallel()
 	yes := true
-	recorded := standinRow + `{"file":"standin.yml","format":1,"kind":"weaker","rule":"go.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
+	recorded := standinRow + `{"file":"standin.yml","folder":"","format":2,"kind":"weaker","rule":"go.errors.9","text":"a off","theirs":"\"off\"","tool":"standin"}` + "\n"
 	for name, fails := range map[string]bool{"one folder fails": true, "each folder compared (a control)": false} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

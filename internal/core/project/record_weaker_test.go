@@ -3,6 +3,7 @@ package project_test
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -29,7 +30,7 @@ func TestTheRecordOfWeakerLinesReadsBackWhatIsWritten(t *testing.T) {
 	}
 	const head = `{"file":"eslint.config.js",`
 	line := func(rule, text string) string {
-		return head + `"format":1,"kind":"weaker","rule":"` + rule + `","text":"` + text + `","theirs":"\"off\"","tool":"eslint"}` + "\n"
+		return head + `"folder":"","format":2,"kind":"weaker","rule":"` + rule + `","text":"` + text + `","theirs":"\"off\"","tool":"eslint"}` + "\n"
 	}
 	want := `{"format":1,"kind":"tool","tool":"eslint"}` + "\n" + `{"format":1,"kind":"tool","tool":"stylelint"}` + "\n" +
 		line("js.style.1", `\"no-var\": \"off\",`) + line("js.style.2", `\"eqeqeq\": \"off\",`) + line("js.style.2", `\"eqeqeq\": \"off\",`) +
@@ -62,22 +63,25 @@ func TestTheRecordOfWeakerLinesReadsBackWhatIsWritten(t *testing.T) {
 // refusal at its line, and a format of a later gragas is said to be one.
 func TestTheRecordOfWeakerLinesRefusesWhatItDoesNotHold(t *testing.T) {
 	t.Parallel()
-	const good = `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}` + "\n"
+	const good = `{"file":"a.js","folder":"","format":2,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}` + "\n"
 	for name, bad := range map[string]string{
 		"another kind":         `{"file":"a.js","format":1,"kind":"count","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
 		"a comment, no rule":   `{"file":"a.js","format":1,"kind":"comment","rule":"","text":"x","tool":"eslint"}`,
-		"no text":              `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":" ","theirs":"1","tool":"eslint"}`,
-		"no value":             `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","tool":"eslint"}`,
-		"a line, no tool":      `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1"}`,
+		"no text":              `{"file":"a.js","folder":"","format":2,"kind":"weaker","rule":"js.style.1","text":" ","theirs":"1","tool":"eslint"}`,
+		"no value":             `{"file":"a.js","folder":"","format":2,"kind":"weaker","rule":"js.style.1","text":"x","tool":"eslint"}`,
+		"a line, no tool":      `{"file":"a.js","folder":"","format":2,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1"}`,
 		"a tool's row, none":   `{"format":1,"kind":"tool","tool":""}`,
-		"a path outside":       `{"file":"../a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
-		"a key it has not":     `{"file":"a.js","format":1,"kind":"weaker","line":3,"rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
-		"not one canonical":    `{"rule":"js.style.1","file":"a.js","format":1,"kind":"weaker","text":"x","theirs":"1","tool":"eslint"}`,
+		"a path outside":       `{"file":"../a.js","folder":"","format":2,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"a key it has not":     `{"file":"a.js","folder":"","format":2,"kind":"weaker","line":3,"rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"not one canonical":    `{"rule":"js.style.1","file":"a.js","folder":"","format":2,"kind":"weaker","text":"x","theirs":"1","tool":"eslint"}`,
 		"no format":            `{"file":"a.js","kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
 		"format as a string":   `{"file":"a.js","format":"1","kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
 		"a count of none":      `{"count":0,"file":"a.js","format":1,"kind":"findings","rule":"js.style.1","tool":"eslint"}`,
 		"a count, no rule":     `{"count":1,"file":"a.js","format":1,"kind":"findings","tool":"eslint"}`,
 		"a counted tool, none": `{"format":1,"kind":"findings-tool","tool":""}`,
+		"a line, no folder":    `{"file":"a.js","format":2,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"a folder outside":     `{"file":"a.js","folder":"../web","format":2,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"a value, format 2":    `{"file":"a.js","folder":"","format":2,"kind":"weaker-value","rule":"js.style.1","theirs":"1","tool":"eslint"}`,
 	} {
 		_, err := project.ParseWeakerRecord(recordFile, []byte(good+bad+"\n"))
 		fileErr, ok := errors.AsType[*project.FileError](err)
@@ -85,10 +89,26 @@ func TestTheRecordOfWeakerLinesRefusesWhatItDoesNotHold(t *testing.T) {
 			t.Errorf("%s: %v, want a refusal of line 2", name, err)
 		}
 	}
-	later := `{"file":"a.js","format":2,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}` + "\n"
+	later := `{"file":"a.js","folder":"","format":3,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}` + "\n"
 	_, err := project.ParseWeakerRecord(recordFile, []byte(good+later))
 	if newer, ok := errors.AsType[*project.NewerFile](err); !ok || newer.Line != 2 {
 		t.Errorf("a later format: %v, want NewerFile at line 2", err)
+	}
+}
+
+// TestARecordOfALineThatSaysNoFolderIsRefused: a row with a text in the form it
+// had before a line said its folder is refused with its line, its tool and what
+// to do.
+// Risk: it is read as holding in one folder, or in every one.
+func TestARecordOfALineThatSaysNoFolderIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"weaker", "weaker-gone"} {
+		old := `{"format":1,"kind":"tool","tool":"eslint"}` + "\n" + `{"file":"a.js","format":1,"kind":"` + kind + `","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}` + "\n"
+		_, err := project.ParseWeakerRecord(recordFile, []byte(old))
+		refused, ok := errors.AsType[*project.NoFolder](err)
+		if !ok || refused.Line != 2 || refused.Tool != "eslint" || !strings.Contains(err.Error(), "type gragas upgrade") {
+			t.Errorf("%s: %v, want a refusal of line 2 that says what to do", kind, err)
+		}
 	}
 }
 

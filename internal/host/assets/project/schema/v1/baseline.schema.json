@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "baseline.schema.json",
-  "title": "A line of a project's .gragas/baseline.jsonl (format 1)",
+  "title": "A line of a project's .gragas/baseline.jsonl (format 1, and 2 for a weaker line with a text)",
   "description": "The record of weaker lines, those gone since, switching-off comments and old findings, one line for each. A project with no file has recorded none. internal/core/project reads it in Go and holds each kind to the keys it needs, with the file and line of each refusal",
   "type": "object",
   "additionalProperties": false,
@@ -23,12 +23,12 @@
     },
     "folder": {
       "type": "string",
-      "description": "weaker-value and weaker-value-gone: the folder the value holds in"
+      "description": "weaker, weaker-gone, weaker-value and weaker-value-gone: the folder the line or value holds in, empty for the project's own"
     },
     "format": {
       "type": "integer",
-      "const": 1,
-      "description": "the line's own version; the first is 1, and a newer one ends not ready"
+      "enum": [1, 2],
+      "description": "the line's own version: 2 for weaker and weaker-gone, which say a folder, and 1 for every other kind; a newer one ends not ready"
     },
     "kind": {
       "enum": [
@@ -66,6 +66,19 @@
       },
       "then": {
         "properties": {"rule": {"pattern": "\\S"}}
+      }
+    },
+    {
+      "if": {
+        "required": ["kind"],
+        "properties": {"kind": {"enum": ["weaker", "weaker-gone"]}}
+      },
+      "then": {
+        "required": ["folder", "text"],
+        "properties": {"format": {"const": 2}}
+      },
+      "else": {
+        "properties": {"format": {"const": 1}}
       }
     }
   ]
