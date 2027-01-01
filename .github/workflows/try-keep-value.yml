@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
@@ -33,11 +33,43 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: sh gate/ci-prepare.sh
-      # prints what check reads as the release's side where the pin gives a value
-      - run: git apply .github/try-keep-value.probe.patch
       - run: |
           code=0
           go test -count=1 -v -timeout 20m -run '^TestAWeakerValueKeptAtATerminalEndsCheckDone$' ./internal/journeys > "$RUNNER_TEMP/try.txt" 2>&1 || code=$?
           cat "$RUNNER_TEMP/try.txt"
           [ "$code" -eq 0 ]
           grep -q -e '--- PASS: TestAWeakerValueKeptAtATerminalEndsCheckDone ' "$RUNNER_TEMP/try.txt"
+
+  # The stand-in leaves the pin's change out of build, so the built file is without the changed value. check builds
+  # its own side with the same stand-in, so the test stops at "check with both", on the project's line as weaker.
+  # This job is green only where it stops there, with exit 1.
+  planted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - run: |
+          f=internal/journeys/keep_value_test.go
+          sed -i 's/packages, changed = r\.Packages, r\.Changed$/packages = r.Packages/' "$f"
+          [ "$(git diff --numstat -- "$f" | cut -f1)" = 1 ]
+          git diff -- "$f"
+          code=0
+          go test -count=1 -v -timeout 20m -run '^TestAWeakerValueKeptAtATerminalEndsCheckDone$' ./internal/journeys > "$RUNNER_TEMP/try.txt" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/try.txt"
+          [ "$code" -ne 0 ]
+          grep -q -e '--- FAIL: TestAWeakerValueKeptAtATerminalEndsCheckDone ' "$RUNNER_TEMP/try.txt"
+          sed -n '/check with both: exit 1, want 0$/,$p' "$RUNNER_TEMP/try.txt" > "$RUNNER_TEMP/stop.txt"
+          [ -s "$RUNNER_TEMP/stop.txt" ]
+          tr -s ' \t\r\n' ' ' < "$RUNNER_TEMP/stop.txt" | grep -E '(base\.errors\.1|errorlint).{0,200}weaker than|weaker than.{0,200}(base\.errors\.1|errorlint)' > /dev/null
+          # The three failures the test can report and go on from, all before that stop.
+          ! grep -e 'the run does not print the line to take out' -e 'and no other line of a rule' -e "the project's own file is" "$RUNNER_TEMP/try.txt"
