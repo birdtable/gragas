@@ -34,16 +34,16 @@ func ownScriptsSaid(files map[string]string) ([]audit.Finding, []audit.NotChecke
 		}
 		return "Makefile", nil, strings.Split(strings.TrimSpace(strings.TrimPrefix(recipe, "check:\n")), "\n"), ""
 	}
-	followed := audit.Follow(audit.FollowInput{Gates: gates, Read: read, Target: audit.GateTargets(audit.TierInput{}, makes)})
+	followed := audit.Follow(audit.FollowInput{Gates: gates, Read: read, Interpreters: interpreters(), Target: audit.GateTargets(audit.TierInput{}, makes)})
 	followed.Lost = append(followed.Lost, lost...)
 	return audit.CheckOwnScripts(audit.RepoRules{audit.KeyOwnScripts: "a.b.1"}, []string{"eslint", "biome"}, tracked, read, gates, followed)
 }
 
-const sh = "#!/bin/sh\necho ok\n"
+const sh = "#!sh\necho ok\n"
 
 // pushed is a project with a shell and a JavaScript script and a push hook.
 func pushed(hook string, more ...string) map[string]string {
-	files := map[string]string{"tools/leak.sh": sh, "tools/count.mjs": "1\n", "hooks/pre-push": "#!/bin/sh\nset -eu\n" + hook + "\n"}
+	files := map[string]string{"tools/leak.sh": sh, "tools/count.mjs": "1\n", "hooks/pre-push": "#!sh\nset -eu\n" + hook + "\n"}
 	for i := 0; i+1 < len(more); i += 2 {
 		files[more[i]] = more[i+1]
 	}
@@ -84,10 +84,10 @@ func TestThePushHookIsAskedForALintAndATestOfTheScripts(t *testing.T) {
 		"scripts of tests":          {map[string]string{"test/a.sh": sh, "pairs/b.mjs": "1", "vendor/c.sh": sh}, 0, false},
 		"configs and typescript":    {map[string]string{"eslint.config.mjs": "1", "a/vite.config.cjs": "1", "a.ts": "1"}, 0, false},
 		"only the hooks":            {map[string]string{"hooks/pre-push": sh, ".githooks/x.sh": sh}, 0, false},
-		"a test file":               {map[string]string{"a.sh": sh, "a-test.sh": sh, "hooks/pre-push": "#!/bin/sh\nset -e\nshellcheck a.sh\nsh a-test.sh\n"}, 0, false},
-		"shell with go test":        {map[string]string{"a.sh": sh, "hooks/pre-push": "#!/bin/sh\nset -e\nshellcheck a.sh\ngo test ./a\n"}, 0, false},
+		"a test file":               {map[string]string{"a.sh": sh, "a-test.sh": sh, "hooks/pre-push": "#!sh\nset -e\nshellcheck a.sh\nsh a-test.sh\n"}, 0, false},
+		"shell with go test":        {map[string]string{"a.sh": sh, "hooks/pre-push": "#!sh\nset -e\nshellcheck a.sh\ngo test ./a\n"}, 0, false},
 		"no hook":                   {map[string]string{"a.sh": sh}, 1, false},
-		"commit hook only":          {map[string]string{"a.sh": sh, "hooks/pre-commit": "#!/bin/sh\nset -e\nshellcheck a.sh\nnode --test\n"}, 1, false},
+		"commit hook only":          {map[string]string{"a.sh": sh, "hooks/pre-commit": "#!sh\nset -e\nshellcheck a.sh\nnode --test\n"}, 1, false},
 		"workflow only":             {map[string]string{"a.sh": sh, ".github/workflows/c.yml": "jobs:\n  t:\n    steps:\n      - run: shellcheck a.sh\n"}, 1, false},
 		"lefthook jobs":             {map[string]string{"a.sh": sh, "lefthook.yml": "pre-push:\n  jobs:\n    - run: shellcheck a.sh\n    - run: node --test\n"}, 0, false},
 		"pre-commit sets the hooks": {map[string]string{"a.sh": sh, ".pre-commit-config.yaml": "repos: []\n"}, 0, true},

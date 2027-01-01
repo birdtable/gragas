@@ -20,8 +20,8 @@ import (
 const (
 	prePush  = "hooks/pre-push"
 	vitest   = `{"scripts":{"test":"vitest run"}}`
-	npmTest  = "#!/bin/sh\nset -eu\nnpm test\n"
-	byScript = "#!/bin/sh\nset -eu\nnode tools/gate.mjs\n"
+	npmTest  = "#!sh\nset -eu\nnpm test\n"
+	byScript = "#!sh\nset -eu\nnode tools/gate.mjs\n"
 )
 
 // gatesSaid is what the four keys say of a project of files whose merge base
@@ -47,8 +47,17 @@ func gatesBeside(t *testing.T, before, files, untracked map[string]string, must 
 	for p, s := range untracked {
 		work[p] = &fstest.MapFile{Data: []byte(s)}
 	}
+	data, err := fs.ReadFile(os.DirFS("../../host/assets/audit"), "ci_words.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	words, err := project.ParseWords(data)
+	if err != nil {
+		t.Fatal(err)
+	}
 	a := coreapi.RepoAudit{History: w.Ports().History, FileNames: w.Ports().FileNames, Root: root, Src: work, Today: "2026-06-01",
-		Rules: map[string]string{audit.KeyCached: "t.cached", audit.KeySelected: "t.selected"}}
+		ScriptInterpreters: words.ScriptInterpreters,
+		Rules:              map[string]string{audit.KeyCached: "t.cached", audit.KeySelected: "t.selected"}}
 	if must {
 		a.Must = []string{audit.KeyCached, audit.KeySelected}
 		a.MustRules = map[string][]model.RuleID{audit.KeyCached: {"t.cached"}, audit.KeySelected: {"t.selected"}}
@@ -100,7 +109,7 @@ func TestTheGateKeysEndARunByWhatKeepsThemFromBeingJudged(t *testing.T) {
 		"in a script at the base too":    {moved, moved, true, 0, 0, 2},
 		"a script, no must rule":         {ts, moved, false, 0, 0, 0},
 		"a script beside a missing file": {ts, plus(moved, prePush, byScript+"./bin/gate\n"), true, 0, 2, 0},
-		"no test run":                    {ts, plus(ts, prePush, "#!/bin/sh\nset -eu\necho ok\n"), true, 0, 2, 0},
+		"no test run":                    {ts, plus(ts, prePush, "#!sh\nset -eu\necho ok\n"), true, 0, 2, 0},
 	} {
 		red, halting, counted := counts(gatesSaid(t, c.before, c.files, c.must))
 		if red != c.red || halting != c.halting || counted != c.counted {
@@ -111,8 +120,8 @@ func TestTheGateKeysEndARunByWhatKeepsThemFromBeingJudged(t *testing.T) {
 
 func TestTheGatesReadTrackedFilesAlone(t *testing.T) {
 	t.Parallel()
-	files := map[string]string{prePush: "#!/bin/sh\nset -eu\n./build/gate.sh\n", "a.ts": "export {}\n"}
-	untracked := map[string]string{"build/gate.sh": "#!/bin/sh\nnpx vitest run\n"}
+	files := map[string]string{prePush: "#!sh\nset -eu\n./build/gate.sh\n", "a.ts": "export {}\n"}
+	untracked := map[string]string{"build/gate.sh": "#!sh\nnpx vitest run\n"}
 	if red, halting, _ := counts(gatesBeside(t, files, files, untracked, true)); red != 0 || halting != 2 {
 		t.Errorf("%d findings, %d rows that end the run", red, halting)
 	}

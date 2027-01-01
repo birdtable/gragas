@@ -10,7 +10,7 @@ import (
 // contract's rule is not judged. It is no finding of that rule.
 func TestTiersOutsideATaskfileAreNotJudged(t *testing.T) {
 	t.Parallel()
-	hook, taskfile := &fstest.MapFile{Data: []byte("#!/bin/sh\n")}, &fstest.MapFile{Data: []byte("version: '3'\ntasks: {}\n")}
+	hook, taskfile := &fstest.MapFile{Data: []byte("#!sh\n")}, &fstest.MapFile{Data: []byte("version: '3'\ntasks: {}\n")}
 	for name, c := range map[string]struct {
 		repo fstest.MapFS
 		said bool

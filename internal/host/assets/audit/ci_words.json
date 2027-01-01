@@ -56,6 +56,19 @@
     "biome",
     "oxlint"
   ],
+  "script_interpreters": [
+    "node",
+    "python",
+    "ruby",
+    "deno",
+    "perl",
+    "php",
+    "tsx",
+    "ts-node",
+    "zsh",
+    "fish",
+    "pwsh"
+  ],
   "go_checkers": [
     "golangci-lint"
   ],

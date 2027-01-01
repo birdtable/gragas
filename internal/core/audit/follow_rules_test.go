@@ -22,7 +22,7 @@ func judged(files map[string]string) (red, open []string) {
 		tracked = append(tracked, p)
 	}
 	gates, lost := audit.GateTexts(tracked, read)
-	followed := audit.Follow(audit.FollowInput{Gates: gates, Read: read, Target: func(tool, name string) (audit.Target, string) {
+	followed := audit.Follow(audit.FollowInput{Gates: gates, Read: read, Interpreters: interpreters(), Target: func(tool, name string) (audit.Target, string) {
 		return audit.Target{}, "there is no " + tool + " target " + name
 	}})
 	followed.Lost = append(followed.Lost, lost...)
@@ -93,7 +93,7 @@ func TestAGateStepThatTakesACachedAnswerIsFound(t *testing.T) {
 		"nx run app:test":                       true,
 		"nx run-many -t test":                   true,
 	} {
-		found, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\n" + line + "\n"})
+		found, _ := judged(map[string]string{"hooks/pre-push": "#!sh\n" + line + "\n"})
 		if got := slices.Contains(found, audit.KeyCached); got != red {
 			t.Errorf("%q: cached found %v, want %v", line, got, red)
 		}
@@ -121,7 +121,7 @@ func TestAGateStepThatLeavesTestsOutIsFound(t *testing.T) {
 		"turbo run build --filter=e2e\ngo test -count=1 ./...":    false,
 		"nx build e2e\ngo test -count=1 ./...":                    false,
 	} {
-		found, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\n"})
+		found, _ := judged(map[string]string{"hooks/pre-push": "#!sh\nset -e\n" + hook + "\n"})
 		if got := slices.Contains(found, audit.KeySelected); got != red {
 			t.Errorf("%q: selected found %v, want %v", hook, got, red)
 		}
@@ -133,10 +133,10 @@ func TestWhatTheTestRulesDoNotSeeIsNotJudged(t *testing.T) {
 	all := []string{"gragas cached-tests", "gragas selected-tests", "gragas golden-written"}
 	for name, files := range map[string]map[string]string{
 		"no gate":                       {"a.go": "package a\n"},
-		"no test run":                   {"hooks/pre-push": "#!/bin/sh\ngolangci-lint run\n"},
-		"a file not there":              {"hooks/pre-push": "#!/bin/sh\n./missing-tool\n"},
-		"compiled, not run":             {"hooks/pre-push": "#!/bin/sh\ngo test -c ./p\n"},
-		"a run and a step not followed": {"hooks/pre-push": "#!/bin/sh\nset -e\ngo test -count=1 ./...\n./missing-tool\n"},
+		"no test run":                   {"hooks/pre-push": "#!sh\ngolangci-lint run\n"},
+		"a file not there":              {"hooks/pre-push": "#!sh\n./missing-tool\n"},
+		"compiled, not run":             {"hooks/pre-push": "#!sh\ngo test -c ./p\n"},
+		"a run and a step not followed": {"hooks/pre-push": "#!sh\nset -e\ngo test -count=1 ./...\n./missing-tool\n"},
 		"reusable workflow":             {".github/workflows/ci.yml": "jobs:\n  t:\n    uses: o/r/.github/workflows/x.yml@v1\n"},
 	} {
 		if red, open := judged(files); len(red) != 0 || !slices.Equal(open, all) {

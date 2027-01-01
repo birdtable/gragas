@@ -15,14 +15,14 @@ func (f *follower) unread(words []string) bool {
 	}
 	run := unwrappedRunner(words)
 	switch {
-	case interpreter(head):
+	case f.interpreter(head):
 		if head == "node" && has("--test", "--check") || onlyAsks(args) {
 			return false
 		}
 		f.foreign(head, args)
 	case len(run) > 0 && strings.Contains(run[0], unknownWord):
 		f.lose("the program's name holds a variable")
-	case len(run) > 0 && interpreter(path.Base(run[0])):
+	case len(run) > 0 && f.interpreter(path.Base(run[0])):
 		f.foreign(path.Base(run[0]), run[1:])
 	case head == "eval":
 		f.lose("eval runs text, which is not followed")
@@ -45,10 +45,9 @@ func (f *follower) unread(words []string) bool {
 }
 
 // interpreter says a program runs scripts of a language gragas does not read.
-func interpreter(name string) bool {
+func (f *follower) interpreter(name string) bool {
 	// python3.12 is python
-	return slices.Contains([]string{"node", "python", "ruby", "deno", "perl", "php", "tsx", "ts-node", "zsh", "fish", "pwsh"},
-		strings.TrimRight(name, "0123456789."))
+	return slices.Contains(f.in.Interpreters, strings.TrimRight(name, "0123456789."))
 }
 
 // operand is the first word that is no option, "" for none.

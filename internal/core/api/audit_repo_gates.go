@@ -78,7 +78,7 @@ func followGates(a RepoAudit, repo fs.FS, tracked []string) gatesReach {
 		target = a.targets(repo)
 	}
 	f.texts = texts
-	f.out = audit.Follow(audit.FollowInput{Gates: texts, Read: f.read, Target: target, GoCheckers: a.GoCheckers, Tracked: tracked})
+	f.out = audit.Follow(audit.FollowInput{Gates: texts, Read: f.read, Target: target, GoCheckers: a.GoCheckers, Interpreters: a.ScriptInterpreters, Tracked: tracked})
 	f.out.Lost = append(lost, f.out.Lost...)
 	slices.SortStableFunc(f.out.Lost, func(x, y audit.GateLost) int {
 		switch {

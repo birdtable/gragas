@@ -57,6 +57,8 @@ type FollowInput struct {
 	Target func(tool, name string) (Target, string)
 	// GoCheckers is Words' list of the programs go may start unfollowed.
 	GoCheckers []string
+	// Interpreters is Words' list of the programs whose scripts are not read.
+	Interpreters []string
 	// Tracked are the files git tracks.
 	Tracked []string
 }

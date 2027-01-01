@@ -10,13 +10,21 @@ import (
 	"github.com/birdtable/gragas/internal/core/audit"
 )
 
+// interpreters are the programs of the words file whose scripts are not read.
+// A list that cannot be read is empty, and the cases that name one fail.
+func interpreters() []string {
+	out, _ := shippedList("script_interpreters")
+	return out
+}
+
 // followed follows one hook that stops at a failed line, over files and the
 // targets a Makefile or Taskfile is said to hold.
 func followed(hook string, files map[string]string, targets map[string]audit.Target) audit.Followed {
 	return audit.Follow(audit.FollowInput{
-		GoCheckers: []string{"golangci-lint"},
-		Tracked:    slices.Collect(maps.Keys(files)),
-		Gates:      []audit.GateText{{File: "hooks/pre-push", Text: hook, Errexit: true}},
+		GoCheckers:   []string{"golangci-lint"},
+		Interpreters: interpreters(),
+		Tracked:      slices.Collect(maps.Keys(files)),
+		Gates:        []audit.GateText{{File: "hooks/pre-push", Text: hook, Errexit: true}},
 		Read: func(name string) (string, error) {
 			if text, ok := files[name]; ok {
 				return text, nil
@@ -57,8 +65,8 @@ func TestAHookIsFollowedIntoWhatItCalls(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{
 		"package.json":   `{"scripts":{"test":"vitest run","pretest":"tsc","gate":"sh tools/check.sh"}}`,
-		"tools/check.sh": "#!/bin/sh\nset -e\nshellcheck a.sh\n",
-		"t.sh":           "#!/usr/bin/env bash\nset -eu\ngo test ./...\n",
+		"tools/check.sh": "#!sh\nset -e\nshellcheck a.sh\n",
+		"t.sh":           "#!env bash\nset -eu\ngo test ./...\n",
 	}
 	targets := map[string]audit.Target{
 		"make check": {File: "Makefile", Calls: []string{"lint"}, Runs: []audit.TargetRun{{Text: "node --test"}}},

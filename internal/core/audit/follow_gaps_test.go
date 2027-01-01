@@ -33,7 +33,7 @@ func TestTheFollowingOfOneRunHasABound(t *testing.T) {
 
 func TestWhatRunsInAnotherFolderIsNamed(t *testing.T) {
 	t.Parallel()
-	files := map[string]string{"package.json": `{"scripts":{"test":"vitest run"}}`, "t.sh": "#!/bin/sh\ntrue\n"}
+	files := map[string]string{"package.json": `{"scripts":{"test":"vitest run"}}`, "t.sh": "#!sh\ntrue\n"}
 	for _, hook := range []string{
 		"cd web\nnpm test", "pushd web\nmake check", "cd web && npm test", "cd web || exit 1\nnpm test",
 		"if true; then cd web; fi\nnpm test", "cd web\n./t.sh", "cd web\ntask push", "cd web\nsh t.sh", "cd\nnpm test",
@@ -149,7 +149,7 @@ func TestAVariableAmongATestRunsFlagsIsNamed(t *testing.T) {
 
 func TestAProgramThatRunsAnythingIsNamed(t *testing.T) {
 	t.Parallel()
-	files := map[string]string{"tools/gate.mjs": "#!/usr/bin/env node\n", "tools/gate.py": "print(1)\n", "tools/gate": "#!/usr/bin/env python3\n", "tools/blob": "x\n"}
+	files := map[string]string{"tools/gate.mjs": "#!env node\n", "tools/gate.py": "print(1)\n", "tools/gate": "#!env python3\n", "tools/blob": "x\n"}
 	foreign := func(f audit.Followed) bool { return len(f.Lost) == 1 && f.Lost[0].Foreign }
 	for _, hook := range []string{
 		"node tools/gate", "node .", "python3 -m gate", "perl x.pl", "php x.php", "npx tsx x.ts", "zsh x.sh", "node -e 'x()'", "cat x | python3",
@@ -228,13 +228,13 @@ func TestTheTestRulesHoldWhatAShellHandsOn(t *testing.T) {
 		"go test -count=1 -run '^$' -bench=. ./...\ngo test -count=1 -run TestX ./p": audit.KeySelected,
 		"go test -count=1 ./... -args -update":                                       audit.KeyGolden,
 	} {
-		red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\n"})
+		red, _ := judged(map[string]string{"hooks/pre-push": "#!sh\nset -e\n" + hook + "\n"})
 		if strings.Join(red, " ") != want {
 			t.Errorf("%q: found %q, want %q", hook, red, want)
 		}
 	}
 	// a step lost before a commit is not one of the push
-	red, open := judged(map[string]string{"hooks/pre-commit": "#!/bin/sh\npython3 x.py\n", "hooks/pre-push": "#!/bin/sh\nset -e\ngo test -count=1 ./...\n"})
+	red, open := judged(map[string]string{"hooks/pre-commit": "#!sh\npython3 x.py\n", "hooks/pre-push": "#!sh\nset -e\ngo test -count=1 ./...\n"})
 	if len(red) != 0 || !slices.Equal(open, []string{"gragas " + audit.KeyGolden}) {
 		t.Errorf("pre-commit: found %q, not judged %q", red, open)
 	}
@@ -262,7 +262,7 @@ func TestAStepLostOutsideThePushHookHidesNothingItLacks(t *testing.T) {
 		}
 	}
 	// a step lost before a commit leaves a whole push hook a pass
-	files := pushed("shellcheck tools/leak.sh\nnode --check tools/count.mjs\nnode --test", "hooks/pre-commit", "#!/bin/sh\npython3 x.py\n")
+	files := pushed("shellcheck tools/leak.sh\nnode --check tools/count.mjs\nnode --test", "hooks/pre-commit", "#!sh\npython3 x.py\n")
 	if red, open := ownScripts(files); red != 0 || open {
 		t.Errorf("python before a commit: %d findings, open %v", red, open)
 	}
@@ -288,7 +288,7 @@ func TestTheBoundIsHeardByEveryKey(t *testing.T) {
 		return files
 	}
 	_, open := judged(diamond(map[string]string{
-		"hooks/pre-commit": "#!/bin/sh\nsh d/s0.sh\n", "hooks/pre-push": "#!/bin/sh\ngo test ./...\n", ".github/workflows/c.yml": whole,
+		"hooks/pre-commit": "#!sh\nsh d/s0.sh\n", "hooks/pre-push": "#!sh\ngo test ./...\n", ".github/workflows/c.yml": whole,
 	}))
 	for _, key := range []string{audit.KeyCached, audit.KeySelected} {
 		if !slices.Contains(open, "gragas "+key) {
@@ -307,7 +307,7 @@ func TestTheBoundIsHeardByEveryKey(t *testing.T) {
 
 func TestPipefailIsNotHandedToAProgram(t *testing.T) {
 	t.Parallel()
-	files := map[string]string{"x.sh": "#!/bin/bash -e\nshellcheck x | tee log\n"}
+	files := map[string]string{"x.sh": "#!bash -e\nshellcheck x | tee log\n"}
 	for hook, want := range map[string][]string{
 		"set -euo pipefail\n./x.sh":  {"~shellcheck x", "tee log"},
 		"bash -e -o pipefail x.sh":   {"shellcheck x", "tee log"},
@@ -322,11 +322,11 @@ func TestPipefailIsNotHandedToAProgram(t *testing.T) {
 func TestAStepInAnotherFolderDoesNotStandForTheRoot(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct{ file, text, red string }{
-		"cd":              {"hooks/pre-push", "#!/bin/sh\nset -e\ngo test -count=1 -run TestX ./p\ncd web && go test -count=1 ./...\n", audit.KeySelected},
-		"both there":      {"hooks/pre-push", "#!/bin/sh\nset -e\ncd web\ngo test -count=1 -run TestX ./p\ngo test -count=1 ./...\n", ""},
-		"cd . stays":      {"hooks/pre-push", "#!/bin/sh\nset -e\ngo test -count=1 -run TestX ./p\ncd web\ncd .\ngo test -count=1 ./...\n", audit.KeySelected},
+		"cd":              {"hooks/pre-push", "#!sh\nset -e\ngo test -count=1 -run TestX ./p\ncd web && go test -count=1 ./...\n", audit.KeySelected},
+		"both there":      {"hooks/pre-push", "#!sh\nset -e\ncd web\ngo test -count=1 -run TestX ./p\ngo test -count=1 ./...\n", ""},
+		"cd . stays":      {"hooks/pre-push", "#!sh\nset -e\ngo test -count=1 -run TestX ./p\ncd web\ncd .\ngo test -count=1 ./...\n", audit.KeySelected},
 		"a lefthook root": {"lefthook.yml", "pre-push:\n  jobs:\n    - run: go test -count=1 -run TestX ./p\n    - root: web/\n      run: go test -count=1 ./...\n", audit.KeySelected},
-		"red stays red":   {"hooks/pre-push", "#!/bin/sh\nset -e\ncd web\ngo test ./...\n", audit.KeyCached},
+		"red stays red":   {"hooks/pre-push", "#!sh\nset -e\ncd web\ngo test ./...\n", audit.KeyCached},
 	} {
 		if red, _ := judged(map[string]string{c.file: c.text}); strings.Join(red, " ") != c.red {
 			t.Errorf("%s: found %q, want %q", name, red, c.red)
@@ -397,7 +397,7 @@ func TestWhatABranchSetsCountsAsSet(t *testing.T) {
 		"declare -x UPDATE_GOLDEN=1",
 		"typeset -x UPDATE_GOLDEN=1",
 	} {
-		all := map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\ngo test -count=1 ./...\n", "env.sh": files["env.sh"]}
+		all := map[string]string{"hooks/pre-push": "#!sh\nset -e\n" + hook + "\ngo test -count=1 ./...\n", "env.sh": files["env.sh"]}
 		if red, _ := judged(all); !slices.Equal(red, []string{audit.KeyGolden}) {
 			t.Errorf("%q: found %q", hook, red)
 		}
@@ -412,7 +412,7 @@ func TestWhatABranchSetsCountsAsSet(t *testing.T) {
 		"x && export GOFLAGS=-count=1", "x || export GOFLAGS=-count=1", "if x; then export GOFLAGS=-count=1; fi",
 		"if x; then GOFLAGS=-count=1; fi\nexport GOFLAGS",
 	} {
-		red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\ngo test ./...\n"})
+		red, _ := judged(map[string]string{"hooks/pre-push": "#!sh\nset -e\n" + hook + "\ngo test ./...\n"})
 		if !slices.Equal(red, []string{audit.KeyCached}) {
 			t.Errorf("%q: found %q", hook, red)
 		}
@@ -439,7 +439,7 @@ func TestAProgramOfTheProjectIsNoKnownChecker(t *testing.T) {
 
 func TestACallThatRunsWhatIsNotReadIsNamed(t *testing.T) {
 	t.Parallel()
-	for _, hook := range []string{"python3.12 x.py", "bun x.ts", "pwsh ./gate.ps1", "npx $TOOL run"} {
+	for _, hook := range []string{"python3.12 x.py", "bun x.ts", "fish gate.fish", "npx $TOOL run"} {
 		if got := followed(hook, nil, nil); len(got.Lost) != 1 {
 			t.Errorf("%q: steps %q lost %q", hook, said(got), lost(got))
 		}
@@ -512,7 +512,7 @@ func TestEachArmStartsFromBeforeItsBranch(t *testing.T) {
 		"if x; then set -a; fi\nGOFLAGS=-count=1":                                            audit.KeyCached,
 		"x && set -a\nGOFLAGS=-count=1":                                                      audit.KeyCached,
 	} {
-		red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\ngo test ./...\n"})
+		red, _ := judged(map[string]string{"hooks/pre-push": "#!sh\nset -e\n" + hook + "\ngo test ./...\n"})
 		if want == audit.KeyGolden {
 			red = slices.DeleteFunc(red, func(k string) bool { return k == audit.KeyCached })
 		}
@@ -539,21 +539,21 @@ func TestAFolderThatIsNotKnownPairsNoRuns(t *testing.T) {
 		"one arm moves":    some + "\nif x; then cd web; fi\n" + all,
 		"up from a folder": "(cd web/.. && " + some + ")\n" + all,
 	} {
-		red, open := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\n"})
+		red, open := judged(map[string]string{"hooks/pre-push": "#!sh\nset -e\n" + hook + "\n"})
 		if len(red) != 0 || !slices.Contains(open, "gragas "+audit.KeySelected) {
 			t.Errorf("%s: found %q, not judged %q", name, red, open)
 		}
 	}
-	red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + some + "\ngo -C web test -count=1 ./...\n"})
+	red, _ := judged(map[string]string{"hooks/pre-push": "#!sh\nset -e\n" + some + "\ngo -C web test -count=1 ./...\n"})
 	if !slices.Equal(red, []string{audit.KeySelected}) {
 		t.Errorf("go -C: found %q", red)
 	}
-	both := "#!/bin/sh\nset -e\ngo -C web test -count=1 -run X ./p\ncd web\n" + all + "\n"
+	both := "#!sh\nset -e\ngo -C web test -count=1 -run X ./p\ncd web\n" + all + "\n"
 	if red, open := judged(map[string]string{"hooks/pre-push": both}); len(red)+len(open) != 0 {
 		t.Errorf("go -C beside cd: found %q, not judged %q", red, open)
 	}
 	if found, rows := ownScriptsSaid(map[string]string{
-		"tools/leak.sh": sh, "hooks/pre-push": "#!/bin/sh\nset -e\nshellcheck tools/leak.sh\ngo -C web test ./...\n",
+		"tools/leak.sh": sh, "hooks/pre-push": "#!sh\nset -e\nshellcheck tools/leak.sh\ngo -C web test ./...\n",
 	}); len(found) != 0 || len(rows) != 1 {
 		t.Errorf("go -C for the scripts: found %+v, rows %+v", found, rows)
 	}
@@ -572,7 +572,7 @@ func TestASureAssignmentEndsWhatMayHaveBeenSet(t *testing.T) {
 		"if x; then\nx && export GOFLAGS=-count=1\ngo test ./...\nfi":                                1,
 		"for f in a; do export GOFLAGS=-count=1; done\ngo test ./...":                                1,
 	} {
-		red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\n"})
+		red, _ := judged(map[string]string{"hooks/pre-push": "#!sh\nset -e\n" + hook + "\n"})
 		if len(red) != want {
 			t.Errorf("%q: found %q", hook, red)
 		}
@@ -613,17 +613,17 @@ func TestTheFolderOfAGoCommandIsReadInEverySpelling(t *testing.T) {
 		some + "go --C=web test -count=1 ./...",
 		some + "gotestsum -- -C web -count=1 ./...",
 	} {
-		red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + hook + "\n"})
+		red, _ := judged(map[string]string{"hooks/pre-push": "#!sh\nset -e\n" + hook + "\n"})
 		if !slices.Equal(red, []string{audit.KeySelected}) {
 			t.Errorf("%q: found %q", hook, red)
 		}
 	}
-	red, _ := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\ngo test -count=1 ./...\ngo -C=web test ./...\n"})
+	red, _ := judged(map[string]string{"hooks/pre-push": "#!sh\nset -e\ngo test -count=1 ./...\ngo -C=web test ./...\n"})
 	if !slices.Equal(red, []string{audit.KeyCached}) {
 		t.Errorf("go -C=web: found %q", red)
 	}
 	for _, line := range []string{"go test -C web ./...", "go -C=web test ./..."} {
-		found, rows := ownScriptsSaid(map[string]string{"tools/leak.sh": sh, "hooks/pre-push": "#!/bin/sh\nset -e\nshellcheck tools/leak.sh\n" + line + "\n"})
+		found, rows := ownScriptsSaid(map[string]string{"tools/leak.sh": sh, "hooks/pre-push": "#!sh\nset -e\nshellcheck tools/leak.sh\n" + line + "\n"})
 		if len(found) != 0 || len(rows) != 1 {
 			t.Errorf("%q: found %+v, rows %+v", line, found, rows)
 		}
@@ -633,12 +633,12 @@ func TestTheFolderOfAGoCommandIsReadInEverySpelling(t *testing.T) {
 func TestGoingBackAndStayingAreReadAsTheyAre(t *testing.T) {
 	t.Parallel()
 	const some, all = "go test -count=1 -run X ./p", "go test -count=1 ./..."
-	red, open := judged(map[string]string{"hooks/pre-push": "#!/bin/bash\nset -e\npushd web\n" + some + "\npopd\n" + all + "\n"})
+	red, open := judged(map[string]string{"hooks/pre-push": "#!bash\nset -e\npushd web\n" + some + "\npopd\n" + all + "\n"})
 	if len(red) != 0 || !slices.Contains(open, "gragas "+audit.KeySelected) {
 		t.Errorf("popd: found %q, not judged %q", red, open)
 	}
 	for _, move := range []string{"cd \".\"\n" + all, "go -C ./ test -count=1 ./..."} {
-		red, open := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + some + "\n" + move + "\n"})
+		red, open := judged(map[string]string{"hooks/pre-push": "#!sh\nset -e\n" + some + "\n" + move + "\n"})
 		if len(red) != 0 || len(open) != 0 {
 			t.Errorf("%q: found %q, not judged %q", move, red, open)
 		}
@@ -691,7 +691,7 @@ func TestTheTopOfTheDiskIsNotTheRoot(t *testing.T) {
 	t.Parallel()
 	const some, all = "go test -count=1 -run X ./p", "go test -count=1 ./..."
 	for _, move := range []string{"cd /\n" + all, "go -C / test -count=1 ./..."} {
-		red, open := judged(map[string]string{"hooks/pre-push": "#!/bin/sh\nset -e\n" + some + "\n" + move + "\n"})
+		red, open := judged(map[string]string{"hooks/pre-push": "#!sh\nset -e\n" + some + "\n" + move + "\n"})
 		if len(red) != 0 || !slices.Contains(open, "gragas "+audit.KeySelected) {
 			t.Errorf("%q: found %q, not judged %q", move, red, open)
 		}

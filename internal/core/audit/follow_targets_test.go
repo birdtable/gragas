@@ -30,9 +30,10 @@ tasks:
 func followGates(hook string, repo fstest.MapFS, makes audit.MakeRead) audit.Followed {
 	in := audit.TierInput{Repo: repo, Sources: []audit.Source{{Tool: audit.TaskTool, Files: []string{"Taskfile.yml"}}}}
 	return audit.Follow(audit.FollowInput{
-		Gates:  []audit.GateText{{File: "hooks/pre-push", Text: hook, Errexit: true}},
-		Read:   func(name string) (string, error) { data, err := repo.ReadFile(name); return string(data), err },
-		Target: audit.GateTargets(in, makes),
+		Interpreters: interpreters(),
+		Gates:        []audit.GateText{{File: "hooks/pre-push", Text: hook, Errexit: true}},
+		Read:         func(name string) (string, error) { data, err := repo.ReadFile(name); return string(data), err },
+		Target:       audit.GateTargets(in, makes),
 	})
 }
 
@@ -55,7 +56,7 @@ func TestAHookIsFollowedIntoATaskOfTheTaskfile(t *testing.T) {
 func TestARecipeLineIsReadAsMakeHandsItToTheShell(t *testing.T) {
 	t.Parallel()
 	recipes := map[string][]string{
-		"check": {"@go vet $(PKGS); echo $$HOME", "-eslint .", "$(MAKE) unit"},
+		"check": {"@go vet $(PKGS); echo $$OUT", "-eslint .", "$(MAKE) unit"},
 		"unit":  {"go test ./..."},
 	}
 	got := followGates("make check", fstest.MapFS{}, func(name string) (string, []string, []string, string) {
