@@ -2,7 +2,6 @@ package plugins
 
 import (
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 
@@ -19,13 +18,19 @@ func judgeRunLineConfig(m plugin.Tool) error {
 	var line *string
 	if w := m.Wiring; w != nil {
 		line = w.RunLineConfig
-		others := map[string]*string{"/wiring/run_line": w.RunLine, "/wiring/run_line_all": w.RunLineAll, "/wiring/run_line_shown": w.RunLineShown}
+		var recorded *string
 		if b := w.Baseline; b != nil {
-			others["/wiring/baseline/command"] = b.Command
+			recorded = b.Command
 		}
-		for _, at := range slices.Sorted(maps.Keys(others)) {
-			if o := others[at]; o != nil && strings.Contains(*o, configWord) {
-				return &ManifestError{Path: at, Why: "only run_line_config takes " + configWord}
+		for _, o := range []struct {
+			at   string
+			line *string
+		}{
+			{"/wiring/baseline/command", recorded}, {"/wiring/run_line", w.RunLine},
+			{"/wiring/run_line_all", w.RunLineAll}, {"/wiring/run_line_shown", w.RunLineShown},
+		} {
+			if o.line != nil && strings.Contains(*o.line, configWord) {
+				return &ManifestError{Path: o.at, Why: "only run_line_config takes " + configWord}
 			}
 		}
 	}

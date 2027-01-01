@@ -9,8 +9,8 @@ import (
 	"io/fs"
 	"maps"
 	"path"
-	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -43,9 +43,11 @@ func packageFolders(ctx context.Context, p port.Ports, root model.Root, released
 	return dirs, err
 }
 
-// holdable is a path that a line holds as it is written, with no quoting: a
-// shell reads none of these as more than itself, and a tool reads no option.
-var holdable = regexp.MustCompile(`^[A-Za-z0-9_@.+,:=/][A-Za-z0-9_@.+,:=/-]*$`)
+// holdable says that a line holds the path at as it is written, with no
+// quoting: a shell reads none of it (shellReads), and a tool reads no option.
+func holdable(at string) bool {
+	return !strings.HasPrefix(at, "-") && !strings.ContainsFunc(at, shellReads)
+}
 
 // configs are the configs of m's tool in the packages' folders, sorted by path,
 // one a folder: the first name of the tool's that a line of asked asks for, or,
@@ -104,7 +106,7 @@ func (k packageLines) lines(m modelplugin.Tool, configs []string, files wired, l
 	}
 	for _, config := range configs {
 		text, err := modelplugin.FillLine(*m.Wiring.RunLineConfig, map[string]string{"tool": m.Tool, modelplugin.HoleConfig: config})
-		if !holdable.MatchString(config) || err != nil {
+		if !holdable(config) || err != nil {
 			unheld = append(unheld, modelplugin.Shown(config))
 			continue
 		}
