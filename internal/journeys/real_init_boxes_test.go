@@ -259,7 +259,8 @@ func ownESLintFile() string {
 
 // TestRealPluginsATypeScriptProjectKeepsItsOwnSettings: a TypeScript project
 // with a long ESLint file of its own follows the release. Its build is as
-// before, and a setting made weaker later is named until a waiver records it.
+// before, and a tsc setting made weaker later is named until a waiver records
+// it.
 // Risk: a real plugin reads a project's own file otherwise than a stand-in, so
 // a weaker line goes unnamed or a recorded one fails.
 func TestRealPluginsATypeScriptProjectKeepsItsOwnSettings(t *testing.T) {
@@ -288,6 +289,22 @@ func TestRealPluginsATypeScriptProjectKeepsItsOwnSettings(t *testing.T) {
 		t.Errorf("the line recorded at init fails, or no row ends the check\n%s", out)
 	}
 	a.waived(t, "ts.errors.7")
+}
+
+// TestRealPluginsATypeScriptProjectKeepsItsOwnLinters: in such a project an
+// ESLint rule that only warns and an ast-grep rule switched off on the CI line
+// are each named until a waiver records it.
+// Risk: a real plugin reads the project's own ESLint file or CI line otherwise
+// than a stand-in, so a weaker line goes unnamed or a recorded one fails.
+func TestRealPluginsATypeScriptProjectKeepsItsOwnLinters(t *testing.T) {
+	t.Parallel()
+	plugins := realPlugins(t)
+	if plugins == "" {
+		return
+	}
+	a := typeScriptProject(t, plugins)
+	a.adopt(t, "ts")
+	a.check(t, "after init's steps", 0)
 
 	eslint := read(t, a.dir, "eslint.config.mjs")
 	put(t, a.dir, map[string]string{"eslint.config.mjs": strings.Replace(eslint, "\n];\n", "\n  { files: [\"**/*.ts\"], rules: { \"no-empty\": \"warn\" } },\n];\n", 1)})

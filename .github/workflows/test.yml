@@ -118,6 +118,7 @@ jobs:
          {"task": "ci-real-plugins-4", "timeout": 8, "paths": ["**"]},
          {"task": "ci-real-plugins-5", "timeout": 8, "paths": ["**"]},
          {"task": "ci-real-plugins-6", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-real-plugins-7", "timeout": 8, "paths": ["**"]},
          {"task": "ci-generated", "timeout": 8, "paths": ["**"]},
          {"task": "ci-cross-tools-1", "timeout": 8, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
          {"task": "ci-cross-tools-2", "timeout": 8, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},
