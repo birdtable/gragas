@@ -1,0 +1,222 @@
+# A trial, read by a person and never merged: web, cli and goparts, each from an empty folder, on one gragas commit,
+# with four rules bound to the keys gragas judges through the git hooks. It holds no token that could write and
+# uploads nothing. It may end red: the red lines are what it is for.
+name: trial-walk-hook-follower
+
+on:
+  push:
+    branches: [walk-hook-follower-4]
+
+permissions:
+  contents: read
+
+env:
+  # The gragas walked.
+  HEAD_SHA: c246debb15c45850ba0d5908d9c758115d5abd32
+  # The rulebook that sets the projects up: the commit gate/ci-try-empty.sh names.
+  RULEBOOK_SHA: b7cf0fdfb6b6c8c08729611cb950ce8694d4a742
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  walk:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [web, cli, goparts]
+    steps:
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: the rulebook at its commit, with the four rules bound
+        run: |
+          git clone --quiet --no-checkout https://github.com/birdtable/rulebook.git "$RUNNER_TEMP/rulebook-src"
+          cd "$RUNNER_TEMP/rulebook-src"
+          git checkout --quiet --detach "$RULEBOOK_SHA"
+          # a tag made after that commit would be taken for the last release: dropped, in this clone alone
+          declared=$(jq -r .version rulebook/rulebook.json)
+          for tag in $(git tag --list 'v*'); do
+            highest=$(printf '%s\n%s\n' "v$declared" "$tag" | sort -V | tail -n 1)
+            [ "$highest" = "v$declared" ] || git tag -d "$tag"
+          done
+          # each rule's line ends in its relations or sources: the binding is its last member
+          bind() {
+            local file
+            file=$(grep -rl "^{\"id\":\"$1\"," rulebook)
+            sed -i "/^{\"id\":\"$1\",/s/}\$/,\"bindings\":[{\"tool\":\"gragas\",\"target\":\"source\",\"entry\":\"$2\",\"severity\":\"error\",\"rung\":0,\"run_point\":\"land\"}]}/" "$file"
+            grep "^{\"id\":\"$1\"," "$file" | jq -ec '{id, strength, status, bindings}'
+          }
+          bind tests.runners.1 cached-tests
+          bind tests.selection.1 selected-tests
+          bind tests.generated.5 golden-written
+          bind gates.plants.12 own-scripts-gated
+          git -c user.name=try -c user.email=try@example.invalid commit --quiet --all -m 'walk: bind four rules'
+          # the release is built from a commit of main: in this clone alone, main is this one
+          git update-ref refs/remotes/origin/main HEAD
+      # the block needs a user namespace, which this image restricts by default
+      - name: user namespaces for the block
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: the walk, written
+        run: |
+          cat >"$RUNNER_TEMP/walk.sh" <<'WALK'
+          # usage, from the rulebook checkout's root: bash walk.sh <web|cli|goparts> <gragas sha>
+          set -euo pipefail
+          . .github/ci/gragas-tries-lib.sh
+          guard walk.sh
+          . .github/ci/gragas-project.sh
+          project=$1 sha=$2
+          work=${RUNNER_TEMP:?}/walk
+          root=$PWD
+          p=$work/project
+          mkdir "$work"
+          build_gragas "$sha"
+          rulebook_source
+          source=$work/build/source
+          # a build from a sha has no version stamp, and calls itself older than the release asks for.
+          engine=v$(jq -er .min_engine "$work/rulebook/rulebook.json")
+          stamped "$work/stamped/gragas" ""
+          gragas=$work/stamped/gragas
+          fetch_tools
+
+          # the four rules are of the parts tests and gates, which none of these projects follows by itself
+          follow_words() {
+            local parts
+            parts=$(tr ',' '\n' <<<"$1,tests,gates" | awk '!seen[$0]++ { print "part:" $0 }' | paste -sd, -)
+            echo "--tags $parts,kind:${2//,/,kind:}"
+          }
+
+          bad_end=0
+          fail() {
+            echo "WALK $project RED: $1"
+            bad_end=1
+          }
+          # run_check <stage>: check's screen, its findings and its rows not checked; its exit code is printed and kept.
+          run_check() {
+            code=0
+            gg "$p" check >"$work/$1.txt" 2>&1 || code=$?
+            cat "$work/$1.txt"
+            gg "$p" check --json >"$work/$1.json" 2>"$work/$1.err" || true
+            jq -c '.findings[]?' "$work/$1.json" || cat "$work/$1.json" "$work/$1.err"
+            jq -c '.not_checked[]?' "$work/$1.json" || true
+            echo "WALK $project $1: gragas check ended $code"
+          }
+          moved() {
+            committed "$p" "$1"
+            git -C "$p" branch -f base
+          }
+          # hooked_commit <stage>: one commit through the hooks git finds, with the project's own PATH and gragas.
+          hooked_commit() {
+            local done=0
+            git -C "$p" add -A
+            in_project "$p" "$work/home-project" env GRAGAS_BASE_REF=base PATH="$(dirname "$gragas"):$PATH" GIT_TRACE=1 \
+              GIT_AUTHOR_NAME=try GIT_AUTHOR_EMAIL=try@example.invalid \
+              GIT_COMMITTER_NAME=try GIT_COMMITTER_EMAIL=try@example.invalid \
+              git commit --allow-empty -m "$1" </dev/null 2>&1 || done=$?
+            echo "WALK $project $1: git commit ended $done"
+            [ "$done" = 0 ] || fail "$1: the commit ended $done"
+          }
+          # hook_of <name>: the hook init says to save whole, from the screen of its apply.
+          hook_of() {
+            awk -v head="Or save .git/hooks/$1 whole" '
+              index($0, head) == 1 { on = 1; next }
+              on && /^  \|/ { sub(/^  \| ?/, ""); print; next }
+              on { exit }' "$work/init.screen"
+          }
+
+          case $project in
+          web)
+            set_up "$p" react all
+            moved set-up
+            run_check no-places
+            name_places "$p"
+            moved named
+            run_check named-no-file
+            mkdir -p "$p/src/views" "$p/src/routes"
+            echo 'export const Home = () => <main>home</main>;' >"$p/src/views/Home.tsx"
+            echo "export const home = '/';" >"$p/src/routes/home.ts"
+            moved files
+            ;;
+          cli)
+            set_up "$p" go all
+            moved set-up
+            ;;
+          goparts)
+            set_up "$p" gates all
+            # a project of the part gates names its check folders, or check ends not ready over that alone
+            echo '{"check_folders":["scripts"],"checks":[],"format":1}' >"$p/.gragas/checks.json"
+            mkdir -p "$p/scripts"
+            echo 'go build ./...' >"$p/scripts/build.sh"
+            # a script nothing calls is a finding of its own: the CI workflow set_up wrote calls it
+            echo '      - run: bash scripts/build.sh' >>"$p/.github/workflows/ci.yml"
+            moved set-up
+            ;;
+          *)
+            echo "no such project: $project"
+            exit 1
+            ;;
+          esac
+          # no hook yet: what the two added parts and the four bindings do by themselves
+          run_check no-hook
+
+          # as init says: its install lines, and its two hooks in .git/hooks
+          cat "$work/init.screen"
+          while read -r -a words; do
+            (cd "$p" && "${words[@]}" </dev/null) || fail "the install line ${words[*]} failed"
+          done < <(sed -n -E 's/^ +install +(npm install .*) \(printed, never run\)$/\1/p' "$work/init.screen")
+          for name in pre-commit pre-push; do
+            hook_of "$name" >"$p/.git/hooks/$name"
+            [ -s "$p/.git/hooks/$name" ] || fail "init printed no whole $name hook"
+            chmod +x "$p/.git/hooks/$name"
+            echo "--- .git/hooks/$name"
+            cat "$p/.git/hooks/$name"
+          done
+          echo 'one' >"$p/notes.txt"
+          hooked_commit as-init
+          git -C "$p" branch -f base
+          run_check as-init
+          [ "$code" = 0 ] || fail "as-init: check ends $code"
+
+          # the same push hook, tracked; git's configuration is not set for it
+          mkdir -p "$p/.githooks"
+          cp "$p/.git/hooks/pre-push" "$p/.githooks/pre-push"
+          hooked_commit tracked
+          git -C "$p" branch -f base
+          run_check tracked
+          [ "$code" = 0 ] || fail "tracked: check ends $code"
+
+          # one bad case a key, each from the tracked state
+          good=$(git -C "$p" rev-parse HEAD)
+          bad_case() { # <stage> <rule> <the push hook's test line>
+            git -C "$p" reset -q --hard "$good"
+            mkdir -p "$p/.githooks"
+            printf '#!/bin/sh\nset -e\n%s\n' "$3" >"$p/.githooks/pre-push"
+            [ "$1" != bad-own-scripts ] || { mkdir -p "$p/scripts" && echo 'echo hello' >"$p/scripts/hello.sh"; }
+            git -C "$p" add -A
+            run_check "$1"
+            if [ "$code" = 1 ] && jq -e --arg r "$2" 'any(.findings[]?; .rule == $r)' "$work/$1.json" >/dev/null; then
+              echo "WALK $project $1: names $2"
+            else
+              fail "$1: ended $code, looked for $2"
+            fi
+          }
+          bad_case bad-cached tests.runners.1 'go test ./...'
+          bad_case bad-selected tests.selection.1 'go test -count=1 -run Fast ./...'
+          bad_case bad-golden tests.generated.5 'go test -count=1 ./... -update'
+          bad_case bad-own-scripts gates.plants.12 'go test -count=1 ./...'
+
+          [ "$bad_end" = 0 ] || { echo "::error::$project: a state did not end as asked, see the WALK RED lines"; exit 1; }
+          echo "WALK $project: all as asked"
+          WALK
+      - name: the walk
+        working-directory: ${{ runner.temp }}/rulebook-src
+        run: bash "$RUNNER_TEMP/walk.sh" ${{ matrix.project }} "$HEAD_SHA"
