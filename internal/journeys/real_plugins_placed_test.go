@@ -103,6 +103,7 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 	for _, s := range scenes() {
 		t.Run(s.name, func(t *testing.T) {
 			t.Parallel()
+			env := ownSettings(t, env)
 			dir := newFolder(t)
 			put(t, dir, s.files)
 			// the printed installs write node_modules, which no project commits
@@ -171,6 +172,17 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 			}
 		})
 	}
+}
+
+// ownSettings is env with a copy of its settings file in a folder of t's own: the scenes run at once,
+// and each writes its tools file and its PATH into these.
+func ownSettings(t *testing.T, env map[string]string) map[string]string {
+	t.Helper()
+	was := env["GRAGAS_CONFIG"]
+	own := maps.Clone(env)
+	own["GRAGAS_CONFIG"] = filepath.Join(filestest.Private(t), "settings.json")
+	filestest.WriteFile(t, own["GRAGAS_CONFIG"], []byte(read(t, filepath.Dir(was), filepath.Base(was))))
+	return own
 }
 
 // wiringLine is one printed line, as the binary's document holds it.
