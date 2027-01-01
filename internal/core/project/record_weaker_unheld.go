@@ -36,8 +36,7 @@ func Unheld(data []byte, stay, gone []WeakerLine) []int {
 		mine := marks(taken, of{w.Tool, w.Rule, w.Folder, w.Everywhere})
 		held := marks(stayed, of{tool: w.Tool, rule: w.Rule})
 		// a line no other staying record has, and a shared one where none is free
-		before := either(mine, held)
-		after := slices.Clone(before)
+		before, after := slices.Clone(held), slices.Clone(held)
 		if !takeText(lines, after, w.Text) {
 			before, after = mine, slices.Clone(mine)
 			takeText(lines, after, w.Text)
@@ -57,15 +56,6 @@ func Unheld(data []byte, stay, gone []WeakerLine) []int {
 		if !takeText(lines, mine, w.Text) {
 			out = append(out, i)
 		}
-	}
-	return out
-}
-
-// either marks the lines that a or b marks, both of one length.
-func either(a, b []bool) []bool {
-	out := slices.Clone(a)
-	for i, t := range b {
-		out[i] = out[i] || t
 	}
 	return out
 }
