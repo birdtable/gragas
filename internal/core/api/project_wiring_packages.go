@@ -135,3 +135,52 @@ func (k packageLines) afterRoot(w model.ProjectWiring, released map[string]model
 	w.Lines = out
 	return w
 }
+
+// packageAsked are the lines preset prints for packages: one beside each line
+// of the answer that asks for a package's config, and no root line. notes says
+// each, and each config a line can't hold.
+func (r projectPlaces) packageAsked(p port.Ports, say func(string) string) (out []model.WiringLine, notes []string) {
+	gives, asked := r.files.gives, r.files.asked
+	if len(gives) == 0 {
+		return nil, nil
+	}
+	files := wiredBelow(p.Tree, r.l.Root, r.l.Folder)
+	k := packageLines{words: LoadCIWords(p.Assets).read, places: LoadTiers(p.Assets).table.Wired[string(model.WiringCI)]}
+	for _, l := range asked {
+		if dir := path.Dir(l.Place.File); l.Place.File != "" && dir != "." {
+			k.dirs = append(k.dirs, dir)
+		}
+	}
+	slices.Sort(k.dirs)
+	k.dirs = slices.Compact(k.dirs)
+	var unheld []string
+	for _, tool := range slices.Sorted(maps.Keys(gives)) {
+		m := gives[tool]
+		like := atPlace(model.WiringLine{Kind: model.WiringCI, Tool: tool}, files.ci(), "one step of your CI")
+		more, cannot := k.lines(m, k.configs(m, files, asked, false), files, like)
+		out, unheld = append(out, more...), append(unheld, cannot...)
+	}
+	var said toPlace
+	noteLines(out, &said)
+	for _, of := range said.said {
+		notes = append(notes, of(say))
+	}
+	for _, config := range unheld {
+		notes = append(notes, "no line was made for "+say(config)+", whose path a line can't hold as it is written")
+	}
+	return out, notes
+}
+
+// wiredBelow is the files of the project in folder below root, and of the
+// repository above them.
+func wiredBelow(tree port.Tree, root model.Root, folder string) wired {
+	files := wiredAt(tree, root)
+	if folder == "" || folder == "." || files.repo == nil {
+		return files
+	}
+	if files.above == nil {
+		files.above = files.repo
+	}
+	files.repo, files.below = projectFolder(files.repo, folder), path.Join(files.below, folder)
+	return files
+}

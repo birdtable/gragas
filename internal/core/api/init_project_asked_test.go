@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -148,5 +149,62 @@ func TestInitsDocumentHoldsTheLineOfEachPackage(t *testing.T) {
 	}
 	if want := []string{"other", "other -p a/other.json"}; !slices.Equal(got, want) {
 		t.Errorf("the CI lines are %q, want %q", got, want)
+	}
+}
+
+// TestPresetPrintsAPackagesLineBesideTheConfigItAsksFor: a package's line
+// stands beside the line that asks for its config, with no root line, and one
+// the CI has is left out; a path a line can't hold is said.
+// Risk: somebody adds a package, follows what preset says, and no CI step
+// ever checks it.
+func TestPresetPrintsAPackagesLineBesideTheConfigItAsksFor(t *testing.T) {
+	t.Parallel()
+	const ci = "on: [push, pull_request]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: standin -p b/standin.json\n"
+	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}
+	u.files = map[string]string{upLock: presetHolds(t, u, placedText), placedAt: "", ".github/workflows/ci.yml": ci}
+	w, root, _, change := presetIn(t, u)
+	assets := map[string]string{}
+	for _, name := range []string{coreapi.CIWordsFile, coreapi.TiersFile, coreapi.SystemsTableFile} {
+		data, err := os.ReadFile("../../host/assets/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assets[name] = string(data)
+	}
+	w.SeedAssets(assets)
+	p := joins(w, root)
+	p.Facts.Config = &plugin.ToolConfig{Files: []string{"standin.json"}}
+	p.Facts.Wiring = &plugin.Wiring{RunLine: new("standin"), RunLineConfig: new("standin -p {config}")}
+	build := p.OnBuild
+	p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
+		got, err := build(in)
+		for _, file := range []string{"standin.json", "a/standin.json", "b/standin.json", "c d/standin.json"} {
+			got.Lines = append(got.Lines, plugin.AddLine{File: file, At: "/extends", Form: plugin.LineFormString,
+				Target: strings.Repeat("../", strings.Count(file, "/")) + placedAt})
+		}
+		return got, err
+	}
+	ch, err := change()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out := ch.Apply(t.Context(), ""); out.Word != model.Done {
+		t.Fatalf("apply: %q, %+v %v", out.Word, out.Refusal, out.Cause)
+	}
+	var got []string
+	for _, l := range ch.Asked() {
+		if l.Kind == model.WiringCI {
+			got = append(got, l.Text)
+		}
+	}
+	if want := []string{"standin -p a/standin.json"}; !slices.Equal(got, want) {
+		t.Errorf("the CI lines are %q, want %q", got, want)
+	}
+	notes := strings.Join(ch.Notes(), "\n")
+	for _, want := range []string{`standin needs a line, which gragas never writes: "standin -p a/standin.json" goes in `,
+		"no line was made for c d/standin.json, whose path"} {
+		if !strings.Contains(notes, want) {
+			t.Errorf("the notes lack %q:\n%s", want, notes)
+		}
 	}
 }
