@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/link"
@@ -207,4 +208,23 @@ func (sc scoped) judgedAt(in audit.Input, folder string) audit.Input {
 		in.Weigh, in.Against = sc.judges(folder)
 	}
 	return in
+}
+
+// builtOf is bound without the keys of unbuilt, each of those said unchecked
+// for its rules and judged so.
+func builtOf(tool string, bound []boundEntry, unbuilt map[string]string) (built []boundEntry, unchecked []string, judged []audit.Judged) {
+	for _, b := range bound {
+		why, not := unbuilt[b.Key]
+		if !not {
+			built = append(built, b)
+			continue
+		}
+		rules := make([]string, len(b.Rules))
+		for i, r := range b.Rules {
+			rules[i] = string(r)
+		}
+		unchecked = append(unchecked, strings.Join(rules, ", ")+": "+why)
+		judged = append(judged, judgedOf(tool, b.Key, b.Rules, whyUncompared)...)
+	}
+	return built, unchecked, judged
 }
