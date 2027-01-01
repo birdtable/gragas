@@ -1,3 +1,3 @@
 kind: Changed
-body: '`gragas prove` asks for the compiler before it opens a plugin, so a rulebook''s plugins no longer run on the interpreter there. `gragas prove --show` runs no plugin and asks for none. The limit of one plugin call is the same.'
+body: '`gragas prove` asks for the compiler before it opens a plugin, so a rulebook''s plugins run compiled there. `gragas prove --show` runs no plugin and asks for none.'
 time: 2027-01-01T18:00:00.000000000Z
