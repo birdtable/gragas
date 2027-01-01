@@ -9,6 +9,10 @@ import (
 // unread names a command that runs what the follower does not read, and says
 // whether words is one.
 func (f *follower) unread(words []string) bool {
+	// call follows the file at a path, or says it is not there
+	if pathOfProject(words[0]) {
+		return false
+	}
 	head, args := path.Base(words[0]), words[1:]
 	has := func(names ...string) bool {
 		return slices.ContainsFunc(args, func(a string) bool { return slices.Contains(names, a) })

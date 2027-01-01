@@ -548,6 +548,10 @@ func (f *follower) command(c *syntax.CallExpr, s *shellState, counts bool) {
 	case script:
 		f.script(words[0], true, inner)
 		return
+	// unwrapped has run, so nothing would take it off and read what it runs
+	case isWrapper(name):
+		f.lose(notPlain(words[0], name))
+		return
 	case name != "":
 		words[0] = name
 	}
@@ -556,6 +560,10 @@ func (f *follower) command(c *syntax.CallExpr, s *shellState, counts bool) {
 	}
 	if why := f.behindRunner(words); why != "" {
 		f.lose(why)
+		return
+	}
+	// what is not read when it stands alone is not read behind a runner either
+	if run := unwrappedRunner(words); len(run) > 0 && len(run) < len(words) && !pathOfProject(words[0]) && f.unread(run) {
 		return
 	}
 	if f.call(words, inner) {
@@ -706,18 +714,27 @@ func pastOptions(wrapper string, words, assigns []string) (rest, vars []string, 
 	return words, assigns, ""
 }
 
+// isWrapper says a program runs the words after it.
+func isWrapper(name string) bool {
+	return slices.Contains([]string{"builtin", "exec", "env", "time", "sudo", "nohup", "nice", "timeout", "command"}, name)
+}
+
+func notPlain(word, wrapper string) string {
+	return word + " is a path, and " + wrapper + " is read by its plain name alone, so it is not followed"
+}
+
 // unwrapped takes off the programs that run the words after them. hidden is why
 // what runs is not known.
 func unwrapped(words, assigns []string) (rest, vars []string, hidden string) {
 	for len(words) > 1 {
 		name := path.Base(words[0])
-		if !slices.Contains([]string{"builtin", "exec", "env", "time", "sudo", "nohup", "nice", "timeout", "command"}, name) {
+		if !isWrapper(name) {
 			break
 		}
 		if words[0] != name {
 			// a path from the root is followed nowhere, and one of the project is
 			if strings.HasPrefix(words[0], "/") {
-				return nil, assigns, words[0] + " is a path, and " + name + " is read by its plain name alone, so it is not followed"
+				return nil, assigns, notPlain(words[0], name)
 			}
 			break
 		}

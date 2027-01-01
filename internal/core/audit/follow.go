@@ -219,6 +219,28 @@ func (f *follower) into(call string, read func()) {
 	read()
 }
 
+// pathOfProject says a program is written by a path, not from the root: the file
+// there is what runs, whatever name it has.
+func pathOfProject(word string) bool {
+	return strings.Contains(word, "/") && !strings.HasPrefix(word, "/")
+}
+
+// The programs call hands on to, by what reads them.
+func isTargetRunner(name string) bool { return name == "task" || name == "make" }
+
+func isPackageManager(name string) bool { return name == "npm" || name == "pnpm" || name == "yarn" }
+
+func isHandedShell(name string) bool {
+	return slices.Contains([]string{"sh", "bash", "dash", "ksh"}, name)
+}
+
+func isXargs(name string) bool { return name == "xargs" }
+
+// handsOn says call follows or loses a program of this name.
+func handsOn(name string) bool {
+	return isTargetRunner(name) || isPackageManager(name) || isHandedShell(name) || isXargs(name)
+}
+
 // call follows what the command of words hands on to, and says whether it does
 // hand on: a command that does not is a step of its own.
 func (f *follower) call(words []string, s shellState) bool {
@@ -228,15 +250,15 @@ func (f *follower) call(words []string, s shellState) bool {
 		f.lose("the program's name holds a variable")
 	// a file of the project is what runs, whatever program its name is; xargs
 	// only ever ends what is followed
-	case strings.Contains(words[0], "/") && !strings.HasPrefix(words[0], "/") && name != "xargs":
+	case pathOfProject(words[0]) && !isXargs(name):
 		f.script(words[0], true, s)
-	case name == "task" || name == "make":
+	case isTargetRunner(name):
 		f.targets(name, words[1:], s)
-	case name == "npm" || name == "pnpm" || name == "yarn":
+	case isPackageManager(name):
 		return f.packageScript(name, words[1:], s)
-	case slices.Contains([]string{"sh", "bash", "dash", "ksh"}, name):
+	case isHandedShell(name):
 		return f.handed(words[1:], s)
-	case name == "xargs":
+	case isXargs(name):
 		f.lose("xargs runs what it is given, which is not followed")
 	default:
 		return false

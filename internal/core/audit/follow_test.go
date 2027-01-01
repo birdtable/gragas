@@ -172,6 +172,9 @@ func TestAnInstalledProgramIsReadAsItsName(t *testing.T) {
 		"npx vitest run":                              {"npx vitest run"},
 		"npx vitest@3 run":                            {"npx vitest@3 run"},
 		"npx --yes vitest run":                        {"npx --yes vitest run"},
+		"npx -y --no-install -q -- vitest run":        {"npx -y --no-install -q -- vitest run"},
+		"bunx --bun --silent vitest run":              {"bunx --bun --silent vitest run"},
+		"npm exec vitest -- --package=x":              {"npm exec vitest -- --package=x"},
 		"npx @biomejs/biome@2 check":                  {"npx @biomejs/biome@2 check"},
 		"./node_modules/.bin/eslint .":                {"eslint ."},
 		"web/node_modules/.bin/tsc --noEmit":          {"tsc --noEmit"},
@@ -221,7 +224,37 @@ func TestAScriptOfTheProjectIsNoInstalledProgram(t *testing.T) {
 		{"npx ./tools/vitest run", "tools/vitest", "npx runs ./tools/vitest, which is no plain name of a program"},
 		{"pnpm exec ./tools/vitest run", "tools/vitest", "pnpm runs ./tools/vitest, which is no plain name of a program"},
 		{"npx tools/vitest run", "", "npx runs tools/vitest, which is no plain name of a program"},
-		{"npx -p vitest ./tools/x run", "tools/x", "npx is told its package apart from its program"},
+		{"npx -p vitest ./tools/x run", "tools/x", "npx is given -p, which is not followed"},
+		{"npx --package=./tools/x vitest run", "tools/x", "npx is given --package=./tools/x, which is not followed"},
+		{"npm exec --package=./tools/x -- vitest run", "tools/x", "npm is given --package=./tools/x, which is not followed"},
+		{"npx -p=./tools/x vitest run", "tools/x", "npx is given -p=./tools/x, which is not followed"},
+		{"npm exec -w web -- vitest run -u", "", "npm is given -w, which is not followed"},
+		{`npx --call="vitest run -u"`, "", "which is not followed"},
+		// npm reads its own options after the program too, up to a --
+		{"npm exec vitest --package=./tools/x", "tools/x", "npm is given --package=./tools/x, which is not followed"},
+		// what runs something else is no unknown step behind a runner
+		{"npx sh tools/x.sh", "", "not followed"},
+		{"pnpm exec bash -c 'true'", "", "not followed"},
+		{"npx env vitest run -u", "", "not followed"},
+		{"npx timeout 60 vitest run", "", "not followed"},
+		{"npx task t", "", "not followed"},
+		{"npx task@3 t", "", "not followed"},
+		{"npx make t", "", "not followed"},
+		{"npx npm test", "", "not followed"},
+		{"npx xargs vitest", "", "not followed"},
+		{"npx just t", "", "not followed"},
+		{"npx eval x", "", "not followed"},
+		// what npm takes for a folder or an archive is no package by its name
+		{"npx vitest@. run", "", "no plain name of a program"},
+		{"npx vitest@~x.tgz run", "", "no plain name of a program"},
+		{"npx vitest@~x.tar run", "", "no plain name of a program"},
+		{"npx vitest@~x.tar.gz run", "", "no plain name of a program"},
+		{"npx vitest@~x.tar.zst run", "", "no plain name of a program"},
+		{"npx vitest@~x.TZST run", "", "no plain name of a program"},
+		{"npx vitest.tgz run", "", "no plain name of a program"},
+		// a wrapper that comes from the installed programs hides what it runs
+		{"node_modules/.bin/timeout 60 vitest run -u", "", "is a path, and timeout is read by its plain name alone"},
+		{"web/node_modules/.bin/env vitest run -u", "", "is a path, and env is read by its plain name alone"},
 		{"npx vitest run", "node_modules/.bin/vitest", "vitest may be node_modules/.bin/vitest, which the project tracks"},
 		{"bunx vitest@3 run", "web/node_modules/.bin/vitest", "vitest may be web/node_modules/.bin/vitest, which the project tracks"},
 	} {
@@ -230,6 +263,9 @@ func TestAScriptOfTheProjectIsNoInstalledProgram(t *testing.T) {
 			files = map[string]string{c.tracked: ""}
 		}
 		got := followed(c.hook, files, nil)
+		if len(said(got)) != 0 && (strings.HasPrefix(c.hook, "np") || strings.Contains(c.hook, "/.bin/env") || strings.Contains(c.hook, "/.bin/timeout")) {
+			t.Errorf("%q: steps %q, want none", c.hook, said(got))
+		}
 		if !slices.ContainsFunc(lost(got), func(s string) bool { return strings.Contains(s, c.why) }) {
 			t.Errorf("%q with %q tracked: steps %q, lost %q, want %q", c.hook, c.tracked, said(got), lost(got), c.why)
 		}
@@ -247,7 +283,8 @@ func TestAPathOfTheProjectIsReadAsNoProgramOfThatName(t *testing.T) {
 	t.Parallel()
 	for _, hook := range []string{
 		"./tools/timeout 60 vitest run", "./tools/env vitest run", "./tools/sudo vitest run", "./tools/npx vitest run",
-		"./tools/npm exec vitest run", "./tools/pnpm test", "./tools/task test", "./tools/make test", "./tools/sh x.sh",
+		"./tools/npm exec vitest run", "./tools/pnpm test",
+		"./tools/node x", "./tools/python3 x", "./tools/npx node x", "./tools/task test", "./tools/make test", "./tools/sh x.sh",
 	} {
 		// with the script tracked it is followed, and nothing else is read
 		name, _, _ := strings.Cut(strings.TrimPrefix(hook, "./"), " ")
@@ -267,5 +304,18 @@ func TestAPathOfTheProjectIsReadAsNoProgramOfThatName(t *testing.T) {
 	got = followed("timeout 60 vitest run\nenv vitest run", nil, nil)
 	if !slices.Equal(said(got), []string{"vitest run", "vitest run"}) || len(lost(got)) != 0 {
 		t.Errorf("steps %q, lost %q", said(got), lost(got))
+	}
+}
+
+// A version behind a runner hides no name from the rules.
+func TestAVersionBehindARunnerHidesNoName(t *testing.T) {
+	t.Parallel()
+	for hook, key := range map[string]string{
+		"npx vitest run\nnpx vitest@3 run -u": audit.KeyGolden,
+		"npx vitest@3 run --changed":          audit.KeySelected,
+	} {
+		if red, _ := judged(map[string]string{"hooks/pre-push": "#!sh\nset -eu\n" + hook + "\n"}); !slices.Contains(red, key) {
+			t.Errorf("%q: red %q, want %s", hook, red, key)
+		}
 	}
 }

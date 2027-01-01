@@ -63,27 +63,63 @@ func (f *follower) mayBeTracked(asked, name string) string {
 }
 
 // plainProgram is a program's name or a package with a scope, with or without a
-// version.
-var plainProgram = regexp.MustCompile(`^(?:@[\w.-]+/)?(\w[\w.-]*)(?:@[\w.^~<>=-]+)?$`)
+// version. npm takes a version that starts with a dot for a folder, and what
+// archive matches for a file.
+var (
+	plainProgram = regexp.MustCompile(`^(?:@[\w.-]+/)?(\w[\w.-]*)(?:@[\w^~<>=-][\w.^~<>=-]*)?$`)
+	archive      = regexp.MustCompile(`(?i)\.(?:tgz|tzst|tar(?:\.gz|\.zst)?)$`)
+)
+
+// harmless says an option of a runner changes nothing of what it runs.
+func harmless(option string) bool {
+	return slices.Contains([]string{"--", "-y", "--yes", "--no-install", "--bun", "-q", "--quiet", "-s", "--silent", "--version"}, option)
+}
 
 // behindRunner says why the program npx and the like are asked for is not read:
 // what a runner does with a path is not shown, and a name may be a program the
 // project tracks.
 func (f *follower) behindRunner(words []string) string {
 	run := unwrappedRunner(words)
-	if len(run) == 0 || len(run) == len(words) {
+	if len(run) == len(words) || pathOfProject(words[0]) {
 		return ""
 	}
 	runner := path.Base(words[0])
 	taken := words[:len(words)-len(run)]
-	if slices.Contains(taken, "-p") || slices.Contains(taken, "--package") {
-		return runner + " is told its package apart from its program, so it is not followed"
+	for _, w := range append(slices.Clone(taken), npmsOwn(runner, taken, run)...) {
+		if strings.HasPrefix(w, "-") && !harmless(w) {
+			return runner + " is given " + w + ", which is not followed"
+		}
 	}
-	m := plainProgram.FindStringSubmatch(run[0])
-	if m == nil {
-		return runner + " runs " + run[0] + ", which is no plain name of a program, so it is not followed"
+	if len(run) == 0 {
+		return ""
+	}
+	written := words[len(words)-len(run)]
+	m := plainProgram.FindStringSubmatch(written)
+	if m == nil || archive.MatchString(written) {
+		return runner + " runs " + written + ", which is no plain name of a program, so it is not followed"
+	}
+	if isWrapper(m[1]) || handsOn(m[1]) {
+		return runner + " runs " + m[1] + ", which runs something else, so it is not followed"
 	}
 	return f.mayBeTracked(m[1], m[1])
+}
+
+// npmsOwn are the words after the program that npm still reads as its own:
+// without a -- it takes --package and --call from anywhere.
+func npmsOwn(runner string, taken, run []string) []string {
+	if runner != "npm" || slices.Contains(taken, "--") {
+		return nil
+	}
+	if i := slices.Index(run, "--"); i >= 0 {
+		run = run[:i]
+	}
+	var own []string
+	for _, w := range run {
+		if name, _, _ := strings.Cut(w, "="); name == "--package" || name == "--call" {
+			own = append(own, w)
+		}
+	}
+	return own
 }
 
 // trackedAs is the tracked path that is p, whatever the case of its letters.
