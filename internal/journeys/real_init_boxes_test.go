@@ -259,43 +259,18 @@ func ownESLintFile() string {
 
 // TestRealPluginsATypeScriptProjectKeepsItsOwnSettings: a TypeScript project
 // with a long ESLint file of its own follows the release. Its build is as
-// before, a setting made weaker later is named until a waiver records it, and
-// with every rule at report its ESLint run is as before gragas.
+// before, and a setting made weaker later is named until a waiver records it.
 // Risk: a real plugin reads a project's own file otherwise than a stand-in, so
-// a project cannot start gently.
+// a weaker line goes unnamed or a recorded one fails.
 func TestRealPluginsATypeScriptProjectKeepsItsOwnSettings(t *testing.T) {
 	t.Parallel()
 	plugins := realPlugins(t)
 	if plugins == "" {
 		return
 	}
-	const tsconfig = `{"compilerOptions":{"noEmit":true},"include":["src"]}` + "\n"
-	own := ownESLintFile()
-	if n := strings.Count(own, "\n"); n < 400 {
-		t.Fatalf("the ESLint file has %d lines, want 400", n)
-	}
-	a := newAdopter(t, plugins, map[string]string{
-		"package.json": `{"name":"program","private":true,"type":"module","packageManager":"` + pnpmPinned + `",` +
-			`"devDependencies":{"eslint":"10.16.0","typescript":"6.0.3","typescript-eslint":"8.74.0"}}` + "\n",
-		// pnpm ends an add with an error over a package whose install script the project has not decided on
-		"pnpm-workspace.yaml": "strictDepBuilds: false\n",
-		"tsconfig.json":       tsconfig,
-		"eslint.config.mjs":   own,
-		"src/a.ts":            "export const a = 1;\n",
-		".gitignore":          "node_modules/\n",
-	})
-	a.shell(t, "corepack pnpm install")
+	a := typeScriptProject(t, plugins)
 	build := []string{"node_modules/.bin/eslint .", "node_modules/.bin/tsc --noEmit"}
 	before := a.passes(t, build)
-
-	// what breaks the release's rules and passes the project's own ESLint run, asked before gragas is there
-	const breaks = "export var n = 1;\nconsole.log(n);\nexport function f(x: any) {\n  if (x) {\n    return 1;\n  }\n}\n"
-	const strict = "node_modules/.bin/eslint --max-warnings 0 src/a.ts src/v.ts"
-	put(t, a.dir, map[string]string{"src/v.ts": strings.Replace(breaks, "x: any", "x: number", 1)})
-	beforeBroken := a.passes(t, []string{strict})
-	if err := os.Remove(filepath.Join(a.dir, "src", "v.ts")); err != nil {
-		t.Fatal(err)
-	}
 
 	a.adopt(t, "ts")
 	if after := a.passes(t, build); after != before {
@@ -327,7 +302,30 @@ func TestRealPluginsATypeScriptProjectKeepsItsOwnSettings(t *testing.T) {
 	put(t, a.dir, map[string]string{".github/workflows/ci.yml": off})
 	a.check(t, "no-console off on the CI line", 1, `ts\.errors\.3`)
 	a.waived(t, "ts.errors.3")
+}
 
+// TestRealPluginsATypeScriptProjectAtReportRunsAsBefore: such a project with
+// every rule at report. Its ESLint run is as before gragas.
+// Risk: a real plugin reads a project's own file otherwise than a stand-in, so
+// a project cannot start gently.
+func TestRealPluginsATypeScriptProjectAtReportRunsAsBefore(t *testing.T) {
+	t.Parallel()
+	plugins := realPlugins(t)
+	if plugins == "" {
+		return
+	}
+	a := typeScriptProject(t, plugins)
+
+	// what breaks the release's rules and passes the project's own ESLint run, asked before gragas is there
+	const breaks = "export var n = 1;\nconsole.log(n);\nexport function f(x: any) {\n  if (x) {\n    return 1;\n  }\n}\n"
+	const strict = "node_modules/.bin/eslint --max-warnings 0 src/a.ts src/v.ts"
+	put(t, a.dir, map[string]string{"src/v.ts": strings.Replace(breaks, "x: any", "x: number", 1)})
+	beforeBroken := a.passes(t, []string{strict})
+	if err := os.Remove(filepath.Join(a.dir, "src", "v.ts")); err != nil {
+		t.Fatal(err)
+	}
+
+	a.adopt(t, "ts")
 	a.reportAll(t)
 	put(t, a.dir, map[string]string{"src/v.ts": strings.Replace(breaks, "x: any", "x: number", 1)})
 	if after := a.passes(t, []string{strict}); after != beforeBroken {
@@ -337,10 +335,32 @@ func TestRealPluginsATypeScriptProjectKeepsItsOwnSettings(t *testing.T) {
 	if got := a.passes(t, []string{"node_modules/.bin/ast-grep scan"}); !strings.Contains(got, ": true\n") {
 		t.Errorf("ast-grep's step at report fails: %s", got)
 	}
-	out = a.check(t, "at report", 0)
+	out := a.check(t, "at report", 0)
 	if tools := a.runShown(t, out, "v.ts"); strings.Join(tools, " ") != "ast-grep eslint tsc" {
 		t.Errorf("check prints lines of %q, want ast-grep, eslint and tsc", tools)
 	}
+}
+
+// typeScriptProject is a TypeScript project with a long ESLint file of its own, its packages installed.
+func typeScriptProject(t *testing.T, plugins string) *adopter {
+	t.Helper()
+	const tsconfig = `{"compilerOptions":{"noEmit":true},"include":["src"]}` + "\n"
+	own := ownESLintFile()
+	if n := strings.Count(own, "\n"); n < 400 {
+		t.Fatalf("the ESLint file has %d lines, want 400", n)
+	}
+	a := newAdopter(t, plugins, map[string]string{
+		"package.json": `{"name":"program","private":true,"type":"module","packageManager":"` + pnpmPinned + `",` +
+			`"devDependencies":{"eslint":"10.16.0","typescript":"6.0.3","typescript-eslint":"8.74.0"}}` + "\n",
+		// pnpm ends an add with an error over a package whose install script the project has not decided on
+		"pnpm-workspace.yaml": "strictDepBuilds: false\n",
+		"tsconfig.json":       tsconfig,
+		"eslint.config.mjs":   own,
+		"src/a.ts":            "export const a = 1;\n",
+		".gitignore":          "node_modules/\n",
+	})
+	a.shell(t, "corepack pnpm install")
+	return a
 }
 
 const goProgram = "// Package main is the program.\npackage main\n\nfunc main() {}\n"

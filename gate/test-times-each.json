@@ -1285,6 +1285,7 @@
         "TestRealPluginsAGoProjectAtReportBuildsAsBefore": 0.1,
         "TestRealPluginsAGoProjectKeepsItsOwnSettings": 0.1,
         "TestRealPluginsAGoProjectSwitchesARuleOffInItsOwnFile": 0.1,
+        "TestRealPluginsATypeScriptProjectAtReportRunsAsBefore": 0.1,
         "TestRealPluginsATypeScriptProjectKeepsItsOwnSettings": 0.1,
         "TestRealPluginsAreApproved": 0.1,
         "TestRealPluginsInAFolderSayWhatTheyPrint": 0.1,

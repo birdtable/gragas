@@ -10,12 +10,13 @@
 # A number runs that list, and check only checks the lists.
 set -eu
 
-# The lists, cut so that the jobs take about the same time. The folder scenes have a job of their own.
+# The lists, cut so that the jobs take about the same time.
 list1='TestRealPluginsInAFolderSayWhatTheyPrint'
 list2='TestRealPluginsATypeScriptProjectKeepsItsOwnSettings'
 list3='TestRealPluginsAGoProjectKeepsItsOwnSettings TestRealPluginsAGoProjectSwitchesARuleOffInItsOwnFile'
 list4='TestRealPluginsEslintTimesANewProject TestRealPluginsInAFolderBookReleases
-  TestRealPluginsGolangciLintOldFindingsAreRecorded TestRealPluginsAGoProjectAtReportBuildsAsBefore'
+  TestRealPluginsGolangciLintOldFindingsAreRecorded TestRealPluginsAGoProjectAtReportBuildsAsBefore
+  TestRealPluginsATypeScriptProjectAtReportRunsAsBefore'
 list5='TestRealPluginsInMoreFoldersSayWhatTheyPrint
   TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead TestRealPluginsTscReadsABaseInAPackageBeside
   TestRealPluginsAReviewListsTheRulesOfTheFiles TestRealPluginsAreApproved
