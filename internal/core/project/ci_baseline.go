@@ -119,8 +119,12 @@ func baselineStep(step jobStep, jobWhy, tool string) BaselineCI {
 		return BaselineCI{Unread: "holds a ${{ }} and names gragas baseline"}
 	}
 	why := "gragas reads no call of it with --check there"
+	// runs reads a line at a time, so it takes the lines as the calls were
+	// found in them
+	read := step.heldText
+	read.text = strings.Join(joinedLines(step.text), "\n")
 	for _, call := range baselineCalls(step.text, tool) {
-		ok, not := runs(step.heldText, call)
+		ok, not := runs(read, call)
 		if ok {
 			return BaselineCI{Runs: true}
 		}

@@ -116,6 +116,7 @@ func TestACountedToolHasItsReportHeldInCI(t *testing.T) {
 	}{
 		"no CI at all":               {found: true},
 		"the step":                   {workflow: ciRunning(check)},
+		"a call over two lines":      {workflow: ciBlock(`gragas baseline lint.json \`, "  --tool standin --check")},
 		"by a path, the tool named":  {workflow: ciRunning("./node_modules/.bin/gragas baseline lint.json --check --tool=standin")},
 		"another tool's":             {workflow: ciRunning(check + " --tool other"), found: true},
 		"with no --check":            {workflow: ciRunning("gragas baseline lint.json"), found: true},
