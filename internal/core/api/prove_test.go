@@ -742,7 +742,7 @@ func TestProveOfARunThatFailsNamesTheFoldersLeftOut(t *testing.T) {
 	t.Parallel()
 	for _, exit := range []int{2, 0} {
 		pw := newProveWorldOf(t, proveBookValue(), nil)
-		pw.w.SeedLeftOut([]string{"folder-a is left out"})
+		pw.w.SeedLeftOut("; folder-a is left out")
 		if exit != 0 {
 			pw.steps.bad = ""
 			pw.w.SeedStep("lint-a", plugin.Result{Kind: plugin.KindRun, Exit: new(exit), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}})
@@ -789,7 +789,7 @@ func (brokenRunner) Run(context.Context, int, int, plugin.Step) (plugin.Result, 
 func TestProveOfARunThatIsAnErrorNamesTheFoldersLeftOut(t *testing.T) {
 	t.Parallel()
 	pw := newProveWorldOf(t, proveBookValue(), nil)
-	pw.w.SeedLeftOut([]string{"folder-a is left out"})
+	pw.w.SeedLeftOut("; folder-a is left out")
 	pw.ports.Steps = brokenSteps{pw.ports.Steps}
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	said := ""
@@ -801,5 +801,33 @@ func TestProveOfARunThatIsAnErrorNamesTheFoldersLeftOut(t *testing.T) {
 	}
 	if !strings.Contains(said, "the run broke") || !strings.Contains(said, "folder-a is left out") {
 		t.Errorf("said %q", said)
+	}
+}
+
+// TestProveOfAToolThatCouldNotLoadItsExamplesNamesTheFoldersLeftOut: the
+// shape that asked for this. The tool exits 3 because the Go its PATH leaves it
+// is too old, the plugin says it did not run, and the line of each such example
+// names the folder.
+func TestProveOfAToolThatCouldNotLoadItsExamplesNamesTheFoldersLeftOut(t *testing.T) {
+	t.Parallel()
+	const why = "exit 3: context loading failed: go.mod requires go >= 1.27.4 (running go 1.26.12; GOTOOLCHAIN=local)"
+	pw := newProveWorldOf(t, proveBookValue(), nil)
+	pw.w.SeedLeftOut("; folder-a is left out")
+	pw.steps.bad = ""
+	pw.w.SeedStep("lint-a", plugin.Result{Kind: plugin.KindRun, Exit: new(3), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}})
+	findings := pw.standin.OnFindings
+	pw.standin.OnFindings = func(in plugin.FindingsRequest) (plugin.FindingsResponse, error) {
+		got, err := findings(in)
+		got.Ran, got.Why = false, new(why)
+		return got, err
+	}
+	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(got.Findings, func(f model.GateFinding) bool {
+		return strings.Contains(f.Msg, why+"; folder-a is left out")
+	}) {
+		t.Errorf("findings %+v, want the folder after what the tool said", got.Findings)
 	}
 }

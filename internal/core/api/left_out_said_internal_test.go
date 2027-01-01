@@ -24,7 +24,7 @@ type emptyRunnerOf struct{ port.StepRunner }
 
 func (leftRunner) Tool() model.Found         { return model.Found{Version: "1.0.0"} }
 func (leftRunner) Granted(plugin.Step) error { return nil }
-func (leftRunner) LeftOut() []string         { return []string{"folder-a is left out", "folder-b is left out"} }
+func (leftRunner) LeftOut() string           { return "; folder-a is left out; folder-b is left out" }
 func (leftRunner) Run(context.Context, int, int, plugin.Step) (plugin.Result, error) {
 	return plugin.Result{Kind: plugin.KindRun, Exit: new(0), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}}, nil
 }

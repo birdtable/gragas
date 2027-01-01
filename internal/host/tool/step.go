@@ -105,10 +105,10 @@ func (t *Tool) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, error
 func (b *bound) Tool() model.Found { return b.tool }
 
 // LeftOut is port.StepRunner's.
-func (b *bound) LeftOut() []string {
+func (b *bound) LeftOut() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return slices.Clone(b.leftOut)
+	return leftOutSaid(b.leftOut)
 }
 
 // starting keeps for LeftOut what the PATH of the run about to start was made

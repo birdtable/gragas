@@ -116,7 +116,15 @@ func withLeftOut(err error, leftOut []string) error {
 	if len(leftOut) == 0 {
 		return err
 	}
-	return &leftOutToo{err: err, said: port.LeftOutSaid(leftOut)}
+	return &leftOutToo{err: err, said: leftOutSaid(leftOut)}
+}
+
+// leftOutSaid is the text StepRunner.LeftOut answers for leftOut, "" for none.
+func leftOutSaid(leftOut []string) string {
+	if len(leftOut) == 0 {
+		return ""
+	}
+	return "; " + strings.Join(leftOut, "; ")
 }
 
 // StepNotReady is a step whose program, at a version its grant serves, or

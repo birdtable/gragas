@@ -3,7 +3,6 @@ package tool_test
 import (
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -43,7 +42,7 @@ func TestAStepRunnerAnswersTheFoldersItsRunWasGivenWithout(t *testing.T) {
 		s := plugin.Scope{Manifest: stepManifest(), Root: model.Root(root), OwnPlace: ownPlace, Floor: plugin.LevelIsolated, Note: (&notes{}).note,
 			Scratch: model.Scratch{Dir: private(t), Level: model.Isolated, Seconds: 60}}
 		r := bind(t, tl, s)
-		if got := r.LeftOut(); got != nil {
+		if got := r.LeftOut(); got != "" {
 			t.Errorf("before a run, own place %v: %q", ownPlace, got)
 		}
 		if _, err := r.Run(t.Context(), 1, 1, runOf()); err != nil {
@@ -62,27 +61,29 @@ func TestAStepRunnerAnswersTheFoldersItsRunWasGivenWithout(t *testing.T) {
 		if _, err := ready.End(errs); err != nil {
 			t.Fatal(err)
 		}
-		if together := side.LeftOut(); !slices.Equal(together, got) {
+		if together := side.LeftOut(); together != got {
 			t.Errorf("side by side left out %q, one at a time %q", together, got)
 		}
 		if ownPlace {
-			if got != nil {
+			if got != "" {
 				t.Errorf("under OwnPlace: %q, want none", got)
 			}
 			continue
 		}
-		if len(got) != 2 {
+		// each folder's own text, in PATH order, each after "; "
+		parts := strings.Split(strings.TrimPrefix(got, "; "), "; the folder ")
+		if !strings.HasPrefix(got, "; the folder ") || len(parts) != 2 {
 			t.Fatalf("left out %q, want the folder others write and the relative one", got)
 		}
 		for i, want := range [][]string{{filepath.Base(open), "not trusted", "is left out"}, {"'relative'", "is relative", "is left out"}} {
 			for _, w := range want {
-				if !strings.Contains(got[i], w) {
-					t.Errorf("%q lacks %q", got[i], w)
+				if !strings.Contains(parts[i], w) {
+					t.Errorf("%q lacks %q", parts[i], w)
 				}
 			}
 		}
-		if all := strings.Join(got, " "); strings.Contains(all, filepath.Base(inside)+"' of the PATH") || strings.Contains(all, "put ") {
-			t.Errorf("%q names the project's folder or gives advice", all)
+		if strings.Contains(got, filepath.Base(inside)+"' of the PATH") || strings.Contains(got, "put ") {
+			t.Errorf("%q names the project's folder or gives advice", got)
 		}
 	}
 }

@@ -59,7 +59,7 @@ type Side struct {
 	Steps    []plugin.Result
 	// LeftOut is the step runner's (port.StepRunner): it is said of a side
 	// that is not counted, and of no other.
-	LeftOut []string
+	LeftOut string
 }
 
 // Case is one binding to prove with the pair that proves it.
@@ -781,9 +781,9 @@ func uncounted(format string, args ...any) error {
 
 // leftOutSaid is err with leftOut said after it, in the said text alone: which
 // folders a machine leaves out changes no run, as with the names list.
-func leftOutSaid(err error, leftOut []string) error {
+func leftOutSaid(err error, leftOut string) error {
 	if u, ok := errors.AsType[uncountedError](err); ok {
-		u.said += port.LeftOutSaid(leftOut)
+		u.said += leftOut
 		return u
 	}
 	return err

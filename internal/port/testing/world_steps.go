@@ -23,7 +23,7 @@ import (
 
 // SeedLeftOut makes every step runner answer out as the folders its runs were
 // given without.
-func (w *World) SeedLeftOut(out []string) {
+func (w *World) SeedLeftOut(out string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.leftOut = out
@@ -220,10 +220,10 @@ func absClean(p string) bool {
 func (r stepRunner) Tool() model.Found { return r.tool }
 
 // LeftOut is port.StepRunner's: what SeedLeftOut seeded.
-func (r stepRunner) LeftOut() []string {
+func (r stepRunner) LeftOut() string {
 	r.w.mu.Lock()
 	defer r.w.mu.Unlock()
-	return slices.Clone(r.w.leftOut)
+	return r.w.leftOut
 }
 
 func (r stepRunner) Granted(s plugin.Step) error {

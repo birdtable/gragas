@@ -67,7 +67,7 @@ type emptyRunner struct{ silentRunner }
 
 func (emptyRunner) Tool() model.Found         { return model.Found{Version: "1.0.0"} }
 func (emptyRunner) Granted(plugin.Step) error { return nil }
-func (emptyRunner) LeftOut() []string         { return nil }
+func (emptyRunner) LeftOut() string           { return "" }
 
 // TestAReadOfAPackagesConfigReadsAboveIt: a whole read, with the lock as a
 // file, for a config in pkg/a of a tool that extends files and loads no code.
