@@ -1,8 +1,14 @@
 package coreapi
 
 // The named holes of a place's pattern, such as {command}, which no glob reads.
+// What holds a rule fills them only in a place whose example has one; anywhere
+// else its tool reads the signs as they stand, so gragas does not read them.
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/birdtable/gragas/internal/model"
+)
 
 // unholed is s with each named hole, such as {command}, as with. A hole holds a
 // name, with no comma in it.
@@ -14,7 +20,7 @@ func unholed(s, with string) string {
 			out.WriteString(s)
 			return out.String()
 		}
-		name := strings.IndexAny(s[open+1:], "{},/*?")
+		name := strings.IndexAny(s[open+1:], "{},/*?\"")
 		if name > 0 && s[open+1+name] == '}' {
 			out.WriteString(s[:open] + with)
 			s = s[open+name+2:]
@@ -43,13 +49,31 @@ func holeGlob(pattern string) string {
 	return strings.Join(parts, "/")
 }
 
-// unreadSign says of the first of patterns with a sign that no glob reads, and
-// no hole, how gragas reads it; "" where there is none.
-func unreadSign(patterns []string) string {
+// holed is whether the place d is one whose holes are filled.
+func holed(d model.Place) bool { return unholed(d.Example, "") != d.Example }
+
+// readAs are the patterns of the place d as the globs that take their files.
+func readAs(d model.Place, patterns []string) []string {
+	if !holed(d) {
+		return patterns
+	}
+	out := make([]string, len(patterns))
+	for i, p := range patterns {
+		out[i] = holeGlob(p)
+	}
+	return out
+}
+
+// unreadSign says of the first of patterns of the place d with a sign that
+// gragas does not read there what to write instead; "" where there is none.
+func unreadSign(d model.Place, patterns []string) string {
 	for _, p := range patterns {
-		rest := unholed(p, "x")
+		rest := p
+		if holed(d) {
+			rest = unholed(p, "x")
+		}
 		if at := strings.IndexAny(rest, `[]{}\`); at >= 0 {
-			return "; gragas reads the sign " + rest[at:at+1] + " of " + p + " only in a path that is there letter for letter: write one pattern for each name"
+			return "; gragas does not read the sign " + rest[at:at+1] + " of " + p + " here: write a * for the part that holds it, or one pattern for each name"
 		}
 	}
 	return ""

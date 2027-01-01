@@ -85,7 +85,7 @@ func ahead(d model.Place, label string, before, after, files []string) (out []mo
 		return nil
 	}
 	for _, p := range after {
-		if !slices.Contains(before, p) && !slices.ContainsFunc(files, func(f string) bool { return takes([]string{p}, f) }) {
+		if !slices.Contains(before, p) && !slices.ContainsFunc(files, func(f string) bool { return takes(readAs(d, []string{p}), f) }) {
 			out = append(out, model.NotChecked{Msg: "what " + label + " lets through by " + model.Shown(audit.Unlogged(p)) + " was not checked: it takes in no tracked file yet"})
 		}
 	}
@@ -139,6 +139,7 @@ func weaker(d model.Place, before, after, files []string) string {
 			}
 		}
 	} else {
+		from, to = readAs(d, from), readAs(d, to)
 		for _, file := range files {
 			if takes(from, file) && !takes(to, file) {
 				over = append(over, file)
@@ -154,12 +155,11 @@ func weaker(d model.Place, before, after, files []string) string {
 	return fmt.Sprintf("%s%s and %d more", says, audit.Unlogged(over[0]), len(over)-1)
 }
 
-// takes is whether a pattern takes the file in, itself or by a folder above it:
-// as a path that is there letter for letter, such as one of a folder [id], or
-// as a glob, in which a hole {word} stands for a name.
+// takes is whether a pattern takes the file in, itself or by a folder above it.
+// The patterns of a place are read by readAs first.
 func takes(patterns []string, file string) bool {
 	for at := file; at != "." && at != "/"; at = path.Dir(at) {
-		if slices.ContainsFunc(patterns, func(p string) bool { return p == at || project.PathGlob(holeGlob(p), at) }) {
+		if slices.ContainsFunc(patterns, func(p string) bool { return project.PathGlob(p, at) }) {
 			return true
 		}
 	}

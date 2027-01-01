@@ -36,11 +36,12 @@ func emptyPlaces(book model.Book, pinned map[string]any, ids []model.RuleID, fol
 		for _, label := range byGroup(allWaits(book, r.ID, none.places), named.places) {
 			set, _, _ := strings.Cut(label, ".")
 			values := heldBy(set, named.places[set])[label]
-			if len(values) == 0 || named.places[set].Exempts || ofWords(book, set) || takesAny(tracked, folder, values) {
+			place := declaredPlace(book, set)
+			if len(values) == 0 || named.places[set].Exempts || place.Shape == "words" || takesAny(tracked, folder, readAs(place, values)) {
 				continue
 			}
 			if match := about(by.look().paths, r.Files); match > 0 {
-				found.add(label, values, r, match)
+				found.add(label, place, values, r, match)
 			}
 		}
 	}
@@ -50,6 +51,7 @@ func emptyPlaces(book model.Book, pinned map[string]any, ids []model.RuleID, fol
 // emptyPlace is a named place that takes in no file: rule is the one its line
 // speaks of, a must rule where one fills from it, and must are all of those.
 type emptyPlace struct {
+	place               model.Place
 	values, files, must []string
 	rule                model.RuleID
 	match               int
@@ -62,10 +64,10 @@ type emptyFound struct {
 }
 
 // add says that the rule r, with match files, fills from the empty place label.
-func (f *emptyFound) add(label string, values []string, r model.Rule, match int) {
+func (f *emptyFound) add(label string, place model.Place, values []string, r model.Rule, match int) {
 	at := f.at[label]
 	if at == nil {
-		at = &emptyPlace{values: values}
+		at = &emptyPlace{place: place, values: values}
 		f.at[label], f.labels = at, append(f.labels, label)
 	}
 	held := r.Status == model.Active && r.Strength == model.Must
@@ -84,10 +86,10 @@ func (f *emptyFound) rows() []model.NotChecked {
 		p := f.at[label]
 		said := "files that match what " + string(p.rule) + " is about (" + strings.Join(p.files, ", ") + "): " + strconv.Itoa(p.match)
 		if len(p.must) == 0 {
-			out = append(out, model.NotChecked{Msg: label + " takes in 0 files, and " + said + unreadSign(p.values)})
+			out = append(out, model.NotChecked{Msg: label + " takes in 0 files, and " + said + unreadSign(p.place, p.values)})
 			continue
 		}
-		sign, how := unreadSign(p.values), " takes in no tracked file"
+		sign, how := unreadSign(p.place, p.values), " takes in no tracked file"
 		if sign != "" {
 			how = " could not be matched"
 		}
@@ -98,9 +100,13 @@ func (f *emptyFound) rows() []model.NotChecked {
 	return out
 }
 
-// ofWords is whether the place id takes words, which name no file.
-func ofWords(book model.Book, id string) bool {
-	return slices.ContainsFunc(book.Vocabulary.Places, func(p model.Place) bool { return p.ID == id && p.Shape == "words" })
+// declaredPlace is the place id of the book.
+func declaredPlace(book model.Book, id string) model.Place {
+	at := slices.IndexFunc(book.Vocabulary.Places, func(p model.Place) bool { return p.ID == id })
+	if at < 0 {
+		return model.Place{}
+	}
+	return book.Vocabulary.Places[at]
 }
 
 // takesAny is whether the patterns values of a place take in a file of paths.
