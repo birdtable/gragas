@@ -89,7 +89,8 @@ func pnpmChecked(t *testing.T, plugins string, w pnpmWorkspace) result {
 	var imports, exported string
 	for _, l := range wiringLines(t, plan.stdout) {
 		switch {
-		case l.Kind == "install":
+		// pnpm installed the project's own; the programs outside it are still to get
+		case l.Kind == "install" && !strings.Contains(l.Text, outsideThe):
 		case l.Place.How == "import":
 			imports += l.Text + "\n"
 		case l.Place.How == "exported":
@@ -101,7 +102,10 @@ func pnpmChecked(t *testing.T, plugins string, w pnpmWorkspace) result {
 	if imports != "" {
 		put(t, dir, map[string]string{"eslint.config.mjs": imports + "\nexport default [\n" + exported + "];\n"})
 	}
-	if ci := follow(t, dir, ".", host, lines); len(ci) > 0 {
+	out := outsidePrograms(t)
+	ci := follow(t, dir, ".", host, out, lines)
+	out.name(t, env)
+	if len(ci) > 0 {
 		put(t, dir, map[string]string{".github/workflows/ci.yml": "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n" + strings.Join(ci, "")})
 	}
 	commitAll(t, dir, env)

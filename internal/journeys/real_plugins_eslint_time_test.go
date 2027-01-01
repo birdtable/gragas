@@ -62,7 +62,7 @@ func eslintProjectSetUp(t *testing.T, plugins string) (dir string, env map[strin
 	var imports, exported string
 	for _, l := range wiringLines(t, plan.stdout) {
 		switch {
-		case l.Kind == "install" && l.Place.How == "command":
+		case l.Kind == "install" && l.Place.How == "command" && !strings.Contains(l.Text, outsideThe):
 			// corepack runs the pnpm the project pins; the job has no pnpm of its own on the PATH
 			line := l.Text
 			if strings.HasPrefix(line, "pnpm ") {
@@ -82,7 +82,10 @@ func eslintProjectSetUp(t *testing.T, plugins string) (dir string, env map[strin
 	if imports != "" {
 		put(t, dir, map[string]string{"eslint.config.mjs": imports + "\nexport default [\n" + exported + "];\n"})
 	}
-	if ci := follow(t, dir, ".", host, lines); len(ci) > 0 {
+	out := outsidePrograms(t)
+	ci := follow(t, dir, ".", host, out, lines)
+	out.name(t, env)
+	if len(ci) > 0 {
 		put(t, dir, map[string]string{".github/workflows/ci.yml": "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n" + strings.Join(ci, "")})
 	}
 	commitAll(t, dir, env)

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-files/filestest"
 	testenv "github.com/birdtable/go-testkit"
 )
 
@@ -93,7 +95,8 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 	shortFolders(t, env)
 	source := builtSourceOf(t, env, placedBook())
 	built := placedRelease(t, source, plugins)
-	golangci := filepath.Dir(realLinter(t, "golangci-lint"))
+	linter := realLinter(t, "golangci-lint")
+	golangci := filepath.Dir(linter)
 	// a printed line and an install script see nothing else of the job, so not the files its later steps read
 	host := []string{"PATH=" + golangci + string(os.PathListSeparator) + os.Getenv("PATH"), "HOME=" + testenv.TempDir(t), "GOTOOLCHAIN=local"}
 
@@ -108,6 +111,9 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 			commitAll(t, dir, env)
 			var ci []string
 			lines := map[string][]wiringLine{}
+			programs := outsidePrograms(t)
+			// init prints no entry for golangci-lint: its install line is a go install, and this is the binary of task tools
+			programs.tools["golangci-lint@2.15.0"] = resolved(t, linter)
 			for _, p := range s.projects {
 				at := filepath.Join(dir, p)
 				args := []string{"init", "--kind", "project", "--rulebook", built.name, "--from", source.bare,
@@ -117,12 +123,14 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 				ends(t, "init --apply in "+p, run(t, at, env, append(args, "--apply")...), 0, "done")
 				ends(t, "fetch --apply in "+p, run(t, at, env, "fetch", "--apply"), 0, "done")
 				lines[p] = wiringLines(t, plan.stdout)
-				ci = append(ci, follow(t, dir, p, host, lines[p])...)
+				ci = append(ci, follow(t, dir, p, host, programs, lines[p])...)
+				programs.astGrep(t, filepath.Join(dir, p), host, lines[p])
 			}
 			if len(ci) > 0 {
 				put(t, dir, map[string]string{".github/workflows/ci.yml": "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n" + strings.Join(ci, "")})
 			}
 			commitAll(t, dir, env)
+			programs.name(t, env)
 			for _, p := range s.projects {
 				r := run(t, filepath.Join(dir, p), env, "check")
 				t.Logf("%s: check ended %d\n%s%s", p, r.code, r.stdout, r.stderr)
@@ -219,9 +227,66 @@ func wiringLines(t *testing.T, doc string) []wiringLine {
 	return out
 }
 
+// outsideThe is what init's lines say for a folder outside the project, which the person picks.
+const outsideThe = "<folder-outside-the-project>"
+
+// programs are what a case installs outside its projects, and the entries of its tools file that name them.
+type programs struct {
+	folder string
+	tools  map[string]string
+}
+
+func outsidePrograms(t *testing.T) *programs {
+	t.Helper()
+	return &programs{folder: resolved(t, testenv.TempDir(t)), tools: map[string]string{}}
+}
+
+func resolved(t *testing.T, name string) string {
+	t.Helper()
+	got, err := confine.Resolve(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// astGrep installs the ast-grep that init installs into the project at dir once more, outside it, and names it. init
+// prints no line and no entry for that, and check starts no program below the project: whether init should is asked
+// apart from this walk.
+func (o *programs) astGrep(t *testing.T, dir string, host []string, lines []wiringLine) {
+	t.Helper()
+	for _, l := range lines {
+		_, version, ok := strings.Cut(l.Text, "@ast-grep/cli@")
+		if !ok || l.Kind != "install" {
+			continue
+		}
+		version, _, _ = strings.Cut(version, " ")
+		into := filepath.Join(o.folder, "ast-grep")
+		line := "npm install --prefix " + into + " @ast-grep/cli@" + version
+		if out, err := pasted(t, dir, host, line); err != nil {
+			t.Errorf("%q: %v\n%s", line, err, out)
+		}
+		o.tools["ast-grep@"+version] = filepath.Join(into, "node_modules", ".bin", "ast-grep")
+	}
+}
+
+// name writes the tools file of env's own and shuts the network for what check reads a config with, without which
+// check makes no scratch folder for a tool. env finds the node that task tools placed, which runs the tools of npm.
+func (o *programs) name(t *testing.T, env map[string]string) {
+	t.Helper()
+	data, err := json.Marshal(map[string]any{"version": 1, "tools": o.tools})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(resolved(t, testenv.TempDir(t)), "tools.json")
+	filestest.WriteFile(t, file, data)
+	addSettings(t, env["GRAGAS_CONFIG"], map[string]any{"sandbox": "netblock", "tools": file})
+	env["PATH"] = filepath.Join(moduleRoot(), ".tools", "bin") + string(os.PathListSeparator) + os.Getenv("PATH")
+}
+
 // follow does what each line init printed in the project p of the repository at dir says, and gives the CI steps.
 // A line it has no way to follow fails the case. The golangci-lint of task tools stands in for its go install line.
-func follow(t *testing.T, dir, p string, host []string, lines []wiringLine) (ci []string) {
+func follow(t *testing.T, dir, p string, host []string, out *programs, lines []wiringLine) (ci []string) {
 	t.Helper()
 	at := filepath.Join(dir, p)
 	for _, l := range lines {
@@ -232,16 +297,33 @@ func follow(t *testing.T, dir, p string, host []string, lines []wiringLine) (ci 
 		case l.Place.How == "words":
 			t.Logf("%s: not followed: %s %s: %s", p, l.Kind, l.Tool, l.Text)
 		case l.Kind == "ci":
-			ci = append(ci, "      - working-directory: "+p+"\n        run: |\n          "+l.Text+"\n")
+			// a step at the root names no folder: check counts no step that has a working-directory for the root
+			step := "      - run: |\n"
+			if p != "." {
+				step = "      - working-directory: " + p + "\n        run: |\n"
+			}
+			ci = append(ci, step+"          "+l.Text+"\n")
+		case l.Kind == "install" && l.Place.How == "entry" && strings.Contains(l.Text, outsideThe):
+			tool, program, ok := strings.Cut(strings.ReplaceAll(l.Text, outsideThe, out.folder), ": ")
+			if !ok {
+				t.Errorf("%s: no entry of a tools file in %q", p, l.Text)
+			}
+			out.tools[tool] = program
 		case l.Kind == "install" && (l.Place.How == "entry" || strings.HasPrefix(l.Text, "go install ")):
 			t.Logf("%s: not followed: %s", p, l.Text)
 		case l.Place.How == "command":
-			if out, err := pasted(t, at, host, l.Text); err != nil {
-				t.Errorf("%s: %q: %v\n%s", p, l.Text, err, out)
+			line := strings.ReplaceAll(l.Text, outsideThe, out.folder)
+			if said, err := pasted(t, at, host, line); err != nil {
+				t.Errorf("%s: %q: %v\n%s", p, line, err, said)
 			}
 		case l.Place.File == "":
 			t.Errorf("%s: the line %q names no file: %s", p, l.Text, l.Place.Unknown)
 		case l.Place.How == "line" || l.Place.How == "head" || l.Place.How == "first":
+			// git's hooks lie at the repository's root, wherever in it the project is
+			at := at
+			if strings.HasPrefix(l.Place.File, ".git/") {
+				at = dir
+			}
 			was := placedText(t, at, l.Place.File)
 			if l.Place.How == "line" {
 				was += l.Text + "\n"
