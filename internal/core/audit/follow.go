@@ -22,6 +22,8 @@ type GateText struct {
 	Errexit bool
 	// Forgiven says a failure of the whole text stops nothing.
 	Forgiven bool
+	// Hook is the git hook the text is of, "" for a workflow.
+	Hook string
 	// Vars are the variables set for the text, each NAME=value.
 	Vars []string
 }
@@ -56,6 +58,8 @@ type GateStep struct {
 	Words, Vars []string
 	// Counts says its failing fails the gate.
 	Counts bool
+	// Hook is the git hook that reaches it, "" for a workflow.
+	Hook string
 	// File and Line are where the gate's own text reaches it, and Chain the
 	// way from there: the file, then each call.
 	File  string
@@ -91,7 +95,7 @@ type follower struct {
 func Follow(in FollowInput) Followed {
 	f := &follower{in: in}
 	for _, g := range in.Gates {
-		f.at = GateStep{File: g.File, Line: g.Line, Chain: []string{g.File}}
+		f.at = GateStep{File: g.File, Hook: g.Hook, Line: g.Line, Chain: []string{g.File}}
 		f.shell(g.File, g.Text, shellState{errexit: g.Errexit, counts: !g.Forgiven, last: true, vars: g.Vars})
 	}
 	return f.out
@@ -255,7 +259,7 @@ func (f *follower) script(file string, itself bool, s shellState) {
 // packageScript follows a script of the root's package.json. It returns false
 // for a command of the manager's own.
 func (f *follower) packageScript(manager string, args []string, s shellState) bool {
-	if len(args) == 0 || slices.Contains([]string{"ci", "install", "i", "add"}, args[0]) {
+	if len(args) == 0 || slices.Contains([]string{"ci", "install", "i", "add", "exec", "dlx"}, args[0]) {
 		return false
 	}
 	if strings.HasPrefix(args[0], "-") {
