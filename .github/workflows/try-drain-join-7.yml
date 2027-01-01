@@ -1,0 +1,41 @@
+# A throwaway run of one journey with the real plugins, on its branch. It is never landed.
+name: try-drain-join-7
+
+on:
+  push:
+    branches: [try-drain-join-7]
+
+permissions:
+  contents: read
+
+jobs:
+  own-settings:
+    name: own-settings
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - name: the Go project's own settings, with the real plugins
+        env:
+          GOFLAGS: -mod=readonly
+          GOWORK: "off"
+        run: |
+          set -eu
+          plugins=d9a515744df580dca88f671c222f28fdd040a764
+          GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --quiet --no-checkout https://github.com/birdtable/gragas-plugins.git .gragas/real-plugins
+          git -C .gragas/real-plugins checkout --quiet --detach "$plugins"
+          code=0
+          go test -count=1 -v -timeout 6m -run '^TestRealPluginsAGoProjectKeepsItsOwnSettings$' ./internal/journeys > "$RUNNER_TEMP/one.log" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/one.log"
+          [ "$code" -eq 0 ] || exit "$code"
+          grep -q -e '--- PASS: TestRealPluginsAGoProjectKeepsItsOwnSettings ' "$RUNNER_TEMP/one.log"
