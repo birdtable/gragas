@@ -68,6 +68,7 @@ func TestAHookIsFollowedIntoWhatItCalls(t *testing.T) {
 	}{
 		{"npm test", []string{"tsc", "vitest run"}},
 		{"npm run gate", []string{"shellcheck a.sh"}},
+		{"yarn gate", []string{"shellcheck a.sh"}},
 		{"./t.sh", []string{"go test ./..."}},
 		{"exec make check", []string{"~eslint .", "node --test"}},
 		{"make -s check lint", []string{"~eslint .", "node --test", "~eslint ."}},
