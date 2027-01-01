@@ -84,6 +84,8 @@ func TestTheRecordOfWeakerLinesRefusesWhatItDoesNotHold(t *testing.T) {
 		"a value, no folder":   `{"file":"a.js","format":1,"kind":"weaker-value","rule":"js.style.1","theirs":"1","tool":"eslint"}`,
 		"both members":         `{"everywhere":true,"file":"a.js","folder":"","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
 		"everywhere false":     `{"everywhere":false,"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"folder null":          `{"file":"a.js","folder":null,"format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
+		"everywhere null":      `{"everywhere":null,"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
 		"everywhere, no line":  `{"everywhere":true,"file":"a.js","format":1,"kind":"comment","rule":"js.style.1","text":"x","tool":"eslint"}`,
 	} {
 		_, err := project.ParseWeakerRecord(recordFile, []byte(good+bad+"\n"))
@@ -159,6 +161,7 @@ func TestALineAnswersForOneFolderOfItsRecords(t *testing.T) {
 		"one of two equal lines gone":                  {data: "x\n", stay: []project.WeakerLine{in("")}, gone: []project.WeakerLine{in("web")}, want: []int{0}},
 		"both equal lines there":                       {data: "x\nx\n", stay: []project.WeakerLine{in("")}, gone: []project.WeakerLine{in("web")}},
 		"two folders, now one: the other is kept gone": {data: "x\n", stay: []project.WeakerLine{in("web")}, gone: []project.WeakerLine{in("")}, want: []int{0}},
+		"three folders, one of three equal lines gone": {data: "x\nx\n", stay: []project.WeakerLine{in(""), in("web")}, gone: []project.WeakerLine{in("api")}, want: []int{0}},
 		"two folders, both stay":                       {data: "x\n", stay: []project.WeakerLine{in(""), in("web")}},
 		"two folders, both dropped":                    {data: "x\n", gone: []project.WeakerLine{in(""), in("web")}},
 		"two folders, the line gone":                   {data: "y\n", gone: []project.WeakerLine{in(""), in("web")}, want: []int{0, 1}},

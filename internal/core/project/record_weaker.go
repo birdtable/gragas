@@ -207,7 +207,10 @@ func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 		c.str("", "tool", row.Tool)
 		// these four kinds say where the line holds, by one of two members
 		placed := row.Kind == kindWeaker || row.Kind == kindGone || row.Kind == kindWeakerValue || row.Kind == kindGoneValue
-		_, folder := members["folder"]
+		written, folder := members["folder"]
+		if placed && folder && written == nil {
+			c.fail("", `"folder" is null: write a folder, "" for the project's own`)
+		}
 		_, everywhere := members["everywhere"]
 		if c.err == nil && placed && !folder && !everywhere {
 			c.fail("", `has no "folder" and no "everywhere": true: %s`, NoFolderWay)
