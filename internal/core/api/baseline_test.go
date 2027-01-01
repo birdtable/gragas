@@ -123,13 +123,13 @@ func (c *oldFindings) record(t *testing.T, req model.CountReport) model.Plan {
 	return plan
 }
 
-func (c *oldFindings) check(t *testing.T, req model.CountReport) (model.Plan, bool) {
+func (c *oldFindings) check(t *testing.T, req model.CountReport) (model.Plan, string) {
 	t.Helper()
-	plan, grown, r, err := coreapi.CheckBaseline(t.Context(), c.p, "gragas baseline", c.la, req)
+	plan, differs, r, err := coreapi.CheckBaseline(t.Context(), c.p, "gragas baseline", c.la, req)
 	if r != nil || err != nil {
 		t.Fatalf("refused %v, err %v", r, err)
 	}
-	return plan, grown
+	return plan, differs
 }
 
 func (c *oldFindings) recorded(t *testing.T) string {
@@ -180,7 +180,7 @@ func TestTheFindingsOfAReportAreRecordedWithOneYesBugsFirst(t *testing.T) {
 	if got := strings.Count(c.recorded(t), `"kind":"findings",`); got != 110 {
 		t.Errorf("%d rows, want one for each rule and file", got)
 	}
-	if _, grown := c.check(t, req); grown {
+	if _, differs := c.check(t, req); differs != "" {
 		t.Error("the report it was recorded from holds more than recorded")
 	}
 }
@@ -195,8 +195,8 @@ func TestOneFindingMoreFailsTheCheckAndTenFewerMakeTheRecordSmaller(t *testing.T
 	more := findings()
 	more[0] = "std.errors.1 pkg/a000.go 21"
 	req := c.report(more)
-	if plan, grown := c.check(t, req); !grown || titles(plan)[0] != "more findings than recorded" {
-		t.Errorf("one more: grown %t, %q", grown, titles(plan))
+	if plan, differs := c.check(t, req); !strings.Contains(differs, "more findings") || titles(plan)[0] != "more findings than recorded" {
+		t.Errorf("one more: %q, %q", differs, titles(plan))
 	}
 	if ch, r := c.baseline(t, req); ch != nil || r == nil || !strings.Contains(r.Observed(), "std.errors.1 in pkg/a000.go: 20 recorded, 21 now") {
 		t.Errorf("one more: change %t, refusal %v", ch != nil, r)
@@ -204,8 +204,9 @@ func TestOneFindingMoreFailsTheCheckAndTenFewerMakeTheRecordSmaller(t *testing.T
 	fewer := findings()
 	fewer[0] = "std.errors.1 pkg/a000.go 10"
 	req = c.report(fewer)
-	if _, grown := c.check(t, req); grown {
-		t.Error("ten fewer: grown")
+	// the room of ten findings would take ten new ones without a word
+	if plan, differs := c.check(t, req); !strings.Contains(differs, "fewer findings than recorded: gragas baseline <report> --apply") || titles(plan)[0] != "fewer findings than recorded" {
+		t.Errorf("ten fewer: %q, %q", differs, titles(plan))
 	}
 	if c.recorded(t) != before {
 		t.Fatal("a check or a refusal wrote the record")
@@ -322,10 +323,10 @@ func TestACheckTellsAToolNeverRecordedFromOneRecordedWithNone(t *testing.T) {
 		t.Fatalf("never recorded: %v, err %v", r, err)
 	}
 	c.record(t, none)
-	if _, grown := c.check(t, none); grown {
-		t.Error("recorded with none: grown")
+	if _, differs := c.check(t, none); differs != "" {
+		t.Error("recorded with none: " + differs)
 	}
-	if _, grown := c.check(t, c.report([]string{"std.errors.1 pkg/a.go 1"})); !grown {
+	if _, differs := c.check(t, c.report([]string{"std.errors.1 pkg/a.go 1"})); differs == "" {
 		t.Error("recorded with none, one finding now: not grown")
 	}
 }
@@ -376,8 +377,8 @@ func TestARuleThatWaitsOrIsAtReportIsNoOldFinding(t *testing.T) {
 				t.Errorf("want %s alone:\n%.400s", c.loud, got)
 			}
 			more := append(findings(), c.quiet+" pkg/new.go 3")
-			if plan, grown := p.check(t, p.report(more)); grown {
-				t.Errorf("more of %s: grown, %q", c.quiet, titles(plan))
+			if plan, differs := p.check(t, p.report(more)); differs != "" {
+				t.Errorf("more of %s: %s, %q", c.quiet, differs, titles(plan))
 			}
 		})
 	}

@@ -46,7 +46,8 @@ file. A rule counted for the first time needs --owner, --ticket and
 --zero-by: who owns its old findings, in which ticket, and the day or
 stage by which they are zero. They fill each rule that lacks them and
 change none. --check writes nothing and ends with findings where the report
-holds more than the record: run it in CI after the linter.
+holds more than the record, or fewer, until the record is made smaller.
+Run it in CI after the linter.
 
 A linter's own baseline file is never written: where the tool has one,
 the plan says the command or setting to use.

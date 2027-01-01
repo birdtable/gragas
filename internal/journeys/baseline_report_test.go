@@ -163,7 +163,7 @@ func TestAReportsFindingsAreRecordedAndOnlyAFlagLetsMoreIn(t *testing.T) {
 	p.holds(t, "after --moved", inA, inD, inC)
 
 	fixed := []string{a1, cNew, d1}
-	p.baseline(t, fixed, check, 0, "1 finding fewer than recorded")
+	p.baseline(t, fixed, check, 1, "1 finding fewer than recorded")
 	p.baseline(t, fixed, apply, 0, "recorded 3 findings of 2 rules in 3 files")
 	p.holds(t, "after a finding was fixed", "base.errors.1 internal/a.go 1", inD, inC)
 	p.baseline(t, gone, check, 1, "base.errors.1 in internal/a.go: 1 recorded, 2 now")

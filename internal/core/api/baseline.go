@@ -26,6 +26,8 @@ const (
 	maxShownUnknown = 50
 	// unreadReport is what cannot be done without a plugin that reads reports.
 	unreadReport = "its report cannot be read"
+	// makeSmaller is how a record loses the findings that were fixed.
+	makeSmaller = "gragas baseline <report> --apply makes the record smaller"
 	// wayOutCommand is how a rule gets its way out.
 	wayOutCommand = "gragas baseline <report> --owner <who> --ticket <owner/repo#N> --zero-by <day or stage>"
 )
@@ -113,27 +115,35 @@ func Baseline(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerA
 }
 
 // CheckBaseline is what the report count names holds against the record, with
-// nothing written: the plan that says it, and whether it holds more findings
-// than recorded.
-func CheckBaseline(ctx context.Context, p port.Ports, command string, la LedgerAsk, count model.CountReport) (model.Plan, bool, *model.Refusal, error) {
+// nothing written: the plan that says it, and how the two differ, "" where they
+// do not. A report with fewer differs too: the room a record has left is taken
+// by new findings without a word.
+func CheckBaseline(ctx context.Context, p port.Ports, command string, la LedgerAsk, count model.CountReport) (model.Plan, string, *model.Refusal, error) {
 	mask, err := planWords(p.Owned, la.Project.NamesFile)
 	if err != nil {
-		return model.Plan{}, false, nil, err
+		return model.Plan{}, "", nil, err
 	}
 	r, err := readReport(ctx, p, la, count, mask)
 	if refusal, refused, err := ledgerRefusal(err); refused || err != nil {
-		return model.Plan{}, false, refusal, err
+		return model.Plan{}, "", refusal, err
 	}
 	// a tool never recorded is not one recorded with no findings, which a
 	// pass would leave unsaid
 	if !r.recorded() {
 		refusal, _, err := ledgerRefusal(&ledgerStop{msg: "the record holds no findings of " + shownBy(mask)(r.tool) + " yet, so there is nothing to hold the report against",
 			wayOn: toType("gragas baseline <report> --apply")})
-		return model.Plan{}, false, refusal, err
+		return model.Plan{}, "", refusal, err
 	}
 	// with no flag, and as though there were a record, so nothing is let in
 	got := project.CountReport(r.have, r.found, r.tool, project.Recording{})
 	out := model.Plan{Command: command, Inputs: []model.Input{r.input()}}
 	out.Sections = inBothForms(mask, func(say func(string) string) []model.Section { return checkedSections(r, got, say) })
-	return out, len(got.Grown) > 0, nil, nil
+	differs := ""
+	switch {
+	case len(got.Grown) > 0:
+		differs = "the report holds more findings than recorded"
+	case got.Fewer > 0:
+		differs = "the report holds fewer findings than recorded: " + makeSmaller
+	}
+	return out, differs, nil, nil
 }

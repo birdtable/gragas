@@ -58,7 +58,7 @@ func (k kitSession) checkBaseline(ctx context.Context, c *cobra.Command, at core
 	if err != nil {
 		return s.end(ending{word: model.NotReady, what: err.Error(), steps: model.StepsOf(err)})
 	}
-	made, grown, refusal, err := coreapi.CheckBaseline(ctx, w, c.Name(), at, req)
+	made, differs, refusal, err := coreapi.CheckBaseline(ctx, w, c.Name(), at, req)
 	if refusal != nil || err != nil {
 		return s.notPlanned(c, refusal, err)
 	}
@@ -78,8 +78,8 @@ func (k kitSession) checkBaseline(ctx context.Context, c *cobra.Command, at core
 		}
 	}
 	s.sayReport(lines...)
-	if grown {
-		return s.end(ending{word: model.Findings, what: "the report holds more findings than recorded"})
+	if differs != "" {
+		return s.end(ending{word: model.Findings, what: differs})
 	}
 	return s.end(ending{word: model.Done, what: "no more findings than recorded"})
 }

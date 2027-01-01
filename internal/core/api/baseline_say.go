@@ -202,8 +202,8 @@ func checkedSections(r reportRead, got project.Counted, mask func(string) string
 		}
 		return []model.Section{{Title: "more findings than recorded", Lines: lines}}
 	case got.Fewer > 0:
-		return []model.Section{{Title: "no more findings than recorded", Lines: []string{
-			count(got.Fewer, "finding") + " fewer than recorded: gragas baseline <report> --apply makes the record smaller"}}}
+		return []model.Section{{Title: "fewer findings than recorded", Lines: []string{
+			count(got.Fewer, "finding") + " fewer than recorded: " + makeSmaller}}}
 	}
 	return []model.Section{{Title: "no more findings than recorded", Lines: []string{"the report of " + say(r.tool) + " holds what is recorded or less"}}}
 }
