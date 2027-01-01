@@ -59,7 +59,7 @@ func plainBin(word string) bool {
 		strings.HasPrefix(word, "/") || strings.HasPrefix(word, "~") || strings.HasSuffix(word, "/") {
 		return false
 	}
-	dir, name := path.Split(path.Clean(word))
+	dir, name := path.Split(path.Join(word))
 	dir = strings.TrimSuffix(dir, "/")
 	return name != "" && name != "." && (dir == installedBin || strings.HasSuffix(dir, "/"+installedBin))
 }

@@ -78,6 +78,9 @@ type ProjectWiringAsk struct {
 	// used are the tools the parts use, which Releasing fills: Tools may hold
 	// fewer, after a move of the parts or where a flag names them.
 	used []string
+	// bound are the keys of the program a must rule of the parts binds, which
+	// Releasing fills.
+	bound []string
 	// Unused, when set, is told by Releasing each tool of Tools that no part
 	// of the form uses, for which no line is made.
 	Unused func(tool string)
@@ -185,6 +188,7 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 		ask.Package, ask.Table = from.Package, from.Table
 		// every tool of the parts, printed or not: one that is set up may hold npm's waiver
 		ask.used = usedTools(got.book(), f.scopes(got.book(), f.tags()))
+		ask.bound = mustKeys(got.book(), f.Parts)
 		noneNamed := len(ask.Tools) == 0
 		if noneNamed {
 			ask.Tools = f.toolsToWire(got.book())

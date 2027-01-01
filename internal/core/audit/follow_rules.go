@@ -307,7 +307,7 @@ func wholes(runs []testRun, leftOut func(testRun) string) map[[4]string]bool {
 
 // NoTestRun is why a key is not judged where the gates run no test that is
 // seen.
-const NoTestRun = "no test run is seen in a gate"
+const NoTestRun = "no test run is seen in a gate: run the tests from a push hook in the repository or from a workflow step"
 
 // testRuns are the test runs among the steps, and of them those no commit hook
 // starts.
