@@ -27,10 +27,11 @@ type packageLines struct {
 	places []string
 }
 
-// packageFolders are the folders of the packages below the project at root, as
-// check counts them (manifestDirs). None are looked for where no tool of
-// released gives a line for one.
-func packageFolders(ctx context.Context, p port.Ports, root model.Root, released map[string]modelplugin.Tool, ask ProjectAsk) ([]string, error) {
+// packageFolders are the folders of the packages below the project at root
+// under pin, as check counts them (manifestDirs): a nested project's are not
+// among them. None are looked for where no tool of released gives a line for
+// one.
+func packageFolders(ctx context.Context, p port.Ports, root model.Root, pin model.Pin, released map[string]modelplugin.Tool, ask ProjectAsk) ([]string, error) {
 	gives := func(m modelplugin.Tool) bool { return m.Wiring != nil && m.Wiring.RunLineConfig != nil }
 	if !slices.ContainsFunc(slices.Collect(maps.Values(released)), gives) {
 		return nil, nil
@@ -39,7 +40,7 @@ func packageFolders(ctx context.Context, p port.Ports, root model.Root, released
 	if err != nil {
 		return nil, err
 	}
-	dirs, _, _, _, err := manifestDirs(ctx, p, repo, project.Loaded{Root: root}, project.Names(ask.Files).Manifest, ask)
+	dirs, _, _, _, err := manifestDirs(ctx, p, repo, project.Loaded{Root: root, Pin: pin, PinPath: projectPinPath}, project.Names(ask.Files).Manifest, ask)
 	return dirs, err
 }
 
@@ -149,7 +150,7 @@ func (r projectPlaces) packageAsked(p port.Ports, say func(string) string) (out 
 	files := wiredBelow(p.Tree, r.l.Root, r.l.Folder)
 	k := packageLines{words: LoadCIWords(p.Assets).read, places: LoadTiers(p.Assets).table.Wired[string(model.WiringCI)]}
 	for _, l := range asked {
-		if dir := path.Dir(l.Place.File); l.Place.File != "" && dir != "." {
+		if dir := packageOf(gives[l.Tool], l.Place.File); dir != "" {
 			k.dirs = append(k.dirs, dir)
 		}
 	}
@@ -171,6 +172,22 @@ func (r projectPlaces) packageAsked(p port.Ports, say func(string) string) (out 
 		notes = append(notes, "no line was made for "+say(config)+", whose path a line can't hold as it is written")
 	}
 	return out, notes
+}
+
+// packageOf is the folder of the package whose config of m's tool is the file
+// at: at without the longest of the tool's config names it ends in. A name may
+// be a path below a folder. "" where at is one of the project's own.
+func packageOf(m modelplugin.Tool, at string) string {
+	if m.Config == nil || slices.Contains(m.Config.Files, at) {
+		return ""
+	}
+	var out string
+	for _, name := range m.Config.Files {
+		if dir, ok := strings.CutSuffix(at, "/"+name); ok && (out == "" || len(dir) < len(out)) {
+			out = dir
+		}
+	}
+	return out
 }
 
 // wiredBelow is the files of the project in folder below root, and of the

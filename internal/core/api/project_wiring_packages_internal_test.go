@@ -38,7 +38,7 @@ func projectOfPackages(t *testing.T, files map[string]string) *ciFacts {
 		Wiring: &modelplugin.Wiring{RunLine: new(packagesRoot), RunLineConfig: new("{tool} --noEmit -p {config}")}}}
 	ask := ProjectAsk{}
 	ask.Files.Manifest = packageOwn
-	dirs, err := packageFolders(t.Context(), w.Ports(), root, released, ask)
+	dirs, err := packageFolders(t.Context(), w.Ports(), root, model.Pin{Tags: model.DeclaredTags([]string{"ts"}, nil)}, released, ask)
 	if err != nil {
 		t.Fatal(err)
 	}
