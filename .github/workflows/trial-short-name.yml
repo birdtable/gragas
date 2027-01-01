@@ -1,0 +1,42 @@
+# A trial, read by a person and never merged: on Windows, where the runner's temp folder is spelled by a short name,
+# a project opened by that name has the root the long name has. Then the same test over a tree that keeps the name as
+# written, which has to fail. It holds no token that could write and uploads nothing.
+name: trial-short-name
+
+on:
+  push:
+    branches: [trial-short-name]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  windows:
+    name: windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: one root by every name, and the short name was one of them
+        run: |
+          go test -count=1 -v -run '^TestAProjectOpenedByAnotherNameOfItsFolderHasOneRoot$' ./internal/host/fs | tee "$RUNNER_TEMP/log"
+          grep -E 'as the system spells the temp folder: .*~[0-9].* opens as ' "$RUNNER_TEMP/log" ||
+            { echo "no short name in the temp folder: nothing is shown"; exit 1; }
+      - name: red with the name kept as written
+        run: |
+          sed -i 's/return systemName(real)/return real, nil/' internal/host/fs/tree.go
+          if git diff --quiet; then echo "nothing was changed"; exit 1; fi
+          if go test -count=1 -v -run '^TestAProjectOpenedByAnotherNameOfItsFolderHasOneRoot$' ./internal/host/fs | tee "$RUNNER_TEMP/red"; then
+            echo "the test passed without the system's name"; exit 1
+          fi
+          grep -E 'as the system spells the temp folder: Locate' "$RUNNER_TEMP/red"
