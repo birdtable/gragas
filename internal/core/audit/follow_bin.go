@@ -53,7 +53,7 @@ func (f *follower) installed(word string, s shellState) (name string, script boo
 // file the project tracks.
 func (f *follower) mayBeTracked(asked, name string) string {
 	f.trackedAs("")
-	if t, ok := f.programs[programName(name)]; ok {
+	if t, ok := f.programs[strings.ToLower(name)]; ok {
 		return asked + " may be " + t + ", which the project tracks, so it is not followed"
 	}
 	if f.link != "" {
@@ -61,10 +61,6 @@ func (f *follower) mayBeTracked(asked, name string) string {
 	}
 	return ""
 }
-
-// programName is a program's file by its lower case, without the ending Windows
-// asks for.
-func programName(name string) string { return strings.TrimSuffix(strings.ToLower(name), ".exe") }
 
 // plainProgram is a program's name or a package with a scope, with or without a
 // version.
@@ -98,7 +94,7 @@ func (f *follower) trackedAs(p string) (string, bool) {
 			low := strings.ToLower(t)
 			f.folded[low] = t
 			if strings.HasSuffix(path.Dir("/"+low), "/"+installedBin) {
-				f.programs[programName(path.Base(low))] = t
+				f.programs[path.Base(low)] = t
 			}
 			if base := path.Base(low); f.link == "" && (base == "node_modules" || base == ".bin") {
 				f.link = t

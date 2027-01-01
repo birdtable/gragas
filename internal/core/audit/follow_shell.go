@@ -706,16 +706,6 @@ func pastOptions(wrapper string, words, assigns []string) (rest, vars []string, 
 	return words, assigns, ""
 }
 
-// systemsOwn matches a word of a hook that names a program straight in one of
-// the system's folders. It is matched against text and no path of it is opened.
-var systemsOwn = regexp.MustCompile(`^(?:/usr)?/bin/[^/]+$`)
-
-// systems says a word is the plain name of a program, or names it straight in
-// the system's own folders.
-func systems(word string) bool {
-	return !strings.Contains(word, "/") || systemsOwn.MatchString(word)
-}
-
 // unwrapped takes off the programs that run the words after them. hidden is why
 // what runs is not known.
 func unwrapped(words, assigns []string) (rest, vars []string, hidden string) {
@@ -724,10 +714,10 @@ func unwrapped(words, assigns []string) (rest, vars []string, hidden string) {
 		if !slices.Contains([]string{"builtin", "exec", "env", "time", "sudo", "nohup", "nice", "timeout", "command"}, name) {
 			break
 		}
-		if !systems(words[0]) {
+		if words[0] != name {
 			// a path from the root is followed nowhere, and one of the project is
 			if strings.HasPrefix(words[0], "/") {
-				return nil, assigns, words[0] + " is not the system's " + name + ", so it is not followed"
+				return nil, assigns, words[0] + " is a path, and " + name + " is read by its plain name alone, so it is not followed"
 			}
 			break
 		}
