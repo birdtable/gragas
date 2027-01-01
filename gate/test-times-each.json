@@ -1345,7 +1345,7 @@
         "TestTheCrashCheckerFindsTheRunOfTheFolderACommandWrites": 4.13,
         "TestTheCrashCheckerGoesRedOnAPlantedRecordFirstWrite": 1.96,
         "TestTheCrashCheckerGoesRedWhenItHasNoRunToJudge": 0.26,
-        "TestTheCrashGoldens": 3.81,
+        "TestTheCrashGoldens": 97.32,
         "TestTheCrashPartsTakeEveryPointOnce": 1.14,
         "TestTheDocsCommandGoldens": 25.89,
         "TestTheDocsExportOfTheFixtureIsTheGoldens": 23.29,
