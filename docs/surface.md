@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:224a5e848584f33a6ca5335ebb752234c55f7d544698b8bbda0a388b575acfa5`
+Listing digest: `sha256:72b4a96b60530d6a6d3c0de33a232b521d2a41b9c7177f8011e329c82468941f`
 
-Listing sum: `902d2ea09b5436caeb6c9d060af4fb1adc9080d894be4b94d8e331ecbb8f21a1`
+Listing sum: `d56cbce93dc834030141603ca15f61eba023c7525a2920309f3de23cacf4feea`
 
 ## internal/port
 
-216 exported names.
+217 exported names.
 
 - `Answers` (type) **internal**: `interface{}` - Answers is where a check keeps what a plugin's module answered to plan, entries, compare and build, for a later run to decode and judge again.
 - `Answers.Answered` (method) **internal**: `func(m plugin.Tool) bool` - Answered is whether an earlier run kept an answer of the module of m, whatever it was asked.
@@ -42,6 +42,7 @@ Listing sum: `902d2ea09b5436caeb6c9d060af4fb1adc9080d894be4b94d8e331ecbb8f21a1`
 - `Dependencies.Module` (method) **internal**: `func(root model.Root, path string) (string, error)` - Module answers the module the manifest at path says it is, as an import of its packages is written: "" and no error for a missing manifest, for a path that is not the adapter's manifest, and for an ecosystem with no such name.
 - `Dependencies.Read` (method) **internal**: `func(root model.Root, path string) ([]model.Dependency, error)` - Read answers the dependencies the manifest at path names, slash-separated and relative to root: one row for each, in the order its file gives them or, where a file has no order, by name.
 - `Dependencies.Requires` (method) **internal**: `func(path string, data []byte) (model.DependencyManifest, bool, error)` - Requires answers what the manifest of those bytes requires, whichever tree or commit they are from: path is what it is called, and nothing at it is opened.
+- `ErrCacheUnread` (var) **internal** - ErrCacheUnread is what an error of Medium's Held matches when the releases cache holds the tag asked for and it could not be read.
 - `ErrCarried` (var) **internal** - ErrCarried is what each method of Trust, FileJournal, Lock and Seals answers, matching this, when the state folder it keeps its records in lies inside a folder whose files another person may have written: the working folder, the repository around it, the root the call names, or gragas's cache folder, where every rulebook a run fetches is kept.
 - `ErrClosed` (var) **internal** - ErrClosed is what a method of a Rulebook answers after Close.
 - `ErrContract` (var) **internal** - ErrContract is what Open's error matches for a manifest of another contract number than the engine's.
