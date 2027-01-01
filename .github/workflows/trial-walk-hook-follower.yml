@@ -170,9 +170,13 @@ jobs:
 
           # as init says: its install lines, and its two hooks in .git/hooks
           cat "$work/init.screen"
+          installs=0
           while read -r -a words; do
+            installs=$((installs + 1))
             (cd "$p" && "${words[@]}" </dev/null) || fail "the install line ${words[*]} failed"
-          done < <(sed -n -E 's/^ +install +(npm install .*) \(printed, never run\)$/\1/p' "$work/init.screen")
+          done < <(sed -n -E '/ --prefix /d; s/^  install [a-z0-9-]+ +(npm install .*)$/\1/p' "$work/init.screen")
+          echo "WALK $project: $installs install lines run"
+          [ "$installs" -gt 0 ] || fail "no install line found on init's screen"
           for name in pre-commit pre-push; do
             hook_of "$name" >"$p/.git/hooks/$name"
             [ -s "$p/.git/hooks/$name" ] || fail "init printed no whole $name hook"
