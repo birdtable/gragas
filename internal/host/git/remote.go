@@ -747,11 +747,23 @@ func dumbHost(err error) bool {
 // not ready, never read as the new repository's.
 func (g *Git) cache(ctx context.Context, repo string, w work) error {
 	if _, err := os.Lstat(filepath.Join(repo, "HEAD")); errors.Is(err, fs.ErrNotExist) {
-		if _, err := g.run(ctx, repo, verbInit(), input{hooks: w.hooks}); err != nil {
+		if err := g.initBare(ctx, repo, w.hooks); err != nil {
 			return g.answer("git init of the releases cache failed", err)
 		}
 	}
 	return nil
+}
+
+// initBare makes a bare repository at repo that keeps its refs in files,
+// where refHeld looks for a tag git could not read, whatever the git was built
+// to default to. A git before 2.45 has no --ref-format, ends 129 on it, and
+// keeps files alone.
+func (g *Git) initBare(ctx context.Context, repo string, hooks value) error {
+	_, err := g.run(ctx, repo, verbInit("--ref-format=files"), input{hooks: hooks})
+	if ex, ok := errors.AsType[*gitrun.Exited](err); ok && ex.Code == 129 {
+		_, err = g.run(ctx, repo, verbInit(), input{hooks: hooks})
+	}
+	return err
 }
 
 // cacheResolve is the full object name of the commit ref, a tag's ref,

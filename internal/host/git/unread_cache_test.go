@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -118,6 +119,34 @@ func TestARefWrittenWhileItIsAskedForIsNotAReadThatFailed(t *testing.T) {
 		if err := os.Remove(ref); err != nil {
 			t.Fatalf("the stand-in wrote no ref: %v", err)
 		}
+	}
+}
+
+// TestTheCacheKeepsItsRefsInFiles: the cache's repository is made with the
+// files ref format, whatever the git was built to default to, since a tag it
+// cannot read is looked for in files; a git with no --ref-format, as before
+// 2.45, which ends 129 on it, still makes the cache.
+// Planted failures: the format left to git; the option's refusal not retried.
+func TestTheCacheKeepsItsRefsInFiles(t *testing.T) {
+	t.Parallel()
+	w := newRemote(t, map[string]string{"a": "a"})
+	g := w.adapter(t)
+	if _, err := g.Fetch(t.Context(), w.src, "v1"); err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	asked := false
+	for _, r := range g.Ran() {
+		asked = asked || r.Verb == "init-cache" && slices.Contains(r.Argv, "--ref-format=files")
+	}
+	if !asked {
+		t.Error("no init of the cache asked for the files ref format")
+	}
+	old := newRemote(t, map[string]string{"a": "a"})
+	og := old.adapterUsing(t, git.StandIn(t, filestest.Private(t),
+		git.Rule{Has: []string{" init ", "--ref-format=files"}, Answer: git.Answer{Err: "error: unknown option `ref-format=files'\n", Code: 129}},
+		git.Always(git.Answer{Run: configtest.Git(t)})))
+	if _, err := og.Fetch(t.Context(), old.src, "v1"); err != nil {
+		t.Errorf("Fetch with a git that has no --ref-format = %v; want the cache made", err)
 	}
 }
 
