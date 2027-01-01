@@ -60,6 +60,7 @@ func (r *projectRead) releaseSideOf(ctx context.Context, tool string, m plugin.T
 			bs = append(bs, audit.Binding{Rule: string(rule), Tool: tool, Key: b.Key})
 		}
 	}
+	out.apart = &apartSides{}
 	fill.complete(ctx, r.p.Tree, got.held, pl, bs, out.releaseSide)
 	if err := pl.Close(); err != nil {
 		return out, fmt.Errorf("close the plugin of %s: %w", tool, err)

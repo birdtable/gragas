@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -115,6 +116,18 @@ type apartProject struct {
 // checkedApart checks p on a release where react sets max to 3 and server to 5.
 func checkedApart(t *testing.T, p apartProject) model.ProjectCheck {
 	t.Helper()
+	ports, root, ask := apartWorld(t, p, "", "")
+	got, err := coreapi.CheckProjectAt(t.Context(), ports, string(root), pinFile, ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+// apartWorld is p set up on that release. change are the lines of the pin's
+// change, and the tool's build leaves out a key it is given the value lost of.
+func apartWorld(t *testing.T, p apartProject, change, lost string) (port.Ports, model.Root, coreapi.ProjectAsk) {
+	t.Helper()
 	const tool = "lint-a"
 	book := followedBook(t)
 	book.Structure.Layers = append(book.Structure.Layers, model.Layer{Slug: "other", Name: "Other", Parts: []model.Part{
@@ -145,6 +158,9 @@ func checkedApart(t *testing.T, p apartProject) model.ProjectCheck {
 	held[".git"] = "gitdir: elsewhere\n"
 	held["a.json"] = p.config
 	held[pinFile] = strings.Replace(held[pinFile], `"part:base"`, `"part:base",`+p.parts, 1)
+	if change != "" {
+		held[pinFile] = strings.Replace(held[pinFile], `"tags":`, `"change":[`+change+`],"tags":`, 1)
+	}
 	if p.placed {
 		const at = ".gragas/presets/lint-a/a.mjs"
 		held[at] = "one\n"
@@ -157,22 +173,18 @@ func checkedApart(t *testing.T, p apartProject) model.ProjectCheck {
 		Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "2.5.0"})
 	w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
-	readsApart(w, root, p)
+	readsApart(w, root, p, lost)
 	ports := w.Ports()
 	ports.Sandbox = &scriptedSandbox{level: model.Isolated}
 	ask.Readers = coreapi.Readers{Words: coreapi.ShippedWords()}
 	ask.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal,
 		Clock: ports.Clock, Root: root, Command: "check", Engine: "v0.0.0-test"}
-	got, err := coreapi.CheckProjectAt(t.Context(), ports, string(root), pinFile, ask)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return got
+	return ports, root, ask
 }
 
 // readsApart installs the plugin of lint-a that reads a.json by its lines and
 // builds the release's preset with a line for each entry it is handed.
-func readsApart(w *porttest.World, root model.Root, as apartProject) {
+func readsApart(w *porttest.World, root model.Root, as apartProject, lost string) {
 	const tool = "lint-a"
 	p := servedBy(w, root, "a-lint", "1.0.0", tool)
 	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
@@ -198,7 +210,16 @@ func readsApart(w *porttest.World, root model.Root, as apartProject) {
 			if as.sideFails && fmt.Sprint(e.Value) == "5" {
 				return plugin.BuildResponse{}, errors.New("standin builds no 5")
 			}
-			text += fmt.Sprintf("%s %v\n", e.Key, e.Value)
+			value := e.Value
+			for _, row := range in.Changed {
+				if row.Key == e.Key {
+					value = row.Value
+				}
+			}
+			if lost != "" && fmt.Sprint(value) == lost {
+				continue
+			}
+			text += fmt.Sprintf("%s %v\n", e.Key, value)
 		}
 		return builtConf(text), nil
 	}
