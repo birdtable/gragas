@@ -89,6 +89,20 @@ func pnpmChecked(t *testing.T, plugins string, w pnpmWorkspace) result {
 	var imports, exported string
 	for _, l := range wiringLines(t, plan.stdout) {
 		switch {
+		// what the config imports is installed as printed, but eslint and typescript stay at the versions the case links
+		case l.Kind == "install" && strings.HasPrefix(l.Text, "pnpm add "):
+			words := strings.Fields(l.Text)
+			for i, word := range words {
+				if strings.HasPrefix(word, "eslint@") {
+					words[i] = "eslint@" + w.eslint
+				} else if strings.HasPrefix(word, "typescript@") {
+					words[i] = "typescript@" + w.typescript
+				}
+			}
+			line := "corepack " + strings.Join(words, " ")
+			if said, err := pasted(t, dir, host, line); err != nil {
+				t.Fatalf("%q: %v\n%s", line, err, said)
+			}
 		// pnpm installed the project's own; the programs outside it are still to get
 		case l.Kind == "install" && !strings.Contains(l.Text, outsideThe):
 		case l.Place.How == "import":
