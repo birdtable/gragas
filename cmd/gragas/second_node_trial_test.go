@@ -24,7 +24,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const net = require("node:net");
-const [outside, addr] = process.argv.slice(1);
+const [outside, addr] = process.argv.slice(2);
 const tried = (f) => { try { f(); return "allowed"; } catch (e) { return e.code; } };
 console.log("node=" + process.version);
 console.log("tmpdir=" + os.tmpdir());
