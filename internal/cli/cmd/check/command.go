@@ -81,7 +81,9 @@ Where a rule binds the baselines key, each rule the record
 counts old findings of says an owner, a ticket and an end,
 a day or a stage. It is a finding where it says none, where
 the end has come, the day itself among them, and where an end
-was put off since the merge base.`
+was put off since the merge base.
+Such a rule also says that no CI step runs gragas baseline
+--check for a tool the record names.`
 
 // elsewhereLong is what the help says of any other folder, and the examples.
 const elsewhereLong = `

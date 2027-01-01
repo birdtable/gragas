@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -49,7 +50,8 @@ func TestACountOfOldFindingsEnds(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			base := map[string]string{weakerFile: c.base}
-			got := weakerChecked(t, map[string]string{weakerFile: c.record}, base, bindsBaselines(t, "must"), []plugin.CompareLine{}...)
+			files := map[string]string{weakerFile: c.record, countsFlow: ciRunning("gragas baseline lint.json --tool standin --check")}
+			got := weakerCheckedAsked(t, weakerRun{ask: namesCIFiles(t)}, files, base, bindsBaselines(t, "must"), []plugin.CompareLine{}...)
 			var said []model.GateFinding
 			for _, f := range got.Findings {
 				if f.File == weakerFile {
@@ -78,4 +80,72 @@ func TestACountOfOldFindingsEnds(t *testing.T) {
 			t.Errorf("a finding of the record with no rule for it: %+v", got.Findings)
 		}
 	})
+}
+
+const countsFlow = ".github/workflows/ci.yml"
+
+// namesCIFiles hands a run the shipped tier table, which names the CI files.
+func namesCIFiles(t *testing.T) func(*coreapi.ProjectAsk) {
+	t.Helper()
+	tiers := coreapi.LoadTiers(embedded(t).Ports().Assets)
+	return func(a *coreapi.ProjectAsk) { a.Tiers = tiers }
+}
+
+// ciRunning is a workflow of pull requests whose one step runs line.
+func ciRunning(line string) string {
+	return "on: pull_request\njobs:\n  ci:\n    runs-on: ubuntu-latest\n    steps:\n      - run: " + line + "\n"
+}
+
+// TestACountedToolHasItsReportHeldInCI: a record that counts a tool's old
+// findings is a finding where no CI step runs gragas baseline --check for it,
+// and a row where a call gragas does not read may run it.
+// Risk: the counts are recorded and nothing ever holds a report to them.
+func TestACountedToolHasItsReportHeldInCI(t *testing.T) {
+	t.Parallel()
+	const record = `{"format":1,"kind":"findings-tool","tool":"standin"}` + "\n"
+	const check = "gragas baseline lint.json --check"
+	for name, c := range map[string]struct {
+		workflow, script string
+		found, unsure    bool
+	}{
+		"no CI at all":               {found: true},
+		"the step":                   {workflow: ciRunning(check)},
+		"by a path, the tool named":  {workflow: ciRunning("./node_modules/.bin/gragas baseline lint.json --check --tool=standin")},
+		"another tool's":             {workflow: ciRunning(check + " --tool other"), found: true},
+		"with no --check":            {workflow: ciRunning("gragas baseline lint.json"), found: true},
+		"printed only":               {workflow: ciRunning("echo " + check), found: true},
+		"its failing piped away":     {workflow: ciRunning(check + " | tee log"), found: true},
+		"its failing caught":         {workflow: ciRunning(check + " || true"), found: true},
+		"a job that may be red":      {workflow: strings.Replace(ciRunning(check), "    steps:", "    continue-on-error: true\n    steps:", 1), found: true},
+		"on a schedule alone":        {workflow: strings.Replace(ciRunning(check), "pull_request", "{schedule: [{cron: '0 0 * * *'}]}", 1), found: true},
+		"a script that names it":     {workflow: ciRunning("./lint.sh"), script: check + "\n", unsure: true},
+		"a script that does not":     {workflow: ciRunning("./lint.sh"), script: "lint\n", found: true},
+		"another workflow is called": {workflow: "on: pull_request\njobs:\n  ci:\n    uses: acme/ci/.github/workflows/go.yml@main\n", unsure: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{weakerFile: record}
+			if c.workflow != "" {
+				files[countsFlow] = c.workflow
+			}
+			if c.script != "" {
+				files["lint.sh"] = c.script
+			}
+			got := weakerCheckedAsked(t, weakerRun{ask: namesCIFiles(t)}, files, files, bindsBaselines(t, "must"), []plugin.CompareLine{}...)
+			at := slices.IndexFunc(got.Findings, func(f model.GateFinding) bool {
+				return strings.Contains(f.Msg, "no CI step runs gragas baseline --check")
+			})
+			if (at >= 0) != c.found {
+				t.Errorf("a finding: %v, want %v: %+v rows %+v", at >= 0, c.found, got.Findings, got.NotChecked)
+			} else if at >= 0 {
+				if f := got.Findings[at]; f.Advisory || f.Rule != "go.ratchets.4" || !f.New {
+					t.Errorf("the finding %+v: want it failing, of the rule", f)
+				}
+			}
+			rows := rowsWith(got, "gragas baseline --check")
+			if (len(rows) == 1 && rows[0].Counted) != c.unsure || !c.unsure && len(rows) > 0 {
+				t.Errorf("rows %+v, want one: %v", rows, c.unsure)
+			}
+		})
+	}
 }

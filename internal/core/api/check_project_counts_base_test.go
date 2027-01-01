@@ -139,7 +139,8 @@ func TestAGrownCountIsAFindingOfTheBaselinesKey(t *testing.T) {
 					t.Errorf("the finding %+v: want it failing, of the rule %q", f, want)
 				}
 			}
-			rows := rowsWith(got, "baselines")
+			// the other row under the key is of the CI step, which needs no base
+			rows := slices.DeleteFunc(rowsWith(got, "baselines"), func(r model.NotChecked) bool { return strings.Contains(r.Msg, "gragas baseline --check") })
 			if (len(rows) > 0) != c.unsure {
 				t.Fatalf("rows under the key: %+v, want %v: %+v", rows, c.unsure, got.NotChecked)
 			}

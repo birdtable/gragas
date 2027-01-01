@@ -143,6 +143,7 @@ func (c *placedCheck) weighRecord(ctx context.Context) {
 	held := c.recordSinceBase(ctx, file, record, there)
 	if there && read {
 		c.dueExits(file, record)
+		c.countsRun(file, record.FindingTools)
 	}
 	kept := recordedAmong(record.Lines, c.weak)
 	explained := c.explained(kept)
