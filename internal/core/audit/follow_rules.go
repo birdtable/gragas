@@ -36,8 +36,22 @@ func unwrappedRunner(words []string) []string {
 		for len(words) > 0 && strings.HasPrefix(words[0], "-") {
 			words = words[1:]
 		}
+		words = unversioned(words)
 	}
 	return words
+}
+
+// unversioned takes the version off the program a runner is given, before any
+// name is compared. What is no plain version of a package stays as written.
+func unversioned(words []string) []string {
+	if len(words) == 0 || !plainProgram.MatchString(words[0]) || archive.MatchString(words[0]) {
+		return words
+	}
+	i := strings.LastIndex(words[0], "@")
+	if i <= 0 {
+		return words
+	}
+	return append([]string{words[0][:i]}, words[1:]...)
 }
 
 func runnerOf(s GateStep, words []string) (testRun, bool) {

@@ -3,6 +3,7 @@ package audit
 import (
 	"cmp"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -148,7 +149,7 @@ func moved(away, dir string) string {
 	if dir != "" && !strings.HasPrefix(dir, "/") && (tidy(dir) == "" || tidy(dir) == ".") {
 		return away
 	}
-	plain := dir != "" && !strings.ContainsAny(dir, "$`") && !strings.Contains(dir, "..") &&
+	plain := dir != "" && !strings.ContainsAny(dir, "$`*?[{\\") && !strings.Contains(dir, "..") &&
 		!strings.HasPrefix(dir, "/") && !strings.HasPrefix(dir, "~") && !strings.HasPrefix(dir, "-") && !strings.Contains(dir, unknownWord)
 	dir = tidy(dir)
 	to := "after `cd " + dir + "`"
@@ -156,6 +157,22 @@ func moved(away, dir string) string {
 		return unknownFolder(to)
 	}
 	return to
+}
+
+// aWord is a word of a gate's text with its templates, and the cd or pushd it
+// is the folder of.
+var aWord = regexp.MustCompile(`(\b(?:cd|pushd)(?:[ \t]|\\\n)+)?(?:\{\{[^{}]*\}\}|[^\s;&|()<>{}]|[{}])+`)
+
+// toolless takes off the templates that only say where a tool is. One in the
+// folder of a cd, or in the path of an installed program, stays: what it stands
+// for is not known, so neither is the file that is run.
+func toolless(text string) string {
+	return aWord.ReplaceAllStringFunc(text, func(w string) string {
+		if aWord.FindStringSubmatch(w)[1] != "" || strings.Contains(w, "node_modules") && strings.Contains(w, ".bin") {
+			return w
+		}
+		return toolPrefix.ReplaceAllString(w, "")
+	})
 }
 
 // export hands on the value the shell holds for name.
@@ -187,7 +204,7 @@ func (f *follower) shell(file, text string, s shellState) shellState {
 	if !f.spend(len(text) + callCost) {
 		return s
 	}
-	text = template.ReplaceAllLiteralString(toolPrefix.ReplaceAllString(exeExt.ReplaceAllString(text, "$1"), ""), unknownWord)
+	text = template.ReplaceAllLiteralString(toolless(exeExt.ReplaceAllString(text, "$1")), unknownWord)
 	parsed, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(text), "")
 	if err != nil {
 		f.lose(file + " does not parse as shell")
@@ -531,10 +548,25 @@ func (f *follower) command(c *syntax.CallExpr, s *shellState, counts bool) {
 	case script:
 		f.script(words[0], true, inner)
 		return
+	// unwrapped has run, so nothing would take it off and read what it runs
+	case isWrapper(name):
+		f.lose(notPlain(words[0], name))
+		return
 	case name != "":
 		words[0] = name
 	}
-	if f.unread(words) || f.call(words, inner) {
+	if f.unread(words) {
+		return
+	}
+	if why := f.behindRunner(words); why != "" {
+		f.lose(why)
+		return
+	}
+	// what is not read when it stands alone is not read behind a runner either
+	if run := unwrappedRunner(words); len(run) > 0 && len(run) < len(words) && !pathOfProject(words[0]) && f.unread(run) {
+		return
+	}
+	if f.call(words, inner) {
 		return
 	}
 	f.step(words, inner)
@@ -664,30 +696,53 @@ func moving(wrapper string) []string {
 	}[wrapper]
 }
 
+// pastOptions takes off the options and assignments a wrapper is given.
+func pastOptions(wrapper string, words, assigns []string) (rest, vars []string, hidden string) {
+	for len(words) > 0 && (strings.HasPrefix(words[0], "-") || strings.Contains(words[0], "=")) {
+		option, _, _ := strings.Cut(words[0], "=")
+		if slices.Contains(moving(wrapper), option) {
+			return nil, assigns, wrapper + " is given " + option + ", which gragas does not follow"
+		}
+		switch {
+		case slices.Contains(valued(wrapper), words[0]) && len(words) > 1:
+			words = words[1:]
+		case !strings.HasPrefix(words[0], "-"):
+			assigns = append(assigns, words[0])
+		}
+		words = words[1:]
+	}
+	return words, assigns, ""
+}
+
+// isWrapper says a program runs the words after it.
+func isWrapper(name string) bool {
+	return slices.Contains([]string{"builtin", "exec", "env", "time", "sudo", "nohup", "nice", "timeout", "command"}, name)
+}
+
+func notPlain(word, wrapper string) string {
+	return word + " is a path, and " + wrapper + " is read by its plain name alone, so it is not followed"
+}
+
 // unwrapped takes off the programs that run the words after them. hidden is why
 // what runs is not known.
 func unwrapped(words, assigns []string) (rest, vars []string, hidden string) {
 	for len(words) > 1 {
 		name := path.Base(words[0])
-		if !slices.Contains([]string{"builtin", "exec", "env", "time", "sudo", "nohup", "nice", "timeout", "command"}, name) {
+		if !isWrapper(name) {
+			break
+		}
+		if words[0] != name {
+			// a path from the root is followed nowhere, and one of the project is
+			if strings.HasPrefix(words[0], "/") {
+				return nil, assigns, notPlain(words[0], name)
+			}
 			break
 		}
 		if name == "command" && strings.HasPrefix(words[1], "-") {
 			break
 		}
-		words = words[1:]
-		for len(words) > 0 && (strings.HasPrefix(words[0], "-") || strings.Contains(words[0], "=")) {
-			option, _, _ := strings.Cut(words[0], "=")
-			if slices.Contains(moving(name), option) {
-				return nil, assigns, name + " is given " + option + ", which gragas does not follow"
-			}
-			switch {
-			case slices.Contains(valued(name), words[0]) && len(words) > 1:
-				words = words[1:]
-			case !strings.HasPrefix(words[0], "-"):
-				assigns = append(assigns, words[0])
-			}
-			words = words[1:]
+		if words, assigns, hidden = pastOptions(name, words[1:], assigns); hidden != "" {
+			return nil, assigns, hidden
 		}
 		if name == "timeout" && len(words) > 0 {
 			words = words[1:]
