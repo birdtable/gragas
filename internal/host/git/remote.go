@@ -223,8 +223,8 @@ func (g *Git) fetchInto(ctx context.Context, repo string, w work, fetch verb, sr
 // releases cache alone: the source is judged as Fetch judges it, and its
 // cache repository is asked which commit the tag names, a local read that
 // reaches no host. A cache with no repository of from, no such tag or no
-// folder of its commit, or an empty one, is port.ErrNotFetched. Nothing is
-// made or written.
+// folder of its commit, or an empty one, is port.ErrNotFetched, and a tag it
+// holds and cannot read is port.ErrCacheUnread. Nothing is made or written.
 func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error) {
 	src, err := parseSource(g.cfg.Say, from)
 	if err != nil {
@@ -321,8 +321,9 @@ func refHeld(repo, name string) (bool, error) {
 // releases cache holds them: the source is judged as Fetch judges it, and
 // the tag is read in the cache's own repository by gitrun's TagMessage, so
 // it reaches no host and writes nothing. A cache with no repository of from or
-// no such tag is port.ErrNotFetched. A lightweight tag is answered with
-// Annotated false and no message.
+// no such tag is port.ErrNotFetched, and a tag it holds and cannot read is
+// port.ErrCacheUnread. A lightweight tag is answered with Annotated false and
+// no message.
 func (g *Git) tagInfo(ctx context.Context, from, tag string) (model.TagInfo, error) {
 	src, err := parseSource(g.cfg.Say, from)
 	if err != nil {
