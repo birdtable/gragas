@@ -1,6 +1,6 @@
 # A trial, read by a person and never merged: on Windows, where the runner's temp folder is spelled by a short name,
 # a project opened by that name has the root the long name has. Then the same test over a tree that keeps the name as
-# written, which has to fail. It holds no token that could write and uploads nothing.
+# written, which has to fail. The scratch folder of a cache given by that name is tried the same two ways. It holds no token that could write and uploads nothing.
 name: trial-short-name
 
 on:
@@ -40,3 +40,16 @@ jobs:
             echo "the test passed without the system's name"; exit 1
           fi
           grep -E 'as the system spells the temp folder: Locate' "$RUNNER_TEMP/red"
+      - name: the scratch folder by every name, and the short name was one of them
+        run: |
+          go test -count=1 -v -run '^TestAScratchFolderIsNamedAsTheSystemNamesIt$' ./internal/host/sandbox | tee "$RUNNER_TEMP/scratch"
+          grep -E 'as the system spells the temp folder: .*~[0-9].* gives ' "$RUNNER_TEMP/scratch" ||
+            { echo "no short name in the temp folder: nothing is shown"; exit 1; }
+      - name: red with the scratch folder's name kept as written
+        run: |
+          sed -i 's/return systemName(real)$/return real, nil/' internal/host/sandbox/sandbox.go
+          if git diff --quiet -- internal/host/sandbox; then echo "nothing was changed"; exit 1; fi
+          if go test -count=1 -v -run '^TestAScratchFolderIsNamedAsTheSystemNamesIt$' ./internal/host/sandbox | tee "$RUNNER_TEMP/scratch-red"; then
+            echo "the test passed without the system's name"; exit 1
+          fi
+          grep -E 'as the system spells the temp folder: the scratch folder is in' "$RUNNER_TEMP/scratch-red"
