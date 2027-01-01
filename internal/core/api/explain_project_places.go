@@ -44,7 +44,7 @@ func (r *projectRead) releaseSideOf(ctx context.Context, tool string, m plugin.T
 	}
 	out.presets, out.unlisted = releaseFilesOf(r.p.Tree, got.held, m)
 	by := pluginTools{book: book, show: maskedShown(r.names), pinned: r.l.Pin.Places, given: r.given(book),
-		modules: moduleImports(r.ask.Plugins.Dependencies, r.p.Tree, r.l.Root, r.l.Folder), placed: placedByTool(r.l),
+		modules: standingAt(r.ask.Plugins.Dependencies, r.p.Tree, r.l.Root, r.l.Folder), placed: placedByTool(r.l),
 		pinOut: pinLeftOut(book, r.l.Folder, project.TakeOf(r.l.Pin, book.Rules), r.l.Pin.Skips, dateOf(r.ask.Today))}
 	fill, _ := by.placeFillOf(ctx, r.ask.Plugins, &got)
 	if fill == nil {

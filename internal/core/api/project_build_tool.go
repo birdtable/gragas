@@ -41,6 +41,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err != nil {
 		return failed(err)
 	}
+	req.Packages = namedEndings(m, in.book.Rules, in.tracks, req.Packages)
 	noteOneConfig(m, in.parted, req.Packages, to)
 	checked, err := o.placeCheckers(ctx, m, in, entries, req.Packages)
 	if err != nil {
@@ -57,7 +58,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err := o.reachedFrom(checked, m.Tool, got.Files); err != nil {
 		return err
 	}
-	left := unbuilt(m.Tool, to.files, got.Files)
+	left := unbuilt(m.Tool, slices.Concat(to.files, to.unlisted(m.Tool)), got.Files)
 	none := len(left) > 0 && o.placesNone(m, in, req, got.Files, to)
 	if !none {
 		o.noteNoRule(m, in, req.Packages, to)
@@ -85,7 +86,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	o.noteRequires(m, in.units, got, to)
 	noteUnacted(m.Tool, got, to)
 	o.noteUnsaidLevels(m.Tool, req.Packages, unsaid, to)
-	to.keepBuilt(m.Tool, got.Lines, rulesByFolder(req.Packages))
+	to.keepBuilt(m, got.Lines, rulesByFolder(req.Packages))
 	if err := o.noteBuilt(m, in, got.Lines, to); err != nil {
 		return failed(err)
 	}
@@ -137,4 +138,13 @@ func anyOn(packages []plugin.BuildPackage) bool {
 	return slices.ContainsFunc(packages, func(p plugin.BuildPackage) bool {
 		return slices.ContainsFunc(p.Entries, func(e plugin.BuildEntry) bool { return e.Off == nil || !*e.Off })
 	})
+}
+
+// unlisted are the files tool places that the release lists none of.
+func (to *toPlace) unlisted(tool string) []project.PlaceFile {
+	var out []project.PlaceFile
+	for _, name := range to.unshipped[tool] {
+		out = append(out, project.PlaceFile{Tool: tool, Name: name})
+	}
+	return out
 }

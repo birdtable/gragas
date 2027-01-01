@@ -81,6 +81,12 @@ func (p reportedProject) holds(t *testing.T, after string, want ...string) {
 	}
 }
 
+// wayOut are the flags a rule counted for the first time needs. The day is far
+// off, so that no run of a journey finds the findings due.
+func wayOut() []string {
+	return []string{"--findings-owner", "ana", "--ticket", "https://example.test/t/1", "--zero-by", "2099-12-31"}
+}
+
 // TestAReportsFindingsAreRecordedAndOnlyAFlagLetsMoreIn: the built binary in a
 // project on a release whose golangci-lint plugin reads a report. The plan
 // writes nothing and --apply records. One finding more ends 1 under --check
@@ -119,8 +125,8 @@ func TestAReportsFindingsAreRecordedAndOnlyAFlagLetsMoreIn(t *testing.T) {
 	apply, check, newRules, moved := []string{"--apply"}, []string{"--check"}, []string{"--new-rules"}, []string{"--moved"}
 
 	old := []string{a1, a2, b1}
-	shown("baseline-plan-80", append(slices.Clone(old), other), nil, 6, "3 findings of 1 rule in 2 files", "not counted, no rule states them", "unstated")
-	shown("baseline-apply-80", old, apply, 0, "recorded 3 findings of 1 rule in 2 files")
+	shown("baseline-plan-80", append(slices.Clone(old), other), wayOut(), 6, "3 findings of 1 rule in 2 files", "not counted, no rule states them", "unstated")
+	shown("baseline-apply-80", old, append(wayOut(), "--apply"), 0, "recorded 3 findings of 1 rule in 2 files")
 	p.holds(t, "after --apply", inA, inB)
 	p.baseline(t, old, check, 0, "no more findings than recorded")
 
@@ -138,8 +144,8 @@ func TestAReportsFindingsAreRecordedAndOnlyAFlagLetsMoreIn(t *testing.T) {
 	p.refused(t, []string{a1, a2, a3, b1, cNew}, newRules, grownA)
 	p.refused(t, []string{a1, a2, b1, cNew, cOld}, newRules, "base.errors.1 in internal/c.go: 0 recorded, 1 now")
 	p.holds(t, "before --new-rules is applied", inA, inB)
-	shown("baseline-new-rules-80", first, newRules, 6, "added to the record: 1 rule", "base.errors.2: 1 finding added")
-	p.baseline(t, first, []string{"--new-rules", "--apply"}, 0, "recorded 4 findings of 2 rules in 3 files")
+	shown("baseline-new-rules-80", first, append(wayOut(), "--new-rules"), 6, "added to the record: 1 rule", "base.errors.2: 1 finding added")
+	p.baseline(t, first, append(wayOut(), "--new-rules", "--apply"), 0, "recorded 4 findings of 2 rules in 3 files")
 	p.holds(t, "after --new-rules", inA, inB, inC)
 	p.refused(t, append(slices.Clone(first), dNew), newRules, "base.errors.2 in internal/d.go: 0 recorded, 1 now")
 
@@ -157,7 +163,7 @@ func TestAReportsFindingsAreRecordedAndOnlyAFlagLetsMoreIn(t *testing.T) {
 	p.holds(t, "after --moved", inA, inD, inC)
 
 	fixed := []string{a1, cNew, d1}
-	p.baseline(t, fixed, check, 0, "1 finding fewer than recorded")
+	p.baseline(t, fixed, check, 1, "1 finding fewer than recorded")
 	p.baseline(t, fixed, apply, 0, "recorded 3 findings of 2 rules in 3 files")
 	p.holds(t, "after a finding was fixed", "base.errors.1 internal/a.go 1", inD, inC)
 	p.baseline(t, gone, check, 1, "base.errors.1 in internal/a.go: 1 recorded, 2 now")

@@ -192,7 +192,7 @@ func namedBy(declared []model.Place, id string, example any, seen sighting) (any
 	if text, ok := example.(string); ok {
 		has = []string{text}
 	}
-	if takes(has, seen.file) {
+	if takes(readAs(declared[i], has), seen.file) {
 		return nil, false
 	}
 	for _, pattern := range []string{seen.path, "**/" + seen.path} {

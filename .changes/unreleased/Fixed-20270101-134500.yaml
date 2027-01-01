@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A count of old findings that grew since the merge base is a finding of the rule that binds the baselines key, and with no merge base check says under that key that it could not judge.'
+time: 2027-01-01T13:45:00.000000000Z

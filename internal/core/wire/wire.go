@@ -80,7 +80,7 @@ const MaxReadFiles = plugin.MaxReadFiles
 // and nothing else does: Open, `plugin test` and `gragas plugin contract
 // --json` read this value, not a copy of it.
 func Features() []string {
-	return []string{plugin.FeatureBuiltResults, plugin.FeatureCacheVars, plugin.FeatureCompareUnseen, plugin.FeatureConfigAtRepository, plugin.FeatureEntryChecker, plugin.FeatureEntryExcept, plugin.FeatureFilesRead, plugin.FeatureGoModule, plugin.FeatureInstalledAt, plugin.FeatureInstalledLink, plugin.FeatureJudges, plugin.FeatureMembersAdd, plugin.FeatureNoProgram, plugin.FeatureOffEntries, plugin.FeaturePairTrees, plugin.FeaturePlacedHeld, plugin.FeatureQuotedGlob, plugin.FeatureReadNames, plugin.FeatureRefusalList, plugin.FeatureRootFile, plugin.FeatureRunLineConfig, plugin.FeatureRunLineShown, plugin.FeatureToolBaseline, plugin.FeatureVersionEndsAt, plugin.FeatureWaiveRule}
+	return []string{plugin.FeatureBuiltResults, plugin.FeatureCacheVars, plugin.FeatureCompareUnseen, plugin.FeatureConfigAtRepository, plugin.FeatureEntryChecker, plugin.FeatureEntryExcept, plugin.FeatureFileEndings, plugin.FeatureFilesRead, plugin.FeatureGoModule, plugin.FeatureInstalledAt, plugin.FeatureInstalledLink, plugin.FeatureJudges, plugin.FeatureMembersAdd, plugin.FeatureNoProgram, plugin.FeatureOffEntries, plugin.FeaturePairTrees, plugin.FeaturePlacedHeld, plugin.FeatureQuotedGlob, plugin.FeatureReadNames, plugin.FeatureRefusalList, plugin.FeatureRootFile, plugin.FeatureRunLineConfig, plugin.FeatureRunLineShown, plugin.FeatureToolBaseline, plugin.FeatureVersionEndsAt, plugin.FeatureWaiveRule}
 }
 
 // RequestError is a request the engine would send that breaks a rule of the

@@ -531,6 +531,7 @@ tasks:
       - task: vuln
       - task: licences
         vars: {SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+      - task: module-verify
       - task: journeys-smoke
       - task: journeys-goldens
       - task: explorer-typecheck
@@ -1484,6 +1485,12 @@ tasks:
       - task: licences-system
         for: {matrix: {PLATFORM: {ref: .CROSS}}}
         vars: {PLATFORM: "{{.ITEM.PLATFORM}}", SKIP_UNCHANGED: "{{.SKIP_UNCHANGED}}"}
+
+  module-verify:
+    desc: The root module's files in the module cache are the ones first downloaded (go mod verify)
+    cmds:
+      - cmd: go mod verify
+        timeout: 5m
 
   licences-system:
     internal: true

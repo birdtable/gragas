@@ -27,7 +27,7 @@ type pluginTools struct {
 	shut []model.NotChecked
 	book model.Book
 	// modules reads the project's module, for a place filled as imports
-	modules func(string) (string, error)
+	modules placedIn
 	// placed are the placed files of the project by tool, and onlyHeld the
 	// bindings held only where the tool's config holds them all.
 	placed   map[string][]string

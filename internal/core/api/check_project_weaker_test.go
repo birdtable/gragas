@@ -181,9 +181,22 @@ func weakerChecked(t *testing.T, files, base map[string]string, bundle func(stri
 // same.
 func weakerCheckedPaired(t *testing.T, same string, files, base map[string]string, bundle func(string) string, lines ...plugin.CompareLine) model.ProjectCheck {
 	t.Helper()
+	return weakerCheckedAsked(t, weakerRun{same: same}, files, base, bundle, lines...)
+}
+
+// weakerRun is what a run of these tests may change: the pair of the
+// installed plugin, and what is asked.
+type weakerRun struct {
+	same string
+	ask  func(*coreapi.ProjectAsk)
+}
+
+// weakerCheckedAsked is weakerCheckedPaired of a run.
+func weakerCheckedAsked(t *testing.T, run weakerRun, files, base map[string]string, bundle func(string) string, lines ...plugin.CompareLine) model.ProjectCheck {
+	t.Helper()
 	var world *porttest.World
 	var at0 model.Root
-	got, _, err := placedProject{own: weakerText + "\n", same: same, files: files, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+	got, _, err := placedProject{own: weakerText + "\n", same: run.same, files: files, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 		world, at0 = w, root
 		p := readsPlaced(w, root)
 		p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
@@ -193,6 +206,9 @@ func weakerCheckedPaired(t *testing.T, same string, files, base map[string]strin
 		return p
 	}, manifest: ownConfig(), wrap: func(p *port.Ports, a *coreapi.ProjectAsk) {
 		readsScratch(p, a)
+		if run.ask != nil {
+			run.ask(a)
+		}
 		if base != nil {
 			a.BaseRef = "main"
 			commit := strings.Repeat("a", 40)

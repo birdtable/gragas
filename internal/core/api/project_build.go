@@ -44,7 +44,13 @@ type projectBooked struct {
 	// checkers says where the checker code of an entry stands.
 	checkers checkerSite
 	// modules reads the project's module, for a place filled as imports
-	modules func(string) (string, error)
+	modules placedIn
+	// tracks says whether the repository tracks a file of an ending; nil where
+	// nothing was asked of it
+	tracks func(string) bool
+	// listed says whether the tracked files could be listed; nil where
+	// nothing was asked
+	listed func() bool
 }
 
 // bookedAt is what the build of the project at l is made from: of, which holds
@@ -70,6 +76,7 @@ func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAs
 	of.release, of.book, of.units = got.held, settledBook, units
 	l, of.packages = l.WithPackages(nested.Pins), nested.Pins
 	of.checkers = checkerSiteOf(l, got, nil)
+	of.tracks, of.listed = trackedEndings(ctx, l.Root, ask.OpenHistory)
 	of.leftOut = pinLeftOut(book, l.Folder, project.TakeOf(l.Pin, book.Rules), l.Pin.Skips, dateOf(ask.Today))
 	of.parted = partedBy(book, l.Folder, project.TakeOf(l.Pin, book.Rules), l.Pin.Skips, dateOf(ask.Today))
 	of.levels, of.day = l.Levels(), dateOf(ask.Today)
@@ -135,9 +142,14 @@ func keepsPeersWaiver(w *plugin.Wiring) bool {
 	return w != nil && (slices.Contains(w.Install, waiver) || slices.Contains(w.InstallPlugin, waiver))
 }
 
-// keepBuilt keeps the lines the build of tool gave and the rules each folder's
-// file holds.
-func (to *toPlace) keepBuilt(tool string, lines []plugin.AddLine, ruled map[string][]string) {
+// keepBuilt keeps the lines the build of m's tool gave, the rules each folder's
+// file holds and the endings the tool reads.
+func (to *toPlace) keepBuilt(m plugin.Tool, lines []plugin.AddLine, ruled map[string][]string) {
+	tool := m.Tool
+	if to.reads == nil {
+		to.reads = map[string]*plugin.FileEndings{}
+	}
+	to.reads[tool] = m.FileEndings
 	if to.lines == nil {
 		to.lines = map[string][]plugin.AddLine{}
 	}
@@ -198,9 +210,9 @@ func (o ownSettings) underPin(tool string, in projectBooked, entries []link.Entr
 	if req.Packages, req.Shown, err = heldPackages(in, tool, entries); err != nil {
 		return nil, err
 	}
-	req.Packages, req.Level, unsaid = levelled(in.book, o.folder, project.WaitingLevels(in.levels, in.waits, in.day), in.day, req.Packages)
+	req.Packages, req.Level, unsaid = levelled(in.book, o.folder, levelLines{in.levels, in.waits, in.day},
+		keptOut{in.leftOut, in.parted}, req.Packages)
 	req.LeftOut = append(req.LeftOut, in.leftOut...)
-	req.Packages = in.parted.apply(req.Packages)
 	return unsaid, o.changeBuild(tool, in, req, to)
 }
 

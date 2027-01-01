@@ -254,20 +254,20 @@ func (c proveCheckers) after(cells []model.Cell) (kept []model.Cell, said []stri
 	return kept, said, nil
 }
 
-// tell has each plugin of served that loads checker code told on each entry of
-// a build where the checker code of rules stands.
-func (c proveCheckers) tell(served map[string]port.Plugin, rules []model.Rule) {
-	for tool := range c.takes {
+// tellCheckers has each plugin of served that loads checker code told on each
+// entry of a build where the checker code of rules stands.
+func tellCheckers(served map[string]port.Plugin, rules []model.Rule, rulebook string, sent map[string]model.Digest, takes map[string]plugin.Tool) {
+	for tool := range takes {
 		at := map[[2]string]string{}
 		for _, r := range rules {
 			for _, b := range r.Bindings {
-				if _, sent := c.sent[b.Checker]; sent && b.Tool == tool {
+				if _, told := sent[b.Checker]; told && b.Tool == tool {
 					at[[2]string{b.Key, string(b.Target)}] = b.Checker
 				}
 			}
 		}
 		if pl, ok := served[tool]; ok && len(at) > 0 {
-			served[tool] = toldChecker{Plugin: pl, rulebook: c.rulebook, at: at}
+			served[tool] = toldChecker{Plugin: pl, rulebook: rulebook, at: at}
 		}
 	}
 }

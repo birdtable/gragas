@@ -154,7 +154,11 @@ func PathRules(rows []project.IndexRow) []model.PathRule { return pathRules(rows
 // PresetFolderOf is the preset files of a release folder of b, for the test
 // that they are the ones its check judged.
 func PresetFolderOf(ctx context.Context, p port.Ports, root model.Root, b model.Bundle) ([]model.File, error) {
-	files, _, err := presetFolder(ctx, p, root, b.Book, b.Chain)
+	rep, err := LoadBook(ctx, p, root)
+	if err != nil {
+		return nil, err
+	}
+	files, _, err := presetFolder(ctx, p, root, b.Book, b.Chain, rep.Checkers)
 	return files, err
 }
 

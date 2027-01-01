@@ -10,4 +10,7 @@ type CountReport struct {
 	// NewRules takes in the findings of rules the record holds none of, and
 	// Moved those in a file the record holds none of.
 	NewRules, Moved bool
+	// Owner, Ticket and ZeroBy are the way out of the findings of each rule
+	// that has none: all three, or none.
+	Owner, Ticket, ZeroBy string
 }

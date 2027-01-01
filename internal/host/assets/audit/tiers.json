@@ -258,6 +258,19 @@
           "example": [
             "{cmd: gragas check, timeout: 10m}"
           ]
+        },
+        {
+          "id": "verify",
+          "rule": "supply.intake.12",
+          "all": [
+            "go mod verify"
+          ],
+          "example": [
+            "{cmd: go mod verify, timeout: 5m}"
+          ],
+          "near": [
+            "go mod tidy"
+          ]
         }
       ]
     },

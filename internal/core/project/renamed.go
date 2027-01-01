@@ -46,6 +46,7 @@ func (r WeakerRecord) Renamed(current func(string) string) WeakerRecord {
 		r.Findings[i].Rule = current(r.Findings[i].Rule)
 	}
 	r.Findings = oneRowEach(r.Findings)
+	r.Exits = movedExits(r.Exits, r.Stages, current)
 	return r
 }
 

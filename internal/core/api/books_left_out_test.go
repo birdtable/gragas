@@ -226,7 +226,7 @@ func TestBaselineCountsTheRuleThatStays(t *testing.T) {
 	}
 	a.Files.Baselines = ".gragas/baselines.jsonl"
 	p.w.Seed(reportsRoot, map[string]string{"r.txt": "one\n"})
-	report := model.CountReport{Dir: reportsRoot, Name: "r.txt", Tool: "standin"}
+	report := model.CountReport{Dir: reportsRoot, Name: "r.txt", Tool: "standin", Owner: "ana", Ticket: "acme/app#1", ZeroBy: "2027-06-30"}
 	ch, r, err := coreapi.Baseline(t.Context(), p.w.Ports(), model.ChangeAsk{Command: "gragas baseline", Applies: "gragas baseline --apply", Who: testWho, Run: "run-9"},
 		coreapi.LedgerAsk{Start: string(p.root), PinFile: ".gragas/pin.json", Project: a}, report)
 	if err != nil || r != nil {

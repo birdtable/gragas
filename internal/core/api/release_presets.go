@@ -37,7 +37,7 @@ func inputsApart(served map[string]port.Plugin) error {
 // lock names (harnessFolder). A plugin that writes no preset for a tool whose
 // config gragas has no reader of is refused (unreadPlugins), and so is a rulebook
 // that lacks a named input (presetInputs).
-func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain) (presets, plugins []model.File, err error) {
+func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, listed []model.Checker) (presets, plugins []model.File, err error) {
 	served, refs, bare, err := presetChoice(ctx, p, root, book.Identity.Tested)
 	if err != nil {
 		return nil, nil, err
@@ -53,7 +53,7 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 	if err := inputsApart(served); err != nil {
 		return nil, nil, err
 	}
-	gen, err := generatePresets(ctx, p, root, book, chain, served)
+	gen, err := generatePresets(ctx, p, root, book, chain, toldOwn(served, book, listed))
 	if err != nil {
 		return nil, nil, err
 	}

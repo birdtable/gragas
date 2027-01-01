@@ -439,6 +439,84 @@ func (x *Wiring) read(v canon.Value, p string) error {
 	return nil
 }
 
+// FileEndings is the file endings the tool reads. Where a rule names an ending that no tool of its bindings lists, gragas says that the rule is not held in those files. It needs the feature file-endings, each held with the other. Left out: gragas says that it isn't known whether the tool reads an ending a rule names.
+type FileEndings struct {
+	// ByDefault is the endings of the files the tool reads with no file pattern asking for them, each from its last dot and in lower case, such as .ts.
+	ByDefault []string `json:"by_default"`
+	// WhereNamed is the endings the tool reads only where an entry's files name them: gragas names one in an entry that has no scope, where a rule of the entry names it and the project tracks such a file.
+	WhereNamed []string `json:"where_named"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x FileEndings) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["by_default"] = listOf(x.ByDefault, func(x0 string) canon.Value { return canon.String(x0) })
+	if x.WhereNamed != nil {
+		o["where_named"] = listOf(x.WhereNamed, func(x0 string) canon.Value { return canon.String(x0) })
+	}
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *FileEndings) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *FileEndings) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "by_default", "where_named"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["by_default"]
+		if !ok {
+			return fault(p, "has no member by_default")
+		}
+		a1, err := array(m, pointer(p, "by_default"), 1, 64)
+		if err != nil {
+			return err
+		}
+		x.ByDefault = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "by_default"), i1), 0, 32, pattern12)
+			if err != nil {
+				return err
+			}
+			x.ByDefault[i1] = s2
+		}
+		if err := distinct(x.ByDefault, pointer(p, "by_default")); err != nil {
+			return err
+		}
+	}
+	{
+		m, ok := o["where_named"]
+		if ok {
+			a1, err := array(m, pointer(p, "where_named"), 1, 64)
+			if err != nil {
+				return err
+			}
+			x.WhereNamed = make([]string, len(a1))
+			for i1, e1 := range a1 {
+				s2, err := text(e1, index(pointer(p, "where_named"), i1), 0, 32, pattern12)
+				if err != nil {
+					return err
+				}
+				x.WhereNamed[i1] = s2
+			}
+			if err := distinct(x.WhereNamed, pointer(p, "where_named")); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // WiringForm is one of the strings string, list lists.
 type WiringForm string
 
@@ -495,7 +573,7 @@ func (x *SettingAt) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member file")
 		}
-		s1, err := text(m, pointer(p, "file"), 1, 128, pattern12)
+		s1, err := text(m, pointer(p, "file"), 1, 128, pattern13)
 		if err != nil {
 			return err
 		}
@@ -568,7 +646,7 @@ func (x *SettingArgv) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member file")
 		}
-		s1, err := text(m, pointer(p, "file"), 1, 128, pattern12)
+		s1, err := text(m, pointer(p, "file"), 1, 128, pattern13)
 		if err != nil {
 			return err
 		}
@@ -585,7 +663,7 @@ func (x *SettingArgv) read(v canon.Value, p string) error {
 		}
 		x.Argv = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "argv"), i1), 1, 256, pattern13)
+			s2, err := text(e1, index(pointer(p, "argv"), i1), 1, 256, pattern14)
 			if err != nil {
 				return err
 			}
@@ -672,12 +750,12 @@ func (x *LocateNpm) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member manifest")
 		}
-		s1, err := text(m, pointer(p, "manifest"), 0, 256, pattern14)
+		s1, err := text(m, pointer(p, "manifest"), 0, 256, pattern15)
 		if err != nil {
 			return err
 		}
-		if !pattern15.MatchString(s1) {
-			return fault(pointer(p, "manifest"), "does not match %s", pattern15)
+		if !pattern16.MatchString(s1) {
+			return fault(pointer(p, "manifest"), "does not match %s", pattern16)
 		}
 		x.Manifest = s1
 	}
@@ -747,12 +825,12 @@ func (x *LocateGoTool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member modfile")
 		}
-		s1, err := text(m, pointer(p, "modfile"), 0, 256, pattern14)
+		s1, err := text(m, pointer(p, "modfile"), 0, 256, pattern15)
 		if err != nil {
 			return err
 		}
-		if !pattern15.MatchString(s1) {
-			return fault(pointer(p, "modfile"), "does not match %s", pattern15)
+		if !pattern16.MatchString(s1) {
+			return fault(pointer(p, "modfile"), "does not match %s", pattern16)
 		}
 		x.Modfile = s1
 	}
@@ -761,7 +839,7 @@ func (x *LocateGoTool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member module")
 		}
-		s1, err := text(m, pointer(p, "module"), 1, 256, pattern16)
+		s1, err := text(m, pointer(p, "module"), 1, 256, pattern17)
 		if err != nil {
 			return err
 		}
@@ -849,12 +927,12 @@ func (x *Waive) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member comment")
 		}
-		s1, err := text(m, pointer(p, "comment"), 1, 256, pattern14)
+		s1, err := text(m, pointer(p, "comment"), 1, 256, pattern15)
 		if err != nil {
 			return err
 		}
-		if !pattern17.MatchString(s1) {
-			return fault(pointer(p, "comment"), "does not match %s", pattern17)
+		if !pattern18.MatchString(s1) {
+			return fault(pointer(p, "comment"), "does not match %s", pattern18)
 		}
 		x.Comment = s1
 	}
@@ -862,7 +940,7 @@ func (x *Waive) read(v canon.Value, p string) error {
 		m, ok := o["name_separator"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "name_separator"), 1, 8, pattern14)
+			s1, err := text(m, pointer(p, "name_separator"), 1, 8, pattern15)
 			if err != nil {
 				return err
 			}
@@ -923,7 +1001,7 @@ func (x *ConfigRules) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member dirs")
 		}
-		s1, err := text(m, pointer(p, "dirs"), 0, 64, pattern18)
+		s1, err := text(m, pointer(p, "dirs"), 0, 64, pattern19)
 		if err != nil {
 			return err
 		}
@@ -933,7 +1011,7 @@ func (x *ConfigRules) read(v canon.Value, p string) error {
 		m, ok := o["utils"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "utils"), 0, 64, pattern18)
+			s1, err := text(m, pointer(p, "utils"), 0, 64, pattern19)
 			if err != nil {
 				return err
 			}
@@ -952,7 +1030,7 @@ func (x *ConfigRules) read(v canon.Value, p string) error {
 		}
 		x.Ext = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "ext"), i1), 0, 16, pattern19)
+			s2, err := text(e1, index(pointer(p, "ext"), i1), 0, 16, pattern20)
 			if err != nil {
 				return err
 			}
@@ -964,7 +1042,7 @@ func (x *ConfigRules) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member as")
 		}
-		s1, err := text(m, pointer(p, "as"), 1, 128, pattern12)
+		s1, err := text(m, pointer(p, "as"), 1, 128, pattern13)
 		if err != nil {
 			return err
 		}
@@ -979,7 +1057,7 @@ func (x *ConfigRules) read(v canon.Value, p string) error {
 			}
 			x.Unsure = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "unsure"), i1), 0, 64, pattern18)
+				s2, err := text(e1, index(pointer(p, "unsure"), i1), 0, 64, pattern19)
 				if err != nil {
 					return err
 				}
@@ -1044,7 +1122,7 @@ func (x *ConfigWord) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member word")
 		}
-		s1, err := text(m, pointer(p, "word"), 0, 32, pattern20)
+		s1, err := text(m, pointer(p, "word"), 0, 32, pattern21)
 		if err != nil {
 			return err
 		}
@@ -1061,7 +1139,7 @@ func (x *ConfigWord) read(v canon.Value, p string) error {
 		}
 		x.Names = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "names"), i1), 0, 128, pattern21)
+			s2, err := text(e1, index(pointer(p, "names"), i1), 0, 128, pattern22)
 			if err != nil {
 				return err
 			}
@@ -1126,7 +1204,7 @@ func (x *ConfigSets) read(v canon.Value, p string) error {
 		}
 		x.Default = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "default"), i1), 0, 128, pattern21)
+			s2, err := text(e1, index(pointer(p, "default"), i1), 0, 128, pattern22)
 			if err != nil {
 				return err
 			}
@@ -1144,7 +1222,7 @@ func (x *ConfigSets) read(v canon.Value, p string) error {
 		}
 		x.Enable = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "enable"), i1), 0, 128, pattern21)
+			s2, err := text(e1, index(pointer(p, "enable"), i1), 0, 128, pattern22)
 			if err != nil {
 				return err
 			}
@@ -1162,7 +1240,7 @@ func (x *ConfigSets) read(v canon.Value, p string) error {
 		}
 		x.Disable = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "disable"), i1), 0, 128, pattern21)
+			s2, err := text(e1, index(pointer(p, "disable"), i1), 0, 128, pattern22)
 			if err != nil {
 				return err
 			}
@@ -1174,7 +1252,7 @@ func (x *ConfigSets) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member unset")
 		}
-		s1, err := text(m, pointer(p, "unset"), 0, 32, pattern20)
+		s1, err := text(m, pointer(p, "unset"), 0, 32, pattern21)
 		if err != nil {
 			return err
 		}
@@ -1185,7 +1263,7 @@ func (x *ConfigSets) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member every")
 		}
-		s1, err := text(m, pointer(p, "every"), 0, 32, pattern20)
+		s1, err := text(m, pointer(p, "every"), 0, 32, pattern21)
 		if err != nil {
 			return err
 		}
@@ -1280,7 +1358,7 @@ func (x *ToolConfig) read(v canon.Value, p string) error {
 		}
 		x.Files = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "files"), i1), 1, 128, pattern22)
+			s2, err := text(e1, index(pointer(p, "files"), i1), 1, 128, pattern23)
 			if err != nil {
 				return err
 			}
@@ -1296,7 +1374,7 @@ func (x *ToolConfig) read(v canon.Value, p string) error {
 			}
 			x.Beside = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "beside"), i1), 1, 128, pattern22)
+				s2, err := text(e1, index(pointer(p, "beside"), i1), 1, 128, pattern23)
 				if err != nil {
 					return err
 				}
@@ -1481,7 +1559,7 @@ func (x *CommentForm) read(v canon.Value, p string) error {
 		}
 		x.After = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "after"), i1), 0, 4, pattern23)
+			s2, err := text(e1, index(pointer(p, "after"), i1), 0, 4, pattern24)
 			if err != nil {
 				return err
 			}
@@ -1614,7 +1692,7 @@ func (x *LooseningValues) read(v canon.Value, p string) error {
 		}
 		x.At = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "at"), i1), 0, 128, pattern21)
+			s2, err := text(e1, index(pointer(p, "at"), i1), 0, 128, pattern22)
 			if err != nil {
 				return err
 			}
@@ -1632,7 +1710,7 @@ func (x *LooseningValues) read(v canon.Value, p string) error {
 		}
 		x.Values = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "values"), i1), 0, 32, pattern20)
+			s2, err := text(e1, index(pointer(p, "values"), i1), 0, 32, pattern21)
 			if err != nil {
 				return err
 			}
@@ -1687,7 +1765,7 @@ func (x *LooseningUnless) read(v canon.Value, p string) error {
 		}
 		x.At = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "at"), i1), 0, 128, pattern21)
+			s2, err := text(e1, index(pointer(p, "at"), i1), 0, 128, pattern22)
 			if err != nil {
 				return err
 			}
@@ -1699,7 +1777,7 @@ func (x *LooseningUnless) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member unless")
 		}
-		s1, err := text(m, pointer(p, "unless"), 0, 32, pattern24)
+		s1, err := text(m, pointer(p, "unless"), 0, 32, pattern25)
 		if err != nil {
 			return err
 		}
@@ -1834,7 +1912,7 @@ func (x *Counted) read(v canon.Value, p string) error {
 				}
 				x.Exclusions[i1] = make([]string, len(a2))
 				for i2, e2 := range a2 {
-					s3, err := text(e2, index(index(pointer(p, "exclusions"), i1), i2), 0, 128, pattern21)
+					s3, err := text(e2, index(index(pointer(p, "exclusions"), i1), i2), 0, 128, pattern22)
 					if err != nil {
 						return err
 					}
@@ -1862,7 +1940,7 @@ func (x *Counted) read(v canon.Value, p string) error {
 		m, ok := o["directive"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "directive"), 0, 32, pattern25)
+			s1, err := text(m, pointer(p, "directive"), 0, 32, pattern26)
 			if err != nil {
 				return err
 			}
@@ -1966,7 +2044,7 @@ func (x *ToolBaseline) read(v canon.Value, p string) error {
 		}
 		x.Each = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "each"), i1), 0, 128, pattern26)
+			s2, err := text(e1, index(pointer(p, "each"), i1), 0, 128, pattern27)
 			if err != nil {
 				return err
 			}
@@ -1982,7 +2060,7 @@ func (x *ToolBaseline) read(v canon.Value, p string) error {
 			}
 			x.Count = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "count"), i1), 0, 128, pattern27)
+				s2, err := text(e1, index(pointer(p, "count"), i1), 0, 128, pattern28)
 				if err != nil {
 					return err
 				}
@@ -2038,7 +2116,7 @@ func (x *ProgramFound) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member id")
 		}
-		s1, err := text(m, pointer(p, "id"), 0, 64, pattern28)
+		s1, err := text(m, pointer(p, "id"), 0, 64, pattern29)
 		if err != nil {
 			return err
 		}
@@ -2049,7 +2127,7 @@ func (x *ProgramFound) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member versions")
 		}
-		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern29)
+		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern30)
 		if err != nil {
 			return err
 		}
@@ -2094,7 +2172,7 @@ func (x *ProgramFound) read(v canon.Value, p string) error {
 			}
 			x.CacheVars = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern30)
+				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern31)
 				if err != nil {
 					return err
 				}
@@ -2156,7 +2234,7 @@ func (x *ProgramAt) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member id")
 		}
-		s1, err := text(m, pointer(p, "id"), 0, 64, pattern28)
+		s1, err := text(m, pointer(p, "id"), 0, 64, pattern29)
 		if err != nil {
 			return err
 		}
@@ -2167,7 +2245,7 @@ func (x *ProgramAt) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member versions")
 		}
-		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern29)
+		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern30)
 		if err != nil {
 			return err
 		}
@@ -2212,7 +2290,7 @@ func (x *ProgramAt) read(v canon.Value, p string) error {
 			}
 			x.CacheVars = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern30)
+				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern31)
 				if err != nil {
 					return err
 				}
@@ -2228,12 +2306,12 @@ func (x *ProgramAt) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member path")
 		}
-		s1, err := text(m, pointer(p, "path"), 0, 4096, pattern14)
+		s1, err := text(m, pointer(p, "path"), 0, 4096, pattern15)
 		if err != nil {
 			return err
 		}
-		if !pattern15.MatchString(s1) {
-			return fault(pointer(p, "path"), "does not match %s", pattern15)
+		if !pattern16.MatchString(s1) {
+			return fault(pointer(p, "path"), "does not match %s", pattern16)
 		}
 		x.Path = s1
 	}
@@ -2294,7 +2372,7 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member id")
 		}
-		s1, err := text(m, pointer(p, "id"), 0, 64, pattern28)
+		s1, err := text(m, pointer(p, "id"), 0, 64, pattern29)
 		if err != nil {
 			return err
 		}
@@ -2305,7 +2383,7 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member versions")
 		}
-		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern29)
+		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern30)
 		if err != nil {
 			return err
 		}
@@ -2350,7 +2428,7 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 			}
 			x.CacheVars = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern30)
+				s2, err := text(e1, index(pointer(p, "cache_vars"), i1), 5, 64, pattern31)
 				if err != nil {
 					return err
 				}
@@ -2366,12 +2444,12 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member manifest")
 		}
-		s1, err := text(m, pointer(p, "manifest"), 0, 4096, pattern14)
+		s1, err := text(m, pointer(p, "manifest"), 0, 4096, pattern15)
 		if err != nil {
 			return err
 		}
-		if !pattern31.MatchString(s1) {
-			return fault(pointer(p, "manifest"), "does not match %s", pattern31)
+		if !pattern32.MatchString(s1) {
+			return fault(pointer(p, "manifest"), "does not match %s", pattern32)
 		}
 		x.Manifest = s1
 	}
@@ -2384,8 +2462,8 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if err != nil {
 			return err
 		}
-		if !pattern32.MatchString(s1) {
-			return fault(pointer(p, "script_at"), "does not match %s", pattern32)
+		if !pattern33.MatchString(s1) {
+			return fault(pointer(p, "script_at"), "does not match %s", pattern33)
 		}
 		x.ScriptAt = s1
 	}
@@ -2394,7 +2472,7 @@ func (x *ProgramScript) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member interpreter")
 		}
-		s1, err := text(m, pointer(p, "interpreter"), 0, 64, pattern28)
+		s1, err := text(m, pointer(p, "interpreter"), 0, 64, pattern29)
 		if err != nil {
 			return err
 		}
@@ -2518,7 +2596,7 @@ func (x *RequiredPackage) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member versions")
 		}
-		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern29)
+		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern30)
 		if err != nil {
 			return err
 		}
@@ -2575,7 +2653,7 @@ func (x *PresetReadback) read(v canon.Value, p string) error {
 		m, ok := o["scope"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "scope"), 0, 10, pattern33)
+			s1, err := text(m, pointer(p, "scope"), 0, 10, pattern34)
 			if err != nil {
 				return err
 			}
@@ -2604,7 +2682,7 @@ func (x *PresetReadback) read(v canon.Value, p string) error {
 			}
 			x.Defaults = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "defaults"), i1), 1, 128, pattern14)
+				s2, err := text(e1, index(pointer(p, "defaults"), i1), 1, 128, pattern15)
 				if err != nil {
 					return err
 				}
@@ -2718,7 +2796,7 @@ func (x *ManifestBuild) read(v canon.Value, p string) error {
 		}
 		x.Inputs = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "inputs"), i1), 0, 4096, pattern15)
+			s2, err := text(e1, index(pointer(p, "inputs"), i1), 0, 4096, pattern16)
 			if err != nil {
 				return err
 			}
@@ -2743,7 +2821,7 @@ func (x *ManifestBuild) read(v canon.Value, p string) error {
 		m, ok := o["own"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "own"), 1, 128, pattern12)
+			s1, err := text(m, pointer(p, "own"), 1, 128, pattern13)
 			if err != nil {
 				return err
 			}
@@ -2848,7 +2926,7 @@ func (x *ManifestComments) read(v canon.Value, p string) error {
 
 // Tool is a plugin of a tool: gragas wires the tool's preset in, runs it and reads what it finds.
 type Tool struct {
-	// Needs is features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: built-results, a compare request holds what the plugin's own plan printed for the project's files of one folder, in results, and for the built files, in built_results, each folder that holds a config is a request of its own, and a plugin that does not need it is sent neither and gets every folder's files in one; cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; compare-unseen, a compare answer may hold unseen, which the engine refuses from a plugin that does not need it; placed-held, an entries request holds placed and the answer may hold held (entries.request.placed, entries.response.held); off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; run-line-shown, wiring.run_line_shown, each held with the other; run-line-config, wiring.run_line_config, each held with the other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; quoted-glob, a glob in double quotes in run_line, run_line_all or baseline.command, each held with the other (an engine from before this one refuses such a line by its form, with ErrManifest and not ErrFeature, since it judges the form first); waive-rule, {rule} in waive.comment, each held with the other; installed-at, the member installed_at, each held with the other; installed-link, the member installed_link, each held with the other and only beside installed_at; version-ends-at, the member version_ends_at, held the same way; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-checker, the engine sends the plugin the checker of an entry's rules (preset_entry, checker); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone; judges, wiring.judges; a manifest that holds wiring.judges needs it, and one that needs it holds wiring.judges, or the opener refuses it; go-module, wiring.go_module, each held with the other; members-add, members_add, each held with the other; config-at-repository, config.at_repository, each held with the other; no-program, the plugin starts no program: programs is empty, each held with the other, and the manifest holds resolve_from and an npm locate, or the opener refuses it (an engine from before this one refuses the empty programs by its form, with ErrManifest and not ErrFeature, since it judges the form first); root-file, the member root_file, each held with the other.
+	// Needs is features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: built-results, a compare request holds what the plugin's own plan printed for the project's files of one folder, in results, and for the built files, in built_results, each folder that holds a config is a request of its own, and a plugin that does not need it is sent neither and gets every folder's files in one; cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; compare-unseen, a compare answer may hold unseen, which the engine refuses from a plugin that does not need it; placed-held, an entries request holds placed and the answer may hold held (entries.request.placed, entries.response.held); off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; run-line-shown, wiring.run_line_shown, each held with the other; run-line-config, wiring.run_line_config, each held with the other; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; quoted-glob, a glob in double quotes in run_line, run_line_all or baseline.command, each held with the other (an engine from before this one refuses such a line by its form, with ErrManifest and not ErrFeature, since it judges the form first); waive-rule, {rule} in waive.comment, each held with the other; installed-at, the member installed_at, each held with the other; installed-link, the member installed_link, each held with the other and only beside installed_at; version-ends-at, the member version_ends_at, held the same way; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-checker, the engine sends the plugin the checker of an entry's rules (preset_entry, checker); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone; judges, wiring.judges; a manifest that holds wiring.judges needs it, and one that needs it holds wiring.judges, or the opener refuses it; go-module, wiring.go_module, each held with the other; members-add, members_add, each held with the other; config-at-repository, config.at_repository, each held with the other; no-program, the plugin starts no program: programs is empty, each held with the other, and the manifest holds resolve_from and an npm locate, or the opener refuses it (an engine from before this one refuses the empty programs by its form, with ErrManifest and not ErrFeature, since it judges the form first); root-file, the member root_file, each held with the other; file-endings, the member file_endings, each held with the other.
 	Needs []string `json:"needs"`
 	// Name is the bundle's folder.
 	Name string `json:"name"`
@@ -2877,6 +2955,8 @@ type Tool struct {
 	Wiring *Wiring `json:"wiring"`
 	// ResolveFrom is the folder, relative to the config set, that a run links into the scratch folder so the tool resolves what the config imports. A folder of the project the tool then loads code from: a trust input of its own, shown at approval Held to the adapter format's relative: slash-separated, no leading slash, no drive, no backslash, no step that is . or .., and only letters, digits, ., _, - and /.
 	ResolveFrom *string `json:"resolve_from"`
+	// FileEndings is the file endings the tool reads. Where a rule names an ending that no tool of its bindings lists, gragas says that the rule is not held in those files. It needs the feature file-endings, each held with the other. Left out: gragas says that it isn't known whether the tool reads an ending a rule names.
+	FileEndings *FileEndings `json:"file_endings"`
 	// Place is the files gragas places in the project, each at .gragas/presets/<tool>/<name>, for a tool whose config cannot extend an installed build, or one that extends and also reads a placed file of the entries. Each name is one step: no separator, no . or .., and no two that one disk would hold as one name, which the opener refuses. Absent where there is nothing to place; an empty list is refused, leave the key out. The names are what the plugin's build answers files by; gragas writes them, never the plugin.
 	Place []string `json:"place"`
 	// RootFile is one of build.names that a project may also have at its own root, for an editor or a fork that reads the tool's config there: one of config.files, so the tool takes it by itself, and a file that holds at the root as it is. gragas asks before it writes it, holds it by the lock as a placed file, and never reads it as the project's own lines. Refused of a plugin that extends. What the plugin has to say of the file, it says in the build for the files at place: of the build for the root, gragas takes this one file. It needs the feature root-file, each held with the other.
@@ -2947,6 +3027,9 @@ func (x Tool) ToCanon() canon.Value {
 	if x.ResolveFrom != nil {
 		o["resolve_from"] = canon.String((*x.ResolveFrom))
 	}
+	if x.FileEndings != nil {
+		o["file_endings"] = (*x.FileEndings).ToCanon()
+	}
 	if x.Place != nil {
 		o["place"] = listOf(x.Place, func(x0 string) canon.Value { return canon.String(x0) })
 	}
@@ -3010,7 +3093,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "contract", "needs", "kind", "name", "version", "tool", "tool_versions", "targets", "provides", "extends", "warning", "config_loads_code", "code_configs", "pair_trees", "members_add", "wiring", "resolve_from", "place", "root_file", "setting", "locate", "installed_at", "installed_link", "version_ends_at", "waive", "config", "counted", "baseline", "programs", "wasm", "delivery", "build", "can", "cannot", "comments"); err != nil {
+	if err := known(o, p, "contract", "needs", "kind", "name", "version", "tool", "tool_versions", "targets", "provides", "extends", "warning", "config_loads_code", "code_configs", "pair_trees", "members_add", "wiring", "resolve_from", "file_endings", "place", "root_file", "setting", "locate", "installed_at", "installed_link", "version_ends_at", "waive", "config", "counted", "baseline", "programs", "wasm", "delivery", "build", "can", "cannot", "comments"); err != nil {
 		return err
 	}
 	{
@@ -3033,7 +3116,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		}
 		x.Needs = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern34)
+			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern35)
 			if err != nil {
 				return err
 			}
@@ -3057,7 +3140,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member name")
 		}
-		s1, err := text(m, pointer(p, "name"), 0, 64, pattern28)
+		s1, err := text(m, pointer(p, "name"), 0, 64, pattern29)
 		if err != nil {
 			return err
 		}
@@ -3068,7 +3151,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member version")
 		}
-		s1, err := text(m, pointer(p, "version"), 0, 256, pattern35)
+		s1, err := text(m, pointer(p, "version"), 0, 256, pattern36)
 		if err != nil {
 			return err
 		}
@@ -3079,7 +3162,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member tool")
 		}
-		s1, err := text(m, pointer(p, "tool"), 0, 64, pattern28)
+		s1, err := text(m, pointer(p, "tool"), 0, 64, pattern29)
 		if err != nil {
 			return err
 		}
@@ -3090,7 +3173,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member tool_versions")
 		}
-		s1, err := text(m, pointer(p, "tool_versions"), 0, 256, pattern29)
+		s1, err := text(m, pointer(p, "tool_versions"), 0, 256, pattern30)
 		if err != nil {
 			return err
 		}
@@ -3187,7 +3270,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 			}
 			x.CodeConfigs = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "code_configs"), i1), 1, 128, pattern36)
+				s2, err := text(e1, index(pointer(p, "code_configs"), i1), 1, 128, pattern37)
 				if err != nil {
 					return err
 				}
@@ -3239,15 +3322,25 @@ func (x *Tool) read(v canon.Value, p string) error {
 		m, ok := o["resolve_from"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "resolve_from"), 0, 4096, pattern14)
+			s1, err := text(m, pointer(p, "resolve_from"), 0, 4096, pattern15)
 			if err != nil {
 				return err
 			}
-			if !pattern15.MatchString(s1) {
-				return fault(pointer(p, "resolve_from"), "does not match %s", pattern15)
+			if !pattern16.MatchString(s1) {
+				return fault(pointer(p, "resolve_from"), "does not match %s", pattern16)
 			}
 			s = s1
 			x.ResolveFrom = &s
+		}
+	}
+	{
+		m, ok := o["file_endings"]
+		if ok {
+			var s FileEndings
+			if err := s.read(m, pointer(p, "file_endings")); err != nil {
+				return err
+			}
+			x.FileEndings = &s
 		}
 	}
 	{
@@ -3259,7 +3352,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 			}
 			x.Place = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "place"), i1), 1, 128, pattern12)
+				s2, err := text(e1, index(pointer(p, "place"), i1), 1, 128, pattern13)
 				if err != nil {
 					return err
 				}
@@ -3274,7 +3367,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		m, ok := o["root_file"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "root_file"), 1, 128, pattern12)
+			s1, err := text(m, pointer(p, "root_file"), 1, 128, pattern13)
 			if err != nil {
 				return err
 			}
@@ -3311,12 +3404,12 @@ func (x *Tool) read(v canon.Value, p string) error {
 			}
 			x.InstalledAt = make([]string, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "installed_at"), i1), 0, 256, pattern14)
+				s2, err := text(e1, index(pointer(p, "installed_at"), i1), 0, 256, pattern15)
 				if err != nil {
 					return err
 				}
-				if !pattern37.MatchString(s2) {
-					return fault(index(pointer(p, "installed_at"), i1), "does not match %s", pattern37)
+				if !pattern38.MatchString(s2) {
+					return fault(index(pointer(p, "installed_at"), i1), "does not match %s", pattern38)
 				}
 				x.InstalledAt[i1] = s2
 			}
@@ -3329,12 +3422,12 @@ func (x *Tool) read(v canon.Value, p string) error {
 		m, ok := o["installed_link"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "installed_link"), 0, 256, pattern14)
+			s1, err := text(m, pointer(p, "installed_link"), 0, 256, pattern15)
 			if err != nil {
 				return err
 			}
-			if !pattern38.MatchString(s1) {
-				return fault(pointer(p, "installed_link"), "does not match %s", pattern38)
+			if !pattern39.MatchString(s1) {
+				return fault(pointer(p, "installed_link"), "does not match %s", pattern39)
 			}
 			s = s1
 			x.InstalledLink = &s
@@ -3344,12 +3437,12 @@ func (x *Tool) read(v canon.Value, p string) error {
 		m, ok := o["version_ends_at"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "version_ends_at"), 1, 1, pattern14)
+			s1, err := text(m, pointer(p, "version_ends_at"), 1, 1, pattern15)
 			if err != nil {
 				return err
 			}
-			if !pattern39.MatchString(s1) {
-				return fault(pointer(p, "version_ends_at"), "does not match %s", pattern39)
+			if !pattern40.MatchString(s1) {
+				return fault(pointer(p, "version_ends_at"), "does not match %s", pattern40)
 			}
 			s = s1
 			x.VersionEndsAt = &s
@@ -3419,7 +3512,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member wasm")
 		}
-		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern40)
+		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern41)
 		if err != nil {
 			return err
 		}
@@ -3556,7 +3649,7 @@ func (x *FilePattern) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member field")
 		}
-		s1, err := text(m, pointer(p, "field"), 1, 64, pattern41)
+		s1, err := text(m, pointer(p, "field"), 1, 64, pattern42)
 		if err != nil {
 			return err
 		}
@@ -3580,7 +3673,7 @@ func (x *FilePattern) read(v canon.Value, p string) error {
 		m, ok := o["separator"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "separator"), 1, 4, pattern42)
+			s1, err := text(m, pointer(p, "separator"), 1, 4, pattern43)
 			if err != nil {
 				return err
 			}
@@ -3633,12 +3726,12 @@ func (x *Hook) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member file")
 		}
-		s1, err := text(m, pointer(p, "file"), 0, 4096, pattern14)
+		s1, err := text(m, pointer(p, "file"), 0, 4096, pattern15)
 		if err != nil {
 			return err
 		}
-		if !pattern15.MatchString(s1) {
-			return fault(pointer(p, "file"), "does not match %s", pattern15)
+		if !pattern16.MatchString(s1) {
+			return fault(pointer(p, "file"), "does not match %s", pattern16)
 		}
 		x.File = s1
 	}
@@ -3647,7 +3740,7 @@ func (x *Hook) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member event")
 		}
-		s1, err := text(m, pointer(p, "event"), 1, 64, pattern18)
+		s1, err := text(m, pointer(p, "event"), 1, 64, pattern19)
 		if err != nil {
 			return err
 		}
@@ -3657,7 +3750,7 @@ func (x *Hook) read(v canon.Value, p string) error {
 		m, ok := o["matcher"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "matcher"), 1, 128, pattern43)
+			s1, err := text(m, pointer(p, "matcher"), 1, 128, pattern44)
 			if err != nil {
 				return err
 			}
@@ -3676,7 +3769,7 @@ func (x *Hook) read(v canon.Value, p string) error {
 		}
 		x.Argv = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "argv"), i1), 1, 256, pattern44)
+			s2, err := text(e1, index(pointer(p, "argv"), i1), 1, 256, pattern45)
 			if err != nil {
 				return err
 			}
@@ -3739,12 +3832,12 @@ func (x *HarnessSpec) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member folder")
 		}
-		s1, err := text(m, pointer(p, "folder"), 0, 4096, pattern14)
+		s1, err := text(m, pointer(p, "folder"), 0, 4096, pattern15)
 		if err != nil {
 			return err
 		}
-		if !pattern45.MatchString(s1) {
-			return fault(pointer(p, "folder"), "does not match %s", pattern45)
+		if !pattern46.MatchString(s1) {
+			return fault(pointer(p, "folder"), "does not match %s", pattern46)
 		}
 		x.Folder = s1
 	}
@@ -3753,12 +3846,12 @@ func (x *HarnessSpec) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member index")
 		}
-		s1, err := text(m, pointer(p, "index"), 1, 128, pattern12)
+		s1, err := text(m, pointer(p, "index"), 1, 128, pattern13)
 		if err != nil {
 			return err
 		}
-		if !pattern46.MatchString(s1) {
-			return fault(pointer(p, "index"), "does not match %s", pattern46)
+		if !pattern47.MatchString(s1) {
+			return fault(pointer(p, "index"), "does not match %s", pattern47)
 		}
 		x.Index = s1
 	}
@@ -3847,7 +3940,7 @@ func (x *Harness) read(v canon.Value, p string) error {
 		}
 		x.Needs = make([]string, len(a1))
 		for i1, e1 := range a1 {
-			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern34)
+			s2, err := text(e1, index(pointer(p, "needs"), i1), 0, 64, pattern35)
 			if err != nil {
 				return err
 			}
@@ -3871,7 +3964,7 @@ func (x *Harness) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member name")
 		}
-		s1, err := text(m, pointer(p, "name"), 0, 64, pattern28)
+		s1, err := text(m, pointer(p, "name"), 0, 64, pattern29)
 		if err != nil {
 			return err
 		}
@@ -3882,7 +3975,7 @@ func (x *Harness) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member version")
 		}
-		s1, err := text(m, pointer(p, "version"), 0, 256, pattern35)
+		s1, err := text(m, pointer(p, "version"), 0, 256, pattern36)
 		if err != nil {
 			return err
 		}
@@ -3902,7 +3995,7 @@ func (x *Harness) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member wasm")
 		}
-		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern40)
+		s1, err := text(m, pointer(p, "wasm"), 0, 71, pattern41)
 		if err != nil {
 			return err
 		}

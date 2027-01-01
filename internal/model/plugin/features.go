@@ -80,6 +80,11 @@ func (x Tool) NoProgram() bool {
 // plugin at open.
 const FeatureRootFile = "root-file"
 
+// FeatureFileEndings is the feature a manifest needs to hold file_endings, the
+// endings of the files its tool reads: an engine without it refuses the plugin
+// at open.
+const FeatureFileEndings = "file-endings"
+
 // CacheVars is the cache_vars of the grant x holds, whichever its form; nil
 // for a grant that gives none, or a Program that holds no form.
 func (x Program) CacheVars() []string {

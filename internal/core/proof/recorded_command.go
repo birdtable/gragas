@@ -244,7 +244,7 @@ func outputKeys(item string) []string {
 		return []string{"history_before", "history_after"}
 	case sourceItem:
 		return []string{"readable", "unreadable"}
-	case "regenerated", "surface-written", quarantineFile, budgetFile, metricReportItem, metricGoneItem,
+	case "regenerated", "generated", "surface-written", quarantineFile, budgetFile, metricReportItem, metricGoneItem,
 		wordOutputItem:
 		return []string{"output"}
 	case eventRowItem:

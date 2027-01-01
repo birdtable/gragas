@@ -1,0 +1,3 @@
+kind: Added
+body: '`gragas baseline` takes `--findings-owner`, `--ticket` and `--zero-by`, and writes into the record who owns a tool''s old findings, in which ticket and by which day or stage their count is zero. The three are given together.'
+time: 2027-01-01T16:40:00.000000000Z

@@ -114,7 +114,7 @@ type Sandbox struct {
 	// Release, by its name.
 	mu      sync.Mutex
 	started bool
-	folders map[string]*scratch.Folder
+	folders map[string]holding
 }
 
 // New makes the adapter. It makes no folder until Prepare.
@@ -156,7 +156,7 @@ func (s *Sandbox) Prepare(ctx context.Context, p model.Prepare) (_ model.Scratch
 		}
 		return model.Scratch{}, err
 	}
-	s.keep(made)
+	s.keep(made, dir)
 	var above []string
 	for _, l := range p.Above {
 		above = append(above, l.Dir)
@@ -288,7 +288,16 @@ func (s *Sandbox) Release(sc model.Scratch) (err error) {
 	name := filepath.Base(dir)
 	base, err := s.base(false)
 	if errors.Is(err, fs.ErrNotExist) {
-		if at, rerr := confine.Resolve(s.basePath()); rerr != nil || filepath.Dir(dir) != at {
+		at, rerr := confine.Resolve(filepath.Clean(s.cfg.Dir))
+		// A cache folder that is gone whole has no name to ask the system for,
+		// so a path this adapter answered itself needs none.
+		if rerr == nil && !s.answered(dir) {
+			at, rerr = systemName(at)
+			if rerr == nil && filepath.Dir(dir) != filepath.Join(at, Folder) {
+				return foreign
+			}
+		}
+		if rerr != nil {
 			return errors.Join(foreign, rerr)
 		}
 		if _, err := s.drop(name); err != nil {
@@ -520,8 +529,9 @@ func (s *Sandbox) basePath() string { return filepath.Join(filepath.Clean(s.cfg.
 // Lstat-then-open needs nothing more.
 //
 // It answers the base by its real path, below the cache folder as the walk
-// answers it, with no link left in it: the one name of a scratch folder, which
-// a run's program is started in, its block is granted and Release takes back.
+// answers it and the system names it, with no link left in it: the one name of
+// a scratch folder, which a run's program is started in, its block is granted
+// and Release takes back.
 // go-proc's block takes a read-write folder by its real path alone.
 func (s *Sandbox) base(made bool) (string, error) {
 	base := s.basePath()
@@ -565,7 +575,30 @@ func (s *Sandbox) base(made bool) (string, error) {
 // hands go-files the admin group for a package manager's folders,
 // and an admin is root by sudo, so a cache folder its group
 // may write is refused for every group but that one.
-func (s *Sandbox) cache() (string, error) { return s.walk(filepath.Clean(s.cfg.Dir)) }
+func (s *Sandbox) cache() (string, error) {
+	real, err := s.walk(filepath.Clean(s.cfg.Dir))
+	if err != nil {
+		return "", err
+	}
+	return systemName(real)
+}
+
+// systemName is the system's own name for the folder at real, which has no
+// link left in it, by go-files' confine.Final, as a root is named (host/fs):
+// the walk answers a name as it was written, a Windows short name or another
+// case, and a tool started below it names its files from that. It answers
+// real where Final cannot say, where this account may not read the folder and
+// where nothing is there.
+func systemName(real string) (string, error) {
+	name, err := confine.Final(real)
+	switch {
+	case err == nil:
+		return name, nil
+	case errors.Is(err, errors.ErrUnsupported), errors.Is(err, fs.ErrPermission), errors.Is(err, fs.ErrNotExist):
+		return real, nil
+	}
+	return "", fmt.Errorf("the system's name for %s: %w", real, err)
+}
 
 // cacheSubject names the cache folder in the walks of cache and make.
 func cacheSubject() hosttrust.Subject {

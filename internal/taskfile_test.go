@@ -1285,7 +1285,7 @@ func fullMembers() []string {
 // tier's leak, and self-check, gragas check over gragas's own project and its pinned book, and explorer-test-parts,
 // which runs what explorer-test runs, in parts, and plugin-limits, which opens every released plugin under the host's limits.
 func addedMembers() []string {
-	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "self-check", "plugin-limits", "shapes", partsTask}
+	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "self-check", "plugin-limits", "shapes", partsTask, "module-verify"}
 }
 
 // retiredMembers are members of the old push that no tier holds any more, each gone with what it ran:

@@ -46,7 +46,7 @@ func (c proveCheckers) parts(ctx context.Context, p port.Ports, root model.Root,
 		return err
 	}
 	told := maps.Clone(served)
-	c.tell(told, book.Rules)
+	tellCheckers(told, book.Rules, c.rulebook, c.sent, c.takes)
 	// bare are the plugins told of a checker, as they are when told nothing
 	bare := map[string]port.Plugin{}
 	for tool, pl := range told {

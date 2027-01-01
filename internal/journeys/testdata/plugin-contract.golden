@@ -1,4 +1,4 @@
 gragas  v1.2.3 (abc1234) go<version>
-plugin contract 4, features: built-results, cache-vars, compare-unseen, config-at-repository, entry-checker, entry-except, files-read, go-module, installed-at, installed-link, judges, members-add, no-program, off-entries, pair-trees, placed-held, quoted-glob, read-names, refusal-list, root-file, run-line-config, run-line-shown, tool-baseline, version-ends-at, waive-rule
+plugin contract 4, features: built-results, cache-vars, compare-unseen, config-at-repository, entry-checker, entry-except, file-endings, files-read, go-module, installed-at, installed-link, judges, members-add, no-program, off-entries, pair-trees, placed-held, quoted-glob, read-names, refusal-list, root-file, run-line-config, run-line-shown, tool-baseline, version-ends-at, waive-rule
 
   done       this is the plugin contract above

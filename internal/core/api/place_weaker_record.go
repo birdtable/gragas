@@ -205,7 +205,7 @@ func (s *weakerSeen) weakerRecordWrite(tree port.Tree, root model.Root, folder s
 	// the old findings stay as they are: gragas baseline alone counts them
 	at := s.linesAt(root)
 	next := project.WeakerRecord{Tools: slices.Concat(record.Tools, added), Lines: s.stillThere(tree, at, record.Lines),
-		FindingTools: record.FindingTools, Findings: record.Findings}
+		FindingTools: record.FindingTools, Findings: record.Findings, Exits: record.Exits, Stages: record.Stages}
 	gone := len(record.Lines) - len(next.Lines)
 	next.Gone = s.goneLines(tree, at, record, next.Lines)
 	back, _ := project.MatchWeaker(next.Gone, record.Gone)

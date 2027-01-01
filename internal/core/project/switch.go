@@ -56,6 +56,9 @@ type SwitchInput struct {
 	Hint      func(left model.Rule, arrived []model.Rule) []model.RuleID
 	Skips     []model.Skip
 	Baselines []model.BaselineRow
+	// Exits and Stages are those of the record, which follow its counts.
+	Exits  []Exit
+	Stages *Stages
 	// Changes are the pin's lines of change, and Values those whose setting To
 	// gives another value: nobody is asked at a switch, so each is left open.
 	Changes []model.PinChange
@@ -158,6 +161,8 @@ type SwitchMoves struct {
 	// Baselines are the old findings of the record after the switch: each row
 	// re-keyed or as it was, and none that is dropped, which only a rule map does.
 	Baselines []model.BaselineRow
+	// Exits are those of the record after the switch.
+	Exits []Exit
 	// Stayed are the old findings that stay as they are written.
 	Stayed []model.BaselineRow
 	// Rekeyed and Dropped are how many baselines are re-keyed and dropped, one
@@ -330,6 +335,7 @@ func SwitchRecords(in SwitchInput) SwitchMoves {
 // switchBaselines puts into out the old findings of the record after the switch
 // in, and what re-keys or drops one.
 func switchBaselines(in SwitchInput, rows map[model.RuleID]switchRow, out *SwitchMoves) {
+	out.Exits = movedExits(in.Exits, in.Stages, func(written string) string { return string(baselineTo(in, rows, written)) })
 	// the record counts by tool, rule and file: a move is said once for a tool
 	// and a rule, and rows that meet under one rule and file are added up
 	said, at := map[[2]string]bool{}, map[baselineKey]int{}

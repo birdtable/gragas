@@ -24,14 +24,24 @@ func namedPlaces(values map[string]any, declared []model.Place, groups map[strin
 	return link.Importing(places, func(folder string) (string, error) { return path.Join(exampleModule, folder), nil }), nil
 }
 
-// moduleImports reads the import path of a folder of the project that lies at
-// project below the repository's root, from the nearest go.mod at or above the
-// folder. It is nil where nothing reads a manifest.
-func moduleImports(deps port.Dependencies, tree port.Tree, root model.Root, project string) func(string) (string, error) {
+// placedIn is what a fill needs of the project it is said in: the folder the
+// project lies in below the repository's root, and what reads the import path
+// of one of its folders, nil where nothing reads a manifest. The zero value is
+// no project, at the root.
+type placedIn struct {
+	folder string
+	// unplaced is why folder cannot be told, nil where it is.
+	unplaced error
+	imports  func(string) (string, error)
+}
+
+// standingAt is the project that lies at project below the repository's root. An
+// import path is read from the nearest go.mod at or above the folder.
+func standingAt(deps port.Dependencies, tree port.Tree, root model.Root, project string) placedIn {
 	if deps == nil {
-		return nil
+		return placedIn{folder: project}
 	}
-	return func(folder string) (string, error) {
+	return placedIn{folder: project, imports: func(folder string) (string, error) {
 		full := path.Join(project, folder)
 		below, err := tree.List(root, full, model.Every)
 		if err != nil {
@@ -55,5 +65,5 @@ func moduleImports(deps port.Dependencies, tree port.Tree, root model.Root, proj
 				return "", fmt.Errorf("no go.mod at or above %s names its module", full)
 			}
 		}
-	}
+	}}
 }

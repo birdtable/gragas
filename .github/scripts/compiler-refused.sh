@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Holds that a project's check still runs where the system refuses a program the code it writes at run time:
-# gragas then uses the interpreter and says so in one line. Only a project's check, preset, upgrade and init ask
-# for the compiler, so the run is a check of a small project, made by the release run's own leg (.github/scripts/install-leg.sh) over a build of
+# gragas then uses the interpreter and says so in one line. Only a project's check, preset, upgrade and init and a
+# rulebook's prove ask for the compiler, so the run is a check of a small project, made by the release run's own leg (.github/scripts/install-leg.sh) over a build of
 # this tree, first as the runner is and then with the system's guard on. Green only when the guarded check ends
 # as the other one does, on 0, and prints the line, and the other one does not: without that pair a green would
 # say nothing. long-runs.yml runs it, on Linux.

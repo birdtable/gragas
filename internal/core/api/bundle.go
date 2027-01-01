@@ -146,12 +146,18 @@ type pinnedRelease struct {
 	built *model.Book
 }
 
-// book is the release's rulebook as its project is shown it.
+// released is the release's rulebook as its project is shown it, with no rule
+// of the project's own.
+func (r pinnedRelease) released() model.Book {
+	return r.whole.Shown(r.pin.marked).Book
+}
+
+// book is released, or the book made from it.
 func (r pinnedRelease) book() model.Book {
 	if r.built != nil {
 		return *r.built
 	}
-	return r.whole.Shown(r.pin.marked).Book
+	return r.released()
 }
 
 // paired is r with its book read by those of the pin's pairs it bears out.

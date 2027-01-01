@@ -13,6 +13,7 @@ func contractJudges() []RecordedJudge {
 	return []RecordedJudge{
 		{"setting-observed", []string{"setting-probe"}, judgeSettingObserved},
 		{"catalogue-regenerated", []string{"catalogue", "regenerated"}, judgeCatalogueRegenerated},
+		{"generated-fresh", []string{"generated"}, judgeGeneratedFresh},
 		{"hidden-refused", []string{"catalogue", "refusals", "shown-action", "hidden-action"}, judgeHiddenRefused},
 		{
 			"unvouched-refused", []string{"catalogue", "refusals", "unvouched", "uncatalogued", "listener-request"},
@@ -279,6 +280,18 @@ func (b *bench) cited(it RecordItem) {
 	b.ran(slices.Contains(b.facts.Files, file), it, labelled("path", file.Path), "the digest is not the file's")
 }
 
+// judgeGeneratedFresh holds each committed file of a record's list to what its
+// generator writes now. The list holds one at least.
+func judgeGeneratedFresh(b *bench) {
+	list := b.each("generated")
+	if len(list) == 0 {
+		b.missing("generated", nil, "")
+	}
+	for _, it := range list {
+		b.generated(it)
+	}
+}
+
 // judgeCatalogueRegenerated holds the committed catalogue to what its generator writes now.
 func judgeCatalogueRegenerated(b *bench) {
 	catalogue, held := b.catalogue()
@@ -295,6 +308,28 @@ func judgeCatalogueRegenerated(b *bench) {
 	// The digest is counted from the output's own bytes: no byte of it is said.
 	written := digest.Prefixed(output)
 	labels := labelled("path", catalogue.Values.Text("path"))
-	b.finds(written != catalogue.Values.Text("digest"), catalogue, labels, "the generator writes another catalogue than the committed one", 0)
+	b.finds(written != catalogue.Values.Text("digest"), catalogue, labels, anotherFile, 0)
 	b.judged([]RecordItem{again})
+}
+
+// anotherFile is the fault of a committed file its generator would write otherwise.
+const anotherFile = "the generator writes another file than the committed one"
+
+// generated holds one committed file to the output its generator wrote in this run.
+func (b *bench) generated(it RecordItem) {
+	path := it.Values.Text("path")
+	labels := labelled("path", path)
+	output := b.record.outputs[it.Values.Text("output")]
+	at := slices.IndexFunc(b.facts.Files, func(f RecordedFile) bool { return f.Path == path })
+	switch {
+	case b.facts.TooLarge:
+		b.ran(false, it, labels, "the files the record names have over 64 MiB together, so none was read")
+	case len(output) == 0:
+		b.say(RecordPart{Answer: RecordNotChecked, Why: "the generator's output is empty", Item: it.Name, Line: it.Line, Labels: labels})
+	case at < 0:
+		b.finds(true, it, labels, "the generated file is no committed file", 0)
+	default:
+		b.finds(digest.Prefixed(output) != b.facts.Files[at].Digest, it, labels, anotherFile, 0)
+		b.judged([]RecordItem{it})
+	}
 }

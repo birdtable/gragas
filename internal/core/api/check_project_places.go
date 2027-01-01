@@ -41,13 +41,17 @@ type placeFill struct {
 	rows    []model.NotChecked
 	// read reads a config by the tool's plugin, nil where none is read.
 	read audit.Entries
-	// imports reads the project's module, nil where nothing does.
-	imports func(string) (string, error)
+	// in is the project the places are said in.
+	in placedIn
 }
 
-// reads has a folder's import path said from the project's own module.
-func (f *placeFill) reads(imports func(string) (string, error)) {
-	f.imports, f.places = imports, link.Importing(f.places, imports)
+// reads has a folder's import path said from the project's own module, and a
+// folder named from the repository's root said below the project's.
+func (f *placeFill) reads(in placedIn) {
+	f.in, f.places = in, link.Standing(link.Importing(f.places, in.imports), in.folder)
+	if in.unplaced != nil {
+		f.places = link.Unplaced(f.places, in.unplaced)
+	}
 }
 
 // newPlaceFill holds what the pin names to the places of the book's release.
