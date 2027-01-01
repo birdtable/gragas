@@ -3,7 +3,7 @@ name: try-drain-times
 
 on:
   push:
-    branches: [try-drain-times]
+    branches: [try-drain-times-2]
 
 permissions:
   contents: read
@@ -16,7 +16,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        list: [2, 3, 4, 6, 7]
+        include:
+          - {list: 2}
+          - {list: 3}
+          - {list: 6}
+          - {list: 7}
+          - {list: 4, then: 8}
     env:
       CGO_ENABLED: "1"
     steps:
@@ -30,3 +35,5 @@ jobs:
           cache: false
       - run: sh gate/ci-prepare.sh
       - run: time sh gate/ci-real-plugins.sh ${{ matrix.list }}
+      - if: ${{ !cancelled() && matrix.then }}
+        run: time sh gate/ci-real-plugins.sh ${{ matrix.then }}
