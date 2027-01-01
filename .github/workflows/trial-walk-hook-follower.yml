@@ -138,7 +138,7 @@ jobs:
           name_folders() {
             local file=$p/.gragas/checks.json
             [ -f "$file" ] || echo '{"checks":[],"format":1}' >"$file"
-            jq -c '.check_folders=["scripts"]' "$file" >"$work/checks.json"
+            jq -cS '.check_folders=["scripts"]' "$file" >"$work/checks.json"
             cp "$work/checks.json" "$file"
           }
 
