@@ -100,6 +100,14 @@ jobs:
           web)
             set_up "$p" react all
             moved set-up
+            run_check no-places
+            name_places "$p"
+            moved named
+            run_check named-no-file
+            mkdir -p "$p/src/views" "$p/src/routes"
+            echo 'export const Home = () => <main>home</main>;' >"$p/src/views/Home.tsx"
+            echo "export const home = '/';" >"$p/src/routes/home.ts"
+            moved files
             ;;
           cli)
             set_up "$p" go all
