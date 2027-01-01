@@ -55,7 +55,7 @@ type aboveConfig struct {
 // relative path it would run.
 func shaped(m plugin.Tool, name, dir string) bool {
 	_, placed := project.PlacedIn(name)
-	return dir != "" && !placed && m.Extends && !loadsCode(m)
+	return name != "" && dir != "" && !placed && m.Extends && !loadsCode(m)
 }
 
 // configIn is the config named name in dir as a read lays it out: its path in

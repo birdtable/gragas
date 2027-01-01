@@ -184,10 +184,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 			err = unstated(p.Manifest(), names, reached, err)
 		}
 	}()
-	dir := path.Dir(name)
-	if dir == "." || dir == "/" {
-		dir = ""
-	}
+	dir := r.startsIn(name)
 	var links depLinks
 	// A dependency folder holds code the tool loads, so a read with one runs
 	// at the sandboxed level only; below it the step runner refuses, naming

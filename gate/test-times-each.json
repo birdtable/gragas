@@ -100,6 +100,7 @@
         "TestAReReadTellsEachListedFilesState": 0.08,
         "TestAReadStepsScratchFolderIsLetGoOfBeforeItIsReleased": 1.87,
         "TestAReadUnderAContextIsTheReadItself": 0,
+        "TestAReadWithNoConfigStartsInTheProjectsFolder": 12.0,
         "TestARefusedReleaseIsRefusedInTheSameWordsWhenReadAgain": 4.07,
         "TestARelativeHomeGivesGitNoAccountConfig": 0,
         "TestAReleaseFetchedAgainIsLetGoOfBeforeItIsReplaced": 0,

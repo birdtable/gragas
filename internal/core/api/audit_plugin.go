@@ -226,3 +226,15 @@ func (a AuditPlugins) reading() model.Root {
 	}
 	return a.Root
 }
+
+// startsIn is the folder a read of the config named name starts in, "" for the
+// root: the config's own, and with no config the project's.
+func (r pluginRead) startsIn(name string) string {
+	if name == "" {
+		return r.folder
+	}
+	if dir := path.Dir(name); dir != "." && dir != "/" {
+		return dir
+	}
+	return ""
+}
