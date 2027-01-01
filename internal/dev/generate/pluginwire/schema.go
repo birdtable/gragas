@@ -175,6 +175,7 @@ func names() map[string]string {
 		"tool/counted/loosening/[]":        "Loosening",
 		"tool/counted/loosening/[]/oneOf0": "LooseningValues",
 		"tool/counted/loosening/[]/oneOf1": "LooseningUnless",
+		"tool/file_endings":                "FileEndings",
 		"tool/wiring":                      "Wiring",
 		"tool/wiring/baseline":             "WiringBaseline",
 		"tool/wiring/baseline/setting":     "WiringBaselineSetting",
