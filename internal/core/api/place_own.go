@@ -57,9 +57,9 @@ type toPlace struct {
 	// off are the tools built to no file, nothing of theirs being on, so that
 	// none is placed.
 	off map[string]bool
-	// unshipped are the tools the release places files for and lists none of,
-	// its preset holding nothing of theirs.
-	unshipped map[string]bool
+	// unshipped are, by tool, the files the release places and lists none of,
+	// its preset holding nothing of the tool: the project's build writes them.
+	unshipped map[string][]string
 	// owns is, by tool, the name of the project's own file that the release's
 	// plugin builds into what it places.
 	owns map[string]string

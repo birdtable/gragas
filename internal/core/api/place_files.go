@@ -46,7 +46,7 @@ type placedProject struct {
 // the pin's, hold one of them.
 func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProject) (toPlace, error) {
 	got := from.held
-	out := toPlace{unused: map[string]bool{}, unshipped: map[string]bool{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, roots: map[string]string{}, manifests: map[string]plugin.Tool{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book().Identity.Tested}
+	out := toPlace{unused: map[string]bool{}, unshipped: map[string][]string{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, roots: map[string]string{}, manifests: map[string]plugin.Tool{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book().Identity.Tested}
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -120,13 +120,13 @@ func placeNamed(tree port.Tree, from pinnedRelease, m plugin.Tool, ofKept func(s
 		at := path.Join(presetsDir, m.Tool, name)
 		// a release lists none where its preset holds nothing of the tool: the
 		// project's build writes the file, once it has what the release left
-		if listedDigest(from.held, at) == "" {
-			none, err := presetless(from.book(), m)
+		if listedDigest(from.held, at) == "" && slices.Contains(out.builds, m.Tool) {
+			none, err := presetless(from.released(), m)
 			if err != nil {
 				return err
 			}
 			if none {
-				out.unshipped[m.Tool] = true
+				out.unshipped[m.Tool] = append(out.unshipped[m.Tool], name)
 				continue
 			}
 		}

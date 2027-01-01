@@ -58,9 +58,8 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err := o.reachedFrom(checked, m.Tool, got.Files); err != nil {
 		return err
 	}
-	left := unbuilt(m.Tool, to.files, got.Files)
-	// with nothing left out there can still be none to place, see placesFiles
-	none := to.placesFiles(m.Tool, len(left)) && o.placesNone(m, in, req, got.Files, to)
+	left := unbuilt(m.Tool, slices.Concat(to.files, to.unlisted(m.Tool)), got.Files)
+	none := len(left) > 0 && o.placesNone(m, in, req, got.Files, to)
 	if !none {
 		o.noteNoRule(m, in, req.Packages, to)
 	}
@@ -141,8 +140,11 @@ func anyOn(packages []plugin.BuildPackage) bool {
 	})
 }
 
-// placesFiles says whether tool has a file to place: one of left that the build
-// did not write, or one the release lists none of.
-func (to *toPlace) placesFiles(tool string, left int) bool {
-	return left > 0 || to.unshipped[tool]
+// unlisted are the files tool places that the release lists none of.
+func (to *toPlace) unlisted(tool string) []project.PlaceFile {
+	var out []project.PlaceFile
+	for _, name := range to.unshipped[tool] {
+		out = append(out, project.PlaceFile{Tool: tool, Name: name})
+	}
+	return out
 }
