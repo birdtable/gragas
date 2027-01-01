@@ -146,8 +146,8 @@ func readRuleFiles(ctx context.Context, in Input, c config) (out ruleRead, why s
 	if why != "" {
 		return out, why, nil
 	}
-	// the rules are given as a file of the config's folder: the plugin's
-	// packages are looked for from there
+	// the folder of the config stands before the name, for the caller: the
+	// plugin's packages are looked for from there, and it is handed As alone
 	as := path.Join(in.Dir, c.RuleFiles.As)
 	ask := func(text string) (plugin.EntriesResponse, error) {
 		return call(ctx, plugin.PlanRequest{
