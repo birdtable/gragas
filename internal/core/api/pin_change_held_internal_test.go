@@ -57,8 +57,8 @@ func TestOnlyThePlacedFileIsHeldToAnotherFoldersValue(t *testing.T) {
 	t.Parallel()
 	c := &changedSides{
 		given:   givenValues{{folders: []string{"sub"}}},
-		whole:   []map[string][]byte{{"f": []byte("whole")}},
-		written: []map[string][]byte{{"f": []byte("written")}},
+		whole:   []map[int]map[string][]byte{{0: {"f": []byte("whole")}}},
+		written: []map[int]map[string][]byte{{0: {"f": []byte("written")}}},
 	}
 	for name, is := range map[string]struct {
 		folder string
@@ -70,7 +70,7 @@ func TestOnlyThePlacedFileIsHeldToAnotherFoldersValue(t *testing.T) {
 		"not covered, placed":     {placed: true, want: "written"},
 		"not covered, not placed": {folder: "other"},
 	} {
-		if got := string(c.sideOf(0, is.folder, is.placed)["f"]); got != is.want {
+		if got := string(c.sideOf(0, is.folder, is.placed)[0]["f"]); got != is.want {
 			t.Errorf("%s: held to %q, want %q", name, got, is.want)
 		}
 	}

@@ -41,8 +41,12 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 	if err != nil {
 		return unknown(err.Error())
 	}
+	folder, err := r.governingFolder(ctx, row.Tool, dir)
+	if err != nil {
+		return unknown(err.Error())
+	}
 	given := r.given(book)
-	preset = given.preset(dir, preset)
+	preset = given.preset(folder, preset)
 	for _, target := range r.targetsOf(row.Tool, pluginTools{bound: map[string]plugin.Tool{row.Tool: m}}) {
 		want, err := t.expected(ctx, plugin.Target(target), side.presets)
 		if err != nil {
@@ -55,12 +59,12 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 		if got.Uncompared != "" {
 			return unknown(got.Uncompared)
 		}
-		want, err = side.changed.asGiven(ctx, t, plugin.Target(target), dir, r.placedFile(row.Tool, got.Files), want)
+		want, err = r.sidedWant(ctx, t, side, book, configAt{target: plugin.Target(target), folder: folder, placed: r.placedFile(row.Tool, got.Files)}, want)
 		if err != nil {
 			return unknown(err.Error())
 		}
 		r.dropUnjudged(book, row.Tool, target, &want, &got)
-		r.ruleFileEntries(&row, given.book(book, dir), target, heldSides{want, got, side}, preset, tracked)
+		r.ruleFileEntries(&row, given.book(book, folder), target, heldSides{want, got, side}, preset, tracked)
 	}
 	return row
 }
@@ -111,42 +115,6 @@ func (r *projectRead) givenPreset(folder string, preset []model.PresetEntry) []m
 	return r.given(book).preset(folder, preset)
 }
 
-// heldWords are checkedWords of entries, the read of tool at target in the unit
-// at dir, where the
-// release pinned ships the file the tool is held to; none where it ships none,
-// which leaves the words of the rules' bindings.
-func (r *projectRead) heldWords(ctx context.Context, tool, dir string, target model.TargetType, entries []plugin.Entry, placed bool) (map[string]checkedWord, error) {
-	m, found, err := r.manifestOf(ctx, tool)
-	if err != nil || !found || r.l.Pin.Version == "" {
-		return nil, err
-	}
-	book, err := r.book()
-	if err != nil {
-		return nil, err
-	}
-	t := toolReader{tree: r.p.Tree, l: r.l, manifest: m, entries: r.ask.Plugins.entries(book.Identity.Tested, sourcesOf(r.ask.Readers.Rows))}
-	side, err := r.releaseSideOf(ctx, tool, m)
-	if err != nil {
-		return nil, err
-	}
-	t.unlisted = side.unlisted
-	want, err := t.expected(ctx, plugin.Target(target), side.presets)
-	if err != nil || want.Uncompared != "" || len(want.Entries) == 0 {
-		return nil, err
-	}
-	if _, err := r.preset(ctx); err != nil {
-		return nil, err
-	}
-	want, err = side.changed.asGiven(ctx, t, plugin.Target(target), dir, placed, want)
-	if err != nil {
-		return nil, err
-	}
-	got := toolConfig{Entries: entries}
-	given := r.given(book)
-	r.dropUnjudged(book, tool, target, &want, &got)
-	return checkedWords(given.book(book, dir), tool, target, heldSides{want, got, side}), nil
-}
-
 // dropUnjudged takes from the two sides of tool at target what check takes
 // from them: the options only rules judged in no package bring. preset has
 // been asked.
@@ -186,6 +154,9 @@ func checkedWords(book model.Book, tool string, target model.TargetType, sides h
 			out[bd.Key] = checkedWord{reason: why}
 		}
 		if sides.side.onlyHeld[waitingBinding{string(rule.ID), tool, bd.Key}] {
+			unsaid[bd.Key] = why
+		}
+		if why, not := sides.want.Unbuilt[bd.Key]; not {
 			unsaid[bd.Key] = why
 		}
 		return !waits

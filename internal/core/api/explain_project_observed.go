@@ -82,13 +82,11 @@ func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.Proje
 	for _, f := range files {
 		row.Files = append(row.Files, f.Path)
 	}
-	preset, err := r.preset(ctx)
+	folder, preset, err := r.presetHeld(ctx, tool, dir)
 	if err != nil {
 		row.Unknown = err.Error()
 		return row
 	}
-	folder := folderOr(dir, r.l.Folder)
-	preset = r.givenPreset(folder, preset)
 	tracked, base := trackedFiles(ctx, r.l.Root, r.ask.OpenHistory), ""
 	if len(files) > 0 && path.Dir(files[0].Path) != "." {
 		base = path.Dir(files[0].Path)

@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -133,6 +134,34 @@ func TestExplainSaysOfARuleFileWhatCheckSays(t *testing.T) {
 				t.Errorf("check found %q, rows %q; want %q", all, rows, c.finding)
 			}
 		})
+	}
+}
+
+// TestExplainAsksALineOfARuleFileAboutTheGoverningConfigsFolder: a package with
+// no config of its own is held by the root's rule files, so a line for the
+// package's folder says nothing of them.
+// Planted failure: the line is asked about the package's folder.
+func TestExplainAsksALineOfARuleFileAboutTheGoverningConfigsFolder(t *testing.T) {
+	t.Parallel()
+	e := astGrepWorld(t, model.SeverityWarning, map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": asSet})
+	line := `{"rule":"go.errors.1","tool":"ast-grep","key":"no-eval","value":{"pattern":"zzz"},"reason":"r","in":["packages/a"]}`
+	e.files[".gragas/pin.json"] = strings.Replace(e.files[".gragas/pin.json"], `"tags":`, `"change":[`+line+`],"tags":`, 1)
+	e.files["packages/a/.gragas/manifest.json"] = jsonLine("format: 1\nparts: [go]\n")
+	e.files["packages/a/main.txt"] = "x\n"
+	e.Seed(string(e.root), e.files)
+	got, err := coreapi.ExplainProject(t.Context(), e.Ports(), path.Join(string(e.root), "packages/a"), ".gragas/pin.json", []string{"go.errors.1"}, e.ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Unit != "packages/a" || len(got.Observations) != 1 || got.Observations[0].Word != model.ObservedAsSet {
+		t.Errorf("explain of %q says %+v, not read = %+v; want the one entry as set", got.Unit, got.Observations, got.NotRead)
+	}
+	check, err := coreapi.CheckProjectAt(t.Context(), e.Ports(), string(e.root), ".gragas/pin.json", e.ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if findings, rows := astGrepSays(check); len(findings) != 0 {
+		t.Errorf("check found %q, rows %q; want none", findings, rows)
 	}
 }
 

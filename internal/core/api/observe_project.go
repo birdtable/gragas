@@ -36,6 +36,9 @@ type toolConfig struct {
 	Utils string
 	// Uncompared is why the entries say nothing, "" when they do.
 	Uncompared string
+	// Unbuilt is, by key, why a setting of the release's side is not judged:
+	// no build gave the value the pin's change gives it.
+	Unbuilt map[string]string
 	// Untracked is the file, as a word of a command line, that git does not
 	// track, where that is all Uncompared says.
 	Untracked string
