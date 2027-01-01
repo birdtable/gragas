@@ -50,6 +50,9 @@ type Side struct {
 	ToolVersion string
 	Ran         bool
 	Why         string
+	// Blocked says the setting netblock held the side's run, so a tool that
+	// did not run may have been stopped by the block.
+	Blocked bool
 	// SaysRead is whether the plugin says which fixtures its tool read (the
 	// feature files-read), and Read is what it said: such a side is counted
 	// only when Read holds every fixture sent (unread).
@@ -791,9 +794,13 @@ func held(say Say, s Side) error {
 			return uncounted("step %d of round %d printed more than the cap, so the run is not counted", r.Step, r.Round)
 		}
 	}
+	may := ""
+	if s.Blocked {
+		may = "; " + model.MayBeTheBlock
+	}
 	if !s.Ran {
 		const why = "the plugin says the tool did not run over the examples: "
-		return uncountedError{compared: why + compared(s.Why), said: why + quoted(say, s.Why)}
+		return uncountedError{compared: why + compared(s.Why) + may, said: why + quoted(say, s.Why) + may}
 	}
 	read := slices.ContainsFunc(s.Findings, func(f plugin.Finding) bool { return f.Path != nil })
 	ran := false
@@ -803,7 +810,7 @@ func held(say Say, s Side) error {
 		}
 		ran = true
 		if r.Exit != nil && *r.Exit != 0 && !read {
-			return uncounted("the tool exited %d and the plugin read no finding that names a file, so it did not say clean", *r.Exit)
+			return uncounted("the tool exited %d and the plugin read no finding that names a file, so it did not say clean%s", *r.Exit, may)
 		}
 	}
 	if !ran {

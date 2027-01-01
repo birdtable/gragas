@@ -235,7 +235,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	}
 	var untracked error
 	r.untracked = &untracked
-	runner := together{r.mirrored(steps, p.Manifest(), name, dir, model.Root(sc.Dir), above), steps}
+	runner := noting{together{r.mirrored(steps, p.Manifest(), name, dir, model.Root(sc.Dir), above), steps}, new(bool)}
 	got, ran, err := plugins.EntriesRun(ctx, p, runner, plugin.PlanRequest{
 		ToolVersion: steps.Tool().Version,
 		Scratch:     &sc.Dir,
@@ -243,7 +243,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 		Target:      target,
 	}, sent...)
 	if err != nil {
-		return plugin.EntriesResponse{}, fmt.Errorf("%s could not read the config: %w", tool, links.saidOf(r.tree, r.root, untrackedOver(ctx, err, untracked)))
+		return plugin.EntriesResponse{}, r.blockMayBe(fmt.Errorf("%s could not read the config: %w", tool, links.saidOf(r.tree, r.root, untrackedOver(ctx, err, untracked))), *runner.failed)
 	}
 	r.keep(ran)
 	got.Held = heldOfRoot(r.placed, sent, got.Held)

@@ -69,6 +69,9 @@ func TestWithTheBlockSetAToolThatCannotBeHeldIsNotStarted(t *testing.T) {
 		s := scopeAt(t, root, model.Sandboxed, plugin.LevelSandboxed, &notes{})
 		_, err := tl.Bind(t.Context(), s)
 		said := fmt.Sprint(err)
+		if errors.Is(err, port.ErrRefused) && !strings.Contains(said, model.WithoutBlock) {
+			t.Errorf("a tool that %s: %q, want the way out in the words themselves", claim, said)
+		}
 		if refused, ok := errors.AsType[*tool.Refused](err); ok {
 			said += " " + strings.Join(refused.Steps(), " ")
 			if !strings.Contains(said, "sandbox set to none") {
@@ -77,6 +80,41 @@ func TestWithTheBlockSetAToolThatCannotBeHeldIsNotStarted(t *testing.T) {
 		}
 		if !errors.Is(err, row.want) || !strings.Contains(said, row.reason) || fileThere(mark) {
 			t.Errorf("a tool that %s: %v, started %v; want not run for %q, nothing started", claim, err, fileThere(mark), row.reason)
+		}
+	}
+}
+
+// TestWithTheBlockSetAToolTheChildCouldNotStartMayBeTheBlocks: a version run
+// and a step that the held child did not start say, in the words a report
+// keeps with no fix line, that the block may be the cause and what the way out
+// is. With the setting none a step says neither. Risk: gragas check names a
+// tool as not run and no way to run it.
+func TestWithTheBlockSetAToolTheChildCouldNotStartMayBeTheBlocks(t *testing.T) {
+	t.Parallel()
+	for claim, row := range map[string]struct {
+		block, atVersion bool
+	}{
+		"the version run":             {block: true, atVersion: true},
+		"a step":                      {block: true},
+		"a step, the setting is none": {},
+	} {
+		root := private(t)
+		cfg := blocked(t, root, program(t, private(t)+"/lint-a", answering()))
+		cfg.Block = row.block
+		tl := tool.New(cfg)
+		mode := tool.HeldArmed
+		if row.atVersion {
+			mode = tool.HeldNotStarted
+		}
+		versionIn(t, tl, mode)
+		s := scopeAt(t, root, model.Sandboxed, plugin.LevelSandboxed, &notes{})
+		r, err := tl.Bind(t.Context(), s)
+		if err == nil {
+			setMode(t, s.Scratch.Dir, tool.HeldNotStarted)
+			_, err = stepRunOf(t, r)
+		}
+		if !errors.Is(err, port.ErrRefused) || strings.Contains(err.Error(), model.MayBeTheBlock) != row.block {
+			t.Errorf("%s: %v; want refused, saying the block may be the cause: %v", claim, err, row.block)
 		}
 	}
 }

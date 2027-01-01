@@ -52,7 +52,8 @@ func (r proveRead) findings(ctx context.Context, j proof.Job, sc model.Scratch, 
 	if err != nil {
 		return proof.Side{}, fmt.Errorf("run the plugin findings: %w", err)
 	}
-	side := proof.Side{ToolVersion: tool, Ran: got.Ran, SaysRead: saysRead(pl), Read: got.Read, Findings: got.Findings, Steps: ran}
+	side := proof.Side{ToolVersion: tool, Ran: got.Ran, SaysRead: saysRead(pl), Read: got.Read, Findings: got.Findings, Steps: ran,
+		Blocked: r.p.Sandbox.Floor() == model.Sandboxed}
 	if got.Why != nil {
 		side.Why = *got.Why
 	}

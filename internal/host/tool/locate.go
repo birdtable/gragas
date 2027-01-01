@@ -297,6 +297,9 @@ func (t *Tool) versionBy(ctx context.Context, root model.Root, at model.Found, q
 		}
 	}
 	behind := l.behind()
+	if t.cfg.Block {
+		behind += "; " + model.MayBeTheBlock
+	}
 	out, err := t.start(ctx, l)
 	if err != nil {
 		return "", err

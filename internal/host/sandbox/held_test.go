@@ -503,3 +503,17 @@ func TestWithTheBlockSetAMissingBlockNamesTheWayOut(t *testing.T) {
 		t.Errorf("Prepare with no block = %v, want unavailable naming the setting none", err)
 	}
 }
+
+// TestWithTheBlockSetAClaimWithNoBlockIsOfferedNoWayOut: a claim's folder on a
+// system whose block does not work is the sandbox missing and names no setting,
+// since a claim's command runs behind the block or not at all. Risk: a person
+// sets none and the claim still does not run.
+func TestWithTheBlockSetAClaimWithNoBlockIsOfferedNoWayOut(t *testing.T) {
+	t.Parallel()
+	s := sandbox.New(sandbox.Config{Dir: testenv.TempDir(t), Block: true, Gives: linuxBlock,
+		StartCheck: func(context.Context, string) error { return errors.New("the control was denied") }})
+	_, err := s.Prepare(t.Context(), model.Prepare{Level: model.Sandboxed, Claim: true})
+	if !errors.Is(err, port.ErrUnavailable) || strings.Contains(fmt.Sprint(err), "sandbox set to none") {
+		t.Errorf("a claim's Prepare with no block = %v, want unavailable with no way out", err)
+	}
+}

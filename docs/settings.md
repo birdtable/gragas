@@ -152,7 +152,8 @@ manifest lets one tool out.
 Some tools can't answer for their findings behind the block, so their runs end as not run or not
 ready: `golangci-lint`, which starts `go` from outside its own folder, `osv-scanner`, which asks
 over the network, and `go`. For the first two, `sandbox` set to `none` runs them. `go` has no way:
-its config counts as code, which is never run without the block. On macOS the block is not whole
+its config counts as code, which is never run without the block. Nor does `gragas prove` run a
+rulebook's own checker code with `netblock`: its bindings end as not run. On macOS the block is not whole
 yet, so don't count on it there for a tool you don't trust. On any system, don't count on it on an
 account where a tool you don't trust has run without it: that tool could change what the account
 owns, this settings file too.

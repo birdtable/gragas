@@ -217,8 +217,8 @@ func TestWithTheBlockSetEveryVersionRunIsHeld(t *testing.T) {
 
 // TestASecondProgramsVersionRunIsHeldToo: a program a later step names is
 // asked its version when it is first named, and that run is held as the
-// first is, for a step at the isolated level. Risk: the hold set at Bind
-// alone.
+// first is, and the step after it runs behind the block too. Risk: the hold set
+// at Bind alone.
 // The folders are the ones a real run is given, no stand-in's.
 // Planted: Config.Block read for the first program alone (red); the held run's
 // folder kept apart from the parent of the version run's (red).
@@ -232,7 +232,9 @@ func TestASecondProgramsVersionRunIsHeldToo(t *testing.T) {
 	second.ID = "lint-b"
 	m.Programs = append(m.Programs, plugin.Program{Found: &second})
 	tl := tool.New(c)
-	r := bind(t, tl, scriptScope(t, root, m, model.Isolated, &notes{}))
+	sc := scriptScope(t, root, m, model.Sandboxed, &notes{})
+	setMode(t, sc.Scratch.Dir, tool.HeldArmed)
+	r := bind(t, tl, sc)
 	s := runOf()
 	s.Run.Program = "lint-b"
 	if _, err := r.Run(t.Context(), 1, 1, s); err != nil {
@@ -242,8 +244,8 @@ func TestASecondProgramsVersionRunIsHeldToo(t *testing.T) {
 	for _, ran := range tl.Ran() {
 		got = append(got, ran.Tool+" "+ran.Shape+" "+ran.Held)
 	}
-	if want := []string{"lint-a version armed", "lint-b version armed", "lint-b step "}; !slices.Equal(got, want) {
-		t.Errorf("runs = %q, want %q: each version run held, the isolated step not", got, want)
+	if want := []string{"lint-a version armed", "lint-b version armed", "lint-b step armed"}; !slices.Equal(got, want) {
+		t.Errorf("runs = %q, want %q: each version run held, and the step", got, want)
 	}
 }
 
@@ -383,7 +385,8 @@ func TestAVersionRunIsNotMadeWhenAFolderMadeForItIsAnother(t *testing.T) {
 // the block and exits non-zero, or prints no version, is refused with the
 // words that say where it was asked, since the same line typed by hand may
 // answer. With the block not set the words are as they were. Risk: a person
-// who runs the line, sees a version, and is told nothing of the block.
+// who runs the line, sees a version, and is told nothing of the block, or of
+// the way out of it in a report that holds no fix line.
 // Planted: the words left as the open run's (the held rows red).
 func TestAHeldVersionRunThatFailsSaysItWasBehindTheBlock(t *testing.T) {
 	t.Parallel()
@@ -402,7 +405,8 @@ func TestAHeldVersionRunThatFailsSaysItWasBehindTheBlock(t *testing.T) {
 			c.Block = block
 			tl := tool.New(c)
 			_, err := tl.Bind(t.Context(), scriptScope(t, root, row.m, model.Isolated, &notes{}))
-			if !errors.Is(err, port.ErrRefused) || strings.Contains(err.Error(), askedBehind) != block {
+			if !errors.Is(err, port.ErrRefused) || strings.Contains(err.Error(), askedBehind) != block ||
+				strings.Contains(err.Error(), model.MayBeTheBlock) != block {
 				t.Errorf("%s, block %v: %v; want refused, saying %q only behind it", claim, block, err, askedBehind)
 			}
 			if got := len(tl.Ran()); got != 1 {

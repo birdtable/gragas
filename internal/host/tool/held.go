@@ -257,7 +257,7 @@ func (w *wrapper) verdict(l launch, said string, res proc.Result, say func(strin
 	case HeldArmed:
 		return nil
 	case HeldNoBlock:
-		return &noBlock{StepNotReady{Says: l.asksFor() + ", and this machine could not set the block: " + childLine(say, res.Stderr), Fix: w.fixOfNoBlock()}}
+		return &noBlock{StepNotReady{Says: l.asksFor() + ", and this machine could not set the block: " + childLine(say, res.Stderr), Fix: fixOfNoBlock(w.blocked() && l.shape != shapeClaim)}}
 	}
 	why, fix := "", "a tool that needs a folder the step is not granted is not run behind the block; run the step at the isolated level"
 	if w.blocked() {
@@ -288,7 +288,11 @@ func (w *wrapper) verdict(l launch, said string, res proc.Result, say func(strin
 	if l.shape == shapeVersion {
 		started = l.name + " was not started when it was asked its version behind the block"
 	}
-	return refused(started+" (the held child answered "+said+"): "+childLine(say, res.Stderr)+why, fix)
+	may := ""
+	if w.blocked() && l.shape != shapeClaim {
+		may = "; " + model.MayBeTheBlock
+	}
+	return refused(started+" (the held child answered "+said+"): "+childLine(say, res.Stderr)+why+may, fix)
 }
 
 // asksFor is how a refusal of l's held run begins: why the block is set, for a
@@ -324,9 +328,9 @@ func (l launch) heldRun() string {
 // orIsolated is the end of a fix that a step has and others have not:
 // the setting has the block set for every version run, whatever the level of
 // its step. blocked is that setting (Config.Block), and then the way out is the
-// setting's, for every shape.
+// setting's, for every shape but a claim's, which has none.
 func (l launch) orIsolated(blocked bool) string {
-	if blocked {
+	if blocked && l.shape != shapeClaim {
 		// no level is below the block with the setting netblock
 		return ". Or: " + model.WithoutBlock
 	}
@@ -403,7 +407,7 @@ func (t *Tool) blockWorks(ctx context.Context, name, shape string) error {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case err != nil:
-		return &noBlock{StepNotReady{Says: launch{name: name, shape: shape}.asksFor() + ", and the start check did not pass: " + err.Error(), Fix: t.fixOfNoBlock()}}
+		return &noBlock{StepNotReady{Says: launch{name: name, shape: shape}.asksFor() + ", and the start check did not pass: " + err.Error(), Fix: fixOfNoBlock(t.cfg.Block && shape != shapeClaim)}}
 	}
 	return nil
 }
@@ -411,11 +415,8 @@ func (t *Tool) blockWorks(ctx context.Context, name, shape string) error {
 // blockFix is the fix line of a block this machine does not give.
 const blockFix = "see docs/checks.md, The sandboxed level, for what go-proc's block needs on this system"
 
-// fixOfNoBlock is blockFix, and with the setting netblock the way out of it.
-func (w *wrapper) fixOfNoBlock() string { return fixOfNoBlock(w.blocked()) }
-
-func (t *Tool) fixOfNoBlock() string { return fixOfNoBlock(t.cfg.Block) }
-
+// fixOfNoBlock is blockFix, and where blocked says so the way out of the
+// setting netblock.
 func fixOfNoBlock(blocked bool) string {
 	if blocked {
 		return blockFix + ". Or: " + model.WithoutBlock
@@ -483,7 +484,12 @@ func (t *Tool) programFolders(l launch, f model.Found) ([]string, error) {
 			}
 		}
 		if err := tooWide(dir, filepath.FromSlash(l.root), filepath.FromSlash(t.cfg.AccountHome)); err != nil {
-			return nil, refused(l.asksFor()+", and its program "+hosttrust.Quote(p)+" is in the folder "+hosttrust.Quote(dir)+", which would be granted read-only and "+err.Error(),
+			// said in the words too, since a report may keep them without the fix
+			way := ""
+			if t.cfg.Block && l.shape != shapeClaim {
+				way = "; " + model.WithoutBlock
+			}
+			return nil, refused(l.asksFor()+", and its program "+hosttrust.Quote(p)+" is in the folder "+hosttrust.Quote(dir)+", which would be granted read-only and "+err.Error()+way,
 				"install the program in a folder of its own, apart from the project and the home"+l.orIsolated(t.cfg.Block))
 		}
 		dirs = append(dirs, dir)

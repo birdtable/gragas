@@ -183,6 +183,9 @@ type Prepare struct {
 	// Above are more folders linked as Resolve is: the ones the folders above
 	// hold, where the folder is laid out as the project is.
 	Above []Link
+	// Claim says the folder is for a claim's command, which no setting lets
+	// run below the block.
+	Claim bool
 }
 
 // Link is a folder outside a scratch folder that a run reaches by a link

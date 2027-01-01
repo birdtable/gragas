@@ -104,3 +104,9 @@ func (c Cell) Key() CellKey { return CellKey{Binding: c.Binding, ToolVersion: c.
 // WithoutBlock is the end of a fix said where the sandbox setting netblock
 // holds a program that cannot run behind the block.
 const WithoutBlock = "the settings key sandbox set to none runs a tool without the block, but never a tool whose config counts as code, as go's does: that one has no way"
+
+// MayBeTheBlock is what is said of a tool that failed while the setting
+// netblock holds it, where gragas cannot tell whether the block is why. It is
+// said in the failure's own words, not in a fix line, since a report may keep
+// the words alone.
+const MayBeTheBlock = "the network block may be the cause, which gragas cannot tell; " + WithoutBlock

@@ -136,3 +136,66 @@ func TestWithTheBlockSetAReadWithNoBlockEndsAsSandboxMissing(t *testing.T) {
 		t.Errorf("a read with no block: %v, planned %v; want sandbox missing, nothing run", err, ran)
 	}
 }
+
+// TestWithTheBlockSetAReadWhoseRunFailedMayBeTheBlocks: a read of a config
+// whose run exited non-zero, and that the plugin then could not answer, says
+// the block may be the cause and what the way out is. A run that exited 0, and
+// any read with the setting none, say what they said. Risk: gragas check ends
+// not ready with no word of the setting that stops it.
+func TestWithTheBlockSetAReadWhoseRunFailedMayBeTheBlocks(t *testing.T) {
+	t.Parallel()
+	for name, row := range map[string]struct {
+		held bool
+		exit int
+		want bool
+	}{
+		"held, the run failed":  {held: true, exit: 2, want: true},
+		"held, the run ended 0": {held: true},
+		"not held":              {exit: 2},
+	} {
+		oneStep := func(in plugin.PlanRequest) (plugin.PlanResponse, error) {
+			if len(in.Have) > 0 {
+				return plugin.PlanResponse{Final: true}, nil
+			}
+			return plugin.PlanResponse{Steps: []plugin.Step{{Run: &plugin.Run{Program: "ast-grep", Argv: []string{"scan"}}}}}, nil
+		}
+		refuses := func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+			return plugin.EntriesResponse{}, errors.New("no rule list was printed")
+		}
+		w, a, _ := auditWorld(t, refuses, oneStep)
+		w.SeedStep("ast-grep", plugin.Result{Kind: plugin.KindRun, Exit: &row.exit})
+		if row.held {
+			a.Sandbox = &allHeld{}
+		}
+		call, _, _ := coreapi.PluginAuditEntries(a, nil)("ast-grep")
+		_, err := call(t.Context(), auditRequest("{}\n"))
+		if err == nil || !strings.Contains(err.Error(), "no rule list was printed") || strings.Contains(err.Error(), model.MayBeTheBlock) != row.want {
+			t.Errorf("%s: %v; want the plugin's words, and the block named: %v", name, err, row.want)
+		}
+	}
+}
+
+// TestWithTheBlockSetAProofRunThatDidNotRunMayBeTheBlocks: a findings run that
+// the plugin says did not run names the block as a cause it may have, and with
+// the setting none it does not. Risk: a person told to mend what the run says
+// has nothing to mend.
+func TestWithTheBlockSetAProofRunThatDidNotRunMayBeTheBlocks(t *testing.T) {
+	t.Parallel()
+	for _, held := range []bool{true, false} {
+		pw := newProveWorldOf(t, proveBookValue(), nil)
+		if held {
+			pw.w.SandboxHoldsAll()
+		}
+		pw.standin.OnFindings = func(plugin.FindingsRequest) (plugin.FindingsResponse, error) {
+			return plugin.FindingsResponse{Ran: false, Why: new("could not open the cache"), Findings: []plugin.Finding{}}, nil
+		}
+		got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+		said := fmt.Sprint(err)
+		for _, f := range got.Findings {
+			said += " " + f.Msg
+		}
+		if !strings.Contains(said, "could not open the cache") || strings.Contains(said, model.MayBeTheBlock) != held {
+			t.Errorf("held %v: %q; want the plugin's reason, and the block named: %v", held, said, held)
+		}
+	}
+}

@@ -25,7 +25,7 @@ func (c *claimCommand) start(ctx context.Context, p port.Ports, l project.Loaded
 		}
 		return notRun(err.Error())
 	}
-	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: model.Sandboxed, Fixtures: slices.Concat(c.files, s.example)})
+	sc, err := p.Sandbox.Prepare(ctx, model.Prepare{Level: model.Sandboxed, Fixtures: slices.Concat(c.files, s.example), Claim: true})
 	if err != nil {
 		return model.Output{}, failed(err)
 	}

@@ -144,7 +144,7 @@ func (s *Sandbox) Prepare(ctx context.Context, p model.Prepare) (_ model.Scratch
 	}
 	dir := filepath.Join(base, made.Name())
 	if err := s.fill(ctx, top, dir, p); err != nil {
-		if s.cfg.Block && errors.Is(err, port.ErrUnavailable) {
+		if s.cfg.Block && !p.Claim && errors.Is(err, port.ErrUnavailable) {
 			// no level is below the block with the setting netblock
 			err = fmt.Errorf("%w. Or: %s", err, model.WithoutBlock)
 		}
