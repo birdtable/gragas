@@ -132,6 +132,8 @@ type follower struct {
 	goModule      *string
 	// ownHusky says a husky.sh is tracked, once it was asked.
 	ownHusky *bool
+	// folded are the tracked paths by their lower case, once they were asked.
+	folded map[string]string
 }
 
 type readFile struct {

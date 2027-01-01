@@ -522,6 +522,18 @@ func (f *follower) command(c *syntax.CallExpr, s *shellState, counts bool) {
 			}
 		}
 	}
+	// after the switch above: a program named set or cd is no builtin
+	name, script, why := f.installed(words[0], inner)
+	switch {
+	case why != "":
+		f.lose(why)
+		return
+	case script:
+		f.script(words[0], true, inner)
+		return
+	case name != "":
+		words[0] = name
+	}
 	if f.unread(words) || f.call(words, inner) {
 		return
 	}

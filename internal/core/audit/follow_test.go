@@ -161,3 +161,58 @@ func TestAStepHoldsItsVariablesAndTheWayToIt(t *testing.T) {
 		t.Errorf("at %s:%d by %q", last.File, last.Line, last.Chain)
 	}
 }
+
+// A program a package manager installed, called by its path, is the command of
+// that name.
+func TestAnInstalledProgramIsReadAsItsName(t *testing.T) {
+	t.Parallel()
+	for hook, want := range map[string][]string{
+		"node_modules/.bin/vitest run":                {"vitest run"},
+		"./node_modules/.bin/eslint .":                {"eslint ."},
+		"web/node_modules/.bin/tsc --noEmit":          {"tsc --noEmit"},
+		"env A=1 node_modules/.bin/vitest run":        {"vitest run"},
+		"timeout 60 ./node_modules/.bin/vitest":       {"vitest"},
+		"cd web && node_modules/.bin/vitest run":      {"cd web", "vitest run"},
+		"node_modules/.bin/turbo run test":            {"turbo run test"},
+		"node_modules/.bin/set +e\nshellcheck a\nb":   {"set +e", "shellcheck a", "b"},
+		"node_modules/.bin/source x.sh\nshellcheck a": {"source x.sh", "shellcheck a"},
+	} {
+		got := followed(hook, nil, nil)
+		if !slices.Equal(said(got), want) || len(lost(got)) != 0 {
+			t.Errorf("%q: steps %q, lost %q, want %q and none lost", hook, said(got), lost(got), want)
+		}
+	}
+}
+
+// What the project tracks is never read as an installed program.
+func TestAScriptOfTheProjectIsNoInstalledProgram(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		hook, tracked, why string
+	}{
+		{"node_modules/.bin/tsx x.ts", "", "tsx runs x.ts"},
+		{"sh node_modules/.bin/vitest", "", "node_modules/.bin/vitest is not a file of the project"},
+		{"../node_modules/.bin/vitest", "", "../node_modules/.bin/vitest is outside the project"},
+		{"web/../node_modules/.bin/vitest", "", "node_modules/.bin/vitest is not a file of the project"},
+		{"$DIR/node_modules/.bin/vitest", "", "the program's name holds a variable"},
+		{`cd "$DIR" && node_modules/.bin/vitest`, "", "in a folder that is not known"},
+		{"node_modules/.bin/vitest", "node_modules", "goes through node_modules, which the project tracks"},
+		{"node_modules/.bin/vitest", "Node_Modules", "goes through Node_Modules, which the project tracks"},
+		{"cd web && node_modules/.bin/vitest", "web/node_modules", "goes through web/node_modules, which the project tracks"},
+		{"cd web && node_modules/.bin/vitest", "web/node_modules/.bin/vitest", "is run after `cd web`, in another folder"},
+	} {
+		var files map[string]string
+		if c.tracked != "" {
+			files = map[string]string{c.tracked: "#!/bin/sh\n"}
+		}
+		got := followed(c.hook, files, nil)
+		if !slices.ContainsFunc(lost(got), func(s string) bool { return strings.Contains(s, c.why) }) {
+			t.Errorf("%q with %q tracked: steps %q, lost %q, want %q", c.hook, c.tracked, said(got), lost(got), c.why)
+		}
+	}
+	files := map[string]string{"node_modules/.bin/vitest": "#!/bin/sh\nshellcheck a.sh\n"}
+	got := followed("node_modules/.bin/vitest run", files, nil)
+	if !slices.Equal(said(got), []string{"shellcheck a.sh"}) || len(lost(got)) != 0 {
+		t.Errorf("a tracked script: steps %q, lost %q", said(got), lost(got))
+	}
+}
