@@ -1,0 +1,76 @@
+diff --git a/internal/host/git/placed.go b/internal/host/git/placed.go
+index f98fa4671..dde8e05f8 100644
+--- a/internal/host/git/placed.go
++++ b/internal/host/git/placed.go
+@@ -12,7 +12,8 @@ import (
+ // holds one. A folder with nothing in it is no release: a removal that emptied
+ // it and could not remove the folder itself, as one held open on Windows,
+ // leaves it, and it is not fetched, never a release with another fingerprint.
+-func (g *Git) filled(folder string) (bool, error) {
++func (g *Git) filled(folder string) (there bool, err error) {
++	defer func() { trialReport("release folder %s: filled %v, error %v", folder, there, err) }()
+ 	info, err := os.Lstat(folder)
+ 	switch {
+ 	case errors.Is(err, fs.ErrNotExist):
+@@ -43,3 +44,7 @@ func (g *Git) dropEmpty(cache *os.Root, name, folder string) error {
+ 	}
+ 	return g.failed("the empty folder "+folder+" could not be removed from the releases cache", err)
+ }
++
++func trialReport(format string, a ...any) {
++	fmt.Fprintf(os.Stderr, "trial: "+format+"\n", a...)
++}
+diff --git a/internal/host/git/remote.go b/internal/host/git/remote.go
+index 1a08da33c..712c8eced 100644
+--- a/internal/host/git/remote.go
++++ b/internal/host/git/remote.go
+@@ -225,7 +225,8 @@ func (g *Git) fetchInto(ctx context.Context, repo string, w work, fetch verb, sr
+ // reaches no host. A cache with no repository of from, no such tag or no
+ // folder of its commit, or an empty one, is port.ErrNotFetched, and a tag it
+ // holds and cannot read is port.ErrCacheUnread. Nothing is made or written.
+-func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error) {
++func (g *Git) fetched(ctx context.Context, from, tag string) (_ model.Root, err error) {
++	defer func() { trialReport("held %s of %s: error %v", tag, from, err) }()
+ 	src, err := parseSource(g.cfg.Say, from)
+ 	if err != nil {
+ 		return "", err
+@@ -284,6 +285,7 @@ func (g *Git) fetched(ctx context.Context, from, tag string) (model.Root, error)
+ func (g *Git) cachedCommit(ctx context.Context, from, tag, repo string, ref value) (value, error) {
+ 	held, lookErr := refHeld(repo, "refs/tags/"+tag)
+ 	commit, err := g.cacheResolve(ctx, repo, ref)
++	trialReport("tag %s: ref held %v, look error %v, commit %q, error %v, context %v", tag, held, lookErr, commit.text, err, ctx.Err())
+ 	if m, ok := errors.AsType[*Missing](err); !ok || m == nil {
+ 		return commit, err
+ 	}
+@@ -324,7 +326,8 @@ func refHeld(repo, name string) (bool, error) {
+ // no such tag is port.ErrNotFetched, and a tag it holds and cannot read is
+ // port.ErrCacheUnread. A lightweight tag is answered with Annotated false and
+ // no message.
+-func (g *Git) tagInfo(ctx context.Context, from, tag string) (model.TagInfo, error) {
++func (g *Git) tagInfo(ctx context.Context, from, tag string) (_ model.TagInfo, err error) {
++	defer func() { trialReport("tag info %s of %s: error %v", tag, from, err) }()
+ 	src, err := parseSource(g.cfg.Say, from)
+ 	if err != nil {
+ 		return model.TagInfo{}, err
+diff --git a/internal/host/git/verbs.go b/internal/host/git/verbs.go
+index ede1de4ac..6ee509c22 100644
+--- a/internal/host/git/verbs.go
++++ b/internal/host/git/verbs.go
+@@ -6,6 +6,7 @@ import (
+ 	"fmt"
+ 	"slices"
+ 	"testing"
++	"time"
+ 
+ 	"github.com/birdtable/go-gitrun/gitrun"
+ )
+@@ -315,7 +316,9 @@ func (g *Git) run(ctx context.Context, dir string, v verb, in input, vals ...val
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	began := time.Now()
+ 	out, err := r.Run(ctx, dir, v.v, gin, rv...)
++	trialReport("git %s in %s: took %s, context %v, error %v", v.v.Name, dir, time.Since(began), ctx.Err(), err)
+ 	if err != nil {
+ 		return nil, fmt.Errorf("gitrun run: %w", err)
+ 	}

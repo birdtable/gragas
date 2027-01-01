@@ -1,0 +1,57 @@
+# .github/workflows/cache-rounds.yml: a trial on the branch trial/cache-rounds, which is never merged. Two new
+# TypeScript projects, each with a releases cache of its own, run many plain checks, and a check that does not check
+# every rule prints what it said, the adapter's reads of the cache (.github/trial/report.diff) and what the cache holds.
+# The program is .github/trial/cache_rounds_test.go.txt. It runs the branch's code, so its token reads the repository
+# and nothing else, and it holds no secret. It pushes nothing.
+name: cache-rounds
+
+on:
+  push:
+    branches: [trial/cache-rounds]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # Where the runner has this setting, it refuses the namespaces the sandbox is made of.
+      - name: allow the sandbox
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      - name: plain checks over one releases cache
+        env:
+          FIRST: c779d70fe27246cbb008b8041b6d7be997aa617f
+          SECOND: d9a515744df580dca88f671c222f28fdd040a764
+        run: |
+          set -eu
+          command -v node
+          node --version
+
+          for tree in "$FIRST" "$SECOND"; do
+            GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --quiet --no-checkout https://github.com/birdtable/gragas-plugins.git "$RUNNER_TEMP/$tree"
+            git -C "$RUNNER_TEMP/$tree" checkout --quiet --detach "$tree"
+          done
+
+          # The checked program is built with the report lines; the tests that set the projects up are not.
+          git apply .github/trial/report.diff
+          go build -trimpath -o "$RUNNER_TEMP/gragas-report" \
+            -ldflags "-X main.version=v1.2.3 -X main.commit=abc1234 -X main.callLimit=4m0s" ./cmd/gragas
+          git apply -R .github/trial/report.diff
+
+          cp .github/trial/cache_rounds_test.go.txt internal/journeys/zz_cache_rounds_test.go
+          TRIAL_GRAGAS="$RUNNER_TEMP/gragas-report" TRIAL_FIRST="$RUNNER_TEMP/$FIRST" TRIAL_SECOND="$RUNNER_TEMP/$SECOND" \
+            go test -count=1 -v -timeout 40m -run '^TestTrialCacheRounds$' ./internal/journeys

@@ -1,0 +1,202 @@
+package journeys
+
+// A trial, not a test of gragas: .github/workflows/cache-rounds.yml copies this file into internal/journeys on a
+// hosted runner. Two TypeScript projects of eslintProjectSetUp, each with a releases cache of its own, fetch once,
+// then run plain checks in turn. A check that does not check every rule prints what it said, with the lines
+// report.diff adds, and what the releases cache holds at that moment.
+
+import (
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+// What the workflow hands over. A package's variables are set before TestMain, which takes these names out of the
+// environment before any test runs.
+var trialGragas, trialFirst, trialSecond = os.Getenv("TRIAL_GRAGAS"), os.Getenv("TRIAL_FIRST"), os.Getenv("TRIAL_SECOND")
+
+const (
+	// for how long checks are run, and after how many failed checks they stop
+	trialFor   = 25 * time.Minute
+	trialStops = 5
+	// every so many rounds the kept answers are dropped first, so that the tools run again
+	trialDrops = 10
+)
+
+// trialOwnNode is a folder that holds a copy of node, for the head of every run's PATH: the runner keeps node in a
+// folder its group can write, which a run leaves out, and a link would lead back there.
+func trialOwnNode(t *testing.T) string {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(node)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := newFolder(t)
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "node"), data, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+// dropAnswers removes the folders of kept answers under cache, and nothing else of it.
+func dropAnswers(t *testing.T, cache string) {
+	t.Helper()
+	var found []string
+	err := filepath.WalkDir(cache, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || !d.IsDir() || d.Name() != "answers" {
+			return err
+		}
+		found = append(found, path)
+		return fs.SkipDir
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range found {
+		if err := os.RemoveAll(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// trialGit is what git says of one thing in the repository at repo.
+func trialGit(repo string, args ...string) string {
+	out, err := exec.Command("git", append([]string{"--git-dir=" + repo}, args...)...).CombinedOutput()
+	if err != nil {
+		return strings.TrimSpace(string(out)) + " (" + err.Error() + ")"
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// trialEntries is how many entries dir holds, or why it could not be listed.
+func trialEntries(dir string) string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return err.Error()
+	}
+	return strconv.Itoa(len(entries)) + " entries"
+}
+
+// trialState is what each repository of the releases cache under cache holds, and every git process running now.
+func trialState(cache string) string {
+	var s strings.Builder
+	err := filepath.WalkDir(cache, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || !d.IsDir() || !strings.HasSuffix(path, ".git") {
+			return nil
+		}
+		head, headErr := os.ReadFile(filepath.Join(path, "HEAD"))
+		_, packedErr := os.Lstat(filepath.Join(path, "packed-refs"))
+		s.WriteString("repository " + path + ": HEAD " + strconv.Quote(string(head)) + " " + errText(headErr) +
+			"; loose tags " + trialEntries(filepath.Join(path, "refs", "tags")) + "; packed-refs " + errText(packedErr) + "\n")
+		for _, line := range strings.Split(trialGit(path, "for-each-ref", "--format=%(refname) %(objectname)"), "\n") {
+			s.WriteString("  ref " + line + "\n")
+			if name, _, ok := strings.Cut(line, " "); ok {
+				commit := trialGit(path, "rev-parse", "--verify", name+"^{commit}")
+				folder := filepath.Join(strings.TrimSuffix(path, ".git"), commit)
+				s.WriteString("  commit " + commit + ": object " + trialGit(path, "cat-file", "-t", commit) +
+					"; release folder " + trialEntries(folder) + "\n")
+			}
+		}
+		return fs.SkipDir
+	})
+	if err != nil {
+		s.WriteString("walk: " + err.Error() + "\n")
+	}
+	procs, err := filepath.Glob("/proc/[0-9]*")
+	if err != nil {
+		s.WriteString("processes: " + err.Error() + "\n")
+	}
+	for _, p := range procs {
+		line, err := os.ReadFile(filepath.Join(p, "cmdline"))
+		if err != nil || !strings.Contains(string(line), "git") {
+			continue
+		}
+		cwd, err := os.Readlink(filepath.Join(p, "cwd"))
+		s.WriteString("process " + filepath.Base(p) + ": " + strings.ReplaceAll(string(line), "\x00", " ") +
+			" in " + cwd + " " + errText(err) + "\n")
+	}
+	return s.String()
+}
+
+func errText(err error) string {
+	if err == nil {
+		return "there"
+	}
+	return err.Error()
+}
+
+type trialProject struct {
+	name, dir, cache string
+	env              map[string]string
+}
+
+// trialCheck is one check by the built gragas: its end, what it printed and how long it took.
+func trialCheck(t *testing.T, p trialProject) (code int, said string, took time.Duration) {
+	t.Helper()
+	c := commandOf(t, trialGragas, p.dir, p.env, "check")
+	began := time.Now()
+	out, err := c.CombinedOutput()
+	took = time.Since(began)
+	if err != nil {
+		exit, ok := err.(*exec.ExitError)
+		if !ok {
+			t.Fatal(err)
+		}
+		code = exit.ExitCode()
+	}
+	return code, string(out), took
+}
+
+func trialSetUp(t *testing.T, name, plugins string) trialProject {
+	t.Helper()
+	dir, env := eslintProjectSetUp(t, plugins)
+	env["PATH"] = os.Getenv("PATH")
+	cache := newFolder(t)
+	env["XDG_CACHE_HOME"] = cache
+	ends(t, "fetch --apply into that cache", run(t, dir, env, "fetch", "--apply"), 0, "done")
+	return trialProject{name, dir, cache, env}
+}
+
+func TestTrialCacheRounds(t *testing.T) {
+	if trialGragas == "" || trialFirst == "" || trialSecond == "" {
+		t.Fatalf("not handed over: gragas %q, plugins %q and %q", trialGragas, trialFirst, trialSecond)
+	}
+	// before the projects are set up, so that the setup and every check find the copy first
+	t.Setenv("PATH", trialOwnNode(t)+string(os.PathListSeparator)+os.Getenv("PATH"))
+	projects := []trialProject{trialSetUp(t, "first", trialFirst), trialSetUp(t, "second", trialSecond)}
+	shown := map[string]bool{}
+	checks, failed := 0, 0
+	until := time.Now().Add(trialFor)
+	for round := 1; time.Now().Before(until) && failed < trialStops; round++ {
+		for _, p := range projects {
+			if round%trialDrops == 0 {
+				dropAnswers(t, p.cache)
+			}
+			code, said, took := trialCheck(t, p)
+			checks++
+			bad := code != 0 || strings.Contains(said, "no rule was checked") ||
+				strings.Contains(said, "not on this machine") || strings.Contains(said, "could not be read")
+			if bad {
+				failed++
+				state := trialState(p.cache)
+				t.Errorf("round %d, project %s: check ended %d after %s\n%s\nTHE CACHE NOW\n%s", round, p.name, code, took, said, state)
+			} else if !shown[p.name] {
+				shown[p.name] = true
+				t.Logf("round %d, project %s: a check that ended 0 after %s\n%s\nTHE CACHE NOW\n%s", round, p.name, took, said, trialState(p.cache))
+			}
+		}
+	}
+	t.Logf("ROUNDS: %d checks, %d did not check every rule or ended other than 0", checks, failed)
+}
