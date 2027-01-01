@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"path"
 	"slices"
 	"strings"
@@ -41,11 +42,12 @@ func projectFolders() []string { return []string{"svc", "svc/src"} }
 // Planted: explain's reads start at the working folder (ofProject out of
 // readProject); the rules are given to the plugin by a bare name
 // (readRuleFiles); the release's file is read as one at the repository's top
-// (fill.read, releaseReader).
+// (fill.read, releaseReader); the folder stands in the name the plugin is handed
+// (configIn).
 // Risk: a tool is not read from where its user stands.
 //
-// The shipped ast-grep manifest says its config loads no code, and the
-// stand-in says both.
+// The shipped ast-grep manifest says it extends and its config loads no code;
+// the stand-in says it extends, with code and without.
 func TestCheckAndExplainCalledInOrBelowAProjectsFolderReadItsRuleFiles(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -70,6 +72,15 @@ func TestCheckAndExplainCalledInOrBelowAProjectsFolderReadItsRuleFiles(t *testin
 				var installed *porttest.StandinPlugin
 				e := astGrepWorld(t, model.SeverityWarning, map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": rule}, func(p *porttest.StandinPlugin) {
 					p.Facts.ConfigLoadsCode, p.Facts.ResolveFrom = new(c.code), new("node_modules")
+					// as the shipped plugin: it merges into a config it extends, and reads a
+					// rule file by the name its manifest says, to the letter
+					p.Facts.Extends = true
+					p.OnPlan = func(in plugin.PlanRequest) (plugin.PlanResponse, error) {
+						if len(in.Config) != 0 && in.Config[0].Path != "rules.yml" {
+							return plugin.PlanResponse{}, fmt.Errorf("the config file %q is not rules.yml", in.Config[0].Path)
+						}
+						return plugin.PlanResponse{Final: true}, nil
+					}
 					installed = p
 				})
 				if c.changed != "" {
@@ -85,6 +96,7 @@ func TestCheckAndExplainCalledInOrBelowAProjectsFolderReadItsRuleFiles(t *testin
 				e.files = moved
 				e.Seed(string(e.root), e.files)
 				e.ask.Plugins.Sandbox = &scriptedSandbox{level: model.Isolated}
+				e.ask.Plugins.Tree, e.ask.Plugins.Writer = e.Ports().Tree, e.Ports().Writer
 				var elsewhere []string
 				if c.code {
 					e.ask.Plugins.Sandbox = linksAsked{linkedWhere{&scriptedSandbox{level: model.Isolated}, "/svc/node_modules"}, &elsewhere}
