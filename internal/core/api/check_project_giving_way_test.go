@@ -144,7 +144,7 @@ func TestAYAMLKeysRowDoesNotJudgeForAPluginThatCannotBeAsked(t *testing.T) {
 // Planted: the row stays beside the plugin.
 func TestAnEntriesRowGivesWayToThePluginThatNamesItsConfig(t *testing.T) {
 	t.Parallel()
-	got, p := toolProject(t, "eslint", []string{"eslint.config.js"}, true, func(*porttest.StandinPlugin) {})
+	got, p := toolProject(t, "eslint", eslintNames(), true, func(*porttest.StandinPlugin) {})
 	if strings.Contains(placeRows(got), "one of the two has to go") {
 		t.Errorf("the row still counts:\n%s", placeRows(got))
 	}

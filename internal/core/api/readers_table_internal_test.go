@@ -4,6 +4,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
@@ -33,6 +34,10 @@ func TestEachShippedRowStandsBesideAPluginThatNamesItsConfig(t *testing.T) {
 			continue
 		}
 		config := &plugin.ToolConfig{Files: []string{r.Tool + ".config"}}
+		// an entries row gives way to its own config names alone
+		if r.Kind == audit.KindEntries {
+			config.Files = r.Files
+		}
 		if files, reads := projects[r.Tool]; reads {
 			yes := true
 			config.Files, config.Project = files, &yes
