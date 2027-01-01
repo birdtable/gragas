@@ -65,7 +65,7 @@ func TestTheRecordOfWeakerLinesRefusesWhatItDoesNotHold(t *testing.T) {
 	const good = `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}` + "\n"
 	for name, bad := range map[string]string{
 		"another kind":         `{"file":"a.js","format":1,"kind":"count","rule":"js.style.1","text":"x","theirs":"1","tool":"eslint"}`,
-		"no rule":              `{"file":"a.js","format":1,"kind":"weaker","rule":"","text":"x","theirs":"1","tool":"eslint"}`,
+		"a comment, no rule":   `{"file":"a.js","format":1,"kind":"comment","rule":"","text":"x","tool":"eslint"}`,
 		"no text":              `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":" ","theirs":"1","tool":"eslint"}`,
 		"no value":             `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","tool":"eslint"}`,
 		"a line, no tool":      `{"file":"a.js","format":1,"kind":"weaker","rule":"js.style.1","text":"x","theirs":"1"}`,

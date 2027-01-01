@@ -96,8 +96,12 @@ func (c *placedCheck) gained(file string, marked []string, was, now []project.We
 		if !slices.Contains(marked, l.Tool) {
 			continue
 		}
-		f := gateFinding(model.GateToolConfig, "record "+c.say(l.Rule), file, 0,
-			file+" has "+fmt.Sprintf(said, c.say(l.Rule), c.say(l.File))+" that it had not at the merge base",
+		of := c.say(l.Rule)
+		if l.Rule == "" {
+			of = "no rule, of " + c.say(l.Tool) + ","
+		}
+		f := gateFinding(model.GateToolConfig, "record "+of, file, 0,
+			file+" has "+fmt.Sprintf(said, of, c.say(l.File))+" that it had not at the merge base",
 			"take the line out of "+file+": the record only shrinks")
 		// a line of a part not followed cites no rule and still fails: once on
 		// the merge base it would count as recorded when the part is followed

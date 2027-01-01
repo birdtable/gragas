@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -18,7 +19,7 @@ import (
 )
 
 // The projects of a repository's folder (placed_scenes_test.go) with the real plugins and linters: each is set up
-// with init, the lines init prints are followed, check ends 0, and then each break is planted.
+// with init, the lines init prints are followed, check ends as the scene says, and then each break is planted.
 
 // placedBook is a small book that binds one must rule to each of four linters.
 func placedBook() map[string]string {
@@ -112,9 +113,10 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 			commitAll(t, dir, env)
 			var ci []string
 			lines := map[string][]wiringLine{}
-			programs := outsidePrograms(t)
+			installed := outsidePrograms(t)
 			// init prints no entry for golangci-lint: its install line is a go install, and this is the binary of task tools
-			programs.tools["golangci-lint@2.15.0"] = resolved(t, linter)
+			installed.tools["golangci-lint@2.15.0"] = resolved(t, linter)
+			noModule, plans := map[string]bool{}, map[string]string{}
 			for _, p := range s.projects {
 				at := filepath.Join(dir, p)
 				args := []string{"init", "--kind", "project", "--rulebook", built.name, "--from", source.bare,
@@ -123,9 +125,10 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 				t.Logf("%s: init --json ended %d\n%s%s", p, plan.code, plan.stdout, plan.stderr)
 				ends(t, "init --apply in "+p, run(t, at, env, append(args, "--apply")...), 0, "done")
 				ends(t, "fetch --apply in "+p, run(t, at, env, "fetch", "--apply"), 0, "done")
-				lines[p] = wiringLines(t, plan.stdout)
-				ci = append(ci, follow(t, dir, p, host, programs, followed(t, p, s.unfollowed, lines[p]))...)
-				programs.astGrep(t, filepath.Join(dir, p), host, lines[p])
+				lines[p], plans[p] = wiringLines(t, plan.stdout), plan.stdout
+				steps, without := follow(t, dir, p, host, installed, followed(t, p, s.unfollowed, lines[p]))
+				ci, noModule[p] = append(ci, steps...), without
+				installed.astGrep(t, filepath.Join(dir, p), host, lines[p])
 			}
 			for _, line := range s.steps {
 				ci = append(ci, "      - run: |\n          "+line+"\n")
@@ -134,18 +137,37 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 				put(t, dir, map[string]string{".github/workflows/ci.yml": "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n" + strings.Join(ci, "")})
 			}
 			commitAll(t, dir, env)
-			programs.name(t, env)
+			installed.name(t, env)
 			if s.asked != nil {
 				s.asked(t, dir, env)
 				commitAll(t, dir, env)
 			}
+			before := map[string]string{}
+			goFiles := slices.ContainsFunc(slices.Collect(maps.Keys(s.files)), func(f string) bool { return strings.HasSuffix(f, ".go") })
 			for _, p := range s.projects {
 				r := run(t, filepath.Join(dir, p), env, "check")
 				t.Logf("%s: check ended %d\n%s%s", p, r.code, r.stdout, r.stderr)
+				before[p] = flat(r.stdout + r.stderr)
 				if want := s.finds[p]; want != "" {
 					oneWeakerLine(t, p, run(t, filepath.Join(dir, p), env, "check", "--json"), want)
-				} else if r.code != 0 {
-					t.Errorf("%s: check after the printed lines ended %d, want 0", p, r.code)
+				} else if r.code != s.ends {
+					t.Errorf("%s: check after the printed lines ended %d, want %d", p, r.code, s.ends)
+				}
+				for _, says := range s.says {
+					if !strings.Contains(before[p], says) {
+						t.Errorf("%s: check does not say %q", p, says)
+					}
+				}
+				if noModule[p] {
+					// check says nothing of golangci-lint where the repository
+					// holds no Go file, and init's document says why
+					said := before[p]
+					if !goFiles {
+						said = plans[p]
+					}
+					if !strings.Contains(said, "no go.mod lies in this folder or above it") {
+						t.Errorf("%s: no run line of golangci-lint, and nothing says why", p)
+					}
 				}
 				for _, b := range s.unheld {
 					if b.at == p && !strings.Contains(flat(r.stdout+r.stderr), b.says) {
@@ -175,8 +197,12 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 				was := read(t, filepath.Join(dir, b.at), b.file)
 				put(t, filepath.Join(dir, b.at), map[string]string{b.file: b.text})
 				r := run(t, filepath.Join(dir, b.at), env, "check")
-				if r.code != 1 || !strings.Contains(r.stdout+r.stderr, b.file) {
-					t.Errorf("check over a weaker %s ended %d, want 1 naming it\n%s%s", b.file, r.code, r.stdout, r.stderr)
+				end, named := 1, strings.Contains(r.stdout+r.stderr, b.file)
+				if s.ends == 4 {
+					end, named = 4, strings.Contains(flat(r.stdout+r.stderr), b.says) && !strings.Contains(before[b.at], b.says)
+				}
+				if r.code != end || !named {
+					t.Errorf("check over a weaker %s ended %d, want %d with a finding of it\n%s%s", b.file, r.code, end, r.stdout, r.stderr)
 				}
 				put(t, filepath.Join(dir, b.at), map[string]string{b.file: was})
 			}
@@ -336,8 +362,9 @@ func followed(t *testing.T, p string, unfollowed []string, lines []wiringLine) [
 }
 
 // follow does what each line init printed in the project p of the repository at dir says, and gives the CI steps.
+// noModule says that p has no go.mod and holds a setting of golangci-lint, whose run line init then does not print.
 // A line it has no way to follow fails the case. The golangci-lint of task tools stands in for its go install line.
-func follow(t *testing.T, dir, p string, host []string, out *programs, lines []wiringLine) (ci []string) {
+func follow(t *testing.T, dir, p string, host []string, out *programs, lines []wiringLine) (ci []string, noModule bool) {
 	t.Helper()
 	at := filepath.Join(dir, p)
 	for _, l := range lines {
@@ -346,12 +373,7 @@ func follow(t *testing.T, dir, p string, host []string, out *programs, lines []w
 			t.Logf("%s: not followed: %s %s: %s", p, l.Kind, l.Tool, l.Text)
 		// words of the command line that runs the tool: the run and CI lines hold them
 		case l.Place.How == "words":
-			if l.Kind == "setting" && l.Tool == "golangci-lint" && !slices.ContainsFunc(lines, func(o wiringLine) bool {
-				return o.Tool == l.Tool && (o.Kind == "run" || o.Kind == "ci") && strings.Contains(o.Text, l.Text)
-			}) {
-				t.Errorf("%s: no run or CI line of %s holds the words %q", p, l.Tool, l.Text)
-			}
-			t.Logf("%s: not followed: %s %s: %s", p, l.Kind, l.Tool, l.Text)
+			noModule = followWords(t, dir, p, l, lines) || noModule
 		case l.Kind == "ci":
 			// a step at the root names no folder: check counts no step that has a working-directory for the root
 			step := "      - run: |\n"
@@ -388,7 +410,34 @@ func follow(t *testing.T, dir, p string, host []string, out *programs, lines []w
 			t.Errorf("%s: no way to follow %q, which goes in as %s", p, l.Text, l.Place.How)
 		}
 	}
-	return ci
+	return ci, noModule
+}
+
+// followWords holds a setting of golangci-lint that is words of its command line to a run or CI line that holds
+// them, and says whether init printed none because p has no go.mod.
+func followWords(t *testing.T, dir, p string, l wiringLine, lines []wiringLine) (noModule bool) {
+	t.Helper()
+	if l.Kind == "setting" && l.Tool == "golangci-lint" && !goModule(dir, p) {
+		noModule = true
+	} else if l.Kind == "setting" && l.Tool == "golangci-lint" && !slices.ContainsFunc(lines, func(o wiringLine) bool {
+		return o.Tool == l.Tool && (o.Kind == "run" || o.Kind == "ci") && strings.Contains(o.Text, l.Text)
+	}) {
+		t.Errorf("%s: no run or CI line of %s holds the words %q", p, l.Tool, l.Text)
+	}
+	t.Logf("%s: not followed: %s %s: %s", p, l.Kind, l.Tool, l.Text)
+	return noModule
+}
+
+// goModule says whether a go.mod lies in the folder p of the repository at dir or above it.
+func goModule(dir, p string) bool {
+	for f := p; ; f = path.Dir(f) {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(f), "go.mod")); err == nil {
+			return true
+		}
+		if f == "." {
+			return false
+		}
+	}
 }
 
 // placedText is the text of the file at name below dir, "" where there is none.

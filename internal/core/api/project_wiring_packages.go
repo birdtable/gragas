@@ -59,21 +59,18 @@ func command(m modelplugin.Tool, config string) (string, bool) {
 }
 
 // runs says whether the CI of the project in folder of repo holds the line of m
-// for one of the configs of its folder dir, counted from the project's, as
-// lines prints it: the run of that config.
-func (k packageLines) runs(m modelplugin.Tool, repo fs.FS, folder, dir string) bool {
+// for the config at config, counted from the project's folder, as lines prints
+// it: the run of that config.
+func (k packageLines) runs(m modelplugin.Tool, repo fs.FS, folder, config string) bool {
 	if m.Wiring == nil || m.Wiring.RunLineConfig == nil {
 		return false
 	}
 	folder = path.Join(".", folder)
-	return slices.ContainsFunc(m.Config.Files, func(name string) bool {
-		config := path.Join(dir, name)
-		if _, err := fs.Stat(repo, path.Join(folder, config)); err != nil {
-			return false
-		}
-		text, ok := command(m, config)
-		return ok && seeCI(k.words, repo, folder, k.places, text).held != ""
-	})
+	if _, err := fs.Stat(repo, path.Join(folder, config)); err != nil {
+		return false
+	}
+	text, ok := command(m, config)
+	return ok && seeCI(k.words, repo, folder, k.places, text).held != ""
 }
 
 // configs are the configs of m's tool in the packages' folders, sorted by path,

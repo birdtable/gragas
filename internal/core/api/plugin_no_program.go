@@ -11,6 +11,7 @@ import (
 	"path"
 
 	"github.com/birdtable/gragas/internal/core/plugins"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -104,6 +105,16 @@ func (e *noPackageError) Unwrap() []error {
 // starts no program is read by.
 func (a AuditPlugins) following(r releaseAt) AuditPlugins {
 	a.follows = &r
+	return a
+}
+
+// ofProject is a as check of the project l reads with it, by the release got.
+func (a AuditPlugins) ofProject(tree port.Tree, l project.Loaded, got *pinnedRelease) AuditPlugins {
+	a = a.following(atRelease(tree, l.Rulebook, got))
+	a.readRoot = l.Root
+	if l.Folder != "." {
+		a.folder = l.Folder
+	}
 	return a
 }
 

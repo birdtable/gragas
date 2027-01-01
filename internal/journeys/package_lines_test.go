@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -51,8 +52,9 @@ func TestFollowingInitsLinesRunsEachPackagesConfig(t *testing.T) {
 		case line.Kind == "import":
 			t.Fatalf("init prints a line this journey does not follow: %+v", line)
 		case line.Kind == "ci" && line.Tool == "golangci-lint":
-			c := exec.CommandContext(t.Context(), "sh", "-c", line.Text) //nolint:gosec // the line init printed of this test's own plugin
-			c.Dir = dir
+			// the line goes in on stdin, as a CI step hands it to its shell
+			c := exec.CommandContext(t.Context(), "sh", "-s")
+			c.Dir, c.Stdin = dir, strings.NewReader(line.Text+"\n")
 			if out, err := c.CombinedOutput(); err != nil {
 				t.Fatalf("%s: %v\n%s", line.Text, err, out)
 			}

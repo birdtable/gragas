@@ -144,6 +144,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	targets, pl = withOwnWrites(o, targets, pl)
 	targets, pl = weaker.withRecord(untold, targets, pl)
 	notes := weaker.withLaterStep(saidNotes(placed, files.said, o.say))
+	notes = append(notes, o.ownConfigSteps(files, placed.Tools, seen)...)
 	notes = append(notes, rowsSaid(initNested(nested), o.say)...)
 	return targets, pl, notes, nil
 }

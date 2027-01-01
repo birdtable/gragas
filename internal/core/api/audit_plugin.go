@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
@@ -46,6 +47,9 @@ type AuditPlugins struct {
 	Root model.Root
 	// folder is the project's folder below Root, "" where Root is it.
 	folder string
+	// released says the configs read are the release's own, by bare names:
+	// each is read as if it stood in the project's folder.
+	released bool
 	// readRoot is the repository's root, which the configs a plugin reads are
 	// named from, where Root, the folder its plugins are asked at, may lie
 	// below it. "" is Root.
@@ -140,6 +144,9 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, proj
 			return plugin.EntriesResponse{}, fmt.Errorf("%s: the config holds no text", c.Path)
 		}
 		name, data = c.Path, []byte(*c.Data.Text)
+		if a.released {
+			name = path.Join(a.folder, name)
+		}
 	}
 	// reads side by side share one run, which the one who started them ends
 	shared := a.shared

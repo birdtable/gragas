@@ -139,7 +139,9 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 		}
 	}
 	// read before a is told of them: no placed file is a release preset's
-	p.releaseEntries = a.entries(p.book.Identity.Tested, rows)
+	preset := a
+	preset.released = true
+	p.releaseEntries = preset.entries(p.book.Identity.Tested, rows)
 	a.placed = p.placed
 	p.entries = a.entries(p.book.Identity.Tested, rows)
 	configs, both := p.sources(rows)

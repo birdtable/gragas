@@ -1,6 +1,9 @@
 package coreapi
 
 import (
+	"path"
+	"strings"
+
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -101,4 +104,17 @@ func absentFix(kind, file string) string {
 		return "add " + file + " whose ruleDirs names a folder, and in that folder the rulebook's rule file of each id the finding names"
 	}
 	return "add " + file + " with the setting of each key the finding names"
+}
+
+// nameOwnFiles sends the fix of each finding on a placed file of a tool that
+// takes the project's own lines into that file of the project: a placed file is
+// never changed by hand. own is, by tool, the name of the project's file.
+func nameOwnFiles(found []model.GateFinding, own map[string]string) {
+	for i, f := range found {
+		// a finding names its file from the repository's root, the project's folder in front
+		folder, _ := project.PlacedIn(f.File)
+		if name, ok := own[project.PlacedTool(strings.TrimPrefix(f.File, folder+"/"))]; ok && f.Kind == model.GateToolConfig {
+			found[i].Fix = strings.ReplaceAll(f.Fix, "in "+f.File, "in "+path.Join(path.Dir(f.File), name))
+		}
+	}
 }

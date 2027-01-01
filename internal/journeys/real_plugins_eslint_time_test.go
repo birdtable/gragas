@@ -83,7 +83,7 @@ func eslintProjectSetUp(t *testing.T, plugins string) (dir string, env map[strin
 		put(t, dir, map[string]string{"eslint.config.mjs": imports + "\nexport default [\n" + exported + "];\n"})
 	}
 	out := outsidePrograms(t)
-	ci := follow(t, dir, ".", host, out, lines)
+	ci, _ := follow(t, dir, ".", host, out, lines)
 	out.name(t, env)
 	if len(ci) > 0 {
 		put(t, dir, map[string]string{".github/workflows/ci.yml": "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n" + strings.Join(ci, "")})

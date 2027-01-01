@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // broken is a file a tool must find, run from the folder at.
@@ -20,7 +22,7 @@ type broken struct {
 // real plugins and linters. real_plugins_placed_test.go holds them to it.
 
 // scene is a repository and what must hold of it once every line init prints in
-// each folder of projects has been followed and check there has ended 0.
+// each folder of projects has been followed and check there has ended as ends says.
 type scene struct {
 	name     string
 	files    map[string]string
@@ -32,6 +34,10 @@ type scene struct {
 	asked func(t *testing.T, dir string, env map[string]string)
 	// finds is, by project, how the one finding begins that check there ends 1 on; check ends 0 everywhere else.
 	finds map[string]string
+	// ends is what check ends on after the printed lines, and says is what it
+	// then says, beside unheld.
+	ends int
+	says []string
 	// found are planted after check has ended; each tool names its file.
 	found []broken
 	// logged are planted with them: what the tool's line says of the file is
@@ -40,7 +46,8 @@ type scene struct {
 	// silent are planted with them: no tool run from its folder names the file.
 	silent []broken
 	// weaker are lines added one at a time; check in its folder then ends 1 and
-	// a finding names the file.
+	// a finding names the file. Where ends is 4 it ends 4, with a finding that
+	// holds says and was not there before the line.
 	weaker []broken
 	// unheld are folders check names a not-checked row for and never counts as held.
 	unheld []broken
@@ -63,7 +70,8 @@ const (
 
 // weakerWeb turns web's strict off.
 func weakerWeb() broken {
-	return broken{tool: "tsc", at: ".", file: "web/tsconfig.json", text: `{"compilerOptions":{"strict":false},"include":["src"]}` + "\n"}
+	return broken{tool: "tsc", at: ".", file: "web/tsconfig.json", text: `{"compilerOptions":{"strict":false},"include":["src"]}` + "\n",
+		says: "web/tsconfig.json go.errors.2 (tsc strict)"}
 }
 
 // below is the files of a repository whose root has a .gragas and two packages
@@ -77,6 +85,12 @@ func below(root map[string]string) map[string]string {
 	}
 	maps.Copy(files, root)
 	return files
+}
+
+// notWhole is what check says over a root config that names its files: it is
+// not read whole, and nothing is found.
+func notWhole() []string {
+	return []string{"a setting was not read whole, in tsconfig.json at files", "not judged for go.errors.2", "; 0 findings,"}
 }
 
 func scenes() []scene {
@@ -144,10 +158,15 @@ func scenes() []scene {
 				{tool: "tsc", at: "web", file: "../api/two.ts", text: tsBreak},
 			},
 		},
+		// A must rule stands on a config that is missing or not read whole in this
+		// scene and the two after it, so check ends 4 there and not 0: it does not
+		// count what it could not read as held.
 		{
 			name:     "a package without a config below the root's .gragas",
 			projects: []string{"."},
 			files:    below(nil),
+			ends:     4,
+			says:     []string{"there is no tsconfig.json", "not judged: go.errors.2"},
 			steps:    []string{goStep},
 			weaker:   []broken{weakerWeb()},
 			// no line adds lib's config, nor one at the root that would take lib in
@@ -158,6 +177,8 @@ func scenes() []scene {
 			name:       "a root config that names its files over a package without one",
 			projects:   []string{"."},
 			files:      below(map[string]string{"tsconfig.json": `{"compilerOptions":{"strict":true},"files":["one.ts"]}` + "\n", "one.ts": tsMain}),
+			ends:       4,
+			says:       notWhole(),
 			steps:      []string{goStep},
 			weaker:     []broken{weakerWeb()},
 			unfollowed: []string{"lib/tsconfig.json"},
@@ -167,6 +188,8 @@ func scenes() []scene {
 			name:     "a root config that names its files over packages no command runs tsc on",
 			projects: []string{"."},
 			files:    below(map[string]string{"tsconfig.json": `{"compilerOptions":{"strict":true},"files":["one.ts"]}` + "\n", "one.ts": tsMain}),
+			ends:     4,
+			says:     notWhole(),
 			steps:    []string{goStep},
 			weaker:   []broken{weakerWeb()},
 			unheld: []broken{
@@ -227,6 +250,42 @@ func TestPlacedSceneFolders(t *testing.T) {
 			if !slices.Contains(s.projects, b.at) {
 				t.Errorf("%s: %s runs in %s, which is none of %v", s.name, b.file, b.at, s.projects)
 			}
+		}
+	}
+}
+
+// TestPlacedSceneEnds. Risk: a scene that ends 4 and asks for no words takes any
+// failure of check for the one it means.
+func TestPlacedSceneEnds(t *testing.T) {
+	t.Parallel()
+	for _, s := range scenes() {
+		if s.ends == 0 {
+			continue
+		}
+		if len(s.says) == 0 {
+			t.Errorf("%s: check ends %d and no words of it are asked for", s.name, s.ends)
+		}
+		for _, b := range s.weaker {
+			if b.says == "" {
+				t.Errorf("%s: no finding is asked for over a weaker %s", s.name, b.file)
+			}
+		}
+	}
+}
+
+// TestPlacedGoModule. Risk: a project in a go module is let off its run line.
+func TestPlacedGoModule(t *testing.T) {
+	t.Parallel()
+	dir := testenv.TempDir(t)
+	for _, d := range []string{"api/cmd", "web"} {
+		if err := os.MkdirAll(filepath.Join(dir, d), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, dir, "api/go.mod", goMod)
+	for p, want := range map[string]bool{".": false, "web": false, "api": true, "api/cmd": true} {
+		if got := goModule(dir, p); got != want {
+			t.Errorf("goModule(%s) = %v, want %v", p, got, want)
 		}
 	}
 }

@@ -59,7 +59,7 @@ func (p pluginTools) unrun(tree port.Tree, l project.Loaded, tool string, config
 	var rows []model.NotChecked
 	for _, dir := range slices.Sorted(maps.Keys(below)) {
 		left, unsure := p.leftBelow(tool, roots, dir, tracked)
-		within := strings.TrimPrefix(dir, top+"/")
+		within := strings.TrimPrefix(below[dir], top+"/")
 		if !left && !unsure && !unread && len(roots) > 0 || ran.in[dir] || p.ci.runs(m, repo, l.Folder, within) {
 			continue
 		}

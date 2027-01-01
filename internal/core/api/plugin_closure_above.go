@@ -286,16 +286,3 @@ func (c closing) bytesOfAbove(p string) ([]byte, string, error) {
 	}
 	return data, "", nil
 }
-
-// kind is why the project's own file at p is not given to a config outside its
-// folder, "" where it is.
-func (a aboveConfig) kind(p string) string {
-	if why := a.folder(p); why != "" {
-		return why
-	}
-	ext := strings.ToLower(path.Ext(p))
-	if ext == "" || !slices.Contains(a.exts, ext) {
-		return "its extension is none of the tool's config names"
-	}
-	return a.level(p)
-}
