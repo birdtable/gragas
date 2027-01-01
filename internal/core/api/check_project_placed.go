@@ -65,7 +65,7 @@ type placedCheck struct {
 	// another.
 	declared []unit
 	// modules reads the project's module, for a place filled as imports.
-	modules func(string) (string, error)
+	modules placedIn
 	// in is what the placed files are built from.
 	in projectBooked
 	// bare is filled with the second build of each built file.

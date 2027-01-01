@@ -151,7 +151,7 @@ type ownSettings struct {
 	// none.
 	noLines bool
 	// modules reads the project's module, for a place filled as imports.
-	modules func(string) (string, error)
+	modules placedIn
 	// bare builds with nothing the project's own file says.
 	bare bool
 	// ways is where init learns which tools' lines its builds say, nil for
@@ -185,7 +185,7 @@ type ownSettings struct {
 // command reads its tools through and the words its refusals are said in.
 func (a ProjectAsk) own(tree port.Tree, root model.Root, folder string, to placeWords) ownSettings {
 	return ownSettings{tree: tree, root: root, folder: folder, plugins: a.Plugins.Plugins, at: a.Plugins.Root, again: to.again, say: to.say, known: sourcesOf(a.Readers.Rows), folders: a.Readers.Folders, line: a.Line, day: dateOf(a.Today),
-		modules: moduleImports(a.Plugins.Dependencies, tree, root, folder)}
+		modules: standingAt(a.Plugins.Dependencies, tree, root, folder)}
 }
 
 // saidOf is text, which quotes the path at, as the names list lets it be said:

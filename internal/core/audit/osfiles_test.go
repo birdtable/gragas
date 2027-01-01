@@ -350,3 +350,20 @@ func TestASlotThatNarrowsItsBanToWhatItListsIsAFinding(t *testing.T) {
 		}
 	}
 }
+
+// TestASlotSparedFromTheRootIsAFinding: a folder written from the repository's
+// root, as |base-path fills it, is one this check cannot place in a unit, so
+// it is said and never passed over.
+// Planted failure: the form is read as a folder of the kind's own unit, or
+// skipped.
+func TestASlotSparedFromTheRootIsAFinding(t *testing.T) {
+	t.Parallel()
+	const host = "linters.settings.depguard.rules.os-host.files"
+	config := "version: \"2\"\nlinters:\n  settings:\n    depguard:\n      rules:\n        os-host:\n          files: [\"$all\", \"!${base-path}/pkg/sysx/**\"]\n"
+	in := slotScenario(audit.KindOSFiles, config)
+	delete(in.Repo.(fstest.MapFS), "internal/report/size_linux.go")
+	res := audit.Check(t.Context(), in)
+	if len(res.Findings) != 1 || !strings.Contains(res.Findings[0].Missing, host+" spares !${base-path}/pkg/sysx/**, which this check cannot place in a unit") {
+		t.Errorf("got %+v", res)
+	}
+}

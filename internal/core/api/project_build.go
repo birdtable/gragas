@@ -44,7 +44,7 @@ type projectBooked struct {
 	// checkers says where the checker code of an entry stands.
 	checkers checkerSite
 	// modules reads the project's module, for a place filled as imports
-	modules func(string) (string, error)
+	modules placedIn
 	// tracks says whether the repository tracks a file of an ending; nil where
 	// nothing was asked of it
 	tracks func(string) bool
@@ -210,9 +210,9 @@ func (o ownSettings) underPin(tool string, in projectBooked, entries []link.Entr
 	if req.Packages, req.Shown, err = heldPackages(in, tool, entries); err != nil {
 		return nil, err
 	}
-	req.Packages, req.Level, unsaid = levelled(in.book, o.folder, project.WaitingLevels(in.levels, in.waits, in.day), in.day, req.Packages)
+	req.Packages, req.Level, unsaid = levelled(in.book, o.folder, levelLines{in.levels, in.waits, in.day},
+		keptOut{in.leftOut, in.parted}, req.Packages)
 	req.LeftOut = append(req.LeftOut, in.leftOut...)
-	req.Packages = in.parted.apply(req.Packages)
 	return unsaid, o.changeBuild(tool, in, req, to)
 }
 
