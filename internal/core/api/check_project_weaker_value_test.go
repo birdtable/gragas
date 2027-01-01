@@ -33,6 +33,7 @@ func TestAWeakerValueIsRecordedByWhatItIs(t *testing.T) {
 	off.Theirs, none.Theirs = canon.String("off"), nil
 	login.Theirs = canon.String("https://me:s3cret@example.test/x")
 	ofLogin := strings.Replace(valueRecord, `\"warn\"`, `\"https://me:s3cret@example.test/x\"`, 1)
+	ofOff := strings.Replace(valueRecord, `\"warn\"`, `\"off\"`, 1)
 	for name, c := range map[string]struct {
 		line   plugin.CompareLine
 		two    bool // the line is named twice, as two settings of the rule
@@ -41,16 +42,18 @@ func TestAWeakerValueIsRecordedByWhatItIs(t *testing.T) {
 		unseen []plugin.Unread
 		fails  bool
 	}{
-		"no record":                       {line: warn(), fails: true},
-		"recorded":                        {line: warn(), record: valueRecord},
-		"loosened further":                {line: off, record: valueRecord, fails: true},
-		"two settings, one record":        {line: warn(), two: true, record: valueRecord, fails: true},
-		"two settings, two records":       {line: warn(), two: true, record: valueRecord + strings.TrimPrefix(valueRecord, standinRow)},
-		"a new folder":                    {line: warn("", "web"), record: valueRecord, fails: true},
-		"no value":                        {line: none, record: valueRecord, fails: true},
-		"a login":                         {line: login, record: ofLogin, fails: true},
-		"the setting beside a recorded":   {line: warn(), record: valueRecord, own: "b off\n"},
-		"the same, a file not seen whole": {line: warn(), record: valueRecord, own: "b off\n", unseen: []plugin.Unread{{File: ownAt, Why: "a part from a package"}}, fails: true},
+		"no record":                           {line: warn(), fails: true},
+		"recorded":                            {line: warn(), record: valueRecord},
+		"loosened further":                    {line: off, record: valueRecord, fails: true},
+		"two settings, one record":            {line: warn(), two: true, record: valueRecord, fails: true},
+		"two settings, two records":           {line: warn(), two: true, record: valueRecord + strings.TrimPrefix(valueRecord, standinRow)},
+		"a new folder":                        {line: warn("", "web"), record: valueRecord, fails: true},
+		"no value":                            {line: none, record: valueRecord, fails: true},
+		"a login":                             {line: login, record: ofLogin, fails: true},
+		"the setting beside a recorded":       {line: warn(), record: valueRecord, own: "b off\n"},
+		"the same, a file not seen whole":     {line: warn(), record: valueRecord, own: "b off\n", unseen: []plugin.Unread{{File: ownAt, Why: "a part from a package"}}, fails: true},
+		"recorded off, found off":             {line: off, record: ofOff, own: "b off\n"},
+		"the same off, a file not seen whole": {line: off, record: ofOff, own: "b off\n", unseen: []plugin.Unread{{File: ownAt, Why: "a part from a package"}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -59,7 +59,7 @@ func (c *placedCheck) covered(m missedRule) bool {
 // and be named by a kept line, and there is one such at least. An entry nobody could
 // judge may be why the rule is missing, whatever a line names.
 func (c *placedCheck) wholly(rule builtEntry, kept []bool) bool {
-	if c.gaps[builtEntry{tool: rule.tool}] || len(c.built[rule.tool]) == 0 {
+	if c.gaps[builtEntry{tool: rule.tool}] || c.unseen[rule.tool] || len(c.built[rule.tool]) == 0 {
 		return false
 	}
 	for _, b := range c.built[rule.tool] {
