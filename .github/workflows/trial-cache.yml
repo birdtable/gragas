@@ -1,0 +1,53 @@
+# A trial, never merged: what the Go cache holds, what two kinds of job use of it, and what they cost
+# without it. It restores and saves nothing of its own.
+name: trial cache
+on:
+  push:
+    branches: [trial/cache-parts]
+permissions:
+  contents: read
+jobs:
+  unit:
+    name: unit ${{ matrix.share }} ${{ matrix.cache }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {share: 1, cache: read}
+          - {share: 1, cache: "off"}
+          - {share: all, cache: "off"}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {repository: birdtable/ci, ref: main, path: .birdtable-ci, persist-credentials: false}
+      - run: mv .birdtable-ci "$RUNNER_TEMP/birdtable-ci"
+      - uses: birdtable/ci/actions/setup-go-lib@main
+        with: {scope: unit, cache: "${{ matrix.cache }}", cgo: "true", shared-tools: .tools/bin, shared-tools-key-files: "tools.yaml tools/go.sum tools/task/go.sum tools/gitleaks.sum tools/govulncheck/go.sum tools/go-licenses/go.sum tools/dupl/go.sum tools.lock"}
+      - run: sh gate/trial-cache.sh parts
+      - run: bash gate/ci-prepare.sh
+      - run: sh gate/trial-cache.sh share "${{ matrix.share }}"
+      - if: always()
+        run: sh gate/trial-cache.sh used
+      - if: matrix.cache == 'read'
+        run: sh gate/trial-cache.sh share all
+  plugins:
+    name: real plugins 1 ${{ matrix.cache }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        cache: [read, "off"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {fetch-depth: 0, persist-credentials: false}
+      - uses: birdtable/ci/actions/setup-go-lib@main
+        with: {scope: unit, cache: "${{ matrix.cache }}", cgo: "true", shared-tools: .tools/bin, shared-tools-key-files: "tools.yaml tools/go.sum tools/task/go.sum tools/gitleaks.sum tools/govulncheck/go.sum tools/go-licenses/go.sum tools/dupl/go.sum tools.lock"}
+      - run: sh gate/trial-cache.sh mark
+      - run: bash gate/ci-prepare.sh
+      - run: .tools/bin/task ci-real-plugins-1
+      - if: always()
+        run: sh gate/trial-cache.sh used
