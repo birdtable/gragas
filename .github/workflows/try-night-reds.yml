@@ -1,0 +1,54 @@
+# A throwaway run of named tests on the branch's head. It is never landed.
+name: try-night-reds
+
+on:
+  push:
+    branches: [try-night-reds]
+
+permissions:
+  contents: read
+
+jobs:
+  named:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            system: windows-latest
+            flags: -count=3
+            packages: ./cmd/gragas ./internal/journeys ./internal/host/tool ./internal/cli/root
+            tests: >-
+              ^(TestAnAgentFileOfTwoRulebooksStandsAPrivateRuleByNumber|TestAReviewWithoutApplyWritesNothing|TestTheAnalyzersAreReviewedByTheirFolder|TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag|TestAMoveOfOneOfSeveralRulebooksOutsideAProject|TestAClaimsProgramIsNoneOfTheProjects|TestAClaimsInterpreterIsFollowedThroughItsLinks|TestAClaimsCommandRunsBehindTheBlockOrNotAtAll|TestAFolderWithAMarkInItsNameIsTakenByItsFullPath|TestAReleaseOverABaseHoldsTheBasesRulesAndItsOwn)$
+          - name: macos
+            system: macos-latest
+            flags: -count=3
+            packages: ./cmd/gragas
+            tests: ^TestAnAgentFileOfTwoRulebooksStandsAPrivateRuleByNumber$
+          - name: linux-race
+            system: ubuntu-latest
+            flags: -race -count=10
+            packages: ./cmd/gragas
+            tests: ^TestTheStandingQueries$
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+        shell: bash
+      - run: go test -v -timeout 60m $FLAGS -run "$TESTS" $PACKAGES
+        shell: bash
+        env:
+          FLAGS: ${{ matrix.flags }}
+          TESTS: ${{ matrix.tests }}
+          PACKAGES: ${{ matrix.packages }}
