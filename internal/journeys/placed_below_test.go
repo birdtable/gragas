@@ -58,7 +58,8 @@ func sameFromBelow(t *testing.T, dir string, env map[string]string) {
 		t.Fatalf("no ast-grep step to switch a rule off in\n%s", was)
 	}
 	put(t, dir, map[string]string{workflow: off})
-	both("no-console off on the CI line", 1, "no-console")
+	// a scan with a flag of the project's own is not the step that holds the rule
+	both("no-console off on the CI line", 1, "go.errors.3: no CI step runs")
 	put(t, dir, map[string]string{workflow: was})
 }
 
@@ -78,6 +79,10 @@ func astGrepRead(t *testing.T, at, command string, doc map[string]json.RawMessag
 			}
 		}
 		for _, row := range held {
+			// an observation with no word established nothing
+			if part == "observations" && row.Word == "" {
+				continue
+			}
 			if part != "not_checked" || strings.HasPrefix(row.Msg, "ast-grep rules were not checked") {
 				tools = append(tools, row.Tool)
 			}
