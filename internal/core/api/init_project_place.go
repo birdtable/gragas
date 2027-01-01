@@ -243,7 +243,7 @@ func (o ownSettings) initBooked(ctx context.Context, f ProjectInit, got pinnedRe
 		return projectBooked{}, built, project.Nested{}, err
 	}
 	in := projectBooked{release: got.held, book: built.book(), pinned: f.pin().Places, held: lock.Tools,
-		day: o.day, waits: lock.Waits,
+		day: o.day, waits: lock.Waits, tracks: trackedEndings(ctx, o.root, f.OpenHistory),
 		checkers: checkerSite{rulebook: f.Rulebook, version: f.Version, listed: got.code,
 			publishers: slices.Concat(f.pin().Publishers, f.Publishers), place: f.taken.over(lock.First().Package)}}
 	if got.entries != nil {

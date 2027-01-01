@@ -41,6 +41,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err != nil {
 		return failed(err)
 	}
+	req.Packages = namedEndings(m, in.book.Rules, in.tracks, req.Packages)
 	noteOneConfig(m, in.parted, req.Packages, to)
 	checked, err := o.placeCheckers(ctx, m, in, entries, req.Packages)
 	if err != nil {
