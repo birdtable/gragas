@@ -57,9 +57,9 @@ func (c *placedCheck) noteLocked(k ownWeaker) {
 	}
 }
 
-// weakerOf is what the record holds of line, which the plugin of tool named: a
-// line of a file by its text and value, and a config that is code, which has no
-// line, by the value in force, once for each folder it holds in. A line
+// weakerOf is what the record holds of line, which the plugin of tool named, once
+// for each folder it holds in: a line of a file by its text and value, and a
+// config that is code, which has no line, by the value in force. A line
 // of no rule is held with an empty rule. There is none of a text that was not
 // read, and of no value or one
 // that holds a login or the project's place on this machine, since the record
@@ -69,20 +69,21 @@ func weakerOf(tool string, line plugin.CompareLine, files []plugin.File, root st
 	if theirs == "" || textLogin(theirs) || namesPlace(line.Theirs, root) {
 		return nil
 	}
+	text := ""
 	if line.Line > 0 {
-		text := heldText(files, line)
-		if text == "" {
+		if text = heldText(files, line); text == "" {
 			return nil
 		}
-		return []project.WeakerLine{{Tool: tool, Rule: line.Rule, File: line.File, Text: text, Theirs: theirs}}
 	}
-	folders := line.Folders
-	if len(folders) == 0 {
-		folders = []string{""}
+	one := project.WeakerLine{Tool: tool, Rule: line.Rule, File: line.File, Text: text, Theirs: theirs}
+	if len(line.Folders) == 0 {
+		one.Everywhere = true
+		return []project.WeakerLine{one}
 	}
 	var out []project.WeakerLine
-	for _, folder := range folders {
-		out = append(out, project.WeakerLine{Tool: tool, Rule: line.Rule, File: line.File, Folder: folder, Theirs: theirs})
+	for _, folder := range line.Folders {
+		one.Folder = folder
+		out = append(out, one)
 	}
 	return out
 }
@@ -266,8 +267,13 @@ func (c *placedCheck) weakerRecord(file string) (out project.WeakerRecord, there
 		out = out.Renamed(project.CurrentIDs(c.in.book.Rules))
 	}
 	if err != nil {
+		fix := "put " + file + " back as git has it"
+		// git may hold the same row, so putting it back is no way out
+		if errors.Is(err, project.ErrNoFolder) {
+			fix = project.NoFolderWay
+		}
 		c.out.Findings = append(c.out.Findings, gateFinding(model.GateToolConfig, "file "+file, file, 0,
-			"no line of it is taken as recorded: "+c.say(err.Error()), "put "+file+" back as git has it"))
+			"no line of it is taken as recorded: "+c.say(err.Error()), fix))
 	}
 	return out, true, err == nil
 }

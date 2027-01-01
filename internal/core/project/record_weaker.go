@@ -10,12 +10,28 @@ import (
 	"cmp"
 	"errors"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 )
 
 // recordFormat is the format of a line of the record.
 const recordFormat = 1
+
+// NoFolderWay is the way out of a record with a weaker line that says no place,
+// one fixed sentence with no word of the record: it may be printed as a line to
+// paste.
+const NoFolderWay = "take that tool's lines and its name out of the record, and type gragas upgrade, which writes the weaker lines that are there now"
+
+// ErrNoFolder marks the refusal of a weaker or gone line that says neither a
+// folder nor everywhere.
+var ErrNoFolder = errors.New("a weaker line of the record says no folder")
+
+type noFolder struct{ *FileError }
+
+func (e noFolder) Unwrap() error      { return e.FileError }
+func (noFolder) Is(target error) bool { return target == ErrNoFolder }
 
 // recordName names the record in a refusal.
 const recordName = "the record of weaker lines and old findings"
@@ -39,12 +55,18 @@ const (
 
 // WeakerLine is one weaker line: the Tool whose plugin named it, the rule it
 // is weaker than, "" for a setting no rule names, and the file it is in, from the project's root. A line of a
-// file is told by its Text and by Theirs, the value the plugin says, as the
-// text may be the line of the key alone. A value of a config that is code is
-// told by the Folder it holds in and by Theirs. Theirs is the value as
-// canonical JSON. It holds no line number, so a line that moves in its file
+// file is told by its Text, the Folder it holds in and Theirs, the value the
+// plugin says, as the text may be the line of the key alone. A value of a config
+// that is code has no text, and is told by Folder and Theirs. Theirs is the value as
+// canonical JSON. A line that holds everywhere is not one in the project's own
+// folder, which is Folder "". It holds no line number, so a line that moves in its file
 // stays the same one.
-type WeakerLine struct{ Tool, Rule, File, Text, Folder, Theirs string }
+type WeakerLine struct {
+	Tool, Rule, File, Text, Folder, Theirs string
+	// Everywhere is whether the plugin named no folder: the line holds in all of
+	// its comparison, and Folder is empty
+	Everywhere bool
+}
 
 // WeakerRecord is the record: the tools it was written for, whose weaker lines
 // it holds, none included, and those lines. A tool it does not name has not
@@ -72,23 +94,26 @@ type toolRow struct {
 }
 
 type textRow struct {
-	Format int    `json:"format"`
-	Kind   string `json:"kind"`
-	Tool   string `json:"tool"`
-	Rule   string `json:"rule"`
-	File   string `json:"file"`
-	Text   string `json:"text"`
-	Theirs string `json:"theirs"`
+	Format     int     `json:"format"`
+	Kind       string  `json:"kind"`
+	Tool       string  `json:"tool"`
+	Rule       string  `json:"rule"`
+	File       string  `json:"file"`
+	Folder     *string `json:"folder,omitzero"`
+	Everywhere bool    `json:"everywhere,omitzero"`
+	Text       string  `json:"text"`
+	Theirs     string  `json:"theirs"`
 }
 
 type valueRow struct {
-	Format int    `json:"format"`
-	Kind   string `json:"kind"`
-	Tool   string `json:"tool"`
-	Rule   string `json:"rule"`
-	File   string `json:"file"`
-	Folder string `json:"folder"`
-	Theirs string `json:"theirs"`
+	Format     int     `json:"format"`
+	Kind       string  `json:"kind"`
+	Tool       string  `json:"tool"`
+	Rule       string  `json:"rule"`
+	File       string  `json:"file"`
+	Folder     *string `json:"folder,omitzero"`
+	Everywhere bool    `json:"everywhere,omitzero"`
+	Theirs     string  `json:"theirs"`
 }
 
 // commentRow is the line of a comment as the file holds it.
@@ -113,15 +138,55 @@ type findingRow struct {
 
 // recordRow is a line of any kind as it is read.
 type recordRow struct {
-	Format int    `json:"format"`
-	Kind   string `json:"kind"`
-	Tool   string `json:"tool"`
-	Rule   string `json:"rule"`
-	File   string `json:"file"`
-	Text   string `json:"text"`
-	Folder string `json:"folder"`
-	Theirs string `json:"theirs"`
-	Count  int    `json:"count"`
+	Format     int    `json:"format"`
+	Kind       string `json:"kind"`
+	Tool       string `json:"tool"`
+	Rule       string `json:"rule"`
+	File       string `json:"file"`
+	Text       string `json:"text"`
+	Folder     string `json:"folder"`
+	Theirs     string `json:"theirs"`
+	Count      int    `json:"count"`
+	Everywhere bool   `json:"everywhere"`
+}
+
+// saysEverywhere faults a row with an everywhere member that may not have it:
+// placed is whether its kind says where it holds, folder whether it has that
+// member too.
+func saysEverywhere(c *faults, placed, folder, value bool) {
+	switch {
+	case !placed:
+		c.fail("", "only a weaker line or value says everywhere: take it out")
+	case folder:
+		c.fail("", "says both folder and everywhere: keep one")
+	case !value:
+		c.fail("", `everywhere is written only as true: write "folder" in its place`)
+	}
+}
+
+// rowLine is the line row holds, with a fault for each member its kind has to
+// say and does not. placed is whether its kind says where it holds.
+func rowLine(c *faults, row recordRow, placed bool) WeakerLine {
+	l := WeakerLine{Tool: row.Tool, Rule: row.Rule, File: row.File, Theirs: row.Theirs}
+	switch row.Kind {
+	case kindWeaker, kindGone, kindComment:
+		l.Text = row.Text
+		c.str("", "text", row.Text)
+	}
+	if placed {
+		l.Folder, l.Everywhere = row.Folder, row.Everywhere
+		if row.Folder != "" {
+			c.path("", "folder", row.Folder)
+		}
+	}
+	if row.Kind != kindTool && row.Kind != kindCommentTool && row.Kind != kindFindingTool {
+		// a weaker line, and a gone one, may be of no rule
+		if row.Kind == kindComment || row.Kind == kindFindings {
+			c.str("", "rule", row.Rule)
+		}
+		c.path("", "file", row.File)
+	}
+	return l
 }
 
 // ParseWeakerRecord reads the record. An empty file names no tool. A tool a
@@ -133,30 +198,29 @@ func ParseWeakerRecord(file string, data []byte) (WeakerRecord, error) {
 	for raw := range bytes.Lines(data) {
 		n++
 		var row recordRow
-		if _, err := readFile(file, recordName, recordFormat, raw, &row); err != nil {
+		members, err := readFile(file, recordName, recordFormat, raw, &row)
+		if err != nil {
 			return WeakerRecord{}, atLine(err, n)
 		}
 		c := &faults{file: file, line: n}
 		c.oneOf("", "kind", row.Kind, []string{kindTool, kindWeaker, kindWeakerValue, kindGone, kindGoneValue, kindCommentTool, kindComment, kindFindingTool, kindFindings})
 		c.str("", "tool", row.Tool)
-		l := WeakerLine{Tool: row.Tool, Rule: row.Rule, File: row.File, Theirs: row.Theirs}
-		switch row.Kind {
-		case kindWeaker, kindGone, kindComment:
-			l.Text = row.Text
-			c.str("", "text", row.Text)
-		case kindWeakerValue, kindGoneValue:
-			l.Folder = row.Folder
-			if row.Folder != "" {
-				c.path("", "folder", row.Folder)
-			}
+		// these four kinds say where the line holds, by one of two members
+		placed := row.Kind == kindWeaker || row.Kind == kindGone || row.Kind == kindWeakerValue || row.Kind == kindGoneValue
+		written, folder := members["folder"]
+		if placed && folder && written == nil {
+			c.fail("", `"folder" is null: write a folder, "" for the project's own`)
 		}
-		if row.Kind != kindTool && row.Kind != kindCommentTool && row.Kind != kindFindingTool {
-			// a weaker line, and a gone one, may be of no rule
-			if row.Kind == kindComment || row.Kind == kindFindings {
-				c.str("", "rule", row.Rule)
-			}
-			c.path("", "file", row.File)
+		_, everywhere := members["everywhere"]
+		if c.err == nil && placed && !folder && !everywhere {
+			c.fail("", `has no "folder" and no "everywhere": true: %s`, NoFolderWay)
+			refused, _ := errors.AsType[*FileError](c.err)
+			return WeakerRecord{}, noFolder{refused}
 		}
+		if c.err == nil && everywhere {
+			saysEverywhere(c, placed, folder, row.Everywhere)
+		}
+		l := rowLine(c, row, placed)
 		switch row.Kind {
 		case kindWeaker, kindWeakerValue:
 			c.str("", "theirs", row.Theirs)
@@ -232,7 +296,8 @@ func RenderWeakerRecord(r WeakerRecord) ([]byte, error) {
 // weakerOrder is the order the record holds its weaker lines in.
 func weakerOrder(a, b WeakerLine) int {
 	return cmp.Or(cmp.Compare(a.Tool, b.Tool), cmp.Compare(a.File, b.File), cmp.Compare(a.Rule, b.Rule),
-		cmp.Compare(a.Text, b.Text), cmp.Compare(a.Folder, b.Folder), cmp.Compare(a.Theirs, b.Theirs))
+		cmp.Compare(a.Text, b.Text), cmp.Compare(a.Folder, b.Folder), cmp.Compare(a.Theirs, b.Theirs),
+		strings.Compare(strconv.FormatBool(a.Everywhere), strconv.FormatBool(b.Everywhere)))
 }
 
 // EachOnce is lines in the record's order, each held once, as the record holds
@@ -246,11 +311,15 @@ func EachOnce(lines []WeakerLine) []WeakerLine {
 func weakerRows(lines []WeakerLine, text, value string) []any {
 	rows := make([]any, 0, len(lines))
 	for _, l := range lines {
+		folder := &l.Folder
+		if l.Everywhere {
+			folder = nil
+		}
 		if l.Text == "" {
-			rows = append(rows, valueRow{recordFormat, value, l.Tool, l.Rule, l.File, l.Folder, l.Theirs})
+			rows = append(rows, valueRow{recordFormat, value, l.Tool, l.Rule, l.File, folder, l.Everywhere, l.Theirs})
 			continue
 		}
-		rows = append(rows, textRow{recordFormat, text, l.Tool, l.Rule, l.File, l.Text, l.Theirs})
+		rows = append(rows, textRow{recordFormat, text, l.Tool, l.Rule, l.File, folder, l.Everywhere, l.Text, l.Theirs})
 	}
 	return rows
 }
