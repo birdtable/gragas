@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"maps"
 	"path/filepath"
 	"slices"
@@ -513,4 +514,31 @@ func (a asked) same(b asked) bool {
 		slices.EqualFunc(a.files, b.files, func(x, y model.StoreFile) bool {
 			return x.Name == y.Name && bytes.Equal(x.Data, y.Data) && slices.Equal(x.From, y.From)
 		})
+}
+
+// Timed is s with each load timed: loading is told how many files a load takes
+// and answers what ends it. Only a timed build asks for it. Close is s's.
+func Timed(s port.Store, loading func(files int) func()) port.Store {
+	return timedStore{s, loading}
+}
+
+type timedStore struct {
+	port.Store
+	loading func(files int) func()
+}
+
+func (t timedStore) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
+	defer t.loading(len(files))()
+	return t.Store.Load(ctx, tables, checks, definitions, files)
+}
+
+func (t timedStore) Close() error {
+	c, ok := t.Store.(io.Closer)
+	if !ok {
+		return nil
+	}
+	if err := c.Close(); err != nil {
+		return fmt.Errorf("close the timed store: %w", err)
+	}
+	return nil
 }

@@ -54,7 +54,8 @@ import (
 // call to, and has it print a line of each call and each tool's run on stderr
 // (call_report.go, tool_report.go), stamped only by gragas-dev's run-gragas for
 // a CI landing and by a timed run of a new project; empty, as every other build
-// leaves it, times neither. No release
+// leaves it, times neither. Such a run also times the steps at its ports and
+// prints their sum (time_report.go). No release
 // names either (TestNoReleaseBuildStampsACallLimit), and gragas-release
 // refuses a binary that holds a report's name. commit, callLimit and
 // callReport share a line, so the one suppression of them is the list's one
@@ -514,7 +515,7 @@ func run(ctx context.Context, args []string, read readOwned) int {
 	report := func(msg string) { hiddenAside(os.Stderr, w.Owned, cfg.NamesFile, "gragas:", msg) }
 	w.Steps = stepsOf(tools(cfg, steps, report, w.Sandbox, say), os.Stderr, clock.Clock{}, callReport)
 	kept := hoststore.Once(copiedStore(tree, cfg, w.Lock, report))
-	return runTree(ctx, root.Process{
+	process := root.Process{
 		ReadStore:   kept,
 		Args:        args,
 		Stdout:      os.Stdout,
@@ -539,7 +540,14 @@ func run(ctx context.Context, args []string, read readOwned) int {
 		Stopped:     term.Stopped,
 		Dialect:     d,
 		NoQuoting:   noQuoting,
-	})
+	}
+	if callReport == "" {
+		return runTree(ctx, process)
+	}
+	sum := newLedger(clock.Clock{}, os.Stderr)
+	timeRun(&process, sum)
+	defer sum.sum()
+	return runTree(ctx, process)
 }
 
 // under is r, given up when ctx ends: the caller is answered ctx's cause, and

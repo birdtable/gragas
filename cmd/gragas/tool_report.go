@@ -23,12 +23,20 @@ func stepsOf(steps port.Steps, lines io.Writer, clock port.Clock, report string)
 type watch struct {
 	clock port.Clock
 	lines io.Writer
+	// sum, when set, counts each time into the run's sum.
+	sum *ledger
 }
 
 // from starts the time of what, and answers what ends it and prints its line.
 func (w watch) from(what string) func() {
 	start := w.clock.Now()
-	return func() { aside(w.lines, "gragas: tool "+what+" took="+inMillis(w.clock.Now().Sub(start))) }
+	return func() {
+		end := w.clock.Now()
+		if w.sum != nil {
+			w.sum.add(stepTool, span{start, end})
+		}
+		aside(w.lines, "gragas: tool "+what+" took="+inMillis(end.Sub(start)))
+	}
 }
 
 // timedSteps is Steps with each find of a tool, which asks its version, and
