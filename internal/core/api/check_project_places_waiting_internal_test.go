@@ -83,30 +83,59 @@ func TestNoLockedFileAndNoToolConfigIsWhatARuleIsAbout(t *testing.T) {
 	}
 }
 
-// TestANamedPlaceThatTakesInNoFileIsSaid: a place named where the files do not
-// lie is quiet at its rule, so check says both counts.
+// TestANamedPlaceThatTakesInNoFileIsSaid: a place named where no file
+// lies holds its rules nowhere, so for a required rule in force it ends the run,
+// and for any other it is a line.
 //
-// Risk: a wrong pattern holds a must rule nowhere in silence.
+// Risk: a wrong pattern holds a required rule nowhere and the run stays green.
 func TestANamedPlaceThatTakesInNoFileIsSaid(t *testing.T) {
 	t.Parallel()
 	bd := model.Binding{Options: map[string]any{"deny": []any{nil}}, Fills: map[string]any{"/deny/0": "views"}}
-	book := model.Book{
-		Vocabulary: model.Vocabulary{Places: []model.Place{{ID: "views", Shape: "paths", Example: `["a"]`}}},
-		Rules:      []model.Rule{{ID: "a.b.1", Files: []string{"**/*.tsx"}, Bindings: []model.Binding{bd}}},
-	}
+	rule := model.Rule{ID: "a.b.1", Status: model.Active, Strength: model.Must, Files: []string{"**/*.tsx"}, Bindings: []model.Binding{bd}}
+	place := model.Place{ID: "views", Shape: "paths", Example: `["a"]`}
+	named := map[string]any{"views": []any{"src/views/**"}}
+	elsewhere := []string{"web/src/screens/a.tsx"}
 	for name, c := range map[string]struct {
+		rule   func(*model.Rule)
+		place  func(*model.Place)
 		pinned map[string]any
 		paths  []string
-		want   int
+		line   bool
+		ends   bool
 	}{
-		"named elsewhere":  {pinned: map[string]any{"views": []any{"src/views/**"}}, paths: []string{"web/src/screens/a.tsx"}, want: 1},
-		"takes a file":     {pinned: map[string]any{"views": []any{"src/views/**"}}, paths: []string{"web/src/views/a.tsx"}},
-		"nothing to match": {pinned: map[string]any{"views": []any{"src/views/**"}}, paths: []string{"web/a.go"}},
-		"not named":        {paths: []string{"web/src/screens/a.tsx"}},
+		"named elsewhere":        {pinned: named, paths: elsewhere, line: true, ends: true},
+		"a rule of the project":  {rule: func(r *model.Rule) { r.Files = []string{"repository"} }, pinned: named, paths: elsewhere, line: true, ends: true},
+		"on trial":               {rule: func(r *model.Rule) { r.Status = model.Trial }, pinned: named, paths: elsewhere, line: true},
+		"proposed":               {rule: func(r *model.Rule) { r.Status = model.Proposed }, pinned: named, paths: elsewhere, line: true},
+		"should":                 {rule: func(r *model.Rule) { r.Strength = model.Should }, pinned: named, paths: elsewhere, line: true},
+		"may":                    {rule: func(r *model.Rule) { r.Strength = model.May }, pinned: named, paths: elsewhere, line: true},
+		"a place that exempts":   {place: func(p *model.Place) { p.Exempts = true }, pinned: named, paths: elsewhere},
+		"a place of words":       {place: func(p *model.Place) { p.Shape = "words" }, pinned: map[string]any{"views": []any{"nats"}}, paths: elsewhere},
+		"takes a file":           {pinned: named, paths: []string{"web/src/views/a.tsx"}},
+		"takes a file of others": {pinned: named, paths: []string{"web/src/screens/a.tsx", "web/src/views/a.json"}},
+		"nothing to match":       {pinned: named, paths: []string{"web/a.go"}},
+		"not named":              {paths: elsewhere},
 	} {
-		got := emptyPlaces(book, c.pinned, []model.RuleID{"a.b.1"}, "web", waitingLook{known: true, look: func() markLook { return markLook{paths: c.paths} }})
-		if len(got) != c.want || c.want == 1 && got[0].Msg != "views takes in 0 files, and files that match what a.b.1 is about (**/*.tsx): 1" {
-			t.Errorf("%s: %+v", name, got)
+		r, p := rule, place
+		if c.rule != nil {
+			c.rule(&r)
+		}
+		if c.place != nil {
+			c.place(&p)
+		}
+		book := model.Book{Vocabulary: model.Vocabulary{Places: []model.Place{p}}, Rules: []model.Rule{r}}
+		got := emptyPlaces(book, c.pinned, []model.RuleID{"a.b.1"}, "web", c.paths, waitingLook{known: true, look: func() markLook { return markLook{paths: c.paths} }})
+		ends := model.ProjectCheck{NotChecked: got}.Word() == model.NotReady
+		if (len(got) == 1) != c.line || len(got) > 1 || ends != c.ends {
+			t.Errorf("%s: ends %v, rows %+v", name, ends, got)
+		}
+		if !c.ends {
+			continue
+		}
+		for _, says := range []string{"a.b.1", "views", "src/views/**", "mend the pattern", "until the file is there", "skip"} {
+			if len(got) == 1 && !strings.Contains(got[0].Msg, says) {
+				t.Errorf("%s: %q does not say %q", name, got[0].Msg, says)
+			}
 		}
 	}
 }

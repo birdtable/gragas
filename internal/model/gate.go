@@ -477,11 +477,14 @@ const (
 	// CausePrivate: a must rule of a private rulebook was not checked in a
 	// project whose pin does not say private.
 	CausePrivate GateCause = "private-rulebook"
+	// CauseEmptyPlace: a place the pin names takes in no tracked file, and a
+	// must rule that fills from it has files it is about.
+	CauseEmptyPlace GateCause = "empty-place"
 )
 
 // GateCauses is every cause, so that a table with a line for each is whole.
 func GateCauses() []GateCause {
-	return []GateCause{CausePlugin, CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig, CauseFolders, CauseBuild, CausePlaced, CauseTaskfile, CauseVersion, CausePrivate}
+	return []GateCause{CausePlugin, CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig, CauseFolders, CauseBuild, CausePlaced, CauseTaskfile, CauseVersion, CausePrivate, CauseEmptyPlace}
 }
 
 // NotChecked is a row of the project check that says something was not
