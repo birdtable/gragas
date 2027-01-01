@@ -1,29 +1,30 @@
 #!/bin/sh
-# The cases with the real plugins and the real linters (the ci-real-plugins-1 to -5 targets of the Taskfile): the tests named
+# The cases with the real plugins and the real linters (the ci-real-plugins-1 to -6 targets of the Taskfile): the tests named
 # TestRealPlugins..., over birdtable/gragas-plugins at the one commit named below, fetched into .gragas/real-plugins.
 # The linters are those task tools placed: golangci-lint and ast-grep in .tools/bin, eslint and tsc in tools/.node.
 # A test that needs those plugins is left out where the folder is not there, so a new case is a test of that name in
 # internal/journeys, in a file of its own, and its name goes on one of the lists below: a job runs one list, and the
 # script is red where a test is on no list or on two.
 # It approves plugins, so it runs on a GitHub-hosted runner of GitHub Actions alone.
-#   usage: gate/ci-real-plugins.sh 1-5|check
+#   usage: gate/ci-real-plugins.sh 1-6|check
 # A number runs that list, and check only checks the lists.
 set -eu
 
-# The lists, cut so that the jobs take about the same time.
+# The lists, cut so that each job's run takes about the same time: 1 half the folder scenes, 2 a TypeScript project's
+# own settings, 3 a Go project's own settings, 4 the TypeScript project at report beside the short cases, 5 the other
+# folder scenes and the pnpm workspace, 6 the Go project at report, old findings, the ESLint times and the tsc base.
 list1='TestRealPluginsInAFolderSayWhatTheyPrint'
 list2='TestRealPluginsATypeScriptProjectKeepsItsOwnSettings'
 list3='TestRealPluginsAGoProjectKeepsItsOwnSettings TestRealPluginsAGoProjectSwitchesARuleOffInItsOwnFile'
-list4='TestRealPluginsEslintTimesANewProject TestRealPluginsInAFolderBookReleases
-  TestRealPluginsGolangciLintOldFindingsAreRecorded TestRealPluginsAGoProjectAtReportBuildsAsBefore
-  TestRealPluginsATypeScriptProjectAtReportRunsAsBefore'
-list5='TestRealPluginsInMoreFoldersSayWhatTheyPrint
-  TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead TestRealPluginsTscReadsABaseInAPackageBeside
+list4='TestRealPluginsATypeScriptProjectAtReportRunsAsBefore TestRealPluginsInAFolderBookReleases
   TestRealPluginsAReviewListsTheRulesOfTheFiles TestRealPluginsAreApproved
   TestRealPluginsAstGrepTimesAnUntouchedProject TestRealPluginsGolangciLintBuildsASecondFile'
+list5='TestRealPluginsInMoreFoldersSayWhatTheyPrint TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead'
+list6='TestRealPluginsAGoProjectAtReportBuildsAsBefore TestRealPluginsGolangciLintOldFindingsAreRecorded
+  TestRealPluginsEslintTimesANewProject TestRealPluginsTscReadsABaseInAPackageBeside'
 
 # shellcheck disable=SC2086 # a list is split into its names
-listed=$(printf '%s\n' $list1 $list2 $list3 $list4 $list5 | LC_ALL=C sort)
+listed=$(printf '%s\n' $list1 $list2 $list3 $list4 $list5 $list6 | LC_ALL=C sort)
 written=$(git grep -hE '^func TestRealPlugins[A-Za-z0-9_]*\(' -- '*_test.go' | sed 's/^func //; s/(.*//' | LC_ALL=C sort)
 if [ "$listed" != "$written" ]; then
   echo "gate/ci-real-plugins.sh: every TestRealPlugins test is on exactly one list. On the lists:" >&2
@@ -40,7 +41,8 @@ case "${1:-}" in
   3) names=$list3 ;;
   4) names=$list4 ;;
   5) names=$list5 ;;
-  *) echo "usage: gate/ci-real-plugins.sh 1-5|check" >&2; exit 2 ;;
+  6) names=$list6 ;;
+  *) echo "usage: gate/ci-real-plugins.sh 1-6|check" >&2; exit 2 ;;
 esac
 
 if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-hosted ]; then

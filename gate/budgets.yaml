@@ -398,6 +398,7 @@ budgets:
   - {id: ci-real-plugins-3, kind: task, unit: seconds, limit: 480}
   - {id: ci-real-plugins-4, kind: task, unit: seconds, limit: 480}
   - {id: ci-real-plugins-5, kind: task, unit: seconds, limit: 480}
+  - {id: ci-real-plugins-6, kind: task, unit: seconds, limit: 480}
   - {id: ci-explorer-typecheck, kind: task, unit: seconds, limit: 540}
   - {id: ci-explorer-lint, kind: task, unit: seconds, limit: 540}
   - {id: ci-generated, kind: task, unit: seconds, limit: 480}
