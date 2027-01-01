@@ -13,7 +13,10 @@ const installedBin = "node_modules/.bin"
 // installed reads words[0] in s where it is a path to an installed program: the
 // command of that name, which takes the way of every command. Where the project
 // tracks the file, it is a script of the project, and where it tracks a part of
-// the path as a file, why says the step is not followed.
+// the path as a file, why says the step is not followed. The shell may be in
+// another folder than the text says, through CDPATH or a cd that fails, so a
+// program of that name the project tracks in any folder, and a tracked link on
+// the way to one, leave the step not followed too.
 func (f *follower) installed(word string, s shellState) (name string, script bool, why string) {
 	if !plainBin(word) {
 		return "", false, ""
@@ -38,15 +41,29 @@ func (f *follower) installed(word string, s shellState) (name string, script boo
 			return "", false, p + " goes through " + t + ", which the project tracks, so it is not followed"
 		}
 	}
-	return path.Base(p), false, ""
+	name = path.Base(p)
+	if t, ok := f.programs[strings.ToLower(name)]; ok {
+		return "", false, p + " may be " + t + ", which the project tracks, so it is not followed"
+	}
+	if f.link != "" {
+		return "", false, p + " may go through " + f.link + ", which the project tracks, so it is not followed"
+	}
+	return name, false, ""
 }
 
 // trackedAs is the tracked path that is p, whatever the case of its letters.
 func (f *follower) trackedAs(p string) (string, bool) {
 	if f.folded == nil {
-		f.folded = make(map[string]string, len(f.in.Tracked))
+		f.folded, f.programs = make(map[string]string, len(f.in.Tracked)), map[string]string{}
 		for _, t := range f.in.Tracked {
-			f.folded[strings.ToLower(t)] = t
+			low := strings.ToLower(t)
+			f.folded[low] = t
+			if strings.HasSuffix(path.Dir("/"+low), "/"+installedBin) {
+				f.programs[path.Base(low)] = t
+			}
+			if base := path.Base(low); f.link == "" && (base == "node_modules" || base == ".bin") {
+				f.link = t
+			}
 		}
 	}
 	t, ok := f.folded[strings.ToLower(p)]
@@ -55,7 +72,7 @@ func (f *follower) trackedAs(p string) (string, bool) {
 
 // plainBin says a word is a plain path that ends in node_modules/.bin/<name>.
 func plainBin(word string) bool {
-	if strings.ContainsAny(word, "$`*?[{") || strings.Contains(word, unknownWord) || strings.Contains(word, "..") ||
+	if strings.ContainsAny(word, "$`*?[{\\") || strings.Contains(word, unknownWord) || strings.Contains(word, "..") ||
 		strings.HasPrefix(word, "/") || strings.HasPrefix(word, "~") || strings.HasSuffix(word, "/") {
 		return false
 	}

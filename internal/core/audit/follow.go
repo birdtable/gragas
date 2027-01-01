@@ -134,6 +134,10 @@ type follower struct {
 	ownHusky *bool
 	// folded are the tracked paths by their lower case, once they were asked.
 	folded map[string]string
+	// programs are the tracked files of any installed folder by their name, and
+	// link is a tracked file that may be a link to one: both read with folded.
+	programs map[string]string
+	link     string
 }
 
 type readFile struct {

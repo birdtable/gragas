@@ -168,6 +168,7 @@ func TestAnInstalledProgramIsReadAsItsName(t *testing.T) {
 	t.Parallel()
 	for hook, want := range map[string][]string{
 		"node_modules/.bin/vitest run":                {"vitest run"},
+		"{{.TOOLS}}/golangci-lint run":                {"golangci-lint run"},
 		"./node_modules/.bin/eslint .":                {"eslint ."},
 		"web/node_modules/.bin/tsc --noEmit":          {"tsc --noEmit"},
 		"env A=1 node_modules/.bin/vitest run":        {"vitest run"},
@@ -200,6 +201,18 @@ func TestAScriptOfTheProjectIsNoInstalledProgram(t *testing.T) {
 		{"node_modules/.bin/vitest", "Node_Modules", "goes through Node_Modules, which the project tracks"},
 		{"cd web && node_modules/.bin/vitest", "web/node_modules", "goes through web/node_modules, which the project tracks"},
 		{"cd web && node_modules/.bin/vitest", "web/node_modules/.bin/vitest", "is run after `cd web`, in another folder"},
+		// no path that is not plain is looked for at another than the one the shell runs
+		{"{{.WEB}}/node_modules/.bin/vitest run", "web/node_modules/.bin/vitest", "the program's name holds a variable"},
+		{"cd {{.WEB}}/app && node_modules/.bin/vitest", "web/app/node_modules/.bin/vitest", "in a folder that is not known"},
+		{"cd w*b && node_modules/.bin/vitest run", "web/node_modules/.bin/vitest", "in a folder that is not known"},
+		{`node_modules/.bin/vites\t -u`, "node_modules/.bin/vitest", "is not a file of the project"},
+		{`cd w\eb && node_modules/.bin/vitest`, "web/node_modules/.bin/vitest", "in a folder that is not known"},
+		// the shell may be elsewhere than a plain folder says: a program the project tracks anywhere is not read
+		{"export CDPATH=a\ncd web\nnode_modules/.bin/vitest", "a/web/node_modules/.bin/vitest", "may be a/web/node_modules/.bin/vitest, which the project tracks"},
+		{"set +e\ncd nosuch\nnode_modules/.bin/vitest", "node_modules/.bin/vitest", "may be node_modules/.bin/vitest, which the project tracks"},
+		{"node_modules/.bin/vitest", "web/Node_Modules/.bin/Vitest", "may be web/Node_Modules/.bin/Vitest, which the project tracks"},
+		{"cd web && node_modules/.bin/vitest", "a/node_modules", "may go through a/node_modules, which the project tracks"},
+		{"cd web && node_modules/.bin/vitest", "a/x/.bin", "may go through a/x/.bin, which the project tracks"},
 	} {
 		var files map[string]string
 		if c.tracked != "" {

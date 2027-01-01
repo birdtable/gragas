@@ -3,6 +3,7 @@ package audit
 import (
 	"cmp"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -148,7 +149,7 @@ func moved(away, dir string) string {
 	if dir != "" && !strings.HasPrefix(dir, "/") && (tidy(dir) == "" || tidy(dir) == ".") {
 		return away
 	}
-	plain := dir != "" && !strings.ContainsAny(dir, "$`") && !strings.Contains(dir, "..") &&
+	plain := dir != "" && !strings.ContainsAny(dir, "$`*?[{\\") && !strings.Contains(dir, "..") &&
 		!strings.HasPrefix(dir, "/") && !strings.HasPrefix(dir, "~") && !strings.HasPrefix(dir, "-") && !strings.Contains(dir, unknownWord)
 	dir = tidy(dir)
 	to := "after `cd " + dir + "`"
@@ -156,6 +157,22 @@ func moved(away, dir string) string {
 		return unknownFolder(to)
 	}
 	return to
+}
+
+// aWord is a word of a gate's text with its templates, and the cd or pushd it
+// is the folder of.
+var aWord = regexp.MustCompile(`(\b(?:cd|pushd)(?:[ \t]|\\\n)+)?(?:\{\{[^{}]*\}\}|[^\s;&|()<>{}]|[{}])+`)
+
+// toolless takes off the templates that only say where a tool is. One in the
+// folder of a cd, or in the path of an installed program, stays: what it stands
+// for is not known, so neither is the file that is run.
+func toolless(text string) string {
+	return aWord.ReplaceAllStringFunc(text, func(w string) string {
+		if aWord.FindStringSubmatch(w)[1] != "" || strings.Contains(w, "node_modules") && strings.Contains(w, ".bin") {
+			return w
+		}
+		return toolPrefix.ReplaceAllString(w, "")
+	})
 }
 
 // export hands on the value the shell holds for name.
@@ -187,7 +204,7 @@ func (f *follower) shell(file, text string, s shellState) shellState {
 	if !f.spend(len(text) + callCost) {
 		return s
 	}
-	text = template.ReplaceAllLiteralString(toolPrefix.ReplaceAllString(exeExt.ReplaceAllString(text, "$1"), ""), unknownWord)
+	text = template.ReplaceAllLiteralString(toolless(exeExt.ReplaceAllString(text, "$1")), unknownWord)
 	parsed, err := syntax.NewParser(syntax.Variant(syntax.LangBash)).Parse(strings.NewReader(text), "")
 	if err != nil {
 		f.lose(file + " does not parse as shell")
