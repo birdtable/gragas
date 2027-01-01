@@ -1,0 +1,26 @@
+# A throwaway run on its branch, never landed: does a Node step at the sandboxed
+# level start a second Node? The workflow sets no variable of its own.
+name: try-second-node
+
+on:
+  push:
+    branches: [second-node-trial]
+
+permissions:
+  contents: read
+
+jobs:
+  second-node:
+    name: second-node
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: node --version
+      - run: go test -count=1 -v -run '^TestASecondNodeStartsBehindTheBlock$' ./cmd/gragas
