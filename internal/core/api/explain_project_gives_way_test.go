@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,7 +35,8 @@ func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
 		"held by the release": {keyedTool, ".changie.yaml", true, false}, "not held": {keyedTool, ".changie.yaml", false, false},
 		"no config, held": {"go", ".changie.yaml", true, false}, "no config, not held": {"go", ".changie.yaml", false, false},
 		"entries, held": {"eslint", "eslint.config.js", true, false}, "entries, not held": {"eslint", "eslint.config.js", false, false},
-		"entries, no plugin": {"eslint", "eslint.config.js", false, true},
+		"entries, no plugin":         {"eslint", "eslint.config.js", false, true},
+		"entries, reads the project": {"eslint", "eslint.config.js", false, false},
 	} {
 		tool, rows, held, folder := c.tool, c.rows, c.held, "plugins/"+c.tool+"/1.0.0/"
 		doc := releasedBook(t)
@@ -50,6 +52,12 @@ func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
 				doc.Rules[i].Bindings = []model.Binding{b}
 			}
 		}
+		// eslint's entries row gives way to its own names alone, so the row's
+		// file is the plugin's
+		names, project := []string{own}, map[string]string{own: "own\n", rows: "changesDir: .changes\n"}
+		if tool == "eslint" {
+			names, project = eslintNames(), map[string]string{rows: "own\n"}
+		}
 		e := explainWorldOf(t, func(release map[string]string) {
 			release[format.RulebookFile] = releaseJSON(bookText(t, doc))
 			release["presets/"+tool+"/standin.conf"] = "set\n"
@@ -57,13 +65,16 @@ func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
 				release[folder+"plugin.wasm"] = mod
 				release[folder+"plugin.json"] = `{"contract": 4, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "1.0.0", "tool": "` + tool +
 					`", "tool_versions": ">=1.0.0 <3.0.0", "targets": ["config"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false, ` +
-					`"config": {"files": ["` + own + `"]}, "programs": [{"id": "` + tool + `", "path": "bin/x", "version_argv": ["--version"], "versions": ">=1.0.0 <3.0.0"}], "wasm": "` +
+					`"config": {"files": ["` + strings.Join(names, `", "`) + `"]}, "programs": [{"id": "` + tool + `", "path": "bin/x", "version_argv": ["--version"], "versions": ">=1.0.0 <3.0.0"}], "wasm": "` +
 					digest.Prefixed([]byte(mod)) + "\"}\n"
 			}
-		}, map[string]string{own: "own\n", rows: "changesDir: .changes\n"})
+		}, project)
 		p := porttest.NewStandinPlugin()
 		p.Facts.Name, p.Facts.Tool, p.Facts.Targets = tool, tool, []plugin.Target{plugin.TargetConfig}
-		p.Facts.Config = &plugin.ToolConfig{Files: []string{own}, Beside: []string{}}
+		p.Facts.Config = &plugin.ToolConfig{Files: names, Beside: []string{}}
+		if name == "entries, reads the project" {
+			p.Facts.Config.Project = new(true)
+		}
 		p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 		p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
 		var read []string
@@ -103,8 +114,10 @@ func TestExplainReadsTheConfigOfThePluginARowGivesWayTo(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		want, other, word := rows, own, model.ObservedWeaker
-		// eslint's entries row gives way to any plugin that names the config
-		if held || tool == "eslint" {
+		switch {
+		case tool == "eslint":
+			want, other, word = rows, own, model.ObservedAsSet
+		case held:
 			want, other, word = own, rows, model.ObservedAsSet
 		}
 		if len(got.Observations) != 1 || got.Observations[0].Word != word {
