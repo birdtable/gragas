@@ -47,6 +47,8 @@ type scene struct {
 	logged []broken
 	// silent are planted with them: no tool run from its folder names the file.
 	silent []broken
+	// below is asked once check has ended, of a project called from below too.
+	below func(t *testing.T, dir string, env map[string]string)
 	// weaker are lines added one at a time; check in its folder then ends 1 and
 	// a finding names the file. Where ends is 4 it ends 4, with a finding that
 	// holds says and was not there before the line.
@@ -100,6 +102,7 @@ func scenes() []scene {
 		{
 			name:     "one project in svc",
 			projects: []string{"svc"},
+			below:    sameFromBelow,
 			files: map[string]string{
 				"svc/go.mod": goMod, "svc/main.go": goMain,
 				"svc/package.json": manifest, "svc/tsconfig.json": strictTS, "svc/src/one.ts": tsMain,

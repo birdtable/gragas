@@ -197,6 +197,9 @@ func inFolders(t *testing.T, first int) {
 					}
 				}
 			}
+			if s.below != nil {
+				s.below(t, dir, env)
+			}
 			for _, b := range slices.Concat(s.found, s.logged, s.silent) {
 				put(t, filepath.Join(dir, b.at), map[string]string{b.file: b.text})
 			}

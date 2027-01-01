@@ -27,7 +27,10 @@ func (p *pluginTools) placeFillOf(ctx context.Context, a AuditPlugins, from *pin
 			// the shared read run is not named yet, so this read is a run of
 			// its own, and Reads keeps its answer for the comparison
 			a.shared = nil
-			fill.read = a.entries(p.book.Identity.Tested, nil)
+			// it reads the release's own files alone, by their bare names
+			own := a
+			own.released = true
+			fill.read = own.entries(p.book.Identity.Tested, nil)
 		}
 		return fill, nil
 	}
