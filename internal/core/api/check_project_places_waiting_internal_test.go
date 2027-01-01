@@ -95,6 +95,8 @@ func TestANamedPlaceThatTakesInNoFileIsSaid(t *testing.T) {
 	place := model.Place{ID: "views", Shape: "paths", Example: `["a"]`}
 	named := map[string]any{"views": []any{"src/views/**"}}
 	elsewhere := []string{"web/src/screens/a.tsx"}
+	goldens := "cmd/{command}/testdata/{kind}.golden"
+	views := func(pattern string) map[string]any { return map[string]any{"views": []any{pattern}} }
 	for name, c := range map[string]struct {
 		rule   func(*model.Rule)
 		place  func(*model.Place)
@@ -102,19 +104,28 @@ func TestANamedPlaceThatTakesInNoFileIsSaid(t *testing.T) {
 		paths  []string
 		line   bool
 		ends   bool
+		says   string
 	}{
-		"named elsewhere":        {pinned: named, paths: elsewhere, line: true, ends: true},
-		"a rule of the project":  {rule: func(r *model.Rule) { r.Files = []string{"repository"} }, pinned: named, paths: elsewhere, line: true, ends: true},
-		"on trial":               {rule: func(r *model.Rule) { r.Status = model.Trial }, pinned: named, paths: elsewhere, line: true},
-		"proposed":               {rule: func(r *model.Rule) { r.Status = model.Proposed }, pinned: named, paths: elsewhere, line: true},
-		"should":                 {rule: func(r *model.Rule) { r.Strength = model.Should }, pinned: named, paths: elsewhere, line: true},
-		"may":                    {rule: func(r *model.Rule) { r.Strength = model.May }, pinned: named, paths: elsewhere, line: true},
-		"a place that exempts":   {place: func(p *model.Place) { p.Exempts = true }, pinned: named, paths: elsewhere},
-		"a place of words":       {place: func(p *model.Place) { p.Shape = "words" }, pinned: map[string]any{"views": []any{"nats"}}, paths: elsewhere},
-		"takes a file":           {pinned: named, paths: []string{"web/src/views/a.tsx"}},
-		"takes a file of others": {pinned: named, paths: []string{"web/src/screens/a.tsx", "web/src/views/a.json"}},
-		"nothing to match":       {pinned: named, paths: []string{"web/a.go"}},
-		"not named":              {paths: elsewhere},
+		"named elsewhere":            {pinned: named, paths: elsewhere, line: true, ends: true},
+		"a rule of the project":      {rule: func(r *model.Rule) { r.Files = []string{"repository"} }, pinned: named, paths: elsewhere, line: true, ends: true},
+		"on trial":                   {rule: func(r *model.Rule) { r.Status = model.Trial }, pinned: named, paths: elsewhere, line: true},
+		"proposed":                   {rule: func(r *model.Rule) { r.Status = model.Proposed }, pinned: named, paths: elsewhere, line: true},
+		"should":                     {rule: func(r *model.Rule) { r.Strength = model.Should }, pinned: named, paths: elsewhere, line: true},
+		"may":                        {rule: func(r *model.Rule) { r.Strength = model.May }, pinned: named, paths: elsewhere, line: true},
+		"a place that exempts":       {place: func(p *model.Place) { p.Exempts = true }, pinned: named, paths: elsewhere},
+		"a place of words":           {place: func(p *model.Place) { p.Shape = "words" }, pinned: map[string]any{"views": []any{"nats"}}, paths: elsewhere},
+		"takes a file":               {pinned: named, paths: []string{"web/src/views/a.tsx"}},
+		"takes a file of others":     {pinned: named, paths: []string{"web/src/screens/a.tsx", "web/src/views/a.json"}},
+		"nothing to match":           {pinned: named, paths: []string{"web/a.go"}},
+		"not named":                  {paths: elsewhere},
+		"a hole of two folders":      {pinned: views("cmd/{program}/main.go"), paths: []string{"web/src/a.tsx", "web/cmd/repo/add/main.go"}},
+		"a golden of one word":       {pinned: views(goldens), paths: []string{"web/src/a.tsx", "web/cmd/add/testdata/help.golden"}},
+		"a golden of two words":      {pinned: views(goldens), paths: []string{"web/src/a.tsx", "web/cmd/repo/add/testdata/help.golden"}},
+		"no golden":                  {pinned: views(goldens), paths: []string{"web/src/a.tsx", "web/cmd/add/testdata/help.txt"}, line: true, ends: true},
+		"a file a run makes":         {place: func(p *model.Place) { p.Shape = "words" }, pinned: views("reports/eslint.json"), paths: elsewhere},
+		"a hole with a comma":        {pinned: views("src/{a,b}"), paths: []string{"web/src/a.tsx"}, line: true, ends: true, says: "gragas reads the sign { "},
+		"a folder letter for letter": {pinned: views("src/app/[id]"), paths: []string{"web/src/app/[id]/page.tsx"}},
+		"a sign not read":            {pinned: views("src/[ab]*"), paths: []string{"web/src/a.tsx"}, line: true, ends: true, says: "gragas reads the sign [ "},
 	} {
 		r, p := rule, place
 		if c.rule != nil {
@@ -132,7 +143,11 @@ func TestANamedPlaceThatTakesInNoFileIsSaid(t *testing.T) {
 		if !c.ends {
 			continue
 		}
-		for _, says := range []string{"a.b.1", "views", "src/views/**", "mend the pattern", "until the file is there", "skip"} {
+		wanted := []string{"a.b.1", "views", "mend the pattern", "until the file is there", "skip"}
+		if c.says != "" {
+			wanted = append(wanted, c.says)
+		}
+		for _, says := range wanted {
 			if len(got) == 1 && !strings.Contains(got[0].Msg, says) {
 				t.Errorf("%s: %q does not say %q", name, got[0].Msg, says)
 			}

@@ -45,7 +45,7 @@ func TestCheckReadsTheFilesARuleIsAbout(t *testing.T) {
 		ends   bool
 	}{
 		"no file to judge":     {files: "**/*.rs", want: "go.errors.1 has no file to judge yet (**/*.rs)"},
-		"a place with 0 files": {files: "**/*.tsx", places: map[string]any{"views": []any{"a/**"}}, want: "go.errors.1 not checked: the place views (a/**) takes in no tracked file", ends: true},
+		"a place with 0 files": {files: "**/*.tsx", places: map[string]any{"views": []any{"a/**"}}, want: "go.errors.1 not checked in full: the place views (a/**) takes in no tracked file", ends: true},
 	} {
 		e := placedWorldOf(t, "\n", c.places, map[string]string{"src/page.tsx": "export const Page = 1\n"}, func(book *model.Book) {
 			at := slices.IndexFunc(book.Rules, func(r model.Rule) bool { return r.ID == "go.errors.1" })

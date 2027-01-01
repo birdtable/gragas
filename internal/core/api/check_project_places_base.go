@@ -154,10 +154,12 @@ func weaker(d model.Place, before, after, files []string) string {
 	return fmt.Sprintf("%s%s and %d more", says, audit.Unlogged(over[0]), len(over)-1)
 }
 
-// takes is whether a pattern takes the file in, itself or by a folder above it.
+// takes is whether a pattern takes the file in, itself or by a folder above it:
+// as a path that is there letter for letter, such as one of a folder [id], or
+// as a glob, in which a hole {word} stands for a name.
 func takes(patterns []string, file string) bool {
 	for at := file; at != "." && at != "/"; at = path.Dir(at) {
-		if slices.ContainsFunc(patterns, func(p string) bool { return project.PathGlob(p, at) }) {
+		if slices.ContainsFunc(patterns, func(p string) bool { return p == at || project.PathGlob(holeGlob(p), at) }) {
 			return true
 		}
 	}

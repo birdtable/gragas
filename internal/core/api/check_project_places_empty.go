@@ -84,12 +84,16 @@ func (f *emptyFound) rows() []model.NotChecked {
 		p := f.at[label]
 		said := "files that match what " + string(p.rule) + " is about (" + strings.Join(p.files, ", ") + "): " + strconv.Itoa(p.match)
 		if len(p.must) == 0 {
-			out = append(out, model.NotChecked{Msg: label + " takes in 0 files, and " + said})
+			out = append(out, model.NotChecked{Msg: label + " takes in 0 files, and " + said + unreadSign(p.values)})
 			continue
 		}
+		sign, how := unreadSign(p.values), " takes in no tracked file"
+		if sign != "" {
+			how = " could not be matched"
+		}
 		out = append(out, model.NotChecked{Contract: true, Counted: true, Cause: model.CauseEmptyPlace,
-			Msg: strings.Join(p.must, ", ") + " not checked: the place " + label + " (" + strings.Join(p.values, ", ") + ") takes in no tracked file, and " + said +
-				"; mend the pattern, take " + label + " out of the pin's places until the file is there, or skip the rule with a reason in the pin"})
+			Msg: strings.Join(p.must, ", ") + " not checked in full: the place " + label + " (" + strings.Join(p.values, ", ") + ")" + how + ", and " + said +
+				"; mend the pattern, take " + label + " out of the pin's places until the file is there, or skip the rule with a reason in the pin" + sign})
 	}
 	return out
 }
