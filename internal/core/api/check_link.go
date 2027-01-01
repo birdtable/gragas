@@ -154,7 +154,7 @@ func outOfRange(tested *model.Tested, served map[string]port.Plugin) []link.Rang
 // list here, before a line of it is cut and quoted; its path is the true one,
 // which the link sorts by. A book that makes no file compares none.
 func stalePresets(ctx context.Context, p port.Ports, root model.Root, rep BookReport, chain model.Chain, served map[string]port.Plugin) ([]link.StalePreset, int, error) {
-	gen, err := generatePresets(ctx, p, root, rep.Book, chain, served)
+	gen, err := generatePresets(ctx, p, root, rep.Book, chain, toldOwn(served, rep.Book, rep.Checkers))
 	// a refusal leaves the files of the other tools, which are compared and
 	// answered with it
 	if _, refused := errors.AsType[*presetsRefused](err); err != nil && !refused || len(gen.Files) == 0 {

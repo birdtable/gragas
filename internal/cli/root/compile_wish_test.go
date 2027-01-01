@@ -11,8 +11,9 @@ import (
 )
 
 // TestAProjectsCheckAndBuildsAskForTheCompiler: of the commands run here,
-// check, preset, upgrade and init run in a project ask the host for its
-// compiler, once, and every other leaves the host on its interpreter. Every
+// check, preset, upgrade and init run in a project, and prove in a rulebook, ask
+// the host for its compiler, once, and every other leaves the host on its
+// interpreter. Every
 // command of the tree has a row, so one added later is red until it has one.
 // Where the wish is an error the command ends there.
 // Planted failure: the wish made where the host is, which every command pays.
@@ -67,7 +68,8 @@ func TestAProjectsCheckAndBuildsAskForTheCompiler(t *testing.T) {
 		"explain":             {args: []string{"explain", "std.errors.2"}},
 		"waive":               {args: []string{"waive", "std.errors.2"}},
 		"preset":              {args: []string{"preset"}, rulebook: true},
-		"prove":               {args: []string{"prove"}, rulebook: true},
+		"prove":               {args: []string{"prove"}, rulebook: true, want: 1},
+		"prove --show":        {args: []string{"prove", "--show"}, rulebook: true},
 		"release":             {args: []string{"release"}, rulebook: true},
 		"release review":      {args: []string{"release", "review", "no-loops", "--reviewer", "me"}, rulebook: true},
 		"release tag":         {args: []string{"release", "tag"}, rulebook: true},
