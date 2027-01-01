@@ -65,7 +65,7 @@ got=$(git -C "$dir" rev-parse HEAD)
 run=$(printf '%s\n' $names | paste -s -d '|' -)
 log=$(mktemp "${RUNNER_TEMP:?}/real-plugins.XXXXXX")
 code=0
-go test -count=1 -v -timeout 7m-run "^($run)\$" ./internal/journeys ./internal/host/plugin > "$log" 2>&1 || code=$?
+go test -count=1 -v -timeout 6m -run "^($run)\$" ./internal/journeys ./internal/host/plugin > "$log" 2>&1 || code=$?
 cat "$log"
 [ "$code" -eq 0 ] || exit "$code"
 for name in $names; do
