@@ -2,6 +2,7 @@ package main
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -27,14 +28,20 @@ func TestTheStandingQueries(t *testing.T) {
 // each way a binding counts, blocked ones among them. The store is made as the
 // wiring makes it, so its fill runs on the empty rulebook too. Risk: the tests
 // of the core pass on the fake while the view says another standing, or the
-// fill reads a table that load did not declare.
+// fill reads a table that load did not declare. The rules are asked for a few at
+// a time, a rule's standing reading its own rows alone: a query of a whole batch
+// can pass the limit on a query under the race detector.
 func theFakeAnswersAsTheViewDoes(t *testing.T) {
 	t.Helper()
 	rules, grid, chain := scaletest.StandingRules()
 	answer := func(s port.Store) []model.Held {
-		held, err := coreapi.ViewStanding(t.Context(), port.Ports{Store: s}, nil, model.Book{Rules: rules}, grid, chain)
-		if err != nil {
-			t.Fatal("the fake against the view: ", err)
+		var held []model.Held
+		for few := range slices.Chunk(rules, 200) {
+			got, err := coreapi.ViewStanding(t.Context(), port.Ports{Store: s}, nil, model.Book{Rules: few}, grid, chain)
+			if err != nil {
+				t.Fatal("the fake against the view: ", err)
+			}
+			held = append(held, got...)
 		}
 		return held
 	}
