@@ -1,0 +1,73 @@
+# A throwaway run of one journey on its branch. It is never landed.
+name: try-keep-value
+
+on:
+  push:
+    branches: [try-keep-value]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  journey:
+    name: journey ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - run: |
+          code=0
+          go test -count=1 -v -timeout 20m -run '^TestAWeakerValueKeptAtATerminalEndsCheckDone$' ./internal/journeys > "$RUNNER_TEMP/try.txt" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/try.txt"
+          [ "$code" -eq 0 ]
+          grep -q -e '--- PASS: TestAWeakerValueKeptAtATerminalEndsCheckDone ' "$RUNNER_TEMP/try.txt"
+
+  # The stand-in leaves the pin's change out of build, so the built file is without the changed value. This job is
+  # green only where the test stops at the line that reads the built file.
+  planted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - run: |
+          f=internal/journeys/keep_value_test.go
+          sed -i 's/packages, changed = r\.Packages, r\.Changed$/packages = r.Packages/' "$f"
+          sed -i 's/t\.Errorf("the built file does not give/t.Fatalf("the built file does not give/' "$f"
+          [ "$(git diff --numstat -- "$f" | cut -f1)" = 2 ]
+          git diff -- "$f"
+          code=0
+          go test -count=1 -v -timeout 20m -run '^TestAWeakerValueKeptAtATerminalEndsCheckDone$' ./internal/journeys > "$RUNNER_TEMP/try.txt" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/try.txt"
+          [ "$code" -ne 0 ]
+          grep -q -e '--- FAIL: TestAWeakerValueKeptAtATerminalEndsCheckDone ' "$RUNNER_TEMP/try.txt"
+          grep -e 'keep_value_test.go:[0-9]*: the built file does not give the value the project had' "$RUNNER_TEMP/try.txt"
+          # The three failures the test can report and go on from, all before that line.
+          ! grep -e 'the run does not print the line to take out' -e 'and no other line of a rule' -e "the project's own file is" "$RUNNER_TEMP/try.txt"
