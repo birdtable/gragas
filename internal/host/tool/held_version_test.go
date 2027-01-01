@@ -129,8 +129,9 @@ func TestTheStartCheckIsAskedOnlyWithTheBlockSet(t *testing.T) {
 // TestAHeldVersionRunThatIsEndedSaysItWasBehindTheBlock: a tool that runs past
 // its deadline, or prints past its cap, when asked its version behind the
 // block is told with the words that say where it was asked, since one that
-// waits for what the block denies answers the same line typed by hand. With
-// the block not set the words are as they were.
+// waits for what the block denies answers the same line typed by hand, and
+// that the block may be the cause, with the way out. With the block not set
+// the words are as they were.
 // Planted: the words left as the open run's (the held rows red).
 func TestAHeldVersionRunThatIsEndedSaysItWasBehindTheBlock(t *testing.T) {
 	t.Parallel()
@@ -154,8 +155,8 @@ func TestAHeldVersionRunThatIsEndedSaysItWasBehindTheBlock(t *testing.T) {
 			tl.Bound(versionWait, row.most)
 			_, err := tl.Bind(t.Context(), scriptScope(t, root, stepManifest(), model.Isolated, &notes{}))
 			e, ok := errors.AsType[*tool.Ended](err)
-			if !ok || e.Why != why || strings.Contains(err.Error(), askedBehind) != block {
-				t.Errorf("%s, block %v: %v; want it ended so, saying %q only behind it", why, block, err, askedBehind)
+			if !ok || e.Why != why || strings.Contains(err.Error(), askedBehind) != block || strings.Contains(err.Error(), model.MayBeTheBlock) != block {
+				t.Errorf("%s, block %v: %v; want it ended so, saying %q and that the block may be the cause only behind it", why, block, err, askedBehind)
 			}
 		}
 	}

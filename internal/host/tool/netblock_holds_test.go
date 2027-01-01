@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-testkit/fake"
 	"github.com/birdtable/gragas/internal/host/tool"
@@ -116,5 +117,20 @@ func TestWithTheBlockSetAToolTheChildCouldNotStartMayBeTheBlocks(t *testing.T) {
 		if !errors.Is(err, port.ErrRefused) || strings.Contains(err.Error(), model.MayBeTheBlock) != row.block {
 			t.Errorf("%s: %v; want refused, saying the block may be the cause: %v", claim, err, row.block)
 		}
+	}
+}
+
+// TestWithTheBlockSetAClaimPastItsDeadlineIsOfferedNoWayOut: a claim's command
+// that is ended is not told the block may be the cause, since the setting none
+// runs no claim. Risk: a way out that is not there.
+// Planted: the sentence added to every ended run (red).
+func TestWithTheBlockSetAClaimPastItsDeadlineIsOfferedNoWayOut(t *testing.T) {
+	t.Parallel()
+	prog := program(t, private(t)+"/lint-a", []fake.Step{fake.Sleep(2 * time.Minute)})
+	c := model.TryCommand{Root: model.Root(private(t)), Name: "lint-a", Program: prog,
+		Scratch: model.Scratch{Dir: private(t), Level: model.Sandboxed, Seconds: 1}}
+	_, err := tool.New(blocked(t, private(t), prog)).TryCommand(t.Context(), c)
+	if e, ok := errors.AsType[*tool.Ended](err); !ok || e.Why != tool.EndedDeadline || strings.Contains(err.Error(), model.WithoutBlock) {
+		t.Errorf("%v; want it ended by its deadline and no way out offered", err)
 	}
 }

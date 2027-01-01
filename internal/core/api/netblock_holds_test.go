@@ -137,40 +137,83 @@ func TestWithTheBlockSetAReadWithNoBlockEndsAsSandboxMissing(t *testing.T) {
 	}
 }
 
+// ownRefusal is a Steps whose every run answers err, as a runner does that
+// did not start or did not finish a program.
+type ownRefusal struct {
+	port.Steps
+	err error
+}
+
+func (o ownRefusal) Bind(ctx context.Context, s plugin.Scope) (port.StepRunner, error) {
+	r, err := o.Steps.Bind(ctx, s)
+	if err != nil {
+		return nil, fmt.Errorf("%w", err)
+	}
+	return refusingRunner{r, o.err}, nil
+}
+
+type refusingRunner struct {
+	port.StepRunner
+	err error
+}
+
+func (r refusingRunner) Run(context.Context, int, int, plugin.Step) (plugin.Result, error) {
+	return plugin.Result{}, r.err
+}
+
 // TestWithTheBlockSetAReadWhoseRunFailedMayBeTheBlocks: a read of a config
-// whose run exited non-zero, and that the plugin then could not answer, says
-// the block may be the cause and what the way out is. A run that exited 0, and
-// any read with the setting none, say what they said. Risk: gragas check ends
-// not ready with no word of the setting that stops it.
+// that ran a program and that the plugin then could not answer says, once,
+// the block may be the cause and what the way out is, whether the run exited
+// non-zero or 0, was cut at its cap or ended by a limit. A read that ran
+// nothing, one whose runner refused the program or was not ready for it, which
+// says its own way out, and any read with the setting none, say what they
+// said. Risk: gragas check ends not ready with no word of the
+// setting that stops it.
+// Planted: the block named only after a run that exited non-zero (the row of
+// the run that ended 0 red).
 func TestWithTheBlockSetAReadWhoseRunFailedMayBeTheBlocks(t *testing.T) {
 	t.Parallel()
+	const own = "no rule list was printed"
 	for name, row := range map[string]struct {
-		held bool
-		exit int
-		want bool
+		held, idle, cut bool
+		exit            int
+		runner          error
+		want            int
 	}{
-		"held, the run failed":  {held: true, exit: 2, want: true},
-		"held, the run ended 0": {held: true},
-		"not held":              {exit: 2},
+		"held, the run failed":             {held: true, exit: 2, want: 1},
+		"held, the run ended 0":            {held: true, want: 1},
+		"held, the run was cut at its cap": {held: true, cut: true, want: 1},
+		"held, nothing ran":                {held: true, idle: true},
+		"held, the run was ended":          {held: true, runner: errors.New(own), want: 1},
+		"held, the runner refused":         {held: true, runner: fmt.Errorf("%s: %w", own, port.ErrRefused)},
+		"held, the runner was not ready":   {held: true, runner: fmt.Errorf("%s: %w", own, port.ErrStepNotReady)},
+		"not held":                         {exit: 2},
 	} {
 		oneStep := func(in plugin.PlanRequest) (plugin.PlanResponse, error) {
-			if len(in.Have) > 0 {
+			if row.idle || len(in.Have) > 0 {
 				return plugin.PlanResponse{Final: true}, nil
 			}
 			return plugin.PlanResponse{Steps: []plugin.Step{{Run: &plugin.Run{Program: "ast-grep", Argv: []string{"scan"}}}}}, nil
 		}
 		refuses := func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-			return plugin.EntriesResponse{}, errors.New("no rule list was printed")
+			return plugin.EntriesResponse{}, errors.New(own)
 		}
 		w, a, _ := auditWorld(t, refuses, oneStep)
-		w.SeedStep("ast-grep", plugin.Result{Kind: plugin.KindRun, Exit: &row.exit})
+		ran := plugin.Result{Kind: plugin.KindRun, Exit: &row.exit}
+		if row.cut {
+			ran = plugin.Result{Kind: plugin.KindRun, Cut: &row.cut}
+		}
+		w.SeedStep("ast-grep", ran)
 		if row.held {
 			a.Sandbox = &allHeld{}
 		}
+		if row.runner != nil {
+			a.Steps = ownRefusal{a.Steps, row.runner}
+		}
 		call, _, _ := coreapi.PluginAuditEntries(a, nil)("ast-grep")
 		_, err := call(t.Context(), auditRequest("{}\n"))
-		if err == nil || !strings.Contains(err.Error(), "no rule list was printed") || strings.Contains(err.Error(), model.MayBeTheBlock) != row.want {
-			t.Errorf("%s: %v; want the plugin's words, and the block named: %v", name, err, row.want)
+		if err == nil || !strings.Contains(err.Error(), own) || strings.Count(err.Error(), model.MayBeTheBlock) != row.want {
+			t.Errorf("%s: %v; want the plugin's words, and the block named %d times", name, err, row.want)
 		}
 	}
 }

@@ -2,47 +2,53 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
-// noting is a read's runner that says in failed whether a run of it exited
-// non-zero.
+// noting is a read's runner that says in seen what it did of the read's runs.
 type noting struct {
 	together
-	failed *bool
+	seen *runsSeen
+}
+
+// runsSeen is whether a runner ran a program, and whether it refused one or was
+// not ready for it, which it then says with its own way out.
+type runsSeen struct{ ran, refused bool }
+
+func (s *runsSeen) note(err error, steps ...plugin.Step) {
+	s.ran = s.ran || slices.ContainsFunc(steps, func(p plugin.Step) bool { return p.Run != nil })
+	s.refused = s.refused || errors.Is(err, port.ErrRefused) || errors.Is(err, port.ErrStepNotReady)
 }
 
 func (n noting) Run(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error) {
 	res, err := n.together.Run(ctx, round, step, s)
-	n.note(res)
+	n.seen.note(err, s)
 	if err != nil {
 		return res, fmt.Errorf("%w", err)
 	}
 	return res, nil
 }
 
-// Together is together's, each of its results noted.
+// Together is together's, its steps noted where it ran them.
 func (n noting) Together(ctx context.Context, round int, steps []plugin.Step) ([]plugin.Result, int, bool, error) {
 	got, at, ok, err := n.together.Together(ctx, round, steps)
-	for _, res := range got {
-		n.note(res)
+	if ok || err != nil {
+		n.seen.note(err, steps...)
 	}
 	return got, at, ok, err
 }
 
-func (n noting) note(res plugin.Result) {
-	if res.Exit != nil && *res.Exit != 0 {
-		*n.failed = true
-	}
-}
-
-// blockMayBe is err of a read, and where the settings hold every program and a
-// run of it failed, with the block named as what may be why.
-func (r pluginRead) blockMayBe(err error, failed bool) error {
-	if !failed || r.sandbox.Floor() != model.Sandboxed {
+// blockMayBe is err of a read, and where the settings hold every program and
+// the read ran one, with the block named as what may be why, unless the runner
+// refused it or the read was cancelled.
+func (r pluginRead) blockMayBe(ctx context.Context, err error, seen runsSeen) error {
+	if !seen.ran || seen.refused || ctx.Err() != nil || r.sandbox.Floor() != model.Sandboxed {
 		return err
 	}
 	return fmt.Errorf("%w; %s", err, model.MayBeTheBlock)
