@@ -1,0 +1,180 @@
+# A trial, read by a person and never merged: web, cli and goparts, each from an empty folder, and one go project
+# with a record of old findings and no merge base, on one gragas commit; the control walks the commit below the change
+# the same way. The three must end 0; the fourth must end as the control ends. One more job runs one journey with the
+# real plugins. It holds no token that could write and uploads nothing. It may end red: the red lines are what it is for.
+name: trial-walk-last-drain
+
+on:
+  push:
+    branches: [walk-last-drain]
+
+permissions:
+  contents: read
+
+env:
+  # The gragas walked, and the commit below the change.
+  HEAD_SHA: e34d0013e3c8e0867feb82b0b8a7932878819da6
+  BASE_SHA: cc80a14f7350fbdb798fe215bd6fe24c97f8043d
+  # The rulebook that sets the projects up: the commit gate/ci-try-empty.sh names.
+  RULEBOOK_SHA: b7cf0fdfb6b6c8c08729611cb950ce8694d4a742
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  walk:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [web, cli, goparts, old-counts]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: the rulebook at its commit
+        run: |
+          git clone --quiet --no-checkout https://github.com/birdtable/rulebook.git "$RUNNER_TEMP/rulebook-src"
+          cd "$RUNNER_TEMP/rulebook-src"
+          git checkout --quiet --detach "$RULEBOOK_SHA"
+          # a tag made after that commit would be taken for the last release: dropped, in this clone alone
+          declared=$(jq -r .version rulebook/rulebook.json)
+          for tag in $(git tag --list 'v*'); do
+            highest=$(printf '%s\n%s\n' "v$declared" "$tag" | sort -V | tail -n 1)
+            [ "$highest" = "v$declared" ] || git tag -d "$tag"
+          done
+      # the block needs a user namespace, which this image restricts by default
+      - name: user namespaces for the block
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: the walk, written
+        run: |
+          BASE_FULL=$(git rev-parse --verify "$BASE_SHA^{commit}")
+          echo "BASE_FULL=$BASE_FULL" >>"$GITHUB_ENV"
+          cat >"$RUNNER_TEMP/walk.sh" <<'WALK'
+          # usage, from the rulebook checkout's root: bash walk.sh <head|base> <web|cli|goparts|old-counts> <gragas sha>
+          set -euo pipefail
+          . .github/ci/gragas-tries-lib.sh
+          guard walk.sh
+          . .github/ci/gragas-project.sh
+          side=$1 project=$2 sha=$3
+          work=${RUNNER_TEMP:?}/walk-$side
+          root=$PWD
+          p=$work/project
+          mkdir "$work"
+          build_gragas "$sha"
+          rulebook_source
+          source=$work/build/source
+          # a build from a sha has no version stamp, and calls itself older than the release asks for.
+          engine=v$(jq -er .min_engine "$work/rulebook/rulebook.json")
+          stamped "$work/stamped/gragas" ""
+          gragas=$work/stamped/gragas
+          fetch_tools
+
+          # run_check <stage>: check's screen and its rows that were not checked; its exit code is printed and kept.
+          run_check() {
+            code=0
+            gg "$p" check >"$work/$1.txt" 2>&1 || code=$?
+            cat "$work/$1.txt"
+            gg "$p" check --json >"$work/$1.json" 2>"$work/$1.err" || true
+            jq '.not_checked' "$work/$1.json" || cat "$work/$1.json" "$work/$1.err"
+            echo "WALK $side $project $1: gragas check ended $code"
+          }
+          moved() {
+            committed "$p" "$1"
+            git -C "$p" branch -f base
+          }
+
+          case $project in
+          web)
+            set_up "$p" react all
+            moved set-up
+            ;;
+          cli)
+            set_up "$p" go all
+            moved set-up
+            ;;
+          goparts)
+            set_up "$p" gates all
+            # a project of the part gates names its check folders, or check ends not ready over that alone
+            echo '{"check_folders":["scripts"],"checks":[],"format":1}' >"$p/.gragas/checks.json"
+            mkdir -p "$p/scripts"
+            echo 'go build ./...' >"$p/scripts/build.sh"
+            # a script nothing calls is a finding of its own: the CI workflow set_up wrote calls it
+            echo '      - run: bash scripts/build.sh' >>"$p/.github/workflows/ci.yml"
+            moved set-up
+            ;;
+          old-counts)
+            set_up "$p" go all
+            printf '%s\n' '{"format":1,"kind":"findings-tool","tool":"golangci-lint"}' \
+              '{"count":2,"file":"main.go","format":1,"kind":"findings","rule":"go.errors.1","tool":"golangci-lint"}' \
+              >>"$p/.gragas/baseline.jsonl"
+            committed "$p" counts
+            # a base with no history in common: there is no merge base
+            empty=$(git -C "$p" hash-object -w -t tree /dev/null)
+            git -C "$p" branch -f base "$(git -C "$p" commit-tree -m unrelated "$empty")"
+            ;;
+          *)
+            echo "no such project: $project"
+            exit 1
+            ;;
+          esac
+          run_check last
+          echo "$code" >"${RUNNER_TEMP:?}/code-$side"
+          if [ "$project" = old-counts ]; then
+            [ "$side" = base ] || [ "$code" = "$(cat "$RUNNER_TEMP/code-base")" ] ||
+              { echo "::error::$side $project: check ends $code, and the control ended $(cat "$RUNNER_TEMP/code-base")"; exit 1; }
+          else
+            [ "$code" = 0 ] || { echo "::error::$side $project: the last check ends $code, not 0"; exit 1; }
+          fi
+          WALK
+      - name: control, the commit below the change
+        continue-on-error: true
+        working-directory: ${{ runner.temp }}/rulebook-src
+        run: bash "$RUNNER_TEMP/walk.sh" base ${{ matrix.project }} "$BASE_FULL"
+      - name: the walk
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/rulebook-src
+        run: bash "$RUNNER_TEMP/walk.sh" head ${{ matrix.project }} "$HEAD_SHA"
+
+  depguard:
+    name: depguard
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sh gate/ci-prepare.sh
+      - name: the folder depguard lets go, with the real plugins
+        env:
+          GOFLAGS: -mod=readonly
+          GOWORK: "off"
+        run: |
+          set -eu
+          plugins=d9a515744df580dca88f671c222f28fdd040a764
+          GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --quiet --no-checkout https://github.com/birdtable/gragas-plugins.git .gragas/real-plugins
+          git -C .gragas/real-plugins checkout --quiet --detach "$plugins"
+          code=0
+          go test -count=1 -v -timeout 6m -run '^TestRealDepguardLetsTheExcludedFolderGoAndNoOther$' ./internal/journeys > "$RUNNER_TEMP/one.log" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/one.log"
+          [ "$code" -eq 0 ] || exit "$code"
+          grep -q -e '--- PASS: TestRealDepguardLetsTheExcludedFolderGoAndNoOther ' "$RUNNER_TEMP/one.log"
