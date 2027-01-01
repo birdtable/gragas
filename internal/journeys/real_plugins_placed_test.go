@@ -127,11 +127,18 @@ func TestRealPluginsInAFolderSayWhatTheyPrint(t *testing.T) {
 				ci = append(ci, follow(t, dir, p, host, programs, lines[p])...)
 				programs.astGrep(t, filepath.Join(dir, p), host, lines[p])
 			}
+			for _, line := range s.steps {
+				ci = append(ci, "      - run: |\n          "+line+"\n")
+			}
 			if len(ci) > 0 {
 				put(t, dir, map[string]string{".github/workflows/ci.yml": "on:\n  pull_request:\njobs:\n  gate:\n    runs-on: ubuntu-latest\n    steps:\n" + strings.Join(ci, "")})
 			}
 			commitAll(t, dir, env)
 			programs.name(t, env)
+			if s.asked != nil {
+				s.asked(t, dir, env)
+				commitAll(t, dir, env)
+			}
 			for _, p := range s.projects {
 				r := run(t, filepath.Join(dir, p), env, "check")
 				t.Logf("%s: check ended %d\n%s%s", p, r.code, r.stdout, r.stderr)

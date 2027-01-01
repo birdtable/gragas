@@ -1,6 +1,8 @@
 package journeys
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -22,6 +24,11 @@ type scene struct {
 	name     string
 	files    map[string]string
 	projects []string
+	// steps are command lines a CI step at the root takes because check's own row prints them: init prints no CI
+	// line for a Go tool in a folder with no go.mod.
+	steps []string
+	// asked does the rest of what check's rows ask of a person before it ends 0.
+	asked func(t *testing.T, dir string, env map[string]string)
 	// found are planted after check has ended 0; each tool names its file.
 	found []broken
 	// silent are planted with them: no tool run from its folder names the file.
@@ -73,6 +80,16 @@ func scenes() []scene {
 					`"reason":"written by a generator","owner":"team-a","expires":"2099-01-01","exit":"go.mod"}]}` + "\n",
 				"svc2/go.mod": strings.Replace(goMod, "svc", "svc2", 1), "svc2/main.go": goMain, "svc2/gen/doc.go": "package gen\n",
 			},
+			// the placed file is what the printed line passes, so svc's own config is read no more
+			asked: func(t *testing.T, dir string, env map[string]string) {
+				t.Helper()
+				svc := filepath.Join(dir, "svc")
+				put(t, svc, map[string]string{".gragas/presets/golangci-lint/project.yml": read(t, svc, ".golangci.yml")})
+				ends(t, "preset in svc", run(t, svc, env, "preset", "--apply"), 0, "done")
+				if err := os.Remove(filepath.Join(svc, ".golangci.yml")); err != nil {
+					t.Fatal(err)
+				}
+			},
 			silent: []broken{
 				{tool: "golangci-lint", at: "svc", file: "gen/drop.go", text: "package gen\n\nimport \"os\"\n\nfunc drop() { os.Remove(\"x\") }\n"},
 			},
@@ -100,9 +117,14 @@ func scenes() []scene {
 			name:     "packages below the root's .gragas",
 			projects: []string{"."},
 			files: map[string]string{
-				"package.json": manifest, "tsconfig.json": `{"compilerOptions":{"strict":true},"files":["one.ts"]}` + "\n", "one.ts": tsMain,
+				"package.json": manifest, "tsconfig.json": `{"compilerOptions":{"strict":true},"include":["one.ts"]}` + "\n", "one.ts": tsMain,
 				"web/package.json": manifest, "web/tsconfig.json": strictTS, "web/src/one.ts": tsMain,
 				"lib/package.json": manifest, "lib/src/one.ts": tsMain,
+			},
+			steps: []string{"golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml"},
+			asked: func(t *testing.T, dir string, _ map[string]string) {
+				t.Helper()
+				put(t, dir, map[string]string{"web/.gragas/manifest.json": `{"format":1,"kinds":[],"parts":["go"]}` + "\n"})
 			},
 			weaker: []broken{
 				{tool: "tsc", at: ".", file: "web/tsconfig.json", text: `{"compilerOptions":{"strict":false},"include":["src"]}` + "\n"},

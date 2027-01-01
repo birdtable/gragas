@@ -14,8 +14,12 @@ import (
 const pnpmPinned = "pnpm@12.26.0+sha512.5b4e5e08e703dcbc8bfe091e747d1cf70b3449d96da39137b050cb4904f3eaa4ce3cf9e45fb09a3290a64f03d8e8b370f95b90ef9a937fd00fb39f83348345a9"
 
 // pnpmWorkspace is one pnpm project: what its root links, and the other typescript a second member of the workspace
-// puts in the same store. jiti is eslint's peer, so eslint's folder in the store carries it in its name.
-type pnpmWorkspace struct{ eslint, typescript, other string }
+// puts in the same store. jiti is eslint's peer, so eslint's folder in the store carries it in its name. served says
+// the plugins serve what the root links.
+type pnpmWorkspace struct {
+	eslint, typescript, other string
+	served                    bool
+}
 
 // pnpmBook is the small book of the folder projects with one must rule for eslint and one for tsc.
 func pnpmBook() map[string]string {
@@ -33,13 +37,24 @@ func pnpmBook() map[string]string {
 	return book
 }
 
+// pnpmTested is a grid whose tested set names eslint and tsc at w's versions.
+func pnpmTested(w pnpmWorkspace) string {
+	return `{"contract":"3.3","cells":[],"tested_set":{"minimum_engine":"0.13.0","tools":[` +
+		`{"tool":"eslint","version":"` + w.eslint + `"},{"tool":"tsc","version":"` + w.typescript + `"}]}}` + "\n"
+}
+
 // pnpmChecked sets up w with a release of pnpmBook made with the plugins in plugins, installs it with pnpm, follows
-// what init printed but the install lines, and gives what check says.
+// what init printed, and gives what check says. Of the install lines it runs the one for the programs outside the
+// project, and where w is served the pnpm add line too, whole: the root then links the eslint that line names.
 func pnpmChecked(t *testing.T, plugins string, w pnpmWorkspace) result {
 	t.Helper()
 	env := ruleEnv(t)
 	shortFolders(t, env)
-	source := builtSourceOf(t, env, pnpmBook())
+	book := pnpmBook()
+	if w.served {
+		book["proof/grid.json"] = pnpmTested(w)
+	}
+	source := builtSourceOf(t, env, book)
 	for _, name := range []string{"eslint", "tsc"} {
 		realApproved(t, source, plugins, name)
 	}
@@ -47,12 +62,17 @@ func pnpmChecked(t *testing.T, plugins string, w pnpmWorkspace) result {
 	built := source.release(t, "")
 
 	dir := newFolder(t)
+	// tsc reads a config that names its files by files in part only, and a rule not read whole is not judged
+	members := `"files"`
+	if w.served {
+		members = `"include"`
+	}
 	put(t, dir, map[string]string{
 		"package.json": `{"name":"root","private":true,"type":"module","packageManager":"` + pnpmPinned + `",` +
 			`"devDependencies":{"eslint":"` + w.eslint + `","jiti":"2.6.1","typescript":"` + w.typescript + `"}}` + "\n",
 		"pnpm-workspace.yaml":     "packages:\n  - packages/*\n",
 		"packages/b/package.json": `{"name":"b","private":true,"devDependencies":{"typescript":"` + w.other + `"}}` + "\n",
-		"tsconfig.json":           `{"compilerOptions":{"noEmit":true},"files":["a.ts"]}` + "\n",
+		"tsconfig.json":           `{"compilerOptions":{"noEmit":true},` + members + `:["a.ts"]}` + "\n",
 		"a.ts":                    "export const a = 1;\n",
 		"a.js":                    "export const b = 1;\n",
 		".gitignore":              "node_modules/\n",
@@ -89,19 +109,10 @@ func pnpmChecked(t *testing.T, plugins string, w pnpmWorkspace) result {
 	var imports, exported string
 	for _, l := range wiringLines(t, plan.stdout) {
 		switch {
-		// what the config imports is installed as printed, but eslint and typescript stay at the versions the case links
-		case l.Kind == "install" && strings.HasPrefix(l.Text, "pnpm add "):
-			words := strings.Fields(l.Text)
-			for i, word := range words {
-				if strings.HasPrefix(word, "eslint@") {
-					words[i] = "eslint@" + w.eslint
-				} else if strings.HasPrefix(word, "typescript@") {
-					words[i] = "typescript@" + w.typescript
-				}
-			}
-			line := "corepack " + strings.Join(words, " ")
-			if said, err := pasted(t, dir, host, line); err != nil {
-				t.Fatalf("%q: %v\n%s", line, err, said)
+		// what the config imports, which the case of versions not served leaves out: following it would move them
+		case w.served && l.Kind == "install" && strings.HasPrefix(l.Text, "pnpm add "):
+			if said, err := pasted(t, dir, host, "corepack "+l.Text); err != nil {
+				t.Fatalf("%q: %v\n%s", l.Text, err, said)
 			}
 		// pnpm installed the project's own; the programs outside it are still to get
 		case l.Kind == "install" && !strings.Contains(l.Text, outsideThe):
@@ -147,7 +158,7 @@ func TestRealPluginsInAPnpmWorkspaceTheLinkedVersionIsRead(t *testing.T) {
 		w       pnpmWorkspace
 		outside []string
 	}{
-		{"the linked versions are served", pnpmWorkspace{eslint: "10.13.0", typescript: "6.0.3", other: "5.9.3"}, nil},
+		{"the linked versions are served", pnpmWorkspace{eslint: "10.16.0", typescript: "6.0.3", other: "5.9.3", served: true}, nil},
 		{"the linked versions are not served", pnpmWorkspace{eslint: "9.39.1", typescript: "5.9.3", other: "6.0.3"},
 			[]string{"eslint 9.39.1, installed in the folder", "tsc 5.9.3, installed in the folder"}},
 	} {
