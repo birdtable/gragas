@@ -53,11 +53,14 @@ type plantedWord struct {
 // letters. described is run.json. A word that stands where a message could quote it is refused here, for every judge of
 // the run.
 func (p spot) wordsHeld(run *RecordedRun, r *Record, described []byte) (map[string][]string, error) {
+	folder := p.name
+	// Settled before anything here refuses, so that no refusal can show a word by the folder's name.
+	p.name = sayableName(folder, r, run.outputs)
 	words, err := p.plantedWords(r, run.outputs)
 	if err != nil || len(words) == 0 {
 		return nil, err
 	}
-	if err := p.unquoted(words, run, described); err != nil {
+	if err := p.unquoted(words, folder, run, described); err != nil {
 		return nil, err
 	}
 	out := map[string][]string{}
@@ -76,6 +79,27 @@ func (p spot) wordsHeld(run *RecordedRun, r *Record, described []byte) (map[stri
 		slices.Sort(names)
 	}
 	return out, nil
+}
+
+// sayableName is the name of the run's folder, or none where it holds a piece of an output that a planted word is read
+// from. The pieces are what stands between the characters no such name holds, so a text refused for its form, as a word
+// in quotes or before a full stop, is asked too. An empty output has none.
+func sayableName(folder string, r *Record, read map[string][]byte) string {
+	held := map[string]bool{}
+	for _, it := range r.Items {
+		if it.Name == plantedWordItem {
+			held[it.Values.Text("held")] = true
+		}
+	}
+	unnamed := func(c rune) bool { return !strings.ContainsRune("abcdefghijklmnopqrstuvwxyz0123456789-", c) }
+	for name := range held {
+		for piece := range bytes.FieldsFuncSeq(bytes.ToLower(read[name]), unnamed) {
+			if strings.Contains(folder, string(piece)) {
+				return ""
+			}
+		}
+	}
+	return folder
 }
 
 // plantedWords is each word of the record, read from the output that holds it and nothing else.
@@ -127,7 +151,7 @@ func notPlantable(s string) string {
 
 // unquoted refuses a word that stands in the record, in run.json or in the name of the run's folder, since each of
 // them is said to a person. Both files are read as their values: an escape in one would hide the word.
-func (p spot) unquoted(words []plantedWord, run *RecordedRun, described []byte) error {
+func (p spot) unquoted(words []plantedWord, folder string, run *RecordedRun, described []byte) error {
 	record, err := p.plainValues(bytes.Split(run.outputs[recordFile], []byte("\n")))
 	if err != nil {
 		return err
@@ -138,9 +162,7 @@ func (p spot) unquoted(words []plantedWord, run *RecordedRun, described []byte) 
 	}
 	for _, w := range words {
 		switch {
-		case bytes.Contains([]byte(strings.ToLower(p.name)), w.text):
-			// The refusal leaves the folder's name out, which would show the word.
-			w.at.name = ""
+		case strings.Contains(folder, string(w.text)):
 			return w.at.refuse("the word stands in the name of the run's folder")
 		case bytes.Contains(record, w.text):
 			return w.at.refuse("the word stands in " + recordFile)

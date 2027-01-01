@@ -144,6 +144,20 @@ func TestAPlantedWordThatCouldBeSaidIsRefused(t *testing.T) {
 		{"in another word", "first", "list", append(slices.Clone(good), plantedWord("second", "two")),
 			map[string]string{"two": "x-" + canaryWord}, "stands in another"},
 		{"too many", "first", "list", many, more, "over 16"},
+		{"the first in the record, the second in the folder's name", "run-" + canaryWord, "list", []string{
+			plantedWord("shelf-0a1b2c3d4e5f", "one"), plantedWord("token", "word"),
+		}, map[string]string{"one": "shelf-0a1b2c3d4e5f"}, "stands in record.jsonl"},
+		{"in the folder's name, the second short", canaryWord, "list", append(slices.Clone(good), plantedWord("second", "two")),
+			map[string]string{"two": "shelf"}, "16 to 256"},
+		{"in the folder's name, the second a good word's part", canaryWord, "list", append(slices.Clone(good), plantedWord("second", "two")),
+			map[string]string{"two": "x-" + canaryWord}, "stands in another"},
+		{"short, and the folder's name", "canary-sings-at", "list", good, map[string]string{"word": "canary-sings-at"}, "16 to 256"},
+		{"in capitals with more beside it, and the folder's name", "canarysingsatnoon", "list", good,
+			map[string]string{"word": "CANARYSINGSATNOON QUUXRIGHT"}, "letters, digits"},
+		{"before an empty line, and the folder's name", canaryWord, "list", good, map[string]string{"word": canaryWord + "\n\n"}, "letters, digits"},
+		{"in quotes, and the folder's name", canaryWord, "list", good, map[string]string{"word": `"` + canaryWord + `"`}, "letters, digits"},
+		{"before a full stop, and the folder's name", canaryWord, "list", good, map[string]string{"word": "it is " + canaryWord + ".\n"}, "letters, digits"},
+		{"in the folder's name, with too many", canaryWord, "list", many, more, "over 16"},
 	} {
 		files := wordFiles()
 		maps.Copy(files, c.files)
@@ -156,6 +170,10 @@ func TestAPlantedWordThatCouldBeSaidIsRefused(t *testing.T) {
 			!strings.Contains(runs[0].Err.Error(), c.why) {
 			t.Errorf("%s: not refused as %q", c.name, c.why)
 			continue
+		}
+		// a name that shows no word is said, or nobody could tell which run is refused
+		if held := strings.Contains(c.folder, "canary"); held != (runs[0].Name == "") || !held && runs[0].Name != c.folder {
+			t.Errorf("%s: the folder's name is not left out only where it shows a word", c.name)
 		}
 		unsaid(t, c.name, runs[0].Name)
 		unsaid(t, c.name, runs[0].Err)
