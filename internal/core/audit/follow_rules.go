@@ -323,12 +323,12 @@ func testRuns(f Followed) (all, pushed []testRun) {
 	return all, pushed
 }
 
-// reachedAt is a finding of key at the step, with the calls that lead there.
-func reachedAt(rules RepoRules, key string, s GateStep, missing string) Finding {
+// reachedAt is what is missing at the step, with the calls that lead there.
+func reachedAt(s GateStep, missing string) string {
 	if len(s.Chain) > 1 {
 		missing += " (reached by " + strings.Join(s.Chain[1:], ", ") + ")"
 	}
-	return found(rules, key, s.File, s.Line, missing)
+	return missing
 }
 
 // CheckTestSteps asks of the steps the gates reach that a test run takes no
@@ -349,7 +349,7 @@ func CheckTestSteps(rules RepoRules, f Followed) (out []Finding, rows []NotCheck
 	}
 	for _, r := range pushed {
 		if r.mayCache() {
-			cached = append(cached, reachedAt(rules, KeyCached, r.step, "this test run may take its answer from a cache"))
+			cached = append(cached, found(rules, KeyCached, r.step.File, r.step.Line, reachedAt(r.step, "this test run may take its answer from a cache")))
 		}
 		by, p := r.leftOut(), r.place()
 		gate := [3]string{p[0], p[1], p[2]}
@@ -358,13 +358,13 @@ func CheckTestSteps(rules RepoRules, f Followed) (out []Finding, rows []NotCheck
 		case unknown[gate] || somewhere[gate] && !knownFolder(p[3]):
 			unpaired = r.step.File + ": whether the run of all the tests is from the same folder as this one is not known"
 		default:
-			selected = append(selected, reachedAt(rules, KeySelected, r.step,
-				"this test run leaves tests out ("+by+"), and no run of all of them is reached from the same gate"))
+			selected = append(selected, found(rules, KeySelected, r.step.File, r.step.Line, reachedAt(r.step,
+				"this test run leaves tests out ("+by+"), and no run of all of them is reached from the same gate")))
 		}
 	}
 	for _, s := range f.Steps {
 		if mayUpdate(s) {
-			golden = append(golden, reachedAt(rules, KeyGolden, s, "a gate writes golden files again, so a change to them passes"))
+			golden = append(golden, found(rules, KeyGolden, s.File, s.Line, reachedAt(s, "a gate writes golden files again, so a change to them passes")))
 		}
 	}
 	for _, j := range []struct {
