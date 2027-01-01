@@ -59,6 +59,7 @@ func TestTheFirstLinesThatHooksHaveAreReadForTheirShell(t *testing.T) {
 		"fish":     {nil, false},
 		"env-fish": {nil, false},
 		"windows":  {nil, false},
+		"csh":      {nil, false},
 	} {
 		text := firstLine(t, name) + "\na\nb\n"
 		for way, got := range map[string]struct {

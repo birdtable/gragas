@@ -67,7 +67,10 @@
     "ts-node",
     "zsh",
     "fish",
-    "pwsh"
+    "pwsh",
+    "csh",
+    "tcsh",
+    "xonsh"
   ],
   "go_checkers": [
     "golangci-lint"
