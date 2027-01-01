@@ -1,0 +1,91 @@
+# A trial, read by a person and never merged: web, cli and goparts, each from an empty folder, on one gragas commit,
+# without the setting "sandbox": "netblock", with it, and on the way back with "none". It holds no token that could
+# write and uploads nothing. The setting is written here, on this runner alone. It may end red: the red lines are what
+# it is for.
+name: trial-walk-netblock
+
+on:
+  push:
+    branches: [walk-netblock]
+
+permissions:
+  contents: read
+
+env:
+  # The one line that names the gragas walked.
+  GRAGAS_SHA: 8f6235349686cd4cdb3bd3c755cfa27c11982a3a
+  # The rulebook that sets the projects up: the commit gate/ci-try-empty.sh names.
+  RULEBOOK_SHA: b7cf0fdfb6b6c8c08729611cb950ce8694d4a742
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  walk:
+    name: ${{ matrix.project }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [web, cli, goparts]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: 1.27.5
+          cache: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.23.0
+          package-manager-cache: false
+      - name: the rulebook at its commit
+        run: |
+          git clone --quiet --no-checkout https://github.com/birdtable/rulebook.git "$RUNNER_TEMP/rulebook-src"
+          cd "$RUNNER_TEMP/rulebook-src"
+          git checkout --quiet --detach "$RULEBOOK_SHA"
+          # a tag made after that commit would be taken for the last release: dropped, in this clone alone
+          declared=$(jq -r .version rulebook/rulebook.json)
+          for tag in $(git tag --list 'v*'); do
+            highest=$(printf '%s\n%s\n' "v$declared" "$tag" | sort -V | tail -n 1)
+            [ "$highest" = "v$declared" ] || git tag -d "$tag"
+          done
+      # the block needs a user namespace, which this image restricts by default
+      - name: user namespaces for the block
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: gragas built, and the project set up from an empty folder
+        working-directory: ${{ runner.temp }}/rulebook-src
+        run: bash "$GITHUB_WORKSPACE/.github/ci/walk-netblock.sh" setup ${{ matrix.project }}
+      - name: without the setting, the first check and the first commit
+        working-directory: ${{ runner.temp }}/rulebook-src
+        run: bash "$GITHUB_WORKSPACE/.github/ci/walk-netblock.sh" plain ${{ matrix.project }}
+      - name: what init says of the setting
+        id: said
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/rulebook-src
+        run: bash "$GITHUB_WORKSPACE/.github/ci/walk-netblock.sh" said ${{ matrix.project }}
+      - name: the setting, written the way that line says
+        if: ${{ !cancelled() && steps.said.outputs.file != '' }}
+        env:
+          SETTINGS: ${{ steps.said.outputs.file }}
+        run: |
+          printf '{"version": 1, "sandbox": "netblock"}\n' >"$SETTINGS"
+          cat "$SETTINGS"
+      - name: with the setting, check and commit
+        if: ${{ !cancelled() && steps.said.outputs.file != '' }}
+        working-directory: ${{ runner.temp }}/rulebook-src
+        run: bash "$GITHUB_WORKSPACE/.github/ci/walk-netblock.sh" with ${{ matrix.project }}
+      - name: the way back, written
+        if: ${{ !cancelled() && steps.said.outputs.file != '' }}
+        env:
+          SETTINGS: ${{ steps.said.outputs.file }}
+        run: |
+          printf '{"version": 1, "sandbox": "none"}\n' >"$SETTINGS"
+          cat "$SETTINGS"
+      - name: the way back, check and commit
+        if: ${{ !cancelled() && steps.said.outputs.file != '' }}
+        working-directory: ${{ runner.temp }}/rulebook-src
+        run: bash "$GITHUB_WORKSPACE/.github/ci/walk-netblock.sh" back ${{ matrix.project }}
